@@ -91,6 +91,46 @@ pub fn lip(p: &Palette) -> [f32; 3] {
     clamp1(scale(tint::mix(p.lip_rock(), [1.0, 0.97, 0.86], 0.5), 1.05))
 }
 
+/// **One stone's own tone**, so no two beside each other are one colour:
+/// `t` 0 cool and darker (long weathered), 1 warm and paler (lately broken).
+/// The same for every part of a stone, so its ladder holds.
+pub fn tone(c: [f32; 3], t: f32) -> [f32; 3] {
+    let t = t.clamp(0.0, 1.0);
+    let k = tint::mix([0.89, 0.9, 0.93], [1.03, 1.0, 0.95], t);
+    clamp1([c[0] * k[0], c[1] * k[1], c[2] * k[2]])
+}
+
+/// **One of the slabs a cracked top is in**, `t` 0..1: a shade under or over
+/// its neighbour, by too little to take it off the top's rung of the ladder.
+pub fn patch(c: [f32; 3], t: f32) -> [f32; 3] {
+    clamp1(scale(c, 0.91 + 0.14 * t.clamp(0.0, 1.0)))
+}
+
+/// **Moss** on stone, `w` 0..1 how thick.
+pub fn moss(p: &Palette, c: [f32; 3], w: f32) -> [f32; 3] {
+    let green = scale(p.moss(), 1.05);
+    clamp1(tint::mix(c, green, 0.4 * w.clamp(0.0, 1.0)))
+}
+
+/// **A damp patch** on a top: darker and cooler, `w` 0..1.
+pub fn damp(p: &Palette, c: [f32; 3], w: f32) -> [f32; 3] {
+    let w = w.clamp(0.0, 1.0);
+    let cool = scale(tint::mix(c, p.of(Material::Water), 0.3), 0.85);
+    clamp1(tint::mix(c, cool, 0.55 * w))
+}
+
+/// **A crack in a top**: the dark of a joint.
+pub fn crack(p: &Palette) -> [f32; 3] {
+    face(p, 0.5, 0.35, 0.0)
+}
+
+/// **The lip, as worn as it is**: `worn` 0 fresh and at its palest, 1 gone
+/// back nearly to the top's own colour; `k` the mottle.
+pub fn worn_lip(p: &Palette, k: f32, worn: f32) -> [f32; 3] {
+    let w = worn.clamp(0.0, 1.0);
+    tint::mix(lip(p), top(p, k, 0.0), 0.1 + 0.65 * w * w)
+}
+
 /// **The face of a stone**: a step darker than the top, `k` 0..1 mottled, `crack`
 /// 0..1 a joint, `under` 0..1 how far it is in the lip's shadow (1 just under
 /// the lip, 0 a metre down).
@@ -175,6 +215,12 @@ mod tests {
                 all.push(wet(&p, face(&p, k, 0.0, 0.0), x));
                 all.push(under(&p, k, x));
                 all.push(broken(&p, k, x, x, x));
+                all.push(tone(lip(&p), x));
+                all.push(moss(&p, top(&p, k, x), x));
+                all.push(damp(&p, top(&p, k, x), x));
+                all.push(worn_lip(&p, k, x));
+                all.push(crack(&p));
+                all.push(patch(top(&p, k, x), x));
                 all.push(bark(&p, k, x));
                 all.push(root_top(&p, k));
                 all.push(root_lip(&p, k));
@@ -196,5 +242,13 @@ mod tests {
         let u = luma(under(&p, 0.5, 0.5));
         assert!(l > t && t > f && f > w, "{l} {t} {f} {w}");
         assert!(u > 0.2, "an underside is lit: {u}");
+        // Whatever stone's own tone and however worn, the lip is over the top
+        // it edges and the top over the face under it.
+        for k in [0.0, 0.5, 1.0] {
+            let c = |c| luma(tone(c, k));
+            assert!(c(worn_lip(&p, 0.5, 0.5)) > c(top(&p, 0.5, 0.0)));
+            assert!(c(top(&p, 0.5, 0.0)) > c(face(&p, 0.5, 0.0, 0.0)));
+            assert!(c(top(&p, 0.0, 0.0)) > c(crack(&p)));
+        }
     }
 }

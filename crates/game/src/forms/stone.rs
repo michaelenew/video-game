@@ -18,20 +18,25 @@
 //!   dark band at the waterline;
 //! - a **plate** ([`Kind::Plate`]): the shore's, a hand over the water: the same
 //!   thick, wet-edged stone you climb out onto, not a lily pad;
-//! - a **hung stone** ([`Kind::Float`]): the same flat lit top, over a **rough,
-//!   tapering underside** that ends in a blunt point -- a stone that floats --
+//! - a **hung stone** ([`Kind::Float`]): a lump of the roof. A flat lit top
+//!   with a broken outline (straight fractures and bites, within a hand of the
+//!   solid's edge: a jump is judged by it), cracked and patched, over flat
+//!   fracture faces that step in to an off-centre broken bottom ([`rock`]);
 //!   lit enough to read (`look::stone::under`), never black;
-//! - a **slab** ([`Kind::Slab`], a rest, a shelf, the lookout): the hung stone,
-//!   long;
+//! - a **slab** ([`Kind::Slab`], a rest, a shelf, the lookout): the same rock
+//!   from a broken rectangle: long edges, chipped corners, deep faces;
+//! - what is **locked into** a stone is a second rock of its own tone, and what
+//!   **hangs under** it ([`is_lump`]) a rough block broken off the same fall;
 //! - a **root** ([`Kind::Root`]): a board of grey wood, ridged, its top worn pale,
 //!   its rootlets hanging;
 //! - a **broken stone** ([`Kind::Broken`]): the rubble's, angular, faceted, each
 //!   face its own tone and the fresh breaks pale.
 //!
-//! One skin builder ([`body`]) makes the first four and the root: a lathe over
-//! any outline, with a crease and a bevel where a foot goes, and the colour a
-//! function of what each vertex is (`look::stone`). Near and far are the same
-//! stone at a fifth of the vertices. Judged lit, in the game.
+//! A step, a plate and a root are a lathe over an outline ([`body`]); a hung
+//! stone and a slab are facets ([`rock`]). Every stone's flat top is one
+//! builder ([`cap`]), and every colour a function of what the vertex is
+//! (`look::stone`). Near and far are the same outline and the same faces, the
+//! far one without the bites, the cracks and the middle of its underside. Judged lit, in the game.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -77,6 +82,9 @@ fn key(s: &Solid) -> Key {
 
 struct Table {
     course: HashMap<Key, Kind>,
+    /// The solids of a stone that are not the one stood on: what is locked
+    /// into it (`false`) and what hangs under it (`true`).
+    crag: HashMap<Key, bool>,
     rubble: HashSet<(i32, i32)>,
 }
 
@@ -85,6 +93,7 @@ fn table() -> &'static Table {
     T.get_or_init(|| {
         let c = course::course();
         let mut by = HashMap::new();
+        let mut crag = HashMap::new();
         for (i, s) in c.stands.iter().enumerate() {
             let kind = match s.sort {
                 Sort::Boulder => Kind::Step,
@@ -95,15 +104,23 @@ fn table() -> &'static Table {
                 // A spire and the pillar are tall rock, drawn as they were.
                 Sort::Spire | Sort::Pillar | Sort::Exit => continue,
             };
-            for solid in s.solids() {
-                by.insert(key(&solid), kind);
+            let flank_top = sim::arena::cm(s.top - course::FLANK_DOWN);
+            for (j, solid) in s.solids().iter().enumerate() {
+                by.insert(key(solid), kind);
+                if j > 0 && s.sort != Sort::Spire {
+                    crag.insert(key(solid), solid.max.y != flank_top);
+                }
             }
         }
         let rubble = sim::underfall::layout::RUBBLE_STONES
             .iter()
             .map(|&(x, z, ..)| (x, z))
             .collect();
-        Table { course: by, rubble }
+        Table {
+            course: by,
+            crag,
+            rubble,
+        }
     })
 }
 
@@ -122,6 +139,16 @@ pub fn kind_of(s: &Solid) -> Option<Kind> {
         }
     }
     None
+}
+
+/// Is this solid a lump hung under a stone, with nothing to stand on?
+pub fn is_lump(s: &Solid) -> bool {
+    table().crag.get(&key(s)) == Some(&true)
+}
+
+/// Is it the second rock locked into a stone's side?
+fn is_flank(s: &Solid) -> bool {
+    table().crag.get(&key(s)) == Some(&false)
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +229,8 @@ struct Body<'a> {
     cuts: usize,
     /// How far the metre under the lip is drawn in, a share: an overhang.
     waist: f32,
+    /// Whether it closes its own top; a stone's is laid by [`cap`].
+    closed: bool,
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
@@ -401,7 +430,7 @@ impl Body<'_> {
 // The rows and the sides are indexed by number on purpose: a vertex is its row's
 // and its bearing's, and a neighbour is one more or one less of either.
 #[allow(clippy::needless_range_loop)]
-fn body(kit: &mut Kit, b: &Body, colour: &dyn Fn(&V) -> [f32; 3]) {
+fn body(kit: &mut Kit, b: &Body, colour: &dyn Fn(&V) -> [f32; 3]) -> Vec<Vec2> {
     let rows = b.rows();
     let n = b.sides;
     let tau = std::f32::consts::TAU;
@@ -432,7 +461,23 @@ fn body(kit: &mut Kit, b: &Body, colour: &dyn Fn(&V) -> [f32; 3]) {
         bands.push((j - 1, e, zone));
         j = e + 1;
     }
+    // The top's own edge, for who lays the top instead.
+    let edge = rows
+        .iter()
+        .position(|r| r.zone == Zone::Bevel)
+        .map(|j| {
+            (0..n)
+                .map(|k| {
+                    let p = pos(j, k);
+                    Vec2::new(p.x, p.z)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     for &(lo, hi, zone) in &bands {
+        if zone == Zone::Cap && !b.closed {
+            continue;
+        }
         let m = hi - lo + 1;
         let mut ids = vec![vec![0u32; n]; m];
         for jj in 0..m {
@@ -493,6 +538,7 @@ fn body(kit: &mut Kit, b: &Body, colour: &dyn Fn(&V) -> [f32; 3]) {
             }
         }
     }
+    edge
 }
 
 /// **Lend what was built since `from` the shade's light**, a top more than a
@@ -532,18 +578,422 @@ pub fn round(
         Kind::Step | Kind::Plate => {
             grounded(&mut kit, kind, (bottom, top), height, base, seed, p, near)
         }
-        Kind::Float => hung_round(&mut kit, (bottom, top), height, base, seed, p, near),
+        Kind::Float => hung_round(&mut kit, solid, (bottom, top), height, seed, p, near),
         Kind::Broken => broken(&mut kit, (bottom, top), height, seed, p, near),
         Kind::Slab | Kind::Root => {}
     }
     kit.build()
 }
 
-/// The part of the colour that is the same on every stone's top: pale bone,
-/// mottled across it, its rim mossed a little.
-fn top_colour(p: &Palette, seed: u32, v: &V, at: Vec2) -> [f32; 3] {
-    let k = mottle(seed, at.x, at.y);
-    look::stone::top(p, k, smooth(0.55, 1.0, v.frac))
+/// Which of a few stones a seed is, as a tone (`look::stone::tone`): 0 cool
+/// and dark, 1 warm and pale.
+fn tone_of(seed: u32) -> f32 {
+    hash01(seed, 5, 77)
+}
+
+/// **A flat top**, inside the edge `edge` (bearings ascending) at height `y`:
+/// a few slabs of tone parted by jagged cracks that meet off its middle, moss
+/// and damp in patches. All of it in the one plane: what is drawn flat is what
+/// feet stand on. Far, the same slabs of tone with no cracks and one ring.
+fn cap(kit: &mut Kit, edge: &[Vec2], y: f32, seed: u32, p: &Palette, near: bool) {
+    let n = edge.len();
+    let reach = edge.iter().map(|v| v.length()).fold(0.0, f32::max);
+    let h = |a: u32, b: u32| hash01(seed, a, 0x200 + b);
+    let hub = Vec2::new(h(0, 0) - 0.5, h(0, 1) - 0.5) * 0.45 * reach;
+    let cracks = (if reach > 2.6 { 4 } else { 3 }).min(n / 2).max(2);
+    // The rays a crack runs out along, spread round the edge.
+    let at: Vec<usize> = (0..cracks)
+        .map(|i| {
+            let f = (i as f32 + 0.6 * h(i as u32, 2)) / cracks as f32;
+            ((f * n as f32) as usize).min(n - 1)
+        })
+        .collect();
+    let tone = tone_of(seed);
+    let colour = |at: Vec2, frac: f32, slab: f32| {
+        let k = mottle(seed, at.x, at.y);
+        let c = look::stone::top(p, k, smooth(0.55, 1.0, frac));
+        let c = look::stone::patch(c, slab);
+        let w = at * 0.75 + Vec2::splat(31.0);
+        let moss = smooth(0.66, 0.8, noise(seed ^ 0x3d, w.x, w.y)) * (0.15 + 0.85 * frac * frac);
+        let damp = smooth(0.66, 0.82, noise(seed ^ 0x6b, w.x * 0.7, w.y * 0.7));
+        look::stone::tone(
+            look::stone::damp(p, look::stone::moss(p, c, moss), damp),
+            tone,
+        )
+    };
+    let ts: &[f32] = if near { &[0.4, 0.72, 1.0] } else { &[1.0] };
+    // How far to the side of ray `j` its neighbours end: across, not along,
+    // for two points of a bite lie nearly on one ray.
+    let room = |j: usize| {
+        let ray = (edge[j % n] - hub).normalize_or_zero();
+        let across = |k: usize| ray.perp_dot(edge[k % n] - hub).abs();
+        across(j + 1).min(across(j + n - 1))
+    };
+    // A point of ray `j` at ring `i`: jagged in the middle rings.
+    let point = |j: usize, i: usize| -> (Vec2, f32) {
+        let t = ts[i];
+        let ray = edge[j % n] - hub;
+        if i + 1 == ts.len() {
+            return (edge[j % n], 1.0);
+        }
+        let key = (j % n) as u32 * 4 + i as u32;
+        let along = t + 0.16 * (h(key, 3) - 0.5);
+        let side = Vec2::new(-ray.y, ray.x).normalize_or_zero();
+        // Only a crack is jagged, and by less than the way to its
+        // neighbours, or the slabs beside it fold over each other.
+        let jag = if at.contains(&(j % n)) {
+            (h(key, 4) - 0.5) * 0.5 * room(j) * along
+        } else {
+            0.0
+        };
+        (hub + ray * along + side * jag, along)
+    };
+    let vert =
+        |kit: &mut Kit, at: Vec2, c: [f32; 3]| kit.vert(Vec3::new(at.x, y, at.y), Vec3::Y, c, 1.0);
+    // Half a crack's width along ray `j` at ring `i`, as a step to the side.
+    let half = |j: usize, i: usize| -> Vec2 {
+        let Some(c) = at.iter().position(|&a| a == j % n) else {
+            return Vec2::ZERO;
+        };
+        if !near || i + 1 == ts.len() {
+            return Vec2::ZERO;
+        }
+        let ray = edge[j % n] - hub;
+        let side = Vec2::new(-ray.y, ray.x).normalize_or_zero();
+        // Some cracks run out to the edge, some die on the way.
+        let w = 0.012 + 0.03 * h(c as u32, 5);
+        let thin = if i == 0 { 1.0 } else { h(c as u32, 6) };
+        side * (w * thin).min(0.15 * room(j) * ts[i])
+    };
+    for s in 0..cracks {
+        let (from, to) = (at[s], at[(s + 1) % cracks]);
+        let span = (to + n - from - 1) % n + 1;
+        let slab = h(s as u32, 7);
+        let middle = vert(kit, hub, colour(hub, 0.0, slab));
+        let mut last: Vec<u32> = Vec::new();
+        for step in 0..=span {
+            let j = from + step;
+            let column: Vec<u32> = (0..ts.len())
+                .map(|i| {
+                    let (mut at, frac) = point(j, i);
+                    if step == 0 {
+                        at += half(j, i);
+                    } else if step == span {
+                        at -= half(j, i);
+                    }
+                    let c = colour(at, frac, slab);
+                    vert(kit, at, c)
+                })
+                .collect();
+            if step > 0 {
+                kit.tri(middle, last[0], column[0]);
+                for i in 0..ts.len() - 1 {
+                    kit.tri(last[i], last[i + 1], column[i + 1]);
+                    kit.tri(last[i], column[i + 1], column[i]);
+                }
+            }
+            last = column;
+        }
+    }
+    // The cracks themselves, dark, filling what was left between the slabs.
+    if near {
+        let dark = look::stone::tone(look::stone::crack(p), tone);
+        for &j in &at {
+            let mut last = [vert(kit, hub, dark); 2];
+            for i in 0..ts.len() {
+                let (mid, _) = point(j, i);
+                let w = half(j, i);
+                let next = [vert(kit, mid - w, dark), vert(kit, mid + w, dark)];
+                kit.tri(last[0], next[0], next[1]);
+                kit.tri(last[0], next[1], last[1]);
+                last = next;
+            }
+        }
+    }
+}
+
+/// How far the drawn edge of a top may stand inside its solid's, metres: a
+/// jump is judged by it.
+pub const EDGE_BITE: f32 = 0.13;
+
+/// **A hung disc's outline**, seen from above: straight fractures between
+/// corners on the solid's own edge, some of them bitten into, never more than
+/// [`EDGE_BITE`] inside it. `near` has the bites.
+fn broken_round(r: f32, seed: u32, near: bool) -> Vec<Vec2> {
+    let tau = std::f32::consts::TAU;
+    let flat = 0.11_f32.min(r * 0.12);
+    let n = ((0.7 * tau / (1.0 - flat / r).acos()).ceil() as usize).clamp(7, 24);
+    // Far, the rim's extra cut of a few centimetres is under a pixel or two.
+    let n = if near { n } else { n.min(13) };
+    let turn = hash01(seed, 9, 12) * tau;
+    let angle = |k: usize| {
+        let j = hash01(seed, (k % n) as u32, 0x61) - 0.5;
+        turn + (k as f32 + 0.4 * j) / n as f32 * tau
+    };
+    let corner = |a: f32| Vec2::new(a.cos(), a.sin()) * r * 0.998;
+    let mut out = Vec::new();
+    for k in 0..n {
+        let (a, b) = (angle(k), angle(k + 1));
+        out.push(corner(a));
+        let h = hash01(seed, k as u32, 0x62);
+        if near && h > 0.4 {
+            let m = lerp(a, b, 0.3 + 0.4 * hash01(seed, k as u32, 0x63));
+            let chord = corner(a).lerp(corner(b), 0.5).length();
+            let deep = lerp(chord, r - EDGE_BITE, (h - 0.4) / 0.6);
+            out.push(Vec2::new(m.cos(), m.sin()) * deep.min(chord));
+        }
+    }
+    out
+}
+
+/// **A slab's outline**: its rectangle, broken along every side and chipped at
+/// every corner, never more than [`EDGE_BITE`] inside it.
+fn broken_square(hx: f32, hz: f32, seed: u32, near: bool) -> Vec<Vec2> {
+    let corners = [
+        Vec2::new(hx, -hz),
+        Vec2::new(hx, hz),
+        Vec2::new(-hx, hz),
+        Vec2::new(-hx, -hz),
+    ];
+    let mut out = Vec::new();
+    for s in 0..4 {
+        let (a, b) = (corners[s], corners[(s + 1) % 4]);
+        let along = (b - a).normalize_or_zero();
+        let inward = Vec2::new(-along.y, along.x);
+        let len = a.distance(b);
+        let h = |i: usize, q: u32| hash01(seed, (s * 16 + i) as u32, 0x70 + q);
+        let chip = |q: u32| (0.1 + 0.17 * h(15, q)).min(len * 0.2);
+        out.push(a + along * chip(0));
+        let steps = ((len / if near { 1.1 } else { 2.4 }) as usize).clamp(1, 7);
+        for i in 1..=steps {
+            let f = (i as f32 + 0.5 * (h(i, 1) - 0.5)) / (steps + 1) as f32;
+            let deep = EDGE_BITE * h(i, 2);
+            out.push(a + along * len * f + inward * deep);
+        }
+        out.push(b - along * chip(1));
+    }
+    out
+}
+
+/// A broken rock's recipe: [`rock`].
+struct Rock<'a> {
+    /// The edge of its top, bearings ascending.
+    outline: &'a [Vec2],
+    /// Its height, metres; it is drawn about its middle.
+    h: f32,
+    seed: u32,
+    /// A round solid's radii at its foot and its top, which nothing may pass.
+    cone: Option<(f32, f32)>,
+    /// Faces round the middle of its underside, at most.
+    faces: usize,
+    /// Whether its top is seen: a lump's is inside the stone over it.
+    topped: bool,
+}
+
+/// **A rock broken off the roof**: a flat cracked top, a chipped rim of uneven
+/// depth, and flat fracture faces stepping in, past a ledge or two, to a
+/// broken bottom off its middle. Every point of it is inside the solid (which
+/// is convex, so every face is too).
+fn rock(kit: &mut Kit, r: &Rock, p: &Palette, near: bool) {
+    let m = r.outline.len();
+    let (h, seed) = (r.h, r.seed);
+    let (top, foot) = (h * 0.5, -h * 0.5);
+    let hash = |a: usize, b: u32| hash01(seed, a as u32, 0x300 + b);
+    let tone = tone_of(seed);
+    // The rim. The top runs out to the solid's own edge, pale for a band of
+    // uneven width, and its arris is chipped away under it to an uneven
+    // depth, so the line round it is no even stripe.
+    let inside = |at: Vec2, y: f32| match r.cone {
+        Some((under, over)) => {
+            at.clamp_length_max(under + (over - under) * ((y - foot) / h).clamp(0.0, 1.0) - 0.005)
+        }
+        None => at,
+    };
+    let lip: Vec<Vec3> = (0..m)
+        .map(|k| {
+            let drop = (0.05 + 0.19 * hash(k, 1) * hash(k, 2).sqrt()).min(h * 0.25);
+            let at = r.outline[k];
+            let at = inside(
+                at * (1.0 - 0.05 * hash(k, 5) / at.length().max(0.5)),
+                top - drop,
+            );
+            Vec3::new(at.x, top - drop, at.y)
+        })
+        .collect();
+    let edge: Vec<Vec2> = (0..m)
+        .map(|k| {
+            let at = r.outline[k];
+            let inset = 0.05 + 0.17 * hash(k, 3) * hash(k, 13);
+            at * (1.0 - inset / at.length().max(0.5))
+        })
+        .collect();
+    let rim_from = kit.len();
+    for k in 0..m {
+        let out = r.outline[k].normalize_or_zero();
+        let worn = hash(k, 4);
+        let c = look::stone::worn_lip(p, mottle(seed, lip[k].x, lip[k].z), worn);
+        let c = if worn > 0.9 {
+            look::stone::moss(p, c, 0.8)
+        } else {
+            c
+        };
+        let chip = look::tint::mix(c, look::stone::face(p, 0.6, 0.0, 0.0), 0.5 * hash(k, 14));
+        let c = look::stone::tone(c, tone);
+        let at = r.outline[k];
+        kit.vert(Vec3::new(edge[k].x, top, edge[k].y), Vec3::Y, c, 1.0);
+        // Far, the band runs straight from the top to the chip.
+        if near {
+            kit.vert(
+                Vec3::new(at.x, top, at.y),
+                Vec3::new(out.x * 0.4, 1.0, out.y * 0.4),
+                c,
+                1.0,
+            );
+        }
+        kit.vert(
+            lip[k],
+            Vec3::new(out.x, 0.6, out.y),
+            look::stone::tone(chip, tone),
+            1.0,
+        );
+    }
+    let each = if near { 3 } else { 2 };
+    for k in 0..m {
+        let (a, b) = (
+            (rim_from + each * k) as u32,
+            (rim_from + each * ((k + 1) % m)) as u32,
+        );
+        // Wound by where they are, not by their leaned normals: under a
+        // cone's lip the chip faces down, and wound the other way it is a
+        // hole.
+        let axis = Vec3::new(0.0, top - 0.3, 0.0);
+        for i in 0..each as u32 - 1 {
+            kit.tri_about(a + i, b + i, b + i + 1, axis);
+            kit.tri_about(a + i, b + i + 1, a + i + 1, axis);
+        }
+    }
+    cap(kit, &edge, top, seed, p, near && r.topped);
+
+    // Under the rim. A ring is a few of the outline's own bearings, drawn in
+    // and let down, each by its own share; `off` shifts it off the middle.
+    let off = Vec2::new(hash(1, 5) - 0.5, hash(2, 5) - 0.5)
+        * r.outline
+            .iter()
+            .map(|v| v.length())
+            .fold(f32::MAX, f32::min)
+        * 0.5;
+    let k_of = r.faces.min(m).max(4);
+    // A slab's own rectangle, which nothing may pass.
+    let half = r.outline.iter().fold(Vec2::ZERO, |a, v| a.max(v.abs()));
+    let ring = |level: u32, depth: (f32, f32), share: (f32, f32), slide: f32| -> Vec<(f32, Vec3)> {
+        let mut out: Vec<(f32, Vec3)> = (0..k_of)
+            .map(|i| {
+                let j = (i * m / k_of + level as usize) % m;
+                let q = 16 * level + 8;
+                // Every other corner or so stands out: masses, not a cone.
+                let proud = hash(i, q);
+                let f = lerp(share.0, share.1, proud * proud * (3.0 - 2.0 * proud));
+                let y = top - h * lerp(depth.0, depth.1, hash(i, q + 1));
+                let y = y.min(lip[j].y - 0.04).max(foot);
+                let mut at = r.outline[j] * f + off * slide;
+                at = inside(at.clamp(-half, half), y);
+                let around = at.y.atan2(at.x);
+                (around, Vec3::new(at.x, y, at.y))
+            })
+            .collect();
+        // By bearing: the shift can carry one past its neighbour, and faces
+        // stitched out of order fold over and show as holes.
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out
+    };
+    let deep = h > 0.9;
+    let mut rings: Vec<Vec<(f32, Vec3)>> = vec![
+        r.outline
+            .iter()
+            .zip(&lip)
+            .map(|(o, &l)| (o.y.atan2(o.x), l))
+            .collect(),
+    ];
+    let slab = r.cone.is_none();
+    if near && deep {
+        rings.push(ring(
+            0,
+            (0.25, 0.6),
+            if slab { (0.86, 1.0) } else { (0.76, 1.0) },
+            0.2,
+        ));
+    }
+    rings.push(ring(
+        1,
+        if deep { (0.62, 1.0) } else { (0.7, 1.0) },
+        if slab { (0.55, 0.9) } else { (0.52, 0.95) },
+        0.7,
+    ));
+    let under_from = kit.len();
+    let mut count = 0usize;
+    let mut facet = |kit: &mut Kit, a: Vec3, b: Vec3, c: Vec3| {
+        let n = (b - a).cross(c - a);
+        if n.length_squared() < 1e-9 {
+            return;
+        }
+        let n = n.normalize();
+        count += 1;
+        let mid = (a + b + c) / 3.0;
+        let shade = 0.3 + 0.4 * hash(count, 6);
+        let joint = if hash(count, 7) > 0.88 { 0.45 } else { 0.0 };
+        let face = look::stone::face(p, shade, joint, in_the_lip(top - mid.y) * 0.8);
+        let under = look::stone::under(p, shade, (top - mid.y) / h);
+        let col = look::tint::mix(face, under, 0.7 * smooth(0.25, 0.9, -n.y));
+        let col = if mid.y > top - 0.5 && hash(count, 9) > 0.93 {
+            look::stone::moss(p, col, 0.6)
+        } else {
+            col
+        };
+        kit.poly(&[a, b, c], n, look::stone::tone(col, tone));
+    };
+    let tau = std::f32::consts::TAU;
+    for pair in rings.windows(2) {
+        let (up, low) = (&pair[0], &pair[1]);
+        // Both rings from their first bearing on, stitched by bearing.
+        let start = up[0].0;
+        let from = |v: &[(f32, Vec3)]| -> (usize, Vec<f32>) {
+            let turn = |a: f32| (a - start).rem_euclid(tau);
+            let first = (0..v.len())
+                .min_by(|&i, &j| turn(v[i].0).total_cmp(&turn(v[j].0)))
+                .unwrap_or(0);
+            let mut a: Vec<f32> = (0..v.len())
+                .map(|i| turn(v[(first + i) % v.len()].0))
+                .collect();
+            a.push(a[0] + tau);
+            (first, a)
+        };
+        let (fu, au) = from(up);
+        let (fl, al) = from(low);
+        let (mut i, mut j) = (0, 0);
+        while i < up.len() || j < low.len() {
+            let u = up[(fu + i) % up.len()].1;
+            let l = low[(fl + j) % low.len()].1;
+            if j >= low.len() || (i < up.len() && au[i + 1] <= al[j + 1]) {
+                facet(kit, u, up[(fu + i + 1) % up.len()].1, l);
+                i += 1;
+            } else {
+                facet(kit, u, low[(fl + j + 1) % low.len()].1, l);
+                j += 1;
+            }
+        }
+    }
+    // The broken bottom: the last ring to a point off the middle.
+    let last = &rings[rings.len() - 1];
+    let mut end = off * 0.35;
+    if let Some((under, _)) = r.cone {
+        end = end.clamp_length_max(under * 0.8);
+    }
+    let end = Vec3::new(end.x, foot, end.y);
+    for i in 0..last.len() {
+        facet(kit, end, last[i].1, last[(i + 1) % last.len()].1);
+    }
+    // What hangs is lit from below by the lake: lean its normals to the sky.
+    kit.lift_normals(under_from, 0.35);
 }
 
 /// The darker band the lake leaves on a stone at its waterline, 0..1.
@@ -576,9 +1026,9 @@ fn grounded(
         if plate {
             // A broad, irregular outline: kidney or bean, never a circle.
             let s = seed;
-            top * (0.93
-                + 0.04 * (2.0 * a + hash01(s, 1, 31) * 6.0).sin()
-                + 0.03 * (3.0 * a + hash01(s, 2, 31) * 6.0).cos())
+            top * (0.975
+                + 0.015 * (2.0 * a + hash01(s, 1, 31) * 6.0).sin()
+                + 0.01 * (3.0 * a + hash01(s, 2, 31) * 6.0).cos())
         } else {
             top
         }
@@ -643,13 +1093,14 @@ fn grounded(
         rings: near,
         cuts: if plate { 2 } else { 6 },
         waist: if plate { 0.03 } else { 0.1 },
+        closed: false,
     };
     let from = kit.len();
-    body(kit, &b, &|v: &V| match v.zone {
-        Zone::Cap => top_colour(p, seed, v, Vec2::new(v.a.cos(), v.a.sin()) * v.frac * top),
-        Zone::Bevel => {
-            let c = look::stone::lip(p);
-            look::tint::mix(c, look::stone::top(p, v.k, 0.0), 0.25 * v.k)
+    let edge = body(kit, &b, &|v: &V| match v.zone {
+        Zone::Cap | Zone::Bevel => {
+            let worn = noise(seed ^ 0x29, v.a.cos() * 3.0 + 5.0, v.a.sin() * 3.0 + 5.0);
+            let c = look::stone::worn_lip(p, v.k, worn);
+            look::stone::tone(c, tone_of(seed))
         }
         Zone::Bottom => look::stone::face(p, 0.3, 0.0, 1.0),
         Zone::Side => {
@@ -662,127 +1113,65 @@ fn grounded(
             look::stone::wet(p, f, wetness(v.wy))
         }
     });
+    cap(kit, &edge, height * 0.5, seed, p, near);
     lend(kit, from, p, false);
 }
 
-#[allow(clippy::too_many_arguments)]
 fn hung_round(
     kit: &mut Kit,
+    solid: &Solid,
     (bottom, top): (f32, f32),
     height: f32,
-    base: f32,
     seed: u32,
     p: &Palette,
     near: bool,
 ) {
-    let rim = move |_a: f32| top;
-    // A taper inside the simulation's cone: a bulge near the top and a blunt
-    // point under it.
-    let foot = bottom / top;
-    let w = move |t: f32| {
-        let cone = foot + (1.0 - foot) * t;
-        (0.1 + 0.9 * t.powf(0.72)).min(cone)
-    };
-    let ts: Vec<f32> = if near {
-        vec![0.1, 0.26, 0.44, 0.62, 0.78, 0.9]
-    } else {
-        vec![0.3, 0.7]
-    };
-    let b = Body {
-        h: height,
-        base,
-        seed,
-        sides: if near {
-            ((top * 8.0) as usize).clamp(14, 24)
-        } else {
-            ((top * 3.0) as usize).clamp(7, 10)
-        },
-        rim: &rim,
-        w: &w,
-        ts,
-        lump: (0.34, 0.07),
-        jag: 0.1,
-        bevel: 0.11_f32.min(height * 0.2),
-        closure: Closure::Point,
-        grain: 2.2,
-        rings: near,
-        cuts: 0,
-        waist: 0.0,
-    };
+    let lump = is_lump(solid);
+    // The rock locked into a stone is another rock: not the stone's own tone.
+    let seed = if is_flank(solid) { seed ^ 0x5a5 } else { seed };
+    let outline = broken_round(top, seed, near && !lump);
     let from = kit.len();
-    let depth = height;
-    body(kit, &b, &|v: &V| match v.zone {
-        Zone::Cap => top_colour(p, seed, v, Vec2::new(v.a.cos(), v.a.sin()) * v.frac * top),
-        Zone::Bevel => {
-            let c = look::stone::lip(p);
-            look::tint::mix(c, look::stone::top(p, v.k, 0.0), 0.25 * v.k)
-        }
-        Zone::Bottom | Zone::Side => {
-            let under = look::stone::under(p, v.k, 1.0 - v.t);
-            let face = look::stone::face(p, v.k, 0.0, in_the_lip(v.down));
-            // A face at the rim, an underside from a third of the way down.
-            look::tint::mix(under, face, smooth(0.55, 0.95, v.t))
-        }
-    });
-    let _ = depth;
-    // What hangs under a stone is lit from below by the lake: tilt its
-    // normals toward the sky, so it takes the light a top does.
-    kit.lift_normals(from, 0.5);
+    let faces = match (near, lump) {
+        (true, false) => 7 + (seed % 3) as usize,
+        (true, true) => 6,
+        (false, _) => 4,
+    };
+    rock(
+        kit,
+        &Rock {
+            outline: &outline,
+            h: height,
+            seed,
+            cone: Some((bottom, top)),
+            faces,
+            topped: !lump,
+        },
+        p,
+        near,
+    );
     lend(kit, from, p, true);
 }
 
 /// **A long hung slab** (a rest, a shelf, the lookout), `own` its size lying
 /// square about its middle (length along `x`, thickness, width along `z`),
-/// to be turned by the caller. `thick` roots are not slabs: see [`root`].
-pub fn slab(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
-    let (hx, hz) = (own.x * 0.5, own.z * 0.5);
-    let nth = 5.0_f32;
-    let rim = move |a: f32| {
-        let (c, s) = (a.cos().abs().max(1e-4), a.sin().abs().max(1e-4));
-        1.0 / ((c / hx).powf(nth) + (s / hz).powf(nth)).powf(1.0 / nth)
-    };
-    // A shallow keel: a slab's underside is rough but not deep.
-    let w = move |t: f32| (0.55 + 0.45 * t.powf(0.6)).min(0.99);
-    let ts: Vec<f32> = if own.y > 0.8 {
-        if near {
-            vec![0.2, 0.45, 0.7, 0.88]
-        } else {
-            vec![0.4, 0.8]
-        }
-    } else if near {
-        vec![0.3, 0.7]
-    } else {
-        vec![0.5]
-    };
-    let b = Body {
-        h: own.y,
-        base,
-        seed,
-        sides: if near { 36 } else { 14 },
-        rim: &rim,
-        w: &w,
-        ts,
-        lump: (0.2, 0.03),
-        jag: 0.06,
-        bevel: 0.1_f32.min(own.y * 0.25),
-        closure: Closure::Flat,
-        grain: 1.8,
-        rings: near,
-        cuts: 0,
-        waist: 0.0,
-    };
+/// to be turned by the caller; `lump` when it hangs under another. Roots are
+/// not slabs: see [`root`].
+pub fn slab(own: Vec3, seed: u32, p: &Palette, near: bool, lump: bool) -> Mesh {
+    let outline = broken_square(own.x * 0.5, own.z * 0.5, seed, near && !lump);
     let mut kit = Kit::new();
-    let top = hx.max(hz);
-    body(&mut kit, &b, &|v: &V| match v.zone {
-        Zone::Cap => top_colour(p, seed, v, Vec2::new(v.a.cos(), v.a.sin()) * v.frac * top),
-        Zone::Bevel => look::stone::lip(p),
-        Zone::Bottom | Zone::Side => {
-            let under = look::stone::under(p, v.k, 1.0 - v.t);
-            let face = look::stone::face(p, v.k, 0.0, in_the_lip(v.down));
-            look::tint::mix(under, face, smooth(0.5, 0.95, v.t))
-        }
-    });
-    kit.lift_normals(0, 0.45);
+    rock(
+        &mut kit,
+        &Rock {
+            outline: &outline,
+            h: own.y,
+            seed,
+            cone: None,
+            faces: if near { 10 } else { 5 },
+            topped: !lump,
+        },
+        p,
+        near,
+    );
     lend(&mut kit, 0, p, true);
     kit.build()
 }
@@ -823,6 +1212,7 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
         rings: near,
         cuts: 0,
         waist: 0.0,
+        closed: true,
     };
     let mut kit = Kit::new();
     let top = hx.max(hz);
@@ -1025,7 +1415,7 @@ mod tests {
                         if kind == Kind::Root {
                             root(own, f(s.min.y), seed, &p, near)
                         } else {
-                            slab(own, f(s.min.y), seed, &p, near)
+                            slab(own, seed, &p, near, is_lump(s))
                         }
                     }
                     _ => continue,
@@ -1075,6 +1465,121 @@ mod tests {
             }
         }
         assert!(seen > 200, "only {seen} stones looked at");
+    }
+
+    /// **A jump is judged by the drawn edge**: every outline of every hung disc
+    /// and slab, at every point along it, is inside its solid and no further
+    /// inside than [`EDGE_BITE`] (a slab's chipped corners a hair more).
+    #[test]
+    fn a_broken_edge_stays_by_the_solids_edge() {
+        let along = |o: &[Vec2], f: &mut dyn FnMut(Vec2)| {
+            for k in 0..o.len() {
+                for i in 0..8 {
+                    f(o[k].lerp(o[(k + 1) % o.len()], i as f32 / 8.0));
+                }
+            }
+        };
+        for seed in [7u32, 11, 123, 9999, 31337] {
+            for near in [true, false] {
+                for r in [1.0f32, 1.65, 2.3, 3.0, 4.3] {
+                    let mut worst = 0.0f32;
+                    let mut out = f32::MIN;
+                    along(&broken_round(r, seed, near), &mut |at| {
+                        worst = worst.max(r - at.length());
+                        out = out.max(at.length() - r);
+                    });
+                    let most = if near { 0.15 } else { 0.3 };
+                    assert!(out <= 0.0 && worst <= most, "disc {r}: {out} {worst}");
+                }
+                for (hx, hz) in [(2.8f32, 2.1f32), (4.3, 3.3), (1.55, 1.13), (6.4, 6.4)] {
+                    let mut worst = 0.0f32;
+                    let mut out = f32::MIN;
+                    along(&broken_square(hx, hz, seed, near), &mut |at| {
+                        let inside = (hx - at.x.abs()).min(hz - at.y.abs());
+                        worst = worst.max(inside);
+                        out = out.max(-inside);
+                    });
+                    assert!(
+                        out <= 1e-4 && worst <= 0.16,
+                        "slab {hx}x{hz}: {out} {worst}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// **No holes**: every face of a broken stone is wound to face out, so
+    /// no edge is walked the same way twice (a face wound backwards is culled,
+    /// and shows as a black notch).
+    #[test]
+    fn a_broken_stone_has_no_face_turned_in() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        for (own, seed) in [
+            (Vec3::new(6.0, 1.8, 4.0), 7u32),
+            (Vec3::new(8.6, 0.7, 6.6), 123),
+            (Vec3::new(3.1, 1.2, 2.3), 9999),
+        ] {
+            for near in [true, false] {
+                let mut kit = Kit::new();
+                let cone = (own.x * 0.275, own.x * 0.5);
+                let outline = broken_round(cone.1, seed, near);
+                rock(
+                    &mut kit,
+                    &Rock {
+                        outline: &outline,
+                        h: own.y,
+                        seed,
+                        cone: Some(cone),
+                        faces: 8,
+                        topped: true,
+                    },
+                    &p,
+                    near,
+                );
+                for mesh in [kit.build(), slab(own, seed, &p, near, false)] {
+                    let ps = positions(&mesh);
+                    let ix: Vec<usize> = mesh.indices().unwrap().iter().collect();
+                    let at = |i: usize| ps[i].map(|v| (v * 2000.0).round() as i64);
+                    let mut walked = HashSet::new();
+                    for t in ix.chunks(3) {
+                        let c = [at(t[0]), at(t[1]), at(t[2])];
+                        if c[0] == c[1] || c[1] == c[2] || c[2] == c[0] {
+                            continue;
+                        }
+                        for i in 0..3 {
+                            assert!(
+                                walked.insert((c[i], c[(i + 1) % 3])),
+                                "seed {seed} near {near}: a face turned in at {:?}",
+                                c[i]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The same stone is built the same twice, and its far form reaches as
+    /// deep as its near one: nothing jumps as it changes detail.
+    #[test]
+    fn a_stone_is_the_same_twice_and_near_and_far_agree() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let own = Vec3::new(6.0, 1.8, 4.0);
+        let near = positions(&slab(own, 7, &p, true, false));
+        assert_eq!(near, positions(&slab(own, 7, &p, true, false)));
+        let far = positions(&slab(own, 7, &p, false, false));
+        for axis in 0..3 {
+            let span = |v: &[[f32; 3]]| {
+                let low = v.iter().map(|a| a[axis]).fold(f32::MAX, f32::min);
+                let high = v.iter().map(|a| a[axis]).fold(f32::MIN, f32::max);
+                (low, high)
+            };
+            let (a, b) = (span(&near), span(&far));
+            assert!(
+                (a.0 - b.0).abs() < 0.3 && (a.1 - b.1).abs() < 0.3,
+                "{a:?} {b:?}"
+            );
+        }
     }
 
     /// A far stone is a fraction of a near one.
