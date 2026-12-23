@@ -18,11 +18,11 @@ pub struct Label {
     pub on_screen: bool,
 }
 
-fn f(v: Fx) -> f32 {
+pub(crate) fn f(v: Fx) -> f32 {
     v.to_f32_for_render()
 }
 
-fn fx(v: f32) -> Fx {
+pub(crate) fn fx(v: f32) -> Fx {
     Fx::from_raw((v * 65536.0) as i32)
 }
 
@@ -310,6 +310,7 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
             }
         })
     };
+    let mut colours: Vec<Option<[f32; 3]>> = vec![None; RINGS * stride];
     for k in 0..RINGS {
         for j in 0..SECTORS {
             if !in_play(k, j) {
@@ -317,7 +318,17 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
             }
             let (p00, p01) = (pts[k * stride + j], pts[k * stride + j + 1]);
             let (p10, p11) = (pts[(k + 1) * stride + j], pts[(k + 1) * stride + j + 1]);
-            let mut albedo = style.of(material(k, j));
+            let m = material(k, j);
+            // Near, each quad is asked its own colour; far, a block of them.
+            let (bk, bj) = if k < FINE { (1, 1) } else { (2, 2) };
+            let cell = k / bk * bk * stride + j / bj * bj;
+            let mut albedo = *colours[cell].get_or_insert_with(|| {
+                let r = NEAREST * ratio.powf((k / bk * bk) as f32 + bk as f32 * 0.5);
+                let a = ((j / bj * bj) as f32 + bj as f32 * 0.5) * step;
+                let (x, z) = (ex + r * a.cos(), ez + r * a.sin());
+                crate::ground::colour(ground, &style.pal, m, turf, x, z)
+                    .unwrap_or_else(|| style.of(m))
+            });
             // Ground the eye can judge distances by: a coarse checker
             // anchored to the world, and a little life on each cell.
             let (cx, cz) = ((p00[0] + p11[0]) * 0.5, (p00[2] + p11[2]) * 0.5);

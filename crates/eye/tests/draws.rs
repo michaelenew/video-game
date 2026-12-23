@@ -372,3 +372,39 @@ fn what_is_veiled_is_not_drawn() {
     }
     assert!(veiled > 0, "it never veiled");
 }
+
+/// **What the ground is made of can be seen**: on the Underfall's plain the
+/// turf and the bare rock showing through it are different colours, and the
+/// rock is the greyer (a lure made of material did not exist for a tester).
+#[test]
+fn rock_shows_through_the_turf() {
+    let mut w = World::arrive(
+        [Class::Champion],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let fx = sim::Fx::from_int;
+    let at = sim::V3::new(fx(-141), fx(60), fx(300));
+    let y = w.terrain().ground_under(at);
+    w.players[0].pos = sim::V3::new(at.x, y, at.z);
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    let mut opts = eye::Options::new(320, 180);
+    opts.overlay = false;
+    opts.look = Some(eye::Look::degrees(200.0, -10.0));
+    let img = eye::draw_with(&w, 0, &opts);
+    let (mut green, mut grey) = (0, 0);
+    for (px, tag) in img.px.iter().zip(&img.depth.tag) {
+        if *tag != eye::words::LAND {
+            continue;
+        }
+        let [r, g, b] = px.map(i32::from);
+        if g > r + 40 {
+            green += 1;
+        } else if (g - r).abs() < 25 && (g - b).abs() < 25 {
+            grey += 1;
+        }
+    }
+    assert!(green > 2000 && grey > 1000, "{green} green, {grey} grey");
+}
