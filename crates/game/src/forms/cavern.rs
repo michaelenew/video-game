@@ -135,7 +135,13 @@ pub fn lift(x: f32, z: f32) -> f32 {
     let u = (RELIEF * low - 3.0 * fin).max(0.0);
     // Nothing at a seam: the lid's underside, or the opening of a hole.
     let seam = from_a_seam(x, z).min(super::throat::from_a_hole(x, z));
-    u * smooth(seam / SEAM)
+    let u = u * smooth(seam / SEAM);
+    // Flat where the great fall's collar lies under it.
+    if u > 0.0 {
+        u * smooth((super::fallwall::depth(x, z) - super::fallwall::FLAT) / 8.0)
+    } else {
+        u
+    }
 }
 
 /// Where the day comes in: how open to a hole a point is, 0..1, and its
@@ -148,7 +154,13 @@ fn opening(x: f32, z: f32) -> (f32, f32) {
 impl Kit {
     /// One triangle, flat, wound to face `out`, lit as if it faced `normal`,
     /// a colour and a gain at each corner.
-    fn glow_tri(&mut self, pts: [Vec3; 3], out: Vec3, normal: Vec3, c: [([f32; 3], f32); 3]) {
+    pub(super) fn glow_tri(
+        &mut self,
+        pts: [Vec3; 3],
+        out: Vec3,
+        normal: Vec3,
+        c: [([f32; 3], f32); 3],
+    ) {
         let raw = (pts[1] - pts[0]).cross(pts[2] - pts[0]);
         if raw.length_squared() < 1e-9 {
             return;
@@ -221,6 +233,26 @@ fn lattice(lo: f32, hi: f32, step: f32) -> Vec<f32> {
     v
 }
 
+/// The underside's rock about a world point `m`, `um` of the relief up.
+pub(super) fn under_rock(m: Vec3, um: f32) -> [f32; 3] {
+    let stain = vnoise(WORLD, m.x / 43.0, m.z / 43.0, 5);
+    let damp = vnoise(WORLD, m.x / 27.0, m.z / 27.0, 6) * um;
+    let jitter = hash01(WORLD, (m.x * 3.1) as i32 as u32, (m.z * 3.7) as i32 as u32);
+    // Pendants' tips catch the glow; the hollows are dark.
+    let tone = (0.80 - 0.75 * um + 0.3 * (jitter - 0.5)).clamp(0.0, 1.0);
+    look::cave::rock(tone, stain, damp)
+}
+
+/// The colour and the gain of that rock at a corner: paler and lit by the
+/// day where a hole opens.
+pub(super) fn under_colour(p: &Palette, rock: [f32; 3], x: f32, z: f32) -> ([f32; 3], f32) {
+    let (k, _) = opening(x, z);
+    (
+        look::tint::mix(rock, p.lip_rock(), k * 0.8),
+        1.0 + (look::cave::THROAT_UNDER_GAIN - 1.0) * k,
+    )
+}
+
 /// **A slab of the roof**: `min` and `max` are its corners on the map; the
 /// mesh is in its own coordinates about its middle, its underside lifted into
 /// the rock, its faces on a hole drawn as throat.
@@ -238,63 +270,75 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     for j in 0..zs.len() - 1 {
         for i in 0..xs.len() - 1 {
             let (x0, x1, z0, z1) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
-            let q = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)];
-            let u = q.map(|(x, z)| hgt(x, z));
-            let pts = [0, 1, 2, 3].map(|k| local(q[k].0, floor + u[k], q[k].1));
-            // The diagonal that follows the low corners, so a pendant is a
-            // point and not a crease.
-            let flip = (u[0] + u[2]) < (u[1] + u[3]);
-            let tris: [[usize; 3]; 2] = if flip {
-                [[0, 1, 3], [1, 2, 3]]
-            } else {
-                [[0, 1, 2], [0, 2, 3]]
-            };
-            for t in tris {
-                let (a, b, c) = (pts[t[0]], pts[t[1]], pts[t[2]]);
-                let m = (a + b + c) / 3.0 + centre;
-                let um = (u[t[0]] + u[t[1]] + u[t[2]]) / 3.0 / RELIEF;
-                let stain = vnoise(WORLD, m.x / 43.0, m.z / 43.0, 5);
-                let damp = vnoise(WORLD, m.x / 27.0, m.z / 27.0, 6) * um;
-                let jitter = hash01(WORLD, (m.x * 3.1) as i32 as u32, (m.z * 3.7) as i32 as u32);
-                // Pendants' tips catch the glow; the hollows are dark.
-                let tone = (0.80 - 0.75 * um + 0.3 * (jitter - 0.5)).clamp(0.0, 1.0);
-                let rock = look::cave::rock(tone, stain, damp);
-                let raw = (b - a).cross(c - a).normalize_or(Vec3::NEG_Y);
-                let facing = if raw.y > 0.0 { -raw } else { raw };
-                let lit = Vec3::new(facing.x * 0.9, 0.0, facing.z * 0.9) + Vec3::Y * 0.5;
-                let col = |v: Vec3| {
-                    let w = v + centre;
-                    let (k, _) = opening(w.x, w.z);
-                    (
-                        look::tint::mix(rock, bone, k * 0.8),
-                        1.0 + (look::cave::THROAT_UNDER_GAIN - 1.0) * k,
-                    )
+            let q = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+            let u = q.map(|[x, z]| hgt(x, z));
+            // By the great fall's hole the cell is cut back from it, in
+            // small parts: flat near the hole, and as the whole cell's
+            // corners beyond, so that it still meets its neighbours.
+            let mut parts = Vec::new();
+            match super::fallwall::cut_back(q) {
+                None => parts.push((q, u)),
+                Some(cells) => {
+                    for cell in cells {
+                        let pts = cell.map(|[s, t]| super::fallwall::between(q, s, t));
+                        let up = [0, 1, 2, 3].map(|k| {
+                            let [s, t] = cell[k];
+                            let near = u[0] + (u[1] - u[0]) * s;
+                            let far = u[3] + (u[2] - u[3]) * s;
+                            if super::fallwall::depth(pts[k][0], pts[k][1]) < super::fallwall::FLAT
+                            {
+                                0.0
+                            } else {
+                                near + (far - near) * t
+                            }
+                        });
+                        parts.push((pts, up));
+                    }
+                }
+            }
+            for (q, u) in parts {
+                let pts = [0, 1, 2, 3].map(|k| local(q[k][0], floor + u[k], q[k][1]));
+                // The diagonal that follows the low corners, so a pendant is a
+                // point and not a crease.
+                let flip = (u[0] + u[2]) < (u[1] + u[3]);
+                let tris: [[usize; 3]; 2] = if flip {
+                    [[0, 1, 3], [1, 2, 3]]
+                } else {
+                    [[0, 1, 2], [0, 2, 3]]
                 };
-                kit.glow_tri([a, b, c], Vec3::NEG_Y, lit, [col(a), col(b), col(c)]);
+                for t in tris {
+                    let (a, b, c) = (pts[t[0]], pts[t[1]], pts[t[2]]);
+                    let m = (a + b + c) / 3.0 + centre;
+                    let um = (u[t[0]] + u[t[1]] + u[t[2]]) / 3.0 / RELIEF;
+                    let rock = under_rock(m, um);
+                    let raw = (b - a).cross(c - a).normalize_or(Vec3::NEG_Y);
+                    let facing = if raw.y > 0.0 { -raw } else { raw };
+                    let lit = Vec3::new(facing.x * 0.9, 0.0, facing.z * 0.9) + Vec3::Y * 0.5;
+                    let col = |v: Vec3| under_colour(p, rock, v.x + centre.x, v.z + centre.z);
+                    kit.glow_tri([a, b, c], Vec3::NEG_Y, lit, [col(a), col(b), col(c)]);
+                }
             }
         }
     }
     // The dark cap above the relief: a hairline between slabs shows rock.
     let cap = look::cave::rock(0.0, 0.0, 0.0).map(|v| v * 0.6);
     let y = floor + RELIEF + 0.5;
-    let k = [
-        local(min.x, y, min.z),
-        local(max.x, y, min.z),
-        local(max.x, y, max.z),
-        local(min.x, y, max.z),
+    let q = [
+        [min.x, min.z],
+        [max.x, min.z],
+        [max.x, max.z],
+        [min.x, max.z],
     ];
-    kit.glow_tri(
-        [k[0], k[1], k[2]],
-        Vec3::NEG_Y,
-        Vec3::Y,
-        [(cap, 1.0), (cap, 1.0), (cap, 1.0)],
-    );
-    kit.glow_tri(
-        [k[0], k[2], k[3]],
-        Vec3::NEG_Y,
-        Vec3::Y,
-        [(cap, 1.0), (cap, 1.0), (cap, 1.0)],
-    );
+    let whole = vec![[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]];
+    for part in super::fallwall::cut_back(q).unwrap_or(whole) {
+        let k = part.map(|[s, t]| {
+            let [x, z] = super::fallwall::between(q, s, t);
+            local(x, y, z)
+        });
+        for t in [[0, 1, 2], [0, 2, 3]] {
+            kit.glow_tri(t.map(|i| k[i]), Vec3::NEG_Y, Vec3::Y, [(cap, 1.0); 3]);
+        }
+    }
     // ---- A few stalactites of their own -------------------------------------
     for j in 0..if near { zs.len() - 1 } else { 0 } {
         for i in 0..xs.len() - 1 {
@@ -352,6 +396,14 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     ];
     for (out, a, b) in sides {
         throat(&mut kit, centre, out, a, b, floor, max.y, bone);
+    }
+    // A sliver by the great fall is cut away whole: a speck inside the rock,
+    // under the ground, so that no mesh is empty.
+    if kit.len() == 0 {
+        let top = Vec3::Y * ((max.y - min.y) * 0.5 - 0.1);
+        let c = (cap, 1.0);
+        let pts = [top, top + Vec3::X * 0.02, top - Vec3::Y * 0.02];
+        kit.glow_tri(pts, Vec3::Z, Vec3::Y, [c, c, c]);
     }
     kit.build()
 }
@@ -468,7 +520,9 @@ fn throat(
         let (x, z, _) = at(k as f32 / 8.0, y0);
         super::throat::from_a_hole(x, z) < THROAT_AT
     });
-    if !on_a_hole {
+    // The great fall's hole has one wall for all of it (`forms::fallwall`).
+    let (x, z, _) = at(0.5, y0);
+    if !on_a_hole || super::throat::at_the_fall(x, z) {
         return;
     }
     // **The cut is nothing wherever the face is not open to the hole**: at its
@@ -526,14 +580,7 @@ fn throat(
                 let (_, y, x, z) = v[k];
                 let share = ((y - y0) / (y1 - y0)).clamp(0.0, 1.0);
                 let (open, _) = opening(x, z);
-                // The fall's hole is the one the day comes down brightest: its
-                // throat is lit harder; the new hole's is as it was.
-                let (gain, power) = if super::throat::at_the_fall(x, z) {
-                    (look::cave::THROAT_GAIN_FALL, look::cave::THROAT_LIP)
-                } else {
-                    (look::cave::THROAT_GAIN, look::cave::THROAT_FALL)
-                };
-                let lit = gain * share.powf(power) * open;
+                let lit = look::cave::THROAT_GAIN * share.powf(look::cave::THROAT_FALL) * open;
                 let rock = look::cave::rock(tone, stain, 0.0);
                 (
                     look::tint::mix(rock, bone, (0.35 + 0.5 * share) * open),
@@ -741,7 +788,7 @@ mod tests {
                 Vec3::new(120.0, SHELF_TOP as f32, 305.0),
             ),
             (
-                Vec3::new(3.0, under, 495.0),
+                Vec3::new(3.0, under, 485.0),
                 Vec3::new(9.0, SHELF_TOP as f32, 500.0),
             ),
         ] {

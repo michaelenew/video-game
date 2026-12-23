@@ -295,6 +295,110 @@ pub fn open_to_sky(x: i32, z: i32) -> bool {
         || new_hole_back(x).is_some_and(|b| z > b && z < front_z(x))
 }
 
+/// **The hole's rim as it is solid**: [`FALL_HOLE`] torn, a point every two
+/// or three metres standing out over the hole or bitten back into the lid, in
+/// `(x, z)` **centimetres**. A table, as [`FRONT`] is; made once from the
+/// outline and then kept by hand. By the broken rocks, the spur and the exit
+/// stone it goes no more than 30 cm into the lid.
+#[rustfmt::skip]
+pub const FALL_TORN: &[(i32, i32)] = &[
+    (700, 58400), (425, 58400), (88, 58351), (-284, 58400), (-507, 58329),
+    (-707, 58400), (-1035, 58390), (-1196, 58176), (-1502, 58253), (-1696, 58098),
+    (-1859, 57988), (-1893, 57622), (-2137, 57353), (-2104, 57116), (-2421, 56804),
+    (-2488, 56511), (-2463, 56274), (-2568, 56113), (-2567, 55739), (-2692, 55494),
+    (-2670, 55103), (-2804, 54935), (-2765, 54807), (-2782, 54556), (-2573, 54261),
+    (-2562, 53772), (-2820, 53620), (-2818, 53320), (-3077, 53240), (-3187, 52907),
+    (-3429, 52835), (-3468, 52499), (-3741, 52350), (-3811, 52194), (-3759, 52037),
+    (-3518, 51799), (-3518, 51527), (-3212, 51399), (-3224, 51139), (-2984, 50837),
+    (-2757, 50647), (-2435, 50606), (-2242, 50428), (-1913, 50379), (-1629, 50103),
+    (-1298, 50134), (-1202, 49976), (-871, 49899), (-497, 50002), (-170, 49867),
+    (7, 49926), (358, 49777), (550, 49885), (799, 49804), (1081, 49832),
+    (1246, 50028), (1484, 49935), (1638, 50185), (1985, 50153), (2205, 50337),
+    (2471, 50318), (2574, 50407), (2719, 50618), (2588, 50822), (2836, 51094),
+    (2760, 51406), (2955, 51618), (2993, 51997), (2864, 52356), (2607, 52593),
+    (2646, 52866), (2386, 53002), (2395, 53331), (2168, 53610), (2361, 53820),
+    (2254, 54137), (2490, 54355), (2419, 54653), (2601, 54900), (2667, 55115),
+    (2508, 55318), (2610, 55604), (2388, 55896), (2503, 56075), (2366, 56326),
+    (2385, 56792), (2270, 57102), (2073, 57232), (2035, 57556), (1765, 57805),
+    (1711, 58136), (1505, 58212), (1252, 58192), (1017, 58382),
+];
+
+/// The part of the roof tiled finely to [`FALL_TORN`]: from this `z` to
+/// [`Z_FAR`], between these two `x` (metres).
+pub const TORN_Z: i32 = 495;
+pub const TORN_X: (i32, i32) = (-46, 36);
+
+/// The depths of the rows the rim is cut in, in turn, in centimetres:
+/// uneven, so the steps left along a slant are not one size. **Whole metres**:
+/// a seam between two rows is then where every other seam of the roof is, off
+/// the half metres a point is asked about (`tests/roof.rs`). The order keeps a
+/// seam off `z` 582, where the lit crystal at the notch is asked for its
+/// ground (`tests/underfall_course.rs`).
+const ROWS: [i32; 9] = [200, 100, 200, 300, 100, 200, 100, 200, 200];
+
+/// The rent's own spans, in centimetres, for a torn row: those of the lid's
+/// slice the row's middle `z_cm` is in, so that a row is a new box only where
+/// the torn rim moves it. **Where the rent's edge is the hole's** (the notch
+/// at the great fall: an end of each within [`SNAP`]) the rent ends on the
+/// torn line, so the rim there is the lid's alone, with no sliver of infill
+/// along it.
+pub fn rent_of_row(z_cm: i32, holes: &[(i32, i32)]) -> Vec<(i32, i32)> {
+    let deep = super::layout::SLICE;
+    let from = Z_NEAR + (z_cm / 100 - Z_NEAR).div_euclid(deep) * deep;
+    let s = spans(from + ((from + deep).min(Z_FAR) - from) / 2);
+    let snap = |end: i32, to: Option<i32>| to.filter(|t| (t - end).abs() <= SNAP).unwrap_or(end);
+    s.x[..s.n]
+        .iter()
+        .map(|&(a, c)| {
+            let (a, c) = (a * 100, c * 100);
+            let west = holes.iter().map(|h| h.0).min_by_key(|h| (h - a).abs());
+            let east = holes.iter().map(|h| h.1).min_by_key(|h| (h - c).abs());
+            (snap(a, west), snap(c, east))
+        })
+        .collect()
+}
+
+/// How near, in centimetres, a rent's end and a hole's are one edge.
+const SNAP: i32 = 450;
+
+/// **A row of the torn rim**: `z` from and to, and the hole's `x` spans in it,
+/// west to east, all in centimetres. The ends are about a quarter
+/// of a metre apart, so no box cut to them is thinner than 24 cm, and rock narrower than a metre
+/// between two spans is left out (a rim to hang from with nowhere to stand).
+pub fn torn_rows() -> Vec<(i32, i32, Vec<(i32, i32)>)> {
+    let mut out = Vec::new();
+    let mut z = TORN_Z * 100;
+    for deep in ROWS.iter().cycle() {
+        if z >= Z_FAR * 100 {
+            break;
+        }
+        let z1 = (z + deep).min(Z_FAR * 100);
+        let s = spans_in(FALL_TORN, z + (z1 - z) / 2);
+        // About a quarter of a metre apart, and a centimetre off the exact
+        // quarters: an end on one is where a test of the drawing samples
+        // (`game::forms::summit`), a hair to either side of it.
+        let quarter = |v: i32| {
+            let m = v.div_euclid(100) * 100;
+            [m, m + 26, m + 51, m + 75, m + 100]
+                .into_iter()
+                .min_by_key(|e| (e - v).abs())
+                .unwrap_or(m)
+        };
+        let mut v: Vec<(i32, i32)> = Vec::new();
+        for &(a, c) in &s.x[..s.n] {
+            let (a, c) = (quarter(a), quarter(c));
+            match v.last_mut() {
+                Some(l) if a - l.1 < 100 => l.1 = l.1.max(c),
+                _ if c > a => v.push((a, c)),
+                _ => {}
+            }
+        }
+        out.push((z, z1, v));
+        z = z1;
+    }
+    out
+}
+
 /// The most intervals a scanline of the rent can have.
 pub const MAX_SPANS: usize = 6;
 
