@@ -25,6 +25,7 @@ The pictures are the game's, with the camera placed by hand over the lookout
 deep now, with gaps too narrow for the water test's metre grid; a body swims
 out of it holding a third of all directions, and the test asks the body. The
 play tool's `go waterfall` made for a boulder's top too high for it to count
-as arrived; it now picks a place at the right height, and ends on the shore at
+as arrived; for what stands in deep
+water it now picks a place at a height that counts, and ends on the shore at
 (-7, 546). **Not fixed by it**: three stones over the apron itself, at
 (11.3, 544.2), (2.6, 541.4) and (-4.2, 545.0), the Underfall lead's.
