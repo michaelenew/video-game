@@ -141,7 +141,7 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
-§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you (at that start only); the wake
+§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a wreck near you (at that start only); the wake
 §n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
 §n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
@@ -1051,8 +1051,16 @@ impl Session {
         } else {
             self.scene_text()
         };
+        // The dying hunter's first words are said as the eyes open.
+        let first_order = self
+            .camp
+            .as_mut()
+            .and_then(|c| c.hear(&self.w))
+            .map_or(String::new(), |says| {
+                format!("\n{}: \"{says}\"", sim::underfall::orders::SPEAKER)
+            });
         let opening = format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{}{scene}",
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
             if novice { "Novice" } else { class.name() },
             // Walkers took the blue figure in front of the camera for a pillar,
             // a creature, or whatever stood behind it (2026-12-23).
@@ -1062,6 +1070,7 @@ impl Session {
                 ""
             },
             self.camp_waking(),
+            first_order,
         ) + &self.morph_waking();
         if self.sight_round {
             let round = self.round_lines();
