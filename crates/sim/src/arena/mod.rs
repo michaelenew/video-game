@@ -2634,7 +2634,13 @@ impl Terrain {
         let radius = t::body_radius();
         let feet = stand.y.add(SKIN);
         let head = stand.y.add(t::body_height());
-        if self.ceiling_over(stand.x, stand.z, stand.y).is_some() {
+        // A ceiling within reach of the hold, not a cavern's lid a hundred
+        // metres up, which is open sky to somebody on a rim.
+        let near = head.add(t::body_height());
+        if self
+            .ceiling_over(stand.x, stand.z, stand.y)
+            .is_some_and(|c| c.raw() < near.raw())
+        {
             return true;
         }
         self.around(stand, radius).any(|s| {
