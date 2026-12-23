@@ -32,7 +32,10 @@ fn told_after(attack: Attack, command: &str) -> Option<(String, String)> {
         .find_map(|k| told_of(k, attack, command))
 }
 
-/// Whether Underfall kind `k` is a stone kind whose conjure is this attack.
+/// Whether Underfall kind `k` is a stone kind of the land whose conjure is this
+/// attack. Of the land, because [`told_of`] writes the blow straight into the
+/// record, and a swimmer resting under the water comes up to a blow's depth
+/// before it begins one (`sim/tests/water_dive.rs`).
 fn has_attack(k: usize, attack: Attack) -> bool {
     {
         let g = world::genome_of(k);
@@ -49,6 +52,7 @@ fn has_attack(k: usize, attack: Attack) -> bool {
             _ => spec.reach,
         };
         g.organ.magic == sim::breed::Magic::Stone
+            && g.form.medium == sim::breed::Medium::Land
             && g.mind.swarm.count == 0
             && stone::pick(g, aimed, spec.reach) == attack
     }

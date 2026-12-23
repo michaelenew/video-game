@@ -636,11 +636,37 @@ fn staggered(w: &World, who: usize) -> bool {
     )
 }
 
+/// **Whether a kind's home is somewhere [`begin`] can stage a blow**: it writes
+/// one straight into the record of a creature standing at home, with fighters
+/// put on the floor round it. So the floor is level where they go (a fighter
+/// two metres off is not on a ledge over it), and the water, if any, too
+/// shallow for this body to dive: one resting under the water does not begin a
+/// blow there, it comes up to the blow's depth first so that the windup is seen
+/// (`Actor::step_in`; `tests/water_dive.rs` holds that for every swimmer).
+fn stageable(k: usize) -> bool {
+    use sim::breed::place::Place;
+    let w = World::bred_hunt([Class::Champion; 2], k, 14);
+    let t = w.terrain();
+    let home = world::home_in(k, w.map_origin(), &t);
+    let level = (-3..=3).all(|dx| {
+        (-3..=3).all(|dz| {
+            let there = V3::new(home.x.add(m(dx)), m(1000), home.z.add(m(dz)));
+            t.floor_below(there).sub(home.y).abs() <= Fx::ratio(1, 4)
+        })
+    });
+    let tall = Actor::new(&TABLE[k].genome, home, Fx::ZERO).height();
+    let dives = t
+        .water_column(home.x, home.z)
+        .is_some_and(|(surface, bed)| sim::water::depths(surface, bed, tall).is_some());
+    level && !dives
+}
+
 /// The stone kinds the world fights in, one for each attack (the first
-/// baked kind with that attack).
+/// baked kind with that attack whose home a blow can be staged at).
 fn world_kind(attack: Attack) -> usize {
     underfall_with(attack)
         .into_iter()
+        .filter(|&k| stageable(k))
         .find(|&k| {
             // The attack the kind's cast is, at the range the test aims at,
             // is the one asked for: a creature with two uses the range.
