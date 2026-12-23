@@ -141,7 +141,7 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
-§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
+§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you (at that start only); the wake
 §n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
 §n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve

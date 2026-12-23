@@ -136,3 +136,8 @@ Underfall's rock (`Atlas::cut_away` split from `hidden`); a cavern's lid is no r
 (`Terrain::roofed`); play turns before it clicks. A swimmer's shot splashes where it leaves the hand
 (`World::splashes`; Look need change nothing). `sim breed` 58 -> 25 processor-seconds.
 Not done: the Brackenmaw's win rates were not run again after the turn-on-a-blow change.
+
+### 2026-12-23, later -- offered
+The hunts table run again (the same to the hunt: the arena alone never sends it home), the rig's `get away` and
+`do attack`, fighters posed in the testers' picture, three more blind walks (the second round, same README).
+Open: the shore's difficulty is measured by nothing (the scripted hunter loses all there, old build and new).
