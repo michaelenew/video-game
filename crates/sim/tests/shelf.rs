@@ -1768,15 +1768,15 @@ fn two_stand(w: &mut World, a: V3, b: V3, frames: u32) {
 
 /// The two places a kind of the open ground lives: a spot 8 m from its home
 /// on the lid, and one a metre from its home in the basin (four slots go to
-/// the nearest); and a spot far from
-/// both.
+/// the nearest); and a spot out of sight of both (one put back to rest is put back
+/// unseen, `world::SEEN_FROM`).
 fn both_homes(w: &World, kind: usize) -> (V3, V3, V3) {
     let (x, z) = sim::shelf::open::fauna::home(kind).unwrap();
     let lid = V3::new(m(x + 8), m(underfall::layout::SHELF_TOP), m(z));
     let (x, z) = sim::breed::homes::home(kind);
     let (x, z) = (m(x + 1), m(z));
     let basin = V3::new(x, w.terrain().relief_at(x, z), z);
-    (lid, basin, V3::new(m(-600), m(190), m(900)))
+    (lid, basin, V3::new(m(-1400), m(190), m(1700)))
 }
 
 fn on_lid(p: V3) -> bool {
