@@ -228,7 +228,7 @@ walked on by hand (`raw w`). For the Rig.
 ### Tests
 
 The gate that was running on the first pass passed (`gate: PASS in 1078 s at
-c79fe27f`). **This pass has not been gated.**
+c79fe27f`). **This pass, merged with line 43442d37, passed the gate at d2ac790c** (log target/gate-shelf5.log).
 
 ```
 tests/shelf.rs: 12 passed

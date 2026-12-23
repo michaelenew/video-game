@@ -1,5 +1,6 @@
-# Shelf lead -- status (ACTIVE 2026-12-23 15:06Z, one job, hold 18:20Z)
-- NOW: a first step that shows -- built (docs/world/shelf-r3/results.md), six blind walks read (docs/world/playtests/2026-12-23_shelf/README.md): six of six followed the way and got onto a first step. Final gate running on the merge d2ac790c (line 43442d37), log target/gate-shelf5.log; then offer, park.
+# Shelf lead -- status (PARKED 2026-12-23, first steps offered; wakes only on the coordinator)
+
+- OFFERED (12-23): a first step that shows, on the mountain and the tower, and a worn way to both (docs/world/shelf-r3/results.md). Six blind walks: six of six followed the way and got onto a first step (docs/world/playtests/2026-12-23_shelf/README.md). Gate PASS on the merge d2ac790c, line 43442d37; docs only since.
 - Next, for when woken, in order: something on the mountain's rest shelf (23.5 m) that pays and says "this is the end for now"; the tower's root drawn as a root, not a red prize; something on the plain toward the sinkhole; natural shapes for the stair (it is ruler-made); then round two's climb.
 
 - Job now (coordinator, 12-22): make the first minutes after climbing out of the Underfall worth it, by the owner's method (lure rounds, blind walks, start dense, natural shapes, intricate ground, build by rule then tune).
