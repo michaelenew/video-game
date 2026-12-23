@@ -57,6 +57,7 @@ pub mod replay;
 pub mod salvage;
 pub mod search;
 pub mod shadow;
+pub mod shelf;
 pub mod sign;
 pub mod species;
 pub mod state;

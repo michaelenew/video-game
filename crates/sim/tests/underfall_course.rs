@@ -305,7 +305,15 @@ fn the_bobbing_stones_are_drifts_in_pairs_half_a_cycle_apart() {
     }
     // They are on the map with everything else.
     let atlas = sim::atlas::Atlas::compose(&sim::underfall::plan());
-    assert_eq!(atlas.drifts.len(), drifts.len());
+    // Every one of the course's own is there; the place holds other
+    // sections' drifts too (the Shelf's), so it is not the whole list.
+    for d in &drifts {
+        assert!(
+            atlas.drifts.contains(d),
+            "a bobbing stone is not on the map"
+        );
+    }
+    assert!(atlas.drifts.len() >= drifts.len());
 }
 
 // ---------------------------------------------------------------------------
