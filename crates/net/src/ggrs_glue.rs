@@ -128,11 +128,27 @@ pub fn handle_requests_kept(
     mut watch: impl FnMut(&World, [Input; MAX_PLAYERS], &World),
 ) {
     advance_each(world, requests, None, |world, inputs| {
-        let before = world.clone();
-        ledger.record(&before, inputs);
-        ledger.advance(world, inputs);
-        watch(&before, inputs, world);
+        kept(world, ledger, inputs, &mut watch);
     });
+}
+
+/// One frame made on the ledger. The tape's copy of the world before is the
+/// one `watch` is shown, so a frame copies the world once for both.
+fn kept(
+    world: &mut World,
+    ledger: &mut regions::Ledger,
+    inputs: [Input; MAX_PLAYERS],
+    watch: &mut impl FnMut(&World, [Input; MAX_PLAYERS], &World),
+) {
+    ledger.record(world, inputs);
+    let frame = world.frame.wrapping_add(1);
+    let before = &ledger
+        .tape()
+        .get(frame)
+        .expect("the frame just recorded")
+        .before;
+    ledger.advance(world, inputs);
+    watch(before, inputs, world);
 }
 
 /// [`handle_requests_kept`] for **a lineup** (`crate::lobby`): GGRS's player
@@ -148,10 +164,7 @@ pub fn handle_requests_seated(
     mut watch: impl FnMut(&World, [Input; MAX_PLAYERS], &World),
 ) {
     advance_each(world, requests, Some(seats), |world, inputs| {
-        let before = world.clone();
-        ledger.record(&before, inputs);
-        ledger.advance(world, inputs);
-        watch(&before, inputs, world);
+        kept(world, ledger, inputs, &mut watch);
     });
 }
 

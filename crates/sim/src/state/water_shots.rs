@@ -1,0 +1,174 @@
+//! **What water leaves of a hurt** (`crate::water`, "a shot through water"):
+//! the world's side of it, one question for each way something lands --
+//! an effect, a fighter's volume, a creature's. A child of `state` so it
+//! reaches the fighters' volumes; every damage path asks here rather than
+//! working water out beside itself.
+
+use super::*;
+use crate::water::{self, Soak};
+
+/// The middle of a body standing at `p`: where a hit is measured to.
+pub(super) fn middle(p: &Player) -> V3 {
+    V3::new(p.pos.x, p.pos.y.add(p.hurt_height().mul(HALF)), p.pos.z)
+}
+
+const HALF: Fx = Fx::ratio(1, 2);
+
+impl World {
+    /// Water's share of what `effect` deals at `at`: all of it for anything
+    /// water does not touch, and everywhere there is no water.
+    pub(super) fn soak_effect(&self, effect: &Effect, at: V3) -> Fx {
+        let soak = effect.water();
+        if soak == Soak::No || !self.valley.on {
+            return Fx::ONE;
+        }
+        let ground = self.terrain();
+        match soak {
+            Soak::No => Fx::ONE,
+            Soak::Shot => {
+                // Along its own path: from where it was thrown, and the
+                // whirl's from the hand that threw it.
+                let from = match self.players.get(effect.owner as usize) {
+                    Some(owner) if effect.kind == EffectKind::ShadowWhirl => middle(owner),
+                    _ => effect.pos,
+                };
+                water::shot_from(&ground, from, at)
+            }
+            Soak::Strike => water::from_above(&ground, at),
+            Soak::Fire => water::fire_at(&ground, at),
+        }
+    }
+
+    /// Water's share of what the volume `attacker` has out deals at `at`.
+    pub(super) fn soak_swing(&self, attacker: &Player, at: V3) -> Fx {
+        if !self.valley.on {
+            return Fx::ONE;
+        }
+        let Some(kind) = attacker.action.attack_kind() else {
+            return Fx::ONE;
+        };
+        let soak = water::of_move(attacker.class, kind);
+        if soak == Soak::No {
+            return Fx::ONE;
+        }
+        let Some(out) = hitbox(attacker) else {
+            return Fx::ONE;
+        };
+        let ground = self.terrain();
+        match soak {
+            Soak::No => Fx::ONE,
+            Soak::Shot => water::shot_from(&ground, out.from, at),
+            Soak::Strike => water::from_above(&ground, at),
+            Soak::Fire => water::fire_at(&ground, out.from),
+        }
+    }
+
+    /// What a bred creature's blow deals at `at`: a thrown one fades along
+    /// its path from where it was thrown, and its fire burns less over deep
+    /// water.
+    pub(super) fn soak_bred(&self, blow: &crate::breed::world::Blow, at: V3) -> i32 {
+        let Some(thrown) = blow.hit.thrown else {
+            return blow.damage;
+        };
+        if !self.valley.on {
+            return blow.damage;
+        }
+        let ground = self.terrain();
+        let mut damage = water::worth(blow.damage, water::shot_from(&ground, thrown.from, at));
+        if thrown.fire {
+            damage = water::worth(damage, water::fire_at(&ground, at));
+        }
+        damage
+    }
+
+    /// Water's share of what a creature's move `kind` deals at `at`.
+    pub(super) fn soak_creature(&self, beast: &Monster, kind: u8, at: V3) -> Fx {
+        let soak = water::of_creature(beast.species, kind);
+        if soak == Soak::No || !self.valley.on {
+            return Fx::ONE;
+        }
+        let ground = self.terrain();
+        match soak {
+            Soak::Shot => water::shot_from(&ground, water::mouth_of(beast), at),
+            Soak::Strike => water::from_above(&ground, at),
+            _ => Fx::ONE,
+        }
+    }
+
+    /// **Where shots crossed the water's surface this frame**, for a splash
+    /// to be drawn and sounded: every flying thing's leg from `before` to
+    /// now, and every line delivered at once on the frame it came out, asked
+    /// `water::crossing`. A query on two snapshots; nothing is kept and
+    /// nothing in the simulation reads it. Creatures' sprays, quills and
+    /// thrown stones are not in it.
+    pub fn splashes(&self, before: &World, mut found: impl FnMut(V3)) {
+        if !self.valley.on || before.map_origin() != self.map_origin() {
+            return;
+        }
+        let ground = self.terrain();
+        let mut leg = |a: V3, b: V3| {
+            if let Some(at) = water::crossing(&ground, a, b) {
+                found(at);
+            }
+        };
+        // Bolts, gusts and shards: from where they were, or, new this frame,
+        // from where they left.
+        macro_rules! flights {
+            ($field:ident) => {
+                for (was, now) in before.$field.iter().zip(self.$field.iter()) {
+                    let Some(now) = now else { continue };
+                    let from = was
+                        .filter(|w| w.owner == now.owner && w.travelled < now.travelled)
+                        .map_or_else(|| now.pos.sub(now.dir.scale(now.travelled)), |w| w.pos);
+                    leg(from, now.pos);
+                }
+            };
+        }
+        flights!(bolts);
+        flights!(gusts);
+        flights!(debris);
+        for (was, now) in before.effects.iter().zip(self.effects.iter()) {
+            let Some(now) = now else { continue };
+            let same =
+                was.filter(|w| w.kind == now.kind && w.owner == now.owner && w.age < now.age);
+            match now.kind {
+                EffectKind::Crescent | EffectKind::Javelin => {
+                    let from = same.map_or(now.pos, |w| w.head(&ground));
+                    leg(from, now.head(&ground));
+                }
+                EffectKind::ShadowFan => {
+                    for blade in 0..moves::reaver::blades(now.slot) {
+                        let from = same.map_or(now.pos, |w| w.fan_blade_at(blade, &ground));
+                        leg(from, now.fan_blade_at(blade, &ground));
+                    }
+                }
+                EffectKind::ScytheHead => leg(same.map_or(now.pos, |w| w.home), now.home),
+                EffectKind::Haemorrhage | EffectKind::Nail => {
+                    leg(same.map_or(now.pos, |w| w.bolt_at()), now.bolt_at());
+                }
+                // Laid along its line at once.
+                EffectKind::FireCarpet | EffectKind::Tether if same.is_none() => {
+                    leg(now.pos, now.pos.add(now.dir.scale(now.reach)));
+                }
+                _ => {}
+            }
+        }
+        for (was, now) in before.players.iter().zip(self.players.iter()) {
+            if let Some(Shield::Flying { pos, .. }) = now.shield() {
+                let from = was.shield().and_then(|s| s.world_pos());
+                leg(from.unwrap_or(pos), pos);
+            }
+            let Action::Active { kind, .. } = now.action else {
+                continue;
+            };
+            if matches!(was.action, Action::Active { .. })
+                || water::of_move(now.class, kind) != Soak::Shot
+            {
+                continue;
+            }
+            if let Some(out) = hitbox(now).filter(Hitbox::is_a_beam) {
+                leg(out.from, out.to);
+            }
+        }
+    }
+}

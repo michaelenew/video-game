@@ -1489,3 +1489,27 @@ Underfall round 13 goes now.
   summit::solids(), sets the_top_is_twenty_five_rocks to 13, repoints
   PEAK_HEAD; Look reads sim::shelf::peak::{PEAK,TALL}; then summit::PEAK
   goes. Shelf lead parked.
+
+## 2026-12-23 01:05 UTC — Engine's water merged
+
+- Merged whole: `claude/world-engine` b3d3a4f2 (swimmers fight, swim 0.55,
+  wade 0.75; shots 75% in water, damage to no less than 60% over 10 m; fire
+  half over water; animals dive and surface; two freezes gone). gate.sh on
+  the merge with the line (f94180b8): PASS in 1377 s, 3156 passed, 0 failed,
+  41 ignored (was 37), TIMING OK. 420 s of that was building.
+- Known: nobody has played it; swimmer stands up to slash (pose owed, Look
+  and Rig: water-bodies/swim-attack-pose.md); shots 1-3 m short near the end
+  of range one aim in five; browser page type-checked only.
+- Queue: Underfall f620e4c4 and Creature bf675b45, gated together next.
+
+## 2026-12-23 01:30 UTC — Engine's last merged; Creature's restock sent back
+
+- Merged whole (fast-forward): `claude/world-engine` 11a0cbcd. Sits on the
+  line (1af03875); gate PASS at 7bb69639 (573 s, 3163 passed), status file
+  only since. The Brackenmaw swims after a fighter into deep water; drawn
+  water and simulated water now agree in the Underfall (9,357 m2 -> 0).
+  Engine parked.
+- Creature bf675b45 NOT merged: gated with the line and Underfall f620e4c4,
+  3 stone tests fail (a stamp windup dropped after one frame, target in
+  shallows). Creature woken with one worker to find the cause.
+- Underfall f620e4c4: gating alone on the new line.
