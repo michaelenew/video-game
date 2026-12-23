@@ -102,12 +102,15 @@ fn hashed(class: Class, seed: u32, frames: u32) -> u64 {
 // least `air_drift_floor`, a lip is landed on, and a ledge is caught out of a
 // move's recovery (feel-log.md). Every scripted hunter jumps and steers.
 const PINNED: [(Class, u32, u64); 7] = [
+    // **Every hunt but the Blood mage's moved 2026-12-23, deliberately**: "wounded
+    // animals commit harder" is a bonus on a move that fits, no longer a
+    // reason to throw one that does not (`Monster::appetite`, feel-log.md).
     // The Reaver, Blood mage, Dual mage and Elementalist moved 2026-12-08,
     // deliberately: their damage on a creature (`tuning::creature_worth`), and
     // the Dual mage's hand throwing her majors with both bars full
     // (feel-log.md, 2026-12-08). The Champion and the Bulwark did not.
-    (Class::Champion, 0x2545_F491, 0x2ac87545cef89d96),
-    (Class::Champion, 7, 0x9f615d4cb681ef56),
+    (Class::Champion, 0x2545_F491, 0x977c078c43b097ba),
+    (Class::Champion, 7, 0xad8e911776d92e33),
     // Moved 2026-10-01, deliberately: the class layer throws his shield to
     // close on a window five to eleven metres off, leaps to it and Slams out
     // of the leap (`hunt::class`, `Hands::throw_in`), where it had handed
@@ -118,7 +121,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-10-13, deliberately, with the Elementalist's: slopes, steps
     // and lips -- the steep-ground wall is the footing, and the arena's rim
     // is land, which the scripted hunt walks into. See feel-log.md.
-    (Class::Bulwark, 101, 0x1a5f219b1b6eb322),
+    (Class::Bulwark, 101, 0x399e1c1171cae7fc),
     // Moved 2026-10-01 by the class layer (`hunt::class`): the Dual mage's
     // hands are kept on the side that does not burn her, her finishers are
     // thrown into the windows the plan finds, and she goads her bars between
@@ -138,7 +141,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // annihilation where it was a second jump on a tier.
     // Moved 2026-11-08: Q and E on the press, the hop a push, the
     // annihilation a disengage, slipping past bodies.
-    (Class::DualMage, 2_222, 0x3b5d2f9e733e6aa6),
+    (Class::DualMage, 2_222, 0xe98371fbe384afde),
     // Added 2026-10-01 with the class layer, so that what it does with the
     // shadow, the fire and the pools is pinned as the plan's moves are.
     // Moved 2026-10-09, deliberately: her clicks in the air and off the
@@ -146,7 +149,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-10-12 with no change to her fight: an effect is hashed by
     // its kind's number, and the Dual mage's retired Shade bolt sat before
     // her shadow's blades in the list (0015).
-    (Class::ShadowReaver, 31, 0x229b7e49f8ce8503),
+    (Class::ShadowReaver, 31, 0x680a051022b37eec),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.
@@ -159,7 +162,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // wind, a higher Updraft). Nobody else's moved.
     // And 2026-11-08: `Q` on a creature's back is her weak push, as on the
     // floor (`keyed_q`), not slot two.
-    (Class::Elementalist, 59, 0xc740f83d00361511),
+    (Class::Elementalist, 59, 0x46908c4cc90c4741),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks
     // (the class layer presses her scythe and her Grasp through the buttons
     // it learns), and creatures bleed. See feel-log.md. Again the same day

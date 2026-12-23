@@ -738,7 +738,7 @@ U(m) =  range(m)        how well the current distance suits the move
       + arc(m)          whether the target is in the move's cone
       + rider(m)        enormous for the bucking moves when someone is aboard
       + variety(m)      a decaying penalty on the move it just used
-      + hurt(m)         wounded animals commit harder
+      + hurt(m) x fit   wounded animals commit harder, to a move that fits
       ⟂ cooldown(m)     a move on its lockout scores nothing at all
 ```
 
