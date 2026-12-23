@@ -314,11 +314,11 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
         let under = |v: Vec3| {
             let (x, z) = (v.x + o.x, v.z + o.z);
             // Dimmed: the slabs beside it take theirs from corners in the rock.
-            let k = super::cavern::opening(x, z).0 * 0.45;
+            let k = super::cavern::opening(x, z).0 * 0.15;
             let (tone, stain) = mottle(x, z, x);
             (
                 look::tint::mix(
-                    look::cave::rock(0.3 + 0.6 * tone, stain, 0.0),
+                    look::cave::rock(0.15 + 0.5 * tone, stain, 0.0),
                     p.lip_rock(),
                     k * 0.8,
                 ),
