@@ -23,7 +23,7 @@ use bevy::render::primitives::Aabb;
 #[cfg(test)]
 use look::brood;
 use sim::beast::MAX_PARTS;
-use sim::breed::world::{self, ALL, LIVE, PartBox};
+use sim::breed::world::{self, ALL, Live, PartBox};
 use view::bred::{Frame, Joint, LODS};
 
 use crate::still::SkinMaterial;
@@ -313,10 +313,9 @@ impl AssetLoader for Loader {
 // Drawing
 // ---------------------------------------------------------------------------
 
-/// How many bodies can be drawn at once: the pool's live creatures, and two
-/// carcasses the Creature lead will keep lying (its records are not there
-/// yet). Sleeping kinds come the same way, as a resting [`world::Live`].
-pub const POOL: usize = LIVE + 2;
+/// How many bodies there are: one a kind, awake, asleep or a carcass
+/// (`Pool::body_of`).
+pub const POOL: usize = BAKED.len();
 
 /// One body's entity, and whether it is casting shadows now.
 #[derive(Clone, Copy)]
@@ -333,8 +332,10 @@ struct Kind {
     /// Where the eyes sit: how far out from the head's middle the skin is
     /// there, as a share of the head box's width.
     eye_out: f32,
-    /// `[slot][grid]`.
-    bodies: [[Body; LODS]; POOL],
+    /// A body a grid.
+    bodies: [Body; LODS],
+    /// What its joints were last put to: the same again is the same picture.
+    posed: Option<(Live, sim::V3)>,
 }
 
 #[derive(Resource)]
@@ -449,23 +450,22 @@ fn load(
             .iter()
             .position(|b| b.name == "head")
             .map_or(0.47, |head| eye_out(&file.grids[0], &file.rest[head]));
-        let bodies = std::array::from_fn(|slot| {
-            std::array::from_fn(|g| Body {
-                entity: commands
-                    .spawn((
-                        Mesh3d(handles[g].clone()),
-                        MeshMaterial3d(skin.clone()),
-                        SkinnedMesh {
-                            inverse_bindposes: binds.clone(),
-                            joints: herd.joints[slot][..parts].to_vec(),
-                        },
-                        Transform::default(),
-                        Visibility::Hidden,
-                        cull,
-                    ))
-                    .id(),
-                casting: true,
-            })
+        let own = herd.kinds.len();
+        let bodies = std::array::from_fn(|g| Body {
+            entity: commands
+                .spawn((
+                    Mesh3d(handles[g].clone()),
+                    MeshMaterial3d(skin.clone()),
+                    SkinnedMesh {
+                        inverse_bindposes: binds.clone(),
+                        joints: herd.joints[own][..parts].to_vec(),
+                    },
+                    Transform::default(),
+                    Visibility::Hidden,
+                    cull,
+                ))
+                .id(),
+            casting: true,
         });
         if crate::platform::flag("--profile") {
             eprintln!(
@@ -480,6 +480,7 @@ fn load(
             length,
             eye_out,
             bodies,
+            posed: None,
         });
     }
 }
@@ -522,7 +523,8 @@ fn transform_of(j: &Joint) -> Transform {
     }
 }
 
-/// Pose every awake creature whose kind has a body. Nothing here allocates:
+/// Pose every creature whose kind has a body: awake, asleep at its home, or
+/// lying dead. Nothing here allocates:
 /// the shadow marker is a command only on the frame it flips.
 #[allow(clippy::too_many_arguments)]
 fn place(
@@ -572,69 +574,75 @@ fn place(
         .single()
         .map(|c| c.translation())
         .unwrap_or(Vec3::splat(f32::MAX));
+    let high = world::on_the_lid(w);
     let mut boxes = [BLANK; MAX_PARTS];
-    for slot in 0..POOL {
-        // The first are the pool's own; the rest have no record yet.
-        let live = w.bred.live.get(slot).unwrap_or(&world::Live::EMPTY);
-        // A living swarm is drawn as its members (`wild::place_mites`).
-        let shown = (w.bred.on && live.here() && world::swarm_of(live).is_none())
-            .then_some(live.kind as usize);
-        let mut at = Vec3::ZERO;
-        let mut n = 0;
-        if shown.is_some() {
-            n = world::boxes(live, w.frame as i32, origin, &mut boxes);
-            // Dead, it falls as its boxes do.
-            view::wild::fall(live, &ground, &mut boxes[..n]);
-            let p = live.pos();
-            at = Vec3::new(
+    for (own, kind) in herd.kinds.iter_mut().enumerate() {
+        // A living swarm is drawn as its members (`wild::place_mites`); a
+        // resting body as far off as the simulation counts one as seen.
+        let live = (w.bred.on && world::drawn_in(w.arena).contains(&kind.kind))
+            .then(|| w.bred.body_of(kind.kind, origin, &ground, high))
+            .flatten()
+            .filter(|l| world::swarm_of(l).is_none());
+        let at = live.map_or(Vec3::ZERO, |l| {
+            let p = l.pos();
+            Vec3::new(
                 p.x.to_f32_for_render(),
                 p.y.to_f32_for_render(),
                 p.z.to_f32_for_render(),
-            );
-        }
+            )
+        });
         let d = eye.distance(at);
-        for kind in herd.kinds.iter_mut() {
-            let here = shown == Some(kind.kind) && n == kind.rest.len();
-            if here {
-                herd.lod[slot] = view::bred::grid(herd.lod[slot], d, kind.length);
+        let awake = w.bred.slot_of(kind.kind).is_some();
+        let live = live.filter(|_| awake || d < world::SEEN_FROM.to_f32_for_render());
+        let here = live.is_some();
+        if let Some(l) = &live {
+            herd.lod[own] = view::bred::grid(herd.lod[own], d, kind.length);
+            if kind.posed != Some((*l, origin)) {
+                kind.posed = Some((*l, origin));
+                let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
+                // Dead, it falls as its boxes do.
+                view::wild::fall(l, &ground, &mut boxes[..n]);
                 for (i, b) in boxes[..n].iter().enumerate() {
-                    let joint = Frame::of(b).map_or(Joint::HIDDEN, |f| f.joint(&kind.rest[i]));
-                    if let Ok(mut t) = transforms.get_mut(herd.joints[slot][i]) {
+                    let rest = kind.rest.get(i);
+                    let joint = Frame::of(b)
+                        .zip(rest)
+                        .map_or(Joint::HIDDEN, |(f, r)| f.joint(r));
+                    if let Ok(mut t) = transforms.get_mut(herd.joints[own][i]) {
                         *t = transform_of(&joint);
                     }
                 }
             }
-            for (g, body) in kind.bodies[slot].iter_mut().enumerate() {
-                let on = here && g == herd.lod[slot];
-                let Ok((mut visible, mut material)) = bodies.get_mut(body.entity) else {
-                    continue;
-                };
-                let want = if on {
-                    Visibility::Inherited
+        }
+        for (g, body) in kind.bodies.iter_mut().enumerate() {
+            let on = here && g == herd.lod[own];
+            let Ok((mut visible, mut material)) = bodies.get_mut(body.entity) else {
+                continue;
+            };
+            let want = if on {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            };
+            if *visible != want {
+                *visible = want;
+            }
+            if !on {
+                continue;
+            }
+            let skin = coats.skin_of(kind.kind);
+            if material.0 != *skin {
+                material.0 = skin.clone();
+            }
+            if let Ok(mut t) = transforms.get_mut(body.entity) {
+                t.translation = at;
+            }
+            let cast = !view::bred::beyond(!body.casting, d, view::bred::SHADOW_AT);
+            if cast != body.casting {
+                body.casting = cast;
+                if cast {
+                    commands.entity(body.entity).remove::<NotShadowCaster>();
                 } else {
-                    Visibility::Hidden
-                };
-                if *visible != want {
-                    *visible = want;
-                }
-                if !on {
-                    continue;
-                }
-                let skin = coats.skin_of(kind.kind);
-                if material.0 != *skin {
-                    material.0 = skin.clone();
-                }
-                if let Ok(mut t) = transforms.get_mut(body.entity) {
-                    t.translation = at;
-                }
-                let cast = !view::bred::beyond(!body.casting, d, view::bred::SHADOW_AT);
-                if cast != body.casting {
-                    body.casting = cast;
-                    if cast {
-                        commands.entity(body.entity).remove::<NotShadowCaster>();
-                    } else {
-                        commands.entity(body.entity).insert(NotShadowCaster);
-                    }
+                    commands.entity(body.entity).insert(NotShadowCaster);
                 }
             }
         }
