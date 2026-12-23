@@ -27,6 +27,7 @@ pub mod edge;
 pub mod eyeview;
 pub mod fallen;
 pub mod growth;
+pub mod hunter;
 pub mod hide;
 pub mod lightwell;
 pub mod magic;
