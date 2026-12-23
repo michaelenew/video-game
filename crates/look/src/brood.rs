@@ -10,7 +10,8 @@
 //!   colours, shared out over the roster so that kinds which live near each
 //!   other are far apart on screen ([`coats`]);
 //! - **its school's colour** ([`school`]), the one vivid thing on it: solid on
-//!   its magic parts and in broad patches on the body beside them;
+//!   its magic parts, and worn beside them as a saddle, a mask or stockings
+//!   with a clean margin ([`marks`]), until it is [`SHARE`] of the side view;
 //! - **tone that follows the body**: a darker back, a pale belly, legs that
 //!   darken to the foot, creased joints, worn knees and back;
 //! - **a surface that says what it is**: blotched skin, streaked fur, plates
@@ -20,18 +21,20 @@
 //!   teeth along a jaw -- which is the palest thing on it;
 //! - **eyes** ([`eyes`]).
 //!
-//! **Colours are measured as they arrive on screen** ([`seen`]): through
-//! [`crate::palette::lit`] in the Wood's daylight, and as they are in the
-//! Underfall, whose dim light shows a skin at about its albedo (read off a
-//! picture: `docs/world/look15/palette`). Every body stands clear of the floor
+//! **Colours are measured as they arrive on screen** ([`seen`]): a skin reads
+//! at about its albedo in both places (read off pictures:
+//! `docs/world/look16/colours`). Every body stands clear of the floor
 //! it lives on
-//! ([`FLOOR_CLEAR`]). Colours are sRGB, each channel at or under one.
+//! ([`FLOOR_CLEAR`]), and the Underfall's bodies clear of the lake's hue
+//! ([`LAKE_HUE`]). **A body is quiet**: its chroma is under [`BODY_CHROMA`]
+//! and its markings within [`MARK_CONTRAST`] of it, both well under a
+//! school's. Colours are sRGB, each channel at or under one.
 
 pub use crate::tint::Rgb;
 use crate::tint::{self, Lch, mix};
-use sim::arena::{ArenaId, Material};
+use sim::beast::MAX_PARTS;
 use sim::breed::homes::{self, Haunt};
-use sim::breed::world::{ALL, KINDS, genome_of};
+use sim::breed::world::{self, ALL, KINDS, PartBox, genome_of};
 use sim::breed::{Eyes, Genome, Hide, Jaw, Magic, TailTip, Tip};
 
 /// The least Oklab distance, on screen, from a body colour to the floor the
@@ -40,10 +43,22 @@ pub const FLOOR_CLEAR: f32 = 0.17;
 /// The least from any body colour to any school's: a school's colour at that
 /// strength is nowhere else on a body.
 pub const SCHOOLS_CLEAR: f32 = 0.13;
+/// The most Oklab chroma a body's colour has. Every school has well over it.
+pub const BODY_CHROMA: f32 = 0.09;
+/// The most a body's markings and seams differ from its flank, Oklab.
+pub const MARK_CONTRAST: f32 = 0.11;
+/// The lake as the game shows it (`floor_of` a shallows kind).
+pub const LAKE: Rgb = [0.06, 0.34, 0.42];
+/// The least an Underfall body's hue and chroma (Oklab `a`, `b`) stand from
+/// the lake's: a paler blue is far from it in lightness and still lost on it.
+pub const LAKE_HUE: f32 = 0.08;
+/// The least from a body colour to fire's and light's, on screen: an
+/// orange-brown or an ochre is the nearest thing a body has to them.
+pub const WARM_CLEAR: f32 = 0.19;
 /// The albedo lightness a body may have in each place (the Underfall, the
 /// Wood): the cave wants it pale enough to see, and daylight washes a pale
 /// albedo out to nothing.
-const BODY_LIGHT: [(f32, f32); 2] = [(0.52, 0.85), (0.40, 0.72)];
+const BODY_LIGHT: [(f32, f32); 2] = [(0.40, 0.90), (0.52, 0.90)];
 /// The least from a body colour to its own school's.
 pub const ACCENT_CLEAR: f32 = 0.18;
 
@@ -110,16 +125,14 @@ impl Part {
     }
 }
 
-/// An albedo of `kind`'s skin as the place it lives in shows it. The
-/// Underfall's cave is dim: a skin's lit side reads at about its own albedo
-/// (measured: albedo 109 74 59 arrived as 116 81 67, where
-/// [`crate::palette::lit`] says 174 136 116). The Wood is daylight.
-pub fn seen(kind: usize, albedo: Rgb) -> Rgb {
-    if kind < KINDS {
-        albedo
-    } else {
-        crate::palette::lit(albedo)
-    }
+/// An albedo of `kind`'s skin as the place it lives in shows it: **about
+/// itself, in both places**. Measured off pictures from the fighter's camera:
+/// in the Underfall albedo 109 74 59 arrived as 116 81 67, and in the Wood's
+/// daylight 0 57 71 arrived as 19 52 57. [`crate::palette::lit`], which is
+/// right for a floor under the key light, says far paler, and bodies chosen
+/// by it came out nearly black in the Wood.
+pub fn seen(_kind: usize, albedo: Rgb) -> Rgb {
+    albedo
 }
 
 /// **A school's colour**: the one vivid thing on an animal, one a school, the
@@ -159,8 +172,12 @@ pub struct Coat {
     pub belly: Rgb,
     /// The pattern on the flank and back.
     pub mark: Rgb,
-    /// Seams, joints and the inside of a mouth.
+    /// Joints and the inside of a mouth.
     pub crease: Rgb,
+    /// The dark and the pale of the hide's own surface (seams, plate edges),
+    /// held within [`MARK_CONTRAST`] of the flank.
+    pub seam: Rgb,
+    pub pale: Rgb,
     /// Horn, claw and tooth.
     pub bone: Rgb,
 }
@@ -178,27 +195,38 @@ impl Coat {
         };
         let Lch { l, c, .. } = body;
         // A pale animal is marked dark, a dark one pale.
-        let mark = if l >= 0.71 { l - 0.23 } else { l + 0.19 };
+        let mark = if l >= 0.66 { l - 0.10 } else { l + 0.10 };
+        let flank = at(l, c);
+        let bone = Lch::new(0.90, 0.035, 0.23).rgb();
+        let held = |other: Rgb| {
+            let mut c = other;
+            while apart(flank, c) > MARK_CONTRAST {
+                c = mix(flank, c, 0.85);
+            }
+            c
+        };
         Coat {
             hide,
-            flank: at(l, c),
-            back: at(l - 0.09, c * 1.1),
+            flank,
+            back: at(l - 0.09, c),
             belly: at((l + 0.13).max(0.74), c * 0.5),
-            mark: at(mark, c * 0.9),
+            mark: held(at(mark, c * 0.9)),
             crease: at(l - 0.27, c * 0.8),
-            bone: Lch::new(0.90, 0.035, 0.23).rgb(),
+            seam: held(at(l - 0.14, c * 0.8)),
+            pale: held(bone),
+            bone,
         }
     }
 }
 
-/// The floor a kind lives on, **as the game shows it**. The Underfall's two
-/// are read off a picture from the fighter's camera: the cave is dim, and
-/// [`crate::palette::lit`] on its own would have them far too pale.
+/// The floor a kind lives on, **as the game shows it**, read off pictures
+/// from the fighter's camera.
 pub fn floor_of(kind: usize) -> Rgb {
     match homes::haunt_of(kind) {
         Haunt::Shallows => [0.06, 0.34, 0.42],
         Haunt::Wall | Haunt::Floor => [0.16, 0.22, 0.10],
-        _ => crate::palette::lit(crate::palette::of(ArenaId::WOOD).of(Material::Grass)),
+        // The Wood's grass.
+        _ => [0.46, 0.73, 0.34],
     }
 }
 
@@ -241,6 +269,15 @@ pub fn apart(a: Rgb, b: Rgb) -> f32 {
     (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
 }
 
+/// The distance between two colours' hue and chroma alone (Oklab `a`, `b`).
+pub fn hue_apart(a: Rgb, b: Rgb) -> f32 {
+    let (a, b) = (
+        tint::to_oklab(tint::linear(a)),
+        tint::to_oklab(tint::linear(b)),
+    );
+    (a[1] - b[1]).hypot(a[2] - b[2])
+}
+
 /// A body colour that may be given out, and where it lands for both eyes in
 /// each place (the Underfall, the Wood).
 struct Candidate {
@@ -252,21 +289,17 @@ fn candidates() -> Vec<Candidate> {
     let lab = |c: Rgb| tint::to_oklab(tint::linear(c));
     let mut out = Vec::new();
     for l in [
-        0.40, 0.44, 0.48, 0.52, 0.56, 0.60, 0.64, 0.68, 0.72, 0.76, 0.80, 0.84,
+        0.32, 0.36, 0.40, 0.44, 0.48, 0.52, 0.56, 0.60, 0.64, 0.68, 0.72, 0.76, 0.80, 0.84, 0.88,
     ] {
-        for c in [0.035, 0.055, 0.075, 0.11] {
+        for c in [0.02, 0.035, 0.05, 0.065, 0.078, 0.088] {
             for h in 0..36 {
                 let hue = h as f32 / 36.0;
-                // Earth and leaf hues may run fuller than the cool ones and
-                // the pinks, which are loud on an animal and a school's.
-                if c > 0.08 && !(0.05..0.40).contains(&hue) {
-                    continue;
-                }
                 let want = Lch::new(l, c, hue).rgb();
                 // Stone's grey is stone's alone, and no school's is a body's.
                 if Magic::ALL
                     .iter()
                     .any(|&m| apart(want, school(m)) < SCHOOLS_CLEAR)
+                    || Lch::of(want).c > BODY_CHROMA
                 {
                     continue;
                 }
@@ -296,6 +329,11 @@ fn leaning(h: Hide) -> f32 {
     }
 }
 
+/// How far apart two bodies are to be on screen, `(whole eye, red-green
+/// colour-blind)`: two that share a haunt, and any two of one place.
+const HAUNT_WANT: (f32, f32) = (0.048, 0.016);
+const PLACE_WANT: (f32, f32) = (0.038, 0.012);
+
 /// **Every kind's coat**, shared out over the roster: each kind takes the body
 /// colour that is furthest from those of the kinds it lives near, for both a
 /// whole and a red-green colour-blind eye, clear of its floor and of its own
@@ -317,41 +355,86 @@ pub fn coats() -> Vec<Coat> {
                     let c = seen(k, all[i].body.rgb());
                     (lo - 0.01..hi + 0.01).contains(&all[i].body.l)
                         && apart(c, floor) >= FLOOR_CLEAR
+                        && (k >= KINDS || hue_apart(c, LAKE) >= LAKE_HUE)
+                        && [Magic::Fire, Magic::Light]
+                            .iter()
+                            .all(|&m| apart(c, seen(k, school(m))) >= WARM_CLEAR)
                         && accent.is_none_or(|a| apart(c, a) >= ACCENT_CLEAR)
                 })
                 .collect()
         })
         .collect();
     let dist = |a: [f32; 3], b: [f32; 3]| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt();
+    // How far apart two kinds would be in two colours, in what is wanted of
+    // them: one is just far enough.
+    let apartness = |k: usize, j: usize, i: usize, o: usize| {
+        let place = usize::from(k >= KINDS);
+        let ((lab, blind), (other, other_blind)) = (all[i].at[place], all[o].at[place]);
+        let (whole, rg) = if near[k][j] >= 1.0 {
+            HAUNT_WANT
+        } else {
+            PLACE_WANT
+        };
+        (dist(lab, other) / whole).min(dist(blind, other_blind) / rg)
+    };
     let mut worn: Vec<Option<usize>> = vec![None; ALL];
     // The kinds that share their haunt with the most choose first.
     let mut order: Vec<usize> = (0..ALL).collect();
     order.sort_by_key(|&k| std::cmp::Reverse((0..ALL).filter(|&j| near[k][j] >= 1.0).count()));
-    for _ in 0..12 {
+    for _ in 0..3 {
         for &k in &order {
             let lean = leaning(genome_of(k).minors.hide);
             // Every neighbour pushes, the nearest colour far the hardest: that
             // spreads the roster where a bare max-min sticks.
             let score = |i: usize| {
-                let c = &all[i];
                 let mut push = 0.0f32;
-                for j in 0..ALL {
-                    let Some(o) = worn[j].filter(|_| j != k && near[k][j] > 0.0) else {
-                        continue;
-                    };
-                    let o = &all[o];
-                    let place = usize::from(k >= KINDS);
-                    let ((lab, blind), (other, other_blind)) = (c.at[place], o.at[place]);
-                    let d = dist(lab, other).min(0.02 + 1.6 * dist(blind, other_blind));
-                    push += (0.05 * near[k][j] / d.max(0.004)).powi(8);
+                for j in (0..ALL).filter(|&j| j != k && near[k][j] > 0.0) {
+                    if let Some(o) = worn[j] {
+                        push += apartness(k, j, i, o).max(0.08).powi(-8);
+                    }
                 }
-                -push + 0.01 * (std::f32::consts::TAU * (c.body.h - lean)).cos()
+                // The hide's own leaning only breaks ties.
+                let hue = std::f32::consts::TAU * (all[i].body.h - lean);
+                -push + 0.3 * hue.cos()
             };
             let best = may[k]
                 .iter()
                 .map(|&i| (i, score(i)))
                 .fold((may[k][0], f32::MIN), |a, b| if b.1 > a.1 { b } else { a });
             worn[k] = Some(best.0);
+        }
+    }
+    // Then the closest pairs, one kind at a time: the worst-placed kind
+    // that has a better colour takes it, until none has.
+    // The least a kind is apart from its neighbours in a colour, given up on
+    // as soon as it is no more than `beat`.
+    let worst = |worn: &[Option<usize>], k: usize, i: usize, beat: f32| {
+        let mut least = f32::MAX;
+        for j in (0..ALL).filter(|&j| j != k && near[k][j] > 0.0) {
+            least = least.min(apartness(k, j, i, worn[j].unwrap_or(0)));
+            if least <= beat {
+                break;
+            }
+        }
+        least
+    };
+    for _ in 0..200 {
+        let mut order: [(f32, usize); ALL] =
+            std::array::from_fn(|k| (worst(&worn, k, worn[k].unwrap_or(0), 0.0), k));
+        order.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let moved = order.iter().any(|&(now, k)| {
+            let mut best = (None, now + 0.001);
+            for &i in &may[k] {
+                let w = worst(&worn, k, i, best.1);
+                if w > best.1 {
+                    best = (Some(i), w);
+                }
+            }
+            worn[k] = best.0.or(worn[k]);
+            best.0.is_some()
+        });
+        if !moved {
+            break;
         }
     }
     (0..ALL)
@@ -376,14 +459,406 @@ pub struct Point {
     pub height: f32,
     /// How big its own box is: along, up, across, metres.
     pub size: [f32; 3],
-    /// The nearest magic part that wears a school's colour, and how near:
-    /// one on it, nought at [`REACH`] of the body's length or past.
-    pub beside: Option<(Magic, f32)>,
+    /// The school's colour worn here, if a marking covers this point, and
+    /// whether this is the dark rim along its margin instead.
+    pub worn: Option<(Magic, Worn)>,
 }
 
-/// How far round a magic part its colour spreads onto the body, as a share of
-/// the body's length.
-pub const REACH: f32 = 0.22;
+/// One box of a body at rest.
+#[derive(Clone, Copy, Debug)]
+pub struct Shape {
+    pub centre: [f32; 3],
+    /// Unit axes: along, up, across. All nought for a box with none.
+    pub axes: [[f32; 3]; 3],
+    /// How long, high and wide, metres.
+    pub size: [f32; 3],
+    pub name: &'static str,
+}
+
+impl Shape {
+    pub const NONE: Shape = Shape {
+        centre: [0.0; 3],
+        axes: [[0.0; 3]; 3],
+        size: [0.0; 3],
+        name: "",
+    };
+
+    /// A part's box as it is drawn: its unit box's `x` along its axis, `y`
+    /// up and `z` across.
+    pub fn of(b: &PartBox) -> Shape {
+        let v = |p: sim::V3| [p.x, p.y, p.z].map(|x| x.to_f32_for_render());
+        let unit = |a: [f32; 3]| {
+            let n = dot(a, a).sqrt();
+            if n > 1e-6 { a.map(|x| x / n) } else { [0.0; 3] }
+        };
+        let along = unit(v(b.axes[0]));
+        let up = v(b.axes[2]);
+        let lean = dot(up, along);
+        let up = unit([0, 1, 2].map(|k| up[k] - along[k] * lean));
+        if dot(along, along) == 0.0 || dot(up, up) == 0.0 {
+            return Shape::NONE;
+        }
+        let across = [
+            along[1] * up[2] - along[2] * up[1],
+            along[2] * up[0] - along[0] * up[2],
+            along[0] * up[1] - along[1] * up[0],
+        ];
+        let half = v(b.half);
+        Shape {
+            centre: v(b.centre),
+            axes: [along, up, across],
+            size: [half[0] * 2.0, half[2] * 2.0, half[1] * 2.0],
+            name: b.name,
+        }
+    }
+}
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// **A kind's body at rest**, facing `+x`: its boxes and how many.
+pub fn rest_of(kind: usize) -> ([Shape; MAX_PARTS], usize) {
+    let live = world::Live {
+        kind: kind as u8,
+        health: 1,
+        ..world::Live::EMPTY
+    };
+    let mut boxes = [PartBox {
+        centre: sim::V3::ZERO,
+        axes: [sim::V3::ZERO; 3],
+        half: sim::V3::ZERO,
+        name: "",
+    }; MAX_PARTS];
+    let n = world::boxes(&live, 0, sim::V3::ZERO, &mut boxes);
+    (
+        std::array::from_fn(|i| {
+            if i < n {
+                Shape::of(&boxes[i])
+            } else {
+                Shape::NONE
+            }
+        }),
+        n,
+    )
+}
+
+/// The school's share of an animal's side view that markings bring it to,
+/// its magic parts included, and the most it may be.
+pub const SHARE: f32 = 0.30;
+pub const SHARE_MOST: f32 = 0.34;
+/// How wide the dark rim along a marking's margin is, in the box's own units
+/// (its half-size is one).
+pub const RIM: f32 = 0.13;
+
+/// **A marking on one box**: the school's colour wherever `sign` times the
+/// box coordinate on `axis` (-1 to 1) is over `from`. Its margin is that
+/// plane, so it is as straight as the body's own segment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mark {
+    pub axis: usize,
+    pub sign: f32,
+    pub from: f32,
+}
+
+/// What a marking puts at a point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Worn {
+    Colour,
+    Rim,
+}
+
+impl Mark {
+    pub fn at(&self, d: [f32; 3]) -> Option<Worn> {
+        let x = self.sign * d[self.axis];
+        if x > self.from {
+            Some(Worn::Colour)
+        } else if x > self.from - RIM {
+            Some(Worn::Rim)
+        } else {
+            None
+        }
+    }
+}
+
+/// What of a side view a box's point is: the school's colour on a magic part
+/// or not. Stone's parts are stone's grey, and no school's colour.
+fn school_part(name: &str) -> bool {
+    matches!(Part::of(name), Part::Magic(m) if m != Magic::Stone)
+}
+
+/// **The side view of a body**, an orthographic picture from `+z` with `n`
+/// pixels on its longer side: `each` is called with the box seen at each
+/// covered pixel and where on the box, each coordinate -1 to 1.
+fn side_view(boxes: &[Shape], n: usize, mut each: impl FnMut(usize, [f32; 3])) {
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for b in boxes.iter().filter(|b| b.size[0] > 0.0) {
+        for k in 0..3 {
+            let r: f32 = (0..3).map(|i| b.axes[i][k].abs() * b.size[i] * 0.5).sum();
+            lo[k] = lo[k].min(b.centre[k] - r);
+            hi[k] = hi[k].max(b.centre[k] + r);
+        }
+    }
+    let cell = (hi[0] - lo[0]).max(hi[1] - lo[1]) / n as f32;
+    if cell <= 0.0 {
+        return;
+    }
+    let (wide, high) = (
+        ((hi[0] - lo[0]) / cell).ceil() as usize,
+        ((hi[1] - lo[1]) / cell).ceil() as usize,
+    );
+    // Where each box can be seen at all: its extent across and up.
+    let extent: [[f32; 4]; MAX_PARTS] = std::array::from_fn(|i| {
+        boxes.get(i).map_or([0.0; 4], |b| {
+            let r = [0, 1].map(|k| {
+                (0..3)
+                    .map(|a| b.axes[a][k].abs() * b.size[a] * 0.5)
+                    .sum::<f32>()
+            });
+            [
+                b.centre[0] - r[0],
+                b.centre[0] + r[0],
+                b.centre[1] - r[1],
+                b.centre[1] + r[1],
+            ]
+        })
+    });
+    for i in 0..wide {
+        for j in 0..high {
+            let eye = [
+                lo[0] + (i as f32 + 0.5) * cell,
+                lo[1] + (j as f32 + 0.5) * cell,
+                hi[2] + 1.0,
+            ];
+            // The nearest box along `-z`, by slabs in its own frame.
+            let mut seen: Option<(f32, usize, [f32; 3])> = None;
+            for (at, b) in boxes.iter().enumerate() {
+                let [left, right, low, top] = extent[at];
+                if b.size[0] <= 0.0
+                    || eye[0] < left
+                    || eye[0] > right
+                    || eye[1] < low
+                    || eye[1] > top
+                {
+                    continue;
+                }
+                let from = [0, 1, 2].map(|k| eye[k] - b.centre[k]);
+                let (mut t0, mut t1) = (0.0f32, f32::MAX);
+                let mut o = [0.0; 3];
+                let mut d = [0.0; 3];
+                for a in 0..3 {
+                    o[a] = dot(from, b.axes[a]);
+                    d[a] = -b.axes[a][2];
+                    let half = b.size[a] * 0.5;
+                    if d[a].abs() < 1e-6 {
+                        if o[a].abs() > half {
+                            t1 = -1.0;
+                        }
+                        continue;
+                    }
+                    let (x, y) = ((-half - o[a]) / d[a], (half - o[a]) / d[a]);
+                    t0 = t0.max(x.min(y));
+                    t1 = t1.min(x.max(y));
+                }
+                if t0 <= t1 && seen.is_none_or(|(t, _, _)| t0 < t) {
+                    let local = [0, 1, 2].map(|a| (o[a] + d[a] * t0) / (b.size[a] * 0.5));
+                    seen = Some((t0, at, local));
+                }
+            }
+            if let Some((_, at, local)) = seen {
+                each(at, local);
+            }
+        }
+    }
+}
+
+/// The share of a body's side view that shows a school's colour, with these
+/// markings.
+pub fn school_share(boxes: &[Shape], marks: &[Option<Mark>], n: usize) -> f32 {
+    let (mut all, mut school) = (0u32, 0u32);
+    side_view(boxes, n, |at, d| {
+        all += 1;
+        let worn = marks.get(at).copied().flatten().and_then(|m| m.at(d));
+        school += u32::from(school_part(boxes[at].name) || worn == Some(Worn::Colour));
+    });
+    school as f32 / all.max(1) as f32
+}
+
+/// The bins a box's coordinate is counted in while a margin is placed.
+const BINS: usize = 40;
+/// The side view's pixels on its longer side while markings are placed.
+const VIEW: usize = 56;
+
+/// A run of boxes marked as one: which world direction its colour is worn
+/// from, and how far into the box it may reach.
+#[derive(Clone, Copy)]
+struct Band {
+    boxes: u64,
+    toward: [f32; 3],
+    deepest: f32,
+}
+
+/// The box's own axis, and which way along it, nearest a world direction.
+fn facing(b: &Shape, toward: [f32; 3]) -> (usize, f32) {
+    let mut best = (1, 1.0, 0.0);
+    for (a, axis) in b.axes.iter().enumerate() {
+        let d = dot(*axis, toward);
+        if d.abs() > best.2 {
+            best = (a, d.signum(), d.abs());
+        }
+    }
+    (best.0, best.1)
+}
+
+/// **The markings an animal wears its school in**, a box of the body at rest
+/// each: a saddle over the back nearest its magic parts, a mask over the head,
+/// or stockings up from the feet -- the one nearest where its parts are first
+/// -- each grown until the school's colour, parts included, is [`SHARE`] of
+/// the side view. An animal whose parts are that much alone wears none.
+pub fn marks(boxes: &[Shape]) -> [Option<Mark>; MAX_PARTS] {
+    let mut out = [None; MAX_PARTS];
+    let boxes = &boxes[..boxes.len().min(MAX_PARTS)];
+    // Each box's visible pixels, binned along the direction each band reads.
+    let kinds: [([f32; 3], f32); 3] = [
+        ([0.0, 1.0, 0.0], -0.35),
+        ([0.0, 1.0, 0.0], -0.55),
+        ([0.0, -1.0, 0.0], -1.2),
+    ];
+    let way: [[(usize, f32); 2]; MAX_PARTS] = std::array::from_fn(|i| {
+        boxes.get(i).map_or([(1, 1.0); 2], |b| {
+            [facing(b, kinds[0].0), facing(b, kinds[2].0)]
+        })
+    });
+    let mut bins = [[[0u32; BINS]; 2]; MAX_PARTS];
+    let (mut all, mut parts) = (0u32, 0u32);
+    side_view(boxes, VIEW, |at, d| {
+        all += 1;
+        parts += u32::from(school_part(boxes[at].name));
+        for (dir, &(axis, sign)) in way[at].iter().enumerate() {
+            let x = ((sign * d[axis] + 1.0) * 0.5 * BINS as f32) as usize;
+            bins[at][dir][x.min(BINS - 1)] += 1;
+        }
+    });
+    let mut left = (SHARE * all as f32) as i64 - i64::from(parts);
+    // Where its magic is, the parts weighed by size.
+    let (mut at, mut weight) = ([0.0f32; 3], 0.0);
+    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for b in boxes.iter().filter(|b| b.size[0] > 0.0) {
+        for k in 0..2 {
+            lo[k] = lo[k].min(b.centre[k]);
+            hi[k] = hi[k].max(b.centre[k]);
+        }
+        if school_part(b.name) {
+            let w = b.size[0] * b.size[1];
+            at = [0, 1, 2].map(|k| at[k] + b.centre[k] * w);
+            weight += w;
+        }
+    }
+    let at = at.map(|x| x / f32::max(weight, 1e-6));
+    let share = |k: usize| (at[k] - lo[k]) / (hi[k] - lo[k]).max(1e-3);
+
+    let pick = |of: &dyn Fn(&str) -> bool| {
+        boxes
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.size[0] > 0.0 && of(b.name))
+            .fold(0u64, |m, (i, _)| m | 1 << i)
+    };
+    let mut bands = [Band {
+        boxes: 0,
+        toward: [0.0; 3],
+        deepest: 0.0,
+    }; MAX_PARTS + 4];
+    let mut n = 0;
+    let mut push = |boxes: u64, kind: usize| {
+        if boxes != 0 && n < bands.len() {
+            bands[n] = Band {
+                boxes,
+                toward: kinds[kind].0,
+                deepest: kinds[kind].1,
+            };
+            n += 1;
+        }
+    };
+    let head = pick(&|s| Part::of(s) == Part::Head);
+    let saddle = |push: &mut dyn FnMut(u64, usize)| {
+        // The back's segments, the nearest to the magic first.
+        let mut back = pick(&|s| matches!(Part::of(s), Part::Body | Part::Armour));
+        while back != 0 {
+            let near = (0..boxes.len())
+                .filter(|&i| back >> i & 1 != 0)
+                .min_by(|&a, &b| {
+                    (boxes[a].centre[0] - at[0])
+                        .abs()
+                        .total_cmp(&(boxes[b].centre[0] - at[0]).abs())
+                })
+                .unwrap_or(0);
+            push(1 << near, 0);
+            back &= !(1 << near);
+        }
+        push(pick(&|s| Part::of(s) == Part::Tail), 0);
+    };
+    let stockings = |push: &mut dyn FnMut(u64, usize)| {
+        push(pick(&|s| Part::of(s) == Part::Foot), 2);
+        push(
+            pick(&|s| Part::of(s) == Part::Leg && s.ends_with(".lower")),
+            2,
+        );
+        push(
+            pick(&|s| Part::of(s) == Part::Leg && !s.ends_with(".lower")),
+            2,
+        );
+    };
+    if share(1) < 0.4 {
+        stockings(&mut push);
+        saddle(&mut push);
+        push(head, 1);
+    } else if share(0) > 0.75 {
+        push(head, 1);
+        saddle(&mut push);
+        stockings(&mut push);
+    } else {
+        saddle(&mut push);
+        push(head, 1);
+        stockings(&mut push);
+    }
+
+    for band in &bands[..n] {
+        if left <= (all / 100) as i64 {
+            break;
+        }
+        let dir = usize::from(band.toward[1] < 0.0);
+        let mut row = [0u32; BINS];
+        for i in (0..boxes.len()).filter(|&i| band.boxes >> i & 1 != 0) {
+            for (sum, b) in row.iter_mut().zip(bins[i][dir]) {
+                *sum += b;
+            }
+        }
+        // From the far side of the box inward, until the share is made up or
+        // the band is as deep as it goes.
+        let mut from = 1.0f32;
+        for x in (0..BINS).rev() {
+            let edge = x as f32 / BINS as f32 * 2.0 - 1.0;
+            if edge < band.deepest || left <= 0 {
+                break;
+            }
+            left -= i64::from(row[x]);
+            from = edge;
+        }
+        // All of a box is coloured, not all but its very edge.
+        if from <= -0.999 {
+            from = -1.2;
+        }
+        if from >= 1.0 {
+            continue;
+        }
+        for i in (0..boxes.len()).filter(|&i| band.boxes >> i & 1 != 0) {
+            let (axis, sign) = way[i][dir];
+            out[i] = Some(Mark { axis, sign, from });
+        }
+    }
+    out
+}
 
 /// The colour at a point of a part, sRGB.
 pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
@@ -409,29 +884,29 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
         Hide::Fur => {
             let streak = noise([q[0] * 9.0, q[1] * 34.0, q[2] * 34.0]);
             c = mix(c, coat.mark, smooth(0.5, 0.64, streak) * over * 0.85);
-            c = mix(c, coat.crease, back * smooth(0.35, 0.0, w.abs()) * 0.6);
+            c = mix(c, coat.seam, back * smooth(0.35, 0.0, w.abs()) * 0.6);
         }
         Hide::Plates => {
             // Plates across the body, each worn pale at its front edge and
             // dark in the seam behind it.
             let f = fract(q[0] * 6.0 + noise([q[1] * 9.0, q[2] * 9.0, 0.0]) * 0.35);
-            c = mix(c, coat.crease, smooth(0.34, 0.16, f) * over);
-            c = mix(c, coat.bone, smooth(0.6, 0.95, f) * over * 0.55);
+            c = mix(c, coat.seam, smooth(0.34, 0.16, f) * over);
+            c = mix(c, coat.pale, smooth(0.6, 0.95, f) * over * 0.55);
         }
         Hide::Shell => {
             c = mix(c, coat.mark, smooth(0.52, 0.64, blot) * over * 0.75);
         }
         Hide::Chitin => {
             let f = fract(q[0] * 5.5);
-            c = mix(c, coat.crease, smooth(0.38, 0.2, f) * over * 0.9);
-            c = mix(c, coat.belly, smooth(0.5, 0.72, f) * back * 0.55);
+            c = mix(c, coat.seam, smooth(0.38, 0.2, f) * over * 0.9);
+            c = mix(c, coat.pale, smooth(0.5, 0.72, f) * back * 0.55);
         }
         Hide::Feathers => {
             // Rows of rounded tips, each row set half a feather along.
             let row = (q[1] + q[2].abs()) * 9.0;
             let f = fract(q[0] * 9.0 + (row.floor() * 0.5) + (fract(row) - 0.5).abs());
             c = mix(c, coat.mark, smooth(0.35, 0.1, f) * over * 0.7);
-            c = mix(c, coat.belly, smooth(0.7, 0.95, f) * over * 0.5);
+            c = mix(c, coat.pale, smooth(0.7, 0.95, f) * over * 0.5);
         }
         Hide::Slick => {
             let spot = noise([q[0] * 9.0, q[1] * 9.0 + 7.0, q[2] * 9.0]);
@@ -442,7 +917,7 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
     match part {
         Part::Body | Part::Tail => {
             // The back worn pale along the spine.
-            c = mix(c, coat.belly, back * smooth(0.6, 0.75, grain) * 0.3);
+            c = mix(c, coat.pale, back * smooth(0.6, 0.75, grain) * 0.3);
         }
         Part::Head => {
             // A dark mask along the side of the face, where the eyes are.
@@ -513,10 +988,10 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
         Part::Armour => {
             // Growth rings out from its middle, its crown worn pale.
             let ring = fract((u * u + w * w).sqrt() * 3.0);
-            c = mix(coat.back, coat.crease, smooth(0.3, 0.08, ring) * 0.8);
+            c = mix(coat.back, coat.seam, smooth(0.3, 0.08, ring) * 0.8);
             c = mix(
                 c,
-                coat.bone,
+                coat.pale,
                 smooth(0.55, 0.95, ring) * 0.45 * back.max(0.3),
             );
         }
@@ -541,13 +1016,11 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
             }
         }
     }
-    // The school's colour spreads onto the body round its parts, in broad
-    // patches with a ragged edge.
-    if !matches!(part, Part::Magic(_))
-        && let Some((m, near)) = p.beside
-    {
-        let ragged = near + (blot - 0.5) * 0.45;
-        c = mix(c, school(m), smooth(0.2, 0.34, ragged));
+    // The school's colour, worn beside its parts (`marks`).
+    match p.worn {
+        Some((m, Worn::Colour)) => c = school(m),
+        Some((_, Worn::Rim)) => c = coat.crease,
+        None => {}
     }
     // A fine unevenness over everything, so no face is one flat tone.
     let k = 0.9 + 0.2 * grain;
@@ -735,7 +1208,7 @@ mod tests {
                             length: 3.0,
                             height: 2.0,
                             size: [0.1, 1.0, 1.0],
-                            beside: Some((Magic::Fire, t(0.9).abs())),
+                            worn: (t(0.9) > 0.0).then_some((Magic::Fire, Worn::Colour)),
                         },
                     );
                     assert!(
@@ -750,7 +1223,9 @@ mod tests {
     /// The least distance, on screen, between two bodies of one haunt, and
     /// between any two of one place; to a whole eye.
     const HAUNT_APART: f32 = 0.045;
-    const PLACE_APART: f32 = 0.028;
+    const PLACE_APART: f32 = 0.036;
+    /// And to a red-green colour-blind eye.
+    const BLIND_APART: (f32, f32) = (0.015, 0.011);
 
     #[test]
     fn neighbours_are_far_apart_and_every_body_stands_clear() {
@@ -778,7 +1253,59 @@ mod tests {
                     };
                     let d = apart(body(a), body(b));
                     assert!(d >= need, "{a} {b}: {d}");
+                    let blind = apart(red_green_blind(body(a)), red_green_blind(body(b)));
+                    let need = if near >= 1.0 {
+                        BLIND_APART.0
+                    } else {
+                        BLIND_APART.1
+                    };
+                    assert!(blind >= need, "{a} {b} blind: {blind}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_body_is_quiet_and_a_school_is_not() {
+        let quiet = |c: Rgb| Lch::of(c).c;
+        for (k, coat) in coats().iter().enumerate() {
+            for c in [coat.flank, coat.back, coat.belly, coat.mark, coat.seam] {
+                assert!(quiet(c) <= BODY_CHROMA + 0.008, "{k} {}", quiet(c));
+            }
+            for c in [coat.mark, coat.seam, coat.pale] {
+                let d = apart(coat.flank, c);
+                assert!(d <= MARK_CONTRAST + 0.01, "{k} {d}");
+            }
+            if k < KINDS {
+                assert!(hue_apart(coat.flank, LAKE) >= LAKE_HUE - 0.005, "{k}");
+            }
+            for m in [Magic::Fire, Magic::Light] {
+                let d = apart(seen(k, coat.flank), seen(k, school(m)));
+                assert!(d >= WARM_CLEAR - 0.01, "{k} {m:?} {d}");
+            }
+        }
+        // A school's colour is well above the bound on both counts.
+        for m in Magic::ALL.into_iter().filter(|&m| m != Magic::Stone) {
+            assert!(quiet(school(m)) > BODY_CHROMA + 0.02, "{m:?}");
+        }
+    }
+
+    /// The school's colour is never the larger part of an animal seen from the
+    /// side, and is enough of it to be named across a fight.
+    #[test]
+    fn a_school_is_a_quarter_to_a_third_of_the_side_view() {
+        for k in 0..ALL {
+            let Some(_) = accent_of(genome_of(k)) else {
+                continue;
+            };
+            let (boxes, n) = rest_of(k);
+            let boxes = &boxes[..n];
+            let alone = school_share(boxes, &[], 160);
+            let with = school_share(boxes, &marks(boxes), 160);
+            if alone > SHARE_MOST {
+                assert_eq!(with, alone, "{k}");
+            } else {
+                assert!((0.25..=SHARE_MOST).contains(&with), "{k}: {alone} {with}");
             }
         }
     }
