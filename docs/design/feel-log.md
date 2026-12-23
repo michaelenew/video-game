@@ -237,7 +237,8 @@ distance now loses 4 of 10 (0 before) and one who stands and trades wins 10 (8).
 **Tried and not kept** slowing it in the shallows, its walk and its turning, down to 0.3 of dry: the
 Champion went from 8 of 40 to 10 or 13, so that is not what the shallows cost (with 2 m short and the
 damage at 90 the Champion won 8 where a third of the fight is in water, 33 where a twentieth is). A
-longer wait between pounces helps too, but makes the fight longer. A longer recovery does nothing.
+longer wait between pounces helps too, but makes the fight longer. A longer
+recovery (80) helps the Champion (21) and not the Novice (0 bare).
 **Verdict** open: set from scripted hunts, played by nobody. The bare-handed Novice on the shore is the
 row still well below the rest, and the arena is a little easier than it was.
 
