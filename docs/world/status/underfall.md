@@ -582,3 +582,10 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - **Waits on Engine's yes**: the start `underfall_stones` and its test (`play` `placed`) made to follow the stone. If no: revert that one commit and hold the foot.
 - Next: at skill 50 most health now goes in falls on to other foot stones; line stone 0 on to a shore plate, about 400 a slip; `course::SUNK`.
 - Look has drawn the rim's wall and offers it with our rim18 next window. The solid's edge still reads as square steps from the top (theirs to us, not urgent).
+
+## HOLDING (12-23, 18:06Z). 318506b0 GATED, NOT OFFERED: gate PASS in 841 s, 3295 passed.
+
+- It waits only on Engine's yes to 52325afc (the start `underfall_stones` and its test follow the stone); asked 17:14Z and 17:35Z, no answer yet; the coordinator knows. If no: revert 52325afc and hold the foot.
+- When woken: merge the line (Shelf's first steps, Look's splash), gate again if the line touches what we do.
+- Then, my pick: (1) falls from one foot stone on to another and off line stone 0, at skill 50, to 6 of 10 at 50 m; (2) two visible chains of big ledges down the hill, north-east and south-east. The rim comes in with Look's wall.
+- Nothing is running. Worktrees: wt-upper16 (`wt/upper16`, merged here), wt-view16 (`wt/hill18`, merged here; `wt/rim18` is kept as `docs/world/rim17/rim18.patch`).
