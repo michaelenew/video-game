@@ -1,6 +1,8 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
 - **WINDING DOWN (coordinator 2026-12-22 23:23Z, passing on the owner: 2 leads, 2 workers).** No new workers. The four running finish their present task; each head is judged, reviewed, merged on the line (05910612 or later), gated and offered; then this seat parks until woken. Left for then: the swim blend and swim attack pose, den mouths, the spiral's builder, shore.rs blades, the Shelf's pieces.
+  - 2026-12-23 00:32Z, the line is f94180b8 (the Shelf's round 1). Judged so far: **bodies** (the skin and the keel fix right; back for the load hitch, eye colours named once, frame cost, whole suites); **beam** (the fall's sheet and beam right; the throat's beds tried and dropped; the rubble reads as poured concrete, one more pass or it is reverted; the depth read in light.wgsl to be seen in a browser; cost; other arenas). **Summit** repoints the mountain to `sim::shelf::peak`. **Stones** in work.
+  - Later, from the Shelf (docs/world/shelf-r2/shots): the stair's slabs are a grey ladder.
 - **ROUND 15 UNDER WAY (2026-12-22, full rate until Friday 2026-12-25).** On the line 86e4b7ca. Four Sonnet workers, worktrees in .claude/worktrees/, one build queue (target/look-queue.sh), brief in target/look15-brief.md. Branches are local until merged here.
   - look15/beam: the fall's beam outline (the pale zigzag panel), try throat-beds.patch, then the rubble's harsh breaks.
   - look15/stones (on Underfall's 33581f9c): the climb's hung stones no longer mushrooms.
