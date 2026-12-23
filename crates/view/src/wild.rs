@@ -107,7 +107,8 @@ pub fn toppled(died: f32, tall: f32) -> f32 {
 
 /// **A dead creature's fall**, laid over the standing body the simulation
 /// gives (`world::boxes`): it rolls on to its side about the line it faced
-/// along, the way it was knocked, and lies on the ground; one that held a wall or
+/// along, the way it was knocked, or, a wide one, its legs give way under it; and
+/// it lies on the ground; one that held a wall or
 /// a roof drops to the floor as it goes. Nothing strikes a carcass, so the
 /// fall is the drawing's alone. A pure function of the record.
 pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
@@ -155,12 +156,63 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
         ]
     };
     let foot = three(l.pos());
-    for b in boxes.iter_mut() {
-        let p = three(b.centre);
-        let r = roll([p[0] - foot[0], p[1] - foot[1], p[2] - foot[2]]);
-        b.centre = back([r[0] + foot[0], r[1] + foot[1], r[2] + foot[2]]);
-        for a in b.axes.iter_mut() {
-            *a = back(roll(three(*a)));
+    // How high it would lie on its side, each box turned a quarter over: the
+    // width of it. One wider than nine tenths of its height does not go over,
+    // it would lie propped on the ends of its legs: they give way under it.
+    let wide = {
+        let ends = |b: &world::PartBox| {
+            let at = dot(three(b.centre), across);
+            let reach = (0..3)
+                .zip([b.half.x, b.half.y, b.half.z])
+                .map(|(k, h)| dot(three(b.axes[k]), across).abs() * f(h))
+                .sum::<f32>();
+            (at - reach, at + reach)
+        };
+        let (a, b) = boxes
+            .iter()
+            .map(ends)
+            .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+        b - a
+    };
+    if wide > (high - low) * 0.9 {
+        let flat = 1.0 - 0.75 * over;
+        let unit = |v: [f32; 3]| {
+            let n = dot(v, v).sqrt().max(1e-4);
+            [v[0] / n, v[1] / n, v[2] / n]
+        };
+        for b in boxes.iter_mut() {
+            let a = three(b.axes[0]);
+            let up = three(b.axes[2]);
+            let a = unit([a[0], a[1] * flat, a[2]]);
+            let d = dot(up, a);
+            let up = unit([up[0] - a[0] * d, up[1] - a[1] * d, up[2] - a[2] * d]);
+            // Across, on the side it was.
+            let turned = [
+                up[1] * a[2] - up[2] * a[1],
+                up[2] * a[0] - up[0] * a[2],
+                up[0] * a[1] - up[1] * a[0],
+            ];
+            let k = dot(turned, three(b.axes[1])).signum();
+            b.axes = [
+                back(a),
+                back([turned[0] * k, turned[1] * k, turned[2] * k]),
+                back(up),
+            ];
+            let reach = f(b.axes[0].y).abs() * f(b.half.x)
+                + f(b.axes[1].y).abs() * f(b.half.y)
+                + f(b.axes[2].y).abs() * f(b.half.z);
+            let mut c = three(b.centre);
+            c[1] = low + ((c[1] - low) * flat).max(reach * over);
+            b.centre = back(c);
+        }
+    } else {
+        for b in boxes.iter_mut() {
+            let p = three(b.centre);
+            let r = roll([p[0] - foot[0], p[1] - foot[1], p[2] - foot[2]]);
+            b.centre = back([r[0] + foot[0], r[1] + foot[1], r[2] + foot[2]]);
+            for a in b.axes.iter_mut() {
+                *a = back(roll(three(*a)));
+            }
         }
     }
     // On the ground: as low as it stood, or down on to what is under it.

@@ -75,6 +75,6 @@ fn every_kind_falls_on_to_its_side_and_lies_on_the_ground() {
         println!("U{kind:02}: stood {stood:.2} m, lies {lay:.2} m");
         lower += u32::from(lay < stood * 0.95);
     }
-    // Some are as wide as they are tall and lie as high as they stood.
-    assert!(lower >= 12, "{lower} lie lower than they stood");
+    println!("{lower} lie lower than they stood");
+    assert!(lower >= 24, "{lower} lie lower than they stood");
 }
