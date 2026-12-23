@@ -224,6 +224,8 @@ crate::species_knobs! {
     PounceRest,   "water", "It or its fighter swimming, waits this long between pounces", Frames, 0, 3600;
     PounceTell,   "water", "It or its fighter swimming, a pounce is wound up this much longer", Frames, 0, 120;
     PounceShort,  "leap",  "Its pounce pulls up this far short of its mark (its middle to the mark's)", Fixed, 0, fx(9,1);
+    RestNear,     "thread", "Resting, a fighter this near wakes it even when it has just given a chase up", Fixed, 0, fx(20,1);
+    HurtUnder,    "thread", "It is hurt, and limps home rather than back to its loop, under this much of its health (%)", Percent, 0, 100;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -243,6 +245,9 @@ fn knob_fx(m: &Monster, k: Knob) -> Fx {
 
 /// `Monster::own[0]`: awake (fighting) rather than working its loop.
 const AWAKE: usize = 0;
+/// `Monster::own[0]` bit 1, awake only: it has flinched since its last blow
+/// came out ([`sting`]).
+const STUNG: i32 = 1 << 1;
 /// `Monster::own[1]`: bits 0..4 the loop's waypoint it is walking to, bits
 /// 4..20 the health it is calm at (nought: its full health), which a jab at
 /// a take moves down with it so a jab is not a blow that wakes it.
@@ -403,6 +408,9 @@ pub fn frame(w: &mut World) {
             m.pursuit.step(&t, false);
             let reach = match take::phase(m) {
                 take::HOME => None,
+                // Given a chase up, it leaves alone who is near -- but not
+                // somebody who comes and stands beside where it lies.
+                take::REST if m.pursuit.cooling() => Some(knob_fx(m, Knob::RestNear)),
                 _ if m.pursuit.cooling() => None,
                 take::REST => Some(knob_fx(m, Knob::RestWake)),
                 _ => Some(wake),
@@ -462,7 +470,7 @@ pub fn frame(w: &mut World) {
                 let max = m.sp().health();
                 let low = m.health * 100 <= max * knob(m, Knob::BreakOff);
                 let lost = nearest.is_none_or(|d| d.raw() > knob_fx(m, Knob::LostRange).raw());
-                let gone = if lost && m.health < max {
+                let gone = if lost && is_hurt(m) {
                     let n = lost_for(m) + 1;
                     set_lost(m, n);
                     n >= knob(m, Knob::LostFrames)
@@ -501,6 +509,7 @@ pub fn frame(w: &mut World) {
             if !on_shore {
                 nose_out(m, &near_of);
             }
+            sting(m);
             // Awake: nobody within twice the waking distance for a while, and
             // it goes back to its loop -- to the nearest of its waypoints; or,
             // having broken off before, to its den.
@@ -532,6 +541,24 @@ fn nearest_waypoint(at: crate::math::V3) -> i32 {
     (0..waypoints())
         .min_by_key(|i| crate::math::wide_flat_dist(waypoint(*i), at).raw())
         .unwrap_or(0)
+}
+
+/// **One flinch, then a blow of its own.** Nearly every fighter's blow is
+/// over its flinch threshold and comes quicker than a flinch and a windup
+/// together, so whoever stood at it and never stopped swinging kept it
+/// flinching out of every windup and killed it in half a minute
+/// (2026-12-23). Now a flinch leaves it stung, and stung it comes on through
+/// the next blows until one of its own has come out ([`braced`]).
+fn sting(m: &mut Monster) {
+    match m.doing {
+        Doing::Flinch { .. } => m.own[AWAKE] |= STUNG,
+        Doing::Active { .. } => m.own[AWAKE] &= !STUNG,
+        _ => {}
+    }
+}
+
+fn braced(m: &Monster) -> bool {
+    m.own[AWAKE] & STUNG != 0
 }
 
 /// **In a hunt with no chase to give up, it noses its fighter out.** On the
@@ -590,13 +617,20 @@ fn terms(m: &Monster) -> crate::pursuit::Terms {
     }
 }
 
+/// **Is it hurt?** Under [`Knob::HurtUnder`] of its health: a scratch is not.
+/// One point off sent it limping home by its thread (a blind walk,
+/// 2026-12-23).
+fn is_hurt(m: &Monster) -> bool {
+    m.health * 100 < m.sp().health() * knob(m, Knob::HurtUnder)
+}
+
 /// **It gives up the chase**: unhurt it goes back to its loop, at the nearest
 /// of its waypoints, as calm as it is; hurt it limps home by its thread
 /// ([`take::go_home`]). Either way the cool-down is already running
 /// ([`crate::pursuit::Pursuit::step`]), so the fighter it left is nothing to
 /// it for a while.
 fn give_up(m: &mut Monster, trail: &mut crate::underfall::trail::Trail) {
-    if m.health < m.sp().health() {
+    if is_hurt(m) {
         trail.clear();
         take::go_home(m);
         return;
@@ -976,6 +1010,7 @@ pub static FIGHT: FightDecl = FightDecl {
     commit: Some(commit),
     lob_height: Some(pounce_height),
     pulls_up: Some(pounce_stops),
+    braced: Some(braced),
     struck: Some(struck),
     radius: Some(radius),
     clip: Some(pose),

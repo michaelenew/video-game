@@ -408,6 +408,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "A datum, not a tuning value: the lake's surface is `y` 0 by the Underfall's layout (`underfall::layout`), which the shallows' floor is measured under.",
     ),
     (
+        "const STUNG: i32 = 1 << 1",
+        "A flag bit in the Brackenmaw's `Monster::own[0]`: it has flinched since a blow of its own last came out, and does not flinch again until one has. An identifier and not a tuning value; the flinch is the row's own knobs.",
+    ),
+    (
         "const BROKE: i32 = 1 << 21",
         "A flag bit in the Brackenmaw's `Monster::own[1]`: it has broken off hurt once and goes home again, never to turn on a second flight. An identifier and not a tuning value; the line it breaks at is `Knob::BreakOff`.",
     ),

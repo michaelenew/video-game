@@ -213,6 +213,51 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — the Brackenmaw answers a fighter who never stops swinging
+
+**Changed** (1) A flinch leaves it stung, and stung it does not flinch again until a blow of its own has
+come out (`FightDecl::braced`); a topple, a broken leg or a burst over its strain still stops it. (2) Every
+hand-made creature: a blow on a soft place while it is down no longer counts toward the next topple.
+(3) It is hurt, and limps home, under 75% of its health; before, one point off did it. (4) Resting after a
+chase it gave up, it stirs for a fighter within 4 m. (5) Its fall has a thud under the growl, and the bred
+creatures, which made no sound at all, are heard when struck and when they die. No damage or health moved.
+**Why** blind walks: a Blood mage holding one button took it from 6999 to 658 in under a minute and ended
+unhurt. It is not only the Blood mage. A script that stands at it, taps the left button and never dodges, eight fights each:
+
+| | killed it in | it was flinching or down | health lost a second, before -> now |
+|---|---|---|---|
+| Champion | 35 s | 42% -> 27% | 5.0 -> 12.1 |
+| Reaver | 29 s | 40% -> 24% | 5.9 -> 12.8 |
+| Blood mage | 31 s | 32% -> 25% | 5.3 -> 13.6, all of it drunk back |
+
+A fighter who stands there and lands nothing loses 31 a second. Nearly every blow is over its flinch
+threshold and they come quicker than its windups. **It still loses to that script in the same half
+minute**; it now costs a Champion or a Reaver about 400 of their 1000 health where it cost 160.
+**What is the class's and was left** the Blood mage drinks back all it takes from the blood its own blows
+spill, and those are 160% on a creature (`Creature worth`). At 130%: 32 of 40 in the arena and 32 on
+the shore, from 39 and 39, but 15 against the Ridgeback from 22. For the owner.
+**Measured** scripted hunts won of forty (`fight --hand`), after; then three stiffer settings, none kept:
+
+| shore | Champion | Reaver | Elementalist | Blood mage | Dual mage | Novice, bare | spear and jerkin |
+|---|---|---|---|---|---|---|---|
+| **as it is** | **35** | **29** | **31** | **39** | **31** | **17** | **33** |
+| health 7700 | 28 | 18 | 27 | 37 | 30 | 16 | 28 |
+| pounce 75, from 60 | 32 | 24 | 25 | 38 | 29 | 8 | 24 |
+| all damage +15% | 29 | 10 | 32 | 34 | 27 | 7 | 24 |
+
+| arena | Champion | Reaver | Elementalist | Blood mage | Dual mage | Novice, bare | spear and jerkin |
+|---|---|---|---|---|---|---|---|
+| **as it is** | **39** | **18** | **35** | **39** | **32** | **32** | **37** |
+| health 7700 | 38 | 13 | 32 | 39 | 26 | 30 | 37 |
+| pounce 75, from 60 | 39 | 15 | 33 | 39 | 27 | 31 | 37 |
+| all damage +15% | 40 | 12 | 27 | 37 | 26 | 27 | 38 |
+
+**Tried and not kept** letting nothing but a topple stop it while stung (a burst is meant to); poise 1500 and
+the left flank at 1.5 (nothing); the Flank Snap thrown at what stands at its left shoulder (its bearing at
+0.5), where it is now thrown about once in 180 moves: easier, not harder, because it is a weaker blow than
+what it replaced. More health does not touch the fighter who never stops.
+**Verdict** open: played by nobody. How hard it should be is the owner's; health 7700 is the mildest step.
+
 ### 2026-12-23 — the Brackenmaw's pounce lands at its mark, and it is set for the shore
 
 **Changed** (1) A creature's move that carries it to a mark can stop there (`FightDecl::pulls_up`): the
