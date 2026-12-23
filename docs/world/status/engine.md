@@ -151,3 +151,8 @@ crate (`forms/summit.rs`), where the testers' picture cannot read them.
 ### 2026-12-23, 16:45 -- offered
 `docs/world/creatures/den-rule.md` (`opening -- way`), `docs/world/creatures/carry.md` (`carry`); grass, the curse's motes, the Reaver's pips and
 the topple bar in the testers' picture and words. Nothing in the simulation or the game changed.
+
+## 2026-12-23, 18:05Z: the browser page built and loaded (line a82cf9c4)
+- Gate PASS in 445 s (3290 passed). Builds (7 min 24 s, no outside library built for the page beforehand), loads with no error, draws. Fixed: the page was silent. Found, not fixed: the page has no sun (`docs/design/web.md`, "Found by loading it").
+- `room-smoke.mjs` fails here: each page freezes about 32 s while the software graphics prepare, and a meeting gives up after 30 s. `menu-smoke.mjs`, which joins two pages already running, passes; so does `diag-smoke.mjs`.
+- Not verified on the page: the creatures' colours (`SHOT_BRED` stood nobody up where I tried it, on the desk either).

@@ -349,6 +349,28 @@ __CONTROLS__
     if (fatal.hidden) die(String(e.reason));
   });
 
+  // Sound. A browser keeps a page silent until the player has clicked or
+  // pressed a key, and one opened before that stays silent for good unless
+  // somebody starts it again. The game opens its sound as it loads, before
+  // any click, so each one it opens is kept here and started by the first
+  // press. The listeners stay: a phone stops the sound when the page is left.
+  const sounds = [];
+  if (window.AudioContext) {
+    window.AudioContext = class extends window.AudioContext {
+      constructor(...options) {
+        super(...options);
+        sounds.push(this);
+      }
+    };
+  }
+  for (const press of ['pointerdown', 'pointerup', 'keydown', 'touchend']) {
+    addEventListener(press, () => {
+      for (const sound of sounds) {
+        if (sound.state !== 'running' && sound.state !== 'closed') sound.resume().catch(() => {});
+      }
+    }, { capture: true, passive: true });
+  }
+
   const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
 
   async function fetchWithProgress(url) {
