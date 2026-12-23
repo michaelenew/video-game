@@ -10968,3 +10968,15 @@ to 6% of her health in three minutes to dying ten times in ten. On ground
 nearer than 327 m nothing changes.
 **Verdict** a fault mended, and water is much more dangerous for it; whether
 that is wanted is the owner's (`docs/world/water-bodies/keeping-it-off.md`).
+
+## 2026-12-23: the Brackenmaw over water, provisional
+
+**Changed** afloat it moves at 0.55 of its pace (0.75), waits 12 s between
+pounces (6) and winds one up for 75 frames (30): three knobs of its own. Its
+pounce lands at the height it stands at, not at nought.
+**Why** with its pounce mended, deep water killed everybody who swam in it.
+The owner: "a bit of slowness but don't make it painful."
+**Measured** swimming away and dodging: 2 lost of 100 (70 of 100 at 0.75).
+Standing and trading: 52 of 100, three movers of five. Dry land unchanged.
+**Verdict** open; set from a bot's table, for the owner to overrule. Nobody has
+played it.

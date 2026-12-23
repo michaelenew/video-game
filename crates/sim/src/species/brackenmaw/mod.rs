@@ -221,6 +221,8 @@ crate::species_knobs! {
     Ceiling,      "pursuit", "No chase lasts longer than this, blows landed or not", Frames, 0, 36000;
     Draught,      "water", "Swims where the water is over this share of its height at the shoulders, its feet that far under", Fixed, 0, fx(3,1);
     SwimPace,     "water", "Afloat, moves at (x its pace on foot)", Fixed, fx(1,10), fx(1,1);
+    PounceRest,   "water", "Afloat, waits this long between pounces", Frames, 0, 3600;
+    PounceTell,   "water", "Afloat, a pounce is wound up this much longer", Frames, 0, 120;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -623,6 +625,30 @@ fn appetite(m: &Monster, kind: u8, score: i32, _: &crate::monster::Mind) -> i32 
     }
 }
 
+/// **A pounce over water is seldom** ([`Knob::PounceRest`]): it is what closes
+/// on a swimmer, who has half a walk's pace and no ground to jump from. On
+/// land its wait is the move's own.
+fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
+    if kind == POUNCE && m.floating(mind.ground) {
+        let rest = knob(m, Knob::PounceRest) as u16;
+        let wait = &mut m.brain.cooldown[POUNCE as usize];
+        *wait = rest.max(*wait);
+        let tell = knob(m, Knob::PounceTell) as u16;
+        // Its mark is set as it commits, so a longer windup is longer to be
+        // out from under it.
+        if let crate::monster::Doing::Startup { left, .. } = &mut m.doing {
+            *left += tell;
+        }
+    }
+}
+
+/// **Its pounce lands on the ground it stands on.** A lobbed move lands at
+/// nought unless its species says, and the Underfall's ground does not lie
+/// there: anywhere over two metres up, the pounce went by under her feet.
+fn pounce_height(m: &Monster) -> Fx {
+    m.pos.y
+}
+
 /// **What a hit did to a breakable part**: the neck plate takes it and goes,
 /// with no stumble (a plate is not a leg); anything else is the shared
 /// ladder's.
@@ -879,6 +905,8 @@ pub static FIGHT: FightDecl = FightDecl {
     prowl_to: Some(prowl_to),
     pace: Some(pace),
     appetite: Some(appetite),
+    commit: Some(commit),
+    lob_height: Some(pounce_height),
     struck: Some(struck),
     radius: Some(radius),
     clip: Some(pose),

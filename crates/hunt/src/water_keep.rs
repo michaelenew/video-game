@@ -141,7 +141,7 @@ fn fight(class: Class, hand: Hand, at: (i32, i32), seed: u32) -> Sum {
         ..Sum::default()
     };
     let (mut next, mut wait) = (seed as usize, 0u32);
-    let mut hold = 0u32;
+    let (mut hold, mut wound) = (0u32, 0u16);
     for frame in 0..LONGEST {
         if !matches!(w.phase, Phase::Fighting) || w.players[0].health <= 0 {
             break;
@@ -168,24 +168,30 @@ fn fight(class: Class, hand: Hand, at: (i32, i32), seed: u32) -> Sum {
             let wire = turns_to_aim(aim.sub(me.carry_yaw));
             let mut go = steer(aim, away(&w, me.pos, part));
             let free = me.action.actionable();
-            // A person's dodge: off a windup seen for a quarter of a second,
-            // or to get room, and never twice in under three quarters.
-            let winding = match w.monsters[0].map(|m| (m.doing, m)) {
-                Some((sim::monster::Doing::Startup { kind, left }, m)) => {
-                    m.sp().attack(kind).startup.saturating_sub(left) >= 15 && left <= 14
+            // A person's way out: a windup seen for a quarter of a second is
+            // swum out from under, sideways, with a dodge as it lands; and a
+            // dodge to get room. Never two dodges in under three quarters of
+            // a second.
+            let (seen, landing) = match w.monsters[0].map(|m| (m.doing, m)) {
+                Some((sim::monster::Doing::Startup { kind, left }, m)) if gap < NOBODY => {
+                    let whole = m.sp().attack(kind).startup;
+                    wound = wound.max(left).max(whole);
+                    (wound - left >= 15, left <= 14)
                 }
-                _ => false,
+                _ => {
+                    wound = 0;
+                    (false, false)
+                }
             };
+            if seen {
+                let line = V3::from_turns(aim);
+                let side = V3::new(line.z.neg(), Fx::ZERO, line.x);
+                let from = me.pos.sub(side.scale(Fx::from_int(4)));
+                go = steer(aim, away(&w, me.pos, from));
+            }
             hold = hold.saturating_sub(1);
-            if free && hold == 0 && (winding && gap < NOBODY || gap < CLOSED) {
+            if free && hold == 0 && (seen && landing || gap < CLOSED && !seen) {
                 hold = 45;
-                // Aside from a blow, whichever side leaves deep water by her.
-                if winding {
-                    let line = V3::from_turns(aim);
-                    let side = V3::new(line.z.neg(), Fx::ZERO, line.x);
-                    let from = me.pos.sub(side.scale(Fx::from_int(4)));
-                    go = steer(aim, away(&w, me.pos, from));
-                }
                 Input::aimed(go | Input::SHIFT, wire)
             } else if hand == Hand::Keep && free && wait == 0 && gap < 30.0 {
                 wait = 24;
@@ -230,6 +236,16 @@ pub fn run(seeds: u32, at: (i32, i32), calm: bool) {
                     .map(|&class| {
                         s.spawn(move || {
                             set("Afloat, moves at", pace * 65536 / 100);
+                            for (flag, label, one) in [
+                                ("--rest", "Afloat, waits this long", 1.0),
+                                ("--tell", "Afloat, a pounce is wound", 1.0),
+                            ] {
+                                if let Some(v) =
+                                    super::arg(flag).and_then(|v| v.parse::<f32>().ok())
+                                {
+                                    set(label, (v * one) as i32);
+                                }
+                            }
                             if calm {
                                 set(HURT, 0);
                             }

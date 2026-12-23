@@ -274,3 +274,41 @@ fn a_pounce_lands_by_her_wherever_on_the_map_she_is() {
         assert!(off < Fx::ratio(1, 20), "at z {z}: {:?}", m.aimed_at());
     }
 }
+
+/// **And at the height she stands at**: a lobbed move lands at nought unless
+/// its species says, and most of the Underfall is higher, so on land over two
+/// metres up a pounce passed under her feet.
+#[test]
+fn a_pounce_lands_at_the_height_of_the_ground() {
+    let mut w = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let ground = w.terrain();
+    // The Lip, forty-five metres up.
+    let feet = w.players[0].pos;
+    assert!(feet.y > Fx::from_int(20), "{feet:?}");
+    let m = w.monsters[0].as_mut().expect("the maw");
+    // Four metres off, whichever way the ground runs level.
+    m.pos = (0..16)
+        .map(|k| {
+            let at = feet.add(V3::from_turns(Fx::ratio(k, 16)).scale(Fx::from_int(4)));
+            V3::new(at.x, ground.ground_under(at), at.z)
+        })
+        .min_by_key(|p| p.y.sub(feet.y).abs().raw())
+        .expect("a way");
+    m.aim_at(feet);
+    m.doing = sim::monster::Doing::Active {
+        kind: sim::species::brackenmaw::POUNCE,
+        left: 10,
+    };
+    let (_, _, low, high) = m.hit_volume().expect("its hit");
+    assert!(
+        low <= feet.y.add(sim::tuning::body_height()) && high >= feet.y,
+        "from {low:?} to {high:?}, and she stands at {:?}",
+        feet.y
+    );
+}

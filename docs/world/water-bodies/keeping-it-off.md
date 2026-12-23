@@ -1,6 +1,6 @@
 # Can a swimmer keep the Brackenmaw at a distance? (2026-12-23)
 
-For the owner's choice; no number was tuned.
+For the owner's choice.
 `cargo run --release -p hunt --bin waterfight -- --keep --seeds 10`, and `--calm`.
 
 **In short.** Not by swimming. Somebody who swims away and stays in deep water
@@ -10,7 +10,7 @@ but only because of a fault that has a hurt creature swing at nobody. Its pace
 decides how soon it arrives (9 s behind a swimmer at 0.75, 14 s at 0.55), and
 not how the fight ends.
 
-**Two faults came out of this, and the first is mended.**
+**Three faults came out of this; the first and last are mended.**
 
 1. *The pounce missed everywhere past 327 m down the map.* A creature's aim is
    kept in centimetres in sixteen bits, which stopped at 327 m; the Underfall
@@ -26,12 +26,60 @@ not how the fight ends.
    measured. Not mended: it is the Creature lead's. Moves begun with her over
    16 m off, of all begun, a fight, at 0.75: Champion 30.3 of  51.9, Shadow Reaver 27.6 of  51.5, Elementalist 35.9 of  82.5, Blood mage 15.5 of  28.8, Dual mage 24.6 of  38.9. With "Aggression when
    wounded" at 0: none in any fight.
+3. *The pounce landed at height nought.* On land more than about 2 m up it passed
+   under a fighter's feet. It lands now at the height it stands at.
 
-**What there is to choose.** With both faults mended and nothing else changed,
-deep water kills four movers of five who stay in it. If that is more than is
-wanted, the thing to change is the pounce over water, how far or how often; the
-swimming pace hardly matters. Swimming ashore was not measured here; both blind
-casters did it and lived, with the pounce missing.
+## What is set, provisionally, for the owner to overrule
+
+The rule asked for: a mover who keeps swimming and dodging lives most of the
+time, and one who stands and trades does not. Set on the Brackenmaw, over water
+only, each a knob of its own (F7, Brackenmaw, "water"):
+
+| Knob | Was | Is |
+| --- | --- | --- |
+| Afloat, moves at (x its pace on foot) | 0.75 | **0.55** |
+| Afloat, waits this long between pounces | the move's own, 6 s | **12 s** |
+| Afloat, a pounce is wound up this much longer | 0 | **45 frames** (1.25 s in all) |
+
+Its mark on the floor is set as the windup begins, so the longer windup is time
+to swim out from under it.
+
+Each cell: **fights lost of 20; health she lost**, with both faults mended (the
+Creature lead's mend stood in for by one line, on a scratch copy):
+
+| Hand | Mover | 0.75 | 0.65 | **0.55 (set)** | 0.43 |
+| --- | --- | --- | --- | --- | --- |
+| swims away | Champion | 11; 92% | 12; 76% | 0; 24% | 0; 16% |
+| swims away | Shadow Reaver | 20; 100% | 8; 79% | 2; 30% | 0; 21% |
+| swims away | Elementalist | 16; 88% | 8; 78% | 0; 33% | 0; 29% |
+| swims away | Blood mage | 11; 81% | 8; 81% | 0; 36% | 0; 16% |
+| swims away | Dual mage | 12; 90% | 0; 47% | 0; 31% | 0; 23% |
+| backs away, throws | Champion | 20; 100% | 20; 100% | 12; 87% | 0; 48% |
+| backs away, throws | Shadow Reaver | 0; 0% | 0; 3% | 0; 4% | 0; 2% |
+| backs away, throws | Elementalist | 15; 93% | 16; 99% | 0; 59% | 0; 12% |
+| backs away, throws | Blood mage | 4; 71% | 6; 79% | 4; 74% | 4; 79% |
+| backs away, throws | Dual mage | 0; 29% | 0; 21% | 0; 27% | 0; 12% |
+| stands and trades | Champion | 17; 98% | 20; 100% | 12; 90% | 17; 95% |
+| stands and trades | Shadow Reaver | 0; 12% | 0; 12% | 0; 12% | 0; 12% |
+| stands and trades | Elementalist | 20; 100% | 20; 100% | 20; 100% | 20; 100% |
+| stands and trades | Blood mage | 0; 11% | 0; 10% | 0; 6% | 0; 5% |
+| stands and trades | Dual mage | 20; 100% | 20; 100% | 20; 100% | 20; 100% |
+
+Until the wounded bonus is mended too, the middle rows are much gentler (at 0.55
+nobody backing away and throwing dies at all).
+
+**Why three knobs and not one.** The pounce alone does not do it: at 0.75, with
+no pounce at all, a mover who swims away still died ten times in ten, since it
+catches them and rakes. The pace alone does not either: at 0.55, with the pounce
+as it is on land, ten in ten. A shorter reach for the pounce was tried and did
+nothing worth a knob. Of the Champion's twelve losses while backing away: his
+buttons in water keep him in reach.
+
+**Dry land is as it was** (ten seeds a class: 30 of 60 won, 31 before).
+
+# How it was measured, and what the faults looked like
+
+The tables from here on are from before any of that was set.
 
 It starts 23 m off, hunting, over deep water; ten seeds a cell, three minutes at
 most. Its pace afloat is a share of its gallop, 9 m/s; a fighter swims at 0.55
