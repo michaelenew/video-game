@@ -213,11 +213,29 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — the Brackenmaw shows what it has lost
+
+**Changed** three stages read off the health it already has, no byte kept (`brackenmaw::worn`): under 75% hurt, under
+50% badly hurt, at 35% beaten. The blow that takes it into one staggers it for 50 frames and is said once. Each stage its
+body sags (0.15 m on the bad foreleg's step, half that at rest) and its neck heaves more; hurt, on the shore, it
+leaves blood every 6 m as it moves. The play tool says so beside whatever it is doing.
+**Why** three of the five blind walkers who fought it left within half a minute, because "its hp barely moved".
+**Measured** won of forty, hands held to a person's (Champion, Reaver, Elementalist, Blood mage, Dual mage; Novice bare,
+spear and jerkin): shore 34, 30, 30, 38, 28; 21, 35 (from 35, 29, 31, 39, 31; 17, 33). Arena 40, 22, 37, 40, 33; 35, 40 (from
+39, 18, 35, 39, 32; 32, 37).
+**Tried and not kept** its head hanging lower each stage: it came between the flank and a pair of fists, and the bare-handed
+Novice went from 100 to 78 of 120 in the arena and 49 to 32 on the shore.
+**Verdict** open: nobody has seen it. The blood wants drawing (Look) and the health bar wants the three marks on it (Systems).
+
 ### 2026-12-23 — a swarm is struck where it is seen
 
 **Changed** a bred swarm is struck anywhere on the ground its members are spread over, not only at the one
-undrawn body at its middle (`breed::world::balls`). One health still, and no number moved.
-**Why** a blind walker stood among them, was bitten for 31 a time, and nothing they threw landed.
+undrawn body at its middle (`breed::world::balls`). One health still, and no number moved. And **a bred
+creature in a rush is drawn and struck where the rush has got to**: the record keeps where a move began, up to
+twelve metres back, a swarm was drawn there until the move ended, and any creature further than its own length
+from it could not be struck at all.
+**Why** a blind walker stood among them, was bitten for 31 a time, once from twelve metres off, and nothing they
+threw landed.
 **Verdict** open. Swarms are easier than they were by as much as they were unfair.
 
 ### 2026-12-23 — the Brackenmaw answers a fighter who never stops swinging

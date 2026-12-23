@@ -1217,7 +1217,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     }
     let s = TABLE[l.kind as usize].genome.mind.swarm;
     (s.count > 0).then_some(super::swarm::SwarmRecord {
-        at: l.pos(),
+        at: stands(l),
         heading: l.facing(),
         spread: s.spread,
         count: s.count,
@@ -1225,11 +1225,27 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     })
 }
 
+/// The same swarm on its ground: in the middle of a rush its middle goes no
+/// further than what is solid lets it, drawn back toward where it set off.
+pub fn swarm_in(l: &Live, place: &dyn Place) -> Option<super::swarm::SwarmRecord> {
+    let mut r = swarm_of(l)?;
+    let from = l.pos();
+    let up = V3::new(Fx::ZERO, fx(1, 2), Fx::ZERO);
+    for _ in 0..4 {
+        if r.at == from || place.clear(from.add(up), r.at.add(up)) {
+            return Some(r);
+        }
+        r.at = from.add(r.at.sub(from).scale(fx(1, 2)));
+    }
+    r.at = from;
+    Some(r)
+}
+
 /// **Where every member of a live swarm is** at `now`, in the world: as many
 /// as its count (at most `out.len()`). Returns how many; none for a creature
 /// that is not a swarm, or is dead.
 pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> usize {
-    swarm_of(l).map_or(0, |r| r.fill(now, place, out))
+    swarm_in(l, place).map_or(0, |r| r.fill(now, place, out))
 }
 
 /// Half the extents (along, across, up), metres, of the one box a member of
@@ -1242,6 +1258,22 @@ pub fn member_half(kind: usize) -> V3 {
 
 /// How many balls a creature is struck by, at most: a few down each part.
 pub const MAX_BALLS: usize = MAX_PARTS * 3;
+
+/// **Where a creature stands this frame**, the move it is in and all: its
+/// record's place is where the move *began* until it ends, and a rush carries
+/// a body twelve metres in the meantime. What is asked how near it is, and
+/// where a swarm is drawn, goes by this; by the record, a rushing creature could
+/// not be struck past its own length from where it set off, and a swarm bit
+/// from twelve metres away (2026-12-23).
+pub fn stands(l: &Live) -> V3 {
+    if l.act != 3 || !l.here() {
+        return l.pos();
+    }
+    with_kind(l.kind as usize, |k| {
+        load(k, l, 0, l.pos());
+        k.actor.root()
+    })
+}
 
 /// **A swarm as balls**: one at its middle and two rings, six and twelve,
 /// over the disc its members are spread on, so a blow that passes through what

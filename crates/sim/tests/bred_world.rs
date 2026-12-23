@@ -1347,3 +1347,37 @@ fn a_wound_outlasts_a_rest() {
     c.bred.wounds = [0; 2];
     assert_ne!(c.checksum(), w.checksum());
 }
+
+/// **A creature is struck where it is in the middle of a rush**, not only near
+/// where it set off: every ball of it lies inside the coarse sphere round
+/// where it stands, whatever it is doing, and a swarm's members go with it.
+#[test]
+fn a_rushing_creature_is_struck_where_it_is() {
+    let (mut furthest, mut strikes) = (Fx::ZERO, 0);
+    for kind in 0..KINDS {
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+        for _ in 0..900 {
+            w.players[0].health = 1000;
+            w.advance([Input::default(); 2]);
+            let Some(slot) = w.bred.slot_of(kind) else {
+                continue;
+            };
+            let l = w.bred.live[slot];
+            if l.act != 3 || !l.alive() {
+                continue;
+            }
+            strikes += 1;
+            let at = world::stands(&l);
+            furthest = furthest.max(at.sub(l.pos()).flat_len());
+            let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+            let n = world::balls(&l, w.frame as i32, w.map_origin(), &mut balls);
+            let bound = world::bound_of(kind);
+            for (c, r) in &balls[..n] {
+                let out = c.sub(at).len();
+                assert!(out <= bound.add(*r), "kind {kind}: {out:?} of {bound:?}");
+            }
+        }
+    }
+    println!("{strikes} frames of a move, {furthest:?} m from where one began");
+    assert!(furthest > Fx::from_int(6), "nothing rushed: {furthest:?}");
+}
