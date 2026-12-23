@@ -589,3 +589,9 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - When woken: merge the line (Shelf's first steps, Look's splash), gate again if the line touches what we do.
 - Then, my pick: (1) falls from one foot stone on to another and off line stone 0, at skill 50, to 6 of 10 at 50 m; (2) two visible chains of big ledges down the hill, north-east and south-east. The rim comes in with Look's wall.
 - Nothing is running. Worktrees: wt-upper16 (`wt/upper16`, merged here), wt-view16 (`wt/hill18`, merged here; `wt/rim18` is kept as `docs/world/rim17/rim18.patch`).
+
+## RESUMED (12-23, 19:11Z). Two workers; hold at 23:20Z. 318506b0 is on the line, the rim with Look's wall too.
+
+- foot20 (`wt/upper16`): slips between foot stones and off line stone 0; what shows from foot stones 2, 5 and 6; skill 50 to 50 m, then to the top, and what stops it above 63 m.
+- hill20 (`wt/hill20`): two visible chains of big ledges down the builder's hill.
+- The lead: three blind walks of the hole's torn edge from the top (`start shelf novice`).
