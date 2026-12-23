@@ -112,9 +112,13 @@ pub fn rubble(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette, near: bool) {
                 let r = Vec2::new(v.x, v.z).normalize_or(Vec2::X);
                 Vec3::new(r.x, 0.0, r.y)
             });
-            let c = q.map(|v| {
-                let shade = hash01(seed, (j * 32 + k) as u32, 402);
-                look::fallen::rubble(p, shade, 0.0, wet(v.y), 0.0)
+            // Each corner's own tone, shared by the faces that meet there:
+            // the wall mottles, and no face stops dead against the next.
+            let at = [(j, k), (j, k1), (j + 1, k1), (j + 1, k)];
+            let c = [0, 1, 2, 3].map(|i| {
+                let (jj, kk) = at[i];
+                let shade = 0.2 + 0.6 * hash01(seed, (jj * 32 + kk) as u32, 402);
+                look::fallen::rubble(p, shade, 0.0, wet(q[i].y), 0.0)
             });
             kit.smooth_poly(&q, &n, &c);
         }

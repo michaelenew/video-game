@@ -866,7 +866,7 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
 }
 
 /// **A broken boulder of the rubble**: angular, faceted, flat on top where it
-/// stands, each face its own tone and the fresh breaks pale. Built in the
+/// stands, mottled across its faces, with one paler face where it broke last. Built in the
 /// box's coordinates, inside its cone.
 fn broken(
     kit: &mut Kit,
@@ -877,10 +877,16 @@ fn broken(
     near: bool,
 ) {
     let rows = if near { 4usize } else { 2 };
-    let sides = if near { 8usize } else { 5 };
+    let sides = if near { 7usize } else { 5 };
     let tau = std::f32::consts::TAU;
     let y0 = -height * 0.5;
     let turn = hash01(seed, 9, 12) * tau;
+    // **Cleaved, not turned**: each corner keeps its bearing and its reach all
+    // the way up, give or take a little, so a face of the stone runs from foot
+    // to crown as one broken plane with a crack's edge either side. A ring
+    // turned off the one under it, and each corner reaching its own way, was a
+    // harlequin of slivers.
+    let corner = |k: usize, q: u32| hash01(seed, k as u32, q);
     let ring = |j: usize| -> Vec<Vec3> {
         let t = j as f32 / (rows - 1) as f32;
         let cone = bottom + (top - bottom) * t;
@@ -888,23 +894,22 @@ fn broken(
         (0..sides)
             .map(|k| {
                 let h = |q: u32| hash01(seed, (j * 16 + k) as u32, q);
-                // Each ring turned off the one under it, each corner pulled
-                // in by its own share and up or down by its own: broken, not
-                // turned. The top ring stays at the top, flat.
-                let a =
-                    turn + (k as f32 + 0.5 * (h(13) - 0.5)) / sides as f32 * tau + 0.4 * j as f32;
-                let pull = if j == 0 {
-                    0.86
-                } else if last {
-                    0.88
-                } else {
-                    0.68
-                };
-                let r = cone * (pull + 0.12 * h(14)) * if last { 0.98 } else { 1.0 };
+                let a = turn
+                    + (k as f32 + 0.6 * (corner(k, 13) - 0.5) + 0.12 * (h(18) - 0.5))
+                        / sides as f32
+                        * tau;
+                let reach = 0.78 + 0.17 * corner(k, 14) + 0.05 * h(19);
+                // A foot and a crown that are the solid's, near enough.
+                let r = cone
+                    * if j == 0 || last {
+                        reach.max(0.86)
+                    } else {
+                        reach
+                    };
                 let dy = if j == 0 || last {
                     0.0
                 } else {
-                    (h(17) - 0.5) * 0.35 * height / (rows - 1) as f32
+                    (h(17) - 0.5) * 0.3 * height / (rows - 1) as f32
                 };
                 Vec3::new(a.cos() * r, y0 + height * t + dy, a.sin() * r)
             })
@@ -913,29 +918,41 @@ fn broken(
     let rs: Vec<Vec<Vec3>> = (0..rows).map(ring).collect();
     let from = kit.len();
     let wet = |y: f32| (1.0 - (y - y0) / (height * 0.3 + 0.05)).clamp(0.0, 1.0);
+    // **The tone is the stone's, not the triangle's**: a vertex's own mottle,
+    // shared by every face that meets there, so colour changes across a face
+    // and never at a line; what parts one face from the next is the light on it.
+    // One face of the stone is a newer break, a little paler.
+    let fresh_face = (hash01(seed, 3, 16) * sides as f32) as usize % sides;
+    let colour = |j: usize, k: usize, k0: usize| {
+        let shade = 0.35 + 0.3 * hash01(seed, (j * 16 + k) as u32, 15);
+        let fresh = if k0 == fresh_face { 0.45 } else { 0.0 };
+        look::stone::broken(p, shade, fresh, 0.4, wet(rs[j][k].y))
+    };
     for j in 0..rows - 1 {
         for k in 0..sides {
             let k1 = (k + 1) % sides;
             let q = [rs[j][k], rs[j][k1], rs[j + 1][k1], rs[j + 1][k]];
+            let c = [
+                colour(j, k, k),
+                colour(j, k1, k),
+                colour(j + 1, k1, k),
+                colour(j + 1, k, k),
+            ];
             let mid = (q[0] + q[1] + q[2] + q[3]) * 0.25;
             let out = Vec3::new(mid.x, 0.3, mid.z);
-            // Each face is two triangles, each its own plane and its own
-            // tone: a quad of a broken stone is never flat.
-            let shade = hash01(seed, (j * 16 + k) as u32, 15);
-            let fresh = if hash01(seed, (j * 16 + k) as u32, 16) > 0.68 {
-                1.0
-            } else {
-                0.0
-            };
-            let c = look::stone::broken(p, shade, fresh, 0.4, wet(mid.y));
-            let c2 = look::stone::broken(p, (shade + 0.35) % 1.0, 1.0 - fresh, 0.5, wet(mid.y));
-            kit.poly(&[q[0], q[1], q[2]], out, c);
-            kit.poly(&[q[0], q[2], q[3]], out, c2);
+            for t in [[0, 1, 2], [0, 2, 3]] {
+                let v = t.map(|i| q[i]);
+                let mut n = (v[1] - v[0]).cross(v[2] - v[0]).normalize_or(Vec3::Y);
+                if n.dot(out) < 0.0 {
+                    n = -n;
+                }
+                kit.smooth_poly(&v, &[n; 3], &t.map(|i| c[i]));
+            }
         }
     }
     // Its top: flat where it stands.
     let up = &rs[rows - 1];
-    let c = look::stone::broken(p, 0.8, 0.0, 1.0, 0.0);
+    let c = look::stone::broken(p, 0.65, 0.0, 1.0, 0.0);
     let cap = look::tint::mix(c, look::stone::lip(p), 0.35);
     kit.poly(up, Vec3::Y, cap);
     lend(kit, from, p, false);

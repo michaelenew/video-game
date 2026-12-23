@@ -38,3 +38,22 @@ from below: it reads as corrugation, not as beds of rock round a hole. A second 
 | --- | --- |
 | `throat_before` | The throat's side faces are flat pale slabs with a few dark slivers; the far wall below them is a smooth ribbed band; the stones in the sky are tiny flat polygons. |
 | `throat_with_patch` | All of the above but the slabs, which are now the comb of ridges. |
+
+## The fallen rubble's harsh breaks
+
+The boulders of `layout::RUBBLE_STONES` are drawn by `fn broken` in `forms/stone.rs`, not by
+`forms/rubble.rs`. Every quad was two triangles of opposite tones (one "freshly broken", the
+other not), and each ring was turned off the one below: a harlequin of slivers. Now each corner
+keeps its bearing from foot to crown, the tone is a mottle shared between the faces at a vertex,
+and one face of each stone is a paler break. `forms/rubble.rs` (the hill's treads and the fallen
+flights) took a random tone per wall quad; it takes one per corner now. It has no picture of
+its own: not verified by eye.
+
+Spots: `rub2` -100,572,3 / 90 / 0.05; `rub3` -97,589,6 / 80 / -0.15; `rub4` -84,604,7 / 190 / -0.15.
+The camera is at or under the water in all three, which dims them.
+
+| Picture | What is still wrong |
+| --- | --- |
+| `rub2` | The harsh breaks are gone, but the stones now read as smooth pale blocks, more dressed than broken; they stand in a loose row; the water washes the lower half flat. |
+| `rub3` | The same, close: broad rounded-off boxes with flat tops and hardly any difference between faces in this light; no scree between them reads; trees grow through one. |
+| `rub4` | One stone's faces are now believable planes, but it is very plain: no crack, chip or grain. |
