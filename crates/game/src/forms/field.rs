@@ -70,6 +70,13 @@ fn lumps() -> &'static [(Solid, Thing)] {
             .solids
             .into_iter()
             .chain(sim::shelf::tumble::part().solids)
+            // The broken rock lying by the way to the mountain.
+            .chain(
+                sim::shelf::way::part()
+                    .solids
+                    .into_iter()
+                    .filter(|s| s.material == Material::Rock),
+            )
             .filter(|s| matches!(s.shape, Shape::Round { .. }))
             .map(|s| (s, told(&s)))
             .chain(peg_solids())

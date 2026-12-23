@@ -2026,3 +2026,14 @@ Underfall round 13 goes now.
 - Den rule: U14, U32, U31 moved off the ways; killing stops 6 -> 0. The
   west meadow is now dangerous. Proposal for the owner: health 7700.
 - Underfall: the hole's edge reads (3 blind walks, nobody fell in).
+
+## 2026-12-23 20:55 UTC — Look's Shelf steps as natural stone merged; the owner's three orders
+
+- The owner: the dying hunter (not marks; "the mainline path needs to be
+  blindingly obvious") — Underfall, on the wake ledge, Look the figure,
+  Systems the panel; merge main (25 commits, ten conflicts) — Engine; the
+  three clicks one piece at a time — Systems, a plan and a trial.
+- Merged whole (fast-forward): `claude/world-picture` (code 44b079aa).
+  Sits on the line (3f02e628); gate PASS 1196 s, 3310 passed, TIMING OK;
+  game and look only. Stair and tower steps as broken blocks, a trodden
+  way, a dark root. Stair still too even; not climbed with this drawing.
