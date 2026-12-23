@@ -376,6 +376,9 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
     {
         *slot = view_of(p, c, a);
         slot.afloat = ground.as_ref().is_some_and(|g| sim::water::afloat(c, g));
+        if slot.afloat {
+            slot.roll_yaw = dive_yaw(c.action, slot.travel);
+        }
     }
     let shadows = std::array::from_fn(|i| shadow_of(&prev.players[i], &cur.players[i], a));
     Frame {
@@ -387,6 +390,23 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
             sim::state::Phase::Fighting | sim::state::Phase::Picking { .. } => None,
         },
     }
+}
+
+/// How far a dodging swimmer is turned to face its travel: a burst along the
+/// surface goes head first whichever way it goes. Turned in over the first
+/// frames and back over the last, off the dodge's own count. `travel`'s strafe
+/// is positive to the body's left, which is `+X` as drawn (`dodge::way`).
+pub fn dive_yaw(action: Action, travel: [f32; 2]) -> f32 {
+    let Action::Dodge { left } = action else {
+        return 0.0;
+    };
+    let [strafe, forward] = travel;
+    if strafe.abs() + forward.abs() < 0.2 {
+        return 0.0;
+    }
+    let done = crate::dodge::length().saturating_sub(left) as f32;
+    let weight = (done / 4.0).min(left as f32 / 6.0).clamp(0.0, 1.0);
+    strafe.atan2(forward) * weight
 }
 
 fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView {
