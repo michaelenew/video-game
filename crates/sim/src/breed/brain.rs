@@ -863,6 +863,12 @@ impl Brain {
         self.steer(atan2_turns(rel.z, rel.x), share)
     }
 
+    /// **Walk toward a point of the world, unhurried**: what a creature of
+    /// the lid does with nobody about (`crate::shelf::open`).
+    pub fn amble(&self, me: &Actor, to: V3, share: Fx) -> Choice {
+        self.toward(me, to, share)
+    }
+
     /// **Run from a point**: the way directly away, and with a flock a
     /// share of the way toward where its mates are (their middle), so a
     /// herd runs together.

@@ -188,7 +188,7 @@ fn distances(layer: Layer, c: (i32, i32), at: Vec3) -> (f32, f32) {
 
 fn make_index(l: &mut Layers) {
     l.made = true;
-    for (i, p) in growth::table().iter().enumerate() {
+    for (i, p) in growth::drawn().iter().enumerate() {
         for layer in [
             Layer::Trees,
             Layer::TreesFar,
@@ -273,7 +273,7 @@ pub fn update(
         })
         .clone();
     let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
-    let table = growth::table();
+    let table = growth::drawn();
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {
         let opening = pace.tiles == usize::MAX;

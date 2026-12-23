@@ -49,10 +49,12 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     let mut at = [sim::V3::ZERO; sim::breed::mind::MAX_SWARM];
     let mut n = 0;
     for (slot, l) in w.bred.live.iter().enumerate().take(LIVE) {
-        let Some(record) = world::swarm_of(l) else {
+        if world::swarm_of(l).is_none() {
             continue;
-        };
-        let count = record.fill(now, ground, &mut at);
+        }
+        // Through the sim's own, which knows a creature of the lid from one
+        // of the basin under it.
+        let count = world::swarm_members(l, now, ground, &mut at);
         let heading = l.facing().raw() as f32 / 65536.0;
         for (i, p) in at[..count].iter().enumerate() {
             let Some(m) = out.get_mut(n) else {

@@ -1589,3 +1589,151 @@ fn a_body_walks_out_of_every_corner_between_our_rocks() {
     eprintln!("{} corners, {} hold a body", found.len(), bad.len());
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+
+/// **Each animal of the open ground** stands on the lid, wakes when a fighter
+/// comes, moves, and in a minute neither falls through it nor comes near the
+/// drop. The fighter stands 30 m east of each home and takes no harm.
+#[test]
+fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
+    use sim::shelf::open::fauna::HOMES;
+    let top = m(underfall::layout::SHELF_TOP);
+    let mut wrong = Vec::new();
+    for h in HOMES {
+        let mut w = world(Class::Champion);
+        let spot = V3::new(m(h.x + 25), top, m(h.z));
+        let mut first = None;
+        let mut moved = Fx::ZERO;
+        let mut low = top;
+        for _ in 0..60 * 60 {
+            w.players[0].pos = spot;
+            w.players[0].vel = V3::ZERO;
+            w.players[0].health = 1000;
+            w.players[1].pos = spot;
+            w.advance([Input::default(), Input::default()]);
+            let Some(slot) = w.bred.slot_of(h.kind) else {
+                assert!(first.is_none(), "{} went back to rest", h.name);
+                continue;
+            };
+            let p = w.bred.live[slot].pos();
+            low = low.min(p.y);
+            assert!(
+                !underfall::rent::open_to_sky(at_m(p).0, at_m(p).2),
+                "{} is over the drop at {:?}",
+                h.name,
+                at_m(p)
+            );
+            let from = *first.get_or_insert(p);
+            moved = moved.max(sim::math::wide_flat_dist(p, from));
+        }
+        let from = first.unwrap_or_else(|| panic!("{} never woke", h.name));
+        eprintln!(
+            "{}: woke at {:?}, went {:.1} m, lowest {:.1}",
+            h.name,
+            at_m(from),
+            moved.to_f32_for_render(),
+            low.to_f32_for_render()
+        );
+        if low < top {
+            wrong.push(format!("{} fell through", h.name));
+        }
+        if moved <= m(2) {
+            wrong.push(format!("{} never moved", h.name));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Walk toward a point, jumping when the walk stops getting anywhere: what a
+/// player does at a low rock or a fallen trunk.
+fn walks_and_hops(w: &mut World, to: (i32, i32)) -> bool {
+    let (mut best, mut stuck) = (Fx::from_int(10_000), 0);
+    for _ in 0..3600 {
+        let (yaw, left) = toward(w, to);
+        if left.raw() < m(2).raw() {
+            return true;
+        }
+        if left.raw() < best.sub(Fx::ratio(1, 4)).raw() {
+            (best, stuck) = (left, 0);
+        } else {
+            stuck += 1;
+        }
+        let mut keys = Input::W;
+        if stuck % 40 > 20 {
+            keys |= Input::SPACE;
+        }
+        w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+    }
+    false
+}
+
+/// **Every mover and the Novice walk from the climb-out to each lure** of the
+/// open ground, on real input. The animals are put away (the pool off): this
+/// is about the ground.
+#[test]
+fn everyone_walks_from_the_exit_to_every_open_lure() {
+    use sim::shelf::{open, way};
+    let m_of = |line: &[(i32, i32)]| line.to_vec();
+    let out = vec![(-4400, 55900), (-5600, 53600), (-7600, 52800)];
+    let seep = [out.clone(), vec![(-9800, 49000), (-11000, 46400)]].concat();
+    let routes: Vec<(&str, Vec<(i32, i32)>)> = vec![
+        ("the green", [out.clone(), vec![(-8700, 52700)]].concat()),
+        (
+            "the drag's end",
+            [out.clone(), vec![(-9700, 51500), (-11200, 51200)]].concat(),
+        ),
+        ("the seep", seep.clone()),
+        (
+            "the lookout",
+            vec![(-4100, 55800), (-4300, 54000), (-4300, 52400)],
+        ),
+        (
+            "the great bones",
+            [
+                m_of(&way::FIRST_LEG),
+                way::TO_MOUNTAIN[..4].to_vec(),
+                vec![(-19600, 56200)],
+            ]
+            .concat(),
+        ),
+        (
+            "the ring",
+            [
+                m_of(&way::FIRST_LEG),
+                way::TO_PEG[..3].to_vec(),
+                vec![(-10000, 63800), (-12500, 64800), (-14900, 63900)],
+            ]
+            .concat(),
+        ),
+        (
+            "the thicket",
+            [
+                m_of(&way::FIRST_LEG),
+                way::TO_MOUNTAIN[..4].to_vec(),
+                vec![(-18700, 59800)],
+            ]
+            .concat(),
+        ),
+        (
+            "the spoor's end",
+            [seep, m_of(&open::spoor::LINE[1..]), vec![(-11200, 8200)]].concat(),
+        ),
+    ];
+    let mut bad = Vec::new();
+    for (who, mut w) in climbers() {
+        w.bred.on = false;
+        for (name, route) in &routes {
+            let mut w = at_the_exit(w.clone());
+            for &p in route {
+                if !walks_and_hops(&mut w, p) {
+                    let at = w.players[0].pos.add(w.map_origin());
+                    bad.push(format!(
+                        "{who}: {name} stops short of {p:?} at {:?}",
+                        at_m(at)
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}

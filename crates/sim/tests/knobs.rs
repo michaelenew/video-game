@@ -80,6 +80,19 @@ const LEVEL_DATA: &[&str] = &[
     "mat.rs",
     "peg.rs",
     "way.rs",
+    // **The Shelf's open ground** (`src/shelf/open/`, `docs/world/shelf-r4/`):
+    // throwaway lures, each where it lies on the lid, its shape in map
+    // centimetres, and the animals' homes with the ring each walks; level
+    // data, judged by `tests/shelf.rs` and by the blind walks.
+    "bones.rs",
+    "drag.rs",
+    "fauna.rs",
+    "green.rs",
+    "nest.rs",
+    "rim.rs",
+    "seep.rs",
+    "spoor.rs",
+    "thicket.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
