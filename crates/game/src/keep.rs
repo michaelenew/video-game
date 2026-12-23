@@ -675,7 +675,9 @@ pub fn place_blobs(
         let yaw = heel.facing * std::f32::consts::TAU;
         let tilt = if heel.going { -0.12 } else { 0.0 };
         let turn = Quat::from_rotation_y(-yaw) * Quat::from_rotation_x(tilt + sway);
-        let centre = heel.at + Vec3::Y * (BLOB_FLOAT + bob);
+        // Hiding, it sinks to the floor and keeps still.
+        let lift = if heel.low { 0.35 } else { 1.0 };
+        let centre = heel.at + Vec3::Y * ((BLOB_FLOAT + bob) * lift);
         *frame = Some((centre, turn, body, size));
     }
     for (piece, mut transform, mut visible) in pieces.iter_mut() {

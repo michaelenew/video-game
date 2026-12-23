@@ -1259,7 +1259,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_MORPH=NEAR@5:1,X@6,Z@20,FIGHT@30:60",
-                "With --morph, press X (take) and Z (feed; F is the same, for --novice --morph, where Z is SHOT_NOVICE's salve and X is either hook's take) at those updates (drawn frames, counted as SHOT_RENDER counts them), stand player one a metre off the nth part lying about (NEAR@5:1), three metres off the cage (CAGE@5), count n seconds of fighting to the morph's hunger without a fight (FIGHT@30:60), or set player one's health (HURT@9:30). SHOT_MORPH=NEAR@5:1,X@6,CAGE@8,Z@20 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200. A capture hook only; the simulation does not read it.",
+                "With --morph, press X (take) and Z (feed; F is the same, for --novice --morph, where Z is SHOT_NOVICE's salve and X is either hook's take) at those updates (drawn frames, counted as SHOT_RENDER counts them), stand player one a metre off the nth part lying about (NEAR@5:1), three metres off the cage (CAGE@5), count n seconds of fighting to the morph's hunger without a fight (FIGHT@30:60), set player one's health (HURT@9:30), or put the Brackenmaw, awake, that many metres off (BEAST@60:16). SHOT_MORPH=NEAR@5:1,X@6,CAGE@8,Z@20 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MOVE=<move>",

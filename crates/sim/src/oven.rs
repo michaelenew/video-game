@@ -1180,8 +1180,8 @@ scalars! {
     KeepPickup,           "Keep",     "Picked up within (m)",                                Fixed, fx(1,4), fx(4,1);
     KeepEggBehind,        "Keep",     "An egg lies behind its creature by (m)",              Fixed, 0, fx(30,1);
     KeepTrophies,         "Keep",     "Trophies a beaten creature drops",                    Int, 1, 5;
-    KeepFollow,           "Keep",     "The morph follows past (m)",                          Fixed, fx(1,2), fx(10,1);
-    KeepFollowFight,      "Keep",     "The morph keeps back in a fight (m)",                 Fixed, fx(2,1), fx(30,1);
+    KeepFollow,           "Keep",     "At peace, the morph stays within (m)",                Fixed, fx(1,2), fx(10,1);
+    KeepFollowFight,      "Keep",     "With nothing to hide behind, the morph hides back (m)", Fixed, fx(2,1), fx(30,1);
     KeepFeedCool,         "Keep",     "Eats again after",                                    Frames, 1, 240;
     KeepCatchUp,          "Keep",     "The morph, left further than this, catches up (m)",   Fixed, fx(2,1), fx(200,1);
     KeepHurry,            "Keep",     "The morph hurries at most (x its walk)",              Fixed, fx(1,1), fx(5,1);
@@ -1642,6 +1642,23 @@ scalars! {
     // ledge with no room on top and nothing over it, pressed into, is let go
     // of after this long.
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
+    // **The morph's moods** (`tend::walk`, 2026-12-22, from play: "coming
+    // close when no danger is around, going and hiding when there is"). What
+    // is only drawn and told; nothing in a fight reads it. Appended.
+    HeelTuck,         "Keep",     "Wary, the morph tucks in behind you (m)",             Fixed, fx(0,1), fx(8,1);
+    HeelWaryReach,    "Keep",     "A creature within this makes the morph wary (m)",     Fixed, fx(1,1), fx(100,1);
+    HeelDangerReach,  "Keep",     "A creature after you within this sends the morph into hiding (m)", Fixed, fx(1,1), fx(100,1);
+    HeelRelease,      "Keep",     "The morph forgets a creature this much further off (m)", Fixed, 0, fx(20,1);
+    HeelHold,         "Keep",     "The morph holds a mood at least (hiding is at once)", Frames, 1, 600;
+    HeelCaution,      "Keep",     "Danger past, the morph waits before coming out",      Frames, 1, 600;
+    HeelCover,        "Keep",     "The morph looks for cover within (m) of you",         Fixed, fx(2,1), fx(30,1);
+    HeelLeash,        "Keep",     "Hiding, the morph moves once you are further than (m)", Fixed, fx(5,1), fx(100,1);
+    HeelThreatEye,    "Keep",     "A creature looks for the hiding morph from (m) over its feet", Fixed, fx(1,4), fx(12,1);
+    HeelAmble,        "Keep",     "The caged morph ambles at (m/s)",                     Fixed, fx(1,2), fx(12,1);
+    HeelRun,          "Keep",     "Running to hide or to catch you, the morph goes at least (m/s)", Fixed, fx(1,1), fx(20,1);
+    HeelWanderEvery,  "Keep",     "At peace, the morph wanders off every",               Frames, 30, 3600;
+    HeelWanderStay,   "Keep",     "and sniffs about there for",                          Frames, 1, 600;
+    HeelWanderReach,  "Keep",     "At peace, it wanders to things within (m) of you",    Fixed, fx(1,1), fx(20,1);
 }
 
 // ---------------------------------------------------------------------------

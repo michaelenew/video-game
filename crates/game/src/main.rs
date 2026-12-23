@@ -8735,7 +8735,7 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
 /// one a metre off the nth part lying about, facing it; `CAGE@f` stands them
 /// three metres from the cage, facing it; `FIGHT@f:s` counts `s` seconds of
 /// fighting to the morph's hunger without a fight; `HURT@f:hp` sets player
-/// one's health. **A screenshot hook only**, like `SHOT_NOVICE`: it acts on
+/// one's health; `BEAST@f:m` puts the Brackenmaw, awake, `m` metres off. **A screenshot hook only**, like `SHOT_NOVICE`: it acts on
 /// the local world and the keeper, and nothing in the simulation reads it.
 /// Returns whether `X` and `Z` are pressed this frame.
 fn shot_morph(sim: &mut Sim) -> (bool, bool) {
@@ -8779,6 +8779,16 @@ fn shot_morph(sim: &mut Sim) -> (bool, bool) {
                 .appetite
                 .fought_for(arg.trim().parse().unwrap_or(60)),
             "CAGE" => stand(k.home, 3),
+            // The Brackenmaw, awake, that many metres up `+x` of you.
+            "BEAST" => {
+                let at = cur.players[0].pos;
+                if let Some(m) = cur.monsters[0].as_mut() {
+                    let gap = sim::Fx::from_int(arg.trim().parse().unwrap_or(16));
+                    m.pos = sim::V3::new(at.x.add(gap), at.y, at.z);
+                    m.brain.grace = 0;
+                    m.own[0] = 1;
+                }
+            }
             "NEAR" => {
                 if let Some(&(_, at)) = k.ground.get(arg.trim().parse().unwrap_or(0)) {
                     stand(at, 1);

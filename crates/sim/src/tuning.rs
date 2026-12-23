@@ -5490,15 +5490,72 @@ pub fn trophies_dropped() -> i32 {
     oven::scalar(Scalar::KeepTrophies)
 }
 
-/// A morph stays put until its seat is further than this, then follows.
+/// At peace a morph stays within this of its seat (its body aside).
 pub fn morph_follow() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::KeepFollow))
 }
 
-/// In a hunt, a morph keeps this far back from its seat, on the far side
-/// from the nearest creature: out of the fight.
+/// Hiding from a threat with no cover to be had, a morph goes this far
+/// back from its seat, on the far side from it (`tend::walk`).
 pub fn morph_follow_fight() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::KeepFollowFight))
+}
+
+// **The morph's moods** (`tend::walk`): what each knob is, `oven` says.
+pub fn heel_tuck() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelTuck))
+}
+
+pub fn heel_wary_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelWaryReach))
+}
+
+pub fn heel_danger_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelDangerReach))
+}
+
+pub fn heel_release() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelRelease))
+}
+
+pub fn heel_hold() -> i32 {
+    oven::scalar(Scalar::HeelHold)
+}
+
+pub fn heel_caution() -> i32 {
+    oven::scalar(Scalar::HeelCaution)
+}
+
+pub fn heel_cover() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelCover))
+}
+
+pub fn heel_leash() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelLeash))
+}
+
+pub fn heel_threat_eye() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelThreatEye))
+}
+
+pub fn heel_amble() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelAmble))
+}
+
+pub fn heel_run() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelRun))
+}
+
+pub fn heel_wander_every() -> i32 {
+    oven::scalar(Scalar::HeelWanderEvery)
+}
+
+pub fn heel_wander_stay() -> i32 {
+    oven::scalar(Scalar::HeelWanderStay)
+}
+
+pub fn heel_wander_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeelWanderReach))
 }
 
 /// Frames before a morph eats again, so one choice in the bag is one

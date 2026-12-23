@@ -26,6 +26,8 @@
 //! Fixed point only, and the words are `String`s: this is run once a frame
 //! on a handful of integers and allocates only when a thing is said.
 
+pub mod walk;
+
 use sim::World;
 use sim::appetite::Virtue;
 use sim::breed::cross::TrophyKind;
@@ -77,6 +79,11 @@ pub struct Kept {
     pub home: V3,
     /// Where the morph at heel is, once it is out.
     pub at: V3,
+    /// How it walks and feels ([`walk`]); `at` is where it stands.
+    pub walker: walk::Walker,
+    /// The mood it changed to this frame, if it did, for whoever tells it:
+    /// taken by the rig, ignored by the game, whose picture says it.
+    pub word_of_mood: Option<walk::Word>,
     pub refusals: u32,
     /// Blows landed on creatures since it woke (told by `morph`, for pacing).
     pub blows: u32,
@@ -126,6 +133,8 @@ impl Kept {
             which: (0..WRECK.len() as u8).collect(),
             home,
             at: home,
+            walker: walk::Walker::default(),
+            word_of_mood: None,
             refusals: 0,
             blows: 0,
             struck: false,
@@ -349,19 +358,19 @@ impl Kept {
             said.push(format!("picked up the {}", item_name(item)));
         }
 
-        // The morph at heel keeps its distance.
+        // The morph out of its cage goes where its mood takes it.
+        self.word_of_mood = None;
         if self.free(w) {
-            let to = V3::new(me.x.sub(self.at.x), Fx::ZERO, me.z.sub(self.at.z));
-            let gap = to.len();
-            let keep = t::morph_follow();
-            if gap.raw() > keep.raw() {
-                let step = gap.sub(keep).min(Fx::ratio(1, 5));
-                let at = self.at.add(to.scale(step.div(gap)));
-                let y = w
-                    .terrain()
-                    .ground_under(V3::new(at.x, me.y.add(Fx::from_int(4)), at.z));
-                self.at = V3::new(at.x, y, at.z);
+            if !self.walker.placed {
+                // It comes out of the cage, not to your side.
+                let at = self.at;
+                self.walker.place(before, at, w.players[self.seat].facing);
             }
+            let body = self.body(w);
+            let lying = self.ground.iter().map(|(_, at)| *at);
+            let dropped = w.loose.iter().flatten().map(|l| l.at);
+            self.word_of_mood = self.walker.step(w, self.seat, body, lying.chain(dropped));
+            self.at = self.walker.at;
         }
 
         // The blood drawn this frame, for the count of blows: what the
@@ -445,6 +454,22 @@ impl Kept {
         let m = &self.seat(w).morph;
         m.grown()
             .then(|| (m.tier.min(t::morph_stages() as u8), t::morph_stages()))
+    }
+
+    /// How big the ball it is drawn as is, across (m): by how grown it is.
+    pub fn size(&self, w: &World) -> Fx {
+        let m = self.seat(w).morph;
+        Fx::ratio(7, 10)
+            .add(m.growth.mul(Fx::ratio(7, 10)))
+            .add(Fx::ratio(m.tier as i32, 5))
+    }
+
+    /// The body its walker walks.
+    pub fn body(&self, w: &World) -> walk::Body {
+        walk::Body {
+            radius: Fx::from_raw(self.size(w).raw() / 2),
+            pace: t::heel_amble(),
+        }
     }
 
     /// `morph`: what it is, and how hungry.

@@ -280,9 +280,8 @@ pub fn place(
     // grows. Pink while it has eaten no egg, green once it is something.
     if let Ok((mut tr, mut vis, mut mat)) = body.single_mut() {
         let at = if free { k.at } else { k.home };
-        let grown = seat.morph.growth.to_f32_for_render();
         let size = if free {
-            0.7 + grown * 0.7 + seat.morph.tier as f32 * 0.2
+            k.size(w).to_f32_for_render()
         } else {
             0.6
         };
@@ -296,10 +295,12 @@ pub fn place(
         } else {
             0.0
         };
+        // Hiding, it flattens itself to the floor.
+        let squat = if free && k.walker.low() { 0.6 } else { 1.0 };
         *tr = Transform {
-            translation: fx3(at) + Vec3::new(0.0, size * 0.5 + bob, 0.0),
+            translation: fx3(at) + Vec3::new(0.0, size * 0.5 * squat + bob * squat, 0.0),
             rotation: Quat::IDENTITY,
-            scale: Vec3::splat(size),
+            scale: Vec3::new(size, size * squat, size),
         };
         *vis = Visibility::Inherited;
         if mat.0 != *want {

@@ -14,6 +14,7 @@ use sim::fixed::Fx;
 use sim::keep::Item;
 use sim::math::V3;
 use sim::tuning as t;
+use tend::walk::Mood;
 use tend::{Declined, hunger_word, item_name};
 
 use crate::{Session, bearing_text, err, flat_gap, m};
@@ -381,8 +382,17 @@ impl Session {
             // The hunger word and its step, so `obs` shows it without `morph`
             // (`tend::hunger_word`, the same words `morph` gives).
             let hunger = format!("{} ({step} of {n})", hunger_word(step, n));
+            // Where its mood has it (`tend::walk`).
+            let doing = match p.walker.mood {
+                Mood::Safe if p.walker.wandering() => "sniffs about, follows",
+                Mood::Safe => "follows",
+                Mood::Wary => "wary, tucked behind you",
+                Mood::Hiding if p.walker.covered => "hidden behind cover",
+                Mood::Hiding => "hiding well back, low",
+                Mood::Caution => "waiting before it comes out",
+            };
             out.push_str(&format!(
-                "\nmorph d{gap:.1} {} follows: {hunger}; {pose}",
+                "\nmorph d{gap:.1} {} {doing}: {hunger}; {pose}",
                 bearing_text(self.off_look(p.at.sub(me)))
             ));
             if let Some(l) = seat.lent.filter(|l| l.holds(self.w.frame)) {

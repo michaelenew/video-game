@@ -139,6 +139,7 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        (mends once; pots are carried, none lapse).
 §zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
 §zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the cage, or with it at heel; from up to 30 m off `feed` walks you there first); `morph`.
+§zMORPH  the morph out of its cage stays close at peace, tucks in behind you when a creature is near, and hides when something is after you (`ev pet` says each change; it wakes nothing).
 §zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); an egg restarts a grown morph only with `feed <n> yes`.
 §bBOTH   start underfall novice morph: a Novice (the kit above) AND the morph's cage and parts, in the same
 §bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
@@ -206,10 +207,12 @@ pub enum Kind {
     Done,
     Stuck,
     Cap,
+    /// The morph's mood changing: told, never a wake.
+    Pet,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 15] = [
+    const ALL: [(Kind, &'static str); 16] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -225,6 +228,7 @@ impl Kind {
         (Kind::Done, "done"),
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
+        (Kind::Pet, "pet"),
     ];
 
     fn name(self) -> &'static str {
@@ -984,6 +988,14 @@ impl Session {
                 kind: Kind::Loot,
                 at: self.ran,
                 text,
+            });
+        }
+        // The morph's mood, when it changes: told, and it wakes nothing.
+        if let Some(word) = self.morph.as_mut().and_then(|p| p.word_of_mood.take()) {
+            evs.push(Ev {
+                kind: Kind::Pet,
+                at: self.ran,
+                text: word.say(),
             });
         }
         self.lure_events();
