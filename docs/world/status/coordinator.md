@@ -2154,3 +2154,14 @@ Underfall round 13 goes now.
   in the game (kind 29), others still boxes; the blood trail; the
   swimmer's back dodge, hit and stagger; quieter splashes.
 - Owed by Look: a look at the grown animal asleep and dead in the game.
+
+## 2026-12-23 23:42 UTC — Engine's melee splash merged; the window's hold
+
+- Merged whole: `claude/world-engine` 9a00a04f. My gate on the line with
+  it (6a7f0815): PASS 707 s, 3395 passed, TIMING OK. A fighter's swing
+  splashes where its volume meets the water. Creatures' blows do not yet.
+- Look's documents after offer 15 (the grown animal asleep and dead,
+  seen in the game) merged; docs only.
+- All seven leads parked at the hold. Wake set for 00:10Z with the
+  owner's order: Underfall (trunks, climb's proof, roof), Look (swim,
+  grown bodies), Creature (animals in rock), then Engine, Systems, Shelf.
