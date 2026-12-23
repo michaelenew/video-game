@@ -563,3 +563,8 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 
 - foot18 (`wt/upper16`): the bottom 25 m, judged at skill 50 to 50 m, then to the top.
 - lip18 (`wt/view16`): the two pockets on the Lip; the rim's rows overlapped, ready for Look; then a first step that shows from the apron.
+
+**14:11Z window, so far.**
+- The two pockets on the Lip are no traps: a body there is in a ledge climb, which a half-second look reads as held (`tests/lip_pockets.rs`; told Engine). No ground changed.
+- The rim, our half, ready: `docs/world/rim17/rim18.patch` (2 cm overlaps; 231 sim tests and 49 forms tests passed on it). Waits for Look's throat.
+- The climb's baseline on today's code: skill 50 to the lookout 8/10, 50 m 0/10, best 45.7 m, deaths 7; skill 75 to 50/95/140 m/top 8/3/2/2, deaths 7.

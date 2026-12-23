@@ -1,4 +1,4 @@
-**Not in the game (the lead, 2026-12-23): kept as `rim17.patch`** until the drawing can go with it. Better beside the exit and the broken rock; but a pale panel now shows on the far side, from below the edge reads as fine teeth, and there are more seams where a point exactly on the line has no ground.
+**Not in the game (the lead, 2026-12-23): kept as `rim18.patch` (rim17 with its rows overlapped 2 cm, so that no seam is without ground)** until the drawing can go with it. Better beside the exit and the broken rock; but a pale panel now shows on the far side, from below the edge reads as fine teeth.
 
 # The torn rim of the fall's hole (round 17)
 
