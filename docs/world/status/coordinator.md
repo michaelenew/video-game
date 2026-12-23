@@ -1536,3 +1536,45 @@ Underfall round 13 goes now.
   main way 106 against 172; row 5 loses windups to the depth check; no
   walks or pictures of the re-stocked place. Den rule is Creature's first
   job when next woken. Creature parked.
+
+## 2026-12-23 02:35 UTC — Rig's last merged
+
+- Merged whole: `claude/world-rig` (the head gated). gate.sh on the merge
+  with the line (6395e4b7): PASS in 1048 s, 3173 passed, 0 failed. Only
+  crates/play, rig/ and docs/.
+- My call on what the tool tells unseen: off-screen attackers by side and
+  distance, and the Brackenmaw's fall or flight, stay (hearing); pieces
+  within 12 m never on screen are a leak, to come out when Rig is woken.
+- Rig parked. Owed when woken: the bot fighting in water; the way home off
+  a crag; skill 75 skipping a line stone.
+- Queue: Look 80b18801 (creature skin), full gate next.
+
+## 2026-12-23 02:35 UTC — Systems 07 merged
+
+- Merged whole (fast-forward): `claude/world-systems` 5fe03953. Sits on the
+  line (03883a8c); gate PASS at a1e277ff (471 s, 3192 passed), two docs
+  since. Morph stays close and hides; feeding a trophy shows; a Novice may
+  take a first class at the broken rock on top.
+- Unwalked, class keys never pressed in the real game, sounds unheard; a
+  60 m drop 2 m from the rock; the reward is a text panel on bare ground.
+  Owner's defaults listed in systems/offer-07.md, open to overrule.
+- A first try clashed with Rig's play changes and my disk filled (45 GB of
+  old build output in mergecheck; cleaned with clean-targets.sh).
+- Systems parked. Queue: Look 80b18801 (creature skin).
+
+## 2026-12-23 03:25 UTC — Look's skin and fall merged; the sim frame is at its budget
+
+- Merged whole: `claude/world-picture` 7aea52f6 (bred creatures painted
+  from their genes; the great fall without its zigzag). gate.sh on the merge
+  with the line (034868a0): PASS in 788 s, 3201 passed, 0 failed — but
+  TIMING: MISS. No sim file in the offer, so the miss is the line's.
+- The miss: worst sim frame 350-380k ns against 347k (the valley's cliffs),
+  failing about half of runs on this container. Same test, same machine,
+  three runs each: ba32fd6f 200-241k; e20cacea 305-328k; 0a40ba81 212-299k;
+  f94180b8 302-325k; 1af03875 212-349k; 740d8390 322-377k; 1e4b45fd
+  308-367k; 6395e4b7 352-361k. Too noisy to name one merge. This container
+  restarted and runs about 1.3x slower than yesterday (ba32fd6f measured
+  129-190k then). Leads' own machines reported 144-230k tonight.
+- So: the valley's cliffs frame has roughly 1.5x'd since ba32fd6f and sits
+  near the budget on a slow host. Engine's first job when it next has a
+  slot: profile that frame, say what grew, bring it back under 250k here.

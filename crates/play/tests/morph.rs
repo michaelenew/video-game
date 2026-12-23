@@ -37,7 +37,7 @@ fn z_is_a_cage_that_a_part_opens_and_the_hunt_feeds() {
     assert!(obs.contains("rattling"), "the cage answers a part: {obs}");
     let fed = s.run("feed 1");
     assert!(fed.contains("The bars give way"), "{fed}");
-    assert!(fed.contains("sharper"), "a tooth lends an edge: {fed}");
+    assert!(fed.contains("cut deeper"), "a tooth lends an edge: {fed}");
     assert!(s.run("morph").contains("1 meals"));
     let obs = s.run("obs");
     assert!(obs.contains("sated (0 of 4)"), "it reads sated: {obs}");
@@ -89,7 +89,7 @@ fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
     // or the reply says how far it is. Either way the part is the bag's.
     let fed = s.run(&format!("feed {n}"));
     assert!(
-        fed.contains("the morph eats the lakestilts talon")
+        fed.contains("The morph cracks the lakestilts talon")
             || fed.contains("not hungry yet") && fed.contains("lakestilts talon"),
         "{fed}"
     );
@@ -144,7 +144,7 @@ fn feed_by_name_lists_the_bag_it_leaves() {
         "{bad}"
     );
     let fed = s.run("feed horn");
-    assert!(fed.contains("the morph eats the hornback horn"), "{fed}");
+    assert!(fed.contains("The morph cracks the hornback horn"), "{fed}");
     assert!(
         fed.contains("bag: ") && !fed.contains("horn  ") && fed.contains("hornback egg"),
         "the reply lists what is left: {fed}"

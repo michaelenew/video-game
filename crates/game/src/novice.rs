@@ -29,6 +29,9 @@ pub struct Lying(usize);
 pub struct Beam(usize);
 #[derive(Component)]
 pub struct KitText;
+/// The rock's offer: its own panel, up only while it is made.
+#[derive(Component)]
+pub struct OfferText;
 
 #[derive(Resource)]
 pub struct Shapes {
@@ -125,6 +128,27 @@ pub fn setup(
             ..default()
         },
         KitText,
+    ));
+    // To the right of the fighter, on a dark ground: it stands over the pale
+    // sky at the top of the climb, and clear of the kit's line and the bars.
+    commands.spawn((
+        Text::new(""),
+        TextFont {
+            font_size: 16.0,
+            ..default()
+        },
+        TextColor(Color::srgba(0.97, 0.95, 0.88, 1.0)),
+        Node {
+            position_type: PositionType::Absolute,
+            top: Val::Px(110.0),
+            right: Val::Px(18.0),
+            max_width: Val::Px(420.0),
+            padding: UiRect::all(Val::Px(10.0)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.05, 0.05, 0.08, 0.8)),
+        Visibility::Hidden,
+        OfferText,
     ));
 }
 
@@ -267,8 +291,61 @@ pub(crate) fn bearing(to: Vec3, facing: Vec3) -> &'static str {
     }
 }
 
+/// The keys that pick a class off the rock's list, in the order of
+/// `sim::class::MOVERS`.
+pub(crate) const OFFER_KEYS: [KeyCode; 5] = [
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+];
+
+/// What the rock at the top of the climb offers, a line a class.
+fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
+    let mut out = vec![
+        "The broken rock offers a first class. Your weapon, armour and salves stay here."
+            .to_string(),
+    ];
+    for (n, class) in sim::class::MOVERS.into_iter().enumerate() {
+        out.push(format!(
+            "{} {}. {}: {}",
+            if pick == Some(class) { ">" } else { " " },
+            n + 1,
+            class.name(),
+            sim::wreck::offer_line(class)
+        ));
+    }
+    out.push(match pick {
+        Some(class) => format!("[X] become the {} -- or walk away", class.name()),
+        None => "[1-5] choose -- or walk away and stay a Novice".to_string(),
+    });
+    out
+}
+
 /// The kit line, the wagon's cue and the last thing that happened.
-pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText>>) {
+pub fn update_text(
+    sim: Res<crate::Sim>,
+    mut text: Query<&mut Text, (With<KitText>, Without<OfferText>)>,
+    mut offer: Query<(&mut Text, &mut Visibility), With<OfferText>>,
+) {
+    if let Ok((mut o, mut shown)) = offer.single_mut() {
+        let up = sim.camp.is_some() && sim.cur.may_step_up(0);
+        let want = if up {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *shown != want {
+            *shown = want;
+        }
+        if up {
+            let s = offer_lines(sim.offer_pick).join("\n");
+            if o.0 != s {
+                *o = Text::new(s);
+            }
+        }
+    }
     let Ok(mut t) = text.single_mut() else {
         return;
     };
@@ -276,6 +353,21 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText
         return;
     };
     let kit = sim.cur.players[0].kit;
+    // A class taken: the Novice's lines are over, and one says who you are.
+    if kit.is_graduated() {
+        let class = sim.cur.players[0].class;
+        let mut lines = vec![format!(
+            "You are the {}: {}.",
+            class.name(),
+            sim::wreck::offer_line(class)
+        )];
+        lines.extend(crate::tended::lines(&sim, ""));
+        let s = lines.join("\n");
+        if t.0 != s {
+            *t = Text::new(s);
+        }
+        return;
+    }
     let (w, a) = kit.left();
     let weapon = match (kit.weapon(), w) {
         (Some(Weapon::Spear), Some(l)) => format!("guard's spear, {l} blows left"),

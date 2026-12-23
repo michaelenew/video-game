@@ -206,6 +206,10 @@ pub enum Destination {
     /// nothing else, and the caravan's wreck laid about them in the Underfall.
     /// Once; the first frame of a Novice's tape.
     Novice,
+    /// **The sender, a Novice at the stop on the top of the climb, becomes
+    /// this class** (`crate::salvage`, `World::may_step_up`): refused from
+    /// anywhere else, by anybody else, and for the Bulwark.
+    Become(crate::Class),
     /// **The sender wakes with a morph** (`crate::morph_seat`): a young,
     /// formless one with an empty bag. Once; the first frame of a morph
     /// session's tape, so that the tape reproduces it.
@@ -247,6 +251,8 @@ impl Travel {
     const TAKE_HIGH: u16 = 1;
     const NOVICE_HIGH: u16 = 2;
     const MORPH_HIGH: u16 = 3;
+    /// `0x10` and the class's index: [`Destination::Become`].
+    const BECOME_HIGH: u16 = 0x10;
     /// See [`Destination::Mend`].
     pub const MEND: Travel = Travel(Travel::MEND_BYTE);
     /// See [`Destination::Take`].
@@ -255,6 +261,11 @@ impl Travel {
     pub const NOVICE: Travel = Travel(Travel::MEND_BYTE | Travel::NOVICE_HIGH << 8);
     /// See [`Destination::Morph`].
     pub const MORPH: Travel = Travel(Travel::MEND_BYTE | Travel::MORPH_HIGH << 8);
+    /// See [`Destination::Become`].
+    pub const fn step_up(class: crate::Class) -> Travel {
+        let index = class as u16 & Travel::CLASS_INDEX;
+        Travel(Travel::MEND_BYTE | (Travel::BECOME_HIGH | index) << 8)
+    }
     /// `7`, the cairn in the high byte: see [`Destination::Cairn`].
     const CAIRN: u16 = 7;
     /// `000c cccc` from eight: a creature credited, see [`Destination::Credit`].
@@ -420,6 +431,14 @@ impl Travel {
                 Travel::TAKE_HIGH => Some(Destination::Take),
                 Travel::NOVICE_HIGH => Some(Destination::Novice),
                 Travel::MORPH_HIGH => Some(Destination::Morph),
+                h if h & !Travel::CLASS_INDEX == Travel::BECOME_HIGH => {
+                    let index = (h & Travel::CLASS_INDEX) as usize;
+                    if index < crate::class::ALL_CLASSES.len() {
+                        Some(Destination::Become(crate::class::ALL_CLASSES[index]))
+                    } else {
+                        None
+                    }
+                }
                 _ => None,
             };
         }

@@ -65,7 +65,7 @@ fn feed_within_30_m_of_the_cage_walks_there_and_feeds() {
     stand(&mut s, -36, 60);
     let said = s.run("feed 1");
     assert!(said.contains("going to the cage"), "{said}");
-    assert!(said.contains("the morph eats"), "{said}");
-    assert!(said.contains("eats the hornback egg"), "{said}");
+    assert!(said.contains("The morph "), "{said}");
+    assert!(said.contains("breaks the hornback egg"), "{said}");
     assert!(!s.run("bag").contains("hornback egg"), "{}", s.run("bag"));
 }
