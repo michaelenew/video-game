@@ -23,7 +23,11 @@ use sim::class::Class;
 use sim::state::MAX_PLAYERS;
 use sim::{Input, World};
 
-use std::time::Instant;
+/// The thread's own CPU time (decision 0004): on the wall clock this read
+/// 4.5 to 5.1 ms on a machine at four times its load, a plain versus match
+/// among them, and passed on the next run (2026-12-22).
+#[path = "../../sim/tests/clock/frame_clock.rs"]
+mod frame_clock;
 
 /// How long one frame lasts at 60 Hz, in nanoseconds.
 const FRAME_NS: u128 = 1_000_000_000 / sim::TICK_HZ as u128;
@@ -84,6 +88,7 @@ fn the_worst_rollback_fits_inside_one_frame() {
     }
 
     let (where_, ns) = worst.expect("there is at least one scenario to measure");
+    println!("worst rollback, thread CPU time: {ns} ns ({where_}); budget {BURST_BUDGET_NS} ns");
     assert!(
         ns <= BURST_BUDGET_NS,
         "the worst rollback costs {ns} ns ({where_}), over the {BURST_BUDGET_NS} ns budget -- \
@@ -120,9 +125,9 @@ fn worst_burst(class: Class, with_beast: bool, script: &[[Input; MAX_PLAYERS]]) 
             session.predict_and_advance(guess);
         }
 
-        let started = Instant::now();
+        let started = frame_clock::now();
         let rolled = session.confirm(&script[i..i + batch]);
-        let took = started.elapsed().as_nanos();
+        let took = started.elapsed_ns();
         if rolled {
             slowest = slowest.max(took);
         }

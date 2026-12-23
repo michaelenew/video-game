@@ -699,3 +699,18 @@ is.
 - **Does the chain want a fourth hit for one weapon?** Three is symmetrical and readable.
   A weapon with a fourth would be a real asymmetry, and asymmetry is where a class gets a
   favourite. Nobody has played three yet, so this is a note rather than a proposal.
+
+## In deep water
+
+Over your head in water (`water::afloat`; the owner, 2026-12-22: "turn it on
+with swimming at 55% and wading at 75%") she swims at 0.55 of a walk, fights as
+a body with nothing under its feet, and dodges a short burst along the surface
+(0.6 of the dodge's length). No guard, no jump, and no move that drives her up
+or waits for a floor. Waist deep she walks at 0.75. The rules and the numbers:
+[fighting in water](../../world/water-bodies/fighting-in-water.md).
+
+- **Works:** Air sword, hammer and spear; held, the Crescent and Repel; Rush,
+  Rush slash and Rush sweep.
+- **Refused:** the three takeoffs and the pole vault; Shockwave and Meteor (a
+  held hammer stays the air hammer).
+- **Left click:** the Air sword, as in the air.

@@ -489,7 +489,16 @@ impl Path {
             // Between legs in the air (a push, a fall): nothing to plan from.
             return Ok(Input::looking_at(0, aim, 0));
         }
-        let found = plan(w, gov, goal, o)?;
+        let found = match plan(w, gov, goal, o) {
+            // **A blow that lands wherever it goes is waited for.** Every leg
+            // rehearsed costs health, so none is taken; with no frame passing
+            // the blow never lands, and every ask would answer the same, as a
+            // jump that lands nowhere. Stood still, it comes and is told.
+            Err(Stop::Stuck(_)) if struck_standing(w, gov, aim) => {
+                return Ok(Input::looking_at(0, aim, 0));
+            }
+            found => found?,
+        };
         // **The way runs over ground nobody has looked at**: said before a step.
         if let Some(seen) = o.seen {
             let mo = w.map_origin();
@@ -517,6 +526,21 @@ impl Path {
         self.leg = Some(leg);
         Ok(input)
     }
+}
+
+/// Frames ahead a blow on a body standing still is looked for.
+const STRUCK_SOON: u32 = 90;
+
+/// Would it lose health within [`STRUCK_SOON`] frames doing nothing at all?
+fn struck_standing(w: &World, gov: &Governor, aim: u16) -> bool {
+    let mut w = Box::new(w.clone());
+    let mut gov = *gov;
+    let hp = w.players[0].health;
+    (0..STRUCK_SOON).any(|_| {
+        let sent = gov.step(&w.players[0], Input::looking_at(0, aim, 0));
+        w.advance([sent, Input::default()]);
+        w.players[0].health < hp
+    })
 }
 
 /// The unit direction `k` of `n` round the circle.
