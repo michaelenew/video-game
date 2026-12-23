@@ -1,0 +1,40 @@
+
+running 1 test
+DIR summit 0 n 12 under150 4 dead 0 mean 209
+DIR summit 1 n 12 under150 0 dead 1 mean 854
+DIR summit 2 n 12 under150 2 dead 1 mean 744
+DIR summit 3 n 12 under150 3 dead 3 mean 535
+DIR summit 4 n 12 under150 3 dead 7 mean 838
+DIR summit 5 n 12 under150 1 dead 0 mean 402
+DIR summit 6 n 12 under150 1 dead 4 mean 658
+DIR summit 7 n 12 under150 1 dead 9 mean 972
+DIR summit 8 n 12 under150 0 dead 11 mean 1134
+DIR summit 9 n 12 under150 0 dead 2 mean 893
+DIR summit 10 n 12 under150 0 dead 0 mean 797
+DIR summit 11 n 12 under150 0 dead 0 mean 795
+DIR summit 12 n 12 under150 4 dead 0 mean 503
+DIR summit 13 n 12 under150 2 dead 0 mean 437
+DIR summit 14 n 12 under150 1 dead 8 mean 927
+DIR summit 15 n 12 under150 0 dead 0 mean 452
+ALL summit walks 192 under150 22 dead 46
+DIR treads 0 n 21 under150 4 dead 0 mean 537
+DIR treads 1 n 21 under150 4 dead 0 mean 491
+DIR treads 2 n 21 under150 4 dead 0 mean 509
+DIR treads 3 n 21 under150 4 dead 4 mean 528
+DIR treads 4 n 21 under150 12 dead 2 mean 291
+DIR treads 5 n 21 under150 12 dead 3 mean 321
+DIR treads 6 n 21 under150 12 dead 2 mean 297
+DIR treads 7 n 21 under150 12 dead 5 mean 384
+DIR treads 8 n 21 under150 19 dead 2 mean 121
+DIR treads 9 n 21 under150 18 dead 0 mean 136
+DIR treads 10 n 21 under150 18 dead 0 mean 136
+DIR treads 11 n 21 under150 18 dead 0 mean 93
+DIR treads 12 n 21 under150 7 dead 0 mean 176
+DIR treads 13 n 21 under150 6 dead 0 mean 310
+DIR treads 14 n 21 under150 4 dead 0 mean 541
+DIR treads 15 n 21 under150 12 dead 0 mean 248
+ALL treads walks 336 under150 166 dead 18
+test the_walks_off ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 19.08s
+

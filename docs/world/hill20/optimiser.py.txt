@@ -1,0 +1,96 @@
+import json,random,math,subprocess,os,sys,copy,time
+from concurrent.futures import ThreadPoolExecutor
+from common import *
+import chain
+BIN=[l for l in subprocess.run('ls -t /home/user/wt-view16/target/release/build/sim/*/out/underfall_hill_down-*',shell=True,capture_output=True,text=True).stdout.split() if not l.endswith('.d')][0]
+def c(v): return int(round(float(v)*100))
+def cont(s):  # fall line at the shelf
+    return chain.fallline(s['x'],s['z'])[0]
+def root(s):
+    r=random.Random(int(s['x']*31+s['z']*17))
+    ux,uz=cont(s)
+    rad=max(1.6,min(s['wide'],s['half'])*r.uniform(0.75,1.0))
+    side=r.uniform(-0.6,0.6)*max(0,s['half']-rad)
+    d=s['wide']-rad-1.0
+    x=s['x']+ux*d-uz*side; z=s['z']+uz*d+ux*side
+    top=s['foot']+0.25
+    low=rad*r.uniform(0.6,0.8)
+    foot=min(h(x+ux*rad,z+uz*rad)-1.0, top-2.5); foot=max(foot,top-9)
+    return (c(x),c(z),c(foot),c(top),c(low),c(rad))
+def text(st,roots):
+    out=''
+    for tag in ('NE','SE'):
+        for s in st[tag]:
+            out+='%s %d %d %d %d %d %d %d\n'%(tag,c(s['x']),c(s['z']),c(s['foot']),c(s['top']),c(s['half']),c(s['wide']),int(round(s['yaw']*1000))%1000)
+    if roots:
+        for tag in ('NE','SE'):
+            for s in st[tag]: out+='R %d %d %d %d %d %d\n'%root(s)
+    return out
+def score(st,side,k,roots=True):
+    p=f'st_{side}_{k}.txt'
+    open(p,'w').write(text(st,roots))
+    r=subprocess.run([BIN,'zz_score','--ignored','--nocapture'],env=dict(os.environ,HILL20=os.path.abspath(p),SIDE=side),capture_output=True,text=True)
+    res={}
+    at={}
+    for l in r.stdout.split('\n'):
+        if 'AT ' in l:
+            v=l[l.index('AT '):]; tag=v.split()[1]
+            a=eval(v[v.index('['):v.index(']')+1])
+            at[tag]=[x+y for x,y in zip(at.get(tag,[0]*len(a)),a)]
+        if 'SCORE' in l:
+            v=l[l.index('SCORE'):].split(); res[v[1]]=(int(v[2]),int(v[3]),int(v[4]),at[v[1]])
+    return res
+STARTTOP=dict(NE=79.18,SE=73.57)
+def valid(st,side,i,s):
+    sh=st[side]
+    prev=sh[i-1]['top'] if i else STARTTOP[side]
+    d=prev-s['top']
+    if not (6.35 if i else 5.9)<=d<=8.6: return False
+    if i+1<len(sh) and not 6.35<=s['top']-sh[i+1]['top']<=8.6: return False
+    if chain.tread_bad(s): return False
+    for j,q in enumerate(sh):
+        if j<i and q['foot']<s['top']+3.0 and any(chain.inside(q,*p) for p in chain.foot_pts(s,1.2)):
+            pts=list(chain.foot_pts(s,1.2))
+            if sum(chain.inside(q,*p) for p in pts)/len(pts)>0.25: return False
+    return True
+def mutate(st,side,rng,at):
+    for _ in range(100):
+        n=copy.deepcopy(st); sh=n[side]
+        w=[1+at[j+1]+0.6*at[j+2]+(0.6*at[j] if j else 0) for j in range(len(sh))]
+        i=rng.choices(range(len(sh)),w)[0]
+        for _ in range(rng.choice([1,1,2])):
+            s=copy.deepcopy(sh[i])
+            what=rng.choice(['move','move','move','top','half','wide','yaw','all'])
+            (ux,uz),_=chain.fallline(s['x'],s['z'])
+            if what in('move','all'): s['x']+=rng.gauss(0,1.0); s['z']+=rng.gauss(0,1.0)
+            if what in('top','all'):
+                dt=rng.gauss(0,0.5); s['top']+=dt
+            if what=='half': s['half']=min(6.2,max(2.7,s['half']+rng.gauss(0,0.7)))
+            if what=='wide': s['wide']=min(4.3,max(2.0,s['wide']+rng.gauss(0,0.5)))
+            if what=='yaw': s['yaw']=(s['yaw']+rng.gauss(0,0.04))%1
+            (ux,uz),_=chain.fallline(s['x'],s['z'])
+            cd=chain.contour_dist(s['x'],s['z'],s['top'])  # centre out of the hill
+            if cd>s['wide']-0.4: continue  # would float off the slope
+            back=chain.contour_dist(s['x']-ux*s['wide'],s['z']-uz*s['wide'],s['top'])
+            if back>0.0: continue  # back must be in the hill
+            s['foot']=s['top']-rng.uniform(2.0,3.4) if what in('top','all','move') else s['foot']
+            chain.lift_foot(s)
+            if s['top']-s['foot']<0.9: continue
+            if not valid(n,side,i,s): continue
+            sh[i]=s; break
+        if sh[i]!=st[side][i]: return n
+    return st
+def run(side,st,iters,seed,roots=True,log=True):
+    rng=random.Random(seed)
+    best=score(st,side,0,roots)[side]; t=time.time()
+    print(side,'start',best[:3],flush=True)
+    with ThreadPoolExecutor(3) as ex:
+        for it in range(iters):
+            cand=[mutate(st,side,rng,best[3]) for _ in range(3)]
+            res=list(ex.map(lambda a:score(a[1],side,a[0]+1,roots)[side],enumerate(cand)))
+            k=min(range(3),key=lambda i:res[i][2])
+            if res[k][2]<best[2]: st,best=cand[k],res[k]; json.dump(st,open(f'opt_{side}.json','w'))
+            if it%20==0: print(side,it,best[:3],round(time.time()-t),flush=True)
+            if best[0]>=58 and best[1]>=58: break
+    json.dump(st,open(f'opt_{side}.json','w'))
+    return st,best
