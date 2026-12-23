@@ -1641,7 +1641,8 @@ impl Session {
         let (was, now) = (before.players[0], after.players[0]);
         // Whose blows landed, noted at the end (`note_strikers`).
         let mut struck = None;
-        if now.health < was.health {
+        // Another class is another full health, and no blow.
+        if now.health < was.health && now.class == was.class {
             // The bred creature whose blow landed on the fighter this frame: its
             // `struck` bit is new, and no creature of its kind had it before.
             let bred = self

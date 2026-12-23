@@ -1021,8 +1021,15 @@ impl Session {
             self.scene_text()
         };
         let opening = format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{scene}",
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{}{scene}",
             if novice { "Novice" } else { class.name() },
+            // Walkers took the blue figure in front of the camera for a pillar,
+            // a creature, or whatever stood behind it (2026-12-23).
+            if self.picture {
+                " In the pictures the blue figure is you, seen from behind."
+            } else {
+                ""
+            },
             self.camp_waking(),
         ) + &self.morph_waking();
         if self.sight_round {
