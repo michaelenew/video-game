@@ -490,3 +490,5 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 
 - foot16 (`wt/upper16`): the foot, as before; line stones 1 to 3 are not its.
 - view16 (`wt/view16`): the hop after the second stone moved aside so that it reads; the view rock made findable from the summit.
+
+**The foot, reported (12-23, 05:35Z): no stone changed.** Widening the hung stones made the first climb kinder (hp lost 304 -> 193, skill 75, 10 seeds) but not the way back (from the water 60 s -> 66 s; below the lookout 176 s -> 219 s). Cause: stands 6-11, 12-22 m up, hang over dry ground and shallows. Table, patch and pictures: `docs/world/upper16/foot.md`. Skill 50 is not compared. Waiting on the coordinator for which way; `view16` still running.
