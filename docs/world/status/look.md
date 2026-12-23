@@ -1,5 +1,10 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
+- **NOW, 21:30Z. The coordinator's new order (the owner, playing: the bred animals are "all still just glue blocks" and die by freezing):**
+  1. The dying senior hunter's first figure: running, look18/hunter (`bodies` worktree), due 22:35Z.
+  2. The grown body in the game for the Underfall's bred kinds: plan in docs/world/look18/grown/PLAN.md; the first kind running, look18/grown (`stones` worktree), due 23:00Z. The death states asked of Creature 21:22Z. After it: the other kinds in batches, the fall and carcass, dormant kinds, swarms.
+  3. Merged here, not yet gated or offered (one gate with the hunter, about 22:35Z): the blood trail (docs/world/look17/trail/; faint past 6 m in grass, the grass loop's cost not measured) and the swimmer's back dodge, hit, stagger and quieter splashes (docs/world/look18/swim/; the dodge still hard to read from the fighter's camera).
+  4. Then the pines' table for Engine.
 - **OFFER 14, 2026-12-23 20:50Z: the Shelf's first steps as natural stone.** Code head 44b079aa on the line 3f02e628. Gate PASS (3310 passed, 1196 s, TIMING OK). Pictures: docs/world/look18/shelf/. Left: the stair too evenly made; its pale tops run together from above; the root not seen from the ledge where the walker jumped; the green column near (-340, 525) could not be found, now or at 36bb4df5.
 - 20:40Z, asked by Underfall as the owner's order: the dying senior hunter on the wake ledge. Next free slot, ahead of the pines, unless the coordinator says no. The swimmer: running, look18/swim (`stones` worktree), due 22:20Z.
 - **RESUMED 19:11Z, the line 36bb4df5 (offers 11 to 13 merged). Two workers; hold at 23:20Z; stop without retrying on a usage limit.** The coordinator's order:

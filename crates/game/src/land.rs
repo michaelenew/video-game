@@ -72,7 +72,13 @@ fn palette_at(
 /// the drawn surface is there: the simulation's own reading
 /// (`Atlas::floor_at`), but with the slope this mesh already measured rather
 /// than four more samples of the land.
-fn ground_at(atlas: &Atlas, x: f32, z: f32, slope: f32, steepest: f32) -> (Material, f32, f32) {
+pub(crate) fn ground_at(
+    atlas: &Atlas,
+    x: f32,
+    z: f32,
+    slope: f32,
+    steepest: f32,
+) -> (Material, f32, f32) {
     let land = atlas.land.as_ref().expect("a map with land");
     if let Some(p) = atlas.pad_at(fx(x), fx(z)) {
         let m = p.get().floor_at(fx(x).sub(p.at.x), fx(z).sub(p.at.z));
