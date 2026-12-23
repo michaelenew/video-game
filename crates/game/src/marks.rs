@@ -120,74 +120,104 @@ fn den(land: &Land, m: &Mark, cold: bool, p: &Palette) -> Mesh {
     };
     let mut kit = Kit::new();
     let seed = 9000 + m.row as u32 * 31;
-    // The heap: lumps of spoil in a horseshoe behind the mouth and along its
-    // sides, a second row riding on the first.
-    // Spoil is dug from under the turf: damp, darker than the dry heave of a print.
-    let (earth, turf) = (
-        look::tint::mix(p.bank_heave(), p.soil(), 0.5),
-        p.bank_worn(0.12),
-    );
-    let height = if cold { 0.7 } else { 1.5 };
-    let lumps = if cold { 9 } else { 14 } + (w * 3.0) as u32;
+    // The heap is never smaller than a metre's mouth would throw up: a
+    // gnawer's hole is small, the spoil of digging it is what is seen.
+    let wh = w.max(1.1);
+    // Turned earth: dark, warm and damp, against turf that is green and cool.
+    let (spoil, turf) = (look::cover::spoil(p), p.bank_worn(0.3));
+    let height = if cold { 0.5 } else { 1.1 };
+    let lumps = if cold { 9 } else { 16 } + (w * 3.0) as u32;
     for k in 0..lumps {
         let t = (k as f32 + hash01(seed, k, 1) * 0.6) / lumps as f32;
         // Not in the mouth's front arc.
-        let around = PI * 0.45 + t * PI * 1.1;
-        let reach = w * (0.62 + 0.42 * hash01(seed, k, 2));
+        let around = PI * 0.47 + t * PI * 1.06;
+        let reach = wh * (0.62 + 0.42 * hash01(seed, k, 2));
         let (a, b) = (around.cos() * reach, around.sin() * reach);
-        let size = w * (0.34 + 0.22 * hash01(seed, k, 3));
+        let size = wh * (0.3 + 0.22 * hash01(seed, k, 3));
         let rise = size * 0.55 * height;
         let base = at(a, b, 0.0);
-        let rgb = if cold { turf } else { earth };
+        // Old spoil has turfed over, a bare clod here and there.
+        let rgb = if cold && k % 4 != 1 { turf } else { spoil };
         kit.nugget(
             base + Vec3::Y * rise * 0.45,
             Vec3::new(size * 1.5, rise * 2.0, size * 1.3),
             seed + k,
-            off(rgb, hash01(seed, k, 4), 0.14),
+            off(rgb, hash01(seed, k, 4), 0.22),
         );
         // The second row, on the back of the horseshoe only.
         if k % 3 == 0 {
             kit.nugget(
-                at(a * 0.55, b * 0.55, 0.0) + Vec3::Y * rise * 1.1,
+                at(a * 0.6, b * 0.6, 0.0) + Vec3::Y * rise * 1.1,
                 Vec3::new(size * 1.1, rise * 1.6, size),
                 seed + 200 + k,
-                off(rgb, hash01(seed, k, 5), 0.14),
+                off(rgb, hash01(seed, k, 5), 0.22),
             );
         }
     }
-    // The mouth: a dark arch standing in the heap's opening, turned along the
-    // way it faces. A fallen-in one is shallower and paler.
-    let up = w * if cold { 0.26 } else { 0.62 };
-    let dark = p.bank_hollow().map(|v| v * if cold { 0.55 } else { 0.28 });
-    let mut arch = vec![at(0.18, -w * 0.5, 0.0), at(0.18, w * 0.5, 0.0)];
-    for k in 1..8 {
-        let a = PI * (1.0 - k as f32 / 8.0);
-        let q = at(0.18, a.cos() * w * 0.5, 0.0);
-        arch.push(Vec3::new(q.x, q.y + a.sin().abs() * up, q.z));
+    // **The mouth is a hole**: three arches going back into the heap, each
+    // smaller and darker than the last, and black at the end. A fallen-in one
+    // is low and shallow.
+    let up = w * if cold { 0.3 } else { 0.66 };
+    let hollow = p.bank_hollow();
+    let shade = |k: f32| hollow.map(|v| v * k);
+    let deep = if cold { 0.2 } else { 0.55 };
+    let front = 0.3;
+    // Seven points round an arch `a` along the opening, `s` of the mouth's size.
+    let arch = |a: f32, s: f32| -> [Vec3; 9] {
+        std::array::from_fn(|k| {
+            let t = PI * (1.0 - k as f32 / 8.0);
+            let q = at(a, t.cos() * w * 0.5 * s, 0.0);
+            let jag = 0.9 + 0.2 * hash01(seed, k as u32, 11);
+            Vec3::new(q.x, q.y - 0.03 + t.sin().max(0.0) * up * s * jag, q.z)
+        })
+    };
+    let rings = [
+        (arch(front, 1.0), shade(if cold { 0.6 } else { 0.42 })),
+        (arch(front - deep * w * 0.5, 0.82), shade(0.2)),
+        (arch(front - deep * w, 0.6), shade(0.07)),
+    ];
+    let along = Vec3::new(d.x, 0.0, d.y);
+    for r in rings.windows(2) {
+        let ((near, rgb), (far, _)) = (r[0], r[1]);
+        let axis = (near[0] + near[8] + far[0] + far[8]) * 0.25 + Vec3::Y * up * 0.3;
+        for k in 0..8 {
+            let q = [near[k], near[k + 1], far[k + 1], far[k]];
+            let inward = axis - (q[0] + q[1] + q[2] + q[3]) * 0.25;
+            // Lit as if it faced down: the sun does not get in.
+            kit.poly_lit(&q, inward, Vec3::NEG_Y, rgb);
+        }
     }
-    arch.sort_by(|a, b| {
-        // Round the outline: bottom edge left to right, then the crown back.
-        let s = |p: &Vec3| (p.x * n.x + p.z * n.y, p.y);
-        s(a).0.total_cmp(&s(b).0)
-    });
-    let (bottom, crown): (Vec<_>, Vec<_>) = arch
-        .into_iter()
-        .partition(|q| q.y < ground(land, cx + q.x, cz + q.z) + 0.02);
-    let mut outline = bottom;
-    outline.extend(crown.into_iter().rev());
-    kit.poly(&outline, Vec3::new(d.x, 0.1, d.y), dark);
+    let (end, black) = rings[2];
+    kit.poly_lit(&end, along, Vec3::NEG_Y, black);
+    // Earth packed round the arch, so the dark has an edge to be seen by.
+    for k in 0..9u32 {
+        let t = PI * (1.0 - k as f32 / 8.0);
+        let s = wh * (0.17 + 0.09 * hash01(seed, k, 12));
+        let q = at(
+            front - 0.1 * w,
+            t.cos() * (w * 0.5 + s * 0.4),
+            t.sin().max(0.0) * (up + s * 0.3),
+        );
+        let rgb = if cold && k % 3 != 0 { turf } else { spoil };
+        kit.nugget(
+            q,
+            Vec3::new(s * 1.3, s, s * 1.3),
+            seed + 400 + k,
+            off(rgb, hash01(seed, k, 13), 0.25),
+        );
+    }
     // The scrape before it, where it comes and goes: bare soil in a ragged
     // fan, and a few clods thrown out of it. Only a living den has one.
     if !cold {
-        let soil = p.bank_trodden();
-        let mut fan = vec![at(0.3, 0.0, 0.03)];
+        let soil = look::cover::worn_earth(p);
+        let mut fan = vec![at(front, 0.0, 0.04)];
         for k in 0..=14u32 {
             let a = -PI * 0.5 + PI * k as f32 / 14.0;
             let r = w * (1.05 + 0.4 * hash01(seed, k, 6)) * (0.7 + 0.3 * a.cos());
-            fan.push(at(0.3 + a.cos() * r * 1.2, a.sin() * r * 0.9, 0.025));
+            fan.push(at(front + a.cos() * r * 1.2, a.sin() * r * 0.9, 0.025));
         }
         kit.poly_lit(&fan, Vec3::Y, Vec3::Y, off(soil, 0.5, 0.1));
-        for k in 0..5u32 {
+        for k in 0..9u32 {
             let (a, b) = (
                 w * (0.9 + 1.2 * hash01(seed, k, 7)),
                 w * (hash01(seed, k, 8) - 0.5) * 1.8,
@@ -197,7 +227,7 @@ fn den(land: &Land, m: &Mark, cold: bool, p: &Palette) -> Mesh {
                 at(a, b, 0.0) + Vec3::Y * s * 0.3,
                 Vec3::new(s * 1.6, s, s * 1.4),
                 seed + 300 + k,
-                off(earth, hash01(seed, k, 10), 0.2),
+                off(spoil, hash01(seed, k, 10), 0.2),
             );
         }
     }
