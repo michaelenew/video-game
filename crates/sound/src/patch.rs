@@ -399,11 +399,11 @@ pub struct Splash {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplashKind {
-    /// A slap and a gulp.
+    /// A short, bright slap and a high gulp.
     Shot,
     /// Bubbles.
     Spent,
-    /// A broader, softer slap with more wash after it.
+    /// A broad, dark slap with a low gulp and a long wash after it.
     Dive,
 }
 
@@ -926,31 +926,82 @@ fn wet(w: &Wet) -> Vec<f32> {
 fn splash(s: &Splash) -> Vec<f32> {
     let muffle = 1.0 / (1.0 + s.depth.max(0.0) * 0.5);
     match s.kind {
-        SplashKind::Shot => slap(0.45, 5200.0, 0.11, 0.55, 0.75),
-        SplashKind::Dive => slap(0.6, 3200.0, 0.18, 0.25, 0.6),
+        // A shot is small and quick: short, bright, its gulp high. A body
+        // is long and dark. Told apart by those, not by which is louder: the
+        // shot sits with a middling blow (peak 0.45), under a heavy one.
+        SplashKind::Shot => slap(&SHOT_SLAP),
+        SplashKind::Dive => slap(&DIVE_SLAP),
         SplashKind::Spent => bubbles(muffle),
     }
 }
 
-/// A slap on water: a burst that darkens as it falls, the `gulp` of the hole
+/// What one [`slap`] is made of.
+struct Slap {
+    seconds: f32,
+    /// The burst's low-pass, Hz, as it starts and as it dies.
+    bright: [f32; 2],
+    /// The burst's high-pass, Hz: what keeps a small splash thin.
+    thin: f32,
+    /// The burst's decay, seconds.
+    wash: f32,
+    /// How loud the closing hole is, and its note's start and end, Hz.
+    gulp: f32,
+    note: [f32; 2],
+    peak: f32,
+}
+
+const SHOT_SLAP: Slap = Slap {
+    seconds: 0.3,
+    bright: [8000.0, 3000.0],
+    thin: 900.0,
+    wash: 0.05,
+    gulp: 0.55,
+    note: [380.0, 950.0],
+    peak: 0.45,
+};
+
+const DIVE_SLAP: Slap = Slap {
+    seconds: 0.75,
+    bright: [1200.0, 250.0],
+    thin: 150.0,
+    wash: 0.24,
+    gulp: 0.3,
+    note: [110.0, 260.0],
+    peak: 0.55,
+};
+
+/// How long a slap takes to reach full: enough that it does not start on a
+/// step, which sounds as a tick.
+const SLAP_ATTACK: f32 = 0.003;
+
+/// A slap on water: a burst that darkens as it falls, the gulp of the hole
 /// closing under it, and drops pattering back.
-fn slap(seconds: f32, bright: f32, wash: f32, gulp: f32, peak: f32) -> Vec<f32> {
+fn slap(s: &Slap) -> Vec<f32> {
+    let &Slap {
+        seconds,
+        bright: [bright, dull],
+        thin,
+        wash,
+        gulp,
+        note: [from, to],
+        peak,
+    } = s;
     let n = samples(seconds);
     let mut out = vec![0.0f32; n];
     let mut noise = Noise::new(0x5EED_0031);
     let mut low = LowPass::new(bright);
-    let mut high = HighPass::new(350.0);
+    let mut high = HighPass::new(thin);
     let mut hole = Sine::default();
     let mut drops = Noise::new(0x5EED_0032);
     let mut drop_band = Resonator::new(2400.0, 6.0);
     let pitch = drop_band.impulse_gain();
     for (i, out) in out.iter_mut().enumerate() {
         let t = i as f32 / synth::RATE as f32;
-        low.set(glide(t, seconds * 0.7, bright, 700.0));
+        low.set(glide(t, seconds * 0.7, bright, dull));
         let burst = high.tick(low.tick(noise.sample())) * decay(t, wash);
         // The hole the thing made, closing: a note that rises as it shrinks.
         let closing = if t > 0.04 {
-            hole.tick(glide(t - 0.04, 0.1, 190.0, 520.0)) * decay(t - 0.04, 0.05) * gulp
+            hole.tick(glide(t - 0.04, 0.1, from, to)) * decay(t - 0.04, 0.05) * gulp
         } else {
             0.0
         };
@@ -958,7 +1009,7 @@ fn slap(seconds: f32, bright: f32, wash: f32, gulp: f32, peak: f32) -> Vec<f32> 
         let d = drops.sample();
         let tap = if t > 0.1 && d > 0.996 { 1.0 } else { 0.0 };
         let patter = drop_band.tick(tap) * pitch * 0.03 * decay(t - 0.1, 0.16);
-        *out = burst * 1.6 + closing + patter;
+        *out = (burst * 1.6 + closing + patter) * rise(t, SLAP_ATTACK);
     }
     synth::finish(&mut out, peak);
     out
@@ -1063,6 +1114,51 @@ mod tests {
     }
 
     use crate::spectrum::centroid;
+
+    /// The loudest 50 ms, root mean square.
+    fn loudest(v: &[f32]) -> f32 {
+        let n = samples(0.05);
+        v.windows(n)
+            .step_by(n / 10)
+            .map(|w| (w.iter().map(|x| x * x).sum::<f32>() / n as f32).sqrt())
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn a_shot_into_water_is_quieter_than_a_heavy_blow() {
+        let splash = |kind| {
+            Patch::Splash(Splash {
+                kind,
+                depth: 0.0,
+                travel: [0.0, 0.0],
+            })
+            .render()
+        };
+        let heavy = Patch::Strike(Strike {
+            material: Material::Flesh,
+            weight: 0.9,
+            sharp: 0.5,
+            size: FIGHTER,
+        })
+        .render();
+        let shot = splash(SplashKind::Shot);
+        let dive = splash(SplashKind::Dive);
+        for v in [&shot, &dive] {
+            assert!(peak(v) < peak(&heavy) * 0.75);
+            assert!(loudest(v) < loudest(&heavy) * 0.75);
+            assert_eq!(v[0], 0.0, "starts on a step");
+        }
+        println!(
+            "CENTROID {} {} {} {}",
+            centroid(&shot),
+            centroid(&dive),
+            loudest(&shot),
+            loudest(&dive)
+        );
+        // Apart by shape: the body's is over twice as long and far darker.
+        assert!(dive.len() > 2 * shot.len());
+        assert!(centroid(&dive) < centroid(&shot) * 0.7);
+    }
 
     #[test]
     fn the_roar_loops_without_a_step() {
