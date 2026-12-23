@@ -552,3 +552,9 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - play `rig_faults` (`a_landmark_is_not_arrived_at_from_where_it_is_not`): from the foot's stone 5, now 4.28 m in radius, `go course` ends on a ledge of the lookout's pillar at (8.29, 4.50, 549.04) and says `arrived`, 3.1 m off. Rig's test and tool: asked Rig to rule. If the stone must change, the climb is measured again.
 - **Next, in order**: Rig's ruling, the line merged, the gate, the offer (climb version 2, the view rock's way, `underfall_hill`). Then the bottom 25 m (shore plates 23 to 29, line stone 0, foot stones 6 to 11), judged at skill 50 to 50 m.
 - Also to do: Engine's 5db24605 mends the hold on the hill (run our case, correct the 45-degree note in `underfall_hill_holds.rs`); two pockets on the Lip a body cannot walk or dodge out of, (-37.7, 36.0, 34.3) and (-15.2, 18.0, 54.5) (jumping not tried); the testers' picture now shows rock through turf, so the view rock can be walked again; the rim's rows overlapped before Look's drawing.
+
+## OFFERED 7c212fac (12-23, 13:06Z): gate PASS in 1015 s, 3263 passed. HOLDING until woken.
+
+- Rig ruled the `arrived` fault the tool's and mended it (2a42d141); the stone and the test stand.
+- Engine's 5db24605 (the hilltop hold) came on the line after this gate: merged here since, not gated together. First thing next: run our hold case on it and correct the 45-degree note in `tests/underfall_hill_holds.rs`; measure the climb's baseline again, as it changes how a hang climbs.
+- Then the bottom 25 m, as above.
