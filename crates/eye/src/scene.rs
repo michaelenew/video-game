@@ -392,7 +392,64 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
             *k *= jit;
         }
         cv.cur = crate::words::of_solid(&s);
+        // The Underfall's lid: turf on top and dark down its broken sides, as
+        // the game draws it. All one grey, its hole could not be told from
+        // the roof round it.
+        let o = ground.origin();
+        let top = f(s.max.y) + f(o.y);
+        if sim::underfall::is(ground.arena.id)
+            && s.material == Material::Rock
+            && (top - sim::underfall::layout::SHELF_TOP as f32).abs() < 0.6
+            && ground.hangs(&s)
+        {
+            solid(cv, &s, LID_SIDE);
+            lid_top(cv, &s, [f(o.x), f(o.z)], style.of(Material::Grass));
+            continue;
+        }
         solid(cv, &s, albedo);
+    }
+}
+
+/// The lid's broken side, and the bare pale rock along its edge.
+const LID_SIDE: [f32; 3] = [0.10, 0.14, 0.19];
+const LID_RIM: [f32; 3] = [0.76, 0.71, 0.62];
+
+/// The top of a box of the lid: turf, and near the eye a pale rim along
+/// whatever is open to the pit.
+fn lid_top(cv: &mut Canvas, s: &Solid, o: [f32; 2], turf: [f32; 3]) {
+    const NEAR: f32 = 48.0;
+    const CELL: f32 = 2.0;
+    let y = f(s.max.y);
+    let (x0, x1, z0, z1) = (f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z));
+    let (ex, ez) = (cv.eye[0], cv.eye[2]);
+    let mut quad = |xa: f32, xb: f32, za: f32, zb: f32, y: f32, rgb: [f32; 3]| {
+        let (a, b) = ([xa, y, za], [xb, y, za]);
+        let (c, d) = ([xb, y, zb], [xa, y, zb]);
+        for t in [[a, b, c], [a, c, d]] {
+            cv.tri_open(t[0], t[1], t[2], [0.0, 1.0, 0.0], rgb);
+        }
+    };
+    quad(x0, x1, z0, z1, y + 0.02, turf);
+    // The rim, a cell at a time: bare where the pit is within a stride or two.
+    let open = |x: f32, z: f32| {
+        sim::underfall::rent::open_to_sky((x + o[0]).round() as i32, (z + o[1]).round() as i32)
+    };
+    let cells = |lo: f32, hi: f32, at: f32| {
+        let (a, b) = (lo.max(at - NEAR), hi.min(at + NEAR));
+        ((a / CELL).floor() as i32)..((b / CELL).ceil() as i32)
+    };
+    for i in cells(x0, x1, ex) {
+        for k in cells(z0, z1, ez) {
+            let (xa, za) = (i as f32 * CELL, k as f32 * CELL);
+            let (cx, cz) = (xa + CELL * 0.5, za + CELL * 0.5);
+            let rim = [(3.0, 0.0), (-3.0, 0.0), (0.0, 3.0), (0.0, -3.0)]
+                .iter()
+                .any(|(dx, dz)| open(cx + dx, cz + dz));
+            if rim {
+                let (xb, zb) = ((xa + CELL).min(x1), (za + CELL).min(z1));
+                quad(xa.max(x0), xb, za.max(z0), zb, y + 0.05, LID_RIM);
+            }
+        }
     }
 }
 

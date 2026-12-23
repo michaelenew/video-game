@@ -56,7 +56,11 @@ comparison the Blood mage's sweep is 144. The walker hit it for 141 and 208 with
 slugging the brackenmaw". Ten pounces hit them over the walk, four from off the
 screen.
 
-**New faults**: all three went down the hole in the roof, at least two without meaning to: its edge does not show; nothing says what a
+**New faults**: all three went down the hole in the roof, at least two without meaning to. **That was the
+testers' picture and not the game's** (`hole/`: what a walker saw on the step before, the game from the same
+place, and the picture as it is now): the roof, the hole's sides and the pit's floor were all one grey, and
+the words never spoke of a drop. The roof was "bare" and "grey" there for the same reason: the game's is
+turf with trees on it; nothing says what a
 class change costs, or how to raise a stone; the walk to the great fall stops as "slow" at the lake (all
 who asked). One walker got up the tower, the first to do it.
 

@@ -294,3 +294,21 @@ fn an_attack_on_a_body_lying_down_lands_or_says_so() {
 /// Not the walk's own case, which no placing has made again (checked by playing
 /// its script back: nothing in 30 s before, the kill in 19 s now).
 const SIDES: u32 = 6;
+
+/// **The hole in the roof is told and drawn as one**: on the last stone of the
+/// climb, looking along the rim, a tester playing by the picture is told the
+/// ground ends and that it is a long way down, and most of the picture ahead
+/// is not the colour of the roof. (Three walkers of three went down it.)
+#[test]
+fn an_edge_in_view_is_told_to_a_tester_who_plays_by_the_picture() {
+    let mut s = play::Session::new();
+    s.set_picture(true);
+    s.run("start underfall top novice");
+    s.run("wake -hit -windup -new -seen");
+    let r = s.run("look 30 -20; step 20; obs");
+    let edge = r.lines().find(|l| l.starts_with("edge: ")).expect(&r);
+    assert!(edge.contains("the ground ends") && edge.contains("a very long way down"));
+    // Turned away from it, and well back from it: nothing.
+    let r = s.run("look 210 0; step 20; raw w 110; obs");
+    assert!(!r.contains("edge: "), "{r}");
+}
