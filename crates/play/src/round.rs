@@ -134,11 +134,14 @@ impl Session {
             for off in FANS {
                 let (ux, uz) = unit(centre + off);
                 let mut d = 4.0f32;
-                let mut prev_h = m(ground.relief_at(eye.x, eye.z));
+                let mut prev_h = m(ground.ground_under(V3::new(eye.x, eye.y, eye.z)));
                 while d <= REACH {
                     let (x, z) = (ex + ux * d, ez + uz * d);
                     let (fxx, fzz) = (fx(x), fx(z));
-                    let h = m(ground.relief_at(fxx, fzz));
+                    // The ground a body would stand on there from the eye's
+                    // height: a rock top (the Shelf's roof) counts, not only
+                    // the land under it.
+                    let h = m(ground.ground_under(V3::new(fxx, eye.y, fzz)));
                     let mat = ground.floor_at(fxx, fzz);
                     // The ground here, if it is on the screen.
                     let gp = V3::new(fxx, fx(h + 0.4), fzz);
@@ -157,7 +160,9 @@ impl Session {
                         if b.far.is_none_or(|(fd, _)| d > fd) {
                             b.far = Some((d, h - ey));
                         }
-                        if mat == Material::Water {
+                        // Water is the land's; a rock top standing over it is dry.
+                        let land = m(ground.relief_at(fxx, fzz));
+                        if mat == Material::Water && h - land < 0.5 {
                             let falling = (h - prev_h).abs() > 0.6 * (d.min(8.0));
                             if b.water.is_none_or(|(wd, _)| d < wd) {
                                 b.water = Some((d, falling));

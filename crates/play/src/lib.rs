@@ -51,6 +51,7 @@ pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
+        start shelf [class]: the Underfall with the Shelf's lures, at the climb-out (-24, 574) on the roof, facing west
         start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
         start underfall novice morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
@@ -422,6 +423,9 @@ impl Default for Session {
     }
 }
 
+/// Where `start shelf` stands the fighter: the climb-out, map metres (x, y, z).
+const SHELF_AT: (f32, f32, f32) = (-24.0, 190.0, 574.0);
+
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
 const WALK_CAP: u32 = 20_000;
@@ -619,7 +623,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
@@ -714,6 +718,7 @@ impl Session {
         };
         let class;
         let mut walk = false;
+        let mut shelf = false;
         let label = if scn == "hall" {
             class = match class_at(1) {
                 Ok(c) => c,
@@ -788,6 +793,19 @@ impl Session {
             start.arena = Some(arena.id);
             walk = true;
             "place underfall_walk".to_string()
+        } else if scn == "shelf" {
+            // The Underfall with the Shelf's lures on top, the fighter at the
+            // climb-out, on the roof, looking west at the mountain.
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            let Some(arena) = sim::arena::named("underfall") else {
+                return err("no_arena", "no arena `underfall`", "`list` names them");
+            };
+            start.arena = Some(arena.id);
+            shelf = true;
+            "place shelf".to_string()
         } else if sim::species::named(scn).is_none()
             && let Some(arena) = sim::arena::named(scn)
         {
@@ -824,6 +842,16 @@ impl Session {
                 "the Brackenmaw never fed and came home",
                 "`start underfall` is the place with the hunt under way",
             );
+        }
+        if shelf {
+            // Not on the tape (a placed start): the climb-out, feet at 190.0 (the roof; 0.2 over it the planner finds no landing on the first frame),
+            // facing west (-x), so the mountain is ahead.
+            self.stand_at(SHELF_AT.0, SHELF_AT.1, SHELF_AT.2);
+            let p = &mut self.w.players[0];
+            p.facing = V3::new(Fx::from_raw(-65536), Fx::ZERO, Fx::ZERO);
+            p.vel = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
+            // Standing, not dropped: the planner will not plan from the air.
+            p.grounded = true;
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));

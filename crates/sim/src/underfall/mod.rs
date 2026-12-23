@@ -161,6 +161,7 @@ pub fn plan() -> Plan {
     roof::put(&mut plan);
     summit::put(&mut plan);
     perch::put(&mut plan);
+    crate::shelf::put(&mut plan);
     scramble::put(&mut plan, &land);
     plan.land = Some(land);
     plan

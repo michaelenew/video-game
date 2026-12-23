@@ -1474,3 +1474,18 @@ Underfall round 13 goes now.
 - Owner: "rein it back in a bit as updates come in. Aim for 2 leads and 2
   workers now." Working: Engine, Underfall, two workers each. Winding down
   to parked after last offers: Rig, Look, Creature, Systems, Shelf.
+
+## 2026-12-23 00:40 UTC — Shelf round 1 merged (rough, as a round of lures)
+
+- Merged whole (fast-forward): `claude/world-shelf` bb11f8d2. Sits on the
+  line (0a40ba81); gate PASS at 8ecedc35 (3129 passed, 929 s), docs and
+  pictures only since (full list read). The loosened drift check in
+  underfall_course.rs read: every course stone still must be on the map.
+- It is a round of lures, not a place: nothing pays, the mountain cannot be
+  climbed (first slab 14 m up), ground flat and pale, mesh gaps on the
+  mountain, a ladder of grey slabs. 418 solids, 13 drifts; budgets pass, no
+  Shelf-only step time measured.
+- Follow-ups passed on: Underfall drops `.chain(&PEAK)` from
+  summit::solids(), sets the_top_is_twenty_five_rocks to 13, repoints
+  PEAK_HEAD; Look reads sim::shelf::peak::{PEAK,TALL}; then summit::PEAK
+  goes. Shelf lead parked.

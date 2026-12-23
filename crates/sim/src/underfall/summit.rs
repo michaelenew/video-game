@@ -17,7 +17,7 @@
 //!   ends in the air.
 //! - **The broken rim** ([`BROKEN`], [`RISE`]): tumbled rocks along the edge
 //!   on the way there, and boulders rising away to the north-west.
-//! - **The far thing** ([`PEAK`]): a leaning, two-horned mountain 360 m out to
+//! - **The far thing** (the Shelf's, `crate::shelf::peak`): a leaning, two-horned mountain 360 m out to
 //!   the west, seen ahead as the climber steps off the last stone. Nothing is
 //!   built there.
 //!
@@ -108,6 +108,10 @@ pub const RISE: [Boulder; 4] = [
     rock(-3900, 56150, TOP - 70, 19190, 280, 210),
 ];
 
+/// **The mountain moved to `crate::shelf::peak`** (round 15) and is raised
+/// from there. This copy is kept only until the drawing reads that one; then
+/// it goes. What it is:
+///
 /// **The mountain**: a tall horn leaning south in eight worn courses, and a
 /// short one north of it in four, with sky between their heads. About 360 m
 /// west of where the climb comes out; it stands on the lid.
@@ -157,10 +161,11 @@ pub fn boulder_solid(b: &Boulder) -> Solid {
     )
 }
 
-/// Every solid of the top, in map centimetres.
+/// Every solid of the top, in map centimetres. **Not the mountain**: it is
+/// the Shelf's now (`crate::shelf::peak`), raised from its own table.
 pub fn solids() -> Vec<Solid> {
     let mut out: Vec<Solid> = SPUR.iter().map(slab_solid).collect();
-    out.extend(BROKEN.iter().chain(&RISE).chain(&PEAK).map(boulder_solid));
+    out.extend(BROKEN.iter().chain(&RISE).map(boulder_solid));
     out
 }
 
@@ -185,10 +190,6 @@ pub const OPEN: (i32, i32) = (-6000, 55500);
 /// **The eye at the rim point**: a standing body's on the spur's tip
 /// (`stops::EYE`, 160 cm over its feet), out at the tip's very end.
 pub const VIEW_EYE: (i32, i32, i32) = (-1090, SPUR[5].top + 160, 53650);
-
-/// **The head of the tall horn**, a point just short of its east face: what a
-/// sight to the mountain is asked for.
-pub const PEAK_HEAD: (i32, i32, i32) = (-37400, 26800, 50400);
 
 /// **Put the top on the plan**: one call from `super::plan`.
 pub fn put(plan: &mut Plan) {
