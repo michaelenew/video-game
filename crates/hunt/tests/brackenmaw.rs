@@ -232,6 +232,9 @@ fn every_mover_against_the_brackenmaw() {
             t.hurt as f64 * 60.0 / t.frames.max(1) as f64,
         );
         assert_eq!(t.runs, SEEDS);
+        // It once clawed for minutes at the last place it saw her while she
+        // stood out of its sight; now it noses her out (`nose_out`).
+        assert_eq!(t.unresolved, 0, "{class:?}: every fight ends");
         // The Dual mage's hand once threw nothing from the moment both her
         // bars were full (`hands_level` refused the pair of majors `punch`
         // asked for): 1.7 a second, where the others land tens.
