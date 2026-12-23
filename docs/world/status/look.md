@@ -7,7 +7,7 @@
   4. The struck and side-dodging swimmer seen in the game; a drawn swing laid over its hit volume.
   5. The top's second head: the Tumble, the peg, the lip crystals, the hole's rim drawn ragged if no solid moves.
   - Added 10:49Z by the coordinator, next after the frame time: the Shelf's 13 filler rocks (`shelf::peak::NOTCH`, 2; `shelf::tumble::PLUGS`, 6; `shelf::mat::PLUGS`, 5, on the line 82628da1) are drawn as smooth ochre boulders in grey-mauve faceted rock. Draw each as what it sits in. Judge by the game's own screenshots: the testers' picture draws turf and rock the same grey until Engine mends it.
-  - Frame time, measured 10:45Z: no scene slower on this machine beyond its noise; two small fixes in hand, not gated. A real graphics card not measured.
+  - Frame time, measured 10:45Z and merged here (docs/world/look16/time/): no scene slower on this machine beyond its noise; colours at startup 45 to 19 ms, the flare idle returns early. Not gated yet; a real graphics card not measured. Running from 11:00Z: the filler rocks, look16/rocks, in the `summit` worktree.
   Stone's colour stays until the owner answers.
 - Was: HOLDING since 08:20Z. Was: **RESUMED 04:16Z (coordinator; the owner's word). Two workers at most. At 08:20Z finish what is in hand and hold. If a turn fails on a usage limit, stop.** Offers 1 and 2 are on the line (f889a3af, merged here). Order:
   - **OFFER 3, 2026-12-23 05:55Z: the climb's stones.** Gate PASS at f042284a on the line 88ab3d18 (3207 passed, 600 s, TIMING OK). Pictures: docs/world/look15/stones/.
