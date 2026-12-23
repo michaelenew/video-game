@@ -113,3 +113,16 @@ clean and `build-game.sh` copies `assets/bred/`).
 
 The plan held, with one change: skinning is by part, not by the growing's bones, because the
 simulation poses boxes and has no bone frames to give.
+
+## After the joins of 2026-12-23 (gated head 5f2b17c8)
+
+- `joined_dead.jpg`: kind 29, 200 frames after death, held for the picture: on its side, in its own
+  colours. Wrong in it: the legs stay stiff and stacked, the yellow blanket is the first thing seen.
+  The fall in motion has not been watched. (Taken with a throwaway edit: `SHOT_BRED_MOVE=dead,<frame>`
+  ignores its frame; in `shot_bred` set `l.act_a` from it.)
+- `joined_asleep.jpg`: asleep at its home (-90, 96), seen from 56 m, front on, middle of the picture
+  over the fighter's head: drawn as its grown body. Wrong in it: small, and it stands, as every
+  resting body does, rather than lying down.
+- `grown18b.patch` (feet, heads, markings) is **confirmed failing** its drawn-against-solid test: kind
+  29, `Inflate 12`, a striking face 0.28 m from any skin. Widening the muzzle did not change the
+  number; which face it is has not been found.
