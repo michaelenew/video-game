@@ -58,3 +58,13 @@ shadow passes' share, and the browser on an ordinary laptop.
   once is being measured.
 - No kind is to be bred again without notice; homes may move.
 - Asked: the record's height when a body dies in water, on a slope or in the air.
+
+### Their side written, 22:04Z (tests pass there; not gated, not on the line; they send the commit)
+- `breed::world::Live::died()` (frames since, stops at `LAIN` = 600), `knocked()` (the heading, settled
+  on the first frame after death), `stopped()` (the frame a swarm froze on), `Pool::lying(map_origin)`
+  (the two carcasses as `Live`, clock at its end), `world::swarm_fallen`, `Monster::died()`.
+- A plain fall exists to replace: `view::wild::fall` rolls the boxes on to their side.
+- Hand-over to a carcass is to 10 cm and 1/256 of a turn (up to 5 cm off): ease over it, or it ticks.
+- The carcass furthest from any fighter goes first.
+- Height is the body's own. Nothing dies in mid-air. Ours to draw: a clinger lets go and drops; a
+  swimmer rolls over, the light ones floating up, the heavy ones sinking to the bed.
