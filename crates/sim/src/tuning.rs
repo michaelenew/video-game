@@ -6423,6 +6423,13 @@ pub fn water_shot_pace() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterShotPace))
 }
 
+/// How much of a shot's reach water lets it keep: at 1 it gets as far as in
+/// air, only later; at 0 a metre of water spends as much more of it as the
+/// shot is slower there (`crate::water`).
+pub fn water_shot_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterShotReach))
+}
+
 /// The least of its damage a shot fades to under water.
 pub fn water_shot_least() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterShotLeast))

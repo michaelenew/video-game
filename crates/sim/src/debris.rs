@@ -259,7 +259,9 @@ pub fn step(
         }
 
         piece.pos = leg.to;
-        piece.travelled = piece.travelled.add(step);
+        piece.travelled = piece
+            .travelled
+            .add(crate::water::toll(arena, leg.from, leg.to, step));
         // Spent, or gone off the end of the world.
         *slot = (piece.travelled.raw() < t::debris_range().raw() && arena.inside(piece.pos))
             .then_some(piece);

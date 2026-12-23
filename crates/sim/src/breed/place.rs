@@ -41,12 +41,12 @@ pub trait Place {
     fn water(&self, x: Fx, z: Fx) -> Option<Fx>;
 
     /// **How far along the unit `dir` a shot gets** on `budget` of reach
-    /// (`crate::water::run`): all of it in a place with no water.
+    /// (`crate::water::coast`): all of it in a place with no water.
     fn shot_run(&self, _from: V3, _dir: V3, budget: Fx) -> Fx {
         budget
     }
 
-    /// The reach the line from `a` to `b` costs a shot (`crate::water::spent`):
+    /// The reach the line from `a` to `b` costs a shot (`crate::water::time_between`):
     /// its length in a place with no water.
     fn shot_cost(&self, a: V3, b: V3) -> Fx {
         b.sub(a).len()
@@ -155,11 +155,11 @@ impl Place for Terrain {
     }
 
     fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
-        crate::water::run(self, from, dir, budget).dist
+        crate::water::coast(self, from, dir, budget).dist
     }
 
     fn shot_cost(&self, a: V3, b: V3) -> Fx {
-        crate::water::spent(self, a, b)
+        crate::water::time_between(self, a, b)
     }
 
     fn roof(&self, x: Fx, z: Fx) -> Option<Fx> {

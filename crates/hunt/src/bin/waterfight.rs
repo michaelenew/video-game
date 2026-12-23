@@ -4,6 +4,7 @@
 //!
 //!     cargo run --release -p hunt --bin waterfight
 //!     cargo run --release -p hunt --bin waterfight -- --seeds 5 --rows
+//!     cargo run --release -p hunt --bin waterfight -- --range reach
 //!
 //! The existing hunters play (`hunt::bred::BredPlan` against the bred kinds,
 //! the Brackenmaw's card against it); the only thing done to their hands is
@@ -25,6 +26,10 @@ use sim::oven::{self, Scalar};
 use sim::species::SpeciesId;
 use sim::state::{Action, Phase};
 use sim::{Class, Input, V3, World, water};
+
+/// `--range`: shots at range.
+#[path = "../water_range.rs"]
+mod water_range;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Ground {
@@ -716,6 +721,10 @@ fn edge(fighters: &[(Class, bool)]) {
 }
 
 fn main() {
+    if let Some(what) = arg("--range") {
+        water_range::run(&what);
+        return;
+    }
     let seeds: u32 = arg("--seeds").and_then(|n| n.parse().ok()).unwrap_or(3);
     let rows = std::env::args().any(|a| a == "--rows");
     let dry = spot(0.0, 0.0, 10, (0, 260)).expect("dry ground");

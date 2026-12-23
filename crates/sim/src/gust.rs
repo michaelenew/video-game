@@ -540,7 +540,9 @@ pub fn step(
         }
 
         shot.pos = leg.to;
-        shot.travelled = shot.travelled.add(step);
+        shot.travelled = shot
+            .travelled
+            .add(crate::water::toll(arena, leg.from, leg.to, step));
         // Spent, or gone off the end of the world. A shot aimed at the sky has
         // to expire on something, and its range is the honest answer -- and
         // for the ember, the range *is* the destination: the range sphere the

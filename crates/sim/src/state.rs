@@ -6724,7 +6724,7 @@ impl World {
                 let reach = aim::soaked_reach(from, dir, reach, most, &ground);
                 let mut born = cast(EffectKind::Javelin, from, dir, reach);
                 let speed = t::javelin_speed().max(Fx::ONE);
-                let cost = crate::water::spent_along(&ground, from, dir, reach);
+                let cost = crate::water::time_along(&ground, from, dir, reach);
                 born.life = (cost.div(speed).div(DT).to_int().max(1) as u16)
                     .saturating_add(t::javelin_rest());
                 spawn_effect(&mut self.effects, born);
@@ -12696,10 +12696,10 @@ fn step_mechanic(p: &mut Player, arena: &Terrain) {
             met,
         }) => {
             let step = vel.scale(DT);
-            // Under water it covers less of its step, and spends all of it
-            // (`crate::water`): slower, and short of its range.
+            // Under water it covers less of its step, and spends what it
+            // covers (`crate::water`): slower, not short of its range.
             let next = crate::water::leg(arena, pos, step);
-            let gone = travelled.add(step.flat_len());
+            let gone = travelled.add(crate::water::toll(arena, pos, next, step.flat_len()));
             p.mechanic = Mechanic::Shield(if outbound {
                 if gone.raw() >= t::shield_range().raw() {
                     // **Planted means standing on the floor** under where it
@@ -14269,11 +14269,11 @@ impl World {
             dir,
             reach,
         );
-        // In water it gets less far on the move's reach, and takes longer.
+        // In water it takes longer over the move's reach.
         let ground = self.terrain();
         let most = moves::get(p.class, kind).reach;
         born.reach = aim::soaked_reach(from, dir, reach, most, &ground);
-        let cost = crate::water::spent_along(&ground, from, dir, born.reach);
+        let cost = crate::water::time_along(&ground, from, dir, born.reach);
         let step = t::thrown_speed().mul(DT);
         born.life = if step.raw() > 0 {
             cost.div(step).to_int().clamp(1, u16::MAX as i32) as u16
