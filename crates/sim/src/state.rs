@@ -2655,10 +2655,13 @@ impl World {
                 let (stand, facing) = (course.gate(gate).stand(), course.facing(gate));
                 let p = &mut self.players[i];
                 let (wins, class) = (p.rounds_won, p.class);
+                // A fall is not a stripping: the kit is kept, as in a death.
+                let kit = p.kit.kept_through_death();
                 *p = Player {
                     pos: stand,
                     facing,
                     rounds_won: wins,
+                    kit,
                     ..Player::new(class)
                 };
                 if let Mechanic::Shadow(_) = p.mechanic {
@@ -2887,10 +2890,14 @@ impl World {
         let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
         for p in self.players.iter_mut().take(seats) {
             let (pos, facing, wins, class) = (p.pos, p.facing, p.rounds_won, p.class);
+            // Rested, not stripped: a Novice wins with its kit, and a seat
+            // that took a class stays one that did (`crate::salvage`).
+            let kit = p.kit.kept_through_death();
             *p = Player {
                 pos,
                 facing,
                 rounds_won: wins,
+                kit,
                 ..Player::new(class)
             };
             if let Mechanic::Shadow(_) = p.mechanic {

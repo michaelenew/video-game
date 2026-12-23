@@ -50,13 +50,16 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     let mut at = [sim::V3::ZERO; sim::breed::mind::MAX_SWARM];
     let mut n = 0;
     for (slot, l) in w.bred.live.iter().enumerate().take(LIVE) {
-        // The dead lie where they were, dropped out of the air.
+        if !l.here() || !world::is_swarm(l.kind as usize) {
+            continue;
+        }
+        // Through the sim's own, which knows a creature of the lid from one
+        // of the basin under it, and where a swarm is in the middle of a rush
+        // (`world::swarm_in`). The dead lie where they were, dropped out of
+        // the air.
         let count = match l.died() {
-            Some(_) if world::is_swarm(l.kind as usize) => world::swarm_fallen(l, ground, &mut at),
-            _ => match world::swarm_in(l, ground) {
-                Some(record) => record.fill(now, ground, &mut at),
-                None => continue,
-            },
+            Some(_) => world::swarm_fallen(l, ground, &mut at),
+            None => world::swarm_members(l, now, ground, &mut at),
         };
         let dropped = l.died().map(|d| drop_of(d as f32));
         let heading = l.facing().raw() as f32 / 65536.0;

@@ -281,3 +281,85 @@ fn a_novice_keeps_its_kit_and_morph_through_a_restart_in_a_hunt_or_an_arena() {
         assert!(w.morphs[0].has, "{at}: the morph is kept");
     }
 }
+
+/// **Winning keeps the kit too** (two blind walks, 2026-12-23): the
+/// Brackenmaw beaten, "the hunt is won", and the Novice who won it was left
+/// with nothing and told it had a class.
+#[test]
+fn a_novice_who_wins_the_hunt_keeps_its_kit() {
+    let mut w = underfall();
+    w.advance(ask(Travel::NOVICE));
+    take_first(&mut w, |p| p == Piece::Weapon(Weapon::Spear));
+    take_first(&mut w, |p| p == Piece::Armour(Armour::Jerkin));
+    take_first(&mut w, |p| p == Piece::Salve);
+    w.players[0].kit.landed_blow();
+    w.players[0].kit.turn(10);
+
+    // Stand beside the hunter until it wakes: then the shore is a hunt.
+    for _ in 0..600 {
+        if w.hunting() {
+            break;
+        }
+        let m = w.monsters[0].expect("the hunter is stocked");
+        let near = m.pos.x.add(sim::fixed::Fx::from_int(4));
+        w.players[0].pos = sim::V3::new(near, m.pos.y, m.pos.z);
+        w.players[0].health = 400;
+        w.advance(idle());
+    }
+    assert!(w.hunting(), "the hunter woke");
+    let before = w.players[0].kit;
+    let mut won = false;
+    for _ in 0..1200 {
+        // It is won when the hunter is down and no small body stands.
+        if !won {
+            w.players[0].health = 400;
+            for m in w.monsters.iter_mut().flatten() {
+                m.health = 0;
+            }
+            for c in w.critters.iter_mut() {
+                c.health = 0;
+            }
+        }
+        won |= w.hunt_won().is_some();
+        w.advance(idle());
+        if won && matches!(w.phase, sim::state::Phase::Fighting) {
+            break;
+        }
+    }
+    assert!(won, "the hunt was won");
+    assert!(
+        w.monsters.iter().all(Option::is_none),
+        "and the place quiet"
+    );
+    assert_eq!(w.players[0].health, w.players[0].full_health(), "rested");
+
+    let after = w.players[0].kit;
+    assert!(after.is_novice(), "still a Novice, not a class");
+    assert_eq!(after.weapon(), before.weapon());
+    assert_eq!(after.armour(), before.armour());
+    assert_eq!(after.salves(), before.salves());
+    assert_eq!(after.landed(), before.landed(), "the same worn spear");
+    assert_eq!(after.turned(), before.turned(), "the same worn jerkin");
+}
+
+/// And a fall on a jump course puts a Novice back with what it carried.
+#[test]
+fn a_novice_who_falls_on_a_course_keeps_its_kit() {
+    let mut w = underfall();
+    w.advance(ask(Travel::NOVICE));
+    take_first(&mut w, |p| p == Piece::Weapon(Weapon::Spear));
+    let course = sim::arena::all()
+        .find(|a| sim::course::of(a.id).is_some())
+        .expect("a course");
+    w.advance(ask(Travel::arena(course.id)));
+    w.advance(idle());
+    assert_eq!(w.arena, course.id);
+    let stood = w.players[0].pos;
+    w.players[0].pos.y = sim::fixed::Fx::from_int(-200);
+    for _ in 0..5 {
+        w.advance(idle());
+    }
+    let back = w.players[0].pos.y.sub(stood.y).abs();
+    assert!(back < sim::fixed::Fx::from_int(5), "put back on the course");
+    assert_eq!(w.players[0].kit.weapon(), Some(Weapon::Spear));
+}

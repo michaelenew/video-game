@@ -8,7 +8,7 @@
 
 use look::{Palette, cover, palette, tint};
 use sim::arena::Terrain;
-use sim::underfall::growth::{Kind, Plant, table};
+use sim::underfall::growth::{Kind, Plant, drawn};
 
 use crate::raster::Canvas;
 use crate::scene::{f, obox, prism};
@@ -32,7 +32,7 @@ pub(crate) fn draw(cv: &mut Canvas, ground: &Terrain, pal: &Palette, range: f32,
     let fwd = [cv.fwd[0] / flat.max(0.01), cv.fwd[2] / flat.max(0.01)];
     let wide = cv.w as f32 * 0.5 / cv.focal / flat.max(0.2) + cv.fwd[1].abs();
     grass(cv, ground, pal);
-    for p in table() {
+    for p in drawn() {
         if p.kind == Kind::Boulder || (p.kind == Kind::Log && p.hard) {
             continue;
         }
