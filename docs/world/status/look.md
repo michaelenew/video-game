@@ -7,7 +7,9 @@
   - Later head for the top: the Tumble and the peg (old tan smears), `course::lip_crystals` as crystal, the Shelf's stair slabs.
   - Offer 4 merged (3243d8d3); Underfall told `summit::PEAK` may go and `RISE` is still read.
   - **OFFER 5, 2026-12-23: the creatures' colours** (job 2), code head bace684d on the line 3243d8d3. Pictures: docs/world/look15/palette/. Open, a design question: stone has no colour that reads at range (its parts are the stones' own grey), and its windup's ember is near fire's orange.
-  - Running: look15/marks (in the `stones` worktree: A the den mouths, B the first-class rock and the burst when a class is taken). Then the swim attack pose.
+  - Offer 5 merged (18701bcd). Coordinator, provisional until the owner speaks: stone stays grey, read by shape and windup; do NOT change the seam or glow colour (put to the owner); rose for shape magic is fine.
+  - **Next window, first: the creatures' second colour pass.** The body is not quiet yet. On U29, U30 and U61 the loud colour is the school's own patch covering most of the animal (REACH is a share of body length, and the magic parts are many or large): cap the share of the body it may cover, so the kind's own colour is the larger part. U25's teal is its body colour: calmer. U8's swarm vanishes on the lake: hold every kind clear of the water as well as its own floor. Then the Wood's kinds pictured in their own light.
+  - Running: look15/marks (in the `stones` worktree: A the den mouths, B the first-class rock and the burst when a class is taken). look15/swim (in the `summit` worktree: the swim attack, dodge and hit poses; clean stop 08:10Z).
   - The branch is worked from the `bodies` worktree (look15/palette) and pushed to claude/world-picture; the main checkout's own copy of the branch is behind it.
   1. The two parked jobs, offered apart: the stones (tops judged right 04:20Z; cost and other places being measured) and the top (blades out; cost, last pictures, the edge by the class rock).
   2. The creature skins' palette: colour by each kind's school of magic, neighbours told apart at a glance, crests not pale boards.
