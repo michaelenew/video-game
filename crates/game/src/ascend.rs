@@ -162,10 +162,10 @@ fn draw(
         let cover = (1.0 - (t - 0.1).max(0.0) / 0.24).clamp(0.0, 1.0);
         let fade = 1.0 - t;
         let wants = [
-            tone(rgb, 0.45 * cover, 1.6, cover),
-            tone(rgb, 0.2, 1.4 * (1.0 - t * 1.6).max(0.0), 1.0),
+            tone(rgb, 0.3 * cover, 1.15, cover),
+            tone(rgb, 0.0, 0.6 * (1.0 - t * 1.6).max(0.0), 1.0),
             tone(rgb, 0.0, 1.8 * fade * fade, 1.0),
-            tone(rgb, 0.15, 2.2 * fade.min(1.0), 1.0),
+            tone(rgb, 0.0, 1.6 * fade, 1.0),
         ];
         for (handle, want) in looks.0[i].iter().zip(wants) {
             if materials.get(handle).is_some_and(|m| m.base_color != want)
@@ -198,7 +198,7 @@ fn draw(
                 let y = 0.15 + (k * 0.618).fract() * 1.5 + 1.6 * out;
                 Transform::from_translation(foot + Vec3::new(a.cos() * r, y, a.sin() * r))
                     .looking_to(Vec3::Y, Vec3::new(a.cos(), 0.0, a.sin()))
-                    .with_scale(Vec3::splat(1.3 * (1.0 - t * 0.7)))
+                    .with_scale(Vec3::new(0.16, 0.42, 0.16) * (1.0 - t * 0.7))
             }
         };
         seen.set_if_neq(Visibility::Inherited);
