@@ -1616,3 +1616,14 @@ Underfall round 13 goes now.
 - Underfall's foot: no stone helped; cause is falls from stands 6-11 onto
   dry ground and shallows. My call: A (plunge pool, Engine) and B (the
   line as switchbacks) together.
+
+## 2026-12-23 06:20 UTC — Look's climb stones merged
+
+- Merged whole: `claude/world-picture` 8d6859c0 (the climb's stones drawn
+  as fallen rock, not cones with discs). gate.sh on the merge with the line
+  (fc75ad7e): PASS in 780 s, 3208 passed, 0 failed, TIMING OK. Test run
+  538 s (was ~720 s before Engine's trim).
+- Known: plain tops, one ruled crack, round stones still round from above;
+  not on a real card, browser page or blind walk.
+- Palette: agreed with Look — school owns the one vivid colour on the magic
+  parts; each kind its own quieter body colour; must read at 10-25 m.
