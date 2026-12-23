@@ -213,11 +213,13 @@ fn tussock(kit: &mut Kit, soft: &mut Kit, c: &Cone, bush: bool, p: &Palette) {
         let i = i % sides;
         TAU * (i as f32 + 0.5 * (k(i, 0) - 0.5)) / sides as f32
     };
+    // How dry this whole tussock is: some gone to straw, some green.
+    let lean_dry = (vnoise(15, c.x / 6.0, c.z / 6.0, 303) - 0.5) * 1.3 + 0.5 * (k(77, 39) - 0.45);
     // How dry each column is: whole streaks of straw, not speckle.
     let straw = |i: usize| {
         let i = i % sides;
         let broad = vnoise(11, i as f32 * 0.9, seed as f32 * 0.001, 301);
-        ((broad - 0.5) * 3.2 + 0.6 * (k(i, 1) - 0.4) + 0.2).clamp(0.0, 1.0)
+        ((broad - 0.5) * 3.2 + 0.6 * (k(i, 1) - 0.4) + 0.2 + lean_dry).clamp(0.0, 1.0)
     };
     let colour = |up: f32, i: usize| {
         if bush {
@@ -288,7 +290,10 @@ fn tussock(kit: &mut Kit, soft: &mut Kit, c: &Cone, bush: bool, p: &Palette) {
             let g = earth(p, c.x + v.x, c.z + v.z);
             return look::tint::mix(g, colour(0.0, i), 0.25);
         }
-        vary(colour(up_of(j), i), k(j * 31 + i % sides, 10), 0.14)
+        // The undercut is in its own shade, the shoulder catches the day.
+        let shade = 0.7 + 0.42 * smooth(up_of(j) * 1.1);
+        let c = vary(colour(up_of(j), i), k(j * 31 + i % sides, 10), 0.14);
+        c.map(|v| (v * shade).min(1.0))
     };
     for j in 0..n - 1 {
         for i in 0..sides {
@@ -308,7 +313,8 @@ fn tussock(kit: &mut Kit, soft: &mut Kit, c: &Cone, bush: bool, p: &Palette) {
         if bush {
             look::summit::heath(p, 0.6 + 0.4 * patch, patch)
         } else {
-            let turf = look::summit::tussock(p, 0.75 + 0.25 * patch, 1.6 * (patch - 0.55));
+            let turf =
+                look::summit::tussock(p, 0.75 + 0.25 * patch, 1.6 * (patch - 0.55) + lean_dry);
             look::tint::mix(turf, earth(p, x, z), 0.3)
         }
     };
@@ -373,8 +379,41 @@ fn tussock(kit: &mut Kit, soft: &mut Kit, c: &Cone, bush: bool, p: &Palette) {
             } else {
                 look::summit::tussock(p, 0.25 + 0.6 * tier, dry)
             };
-            let w = side * width;
+            // Two strands to a lock, so it reads as grass and not as a tooth.
+            let w = side * width * 0.6;
+            let other = tip + side * width * 2.2 + Vec3::Y * fall * 0.35;
+            soft.poly_lit(
+                &[base, base + side * width * 1.4, other],
+                out,
+                out + Vec3::Y * 1.2,
+                col,
+            );
             soft.poly_lit(&[base - w, base + w, tip], out, out + Vec3::Y * 1.2, col);
+        }
+    }
+    // ---- Sprays of grass out of the shoulder, which break its outline ----
+    let sprays = sides * 2 / 3 + 2;
+    for m in 0..sprays {
+        let a = TAU * (m as f32 + 0.7 * k(m, 50)) / sprays as f32;
+        let y = c.top - (0.05 + 0.3 * k(m, 51) * k(m, 51)) * tall.min(1.4);
+        let out = Vec3::new(a.cos(), 0.0, a.sin());
+        let side = Vec3::new(-out.z, 0.0, out.x);
+        let root = at(c, a, c.radius(y) - 0.02, y);
+        let dry = straw(m * sides / sprays) + 0.4 * (k(m, 52) - 0.4);
+        for b in 0..5usize {
+            let fan = (b as f32 - 2.0) * 0.09 + 0.06 * (k(m * 5 + b, 53) - 0.5);
+            let reach = 0.1 + 0.16 * k(m * 5 + b, 54);
+            let rise = 0.2 - 0.34 * k(m * 5 + b, 55);
+            let tip = root + out * reach + side * fan + Vec3::Y * rise;
+            let w = side * 0.028;
+            let col = if bush {
+                look::summit::heath(p, 0.7, k(m, 52))
+            } else {
+                look::summit::tussock(p, 0.8 + 0.2 * k(m * 5 + b, 56), dry)
+            };
+            for face in [out + Vec3::Y, -out - Vec3::Y] {
+                soft.poly_lit(&[root - w, root + w, tip], face, Vec3::Y, col);
+            }
         }
     }
     // ---- Tufts on the crown and round its edge ----------------------------
