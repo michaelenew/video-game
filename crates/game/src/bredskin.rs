@@ -441,7 +441,7 @@ fn load(
         // Every pose it takes lies inside this, round where it stands.
         let reach = (hi - lo).length() + 1.0;
         let cull = Aabb::from_min_max(Vec3::splat(-reach), Vec3::splat(reach));
-        let skin = coats.skin_of(kind, true).clone();
+        let skin = coats.skin_of(kind).clone();
         let handles: [Handle<Mesh>; LODS] =
             std::array::from_fn(|g| meshes.add(mesh_of(&file.grids[g])));
         let parts = file.rest.len();
@@ -567,6 +567,7 @@ fn place(
     }
     let w = &sim.cur;
     let origin = w.map_origin();
+    let ground = w.terrain();
     let eye = camera
         .single()
         .map(|c| c.translation())
@@ -582,6 +583,8 @@ fn place(
         let mut n = 0;
         if shown.is_some() {
             n = world::boxes(live, w.frame as i32, origin, &mut boxes);
+            // Dead, it falls as its boxes do.
+            view::wild::fall(live, &ground, &mut boxes[..n]);
             let p = live.pos();
             at = Vec3::new(
                 p.x.to_f32_for_render(),
@@ -617,7 +620,7 @@ fn place(
                 if !on {
                     continue;
                 }
-                let skin = coats.skin_of(kind.kind, live.alive());
+                let skin = coats.skin_of(kind.kind);
                 if material.0 != *skin {
                     material.0 = skin.clone();
                 }

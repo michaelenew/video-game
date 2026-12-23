@@ -137,6 +137,10 @@ pub const SECTIONS: &[Section] = &[
                 "Draw the Brackenmaw as the boxes the simulation collides against, as it was before its body was grown (docs/world/creatures/brackenmaw.md; crates/game/src/brackenmaw.rs): to compare, and to measure what the body costs. --box-creatures does it for every creature, the herd's waders too.",
             ),
             e(
+                "cargo run -p game --release -- --underfall --box-bred",
+                "Draw the Underfall's bred creatures as the boxes the simulation collides against, those with a grown body too (crates/game/src/bredskin.rs): to compare, and to measure what the bodies cost.",
+            ),
+            e(
                 "cargo run -p manual",
                 "This text, without building the game.",
             ),
@@ -1144,6 +1148,10 @@ pub const SECTIONS: &[Section] = &[
                 "Install, once, the tools a fresh machine lacks: wasm-bindgen for the web build, Xvfb and a software GPU for screenshots, Playwright for the smoke test. The one place those steps are written; start it in the background.",
             ),
             e(
+                "./scripts/bake-bred.sh [rows|all]",
+                "Grow the Underfall's bred creatures' bodies and write them to crates/game/assets/bred/, a file a kind: the kinds the game ships, or the rows named, or all. Run it when a test says a kind was bred again. It sets BAKE_BRED, which the baking test reads.",
+            ),
+            e(
                 "scripts\\play-windows.cmd [args]",
                 "Windows, from nothing: double-click it. Installs the C++ build tools, Git and Rust if missing, clones the game into %USERPROFILE%\\video-game (or pulls the latest), then hands over to the launcher in that version, which plays it in release mode, passing on its arguments. Inside a checkout it plays that checkout and leaves git alone.",
             ),
@@ -1276,6 +1284,22 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_BRED=metres,apart,row,...",
                 "Stand up to four bred creatures, named by their row of the breeder's table, in a rank that many metres ahead of player one and apart from each other, turned three quarters to them, and hold them there; every other kind counts as slain. A sheet of them from the fighter's own camera: SHOT_BRED=9,3.8,4,5,6,7 SHOT_AT=-24,134,20 SHOT_FACE=90 SHOT_YAW=1.5708 DEMO=0 --underfall --novice. A capture hook only, as SHOT_STONE is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_BRED_MOVE=<move>,<frame>",
+                "With SHOT_BRED, hold the creatures that many frames into that move, if they have one, to see a windup or a strike: SHOT_BRED_MOVE=Gore,14. dead,0 stands them as their carcass is drawn. A capture hook only.",
+            ),
+            e(
+                "SHOT_BOXES=1",
+                "Draw the boxes a blow is tested against as lines over the bred creatures' grown bodies (crates/game/src/bredskin.rs), to see how near the drawn skin is to what is hit.",
+            ),
+            e(
+                "SHOT_HUNTER=degrees,metres,height",
+                "Put the camera round the dying hunter on the Underfall's wake ledge (crates/game/src/hunter.rs): that many degrees round, metres off and metres up. A capture hook only.",
+            ),
+            e(
+                "SHOT_NO_HUNTER=1",
+                "Leave the dying hunter and the lantern out, to measure what they cost.",
             ),
             e(
                 "SHOT_HURT=frame,percent[,frame,percent...]",

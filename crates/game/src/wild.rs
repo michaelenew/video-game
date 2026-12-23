@@ -246,12 +246,12 @@ pub(crate) fn linear(c: brood::Rgb) -> [f32; 4] {
 }
 
 impl Coats {
-    /// The skin a living body of `kind` wears, and the one a dead one does:
-    /// the grown body's ([`crate::bredskin`]) as the boxes'.
-    pub(crate) fn skin_of(&self, kind: usize, alive: bool) -> &Handle<SkinMaterial> {
+    /// The skin a body of `kind` wears, alive or dead: the grown body's
+    /// ([`crate::bredskin`]) as the boxes'.
+    pub(crate) fn skin_of(&self, kind: usize) -> &Handle<SkinMaterial> {
         let hide = world::genome_of(kind).minors.hide;
         let at = Hide::ALL.iter().position(|h| *h == hide).unwrap_or(0);
-        if alive { &self.alive[at] } else { &self.dead }
+        &self.alive[at]
     }
 }
 
