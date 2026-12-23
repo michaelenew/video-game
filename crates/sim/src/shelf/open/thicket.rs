@@ -18,8 +18,8 @@ pub fn lure() -> Lure {
     .enumerate()
     {
         let s = 0xb1 + k as u32;
-        super::green::patch(&mut plants, s, (x, z), r, n, Kind::Reed, (35, 60, 170, 290));
-        super::green::patch(
+        super::grow::patch(&mut plants, s, (x, z), r, n, Kind::Reed, (35, 60, 170, 290));
+        super::grow::patch(
             &mut plants,
             s + 10,
             (x, z),
@@ -28,7 +28,7 @@ pub fn lure() -> Lure {
             Kind::Bush,
             (90, 170, 130, 250),
         );
-        super::green::patch(
+        super::grow::patch(
             &mut plants,
             s + 20,
             (x, z),

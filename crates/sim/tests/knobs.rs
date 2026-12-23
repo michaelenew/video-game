@@ -85,13 +85,12 @@ const LEVEL_DATA: &[&str] = &[
     // centimetres, and the animals' homes with the ring each walks; level
     // data, judged by `tests/shelf.rs` and by the blind walks.
     "bones.rs",
-    "drag.rs",
     "fauna.rs",
-    "green.rs",
+    "grow.rs",
+    "hole.rs",
+    "marks.rs",
     "nest.rs",
-    "rim.rs",
     "seep.rs",
-    "spoor.rs",
     "thicket.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the

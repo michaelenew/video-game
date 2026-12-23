@@ -1,6 +1,5 @@
 //! **The seep**: water standing in a ragged hollow of the lid, reeds round
-//! it, wet ground, and the only tall green south of the climb-out. The
-//! spoor starts here.
+//! it, wet ground, and the only tall green south of the climb-out.
 
 use super::{Lure, Spot};
 use crate::arena::{Material, cm};
@@ -47,7 +46,7 @@ pub fn lure() -> Lure {
     {
         let s = 0x81 + k as u32;
         patch(&mut plants, s, (x, z), r, n, (35, 60, 90, 210));
-        super::green::patch(
+        super::grow::patch(
             &mut plants,
             s + 20,
             (x, z),
@@ -57,7 +56,7 @@ pub fn lure() -> Lure {
             (30, 70, 30, 80),
         );
     }
-    super::green::patch(
+    super::grow::patch(
         &mut plants,
         0x8f,
         (-118, 448),
@@ -77,5 +76,5 @@ fn patch(
     n: i32,
     size: (i32, i32, i32, i32),
 ) {
-    super::green::patch(out, seed, at, r, n, Kind::Reed, size);
+    super::grow::patch(out, seed, at, r, n, Kind::Reed, size);
 }

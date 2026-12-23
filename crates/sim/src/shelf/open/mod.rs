@@ -8,13 +8,12 @@
 //! (plants, drawn only: `underfall::growth::drawn`), and its cue.
 
 pub mod bones;
-pub mod drag;
 pub mod fauna;
-pub mod green;
+pub mod grow;
+pub mod hole;
+pub mod marks;
 pub mod nest;
-pub mod rim;
 pub mod seep;
-pub mod spoor;
 pub mod thicket;
 
 use crate::arena::Solid;
@@ -32,14 +31,12 @@ pub struct Lure {
 pub type Spot = (&'static str, (i32, i32), i32);
 
 /// Every lure but the animals: its cue and what builds it.
-pub const LURES: [(Spot, fn() -> Lure); 8] = [
+pub const LURES: [(Spot, fn() -> Lure); 5] = [
     (bones::SPOT, bones::lure),
-    (drag::SPOT, drag::lure),
-    (green::SPOT, green::lure),
+    (hole::SPOT, hole::lure),
     (nest::SPOT, nest::lure),
-    (rim::SPOT, rim::lure),
+    // **Kept for the Creature lead's animal to run to**, not as a lure.
     (seep::SPOT, seep::lure),
-    (spoor::SPOT, spoor::lure),
     (thicket::SPOT, thicket::lure),
 ];
 

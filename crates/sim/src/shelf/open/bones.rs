@@ -66,7 +66,7 @@ pub fn lure() -> Lure {
     solids.push(lump(jaw.0, jaw.1, 90, 80, Material::Snow));
     for k in 0..14 {
         let p = polar(AT, noise(0x62, k, 1), 700 + noise(0x62, k, 2) * 900 / 1000);
-        solids.push(super::drag::mark(
+        solids.push(super::marks::mark(
             p.0,
             p.1,
             35 + noise(0x62, k, 3) * 60 / 1000,
@@ -76,7 +76,7 @@ pub fn lure() -> Lure {
             Material::Snow,
         ));
     }
-    super::green::patch(
+    super::grow::patch(
         &mut plants,
         0x63,
         (-204, 556),
@@ -85,7 +85,7 @@ pub fn lure() -> Lure {
         Kind::Sedge,
         (30, 70, 30, 90),
     );
-    super::green::patch(
+    super::grow::patch(
         &mut plants,
         0x64,
         (-204, 556),

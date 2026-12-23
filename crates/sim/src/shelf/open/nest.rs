@@ -54,7 +54,7 @@ pub fn lure() -> Lure {
             Material::Snow,
         ));
     }
-    super::green::patch(
+    super::grow::patch(
         &mut plants,
         0x73,
         (-148, 632),
@@ -63,7 +63,7 @@ pub fn lure() -> Lure {
         Kind::Deadwood,
         (60, 140, 15, 35),
     );
-    super::green::patch(
+    super::grow::patch(
         &mut plants,
         0x74,
         (-148, 632),

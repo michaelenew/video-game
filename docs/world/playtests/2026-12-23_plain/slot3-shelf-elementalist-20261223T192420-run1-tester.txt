@@ -1,0 +1,91 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf elementalist". I was on a high flat "roof" beside a huge black hole, with a grey pillar next to me.
+   frame 22-382: Looked round. Saw a thin red thing far off (I thought it was a flag), a mountain, and a waterfall sound behind.
+   frame 262-322: Looked down the hole and saw stepping stones, water and trees far below.
+   frame 411: First creature, a tiny four-legged thing (b11) 52 m away.
+   frame 853-1436: Walked to it. I could hardly see it. My Bolt (q) did nothing at 3.7-7 m.
+   frame 1218-1278: Looked up and found a tall rock tower with ledges and a red-orange thing on one of them.
+   frame 1796: Six seconds of auto attack on b11, no damage.
+   frame 1960: Fire pillar (mmb) hit it for 87. Frame 2794: hit again, 36 hp left.
+   frame 2699: The game said "none of these blows reaches b11, 1.5 m off".
+   frame 2978: b11 was gone from view. I never saw a kill message.
+   frame 3515: Climbed the tower's steps (4.8 m).
+   frame 3849: The climb bot went to y 190 from y 200.8 and reported "on top ... -10.8 m up in 0 steps". No damage.
+   frame 4283-4513: Fought a swarm of orange dots beside a ring of stones and logs, and killed it.
+   frame 5097-5756: A four-legged spitter (b17) behind reeds took 80 hp off me. I killed it once I moved to a clear line.
+   frame 5960-7964: Walked to the stair-shaped mountain with a frame on top.
+   frame 9547-10658: Climbed its stairs to y 213.5. The next ledge was 8.2 m up, out of jump reach.
+   frame 11182: Walked off a step while trying to jump higher (-362 hp).
+   frame 13101: Used Air ball while airborne and it lifted me (214.8 to 219.7). Very exciting.
+   frame 14438: Tried to jump and updraft onto a floating slab, flew past and fell (-362, hp 196).
+   frame 15584-18580: Walked back east, saw a red spider-like crawler and a 6 m two-legged red creature (the "flag" from frame 0, I think), and kept away.
+   frame 20290: Went to the chasm edge. The game said the course below was 193 m above its foot.
+   frame 20706-21002: lmb/r raised stone pillars under my feet, and jumping and repeating stacked them (y 193.6).
+   frame 21066: f threw a fire shot.
+   frame 21230-25459: Long walk to the "lid hole", about 520 m over empty green ground.
+   frame 25709: Held forward too long and walked into the hole.
+   frame 25793-26043: Kept pressing Air ball and glided down slowly, from y 141 to y 82.
+   frame 26247: "fell -- you wake at -21,24, whole". hp back to 1000, at y 45 at the bottom.
+   frame 26391: Turned round and saw the whole Underfall: lake, forests, falls, a crag, a herd of lakestilts.
+   frame 26871: Watched the herd. One was already hurt (hp 120).
+   frame 28085: The Brackenmaw was 1.6 m behind me. It bit me for 78.
+   frame 28870-30569: Ran. It came after me.
+   frame 29020-29462: Stacked pillars. It hit me anyway, and a six-legged 5 m beast joined in (-94).
+   frame 30766-31237: Stood and fought it, dodging. Cataclysm (e) hit for 208 twice.
+   frame 31424: It toppled ("TOPPLED (open!)"). I threw everything at it, hp 5546 then 5239.
+   frame 31833-32066: Its rakes and pounces took me to 90 hp.
+   frame 32367-33376: Ran toward the waterfall. A pounce from off screen left me at 30.
+   frame 34285: Another pounce killed me.
+   frame 34465: Woke at -21,24, whole.
+   frame 34761: "the brackenmaw limps away to its den", and it showed "limping away, bleeding".
+   frame 35715-36375: Went down to the shore, crouched, and watched the lakestilts and an orange swarm.
+   frame 36503: side1/side2 raised a single pillar.
+   frame 36622-36700: Walked at the lakestilt leader until the swarm wound up a rush; a swarm hit me for 31.
+   frame 38497: Set off to the crag with "swim". I got most of the way in the 30 s.
+
+2. The moments
+   Arrival:
+     Expected a small test arena. Got a clifftop by an enormous black hole, a pillar and mountains (frame 0). I looked over the edge before anything else (frame 262).
+   First sight:
+     Expected a monster I could see. b11 was "about 0.5 m" with 275 hp, and at frames 853-1896 I could not pick it out beyond a red dot, even 3.7 m away.
+   First fight:
+     Expected Bolt aimed at the crosshair to hit. Nothing happened for frames 1158-1796. Fire pillar was the first thing that worked (frame 1960), and it felt good to see the orange column.
+   First death:
+     Frame 34285, a Brackenmaw pounce from off screen at 30 hp. I expected to outrun it, and it kept up. I woke at frame 34465, whole. The earlier 143 m-plus fall (frame 26247) put me back without calling it death. I expected that fall to kill me.
+
+3. Where I was lost, bored or stuck
+   frame 2699: Could not hit b11 at 1.5 m. I backed off and used the fire pillar.
+   frame 7964: "climb mountain" did 0 m, 84 m short. I circled the mountain to find the stairs (frame 8561).
+   frame 10658 to 14438: Stuck at y 213.5 under floating slabs. I tried looking up, jump plus Air ball, and twice fell for it. I gave up.
+   frame 21230: "lid hole is up in the roof, about 55 m below your feet". I did not understand this.
+   frame 22882-24799: Bored. A long walk over flat green with nothing on it, and "has not been on your screen" stopped the walk again and again.
+   frame 31075: The game said the brackenmaw "limps away to its den", but it went on fighting me until I died (frames 31237-34285). This confused me.
+   frame 17730-17885: The watch log printed "walking / standing" for b28 every few frames, which buried everything else.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 38497: In the Underfall forest at (-37, 279), heading for the crag, hp 969. Something else: I had passed the 10-minute and hundred-command minimums and tried my last three new things, and I decided to stop. Nothing in the game stopped me.
+   Still wanted to: climb the fall on the stone course, get up the crag, reach the red thing on the tower, finish the mountain with pillars plus updraft, and follow the Brackenmaw to its den.
+
+4. I wish I could ...
+   see the small creature I was trying to hit (frames 853-2699)
+   tell from the screen how far Bolt reaches and whether it will land (frame 1436)
+   know how high my jump plus updraft goes before trying it over a drop (frames 11062, 14120)
+   see my landing spot while in the air (frame 14438)
+   get some hp back after a bad fall, as hp stayed at 558 and 196 for minutes (frames 11182-20706)
+   walk toward a far landmark without having to look at each stretch of ground first (frames 22882-24799)
+   hear or see that the Brackenmaw was right behind me while I waded (frame 28025 shows d1.9 behind, and the picture does not show it)
+
+5. It would be cool if ...
+   the flat roof between the shelf and the lid hole had something to find on the way (frames 21230-25459)
+   the floating slabs on the mountain were clearly a route built for stacked pillars or updraft
+   a creature limping off left a trail I could follow to its den (I saw "sign blood" at frame 31237)
+   the glide with repeated Air ball were something the game pointed out, because it was the best moment (frames 25793-26043)
+
+6. Would I go on? Why, or why not?
+   Yes. The view at the bottom of the hole (frame 26391) made me stop and turn slowly to look, and there is a crag, a waterfall, a course and a den I have not reached. Gliding down and toppling the big beast (frame 31424) were things I would do again. I would avoid the long empty walk.
+
+7. Answers at pauses
+   The game asked no questions at any pause.
+

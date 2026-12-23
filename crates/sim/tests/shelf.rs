@@ -1671,20 +1671,13 @@ fn walks_and_hops(w: &mut World, to: (i32, i32)) -> bool {
 /// is about the ground.
 #[test]
 fn everyone_walks_from_the_exit_to_every_open_lure() {
-    use sim::shelf::{open, way};
+    use sim::shelf::way;
     let m_of = |line: &[(i32, i32)]| line.to_vec();
     let out = vec![(-4400, 55900), (-5600, 53600), (-7600, 52800)];
-    let seep = [out.clone(), vec![(-9800, 49000), (-11000, 46400)]].concat();
     let routes: Vec<(&str, Vec<(i32, i32)>)> = vec![
-        ("the green", [out.clone(), vec![(-8700, 52700)]].concat()),
         (
-            "the drag's end",
-            [out.clone(), vec![(-9700, 51500), (-11200, 51200)]].concat(),
-        ),
-        ("the seep", seep.clone()),
-        (
-            "the lookout",
-            vec![(-4100, 55800), (-4300, 54000), (-4300, 52400)],
+            "the seep",
+            [out, vec![(-9800, 49000), (-11000, 46400)]].concat(),
         ),
         (
             "the great bones",
@@ -1713,9 +1706,19 @@ fn everyone_walks_from_the_exit_to_every_open_lure() {
             ]
             .concat(),
         ),
+        // Down the crossing's two lines.
         (
-            "the spoor's end",
-            [seep, m_of(&open::spoor::LINE[1..]), vec![(-11200, 8200)]].concat(),
+            "the bones by the hole, from the climb-out",
+            vec![
+                (-4100, 55800),
+                (-4000, 53700),
+                (-4000, 42200),
+                (-4000, 35400),
+                (-4000, 26200),
+                (-4000, 17200),
+                (-4500, 10500),
+                (-11200, 9000),
+            ],
         ),
     ];
     let mut bad = Vec::new();
@@ -1864,5 +1867,89 @@ fn the_open_ground_keeps_out_of_the_herds_boxes() {
     }
     for h in sim::shelf::open::fauna::HOMES {
         assert!(!inside(h.x, h.z), "{}", h.name);
+    }
+}
+
+/// **The first animal met answers a left click**: from where it is met on the
+/// lid, every mover's left button and the Novice's punch take health off the
+/// near grazer on real input, and in ten seconds of being hit it does not put
+/// anyone near death. The Elementalist's is **held**: her tapped click is
+/// Bolt, which goes through every body by design (`sim::bolt`).
+#[test]
+fn every_left_click_hits_the_near_grazer() {
+    use sim::shelf::open::fauna;
+    let h = fauna::HOMES[0];
+    assert_eq!(h.name, "the near grazer");
+    let mut wrong = Vec::new();
+    for (who, w0) in climbers() {
+        let held = who == "Elementalist";
+        let mut best = (0, 0);
+        for d in [20, 30, 50] {
+            let mut w = w0.clone();
+            w.players[0].pos = V3::new(m(h.x + 20), m(underfall::layout::SHELF_TOP), m(h.z));
+            for _ in 0..30 {
+                w.advance([Input::default(), Input::default()]);
+            }
+            let s = w.bred.slot_of(h.kind).expect("awake");
+            let at = w.bred.live[s].pos();
+            w.players[0].pos = V3::new(at.x.add(Fx::ratio(d, 10)), at.y, at.z);
+            let (full, mine) = (w.bred.live[s].health, w.players[0].health);
+            for f in 0..600u32 {
+                let at = w.bred.live[s].pos();
+                let me = w.players[0];
+                let dv = at.sub(me.pos);
+                let yaw = (sim::math::atan2_turns(dv.z, dv.x).raw() & 0xFFFF) as u16;
+                let middle = V3::new(at.x, at.y.add(Fx::ONE), at.z);
+                let pitch = sim::aim::look_onto_closely(me.pos, yaw, me.aloft, me.clear, middle);
+                let press = f % 45 < if held { 25 } else { 4 };
+                let keys = if press { Input::LEFT } else { 0 };
+                w.advance([Input::looking_at(keys, yaw, pitch), Input::default()]);
+            }
+            let dealt = full - w.bred.live[s].health;
+            let taken = mine - w.players[0].health;
+            eprintln!(
+                "{who} from {:.1} m: dealt {dealt} of {full}, took {taken} of {mine}",
+                d as f32 / 10.0
+            );
+            if dealt as i32 > best.0 {
+                best = (dealt as i32, taken);
+            }
+        }
+        if best.0 == 0 {
+            wrong.push(format!("{who} never hits it"));
+        }
+        if best.1 > w0.players[0].health / 2 {
+            wrong.push(format!("{who} loses {} to it", best.1));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// **What is met first does no harm, and what bites is away from the
+/// climb-out**: a fighter standing by the near grazer for twenty seconds
+/// loses nothing, and every other animal's ring keeps over sixty metres from
+/// where a walker comes out. All of them keep west of x -40 and off the holes.
+#[test]
+fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
+    use sim::shelf::open::fauna::HOMES;
+    let h = HOMES[0];
+    let mut w = world(Class::Champion);
+    let at = V3::new(m(h.x + 3), m(underfall::layout::SHELF_TOP), m(h.z));
+    for _ in 0..1200 {
+        w.players[0].pos = at;
+        w.advance([Input::default(), Input::default()]);
+    }
+    assert_eq!(
+        w.players[0].health,
+        world(Class::Champion).players[0].health
+    );
+    for h in &HOMES {
+        assert!(h.x + h.beat <= -40, "{} comes east of x -40", h.name);
+        assert!(!underfall::rent::open_to_sky(h.x, h.z), "{}", h.name);
+    }
+    for h in &HOMES[1..] {
+        let (dx, dz) = ((h.x + 27) as f32, (h.z - 565) as f32);
+        let near = dx.hypot(dz) - h.beat as f32;
+        assert!(near > 60.0, "{} comes within {near:.0} m", h.name);
     }
 }

@@ -42,22 +42,26 @@ pub const REACH: i32 = 14;
 pub const CALM: i32 = 18;
 pub const AMBLE: i32 = 35;
 
-pub const HOMES: [Home; 8] = [
-    // The great grazer by the climb-out, six metres tall.
+pub const HOMES: [Home; 12] = [
+    // By the climb-out: tall enough to hit, and it does nothing to you.
+    at("the near grazer", 15, -75, 580, 5, 1500),
+    // The great grazer, six metres tall.
     at("the tall grazer", 28, -92, 522, 9, 3600),
-    // Something small that flits off.
-    at("the flitter", 11, -76, 584, 5, 900),
-    // The swarm on the ribs, at the end of the drag.
-    at("the feeders", 8, -116, 507, 3, 1200),
     // What guards the great bones toward the mountain, and comes for you.
     at("the bone guard", 7, -212, 540, 10, 1800),
     // In the thicket: it hears you and comes.
     at("the thing in the reeds", 17, -190, 604, 4, 1500),
     // A swarm on the ring of rock by the tower.
     at("the nest's swarm", 19, -152, 640, 3, 900),
-    // A big slow flocking grazer on the way south.
-    at("the southern grazer", 25, -172, 372, 14, 4200),
-    // Lying by the bones at the far end of the spoor.
+    // The line from the climb-out to the hole, west of x -40.
+    at("the southern grazer", 25, -56, 420, 12, 4200),
+    at("the southern swarm", 8, -54, 300, 6, 1500),
+    at("the southern hunter", 23, -56, 182, 8, 2400),
+    // The line from the mountain to the hole.
+    at("the great walker", 31, -236, 348, 12, 4800),
+    at("the carpet", 0, -192, 246, 6, 1800),
+    at("the lurker", 29, -148, 152, 8, 3000),
+    // Lying by the bones at the far end.
     at("the thing by the hole", 30, -112, 74, 5, 2400),
 ];
 
