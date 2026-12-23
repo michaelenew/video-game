@@ -2,7 +2,8 @@
 //! 44 m, cut across the top, breaking through the lid 140 m from the climb-out
 //! (the Moorings: a stem's cap, standing clear). A spiral of ledges winds up
 //! it from a rock on the ground, its top 3 m up (the visible first step), to
-//! the first ledge at 6 m; each ledge is 1 to 4.5 m above the last. Across one 5 m gap a
+//! the first ledge at 6 m; each ledge is 1 to 3.7 m above the last, under a
+//! Novice's held jump (`tests/underfall_steps.rs`). Across one 5 m gap a
 //! hanging root swings (a drift, Earth/root) toward the next ledge. From the
 //! top, both horns of the mountain level, the roof flat to the horizon.
 //!
@@ -36,7 +37,7 @@ pub const CAP_TOP: i32 = 4450;
 /// The ledges: their tops over the lid, and the bearing of the first and
 /// the step to each next (thousandths of a turn).
 pub const TOPS: [i32; 14] = [
-    600, 900, 1200, 1600, 2000, 2450, 2850, 3200, 3500, 3750, 3950, 4100, 4220, 4330,
+    600, 900, 1200, 1570, 1940, 2310, 2680, 3050, 3400, 3700, 3920, 4090, 4220, 4330,
 ];
 pub const FIRST_TURN: i32 = 214;
 pub const STEPS: [i32; 13] = [
