@@ -1932,3 +1932,18 @@ Underfall round 13 goes now.
   stops 6 -> 0. docs/world/creatures/den-rule.md. Creature's next job.
 - Carry, own arena against open floor: Ridgeback charge 9.8 -> 24.7 m,
   Brackenmaw pounce 4.3 -> 9.5, Sandmaw 7.5 -> 14.8, Mantis 13 -> 20.4.
+
+## 2026-12-23 17:30 UTC — Creature's Brackenmaw on the shore merged; Shelf sent back
+
+- Merged whole (fast-forward): `claude/world-creatures` 24481776. Sits on
+  the line (a82cf9c4); gate PASS at b1eb98a4 (785 s, 3292 passed, timing
+  OK); feel log and status since.
+- A leap can stop at its mark (FightDecl::pulls_up, knob "leap", 3 m
+  short); pounce damage 90 -> 60. Shore, won of 40: Champion 0 -> 32,
+  Reaver 1 -> 29, Elementalist 23 -> 31, Blood mage 6 -> 38, Dual mage
+  16 -> 32, Novice bare 0 -> 17, spear+jerkin 0 -> 32. Arena easier than
+  it was (Champion 40, bare Novice 32). Unplayed.
+- Shelf 0dbd502e NOT merged: with the line it does not build
+  (forms/field.rs reads sim::shelf::peg::STEP_TOP, which Shelf removed).
+  Sent back.
+- Underfall foot, shape 2 (not offered): skill 50 to 50 m 0 -> 4 of 10.

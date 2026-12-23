@@ -399,3 +399,64 @@ fn cost_at_the_shore_and_the_size_of_the_world() {
         best.as_secs_f64() * 1e6 / 600.0
     );
 }
+
+/// **Its pounce comes down at its mark on open ground**, not as far on as ten
+/// frames at its speed carry it: on the shore, with no wall near to cut it
+/// short, it flew over her and stood open five metres past her
+/// (`docs/world/creatures/shore-hunt.md`, 2026-12-23).
+#[test]
+fn its_pounce_does_not_fly_past_its_mark_on_the_open_shore() {
+    use sim::monster::Doing;
+    use sim::species::brackenmaw::POUNCE;
+    let mut w = sim::World::arrive(
+        [sim::Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    w.players[1].health = 0;
+    let ground = w.terrain();
+    let on = |x: i32, z: i32| {
+        let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z));
+        sim::V3::new(x, ground.relief_at(x, z), z)
+    };
+    let me = on(-6, 260);
+    let m = w.monsters[0].as_mut().expect("the maw");
+    m.health -= 1;
+    m.pursuit.cool = 36_000;
+    let (mut landed, mut furthest) = (0, sim::Fx::ZERO);
+    let mut leapt: Option<sim::V3> = None;
+    for frame in 0..6000 {
+        // Sent back out every ten seconds, to come at her again: it leaps
+        // from seven metres or so, and rakes from nearer.
+        if frame % 600 == 0 {
+            let m = w.monsters[0].as_mut().expect("the maw");
+            m.pos = on(-6 + frame / 600 - 5, 244);
+            m.doing = Doing::Prowl;
+            leapt = None;
+        }
+        w.players[0].health = 1000;
+        w.players[0].pos = me;
+        w.players[0].vel = sim::V3::ZERO;
+        w.advance([sim::Input::default(); 2]);
+        let m = w.monsters[0].expect("alive");
+        match (m.doing, leapt) {
+            (Doing::Active { kind: POUNCE, .. }, None) => leapt = Some(m.pos),
+            // Come to rest: where its middle is against the mark.
+            (Doing::Recovery { kind: POUNCE, left }, Some(from)) if left < 30 => {
+                let (went, to_mark) = (m.pos.sub(from), m.aimed_at().sub(from));
+                let along = sim::V3::from_turns(m.yaw);
+                let past = went.dot(along).sub(to_mark.dot(along));
+                assert!(past.raw() <= 0, "{past:?} past its mark");
+                furthest = furthest.max(went.flat_len());
+                landed += 1;
+                leapt = None;
+            }
+            _ => {}
+        }
+    }
+    assert!(landed >= 3, "{landed} pounces");
+    // And it does still leap.
+    assert!(furthest > sim::Fx::from_int(1), "{furthest:?} at most");
+}
