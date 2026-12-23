@@ -1,0 +1,46 @@
+frames	stone	feet below top	gap m	direction held	result	first condition refusing	by how much	after	takes with 1mm/4mm/31mm slack
+27580-27581 (at 27580)	rock at map -96,10.9,372	2.73 (2.73..2.92)	0.316	n	refused	top too high for the hands (over 2.3 m over the feet)	0.43 m		nnn
+27638-27650 (at 27638)	rock at map -96,10.9,372	2.84 (0.56..2.84)	0.000	y	refused	still rising	14.7 m/s up	stood on it	nnn
+27701-27711 (at 27705)	rock at map -102,17.9,387	1.58 (0.96..2.85)	0.004	y	refused	stick away from the face			nnn
+27981-27983 (at 27983)	rock at map -115,13.2,389	2.30 (1.82..2.30)	0.125	y	TAKEN	-		stood on it	-
+28076-28080 (at 28079)	rock at map -115,15.9,393	0.92 (0.59..1.98)	0.000	y	refused	still rising	20.5 m/s up	stood on it	nnn
+28434-28436 (at 28434)	rock at map -124,31.7,420	1.07 (0.65..1.07)	0.419	y	refused	still rising	13.2 m/s up	stood on it	nnn
+28850-28859 (at 28850)	rock at map -128,34.8,422	2.37 (0.55..2.37)	0.395	y	refused	still rising	14.7 m/s up	stood on it	nnn
+29113-29122 (at 29113)	rock at map -154,48.5,420	2.54 (0.56..2.54)	0.491	y	refused	still rising	15.7 m/s up	stood on it	nnn
+29302-29306 (at 29302)	rock at map -168,58.7,409	1.51 (0.68..1.51)	0.493	y	refused	still rising	13.7 m/s up	stood on it	nnn
+29333-29338 (at 29338)	rock at map -168,58.7,409	1.58 (0.59..1.58)	0.000	y	TAKEN	-		stood on it	-
+29428-29433 (at 29428)	rock at map -170,61.5,405	1.61 (0.59..1.61)	0.434	y	refused	still rising	13.7 m/s up	stood on it	nnn
+29507-29514 (at 29514)	rock at map -172,64.3,400	1.53 (0.57..1.53)	0.000	y	TAKEN	-		stood on it	-
+29647-29653 (at 29647)	rock at map -168,69.7,391	2.03 (0.68..2.03)	0.495	y	refused	still rising	15.2 m/s up	stood on it	nnn
+29681-29697 (at 29697)	rock at map -168,69.7,391	1.72 (0.62..1.72)	0.005	y	TAKEN	-		stood on it	-
+29845-29853 (at 29845)	rock at map -164,72.4,389	2.46 (0.67..2.46)	0.000	y	refused	still rising	15.7 m/s up	stood on it	nnn
+29965-29965 (at 29965)	rock at map -154,78.1,388	0.56 (0.56..0.56)	0.448	y	refused	still rising	11.2 m/s up	stood on it	nnn
+30164-30166 (at 30164)	rock at map -150,83.8,398	1.23 (0.73..1.23)	0.000	y	refused	still rising	15.7 m/s up	stood on it	nnn
+40751-40756 (at 40756)	rock at map -135,59.7,411	1.78 (0.56..1.78)	0.086	y	TAKEN	-		stood on it	-
+40927-40936 (at 40927)	rock at map -135,59.7,411	2.73 (2.73..2.98)	0.109	y	refused	top too high for the hands (over 2.3 m over the feet)	0.43 m		nnn
+40941-40948 (at 40948)	rock at map -132,56.9,407	1.44 (0.56..1.44)	0.492	y	refused	top too low for the hands (under 1.5 m over the feet)	0.06 m		nnn
+41228-41231 (at 41231)	rock at map -128,34.8,422	0.91 (0.52..0.91)	0.497	y	refused	top too low for the hands (under 1.5 m over the feet)	0.59 m		nnn
+48708-48721 (at 48715)	F7 Float	1.61 (0.57..2.96)	0.000	y	refused	inside the radius by rounding (flush on the face)	1 raw = 0.02 mm		yyy
+50907-50907 (at 50907)	F4 Boulder	2.90 (2.90..2.90)	0.636	n	refused	top too high for the hands (over 2.3 m over the feet)	0.60 m		nnn
+51040-51049 (at 51040)	F24 Float	1.65 (1.65..1.65)	0.488	y	refused	in the water		stood on it	nnn
+51257-51264 (at 51257)	F23 Float	0.70 (0.70..1.29)	0.000	y	refused	in the water		stood on it	nnn
+51320-51329 (at 51320)	F23 Float	1.92 (1.92..1.92)	0.480	y	refused	in the water		stood on it	nnn
+51439-51444 (at 51439)	F4 Boulder	1.23 (0.57..1.23)	0.495	y	refused	still rising	10.0 m/s up		nnn
+51461-51475 (at 51469)	F4 Boulder	1.65 (0.51..3.00)	0.353	y	refused	further from the rim than the reach (0.2 m past the body)	0.15 m; held out by: F4 Boulder		nnn
+51564-51573 (at 51564)	F23 Float	1.92 (1.92..1.92)	0.479	y	refused	in the water		stood on it	nnn
+57224-57227 (at 57227)	F5 Float	2.05 (1.25..2.05)	0.110	y	TAKEN	-		stood on it	-
+57773-57783 (at 57778)	F9 Float	1.55 (0.53..2.86)	0.000	y	refused	inside the radius by rounding (flush on the face)	1 raw = 0.02 mm		yyy
+57783-57790 (at 57786)	F8 Float	1.65 (0.76..2.85)	0.180	y	refused	stick away from the face			nnn
+57933-57943 (at 57933)	F24 Float	1.65 (1.65..1.65)	0.488	y	refused	in the water		stood on it	nnn
+59925-59941 (at 59929)	F4 Boulder	1.95 (1.94..2.93)	0.416	y	refused	further from the rim than the reach (0.2 m past the body)	0.22 m; held out by: F4 Boulder		nnn
+60032-60052 (at 60032)	F23 Float	1.92 (1.92..1.92)	0.456	y	refused	in the water		stood on it	nnn
+60252-60252 (at 60252)	rock at map 4,4.5,552	2.89 (2.89..2.89)	0.835	y	refused	top too high for the hands (over 2.3 m over the feet)	0.59 m		nnn
+60456-60467 (at 60456)	F30 Float	1.99 (1.99..1.99)	0.492	y	refused	in the water		stood on it	nnn
+60634-60635 (at 60634)	F4 Boulder	2.56 (2.56..2.80)	0.553	y	refused	top too high for the hands (over 2.3 m over the feet)	0.26 m		nnn
+60911-60922 (at 60911)	F30 Float	1.99 (1.99..1.99)	0.470	y	refused	in the water		stood on it	nnn
+61136-61144 (at 61140)	F16 Boulder	1.71 (0.71..2.88)	0.273	y	refused	further from the rim than the reach (0.2 m past the body)	0.07 m; held out by: F16 Boulder		nnn
+61216-61227 (at 61216)	F30 Float	1.99 (1.99..1.99)	0.466	y	refused	in the water		stood on it	nnn
+61444-61447 (at 61444)	F5 Float	2.99 (2.84..2.99)	-0.109	y	refused	still rising	4.3 m/s up		nnn
+61532-61538 (at 61532)	F5 Float	1.83 (0.89..1.83)	-0.071	y	refused	still rising	11.2 m/s up		nnn
+62395-62403 (at 62400)	rock at map 5,26.2,553	1.60 (0.85..2.19)	0.218	y	refused	further from the rim than the reach (0.2 m past the body)	0.02 m; held out by: rock at map 5,26.2,553		nnn
+62868-62875 (at 62871)	L0 Shelf	1.57 (0.70..2.77)	-0.000	y	refused	inside the radius by rounding (flush on the face)	4 raw = 0.06 mm		yyy

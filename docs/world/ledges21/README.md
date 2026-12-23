@@ -15,5 +15,5 @@ be grabbed because it's a ledge." **The rule changes, in the engine; no stone is
 | the line's rounds | 832 | 559 |
 | shelf slabs / resting slabs / lookout | 256 / 160 / 16 | 218 / 160 / 16 |
 
-Not done: the swaying stones; a rising or faster body; the reason for each refusal. (A first sweep that dropped the body further
+Since done, with the reason for each refusal: [`sweep.md`](sweep.md). (A first sweep that dropped the body further
 out gave far less: it never reached the stones.)
