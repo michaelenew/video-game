@@ -1536,3 +1536,15 @@ Underfall round 13 goes now.
   main way 106 against 172; row 5 loses windups to the depth check; no
   walks or pictures of the re-stocked place. Den rule is Creature's first
   job when next woken. Creature parked.
+
+## 2026-12-23 02:35 UTC — Rig's last merged
+
+- Merged whole: `claude/world-rig` (the head gated). gate.sh on the merge
+  with the line (6395e4b7): PASS in 1048 s, 3173 passed, 0 failed. Only
+  crates/play, rig/ and docs/.
+- My call on what the tool tells unseen: off-screen attackers by side and
+  distance, and the Brackenmaw's fall or flight, stay (hearing); pieces
+  within 12 m never on screen are a leak, to come out when Rig is woken.
+- Rig parked. Owed when woken: the bot fighting in water; the way home off
+  a crag; skill 75 skipping a line stone.
+- Queue: Look 80b18801 (creature skin), full gate next.
