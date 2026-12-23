@@ -318,6 +318,79 @@ impl Session {
         out
     }
 
+    /// Whether this `take` is the one at the stop on the top of the climb: a
+    /// Novice standing there, naming a class or nothing at all (and nothing
+    /// of the wreck lying within reach).
+    pub(crate) fn at_the_offer(&self, args: &[&str]) -> bool {
+        self.camp.is_some()
+            && self.w.may_step_up(0)
+            && match args {
+                [] => self.w.piece_within_reach(0).is_none(),
+                _ => sim::replay::class_named(&args.join("")).is_some(),
+            }
+    }
+
+    /// `take` at the rock: what each class offers; `take <class>`: become
+    /// it. The world does it, on the frame this steps.
+    pub(crate) fn take_class(&mut self, args: &[&str]) -> String {
+        let Some(class) = sim::replay::class_named(&args.join("")) else {
+            return format!("at the broken rock.{}", self.offer_text());
+        };
+        let asked = self
+            .camp
+            .as_mut()
+            .is_some_and(|c| c.step_up(&self.w, class));
+        if !asked {
+            return err(
+                "not_offered",
+                format!("the rock does not offer the {}", class.name()),
+                "`take` lists what it does",
+            );
+        }
+        let (evs, ran) = self.raw(0, 1, false);
+        if evs.is_empty() {
+            return err("not_taken", "nothing happened", "`take` again");
+        }
+        self.timed(ran, &evs)
+    }
+
+    /// The five lines at the rock.
+    fn offer_text(&self) -> String {
+        let mut out = String::from(
+            "
+the broken rock offers a first class: `take <class>` to become it, or walk away and stay a Novice (it will ask again). Your weapon, armour and salves stay here.",
+        );
+        for class in sim::class::MOVERS {
+            out.push_str(&format!(
+                "
+  {:<13} {}",
+                class.name(),
+                sim::wreck::offer_line(class)
+            ));
+        }
+        out
+    }
+
+    /// **The Novice became a class this frame**: the session is that class's
+    /// from here, with no Novice's camp.
+    pub(crate) fn stepped_up(&mut self, before: &World, evs: &mut Vec<Ev>) {
+        let now = self.w.players[0];
+        if before.players[0].kit.is_graduated() || !now.kit.is_graduated() {
+            return;
+        }
+        self.class = now.class;
+        self.camp = None;
+        self.hunter = self.fresh_hunter();
+        evs.push(ev(
+            self.ran,
+            format!(
+                "you are the {} now: {}. The Novice's weapon, armour and salves stay at the rock. `kit` says your buttons.",
+                now.class.name(),
+                sim::wreck::offer_line(now.class)
+            ),
+        ));
+    }
+
     /// `use`: take a salve. The world refuses it unless one is held and the
     /// wound is worth it; the pot is spent there, on the next frame.
     pub(crate) fn camp_use(&mut self) -> String {
@@ -401,6 +474,9 @@ impl Session {
         } else {
             bearing_text(off)
         };
+        if d > sim::tuning::salvage_heard().to_f32_for_render() {
+            return String::new();
+        }
         format!(
             "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- far ahead down the plain, where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold."
         )
@@ -457,6 +533,23 @@ impl Session {
         let reach = t::salvage_reach().to_f32_for_render();
         let mut out = String::new();
         out.push_str(&self.camp_held());
+        // The stop at the top: the rock while it is in sight and near, and
+        // what it offers once stood at it.
+        if self.w.may_step_up(0) {
+            out.push_str(&self.offer_text());
+        } else if sim::underfall::is(self.w.arena) {
+            let at = sim::underfall::step_up::rock().sub(self.w.map_origin());
+            let up = at.add(V3::new(Fx::ZERO, Fx::from_int(2), Fx::ZERO));
+            let gap = flat_gap(at, me);
+            if kit.is_novice() && me.y >= at.y && gap <= 60.0 && self.visible(up) {
+                out.push_str(&format!(
+                    "\na broken rock by the way out d{gap:.0} {} @{:.1},{:.1}",
+                    bearing_text(self.off_look(at.sub(me))),
+                    m(at.x),
+                    m(at.z)
+                ));
+            }
+        }
         let mut unseen = 0;
         let wagon_reach = Fx::from_int(50).to_f32_for_render();
         let mut seen: Vec<(f32, String)> = Vec::new();

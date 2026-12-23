@@ -633,6 +633,9 @@ pub struct Sim {
     pub prev: World,
     pub cur: World,
     pub clock: TickClock,
+    /// The class picked at the top of the Underfall's climb, not yet taken
+    /// (`novice`): a key picks, `X` takes it.
+    pub(crate) offer_pick: Option<sim::Class>,
     paused: bool,
     step_once: bool,
     /// `SHOT_FRAME=N` runs to frame N and stops. Makes a screenshot land on an
@@ -942,6 +945,7 @@ impl Default for Sim {
             camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
                 .then(|| sim::wreck::Camp::wake(&seed)),
             camp_note: None,
+            offer_pick: None,
             morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
                 .then(|| tend::Kept::wake(&seed, false)),
             morph_note: None,
@@ -8172,10 +8176,13 @@ fn tick_sim(
         } else {
             (false, false)
         };
-        let both = sim.camp.is_some() && sim.morph.is_some();
+        // Once a class is taken at the top, a Novice's keys are over: the
+        // morph is fed as it is without `--novice`.
+        let novice = sim.camp.is_some() && !sim.cur.players[0].kit.is_graduated();
+        let both = novice && sim.morph.is_some();
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         let take = keys.just_pressed(KeyCode::KeyX) || novice_x || morph_x;
-        let salve = keys.just_pressed(KeyCode::KeyZ) || novice_z;
+        let salve = novice && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
         let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
         let hp = sim.cur.players[0].health;
         let me = sim.cur.players[0].pos;
@@ -8185,9 +8192,28 @@ fn tick_sim(
             morph,
             camp_note,
             morph_note,
+            offer_pick,
             ..
         } = &mut *sim;
-        if take {
+        // **The stop at the top of the climb**: a number picks a class off
+        // the rock's list, and `X` takes it.
+        let offered = camp.is_some() && cur.may_step_up(0);
+        if offered {
+            for (key, class) in novice::OFFER_KEYS.into_iter().zip(sim::class::MOVERS) {
+                if keys.just_pressed(key) {
+                    *offer_pick = Some(class);
+                }
+            }
+        } else {
+            *offer_pick = None;
+        }
+        let stepping = match (*offer_pick, camp.as_mut()) {
+            (Some(class), Some(c)) if take => c.step_up(cur, class),
+            _ => false,
+        };
+        if stepping {
+            *camp_note = None;
+        } else if take {
             match (camp.as_mut(), morph.as_mut()) {
                 (Some(c), Some(k)) => {
                     *camp_note = Some((novice::take_either(c, k, cur), frame + 60 * 6));
@@ -8272,7 +8298,9 @@ fn tick_sim(
         // Training's alone: the dummy is this machine's, and the seats are
         // the world's -- changed here, on one machine only, they would split
         // the two worlds apart. Online, every seat is somebody.
-        if training && keys.just_pressed(key) {
+        // The rock's list at the top of the climb takes the number keys.
+        let at_the_rock = sim.camp.is_some() && sim.cur.may_step_up(0);
+        if training && !at_the_rock && keys.just_pressed(key) {
             sim.dummy = mode;
             reseat(&mut sim);
         }
@@ -8419,11 +8447,10 @@ fn tick_sim(
                 // What changed outside the inputs before this frame -- the
                 // dummy keys' seating -- is applied as the tape says.
                 let at = playback.at as u32;
-                let mut seats = None;
+                let mut changes = Vec::new();
                 for (frame, event) in &playback.tape.events {
                     if *frame == at {
-                        let sim::replay::Event::Seats(n) = event;
-                        seats = Some(*n);
+                        changes.push(*event);
                     }
                 }
                 match playback.tape.frames.get(playback.at) {
@@ -8437,8 +8464,8 @@ fn tick_sim(
                         sim.playing = None;
                     }
                 }
-                if let Some(n) = seats {
-                    sim.cur.seats = n;
+                for change in changes {
+                    change.apply(&mut sim.cur);
                 }
             }
             // Remembered before the tick, so one press of `[` lands on the
