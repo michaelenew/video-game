@@ -192,10 +192,14 @@ pub const UPPER: [(usize, i32, i32, i32, i32); 6] = [
     (4, 1480, 55550, 1190, 300),
     (5, 1850, 56350, 1400, 300),
     (6, 1420, 56860, 1600, 300),
-    (7, 740, 56780, 1810, 290),
+    (7, 720, 56870, 1810, 290),
     (8, 1100, 56240, 2000, 260),
     (9, 710, 55830, 2200, 260),
 ];
+/// **A plate of the shore moved and trimmed once the ring is laid**, so the
+/// rest of the ring stays where it was: the stand, `x`, `z`, radius. It lay
+/// under the line's first hop, 25 m down.
+pub const MOVED: [(usize, i32, i32, i32); 1] = [(21, -1660, 56084, 165)];
 /// The arm's hops with no bypass beside them: the upper ones, over the lake.
 const UPPER_PAIRS: std::ops::Range<usize> = 3..9;
 /// How many tall spires stand about the foot: behind it, north and east of
@@ -1381,7 +1385,7 @@ fn hung(at: (i32, i32), top: i32, form: Form, tier: Tier, sort: Sort, depth: i32
 #[allow(clippy::type_complexity)]
 const FALLEN: &[(i32, i32, i32, i32, i32, i32, i32, i32, (i32, i32, i32), bool)] = &[
     //FALLEN
-    (-747, 55696, 2550, 282, 214, 555, 71, 0, (0, 0, 0), false),
+    (-700, 55670, 2500, 370, 280, 555, 71, 0, (0, 0, 0), false),
     (-1560, 56180, 2700, 270, 0, 0, 123, 237, (200, 130, 120), false),
     (-1681, 57045, 2851, 186, 0, 0, 101, 242, (0, 0, 0), false),
     (-2219, 57531, 3001, 223, 0, 0, 157, 268, (0, 0, 0), false),
@@ -1906,6 +1910,9 @@ pub fn course() -> &'static Course {
             .min_by_key(|&i| dist(stands[i].at, CAP.0))
             .expect("the foot has a shore");
         stands[near].top = CAP.1;
+        for &(i, x, z, r) in &MOVED {
+            (stands[i].at, stands[i].form) = ((x, z), Form::Disc { r });
+        }
         let (line, exit) = main_line(&mut stands);
         let branches = branches(&mut stands, &line)
             .unwrap_or_else(|e| panic!("the branches off the line: {e}"));
