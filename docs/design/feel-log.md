@@ -11328,6 +11328,10 @@ forward (`tests/every_edge.rs`; 1964 rims, 1948 without the pillar's top, which
 the lookout stands on). Before: 1128 caught, 974 climbed. After: 1642 caught and
 1634 climbed for the Champion and the Novice; 306 land on a stone beside it; 8 have a boulder standing on
 them; none falls past. 134 hang out from the rock and 1 against it.
+The owner's replay (build 945483d) has seven plain failures: three by the rounding,
+four held 22 to 42 cm off by a boulder's flare. Played on from the owner's own place, speed and
+presses, all seven hold. Three more, falling with the top 2.6 to 2.9 m over the feet or
+pressing away, still do not.
 
 **Elsewhere** every edge in the game is this rule's. One footing of the Shelf's
 mountain is 1.2 m taller, or an Elementalist on her raised stone would have

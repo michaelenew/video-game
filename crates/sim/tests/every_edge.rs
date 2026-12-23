@@ -192,3 +192,38 @@ fn every_edge_of_the_climb_is_a_hold() {
         bad[..bad.len().min(20)].join("\n")
     );
 }
+
+/// **The owner's own seven grabs that failed** (their replay of 2026-12-23):
+/// where they were, how fast, and what they pressed. Three were refused for
+/// being a hair inside the rim, four because the boulder held them 22 to 42 cm
+/// off it (Underfall's table, `docs/world/ledges21/replay_945483d.tsv`).
+#[test]
+fn the_owners_failed_grabs_hold() {
+    let base = climb(Class::Champion, false);
+    let raw = |v: &str| Fx::from_raw(v.parse().expect("a number"));
+    let mut held = Vec::new();
+    let mut w = base.clone();
+    for line in include_str!("data/owner_ledges.txt").lines() {
+        let v: Vec<&str> = line.split(' ').collect();
+        match v[0] {
+            "#" => {}
+            "at" => {
+                w = base.clone();
+                let p = &mut w.players[0];
+                p.pos = V3::new(raw(v[2]), raw(v[3]), raw(v[4])).sub(base.map_origin());
+                p.vel = V3::new(raw(v[5]), raw(v[6]), raw(v[7]));
+                p.grounded = false;
+                p.fall_over = p.pos.y;
+                held.push((v[1], false));
+            }
+            _ => {
+                let n = |k: usize| v[k].parse::<i32>().expect("a press");
+                let press = Input::looking_at(n(0) as u16, n(1) as u16, n(2) as i16);
+                w.advance([press, Input::default()]);
+                held.last_mut().expect("a start").1 |= w.players[0].ledge.is_some();
+            }
+        }
+    }
+    assert_eq!(held.len(), 7);
+    assert!(held.iter().all(|h| h.1), "{held:?}");
+}
