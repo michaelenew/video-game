@@ -288,7 +288,7 @@ const TILE: f32 = 64.0;
 
 /// **The ground of the lid's top**, and its broken lip round the holes, into
 /// `kit`, `o` the mesh's own origin.
-pub(super) fn ground(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
+pub(super) fn ground(kit: &mut Kit, lip: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
     let half = sim::underfall::layout::SHELF_HALF as f32;
     let (z_lo, z_hi) = (top.z[0], top.z[top.z.len() - 1]);
     let y = TOP - o.y;
@@ -316,6 +316,8 @@ pub(super) fn ground(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
         tz += TILE;
     }
     // ---- The lip: rock going down from the very edge, cut back ------------
+    // Into `lip`, which is drawn from below too: it closes the top of the
+    // throat.
     for (a, b, n) in top.edges() {
         let row = |q: [f32; 2], j: usize| {
             let h = |salt: u32| vnoise(11, q[0] / 2.3 + q[1] / 3.1, j as f32 * 7.3, salt);
@@ -334,12 +336,30 @@ pub(super) fn ground(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
             } else {
                 look::summit::rock(p, 0.05 + 0.35 * k)
             };
-            kit.poly(
+            lip.poly(
                 &[row(a, j), row(b, j), row(b, j + 1), row(a, j + 1)],
                 out,
                 rgb,
             );
         }
+    }
+}
+
+/// **The ground's underside by the holes**, dark, into the lid's own body:
+/// the throat's slabs have slits between them, and with the ground not drawn
+/// from below the sky showed through.
+pub(super) fn backing(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
+    let y = TOP - o.y - 0.15;
+    let dark = look::summit::rock(p, 0.0).map(|v| v * 0.45);
+    for (x, z) in [
+        ([-90.0f32, 80.0f32], [470.0f32, 620.0f32]),
+        ([-120.0, 50.0], [40.0, 130.0]),
+    ] {
+        top.rects(x, z, 16.0, |x, z| {
+            let q = [(x[0], z[0]), (x[1], z[0]), (x[1], z[1]), (x[0], z[1])]
+                .map(|(x, z)| Vec3::new(x - o.x, y, z - o.z));
+            kit.poly(&q, -Vec3::Y, dark);
+        });
     }
 }
 
@@ -1082,7 +1102,7 @@ mod tests {
         let top = Top::new();
         let mut kit = Kit::new();
         let o = Vec3::new(0.0, 162.5, 1500.0);
-        ground(&mut kit, &top, o, &p);
+        ground(&mut kit, &mut Kit::new(), &top, o, &p);
         let mesh = kit.build();
         let boxes = plan();
         let solid = |x: f32, z: f32| {
@@ -1140,8 +1160,8 @@ mod tests {
             super::super::build_all(super::super::Form::Lid, size, 7, Material::Rock, &p, true)
                 .expect("the lid");
         for v in positions(&above.expect("a top")) {
-            // The broken lip goes six metres down from the edge.
-            assert!(v.y > size.y * 0.5 - 6.5, "{v} is under the top");
+            // A pine's lowest boughs droop a little under its foot.
+            assert!(v.y > size.y * 0.5 - 1.5, "{v} is under the top");
         }
         let mut app = App::new();
         app.add_systems(Update, show_the_top);

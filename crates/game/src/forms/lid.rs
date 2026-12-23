@@ -656,6 +656,7 @@ pub(super) fn lid(
             ]
         });
     }
-    summit::ground(above, &ground, o, p);
+    summit::ground(above, kit, &ground, o, p);
     summit::scatter(above, &ground, o, p);
+    summit::backing(kit, &ground, o, p);
 }
