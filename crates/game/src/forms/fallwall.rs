@@ -129,24 +129,27 @@ fn rock(p: &Palette, y: f32, tone: f32, stain: f32) -> ([f32; 3], f32) {
 }
 
 /// One triangle of the rock: lit by how far it faces up, as a throat is, so
-/// the beds' steps show.
-fn face(kit: &mut Kit, pts: [Vec3; 3], out: Vec3, c: [([f32; 3], f32); 3]) {
+/// the beds' steps show. **Wound by the order of its corners** (`turn`, 1 or
+/// -1, the same for a whole strip), never toward a guessed direction: a
+/// twisted tread guessed wrong is a hole in the wall.
+fn face(kit: &mut Kit, pts: [Vec3; 3], turn: f32, c: [([f32; 3], f32); 3]) {
     let raw = (pts[1] - pts[0]).cross(pts[2] - pts[0]);
-    let n = raw.normalize_or(out) * raw.dot(out).signum();
+    let n = raw.normalize_or(Vec3::Y) * turn;
     let sky = (look::cave::THROAT_SKY[0] + look::cave::THROAT_SKY[1] * n.y)
         .clamp(look::cave::THROAT_SKY[2], look::cave::THROAT_SKY[3]);
-    let lit = (n + out * look::cave::THROAT_FACET).normalize_or(out);
+    let flat = Vec3::new(n.x, 0.0, n.z).normalize_or_zero();
+    let lit = (n + flat * look::cave::THROAT_FACET).normalize_or(n);
     kit.glow_tri(
         pts,
-        out,
+        n,
         lit,
         c.map(|(rgb, gain)| (rgb, 1.0 + (gain - 1.0) * sky)),
     );
 }
 
-fn quad(kit: &mut Kit, q: [Vec3; 4], out: Vec3, c: [([f32; 3], f32); 4]) {
-    face(kit, [q[0], q[1], q[2]], out, [c[0], c[1], c[2]]);
-    face(kit, [q[0], q[2], q[3]], out, [c[0], c[2], c[3]]);
+fn quad(kit: &mut Kit, q: [Vec3; 4], turn: f32, c: [([f32; 3], f32); 4]) {
+    face(kit, [q[0], q[1], q[2]], turn, [c[0], c[1], c[2]]);
+    face(kit, [q[0], q[2], q[3]], turn, [c[0], c[2], c[3]]);
 }
 
 /// The tone and the stain of the rock at a point, patches metres across.
@@ -182,7 +185,8 @@ pub(super) fn lip(kit: &mut Kit, p: &Palette, a: P2, b: P2, n: P2, o: Vec3) -> b
         [at(0.0, 0.0), at(0.4 + 0.3 * wob, 1.6 + 0.9 * wob), foot]
     };
     let (ca, cb) = (column(a), column(b));
-    let out = Vec3::new(n[0], 0.3, n[1]);
+    // Along the stretch and down, against the way out of the solid.
+    let turn = ((b[1] - a[1]) * n[0] - (b[0] - a[0]) * n[1]).signum();
     let (tone, stain) = mottle(mid[0], TOP, mid[1]);
     // The top row is the summit's own rock, as the ground beside it is; the
     // one under it goes over to the wall's.
@@ -195,7 +199,7 @@ pub(super) fn lip(kit: &mut Kit, p: &Palette, a: P2, b: P2, n: P2, o: Vec3) -> b
             let under = |v: Vec3| rock(p, v.y + o.y, tone * 0.7, stain);
             [(top, 1.0), (top, 1.0), under(q[2]), under(q[3])]
         };
-        quad(kit, q, out, c);
+        quad(kit, q, turn, c);
     }
     true
 }
@@ -247,14 +251,14 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
         let (tone, stain) = mottle(c[i][0], y, c[i][1]);
         rock(p, y, tone * shade, stain)
     };
+    // Along the curve and down faces the hole or the rock, as the curve goes
+    // round.
+    let turn = {
+        let a = [c[1][0] - c[0][0], c[1][1] - c[0][1]];
+        -(a[1] * normals[0][0] - a[0] * normals[0][1]).signum()
+    };
     for i in 0..n {
         let k = (i + 1) % n;
-        let out = Vec3::new(
-            -(normals[i][0] + normals[k][0]),
-            0.0,
-            -(normals[i][1] + normals[k][1]),
-        )
-        .normalize_or(Vec3::X);
         // The top edge is on the curve, under the lip.
         let mut last = [(0.0, heights[i][0]), (0.0, heights[k][0])];
         for j in 0..BEDS.len() {
@@ -267,15 +271,10 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
                 at(k, db, yb[j]),
                 at(i, da, ya[j]),
             ];
-            let up = if da + db < last[0].0 + last[1].0 {
-                Vec3::Y
-            } else {
-                Vec3::NEG_Y
-            };
             quad(
                 kit,
                 tread,
-                up + out * 0.3,
+                turn,
                 [
                     col(i, ya[j], 1.0),
                     col(k, yb[j], 1.0),
@@ -298,7 +297,7 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
             quad(
                 kit,
                 q,
-                out,
+                turn,
                 [
                     col(i, ya[j], shade),
                     col(k, yb[j], shade),
@@ -332,7 +331,8 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
             at(i, COLLAR, UNDER - 0.06),
         ];
         for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
-            kit.glow_tri(t, Vec3::NEG_Y, Vec3::Y, t.map(under));
+            let raw = (t[1] - t[0]).cross(t[2] - t[0]);
+            kit.glow_tri(t, raw * turn, Vec3::Y, t.map(under));
         }
     }
 }
