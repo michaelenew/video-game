@@ -1425,6 +1425,8 @@ fn every_form_at_its_extremes_fits_its_caps() {
         .chain(EXAMPLES.iter().map(|(n, g)| (*n, **g)))
         .collect();
     let mut checked = 0;
+    // Many of these repair to the same creature, which is built once.
+    let mut built: HashMap<Genome, build::Budget> = HashMap::new();
     for (name, base) in &bases {
         for trunk in [0u8, 7, 8, MAX_TRUNK as u8] {
             // The medium and the burrowing change no count but the moves,
@@ -1454,7 +1456,7 @@ fn every_form_at_its_extremes_fits_its_caps() {
                                     }
                                 }
                                 plan::repair(&mut g);
-                                let b = build::budget(&g);
+                                let b = counted_once(&mut built, &g);
                                 assert!(
                                     !b.overflow,
                                     "{name} {:?} size {size:?} tip {tip:?}: {b:?}",
@@ -1469,6 +1471,26 @@ fn every_form_at_its_extremes_fits_its_caps() {
         }
     }
     assert!(checked > 1000, "only {checked} bodies");
+}
+
+/// What a body builds to, against the caps: every one asked whether it fits,
+/// and one in eight built whole, every move settled into its motion, which must
+/// say the same. (Each was built whole until 2026-12-23: 58 processor-seconds
+/// of motions nobody looked at.)
+fn counted_once(built: &mut HashMap<Genome, build::Budget>, g: &Genome) -> build::Budget {
+    let n = built.len();
+    *built.entry(*g).or_insert_with(|| {
+        let quick = build::fits(g);
+        if n % 8 == 0 {
+            let whole = build::budget(g);
+            assert_eq!(
+                (whole.bones, whole.parts, whole.legs, whole.overflow),
+                (quick.bones, quick.parts, quick.legs, quick.overflow),
+            );
+            assert!(whole.moves <= quick.moves);
+        }
+        quick
+    })
 }
 
 /// The forms are genes like any other: a child has them from either
@@ -3129,7 +3151,7 @@ fn every_organ_at_its_extremes_fits_its_caps() {
                                 ..Organ::NONE
                             };
                             plan::repair(&mut g);
-                            let b = build::budget(&g);
+                            let b = counted_once(&mut counted, &g);
                             assert!(
                                 !b.overflow,
                                 "{name} trunk {trunk} size {size:?} {:?}: {b:?}",
@@ -3137,8 +3159,7 @@ fn every_organ_at_its_extremes_fits_its_caps() {
                             );
                             let mut bare = g;
                             bare.organ = Organ::NONE;
-                            let plain =
-                                *counted.entry(bare).or_insert_with(|| build::budget(&bare));
+                            let plain = counted_once(&mut counted, &bare);
                             assert!(
                                 b.bones == plain.bones && b.legs == plain.legs,
                                 "{name} trunk {trunk} size {size:?} {:?}: {b:?} {plain:?}",

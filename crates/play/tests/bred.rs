@@ -77,7 +77,7 @@ fn an_awake_bred_creature_is_named_by_its_body() {
         .unwrap_or_else(|| panic!("no line for the awake creature: {obs}"));
     assert!(line.contains(" about "), "sized by its body: {line}");
     assert!(
-        line.contains("legged") || line.contains("legless"),
+        line.contains("legged") || line.contains("legless") || line.contains("a swarm"),
         "named by its legs: {line}"
     );
     assert!(line.contains(" hp"), "its health is told: {line}");

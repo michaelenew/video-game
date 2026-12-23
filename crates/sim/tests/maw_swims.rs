@@ -332,3 +332,79 @@ fn a_pounce_lands_on_the_ground_under_its_mark() {
         "{pounces} pounces, {uphill} high up"
     );
 }
+
+/// **A swimmer gets the long warning from a hunter in the shallows too**: its
+/// pounce is wound up for the water its fighter is in, not only the water it
+/// is in itself; at somebody ashore it is the short one.
+#[test]
+fn a_pounce_at_a_swimmer_is_warned_of_as_long_from_the_shallows() {
+    use sim::species::brackenmaw::{self, Knob, POUNCE};
+    let tell = brackenmaw::SPECIES.own_raw(Knob::PounceTell as usize) as u16;
+    assert!(tell > 0);
+    // The pounce's own windup is 30 frames.
+    let short = 30;
+    let (mut wading, mut ashore) = (0, 0);
+    // In the lake with it in the shallows, and both ashore.
+    for swims in [true, false] {
+        let mut w = World::arrive(
+            [Class::Champion; 2],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        let ground = w.terrain();
+        let on = |(x, z): (i32, i32)| {
+            let (x, z) = (Fx::from_int(x), Fx::from_int(z));
+            V3::new(x, ground.relief_at(x, z), z)
+        };
+        let deep = |at: V3| ground.water_depth_at(at.x, at.z).unwrap_or(Fx::ZERO);
+        // She swims with it wading eight metres off: found, not named.
+        let shore = (-300..300)
+            .step_by(4)
+            .flat_map(|x| (264..460).map(move |z| (x, z)))
+            .find(|&(x, z)| {
+                deep(on((x, z))) >= sim::tuning::water_swim_from().add(Fx::ratio(1, 4))
+                    && deep(on((x, z - 8))) < Fx::ratio(3, 2)
+            })
+            .expect("a shore");
+        let (she, it) = if swims {
+            (on(shore), on((shore.0, shore.1 - 8)))
+        } else {
+            (on((0, 262)), on((0, 254)))
+        };
+        w.players[1].health = 0;
+        for _ in 0..12 {
+            let m = w.monsters[0].as_mut().expect("the maw");
+            m.pos = it;
+            m.health -= 1;
+            // Free, so that a windup found below is on its first frame.
+            m.doing = sim::monster::Doing::Prowl;
+            for _ in 0..240 {
+                w.players[0].health = 1000;
+                w.players[0].pos = V3::new(she.x, she.y.add(deep(she)), she.z);
+                w.players[0].vel = V3::ZERO;
+                w.advance([Input::default(); 2]);
+                let m = w.monsters[0].expect("alive");
+                let sim::monster::Doing::Startup {
+                    kind: POUNCE, left, ..
+                } = m.doing
+                else {
+                    continue;
+                };
+                if m.floating(&ground) {
+                    break;
+                }
+                if swims {
+                    wading += 1;
+                    assert!(left + 1 >= short + tell, "{left} frames at a swimmer");
+                } else {
+                    ashore += 1;
+                    assert!(left <= short, "{left} frames at somebody ashore");
+                }
+                break;
+            }
+        }
+    }
+    assert!(wading > 0 && ashore > 0, "{wading} wading, {ashore} ashore");
+}

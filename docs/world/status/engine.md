@@ -128,3 +128,16 @@ Two faults mended: a creature's aim point stopped at 327 m from the map's middle
 
 ### Now (2026-12-23, 12:40): two holds nobody could get out of; the play tests
 Offered at f068952b, gate PASS 630 s. A stone gives way where it and the rock hold a body between them (`stones::resolve_against`, `tests/stone_corners.rs`). A hold whose edge ends is climbed by leaning in, in the world only (`LedgeEndLean`, `tests/hang_ends.rs`). A bot's rehearsal leaves out creatures over 60 m off: the play tests 604 to 414 processor-seconds. `sim breed` left as it is. Open: two pockets on the Lip a body cannot walk out of, (-37.7, 36.0, 34.3) and (-15.2, 18.0, 54.5), Underfall's; whether they can be jumped out of was not tried.
+
+### 2026-12-23, afternoon -- offered
+Nine blind walks (`docs/world/playtests/2026-12-23_creatures/README.md`) and what they turned up: the Brackenmaw
+turns on a blow unless beaten; the long pounce warning goes by the fighter's water too; the camera stays out of the
+Underfall's rock (`Atlas::cut_away` split from `hidden`); a cavern's lid is no roof over a ledge hold
+(`Terrain::roofed`); play turns before it clicks. A swimmer's shot splashes where it leaves the hand
+(`World::splashes`; Look need change nothing). `sim breed` 58 -> 25 processor-seconds.
+Not done: the Brackenmaw's win rates were not run again after the turn-on-a-blow change.
+
+### 2026-12-23, later -- offered
+The hunts table run again (the same to the hunt: the arena alone never sends it home), the rig's `get away` and
+`do attack`, fighters posed in the testers' picture, three more blind walks (the second round, same README).
+Open: the shore's difficulty is measured by nothing (the scripted hunter loses all there, old build and new).

@@ -553,6 +553,34 @@ fn hurt_and_with_nobody_near_it_goes_home_unhurt_it_does_not() {
     }
 }
 
+/// **One that only gave a chase up has its fight left**: struck on the way
+/// home at nine tenths of its health, it turns on whoever is there and swings;
+/// beaten down to its break-off, or struck by nobody near, it goes on limping.
+/// A tester caught one at 91% and killed it from there in fifty blows with no
+/// answer (2026-12-23).
+#[test]
+fn struck_on_its_way_home_with_its_fight_left_it_turns() {
+    // (health %, how far the fighter is) -> does it turn?
+    for (percent, near, turns) in [(90, 4, true), (30, 4, false), (90, 90, false)] {
+        let mut w = awake_at(90, 8);
+        let m = w.monsters[0].as_mut().unwrap();
+        m.health = m.sp().health() * percent / 100;
+        brackenmaw::go_home(m);
+        let h = hunter(&w).pos;
+        let spot = put_on_the_ground(&mut w, met(h.x) as i32 - near, met(h.z) as i32);
+        w.players[0].pos = spot;
+        w.advance(idle());
+        assert!(brackenmaw::going_home(&hunter(&w)), "near alone turned it");
+        w.monsters[0].as_mut().unwrap().health -= 100;
+        let mut swung = false;
+        for _ in 0..300 {
+            w.advance(idle());
+            swung |= matches!(hunter(&w).doing, sim::monster::Doing::Startup { .. });
+        }
+        assert_eq!(swung, turns, "at {percent}% with a fighter {near} m off");
+    }
+}
+
 /// **A dead hunter leaves no thread**: killed on its way home, with marks on
 /// the ground, the ring is cleared on the next frame.
 #[test]

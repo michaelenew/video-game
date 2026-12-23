@@ -632,38 +632,75 @@ fn bodies(
     shimmer: &mut Vec<[V; 4]>,
 ) {
     // Fighters.
-    let (radius, height) = (f(sim::tuning::body_radius()), f(sim::tuning::body_height()));
+    let height = f(sim::tuning::body_height());
+    let posed = view::interpolate(world, world, 1.0);
     for (i, p) in world.players.iter().enumerate() {
-        if !world.is_present(i) || (i == seat && hidden > 0.2) {
+        // Her own body is left out only when the camera is in it. The game
+        // dims it a little under the crosshair and she still sees it; at a
+        // fifth hidden it was dropped, which is every level look, and tester
+        // after tester did not know which figure they were.
+        if !world.is_present(i) || (i == seat && hidden > 0.6) {
             continue;
         }
         let base = v3(p.pos);
+        cv.cur = if i == seat {
+            crate::words::SELF
+        } else {
+            crate::words::BODY
+        };
         let mut c = SEATS[i % SEATS.len()];
         if p.health <= 0 {
             c = [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4];
         }
-        prism(cv, base, height, radius, radius, 0.0, 8, c);
+        // **The body in the pose the game puts it in**, a box a bone
+        // (`view::play`, the same answer the game skins its models with): a
+        // swing, a dodge, a swim and a fall look like themselves, and a person
+        // looks like one. A column until 2026-12-23, which one walker after
+        // another could not tell for themselves.
+        let input = view::play::PoseInput::of(&posed.players[i], p.class, &posed);
+        let bones = view::skeleton::skeleton_for(p.class);
+        let skin = view::skeleton::solve(&bones, &view::play::pose_for(input));
+        let facing = [f(p.facing.x), f(p.facing.z)];
+        let turn = view::body_turn(facing);
+        for j in view::skeleton::JOINTS {
+            let (at, rot) = skin.box_of(&bones, j);
+            let half = bones.bone(j).half;
+            let axis = |k: usize| {
+                let mut e = [0.0; 3];
+                e[k] = half[k];
+                turn.rotate(rot.rotate(e))
+            };
+            // The head and the hands bare, the legs darker than the coat.
+            let name = j.name().to_lowercase();
+            let tone = if name.contains("head") || name.contains("hand") {
+                [c[0] * 0.3 + 0.62, c[1] * 0.3 + 0.5, c[2] * 0.3 + 0.4]
+            } else if ["leg", "foot", "thigh", "shin", "toe", "calf"]
+                .iter()
+                .any(|w| name.contains(w))
+            {
+                [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6]
+            } else {
+                c
+            };
+            obox(
+                cv,
+                view::into_world(at, base, facing),
+                axis(0),
+                axis(1),
+                axis(2),
+                tone,
+            );
+        }
         if i != seat {
             mark(cv, base, height, c);
         }
-        // A nose on the chest toward the facing, so a back reads as a back.
-        let fa = v3(p.facing);
-        let fa = unit([fa[0], 0.0, fa[2]]);
-        let mid = [base[0], base[1] + height * 0.7, base[2]];
-        let side = [-fa[2], 0.0, fa[0]];
-        obox(
-            cv,
-            add(mid, scale(fa, radius * 0.9)),
-            scale(fa, radius * 0.45),
-            [0.0, height * 0.12, 0.0],
-            scale(side, radius * 0.35),
-            [c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.5],
-        );
         if overlay && i != seat {
             let head = [base[0], base[1] + height + 0.35, base[2]];
             labels.push(label(cv, format!("P{} {}", i + 1, p.class.name()), head));
         }
     }
+
+    cv.cur = crate::words::BODY;
 
     // Creatures: every part's box, at the rig's pose.
     for (slot, m) in world.monsters.iter().enumerate() {
@@ -842,7 +879,7 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
         name: "",
     };
     let mut boxes = [blank; sim::beast::MAX_PARTS];
-    let mut members = [V3::ZERO; 64];
+    let mut members = [V3::ZERO; 256];
     for l in world.bred.live.iter().filter(|l| l.here()) {
         let mut col = species_colour(&format!("bred {}", l.kind), style);
         if !l.alive() {

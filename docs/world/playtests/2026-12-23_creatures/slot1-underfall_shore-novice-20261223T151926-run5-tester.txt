@@ -1,0 +1,73 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started as a Novice with bare hands, 1000 hp. A brackenmaw was 23 m ahead, lakestilts far off, a huge cave all round.
+   frame 22: Looked all round. Walls ran up out of view and there was a roof overhead.
+   frame 52: Turned about and saw a waterfall column with things floating beside it.
+   frame 182: The brackenmaw wound up a pounce from behind me. I dodged twice and took nothing.
+   frame 298: Swung bare hands at it and no damage was reported.
+   frame 690-1982: Ran about looking for the wreck the help text mentions. The brackenmaw followed me.
+   frame 4581: First hit, its snap, -78 (hp 922).
+   frame 5563: Saw a "wreck the caravan's wagon" line for the first time and headed for it.
+   frame 9163-13009: The walk took me up into rock ledges. One "stuck" among blocks.
+   frame 13975: An event line said the brackenmaw limped away to its den.
+   frame 14178: Reached the wreck on a high ledge.
+   frame 14337: Took the boiled jerkin and the guard's spear.
+   frame 14628: Looked out from the ledge and saw the waterfall far off.
+   frame 20028-22770: Tried to get to the waterfall, lost the way, went to the lakestilt herd instead.
+   frame 24698: Speared a young lakestilt and killed it.
+   frame 24833: Two kicks from the herd (-60 each, hp 802). I backed off.
+   frame 25573: Watched the herd settle and graze again, with the dead young behind.
+   frame 30369: Climbed the crag, 83 m in 27 steps. Saw a hole in the roof.
+   frame 30443: From the crag, saw stones spiralling round the waterfall up to the ceiling.
+   frame 31602: Came down and took a hard landing (-63).
+   frame 34490-35840: Swam toward the column. Looked up and saw blue sky through the hole.
+   frame 40054: Climbing the floating stones, at height 116.
+   frame 42419: Came out on top, under open sky: a tall rock tower, mountains, trees.
+   frame 43770: Reached the "broken rock by the way out", which offered a first class. I took Elementalist.
+   frame 43831-43951: Fell back down the shaft onto a floating stone (-183, hp 556).
+   frame 43997-44111: Tried fire pillar, bolt and air ball.
+   frame 44693: Climbed back out.
+   frame 47696-49090: Went to a mountain with stone slabs spiralling up it. Could not get onto the first ones. Tried jumping and cataclysm, and saw my fire pillar against it.
+   frame 49130-53281: Looked round the plain and walked back to the shaft.
+   frame 53777: Looked down the hole at the stones, red platforms and water below.
+   frame 53885-53959: Sent an air ball over the drop, looked up at two thin spires, threw a bolt at the sky.
+   frame 53959: Stopped.
+
+2. The moments
+   Arrival: I expected a safe first minute with a wreck to loot behind me (the help said so). Instead there was a brackenmaw close by and no wreck in the list (frame 0 to 4581). The help's Novice note names a different start, so the wreck may not have been promised for this one.
+   First sight: I did not expect much behind me. There was a column of water from a hole in a roof, with a chain of specks beside it (frame 52). It became where I went later.
+   First fight: With bare hands I expected to die quickly to 6999 hp. The amber circles kept missing me and nothing hurt until frame 4581 (-78). I ran rather than fought. The first blows I landed were on a young lakestilt (frame 24698), 60 damage, and it died. I backed away after that.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 298-4472: I could not find the wreck. I turned round, walked back and hit "not_walkable ... deep water" (before frame 1491). The wreck only showed up at frame 5563, when I was near the far wall.
+   frame 9163-13009: Trying to reach the wreck, I ended among ledges and got "stuck". The climb verb got me there at 14178.
+   frame 20906, 33229, 33860: The walk bot gave up on the way to the waterfall ("no nearer for 10s"). I swam by hand instead.
+   frame 43951: I did not realise I was stepping off into the shaft after taking the class.
+   frame 45893-45997: The plain on top is bare. Several looks showed only flat grey and sky.
+   frame 47696-49090: The mountain's slabs started higher than I could jump. I tried the climb verb, holding jump, going round, crouch plus e and crouch plus mmb, and never got on.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 53959: Standing by the broken rock at the top of the shaft, Elementalist, hp 556, looking at the sky. Something else: I decided to stop, past 10 minutes and about 110 commands.
+   I still wanted to get up the mountain, reach the tall rock tower with the red thing on it, and find where the brackenmaw's den is. The mountain was stopped by my not finding a way onto the steps. The other two were my own decision to stop.
+
+4. I wish I could ...
+   - point at a thing I see in the picture and ask how far it is and where it is (trying to walk to the slab and the tower, frames 47756 and 49210).
+   - tell where "the wreck behind you" is from the start (frames 298-4472).
+   - be warned that I am about to walk off the edge (the fall after frame 43831).
+   - be told why a climb has no first step, and what would get me up (frame 47696).
+   - see my own stone "structures" when I try to raise them. The count stayed 0 and I never learned how to make one (frames 43831-49090).
+   - find salves. The counter said 0/2 the whole time (frames 22-42503).
+
+5. It would be cool if ...
+   - the lakestilts reacted to the dead young afterwards (frame 25573, they just grazed).
+   - the top of the world had something close by to draw me on; after the climb, the plain felt empty (frame 45893).
+   - I could see the brackenmaw's den, after being told it limped there (frame 13975). I never saw what hurt it.
+
+6. Would I go on? Why, or why not?
+   Yes. Coming out of the hole into open sky (frame 42419) was the best part, and it came from a climb I chose because I saw the stones from the crag (frame 30443). I would go on to try the class on something and to get up the mountain (frame 48862). The long walks where the bot gave up, and the flat plain, would make me less keen.
+
+7. Answers at pauses
+   The game asked no questions at a pause.
+
