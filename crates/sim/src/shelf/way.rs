@@ -20,21 +20,22 @@ pub const FIRST_LEG: [(i32, i32); 3] = [(-3820, 57220), (-4900, 57150), (-6200, 
 pub const TO_PEG: [(i32, i32); 5] = [
     (-6200, 57350),
     (-7300, 58500),
-    (-9500, 58850),
-    (-10900, 60050),
-    (-11120, 60230),
+    (-8900, 59700),
+    (-9600, 60950),
+    (-10100, 61200),
 ];
 /// The branch straight on to the mountain's stair, through the gap in the
 /// ridge: the same line the stair is seen along from the climb-out
 /// (`super::tumble`).
-pub const TO_MOUNTAIN: [(i32, i32); 7] = [
+pub const TO_MOUNTAIN: [(i32, i32); 8] = [
     (-6200, 57350),
     (-9500, 57150),
     (-13600, 57400),
     (-18500, 57900),
     (-23500, 57850),
     (-29000, 58400),
-    (-33250, 58480),
+    (-32200, 58800),
+    (-33250, 59050),
 ];
 
 /// From one patch to the next along the way, and how far a patch wanders off

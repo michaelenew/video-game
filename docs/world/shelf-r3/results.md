@@ -132,3 +132,109 @@ rounds before this one included). Longest today 213 s. No `BUILD ALERT` line.
 
 The commit's co-author line names the model that did the work (Sonnet 5.6, as
 the session states it), not the one the brief named.
+
+## Second pass
+
+After three blind walks (`../playtests/2026-12-23_shelf/`). All three followed
+the way; then they stuck. Checked in the logs: the hung slabs rose 5 m, over a
+held jump (4 m) and inside a hand's catch (6.2 m), so a jump worked one time
+in several; and the first treads stood 2 m apart on heaps a short jump ran
+into. **Where this differs from the sections above, this is what stands.**
+
+### What changed
+
+| | before | now |
+| --- | --- | --- |
+| mountain, ground to terrace | 5 treads, rises to 2 m, gaps, heaps | 8 solid blocks, 1.36 m each, touching (`peak::FOOT`) |
+| mountain above the terrace | hung slabs 5 m apart | 7 still blocks and a rest shelf, under 1.6 m each, shelf top 23.5 m, 9.6 by 8 m (`peak::HUNG`, `SHELF`) |
+| the break | none | next slab 10.5 m over the shelf (34 m); the swaying slabs from there to the gate are as they were |
+| tower, ground to first ledge | 3 treads | 4 solid blocks, 1.2 m each, running straight at the trunk (`peg::START`) |
+
+A block is broken rock with a dark stone tread on top (`kit::block`): no
+overhang, no heap standing out. The way was rerouted to the foot of each.
+
+**Not as asked:** the brief said three or four hung slabs up to the shelf, at
+3 m or less. There are seven. At 2.1 and 2.5 m a tapped jump failed one step
+for every class (about 30 of 45); at under 1.6 m it passes.
+
+**Solids and drifts:** 700 and 9 (were 696 and 13).
+
+### The clumsy hand
+
+`a_clumsy_hand_climbs_the_first_flights`: from five spots on each footing
+(and the ground before the first), facing up the flight and 15 degrees off
+either way, `w` held, the jump tapped, held a while or held all the way. A
+try counts only if it ends standing on the next footing or higher. **Each step
+must pass 85 in 100.** Worst step:
+
+| | mountain (to the shelf) | tower (to the first ledge) |
+| --- | --- | --- |
+| Champion | 91% | 95% |
+| Shadow Reaver | 97% | 93% |
+| Elementalist | 97% | 93% |
+| Blood mage | 91% | 95% |
+| Dual mage | 95% | 88% |
+| Novice | 91% | 95% |
+
+It is a standing start on a fixed heading; it is not a person, and no walker
+has tried this.
+
+### Nobody gets above the shelf
+
+`nobody_gets_above_the_mountains_rest_shelf`: from five spots, sixteen
+directions, with the jump held, pressed again in the air, a dodge in the air,
+or the left button first and a second jump. Highest: 23.5 m for everyone but
+the Elementalist, **25.3 m on a stone she raised there**; the test allows 4.5 m
+over the shelf for that. The next footing is at 34 m and the rock's next
+terrace at 31.7 m. **Not tried:** her structure-jump chains, several stones,
+or any scripted movement chain.
+
+### The walk-and-jump probe, and `climb`
+
+All six reach the shelf (23.5 m). Tower, straight jumps: 9 to 15.7 m. In
+`play`, `climb mountain` from the mountain's foot took a Champion 23.5 m to
+the shelf in 14 steps; `climb` at the tower went to 10.9 m and stopped for
+higher ground 5.7 m up.
+
+### `climb` at the mountain's foot: the play tool
+
+Minimal case (slot 2, frames 6881-6951): `start shelf champion`, be at
+(-323.3, 542.8), `look +0 35`, `climb mountain`. It climbs 0 steps and says
+"you have seen no ground within 9 m". The nearest tread was then 26 m away,
+and is over 20 m now: in plain sight, but `climb` only searches a few metres
+round the feet (`path.rs`, `RINGS_FAR`) and does not walk to a flight it can
+see. The words are also wrong: the flat ground round the feet was seen. Not
+caused by a shape of ours.
+
+Seen again while checking: at (-248.8, 579.3), on the dry lid, `go` and
+`climb` refuse with "water up to 0.7 m deep round it" until the fighter is
+walked on by hand (`raw w`). For the Rig.
+
+### Pictures
+
+`shots/pass2_*.png` (game), `play/pass2/*.png` (play).
+
+- Mountain foot: one stair from the ground up, and the break above it shows
+  plainly. The blocks are ruler-made and alike; the rock under them is one
+  smooth ochre shape; a heap-like cone is faded in front of the camera.
+- Tower foot: a stair. The same faults; pale green drums of the mat crowd the
+  left edge.
+- Shelf, looking east: the plain, the way, the tower. The shelf is a flat grey
+  slab, and a pale green patch shows at the bottom of the frame where the
+  camera cuts into something (not identified).
+- The way is still pale pink in the game; the Look list above stands. Add the
+  blocks: `kit::block`'s rock and tread want one broken-stone form.
+
+### Tests
+
+The gate that was running on the first pass passed (`gate: PASS in 1078 s at
+c79fe27f`). **This pass has not been gated.**
+
+```
+tests/shelf.rs: 12 passed
+test-all -p sim (shelf, no_traps, knobs, budget, no_floats, underfall*, and
+  nine more): PASS: 291 passed, 0 failed, 12 ignored in 39 programs
+test-all -p play: PASS: 188 passed, 0 failed, 0 ignored in 48 programs
+```
+
+The release `play` binary is built from this source.

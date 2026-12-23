@@ -246,50 +246,37 @@ impl Fill<'_> {
     }
 }
 
-/// **A step of a flight**: a broad tread of dark stone, `(foot, top)` high,
-/// bedded on a heap of broken rock that reaches the ground: a middle lump and
-/// a smaller one slumped to one side of it. A tread that starts at the ground
-/// has no heap.
-pub fn step(
+/// A tread's thickness: the dark stone on top of a block.
+pub const TREAD: i32 = 50;
+
+/// **A block of a flight**: broken rock from `foot` up, and on it a broad tread
+/// of dark stone whose top is `top`. Nothing overhangs and nothing stands out,
+/// so a jump that falls short slides up its face and one that goes long meets
+/// the next. `(half, wide)` are along and across `turn`.
+pub fn block(
     solids: &mut Vec<Solid>,
-    seed: u32,
     at: (i32, i32),
-    height: (i32, i32),
-    size: (i32, i32),
+    (foot, top): (i32, i32),
+    (half, wide): (i32, i32),
     turn: i32,
 ) {
-    let ((x, z), (y0, y1), (half, wide)) = (at, height, size);
-    if y0 > TOP + 40 {
-        let under = y0 + 15;
-        solids.push(lump_from(
-            x,
-            z,
-            TOP - SINK,
-            under,
-            wide * 9 / 10 + (under - TOP) / 12,
-            Material::Rock,
-        ));
-        // The slumped one, toward one end of the tread.
-        let off = if mix(seed, x, z) % 2 == 0 {
-            half / 2
-        } else {
-            -half / 2
-        };
-        let (sx, sz) = polar((x, z), turn + jit(seed, z, x, 40), off);
-        solids.push(lump_from(
-            sx,
-            sz,
-            TOP - SINK,
-            TOP + (under - TOP) * 3 / 5,
-            wide + jit(seed, x, z, 30),
+    if top - TREAD - foot > 0 {
+        solids.push(slab(
+            at.0,
+            at.1,
+            foot,
+            top - TREAD,
+            half - 8,
+            wide - 8,
+            turn,
             Material::Rock,
         ));
     }
     solids.push(slab(
-        x,
-        z,
-        y0.max(TOP - SINK),
-        y1,
+        at.0,
+        at.1,
+        foot.max(top - TREAD),
+        top,
         half,
         wide,
         turn,
