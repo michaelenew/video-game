@@ -1,0 +1,15 @@
+start shelf novice; obs; eye 960x540
+look at -55 576; step 30; go -55 576
+go on
+look at -110 573; step 30; go -110 573
+go on
+look at -200 578; step 30; go -200 578
+go on
+look at -340 565; step 30; eye 960x540
+look at -270 582; step 30; go -270 582
+go on
+look at -332 585; step 30; go -332 585
+go on
+look at -340 565; step 30; eye 960x540
+climb mountain
+climb mountain

@@ -170,6 +170,8 @@ pub fn part() -> Part {
             s += RIM_PITCH;
         }
     }
+    // Grazed away where the worn way goes through.
+    solids.retain(super::way::leaves);
     solids.extend(PLUGS.map(|(x, z, r, h)| lump(x, z, h, r, Material::Grass)));
     Part {
         solids,

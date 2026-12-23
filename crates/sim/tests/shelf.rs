@@ -646,76 +646,212 @@ fn feet() -> Vec<(&'static str, (i32, i32))> {
     use sim::shelf::peg;
     vec![
         ("A1 tumble, east end", (-5000, 55000)),
-        ("A1 tumble, crow rock", (-10400, 58900)),
-        ("A3 stair, plaque", (-32000, 54800)),
+        ("A1 tumble, crow rock", (-9800, 54400)),
+        ("mountain stair, foot", (-33250, 58500)),
         ("S2 mat, middle", (-7200, 60500)),
         ("S3 peg, foot", polar(peg::PEG, 600, peg::R_FOOT + 700)),
-        (
-            "S3 peg, first step",
-            polar(
-                peg::PEG,
-                peg::FIRST_TURN - peg::STEPS[0],
-                peg::STEP_AT + 500,
-            ),
-        ),
+        ("S3 peg, foot of the flight", (-11120, 60250)),
     ]
 }
 
-/// **The peg can be started**: every mover, on real input, jumps from the
-/// ground onto the first step and from the step onto the first ledge.
-#[test]
-fn every_mover_gets_from_the_ground_to_the_pegs_first_ledge() {
-    use sim::shelf::peg;
-    let cm = |v: i32| Fx::ratio(v, 100);
-    let step = peg::first_step();
-    let ledge = peg::ledges()[0].0;
-    let step_top = cm(TOP + peg::STEP_TOP);
-    let ledge_top = cm(TOP + peg::TOPS[0]);
-    // The ground spot: straight out from the trunk past the step.
-    let ground = polar(
-        peg::PEG,
-        peg::FIRST_TURN - peg::STEPS[0],
-        peg::STEP_AT + 900,
+/// Where a climb's next footing is: a point, map centimetres, and its height
+/// over the lid. A footing to be walked to on the flat has its own height.
+type Footing = ((i32, i32), i32);
+
+/// The yaw that looks from the body toward a point of the map.
+fn toward(w: &World, to: (i32, i32)) -> (u16, Fx) {
+    let at = w.players[0].pos.add(w.map_origin());
+    let d = V3::new(
+        Fx::ratio(to.0, 100).sub(at.x),
+        Fx::ZERO,
+        Fx::ratio(to.1, 100).sub(at.z),
     );
-    for class in MOVERS {
-        let up = |from: (i32, i32), y: Fx, to: (i32, i32), top: Fx| -> bool {
-            // Jump pressed at once or after a short run, held for a while or
-            // the whole way.
-            [0u32, 6, 12, 20, 30].iter().any(|&run| {
-                [8u32, 20, 90].iter().any(|&hold| {
-                    let mut w = world(class);
-                    let o = w.map_origin();
-                    let p = &mut w.players[0];
-                    p.pos = V3::new(cm(from.0), y, cm(from.1)).sub(o);
-                    p.vel = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
-                    p.grounded = true;
-                    let d = V3::new(cm(to.0 - from.0), Fx::ZERO, cm(to.1 - from.1));
-                    let yaw = (sim::math::atan2_turns(d.z, d.x).raw() & 0xFFFF) as u16;
-                    for f in 0..150u32 {
-                        let p = w.players[0];
-                        let at = p.pos.add(w.map_origin());
-                        if p.grounded && at.y.sub(top).abs().raw() < SAME_FOOTING.raw() {
+    (
+        (sim::math::atan2_turns(d.z, d.x).raw() & 0xFFFF) as u16,
+        sim::math::wide_flat_len(d),
+    )
+}
+
+fn stands_at(w: &World, top: i32) -> bool {
+    let p = w.players[0];
+    let y = p.pos.add(w.map_origin()).y;
+    p.grounded && y.sub(Fx::ratio(TOP + top, 100)).abs().raw() < SAME_FOOTING.raw()
+}
+
+/// Walk forward to a point of the lid, pressing nothing else.
+fn walks_to(w: &mut World, to: (i32, i32)) -> bool {
+    for _ in 0..3600 {
+        let (yaw, left) = toward(w, to);
+        if left.raw() < Fx::ratio(3, 4).raw() {
+            return true;
+        }
+        w.advance([Input::looking_at(Input::W, yaw, 0), Input::default()]);
+    }
+    false
+}
+
+/// **One jump up onto the next footing**, on real input: forward at it, the
+/// jump pressed at once or after a short run and held for a while or all the
+/// way, the stick let go once over it. The world is left standing there.
+fn hops_to(w: &mut World, (to, top): Footing) -> bool {
+    // Aimed at its middle, and failing that a stride or two out from the
+    // peg's trunk, which a straight jump from ledge to ledge clips.
+    let out = |by: i32| {
+        let p = sim::shelf::peg::PEG;
+        let (dx, dz) = (to.0 - p.0, to.1 - p.1);
+        let d = sim::shelf::kit::dist(to, p).max(1);
+        (to.0 + dx * by / d, to.1 + dz * by / d)
+    };
+    let aims = if sim::shelf::kit::dist(to, sim::shelf::peg::PEG) < 1700 {
+        vec![to, out(150), out(260)]
+    } else {
+        vec![to]
+    };
+    for (to, run) in aims
+        .into_iter()
+        .flat_map(|a| [0u32, 6, 12, 20, 30, 45].map(|r| (a, r)))
+    {
+        for hold in [8u32, 20, 90] {
+            for near in [60, 160] {
+                let mut t = w.clone();
+                for f in 0..200u32 {
+                    // Down and still on it.
+                    if stands_at(&t, top) && toward(&t, to).1.raw() < m(4).raw() {
+                        for _ in 0..20 {
+                            t.advance([Input::default(), Input::default()]);
+                        }
+                        if stands_at(&t, top) {
+                            *w = t;
                             return true;
                         }
-                        let mut keys = Input::W;
-                        if f >= run && f < run + hold {
-                            keys |= Input::SPACE;
-                        }
-                        w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+                        break;
                     }
-                    false
-                })
-            })
-        };
-        assert!(
-            up(ground, cm(TOP), step, step_top),
-            "{class:?}: no jump from the ground to the peg's first step"
-        );
-        assert!(
-            up(step, step_top, ledge, ledge_top),
-            "{class:?}: no jump from the peg's first step to its first ledge"
-        );
+                    let (yaw, left) = toward(&t, to);
+                    let mut keys = 0;
+                    if left.raw() > Fx::ratio(near, 100).raw() {
+                        keys |= Input::W;
+                    }
+                    if f >= run && f < run + hold {
+                        keys |= Input::SPACE;
+                    }
+                    t.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+                }
+            }
+        }
     }
+    false
+}
+
+/// The mountain's stair from the ground, footing by footing: the stones up
+/// the foot course, its terrace, the stone on it and the first hung slabs.
+fn mountain_climb() -> Vec<Footing> {
+    use sim::shelf::peak;
+    let mut up: Vec<Footing> = peak::FOOT[..5]
+        .iter()
+        .map(|&(x, z, top, ..)| ((x, z), top))
+        .collect();
+    let (x, z, top, ..) = peak::FOOT[5];
+    // The terrace: onto it, and along it under the slabs.
+    up.push(((-34080, 55350), 1090));
+    up.push(((-34200, 53650), 1090));
+    up.push(((x, z), top));
+    up.extend(
+        peak::slab_places()
+            .into_iter()
+            .take(3)
+            .map(|(at, y)| (at, y - TOP)),
+    );
+    up
+}
+
+/// The peg's flight and its first ledges.
+fn peg_climb() -> Vec<Footing> {
+    use sim::shelf::peg;
+    let mut up: Vec<Footing> = peg::start().to_vec();
+    up.extend(
+        peg::ledges()
+            .into_iter()
+            .zip(peg::TOPS)
+            .map(|((at, _), top)| (at, top)),
+    );
+    up
+}
+
+/// Who climbs: every mover, and the Novice (the Champion's body, a plain jump
+/// and one dash).
+fn climbers() -> Vec<(String, World)> {
+    let mut out: Vec<(String, World)> = MOVERS
+        .iter()
+        .map(|&c| (format!("{c:?}"), world(c)))
+        .collect();
+    let mut novice = world(Class::Champion);
+    novice.players[0].kit = sim::salvage::Carry::novice();
+    out.push(("Novice".into(), novice));
+    out
+}
+
+/// Stood where `start shelf` stands a fighter: the climb-out.
+fn at_the_exit(mut w: World) -> World {
+    let o = w.map_origin();
+    let p = &mut w.players[0];
+    p.pos = V3::new(m(-24), m(190), m(574)).sub(o);
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = p.pos.y;
+    w
+}
+
+/// **Both climbs can be started**: from the climb-out every mover and the
+/// Novice walk the worn way to each foot, on real input, and jump up the first
+/// three footings -- and on until one will not go, which is printed.
+#[test]
+fn everyone_walks_the_way_and_starts_up_both_climbs() {
+    use sim::shelf::way;
+    let routes = [
+        (
+            "peg",
+            vec![&way::FIRST_LEG[..], &way::TO_PEG[..]],
+            peg_climb(),
+        ),
+        (
+            "mountain",
+            vec![&way::FIRST_LEG[..], &way::TO_MOUNTAIN[..]],
+            mountain_climb(),
+        ),
+    ];
+    let mut bad = Vec::new();
+    for (who, w) in climbers() {
+        for (name, legs, climb) in &routes {
+            let mut w = at_the_exit(w.clone());
+            if let Some(p) = legs
+                .iter()
+                .flat_map(|l| l.iter())
+                .find(|&&p| !walks_to(&mut w, p))
+            {
+                bad.push(format!(
+                    "{who}: the walk to the {name} stops short of {p:?}"
+                ));
+                continue;
+            }
+            let mut got = 0;
+            for &f in climb {
+                if !hops_to(&mut w, f) {
+                    break;
+                }
+                got += 1;
+            }
+            let high = w.players[0].pos.add(w.map_origin()).y.sub(m(190));
+            eprintln!(
+                "{who}: {name}: {got} of {} footings, {:.1} m up",
+                climb.len(),
+                high.to_f32_for_render()
+            );
+            if got < 3 {
+                bad.push(format!("{who}: only {got} footings up the {name}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
 
 /// **Every mover walks from the exit to the foot of every lure and back, and

@@ -1,9 +1,12 @@
 //! **S3 the peg**: the absurd one. A grey stem-stump the width of a house,
-//! 44 m, cut across the top, breaking through the lid 140 m from the climb-out
+//! 44 m, cut across the top, breaking through the lid 100 m from the climb-out
 //! (the Moorings: a stem's cap, standing clear). A spiral of ledges winds up
-//! it from a rock on the ground, its top 3 m up (the visible first step), to
-//! the first ledge at 6 m; each ledge is 1 to 3.7 m above the last, under a
-//! Novice's held jump (`tests/underfall_steps.rs`). Across one 5 m gap a
+//! it from a flight of three dark stones that stand out from the trunk on the
+//! side the climb-out is, at the end of the worn way ([`super::way`]): 1.6,
+//! 3.1 and 4.6 m, then the first ledge at 6 m. The treads are the mountain's
+//! stair's own stone, so both say "a way up" the same way. Each ledge is 1 to
+//! 3.7 m above the last, under a Novice's held jump
+//! (`tests/underfall_steps.rs`). Across one 5 m gap a
 //! hanging root swings (a drift, Earth/root) toward the next ledge. From the
 //! top, both horns of the mountain level, the roof flat to the horizon.
 //!
@@ -39,7 +42,7 @@ pub const CAP_TOP: i32 = 4450;
 pub const TOPS: [i32; 14] = [
     600, 900, 1200, 1570, 1940, 2310, 2680, 3050, 3400, 3700, 3920, 4090, 4220, 4330,
 ];
-pub const FIRST_TURN: i32 = 214;
+pub const FIRST_TURN: i32 = 90;
 pub const STEPS: [i32; 13] = [
     139, 139, 139, 167, 167, 250, 153, 153, 139, 139, 139, 139, 139,
 ];
@@ -49,12 +52,17 @@ pub const OUT: i32 = 90;
 pub const HALF: i32 = 320;
 pub const WIDE: i32 = 200;
 pub const THICK: i32 = 130;
-/// The first step: a rock on the ground, one spiral step before the first
-/// ledge, its height, the radius of its foot, and how far out from the
-/// trunk's middle it stands.
-pub const STEP_TOP: i32 = 300;
-pub const STEP_R: i32 = 280;
-pub const STEP_AT: i32 = 1100;
+/// **The flight from the ground**, lowest first: each stone's bearing from
+/// the trunk (thousandths of a turn), how far out its middle stands, its top
+/// over the lid, half its length and width. Each is a tread of dark stone on a
+/// heap of broken rock.
+pub const START: [(i32, i32, i32, i32, i32); 3] = [
+    (897, 1530, 160, 290, 210),
+    (962, 1320, 310, 260, 190),
+    (8, 1240, 460, 240, 180),
+];
+/// A tread's thickness.
+pub const TREAD: i32 = 90;
 /// The hanging root: which ledge it follows, half its length and width, how far
 /// from each end it stops, and its swing's frames (a 6 s period).
 pub const ROOT_AFTER: usize = 5;
@@ -84,9 +92,10 @@ pub fn ledges() -> Vec<((i32, i32), i32)> {
     out
 }
 
-/// The middle of the first step, on the ground.
-pub fn first_step() -> (i32, i32) {
-    polar(PEG, FIRST_TURN - STEPS[0], STEP_AT)
+/// The middle of each stone of the flight from the ground, and its top over
+/// the lid.
+pub fn start() -> [((i32, i32), i32); 3] {
+    START.map(|(turn, at, top, _, _)| (polar(PEG, turn, at), top))
 }
 
 /// The peg.
@@ -145,9 +154,18 @@ pub fn part() -> Part {
             Material::Rock,
         ));
     }
-    let (x, z) = first_step();
-    part.solids
-        .push(lump(x, z, STEP_TOP, STEP_R, Material::Rock));
+    // The flight from the ground.
+    for (k, &(turn, at, top, half, wide)) in START.iter().enumerate() {
+        let (x, z) = polar(PEG, turn, at);
+        step(
+            &mut part.solids,
+            0xc1 + k as u32,
+            (x, z),
+            (TOP + top - TREAD, TOP + top),
+            (half, wide),
+            turn + 250 + jit(0xc0, k as i32, 0, 24),
+        );
+    }
     // The hanging root across the gap after ledge `ROOT_AFTER`: it swings
     // round the trunk's flank, on the ledges' own radius, from just past one
     // ledge's end toward the next.

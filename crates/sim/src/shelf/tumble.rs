@@ -55,9 +55,25 @@ pub const EDGE_TOP: i32 = 140;
 pub const FULL_AT: i32 = 1500;
 pub const LUMPY: i32 = 50;
 /// The crow rock: middle, radius and top.
-pub const CROW: (i32, i32) = (-11000, 57400);
+pub const CROW: (i32, i32) = (-9800, 55000);
 pub const CROW_R: i32 = 420;
-pub const CROW_TOP: i32 = 1100;
+pub const CROW_TOP: i32 = 1030;
+/// **The gap**: the ridge is broken down to loose rubble along the line from
+/// the climb-out to the mountain's foot, where the way goes through, so the
+/// stair's first stones are seen from where the climb lets a player out. The
+/// sides of the gap, as how far `z` spreads from the climb-out's for every
+/// metre west of it, per mille, and the most that stands in it.
+pub const GAP_FROM: (i32, i32) = (-2400, 57400);
+pub const GAP_SIDES: (i32, i32) = (-145, 62);
+pub const GAP_TOP: i32 = 110;
+
+/// Is a spot in the gap, or within `by` of its sides?
+pub fn in_gap(x: i32, z: i32, by: i32) -> bool {
+    let west = (GAP_FROM.0 - x).max(0);
+    let off = z - GAP_FROM.1;
+    off > west * GAP_SIDES.0 / 1000 - by && off < west * GAP_SIDES.1 / 1000 + by
+}
+
 /// The scatter: grid pitch, how near the ridge it falls, the share of
 /// clusters kept (per mille), radius range, height range.
 pub const SCATTER: i32 = 620;
@@ -69,7 +85,11 @@ pub const ROCK_H: (i32, i32) = (35, 90);
 /// **Rocks set into the notches between two lumps**, where an Elementalist's
 /// own raised stone pinned her against both, and into one slot: middle, radius and height over
 /// the lid, centimetres. Found by `tests/shelf.rs`, which tries every corner.
-pub const PLUGS: [(i32, i32, i32, i32); 6] = [
+pub const PLUGS: [(i32, i32, i32, i32); 9] = [
+    // Two holes beside the crow rock.
+    (-9350, 55250, 150, 260),
+    (-9650, 55550, 150, 240),
+    (-9950, 55550, 150, 210),
     (-12254, 56663, 150, 180),
     (-7222, 57187, 150, 200),
     (-9196, 57820, 150, 225),
@@ -96,7 +116,13 @@ pub fn part() -> Part {
         let spine = NEAR_TOP + (FAR_TOP - NEAR_TOP) * along / 1000;
         let share = e.min(FULL_AT) * 1000 / FULL_AT;
         let h = EDGE_TOP + (spine - EDGE_TOP) * share / 1000;
-        h + (n - 500) * LUMPY / 500
+        let h = h + (n - 500) * LUMPY / 500;
+        if in_gap(x, z, 250) {
+            // Broken low: rubble of uneven heights.
+            (GAP_TOP * n / 1000).max(30)
+        } else {
+            h
+        }
     };
     let mut solids = Fill {
         outline: &outline,
@@ -152,6 +178,9 @@ pub fn part() -> Part {
         }
         z += SCATTER;
     }
+    // The way goes through the gap on bare ground.
+    solids.retain(super::way::leaves);
+    // A plug is wanted only where the rock still stands round it.
     solids.extend(PLUGS.map(|(x, z, r, h)| lump(x, z, h, r, Material::Rock)));
     let pass = [
         crate::underfall::summit::WAY[3],

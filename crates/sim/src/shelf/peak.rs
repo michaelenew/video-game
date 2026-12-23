@@ -5,12 +5,14 @@
 //! (`underfall/summit.rs`, `PEAK`), the same place and size, moved here; the
 //! Underfall lead deletes theirs when this merges.
 //!
-//! **The stair**: pale slabs hung up the tall horn's east face, the lowest
-//! 14 m up a smooth wall (out of reach of a jump and a dash: a promise, not a
-//! gate), going up to the ledge below the summit, where a stone gate (a hoop
-//! with the sky through it) stands. Each slab sways a little (a drift, Air:
-//! the breath that pulls at the stems). At the foot, a plaque of dressed stone
-//! to stand on and look up.
+//! **The stair**: it starts on the ground, on the side the climb-out is. Five
+//! flat dark stones bedded on broken rock ([`FOOT`]) climb the flank of the
+//! tall horn to the terrace its lowest course makes, 10.9 m up; a last one
+//! stands on the terrace under the first of the slabs that hang on up the
+//! east face to the ledge below the summit, where a stone gate (a hoop with
+//! the sky through it) stands. Each hung slab sways a little (a drift, Air:
+//! the breath that pulls at the stems) and rises 5 m: the start is a walk and
+//! a jump, the top is up and out of reach.
 
 use super::{Part, kit::*};
 use crate::arena::{Material, Solid, cm};
@@ -140,6 +142,21 @@ pub const LANDING_WIDE: i32 = 300;
 pub const GATE_HALF: i32 = 300;
 pub const GATE_TALL: i32 = 700;
 
+/// **The stair's stones from the ground up**, lowest first: middle `(x, z)`,
+/// top over the lid, half its length and width, its turn (thousandths). All
+/// but the last climb the flank of the foot course to its own top, 10.9 m
+/// (`PEAK[0]`); the last stands on that terrace under the first hung slab.
+pub const FOOT: [(i32, i32, i32, i32, i32, i32); 6] = [
+    (-33650, 58450, 100, 330, 240, 232),
+    (-34080, 57800, 300, 310, 230, 276),
+    (-33980, 57120, 510, 330, 240, 238),
+    (-33800, 56450, 710, 300, 230, 268),
+    (-33700, 55770, 900, 320, 240, 244),
+    (-34230, 53200, 1250, 230, 140, 262),
+];
+/// A foot stone's thickness.
+pub const FOOT_THICK: i32 = 100;
+
 /// The middle of each slab and its top, in the order up.
 pub fn slab_places() -> Vec<((i32, i32), i32)> {
     let mut out = Vec::new();
@@ -160,7 +177,8 @@ pub fn slab_places() -> Vec<((i32, i32), i32)> {
     out
 }
 
-/// The stair, the plaque at its foot and the gate at its top.
+/// The stair: its stones from the ground, its hung slabs and the gate at its
+/// top.
 pub fn stair() -> Part {
     let mut part = Part::default();
     for (k, &((x, z), top)) in slab_places().iter().enumerate() {
@@ -184,17 +202,18 @@ pub fn stair() -> Part {
             (k as u16) * 37,
         ));
     }
-    // The plaque: a flat, tidy rock at the foot, a step off the lid.
-    part.solids.push(slab(
-        -32400,
-        54800,
-        TOP - SINK,
-        TOP + 45,
-        220,
-        160,
-        20,
-        Material::Stone,
-    ));
+    // The stones from the ground. The last is on the terrace, not the lid:
+    // its heap is under the mountain's own rock.
+    for (k, &(x, z, top, half, wide, turn)) in FOOT.iter().enumerate() {
+        step(
+            &mut part.solids,
+            0xd1 + k as u32,
+            (x, z),
+            (TOP + top - FOOT_THICK, TOP + top),
+            (half, wide),
+            turn,
+        );
+    }
     // The landing below the summit, a step above the last slab, and the gate
     // on it: two jambs and a lintel, seen from the east against the sky.
     let top = TOP + FIRST + SLABS * RISE;

@@ -1,0 +1,8 @@
+start shelf novice; obs; eye 960x540
+look at -55 576; go -55 576
+look at -110 601; eye 960x540; go -108 599
+go -111 602
+look at -116 608; eye 960x540
+look at -126 612; look +0 20; obs; climb -126 612
+go on
+climb -126 612

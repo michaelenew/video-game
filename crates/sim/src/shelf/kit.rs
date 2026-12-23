@@ -246,6 +246,57 @@ impl Fill<'_> {
     }
 }
 
+/// **A step of a flight**: a broad tread of dark stone, `(foot, top)` high,
+/// bedded on a heap of broken rock that reaches the ground: a middle lump and
+/// a smaller one slumped to one side of it. A tread that starts at the ground
+/// has no heap.
+pub fn step(
+    solids: &mut Vec<Solid>,
+    seed: u32,
+    at: (i32, i32),
+    height: (i32, i32),
+    size: (i32, i32),
+    turn: i32,
+) {
+    let ((x, z), (y0, y1), (half, wide)) = (at, height, size);
+    if y0 > TOP + 40 {
+        let under = y0 + 15;
+        solids.push(lump_from(
+            x,
+            z,
+            TOP - SINK,
+            under,
+            wide * 9 / 10 + (under - TOP) / 12,
+            Material::Rock,
+        ));
+        // The slumped one, toward one end of the tread.
+        let off = if mix(seed, x, z) % 2 == 0 {
+            half / 2
+        } else {
+            -half / 2
+        };
+        let (sx, sz) = polar((x, z), turn + jit(seed, z, x, 40), off);
+        solids.push(lump_from(
+            sx,
+            sz,
+            TOP - SINK,
+            TOP + (under - TOP) * 3 / 5,
+            wide + jit(seed, x, z, 30),
+            Material::Rock,
+        ));
+    }
+    solids.push(slab(
+        x,
+        z,
+        y0.max(TOP - SINK),
+        y1,
+        half,
+        wide,
+        turn,
+        Material::Stone,
+    ));
+}
+
 /// The bearing of a step `(dx, dz)`, in thousandths of a turn from +x.
 pub fn heading(dx: i32, dz: i32) -> i32 {
     let t = crate::math::atan2_turns(Fx::from_raw(dz), Fx::from_raw(dx));
