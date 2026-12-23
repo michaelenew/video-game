@@ -568,3 +568,6 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - The two pockets on the Lip are no traps: a body there is in a ledge climb, which a half-second look reads as held (`tests/lip_pockets.rs`; told Engine). No ground changed.
 - The rim, our half, ready: `docs/world/rim17/rim18.patch` (2 cm overlaps; 231 sim tests and 49 forms tests passed on it). Waits for Look's throat.
 - The climb's baseline on today's code: skill 50 to the lookout 8/10, 50 m 0/10, best 45.7 m, deaths 7; skill 75 to 50/95/140 m/top 8/3/2/2, deaths 7.
+- **First step from the apron: two rocks tried and dropped** (`docs/world/first18`, before and after). At a level look the broad flat-topped boulder at the right already reads as the step; the rocks were dark humps in front of it. The old fault was mostly the camera looking up from 6 m off the pillar.
+- The channel's bank at (1.8, 291.7) is walkable at a quarter pace (slope 1.01 of 1.05); left; a walk-out test added (`tests/underfall_channel.rs`).
+- The climb: version 1 (foot stones moved over the lake) took skill-50 deaths 7 -> 0 but fails `underfall_line_falls` and the lake view: next window. Version 3 (sunk stone trimmed): 50 m 0 -> 1 of 10, deaths 7 -> 6. Version 4 (wider foot stones on top) being measured.

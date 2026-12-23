@@ -1,3 +1,5 @@
+**Not in the game: dropped by the lead (2026-12-23) from these pictures.**
+
 # A first step from the apron: two small rocks (round 18)
 
 `course::APRON_ROCKS`: two rocks on the apron's west side, tops 0.7 and 1.15 m
