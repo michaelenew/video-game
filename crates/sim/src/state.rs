@@ -8828,7 +8828,7 @@ fn step_player(
     let wall_normal = r.wall_normal;
     let hit_a_wall = r.wall;
     let pushing = p.vel;
-    let r = stones::resolve_body(field, r.pos, r.vel, r.grounded, was_grounded);
+    let r = stones::resolve_against(field, scene.arena, r, was_grounded);
     p.pos = r.pos;
     p.vel = r.vel;
     p.grounded = r.grounded;
@@ -9258,10 +9258,35 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                     // going round an outside corner.
                     let skin = crate::arena::SKIN;
                     let slack = skin.add(skin).add(t::ledge_reach());
+                    let was = p.ledge.edge;
                     if let Some(next) =
                         ground.ledge_near(probe, depth.sub(skin), depth.add(skin), slack, depth)
                     {
                         p.ledge.edge = next;
+                    }
+                    // **Along, with no further along to go, is up** (a blind
+                    // tester held `w` against the builder's hill for four
+                    // seconds, 48 degrees off square, and hung there): where
+                    // the edge ends or something stops her on it, a stick
+                    // that is not leaning off the wall climbs, as one straight
+                    // in does (a little past square still counts: she has just
+                    // come round a corner on it). In the world, not on a stage fought on alone,
+                    // where an edge's end is a place to hold.
+                    let went = p.ledge.edge.hang(depth).sub(was.hang(depth));
+                    // Less than half a step along: stopped.
+                    let went = went.dot(dir);
+                    let stopped = went.add(went) < t::ledge_shuffle().mul(DT);
+                    let (ax, az) = input.move_axis();
+                    let inward = move_dir(input.aim_turns(), ax, az).dot(p.ledge.edge.normal)
+                        < t::ledge_end_lean();
+                    if stopped
+                        && inward
+                        && ground.on_map()
+                        && (p.ledge.fresh || p.ledge.since >= t::ledge_hold_on())
+                        && ground.room_on_top(p.ledge.edge)
+                    {
+                        p.ledge.grip = Grip::Climb;
+                        p.ledge.clock = 0;
                     }
                 }
                 Lean::Into | Lean::Still => {}
@@ -13702,6 +13727,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
     if m.brain.aim != [0; 2] {
         h.write_u32(0x3A4C);
         h.write_u32(crate::lore::halves(m.brain.aim[0], m.brain.aim[1]));
+    }
+    if m.brain.aim_up != 0 {
+        h.write_u32(0x3A4D);
+        h.write_u32(m.brain.aim_up as u16 as u32);
     }
     // Getting up or down, and a spray a rock stopped: only when there is
     // one, so a creature that never does either hashes as it did.

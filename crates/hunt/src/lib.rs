@@ -430,6 +430,29 @@ pub fn play_card_in_with(
     limit: u32,
     seed: u32,
     governed: bool,
+    watch: impl FnMut(&World),
+) -> Report {
+    let kit = sim::salvage::Carry::NONE;
+    play_card_dressed(
+        card, arena, temper, classes, partners, limit, seed, governed, kit, watch,
+    )
+}
+
+/// [`play_card_in_with`], with a kit on the first hunter: a **Novice**
+/// (`sim::salvage`), bare-handed or in what it has taken from the wreck, in
+/// that class's seat. The card and the hands are the class's, which is more
+/// than a person new to it has and less than one who reads the wreck.
+#[allow(clippy::too_many_arguments)]
+pub fn play_card_dressed(
+    card: &'static plans::Card,
+    arena: Option<sim::arena::ArenaId>,
+    temper: u8,
+    classes: [sim::Class; MAX_PLAYERS],
+    partners: usize,
+    limit: u32,
+    seed: u32,
+    governed: bool,
+    kit: sim::salvage::Carry,
     mut watch: impl FnMut(&World),
 ) -> Report {
     let species = card.species;
@@ -461,6 +484,7 @@ pub fn play_card_in_with(
     for p in w.players.iter_mut().skip(count) {
         p.health = 0;
     }
+    w.players[0].kit = kit;
     let mut report = Report::new(card);
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         let mut inputs = [Input::default(); MAX_PLAYERS];

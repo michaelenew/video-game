@@ -221,6 +221,8 @@ crate::species_knobs! {
     Ceiling,      "pursuit", "No chase lasts longer than this, blows landed or not", Frames, 0, 36000;
     Draught,      "water", "Swims where the water is over this share of its height at the shoulders, its feet that far under", Fixed, 0, fx(3,1);
     SwimPace,     "water", "Afloat, moves at (x its pace on foot)", Fixed, fx(1,10), fx(1,1);
+    PounceRest,   "water", "Afloat, waits this long between pounces", Frames, 0, 3600;
+    PounceTell,   "water", "Afloat, a pounce is wound up this much longer", Frames, 0, 120;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -487,6 +489,9 @@ pub fn frame(w: &mut World) {
                     continue;
                 }
             }
+            if !on_shore {
+                nose_out(m, &near_of);
+            }
             // Awake: nobody within twice the waking distance for a while, and
             // it goes back to its loop -- to the nearest of its waypoints; or,
             // having broken off before, to its den.
@@ -518,6 +523,29 @@ fn nearest_waypoint(at: crate::math::V3) -> i32 {
     (0..waypoints())
         .min_by_key(|i| crate::math::wide_flat_dist(waypoint(*i), at).raw())
         .unwrap_or(0)
+}
+
+/// **In a hunt with no chase to give up, it noses its fighter out.** On the
+/// shore a fighter out of its senses for its memory ([`Knob::Memory`]) is lost
+/// and the chase ends. In a hunt of its own there is nowhere to give up to,
+/// and it went on clawing at the last place it saw her for as long as she
+/// stayed out of its sight, behind a rock or at its tail. Here the same memory
+/// ends that: past it, it goes to where the nearest fighter on their feet is,
+/// until it senses somebody for itself ([`crate::monster::Monster`]'s glance
+/// starts the memory over).
+fn nose_out(m: &mut Monster, near_of: &[Option<crate::math::V3>]) {
+    m.pursuit.unseen = m.pursuit.unseen.saturating_add(1);
+    if m.pursuit.unseen as i32 <= knob(m, Knob::Memory).max(1) {
+        return;
+    }
+    if let Some(at) = near_of
+        .iter()
+        .flatten()
+        .min_by_key(|at| crate::math::wide_flat_dist(**at, m.pos).raw())
+    {
+        m.brain.seen = *at;
+        m.brain.seen_vel = crate::math::V3::ZERO;
+    }
 }
 
 /// **What it perceives**: nobody while it works its loop (the fighters are not
@@ -621,6 +649,47 @@ fn appetite(m: &Monster, kind: u8, score: i32, _: &crate::monster::Mind) -> i32 
     } else {
         score
     }
+}
+
+/// **A pounce over water is seldom** ([`Knob::PounceRest`]): it is what closes
+/// on a swimmer, who has half a walk's pace and no ground to jump from. On
+/// land its wait is the move's own.
+fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
+    if kind != POUNCE {
+        return;
+    }
+    // Where its mark is, up or down the hill from it: the floor there, or in
+    // water the depth it floats at.
+    let at = m.aimed_at();
+    let over = crate::math::V3::new(at.x, m.brain.seen.y.add(crate::tuning::step_over()), at.z);
+    let floor = mind
+        .ground
+        .floor_below(over)
+        .max(crate::valley::roam::held_to(
+            mind.ground,
+            at.x,
+            at.z,
+            m.swim(),
+        ));
+    m.brain.aim_up = crate::lore::to_cm(floor);
+    if m.floating(mind.ground) {
+        let rest = knob(m, Knob::PounceRest) as u16;
+        let tell = knob(m, Knob::PounceTell) as u16;
+        let wait = &mut m.brain.cooldown[POUNCE as usize];
+        *wait = rest.max(*wait);
+        // Its mark is set as it commits, so a longer windup is longer to be
+        // out from under it.
+        if let crate::monster::Doing::Startup { left, .. } = &mut m.doing {
+            *left += tell;
+        }
+    }
+}
+
+/// **Its pounce lands on the ground under its mark.** A lobbed move lands at
+/// nought unless its species says, and the Underfall's ground does not lie
+/// there: anywhere over two metres up, the pounce went by under her feet.
+fn pounce_height(m: &Monster) -> Fx {
+    crate::lore::from_cm(m.brain.aim_up)
 }
 
 /// **What a hit did to a breakable part**: the neck plate takes it and goes,
@@ -879,6 +948,8 @@ pub static FIGHT: FightDecl = FightDecl {
     prowl_to: Some(prowl_to),
     pace: Some(pace),
     appetite: Some(appetite),
+    commit: Some(commit),
+    lob_height: Some(pounce_height),
     struck: Some(struck),
     radius: Some(radius),
     clip: Some(pose),

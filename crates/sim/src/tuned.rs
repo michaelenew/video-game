@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1002] = [
+pub const SCALARS: [i32; 1003] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1010,6 +1010,7 @@ pub const SCALARS: [i32; 1002] = [
               90, // keep.and_sniffs_about_there_for = 90
           327680, // keep.at_peace,_it_wanders_to_things_within_(m)_of_you = 5
            65536, // water.a_shot_keeps_this_much_of_the_reach_the_slower_pace_would_cost_it = 1
+           16384, // ledge.where_an_edge_ends,_a_stick_no_further_off_the_wall_than_this_climbs_(0:_square_along_it,_below_0:_into_it) = 0.25
 ];
 
 #[rustfmt::skip]

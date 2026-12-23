@@ -192,7 +192,7 @@ fn in_state(class: Class, action: sim::state::Action, swum: bool) -> PoseInput {
 }
 
 #[test]
-fn struck_staggered_and_held_keep_the_treads_legs_and_their_own_arms() {
+fn struck_staggered_and_held_keep_the_treads_legs_and_are_thrown_about() {
     use sim::state::Action;
     use view::skeleton::Joint;
     for class in sim::class::ALL_CLASSES {
@@ -203,11 +203,36 @@ fn struck_staggered_and_held_keep_the_treads_legs_and_their_own_arms() {
             Action::Held { left: 6 },
         ] {
             let wet = pose_for(in_state(class, action, true));
-            for j in [Joint::Root, Joint::ThighL, Joint::ShinR] {
+            for j in [Joint::ThighL, Joint::ShinR] {
                 assert_eq!(wet.angles(j), tread.angles(j), "{class:?} {action:?} {j:?}");
             }
+            // A blow and a stagger rock the whole body back; a hold does not.
+            let held = matches!(action, Action::Held { .. });
+            let (root, was) = (wet.degrees(Joint::Root, 0), tread.degrees(Joint::Root, 0));
+            assert!(
+                if held { root == was } else { root < was - 8.0 },
+                "{class:?} {action:?}: {root} from {was}"
+            );
             assert_ne!(wet.angles(Joint::ArmR), tread.angles(Joint::ArmR));
         }
+    }
+}
+
+#[test]
+fn a_heavy_blow_throws_a_swimmer_further_than_a_light_one() {
+    use sim::state::Action;
+    use view::skeleton::Joint;
+    for class in sim::class::ALL_CLASSES {
+        let at = |total: u16| {
+            let mut input = in_state(class, Action::HitStun { left: total - 2 }, true);
+            input.stun_total = total;
+            pose_for(input)
+        };
+        let (light, heavy) = (at(14), at(34));
+        let lean = |p: &view::pose::Pose| p.degrees(Joint::Root, 0);
+        let roll = |p: &view::pose::Pose| p.degrees(Joint::Root, 1);
+        assert!(lean(&heavy) < lean(&light) - 8.0, "{class:?}");
+        assert!(roll(&heavy) > roll(&light) + 6.0, "{class:?}");
     }
 }
 
@@ -331,4 +356,160 @@ fn on_dry_land_attacks_guards_and_dodges_are_their_clips() {
         let clip = clip.at(clip.length().saturating_sub(8) as u32);
         assert_eq!(dodge, view::pose::secondary(clip), "{class:?}");
     }
+}
+
+/// A swing thrown with `bits`, looked at with `pitch`, on every frame its
+/// volume is out: the world as it stood then.
+fn swung(mut w: World, bits: u16, pitch: i16) -> Vec<World> {
+    let mut out = Vec::new();
+    let input = |b| Input::new(b).looking(0, pitch);
+    for i in 0..150 {
+        w.advance([input(if i < 2 { bits } else { 0 }), Input::new(0)]);
+        if sim::state::hitbox(&w.players[0]).is_some() {
+            out.push(w.clone());
+        } else if !out.is_empty() {
+            break;
+        }
+    }
+    out
+}
+
+/// Metres from `p` to the segment `a`..`b`.
+fn from_segment(p: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
+    let ab: [f32; 3] = std::array::from_fn(|i| b[i] - a[i]);
+    let len: f32 = ab.iter().map(|v| v * v).sum::<f32>().max(1e-6);
+    let t = (0..3).map(|i| (p[i] - a[i]) * ab[i]).sum::<f32>() / len;
+    let t = t.clamp(0.0, 1.0);
+    (0..3)
+        .map(|i| (p[i] - a[i] - t * ab[i]).powi(2))
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// How far the drawn hands and weapon are outside the volume on one frame:
+/// `(hand, tip)` in metres, and the move. The hand is the nearer of the two to
+/// the volume's surface; the tip is the drawn weapon's (the Champion's and the
+/// scythe's), from the volume's far end.
+fn miss(w: &World, swum: bool) -> (u8, f32, Option<f32>) {
+    let p = &w.players[0];
+    let hb = sim::state::hitbox(p).unwrap();
+    let frame = view::interpolate(w, w, 1.0);
+    let v = &frame.players[0];
+    let mut input = PoseInput::of(v, p.class, &frame);
+    input.swimming &= swum;
+    let skin = skin(input);
+    let at = |j: view::skeleton::Joint| {
+        view::into_world(skin.origin[j.index()], v.pos, [v.facing[0], v.facing[2]])
+    };
+    let (left, right) = (at(view::hand_joint(true)), at(view::hand_joint(false)));
+    let m = |a: V3| {
+        [
+            a.x.to_f32_for_render(),
+            a.y.to_f32_for_render(),
+            a.z.to_f32_for_render(),
+        ]
+    };
+    let (from, to) = (m(hb.from), m(hb.to));
+    let radius = hb.radius.to_f32_for_render();
+    // A flat volume is tested on the floor, whatever the height.
+    let level = |p: [f32; 3]| if hb.flat { [p[0], 0.0, p[2]] } else { p };
+    let gap = |h: [f32; 3]| (from_segment(level(h), level(from), level(to)) - radius).max(0.0);
+    let hand = gap(left).min(gap(right));
+    let end = |tip: [f32; 3]| from_segment(tip, to, to);
+    let torso = view::arms::Torso {
+        chest: at(view::skeleton::Joint::Chest),
+        chest_turn: view::body_turn([v.facing[0], v.facing[2]]),
+        hips: at(view::skeleton::Joint::Root),
+        hips_turn: view::body_turn([v.facing[0], v.facing[2]]),
+        shoulder: at(view::skeleton::Joint::ArmR),
+        elbow: at(view::skeleton::Joint::ForearmR),
+    };
+    let tip = view::arms::champion_arms(p, left, right, &torso)
+        .map(|a| end(a.weapons[a.held as usize].tip))
+        .or_else(|| view::scythe::scythe(p, left, right).map(|s| end(s.tip)));
+    let sim::state::Action::Active { kind, .. } = p.action else {
+        unreachable!()
+    };
+    (kind, hand, tip)
+}
+
+/// The floor of a fight arena, the other fighter well out of reach.
+fn ashore(class: Class) -> World {
+    let mut w = World::with_classes([class, class]);
+    w.players[1].pos.x = w.players[1].pos.x.add(Fx::from_int(12));
+    for _ in 0..30 {
+        w.advance([Input::new(0).looking(0, 0), Input::new(0)]);
+    }
+    w
+}
+
+fn afloat(class: Class) -> World {
+    let mut w = World::arrive(
+        [class, class],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let y = w
+        .terrain()
+        .ground_under(V3::new(fx(-30.0), fx(3.0), fx(548.0)));
+    w.players[0].pos = V3::new(fx(-30.0), y, fx(548.0));
+    for _ in 0..90 {
+        w.advance([Input::new(0).looking(0, 0), Input::new(0)]);
+    }
+    w
+}
+
+/// **A swimmer's swing lies over its volume as well as the same move drawn
+/// standing does**: the drawn hands and weapon against `state::hitbox`, on
+/// every active frame, on land and swimming. The same frames of the same move,
+/// posed with and without the swim, so the volume is the same.
+#[test]
+fn a_swimmers_swing_is_drawn_on_its_volume() {
+    let mut checked = 0;
+    for class in [
+        Class::Champion,
+        Class::BloodMage,
+        Class::ShadowReaver,
+        Class::Bulwark,
+    ] {
+        for bits in [
+            Input::LEFT,
+            Input::RIGHT,
+            Input::MIDDLE,
+            Input::MECHANIC,
+            Input::SPECIAL,
+        ] {
+            for pitch in [0i16, -3000] {
+                for (name, w) in [("land", ashore(class)), ("swim", afloat(class))] {
+                    let base = w.frame;
+                    for f in swung(w, bits, pitch) {
+                        let p = &f.players[0];
+                        let sim::state::Action::Active { kind, left } = p.action else {
+                            unreachable!()
+                        };
+                        // A move that is not a swing of the body's: nothing
+                        // drawn in the hands is meant to be on it.
+                        if sim::moves::get(class, kind).aim() != sim::aim::Kind::Swing {
+                            continue;
+                        }
+                        let (_, hand, tip) = miss(&f, true);
+                        let (_, dry_hand, dry_tip) = miss(&f, false);
+                        checked += 1;
+                        println!(
+                            "MISS {class:?} {} {name} pitch {pitch} left {left} on {}: hand {hand:.2} (stood {dry_hand:.2}) tip {tip:?} (stood {dry_tip:?})",
+                            sim::moves::get(class, kind).name,
+                            f.frame - base,
+                        );
+                        assert!(hand <= dry_hand + 0.1, "{class:?} {kind} {name}");
+                        if let (Some(a), Some(b)) = (tip, dry_tip) {
+                            assert!(a <= b + 0.1, "{class:?} {kind} {name}: {a} {b}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 50, "{checked}");
 }

@@ -26,6 +26,8 @@
 //! are their species' part boxes at the rig's pose; critters their body box; bred creatures their own (`breed::world::boxes`).
 
 mod distant;
+mod ground;
+mod marks;
 mod raster;
 mod scene;
 mod spells;
