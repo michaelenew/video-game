@@ -793,6 +793,10 @@ impl Session {
                 "ground"
             } else if sim::water::afloat(&me, &w.terrain()) {
                 "swimming"
+            } else if me.ledge.is_some() {
+                // Not falling and not told so, a tester hung 280 frames under
+                // the top of the climb and took it for a fault (2026-12-23).
+                "hanging-by-the-hands"
             } else {
                 "air"
             },

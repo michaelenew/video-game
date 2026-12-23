@@ -692,6 +692,10 @@ fn bodies(
         }
     }
 
+    if world.bred.on {
+        bred(cv, world, style);
+    }
+
     // Critters: one body box each.
     let csp = world.critters.sp();
     type Tally = (u32, [f32; 3], f32);
@@ -769,6 +773,57 @@ fn bodies(
                 ));
             }
         }
+    }
+}
+
+/// **The Underfall's bred creatures**, the awake ones: every box of the body
+/// as the game places it (`sim::breed::world::boxes`), and a swarm as its
+/// members. Until 2026-12-23 they were in a tester's words and in no picture:
+/// one struck a five-metre animal a pace off, looking at bare grass.
+fn bred(cv: &mut Canvas, world: &World, style: &Style) {
+    use sim::breed::world as wild;
+    let (now, origin) = (world.frame as i32, world.map_origin());
+    let blank = wild::PartBox {
+        centre: V3::ZERO,
+        axes: [V3::ZERO; 3],
+        half: V3::ZERO,
+        name: "",
+    };
+    let mut boxes = [blank; sim::beast::MAX_PARTS];
+    let mut members = [V3::ZERO; 64];
+    for l in world.bred.live.iter().filter(|l| l.here()) {
+        let mut col = species_colour(&format!("bred {}", l.kind), style);
+        if !l.alive() {
+            col = scale(col, 0.5);
+        }
+        let foot = v3(l.pos());
+        if wild::swarm_of(l).is_some() {
+            let h = v3(wild::member_half(l.kind as usize));
+            let n = wild::swarm_members(l, now, &world.terrain(), &mut members);
+            for at in &members[..n] {
+                let at = v3(*at);
+                obox(
+                    cv,
+                    at,
+                    [h[0], 0.0, 0.0],
+                    [0.0, h[2], 0.0],
+                    [0.0, 0.0, h[1]],
+                    col,
+                );
+                mark(cv, at, h[2] * 2.0, col);
+            }
+            continue;
+        }
+        let n = wild::boxes(l, now, origin, &mut boxes);
+        let mut top = foot[1];
+        for b in &boxes[..n] {
+            let side = |k: usize, half: Fx| scale(v3(b.axes[k]), f(half));
+            let (hx, hy, hz) = (side(0, b.half.x), side(2, b.half.z), side(1, b.half.y));
+            let c = v3(b.centre);
+            obox(cv, c, hx, hy, hz, col);
+            top = top.max(c[1] + hx[1].abs() + hy[1].abs() + hz[1].abs());
+        }
+        mark(cv, foot, (top - foot[1]).max(0.3), col);
     }
 }
 

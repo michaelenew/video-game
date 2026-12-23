@@ -23,7 +23,7 @@
 //! **Everything is asked of the terrain**: the land is `Terrain::relief_at`
 //! on a grid laid out in rings round the eye, every solid is
 //! `Terrain::around`, and a drift is a raised solid like any other. Creatures
-//! are their species' part boxes at the rig's pose; critters their body box.
+//! are their species' part boxes at the rig's pose; critters their body box; bred creatures their own (`breed::world::boxes`).
 
 mod distant;
 mod raster;
