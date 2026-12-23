@@ -28,3 +28,9 @@ small falls adding up (last blows of 36 to 65 hp off stones 6 and 10).
 
 Later the same day, the moved foot (shape 2, course.rs UPPER), with the trim:
 skill 50 reached 50 m 4/10 (today 0/10), deaths 3 (today 7), seeds 0-9.
+Skill 75, seeds 0-9, same code: top 1/10 (today 2), 50/95/140 m 8/4/3 (today
+8/3/2), deaths 3 (today 7), median best 76 m (today 86).
+Full list on it: sim 204 passed; play 44 passed, 1 FAILED
+(placed::the_stones_start_stands_over_the_pool: `start underfall_stones` stands
+at foot stone 10's old place); net burst passed. Pictures from stones 2 to 6 of
+the arm, looking at the next: foot_moved.jpg.
