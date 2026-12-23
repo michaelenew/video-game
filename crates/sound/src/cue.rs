@@ -226,6 +226,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 }),
                 chest(now),
             );
+            swim_off(after, now, out);
         }
         // Leaving the floor, and coming back to it.
         if was.grounded && !now.grounded && now.vel.y.raw() > 0 {
@@ -863,6 +864,39 @@ fn water(before: &World, after: &World, out: &mut Cues) {
     });
 }
 
+/// **A swimmer throwing itself along**, on the frame its dodge starts: a
+/// splash and a wake at the surface, bubbles if it is well under it. Only on
+/// the valley's map, where the water is.
+fn swim_off(world: &World, p: &sim::state::Player, out: &mut Cues) {
+    if !world.valley.on {
+        return;
+    }
+    let ground = world.terrain();
+    if !sim::water::afloat(p, &ground) {
+        return;
+    }
+    let Some(surface) = ground.water_surface_at(p.pos.x, p.pos.z) else {
+        return;
+    };
+    // How far the feet are under where a swimmer's are held.
+    let sunk = surface.sub(p.pos.y).sub(sim::tuning::water_float());
+    let under = sunk.to_f32_for_render() > 0.6;
+    let (kind, at) = if under {
+        (SplashKind::Spent, chest(p))
+    } else {
+        (SplashKind::Dive, V3::new(p.pos.x, surface, p.pos.z))
+    };
+    let depth = surface.sub(at.y).to_f32_for_render().max(0.0);
+    out.push(
+        Patch::Splash(Splash {
+            kind,
+            depth,
+            travel: [p.vel.x.to_f32_for_render(), p.vel.z.to_f32_for_render()],
+        }),
+        at,
+    );
+}
+
 fn morph_meals(before: &World, after: &World, out: &mut Cues) {
     for (i, (was, now)) in before.morphs.iter().zip(after.morphs.iter()).enumerate() {
         if !was.has || !now.has || now.meals <= was.meals {
@@ -1303,6 +1337,40 @@ mod tests {
             2,
         );
         assert_eq!(throw_at_water(w)[0], 1);
+    }
+
+    #[test]
+    fn a_swimmer_dodging_splashes_and_a_runner_does_not() {
+        let dives = |w: &mut World| {
+            let mut n = 0;
+            for frame in 0..40 {
+                let press = if frame == 5 {
+                    Input::SHIFT | Input::W
+                } else {
+                    0
+                };
+                for cue in step(w, [Input::new(press), Input::default()]).iter() {
+                    if let Patch::Splash(s) = cue.patch {
+                        assert_eq!(s.kind, SplashKind::Dive);
+                        assert!(s.travel != [0.0; 2]);
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        let mut w = World::arrive(
+            [Class::Champion, Class::Champion],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        let (x, z) = (sim::Fx::from_int(-30), sim::Fx::from_int(548));
+        let surface = w.terrain().water_surface_at(x, z).expect("the lake");
+        w.players[0].pos = V3::new(x, surface.sub(sim::tuning::water_float()), z);
+        assert_eq!(dives(&mut w), 1);
+        assert_eq!(dives(&mut World::new()), 0);
     }
 
     #[test]

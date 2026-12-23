@@ -983,7 +983,7 @@ fn bubbles(muffle: f32) -> Vec<f32> {
         let mut x = 0.0;
         for (voice, (at, pitch)) in voices.iter_mut().zip(notes) {
             let u = t - at;
-            if u >= 0.0 && u < 0.09 {
+            if (0.0..0.09).contains(&u) {
                 let env = (u / 0.004).min(1.0) * decay(u, 0.022);
                 x += voice.tick(glide(u, 0.07, pitch, pitch * 1.9)) * env;
             }
