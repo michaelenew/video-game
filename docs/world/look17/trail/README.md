@@ -41,8 +41,10 @@ All the others are laid by hand, some where the hunter never goes.
 | `wf_*`, `pw_*` | Waterfall and Pinewood, before (the merged line without this) and after | see below |
 
 **Other arenas.** Waterfall, pixels differing by over 4%: before to after 4252,
-before to before 6942 (the falling water). Pinewood: before to after 1785; a
-second before-run did not finish, so its noise is not measured.
+before to before 6942, the second before to after 9438 (all in the falling
+water, the fighter's idle pose and the small creatures; the still ground is
+identical; more than the one noise figure). Pinewood: before to after 1785
+and 3829, before to before 3390.
 
 **GPU** (from the mesh layout, not profiled): each mark is one draw of 272
 triangles a pass (depth and colour; no shadow). 0 marks: no draws. 12: 12 draws,
