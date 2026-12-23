@@ -1688,3 +1688,12 @@ Underfall round 13 goes now.
   stones in today's layout. Pool: skill 50 apron-to-lookout 3/7 -> 6/7.
 - Correction: the blind Novice who "climbed to the top" was carried by the
   tool's `climb course`; no middling hand has been shown to reach the top.
+
+## 2026-12-23 08:10 UTC — Underfall's second stone and view rock merged
+
+- Merged whole: `claude/world-underfall` 8fc3233c (line stones 2 and 3
+  moved aside; the view rock bigger with two slabs). gate.sh on the merge
+  with the line (fa99ac96): PASS in 930 s, 3234 passed, 0 failed, TIMING OK.
+- Pool, skill 50, apron to lookout, all ten seeds: 4/10 with 4 deaths
+  before, 7/10 with 2 deaths after. Skill 75 to the top: 0/10 still.
+- Known: view rock not findable from the main way up; no blind walk.
