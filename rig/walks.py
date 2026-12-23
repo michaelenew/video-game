@@ -89,17 +89,25 @@ def slot_logs(slot):
     return sorted(out)
 
 
+def started_at(log):
+    """When the run in this log was started (epoch of its first `start` call), or None."""
+    try:
+        with open(log, encoding="utf-8", errors="replace") as f:
+            m = re.search(r"^(\S+)Z CALL\n    \s*start\b", f.read(), re.M)
+    except OSError:
+        return None
+    return epoch(m.group(1)) if m else None
+
+
 def find_log(slot, since=None, until=None):
-    """The run log played longest, of those written to after `since` and begun before `until` (epochs)."""
-    found = [(t, p) for t, _, p in slot_logs(slot)
-             if (since is None or os.path.getmtime(p) >= since - SLACK)
-             and (until is None or t <= until + SLACK)]
-    # `help` before the first `start` is written to the run before, which can be the last
-    # walk's own log (2026-12-23: a walk was reported as the one it followed): a run that
-    # began before the tester did is theirs only if there is no other.
-    if since is not None:
-        found = [f for f in found if f[0] >= since - SLACK] or found
-    found = [p for _, p in found]
+    """The log of the walk a tester played between `since` and `until` (epochs): of the runs
+    STARTED in that time, the one played longest. When a log was last written says nothing: a
+    tester's first `help` goes into the log of the run before its own."""
+    found = []
+    for _, _, p in slot_logs(slot):
+        t = started_at(p)
+        if t is not None and (since is None or t >= since - SLACK) and (until is None or t <= until + SLACK):
+            found.append(p)
     # A tester may start again (a last look at another start, say): the walk is the run it
     # played longest, and of equals the last.
     return max(reversed(found), key=frames_of, default=None)
