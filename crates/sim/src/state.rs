@@ -17547,12 +17547,15 @@ fn decoy_for(
         let c = beast.nearest_to(at);
         V3::new(at.x.sub(c.x), Fx::ZERO, at.z.sub(c.z)).flat_len()
     };
-    let mine = near(real.pos);
+    // Measured only if there is a stand-in to measure against: it is every
+    // part of the beast, for every fighter, every frame.
+    let mut mine: Option<Fx> = None;
     let mut best: Option<(V3, Fx)> = None;
     for e in effects.iter().flatten() {
         if !(e.is_a_thrall() || e.is_a_heart()) || e.owner as usize != i {
             continue;
         }
+        let mine = *mine.get_or_insert_with(|| near(real.pos));
         let far = near(e.pos);
         if far.raw() >= mine.raw() {
             continue;

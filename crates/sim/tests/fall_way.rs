@@ -696,6 +696,9 @@ fn a_dive_off_the_hill_is_survived() {
     let (mut runs, mut worst, mut worst_at, mut lakes) = (0u32, 1000, String::new(), 0u32);
     for class in MOVERS {
         let mut w = world(class);
+        // Nobody else in it: the Brackenmaw on its loop is a third of a frame
+        // and no part of the question.
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
         for &(x, z, t) in &dives {
             for &(dx, dz) in &dirs {
                 // Outward only: three metres on is lower than the take-off.
