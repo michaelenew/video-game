@@ -377,11 +377,8 @@ fn main() {
         .add_plugins(impact::ImpactPlugin)
         .add_plugins(ascend::AscendPlugin)
         .add_plugins(splash::SplashPlugin)
-<<<<<<< HEAD
         .add_plugins(marks::MarksPlugin)
-=======
         .add_plugins(thread::ThreadPlugin)
->>>>>>> look17/trail
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail
