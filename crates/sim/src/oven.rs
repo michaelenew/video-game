@@ -1691,6 +1691,9 @@ scalars! {
     // **Along an edge that goes no further is up** (`state::hang_on`,
     // 2026-12-23), in the world and not on a stage.
     LedgeEndLean,     "Ledge",    "Where an edge ends, a stick no further off the wall than this climbs (0: square along it, below 0: into it)", Fixed, fx(-1,1), fx(1,1);
+    // TRIAL, throwaway (not for merging): how a Novice is given the three
+    // clicks (`crate::salvage`). Delete with the `novice-p`/`novice-q` words.
+    SalvageClicks,    "Salvage",  "TRIAL: clicks (0 as ever, 1 given on taking, 2 all at once)", Int, 0, 2;
 }
 
 // ---------------------------------------------------------------------------

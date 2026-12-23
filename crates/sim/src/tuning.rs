@@ -6323,6 +6323,12 @@ pub fn salvage_top_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageTopReach))
 }
 
+/// TRIAL: how a Novice is given the three clicks (`crate::salvage`): 0 as
+/// ever, 1 a click added by each weapon taken, 2 all three from waking.
+pub fn salvage_clicks() -> i32 {
+    oven::scalar(Scalar::SalvageClicks).clamp(0, 2)
+}
+
 /// How far off the wagon's creak is heard.
 pub fn salvage_heard() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageHeard))

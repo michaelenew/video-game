@@ -146,6 +146,16 @@ fn has() -> u16 {
         | Input::CROUCH
 }
 
+/// TRIAL (`t::salvage_clicks`): the bit of `Carry::landed` that says a
+/// weapon's click has been given. Nothing wears in the trial, so the byte is
+/// free.
+fn known(w: Weapon) -> u8 {
+    match w {
+        Weapon::Spear => 1,
+        Weapon::Maul => 2,
+    }
+}
+
 /// A knob counted in frames or blows, held in a byte.
 fn byte(n: i32) -> u8 {
     n.clamp(0, u8::MAX as i32) as u8
@@ -199,7 +209,7 @@ impl Carry {
         if !self.is_novice() {
             return Carry::NONE;
         }
-        let landed = if self.weapon().is_some() {
+        let landed = if self.weapon().is_some() || t::salvage_clicks() != 0 {
             self.landed
         } else {
             0
@@ -291,11 +301,14 @@ impl Carry {
         let held = bits & Input::SHIFT != 0;
         self.packed = self.packed & !HELD | if held { HELD } else { 0 };
         let pressed = held && !was;
-        bits &= has();
+        // TRIAL: in modes 1 and 2 each click in hand is its own button, and
+        // the hands do not rest.
+        let trial = t::salvage_clicks() != 0;
+        bits &= if trial { has() | self.clicks() } else { has() };
         if self.rest > 0 {
             self.rest -= 1;
         }
-        if bits & Input::LEFT != 0 {
+        if !trial && bits & Input::LEFT != 0 {
             match self.weapon() {
                 Some(Weapon::Spear) => bits = bits & !Input::LEFT | Input::RIGHT,
                 Some(Weapon::Maul) => bits = bits & !Input::LEFT | Input::MIDDLE,
@@ -310,6 +323,21 @@ impl Carry {
             self.wait = byte(t::salvage_mail_lock());
         }
         bits
+    }
+
+    /// TRIAL: the click buttons in hand, in modes 1 and 2 of
+    /// `t::salvage_clicks` (mode 0 has the left one only).
+    pub fn clicks(&self) -> u16 {
+        let has = |w| self.landed & known(w) != 0;
+        match t::salvage_clicks() {
+            1 => {
+                let spear = if has(Weapon::Spear) { Input::RIGHT } else { 0 };
+                let maul = if has(Weapon::Maul) { Input::MIDDLE } else { 0 };
+                Input::LEFT | spear | maul
+            }
+            2 => Input::LEFT | Input::RIGHT | Input::MIDDLE,
+            _ => Input::LEFT,
+        }
     }
 
     /// A blow of the weapon's landed: its wear, and what it broke if it was
@@ -387,6 +415,11 @@ impl Carry {
             return Err(why);
         }
         match piece {
+            // TRIAL: a weapon taken is a click added; nothing is set down.
+            Piece::Weapon(w) if t::salvage_clicks() != 0 => {
+                self.landed |= known(w);
+                Ok(None)
+            }
             Piece::Weapon(w) => {
                 self.landed = 0;
                 let old = self.weapon().map(Piece::Weapon);
@@ -518,7 +551,18 @@ impl World {
             return;
         }
         let spots = crate::underfall::wreck::pieces();
-        for (piece, spot) in WRECK.into_iter().zip(spots) {
+        // TRIAL: the maul lies where the last salve does and that salve where
+        // the maul did, so the two weapons are met apart; all at once, neither
+        // weapon is laid.
+        let trial = t::salvage_clicks();
+        let mut pieces = WRECK;
+        if trial != 0 {
+            pieces.swap(2, 7);
+        }
+        for (piece, spot) in pieces.into_iter().zip(spots) {
+            if trial == 2 && matches!(piece, Piece::Weapon(_)) {
+                continue;
+            }
             let at = self.wreck_at(spot);
             self.lay(Item::Gear(piece), at);
         }

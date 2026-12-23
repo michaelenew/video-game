@@ -16,6 +16,7 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod bot;
+mod clicks;
 mod hand;
 mod intent;
 mod jump;
@@ -383,6 +384,8 @@ pub struct Session {
     sight_round: bool,
     /// Lines for the side channel only (`take_side`): never in a reply.
     side: Vec<String>,
+    /// TRIAL: what each click has done, for the side log (`clicks.rs`).
+    tally: clicks::Tally,
     /// Who came into view this frame, and whether it was the first time.
     newcomers: Vec<(Ent, bool)>,
     /// Creature health at the start, for "hp 300/900".
@@ -557,6 +560,7 @@ impl Session {
             lure_points: Vec::new(),
             sight_round: false,
             side: Vec::new(),
+            tally: Default::default(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
@@ -759,7 +763,9 @@ impl Session {
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
         // `start underfall novice` (`novice-c` is the name it had as a cut);
         // `start underfall morph` (`morph-y` the name of the cut it came from).
-        let novice = args.contains(&"novice") || args.contains(&"novice-c");
+        // TRIAL: `novice-p`/`novice-q` (`clicks.rs`).
+        let trial = clicks::word(args);
+        let novice = args.contains(&"novice") || args.contains(&"novice-c") || trial != 0;
         let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
         // `start underfall top novice`: at the last stone of the climb.
         let top = args.contains(&"top");
@@ -767,6 +773,7 @@ impl Session {
             .iter()
             .copied()
             .filter(|a| !matches!(*a, "novice" | "novice-c" | "morph" | "morph-y" | "top"))
+            .filter(|a| !matches!(*a, "novice-p" | "novice-q"))
             .collect();
         let args = &args[..];
         let Some(&scn) = args.first() else {
@@ -945,6 +952,8 @@ impl Session {
         }
         start.classes = [class; MAX_PLAYERS];
         let start = start.tidied();
+        clicks::set_mode(trial);
+        self.tally = Default::default();
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
@@ -1324,6 +1333,7 @@ impl Session {
             });
         }
         self.lure_events();
+        self.count_clicks(&before, &mut evs);
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -1623,6 +1633,7 @@ impl Session {
             };
             picture = Some(self.record_picture(kind, reason));
         }
+        self.tell_clicks();
         if self.started && (self.chain.need_obs || asked || shown) {
             self.remember_screen();
         }
@@ -1713,11 +1724,13 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
-                Some(if self.camp.is_some() { 'b' } else { p.tag() })
-            } else {
-                self.camp.is_some().then_some('n')
-            }),
+            "help" | "h" | "?" => {
+                self.clicks_help(help_for(if let Some(p) = self.morph.as_ref() {
+                    Some(if self.camp.is_some() { 'b' } else { p.tag() })
+                } else {
+                    self.camp.is_some().then_some('n')
+                }))
+            }
             "list" | "ls" => self.list(),
             "skill" => self.skill_cmd(args),
             "start" => self.start(args),
@@ -2296,6 +2309,13 @@ impl Session {
                 }
             } else if target.is_none() && Ent::parse(a).is_some() || *a == "near" {
                 target = Some(a.to_string());
+            } else if self.click_mode() != 0
+                && extra.is_none()
+                && matches!(name, "attack" | "hit" | "fight" | "approach" | "go")
+                && clicks::button(a).is_some()
+            {
+                // TRIAL: the click to use.
+                extra = Some(a.to_string());
             } else if name == "dodge"
                 && extra.is_none()
                 && ["l", "left", "r", "right", "f", "forward", "b", "back"].contains(a)

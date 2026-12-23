@@ -370,6 +370,16 @@ pub fn update_text(
     }
     let (w, a) = kit.left();
     let weapon = match (kit.weapon(), w) {
+        // TRIAL: the clicks in hand (`sim::salvage`).
+        _ if sim::tuning::salvage_clicks() != 0 => {
+            let held = [
+                (sim::Input::LEFT, "sword [LMB]"),
+                (sim::Input::RIGHT, "spear [RMB]"),
+                (sim::Input::MIDDLE, "hammer [MMB]"),
+            ];
+            let held = held.iter().filter(|(b, _)| kit.clicks() & b != 0);
+            held.map(|(_, n)| *n).collect::<Vec<_>>().join(", ")
+        }
         (Some(Weapon::Spear), Some(l)) => format!("guard's spear, {l} blows left"),
         (Some(Weapon::Maul), Some(l)) => format!("wheelwright's maul, {l} blows left"),
         _ => "bare hands".into(),

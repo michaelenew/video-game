@@ -13,6 +13,7 @@ use sim::moves::champion;
 use sim::salvage::Weapon;
 use sim::{Input, V3};
 
+use crate::clicks;
 use crate::observe::{Ent, View};
 use crate::path::{FALL_LIMIT, Opts, Path, Stop, walks_off};
 use crate::{Session, err, m};
@@ -61,6 +62,8 @@ pub(crate) enum What {
 
 pub(crate) struct Intent {
     pub what: What,
+    /// TRIAL: the click button an attack or approach uses; 0 as ever.
+    click: u16,
     /// A frame and a place to judge "going nowhere" against.
     mark: (u32, V3),
     /// The pitch wanted before the intent began: what a melee fight is looked
@@ -108,6 +111,10 @@ impl Intent {
             })?),
         };
         let hands = || Box::new(Hands::new(0, 0x2545_F491));
+        let click = match name {
+            "approach" | "go" | "attack" | "hit" | "fight" => s.click_for(name, target, extra)?,
+            _ => 0,
+        };
         // An intent that points at something needs it in view, or remembered.
         let needs = |what: What| -> Result<What, String> {
             if s.target(tgt).is_none() {
@@ -201,6 +208,7 @@ impl Intent {
         };
         Ok(Intent {
             what,
+            click,
             mark: (s.w.frame, s.w.players[0].pos),
             rest: s.want.1,
         })
@@ -324,7 +332,15 @@ impl Session {
         let Some(mut intent) = self.intent.take() else {
             return (Input::default(), Some("no intent".into()));
         };
-        let (input, why) = self.step_intent(&mut intent);
+        let (mut input, why) = self.step_intent(&mut intent);
+        // TRIAL: the scripted hunter keeps to the left click, so that the
+        // others are only used when the tester names them.
+        if matches!(intent.what, What::Auto) && self.click_mode() != 0 {
+            let others = Input::RIGHT | Input::MIDDLE;
+            if input.bits & others != 0 {
+                input.bits = input.bits & !others | Input::LEFT;
+            }
+        }
         self.intent = Some(intent);
         (self.novice_buttons(input), why)
     }
@@ -337,7 +353,12 @@ impl Session {
         if !self.is_novice() {
             return input;
         }
-        let gone = Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;
+        let held = if self.click_mode() != 0 {
+            self.clicks_held()
+        } else {
+            Input::LEFT
+        };
+        let gone = (Input::RIGHT | Input::MIDDLE) & !held | Input::SPECIAL | Input::MECHANIC;
         let side = Input::SIDE_A | Input::SIDE_B | Input::KEY_F | Input::KEY_R;
         if input.bits & gone != 0 {
             input.bits |= Input::LEFT;
@@ -383,6 +404,7 @@ impl Session {
             intent.mark = (self.w.frame, me.pos);
         }
         let rest = intent.rest;
+        let click = intent.click;
         let facing = |s: &Session, v: &View, bits: u16| {
             let (a, p) = s.close_look(v, rest);
             Input::looking_at(bits, a, p)
@@ -435,7 +457,7 @@ impl Session {
                     };
                 };
                 *last = Some(v.point);
-                let reach = m(hands.reach(&me));
+                let reach = m(clicks::reach(click, hands, &me));
                 if v.gap <= reach * 0.8 {
                     return (
                         facing(self, &v, 0),
@@ -495,7 +517,7 @@ impl Session {
                 let Some(v) = self.target(*t) else {
                     return (idle, Some(self.gone_why(*t)));
                 };
-                let reach = m(hands.reach(&me));
+                let reach = m(clicks::reach(click, hands, &me));
                 // **Nothing landing is seen**: the reach is to its nearest
                 // part as measured flat, and a body lying down can be under
                 // the swing there. After a while without a mark on it, nearer;
@@ -527,7 +549,7 @@ impl Session {
                     Input::W
                 } else {
                     swung.frames += 1;
-                    Input::LEFT
+                    if click == 0 { Input::LEFT } else { click }
                 };
                 let plan = facing(self, &v, bits);
                 // The walk to it goes the planner's way where the straight

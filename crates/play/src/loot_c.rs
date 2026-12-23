@@ -44,6 +44,9 @@ fn ev(at: u32, text: String) -> Ev {
 
 /// What a piece does, in the Oven's numbers, before it is taken.
 fn does(p: Piece) -> String {
+    if let (Piece::Weapon(w), true) = (p, t::salvage_clicks() != 0) {
+        return crate::clicks::offers(w);
+    }
     match p {
         Piece::Weapon(Weapon::Spear) => format!(
             "lmb becomes a spear, reach 3.4 m, ~{} landed blows then it splinters",
@@ -429,7 +432,9 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         }
         let kit = self.novice_kit();
         let (w, a) = kit.left();
+        let trial = self.click_mode() != 0;
         let weapon = match (kit.weapon(), w) {
+            _ if trial => crate::clicks::gear(self.clicks_held()),
             (Some(Weapon::Spear), Some(l)) => {
                 format!("guard's spear on lmb (~{l} blows left; reach 3.4 m)")
             }
@@ -453,8 +458,16 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
             ),
             _ => "no armour".into(),
         };
+        let buttons = if trial {
+            format!(
+                "Buttons: {}, dodge, jump, crouch.",
+                crate::clicks::keys(self.clicks_held())
+            )
+        } else {
+            "Buttons: lmb, dodge, jump, crouch; q e rmb mmb are a class's, not yours.".into()
+        };
         format!(
-            "gear: {weapon}; {armour}; salve pots {}/{} (`use` mends {}). Buttons: lmb, dodge, jump, crouch; q e rmb mmb are a class's, not yours.",
+            "gear: {weapon}; {armour}; salve pots {}/{} (`use` mends {}). {buttons}",
             kit.salves(),
             t::salvage_salve_carry(),
             t::salvage_salve_heals()
@@ -467,6 +480,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
             return String::new();
         };
         let me = self.w.players[0].pos;
+        let hands = self.clicks_waking();
         let off = self.off_look(c.wagon.sub(me));
         let d = flat_gap(c.wagon, me);
         let dir = if off.abs() > 110.0 {
@@ -475,10 +489,15 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
             bearing_text(off)
         };
         if d > sim::tuning::salvage_heard().to_f32_for_render() {
-            return String::new();
+            return hands;
         }
+        let threw = if self.click_mode() == 2 {
+            "armour, pots of salve"
+        } else {
+            "armour, a spear, a maul, pots of salve"
+        };
         format!(
-            "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- far ahead down the plain, where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold."
+            "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- {threw} -- far ahead down the plain, where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold.{hands}"
         )
     }
 
@@ -493,7 +512,12 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         if !kit.is_novice() {
             // Before the first frame the kit is not on yet, which is no word
             // on what may be taken: two testers nearly did not try.
-            return if self.w.frame == 0 {
+            return if self.w.frame == 0 && self.click_mode() != 0 {
+                format!(
+                    "\nheld {}; no armour",
+                    crate::clicks::held(self.clicks_held())
+                )
+            } else if self.w.frame == 0 {
                 "\nheld bare hands; no armour".into()
             } else {
                 "\nheld nothing: you have a class now, and the wreck's pieces are not for it".into()
@@ -501,6 +525,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         }
         let (w, a) = kit.left();
         let weapon = match (kit.weapon(), w) {
+            _ if self.click_mode() != 0 => crate::clicks::held(self.clicks_held()),
             (Some(k), Some(l)) => format!(
                 "{} {l} blows left",
                 if k == Weapon::Spear { "spear" } else { "maul" }
@@ -630,6 +655,13 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         if self.camp.is_none() {
             return String::new();
         }
+        if self.click_mode() != 0 {
+            return format!(
+                "Novice buttons:{}\n  dodge=shift jump=space crouch\n  {}",
+                crate::clicks::moves(self.clicks_held()),
+                self.camp_gear()
+            );
+        }
         let (name, button) = match self.novice_kit().weapon() {
             None => ("Sword (bare hands)", sim::Input::LEFT),
             Some(Weapon::Spear) => ("Spear", sim::Input::RIGHT),
@@ -676,6 +708,12 @@ impl Session {
             if line.starts_with("REPLAY") {
                 line = line.replace("p1=champion", "p1=novice");
             }
+            // TRIAL: each click swings its own weapon, so the table is right.
+            if self.click_mode() != 0 {
+                out.push_str(&line);
+                out.push('\n');
+                continue;
+            }
             if line.contains("WHAT THEY THREW") {
                 table = true;
             } else if table && line.trim_start().starts_with("dodges") {
@@ -695,6 +733,9 @@ impl Session {
             }
             out.push_str(&line);
             out.push('\n');
+        }
+        if self.click_mode() != 0 {
+            return out;
         }
         out.push_str(
             "  (a Novice swings what it holds on the left click, so the table names what was held, not a Champion's move; armour and salves are words on the tape, so a Novice's walk replays)\n",
