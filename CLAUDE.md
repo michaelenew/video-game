@@ -306,6 +306,13 @@ timing budgets run at 5–40x the measured cost and will only catch a change of
 The full reasoning is [`docs/design/architecture.md`](docs/design/architecture.md)
 §"The frame budget".
 
+**A table built the first time it is asked for is a frozen frame.** A map or a
+derived body made lazily goes through `sim::lazy::table` (or `note`), and is
+asked for where something is already loading (`lazy::load_valley`,
+`breed::world::warm`). What is kept per thread is built again by each new
+one, so the game steps the world on the main thread. Enforced by
+`crates/sim/tests/cold_start.rs`, which counts what a frame builds.
+
 **A pipeline compiled mid-fight is a hitch.** The GPU compiles a pipeline the
 first frame something needs it, and in a browser and on macOS the frame waits:
 the game seizes the first time each effect, fade or new kind of box is seen.
@@ -509,7 +516,12 @@ session on the machine. So:
 
 - **Build through `./scripts/cargo.sh`**, used exactly like `cargo`. In a
   worktree it first takes the main checkout's compiled dependencies
-  (`scripts/seed-target.sh`); only our own crates compile.
+  (`scripts/seed-target.sh`); only our own crates compile. What a worktree
+  does have to compile it gives back, so a cold build is paid for once.
+- **A new container is cold.** The session hook starts `./scripts/warm.sh`,
+  which compiles every outside library in the background, 20 to 30 minutes
+  once. `./scripts/warm.sh --state` first; until it says `warm`, only `-p sim`
+  is worth building. `./scripts/clean-targets.sh` when the disk is low.
 - **Never point `CARGO_TARGET_DIR` at another checkout's target:** cargo
   judges our crates by mtime, so it takes the other checkout's build for
   yours, and replaces its libraries under a running test.

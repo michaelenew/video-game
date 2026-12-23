@@ -39,6 +39,7 @@
 //! hit it, and its other abilities (effects, bolts, gusts) do not yet.
 
 use std::cell::RefCell;
+use std::sync::Mutex;
 
 use super::actor::{Act, Actor, Surface};
 use super::brain::{Brain, Choice, Lean};
@@ -99,6 +100,25 @@ pub fn kinds_of(arena: crate::arena::ArenaId) -> std::ops::Range<usize> {
         0..0
     }
 }
+/// **The Underfall's relicts**: a bit a row of the Underfall whose baked ecology
+/// says it died out (`ecology_baked::Placed::lives`). The pool has no way to
+/// remove a row, so what the web does not carry is not woken: it is asleep for
+/// good, as a kind that is slain is, and costs nothing in the snapshot (a
+/// const, so it is not hashed and moves no pin). **None while the table is
+/// stocked with kinds the web carries** (the Underfall's, `tests/bred_world.rs`
+/// holds it to that): this is the rule for when a re-bake lets one die. The
+/// Great Wood's rows are not asked (the Underfall first, the owner's order).
+pub const RELICTS: u64 = {
+    let mut m = 0u64;
+    let mut k = 0;
+    while k < KINDS {
+        if !super::ecology_baked::PLACED[k].lives {
+            m |= 1u64 << k;
+        }
+        k += 1;
+    }
+    m
+};
 /// A slot with nobody in it.
 pub const NONE: u8 = u8::MAX;
 
@@ -348,6 +368,7 @@ impl Default for Pool {
 
 /// What a kind is, built once: the body and kit, the brain's measure of it, and
 /// what a fresh one starts as.
+#[derive(Clone)]
 struct Kind {
     actor: Actor,
     brain: Brain,
@@ -382,6 +403,7 @@ struct Posed {
 
 impl Kind {
     fn build(kind: usize, edits: u32) -> Kind {
+        crate::lazy::note();
         let genome = &TABLE[kind].genome;
         let actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
         let brain = Brain::new(&actor, 0x62_7265_6400 + kind as u64).lean();
@@ -445,14 +467,36 @@ thread_local! {
         const { RefCell::new([const { None }; ALL]) };
 }
 
-/// Run `f` on a kind's derived half, built first if it is not there or the
+/// **Each kind as it was first built**, never played on: what a second
+/// thread copies (a microsecond) rather than builds again (4 ms). The game
+/// steps and draws the world on whichever thread of its pool is free, so a
+/// kind built on the one that loaded was built again, in a frame, by each of
+/// the others (`docs/world/budgets/frame.md`, the first frame). The same
+/// genome under the same edit count is the same kind, so which thread built
+/// it changes nothing.
+static MASTER: [Mutex<Option<Box<Kind>>>; ALL] = [const { Mutex::new(None) }; ALL];
+
+/// A thread's own copy of a kind under `edits`, built if nobody has.
+fn take(kind: usize, edits: u32) -> Box<Kind> {
+    let mut master = MASTER[kind].lock().unwrap_or_else(|e| e.into_inner());
+    match &*master {
+        Some(k) if k.edits == edits => k.clone(),
+        _ => {
+            let k = Box::new(Kind::build(kind, edits));
+            *master = Some(k.clone());
+            k
+        }
+    }
+}
+
+/// Run `f` on a kind's derived half, taken first if it is not there or the
 /// Oven has moved since.
 fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
     BUILT.with_borrow_mut(|all| {
         let slot = &mut all[kind];
         let edits = crate::oven::edits();
         if slot.as_ref().map(|k| k.edits) != Some(edits) {
-            *slot = Some(Box::new(Kind::build(kind, edits)));
+            *slot = Some(take(kind, edits));
         }
         match slot {
             Some(k) => f(k),
@@ -462,7 +506,8 @@ fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
 }
 
 /// **Build the Underfall's kinds now**, so no frame does: what stocking the
-/// Underfall calls. About 4 ms each, once a thread, again only if a knob moves.
+/// Underfall calls. About 4 ms each, once a process (a copy after, a thread),
+/// again only if a knob moves.
 pub fn warm() {
     warm_rows(0..KINDS);
 }
@@ -474,6 +519,8 @@ pub fn warm_wood() {
 }
 
 fn warm_rows(rows: std::ops::Range<usize>) {
+    // Which of them hangs, asked as one wakes.
+    homes::warm();
     for kind in rows {
         with_kind(kind, |_| ());
     }
@@ -670,6 +717,10 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
     };
     let den = (a.genome.mind.den > Fx::ZERO).then_some(origin);
     k.brain.resume(&l.brain, now, origin, den);
+    // What it is about, from what is kept, for how deep it swims.
+    let full = k.health.max(1);
+    let hurt = Fx::ratio(l.health.max(0) as i32, full) < tuning::breed_dive_hurt();
+    a.attend(k.brain.believes(now), l.brain.pursuit.chase > 0, hurt);
 }
 
 fn store(k: &Kind, l: &mut Live, share: u16, now: i32, origin: V3) {
@@ -841,7 +892,7 @@ impl Pool {
                 let blow = match k.actor.striking() {
                     Some((spec, frame, _))
                         if strike::beat(&spec, frame) == Beat::Strike
-                            || stone::blowing(&k.actor) =>
+                            || stone::blowing(&k.actor, place) =>
                     {
                         let hit = k.actor.hit_in(place);
                         (hit.count > 0).then_some(Blow {
@@ -907,7 +958,7 @@ impl Pool {
         // out before it costs a square root.
         let mut reach: [Option<(Fx, V3)>; ALL] = [None; ALL];
         for (kind, r) in reach.iter_mut().enumerate() {
-            if !kinds.contains(&kind) || self.slain >> kind & 1 != 0 {
+            if !kinds.contains(&kind) || (self.slain | RELICTS) >> kind & 1 != 0 {
                 continue;
             }
             let flat = home_flat(kind, map_origin);
@@ -1083,6 +1134,19 @@ pub struct PartBox {
     pub name: &'static str,
 }
 
+/// **How far under the surface a creature's back is**, metres (less than
+/// nought showing): for the picture, the play tool and the tests. `None` out
+/// of water, or for a slot with nobody alive.
+pub fn back_under(l: &Live, place: &dyn Place) -> Option<Fx> {
+    if !l.alive() {
+        return None;
+    }
+    let at = l.pos();
+    let (surface, bed) = place.water_column(at.x, at.z)?;
+    let height = with_kind(l.kind as usize, |k| k.actor.height());
+    (bed < surface).then(|| surface.sub(at.y.add(height)))
+}
+
 /// **A creature's boxes as it stands this frame**, posed by its own drive: the
 /// body's parts, in the world. Returns how many were written.
 pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS]) -> usize {
@@ -1152,6 +1216,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         heading: l.facing(),
         spread: s.spread,
         count: s.count,
+        swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
     })
 }
 

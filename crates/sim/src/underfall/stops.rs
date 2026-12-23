@@ -468,7 +468,7 @@ type Rect = (i32, i32, i32, i32);
 /// `(x0, x1, z0, z1)` in centimetres: what a stop keeps [`CLEAR_OF`] of.
 fn others() -> &'static [Rect] {
     static OTHERS: OnceLock<Vec<Rect>> = OnceLock::new();
-    OTHERS.get_or_init(|| {
+    crate::lazy::table(&OTHERS, || {
         let land = layout::land();
         let mut all: Vec<Solid> = Vec::new();
         all.extend(wreck::solids(&land));
@@ -500,7 +500,9 @@ fn rect_clear(r: ((i32, i32), (i32, i32)), by: i32) -> bool {
 /// Every hard entry of the table, once.
 fn hard() -> &'static [growth::Plant] {
     static HARD: OnceLock<Vec<growth::Plant>> = OnceLock::new();
-    HARD.get_or_init(|| growth::table().iter().filter(|p| p.hard).copied().collect())
+    crate::lazy::table(&HARD, || {
+        growth::table().iter().filter(|p| p.hard).copied().collect()
+    })
 }
 
 /// The nearest crystal cluster of [`LIT_SIZE`] or more within [`LIT_REACH`]
@@ -1069,7 +1071,7 @@ pub fn build(
 /// **The stops**: one for each station along the way, built once.
 pub fn stops() -> &'static [Stop] {
     static STOPS: OnceLock<Vec<Stop>> = OnceLock::new();
-    STOPS.get_or_init(place)
+    crate::lazy::table(&STOPS, place)
 }
 
 /// One station: where along the way, how far round it a spot is tried, and,

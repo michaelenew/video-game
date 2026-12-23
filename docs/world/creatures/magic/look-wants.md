@@ -35,3 +35,9 @@ leaves to be done, in the order it would be noticed.
 9. **A colour call** (design section 6): ember orange is the stone's warm. The fire school will
    want it too; one of them takes amber and the other a redder, brighter ember, decided with both
    in front of you.
+
+## The den mouth (marks, 2026-12-22)
+
+`docs/world/creatures/marks/den_fresh_3m.png`: the fresh den reads at 3 m and is lost in the
+grass by 8 m. Wants: clear the ground cover over a mark's footprint, and darken the spoil toward
+earth (it lights nearer grey). The cold form has not been seen in a picture yet.

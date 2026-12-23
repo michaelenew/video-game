@@ -209,6 +209,17 @@ fn underfall_landmarks() -> Vec<Landmark> {
         half: (rent::NEW_HOLE_X.1 - rent::NEW_HOLE_X.0) as f32 / 2.0,
         top: (layout::SHELF_TOP - layout::SHELF_UNDER) as f32,
     });
+    // The mountain, 360 m west of the climb-out on the lid (`shelf::peak`,
+    // the tall horn's foot course): named at the horn's middle, as wide as its
+    // foot, as high as its top over the lid.
+    let horn = sim::shelf::peak::PEAK[0];
+    let top = sim::shelf::peak::PEAK[sim::shelf::peak::TALL - 1].top;
+    out.push(Landmark {
+        name: "mountain",
+        foot: [cm(horn.x), cm(horn.foot), cm(horn.z)],
+        half: cm(horn.low),
+        top: cm(top - horn.foot),
+    });
     for c in columns::columns()
         .iter()
         .filter(|c| c.tree.kind == sim::underfall::growth::Kind::Tree)
@@ -678,6 +689,11 @@ impl Session {
 
     /// Is this point on the screen now, and not behind anything?
     pub(crate) fn visible(&self, point: V3) -> bool {
+        self.visible_at((self.aim, self.pitch), point)
+    }
+
+    /// [`Session::visible`], were the screen at this look.
+    pub(crate) fn visible_at(&self, (yaw, pitch): (u16, i16), point: V3) -> bool {
         let w = &self.w;
         let stones = sim::stones::gather(&w.players);
         let ground = w.terrain();
@@ -690,7 +706,7 @@ impl Session {
             bred: Default::default(),
             arena: &ground,
         };
-        let look = Input::looking_at(0, self.aim, self.pitch);
+        let look = Input::looking_at(0, yaw, pitch);
         aim::in_view(0, look, point, sim::tuning::SCREEN_HALF_VIEW, &scene)
     }
 

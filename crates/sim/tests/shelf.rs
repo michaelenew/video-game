@@ -1,0 +1,1082 @@
+//! **The Shelf's top traps nobody and breaks nothing** (round 1,
+//! `docs/world/shelf-r1/`): every mover in `MOVERS` walks and jumps out from
+//! the climb-out across the lid, and
+//!
+//! - reaches the foot of every lure (forward from the exit),
+//! - and every place on the lid it reaches can get back to the exit (nothing
+//!   traps: a drop onto the lid is one way only into the pit, which is the
+//!   Underfall's, and is not asked here);
+//! - no drift crushes or strands a rider: each drift's whole sweep keeps clear
+//!   of every fixed solid (but its own ledge, where it is meant to meet one);
+//! - nothing stands east of x -36 (the Underfall's) or over the hole, and the
+//!   spur tip's sight into the pit is untouched.
+//!
+//! The flood is `tests/no_traps.rs`'s, bounded to the Shelf's part of the lid.
+
+#![allow(dead_code, unused_imports)]
+use std::collections::HashMap;
+
+use sim::arena::{ArenaId, Terrain};
+use sim::class::MOVERS;
+use sim::underfall;
+use sim::{Class, DT, Fx, Input, V3, World, valley};
+
+/// The grid the flood is sampled on, in metres: a body is stood at the
+/// middle of each cell, and walked to the middle of the next.
+const CELL: i32 = 1;
+/// A sane cap on what is flooded: the reachable ground is a few hundred
+/// thousand cells; more than this and something is leaking out of the map.
+const MAX_NODES: usize = 900_000;
+
+/// The part of the lid that is flooded, whole metres: nodes outside it (or
+/// below the lid, in the pit) are recorded but not walked on from.
+const LO: (i32, i32) = (-450, 500);
+const HI: (i32, i32) = (-30, 800);
+/// What is asked of: a margin inside the flooded box.
+const ASK_LO: (i32, i32) = (-420, 520);
+const ASK_HI: (i32, i32) = (-36, 770);
+
+fn at_m(p: V3) -> (i32, i32, i32) {
+    (p.x.raw() >> 16, p.y.raw() >> 16, p.z.raw() >> 16)
+}
+
+fn in_region(p: V3) -> bool {
+    let (x, y, z) = at_m(p);
+    y >= 180 && x >= LO.0 && x <= HI.0 && z >= LO.1 && z <= HI.1
+}
+
+fn in_ask(p: V3) -> bool {
+    let (x, y, z) = at_m(p);
+    y >= 180 && x >= ASK_LO.0 && x <= ASK_HI.0 && z >= ASK_LO.1 && z <= ASK_HI.1
+}
+/// How near a node's height a landing is that it is the same footing.
+const SAME_FOOTING: Fx = Fx::ratio(7, 20);
+
+fn world(class: Class) -> World {
+    World::arrive(
+        [class, class],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    )
+}
+
+fn m(v: i32) -> Fx {
+    Fx::from_int(v)
+}
+
+type Cell = (i32, i32);
+
+fn cell_of(p: V3) -> Cell {
+    (
+        (p.x.raw() >> 16).div_euclid(CELL),
+        (p.z.raw() >> 16).div_euclid(CELL),
+    )
+}
+
+/// The middle of a cell, flat.
+fn middle(c: Cell) -> (Fx, Fx) {
+    let half = Fx::ratio(CELL, 2);
+    (m(c.0 * CELL).add(half), m(c.1 * CELL).add(half))
+}
+
+/// One jump of a class, recorded off a real world: where the body is at each
+/// frame, relative to where the jump was pressed, flying along `+x`.
+#[derive(Clone)]
+struct Jump {
+    at: Vec<(i32, i32, i32)>,
+}
+
+/// What a class can do, measured: its walk speed and the jumps it can make
+/// (a tap, a short hold and the full hold).
+struct Mover {
+    class: Class,
+    speed: Fx,
+    jumps: Vec<Jump>,
+}
+
+fn measure(class: Class) -> Mover {
+    let mut jumps = Vec::new();
+    let mut speed = Fx::ZERO;
+    for hold in [3u32, 8, 60] {
+        let mut w = World::with_classes([class, class]);
+        // **Along +z, from the south wall.** The proving ground is 28 m
+        // square with a 1.5 m platform 5 m east of the spawn: run along +x
+        // from the spawn and every hold of every class was cut off at
+        // 2.83 m (measured 2026-12-16), the jump's length being the room
+        // the platform left, not the jump. Along +z from the wall there are
+        // 26 m clear, which is a run-up and the longest jump. Recorded
+        // forward along the run and sideways to its right, as flown along +x.
+        w.players[0].pos = V3::new(Fx::ZERO, Fx::ZERO, m(-13));
+        w.players[1].pos = V3::new(m(10), Fx::ZERO, m(10));
+        let yaw = 0x4000;
+        let look = |keys: u16| Input::looking_at(keys, yaw, 0);
+        // Up to speed, on the flat.
+        for _ in 0..40 {
+            w.advance([look(Input::W), Input::default()]);
+        }
+        let p0 = w.players[0].pos;
+        w.advance([look(Input::W), Input::default()]);
+        speed = w.players[0].pos.z.sub(p0.z).div(DT);
+        let start = w.players[0].pos;
+        let mut at = vec![(0, 0, 0)];
+        let mut left = false;
+        for i in 0..400u32 {
+            let keys = if i < hold {
+                Input::W | Input::SPACE
+            } else {
+                Input::W
+            };
+            w.advance([look(keys), Input::default()]);
+            let p = w.players[0].pos;
+            at.push((
+                p.z.sub(start.z).raw(),
+                start.x.sub(p.x).raw(),
+                p.y.sub(start.y).raw(),
+            ));
+            if !w.players[0].grounded {
+                left = true;
+            }
+            if left && w.players[0].grounded {
+                break;
+            }
+        }
+        jumps.push(Jump { at });
+    }
+    Mover {
+        class,
+        speed,
+        jumps,
+    }
+}
+
+/// The sixteen directions a jump is sent along, as unit vectors `(x, z)`.
+fn bearings() -> Vec<(Fx, Fx)> {
+    (0..16)
+        .map(|k| {
+            let d = V3::from_turns(Fx::from_raw(k * 4096));
+            (d.x, d.z)
+        })
+        .collect()
+}
+
+/// A body being moved by a probe through the real collision, frame by frame.
+struct Body<'a> {
+    terr: &'a Terrain,
+    pos: V3,
+    vel: V3,
+    grounded: bool,
+}
+
+impl Body<'_> {
+    /// One frame: the flat velocity wished (and the vertical, if the probe
+    /// sets it), gravity otherwise, and the ground's say. `false` when the
+    /// body has left the map.
+    fn step(&mut self, flat: (Fx, Fx), vy: Option<Fx>) -> bool {
+        self.vel.x = flat.0;
+        self.vel.z = flat.1;
+        self.vel.y = match vy {
+            Some(v) => v,
+            None => self.vel.y.add(sim::tuning::gravity().mul(DT)),
+        };
+        let next = self.pos.add(self.vel.scale(DT));
+        if !self.terr.inside(next) {
+            return false;
+        }
+        let r = self.terr.resolve(next, self.vel, self.grounded);
+        self.pos = r.pos;
+        self.vel = r.vel;
+        self.grounded = r.grounded;
+        if self.grounded && self.vel.y.raw() < 0 {
+            self.vel.y = Fx::ZERO;
+        }
+        true
+    }
+}
+
+fn flat_between(a: V3, b: V3) -> Fx {
+    sim::math::wide_flat_len(V3::new(b.x.sub(a.x), Fx::ZERO, b.z.sub(a.z)))
+}
+
+/// **Is a walk's rise one a person walks**: a step (`step_over`), or ground
+/// no steeper than the land allows, *measured along the way walked*. The
+/// land's own rule reads the slope along each axis (`Terrain::downhill`), so
+/// ground that is 40% too steep for the limit when it runs diagonally to
+/// them is climbed by a body that goes exactly diagonally, and by nobody who
+/// is pointing at where they want to be. A way out that only that body finds
+/// is not a way out (see the report: this is what the pool's one exit is).
+fn climbable(from: V3, to: V3) -> bool {
+    let rise = to.y.sub(from.y);
+    rise.raw() <= sim::tuning::step_over().raw()
+        || rise.raw()
+            <= sim::tuning::terrain_steepest()
+                .mul(flat_between(from, to))
+                .add(Fx::ratio(1, 10))
+                .raw()
+}
+
+/// **Is this ground a body stands on, whatever way it faces**: on the land,
+/// the slope *as a vector* is no steeper than the limit (`Terrain::downhill`
+/// asks each axis alone, so ground that is a 40% too steep along its fall
+/// line still holds a body standing, and lets it walk only a wedge of
+/// headings round the diagonal). On a box's top, or anywhere the floor under
+/// the feet is not the land, it is flat.
+fn steady_ground(terr: &Terrain, p: V3) -> bool {
+    let floor = terr.relief_at(p.x, p.z);
+    if !terr.on_land(p.x, p.z) || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw() {
+        return true;
+    }
+    let e = Fx::ratio(1, 2);
+    let h = |x: Fx, z: Fx| terr.relief_at(x, z);
+    let gx = h(p.x.add(e), p.z).sub(h(p.x.sub(e), p.z));
+    let gz = h(p.x, p.z.add(e)).sub(h(p.x, p.z.sub(e)));
+    sim::math::wide_flat_len(V3::new(gx, Fx::ZERO, gz)).raw()
+        <= sim::tuning::terrain_steepest().add(Fx::ratio(1, 20)).raw()
+}
+
+/// Walk `from` to the middle of `to`, steering at it, through the real
+/// collision: where the body is at rest there, if it gets so far.
+fn walk_to(terr: &Terrain, from: V3, to: (Fx, Fx), speed: Fx) -> Option<V3> {
+    let mut b = Body {
+        terr,
+        pos: from,
+        vel: V3::ZERO,
+        grounded: true,
+    };
+    let near = Fx::ratio(1, 6);
+    let mut mark = from;
+    for i in 0..150u32 {
+        let (dx, dz) = (to.0.sub(b.pos.x), to.1.sub(b.pos.z));
+        let dist = sim::math::wide_len(V3::new(dx, Fx::ZERO, dz));
+        if b.grounded && dist.raw() < near.raw() {
+            return Some(b.pos);
+        }
+        // Steer, and do not overshoot.
+        let v = speed.min(dist.div(DT));
+        let want = if dist.raw() == 0 {
+            (Fx::ZERO, Fx::ZERO)
+        } else {
+            (dx.div(dist).mul(v), dz.div(dist).mul(v))
+        };
+        if !b.step(want, None) {
+            return None;
+        }
+        // Against something: half a second and not a metre on.
+        if i % 30 == 29 {
+            let moved = flat_between(mark, b.pos);
+            if b.grounded && moved.raw() < m(1).raw() && dist.raw() > m(1).raw() {
+                return None;
+            }
+            mark = b.pos;
+        }
+    }
+    // Not there: but a body that has gone down something it cannot stand on
+    // has gone down it. That is a slide, and a way down: it comes to rest
+    // at the foot (a wall is not: it stays where it was).
+    let foot = rest(terr, b.pos)?;
+    (foot.y.raw() <= from.y.sub(m(1)).raw()).then_some(foot)
+}
+
+/// Where a body put down at `at` comes to rest with nothing pressed: where
+/// it stands, or the foot of whatever it slides down.
+fn rest(terr: &Terrain, at: V3) -> Option<V3> {
+    let mut b = Body {
+        terr,
+        pos: at,
+        vel: V3::ZERO,
+        grounded: true,
+    };
+    let mut still = 0;
+    for _ in 0..600 {
+        let before = b.pos;
+        if !b.step((Fx::ZERO, Fx::ZERO), None) {
+            return None;
+        }
+        let moved = sim::math::wide_len(b.pos.sub(before));
+        if b.grounded && moved.raw() < Fx::ratio(1, 200).raw() {
+            still += 1;
+            if still >= 5 {
+                return Some(b.pos);
+            }
+        } else {
+            still = 0;
+        }
+    }
+    None
+}
+
+/// A jump of the class's, recorded, flown from `from` along `dir` through
+/// the real collision until it is down again; then walked to the middle of
+/// the cell it came down in.
+fn jump(terr: &Terrain, from: V3, dir: (Fx, Fx), j: &Jump, speed: Fx) -> Option<V3> {
+    let rot = |a: (i32, i32, i32)| {
+        let (x, z) = (Fx::from_raw(a.0), Fx::from_raw(a.1));
+        (
+            x.mul(dir.0).sub(z.mul(dir.1)),
+            x.mul(dir.1).add(z.mul(dir.0)),
+            Fx::from_raw(a.2),
+        )
+    };
+    let mut b = Body {
+        terr,
+        pos: from,
+        vel: V3::ZERO,
+        grounded: true,
+    };
+    let mut last = rot(j.at[0]);
+    let mut delta = (Fx::ZERO, Fx::ZERO, Fx::ZERO);
+    let g = sim::tuning::gravity().mul(DT).mul(DT);
+    for i in 1..j.at.len() + 400 {
+        if i < j.at.len() {
+            let now = rot(j.at[i]);
+            delta = (now.0.sub(last.0), now.1.sub(last.1), now.2.sub(last.2));
+            last = now;
+        } else {
+            // Past the recorded flight: on as it was going, falling.
+            delta.2 = delta.2.add(g);
+        }
+        let v = (delta.0.div(DT), delta.1.div(DT), delta.2.div(DT));
+        if !b.step((v.0, v.1), Some(v.2)) {
+            return None;
+        }
+        if i > 2 && b.grounded && delta.2.raw() <= 0 {
+            // Landed: on steep ground that is a slide, to wherever it ends.
+            let down = rest(terr, b.pos)?;
+            let end = walk_to(terr, down, middle(cell_of(down)), speed)?;
+            return steady_ground(terr, end).then_some(end);
+        }
+    }
+    None
+}
+
+/// The flooded ground: a node at the middle of each cell a body can stand in
+/// (one for each footing there), and where a walk or a jump from each lands.
+#[derive(Clone, Default)]
+struct Graph {
+    at: Vec<V3>,
+    cells: HashMap<Cell, Vec<u32>>,
+    out: Vec<Vec<u32>>,
+    /// Which nodes' jumps have been tried.
+    jumped: Vec<bool>,
+    /// The speed each node has been walked from at, and how many of its eight
+    /// ways went nowhere: its walks are in `out` and are not walked twice.
+    walked: Vec<Option<(Fx, usize)>>,
+}
+
+impl Graph {
+    /// The node a body that came down at `p` is at, made if it is new.
+    fn node(&mut self, p: V3) -> (u32, bool) {
+        let c = cell_of(p);
+        if let Some(ids) = self.cells.get(&c) {
+            for &id in ids {
+                if self.at[id as usize].y.sub(p.y).abs().raw() <= SAME_FOOTING.raw() {
+                    return (id, false);
+                }
+            }
+        }
+        let id = self.at.len() as u32;
+        self.at.push(p);
+        self.cells.entry(c).or_default().push(id);
+        self.out.push(Vec::new());
+        self.jumped.push(false);
+        self.walked.push(None);
+        (id, true)
+    }
+}
+
+/// Map `f` over `items` on every core there is: a probe is a pure function
+/// of the ground, so the order they finish in changes nothing.
+fn par<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let n = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(8);
+    let size = items.len().div_ceil(n).max(1);
+    std::thread::scope(|s| {
+        let f = &f;
+        let hands: Vec<_> = items
+            .chunks(size)
+            .map(|chunk| s.spawn(move || chunk.iter().map(f).collect::<Vec<R>>()))
+            .collect();
+        hands
+            .into_iter()
+            .flat_map(|h| h.join().expect("a probe panicked"))
+            .collect()
+    })
+}
+
+/// Nodes that can reach `goal` along the graph's edges: a search backward
+/// from it.
+fn reach_goal(g: &Graph, goal: u32) -> Vec<bool> {
+    let n = g.at.len();
+    let mut back: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for (a, outs) in g.out.iter().enumerate() {
+        for &b in outs {
+            back[b as usize].push(a as u32);
+        }
+    }
+    let mut seen = vec![false; n];
+    let mut stack = vec![goal];
+    seen[goal as usize] = true;
+    while let Some(v) = stack.pop() {
+        for &u in &back[v as usize] {
+            if !seen[u as usize] {
+                seen[u as usize] = true;
+                stack.push(u);
+            }
+        }
+    }
+    seen
+}
+
+/// The eight neighbours a walk is tried toward.
+const WALKS: [(i32, i32); 8] = [
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
+
+/// Where a walk from node `from` toward each neighbour comes to rest, and
+/// how many of the eight went nowhere (an edge of the footing).
+fn walks_from(terr: &Terrain, from: V3, speed: Fx) -> (Vec<V3>, usize) {
+    if !in_region(from) {
+        return (Vec::new(), 0);
+    }
+    let c = cell_of(from);
+    let all: Vec<Option<V3>> = WALKS
+        .iter()
+        .map(|&(dx, dz)| {
+            let to = middle((c.0 + dx, c.1 + dz));
+            let end = walk_to(terr, from, to, speed)?;
+            (climbable(from, end) && steady_ground(terr, end)).then_some(end)
+        })
+        .collect();
+    let failed = all.iter().filter(|e| e.is_none()).count();
+    (all.into_iter().flatten().collect(), failed)
+}
+
+/// Flood from the spawn by walking: every cell the ground lets a body walk
+/// or fall to.
+fn flood_walk(terr: &Terrain, spawn: V3, speed: Fx) -> Graph {
+    let mut g = Graph::default();
+    let (s, _) = g.node(spawn);
+    let mut frontier = vec![s];
+    while !frontier.is_empty() {
+        let ends = par(&frontier, |&id| walks_from(terr, g.at[id as usize], speed));
+        let mut next = Vec::new();
+        for (&id, (ends, failed)) in frontier.iter().zip(ends) {
+            g.walked[id as usize] = Some((speed, failed));
+            for p in ends {
+                let (to, fresh) = g.node(p);
+                if to != id {
+                    g.out[id as usize].push(to);
+                }
+                if fresh {
+                    next.push(to);
+                }
+            }
+        }
+        assert!(
+            g.at.len() < MAX_NODES,
+            "the flood is leaking: {} nodes",
+            g.at.len()
+        );
+        frontier = next;
+    }
+    g
+}
+
+/// [`flood_walk`] from the Underfall's spawn, made once for the tests here
+/// that ask it: they start in one place and walk at one speed.
+fn the_walk(terr: &Terrain, spawn: V3, speed: Fx) -> &'static Graph {
+    static WALK: std::sync::OnceLock<(V3, Fx, Graph)> = std::sync::OnceLock::new();
+    let (at, pace, g) = WALK.get_or_init(|| (spawn, speed, flood_walk(terr, spawn, speed)));
+    assert!(*at == spawn && *pace == speed, "one walk, from one place");
+    g
+}
+
+/// **A jump that is a way out, not a knife edge**: one that lands where the
+/// jumps either side of its bearing (a sixteenth of a turn off each way) land
+/// within a cell of it. A wall that gives way only along one exact bearing --
+/// ground the land's per-axis slope rule lets a body climb on the diagonal and
+/// nowhere else -- is climbed by a body that goes that way and by nobody
+/// pointing at where they want to be. A sheer lip, jumped from anywhere along
+/// it, is a way out; so is a gap between trunks that the jumps either side
+/// of the gap's own bearing also clear.
+fn steady(lands: &[Option<V3>]) -> Vec<V3> {
+    let n = lands.len();
+    let near = |a: V3, b: V3| {
+        let (ca, cb) = (cell_of(a), cell_of(b));
+        (ca.0 - cb.0).abs() <= 1 && (ca.1 - cb.1).abs() <= 1
+    };
+    (0..n)
+        .filter_map(|i| {
+            let here = lands[i]?;
+            let (a, b) = (lands[(i + n - 1) % n]?, lands[(i + 1) % n]?);
+            (near(here, a) && near(here, b)).then_some(here)
+        })
+        .collect()
+}
+
+/// Add a mover's jumps, from every node that cannot get home without them
+/// (and from everything they reach): a jump may land somewhere new, which is
+/// walked on from like any other.
+fn add_jumps(terr: &Terrain, g: &mut Graph, mover: &Mover, home: u32) {
+    let stuck = reach_goal(g, home);
+    let frontier: Vec<u32> = (0..g.at.len() as u32)
+        .filter(|&i| !stuck[i as usize])
+        .collect();
+    add_jumps_from(terr, g, mover, frontier);
+}
+
+/// `add_jumps`, from the nodes given (and everything they reach).
+fn add_jumps_from(terr: &Terrain, g: &mut Graph, mover: &Mover, mut frontier: Vec<u32>) {
+    let dirs = bearings();
+    for &id in &frontier {
+        g.jumped[id as usize] = true;
+    }
+    while !frontier.is_empty() {
+        let ends = par(&frontier, |&id| {
+            let from = g.at[id as usize];
+            let (mut out, failed) = match g.walked[id as usize] {
+                Some((speed, failed)) if speed == mover.speed => (Vec::new(), failed),
+                _ => walks_from(terr, from, mover.speed),
+            };
+            // A jump from the middle of open ground lands on open ground:
+            // only from where the footing runs out.
+            if failed > 0 {
+                for j in &mover.jumps {
+                    let lands: Vec<Option<V3>> = dirs
+                        .iter()
+                        .map(|&d| jump(terr, from, d, j, mover.speed))
+                        .collect();
+                    out.extend(steady(&lands));
+                }
+            }
+            out
+        });
+        let mut next = Vec::new();
+        for (&id, ends) in frontier.iter().zip(ends) {
+            for p in ends {
+                let (to, fresh) = g.node(p);
+                if to != id {
+                    g.out[id as usize].push(to);
+                }
+                if fresh {
+                    g.jumped[to as usize] = true;
+                    next.push(to);
+                }
+            }
+        }
+        assert!(g.at.len() < MAX_NODES, "the flood is leaking");
+        frontier = next;
+    }
+}
+
+/// Group a set of nodes into clumps of neighbouring cells on one level.
+fn clumps(g: &Graph, bad: &[u32]) -> Vec<Vec<u32>> {
+    let mut seen: HashMap<u32, ()> = HashMap::new();
+    let bad_set: HashMap<u32, ()> = bad.iter().map(|&b| (b, ())).collect();
+    let mut out = Vec::new();
+    for &b in bad {
+        if seen.contains_key(&b) {
+            continue;
+        }
+        let mut clump = vec![];
+        let mut stack = vec![b];
+        seen.insert(b, ());
+        while let Some(v) = stack.pop() {
+            clump.push(v);
+            let p = g.at[v as usize];
+            let c = cell_of(p);
+            for dx in -1..=1 {
+                for dz in -1..=1 {
+                    for &n in g.cells.get(&(c.0 + dx, c.1 + dz)).into_iter().flatten() {
+                        if bad_set.contains_key(&n)
+                            && !seen.contains_key(&n)
+                            && g.at[n as usize].y.sub(p.y).abs().raw() <= m(3).raw()
+                        {
+                            seen.insert(n, ());
+                            stack.push(n);
+                        }
+                    }
+                }
+            }
+        }
+        out.push(clump);
+    }
+    out
+}
+
+use sim::shelf;
+use sim::shelf::kit::{TOP, polar};
+
+/// **A top a body simply walks off is not a trap.** The flood walks a cell at
+/// a time and its jumps are flown for as long as a level jump, so a drop of
+/// seven metres off a domed rock (the Underfall's, at -46 585) is a way down
+/// neither sees. Walk one way for four seconds instead: down on the lid, west
+/// of the hole's ground, is out.
+fn walks_off(terr: &Terrain, from: V3, speed: Fx) -> bool {
+    if from.y.raw() < m(191).raw() {
+        return false;
+    }
+    WALKS.iter().any(|&(dx, dz)| {
+        let mut b = Body {
+            terr,
+            pos: from,
+            vel: V3::ZERO,
+            grounded: true,
+        };
+        let len = sim::math::wide_len(V3::new(m(dx), Fx::ZERO, m(dz)));
+        let v = (m(dx).div(len).mul(speed), m(dz).div(len).mul(speed));
+        (0..240).all(|_| b.step(v, None))
+            && b.grounded
+            && b.pos.y.raw() < Fx::ratio(381, 2).raw()
+            && b.pos.x.raw() < m(-36).raw()
+    })
+}
+
+/// The feet of the lures, map centimetres: a place on the lid beside each.
+fn feet() -> Vec<(&'static str, (i32, i32))> {
+    use sim::shelf::peg;
+    vec![
+        ("A1 tumble, east end", (-5000, 55000)),
+        ("A1 tumble, crow rock", (-10400, 58900)),
+        ("A3 stair, plaque", (-32000, 54800)),
+        ("S2 mat, middle", (-7200, 60500)),
+        ("S3 peg, foot", polar(peg::PEG, 600, peg::R_FOOT + 700)),
+        (
+            "S3 peg, first step",
+            polar(
+                peg::PEG,
+                peg::FIRST_TURN - peg::STEPS[0],
+                peg::STEP_AT + 500,
+            ),
+        ),
+    ]
+}
+
+/// **The peg can be started**: every mover, on real input, jumps from the
+/// ground onto the first step and from the step onto the first ledge.
+#[test]
+fn every_mover_gets_from_the_ground_to_the_pegs_first_ledge() {
+    use sim::shelf::peg;
+    let cm = |v: i32| Fx::ratio(v, 100);
+    let step = peg::first_step();
+    let ledge = peg::ledges()[0].0;
+    let step_top = cm(TOP + peg::STEP_TOP);
+    let ledge_top = cm(TOP + peg::TOPS[0]);
+    // The ground spot: straight out from the trunk past the step.
+    let ground = polar(
+        peg::PEG,
+        peg::FIRST_TURN - peg::STEPS[0],
+        peg::STEP_AT + 900,
+    );
+    for class in MOVERS {
+        let up = |from: (i32, i32), y: Fx, to: (i32, i32), top: Fx| -> bool {
+            // Jump pressed at once or after a short run, held for a while or
+            // the whole way.
+            [0u32, 6, 12, 20, 30].iter().any(|&run| {
+                [8u32, 20, 90].iter().any(|&hold| {
+                    let mut w = world(class);
+                    let o = w.map_origin();
+                    let p = &mut w.players[0];
+                    p.pos = V3::new(cm(from.0), y, cm(from.1)).sub(o);
+                    p.vel = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
+                    p.grounded = true;
+                    let d = V3::new(cm(to.0 - from.0), Fx::ZERO, cm(to.1 - from.1));
+                    let yaw = (sim::math::atan2_turns(d.z, d.x).raw() & 0xFFFF) as u16;
+                    for f in 0..150u32 {
+                        let p = w.players[0];
+                        let at = p.pos.add(w.map_origin());
+                        if p.grounded && at.y.sub(top).abs().raw() < SAME_FOOTING.raw() {
+                            return true;
+                        }
+                        let mut keys = Input::W;
+                        if f >= run && f < run + hold {
+                            keys |= Input::SPACE;
+                        }
+                        w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+                    }
+                    false
+                })
+            })
+        };
+        assert!(
+            up(ground, cm(TOP), step, step_top),
+            "{class:?}: no jump from the ground to the peg's first step"
+        );
+        assert!(
+            up(step, step_top, ledge, ledge_top),
+            "{class:?}: no jump from the peg's first step to its first ledge"
+        );
+    }
+}
+
+/// **Every mover walks from the exit to the foot of every lure and back, and
+/// nothing on the Shelf's top traps one.**
+#[test]
+fn every_mover_walks_to_every_lure_and_back_and_nothing_traps() {
+    let w = world(Class::Champion);
+    let terr = w.terrain();
+    let spawn = {
+        // Clear of the Underfall's rocks: the cell's middle is what is
+        // walked to, so it has to be open ground.
+        let at = V3::new(m(-40), Fx::from_int(1000), m(574));
+        let y = terr.ground_under(at);
+        V3::new(m(-40), y, m(574))
+    };
+    eprintln!("spawn at y {:?}", spawn.y.to_f32_for_render());
+    let movers: Vec<Mover> = MOVERS.iter().map(|&c| measure(c)).collect();
+    let slowest = Fx::from_raw(movers.iter().map(|m| m.speed.raw()).min().unwrap());
+    let t0 = std::time::Instant::now();
+    let walked = flood_walk(&terr, spawn, slowest);
+    eprintln!(
+        "walked {} nodes in {:.1}s",
+        walked.at.len(),
+        t0.elapsed().as_secs_f32()
+    );
+    let mut bad_all = Vec::new();
+    for mover in &movers {
+        let mut g = walked.clone();
+        let t1 = std::time::Instant::now();
+        let all: Vec<u32> = (0..g.at.len() as u32).collect();
+        add_jumps_from(&terr, &mut g, mover, all);
+        let home = g.cells[&cell_of(spawn)][0];
+        let back = reach_goal(&g, home);
+        // Forward from the spawn.
+        let mut fwd = vec![false; g.at.len()];
+        let mut stack = vec![home];
+        fwd[home as usize] = true;
+        while let Some(v) = stack.pop() {
+            for &u in &g.out[v as usize] {
+                if !fwd[u as usize] {
+                    fwd[u as usize] = true;
+                    stack.push(u);
+                }
+            }
+        }
+        let high = (0..g.at.len())
+            .filter(|&i| fwd[i] && g.at[i].y.raw() >> 16 >= 195)
+            .count();
+        let max_y = (0..g.at.len())
+            .filter(|&i| fwd[i])
+            .map(|i| g.at[i].y.raw() >> 16)
+            .max()
+            .unwrap_or(0);
+        eprintln!(
+            "{:?}: {} nodes, {} reached above 195 m (top {} m), {:.1}s",
+            mover.class,
+            g.at.len(),
+            high,
+            max_y,
+            t1.elapsed().as_secs_f32()
+        );
+        for (name, (fx, fz)) in feet() {
+            let found = (0..g.at.len()).find(|&i| {
+                let (x, y, z) = (
+                    g.at[i].x.raw() >> 16,
+                    g.at[i].y.raw() >> 16,
+                    g.at[i].z.raw() >> 16,
+                );
+                (x * 100 - fx).abs() < 300 && (z * 100 - fz).abs() < 300 && (y - 190).abs() <= 1
+            });
+            match found {
+                None => bad_all.push(format!(
+                    "{:?}: no footing near the foot of {name} {:?}",
+                    mover.class,
+                    (fx, fz)
+                )),
+                Some(i) => {
+                    if !fwd[i] {
+                        bad_all.push(format!(
+                            "{:?}: the foot of {name} is not walked to",
+                            mover.class
+                        ));
+                    }
+                    if !back[i] {
+                        bad_all.push(format!(
+                            "{:?}: the foot of {name} cannot get back to the exit",
+                            mover.class
+                        ));
+                    }
+                }
+            }
+        }
+        let bad: Vec<u32> = (0..g.at.len() as u32)
+            .filter(|&i| in_ask(g.at[i as usize]) && !back[i as usize] && fwd[i as usize])
+            .collect();
+        if std::env::var("SHELF_DEBUG").is_ok() {
+            for &i in bad.iter().take(12) {
+                let p = g.at[i as usize];
+                eprintln!(
+                    "{:?} bad node {:?} out {:?} walked {:?}",
+                    mover.class,
+                    (
+                        p.x.to_f32_for_render(),
+                        p.y.to_f32_for_render(),
+                        p.z.to_f32_for_render()
+                    ),
+                    g.out[i as usize]
+                        .iter()
+                        .map(|&o| {
+                            let q = g.at[o as usize];
+                            (
+                                q.x.to_f32_for_render(),
+                                q.y.to_f32_for_render(),
+                                q.z.to_f32_for_render(),
+                            )
+                        })
+                        .collect::<Vec<_>>(),
+                    g.walked[i as usize].map(|w| w.1)
+                );
+            }
+        }
+        for c in clumps(&g, &bad) {
+            if c.len() < 2 || walks_off(&terr, g.at[c[0] as usize], mover.speed) {
+                continue;
+            }
+            let r = |f: fn(&V3) -> i32| {
+                let v: Vec<i32> = c.iter().map(|&i| f(&g.at[i as usize])).collect();
+                (*v.iter().min().unwrap(), *v.iter().max().unwrap())
+            };
+            bad_all.push(format!(
+                "{:?}: {} cells cannot get back: x {:?} z {:?} y {:?}",
+                mover.class,
+                c.len(),
+                r(|p| p.x.raw() >> 16),
+                r(|p| p.z.raw() >> 16),
+                r(|p| p.y.raw() >> 16)
+            ));
+        }
+    }
+    assert!(bad_all.is_empty(), "\n{}", bad_all.join("\n"));
+}
+
+/// Nothing is east of x -36 (the Underfall's), over the hole, or off the lid.
+#[test]
+fn the_shelf_keeps_off_the_undefalls_ground() {
+    for (name, part) in shelf::parts() {
+        let mut boxes: Vec<(String, sim::arena::Solid)> =
+            part.solids.iter().map(|s| (name.to_string(), *s)).collect();
+        for d in &part.drifts {
+            let sw = d.swept();
+            boxes.push((format!("{name} (drift)"), sw));
+        }
+        for (what, b) in boxes {
+            let (x1, x0) = (b.max.x.raw() >> 16, b.min.x.raw() >> 16);
+            let (z0, z1) = (b.min.z.raw() >> 16, b.max.z.raw() >> 16);
+            assert!(x1 <= -36, "{what} reaches x {x1} m");
+            for (x, z) in [
+                (x0, z0),
+                (x0, z1),
+                (x1, z0),
+                (x1, z1),
+                ((x0 + x1) / 2, (z0 + z1) / 2),
+            ] {
+                assert!(
+                    !sim::underfall::rent::open_to_sky(x, z),
+                    "{what} stands over the hole at ({x}, {z})"
+                );
+            }
+            assert!(b.min.y.raw() >> 16 >= 185, "{what} is below the lid");
+        }
+    }
+}
+
+/// No drift, at any point of its cycle, comes within half a metre of a fixed
+/// solid of the Shelf (a squeeze or a strand), asked of the real shapes.
+#[test]
+fn no_drift_crushes_or_strands_a_rider() {
+    let parts = shelf::parts();
+    let fixed: Vec<(&str, sim::arena::Solid)> = parts
+        .iter()
+        .flat_map(|(n, p)| p.solids.iter().map(move |s| (*n, *s)))
+        .collect();
+    let pad = Fx::ratio(1, 2);
+    let step = Fx::ratio(2, 5);
+    let mut bad = Vec::new();
+    for (name, part) in &parts {
+        for (di, d) in part.drifts.iter().enumerate() {
+            let period = d.period();
+            for k in 0..16 {
+                let s = d.at(k * period / 16);
+                let near: Vec<&(&str, sim::arena::Solid)> = fixed
+                    .iter()
+                    .filter(|(_, f)| {
+                        f.min.x.sub(pad).raw() < s.max.x.raw()
+                            && f.max.x.add(pad).raw() > s.min.x.raw()
+                            && f.min.z.sub(pad).raw() < s.max.z.raw()
+                            && f.max.z.add(pad).raw() > s.min.z.raw()
+                            && f.min.y.raw() < s.max.y.raw()
+                            && f.max.y.raw() > s.min.y.raw()
+                    })
+                    .collect();
+                if near.is_empty() {
+                    continue;
+                }
+                let mut y = s.min.y;
+                'scan: while y.raw() <= s.max.y.raw() {
+                    let mut z = s.min.z;
+                    while z.raw() <= s.max.z.raw() {
+                        let mut x = s.min.x;
+                        while x.raw() <= s.max.x.raw() {
+                            if s.covers_at(x, z, y, Fx::ZERO) {
+                                for (other, f) in &near {
+                                    if f.covers_at(x, z, y, pad) {
+                                        bad.push(format!(
+                                            "{name} drift {di} (frame {}) at ({:.1}, {:.1}, {:.1}) is within half a metre of a solid of {other}",
+                                            k * period / 16,
+                                            x.to_f32_for_render(),
+                                            y.to_f32_for_render(),
+                                            z.to_f32_for_render()
+                                        ));
+                                        break 'scan;
+                                    }
+                                }
+                            }
+                            x = x.add(step);
+                        }
+                        z = z.add(step);
+                    }
+                    y = y.add(step);
+                }
+            }
+        }
+    }
+    bad.dedup();
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
+
+/// How many solids and drifts: printed for the report, held to a ceiling.
+#[test]
+fn the_cost_is_counted() {
+    let mut solids = 0;
+    let mut drifts = 0;
+    for (name, part) in shelf::parts() {
+        eprintln!(
+            "{name}: {} solids, {} drifts",
+            part.solids.len(),
+            part.drifts.len()
+        );
+        solids += part.solids.len();
+        drifts += part.drifts.len();
+    }
+    eprintln!("total: {solids} solids, {drifts} drifts");
+    assert!(solids < 1500 && drifts < 40);
+}
+
+#[test]
+fn zz_dump_near() {
+    let at = std::env::var("DUMP").unwrap_or_default();
+    let v: Vec<i32> = at.split(',').filter_map(|t| t.parse().ok()).collect();
+    if v.len() < 2 {
+        return;
+    }
+    for (name, part) in shelf::parts() {
+        for s in &part.solids {
+            let (x0, x1, z0, z1) = (
+                s.min.x.raw() >> 16,
+                s.max.x.raw() >> 16,
+                s.min.z.raw() >> 16,
+                s.max.z.raw() >> 16,
+            );
+            if (x0 + x1) / 2 - v[0] > -9
+                && (x0 + x1) / 2 - v[0] < 9
+                && (z0 + z1) / 2 - v[1] > -9
+                && (z0 + z1) / 2 - v[1] < 9
+            {
+                eprintln!(
+                    "{name}: x {x0}..{x1} z {z0}..{z1} y {:.1}..{:.1} {:?}",
+                    s.min.y.to_f32_for_render(),
+                    s.max.y.to_f32_for_render(),
+                    s.shape
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn zz_map() {
+    let at = std::env::var("MAP").unwrap_or_default();
+    let v: Vec<i32> = at.split(',').filter_map(|t| t.parse().ok()).collect();
+    if v.len() < 2 {
+        return;
+    }
+    let w = world(Class::Champion);
+    let terr = w.terrain();
+    for dz in (-12..=12).rev() {
+        let mut line = String::new();
+        for dx in -16..=16 {
+            let x = Fx::ratio(v[0] * 4 + dx, 4);
+            let z = Fx::ratio(v[1] * 4 + dz, 4);
+            let y = terr
+                .ground_under(V3::new(x, Fx::from_int(1000), z))
+                .to_f32_for_render();
+            let c = if y < 190.3 {
+                '.'
+            } else if y < 192.0 {
+                '-'
+            } else if y < 194.0 {
+                '+'
+            } else if y < 197.0 {
+                '#'
+            } else {
+                '@'
+            };
+            line.push(c);
+        }
+        eprintln!("{line}");
+    }
+}
+
+#[test]
+fn zz_probe() {
+    let at = std::env::var("PROBE").unwrap_or_default();
+    let v: Vec<f32> = at.split(',').filter_map(|t| t.parse().ok()).collect();
+    if v.len() < 2 {
+        return;
+    }
+    let w = world(Class::Champion);
+    let terr = w.terrain();
+    let from = V3::new(
+        Fx::from_raw((v[0] * 65536.0) as i32),
+        Fx::from_int(190),
+        Fx::from_raw((v[1] * 65536.0) as i32),
+    );
+    let speed = measure(Class::Champion).speed;
+    let c = cell_of(from);
+    for &(dx, dz) in WALKS.iter() {
+        let to = middle((c.0 + dx, c.1 + dz));
+        let end = walk_to(&terr, from, to, speed);
+        eprintln!(
+            "walk {:?} -> to ({:.2},{:.2}) end {:?} climbable {:?} steady {:?}",
+            (dx, dz),
+            to.0.to_f32_for_render(),
+            to.1.to_f32_for_render(),
+            end.map(|e| (
+                e.x.to_f32_for_render(),
+                e.y.to_f32_for_render(),
+                e.z.to_f32_for_render()
+            )),
+            end.map(|e| climbable(from, e)),
+            end.map(|e| steady_ground(&terr, e))
+        );
+    }
+}
+
+/// **One mountain**: every course of it is on the place exactly once, with
+/// the Underfall's copy of the table still where it is.
+#[test]
+fn the_mountain_stands_once() {
+    let plan = underfall::plan();
+    for s in shelf::peak::mountain().solids {
+        assert_eq!(plan.extras.iter().filter(|&&o| o == s).count(), 1);
+    }
+}

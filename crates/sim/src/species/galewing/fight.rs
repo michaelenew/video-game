@@ -1511,13 +1511,25 @@ fn volley(w: &mut World, m: &mut Monster) {
         if taken > 0 && since < every {
             continue;
         }
+        // Rained from above: the water standing over them takes some
+        // (`crate::water`).
+        let at = V3::new(
+            p.pos.x,
+            p.pos.y.add(p.hurt_height().mul(Fx::ratio(1, 2))),
+            p.pos.z,
+        );
+        let damage = if w.valley.on {
+            crate::water::worth(a.damage, crate::water::from_above(&w.terrain(), at))
+        } else {
+            a.damage
+        };
         // Feathers come down from above: a guard is a facing arc, and this
         // is not in front of it (galewing.md §12.5, kept to one answer).
         let guarding = false;
         state::apply_hit(
             &mut w.players[i],
             Hit {
-                damage: a.damage,
+                damage,
                 hitstun: a.hitstun,
                 blockstun: a.blockstun,
                 knockback: a.knockback,

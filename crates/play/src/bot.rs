@@ -51,6 +51,10 @@ const WAIST_DEEP: f32 = 0.9;
 const WAIST_OUT: f32 = 0.5;
 /// The longest a swim out of deep water is given (frames).
 const SWIM_OUT_FRAMES: u32 = 900;
+/// A swim out that has come no nearer for this long (frames) is given up.
+const SWIM_STALL: u32 = 240;
+/// Ground this near (metres) a spot a climb was given up from is that spot.
+const SPENT: f32 = 4.0;
 /// Frames between looks at what is on the screen for a landmark not seen before.
 const LOOK_EVERY: u32 = 20;
 /// A landmark this far over anything under it is up in the roof: not walked to.
@@ -68,7 +72,7 @@ pub(crate) enum Verb {
 
 /// What an intent is about.
 #[derive(Clone, Debug)]
-struct Target {
+pub(crate) struct Target {
     /// What the tester called it.
     label: String,
     /// Map coordinates, flat (the `y` is the ground's, when known).
@@ -84,6 +88,40 @@ struct Target {
     plain: bool,
     /// Which one a landmark's name came to, and how far: said before the walk.
     said: Option<String>,
+}
+
+impl Target {
+    /// What the tester would type for it (`strip.rs`, the intent in hand).
+    pub(crate) fn words(&self) -> String {
+        match self.ent {
+            Some(e) => e.label(),
+            // `down` is the one place with words of its own to say.
+            None if self.plain && self.said.is_some() => "down".into(),
+            None => self.label.clone(),
+        }
+    }
+
+    pub(crate) fn forget_said(&mut self) {
+        // `down` keeps its mark in `words` by an empty one.
+        self.said = self
+            .said
+            .take()
+            .filter(|_| self.plain)
+            .map(|_| String::new());
+    }
+}
+
+/// `x z`, `x,z` or `@x,z`: the numbers of a place.
+pub(crate) fn place_of(spec: &str) -> Option<[f32; 2]> {
+    let nums: Vec<f32> = spec
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+        .map(|t| t.trim_start_matches('@').parse::<f32>().ok())
+        .collect::<Option<_>>()?;
+    match nums[..] {
+        [x, z] if x.is_finite() && z.is_finite() => Some([x, z]),
+        _ => None,
+    }
 }
 
 /// How a bot's run ended.
@@ -170,13 +208,7 @@ impl Session {
             });
         }
         // A place: `x z`, `x,z` or `@x,z` (the numbers `obs` prints).
-        let nums: Vec<f32> = spec
-            .trim_start_matches('@')
-            .split(|c: char| c == ',' || c.is_whitespace())
-            .filter(|t| !t.is_empty())
-            .filter_map(|t| t.trim_start_matches('@').parse::<f32>().ok())
-            .collect();
-        if nums.len() == 2 && nums.iter().all(|v| v.is_finite()) {
+        if let Some(nums) = place_of(spec) {
             let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
             let ground = self.w.terrain().ground_under(V3::new(
                 f(nums[0]).sub(o.x),
@@ -221,13 +253,6 @@ impl Session {
         let want = spec.to_lowercase();
         let table = self.landmark_table();
         let named: Vec<&Landmark> = table.iter().filter(|l| l.name == want).collect();
-        if named.is_empty() {
-            return Err(err(
-                "no_target",
-                format!("`{spec}` is not a creature, a landmark you have seen, or a place"),
-                "a creature id from `obs` (c3), a name from the `landmarks:` line, or <x> <z>",
-            ));
-        }
         let best = named
             .iter()
             .filter(|l| self.mem.landmark_seen(l))
@@ -237,11 +262,12 @@ impl Session {
                 };
                 g(a).total_cmp(&g(b))
             });
+        // One answer for a name never seen and a name that is nothing.
         let Some(lm) = best else {
             return Err(err(
                 "no_target",
-                format!("no {spec} has been on your screen yet"),
-                seen_hint,
+                format!("`{spec}` is not a creature, a landmark you have seen, or a place"),
+                "a creature id from `obs` (c3), a name from the `landmarks:` line, or <x> <z>",
             ));
         };
         // Which one: the name is shared, so the walker is told which it came to. Only
@@ -282,43 +308,158 @@ impl Session {
     /// **Where to swim to when the body is already in deep water**: the nearest dry ground
     /// that has been on the tester's screen and that a swimmer can climb out onto (no higher
     /// over the surface than `water_climb_out`), with nothing taller between. The world's frame.
-    fn swim_out_goal(&self) -> Option<V3> {
+    ///
+    /// `off` is for a climb with nothing higher to take from water level (a stone at the
+    /// surface in the lake, a boulder's foot): the body may be on its feet, and the ground
+    /// swum to is one from which seen ground stands higher, within a held jump.
+    fn swim_out_goal(&self, off: bool) -> Option<V3> {
         let me = self.w.players[0];
         let ground = self.w.terrain();
         let o = self.w.map_origin();
         let wet = sim::water::wet(&ground, me.pos)?;
-        if !(sim::water::afloat(&me, &ground)
+        if off {
+            if me.pos.y.raw() > wet.surface.add(fx(0.1)).raw() || !self.deep_round(me.pos) {
+                return None;
+            }
+        } else if !(sim::water::afloat(&me, &ground)
             || crate::path::feet_water(&ground, me.pos) >= WAIST_DEEP)
         {
             return None;
         }
         let reach = wet.surface.add(sim::tuning::water_climb_out());
         let top_at = |p: V3| ground.ground_under(V3::new(p.x, reach, p.z));
-        let mut r = 2.0f32;
-        while r <= 60.0 {
-            for k in 0..24 {
-                let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
-                let p = me.pos.add(dir.scale(fx(r)));
-                let y = top_at(p);
-                let there = V3::new(p.x, y, p.z);
-                if y.raw() > reach.raw()
-                    || crate::path::feet_water(&ground, there) >= crate::path::WADE
-                    || !self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z)))
-                {
+        // A round rock's flank stands in the way well outside its top: asked of the body's
+        // own push, at the height a swimmer climbs out to.
+        let shut = |q: V3| {
+            let at = V3::new(q.x, reach.add(fx(0.05)), q.z);
+            let pushed = ground.resolve(at, V3::ZERO, false).pos;
+            flat_gap(pushed, at) > 0.05
+        };
+        // Nothing taller than a swimmer climbs out onto from `a` to `b`. The first stride
+        // is not asked: the body may be against the face it is leaving.
+        let open = |a: V3, b: V3| {
+            let n = (flat_gap(a, b) * 2.0).ceil().max(1.0) as i32;
+            (2..n).all(|i| {
+                let q = a.add(b.sub(a).scale(Fx::ratio(i, n)));
+                top_at(q).raw() <= reach.raw() && !shut(q)
+            })
+        };
+        let seen = |p: V3| self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z)));
+        let jump = crate::jump::rise(me.class);
+        // The dry ground at `p`, if it is what is swum for.
+        let landing = |p: V3| {
+            let y = top_at(p);
+            let there = V3::new(p.x, y, p.z);
+            (y.raw() <= reach.raw()
+                && crate::path::feet_water(&ground, there) < crate::path::WADE
+                && seen(p)
+                && !self.spent(there.add(o))
+                && (!off || self.higher_from(there, jump)))
+            .then_some(there)
+        };
+        // The nearest landing, ring by ring, that `way` leads straight to.
+        let nearest = |way: &dyn Fn(V3) -> bool| {
+            let first = if off { 2 } else { 1 };
+            (first..=30).find_map(|ring| {
+                (0..24).find_map(|k| {
+                    let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
+                    landing(me.pos.add(dir.scale(fx(ring as f32 * 2.0))))
+                        .filter(|there| way(*there))
+                })
+            })
+        };
+        if let Some(there) = nearest(&|there| open(me.pos, there)) {
+            return Some(there);
+        }
+        // **No straight way**: round, over water and ground that have been seen, breadth
+        // first on a coarse grid. What is swum for is the furthest point of the shortest
+        // way that is straight from here; from there it is asked again.
+        const CELL: f32 = 4.0;
+        const HALF: i32 = 16;
+        let at = |i: i32, j: i32| {
+            me.pos
+                .add(V3::new(fx(i as f32 * CELL), Fx::ZERO, fx(j as f32 * CELL)))
+        };
+        let mut from = std::collections::BTreeMap::from([((0, 0), (0, 0))]);
+        let mut queue = std::collections::VecDeque::from([(0i32, 0i32)]);
+        while let Some((i, j)) = queue.pop_front() {
+            let here = at(i, j);
+            for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let next = (i + di, j + dj);
+                if next.0.abs() > HALF || next.1.abs() > HALF || from.contains_key(&next) {
                     continue;
                 }
-                // Nothing taller than a swimmer climbs out onto in the way.
-                let clear = (1..r as i32).all(|i| {
-                    let q = me.pos.add(dir.scale(fx(i as f32)));
-                    top_at(q).raw() <= reach.raw()
-                });
-                if clear {
-                    return Some(there);
+                let p = at(next.0, next.1);
+                if !seen(p) || !open(here, p) || top_at(p).raw() > reach.raw() || shut(p) {
+                    continue;
                 }
+                from.insert(next, (i, j));
+                if landing(p).is_some() {
+                    let mut c = next;
+                    while c != (0, 0) {
+                        let q = at(c.0, c.1);
+                        if open(me.pos, q) && flat_gap(me.pos, q) > 2.0 {
+                            return Some(V3::new(q.x, top_at(q), q.z));
+                        }
+                        c = from[&c];
+                    }
+                    queue.clear();
+                    break;
+                }
+                queue.push_back(next);
             }
-            r += 2.0;
         }
-        None
+        // **In a cleft every line brushes rock**: then the nearest with nothing over the
+        // climb-out on the line, and the stall rule leaves it if the body cannot get there.
+        nearest(&|there| {
+            let n = flat_gap(me.pos, there) as i32;
+            let step = there.sub(me.pos);
+            (1..n).all(|i| {
+                let q = me.pos.add(step.scale(Fx::ratio(i, n)));
+                top_at(q).raw() <= reach.raw()
+            })
+        })
+    }
+
+    /// Is a swim's goal a turn of a way round, in the water, not the ground swum for?
+    fn turn_of_a_swim(&self, g: V3) -> bool {
+        crate::path::feet_water(&self.w.terrain(), g) >= crate::path::WADE
+    }
+
+    /// Is there water over a head within a few metres?
+    fn deep_round(&self, p: V3) -> bool {
+        let ground = self.w.terrain();
+        let deep = m(sim::tuning::water_swim_from());
+        (0..12).any(|k| {
+            let dir = V3::from_turns(Fx::from_raw(65536 * k / 12));
+            [2.0f32, 4.0].iter().any(|r| {
+                let q = p.add(dir.scale(fx(*r)));
+                let q = V3::new(q.x, ground.ground_under(q), q.z);
+                crate::path::feet_water(&ground, q) >= deep
+            })
+        })
+    }
+
+    /// Does seen ground stand a step or a held jump over `at` (the world's frame)?
+    fn higher_from(&self, at: V3, jump: f32) -> bool {
+        let ground = self.w.terrain();
+        let o = self.w.map_origin();
+        (0..16).any(|k| {
+            let dir = V3::from_turns(Fx::from_raw(65536 * k / 16));
+            [1.5f32, 3.0, 4.5, 6.0].iter().any(|r| {
+                let q = at.add(dir.scale(fx(*r)));
+                let y = ground.ground_under(V3::new(q.x, at.y.add(fx(jump)), q.z));
+                let up = m(y.sub(at.y));
+                up > 0.6 && up <= jump && self.mem.ground(m(q.x.add(o.x)), m(q.z.add(o.z)))
+            })
+        })
+    }
+
+    /// Was a climb given up from here (map coordinates)?
+    fn spent(&self, at: V3) -> bool {
+        self.bot_spent
+            .iter()
+            .any(|s| flat_gap(*s, at) < SPENT && m(s.y.sub(at.y)).abs() < 1.5)
     }
 
     /// The creature a bot gets away from: the one named, else the nearest
@@ -334,7 +475,13 @@ impl Session {
             .min_by(|a, b| a.gap.total_cmp(&b.gap))
     }
 
-    fn run_bot(&mut self, verb: Verb, target: Option<Target>, mut swim: bool, cap: u32) -> String {
+    pub(crate) fn run_bot(
+        &mut self,
+        verb: Verb,
+        target: Option<Target>,
+        mut swim: bool,
+        cap: u32,
+    ) -> String {
         let o = self.w.map_origin();
         let mut note = String::new();
         // Where the walk is planned to, if not at the target itself: a dry place and how near is there.
@@ -344,31 +491,46 @@ impl Session {
         let said = target
             .as_ref()
             .and_then(|t| t.said.as_deref())
+            .filter(|s| !s.is_empty())
             .map(|s| format!("going to {s}\n"))
             .unwrap_or_default();
-        let mut swim_out = if swim { None } else { self.swim_out_goal() };
-        if let Some(g) = swim_out {
+        let mut swim_out = if swim {
+            None
+        } else {
+            self.swim_out_goal(false).map(|g| (g, false))
+        };
+        if let Some((g, _)) = swim_out {
             note.push_str(&format!(
-                "note: you are in water too deep to walk; swimming out to dry ground first ({})\n",
+                "note: you are in water too deep to walk; swimming {} to dry ground first ({})\n",
+                if self.turn_of_a_swim(g) {
+                    "round"
+                } else {
+                    "out"
+                },
                 self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
             ));
         }
         // **Up in the roof**: a landmark with nothing under it anywhere near its height (the
-        // hole in the cave's lid) is not walked to. Without this the walk set off for the
-        // ground under it, went round for ever, or called itself arrived far below it.
-        if let (Some(t), Verb::Go, None) = (&target, verb, target.as_ref().and_then(|t| t.ent))
+        // hole in the cave's lid) is not walked to, by `go` (swim or not) or by a climb from
+        // below it. Without this the walk set off for the ground under it, went round for
+        // ever, or called itself arrived far below it, and a climb led a tester 500 m to a
+        // dead end. A climb already on its level keeps what it said before.
+        if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb)
+            && t.ent.is_none()
             && !t.plain
         {
             let at = t.at.sub(o);
             let under = self.w.terrain().ground_under(at);
-            if m(at.y.sub(under)) > OVERHEAD {
-                let me = self.w.players[0].pos;
+            let me = self.w.players[0].pos;
+            let above = m(at.y.sub(me.y));
+            if m(at.y.sub(under)) > OVERHEAD && (verb == Verb::Go || above > LANDMARK_LEVEL) {
                 return self.refuse(
                     "cannot",
                     format!(
-                        "{} is up in the roof, about {:.0} m above your feet: `go` walks over ground and does not get up there; go to a place on the ground (`go <x> <z>`)",
+                        "{} is up in the roof, about {:.0} m {} your feet; choose a place you can see on the ground or on a stone",
                         t.label,
-                        (m(at.y.sub(me.y)) / 5.0).round() * 5.0
+                        (above.abs() / 5.0).round() * 5.0,
+                        if above < 0.0 { "below" } else { "above" }
                     ),
                 );
             }
@@ -466,13 +628,18 @@ impl Session {
             });
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<String>)> = None;
+        // What came into view while `new` was off: listed, not stopped for.
+        let mut passed_by: Vec<String> = Vec::new();
         // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
         let mut leaving = [0.0f32; 3];
         let mut last_to: Option<[f32; 3]> = None;
         let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
         loop {
-            if ran >= cap {
+            // **Never let go in the air**: the stick and the jump let go mid-leap drop the
+            // body short, so a run out of time comes down first.
+            if ran >= cap && (crate::path::footed(&self.w) || ran >= cap + crate::path::LAND_FRAMES)
+            {
                 break;
             }
             // ---- what the bot does this frame
@@ -527,9 +694,38 @@ impl Session {
                     }
                 }
             }
-            if let Some(g) = swim_out {
-                let in_water =
-                    !me.grounded || crate::path::feet_water(&self.w.terrain(), me.pos) >= WAIST_OUT;
+            if let Some((g, off)) = swim_out {
+                // **No nearer for four seconds**: something the line did not show is in the
+                // way. That ground is left alone and another swum for. Kept between runs,
+                // since a tester asks in short ones.
+                let (goal, gap) = (g.add(o), flat_gap(me.pos, g));
+                let (best, since) = match self.bot_swim {
+                    Some((at, best, since))
+                        if flat_gap(at, goal) < 1.0 && self.w.frame < since + STALL =>
+                    {
+                        (best, since)
+                    }
+                    _ => (f32::MAX, self.w.frame),
+                };
+                self.bot_swim = Some(if gap < best - 0.5 {
+                    (goal, gap, self.w.frame)
+                } else {
+                    (goal, best, since)
+                });
+                if self.w.frame.saturating_sub(since) >= SWIM_STALL && gap >= best - 0.5 {
+                    self.bot_spent.push(goal);
+                    self.bot_swim = None;
+                    swim_out = self.swim_out_goal(off).map(|g| (g, off));
+                    continue;
+                }
+                // Swum off a stone at the surface: done on the ground swum to, not on the
+                // one being left (which is as dry).
+                // ... or, at a turn of a way round, afloat where it was swum to.
+                let turn = self.turn_of_a_swim(g) && gap < 1.5;
+                let in_water = !turn
+                    && (!me.grounded
+                        || crate::path::feet_water(&self.w.terrain(), me.pos) >= WAIST_OUT
+                        || (off && gap > 1.5));
                 swum_out += 1;
                 if in_water && swum_out < SWIM_OUT_FRAMES {
                     let to = g.sub(me.pos);
@@ -557,6 +753,15 @@ impl Session {
                         };
                         break;
                     }
+                    continue;
+                }
+                // Come to a turn of a way round: the next leg of it.
+                if swum_out < SWIM_OUT_FRAMES
+                    && self.turn_of_a_swim(g)
+                    && let Some(next) = self.swim_out_goal(off)
+                    && flat_gap(next, g) > 1.0
+                {
+                    swim_out = Some((next, off));
                     continue;
                 }
                 swim_out = None;
@@ -625,6 +830,27 @@ impl Session {
                     why: self.onward_words(label, *top, start_y, highest, steps),
                 };
                 break;
+            }
+            // **Nothing higher to take, and in the water**: not the end of the climb while
+            // other seen ground with steps over it is a swim away.
+            if verb == Verb::Climb
+                && onward.is_none()
+                && !swim
+                && matches!(step, Err(Stop::Top(_) | Stop::Stuck(_)))
+                && crate::path::footed(&self.w)
+                && let Some(g) = self.swim_out_goal(true)
+            {
+                self.bot_spent.push(me.pos.add(o));
+                note.push_str(&format!(
+                    "note: found no step up from here; swimming {}to other ground you have seen ({})\n",
+                    if self.turn_of_a_swim(g) { "round " } else { "" },
+                    self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
+                ));
+                swim_out = Some((g, true));
+                swum_out = 0;
+                path = Path::default();
+                mark = (self.w.frame, me.pos);
+                continue;
             }
             let input = match step {
                 Ok(i) => i,
@@ -872,14 +1098,24 @@ impl Session {
             }
             // Newcomers that arrive together are told together: the herd coming
             // over a rise is one thing seen, not twelve kick-outs.
+            // With `wake new=off` nothing that comes into view stops the walk;
+            // the reply says what did.
+            let news = self.wake & Kind::New.bit() != 0;
             if let Some(e) = newcomer {
-                crowd
-                    .get_or_insert((self.w.frame + CROWD, Vec::new()))
-                    .1
-                    .push(e.text);
+                if news {
+                    crowd
+                        .get_or_insert((self.w.frame + CROWD, Vec::new()))
+                        .1
+                        .push(e.text);
+                } else {
+                    passed_by.push(e.text);
+                }
             }
+            // Told on landing, never mid-jump: a leg that stops in the air lets go of
+            // the jump and the stick, and the body comes down short of the stone.
             if let Some((until, names)) = &crowd
                 && self.w.frame >= *until
+                && footed
             {
                 let more = names.len().saturating_sub(3);
                 out = Out {
@@ -896,22 +1132,22 @@ impl Session {
                 };
                 break;
             }
-            if ran % LOOK_EVERY == 0 {
+            if ran % LOOK_EVERY == 0 && footed {
                 let fresh = self
                     .landmarks_on_screen()
                     .into_iter()
                     .find(|(_, _, lm)| !self.mem.landmark_seen(lm));
                 if let Some((gap, off, lm)) = fresh {
-                    out = Out {
-                        reason: "new",
-                        why: format!(
-                            "a {} came into view, {} m {}",
-                            lm.name,
-                            (gap / 10.0).round() * 10.0,
-                            side_words(off)
-                        ),
-                    };
-                    break;
+                    let at = format!("{} m {}", (gap / 10.0).round() * 10.0, side_words(off));
+                    if news {
+                        out = Out {
+                            reason: "new",
+                            why: format!("a {} came into view, {at}", lm.name),
+                        };
+                        break;
+                    }
+                    passed_by.push(format!("a {}, {at}", lm.name));
+                    self.mem.note_landmark(&lm);
                 }
             }
             if self.over.is_some() {
@@ -938,7 +1174,24 @@ impl Session {
             out.why = format!("{}; {back}", out.why);
         }
         self.settle(out.reason, ran, ev.as_ref(), Some(&out.why));
-        format!("{note}{said}{}", self.timed(ran, &all))
+        let finished = matches!(
+            out.reason,
+            "arrived" | "done" | "cannot" | "dead" | "won" | "over"
+        );
+        self.did = Some((!finished).then(|| crate::strip::Held::bot(verb, target, swim, cap, ran)));
+        let mut reply = format!("{note}{said}{}", self.timed(ran, &all));
+        if !passed_by.is_empty() {
+            let more = passed_by.len().saturating_sub(6);
+            passed_by.truncate(6);
+            if more > 0 {
+                passed_by.push(format!("and {more} more"));
+            }
+            reply.push_str(&format!(
+                "\n  came into view on the way: {}",
+                passed_by.join("; ")
+            ));
+        }
+        reply
     }
 
     /// A refusal that costs no time: still the shape of a wake, with the
@@ -995,6 +1248,9 @@ impl Session {
         // Higher ground a held jump does reach: told first, so a stop is never
         // read as the end of the steps when a step is in reach (round 12, stone 65).
         let mut in_reach = 0.0f32;
+        // And the top of something solid over that, within the hands' catch.
+        let mut caught = 0.0f32;
+        let catch = crate::jump::catch_rise(me.class);
         for r in [2.5f32, 4.0, 5.5, 7.0, 9.0] {
             for k in 0..24 {
                 let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
@@ -1005,7 +1261,11 @@ impl Session {
                 }
                 let y = m(ground.ground_under(up(p, 30.0)));
                 let dy = y - m(me.pos.y);
-                if dy > jump && dy < 30.0 {
+                // Land too steep to walk is a slope: no edge for the hands.
+                let edge = y - m(ground.relief_at(p.x, p.z)) > 0.1;
+                if dy > jump && dy <= catch && edge {
+                    caught = caught.max(dy);
+                } else if dy > jump && dy < 30.0 {
                     lowest_up = lowest_up.min(dy);
                 } else if dy > 0.5 && dy <= jump {
                     in_reach = in_reach.max(dy);
@@ -1019,18 +1279,27 @@ impl Session {
         let mut parts = Vec::new();
         if in_reach > 0.0 {
             parts.push(format!(
-                "seen ground {in_reach:.1} m up within 9 m is in a held jump's reach ({jump:.1} m)"
+                "seen ground {in_reach:.1} m up within 9 m is in a held jump's reach"
+            ));
+        }
+        if caught > 0.0 {
+            parts.push(format!(
+                "seen ground {caught:.1} m up within 9 m is over a jump and no higher than the hands catch (a walk does not use the catch)"
             ));
         }
         if lowest_up < f32::MAX {
-            let what = if in_reach > 0.0 {
-                "the nearest seen ground above a jump"
-            } else {
+            // Land between the two heights is over a jump and no edge.
+            let what = if lowest_up <= catch {
+                "the nearest seen slope above a jump"
+            } else if parts.is_empty() {
                 "the nearest higher ground you have seen"
+            } else {
+                "the nearest seen ground higher than that"
             };
-            parts.push(format!(
-                "{what} within 9 m is {lowest_up:.1} m up (a held jump makes {jump:.1} m)"
-            ));
+            parts.push(format!("{what} within 9 m is {lowest_up:.1} m up"));
+        }
+        if in_reach > 0.0 || caught > 0.0 || lowest_up < f32::MAX {
+            parts.push(crate::jump::words(me.class));
         }
         if deepest > 13.0 {
             parts.push(format!("a drop of {deepest:.0} m beside it"));

@@ -697,6 +697,7 @@ mod tests {
             temper: 0,
             seats: 1,
             draft: false,
+            dev: false,
         }
         .tidied()
         .world();

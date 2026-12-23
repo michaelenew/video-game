@@ -67,10 +67,18 @@ const LEVEL_DATA: &[&str] = &[
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",
-    // **The top of the climb** (`underfall/summit.rs`, round 13): where the
-    // lip, the ledge, the cairn, the stones and the tower stand on the lid --
+    // **The top of the climb** (`underfall/summit.rs`, round 14): where the
+    // spur, the rim rocks and the mountain stand on the lid --
     // level data in map centimetres, judged by `tests/underfall_summit.rs`.
     "summit.rs",
+    // **The Shelf's top** (`src/shelf/`, `docs/world/shelf-r2/`): where the
+    // mountain and its stair, the ridge, the mat and the peg stand on the lid, in map centimetres; level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/shelf.rs`.
+    "kit.rs",
+    "peak.rs",
+    "tumble.rs",
+    "mat.rs",
+    "peg.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -247,6 +255,14 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "pub const FAR_FROM_INTENT: i32 = 100",
+        "Level data, in `breed::marks`: the least metres between an animal's mark and the Underfall's one sign of intent (the builder's spiral), a floor `tests/marks.rs` holds so unrelated interests are not put together (lead brief, signs of intent). The marks are static and drawn, never read by a frame; a different number is a different layout, not a different feel.",
+    ),
+    (
+        "const SET_BACK: i32 = 2",
+        "Level data, in `breed::marks`: how far behind its home, in metres, a den's mouth is placed, so a woken creature stands at the mouth rather than in its heap. A static placement on the map, read by the renderer and the marks test only, like the homes' own coordinates.",
+    ),
+    (
         "pub const MIN_SPACING: i32 = 10",
         "Level data, like the homes' own coordinates in `breed::homes`: the least metres between any two of the Underfall's creatures' homes, which the three tables of points were laid out to and `tests/bred_world.rs` measures pair by pair. A different number is a different layout, not a different feel.",
     ),
@@ -267,6 +283,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "Where the wreck's floor is asked from: four metres over the Novice's feet, so the Lip's floor is found and not the one under it. Level data, as the wreck's own coordinates are.",
     ),
     (
+        "const MARCH: Fx = Fx::ONE",
+        "A sampling resolution, not a feel number: metres between looks for water along a shot's line (`water::march`). Where a level surface is crossed the share under is read off the two ends, so changing it changes only whether a puddle narrower than it is seen.",
+    ),
+    (
+        "const MARCHES: i32 = 128",
+        "A bound on work, not a feel number: the most stretches `water::march` cuts one line into, several times the longest reach in the game.",
+    ),
+    (
         "const LAND_STEP: i32 = 4",
         "A sampling resolution, not a feel number: metres between looks at the land along a line of sight (`aim::land_clear`). Changing it changes only whether a ridge narrower than it is seen.",
     ),
@@ -277,6 +301,10 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const LAND_SKIN: Fx = Fx::from_raw(65536 / 4)",
         "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
+    ),
+    (
+        "const STRETCH: i32 = 32",
+        "A cost constant, not a tuning value: how many metres of the crosshair's line `aim::nearest_within` asks the map for at once. Every length gives the same answer; it only sets how many tiles one query covers.",
     ),
     (
         "const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4)",
