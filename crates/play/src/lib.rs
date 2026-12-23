@@ -453,9 +453,27 @@ const DEEP_AT: (f32, f32) = (0.0, 420.0);
 const DEEP_THREE: [(usize, f32, f32); 3] = [(4, -9.0, 440.0), (5, 1.0, 443.0), (20, 11.0, 440.0)];
 /// Where the three are woken: between their homes in the shallows.
 const DEEP_WAKE: (f32, f32) = (-12.0, 150.0);
-/// The hung stone `start underfall_stones` stands them on, over the plunge
-/// pool (`x`, `z`; its top is asked of the ground).
-const STONES_AT: (f32, f32) = (-6.6, 552.6);
+/// The hung stone `start underfall_stones` stands them on (`x`, `z`), read from
+/// the course so that it follows the stone: of the floating stands over the
+/// plunge pool's deep water, the highest under the lookout.
+fn stone_over_the_pool(w: &World) -> (f32, f32) {
+    use sim::underfall::course::{Sort, course};
+    let (o, ground) = (w.map_origin(), w.terrain());
+    let deep = |at: (i32, i32)| {
+        let (x, z) = (Fx::ratio(at.0, 100).sub(o.x), Fx::ratio(at.1, 100).sub(o.z));
+        ground
+            .water_depth_at(x, z)
+            .is_some_and(|d| d.raw() >= sim::tuning::water_swim_from().raw())
+    };
+    let c = course();
+    c.stands
+        .iter()
+        .filter(|s| matches!(s.sort, Sort::Float) && (900..2300).contains(&s.top) && deep(s.at))
+        .max_by_key(|s| s.top)
+        .map_or((0.0, 0.0), |s| {
+            (s.at.0 as f32 / 100.0, s.at.1 as f32 / 100.0)
+        })
+}
 /// Within this of a body, in metres, `look at` it looks as a swing does
 /// ([`Session::close_look`]), not down at the floor under it.
 const CLOSE_LOOK: f32 = 4.0;
@@ -968,7 +986,8 @@ impl Session {
             );
         }
         if stones {
-            self.stand_facing_in(STONES_AT, 22.0, [0, 65536]);
+            let at = stone_over_the_pool(&self.w);
+            self.stand_facing_in(at, 23.5, [0, 65536]);
         }
         if hill {
             self.stand_facing_in(HILL_AT, 82.0, [65536, 0]);
