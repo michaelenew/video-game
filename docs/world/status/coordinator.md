@@ -1998,3 +1998,14 @@ Underfall round 13 goes now.
 - Roof and lid +10% triangles; frame time not measured; nobody walked the
   new edge. 58497695 in this history does not build (mended c1f8dffb).
 - Fleet holding since 18:20Z. Underfall's foot (318506b0) in my gate next.
+
+## 2026-12-23 18:58 UTC — Underfall's new foot of the climb merged; window ends
+
+- Merged whole: `claude/world-underfall` (318506b0 and its status commit).
+  gate.sh on the merge with the line (c80d6673): PASS in 669 s, 3303
+  passed, 0 failed, TIMING OK. Engine said yes to 52325afc.
+- Skill 50, 10 seeds, 15 min: lookout 8 -> 10, 50 m 0 -> 4, deaths 7 -> 3,
+  best 46 -> 63 m. Skill 75: top 2 -> 1. THE OWNER'S RULE IS NOT MET.
+- Owner asked about the Shelf's direction and where class advancement
+  lives; my lean (a trainer at the top of a climb; unruled) is in chat.
+- All leads holding. Wake set for 19:10Z.
