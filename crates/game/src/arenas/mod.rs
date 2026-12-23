@@ -800,8 +800,9 @@ pub fn draw_solid(
         );
     };
     // **What stands on the Underfall's lid** is not drawn from under it.
-    let standing = (look.id == ArenaId::UNDERFALL && crate::forms::field::of(solid).is_some())
-        .then(|| at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
+    let standing = (look.id == ArenaId::UNDERFALL
+        && crate::forms::field::of(solid).is_some_and(crate::forms::field::under_the_lid))
+    .then(|| at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
     // **A box the camera passes through is drawn see-through round the line
     // to the fighter** (`crate::window`): the window paint, and its ghost
     // over the window.
@@ -942,10 +943,15 @@ pub fn solid_mesh(
         return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
             .map(|mesh| (mesh, None, at));
     }
-    // **The mat and the Tumble on the lid**: `forms::field`.
+    // **The mat, the Tumble, the peg and the crystals on the lid**:
+    // `forms::field`.
     if look.id == ArenaId::UNDERFALL
         && let Some(thing) = crate::forms::field::of(solid)
     {
+        // The lit crystal is unlit, so `crate::crystal`'s.
+        if thing == crate::forms::field::Thing::Lit {
+            return None;
+        }
         let (mesh, soft) = crate::forms::field::draw(thing, solid, palette);
         return Some((mesh, soft, at));
     }

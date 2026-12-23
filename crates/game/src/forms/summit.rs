@@ -972,6 +972,11 @@ fn offer_rock(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
 /// flat walking top over its whole box but for a few centimetres at the edge,
 /// and broken rock drawn in underneath.
 pub fn spur(size: Vec3, seed: u32, p: &Palette) -> Mesh {
+    spur_in(size, seed, |tone| look::summit::rock(p, tone))
+}
+
+/// [`spur`] in another stone: `rock` is its colour by tone, 0 to 1.
+pub(super) fn spur_in(size: Vec3, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
     let (hx, hz, hy) = (size.x * 0.5, size.z * 0.5, size.y * 0.5);
     let k = |a: usize, b: u32| hash01(seed, a as u32, 240 + b);
     // The plan: the box's rim, walked round in short steps, corners just
@@ -1030,24 +1035,14 @@ pub fn spur(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         for j in 0..2 {
             let q = [row(j, i), row(j, i + 1), row(j + 1, i + 1), row(j + 1, i)];
             let tone = |m: u32| 0.3 + 0.35 * broad + 0.2 * k(i * 2 + j, m) - 0.12 * j as f32;
-            facet(
-                &mut kit,
-                [q[0], q[1], q[2]],
-                out,
-                look::summit::rock(p, tone(7)),
-            );
-            facet(
-                &mut kit,
-                [q[0], q[2], q[3]],
-                out,
-                look::summit::rock(p, tone(8)),
-            );
+            facet(&mut kit, [q[0], q[1], q[2]], out, rock(tone(7)));
+            facet(&mut kit, [q[0], q[2], q[3]], out, rock(tone(8)));
         }
         facet(
             &mut kit,
             [row(2, i), row(2, i + 1), foot],
             out - Vec3::Y,
-            look::summit::rock(p, 0.1),
+            rock(0.1),
         );
         // The top: an inner ring, so the middle is not one fan of long thin
         // faces.
@@ -1057,7 +1052,7 @@ pub fn spur(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         };
         let (a, b) = (row(0, i), row(0, i + 1));
         let (ia, ib) = (inner(i), inner(i + 1));
-        let tone = |m: u32| look::summit::rock(p, 0.55 + 0.3 * k(i / 2, m));
+        let tone = |m: u32| rock(0.55 + 0.3 * k(i / 2, m));
         facet(&mut kit, [a, b, ib], Vec3::Y, tone(9));
         facet(&mut kit, [a, ib, ia], Vec3::Y, tone(9));
         facet(&mut kit, [ia, ib, middle], Vec3::Y, tone(10));

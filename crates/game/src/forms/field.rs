@@ -26,8 +26,18 @@ pub enum Thing {
     /// A low shrub.
     Bush,
     /// A broken block of the mountain's rock: the Tumble, its scatter, the
-    /// mat's scree.
+    /// mat's scree, the peg's first step.
     Block,
+    /// A drum of the peg's stem: its core or one of the lumps round it.
+    Trunk,
+    /// The peg's cut top.
+    Cut,
+    /// A ledge winding up the peg.
+    Ledge,
+    /// The dark twin of the lid's crystal.
+    Twin,
+    /// The lid's lit crystal: drawn by `crate::crystal`, unlit.
+    Lit,
 }
 
 /// A solid of `parts`, told apart as the Shelf made it.
@@ -62,8 +72,37 @@ fn lumps() -> &'static [(Solid, Thing)] {
             .chain(sim::shelf::tumble::part().solids)
             .filter(|s| matches!(s.shape, Shape::Round { .. }))
             .map(|s| (s, told(&s)))
+            .chain(peg_solids())
+            .chain(lip_solids())
             .collect()
     })
+}
+
+/// The peg's solids, told apart: its cut top is the one drum as wide as
+/// [`sim::shelf::peg::CAP_R`], its ledges are the turned slabs, its first
+/// step the one low lump.
+fn peg_solids() -> Vec<(Solid, Thing)> {
+    let cap = sim::shelf::peg::CAP_R as f32 / 100.0;
+    sim::shelf::peg::part()
+        .solids
+        .into_iter()
+        .map(|s| {
+            let c = cone(&s);
+            let t = match s.shape {
+                Shape::Turned { .. } => Thing::Ledge,
+                _ if (c.radius(c.foot) - cap).abs() < 0.01 => Thing::Cut,
+                _ if c.top - TOP <= sim::shelf::peg::STEP_TOP as f32 / 100.0 + 0.01 => Thing::Block,
+                _ => Thing::Trunk,
+            };
+            (s, t)
+        })
+        .collect()
+}
+
+/// The lit crystal and its dark twin on the lid's edge.
+fn lip_solids() -> [(Solid, Thing); 2] {
+    let [a, b] = sim::underfall::course::lip_crystals();
+    [(a, Thing::Lit), (b, Thing::Twin)]
 }
 
 /// **Is this solid one of the lid's own, and what is it?** (The Underfall's
@@ -122,6 +161,12 @@ fn seed_at(c: &Cone) -> u32 {
     super::seed_of(Vec3::new(c.x, c.top, c.z), Vec3::ZERO)
 }
 
+/// Does what is drawn stand on the lid and so hide from under it? The two
+/// crystals are seen from the Lip, far below.
+pub fn under_the_lid(thing: Thing) -> bool {
+    !matches!(thing, Thing::Lit | Thing::Twin)
+}
+
 /// **A lump drawn**, about its middle: the mesh that casts shadows and the
 /// soft things that do not.
 pub fn draw(thing: Thing, s: &Solid, p: &Palette) -> (Mesh, Option<Mesh>) {
@@ -132,6 +177,12 @@ pub fn draw(thing: Thing, s: &Solid, p: &Palette) -> (Mesh, Option<Mesh>) {
         Thing::Hummock => tussock(&mut kit, &mut soft, &c, false, p),
         Thing::Bush => tussock(&mut kit, &mut soft, &c, true, p),
         Thing::Block => block(&mut kit, &mut soft, &c, p),
+        Thing::Trunk => trunk(&mut kit, &c, p),
+        Thing::Cut => cut(&mut kit, &mut soft, &c, p),
+        Thing::Ledge => ledge(&mut kit, s, p),
+        Thing::Twin => spire(&mut kit, &c, |t, f| look::summit::dark_glass(p, t, f)),
+        // Drawn unlit, by `crate::crystal`.
+        Thing::Lit => {}
     }
     let soft = (!soft.is_empty()).then(|| soft.build());
     (kit.build(), soft)
@@ -404,6 +455,288 @@ fn pad(kit: &mut Kit, centre: Vec3, wide: f32, k: impl Fn(usize) -> f32, rgb: [f
     }
 }
 
+/// A stem's own tone at a bearing round a drum, so that the streaks run the
+/// height of it.
+fn grain(seed: u32, i: usize) -> f32 {
+    0.3 * hash01(seed, i as u32, 320) + 0.25 * hash01(seed, (i / 3) as u32, 321)
+}
+
+/// The corners round a fluted drum: ribs a little proud, grooves cut in.
+fn flutes(c: &Cone, seed: u32) -> (usize, impl Fn(usize, f32) -> (f32, f32) + '_) {
+    let sides = (((c.radius(c.foot) * 4.0).round() as usize).clamp(10, 26) / 2) * 2;
+    let at = move |i: usize, y: f32| {
+        let i = i % sides;
+        let k = |s: u32| hash01(seed, i as u32, s);
+        let a = TAU * (i as f32 + 0.4 * (k(322) - 0.5)) / sides as f32;
+        let out = if i % 2 == 0 {
+            0.09 - 0.07 * k(323)
+        } else {
+            -0.12 - 0.1 * k(324)
+        };
+        (a, c.radius(y) + out)
+    };
+    (sides, at)
+}
+
+/// **A drum of the peg's stem**: silvered ribs and dark grooves up it, a
+/// break or two round it, and its head a flat ledge of weathered end grain
+/// where the next drum up does not cover it.
+fn trunk(kit: &mut Kit, c: &Cone, p: &Palette) {
+    let seed = seed_at(c);
+    let (sides, round) = flutes(c, seed);
+    let tall = c.top - c.foot;
+    let foot = c.foot.max(TOP - 0.1);
+    let rows = if tall > 3.0 { 3 } else { 1 };
+    let point = |j: usize, i: usize| {
+        let y = if j == 0 {
+            foot
+        } else if j == rows {
+            c.top
+        } else {
+            foot + (c.top - foot)
+                * (j as f32 + 0.5 * (hash01(seed, (j * 71 + i % sides) as u32, 325) - 0.5))
+                / rows as f32
+        };
+        let (a, mut r) = round(i, y);
+        if j > 0 && j < rows {
+            r -= 0.1 * hash01(seed, (j * 71 + i % sides) as u32, 326);
+        }
+        at(c, a, r, y)
+    };
+    for j in 0..rows {
+        for i in 0..sides {
+            let q = [
+                point(j, i),
+                point(j, i + 1),
+                point(j + 1, i + 1),
+                point(j + 1, i),
+            ];
+            let mid = (q[0] + q[2]) * 0.5;
+            let out = Vec3::new(mid.x, 0.0, mid.z);
+            let rib = 0.62 - 0.34 * (i % 2) as f32;
+            let tone = rib + grain(seed, i) - 0.25 + 0.06 * hash01(seed, (j * 71 + i) as u32, 327);
+            let green = if foot <= TOP && j == 0 { 0.25 } else { 0.0 };
+            let rgb = look::tint::mix(
+                look::summit::stem(p, tone),
+                look::summit::tussock(p, 0.4, 0.3),
+                green,
+            );
+            kit.poly(&[q[0], q[1], q[2]], out, rgb);
+            let rgb = vary(rgb, hash01(seed, (j * 71 + i) as u32, 328), 0.07);
+            kit.poly(&[q[0], q[2], q[3]], out, rgb);
+        }
+    }
+    // The underside of a drum that hangs out past the one beneath.
+    if foot > TOP {
+        let under = at(c, 0.0, 0.0, foot);
+        for i in 0..sides {
+            kit.poly(
+                &[point(0, i), point(0, i + 1), under],
+                -Vec3::Y,
+                look::summit::stem(p, 0.12),
+            );
+        }
+    }
+    let middle = at(c, 0.0, 0.0, c.top);
+    for i in 0..sides {
+        let tone = 0.45 + 0.35 * hash01(seed, (i / 2) as u32, 329);
+        kit.poly(
+            &[point(rows, i), point(rows, i + 1), middle],
+            Vec3::Y,
+            look::summit::stem(p, tone),
+        );
+    }
+}
+
+/// **The cut top of the peg**: the flat face, its growth rings off-centre
+/// and uneven, radial checks across them, and splinters left standing round
+/// the edge.
+fn cut(kit: &mut Kit, soft: &mut Kit, c: &Cone, p: &Palette) {
+    let seed = seed_at(c);
+    let (sides, round) = flutes(c, seed);
+    let foot = c.foot.max(TOP - 0.1);
+    for i in 0..sides {
+        let side = |i: usize, y: f32| {
+            let (a, r) = round(i, y);
+            at(c, a, r, y)
+        };
+        let q = [
+            side(i, foot),
+            side(i + 1, foot),
+            side(i + 1, c.top),
+            side(i, c.top),
+        ];
+        let out = Vec3::new(q[0].x + q[1].x, 0.0, q[0].z + q[1].z);
+        let tone = 0.62 - 0.34 * (i % 2) as f32 + grain(seed, i) - 0.25;
+        kit.poly(&q, out, look::summit::stem(p, tone));
+    }
+    const RINGS: usize = 11;
+    const ROUND: usize = 32;
+    let off = Vec3::new(0.7, 0.0, -0.45);
+    let ring = |n: usize, i: usize| -> Vec3 {
+        let i = i % ROUND;
+        let a = TAU * i as f32 / ROUND as f32;
+        if n == RINGS {
+            let (b, r) = round(i * sides / ROUND, c.top);
+            let _ = b;
+            return at(c, a, r.min(c.radius(c.top)) - 0.02, c.top);
+        }
+        let t = n as f32 / RINGS as f32;
+        let wob =
+            1.0 + 0.16 * (vnoise(14, a.cos() * 2.0 + n as f32 * 0.37, a.sin() * 2.0, 330) - 0.5);
+        at(c, a, c.radius(c.top) * t * wob * 0.96, c.top) + off * (1.0 - t)
+    };
+    for n in 0..RINGS {
+        let early =
+            0.25 + 0.6 * hash01(seed, n as u32, 331) + if n % 2 == 0 { 0.15 } else { -0.15 };
+        let bark = n + 1 == RINGS;
+        for i in 0..ROUND {
+            let rgb = if bark {
+                look::summit::stem(p, 0.35 + 0.3 * hash01(seed, i as u32, 332))
+            } else {
+                vary(
+                    look::summit::ring(p, early),
+                    hash01(seed, (i / 3) as u32, 333),
+                    0.08,
+                )
+            };
+            kit.poly(
+                &[ring(n, i), ring(n, i + 1), ring(n + 1, i + 1)],
+                Vec3::Y,
+                rgb,
+            );
+            if n > 0 {
+                kit.poly(
+                    &[ring(n, i), ring(n + 1, i + 1), ring(n + 1, i)],
+                    Vec3::Y,
+                    rgb,
+                );
+            }
+        }
+    }
+    for m in 0..6 {
+        let a = TAU * (m as f32 + 0.6 * hash01(seed, m, 334)) / 6.0;
+        let along = Vec3::new(a.cos(), 0.0, a.sin());
+        let side = Vec3::new(-along.z, 0.0, along.x) * (0.05 + 0.06 * hash01(seed, m, 335));
+        let from = at(c, a, c.radius(c.top) * 0.25, c.top + 0.008) + off * 0.6;
+        let to = at(
+            c,
+            a,
+            c.radius(c.top) * (0.8 + 0.16 * hash01(seed, m, 336)),
+            c.top + 0.008,
+        );
+        kit.poly(
+            &[from, to - side, to + side],
+            Vec3::Y,
+            look::summit::stem(p, 0.05),
+        );
+    }
+    for m in 0..24 {
+        if hash01(seed, m, 337) < 0.35 {
+            continue;
+        }
+        let a = TAU * (m as f32 + 0.5 * hash01(seed, m, 338)) / 24.0;
+        let along = Vec3::new(-a.sin(), 0.0, a.cos()) * (0.15 + 0.25 * hash01(seed, m, 339));
+        let base = at(c, a, c.radius(c.top) - 0.08, c.top);
+        let tip = base
+            + Vec3::Y * (0.08 + 0.24 * hash01(seed, m, 340))
+            + along * (hash01(seed, m, 341) - 0.5);
+        let out = Vec3::new(a.cos(), 0.0, a.sin());
+        let rgb = look::summit::stem(p, 0.4 + 0.5 * hash01(seed, m, 342));
+        for face in [out, -out] {
+            soft.poly(&[base - along, base + along, tip], face, rgb);
+        }
+    }
+}
+
+/// **A ledge of the peg**: a broken shelf of the stem itself, flat on top to
+/// its solid's edge and drawn in underneath.
+fn ledge(kit: &mut Kit, s: &Solid, p: &Palette) {
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    let Shape::Turned {
+        half,
+        half_wide,
+        cos,
+        sin,
+    } = s.shape
+    else {
+        return;
+    };
+    let c = cone(s);
+    let own = Vec3::new(f(half) * 2.0, c.top - c.foot, f(half_wide) * 2.0);
+    let mut mesh = summit::spur_in(own, seed_at(&c), |t| look::summit::stem(p, t * 0.95));
+    super::turn(&mut mesh, f(cos), f(sin));
+    kit.keep(&mesh, Transform::IDENTITY);
+}
+
+/// **A crystal spire**, the lid's lit one or its dark twin: a six-sided
+/// shaft following the solid's cone to a point at its top, and lesser points
+/// broken out round its foot. `colour` is of how far up (0..1) and how much
+/// the facet is turned to the light (0..1).
+pub fn spire(kit: &mut Kit, c: &Cone, colour: impl Fn(f32, f32) -> [f32; 3]) {
+    let seed = seed_at(c);
+    let k = |a: usize, b: u32| hash01(seed, a as u32, 350 + b);
+    const ROWS: [f32; 6] = [0.0, 0.2, 0.42, 0.63, 0.82, 0.93];
+    let tall = c.top - c.foot;
+    let light = Vec3::new(0.4, 0.5, -0.6).normalize();
+    let bearing = |i: usize| {
+        let i = i % 6;
+        TAU * (i as f32 + 0.3 * (k(i, 0) - 0.5)) / 6.0
+    };
+    let point = |j: usize, i: usize| {
+        let y = c.foot + tall * ROWS[j];
+        let step = if j == 0 { 0.0 } else { k(j * 7 + i % 6, 1) };
+        at(c, bearing(i), c.radius(y) * (1.09 - 0.07 * step), y)
+    };
+    let tip = at(c, 0.0, 0.0, c.top);
+    let facet = |out: Vec3, m: usize| {
+        (0.5 + 0.5 * out.normalize_or(Vec3::Y).dot(light)) * (0.75 + 0.25 * k(m, 2))
+    };
+    for i in 0..6 {
+        for j in 0..ROWS.len() - 1 {
+            let q = [
+                point(j, i),
+                point(j, i + 1),
+                point(j + 1, i + 1),
+                point(j + 1, i),
+            ];
+            let mid = (q[0] + q[2]) * 0.5;
+            let out = Vec3::new(mid.x, 0.0, mid.z);
+            let t = (ROWS[j] + ROWS[j + 1]) * 0.5;
+            let lit = facet(out, j * 7 + i);
+            kit.poly(&[q[0], q[1], q[2]], out, colour(t, lit));
+            kit.poly(&[q[0], q[2], q[3]], out, colour(t + 0.08, lit * 0.8));
+        }
+        let (a, b) = (point(ROWS.len() - 1, i), point(ROWS.len() - 1, i + 1));
+        let out = Vec3::new(a.x + b.x, 0.5, a.z + b.z);
+        kit.poly(&[a, b, tip], out, colour(1.0, facet(out, i)));
+    }
+    // The lesser points, their ends no further out than the cone and a hand.
+    for m in 0..7 {
+        let a = TAU * (m as f32 + 0.6 * k(m, 3)) / 7.0;
+        let out = Vec3::new(a.cos(), 0.0, a.sin());
+        let side = Vec3::new(-out.z, 0.0, out.x);
+        let high = c.foot + tall * (0.08 + 0.3 * k(m, 4) * k(m, 4));
+        let wide = 0.35 + 0.45 * k(m, 5);
+        let root = c.foot.max(high - tall * 0.3);
+        let ring = [
+            at(c, a, c.radius(root) * 0.9, root) - side * wide,
+            at(c, a, c.radius(root) + 0.15, root + wide),
+            at(c, a, c.radius(root) * 0.9, root) + side * wide,
+        ];
+        let end = at(c, a, c.radius(high) + 0.12, high);
+        for n in 0..2 {
+            let face = out + side * (n as f32 * 2.0 - 1.0);
+            let t = (high - c.foot) / tall + 0.3;
+            kit.poly(
+                &[ring[n], ring[n + 1], end],
+                face,
+                colour(t, facet(face, m * 3 + n)),
+            );
+        }
+    }
+}
+
 /// How far out of the cone a block's corner stands, metres, at most.
 const PROUD: f32 = 0.18;
 
@@ -645,6 +978,73 @@ mod tests {
         assert!(seen.iter().all(|&n| n > 5), "{seen:?}");
     }
 
+    /// The peg's every solid has its drawing, the hanging root apart (it
+    /// swings, and is drawn as every drift is); so have the two crystals.
+    #[test]
+    fn every_solid_of_the_peg_is_claimed() {
+        let mut n = std::collections::HashMap::new();
+        for s in sim::shelf::peg::part().solids {
+            *n.entry(of(&s).expect("claimed") as u32).or_insert(0) += 1;
+        }
+        let count = |t: Thing| n.get(&(t as u32)).copied().unwrap_or(0);
+        let drums = (sim::shelf::peg::DRUMS * (sim::shelf::peg::RING_N + 1)) as usize;
+        assert_eq!(count(Thing::Trunk), drums);
+        assert_eq!(count(Thing::Cut), 1);
+        assert_eq!(count(Thing::Ledge), sim::shelf::peg::TOPS.len());
+        assert_eq!(count(Thing::Block), 1);
+        let [lit, dark] = sim::underfall::course::lip_crystals();
+        assert_eq!(of(&lit), Some(Thing::Lit));
+        assert_eq!(of(&dark), Some(Thing::Twin));
+    }
+
+    /// The peg is drawn where it is solid: its drums and cut top within the
+    /// cone, its ledges inside their boxes with their tops where feet go.
+    #[test]
+    fn the_peg_is_drawn_where_it_is_solid() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let (mut over, mut off, mut verts) = (0.0f32, 0.0f32, 0);
+        for (s, t) in peg_solids() {
+            let c = cone(&s);
+            let (mesh, soft) = draw(t, &s, &p);
+            verts += mesh.count_vertices() + soft.map_or(0, |m| m.count_vertices());
+            let tris = triangles(&mesh);
+            let mid = c.middle().y;
+            for v in tris.iter().flatten() {
+                over = over.max(v.y + mid - c.top);
+                match s.shape {
+                    Shape::Turned {
+                        half,
+                        half_wide,
+                        cos,
+                        sin,
+                    } => {
+                        // Back into the slab's own frame.
+                        let along = v.x * f(cos) + v.z * f(sin);
+                        let across = v.z * f(cos) - v.x * f(sin);
+                        over = over
+                            .max(along.abs() - f(half))
+                            .max(across.abs() - f(half_wide));
+                    }
+                    _ if t != Thing::Block => {
+                        over = over.max(v.x.hypot(v.z) - c.radius(v.y + mid));
+                    }
+                    _ => {}
+                }
+            }
+            if matches!(t, Thing::Ledge | Thing::Cut) {
+                let near = tris
+                    .iter()
+                    .filter_map(|&t| hit(Vec3::new(0.3, c.top - mid + 3.0, 0.2), -Vec3::Y, t))
+                    .fold(f32::MAX, f32::min);
+                off = off.max((near - 3.0).abs());
+            }
+        }
+        println!("peg: {over:.2} m out, tops off {off:.3} m, {verts} vertices");
+        assert!(over < 0.2, "{over}");
+        assert!(off < 0.02, "{off}");
+    }
+
     /// **Drawn is solid**: on every lump, the face that casts shadows is never
     /// more than a few centimetres outside the cone or far inside it, and the
     /// top is where feet are.
@@ -654,7 +1054,8 @@ mod tests {
         // Outside, inside, and the top off level, per kind.
         let mut gaps = [[0.0f32; 4]; 3];
         let mut verts = [(0usize, 0usize); 3];
-        for &(s, t) in lumps() {
+        let grown = |t: &Thing| matches!(t, Thing::Hummock | Thing::Bush | Thing::Block);
+        for &(s, t) in lumps().iter().filter(|(_, t)| grown(t)) {
             let c = cone(&s);
             let (mesh, soft) = draw(t, &s, &p);
             let n = mesh.count_vertices() + soft.map_or(0, |m| m.count_vertices());
