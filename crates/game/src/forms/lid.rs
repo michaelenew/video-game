@@ -622,34 +622,6 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
         }
     }
 
-    // Ragged growth hung over the lip: a few blades of leaf a place, each its
-    // own length, reaching out over the air below the walking top.
-    for (at, n, id) in summit::fringe(&ground) {
-        let k = |salt: u32| hash01(s, id, 300 + salt);
-        let out = Vec3::new(n[0], 0.0, n[1]);
-        let side = Vec3::new(-n[1], 0.0, n[0]);
-        let lip = local(at[0], h - 0.35, at[1]);
-        for b in 0..3 + (3.0 * k(0)) as u32 {
-            let j = |salt: u32| hash01(s ^ b.wrapping_mul(7919), id, 310 + salt);
-            let root = lip + side * 2.4 * (j(0) - 0.5);
-            let mid = root + out * (0.3 + 0.5 * j(1)) - Vec3::Y * (0.3 + 0.6 * j(2));
-            let tip = mid + out * 0.3 * j(3) + side * (j(4) - 0.5) - Vec3::Y * (0.5 + 1.9 * j(5));
-            let half = side * (0.15 + 0.25 * j(6));
-            let col = look::summit::needle(p, 0.35 + 0.4 * j(8), j(7));
-            for face in [out, -out] {
-                let n = Vec3::Y + face * 0.3;
-                growth.poly_lit(&[root - half, root + half, mid + half * 0.7], face, n, col);
-                growth.poly_lit(
-                    &[root - half, mid + half * 0.7, mid - half * 0.7],
-                    face,
-                    n,
-                    col,
-                );
-                growth.poly_lit(&[mid - half * 0.7, mid + half * 0.7, tip], face, n, col);
-            }
-        }
-    }
-
     // The air between the first look and what it sees of the lid: its face
     // and what hangs under it. What stands on top is seen from the top, and
     // takes only the scene's own fog.

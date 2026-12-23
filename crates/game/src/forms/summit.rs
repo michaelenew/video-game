@@ -526,19 +526,6 @@ pub(super) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: 
     }
 }
 
-/// **The fringe at the great fall's hole**, as `(point, way out over the air,
-/// number)`: every few metres along the solid edge, where scrub hangs over.
-/// All of it hangs below the walking top, so none of it looks like ground; it
-/// is what is seen of the rim's growth from the cave floor.
-pub(super) fn fringe(top: &Top) -> Vec<([f32; 2], [f32; 2], u32)> {
-    top.edges()
-        .into_iter()
-        .enumerate()
-        .filter(|(i, (a, _, _))| a[1] > 470.0 && hash01(19, *i as u32, 1) < 0.3)
-        .map(|(i, (a, b, n))| ([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5], n, i as u32))
-        .collect()
-}
-
 // ---------------------------------------------------------------------------
 // The rocks
 
