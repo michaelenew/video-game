@@ -1036,6 +1036,9 @@ impl Pool {
             l.index = 0;
             l.stun = 0;
         } else {
+            if dealt > 0 {
+                l.brain.strike();
+            }
             self.flinch(slot, dealt);
         }
         dealt

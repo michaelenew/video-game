@@ -417,3 +417,21 @@ bred behaviour.
 ## Follow-up owed (the engine lead, 12-17, not blocking) -- done 12-17
 
 A World taken in by another path -- net `take_world`/`DropIn`, a replay, a group restart -- built each kind inside its first awake frame (about 4 ms, allocating), because only stocking the Underfall called `breed::world::warm()`. **Now every way a World is taken in warms**: `breed::world::warm_for(&world)` (free when warm) is called from `net::raw::read_world` (every world off the wire: `carry_from`, `world_from`), `net::drop_in::DropIn::start` (a newcomer let in, a lineup change), `net::ggrs_glue` on a load of a saved cell, and `net::group::Session::take_merged` and the merged world of a hand-over. A replay (`sim::replay::Start::world`) and a game's restart go through `World::arrive`, which stocks. `net/tests/bred_warm.rs` starts a fresh thread (nothing built) and takes a world off the wire.
+
+## Struck, it knows it (2026-12-23)
+
+A blow took health and could make a creature flinch, and told its brain nothing: 22 of the 64 baked
+kinds (16 of the Underfall's 33) stood at home and were beaten by a fighter standing still beside
+them, because nothing they sense by had found them or because a rule let them be (nobody carries a
+lamp; a scavenger keeps out of fights; nobody is under the perch). Now `Lean::strike`, from
+`Pool::hurt`, sets two spare bits of the brain's flags, no byte more:
+
+- **struck**: its next glance finds the nearest fighter, whatever its senses would have missed. It
+  still takes a reaction to act on it. (The nearest, not the one who struck: with two fighters a shot
+  from afar is laid on whoever is closer.)
+- **roused**, until it loses them or gives the chase up: a lamp-lover forgets the lamp, a scavenger
+  with no fear in it turns and fights, prey and the timid go and keep twice as far off, an ambusher
+  springs, a clinger lets go, and one that had given up a chase is no longer deaf to you.
+
+`tests/struck.rs`: all 52 kinds that fight strike back, all 12 that fear leave. A fighter who
+strikes nobody meets them as before.
