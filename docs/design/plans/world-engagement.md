@@ -603,6 +603,34 @@ Open: how multiplayer works with advancement (can a late-game friend carry
 you); the coordinator's suggestion, unruled, is that each rank and class is
 a trial passed yourself.
 
+### 2026-12-23 (later): the front door -- a landing screen, a menu, rooms you can come and go from (the owner)
+
+"Another thing I want is a better hud and a better menu experience. Right
+now there are a few modes to play. I think we want an actual landing screen,
+a menu where you can go back, and the ability to easily enter whichever hunt
+you want (no more h key or the other things), easily enter the vs screens if
+desired, an option to enter 'dev mode' on demand. Ideally we also finally fix
+the multiplayer thing where you have to spawn a room at a fixed size of
+players; players should be able to freely enter and leave a room without
+messing with each others' games. This is not really 'world engagement plan',
+but if I'm going to offer this to people to play I think we need these
+things. The valley should still be accessible but only through a submenu, I
+want the underfall to be the default load-in."
+
+Also that day: the dying hunter rather than marks ("the mainline path needs
+to be blindingly obvious"); merge main (the ability layer's record: the
+three-click core stays the main system, abilities make combat more
+accessible and let it change over time, and are the substrate for class
+advancement); and "we need the 3 click system introduced one piece at a
+time" -- perhaps click, ability, click, ability, click, then a tutorial back
+at the kingdom, provided the clicks are still used early and five slowly is
+not worse than three at once.
+
+Who: the menu, landing screen and HUD are Systems'; rooms you can enter and
+leave are Engine's (rollback netcode with a changing number of players is a
+design question first: an exploration before any build). Both follow the
+merge of main, which touches the same files.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

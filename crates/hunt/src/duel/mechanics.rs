@@ -432,6 +432,35 @@ impl Duelist {
         };
         let them = &seen.them;
         let from_them = flat(shadow.pos.sub(them.pos)).flat_len();
+        // **Gallows is the answer to somebody in the air** (2026-12-16): a
+        // drive up at an angle that cuts at the top goes over a body on the
+        // floor, and meets one that has jumped. A person who has marks on
+        // somebody and sees them leave the floor, close enough, presses it
+        // on them: it cashes what is there and carries part of it. The bot
+        // had it as a mobility tool the measure never found a use for, and
+        // never threw it on a jumper (`reaver_battery` R15).
+        let high = them.pos.y.sub(me.pos.y).raw() > Fx::ratio(3, 2).raw();
+        if me.grounded
+            && !them.grounded
+            && high
+            && dist.raw() < Fx::from_int(6).raw()
+            && self.cues.marks >= 2
+            && self.ready(me)
+        {
+            // The crosshair goes on where he is *now* -- what it has to be on
+            // for the drive to lock to him -- which is where it saw him, late,
+            // carried on by how late it saw (`lag`). The drive does its own
+            // leading from there (`aim::rise_to`).
+            let ahead = self.lead(seen, 0);
+            let t = Fx::from_int(self.lag as i32).mul(sim::DT);
+            let fall = sim::tuning::gravity().mul(t).mul(t).mul(Fx::ratio(1, 2));
+            let y = them.pos.y.add(them.vel.y.mul(t)).sub(fall).max(me.pos.y);
+            let aimed = V3::new(ahead.x, y, ahead.z);
+            let middle = sim::aim::standing_middle(aimed, sim::tuning::body_height());
+            self.gesture = Some(Gesture::press(Input::SPACE | Input::LEFT, middle).free());
+            self.cool(40, 90);
+            return;
+        }
         if let Some(t) = self.recall_in {
             if t == 0 {
                 self.recall_in = None;
@@ -451,6 +480,15 @@ impl Duelist {
             let want = 30 + self.style.zoning / 3 + self.style.aggression / 4;
             if range && self.ready(me) && !me.locked_out(SLOT_MECHANIC) && self.chance(want / 2) {
                 let at = self.lead(seen, 12);
+                // **`Q` with the shadow at her heel throws it** (2026-12-16):
+                // the shadow and the lotus in one press, then home through
+                // him, as the lotus is thrown with the shadow already out.
+                if !me.locked_out(SLOT_SPECIAL) && self.chance(65) {
+                    self.gesture = Some(Gesture::press(Input::SPECIAL, at).free());
+                    self.recall_in = Some(self.between(35, 55) as u16);
+                    self.cool(30, 60);
+                    return;
+                }
                 self.gesture = Some(Gesture::press(Input::RIGHT, at).free());
                 self.cool(15, 40);
             }

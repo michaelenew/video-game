@@ -1,0 +1,72 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Woke as a Novice by a wrecked wagon inside a huge cavern. Far ahead I saw water, trees, a waterfall and a roof overhead; the brackenmaw (7000 hp) was listed 90 m off.
+   frame 22: Looked all round. Thin coloured beams marked things lying near the wreck.
+   frame 213-325: Walked to the wreck. Took the guard's spear (304), the boiled jerkin and a salve pot. I passed over the mail coat because it delays the dodge.
+   frame 431-641: Followed an amber beam along the wall and tried sword, spear and jump.
+   frame 1194-1382: Watched the brackenmaw lunge at a young lakestilt, take it down and drag it off while the herd bolted.
+   frame 2319-2435: Went down the ledges to the grass and saw a red creature clinging to and climbing the cliff face (watched to 2675).
+   frame 2826-3451: Looked at the feeding brackenmaw from 18 m, then attacked a crawler with the spear and killed it.
+   frame 3725: Took the wheelwright's maul (middle click).
+   frame 3755-4135: Killed a small four-legged creature with hammer and sword.
+   frame 4385-4975: Fought the brackenmaw with the hammer. Took it from 7000 to 6522 while I went from 913 to 625. Its topple bar reached 30%.
+   frame 5875-6893: Ran. Met big red creatures in the wood, used my last salve at 5959 (625 to 975), and ended in a corner with the brackenmaw 8 m behind me.
+   frame 9600-11474: Travelled toward the waterfall through woods and reeds.
+   frame 11514: Saw a spiral of floating stones beside the fall going up to a hole with blue sky.
+   frame 14165: Swam to the foot of the fall.
+   frame 14219-17846: Climbed the stones to 124 m, just under the roof.
+   frame 17940-18495: Tried a ledge at 131.7 m that was a dead end under the roof's underside.
+   frame 18817-21101: Went back, climbed again, and came out on the surface at y 197: open sky, plain, a tower and a mountain.
+   frame 23005-26443: Walked to the mountain and climbed stairs along its side to 213.5 m, where the next ledge was 8.2 m up.
+   frame 26710-27216: Came back down with two hard landings (-68, -36).
+   frame 29011-31392: Swam to the tower, found block steps on one side, and climbed to the top at 234.5 m.
+   frame 31526: From the top, saw the dark hole I had climbed out of, with two spires beside it.
+   frame 31576: Saw a proper staircase winding up the mountain to something on the summit.
+   frame 31702-32828: Dodged, crouched and jumped on top, then got down the tower (climbing "down").
+   frame 34776-36343: Walked back to the mountain to try the stairs again and fell off them (-272, hp 554).
+   frame 36483: Swung spear and hammer, crouch-walked, looked back at the tower, checked gear and score.
+
+2. The moments
+   Arrival:
+     Expected: a small starting yard.
+     Happened: a giant roofed valley with a waterfall at the far end and creatures already in it (frame 0). The surface at frame 21101 was a second, better arrival; I turned round, then headed for the mountain and tower.
+   First sight:
+     Expected: the brackenmaw would come for me.
+     Happened: it was busy with the herd, and I stood and watched it kill a young one (frames 1194-1909). Because it was feeding, I walked up to 18 m to look (frame 2826).
+   First fight:
+     Expected: to get hit a lot by the crawler.
+     Happened: it hit me twice for 39 each and died to about six spear hits (frames 3023-3451).
+   First death: did not die. Lowest was 554 hp (frame 36343), from a fall.
+
+3. Where I was lost, bored or stuck
+   frame 6869: Cornered by the cliff with the brackenmaw behind; "get away" said there was nowhere further. I ran for the waterfall instead.
+   frame 17940-18495: Under the roof, with most views filled by flat grey. I tried looking several ways and climbing toward "lid hole", then went back to the last good stone.
+   frame 24292-26443: Could not find how to get up the mountain. I tried the climb, hand jumps and looking up, and gave up at an 8.2 m gap.
+   frame 29051-29553: The tower climb kept refusing because of water round it. I swam round until I saw the block steps.
+   frame 31702: On top of the tower, walking down was refused; climbing "down" worked at frame 32828.
+   frame 21205-23005 and 32828-34776: Long walks over flat green with little to look at. This was the dullest part.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36483: At the foot of the mountain at y 190, hp 554, jerkin nearly spent, no salves. It was something else: I had passed the 10-minute minimum, tried my last few untried things and decided to stop.
+   What I still wanted to do next: climb the winding staircase to the thing on the summit (seen at frame 31576), walk to the two spires, and go back for a second try at the brackenmaw. Nothing in the game stopped me; I decided to stop. I had not found where the staircase starts.
+
+4. I wish I could ...
+   see on screen or in text where a staircase begins (trying to climb the mountain, frame 24292)
+   have the climb command say which way to go when the steps run out (frame 26443)
+   have the attack command dodge or back off between swings (fighting the brackenmaw, frames 4648-4975; it took the rakes standing there)
+   find a second salve or something to eat on the surface (hp 554, frame 36343)
+   tell what a coloured beam marks before walking to it (frames 517 and 9600)
+
+5. It would be cool if ...
+   the thing on the mountain summit were visible as something recognisable from the tower, to reward the climb
+   there were something alive on the surface; I saw no creatures there (frames 21101-36483)
+   the dead young lakestilt drew other creatures to it
+   the brackenmaw showed damage on its body as the hammer wore it down
+
+6. Would I go on? Why, or why not?
+   Yes. The climb up the fall into open sky (frames 11514-21101) was the best part, and the tower view (31526, 31576) gave me two places I still want to reach. I would be less keen on more long flat walks.
+
+7. Answers at pauses
+   The game asked no questions.
+

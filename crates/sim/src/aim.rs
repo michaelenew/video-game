@@ -2223,7 +2223,7 @@ const LAND_SKIN: Fx = Fx::from_raw(65536 / 4);
 /// Where the class mechanic is standing.
 ///
 /// One move works this way -- the Reaver's Guillotine lotus, whose blades erupt
-/// at the shadow. The player *did* aim it, with the crosshair, when they placed
+/// at the shadow (and, with the shadow at her heel, [`lotus_path`] throws it). The player *did* aim it, with the crosshair, when they placed
 /// the shadow; throwing the move only cashes that in. Re-aiming it here would
 /// quietly delete the reason shadow placement is a decision.
 ///
@@ -2233,6 +2233,32 @@ pub fn mechanic_path(from: V3, mechanic: &Mechanic) -> Path {
     Path {
         from,
         to: mechanic.placed().unwrap_or(from),
+    }
+}
+
+/// **The lotus thrown** (2026-12-16, `R12` of the promise card: "I want the q
+/// and e to do something"): the Guillotine where the shadow is standing if it
+/// is out, and **where the crosshair is** if it is at her heel -- the shadow
+/// is flung to that spot as the blades come out, so `Q` is a send and a flower
+/// in one press. With the shadow at her heel the lotus was a ring round her
+/// own feet, which nobody who is fighting from three metres is standing in:
+/// pressed at the sparring bot from two to eight metres it landed one time in
+/// three. The spot is [`grounded_path`]'s, so a stone under the crosshair
+/// still never moves where it goes, and the flight to it is the send's own
+/// (`shadow::order`, `walk_toward`).
+pub fn lotus_path(from: V3, who: usize, look: Input, throw: Fx, scene: &Scene) -> Path {
+    let mechanic = &scene.players[who].mechanic;
+    let out = match mechanic {
+        Mechanic::Shadow(shadow) => shadow.is_out(),
+        _ => true,
+    };
+    if out {
+        mechanic_path(from, mechanic)
+    } else {
+        Path {
+            from,
+            to: grounded_path(who, look, throw, scene).to,
+        }
     }
 }
 
@@ -3287,6 +3313,64 @@ pub fn rise_dir(who: usize, look: Input, reach: Fx, climb: Fx, scene: &Scene) ->
     };
     flat.scale(crate::fixed::cos_turns(climb))
         .add(V3::new(Fx::ZERO, floor, Fx::ZERO))
+}
+
+/// **How far Gallows drives her, and which way** (2026-12-16, `R15` of the
+/// promise card): [`rise_dir`] and a length. With the crosshair **on a fighter**
+/// within `reach` and above the climb's floor, the drive goes to the middle of
+/// where he will be as it ends (`frames` on, at his own speed) and stops there, so the cut that ends it is on him; pointed at nothing
+/// it is [`rise_dir`] and the whole `reach`, and never less than a body's height. Bodies are not on the sight ray, so
+/// before this a Gallows aimed at somebody in the air went to the sky behind
+/// him and a whole drive's length past (the sparring bot threw it twenty times
+/// in fifteen bouts and never touched anybody). The cone is the dash's own,
+/// `tuning::shadow_lock_cone`: the reticle on him, with the same slack.
+pub fn rise_to(
+    who: usize,
+    look: Input,
+    reach: Fx,
+    climb: Fx,
+    frames: u16,
+    scene: &Scene,
+) -> (V3, Fx) {
+    let dir = rise_dir(who, look, reach, climb, scene);
+    let caster = &scene.players[who];
+    let from = origin(caster.pos);
+    let floor = crate::fixed::sin_turns(climb);
+    let mut best: Option<(Fx, V3)> = None;
+    for (i, body) in scene.players.iter().enumerate() {
+        if i == who || body.health <= 0 {
+            continue;
+        }
+        // **Where he will be as the cut lands**, not where he is: `frames`
+        // from now at the speed he has, falling as he falls. The drive is
+        // sixteen frames long and a jumper drops five metres in them, so
+        // the middle of him at the press is a place he has left.
+        let then = Fx::from_int(frames as i32).mul(crate::DT);
+        let fall = t::gravity().mul(then).mul(then).mul(Fx::ratio(1, 2));
+        let guess = V3::new(
+            body.pos.x.add(body.vel.x.mul(then)),
+            body.pos.y.add(body.vel.y.mul(then)).sub(fall),
+            body.pos.z.add(body.vel.z.mul(then)),
+        );
+        let ground = scene.arena.ground_under(guess);
+        let guess = V3::new(guess.x, guess.y.max(ground), guess.z);
+        let to = standing_middle(guess, t::body_height()).sub(from);
+        let apart = to.len();
+        if apart.raw() > reach.raw()
+            || apart.raw() <= 0
+            || !pointing_at(who, look, body.pos, t::shadow_lock_cone(), scene)
+        {
+            continue;
+        }
+        let toward = to.normalized();
+        if toward.y.raw() >= floor.raw() && best.is_none_or(|(d, _)| apart.raw() < d.raw()) {
+            best = Some((apart, toward));
+        }
+    }
+    match best {
+        Some((apart, toward)) => (toward, apart.max(t::body_height())),
+        None => (dir, reach),
+    }
 }
 
 /// **Which way a plunge goes** (2026-10-12): along `dir` -- the swing's line,

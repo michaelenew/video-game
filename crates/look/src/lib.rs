@@ -30,6 +30,7 @@ pub mod growth;
 pub mod hide;
 pub mod lightwell;
 pub mod magic;
+pub mod marks;
 pub mod morsel;
 pub mod palette;
 pub mod sheet;
