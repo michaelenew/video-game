@@ -154,6 +154,8 @@ pub struct Crystals {
     drawn: HashMap<(Layer, i32, i32), (Entity, usize)>,
     material: Option<Handle<StandardMaterial>>,
     glow: Option<Handle<StandardMaterial>>,
+    /// The lid's lit crystal, once drawn.
+    lip: Option<Entity>,
 }
 
 impl Crystals {
@@ -162,11 +164,14 @@ impl Crystals {
         for (_, (e, _)) in self.drawn.drain() {
             commands.entity(e).despawn();
         }
+        if let Some(e) = self.lip.take() {
+            commands.entity(e).despawn();
+        }
     }
 
     /// Is anything drawn?
     pub fn any(&self) -> bool {
-        !self.drawn.is_empty()
+        !self.drawn.is_empty() || self.lip.is_some()
     }
 
     /// Vertices resident, near and far.
@@ -429,6 +434,27 @@ pub fn update(
             })
         })
         .clone();
+    // **The lit crystal on the lid's edge**, the solid the course stands
+    // there, unlit like every shard: seen from the Lip, so never culled.
+    if l.lip.is_none() {
+        let [lit, _] = sim::underfall::course::lip_crystals();
+        let c = crate::forms::field::cone(&lit);
+        let mut kit = Kit::new();
+        crate::forms::field::spire(&mut kit, &c, |t, facet| look::crystal::shard(0.2, t, facet));
+        let origin = Vec3::new(c.x, (c.foot + c.top) * 0.5, c.z);
+        let e = commands
+            .spawn((
+                Mesh3d(meshes.add(drawn_only(kit.build()))),
+                MeshMaterial3d(material.clone()),
+                Transform::from_translation(origin),
+                Visibility::default(),
+                ChildOf(root),
+                bevy::pbr::NotShadowCaster,
+                Name::new("the lid's crystal"),
+            ))
+            .id();
+        l.lip = Some(e);
+    }
     let table = crystals::table();
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {
