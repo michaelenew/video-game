@@ -1217,6 +1217,80 @@ impl Model {
     }
 }
 
+/// **A web that has settled, to ask of a kind whether it could join it**
+/// (`search::underfall_that_lives`): the kinds, run to their settled state
+/// as [`Model::run`] runs them (the hunters arriving at [`Plan::arrive`]),
+/// and the kinds the web would lose anyway ([`Model::control`]). A newcomer is
+/// asked the mutants' own question ([`Model::viable`]): does it hold above
+/// twice its minimum over [`Plan::trial`] seasons and end no kind that would
+/// have lived without it.
+pub struct Web {
+    model: Model,
+    st: State,
+    control: Vec<bool>,
+    seasons: usize,
+}
+
+/// How long a newcomer is trialled for in a [`Web`], and how long the web is
+/// settled first: longer than a mutant's ([`Plan::trial`]), because a kind
+/// that ends another does so seasons later than the first generations.
+pub const WEB_TRIAL: usize = 300;
+pub const WEB_SETTLE: usize = 100;
+
+impl Web {
+    /// The web of these kinds in a place, settled for [`WEB_SETTLE`]
+    /// seasons.
+    pub fn settled(place: usize, kinds: &[Genome]) -> Web {
+        let rows: Vec<(usize, Genome)> = kinds.iter().copied().enumerate().collect();
+        let model = Model::new(place, &rows);
+        let mut st = model.start(PLAN.seed);
+        let mut w = vec![Window::default(); model.members.len()];
+        model.advance(&mut st, PLAN.arrive, 0, &mut w, usize::MAX);
+        for (i, m) in model.members.iter().enumerate() {
+            if m.traits.cell.feeding == Feeding::Hunt && st.n[i] == 0 {
+                st.n[i] = m.traits.nmin * 3 * SCALE;
+            }
+        }
+        model.advance(
+            &mut st,
+            WEB_SETTLE - PLAN.arrive,
+            PLAN.arrive,
+            &mut w,
+            usize::MAX,
+        );
+        let control = model.control(&st, WEB_TRIAL);
+        Web {
+            model,
+            st,
+            control,
+            seasons: WEB_SETTLE,
+        }
+    }
+
+    /// Whether this kind could live in the web as it stands. With `harm` the
+    /// web is let suffer for it: the kind itself must hold, and the kinds it
+    /// ends are for the next round of the re-stocking to find.
+    pub fn admits(&mut self, g: &Genome, harm: bool) -> bool {
+        let i = self.model.add(*g, None, None, self.seasons);
+        let ok = if harm {
+            let mut st = self.st.clone();
+            let t = self.model.members[i].traits;
+            while st.n.len() < self.model.members.len() {
+                st.n.push(0);
+            }
+            st.n[i] = t.nmin * 3 * SCALE;
+            let mut w = vec![Window::default(); self.model.members.len()];
+            self.model
+                .advance(&mut st, WEB_TRIAL, 0, &mut w, usize::MAX);
+            st.n[i] >= t.nmin * 2 * SCALE
+        } else {
+            self.model.viable(&self.st, i, WEB_TRIAL, &self.control)
+        };
+        self.model.drop_last();
+        ok
+    }
+}
+
 impl Report {
     /// The settled head count of kind `i`: its mean over the window it was
     /// in, or nought if it is gone.

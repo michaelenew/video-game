@@ -1433,7 +1433,7 @@ pub fn update(
         // or a round ender. See `docs/design/stun.md`.
         // A Novice session (`--novice`) is a Champion body underneath
         // (`sim.camp` is the Novice's own play); it is named for what it is.
-        let novice = sim.camp.is_some() && seat(&sim, tag.0) == 0;
+        let novice = sim.camp.is_some() && p.kit.is_novice();
         let class_name = if novice { "Novice" } else { p.class.name() };
         let name = if sim.cur.pvp() || matches!(sim.cur.phase, Phase::Picking { .. }) {
             format!(

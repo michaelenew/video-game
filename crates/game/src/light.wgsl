@@ -26,6 +26,9 @@
     pbr_functions::main_pass_post_lighting_processing,
     pbr_types::{pbr_input_new, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD},
 }
+#ifdef DEPTH_PREPASS
+#import bevy_pbr::prepass_utils
+#endif
 
 // x: 0 a beam, 1 a glint. y: the facing exponent. z: the share left between beams.
 // w: a beam's gain.
@@ -34,6 +37,9 @@
 // the slowest and the quickest of its flashes (a second), how thin a dash is against
 // its length, and how many pixels long the smallest one is drawn.
 @group(2) @binding(1) var<uniform> waves: vec4<f32>;
+// A beam: x: metres it fades over in front of anything solid. y: metres from the
+// eye it fades in over.
+@group(2) @binding(2) var<uniform> soft: vec4<f32>;
 
 const TAU: f32 = 6.2831853;
 
@@ -116,6 +122,17 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
         // A slow breath, out of step along the outline.
         let breath = 0.92 + 0.08 * sin(t * 0.6 + uv.x * TAU * 37.0);
         a = strength * look.w * face * beams * breath;
+        a *= smoothstep(0.0, soft.y, distance(view.world_position.xyz, in.world_position.xyz));
+#ifdef DEPTH_PREPASS
+        // Air in front of rock: less of it the nearer the rock is behind, so
+        // where the shell runs into the cliff there is no line. Depths are
+        // reversed, near / distance.
+        let near = view.clip_from_view[3][2];
+        let behind = prepass_utils::prepass_depth(in.position, 0u);
+        if (behind > 0.0) {
+            a *= clamp((near / behind - near / in.position.z) / soft.x, 0.0, 1.0);
+        }
+#endif
     } else {
         let r2 = dot(uv, uv);
         let shape = pow(clamp(1.0 - r2, 0.0, 1.0), 1.6);

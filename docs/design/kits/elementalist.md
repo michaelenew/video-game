@@ -987,3 +987,20 @@ their cover — the skill is placing them where they serve you more than the opp
   [../elementalist.md](../elementalist.md). Both need a prototype.
 - Three may be the wrong cap. It is the number that keeps the arena readable in third
   person, which matters more than the combo ceiling.
+
+## In deep water
+
+Over your head in water (`water::afloat`; the owner, 2026-12-22: "turn it on
+with swimming at 55% and wading at 75%") she swims at 0.55 of a walk, fights as
+a body with nothing under its feet, and dodges a short burst along the surface
+(0.6 of the dodge's length). No guard, no jump, and no move that drives her up
+or waits for a floor. Waist deep she walks at 0.75. The rules and the numbers:
+[fighting in water](../../world/water-bodies/fighting-in-water.md).
+
+- **Works:** Bolt, Gale, Cataclysm, Fire carpet, Downdraft, Quake.
+- **Refused:** Landfall, Raise, Fissure, Tremor, the Updraft, the fountain and
+  the earth jump.
+- **Left click:** the **Air bolt**. Held, it is thrown again as often as its
+  lockout lets it. A stone she was holding churning as she went under erupts
+  where it is; a Fissure already charging when the water closes over her is
+  still thrown on release.

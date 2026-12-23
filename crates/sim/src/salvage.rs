@@ -161,6 +161,21 @@ impl Carry {
         wait: 0,
     };
 
+    /// **A seat that was a Novice and has taken a class** at the top of the
+    /// climb ([`World::stepped_up`]): no weapon (so not a Novice, and nothing
+    /// here touches its hands), and the dodge's bit set to mark it, so a
+    /// second waking word cannot make a Novice of it again. No bytes of its
+    /// own.
+    pub const GRADUATED: Carry = Carry {
+        packed: HELD,
+        ..Carry::NONE
+    };
+
+    /// Whether this seat has left the Novice behind.
+    pub const fn is_graduated(&self) -> bool {
+        self.packed & WEAPON == 0 && self.packed & HELD != 0
+    }
+
     /// A Novice with nothing: bare hands, no armour, no salve.
     pub const fn novice() -> Carry {
         Carry {
@@ -178,6 +193,9 @@ impl Carry {
     /// Novice keeps [`Carry::NONE`]. Nothing is added: a wake is the same
     /// kit, with its moments put back.
     pub fn kept_through_death(&self) -> Carry {
+        if self.is_graduated() {
+            return Carry::GRADUATED;
+        }
         if !self.is_novice() {
             return Carry::NONE;
         }
@@ -483,7 +501,11 @@ impl World {
     /// pieces as there is room on the floor for. Once only: a seat that is a
     /// Novice already, or a wreck already lying, changes nothing.
     pub(crate) fn woken(&mut self, i: usize) {
-        if self.players.get(i).is_none_or(|p| p.kit.is_novice()) {
+        if self
+            .players
+            .get(i)
+            .is_none_or(|p| p.kit.is_novice() || p.kit.is_graduated())
+        {
             return;
         }
         self.players[i].kit = Carry::novice();
@@ -500,6 +522,36 @@ impl World {
             let at = self.wreck_at(spot);
             self.lay(Item::Gear(piece), at);
         }
+    }
+
+    /// **Whether seat `i` may take its first class here**: a Novice, on its
+    /// feet and alive, at the top of the Underfall's climb, on the lid or on
+    /// the broken rock, within [`t::salvage_top_reach`] of that rock
+    /// (`underfall::step_up`).
+    pub fn may_step_up(&self, i: usize) -> bool {
+        let Some(p) = self.players.get(i) else {
+            return false;
+        };
+        if !p.kit.is_novice() || p.health <= 0 || !p.grounded {
+            return false;
+        }
+        crate::underfall::is(self.arena)
+            && crate::underfall::step_up::at_the_stop(
+                p.pos.add(self.map_origin()),
+                t::salvage_top_reach(),
+            )
+    }
+
+    /// **Seat `i` becomes `class`** (`Destination::Become`), or nothing
+    /// happens: it may not here ([`World::may_step_up`]), or the class is not
+    /// one of the movers. The Novice's weapon, armour and salves stay behind;
+    /// the body keeps its share of health and its morph.
+    pub(crate) fn stepped_up(&mut self, i: usize, class: crate::Class) {
+        if !self.may_step_up(i) || !crate::class::MOVERS.contains(&class) {
+            return;
+        }
+        self.recast_in_place(i, class);
+        self.players[i].kit = Carry::GRADUATED;
     }
 
     /// **The piece of the wreck nearest seat `i`** within [`t::salvage_reach`]

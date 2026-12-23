@@ -67,6 +67,10 @@ fn main() {
         s.kept[1],
         sim::breed::habitat::MAX_KINDS
     );
+    println!(
+        "the Underfall's table was re-stocked in {} rounds, {} kinds the ecology lets die put back for ones it carries",
+        s.restocked.0, s.restocked.1
+    );
     for (p, place) in PLACES.iter().enumerate() {
         let mine: Vec<_> = out
             .entries

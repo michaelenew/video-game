@@ -283,6 +283,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "Where the wreck's floor is asked from: four metres over the Novice's feet, so the Lip's floor is found and not the one under it. Level data, as the wreck's own coordinates are.",
     ),
     (
+        "const MARCH: Fx = Fx::ONE",
+        "A sampling resolution, not a feel number: metres between looks for water along a shot's line (`water::march`). Where a level surface is crossed the share under is read off the two ends, so changing it changes only whether a puddle narrower than it is seen.",
+    ),
+    (
+        "const MARCHES: i32 = 128",
+        "A bound on work, not a feel number: the most stretches `water::march` cuts one line into, several times the longest reach in the game.",
+    ),
+    (
         "const LAND_STEP: i32 = 4",
         "A sampling resolution, not a feel number: metres between looks at the land along a line of sight (`aim::land_clear`). Changing it changes only whether a ridge narrower than it is seen.",
     ),

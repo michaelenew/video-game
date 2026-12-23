@@ -17,3 +17,10 @@ Stretch 1 with the unchanged upper line: 68 slips fail in `underfall_line_falls`
 
 The search (`search_anneal.py`, over `search_falls.py` and `search_geo.py`) anneals all 22 stones against falls flown by the
 game's own gravity. It reads scratch files, so its paths need setting first. Legs came out as an uneven coil that changes its sense.
+
+## Pictures of stretch 1 (the lead's, Novice's camera)
+
+- `stretch1_hill`: from the view rock (-146.9,398.3,82.9 / 0.8 / -0.1). A scatter, no coil or stair; the new stretch is a little denser
+  than the line above it. Too far to judge single hops.
+- `stretch1_lookout`: from the lookout (3.5,552,25 / 1.9 / 0.35). The stones are plain round discs from below, much alike: the
+  drawing's, which Look is changing. Which one is next is not plain.

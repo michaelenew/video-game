@@ -115,7 +115,9 @@ fn every_home_is_footing_in_its_own_haunt_and_far_from_the_start() {
         let wet = Place::water(&t, fx, fz).is_some();
         match homes::haunt(world::genome_of(k)) {
             Haunt::Shallows => assert!(wet, "{k}: a swimmer's home is dry ({x},{z})"),
-            _ => assert!(!wet, "{k}: a land animal's home is wet ({x},{z})"),
+            // The water as it is, up its banks and all: the table was laid
+            // again on that ground (2026-12-23), so nobody is excepted.
+            _ => assert!(!wet, "{k}: a land animal's home is under water ({x},{z})"),
         }
         // On the basin's floor, not on a rock or a ledge: within three
         // metres of the lake's surface.
