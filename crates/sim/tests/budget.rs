@@ -360,7 +360,7 @@ type Scenario = (&'static str, fn(Class) -> World);
 /// world holds, are twice that. The last is the same in the range: the biggest
 /// arena and the most solids any arena has, which is what every collision,
 /// floor and aiming query walks.
-fn scenarios() -> [Scenario; 22] {
+fn scenarios() -> [Scenario; 23] {
     [
         // The valley, one map of eighteen places: the Saddle, with every
         // other place's boxes in tiles around it, and a creature's room in it.
@@ -412,6 +412,10 @@ fn scenarios() -> [Scenario; 22] {
             w
         }),
         ("hunt", |c| World::hunt([c; 2])),
+        // The Brackenmaw, which looks for its fighters down a line of sight.
+        ("the brackenmaw", |c| {
+            World::hunt_of([c; 2], SpeciesId::BRACKENMAW)
+        }),
         ("two creatures", |c| {
             World::hunt_with([c; 2], [Some(SpeciesId::RIDGEBACK); MAX_MONSTERS])
         }),

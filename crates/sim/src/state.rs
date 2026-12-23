@@ -21938,7 +21938,9 @@ impl World {
     ///
     /// A species without the senses row is the Ridgeback's glance exactly:
     /// it perceives everybody, and nothing is asked, so a fight without
-    /// filters costs nothing here and hashes as it did.
+    /// filters costs nothing here and hashes as it did. Nor is anything asked
+    /// for a creature that does not look this frame
+    /// ([`Monster::glances_now`]).
     fn senses(&self, ground: &Terrain, field: &Field) -> [Senses; MAX_MONSTERS] {
         let mut out = [Senses::ALL; MAX_MONSTERS];
         if !self.monsters.iter().flatten().any(|m| m.sp().fight.row) {
@@ -21960,11 +21962,18 @@ impl World {
         for (slot, beast) in self.monsters.iter().enumerate() {
             let Some(m) = beast else { continue };
             let sp = m.sp();
-            if !sp.fight.row {
+            if !sp.fight.row || !m.glances_now() {
                 continue;
             }
             let head = m.head();
             for (i, p) in self.players.iter().enumerate() {
+                // Nobody looks for the dead, or for an empty seat, which is a
+                // kilometre down: a line of sight to each was two fifths of a
+                // Brackenmaw's fight (2026-12-23).
+                if p.health <= 0 {
+                    out[slot].perceived[i] = false;
+                    continue;
+                }
                 let q = Quarry {
                     pos: p.pos,
                     vel: p.vel,
