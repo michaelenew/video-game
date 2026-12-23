@@ -2105,3 +2105,11 @@ Underfall round 13 goes now.
   OK; status file only since. Nine animals on the plain that walkers went
   to; the crossing to the sinkhole is still called empty (5 of 5).
 - Not tested: a swarm rushing on the roof; no blind walk since the merge.
+
+## 2026-12-23 22:30 UTC — Systems' health bars merged
+
+- Merged whole (fast-forward): `claude/world-systems` 05beb4af (code
+  a7149df8). Sits on 1f675880; gate PASS 588 s, 3354 passed; docs since.
+  A bar over every creature that can be hurt, moving with it; the fixed
+  bar and "the ... stands" gone. Faults: a struck herd is a pile of bars;
+  in a crowd an unhurt animal under another's bar shows none.
