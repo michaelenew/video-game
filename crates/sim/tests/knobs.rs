@@ -499,6 +499,12 @@ const EXEMPT: &[(&str, &str)] = &[
          width. The width itself is the caller's, `cross::Rates::mutation_sigma`.",
     ),
     (
+        "pub const LAIN: u16 = 600",
+        "Presentation: where a dead creature's clock (`Monster::died`, `breed::world::Live::died`) \
+         stops counting, so that a body that lies there hashes the same every frame. No rule reads \
+         it; it only has to be longer than the longest fall.",
+    ),
+    (
         "pub const FORGED_MAX: u16 = (1 << FORGED_BITS) - 1",
         "Presentation, and a bit width: where the Champion's liquid weapon's \
          `Quicksilver::forged` clock stops counting in its packed four bytes. No rule reads \

@@ -43,6 +43,8 @@ pub struct Cue {
     /// Head carried low and flat to the ground (frozen, feeding).
     pub flat: bool,
     pub down: bool,
+    /// How far over it is, dead: nought standing, one on its side.
+    pub over: f32,
 }
 
 /// The cue of a monster, whose species is the Brackenmaw.
@@ -66,6 +68,9 @@ pub fn cue(m: &Monster) -> Cue {
         loud,
         flat: matches!(looks, Some("frozen flat") | Some("feeding")),
         down: matches!(m.doing, Doing::Dead),
+        over: m
+            .died()
+            .map_or(0.0, |d| crate::wild::toppled(d as f32, 2.4)),
     }
 }
 
@@ -98,11 +103,14 @@ pub fn pose_of(mut p: Pose, c: &Cue) -> Pose {
     p.bone[b::TAIL2] = V3::new(t2.x, t2.y.add(fx(sway * 1.4)), t2.z);
     // Dead: on its side, the neck let go.
     if c.down {
-        p.bone[b::ROOT] = V3::new(Fx::ZERO, Fx::ZERO, fx(0.25));
-        p.hips = V3::new(Fx::ZERO, fx(-1.1), Fx::ZERO);
+        // Over from as it stood, by the death clock.
+        let mut lain = p;
+        lain.bone[b::ROOT] = V3::new(Fx::ZERO, Fx::ZERO, fx(0.25));
+        lain.hips = V3::new(Fx::ZERO, fx(-1.1), Fx::ZERO);
         for bone in [b::NECK1, b::NECK2, b::HEAD] {
-            p.bone[bone] = V3::new(fx(-0.05), Fx::ZERO, Fx::ZERO);
+            lain.bone[bone] = V3::new(fx(-0.05), Fx::ZERO, Fx::ZERO);
         }
+        p = p.blend(&lain, fx(c.over));
     }
     p
 }

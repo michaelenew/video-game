@@ -230,6 +230,95 @@ impl Live {
     pub fn facing(&self) -> Fx {
         Fx::from_raw(self.facing as i32)
     }
+
+    /// **How many frames ago it died**: from one, on the frame after, up to
+    /// [`LAIN`], where it stops. `None` for a living one. The clock whatever draws
+    /// the fall runs on, in the snapshot so that a frame made again falls the
+    /// same; in a field a dead creature has no other use for, so no byte.
+    pub fn died(&self) -> Option<u16> {
+        (self.here() && self.health <= 0).then_some(self.act_a.max(0) as u16)
+    }
+
+    /// Which way a dead one was knocked, turns from `+x` toward `+z`: away
+    /// from the fighter nearest it as it died.
+    pub fn knocked(&self) -> Fx {
+        Fx::from_raw(self.act_b as i32)
+    }
+
+    /// The frame a dead one died on: where a dead swarm's members stopped.
+    pub fn stopped(&self) -> i32 {
+        self.dist
+    }
+}
+
+/// Where the death clock stops, frames: long after the longest fall.
+pub const LAIN: u16 = 600;
+
+/// How many carcasses outlast their records: what the pool's bytes leave.
+pub const CARCASSES: usize = 2;
+
+/// **A carcass with no record**: its row, which way it lies, and where, in
+/// decimetres of the map, so a change of frame does not move it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Carcass {
+    /// Its row, with bit 7 for the side it fell to; [`NONE`] for nobody.
+    kind: u8,
+    /// Which way it faced, in 256ths of a turn.
+    yaw: u8,
+    x: i16,
+    y: i16,
+    z: i16,
+}
+
+impl Carcass {
+    pub const NONE: Carcass = Carcass {
+        kind: NONE,
+        yaw: 0,
+        x: 0,
+        y: 0,
+        z: 0,
+    };
+
+    fn of(l: &Live, map_origin: V3) -> Carcass {
+        let dm = |v: i32, o: Fx| {
+            (((v as i64 + o.raw() as i64) * 10 + 32768) >> 16)
+                .clamp(i16::MIN as i64, i16::MAX as i64) as i16
+        };
+        let off = crate::math::wrap_turns(l.knocked().sub(l.facing()));
+        Carcass {
+            kind: l.kind | if off < Fx::ZERO { 0x80 } else { 0 },
+            yaw: ((l.facing as u16) >> 8) as u8,
+            x: dm(l.x, map_origin.x),
+            y: dm(l.y, map_origin.y),
+            z: dm(l.z, map_origin.z),
+        }
+    }
+
+    /// The same as a record, dead long since: what the drawing and the tools
+    /// read, as they read one of the four.
+    fn record(&self, map_origin: V3) -> Option<Live> {
+        if self.kind == NONE {
+            return None;
+        }
+        let m = |dm: i16, o: Fx| ((dm as i64 * 65536 / 10) - o.raw() as i64) as i32;
+        let facing = ((self.yaw as u16) << 8) as i16;
+        let quarter: i16 = if self.kind & 0x80 != 0 {
+            -0x4000
+        } else {
+            0x4000
+        };
+        Some(Live {
+            kind: self.kind & 0x7F,
+            health: 0,
+            x: m(self.x, map_origin.x),
+            y: m(self.y, map_origin.y),
+            z: m(self.z, map_origin.z),
+            facing,
+            act_a: LAIN as i16,
+            act_b: facing.wrapping_add(quarter),
+            ..Live::EMPTY
+        })
+    }
 }
 
 /// What the snapshot holds of the dozen: four live creatures, and which kinds
@@ -249,6 +338,10 @@ pub struct Pool {
     /// a kind is bytes the pool has not got. A fresh world (a restart, the
     /// next match) is the only thing that heals them.
     pub wounds: [u64; 2],
+    /// **Carcasses whose records were wanted for the living**
+    /// ([`Pool::lying`]): they lie on where they fell until a later one takes
+    /// the place of the one furthest from every fighter.
+    pub carcasses: [Carcass; CARCASSES],
     /// The place keeps them (set as the Underfall is stocked).
     pub on: bool,
 }
@@ -258,6 +351,7 @@ impl Pool {
         live: [Live::EMPTY; LIVE],
         slain: 0,
         wounds: [0; 2],
+        carcasses: [Carcass::NONE; CARCASSES],
         on: false,
     };
 
@@ -279,9 +373,26 @@ impl Pool {
     }
 
     /// **Send a creature back to rest** with what it has lost kept: the
-    /// wound rule. A carcass is not kept (it is slain, and stays so).
-    fn rest(&mut self, slot: usize) {
+    /// wound rule. A dead one stays slain, and lies on as a [`Carcass`].
+    fn rest(&mut self, slot: usize, map_origin: V3, fighters: &[Subject]) {
         let l = self.live[slot];
+        if l.here() && !l.alive() {
+            let away = |c: &Carcass| match c.record(map_origin) {
+                None => Fx::MAX,
+                Some(r) => fighters
+                    .iter()
+                    .map(|f| gap(f.at, r.pos()))
+                    .min_by_key(|d| d.raw())
+                    .unwrap_or(Fx::ZERO),
+            };
+            let mut goes = 0;
+            for i in 1..CARCASSES {
+                if away(&self.carcasses[i]) > away(&self.carcasses[goes]) {
+                    goes = i;
+                }
+            }
+            self.carcasses[goes] = Carcass::of(&l, map_origin);
+        }
         if l.alive() {
             let kind = l.kind as usize;
             let full = health_of(kind).max(1);
@@ -290,6 +401,11 @@ impl Pool {
             self.set_wound(kind, quarters);
         }
         self.live[slot] = Live::EMPTY;
+    }
+
+    /// **The carcasses that have no record left**, as records dead long since.
+    pub fn lying(&self, map_origin: V3) -> [Option<Live>; CARCASSES] {
+        self.carcasses.map(|c| c.record(map_origin))
     }
 
     /// The slot a kind is live in.
@@ -315,6 +431,13 @@ impl Pool {
         if self.wounds != [0; 2] {
             put(self.wounds[0]);
             put(self.wounds[1]);
+        }
+        for c in self.carcasses.iter().filter(|c| c.kind != NONE) {
+            put(c.kind as u64
+                | (c.yaw as u64) << 8
+                | (c.x as u16 as u64) << 16
+                | (c.y as u16 as u64) << 32
+                | (c.z as u16 as u64) << 48);
         }
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
@@ -831,6 +954,7 @@ impl Pool {
         if !self.on {
             return out;
         }
+        self.lie(now, fighters);
         self.tend(fighters, place, map_origin, kinds);
         if !self.live.iter().any(Live::alive) {
             return out;
@@ -922,6 +1046,25 @@ impl Pool {
         out
     }
 
+    /// **The dead lie**: their clocks run ([`Live::died`]), and on the first
+    /// frame which way they were knocked is settled.
+    fn lie(&mut self, now: i32, fighters: &[Subject]) {
+        for l in self.live.iter_mut().filter(|l| l.here() && l.health <= 0) {
+            if l.act_a == 0 {
+                let at = l.pos();
+                let from = fighters
+                    .iter()
+                    .map(|f| f.at)
+                    .min_by_key(|f| gap(*f, at).raw())
+                    .unwrap_or(at);
+                let way = crate::math::atan2_turns(at.z.sub(from.z), at.x.sub(from.x));
+                l.act_b = crate::math::wrap_turns(way).raw().clamp(-32768, 32767) as i16;
+                l.dist = now;
+            }
+            l.act_a = (l.act_a + 1).min(LAIN as i16);
+        }
+    }
+
     /// **Wake and rest**: from the fighters' places and this table alone.
     ///
     /// **The four nearest are the ones awake** (round 4: forty kinds, four
@@ -953,7 +1096,7 @@ impl Pool {
             }
         }
         for &slot in &gone[..n_gone] {
-            self.rest(slot);
+            self.rest(slot, map_origin, fighters);
         }
         // Which sleepers a fighter is within reach of, and the nearest fighter
         // to each: once a frame (a swap changes who is awake, not where a
@@ -1019,7 +1162,7 @@ impl Pool {
             // with; the one it takes the place of goes back to rest with its.
             let home = home_in(kind, map_origin, place);
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
-            self.rest(slot);
+            self.rest(slot, map_origin, fighters);
             let wound = self.wound_of(kind);
             self.live[slot] = born(kind, home, facing, place, map_origin, wound);
         }
@@ -1035,9 +1178,15 @@ impl Pool {
         l.health -= dealt as i16;
         if l.health <= 0 {
             self.slain |= 1u64 << l.kind;
+            // Where it died: a rush had carried it on from its record's place.
+            let at = stands(l);
+            (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
             l.act = 0;
             l.index = 0;
             l.stun = 0;
+            // The death clock, and the way it falls ([`Live::died`]).
+            l.act_a = 0;
+            l.act_b = 0;
         } else {
             if dealt > 0 {
                 l.brain.strike();
@@ -1223,6 +1372,23 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         count: s.count,
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
     })
+}
+
+/// **A dead swarm's members where they stopped**, for the drawing: each at the
+/// place it had on the frame the swarm died, over whatever is under it. How
+/// far each has dropped since is the drawing's ([`Live::died`]).
+pub fn swarm_fallen(l: &Live, place: &dyn Place, out: &mut [V3]) -> usize {
+    let mut was = *l;
+    was.health = 1;
+    match l.died() {
+        Some(_) => swarm_in(&was, place).map_or(0, |r| r.fill(l.stopped(), place, out)),
+        None => 0,
+    }
+}
+
+/// Is this kind drawn as many?
+pub fn is_swarm(kind: usize) -> bool {
+    TABLE[kind].genome.mind.swarm.count > 0
 }
 
 /// The same swarm on its ground: in the middle of a rush its middle goes no
