@@ -2037,3 +2037,21 @@ Underfall round 13 goes now.
   Sits on the line (3f02e628); gate PASS 1196 s, 3310 passed, TIMING OK;
   game and look only. Stair and tower steps as broken blocks, a trodden
   way, a dark root. Stair still too even; not climbed with this drawing.
+
+## 2026-12-23 21:10 UTC — Systems' clicks plan merged (docs); the front door asked
+
+- The owner asked for a landing screen, a menu with a way back, hunts and
+  versus easy to enter, dev mode on demand, the Underfall as the default
+  load-in, a better HUD, and rooms players can enter and leave. In the
+  plan ("the front door"). Systems plans the menu and HUD; Engine an
+  exploration of the rooms after the merge of main.
+- Merged (docs only): `claude/world-systems` 94fee665,
+  docs/world/intro-clicks/. Trial, 3 blind walks an arm: one click at a
+  time, all three used all three clicks (favourite 39-47% of swings); all
+  at once, one click 88-100%. But a given click went unused for seven
+  minutes: an animal that asks for it must come next. NOT KNOWN whether it
+  is easier for a person. The flag (claude/world-systems-clicks) is not
+  for merging.
+- FAULT on the line: winning the hunt strips the Novice's kit
+  (World::quiet). Systems to mend after Engine's merge (state.rs).
+- Creature: six blind walks of the Brackenmaw; health 7700 withdrawn.
