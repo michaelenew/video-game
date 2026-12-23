@@ -633,20 +633,120 @@ pub fn soft_places(kind: usize) -> (usize, Fx) {
     })
 }
 
+/// **A kind whose home is on the Underfall's lid** (`crate::shelf::open`):
+/// its map point, and the lid's top in the world.
+fn roofed(kind: usize, origin: V3) -> Option<((i32, i32), Fx)> {
+    crate::shelf::open::fauna::home(kind).map(|at| {
+        let top = Fx::from_int(crate::underfall::layout::SHELF_TOP);
+        (at, top.sub(origin.y))
+    })
+}
+
+/// **The walk of an animal of the lid** with no fighter near: toward a point
+/// going round its home, a function of the frame alone, so it costs the
+/// snapshot nothing. `None` with a fighter near, or if it has no ring.
+fn ambled(
+    brain: &Brain,
+    me: &Actor,
+    now: i32,
+    kind: usize,
+    fighters: &[Subject],
+    map_origin: V3,
+) -> Option<Choice> {
+    use crate::shelf::open::fauna;
+    let h = fauna::row(kind)?;
+    let calm = Fx::from_int(fauna::CALM);
+    if fighters.iter().any(|f| gap(f.at, me.at) <= calm) {
+        return None;
+    }
+    let turn = Fx::ratio(now.rem_euclid(h.round), h.round);
+    let beat = Fx::from_int(h.beat);
+    let home = home_flat(kind, map_origin);
+    let to = V3::new(
+        home.x.add(cos_turns(turn).mul(beat)),
+        me.at.y,
+        home.z.add(sin_turns(turn).mul(beat)),
+    );
+    Some(if gap(to, me.at) <= Fx::ONE {
+        Choice::Stand
+    } else {
+        brain.amble(me, to, Fx::ratio(fauna::AMBLE, 100))
+    })
+}
+
+/// How far a fighter wakes it from and leaves it at, over the Oven's two.
+fn seen(kind: usize) -> Fx {
+    match crate::shelf::open::fauna::home(kind) {
+        Some(_) => Fx::from_int(crate::shelf::open::fauna::SEEN),
+        None => Fx::ONE,
+    }
+}
+
 /// Where a kind's home is in the world on the flat, no floor under it: what a
-/// distance to it is taken to.
+/// distance to it is taken to. (One on the lid is taken at the lid's height:
+/// nobody in the basin under it is near.)
 fn home_flat(kind: usize, origin: V3) -> V3 {
-    let (x, z) = homes::home(kind);
+    let ((x, z), y) = roofed(kind, origin).unwrap_or((homes::home(kind), Fx::ZERO));
     V3::new(
         Fx::from_int(x).sub(origin.x),
-        Fx::ZERO,
+        y,
         Fx::from_int(z).sub(origin.z),
     )
+}
+
+/// **The floor of a creature that lives on the lid**: a [`Terrain`] answers
+/// the basin's floor for any point under the roof, so this one answers the
+/// lid's top, flat. A creature up there steps onto nothing and falls off
+/// nothing: over a hole it is the lid still (no home is near one).
+///
+/// [`Terrain`]: crate::arena::Terrain
+struct Lid<'a> {
+    under: &'a dyn Place,
+    top: Fx,
+}
+
+impl Place for Lid<'_> {
+    fn floor(&self, _: Fx, _: Fx) -> Fx {
+        self.top
+    }
+    fn top(&self, _: Fx, _: Fx, _: Fx) -> Fx {
+        self.top
+    }
+    fn buried(&self, at: V3) -> bool {
+        self.under.buried(at)
+    }
+    fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+        None
+    }
+    fn water_column(&self, _: Fx, _: Fx) -> Option<(Fx, Fx)> {
+        None
+    }
+    fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
+        self.under.shot_run(from, dir, budget)
+    }
+    fn shot_cost(&self, a: V3, b: V3) -> Fx {
+        self.under.shot_cost(a, b)
+    }
+    fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+        None
+    }
+    fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
+        self.under.wall(at, normal, height)
+    }
+    fn clear(&self, from: V3, to: V3) -> bool {
+        self.under.clear(from, to)
+    }
+    fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
+        self.under.room(from, dir, reach)
+    }
 }
 
 /// Where a kind's home is in the world: the map's point, less the origin the
 /// world is run from, standing on its floor.
 pub fn home_in(kind: usize, origin: V3, place: &dyn Place) -> V3 {
+    if roofed(kind, origin).is_some() {
+        return home_flat(kind, origin);
+    }
     let (x, z) = homes::home(kind);
     let (x, z) = (Fx::from_int(x).sub(origin.x), Fx::from_int(z).sub(origin.z));
     V3::new(x, place.floor(x, z), z)
@@ -667,12 +767,7 @@ fn turn_to(t: Fx) -> i16 {
 /// The brain's glances are centimetres off the creature's home; a point of the
 /// world is the map's, so is its home.
 fn origin_of(kind: usize, map_origin: V3) -> V3 {
-    let (x, z) = homes::home(kind);
-    V3::new(
-        Fx::from_int(x).sub(map_origin.x),
-        Fx::ZERO,
-        Fx::from_int(z).sub(map_origin.z),
-    )
+    home_flat(kind, map_origin)
 }
 
 fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
@@ -844,7 +939,6 @@ impl Pool {
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
         }
-        let around = Surroundings { place, mates: &[] };
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
             if !l.alive() {
@@ -852,6 +946,12 @@ impl Pool {
             }
             let kind = l.kind as usize;
             let origin = origin_of(kind, map_origin);
+            let lid = roofed(kind, map_origin).map(|(_, top)| Lid { under: place, top });
+            let place: &dyn Place = match &lid {
+                Some(lid) => lid,
+                None => place,
+            };
+            let around = Surroundings { place, mates: &[] };
             let stunned = l.stun > 0;
             if stunned {
                 // A flinch: the windup in hand is lost, and it stands.
@@ -874,6 +974,14 @@ impl Pool {
                     Choice::Stand
                 } else {
                     k.brain.think_in(&k.actor, now, &around)
+                };
+                // One of the lid's with nobody about walks its ring.
+                let choice = match choice {
+                    Choice::Hold | Choice::Stand if !stunned && lid.is_some() && k.actor.idle() => {
+                        ambled(&k.brain, &k.actor, now, kind, fighters, map_origin)
+                            .unwrap_or(choice)
+                    }
+                    _ => choice,
                 };
                 let share = match choice {
                     Choice::Go { share, .. } => (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16,
@@ -944,6 +1052,7 @@ impl Pool {
         let mut n_gone = 0;
         for (i, l) in self.live.iter().enumerate().filter(|(_, l)| l.here()) {
             let at = l.pos();
+            let far = far.mul(seen(l.kind as usize));
             if !fighters.iter().any(|f| gap(f.at, at) <= far) {
                 gone[n_gone] = i;
                 n_gone += 1;
@@ -962,6 +1071,7 @@ impl Pool {
                 continue;
             }
             let flat = home_flat(kind, map_origin);
+            let near = near.mul(seen(kind));
             for f in fighters {
                 if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
                     continue;
@@ -1227,6 +1337,13 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
 /// as its count (at most `out.len()`). Returns how many; none for a creature
 /// that is not a swarm, or is dead.
 pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> usize {
+    // One of the lid's crawls on the lid (the Underfall's origin is at
+    // height zero).
+    let lid = roofed(l.kind as usize, V3::ZERO).map(|(_, top)| Lid { under: place, top });
+    let place: &dyn Place = match &lid {
+        Some(lid) => lid,
+        None => place,
+    };
     swarm_of(l).map_or(0, |r| r.fill(now, place, out))
 }
 

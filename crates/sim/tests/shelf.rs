@@ -1589,3 +1589,56 @@ fn a_body_walks_out_of_every_corner_between_our_rocks() {
     eprintln!("{} corners, {} hold a body", found.len(), bad.len());
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+
+/// **Each animal of the open ground** stands on the lid, wakes when a fighter
+/// comes, moves, and in a minute neither falls through it nor comes near the
+/// drop. The fighter stands 30 m east of each home and takes no harm.
+#[test]
+fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
+    use sim::shelf::open::fauna::HOMES;
+    let top = m(underfall::layout::SHELF_TOP);
+    let mut wrong = Vec::new();
+    for h in HOMES {
+        let mut w = world(Class::Champion);
+        let spot = V3::new(m(h.x + 25), top, m(h.z));
+        let mut first = None;
+        let mut moved = Fx::ZERO;
+        let mut low = top;
+        for _ in 0..60 * 60 {
+            w.players[0].pos = spot;
+            w.players[0].vel = V3::ZERO;
+            w.players[0].health = 1000;
+            w.players[1].pos = spot;
+            w.advance([Input::default(), Input::default()]);
+            let Some(slot) = w.bred.slot_of(h.kind) else {
+                assert!(first.is_none(), "{} went back to rest", h.name);
+                continue;
+            };
+            let p = w.bred.live[slot].pos();
+            low = low.min(p.y);
+            assert!(
+                !underfall::rent::open_to_sky(at_m(p).0, at_m(p).2),
+                "{} is over the drop at {:?}",
+                h.name,
+                at_m(p)
+            );
+            let from = *first.get_or_insert(p);
+            moved = moved.max(sim::math::wide_flat_dist(p, from));
+        }
+        let from = first.unwrap_or_else(|| panic!("{} never woke", h.name));
+        eprintln!(
+            "{}: woke at {:?}, went {:.1} m, lowest {:.1}",
+            h.name,
+            at_m(from),
+            moved.to_f32_for_render(),
+            low.to_f32_for_render()
+        );
+        if low < top {
+            wrong.push(format!("{} fell through", h.name));
+        }
+        if moved <= m(2) {
+            wrong.push(format!("{} never moved", h.name));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
