@@ -25,7 +25,9 @@
 | The valley | `V` | one accidental key and your fight is gone |
 | The Underfall as the recruit | **only by a flag** (`--underfall --novice`), or a query string | the hour the owner wants people to play cannot be reached from inside the game. Once there, the Esc window lights **"The valley"** as where you are, and does not list the Underfall ([picture](today/underfall_menu.jpg)) |
 | Going back | does not exist | every trip is one way. `Backspace` restarts at once, with no question |
-| Dev mode | `F10` or `--dev` | hidden, and it opens a tuning window over the menu's corner |
+| Dev mode | `F10` or `--dev` | hidden. And **`F7` (the tuning panel) and `F9` (the animation editor) open for any player, without it** |
+| The page | the game in a frame under "Arena -- prototype" ([picture](today/page_before_click.jpg)) | it says "a few megabytes" and the game is about 52 MB before compression; it says six classes and offers five; the controls are a very long list below the fold |
+| The list of controls (`--help`, and under the page) | | it calls the Underfall "a bare stub place with a lip and a few boxes" |
 
 **Keys that end what you are doing without asking:** `H`, `Shift+H`, `N`, `Shift+N`, `V`, `T`, `Backspace`. All of them work for everybody, all the time, next to
 the keys you fight with.
@@ -75,7 +77,7 @@ Sized against two jobs just done: **S** is about the first-class panel at the to
 | **D. Versus screens** | **S** | `sim::versus::STAGES` with their themes, the bot's five levels, the class pick already in a duel | splitting one wall of buttons into three questions |
 | **E. In-game Esc menu** | **S** | most of `menu.rs`, sorted; `Travel::RESTART` | stopping the game when alone; "are you sure" |
 | **F. More** | **S** | `tutorial::menu`, `world`, `fast_travel`, `picker::next_course` | moving them |
-| **G. Settings, with dev mode as a switch** | **S** | `settings.rs`, `toggle_dev_mode` | mouse and view as sliders (they are keys only today). **A dev world is made at the start** (`World::dev`), so the switch turns on the tools at once, and the item panel only from the next game |
+| **G. Settings, with dev mode as a switch** | **S** | `settings.rs`, `toggle_dev_mode` | `F7` and `F9` go behind it; mouse and view as sliders (they are keys only today). **A dev world is made at the start** (`World::dev`), so the switch turns on the tools at once, and the item panel only from the next game |
 | **H. With a friend** | **S** now | `online::create`, `join`, `leave` | the same thing on its own screen; see section 5 |
 
 **Order:** A, B and PLAY in one go (that alone is a front door), then E, C, D, then the rest.
@@ -117,7 +119,7 @@ left, hard to read over most floors ([in the town](today/first.jpg)), "Novice / 
 **Add four things:**
 
 ```
-                         (creature's bar, over the creature, while you fight it)
+                         (creature's bar, over the creature: being built)
 
 
                        "Then the waterfall. It's the only way out."        1  what somebody says to you
@@ -131,7 +133,7 @@ left, hard to read over most floors ([in the town](today/first.jpg)), "Novice / 
 2. **What you can do here**: one line, only when there is something: take, feed, become. Today these hints share a sentence with the kit.
 3. **Your buttons, drawn as buttons**: one tile a click with the weapon's picture and two words. **An empty tile is simply empty.** A new click arriving in its tile *is* the lesson of
    the [clicks plan](../intro-clicks/README.md). The tile dims while the move is not ready. Later, `Q`, `E`, `1`, `2` and `3` are more tiles of the same kind.
-4. **The creature's health over the creature**, from your first blow until you have left it, and a mark when it dies. It answers "is it hurt" and "is it dead" together, and
+4. **The creature's health over the creature**, every creature (being built), and a mark when it dies. It answers "is it hurt" and "is it dead" together, and
    needs no name plate.
 
 **For the Dual mage** (not in the first hour): each bar on the side of the button that fills it, with one word when it is full. That is worth its own look; it is not in this step.
@@ -142,7 +144,7 @@ left, hard to read over most floors ([in the town](today/first.jpg)), "Novice / 
 | The words line | being built | Underfall's panel, reviewed today |
 | What you can do here | **S** | the notes in `novice.rs` and `tended.rs`, said in one place |
 | Button tiles | **M** | the move table names each move; **a picture for each weapon is new art** (letters will do to try it) |
-| Health over the creature | **S** to **M** | the hunt's bar and its rules; placing it over a moving body is new |
+| Health over the creature | being built | every creature, always, by the owner's order of the same evening |
 
 **How it would be tried:** the same blind walkers cannot judge it, since they do not see this HUD. It is a thing for people, and the owner's brother is the first.
 
@@ -151,7 +153,7 @@ left, hard to read over most floors ([in the town](today/first.jpg)), "Novice / 
 After Engine's merge of `main` (it touches `main.rs`, and so does A):
 
 1. **A, B, and PLAY**: the game opens on a title, and one press starts the recruit in the Underfall.
-2. **Take away, the words line, and the button tiles in letters.**
+2. **Take away, the words line, and the button tiles in letters.** (Health over every creature is ahead of all of this: the owner asked for it the same evening, and it is being built.)
 3. **E**: Esc stops the game, and Back works.
 4. Hunts, then versus, then the rest.
 
@@ -180,5 +182,6 @@ Until then, the screen shows today's rooms as they are, sizes and all.
 
 - Whether the Underfall running behind the landing is affordable on a page: it is the heaviest place there is. A still picture is the fallback.
 - Whether `egui` can be made to look like this game rather than like a tool. If not, the landing is drawn with the engine's own interface, and B grows.
+- How long 52 MB takes a person to download, and what they see meanwhile. Not measured on a real connection.
 - How much of the versus flow people want at all; nobody but us has used it.
 - The sizes are from reading. The last two jobs came in near their guesses; that is all the basis there is.
