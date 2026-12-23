@@ -590,7 +590,7 @@ fn chosen(input: PoseInput) -> Pose {
                 from_the_end(Clip::HitLight, left)
             }
         }
-        Action::Stagger { left } => over_the_tread(input, from_the_end(Clip::Stagger, left)),
+        Action::Stagger { left } => swim_stagger(input, from_the_end(Clip::Stagger, left)),
         // Held loops for as long as somebody is holding you, so it wants a
         // clock that keeps going rather than one that ends.
         Action::Held { .. } => over_the_tread(input, Clip::Grabbed.at(input.sim_frame)),
@@ -1003,7 +1003,7 @@ fn swim(input: PoseInput) -> Pose {
 
 /// The lean a fighting swimmer's body keeps, in degrees: treading, and under
 /// way. A crawl lies at about sixty; a blow is thrown from half up.
-const FIGHT_LEAN: [f32; 2] = [14.0, 36.0];
+const FIGHT_LEAN: [f32; 2] = [24.0, 36.0];
 /// How much higher a swimmer who fights under way rides than one who treads,
 /// in metres over the feet: part of the way to the crawl's, and no more,
 /// because the blow lands where it would have on land.
@@ -1068,19 +1068,67 @@ fn over_the_tread(input: PoseInput, clip: Pose) -> Pose {
         .fold(treading(input), |out, group| out.take_group(&clip, group))
 }
 
-/// Struck in the water: the tread, with what the light hit does to the torso
-/// and arms laid on it. A blow that lifts the body clear turns `swimming` off,
-/// and it is launched as anybody is.
+/// How far a swimmer is thrown back by a blow: the lean and the sideways roll
+/// at the hips, the head, the arms flung out (degrees), and how far it sinks
+/// (metres). Light, then heavy.
+const KNOCKED: [[f32; 5]; 2] = [
+    [24.0, 14.0, 20.0, 35.0, 0.06],
+    [40.0, 26.0, 30.0, 65.0, 0.2],
+];
+
+/// **Thrown back in the water.** A body with nothing under its feet has no
+/// stance to take a blow on, so the whole of it rocks back about the hips,
+/// rolls to a side and sinks, arms flung wide: what reads from behind, where a
+/// bend of the torso alone does not show. `amount` is one at the blow.
+fn knocked(mut out: Pose, input: PoseInput, [lean, roll, head, arms, sink]: [f32; 5], amount: f32) -> Pose {
+    let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
+    out.channels[1] -= sink * amount / scale;
+    let mut add = |j: Joint, c: usize, v: f32| {
+        out.set_degrees(j, c, out.degrees(j, c) + v * amount);
+    };
+    add(Joint::Root, 0, -lean);
+    add(Joint::Root, 1, roll);
+    add(Joint::Head, 0, -head);
+    add(Joint::ArmL, 1, arms);
+    add(Joint::ArmR, 1, arms);
+    out.clamped(crate::pose::reference())
+}
+
+/// Struck in the water: the tread, with what the hit does to the torso and
+/// arms laid on it, and the body thrown back, coming upright again as the
+/// stun runs out. A blow that lifts the body clear turns `swimming` off, and it
+/// is launched as anybody is.
 fn swim_hit(input: PoseInput, left: u16) -> Pose {
     let tread = treading(input);
-    let struck = tread.layered(
-        &from_the_end(Clip::HitLight, left).difference(&Pose::rest()),
-        1.0,
-    );
-    UPPER
+    let heavy = input.stun_total > Clip::HitLight.length();
+    let clip = if heavy {
+        Clip::HitHeavy
+    } else {
+        Clip::HitLight
+    };
+    let struck = tread.layered(&from_the_end(clip, left).difference(&Pose::rest()), 1.0);
+    let out = UPPER
         .into_iter()
-        .fold(tread, |out, group| out.take_group(&struck, group))
-        .clamped(crate::pose::reference())
+        .fold(tread, |out, group| out.take_group(&struck, group));
+    let total = input.stun_total.max(left).max(1);
+    let amount = (left as f32 / total as f32).sqrt();
+    knocked(out, input, KNOCKED[usize::from(heavy)], amount)
+}
+
+/// Frames to one roll of a staggered swimmer.
+const REEL_FRAMES: u32 = 40;
+
+/// Staggered in the water: the stagger's upper body, the whole of it
+/// floundering from side to side and tipped back.
+fn swim_stagger(input: PoseInput, clip: Pose) -> Pose {
+    if !input.swimming {
+        return clip;
+    }
+    let phase = (input.sim_frame % REEL_FRAMES) as f32 / REEL_FRAMES as f32;
+    let reel = (phase * std::f32::consts::TAU).sin();
+    let out = over_the_tread(input, clip);
+    let out = knocked(out, input, [0.0, 22.0, 0.0, 0.0, 0.0], reel);
+    knocked(out, input, [20.0, 0.0, 10.0, 40.0, 0.08], 1.0)
 }
 
 /// Frames to one beat of a dodging swimmer's kick.
