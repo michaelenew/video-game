@@ -48,7 +48,45 @@ impl Plugin for SplashPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Looks>()
             .add_systems(Startup, spawn)
-            .add_systems(Update, draw);
+            .add_systems(Update, (staged, draw).chain());
+    }
+}
+
+/// `SHOT_SPLASHES=n,x,z[,age[,kind]]`: hold `n` splashes of one age on the
+/// water in a grid from that point of the map, for a picture or a frame time
+/// with that many at once. A screenshot hook only, as `SHOT_AT` is.
+fn staged(sim: Res<crate::Sim>, mut scape: ResMut<Soundscape>) {
+    let Some(spec) = crate::platform::env("SHOT_SPLASHES") else {
+        return;
+    };
+    let v: Vec<f32> = spec.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+    let [n, x, z, rest @ ..] = v.as_slice() else {
+        return;
+    };
+    let age = rest.first().map_or(8, |a| *a as u32);
+    let kind = match rest.get(1).map(|k| *k as u32) {
+        Some(1) => Kind::Spent,
+        Some(2) => Kind::Dive,
+        _ => Kind::Shot,
+    };
+    let o = sim.cur.map_origin();
+    let ground = sim.cur.terrain();
+    scape.marks.clear();
+    for i in 0..(*n as usize).min(MARKS) {
+        let (mx, mz) = (x + (i / 4) as f32 * 3.0, z + (i % 4) as f32 * 3.0);
+        let at = |v: f32, o: sim::Fx| sim::Fx::from_int(v as i32).sub(o);
+        let Some(surface) = ground.water_surface_at(at(mx, o.x), at(mz, o.z)) else {
+            continue;
+        };
+        let surface = surface.to_f32_for_render() + o.y.to_f32_for_render();
+        let deep = if kind == Kind::Spent { 0.8 } else { 0.0 };
+        scape.marks.add(view::splash::Mark {
+            kind,
+            born: sim.cur.frame.saturating_sub(age),
+            at: [mx, surface - deep, mz],
+            surface,
+            travel: [5.0, 0.0],
+        });
     }
 }
 
@@ -241,11 +279,22 @@ fn draw(
     )>,
     // Whether any part was left shown by the last frame.
     mut shown: Local<bool>,
+    mut timing: Local<(f64, u32)>,
 ) {
+    let began = std::time::Instant::now();
+    let mut tally = |timing: &mut (f64, u32)| {
+        timing.0 += began.elapsed().as_secs_f64() * 1e6;
+        timing.1 += 1;
+        if timing.1 == 20 {
+            eprintln!("SPLASHDRAW mean_us {:.2}", timing.0 / 20.0);
+            *timing = (0.0, 0);
+        }
+    };
     let now = sim.cur.frame as f32 + sim.clock.alpha();
     let live: [_; MARKS] = std::array::from_fn(|i| scape.marks.showing(i, now));
     let any = sim.cur.valley.on && live.iter().any(Option::is_some);
     if !any && !*shown {
+        tally(&mut timing);
         return;
     }
     *shown = any;
@@ -359,4 +408,5 @@ fn draw(
         }
         seen.set_if_neq(Visibility::Inherited);
     }
+    tally(&mut timing);
 }
