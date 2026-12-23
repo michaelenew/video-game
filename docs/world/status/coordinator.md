@@ -2123,3 +2123,11 @@ Underfall round 13 goes now.
   (docs/world/climb22), an ignored test for Engine's ledge rule.
 - BUILD ALERT relayed to the owner: a warm browser type-check of 1060 s
   (Underfall), after Systems' 12.2 min cold one. For Engine next window.
+
+## 2026-12-23 23:00 UTC — Creature's dying merged
+
+- Merged whole: `claude/world-creatures` 38ac4f8c. My gate on the line
+  with it (1b184612): PASS 716 s, 3362 passed, TIMING OK. A dead creature
+  falls and lies where it fell, in its own colour; two carcasses kept.
+  Bred pool 496 -> 512 B, its ceiling. The lead saw bred_world's
+  no-allocation test fail once and pass 36 times: not seen in my gate.
