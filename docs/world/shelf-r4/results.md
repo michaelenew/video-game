@@ -367,3 +367,15 @@ pass and their subjects did not change.
 
 `cargo.sh --report` at 21:17Z: 163 builds, 121.0 min in this checkout today,
 slowest 360 s; no `BUILD ALERT` line.
+
+# After the second three walks: the last cut (the lead)
+
+Evidence: `../playtests/2026-12-23_plain/README.md`. Rows 25 (the southern
+grazer), 8 (the southern swarm) and 29 (the lurker) are taken off the roof:
+walkers passed them and named none. **Nine animals stay**: 15, 28, 7, 17, 19,
+23, 31, 0, 30. The seep stays only for the Creature lead's runner.
+
+**The crossing to the sinkhole is still dull** and now has three animals on
+it (31 and 0 from the mountain, 23 from the climb-out). That is not solved.
+
+**The first animal is not harmless**: it rushed all three walkers unprovoked.

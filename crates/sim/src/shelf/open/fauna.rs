@@ -42,8 +42,9 @@ pub const REACH: i32 = 14;
 pub const CALM: i32 = 18;
 pub const AMBLE: i32 = 35;
 
-pub const HOMES: [Home; 12] = [
-    // By the climb-out: tall enough to hit, and it does nothing to you.
+pub const HOMES: [Home; 9] = [
+    // By the climb-out: tall enough to hit. A grazer, but it rushes whoever
+    // comes near (three walkers of three, 2026-12-23).
     at("the near grazer", 15, -75, 580, 5, 1500),
     // The great grazer, six metres tall.
     at("the tall grazer", 28, -92, 522, 9, 3600),
@@ -54,13 +55,10 @@ pub const HOMES: [Home; 12] = [
     // A swarm on the ring of rock by the tower.
     at("the nest's swarm", 19, -152, 640, 3, 900),
     // The line from the climb-out to the hole, west of x -40.
-    at("the southern grazer", 25, -56, 420, 12, 4200),
-    at("the southern swarm", 8, -54, 300, 6, 1500),
     at("the southern hunter", 23, -56, 182, 8, 2400),
     // The line from the mountain to the hole.
     at("the great walker", 31, -236, 348, 12, 4800),
     at("the carpet", 0, -192, 246, 6, 1800),
-    at("the lurker", 29, -148, 152, 8, 3000),
     // Lying by the bones at the far end.
     at("the thing by the hole", 30, -112, 74, 5, 2400),
 ];
