@@ -1719,3 +1719,20 @@ Underfall round 13 goes now.
   swimmers never seen in the game; frame time for offers 5-7 unmeasured.
 - All three leads hold with everything pushed. Wake at 09:10Z (next
   window): Engine, Underfall, Look, two workers each.
+
+## 2026-12-23 10:15 UTC — Engine's range walks, an aim fault in water, shorter tests merged
+
+- Merged whole (fast-forward): `claude/world-engine` e9ea73f5. Sits on the
+  line (b91d7dbb); gate PASS at 8b7f7f74 (573 s, 3245 passed, TIMING OK);
+  since then documents and a comment in test-all.py.
+- Aim fault fixed (aim.rs): a swimmer's swing followed the camera into the
+  deep and a shot at a body in water went to the lake bed; close attacks
+  that did 0 in water now land. Not played by a person.
+- Rig fault fixed: testers' pictures never drew a shot, effect or swing.
+- Five blind walks: late shots still unanswered (Brackenmaw closes 23 m in
+  four seconds); neither caster found the fight fair. Five of five found
+  no first step on the Shelf's spiral mountain.
+- no_traps 190 -> 83, underfall_course 66 -> 40 CPU-seconds. My gate's
+  spread is the shared cores; not a fault.
+- Underfall (not offered): widened small stones, skill 75 median height
+  54 -> 79 m, top 0/10 still; mending experiment running in the tool.
