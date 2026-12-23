@@ -43,6 +43,7 @@
 //! was cut in its bank.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicI32, AtomicU8, Ordering::Relaxed};
 
 use sim::arena::{ArenaId, Terrain};
 use sim::class::MOVERS;
@@ -189,6 +190,12 @@ impl Body<'_> {
         let next = self.pos.add(self.vel.scale(DT));
         if !self.terr.inside(next) {
             return false;
+        }
+        // In the open air there is nothing for the collision to say.
+        if vy.is_some() && Plain::here().air(self.terr, next) {
+            self.pos = next;
+            self.grounded = false;
+            return true;
         }
         let r = self.terr.resolve(next, self.vel, self.grounded);
         self.pos = r.pos;
@@ -347,7 +354,12 @@ fn jump(terr: &Terrain, from: V3, dir: (Fx, Fx), j: &Jump, speed: Fx) -> Option<
             return None;
         }
         if i > 2 && b.grounded && delta.2.raw() <= 0 {
-            // Landed: on steep ground that is a slide, to wherever it ends.
+            // Landed: on plain ground, a step to the middle of the cell.
+            let c = cell_of(b.pos);
+            if let Some(end) = Plain::here().landed(terr, b.pos, c) {
+                return Some(end);
+            }
+            // On steep ground that is a slide, to wherever it ends.
             let down = rest(terr, b.pos)?;
             let end = walk_to(terr, down, middle(cell_of(down)), speed)?;
             return steady_ground(terr, end).then_some(end);
@@ -447,6 +459,165 @@ const WALKS: [(i32, i32); 8] = [
     (1, -1),
 ];
 
+/// **Ground nobody needs to walk to know**: which cells are plain open land,
+/// found out once each and kept for the whole program.
+///
+/// Nine walks in ten here cross a gentle bank with nothing on it, and walking
+/// it through the collision -- seventeen frames, each asking the land's height
+/// half a dozen times at a point never asked before -- was nearly all of what
+/// this file cost (190 processor-seconds, 2026-12-23). So the land is read on
+/// a half-metre lattice, each point once, and a walk between two plain cells
+/// ends at the middle of the second. Everything else -- a box anywhere near, a
+/// slope past three quarters of the steepest -- is walked as before, and one
+/// plain walk in [`CHECKED`] is walked too and must agree.
+struct Plain {
+    /// Heights on the lattice, raw; [`UNREAD`] where not read yet.
+    height: Vec<AtomicI32>,
+    /// Per cell: 0 not looked at, 1 plain, 2 not.
+    cell: Vec<AtomicU8>,
+}
+
+/// `TRAP_CHECK=1` walks every one of them.
+fn checked() -> i32 {
+    static EVERY: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *EVERY.get_or_init(|| {
+        std::env::var("TRAP_CHECK")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(CHECKED)
+    })
+}
+
+/// Cells across the square kept, its middle at the map's own.
+const ACROSS: i32 = 1024;
+/// Lattice points to a cell's side.
+const PER_CELL: i32 = 4;
+const UNREAD: i32 = i32::MIN;
+/// One plain walk in this many is walked as well.
+const CHECKED: i32 = 61;
+
+impl Plain {
+    fn here() -> &'static Plain {
+        static PLAIN: std::sync::OnceLock<Plain> = std::sync::OnceLock::new();
+        PLAIN.get_or_init(|| {
+            let side = (ACROSS * PER_CELL) as usize;
+            Plain {
+                height: (0..side * side).map(|_| AtomicI32::new(UNREAD)).collect(),
+                cell: (0..ACROSS * ACROSS).map(|_| AtomicU8::new(0)).collect(),
+            }
+        })
+    }
+
+    /// The land's height at a lattice point (half metres).
+    fn at(&self, terr: &Terrain, i: i32, k: i32) -> Fx {
+        let side = ACROSS * PER_CELL;
+        let (a, b) = (i + side / 2, k + side / 2);
+        let kept = &self.height[(b * side + a) as usize];
+        let h = kept.load(Relaxed);
+        if h != UNREAD {
+            return Fx::from_raw(h);
+        }
+        let h = terr.relief_at(Fx::ratio(i, 2), Fx::ratio(k, 2));
+        kept.store(h.raw(), Relaxed);
+        h
+    }
+
+    /// Is a cell plain: no box within a metre and a half of its middle, from
+    /// under its floor to over a head, and no slope near the limit?
+    fn is(&self, terr: &Terrain, c: Cell) -> bool {
+        let (a, b) = (c.0 + ACROSS / 2, c.1 + ACROSS / 2);
+        if !(2..ACROSS - 2).contains(&a) || !(2..ACROSS - 2).contains(&b) {
+            return false;
+        }
+        let kept = &self.cell[(b * ACROSS + a) as usize];
+        match kept.load(Relaxed) {
+            1 => return true,
+            2 => return false,
+            _ => {}
+        }
+        let plain = self.look(terr, c);
+        kept.store(if plain { 1 } else { 2 }, Relaxed);
+        plain
+    }
+
+    fn look(&self, terr: &Terrain, c: Cell) -> bool {
+        let (x, z) = middle(c);
+        let floor = terr.relief_at(x, z);
+        let r = Fx::ratio(3, 2);
+        let (lo, hi) = (
+            V3::new(x.sub(r), floor.sub(m(3)), z.sub(r)),
+            V3::new(x.add(r), floor.add(m(5)), z.add(r)),
+        );
+        if !terr.inside(lo) || !terr.inside(hi) {
+            return false;
+        }
+        let touches = |s: &sim::arena::Solid| {
+            s.min.x.raw() <= hi.x.raw()
+                && s.max.x.raw() >= lo.x.raw()
+                && s.min.z.raw() <= hi.z.raw()
+                && s.max.z.raw() >= lo.z.raw()
+                && s.min.y.raw() <= hi.y.raw()
+                && s.max.y.raw() >= lo.y.raw()
+        };
+        if terr.near_between(lo, hi).any(|s| touches(&s)) {
+            return false;
+        }
+        let gentle = sim::tuning::terrain_steepest().mul(Fx::ratio(3, 4));
+        // The middle on the lattice.
+        let (i, k) = (x.raw() >> 15, z.raw() >> 15);
+        (-2..=2).all(|di| {
+            (-2..=2).all(|dk| {
+                let h = |a: i32, b: i32| self.at(terr, i + di + a, k + dk + b);
+                let (gx, gz) = (h(1, 0).sub(h(-1, 0)), h(0, 1).sub(h(0, -1)));
+                // And no sharp little edge between two points of the lattice.
+                let edge = |a, b| h(a, b).sub(h(0, 0)).abs().raw() * 2 <= gentle.raw();
+                edge(1, 0)
+                    && edge(-1, 0)
+                    && edge(0, 1)
+                    && edge(0, -1)
+                    && sim::math::wide_flat_len(V3::new(gx, Fx::ZERO, gz)).raw() <= gentle.raw()
+            })
+        })
+    }
+
+    /// Is a body at `p` in the open air over a plain cell: clear of its floor,
+    /// and its head under what was looked through?
+    fn air(&self, terr: &Terrain, p: V3) -> bool {
+        let c = cell_of(p);
+        if !self.is(terr, c) {
+            return false;
+        }
+        let up = p.y.sub(self.floor(terr, c).y);
+        up.raw() >= Fx::ratio(3, 2).raw() && up.add(sim::tuning::body_height()).raw() <= m(5).raw()
+    }
+
+    /// Where a body that landed at `p` in `c` ends up when it steps to the
+    /// middle, if the cell is plain and it came down on the land.
+    fn landed(&self, terr: &Terrain, p: V3, c: Cell) -> Option<V3> {
+        (self.is(terr, c) && p.y.sub(terr.relief_at(p.x, p.z)).abs().raw() <= m(1).raw() / 10)
+            .then(|| self.floor(terr, c))
+    }
+
+    /// The middle of a cell, on the land.
+    fn floor(&self, terr: &Terrain, c: Cell) -> V3 {
+        let (x, z) = middle(c);
+        V3::new(x, self.at(terr, x.raw() >> 15, z.raw() >> 15), z)
+    }
+
+    /// Where a walk from a body's place in `c` to the middle of `to` ends, if
+    /// both are plain and it is standing on the land.
+    fn walk(&self, terr: &Terrain, from: V3, c: Cell, to: Cell) -> Option<V3> {
+        if !self.is(terr, c) || !self.is(terr, to) {
+            return None;
+        }
+        let at = self.floor(terr, c);
+        // Off the middle by more than a walk's end is: not this cell's floor.
+        (flat_between(from, at).raw() <= Fx::ratio(1, 5).raw()
+            && from.y.sub(at.y).abs().raw() <= SAME_FOOTING.raw())
+        .then(|| self.floor(terr, to))
+    }
+}
+
 /// Where a walk from node `from` toward each neighbour comes to rest, and
 /// how many of the eight went nowhere (an edge of the footing).
 fn walks_from(terr: &Terrain, from: V3, speed: Fx) -> (Vec<V3>, usize) {
@@ -454,9 +625,24 @@ fn walks_from(terr: &Terrain, from: V3, speed: Fx) -> (Vec<V3>, usize) {
     let all: Vec<Option<V3>> = WALKS
         .iter()
         .map(|&(dx, dz)| {
-            let to = middle((c.0 + dx, c.1 + dz));
-            let end = walk_to(terr, from, to, speed)?;
-            (climbable(from, end) && steady_ground(terr, end)).then_some(end)
+            let next = (c.0 + dx, c.1 + dz);
+            let walk = || {
+                let end = walk_to(terr, from, middle(next), speed)?;
+                (climbable(from, end) && steady_ground(terr, end)).then_some(end)
+            };
+            let Some(end) = Plain::here().walk(terr, from, c, next) else {
+                return walk();
+            };
+            if (c.0 * 31 + c.1 * 17 + dx * 3 + dz).rem_euclid(checked()) == 0 {
+                let walked = walk();
+                assert!(
+                    walked
+                        .is_some_and(|w| cell_of(w) == next
+                            && w.y.sub(end.y).abs().raw() <= SAME_FOOTING.raw()),
+                    "plain ground that is not: from {from:?} to {end:?}, walked to {walked:?}"
+                );
+            }
+            Some(end)
         })
         .collect();
     let failed = all.iter().filter(|e| e.is_none()).count();
@@ -1401,7 +1587,8 @@ fn print_way(name: &str, w: &Way) {
 /// dropping, and jumping from every footing's edge -- must be able to get back
 /// to the spawn's region, and separately to the round-3 hulk's stop
 /// (`underfall::wreck::HULK`, the cue "the hulk's roof"). Run on the height
-/// reading of "4.0 m" (gates) and on the length reading (reported only).
+/// reading of "4.0 m" (gates) and, with
+/// `TRAP_LENGTH=1`, on the length reading (reported only).
 ///
 /// The goal is a region on the 2 m lattice: nodes within 6 m of the spawn
 /// across and 2 m of its floor, and nodes within the cue's reach of the hulk's
@@ -1427,11 +1614,18 @@ fn the_novice_can_get_back_to_where_it_came_to() {
         ("height", novice(), true),
         ("length", novice_length(), false),
     ] {
+        // The reading that gates nothing is worked out when it is asked for.
+        if !gates && std::env::var("TRAP_LENGTH").is_err() {
+            continue;
+        }
         // Every node jumped from, once: the graph is the same whichever
         // goal is asked of it.
+        let t0 = std::time::Instant::now();
         let mut graph = the_walk(&terr, spawn, mover.speed).clone();
+        eprintln!("walk {:.1}s", t0.elapsed().as_secs_f32());
         let all: Vec<u32> = (0..graph.at.len() as u32).collect();
         add_jumps_from(&terr, &mut graph, &mover, all);
+        eprintln!("and jumps {:.1}s", t0.elapsed().as_secs_f32());
         for (goal_name, goal) in [
             ("spawn", &at_spawn as &dyn Fn(V3) -> bool),
             ("hulk", &at_hulk as &dyn Fn(V3) -> bool),

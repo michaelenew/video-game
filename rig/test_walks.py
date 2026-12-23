@@ -59,9 +59,9 @@ class Walks(unittest.TestCase):
         self.assertEqual(r.stderr, "")
         return r.stdout
 
-    def log(self, text):
+    def log(self, text, ago=0):
         self.runs += 1
-        name = "slot1-%s-run%d.log" % (time.strftime("%Y%m%dT%H%M%S", time.gmtime()), self.runs)
+        name = "slot1-%s-run%d.log" % (time.strftime("%Y%m%dT%H%M%S", time.gmtime(time.time() - ago)), self.runs)
         with open(os.path.join(self.d, name), "w") as f:
             f.write(text)
 
@@ -133,6 +133,13 @@ class Walks(unittest.TestCase):
         out = self.walks("status")
         self.assertIn("finished MET", out)
         self.assertIn("run1-report.md", out)
+
+    def test_help_written_to_the_last_walks_log_does_not_make_it_this_walk(self):
+        self.log(log_text(40000), ago=600)
+        self.walks("ready", "underfall", "--force")
+        self.log(log_text(36100))
+        self.transcript(start() + handback("h", "REPORT"))
+        self.assertIn("run2-report.md", self.walks("status"))
 
     def test_a_leads_own_words_copied_in_void_the_walk(self):
         self.walks("ready", "underfall")

@@ -10943,3 +10943,15 @@ in ten short.
 to 77%, fights won inside two minutes 264 to 471. The bot does not step closer
 after a miss, so the first figure of each is the bad end.
 **Verdict** open, not played by a person. To have it back: the knob at 0.
+
+## 2026-12-23: a swimmer hits what the crosshair is on
+
+**Changed** a swing in the water is level like a standing one and meets the
+body in reach at its middle; a shot at a body in the water goes to the body,
+not to the bed behind it (`aim::swing_afloat`, `aim::skillshot_path`).
+**Why** a blind Dual mage's attacks at a crawler 2.3 m off did nothing. The
+Blood mage's and Champion's close swings at the lake's low swimmers did nothing
+either, though the same swings on land did 42 to 60.
+**Measured** those swings and shots now land as on dry ground. A body dived
+two metres is still out of a sword's reach.
+**Verdict** open, not played by a person.

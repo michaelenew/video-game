@@ -22,7 +22,7 @@ alone. A program's output is printed only if it fails. What each took is kept
 in target/test-times.json, which is what "longest first" is read from.
 Exit status: 0 only if everything built, ran and passed.
 """
-import json, os, re, subprocess, sys, threading, time
+import json, os, re, resource, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # A clock is read in these: a busy machine fails them, so they run alone. The
@@ -30,6 +30,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TIMED = ("a_frame_of_simulation_fits_its_budget",
          "the_worst_rollback_fits_inside_one_frame",
          "a_rendered_frame_of_view_work_fits_its_budget")
+
+
+def machine():
+    """(processor-seconds used, taken by the host for others) since the machine
+    started, all cores together; zeros where there is no /proc/stat."""
+    try:
+        with open("/proc/stat") as f:
+            v = [int(x) / os.sysconf("SC_CLK_TCK") for x in f.readline().split()[1:9]]
+        return v[0] + v[1] + v[2] + v[5] + v[6], v[7]
+    except (OSError, ValueError, IndexError):
+        return 0.0, 0.0
+
+
+def tests_used():
+    r = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return r.ru_utime + r.ru_stime
 
 
 def main():
@@ -121,6 +137,7 @@ def main():
 
     apart = [a for t in TIMED for a in ("--skip", t)]
     t1 = time.time()
+    used0, (busy0, taken0) = tests_used(), machine()
     queue = list(programs) if crowd_too else []
 
     def hand():
@@ -137,6 +154,7 @@ def main():
     for h in hands:
         h.join()
     crowd = time.time() - t1
+    used, (busy, taken) = tests_used() - used0, machine()
     if crowd_too:
         times.update(took)
     t2 = time.time()
@@ -151,6 +169,13 @@ def main():
     print("slowest programs:")
     for name in sorted(took, key=lambda n: -took[n])[:slowest]:
         print("  %6.1f s  %s" % (took[name], name))
+    if crowd_too:
+        # Why one run takes longer than another: the tests' own work hardly
+        # changes, so a long one is work beside them (the gate's lint and
+        # browser check, after a merge) or the host giving the cores away.
+        print("test-all: in those %.0f s on %d cores the tests used %.0f processor-seconds, "
+              "everything else here %.0f, and the host kept back %.0f"
+              % (crowd, os.cpu_count() or 0, used, max(0.0, busy - busy0 - used), taken - taken0))
     ok = not failed and count["failed"] == 0
     print("test-all: %s: %d passed, %d failed, %d ignored in %d programs; build %.0f s, run %.0f s, timed alone %.0f s"
           % ("PASS" if ok else "FAIL", count["passed"], count["failed"], count["ignored"], len(programs),
