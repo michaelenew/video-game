@@ -21,8 +21,8 @@ all the same, against a bank that stops a body and does not look as if it does (
 mark and is what hit the first walker, three times. **Too hard bare-handed: not answered**; everybody
 swung once or twice, touched nothing (mended: mostly the tool's fault) and ran, for three to five blows.
 **With the wreck's spear and jerkin: a good fight.** The third (after the mends) speared it at its den,
-was taken to 328 health by stomps and rakes, and won with two blows left on the shaft: "Killing the
-brackenmaw with 2 spear blows left" was one of their two best moments.
+was taken to 328 health by stomps and rakes, and won with two blows left on the shaft, one of
+the two things they named as unexpected and a reason to go on.
 
 ## (c) A caster in the lake: do the shots and the longer warning read?
 
