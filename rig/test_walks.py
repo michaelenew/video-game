@@ -116,6 +116,14 @@ class Walks(unittest.TestCase):
             "stop_reason": "end_turn", "content": [{"type": "text", "text": "done"}]}}])
         self.assertIn("finished MET", self.walks("status"))
 
+    def test_collect_releases_the_slots_a_small_round_did_not_use(self):
+        self.walks("ready", "underfall")
+        self.log(log_text(36000))
+        self.transcript(start() + handback("h", "REPORT"))
+        out = self.walks("collect", os.path.join(self.d, "round"))
+        self.assertIn("slot 2: no tester was sent; released", out)
+        self.assertIn("Send these three", self.walks("ready", "underfall"))
+
     def test_a_note_copied_in_with_an_older_time_does_not_hide_a_tester(self):
         self.walks("ready", "underfall")
         self.log(log_text(36000))

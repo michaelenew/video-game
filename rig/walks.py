@@ -489,8 +489,17 @@ def ready(args, root, force, stale_ok):
 
 def collect(dest, root):
     os.makedirs(dest, exist_ok=True)
+    seen = {slot: look(slot) for slot in SLOTS}
+    ran = any(word == "returned" for _, word, _, _ in seen.values())
     for slot in SLOTS:
-        state, word, _, _ = look(slot)
+        state, word, _, _ = seen[slot]
+        if word == "reserved" and ran:  # the round used fewer testers than slots
+            state.pop("ready", None)
+            save_state(slot, state)
+            if os.path.isfile(pin_path(root, slot)):
+                os.remove(pin_path(root, slot))
+            print("slot %d: no tester was sent; released" % slot)
+            continue
         if word in ("playing", "reserved", "stopped"):
             print("slot %d: not collected (%s); left pinned" % (slot, word))
             continue

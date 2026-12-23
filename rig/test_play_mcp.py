@@ -284,7 +284,7 @@ class WalkStatusTest(unittest.TestCase):
 
     def test_a_death_on_the_underfall_is_not_an_ending(self):
         dead = "    ev +1 dead you died\n    woke: dead t=700\n"
-        for scn in ("underfall", "underfall_walk"):
+        for scn in ("underfall", "underfall_walk", "underfall_lake", "underfall_hill", "shelf"):
             self.assertEqual(self.run_world(scn, dead).returncode, 1, scn)
         self.assertEqual(self.run_world("gnawers", dead).returncode, 0)
 

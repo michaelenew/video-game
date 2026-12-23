@@ -43,6 +43,11 @@ rig/wants2 is merged here. Left for the coordinator: `obs` lists pieces within 1
 with side and distance; the brackenmaw's fall or flight, and the morph's bearing, are told off screen.
 Not started: the bot in a fight in water (Engine's swimming attack is on the line since). Blind walks: a tester sent back early is
 still untried live.
+**From Underfall, 2026-12-23** (their three hill walks): `start underfall_hill` reviewed, agreed. Mended by me, rig/ only: `collect`
+releases the slots a small round did not use; a death on any Underfall start, the Shelf's too, no longer ends a walk. Not started, for the
+next slot: the eye picture draws turf and rock the same grey, so no walk can judge a cue of bare rock on grass (first);
+the state line says `sword active` with bare hands; `get away` said `cannot` twice on open flat ground, the brackenmaw within 5 m
+(their run 3, f8680, f8872); a hanging walker is not told what gets them up (they check the ground first).
 Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
 is read as a thing in pictures.
 
