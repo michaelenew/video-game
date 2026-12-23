@@ -25,6 +25,12 @@ Three appeals, each borrowed from a different kind of game:
 The tension between the second and third rows is the point: the tools are
 strong, and the challenges are stronger still.
 
+**No waste** (the owner, 2026-12-23): *"No redundant moves, no 'bigger is
+different because it's bigger'. Differences in kind are how we express
+differences in scale and advancement."* A new move, ability or stage earns its
+place by doing something no other one does. A later thing is not the earlier
+thing with larger numbers; it is a different kind of thing.
+
 ## 2 · Monster fights: soulslike
 
 **Fair, but tough. Winning is a legitimate accomplishment**, reached with
