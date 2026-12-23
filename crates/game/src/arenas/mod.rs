@@ -784,6 +784,14 @@ pub fn draw_solid(
     under: Under,
     near: bool,
 ) -> Entity {
+    if look.id == ArenaId::UNDERFALL
+        && crate::forms::form_of(look.id, solid, hangs) == crate::forms::Form::Lid
+    {
+        let palette = &look.palette;
+        return crate::forms::summit::draw_lid(
+            commands, meshes, solid, offset, under, paints.0, palette,
+        );
+    }
     let Some((mesh, relief, at)) = solid_mesh(solid, offset, hangs, look, near) else {
         return put(
             commands,
@@ -919,6 +927,13 @@ pub fn solid_mesh(
             return Some((crate::forms::cavern::wall(lo, hi), None, at));
         }
     }
+    // **The rocks of the top of the climb**: drawn by `forms::summit`.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(rock) = crate::forms::summit::rock_of(solid)
+    {
+        return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
+            .map(|mesh| (mesh, None, at));
+    }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
     // the Underfall's bank, drawn as a stalk with a head of blades.
     if look.id == ArenaId::UNDERFALL
@@ -1025,7 +1040,13 @@ pub fn solid_mesh(
                     crate::forms::stone::Kind::Root => {
                         crate::forms::stone::root(own, base, seed, palette, near)
                     }
-                    _ => crate::forms::stone::slab(own, base, seed, palette, near),
+                    _ => crate::forms::stone::slab(
+                        own,
+                        seed,
+                        palette,
+                        near,
+                        crate::forms::stone::is_lump(solid),
+                    ),
                 };
                 crate::forms::turn(&mut mesh, fx(cos), fx(sin));
                 return Some((mesh, None, at));

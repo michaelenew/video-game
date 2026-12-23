@@ -1,0 +1,80 @@
+REPORT
+
+1. What I did, in order
+   frame 2: started underfall_stones novice. I was on a ledge with floating stones ahead, a falling sheet of water and far-off lakestilts. Bare hands.
+   frame 26-116: looked round, up and behind. Saw a huge cavern, water, stepping stones, a pillar and distant herds.
+   frame 156-296: walked and jumped for the round stone below, missed, and ended up swimming. No damage.
+   frame 380: `climb waterfall` got me out onto a low stone, then said the way was not on ground I had seen.
+   frame 484: looked up and saw a "course" of round floating stones.
+   frame 484-6722: `climb course` and `go on` carried me up to y197, on top of the fall, under open sky.
+   frame 6826: looked down and saw a broken rock "by the way out", teal cylinders, red logs and stepped cliffs.
+   frame 7127: went to the broken rock. It offered five classes. I did not take one, meaning to think about it.
+   frame 7157-8207: went off the top while turning to look (I had pressed nothing), hung in mid-air around y180 for a while, then fell to the pool with no damage.
+   frame 8261-13852: swam about towards the cubes, the crag and the lakestilts. `go` gave up twice with "slow" (12591, 13192).
+   frame 15192: crept up on the herd and it bolted.
+   frame 16063: punched the lakestilt leader, 64 damage (600 to 536).
+   frame 16390: took my first hit, a lakestilt jab, -40.
+   frame 16464-17664: the auto fight carried me off into a new valley with a red log and a big view.
+   frame 19027: saw the whole valley from a height, with herds, posts and the brackenmaw as an orange dot.
+   frame 20760: walked to the "tree" posts. Small creatures were listed close by.
+   frame 21438: climbed a tree branch (y6).
+   frame 21595-21885: hit a "six-legged creature about 5 m" (905 to 777) that I never saw on screen.
+   frame 24065: climbing toward the lid hole, got stuck below a 9 m step. Found the brackenmaw at 39 m and a caravan wreck.
+   frame 26112-26193: reached the wreck and took the guard's spear and boiled jerkin.
+   frame 27393: hit a many-legged crawler with the spear (331 to 271).
+   frame 27759: picked up a salve pot.
+   frame 27889: got a clear look at the brackenmaw, a red four-legged beast.
+   frame 27996-29230: poked it (7000 to 6772) and dodged its pounce and stomp.
+   frame 30007: it hit me for 113.
+   frame 30667: tried to run, hit a wall, and took a string of snaps and rakes down to 324.
+   frame 30727: used the salve (674).
+   frame 32888: the game said "the brackenmaw limps away to its den".
+   frame 33587-34433: took a second salve pot, the mail coat and the wheelwright's maul.
+   frame 34703: healed to 1000. Swung the maul at air, crouched and jumped.
+   frame 35013: climbed the stacked blocks by the wreck (y42.8) and looked over the valley.
+   frame 35267-36167: jumped down with an attack, then stood and watched for 15 s.
+   frame 36277: looked back across the whole cavern at the waterfall column.
+   frame 36307: looked straight up through the lid hole at blue sky. Stopped at 36337.
+
+2. The moments
+   Arrival: I expected a flat starting spot. I got a ledge under a roof with stones floating in front of falling water (frame 2). I wanted to climb them.
+   First sight: the first creatures were lakestilts, specks over 200 m off (frame 2). Up close they were tall coloured posts on legs (frame 14772).
+   First fight: I expected them to fight back at once. They ran (frame 15192). After I landed a punch (frame 16063) one jabbed me for 40 (frame 16390). The first real danger was the brackenmaw: I poked it (frame 27996), it wound up, I dodged, then ran into a wall and lost 523 hp (frame 30667). I used my salve because of that.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 296: in the water after missing a jump, with no obvious way back up. `climb waterfall` helped.
+   frame 484: `climb course` refused until I had looked around more.
+   frame 7237-7607: apparently stuck in mid-air. The obs said "air" but my position did not change for about 280 frames, through a jump, until I held forward.
+   frame 9901: `do approach` said there was no way on from the water.
+   frame 9901-13852: swimming was long and dull, and `go` kept giving up.
+   frame 18963 and 24065: could not get up toward the lid hole (steps of 9 m).
+   frame 21595-21735: a creature listed at 0.2-1.5 m was invisible on screen. I looked straight down and hit it and still saw only floor. At 21735 my own body was not drawn either.
+   frame 30667: the screen was all wall while the brackenmaw hit me from behind.
+   frame 30007 and 31358: `get away` and `go` could not find a way out along the cliff.
+
+3b. Where I was when I stopped, and why
+   frame 36337: standing near the wreck looking up through the lid hole, full health, maul and mail. It was something else: I had passed the 10-minute and 100-command marks and decided to stop.
+   What I still wanted to do: get up to the lid hole and out; climb back to the broken rock and try a class (Shadow Reaver or Elementalist); visit the brackenmaw's den. Nothing in the game forbids any of these that I saw. The lid hole route had stopped me earlier and I did not find another.
+
+4. I wish I could ...
+   see the creature I was hitting (hunting around the posts, frame 21625).
+   turn and run without ending up face-first in a cliff (frame 30667).
+   swim faster, or see where the shallow way is (crossing to the herd, frame 12591).
+   be told how to get back up after falling, without going through a route command (frame 296).
+   look into the broken rock's classes later without climbing 200 m again (after frame 8207).
+   know whether the brackenmaw left because of me or something else (frame 32888).
+
+5. It would be cool if ...
+   the big fall from the top ended in a splash or some moment, since it was a very long drop into water (frame 8207).
+   the lakestilts showed legs more clearly up close; they read as blocks (frame 16013).
+   the crawler that looks like a rock (frame 27105) stayed that way until you stepped near, as a surprise.
+   the lid hole had a visible trail of steps leading to it from the valley floor.
+
+6. Would I go on?
+   Yes. The climb to open sky (frame 6722), the valley view (frame 19027) and the unexplored places (lid hole, the classes, the den) make me want to. The things that would put me off are the long swims and the creature I could not see.
+
+7. Answers at pauses
+   The game asked no questions.
+
+Note for the caller: the invisible "six-legged creature about 5 m" (frames 21595-21885) and the mid-air hang (frames 7237-7517) look like possible bugs. I saw each once and did not investigate further.

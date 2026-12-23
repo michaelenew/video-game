@@ -101,6 +101,11 @@ pub struct Morph {
     /// before it is the young one's; this is what comes after, so that
     /// feeding a grown morph is never a meal that changes nothing.
     pub tier: u8,
+    /// **How much creature it has eaten** since its egg, in metres of
+    /// creature ([`Morph::fill`]), saturating: what swells it, so that every
+    /// part makes it bigger and a big creature's part bigger than a small
+    /// one's. In the padding of the value: no bytes of the `World`.
+    pub heft: u8,
 }
 
 impl Morph {
@@ -121,6 +126,7 @@ impl Morph {
             stance_was: egg.stance,
             settled: Morph::SETTLING,
             tier: 0,
+            heft: 0,
         }
     }
 
@@ -215,11 +221,29 @@ impl Morph {
         Some((was, Fx::ratio(self.settled as i32, Morph::SETTLING as i32)))
     }
 
+    /// It has eaten a part of a creature `metres` long (at least one).
+    pub fn fill(&mut self, metres: Fx) {
+        let m = metres.to_int().clamp(1, u8::MAX as i32) as u8;
+        self.heft = self.heft.saturating_add(m);
+    }
+
+    /// **What its meals add to its size**, on the size slider: toward
+    /// `MorphSwell` as it eats, half way at `MorphSwellHalf` metres of
+    /// creature. It never goes down and never passes the knob, so every part
+    /// swells it and no diet grows it without end.
+    pub fn swell(&self) -> Fx {
+        let h = Fx::from_int(self.heft as i32);
+        let half = crate::tuning::morph_swell_half().max(Fx::ONE);
+        crate::tuning::morph_swell().mul(h.div(h.add(half)))
+    }
+
     /// The genome it is drawn and moves as: its size scaled by how grown
-    /// it is -- a young one is small.
+    /// it is -- a young one is small -- and swelled by what it has eaten.
     pub fn shown(&self) -> Genome {
         let mut g = self.genome;
-        g.sliders.size = g.sliders.size.mul(self.growth);
+        // The swelling may pass the slider's end by its own knob, so that a
+        // morph of the biggest creature still grows.
+        g.sliders.size = g.sliders.size.mul(self.growth).add(self.swell());
         g
     }
 }

@@ -489,6 +489,8 @@ fn swims_home(
     let mut home = way_back(g, banned, seeds);
     let (mut anchor, mut since, mut struck) = (here(w), 0, 0);
     let mut target = None;
+    // The nearest home it has been on this way, and when.
+    let (mut best, mut better) = (u32::MAX, 0);
     for f in 0..limit {
         let (px, _, pz) = here(w);
         let (cx, cz) = ((px + 50).div_euclid(100), (pz + 50).div_euclid(100));
@@ -498,11 +500,20 @@ fn swims_home(
         if home[cell] == Some(0) && !swimming(w) {
             return Ok(f);
         }
-        // Held: she has not moved a third of a metre in 90 frames.
+        // Held: she has not moved a third of a metre in 90 frames, or is no
+        // nearer home in 240 (a quick wader overshoots, and goes to and fro
+        // between two cells beside a stone without ever standing still).
+        if let Some(n) = home[cell]
+            && n < best
+        {
+            (best, better) = (n, f);
+        }
         let moved = flat(here(w), (anchor.0, anchor.2));
-        if moved > 33 {
+        let circling = f - better > 240;
+        if moved > 33 && !circling {
             (anchor, since) = (here(w), f);
-        } else if f - since > 90 {
+        } else if f - since > 90 || circling {
+            (best, better) = (u32::MAX, f);
             if let Some((a, b)) = target {
                 banned.insert((a, b));
                 struck += 1;
@@ -600,6 +611,28 @@ fn nothing_strands_a_swimmer() {
         "deep cells {deep}, stranded {}, the longest swim to a bank {far} m",
         stranded.len()
     );
+    // **A gap narrower than the grid's metre is a wall to it and not to her**:
+    // the pocket between three of the climb's boulders at (-11, 553). So a
+    // cell it gives up on is asked of the body itself, which must get out to
+    // a cell with a way by holding one direction, and by one in five of them
+    // at the least: a person tries a few.
+    let given_up = stranded.clone();
+    stranded.retain(|&(x, z)| {
+        let out = (0..32)
+            .filter(|k| {
+                put(&mut w, x * 100, -100, z * 100, true);
+                let aim = (k * 2048) as u16;
+                (0..420).any(|_| {
+                    w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
+                    let at = here(&w);
+                    g.at(at.0.div_euclid(100), at.2.div_euclid(100))
+                        .is_some_and(|c| swim[c].is_some() || home[c] == Some(0))
+                })
+            })
+            .count();
+        println!("({x}, {z}): out by {out} of 32 bearings");
+        out < 7
+    });
     assert!(
         stranded.is_empty(),
         "{} deep cells have no way out; first {:?}",
@@ -615,6 +648,11 @@ fn nothing_strands_a_swimmer() {
             continue;
         }
         let (x, z) = cell_of(&g, k);
+        // The pilot steers by the grid, which has no way from these: the
+        // body found it above, to a cell it does steer from.
+        if given_up.contains(&(x, z)) {
+            continue;
+        }
         let under = g.cover[k];
         if !(under || (x.rem_euclid(16) == 0 && z.rem_euclid(16) == 0)) {
             continue;

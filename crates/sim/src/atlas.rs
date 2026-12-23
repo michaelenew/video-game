@@ -686,11 +686,26 @@ impl Atlas {
     /// it is water.
     pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
         let land = self.land.as_ref()?;
-        if self.pad_at(x, z).is_some() {
+        if !land.may_be_wet(x, z) || self.pad_at(x, z).is_some() {
             return None;
         }
         let sample = land.sample(x, z);
         sample.water.map(|surface| surface.sub(sample.height))
+    }
+
+    /// **The water's surface over a map point**, or `None` where it is dry:
+    /// what a shot's path asks of every metre of itself (`crate::water`).
+    /// Asked at the point snapped to a quarter metre of the map, so that a
+    /// line marched from nearly the same place asks the same points and the
+    /// land answers from what it remembers.
+    pub fn water_surface_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+        let land = self.land.as_ref()?;
+        let snap = |v: Fx| Fx::from_raw(v.raw() & !0x3FFF);
+        let (x, z) = (snap(x), snap(z));
+        if !land.may_be_wet(x, z) || self.pad_at(x, z).is_some() {
+            return None;
+        }
+        land.sample(x, z).water
     }
 
     /// What the floor is made of at a map point, ignoring every box.
@@ -895,7 +910,7 @@ impl Iterator for Near<'_> {
 /// first time anything asks, and the same map for the life of the program.
 pub fn valley() -> &'static Atlas {
     static VALLEY: OnceLock<Atlas> = OnceLock::new();
-    VALLEY.get_or_init(|| Atlas::compose(&crate::valley::layout::plan()))
+    crate::lazy::table(&VALLEY, || Atlas::compose(&crate::valley::layout::plan()))
 }
 
 /// **The Underfall, as one map**: composed from [`crate::underfall::plan`]
@@ -903,7 +918,7 @@ pub fn valley() -> &'static Atlas {
 /// touching nothing of it.
 pub fn underfall() -> &'static Atlas {
     static UNDERFALL: OnceLock<Atlas> = OnceLock::new();
-    UNDERFALL.get_or_init(|| Atlas::compose(&crate::underfall::plan()))
+    crate::lazy::table(&UNDERFALL, || Atlas::compose(&crate::underfall::plan()))
 }
 
 /// **The map an arena is on**: the Underfall's for its own places

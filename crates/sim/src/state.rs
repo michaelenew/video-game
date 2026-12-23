@@ -119,6 +119,7 @@ pub use crate::tuning::max_health;
 
 mod bleeds;
 mod bred;
+mod water_shots;
 
 // The Bulwark's shield and the Reaver's shadow used to keep their numbers here,
 // as `const`s beside the code that read them. They are in the Oven now: a
@@ -2515,6 +2516,7 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3060,7 +3062,7 @@ impl World {
     /// same spot, facing the same way, with the same wins and the same share
     /// of its bar -- a change is not a heal -- and whatever the old class
     /// had out in the world is taken back, because it was the old class's.
-    fn recast_in_place(&mut self, i: usize, class: Class) {
+    pub(crate) fn recast_in_place(&mut self, i: usize, class: Class) {
         let was = self.players[i];
         if was.class == class {
             return;
@@ -3538,6 +3540,7 @@ impl World {
                 Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
+                Some(Destination::Become(class)) => self.stepped_up(i, class),
                 _ => {}
             }
         }
@@ -4317,6 +4320,7 @@ impl World {
             if p.class == Class::Elementalist && kind == moves::elementalist::FIRE_CARPET {
                 let dir = p.aim_path.dir();
                 let near = p.aim_path.from.add(dir.scale(t::carpet_ahead()));
+                let reach = aim::soaked_reach(near, dir, m.reach, m.reach, &self.terrain());
                 spawn_the_only_one(
                     &mut self.effects,
                     Effect::cast(
@@ -4326,7 +4330,7 @@ impl World {
                         kind,
                         near,
                         dir,
-                        m.reach,
+                        reach,
                     ),
                 );
             }
@@ -4389,6 +4393,12 @@ impl World {
                 // of a hold, not a distance.
                 let mut born = Effect::cast(leaves, i as u8, p.class, kind, from, along, m.reach);
                 born.power = depth(&p);
+                // A thrown one goes less far in water, over the same flight:
+                // slower and shorter at once.
+                if leaves.travels() {
+                    born.reach =
+                        aim::soaked_reach(from, along, born.reach, born.reach, &self.terrain());
+                }
                 // The Blood mage's cloud is as wide as its row's radius -- its
                 // reach is how far away it can be put.
                 if p.class == Class::BloodMage && leaves == EffectKind::Plague {
@@ -4567,6 +4577,10 @@ impl World {
                 if let Some(mut hit) =
                     resolve_hit(&snapshot[attacker], &snapshot[defender], attacker as u8)
                 {
+                    // What water leaves of it (`crate::water`).
+                    let at = water_shots::middle(&snapshot[defender]);
+                    hit.damage =
+                        crate::water::worth(hit.damage, self.soak_swing(&snapshot[attacker], at));
                     // The Reaver's cash-in: any blow of hers spends the marks on
                     // whoever it lands on. A no-op for every other blow in the
                     // game, and for anybody carrying no marks.
@@ -6666,12 +6680,10 @@ impl World {
         };
         match kind {
             c::CRESCENT => {
-                let born = cast(
-                    EffectKind::Crescent,
-                    p.aim_path.from,
-                    p.aim_path.dir(),
-                    t::crescent_reach(),
-                );
+                let (from, dir) = (p.aim_path.from, p.aim_path.dir());
+                let most = t::crescent_reach();
+                let reach = aim::soaked_reach(from, dir, most, most, &self.terrain());
+                let born = cast(EffectKind::Crescent, from, dir, reach);
                 spawn_effect(&mut self.effects, born);
             }
             c::SHOCKWAVE | c::METEOR => {
@@ -6706,9 +6718,14 @@ impl World {
             c::HEAVEN_PIERCER => {
                 let dir = p.aim_path.dir();
                 let reach = p.aim_path.length().max(t::body_radius());
-                let mut born = cast(EffectKind::Javelin, p.aim_path.from, dir, reach);
+                let ground = self.terrain();
+                let from = p.aim_path.from;
+                let most = t::crescent_reach();
+                let reach = aim::soaked_reach(from, dir, reach, most, &ground);
+                let mut born = cast(EffectKind::Javelin, from, dir, reach);
                 let speed = t::javelin_speed().max(Fx::ONE);
-                born.life = (reach.div(speed).div(DT).to_int().max(1) as u16)
+                let cost = crate::water::time_along(&ground, from, dir, reach);
+                born.life = (cost.div(speed).div(DT).to_int().max(1) as u16)
                     .saturating_add(t::javelin_rest());
                 spawn_effect(&mut self.effects, born);
                 // **He goes after it at once** -- the throw's second half, not
@@ -6860,10 +6877,11 @@ impl World {
             let q = self.players[i];
             let away = V3::new(q.pos.x.sub(at.x), Fx::ZERO, q.pos.z.sub(at.z)).normalized();
             let (guarding, parried) = guard_against(&q, at, false);
+            let share = self.soak_effect(effect, water_shots::middle(&q));
             apply_hit(
                 &mut self.players[i],
                 Hit {
-                    damage: t::tear_damage(),
+                    damage: crate::water::worth(t::tear_damage(), share),
                     hitstun: effect.source().hitstun,
                     blockstun: effect.source().blockstun,
                     knockback: effect.source().knockback,
@@ -7220,6 +7238,13 @@ fn finish_with(p: &mut Player, who: usize, kind: u8, input: Input, scene: &Scene
         };
     };
     let big = c::finisher(c::weapon(kind), place);
+    // Over deep water a finisher that waits for a floor is the link instead.
+    if water::fighting(p, scene.arena) && water_refuses(p.class, big) {
+        return Action::Active {
+            kind,
+            left: moves::get(p.class, kind).active,
+        };
+    }
     lock_aim(p, who, big, input, scene);
     begin_full_charge(p, big, place);
     Action::Startup {
@@ -7861,6 +7886,26 @@ fn step_player(
         p.ledge_regrab = t::ledge_regrab();
     }
 
+    // **A swimmer who may fight** (`tuning::water_fight`): she
+    // takes this step, as a body with nothing under her, instead of
+    // `swim_the_water`. **Jumping stays out**: the button is taken off the
+    // frame here, after its edge was kept, so a held one is not a fresh press
+    // on the bank.
+    let fighting = water::fighting(p, scene.arena);
+    let pressed_space = pressed_space && !fighting;
+    let input = if fighting {
+        p.grounded = false;
+        // Nothing is under her for a move that was waiting to land, so it is
+        // called off, as an updraft calls one off.
+        lifted_out_of_a_slam(p);
+        Input {
+            bits: input.bits & !Input::SPACE,
+            ..input
+        }
+    } else {
+        input
+    };
+
     // **The Blood mage under her ground, and her Sweep strung** (2026-10-18).
     swim_or_surface(p, input);
     let was_banked = matches!(p.mechanic, Mechanic::Blood(g) if g.strung_early);
@@ -7902,23 +7947,29 @@ fn step_player(
     step_mechanic(p, scene.arena);
     hold_the_churn(p, input);
 
-    let want_guard = input.has(Input::RIGHT) && p.shield().is_some_and(|sh| sh.in_hand());
+    let want_guard =
+        input.has(Input::RIGHT) && p.shield().is_some_and(|sh| sh.in_hand()) && !fighting;
     let (ax, az) = input.move_axis();
     // Crouch is a stance, not an action: it holds while the key is down and
     // only while you are otherwise free to move.
     p.crouching = input.has(Input::CROUCH) && p.grounded && p.action.actionable();
 
-    // **Water** (`crate::water`). Over her head a body swims: it moves at the
-    // swim's pace, held at the surface, and takes no jump, dodge, guard or
-    // click -- the step returns before any of them is read. Wading, it walks
-    // slower the deeper it goes.
-    if p.action.actionable() && water::afloat(p, scene.arena) {
+    // **Water** (`crate::water`). Over her head a body swims, and fights from
+    // there as `fighting` above has it. With `tuning::water_fight` off it
+    // moves at the swim's pace and nothing else: the step returns before any
+    // jump, dodge, guard or click is read. Wading, it walks slower the deeper
+    // it goes.
+    // With the knob on, a swimmer is `fighting` and this is nobody.
+    if !t::water_fight() && p.action.actionable() && water::afloat(p, scene.arena) {
         swim_the_water(p, input, (ax, az), field, scene);
         return;
     }
-    if let Some(feet) = water::wading(p, scene.arena) {
+    if !fighting && let Some(feet) = water::wading(p, scene.arena) {
         p.slow(2, water::pace(feet));
     }
+    // **What may come out**: in the water, nothing that needs footing
+    // ([`water_refuses`]).
+    let may = |p: &Player, k: u8| p.can_throw(k, &out) && !(fighting && water_refuses(p.class, k));
 
     // **Rush is the universal cancel.** Spent from a recovery it ends the
     // recovery, which is the Champion's whole answer to having committed to the
@@ -7954,6 +8005,7 @@ fn step_player(
         input,
         &out,
         [pressed_mechanic, pressed_f, pressed_r, pressed_side_b],
+        fighting,
     );
     cancel_into_a_push(p, input, &out, pressed_mechanic);
     jump_off_the_crack(p, input, scene);
@@ -7968,7 +8020,10 @@ fn step_player(
     shadow::swing_out_of_the_carry(p, input);
     // The Dual mage's hop out of a finished auto, before the countdown so the
     // recovery it shortens is the one counted down this frame.
-    hop_after_the_auto(p, input);
+    // Not in the water: the hop is a push off nothing, upward.
+    if !fighting {
+        hop_after_the_auto(p, input);
+    }
     dash_down_the_flurry(p, scene);
 
     // A channel resolves **instead of** the countdown, because it is the one
@@ -7995,7 +8050,7 @@ fn step_player(
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 } else if pressed_mechanic {
@@ -8008,7 +8063,7 @@ fn step_player(
                     // aimed -- it is thrown like any other move, with a startup
                     // you can be punished during and a cost you pay on the
                     // press. See `moves::on_e` and `keyed_move`.
-                    match keyed_move(p).filter(|slot| p.can_throw(*slot, &out)) {
+                    match keyed_move(p).filter(|slot| may(p, *slot)) {
                         Some(slot) => begin_move(p, who, slot, input, scene, true),
                         None => {
                             mechanic_action(p, who, input, scene);
@@ -8021,7 +8076,7 @@ fn step_player(
                 else if let Some(kind) = pressed_f
                     .then(|| keyed_f(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 }
@@ -8030,13 +8085,13 @@ fn step_player(
                 else if let Some(kind) = pressed_r
                     .then(|| keyed_r(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 } else if let Some(kind) = pressed_side_b
                     .then(|| keyed_side_b(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 }
@@ -8047,8 +8102,8 @@ fn step_player(
                 // 2026-11-06): its size is how long it takes to rise -- the
                 // startup -- and it pays toward the price; on bare ground she
                 // pays it all, in her own blood.
-                else if let Some((kind, rise)) = clicked_move(p, input)
-                    .filter(|k| p.can_throw(*k, &out))
+                else if let Some((kind, rise)) = clicked_move(p, input, fighting)
+                    .filter(|k| may(p, *k))
                     .and_then(|k| bleeds::spike_rise(p, who, k, input, scene).map(|r| (k, r)))
                 {
                     // A no-op for anybody who is not the Champion; the weapon in
@@ -8115,7 +8170,17 @@ fn step_player(
                     // airdodge; what it does not do is take the airdodge's shorter
                     // frames, because the dash has somewhere to *be* and a tail cut
                     // short would strand her halfway there.
-                    if !dual::may_dodge(p) {
+                    if fighting {
+                        // **A swimmer's dodge is a short burst along the
+                        // surface** (`tuning::water_dodge` of the dodge's
+                        // length), whatever the class dodges with on land.
+                        let burst = t::dodge_speed().mul(foot.dodge).mul(t::water_dodge());
+                        p.vel.x = dir.x.mul(burst);
+                        p.vel.z = dir.z.mul(burst);
+                        Action::Dodge {
+                            left: t::dodge_frames(),
+                        }
+                    } else if !dual::may_dodge(p) {
                         // Ascending, the Dual mage has no dodge: she flies
                         // instead, and loss of control is loss of the option
                         // to decline. See `docs/design/dual-mage.md`.
@@ -8366,6 +8431,33 @@ fn step_player(
         // to be the move it is meant to be.
         p.vel.x = drive.x;
         p.vel.z = drive.z;
+    } else if fighting {
+        // **A swimmer goes where the stick says at the swim's pace**, and a
+        // move slows her no further than it would on land: the slower of the
+        // two, never one times the other.
+        let swim = t::move_speed().mul(t::water_swim_speed());
+        let speed = if p.action.attack_kind().is_some() {
+            attack_speed.map_or(Fx::ZERO, |a| a.min(swim))
+        } else if p.action.actionable() {
+            swim
+        } else {
+            Fx::ZERO
+        };
+        let dir = move_dir(input.aim_turns(), ax, az);
+        p.vel.x = dir.x.mul(dragged(p, speed));
+        p.vel.z = dir.z.mul(dragged(p, speed));
+        // **A ground move's step, taken on the water** ([`steps_afloat`]):
+        // along her facing, for the step's frames, at the swim's pace and no
+        // faster.
+        if p.action
+            .attack_kind()
+            .is_some_and(|k| steps_afloat(p.class, k))
+            && attack_step(p).is_some()
+        {
+            let along = V3::new(p.facing.x, Fx::ZERO, p.facing.z).normalized();
+            p.vel.x = along.x.mul(dragged(p, swim));
+            p.vel.z = along.z.mul(dragged(p, swim));
+        }
     } else if !p.grounded {
         // In the air, input *accelerates* rather than assigns. Momentum is
         // conserved when you let go, which is the whole difference between a
@@ -8449,7 +8541,7 @@ fn step_player(
     // spiked past one is being thrown, and a throw is not slowed by the wall
     // it goes past. Held to it, unless steering away from it.
     let held = p.sliding;
-    let sliding = keep_sliding(p, on_wall, input);
+    let sliding = keep_sliding(p, on_wall && !fighting, input);
     if sliding {
         hold_to_the_wall(p, input, held);
     }
@@ -8586,7 +8678,29 @@ fn step_player(
     if nailed {
         p.vel = V3::ZERO;
     }
-    if !p.grounded && dashing.is_none() && rising.is_none() && !hauling && !nailed {
+    // **Held on the line** while she fights there: no fall and no rise of her
+    // own, and every count that waits for a landing starts again when she is
+    // free. A blow still throws her; [`water::buoy`] brings her back.
+    let afloat_and_held = fighting && !p.action.stunned() && !nailed;
+    if afloat_and_held {
+        p.vel.y = Fx::ZERO;
+        p.jump_hold = 0;
+        p.air_stall = 0;
+        if p.action.actionable() {
+            p.air_dodged = false;
+            p.air_stalls = 0;
+            p.carpets = 0;
+            p.leap_used = false;
+            dual::feet_down(p);
+        }
+    }
+    if !p.grounded
+        && !afloat_and_held
+        && dashing.is_none()
+        && rising.is_none()
+        && !hauling
+        && !nailed
+    {
         if plunging(p) {
             // **The descent.** Driven rather than fallen: gravity would make
             // the plunge take longer the lower she started, which is backwards
@@ -8698,6 +8812,11 @@ fn step_player(
     // her against the geometry halfway along would catch her feet on the thing
     // she is being pulled on to.
     if dashing.is_some() || hauling {
+        // A drive aimed at something under the water takes a swimmer no
+        // lower than the line.
+        if fighting && let Some(w) = water::wet(scene.arena, p.pos) {
+            p.pos.y = p.pos.y.max(water::swim_line(&w));
+        }
         return;
     }
 
@@ -8746,7 +8865,8 @@ fn step_player(
     if !p.aboard() {
         meet_the_critters(p, scene.critters);
     }
-    if !p.aboard() {
+    // A swimmer climbs out (`water::climb_out`) and catches no ledge.
+    if !p.aboard() && !fighting {
         catch_a_ledge(p, input, scene.arena);
     }
     if p.grounded {
@@ -9329,7 +9449,12 @@ fn jump_off_the_wall(p: &mut Player, jump: Fx, input: Input, moves: bool) {
 ///
 /// Right click means **guard** on every class that has a shield, and that is
 /// handled by the caller: `want_guard` asks the mechanic, not the button.
-fn clicked_move(p: &Player, input: Input) -> Option<u8> {
+///
+/// `afloat` is a swimmer who may fight, over deep water (`water::fighting`):
+/// where her feet are is what picks a row, and over a head is one more place
+/// for them to be. The two classes whose left click needs footing answer it
+/// with a move that does not.
+fn clicked_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     match p.class {
         Class::Champion => champion_move(p, input),
         Class::DualMage => dual_move(p, input),
@@ -9343,7 +9468,7 @@ fn clicked_move(p: &Player, input: Input) -> Option<u8> {
         // mechanic on a click, so it needs an edge of its own, and it is the
         // one input that outlives the frame it was pressed on. See
         // `crate::shadow` for both arguments.
-        Class::ShadowReaver => reaver_move(p, input),
+        Class::ShadowReaver => reaver_move(p, input, afloat),
         // The Elementalist breaks it a fourth way, and then a fifth. Right
         // click is Cataclysm, for the reason the Reaver's is the mechanic --
         // no shield, so the button is otherwise dead, and Cataclysm is aimed
@@ -9356,6 +9481,7 @@ fn clicked_move(p: &Player, input: Input) -> Option<u8> {
                 bits: input.bits & !p.spent_clicks,
                 ..input
             },
+            afloat,
         ),
         // **Shift is only ever a dodge now**, so on the five classes that kept
         // the shared grammar a click is a poke and nothing modifies it. That
@@ -9460,7 +9586,7 @@ fn blood_move(p: &Player, input: Input) -> Option<u8> {
     Some(plain)
 }
 
-fn elementalist_move(p: &Player, input: Input) -> Option<u8> {
+fn elementalist_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     use moves::elementalist as e;
     use moves::elementalist::keys;
     // Left before middle before right, so a hand that presses two gets an
@@ -9510,6 +9636,10 @@ fn elementalist_move(p: &Player, input: Input) -> Option<u8> {
         return Some(e::UPDRAFT);
     }
     Some(match click {
+        // **Over deep water the earth click is the Air bolt**: Landfall wants
+        // a floor, and so do Raise and Fissure, which are the floor's. Held,
+        // it is the bolt again as often as its lockout lets it.
+        keys::EARTH if afloat => e::AIR_BOLT,
         keys::EARTH => e::LANDFALL,
         keys::FIRE => e::FIRE_CARPET,
         _ => e::GALE,
@@ -9725,6 +9855,21 @@ fn plunging(p: &Player) -> bool {
             || (p.class == Class::DualMage && kind == moves::dual::DESCENT))
 }
 
+/// **What a swimmer cannot throw** (`tuning::water_fight`), by what the move
+/// needs rather than by its name: a drive up off the ground (`Move::self_lift`),
+/// or a floor for its blow to land on ([`lands_on_the_floor`]), which over deep
+/// water would never come.
+pub fn water_refuses(class: Class, kind: u8) -> bool {
+    moves::get(class, kind).self_lift.raw() > 0 || lands_on_the_floor(class, kind)
+}
+
+/// **The ground moves a swimmer's click throws keep their step**: Reave, the
+/// Reaver's left click over deep water. Every other move there is one a body
+/// in the air throws, which takes no step.
+fn steps_afloat(class: Class, kind: u8) -> bool {
+    class == Class::ShadowReaver && kind == moves::reaver::REAVE
+}
+
 /// Is this startup one that waits for the floor rather than for its own clock?
 ///
 /// Two do. Landfall, and the Bulwark's **Slam thrown in the air**: he drives
@@ -9809,7 +9954,7 @@ fn bulwark_move(p: &Player, input: Input) -> Option<u8> {
 /// Right click is still the remembered press (`shadow::order_queued`), so the
 /// mechanic cannot be eaten by her own frames; what it throws is the row's.
 /// See `docs/design/exploration/0013_shadow_reaver_dual_blades.md`.
-fn reaver_move(p: &Player, input: Input) -> Option<u8> {
+fn reaver_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     use moves::reaver as r;
     use moves::reaver::keys;
     let window =
@@ -9842,6 +9987,9 @@ fn reaver_move(p: &Player, input: Input) -> Option<u8> {
     }
     Some(match (click, p.grounded) {
         (keys::FINISHER, true) => r::REAVE,
+        // Over deep water there is nothing to plunge onto: the ground slash,
+        // its step taken along the surface (`steps_afloat`).
+        (keys::FINISHER, false) if afloat => r::REAVE,
         (keys::FINISHER, false) => r::PLUNGE,
         (_, true) => r::SHURIKEN,
         (_, false) => r::FAN,
@@ -10512,6 +10660,7 @@ fn cancel_the_carpet(
     input: Input,
     out: &[bool; moves::MAX_SLOTS],
     pressed: [bool; 4],
+    afloat: bool,
 ) {
     if p.class != Class::Elementalist {
         return;
@@ -10529,7 +10678,7 @@ fn cancel_the_carpet(
     }
     let [mechanic, f, r, side_b] = pressed;
     let asked = [
-        clicked_move(p, input),
+        clicked_move(p, input, afloat),
         input.has(Input::SPECIAL).then(|| keyed_q(p)).flatten(),
         mechanic.then(|| keyed_move(p)).flatten(),
         f.then(|| keyed_f(p)).flatten(),
@@ -12152,11 +12301,18 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             } else {
                 aim::Stand::fighter()
             };
-            p.stoop = aim::stoop(input, p.grounded, stands);
-            let up = aim::underfoot_up(who, scene);
-            aim::swing_path(
-                p.pos, p.facing, input, p.grounded, reach, m.hand, stands, up,
-            )
+            if crate::water::fighting(p, scene.arena) {
+                let stands = aim::swing_stands(who, input, p.pos, p.facing, reach, scene);
+                let (path, drop) = aim::swing_afloat(p.pos, p.facing, input, reach, m.hand, stands);
+                p.stoop = drop;
+                path
+            } else {
+                p.stoop = aim::stoop(input, p.grounded, stands);
+                let up = aim::underfoot_up(who, scene);
+                aim::swing_path(
+                    p.pos, p.facing, input, p.grounded, reach, m.hand, stands, up,
+                )
+            }
         }
         aim::Kind::AtTheMechanic => aim::mechanic_path(p.pos, &p.mechanic),
         // From the stone she is holding churning, flat toward the crosshair's
@@ -12192,6 +12348,19 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
         if let Some(to) = aim::column_on_sight(who, input, reach, columns, scene) {
             p.aim_path.to = to;
         }
+    }
+    // **A line delivered at once spends its reach faster in water**
+    // (`aim::soaked`). The Flurry dash is her body going, not a line: its
+    // run keeps its length.
+    if m.shape.strikes()
+        && m.shape != moves::Shape::Cascade
+        && matches!(m.aim(), aim::Kind::Skillshot | aim::Kind::Behind)
+    {
+        let reach = match m.aim() {
+            aim::Kind::Behind => reach.add(t::behind_back()),
+            _ => reach,
+        };
+        p.aim_path = aim::soaked(p.aim_path, reach, scene.arena);
     }
 }
 
@@ -12534,8 +12703,10 @@ fn step_mechanic(p: &mut Player, arena: &Terrain) {
             met,
         }) => {
             let step = vel.scale(DT);
-            let next = pos.add(step);
-            let gone = travelled.add(step.flat_len());
+            // Under water it covers less of its step, and spends what it
+            // covers (`crate::water`): slower, not short of its range.
+            let next = crate::water::leg(arena, pos, step);
+            let gone = travelled.add(crate::water::toll(arena, pos, next, step.flat_len()));
             p.mechanic = Mechanic::Shield(if outbound {
                 if gone.raw() >= t::shield_range().raw() {
                     // **Planted means standing on the floor** under where it
@@ -13992,6 +14163,7 @@ impl World {
                         from: p.aim_path.from,
                         to: p.aim_at(),
                     };
+                    let path = aim::soaked(path, m.reach, scene.arena);
                     let targets = aim::Targets::none()
                         .fighters(self.pvp())
                         .spare(self.allies(who))
@@ -14104,9 +14276,14 @@ impl World {
             dir,
             reach,
         );
+        // In water it takes longer over the move's reach.
+        let ground = self.terrain();
+        let most = moves::get(p.class, kind).reach;
+        born.reach = aim::soaked_reach(from, dir, reach, most, &ground);
+        let cost = crate::water::time_along(&ground, from, dir, born.reach);
         let step = t::thrown_speed().mul(DT);
         born.life = if step.raw() > 0 {
-            reach.div(step).to_int().clamp(1, u16::MAX as i32) as u16
+            cost.div(step).to_int().clamp(1, u16::MAX as i32) as u16
         } else {
             1
         };
@@ -14934,7 +15111,7 @@ impl World {
             //
             // The crescent: one wide blade on its line, each body once.
             EffectKind::Crescent => {
-                let at = effect.head();
+                let at = effect.head(&self.terrain());
                 let radius = effect.field_radius();
                 for i in 0..MAX_PLAYERS {
                     if !self.effects_reach(i, effect.owner)
@@ -15021,9 +15198,10 @@ impl World {
             // The javelin: in flight it pierces and pins, each body once;
             // at rest it waits for him, and he tears it out.
             EffectKind::Javelin => {
-                let at = effect.head();
+                let ground = self.terrain();
+                let at = effect.head(&ground);
                 let radius = effect.field_radius();
-                if !effect.at_rest() {
+                if !effect.at_rest(&ground) {
                     for i in 0..MAX_PLAYERS {
                         if !self.effects_reach(i, effect.owner)
                             || effect.already_hit(0, i)
@@ -15038,12 +15216,13 @@ impl World {
                             // It stops in them: pinned where it struck, and
                             // that is where he is coming to.
                             self.players[i].seized(NOBODY, effect.source().grabs, 0);
-                            effect.reach = effect.flown();
+                            effect.reach = effect.flown(&ground);
                         }
                     }
-                    if !effect.at_rest() && self.gore_the_creature(effect, 0, at, radius) > 0 {
+                    if !effect.at_rest(&ground) && self.gore_the_creature(effect, 0, at, radius) > 0
+                    {
                         // Stuck in the animal.
-                        effect.reach = effect.flown();
+                        effect.reach = effect.flown(&ground);
                     }
                 } else {
                     self.tear_out(effect, at);
@@ -15333,8 +15512,9 @@ impl World {
                 let radius = effect.field_radius();
                 let coming_back = effect.lotus_coming_back();
                 let half_thick = t::lotus_blade_thickness();
+                let ground = self.terrain();
                 for blade in 0..LOTUS_BLADES {
-                    let (was, at) = effect.lotus_span(blade, effect.pos);
+                    let (was, at) = effect.lotus_span(blade, effect.pos, &ground);
                     // Coming home, a blade is worth a share of what it was
                     // going out -- to a fighter and to the creature alike.
                     let share = if coming_back {
@@ -15846,8 +16026,9 @@ impl World {
             // blade that reaches it, and marked once by the throw.
             EffectKind::ShadowFan => {
                 let radius = effect.field_radius();
+                let ground = self.terrain();
                 for blade in 0..moves::reaver::blades(effect.slot) {
-                    let at = effect.fan_blade_at(blade);
+                    let at = effect.fan_blade_at(blade, &ground);
                     for i in 0..MAX_PLAYERS {
                         if !self.effects_reach(i, effect.owner)
                             || effect.already_hit(blade, i)
@@ -16498,6 +16679,8 @@ impl World {
         let damage = Fx::from_int(effect.damage())
             .mul(preying(effect.class, self.players[victim].disabled()))
             .to_int();
+        let at = water_shots::middle(&self.players[victim]);
+        let damage = crate::water::worth(damage, self.soak_effect(effect, at));
         let dealt = self.players[victim].wound(damage);
         let owed = effect.leeched(dealt);
         self.players[effect.owner as usize].heal(owed);
@@ -16539,6 +16722,7 @@ impl World {
             .mul(preying(effect.class, p.disabled()))
             .mul(effect.power)
             .to_int();
+        let damage = crate::water::worth(damage, self.soak_effect(effect, water_shots::middle(&p)));
         let dealt = if guarding || parried {
             0
         } else {
@@ -16679,6 +16863,7 @@ impl World {
             if once {
                 self.critters[c].sear(effect.owner, effect.slot, true);
             }
+            let raw = crate::water::worth(raw, self.soak_effect(effect, body.pos));
             let away = body.pos.sub(from);
             let away = V3::new(away.x, Fx::ZERO, away.z).normalized();
             let dealt = pack::hurt(
@@ -16752,6 +16937,7 @@ impl World {
             .mul(share)
             .mul(preying(effect.class, beast.disabled()))
             .to_int();
+        let raw = crate::water::worth(raw, self.soak_effect(effect, at));
         // A stain under the struck part is drunk, and the blow is harder for
         // it -- asked before the blow, so the creature takes the whole.
         let raw = if raw > 0 {
@@ -17368,12 +17554,15 @@ fn decoy_for(
         let c = beast.nearest_to(at);
         V3::new(at.x.sub(c.x), Fx::ZERO, at.z.sub(c.z)).flat_len()
     };
-    let mine = near(real.pos);
+    // Measured only if there is a stand-in to measure against: it is every
+    // part of the beast, for every fighter, every frame.
+    let mut mine: Option<Fx> = None;
     let mut best: Option<(V3, Fx)> = None;
     for e in effects.iter().flatten() {
         if !(e.is_a_thrall() || e.is_a_heart()) || e.owner as usize != i {
             continue;
         }
+        let mine = *mine.get_or_insert_with(|| near(real.pos));
         let far = near(e.pos);
         if far.raw() >= mine.raw() {
             continue;
@@ -17750,7 +17939,9 @@ fn rider_acts(
                 // nowhere useful -- there is no ground under it to dash along --
                 // but nothing needs to say so: `grounded` is true aboard, so the
                 // standing row is what `clicked_move` picks anyway.
-                else if let Some(kind) = clicked_move(p, input).filter(|k| p.can_throw(*k, out)) {
+                else if let Some(kind) =
+                    clicked_move(p, input, false).filter(|k| p.can_throw(*k, out))
+                {
                     begin_champion(p, kind);
                     begin_move(p, who, kind, input, scene, false)
                 } else if want_guard {
@@ -18173,7 +18364,11 @@ impl World {
         let m = moves::get(shooter.class, kind);
         // On through the point she aimed at, to the move's whole reach: what
         // is behind the stone the crosshair is on is on the line too.
-        let beam = aim::through(beam_of(&shooter), m.reach);
+        let beam = aim::soaked(
+            aim::through(beam_of(&shooter), m.reach),
+            m.reach,
+            &self.terrain(),
+        );
         let field = stones::gather(&self.players);
         let seen = self.players;
         let effects = self.effects;
@@ -18261,7 +18456,11 @@ impl World {
         let m = moves::get(shooter.class, kind);
         // On through the point she aimed at, to the move's whole reach: what
         // is behind the stone the crosshair is on is on the line too.
-        let beam = aim::through(beam_of(&shooter), m.reach);
+        let beam = aim::soaked(
+            aim::through(beam_of(&shooter), m.reach),
+            m.reach,
+            &self.terrain(),
+        );
         let field = stones::gather(&self.players);
         let seen = self.players;
         let effects = self.effects;
@@ -21368,6 +21567,10 @@ impl World {
                     continue;
                 }
                 self.critters[c].swung.set(i);
+                let worth = crate::water::worth(
+                    worth,
+                    self.soak_swing(&attacker, box_out.flat_nearest(body.pos)),
+                );
                 // **A guard, if the body has one** (`PackMind::guarded`): a
                 // turned blow does nothing to it, and the swing recoils.
                 let guarded = match sp.pack {
@@ -21519,10 +21722,12 @@ impl World {
                     *struck_one = Some((kind, true));
                     continue;
                 }
+                // A thrown or spat thing fades under water (`crate::water`).
+                let share = self.soak_creature(&beast, kind, water_shots::middle(&victim));
                 apply_hit(
                     &mut self.players[i],
                     Hit {
-                        damage: m.damage,
+                        damage: crate::water::worth(m.damage, share),
                         hitstun: m.hitstun,
                         blockstun: m.blockstun,
                         knockback: m.knockback,
@@ -21614,6 +21819,10 @@ impl World {
             // Her double duty, against the creature: drink the stain the
             // blade passes through, and the blow is harder for it. Before
             // the blow, so the creature takes the whole.
+            let raw = crate::water::worth(
+                raw,
+                self.soak_swing(&attacker, box_out.flat_nearest(beast.pos)),
+            );
             let raw = raw + self.stain_bonus(i, &m, box_out.from, box_out.to, None, 0);
             // Asked of its guard first, from where the swing comes from:
             // the same point the fighters' guard is handed.
@@ -21739,7 +21948,9 @@ impl World {
     ///
     /// A species without the senses row is the Ridgeback's glance exactly:
     /// it perceives everybody, and nothing is asked, so a fight without
-    /// filters costs nothing here and hashes as it did.
+    /// filters costs nothing here and hashes as it did. Nor is anything asked
+    /// for a creature that does not look this frame
+    /// ([`Monster::glances_now`]).
     fn senses(&self, ground: &Terrain, field: &Field) -> [Senses; MAX_MONSTERS] {
         let mut out = [Senses::ALL; MAX_MONSTERS];
         if !self.monsters.iter().flatten().any(|m| m.sp().fight.row) {
@@ -21761,11 +21972,18 @@ impl World {
         for (slot, beast) in self.monsters.iter().enumerate() {
             let Some(m) = beast else { continue };
             let sp = m.sp();
-            if !sp.fight.row {
+            if !sp.fight.row || !m.glances_now() {
                 continue;
             }
             let head = m.head();
             for (i, p) in self.players.iter().enumerate() {
+                // Nobody looks for the dead, or for an empty seat, which is a
+                // kilometre down: a line of sight to each was two fifths of a
+                // Brackenmaw's fight (2026-12-23).
+                if p.health <= 0 {
+                    out[slot].perceived[i] = false;
+                    continue;
+                }
                 let q = Quarry {
                     pos: p.pos,
                     vel: p.vel,
@@ -21850,7 +22068,7 @@ impl World {
                 p.slow(2, u.walk);
             }
             if u.damage > 0 {
-                p.wound(u.damage);
+                p.wound(u.hurt_over(ground, p.pos));
             }
             let (to, speed) = u.pull;
             if speed.raw() > 0 && !p.aboard() {
@@ -21874,7 +22092,7 @@ impl World {
                 continue;
             }
             let u = floor.underfoot(m.pos, hazard::reach::CREATURES, true, frame);
-            m.scorch(u.damage);
+            m.scorch(u.hurt_over(ground, m.pos));
             if u.walk.raw() < Fx::ONE.raw() {
                 m.slowed = m.slowed.max(2);
                 m.slow_mul = m.slow_mul.min(u.walk);
@@ -21893,7 +22111,7 @@ impl World {
                         &mut self.pack,
                         &mut self.critters,
                         i,
-                        u.damage,
+                        u.hurt_over(ground, c.pos),
                         V3::ZERO,
                         Fx::ZERO,
                         Fx::ZERO,

@@ -46,7 +46,7 @@ step format target/gate-fmt.log cargo fmt --all --check || fails+=(format)
 side &
 beside=$!
 step tests target/gate-tests.log ./scripts/test-all.py --not-timed || fails+=(tests)
-tail -n 14 target/gate-tests.log | grep -E "^ |^slowest|^test-all"
+tail -n 15 target/gate-tests.log | grep -E "^ |^slowest|^test-all"
 wait "$beside" || fails+=("lint or browser check")
 if step "frame budgets" target/gate-timing.log ./scripts/test-all.py --timed --workspace; then
   echo "TIMING: OK"

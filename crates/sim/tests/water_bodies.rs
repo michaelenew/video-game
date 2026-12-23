@@ -265,6 +265,14 @@ fn a_body_of_both_changes_its_gait_at_the_edge() {
                         && water::column(&t, q.x, q.z).is_none()
                         && t.relief_at(q.x, q.z) < m(0).sub(Fx::ratio(1, 4))
                 });
+                // Stepping off a stone standing out of the water at its
+                // edge is a step down, not a pop.
+                let stone = [was, a.at].iter().any(|p| {
+                    water::column(&t, p.x, p.z).is_some_and(|(_, b)| b > t.relief_at(p.x, p.z))
+                });
+                if stone {
+                    continue;
+                }
                 if cut {
                     cuts += 1;
                     continue;
@@ -329,8 +337,10 @@ fn the_deep_room_along_a_way_is_where_the_water_runs_out() {
     let from = V3::new(m(x), Fx::ZERO, m(z));
     let need = water::draught(Fx::ONE);
     let mut ran_out = 0;
-    for k in 0..16 {
-        let turn = Fx::ratio(k, 16);
+    // Thirty-two ways: since the water reached its banks (2026-12-22) half of
+    // any sixteen run out of it within the reach, and no longer more.
+    for k in 0..32 {
+        let turn = Fx::ratio(k, 32);
         let dir = V3::new(cos_turns(turn), Fx::ZERO, sin_turns(turn));
         let room = Place::deep_room(&t, from, dir, m(31), need);
         let at = from.add(dir.scale(room));
@@ -641,7 +651,8 @@ fn hunted(g: &Genome, t: &Terrain, from: (Fx, Fx), quarry: V3) -> (f32, u32) {
 /// **A hunter still closes on a fighter across the shallows**: whoever lands a
 /// blow on one standing ten metres off with no water in the way comes as near
 /// to one standing the same way off in water it fords. (Whether its blow lands
-/// there is its brain's, and printed.)
+/// there is its brain's, and printed.) Or strikes it from where it stands: a
+/// hunter that throws keeps its distance, and is not held back by the water.
 #[test]
 fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
     let t = underfall();
@@ -677,7 +688,7 @@ fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
         hunters += 1;
         let (near, hits) = hunted(&g, &t, (x, z), quarry);
         assert!(
-            near <= near_dry + 1.5,
+            hits > 0 || near <= near_dry + 1.5,
             "kind {kind}: came {near:.1} m, {near_dry:.1} m on the dry, {} m deep",
             f(depth(&t, qx, qz))
         );
@@ -691,4 +702,93 @@ fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
         "{fords} kinds ford a way ten metres in; {hunters} strike on the dry, {struck} of them in the water too"
     );
     assert!(fords > 10 && hunters > 3, "{fords} ford, {hunters} hunt");
+}
+
+/// The walk's phase, if it is walking.
+fn phase(a: &Actor) -> Option<Fx> {
+    match a.act {
+        Act::Go { phase, .. } => Some(phase),
+        _ => None,
+    }
+}
+
+/// **A body that is stopped stands with its legs still** (seen in the game:
+/// land kinds running on the spot at the water's edge): over every kind, and
+/// every way it takes to water, the walk goes on only as far as the body
+/// does -- never more than a few frames of legs moving on a body that is not.
+#[test]
+fn legs_keep_still_on_a_body_the_water_stops() {
+    let t = underfall();
+    let shores = shores(&t);
+    let mut every: Vec<(String, Genome)> = bodies();
+    every.extend(
+        land_bodies()
+            .into_iter()
+            .map(|(k, g)| (format!("kind {k}"), g)),
+    );
+    let mut stood = 0;
+    for (name, g) in every {
+        for &((x, z), heading) in &shores {
+            let (x, z) = if g.form.medium == Medium::Water {
+                (m(homes::SHALLOWS[0].0), m(homes::SHALLOWS[0].1))
+            } else {
+                (x, z)
+            };
+            let mut a = placed(&g, &t, x, z, heading);
+            let (mut running, mut worst) = (0, 0);
+            for _ in 0..900 {
+                let (was, legs) = (a.at, phase(&a));
+                a.go(Fx::ONE, Fx::ZERO);
+                let started = phase(&a);
+                a.step_in(&t);
+                // (All three: a clinger climbs.)
+                let here = a.at == was;
+                if here && legs.is_some() {
+                    stood += 1;
+                }
+                // (Only a walk already going: the first frame has no
+                // phase to keep.)
+                running = if here && legs.is_some() && phase(&a) != started {
+                    running + 1
+                } else {
+                    0
+                };
+                worst = worst.max(running);
+            }
+            assert!(worst <= 3, "{name}: ran on the spot for {worst} frames");
+        }
+    }
+    assert!(stood > 1000, "nothing was ever stopped: {stood}");
+}
+
+/// **Stopped, it goes on from the same pose**: turned away from the edge, the
+/// legs move on from where they stopped, a frame's worth at a time.
+#[test]
+fn legs_go_on_from_where_they_stopped() {
+    let t = underfall();
+    for (kind, g) in land_bodies() {
+        for &((x, z), heading) in &shores(&t)[..3] {
+            let mut a = placed(&g, &t, x, z, heading);
+            for _ in 0..900 {
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+            }
+            a.facing = wrap_half(a.facing.add(Fx::ratio(1, 2)));
+            for _ in 0..30 {
+                let Some(before) = phase(&a) else { break };
+                a.go(Fx::ONE, Fx::ZERO);
+                let cycle = match a.act {
+                    Act::Go { gait, .. } => gait.cycle.max(1),
+                    _ => break,
+                };
+                a.step_in(&t);
+                let on = wrap_half(phase(&a).unwrap().sub(before));
+                assert!(
+                    on >= Fx::ZERO && on <= Fx::ONE.div(Fx::from_int(cycle)).add(Fx::from_raw(2)),
+                    "kind {kind}: the pose jumped {} of a cycle of {cycle}",
+                    f(on)
+                );
+            }
+        }
+    }
 }

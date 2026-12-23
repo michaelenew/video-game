@@ -1099,6 +1099,31 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
             // one: on a floor with relief (`arena::relief`) the ground behind
             // a body is not at the body's height, and half a body up from
             // *that* is a shot over a critter's back or under its chin.
+            // **A body in the water is not standing on what is under it.** The
+            // ray goes on through a diver to the bed metres beyond, and a shot
+            // at that spot raised to the body's height passes over the body: a
+            // small one two metres off was missed with the crosshair on it
+            // (2026-12-23). So the place meant is the ray's own, beside the
+            // body's middle. Only where the bed the ray met is under water and
+            // the body clear of it; everywhere else the rule is the floor's.
+            if let Some(feet) = stand.at
+                && feet.y.sub(seen.at.y).raw() > Fx::ratio(1, 2).raw()
+                && scene
+                    .arena
+                    .water_surface_at(seen.at.x, seen.at.z)
+                    .is_some_and(|top| seen.at.y.raw() < top.raw())
+            {
+                let middle = feet.add(V3::new(
+                    Fx::ZERO,
+                    stand.height.mul(Fx::ratio(1, 2)),
+                    Fx::ZERO,
+                ));
+                let along = middle.sub(eye).dot(dir);
+                return Path {
+                    from,
+                    to: eye.add(dir.scale(along)),
+                };
+            }
             let ground = match stand.at {
                 Some(feet) => V3::new(seen.at.x, feet.y, seen.at.z),
                 None => seen.at,
@@ -1111,6 +1136,39 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
         Met::Solid | Met::Reach => seen.at,
     };
     Path { from, to }
+}
+
+/// **A line delivered at once, through water** (`crate::water`): the same line,
+/// ended where its `reach` runs out, a metre under water costing more of it
+/// than a metre of air. What the crosshair picked is untouched -- water is
+/// not on its ray -- and a line with no water on it, or with reach to spare,
+/// is the line it was. A line already longer than `reach` (a shot from behind
+/// her, the slack of the range sphere) has its own length to spend.
+pub fn soaked(path: Path, reach: Fx, arena: &Terrain) -> Path {
+    let len = path.length();
+    let budget = reach.max(len);
+    if len.raw() <= 0 || crate::water::spent(arena, path.from, path.to).raw() <= budget.raw() {
+        return path;
+    }
+    let dir = path.dir();
+    let got = crate::water::run(arena, path.from, dir, budget);
+    Path {
+        from: path.from,
+        to: path.from.add(dir.scale(got.dist)),
+    }
+}
+
+/// [`soaked`] for a thing kept as a line from `from` along the unit `dir`
+/// for `reach`: how far of that it gets, on a move that reaches `most`.
+pub fn soaked_reach(from: V3, dir: V3, reach: Fx, most: Fx, arena: &Terrain) -> Fx {
+    let to = from.add(dir.scale(reach));
+    let budget = most.max(reach);
+    if crate::water::under(arena, from, to).raw() <= 0
+        || crate::water::spent(arena, from, to).raw() <= budget.raw()
+    {
+        return reach;
+    }
+    crate::water::run(arena, from, dir, budget).dist.min(reach)
 }
 
 /// **Where the thing hung over her head is**: the Dual mage's disk and her
@@ -1363,6 +1421,48 @@ pub fn swing_path(
         from,
         to: from.add(dir.scale(reach)),
     }
+}
+
+/// **A swimmer's swing** ([`swing_path`], afloat), and how far below the
+/// shoulder it meets what it was thrown at, zero or less, as [`stoop`] says it
+/// standing.
+///
+/// **The surface is a floor two swimmers share.** Afloat she counts as in the
+/// air, and the air's swing follows the camera down exactly; but the camera is
+/// above and behind her, so the crosshair on a body a couple of metres off in
+/// the water is a look sixty or seventy degrees down, and the swing went into
+/// the deep under it (2026-12-23: a level look landed and an aimed one did
+/// not). So she has the standing rule's dead zone, and what is in reach of her
+/// is met at **its own middle**, wherever in the water that is: a floor puts a
+/// short body's feet at hers, and the water does not. Looking up is as it was.
+pub fn swing_afloat(
+    pos: V3,
+    facing: V3,
+    look: Input,
+    reach: Fx,
+    hand: Hand,
+    stands: Stand,
+) -> (Path, Fx) {
+    let from = hand_origin(pos, facing, hand);
+    let level = swing_tilt(pos, look, true, reach, Stand::fighter());
+    let met = stands
+        .at
+        .filter(|_| look.pitch_turns().raw() <= 0)
+        .and_then(|feet| {
+            let run = crate::math::wide_flat_len(feet.sub(pos));
+            // In reach, or its near side is.
+            let near = run.raw() <= reach.add(t::body_height()).raw();
+            let drop = feet.y.add(stands.height.mul(Fx::ratio(1, 2))).sub(from.y);
+            near.then_some((run.clamp(Fx::ratio(1, 2), reach.max(Fx::ONE)), drop))
+        });
+    let (tilt, drop) = match met {
+        Some((run, drop)) => (crate::math::atan2_turns(drop, run), drop.min(Fx::ZERO)),
+        None => (level, Fx::ZERO),
+    };
+    let flat = cos_turns(tilt);
+    let dir = V3::new(facing.x.mul(flat), sin_turns(tilt), facing.z.mul(flat));
+    let to = from.add(dir.scale(reach));
+    (Path { from, to }, drop)
 }
 
 /// How far a swing tilts, given where the camera is looking.

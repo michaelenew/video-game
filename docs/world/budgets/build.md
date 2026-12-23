@@ -1,5 +1,46 @@
 # Build budget
 
+## 2026-12-23: a creature nobody asked about
+
+The full run had grown to about 720 s. Two of the longest programs were paying
+for a Brackenmaw: it traced a sight line to all eight seats every frame, six of
+them empty and a kilometre down (now only on the frames it looks, and only to
+the living: 28 to 16 us a frame, in the game too); and three tests that drop
+bodies off cliffs had one walking its loop out of sight. **A test that steps a
+world a million times should ask what else is in it.** Processor-seconds:
+`hunt brackenmaw` 46 to under 20, those three 190 to 96, same answers.
+
+The gate alone on the machine: 545 s before, 413 after. Then
+`every_stage_of_every_line_grows`, 99 processor-seconds: a line's two ends at
+full detail, the stages between on a coarser grid, which is the harder
+question, and a test a line. About 25.
+
+## 2026-12-23: two builds of a library, mixed
+
+A warm-up ended "can't find crate for `bevy`" with the file there. `serde_core`
+and `thiserror` write source as they build, and their checkout's path goes into
+the result: two checkouts' builds of them have one name and do not fit each
+other, nor does anything compiled on top. `seed-target.sh` handed over
+whatever was missing, so a checkout could end with some of each, and cargo,
+going by names and dates, never put it right. Two things now:
+
+- a library is handed over only if nothing it rests on is held by both sides
+  and differs;
+- `warm.sh` knows that error, throws the misfits away and compiles them again,
+  in the background, once.
+
+**A worktree already in that state**: delete its `target/` and build again.
+
+A browser build in a fresh worktree is 14 minutes when nobody on that machine
+has built the page yet: the shipped page's libraries have a profile of their
+own, and `warm.sh` leaves them out, as few sessions build it. It is paid once a
+machine, and given back.
+
+**What `lto = "off"` cost**: it left small functions uncopied, and the
+simulation's dearest scene read 1.5 times slower in test builds until the one
+that mattered was made cheap (budgets/frame.md). Look there first if a frame
+grows and no commit explains it.
+
 ## 2026-12-22, evening: a cold build is paid for once
 
 First gates in new worktrees were cold (12 to 32 minutes) because the main
@@ -87,3 +128,30 @@ after it costs 30 s warm once the release test binaries are relinked.
 
 If the budget above is broken, the remedy is a `world` cargo feature on `sim`
 (on by default) so that versus work can build without world content.
+
+## Why one gate takes 488 s and the next 657 (2026-12-23)
+
+Two things, and neither is a test that swings.
+
+- **What there is to build.** 67 to 267 s of a gate is compiling, by how much
+  the last merge changed: a 200 s spread on its own.
+- **How fast the cores are.** The same built tests, run twice ten minutes
+  apart with nothing beside them the second time: 360 s and 419 s. They used
+  1325 and 1657 processor-seconds for the same work, a quarter more, and no
+  one program made the difference. The host reported only 5 s kept back, so it
+  does not own up to it: a container's cores are shared, and run slower when a
+  neighbour is busy.
+
+There is nothing to mend in the tests. `test-all.py` now prints the
+processor-seconds the tests used, what else ran, and what the host kept back,
+so a slow gate says which it was. Two runs are compared by nothing finer than
+a quarter.
+
+**The two longest simulation programs, the same day**, in processor-seconds
+alone on the machine: `no_traps` about 190 to 83 (plain open ground is read off
+a half-metre lattice, not walked; every one of 1,010,682 such walks was also
+walked and agreed, and one in 61 still is) and `underfall_course` about 66 to
+40 (a body that fell in the lake was stepped for the whole fifteen seconds,
+waiting for it to stand). What they ask is the same, but for one report that
+failed nothing: `no_traps`' second reading of the Novice's jump is worked out
+only with `TRAP_LENGTH=1`.

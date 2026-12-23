@@ -593,6 +593,9 @@ pub struct Underfoot {
     pub jump: Fx,
     /// Damage due this frame.
     pub damage: i32,
+    /// How much of it is from hazards that burn, which water takes a share of
+    /// (`Underfoot::hurt_over`).
+    pub burn: i32,
     /// Where it is being dragged, and how fast; zero speed for none.
     pub pull: (V3, Fx),
     /// The strongest lift.
@@ -606,9 +609,20 @@ impl Underfoot {
         dodge: Fx::ONE,
         jump: Fx::ONE,
         damage: 0,
+        burn: 0,
         pull: (V3::ZERO, Fx::ZERO),
         lift: Fx::ZERO,
     };
+
+    /// The damage due to somebody at `at`: what of it is fire burns less over
+    /// water deeper than the knee (`crate::water`).
+    pub fn hurt_over(&self, ground: &crate::arena::Terrain, at: V3) -> i32 {
+        if self.burn <= 0 {
+            return self.damage;
+        }
+        let burn = crate::water::worth(self.burn, crate::water::fire_at(ground, at));
+        self.damage - self.burn + burn
+    }
 
     /// All three of walk, dodge and jump stopped.
     pub fn rooted(&self) -> bool {
@@ -740,7 +754,11 @@ impl Floor {
             }
             let every = stat(sp, k, HazardField::Every);
             if every > 0 && (frame.wrapping_add(h.slot as u32)) % every as u32 == 0 {
-                u.damage += stat(sp, k, HazardField::Damage).max(0);
+                let due = stat(sp, k, HazardField::Damage).max(0);
+                u.damage += due;
+                if h.decl.burns {
+                    u.burn += due;
+                }
             }
             u.lift = u.lift.max(stat_fx(sp, k, HazardField::Lift));
         }

@@ -198,6 +198,106 @@ pub fn footprints() -> Vec<Footprint> {
         .collect()
 }
 
+// -- worn ground --------------------------------------------------------
+
+/// **Ground an animal has worn round a mark** (`sim::breed::marks`,
+/// `docs/world/creatures/marks.md`): a den's trodden floor, and the run that
+/// leads off it toward where it feeds. The cover is cleared off it where it is
+/// placed, and the ground there takes the colour of earth.
+#[derive(Clone, Copy, Debug)]
+pub struct Worn {
+    /// The mouth, metres.
+    pub x: f32,
+    pub z: f32,
+    /// Radians, the way the mouth opens.
+    pub yaw: f32,
+    /// How wide the mouth is, metres.
+    pub width: f32,
+    /// The row of the kind that leaves it.
+    pub row: u8,
+    /// Whether the mark is old: the grass is coming back.
+    pub cold: bool,
+}
+
+/// How long the run off a fresh mouth is, metres.
+const RUN: f32 = 6.0;
+
+/// How hard an old mark's floor is still worn, of a fresh one's 1.
+const COLD_WEAR: f32 = 0.4;
+
+impl Worn {
+    /// The floor's half-sizes: across, ahead of the mouth, behind it.
+    fn reach(&self) -> (f32, f32, f32) {
+        let w = self.width;
+        let k = if self.cold { 0.7 } else { 1.0 };
+        (
+            (1.4 * w).max(1.5) * k,
+            (2.0 * w).max(2.4) * k,
+            (1.3 * w).max(1.3) * k,
+        )
+    }
+
+    /// The furthest from the mouth it can wear anything, metres.
+    pub fn far(&self) -> f32 {
+        let (side, ahead, behind) = self.reach();
+        side.max(ahead).max(behind).max(RUN) * 1.5 + 1.0
+    }
+
+    /// **How worn the ground is at a point**, 0 (untouched, and exactly so)
+    /// to 1 (bare). The margin is uneven: two sizes of noise on the reach.
+    pub fn at(&self, x: f32, z: f32) -> f32 {
+        let (dx, dz) = (x - self.x, z - self.z);
+        let far = self.far();
+        if dx.abs() > far || dz.abs() > far {
+            return 0.0;
+        }
+        let (s, c) = self.yaw.sin_cos();
+        // Along the way out, and across it.
+        let (a, b) = (dx * c + dz * s, -dx * s + dz * c);
+        let (side, ahead, behind) = self.reach();
+        let ragged =
+            1.0 + 0.7 * (noise(x, z, 1.3, 131) - 0.5) + 0.4 * (noise(x, z, 0.45, 137) - 0.5);
+        let r = (b / side).hypot(a / if a > 0.0 { ahead } else { behind }) / ragged;
+        let mut worn = 1.0 - smooth((r - 0.7) / 0.5);
+        // The run: narrow, wavering, thinning to nothing at its far end. An
+        // old mark has lost it.
+        if !self.cold && a > 0.0 && a < RUN {
+            let t = a / RUN;
+            let off = (b - (a * 1.1 + self.row as f32).sin() * 0.4 * t).abs();
+            let half = 0.5 - 0.2 * t + 0.25 * (noise(x, z, 0.6, 139) - 0.5);
+            let run = (1.0 - smooth((off - half * 0.5) / half)) * (1.0 - smooth((t - 0.6) / 0.4));
+            worn = worn.max(run * 0.92);
+        }
+        if self.cold { worn * COLD_WEAR } else { worn }
+    }
+}
+
+/// The Underfall's marks, as worn ground: every one fresh but the relicts.
+pub fn worn_ground() -> Vec<Worn> {
+    sim::breed::marks::underfall()
+        .map(|m| Worn {
+            x: m.x as f32 / 100.0,
+            z: m.z as f32 / 100.0,
+            yaw: m.yaw as f32 / 65536.0 * std::f32::consts::TAU,
+            width: m.width as f32 / 100.0,
+            row: m.row,
+            cold: !m.lives,
+        })
+        .collect()
+}
+
+/// **The earth of a worn patch**: trodden, dry at the top, and warm against
+/// the turf round it.
+pub fn worn_earth(p: &Palette) -> [f32; 3] {
+    tint::mix(p.soil(), [0.74, 0.46, 0.18], 0.8)
+}
+
+/// **The spoil thrown out of a den**: turned earth, darker than the floor it
+/// lies on and warmer than the turf.
+pub fn spoil(p: &Palette) -> [f32; 3] {
+    tint::mix(p.soil(), [0.66, 0.36, 0.13], 0.8)
+}
+
 // -- hashing and noise -------------------------------------------------
 
 /// 0 to 1 from two integers and a salt.
@@ -248,6 +348,8 @@ pub fn drift(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
 #[derive(Default)]
 pub struct Field {
     cells: HashMap<(i32, i32), Vec<Footprint>>,
+    /// The ground the marks have worn: a handful, read at every candidate.
+    worn: Vec<Worn>,
 }
 
 /// How wide a bucket of footprints is, metres.
@@ -260,7 +362,33 @@ impl Field {
             let k = ((f.x / CELL).floor() as i32, (f.z / CELL).floor() as i32);
             cells.entry(k).or_default().push(f);
         }
-        Field { cells }
+        Field {
+            cells,
+            worn: worn_ground(),
+        }
+    }
+
+    /// How worn a point is by the marks round it, 0 to 1.
+    pub fn worn(&self, x: f32, z: f32) -> f32 {
+        self.worn.iter().fold(0.0, |m, w| m.max(w.at(x, z)))
+    }
+
+    /// The worn patches.
+    pub fn patches(&self) -> &[Worn] {
+        &self.worn
+    }
+
+    /// **A kind killed in this match leaves its mark cold** (`slain` is the
+    /// pool's bits): the patch shrinks and grass comes back. True if anything
+    /// changed, so that what was built over it can be built again.
+    pub fn cool(&mut self, slain: u64) -> bool {
+        let mut changed = false;
+        for (w, m) in self.worn.iter_mut().zip(sim::breed::marks::underfall()) {
+            let cold = !m.lives || (w.row < 64 && (slain >> w.row) & 1 == 1);
+            changed |= cold != w.cold;
+            w.cold = cold;
+        }
+        changed
     }
 
     /// Buckets of footprints held.
@@ -417,6 +545,7 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
             if z < 28.0 || g.depth(x, z) > 0.0 || g.height(x, z) < 0.3 {
                 continue;
             }
+            let trod = field.worn(x, z);
             let s = soil(field, g, x, z);
             let (under, feet, crown) = footing(field, x, z);
             let pick = hash(gi, gj, 3);
@@ -486,8 +615,18 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
                 }
             }
             let Some(kind) = kind else { continue };
+            // Worn round a mark: most of it gone, what is left pressed short.
+            // Litter and pebbles lie where they are. Keyed to the cell, so
+            // nothing off the worn ground changes.
+            if trod > 0.0
+                && !matches!(kind, Kind::Litter | Kind::Pebble)
+                && hash(gi, gj, 30) < smooth(trod * 1.35)
+            {
+                continue;
+            }
             let size = ((hash(gi, gj, 8) * 0.55 + 0.45 * tallness) * (1.0 - 0.6 * s.trodden))
-                .clamp(0.0, 1.0);
+                .clamp(0.0, 1.0)
+                * (1.0 - 0.8 * trod);
             out.push(Tuft {
                 x,
                 z,
@@ -1026,5 +1165,65 @@ mod tests {
         let dry = Soil::default();
         let l = |c: [f32; 3]| c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
         assert!(l(ground(&p, base, &wet, 10.0, 10.0)) < l(ground(&p, base, &dry, 10.0, 10.0)));
+    }
+}
+
+#[cfg(test)]
+mod worn_tests {
+    use super::*;
+
+    /// **Where nothing wore the ground the cover is what it was**, and the
+    /// floor of a mouth is bare.
+    #[test]
+    fn a_den_clears_its_own_ground_and_nothing_else() {
+        struct Flat;
+        impl Ground for Flat {
+            fn height(&self, _: f32, _: f32) -> f32 {
+                1.0
+            }
+            fn depth(&self, _: f32, _: f32) -> f32 {
+                0.0
+            }
+        }
+        let mut field = Field::new();
+        let mut bare = Field::new();
+        bare.worn.clear();
+        assert!(!field.patches().is_empty(), "the Underfall has a den");
+        for w in field.patches() {
+            println!(
+                "den U{:02} at {:.1}, {:.1} yaw {:.2} width {:.2} cold {}",
+                w.row, w.x, w.z, w.yaw, w.width, w.cold
+            );
+        }
+        for w in field.patches().to_vec() {
+            assert!(w.at(w.x, w.z) > 0.99, "bare at the mouth");
+            assert!(w.at(w.x + w.far() + 0.1, w.z) == 0.0);
+            let tile = ((w.x / TILE).floor() as i32, (w.z / TILE).floor() as i32);
+            for band in [Band::Near, Band::Dense] {
+                let before = place(&mut bare, &Flat, tile, band);
+                let after = place(&mut field, &Flat, tile, band);
+                assert!(after.len() < before.len(), "something was cleared");
+                let key = |t: &Tuft| (t.x.to_bits(), t.z.to_bits(), t.size.to_bits());
+                let outside = |v: &[Tuft]| {
+                    v.iter()
+                        .filter(|t| field.worn(t.x, t.z) == 0.0)
+                        .map(key)
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(outside(&before), outside(&after));
+                assert!(after.iter().all(
+                    |t| w.at(t.x, t.z) < 0.75 || matches!(t.kind, Kind::Litter | Kind::Pebble)
+                ));
+            }
+        }
+        // An old one is worn less, and by fewer metres.
+        let slain = field.patches().iter().fold(0u64, |m, w| m | 1 << w.row);
+        let fresh = field.patches().to_vec();
+        assert!(field.cool(slain));
+        for (old, new) in field.patches().iter().zip(&fresh) {
+            assert!(old.cold);
+            assert!(old.at(old.x, old.z) < new.at(new.x, new.z));
+        }
+        assert!(!field.cool(slain));
     }
 }

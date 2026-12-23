@@ -600,7 +600,7 @@ fn three_play_and_one_leaves_and_the_two_agree() {
             }
         }
         let stayed = peers.iter().filter(|p| p.2 != 2);
-        if stayed.clone().all(|p| p.3 >= UNTIL && p.4) {
+        if stayed.clone().all(|p| p.3 >= UNTIL) {
             break;
         }
         if !moved {
@@ -608,12 +608,17 @@ fn three_play_and_one_leaves_and_the_two_agree() {
         }
     }
     let stayed: Vec<_> = peers.iter().filter(|p| p.2 != 2).collect();
-    for (_, world, handle, frames, saw_leave, _) in &stayed {
-        assert!(
-            *saw_leave,
-            "player {} never heard the third leave",
-            handle + 1
-        );
+    // **One of the two is told; the other may only find out from it.** GGRS
+    // raises `Disconnected` for the player whose own wait ran out first, who
+    // then tells the other, and a seat given up on a friend's word raises
+    // nothing. That it *is* given up, on both, is what is asked below. (Both
+    // were asked to have heard until 2026-12-23: one run in two hundred on a
+    // busy machine played to the end, agreed, and sat waiting for an event.)
+    assert!(
+        stayed.iter().any(|p| p.4),
+        "nobody heard the third leave, and the seat was given up"
+    );
+    for (_, world, handle, frames, _, _) in &stayed {
         assert_eq!(*frames, UNTIL, "player {} stalled", handle + 1);
         assert!(
             world.away.has(2),

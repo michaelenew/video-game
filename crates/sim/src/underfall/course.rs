@@ -1317,8 +1317,8 @@ const FALLEN: &[(i32, i32, i32, i32, i32, i32, i32, i32, (i32, i32, i32), bool)]
     //FALLEN
     (-747, 55696, 2550, 282, 214, 555, 71, 0, (0, 0, 0), false),
     (-1560, 56180, 2700, 270, 0, 0, 123, 237, (200, 130, 120), false),
-    (-1857, 57001, 2851, 165, 0, 0, 101, 242, (0, 0, 0), false),
-    (-2086, 57588, 3001, 165, 0, 0, 157, 268, (0, 0, 0), false),
+    (-1681, 57045, 2851, 165, 0, 0, 101, 242, (0, 0, 0), false),
+    (-2219, 57531, 3001, 165, 0, 0, 157, 268, (0, 0, 0), false),
     (-2830, 57258, 3151, 231, 0, 0, 71, 0, (0, 0, 0), false),
     (-2837, 58052, 3393, 165, 0, 0, 169, 263, (0, 0, 0), false),
     (-3609, 57485, 3639, 364, 303, 25, 212, 0, (0, 0, 0), true),
@@ -1827,7 +1827,7 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
 /// **The course**, made once.
 pub fn course() -> &'static Course {
     static COURSE: std::sync::OnceLock<Course> = std::sync::OnceLock::new();
-    COURSE.get_or_init(|| {
+    crate::lazy::table(&COURSE, || {
         let mut stands = Vec::new();
         let (arms, lookout) = foot(&mut stands);
         loose(&mut stands);

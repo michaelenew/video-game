@@ -1,0 +1,91 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_lake elementalist. I was swimming in a huge cavern, with m0 brackenmaw listed 8.3 m ahead at 6999 hp. I was not sure whether the small red figure was it or me.
+   frame 71: It wound up a pounce; I sidestep-dodged (a+dodge) and was not hit by it.
+   frame 159: Tapped lmb. The brackenmaw lost 17 hp; the kit screen then showed lmb is not one of my listed spells.
+   frame 272: Cataclysm (e) hit for 194.
+   frame 379: Was stomped for 140. Fire pillar (mmb) seemed to do little at once (6788 to 6785), but its hp kept ticking down afterwards, to 6703 by frame 762.
+   frame 418: Air ball (rmb) showed a blue cylinder; its snap hit me for 130.
+   frame 438: Saw a lakestilt herd about 257 m off.
+   frame 762: "go" toward the herd stopped as slow; I had moved about 1 m.
+   frame 882-1161: Kept fighting in the shallows. Cataclysm hit for 204; I fell to 330 hp.
+   frame 1436: The scripted "auto" plan did not add damage; 230 hp.
+   frame 1916: "go crag swim" got me away onto ground, about 29 m from it.
+   frame 2430: The game said the brackenmaw limps away to its den.
+   frame 2592: Looked up at a giant column of falling water with floating stones spiralling to a hole in the roof.
+   frame 3406: Looked up closely at the stones. They looked like a stair.
+   frame 7024: "climb course" took me up to y 131.7.
+   frame 8776: "climb waterfall" reached y 197. Blue sky, out of the cave.
+   frame 8873: Saw a tall tower with ledges, stepped spire mountains, blunt green trees and brown planks.
+   frame 12396: Walked to the mountain. Floating stone steps wrapped round it, starting out of my reach.
+   frame 14601-16410: Circled it, tried climb and held jumps, slid back every time, gave up.
+   frame 21151: Walked back to the top of the fall.
+   frame 22150: Had a clear view of the ledge tower.
+   frame 22802-23875: Got onto a low ledge at y 196; further tries walked me back down to the ground.
+   frame 23915-29315: Walked about 600 m across flat grey ground to the "lid hole".
+   frame 29617: Looked down through the hole into the whole cavern: the herd, and the brackenmaw "lying still, flank heaving" far below.
+   frame 30857: Watched it and the grazing herd for 20 s.
+   frame 30887-30995: Crouch-walked forward to get closer to the edge and went over it.
+   frame 31115-31355: A long fall, watching the cave come up.
+   frame 31655: "you wake at -21,24, whole"; hp back to 1000.
+   frame 32338: Walked down to the wounded brackenmaw. Saw a blood trail, a four-legged creature and a legless crawler.
+   frame 32818: Watched it lie breathing for 8 s.
+   frame 32942: Cast Bolt at it; no hit was reported and it stayed down.
+   frame 33046: Cataclysm hit for 208 and it got up.
+   frame 33086-33681: Traded blows; it went to 5293, I went to 465.
+   frame 33921: It TOPPLED (open). I emptied my spells into it.
+   frame 34524: I was at 85 hp; "get away" said there was nowhere to go.
+   frame 34720: Tried to run and dodge by hand. A rake killed me; it had 3658 hp left.
+   frame 34920: Woke at -21,24, whole.
+   frame 35187: It limped away to its den again.
+   frame 35168-36138: Tried side1, r, f and crouch (I saw nothing clearly new), then stood watching the herd across the lake.
+
+2. The moments
+   Arrival:
+     Expected: to start on land with time to look.
+     Happened: swimming under a rock roof, facing a distant far wall, with a named beast already 8 m away. I looked, then stood watching for 4 s. Frame 0.
+   First sight:
+     Expected: a 7000 hp creature to fill the screen.
+     Happened: it was a small red crab-like thing that I half took for my own character. Frames 0-71. The sight that changed what I did was the fall with its floating stones: I dropped everything else and climbed it. Frame 2592.
+   First fight:
+     Expected: to be flattened at once.
+     Happened: dodged the first pounce, then found Cataclysm hit hard (194). In the water my view tipped straight down on it and I often could not tell what I was doing. I ended up leaving. Frames 71-1916.
+   First death:
+     Expected: after it toppled, that I could finish a good chunk and still slip away.
+     Happened: the camera filled with rock, I took a snap, a pounce and rakes, and died. The game put me back where I had woken after the fall, at full hp. Frames 33921-34720, woke 34920.
+     (The fall into the hole at frame 30995 did not count as a death; I woke whole at 31655.)
+
+3. Where I was lost, bored or stuck
+   frame 762: stuck in the water. "go" made no headway; holding w moved me only slowly.
+   frame 1079: "get away" said there was nowhere further on seen ground.
+   frame 12396-16464: stuck at the mountain. I could see the steps but not how to get onto the first one. I tried climb from several sides, held jumps and walking up the slope.
+   frame 22190-23875: stuck at the tower. "climb" kept saying "as high as asked" for the point I named, and twice said "arrived, on top" after taking me down 6 m to the ground. I had to guess coordinates.
+   frame 23915-29315: bored. A minute and a half of walking over flat, featureless grey ground.
+   frame 17808 onward: confused by a blue cylinder that sits about 8 m in front of me whenever I look down. I guessed it shows where the air ball would go. I never confirmed that.
+   frame 33681-34112: lost in the fight. The screen was nearly all rock or flat colour.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36138: standing on the green ledge at y 46 where I had woken, watching the herd feed. It was something else: I had passed the 10 minutes and 36000 frames asked for, and I decided to stop. I was not dead and the game had not ended.
+   What I still wanted to do next: find the brackenmaw's den and finish it; get onto the mountain's steps; reach the top of the ledge tower; look closely at the four-legged creature and the crawler; walk to the herd. Only my own decision to stop prevented it, apart from the mountain steps, which I could not work out how to reach.
+
+4. I wish I could ...
+   ... point at a thing on screen and say "climb that" instead of guessing coordinates (at the tower, frame 22190).
+   ... see where the first step of a climb is (at the mountain, frame 12396).
+   ... see what I was hitting when the creature was right against me, instead of a screen full of floor or wall (frames 418, 33681).
+   ... know whether there is any way to heal (at 230 hp, frames 1916-29527; I only got hp back by falling or dying).
+   ... know what each spell does besides damage, especially the air ball, which lists 0 damage (frame 418, again at 17952).
+   ... glide or climb back down into the hole on purpose (frame 29617).
+
+5. It would be cool if ...
+   ... the air ball could be stood on or used as a jump boost. I tried near frame 17952 and saw nothing like that.
+   ... there were something to find on the upper plain between the fall and the lid hole, to break up the long walk (frames 23915-29315).
+   ... the fire pillar and water visibly interacted when I cast it in the lake (frame 379).
+   ... the wagon-like wreck and the planks I saw near the hole could be searched (frame 31749).
+
+6. Would I go on? Why, or why not?
+   Yes. The climb up the fall into open sky (frames 3406-8776) and then looking back down through the roof at the herd and the wounded animal I had fought (frame 29617) made me want to see what else connects. I went over the edge trying to get a better look. The things that would put me off are the climbs where I cannot tell what is reachable, and the close-range camera in fights.
+
+7. Answers at pauses
+   The game asked no question at any pause.
+

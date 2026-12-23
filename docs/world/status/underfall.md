@@ -453,3 +453,61 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - Offer rounds 14 and 15 together as soon as the foot is no worse than the line; the rest follows in small heads.
 - **The skill tables before Rig's 808fd86a counted a death as reaching the lookout** (a dead body wakes at y 45, over the 22.5 line). Round 13's and 14's lookout figures at 75 and 50, and so round 15's target, are suspect. Being re-measured on the line's climb (`d45d90e3`) with Rig's 8418372f; the foot is judged old against new with that tool only. Rig's fixed figures for round 14's climb: lookout 100 10/10, 75 10/10, 50 3/10; lid 100 10/10, 75 0/10, 50 0/10, 7 of 10 dying of falls at both 75 and 50.
 - Systems has a first reward for getting out (a Novice may take a first class at the top; claude/world-systems-top). It holds until rounds 14 and 15 are on the line. Place given: the first broken rock by the exit, `summit::BROKEN[0]` (-26.8, 565.0), not the spur's narrow tip. **Tell Systems when we offer; do not move or remove that rock without telling it.**
+
+## Rounds 14 + 15 OFFERED (2026-12-22, head 440b7418)
+
+- `gate: PASS in 972 s at 440b7418` (3077 passed, timing OK), on the line at 2cf14fc3.
+- Fixed tool, 10 seeds. Lookout: 75 old 10/10, new 10/10; 50 old 2/10, new 3/10. **Top: 75 old 5/10 (4 died), new 0/10 (7 died): worse above the lookout**, said in the offer.
+- shore15 dropped: worse on standing slips (2 deadly) and on hops (4.78 m). Kept on the local branch `wt/shore15` (1486a98f).
+- Next, running: upper16 (`wt/upper16`, the upper climb for a medium hand); find15 (`wt/find15`, the find on the builder's hill, y 84), both for small heads after this one.
+- For Look, with find15's report: `game/src/forms/shore.rs` throws long blades from rocks much taller than wide.
+- **Rounds 14 + 15 are on the line** (0886386c; the coordinator's gate on the merge passed, 3086 tests). Systems, Look and Shelf told. The number to bring back is skill 75 to the top (was 5/10, now 0/10), with no stair. Skill 50 reaches the top 0/10 on both climbs.
+- **Before `RISE` and `PEAK` leave `summit.rs`: the Shelf's file AND Look's summit work must both be on the line**, and Look is told first (its drawing reads both; it will not compile without them). Look is on the lid's edge, the top's ground and the climb's stones now.
+- Two workers at most from now (the owner, by the coordinator). Order: upper16, then find15; an offer each.
+- find15 seen and sent back once: the summit's view of the whole fall is the find; the crystal spire drew as a flat blue post and comes out. A rock pillar as the mark from below, a low rock to stand on at the view.
+- **upper16, why a medium hand no longer gets out** (skill 75, 10 seeds): on the old coil 65 of 79 falls off the line landed about 9 m down on the lap below and kept their height; on the new line 16 of 58 do, and the rest go back to the water. Also wider gaps (3-4 m, was 2-2.8) and smaller tops (radius down to 1.65 m, was 2.3+), and falls at the foot add up (217 falls, was 156). Moving six low stones did not help (top 0/10). **Decided: six to ten broad, irregular catching ledges under the line, and the worst hops shorter.** Two layouts at most, then the best is reported.
+- **find15 is merged here**: one flat rock on the builder's hill (`underfall/perch.rs`, (-146.9, 398.3) y 82.6) to stand on at the view of the whole fall. The crystal and the pillar were both cut: as drawn they looked made. Nothing on the summit marks it from below; the next blind walk shows whether anybody goes. Being gated for a small offer. `docs/world/perch15/README.md` holds three drawing faults for Look.
+- **The Shelf's round 1 is merged here** (line f94180b8). The mountain is raised from `sim::shelf::peak` now, not from `summit::solids()` (13 rocks left there: spur, broken rim, rise). `summit::PEAK` stays only until Look draws from `sim::shelf::peak::PEAK` and `TALL`; then delete it. Its change to our drift test (every course stone is on the map; the map may hold more) is right.
+- **Offered: f620e4c4** (the view on the builder's hill; the mountain handed to the Shelf). `gate: PASS in 845 s` (3132 passed, timing OK) on the line at f94180b8; camera check on the walk to the rock PASS. Running: upper16, its catching ledges.
+- **upper16, catching ledges tried and dropped** (2026-12-23). Skill 75 to the top: 12 ledges 0/4, 21 ledges 0/4 (lookout 4/4 both). A ledge sits under one or two stones only and catches about 1% of the falls; the line is 170 m of stones over about 45 by 40 m. (My "60%, as the coil's 65 of 79" was not a like measure: by the slip check the coil scores about 35%.) Both layouts also broke the lake view (29%, 33 asked) and three Dual mage hops. Layouts kept in `docs/world/upper16`.
+- **Now: short uneven switchbacks**, so that the line itself passes 5 to 9 m under itself as the coil's laps did, with no circle and no even step. Proved on one 50 m stretch first (75 from the lookout to its top 8/10; 60% of the bot's own falls caught); three stretches at most.
+- **f620e4c4 is on the line** (d016e599). Merged the line at 6395e4b7 here.
+- Skill figures move with the line (Rig: seeds 0-5 at 75 to the lookout 6/6, then 5/6 on a newer line; perhaps the new water speeds). Old and new climbs are compared on one head only; upper16 stays on its present base until it is done.
+- **upper16, three switchback stretches** (lookout to 70 m, 10 seeds at 75, one base): old coil 6/10; stretch 1 **7/10**; 2: 6/10; 3: 4/10. The bar set (8/10) was over what the coil itself does; stretch 1 matches it. Falls taken within 9 m on rock: coil 60%, stretch 1 82%. It does not join the line above, hides the lake (22%, 33 asked), and two of its three failures timed out after falls back to the foot, so **the foot's way back up matters as much as the stretch**. In `docs/world/upper16`; nothing is in the game. Being looked at before it is decided.
+- Stretch 1 looked at: a scatter from the hill, no spiral. Put to the coordinator: go on with it (the foot first, then the whole line), or leave the climb as it is. **Waiting for the answer; no worker is running.**
+- **Decided (coordinator, 2026-12-23): go on.** foot16 first (`wt/upper16`, one Sonnet): an easy way back up from the water, falls into deep water and not onto rock; report. Then the line in stretch 1's manner; report at half height. Old and new on one line head with the same seeds, and how much of a miss is the bot's own (its skip from line stone 3 to 5). The summit's lake sight stays at 33% or more.
+
+## PAUSED (2026-12-23, the owner's word through the coordinator). Holding until woken; nothing offered since f620e4c4.
+
+- **On the line:** the climb as fallen rock, the top, the view on the builder's hill, the mountain handed to the Shelf.
+- **Open, the one job:** a medium hand (skill 75) does not get out (0/10 to the top; the old coil 5/10). Decided: A, the foot first, then the line in stretch 1's manner to the top, with reports after the foot and at half height.
+- **Stopped at:** foot16, a few minutes in. **No stone was changed.** Only the "before" was being measured, and that run is partial: `docs/world/upper16/foot_before_partial.log.txt` (skill 75; seed 6 unfinished; not a table to judge by). What it shows so far: many falls at the foot's stands 3>4, 4>5, 5>6, 6>7 and 9>10; those from 9 and 10 cost 150 to 300 hp each, because they land on foot rock or in water too shallow.
+- **To take up again:** the tool is `docs/world/upper16/foot_runs.rs.txt` (copy to `crates/play/examples/zz_foot.rs`). Measure the unchanged foot whole first, old and new on one line head with the same seeds, and count the bot's own skip from line stone 3 to 5 apart. Must hold: 0 deadly standing slips, stumbles at most 53/600, the summit's lake sight 33% or more.
+- **Kept beside it:** stretches 1 to 3 and layouts 1 and 2 (whole copies of `course.rs`), the search scripts, `shore15_dropped.patch`. Worktrees left on this machine: `wt-upper16` (`wt/upper16`), `wt-table15` (the old coil with the fixed tool, scratch). Everything worth keeping from them is in this branch.
+- **When woken, also:** delete `summit::PEAK` once Look draws from `sim::shelf::peak`; blind walks (through `rig/walks.py ready`) of the view rock and the climb.
+
+## RESUMED (2026-12-23 04:16Z, the owner's word through the coordinator). Two workers; finish and hold at 08:20Z.
+
+- foot16 (`wt/upper16`): the foot, as before; line stones 1 to 3 are not its.
+- view16 (`wt/view16`): the hop after the second stone moved aside so that it reads; the view rock made findable from the summit.
+
+**The foot, reported (12-23, 05:35Z): no stone changed.** Widening the hung stones made the first climb kinder (hp lost 304 -> 193, skill 75, 10 seeds) but not the way back (from the water 60 s -> 66 s; below the lookout 176 s -> 219 s). Cause: stands 6-11, 12-22 m up, hang over dry ground and shallows. Table, patch and pictures: `docs/world/upper16/foot.md`. Skill 50 is not compared. Waiting on the coordinator for which way; `view16` still running.
+
+**Answered (12-23, 05:31Z): A and B together.**
+- A, the plunge pool: the exact footprint sent to Engine (deep, 1.8 to 3 m, x -17..0 and 5..20, z 551..561; the apron and everything south of z 547 between x -11 and 16 stays). When Engine names a head: rerun water_exits, no_traps, underfall_land, underfall_course, underfall_fall_way; measure the climb before and after. Stands 7, 8 and 9 are over the apron and its rim: water cannot help there.
+- B, the line in stretch 1's manner to about 95 m (`wt/upper16`): started, hard stop 07:50Z.
+- Next for view16's worker when free: a first step that shows from the apron; the water-side boulders not reading as walls.
+
+**view16 taken (12-23, 06:05Z), no gate yet.** Line stones 2 and 3 moved aside: from the second stone the next hop shows left of the body and the four stones no longer line up as one post (`docs/world/upper16/second_before.jpg`, `second_after.jpg`; still wrong: stone 3 is partly behind it). The view rock is bigger, with two slabs leading to it (`docs/world/perch15`): plain from the summit's middle and from one arrival; still wrong: a sliver from the main treads, nothing from the last tread, smooth and one colour. Taller was tried and hides the hole from the north way.
+Next for that worker: the foot's two picture faults. Engine reports the pool built, head to come; it also warns that the worst dive off the hill (-150.4,374.9) leaves 1 health and the worst fall off the course 4: recheck with every offer.
+
+**The pool, measured (12-23, 06:50Z); Engine's 66c629a0 merged (its gate PASS at 3394511d).**
+- From the water, skill 75, six places x 2 seeds: back to the lookout 10/12 -> 12/12; hp lost in all 3912 -> 2356.
+- Engine's 800 bodies off the five stones: 334 caught by the pool, none hurt; 314 on another stone (214 hurt); 152 on the bank (133 hurt); none died.
+- Whole climb, skill 75, 6 of 10 seeds so far: no clear change, nobody at the top either way; deaths 4 before, 4 with it. The rest and skill 50 are still running.
+- Our fall, water and climb tests on the merged head before this merge: 200 passed, 0 failed.
+- Engine's blind Novice, starting on the stone at (-6.6,552.6), fell in once, got out and climbed the whole course to the top (one walk, not the moved stones 2 and 3).
+- **Blind walks since 17 December never showed a bred creature in the picture**, only in the words (Engine, fixed): do not compare new walks with old ones on creatures popping or being unseen.
+- **Next at the foot, by Engine's table** (2240 falls off the 14 stands 10 to 25.5 m up, none died, least health 584; last section of `docs/world/water-bodies/plunge/README.md` on the engine branch): move the shore plates 23 to 29 out from under stands 10, 11, 16 and 36, after `wt/upper16` and `wt/view16` are in. The pool is not to grow (agreed with Engine).
+
+**The foot's two picture faults: not fixed (12-23, 07:00Z), no stone changed.** A low rock before the pillar trapped swimmers; a step at the water lay under a killing fall from line stone 70 and read as a loose slab. Numbers and pictures in `docs/world/upper16/foot.md`; to try again when the new line is in. Good news from the same runs: with Engine's pool, apron to lookout at skill 75 is 10/10, no death, 139 hp a run (before the pool 9/10, one death, 304).

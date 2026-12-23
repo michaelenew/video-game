@@ -1,0 +1,85 @@
+diff --git a/crates/sim/src/underfall/course.rs b/crates/sim/src/underfall/course.rs
+index 14116e0f..57b74a93 100644
+--- a/crates/sim/src/underfall/course.rs
++++ b/crates/sim/src/underfall/course.rs
+@@ -910,6 +910,34 @@ pub const PILLAR: [(i32, i32, i32, i32); 3] = [
+     (1320, LOOKOUT_TOP - 300, 420, 380),
+ ];
+ 
++/// **Broken pieces**: two low rocks on the bed, each against one of the
++/// foot's tall things, where a person saw only wall: `(x, z)`, top, top
++/// radius, flare (per mille), centimetres. No stand of the climb, only a
++/// lower first step: the first off the apron, at the pillar's side and beside
++/// the first boulder; the second off the shore, under the third step, out of the pocket
++/// of water between the boulders.
++pub const BROKEN: [(i32, i32, i32, i32, i32); 2] =
++    [(-180, 54680, 210, 170, 100), (-750, 56040, 230, 150, 80)];
++
++/// The [`BROKEN`] pieces, as solids.
++pub fn broken() -> Vec<Solid> {
++    let c = |v: i32| crate::arena::cm(v);
++    BROKEN
++        .iter()
++        .map(|&(x, z, top, r, flare)| {
++            Solid::round(
++                c(x),
++                c(z),
++                c(FOOT),
++                c(top),
++                c(r + (top - FOOT) * flare / 1000),
++                c(r),
++                Material::Rock,
++            )
++        })
++        .collect()
++}
++
+ /// The pillar's pieces, as solids.
+ pub fn pillar() -> Vec<Solid> {
+     let c = |v: i32| crate::arena::cm(v);
+@@ -2052,6 +2080,7 @@ pub fn solids() -> Vec<Solid> {
+         .flat_map(|s| s.solids())
+         .collect();
+     out.extend(pillar());
++    out.extend(broken());
+     let c = |v: i32| crate::arena::cm(v);
+     for m in &course.marks {
+         let material = match m.spot {
+diff --git a/crates/sim/tests/underfall_course.rs b/crates/sim/tests/underfall_course.rs
+index a986afe8..f83ba95c 100644
+--- a/crates/sim/tests/underfall_course.rs
++++ b/crates/sim/tests/underfall_course.rs
+@@ -1602,3 +1602,33 @@ fn a_swimmer_4_m_off_the_foot_climbs_out_and_walks_up_to_the_lookout() {
+         failed.join("\n")
+     );
+ }
++
++/// **The broken pieces** are a lower first step and no more: each on the bed
++/// with its foot in the one mass (no wading lane), no higher than the first
++/// step over the apron or the shore, and near enough to hop on from.
++#[test]
++fn the_broken_pieces_are_low_steps_and_leave_no_lane() {
++    let c = course::course();
++    let mut feet: Vec<((i32, i32), i32)> = vec![(course::CENTRE, course::PILLAR_BED)];
++    feet.extend(
++        c.of(Tier::Foot)
++            .filter(|(_, s)| matches!(s.sort, Sort::Boulder | Sort::Spire))
++            .map(|(_, s)| (s.at, s.radius_at(course::BED))),
++    );
++    for &(x, z, top, r, flare) in &course::BROKEN {
++        assert!((0..=course::TIER_RISE).contains(&top), "{x},{z}: {top}");
++        // Its foot: two under the bed's depth, as the piece is made.
++        let foot = r + (top - course::BED) * flare / 1000;
++        let mut met = false;
++        for &(at, other) in &feet {
++            let (dx, dz) = ((at.0 - x) as f32, (at.1 - z) as f32);
++            let between = (dx * dx + dz * dz).sqrt() as i32 - other - foot;
++            assert!(
++                between <= course::LANE.0 || between >= course::LANE.1,
++                "a lane of {between} cm between {x},{z} and {at:?}"
++            );
++            met |= between <= course::LANE.0;
++        }
++        assert!(met, "{x},{z} meets nothing");
++    }
++}

@@ -492,21 +492,52 @@ mod tests {
     use super::*;
 
     /// Every stage of every line grows a body, in one piece or near it.
-    #[test]
-    fn every_stage_of_every_line_grows() {
-        for l in lines() {
-            for st in &l.stages {
-                let a = anatomy(&st.genome);
-                let g = crate::grown::grow(&a)
-                    .unwrap_or_else(|| panic!("{} gen {}: no body", l.name, st.generation));
-                assert!(
-                    g.mesh.count_vertices() > 500,
-                    "{} gen {}",
-                    l.name,
-                    st.generation
-                );
-            }
+    ///
+    /// The two ends of each line at the detail the game draws, the stages
+    /// between on a coarser grid, which is the harder question: what is too
+    /// thin for a grid is lost on the coarse one first. All forty-eight at
+    /// full detail were 99 processor-seconds of every gate (2026-12-23).
+    /// A test a line, so that the runner spreads them.
+    fn every_stage_grows(which: usize) {
+        let l = lines().swap_remove(which);
+        let last = l.stages.len() - 1;
+        assert!(last >= 8, "{}: {last} stages", l.name);
+        for (k, st) in l.stages.iter().enumerate() {
+            let a = anatomy(&st.genome);
+            let g = if k == 0 || k == last {
+                crate::grown::grow(&a)
+            } else {
+                crate::grown::grow_with(&a, 96.0, true)
+            };
+            let g = g.unwrap_or_else(|| panic!("{} gen {}: no body", l.name, st.generation));
+            assert!(
+                g.mesh.count_vertices() > 500,
+                "{} gen {}",
+                l.name,
+                st.generation
+            );
         }
+    }
+
+    #[test]
+    fn every_stage_of_the_line_to_the_galewing_grows() {
+        every_stage_grows(0);
+    }
+
+    #[test]
+    fn every_stage_of_the_line_to_the_mantis_grows() {
+        every_stage_grows(1);
+    }
+
+    #[test]
+    fn every_stage_of_the_line_to_the_ridgeback_grows() {
+        every_stage_grows(2);
+    }
+
+    #[test]
+    fn every_stage_of_the_line_crossed_back_grows() {
+        every_stage_grows(3);
+        assert_eq!(lines().len(), 4, "a line with no test of its own");
     }
 
     /// Everything about a grown body but what it was grown from.
@@ -569,9 +600,11 @@ mod tests {
             .and_then(|(k, n)| Some((k.parse().ok()?, n.parse().ok()?)))
             .unwrap_or((0usize, 1usize));
         for (name, a) in every_body().into_iter().skip(k).step_by(n) {
+            let from = std::time::Instant::now();
             let g = crate::grown::grow(&a);
+            let ms = from.elapsed().as_secs_f32() * 1000.0;
             eprintln!(
-                "BODY {name}: {:?}",
+                "BODY {name}: {:?} in {ms:.0} ms",
                 g.map(|g| (g.mesh.count_vertices(), digest(&g)))
             );
         }

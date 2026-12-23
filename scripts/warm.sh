@@ -12,6 +12,11 @@
 # spent before anybody is waiting. Until it says `warm`, work on `-p sim`, which
 # has no libraries; anything else started beside it compiles them twice.
 #
+# **Libraries of two builds that do not fit** ("can't find crate for `bevy`",
+# with the file there) are thrown away and compiled again, once. A build gone
+# that way never mends itself: cargo goes by names and dates. How they came to
+# be mixed, and no longer are: scripts/seed-target.sh.
+#
 # It is done when target/.warm holds the hash of what those libraries are made
 # from: Cargo.lock, the Cargo.toml files and the compiler.
 set -uo pipefail
@@ -48,10 +53,30 @@ echo $$ >target/.warming
 trap 'rm -f target/.warming' EXIT
 
 ok=1
+# Where a cargo command keeps its libraries.
+kept() {
+  case " $* " in
+    # The shipped page's go too: nothing here compiles them, so nothing here
+    # would find them wrong, and every worktree takes them from here.
+    *" --target "*) echo target/{debug,wasm-release,wasm32-unknown-unknown/{debug,wasm-release}}/build ;;
+    *" --release "*) echo target/release/build ;;
+    *) echo target/debug/build ;;
+  esac
+}
+# `std` and `core` missing is a toolchain without the target, not this.
+misfit() {
+  grep -E "^error\[E04(60|63)\]" target/warm-step.log | grep -qvE '`(std|core)`'
+}
 step() { # step <what it is for> <cargo arguments...>
   echo "warm: $1" | tee -a target/warm.log
   shift
   ./scripts/cargo.sh "$@" >target/warm-step.log 2>&1 && return
+  if misfit; then
+    echo "warm: libraries that do not fit each other; compiling them again" | tee -a target/warm.log
+    # shellcheck disable=SC2046
+    rm -rf $(kept "$@")
+    ./scripts/cargo.sh "$@" >target/warm-step.log 2>&1 && return
+  fi
   ok=0
   echo "warm: FAILED: cargo $*" | tee -a target/warm.log
   grep -E "^error" target/warm-step.log | head -5

@@ -129,3 +129,15 @@ fn the_committed_table_is_what_the_bin_writes() {
         "ecology_baked.rs is stale: run `cargo run --release -p sim --bin ecology`"
     );
 }
+
+/// **The Underfall wakes nothing its web does not carry**: every row of the
+/// table lives in the baked ecology (the re-stocking, `search::underfall_that_lives`),
+/// so the relict mask the pool holds (`world::RELICTS`) is empty and the
+/// Underfall's creatures are all ones the model says exist.
+#[test]
+fn the_underfall_has_no_relicts() {
+    for (k, p) in PLACED[..KINDS].iter().enumerate() {
+        assert!(p.lives, "row {k} died out (season {}): {}", p.died, p.cause);
+    }
+    assert_eq!(sim::breed::world::RELICTS, 0);
+}

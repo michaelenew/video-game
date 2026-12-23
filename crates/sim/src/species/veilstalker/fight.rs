@@ -1676,9 +1676,15 @@ pub fn quills_in_flight(w: &World) -> impl Iterator<Item = Quill> + '_ {
     let slope = Fx::from_raw(w.lore.int(word::QUILL_SLOPE));
     let flown = w.frame.wrapping_sub(w.lore.word(word::QUILL_FRAME)) as i32;
     let speed = Knob::QuillSpeed.fx().mul(DT);
+    // Slower under water, and shorter (`crate::water`): the map's alone holds
+    // any.
+    let ground = w.valley.on.then(|| w.terrain());
     let along = move |t: i32, i: usize| {
         let d = speed.mul(Fx::from_int(t.max(0)));
         let dir = V3::from_turns(middle.add(quill_bearing(i)));
+        let d = ground.as_ref().map_or(d, |g| {
+            crate::water::coast(g, V3::new(from.x, height, from.z), dir, d).dist
+        });
         V3::new(
             from.x.add(dir.x.mul(d)),
             height.add(slope.mul(d)),
@@ -1777,10 +1783,12 @@ fn quills(w: &mut World, m: &mut Monster, slot: usize, den: &crate::arena::Den) 
             let facing_it = p.facing.dot(dir.scale(Fx::ONE.neg())).raw()
                 >= crate::tuning::guard_arc_cos().raw();
             let guarding = !a.unblockable && p.action.guarding() && facing_it;
+            let left = V3::new(from.x, q.at.y, from.z);
+            let share = crate::water::shot_from(&ground, left, q.at);
             state::apply_hit(
                 &mut w.players[i],
                 Hit {
-                    damage: a.damage,
+                    damage: crate::water::worth(a.damage, share),
                     hitstun: a.hitstun,
                     blockstun: a.blockstun,
                     knockback: a.knockback,

@@ -23,9 +23,10 @@ use bevy::render::render_resource::{
 };
 use look::Palette;
 use look::lightwell::{
-    BEAM_EDGE, BEAM_GAP, BEAM_WAVES, FALL_DAYLIGHT, FEATHER, FEATHER_NEW, GLINT_COUNT, GLINT_FADE,
-    GLINT_GAIN, GLINT_LENGTH, GLINT_PX, GLINT_RATE, GLINT_SIZE, GLINT_SPREAD, GLINT_THIN,
-    PATCH_GAIN_FALL, PATCH_GAIN_NEW, Patch, SHAFT_GAIN, SPOT_FALL, SPOT_INNER_NEW, SPOT_NEW,
+    BEAM_EDGE, BEAM_GAP, BEAM_NEAR, BEAM_POINTS, BEAM_ROUND, BEAM_SOFT, BEAM_TOP, BEAM_WAVES,
+    FALL_DAYLIGHT, FEATHER, FEATHER_NEW, GLINT_COUNT, GLINT_FADE, GLINT_GAIN, GLINT_LENGTH,
+    GLINT_PX, GLINT_RATE, GLINT_SIZE, GLINT_SPREAD, GLINT_THIN, PATCH_GAIN_FALL, PATCH_GAIN_NEW,
+    Patch, SHAFT_GAIN, SPOT_FALL, SPOT_INNER_NEW, SPOT_NEW,
 };
 
 use crate::paint::Materials;
@@ -48,6 +49,10 @@ pub struct Light {
     /// How many of each of a beam's three waves fit round its outline.
     #[uniform(1)]
     pub waves: Vec4,
+    /// A beam: `x`: metres it fades over in front of anything solid; `y`:
+    /// metres from the eye it fades in over.
+    #[uniform(2)]
+    pub soft: Vec4,
 }
 
 impl Light {
@@ -95,7 +100,7 @@ impl Plugin for LightPlugin {
             shadows_enabled: false,
             ..default()
         })
-        .add_systems(Update, clock);
+        .add_systems(Update, (clock, crate::forms::summit::show_the_top));
     }
 }
 
@@ -242,17 +247,18 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// **The shaft**: the rent's outline carried down along the sun to the
-/// floor, drawn as one shell of light, brightest where the day comes in and
-/// gone by the floor. **It is air, not a panel**: each point of the shell
-/// carries the outline's smoothed inward normal, and `light.wgsl` fades the
-/// light by how squarely the shell faces the eye, so that seen edge-on it is
-/// nothing and there is no side to it, and breaks it into beams along the
-/// outline, drifting on the simulation's frame. **One layer**, because haze
-/// is paid for in every pixel it covers and three shells of it cost a frame
-/// and a half of overdraw (3.7 M fragments, measured): its faces are wound
-/// inward and culled from behind, so it is one layer deep from wherever it
-/// is seen.
+/// **The shaft**: the rent's outline, its teeth taken off
+/// (`look::lightwell::rounded`), carried down along the sun to the floor, drawn
+/// as one shell of light, brightest where the day comes in and gone by the
+/// floor. **It is air, not a panel**: the shell is round, each point of it
+/// carries the surface's own inward normal, and `light.wgsl` fades the light
+/// by how squarely the shell faces the eye, so that seen edge-on it is nothing
+/// and there is no side to it; fades it where it runs into rock; and breaks it
+/// into beams along the outline, drifting on the simulation's frame. **One
+/// layer**, because haze is paid for in every pixel it covers and three shells
+/// of it cost a frame and a half of overdraw (3.7 M fragments, measured): its
+/// faces are wound inward and culled from behind, so it is one layer deep from
+/// wherever it is seen.
 ///
 /// Returns the mesh and how many beams of each wave fit round its outline
 /// (whole numbers, so the beams meet where the outline closes).
@@ -265,6 +271,7 @@ fn shaft(
     high: f32,
     rgb: [f32; 3],
 ) -> (Mesh, Vec4) {
+    let rent = look::lightwell::rounded(rent, BEAM_POINTS, BEAM_ROUND);
     let mut sheet = Sheet::default();
     let n = rent.len();
     // Which way round the outline goes, so the faces can face in.
@@ -275,7 +282,7 @@ fn shaft(
         })
         .sum();
     let turn = if area >= 0.0 { 1.0 } else { -1.0 };
-    let levels = 12usize;
+    let levels = 16usize;
     let at = |i: usize, v: f32| {
         let p = rent[i % n];
         // At the roof (v = 1) the rent itself; at the floor, slid back.
@@ -287,19 +294,24 @@ fn shaft(
     };
     let gain = SHAFT_GAIN * gain;
     // Brightest where the day comes in (`Hole::high`), or thickest low down
-    // (as it always was), and **nothing at the floor**: a soft foot.
+    // (as it always was), **nothing at the floor**, a soft foot, and soft too
+    // just under the lid.
     let strength = |v: f32| {
         let foot = 1.0 + high * (smooth(v / 0.35) - 1.0);
         gain * foot
+            * smooth((1.0 - v) / BEAM_TOP)
             * ((1.0 - high) * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v)) + high * v.powf(1.2))
     };
-    // Inward, in the ground's plane, for each edge, and a point's own: the
-    // two edges at it, averaged, so the shell is round and not faceted.
-    let inward = |i: usize| {
-        let (a, b) = (rent[i % n], rent[(i + 1) % n]);
-        Vec3::new(-(b[1] - a[1]) * turn, 0.0, (b[0] - a[0]) * turn).normalize_or(Vec3::X)
+    // Square to the surface, which leans along the sun: the way round it
+    // crossed with the way down it, turned inward.
+    let axis = Vec3::new(slide[0], height, slide[1]);
+    let normal = |i: usize| {
+        let (a, b) = (rent[(i + n - 1) % n], rent[(i + 1) % n]);
+        let round = Vec3::new(b[0] - a[0], 0.0, b[1] - a[1]);
+        let inward = Vec3::new(-round.z * turn, 0.0, round.x * turn);
+        let out = round.cross(axis).normalize_or(Vec3::X);
+        if out.dot(inward) < 0.0 { -out } else { out }
     };
-    let normal = |i: usize| (inward(i + n - 1) + inward(i)).normalize_or(inward(i));
     let mut along = vec![0.0f32; n + 1];
     for i in 0..n {
         let (a, b) = (rent[i], rent[(i + 1) % n]);
@@ -311,7 +323,7 @@ fn shaft(
             let v = l as f32 / levels as f32;
             sheet.lit(
                 at(i, v),
-                normal(i),
+                normal(i % n),
                 rgb,
                 strength(v),
                 [run / round, v],
@@ -325,7 +337,7 @@ fn shaft(
             let q = |di: u32, dl: u32| (i as u32 + di) * row + l + dl;
             let (a, b, c, d) = (q(0, 0), q(1, 0), q(1, 1), q(0, 1));
             let p = |k: u32| Vec3::from(sheet.p[k as usize]);
-            let facing = (p(b) - p(a)).cross(p(d) - p(a)).dot(inward(i));
+            let facing = (p(b) - p(a)).cross(p(d) - p(a)).dot(normal(i));
             if facing >= 0.0 {
                 sheet.i.extend_from_slice(&[a, b, c, a, c, d]);
             } else {
@@ -478,6 +490,7 @@ pub fn spawn(
         let beams = materials.lights.add(Light {
             look: Vec4::new(Light::BEAM, BEAM_EDGE, BEAM_GAP, 1.0),
             waves,
+            soft: Vec4::new(BEAM_SOFT, BEAM_NEAR, 0.0, 0.0),
         });
         commands.spawn((
             Mesh3d(ground),
@@ -534,6 +547,7 @@ pub fn spawn(
             MeshMaterial3d(materials.lights.add(Light {
                 look: Vec4::new(Light::GLINT, 0.0, 0.0, 1.0),
                 waves: Vec4::new(GLINT_RATE[0], GLINT_RATE[1], GLINT_THIN, GLINT_PX),
+                soft: Vec4::ZERO,
             })),
             Transform::default(),
             MeshTag(0),

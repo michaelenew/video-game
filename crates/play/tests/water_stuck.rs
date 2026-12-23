@@ -57,7 +57,20 @@ fn climbs_out(s: &mut Session, ask: &str, over: f32, asks: u32) {
 #[test]
 fn a_swimmer_against_a_round_boulder_goes_another_way() {
     let mut s = stood(5.1, -0.5, 560.7);
-    climbs_out(&mut s, "climb course 10s", 2.0, 1);
+    // One ask of ten seconds. A thing coming into view ends an ask early
+    // (`new`), which says nothing of the boulder: it is asked again, inside
+    // the same ten seconds of running.
+    let from = s.world().frame;
+    let mut r = s.run("climb course 10s");
+    while y_of(&s) <= 2.0 && r.contains("woke: new") && s.world().frame - from < 600 {
+        r = s.run("climb course 10s");
+    }
+    let ran = s.world().frame - from;
+    assert!(
+        y_of(&s) > 2.0 && ran <= 600,
+        "at y {:.1} after {ran} frames: {r}",
+        y_of(&s)
+    );
 }
 
 /// The sunk stone: on its feet at the surface, deep water all round, and nothing over it.

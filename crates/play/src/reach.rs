@@ -66,6 +66,8 @@ struct Grid<'a> {
     n: (i32, i32),
     /// The highest step up, metres: the class's jump.
     climb: f32,
+    /// The deepest step down, metres.
+    fall: f32,
 }
 
 impl Grid<'_> {
@@ -178,9 +180,11 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
         lo,
         n,
         climb,
+        fall: FALL_LIMIT,
     };
     let gcell = ((gx / cell).round() as i32, (gz / cell).round() as i32);
     let gh = g.height(gcell.0, gcell.1, m(me.y) + 60.0);
+    let afloat = g.water(gcell.0, gcell.1, m(goal.y)) >= deep();
     let mut height = vec![f32::NAN; (n.0 * n.1) as usize];
     let mut queue = std::collections::VecDeque::new();
     height[g.index(0, 0)] = m(me.y);
@@ -207,7 +211,16 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
             } else {
                 0.0
             };
-            let score = flat + wet;
+            // And, for what stands out in deep water, at a height that counts
+            // as having come to it, which the walk asks as well: it made for
+            // a boulder's top too high to arrive on, once the fall's near
+            // shore was deep (2026-12-23). A crag is come to up its side.
+            let high = if afloat && (h - m(goal.y)).abs() > crate::bot::LANDMARK_LEVEL {
+                500.0
+            } else {
+                0.0
+            };
+            let score = flat + wet + high;
             if best.is_none_or(|(s, ..)| score < s) {
                 best = Some((score, i, j, h));
             }
@@ -322,6 +335,201 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
     )
 }
 
+/// How far along its way the next place planned to is, metres.
+const AHEAD: f32 = 24.0;
+/// How near a place on the way is passed, metres.
+pub(crate) const PASSED: f32 = 4.0;
+
+/// **A way over ground that has been on the tester's screen**, on the same grid: a guide the
+/// planner is walked along a stretch at a time. It is never told of.
+pub(crate) struct Way {
+    /// Map coordinates, from the feet to the goal.
+    points: Vec<V3>,
+    /// The point last planned to.
+    at: usize,
+    /// No step down in it costs health.
+    pub unhurt: bool,
+}
+
+impl Way {
+    /// A way through places the body has stood on (map coordinates): nothing in it costs
+    /// health, going back.
+    pub(crate) fn through(points: Vec<V3>) -> Way {
+        Way {
+            points,
+            at: 0,
+            unhurt: true,
+        }
+    }
+
+    /// The next place to plan to (map coordinates), or `None` when the goal itself is next.
+    pub(crate) fn next(&mut self, w: &World) -> Option<V3> {
+        let me = w.players[0].pos.add(w.map_origin());
+        // Where the body is along it: the nearest point from the last one planned to,
+        // never back.
+        let from = self.at.saturating_sub(16);
+        let near = (from..=self.at)
+            .min_by(|&a, &b| {
+                let d = |i: usize| {
+                    let p = self.points[i];
+                    flat_gap(p, me) + 3.0 * m(p.y.sub(me.y)).abs()
+                };
+                d(a).total_cmp(&d(b))
+            })
+            .unwrap_or(self.at);
+        let mut length = 0.0;
+        let mut i = near;
+        while i + 1 < self.points.len() && (length < AHEAD || i <= self.at) {
+            // Height counts: a way down a face is long, however short on the flat.
+            let (a, b) = (self.points[i], self.points[i + 1]);
+            length += flat_gap(a, b) + m(b.y.sub(a.y)).abs();
+            i += 1;
+        }
+        if i + 1 >= self.points.len() {
+            return None;
+        }
+        self.at = i;
+        Some(self.points[i])
+    }
+}
+
+/// The dry way from the feet to `goal` (the world's coordinates) over ground `seen` (asked in map
+/// coordinates): by steps that cost no health where there is one, else by any a goto takes.
+pub(crate) fn way(w: &World, goal: V3, near: f32, seen: &dyn Fn(f32, f32) -> bool) -> Option<Way> {
+    [crate::path::FREE_DROP, FALL_LIMIT]
+        .into_iter()
+        .find_map(|fall| {
+            let points = search_way(w, goal, near, fall, seen)?;
+            Some(Way {
+                points,
+                at: 0,
+                unhurt: fall < FALL_LIMIT,
+            })
+        })
+}
+
+fn search_way(
+    w: &World,
+    goal: V3,
+    near: f32,
+    fall: f32,
+    seen: &dyn Fn(f32, f32) -> bool,
+) -> Option<Vec<V3>> {
+    /// Further round than `MARGIN`: a way back off a crag goes wide of the two ends.
+    const WIDE: f32 = 80.0;
+    let me = w.players[0].pos;
+    let o = w.map_origin();
+    let (gx, gz) = (m(goal.x.sub(me.x)), m(goal.z.sub(me.z)));
+    let span = gx.abs().max(gz.abs()) + 2.0 * WIDE;
+    let cell = CELL.max(span / (SIDE - 4) as f32);
+    if cell > COARSEST {
+        return None;
+    }
+    let lo = (
+        ((gx.min(0.0) - WIDE) / cell).floor() as i32,
+        ((gz.min(0.0) - WIDE) / cell).floor() as i32,
+    );
+    let n = (
+        ((gx.max(0.0) + WIDE) / cell).ceil() as i32 - lo.0 + 1,
+        ((gz.max(0.0) + WIDE) / cell).ceil() as i32 - lo.1 + 1,
+    );
+    if n.0 > SIDE || n.1 > SIDE {
+        return None;
+    }
+    let g = Grid {
+        cell,
+        w,
+        me,
+        lo,
+        n,
+        climb: climb(w),
+        fall,
+    };
+    let gcell = ((gx / cell).round() as i32, (gz / cell).round() as i32);
+    let gh = m(goal.y);
+    let size = (n.0 * n.1) as usize;
+    let mut height = vec![f32::NAN; size];
+    let mut parent = vec![(0i32, 0i32); size];
+    let mut queue = std::collections::VecDeque::from([(0, 0)]);
+    height[g.index(0, 0)] = m(me.y);
+    while let Some((i, j)) = queue.pop_front() {
+        let h = height[g.index(i, j)];
+        if ((i - gcell.0) as f32).hypot((j - gcell.1) as f32) * cell <= near.max(cell)
+            && (h - gh).abs() <= g.climb
+        {
+            let mut out = Vec::new();
+            let mut c = (i, j);
+            while c != (0, 0) {
+                let (x, z) = g.at(c.0, c.1);
+                let y = Fx::from_raw((height[g.index(c.0, c.1)] * 65536.0) as i32);
+                out.push(V3::new(x, y, z).add(o));
+                c = parent[g.index(c.0, c.1)];
+            }
+            out.reverse();
+            return Some(out);
+        }
+        for (di, dj) in [
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+        ] {
+            let (mut ni, mut nj) = (i + di, j + dj);
+            if !g.inside(ni, nj) || !height[g.index(ni, nj)].is_nan() {
+                continue;
+            }
+            let hn = match step(&g, i, j, h, di, dj) {
+                Some(hn) => hn,
+                None if di == 0 || dj == 0 => match hop(&g, i, j, h, di, dj) {
+                    Some((hi, hj, hn)) if g.inside(hi, hj) && height[g.index(hi, hj)].is_nan() => {
+                        (ni, nj) = (hi, hj);
+                        hn
+                    }
+                    _ => continue,
+                },
+                None => continue,
+            };
+            let (x, z) = g.at(ni, nj);
+            // A way is dry: where only wading gets there, the planner's own search,
+            // which weighs the water, is left to it.
+            let wet = g.water(ni, nj, hn);
+            if !seen(m(x.add(o.x)), m(z.add(o.z)))
+                || (wet > crate::path::WADE && wet >= g.water(i, j, h))
+            {
+                continue;
+            }
+            height[g.index(ni, nj)] = hn;
+            parent[g.index(ni, nj)] = (i, j);
+            queue.push_back((ni, nj));
+        }
+    }
+    None
+}
+
+/// **Ground one can walk away from** at `p` (the world's coordinates): in several of the
+/// ways round it the ground runs on for twenty metres with no step in it.
+pub(crate) fn open_ground(w: &World, p: V3) -> bool {
+    let ground = w.terrain();
+    let open = (0..16)
+        .filter(|&k| {
+            let dir = V3::from_turns(Fx::from_raw(65536 * k / 16));
+            let mut y = p.y;
+            (1..=10).all(|i| {
+                let q = p.add(dir.scale(Fx::from_int(2 * i)));
+                let next = ground.ground_under(V3::new(q.x, y.add(Fx::from_int(2)), q.z));
+                let level = m(next.sub(y)).abs() <= 1.0;
+                y = next;
+                level
+            })
+        })
+        .count();
+    open >= 6
+}
+
 /// One step to a neighbour cell: its height, if a body walks or drops to it.
 fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
     // The middle of the step as well, so a thin wall is not stepped across.
@@ -345,8 +553,7 @@ fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
         return None;
     }
     let up = hn - h;
-    ((-FALL_LIMIT..=g.climb).contains(&up) && mid - h <= g.climb && h - mid <= FALL_LIMIT)
-        .then_some(hn)
+    ((-g.fall..=g.climb).contains(&up) && mid - h <= g.climb && h - mid <= g.fall).then_some(hn)
 }
 
 /// A short void crossed along an axis: where it lands, if it does.

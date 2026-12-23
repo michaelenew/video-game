@@ -40,6 +40,18 @@ pub trait Place {
     /// dry.
     fn water(&self, x: Fx, z: Fx) -> Option<Fx>;
 
+    /// **How far along the unit `dir` a shot gets** on `budget` of reach
+    /// (`crate::water::coast`): all of it in a place with no water.
+    fn shot_run(&self, _from: V3, _dir: V3, budget: Fx) -> Fx {
+        budget
+    }
+
+    /// The reach the line from `a` to `b` costs a shot (`crate::water::time_between`):
+    /// its length in a place with no water.
+    fn shot_cost(&self, a: V3, b: V3) -> Fx {
+        b.sub(a).len()
+    }
+
     /// **The column of water at a point**: its surface and the top of what is
     /// under it (`crate::water::column`). A top at or over the surface is
     /// something standing out of the water. `None` where there is no water at
@@ -140,6 +152,14 @@ impl Place for Terrain {
 
     fn water_column(&self, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
         crate::water::column(self, x, z)
+    }
+
+    fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
+        crate::water::coast(self, from, dir, budget).dist
+    }
+
+    fn shot_cost(&self, a: V3, b: V3) -> Fx {
+        crate::water::time_between(self, a, b)
     }
 
     fn roof(&self, x: Fx, z: Fx) -> Option<Fx> {

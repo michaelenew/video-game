@@ -53,3 +53,65 @@ fn a_goto_never_walks_the_bed_of_the_lake() {
     }
     assert!(arrived, "never arrived");
 }
+
+#[test]
+fn a_body_afloat_is_said_to_swim_not_to_be_in_the_air() {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    stand(&mut s, 0, 420);
+    let r = s.run("step 120; obs");
+    assert!(r.contains(" swimming @"), "{r}");
+    assert!(!r.contains(" air @"), "{r}");
+}
+
+/// **A swimmer hits what the crosshair is on**, close by and a few metres off,
+/// a big body and one a foot high that dives: the look down at something in
+/// the water beside her is steep, and a swing followed it into the deep and a
+/// shot went to the bed behind it (`aim::swing_afloat`, `aim::skillshot_path`,
+/// 2026-12-23).
+#[test]
+fn a_swimmer_hits_what_the_crosshair_is_on() {
+    use sim::Fx;
+    let mut missed = Vec::new();
+    for (class, button, gaps) in [
+        ("bloodmage", "lmb", &[2.3f32][..]),
+        ("bloodmage", "rmb", &[2.3]),
+        ("dualmage", "lmb", &[2.3, 6.0]),
+        ("elementalist", "lmb", &[2.3, 6.0]),
+        ("elementalist", "rmb", &[2.3, 6.0]),
+    ] {
+        for kind in [4usize, 5, 20] {
+            for &gap in gaps {
+                let mut s = play::Session::new();
+                s.run(&format!("start underfall_deep {class}"));
+                // Held in front of her at the depth it keeps for itself.
+                let hold = |s: &mut play::Session| {
+                    let w = s.world_mut();
+                    let me = w.players[0].pos;
+                    let i = w.bred.slot_of(kind).expect("awake");
+                    let l = &mut w.bred.live[i];
+                    l.x = me.x.raw();
+                    l.z = me.z.raw() + (gap * Fx::ONE.raw() as f32) as i32;
+                };
+                for _ in 0..12 {
+                    hold(&mut s);
+                    s.run("step 5");
+                }
+                hold(&mut s);
+                s.run(&format!("look at b{kind}; step 25"));
+                hold(&mut s);
+                s.run(&format!("look at b{kind}; step 2"));
+                let health = |s: &play::Session| {
+                    let b = &s.world().bred;
+                    b.slot_of(kind).map_or(0, |i| i32::from(b.live[i].health))
+                };
+                let was = health(&s);
+                s.run(&format!("raw {button} 4; step 60"));
+                if health(&s) >= was {
+                    missed.push(format!("{class} {button} at kind {kind}, {gap} m"));
+                }
+            }
+        }
+    }
+    assert!(missed.is_empty(), "{missed:#?}");
+}

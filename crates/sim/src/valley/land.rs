@@ -197,6 +197,15 @@ struct Seg {
     hb: Fx,
     path: bool,
     water: Option<Fx>,
+    /// How high off its floor this piece's water still reaches
+    /// ([`wet_rise`]): nought for a piece with none.
+    wet_rise: Fx,
+    /// **The water let into this piece's cut**: the surface of the water a
+    /// trodden way runs down into (a slumped bank, the way out of the deep
+    /// pool), or [`DRY`]. The cut is lower than the bank it goes through, so
+    /// the water's own profile never reaches up it; without this the water
+    /// ends across it as a wall, metres deep, beside dry ground.
+    flood: Fx,
     /// Where the piece can be, for ruling it out without measuring it
     /// ([`Seg::cannot_matter`]): its box on the map in raw units, the
     /// widest it runs flat, and the lowest and highest its floor goes.
@@ -307,6 +316,9 @@ pub struct Land {
     h: i64,
     starts: Vec<u32>,
     entries: Vec<u16>,
+    /// Per fine cell: can any of its features put water here?
+    /// ([`Land::may_be_wet`])
+    wet: Vec<bool>,
     /// [`rise`] at every [`RISE_STEP`] off a floor's edge, for a floor to
     /// bound the ground a piece makes from below ([`Seg::cannot_matter`]).
     rises: Vec<Fx>,
@@ -328,6 +340,10 @@ pub struct Sample {
     pub path: Fx,
     /// The water's surface, if the ground here is under it.
     pub water: Option<Fx>,
+    /// The same within the ways' own widths only, not up their banks: what
+    /// a map is **laid out** by (growth, trees, cover), so that nothing
+    /// planted moved when the water was given its banks (2026-12-22).
+    pub channel: Option<Fx>,
 }
 
 /// The integer square root of a non-negative number, by Newton's method from
@@ -371,6 +387,61 @@ pub fn rise(s: Fx) -> Fx {
         return hills;
     }
     hills.add(STEEP.mul(t).mul(t.div(t.add(FOOT))))
+}
+
+/// The noise's height on a floor, and how much it gains for each metre the
+/// ground has risen (up to [`NOISE_TOP`] metres of rise).
+const NOISE_FLOOR: Fx = Fx::ratio(3, 10);
+const NOISE_PER_RISE: Fx = Fx::ratio(3, 25);
+const NOISE_TOP: Fx = Fx::from_int(60);
+
+/// **How far up its own bank a way's water reaches**: the rise off its floor
+/// under which its profile, less the most the noise can take from it, is
+/// still under a surface `depth` over the floor. So the water ends where the
+/// bank climbs out of it, and not at the way's half-width, which left ground
+/// under the surface and dry. Past this the ground is at or over the surface
+/// wherever this piece is what shapes it, so the edge has no step.
+fn wet_rise(depth: Fx) -> Fx {
+    depth.add(NOISE_FLOOR).div(Fx::ONE.sub(NOISE_PER_RISE))
+}
+
+/// A piece no water is let into.
+const DRY: Fx = Fx::from_int(-10_000);
+
+/// Is a point `r` up a flooded cut's side, off a floor `under` metres below
+/// the water, still under it? [`wet_rise`]'s question, for a floor that
+/// slopes.
+fn flooded(r: Fx, under: Fx) -> bool {
+    r.mul(Fx::ONE.sub(NOISE_PER_RISE)).sub(NOISE_FLOOR).raw() < under.raw()
+}
+
+/// **Which water is let into each trodden way**: that of a way of water one
+/// of its points lies in, under the surface.
+fn flood(segs: &mut [Seg], ways: &[Way]) {
+    let mut first = 0;
+    for way in ways {
+        let n = way.points.len().saturating_sub(1);
+        if way.path && way.water.is_none() {
+            let mut into = DRY;
+            for p in &way.points {
+                for w in segs.iter().filter(|w| w.water.is_some()) {
+                    let (t, d) = w.nearest(cm(p.x).raw() as i64, cm(p.z).raw() as i64);
+                    let ease = t.mul(t).mul(Fx::from_int(3).sub(t.add(t)));
+                    let surface =
+                        crate::math::lerp(w.ya, w.yb, ease).add(w.water.unwrap_or(Fx::ZERO));
+                    if d.raw() <= crate::math::lerp(w.ha, w.hb, t).raw()
+                        && cm(p.y).raw() < surface.raw()
+                    {
+                        into = into.max(surface);
+                    }
+                }
+            }
+            for s in &mut segs[first..first + n] {
+                s.flood = into;
+            }
+        }
+        first += n;
+    }
 }
 
 /// A hash of two integers and a seed: a number in [-1, 1].
@@ -477,6 +548,8 @@ impl Land {
                     hb: cm(q.half),
                     path: way.path,
                     water: way.water.map(cm),
+                    wet_rise: way.water.map_or(Fx::ZERO, |d| wet_rise(cm(d))),
+                    flood: DRY,
                     lo: (raw(p.x).min(raw(q.x)), raw(p.z).min(raw(q.z))),
                     hi: (raw(p.x).max(raw(q.x)), raw(p.z).max(raw(q.z))),
                     half: cm(p.half).max(cm(q.half)).raw() as i64,
@@ -485,6 +558,7 @@ impl Land {
                 });
             }
         }
+        flood(&mut segs, ways);
         static LAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
         let mut land = Land {
             segs,
@@ -545,14 +619,20 @@ impl Land {
             return false;
         }
         if s.path && s.water.is_none() {
+            let up = self.rises[((off >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)];
+            if flooded(up, s.flood.sub(s.floor_lo)) {
+                return false;
+            }
             let off = Fx::from_raw(off as i32);
             return low.raw() >= trail.raw()
                 && near >= path.raw() as i64
                 && s.floor_hi.sub(off.mul(BANK)).raw() <= fill.raw();
         }
-        // Water needs the point over the piece, which a piece off its edge
-        // is not.
-        true
+        // Water reaches up its bank as far as `wet_rise`. The table is
+        // never over the rise it stands for.
+        s.water.is_none()
+            || self.rises[((off >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)].raw()
+                >= s.wet_rise.raw()
     }
 
     /// Each feature's reach, as a box of land cells.
@@ -625,18 +705,26 @@ impl Land {
         let (fw, fh) = (w * FINE, h * FINE);
         let mut starts = Vec::with_capacity((fw * fh) as usize + 1);
         let mut entries = Vec::new();
+        let mut wet = Vec::with_capacity((fw * fh) as usize);
         starts.push(0);
         for cz in 0..fh {
             for cx in 0..fw {
                 let list = &lists[((cz / FINE) * w + cx / FINE) as usize];
                 let lo = ((x0 * FINE + cx) * side, (z0 * FINE + cz) * side);
                 self.relevant(list, lo, (lo.0 + side - 1, lo.1 + side - 1), &mut entries);
+                let from = *starts.last().unwrap_or(&0) as usize;
+                wet.push(entries[from..].iter().any(|&k| {
+                    self.segs
+                        .get(k as usize)
+                        .is_some_and(|s| s.water.is_some() || s.flood.raw() > DRY.raw())
+                }));
                 starts.push(entries.len() as u32);
             }
         }
         (self.x0, self.z0, self.w, self.h) = (x0 * FINE, z0 * FINE, fw, fh);
         self.starts = starts;
         self.entries = entries;
+        self.wet = wet;
     }
 
     /// **The features of a list that can matter anywhere in a box of the
@@ -717,7 +805,16 @@ impl Land {
             };
             let b = &bounds[seen];
             seen += 1;
-            let matters = (s.water.is_some() && b.near - s.half <= 0)
+            let wet = s.water.is_some() && {
+                let off = (b.near - s.half).clamp(0, i32::MAX as i64);
+                rise(Fx::from_raw(off as i32)).raw() < s.wet_rise.raw()
+            };
+            let let_in = s.flood.raw() > DRY.raw() && {
+                let off = (b.near - s.half).clamp(0, i32::MAX as i64);
+                flooded(rise(Fx::from_raw(off as i32)), s.flood.sub(s.floor_lo))
+            };
+            let matters = wet
+                || let_in
                 || b.low.raw() <= ground.raw()
                 || (s.path
                     && s.water.is_none()
@@ -728,17 +825,30 @@ impl Land {
         }
     }
 
-    /// The features near a map point, by index: ways' pieces first, then
-    /// pads.
-    fn near(&self, x: Fx, z: Fx) -> &[u16] {
+    /// The fine cell a map point is in, by index; none off the land.
+    fn fine_cell(&self, x: Fx, z: Fx) -> Option<usize> {
         let (cx, cz) = (
             Self::fine(x.raw() as i64) - self.x0,
             Self::fine(z.raw() as i64) - self.z0,
         );
-        if cx < 0 || cz < 0 || cx >= self.w || cz >= self.h {
+        (cx >= 0 && cz >= 0 && cx < self.w && cz < self.h).then(|| (cz * self.w + cx) as usize)
+    }
+
+    /// **Can there be water at a map point at all?** No where nothing that
+    /// holds water reaches its cell, and there [`Land::sample`]'s `water` is
+    /// `None`. One read, for whoever wants only the water: a sample is most
+    /// of a frame's cost, and twelve blades asking their own path for water
+    /// on dry ground were a third of a Reaver's (2026-12-23).
+    pub fn may_be_wet(&self, x: Fx, z: Fx) -> bool {
+        self.fine_cell(x, z).is_some_and(|c| self.wet[c])
+    }
+
+    /// The features near a map point, by index: ways' pieces first, then
+    /// pads.
+    fn near(&self, x: Fx, z: Fx) -> &[u16] {
+        let Some(c) = self.fine_cell(x, z) else {
             return &[];
-        }
-        let c = (cz * self.w + cx) as usize;
+        };
         &self.entries[self.starts[c] as usize..self.starts[c + 1] as usize]
     }
 
@@ -825,6 +935,7 @@ impl Land {
         let mut by_pad: Option<Fx> = None;
         let mut path = SKY_HIGH;
         let mut water: Option<Fx> = None;
+        let mut channel: Option<Fx> = None;
         // The highest any trodden way or pad holds the ground up to: its
         // floor on it, falling away off its edge as an embankment. What lets
         // a path climb above the valley it leaves, to a room on a rise.
@@ -867,11 +978,23 @@ impl Land {
                     let off = d.sub(half).max(Fx::ZERO);
                     fill = fill.max(floor.sub(off.mul(BANK)));
                 }
+                if s.flood.raw() > DRY.raw()
+                    && flooded(r, s.flood.sub(floor))
+                    && water.is_none_or(|w| s.flood.raw() > w.raw())
+                {
+                    water = Some(s.flood);
+                }
                 if let Some(depth) = s.water {
-                    if d.raw() <= half.raw() {
+                    // Over the way's width `r` is nought; past it, up
+                    // the bank while that is still under the surface.
+                    if r.raw() < s.wet_rise.raw() {
                         let surface = floor.add(depth);
                         if water.is_none_or(|w| surface.raw() > w.raw()) {
                             water = Some(surface);
+                        }
+                        if d.raw() <= half.raw() && channel.is_none_or(|w| surface.raw() > w.raw())
+                        {
+                            channel = Some(surface);
                         }
                     }
                 }
@@ -962,7 +1085,7 @@ impl Land {
         best = best.add(slept);
         best_rise = best_rise.add(slept);
         // A hand's breadth on a floor, metres up a mountainside.
-        let amp = Fx::ratio(3, 10).add(best_rise.min(Fx::from_int(60)).mul(Fx::ratio(3, 25)));
+        let amp = NOISE_FLOOR.add(best_rise.min(NOISE_TOP).mul(NOISE_PER_RISE));
         // The hollow's floor lies smooth, so the body in it stands out.
         let amp = amp.mul(Fx::ONE.sub(carve.mul(Fx::ratio(4, 5))));
         let amp = match by_pad {
@@ -996,6 +1119,7 @@ impl Land {
             rise: best_rise,
             path,
             water: water.filter(|w| height.raw() < w.raw()),
+            channel: channel.filter(|w| height.raw() < w.raw()),
         }
     }
 

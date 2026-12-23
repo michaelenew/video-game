@@ -37,6 +37,7 @@ pub mod limb;
 pub mod rubble;
 pub mod shore;
 pub mod stone;
+pub mod summit;
 pub mod throat;
 pub mod trail;
 
@@ -945,8 +946,22 @@ pub fn build_parts(
     p: &Palette,
     near: bool,
 ) -> Option<(Mesh, Option<Mesh>)> {
+    build_all(form, size, seed, material, p, near).map(|(body, relief, _)| (body, relief))
+}
+
+/// [`build_parts`], and the lid's third mesh: what is seen only from above it
+/// (`summit::OnTheLid`).
+pub fn build_all(
+    form: Form,
+    size: Vec3,
+    seed: u32,
+    material: Material,
+    p: &Palette,
+    near: bool,
+) -> Option<(Mesh, Option<Mesh>, Option<Mesh>)> {
     let mut kit = Kit::new();
     let mut relief = Kit::new();
+    let mut above = Kit::new();
     match form {
         Form::Masonry => masonry(&mut kit, &mut relief, size, seed, p, near),
         Form::DryStone => dry_stone(&mut kit, size, seed, p),
@@ -962,12 +977,12 @@ pub fn build_parts(
         Form::Basalt => basalt(&mut kit, size, seed, material, p),
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
-        Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+        Form::Lid => lid::lid(&mut kit, &mut relief, &mut above, size, seed, p),
         Form::Rubble => rubble::rubble(&mut kit, size, seed, p, near),
         Form::Limb => limb::shelf(&mut kit, size, seed, false, p, near),
         Form::Perch => limb::shelf(&mut kit, size, seed, true, p, near),
         // Whole, with its own normals and no settling at its foot.
-        Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
+        Form::Bluff => return Some((bluff::bluff(size, seed, p), None, None)),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -983,7 +998,11 @@ pub fn build_parts(
         crate::shapes::lay_natural(&mut mesh, crate::shapes::NATURAL_STONE);
         crate::shapes::lay_bend(&mut mesh);
     }
-    Some((mesh, (!relief.is_empty()).then(|| relief.build())))
+    Some((
+        mesh,
+        (!relief.is_empty()).then(|| relief.build()),
+        (!above.is_empty()).then(|| above.build()),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -2214,15 +2233,20 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let half = size.y * 0.5;
     let wide = size.x * 0.5;
     let s = seed % 977;
-    let rows = 24usize;
+    // In the Underfall the sheet is seen close and lit: more rows, and its
+    // edge and tone wander smoothly down it (`look::cave::fall_wander`) where
+    // a fall a kilometre off has a row's own jitter.
+    let close = p.height_tone > 0.0;
+    let rows = if close { 72usize } else { 24 };
     let f_of = |j: usize| 1.0 - j as f32 / rows as f32;
     // It leans out from the cliff as it goes (the front is -z).
     let lean = |f: f32| -size.z * 0.5 * (1.0 - f);
     let y_of = |f: f32| -half + size.y * f;
     // The foam over the last rows.
     let foot = |j: usize| {
-        if j + 3 >= rows {
-            (j + 4 - rows) as f32 / 3.0
+        let last = rows / 8;
+        if j + last >= rows {
+            (j + last + 1 - rows) as f32 / last as f32
         } else {
             0.0
         }
@@ -2232,12 +2256,17 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let edge = |j: usize, side: u32| {
         let f = f_of(j);
         let w = wide * (0.85 + 0.15 * (1.0 - f));
-        w * (1.0 + 0.7 * (hash01(s, j as u32, 30 + side) - 0.5))
+        let wander = if close {
+            look::cave::fall_wander(s ^ (30 + side), (1.0 - f) * size.y)
+        } else {
+            hash01(s, j as u32, 30 + side) - 0.5
+        };
+        w * (1.0 + 0.7 * wander)
     };
     // Each row is its own tone; in the Underfall, where the fall is the thing the
     // eye goes to and is lit by its own hole, the steps between rows are kept
     // small so the water reads as one sheet and not a stack of slats.
-    let row_spread = if p.height_tone > 0.0 { 0.08 } else { 0.25 };
+    let row_spread = if close { 0.08 } else { 0.25 };
     for j in 0..rows {
         let (f0, f1) = (f_of(j), f_of(j + 1));
         let q = [
@@ -2248,10 +2277,12 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         ];
         // Lighter at the top than at the foot (`Palette::down_the_height`:
         // nothing for any arena but the Underfall's).
-        let shade = p.down_the_height(
-            p.fall_shade(0.5 + row_spread * hash01(s, j as u32, 35)),
-            (f0 + f1) * 0.5,
-        );
+        let tone = if close {
+            0.5 + look::cave::fall_wander(s ^ 35, (1.0 - f0) * size.y)
+        } else {
+            hash01(s, j as u32, 35)
+        };
+        let shade = p.down_the_height(p.fall_shade(0.5 + row_spread * tone), (f0 + f1) * 0.5);
         let c = p.fall_foot(shade, foot(j));
         kit.poly(&q, -Vec3::Z, c);
         // **The back face stands a little behind the front.** The depth prepass
@@ -2693,6 +2724,7 @@ mod tests {
             .map(|&(x, z)| [x as f32, z as f32])
             .collect();
         let (lo, hi) = (SHELF_UNDER as f32 - o.y, SHELF_TOP as f32 - o.y);
+        let ground = summit::Top::new();
         let mut deepest = 0.0f32;
         for q in &ps {
             let v = Vec3::from(*q);
@@ -2700,10 +2732,23 @@ mod tests {
                 v.y >= lo - 1e-3 && v.y <= hi + 1e-3,
                 "a vertex at {v} is outside the lid's thickness"
             );
-            // Over the rent: only by the lean and the lip.
+            // Near the top, nothing of the body is over air.
+            let (x, z) = (v.x + o.x, v.z + o.z);
+            if v.y > hi - 1.5 {
+                assert!(
+                    [-0.35f32, 0.0, 0.35].iter().any(|dx| {
+                        [-0.35f32, 0.0, 0.35]
+                            .iter()
+                            .any(|dz| ground.solid(x + dx, z + dz))
+                    }),
+                    "a vertex at {v} is over air"
+                );
+            }
+            // Over the rent: only by the lean and the lip, or on the roof
+            // that fills it.
             let d = look::lightwell::depth_in(&outline, v.x, v.z + o.z);
             deepest = deepest.max(-d.min(0.0)).max(0.0);
-            if d > 0.0 {
+            if d > 0.0 && v.y < hi - 7.0 {
                 assert!(d < 9.5, "a vertex at {v} is {d} m into the rent");
             }
         }

@@ -147,7 +147,7 @@ pub fn step(
         let step = t::debris_speed().mul(DT);
         let leg = Path {
             from: piece.pos,
-            to: piece.pos.add(piece.dir.scale(step)),
+            to: crate::water::leg(arena, piece.pos, piece.dir.scale(step)),
         };
         let met = {
             let seen = *players;
@@ -174,14 +174,21 @@ pub fn step(
             )
         };
 
+        // Slower and fading under water (`crate::water`).
+        let worth = |at: V3| {
+            let wet = crate::water::crossed(arena, piece.pos, piece.dir, piece.travelled)
+                .add(crate::water::under(arena, piece.pos, at));
+            crate::water::worth(t::debris_damage(), crate::water::shot_share(wet))
+        };
+
         match met {
-            Some(Contact::Fighter { index, .. }) => {
+            Some(Contact::Fighter { index, dist }) => {
                 let victim = players[index];
                 let (guarding, parried) = guard_against(&victim, piece.pos, false);
                 apply_hit(
                     &mut players[index],
                     Hit {
-                        damage: t::debris_damage(),
+                        damage: worth(leg.at(dist)),
                         hitstun: t::debris_stagger(),
                         blockstun: t::debris_blockstun(),
                         knockback: t::debris_knockback(),
@@ -198,7 +205,9 @@ pub fn step(
                 continue;
             }
             Some(Contact::Quarry {
-                slot: which, part, ..
+                slot: which,
+                part,
+                dist,
             }) => {
                 if let Some(beast) = prey.herd[which].as_mut() {
                     let class = players
@@ -206,7 +215,7 @@ pub fn step(
                         .map_or(crate::Class::Elementalist, |p| p.class);
                     beast.take_blow(
                         part,
-                        t::debris_damage(),
+                        worth(leg.at(dist)),
                         &crate::monster::Blow {
                             from: piece.pos,
                             unblockable: false,
@@ -219,18 +228,18 @@ pub fn step(
                 *slot = None;
                 continue;
             }
-            Some(Contact::Bred { slot: which, .. }) => {
-                prey.bred.pool.hurt(which, t::debris_damage());
+            Some(Contact::Bred { slot: which, dist }) => {
+                prey.bred.pool.hurt(which, worth(leg.at(dist)));
                 *slot = None;
                 continue;
             }
-            Some(Contact::Critter { index, .. }) => {
+            Some(Contact::Critter { index, dist }) => {
                 let along = V3::new(piece.dir.x, Fx::ZERO, piece.dir.z).normalized();
                 pack::hurt(
                     prey.pack,
                     prey.critters,
                     index,
-                    t::debris_damage(),
+                    worth(leg.at(dist)),
                     along,
                     t::debris_knockback(),
                     Fx::ZERO,
@@ -250,7 +259,9 @@ pub fn step(
         }
 
         piece.pos = leg.to;
-        piece.travelled = piece.travelled.add(step);
+        piece.travelled = piece
+            .travelled
+            .add(crate::water::toll(arena, leg.from, leg.to, step));
         // Spent, or gone off the end of the world.
         *slot = (piece.travelled.raw() < t::debris_range().raw() && arena.inside(piece.pos))
             .then_some(piece);
