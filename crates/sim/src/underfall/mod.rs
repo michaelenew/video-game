@@ -36,6 +36,7 @@ pub mod layout;
 pub mod ledge;
 pub mod lip;
 pub mod lures;
+pub mod perch;
 pub mod rent;
 pub mod roof;
 pub mod scramble;
@@ -160,6 +161,8 @@ pub fn plan() -> Plan {
     cart_trail::put(&mut plan, &land);
     roof::put(&mut plan);
     summit::put(&mut plan);
+    perch::put(&mut plan);
+    crate::shelf::put(&mut plan);
     scramble::put(&mut plan, &land);
     plan.land = Some(land);
     plan

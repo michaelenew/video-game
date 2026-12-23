@@ -2048,6 +2048,16 @@ pub const MAX_SPHERES: usize = 48;
 pub struct Hit {
     pub spheres: [Sphere; MAX_SPHERES],
     pub count: usize,
+    /// Set for a thing thrown or spat, which water slows and fades
+    /// (`crate::water`).
+    pub thrown: Option<Thrown>,
+}
+
+/// Where a thrown hit left from, and whether it is fire.
+#[derive(Clone, Copy, Debug)]
+pub struct Thrown {
+    pub from: V3,
+    pub fire: bool,
 }
 
 impl Hit {
@@ -2058,6 +2068,7 @@ impl Hit {
             height: Fx::ZERO,
         }; MAX_SPHERES],
         count: 0,
+        thrown: None,
     };
 
     fn push(&mut self, at: V3, radius: Fx) {

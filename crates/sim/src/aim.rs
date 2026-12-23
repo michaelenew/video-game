@@ -1113,6 +1113,39 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
     Path { from, to }
 }
 
+/// **A line delivered at once, through water** (`crate::water`): the same line,
+/// ended where its `reach` runs out, a metre under water costing more of it
+/// than a metre of air. What the crosshair picked is untouched -- water is
+/// not on its ray -- and a line with no water on it, or with reach to spare,
+/// is the line it was. A line already longer than `reach` (a shot from behind
+/// her, the slack of the range sphere) has its own length to spend.
+pub fn soaked(path: Path, reach: Fx, arena: &Terrain) -> Path {
+    let len = path.length();
+    let budget = reach.max(len);
+    if len.raw() <= 0 || crate::water::spent(arena, path.from, path.to).raw() <= budget.raw() {
+        return path;
+    }
+    let dir = path.dir();
+    let got = crate::water::run(arena, path.from, dir, budget);
+    Path {
+        from: path.from,
+        to: path.from.add(dir.scale(got.dist)),
+    }
+}
+
+/// [`soaked`] for a thing kept as a line from `from` along the unit `dir`
+/// for `reach`: how far of that it gets, on a move that reaches `most`.
+pub fn soaked_reach(from: V3, dir: V3, reach: Fx, most: Fx, arena: &Terrain) -> Fx {
+    let to = from.add(dir.scale(reach));
+    let budget = most.max(reach);
+    if crate::water::under(arena, from, to).raw() <= 0
+        || crate::water::spent(arena, from, to).raw() <= budget.raw()
+    {
+        return reach;
+    }
+    crate::water::run(arena, from, dir, budget).dist.min(reach)
+}
+
 /// **Where the thing hung over her head is**: the Dual mage's disk and her
 /// storm cloud, `tuning::overhead_height` above her feet (2026-10-12).
 pub fn overhead(pos: V3) -> V3 {

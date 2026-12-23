@@ -3,12 +3,14 @@
 //! Knee deep or less walks as on land; the slowing eases in to the waist and
 //! on to the swim's pace over the head; over its head a body hangs at the
 //! surface and never touches the bed; a swimmer reaches the bank and climbs
-//! out, for every mover; a swimmer does not attack, dodge or jump; a creature
+//! out, for every mover; a swimmer attacks and dodges and does not jump or
+//! guard (`tests/water_fight.rs` has the fighting itself); a creature
 //! on foot does not walk into deep water; and the swim is the same on a
 //! rollback.
 
 use sim::arena::{ArenaId, Terrain};
-use sim::class::MOVERS;
+use sim::class::{ALL_CLASSES, MOVERS};
+use sim::state::Action;
 use sim::{Class, Fx, Input, V3, World, tuning, valley, water};
 
 fn world(class: Class) -> World {
@@ -146,8 +148,10 @@ fn walking_in_water_is_land_speed_to_the_knee_then_slower_then_a_swim() {
             b < land * 0.8,
             "{class:?}: the waist {b} is not slower than land {land}"
         );
+        // The decided pair (0.55 swimming, 0.75 at the waist) is a swim at
+        // about three quarters of a waist-deep wade.
         assert!(
-            c < b * 0.7,
+            c < b * 0.8,
             "{class:?}: swimming {c} is not slower than the waist {b}"
         );
         let swim = f(tuning::move_speed().mul(tuning::water_swim_speed()));
@@ -281,9 +285,18 @@ fn a_swimmer_is_lifted_onto_a_stone_or_bank_at_the_edge_and_not_onto_a_wall() {
     assert!(rose > 0.1, "never lifted out: highest {rose}");
 }
 
+/// The owner, 2026-12-22: "turn it on with swimming at 55% and wading at
+/// 75%".
 #[test]
-fn a_swimmer_cannot_attack_dodge_or_jump() {
-    for class in MOVERS {
+fn the_water_is_as_the_owner_decided() {
+    assert!(tuning::water_fight());
+    assert_eq!(tuning::water_swim_speed(), Fx::ratio(55, 100));
+    assert_eq!(tuning::water_waist_slow(), Fx::ratio(75, 100));
+}
+
+#[test]
+fn a_swimmer_attacks_and_dodges_but_cannot_jump_or_guard() {
+    for class in ALL_CLASSES {
         let mut w = world(class);
         stand(&mut w, 0.0, 420.0);
         for _ in 0..90 {
@@ -291,6 +304,28 @@ fn a_swimmer_cannot_attack_dodge_or_jump() {
         }
         assert!(water::afloat(&w.players[0], &w.terrain()));
         let y = w.players[0].pos.y;
+        let swim = f(tuning::move_speed().mul(tuning::water_swim_speed()));
+        // Swimming with the jump button worked: no jump, and no faster than a
+        // swim.
+        let mut peak = f(y);
+        for frame in 0..90u32 {
+            let keys = if frame % 4 < 2 {
+                Input::W | Input::SPACE
+            } else {
+                Input::W
+            };
+            let from = w.players[0].pos;
+            w.advance([Input::looking_at(keys, aim_at(0.0, 1.0), 0), Input::new(0)]);
+            let p = &w.players[0];
+            assert!(
+                p.action.actionable(),
+                "{class:?}: space began {:?}",
+                p.action
+            );
+            let speed = flat(from, p.pos) * 60.0;
+            assert!(speed < swim + 0.5, "{class:?}: moved at {speed}");
+            peak = peak.max(f(p.pos.y));
+        }
         // Every click and ability key, a dodge, and a jump, held.
         let all = Input::LEFT
             | Input::RIGHT
@@ -304,28 +339,43 @@ fn a_swimmer_cannot_attack_dodge_or_jump() {
             | Input::SIDE_B
             | Input::KEY_F
             | Input::KEY_R;
-        let mut max_speed = 0.0f32;
-        let mut peak = f(y);
+        let mut began = false;
         for frame in 0..180u32 {
-            // Press and release so every edge is seen.
-            let keys = if frame % 4 < 2 { all } else { Input::W };
-            let from = w.players[0].pos;
+            // Press and release so every edge is seen; every other press
+            // without `E`, which a Dual mage's holds over her clicks.
+            let keys = match frame % 8 {
+                0 | 1 => all,
+                4 | 5 => all & !Input::MECHANIC,
+                _ => Input::W,
+            };
             w.advance([Input::looking_at(keys, aim_at(0.0, 1.0), 0), Input::new(0)]);
             let p = &w.players[0];
+            began |= !p.action.actionable();
             assert!(
-                p.action.actionable(),
-                "{class:?}: began something at frame {frame}: {:?}",
-                p.action
+                !matches!(p.action, Action::Guard { .. }),
+                "{class:?}: guarding at frame {frame}"
             );
-            max_speed = max_speed.max(flat(from, p.pos) * 60.0);
+            assert!(!p.grounded, "{class:?}: standing on the lake");
             peak = peak.max(f(p.pos.y));
         }
-        let swim = f(tuning::move_speed().mul(tuning::water_swim_speed()));
-        assert!(max_speed < swim + 0.5, "{class:?}: moved at {max_speed}");
+        assert!(began, "{class:?}: did nothing");
         assert!(
             peak < f(y) + 0.3,
             "{class:?}: jumped to {peak} from {}",
             f(y)
+        );
+        // Shift and a direction alone is a dodge.
+        for _ in 0..240 {
+            w.advance([Input::new(0), Input::new(0)]);
+        }
+        w.advance([
+            Input::looking_at(Input::SHIFT | Input::D, aim_at(0.0, 1.0), 0),
+            Input::new(0),
+        ]);
+        assert!(
+            matches!(w.players[0].action, Action::Dodge { .. }),
+            "{class:?}: no dodge, {:?}",
+            w.players[0].action
         );
     }
 }

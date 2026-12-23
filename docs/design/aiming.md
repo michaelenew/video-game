@@ -776,6 +776,14 @@ mage who walks while it is in the air has it curve after her and land in her
 hand. The outward leg never moves: the throw was aimed, and re-aiming an ability
 that is already out is the thing this document is about. See `Effect::home`.
 
+**Water is on the path, never on the crosshair's ray** (2026-12-22). What is
+pointed at is still the first solid thing. What flies or is delivered along a
+line is then slower under water, spends its reach as much faster there
+(`aim::soaked`), and fades toward a least share of its damage with no hard
+stop. One question underneath, how much of a line is under water
+(`water::under`), so no move has a rule of its own. The rules and the list of
+moves: [`shots-proposal.md`](../world/water-bodies/shots-proposal.md).
+
 ## Aiming with time
 
 One move is aimed with the *length of a button press*: hold the Blood mage's

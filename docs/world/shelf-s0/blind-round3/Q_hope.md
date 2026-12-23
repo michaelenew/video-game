@@ -1,0 +1,7 @@
+# What I expect, hope, and want to be blown away by
+
+**Expect.** After three hours looking up at that shelf, I expect a step-up in scale and a change of register: a plateau of grass and stone, the Strider's feeding ground, a colony of the cliff nesters, a few new fighting spaces, probably the next gate or camp. A bigger version of the basin, higher, with more wind. Competent, pretty, and a little like "level two".
+
+**Hope.** That the shelf is not a floor but a *place with its own logic*, the thing the whole basin has been the underside of. I have spent three hours watching things fall off it: rivers, seed, bone, dying giants. I hope to see where all of it comes from. The river's source. The nursery of the skyfall creatures. The ecology that is the cause of everything below, so that the basin retroactively reads as the downstream half of a system. I hope it is lit differently (the shade has been a shadow I lived under; up here it is the sun). I hope the Strider's back, where I stepped off, is a place I recognise from below as a hill, and that I can now see the basin from the other side: the Lip, the camp, my old routes, tiny.
+
+**The one thing that would blow me away.** Looking down. The basin as a diorama, with the Strider's circuit visible as a slow clock, my three hours of mapped fear laid out beneath me, and something up here, a creature or a ruin, that makes clear the Strider was never the biggest thing, merely the biggest thing that could reach down. Pandora's floating mountains: the world above is alive, vertical, and has been watching.

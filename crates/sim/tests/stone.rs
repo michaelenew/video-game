@@ -222,7 +222,7 @@ fn play(g: &Genome, aimed: Fx) -> Played {
         a.step_in(&OpenGround);
         let hits = if strike::beat(&spec, a.striking().map_or(0, |(_, f, _)| f))
             == strike::Beat::Strike
-            || stone::blowing(&a)
+            || stone::blowing(&a, &OpenGround)
         {
             a.hit_in(&OpenGround).count
         } else {

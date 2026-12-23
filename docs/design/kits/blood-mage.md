@@ -1243,3 +1243,18 @@ order of how well each satisfies it.
 what she is short of is ground, and a blink or a haul that also went up would be the second
 jump the one class with no movement has not earned. Whether that is the right read is the
 first thing to find out by playing it.
+
+## In deep water
+
+Over your head in water (`water::afloat`; the owner, 2026-12-22: "turn it on
+with swimming at 55% and wading at 75%") she swims at 0.55 of a walk, fights as
+a body with nothing under its feet, and dodges a short burst along the surface
+(0.6 of the dodge's length). No guard, no jump, and no move that drives her up
+or waits for a floor. Waist deep she walks at 0.75. The rules and the numbers:
+[fighting in water](../../world/water-bodies/fighting-in-water.md).
+
+- **Works:** Rend, Red claw, Black spike, Sweep, Cast, Coagulate. Heart is not
+  refused (it wants what it wants on land).
+- **Refused:** Rising rend and Rising reap. The swim under her own ground is the
+  floor's, and is not this swim.
+- **Left click:** Rend, held the Red claw, as on land.

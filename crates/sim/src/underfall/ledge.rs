@@ -700,8 +700,7 @@ pub fn pieces() -> (Vec<Solid>, Vec<Solid>) {
 /// [`ROCKS`], for the renderer.
 pub fn carrier(s: &Solid) -> Option<usize> {
     static CARRIERS: std::sync::OnceLock<Vec<Solid>> = std::sync::OnceLock::new();
-    CARRIERS
-        .get_or_init(|| pieces().0)
+    crate::lazy::table(&CARRIERS, || pieces().0)
         .iter()
         .position(|c| c == s)
 }

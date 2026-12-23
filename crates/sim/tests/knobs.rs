@@ -71,6 +71,14 @@ const LEVEL_DATA: &[&str] = &[
     // spur, the rim rocks and the mountain stand on the lid --
     // level data in map centimetres, judged by `tests/underfall_summit.rs`.
     "summit.rs",
+    // **The Shelf's top** (`src/shelf/`, `docs/world/shelf-r2/`): where the
+    // mountain and its stair, the ridge, the mat and the peg stand on the lid, in map centimetres; level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/shelf.rs`.
+    "kit.rs",
+    "peak.rs",
+    "tumble.rs",
+    "mat.rs",
+    "peg.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -273,6 +281,14 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "let above = self.players[from].pos.y.add(Fx::from_int(4))",
         "Where the wreck's floor is asked from: four metres over the Novice's feet, so the Lip's floor is found and not the one under it. Level data, as the wreck's own coordinates are.",
+    ),
+    (
+        "const MARCH: Fx = Fx::ONE",
+        "A sampling resolution, not a feel number: metres between looks for water along a shot's line (`water::march`). Where a level surface is crossed the share under is read off the two ends, so changing it changes only whether a puddle narrower than it is seen.",
+    ),
+    (
+        "const MARCHES: i32 = 128",
+        "A bound on work, not a feel number: the most stretches `water::march` cuts one line into, several times the longest reach in the game.",
     ),
     (
         "const LAND_STEP: i32 = 4",

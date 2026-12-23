@@ -2784,13 +2784,18 @@ impl Monster {
                 // an arc that ends beside you. Backing off is not scaled: that
                 // is what it does when you are too close, whichever way it is
                 // pointed.
-                if want.raw() > 0 {
+                let want = if want.raw() > 0 {
                     let ahead = V3::from_turns(self.yaw)
                         .dot(crate::math::wide_normalized(to))
                         .max(Fx::ZERO);
                     want.mul(ahead)
                 } else {
                     want
+                };
+                // Afloat it is slower (a move that travels is not).
+                match self.swim() {
+                    Some(s) if self.floating(arena) => want.mul(s.pace),
+                    _ => want,
                 }
             }
             _ => Fx::ZERO,
@@ -3044,28 +3049,39 @@ impl Monster {
             _ => None,
         };
         let (prowl, pace) = if homing {
-            let to = crate::valley::roam::way_toward(
+            let to = crate::valley::roam::detour_as(
                 arena,
                 self.pos,
                 den.middle(),
                 self.yaw,
                 self.roam_radius(),
-            );
+                self.swim(),
+            )
+            .unwrap_or(den.middle());
             (Some(to), Some(crate::tuning::roam_home_pace()))
         } else if travel && self.doing.free() {
-            let to = crate::valley::roam::way_toward(
+            let to = crate::valley::roam::detour_as(
                 arena,
                 self.pos,
                 self.brain.seen,
                 self.yaw,
                 self.roam_radius(),
-            );
+                self.swim(),
+            )
+            .unwrap_or(self.brain.seen);
             (Some(to), Some(crate::tuning::roam_pace()))
         } else if out && self.doing.free() {
             // Close, and something in the way: round it, and its own brain
             // has the say again on the other side.
             let goal = prowl.unwrap_or(self.brain.seen);
-            match crate::valley::roam::detour(arena, self.pos, goal, self.yaw, self.roam_radius()) {
+            match crate::valley::roam::detour_as(
+                arena,
+                self.pos,
+                goal,
+                self.yaw,
+                self.roam_radius(),
+                self.swim(),
+            ) {
                 Some(to) => (Some(to), Some(crate::tuning::roam_pace())),
                 None => (prowl, None),
             }
@@ -3077,7 +3093,7 @@ impl Monster {
             // to (`keep_footing`).
             let goal = prowl.unwrap_or(self.brain.seen);
             let r = crate::climb::footprint(self.sp());
-            match crate::valley::roam::detour(arena, self.pos, goal, self.yaw, r) {
+            match crate::valley::roam::detour_as(arena, self.pos, goal, self.yaw, r, self.swim()) {
                 Some(to) => (Some(to), None),
                 None => (prowl, None),
             }
@@ -3101,7 +3117,7 @@ impl Monster {
             // steep to climb: its height is its footing's.
             let from = V3::new(was.x, arena.relief_at(was.x, was.z), was.z);
             if !self.doing.climbing()
-                && crate::valley::roam::ground_step(arena, from, self.pos).is_none()
+                && crate::valley::roam::ground_step_as(arena, from, self.pos, self.swim()).is_none()
             {
                 self.pos = V3::new(was.x, self.pos.y, was.z);
                 self.speed = Fx::ZERO;
@@ -3112,7 +3128,7 @@ impl Monster {
                 self.pos = V3::new(at.x, self.pos.y, at.z);
             }
             let from = V3::new(was.x, arena.relief_at(was.x, was.z), was.z);
-            match crate::valley::roam::ground_step(arena, from, self.pos) {
+            match crate::valley::roam::ground_step_as(arena, from, self.pos, self.swim()) {
                 Some(y) => self.pos.y = y,
                 None => {
                     self.pos = was;
@@ -3120,6 +3136,23 @@ impl Monster {
                 }
             }
         }
+    }
+
+    /// How it swims, for a species that does (`FightDecl::swims`).
+    pub fn swim(&self) -> Option<crate::valley::roam::Swim> {
+        self.sp().fight.swims.map(|f| f(self))
+    }
+
+    /// Is it off the bed here, held at its draught?
+    pub fn floating(&self, arena: &Terrain) -> bool {
+        crate::valley::roam::held_to(arena, self.pos.x, self.pos.z, self.swim())
+            > arena.relief_at(self.pos.x, self.pos.z)
+    }
+
+    /// The height of the ground under `at` as its feet have it: the land, or
+    /// afloat its draught under the surface.
+    fn land_at(&self, arena: &Terrain, at: V3) -> Fx {
+        crate::valley::roam::held_to(arena, at.x, at.z, self.swim())
     }
 
     /// How wide it is to the ground it walks over out of its bounds: its
@@ -3191,7 +3224,7 @@ impl Monster {
     /// Where it would come to stand at the end of getting up.
     fn broad_top(&self, arena: &Terrain, at: V3, ceiling: Fx) -> Fx {
         let inset = crate::math::half(crate::climb::footprint(self.sp())).neg();
-        let land = arena.relief_at(at.x, at.z);
+        let land = self.land_at(arena, at);
         arena
             .around(at, Fx::ZERO)
             .filter(|s| s.max.y.raw() <= ceiling.raw() && s.max.y.raw() > land.raw())
@@ -3206,11 +3239,11 @@ impl Monster {
         let b = crate::climb::build(sp);
         let inset = crate::math::half(crate::climb::footprint(sp)).neg();
         let forward = V3::from_turns(self.yaw);
-        let mut floor = arena.relief_at(self.pos.x, self.pos.z);
+        let mut floor = self.land_at(arena, self.pos);
         let mut on_top = false;
         for x in [b.rear, Fx::ZERO, b.front] {
             let at = self.pos.add(forward.scale(x));
-            let land = arena.relief_at(at.x, at.z);
+            let land = self.land_at(arena, at);
             for s in arena.around(at, Fx::ZERO) {
                 let top = s.max.y;
                 if top.raw() > ceiling.raw()
@@ -3289,11 +3322,15 @@ impl Monster {
         }
 
         // An edge: standing on a top, and the floor ahead well under its feet.
-        let below = arena.floor_below(V3::new(ahead.x, self.pos.y.add(step), ahead.z));
+        let below = arena
+            .floor_below(V3::new(ahead.x, self.pos.y.add(step), ahead.z))
+            .max(self.land_at(arena, ahead));
         let drop = self.pos.y.sub(below);
         let forward_of = self.pos.sub(was).dot(forward).raw() > 0;
         if on_top && drop.raw() > step.raw() && forward_of {
-            let landing = arena.floor_below(V3::new(land.x, self.pos.y.add(step), land.z));
+            let landing = arena
+                .floor_below(V3::new(land.x, self.pos.y.add(step), land.z))
+                .max(self.land_at(arena, land));
             if free
                 && drop.raw() <= crate::climb::drop_reach(sp).raw()
                 && landing.sub(below).abs().raw() <= step.raw()
@@ -3309,8 +3346,16 @@ impl Monster {
 
         // To the floor under its legs: up a step no faster than it walks,
         // down at a fall.
-        let up = sp.walk().max(Fx::ONE).mul(DT);
-        let down = sp.gallop().add(sp.gallop()).mul(DT);
+        let (up, down) = if self.floating(arena) {
+            // It rises and sinks at the water's own pace.
+            let buoy = crate::tuning::water_buoy().mul(DT);
+            (buoy, buoy)
+        } else {
+            (
+                sp.walk().max(Fx::ONE).mul(DT),
+                sp.gallop().add(sp.gallop()).mul(DT),
+            )
+        };
         let y = self.pos.y;
         self.pos.y = if floor.raw() > y.raw() {
             y.add(up).min(floor)
@@ -3401,6 +3446,8 @@ impl Monster {
     /// the body is, so a rock it has turned to face is in the lane.
     fn spare_the_lane(&mut self, arena: &Terrain) {
         if !self.sp().fight.collides {
+            self.brain.stop = None;
+            self.soak_the_lane(arena);
             return;
         }
         let kind = match self.doing {
@@ -3429,6 +3476,35 @@ impl Monster {
         // by its radius, and below nothing when it starts in the rock.
         self.brain.stop = (room.raw() < reach.raw())
             .then(|| crate::lore::to_cm(room.sub(start).sub(m.hit_radius)));
+        self.soak_the_lane(arena);
+    }
+
+    /// **A spray over water is slower and falls short** (`crate::water`): the
+    /// frames it is out cover less of its lane, held in [`Brain::stop`] as a
+    /// rock in the way is, so the hit volume and the telegraph read the one
+    /// distance. Where there is no water nothing is written.
+    fn soak_the_lane(&mut self, arena: &Terrain) {
+        let Doing::Active { kind, left } = self.doing else {
+            return;
+        };
+        let m = self.sp().attack(kind);
+        if m.travel.raw() <= 0
+            || crate::water::of_creature(self.species, kind) != crate::water::Soak::Shot
+        {
+            return;
+        }
+        let air = m
+            .travel
+            .mul(Fx::from_int(
+                m.active.saturating_sub(left).saturating_sub(1) as i32,
+            ))
+            .mul(DT);
+        let from = V3::new(self.pos.x, self.pos.y.add(thrown_over(&m)), self.pos.z);
+        let run = crate::water::run(arena, from, V3::from_turns(self.yaw), air);
+        if run.wet.raw() > 0 {
+            let cm = crate::lore::to_cm(run.dist);
+            self.brain.stop = Some(self.brain.stop.map_or(cm, |s| s.min(cm)));
+        }
     }
 
     /// **Walk into the arena's solids**, for a species that `collides`: pushed
