@@ -155,3 +155,12 @@ walked and agreed, and one in 61 still is) and `underfall_course` about 66 to
 waiting for it to stand). What they ask is the same, but for one report that
 failed nothing: `no_traps`' second reading of the Novice's jump is worked out
 only with `TRAP_LENGTH=1`.
+
+**`play intents` and `sim breed`** (2026-12-23). Three quarters of what the play
+tests cost is the bot rehearsing its walk on copies of the world, and a fifth of
+each rehearsed frame was the creatures. One more than 60 m from the body is now
+left out of the rehearsal (`play::path::quiet`): all 48 play and eye programs
+together went from 604 to 414 processor-seconds, and a tester's `go` thinks for
+less time by the same. `sim breed` is as it was: its two long tests build a few
+thousand bodies with every move they have, no one part of that is most of it,
+and the one saving tried was worth 4%.
