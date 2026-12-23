@@ -34,8 +34,6 @@ pub enum Tone {
     Green,
     /// Blood or silt spreading in water.
     Wisp,
-    /// The mat of what was trodden down, under the grass pressed over it.
-    Mat,
 }
 
 /// How old a mark looks.
@@ -50,8 +48,6 @@ pub enum Age {
 /// Blots in a mark, and corners round each.
 pub const BLOTS: usize = 16;
 pub const RIM: usize = 14;
-/// The blot that is the trodden mat.
-const MAT: usize = BLOTS - 1;
 /// Blades of grass in a mark, where it lies in grass.
 pub const BLADES: usize = 24;
 /// The blots' corners (a middle and a rim each), then three to a blade.
@@ -93,11 +89,10 @@ impl Blot {
         // Round, and uneven: two slow lobes and a little jitter.
         let tau = std::f32::consts::TAU;
         let (p, q) = (odd(self.seed, 77) * tau, odd(self.seed, 78) * tau);
-        let ragged = if self.tone == Tone::Mat { 0.55 } else { 0.12 };
         let r = 1.0
             + 0.13 * (2.0 * a + p).sin()
             + 0.09 * (3.0 * a + q).sin()
-            + ragged * (odd(self.seed, k as u32) - 0.5);
+            + 0.12 * (odd(self.seed, k as u32) - 0.5);
         let (u, v) = (a.cos() * self.half[0] * r, a.sin() * self.half[1] * r);
         let (s, c) = self.turn.sin_cos();
         [self.at[0] + u * c - v * s, self.at[1] + u * s + v * c]
@@ -233,15 +228,6 @@ pub fn blots(m: &Mark, wet: bool) -> [Blot; BLOTS] {
     std::array::from_fn(|i| {
         let i = i as u32;
         let (a, b, d) = (odd(seed, 100 + i), odd(seed, 200 + i), odd(seed, 300 + i));
-        // The last is the trodden mat, drawn only in grass (`write`): under
-        // everything else, and as wide as what is pressed.
-        if i as usize == MAT {
-            let r = reach_of(m) * 0.68;
-            return Blot {
-                lift: 0.012,
-                ..blot(i, 0.0, 0.0, [r * 1.08, r * 0.88], Tone::Mat)
-            };
-        }
         if wet {
             // **Wisps**: broken curls strung behind, thinner and further apart
             // the further from where it fell, and nothing like a plate.
@@ -323,14 +309,14 @@ pub fn blots(m: &Mark, wet: bool) -> [Blot; BLOTS] {
                 0 | 1 => {
                     let side = if i == 0 { 1.0 } else { -1.0 };
                     Blot {
-                        lift: 0.026,
-                        heap: 0.045,
-                        lean: 0.5,
+                        lift: 0.040,
+                        heap: 0.085,
+                        lean: 0.9,
                         ..blot(
                             i,
                             -0.05 * size * i as f32,
-                            side * size * 0.15,
-                            [size * (0.46 - 0.05 * i as f32), size * 0.085],
+                            side * size * 0.23,
+                            [size * (0.46 - 0.05 * i as f32), size * 0.095],
                             Tone::Spoil,
                         )
                     }
@@ -339,7 +325,7 @@ pub fn blots(m: &Mark, wet: bool) -> [Blot; BLOTS] {
                 2 => Blot {
                     lift: 0.050,
                     lean: -0.5,
-                    ..blot(i, 0.0, 0.0, [size * 0.5, size * 0.11], Tone::Trough)
+                    ..blot(i, 0.0, 0.0, [size * 0.5, size * 0.09], Tone::Trough)
                 },
                 3 => Blot {
                     lift: 0.045,
@@ -489,11 +475,6 @@ pub fn write(m: &Mark, g: &Ground, base: f32, at: &mut [[f32; 3]], normal: &mut 
     let blots = blots(m, wet);
     for (b, blot) in blots.iter().enumerate() {
         let first = b * (RIM + 1);
-        if b == MAT && !g.grassy {
-            at[first..first + RIM + 1].fill([0.0; 3]);
-            normal[first..first + RIM + 1].fill([0.0, 1.0, 0.0]);
-            continue;
-        }
         let (own, up) = g.at(x + blot.at[0], z + blot.at[1]);
         at[first] = [blot.at[0], own + blot.lift + blot.heap - base, blot.at[1]];
         normal[first] = up;

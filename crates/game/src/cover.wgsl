@@ -42,13 +42,23 @@
     view_transformations::position_world_to_clip,
     mesh_view_bindings::view,
 }
+#import game::still
 
 struct Press {
     bounds: vec4<f32>,
     count: vec4<u32>,
     at: array<vec4<f32>, 32>,
 }
-@group(2) @binding(9) var<uniform> press: Press;
+// `Paint`'s own uniform, as `paint.wgsl` declares it, with what is pressed
+// after it: one uniform buffer a stage is all WebGL2 has room for.
+struct CoverPaint {
+    color: vec4<f32>,
+    cut: vec4<f32>,
+    shade: still::Shade,
+    glow: vec4<f32>,
+    press: Press,
+}
+@group(2) @binding(0) var<uniform> paint: CoverPaint;
 
 // **How a band hands over.** false: by a hashed distance a plant, whole (the
 // Underfall's rule). true: by sinking into the ground, as `look::cover::SHRINK`
@@ -87,6 +97,9 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     // **This plant's own number**, 0 to 1, and its centre's distance: the same
     // for every vertex of it, so it is drawn whole or not at all.
     var luck = 0.0;
+    // Where its tuft stands, and how far it is laid over.
+    var centre = world.xz;
+    var pressed = 0.0;
 #ifdef GROWTH
     // A plant of the growth table: its uv is its centre (the chunk's own
     // coordinates, which are only moved, never turned: the translation is
@@ -106,6 +119,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     let kz = floor(vertex.uv.y / 8.0);
     w = vertex.uv.x - 2.0 * kx;
     h = vertex.uv.y - 8.0 * kz;
+    centre = world_from_local[3].xz + vec2<f32>(kx, kz) * 0.1;
     if (!SHRINK) {
         d = distance(view.world_position.xz, world_from_local[3].xz + vec2<f32>(kx, kz) * 0.1);
     }
@@ -185,24 +199,26 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     world.x = world.x + WIND_DIR.x * bend;
     world.z = world.z + WIND_DIR.y * bend;
     // Out of the ground and back into it: the blade's height, shrunk.
-    // Laid over where it was walked through.
-    if (press.count.x > 0u && all(world.xz >= press.bounds.xy) && all(world.xz <= press.bounds.zw)) {
-        var hard = 0.0;
+    // Laid over where it was walked through: a whole tuft by its own place,
+    // so the edge is ragged tufts and never a line.
+    let bounds = paint.press.bounds;
+    if (paint.press.count.x > 0u && all(centre >= bounds.xy) && all(centre <= bounds.zw)) {
         var out_of = vec2<f32>(0.0, 0.0);
-        for (var i = 0u; i < press.count.x; i = i + 1u) {
-            let p = press.at[i];
-            let off = world.xz - p.xy;
-            let far = length(off) / max(p.z, 0.001);
-            let here = p.w * (1.0 - smoothstep(0.6, 1.0, far));
-            if (here > hard) {
-                hard = here;
+        let ragged = 1.0 + 0.7 * (hash12(floor(centre * 7.0)) - 0.5);
+        for (var i = 0u; i < paint.press.count.x; i = i + 1u) {
+            let p = paint.press.at[i];
+            let off = centre - p.xy;
+            let far = length(off) * ragged / max(p.z, 0.001);
+            let here = p.w * (1.0 - smoothstep(0.55, 1.0, far));
+            if (here > pressed) {
+                pressed = here;
                 out_of = off / max(length(off), 0.001);
             }
         }
-        let lay = w * h * hard;
-        world.x = world.x + out_of.x * lay * 0.7;
-        world.z = world.z + out_of.y * lay * 0.7;
-        world.y = world.y - lay * 0.88;
+        let lay = w * h * pressed;
+        world.x = world.x + out_of.x * lay * 0.85;
+        world.z = world.z + out_of.y * lay * 0.85;
+        world.y = world.y - lay * 0.78;
     }
 #endif
     // A blade grown to nothing is sunk a hand under the ground, where the
@@ -243,7 +259,9 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     out.color = vertex.color;
 #else
     // The alpha was the tuft's number; the colour is opaque, as it was.
-    out.color = vec4<f32>(vertex.color.rgb, 1.0);
+    // Laid grass is dead and pale.
+    let laid = mix(vertex.color.rgb, vec3<f32>(0.19, 0.19, 0.060), 0.65 * pressed);
+    out.color = vec4<f32>(laid, 1.0);
 #endif
 #endif
 #ifdef VERTEX_OUTPUT_INSTANCE_INDEX

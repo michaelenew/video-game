@@ -15,7 +15,7 @@ pub const RIM: [f32; 3] = [0.15, 0.062, 0.052];
 /// The light on a fresh patch.
 pub const GLINT: [f32; 3] = [0.74, 0.40, 0.38];
 /// Mud turned up, and the furrow's wet bottom.
-pub const SPOIL: [f32; 3] = [0.60, 0.47, 0.32];
+pub const SPOIL: [f32; 3] = [0.70, 0.56, 0.39];
 pub const TROUGH: [f32; 3] = [0.14, 0.095, 0.075];
 /// Grass broken and laid over: paler than the grass standing.
 pub const STRAW: [f32; 3] = [0.70, 0.63, 0.38];
@@ -23,8 +23,6 @@ pub const STRAW: [f32; 3] = [0.70, 0.63, 0.38];
 pub const GREEN: [f32; 3] = [0.24, 0.40, 0.24];
 /// Blood spreading thin in water.
 pub const WISP: [f32; 3] = [0.34, 0.13, 0.15];
-/// The trodden mat in grass: dead olive, no brighter than the blades.
-pub const MAT: [f32; 3] = [0.34, 0.38, 0.22];
 /// What a mark about to be dropped has nearly gone back to.
 pub const MUD: [f32; 3] = [0.36, 0.28, 0.21];
 
@@ -42,7 +40,6 @@ mod tests {
             RIM,
             GREEN,
             WISP,
-            MAT,
             GLINT,
             SPOIL,
             TROUGH,

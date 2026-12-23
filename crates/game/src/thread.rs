@@ -172,7 +172,6 @@ fn colour(tone: Tone, age: Age) -> [f32; 4] {
         Tone::Straw => c::STRAW,
         Tone::Green => c::GREEN,
         Tone::Wisp => c::WISP,
-        Tone::Mat => c::MAT,
     };
     // Going back into the ground.
     let gone = match age {

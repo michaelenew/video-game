@@ -161,7 +161,7 @@ pub struct Paint {
     pub glow_map: Handle<Image>,
     /// **Where the grass is pressed down** (`crate::thread`), read by the
     /// ground cover's vertex stage alone (`cover.wgsl`).
-    #[uniform(9)]
+    #[uniform(0)]
     pub press: Press,
     /// Which [`Paint::shade`] this was last told (`still::Maps`).
     pub stamp: u32,
