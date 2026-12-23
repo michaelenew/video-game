@@ -288,6 +288,80 @@ fn a_dodge_in_the_water_lies_flat_and_turns_to_its_travel() {
     assert_eq!(view::interp::dive_yaw(Action::Free, [5.0, 0.0]), 0.0);
 }
 
+#[test]
+fn a_dodge_backward_shoves_off_facing_where_it_faced() {
+    use sim::state::Action;
+    use view::skeleton::Joint;
+    let dodge = Action::Dodge { left: 8 };
+    let back_left = std::f32::consts::FRAC_1_SQRT_2 * 5.0;
+    for travel in [
+        [0.0, -5.0],
+        [back_left, -back_left],
+        [-back_left, -back_left],
+    ] {
+        assert!(view::interp::swims_backward(travel), "{travel:?}");
+        assert_eq!(view::interp::dive_yaw(dodge, travel), 0.0, "{travel:?}");
+    }
+    // Sideways, give or take the fixed point's last bit, is not backward.
+    for travel in [
+        [5.0, 0.0],
+        [-5.0, -0.01],
+        [back_left, back_left],
+        [0.0, 5.0],
+    ] {
+        assert!(!view::interp::swims_backward(travel), "{travel:?}");
+    }
+    for class in sim::class::ALL_CLASSES {
+        let mut input = in_state(class, dodge, true);
+        input.travel = [0.0, -5.0];
+        let skin = skin(input);
+        let at = |j: Joint| skin.origin[j.index()];
+        let (hip, head, hand) = (at(Joint::Root), at(Joint::Head), at(Joint::HandR));
+        assert!(head[2] < hip[2], "{class:?}: leaning back");
+        assert!(head[1] > hip[1], "{class:?}: head up");
+        for foot in [Joint::FootL, Joint::FootR] {
+            assert!(at(foot)[2] > hip[2] + 0.2, "{class:?}: legs in front");
+        }
+        assert!(hand[2] > head[2], "{class:?}: arms ahead");
+        assert!(
+            pose_for(input)
+                .violations(view::pose::reference())
+                .is_empty()
+        );
+    }
+}
+
+/// In the game, not from a made-up travel: a swimmer's dodge keeps one shape
+/// from its first frame to its last, whichever way the keys ask.
+#[test]
+fn a_swimmers_dodge_is_one_shape_all_the_way_through() {
+    use sim::state::Action;
+    let settled = afloat(Class::Champion);
+    for (keys, back) in [
+        (Input::S, true),
+        (Input::S | Input::A, true),
+        (Input::S | Input::D, true),
+        (Input::A, false),
+        (Input::D, false),
+        (Input::W, false),
+    ] {
+        let mut w = settled.clone();
+        let mut frames = 0;
+        for i in 0..60 {
+            let bits = if i < 2 { keys | Input::SHIFT } else { 0 };
+            w.advance([Input::new(bits).looking(0, 0), Input::new(0)]);
+            let view = view::interpolate(&w, &w, 1.0);
+            let v = &view.players[0];
+            if matches!(v.action, Action::Dodge { .. }) {
+                frames += 1;
+                let got = view::interp::swims_backward(v.travel);
+                assert_eq!(got, back, "keys {keys} frame {frames}: {:?}", v.travel);
+            }
+        }
+        assert!(frames > 8, "keys {keys}: {frames}");
+    }
+}
+
 /// No state steps in one frame on the way into or out of the water.
 #[test]
 fn nothing_pops_into_an_attack_out_of_it_or_when_a_blow_lifts_the_body() {

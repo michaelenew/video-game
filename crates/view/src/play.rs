@@ -1141,12 +1141,16 @@ const KICK_FRAMES: u16 = 10;
 
 /// **A dodge in the water**: a burst along the surface, the body flat and
 /// streamlined, arms out ahead, kicking hard. Turned to the way it goes by the
-/// whole-body yaw (`interp`), so this is only ever drawn head first.
+/// whole-body yaw (`interp`), so it is only ever drawn head first. Backward,
+/// which is not turned to, it is [`swim_shove`].
 fn swim_dodge(input: PoseInput, left: u16) -> Pose {
     let float = sim::tuning::water_float().to_f32_for_render();
     let hip = crate::pose::reference().bone(Joint::Root).offset[1];
     let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
     let kick = ((left % KICK_FRAMES) as f32 / KICK_FRAMES as f32 * std::f32::consts::TAU).sin();
+    if crate::interp::swims_backward(input.travel) {
+        return swim_shove((float - 0.22) / scale - hip, kick);
+    }
     // The hips and the spine share the lie: neither bends far enough alone.
     Pose::rest()
         .hips(0.0, (float - 0.05) / scale - hip, 0.0)
@@ -1163,6 +1167,28 @@ fn swim_dodge(input: PoseInput, left: u16) -> Pose {
         .knee_l(8.0 + 24.0 * (1.0 - kick))
         .knee_r(8.0 + 24.0 * (1.0 + kick))
         .ankles(40.0, 0.0, 0.0)
+        .clamped(crate::pose::reference())
+}
+
+/// **The dodge backward**: a shove off, facing where it faced. The body leans
+/// back on the water, the legs come up and kick out in front, the arms stay
+/// reaching ahead, a little apart so they show past the trunk from behind, and
+/// the chin tucks to keep the eyes forward.
+fn swim_shove(hips: f32, kick: f32) -> Pose {
+    Pose::rest()
+        .hips(0.0, hips, 0.0)
+        .root(-34.0, 0.0, 0.0)
+        .spine(-6.0, 0.0, 0.0)
+        .neck(12.0, 0.0, 0.0)
+        .head(20.0, 0.0, 0.0)
+        .shoulder_l(62.0, 22.0, 0.0)
+        .shoulder_r(62.0, 22.0, 0.0)
+        .elbows(14.0)
+        .hip_l(44.0 + 20.0 * kick, 5.0, 0.0)
+        .hip_r(44.0 - 20.0 * kick, 5.0, 0.0)
+        .knee_l(10.0 + 22.0 * (1.0 - kick))
+        .knee_r(10.0 + 22.0 * (1.0 + kick))
+        .ankles(35.0, 0.0, 0.0)
         .clamped(crate::pose::reference())
 }
 

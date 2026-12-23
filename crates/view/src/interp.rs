@@ -392,16 +392,29 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
     }
 }
 
+/// Is a swimmer's travel mostly **backward**? Past 112.5 degrees off the
+/// facing, which is midway between the keys' two nearest headings (a side at
+/// 90, a back diagonal at 135), so no direction a player can ask for sits on
+/// the line. A dodge locks the facing and sets the velocity once, so the answer
+/// holds for the whole of it. `travel`'s second half is forward.
+pub fn swims_backward(travel: [f32; 2]) -> bool {
+    let [strafe, forward] = travel;
+    forward < -0.2 && -forward > strafe.abs() * (std::f32::consts::FRAC_PI_8).tan()
+}
+
 /// How far a dodging swimmer is turned to face its travel: a burst along the
-/// surface goes head first whichever way it goes. Turned in over the first
-/// frames and back over the last, off the dodge's own count. `travel`'s strafe
-/// is positive to the body's left, which is `+X` as drawn (`dodge::way`).
+/// surface goes head first forward or to a side. **Backward it does not turn**
+/// ([`swims_backward`]): half round and back again in a third of a second read
+/// as tumbling, so it keeps facing and is drawn shoving off (`play`). Turned in
+/// over the first frames and back over the last, off the dodge's own count.
+/// `travel`'s strafe is positive to the body's left, which is `+X` as drawn
+/// (`dodge::way`).
 pub fn dive_yaw(action: Action, travel: [f32; 2]) -> f32 {
     let Action::Dodge { left } = action else {
         return 0.0;
     };
     let [strafe, forward] = travel;
-    if strafe.abs() + forward.abs() < 0.2 {
+    if strafe.abs() + forward.abs() < 0.2 || swims_backward(travel) {
         return 0.0;
     }
     let done = crate::dodge::length().saturating_sub(left) as f32;
