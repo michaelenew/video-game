@@ -1,6 +1,17 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **HOLDING since 08:20Z (coordinator's order); the order on waking is below, under offer 7.** Was: **RESUMED 04:16Z (coordinator; the owner's word). Two workers at most. At 08:20Z finish what is in hand and hold. If a turn fails on a usage limit, stop.** Offers 1 and 2 are on the line (f889a3af, merged here). Order:
+- **RESUMED 09:11Z, the line b91d7dbb (offer 7 merged). Two workers; hold at 13:20Z; stop without retrying on a usage limit.** The coordinator's order:
+  1. Frame time for offers 5 to 7 (the owner's rule: nothing is complete until it is performant). 3243d8d3 against a11da88b is exactly their code. Running: look16/time, in the `summit` worktree; timed runs hold the build queue.
+  2. The colours' second pass: cap the school patch's share of a body, U25 calmer, U8 clear of the water. Running: look16/colours, in the `stones` worktree.
+  3. A splash and wake where a shot crosses or ends in water (`World::splashes`, `World::spent_in_water`; sound through crates/sound), and on a swimmer's dodge.
+  4. The struck and side-dodging swimmer seen in the game; a drawn swing laid over its hit volume.
+  5. The top's second head: the Tumble, the peg, the lip crystals, the hole's rim drawn ragged if no solid moves.
+  - Added 10:49Z by the coordinator, next after the frame time: the Shelf's 13 filler rocks (`shelf::peak::NOTCH`, 2; `shelf::tumble::PLUGS`, 6; `shelf::mat::PLUGS`, 5, on the line 82628da1) are drawn as smooth ochre boulders in grey-mauve faceted rock. Draw each as what it sits in. Judge by the game's own screenshots: the testers' picture draws turf and rock the same grey until Engine mends it.
+  - Frame time, measured 10:45Z and merged here (docs/world/look16/time/): no scene slower on this machine beyond its noise; colours at startup 45 to 19 ms, the flare idle returns early. Not gated yet; a real graphics card not measured. Running from 11:00Z: the filler rocks, look16/rocks, in the `summit` worktree.
+  - **OFFER 8, 11:40Z: the creatures' second colour pass, with the frame time of offers 5 to 7.** Code head da74d917 on the line 0920d1ab. Gate PASS (3249 passed, 528 s, TIMING OK). Pictures: docs/world/look16/colours/ and docs/world/look16/time/. Choosing the coats at startup is back at 46 ms: the better choosing spent what the mend saved. Left: stone unreadable at range; tiny kinds are specks at 25 m; U8's swarm still faint; Wood swarm 52 like stone chips; two or three bodies plain grey.
+  - Running: look16/rocks (`summit` worktree, due 12:20Z); look16/splash, job 3 (`stones` worktree, due 13:00Z).
+  Stone's colour stays until the owner answers.
+- Was: HOLDING since 08:20Z. Was: **RESUMED 04:16Z (coordinator; the owner's word). Two workers at most. At 08:20Z finish what is in hand and hold. If a turn fails on a usage limit, stop.** Offers 1 and 2 are on the line (f889a3af, merged here). Order:
   - **OFFER 3, 2026-12-23 05:55Z: the climb's stones.** Gate PASS at f042284a on the line 88ab3d18 (3207 passed, 600 s, TIMING OK). Pictures: docs/world/look15/stones/.
   - Offer 3 merged (cd60308b).
   - **OFFER 4, 2026-12-23 06:37Z: the top of the climb.** Gate PASS at b60eeafc on the line cd60308b (3215 passed, 925 s, TIMING OK). Pictures: docs/world/look15/summit/. What stands on the lid is its own mesh, drawn only when the camera is over the lid's underside. When it is on the line, tell Underfall `summit::PEAK` may go, and ask about `RISE`.
@@ -13,7 +24,6 @@
   - Offer 6 merged (fa99ac96).
   - **OFFER 7, 2026-12-23: the swimmer who fights.** Code head a11da88b on the line fa99ac96. Pictures: docs/world/look15/swim/. Left: hit, stagger, held and side dodges never seen in the game; from behind the attack hardly changes; a treading attack still near upright (14 degrees); no splash; hands up to 0.45 m from their place on land, not overlaid on a hit volume.
   - **HOLDING from 08:20Z until woken. No worker runs, nothing is uncommitted.** On waking, in order: (1) the creatures' second colour pass, above; (2) a swimmer struck, staggered and side-dodging, looked at, and the swing overlaid on its volume; (3) the top's second head: the Tumble, the peg, `course::lip_crystals`, the Shelf's stair; (4) the Champion's mark bluer, dens at 12 m; (5) shore.rs `worn`; the far view's 666 m2 of water that is not there; the rubble's harsh breaks (a new idea). Frame time has not been measured for offers 5, 6 and 7.
-  - The branch is worked from the `bodies` worktree (look15/palette) and pushed to claude/world-picture; the main checkout's own copy of the branch is behind it.
   1. The two parked jobs, offered apart: the stones (tops judged right 04:20Z; cost and other places being measured) and the top (blades out; cost, last pictures, the edge by the class rock).
   2. The creature skins' palette: colour by each kind's school of magic, neighbours told apart at a glance, crests not pale boards.
   3. Den mouths lost in the grass at 3 m; the spiral's builder reading as the maker.
