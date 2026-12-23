@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1013] = [
+pub const SCALARS: [i32; 1015] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1021,6 +1021,8 @@ pub const SCALARS: [i32; 1013] = [
               30, // shadow_reaver.sentence,_the_echo_is_seen_for = 30
                2, // shadow_reaver.sentence,_marks_the_echo_lays = 2
               15, // shadow_reaver.sentence,_the_echo_is_at_most_this_share_of_his_full_bar_(%) = 15
+           65536, // ledge.hanging,_held_out_from_the_rim_by_the_rock_under_it_at_most_(m) = 1
+           52429, // ledge.caught_from_under_an_overhanging_rim,_the_body's_middle_at_most_this_far_in_(m) = 0.8
 ];
 
 #[rustfmt::skip]

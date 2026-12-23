@@ -1707,6 +1707,10 @@ scalars! {
     // **A Sentence is not a kill button** (2026-12-16, `R11`): the echo may
     // be no more than this much of what a full bar is.
     SentenceEchoCap,      "Shadow Reaver", "Sentence, the echo is at most this share of his full bar (%)", Percent, 0, 100;
+    // **An edge is a hold because it is an edge** (`Terrain::ledge_near`,
+    // 2026-12-23). Appended, as every knob above is.
+    LedgeLean,            "Ledge",    "Hanging, held out from the rim by the rock under it at most (m)", Fixed, 0, fx(2,1);
+    LedgeUnder,           "Ledge",    "Caught from under an overhanging rim, the body's middle at most this far in (m)", Fixed, 0, fx(2,1);
 }
 
 // ---------------------------------------------------------------------------
