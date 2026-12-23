@@ -179,6 +179,7 @@ mod tests {
             loud: false,
             flat: false,
             down: false,
+            over: 0.0,
         };
         let wind = Cue { wind: 1.0, ..calm };
         let base = Pose::rest(b::COUNT);
