@@ -10,9 +10,9 @@
 //! colours worked out once from the body at rest -- the coat of its hide,
 //! darker above and pale below, its weapons in bone -- and the head carries
 //! two eyes. Dead, the same skin is darkened. The meshes are painted a few a
-//! frame from the first frame a place keeps its creatures ([`paint_some`]),
-//! the awake ones first; a kind not yet painted is the plain box in its
-//! flank's colour.
+//! frame ([`paint_some`]): the awake kinds, and the sleeping ones only from a
+//! thread that has built them ([`painting_order`]); a kind not yet painted is
+//! the plain box in its flank's colour.
 //!
 //! A fixed pool of boxes is spawned at startup (four creatures of at most
 //! `MAX_PARTS` parts) and moved; nothing is spawned in a fight.
@@ -74,6 +74,8 @@ struct KindSkin {
     height: f32,
     floor: f32,
     coat: Coat,
+    /// How big a swarm's member is.
+    member_size: Vec3,
     /// The boxes painted so far, in the order of the parts.
     parts: Vec<Handle<Mesh>>,
     /// Painted last.
@@ -268,6 +270,10 @@ impl KindSkin {
             height: (hi.y - lo.y).max(0.1),
             floor: lo.y,
             coat: Coat::of(g),
+            member_size: {
+                let h = world::member_half(kind);
+                Vec3::new(f(h.x), f(h.z), f(h.y)) * 2.0
+            },
             parts: Vec::with_capacity(rest.len()),
             member: None,
             hide: Hide::ALL
@@ -294,8 +300,7 @@ impl KindSkin {
             }
             None if self.member.is_none() => {
                 // A swarm's member is one small body of the kind's own coat.
-                let h = world::member_half(kind);
-                let size = Vec3::new(f(h.x), f(h.z), f(h.y)) * 2.0;
+                let size = self.member_size;
                 let middle = Vec3::new(0.0, self.floor + size.y * 0.5, 0.0);
                 (Part::Body, middle, Quat::IDENTITY, size)
             }
@@ -335,6 +340,19 @@ impl KindSkin {
         }
         at.len()
     }
+}
+
+/// **What a frame's painting may take, in order**: the awake kinds, and then
+/// the place's sleeping ones only on a thread that has already built them.
+/// The simulation keeps each kind's body per thread, this system moves between
+/// threads, and beginning a kind a thread has not built costs that build
+/// (about 10 ms). An awake kind's is paid by drawing it anyway.
+fn painting_order(
+    awake: impl Iterator<Item = usize>,
+    place: std::ops::Range<usize>,
+    warm: bool,
+) -> impl Iterator<Item = usize> {
+    awake.chain(place.filter(move |_| warm))
 }
 
 /// **A frame's painting**: the first kind in `order` not yet painted is begun
@@ -533,11 +551,24 @@ pub fn place(
         return;
     }
     // This place's skins, a little of them each frame, the awake kinds first.
-    let awake = w.bred.live.iter().filter(|l| l.here());
-    let order = awake
-        .map(|l| (l.kind as usize).min(ALL - 1))
-        .chain(world::kinds_of(w.arena));
-    paint_some(&mut coats.skins, order, &mut meshes);
+    let awake = w
+        .bred
+        .live
+        .iter()
+        .filter(|l| l.here())
+        .map(|l| (l.kind as usize).min(ALL - 1));
+    let kinds = world::kinds_of(w.arena);
+    // The Underfall's kinds are the table's first rows, the Wood's after them.
+    let warm = if kinds.start == 0 {
+        world::is_warm()
+    } else {
+        world::is_wood_warm()
+    };
+    paint_some(
+        &mut coats.skins,
+        painting_order(awake, kinds, warm),
+        &mut meshes,
+    );
     let origin = w.map_origin();
     // What each slot's stone indicator is doing: swelling and warming
     // through a stone windup, resting in grey otherwise.
@@ -716,6 +747,25 @@ mod tests {
             assert_eq!(s.parts.len(), s.rest.len());
             assert!(s.member.is_some());
         }
+    }
+
+    #[test]
+    fn a_thread_that_has_built_nothing_begins_no_sleeping_kind() {
+        // A test's own thread: nothing is built on it.
+        std::thread::spawn(|| {
+            assert!(!world::is_warm());
+            let mut meshes = Assets::<Mesh>::default();
+            let mut skins: Vec<Option<KindSkin>> = (0..ALL).map(|_| None).collect();
+            let order = || painting_order([7].into_iter(), 0..world::KINDS, world::is_warm());
+            while paint_some(&mut skins, order(), &mut meshes).is_some() {}
+            let begun: Vec<usize> = (0..ALL).filter(|&k| skins[k].is_some()).collect();
+            assert_eq!(begun, [7]);
+            // Warm, the sleeping ones follow.
+            world::warm();
+            assert_eq!(order().count(), 1 + world::KINDS);
+        })
+        .join()
+        .unwrap();
     }
 
     /// What painting the Underfall costs, frame by frame:
