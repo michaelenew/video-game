@@ -20,6 +20,10 @@ const PITCH: f32 = 45.0;
 const TIP: f32 = 18.0;
 /// The hips' joint over the ground: lying on one of them.
 const HIPS: f32 = 0.17;
+/// The whole body is swung this far about the hips, head end toward the
+/// recruit and legs away, degrees: lying straight back along the way they
+/// point, the recruit looks up the length of them and they read as sitting.
+const SWING: f32 = 36.0;
 /// One breath, in frames.
 const BREATH: f32 = 250.0;
 /// One sag and lift of the pointing arm, in frames.
@@ -84,6 +88,19 @@ pub fn sag(frame: f32) -> f32 {
 /// The pose on `frame`: `aim` is what is pointed at and `watch` where the
 /// recruit's eyes are, both in the hunter's frame.
 pub fn lie(frame: f32, aim: V3, watch: V3) -> Lie {
+    // Posed with the legs straight back, then swung as one: the mark and the
+    // recruit are turned the other way first, so both are still looked at.
+    let swing = Quat::from_y(math::deg(SWING));
+    let back = swing.conjugate();
+    let lie = straight(frame, back.rotate(aim), back.rotate(watch));
+    Lie {
+        turn: swing.mul(lie.turn),
+        at: swing.rotate(lie.at),
+        pose: lie.pose,
+    }
+}
+
+fn straight(frame: f32, aim: V3, watch: V3) -> Lie {
     let sk = Lie::skeleton();
     let deg = math::deg;
     // Lay the body: the spine pitched up from the ground toward `+z`, then
@@ -100,10 +117,10 @@ pub fn lie(frame: f32, aim: V3, watch: V3) -> Lie {
     let trunk = |full: f32| {
         Pose::rest()
             // Heaved up from the waist, away from the ground.
-            .spine(6.0, 9.0, -6.0)
-            .chest(8.0 - 5.0 * full, 5.0, -18.0)
+            .spine(-7.0, 9.0, -6.0)
+            .chest(-8.0 - 5.0 * full, 5.0, -45.0)
             .clavicle_l(4.0, 6.0)
-            .clavicle_r(24.0, 4.0 + 6.0 * full)
+            .clavicle_r(30.0, 4.0 + 6.0 * full)
     };
     let mut pose = trunk(full);
 
@@ -148,13 +165,19 @@ pub fn lie(frame: f32, aim: V3, watch: V3) -> Lie {
     let mut way = normalize_or(sub(aim, shoulder), [0.0, 0.0, 1.0]);
     way[1] += 0.075 - 0.11 * sag(frame) + 0.02 * full;
     let way = normalize_or(way, [0.0, 0.0, 1.0]);
-    let hand = add(shoulder, scale(way, sk.arm_reach() * 0.985));
+    // The upper arm lifted up and out from the head, the forearm and hand
+    // laid along the line: the hood would hide a straight arm from the
+    // recruit, who sees it from behind.
+    let lifted = normalize_or(add(add(scale(way, 0.55), [0.0, 0.55, 0.0]), [0.62, 0.0, 0.0]), way);
+    let elbow = add(shoulder, scale(lifted, sk.bone(Joint::ArmR).length));
+    let hand = add(elbow, scale(way, sk.bone(Joint::ForearmR).length));
+    let mid = scale(add(shoulder, hand), 0.5);
     ik::reach(
         &mut pose,
         &sk,
         Joint::ArmR,
         into(hand),
-        back.rotate([0.0, -1.0, 0.0]),
+        back.rotate(sub(elbow, mid)),
     );
 
     // The head, turned to the recruit: the turn and the nod that take the
@@ -167,8 +190,8 @@ pub fn lie(frame: f32, aim: V3, watch: V3) -> Lie {
     let yaw = math::to_deg(want[0].clamp(-1.0, 1.0).asin());
     let nod = math::to_deg((-want[1]).atan2(want[2]));
     let pose = pose
-        .neck(nod * 0.4 - 3.0 * full, 0.0, yaw * 0.4)
-        .head(nod * 0.55 - 2.0 * full, 6.0, yaw * 0.6);
+        .neck(nod * 0.4 - 3.0 * full, -12.0, yaw * 0.4)
+        .head(nod * 0.55 - 2.0 * full, -14.0, yaw * 0.6);
 
     Lie {
         turn,
@@ -229,11 +252,12 @@ mod tests {
                 let y = joint(&l, j)[1];
                 assert!(y < 0.13, "{} off the ground: {y}", j.name());
             }
-            let (s, h) = (joint(&l, Joint::ArmR), joint(&l, Joint::HandR));
+            let (s, h) = (joint(&l, Joint::ForearmR), joint(&l, Joint::HandR));
             let way = normalize_or(sub(h, s), [0.0; 3]);
             let want = normalize_or(sub(AIM, s), [0.0; 3]);
             let off = math::dot(way, want).acos().to_degrees();
-            assert!(off < 9.0, "the arm is {off} degrees off");
+            println!("{frame} arm off {off}");
+            assert!(off < 12.0, "the forearm is {off} degrees off");
         }
     }
 

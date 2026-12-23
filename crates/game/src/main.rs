@@ -57,6 +57,7 @@ mod hill;
 mod horns;
 mod hub;
 mod hud;
+mod hunter;
 mod impact;
 mod ink;
 mod inspect;
@@ -591,6 +592,10 @@ fn main() {
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        // The dying hunter on the Underfall's wake ledge.
+        .init_resource::<hunter::Hunter>()
+        .add_systems(Update, (hunter::spawn, hunter::pose).chain())
+        .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(

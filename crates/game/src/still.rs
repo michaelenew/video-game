@@ -87,7 +87,7 @@ fn map(which: usize) -> Handle<Image> {
 const SHADE_SHADER: Handle<Shader> = weak_handle!("c5a83e17-2d6f-4b9a-8e14-6f3c9b2d7a05");
 const SKIN_SHADER: Handle<Shader> = weak_handle!("e2f7b4a9-6c1d-4e38-9a52-8d4f1c7e3b60");
 
-pub use shade::{Detail, Shade};
+pub use shade::{Detail, Dye, Shade};
 
 /// The uniform on its own, because `ShaderType`'s derive writes a layout
 /// check per field beside it that nothing calls.
@@ -127,6 +127,20 @@ mod shade {
         pub on: Vec4,
     }
 
+    /// **A re-dyed cloth** (the dying hunter, `hunter`): where `light.w` is
+    /// not nought, a texel's colour is replaced by one between `dark` and
+    /// `light` (both linear) by how bright it was, `dark.w` being the
+    /// brightness dyed fully `light`; and `stain` (linear) is laid where the
+    /// mesh's vertex alpha is below one.
+    #[derive(ShaderType, Reflect, Clone, Copy, Debug, Default, PartialEq)]
+    pub struct Dye {
+        pub light: Vec4,
+        pub dark: Vec4,
+        pub stain: Vec4,
+        /// What a brown texel (her leather) is dyed toward instead.
+        pub leather: Vec4,
+    }
+
     impl Shade {
         /// No map: everything reads as lit by it.
         pub const NONE: Shade = Shade {
@@ -155,6 +169,8 @@ pub struct Shaded {
     pub map_b: Handle<Image>,
     #[uniform(103)]
     pub detail: Detail,
+    #[uniform(104)]
+    pub dye: Dye,
 }
 
 impl Default for Shaded {
@@ -164,6 +180,7 @@ impl Default for Shaded {
             map_a: MAP_A,
             map_b: MAP_B,
             detail: Detail::default(),
+            dye: Dye::default(),
         }
     }
 }
