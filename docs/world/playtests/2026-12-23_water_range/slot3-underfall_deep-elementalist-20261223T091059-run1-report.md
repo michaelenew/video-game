@@ -4,11 +4,9 @@
 - **Resumes**: 0
 - **Minimum**: MET (played 12:20 of at least 10:00)
 - Log: `/tmp/blind-logs/slot3-20261223T091059-run1.log`
-- Transcript: `/root/.claude/projects/-home-user-video-game/ce3268ba-20f4-50e3-bb02-4094ff88167b/subagents/agent-a3d5d43efccf370dc.jsonl`
 
 ### slot 3: underfall_deep-elementalist
 - **Sight mode**: both
-- **Tester model**: claude-sonnet-5-6
 - **Played**: 44422 frames = 740 s of game time (12:20), 130 commands; began 09:10:59, ended 09:20:12 (log time).
 - **Started**: `start underfall_deep elementalist`
 - **First looked**: f25 `look round`; f25 `look 90 40`; f285 `look 90 0; step 20; raw w 120`; f501 `look 90 -40; step 30`
@@ -43,7 +41,7 @@ start underfall_deep elementalist
 ---
 
 notes:
-  agentType=blind-playtester-3 model=claude-sonnet-5-6
+  agentType=blind-playtester-3
   starting toolNames=['mcp__play3__command', 'SubagentHandback']
   the harness copied in its empty note about the lead's session (harmless)
   attachments recorded: credential_org x1, date x1, environment x1, mcp_instructions_delta x1, model x1, prompt_snapshot x2, queued_command x1, remote_session_change x1, session_context x1

@@ -4,11 +4,9 @@
 - **Resumes**: 0
 - **Minimum**: MET (played 11:17 of at least 10:00)
 - Log: `/tmp/blind-logs/slot2-20261223T091059-run1.log`
-- Transcript: `/root/.claude/projects/-home-user-video-game/ce3268ba-20f4-50e3-bb02-4094ff88167b/subagents/agent-aecd4c4ac804f8da4.jsonl`
 
 ### slot 2: underfall_deep-dualmage
 - **Sight mode**: both
-- **Tester model**: claude-sonnet-5-6
 - **Played**: 40634 frames = 677 s of game time (11:17), 116 commands; began 09:10:59, ended 09:19:08 (log time).
 - **Started**: `start underfall_deep dualmage`
 - **First looked**: f25 `look round`; f325 `watch 5s`; f325 `look 90 30`; f405 `look 90 0; step 20; look 270 10; step 30`
@@ -44,7 +42,7 @@ start underfall_deep dualmage
 ---
 
 notes:
-  agentType=blind-playtester-2 model=claude-sonnet-5-6
+  agentType=blind-playtester-2
   starting toolNames=['mcp__play2__command', 'SubagentHandback']
   the harness copied in its empty note about the lead's session (harmless)
   attachments recorded: credential_org x1, date x1, environment x1, mcp_instructions_delta x1, model x1, prompt_snapshot x2, queued_command x1, remote_session_change x1, session_context x1
