@@ -48,6 +48,10 @@ releases the slots a small round did not use; a death on any Underfall start, th
 next slot: the eye picture draws turf and rock the same grey, so no walk can judge a cue of bare rock on grass (first);
 the state line says `sword active` with bare hands; `get away` said `cannot` twice on open flat ground, the brackenmaw within 5 m
 (their run 3, f8680, f8872); a hanging walker is not told what gets them up (they check the ground first).
+Ruled for Underfall (12:44): `go` said `arrived` from a ledge 7.5 m over the course's foot; the tool's fault, mended (2a42d141); play
+tests 186/186 on their tree b1fbe025, 185/185 here; no full gate.
+Ruled for Underfall (16:24): `unseen` on coming out of the lake is a fair answer; two tests in water_stuck.rs now look round, once,
+as a tester would. Pass with and without their sunk stone trimmed; the boulder test still fails on the bot of 10a19864.
 Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
 is read as a thing in pictures.
 

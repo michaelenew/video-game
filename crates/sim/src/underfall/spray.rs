@@ -66,6 +66,8 @@ pub const FLOOR: i32 = -300;
 pub const HILL_FLOOR: i32 = 100;
 /// How far down a pillar goes, so it never hangs over a sloping bank.
 const FOOT: i32 = -1000;
+/// How far east the field stone under the line's sixth reaches.
+const SLIP_CLEAR_X: i32 = -3800;
 
 /// The den's face, `z`, and where its back is.
 pub const FACE_Z: i32 = 37600;
@@ -1157,9 +1159,17 @@ pub fn stones() -> Vec<Solid> {
             let dp = STONE_SIZE.0 + (mix(s, 5) % STONE_SIZE.1 as u32) as i32;
             let top = (FLOOR + STONE_LOW + near * STONE_RISE / REACH + jitter(s, 6, 30))
                 .min(FLOOR + STONE_MAX);
+            let mut east = cx + w / 2;
+            // The field stone under the line's sixth, 1.2 m under the
+            // surface, took the slips off the fifth that the deep water
+            // forgives: its east side is trimmed back to where a swimmer
+            // still climbs onto it from the wall's side (`water_exits` a2).
+            if (-4000..=-3500).contains(&cx) && (57200..=57700).contains(&cz) {
+                east = east.min(SLIP_CLEAR_X);
+            }
             let b = Solid::cm(
                 [cx - w / 2, FOOT, cz - dp / 2],
-                [cx + w / 2, top, cz + dp / 2],
+                [east, top, cz + dp / 2],
                 Material::Rock,
             );
             if !clear_of(&b, &route) {

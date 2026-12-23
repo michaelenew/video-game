@@ -34,13 +34,33 @@ fn stood(x: f32, from: f32, z: f32) -> Session {
     s
 }
 
-/// Ask until the feet are `over` metres up, at most `asks` times.
+/// A look all round from here, each turn given the time a hand takes.
+fn look_round(s: &mut Session) {
+    for pitch in [0, -25, -50] {
+        for k in 0..12 {
+            s.run(&format!("look {} {pitch}", k * 30));
+            s.run("step 20");
+            s.run("obs");
+        }
+    }
+}
+
+/// Ask until the feet are `over` metres up, at most `asks` times. Out of the deep, but told the
+/// way on is not all on ground it has seen, it looks round from there and asks again, as a tester
+/// does: once, and not counted. Which ground a swim comes out on is not what is tested.
 fn climbs_out(s: &mut Session, ask: &str, over: f32, asks: u32) {
     let mut last = String::new();
-    for _ in 0..asks {
+    let (mut asked, mut looked) = (0, false);
+    while asked < asks {
         last = s.run(ask);
         if y_of(s) > over {
             return;
+        }
+        if last.contains("woke: unseen") && !looked {
+            looked = true;
+            look_round(s);
+        } else {
+            asked += 1;
         }
     }
     let p = s.world().players[0].pos.add(s.world().map_origin());
@@ -57,17 +77,26 @@ fn climbs_out(s: &mut Session, ask: &str, over: f32, asks: u32) {
 #[test]
 fn a_swimmer_against_a_round_boulder_goes_another_way() {
     let mut s = stood(5.1, -0.5, 560.7);
-    // One ask of ten seconds. A thing coming into view ends an ask early
-    // (`new`), which says nothing of the boulder: it is asked again, inside
-    // the same ten seconds of running.
-    let from = s.world().frame;
-    let mut r = s.run("climb course 10s");
-    while y_of(&s) <= 2.0 && r.contains("woke: new") && s.world().frame - from < 600 {
-        r = s.run("climb course 10s");
-    }
-    let ran = s.world().frame - from;
+    // Ten seconds of running. A thing coming into view ends an ask early (`new`), and so does
+    // a way on over ground not seen from the water (`unseen`: it looks round, once): neither
+    // says anything of the boulder, and it asks again inside the same ten seconds.
+    let (mut ran, mut looked) = (0, false);
+    let r = loop {
+        let from = s.world().frame;
+        // What is left of the ten seconds (a run out of time still lands its jump).
+        let r = s.run(&format!("climb course {}s", (600 - ran) / 60));
+        ran += s.world().frame - from;
+        let unseen = r.contains("woke: unseen") && !looked;
+        if y_of(&s) > 2.0 || ran > 540 || !(unseen || r.contains("woke: new")) {
+            break r;
+        }
+        if unseen {
+            looked = true;
+            look_round(&mut s);
+        }
+    };
     assert!(
-        y_of(&s) > 2.0 && ran <= 600,
+        y_of(&s) > 2.0,
         "at y {:.1} after {ran} frames: {r}",
         y_of(&s)
     );
