@@ -156,3 +156,15 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - Gate PASS in 445 s (3290 passed). Builds (7 min 24 s, no outside library built for the page beforehand), loads with no error, draws. Fixed: the page was silent. Found, not fixed: the page has no sun (`docs/design/web.md`, "Found by loading it").
 - `room-smoke.mjs` fails here: each page freezes about 32 s while the software graphics prepare, and a meeting gives up after 30 s. `menu-smoke.mjs`, which joins two pages already running, passes; so does `diag-smoke.mjs`.
 - Not verified on the page: the creatures' colours (`SHOT_BRED` stood nobody up where I tried it, on the desk either).
+
+## 2026-12-23, 21:12Z: main (15898625) merged into the line (on c38c9a49)
+- Gate PASS in 581 s at 105d4cfd (3333 passed, 0 failed, 42 ignored; TIMING OK). World 25,600 -> 25,728 bytes of 26,624 (each fighter 16 more). Worst frame 131 us of 347, on a machine at 126% of the yardstick.
+- `game::marks` is the Reaver's now; the dens' drawing is `game::dens`. Every tuning number checked against both sides: none lost, none changed by both.
+- Pins: the Reaver's two moved and were measured again; no other class moved.
+- Brackenmaw, 40 hunts a class, arena and shore: identical before and after for every class. That says nothing of the Reaver's new marks: its script throws only her Reave and never marks it. The Ridgeback's does: 32 -> 33 of 40, and 36 -> 36 with a hand's limits.
+- The Reaver's battery: every line kept.
+- Seams, left as they are:
+  - Her `E` on a creature fell from 185 damage to 80 at the same wind-up and recovery, and lays no death mark there (0040 says so on purpose). `hunt::class::close_in` still presses it as the big blow.
+  - The tally holds still under a finisher on a fighter only (`shadow::fade_mark`), not on a creature; the bred creatures take no marks at all.
+  - `aim::rise_to` guesses where a fighter will be by letting them fall: a swimmer does not fall, so Gallows at one is aimed low.
+  - Two explorations are numbered 0039 (`class_advancement`, `many_lives`).

@@ -364,6 +364,15 @@ is a grounded cast. Throwing the move only cashes that in. Re-aiming it at the
 throw would quietly delete the reason shadow placement is a decision, which is
 most of the class.
 
+**With the shadow at her heel it is thrown** (2026-12-16, `R12` of the Reaver's
+promise card, `aim::lotus_path`): there was no placement to cash in, so the
+lotus erupted in a ring round her own feet, which nobody standing three metres
+off is in -- pressed at the sparring bot from two to eight metres it landed one
+time in three. Now the shadow is flung to the crosshair's spot on the ground
+(`grounded_path`, the send's own reach and the send's own refusal onto ground she
+could not walk to) as the blades come out, and they ride it there. With the
+shadow already out, nothing changes.
+
 The volume follows the mechanic **live**, because the Reaver can recall the
 shadow while the blades are out — and doing exactly that is what the ability is
 for. The twelve blades take their centre from the shadow's position every frame,

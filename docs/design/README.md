@@ -40,7 +40,10 @@ There is no universal resource bar. **One qualifier, added 2026-09-14:** a move 
 thrown is locked for 30 frames — *that* move, nothing else, so the question stays "what else
 have I got" rather than "do I have anything". See
 [combat-kernel.md](combat-kernel.md) §"The repeat lockout" for why that is not the thing this
-line rules out.
+line rules out. **Under review for a layer above the core, 2026-12-20:** the owner's
+ability layer ([exploration/0041](exploration/0041_the_ability_layer.md)) puts bigger abilities
+on top of the three clicks, each priced in a declared currency, cooldowns among them; the line
+stays true of the core loop (AB-7).
 
 **Movement sections are for five classes** (2026-10-20). The Bulwark is not
 considered for any jump, climb, gully or course: none is sized to it and no test asks it
