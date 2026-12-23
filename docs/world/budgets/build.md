@@ -1,5 +1,31 @@
 # Build budget
 
+## 2026-12-23: two builds of a library, mixed
+
+A warm-up ended "can't find crate for `bevy`" with the file there. `serde_core`
+and `thiserror` write source as they build, and their checkout's path goes into
+the result: two checkouts' builds of them have one name and do not fit each
+other, nor does anything compiled on top. `seed-target.sh` handed over
+whatever was missing, so a checkout could end with some of each, and cargo,
+going by names and dates, never put it right. Two things now:
+
+- a library is handed over only if nothing it rests on is held by both sides
+  and differs;
+- `warm.sh` knows that error, throws the misfits away and compiles them again,
+  in the background, once.
+
+**A worktree already in that state**: delete its `target/` and build again.
+
+A browser build in a fresh worktree is 14 minutes when nobody on that machine
+has built the page yet: the shipped page's libraries have a profile of their
+own, and `warm.sh` leaves them out, as few sessions build it. It is paid once a
+machine, and given back.
+
+**What `lto = "off"` cost**: it left small functions uncopied, and the
+simulation's dearest scene read 1.5 times slower in test builds until the one
+that mattered was made cheap (budgets/frame.md). Look there first if a frame
+grows and no commit explains it.
+
 ## 2026-12-22, evening: a cold build is paid for once
 
 First gates in new worktrees were cold (12 to 32 minutes) because the main
