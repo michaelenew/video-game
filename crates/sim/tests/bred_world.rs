@@ -1381,3 +1381,50 @@ fn a_rushing_creature_is_struck_where_it_is() {
     println!("{strikes} frames of a move, {furthest:?} m from where one began");
     assert!(furthest > Fx::from_int(6), "nothing rushed: {furthest:?}");
 }
+
+/// **Death has a clock**: from the frame it dies a creature lies where it was,
+/// its clock counting, knocked away from the fighter; and when its record is
+/// wanted for the living it lies on in the same place.
+#[test]
+fn the_dead_lie_where_they_fell_and_their_clock_runs() {
+    let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let slot = w.bred.slot_of(HUNTER).expect("awake");
+    let was = world::stands(&w.bred.live[slot]);
+    w.bred.hurt(slot, 100_000);
+    assert_eq!(w.bred.live[slot].died(), Some(0));
+    assert_eq!(w.bred.live[slot].pos(), was, "it dies where it stood");
+    let from = w.players[0].pos;
+    for f in 1..=700u16 {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+        let l = w.bred.live[slot];
+        assert_eq!(l.died(), Some(f.min(world::LAIN)));
+        assert_eq!(l.pos(), was);
+    }
+    let l = w.bred.live[slot];
+    let way = V3::from_turns(l.knocked());
+    let out = was.sub(from);
+    assert!(
+        way.x.mul(out.x).add(way.z.mul(out.z)) > Fx::ZERO,
+        "toward them"
+    );
+    // Everybody leaves: the record goes, and the body does not.
+    for p in w.players.iter_mut() {
+        p.pos.x = p.pos.x.add(Fx::from_int(150));
+        p.fall_over = p.pos.y;
+    }
+    w.advance([Input::default(); 2]);
+    assert!(w.bred.slot_of(HUNTER).is_none(), "its record is free");
+    let lies = w.bred.lying(w.map_origin())[0].expect("a carcass");
+    assert_eq!(lies.kind as usize, HUNTER);
+    assert_eq!(lies.died(), Some(world::LAIN));
+    assert!(
+        lies.pos().sub(was).len() < Fx::ratio(1, 5),
+        "{:?}",
+        lies.pos()
+    );
+    assert!(std::mem::size_of::<Pool>() <= 512);
+}

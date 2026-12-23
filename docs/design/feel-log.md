@@ -213,6 +213,18 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — animals fall when they die
+
+**Changed** a dead creature has a clock (`breed::world::Live::died`, `Monster::died`) and falls by it instead of
+standing there: a bred one rolls on to its side away from the fighter, a tall one slower; a wide one's legs give
+way under it; a swarm's members drop where they were. It keeps its own colour. The hand-made go from standing to their dead
+pose over the length of a stumble. Two carcasses lie on after their records are wanted for the living.
+**Why** the owner, playing: "animals dying right now just means they freeze then go brownish. They need to have a
+dying animation."
+**Cost** 16 bytes of the pool (496 -> 512, its ceiling), for the two carcasses; the clocks are in fields the dead do not use.
+**Verdict** open; looked at in the testers' picture only (`cargo run --release -p eye --example fall -- <rows>`), not
+in the game. The Look lead draws the real fall over it.
+
 ### 2026-12-23 — the Brackenmaw shows what it has lost
 
 **Changed** three stages read off the health it already has, no byte kept (`brackenmaw::worn`): under 75% hurt, under

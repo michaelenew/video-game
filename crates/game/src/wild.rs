@@ -105,7 +105,6 @@ pub struct Coats {
     cube: Handle<Mesh>,
     /// A material a hide: how it takes the light. The colour is the mesh's.
     alive: [Handle<SkinMaterial>; Hide::ALL.len()],
-    dead: Handle<SkinMaterial>,
     /// What the stone indicator parts of each live slot are drawn in: a
     /// material a slot, because a windup changes it.
     stone: [Handle<SkinMaterial>; LIVE],
@@ -234,7 +233,6 @@ pub fn setup(
         plain,
         cube,
         alive,
-        dead,
         stone,
         irises,
         pupil,
@@ -549,7 +547,11 @@ pub fn place_mites(
     mut scratch: Local<Vec<Mite>>,
 ) {
     let w = &sim.cur;
-    let swarming = w.bred.on && w.bred.live.iter().any(|l| world::swarm_of(l).is_some());
+    let swarming = w.bred.on
+        && w.bred
+            .live
+            .iter()
+            .any(|l| l.here() && world::is_swarm(l.kind as usize));
     if !swarming {
         for (_, _, mut visible, _, _) in pieces.iter_mut() {
             if *visible != Visibility::Hidden {
@@ -563,7 +565,7 @@ pub fn place_mites(
     let n = mites(w, &ground, &mut scratch);
     let halves: [Vec3; LIVE] = std::array::from_fn(|slot| {
         let l = &w.bred.live[slot];
-        if world::swarm_of(l).is_none() {
+        if !l.here() || !world::is_swarm(l.kind as usize) {
             return Vec3::ZERO;
         }
         let h = world::member_half(l.kind as usize);
@@ -684,7 +686,9 @@ pub fn place(
     let mut boxes = [[blank; MAX_PARTS]; LIVE];
     let mut counts = [0usize; LIVE];
     for slot in 0..LIVE {
-        counts[slot] = world::boxes(&w.bred.live[slot], w.frame as i32, origin, &mut boxes[slot]);
+        let live = &w.bred.live[slot];
+        counts[slot] = world::boxes(live, w.frame as i32, origin, &mut boxes[slot]);
+        view::wild::fall(live, &ground, &mut boxes[slot][..counts[slot]]);
     }
     for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Piece(slot, part) = *piece;
@@ -693,8 +697,8 @@ pub fn place(
             continue;
         }
         let live = &w.bred.live[slot];
-        // A swarm that lives is drawn as its members (`place_mites`).
-        if world::swarm_of(live).is_some() {
+        // A swarm is drawn as its members (`place_mites`), alive or dead.
+        if live.here() && world::is_swarm(live.kind as usize) {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -725,8 +729,6 @@ pub fn place(
         }
         material.0 = if stone {
             coats.stone[slot].clone()
-        } else if !live.alive() {
-            coats.dead.clone()
         } else if let Some((_, hide)) = own {
             coats.alive[hide].clone()
         } else {
