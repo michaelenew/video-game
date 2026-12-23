@@ -1,5 +1,15 @@
 # Build budget
 
+## 2026-12-23: a creature nobody asked about
+
+The full run had grown to about 720 s. Two of the longest programs were paying
+for a Brackenmaw: it traced a sight line to all eight seats every frame, six of
+them empty and a kilometre down (now only on the frames it looks, and only to
+the living: 28 to 16 us a frame, in the game too); and three tests that drop
+bodies off cliffs had one walking its loop out of sight. **A test that steps a
+world a million times should ask what else is in it.** Processor-seconds:
+`hunt brackenmaw` 46 to under 20, those three 190 to 96, same answers.
+
 ## 2026-12-23: two builds of a library, mixed
 
 A warm-up ended "can't find crate for `bevy`" with the file there. `serde_core`
