@@ -328,6 +328,8 @@ pub fn coats() -> Vec<Coat> {
     let mut order: Vec<usize> = (0..ALL).collect();
     order.sort_by_key(|&k| std::cmp::Reverse((0..ALL).filter(|&j| near[k][j] >= 1.0).count()));
     for _ in 0..12 {
+        // A pass that changes nothing would be repeated by every one after it.
+        let mut changed = false;
         for &k in &order {
             let lean = leaning(genome_of(k).minors.hide);
             // Every neighbour pushes, the nearest colour far the hardest: that
@@ -351,7 +353,11 @@ pub fn coats() -> Vec<Coat> {
                 .iter()
                 .map(|&i| (i, score(i)))
                 .fold((may[k][0], f32::MIN), |a, b| if b.1 > a.1 { b } else { a });
+            changed |= worn[k] != Some(best.0);
             worn[k] = Some(best.0);
+        }
+        if !changed {
+            break;
         }
     }
     (0..ALL)
