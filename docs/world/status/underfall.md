@@ -500,3 +500,11 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 
 **view16 taken (12-23, 06:05Z), no gate yet.** Line stones 2 and 3 moved aside: from the second stone the next hop shows left of the body and the four stones no longer line up as one post (`docs/world/upper16/second_before.jpg`, `second_after.jpg`; still wrong: stone 3 is partly behind it). The view rock is bigger, with two slabs leading to it (`docs/world/perch15`): plain from the summit's middle and from one arrival; still wrong: a sliver from the main treads, nothing from the last tread, smooth and one colour. Taller was tried and hides the hole from the north way.
 Next for that worker: the foot's two picture faults. Engine reports the pool built, head to come; it also warns that the worst dive off the hill (-150.4,374.9) leaves 1 health and the worst fall off the course 4: recheck with every offer.
+
+**The pool, measured (12-23, 06:50Z); Engine's 66c629a0 merged (its gate PASS at 3394511d).**
+- From the water, skill 75, six places x 2 seeds: back to the lookout 10/12 -> 12/12; hp lost in all 3912 -> 2356.
+- Engine's 800 bodies off the five stones: 334 caught by the pool, none hurt; 314 on another stone (214 hurt); 152 on the bank (133 hurt); none died.
+- Whole climb, skill 75, 6 of 10 seeds so far: no clear change, nobody at the top either way; deaths 4 before, 4 with it. The rest and skill 50 are still running.
+- Our fall, water and climb tests on the merged head before this merge: 200 passed, 0 failed.
+- Engine's blind Novice, starting on the stone at (-6.6,552.6), fell in once, got out and climbed the whole course to the top (one walk, not the moved stones 2 and 3).
+- **Blind walks since 17 December never showed a bred creature in the picture**, only in the words (Engine, fixed): do not compare new walks with old ones on creatures popping or being unseen.
