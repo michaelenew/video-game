@@ -2055,3 +2055,17 @@ Underfall round 13 goes now.
 - FAULT on the line: winning the hunt strips the Novice's kit
   (World::quiet). Systems to mend after Engine's merge (state.rs).
 - Creature: six blind walks of the Brackenmaw; health 7700 withdrawn.
+
+## 2026-12-23 21:20 UTC — main merged into the line (Engine)
+
+- Merged whole: `claude/world-engine` bd9ca022 = main 15898625 merged into
+  the line. On c38c9a49; gate PASS at 105d4cfd (581 s, 3333 passed, TIMING
+  OK); status page since; the line since moved only in docs.
+- World 25,600 -> 25,728 B of 26,624. Both sides kept: game::marks is the
+  Reaver's, the line's den mouths are game::dens; tuned.rs re-baked; only
+  the Reaver's two pins moved. Brackenmaw tables identical.
+- Seams for the owner: the Reaver's E does 80 to a creature where it did
+  185 and lays no death mark on one (main's document calls the "no mark"
+  deliberate, not the damage); a finisher's press does not hold the tally
+  on a creature; Gallows aims low at a swimmer (read, not tried); two
+  explorations numbered 0039.
