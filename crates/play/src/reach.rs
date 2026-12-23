@@ -325,11 +325,6 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
     )
 }
 
-/// A goal further off than this, flat, is walked to by way of a [`Way`], metres: a plan's
-/// search reaches some fifty metres, and past that the straight distance and the goal's height
-/// are a poor guide (a goal higher than the feet drew a walker up a crag, away from the ground
-/// that led to it).
-pub(crate) const FAR_OFF: f32 = 60.0;
 /// How far along its way the next place planned to is, metres.
 const AHEAD: f32 = 24.0;
 /// How near a place on the way is passed, metres.
@@ -347,11 +342,6 @@ pub(crate) struct Way {
 }
 
 impl Way {
-    /// The lowest point of it (map coordinates).
-    pub(crate) fn lowest(&self) -> Fx {
-        self.points.iter().fold(Fx::MAX, |low, p| low.min(p.y))
-    }
-
     /// A way through places the body has stood on (map coordinates): nothing in it costs
     /// health, going back.
     pub(crate) fn through(points: Vec<V3>) -> Way {
@@ -496,9 +486,9 @@ fn search_way(
             let (x, z) = g.at(ni, nj);
             // A way is dry: where only wading gets there, the planner's own search,
             // which weighs the water, is left to it.
-            let wet = g.water(ni, nj);
+            let wet = g.water(ni, nj, hn);
             if !seen(m(x.add(o.x)), m(z.add(o.z)))
-                || (wet > crate::path::WADE && wet >= g.water(i, j))
+                || (wet > crate::path::WADE && wet >= g.water(i, j, h))
             {
                 continue;
             }

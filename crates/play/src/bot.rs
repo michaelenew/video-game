@@ -69,9 +69,6 @@ const LANDMARK_ARRIVE: f32 = 20.0;
 const LANDMARK_LEVEL: f32 = 6.0;
 /// Times in one run a way is sought again when a stretch of it fails.
 const WAYS: u32 = 3;
-/// A way over seen ground is taken to a place not walked from when it goes this far under
-/// both ends, metres.
-const DIP: Fx = Fx::from_int(8);
 /// How far over the place gone down to still counts as down, metres.
 const UNDER: f32 = 0.6;
 /// How near a place or a body counts as there, metres.
@@ -844,22 +841,11 @@ impl Session {
             }
             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
             let arrive = tight.map_or(arrive, |t| arrive.min(t));
-            if ways_sought == 0
-                && verb == Verb::Go
-                && !swim
-                && crate::path::footed(&self.w)
-                && let Some(t) = &target
-                && t.ent.is_none()
-                && (down || flat_gap(me.pos.add(o), goal) > crate::reach::FAR_OFF)
-            {
+            if ways_sought == 0 && down && !swim && crate::path::footed(&self.w) {
                 ways_sought = 1;
-                // Only where the straight distance and the height mislead: back to a place
-                // walked from, down, or round by ground well under both ends.
-                way = self.walked_way(goal, arrive).or_else(|| {
-                    let low = (me.pos.y.min(goal.sub(o).y)).add(o.y).sub(DIP);
-                    self.way_to(goal, arrive)
-                        .filter(|wy| down || wy.lowest().raw() < low.raw())
-                });
+                way = self
+                    .walked_way(goal, arrive)
+                    .or_else(|| self.way_to(goal, arrive));
                 stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
                 path = Path::default();
             }
