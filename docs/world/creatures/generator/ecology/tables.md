@@ -1,6 +1,6 @@
 ### The Underfall
 
-Model run: 700 seasons, 1046 ms. Kept 33 of 33 table rows, 0 died out, 0 mutants came in (0 alive at the end), 0 died-out kinds had no mutant found.
+Model run: 700 seasons, 1147 ms. Kept 33 of 33 table rows, 0 died out, 0 mutants came in (0 alive at the end), 0 died-out kinds had no mutant found.
 
 | Kind | Diet | Eats | Eaten by | Settled count | Den | Feeding ground | Fate |
 |---|---|---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Model run: 700 seasons, 1046 ms. Kept 33 of 33 table rows, 0 died out, 0 mutants
 
 ### The Great Wood
 
-Model run: 700 seasons, 1046 ms. Kept 12 of 31 table rows, 19 died out, 8 mutants came in (5 alive at the end), 0 died-out kinds had no mutant found.
+Model run: 700 seasons, 1147 ms. Kept 12 of 31 table rows, 19 died out, 8 mutants came in (5 alive at the end), 0 died-out kinds had no mutant found.
 
 | Kind | Diet | Eats | Eaten by | Settled count | Den | Feeding ground | Fate |
 |---|---|---|---|---|---|---|---|

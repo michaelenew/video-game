@@ -852,7 +852,7 @@ pub fn rubble_stones(land: &Land) -> Vec<Solid> {
 /// the bank between is walkable all along, for it is a swimmer's way out.
 /// Fitted to those rather than drawn (2026-12-23), and held to them by
 /// `tests/underfall_plunge.rs`.
-pub const PLUNGE: [(i32, i32, i32, i32); 14] = [
+pub const PLUNGE: [(i32, i32, i32, i32); 15] = [
     (-1429, 54406, 378, -178),
     (-1312, 54718, 258, -92),
     (-1518, 55088, 600, -121),
@@ -867,6 +867,9 @@ pub const PLUNGE: [(i32, i32, i32, i32); 14] = [
     (1867, 55333, 713, -65),
     (922, 55844, 626, -36),
     (-196, 55859, 566, -110),
+    // Past the waist round the flared stone at (12.7, 547.2), so that a body
+    // pressed against it from the pool is hoisted onto it.
+    (1290, 55000, 330, -22),
 ];
 
 /// **The mounds of the land**: the hill's, the rubble's, the crossing's, the
