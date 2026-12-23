@@ -1,0 +1,7 @@
+old75 runs 10 seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] reached95 1 deaths 8 lookout 9 medtime 299.0 medhigh 47.3 maxhigh 97.2 falls 220 fromline 60 caught% 17 foot% 80 skips 10
+new75 runs 10 seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] reached95 0 deaths 10 lookout 9 medtime 146.5 medhigh 38.0 maxhigh 89.6 falls 131 fromline 47 caught% 26 foot% 47 skips 14
+old50 runs 10 seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] reached95 0 deaths 7 lookout 3 medtime 407.0 medhigh 21.9 maxhigh 38.8 falls 317 fromline 12 caught% 8 foot% 83 skips 2
+new50 runs 5 seeds [0, 1, 2, 3, 4] reached95 0 deaths 4 lookout 4 medtime 334.0 medhigh 28.0 maxhigh 54.2 falls 155 fromline 11 caught% 45 foot% 27 skips 5
+
+caught%: falls from a line stone that ended on a stone within 9 m, above the lookout. foot%: ended under 23 m.
+skips: the bot jumping two or more stones ahead. new50 is cut short (time).

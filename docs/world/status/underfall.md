@@ -511,3 +511,44 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - **Next at the foot, by Engine's table** (2240 falls off the 14 stands 10 to 25.5 m up, none died, least health 584; last section of `docs/world/water-bodies/plunge/README.md` on the engine branch): move the shore plates 23 to 29 out from under stands 10, 11, 16 and 36, after `wt/upper16` and `wt/view16` are in. The pool is not to grow (agreed with Engine).
 
 **The foot's two picture faults: not fixed (12-23, 07:00Z), no stone changed.** A low rock before the pillar trapped swimmers; a step at the water lay under a killing fall from line stone 70 and read as a loose slab. Numbers and pictures in `docs/world/upper16/foot.md`; to try again when the new line is in. Good news from the same runs: with Engine's pool, apron to lookout at skill 75 is 10/10, no death, 139 hp a run (before the pool 9/10, one death, 304).
+
+## OFFERED 8fc3233c (12-23, 07:50Z): gate PASS in 2401 s, 3227 passed. Holding until about 09:10Z.
+
+- **The line in stretch 1's manner: not taken**, `course.rs` unchanged (`docs/world/upper16/line.md`, `line_*`). It catches more falls but nobody gets higher, deaths 10/10 at skill 75 (8/10 today's), and `underfall_line_falls` fails with 10: the old rows above hang over the same water. Measured without the pool.
+- **The pool, final.** Skill 75, whole climb, 10 seeds: top 0 and 0, deaths 8 -> 5. Skill 50, apron to lookout, 10 seeds: 4/10 with 4 deaths -> 7/10 with 2 (the first seven seeds alone said 3/7 and 6/7 with none; the last three were less kind).
+- **Next (agreed with the coordinator):** no more re-laying. Today's layout; widen the 27 stones under 2 m in radius and close the widest gaps; pool in; skill 50 and 75, 10 seeds, to the top; report at the first measured result.
+- **Also next:** delete `summit::PEAK` (Look has moved off it; tell Look before touching `RISE`; the comment at `shelf/mod.rs:53` is Shelf's); the plates 23 to 29; the hole's edge, square 5 m slices in `layout::lid` and `roof::infill`; blind walks of the view rock and the climb.
+- The blind Novice who reached the top used the tool's `climb course`: the way is there, not proof that a person can do it.
+
+## RESUMED (12-23, 09:11Z). Two workers; hold at 13:20Z. 8fc3233c is on the line.
+
+- wide17 (`wt/upper16`): today's layout, the 27 small stones widened, the widest gaps closed; to the top at skill 50 and 75.
+- find17 (`wt/view16`): the view rock findable from the main way up; `summit::PEAK` deleted. Then a blind walk.
+
+**The view rock's way (12-23, 10:20Z), taken; no gate yet.** Four low slabs of bare rock beside the walk from the last tread to the brow (`perch::BREAK`, pictures in `docs/world/perch15`). Still wrong: the nearest reads as a flat-sided block, the far ones are small and dim, nothing shows from lower treads. `summit::PEAK` deleted.
+- **Blind walk 1** (`docs/world/playtests/2026-12-23_hill`, from the hill's foot): did not reach the summit, so it says nothing of the rock. The bot's `climb` stopped on the front way at y 43.3 (next step 3.9 m up); by hand they got to y 56.9, ran off the edge, lost 260 then 645, and left the hill for the fall. **The front way loses people: a job for later.**
+- They then climbed the whole fall with `climb course` and came out on top on 95 health.
+- Stuck 27 s on the Shelf's mountain at (-350.6, 190, 580): told Shelf.
+- **For the Rig lead's review**: `start underfall_hill` in `crates/play/src/lib.rs`, `lures.rs`, `tests/placed.rs` (now on the last step of the hill), and one function made general (`stand_facing_in`).
+- Climb, first version widened (not merged): skill 75 to 50/95/140 m 6/0/0 -> 10/3/2 of 10; top still 0. Mending is being measured.
+- **Blind walk 2** (from three steps under the hill's top, audit PASS): turned away from the hill and never saw the rock's way either. **A fault found**: hung by the hands at (-144.3, 66.0, 411.7) on the front way's next tread and could not pull up. `wt/view16`'s worker is on it, with the step at y 43.3 and the edges people walk off.
+- **Blind walk 3** (from the last tread, audit PASS): passed within 5 m of the view rock and said nothing of it. **The testers' picture draws turf and rock the same grey**, so a walk cannot judge this cue; no more walks on it. Told the coordinator, Rig, Creature (a 5 m creature that let itself be killed) and Shelf (no one finds the mountain's first step).
+
+**The hill's front way, looked into (12-23, 10:35Z): no tread changed.** The hold is the game's rule, not the ground: a stick more than 45 degrees off straight in means "along the edge", and there it is blocked (`state::hang_on`; sent to Engine with the case; `tests/underfall_hill_holds.rs`). The step at y 43.3 is 2.79 m and fine: the bot had not seen its top. Walking off the outer edges costs up to 876 (from y 51.8), none kills from full health; a broken rock lip was not tried (may look made).
+- Next for the second worker: the hole's edge, drawn and solid as square 5 m steps.
+
+**The hole's rim (12-23, 12:00Z): built, not taken** (`docs/world/rim17`, `rim17.patch`, 245 sim tests passed on it). It needs Look's drawing first: `forms::cavern::throat` lights a 55 m face on each short box, which shows as a pale sheet.
+
+**The climb widened (`wt/upper16`), so far.** Version 2: skill 75 to the top 2/10 (today's 0). Mending (a salve at the lookout and each rest, measured in the tool only): 75 to the top 2 -> 3, deaths 7 -> 2; **50 to the top 0 -> 0**, so no salves for the climb's sake. The wall at skill 50 is the hop from line stone 5 to 6; version 3 is for that.
+- Look agrees with the cut as it is and will draw the hole's throat as one wall from `FALL_TORN`, next window at the earliest; solid and drawing go in together. **Ours before then**: overlap the rows by a centimetre or so, so that no point on a seam is without ground (the roof's older seams have it too), if no test forbids it.
+
+**The climb, version 2, taken (12-23, 12:30Z): today's layout widened** (`course.rs`; numbers `docs/world/upper16/climb_numbers.txt`, pictures `docs/world/climb17`). Skill 75, 10 seeds, 15 min: to the top 0 -> 2; 50/95/140 m 6/0/0 -> 8/3/2; median height 54 -> 86 m; deaths 7 -> 7; falls ending at the foot 92% -> 82%. Skill 50: to the top 0, best 46 m (today's not measured on the same terms).
+- Version 3 (a stone just under the water below line stone 6 trimmed, `96f8264c` in history) moved the killing falls elsewhere and got nobody higher (4 seeds): not taken. The stone is a real trap: box x -39.44..-35.36, z 572.16..577.10.
+- **Still wrong**: the owner's rule is not met. Falls off foot stones 6 to 11 take most of the health; slips off line stone 0 cost about 399 on a shore plate; from the apron no first step shows; from stone 0 the stones beyond pile into one column.
+
+## GATE FAILED on 6dc351c9 (12-23, 12:43Z, 871 s): 3261 passed, 2 failed. NOT OFFERED.
+
+- sim `no_floats`: it read `APRON.0.0` in `course.rs` as a decimal. Mended (the pair is taken apart first); that test passes again.
+- play `rig_faults` (`a_landmark_is_not_arrived_at_from_where_it_is_not`): from the foot's stone 5, now 4.28 m in radius, `go course` ends on a ledge of the lookout's pillar at (8.29, 4.50, 549.04) and says `arrived`, 3.1 m off. Rig's test and tool: asked Rig to rule. If the stone must change, the climb is measured again.
+- **Next, in order**: Rig's ruling, the line merged, the gate, the offer (climb version 2, the view rock's way, `underfall_hill`). Then the bottom 25 m (shore plates 23 to 29, line stone 0, foot stones 6 to 11), judged at skill 50 to 50 m.
+- Also to do: Engine's 5db24605 mends the hold on the hill (run our case, correct the 45-degree note in `underfall_hill_holds.rs`); two pockets on the Lip a body cannot walk or dodge out of, (-37.7, 36.0, 34.3) and (-15.2, 18.0, 54.5) (jumping not tried); the testers' picture now shows rock through turf, so the view rock can be walked again; the rim's rows overlapped before Look's drawing.

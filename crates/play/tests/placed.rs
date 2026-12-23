@@ -115,7 +115,22 @@ fn the_stones_start_stands_over_the_pool() {
     assert!(s.world().players[0].grounded);
 }
 
-/// Neither says more than where it is: the list names no creature, no fall
+#[test]
+fn the_hill_start_stands_on_the_last_step() {
+    let mut s = Session::new();
+    let said = s.run("start underfall_hill novice");
+    assert!(said.contains("started place underfall_hill"), "{said}");
+    s.run("step 2s");
+    let (x, y, z) = feet(&s);
+    assert!(
+        (x + 162.3).abs() < 0.3 && (z - 398.7).abs() < 0.3,
+        "{x} {z}"
+    );
+    assert!((79.0..79.6).contains(&y), "standing at {y}");
+    assert!(s.world().players[0].grounded);
+}
+
+/// None says more than where it is: the list names no creature, no fall
 /// and no pool, for a tester reads it.
 #[test]
 fn the_list_gives_nothing_away() {
@@ -126,8 +141,9 @@ fn the_list_gives_nothing_away() {
             || l.contains("underfall_range")
             || l.contains("underfall_deep")
             || l.contains("underfall_stones")
+            || l.contains("underfall_hill")
     }) {
-        for word in ["maw", "pool", "drop", "chase", "deep"] {
+        for word in ["maw", "pool", "drop", "chase", "deep", "view", "rock"] {
             let says = line.split('=').nth(1).unwrap_or("").to_lowercase();
             assert!(!says.contains(word), "{line}");
         }

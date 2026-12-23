@@ -70,6 +70,7 @@ fn here(scn: &str) -> bool {
             | "place underfall_range"
             | "place underfall_deep"
             | "place underfall_stones"
+            | "place underfall_hill"
             | "place shelf"
     )
 }

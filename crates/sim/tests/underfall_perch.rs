@@ -198,3 +198,15 @@ fn the_outcrop_leads_to_the_rock() {
         (crest.x, crest.z, crest.top + 5)
     ));
 }
+
+/// **The way up shows it**: the brow hides the rock from below, so bare rock
+/// breaks through the turf on this side of it, in sight from a standing eye on
+/// the last tread.
+#[test]
+fn bare_rock_shows_from_the_last_tread() {
+    let tread = spray::WAYS[0].treads.last().unwrap();
+    let eye = (-16200, 39870, tread.top + 160);
+    for s in &perch::BREAK {
+        assert!(sees(eye, (s.x, s.z, s.top + 5)), "not seen: {s:?}");
+    }
+}

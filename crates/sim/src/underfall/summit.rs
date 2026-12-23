@@ -108,28 +108,6 @@ pub const RISE: [Boulder; 4] = [
     rock(-3900, 56150, TOP - 70, 19190, 280, 210),
 ];
 
-/// **The mountain moved to `crate::shelf::peak`** (round 15) and is raised
-/// from there. This copy is kept only until the drawing reads that one; then
-/// it goes. What it is:
-///
-/// **The mountain**: a tall horn leaning south in eight worn courses, and a
-/// short one north of it in four, with sky between their heads. About 360 m
-/// west of where the climb comes out; it stands on the lid.
-pub const PEAK: [Boulder; 12] = [
-    rock(-38000, 54300, TOP - 100, 20090, 4800, 4100),
-    rock(-38350, 53900, 19940, 21130, 4100, 3200),
-    rock(-37900, 53300, 20980, 22170, 3000, 2700),
-    rock(-38200, 52750, 22020, 23210, 2750, 2000),
-    rock(-38000, 52050, 23060, 24250, 1950, 1700),
-    rock(-38250, 51500, 24100, 25290, 1750, 1050),
-    rock(-38100, 50900, 25140, 26330, 1100, 850),
-    rock(-38200, 50400, 26180, 27370, 800, 150),
-    rock(-37600, 60300, TOP - 100, 20090, 3500, 2700),
-    rock(-37450, 60550, 19940, 21130, 2450, 2000),
-    rock(-37700, 60850, 20980, 22170, 1900, 1100),
-    rock(-37600, 61200, 22020, 23000, 1000, 150),
-];
-
 fn c(v: i32) -> Fx {
     crate::arena::cm(v)
 }
