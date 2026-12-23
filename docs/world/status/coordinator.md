@@ -1604,3 +1604,15 @@ Underfall round 13 goes now.
   yardstick. Budget 347k.
 - net `meet` test: now requires at least one side to hear "left", still
   both to agree; read as a flaky-wait fix, not a loosened rule.
+
+## 2026-12-23 05:55 UTC — Engine's slow tests and library sharing merged
+
+- Merged whole (fast-forward): `claude/world-engine` 0d50f3da (not the
+  branch tip: the plunge pool is ahead and unready). Sits on the line
+  (88ab3d18); gate PASS, 3204 passed, TIMING OK (930 s, machine shared).
+- Brackenmaw traced sight to 8 seats a frame, 6 empty: 28 -> 16 us. Three
+  long fall tests 190 -> 96 CPU-seconds. Library sharing no longer mixes
+  two checkouts' builds.
+- Underfall's foot: no stone helped; cause is falls from stands 6-11 onto
+  dry ground and shallows. My call: A (plunge pool, Engine) and B (the
+  line as switchbacks) together.
