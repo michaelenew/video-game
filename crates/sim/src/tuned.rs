@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1013] = [
+pub const SCALARS: [i32; 1017] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1021,6 +1021,10 @@ pub const SCALARS: [i32; 1013] = [
               30, // shadow_reaver.sentence,_the_echo_is_seen_for = 30
                2, // shadow_reaver.sentence,_marks_the_echo_lays = 2
               15, // shadow_reaver.sentence,_the_echo_is_at_most_this_share_of_his_full_bar_(%) = 15
+           72090, // bred_creatures.a_creature_keeps_this_share_of_its_trunk's_width_out_of_rock_(nought_walks_through_it) = 1.1
+           19661, // bred_creatures.a_creature_steps_over_what_is_no_higher_than_(m) = 0.3
+           32768, // bred_creatures.rock_pushes_a_body_clear_of_it_at_most_this_far_a_frame_(m) = 0.5
+           98304, // bred_creatures.a_walk_looks_this_far_ahead_for_rock_to_go_round_(x_how_far_its_nose_is_ahead_of_it) = 1.5
 ];
 
 #[rustfmt::skip]

@@ -5483,6 +5483,28 @@ pub fn bred_stun() -> i32 {
     oven::scalar(Scalar::BredStun).max(0)
 }
 
+/// How much of its trunk's width a bred creature keeps out of rock
+/// (`breed::girth`): nought and it walks through it.
+pub fn bred_girth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredGirth))
+}
+
+/// What a bred creature steps over, metres.
+pub fn bred_kerb() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredKerb))
+}
+
+/// How far a frame rock pushes a bred creature clear of it, at most.
+pub fn bred_shove() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredShove))
+}
+
+/// How far ahead of it a walking bred creature looks for rock to go round,
+/// as a share of how far its nose is ahead of its middle.
+pub fn bred_look_ahead() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLookAhead))
+}
+
 /// How far a bred creature's blow pushes a fighter.
 pub fn bred_knock() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredKnock))

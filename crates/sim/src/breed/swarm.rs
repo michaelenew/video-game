@@ -215,6 +215,12 @@ impl SwarmRecord {
                 }
                 m = V3::new(m.x.mul(fx(1, 2)), m.y, m.z.mul(fx(1, 2)));
             }
+            // With the middle hard against a rock even that may not do: the
+            // middle, which is kept out of rock, is.
+            if place.buried(at) {
+                let ground = place.top(self.at.x, self.at.z, self.at.y.add(STEP));
+                at = V3::new(self.at.x, ground.max(self.at.y).add(m.y), self.at.z);
+            }
             *slot = at;
         }
         n

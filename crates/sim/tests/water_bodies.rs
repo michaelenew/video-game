@@ -507,7 +507,7 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
             let mut a = placed(&g, &t, x, z, heading);
             let most = a.wade_depth();
             let (mut last, mut still) = ((Fx::ZERO, Fx::ZERO), 0);
-            for _ in 0..900 {
+            for n in 0..900 {
                 let (was, facing) = (a.at, a.facing);
                 a.go(Fx::ONE, Fx::ZERO);
                 a.step_in(&t);
@@ -531,8 +531,10 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
                 let back = moved.0.mul(last.0).add(moved.1.mul(last.1));
                 assert!(
                     back >= Fx::ZERO,
-                    "kind {kind}: jitters at {:?}",
-                    (f(a.at.x), f(a.at.z))
+                    "kind {kind}: jitters at {:?} in frame {n}: {:?} then {:?}",
+                    (f(a.at.x), f(a.at.z)),
+                    (f(last.0), f(last.1)),
+                    (f(moved.0), f(moved.1))
                 );
                 assert_eq!(a.facing, facing, "kind {kind}: turned by the water");
                 last = moved;

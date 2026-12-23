@@ -339,6 +339,13 @@ impl Brain {
     /// with no mind gene goes straight to [`Brain::fight`], which is all
     /// `think` ever was.
     pub fn think_in(&mut self, me: &Actor, now: i32, around: &Surroundings) -> Choice {
+        let choice = self.wish(me, now, around);
+        // Round what is solid on the way ([`super::girth`]).
+        me.way_round(choice, around.place)
+    }
+
+    /// What it would do with nothing solid in its way.
+    fn wish(&mut self, me: &Actor, now: i32, around: &Surroundings) -> Choice {
         if me.under() {
             return self.under(me, now);
         }
