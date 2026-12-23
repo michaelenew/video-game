@@ -174,3 +174,27 @@ fn it_is_rock_sunk_in_the_hill() {
         assert!(s.min.y.raw() < land.height(x, z).raw(), "floating: {s:?}");
     }
 }
+
+/// **The outcrop leads to the rock**: it starts at the summit's middle, each
+/// piece is a walking step from the one before, the rock stands a metre proud
+/// of the turf under it, and the crest's piece is in sight from where the last
+/// tread arrives.
+#[test]
+fn the_outcrop_leads_to_the_rock() {
+    let land = layout::land();
+    let [crest, next] = perch::OUTCROP;
+    let (mx, mz) = perch::WAY[0];
+    assert!((crest.x - mx).abs() + (crest.z - mz).abs() <= 250);
+    for (a, b) in [(crest, next), (next, perch::STAND_AT)] {
+        assert!((a.top - b.top).abs() <= 50, "a step: {a:?} {b:?}");
+        let apart = (a.x - b.x).pow(2) + (a.z - b.z).pow(2);
+        assert!(apart <= (a.half + b.half).pow(2), "apart: {a:?} {b:?}");
+    }
+    let r = perch::STAND_AT;
+    let turf = land.height(cm(r.x), cm(r.z));
+    assert!(cm(r.top).sub(turf).raw() >= cm(100).raw(), "not proud");
+    assert!(sees(
+        (-15800, 39700, 8152 + 160),
+        (crest.x, crest.z, crest.top + 5)
+    ));
+}
