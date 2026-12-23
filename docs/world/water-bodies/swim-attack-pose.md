@@ -2,7 +2,9 @@
 
 For the Look and Rig leads. Fighting while swimming is on
 ([fighting in water](fighting-in-water.md)); nothing in the drawing was changed,
-and none of what follows has been looked at in the game: it is read off the code.
+and what follows is read off the code. One picture since bears out its first row:
+[the Shadow Reaver swimming, and twelve frames later in her
+slash](swimmer-attacks.jpg), standing in the water.
 
 **Where the swim is chosen.** `view::play::free` (`Action::Free` only) returns
 `swim(input)` when `PoseInput::swimming` is set, from `PlayerView::afloat`;
