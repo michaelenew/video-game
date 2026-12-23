@@ -11325,9 +11325,9 @@ half was never taken out.
 
 **Measured** a body dropped past every rim of the climb from sixteen sides, holding
 forward (`tests/every_edge.rs`; 1964 rims, 1948 without the pillar's top, which
-the lookout stands on). Before: 1128 caught, 974 climbed. After: 1646 caught and
-1638 climbed for the Champion and the Novice; 302 land on a stone beside it; 8 have a boulder standing on
-them; none falls past. 138 hang out from the rock and 1 against it.
+the lookout stands on). Before: 1128 caught, 974 climbed. After: 1642 caught and
+1634 climbed for the Champion and the Novice; 306 land on a stone beside it; 8 have a boulder standing on
+them; none falls past. 134 hang out from the rock and 1 against it.
 
 **Elsewhere** every edge in the game is this rule's. One footing of the Shelf's
 mountain is 1.2 m taller, or an Elementalist on her raised stone would have

@@ -173,3 +173,8 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - Exploration 0045, with readings (`crates/net/tests/rooms_reading.rs`, ignored) and two more cases in `burst.rs`. Not built: waits for the owner and the coordinator.
 - Fixed: a second newcomer to a group in the valley could be frozen for ever (`net::group::Incoming`).
 - The start inside the Brackenmaw's leash waits for Creature's place.
+
+## 2026-12-23, 22:42Z: every edge is a hold
+- `Terrain::ledge_near`: room for the hanging body is not asked (feel log; `tests/every_edge.rs`). Gate PASS in 820 s (3356 passed, 0 failed, 48 ignored; TIMING OK) on line ff66fe04.
+- For Look: held out from flared rock, the drawn arms stop short of the rim.
+- For the Shelf: `peak::PEAK`'s third course is 1.2 m taller.
