@@ -2142,3 +2142,15 @@ Underfall round 13 goes now.
   1964 rims caught before; now none falls past (1642 caught, 306 land
   beside). The owner's replay's seven failed grabs hold
   (every_edge.rs). Also exploration 0045 (rooms) and a net::group fix.
+
+## 2026-12-23 23:25 UTC — Look's offer 15 merged, and Creature's pop-in with it
+
+- Merged whole: `claude/world-picture` 049e579b (code 5f2b17c8), which
+  holds Creature's f9dee27d (nothing pops in) and the line's code as it
+  stood; gate PASS 730 s, 3394 passed, TIMING OK. The merged tree's code
+  is the gated tree exactly (checked by diff). Creature's f9dee27d alone
+  conflicted with Engine's ledges in tests/knobs.rs; Look kept both.
+- In it: the dying hunter drawn on the wake ledge; the first grown body
+  in the game (kind 29), others still boxes; the blood trail; the
+  swimmer's back dodge, hit and stagger; quieter splashes.
+- Owed by Look: a look at the grown animal asleep and dead in the game.
