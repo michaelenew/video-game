@@ -53,3 +53,34 @@ share its rise (hops of 2.3 m are inside the 3 m tier).
 
 **Stone 11.** Move it away from line stone 0 (the patch does) so the lookout is
 the nearer jump.
+
+## Taken further the same day: the arm east, north and back (`course.rs`)
+
+`foot_north_arm.patch.txt` with no plate moved and new places (`UPPER`): stones
+6 and 7 go out east, 8 and 9 come west over the bed stones, south of the shore's
+ring, and 10 and 11 reach the lookout from the east, away from line stone 0.
+Engine's pool test now reads the stones from the course. Skill 50 to 50 m,
+seeds 0-9: **4/10** reached (today 0/10), at 565, 421, 745 and 493 s; deaths 3
+(today 7).
+
+Shape 1, on the way (stone 11 west of the lookout): 0/8. Stone 11 was jumped
+from straight at line stone 0 (196 each) and line stone 0's slips met a shore
+plate (399 each).
+
+## Line stone 0: two ideas, tried against the tests only (not measured)
+
+**Let the jump from stone 11 work** (line stone 0's top 24.9, not 25.5: a rise
+of 2.95 m from stone 11's 21.95): **possible**. `underfall_line_falls`,
+`underfall_course` and `underfall_summit` pass (41). The worst slip the test
+makes off it then costs 336 (351 today). It only helps where stone 11 stands
+west of the lookout (today's layout or shape 1), not with 11 to the east.
+
+**Move line stone 0 so its slips meet water**, not the plate: not found.
+- 2 m north (-7.47, 559): a slip from line stone 70 kills on it, and the hop
+  to line stone 1 breaks the paper rule.
+- 1.5 m east (-6.0, 556.5): the hop to line stone 1 is 4.82 m, over 4.5.
+- A move small enough to keep that hop does not carry the slips (z 561.3 to
+  563) past the plate.
+
+**Moving the plate**: every place tried west of the foot lies under the high
+line (slips from 110 to 170 m kill on it).
