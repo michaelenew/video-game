@@ -454,6 +454,13 @@ const DEEP_WAKE: (f32, f32) = (-12.0, 150.0);
 /// The hung stone `start underfall_stones` stands them on, over the plunge
 /// pool (`x`, `z`; its top is asked of the ground).
 const STONES_AT: (f32, f32) = (-6.6, 552.6);
+/// Where `start underfall_shore` stands them on dry land, and the Brackenmaw
+/// comes at them from, 26 m off.
+const SHORE_AT: (f32, f32) = (-6.0, 260.0);
+const SHORE_MAW: (f32, f32) = (-6.0, 234.0);
+/// Where `start underfall_plain` stands them: on the turf, two or three bred
+/// creatures of the land 20 to 30 m ahead, where they live.
+const PLAIN_AT: (f32, f32) = (-46.0, 181.0);
 /// Where `start underfall_hill` stands them: the last step of the builder's
 /// hill's front way (`spray::WAYS`), facing the hilltop.
 const HILL_AT: (f32, f32) = (-162.3, 398.7);
@@ -657,7 +664,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -759,6 +766,8 @@ impl Session {
         let mut deep = false;
         let mut stones = false;
         let mut hill = false;
+        let mut shore = false;
+        let mut plain = false;
         let label = if scn == "hall" {
             class = match class_at(1) {
                 Ok(c) => c,
@@ -840,6 +849,8 @@ impl Session {
                 | "underfall_deep"
                 | "underfall_stones"
                 | "underfall_hill"
+                | "underfall_shore"
+                | "underfall_plain"
         ) {
             // The Underfall from the middle of its water, or from a stone
             // over it: what a walk from the spawn seldom gets to.
@@ -859,6 +870,8 @@ impl Session {
             deep = scn == "underfall_deep";
             stones = scn == "underfall_stones";
             hill = scn == "underfall_hill";
+            shore = scn == "underfall_shore";
+            plain = scn == "underfall_plain";
             format!("place {scn}")
         } else if scn == "shelf" {
             // The Underfall with the Shelf's lures on top, the fighter at the
@@ -928,6 +941,13 @@ impl Session {
         }
         if let Some(from) = lake {
             self.stand_in_the_lake(from);
+        }
+        if shore {
+            self.stand_facing_in(SHORE_AT, 60.0, [0, -65536]);
+            self.bring_the_maw(SHORE_MAW);
+        }
+        if plain {
+            self.stand_facing_in(PLAIN_AT, 60.0, [0, 65536]);
         }
         if deep && !self.stand_in_the_deep() {
             return err(
@@ -1041,13 +1061,20 @@ impl Session {
     /// sets the creature. It is struck and its chase cooling, which is the one
     /// way it comes this far from its den (`tests/maw_swims.rs`).
     fn stand_in_the_lake(&mut self, from: (f32, f32)) {
+        self.float_at(LAKE_AT, -1);
+        self.bring_the_maw(from);
+    }
+
+    /// The Brackenmaw at a place of the map, hunting: struck, and its chase
+    /// not yet run out.
+    fn bring_the_maw(&mut self, from: (f32, f32)) {
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         let o = self.w.map_origin();
-        let ground = self.w.terrain();
-        let at = |(x, z): (f32, f32)| (f(x).sub(o.x), f(z).sub(o.z));
-        self.float_at(LAKE_AT, -1);
-        let (x, z) = at(from);
-        let y = ground.ground_under(V3::new(x, Fx::from_int(60), z));
+        let (x, z) = (f(from.0).sub(o.x), f(from.1).sub(o.z));
+        let y = self
+            .w
+            .terrain()
+            .ground_under(V3::new(x, Fx::from_int(60), z));
         if let Some(m) = self.w.monsters[0].as_mut() {
             m.pos = V3::new(x, y, z);
             m.yaw = Fx::ratio(1, 4);

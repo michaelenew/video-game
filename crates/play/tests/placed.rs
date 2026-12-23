@@ -150,3 +150,33 @@ fn the_list_gives_nothing_away() {
     }
     assert!(!s.run("help").contains("underfall_lake"));
 }
+
+/// On dry land it comes at them, and on the plain the creatures that live
+/// there are awake ahead of them.
+#[test]
+fn the_shore_and_the_plain_have_something_to_meet() {
+    let mut s = Session::new();
+    let said = s.run("start underfall_shore novice");
+    assert!(said.contains("started place underfall_shore"), "{said}");
+    let gap = |s: &Session| {
+        let w = s.world();
+        let m = w.monsters[0].as_ref().expect("a creature");
+        m.pos.sub(w.players[0].pos).flat_len().to_f32_for_render()
+    };
+    assert!((24.0..28.0).contains(&gap(&s)), "{}", gap(&s));
+    s.run("step 600");
+    assert!(!sim::water::afloat(
+        &s.world().players[0],
+        &s.world().terrain()
+    ));
+    assert!(gap(&s) < 14.0, "it stayed {} m off", gap(&s));
+
+    let mut s = Session::new();
+    s.run("start underfall_plain novice");
+    let said = s.run("step 60; obs");
+    println!("{said}");
+    assert!(
+        said.contains("legged") || said.contains("crawler"),
+        "{said}"
+    );
+}
