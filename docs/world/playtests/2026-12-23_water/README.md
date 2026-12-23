@@ -23,7 +23,7 @@ health left 598; 152 on the bank, 133 hurt, least 653. None died.
 
 1. **Bred creatures were in no picture** (`eye`), only in the words: a tester
    struck a five-metre animal a pace off, looking at bare grass. **Every blind
-   walk before this one had it.** What testers said of the bred creatures, that
+   walk since they came into the world (17 December) had it.** What testers said of the bred creatures, that
    they pop or cannot be seen, wants reading again with that in mind. Fixed;
    33 kinds of 33 are drawn (`eye/tests/draws.rs`).
 2. **Hanging by the hands was called `air`**: the Novice hung 280 frames under
