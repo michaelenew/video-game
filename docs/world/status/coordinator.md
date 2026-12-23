@@ -1627,3 +1627,12 @@ Underfall round 13 goes now.
   not on a real card, browser page or blind walk.
 - Palette: agreed with Look — school owns the one vivid colour on the magic
   parts; each kind its own quieter body colour; must read at 10-25 m.
+
+## 2026-12-23 06:35 UTC — Engine's plunge pool merged
+
+- Merged whole (fast-forward): `claude/world-engine` faceaa7f. Sits on the
+  line (cd60308b); gate PASS in 413 s, 3211 passed, TIMING OK, stands.
+- Lake bed 1.8-3 m down in two bays under the climb's stones, fifteen round
+  digs; worst frame 109 us; no creature home moved; nine fewer plants.
+- Not done: no fighter dropped off the stones into it; three stones over
+  the apron still hurt (Underfall's). Underfall measuring before/after.
