@@ -515,7 +515,7 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 ## OFFERED 8fc3233c (12-23, 07:50Z): gate PASS in 2401 s, 3227 passed. Holding until about 09:10Z.
 
 - **The line in stretch 1's manner: not taken**, `course.rs` unchanged (`docs/world/upper16/line.md`, `line_*`). It catches more falls but nobody gets higher, deaths 10/10 at skill 75 (8/10 today's), and `underfall_line_falls` fails with 10: the old rows above hang over the same water. Measured without the pool.
-- **The pool, final.** Skill 75, whole climb, 10 seeds: top 0 and 0, deaths 8 -> 5. Skill 50, apron to lookout, seeds 0-6: 3/7 with 3 deaths -> 6/7 with none.
+- **The pool, final.** Skill 75, whole climb, 10 seeds: top 0 and 0, deaths 8 -> 5. Skill 50, apron to lookout, 10 seeds: 4/10 with 4 deaths -> 7/10 with 2 (the first seven seeds alone said 3/7 and 6/7 with none; the last three were less kind).
 - **Next (agreed with the coordinator):** no more re-laying. Today's layout; widen the 27 stones under 2 m in radius and close the widest gaps; pool in; skill 50 and 75, 10 seeds, to the top; report at the first measured result.
 - **Also next:** delete `summit::PEAK` (Look has moved off it; tell Look before touching `RISE`; the comment at `shelf/mod.rs:53` is Shelf's); the plates 23 to 29; the hole's edge, square 5 m slices in `layout::lid` and `roof::infill`; blind walks of the view rock and the climb.
 - The blind Novice who reached the top used the tool's `climb course`: the way is there, not proof that a person can do it.
