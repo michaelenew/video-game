@@ -223,7 +223,7 @@ pub struct Worn {
 const RUN: f32 = 6.0;
 
 /// How hard an old mark's floor is still worn, of a fresh one's 1.
-const COLD_WEAR: f32 = 0.55;
+const COLD_WEAR: f32 = 0.4;
 
 impl Worn {
     /// The floor's half-sizes: across, ahead of the mouth, behind it.
@@ -289,13 +289,13 @@ pub fn worn_ground() -> Vec<Worn> {
 /// **The earth of a worn patch**: trodden, dry at the top, and warm against
 /// the turf round it.
 pub fn worn_earth(p: &Palette) -> [f32; 3] {
-    tint::mix(p.soil(), [0.64, 0.38, 0.15], 0.75)
+    tint::mix(p.soil(), [0.74, 0.46, 0.18], 0.8)
 }
 
 /// **The spoil thrown out of a den**: turned earth, darker than the floor it
 /// lies on and warmer than the turf.
 pub fn spoil(p: &Palette) -> [f32; 3] {
-    tint::mix(p.soil(), [0.48, 0.23, 0.08], 0.75)
+    tint::mix(p.soil(), [0.66, 0.36, 0.13], 0.8)
 }
 
 // -- hashing and noise -------------------------------------------------

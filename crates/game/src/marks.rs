@@ -125,7 +125,7 @@ fn den(land: &Land, m: &Mark, cold: bool, p: &Palette) -> Mesh {
     let wh = w.max(1.1);
     // Turned earth: dark, warm and damp, against turf that is green and cool.
     let (spoil, turf) = (look::cover::spoil(p), p.bank_worn(0.3));
-    let height = if cold { 0.5 } else { 1.1 };
+    let height = if cold { 0.4 } else { 1.1 };
     let lumps = if cold { 9 } else { 16 } + (w * 3.0) as u32;
     for k in 0..lumps {
         let t = (k as f32 + hash01(seed, k, 1) * 0.6) / lumps as f32;
@@ -198,7 +198,12 @@ fn den(land: &Land, m: &Mark, cold: bool, p: &Palette) -> Mesh {
             t.cos() * (w * 0.5 + s * 0.4),
             t.sin().max(0.0) * (up + s * 0.3),
         );
-        let rgb = if cold && k % 3 != 0 { turf } else { spoil };
+        // Lighter than the heap: the black wants a bright edge.
+        let rgb = if cold && k % 3 != 0 {
+            turf
+        } else {
+            look::tint::mix(spoil, p.bank_heave(), 0.45)
+        };
         kit.nugget(
             q,
             Vec3::new(s * 1.3, s, s * 1.3),
