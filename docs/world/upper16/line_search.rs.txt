@@ -1,0 +1,616 @@
+// Offline layout search for the line (scratch; not committed).
+use std::f64::consts::{PI, TAU};
+#[derive(Clone)]
+struct S { x: f64, z: f64, top: f64, bot: f64, r: f64, p: Vec<(f64, f64)>, new: bool, line: bool, br: bool }
+fn mk(x: f64, z: f64, top: f64, bot: f64, p: Vec<(f64, f64)>) -> S {
+    let r = p.iter().map(|q| (q.0 - x).hypot(q.1 - z)).fold(0.0, f64::max);
+    S { x, z, top, bot, r, p, new: false, line: false, br: false }
+}
+#[derive(Clone, Copy)]
+struct V { x: f64, z: f64, top: f64, a: f64, b: f64, yaw: f64, th: f64 }
+fn along(b: f64, r: f64) -> (f64, f64) { let a = b / 1000.0 * TAU; (a.cos() * r, a.sin() * r) }
+fn poly(x: f64, z: f64, a: f64, b: f64, yaw: f64, fl: (f64, f64, f64)) -> Vec<(f64, f64)> {
+    if b == 0.0 {
+        return (0..16).map(|k| {
+            let (ux, uz) = along(k as f64 * 62.5, 1.0);
+            let mut r = a;
+            if fl.2 > 0.0 {
+                let on = fl.0 * ux + fl.1 * uz;
+                let q = on * on - (fl.0 * fl.0 + fl.1 * fl.1) + fl.2 * fl.2;
+                if q > 0.0 { r = r.max(on + q.sqrt()); }
+            }
+            (x + ux * r, z + uz * r)
+        }).collect();
+    }
+    let (lx, lz) = along(yaw, a);
+    let (wx, wz) = along(yaw + 250.0, b);
+    [(1., 1.), (1., -1.), (-1., -1.), (-1., 1.)].iter().map(|&(i, j)| (x + i * lx + j * wx, z + i * lz + j * wz)).collect()
+}
+fn build(v: &V) -> S {
+    let v = V { x: v.x.trunc(), z: v.z.trunc(), top: v.top.trunc(), a: v.a.trunc(), b: v.b.trunc(), yaw: v.yaw.trunc(), th: v.th.trunc() };
+    let mut s = mk(v.x, v.z, v.top, v.top - v.th, poly(v.x, v.z, v.a, v.b, v.yaw, (0., 0., 0.)));
+    s.new = true; s.line = true; s
+}
+fn inside(px: f64, pz: f64, s: &S) -> bool {
+    let n = s.p.len();
+    let mut c = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let (a, b) = (s.p[i], s.p[j]);
+        if (a.1 > pz) != (b.1 > pz) && px < a.0 + (b.0 - a.0) * (pz - a.1) / (b.1 - a.1) { c = !c; }
+        j = i;
+    }
+    c
+}
+fn seg2(px: f64, pz: f64, a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+    let l = (dx * dx + dz * dz).max(1.0);
+    let t = (((px - a.0) * dx + (pz - a.1) * dz) / l).clamp(0.0, 1.0);
+    let (ex, ez) = (px - a.0 - t * dx, pz - a.1 - t * dz);
+    ex * ex + ez * ez
+}
+fn near_pt(px: f64, pz: f64, s: &S, m: f64) -> bool {
+    if (px - s.x).powi(2) + (pz - s.z).powi(2) > (s.r + m).powi(2) { return false; }
+    if inside(px, pz, s) { return true; }
+    if m <= 0.0 { return false; }
+    (0..s.p.len()).any(|i| seg2(px, pz, s.p[i], s.p[(i + 1) % s.p.len()]) <= m * m)
+}
+fn gap(a: &S, b: &S) -> f64 {
+    let d = (a.x - b.x).hypot(a.z - b.z);
+    if d > a.r + b.r + 600.0 { return d - a.r - b.r; }
+    if a.p.iter().any(|q| inside(q.0, q.1, b)) || b.p.iter().any(|q| inside(q.0, q.1, a)) { return -1.0; }
+    let mut best = f64::MAX;
+    for (p, q) in [(a, b), (b, a)] {
+        for v in &p.p {
+            for i in 0..q.p.len() { best = best.min(seg2(v.0, v.1, q.p[i], q.p[(i + 1) % q.p.len()])); }
+        }
+    }
+    best.sqrt()
+}
+struct G { depth: Vec<Vec<i32>> }
+impl G {
+    fn ground(&self, x: f64, z: f64) -> Option<f64> {
+        let j = ((z - 52000.0) / 50.0).round() as i64;
+        let i = ((x + 5200.0) / 50.0).round() as i64;
+        let d = if j < 0 || j as usize >= self.depth.len() || i < 0 || i as usize >= self.depth[j as usize].len() { 30 } else { self.depth[j as usize][i as usize] };
+        if d >= 17 { None } else if d < 0 { Some(100.0) } else { Some(-(d as f64) * 10.0) }
+    }
+}
+fn dir8(i: usize) -> (f64, f64) { let a = i as f64 * PI / 4.0; (a.cos(), a.sin()) }
+fn edge_r(s: &S, cx: f64, cz: f64) -> f64 {
+    let mut r = 0.0;
+    while r < 900.0 && inside(s.x + cx * r, s.z + cz * r, s) { r += 10.0; }
+    r
+}
+fn yt(vy: f64, t: f64) -> f64 {
+    let tt = (vy + 1800.0) / 4200.0;
+    if t <= tt { vy * t - 2100.0 * t * t } else { vy * tt - 2100.0 * tt * tt - 1800.0 * (t - tt) }
+}
+fn tdown(vy: f64, y: f64) -> Option<f64> {
+    let tt = (vy + 1800.0) / 4200.0;
+    let yy = vy * tt - 2100.0 * tt * tt;
+    if y < yy { return Some(tt + (yy - y) / 1800.0); }
+    let d = vy * vy - 8400.0 * y;
+    if d < 0.0 { None } else { Some((vy + d.sqrt()) / 4200.0) }
+}
+fn slip_fails(g: &G, s: &S, c: &[&S], limit: f64) -> f64 {
+    let mut bad = 0.0;
+    for d in 0..8 {
+        let (cx, cz) = dir8(d);
+        let r = edge_r(s, cx, cz) + 90.0;
+        let (px, pz) = (s.x + cx * r, s.z + cz * r);
+        let mut worst: f64 = 0.0;
+        for m in [15.0, 65.0] {
+            let mut h: Option<f64> = None;
+            for b in c {
+                if b.top < s.top - 40.0 && h.is_none_or(|h| b.top > h) && near_pt(px, pz, b, m) { h = Some(b.top); }
+            }
+            if let Some(h) = h.or_else(|| g.ground(px, pz)) {
+                let drop = s.top - h;
+                if drop > limit { worst = worst.max(1.0 + ((drop - limit) / 600.0).min(1.0)); }
+            }
+        }
+        bad += worst;
+    }
+    bad
+}
+fn stumble_fails(s: &S, to: [&S; 2], c: &[&S]) -> f64 {
+    let mut bad = 0.0;
+    for t_ in to {
+        let ang = ((t_.z - s.z).atan2(t_.x - s.x) / (PI / 4.0)).round().rem_euclid(8.0) as usize;
+        let (cx, cz) = dir8(ang);
+        let r = edge_r(s, cx, cz) + 90.0;
+        let (px, pz) = (s.x + cx * r, s.z + cz * r);
+        let (mut t, mut py) = (0.0, s.top);
+        let mut hit: Option<&S> = None;
+        while py > -100.0 && hit.is_none() {
+            t += 0.04;
+            let (x, z, y) = (px + cx * 250.0 * t, pz + cz * 250.0 * t, s.top + yt(0.0, t));
+            hit = c.iter().find(|b| y <= b.top && b.top <= py + 1.0 && near_pt(x, z, b, 35.0)).copied();
+            py = y;
+        }
+        if let Some(h) = hit && h.line && s.top - h.top > 1430.0 { bad += 1.0; }
+    }
+    bad
+}
+/// Share of likely misses caught within 9 m on rock (water counts a little).
+fn catches(g: &G, k: &S, nxt: &S, c: &[&S]) -> f64 {
+    let base = (nxt.z - k.z).atan2(nxt.x - k.x);
+    let (mut tot, mut got) = (0.0, 0.0);
+    let mut ways: Vec<(f64, f64, f64, f64)> = Vec::new();
+    for d in [-0.2, 0.0, 0.2] {
+        for (v, vy) in [(300., 0.), (620., 0.), (600., 700.), (420., 500.), (600., 1000.)] { ways.push((base + d, v, vy, 1.0)); }
+    }
+    for i in 0..8 { ways.push((i as f64 * PI / 4.0, 250.0, 0.0, 0.4)); }
+    let lower: Vec<&&S> = c.iter().filter(|b| b.top < k.top - 50.0).collect();
+    for (ang, v, vy, w) in ways {
+        let (cx, cz) = (ang.cos(), ang.sin());
+        let r = edge_r(k, cx, cz);
+        let (px, pz) = (k.x + cx * r, k.z + cz * r);
+        if let Some(t) = tdown(vy, nxt.top - k.top) && near_pt(px + cx * v * t, pz + cz * v * t, nxt, 0.0) { continue; }
+        let mut stop = None;
+        for i in 1..24 {
+            let t = i as f64 * 0.06;
+            let y = k.top + yt(vy, t);
+            if y + 180.0 > nxt.bot && y < nxt.top - 40.0 && near_pt(px + cx * v * t, pz + cz * v * t, nxt, 30.0) { stop = Some(t - 0.06); break; }
+        }
+        tot += w;
+        let mut best: Option<f64> = None;
+        for b in &lower {
+            if best.is_some_and(|h| b.top <= h) { continue; }
+            let Some(t) = tdown(vy, b.top - k.top) else { continue };
+            let t = stop.map_or(t, |s: f64| t.min(s));
+            if near_pt(px + cx * v * t, pz + cz * v * t, b, 20.0) { best = Some(b.top); }
+        }
+        match best {
+            Some(h) => {
+                let drop = k.top - h;
+                got += if drop <= 900.0 { w } else if drop <= 1450.0 { w * 0.4 } else { -w * 1.5 };
+            }
+            None => {
+                let t = stop.or_else(|| tdown(vy, -k.top)).unwrap_or(2.0);
+                got += if g.ground(px + cx * v * t, pz + cz * v * t).is_none() { w * 0.25 } else { -w };
+            }
+        }
+    }
+    if tot > 0.0 { got / tot } else { 1.0 }
+}
+fn blocks(eye: (f64, f64, f64), p: (f64, f64, f64), s: &S) -> bool {
+    let (dx, dy, dz) = (p.0 - eye.0, p.1 - eye.1, p.2 - eye.2);
+    if dy.abs() < 1e-6 { return false; }
+    let (mut a, mut b) = ((s.bot - eye.1) / dy, (s.top - eye.1) / dy);
+    if a > b { std::mem::swap(&mut a, &mut b); }
+    a = a.max(0.0); b = b.min(1.0);
+    if a > b { return false; }
+    let (ax, az) = (eye.0 + dx * a, eye.2 + dz * a);
+    let (vx, vz) = (dx * (b - a), dz * (b - a));
+    let l = (vx * vx + vz * vz).max(1.0);
+    let t = (((s.x - ax) * vx + (s.z - az) * vz) / l).clamp(0.0, 1.0);
+    if (ax + t * vx - s.x).powi(2) + (az + t * vz - s.z).powi(2) > s.r * s.r { return false; }
+    inside(ax + t * vx, az + t * vz, s) || (0..6).any(|i| inside(ax + vx * i as f64 / 5.0, az + vz * i as f64 / 5.0, s))
+}
+type Mask = [u128; 8];
+struct Sight { eye: (f64, f64, f64), pts: Vec<(f64, f64, f64)> }
+impl Sight {
+    fn mask(&self, s: &S) -> Mask {
+        let mut m = [0u128; 8];
+        for (i, &p) in self.pts.iter().enumerate() { if blocks(self.eye, p, s) { m[i / 128] |= 1 << (i % 128); } }
+        m
+    }
+    fn open(&self, base: &Mask, ms: &[[Mask; 3]], k: usize) -> f64 {
+        let mut a = *base;
+        for m in ms { for i in 0..8 { a[i] |= m[k][i]; } }
+        100.0 - 100.0 * a.iter().map(|x| x.count_ones()).sum::<u32>() as f64 / self.pts.len() as f64
+    }
+}
+struct Rng(u64);
+impl Rng {
+    fn u(&mut self) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; self.0 }
+    fn f(&mut self) -> f64 { (self.u() >> 11) as f64 / (1u64 << 53) as f64 }
+    fn r(&mut self, a: f64, b: f64) -> f64 { a + (b - a) * self.f() }
+    fn i(&mut self, a: usize, b: usize) -> usize { a + (self.u() % (b - a + 1) as u64) as usize }
+}
+const PADS: [(f64, f64); 3] = [(-140., 54290.), (-40., 53915.), (730., 54320.)];
+struct World { g: G, foot: Vec<S>, br: Vec<S>, up: Vec<S>, look: usize, sights: [Sight; 3], base: [Mask; 3], join: usize, axis: (f64, f64), u0: Vec<f64>, forb: Vec<(f64, f64, f64, f64, f64, bool)>, avoid: Vec<(f64, f64, f64)> }
+impl World {
+    fn smask(&self, v: Option<&V>, s: &S) -> [Mask; 3] {
+        // A hung disc is a dome, narrower under its top.
+        let shrunk = v.map(|v| { let k = if v.b == 0.0 { 0.82 } else { 1.0 }; mk(s.x, s.z, s.top, s.bot, poly(s.x, s.z, v.a.trunc() * k, v.b.trunc(), v.yaw.trunc(), (0., 0., 0.))) });
+        let s = shrunk.as_ref().unwrap_or(s);
+        let mut out = [[0u128; 8]; 3];
+        for k in 0..3 { if k < 2 || s.top > 2600.0 { out[k] = self.sights[k].mask(s); } }
+        out
+    }
+    fn cands<'a>(&'a self, st: &'a [S], s: &S) -> Vec<&'a S> {
+        st.iter().chain(&self.up).chain(&self.foot).chain(&self.br)
+            .filter(|b| !std::ptr::eq(*b, s) && (b.x - s.x).abs() < s.r + b.r + 900.0 && (b.z - s.z).abs() < s.r + b.r + 900.0)
+            .collect()
+    }
+    fn far<'a>(&'a self, st: &'a [S], s: &S) -> Vec<&'a S> {
+        st.iter().chain(&self.up).chain(&self.foot).chain(&self.br)
+            .filter(|b| !std::ptr::eq(*b, s) && b.top < s.top - 40.0 && (b.x - s.x).abs() < s.r + b.r + 2400.0 && (b.z - s.z).abs() < s.r + b.r + 2400.0)
+            .collect()
+    }
+    fn under_old(&self, s: &S) -> f64 {
+        let mut n = 0.0;
+        for &(x, z, top, cx, cz, drift) in &self.forb {
+            let fall = top - s.top;
+            if fall <= 1430.0 { continue; }
+            // at rest, or drifting the whole fall at a stumble
+            let k = if drift { 250.0 * (0.43 + (fall - 386.0) / 1800.0) } else { 0.0 };
+            let (px, pz) = (x + cx * k, z + cz * k);
+            if (px - s.x).abs() > s.r + 70.0 || (pz - s.z).abs() > s.r + 70.0 { continue; }
+            if near_pt(px, pz, s, 65.0) { n += if drift && top < 0.0 { 0.0 } else { 0.25 }; }
+        }
+        for &(x, z, top) in &self.avoid {
+            if top - s.top > 1430.0 && (x - s.x).abs() < s.r + 100.0 && (z - s.z).abs() < s.r + 100.0 && near_pt(x, z, s, 70.0) { n += 1.6; }
+        }
+        n
+    }
+    fn fnew(&self, st: &[S], i: usize) -> (f64, f64) {
+        let s = &st[i];
+        let c = self.cands(st, s);
+        let look = &self.foot[self.look];
+        let prev = if i > 0 { &st[i - 1] } else { look };
+        let nxt = if i + 1 < st.len() { &st[i + 1] } else { &self.up[0] };
+        let mut h = 2.5 * slip_fails(&self.g, s, &c, if i < 3 { 2550.0 } else { 1445.0 });
+        if i >= 3 { h += stumble_fails(s, [nxt, prev], &self.far(st, s)); }
+        let hop = |a: &S, b: &S| {
+            let (g, r) = (gap(a, b), b.top - a.top);
+            (190.0 - g).max(0.0) / 30.0 + (g - 295.0).max(0.0) / 30.0 + (175.0 - r).max(0.0) / 10.0 + (r - 270.0).max(0.0) / 10.0
+        };
+        let dbg = std::env::var("DBG").is_ok();
+        if dbg { eprintln!("stone {i} at {:.0},{:.0} top {:.0}: slip+stumble {h:.2} hop {:.2} old {:.2}", s.x, s.z, s.top, hop(prev, s), self.under_old(s)); }
+        h += hop(prev, s);
+        if i + 1 == st.len() { h += hop(s, &self.up[0]); }
+        if i < 5 {
+            h += (gap(prev, s) - 260.0).max(0.0) / 25.0 + (240.0 - s.r).max(0.0) / 20.0;
+            if i > 0 {
+                let a = if i > 1 { &st[i - 2] } else { look };
+                let h1 = (prev.z - a.z).atan2(prev.x - a.x);
+                let h2 = (s.z - prev.z).atan2(s.x - prev.x);
+                let d = ((h2 - h1 + PI).rem_euclid(TAU) - PI).abs();
+                h += (d - 1.9).max(0.0) * 2.0;
+            }
+        }
+        for b in &c {
+            if gap(s, b) < 60.0 {
+                let (hi, lo) = if s.top > b.top { (s, *b) } else { (*b, s) };
+                let have = hi.bot - lo.top;
+                if have < 450.0 { h += ((450.0 - have) / 80.0).min(3.0) + 0.5; }
+            }
+        }
+        let mut hops = vec![(prev, s)];
+        if i + 1 == st.len() { hops.push((s, nxt)); }
+        for (a, b) in hops {
+            let (dx, dz) = (b.x - a.x, b.z - a.z);
+            let hi = a.top.max(b.top) + 200.0;
+            for t in st.iter().chain(&self.up).chain(&self.foot).chain(&self.br) {
+                if std::ptr::eq(t, a) || std::ptr::eq(t, b) { continue; }
+                if t.top <= a.top.min(b.top) + 30.0 || t.bot >= hi + 180.0 { continue; }
+                if (t.x - (a.x + b.x) / 2.0).abs() > t.r + 600.0 || (t.z - (a.z + b.z) / 2.0).abs() > t.r + 600.0 { continue; }
+                if [0.2, 0.35, 0.5, 0.65, 0.8].iter().any(|f| near_pt(a.x + dx * f, a.z + dz * f, t, 45.0)) { h += 1.2; }
+            }
+        }
+        for p in PADS { h += (s.r + 120.0 - (s.x - p.0).hypot(s.z - p.1)).max(0.0) / 100.0; }
+        for b in &self.br {
+            if s.top - b.top > 1350.0 && gap(s, b) < 230.0 { h += 1.5; }
+            if (s.top - b.top).abs() < 900.0 && gap(s, b) < 200.0 { h += 1.0; }
+        }
+        if !(-4600.0..=400.0).contains(&s.x) || s.z < 53500.0 || s.z > 58580.0 - s.r { h += 3.0; }
+        h += 2.5 * self.under_old(s);
+        (h, catches(&self.g, s, nxt, &c))
+    }
+    fn fup(&self, st: &[S], j: usize) -> (f64, f64) {
+        let s = &self.up[j];
+        let c = self.cands(st, s);
+        let nxt = self.up.get(j + 1).unwrap_or(s);
+        let prev = if j > 0 { &self.up[j - 1] } else { &st[st.len() - 1] };
+        let _ = nxt;
+        let mut h = 0.0;
+        if j < 3 {
+            // the old hops just over the join stay clear
+            for t in st {
+                if t.top <= prev.top + 30.0 || t.bot >= s.top + 380.0 { continue; }
+                if std::ptr::eq(t, prev) { continue; }
+                if [0.2, 0.35, 0.5, 0.65, 0.8].iter().any(|f| near_pt(prev.x + (s.x - prev.x) * f, prev.z + (s.z - prev.z) * f, t, 45.0)) { h += 1.2; }
+            }
+        }
+        let got = 0.0; let _ = c;
+        ((h - self.u0.get(j).copied().unwrap_or(0.0)).max(0.0), got)
+    }
+    fn variety(&self, st: &[S]) -> f64 {
+        let line: Vec<&S> = st.iter().chain(&self.up).collect();
+        let l = &line[3..];
+        let n = l.len();
+        let rad: Vec<f64> = l.iter().map(|s| (s.x - self.axis.0).hypot(s.z - self.axis.1)).collect();
+        let head: Vec<f64> = l.windows(2).map(|w| (w[1].z - w[0].z).atan2(w[1].x - w[0].x)).collect();
+        let sw: Vec<f64> = head.windows(2).map(|w| (w[1] - w[0] + PI).rem_euclid(TAU) - PI).collect();
+        let rise: Vec<f64> = l.windows(2).map(|w| w[1].top - w[0].top).collect();
+        let size: Vec<f64> = l.iter().map(|s| s.r).collect();
+        let range = |v: &[f64]| v.iter().fold(f64::MIN, |a, &b| a.max(b)) - v.iter().fold(f64::MAX, |a, &b| a.min(b));
+        let mut pen = 0.0;
+        for w in 0..(n - 13).min(self.join) {
+            pen += (540.0 - range(&rad[w..w + 14])).max(0.0) / 100.0;
+            pen += (2.3 - range(&sw[w..w + 12])).max(0.0);
+            pen += (25.0 - range(&rise[w..w + 13])).max(0.0) / 20.0;
+            pen += (135.0 - range(&size[w..w + 14])).max(0.0) / 30.0;
+        }
+        for p in 2..25 {
+            let near = (p..n).filter(|&i| (l[i].x - l[i - p].x).hypot(l[i].z - l[i - p].z) < 170.0).count();
+            pen += (near as f64 / (n - p) as f64 - 0.28).max(0.0) * 40.0;
+        }
+        let mut run = 0;
+        for k in 2..st.len() + 4 {
+            let (a, b, d) = (line[k - 2], line[k - 1], line[k]);
+            let cr = (b.x - a.x) * (d.z - b.z) - (b.z - a.z) * (d.x - b.x);
+            let ln = (b.x - a.x).powi(2) + (b.z - a.z).powi(2);
+            run = if cr.abs() * 100.0 <= ln * 5.0 { run + 1 } else { 0 };
+            if run >= 2 { pen += 1.0; }
+        }
+        pen
+    }
+}
+#[derive(Clone)]
+struct State { v: Vec<V>, s: Vec<S>, f: Vec<(f64, f64)>, u: Vec<(f64, f64)>, m: Vec<[Mask; 3]>, var: f64 }
+fn score(w: &World, st: &State, wt: f64) -> (f64, f64, f64, [f64; 3]) {
+    let si = [0, 1, 2].map(|k| w.sights[k].open(&w.base[k], &st.m, k));
+    let pen = (32.5 - si[0]).max(0.0) * 2.0 + (66.0 - si[1]).max(0.0) * 0.3 + (32.0 - si[2]).max(0.0) * 0.3;
+    let hard: f64 = st.f.iter().map(|f| f.0).sum::<f64>() + st.u.iter().map(|f| f.0).sum::<f64>() + st.var + pen;
+    let got: f64 = st.f.iter().map(|f| f.1).sum::<f64>() + 0.4 * st.u.iter().map(|f| f.1).sum::<f64>();
+    (got - wt * hard, hard, got / st.f.len() as f64, si)
+}
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let dir = &args[1];
+    let seed: u64 = args[2].parse().unwrap();
+    let secs: f64 = args[3].parse().unwrap();
+    let from = &args[4];
+    let join: usize = args[5].parse().unwrap();
+    let frac0: f64 = args.get(6).map_or(0.0, |a| a.parse().unwrap());
+    // the old rows, and the stands
+    let parse_rows = |path: &str| -> Vec<Vec<f64>> {
+        let src = std::fs::read_to_string(path).unwrap();
+        let a = src.find("//FALLEN\n").unwrap() + 9;
+        let b = a + src[a..].find("\n];").unwrap();
+        src[a..b].lines().filter_map(|l| {
+            let n: Vec<f64> = l.replace(['(', ')'], " ").split(',').filter_map(|t| {
+                let t = t.trim();
+                if t == "true" { Some(1.0) } else if t == "false" { Some(0.0) } else { t.parse().ok() }
+            }).collect();
+            (n.len() == 12).then_some(n)
+        }).collect()
+    };
+    let old = parse_rows(&format!("{dir}/course.orig.rs"));
+    let up: Vec<S> = old[join..].iter().map(|r| {
+        let mut s = mk(r[0], r[1], r[2], r[2] - r[6].max(r[7]), poly(r[0], r[1], r[3], r[4], r[5], (r[8], r[9], r[10])));
+        s.line = true; s
+    }).collect();
+    let (mut foot, mut br) = (Vec::new(), Vec::new());
+    let mut depth = Vec::new();
+    for l in std::fs::read_to_string(format!("{dir}/dump.txt")).unwrap().lines() {
+        let q: Vec<&str> = l.split_whitespace().collect();
+        if q[0] == "W" { depth.push(q[2].split(',').filter_map(|t| t.parse().ok()).collect()); }
+        if q[0] == "R" {
+            let n = |i: usize| q[i].parse::<f64>().unwrap();
+            let (x, z, a, b) = (n(1), n(2), n(4) * 0.9, n(5) * 0.9);
+            let p = (0..16).map(|k| { let (ux, uz) = along(k as f64 * 62.5, 1.0); (x + ux * a, z + uz * b) }).collect();
+            if n(3) <= 0.0 { foot.push(mk(x, z, n(3), -1000.0, p)); }
+        }
+        if q[0] != "S" || q[2] != "-1" || q[4] == "Exit" { continue; }
+        let n = |i: usize| q[i].parse::<f64>().unwrap();
+        let p = q[10].split(';').map(|p| { let (a, b) = p.split_once(',').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).collect();
+        let mut s = mk(n(5), n(6), n(7), n(8), p);
+        if q[3] == "Foot" { foot.push(s) } else { s.br = true; br.push(s) }
+    }
+    let look = foot.iter().position(|f| f.top == 2400.0 && (f.x - 350.0).abs() < 1.0).unwrap();
+    let grid = |xs: (i32, i32), ys: (i32, i32), zs: (i32, i32)| {
+        let mut v = Vec::new();
+        for x in (xs.0..=xs.1).step_by(250) { for y in (ys.0..=ys.1).step_by(250) { for z in (zs.0..=zs.1).step_by(250) { v.push((x as f64, y as f64, z as f64)); } } }
+        v
+    };
+    let mut lf = Vec::new();
+    for x in [-450., 0., 450.] { for y in [3000., 6000., 9000., 12000., 13500., 17000., 18800.] { lf.push((x, y, 58450.)); } }
+    let sights = [
+        Sight { eye: (-1090., 19315., 53650.), pts: grid((-2500, 2500), (0, 0), (54500, 58500)) },
+        Sight { eye: (-1090., 19315., 53650.), pts: grid((-1000, 1500), (2000, 14000), (58300, 58300)) },
+        Sight { eye: (350., 2570., 55200.), pts: lf },
+    ];
+    let mut w = World { g: G { depth }, foot, br, up, look, sights, base: [[0; 8]; 3], join, axis: (-1780., 57250.), u0: Vec::new(), forb: Vec::new(), avoid: Vec::new() };
+    let others: Vec<S> = w.foot.iter().enumerate().filter(|(i, _)| *i != look).map(|(_, s)| s.clone()).chain(w.br.iter().cloned()).chain(w.up.iter().cloned()).collect();
+    for s in &others {
+        let m = w.smask(None, s);
+        for k in 0..3 { for i in 0..8 { w.base[k][i] |= m[k][i]; } }
+    }
+    let mut forb = Vec::new();
+    for k in 0..w.up.len() {
+        let u = &w.up[k];
+        for d in 0..8 {
+            let (cx, cz) = dir8(d);
+            let r = edge_r(u, cx, cz) + 90.0;
+            let (px, pz) = (u.x + cx * r, u.z + cz * r);
+            // what already catches it in time, nothing below can spoil
+            let caught = w.up.iter().chain(&w.foot).chain(&w.br).any(|b| !std::ptr::eq(b, u) && b.top < u.top - 40.0 && u.top - b.top <= 1400.0 && near_pt(px, pz, b, 20.0));
+            if !caught { forb.push((px, pz, u.top, cx, cz, false)); }
+        }
+        let prv = if k > 0 { &w.up[k - 1] } else { &w.foot[w.look] };
+        for to in [w.up.get(k + 1).unwrap_or(u), prv] {
+            let d = ((to.z - u.z).atan2(to.x - u.x) / (PI / 4.0)).round().rem_euclid(8.0) as usize;
+            let (cx, cz) = dir8(d);
+            let r = edge_r(u, cx, cz) + 90.0;
+            let caught = w.up.iter().chain(&w.foot).chain(&w.br).any(|b| {
+                if std::ptr::eq(b, u) || b.top >= u.top - 40.0 || u.top - b.top > 1400.0 { return false; }
+                let k = 250.0 * tdown(0.0, b.top - u.top).unwrap_or(0.0);
+                near_pt(u.x + cx * (r + k), u.z + cz * (r + k), b, 30.0)
+            });
+            if !caught { forb.push((u.x + cx * r, u.z + cz * r, u.top, cx, cz, true)); }
+        }
+    }
+    // the falls the real test has shown: x z (the old stone's top)
+    if let Ok(t) = std::fs::read_to_string(format!("{dir}/avoid.txt")) {
+        w.avoid = t.lines().map(|l| { let n: Vec<f64> = l.split_whitespace().map(|t| t.parse().unwrap()).collect(); (n[0], n[1], n[2]) }).collect();
+    }
+    eprintln!("forbidding {}", forb.len());
+    w.forb = forb;
+    let mut rng = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
+    let v: Vec<V> = if from == "init" {
+        let st1 = parse_rows("/home/user/wt-upper16/docs/world/upper16/stretch1.rs.txt");
+        let mut v: Vec<V> = st1[..22].iter().map(|r| V { x: r[0], z: r[1], top: r[2], a: r[3], b: r[4], yaw: r[5], th: r[6] }).collect();
+        let tgt = (old[join][0], old[join][1], old[join][2]);
+        let (mut px, mut pz, mut top) = (v[21].x, v[21].z, v[21].top);
+        let need = join - 22;
+        let step = (tgt.2 - top) / (need as f64 + 1.0);
+        let (mut head, mut left) = (rng.r(0.0, TAU), 3);
+        for k in 0..need {
+            if left == 0 { head += PI + rng.r(-0.6, 0.6); left = rng.i(3, 5); }
+            left -= 1;
+            let to = (tgt.1 - pz).atan2(tgt.0 - px);
+            let h = if k + 5 > need { to + rng.r(-0.7, 0.7) } else { head + rng.r(-0.4, 0.4) };
+            let a = rng.r(200.0, 295.0);
+            px = (px + h.cos() * (a + 490.0)).clamp(-4300.0, 200.0);
+            pz = (pz + h.sin() * (a + 490.0)).clamp(54000.0, 58000.0);
+            top += step;
+            v.push(V { x: px, z: pz, top, a, b: 0.0, yaw: 0.0, th: rng.r(70.0, 120.0) });
+        }
+        v
+    } else {
+        std::fs::read_to_string(from).unwrap().lines().map(|l| {
+            let n: Vec<f64> = l.split_whitespace().map(|t| t.parse().unwrap()).collect();
+            V { x: n[0], z: n[1], top: n[2], a: n[3], b: n[4], yaw: n[5], th: n[6] }
+        }).collect()
+    };
+    assert_eq!(v.len(), join);
+    // what the old rows already score over the join is not ours to pay
+    let was: Vec<S> = old[..join].iter().map(|r| { let mut s = mk(r[0], r[1], r[2], r[2] - r[6].max(r[7]), poly(r[0], r[1], r[3], r[4], r[5], (r[8], r[9], r[10]))); s.line = true; s }).collect();
+    let u0: Vec<f64> = (0..w.up.len()).map(|j| w.fup(&was, j).0).collect();
+    let _ = u0;
+    let s: Vec<S> = v.iter().map(build).collect();
+    let f = (0..join).map(|i| w.fnew(&s, i)).collect();
+    let nup = 3;
+    let u = (0..nup).map(|j| w.fup(&s, j)).collect();
+    let m = (0..join).map(|i| w.smask(Some(&v[i]), &s[i])).collect();
+    let var = w.variety(&s);
+    let mut st = State { v, s, f, u, m, var };
+    if std::env::var("DBG").is_ok() { for i in 0..8 { let h = w.fnew(&st.s, i).0; eprintln!("  total {h:.2}"); } return; }
+    let repair = std::env::var("REPAIR").is_ok();
+    let t0 = std::time::Instant::now();
+    let (mut it, mut frac, mut wt, mut temp) = (0u64, frac0, 0.25, 0.5);
+    let mut last = 0.0;
+    let dump = |st: &State, w: &World, tag: &str| {
+        let (_, hard, got, si) = score(w, st, 1.0);
+        eprintln!("{tag} hard {hard:.2} got {got:.3} var {:.2} sight {:.0} {:.0} {:.0}", st.var, si[0], si[1], si[2]);
+        let t: String = st.v.iter().map(|v| format!("{} {} {} {} {} {} {}\n", v.x.trunc(), v.z.trunc(), v.top.trunc(), v.a.trunc(), v.b.trunc(), v.yaw.trunc(), v.th.trunc())).collect();
+        std::fs::write(format!("{dir}/s{seed}.txt"), t).unwrap();
+        // and as a whole course.rs
+        let src = std::fs::read_to_string(format!("{dir}/course.orig.rs")).unwrap();
+        let a = src.find("//FALLEN\n").unwrap() + 9;
+        let b = a + src[a..].find("\n];").unwrap();
+        let rest: Vec<usize> = [6usize, 14, 23, 30].iter().filter_map(|&k| (0..st.v.len()).filter(|&i| st.v[i].b != 0.0).min_by_key(|&i| i.abs_diff(k))).collect();
+        let mut rows: Vec<String> = st.v.iter().enumerate().map(|(i, v)| format!("    ({}, {}, {}, {}, {}, {}, {}, 0, (0, 0, 0), {}),", v.x as i64, v.z as i64, v.top as i64, v.a as i64, v.b as i64, v.yaw as i64, v.th as i64, rest.contains(&i))).collect();
+        rows.extend(src[a..b].lines().skip(w.join).map(String::from));
+        std::fs::write(format!("{dir}/s{seed}.rs"), format!("{}{}{}", &src[..a], rows.join("\n"), &src[b..])).unwrap();
+    };
+    loop {
+        if it % 256 == 0 {
+            let el = t0.elapsed().as_secs_f64();
+            if el > secs { break; }
+            frac = frac0 + (1.0 - frac0) * el / secs;
+            wt = 0.25 + 3.0 * frac * frac;
+            temp = 0.5 * (1.0 - frac) + 0.04;
+            if el - last > 40.0 { last = el; dump(&st, &w, &format!("it {it} t {el:.0}")); }
+        }
+        it += 1;
+        let mut i = rng.i(0, join - 1);
+        if rng.f() < if repair { 0.95 } else { 0.4 } {
+            let bad: Vec<usize> = (0..join).filter(|&k| st.f[k].0 > 0.01).collect();
+            if !bad.is_empty() { i = bad[rng.i(0, bad.len() - 1)]; }
+        }
+        let mut r = rng.f();
+        if rng.f() < 0.04 { r = 2.0; }
+        let step = [25.0, 60.0, 150.0, 400.0, 900.0][rng.i(0, if repair { 3 } else { 4 })];
+        let mut new: Vec<(usize, V)> = Vec::new();
+        let vi = st.v[i];
+        if r > 1.5 {
+            let i = if rng.f() < 0.5 { rng.i(0, 5) } else { i };
+            let (mut px, mut pz, mut pr, pt) = if i > 0 { (st.v[i - 1].x, st.v[i - 1].z, st.v[i - 1].a, st.v[i - 1].top) } else { (350.0, 55200.0, 320.0, 2400.0) };
+            let mut top = pt;
+            let mut head = rng.r(0.0, TAU);
+            for j in i..join.min(i + rng.i(2, 4)) {
+                let v = st.v[j];
+                let d = v.a + pr + rng.r(195.0, 285.0);
+                head += rng.r(-1.2, 1.2);
+                px += head.cos() * d; pz += head.sin() * d; pr = v.a;
+                top = if i == 0 || j > i { top + rng.r(190.0, 255.0) } else { v.top };
+                new.push((j, V { x: px, z: pz, top, ..v }));
+            }
+        } else if r < 0.4 {
+            new.push((i, V { x: vi.x + rng.r(-step, step), z: vi.z + rng.r(-step, step), ..vi }));
+        } else if r < 0.55 {
+            let (dx, dz) = (rng.r(-step, step), rng.r(-step, step));
+            for j in i..join.min(i + rng.i(2, 7)) { let v = st.v[j]; new.push((j, V { x: v.x + dx, z: v.z + dz, ..v })); }
+        } else if r < 0.65 {
+            new.push((i, V { top: vi.top + rng.r(-45.0, 45.0), ..vi }));
+        } else if r < 0.73 {
+            new.push((i, V { a: (vi.a + rng.r(-40.0, 40.0)).clamp(170.0, if vi.b == 0.0 { 310.0 } else { 360.0 }), ..vi }));
+        } else if r < 0.78 {
+            new.push((i, if vi.b != 0.0 { V { a: rng.r(200.0, 295.0), b: 0.0, yaw: 0.0, ..vi } } else { V { a: rng.r(250.0, 340.0), b: rng.r(175.0, 250.0), yaw: rng.r(0.0, 999.0), ..vi } }));
+        } else if r < 0.88 {
+            let prev = if i > 0 { (st.v[i - 1].x, st.v[i - 1].z, st.v[i - 1].top, st.v[i - 1].a) } else { (350.0, 55200.0, 2400.0, 300.0) };
+            let nt = if i + 1 < join { st.v[i + 1].top } else { w.up[0].top };
+            let d = vi.a + prev.3 + rng.r(190.0, 290.0);
+            let ang = rng.r(0.0, TAU);
+            new.push((i, V { x: prev.0 + ang.cos() * d, z: prev.1 + ang.sin() * d, top: (prev.2 + nt) / 2.0 + rng.r(-30.0, 30.0), ..vi }));
+        } else if r < 0.94 {
+            let ang = rng.r(-1.3, 1.3);
+            let (c, s) = (ang.cos(), ang.sin());
+            for j in i + 1..join.min(i + rng.i(3, 10)) {
+                let v = st.v[j];
+                let (dx, dz) = (v.x - vi.x, v.z - vi.z);
+                new.push((j, V { x: vi.x + c * dx - s * dz, z: vi.z + s * dx + c * dz, ..v }));
+            }
+        } else {
+            let j2 = (join - 1).min(i + rng.i(3, 8));
+            if j2 < i + 2 { continue; }
+            let e = st.v[j2];
+            let (vx, vz) = (e.x - vi.x, e.z - vi.z);
+            let l = (vx * vx + vz * vz).max(1.0);
+            for j in i + 1..j2 {
+                let v = st.v[j];
+                let t = ((v.x - vi.x) * vx + (v.z - vi.z) * vz) / l;
+                let (fx, fz) = (vi.x + t * vx, vi.z + t * vz);
+                new.push((j, V { x: 2.0 * fx - v.x, z: 2.0 * fz - v.z, ..v }));
+            }
+        }
+        if new.is_empty() { continue; }
+        let old_score = score(&w, &st, wt).0;
+        let mut ns = st.clone();
+        let mut touched: Vec<S> = Vec::new();
+        for &(j, v) in &new {
+            touched.push(st.s[j].clone());
+            ns.v[j] = v;
+            ns.s[j] = build(&v);
+            touched.push(ns.s[j].clone());
+        }
+        let near = |a: &S, b: &S| (a.x - b.x).abs() < a.r + b.r + 900.0 && (a.z - b.z).abs() < a.r + b.r + 900.0;
+        let first = new[0].0;
+        let lastj = new[new.len() - 1].0;
+        for k in 0..join {
+            if (k + 2 >= first && k <= lastj + 2) || touched.iter().any(|t| near(&ns.s[k], t)) { ns.f[k] = w.fnew(&ns.s, k); }
+        }
+        for k in 0..nup {
+            let far = |a: &S, b: &S| (a.x - b.x).abs() < a.r + b.r + 2400.0 && (a.z - b.z).abs() < a.r + b.r + 2400.0;
+            if (k < 3 && lastj + 2 >= join) || touched.iter().any(|t| far(&w.up[k], t)) { ns.u[k] = w.fup(&ns.s, k); }
+        }
+        ns.var = w.variety(&ns.s);
+        // the sight can only be paid for, so it is asked last
+        let quick = score(&w, &ns, wt).0;
+        if quick < old_score - 8.0 * temp { continue; }
+        for &(j, v) in &new { ns.m[j] = w.smask(Some(&v), &ns.s[j]); }
+        let sc = score(&w, &ns, wt).0;
+        if sc >= old_score || rng.f() < ((sc - old_score) / temp).exp() { st = ns; }
+    }
+    dump(&st, &w, &format!("end it {it}"));
+    for (i, f) in st.f.iter().enumerate() { if f.0 > 0.01 { eprint!("new{i}:{:.1} ", f.0); } }
+    for (i, f) in st.u.iter().enumerate() { if f.0 > 0.01 { eprint!("up{}:{:.1} ", i + w.join, f.0); } }
+    eprintln!();
+}

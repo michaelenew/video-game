@@ -1,0 +1,43 @@
+use sim::underfall::course;
+use sim::V3;
+fn main() {
+    let c = course::course();
+    for (i, s) in c.stands.iter().enumerate() {
+        let line = c.line.iter().position(|&k| k == i).map_or(-1, |k| k as i64);
+        let poly: Vec<String> = s.poly().iter().map(|p| format!("{},{}", p.0, p.1)).collect();
+        println!("S {i} {line} {:?} {:?} {} {} {} {} {} {}", s.tier, s.sort, s.at.0, s.at.1, s.top, s.bottom(), s.high(), poly.join(";"));
+    }
+    let w = sim::World::arrive(
+        [sim::Class::Champion, sim::Class::Champion],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let g = w.terrain();
+    let o = w.map_origin();
+    let f = |v: i32| sim::arena::cm(v);
+    let q = V3::new(f(-800).sub(o.x), f(-1000).sub(o.y), f(52000).sub(o.z));
+    let r = V3::new(f(3000).sub(o.x), f(100).sub(o.y), f(60000).sub(o.z));
+    let q = V3::new(f(-5200).sub(o.x), q.y, q.z);
+    for s in g.near(q, r) {
+        let cm = |v: sim::fixed::Fx| v.raw() as i64 * 100 / 65536;
+        let (x0, x1, y1, z0, z1) = (cm(s.min.x.add(o.x)), cm(s.max.x.add(o.x)), cm(s.max.y.add(o.y)), cm(s.min.z.add(o.z)), cm(s.max.z.add(o.z)));
+        if y1 > -200 && y1 < 100 && x1 - x0 < 1500 && z1 - z0 < 1500 {
+            println!("R {} {} {} {} {}", (x0 + x1) / 2, (z0 + z1) / 2, y1, (x1 - x0) / 2, (z1 - z0) / 2);
+        }
+    }
+    let mut z = 52000;
+    while z <= 60000 {
+        let mut x = -5200;
+        let mut row = String::new();
+        while x <= 3000 {
+            let d = g.water_depth_at(f(x).sub(o.x), f(z).sub(o.z));
+            let dm = d.map_or(-10, |d| (d.raw() as i64 * 10 / 65536) as i32);
+            row.push_str(&format!("{dm},"));
+            x += 50;
+        }
+        println!("W {z} {row}");
+        z += 50;
+    }
+}
