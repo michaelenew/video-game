@@ -25,3 +25,6 @@ Killing falls at skill 50 today: slips off line stone 5 (33.9 m) onto the sunk
 spray stone (x -39.4..-35.4, z 572..577); one off line stone 6 onto
 course::SUNK (x -30..-27, z 570..573). With the trim the deaths are the foot's
 small falls adding up (last blows of 36 to 65 hp off stones 6 and 10).
+
+Later the same day, the moved foot (shape 2, course.rs UPPER), with the trim:
+skill 50 reached 50 m 4/10 (today 0/10), deaths 3 (today 7), seeds 0-9.
