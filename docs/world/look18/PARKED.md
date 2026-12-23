@@ -24,8 +24,8 @@ swimming stride of about 4 m, and no sideways shortening in water. Then the wade
 Against `27c43e43` (branch look18/grown, `stones` worktree, 555262b5). The baked files are left out:
 run `./scripts/bake-bred.sh`. Judge `grown/kinds_offline_after.jpg` against `..._before.jpg`: nearly
 every kind now has a face and feet. **Not merged because:**
-1. the drawn-against-solid test last failed on kind 29 (a striking face 5.3 % of the body from any
-   skin, limit 5 %); the mend was not tested:
+1. the drawn-against-solid test FAILS on kind 29, `Inflate 12` (a striking face 0.28 m, 5.3 % of the
+   body, from any skin; limit 5 %). Widening the muzzle did not change it; find which face it is:
    `cargo test --release -p game --bin game -- bredskin wild::`;
 2. neither new body has been seen in the game; `bodies_digest` was not run;
 3. `bredskin.rs` on claude/world-picture now keeps a body by KIND (awake, asleep, dead), so the patch
