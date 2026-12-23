@@ -492,3 +492,8 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - view16 (`wt/view16`): the hop after the second stone moved aside so that it reads; the view rock made findable from the summit.
 
 **The foot, reported (12-23, 05:35Z): no stone changed.** Widening the hung stones made the first climb kinder (hp lost 304 -> 193, skill 75, 10 seeds) but not the way back (from the water 60 s -> 66 s; below the lookout 176 s -> 219 s). Cause: stands 6-11, 12-22 m up, hang over dry ground and shallows. Table, patch and pictures: `docs/world/upper16/foot.md`. Skill 50 is not compared. Waiting on the coordinator for which way; `view16` still running.
+
+**Answered (12-23, 05:31Z): A and B together.**
+- A, the plunge pool: the exact footprint sent to Engine (deep, 1.8 to 3 m, x -17..0 and 5..20, z 551..561; the apron and everything south of z 547 between x -11 and 16 stays). When Engine names a head: rerun water_exits, no_traps, underfall_land, underfall_course, underfall_fall_way; measure the climb before and after. Stands 7, 8 and 9 are over the apron and its rim: water cannot help there.
+- B, the line in stretch 1's manner to about 95 m (`wt/upper16`): started, hard stop 07:50Z.
+- Next for view16's worker when free: a first step that shows from the apron; the water-side boulders not reading as walls.
