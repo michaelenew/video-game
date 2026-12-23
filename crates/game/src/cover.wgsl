@@ -218,7 +218,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         let lay = w * h * pressed;
         world.x = world.x + out_of.x * lay * 0.85;
         world.z = world.z + out_of.y * lay * 0.85;
-        world.y = world.y - lay * 0.78;
+        world.y = world.y - lay * 0.72;
     }
 #endif
     // A blade grown to nothing is sunk a hand under the ground, where the
@@ -260,7 +260,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 #else
     // The alpha was the tuft's number; the colour is opaque, as it was.
     // Laid grass is dead and pale.
-    let laid = mix(vertex.color.rgb, vec3<f32>(0.19, 0.19, 0.060), 0.65 * pressed);
+    let laid = mix(vertex.color.rgb, vec3<f32>(0.34, 0.32, 0.095), 0.8 * pressed);
     out.color = vec4<f32>(laid, 1.0);
 #endif
 #endif

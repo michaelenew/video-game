@@ -6,6 +6,14 @@ write this frame), `crates/look/src/thread.rs` colours it, `crates/game/src/thre
 puts it on screen, and the ground cover's vertex stage (`cover.wgsl`) lays the
 grass down round each mark. Nothing in the simulation changed.
 
+**No mat.** Nothing of another green is drawn: the pressed grass, laid out
+from the middle and paler, is its own mat, and on mud or rock there is none.
+
+**The browser.** The press sits inside `Paint`'s one uniform (544 bytes more a
+painted material), not in a buffer of its own. `web-smoke.sh` passed (rooms and
+menu skipped, `WEB_ROOM=0`), and the Underfall loaded with its grass and no
+console error.
+
 **Allocation.** Writing a mark, ageing it and pressing the grass allocate
 nothing in our code (`crates/view/tests/thread.rs` counts, over marks appearing,
 ageing, the ring turning and all 32 at once; the last take eight frames, four a
@@ -31,14 +39,15 @@ All the others are laid by hand, some where the hunter never goes.
 
 | picture | what it shows | what is still wrong in it |
 |---|---|---|
-| `bank6` | grass, marks at about 3, 6, 10 and 14 m, each a clearing | the clearings are regular ovals; past 10 m the blood in them is a few pixels |
-| `grass14` | marks at 14 and 18 m | findable only if looked for: a small thin place in the grass with a red speck (predates the darker mat) |
-| `real12` | from the shallows, up the bank | the mat of the first mark on the bank laps the water as a flat pale shape; wisps read as scattered flecks |
-| `mud3`, `mud8` | the shore, close and farther (`mud8` predates the darker, raggeder mat) | the mat shows on bare mud as a disc of another green; the furrow is a dark dash, its banks lost |
+| `bank6` | grass, marks at about 3, 6, 10 and 14 m, the grass laid over at each | only the nearest laid patch is clear; past 6 m a mark is a few dark red pixels, weaker than the earlier version with a mat drawn under it |
+| `grass14` | marks at 14 and 18 m | findable only if looked for: a red speck, the laid grass hardly shows |
+| `real12` | from the shallows, up the bank | wisps read as scattered flecks; the soaked edge of the first bank mark meets the water as a hard outline |
+| `mud3`, `mud8` | the shore, close and farther | at `mud8` range the marks are small dark spots; the furrow's banks show only close |
 | `rock8` | the third terrace's top at about 3 and 8 m | low ferns hide much of each mark; the top is mossy, not bare rock: no bare-rock picture |
-| `step3` | the terrace's front edge, a 9 m drop | only the mark on top is seen; those below are out of sight (predates the darker mat). There is no low step on open ground here; the draping is held by a test, not a picture |
-| `all32` | all 32 (predates the darker mat) | the near faint mark reads as a stone; marks under rocks and logs are hidden |
-| `wf_*`, `pw_*` | Waterfall and Pinewood, before (the merged line without this) and after | see below |
+| `step3` | the terrace's front edge, a 9 m drop | only the mark on top is seen. There is no low step on open ground here; the draping is held by a test, not a picture |
+| `all32` | all 32 marks | hard to follow where they cross the grass far off; marks under rocks and logs are hidden |
+| `web_under` | the browser build (WebGL2), the same view as `bank6` | as `bank6`; taken before the laid grass was made paler |
+| `wf_*`, `pw_*` | Waterfall and Pinewood, before (the line without this) and after | see below |
 
 **Other arenas.** Waterfall, pixels differing by over 4%: before to after 4252,
 before to before 6942, the second before to after 9438 (all in the falling
