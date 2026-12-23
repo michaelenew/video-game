@@ -577,8 +577,8 @@ fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
         world::swarm_members(&w.bred.live[slot], w.frame as i32, &ground, &mut mites),
         0
     );
-    // And a swarm's body for a blow to meet is the creature's one body, a few
-    // balls to the part, whatever the count of its members.
+    // And what a blow meets is the ground they are spread on, in a few balls
+    // whatever the count of its members: hardly a member drawn is out of one.
     let w = World::bred_hunt([Class::Champion; 2], kind, 12);
     let mut w = w;
     for _ in 0..90 {
@@ -593,6 +593,23 @@ fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
     );
     assert!(n > 0 && n <= world::MAX_BALLS);
     assert!(n < TABLE[kind].genome.mind.swarm.count as usize);
+    let l = &w.bred.live[w.bred.slot_of(kind).unwrap()];
+    let ground = w.terrain();
+    let count = world::swarm_members(l, w.frame as i32, &ground, &mut mites);
+    let missed = mites[..count]
+        .iter()
+        .filter(|m| {
+            balls[..n].iter().all(|(c, r)| {
+                let d = V3::new(m.x.sub(c.x), Fx::ZERO, m.z.sub(c.z));
+                d.flat_len() > r.add(Fx::ratio(1, 4))
+            })
+        })
+        .count();
+    println!("{missed} of {count} members are in no ball");
+    assert!(
+        count > 0 && missed * 10 <= count,
+        "{missed} of {count} missed"
+    );
 }
 
 #[test]
@@ -1329,4 +1346,38 @@ fn a_wound_outlasts_a_rest() {
     let mut c = w.clone();
     c.bred.wounds = [0; 2];
     assert_ne!(c.checksum(), w.checksum());
+}
+
+/// **A creature is struck where it is in the middle of a rush**, not only near
+/// where it set off: every ball of it lies inside the coarse sphere round
+/// where it stands, whatever it is doing, and a swarm's members go with it.
+#[test]
+fn a_rushing_creature_is_struck_where_it_is() {
+    let (mut furthest, mut strikes) = (Fx::ZERO, 0);
+    for kind in 0..KINDS {
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+        for _ in 0..900 {
+            w.players[0].health = 1000;
+            w.advance([Input::default(); 2]);
+            let Some(slot) = w.bred.slot_of(kind) else {
+                continue;
+            };
+            let l = w.bred.live[slot];
+            if l.act != 3 || !l.alive() {
+                continue;
+            }
+            strikes += 1;
+            let at = world::stands(&l);
+            furthest = furthest.max(at.sub(l.pos()).flat_len());
+            let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+            let n = world::balls(&l, w.frame as i32, w.map_origin(), &mut balls);
+            let bound = world::bound_of(kind);
+            for (c, r) in &balls[..n] {
+                let out = c.sub(at).len();
+                assert!(out <= bound.add(*r), "kind {kind}: {out:?} of {bound:?}");
+            }
+        }
+    }
+    println!("{strikes} frames of a move, {furthest:?} m from where one began");
+    assert!(furthest > Fx::from_int(6), "nothing rushed: {furthest:?}");
 }
