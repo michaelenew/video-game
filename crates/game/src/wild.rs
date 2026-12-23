@@ -757,6 +757,23 @@ mod tests {
                 most(&ms),
             );
         }
+        // And the large kinds `docs/world/look15/bodies` times a frame with.
+        for k in [7, 11, 14, 29] {
+            if let Some(s) = &skins[k] {
+                let n: usize = s
+                    .parts
+                    .iter()
+                    .filter_map(|h| meshes.get(h))
+                    .map(Mesh::count_vertices)
+                    .sum();
+                let plain = crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None).count_vertices()
+                    * s.rest.len();
+                eprintln!(
+                    "kind {k}: {} boxes, {n} vertices painted, {plain} plain",
+                    s.rest.len()
+                );
+            }
+        }
     }
 
     /// The painted box is the box that was there: the same surface, facing
