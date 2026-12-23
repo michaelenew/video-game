@@ -485,3 +485,8 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - **To take up again:** the tool is `docs/world/upper16/foot_runs.rs.txt` (copy to `crates/play/examples/zz_foot.rs`). Measure the unchanged foot whole first, old and new on one line head with the same seeds, and count the bot's own skip from line stone 3 to 5 apart. Must hold: 0 deadly standing slips, stumbles at most 53/600, the summit's lake sight 33% or more.
 - **Kept beside it:** stretches 1 to 3 and layouts 1 and 2 (whole copies of `course.rs`), the search scripts, `shore15_dropped.patch`. Worktrees left on this machine: `wt-upper16` (`wt/upper16`), `wt-table15` (the old coil with the fixed tool, scratch). Everything worth keeping from them is in this branch.
 - **When woken, also:** delete `summit::PEAK` once Look draws from `sim::shelf::peak`; blind walks (through `rig/walks.py ready`) of the view rock and the climb.
+
+## RESUMED (2026-12-23 04:16Z, the owner's word through the coordinator). Two workers; finish and hold at 08:20Z.
+
+- foot16 (`wt/upper16`): the foot, as before; line stones 1 to 3 are not its.
+- view16 (`wt/view16`): the hop after the second stone moved aside so that it reads; the view rock made findable from the summit.
