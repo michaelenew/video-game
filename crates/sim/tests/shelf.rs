@@ -1737,3 +1737,132 @@ fn everyone_walks_from_the_exit_to_every_open_lure() {
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
+
+/// A world with both seats played.
+fn pair() -> World {
+    let w = World::arrive(
+        [Class::Champion; 2],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        2,
+    );
+    assert_eq!(w.present(), 2);
+    w
+}
+
+/// Stand the two fighters at two points and step `frames`.
+fn two_stand(w: &mut World, a: V3, b: V3, frames: u32) {
+    for _ in 0..frames {
+        for (p, at) in w.players.iter_mut().zip([a, b]) {
+            p.pos = at;
+            p.vel = V3::ZERO;
+            p.health = 1000;
+        }
+        w.advance([Input::default(), Input::default()]);
+    }
+}
+
+/// The two places a kind of the open ground lives: a spot 8 m from its home
+/// on the lid, and one a metre from its home in the basin (four slots go to
+/// the nearest); and a spot far from
+/// both.
+fn both_homes(w: &World, kind: usize) -> (V3, V3, V3) {
+    let (x, z) = sim::shelf::open::fauna::home(kind).unwrap();
+    let lid = V3::new(m(x + 8), m(underfall::layout::SHELF_TOP), m(z));
+    let (x, z) = sim::breed::homes::home(kind);
+    let (x, z) = (m(x + 1), m(z));
+    let basin = V3::new(x, w.terrain().relief_at(x, z), z);
+    (lid, basin, V3::new(m(-600), m(190), m(900)))
+}
+
+fn on_lid(p: V3) -> bool {
+    p.y >= m(underfall::layout::SHELF_TOP - 1)
+}
+
+/// **One record, two homes**: woken on the lid, a kind stays there while a
+/// second fighter stands at its basin home; with the roof's fighter gone it
+/// is the basin's again; and woken below, the roof's fighter does not pull it
+/// up.
+#[test]
+fn a_kind_awake_at_one_home_stays_while_a_fighter_is_at_the_other() {
+    for h in sim::shelf::open::fauna::HOMES {
+        let mut w = pair();
+        let (lid, basin, far) = both_homes(&w, h.kind);
+        two_stand(&mut w, lid, far, 60);
+        let at = |w: &World| w.bred.slot_of(h.kind).map(|s| on_lid(w.bred.live[s].pos()));
+        assert_eq!(at(&w), Some(true), "{}: not on the lid", h.name);
+        for _ in 0..600 {
+            two_stand(&mut w, lid, basin, 1);
+            assert_eq!(at(&w), Some(true), "{}: it left the lid", h.name);
+        }
+        two_stand(&mut w, far, basin, 5);
+        assert_eq!(at(&w), Some(false), "{}: not back below", h.name);
+        for _ in 0..120 {
+            two_stand(&mut w, lid, basin, 1);
+            // It may roam below; it does not go up.
+            assert_ne!(at(&w), Some(true), "{}: pulled up", h.name);
+        }
+    }
+}
+
+/// **Dead is dead, at both homes**: the pool keeps a slain kind by kind, so
+/// one killed on the lid never wakes in the basin, and one killed below never
+/// wakes on the lid.
+#[test]
+fn a_kind_killed_at_one_home_is_dead_at_the_other() {
+    for h in sim::shelf::open::fauna::HOMES {
+        for up_first in [true, false] {
+            let mut w = pair();
+            let (lid, basin, far) = both_homes(&w, h.kind);
+            let (first, then) = if up_first { (lid, basin) } else { (basin, lid) };
+            two_stand(&mut w, first, far, 60);
+            let slot = w.bred.slot_of(h.kind).expect("awake");
+            w.bred.hurt(slot, 1_000_000);
+            two_stand(&mut w, far, far, 60);
+            two_stand(&mut w, then, far, 120);
+            assert!(
+                w.bred
+                    .slot_of(h.kind)
+                    .is_none_or(|s| !w.bred.live[s].alive()),
+                "{}: up again (killed on the lid: {up_first})",
+                h.name
+            );
+        }
+    }
+}
+
+/// **Room kept for the Creature lead's herd, its hunter and its prey**:
+/// nothing of the open ground stands in these three boxes (x0, x1, z0, z1,
+/// metres).
+#[test]
+fn the_open_ground_keeps_out_of_the_herds_boxes() {
+    const KEPT: [(i32, i32, i32, i32); 3] = [
+        (-320, -225, 480, 560),
+        (-300, -210, 605, 680),
+        (-330, -190, 390, 470),
+    ];
+    let inside = |x: i32, z: i32| {
+        KEPT.iter()
+            .any(|&(a, b, c, d)| x >= a && x <= b && z >= c && z <= d)
+    };
+    for s in sim::shelf::open::part().solids {
+        for (x, z) in [
+            (s.min.x, s.min.z),
+            (s.min.x, s.max.z),
+            (s.max.x, s.min.z),
+            (s.max.x, s.max.z),
+        ] {
+            assert!(
+                !inside(x.raw() >> 16, z.raw() >> 16),
+                "a solid at {x:?} {z:?}"
+            );
+        }
+    }
+    for p in sim::shelf::open::plants() {
+        assert!(!inside(p.x / 100, p.z / 100), "a plant at {} {}", p.x, p.z);
+    }
+    for h in sim::shelf::open::fauna::HOMES {
+        assert!(!inside(h.x, h.z), "{}", h.name);
+    }
+}
