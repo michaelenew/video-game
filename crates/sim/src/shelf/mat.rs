@@ -76,6 +76,17 @@ pub const LEE_GAP: i32 = 80;
 /// How far from a hollow's edge a hummock keeps.
 pub const HOLLOW_CLEAR: i32 = 180;
 
+/// **Hummocks set into the holes between other hummocks**, which a body could
+/// walk into and only jump out of: middle, radius and height over the lid,
+/// centimetres. Found by `tests/shelf.rs`, which tries every corner.
+pub const PLUGS: [(i32, i32, i32, i32); 5] = [
+    (-8420, 60740, 170, 110),
+    (-7200, 60070, 150, 90),
+    (-6678, 61668, 150, 80),
+    (-6490, 61770, 130, 100),
+    (-7019, 60133, 120, 90),
+];
+
 fn blob(c: ((i32, i32), i32)) -> Vec<(i32, i32)> {
     let ((cx, cz), scale) = c;
     BLOB.iter()
@@ -159,6 +170,7 @@ pub fn part() -> Part {
             s += RIM_PITCH;
         }
     }
+    solids.extend(PLUGS.map(|(x, z, r, h)| lump(x, z, h, r, Material::Grass)));
     Part {
         solids,
         drifts: Vec::new(),

@@ -26,13 +26,17 @@
 //! are their species' part boxes at the rig's pose; critters their body box; bred creatures their own (`breed::world::boxes`).
 
 mod distant;
+mod ground;
+mod marks;
 mod raster;
 mod scene;
+mod spells;
 pub mod words;
 
 pub use distant::{Distant, distant, id_of_critter};
 
 pub use scene::Label;
+pub use spells::Bright;
 
 use sim::{Input, World};
 
@@ -131,6 +135,8 @@ pub struct Image {
     /// What was labelled, where, if the overlay was on: so a caller can say
     /// in words what the picture shows (`name`, pixel, metres away).
     pub labels: Vec<Label>,
+    /// The shots, fires and swings on it, widest on the screen first.
+    pub bright: Vec<Bright>,
     /// What each pixel is and how far: what [`words::describe`] reads.
     pub depth: words::Depth,
 }
@@ -155,6 +161,7 @@ impl Image {
             h,
             px,
             labels: Vec::new(),
+            bright: Vec::new(),
             depth: self.depth.clone(),
         }
     }

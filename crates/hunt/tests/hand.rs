@@ -103,6 +103,10 @@ fn rules(found: &[Violation]) -> Vec<Rule> {
 
 /// **What the hunters' hands do today that no hand could**, per hunt, by the
 /// rules it breaks. Empty is the goal. See the module comment.
+///
+/// The Ridgeback's two gained `Sustained` 2026-12-23, from no change to the
+/// hunters: wounded, it comes on rather than swinging at nobody from range,
+/// so they are pressed for longer at a stretch.
 const KNOWN: &[(SpeciesId, Class, &[Rule])] = &[
     (
         SpeciesId::RIDGEBACK,
@@ -111,6 +115,7 @@ const KNOWN: &[(SpeciesId, Class, &[Rule])] = &[
             Rule::Hold,
             Rule::Gap,
             Rule::Burst,
+            Rule::Sustained,
             Rule::YawSpeed,
             Rule::YawAccel,
         ],
@@ -122,6 +127,7 @@ const KNOWN: &[(SpeciesId, Class, &[Rule])] = &[
             Rule::Hold,
             Rule::Gap,
             Rule::Burst,
+            Rule::Sustained,
             Rule::YawSpeed,
             Rule::YawAccel,
             Rule::PitchSpeed,

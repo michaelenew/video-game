@@ -1059,7 +1059,10 @@ fn dive(
         if w.players[0].health <= 0 {
             break;
         }
-        if f > 3 && air > 3 && w.players[0].grounded {
+        // Down: on its feet, or afloat, which it stays (it ran every frame
+        // of the fifteen seconds for each fall into the lake).
+        let down = w.players[0].grounded || sim::water::afloat(&w.players[0], &w.terrain());
+        if f > 3 && air > 3 && down {
             landed += 1;
             if landed > 40 && w.players[0].vel.flat_len().raw() < Fx::ratio(1, 10).raw() {
                 break;

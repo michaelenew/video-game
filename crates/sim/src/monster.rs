@@ -648,6 +648,11 @@ pub struct Brain {
     /// solid on its line. See `species::MoveDecl`. Zero, and never read, for a
     /// move with neither flag, so it is only hashed when it is not.
     pub aim: [i16; 2],
+    /// **How high the floor under that mark is**, in centimetres, for a
+    /// species that sets it as the move commits and reads it back in
+    /// `FightDecl::lob_height` (the Brackenmaw's pounce, on ground that rises
+    /// and falls). Nought, and not hashed, for one that does not.
+    pub aim_up: i16,
     /// **How far the volume of a travelling move in progress may fly** before
     /// a solid stops it, centimetres: the spray against a rock. `None`, as
     /// for every move that does not travel or meets nothing.
@@ -672,6 +677,7 @@ impl Default for Brain {
             rng: 0x2545_F491,
             grace: 0,
             aim: [0; 2],
+            aim_up: 0,
             stop: None,
         }
     }
@@ -1791,17 +1797,23 @@ impl Monster {
     }
 
     /// The brain's aim point, on the floor. See [`Brain::aim`].
+    ///
+    /// **Of the places its sixteen bits could mean, the one nearest the
+    /// body**: they come round every 655 m, and a creature aims at nothing
+    /// half that far off. They were held at 327 m, which the Underfall runs
+    /// past: from there on the Brackenmaw's pounce and its mark on the floor
+    /// lay tens of metres behind it (2026-12-23).
     pub fn aimed_at(&self) -> V3 {
         V3::new(
-            crate::lore::from_cm(self.brain.aim[0]),
+            crate::lore::near_cm(self.brain.aim[0], self.pos.x),
             Fx::ZERO,
-            crate::lore::from_cm(self.brain.aim[1]),
+            crate::lore::near_cm(self.brain.aim[1], self.pos.z),
         )
     }
 
     /// Set the brain's aim point. See [`Brain::aim`].
     pub fn aim_at(&mut self, at: V3) {
-        self.brain.aim = [crate::lore::to_cm(at.x), crate::lore::to_cm(at.z)];
+        self.brain.aim = [crate::lore::round_cm(at.x), crate::lore::round_cm(at.z)];
     }
 
     /// How far a travelling volume that starts `start` metres ahead of the
@@ -2440,8 +2452,13 @@ impl Monster {
             score += Fx::from_int(self.sp().combo_appetite()).mul(fit).to_int();
         }
 
-        // Wounded animals commit harder, and they commit to bigger swings.
-        score += (self.sp().hurt_aggression() * self.missing() * m.damage) / 10_000;
+        // Wounded animals commit harder, and they commit to bigger swings --
+        // of the moves that fit. Scaled as the two above are: added whatever
+        // the range, it had a creature that had lost a hundredth of its health
+        // standing off and swinging at nobody rather than coming on
+        // (2026-12-23, `hunt/tests/wounded_closes.rs`).
+        let hurt = (self.sp().hurt_aggression() * self.missing() * m.damage) / 10_000;
+        score += Fx::from_int(hurt).mul(fit).to_int();
 
         if self.brain.last_move == kind && self.brain.repeat_left > 0 {
             let span = self.sp().variety_frames().max(1) as i32;

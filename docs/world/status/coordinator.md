@@ -1719,3 +1719,104 @@ Underfall round 13 goes now.
   swimmers never seen in the game; frame time for offers 5-7 unmeasured.
 - All three leads hold with everything pushed. Wake at 09:10Z (next
   window): Engine, Underfall, Look, two workers each.
+
+## 2026-12-23 10:15 UTC — Engine's range walks, an aim fault in water, shorter tests merged
+
+- Merged whole (fast-forward): `claude/world-engine` e9ea73f5. Sits on the
+  line (b91d7dbb); gate PASS at 8b7f7f74 (573 s, 3245 passed, TIMING OK);
+  since then documents and a comment in test-all.py.
+- Aim fault fixed (aim.rs): a swimmer's swing followed the camera into the
+  deep and a shot at a body in water went to the lake bed; close attacks
+  that did 0 in water now land. Not played by a person.
+- Rig fault fixed: testers' pictures never drew a shot, effect or swing.
+- Five blind walks: late shots still unanswered (Brackenmaw closes 23 m in
+  four seconds); neither caster found the fight fair. Five of five found
+  no first step on the Shelf's spiral mountain.
+- no_traps 190 -> 83, underfall_course 66 -> 40 CPU-seconds. My gate's
+  spread is the shared cores; not a fault.
+- Underfall (not offered): widened small stones, skill 75 median height
+  54 -> 79 m, top 0/10 still; mending experiment running in the tool.
+
+## 2026-12-23 10:40 UTC — Rig's small offer merged; two creature faults found
+
+- Merged whole: `claude/world-rig` f55b945a (rig/ Python and status only;
+  no Rust, so no gate; the rig's four test programs pass on the merge).
+- WITHDRAWN: "a fighter who keeps moving can hold the Brackenmaw off".
+  Engine found a creature's aim point stopped at 327 m of a 960 m map, so
+  the pounce never hit in the deep. With it working, swimmers die 10/10.
+  Creature is mending the wounded-swings-at-nobody bonus; Engine the aim
+  point, offered with a knob for the pounce over water. Measured together.
+- Rig gaps found today: bred creatures, shots and swings never drawn; turf
+  and rock the same grey. Earlier blind verdicts on fights and on cues of
+  ground colour are weak evidence.
+- Shelf woken for one job: the crevice at (-350.6, 190, 580).
+
+## 2026-12-23 10:55 UTC — Shelf's trap closed, merged
+
+- Merged whole: `claude/world-shelf` 63e87e63. Gate PASS at 13e263e0 on
+  line b0a83e68 (629 s, 3246 passed, TIMING OK); docs and a picture since;
+  the line had moved only in rig/ Python and docs, so the PASS stands.
+- 13 filler rocks (430 -> 443 solids); new test: every ground-level corner
+  between Shelf rocks lets a body walk out, with and without a raised stone.
+- SHARED BUG, for Engine: Terrain::resolve pushes the Elementalist out of
+  rock and stones::resolve_body pushes her back in — two round rocks at
+  ~90 degrees plus her own raised stone hold her (30 of 96 casts). Other
+  rock piles could do the same.
+- Underfall v2 (not offered): first time at the top, 2/10 at skill 75.
+
+## 2026-12-23 11:15 UTC — Creature's wounded-bonus mend merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 4118c5da. Sits on
+  the line (82628da1); gate PASS in 779 s, 3247 passed, TIMING OK.
+- A wounded hand-made creature no longer swings at nobody. KNOWN COST: the
+  Brackenmaw is much harder (scripted hunts won of 40: Champion 36 -> 14,
+  Reaver 19 -> 2, Elementalist 32 -> 11). Its health and damage were set
+  while it wasted attacks. Re-tune is owed, after Engine's pounce offer,
+  measured together; provisional aim: the earlier win rates.
+- Look: frame time for offers 5-7 measured, no scene measurably slower
+  (software renderer; a real card not available).
+- Underfall mending, skill 75: deaths 7 -> 2, top 2 -> 3, timeouts 1 -> 5.
+
+## 2026-12-23 11:35 UTC — Creature's struck-and-roused mend merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 4ce59f24. Sits on
+  the line (0920d1ab); gate PASS in 671 s, 3248 passed, TIMING OK.
+- 22 of 64 bred kinds (16 of the Underfall's 33) neither moved nor struck
+  back when hit: a blow told the brain nothing. Now all 52 fearless kinds
+  strike back and all 12 fearful ones leave. Very likely the owner's
+  "don't do or take damage". Not walked blind; no pictures.
+- Engine's pounce-over-water offer (e7a23b3e) is in my gate on this line.
+
+## 2026-12-23 11:55 UTC — Engine's pounce over water and rig picture merged
+
+- Merged whole: `claude/world-engine` e7a23b3e. gate.sh on the merge with
+  the line (6d4a0d35, both Creature mends): PASS in 780 s, 3255 passed,
+  0 failed, TIMING OK.
+- Aim point past 327 m mended; pounce hit lands on the ground under its
+  mark (was height 0). Over water, provisional knobs: pace 0.55, 12 s
+  between pounces, 75-frame windup. Fights lost of 100: swim away and
+  dodge 2; back away and throw ~15 (12 the Champion); stand and trade 52.
+- Testers' picture: floor warnings, hazards, stones, shadow, loot, ground
+  colours; leaks closed (loot within 12 m unseen, veiled Veilstalker).
+- OWED: the Brackenmaw's re-tune (Creature), dry land much harder now.
+
+## 2026-12-23 12:10 UTC — Look's second colour pass merged
+
+- Merged whole: `claude/world-picture` 199f4b1d (code da74d917, docs
+  since). gate.sh on the merge with the line (a332c118): PASS in 584 s,
+  3257 passed, 0 failed, TIMING OK.
+- School colour is a saddle, mask or stockings, 25-34% of a side view;
+  bodies duller; the Wood's kinds no longer near black.
+- Known: stone not named at range (owner); tiny kinds specks at 25 m.
+- Underfall mending table whole: does NOT get a medium hand to the top
+  (skill 50: 0/10 either way). One hop at 34-37 m (line stone 5 to 6)
+  ends 7 of 13 deaths; a third version for that hop is being measured.
+
+## 2026-12-23 12:20 UTC — Look's filler rocks merged
+
+- Merged whole (fast-forward): `claude/world-picture` (code 6ca29df0). Sits
+  on the line (b108e852); gate PASS in 582 s, 3259 passed, TIMING OK.
+- Two notch boulders drawn as the mountain's own rock; new test that a
+  solid added to the mountain is drawn as what it sits in.
+- Known: the filled notch reads as a ledge; the mat draws as flat green
+  drums; the Tumble still tan lumps.

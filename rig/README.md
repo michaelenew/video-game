@@ -76,7 +76,8 @@ While pinned, `start <other> ...` is refused (`error pinned`, the game never see
 scenario and the classes. Any class is allowed. Set it before each tester's first `start`.
 
 **Placed starts for water**: `underfall_lake <class>` floats the tester in the lake with the Brackenmaw 11 m
-off and after them; `underfall_stones novice` stands them on a stone 20 m over the plunge pool. The game's
+off and after them, `underfall_range <class>` the same from 26 m off; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
+`underfall_stones novice` stands them on a stone 20 m over the plunge pool. The game's
 `help` does not name them. For two scenarios in one round, `ready` one and rewrite the other slot's pin file.
 
 ## A round of walks: up to three at once
@@ -158,3 +159,19 @@ which takes precedence over the agent file's `model: sonnet`; no agent file is e
 Record it in the walk's evidence: `python3 rig/walk-report.py <run log> --transcript <agent-<id>.jsonl>`
 (reads the model the transcript recorded) or `--model <name>`; the report prints **Tester model**.
 `rig/audit-transcript.py` prints it too (`model=`). Report half-and-half trials per model.
+
+## What a tester is shown (audited 2026-12-23)
+
+The picture (`crates/eye`) now draws, besides the land, the bodies and the boxes: every shot, effect and
+swing; the amber and red marks on the floor under a blow; a species' own signs, hazards and marks; raised
+stones, planted shields and plants; the ground in the game's colours (rock through turf, a trodden way, a den's earth); a Blood mage's ground; the Reaver's shadow; the wreck's pieces under their
+beams. The words say the six largest. A veiled creature is neither drawn nor listed. `obs` has a `meters:` line,
+the class's own bars as the game's screen shows them. A piece of the wreck is told only in sight or in reach.
+
+**Still not shown:** tree crowns, bushes and grass (woods look like posts); the dark of a cave; water you can see
+into; a curse or a buff on a body; how near a creature is to toppling; dens; the roar of the great fall; the
+valley's waystones and updrafts; a fighter's pose; capture points.
+
+**Still told, though no screen shows it:** a bred creature's exact health; `sign blood` and `sign drag` (the game
+does not draw the trail yet, so it is Look's to draw or the rig's to drop); who struck you from off the screen;
+that the Brackenmaw has limped home, when nobody saw it; the `wall:` line's measures; a windup's exact frames.

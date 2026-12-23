@@ -9,15 +9,15 @@ MESSAGE = ("The session is not over: you have played 1:00 of at least 10:00. "
 STARTUP = "2026-12-12T10:00:00.000Z SIGHT\n    both\n2026-12-12T10:00:00.000Z SERVER START\n    bin=x\n"
 
 
-def log_text(frames):
-    return ("2026-12-12T10:00:00.000Z CALL\n    start underfall champion\n"
+def log_text(frames, at=None):
+    return ((at or stamp()) + " CALL\n    start underfall champion\n"
             "2026-12-12T10:00:01.000Z REPLY\n    t=0 champion hp9/9 free ground @0,0 y0 look 0/0\n"
             "2026-12-12T10:00:02.000Z CALL\n    step\n"
             "2026-12-12T10:00:03.000Z REPLY\n    t=%d champion hp9/9 free ground @1,0 y0 look 0/0\n" % frames)
 
 
-def stamp():
-    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+def stamp(ago=0):
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - ago))
 
 
 def use(name, id_, **inp):
@@ -59,9 +59,9 @@ class Walks(unittest.TestCase):
         self.assertEqual(r.stderr, "")
         return r.stdout
 
-    def log(self, text):
+    def log(self, text, ago=0):
         self.runs += 1
-        name = "slot1-%s-run%d.log" % (time.strftime("%Y%m%dT%H%M%S", time.gmtime()), self.runs)
+        name = "slot1-%s-run%d.log" % (time.strftime("%Y%m%dT%H%M%S", time.gmtime(time.time() - ago)), self.runs)
         with open(os.path.join(self.d, name), "w") as f:
             f.write(text)
 
@@ -116,6 +116,27 @@ class Walks(unittest.TestCase):
             "stop_reason": "end_turn", "content": [{"type": "text", "text": "done"}]}}])
         self.assertIn("finished MET", self.walks("status"))
 
+    def test_a_slots_second_walk_is_not_given_the_log_of_its_first(self):
+        first = os.path.join(self.d, "slot1-20261212T100000-run1.log")
+        with open(first, "w") as f:
+            f.write(log_text(60000, "2026-12-12T10:00:00.000Z"))
+        self.walks("ready", "underfall", "--force")
+        with open(first, "a") as f:  # the new tester's `help`, before its own `start`
+            f.write(stamp() + " CALL\n    help\n" + stamp() + " REPLY\n    BOT\n")
+        self.log(log_text(36100))
+        self.transcript(start() + handback("h", "REPORT"))
+        out = self.walks("status")
+        self.assertIn("finished MET", out)
+        self.assertNotIn("20261212T100000", out)
+
+    def test_collect_releases_the_slots_a_small_round_did_not_use(self):
+        self.walks("ready", "underfall")
+        self.log(log_text(36000))
+        self.transcript(start() + handback("h", "REPORT"))
+        out = self.walks("collect", os.path.join(self.d, "round"))
+        self.assertIn("slot 2: no tester was sent; released", out)
+        self.assertIn("Send these three", self.walks("ready", "underfall"))
+
     def test_a_note_copied_in_with_an_older_time_does_not_hide_a_tester(self):
         self.walks("ready", "underfall")
         self.log(log_text(36000))
@@ -133,6 +154,22 @@ class Walks(unittest.TestCase):
         out = self.walks("status")
         self.assertIn("finished MET", out)
         self.assertIn("run1-report.md", out)
+
+    def test_a_walk_in_the_servers_own_first_log_and_started_again_is_its_long_run(self):
+        # The first run goes into the log named for when the server came up, hours before.
+        self.walks("ready", "underfall")
+        with open(os.path.join(self.d, "slot1-20261212T100000-run1.log"), "w") as f:
+            f.write(STARTUP + log_text(36100))
+        self.log(log_text(60))
+        self.transcript(start() + handback("h", "REPORT"))
+        self.assertIn("slot1-20261212T100000-run1-report.md", self.walks("status"))
+
+    def test_help_written_to_the_last_walks_log_does_not_make_it_this_walk(self):
+        self.log(log_text(40000, stamp(600)), ago=600)
+        self.walks("ready", "underfall", "--force")
+        self.log(log_text(36100))
+        self.transcript(start() + handback("h", "REPORT"))
+        self.assertIn("run2-report.md", self.walks("status"))
 
     def test_a_leads_own_words_copied_in_void_the_walk(self):
         self.walks("ready", "underfall")

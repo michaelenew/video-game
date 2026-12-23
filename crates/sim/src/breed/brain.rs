@@ -124,6 +124,13 @@ pub struct Brain {
     returning: bool,
     /// An ambusher that has sprung.
     sprung: bool,
+    /// **Struck, and not yet looked round** ([`Lean::strike`]): its next
+    /// glance finds who is nearest, whatever its senses would have missed.
+    struck: bool,
+    /// **Roused by a blow**: what let it be -- a lamp nobody carries, a
+    /// scavenger's restraint, an ambush not sprung -- no longer does. Until it
+    /// loses who did it or gives up on them.
+    roused: bool,
     /// Aggression a guard at home, or a creature in the dark, is given.
     fury: Fx,
     /// **How its chase ends** ([`crate::pursuit`]): the same rule the
@@ -161,6 +168,8 @@ impl Brain {
             home: None,
             returning: false,
             sprung: false,
+            struck: false,
+            roused: false,
             fury: Fx::ZERO,
             pursuit: Pursuit::NONE,
             anchor: None,
@@ -233,6 +242,19 @@ impl Brain {
             let key = (!(s.fallen && self.mind.scavenger), d);
             if best.is_none_or(|(k, _, _)| key < k) {
                 best = Some((key, sample, Look::of(s)));
+            }
+        }
+        // A blow is felt by anything: who is nearest did it, whether or not
+        // it sees, hears or smells them, and before any carcass.
+        if self.struck {
+            self.struck = false;
+            let who = subjects
+                .iter()
+                .filter(|s| !s.fallen)
+                .min_by_key(|s| crate::math::wide_flat_dist(me.at, s.at).raw());
+            if let Some(s) = who {
+                self.glance_of(now, s.at, s.velocity, Look::of(s));
+                return;
             }
         }
         if let Some((_, sample, look)) = best {
@@ -336,6 +358,11 @@ impl Brain {
             // A creature that senses and has lost what it was after stops,
             // rather than going on as it was.
             if self.believed(now).is_none() {
+                // Calm again once it has forgotten who did it; a glance too
+                // young to act on is not forgotten.
+                let old = HUMAN_REACTION_FRAMES as i32 + tuning::breed_memory();
+                self.roused &=
+                    self.struck || self.glances.iter().flatten().any(|g| now - g.frame <= old);
                 return Choice::Stand;
             }
         }
@@ -360,7 +387,15 @@ impl Brain {
         });
         if self.pursuit.step(&t, far).is_some() {
             self.sprung = false;
+            self.roused = false;
         }
+    }
+
+    /// How near it lets somebody it keeps from: twice as far once struck, so
+    /// one shot from a distance goes too.
+    fn wary(&self) -> Fx {
+        let near = tuning::breed_wary();
+        if self.roused { near.add(near) } else { near }
     }
 
     /// **Going home having given up**: to its home and standing there.
@@ -399,7 +434,8 @@ impl Brain {
                 return Choice::Hold;
             };
             let flat = V3::new(target.x.sub(me.at.x), Fx::ZERO, target.z.sub(me.at.z)).len();
-            if flat <= spec.reach {
+            // Struck where it hangs, it comes down whoever is under it.
+            if flat <= spec.reach || self.roused {
                 return self.commit(me, k, rel, bearing, now);
             }
             return Choice::Hold;
@@ -696,7 +732,7 @@ impl Brain {
         // it. What is not lit is nothing to it -- **unless it is a hunter**
         // (`Mind::hunts`): a light is where it goes, and a fighter it
         // senses is still a fight, at the light or away from it.
-        if m.curious {
+        if m.curious && !self.roused {
             match seen {
                 Some((at, look)) if look.lit && !look.fallen => {
                     let d = crate::math::wide_flat_dist(me.at, at);
@@ -723,7 +759,7 @@ impl Brain {
                 look.size
             };
             if stature > self.len.mul(tuning::breed_outmatch()) {
-                if crate::math::wide_flat_dist(me.at, at) >= tuning::breed_wary() {
+                if crate::math::wide_flat_dist(me.at, at) >= self.wary() {
                     return Some(Choice::Stand);
                 }
                 let pull = if m.fear == Fear::Flock {
@@ -751,13 +787,13 @@ impl Brain {
                     })
                 }
                 Some(_) if m.den > Fx::ZERO => None,
-                Some((at, _)) => Some(
-                    if crate::math::wide_flat_dist(me.at, at) < tuning::breed_wary() {
-                        self.run_from(me, at, &[], Fx::ZERO)
-                    } else {
-                        Choice::Stand
-                    },
-                ),
+                // Struck, one with no fear in it turns on who did it.
+                Some(_) if self.roused && m.fear == Fear::Fight => None,
+                Some((at, _)) => Some(if crate::math::wide_flat_dist(me.at, at) < self.wary() {
+                    self.run_from(me, at, &[], Fx::ZERO)
+                } else {
+                    Choice::Stand
+                }),
                 None => Some(Choice::Stand),
             };
             if choice.is_some() {
@@ -780,7 +816,7 @@ impl Brain {
                 self.outside(me.to_own(at))
             };
             let spring = self.reach.mul(tuning::breed_ambush_reach());
-            if dist <= spring {
+            if dist <= spring || self.roused {
                 self.sprung = true;
             } else if self.sprung && dist > spring.mul(tuning::breed_ambush_give_up()) {
                 self.sprung = false;
@@ -978,7 +1014,8 @@ pub struct Lean {
     pub last: u8,
     /// Frames it still rests.
     pub rest: u16,
-    /// Bit 0: a guard going home. Bit 1: an ambusher that has sprung.
+    /// Bit 0: a guard going home. Bit 1: an ambusher that has sprung. Bit 2:
+    /// struck, and not yet looked round. Bit 3: roused by a blow.
     pub flags: u8,
     /// How its chase is going ([`crate::pursuit`]): nought for none.
     pub pursuit: Pursuit,
@@ -986,6 +1023,16 @@ pub struct Lean {
 
 impl Lean {
     pub const NO_MOVE: u8 = u8::MAX;
+
+    /// **It has been struck**, and knows it: it looks round for who did it
+    /// ([`Brain::notice`]) and is roused, and if it had given a chase up and
+    /// was ignoring the fighter it no longer is.
+    pub fn strike(&mut self) {
+        self.flags |= 0b1100;
+        if self.pursuit.cooling() {
+            self.pursuit = Pursuit::NONE;
+        }
+    }
 }
 
 fn cm_of(v: Fx) -> i16 {
@@ -1052,7 +1099,10 @@ impl Brain {
             rng: [self.rng.0 as u32, (self.rng.0 >> 32) as u32],
             last: self.last.map_or(Lean::NO_MOVE, |k| k as u8),
             rest: (self.rest_until - now).clamp(0, u16::MAX as i32) as u16,
-            flags: self.returning as u8 | (self.sprung as u8) << 1,
+            flags: self.returning as u8
+                | (self.sprung as u8) << 1
+                | (self.struck as u8) << 2
+                | (self.roused as u8) << 3,
             pursuit: self.pursuit,
         }
     }
@@ -1091,6 +1141,8 @@ impl Brain {
         self.rest_until = now + l.rest as i32;
         self.returning = l.flags & 1 != 0;
         self.sprung = l.flags & 2 != 0;
+        self.struck = l.flags & 4 != 0;
+        self.roused = l.flags & 8 != 0;
         self.fury = Fx::ZERO;
         self.pursuit = l.pursuit;
         self.anchor = Some(origin);

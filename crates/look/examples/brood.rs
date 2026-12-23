@@ -19,7 +19,9 @@ const ROW: usize = 26;
 const HALF: usize = W / 2;
 
 fn main() {
+    let from = std::time::Instant::now();
     let coats = coats();
+    println!("coats(): {:.0} ms", from.elapsed().as_secs_f64() * 1000.0);
     let mut order: Vec<usize> = (0..ALL).collect();
     order.sort_by_key(|&k| (k >= KINDS, haunt_of(k) as usize, k));
     let lines = ALL.div_ceil(2);
@@ -79,6 +81,19 @@ fn main() {
     }
     write("target/brood_sheet.ppm", W, h, &px);
 
+    println!("a school's share of the side view: parts alone, then as worn");
+    for k in 0..ALL {
+        if let Some(m) = accent_of(genome_of(k)) {
+            let (boxes, n) = brood::rest_of(k);
+            let boxes = &boxes[..n];
+            println!(
+                "  {k} {m:?}: {:.2} {:.2}",
+                brood::school_share(boxes, &[], 160),
+                brood::school_share(boxes, &brood::marks(boxes), 160),
+            );
+        }
+    }
+
     let seen = |k: usize| brood::seen(k, coats[k].flank);
     for (label, least) in [("same haunt", 1.0), ("same place", 0.01)] {
         let mut pairs = Vec::new();
@@ -115,4 +130,24 @@ fn main() {
         })
         .fold(1.0f32, f32::min);
     println!("least to floor {floor:.3}; least to own accent {own:.3}");
+    let lch = |c| look::tint::Lch::of(c);
+    let most = |f: &dyn Fn(usize) -> f32| (0..ALL).map(f).fold(0.0f32, f32::max);
+    println!(
+        "most body chroma {:.3}; most mark contrast {:.3}",
+        most(&|k| lch(coats[k].flank).c),
+        most(&|k| apart(coats[k].flank, coats[k].mark)),
+    );
+    for m in sim::breed::Magic::ALL {
+        let near = (0..ALL)
+            .map(|k| apart(seen(k), brood::seen(k, brood::school(m))))
+            .fold(1.0f32, f32::min);
+        println!(
+            "  {m:?}: chroma {:.3}; nearest body {near:.3}",
+            lch(brood::school(m)).c
+        );
+    }
+    let lake = (0..KINDS)
+        .map(|k| brood::hue_apart(seen(k), [0.06, 0.34, 0.42]))
+        .fold(1.0f32, f32::min);
+    println!("least hue to the lake {lake:.3}");
 }

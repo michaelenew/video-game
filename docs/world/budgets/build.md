@@ -128,3 +128,30 @@ after it costs 30 s warm once the release test binaries are relinked.
 
 If the budget above is broken, the remedy is a `world` cargo feature on `sim`
 (on by default) so that versus work can build without world content.
+
+## Why one gate takes 488 s and the next 657 (2026-12-23)
+
+Two things, and neither is a test that swings.
+
+- **What there is to build.** 67 to 267 s of a gate is compiling, by how much
+  the last merge changed: a 200 s spread on its own.
+- **How fast the cores are.** The same built tests, run twice ten minutes
+  apart with nothing beside them the second time: 360 s and 419 s. They used
+  1325 and 1657 processor-seconds for the same work, a quarter more, and no
+  one program made the difference. The host reported only 5 s kept back, so it
+  does not own up to it: a container's cores are shared, and run slower when a
+  neighbour is busy.
+
+There is nothing to mend in the tests. `test-all.py` now prints the
+processor-seconds the tests used, what else ran, and what the host kept back,
+so a slow gate says which it was. Two runs are compared by nothing finer than
+a quarter.
+
+**The two longest simulation programs, the same day**, in processor-seconds
+alone on the machine: `no_traps` about 190 to 83 (plain open ground is read off
+a half-metre lattice, not walked; every one of 1,010,682 such walks was also
+walked and agreed, and one in 61 still is) and `underfall_course` about 66 to
+40 (a body that fell in the lake was stepped for the whole fifteen seconds,
+waiting for it to stand). What they ask is the same, but for one report that
+failed nothing: `no_traps`' second reading of the Novice's jump is worked out
+only with `TRAP_LENGTH=1`.

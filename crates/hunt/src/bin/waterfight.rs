@@ -5,6 +5,7 @@
 //!     cargo run --release -p hunt --bin waterfight
 //!     cargo run --release -p hunt --bin waterfight -- --seeds 5 --rows
 //!     cargo run --release -p hunt --bin waterfight -- --range reach
+//!     cargo run --release -p hunt --bin waterfight -- --keep --seeds 10
 //!
 //! The existing hunters play (`hunt::bred::BredPlan` against the bred kinds,
 //! the Brackenmaw's card against it); the only thing done to their hands is
@@ -30,6 +31,10 @@ use sim::{Class, Input, V3, World, water};
 /// `--range`: shots at range.
 #[path = "../water_range.rs"]
 mod water_range;
+
+/// `--keep`: can a swimmer keep the Brackenmaw at a distance?
+#[path = "../water_keep.rs"]
+mod water_keep;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Ground {
@@ -737,6 +742,11 @@ fn main() {
         .find_map(|r| spot(1.7, 6.0, r, (0, 420)).map(|s| (s, r)))
         .expect("deep");
     println!("dry {dry:?}; shallows {shallows:?}; deep {deep:?} (middle, half width)");
+    if std::env::args().any(|a| a == "--keep") {
+        let calm = std::env::args().any(|a| a == "--calm");
+        water_keep::run(seeds, deep.0, calm);
+        return;
+    }
     let grounds = [
         (Ground::Dry, "dry", dry),
         (Ground::Shallows, "shallows", shallows.0),

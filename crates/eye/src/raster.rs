@@ -66,6 +66,15 @@ pub struct Canvas {
     /// Rows with any of these bits set are not filled: 1 leaves the odd rows
     /// blank. Each row is worked out on its own, so the others are unchanged.
     pub skip_rows: usize,
+    /// What is seen through -- fire, wind, a shot, a swing -- nearest first:
+    /// its colour and 1 / metres ahead, empty until something is drawn there.
+    /// Kept apart from the solid picture so the depth and tags still say what
+    /// is behind it.
+    veil: Vec<([u8; 3], f32)>,
+    /// The triangles being drawn go on the veil.
+    veiling: bool,
+    /// And over whatever solid stands nearer: a marker on the floor.
+    pub over: bool,
 }
 
 impl Canvas {
@@ -94,6 +103,9 @@ impl Canvas {
             tag: vec![0; w * h],
             cur: 0,
             skip_rows: 0,
+            veil: Vec::new(),
+            veiling: false,
+            over: false,
         }
     }
 
@@ -130,6 +142,17 @@ impl Canvas {
         self.emit(a, b, c, n, albedo);
     }
 
+    /// A triangle of something bright and seen through: its own light, from
+    /// either side.
+    pub fn veil_tri(&mut self, a: V, b: V, c: V, rgb: [f32; 3]) {
+        if self.veil.is_empty() {
+            self.veil = vec![([0; 3], 0.0); self.w * self.h];
+        }
+        self.veiling = true;
+        self.cut(a, b, c, look::sheet::byte(rgb));
+        self.veiling = false;
+    }
+
     fn emit(&mut self, a: V, b: V, c: V, n: V, albedo: [f32; 3]) {
         let k = 0.46 + 0.62 * dot(n, self.sun).max(0.0);
         let rgb = [
@@ -137,12 +160,15 @@ impl Canvas {
             (albedo[1] * k).clamp(0.0, 1.0),
             (albedo[2] * k).clamp(0.0, 1.0),
         ];
-        let colour = look::sheet::byte(rgb);
+        self.cut(a, b, c, look::sheet::byte(rgb));
+    }
+
+    /// Clip against the near plane, and fill.
+    fn cut(&mut self, a: V, b: V, c: V, colour: [u8; 3]) {
         let cam = [self.to_cam(a), self.to_cam(b), self.to_cam(c)];
         if cam.iter().all(|p| p[2] < NEAR) {
             return;
         }
-        // Clip against the near plane.
         let mut poly: [V; 4] = [[0.0; 3]; 4];
         let mut n_out = 0;
         for i in 0..3 {
@@ -208,7 +234,11 @@ impl Canvas {
                     let w2 = 1.0 - w0 - w1;
                     let z = w0 * a[2] + w1 * b[2] + w2 * c[2];
                     let i = row + x as usize;
-                    if z > self.inv[i] {
+                    if self.veiling {
+                        if (self.over || z > self.inv[i]) && z > self.veil[i].1 {
+                            self.veil[i] = (colour, z);
+                        }
+                    } else if z > self.inv[i] {
                         self.inv[i] = z;
                         self.col[i] = colour;
                         self.tag[i] = self.cur;
@@ -288,7 +318,34 @@ impl Canvas {
             }
         }
         self.mark_bodies(&inv_depth);
+        self.lay_veil();
         self.col
+    }
+
+    /// The veil over the finished picture: a tint, with a solid rim.
+    fn lay_veil(&mut self) {
+        if self.veil.is_empty() {
+            return;
+        }
+        let (w, h) = (self.w, self.h);
+        let there = |x: usize, y: usize| self.veil[y * w + x].1 > 0.0;
+        for y in 0..h {
+            for x in 0..w {
+                if !there(x, y) {
+                    continue;
+                }
+                let rim = (x > 0 && !there(x - 1, y))
+                    || (x + 1 < w && !there(x + 1, y))
+                    || (y > 0 && !there(x, y - 1))
+                    || (y + 1 < h && !there(x, y + 1));
+                let much = if rim { 0.95 } else { 0.6 };
+                let i = y * w + x;
+                for k in 0..3 {
+                    let (under, over) = (self.col[i][k] as f32, self.veil[i].0[k] as f32);
+                    self.col[i][k] = (under + (over - under) * much) as u8;
+                }
+            }
+        }
     }
 
     /// **A marker for each body too small to see**: a 3x3 blot with a dark

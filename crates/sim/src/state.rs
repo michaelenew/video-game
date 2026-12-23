@@ -12301,11 +12301,18 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             } else {
                 aim::Stand::fighter()
             };
-            p.stoop = aim::stoop(input, p.grounded, stands);
-            let up = aim::underfoot_up(who, scene);
-            aim::swing_path(
-                p.pos, p.facing, input, p.grounded, reach, m.hand, stands, up,
-            )
+            if crate::water::fighting(p, scene.arena) {
+                let stands = aim::swing_stands(who, input, p.pos, p.facing, reach, scene);
+                let (path, drop) = aim::swing_afloat(p.pos, p.facing, input, reach, m.hand, stands);
+                p.stoop = drop;
+                path
+            } else {
+                p.stoop = aim::stoop(input, p.grounded, stands);
+                let up = aim::underfoot_up(who, scene);
+                aim::swing_path(
+                    p.pos, p.facing, input, p.grounded, reach, m.hand, stands, up,
+                )
+            }
         }
         aim::Kind::AtTheMechanic => aim::mechanic_path(p.pos, &p.mechanic),
         // From the stone she is holding churning, flat toward the crosshair's
@@ -13695,6 +13702,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
     if m.brain.aim != [0; 2] {
         h.write_u32(0x3A4C);
         h.write_u32(crate::lore::halves(m.brain.aim[0], m.brain.aim[1]));
+    }
+    if m.brain.aim_up != 0 {
+        h.write_u32(0x3A4D);
+        h.write_u32(m.brain.aim_up as u16 as u32);
     }
     // Getting up or down, and a spray a rock stopped: only when there is
     // one, so a creature that never does either hashes as it did.
