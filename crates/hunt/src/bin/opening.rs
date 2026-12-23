@@ -7,7 +7,14 @@
 //!     cargo run --release -p hunt --bin opening -- stand [--secs 60] [--at -37,88] [--no-maw]
 //!     cargo run --release -p hunt --bin opening -- walk  [--secs 240] [--wait 0] [--via-wreck] [--no-maw]
 //!
-//! `map` prints every Underfall kind: where it sleeps, how far that is from
+//!     cargo run --release -p hunt --bin opening -- way [--secs 20] [--west] [--clear 0,10,20,30,45]
+//!
+//! `way` goes along the main way (`--west`: the west way) from the foot of the
+//! terraces to the fall and has a Novice stop every ten metres and do nothing:
+//! who hurts them there, how much, and how far that creature's home is from
+//! the way. Then the same with every **huge hunter** whose home is within N
+//! metres of the way left out, for each N of `--clear`: what a den rule of
+//! that size would do. No Brackenmaw. `map` prints every Underfall kind: where it sleeps, how far that is from
 //! the wreck and from the main way, what it is, what its mind says and how it
 //! hits. `density` prints how many homes are within wake distance of points
 //! over the basin. `stand` puts a Novice (bare hands, no armour) at a point
@@ -644,6 +651,118 @@ fn walk() {
     );
 }
 
+/// What stopping at a point costs: health lost, the frame of the death if it
+/// came to that, and each kind's part.
+fn stop_at(p: (f32, f32), secs: u32, out: u64) -> (i32, Option<u32>, Vec<(usize, i32)>) {
+    let mut r = Run::new(true);
+    r.w.bred.slain |= out;
+    let o = r.o;
+    let c = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+    let at = V3::new(c(p.0), Fx::from_int(60), c(p.1)).sub(o);
+    let ground = r.w.terrain().ground_under(at);
+    let me = &mut r.w.players[0];
+    (me.pos, me.vel, me.grounded) = (V3::new(at.x, ground, at.z), V3::ZERO, true);
+    me.fall_over = ground;
+    for _ in 0..secs * 60 {
+        r.step(Input::new(0));
+        if r.died.is_some() {
+            break;
+        }
+    }
+    let mut by: Vec<(usize, i32)> = (0..KINDS)
+        .map(|k| (k, r.seen[k].damage))
+        .filter(|b| b.1 > 0)
+        .collect();
+    by.sort_by_key(|b| -b.1);
+    (r.from_bred, r.died, by)
+}
+
+fn way() {
+    let secs: u32 = arg("--secs").and_then(|s| s.parse().ok()).unwrap_or(20);
+    let line: Vec<(i32, i32)> = if flag("--west") {
+        layout::WEST_WAY.to_vec()
+    } else {
+        // From the foot of the terraces: nothing is met on them.
+        stops::ways().into_iter().filter(|p| p.1 >= 7500).collect()
+    };
+    let long = stops::length(&line);
+    let points: Vec<(i32, (f32, f32))> = (0..=long / 1000)
+        .map(|i| {
+            let ((x, z), _) = stops::at_arc(&line, i * 1000);
+            (i * 10, (x as f32 / 100.0, z as f32 / 100.0))
+        })
+        .collect();
+    let kinds: Vec<Facts> = (0..KINDS).map(facts).collect();
+    let far = |f: &Facts| from_way(&line, (f.home.0 as f32, f.home.1 as f32));
+    let huge = |f: &Facts| f.hunts && f.name.starts_with("huge");
+    println!("stopping {secs} s, every 10 m of {} m", long / 100);
+    println!(
+        "  at m     x    z   lost  died at   by (kind, its share; its home's distance from the way)"
+    );
+    for (m, p) in &points {
+        let (lost, died, by) = stop_at(*p, secs, 0);
+        if lost == 0 {
+            continue;
+        }
+        let by: Vec<String> = by
+            .iter()
+            .map(|(k, d)| format!("U{k:02} {d} ({:.0} m)", far(&kinds[*k])))
+            .collect();
+        println!(
+            "  {m:4}  {:4.0} {:4.0}  {lost:5}  {:>7}   {}",
+            p.0,
+            p.1,
+            died.map_or("-".into(), |f| format!("{:.0} s", f as f32 / 60.0)),
+            by.join(", ")
+        );
+    }
+    println!(
+        "\nhomes within 60 m of the way, nearest first (H: a huge hunter, what the rule leaves out)"
+    );
+    let mut near: Vec<&Facts> = kinds.iter().filter(|f| far(f) <= 60.0).collect();
+    near.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    for f in near {
+        println!(
+            "  {} U{:02} {:28} {:3.0} m  home {:?}  {:.1} m long, hits {} from {:.0} m{}{}",
+            if huge(f) { "H" } else { " " },
+            f.row,
+            f.name,
+            far(f),
+            f.home,
+            f.length,
+            f.damage,
+            f.reach,
+            if f.hunts { ", hunts" } else { "" },
+            if f.swarm > 0 {
+                format!(", a swarm of {}", f.swarm)
+            } else {
+                String::new()
+            }
+        );
+    }
+    println!("\nwith no huge hunter at home within N m of the way:");
+    println!("     N  left out                    stops hurt  stops killed  mean lost");
+    let clear = arg("--clear").unwrap_or("0,10,20,30,45".into());
+    for n in clear.split(',').filter_map(|v| v.parse::<f32>().ok()) {
+        let gone: Vec<&Facts> = kinds.iter().filter(|f| huge(f) && far(f) < n).collect();
+        let out = gone.iter().fold(0u64, |b, f| b | 1 << f.row);
+        let (mut hurt, mut killed, mut lost) = (0, 0, 0i64);
+        for (_, p) in &points {
+            let (l, d, _) = stop_at(*p, secs, out);
+            hurt += u32::from(l > 0);
+            killed += u32::from(d.is_some());
+            lost += i64::from(l);
+        }
+        let names: Vec<String> = gone.iter().map(|f| format!("U{:02}", f.row)).collect();
+        println!(
+            "  {n:4.0}  {:26}  {hurt:3} of {:3}  {killed:12}  {:9.0}",
+            names.join(" "),
+            points.len(),
+            lost as f64 / points.len() as f64
+        );
+    }
+}
+
 fn main() {
     let mode = std::env::args().nth(1).unwrap_or_default();
     match mode.as_str() {
@@ -651,6 +770,7 @@ fn main() {
         "density" => density(),
         "stand" => stand(),
         "walk" => walk(),
-        _ => eprintln!("opening map | density | stand | walk (see the file's header)"),
+        "way" => way(),
+        _ => eprintln!("opening map | density | stand | walk | way (see the file's header)"),
     }
 }
