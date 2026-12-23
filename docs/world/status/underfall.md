@@ -519,3 +519,8 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - **Next (agreed with the coordinator):** no more re-laying. Today's layout; widen the 27 stones under 2 m in radius and close the widest gaps; pool in; skill 50 and 75, 10 seeds, to the top; report at the first measured result.
 - **Also next:** delete `summit::PEAK` (Look has moved off it; tell Look before touching `RISE`; the comment at `shelf/mod.rs:53` is Shelf's); the plates 23 to 29; the hole's edge, square 5 m slices in `layout::lid` and `roof::infill`; blind walks of the view rock and the climb.
 - The blind Novice who reached the top used the tool's `climb course`: the way is there, not proof that a person can do it.
+
+## RESUMED (12-23, 09:11Z). Two workers; hold at 13:20Z. 8fc3233c is on the line.
+
+- wide17 (`wt/upper16`): today's layout, the 27 small stones widened, the widest gaps closed; to the top at skill 50 and 75.
+- find17 (`wt/view16`): the view rock findable from the main way up; `summit::PEAK` deleted. Then a blind walk.
