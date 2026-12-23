@@ -156,3 +156,25 @@ world crack test takes the first spade-wearer whose line runs on its own floor, 
 The Underfall's magic sheet (`magic/sheet_underfall.png`) is redrawn: 13 magical kinds of 33 as before (stone 9, light 2, dark 1, fire 1);
 six stone bodies, the light hunter and the dark one are new; the stone now wears the spades three times (a crack, which the
 Underfall had none of) as well as hurls and stamps, and the Wood's sheet is unchanged.
+
+## Laid again on the real water (2026-12-23)
+
+Engine's "the water reaches its banks" put three homes under the lake, (-48,144), (-42,132) and
+(12,102), so `ecology` was run again on that ground. The 33 kinds are the same and all live; most
+moved. `tests/bred_world.rs` excepts no home now. A Novice, bare hands, no Brackenmaw:
+
+| | first (16 relicts) | re-stocked | on the real water |
+|---|---|---|---|
+| main way, within 40 m: living kinds (bodies) + relicts | 8 (101) + 4 (71) | 14 (107) | 13 (106) |
+| via the wreck | 9 (102) + 4 (71) | 15 (164) | 14 (163) |
+| walk to the apron, damage | 79 | 155 | **0** |
+| the same, via the wreck | 79 | 62 | **0** |
+| stand 60 s at the wreck | untouched | untouched | untouched |
+| stand 60 s at (-90,110) | dead at 12 s | untouched | alive, 60 hp |
+| stand 60 s at (-60,120) | dead at 21 s | alive, 436 hp | alive, 802 hp |
+| stand 60 s at (-90,150) | dead at 24 s | untouched | alive, 210 hp |
+| stand at (42,100), east bank | dead at 24 s | dead at 31 s | **dead at 14 s** |
+
+Somebody who keeps moving is not touched; somebody who stops on the east bank dies sooner than ever.
+That bank, and the main way's missing swarm (106 bodies against 172), are still open: both are den
+rules in `ecology_place`, not taken here.
