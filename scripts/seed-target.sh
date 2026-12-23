@@ -64,12 +64,65 @@ names=" $(awk '
   END { flush(); for (n in reg) if (!(n in path)) printf "%s ", n }
 ' "${locks[@]}") "
 
+# Every registry library that is on both sides and not the same, and all that
+# rests on one: "* " (everything) if there is no telling.
+at_odds() {
+  python3 - "$giver/target" "$taker/target" "$1" "${profiles[@]}" <<'PY' || printf '*'
+import filecmp, os, re, sys
+
+giver, taker, names, profiles = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4:]
+lib = (".rmeta", ".so", ".dylib", ".dll")
+
+
+def differ(a, b):
+    try:
+        x, y = os.stat(a), os.stat(b)
+    except OSError:
+        return False
+    if (x.st_dev, x.st_ino) == (y.st_dev, y.st_ino):
+        return False
+    return x.st_size != y.st_size or not filecmp.cmp(a, b, shallow=False)
+
+
+def held(path):
+    return set(os.listdir(path)) if os.path.isdir(path) else set()
+
+
+odd = set()
+for profile in profiles:
+    a, b = (os.path.join(t, profile, "build") for t in (giver, taker))
+    for name in names:
+        for unit in held(f"{a}/{name}") & held(f"{b}/{name}"):
+            out = f"{name}/{unit}/out"
+            if any(f.endswith(lib) and differ(f"{a}/{out}/{f}", f"{b}/{out}/{f}") for f in held(f"{a}/{out}")):
+                odd.add(name)
+
+rests_on = {}
+for block in open("Cargo.lock").read().split("[[package]]")[1:]:
+    name = re.search(r'^name = "(.+?)"', block, re.M)[1]
+    listed = re.search(r"^dependencies = \[(.*?)^\]", block, re.M | re.S)
+    for dep in re.findall(r'"([^" ]+)', listed[1]) if listed else ():
+        rests_on.setdefault(dep, set()).add(name)
+todo = list(odd)
+while todo:
+    for name in rests_on.get(todo.pop(), ()):
+        if name not in odd:
+            odd.add(name)
+            todo.append(name)
+print(" ".join(sorted(odd)))
+PY
+}
+
+fits() { case "$odd" in *" $1 "* | " * ") return 1 ;; esac; }
+
 gnu=0
 cp --version >/dev/null 2>&1 && gnu=1
 clone=()
 [ "$(uname)" = Darwin ] && clone=(-c)
 start=$SECONDS
 seeded=0
+odd=unasked
+held_back=0
 stage=""
 trap '[ -z "$stage" ] || rm -rf "$stage"' EXIT
 
@@ -100,6 +153,21 @@ for profile in "${profiles[@]}"; do
     [ "$new" = 0 ] || pkgs+=("$name")
   done
   [ ${#pkgs[@]} -gt 0 ] || continue
+  if [ "$odd" = unasked ]; then
+    # Only now, as it is not free, and most calls have nothing to hand over.
+    odd=" $(cd "$here" && at_odds "$names") "
+  fi
+  if [ "$odd" != "  " ]; then
+    keep_pkgs=() keep_libs=() keep_runs=()
+    for name in "${pkgs[@]}"; do fits "$name" && keep_pkgs+=("$name"); done
+    for rel in ${libs[@]+"${libs[@]}"}; do fits "${rel%%/*}" && keep_libs+=("$rel"); done
+    for rel in ${runs[@]+"${runs[@]}"}; do fits "${rel%%/*}" && keep_runs+=("$rel"); done
+    held_back=$((held_back + ${#pkgs[@]} - ${#keep_pkgs[@]}))
+    pkgs=(${keep_pkgs[@]+"${keep_pkgs[@]}"})
+    libs=(${keep_libs[@]+"${keep_libs[@]}"})
+    runs=(${keep_runs[@]+"${keep_runs[@]}"})
+    [ ${#pkgs[@]} -gt 0 ] || continue
+  fi
   mkdir -p "$to"
   [ -n "$stage" ] || stage=$(mktemp -d "$taker/target/.seed.XXXXXX") || exit 0
 
@@ -165,4 +233,6 @@ done
 if [ "$seeded" -gt 0 ]; then
   echo "seed-target: $seeded dependency units from $giver/target in $((SECONDS - start))s" >&2
 fi
+[ "$held_back" = 0 ] ||
+  echo "seed-target: $held_back packages not handed over: they rest on ones the two checkouts built apart" >&2
 exit 0
