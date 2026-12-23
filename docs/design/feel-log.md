@@ -213,6 +213,17 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — animals are there before you are
+
+**Changed** a bred creature was drawn only while it was one of the four awake. Every kind now stands at its home
+whether or not it is awake, wakes as it stood, and goes back to rest only at its home or where nobody is looking,
+walking there if it has to. At rest it looks toward the way in, so one with eyes sees you come; coming from behind
+works until it notices. A climber that runs out of wall falls rather than being on the floor.
+**Why** the owner, playing: "I'm still seeing animals kind of pop into existence sometimes".
+**Measured** 85 pops over sixteen walks, now none (`tests/no_pops.rs`).
+**Verdict** open; not seen in the game. A sleeper that finds all four places taken cannot be struck until one is free: none
+was left so within 12 m of a walker on the three ways.
+
 ### 2026-12-23 — animals fall when they die
 
 **Changed** a dead creature has a clock (`breed::world::Live::died`, `Monster::died`) and falls by it instead of
