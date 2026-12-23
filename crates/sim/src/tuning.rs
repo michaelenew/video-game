@@ -930,6 +930,18 @@ pub fn ledge_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LedgeReach))
 }
 
+/// How far out past a sheer face's hang the rock under a rim may hold the
+/// body, and she reaches in to it (`arena::Terrain::ledge_near`).
+pub fn ledge_lean() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LedgeLean)).max(Fx::ZERO)
+}
+
+/// How far inside a rim that hangs over it the body's middle may be and still
+/// take hold of it.
+pub fn ledge_under() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LedgeUnder)).max(Fx::ZERO)
+}
+
 /// How far under the top a hanging body's feet are.
 pub fn ledge_depth() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LedgeDepth))

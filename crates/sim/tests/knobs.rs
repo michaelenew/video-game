@@ -273,6 +273,10 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
+        "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
+    ),
+    (
         "pub const FAR_FROM_INTENT: i32 = 100",
         "Level data, in `breed::marks`: the least metres between an animal's mark and the Underfall's one sign of intent (the builder's spiral), a floor `tests/marks.rs` holds so unrelated interests are not put together (lead brief, signs of intent). The marks are static and drawn, never read by a frame; a different number is a different layout, not a different feel.",
     ),

@@ -47,7 +47,9 @@ const fn c(x: i32, z: i32, foot: i32, top: i32, low: i32, high: i32) -> Course {
 pub const PEAK: [Course; 12] = [
     c(-38000, 54300, TOP - 100, 20090, 4800, 4100),
     c(-38350, 53900, 19940, 21130, 4100, 3200),
-    c(-37900, 53300, 20980, 22170, 3000, 2700),
+    // 1.2 m taller than its neighbours' step: its rim is the next footing over
+    // the rest shelf, and out of the reach of somebody on a raised stone there.
+    c(-37900, 53300, 20980, 22290, 3000, 2700),
     c(-38200, 52750, 22020, 23210, 2750, 2000),
     c(-38000, 52050, 23060, 24250, 1950, 1700),
     c(-38250, 51500, 24100, 25290, 1750, 1050),

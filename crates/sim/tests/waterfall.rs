@@ -182,7 +182,10 @@ fn the_falling_water_is_not_a_way_up() {
 
 /// **The cliff cannot be walked round**: from the foot of the falls, steering
 /// at the road above it for half a minute -- jumping now and then -- gets
-/// nobody up it. The climb is the way.
+/// nobody up it. The climb is the way: a body that takes hold of one of the
+/// climb's own ledges is on it, and no longer what this asks about (since
+/// 2026-12-23 every edge is a hold, and one steered at the road blunders up
+/// them).
 #[test]
 fn the_cliff_cannot_be_walked_round() {
     for side in [-1i32, 1] {
@@ -207,14 +210,31 @@ fn the_cliff_cannot_be_walked_round() {
             (cm(at[0] + 1500), cm(at[2] + side * 4000)),
             (cm(at[0] + 3500), cm(at[2])),
         ];
+        let mut up = Fx::ZERO;
         for (n, f) in (0..1800u32).enumerate() {
             let g = goals[(n / 600).min(2)];
             let p = w.players[0].pos.add(o);
             let aim = sim::math::atan2_turns(g.1.sub(p.z), g.0.sub(p.x)).raw() as u16;
             let jump = if f % 50 < 20 { Input::SPACE } else { 0 };
             w.advance([Input::looking_at(Input::W | jump, aim, 0), Input::new(0)]);
+            let b = &w.players[0];
+            let on = match (b.ledge.is_some(), b.grounded) {
+                (true, _) => b.ledge.edge.at,
+                (_, true) => b.pos,
+                _ => continue,
+            }
+            .add(w.map_origin());
+            // Any of the climb's tops but the cliff's own.
+            let climbing = ROUTE[..ROUTE.len() - 1].iter().any(|&i| {
+                let s = waterfall::solid(&PIECES[i], at);
+                on.y.sub(s.max.y).abs().raw() < cm(5).raw()
+                    && s.outside_at(on.x, on.z, s.max.y).raw() <= cm(50).raw()
+            });
+            if climbing {
+                break;
+            }
+            up = up.max(on.y.sub(cm(at[1])));
         }
-        let up = w.players[0].pos.add(o).y.sub(cm(at[1]));
         // Nowhere within a jump of the top.
         assert!(
             up.raw() < cm(waterfall::HEIGHT - 700).raw(),
