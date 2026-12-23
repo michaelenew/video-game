@@ -25,3 +25,5 @@ kind's patch shrinks and grass is placed again. Cover off the patches is unchang
 Not done: no picture at 3 m of U07 (the animal stands between); U12 (under the trees, 0.6 m) was looked at during
 the work and does not read at 8 m; no frame-time measurement. The land's ground tint does not change when a den goes
 cold until that ground is rebuilt.
+
+Waterfall and pinewood (`SHOT_FRAME=30 SHOT_RENDER=60`), before twice and after: 0 pixels differ either way.

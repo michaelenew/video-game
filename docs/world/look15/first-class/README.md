@@ -25,3 +25,5 @@ The flare (`game::ascend`): a shell round the body, a ring along the ground, a f
 
 Not done: only two classes pictured; the sound was tested as a cue, not listened to; in a fight against another
 player the take was not tried (the rock is offline only here); no frame-time measurement.
+
+Waterfall and pinewood (`SHOT_FRAME=30 SHOT_RENDER=60`), before twice and after: 0 pixels differ either way.
