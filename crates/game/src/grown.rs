@@ -289,11 +289,7 @@ impl Lump {
     /// section. The rings take at most their depth and a quarter off it.
     fn least(&self, p: Vec3, r: f32) -> f32 {
         let q = self.to_local.transform_point3(p) - self.middle;
-        let mut d = self.across.between(q, r).0;
-        if self.contour.frayed() && q[self.long].abs() + r >= self.half[self.long] * 0.999 {
-            d = d.min(0.0);
-        }
-        d - self.groove() * 1.25
+        self.across.between(q, r).0 - self.groove() * 1.25
     }
 
     /// **What it is certainly no more than.** Beside the part it is the

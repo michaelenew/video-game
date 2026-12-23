@@ -1,0 +1,183 @@
+--- a/crates/game/src/forms/cavern.rs
++++ b/crates/game/src/forms/cavern.rs
+@@ -45,13 +45,11 @@
+ const WORLD: u32 = 0x5ea1;
+ /// How near a hole's outline a slab's face must be to be its throat.
+ const THROAT_AT: f32 = 8.0;
+-/// A throat's cell, metres along and up.
+-const THROAT_CELL: [f32; 2] = [5.0, 7.0];
++/// A throat's cell along the face, metres (its rows are the beds').
++const THROAT_CELL: f32 = 4.0;
+ /// How far along a face from where it ends, or from where a neighbour stands
+ /// against it, the cut is brought back to the face's plane, metres.
+ const THROAT_RAMP: f32 = 4.0;
+-/// How far into the rock a throat's beds may be cut back, metres.
+-const THROAT_CUT: f32 = 3.2;
+ /// The end wall's cell and bed height, and how far a bed may be cut back.
+ const WALL_CELL: f32 = 8.0;
+ const WALL_BED: f32 = 10.0;
+@@ -351,7 +349,8 @@
+         (Vec3::Z, (min.x, max.z), (max.x, max.z)),
+     ];
+     for (out, a, b) in sides {
+-        throat(&mut kit, centre, out, a, b, floor, max.y, bone);
++        let room = if out.x != 0.0 { max.x - min.x } else { max.z - min.z };
++        throat(&mut kit, centre, out, a, b, floor, max.y, bone, room, near);
+     }
+     kit.build()
+ }
+@@ -452,11 +451,11 @@
+     y0: f32,
+     y1: f32,
+     bone: [f32; 3],
++    room: f32,
++    near: bool,
+ ) {
+     let len = (b.0 - a.0).hypot(b.1 - a.1);
+     let along = Vec3::new(b.0 - a.0, 0.0, b.1 - a.1) / len.max(1e-3);
+-    let n = (len / THROAT_CELL[0]).ceil().max(1.0) as usize;
+-    let rows = ((y1 - y0) / THROAT_CELL[1]).ceil().max(1.0) as usize;
+     let at = |s: f32, y: f32| {
+         let (x, z) = (a.0 + (b.0 - a.0) * s, a.1 + (b.1 - a.1) * s);
+         (x, z, y)
+@@ -502,28 +501,70 @@
+         }
+         smooth(d / THROAT_RAMP)
+     };
+-    let depth = |s: f32, x: f32, y: f32, z: f32| {
+-        let bed = vnoise(WORLD, (y / 9.0).floor(), (x + z) / 37.0, 11);
+-        let wob = vnoise(WORLD, (x + z) / 6.5, y / 5.5, 12);
+-        let foot = smooth((y - y0) / 7.0);
+-        THROAT_CUT * (0.15 + 0.85 * (0.6 * bed + 0.4 * wob)) * foot * ends(s)
++    // **Beds, each its own recession**: the face is a stair of broken beds, not
++    // a grid cut back by noise. A bed's riser stands at its own depth into the
++    // rock; a short tread joins it to the next, up where that is cut further
++    // back and down where it overhangs. The bed edges wander along the face
++    // (nothing in a row), and everything is a function of the world's point so
++    // that neighbouring slabs agree.
++    let bed = look::cave::THROAT_BED;
++    let tread = look::cave::THROAT_TREAD;
++    let beds = (((y1 - y0) / bed).ceil() as usize).max(1);
++    let kbase = (y0 / bed).round();
++    let cut_max = look::cave::THROAT_CUT.min(room * 0.4);
++    let edge = |k: usize, x: f32, z: f32| -> f32 {
++        if k == 0 {
++            return y0;
++        }
++        let j = vnoise(WORLD, (kbase + k as f32) * 1.9, (x + z) / 23.0, 31) - 0.5;
++        (y0 + k as f32 * bed + j * 2.0 * look::cave::THROAT_BED_JITTER).min(y1 - tread - 0.6)
++    };
++    let cut = |k: usize, s: f32, x: f32, z: f32| -> f32 {
++        let own = vnoise(WORLD, (kbase + k as f32) * 1.37, (x + z) / 29.0, 11);
++        let wob = vnoise(WORLD, (x + z) / 6.5, (y0 + k as f32 * bed) / 5.5, 12);
++        cut_max * (0.1 + 0.9 * (0.6 * own + 0.4 * wob)) * ends(s)
+     };
++    let lines = 2 * beds + 1;
++    // The vertex on line `r` at `s`: its place, height, map point and how
++    // shut in it is (the foot of a riser is in shadow).
+     let vert = |s: f32, r: usize| {
+-        let y = y0 + (y1 - y0) * r as f32 / rows as f32;
+-        let (x, z, _) = at(s, y);
+-        let d = depth(s, x, y, z);
++        let (x, z, _) = at(s, y0);
++        let (y, d, shut) = if r == 2 * beds {
++            (y1, cut(beds - 1, s, x, z), 1.0)
++        } else if r % 2 == 0 {
++            let k = r / 2;
++            (
++                edge(k, x, z),
++                if k == 0 { 0.0 } else { cut(k - 1, s, x, z) },
++                1.0,
++            )
++        } else {
++            let k = r / 2;
++            (
++                edge(k, x, z) + tread,
++                cut(k, s, x, z),
++                look::cave::THROAT_SHUT,
++            )
++        };
+         let into = -out * d;
+-        let jag =
+-            along * (vnoise(WORLD, x / 4.0, y / 4.0, 13) - 0.5) * 1.2 * (d / THROAT_CUT) * ends(s);
+-        (Vec3::new(x, y, z) + into + jag, y, x, z)
++        let jag = along
++            * (vnoise(WORLD, x / 4.0, y / 4.0, 13) - 0.5)
++            * 1.2
++            * (d / look::cave::THROAT_CUT)
++            * ends(s);
++        (Vec3::new(x, y, z) + into + jag, y, x, z, shut)
+     };
++    let step = if near { THROAT_CELL } else { THROAT_CELL * 2.0 };
++    let n = (len / step).ceil().max(1.0) as usize;
+     for i in 0..n {
+         let (s0, s1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+-        for r in 0..rows {
++        for r in 0..lines - 1 {
+             let v = [vert(s0, r), vert(s1, r), vert(s1, r + 1), vert(s0, r + 1)];
+             let pt = v.map(|(p, ..)| p - centre);
+-            let colour = |k: usize, tone: f32, stain: f32| {
+-                let (_, y, x, z) = v[k];
++            // A tread is the quad from an even line to the next.
++            let is_tread = r % 2 == 0 && r != 2 * beds;
++            let colour = |k: usize, tone: f32, stain: f32, sky: f32| {
++                let (_, y, x, z, shut) = v[k];
+                 let share = ((y - y0) / (y1 - y0)).clamp(0.0, 1.0);
+                 let (open, _) = opening(x, z);
+                 // The fall's hole is the one the day comes down brightest: its
+@@ -535,16 +576,21 @@
+                 };
+                 let lit = gain * share.powf(power) * open;
+                 let rock = look::cave::rock(tone, stain, 0.0);
++                // Pale only where the sky's light lands: a riser keeps its own
++                // rock, darker toward the foot of the bed.
++                let pale = (0.35 + 0.5 * share) * open * (0.25 + 0.75 * sky);
+                 (
+-                    look::tint::mix(rock, bone, (0.35 + 0.5 * share) * open),
+-                    1.0 + lit,
++                    look::tint::mix(rock, bone, pale).map(|c| c * (0.45 + 0.55 * shut)),
++                    1.0 + lit * shut,
+                 )
+             };
+             let m = (v[0].0 + v[2].0) * 0.5;
+-            let tone = 0.42
++            let tone = 0.38
+                 + 0.35 * vnoise(WORLD, (m.x + m.z) / 9.0, m.y / 6.0, 14)
+-                + 0.1 * (hash01(WORLD, (m.x * 2.0) as i32 as u32, (m.y * 2.0) as i32 as u32) - 0.5);
+-            let stain = vnoise(WORLD, (m.x + m.z) / 31.0, m.y / 17.0, 15);
++                + 0.1 * (hash01(WORLD, (m.x * 2.0) as i32 as u32, (m.y * 2.0) as i32 as u32) - 0.5)
++                + if is_tread { 0.18 } else { -0.08 };
++            let stain = vnoise(WORLD, (m.x + m.z) / 31.0, m.y / 17.0, 15)
++                + if is_tread { 0.0 } else { 0.25 };
+             // Two triangles a cell, the diagonal alternating.
+             let flip = (i + r) % 2 == 0;
+             let tris: [[usize; 3]; 2] = if flip {
+@@ -562,7 +608,7 @@
+                 let sky = (look::cave::THROAT_SKY[0] + look::cave::THROAT_SKY[1] * up)
+                     .clamp(look::cave::THROAT_SKY[2], look::cave::THROAT_SKY[3]);
+                 let c = t.map(|k| {
+-                    let (rgb, gain) = colour(k, tone, stain);
++                    let (rgb, gain) = colour(k, tone, stain, sky);
+                     (rgb, 1.0 + (gain - 1.0) * sky)
+                 });
+                 let lit = (raw.normalize_or(out) * raw.dot(out).signum()
+--- a/crates/look/src/cave.rs
++++ b/crates/look/src/cave.rs
+@@ -85,7 +85,16 @@
+ pub const THROAT_FACET: f32 = 0.6;
+ /// The share of the sky's gain a throat triangle takes by how far it faces up
+ /// (-1 to 1): `[at level, per unit up, least, most]`.
+-pub const THROAT_SKY: [f32; 4] = [0.3, 0.9, 0.05, 1.0];
++pub const THROAT_SKY: [f32; 4] = [0.10, 1.0, 0.04, 1.0];
++/// **The throat's beds**: how thick one is, how far its edge wanders up and
++/// down along the face (each way), the short slope that joins it to the next,
++/// how far into the rock a bed may be cut back, and how much of its light and
++/// colour the foot of a riser keeps (the corner of a step is in shadow).
++pub const THROAT_BED: f32 = 5.0;
++pub const THROAT_BED_JITTER: f32 = 1.4;
++pub const THROAT_TREAD: f32 = 0.9;
++pub const THROAT_CUT: f32 = 5.5;
++pub const THROAT_SHUT: f32 = 0.5;
+ 
+ /// **Cave rock** (`docs/world/roof/light-plan.md`, step 3): what the roof's
+ /// underside, the walls of the pit and the throats are made of. A slate that

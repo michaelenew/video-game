@@ -147,13 +147,70 @@ pub const GLINT_PX: f32 = 6.0;
 pub const GLINT_THIN: f32 = 0.28;
 
 /// **The shaft is air**: how hard a beam fades as its face turns edge-on to the eye
-/// (an exponent on the cosine between them: `BEAM_EDGE` 1.5 is nothing at the
-/// silhouette and full where the face is square on), the share of its brightness left
+/// (an exponent on the cosine between them: nothing at the
+/// silhouette and full where the face is square on, and the higher it is the wider
+/// the soft side), the share of its brightness left
 /// between the beams (`BEAM_GAP`), and the three wavelengths the beams are laid in round
 /// its outline, in metres (`BEAM_WAVES`): broad shafts, and finer ones across them.
-pub const BEAM_EDGE: f32 = 1.5;
+pub const BEAM_EDGE: f32 = 2.6;
 pub const BEAM_GAP: f32 = 0.25;
 pub const BEAM_WAVES: [f32; 3] = [34.0, 19.0, 11.0];
+/// How many points the shaft's own outline has, and how far along it a point is
+/// averaged with its neighbours ([`rounded`]: the spread of the weights, as a share
+/// of the way round). The hole is torn; the light below it is not: a tenth of the way
+/// round takes every tooth off and leaves the hole's broad shape.
+pub const BEAM_POINTS: usize = 64;
+pub const BEAM_ROUND: f32 = 0.09;
+/// Over how many metres a beam fades out in front of anything solid it runs into,
+/// so that no rock cuts a line across it.
+pub const BEAM_SOFT: f32 = 14.0;
+/// Over how many metres from the eye a beam's wall fades in, so passing through
+/// it is not passing through a sheet.
+pub const BEAM_NEAR: f32 = 8.0;
+/// The share of a beam's height at its top over which it fades out, under the lid:
+/// its rim is never a line across the sky in the hole.
+pub const BEAM_TOP: f32 = 0.12;
+
+/// **An outline with its teeth taken off**: `points` points evenly spaced along
+/// `outline`, each the Gaussian-weighted mean of those round it (`spread`, a share
+/// of the way round). What the shaft of light is built round: the torn hole's broad
+/// shape, with no corner in it.
+pub fn rounded(outline: &[[f32; 2]], points: usize, spread: f32) -> Vec<[f32; 2]> {
+    let n = outline.len();
+    let edge = |i: usize| {
+        let (a, b) = (outline[i], outline[(i + 1) % n]);
+        (b[0] - a[0]).hypot(b[1] - a[1])
+    };
+    let round: f32 = (0..n).map(edge).sum();
+    // Evenly spaced along it.
+    let mut even = Vec::with_capacity(points);
+    let (mut i, mut before) = (0usize, 0.0f32);
+    for k in 0..points {
+        let at = round * k as f32 / points as f32;
+        while before + edge(i) < at && i + 1 < n {
+            before += edge(i);
+            i += 1;
+        }
+        let t = ((at - before) / edge(i).max(1e-6)).clamp(0.0, 1.0);
+        let (a, b) = (outline[i], outline[(i + 1) % n]);
+        even.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+    let sigma = (spread * points as f32).max(0.5);
+    let reach = (sigma * 3.0).ceil() as i32;
+    (0..points)
+        .map(|k| {
+            let (mut sum, mut all) = ([0.0f32; 2], 0.0f32);
+            for d in -reach..=reach {
+                let w = (-0.5 * (d as f32 / sigma).powi(2)).exp();
+                let p = even[(k as i32 + d).rem_euclid(points as i32) as usize];
+                sum = [sum[0] + p[0] * w, sum[1] + p[1] * w];
+                all += w;
+            }
+            [sum[0] / all, sum[1] / all]
+        })
+        .collect()
+}
+
 /// The new hole's shaft, as a share of [`SHAFT_GAIN`].
 pub const SHAFT_NEW: f32 = 0.06;
 /// And down the fall's hole: steeper, so the pool lies under the hole and the
@@ -392,6 +449,32 @@ mod tests {
 
     fn rect(x: [f32; 2], z: [f32; 2]) -> Vec<[f32; 2]> {
         vec![[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]
+    }
+
+    #[test]
+    fn the_shaft_has_no_tooth_in_it() {
+        let turn = |p: &[[f32; 2]]| {
+            let n = p.len();
+            (0..n)
+                .map(|i| {
+                    let (a, b, c) = (p[i], p[(i + 1) % n], p[(i + 2) % n]);
+                    let one = (b[1] - a[1]).atan2(b[0] - a[0]);
+                    let two = (c[1] - b[1]).atan2(c[0] - b[0]);
+                    let d = (two - one).rem_euclid(std::f32::consts::TAU);
+                    d.min(std::f32::consts::TAU - d)
+                })
+                .fold(0.0f32, f32::max)
+        };
+        for hole in holes() {
+            let soft = rounded(&hole.outline, BEAM_POINTS, BEAM_ROUND);
+            assert!(turn(&hole.outline) > 0.6, "the hole itself is torn");
+            assert!(turn(&soft) < 0.35, "a corner of {}", turn(&soft));
+            // It stays under its hole: its broad shape, not another.
+            let (bx, bz) = bounds(&hole.outline);
+            for p in &soft {
+                assert!(p[0] >= bx[0] && p[0] <= bx[1] && p[1] >= bz[0] && p[1] <= bz[1]);
+            }
+        }
     }
 
     #[test]
