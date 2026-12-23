@@ -8828,7 +8828,7 @@ fn step_player(
     let wall_normal = r.wall_normal;
     let hit_a_wall = r.wall;
     let pushing = p.vel;
-    let r = stones::resolve_body(field, r.pos, r.vel, r.grounded, was_grounded);
+    let r = stones::resolve_against(field, scene.arena, r, was_grounded);
     p.pos = r.pos;
     p.vel = r.vel;
     p.grounded = r.grounded;

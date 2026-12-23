@@ -929,6 +929,44 @@ pub fn slide_to(players: &mut [Player; MAX_PLAYERS], index: usize, to: V3, arena
 // Stones against fighters
 // ---------------------------------------------------------------------------
 
+/// **[`resolve_body`] after the terrain's own answer `r`, and the stone gives
+/// way where the two cannot both be had.**
+///
+/// The rock pushes a body into the stone, the stone pushes it back into the
+/// rock, and a body between them went nowhere, whatever it pressed: a corner
+/// of the mountain and an Elementalist's own stone held her (2026-12-23). So
+/// where a stone moves a body sideways, the rock is asked again, and the
+/// stone after it, a few times; wedged in a gap that narrows, the two soon
+/// agree on somewhere further out. Where they never do, she is let through the
+/// stone, and the rock's answer stands.
+pub fn resolve_against(
+    field: &Field,
+    arena: &Terrain,
+    r: arena::Resolved,
+    was_grounded: bool,
+) -> arena::Resolved {
+    /// How many times each is asked, and how near to agreeing is agreeing.
+    const ROUNDS: usize = 6;
+    const AGREED: Fx = Fx::ratio(1, 50);
+    let first = resolve_body(field, r.pos, r.vel, r.grounded, was_grounded);
+    let moved = |a: V3, b: V3| V3::new(a.x.sub(b.x), Fx::ZERO, a.z.sub(b.z)).flat_len();
+    let mut at = first.pos;
+    if moved(at, r.pos).raw() == 0 {
+        return first;
+    }
+    for _ in 0..ROUNDS {
+        let rock = arena.resolve(at, V3::ZERO, first.grounded).pos;
+        if moved(rock, at).raw() <= AGREED.raw() {
+            return first;
+        }
+        at = resolve_body(field, rock, V3::ZERO, first.grounded, first.grounded).pos;
+        if moved(rock, at).raw() <= AGREED.raw() {
+            return first;
+        }
+    }
+    r
+}
+
 /// Push a fighter out of the stones, and tell them what they are standing on.
 ///
 /// The arena's least-penetration rule against a cylinder instead of a box. A
