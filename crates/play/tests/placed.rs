@@ -110,8 +110,26 @@ fn the_stones_start_stands_over_the_pool() {
     assert!(said.contains("started place underfall_stones"), "{said}");
     s.run("step 2s");
     let (x, y, z) = feet(&s);
-    assert!((x + 6.6).abs() < 0.3 && (z - 552.6).abs() < 0.3, "{x} {z}");
-    assert!((19.0..20.5).contains(&y), "standing at {y}");
+    // The highest floating stand of the course under 23 m that is over deep water.
+    let w = s.world();
+    let o = w.map_origin();
+    let deep = |at: (i32, i32)| {
+        let (x, z) = (sim::Fx::ratio(at.0, 100), sim::Fx::ratio(at.1, 100));
+        w.terrain()
+            .water_depth_at(x.sub(o.x), z.sub(o.z))
+            .map_or(0.0, |d| d.to_f32_for_render())
+    };
+    let stone = sim::underfall::course::course()
+        .stands
+        .iter()
+        .filter(|s| matches!(s.sort, sim::underfall::course::Sort::Float))
+        .filter(|s| (900..2300).contains(&s.top) && deep(s.at) >= 1.6)
+        .max_by_key(|s| s.top)
+        .expect("a stone over the pool");
+    let (sx, sz) = (stone.at.0 as f32 / 100.0, stone.at.1 as f32 / 100.0);
+    assert!((x - sx).abs() < 0.3 && (z - sz).abs() < 0.3, "{x} {z}");
+    let top = stone.top as f32 / 100.0;
+    assert!((y - top).abs() < 0.3 && y > 17.0, "standing at {y}");
     assert!(s.world().players[0].grounded);
 }
 

@@ -206,3 +206,61 @@ fn the_crystals_are_dense_in_places_and_bare_in_others() {
     );
     assert!(table.iter().any(|c| c.over_water) && table.iter().any(|c| !c.over_water));
 }
+
+/// **A point exactly on a seam has ground under it.** The roof is boxes, and
+/// a box covers only what is strictly inside it: wherever a point has rock a
+/// couple of centimetres to all four sides of it, it has rock under it too.
+/// Asked at every `x` and `z` any box of the roof starts or ends at, and half
+/// way between each two, round the fall's hole and everywhere else.
+#[test]
+fn no_seam_of_the_roof_drops_a_body() {
+    let mut boxes = layout::lid();
+    boxes.extend(roof::near());
+    boxes.extend(roof::infill());
+    let lines = |of: fn(&sim::arena::Solid) -> [Fx; 2]| {
+        let mut v: Vec<i32> = boxes.iter().flat_map(of).map(|e| e.raw()).collect();
+        v.sort_unstable();
+        v.dedup();
+        let mids: Vec<i32> = v.windows(2).map(|w| w[0] + (w[1] - w[0]) / 2).collect();
+        v.extend(mids);
+        v
+    };
+    let xs = lines(|s| [s.min.x, s.max.x]);
+    let zs = lines(|s| [s.min.z, s.max.z]);
+    let near = Fx::ratio(3, 100).raw();
+    let (mut asked, mut dropped) = (0u32, Vec::new());
+    for &z in &zs {
+        // The boxes whose z is anywhere by this line.
+        let row: Vec<_> = boxes
+            .iter()
+            .filter(|s| s.min.z.raw() <= z + near && s.max.z.raw() >= z - near)
+            .collect();
+        let covered = |x: i32, z: i32| {
+            row.iter()
+                .any(|s| s.over(Fx::from_raw(x), Fx::from_raw(z), Fx::ZERO))
+        };
+        for &x in &xs {
+            let round = [(-1, -1), (-1, 1), (1, -1), (1, 1)];
+            if !round
+                .iter()
+                .all(|&(a, b)| covered(x + a * near, z + b * near))
+            {
+                continue;
+            }
+            asked += 1;
+            if !covered(x, z) {
+                dropped.push((
+                    Fx::from_raw(x).to_f32_for_render(),
+                    Fx::from_raw(z).to_f32_for_render(),
+                ));
+            }
+        }
+    }
+    assert!(asked > 50_000, "{asked} points asked");
+    assert!(
+        dropped.is_empty(),
+        "{} points drop through, the first {:?}",
+        dropped.len(),
+        &dropped[..dropped.len().min(12)]
+    );
+}

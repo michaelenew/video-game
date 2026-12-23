@@ -353,7 +353,22 @@ pub(super) fn lid(
             let far = look::lightwell::haze((o + mid - eye).length());
             let col = p.hazed(col, horizon.map(|v| v * look::growth::UNDERSIDE_HAZE), far);
             // Lit from below by the meadow: it takes the light a top does.
-            kit.poly_lit(&quad, -Vec3::Y, Vec3::new(0.0, 1.0, 0.0), ceil1(col));
+            // Cut back from the great fall's hole, as the roof's slabs are.
+            let at = ks.map(|k| grid[k].at);
+            let up = Vec3::new(0.0, 1.0, 0.0);
+            let Some(cells) = super::fallwall::cut_back(at) else {
+                kit.poly_lit(&quad, -Vec3::Y, up, ceil1(col));
+                continue;
+            };
+            for cell in cells {
+                let part = cell.map(|[u, v]| {
+                    let [x, z] = super::fallwall::between(at, u, v);
+                    let y = quad[0].y + (quad[1].y - quad[0].y) * u;
+                    let far = quad[3].y + (quad[2].y - quad[3].y) * u;
+                    local(x, y + (far - y) * v, z)
+                });
+                kit.poly_lit(&part, -Vec3::Y, up, ceil1(col));
+            }
         }
     }
     let under_end = kit.len();
@@ -406,6 +421,14 @@ pub(super) fn lid(
             .collect()
     };
     for (e, side) in sides.iter().enumerate() {
+        // By the great fall's hole the face is that hole's own wall.
+        let by_the_fall = |k: usize| {
+            let at = grid[k].at;
+            at[1] > 490.0 && super::fallwall::nearest(at[0], at[1]).1 < super::fallwall::REACH
+        };
+        if side.rent && by_the_fall(side.a) && by_the_fall(side.b) {
+            continue;
+        }
         let (a, b) = (ring(side.a), ring(side.b));
         let out = Vec3::new(side.out[0], -0.35, side.out[1]);
         let um = grid[side.a].at[0] + 0.57 * grid[side.a].at[1];
@@ -659,4 +682,5 @@ pub(super) fn lid(
     summit::ground(above, kit, &ground, o, p);
     summit::scatter(above, &ground, o, p);
     summit::backing(kit, &ground, o, p);
+    super::fallwall::wall(kit, p, o);
 }

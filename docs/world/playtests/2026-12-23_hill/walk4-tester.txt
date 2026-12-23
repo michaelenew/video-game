@@ -1,0 +1,72 @@
+REPORT
+
+1. What I did, in order
+   frame 2: Started underfall_hill as a Novice, bare hands, hp 1000, on stone on a hill in a huge roofed cavern.
+   frame 26: Looked round. Saw lakestilts about 450 m off, water below and a waterfall or pillar.
+   frame 106: Looked down and saw stones stepping up a dome in front of me.
+   frame 241: Ran and jumped up to the top (y84).
+   frame 635: Watched a brackenmaw climbing about 317 m off.
+   frame 695-725: Saw a toothed hole in the roof, a terraced cliff with coloured beams, and a pillar with stones spiralling up it.
+   frame 1461-2142: Walked toward the terraces. Stopped on the hillside because `go` wanted ground I had not seen.
+   frame 2262-2442: Walked down the stone steps, slid off and landed hard (-85).
+   frame 2702: Fell again (-579, hp 336).
+   frame 3471-4068: Approached a red four-legged creature. It raised a slab to throw, so I dodged and ran.
+   frame 5587-6207: Stood 5 m from a big red six-legged creature for 10 s. It did nothing.
+   frame 8547: Heard the caravan wagon. The walk there stalled under the cliff.
+   frame 12495: Picked up a salve and used it (hp 686).
+   frame 14979-15631: Reached the wreck. Took the spear and the mail coat.
+   frame 16154-16328: Took another salve and used it (hp 1000).
+   frame 16798-17134: Fought and killed a small four-legged creature.
+   frame 17390: Took another salve.
+   frame 18327-20631: Fought the brackenmaw. Dodged its first pounce, then traded blows. Its hp went 6790 to 3466, mine fell to 657, the mail broke and the spear went down to 14 blows.
+   frame 21274-21455: Ran to re-arm. The brackenmaw followed, with a 6 m two-legged creature beside it, and its pounce hit me (-90).
+   frame 22058: "the brackenmaw limps away to its den".
+   frame 23537-23789: Got out of a 6 m creature's stamp ring and away from its rake.
+   frame 27205-29655: The walk to the wreck got stuck twice under the terraces.
+   frame 31020: `climb` took me up in 11 steps.
+   frame 31229: Took the boiled jerkin and the maul.
+   frame 31515-31635: Swung the maul at nothing, jumped and crouch-walked.
+   frame 33765: Stood on a ledge for 30 s looking over the basin.
+   frame 34433-34658: Walked in among the lakestilts and killed a swarm with the maul.
+   frame 34717-35146: Killed a many-legged crawler. Blood and drag marks showed up nearby at 34849.
+   frame 35595-35700: Followed the marks. A small creature rushed me.
+   frame 36220: Looked up through the roof hole and saw blue sky.
+
+2. The moments
+   Arrival: I expected to be told where I was or what to do. I got a blue figure on a block, a cave and no goal. Frame 2.
+   First sight: I expected flat ground ahead. There was a dome with stones climbing it, water far below and a roof overhead, so I climbed to the top. Frames 106-241.
+   First fight: I expected the red thing by the stairs to be harmless or a simple scrap. It threw a slab and I ran (frames 3471-4068). My first real fight was the small creature, which took 13 hp and then 12 off me through the mail before it died (frames 16798-17134). The big one came at frames 18327-22058. I expected to die, but most hits cost about 30, and it left at about half health.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 2112: `go tree` refused with "ground you have not seen", even though I was looking straight at the trees. I looked round and it still would not go, so I walked by hand.
+   frame 2142: `goto` said "no open landing left" on the hillside. I walked down the steps instead and took two bad falls.
+   frame 8547-12279: I could not find the way up to the wagon. It was in earshot for thousands of frames.
+   frame 15019-15404: `take` said nothing was within reach although `obs` listed the jerkin at 3 m (frame 15164). I walked to each piece and took it.
+   frame 12399: `take salve; use` in one line failed, because the take only happens on the next frame.
+   frame 27205 and 29655: stuck under the cliff again on the way to the wagon. `climb` solved it at 31020.
+   frame 18500-20631: The fight was mostly me repeating one attack command, and it grew dull between the big moments.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36220: Standing at -44,129 among the posts, looking up at the sky through the roof hole, hp 411, maul with 16 blows left, no salves. Which it was: something else. I had passed the 10 minutes of game time I was asked for and decided to stop.
+   What I still wanted to do next, and what stopped me: follow the blood to the brackenmaw's den, climb the spiral pillar toward the sky, and visit the spiral-topped hill. Only my decision to stop.
+
+4. I wish I could ...
+   ... be shown the way up to a place I can see and hear (walking to the wagon, frames 8547 and 29655).
+   ... see how high a drop is before I step off it (the stairs, frames 2262-2702).
+   ... have `take` work when the list says the thing is 3 m away (the wreck, frame 15164).
+   ... know what the coloured beams mean before walking to them (frame 4122).
+   ... know the red creatures' names and whether they will attack (frames 3322 and 5607).
+   ... climb the red tree with ledges beside the big six-legged thing (frame 6227; I looked at it but never tried).
+
+5. It would be cool if ...
+   ... the brackenmaw's den were somewhere I could creep up to and find it licking its wounds (after frame 22058).
+   ... the lakestilt herd noticed that I had driven off their hunter (frame 34433).
+   ... the big two-legged creature and the brackenmaw fought each other when they met (frame 21455).
+
+6. Would I go on? Why, or why not?
+   Yes. The sky through the roof (frame 36220), the blood trail (frame 34849) and the pillar with steps spiralling up it (frame 725) all look like places to reach. The wagon gear gave me a reason to plan: when the spear and mail wore out I went back for more (frames 20631-31229). I would be less keen if getting around the cliffs kept sticking.
+
+7. Answers at pauses
+   The game asked no questions at any pause.
+

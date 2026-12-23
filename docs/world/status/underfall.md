@@ -552,3 +552,40 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - play `rig_faults` (`a_landmark_is_not_arrived_at_from_where_it_is_not`): from the foot's stone 5, now 4.28 m in radius, `go course` ends on a ledge of the lookout's pillar at (8.29, 4.50, 549.04) and says `arrived`, 3.1 m off. Rig's test and tool: asked Rig to rule. If the stone must change, the climb is measured again.
 - **Next, in order**: Rig's ruling, the line merged, the gate, the offer (climb version 2, the view rock's way, `underfall_hill`). Then the bottom 25 m (shore plates 23 to 29, line stone 0, foot stones 6 to 11), judged at skill 50 to 50 m.
 - Also to do: Engine's 5db24605 mends the hold on the hill (run our case, correct the 45-degree note in `underfall_hill_holds.rs`); two pockets on the Lip a body cannot walk or dodge out of, (-37.7, 36.0, 34.3) and (-15.2, 18.0, 54.5) (jumping not tried); the testers' picture now shows rock through turf, so the view rock can be walked again; the rim's rows overlapped before Look's drawing.
+
+## OFFERED 7c212fac (12-23, 13:06Z): gate PASS in 1015 s, 3263 passed. HOLDING until woken.
+
+- Rig ruled the `arrived` fault the tool's and mended it (2a42d141); the stone and the test stand.
+- Engine's 5db24605 (the hilltop hold) came on the line after this gate: merged here since, not gated together. First thing next: run our hold case on it and correct the 45-degree note in `tests/underfall_hill_holds.rs`; measure the climb's baseline again, as it changes how a hang climbs.
+- Then the bottom 25 m, as above.
+
+## RESUMED (12-23, 14:11Z). Two workers; hold at 18:20Z. 7c212fac is on the line.
+
+- foot18 (`wt/upper16`): the bottom 25 m, judged at skill 50 to 50 m, then to the top.
+- lip18 (`wt/view16`): the two pockets on the Lip; the rim's rows overlapped, ready for Look; then a first step that shows from the apron.
+
+**14:11Z window, so far.**
+- The two pockets on the Lip are no traps: a body there is in a ledge climb, which a half-second look reads as held (`tests/lip_pockets.rs`; told Engine). No ground changed.
+- The rim, our half, ready: `docs/world/rim17/rim18.patch` (2 cm overlaps; 231 sim tests and 49 forms tests passed on it). Waits for Look's throat.
+- The climb's baseline on today's code: skill 50 to the lookout 8/10, 50 m 0/10, best 45.7 m, deaths 7; skill 75 to 50/95/140 m/top 8/3/2/2, deaths 7.
+- **First step from the apron: two rocks tried and dropped** (`docs/world/first18`, before and after). At a level look the broad flat-topped boulder at the right already reads as the step; the rocks were dark humps in front of it. The old fault was mostly the camera looking up from 6 m off the pillar.
+- The channel's bank at (1.8, 291.7) is walkable at a quarter pace (slope 1.01 of 1.05); left; a walk-out test added (`tests/underfall_channel.rs`).
+- The climb: version 1 (foot stones moved over the lake) took skill-50 deaths 7 -> 0 but fails `underfall_line_falls` and the lake view: next window. Version 3 (sunk stone trimmed): 50 m 0 -> 1 of 10, deaths 7 -> 6. Version 4 (wider foot stones on top) being measured.
+- **The view rock is found** (blind walk 4, audit PASS, the testers' picture now drawing rock through turf): from the last tread they followed the stones over the brow on to the rock itself in 5 s and looked at the view for 7 more. One walk. **Going down the hill hurt them again** (85, then 579): four walkers of four have fallen off that hill.
+- **The hill's way down: tried, not taken** (`docs/world/hill18`). 117 free ledges on the east face took straight walks off the summit from 29 that kill of 108 to none, mean loss 734 to 226, but the hill looked like a heap of blocks from the plain, and it made a trap and six bad hangs. Next: one visible chain of big ledges each way, north-east and south-east.
+- **The moved foot, shape 2** (`wt/upper16`): skill 50 to 50 m 0 -> 4 of 10, deaths 7 -> 3. Sim list 204 passed; play 44 of 45: Engine's start `underfall_stones` stands on a stone that moved; asked Engine.
+
+**The moved foot taken on to this branch (12-23, 17:35Z), not offered yet.** `course.rs` shape 2, the sunk stone trimmed (`spray.rs`). Seeds 0-9, 15 min, before / after:
+- skill 50: lookout 8 / 10, 50 m 0 / 4, 95 m 0 / 0, deaths 7 / 3, median height 31 / 38, best 46 / 63 m
+- skill 75: 50 m 8 / 8, 95 m 3 / 4, top 2 / 1, deaths 7 / 3, median time to 50 m 114 / 72 s
+- Pictures `docs/world/upper16/foot_moved.jpg`: the next stone is in view on all five; from stones 2 and 6 which of two is next is a guess.
+- **Waits on Engine's yes**: the start `underfall_stones` and its test (`play` `placed`) made to follow the stone. If no: revert that one commit and hold the foot.
+- Next: at skill 50 most health now goes in falls on to other foot stones; line stone 0 on to a shore plate, about 400 a slip; `course::SUNK`.
+- Look has drawn the rim's wall and offers it with our rim18 next window. The solid's edge still reads as square steps from the top (theirs to us, not urgent).
+
+## HOLDING. OFFERED 318506b0 (12-23, 18:14Z, on Engine's yes to 52325afc): gate PASS in 841 s, 3295 passed.
+
+- Engine agreed to 52325afc (the start `underfall_stones` and its test follow the stone).
+- When woken: merge the line (Shelf's first steps, Look's splash), gate again if the line touches what we do.
+- Then, my pick: (1) falls from one foot stone on to another and off line stone 0, at skill 50, to 6 of 10 at 50 m; (2) two visible chains of big ledges down the hill, north-east and south-east. The rim comes in with Look's wall.
+- Nothing is running. Worktrees: wt-upper16 (`wt/upper16`, merged here), wt-view16 (`wt/hill18`, merged here; `wt/rim18` is kept as `docs/world/rim17/rim18.patch`).

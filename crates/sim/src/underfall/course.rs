@@ -184,6 +184,20 @@ pub const EASY_R: i32 = 430;
 /// from.
 pub const WEST_PAD: (i32, i32) = (-40, 53915);
 pub const EAST_PAD: (i32, i32) = (730, 54320);
+/// **The arm's upper stones, over the deep water north of the lookout**: the
+/// arm's stone (its place on the arm), `x`, `z`, top, radius. The rule above
+/// would wind them south over the apron, where a slip from 13 to 18 m comes
+/// down on dry ground; here it comes down in the lake.
+pub const UPPER: [(usize, i32, i32, i32, i32); 6] = [
+    (4, 1480, 55550, 1190, 300),
+    (5, 1850, 56350, 1400, 300),
+    (6, 1420, 56860, 1600, 300),
+    (7, 740, 56780, 1810, 290),
+    (8, 1100, 56240, 2000, 260),
+    (9, 710, 55830, 2200, 260),
+];
+/// The arm's hops with no bypass beside them: the upper ones, over the lake.
+const UPPER_PAIRS: std::ops::Range<usize> = 3..9;
 /// How many tall spires stand about the foot: behind it, north and east of
 /// the lookout (round 10: one; there were three, and west of the lookout).
 pub const LOOSE: usize = 1;
@@ -1162,13 +1176,17 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
                 stands[i] = cand;
             }
         }
+        for &(j, x, z, top, r) in &UPPER {
+            let s = &mut stands[route[j]];
+            (s.at, s.top, s.form) = ((x, z), top, Form::Disc { r });
+        }
         // **The braid**: a bypass beside some of the arm's hops, a stone a
         // hop from both its ends, of a height between theirs, off to one
         // side of the line: a body may take it or not, so the way up is
         // many ways.
         let on_arm: Vec<usize> = route.clone();
         for (j, pair) in on_arm.windows(2).enumerate() {
-            if pick(seed, 700 + j as u32, 100) >= BRAID_PCT {
+            if pick(seed, 700 + j as u32, 100) >= BRAID_PCT || UPPER_PAIRS.contains(&j) {
                 continue;
             }
             let (a, b) = (stands[pair[0]], stands[pair[1]]);

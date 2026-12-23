@@ -30,6 +30,7 @@ use super::layout::{SHELF_TOP, SHELF_UNDER, SLICE};
 use super::rent::{self, Z_FAR, Z_NEAR};
 use crate::arena::{Material, Solid};
 use crate::atlas::Plan;
+use crate::fixed::Fx;
 
 /// Where the near roof starts, in `z`: the mountain behind the Lip is over
 /// 170 m from here back, above the roof's top.
@@ -52,6 +53,77 @@ pub const WALL_JAG: [i32; 10] = [0, 6, 2, 9, 4, 0, 7, 3, 8, 1];
 /// Where the wall's chunks end in `x`: the land is over 160 m by +-760.
 pub const WALL_X: [i32; 11] = [-800, -600, -450, -300, -150, 0, 150, 300, 450, 600, 800];
 
+/// **The roof's boxes overlap by two centimetres where two meet.** A box
+/// covers the points strictly inside it (`Solid::covers_at`), so where two
+/// only met, a point exactly on the seam had no ground under it, and a body
+/// put there fell through the roof. A box reaches past a side of itself only
+/// where **the whole of that side** is met by rock, so the outline round a
+/// hole is where it was. Two and not one: the drawing's own test
+/// (`game::forms::summit`) reads a point within 1 mm divided by the overlap
+/// of a sliver as inside it, 10 cm for one centimetre.
+///
+/// `boxes` are some of the roof's, out of the lid's, [`near_boxes`] and
+/// [`infill_boxes`]; what they meet is looked for in all three.
+pub(super) fn lap(boxes: &mut [Solid]) {
+    let by = Fx::ratio(1, 50);
+    let mut all = super::layout::lid_boxes();
+    all.extend(near_boxes());
+    all.extend(infill_boxes());
+    for s in boxes {
+        let was = *s;
+        let (x, z) = ((was.min.x, was.max.x), (was.min.z, was.max.z));
+        let met = |side: (Fx, Fx), on: &dyn Fn(&Solid) -> Option<(Fx, Fx)>| {
+            covered(side, all.iter().filter_map(on).collect())
+        };
+        let east = met(z, &|o| (o.min.x == x.1).then_some((o.min.z, o.max.z)));
+        let mut west = met(z, &|o| (o.max.x == x.0).then_some((o.min.z, o.max.z)));
+        let mut south = met(x, &|o| (o.min.z == z.1).then_some((o.min.x, o.max.x)));
+        let mut north = met(x, &|o| (o.max.z == z.0).then_some((o.min.x, o.max.x)));
+        // Grown two ways it gains the corner between them as well, which
+        // neither side's neighbour need cover: give one of the two up there.
+        let half = Fx::from_raw(by.raw() / 2);
+        let rock = |px: Fx, pz: Fx| all.iter().any(|o| o.over(px, pz, Fx::ZERO));
+        let (e, w) = (x.1.add(half), x.0.sub(half));
+        let (so, no) = (z.1.add(half), z.0.sub(half));
+        if west && north && !rock(w, no) {
+            north = false;
+        }
+        if east && north && !rock(e, no) {
+            north = false;
+        }
+        if west && south && !rock(w, so) {
+            west = false;
+        }
+        if east && south && !rock(e, so) {
+            south = false;
+        }
+        if east {
+            s.max.x = s.max.x.add(by);
+        }
+        if west {
+            s.min.x = s.min.x.sub(by);
+        }
+        if south {
+            s.max.z = s.max.z.add(by);
+        }
+        if north {
+            s.min.z = s.min.z.sub(by);
+        }
+    }
+}
+
+/// Is the whole of `from..to` in the `spans`?
+fn covered((from, to): (Fx, Fx), mut spans: Vec<(Fx, Fx)>) -> bool {
+    spans.sort_unstable_by_key(|s| s.0.raw());
+    let mut at = from;
+    for (a, c) in spans {
+        if a.raw() <= at.raw() && c.raw() > at.raw() {
+            at = c;
+        }
+    }
+    at.raw() >= to.raw()
+}
+
 /// A roof box, in whole metres. Its underside is 30 cm under the lid's, so
 /// that where it meets the lid's mesh the two are not one plane.
 fn slab(x0: i32, x1: i32, z0: i32, z1: i32) -> Solid {
@@ -66,6 +138,13 @@ fn slab(x0: i32, x1: i32, z0: i32, z1: i32) -> Solid {
 /// as the lid's own are (`layout::lid`), so the two meet along the rim; in
 /// the new hole's reach, only back to its back edge.
 pub fn near() -> Vec<Solid> {
+    let mut out = near_boxes();
+    lap(&mut out);
+    out
+}
+
+/// [`near`] before [`lap`].
+fn near_boxes() -> Vec<Solid> {
     let mut out = Vec::new();
     let (hx0, hx1) = rent::NEW_HOLE_X;
     for w in rent::FRONT.windows(2) {
@@ -107,51 +186,99 @@ pub fn near() -> Vec<Solid> {
 /// A run of equal slices: `z` from, `z` to, and the spans filled.
 type Run = (i32, i32, Vec<(i32, i32)>);
 
-/// **The rent, filled but for the fall's hole**: slices across it, as the
-/// lid's are, each the rent's spans less the hole's.
-pub fn infill() -> Vec<Solid> {
+/// What is left of `from..to` once the `holes` are cut from it (the holes in
+/// any order).
+pub(super) fn less(from: i32, to: i32, mut holes: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+    holes.sort_unstable();
     let mut out = Vec::new();
-    let mut run: Option<Run> = None;
-    let flush = |out: &mut Vec<Solid>, run: Option<Run>| {
-        if let Some((z0, z1, v)) = run {
-            for (a, c) in v {
-                out.push(slab(a, c, z0, z1));
-            }
+    let mut at = from;
+    for (a, c) in holes {
+        if a > at && at < to {
+            out.push((at, a.min(to)));
         }
+        at = at.max(c);
+    }
+    if at < to {
+        out.push((at, to));
+    }
+    out
+}
+
+/// **The rent, filled but for the fall's hole**: slices across it, as the
+/// lid's are; and round the hole, the rows of its torn rim
+/// ([`rent::torn_rows`]).
+pub fn infill() -> Vec<Solid> {
+    let mut out = infill_boxes();
+    lap(&mut out);
+    out
+}
+
+/// [`infill`] before [`lap`].
+fn infill_boxes() -> Vec<Solid> {
+    let mut out = Vec::new();
+    // Centimetres throughout.
+    let (wx0, wx1) = (rent::TORN_X.0 * 100, rent::TORN_X.1 * 100);
+    let spans = |z_cm: i32| {
+        let r = rent::spans(z_cm / 100);
+        r.x[..r.n]
+            .iter()
+            .map(|&(a, c)| (a * 100, c * 100))
+            .collect::<Vec<_>>()
     };
+    let mut rows = Vec::new();
     let mut z = Z_NEAR;
     while z < Z_FAR {
         let z1 = (z + SLICE).min(Z_FAR);
-        let mid = z + (z1 - z) / 2;
-        let r = rent::spans(mid);
-        let h = rent::spans_in(rent::FALL_HOLE, mid);
-        let mut v: Vec<(i32, i32)> = Vec::new();
-        for &(a, c) in &r.x[..r.n] {
-            let mut from = a;
-            for &(ha, hc) in &h.x[..h.n] {
-                if hc <= from || ha >= c {
-                    continue;
-                }
-                if ha > from {
-                    v.push((from, ha));
-                }
-                from = from.max(hc);
-            }
-            if from < c {
-                v.push((from, c));
+        let mut v = Vec::new();
+        for (a, c) in spans((z + (z1 - z) / 2) * 100) {
+            // The torn rows have the ground between the window's sides.
+            if z >= rent::TORN_Z {
+                v.extend(less(a, c, vec![(wx0, wx1)]));
+            } else {
+                v.push((a, c));
             }
         }
-        match run {
-            Some((z0, _, ref prev)) if *prev == v => run = Some((z0, z1, v)),
-            _ => {
-                flush(&mut out, run.take());
-                run = Some((z, z1, v));
-            }
-        }
+        rows.push((z * 100, z1 * 100, v));
         z = z1;
     }
-    flush(&mut out, run.take());
+    join(&mut out, rows);
+    let mut rows = Vec::new();
+    for (z0, z1, holes) in rent::torn_rows() {
+        let mut v = Vec::new();
+        for (a, c) in rent::rent_of_row(z0 + (z1 - z0) / 2, &holes) {
+            v.extend(less(a.max(wx0), c.min(wx1), holes.clone()));
+        }
+        rows.push((z0, z1, v));
+    }
+    join(&mut out, rows);
     out
+}
+
+/// Boxes for rows in centimetres, a row that is the same as the last joined
+/// to it.
+fn join(out: &mut Vec<Solid>, rows: Vec<Run>) {
+    let mut run: Option<Run> = None;
+    let mut flush = |run: Option<Run>| {
+        if let Some((z0, z1, v)) = run {
+            for (a, c) in v {
+                out.push(Solid::cm(
+                    [a, SHELF_UNDER * 100 - 30, z0],
+                    [c, SHELF_TOP * 100, z1],
+                    Material::Rock,
+                ));
+            }
+        }
+    };
+    for (z0, z1, v) in rows {
+        match run {
+            Some((from, _, ref prev)) if *prev == v => run = Some((from, z1, v)),
+            _ => {
+                flush(run.take());
+                run = Some((z0, z1, v));
+            }
+        }
+    }
+    flush(run.take());
 }
 
 /// **The back wall**: floor to roof across the flat ground behind the pool,
