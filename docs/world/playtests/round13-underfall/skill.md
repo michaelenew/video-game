@@ -1,5 +1,8 @@
 # Round 13: the skill table to the lookout and to the lid, before and after the bot's mends
 
+**Correction (2026-12-22):** deaths may be counted here as reaching the lookout, so the figures at skill 75 and below may be too
+high; see `../round14/skill.md`.
+
 **Method.** The Novice, Underfall, bred creatures off, stood 3 m short of the apron, looked all round, then
 `climb course 15s` asked over and over with a hand of the given `skill` (`examples/skill_course.rs`, as in round 12's
 `skill.md`). A run ends at the goal, after 8 game minutes, after six asks in a row that get no higher ("no way on"), or

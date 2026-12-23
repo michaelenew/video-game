@@ -10819,3 +10819,26 @@ that are *inside* a pocket's crevice (the slot between the pillar's south flare
 and the rock beside it, (6.95, 559.4)) are not trapped: they walk out east.
 
 Knobs: `LedgeNowhere` 30 frames (group Ledge). Nothing in the snapshot changed.
+
+## 2026-12-22: a creature is in the same water a fighter is (`water::column`)
+
+**Changed** what a bred creature is told of water: from one depth (3 m)
+wherever the floor is water, to the land's own surface over its bed or a stone
+in it, as a swimmer is told. A swimmer's feet go between bed and surface
+(`water::held`), and one of both land and water changes gait at the edge.
+**Why** in the Underfall's shallows (0.72 to 0.85 m) the four kinds that swim
+walked on the air, about 0.7 m over the surface.
+**Verdict** kept on the measures (no frames over the surface for the big, 15 of
+3600 for the small swarm); not yet seen in the game or met by a walker. Whether
+water should stop a shot is not decided: `docs/world/water-bodies/README.md`.
+
+## A land creature wades by its height
+
+**Changed** `breed_wade_share`, new, 0.6: a bred land body steps into water no
+deeper than that share of its height.
+**Why** every bred land kind walked the bed of the lake at any depth, the
+small ones wholly under it.
+**Verdict** kept on the measures (none past its share over 60 kinds and both
+places; hunters still close across the shallows); 0.6 not yet judged by eye.
+The knee-deep lake at the homes now stops every kind under about 1.2 m, which
+a walker may find too safe a shore.

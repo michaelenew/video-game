@@ -1,0 +1,80 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Read help, then `start underfall novice`. I woke among boards in a huge roofed cavern with a broken wagon to my right, water and waterfalls ahead, and a pale pillar ringed with floating bits.
+   frame 22: Turned all the way round. Saw a brackenmaw at 90 m, lakestilts, and a roof 85 m up.
+   frame 291: Walked to the wreck.
+   frame 362: Typed `take guard's spear` and got `no_such_piece` because the jerkin was nearer. It took the jerkin.
+   frame 442: Had the spear. Walked to the mail coat and left it because of its dodge penalty.
+   frame 1006: Took a salve pot.
+   frame 1114: Swung, jumped and dodged to try them. `go m0` refused because I had not looked at the ground yet.
+   frame 1243: Took the second salve pot (2/2).
+   frame 1427: Watched the brackenmaw wind up and take a young lakestilt.
+   frame 1546: The herd bolted "away from you", and the brackenmaw dragged its kill off.
+   frame 1629: Spotted a 5 m two-legged creature standing in the water (b18).
+   frame 2521: A 2 m four-legged creature (b3) wound up a "drop" attack on me. I dodged back.
+   frame 3167: A 10 s bot fight landed one blow.
+   frame 3512: Killed b3, taking no damage.
+   frame 3849: Walked right up to b18, to 1.5 m. It did not attack. Looking down, I saw a blue cylinder at my feet.
+   frame 4062: A crawler hit me from behind for 24 while I was studying b18. I had worked out by then that the blue cylinder I kept taking for a salve pot was me.
+   frame 4669: Killed the crawler (b19) after dodging its swelling-up attack and taking a second 24.
+   frame 5064-9540: Set off for the "crag", swimming and walking past more creatures. The bot stopped often and once led me far round.
+   frame 9129: First clear look at a stepped ramp winding up the crag to something like battlements.
+   frame 14911: Stuck at the foot of the crag.
+   frame 16810: The bot climbed it, 68 m in 23 steps. From the top I saw the pillar with a stair of floating stones round it.
+   frame 17863-20840: Struggled to get down, then walked out to flat ground unhurt.
+   frame 22086: Reached the "course" at the foot of the pillar.
+   frame 28492: The bot climbed it, 196 m in 79 steps, and I came out through the roof under a blue sky.
+   frame 30430-31863: Crossed the surface to two stepped rock peaks.
+   frame 31893-32253: Tried to climb the big peak, by bot and by hand. Its first ledge was too high. `use` refused because I was not hurt enough.
+   frame 37022: Walked back toward the "lid hole" and saw a long arched structure like a bridge on the horizon.
+   frame 37565: Looked over the edge of the hole, down a ribbed shaft to the green floor of the cavern.
+   frame 37595: Looked straight up (all sky) and checked `gear` and `score`.
+   frame 37865: Jumped into the hole on purpose.
+   frame 38181: Hit the bottom. The jerkin took 334 and split off, and I woke at the start, at full health.
+   frame 38405: Stopped there.
+
+2. The moments
+   Arrival:
+   Expected a tutorial room or a flat field. Got a cavern with a roof, a lake, a wreck and a big creature already in sight (frame 0). I turned right round before doing anything (frame 22).
+   First sight:
+   The pillar with scattered pieces spiralling up it (frames 0 and 1114). I expected it to be scenery. It turned out to be a climbable stair to the outside (frames 22116 and 28492).
+   First fight:
+   b3 (frames 2521-3512). I expected a charge. It was a drop from above, and the camera tipped up into the wall so I mostly saw rock. I dodged, then let the bot fight. I won without damage.
+   First death: the fall (frame 38181)
+   I jumped from 190 m expecting to die. I saw the floor coming up for several seconds (frames 37865-38105). The game said "fell -- you wake at -21,24, whole", and the only cost I saw was the jerkin.
+
+3. Where I was lost, bored or stuck
+   frame 1114 and 1134: `go m0` refused for unseen ground. Looking down did not fix it, so I used `goto` to coordinates.
+   frame 3167: In the fight by the wall I could not see the creature. I turned and used `look at b3`.
+   frame 3849-4062: I did not know what the two-legged thing was. I approached and watched it and never found out.
+   frame 7682: "No nearer for 10 s" on the way to the crag. I worked out coordinates and swam.
+   frame 9129-9540: The bot kept stopping for lakestilts hundreds of metres away, even after `wake new=off`.
+   frame 14911, 17863, 18691: Stuck or slow at the crag, going both up and down. I tried `look round`, `climb crag`, `go down`, then a `goto` far out on the flat.
+   frame 30430-37022: The surface was mostly empty flat grey. This was the dull stretch, and the walk back took about 80 s of game time with nothing on the way.
+   frame 31893-32253: The peak would not let me up.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 38405: Standing back at the starting spot with no armour, having just fallen through the hole. Something else: I decided to stop. I had passed both minimums (38405 frames, and more than a hundred commands counting the joined ones), and the loop from the wreck to the surface and back felt complete.
+   What I still wanted to do next: go to the bridge-like structure (frame 37042), see the brackenmaw's den, reach the green hills, try the maul, and find out what b18 is. Nothing in the game stopped me.
+
+4. I wish I could ...
+   know what the two-legged creature was (standing beside it, frame 3849)
+   take a piece by name even when another is nearer (help says `take <name>` chooses, frame 362)
+   look at a place or a landmark, not only a creature id (`look at -34 34`, frame 22)
+   tell at a glance which shape is me (looking down, frames 577-3849)
+   turn off "new creature" stops while travelling with `go` (heading for the crag, frames 9129-9540)
+   ask the bot to take me down from a high place (leaving the crag, frames 17863-18691)
+   see my attacker when fighting against a wall (b3, frame 3167)
+
+5. It would be cool if ...
+   the surface had something close to the exit to draw me on, such as tracks or a camp (frames 28492-37022)
+   the peaks could be climbed (frame 31893)
+   there were some trace of the caravan's road up top beside the hole it fell through (frame 37565)
+
+6. Would I go on? Why, or why not?
+   Yes. Climbing the pillar and finding sky (frame 28492) was the best part, because I had not guessed the roof could be got through. Looking down the hole and seeing where I woke (frame 37565) tied it together. I would go on for the bridge and the den. I would be less keen on more long walks over empty ground, and the bot did most of the climbing and fighting, so I felt more like a director than a climber.
+
+7. Answers at pauses
+   The game did not ask me any question at a pause.
+

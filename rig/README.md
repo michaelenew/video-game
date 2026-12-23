@@ -10,25 +10,23 @@ so two testers on one server share one game (one's `start` resets the other's) a
 There are therefore three independent slots, each with its own server, game, log and
 pictures. There is no slot-less `play` server and no `blind-playtester` agent any more.
 
-**One sight mode per slot** (`PLAY_SIGHT` in `.mcp.json` becomes `play --sight <mode>`): slot 1 `scene`
-(`obs` and the reply to `start` also say in neutral words what fills the view: largest shapes, direction,
-height, distance, tone, motion), slot 2 `picture` (the frame, as a picture, comes with every reply that
-ends time), slot 3 `round` (the reply to `start` and `obs` describe the whole surroundings, not just the
-view). `text` is the game's default, today's words-only behaviour. To compare modes a lead gives each slot
-a tester on the same scenario and class; `walk-report.py` prints each run's sight mode.
+**Sight mode** (`PLAY_SIGHT` in `.mcp.json` becomes `play --sight <mode>`): all three slots are set to
+`both`. The other modes (`scene`, `picture`, `round`, and `text`, the game's default) are chosen by editing
+`.mcp.json`; `walk-report.py` prints each run's sight mode.
 
 | File | What |
 | --- | --- |
-| `.mcp.json` | servers `play1`, `play2`, `play3` (same script, `PLAY_SLOT=N`, `--shots /tmp/blind-shots/slotN`, and `PLAY_SIGHT`: `scene`, `picture`, `round`) |
+| `.mcp.json` | servers `play1`, `play2`, `play3` (same script, `PLAY_SLOT=N`, `--shots /tmp/blind-shots/slotN`, `PLAY_SIGHT`) |
 | `rig/blind-playtester.body.md` | the ONE source of the tester's brief and report form |
-| `rig/make-testers.py` | writes `.claude/agents/blind-playtester-{1,2,3}.md` from it (`--check` = in sync?) |
+| `rig/make-testers.py` | writes `.claude/agents/blind-playtester-{1,2,3}.md` from it, (`--check` = in sync?) |
 | `.claude/agents/blind-playtester-N.md` | generated, do not edit: `tools: mcp__playN__command`, `omitClaudeMd: true` |
+| `rig/walks.py` | the lead's command: `ready`, `status`, `collect`, `finish` |
 | `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call from a pinned copy of the binary (`slotN-play.bin`, picked up again only at `start` or `restart`) (with `--sight $PLAY_SIGHT` when set), logs every call; each run log opens with a `SIGHT` record naming the mode |
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
 | `rig/walk-report.py` | one walk's evidence (sight mode, time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
 | `rig/walk-status.py` | did the run meet the 10:00 minimum (36000 frames from its `start`, or the walk ended: death and kill end it only off the Underfall maps)? if not, the exact message to resume the tester with |
-| `rig/test_audit.py`, `rig/test_walk_report.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
+| `rig/test_*.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
 
 ## How the servers are wired
 
@@ -77,50 +75,43 @@ A runner pins the slot: write the scenario name to `rig/slot-start/<N>` (e.g. `e
 While pinned, `start <other> ...` is refused (`error pinned`, the game never sees it) and `list` shows only the pinned
 scenario and the classes. Any class is allowed. Set it before each tester's first `start`.
 
-## The one command: up to three blind walks at once
+## A round of walks: up to three at once
 
-Agent tool, `subagent_type: blind-playtester-N`, one-line prompt, one tester per slot:
+1. `python3 rig/walks.py ready <scenario> [class [class class]]` (class `champion` unless given; names from
+   the game's `list`). It refuses if a slot is busy or the `play` binary is missing or older than its sources,
+   pins the scenario on all three slots and prints three Agent calls.
+2. Send the three calls in **one** message (`subagent_type="blind-playtester-N"`, prompt
+   `start <scenario> <class>`). Nothing else: no hints, and nothing to do while they play.
+3. When testers return, `python3 rig/walks.py status`. It finds each slot's transcript itself (the newest
+   `blind-playtester-N` under `~/.claude/projects` begun after `ready`), and for each tester that has returned
+   runs the audit and `walk-report.py` (lure marker `^lure (reached|seen): `) and writes
+   `/tmp/blind-logs/slotN-<run>-report.md` and `slotN-<run>-tester.txt`. One line a slot: `playing m:ss`, or
+   `finished MET|NOT MET, audit PASS|FAIL` and the report.
+4. A `NOT MET` walk (under 10:00 from its `start`, not died or ended; death and ending do not count on the
+   Underfall maps) also prints the agent id and a message. SendMessage exactly that, nothing else, to that
+   agent, and run `status` again when it returns (at most 5 times).
+5. `python3 rig/walks.py collect <round dir>` does the same, then copies the reports and the testers' own words
+   there and unpins (a slot still to be resumed stays pinned).
 
-    start underfall champion
+Agent-file hooks were tried and did not fire in cloud sessions (2026-12-22); do not try them again.
 
-(`start <scenario> <class>`; names from `list`). Run up to three at once, N = 1, 2, 3,
-each its own scenario or class. **Never two testers on the same slot at once**, in parallel
-or while an earlier one is still running: they would share the game and the log. Then, per
-slot, audit its transcript:
+**Busy slot.** A walk is in progress when its tester has not returned, or (no tester of this round) the
+slot's newest run log holding a `CALL` was written to in the last 10 minutes, without `SERVER END` or a
+returned tester to account for it; or `ready` reserved the slot in the last 10 minutes. A log with no `CALL`
+(a server's startup lines) is not a walk. **Never two testers on one slot at once** (they would share the game
+and the log). `ready --force` takes a slot you know to be dead.
 
-    python3 rig/audit-transcript.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl
+**Your own words can reach a tester.** Claude Code copies the starting session's last message into an agent it
+spawns. In a lead driven by other sessions that is an empty sentence; if a person has just written to you, it can be
+their words, and the audit then fails the walk. Start testers from a turn no person's message opened.
 
-and read that slot's log, `ls -t /tmp/blind-logs/slotN-*`. Details below.
+**By hand**: `python3 rig/walks.py finish N <agent-<id>.jsonl>` audits and reports one walk; its parts are
+`rig/walk-status.py <run log>`, `rig/audit-transcript.py <transcript>` and `rig/walk-report.py <run log>`.
 
-## Running a walk, auditing it, reporting it (the whole round, no transcript reading)
-
-1. **Run**: Agent tool, `blind-playtester-N`, prompt `start <scenario> <class>`, one tester per slot.
-   The brief tells the tester the session is long (many minutes of game time, a hundred or more
-   commands), that `woke:` lines are not endings, that it stops only when dead, finished or truly out
-   of wants, and must try something new before stopping. Its last message is the report form, whose
-   section 3b says where and why it stopped and what it still wanted.
-   **The runner's loop (the minimum is enforced from outside).** Every reply ends with the plain line
-   `[session time m:ss -- the session runs at least 10:00]` (frames since the run's `start`). When the tester
-   returns, run `python3 rig/walk-status.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1)`. Exit 0: met (10:00
-   played, or it died, or the game ended): go on. Exit 1: not met; the script prints the neutral message
-   ("The session is not over: you have played m:ss of at least 10:00. Keep playing; try something you have not
-   tried yet."). Resume the SAME tester with it (SendMessage to its agent id), and repeat, up to 5 times; only
-   then audit and report. Never add hints. **Lures are not in what the tester reads**: the game writes
-   `lure reached/seen` lines to a side file (`--lure-log`), `play-mcp.py` puts them in the run log only, and
-   strips any such line from a reply; there is no `lure` wake. `walk-report.py --marker '^lure (reached|seen): '`
-   reads them from the log.
-2. **Audit**: `python3 rig/audit-transcript.py <agent-id>.jsonl` (exit 1 voids the walk). The slot is
-   read from the agent type `blind-playtester-N`, else from the one `mcp__playN__command` the agent
-   started with; the only tool allowed is that slot's own.
-3. **Report**: save the tester's final message to a file, then
-   `python3 rig/walk-report.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1) --report report.txt --marker 'REGEX' --title 'slot N: scenario'`
-   and paste the markdown into the round's evidence. It prints game time (frames and seconds), the first
-   looks and goings, positions over time, the farthest point and whether it turned back, each lure
-   reached (reply lines matching `--marker`, default `cue[: ]`; set it to whatever the lures print),
-   `woke: stuck` lines and stalls (default: within 4 m for 15 s), deaths / put-backs, the last reply, and
-   the tester's own "I wish" lines and section 3b. Frames in it are the frame of the reply that carried
-   the line. A lure that prints no cue in the reply will show as "none": that is a build fact, not a
-   tester fact.
+**Lures are not in what the tester reads**: the game writes `lure reached/seen` lines to a side file
+(`--lure-log`), `play-mcp.py` puts them in the run log only, and strips any such line from a reply. Frames in
+a report are those of the reply that carried the line. A lure that prints no cue shows as "none": that is a
+build fact, not a tester fact.
 
 ## Verifying a run (the coordinator, not the tester's word)
 
@@ -152,15 +143,8 @@ and read that slot's log, `ls -t /tmp/blind-logs/slotN-*`. Details below.
 - A tester can still wander outside the game only through the game's own commands;
   `play` must not expose a file or shell command (check `help` once).
 - Concurrent testers: only one per slot (see above); slots give distinct games, logs
-  and `--shots` dirs. More than three needs another server in `.mcp.json` and another
+  and `--shots` dirs. Leads in separate sessions on one machine share `/tmp/blind-logs`. More than three needs another server in `.mcp.json` and another
   `SLOTS` in `make-testers.py` / `audit-transcript.py`.
-
-## Not yet tested end to end
-
-The server is tested by piping JSON-RPC; the subagent spawn needs a fresh session. First run must check that the tester's tool list is exactly the play
-tool, `help` works through the MCP server, an `eye` picture arrives as an image, no
-CLAUDE.md is in its context, and the audit passes.
-
 
 ## Choosing a tester's model (per walk)
 
