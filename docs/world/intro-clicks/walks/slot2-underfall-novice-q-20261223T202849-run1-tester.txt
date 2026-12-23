@@ -1,0 +1,84 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `underfall novice-q`. I woke on a high green shelf under a rock roof, with a waterfall far off, a wagon to my right and a sword, spear and hammer.
+   frame 22: Turned all the way round. The brackenmaw (7000 hp) was 90 m ahead with lakestilts, and green beams stood to the right.
+   frame 291: Walked to the wagon.
+   frame 353: Picked up the boiled jerkin and one salve pot. My first `take` calls failed because the pieces were 4 m away.
+   frame 710: Walked down the slope and saw the brackenmaw facing the herd.
+   frame 870: Watched it lunge and take down a young lakestilt.
+   frame 989: The herd bolted and it dragged its kill away.
+   frame 1099: Took the second salve, so I had 2 of 2.
+   frame 1413: Went down to the lake shore.
+   frame 2063: Watched the brackenmaw feed for 10 seconds.
+   frame 2243: Crept up crouched to 15 m.
+   frame 2345: Walked in with the spear. It pounced and took 45 hp.
+   frame 2430: Landed my first two blows (120 and 193).
+   frame 2430-2979: Traded blows, dodging some of its attacks and switching to the hammer. The topple bar climbed, and one blow did 306 (seen by f2890).
+   frame 3065-3460: Tried `do auto`, used a salve (716 to 1000), and saw it land only a few hits.
+   frame 4041-4926: Tried to run away. It stayed on my heels, within 1 to 7 m.
+   frame 5296-8493: Turned and hammered it. I used my last salve at 681 hp. The game reported "the brackenmaw limps away to its den" at f6377, but the fight continued right next to me.
+   frame 8927: Killed it. I had 205 hp left, no armour and no salves.
+   frame 9071: Looked up and saw a hole in the roof with blue sky.
+   frame 9071-9721: Tried to climb back up to the salves and got "stuck" or "cannot" every time.
+   frame 9721-12121: Walked and waded toward the waterfall.
+   frame 12271: "the hunt is won -- the world goes on". My hp went to 1000 and the wreck's pieces stopped being for me.
+   frame 14575: Stood under the fall, with the hole full of sky, floating rocks and planks above.
+   frame 14785-18085: `climb waterfall` took me to y 97.
+   frame 18149-21132: Climbed another 100 m and came out on the surface: open sky, green plain, a tall rock tower, a road of red slabs and mountains.
+   frame 21678-23622: Went to the tower, got a few steps up its spiral, then ended up back on the ground at its foot.
+   frame 25828: Walked to the mountain.
+   frame 27954: Climbed 23 m up a stair of stone blocks on its side.
+   frame 28208: Jumped off with a hammer attack, which made a "shockwave".
+   frame 28268 (about): Hard landing for 362, leaving 638 hp.
+   frame 33305: Walked back across the surface to the rim of the hole.
+   frame 33545: Crept to the edge and looked straight down on the whole Underfall.
+   frame 33725: Pressed q, e, f, r, side1 and side2 to see what they did, and found myself in mid-air over the hole. I don't know which key, or whether something else, moved me off.
+   frame 34243: "fell -- you wake at -21,24, whole", back at the start with full hp.
+   frame 34449: Found a mail coat I had never seen. `take` was refused ("no_kit ... after a death").
+   frame 34579: Tried sword, spear, hammer and jump from the start shelf.
+   frame 36387: Stood back at the overlook and watched the herd grazing again.
+
+2. The moments
+   Arrival: I expected a small arena. I got a huge roofed valley with a falling column of water at the far end (frame 0). I went for the wagon first, then turned toward the plain.
+   First sight: I expected the brackenmaw to be a distant marker. At frame 870 I watched it kill a young lakestilt, and at frame 2565, when the view swung round, it was a big red jointed beast right beside me. After the kill I kept watching and did not approach until frame 2243, and then crouched.
+   First fight: I expected a novice to be flattened. The first hit cost only 45 (frame 2345) and my hammer filled the topple bar, so I decided to stay. Later I ran (frame 4041), it would not let go, and I turned round and finished it (frame 8927). I was dodging its stomps and pounces by hand near the end (frames 8602-8927) because one or two more hits mattered at 205 hp.
+   First death: Did not die in a fight. The fall into the hole (frames 33725-34243) put me back at the start "whole", and the game's later refusal to let me take the mail coat called that a death.
+
+3. Where I was lost, bored or stuck
+   - frame 353: `take` said nothing was in reach, then "taking on the next frame", so I had to step and check `gear`.
+   - frame 2274: `do approach m0` refused until I named which weapon.
+   - frames 3065-3460: `do auto` mostly circled while I took hits.
+   - frames 4041-5041: Could not shake the brackenmaw. I tried `get away` three or four times, with dodges between.
+   - frames 9071-9461: `do goto` answered "0 landings tried from 1 places, no open landing left" from open ground where I could walk by hand. `climb` and `go` could not get me back up to the salves or the amber beam. I never found a way up and gave up.
+   - frame 9721: `go waterfall` refused, so I held w for thousands of frames. The wade (frames 10321-13921) was the dullest stretch.
+   - frames 22232-23622: `climb` kept saying "as high as asked" for a ground point near the tower, and I could not work out how to name the top. I gave up on the tower.
+   - frame 25828: `climb mountain` climbed 0 steps from the wall face. I had to walk round to where the small blocks start.
+   - frames 5379 and 6110-6145: The camera sat inside me and the beast, so I could not read what was happening.
+   - frame 34449: The "held nothing: you have a class now" line confused me. `gear` still listed sword, spear and hammer, and they still swung (frame 34579). I never learned what class I had.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36387: Standing on the lower shelf at (-25, 58), watching the herd. I stopped because I had passed the 10 minutes, 36000 frames and 100 commands, and had done the things I was most curious about. That was my decision, not a death or the game ending.
+   Still wanted: to reach the top of the rock tower, to walk to the jagged second mountain, and to see what the two-legged creature about 3 m tall was (heard of at frame 4404, never seen properly). The tower stopped me because I could not find the next step. The other two I simply did not get to.
+
+4. I wish I could ...
+   - name the top of a thing I can see and say "climb that" (tower, frame 23093).
+   - find a way back up to a place I came down from (salves and amber beam, frame 9071).
+   - pick up the mail coat after waking back at the start (frame 34449).
+   - break away from a fight I started (frame 4041).
+   - pull the camera back when a big animal is on top of me (frame 6141).
+   - be told what class I got when I won (frame 13921).
+   - look at the dead brackenmaw and see it named as a body; after the kill it was just "a dark living-sized shape" (frame 8987).
+
+5. It would be cool if ...
+   - winning had a visible moment. The "hunt is won" line arrived more than 3000 frames after the kill (frames 8927 and 12271), while I was wading.
+   - something lived on the surface world, or the red-slab road led to something I could read (frames 21132-33305 had no creature on screen that I saw).
+   - the herd reacted to me after I had killed what hunts them.
+   - jumping back into the hole were a deliberate, survivable dive into the lake, since looking down from the rim (frame 33545) made me want to.
+
+6. Would I go on? Why, or why not?
+   Yes. The climb from the cave into open sky (frame 21132) was the best thing that happened, and it came from just following a waterfall. I would go back for the tower and the far mountain. What would put me off is the helper commands saying "stuck" or "cannot" on ground that looked walkable.
+
+7. Answers at pauses
+   The game asked no questions.
+
