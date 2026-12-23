@@ -1278,6 +1278,10 @@ pub const SECTIONS: &[Section] = &[
                 "Stand up to four bred creatures, named by their row of the breeder's table, in a rank that many metres ahead of player one and apart from each other, turned three quarters to them, and hold them there; every other kind counts as slain. A sheet of them from the fighter's own camera: SHOT_BRED=9,3.8,4,5,6,7 SHOT_AT=-24,134,20 SHOT_FACE=90 SHOT_YAW=1.5708 DEMO=0 --underfall --novice. A capture hook only, as SHOT_STONE is; nothing in the simulation reads it.",
             ),
             e(
+                "SHOT_HURT=frame,percent[,frame,percent...]",
+                "From that simulation frame on, take every creature alive down to that much less than its full health: a picture of the health bars just struck (SHOT_FRAME two frames later, while the pale slice and the flash are up) or nearly dead (a large percent, and a later frame). SHOT_HURT=200,4 SHOT_FRAME=202 DEMO=0 with --hunt ridgeback. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
                 "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
             ),
