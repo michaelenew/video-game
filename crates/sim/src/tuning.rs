@@ -5485,6 +5485,16 @@ pub fn morph_elder() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::MorphElder))
 }
 
+/// What a morph's meals swell it by at most, on the size slider.
+pub fn morph_swell() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphSwell))
+}
+
+/// The metres of creature eaten at which it has half of that.
+pub fn morph_swell_half() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphSwellHalf))
+}
+
 /// Stages a grown morph can pass.
 pub fn morph_stages() -> i32 {
     oven::scalar(Scalar::MorphStages)

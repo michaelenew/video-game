@@ -1644,6 +1644,10 @@ scalars! {
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
     // **A land creature wades by its height** (`breed::actor`): appended.
     BreedWadeShare,   "Breeding", "A land body wades no deeper than this share of its height: a tall walker fords what a short one cannot", Fixed, 0, fx(3,1);
+    // **A meal is seen** (`breed::morph::Morph::swell`, the owner 2026-12-19: "I
+    // also fed it the brackenmaw trophy and nothing happened").
+    MorphSwell,       "Morph", "All it has eaten swells a morph by at most (size slider)",     Fixed, 0, fx(1,4);
+    MorphSwellHalf,   "Morph", "Half that swelling is reached at this much creature eaten (m)", Fixed, fx(1,1), fx(60,1);
 }
 
 // ---------------------------------------------------------------------------

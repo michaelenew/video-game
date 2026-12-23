@@ -62,6 +62,7 @@ mod keep;
 mod land;
 mod lightwell;
 mod marks;
+mod meal;
 mod menu;
 mod models;
 mod novice;
@@ -334,6 +335,8 @@ fn main() {
         .init_resource::<keep::Bag>()
         .init_resource::<keep::Melt>()
         .init_resource::<keep::Puffs>()
+        .init_resource::<meal::Meals>()
+        .init_resource::<meal::Shown>()
         .init_resource::<scrape::Dust>()
         .init_resource::<bag::Keeping>()
         .init_resource::<heel::Heels>()
@@ -553,6 +556,8 @@ fn main() {
                 // What you carry and your morph (`sim::keep`).
                 (
                     heel::follow,
+                    meal::shot,
+                    meal::watch,
                     keep::place_morphs,
                     keep::place_blobs,
                     keep::place_loose,
@@ -560,6 +565,7 @@ fn main() {
                     keep::draw_bag,
                     (novice::place, novice::update_text),
                     (tended::place, tended::update_text),
+                    meal::place_marks,
                 ),
             )
                 .chain()
@@ -579,7 +585,7 @@ fn main() {
         // The bag's key, before anything asks who owns the mouse: opening
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
-        .add_systems(Startup, (novice::setup, tended::setup))
+        .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
