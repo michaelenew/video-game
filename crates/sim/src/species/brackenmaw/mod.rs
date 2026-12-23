@@ -379,12 +379,20 @@ pub fn frame(w: &mut World) {
             .map(|at| crate::math::wide_flat_dist(*at, m.pos))
             .min_by_key(|d| d.raw());
         if at_its_loop(m) {
-            // **Going home hurt it does not turn**: a blow on the way does not
-            // wake it to fight, nor anybody near (a fighter who catches it
-            // kills it; one who lets it go finds it at its den). Resting at
-            // its den, a blow or a fighter close to it wakes it.
+            // **Going home beaten it does not turn**: at the health it breaks
+            // off at ([`Knob::BreakOff`]) a blow on the way does not wake it
+            // to fight, nor anybody near (a fighter who catches it kills it;
+            // one who lets it go finds it at its den). **One that only gave a
+            // chase up has its fight left**, and a blow turns it on whoever is
+            // there: it used to be let off the same way, and stood at nine
+            // tenths of its health for fifty blows. Resting at its den, a blow
+            // or a fighter close to it wakes it.
             if take::phase(m) == take::HOME {
-                set_calm_health(m, m.health);
+                let beaten = m.health * 100 <= m.sp().health() * knob(m, Knob::BreakOff);
+                let there = nearest.is_some_and(|d| d.raw() <= knob_fx(m, Knob::LostRange).raw());
+                if beaten || !there {
+                    set_calm_health(m, m.health);
+                }
             }
             let struck = m.health < calm_health(m);
             // The cool-down runs on its loop; and while it does, a fighter
