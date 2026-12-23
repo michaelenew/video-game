@@ -326,9 +326,13 @@ fn the_wreck_is_on_the_map() {
 
 #[test]
 fn the_cues_are_named_and_reach() {
-    // The wreck's own cue, and the cart's trail's first piece (`underfall_trail.rs`).
+    // The wreck's own cue, and the cart's trail's first piece
+    // (`underfall_trail.rs`); then the open ground's on the lid, exactly the
+    // ones it declares (`shelf::open`), and nothing else.
     let names: Vec<&str> = lures::cues().iter().map(|c| c.name).collect();
-    assert_eq!(names, ["the hulk's roof", "the cart's trail"]);
+    let mut want = vec!["the hulk's roof", "the cart's trail"];
+    want.extend(sim::shelf::open::spots().iter().map(|s| s.0));
+    assert_eq!(names, want);
     for c in lures::cues() {
         assert!(c.reach.raw() > 0);
     }

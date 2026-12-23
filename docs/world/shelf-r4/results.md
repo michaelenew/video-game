@@ -379,3 +379,7 @@ walkers passed them and named none. **Nine animals stay**: 15, 28, 7, 17, 19,
 it (31 and 0 from the mountain, 23 from the climb-out). That is not solved.
 
 **The first animal is not harmless**: it rushed all three walkers unprovoked.
+
+**Changed in a test others own**: `sim/tests/wreck.rs`
+(`the_cues_are_named_and_reach`, the Underfall's) wanted exactly two cues; it
+now wants those two and then exactly the ones `shelf::open` declares.
