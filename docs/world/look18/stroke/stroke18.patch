@@ -1,0 +1,736 @@
+diff --git a/crates/game/src/main.rs b/crates/game/src/main.rs
+index de35c723..70e49885 100644
+--- a/crates/game/src/main.rs
++++ b/crates/game/src/main.rs
+@@ -793,7 +793,12 @@ struct Hands([[Vec3; 2]; MAX_PLAYERS]);
+ /// liquid weapon up her arm, so it bends and turns with the arm rather than
+ /// floating.
+ #[derive(Resource, Default)]
+-struct Torsos([[(Vec3, Quat); 2]; MAX_PLAYERS], [[Vec3; 2]; MAX_PLAYERS]);
++struct Torsos(
++    [[(Vec3, Quat); 2]; MAX_PLAYERS],
++    [[Vec3; 2]; MAX_PLAYERS],
++    /// Who is swimming: a swimmer's weapon is put away (`view::arms::stow`).
++    [bool; MAX_PLAYERS],
++);
+ 
+ /// One cross-fade per fighter. Renderer-local: a rollback rewinds it to
+ /// whatever it was, which is wrong by a few frames of blend weight and
+@@ -4676,13 +4681,30 @@ fn place_marks(sim: Res<Sim>, mut meshes: Query<(&MarkMesh, &mut Transform, &mut
+ fn place_scythes(
+     sim: Res<Sim>,
+     hands: Res<Hands>,
++    torsos: Res<Torsos>,
+     mut meshes: Query<(&ScytheMesh, &mut Transform, &mut Visibility)>,
+ ) {
+     for (tag, mut tf, mut vis) in meshes.iter_mut() {
+-        let Some(scythe) = drawn_scythe(&sim, &hands, tag.owner) else {
++        let Some(mut scythe) = drawn_scythe(&sim, &hands, tag.owner) else {
+             *vis = Visibility::Hidden;
+             continue;
+         };
++        // A swimmer between moves carries it on her back.
++        let p = &sim.cur.players[tag.owner];
++        if torsos.2[tag.owner] && p.action.attack_kind().is_none() {
++            let torso = torso_of(&torsos, tag.owner);
++            let turn = torso.hips_turn;
++            // The hips lie forward in a crawl: their facing is flattened.
++            let forward = turn.rotate([0.0, 0.0, 1.0]);
++            let facing = if forward[1].abs() > 0.7 {
++                turn.rotate([0.0, 1.0, 0.0])
++            } else {
++                forward
++            };
++            if let Some(slung) = view::scythe::slung(p, torso.chest, torso.hips, facing) {
++                scythe = slung;
++            }
++        }
+         // Two pieces of one weapon: the haft from the butt to the neck, and
+         // the blade from the neck to the tip, bowed the way the hit test's
+         // blade is. A third is not drawn.
+@@ -4825,14 +4847,18 @@ fn drawn_arms(sim: &Sim, hands: &Hands, torsos: &Torsos, owner: usize) -> Option
+     } else {
+         cur
+     };
+-    view::arms::champion_arms_between(
++    let mut arms = view::arms::champion_arms_between(
+         prev,
+         cur,
+         sim.clock.alpha(),
+         left.into(),
+         right.into(),
+         &torso,
+-    )
++    )?;
++    if torsos.2[owner] && cur.action.attack_kind().is_none() {
++        view::arms::stow(&mut arms, &torso);
++    }
++    Some(arms)
+ }
+ 
+ fn torso_of(torsos: &Torsos, owner: usize) -> view::arms::Torso {
+@@ -9362,6 +9388,7 @@ fn apply_poses(
+     let mut skins = Vec::with_capacity(MAX_PLAYERS);
+     for (owner, skeleton) in skeletons.iter_mut().enumerate() {
+         let p = frame.players[owner];
++        torsos.2[owner] = p.afloat;
+         let class = sim.cur.players[owner].class;
+         let mut input = PoseInput::of(&p, class, &frame);
+         input.bind_pose = sim.bind_pose;
+diff --git a/crates/view/src/arms.rs b/crates/view/src/arms.rs
+index 17df32c0..2ea45209 100644
+--- a/crates/view/src/arms.rs
++++ b/crates/view/src/arms.rs
+@@ -217,6 +217,15 @@ pub struct Torso {
+     pub elbow: V3,
+ }
+ 
++/// **A swimmer's weapon is put away**: whatever shape it holds between moves,
++/// it goes back into the coil on the arm, which the stroke carries with it. A
++/// sword or a spear held in a crawling hand would sweep a full circle a
++/// stroke.
++pub fn stow(arms: &mut Arms, torso: &Torso) {
++    arms.weight = [0.0; WEAPONS];
++    arms.beads = beads(arms, torso, arms.hand);
++}
++
+ /// How much of the liquid is in each shape, worked out from the clocks.
+ ///
+ /// The liquid is a blend of four shapes -- the coil and the three weapons --
+diff --git a/crates/view/src/lib.rs b/crates/view/src/lib.rs
+index b933dd0c..42818f63 100644
+--- a/crates/view/src/lib.rs
++++ b/crates/view/src/lib.rs
+@@ -23,6 +23,7 @@ pub mod pose;
+ pub mod scythe;
+ pub mod skeleton;
+ pub mod splash;
++pub mod swim;
+ pub mod thread;
+ pub mod trail;
+ pub mod waders;
+diff --git a/crates/view/src/play.rs b/crates/view/src/play.rs
+index ce7b86b6..ef040cd6 100644
+--- a/crates/view/src/play.rs
++++ b/crates/view/src/play.rs
+@@ -250,9 +250,11 @@ fn shape_of(input: PoseInput) -> Shape {
+                     Holding::Climb => 215,
+                 }
+             } else if input.swimming {
+-                // Treading water and swimming are two stances the crossfade
+-                // meets as it does a stand and a walk.
+-                if input.speed < 0.5 { 220 } else { 221 }
++                // Treading water and swimming are one shape: the pose itself
++                // runs from one to the other with the eased speed
++                // (`swim::pose`), and a fade on top of that only held a frozen
++                // frame.
++                220
+             } else if let Some(wall) = input.wall {
+                 // A side each, so changing which side of her the wall is on
+                 // is a fade rather than a cut from one mirror to the other.
+@@ -390,6 +392,11 @@ const BLOW_FADE: f32 = 2.0;
+ /// what is left closed each second, as a rate. About a tenth of a second to
+ /// most of the way.
+ const TURNING_IN: f32 = 18.0;
++/// And back to its facing for a swimmer who does something: most of the way in
++/// three frames.
++const TURNING_BACK: f32 = 36.0;
++/// A free swimmer coming round to the way it goes: most of the way in 0.15 s.
++const TURNING_SWUM: f32 = 13.0;
+ 
+ impl Default for Crossfade {
+     fn default() -> Self {
+@@ -480,13 +487,33 @@ impl Crossfade {
+     /// round.
+     fn turn_toward(&mut self, input: PoseInput, dt: f32) {
+         use std::f32::consts::{PI, TAU};
++        // **A free swimmer turns its body to the way it goes**: a crawl
++        // sliding sideways is nobody swimming. Backward it keeps its facing
++        // and sculls. Anything it does (a blow, a dodge) turns it back at
++        // once, so the blow is drawn where it lands.
++        let [strafe, forward] = input.travel;
++        let free = matches!(input.action, Action::Free);
+         let target = match input.wall {
+             Some(wall) if !input.bind_pose => wall.turn,
++            _ if input.swimming
++                && free
++                && !input.bind_pose
++                && input.health > 0
++                && input.speed > 0.3
++                && !crate::interp::swims_backward(input.travel) =>
++            {
++                strafe.atan2(forward)
++            }
+             _ => 0.0,
+         };
+         let wrap = |a: f32| (a + PI).rem_euclid(TAU) - PI;
+         let step = wrap(target - self.turn);
+-        let k = 1.0 - (-dt * TURNING_IN).exp();
++        let rate = match input.swimming {
++            true if free => TURNING_SWUM,
++            true => TURNING_BACK,
++            false => TURNING_IN,
++        };
++        let k = 1.0 - (-dt * rate).exp();
+         self.turn = wrap(self.turn + step * k);
+     }
+ 
+@@ -506,7 +533,13 @@ impl Crossfade {
+         } else {
+             input.speed
+         };
+-        let rate = if speed > self.speed { 0.20 } else { 0.075 };
++        // A swimmer gathers way slowly: the lie from upright to level is a
++        // third of a second's work, not three frames'.
++        let rate = match input.swimming {
++            true if speed > self.speed => 0.06,
++            _ if speed > self.speed => 0.20,
++            _ => 0.075,
++        };
+         let k = (dt * 60.0 * rate).clamp(0.0, 1.0);
+         self.speed += (speed - self.speed) * k;
+         input.eased_speed = self.speed;
+@@ -535,7 +568,11 @@ impl Crossfade {
+             // Eased, so the fade has no corner at either end.
+             let t = 1.0 - (self.left / self.length).clamp(0.0, 1.0);
+             let k = t * t * (3.0 - 2.0 * t);
+-            self.from.blend(&target, k)
++            if k > 0.0 {
++                same_reading(self.from, &target).blend(&target, k)
++            } else {
++                self.from
++            }
+         } else {
+             target
+         };
+@@ -570,6 +607,31 @@ impl Crossfade {
+     }
+ }
+ 
++/// `from` with each upper arm's three angles written the way round that is
++/// nearest `to`'s. Swing, spread and twist say every rotation twice
++/// (`skeleton::other_reading`), and an arm near overhead is solved now one way
++/// and now the other: blended number by number across the two it would wind
++/// right round, between two poses that look alike.
++fn same_reading(mut from: Pose, to: &Pose) -> Pose {
++    let skeleton = crate::pose::reference();
++    for arm in [Joint::ArmL, Joint::ArmR] {
++        let (a, b) = (from.angles(arm), to.angles(arm));
++        let other = crate::skeleton::other_reading(skeleton.bone(arm), arm, a);
++        let far = |r: [f32; 3]| (0..3).map(|i| (r[i] - b[i]).abs()).sum::<f32>();
++        // Only a reading the joint can hold: one past its limits is another
++        // pose.
++        let limits = &skeleton.bone(arm).limits;
++        let held = (0..3).all(|i| {
++            let (lo, hi) = limits.channel(i);
++            (lo..=hi).contains(&other[i])
++        });
++        if held && far(other) + 0.5 < far(a) {
++            from.set_angles(arm, other);
++        }
++    }
++    from
++}
++
+ /// The whole animation system.
+ pub fn pose_for(input: PoseInput) -> Pose {
+     if input.bind_pose {
+@@ -981,7 +1043,7 @@ fn free(input: PoseInput) -> Pose {
+     // **Swimming** is not a flight: a body in deep water is never grounded
+     // (`sim::water`), and would take the airborne pose without this.
+     if input.swimming {
+-        return swim(input);
++        return crate::swim::pose(&input);
+     }
+     if let Some(wall) = input.wall {
+         return on_the_wall(input, wall);
+@@ -1010,91 +1072,6 @@ fn free(input: PoseInput) -> Pose {
+     grounded(input)
+ }
+ 
+-/// Frames to one stroke of a swimming body's arms, and to one scull of a body
+-/// treading water.
+-const STROKE_FRAMES: f32 = 56.0;
+-const TREAD_FRAMES: f32 = 96.0;
+-
+-/// **A body in deep water** (`sim::water::afloat`, 2026-12-20): the simulation
+-/// holds its feet `water_float` under the surface and calls it swimming; this
+-/// draws it so. Moving, it lies forward on the water with its head up, arms
+-/// turning over in a crawl and the legs kicking; still, it stands in the water
+-/// to the shoulders and sculls with its hands.
+-///
+-/// **Off the simulation's frame, nothing else**: the arms' phase is `sim_frame`
+-/// over the stroke's length, and the kick runs on it at three times the rate,
+-/// so a rollback redraws the same stroke. The hips are placed from the
+-/// surface, which is `water_float` over the feet whatever the body's build (a
+-/// pose's hip offset is in reference metres, scaled by the build when it is
+-/// solved): moving, the back breaks the surface; still, the hips are a half metre under.
+-fn swim(input: PoseInput) -> Pose {
+-    let tau = std::f32::consts::TAU;
+-    let float = sim::tuning::water_float().to_f32_for_render();
+-    // The reference hip's height over its feet: 0.95 for the 1.8 m body.
+-    let hip = crate::pose::reference().bone(Joint::Root).offset[1];
+-    // A pose's hip offset is in reference metres and the build scales it (and
+-    // the hip's own height) when solved, so a height over the feet is asked of
+-    // the reference body as that height over the build's scale.
+-    let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
+-    let hips = |height: f32| height / scale - hip;
+-    let tread = {
+-        let phase = (input.sim_frame % TREAD_FRAMES as u32) as f32 / TREAD_FRAMES;
+-        let sculling = (phase * tau).sin();
+-        // Upright, the hips well under, the hands out to the sides pushing
+-        // down and in, in turn.
+-        Pose::rest()
+-            .hips(0.0, hips(float - 0.45) + 0.02 * sculling, 0.0)
+-            .root(10.0, 0.0, 0.0)
+-            .head(-6.0, 0.0, 0.0)
+-            .shoulder_l(18.0 + 12.0 * sculling, 38.0 + 8.0 * sculling, 0.0)
+-            .shoulder_r(18.0 - 12.0 * sculling, 38.0 - 8.0 * sculling, 0.0)
+-            .elbows(62.0)
+-            .hip_l(8.0 + 10.0 * sculling, 8.0, 0.0)
+-            .hip_r(8.0 - 10.0 * sculling, 8.0, 0.0)
+-            .knee_l(30.0 + 14.0 * sculling)
+-            .knee_r(30.0 - 14.0 * sculling)
+-    };
+-    if input.eased_speed < 0.15 {
+-        return tread;
+-    }
+-    let phase = (input.sim_frame % STROKE_FRAMES as u32) as f32 / STROKE_FRAMES;
+-    let arm = |phase: f32| {
+-        let a = (phase * tau).cos();
+-        // The recovery, arm coming over the water, is the half where the
+-        // angle is rising: the elbow folds there, and runs straight in the pull.
+-        let rising = (phase * tau).sin().max(0.0);
+-        (70.0 + 100.0 * a, 12.0 + 66.0 * rising)
+-    };
+-    let (swing_l, bend_l) = arm(phase);
+-    let (swing_r, bend_r) = arm(phase + 0.5);
+-    let kick = ((phase * 3.0) * tau).sin();
+-    let roll = (phase * tau).sin();
+-    let crawl = Pose::rest()
+-        .hips(
+-            0.0,
+-            hips(float + 0.02) + 0.025 * (phase * 2.0 * tau).sin(),
+-            0.0,
+-        )
+-        .root(42.0, 5.0 * roll, 0.0)
+-        .spine(22.0, 0.0, 6.0 * roll)
+-        .chest(8.0, 0.0, -10.0 * roll)
+-        .neck(-18.0, 0.0, 0.0)
+-        .head(-26.0, 0.0, 4.0 * roll)
+-        .shoulder_l(swing_l, 10.0, 0.0)
+-        .shoulder_r(swing_r, 10.0, 0.0)
+-        .elbow_l(bend_l)
+-        .elbow_r(bend_r)
+-        .hip_l(-6.0 + 16.0 * kick, 2.0, 0.0)
+-        .hip_r(-6.0 - 16.0 * kick, 2.0, 0.0)
+-        .knee_l(10.0 + 14.0 * (1.0 - kick))
+-        .knee_r(10.0 + 14.0 * (1.0 + kick))
+-        .ankles(35.0, 0.0, 0.0);
+-    // Below a walking pace the stroke fades into the scull, so a swimmer
+-    // who stops does not snap upright.
+-    let moving = ((input.eased_speed - 0.15) / (WALK_AT * 0.5)).clamp(0.0, 1.0);
+-    tread.blend(&crawl, moving)
+-}
+-
+ /// The lean a fighting swimmer's body keeps, in degrees: treading, and under
+ /// way. A crawl lies at about sixty; a blow is thrown from half up.
+ const FIGHT_LEAN: [f32; 2] = [24.0, 36.0];
+@@ -1118,7 +1095,7 @@ fn under_way(input: &PoseInput) -> f32 {
+ /// volume, and the eyes stay on the target. The hips keep the move's own reach
+ /// forward and aside, and never sink under where treading holds them.
+ fn swim_attack(input: PoseInput, clip: Pose) -> Pose {
+-    let base = swim(input);
++    let base = crate::swim::pose(&input);
+     let tread = treading(input);
+     let moving = under_way(&input);
+     let mut out = clip.take_group(&base, Group::Legs);
+@@ -1145,7 +1122,7 @@ const UPPER: [Group; 4] = [Group::Spine, Group::Chest, Group::Head, Group::Arms]
+ 
+ /// A swimmer's tread, whatever its speed.
+ fn treading(input: PoseInput) -> Pose {
+-    swim(PoseInput {
++    crate::swim::pose(&PoseInput {
+         eased_speed: 0.0,
+         ..input
+     })
+diff --git a/crates/view/src/scythe.rs b/crates/view/src/scythe.rs
+index f5df6382..5e3ac756 100644
+--- a/crates/view/src/scythe.rs
++++ b/crates/view/src/scythe.rs
+@@ -208,6 +208,30 @@ pub fn scythe_between(
+     Some(set(butt, grip, neck, tip, facing, width, breadth))
+ }
+ 
++/// **A swimmer's scythe rides on her back**, between moves: the haft along
++/// the trunk just clear of it, the blade lying flat past the shoulders. Held
++/// upright under a crawling hand it swept the whole stroke.
++pub fn slung(p: &Player, chest: V3, hips: V3, facing: V3) -> Option<Scythe> {
++    let resting = scythe_between(p, p, 1.0, hips, chest)?;
++    let along = math::normalize_or(math::sub(chest, hips), [0.0, 1.0, 0.0]);
++    let facing = math::normalize_or([facing[0], 0.0, facing[2]], [1.0, 0.0, 0.0]);
++    // Off the back: up, for a body lying flat; behind, for one upright.
++    let off = math::sub([0.0, 0.7, 0.0], math::scale(facing, 0.7));
++    let back = square(along, off).unwrap_or([0.0, 1.0, 0.0]);
++    let side = math::cross(along, back);
++    let haft = crate::fx(sim::tuning::body_height()) * STANDS;
++    let butt = math::add(
++        math::add(hips, math::scale(back, BEHIND)),
++        math::scale(along, -0.3),
++    );
++    let neck = math::add(butt, math::scale(along, haft));
++    let tip = math::add(neck, math::scale(side, haft * HEAD));
++    Some(set(butt, chest, neck, tip, along, resting.width, BREADTH))
++}
++
++/// How far off the spine a slung scythe lies, in metres.
++const BEHIND: f32 = 0.19;
++
+ /// **How far out her swing hits**, as a share of the weapon's own length:
+ /// the volume's far end and its radius beyond that, so one and a little with
+ /// no grey open, more as her grey buys reach and width. The trail behind the
+diff --git a/crates/view/src/swim.rs b/crates/view/src/swim.rs
+new file mode 100644
+index 00000000..14561308
+--- /dev/null
++++ b/crates/view/src/swim.rs
+@@ -0,0 +1,161 @@
++//! **The free swimmer**: a head-up crawl under way, treading water when still.
++//!
++//! The arms are placed by where the hands go, not by shoulder angles: a crawl
++//! is a path -- in ahead, down and back under the body, out past the hip, and
++//! forward **over** the water with the elbow high -- and [`ik::hand_to_near`]
++//! finds the arm that puts the hand on it. Under way the phase is the
++//! simulation's own stride (`Player::stride`, one stroke of both arms a
++//! cycle), so the arms keep time with the way made, stop with the body and
++//! redraw the same after a rollback. Treading sculls on the simulation's frame.
++//!
++//! Everything is laid out in the reference body's metres: a pose's hip offset
++//! is scaled by the build when it is solved, so the surface is `water_float`
++//! over the build's scale.
++
++use std::f32::consts::TAU;
++
++use crate::ik;
++use crate::math::{self, V3};
++use crate::play::PoseInput;
++use crate::pose::{Pose, reference};
++use crate::skeleton::{Joint, solve};
++
++/// Frames to one scull of a body treading water. Divides any run of frames
++/// cleanly enough: the clock is the simulation's own `u32`.
++const TREAD_FRAMES: u32 = 96;
++
++/// Beats of the legs to one stroke of the arms.
++const KICKS: f32 = 3.0;
++
++/// The speeds, in metres a second, between which treading turns into the
++/// crawl. Wide, so that a swimmer starting and stopping eases over the whole
++/// of the change of speed rather than holding a frozen stroke until the end.
++const GOING: (f32, f32) = (0.3, 3.5);
++
++/// A point of the hand's path: where in the stroke, the hand from its own
++/// shoulder (out from the body, up, forward), and which way the elbow sticks.
++type Key = (f32, V3, V3);
++
++/// The right hand's path over one stroke. Nought is the hand going in, ahead.
++const STROKE: [Key; 8] = [
++    // In, and reaching.
++    (0.00, [0.04, -0.02, 0.50], [0.8, 0.5, 0.0]),
++    // The catch: down, the elbow staying high.
++    (0.14, [0.02, -0.20, 0.44], [1.0, 0.2, 0.0]),
++    // The pull, under the chest.
++    (0.29, [-0.04, -0.40, 0.14], [1.0, -0.1, -0.1]),
++    // The push, past the hip.
++    (0.43, [0.08, -0.30, -0.26], [0.7, 0.1, -0.7]),
++    // Out of the water, elbow first.
++    (0.54, [0.24, -0.02, -0.30], [0.5, 0.7, -0.6]),
++    // Over the water, out to the side, the hand under the elbow.
++    (0.68, [0.44, 0.14, -0.04], [0.3, 1.0, -0.2]),
++    (0.82, [0.34, 0.17, 0.27], [0.6, 1.0, -0.1]),
++    (0.93, [0.14, 0.11, 0.45], [0.8, 0.8, 0.0]),
++];
++
++/// The share of the stroke, from and to, over which the hand is out of the
++/// water.
++pub const RECOVERY: (f32, f32) = (0.55, 0.94);
++
++/// The hand and elbow at `u` of the stroke: a smooth closed curve through
++/// [`STROKE`].
++fn hand(u: f32) -> (V3, V3) {
++    let n = STROKE.len();
++    let u = u.rem_euclid(1.0);
++    let i = STROKE.iter().rposition(|k| k.0 <= u).unwrap_or(0);
++    let at = |j: usize| STROKE[j % n];
++    let (a, b) = (at(i), at(i + 1));
++    let span = (b.0 - a.0).rem_euclid(1.0);
++    let t = (u - a.0) / span;
++    let (before, after) = (at(i + n - 1), at(i + 2));
++    let curve = |p: fn(&Key) -> V3| -> V3 {
++        std::array::from_fn(|c| {
++            // Slopes per unit of the stroke, so uneven keys keep one speed.
++            let m0 = (p(&b)[c] - p(&before)[c]) / (b.0 - before.0).rem_euclid(1.0);
++            let m1 = (p(&after)[c] - p(&a)[c]) / (after.0 - a.0).rem_euclid(1.0);
++            let (t2, t3) = (t * t, t * t * t);
++            p(&a)[c] * (2.0 * t3 - 3.0 * t2 + 1.0)
++                + m0 * span * (t3 - 2.0 * t2 + t)
++                + p(&b)[c] * (-2.0 * t3 + 3.0 * t2)
++                + m1 * span * (t3 - t2)
++        })
++    };
++    (curve(|k| k.1), curve(|k| k.2))
++}
++
++fn mix(a: f32, b: f32, t: f32) -> f32 {
++    a + (b - a) * t
++}
++
++/// How far into the crawl a swimmer going at `speed` is, nought to one.
++pub fn going(speed: f32) -> f32 {
++    let t = ((speed - GOING.0) / (GOING.1 - GOING.0)).clamp(0.0, 1.0);
++    t * t * (3.0 - 2.0 * t)
++}
++
++/// The free swimmer's pose.
++///
++/// One construction from treading (`going` nought) to the crawl (one): the
++/// hands are blended where they are, not the arms' angles, so the change
++/// between them never takes an arm the long way round.
++pub fn pose(input: &PoseInput) -> Pose {
++    let float = sim::tuning::water_float().to_f32_for_render();
++    let hip = reference().bone(Joint::Root).offset[1];
++    let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
++    let surface = float / scale;
++    let m = going(input.eased_speed);
++
++    let scull = (input.sim_frame % TREAD_FRAMES) as f32 / TREAD_FRAMES as f32 * TAU;
++    let (s, c) = scull.sin_cos();
++    let u = input.stride;
++    let turn = u * TAU;
++    let kick = (turn * KICKS).sin();
++    let roll = turn.sin();
++
++    // The trunk near level under way and upright when still. The hips carry
++    // half the lie and the spine and chest the rest: none bends far enough
++    // alone. The head and neck give it back, so the face is up and forward.
++    let lean = mix(8.0, 50.0, m);
++    let bend = mix(0.0, 22.0, m);
++    let chest = mix(0.0, 6.0, m);
++    let hips_y = mix(
++        surface - 0.50 + 0.025 * s,
++        surface - 0.14 + 0.015 * (turn * 2.0).sin(),
++        m,
++    );
++    // Treading: the legs go round in turn, knees apart. Under way: they trail
++    // level behind and beat.
++    let thigh = |side: f32| mix(30.0 + 16.0 * side * s, -40.0 + 12.0 * side * kick, m);
++    let knee = |side: f32| mix(72.0 + 22.0 * side * c, 8.0 + 15.0 * (1.0 - side * kick), m);
++    let mut pose = Pose::rest()
++        .hips(0.0, hips_y - hip, mix(0.0, -0.24, m))
++        // Twist at the hips is the roll about the body's own length: the
++        // shoulder whose arm comes over rises.
++        .root(lean, 0.0, 13.0 * roll * m)
++        .spine(bend, 0.0, 0.0)
++        .chest(chest, 0.0, 5.0 * roll * m)
++        .neck(mix(-2.0, -28.0, m), 0.0, 0.0)
++        .head(mix(-4.0, -44.0, m), 0.0, -12.0 * roll * m)
++        .hip_l(thigh(1.0), mix(20.0, 4.0, m), 0.0)
++        .hip_r(thigh(-1.0), mix(20.0, 4.0, m), 0.0)
++        .knee_l(knee(1.0))
++        .knee_r(knee(-1.0))
++        .ankles(mix(10.0, 45.0, m), 0.0, 0.0);
++
++    let skin = solve(reference(), &pose);
++    for (left, upper, side) in [(true, Joint::ArmL, -1.0f32), (false, Joint::ArmR, 1.0)] {
++        let shoulder = skin.origin[upper.index()];
++        // Treading: the hands out ahead of the chest, under the surface,
++        // sweeping apart and together.
++        let still: V3 = [0.24 + 0.14 * s, -0.20 + 0.03 * c, 0.27 - 0.06 * s];
++        let still_elbow: V3 = [0.7, -0.7, -0.3];
++        let (go, elbow) = hand(u + if left { 0.5 } else { 0.0 });
++        let at: V3 = std::array::from_fn(|i| mix(still[i], go[i], m));
++        let out: V3 = std::array::from_fn(|i| mix(still_elbow[i], elbow[i], m));
++        let target = math::add(shoulder, [at[0] * side, at[1], at[2]]);
++        let elbow = [out[0] * side, out[1], out[2]];
++        ik::hand_to_near(&mut pose, reference(), left, target, elbow);
++    }
++    pose.clamped(reference())
++}
+diff --git a/crates/view/tests/swim.rs b/crates/view/tests/swim.rs
+index 9d32bab3..a433fad5 100644
+--- a/crates/view/tests/swim.rs
++++ b/crates/view/tests/swim.rs
+@@ -91,14 +91,15 @@ fn the_swim_is_a_pure_function_of_the_frame_and_stays_in_the_joints_limits() {
+             assert!(bad.is_empty(), "speed {speed} frame {frame}: {bad:?}");
+         }
+     }
+-    // The stroke repeats: one cycle on, the same arms.
+-    let a = pose_for(swimming(20, 2.1));
+-    let b = pose_for(swimming(20 + 56, 2.1));
+-    let (a, b) = (
+-        a.angles(view::skeleton::Joint::ArmL),
+-        b.angles(view::skeleton::Joint::ArmL),
+-    );
+-    assert!((0..3).all(|i| (a[i] - b[i]).abs() < 1e-4), "{a:?} {b:?}");
++    // The stroke runs on the stride, not the frame: the same phase of it
++    // draws the same arms whenever it comes round.
++    let at = |frame, stride| {
++        let mut input = swimming(frame, 3.85);
++        input.stride = stride;
++        pose_for(input)
++    };
++    assert_eq!(at(20, 0.3), at(500, 0.3));
++    assert_ne!(at(20, 0.3), at(20, 0.55));
+ }
+ 
+ #[test]
+@@ -107,13 +108,13 @@ fn the_swim_puts_the_hips_at_the_surface_whatever_the_build() {
+     // the hips are solved for every class and measured over the feet.
+     let float = sim::tuning::water_float().to_f32_for_render();
+     for class in sim::class::ALL_CLASSES {
+-        let mut input = swimming(0, 2.1);
++        let mut input = swimming(0, 3.85);
+         input.class = class;
+         let skeleton = view::skeleton::Skeleton::new(view::skeleton::build_for(class));
+         let skin = view::skeleton::solve(&skeleton, &pose_for(input));
+         let hips = skin.origin[view::skeleton::Joint::Root.index()][1];
+         assert!(
+-            (float - 0.2..=float + 0.25).contains(&hips),
++            (float - 0.3..=float + 0.25).contains(&hips),
+             "{class:?}: hips {hips} m over the feet, surface {float}"
+         );
+     }
+@@ -397,7 +398,7 @@ fn a_swimmer_carried_backward_does_not_lie_into_a_crawl() {
+         input.speed = 3.0;
+         input.travel = travel;
+         let mut pose = view::pose::Pose::rest();
+-        for _ in 0..30 {
++        for _ in 0..60 {
+             pose = fade.pose(input, 1.0 / 60.0);
+         }
+         let lean = pose.degrees(view::skeleton::Joint::Root, 0);
+@@ -661,3 +662,124 @@ fn a_swimmers_swing_is_drawn_on_its_volume() {
+     }
+     assert!(checked > 50, "{checked}");
+ }
++
++/// The crawl, at the swim's pace, `u` of the way through a stroke.
++fn crawling(class: Class, u: f32) -> PoseInput {
++    let mut input = swimming(30, 3.85);
++    input.class = class;
++    input.stride = u;
++    input
++}
++
++/// The head-up crawl, through a whole stroke, for every build: the recovering
++/// hand over the water and the pulling one under it, the trunk near level and
++/// the head clear.
++#[test]
++fn the_crawl_recovers_over_the_water_and_pulls_under_it() {
++    use view::skeleton::Joint;
++    let float = sim::tuning::water_float().to_f32_for_render();
++    for class in sim::class::ALL_CLASSES {
++        for i in 0..72 {
++            let u = i as f32 / 72.0;
++            let skin = skin(crawling(class, u));
++            let at = |j: Joint| skin.origin[j.index()];
++            // The right hand is at `u`, the left half a stroke on.
++            for (hand, at_u) in [(Joint::HandR, u), (Joint::HandL, (u + 0.5) % 1.0)] {
++                let y = at(hand)[1];
++                if (0.64..=0.90).contains(&at_u) {
++                    assert!(y > float + 0.03, "{class:?} {hand:?} {at_u}: {y}");
++                }
++                if (0.14..=0.43).contains(&at_u) {
++                    assert!(y < float - 0.1, "{class:?} {hand:?} {at_u}: {y}");
++                }
++            }
++            let (hip, chest, neck) = (at(Joint::Root), at(Joint::Chest), at(Joint::Neck));
++            let rise = neck[1] - hip[1];
++            let run = ((neck[0] - hip[0]).powi(2) + (neck[2] - hip[2]).powi(2)).sqrt();
++            let lie = rise.atan2(run).to_degrees();
++            assert!(
++                lie.abs() < 25.0,
++                "{class:?} {u}: the trunk at {lie} degrees"
++            );
++            assert!(chest[1] < float + 0.15, "{class:?} {u}: riding high");
++            let head = at(Joint::Head)[1];
++            assert!(head > float + 0.02, "{class:?} {u}: head under {head}");
++        }
++        // Treading, the head is clear too and the trunk upright.
++        for frame in 0..96 {
++            let mut input = swimming(frame, 0.0);
++            input.class = class;
++            let skin = skin(input);
++            let at = |j: Joint| skin.origin[j.index()];
++            assert!(at(Joint::Head)[1] > float + 0.05, "{class:?} {frame}");
++            assert!(at(Joint::Neck)[2] - at(Joint::Root)[2] < 0.2, "{class:?}");
++        }
++    }
++}
++
++/// From treading through starting, a turn, stopping and treading again, no
++/// joint moves or turns far between one frame and the next.
++#[test]
++fn no_joint_jumps_through_a_start_a_turn_and_a_stop() {
++    use view::play::Crossfade;
++    use view::skeleton::JOINTS;
++    for class in sim::class::ALL_CLASSES {
++        let mut fade = Crossfade::default();
++        let skeleton = view::skeleton::Skeleton::new(view::skeleton::build_for(class));
++        let mut was: Option<view::skeleton::Skin> = None;
++        let mut stride = 0.0_f32;
++        let mut turned = 0.0_f32;
++        let mut worst = (0.0_f32, 0.0_f32, 0, view::skeleton::Joint::Root);
++        for frame in 0..320 {
++            let mut input = swimming(frame, 0.0);
++            input.class = class;
++            let going = (60..220).contains(&frame);
++            input.speed = if going { 3.85 } else { 0.0 };
++            // Forward, then to a side, then forward again.
++            input.travel = match frame {
++                60..140 => [0.0, 3.85],
++                140..180 => [3.85, 0.0],
++                180..220 => [0.0, 3.85],
++                _ => [0.0, 0.0],
++            };
++            if going {
++                // A stroke in 36 frames, which is the sim's at this speed.
++                stride = (stride + 1.0 / 36.0).fract();
++            }
++            input.stride = stride;
++            let pose = fade.pose(input, 1.0 / 60.0);
++            let skin = view::skeleton::solve(&skeleton, &pose);
++            let step = (fade.turn() - turned).abs();
++            turned = fade.turn();
++            assert!(step < 0.4, "{class:?} {frame}: turned {step} in a frame");
++            if let Some(was) = was {
++                for j in JOINTS {
++                    let i = j.index();
++                    let d = (0..3)
++                        .map(|c| (skin.origin[i][c] - was.origin[i][c]).powi(2))
++                        .sum::<f32>()
++                        .sqrt();
++                    let (a, b) = (skin.rot[i], was.rot[i]);
++                    let v = [0.0, 1.0, 0.0];
++                    let w = [0.0, 0.0, 1.0];
++                    let angle = [v, w]
++                        .map(|v| {
++                            let (p, q) = (a.rotate(v), b.rotate(v));
++                            let dot: f32 = (0..3).map(|c| p[c] * q[c]).sum();
++                            dot.clamp(-1.0, 1.0).acos().to_degrees()
++                        })
++                        .into_iter()
++                        .fold(0.0, f32::max);
++                    if d > worst.0 {
++                        worst = (d, worst.1, frame, j);
++                    }
++                    worst.1 = worst.1.max(angle);
++                }
++            }
++            was = Some(skin);
++        }
++        println!("{class:?}: furthest step, most turned: {worst:?}");
++        assert!(worst.0 < 0.22, "{class:?}: {worst:?}");
++        assert!(worst.1 < 45.0, "{class:?}: {worst:?}");
++    }
++}

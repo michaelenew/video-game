@@ -1,0 +1,466 @@
+diff --git a/crates/game/src/bred.rs b/crates/game/src/bred.rs
+index 0c7e6773..e03d16fd 100644
+--- a/crates/game/src/bred.rs
++++ b/crates/game/src/bred.rs
+@@ -145,6 +145,223 @@ pub fn anatomy_of(g: &Genome, body: &Body) -> Anatomy {
+     }
+ }
+ 
++/// **What a baked body has that the breeder's boxes do not say** (the
++/// owner's "glue blocks"): a foot under a limb that has no claw to show, a
++/// muzzle and a jaw on the head, a brow over each eye and a neck that
++/// thins. Rules of the genome and the boxes, never of one kind. Only the
++/// bake calls this (`crate::bredskin`), so no hand-made body changes.
++pub struct Fleshed {
++    /// For each part added past the genome's own, the genome's part it
++    /// belongs to: what carries it and whose colour it is.
++    pub owner: Vec<usize>,
++    /// The added parts that stand on the floor, and are cut flat there.
++    pub pads: Vec<usize>,
++}
++
++/// A shin thinner than this share of the body's length grows a paw too
++/// small to be anything but a ball, whatever its limb ends in.
++const THIN_SHIN: f32 = 0.022;
++
++/// Nor one on a body shorter than this, metres.
++const SMALL: f32 = 1.5;
++
++pub fn fleshed(a: &mut Anatomy, g: &Genome) -> Fleshed {
++    let n = a.parts.len();
++    let mut out = Fleshed {
++        owner: Vec::new(),
++        pads: Vec::new(),
++    };
++    let v3 = |p: Vec3| {
++        let k = |x: f32| sim::Fx::from_raw((x * 65536.0) as i32);
++        sim::V3::new(k(p.x), k(p.y), k(p.z))
++    };
++    // A part added in the body's frame: its middle, its own three axes and
++    // its half-size along them, hung on `of`'s bone.
++    let add = |a: &mut Anatomy,
++               out: &mut Fleshed,
++               of: usize,
++               middle: Vec3,
++               axes: [Vec3; 3],
++               half: Vec3,
++               contour: Contour| {
++        let mut p = a.parts[of];
++        let origin = a.rest[p.shape.bone].transform_point3(Vec3::ZERO);
++        let d = middle - origin;
++        let c = Vec3::new(d.dot(axes[0]), d.dot(axes[1]), d.dot(axes[2]));
++        p.shape.min = v3(c - half);
++        p.shape.max = v3(c + half);
++        p.shape.hollow = false;
++        p.weak = false;
++        a.parts.push(p);
++        a.frames.push(Mat4::from_cols(
++            axes[0].extend(0.0),
++            axes[1].extend(0.0),
++            axes[2].extend(0.0),
++            origin.extend(1.0),
++        ));
++        a.long.push(Some(0));
++        a.roles.push(Some(Part_::Body));
++        a.shapes.push(Some(contour));
++        out.owner.push(of);
++    };
++    // A part's middle, axes and half-size in the body's frame.
++    let box_of = |a: &Anatomy, i: usize| {
++        let s = a.shape(i);
++        let (lo, hi) = (fx3(s.min), fx3(s.max));
++        let m = a.frames[i];
++        let axes = [
++            m.x_axis.truncate(),
++            m.y_axis.truncate(),
++            m.z_axis.truncate(),
++        ];
++        (m.transform_point3((lo + hi) * 0.5), axes, (hi - lo) * 0.5)
++    };
++
++    // -- Feet.
++    let length = (0..n).fold((f32::MAX, f32::MIN), |(lo, hi), i| {
++        let (c, axes, h) = box_of(a, i);
++        let r = axes[0].x.abs() * h.x + axes[1].x.abs() * h.y + axes[2].x.abs() * h.z;
++        (lo.min(c.x - r), hi.max(c.x + r))
++    });
++    let length = (length.1 - length.0).max(0.3);
++    let grounded = g
++        .limbs
++        .iter()
++        .flatten()
++        .filter(|p| p.role.grounded())
++        .count();
++    let limb_part = |a: &Anatomy, i: usize, seg: usize| {
++        limb_of(a.bones[a.parts[i].shape.bone].name)
++            .filter(|&(station, s)| s == seg && g.limbs[station].is_some_and(|p| p.role.grounded()))
++    };
++    for i in 0..n {
++        let Some((station, _)) = limb_part(a, i, 2) else {
++            continue;
++        };
++        let bone = a.bones[a.parts[i].shape.bone].name;
++        let Some(shin) = (0..n).find(|&j| {
++            let other = a.bones[a.parts[j].shape.bone].name;
++            limb_part(a, j, 1).is_some()
++                && other.strip_suffix(".lower") == bone.strip_suffix(".foot")
++        }) else {
++            continue;
++        };
++        let tip = g.limbs[station].map(|p| p.tip);
++        let shin_h = box_of(a, shin).2;
++        let r = (shin_h.x + shin_h.y + shin_h.z - shin_h.max_element() - shin_h.min_element())
++            .max(0.008);
++        // Nor does a small animal's: its whole paw is a knob.
++        let keeps = length > SMALL
++            && (tip == Some(Tip::Talon) || (tip == Some(Tip::Claw) && r >= THIN_SHIN * length));
++        if keeps {
++            continue;
++        }
++        let (c, axes, h) = box_of(a, i);
++        let floor = c.y - (axes[0].y.abs() * h.x + axes[1].y.abs() * h.y + axes[2].y.abs() * h.z);
++        // The breeder's foot stays out of the growing: the pad is the foot.
++        a.parts[i].shape.hollow = true;
++        if grounded >= 3 {
++            // Many legs stand on points.
++            let top = floor + r * 4.0;
++            add(
++                a,
++                &mut out,
++                i,
++                Vec3::new(c.x, (top + floor) * 0.5, c.z),
++                [Vec3::NEG_Y, Vec3::Z, Vec3::NEG_X],
++                Vec3::new((top - floor) * 0.5, r * 0.8, r * 0.8),
++                Contour::of(Kind::Whip),
++            );
++        } else {
++            // A pad: wider than the shin, longer forward than back.
++            let up = r * 0.9;
++            add(
++                a,
++                &mut out,
++                i,
++                Vec3::new(c.x + r * 0.9, floor + up * 0.8, c.z),
++                [Vec3::X, Vec3::NEG_Z, Vec3::Y],
++                Vec3::new(r * 2.3, r * 1.5, up),
++                Contour::of(Kind::Column),
++            );
++            out.pads.push(a.parts.len() - 1);
++        }
++    }
++    // Where no walking foot keeps a paw, none is grown over the pads.
++    if out.owner.iter().any(|&o| a.parts[o].shape.hollow) {
++        a.build.claws = 0;
++        a.build.foot = Foot::Paw;
++        // A foot that kept its paw has its box back, with none to grow.
++        for i in 0..n {
++            if limb_part(a, i, 2).is_some() && !out.owner.contains(&i) {
++                a.parts[i].shape.hollow = false;
++            }
++        }
++    }
++    // -- A face: a skull that narrows to a muzzle, a jaw under it, a brow
++    // over each eye; all of it inside the head's own box.
++    if let Some(head) = (0..n).find(|&i| a.parts[i].name == "head") {
++        let (c, axes, h) = box_of(a, head);
++        let joint = a.rest[a.parts[head].shape.bone].transform_point3(Vec3::ZERO);
++        let ahead = if (c - joint).dot(axes[0]) < -0.01 {
++            -axes[0]
++        } else {
++            axes[0]
++        };
++        let (side, up) = (axes[1], axes[2]);
++        let at = |x: f32, z: f32| c + ahead * x * h.x + up * z * h.z;
++        // The skull: the back of the box.
++        let s = &mut a.parts[head].shape;
++        let (lo, hi) = (fx3(s.min), fx3(s.max));
++        let back = if ahead.dot(axes[0]) > 0.0 {
++            (lo.x, lo.x + (hi.x - lo.x) * 0.64)
++        } else {
++            (hi.x - (hi.x - lo.x) * 0.64, hi.x)
++        };
++        s.min = v3(Vec3::new(back.0, lo.y, lo.z));
++        s.max = v3(Vec3::new(back.1, hi.y, hi.z));
++        let frame = [ahead, side, up];
++        add(
++            a,
++            &mut out,
++            head,
++            at(0.45, -0.02),
++            frame,
++            Vec3::new(h.x * 0.55, h.y * 0.68, h.z * 0.5),
++            Contour::of(Kind::Taper),
++        );
++        if !a.parts[..n].iter().any(|p| p.name == "jaw") {
++            add(
++                a,
++                &mut out,
++                head,
++                at(0.28, -0.72),
++                frame,
++                Vec3::new(h.x * 0.6, h.y * 0.42, h.z * 0.2),
++                Contour::of(Kind::Taper),
++            );
++        }
++        for way in [-1.0f32, 1.0] {
++            add(
++                a,
++                &mut out,
++                head,
++                at(0.18, 0.62) + side * way * h.y * 0.62,
++                frame,
++                Vec3::new(h.x * 0.26, h.y * 0.3, h.z * 0.18),
++                Contour::of(Kind::Column),
++            );
++        }
++    }
++    // -- A neck thins from the shoulders to the head.
++    for i in 0..n {
++        if a.parts[i].name == "neck" {
++            a.shapes[i] = Some(Contour::of(Kind::Taper).between_const(Kind::Column, 0.2));
++        }
++    }
++    out
++}
++
+ /// Which limb a bone is on, and which of its three segments: `fore.l`,
+ /// `fore.l.lower`, `fore.l.foot`.
+ /// Which limb a bone is on, and which of its three segments: `fore.l`,
+diff --git a/crates/game/src/bredskin.rs b/crates/game/src/bredskin.rs
+index c6a5cc3a..195832d0 100644
+--- a/crates/game/src/bredskin.rs
++++ b/crates/game/src/bredskin.rs
+@@ -30,14 +30,14 @@ use crate::still::SkinMaterial;
+ use crate::wild::Coats;
+ 
+ /// The kinds with a baked file. A kind is added here and then baked.
+-pub const BAKED: &[usize] = &[29];
++pub const BAKED: &[usize] = &[4, 29];
+ 
+ #[cfg(test)]
+ /// The grids a body is grown on, across its longest side.
+ const CELLS: [f32; LODS] = [150.0, 76.0, 44.0];
+ 
+ /// The file's layout: raised when it changes, so an old file fails the test.
+-const VERSION: u32 = 1;
++const VERSION: u32 = 2;
+ const MAGIC: &[u8; 4] = b"BRD1";
+ 
+ /// One grid of a baked body.
+@@ -488,7 +488,10 @@ fn load(
+ /// at 0.47 of its width); a grown head is fuller or leaner than its box, so
+ /// its eyes go where its skin is there. A share of the box's width.
+ pub fn eye_out(g: &Grid, head: &Frame) -> f32 {
+-    let at = [head.half[0] * 0.48, head.half[1] * 0.28];
++    let at = [
++        head.half[0] * 2.0 * EYE_AT[0],
++        head.half[1] * 2.0 * EYE_AT[1],
++    ];
+     let near = head.half[1].min(head.half[2]) * 0.3;
+     let out =
+         g.at.iter()
+@@ -650,6 +653,45 @@ fn box_distance(f: &Frame, p: Vec3) -> f32 {
+ }
+ 
+ #[cfg(test)]
++/// A head's mouth and eye sockets, painted: dark where the jaw shuts and
++/// round where each eye sits.
++#[cfg(test)]
++#[derive(Clone, Copy)]
++struct Face {
++    head: Frame,
++    eye: f32,
++}
++
++#[cfg(test)]
++impl Face {
++    fn shade(&self, p: Vec3) -> f32 {
++        let [x, y, z] = self.head.inverse_point(p.to_array());
++        let h = self.head.half;
++        if x.abs() > h[0] * 1.1 || y.abs() > h[2].max(h[1]) * 1.4 || z.abs() > h[2] * 1.4 {
++            return 1.0;
++        }
++        // The mouth: a line along the front half, low on the face.
++        if x > 0.0 && (y / h[1] + 0.48).abs() < 0.09 {
++            return 0.3;
++        }
++        let r = eye_radius(&self.head, self.eye);
++        let d = (x - EYE_AT[0] * 2.0 * h[0]).hypot(y - EYE_AT[1] * 2.0 * h[1]);
++        if z.abs() > h[2] * 0.3 && d < r * 1.3 {
++            0.5
++        } else {
++            1.0
++        }
++    }
++}
++
++/// Where a grown head's eyes are, along and up, as shares of its box.
++pub const EYE_AT: [f32; 2] = [0.1, 0.16];
++
++/// How big an eye is on a head (`wild::place`'s rule).
++pub fn eye_radius(head: &Frame, size: f32) -> f32 {
++    (head.half[1].min(head.half[2]) * size).clamp(0.035, 0.24)
++}
++
+ /// **Grow a kind's body**: the whole file, from its genome. Seconds a kind:
+ /// run offline (`./scripts/bake-bred.sh`), never while playing.
+ pub fn bake(kind: usize) -> Option<BredFile> {
+@@ -662,6 +704,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
+         .iter()
+         .map(|b| b.name.starts_with("look.stone."))
+         .collect();
++    let flesh = crate::bred::fleshed(&mut anatomy, g);
+     // The stone is drawn as its boxes, not as flesh.
+     for (p, stone) in anatomy.parts.iter_mut().zip(&stone) {
+         p.shape.hollow |= stone;
+@@ -705,6 +748,11 @@ pub fn bake(kind: usize) -> Option<BredFile> {
+         std::array::from_fn(|i| boxes.get(i).map_or(brood::Shape::NONE, brood::Shape::of));
+     let marks = school.map(|_| brood::marks(&shapes));
+ 
++    let face = boxes.iter().position(|b| b.name == "head").map(|h| Face {
++        head: rest[h],
++        eye: brood::eyes(g).size,
++    });
++
+     let mut grids: [Grid; LODS] = Default::default();
+     for (lod, out) in grids.iter_mut().enumerate() {
+         let grown = crate::grown::grow_at(&anatomy, CELLS[lod])?;
+@@ -724,8 +772,22 @@ pub fn bake(kind: usize) -> Option<BredFile> {
+         out.at = at.clone();
+         out.normal = normal.clone();
+         out.indices = indices.clone();
++        let own = |i: usize| {
++            if i < rest.len() {
++                i
++            } else {
++                flesh.owner.get(i - rest.len()).copied().unwrap_or(0)
++            }
++        };
+         for (v, p) in at.iter().enumerate() {
+-            let p = Vec3::from(*p);
++            let mut p = Vec3::from(*p);
++            let first = grown.paints[v][0].0 as usize;
++            // A pad stands on the floor, flat underneath.
++            let pad = flesh.pads.contains(&first);
++            if pad {
++                p.y = p.y.max(floor);
++                out.at[v][1] = p.y;
++            }
+             let region = grown.region[v];
+             let hard = region[2] > 0.0;
+             out.what.push(if hard {
+@@ -739,8 +801,8 @@ pub fn bake(kind: usize) -> Option<BredFile> {
+             // boxes it is nearest, softly.
+             let mut near = [(0usize, f32::MAX); 4];
+             let mut count = 0;
+-            let primary = if hard {
+-                grown.paints[v][0].0 as usize
++            let primary = if hard || pad {
++                own(grown.paints[v][0].0 as usize)
+             } else {
+                 (0..rest.len()).filter(|&i| !stone[i]).min_by(|&a, &b| {
+                     box_distance(&rest[a], p).total_cmp(&box_distance(&rest[b], p))
+@@ -749,7 +811,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
+             let best = box_distance(&rest[primary], p);
+             near[0] = (primary, 1.0);
+             count += 1;
+-            if !hard {
++            if !hard && !pad {
+                 let mut others: Vec<(usize, f32)> = (0..rest.len())
+                     .filter(|&i| i != primary && !stone[i] && joined(primary, i))
+                     .map(|i| (i, (-(box_distance(&rest[i], p) - best) / soft).exp()))
+@@ -771,19 +833,11 @@ pub fn bake(kind: usize) -> Option<BredFile> {
+ 
+             // Its colour: what the box's skin would be there
+             // (`look::brood::paint`), blended across the parts it is made of.
+-            let mut c = [0.0f32; 3];
+-            let mut sum = 0.0;
+-            for &(i, w) in &grown.paints[v] {
+-                let i = i as usize;
+-                if w <= 0.0 || i >= rest.len() {
+-                    continue;
+-                }
++            let paint_as = |i: usize, worn: Option<(sim::breed::Magic, brood::Worn)>| {
+                 let f = &rest[i];
+                 let local: [f32; 3] = std::array::from_fn(|k| {
+                     (f.inverse_point(p.to_array())[k] / f.half[k].max(1e-3)).clamp(-1.0, 1.0)
+                 });
+-                let size: [f32; 3] = std::array::from_fn(|k| f.half[k] * 2.0);
+-                let worn = school.zip(marks.as_ref().and_then(|m| m[i]).and_then(|m| m.at(local)));
+                 let rgb = brood::paint(
+                     &coat,
+                     g,
+@@ -794,19 +848,50 @@ pub fn bake(kind: usize) -> Option<BredFile> {
+                         local,
+                         length,
+                         height,
+-                        size,
++                        size: std::array::from_fn(|k| f.half[k] * 2.0),
+                         worn,
+                     },
+                 );
+-                let lin = crate::wild::linear(rgb);
++                (crate::wild::linear(rgb), local)
++            };
++            let mut c = [0.0f32; 3];
++            let mut sum = 0.0;
++            for &(i, w) in &grown.paints[v] {
++                if w <= 0.0 {
++                    continue;
++                }
++                let (lin, _) = paint_as(own(i as usize), None);
+                 for k in 0..3 {
+                     c[k] += lin[k] * w;
+                 }
+                 sum += w;
+             }
++            // **The school's marking is carried by shape**: stripes that
++            // follow the body, edged, and never blurred into the coat.
++            let most = own(grown.paints[v][0].0 as usize);
++            let mark = marks.as_ref().and_then(|m| m[most]);
++            if let (Some(school), Some(mark)) = (school, mark) {
++                let (_, local) = paint_as(most, None);
++                if let Some(mut worn) = mark.at(local) {
++                    // Chevrons: back along the body as they go down it.
++                    let phase =
++                        ((p.x + 0.45 * p.z.abs() - 0.25 * p.y) / (length / 7.5)).rem_euclid(1.0);
++                    let stripe = phase < 0.44;
++                    let edge = !stripe && !(0.08..0.92).contains(&((phase + 0.92).rem_euclid(1.0)));
++                    if stripe || (edge && worn == brood::Worn::Colour) {
++                        if !stripe {
++                            worn = brood::Worn::Rim;
++                        }
++                        let (lin, _) = paint_as(most, Some((school, worn)));
++                        c = [lin[0], lin[1], lin[2]];
++                        sum = 1.0;
++                    }
++                }
++            }
+             let sum = sum.max(1e-4);
+             // The creases dark and the ridges light, as the cast's hides are.
+             let lit = 1.0 - 0.3 * grown.shade[v][2].max(0.0) + 0.12 * (-grown.shade[v][2]).max(0.0);
++            let lit = lit * face.map_or(1.0, |f| f.shade(p));
+             out.colour
+                 .push([c[0] / sum * lit, c[1] / sum * lit, c[2] / sum * lit, 1.0]);
+         }
+diff --git a/crates/game/src/wild.rs b/crates/game/src/wild.rs
+index 96ee19fe..4ab80552 100644
+--- a/crates/game/src/wild.rs
++++ b/crates/game/src/wild.rs
+@@ -770,7 +770,15 @@ pub fn place(
+         let r = (size.y.min(size.z) * 0.5 * skin.eye.size).clamp(0.035, 0.24);
+         // Forward and high on the side of the head, standing a little proud.
+         let wide = herd.eye_out((live.kind as usize).min(ALL - 1));
+-        let mut at = Vec3::new(0.24, 0.14, wide.unwrap_or(0.47) * out) * size;
++        // A grown head's eyes are set into its skin, further back than a
++        // box's, which stand proud on its side.
++        let mut at = match wide {
++            Some(wide) => {
++                let [along, up] = crate::bredskin::EYE_AT;
++                Vec3::new(along, up, out * (wide - r * 0.4 / size.z.max(1e-3))) * size
++            }
++            None => Vec3::new(0.24, 0.14, 0.47 * out) * size,
++        };
+         if pupil {
+             at += Vec3::new(r * 0.25, 0.0, r * 0.62 * out);
+         }
