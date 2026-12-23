@@ -10,15 +10,30 @@
 
 use super::*;
 use look::summit::Ground;
+use sim::shelf::peak::{Course, PEAK, TALL};
 use sim::underfall::layout::SHELF_TOP;
 use sim::underfall::summit::{BROKEN, Boulder, SPUR, WAY, boulder_solid, slab_solid};
 
 // **The only two places the mountain's rows and the rising ground are
-// named** (they are another lead's data and are to move): repoint these.
+// named** (they are other leads' data): repoint these.
 
 /// The mountain's courses, [`HORNS`] horn by horn.
-fn horn_rows() -> &'static [Boulder] {
-    &sim::underfall::summit::PEAK
+fn horn_rows() -> &'static [Course] {
+    &PEAK
+}
+
+/// A course as a solid, as the Shelf raises it.
+fn course_solid(k: &Course) -> Solid {
+    let c = sim::arena::cm;
+    Solid::round(
+        c(k.x),
+        c(k.z),
+        c(k.foot),
+        c(k.top),
+        c(k.low),
+        c(k.high),
+        Material::Rock,
+    )
 }
 
 /// The rising ground's boulders.
@@ -32,7 +47,7 @@ fn boulders() -> impl Iterator<Item = &'static Boulder> {
 }
 
 /// The first course of each horn: its foot.
-fn feet() -> impl Iterator<Item = &'static Boulder> {
+fn feet() -> impl Iterator<Item = &'static Course> {
     HORNS.iter().map(|h| &horn_rows()[h.start])
 }
 
@@ -390,11 +405,31 @@ pub(super) fn in_the_view(x: f32, z: f32) -> bool {
     })
 }
 
+/// **Does anything of the Shelf's stand within `r` metres** of a point of
+/// the lid: a tumble rock, a hummock, a slab, the peg? No tree is drawn
+/// through one. (Its mountain is the boxes too, and takes no tree either.)
+pub(super) fn shelf_stands(x: f32, z: f32, r: f32) -> bool {
+    static FEET: std::sync::OnceLock<Vec<[f32; 4]>> = std::sync::OnceLock::new();
+    let feet = FEET.get_or_init(|| {
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let mut out = Vec::new();
+        for (_, part) in sim::shelf::parts() {
+            let moving = part.drifts.iter().map(|d| d.solid);
+            for s in part.solids.iter().copied().chain(moving) {
+                out.push([f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z)]);
+            }
+        }
+        out
+    });
+    feet.iter()
+        .any(|b| x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r)
+}
+
 /// **What a near rim tree is to be** at a point: its height, or nothing where
 /// no tree may stand (over a hole, on the walk, in a rock, or hiding the
 /// mountain). `k` is the tree's own number, 0..1.
 pub(super) fn near_tree(top: &Top, x: f32, z: f32, k: f32) -> Option<f32> {
-    if !top.solid_round(x, z, 2.5) || to_a_hole(x, z) < 4.0 {
+    if !top.solid_round(x, z, 2.5) || to_a_hole(x, z) < 4.0 || shelf_stands(x, z, 3.0) {
         return None;
     }
     if WAY
@@ -521,7 +556,7 @@ pub enum Rock {
 }
 
 /// The courses of each horn in [`horn_rows`].
-const HORNS: [std::ops::Range<usize>; 2] = [0..8, 8..12];
+const HORNS: [std::ops::Range<usize>; 2] = [0..TALL, TALL..PEAK.len()];
 
 /// **Is this solid one of the summit's rocks?**
 pub fn rock_of(s: &Solid) -> Option<Rock> {
@@ -535,7 +570,7 @@ pub fn rock_of(s: &Solid) -> Option<Rock> {
     if boulders().any(|b| same(boulder_solid(b))) {
         return Some(Rock::Boulder);
     }
-    let i = horn_rows().iter().position(|b| same(boulder_solid(b)))?;
+    let i = horn_rows().iter().position(|b| same(course_solid(b)))?;
     Some(match HORNS.iter().position(|h| h.start == i) {
         Some(h) => Rock::Horn(h),
         None => Rock::Course,
@@ -828,7 +863,13 @@ pub fn horn(horn: usize, centre: Vec3, p: &Palette) -> Mesh {
         let a = std::f32::consts::TAU * (i as f32 + 0.5 * free * (h(254) - 0.5)) / ROUND as f32;
         let q = along(&line, y);
         let g = ridge(a, y);
-        let shape = 0.62 + 0.62 * g + 0.14 * (h(255) - 0.5);
+        let mut shape = 0.62 + 0.62 * g + 0.14 * (h(255) - 0.5);
+        // The Hanging Stair hangs off the tall horn's east face, placed by
+        // the courses' own radius: there the rock stays just inside it.
+        if horn == 0 {
+            let east = smooth((a.cos() - 0.3) / 0.25);
+            shape += (shape.clamp(0.86, 0.97) - shape) * east;
+        }
         let r = q[3] * (1.0 + free * (shape - 1.0)) * (1.0 + 0.04 * (h(256) - 0.5));
         (
             Vec3::new(q[1] + r * a.cos(), y, q[2] + r * a.sin()) - centre,
@@ -880,6 +921,10 @@ pub fn horn(horn: usize, centre: Vec3, p: &Palette) -> Mesh {
         let y = y0 + (y1 - y0) * (0.18 + 0.45 * h(1));
         let q = along(&line, y);
         let out = Vec3::new(a.cos(), 0.0, a.sin());
+        // None through the stair.
+        if horn == 0 && a.cos() > 0.0 {
+            continue;
+        }
         let at = Vec3::new(q[1], y, q[2]) - centre + out * q[3] * 0.7;
         let r = q[3] * (0.3 + 0.2 * h(2));
         let apex = at + out * r * 0.4 + Vec3::Y * r * (1.3 + 0.9 * h(3));
@@ -1036,10 +1081,37 @@ mod tests {
         }
     }
 
+    /// The Shelf's stair hangs clear of the drawn mountain.
+    #[test]
+    fn the_stair_is_not_swallowed_by_the_drawn_horn() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let line = profile(0);
+        let centre = Vec3::new(line[0][1], 195.0, line[0][2]);
+        let ps = positions(&horn(0, centre, &p));
+        let wide = sim::shelf::peak::WIDE as f32 / 100.0;
+        for ((x, z), top) in sim::shelf::peak::slab_places() {
+            let (x, z, y) = (x as f32 / 100.0, z as f32 / 100.0, top as f32 / 100.0);
+            let q = along(&line, y);
+            let (bearing, out) = ((z - q[2]).atan2(x - q[1]), (x - q[1]).hypot(z - q[2]));
+            for v in ps.iter().map(|&v| v + centre) {
+                let at = (v.z - q[2]).atan2(v.x - q[1]);
+                if (v.y - y).abs() < 1.5 && (at - bearing).abs() < 0.08 {
+                    let r = (v.x - q[1]).hypot(v.z - q[2]);
+                    assert!(
+                        r < out + wide,
+                        "rock at {v} covers the slab at {x}, {y}, {z}"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_rock_of_the_top_is_known() {
         let spur = SPUR.iter().map(slab_solid);
-        let all = spur.chain(boulders().chain(horn_rows()).map(boulder_solid));
+        let all = spur
+            .chain(boulders().map(boulder_solid))
+            .chain(horn_rows().iter().map(course_solid));
         let mut horns = 0;
         for s in &all.collect::<Vec<_>>() {
             if let Rock::Horn(_) = rock_of(s).expect("a rock of the summit") {

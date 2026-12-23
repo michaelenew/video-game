@@ -491,7 +491,11 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
                         }
                         return;
                     }
-                    if j(0) < 0.14 || !on_lid(tx, tz) || !ground.solid(tx, tz) {
+                    if j(0) < 0.14
+                        || !on_lid(tx, tz)
+                        || !ground.solid(tx, tz)
+                        || summit::shelf_stands(tx, tz, 5.0)
+                    {
                         return;
                     }
                     let height = (10.0 + 10.0 * j(1)) * clump;
@@ -523,7 +527,10 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
                 // Scrub on the lip, and leaves over it, away from the walk.
                 let rad = 0.8 + 1.2 * k(9);
                 let (bx, bz) = back(0.6);
-                if !summit::by_a_walk(bx, bz) && ground.solid(bx, bz) {
+                if !summit::by_a_walk(bx, bz)
+                    && ground.solid(bx, bz)
+                    && !summit::shelf_stands(bx, bz, 3.0)
+                {
                     crown_lo(
                         growth,
                         at(0.6, h + rad * 0.3),
@@ -628,7 +635,7 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
             let mid = root + out * (0.3 + 0.5 * j(1)) - Vec3::Y * (0.3 + 0.6 * j(2));
             let tip = mid + out * 0.3 * j(3) + side * (j(4) - 0.5) - Vec3::Y * (0.5 + 1.9 * j(5));
             let half = side * (0.15 + 0.25 * j(6));
-            let col = p.hazed(vary(green, j(7), 0.25), horizon, 0.25);
+            let col = look::summit::needle(p, 0.35 + 0.4 * j(8), j(7));
             for face in [out, -out] {
                 let n = Vec3::Y + face * 0.3;
                 growth.poly_lit(&[root - half, root + half, mid + half * 0.7], face, n, col);
