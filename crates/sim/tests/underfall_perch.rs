@@ -1,11 +1,12 @@
-//! **The great crystal on the builder's hill** (round 15,
+//! **The pillar and the view on the builder's hill** (round 15,
 //! `underfall/perch.rs`): where the climb up the hill ends. What it promises:
 //!
-//! - every mover climbs from the ground up the front way, walks to the
-//!   crystal and climbs back down;
-//! - the crystal is in sight from where the climb begins, with metres of it
-//!   showing and not only its tip;
-//! - it is round, no box, and no way to the roof.
+//! - every mover climbs from the ground up the front way, walks on to the
+//!   standing rock and climbs back down;
+//! - from that rock there is a clear line to the fall's head and to where the
+//!   climb up the fall goes out through the roof;
+//! - the pillar is in sight from where the climb begins;
+//! - it is round or turned rock, no box, and no way to the roof.
 
 mod pilot;
 
@@ -80,10 +81,10 @@ fn hop(w: &mut World, from: &Ledge, to: &Ledge, how: Hop) -> Result<(), String> 
     pilot::jump_accepting(w, a, b, c)
 }
 
-/// **Every mover climbs from the ground to the crystal and back
+/// **Every mover climbs from the ground to the standing rock and back
 /// down** to the ground.
 #[test]
-fn every_mover_climbs_to_the_crystal_and_back() {
+fn every_mover_climbs_to_the_view_and_back() {
     let route = &spray::routes()[0];
     let mut failed = Vec::new();
     for class in MOVERS {
@@ -94,6 +95,10 @@ fn every_mover_climbs_to_the_crystal_and_back() {
             }
             for &to in perch::WAY.iter() {
                 walk(&mut w, to, 7700).map_err(|e| format!("to it: {e}"))?;
+            }
+            let y = w.players[0].pos.add(w.map_origin()).y;
+            if y.raw() < cm(perch::STAND_AT.top - 10).raw() {
+                return Err(format!("not on the rock: {y:?}"));
             }
             for &to in perch::WAY.iter().rev().skip(1) {
                 walk(&mut w, to, 7700).map_err(|e| format!("back: {e}"))?;
@@ -110,13 +115,10 @@ fn every_mover_climbs_to_the_crystal_and_back() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// **Seen from the climb's foot**: a standing eye on the first tread of the
-/// front way (where a tester looked up, -152 353), and on the ground south of
-/// the hill, sees the crystal's shaft ten metres under its shoulder, where it is
-/// still two metres broad: that much of it shows.
-#[test]
-fn the_crystal_is_seen_from_the_climbs_foot() {
-    std::thread::spawn(|| {
+/// Is there a straight line, past every solid and over the land, from one map
+/// point to another (centimetres)?
+fn sees(from: (i32, i32, i32), to: (i32, i32, i32)) -> bool {
+    std::thread::spawn(move || {
         let w = world(Class::Champion);
         let stones = sim::stones::gather(&w.players);
         let players = w.players;
@@ -133,61 +135,87 @@ fn the_crystal_is_seen_from_the_climbs_foot() {
             arena: &ground,
         };
         let land = layout::land();
-        let tall = &perch::SPIRE[0];
-        // On its south face, ten metres under the shoulder.
-        let y = tall.top - 1000;
-        let r = tall.low + (tall.high - tall.low) * (y - tall.foot) / (tall.top - tall.foot);
-        let mark = V3::new(cm(tall.x), cm(y), cm(tall.z - r - 20)).sub(o);
-        let tread = spray::WAYS[0].treads[0].top;
-        let on = |x: i32, z: i32| land.height(cm(x), cm(z)).add(cm(160));
-        for (x, z, y) in [
-            (-15200, 35450, cm(tread + 160)),
-            (-14800, 34600, on(-14800, 34600)),
-            (-15500, 35000, on(-15500, 35000)),
-        ] {
-            let eye = V3::new(cm(x), y, cm(z)).sub(o);
-            assert!(
-                aim::line_clear(eye, mark, &scene),
-                "not seen from ({x}, {z})"
-            );
-            // The land itself, which a line of solids does not ask.
-            for i in 1..100 {
-                let p = eye.add(mark.sub(eye).scale(Fx::ratio(i, 100))).add(o);
-                assert!(
-                    p.y.raw() > land.height(p.x, p.z).raw(),
-                    "the hill hides it from ({x}, {z})"
-                );
-            }
-        }
+        let at = |p: (i32, i32, i32)| V3::new(cm(p.0), cm(p.1), cm(p.2)).sub(o);
+        let (a, b) = (at(from), at(to));
+        // The land too, which a line of solids does not ask.
+        aim::line_clear(a, b, &scene)
+            && (1..400).all(|i| {
+                let p = a.add(b.sub(a).scale(Fx::ratio(i, 400))).add(o);
+                p.y.raw() > land.height(p.x, p.z).raw()
+            })
     })
     .join()
-    .unwrap();
+    .unwrap()
 }
 
-/// Round, a third of a metre thick at the least, and sunk into the land: no
-/// box, nothing floating. The rocks are squat.
+/// **The view**: from a standing eye on the rock, the head of the great fall
+/// under the roof, and the air the climb goes up through to its exit.
 #[test]
-fn it_is_round_and_sunk_in_the_hill() {
+fn the_rock_sees_the_fall_and_the_climbs_top() {
+    let r = perch::STAND_AT;
+    let eye = (r.x, r.top + 160, r.z);
+    for mark in [
+        (0, 13300, 58600),
+        (-2000, 13000, 54000),
+        (-1000, 12900, 57500),
+    ] {
+        assert!(sees(eye, mark), "not seen: {mark:?}");
+    }
+}
+
+/// **Seen from the climb's foot**: from a standing eye on the first tread of
+/// the front way, and on the ground south of the hill, the pillar's south face
+/// ten metres under its top.
+#[test]
+fn the_pillar_is_seen_from_the_climbs_foot() {
     let land = layout::land();
-    for s in &perch::solids() {
-        assert!(matches!(s.shape, Shape::Round { .. }), "{s:?}");
+    let head = perch::COLUMN[perch::COLUMN.len() - 1];
+    let mark = (head.x, perch::PILLAR_TOP - 1000, head.z - 300);
+    let on = |x: i32, z: i32| {
+        let h = land.height(cm(x), cm(z));
+        ((h.raw() as i64 * 100) >> 16) as i32 + 160
+    };
+    let tread = spray::WAYS[0].treads[0].top;
+    for eye in [
+        (-15200, tread + 160, 35450),
+        (-14800, on(-14800, 34600), 34600),
+        (-15500, on(-15500, 35000), 35000),
+    ] {
+        assert!(sees(eye, mark), "not seen from {eye:?}");
+    }
+}
+
+/// Round or turned, a third of a metre thick at the least, and sunk into the
+/// land or into the layer under it: no box, nothing floating. The boulders are
+/// squat.
+#[test]
+fn it_is_rock_sunk_in_the_hill() {
+    let land = layout::land();
+    let solids = perch::solids();
+    for s in &solids {
+        assert!(
+            matches!(s.shape, Shape::Round { .. } | Shape::Turned { .. }),
+            "{s:?}"
+        );
         assert!(s.max.y.sub(s.min.y).raw() >= cm(30).raw(), "thin: {s:?}");
         let (x, z) = s.middle();
-        let on_another = perch::solids()
-            .iter()
-            .any(|b| b.max.y == s.min.y && b.over(x, z, Fx::ZERO));
+        let on_another = solids.iter().any(|b| {
+            b.min.y.raw() < s.min.y.raw()
+                && b.max.y.raw() >= s.min.y.raw()
+                && b.over(x, z, Fx::ZERO)
+        });
         assert!(
             s.min.y.raw() < land.height(x, z).raw() || on_another,
             "floating: {s:?}"
         );
     }
-    for b in &perch::SEAT {
+    for b in perch::COLUMN.iter().chain(&perch::RUBBLE) {
         assert!(b.top - b.foot <= 2 * b.low, "tall: {b:?}");
     }
 }
 
-/// **The hole stays out of reach**: the crystal's tip is thirty-five metres
-/// under the roof, nine held jumps of it.
+/// **No way to the roof**: its top is thirty-five metres under it, nine held
+/// jumps.
 #[test]
 fn it_is_no_way_to_the_roof() {
     let top = perch::solids()
