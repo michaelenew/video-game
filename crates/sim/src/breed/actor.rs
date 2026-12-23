@@ -55,6 +55,10 @@ pub enum Act {
     },
 }
 
+/// How far a climber that has come off its wall falls in a frame, metres
+/// (fifteen a second).
+const LETS_GO: Fx = Fx::ratio(1, 4);
+
 /// Churning ground: where a body under the floor is, or is coming up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Mark {
@@ -919,9 +923,12 @@ impl Actor {
                             .sub(crate::tuning::water_buoy().mul(crate::DT))
                             .max(floor)
                     }
+                    // Off the top or the end of a wall it was climbing: down
+                    // to the floor in the air, not in one frame.
+                    _ if self.caps.clings && self.age > 1 => self.at.y.sub(LETS_GO).max(floor),
                     _ => floor,
                 };
-                if self.caps.clings {
+                if self.caps.clings && self.at.y <= floor {
                     self.try_wall(place, len);
                 }
             }
@@ -939,13 +946,9 @@ impl Actor {
                 } else if held < reach.mul(fx(1, 4)) || self.at.y <= floor {
                     // Out of wall, or back down to the floor.
                     self.surface = Surface::Floor;
-                    // A swimmer coming off a wall in the water lets go
-                    // where it is, and swims from there.
-                    let afloat = self.caps.swims
-                        && column.is_some_and(|(s, _)| self.at.y < s && self.at.y > floor);
-                    if !afloat {
-                        self.at.y = floor;
-                    }
+                    // It lets go where it is: a swimmer in the water swims
+                    // from there, anything else falls from there.
+                    self.at.y = self.at.y.max(floor);
                 }
             }
             Surface::Roof => match place.roof(self.at.x, self.at.z) {
