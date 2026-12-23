@@ -73,7 +73,7 @@ LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 
         look round (any sight mode): turn all the way round, eight bearings, and
         say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
-        over the next frames. keys are relative to the look: w=forward a=left s=back d=right
+        over the next frames (an attack in `raw` waits for it). keys are relative to the look: w=forward a=left s=back d=right
 KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = none
         Every button and look goes through a hand governor (hunt::hand): a tap is
         held at least 2 frames, presses are spaced, rates are capped; one that
@@ -454,6 +454,14 @@ const DEEP_WAKE: (f32, f32) = (-12.0, 150.0);
 /// The hung stone `start underfall_stones` stands them on, over the plunge
 /// pool (`x`, `z`; its top is asked of the ground).
 const STONES_AT: (f32, f32) = (-6.6, 552.6);
+/// Within this of a body, in metres, `look at` it looks as a swing does
+/// ([`Session::close_look`]), not down at the floor under it.
+const CLOSE_LOOK: f32 = 4.0;
+
+/// The longest `raw` waits for the hand to finish turning before an attack,
+/// frames: half a turn, and a little.
+const TURN_FIRST: u32 = 10;
+
 /// Where `start underfall_shore` stands them on dry land, and the Brackenmaw
 /// comes at them from, 26 m off.
 const SHORE_AT: (f32, f32) = (-6.0, 260.0);
@@ -1406,8 +1414,19 @@ impl Session {
         let mut all = Vec::new();
         let mut ran = 0;
         self.ran = 0;
-        for _ in 0..frames {
-            let input = Input::looking_at(bits, self.want.0, self.want.1);
+        // **Turn, then click**: a hand still on its way to where it was told
+        // to look finishes the turn before an attack is pressed (a few
+        // frames, counted in what ran). Pressed at once, `look at m0; raw
+        // lmb 4` swung at whatever was in front of the old look.
+        const ATTACKS: u16 =
+            Input::LEFT | Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;
+        let turning = bits & ATTACKS != 0;
+        let mut left = frames;
+        while left > 0 {
+            let arrived = !turning || (self.aim, self.pitch) == self.want || ran >= TURN_FIRST;
+            let held = if arrived { bits } else { bits & !ATTACKS };
+            left -= u32::from(arrived);
+            let input = Input::looking_at(held, self.want.0, self.want.1);
             let evs = self.frame(input);
             ran += 1;
             let wake = wakeable && evs.iter().any(|e| self.wake & e.kind.bit() != 0);
@@ -1774,6 +1793,14 @@ impl Session {
             "score" => {
                 let tape = self.tape();
                 match hunt::replay::judge(&tape) {
+                    // A start that set the world up by hand (on the plain, in
+                    // the lake, the hunter brought) is not on the tape, so
+                    // what plays back is another fight.
+                    Ok(j) if j.matched == Some(false) => err(
+                        "no_score",
+                        "this start cannot be scored: a replay does not repeat how it was set up",
+                        "nothing is wrong with your game; `run list` and `obs` still tell it",
+                    ),
                     Ok(j) => self.novice_score(j.render(&tape, false)),
                     Err(e) => err("cannot_judge", e, "start a fight first"),
                 }
@@ -1902,7 +1929,15 @@ impl Session {
                     rest.join(" ")
                 };
                 if let Some(v) = self.resolve(&name) {
-                    self.want = self.look_onto(v.point);
+                    // Close to, as `do attack` looks: the crosshair on a body
+                    // a metre off is the floor under it, and a punch thrown
+                    // down there goes under the body (two blind walks swung
+                    // at an open Brackenmaw this way and never touched it).
+                    self.want = if v.gap <= CLOSE_LOOK && self.swings_standing() {
+                        self.close_look(&v, self.want.1)
+                    } else {
+                        self.look_onto(v.point)
+                    };
                 } else if let Some(look) = self.look_at_place(&name) {
                     self.want = look;
                 } else {

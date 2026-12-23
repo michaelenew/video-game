@@ -221,8 +221,8 @@ crate::species_knobs! {
     Ceiling,      "pursuit", "No chase lasts longer than this, blows landed or not", Frames, 0, 36000;
     Draught,      "water", "Swims where the water is over this share of its height at the shoulders, its feet that far under", Fixed, 0, fx(3,1);
     SwimPace,     "water", "Afloat, moves at (x its pace on foot)", Fixed, fx(1,10), fx(1,1);
-    PounceRest,   "water", "Afloat, waits this long between pounces", Frames, 0, 3600;
-    PounceTell,   "water", "Afloat, a pounce is wound up this much longer", Frames, 0, 120;
+    PounceRest,   "water", "It or its fighter swimming, waits this long between pounces", Frames, 0, 3600;
+    PounceTell,   "water", "It or its fighter swimming, a pounce is wound up this much longer", Frames, 0, 120;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -659,8 +659,8 @@ fn appetite(m: &Monster, kind: u8, score: i32, _: &crate::monster::Mind) -> i32 
     }
 }
 
-/// **A pounce over water is seldom** ([`Knob::PounceRest`]): it is what closes
-/// on a swimmer, who has half a walk's pace and no ground to jump from. On
+/// **A pounce over water is seldom, and long in the tell**
+/// ([`Knob::PounceRest`], [`Knob::PounceTell`]): it is what closes on a swimmer, who has half a walk's pace and no ground to jump from. On
 /// land its wait is the move's own.
 fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
     if kind != POUNCE {
@@ -680,7 +680,16 @@ fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
             m.swim(),
         ));
     m.brain.aim_up = crate::lore::to_cm(floor);
-    if m.floating(mind.ground) {
+    // **Whose water it is**: its own, or the fighter's it is after. A swimmer
+    // is as slow with the hunter wading beside them as with it afloat, and
+    // had half the warning for it (two blind walks, the first pounce of each,
+    // 2026-12-23).
+    let seen = m.brain.seen;
+    let swimmer = mind
+        .ground
+        .water_depth_at(seen.x, seen.z)
+        .is_some_and(|d| d.raw() >= crate::tuning::water_swim_from().raw());
+    if swimmer || m.floating(mind.ground) {
         let rest = knob(m, Knob::PounceRest) as u16;
         let tell = knob(m, Knob::PounceTell) as u16;
         let wait = &mut m.brain.cooldown[POUNCE as usize];

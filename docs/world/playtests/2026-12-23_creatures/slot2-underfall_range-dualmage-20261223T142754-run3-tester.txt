@@ -1,0 +1,72 @@
+REPORT
+
+Scenario `underfall_range dualmage`. I stopped at frame 36890 (10:14 session time), after about 90 lines sent, more than 100 commands counting the `;`-joined ones.
+
+1. What I did, in order
+   frame 0: Started swimming in a huge cave with the brackenmaw 23 m ahead (6999 hp). Ran `help`, `kit` and `look round`.
+   frame 160: It wound up a pounce while I watched. I dodged left in the water, moved about 2 m, and was hit for 90 (around frame 207).
+   frame 290: My first hit, 39 damage, with Storm (lmb). The dark meter went to 20.
+   frame 460: Tried `get away`. It said it was swimming me to dry ground, then answered `cannot` with 0 frames run.
+   frame 910: Swam by hand to dry ground. The brackenmaw followed.
+   frame 2536: After about 1500 frames of `do auto`, the meters read dark 100 / light 80, "second jump".
+   frame 2624: Pressed Judgement, then Abyss. Dark dropped to 0, light stayed at 80, and "your own magic drains you" started taking 1 hp every couple of frames.
+   frame 3527: Fought on. The meters hit 100/100 and said WINGS. I had 106 hp.
+   frame 3615-4461: Tried to fly by mashing jump, mostly from water. I never got off the ground that I could tell.
+   frame 4517: Died to a rake at 43 hp.
+   frame 4668: Woke on a high ledge at -21,24 with sky showing through a hole in the roof.
+   frame 4706: Looked out over the whole cavern: lake, herds, a tall column with floating stones, a wreck below.
+   frame 5072-6393: Walked down to the wreck and then into a field of posts full of creatures I had not seen.
+   frame 6783-7074: Fought a 2 m four-legged creature. It hit me for 66 and I hit it for 19.
+   frame 8274: Found the brackenmaw limping away bleeding, with a trail of blood marks. I chased it.
+   frame 8831-10573: Took it from 5954 to 4261 hp. My meters went lopsided (dark 60, light 7 or lower), the drain ran, and I died at full chase.
+   frame 11606-15277: Walked to a "tree" landmark, tried for the "crag" (ended up back near the wake ledge), then crossed the basin to -80,200.
+   frame 15777-16193: Walked into a field of small orange and red bits, met a 5 m red crab-like creature, dodged its rush and hit it 876 to 800.
+   frame 19664: Walked to the "course", a set of pillars and floating stones beside falling water.
+   frame 23370-24928: `climb course` took me from y 2.4 to y 140.7 and then to y 197, out on top of the cave roof under open sky.
+   frame 24952-25370: Looked all round, saw the waterfall start, and looked down the hole to the cave floor.
+   frame 25390: Saw a tall ridged tower ("mountain") with green growth beside it.
+   frame 28596-31845: Tried to get up the tower from several sides by walking, `climb`, and held jumps. I saw a spiral of floating slabs up it (frame 29946) but never got onto the first one.
+   frame 33271: Saw a second tower and a ruin far off across the flat.
+   frame 33515: Tried flurry dash, dash while moving, dodge, crouch and jump on the roof.
+   frame 36220: Walked back to the lip of the hole.
+   frame 36490: Jumped into the hole and landed on a floating slab at y 170.8 (-255 hp).
+   frame 36890: Jumped on and ended up hanging by my hands at y 175. `score` there said the replay "DOES NOT REPRODUCE: this build ended somewhere else than the game did".
+
+2. The moments
+   Arrival (frame 0): I expected to find my feet before anything happened. I was treading water with a big creature 23 m in front of me and a cave too big to see the top of.
+   First sight (frame 182): I expected it to size me up. It wound up a pounce, with an amber patch on the water showing where it would land, and I dodged sideways. The sight that changed my plans most was later, at frame 6393-8274: the field of creatures and then the brackenmaw limping off bleeding, which I dropped everything to follow.
+   First fight (frames 160-4517): I expected my spells to matter. Storm did 39-52 against 6999, Lance seemed mostly to miss, and the water made dodging feel weak. The meters filling to WINGS was exciting, but I could not work out how to use them before I died.
+   First death (frame 4517): I expected to restart from the beginning. I woke whole on a high ledge (frame 4668), the brackenmaw kept its damage, and the view from there made me want to explore rather than fight.
+
+3. Where I was lost, bored or stuck
+   frame 460: `get away` refused to run.
+   frame 2624-2627: I did not understand the drain at first. Each 1 hp tick also woke me out of `do` until I turned `wake -hit` on.
+   frame 3615-4461: Had WINGS and could not work out how to fly. Tried jump, double jump, forward plus jump.
+   frame 10573: Died without noticing the drain was running, because I had turned the hit wake off myself and left `do attack` to run 30 s. It took almost all of the 902 hp.
+   frame 13457: `go crag` walked me back up near where I woke and stopped as "slow".
+   frame 16193: Hits on the crab left the meters reading 0/0. I do not know why.
+   frame 28611-31845: Stuck at the foot of the tower. `climb mountain` returned after 0 frames more than once (28611, 29956, 30314), and held jumps did not reach the ledge. This was the dullest stretch: a grey wall filling the screen (frame 29290).
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36890: Hanging by my hands on a floating slab inside the hole in the roof, looking down at the cave floor. It was something else: I had passed both minimums (36000 frames and 10 minutes) and decided to stop.
+   What I still wanted to do next: finish the brackenmaw (4261 hp at frame 10573), learn to use the wings, get onto the slab spiral on the tower, visit the far tower and ruin, and find out what the small orange bits and the yellow bar among them were (frame 15777). Only my own decision stopped me.
+
+4. I wish I could ...
+   - fly on purpose once the meters are full (frame 3527, trying to escape at 43-106 hp)
+   - see at a glance which button feeds dark and which feeds light (frame 2624, trying to stop the drain)
+   - dodge usefully while swimming (frame 207, trying to avoid the pounce)
+   - get onto the first floating slab of the tower, or be told where the climb starts (frame 29946)
+   - read what a small creature or object is (frame 15777, the orange bits)
+   - heal, or get back to a fight faster after dying (frame 10788, looking for the brackenmaw from the ledge)
+
+5. It would be cool if ...
+   - the drain had a warning loud enough that a player leaving an attack running could not miss it (frame 10573)
+   - the first time you got WINGS, the game showed you the input (frame 3527)
+   - the wounded brackenmaw led all the way to its den and you could go in after it (frame 8274)
+   - there were something at the top of the tower for whoever gets up it (frame 29946)
+
+6. Would I go on? Yes. Climbing out of the cave onto the roof (frame 24928) made me turn all round and then walk several hundred metres to the nearest tall thing, and I left the brackenmaw, the wings and two towers unfinished. What would put me off is the fights: I did not understand why I was losing health or how the meters worked until after it had cost me, and much of the hitting seemed to do very little.
+
+7. Answers at pauses
+   The game did not ask a question at any pause.
+

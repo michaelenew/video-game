@@ -1,0 +1,71 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started as the Elementalist, swimming in a huge cave. A brackenmaw was 23 m ahead and there was a roof high overhead.
+   frame 182: Watched it, saw it wind up a pounce with an amber patch at my position, and sidestepped (frame 210).
+   frame 213: A second pounce (or the end of the first) hit me for 90.
+   frame 288: Tried lmb (air bolt). It took 14 off its 6999.
+   frame 322: Read the kit and tried fire pillar and cataclysm in the water. Little landed, and a snap hit me for 78.
+   frame 587: Turned round and found a waterfall, floating stones and a tower-like column.
+   frame 607: Looked up and saw a hole in the roof with blue sky and debris under it.
+   frame 2308: Swam ashore toward the stepping stones. The maw followed, and at 2345 it hit me for 90 (hp 742).
+   frame 2734-7700: Used the climb bot up the stones toward the waterfall, from y2 to y197, out through the roof.
+   frame 7724: Looked all round on the surface: open sky, a tall rock tower, green stumps with red logs, mountains.
+   frame 8366: Message that the brackenmaw limps away to its den.
+   frame 10122-11966: Walked to a mountain with a spiral of jutting slabs and could not get up its first 11 m face.
+   frame 12239-13801: Found that rmb in the air is an updraft. Tried many jump and updraft timings and peaked about 9 m up, not enough.
+   frame 16103-21182: Walked to the tower, the spires and the green stumps. The climb bot found no way up the tower.
+   frame 22584-23314: Poked at the pale water sheet at the top of the falls. Nothing happened to me.
+   frame 23804-24134: Walked off the edge and fell from y190, watching the cave come up.
+   frame 24164: "fell -- you wake at -21,24, whole", at full health, on a green shelf beside a red wagon-like wreck.
+   frame 24826: Watched a herd of lakestilts with a LEADER, and the maw lying still with its flank heaving.
+   frame 25713: Walked up to the resting maw and followed its blood marks with my eyes. Watched it for 8 seconds.
+   frame 26277: Cast cataclysm on it while it lay there. It took 208 and got up.
+   frame 26306-26708: Fought it with the auto intent. Fire pillars landed and it went down to 6475.
+   frame 27940: Running toward the herd, I hit a "no ground within 9 m" wall and met a 6 m six-legged red crab thing.
+   frame 28003-28172: Got crowded by the crab, two smaller crawlers and the maw. A snap hit me for 78.
+   frame 28990: The maw limped to its den again while I was leaving.
+   frame 31804-34456: Swam and walked back to the foot of the waterfall.
+   frame 34652: Mashed crouch, f, r, side1 and side2, and a rock pillar rose under me.
+   frame 34876-34920: Pressed r, then side1, one at a time. More pillars went up and side1 lifted me to y5.4.
+   frame 35156-36956: Tried more jumps with side1 (no more pillars, count stayed 3), then climbed again to y53 and stopped.
+
+2. The moments
+   Arrival:
+   frame 0: I expected a small practice range, going by the name. I got an enormous cave with me treading water and a creature straight ahead. I turned all the way round (frame 22) before doing anything.
+   First sight:
+   frame 182: I expected the red shape to keep prowling. It was 5 m off and winding up, so I dodged left.
+   First fight:
+   frame 182-489: I expected my spells to hurt it. An air bolt did 14 against 6999 and it kept coming, so I gave up on killing it and tried to leave (frame 519).
+   First death: did not die.
+   frame 24164: I expected the 190 m fall to kill me. I woke elsewhere with full health.
+
+3. Where I was lost, bored or stuck
+   frame 519: "get away" refused because I was in deep water. I turned round and swam by hand.
+   frame 10171-13801: Stuck under the mountain's first face for about a minute of game time. I tried the climb bot, a walk to the spot, circling, jumping, and about six jump-and-updraft timings. This was the dullest stretch.
+   frame 20140-21182: Could not find any way onto the tower from three sides.
+   frame 22694-23314: Kept walking about on a pale flat surface, trying to work out where the falling water was and where the edge was. Looking down there showed almost only one flat colour.
+   frame 27940: The walk bot gave up short of the herd after circling.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36956: On a ledge at y53, partway back up the waterfall stones, with 30 seconds of climbing just ended. Reason: something else. I had passed the minimum play time and I decided to stop.
+   What I still wanted to do next: go back to the mountain and build pillars under myself to reach the spiral of slabs, watch the lakestilt herd up close, and finish the fight with the crab. Nothing in the game stopped me.
+
+4. I wish I could ...
+   ... see every ability, including the pillar raise, in the kit list (I was trying to reach the mountain slabs, frames 12239-13801, and only found it at 34652).
+   ... tell how high a face is, and how high my jump and updraft will take me, before trying (same place).
+   ... know from the start of the climb on the tower whether it can be climbed at all (frame 21182; "water up to 3.0 m deep round it" confused me, since I saw flat ground there).
+   ... see the edge of a drop and the flow of water clearly on the pale surface (I was looking for the top of the falls, frame 22874).
+   ... slow a long fall (I wanted to use the updraft on the way down, but I had woken on the shelf before I cast it, frame 24164).
+
+5. It would be cool if ...
+   ... the fall from the roof ended in a splash in the pool below instead of putting me back somewhere else (frame 24164).
+   ... the resting maw reacted when I stood next to it, before I attacked (frames 25713-26193, it ignored me).
+   ... there was something at the top of the mountain or tower visible from below that says it is worth going up.
+
+6. Would I go on? Why, or why not?
+   Yes. Climbing out of the cave into open sky (frames 2734-7700) was the best part, and I stopped to look all round when I got there. The pillar discovery at 34652 gives me a reason to go back to the mountain that beat me. I would not go back to slugging the maw: 7000 health against hits of 14 to 208 did not tempt me.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

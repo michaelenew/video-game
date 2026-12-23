@@ -180,3 +180,19 @@ fn the_shore_and_the_plain_have_something_to_meet() {
         "{said}"
     );
 }
+
+/// Looking at a body a metre off and punching hits it: `look at` looks as
+/// `do attack` does close to, not down at the floor under it. And a start set
+/// up by hand says it has no score, rather than scoring a fight nobody played.
+#[test]
+fn looked_at_close_to_it_can_be_punched_and_the_start_has_no_score() {
+    let mut s = play::Session::new();
+    s.run("start underfall_shore novice");
+    s.run("look round");
+    s.run("watch 6s every 3s");
+    s.run("raw d+dodge 8; raw d 40");
+    let r = s.run("look at m0; raw lmb 4; raw - 30");
+    assert!(r.contains("dealt you hit m0"), "{r}");
+    let r = s.run("score");
+    assert!(r.contains("no_score") && !r.contains("REPLAY"), "{r}");
+}

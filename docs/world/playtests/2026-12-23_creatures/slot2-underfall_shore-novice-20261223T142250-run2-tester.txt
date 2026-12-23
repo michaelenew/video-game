@@ -1,0 +1,82 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_shore as a Novice with bare hands, on a green floor in a huge cavern. The brackenmaw was 23 m ahead.
+   frame 22: Turned all the way round: cliffs, a roof 130 m up, a lakestilt herd at 135 m.
+   frame 182: Watched; the brackenmaw wound up a pounce, with an amber patch on the floor.
+   frame 230: Dodged it and ended up beside the brackenmaw while it was recovering.
+   frame 268: Punched it twice; its health stayed 6999/6999.
+   frame 276-412: Asked the bot to get away twice; both times "cannot" (water round me).
+   frame 296: First look the other way: a giant column of falling water and a spiral of floating stones up to a hole in the roof.
+   frame 520: Took a second rake, hp 940.
+   frame 520-1478: Ran; the brackenmaw kept following.
+   frame 1502-1512: Saw thin amber, blue and green beams far off at a grey cliff and headed for them.
+   frame 2299-3332: Ran through other creatures (crawlers, a six-legged thing that rushed me). A wagon wreck and a salve pot showed up at f3332.
+   frame 3830: Took the salve.
+   frame 4812: A pounce from off screen, hp 850.
+   frame 5239: Another, hp 760. Used the salve at f5277, back to 1000.
+   frame 6208: Stood under the cliff looking up at the beams.
+   frame 7286: The bot climbed me 36.5 m up to the wreck.
+   frame 7290-7364: Took a boiled jerkin and a guard's spear.
+   frame 7435: Saw a mail coat and left it because it slows the dodge.
+   frame 7454: "The brackenmaw limps away to its den."
+   frame 7731: Took the wheelwright's maul, which set my spear down. Swung it at air, then took the spear back at f7866.
+   frame 7946-9920: Explored the ledge behind the wreck among big green walls; could not get up a stone stack.
+   frame 10676: Looked out from the ledge at the column and floating stones. Took a second salve pot at f10791.
+   frame 10811-15780: Walked about 500 m toward them and stopped in water.
+   frame 17201-18501: Swam to the foot of the floating stones.
+   frame 23959: The bot's climb had me at 175 m, with sky showing.
+   frame 24670: Came out on top at 197 m: open sky, a tall rock tower, a slanted mountain.
+   frame 26627-27165: Saw a wooden frame on the mountain top and walked over.
+   frame 27727-28352: Tried to climb the mountain, by bot and by hand, and could not get above 190 m.
+   frame 29634-30844: Walked to the rock tower and found no way up from its base.
+   frame 32332: Wandered a patch of round green bushes and fallen beams near two spikes.
+   frame 33374: A broken rock by the way out offered me a class. I looked down the stones I had climbed.
+   frame 33405: Became the Elementalist, leaving my spear, jerkin and salve behind.
+   frame 33487-33539: Tried fire pillar, bolt, air ball and cataclysm; saw the orange pillar.
+   frame 33599-34686: Walked down onto the floating stones and then off them.
+   frame 34866-36036: A long fall and slide down the water column, from 112 m at f34866 to the pool. No damage.
+   frame 37797: Tried to swim to the lakestilts; stopped over 11.6 m of water with rolling swells.
+   frame 37887-37979: Tried to dive (still "swimming" at the same height) and cast two spells in the water.
+
+2. The moments (for each: what I expected, what happened, the frame)
+   Arrival: I expected a camp or the wreck close by. I was in open ground with a 7000 hp beast 23 m off and no kit (f0).
+   First sight: I expected more of the same grey cavern. Turning round showed the falling water and the stones spiralling up to the roof (f296). I later walked and swam to it because of that view (f10811-18501).
+   First fight: I expected a punch to do at least a little. I dodged its pounce cleanly (f230), punched, and saw no change (f268). After that I only ran from it.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck (frame, and what I tried)
+   f276 and f412: get away said "nowhere further on ground you have seen" while the beast was on top of me. I dodged and held keys by hand.
+   f6186 and f8978: go gave up "slow" near the cliff and on the ledge.
+   f9550-10185: holding forward did nothing; I stayed at exactly @14.5,24.0, with no visible obstacle straight ahead. Strafing, jumping and walking again put me back there.
+   f15780 and f16581: go stopped in deep water; I swam by holding w.
+   f26647-28352: the mountain. Floating plates start above my reach and I never found the first step. This was the most frustrating part.
+   f28377: walking refused because of a 5 m fall of water across the way.
+   f29654-30844: the tower. Its ledges are visible, but I could not find a start.
+   f12000 or so to f15780: the long flat walk was the dullest stretch, mostly waiting on the bot.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37979: swimming in the pool below the column at @49.9,611.3, as an Elementalist. Which of these: something else. I had passed the minimum time (10:32 of session, over 36000 frames), had seen the surface and come back down, and decided to stop.
+   What I still wanted to do next, and what stopped me from doing it: reach the wooden frame on the mountain top and climb the tower (I could not find the first step), use the Elementalist on a creature, and find the brackenmaw's den. For the last two it was just my decision to stop.
+
+4. I wish I could ...
+   see which ledge is within my jump and which is not (looking up at the plates on the mountain, f27762-27802).
+   find where the climb up the mountain begins (f26647-28352).
+   get away from the beast through shallow water (f276).
+   hurt the brackenmaw even a tiny amount, or know that bare hands cannot (f268).
+   know what a loot beam's colour means before walking to it (f1512).
+   know what "raise stones" takes; none of my four buttons visibly raised one, and the meter stayed at "structures 0" (f33415-33539).
+   know whether I can get my spear back after changing class, before choosing (f33374).
+
+5. It would be cool if ...
+   the wooden frame on the mountain could be reached and had something at it (f26627).
+   the Elementalist's stones could be used to make the missing first step up the mountain.
+   the long fall down the column had a way to steer or dive into the pool (f34866-36036).
+   the lakestilt herd reacted to me up close; I never got near enough to see.
+
+6. Would I go on? Why, or why not?
+   Yes. Coming out under open sky after the climb (f24670) made me walk straight off toward the tower and the mountain, and there are still two high places I have seen and not reached. I would be less keen if the next hour were mostly long flat walking.
+
+7. Answers at pauses (only if the game asked at a pause)
+   The game asked no questions at any pause.
+

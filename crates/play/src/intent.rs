@@ -209,6 +209,20 @@ fn raw_deg(deg: f32) -> i16 {
 }
 
 impl Session {
+    /// Is the fighter on their feet with a swing on the left click?
+    pub(crate) fn swings_standing(&self) -> bool {
+        let me = &self.w.players[0];
+        // The move the click throws: a Novice's is the weapon it holds
+        // (`salvage::Carry::press` sends another button for it).
+        let click = match me.kit.weapon() {
+            Some(Weapon::Spear) => champion::SPEAR_GROUND,
+            Some(Weapon::Maul) => champion::HAMMER_GROUND,
+            None => sim::state::SLOT_POKE,
+        };
+        let swings = sim::moves::get(me.class, click).aim() == Kind::Swing;
+        swings && me.grounded
+    }
+
     /// Where to look at a target during an intent. The yaw is always onto it.
     ///
     /// **A standing fighter whose left click is a swing looks near level**:
@@ -228,15 +242,7 @@ impl Session {
         let (a, p) = self.look_onto(v.point);
         let me = &self.w.players[0];
         let dy = m(v.point.y.sub(me.pos.y));
-        // The move the click throws: a Novice's is the weapon it holds
-        // (`salvage::Carry::press` sends another button for it).
-        let click = match me.kit.weapon() {
-            Some(Weapon::Spear) => champion::SPEAR_GROUND,
-            Some(Weapon::Maul) => champion::HAMMER_GROUND,
-            None => sim::state::SLOT_POKE,
-        };
-        let swings = sim::moves::get(me.class, click).aim() == Kind::Swing;
-        if !swings || !me.grounded {
+        if !self.swings_standing() {
             let low = v.gap <= CLOSE && dy < SHORT;
             return (a, if low { rest } else { p });
         }
