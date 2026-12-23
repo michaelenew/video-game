@@ -49,6 +49,9 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
     s.world_mut().bred.on = false;
     // A piece, by name, first: the wagon lies on the landing, 16 m from where
     // you wake (round eight), so the spear is in reach from the start.
+    // `take` speaks only of what has been on the screen: walk until the
+    // spear is near enough to be listed.
+    walk(&mut s, &[(-28.0, 31.0)]);
     let went = s.run("take spear");
     assert!(
         went.contains("going for the guard's spear") || went.contains("taking the"),
@@ -124,6 +127,9 @@ fn one_take_by_name_walks_to_a_piece_and_takes_it() {
     // radius is wider than the reach, so a walk to the spear itself stops
     // short of it: a point just past it is walked to instead, and the take
     // asked from there.
+    // `take` speaks only of what has been on the screen: walk until the
+    // spear is near enough to be listed.
+    walk(&mut s, &[(-28.0, 31.0)]);
     let mut went = s.run("take spear");
     assert!(went.contains("going for the guard's spear"), "{went}");
     if went.contains("took the guard's spear") {

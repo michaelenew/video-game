@@ -148,6 +148,8 @@ pub(crate) struct Snap {
     pub wake: u16,
     pub windup_within: f32,
     pub bolted: bool,
+    pub stopped_kinds: Vec<String>,
+    pub hostile_kinds: Vec<String>,
     pub heard: Vec<crate::Heard>,
     pub parked: Option<(u32, V3, crate::path::Path)>,
     pub over: Option<String>,
@@ -223,6 +225,8 @@ impl Session {
             wake: self.wake,
             windup_within: self.windup_within,
             bolted: self.bolted,
+            stopped_kinds: self.stopped_kinds.clone(),
+            hostile_kinds: self.hostile_kinds.clone(),
             heard: self.heard.clone(),
             parked: self.parked.clone(),
             over: self.over.clone(),
@@ -562,6 +566,8 @@ impl Session {
         self.wake = s.wake;
         self.windup_within = s.windup_within;
         self.bolted = s.bolted;
+        self.stopped_kinds = s.stopped_kinds;
+        self.hostile_kinds = s.hostile_kinds;
         self.heard = s.heard;
         self.parked = s.parked;
         self.over = s.over;
