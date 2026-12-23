@@ -141,3 +141,13 @@ Not done: the Brackenmaw's win rates were not run again after the turn-on-a-blow
 The hunts table run again (the same to the hunt: the arena alone never sends it home), the rig's `get away` and
 `do attack`, fighters posed in the testers' picture, three more blind walks (the second round, same README).
 Open: the shore's difficulty is measured by nothing (the scripted hunter loses all there, old build and new).
+
+### 2026-12-23, evening -- offered
+`fight --shore` and `docs/world/creatures/shore-hunt.md` (the pounce goes twice as far with no wall near); the testers'
+picture has the player posed, trees, bushes, the roof's hole and an `edge:` line; `go` plans a swim whole; the pool test reads its
+stones; two walks on it. Open: whether a dodge should carry up a slope in the slow band; the roof's pines are placed in the game
+crate (`forms/summit.rs`), where the testers' picture cannot read them.
+
+### 2026-12-23, 16:45 -- offered
+`docs/world/creatures/den-rule.md` (`opening -- way`), `docs/world/creatures/carry.md` (`carry`); grass, the curse's motes, the Reaver's pips and
+the topple bar in the testers' picture and words. Nothing in the simulation or the game changed.

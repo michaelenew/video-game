@@ -111,6 +111,17 @@ impl Grid<'_> {
         water_over(&self.w.terrain(), x, z, h)
     }
 
+    /// Where a swimmer's feet are held over the cell, come at from `h`: `None`
+    /// where the water is no swim, or something stands out of it.
+    fn afloat(&self, i: i32, j: i32, h: f32) -> Option<f32> {
+        let (x, z) = self.at(i, j);
+        let ground = self.w.terrain();
+        let (surface, bed) = sim::water::column(&ground, x, z)?;
+        let (surface, bed) = (m(surface), m(bed));
+        let top = self.height(i, j, h.max(surface) + self.climb);
+        (surface - bed >= deep() && top <= surface).then(|| surface - m(sim::tuning::water_float()))
+    }
+
     fn inside(&self, i: i32, j: i32) -> bool {
         i >= self.lo.0 && j >= self.lo.1 && i < self.lo.0 + self.n.0 && j < self.lo.1 + self.n.1
     }
@@ -349,6 +360,8 @@ pub(crate) struct Way {
     at: usize,
     /// No step down in it costs health.
     pub unhurt: bool,
+    /// It may cross water over a head.
+    swum: bool,
 }
 
 impl Way {
@@ -359,6 +372,7 @@ impl Way {
             points,
             at: 0,
             unhurt: true,
+            swum: false,
         }
     }
 
@@ -386,24 +400,39 @@ impl Way {
             i += 1;
         }
         if i + 1 >= self.points.len() {
-            return None;
+            // The planner makes the last of a dry way for itself; a swim's it
+            // cannot, so that one is followed to its end.
+            let last = self.points.len().saturating_sub(1);
+            if !self.swum || self.at >= last {
+                return None;
+            }
+            self.at = last;
+            return self.points.last().copied();
         }
         self.at = i;
         Some(self.points[i])
     }
 }
 
-/// The dry way from the feet to `goal` (the world's coordinates) over ground `seen` (asked in map
+/// The way from the feet to `goal` (the world's coordinates) over ground `seen` (asked in map
 /// coordinates): by steps that cost no health where there is one, else by any a goto takes.
-pub(crate) fn way(w: &World, goal: V3, near: f32, seen: &dyn Fn(f32, f32) -> bool) -> Option<Way> {
+/// Dry, unless it may `swim`: then water over a head is crossed at its surface.
+pub(crate) fn way(
+    w: &World,
+    goal: V3,
+    near: f32,
+    swim: bool,
+    seen: &dyn Fn(f32, f32) -> bool,
+) -> Option<Way> {
     [crate::path::FREE_DROP, FALL_LIMIT]
         .into_iter()
         .find_map(|fall| {
-            let points = search_way(w, goal, near, fall, seen)?;
+            let points = search_way(w, goal, near, fall, swim, seen)?;
             Some(Way {
                 points,
                 at: 0,
                 unhurt: fall < FALL_LIMIT,
+                swum: swim,
             })
         })
 }
@@ -413,6 +442,7 @@ fn search_way(
     goal: V3,
     near: f32,
     fall: f32,
+    swim: bool,
     seen: &dyn Fn(f32, f32) -> bool,
 ) -> Option<Vec<V3>> {
     /// Further round than `MARGIN`: a way back off a crag goes wide of the two ends.
@@ -482,7 +512,21 @@ fn search_way(
             if !g.inside(ni, nj) || !height[g.index(ni, nj)].is_nan() {
                 continue;
             }
+            if swim && let Some(afloat) = g.afloat(ni, nj, h) {
+                // Held at the surface over the bed, wherever it is come at from.
+                let (x, z) = g.at(ni, nj);
+                if h - afloat <= g.fall && seen(m(x.add(o.x)), m(z.add(o.z))) {
+                    height[g.index(ni, nj)] = afloat;
+                    parent[g.index(ni, nj)] = (i, j);
+                    queue.push_back((ni, nj));
+                }
+                continue;
+            }
+            // Out of the water only where a swimmer is hoisted.
+            let swimming = swim && g.afloat(i, j, h).is_some();
+            let out = m(sim::tuning::water_float().add(sim::tuning::water_climb_out()));
             let hn = match step(&g, i, j, h, di, dj) {
+                Some(hn) if swimming && hn - h > out => continue,
                 Some(hn) => hn,
                 None if di == 0 || dj == 0 => match hop(&g, i, j, h, di, dj) {
                     Some((hi, hj, hn)) if g.inside(hi, hj) && height[g.index(hi, hj)].is_nan() => {
@@ -498,7 +542,7 @@ fn search_way(
             // which weighs the water, is left to it.
             let wet = g.water(ni, nj, hn);
             if !seen(m(x.add(o.x)), m(z.add(o.z)))
-                || (wet > crate::path::WADE && wet >= g.water(i, j, h))
+                || (!swim && wet > crate::path::WADE && wet >= g.water(i, j, h))
             {
                 continue;
             }

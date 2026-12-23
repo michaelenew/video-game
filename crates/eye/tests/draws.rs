@@ -435,3 +435,72 @@ fn the_player_sees_themselves_and_is_not_told_of_as_a_stranger() {
         }
     }
 }
+
+/// **A wood is trees**: on the Underfall's plain the picture has crowns and
+/// bushes in it, from the table the game draws them from, and the words call
+/// them trees. (It was their trunks alone: "a forest of dead posts".)
+#[test]
+fn a_wood_is_drawn_with_its_crowns() {
+    let w = World::arrive(
+        [Class::Champion; 2],
+        Default::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let mut w = w;
+    let at = |x: i32, z: i32| {
+        let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z));
+        let from = sim::V3::new(x, sim::Fx::from_int(60), z);
+        sim::V3::new(x, w.terrain().ground_under(from), z)
+    };
+    let stand = at(-46, 181);
+    w.players[0].pos = stand;
+    let mut opts = eye::Options::new(320, 180);
+    opts.overlay = false;
+    opts.look = Some(eye::Look::degrees(90.0, 0.0));
+    let img = eye::draw_with(&w, 0, &opts);
+    let of = |tag: u8| img.depth.tag.iter().filter(|t| **t == tag).count();
+    assert!(
+        of(eye::words::TREE) > 500,
+        "{} of tree",
+        of(eye::words::TREE)
+    );
+    assert!(
+        of(eye::words::BUSH) > 20,
+        "{} of bush",
+        of(eye::words::BUSH)
+    );
+    let words = eye::words::describe(&img).join("\n");
+    assert!(words.contains("tree"), "{words}");
+}
+
+/// **What a body carries is on it**: a curse's motes and a Reaver's marks,
+/// where the game shows them, and in the words; and a clean body has neither.
+#[test]
+fn a_curse_and_marks_are_on_the_body_that_carries_them() {
+    let mut w = World::hunt_of([Class::ShadowReaver], SpeciesId::RIDGEBACK);
+    for _ in 0..30 {
+        w.advance([sim::Input::default()]);
+    }
+    let f = |p: sim::V3| [p.x, p.y, p.z].map(|v| v.to_f32_for_render());
+    let to = f(w.monsters[0].as_ref().unwrap().pos);
+    let mut look = eye::Look::toward(f(w.players[0].pos), to);
+    look.pitch = eye::Look::degrees(0.0, 4.0).pitch;
+    let mut opts = eye::Options::new(480, 270);
+    opts.overlay = false;
+    opts.look = Some(look);
+    let words = |w: &World| eye::words::describe(&eye::draw_with(w, 0, &opts)).join("\n");
+    let clean = words(&w);
+    assert!(
+        !clean.contains("cursed") && !clean.contains("Reaver's mark"),
+        "{clean}"
+    );
+    let m = w.monsters[0].as_mut().unwrap();
+    m.marks = 3;
+    m.curse = 3;
+    assert!(sim::dual::stacks(m.curse) > 0);
+    let told = words(&w);
+    assert!(told.contains("it is cursed"), "{told}");
+    assert!(told.contains("a Reaver's mark"), "{told}");
+}

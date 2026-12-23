@@ -37,6 +37,7 @@ pub mod link;
 pub mod plans;
 pub mod replay;
 pub mod report;
+pub mod shore;
 
 pub use class::{Hands, Uses};
 pub use duel::{Duelist, Level};

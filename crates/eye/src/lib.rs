@@ -27,6 +27,7 @@
 
 mod distant;
 mod ground;
+mod growth;
 mod marks;
 mod raster;
 mod scene;
