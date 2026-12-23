@@ -778,7 +778,13 @@ impl Session {
             me.health,
             me.full_health(),
             action_text(&me),
-            if me.grounded { "ground" } else { "air" },
+            if me.grounded {
+                "ground"
+            } else if sim::water::afloat(&me, &w.terrain()) {
+                "swimming"
+            } else {
+                "air"
+            },
             m(me.pos.x),
             m(me.pos.z),
             m(me.pos.y),
