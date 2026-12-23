@@ -193,8 +193,8 @@ pub const UPPER: [(usize, i32, i32, i32, i32); 6] = [
     (5, 1850, 56350, 1400, 300),
     (6, 1420, 56860, 1600, 300),
     (7, 740, 56780, 1810, 290),
-    (8, 120, 56480, 2000, 260),
-    (9, -40, 55960, 2200, 260),
+    (8, 1100, 56240, 2000, 260),
+    (9, 710, 55830, 2200, 260),
 ];
 /// The arm's hops with no bypass beside them: the upper ones, over the lake.
 const UPPER_PAIRS: std::ops::Range<usize> = 3..9;
