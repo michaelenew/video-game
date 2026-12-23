@@ -210,6 +210,9 @@ fn hunt_hash(class: Class, frames: u32, seed: u64) -> u64 {
 /// new -- both fighters' and the creature's positions, health and actions
 /// and every effect, every frame of every class's 2,400 (exploration 0029).
 const PINNED: [(Class, u64); 6] = [
+    // **Every hunt but the Bulwark's moved 2026-12-23, deliberately**: "wounded
+    // animals commit harder" is a bonus on a move that fits, no longer a
+    // reason to throw one that does not (`Monster::appetite`, feel-log.md).
     // Moved 2026-11-03, deliberately, every class: the scripts press random
     // keys, so they jump and steer, and a jump is now a press rather than a
     // hold (`state::jump_pressed`), the walk keys in the air reach at least
@@ -220,14 +223,14 @@ const PINNED: [(Class, u64); 6] = [
     // deliberately: what their damage is worth on a creature
     // (`tuning::creature_worth`, feel-log.md 2026-12-08). The Champion's and
     // the Bulwark's, at a hundred percent, did not.
-    (Class::Champion, 0x306e4c7fc94aa235),
+    (Class::Champion, 0xfbacfef552cf3608),
     (Class::Bulwark, 0x0514478fd7c7f116),
-    (Class::ShadowReaver, 0x2467d7dd975e8993),
+    (Class::ShadowReaver, 0x7f5c84005be0965f),
     // The Blood mage's alone again 2026-11-08, deliberately: a held click is
     // the held move and never the tap first (from play). Before that, round three --
     // the head a weight on a chain, the chain on her left hand, the Red
     // claw, the charge-jump (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 0x6e697d3b7e09c023),
+    (Class::BloodMage, 0x5a28a346d35f3437),
     // The Dual mage moved again 2026-11-04, deliberately: her kit is new --
     // both clicks at once annihilate, the holds are the storm and the lance,
     // middle click is the chain, and nothing she moves with reads a bar
@@ -235,10 +238,10 @@ const PINNED: [(Class, u64); 6] = [
     // And 2026-11-08, from a replay: Q and E are gone on the press, the hop
     // is a push, the annihilation a disengage, and she slips past bodies in
     // her moves (feel-log.md, 2026-11-08).
-    (Class::DualMage, 0x7b7e75660b34286b),
+    (Class::DualMage, 0x020bd660cd288233),
     // Moved 2026-11-08 with no change of hers: `Q` on a creature's back is
     // her weak push, as on the floor (`keyed_q`), not slot two.
-    (Class::Elementalist, 0x9cd3460860b01790),
+    (Class::Elementalist, 0xa595d7dc8927924f),
 ];
 
 #[test]

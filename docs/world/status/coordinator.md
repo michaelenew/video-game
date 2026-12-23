@@ -1763,3 +1763,26 @@ Underfall round 13 goes now.
   ~90 degrees plus her own raised stone hold her (30 of 96 casts). Other
   rock piles could do the same.
 - Underfall v2 (not offered): first time at the top, 2/10 at skill 75.
+
+## 2026-12-23 11:15 UTC — Creature's wounded-bonus mend merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 4118c5da. Sits on
+  the line (82628da1); gate PASS in 779 s, 3247 passed, TIMING OK.
+- A wounded hand-made creature no longer swings at nobody. KNOWN COST: the
+  Brackenmaw is much harder (scripted hunts won of 40: Champion 36 -> 14,
+  Reaver 19 -> 2, Elementalist 32 -> 11). Its health and damage were set
+  while it wasted attacks. Re-tune is owed, after Engine's pounce offer,
+  measured together; provisional aim: the earlier win rates.
+- Look: frame time for offers 5-7 measured, no scene measurably slower
+  (software renderer; a real card not available).
+- Underfall mending, skill 75: deaths 7 -> 2, top 2 -> 3, timeouts 1 -> 5.
+
+## 2026-12-23 11:35 UTC — Creature's struck-and-roused mend merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 4ce59f24. Sits on
+  the line (0920d1ab); gate PASS in 671 s, 3248 passed, TIMING OK.
+- 22 of 64 bred kinds (16 of the Underfall's 33) neither moved nor struck
+  back when hit: a blow told the brain nothing. Now all 52 fearless kinds
+  strike back and all 12 fearful ones leave. Very likely the owner's
+  "don't do or take damage". Not walked blind; no pictures.
+- Engine's pounce-over-water offer (e7a23b3e) is in my gate on this line.

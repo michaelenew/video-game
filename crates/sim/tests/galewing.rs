@@ -553,7 +553,13 @@ fn both_wings_broken_it_never_leaves_the_ground_again() {
         }
         let m = beast(&w);
         assert!(!fight::aloft(&m), "it flew with both wings broken");
-        assert!(m.pos.y.raw() <= fight::ground_at(&w, m.pos).add(Fx::ONE).raw());
+        // Its hop, the grounded bird's one gap-closer, is up to where she
+        // stands: down at the plateau's foot it comes up twelve metres in one
+        // (seen first 2026-12-23, when a hurt one stopped swinging at nobody).
+        // It is not flight -- the line above holds through it.
+        if m.doing.attacking() != Some(gw::HOP) {
+            assert!(m.pos.y.raw() <= fight::ground_at(&w, m.pos).add(Fx::ONE).raw());
+        }
     }
 }
 

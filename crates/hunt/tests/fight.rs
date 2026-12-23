@@ -54,8 +54,17 @@ fn most_of_what_it_throws_can_be_answered_on_sight() {
 fn it_uses_its_whole_move_set() {
     // A move it never throws is a design fiction: it costs tuning, it costs a
     // line in the frame table, and it decides nothing.
+    //
+    // Played by two hunters: the back kick is for whoever is dead astern
+    // (`docs/design/monsters.md`), where the Champion's plan does not go and
+    // the Dual mage's does. His hunts had it only while a wounded creature
+    // threw moves at nobody (2026-12-23): 40 kicks in forty hunts, none of
+    // which touched him, where hers drew 97 and took 19.
     let mut ever = [0u32; ridgeback::MOVE_COUNT];
-    for report in hunts() {
+    let astern = SEEDS
+        .iter()
+        .map(|s| play([sim::Class::DualMage; MAX_PLAYERS], 1, BUDGET, *s));
+    for report in hunts().into_iter().chain(astern) {
         for (slot, count) in report.starts[..ridgeback::MOVE_COUNT].iter().enumerate() {
             ever[slot] += count;
         }
@@ -67,7 +76,7 @@ fn it_uses_its_whole_move_set() {
     assert!(
         missing.is_empty(),
         "never used across {} hunts: {missing:?}",
-        SEEDS.len()
+        SEEDS.len() * 2
     );
 }
 

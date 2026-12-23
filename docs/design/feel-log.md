@@ -213,6 +213,35 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — a wounded creature comes on; it does not swing at nobody
+
+**Changed** one line of `Monster::appetite`: the "wounded animals commit harder" bonus is now
+scaled by how well the target's distance and angle fit the move, as the closing and combo bonuses
+beside it are. No knob moved. Every hand-made creature on that brain; the bred ones have their own.
+**Why** added unscaled, it put every damaging move over nothing at any range from the first
+hundredth of health lost, so a hurt creature stood off and swung at the air. Found by the engine
+lead over deep water (`docs/world/water-bodies/keeping-it-off.md`: the Brackenmaw began up to 57 of
+101 moves with her over 16 m off). On land the same: at half health with a fighter 25 m away the
+Ridgeback, Mireback, Mantis, Sentinel and Brackenmaw all did it, and none does now
+(`hunt/tests/wounded_closes.rs`).
+**Measured** forty scripted hunts a cell, hands held to a person's (`fight --hand`), won before -> after:
+
+| | Champion | Reaver | Elementalist | Blood mage | Dual mage |
+|---|---|---|---|---|---|
+| Brackenmaw | 36 -> **14** | 19 -> **2** | 32 -> **11** | 33 -> 27 | 29 -> 23 |
+| Ridgeback | 18 -> 13 | 35 -> 36 | 0 -> 0 | 24 -> 21 | 0 -> 0 |
+| Mantis | 34 -> 34 | 20 -> 19 | 0 -> 0 | 1 -> 1 | 1 -> 0 |
+
+The Brackenmaw had been carried by the fault: its rear-up, flank snap and haunch swing were most of
+what it threw, at nobody; now it rakes, snaps and pounces. **"Aggression when wounded" is not the
+lever to ease it**: at 0 it is as hard (Champion 18 of 40, Elementalist 5). Its health and its
+damage were set against a creature that wasted half its swings, and have not been set again.
+**Fell out of it** the Ridgeback's back kick was mostly thrown at nobody (Bulwark 72 in forty
+hunts, none landed; now 6), and is left to whoever goes astern. A Galewing grounded for good can be
+seen to hop twelve metres up the plateau from its foot: always its rule, never met by the test.
+**Verdict** open: right by the rule, not yet played. The Brackenmaw wants re-tuning or the owner's
+word that this is how hard it should be.
+
 ### 2026-11-08 — the Dual mage's third play: Q and E on the press, a hop that carries, a way out
 
 **Changed** Everything in [kits/dual-mage.md](kits/dual-mage.md) §"The third play". `Q` and `E`

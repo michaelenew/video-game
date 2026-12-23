@@ -2452,8 +2452,13 @@ impl Monster {
             score += Fx::from_int(self.sp().combo_appetite()).mul(fit).to_int();
         }
 
-        // Wounded animals commit harder, and they commit to bigger swings.
-        score += (self.sp().hurt_aggression() * self.missing() * m.damage) / 10_000;
+        // Wounded animals commit harder, and they commit to bigger swings --
+        // of the moves that fit. Scaled as the two above are: added whatever
+        // the range, it had a creature that had lost a hundredth of its health
+        // standing off and swinging at nobody rather than coming on
+        // (2026-12-23, `hunt/tests/wounded_closes.rs`).
+        let hurt = (self.sp().hurt_aggression() * self.missing() * m.damage) / 10_000;
+        score += Fx::from_int(hurt).mul(fit).to_int();
 
         if self.brain.last_move == kind && self.brain.repeat_left > 0 {
             let span = self.sp().variety_frames().max(1) as i32;
