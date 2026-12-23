@@ -1820,3 +1820,16 @@ Underfall round 13 goes now.
   solid added to the mountain is drawn as what it sits in.
 - Known: the filled notch reads as a ledge; the mat draws as flat green
   drums; the Tumble still tan lumps.
+
+## 2026-12-23 12:40 UTC — Creature's Brackenmaw re-tune merged
+
+- Merged whole (fast-forward): `claude/world-creatures` (code 1573cc20).
+  Sits on the line (329c0194); gate PASS in 591 s, 3259 passed, TIMING OK.
+- Eight damages at 60%, health kept. Hunts won of 40, aim / now: Champion
+  36/34, Reaver 19/17, Elementalist 32/26, Blood mage 33/38, Dual mage
+  29/28; Novice bare 34/23, spear+mail 38/9, spear+jerkin 36 now.
+  PROVISIONAL; nobody has played it.
+- Fault mended: it clawed at a last-seen place for minutes; fights end now.
+- Water, with it: fleeing loses 0 of 50, keeping distance 0 of 50.
+- Underfall: climb v2 kept (skill 75 top 2/10, skill 50 0/10) — the
+  owner's rule NOT met; v3 for one hop tried and not taken.
