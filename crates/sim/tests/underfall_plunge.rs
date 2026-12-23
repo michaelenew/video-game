@@ -26,15 +26,31 @@ fn ground() -> impl Iterator<Item = (i32, i32)> {
     (1070..1150).flat_map(|z| (-60..70).map(move |x| (x, z)))
 }
 
-/// The hung stones over it: centre and top radius, centimetres. A body leaves
-/// one a metre to three past its rim.
-const STONES: [(i32, i32, i32); 5] = [
-    (1460, 55440, 280),
-    (-660, 55260, 320),
-    (-200, 55900, 220),
-    (940, 56200, 300),
-    (-1300, 54630, 330),
-];
+/// The hung stones over it, as the course has them: centre and top radius,
+/// centimetres. Every floating stand from nine to twenty-three metres up whose
+/// middle is over water deep enough to land in, so a stone moved further over
+/// the pool, or a new one hung there, is asked the same as the rest. A body
+/// leaves one a metre to three past its rim.
+fn stones() -> Vec<(i32, i32, i32)> {
+    use sim::underfall::course::{self, Form, Sort};
+    let l = layout::land();
+    let over: Vec<_> = course::course()
+        .stands
+        .iter()
+        .filter(|s| matches!(s.sort, Sort::Float) && (900..2300).contains(&s.top))
+        .filter(|s| bed(&l, s.at.0 / 50, s.at.1 / 50) <= -160)
+        .map(|s| {
+            let r = match &s.form {
+                Form::Disc { r } => *r,
+                _ => 300,
+            };
+            (s.at.0, s.at.1, r)
+        })
+        .collect();
+    // A course with none over the pool would ask nothing.
+    assert!(over.len() >= 4, "{} stones over the pool", over.len());
+    over
+}
 
 #[test]
 fn a_fall_off_the_stones_lands_in_deep_water() {
@@ -56,7 +72,7 @@ fn a_fall_off_the_stones_lands_in_deep_water() {
     }
     assert!(100 * deep >= 95 * all, "{deep} of {all} at 1.8 m or more");
 
-    for (sx, sz, r) in STONES {
+    for (sx, sz, r) in stones() {
         let (mut wet, mut n) = (0, 0);
         for (x, z) in ground() {
             // The shore side of a stone near the bank is the bank; the west
@@ -113,7 +129,7 @@ fn the_bank_is_walked_out_on_everywhere() {
 }
 
 /// **A body that leaves a stone over the pool is not hurt by the water**:
-/// every mover, off each of the five, sixteen ways, walked off and jumped off.
+/// every mover, off each stone over it, sixteen ways, walked off and jumped off.
 /// Counted apart, and printed: those who came down on another stone, and those
 /// who went back toward the shore and met the bank, which is shallow.
 #[test]
@@ -135,7 +151,7 @@ fn a_body_off_the_stones_is_caught_by_the_pool() {
         w.monsters = [None; sim::monster::MAX_MONSTERS];
         w.bred.on = false;
         let o = w.map_origin();
-        for (sx, sz, _) in STONES {
+        for (sx, sz, _) in stones() {
             let (x, z) = (Fx::ratio(sx, 100).sub(o.x), Fx::ratio(sz, 100).sub(o.z));
             let top = w.terrain().ground_under(V3::new(x, Fx::from_int(23), z));
             assert!(cm(top) > 900, "a stone at ({sx}, {sz}): {}", cm(top));

@@ -141,7 +141,7 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
-§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
+§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you (at that start only); the wake
 §n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
 §n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
@@ -403,6 +403,8 @@ pub struct Session {
     pub(crate) bot_spent: Vec<V3>,
     /// The swim out in hand: its goal (map metres), the nearest it has come and when.
     pub(crate) bot_swim: Option<(V3, f32, u32)>,
+    /// The place the last `go` set off for over deep water, its only way.
+    bot_across: Option<String>,
     /// How clumsy the bot's hand is (`skill`), and the run in hand's mistakes.
     pub(crate) skill: hand::Skill,
     pub(crate) clumsy: hand::Clumsy,
@@ -546,6 +548,7 @@ impl Session {
             bot_air: false,
             bot_spent: Vec::new(),
             bot_swim: None,
+            bot_across: None,
             skill: hand::Skill::default(),
             clumsy: hand::Clumsy::default(),
             bot_wet: (0, 0),
@@ -985,6 +988,7 @@ impl Session {
         self.bot_air = false;
         self.bot_spent.clear();
         self.bot_swim = None;
+        self.bot_across = None;
         self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();

@@ -1880,3 +1880,31 @@ Underfall round 13 goes now.
 - To pass on: Shelf (no first step found, commonest complaint), Look
   (orange specks, player hard to see in water), Rig (`get away`, `do
   attack`), Systems (Dual mage's drain and wings not understood).
+
+## 2026-12-23 15:40 UTC — Engine's rig mends and second round of walks merged
+
+- Merged whole (fast-forward): `claude/world-engine` 0004cca9. Sits on the
+  line (216af7f9); gate PASS in 475 s, 3282 passed; play, eye, rig, docs.
+- Hunts table unchanged from Creature's (closed arena). ON THE SHORE the
+  script wins 0 of 40 before and after: SHORE DIFFICULTY UNMEASURED.
+- Rig: `get away` runs within 8 m; `do attack` steps in; fighters drawn in
+  pose; the player's own body had been left out of every level look.
+- Walks: bare-handed Novices dodge, swing once, flee for good; wreck's
+  spear found late and by luck (4 and 11 min); Elementalist's bolt is 15
+  on the hide against the Blood mage's 144 — the class against its hide,
+  not water; all three fell down the roof's hole, its edge not showing.
+- Underfall bottom v1 (not offered): skill 50 deaths 7 -> 0, height same.
+
+## 2026-12-23 16:30 UTC — Engine's shore hunts and rig pictures merged
+
+- Merged whole (fast-forward): `claude/world-engine` dc7984da. Sits on the
+  line (65018d3e); gate PASS in 399 s, 3285 passed, budgets ok.
+- THE SHORE, `fight --shore`, won of 40: Champion 0, Reaver 1,
+  Elementalist 23, Blood mage 6, Dual mage 16, Novice bare 0, spear+jerkin
+  0 (own arena: 34, 17, 26, 38, 28, 23, 36). Cause: the pounce carries
+  8.4 m on the shore, 4.5 m in its walled arena where every number was
+  set; and half the fight is in water past the knee. Creature woken.
+- Roof's hole edge and "bare grey roof" were the testers' picture, not the
+  game's; mended. `go` swims to the great fall. Crowns, bushes, reeds.
+- Owner question: should a dodge carry up a steep-but-walkable slope
+  (0.4 m of 3.6 now)?

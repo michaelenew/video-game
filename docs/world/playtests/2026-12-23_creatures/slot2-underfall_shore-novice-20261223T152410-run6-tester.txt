@@ -1,0 +1,76 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Read help and started underfall_shore as a Novice. A huge cave with green ground and water, a brackenmaw 23 m ahead with 6999 hp, lakestilts 135 m off, no kit in hand.
+   frame 82: Turned round and saw a pale column with water and stones spiralling up round it.
+   frame 182: Looked at the brackenmaw. A yellow mark was under me and it was winding up a pounce.
+   frame 230: Dodged left and took no damage. It was marked "open".
+   frame 268: Punched it for 38 of 6999 and gave up on fighting it bare-handed.
+   frame 1088: Ran. It followed, and I saw it properly as a red, many-legged, block-built animal.
+   frame 4415: Heading for the waterfall, I took its snap and pounce (1000 to 832).
+   frame 5568: The "get away" bot stopped on "slow". The brackenmaw was out of view for a while.
+   frame 7775: A walk toward the crag brought me back near the start, with the brackenmaw raking me (772).
+   frame 7841: Tried to walk to the "lid hole". It is in the roof, about 135 m up.
+   frame 10774: Ran to a new area with several kinds of creature.
+   frame 11207: Tried to hand the brackenmaw another animal. It ignored it and pounced me (682).
+   frame 12575: Climbed a tree to y 6 m.
+   frame 15069: Waited up there while a swarm and the herd went about below. The brackenmaw prowled under me at first, then was no longer listed.
+   frame 15770: Came down for the crag and got snapped (604).
+   frame 18121: Ran up stone steps to y 51.8 m.
+   frame 18280-18480: Tried a held jump for a higher ledge, fell and lost 271 hp (243).
+   frame 19688: The game said "the brackenmaw limps away to its den".
+   frame 20552: Climbed to y 83.8 m and looked up at a hole in the roof with blue in it.
+   frame 27971: Came back down to y 6 m.
+   frame 29004-33491: Fought the route to the waterfall (several "slow" stops), then swam.
+   frame 34421: Floating under the column, looked straight up at the stones and the sky through the hole.
+   frame 37517-39379: Climbed the floating stones, y 55.6 then 126.7 m.
+   frame 41179: Came out on top of the roof at y 190 m, with open blue sky and a tall rock tower.
+   frame 41323: Walked forward into the hole and fell.
+   frame 41497: Woke "whole" at the caravan wagon, with loot beams round it.
+   frame 41799-41853: Took the boiled jerkin and the wheelwright's maul.
+   frame 42372: Took a salve.
+   frame 43050-43774: Went at the lakestilt herd with the maul (70 a hit). A swarm and a 4 m six-legged creature joined in.
+   frame 43824: Killed a young lakestilt.
+   frame 43847: The six-legged creature hit me (707). I salved back to 1000 just after, and ran.
+   frame 44583-44783: Got clear, tried crouch and a jump with a swing, and looked all round once more.
+
+2. The moments
+   Arrival: I expected a tutorial spot with the wreck close by, because help says a Novice has one behind them. I got a vast cave, a monster 23 m away, and no wreck in sight until my fall. Frame 0 to 82.
+   First sight: I expected the brackenmaw to be something big I could pick out at once. At 23 m I took a grey lump for it. The column with water and stones caught my eye far more, and I spent the session getting to it (frames 82 and 182).
+   First fight: I expected to be flattened. The yellow floor mark was clear, one side dodge avoided the pounce, and my punch did 38 of 6999, so I ran (frames 182 to 268).
+   First death: did not die. The nearest thing was the 190 m fall down the hole (frames 41323 to 41449). I expected death and a restart, and the game said "fell -- you wake at -21,24, whole", which also healed me and put me at the loot.
+
+3. Where I was lost, bored or stuck
+   frame 2587 and 4107: The bot stopped because the way crossed ground I had not looked at. I looked round and retried.
+   frame 7775: A walk to the crag ended near where I began, and I did not understand why.
+   frame 7841: "lid hole" is offered as a landmark but cannot be walked to.
+   frame 20632: On the crag top, "go waterfall" refused (a 14 m drop). I used "go down" three times. The tool call timed out, and by frame 27971 I was down.
+   frame 29004, 31100, 31869, 32861, 35022: "slow, no nearer for 10s" on the way to the waterfall. This was the dullest stretch. I swam it by holding w.
+   frame 41766: "take" said nothing was within reach although the loot was 4 m off. I walked closer.
+   frame 41799-41853: After taking the maul, a wagon wall filled most of the screen.
+   frame 11207: The brackenmaw's legs filled the camera while it was on top of me.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 44783: Standing on open ground at full hp with a maul (20 blows left) and jerkin, looking all round. Something else: I decided to stop, having passed the time and command minimums and reached the sky.
+   What I still wanted to do next: go back up to the roof and reach the tall tower, find the brackenmaw's den, and try the maul on the brackenmaw. Nothing in the game stopped me.
+
+4. I wish I could ...
+   - rest or heal without a salve (at 243 hp on the crag, frame 18480)
+   - mark the wagon from the start so I knew where the gear was (looking for it behind me, frame 82)
+   - see before jumping whether a ledge is within my reach (the fall at frame 18280)
+   - be stopped by, or warned at, the edge of the hole (walking about on the roof, frame 41263)
+   - throw something to draw the brackenmaw off (frame 11207)
+   - tell the lakestilts' heads from their tails when they crowd me. Up close they looked like plain coloured posts (frames 43050 to 43774).
+
+5. It would be cool if ...
+   - the brackenmaw could be tempted by other animals, so I could lead it somewhere on purpose
+   - reaching the roof the first time had something waiting, such as a sound or a thing to pick up (frame 41179, it was quiet and bare)
+   - the floating stones by the fall were marked where the climb starts
+   - the game said why the brackenmaw limped home (frame 19688)
+
+6. Would I go on? Why, or why not?
+   Yes. The climb from the water up through the roof into blue sky was the best part (frames 34421 to 41179), and I only glanced at what is up there before falling. I also have a weapon now. I would not want more long "slow" walks across the flats.
+
+7. Answers at pauses
+   The game asked no questions.
+
