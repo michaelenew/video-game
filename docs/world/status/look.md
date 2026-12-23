@@ -5,8 +5,10 @@
   - Offer 3 merged (cd60308b).
   - **OFFER 4, 2026-12-23 06:37Z: the top of the climb.** Gate PASS at b60eeafc on the line cd60308b (3215 passed, 925 s, TIMING OK). Pictures: docs/world/look15/summit/. What stands on the lid is its own mesh, drawn only when the camera is over the lid's underside. When it is on the line, tell Underfall `summit::PEAK` may go, and ask about `RISE`.
   - Later head for the top: the Tumble and the peg (old tan smears), `course::lip_crystals` as crystal, the Shelf's stair slabs.
-  - Running: look15/palette (job 2, in the `bodies` worktree: the school owns the one vivid colour, on magic parts and the markings by them, design.md R2, and must read at 10 to 25 m; each kind its own quieter body colour, apart from its neighbours' and the floor; crests as tissue). look15/marks (in the `stones` worktree: A the den mouths, B the first-class rock and the burst when a class is taken). Then the swim attack pose.
-  - The branch is worked from the `summit` worktree (look15/summit) and pushed to claude/world-picture; the main checkout's own copy of the branch is behind it.
+  - Offer 4 merged (3243d8d3); Underfall told `summit::PEAK` may go and `RISE` is still read.
+  - **OFFER 5, 2026-12-23: the creatures' colours** (job 2), code head bace684d on the line 3243d8d3. Pictures: docs/world/look15/palette/. Open, a design question: stone has no colour that reads at range (its parts are the stones' own grey), and its windup's ember is near fire's orange.
+  - Running: look15/marks (in the `stones` worktree: A the den mouths, B the first-class rock and the burst when a class is taken). Then the swim attack pose.
+  - The branch is worked from the `bodies` worktree (look15/palette) and pushed to claude/world-picture; the main checkout's own copy of the branch is behind it.
   1. The two parked jobs, offered apart: the stones (tops judged right 04:20Z; cost and other places being measured) and the top (blades out; cost, last pictures, the edge by the class rock).
   2. The creature skins' palette: colour by each kind's school of magic, neighbours told apart at a glance, crests not pale boards.
   3. Den mouths lost in the grass at 3 m; the spiral's builder reading as the maker.
