@@ -2084,3 +2084,14 @@ Underfall round 13 goes now.
   GRABBABLE — "a ledge can be grabbed because it's a ledge", no room-for-
   a-body condition — and a climb-out of water with a clock (Engine); the
   roof's crystals and roots by a geology (Underfall, next window).
+
+## 2026-12-23 22:00 UTC — Creature's swarm and wear merged
+
+- Merged whole: `claude/world-creatures` 8a5519c9. My gate on the line
+  with it (6b551187): PASS 874 s, 3337 passed, TIMING OK. A rushing bred
+  creature is drawn and struck where it is (the teleporting swarm); a
+  swarm is struck where its members are; the Brackenmaw staggers once at
+  75, 50 and 35% and shows it.
+- The owner on the climb: one minute for a clean run, not three; the top
+  must be readable and every class's; stone and light, not spray. Plan:
+  docs/world/climb22 on Underfall's branch (not yet on the line).

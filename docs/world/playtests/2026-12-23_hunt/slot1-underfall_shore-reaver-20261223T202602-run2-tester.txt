@@ -1,0 +1,77 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_shore as a Shadow Reaver. A cavern with a grass shore, water and trees. The list showed a "brackenmaw" 23 m ahead (6999 hp) and lakestilts 135 m off.
+   frame 182: Watched it. It wound up a pounce, with an amber patch on the floor under me.
+   frame 222: Dodged right. The pounce missed, and I got a good look at the red four-legged beast.
+   frame 274: Hit it with lmb for 336.
+   frame 309: Took its flank snap (-57). Turned and saw a waterfall and crags behind me.
+   frame 375-481: Traded blows (-84 from a stomp, small hits from me). Its health barely moved.
+   frame 498-1597: Let the auto-fight run. Down to 424 hp with the brackenmaw at 6068/6999, so I decided to leave.
+   frame 1597: "get away" refused (a jump from here lands nowhere). I was standing in water.
+   frame 1911: Ran off and saw an unnamed four-legged creature 41 m away.
+   frame 2321: Walked up to it and found a 5 m red many-legged crawler right beside me.
+   frame 2583: Ran on. The brackenmaw was still behind and pounced me (-60).
+   frame 4294: Reached a long grey cliff with shelves, too tall to jump.
+   frame 4354-4495: Saw it 3 m off, only prowling. Hoped it would go for the big six-legged creature. It raked me instead (-60).
+   frame 6915-10105: Ran for the waterfall with it following (-60 more).
+   frame 10480: Arrived at the foot of the falls, with round stone pillars.
+   frame 12915: Climbed stone discs to 82 m, above the whole forest.
+   frame 15618: Climbed to 197 m and came out under open sky, onto a green plain with a stone tower.
+   frame 15672: Saw the tower, and a jagged crag with a frame on its tip.
+   frame 17282: Climbed partway up the tower to 206 m.
+   frame 18075: Looked at the crag, which the game calls "mountain".
+   frame 19974: Reached its foot. "climb" did nothing because I was not at the first step.
+   frame 21278: Found the stairs and climbed to 213.5 m. The next slab was 8.2 m up, out of reach.
+   frame 22869: Walked back and saw the whole staircase spiralling up the crag.
+   frame 24946: Climbed it again and stopped on the same stone.
+   frame 25032-25236: Tried to get up with my buttons. rmb sent my shadow out; q, f, r and jump+dodge did not lift me. The shadow came back.
+   frame 25376: Ran and jumped at the gap. Still no.
+   frame 28864: Followed a trail of reddish tiles to the edge of a huge black hole with stones floating in it.
+   frame 29383: Hopped onto a rock at the edge, then tried mmb and e in the air of the plain, at nothing (29503).
+   frame 31538: Walked to where I thought a tall needle stood. Found flat plain and dark slits in the ground.
+   frame 33038: Looked straight down the hole and saw the water and forest far below.
+   frame 33158-33758: Jumped in and fell from 190 m to the water.
+   frame 33878: Landed swimming, hp unchanged.
+   frame 36278-38078: Swam to the lakestilt herd, the tall orange, red and olive blocks.
+   frame 38441: Approached and the herd bolted. Threw a shuriken after them (38517), which did no damage that I saw.
+   frame 39576: Told the bot to attack a hurt one (120 hp). I hit several and killed a young one.
+   frame 40076: The leader charged me (-100, hp 144) while I backed off to look.
+   frame 40100: Stopped in the woods near the herd.
+
+2. The moments (for each: what I expected, what happened, the frame)
+   Arrival: I expected a small practice area. Got a vast roofed cavern with the beast already 23 m away (frame 0).
+   First sight: The text named a brackenmaw ahead, but I could not pick it out. It only became clear as a red beast when it lunged (frames 182-222).
+   First fight: I expected to whittle it down. My first hit did 336, later ones 67, and after about 25 seconds it was still above 6000 while I was at 424 (frames 182-1597). I ran.
+   First death: did not die. Lowest was 144 hp (frame 40076).
+
+3. Where I was lost, bored or stuck (frame, and what I tried)
+   frame 1597: "cannot" jump out of the water while hitstunned. I waited, then ran by hand.
+   frames 2583-10105: The brackenmaw followed me for a long way and hit me from off the screen. Running was the only thing I found to do.
+   frame 4294: Stalled at the cliff ("no nearer for 10s"). I left it.
+   frames 19974, 22869, 23673, 23713: "climb mountain" climbed 0 steps although I could see the stairs. It only worked once I walked right up to the first step (24946).
+   frames 21278 and 24946: Stuck at 213.5 m on the crag under the next slab. Tried climbing twice, looking round, rmb, q, f, r, jump+dodge and a running jump. This was the one real frustration.
+   frames 28864-31602: A bit flat on the open plain. Long walks over bare green.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 40100: Standing in the woods with the herd leader beside me and a dead young lakestilt 18 m off. It was "something else": I had passed the 10 minutes and about a hundred commands and decided to stop.
+   What I still wanted to do next, and what stopped me from doing it: Reach the frame at the top of the crag, find what the red thing on the tower was, and visit the "lid hole". Only the crag was blocked by the game (the 8.2 m gap). The rest I just chose to leave.
+
+4. I wish I could ...
+   climb the last part of the crag (frame 24946, when the next slab was just out of reach).
+   know what sending my shadow is for and whether it can move me (frame 25032, trying to get up to that slab).
+   shake the brackenmaw or hide from it (frames 2583-10105, while trying to explore).
+   see past my own see-through shadow column, which often stood right over my character and the middle of the view (frames 6945, 9000s, 22130).
+   tell what the lakestilts are doing from their shape, since as plain blocks they read as posts or lamps from afar (frames 29 to 38441).
+
+5. It would be cool if ...
+   the summit frame on the crag had something to see from it.
+   I could lure the brackenmaw into another big creature and watch them fight.
+   the trail of reddish tiles led to something with a story to it.
+   the herd reacted to its young dying beyond running and one charge.
+
+6. Would I go on? Why, or why not?
+   Yes. The climb out of the cavern into open sky (frame 15618), the spiral stair up the crag (frame 22869) and jumping down the black hole and landing back where I began (frames 33038-33878) made me want to see what else connects. The fight with the brackenmaw would not draw me back as much: it soaked up hits and followed me. I also felt sorry about the young lakestilt, and backed away from the herd after killing it (frame 39576).
+
+7. Answers at pauses (only if the game asked at a pause)
+   The game asked nothing at any pause.

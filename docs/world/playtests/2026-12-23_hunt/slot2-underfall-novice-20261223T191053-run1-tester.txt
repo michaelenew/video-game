@@ -1,0 +1,82 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "underfall novice". Came to among boards with a creaking wagon behind me and a huge cavern ahead: a stone roof, a waterfall far off, forest and water.
+   frame 22: Looked round. Saw the brackenmaw and lakestilts about 90 m ahead, and coloured light beams marking things on the ground.
+   frame 291: Walked to the wreck. The jerkin and maul were listed with what they do.
+   frame 315: `take` failed twice with "nothing within reach". I had to walk onto each piece.
+   frames 330-353: Took the jerkin, then the maul.
+   frames 441-541: Looked at the mail coat and kept the jerkin, because the mail delays the dodge.
+   frames 787-1079: Found the green beams were salve pots below a ledge and took one.
+   frame 1188: Saw the brackenmaw lunge at a lakestilt.
+   frame 1228: Took the second salve and watched from the ledge, with an amber warning circle out on the floor.
+   frame 1257: A young lakestilt went down under it. I kept watching.
+   frames 1303-1376: It dragged its kill and the herd bolted.
+   frames 1512-1599: Went to see a small four-legged thing, a swarm and a many-legged crawler.
+   frames 1772-1885: The crawler was clinging to the wall over my head. I swung, it dropped, and it sat there "open".
+   frames 1953-2310: Fought and killed it with the maul. I took one hit of 27.
+   frames 2395-3595: Watched the swarm and a six-legged beast for 20 s. Little happened.
+   frames 3771-3950: Walked into the swarm and up to a 5 m six-legged beast that was "conjuring".
+   frames 3998-4380: Fought it, took hits of 71, 36, 71 and 78, and left it at 581 of 876 or lower (last reading I saw).
+   frame 4749: Ran until I was out of the brackenmaw's sight.
+   frame 4839: Used a salve, 717 to 1000.
+   frames 5046-5086: Saw 6 m creatures, and lakestilts with "head-low-over-the-fallen" beside the dead young one.
+   frames 5220-5526: Climbed wooden platforms on a tree and saw blue sky through a hole in the roof. The steps ended at 12 m.
+   frames 5724-10199: Walked to the waterfall.
+   frames 10283-15683: Looked up at floating rocks and sky, then had the bot climb. I came out at y 187, above the cave.
+   frames 15994-16018: Stood on the surface: open plain, a stone tower with stairs, a mountain.
+   frames 16250-19942: Followed brown plank shapes to the tower and found its stairs. Climbed to y 206 twice and fell off once (36 damage, frame 18944).
+   frames 20468-22447: Walked to the mountain.
+   frames 22949-24938: Found its spiral stairs and climbed to y 213.
+   frames 25148-25256: Tried crouch, jump and a swing at empty air.
+   frames 25815-31511: Came down and walked back to the hole in the ground.
+   frames 31551-31636: Looked down through the hole and saw the whole Underfall from above: waterfall, herd, forest.
+   frames 33436-35502: Watched from the rim and looked at the sky.
+   frames 35852-36092: Walked off the edge and fell. The jerkin absorbed 246 and split, and I ended up standing at my starting spot with 1000 hp.
+
+2. The moments
+   Arrival:
+     Expected: a small tutorial spot.
+     Happened: a very large cavern with a roof overhead and things hundreds of metres off. I went to the wreck first because of the text and the wheel. Frames 0-291.
+   First sight:
+     Expected: the brackenmaw, "prowl", to come for me.
+     Happened: it ignored me and hunted the herd. I stopped on the ledge and watched instead of going down. Frames 1228-1376.
+   First fight:
+     Expected: a small crawler would be easy.
+     Happened: it was on the wall above me, and a swing made it drop. It rushed me once, the jerkin turned 9 damage, and I killed it. Frames 1772-2310.
+   First death: did not die.
+     I expected the final jump into the hole to kill me. It did not. I was at full health at the start point (frame 36092), and I could not tell whether I had landed, been put back, or been healed.
+
+3. Where I was lost, bored or stuck
+   frame 315: `take` found nothing although the beams were in view. I walked onto each item.
+   frames 2395-3595: Waiting for something to happen. Nothing much did.
+   frame 5526: The tree steps ended 17 m below the top. I looked up and tried again, with no change.
+   frames 5724-10199 and 25815-31215: Long walks, the second across flat green with little to see.
+   frames 16270-16300: The walking bot said "cannot" and then "stuck, 0 landings tried" on open ground. Holding W worked.
+   frames 16974-18150: Could not find the tower stairs. I walked round until they showed.
+   frames 18639-20468: Stuck at y 206 on the tower. A red thing was on a ledge above and I never got to it. One try dropped me to the ground.
+   frames 22447, 22949 and 24938-25028: The mountain climb said "steps end here" although stairs were visible higher up. Looking round helped only the first part.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36092: Standing back at the start beside the wreck, having just fallen through the hole. This was "something else": I had passed 10 minutes and 100 commands and decided it made a good ending.
+   What I still wanted to do: pick up the spear and try it, find the brackenmaw's den, kill the conjuring beast, and reach the red thing on the tower. Nothing in the game stopped the first three. I just decided to stop.
+
+4. I wish I could ...
+   ... tell what the red thing on the tower ledge was (frames 16920-17361).
+   ... see which stone is the next step when a climb "ends" under visible stairs (frames 24938-25028).
+   ... pick up a named item from where I stand without walking exactly onto it (frame 315).
+   ... learn what the swarm is and whether it can hurt me (frames 3771-4216).
+   ... know what happened to me after the big fall (frame 36092).
+
+5. It would be cool if ...
+   ... something lived on the surface. I met no creatures up there, only mountains (frames 15994-31215).
+   ... the top of the tower or mountain held something to find.
+   ... you could glide or ride the waterfall back down.
+   ... the lakestilts by the dead young one reacted if you went near.
+
+6. Would I go on? Why, or why not?
+   Yes. Climbing out of the cave into open sky (frames 10283-15994) and looking back down through the hole (frame 31636) were the best parts, and they made me want to see what else is stacked above or below. Watching the hunt made the creatures feel like they had their own lives (frames 1188-1376). What would put me off is the flat surface walking and climbs that stop with no visible reason.
+
+7. Answers at pauses
+   None. The game did not ask me a question.
+
