@@ -558,3 +558,8 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - Rig ruled the `arrived` fault the tool's and mended it (2a42d141); the stone and the test stand.
 - Engine's 5db24605 (the hilltop hold) came on the line after this gate: merged here since, not gated together. First thing next: run our hold case on it and correct the 45-degree note in `tests/underfall_hill_holds.rs`; measure the climb's baseline again, as it changes how a hang climbs.
 - Then the bottom 25 m, as above.
+
+## RESUMED (12-23, 14:11Z). Two workers; hold at 18:20Z. 7c212fac is on the line.
+
+- foot18 (`wt/upper16`): the bottom 25 m, judged at skill 50 to 50 m, then to the top.
+- lip18 (`wt/view16`): the two pockets on the Lip; the rim's rows overlapped, ready for Look; then a first step that shows from the apron.
