@@ -73,6 +73,8 @@ pub struct Canvas {
     veil: Vec<([u8; 3], f32)>,
     /// The triangles being drawn go on the veil.
     veiling: bool,
+    /// And over whatever solid stands nearer: a marker on the floor.
+    pub over: bool,
 }
 
 impl Canvas {
@@ -103,6 +105,7 @@ impl Canvas {
             skip_rows: 0,
             veil: Vec::new(),
             veiling: false,
+            over: false,
         }
     }
 
@@ -232,7 +235,7 @@ impl Canvas {
                     let z = w0 * a[2] + w1 * b[2] + w2 * c[2];
                     let i = row + x as usize;
                     if self.veiling {
-                        if z > self.inv[i] && z > self.veil[i].1 {
+                        if (self.over || z > self.inv[i]) && z > self.veil[i].1 {
                             self.veil[i] = (colour, z);
                         }
                     } else if z > self.inv[i] {

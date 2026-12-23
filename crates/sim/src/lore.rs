@@ -297,6 +297,22 @@ pub const fn from_cm(cm: i16) -> crate::fixed::Fx {
     crate::fixed::Fx::from_raw((cm as i64 * 65536 + 99).div_euclid(100) as i32)
 }
 
+/// Centimetres in sixteen bits that **come round** every 655.36 m, where
+/// [`to_cm`] stops at 327: the same bits as it for anything nearer. Read back
+/// by [`near_cm`], beside something it is known to be near.
+pub fn round_cm(v: crate::fixed::Fx) -> i16 {
+    ((v.raw() as i64 * 100) >> 16) as i16
+}
+
+/// The place [`round_cm`] kept, of all it could be the one nearest `by`.
+pub fn near_cm(cm: i16, by: crate::fixed::Fx) -> crate::fixed::Fx {
+    let here = (by.raw() as i64 * 100) >> 16;
+    let off = (cm as i64 - here) as i16;
+    let cm = here + off as i64;
+    // Rounded as [`from_cm`] does, for its reasons.
+    crate::fixed::Fx::from_raw((cm * 65536 + 99).div_euclid(100) as i32)
+}
+
 /// A point to three centimetre halves.
 pub fn point_cm(p: crate::math::V3) -> [i16; 3] {
     [to_cm(p.x), to_cm(p.y), to_cm(p.z)]

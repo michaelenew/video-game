@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 361] = [
+pub const KNOBS: [i32; 363] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -144,7 +144,9 @@ pub const KNOBS: [i32; 361] = [
          5898240, // brackenmaw_·_pursuit.it_sees_a_fighter_in_the_open_to = 90
             7200, // brackenmaw_·_pursuit.no_chase_lasts_longer_than_this,_blows_landed_or_not = 7200
            45875, // brackenmaw_·_water.swims_where_the_water_is_over_this_share_of_its_height_at_the_shoulders,_its_feet_that_far_under = 0.7
-           49152, // brackenmaw_·_water.afloat,_moves_at_(x_its_pace_on_foot) = 0.75
+           36045, // brackenmaw_·_water.afloat,_moves_at_(x_its_pace_on_foot) = 0.55
+             720, // brackenmaw_·_water.afloat,_waits_this_long_between_pounces = 720
+              45, // brackenmaw_·_water.afloat,_a_pounce_is_wound_up_this_much_longer = 45
               30, // brackenmaw.rake.startup = 30
                4, // brackenmaw.rake.active = 4
               12, // brackenmaw.rake.recovery = 12
