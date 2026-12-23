@@ -686,7 +686,7 @@ impl Atlas {
     /// it is water.
     pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
         let land = self.land.as_ref()?;
-        if self.pad_at(x, z).is_some() {
+        if !land.may_be_wet(x, z) || self.pad_at(x, z).is_some() {
             return None;
         }
         let sample = land.sample(x, z);
@@ -702,7 +702,7 @@ impl Atlas {
         let land = self.land.as_ref()?;
         let snap = |v: Fx| Fx::from_raw(v.raw() & !0x3FFF);
         let (x, z) = (snap(x), snap(z));
-        if self.pad_at(x, z).is_some() {
+        if !land.may_be_wet(x, z) || self.pad_at(x, z).is_some() {
             return None;
         }
         land.sample(x, z).water

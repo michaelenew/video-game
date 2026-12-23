@@ -118,3 +118,27 @@ budget is meant to have**. The code comment's "about 50 µs" is stale for a vall
 lives (0039) cannot add near-tier cost on top of today's chase. It has to come with savings in the chase path
 (terrain resolve, `downhill`, `wide_flat_len`/`sqrt` are the candidates), or move work off the per-frame path.
 The budget is not loosened.
+
+# What the line's frame grew by, 22 to 23 December (measured 2026-12-23)
+
+The coordinator's gate read 350-380 us for the valley's cliffs against 347. Old and new code, each built both
+ways, one quiet machine, best of three:
+
+| The valley's cliffs, us | quick builds (`lto = "off"`) | as before |
+| --- | --- | --- |
+| ba32fd6f | 155 | 104 |
+| the line, 693db93d | 153 | 103 |
+| after this change | 112 | 101 |
+
+**It was the build setting, not the game.** `lto = "off"` (c127322e, 22 December, the Engine's) builds a third
+faster and leaves small functions uncopied across the crate's pieces. `Drift::near` is one, asked of every moving
+box on the map for every fighter three times a frame. It is now four comparisons on the box as it is written, and
+only a box somebody is near is moved into place. What a player runs (`ship`, the browser) never had the setting.
+
+**One thing had grown**: the Saddle, 51 to 74 us for a Reaver. Each of the lotus's twelve blades asks its path for
+water twice a frame, on dry land. `Land::may_be_wet` answers that from the cell: 55 now. No scene costs more than
+it did at ba32fd6f by more than the reading's own noise. `drifts.rs` and `water.rs` hold both shortcuts to the
+answers they replace.
+
+**The reading**: the five dearest scenes are now timed eight more times, by turns, and a fixed piece of work is
+timed beside them. If the yardstick reads 200 %, the host is half as fast as the one here, and so is the number.
