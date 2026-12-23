@@ -612,8 +612,8 @@ const EXEMPT: &[(&str, &str)] = &[
         "A binding, not a magnitude: which button is the Shadow Reaver's lotus key.",
     ),
     (
-        "pub const EXECUTIONER: u16 = Input::MECHANIC",
-        "A binding, not a magnitude: which button is the Shadow Reaver's Executioner key.",
+        "pub const SENTENCE: u16 = Input::MECHANIC",
+        "A binding, not a magnitude: which button is the Shadow Reaver's Sentence key.",
     ),
     (
         "pub const STRIKE: u16 = Input::LEFT",

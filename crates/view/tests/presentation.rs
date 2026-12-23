@@ -765,6 +765,8 @@ fn input_at(action: Action, stride: f32, frame: u32) -> PoseInput {
         round_left: None,
         sim_frame: frame,
         shudder: 0.0,
+        reel: 0,
+        reel_age: 0,
         ledge: None,
         wall: None,
         bind_pose: false,

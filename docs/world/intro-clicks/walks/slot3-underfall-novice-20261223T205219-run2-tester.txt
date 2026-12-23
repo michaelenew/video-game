@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+frame 0: Came to as a Novice beside a wrecked caravan, in a huge space with a rock roof, forest, water, a waterfall and a distant brackenmaw.
+frame 22: Looked all round. Walls and roof everywhere; thin coloured beams marked things near the wreck.
+frame 291: Walked to the wagon and found the jerkin, maul and spear.
+frame 350: Took the jerkin and maul (they only showed in `gear` a frame or two after `take`).
+frame 582: Swung the maul at nothing, dodged and jumped to learn the feel.
+frame 1087: Picked up a salve, then a second one by frame 1269.
+frame 1269: Stood on a rise and watched the brackenmaw facing a herd of lakestilts.
+frame 1402: It snapped up a young one. At 1521 the herd bolted, and by 3321 it was feeding.
+frame 3909: Waded over to a small four-legged creature.
+frame 4316: Killed it with the maul, taking 18 damage.
+frame 4675: Killed a many-legged crawler with 6 blows.
+frame 4815: Found a red painted figure high on a cliff face.
+frame 4845: Looked up and saw blue sky through a hole in the roof.
+frame 8349: Walked and swam to the crag.
+frame 11080: The climb bot took me 81 m to the top of it.
+frame 11224: From the top I saw stepping stones spiralling up a pillar into a second hole.
+frame 16694: Set off for them. The bot spent a long time getting down off the crag, and one call timed out on me.
+frame 22531: Hard landing on the way down (-40).
+frame 24463: Reached the foot of the stones.
+frame 27248: Climbing, 77 m up.
+frame 30686: Came out on the surface: open sky, grass, a tower, a stepped mountain, spires.
+frame 31055: Walked to the broken rock by the way out, which offered a class.
+frame 31106: Became an Elementalist, leaving the maul, jerkin and salves behind.
+frame 31174: Cast a fire pillar.
+frame 31388: Raised stone columns under and ahead of me.
+frame 31550: `goto` said it was stuck, because I was standing on my own column.
+frame 34926: `goto` toward the tower wandered along rocks for two long runs.
+frame 36500: Went where I had guessed the tower was, overshot it and saw only flat grass.
+frame 37441: Found it behind me, with a stair of blocks too high to walk up, and raised a stone beside them.
+frame 37561: Jumped from my stone onto the stair.
+frame 37740: Climbed to y199 at the tower's side.
+frame 37860: Stepped back off it and fell to the grass, unhurt.
+frame 38120: Raised a stone, then used air ball, fire pillar and Cataclysm; the stone broke into brown pieces.
+
+2. The moments
+Arrival: I expected a tutorial room. I got a wreck under a kilometre-wide rock roof with things alive far off (frame 0). I walked to the wagon first.
+First sight: I expected the brackenmaw (7000 hp) to come for me. It ignored me and hunted its own food while I stood and watched for about 30 seconds of game time (frames 1269-3321). I did not go and attack it.
+First fight: I expected to struggle with a slow maul. The small animal and then the crawler both died, and I lost 18 hp in total (frames 3909-4675). The crawler went down without my having to dodge.
+First death: did not die.
+
+3. Where I was lost, bored or stuck
+frames 11224-22531: Getting from the crag to the stones was long, with little for me to do. I re-sent `go`, one call timed out, and in the end I used `goto` to get down.
+frames 31550-34926: `goto` refused from the top of my column, then walked me around rocks without reaching the tower. I switched to looking and `go`.
+frame 36500: Flat green in the two directions I pictured and no tower listed by `look round`, although it was large and behind me. I found it at frame 36579 by looking back.
+frames 37333-37357: My camera was flat against a wall and showed only grey. I backed off.
+frame 37760: The same under a tower ledge.
+
+3b. Where I was when I stopped, and why I stopped
+frame 38120: Standing at the foot of the tower, having just broken one of my own stones with Cataclysm. Which of these: something else. I had passed the minimum time and frames and had done the things I set out to try, so I decided to stop.
+What I still wanted to do next: climb the tower to the orange-brown thing on its side, walk to the stepped mountain, use the spells on a living creature, and go back down to find the brackenmaw's den and the dark tree. Nothing in the game prevented these, apart from the tower needing more careful climbing than I had managed.
+
+4. I wish I could ...
+- tell what the red figure on the cliff meant (I was looking at it at frame 4815)
+- see which shapes were the brackenmaw; at that distance it was a cluster of orange and red blocks (frames 1269-1521)
+- take the salves and jerkin with me, or be asked to confirm before choosing a class (frame 31106)
+- know which button raises stones; `kit` listed air ball, fire pillar, bolt and Cataclysm but none for raising, and I found it by pressing keys (frames 31136-31388)
+- have a marker or bearing to the tower once I had seen it (frame 36500)
+- see past the wall when the camera was against it (frame 37333)
+
+5. It would be cool if ...
+- the red figure on the wall led to something if you followed or climbed to it
+- a raised stone could be rolled or flung with the air ball; I tried and it stayed put (frame 37964)
+- the brackenmaw left a trail from its kill that led to its den
+- something at the top of the tower looked back down into the hole
+
+6. Would I go on? Why, or why not?
+Yes. The best part was seeing a place from far off and then getting there: sky through the roof (frame 4845), the spiral of stones from the crag (frame 11224), then coming out on grass with a new skyline (frame 30686), where I stopped and looked in every direction. Raising a stone to get onto the stair (frame 37561) made me want to try climbing everything. What would put me off is the long stretches of automatic travel and not knowing what the surface holds; I met no creature up there.
+
+7. Answers at pauses
+The game asked no questions at a pause.
+

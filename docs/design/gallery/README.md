@@ -88,4 +88,92 @@ The first class drawn as a character rather than a mannequin
 | --- | --- |
 | ![](reaver/front.jpg) **Her**, `SHOT_PORTRAIT=0,25,2.5,1.0`; her shadow, in ink, behind her. | ![](reaver/side.jpg) **From the side**, `0,95,2.5,1.0`: the coat tails, the pauldron on her left. |
 | ![](reaver/face.jpg) **Her face**, `0,15,0.85,1.63`: the hood's brim, the mask over the nose. | ![](reaver/reaping.jpg) **The Reaping**, `SHOT_REAP=1 SHOT_FRAME=14`, `1,150,4.5,1.0`: five of her, in ink. |
+| ![](reaver/tally_4.png) **Four marks**, `SHOT_TALLY=4 SHOT_FRAME=3 DEMO=0` from the fighter's own camera, cropped: small dark pips, as before. | ![](reaver/tally_full.png) **Five**, `SHOT_TALLY=full`: bigger crimson pips whirling under a turning crown -- unmistakably not four. |
+| ![](reaver/tally_broke.png) **A full tally breaking**, `SHOT_TALLY=broke`: all five fly apart at once. | ![](reaver/tally_sentence.png) **The Sentence**, `SHOT_TALLY=sentence`: the ring on the floor closes as its time runs out. |
+| ![](reaver/tally_echo.png) **The echo**, `SHOT_TALLY=echo`: the ring going out from him as it goes off. | |
 | ![](reaver/cut.jpg) **A cut**, `DEMO=1 SHOT_PRESS=L:2 SHOT_FRAME=10`, `0,70,3.0,1.0`: the Reave's ribbon (straight here because the software renderer draws one picture for every five frames). | |
+
+## The Reaver's setups and cash-ins, filmed (2026-12-16)
+
+The promise card ([0040](../exploration/0040_reaver_setups_and_cash_ins.md), R6 and R16), from the
+Reaver's own camera, in `reaver/battery/`: **real sequences, played from the buttons**, not
+`SHOT_TALLY` states (except R6, which only asks for four marks against five at a distance). Each is
+`./target/debug/game --versus --p1 reaver --p2 <bulwark|champion>` with `DEMO=1`, a `SHOT_PRESS`
+script for her (`SHOT_PRESS2` for him, added for this) and `SHOT_FRAME=<frame>`; which frame is
+which was found with `cargo run --release -p sim --example shotplan` and the scripts are below.
+Cropped to 960 wide; the HUD is on. **Taken before `E` went from 120 to 80 and before Gallows led its target** (the frames and the contacts are the same; his health bar in the Sentence and Gallows pictures is the older, larger loss).
+
+- **S1, five marks** (`SHOT_LOOK=-4133`, the Bulwark 8 m off at the far end of the Anvil):
+  `R:2,_:19` then `M:2,_:10` fourteen times. Marks land at frames 52, 89, 125, 161 and 193 (the
+  fifth is the shadow coming home), the hold breaks at 433.
+- **S2, the Sentence and its echo** (`SHOT_LOOK=0`): `W:50,E:2,_:44,L:2,_:30,W:25,L:2,_:30,W:20,L:2,_:300`;
+  lands at 68, echo at 307.
+- **S3, a Plunge on an attacker** (`--p2 champion`, `SHOT_PRESS2=_:76,L:2`):
+  `W:25,SPACE:40,P-8192+L:2,_:100`; lands at 81, stagger 44.
+- **S4, Gallows on a jumper** (`--p2 champion`, `SHOT_PRESS2=_:213,SPACE:30`, `SHOT_LOOK=-4133`):
+  S1's first twelve throws, then `_:20,W:28,_:6,P4000+SPACE+L:2`; five marks cashed at 233, two left.
+
+| | | |
+| --- | --- | --- |
+| ![](reaver/battery/r16_five_f186.jpg) **Wind-up to five, f186**: four marks, *faint violet dots* above him -- seen at 8 m only by looking for them; he is a small dark figure on the Anvil's box, the same blue, and the dots are drawn over the wall behind his head. | ![](reaver/battery/r16_five_f193.jpg) **Five reached, f193**: the crimson ring and five discs. Unmistakable; no fault but size at this distance. | ![](reaver/battery/r16_five_f205.jpg) **After, f205**: held, ring turning. |
+| ![](reaver/battery/r16_flicker_f385.jpg) **The hold, f385**: steady. | ![](reaver/battery/r16_flicker_f418.jpg) **Last 40 frames, f418**: visible... | ![](reaver/battery/r16_flicker_f419.jpg) **... and f419**: *gone*; it blinks off in blocks of three frames. Reads, but it is the whole ring and every pip vanishing, not a flicker. |
+| ![](reaver/battery/r16_flicker_f424.jpg) **f424**: back. | ![](reaver/battery/r16_flicker_f425.jpg) **f425**: gone. | ![](reaver/battery/r16_break_f430.jpg) **Break, f430**: the ring just before. |
+| ![](reaver/battery/r16_break_f434.jpg) **f434**: the five discs bunched in one clump, the ring gone. | ![](reaver/battery/r16_break_f445.jpg) **f445**: all five flying apart, ring gone. Plain. | ![](reaver/battery/r16_sentence_f60.jpg) **Sentence wind-up, f60**: nothing on him; her body and the box hide the cut. *No telegraph.* |
+| ![](reaver/battery/r16_sentence_f69.jpg) **Landing, f69**: the violet burst on him and the red ring on the floor -- but the **ring is behind her body and half of it is lost**; from her camera at melee range she stands between it and the lens. | ![](reaver/battery/r16_sentence_f100.jpg) **After, f100**: the ring on the floor round him, partly behind her. | ![](reaver/battery/r16_echo_f304.jpg) **Echo coming, f304**: the closing ring. |
+| ![](reaver/battery/r16_echo_f308.jpg) **Echo, f308**: a small ring starting at his chest and *two violet dots* above his head -- the two marks it lays, close to invisible. No flash. | ![](reaver/battery/r16_echo_f320.jpg) **f320**: the ring going out, wide, red, clear -- the one part that is plain. | ![](reaver/battery/r16_plunge_f77.jpg) **Plunge, f77**: her dive and his poke winding up, overlapping on the screen. |
+| ![](reaver/battery/r16_plunge_f81.jpg) **Contact, f81**: a violet star at his head, small, behind her ghosted landing. *The hit itself is small.* | ![](reaver/battery/r16_plunge_f95.jpg) **Staggered, f95**: a violet ring and a white spot on him. Reads as "something is on him"; not as a stagger. | ![](reaver/battery/r16_gallows_f222.jpg) **Gallows wind-up, f222**: five marks over a jumper. |
+| ![](reaver/battery/r16_gallows_f233.jpg) **Cash-in, f233**: the slash on him in the air, five marks gone, two faint dots left, his bar nearly gone. | ![](reaver/battery/r16_gallows_f247.jpg) **After, f247**: she hangs at the top of the drive in a white burst and he has been thrown eleven metres, tiny and far, the two kept marks two specks over him -- *the carry is hard to see and harder to follow up.* | |
+
+**R6, four against five at 4, 8 and 15 m** (`SHOT_TALLY=<4|full|0>@<metres>@25`, `SHOT_YAW=0.44`),
+measured against the same picture with no marks: five's mark art is 126, 97 and 63 px wide and the
+four's 63, 49 and 28 -- **2.0, 2.0 and 2.25 times**, six and a half times the pixels, crimson
+(171, 63, 66) against a washed violet (136, 96, 94; 92, 80, 103 at 15 m).
+
+| | |
+| --- | --- |
+| ![](reaver/battery/sheet_r6.jpg) **Left column four, right five; 4, 8 and 15 m.** Five reads at every distance. Four is faint at 4 m, a few specks at 8 and **not visible at 15** -- a fault of the four, not of the card, which asks that five be plainly different. | ![](reaver/battery/sheet_s1.jpg) **S1 on one sheet**, cropped round him. |
+
+**Why the older pictures (`reaver/tally_*.png`) had marks "in front of a wall with no opponent":**
+the victim was in them -- the dark figure under the pips -- but small, the same blue as the box
+behind him, and `SHOT_TALLY` stood him six metres in front of her in front of the Anvil's box with
+the marks drawn at head height over it. Wrong staging and low contrast, not a missing body. The
+marks are drawn in the right place.
+
+## The Reaver's art pass, filmed (2026-12-16)
+
+Real sequences from her camera (the scripts S1-S4 above, plus `Q:2,_:90` for the lotus), each frame
+a separate run stopped on `SHOT_FRAME` and waited for with `SHOT_LOG=1`; in `reaver/art/`, one sheet a
+line of the card in [0040](../exploration/0040_reaver_setups_and_cash_ins.md). Faults:
+
+| | |
+| --- | --- |
+| ![](reaver/art/a1_count_1to4_and_five_at_4_8_15m.jpg) **A1**, 1-4 marks at 8 m, four at 4 and 15 m, five at 4 and 15 m (`SHOT_TALLY`). The 4 m shots are framed badly: the row is cut by the edge. | ![](reaver/art/a2_five_lands_f186_193_196_203.jpg) **A2**, the fifth landing: the row, the flare, the snap, the ring. The flare's pale pink is the tonemapper's. |
+| ![](reaver/art/a3_hold_runs_down_f390_410_425_436.jpg) **A3**, the hold running down: the ring closing to a clump. | ![](reaver/art/a4_break_f436_438_441_445_450.jpg) **A4**, the break: streaks that read as fat petals. |
+| ![](reaver/art/a5_cash_in_one_mark_five_marks_gallows.jpg) **A5**, a one-mark Reave, a five-mark Reave (`SHOT_TALLY=1@2.2@0`, `L:2`), then Gallows: the big ball hides the victim. | ![](reaver/art/a6_plunge_reel_side_then_her_camera.jpg) **A6**, the reel from the side, then from her camera, where her own body hides most of it. |
+| ![](reaver/art/a7_sentence_lands_and_counts_down.jpg) **A7**, the Sentence at landing and 32, 132, 222 frames in. | ![](reaver/art/a8_echo_f290_307_310_316.jpg) **A8**, the echo; the flash is modest at a small echo. |
+| ![](reaver/art/a9_gallows_kept_marks_f247_262.jpg) **A9**, two kept marks on a jumper 11 m off. | ![](reaver/art/a10_lotus_thrown_f10_18_67.jpg) **A10 (missed)**: the lotus thrown, the shadow and the blades not one thing. |
+
+## The Reaver's art pass, second round (2026-12-16)
+
+The lotus thrown as one figure (A10), and no white wash (A13, A14). Sheets `b10_*`, `b13_*`, `b14_*` in
+`reaver/art/`, six frames to a sheet from her camera, each frame filmed on its own run
+(`SHOT_FRAME`, `SHOT_LOG=1`); the `a*` sheets above are the before. Verdicts and faults in
+[0040](../exploration/0040_reaver_setups_and_cash_ins.md).
+
+| | |
+| --- | --- |
+| ![](reaver/art/b10_lotus_thrown_8m_f10_11_12_14_17_22.jpg) **A10**, `Q:2` at about 8 m: path, spokes, ring and bigger stars. | ![](reaver/art/b10_lotus_thrown_15m_f10_12_14_20_30_45.jpg) **A10** at about 15 m. |
+| ![](reaver/art/b13_five_mark_reave_f10_13_16_20_24_28.jpg) **A13/A14**, a five-mark Reave at melee range (`SHOT_TALLY=full@2.2@0`, `L:2`). | ![](reaver/art/b13_gallows_cash_f234_235_237_240_244_250.jpg) A Gallows cash-in on a jumper. |
+| ![](reaver/art/b13_echo_f308_310_312_314_317_322.jpg) The full echo. | ![](reaver/art/b14_break_f436_438_440_443_447_452.jpg) The break, crimson and violet. |
+| ![](reaver/art/b14_count_4_at_8m_4_at_15m_5_at_15m.jpg) The count after the colours changed: four at 8 m, four at 15 m, five at 15 m. | |
+
+## The Reaver's art pass, third round (2026-12-17)
+
+The lotus as a thrown thing (A15-A17): no floor diagram, the blades at 0.44 m flying as a tight cluster
+with short violet and crimson trails and opening where it lands. `c15_*` in `reaver/art/`, six frames to a
+sheet from her camera, one capture at a time; the `b10_*` sheets above are the before. Verdicts in
+[0040](../exploration/0040_reaver_setups_and_cash_ins.md).
+
+| | |
+| --- | --- |
+| ![](reaver/art/c15_lotus_thrown_8m_f10_11_12_14_17_22.jpg) **A15**, `Q:2` at about 8 m. | ![](reaver/art/c15_lotus_thrown_15m_f10_12_14_17_22_40.jpg) **A16**, at about 15 m; the disc over the target is a mark pip, not the lotus. |
