@@ -1961,3 +1961,16 @@ Underfall round 13 goes now.
   dark planks), the way as pink cut-outs, the root as a red prize; Shelf
   edited forms/field.rs (the tower's four blocks drawn as the stair is).
 - For Shelf next: something on the rest shelf that pays.
+
+## 2026-12-23 18:15 UTC — Look's splash second pass merged
+
+- Merged whole: `claude/world-picture` fa4b91b4 (code 07fac78d). gate.sh
+  on the merge with the line (a378dd92): PASS in 634 s, 3297 passed, 0
+  failed, TIMING OK.
+- A shot spent under water leaves a pale boil; a dodge an open wake; one
+  shot one splash. Queries under 1% of a frame; drawing NOT measured on a
+  real card. Spray still reads as shards. Swimmer's motion faults listed
+  (docs/world/look17/motion), none fixed. Sounds unheard.
+- Underfall's foot of the climb (318506b0, gate PASS; skill 50 to 50 m
+  0 -> 4 of 10, best 63 m) waits on Engine's yes to 52325afc and a gate
+  on the line: next window.
