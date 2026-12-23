@@ -21,6 +21,10 @@
 //!    with cover for a hunter that lies in wait, away from the dens of what
 //!    eats it, at least [`SPACING`] from every other den. A kind with the
 //!    fewest places it could be is placed first.
+//! 3. **The den rule** ([`WAY_OFF`], the Underfall's): no huge creature that
+//!    [`fights_at_home`] dens within thirty metres of a way through the
+//!    place. One the second step put there is moved, up the crossing to the
+//!    open ground off the ways ([`Ground::wilds`]); nobody else moves for it.
 //!
 //! The ground it chooses among is **real**: [`Ground`] is a lattice of the
 //! place read through [`crate::arena::Terrain`] and kept where the homes
@@ -29,17 +33,18 @@
 //!
 //! Offline, allocating, deterministic, integer: like [`super::ecology`].
 
-use super::Medium;
 use super::ecology::{FLOOR, Model, Report, SCALE, WATER, isqrt};
-use super::habitat::{Feeding, FoodWhere, Mode};
+use super::habitat::{Band, Feeding, FoodWhere, Mode};
 use super::homes::{self, Haunt};
 use super::place::Place;
+use super::{Genome, Medium};
 use crate::Class;
 use crate::arena::wood::{GIANTS, WAY};
 use crate::arena::{ArenaId, Terrain};
-use crate::fixed::Fx;
+use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::V3;
 use crate::state::World;
+use crate::underfall::{layout, stops};
 
 /// The least two dens are apart, metres: the tests' [`homes::MIN_SPACING`]
 /// and four more, so a kind has a clear few steps round it.
@@ -64,6 +69,29 @@ pub const CROWD_REACH: i64 = 60;
 /// (`docs/world/creatures/magic/design.md` section 3). A hunter the Underfall's
 /// tests walk a fighter at is not pulled: its home is where that walk reaches.
 pub const EDGE_PULL: i64 = 25;
+
+/// **The den rule**: a huge creature that fights at home
+/// ([`fights_at_home`]) dens further than this from every way through the
+/// Underfall, metres. Measured, not felt (`docs/world/creatures/den-rule.md`):
+/// with none of them inside thirty, a Novice who stops on the main way is
+/// still hurt at as many places and killed at none; at twenty one place still
+/// kills, and forty-five spares nothing more.
+pub const WAY_OFF: i64 = 30;
+/// Past [`WAY_OFF`] a moved den is still better further from the ways, up to
+/// this, metres: `bred_near` (45, where a passer-by wakes it) and the longest
+/// spit in the table (25, how far it hurts from where it stands).
+pub const WAY_EASE: i64 = 70;
+/// What a metre of that is worth, against ten for a metre from its feeding
+/// ground.
+const WAY_EASE_PULL: i64 = 40;
+/// How far round a huge creature's den is looked at for room to be fought in,
+/// metres: half as much again as the longest of them.
+const ROOM: i32 = 14;
+/// How many of the sixteen points looked at must be good ground ([`room`]).
+const ROOM_LEAST: i64 = 14;
+/// The least two huge fighters' dens are apart when one is moved, metres:
+/// `bred_near`, so nobody at the one's den has the other's awake as well.
+pub const HUGE_APART: i32 = 45;
 
 /// A place the ground offers a kind to den or feed at.
 #[derive(Clone, Copy, Debug)]
@@ -99,6 +127,43 @@ pub struct Ground {
     /// the same tests a home is. It is on the hill, 200 m and more from the
     /// lattice, and so is not one of `spots`.
     pub builder: Option<(i32, i32)>,
+    /// **The open ground up the crossing** (the Underfall's only): the same
+    /// lattice carried on from the basin to the apron, each spot with nothing
+    /// standing near it, no water by it, [`room`] round it to be fought in, and
+    /// more than [`WAY_OFF`] from every way. Where the den rule moves a huge
+    /// creature to; kept apart from `spots`, so having it moves nobody else.
+    pub wilds: Vec<Spot>,
+}
+
+/// How far a point is from the nearest way through the Underfall, metres
+/// (rounded down): the main way from the wake spot to the fall, the other way
+/// and the west way, each read from the place's own layout.
+pub fn off_the_ways(p: (i32, i32)) -> i64 {
+    let at = (p.0 * 100, p.1 * 100);
+    [
+        &stops::ways()[..],
+        &layout::OTHER_WAY[..],
+        &layout::WEST_WAY[..],
+    ]
+    .iter()
+    .map(|line| stops::from_way(line, at).0 / 100)
+    .min()
+    .expect("three ways")
+}
+
+/// **Whether a creature fights a fighter who comes by its den**: not what it
+/// eats (a browser with no fear in it is as deadly as a hunter). A hunter by
+/// [`super::Mind::hunts`] does; so does a scavenger that guards a den, and so
+/// does a *huge* one of any fear, since what it flees is what outmatches it
+/// and no fighter does (`brain.rs`, B3 and B5). What is left is the scavenger
+/// with no den, which slips away. Asked of the huge.
+pub fn fights_at_home(g: &Genome) -> bool {
+    g.mind.hunts() || !g.mind.scavenger || g.mind.den > Fx::ZERO
+}
+
+/// Whether the den rule is about this creature.
+pub fn keeps_off_the_ways(g: &Genome) -> bool {
+    Band::of(g) == Band::Huge && fights_at_home(g)
 }
 
 /// One kind's place: where it dens and where it feeds.
@@ -262,9 +327,24 @@ impl Ground {
                 }
             }
         }
+        // The open ground up the crossing: the lattice carried on.
+        let mut wilds: Vec<Spot> = Vec::new();
+        for x in (-240..=240).step_by(6) {
+            for z in (210..=534).step_by(6) {
+                if off_the_ways((x, z)) > WAY_OFF
+                    && let Some(mut s) = probe(&t, Fx::ZERO, Fx::ZERO, x, z, &starts, near, 3)
+                {
+                    s.cover = crowd_of_solids(&t, x, z);
+                    if s.cover == 0 && (s.wet || (!s.shore && room(&t, x, z) >= ROOM_LEAST)) {
+                        wilds.push(s);
+                    }
+                }
+            }
+        }
         Ground {
             place: 0,
             spots,
+            wilds,
             builder: builder.map(|b| b.1),
         }
     }
@@ -347,6 +427,7 @@ impl Ground {
         Ground {
             place: 1,
             spots,
+            wilds: Vec::new(),
             builder: None,
         }
     }
@@ -477,6 +558,25 @@ fn probe(
         tight: tight(t, x, z),
         lane: lane(t, x, z),
     })
+}
+
+/// **How much room there is to be fought in**, out of sixteen: the points
+/// round a spot at [`ROOM`] metres and at half that, eight ways, that are dry
+/// ground within a metre and a half of its own height.
+fn room(t: &Terrain, x: i32, z: i32) -> i64 {
+    let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
+    let floor = Place::floor(t, fx, fz);
+    let dry = |k: i32, r: i32| {
+        let a = Fx::ratio(k, 8);
+        let px = fx.add(cos_turns(a).mul(Fx::from_int(r)));
+        let pz = fz.add(sin_turns(a).mul(Fx::from_int(r)));
+        Place::water(t, px, pz).is_none()
+            && Place::floor(t, px, pz).sub(floor).abs() < Fx::ratio(3, 2)
+    };
+    [ROOM / 2, ROOM]
+        .iter()
+        .map(|r| (0..8).filter(|k| dry(*k, *r)).count() as i64)
+        .sum()
 }
 
 /// Whether the twenty-four metres from a spot toward the middle of the
@@ -920,6 +1020,53 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
         let s = ground.spots[si];
         dens[i] = Some((s.x, s.z));
         why_den[i] = den_words(ground.place, haunts[i], &s, hides);
+    }
+    // **The den rule**, last: a huge creature that fights at home and was put
+    // by a way is moved, and only it. Last, so that what was placed round it
+    // keeps its own den, and the ground it leaves is not taken by the next.
+    if ground.place == 0 {
+        let huge: Vec<bool> = (0..k)
+            .map(|i| keeps_off_the_ways(&m.members[i].genome))
+            .collect();
+        // The game's rows first, as above.
+        for &i in &dens_order {
+            let den = dens[i].expect("every kind has a den by now");
+            if !huge[i] || off_the_ways(den) > WAY_OFF {
+                continue;
+            }
+            let fd = feed[i].unwrap_or((0, 0));
+            let free = |s: &&Spot, apart: i32| {
+                (0..k).filter(|&j| j != i).all(|j| {
+                    let d = dist_m(dens[j].expect("placed"), (s.x, s.z));
+                    d >= if huge[j] { apart } else { SPACING } as i64
+                })
+            };
+            let worth = |s: &&Spot| {
+                let lane = if s.lane { 5000 } else { 0 };
+                lane + WAY_EASE_PULL * off_the_ways((s.x, s.z)).min(WAY_EASE)
+                    - 10 * dist_m((s.x, s.z), fd)
+            };
+            // A hunter keeps the hunters' own rules here too, [`EAST`] with
+            // them, while there is ground that does.
+            let hunts = m.members[i].traits.cell.feeding == Feeding::Hunt;
+            let pick = |apart: i32, strict: bool| {
+                ground
+                    .wilds
+                    .iter()
+                    .filter(|s| suits_for(0, haunts[i], s, strict && hunts) && free(s, apart))
+                    .max_by_key(|s| (worth(s), std::cmp::Reverse((s.x, s.z))))
+            };
+            // A mutant is not in the game's table: it shares, if it must.
+            let s = pick(HUGE_APART, true)
+                .or_else(|| pick(HUGE_APART, false))
+                .or_else(|| m.members[i].row.is_none().then(|| pick(0, false)).flatten())
+                .unwrap_or_else(|| panic!("nowhere off the ways for {}", m.name(i)));
+            dens[i] = Some((s.x, s.z));
+            why_den[i] = format!(
+                "open ground up the crossing, {} m off the nearest way (the den rule)",
+                off_the_ways((s.x, s.z))
+            );
+        }
     }
     (0..k)
         .map(|i| Placement {
