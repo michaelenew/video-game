@@ -213,6 +213,36 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — the Brackenmaw set again, now that it aims
+
+**Changed** (1) Eight of its damages to 60% of what they were: rake 100 -> 60, second rake 100 -> 60,
+shoulder check 78 -> 47, snap 130 -> 78, pounce 150 -> 90, rear-up stomp 140 -> 84, flank snap 95 -> 57,
+haunch swing 105 -> 63. Its health (7000) and every time and tell are as they were. (2) In a hunt of its
+own, out of its senses' reach of everybody for its memory (480 frames), it goes to where the nearest
+fighter is (`nose_out`). On the shore nothing changes: there the same memory ends the chase.
+**Why** (1) the three mends of today (the wounded bonus, a struck creature, the pounce) took away the
+faults that had been carrying it, and it was far harder than it had been set to be. The aim, provisional
+until the owner says otherwise: about the win rates of before. (2) Fights now last long enough to show
+an old fault: it lost sight of her and clawed for minutes at the last place it had seen her.
+**Measured** hunts won of forty, hands held to a person's (`fight --species brackenmaw --hand`):
+
+| | Champion | Reaver | Elementalist | Blood mage | Dual mage | Novice, bare | Novice, spear and mail |
+|---|---|---|---|---|---|---|---|
+| before today (the aim) | 36 | 19 | 32 | 33 | 29 | 34 | 38 |
+| mended, damage as it was | 14 | 2 | 11 | 27 | 23 | 4 | 0 |
+| **set now** | **34** | **17** | **26** | **38** | **28** | **23** | **9** |
+
+A Novice in spear and jerkin wins 36 now. A won Champion fight lasts about four minutes. Over water
+(`waterfight --keep`), Engine's three water knobs untouched, it is gentler too: at pace 0.55 a swimmer
+who flees loses 0 of 50 (2 before) and one who keeps her distance 0 of 50 (8 before); the Elementalist
+and the Dual mage who stand and trade still lose 10 of 10.
+**Tried and not kept** 55% and 65% (too soft for the Blood mage, too hard for the Reaver); health alone,
+5000 at full damage (26, 11, 22, 23, 36: worse spread); **the pause between moves is not a lever**: at
+40 to 100 frames the melee classes win nearly always, in a minute, and the Elementalist nearly never.
+**Verdict** open: set from scripted hunts, played by nobody. One number cannot put every class back:
+the Blood mage is above the aim, the Elementalist and the Novice below it. The Novice in mail is worst,
+and that is the mail (it keeps the next dodge away) as much as the creature; the script drinks no salves.
+
 ### 2026-12-23 — a wounded creature comes on; it does not swing at nobody
 
 **Changed** one line of `Monster::appetite`: the "wounded animals commit harder" bonus is now
@@ -239,8 +269,8 @@ damage were set against a creature that wasted half its swings, and have not bee
 **Fell out of it** the Ridgeback's back kick was mostly thrown at nobody (Bulwark 72 in forty
 hunts, none landed; now 6), and is left to whoever goes astern. A Galewing grounded for good can be
 seen to hop twelve metres up the plateau from its foot: always its rule, never met by the test.
-**Verdict** open: right by the rule, not yet played. The Brackenmaw wants re-tuning or the owner's
-word that this is how hard it should be.
+**Verdict** open: right by the rule, not yet played. The Brackenmaw was set again the same day: the
+entry above.
 
 ### 2026-11-08 — the Dual mage's third play: Q and E on the press, a hop that carries, a way out
 
@@ -11009,3 +11039,16 @@ The owner: "a bit of slowness but don't make it painful."
 Standing and trading: 52 of 100, three movers of five. Dry land unchanged.
 **Verdict** open; set from a bot's table, for the owner to overrule. Nobody has
 played it.
+
+## 2026-12-23: two holds a person could not get out of
+
+**Changed** (1) Where a stone and the rock would hold a body between them, the
+stone gives way (`stones::resolve_against`). (2) Hanging from an edge that goes
+no further along, a stick anywhere but off the wall climbs (`LedgeEndLean`), in
+the world; a stage fought on alone is as it was.
+**Why** an Elementalist was held fast by her own stone in a corner of the
+mountain, and a blind tester hung for four seconds holding forward, 48 degrees
+off square.
+**Measured** the five corners where a stone held her before the Shelf filled
+them: none. Of 284 leans off square on the builder's hill, 92 went nowhere: none.
+**Verdict** open, not played by a person.

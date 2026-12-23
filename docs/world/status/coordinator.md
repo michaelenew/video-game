@@ -1811,3 +1811,36 @@ Underfall round 13 goes now.
 - Underfall mending table whole: does NOT get a medium hand to the top
   (skill 50: 0/10 either way). One hop at 34-37 m (line stone 5 to 6)
   ends 7 of 13 deaths; a third version for that hop is being measured.
+
+## 2026-12-23 12:20 UTC — Look's filler rocks merged
+
+- Merged whole (fast-forward): `claude/world-picture` (code 6ca29df0). Sits
+  on the line (b108e852); gate PASS in 582 s, 3259 passed, TIMING OK.
+- Two notch boulders drawn as the mountain's own rock; new test that a
+  solid added to the mountain is drawn as what it sits in.
+- Known: the filled notch reads as a ledge; the mat draws as flat green
+  drums; the Tumble still tan lumps.
+
+## 2026-12-23 12:40 UTC — Creature's Brackenmaw re-tune merged
+
+- Merged whole (fast-forward): `claude/world-creatures` (code 1573cc20).
+  Sits on the line (329c0194); gate PASS in 591 s, 3259 passed, TIMING OK.
+- Eight damages at 60%, health kept. Hunts won of 40, aim / now: Champion
+  36/34, Reaver 19/17, Elementalist 32/26, Blood mage 33/38, Dual mage
+  29/28; Novice bare 34/23, spear+mail 38/9, spear+jerkin 36 now.
+  PROVISIONAL; nobody has played it.
+- Fault mended: it clawed at a last-seen place for minutes; fights end now.
+- Water, with it: fleeing loses 0 of 50, keeping distance 0 of 50.
+- Underfall: climb v2 kept (skill 75 top 2/10, skill 50 0/10) — the
+  owner's rule NOT met; v3 for one hop tried and not taken.
+
+## 2026-12-23 13:05 UTC — Engine's pinned body and hilltop hold merged
+
+- Merged whole: `claude/world-engine` 5db24605. gate.sh on the merge with
+  the line (8f3a06c2, the Brackenmaw's re-tune): PASS in 792 s, 3261
+  passed, 0 failed, TIMING OK.
+- A raised stone lets a body through where rock and stone would only push
+  it back and forth (1,900 corners tested); a hang at an edge's end climbs
+  (92 of 284 leans got nowhere before, none now).
+- Underfall's climb v2: its gate FAILED (rig_faults: `go course` says
+  "arrived" 3.1 m off, 4.5 m up; Rig to rule). Not offered this window.

@@ -14,6 +14,11 @@
 //! second plan, the one that takes a risk the first will not (the Mireback's
 //! `swallow_greed`), where it has one.
 //!
+//! `--novice [gear]` puts the first hunter in a Novice's kit
+//! (`sim::salvage`), bare-handed or in what it took from the wreck, comma
+//! separated: `--novice spear,jerkin`. It plays the class's own card, and
+//! drinks no salves.
+//!
 //! `--hand` holds the hunters' reflexes to what a hand could send
 //! (`hunt::hand::Governor`): no key flicker, no one-frame press, a look that
 //! turns rather than snaps.
@@ -21,7 +26,8 @@
 //! The point is not the outcome. It is the eight or nine numbers underneath
 //! it, which are what turn "the fight feels off" into a thing you can point at.
 
-use hunt::{Outcome, play_card_in_with};
+use hunt::{Outcome, play_card_dressed};
+use sim::salvage::{Armour, Carry, Piece, Weapon};
 
 fn arg(flag: &str) -> Option<String> {
     let mut args = std::env::args().skip(1);
@@ -35,6 +41,29 @@ fn arg(flag: &str) -> Option<String> {
 
 fn has(flag: &str) -> bool {
     std::env::args().any(|a| a == flag)
+}
+
+/// The kit `--novice` asks for; none at all without it.
+fn kit() -> Carry {
+    if !has("--novice") {
+        return Carry::NONE;
+    }
+    let mut kit = Carry::novice();
+    let gear = arg("--novice").filter(|g| !g.starts_with("--"));
+    for name in gear.iter().flat_map(|g| g.split(',')) {
+        let piece = match name {
+            "spear" => Piece::Weapon(Weapon::Spear),
+            "maul" => Piece::Weapon(Weapon::Maul),
+            "jerkin" => Piece::Armour(Armour::Jerkin),
+            "mail" => Piece::Armour(Armour::Mail),
+            _ => {
+                eprintln!("a Novice's gear is spear, maul, jerkin or mail, not {name}");
+                std::process::exit(2);
+            }
+        };
+        let _ = kit.take(piece);
+    }
+    kit
 }
 
 fn main() {
@@ -105,7 +134,7 @@ fn main() {
     // What the hunters did with their class, over every run (`hunt::class`).
     let mut uses = hunt::Uses::default();
     for run in 0..repeats.max(1) {
-        let report = play_card_in_with(
+        let report = play_card_dressed(
             card,
             arena,
             temper,
@@ -114,6 +143,7 @@ fn main() {
             limit,
             seed.wrapping_add(run.wrapping_mul(0x9E37_79B9)),
             has("--hand"),
+            kit(),
             |_| {},
         );
         if repeats == 1 {
