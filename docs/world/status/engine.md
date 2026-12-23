@@ -157,7 +157,7 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - `room-smoke.mjs` fails here: each page freezes about 32 s while the software graphics prepare, and a meeting gives up after 30 s. `menu-smoke.mjs`, which joins two pages already running, passes; so does `diag-smoke.mjs`.
 - Not verified on the page: the creatures' colours (`SHOT_BRED` stood nobody up where I tried it, on the desk either).
 
-## 2026-12-23, 21:20Z: main (15898625) merged into the line (on c38c9a49)
+## 2026-12-23, 21:12Z: main (15898625) merged into the line (on c38c9a49)
 - Gate PASS in 581 s at 105d4cfd (3333 passed, 0 failed, 42 ignored; TIMING OK). World 25,600 -> 25,728 bytes of 26,624 (each fighter 16 more). Worst frame 131 us of 347, on a machine at 126% of the yardstick.
 - `game::marks` is the Reaver's now; the dens' drawing is `game::dens`. Every tuning number checked against both sides: none lost, none changed by both.
 - Pins: the Reaver's two moved and were measured again; no other class moved.
