@@ -1651,3 +1651,14 @@ Underfall round 13 goes now.
   on creatures (popping, unseen, struck from nowhere) must be re-read with
   that in mind; later walks are not like-for-like.
 - Game's longest test 99 -> ~25 CPU-seconds.
+
+## 2026-12-23 07:10 UTC — Look's top of the climb merged
+
+- Merged whole: `claude/world-picture` 6dbe22ae (the lid's top drawn from
+  the boxes it is solid from; turf, gravel and worn rock; pines; the
+  mountain as ridged rock). gate.sh on the merge with the line (90213004):
+  PASS in 583 s, 3226 passed, 0 failed, TIMING OK.
+- Cost to watch: at the exit, vertices 0.64 -> 0.96 M (+50%), frame +6% on
+  the software renderer; +14 MB mesh; first view +0.3 s.
+- Known: the hole's rim in 5 m square steps; lip crystals as plain posts;
+  the peg and the Tumble old; not on a real card, browser or blind walk.
