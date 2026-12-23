@@ -88,16 +88,20 @@ inside that noise: no measurable difference.
 **Painting.** The Underfall's 33 kinds are 874 meshes, 313,698 vertices, 18.4 MB of mesh data
 (held on the card and in main memory both). All in one frame it was about 370 ms. Now a frame
 begins one kind or paints about 2,000 vertices, the awake kinds first; a kind not painted yet is
-the plain box in its flank colour. The set fills in over 184 drawn frames (about 3 s at 60 a
-second), an awake kind within its first few. Timed by `skin_paint_report` in release:
+the plain box in its flank colour. A painting frame took 2.6 to 3.2 ms in the `skin_paint_report`
+test (7.2 ms on a loaded machine).
 
-| | painting, worst frame | beginning a kind, worst frame |
-| --- | --- | --- |
-| thread that has not built the kinds | 2.7 ms (7.2 ms on a loaded machine) | 8.9 to 10.5 ms |
-| thread that has | 2.6 to 3.2 ms | 0.03 ms |
-
-The long beginning is the simulation's own per-thread build of a kind's body (`world::boxes`),
-which one kind a frame cannot split.
+**Sleeping kinds are not painted in the running game.** The simulation keeps each kind's body per
+thread, so beginning a kind on a thread that has not built it costs that build (9 to 10 ms).
+`place` therefore adds sleeping kinds only when its thread has built them all, and the thread it
+runs on never had: warm in 0 of about 200 drawn frames, in each of two 150 s runs, so 0 of 33
+were painted ahead. The awake kinds are painted all the same. With four woken at once
+(rows 7, 11, 14, 29) all four were done in 22 drawn frames, worst painting frame 10.4 ms and worst
+begin 7.7 ms (lavapipe, shared machine; a temporary print, not committed). That begin is the build
+`place` pays anyway to draw an awake creature. So a creature shows as the plain box for a few
+frames the first time it wakes. To paint ahead of time the painter would need the bodies from
+somewhere that is not per thread, or `place` would have to stay on the thread that stocked the
+place; neither is done.
 
 **Pipelines.** With `--profile`, four creatures waking mid-run, then dying: every pipeline was
 asked for in the first 5 s of the run, none after. The painted boxes have the soft box's vertex
