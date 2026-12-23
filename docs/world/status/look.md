@@ -1,5 +1,7 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
+- **OFFER 14, 2026-12-23 20:50Z: the Shelf's first steps as natural stone.** Code head 44b079aa on the line 3f02e628. Gate PASS (3310 passed, 1196 s, TIMING OK). Pictures: docs/world/look18/shelf/. Left: the stair too evenly made; its pale tops run together from above; the root not seen from the ledge where the walker jumped; the green column near (-340, 525) could not be found, now or at 36bb4df5.
+- 20:40Z, asked by Underfall as the owner's order: the dying senior hunter on the wake ledge. Next free slot, ahead of the pines, unless the coordinator says no. The swimmer: running, look18/swim (`stones` worktree), due 22:20Z.
 - **RESUMED 19:11Z, the line 36bb4df5 (offers 11 to 13 merged). Two workers; hold at 23:20Z; stop without retrying on a usage limit.** The coordinator's order:
   1. The Shelf's first steps drawn as natural stone: the stair's and the tower's blocks, the way as trodden earth, the swinging root, the dark green column near (-340, 525). Running: look18/shelf (`bodies` worktree), due 21:15Z.
   2. Why look17/rim's g_edge pictures show the old tan rock and green mat: they were taken on look17/rim, cut before the top was merged. The pictures are old, not the game; being retaken by 1's worker to prove it.
