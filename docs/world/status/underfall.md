@@ -625,3 +625,7 @@ ledges (`course_ledges`, never run), and records. `course.rs` is unchanged.
 4. The climb with the fall's box gone, then the fall's stations to Look. 5. Three blind walks from `start underfall novice` once the hunter is
 drawn. 6. When Engine's ledge rule lands: run `course_ledges`, measure the climb again, mend the note in `underfall_hill_holds.rs`.
 Not urgent: a swimmer in the pocket near (-11, 552) west of the foot is stuck for the bot (2 of 20 runs today); is a person?
+
+**22:31Z.** Look has drawn the hunter (claude/world-picture 24552260, on my older a201a280); it goes with cff5654a. Looked at: it reads. Next
+window: try `HUNTER` at (-2450, 4500, 2450) from the wake camera, then the three blind walks. Engine's ledge rule tried early on 7a112285:
+`ledges21/after_engine.md`.
