@@ -1908,3 +1908,27 @@ Underfall round 13 goes now.
   game's; mended. `go` swims to the great fall. Crowns, bushes, reeds.
 - Owner question: should a dodge carry up a steep-but-walkable slope
   (0.4 m of 3.6 now)?
+
+## 2026-12-23 16:55 UTC — Look's second pass on the top merged
+
+- Merged whole: `claude/world-picture` 67dcb0e4. gate.sh on the merge with
+  the line (43442d37): PASS in 768 s, 3289 passed, 0 failed, TIMING OK.
+- Mat as grassy hummocks, Tumble and scree as broken grey rock, the peg,
+  the lip's crystals. COST NOT SETTLED: vertex work +12% at the spawn,
+  +11% at the exit, on top of the first pass; frame time unjudgeable on
+  the shared software renderer.
+- Known: Tumble reads as paving, hummocks as stumps, a crystal edge-on as
+  a blue pane from the exit; the stair's slabs not done.
+- Engine's den-rule and carry measurements (1d3b5e71) next in my gate.
+
+## 2026-12-23 17:10 UTC — Engine's den rule and carry measurements merged
+
+- Merged whole: `claude/world-engine` 1d3b5e71. gate.sh on the merge with
+  the line (1163bace): PASS in 512 s, 3290 passed, 0 failed, TIMING OK.
+- Main way, bare Novice stopping 20 s every 10 m: 11 of 56 stops hurt,
+  all in the first 130 m; the east bank (42,80)-(64,130) costs 810-998 of
+  1000. U14, U32, U31 (huge, homes 9-26 m off the way). Rule tried: no
+  huge creature that fights at home within 30 m of the way -> killing
+  stops 6 -> 0. docs/world/creatures/den-rule.md. Creature's next job.
+- Carry, own arena against open floor: Ridgeback charge 9.8 -> 24.7 m,
+  Brackenmaw pounce 4.3 -> 9.5, Sandmaw 7.5 -> 14.8, Mantis 13 -> 20.4.
