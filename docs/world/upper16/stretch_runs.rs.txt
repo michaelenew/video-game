@@ -1,0 +1,68 @@
+use play::Session;
+fn m(x: sim::fixed::Fx) -> f32 {
+    x.to_f32_for_render()
+}
+fn look_round(s: &mut Session) {
+    for pitch in [0, -25, -50] {
+        for k in 0..12 {
+            s.run(&format!("look {} {pitch}", k * 30));
+            s.run("step 20");
+            s.run("obs");
+        }
+    }
+}
+fn y_of(s: &Session) -> f32 {
+    let w = s.world();
+    m(w.players[0].pos.y.add(w.map_origin().y))
+}
+fn main() {
+    let a: Vec<u32> = std::env::args().skip(1).map(|v| v.parse().unwrap()).collect();
+    let (first, n) = (a[0], a[1]);
+    let top: f32 = std::env::var("TOPY").unwrap().parse().unwrap();
+    for seed in first..first + n {
+        let mut s = Session::new();
+        s.run("start underfall novice");
+        s.world_mut().bred.on = false;
+        s.stand_at(3.5, 24.05, 552.0);
+        s.run("step 2");
+        look_round(&mut s);
+        s.run(&format!("skill 75 seed {seed}"));
+        let t0 = s.world().frame;
+        let (mut falls, mut caught, mut why) = (0, 0, "time");
+        let mut high = 24.0f32;
+        while s.world().frame - t0 < 4 * 3600 {
+            let was = s.world().frame;
+            let r = s.run("climb course 15s");
+            if s.world().frame < was + 60 {
+                s.run("step 120");
+                if r.contains("unseen") || r.contains("cannot") {
+                    look_round(&mut s);
+                }
+            }
+            for f in s.fall_log.drain(..) {
+                falls += 1;
+                let c = f.from[1] - f.landed[1] <= 9.0 && f.landed[1] > 23.0;
+                caught += u32::from(c);
+                println!(
+                    "FALL {seed} from {:.1},{:.1},{:.1} landed {:.1},{:.1},{:.1} {}",
+                    f.from[0], f.from[1], f.from[2], f.landed[0], f.landed[1], f.landed[2],
+                    if c { "caught" } else { "lost" }
+                );
+            }
+            if r.contains("-- you wake at") {
+                why = "died";
+                break;
+            }
+            high = high.max(y_of(&s));
+            if y_of(&s) >= top {
+                why = "top";
+                break;
+            }
+
+        }
+        println!(
+            "RUN {seed} {why} high {high:.1} falls {falls} caught {caught} s {}",
+            (s.world().frame - t0) / 60
+        );
+    }
+}
