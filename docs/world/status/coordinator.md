@@ -1675,3 +1675,16 @@ Underfall round 13 goes now.
   for a red-green colour-blind eye; U8's swarm nearly vanishes on the lake.
 - My calls on Engine's shots: reach given back in water behind a knob
   (75% speed and fade stay). Owner may overrule.
+
+## 2026-12-23 07:50 UTC — Look's den mouths and first-class rock merged
+
+- Merged whole (fast-forward): `claude/world-picture` 003d8376. Sits on the
+  line (18701bcd); gate PASS at 7b77d91f (430 s, 3233 passed, TIMING OK),
+  status file since. Drawing and sound only.
+- Known: dens found at 8 m, not 12 m; the rock is a drum; flare's frame
+  time unmeasured, sound never listened to, three classes' flares unseen.
+- Underfall: the switchback line NOT taken (catches more falls, nobody
+  higher, fails underfall_line_falls). Next window: widen the 27 small
+  stones in today's layout. Pool: skill 50 apron-to-lookout 3/7 -> 6/7.
+- Correction: the blind Novice who "climbed to the top" was carried by the
+  tool's `climb course`; no middling hand has been shown to reach the top.
