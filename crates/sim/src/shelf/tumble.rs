@@ -66,6 +66,20 @@ pub const CLUSTER: i32 = 420;
 pub const ROCK_R: (i32, i32) = (40, 120);
 pub const ROCK_H: (i32, i32) = (35, 90);
 
+/// **Rocks set into the notches between two lumps**, where an Elementalist's
+/// own raised stone pinned her against both, and into one slot: middle, radius and height over
+/// the lid, centimetres. Found by `tests/shelf.rs`, which tries every corner.
+pub const PLUGS: [(i32, i32, i32, i32); 6] = [
+    (-12254, 56663, 150, 180),
+    (-7222, 57187, 150, 200),
+    (-9196, 57820, 150, 225),
+    (-7579, 57755, 150, 165),
+    (-8526, 58084, 150, 195),
+    // A slot no body fits and one could drop into, held every way (the
+    // flood's lone cell): too narrow for `fill_pits`, which asks for 30 cm.
+    (-11439, 57113, 150, 450),
+];
+
 /// The Underfall's walk on from the rim to the open ground passes the ridge's
 /// east end (`underfall::summit`, the last leg of its way to `OPEN`): no rock
 /// comes within this of that line, centimetres, past its own radius.
@@ -138,6 +152,7 @@ pub fn part() -> Part {
         }
         z += SCATTER;
     }
+    solids.extend(PLUGS.map(|(x, z, r, h)| lump(x, z, h, r, Material::Rock)));
     let pass = [
         crate::underfall::summit::WAY[3],
         crate::underfall::summit::OPEN,
