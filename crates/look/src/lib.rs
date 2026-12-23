@@ -36,6 +36,7 @@ pub mod skies;
 pub mod sky;
 pub mod stone;
 pub mod strokes;
+pub mod summit;
 pub mod swatch;
 pub mod tint;
 pub mod waders;

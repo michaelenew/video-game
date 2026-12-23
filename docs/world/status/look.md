@@ -2,7 +2,11 @@
 
 - **RESUMED 04:16Z (coordinator; the owner's word). Two workers at most. At 08:20Z finish what is in hand and hold. If a turn fails on a usage limit, stop.** Offers 1 and 2 are on the line (f889a3af, merged here). Order:
   - **OFFER 3, 2026-12-23 05:55Z: the climb's stones.** Gate PASS at f042284a on the line 88ab3d18 (3207 passed, 600 s, TIMING OK). Pictures: docs/world/look15/stones/.
-  - Running: summit (cost, last pictures); look15/palette (job 2: the school owns the one vivid colour, on magic parts and the markings by them, design.md R2; each kind its own quieter body colour, kept apart from its neighbours' and the floor; crests as tissue, not boards).
+  - Offer 3 merged (cd60308b).
+  - **OFFER 4, 2026-12-23 06:37Z: the top of the climb.** Gate PASS at b60eeafc on the line cd60308b (3215 passed, 925 s, TIMING OK). Pictures: docs/world/look15/summit/. What stands on the lid is its own mesh, drawn only when the camera is over the lid's underside. When it is on the line, tell Underfall `summit::PEAK` may go, and ask about `RISE`.
+  - Later head for the top: the Tumble and the peg (old tan smears), `course::lip_crystals` as crystal, the Shelf's stair slabs.
+  - Running: look15/palette (job 2, in the `bodies` worktree: the school owns the one vivid colour, on magic parts and the markings by them, design.md R2, and must read at 10 to 25 m; each kind its own quieter body colour, apart from its neighbours' and the floor; crests as tissue). look15/marks (in the `stones` worktree: A the den mouths, B the first-class rock and the burst when a class is taken). Then the swim attack pose.
+  - The branch is worked from the `summit` worktree (look15/summit) and pushed to claude/world-picture; the main checkout's own copy of the branch is behind it.
   1. The two parked jobs, offered apart: the stones (tops judged right 04:20Z; cost and other places being measured) and the top (blades out; cost, last pictures, the edge by the class rock).
   2. The creature skins' palette: colour by each kind's school of magic, neighbours told apart at a glance, crests not pale boards.
   3. Den mouths lost in the grass at 3 m; the spiral's builder reading as the maker.
