@@ -170,9 +170,10 @@ def main():
     for name in sorted(took, key=lambda n: -took[n])[:slowest]:
         print("  %6.1f s  %s" % (took[name], name))
     if crowd_too:
-        # Why one run takes longer than another: the tests' own work hardly
-        # changes, so a long one is work beside them (the gate's lint and
-        # browser check, after a merge) or the host giving the cores away.
+        # Why one run takes longer than another. More processor-seconds for
+        # the same tests is slower cores (1325 and 1657 for one build, ten
+        # minutes apart, nothing else running: docs/world/budgets/build.md);
+        # the second figure is work beside them, lint and the browser check.
         print("test-all: in those %.0f s on %d cores the tests used %.0f processor-seconds, "
               "everything else here %.0f, and the host kept back %.0f"
               % (crowd, os.cpu_count() or 0, used, max(0.0, busy - busy0 - used), taken - taken0))

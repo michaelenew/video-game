@@ -15,7 +15,7 @@ Elementalist, a Dual mage), with shots drawn.
 | --- | --- | --- |
 | Shots thrown before it arrived | 0 (looked round) | 1 (missed as it pounced) |
 | Health lost in the water | 460 of 1000 | 960 of 1000 |
-| Health taken from it (of 6999) | 198 | DMG |
+| Health taken from it (of 6999) | 198 | 304 |
 | What they did | swam to shore, left it | swam to shore at 40 health, left it |
 
 **Do late, weaker shots read?** Still not answered, and neither tester
@@ -24,7 +24,7 @@ four to five seconds, and then stayed 0.4 to 2.5 m away.
 
 **Is it fair?** Neither tester found it so. It swims at three quarters of its pace
 and a fighter at 55%, so nobody afloat opens the distance except with a dodge.
-Each blow was 100 to 130 against their 10 to 52 (one Cataclysm did 176). Both
+Each blow was 100 to 130 against their 10 to 52 each (one Cataclysm did 176). Both
 could leave: it gave up and limped to its den after they reached the shore. The Dual mage lost much
 of hers to her own imbalance, and did not know which hand was which.
 
