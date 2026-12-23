@@ -19,16 +19,27 @@ the outcrop leads the eye and the feet there. From one of the two arrivals its e
 cannot stand higher: the top of the north way up the hill would lose its sight into the hole in the roof
 (`tests/fall_way.rs`). A pillar and crystals were tried before as a mark and taken out.
 
+**The way up shows it.** The brow hides the standing rock from below, so four low slabs
+(`perch::BREAK`) break through the turf on the near side of it, beside the walk and south of it,
+from where the last tread arrives to the brow: no two alike in size, turn or spacing, their bare
+downhill faces toward somebody arriving. Held by `bare_rock_shows_from_the_last_tread`. They are
+walked past; nothing on the way needs a hop.
+
 ## Pictures (Novice's camera, `game --underfall --novice`, `DEMO=0 SHOT_IDLE`, 1280x760, lavapipe)
 
 | Picture | `SHOT_AT` (x,z,y), `SHOT_YAW`, `SHOT_PITCH`, `SHOT_FACE` | What is still wrong |
 | --- | --- | --- |
+| `t_from_the_last_tread.jpg` | -162,398.7,79.5 / -0.3 / 0.15 / -17 | The nearest slab fills the lower right and reads as a boulder with flat sides. A dark clump that was there before stands in front of the far rock. |
+| `d_arriving_from_the_treads.jpg` | -158,397,81.9 / -0.2 / 0.0 / -11 | The rock goes on over the brow. The far pieces are small and dim. |
+| `c_arriving.jpg` | -158,397,81.9 / -0.73 / -0.05 / -42 | The best of them. The slabs' sides are steep and smooth. |
+| `g_arriving_looking_right.jpg` | -158,397,81.9 / 0.15 / -0.05 / 9 | The near pieces at the foot of the frame look like blocks. |
+| `f_from_the_middle.jpg` | -153,397,83.8 / 0.21 / -0.15 / 12 | The three slabs to the standing rock are smooth and near one colour, so they read as one long shape. |
 | `e_from_the_rock.jpg` | -146.9,398.3,83.9 / 0.5 / -0.15 / 29 | The rock underfoot is a smooth slab, much like the turf beside it in this light. |
-| `c_arriving.jpg` | -158,397,81.9 / -0.73 / -0.05 / -42 | The rock is at the right of the frame, dim against the far wall. |
-| `d_arriving_from_the_treads.jpg` | -158,397,81.9 / -0.2 / 0.0 / -11 | Almost no hint: a sliver of rock on the brow that is easy to miss. |
-| `f_from_the_middle.jpg` | -153,397,83.8 / 0.21 / -0.15 / 12 | The three slabs are smooth and near one colour, so they read as one long shape. |
-| `t_from_the_last_tread.jpg` | -162,398.7,79.5 / -0.3 / 0.15 / -17 | **No hint**: the brow hides the rock from down here. |
 | `h_from_the_shore.jpg` | -40,330,1.5 / 2.65 / 0.55 / 152 | At most a small knob over the treads; it says little. |
+
+`e_` and `h_` were taken before the slabs on the way up and not again. From the third tread from the
+top (-161.3,405,76.6 / -0.55 / 0.2 / -32) the higher treads and the brow are in the way and the rock
+says nothing; no picture of it is kept.
 
 ## For Look (`crates/game`, none fixed here)
 

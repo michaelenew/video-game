@@ -4,8 +4,9 @@
 //! summit, the whole fall, the climb up it and the lake in one sight.
 //!
 //! All there is here is the place to stand for it, [`STAND_AT`], a flat rock
-//! proud of the north-east brow, and the bare [`OUTCROP`] that leads the eye
-//! and the feet to it from the summit's middle. The land is the hill's
+//! proud of the north-east brow, the bare [`OUTCROP`] that leads the eye and
+//! the feet to it from the summit's middle, and the [`BREAK`] that does the
+//! same for the eye from where the last tread arrives, below the brow. The land is the hill's
 //! (`layout::hill`); the rock is turned (`Shape::Turned`), no box, and sunk
 //! into it. Level data only; no item, message or creature. Joined into the
 //! plan by `super::plan`.
@@ -53,6 +54,49 @@ pub const OUTCROP: [Slab; 2] = [
     },
 ];
 
+/// **The broken ground** on the way up: low bare rock coming through the turf
+/// beside the walk from where the last tread arrives to the brow, so the first
+/// sight of the summit shows rock going on over it. Walked past, to the south
+/// side of the walk's line; no two alike.
+pub const BREAK: [Slab; 4] = [
+    Slab {
+        x: -15895,
+        z: 39950,
+        foot: 7820,
+        top: 8040,
+        half: 135,
+        wide: 50,
+        yaw: 130,
+    },
+    Slab {
+        x: -15790,
+        z: 40025,
+        foot: 7940,
+        top: 8088,
+        half: 60,
+        wide: 42,
+        yaw: 35,
+    },
+    Slab {
+        x: -15625,
+        z: 39885,
+        foot: 8120,
+        top: 8292,
+        half: 125,
+        wide: 45,
+        yaw: 85,
+    },
+    Slab {
+        x: -15400,
+        z: 39955,
+        foot: 8200,
+        top: 8372,
+        half: 150,
+        wide: 55,
+        yaw: 120,
+    },
+];
+
 /// **The walk to it**, `(x, z)` in centimetres: from the summit's middle, along
 /// the outcrop, on to the rock.
 pub const WAY: [(i32, i32); 4] = [
@@ -64,7 +108,12 @@ pub const WAY: [(i32, i32); 4] = [
 
 /// Every solid of the find, in map centimetres.
 pub fn solids() -> Vec<Solid> {
-    OUTCROP.iter().chain([&STAND_AT]).map(slab_solid).collect()
+    BREAK
+        .iter()
+        .chain(&OUTCROP)
+        .chain([&STAND_AT])
+        .map(slab_solid)
+        .collect()
 }
 
 /// **Put it on the plan**: one call from `super::plan`.
