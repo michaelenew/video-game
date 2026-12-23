@@ -51,7 +51,12 @@ fn a_goto_that_ends_stuck_says_what_shuts_it_from_there() {
         .lines()
         .find(|l| l.starts_with("woke: stuck"))
         .unwrap_or_else(|| panic!("not stuck: {}", r.lines().last().unwrap_or("")));
-    assert!(why.contains("no nearer the goal"), "{why}");
+    // Every edge is a hold since 2026-12-23, and the climb takes it up to the
+    // wreck's terrace, where it ends on having no landing left to try.
+    assert!(
+        why.contains("no nearer the goal") || why.contains("no way on from here"),
+        "{why}"
+    );
     // **Round 11**: the walker now climbs the terraces' stairs (`goto` counts
     // the climb to a goal above it, `path::PER_CLIMB`) and ends this walk on
     // the first terrace, from where the grid sees the way on: the stuck line
