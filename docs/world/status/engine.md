@@ -178,3 +178,7 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - `Terrain::ledge_near`: room for the hanging body is not asked (feel log; `tests/every_edge.rs`). Gate PASS in 820 s (3356 passed, 0 failed, 48 ignored; TIMING OK) on line ff66fe04.
 - For Look: held out from flared rock, the drawn arms stop short of the rim.
 - For the Shelf: `peak::PEAK`'s third course is 1.2 m taller.
+
+## 2026-12-23, 23:19Z: HOLDING
+- Offered: every edge is a hold, the owner's seven failed grabs as a test, a swing's splash. Gate PASS in 821 s at 4b11add3 (3366 passed, 0 failed, 49 ignored; TIMING OK) on line f6c13543.
+- Next, in the coordinator's order: climbing out of the water as a motion (Look's four asks); a short bred creature that no swing stoops for (unchecked); the cost of the climb's light catch and rising slabs (cost only, the owner has not said yes); a start inside the Brackenmaw's leash (Creature names the place); creatures' blows splashing.
