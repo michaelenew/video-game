@@ -38,8 +38,10 @@ mod tests {
             MUD,
         ];
         assert!(all.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
-        assert!(BLOOD_FRESH[0] > BLOOD_RECENT[0] && BLOOD_RECENT[0] > BLOOD_OLD[0]);
+        const {
+            assert!(BLOOD_FRESH[0] > BLOOD_RECENT[0] && BLOOD_RECENT[0] > BLOOD_OLD[0]);
+        }
         // A furrow reads by its value: banks light, bottom dark.
-        assert!(SPOIL[0] > TROUGH[0] * 3.0);
+        const { assert!(SPOIL[0] > TROUGH[0] * 3.0) }
     }
 }

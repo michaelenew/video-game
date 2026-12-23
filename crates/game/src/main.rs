@@ -94,9 +94,9 @@ mod still;
 mod stream;
 mod swing;
 mod tended;
+mod thread;
 #[allow(dead_code)]
 mod touch;
-mod thread;
 mod town;
 mod trophies;
 mod tutorial;
