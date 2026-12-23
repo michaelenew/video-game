@@ -148,7 +148,13 @@ pub(super) fn opening(x: f32, z: f32) -> (f32, f32) {
 impl Kit {
     /// One triangle, flat, wound to face `out`, lit as if it faced `normal`,
     /// a colour and a gain at each corner.
-    pub(super) fn glow_tri(&mut self, pts: [Vec3; 3], out: Vec3, normal: Vec3, c: [([f32; 3], f32); 3]) {
+    pub(super) fn glow_tri(
+        &mut self,
+        pts: [Vec3; 3],
+        out: Vec3,
+        normal: Vec3,
+        c: [([f32; 3], f32); 3],
+    ) {
         let raw = (pts[1] - pts[0]).cross(pts[2] - pts[0]);
         if raw.length_squared() < 1e-9 {
             return;
@@ -242,7 +248,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
             // back to that hole's wall.
             let q = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)].map(|(x, z)| {
                 let [x, z] = super::fallwall::held(x, z);
-                (x, z)
+                (x.clamp(min.x, max.x), z.clamp(min.z, max.z))
             });
             let u = q.map(|(x, z)| hgt(x, z));
             let pts = [0, 1, 2, 3].map(|k| local(q[k].0, floor + u[k], q[k].1));
@@ -290,7 +296,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     ]
     .map(|(x, z)| {
         let [x, z] = super::fallwall::held(x, z);
-        local(x, y, z)
+        local(x.clamp(min.x, max.x), y, z.clamp(min.z, max.z))
     });
     kit.glow_tri(
         [k[0], k[1], k[2]],

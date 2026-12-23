@@ -83,8 +83,8 @@ pub fn nearest(x: f32, z: f32) -> (P2, f32) {
     for i in 0..c.len() {
         let (a, b) = (c[i], c[(i + 1) % c.len()]);
         let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-        let t = (((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz).max(1e-6))
-            .clamp(0.0, 1.0);
+        let t =
+            (((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz).max(1e-6)).clamp(0.0, 1.0);
         let q = [a[0] + dx * t, a[1] + dz * t];
         let d = (x - q[0]).hypot(z - q[1]);
         if d < best.1 {
@@ -115,11 +115,15 @@ fn rock(p: &Palette, y: f32, tone: f32, stain: f32) -> ([f32; 3], f32) {
     let day = smooth((TOP - WALL_FROM - y) / 7.0);
     let gain = look::cave::THROAT_GAIN_FALL * share.powf(look::cave::THROAT_LIP) * day;
     // Toward the foot, the glow the underside round the hole has.
-    let foot = smooth(1.0 - (y - UNDER) / 12.0) * (look::cave::THROAT_UNDER_GAIN - 1.0);
+    let foot = smooth(1.0 - (y - UNDER) / 12.0) * (look::cave::THROAT_UNDER_GAIN - 1.0) * 0.45;
     // The pale of the lip's rock is for the shade below: the sun has the top.
     let bone = 0.6 * share * smooth((TOP - WALL_FROM - y) / 14.0);
     (
-        look::tint::mix(look::cave::rock(tone, stain, 0.0), p.lip_rock(), bone.max(0.15)),
+        look::tint::mix(
+            look::cave::rock(tone, stain, 0.0),
+            p.lip_rock(),
+            bone.max(0.15),
+        ),
         1.0 + gain.max(foot),
     )
 }
@@ -173,7 +177,9 @@ pub(super) fn lip(kit: &mut Kit, p: &Palette, a: P2, b: P2, n: P2, o: Vec3) -> b
         let mut foot = at(1.0, LIP_DEEP);
         foot.x -= n[0] * 0.15;
         foot.z -= n[1] * 0.15;
-        [at(0.0, 0.0), at(0.3 + 0.3 * wob, 0.5 + 1.1 * wob), foot]
+        // The middle row under the top metre and a half: nearer the ground
+        // than that, nothing stands out over air.
+        [at(0.0, 0.0), at(0.4 + 0.3 * wob, 1.6 + 0.9 * wob), foot]
     };
     let (ca, cb) = (column(a), column(b));
     let out = Vec3::new(n[0], 0.3, n[1]);
@@ -213,11 +219,11 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
             let mut ys = [y; BEDS.len() + 1];
             for (j, deep) in BEDS.iter().enumerate() {
                 y -= deep;
-                ys[j + 1] = y + 3.2 * (vnoise(SEED, c[i][0] / 13.0, c[i][1] / 13.0 + j as f32, 4) - 0.5);
+                ys[j + 1] =
+                    y + 3.2 * (vnoise(SEED, c[i][0] / 13.0, c[i][1] / 13.0 + j as f32, 4) - 0.5);
             }
             // The broken foot, under the roof's underside.
-            ys[BEDS.len()] =
-                UNDER - 0.3 - 1.4 * vnoise(SEED, c[i][0] / 6.0, c[i][1] / 6.0, 5);
+            ys[BEDS.len()] = UNDER - 0.3 - 1.4 * vnoise(SEED, c[i][0] / 6.0, c[i][1] / 6.0, 5);
             ys
         })
         .collect();
@@ -279,7 +285,8 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
             );
             // The bed's face, leaning a little: its foot less cut than its
             // head, or more.
-            let lean = |i: usize| 0.9 * (vnoise(SEED, c[i][0] / 4.0, c[i][1] / 4.0 + j as f32, 9) - 0.5);
+            let lean =
+                |i: usize| 0.9 * (vnoise(SEED, c[i][0] / 4.0, c[i][1] / 4.0 + j as f32, 9) - 0.5);
             let (fa, fb) = ((da + lean(i)).max(0.0), (db + lean(k)).max(0.0));
             let q = [
                 at(i, da, ya[j]),
@@ -306,7 +313,8 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
         // one ceiling up to the hole's edge.
         let under = |v: Vec3| {
             let (x, z) = (v.x + o.x, v.z + o.z);
-            let (k, _) = super::cavern::opening(x, z);
+            // Dimmed: the slabs beside it take theirs from corners in the rock.
+            let k = super::cavern::opening(x, z).0 * 0.45;
             let (tone, stain) = mottle(x, z, x);
             (
                 look::tint::mix(
@@ -381,6 +389,9 @@ mod tests {
             bare = bare.max(d);
         }
         println!("solid over the wall {over} m, short of it {under} m, curve to solid {bare} m");
-        assert!(over < 2.0 && under < 2.0 && bare < 2.0, "{over} {under} {bare}");
+        assert!(
+            over < 2.0 && under < 2.0 && bare < 2.0,
+            "{over} {under} {bare}"
+        );
     }
 }
