@@ -26,6 +26,9 @@
 //   nothing. **`SHRINK`** keeps the older way (the blades sink into the
 //   ground over the band) for a more magical place; it is off.
 //
+// - **Pressed down** where the wounded hunter went (`crate::thread`): within
+//   a mark's radius a blade is bent out from the middle and laid low.
+//
 // The numbers are `look::cover`'s; `crate::cover`'s tests hold that these
 // constants are the same.
 
@@ -39,6 +42,13 @@
     view_transformations::position_world_to_clip,
     mesh_view_bindings::view,
 }
+
+struct Press {
+    bounds: vec4<f32>,
+    count: vec4<u32>,
+    at: array<vec4<f32>, 32>,
+}
+@group(2) @binding(9) var<uniform> press: Press;
 
 // **How a band hands over.** false: by a hashed distance a plant, whole (the
 // Underfall's rule). true: by sinking into the ground, as `look::cover::SHRINK`
@@ -175,6 +185,25 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     world.x = world.x + WIND_DIR.x * bend;
     world.z = world.z + WIND_DIR.y * bend;
     // Out of the ground and back into it: the blade's height, shrunk.
+    // Laid over where it was walked through.
+    if (press.count.x > 0u && all(world.xz >= press.bounds.xy) && all(world.xz <= press.bounds.zw)) {
+        var hard = 0.0;
+        var out_of = vec2<f32>(0.0, 0.0);
+        for (var i = 0u; i < press.count.x; i = i + 1u) {
+            let p = press.at[i];
+            let off = world.xz - p.xy;
+            let far = length(off) / max(p.z, 0.001);
+            let here = p.w * (1.0 - smoothstep(0.6, 1.0, far));
+            if (here > hard) {
+                hard = here;
+                out_of = off / max(length(off), 0.001);
+            }
+        }
+        let lay = w * h * hard;
+        world.x = world.x + out_of.x * lay * 0.7;
+        world.z = world.z + out_of.y * lay * 0.7;
+        world.y = world.y - lay * 0.88;
+    }
 #endif
     // A blade grown to nothing is sunk a hand under the ground, where the
     // ground's own depth hides it: a vertex sent off-screen instead would

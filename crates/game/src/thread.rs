@@ -5,74 +5,39 @@
 //!
 //! [`MARKS`] entities and a mesh each, made once. Marks are read off the
 //! snapshot every frame, so a rewind or a restart puts the trail right by
-//! itself. A mesh is written again only when its mark is new (which asks the
-//! terrain) or has aged a step (which does not); a mark that has not changed
-//! costs a comparison. Vertices are about the mark's own place and the entity
-//! is moved by the map's origin, so a change of frame as the fighter crosses
-//! into another place moves nothing on the land.
+//! itself. A mesh is written in place only when its mark is new (which asks
+//! the terrain) or has aged a step (which does not), at most
+//! `view::thread::BUILDS_A_FRAME` a frame; a mark that has not changed costs
+//! a comparison. Vertices are about the mark's own place and the entity is
+//! moved by the map's origin, so a change of frame as the fighter crosses
+//! into another place moves nothing on the land. The grass over each mark is
+//! pressed down by the cover's own vertex stage (`paint::Press`).
+//!
+//! **What the engine does beneath**: a mesh written is cloned to the render
+//! world and uploaded again, and a changed press re-prepares the cover's
+//! material. Bevy allocates for both; this file does not.
 
 use bevy::pbr::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::render::primitives::Aabb;
 use bevy::render::render_asset::RenderAssetUsages;
-use sim::Fx;
-use sim::arena::Material;
+use sim::arena::{ArenaId, Material};
 use sim::underfall::trail::{Kind, MARKS, Mark};
-use view::thread::{Age, BLADES, BLOTS, Blot, RIM, Tone};
+use view::thread::{Age, BLADES, BLOTS, FLAT, Ground, Pool, RIM, Tone, VERTS};
 
-use crate::paint::Paint;
-
-/// The blots' corners, then three to a blade of grass.
-const FLAT: usize = BLOTS * (RIM + 1);
-const VERTS: usize = FLAT + BLADES * 3;
-/// Corners a side of the patch of land sampled under a mark, a metre apart:
-/// the near land's own vertices, so the mark lies on what is drawn.
-const GRID: usize = 6;
-
-/// The drawn land under one mark, in map metres.
-struct Ground {
-    x0: f32,
-    z0: f32,
-    h: [[f32; GRID]; GRID],
-    /// Water standing over its place: blood floats on it, a furrow is lost.
-    water: Option<f32>,
-    /// Grass stands on it, and would hide what lies flat.
-    grassy: bool,
-}
-
-impl Ground {
-    /// Height at a map point, over the two triangles of its cell as
-    /// `land::grid_mesh` cuts them, and the way the ground faces there.
-    fn at(&self, x: f32, z: f32) -> (f32, Vec3) {
-        let cell = |v: f32| (v.floor().max(0.0) as usize).min(GRID - 2);
-        let (i, j) = (cell(x - self.x0), cell(z - self.z0));
-        let (u, v) = (x - self.x0 - i as f32, z - self.z0 - j as f32);
-        let h = |a: usize, b: usize| self.h[j + b][i + a];
-        let (y, dx, dz) = if u + v <= 1.0 {
-            let (dx, dz) = (h(1, 0) - h(0, 0), h(0, 1) - h(0, 0));
-            (h(0, 0) + u * dx + v * dz, dx, dz)
-        } else {
-            let (dx, dz) = (h(1, 1) - h(0, 1), h(1, 1) - h(1, 0));
-            (h(1, 1) - (1.0 - u) * dx - (1.0 - v) * dz, dx, dz)
-        };
-        match self.water {
-            Some(w) if w > y => (w, Vec3::Y),
-            _ => (y, Vec3::new(-dx, 1.0, -dz).normalize()),
-        }
-    }
-}
+use crate::paint::{PRESSED, Paint, Press, Sway};
 
 struct Slot {
     entity: Entity,
     mesh: Handle<Mesh>,
-    /// The mark drawn in it, how old it was drawn, and the height (map
-    /// metres) its mesh is about.
-    shown: Option<(Mark, Age, f32)>,
 }
 
 #[derive(Resource)]
-struct Slots(Vec<Slot>);
+struct Slots {
+    slots: Vec<Slot>,
+    pool: Pool,
+}
 
 /// Marks laid for a picture (`SHOT_TRAIL`), drawn in place of the world's.
 #[derive(Resource, Default)]
@@ -179,108 +144,17 @@ fn spawn(
                     Piece,
                 ))
                 .id();
-            Slot {
-                entity,
-                mesh,
-                shown: None,
-            }
+            Slot { entity, mesh }
         })
         .collect();
-    commands.insert_resource(Slots(slots));
-}
-
-/// The land under a mark, asked of the world's terrain once.
-fn ground(world: &sim::World, m: &Mark) -> Ground {
-    let o = world.map_origin();
-    let terrain = world.terrain();
-    let [x, z] = view::thread::place(m);
-    let (x0, z0) = (x.floor() - 2.0, z.floor() - 2.0);
-    let here = |v: f32, o: Fx| Fx::from_raw((v * 65536.0) as i32).sub(o);
-    let up = o.y.to_f32_for_render();
-    let h = std::array::from_fn(|j| {
-        std::array::from_fn(|i| {
-            let (x, z) = (here(x0 + i as f32, o.x), here(z0 + j as f32, o.z));
-            terrain.relief_at(x, z).to_f32_for_render() + up
-        })
+    commands.insert_resource(Slots {
+        slots,
+        pool: Pool::default(),
     });
-    let water = terrain
-        .water_surface_at(here(x, o.x), here(z, o.z))
-        .map(|s| s.to_f32_for_render() + up);
-    let mut ground = Ground {
-        x0,
-        z0,
-        h,
-        water: None,
-        grassy: false,
-    };
-    // What the cover grows on, as `cover::far_ground` has it.
-    let atlas = sim::atlas::of(sim::arena::ArenaId::UNDERFALL);
-    let (_, up_at) = ground.at(x, z);
-    let slope = up_at.x.hypot(up_at.z) / up_at.y.max(0.1);
-    let steepest = sim::tuning::terrain_steepest().to_f32_for_render();
-    let (made_of, ..) = crate::land::ground_at(atlas, x, z, slope, steepest);
-    ground.grassy = z >= 20.0
-        && ground.water.is_none()
-        && matches!(made_of, Material::Grass | Material::Ground | Material::Peat);
-    let floor = ground.at(x, z).0;
-    ground.water = water.filter(|w| *w > floor + 0.02);
-    ground
 }
 
-/// Write a mark's blots into its mesh, about `(its place, base)`.
-fn shape(mesh: &mut Mesh, m: &Mark, g: &Ground, base: f32) {
-    let [x, z] = view::thread::place(m);
-    let blots = view::thread::blots(m);
-    // In water a furrow is lost but for the streak it stirs.
-    let lost = g.water.is_some() && m.kind == Kind::Drag;
-    let blades = view::thread::blades(m);
-    let corner = |b: &Blot, k: usize| -> (Vec3, Vec3) {
-        // Corner `RIM` is the middle.
-        let (p, lift, lean) = if k == RIM {
-            (b.at, b.lift + b.heap, 0.0)
-        } else {
-            (b.rim(k), b.lift, b.lean)
-        };
-        let (y, up) = g.at(x + p[0], z + p[1]);
-        let out = Vec3::new(p[0] - b.at[0], 0.0, p[1] - b.at[1]).normalize_or_zero();
-        let at = Vec3::new(p[0], y + lift - base, p[1]);
-        let at = if lost && !matches!(b.tone, Tone::Trough | Tone::Blood) {
-            Vec3::ZERO
-        } else {
-            at
-        };
-        (at, (up + out * lean).normalize())
-    };
-    for attribute in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
-        let normal = attribute.id == Mesh::ATTRIBUTE_NORMAL.id;
-        let Some(VertexAttributeValues::Float32x3(v)) = mesh.attribute_mut(attribute) else {
-            continue;
-        };
-        for (i, v) in v.iter_mut().enumerate() {
-            let (at, n) = if i < FLAT {
-                let (b, k) = (i / (RIM + 1), i % (RIM + 1));
-                corner(&blots[b], if k == 0 { RIM } else { k - 1 })
-            } else {
-                // A blade: two corners of its root across it, and its point.
-                let (b, k) = (&blades[(i - FLAT) / 3], (i - FLAT) % 3);
-                let across = Vec2::new(-b.tip[1], b.tip[0]).normalize_or(Vec2::X) * b.half;
-                let p = match k {
-                    0 => Vec2::from(b.foot) - across,
-                    1 => Vec2::from(b.foot) + across,
-                    _ => Vec2::from(b.foot) + Vec2::from(b.tip),
-                };
-                let (y, up) = g.at(x + p.x, z + p.y);
-                let high = if k == 2 { b.height } else { 0.0 };
-                let at = Vec3::new(p.x, y + high - base, p.y);
-                (if g.grassy { at } else { Vec3::ZERO }, up)
-            };
-            *v = if normal { n } else { at }.to_array();
-        }
-    }
-}
-
-/// The colour of a tone at an age, sRGB; nothing for what has gone.
-fn colour(tone: Tone, age: Age) -> [f32; 3] {
+/// The colour of a tone at an age, linear.
+fn colour(tone: Tone, age: Age) -> [f32; 4] {
     use look::thread as c;
     let blood = match age {
         Age::Fresh => c::BLOOD_FRESH,
@@ -290,11 +164,15 @@ fn colour(tone: Tone, age: Age) -> [f32; 3] {
     let rgb = match tone {
         Tone::Blood => blood,
         Tone::Soak => c::SOAK,
+        Tone::Rim => c::RIM,
         Tone::Glint if age == Age::Fresh => c::GLINT,
         Tone::Glint => blood,
         Tone::Spoil => c::SPOIL,
         Tone::Trough => c::TROUGH,
         Tone::Straw => c::STRAW,
+        Tone::Green => c::GREEN,
+        Tone::Wisp => c::WISP,
+        Tone::Mat => c::MAT,
     };
     // Going back into the ground.
     let gone = match age {
@@ -302,25 +180,61 @@ fn colour(tone: Tone, age: Age) -> [f32; 3] {
         Age::Old => 0.2,
         Age::Faint => 0.7,
     };
-    std::array::from_fn(|i| rgb[i] + (c::MUD[i] - rgb[i]) * gone)
+    let c = look::tint::linear(std::array::from_fn(|i| {
+        rgb[i] + (c::MUD[i] - rgb[i]) * gone
+    }));
+    [c[0], c[1], c[2], 1.0]
 }
 
-fn tint(mesh: &mut Mesh, m: &Mark, age: Age) {
-    let blots = view::thread::blots(m);
-    let blades = view::thread::blades(m);
-    let Some(VertexAttributeValues::Float32x4(v)) = mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
-    else {
-        return;
+/// The land under a mark.
+fn ground(world: &sim::World, m: &Mark) -> Ground {
+    let [x, z] = view::thread::place(m);
+    Ground::under(world, m, |slope| {
+        if world.arena != ArenaId::UNDERFALL || z < 20.0 {
+            return false;
+        }
+        // What the cover grows on, as `cover::far_ground` has it.
+        let atlas = sim::atlas::of(ArenaId::UNDERFALL);
+        let steepest = sim::tuning::terrain_steepest().to_f32_for_render();
+        let (made_of, ..) = crate::land::ground_at(atlas, x, z, slope, steepest);
+        matches!(made_of, Material::Grass | Material::Ground | Material::Peat)
+    })
+}
+
+/// Write one step into its mesh, and say where it is about and whether on
+/// water.
+fn apply(
+    mesh: &mut Mesh,
+    world: &sim::World,
+    pool: &Pool,
+    step: view::thread::Step,
+) -> (f32, bool) {
+    let Some(held) = pool.held(step.slot) else {
+        return (0.0, false);
     };
-    for (i, v) in v.iter_mut().enumerate() {
-        let tone = if i < FLAT {
-            blots[i / (RIM + 1)].tone
-        } else {
-            blades[(i - FLAT) / 3].tone
-        };
-        let c = look::tint::linear(colour(tone, age));
-        *v = [c[0], c[1], c[2], 1.0];
+    let (mut base, mut wet) = (held.base, held.wet);
+    if step.shape {
+        let g = ground(world, &step.mark);
+        let [x, z] = view::thread::place(&step.mark);
+        base = g.at(x, z).0;
+        wet = g.water.is_some();
+        // Positions and normals are written into the mesh's own buffers.
+        let mut at = [[0.0f32; 3]; VERTS];
+        let mut normal = [[0.0f32; 3]; VERTS];
+        view::thread::write(&step.mark, &g, base, &mut at, &mut normal);
+        for (attribute, from) in [
+            (Mesh::ATTRIBUTE_POSITION, &at),
+            (Mesh::ATTRIBUTE_NORMAL, &normal),
+        ] {
+            if let Some(VertexAttributeValues::Float32x3(v)) = mesh.attribute_mut(attribute) {
+                v.copy_from_slice(from);
+            }
+        }
     }
+    if let Some(VertexAttributeValues::Float32x4(v)) = mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR) {
+        view::thread::dye(&step.mark, wet, step.age, v, colour);
+    }
+    (base, wet)
 }
 
 fn draw(
@@ -328,6 +242,7 @@ fn draw(
     staged: Res<Staged>,
     mut slots: ResMut<Slots>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut paints: ResMut<Assets<Paint>>,
     mut pieces: Query<(&mut Transform, &mut Visibility), With<Piece>>,
     // Whether any piece was left shown by the last frame.
     mut shown: Local<bool>,
@@ -341,67 +256,33 @@ fn draw(
         *into = Some(mark);
         n += 1;
     }
+    let o = sim.cur.map_origin();
+    let origin = [
+        o.x.to_f32_for_render(),
+        o.y.to_f32_for_render(),
+        o.z.to_f32_for_render(),
+    ];
+    press(&mut paints, &marks, n, origin);
     if n == 0 && !*shown {
         return;
     }
     *shown = n > 0;
-    // Which slot holds which mark already, and free those that hold none.
-    let mut of: [Option<usize>; MARKS] = [None; MARKS];
-    let mut taken = [false; MARKS];
-    for (i, mark) in marks.iter().take(n).enumerate() {
-        of[i] = (0..MARKS)
-            .find(|&s| !taken[s] && slots.0[s].shown.is_some_and(|(m, ..)| Some(m) == *mark));
-        if let Some(s) = of[i] {
-            taken[s] = true;
-        }
-    }
-    for (i, mark) in marks.iter().take(n).enumerate() {
-        let Some(mark) = *mark else { continue };
-        let age = view::thread::age(i, n);
-        let (s, known) = match of[i] {
-            Some(s) => (s, true),
-            None => {
-                let Some(s) = (0..MARKS).find(|&s| !taken[s]) else {
-                    continue;
-                };
-                taken[s] = true;
-                (s, false)
-            }
-        };
-        let slot = &mut slots.0[s];
-        let was = slot.shown.filter(|_| known);
-        if was.is_some_and(|(_, a, _)| a == age) {
-            continue;
-        }
-        let Some(mesh) = meshes.get_mut(&slot.mesh) else {
+    let Slots { slots, pool } = &mut *slots;
+    for step in pool.step(&marks, n).into_iter().flatten() {
+        let Some(mesh) = meshes.get_mut(&slots[step.slot].mesh) else {
             continue;
         };
-        let base = match was {
-            Some((.., base)) => base,
-            None => {
-                let g = ground(&sim.cur, &mark);
-                let [x, z] = view::thread::place(&mark);
-                let base = g.at(x, z).0;
-                shape(mesh, &mark, &g, base);
-                base
-            }
-        };
-        tint(mesh, &mark, age);
-        slot.shown = Some((mark, age, base));
+        let (base, wet) = apply(mesh, &sim.cur, pool, step);
+        pool.done(step, base, wet);
     }
-    let o = sim.cur.map_origin();
-    for (s, slot) in slots.0.iter().enumerate() {
+    for (s, slot) in slots.iter().enumerate() {
         let Ok((mut tf, mut seen)) = pieces.get_mut(slot.entity) else {
             continue;
         };
-        match slot.shown.filter(|_| taken[s]) {
-            Some((mark, _, base)) => {
-                let [x, z] = view::thread::place(&mark);
-                let want = Transform::from_xyz(
-                    x - o.x.to_f32_for_render(),
-                    base - o.y.to_f32_for_render(),
-                    z - o.z.to_f32_for_render(),
-                );
+        match pool.held(s).filter(|h| h.age.is_some()) {
+            Some(held) => {
+                let at = view::thread::drawn(&held.mark, held.base, origin);
+                let want = Transform::from_translation(Vec3::from(at));
                 if *tf != want {
                     *tf = want;
                 }
@@ -410,6 +291,42 @@ fn draw(
             None => {
                 seen.set_if_neq(Visibility::Hidden);
             }
+        }
+    }
+}
+
+/// **Press the grass down** over the marks: told to the near cover's paint,
+/// in the place's own metres, and only when it differs.
+fn press(paints: &mut Assets<Paint>, marks: &[Option<Mark>; MARKS], n: usize, origin: [f32; 3]) {
+    let mut want = Press::NONE;
+    let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for (i, mark) in marks.iter().take(n.min(PRESSED)).enumerate() {
+        let Some(mark) = mark else { continue };
+        let [x, z, r, hard] = view::thread::press(mark, view::thread::age(i, n));
+        let (x, z) = (x - origin[0], z - origin[2]);
+        want.at[i] = Vec4::new(x, z, r, hard);
+        bounds = [
+            bounds[0].min(x - r),
+            bounds[1].min(z - r),
+            bounds[2].max(x + r),
+            bounds[3].max(z + r),
+        ];
+        want.count.x = i as u32 + 1;
+    }
+    if want.count.x > 0 {
+        want.bounds = Vec4::from_array(bounds);
+    }
+    // More cover paints than this there are not.
+    let mut stale: [Option<AssetId<Paint>>; 4] = [None; 4];
+    let near = paints
+        .iter()
+        .filter(|(_, p)| p.sway == Sway::Near && p.press != want);
+    for (into, (id, _)) in stale.iter_mut().zip(near) {
+        *into = Some(id);
+    }
+    for id in stale.into_iter().flatten() {
+        if let Some(p) = paints.get_mut(id) {
+            p.press = want;
         }
     }
 }
