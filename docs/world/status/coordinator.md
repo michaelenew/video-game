@@ -1561,3 +1561,20 @@ Underfall round 13 goes now.
 - A first try clashed with Rig's play changes and my disk filled (45 GB of
   old build output in mergecheck; cleaned with clean-targets.sh).
 - Systems parked. Queue: Look 80b18801 (creature skin).
+
+## 2026-12-23 03:25 UTC — Look's skin and fall merged; the sim frame is at its budget
+
+- Merged whole: `claude/world-picture` 7aea52f6 (bred creatures painted
+  from their genes; the great fall without its zigzag). gate.sh on the merge
+  with the line (034868a0): PASS in 788 s, 3201 passed, 0 failed — but
+  TIMING: MISS. No sim file in the offer, so the miss is the line's.
+- The miss: worst sim frame 350-380k ns against 347k (the valley's cliffs),
+  failing about half of runs on this container. Same test, same machine,
+  three runs each: ba32fd6f 200-241k; e20cacea 305-328k; 0a40ba81 212-299k;
+  f94180b8 302-325k; 1af03875 212-349k; 740d8390 322-377k; 1e4b45fd
+  308-367k; 6395e4b7 352-361k. Too noisy to name one merge. This container
+  restarted and runs about 1.3x slower than yesterday (ba32fd6f measured
+  129-190k then). Leads' own machines reported 144-230k tonight.
+- So: the valley's cliffs frame has roughly 1.5x'd since ba32fd6f and sits
+  near the budget on a slow host. Engine's first job when it next has a
+  slot: profile that frame, say what grew, bring it back under 250k here.
