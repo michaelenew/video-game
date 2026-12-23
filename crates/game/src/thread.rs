@@ -17,12 +17,15 @@ use bevy::render::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::render::primitives::Aabb;
 use bevy::render::render_asset::RenderAssetUsages;
 use sim::Fx;
+use sim::arena::Material;
 use sim::underfall::trail::{Kind, MARKS, Mark};
-use view::thread::{Age, BLOTS, Blot, RIM, Tone};
+use view::thread::{Age, BLADES, BLOTS, Blot, RIM, Tone};
 
 use crate::paint::Paint;
 
-const VERTS: usize = BLOTS * (RIM + 1);
+/// The blots' corners, then three to a blade of grass.
+const FLAT: usize = BLOTS * (RIM + 1);
+const VERTS: usize = FLAT + BLADES * 3;
 /// Corners a side of the patch of land sampled under a mark, a metre apart:
 /// the near land's own vertices, so the mark lies on what is drawn.
 const GRID: usize = 6;
@@ -34,6 +37,8 @@ struct Ground {
     h: [[f32; GRID]; GRID],
     /// Water standing over its place: blood floats on it, a furrow is lost.
     water: Option<f32>,
+    /// Grass stands on it, and would hide what lies flat.
+    grassy: bool,
 }
 
 impl Ground {
@@ -129,14 +134,19 @@ fn staged(spec: &str) -> Vec<Mark> {
     out
 }
 
-/// A mesh of [`BLOTS`] fans, all at nothing, wound to face up.
+/// A mesh of [`BLOTS`] fans and [`BLADES`] blades, all at nothing.
 fn blank() -> Mesh {
-    let mut indices: Vec<u32> = Vec::with_capacity(BLOTS * RIM * 3);
+    let mut indices: Vec<u32> = Vec::with_capacity(BLOTS * RIM * 3 + BLADES * 6);
     for b in 0..BLOTS as u32 {
         let c = b * (RIM as u32 + 1);
         for k in 0..RIM as u32 {
             indices.extend_from_slice(&[c, c + 1 + (k + 1) % RIM as u32, c + 1 + k]);
         }
+    }
+    // Blades from both sides.
+    for b in 0..BLADES as u32 {
+        let c = FLAT as u32 + b * 3;
+        indices.extend_from_slice(&[c, c + 1, c + 2, c, c + 2, c + 1]);
     }
     Mesh::new(
         PrimitiveTopology::TriangleList,
@@ -201,7 +211,17 @@ fn ground(world: &sim::World, m: &Mark) -> Ground {
         z0,
         h,
         water: None,
+        grassy: false,
     };
+    // What the cover grows on, as `cover::far_ground` has it.
+    let atlas = sim::atlas::of(sim::arena::ArenaId::UNDERFALL);
+    let (_, up_at) = ground.at(x, z);
+    let slope = up_at.x.hypot(up_at.z) / up_at.y.max(0.1);
+    let steepest = sim::tuning::terrain_steepest().to_f32_for_render();
+    let (made_of, ..) = crate::land::ground_at(atlas, x, z, slope, steepest);
+    ground.grassy = z >= 20.0
+        && ground.water.is_none()
+        && matches!(made_of, Material::Grass | Material::Ground | Material::Peat);
     let floor = ground.at(x, z).0;
     ground.water = water.filter(|w| *w > floor + 0.02);
     ground
@@ -211,7 +231,9 @@ fn ground(world: &sim::World, m: &Mark) -> Ground {
 fn shape(mesh: &mut Mesh, m: &Mark, g: &Ground, base: f32) {
     let [x, z] = view::thread::place(m);
     let blots = view::thread::blots(m);
+    // In water a furrow is lost but for the streak it stirs.
     let lost = g.water.is_some() && m.kind == Kind::Drag;
+    let blades = view::thread::blades(m);
     let corner = |b: &Blot, k: usize| -> (Vec3, Vec3) {
         // Corner `RIM` is the middle.
         let (p, lift, lean) = if k == RIM {
@@ -222,7 +244,11 @@ fn shape(mesh: &mut Mesh, m: &Mark, g: &Ground, base: f32) {
         let (y, up) = g.at(x + p[0], z + p[1]);
         let out = Vec3::new(p[0] - b.at[0], 0.0, p[1] - b.at[1]).normalize_or_zero();
         let at = Vec3::new(p[0], y + lift - base, p[1]);
-        let at = if lost { Vec3::ZERO } else { at };
+        let at = if lost && !matches!(b.tone, Tone::Trough | Tone::Blood) {
+            Vec3::ZERO
+        } else {
+            at
+        };
         (at, (up + out * lean).normalize())
     };
     for attribute in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
@@ -231,8 +257,23 @@ fn shape(mesh: &mut Mesh, m: &Mark, g: &Ground, base: f32) {
             continue;
         };
         for (i, v) in v.iter_mut().enumerate() {
-            let (b, k) = (i / (RIM + 1), i % (RIM + 1));
-            let (at, n) = corner(&blots[b], if k == 0 { RIM } else { k - 1 });
+            let (at, n) = if i < FLAT {
+                let (b, k) = (i / (RIM + 1), i % (RIM + 1));
+                corner(&blots[b], if k == 0 { RIM } else { k - 1 })
+            } else {
+                // A blade: two corners of its root across it, and its point.
+                let (b, k) = (&blades[(i - FLAT) / 3], (i - FLAT) % 3);
+                let across = Vec2::new(-b.tip[1], b.tip[0]).normalize_or(Vec2::X) * b.half;
+                let p = match k {
+                    0 => Vec2::from(b.foot) - across,
+                    1 => Vec2::from(b.foot) + across,
+                    _ => Vec2::from(b.foot) + Vec2::from(b.tip),
+                };
+                let (y, up) = g.at(x + p.x, z + p.y);
+                let high = if k == 2 { b.height } else { 0.0 };
+                let at = Vec3::new(p.x, y + high - base, p.y);
+                (if g.grassy { at } else { Vec3::ZERO }, up)
+            };
             *v = if normal { n } else { at }.to_array();
         }
     }
@@ -253,6 +294,7 @@ fn colour(tone: Tone, age: Age) -> [f32; 3] {
         Tone::Glint => blood,
         Tone::Spoil => c::SPOIL,
         Tone::Trough => c::TROUGH,
+        Tone::Straw => c::STRAW,
     };
     // Going back into the ground.
     let gone = match age {
@@ -265,12 +307,18 @@ fn colour(tone: Tone, age: Age) -> [f32; 3] {
 
 fn tint(mesh: &mut Mesh, m: &Mark, age: Age) {
     let blots = view::thread::blots(m);
+    let blades = view::thread::blades(m);
     let Some(VertexAttributeValues::Float32x4(v)) = mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
     else {
         return;
     };
     for (i, v) in v.iter_mut().enumerate() {
-        let c = look::tint::linear(colour(blots[i / (RIM + 1)].tone, age));
+        let tone = if i < FLAT {
+            blots[i / (RIM + 1)].tone
+        } else {
+            blades[(i - FLAT) / 3].tone
+        };
+        let c = look::tint::linear(colour(tone, age));
         *v = [c[0], c[1], c[2], 1.0];
     }
 }
