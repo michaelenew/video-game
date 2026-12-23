@@ -633,13 +633,38 @@ pub fn soft_places(kind: usize) -> (usize, Fx) {
     })
 }
 
-/// **A kind whose home is on the Underfall's lid** (`crate::shelf::open`):
-/// its map point, and the lid's top in the world.
-fn roofed(kind: usize, origin: V3) -> Option<((i32, i32), Fx)> {
-    crate::shelf::open::fauna::home(kind).map(|at| {
-        let top = Fx::from_int(crate::underfall::layout::SHELF_TOP);
-        (at, top.sub(origin.y))
+/// **A kind's second home, on the Underfall's lid** (`crate::shelf::open`):
+/// the point, at the lid's top, in the world. A kind has one record, so it is
+/// at whichever of its two homes a fighter is near: the basin's, or this.
+fn lid_flat(kind: usize, origin: V3) -> Option<V3> {
+    crate::shelf::open::fauna::home(kind).map(|(x, z)| {
+        V3::new(
+            Fx::from_int(x).sub(origin.x),
+            Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(origin.y),
+            Fx::from_int(z).sub(origin.z),
+        )
     })
+}
+
+/// Whether a creature is one of the lid's now: by where it is, so the record
+/// needs nothing more.
+fn up(l: &Live) -> bool {
+    l.y > Fx::from_int(crate::underfall::layout::SHELF_TOP - 1).raw()
+        && crate::shelf::open::fauna::home(l.kind as usize).is_some()
+}
+
+/// The lid's floor for a creature that is up there.
+fn lid_of<'a>(l: &Live, place: &'a dyn Place) -> Option<Lid<'a>> {
+    up(l).then(|| Lid {
+        under: place,
+        top: Fx::from_int(crate::underfall::layout::SHELF_TOP),
+    })
+}
+
+/// How far over the Oven's two distances a fighter wakes one of the lid's
+/// from, and leaves it at.
+fn seen() -> Fx {
+    Fx::from_int(crate::shelf::open::fauna::SEEN)
 }
 
 /// **The walk of an animal of the lid** with no fighter near: toward a point
@@ -661,7 +686,7 @@ fn ambled(
     }
     let turn = Fx::ratio(now.rem_euclid(h.round), h.round);
     let beat = Fx::from_int(h.beat);
-    let home = home_flat(kind, map_origin);
+    let home = lid_flat(kind, map_origin)?;
     let to = V3::new(
         home.x.add(cos_turns(turn).mul(beat)),
         me.at.y,
@@ -674,22 +699,13 @@ fn ambled(
     })
 }
 
-/// How far a fighter wakes it from and leaves it at, over the Oven's two.
-fn seen(kind: usize) -> Fx {
-    match crate::shelf::open::fauna::home(kind) {
-        Some(_) => Fx::from_int(crate::shelf::open::fauna::SEEN),
-        None => Fx::ONE,
-    }
-}
-
 /// Where a kind's home is in the world on the flat, no floor under it: what a
-/// distance to it is taken to. (One on the lid is taken at the lid's height:
-/// nobody in the basin under it is near.)
+/// distance to it is taken to.
 fn home_flat(kind: usize, origin: V3) -> V3 {
-    let ((x, z), y) = roofed(kind, origin).unwrap_or((homes::home(kind), Fx::ZERO));
+    let (x, z) = homes::home(kind);
     V3::new(
         Fx::from_int(x).sub(origin.x),
-        y,
+        Fx::ZERO,
         Fx::from_int(z).sub(origin.z),
     )
 }
@@ -744,9 +760,6 @@ impl Place for Lid<'_> {
 /// Where a kind's home is in the world: the map's point, less the origin the
 /// world is run from, standing on its floor.
 pub fn home_in(kind: usize, origin: V3, place: &dyn Place) -> V3 {
-    if roofed(kind, origin).is_some() {
-        return home_flat(kind, origin);
-    }
     let (x, z) = homes::home(kind);
     let (x, z) = (Fx::from_int(x).sub(origin.x), Fx::from_int(z).sub(origin.z));
     V3::new(x, place.floor(x, z), z)
@@ -766,8 +779,12 @@ fn turn_to(t: Fx) -> i16 {
 
 /// The brain's glances are centimetres off the creature's home; a point of the
 /// world is the map's, so is its home.
-fn origin_of(kind: usize, map_origin: V3) -> V3 {
-    home_flat(kind, map_origin)
+fn origin_of(l: &Live, map_origin: V3) -> V3 {
+    let kind = l.kind as usize;
+    match lid_flat(kind, map_origin) {
+        Some(at) if up(l) => at,
+        _ => home_flat(kind, map_origin),
+    }
 }
 
 fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
@@ -945,8 +962,8 @@ impl Pool {
                 continue;
             }
             let kind = l.kind as usize;
-            let origin = origin_of(kind, map_origin);
-            let lid = roofed(kind, map_origin).map(|(_, top)| Lid { under: place, top });
+            let origin = origin_of(l, map_origin);
+            let lid = lid_of(l, place);
             let place: &dyn Place = match &lid {
                 Some(lid) => lid,
                 None => place,
@@ -1052,7 +1069,7 @@ impl Pool {
         let mut n_gone = 0;
         for (i, l) in self.live.iter().enumerate().filter(|(_, l)| l.here()) {
             let at = l.pos();
-            let far = far.mul(seen(l.kind as usize));
+            let far = if up(l) { far.mul(seen()) } else { far };
             if !fighters.iter().any(|f| gap(f.at, at) <= far) {
                 gone[n_gone] = i;
                 n_gone += 1;
@@ -1065,36 +1082,40 @@ impl Pool {
         // to each: once a frame (a swap changes who is awake, not where a
         // home is). A home that is further than `near` along either axis is
         // out before it costs a square root.
-        let mut reach: [Option<(Fx, V3)>; ALL] = [None; ALL];
+        let mut reach: [Option<(Fx, V3, bool)>; ALL] = [None; ALL];
         for (kind, r) in reach.iter_mut().enumerate() {
             if !kinds.contains(&kind) || (self.slain | RELICTS) >> kind & 1 != 0 {
                 continue;
             }
-            let flat = home_flat(kind, map_origin);
-            let near = near.mul(seen(kind));
-            for f in fighters {
-                if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
-                    continue;
-                }
-                let d = gap(f.at, flat);
-                if d <= near && r.is_none_or(|(b, _)| d < b) {
-                    *r = Some((d, f.at));
+            let both = [
+                Some((home_flat(kind, map_origin), near, false)),
+                lid_flat(kind, map_origin).map(|at| (at, near.mul(seen()), true)),
+            ];
+            for (flat, near, lid) in both.into_iter().flatten() {
+                for f in fighters {
+                    if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
+                        continue;
+                    }
+                    let d = gap(f.at, flat);
+                    if d <= near && r.is_none_or(|(b, _, _)| d < b) {
+                        *r = Some((d, f.at, lid));
+                    }
                 }
             }
         }
         // Wake those a fighter has come to, the nearest to one first.
         for _ in 0..2 * LIVE {
-            let mut best: Option<(Fx, usize, V3)> = None;
+            let mut best: Option<(Fx, usize, V3, bool)> = None;
             for (kind, r) in reach.iter().enumerate() {
-                let Some((d, who)) = *r else { continue };
+                let Some((d, who, lid)) = *r else { continue };
                 if self.slot_of(kind).is_some() {
                     continue;
                 }
-                if best.is_none_or(|(b, _, _)| d < b) {
-                    best = Some((d, kind, who));
+                if best.is_none_or(|(b, _, _, _)| d < b) {
+                    best = Some((d, kind, who, lid));
                 }
             }
-            let Some((d, kind, who)) = best else {
+            let Some((d, kind, who, lid)) = best else {
                 break;
             };
             let slot = match self.live.iter().position(|l| !l.here()) {
@@ -1124,7 +1145,10 @@ impl Pool {
             };
             // It wakes facing whoever woke it, with the wounds it went to rest
             // with; the one it takes the place of goes back to rest with its.
-            let home = home_in(kind, map_origin, place);
+            let home = match lid_flat(kind, map_origin) {
+                Some(at) if lid => at,
+                _ => home_in(kind, map_origin, place),
+            };
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
             self.rest(slot);
             let wound = self.wound_of(kind);
@@ -1207,6 +1231,7 @@ fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3, wo
         l.y = home.y.raw();
         l.z = home.z.raw();
         if k.actor.caps.clings
+            && home.y < Fx::from_int(crate::underfall::layout::SHELF_TOP - 1)
             && let Some(((x, z, rise), normal)) = homes::perch(kind)
         {
             let cm = |v: i32| Fx::from_raw(((v as i64 * 65536) / 100) as i32);
@@ -1266,7 +1291,7 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
     if !l.here() {
         return 0;
     }
-    let origin = origin_of(l.kind as usize, map_origin);
+    let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
         load(k, l, now, origin);
         let a = &mut k.actor;
@@ -1337,9 +1362,8 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
 /// as its count (at most `out.len()`). Returns how many; none for a creature
 /// that is not a swarm, or is dead.
 pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> usize {
-    // One of the lid's crawls on the lid (the Underfall's origin is at
-    // height zero).
-    let lid = roofed(l.kind as usize, V3::ZERO).map(|(_, top)| Lid { under: place, top });
+    // One of the lid's crawls on the lid.
+    let lid = lid_of(l, place);
     let place: &dyn Place = match &lid {
         Some(lid) => lid,
         None => place,
@@ -1364,7 +1388,7 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
     if !l.alive() {
         return 0;
     }
-    let origin = origin_of(l.kind as usize, map_origin);
+    let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
         if let Some(p) = &k.posed
             && p.from == (*l, now, origin)
@@ -1415,7 +1439,7 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
     if !l.alive() || l.act != 3 {
         return None;
     }
-    let origin = origin_of(l.kind as usize, map_origin);
+    let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
         if k.actor.genome.organ.magic != super::Magic::Stone {
             return None;

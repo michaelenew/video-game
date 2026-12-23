@@ -3,8 +3,9 @@
 //! species is changed and the snapshot holds no byte more: a creature awake
 //! up here is one of the pool's four records, and a sleeper is this row.
 //!
-//! **A kind has one home**, so each of these is gone from the cavern below
-//! (the Creature lead's to agree to). A row deleted puts it back.
+//! **A second home, not a move**: a kind still has its home in the basin,
+//! and its one record is at whichever of the two a fighter is near. A row
+//! deleted takes it off the lid.
 
 /// One animal's home on the lid: the cue's name, its row of
 /// `breed::bred::TABLE`, the point (whole metres on the map), and the ring it
