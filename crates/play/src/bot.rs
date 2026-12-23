@@ -69,6 +69,8 @@ const LANDMARK_ARRIVE: f32 = 20.0;
 pub(crate) const LANDMARK_LEVEL: f32 = 6.0;
 /// Times in one run a way is sought again when a stretch of it fails.
 const WAYS: u32 = 3;
+/// Further than this, metres, a go that may swim has its whole way planned.
+const FAR_SWIM: f32 = 30.0;
 /// How far over the place gone down to still counts as down, metres.
 const UNDER: f32 = 0.6;
 /// How near a place or a body counts as there, metres.
@@ -476,9 +478,11 @@ impl Session {
     }
 
     /// A way to `goal` (map coordinates) over ground that has been on the screen.
-    fn way_to(&self, goal: V3, near: f32) -> Option<crate::reach::Way> {
+    fn way_to(&self, goal: V3, near: f32, swim: bool) -> Option<crate::reach::Way> {
         let o = self.w.map_origin();
-        crate::reach::way(&self.w, goal.sub(o), near, &|x, z| self.mem.ground(x, z))
+        crate::reach::way(&self.w, goal.sub(o), near, swim, &|x, z| {
+            self.mem.ground(x, z)
+        })
     }
 
     /// Is a swim's goal a turn of a way round, in the water, not the ground swum for?
@@ -554,6 +558,15 @@ impl Session {
             .filter(|s| !s.is_empty())
             .map(|s| format!("going to {s}\n"))
             .unwrap_or_default();
+        // **A swim taken up is gone on with**: asked again for the place whose only way was
+        // over deep water, from out in it, the body does not turn back for the shore first
+        // (in one-second asks it went to and fro at the edge and got nowhere).
+        let label = target.as_ref().map(|t| t.label.clone());
+        if verb == Verb::Go && self.bot_across.is_some() && self.bot_across == label {
+            swim = true;
+        } else {
+            self.bot_across = None;
+        }
         let mut swim_out = if swim {
             None
         } else {
@@ -625,6 +638,7 @@ impl Session {
                     crate::reach::Verdict::Shut(why) if why.contains("deep water") => {
                         // The only way is through water: said, and then swum.
                         swim = true;
+                        self.bot_across = Some(t.label.clone());
                         note = format!(
                             "note: the only way to {} is through deep water, over a head; swimming it\n",
                             t.label
@@ -841,11 +855,20 @@ impl Session {
             }
             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
             let arrive = tight.map_or(arrive, |t| arrive.min(t));
-            if ways_sought == 0 && down && !swim && crate::path::footed(&self.w) {
+            // **A long way that may be swum is planned whole too**: a hop at a time, a walk
+            // to the far side of the lake went up and down the near shore until it was
+            // called off (two walkers, six times, 2026-12-23).
+            let over_water = swim && verb == Verb::Go && flat_gap(me.pos.add(o), goal) > FAR_SWIM;
+            if ways_sought == 0
+                && ((down && !swim && crate::path::footed(&self.w)) || (over_water && !down))
+            {
                 ways_sought = 1;
-                way = self
-                    .walked_way(goal, arrive)
-                    .or_else(|| self.way_to(goal, arrive));
+                way = if down {
+                    self.walked_way(goal, arrive)
+                        .or_else(|| self.way_to(goal, arrive, false))
+                } else {
+                    self.way_to(goal, arrive, true)
+                };
                 stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
                 path = Path::default();
             }
@@ -911,6 +934,8 @@ impl Session {
             if along.is_some() {
                 match &step {
                     Err(Stop::Arrived(_)) => {
+                        // Getting on: a stretch that fails later has its own tries.
+                        ways_sought = 1;
                         stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
                         path = Path::default();
                         continue;
@@ -918,7 +943,9 @@ impl Session {
                     Err(_) => {
                         ways_sought += 1;
                         way = (ways_sought <= WAYS)
-                            .then(|| self.way_to(via.map_or(target.as_ref()?.at, |v| v.0), arrive))
+                            .then(|| {
+                                self.way_to(via.map_or(target.as_ref()?.at, |v| v.0), arrive, swim)
+                            })
                             .flatten();
                         stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
                         path = Path::default();
@@ -1093,6 +1120,23 @@ impl Session {
                             .into(),
                     };
                     break;
+                }
+                // **Stalled a hop at a time**: the way sought whole, once, before giving up.
+                Err(Stop::Stuck(_))
+                    if verb == Verb::Go
+                        && ways_sought == 0
+                        && target.is_some()
+                        && ran < cap
+                        && {
+                            ways_sought = 1;
+                            way = self.way_to(goal, arrive, swim);
+                            stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                            stretch.is_some()
+                        } =>
+                {
+                    path = Path::default();
+                    mark = (self.w.frame, me.pos);
+                    continue;
                 }
                 Err(Stop::Stuck(why)) => {
                     out = self.out_of_options(&target, verb, &why, swim);

@@ -117,8 +117,11 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     cv.skip_rows = opts.survey as usize;
     cv.cur = crate::words::LAND;
     land(&mut cv, &ground, &style, range, id);
-    solids(&mut cv, &ground, &style, range);
+    solids(&mut cv, &ground, &style, range, feet);
     raised(&mut cv, world, &style);
+    if sim::underfall::is(id) {
+        crate::growth::draw(&mut cv, &ground, &style.pal, range, feet);
+    }
     cv.cur = crate::words::BODY;
 
     let mut shimmer = Vec::new();
@@ -362,7 +365,8 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
 
 // ---- solids -----------------------------------------------------------------
 
-fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
+fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, feet: V) {
+    let chest = add(feet, [0.0, 1.2, 0.0]);
     let eye = V3::new(fx(cv.eye[0]), fx(cv.eye[1]), fx(cv.eye[2]));
     for s in ground.around(eye, fx(range)) {
         let c = [
@@ -380,6 +384,11 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
         if ahead < -rad || dot(to, to).sqrt() - rad > range {
             continue;
         }
+        // What the camera passes through and stands between it and her is seen
+        // through, as the game draws it (`game::window`): left out here.
+        if !s.holds_the_camera() && s.material != Material::Water && crosses(&s, cv.eye, chest) {
+            continue;
+        }
         let mut albedo = style.of(s.material);
         // A tall water box is a fall (`game::forms::MOUTHS` draws it as a
         // river leaving the lid): a pale white-blue band, as it reads in the
@@ -392,7 +401,76 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
             *k *= jit;
         }
         cv.cur = crate::words::of_solid(&s);
+        // The Underfall's lid: turf on top and dark down its broken sides, as
+        // the game draws it. All one grey, its hole could not be told from
+        // the roof round it.
+        let o = ground.origin();
+        let top = f(s.max.y) + f(o.y);
+        if sim::underfall::is(ground.arena.id)
+            && s.material == Material::Rock
+            && (top - sim::underfall::layout::SHELF_TOP as f32).abs() < 0.6
+            && ground.hangs(&s)
+            // From above; from the pit it is the rock of a cavern's roof.
+            && cv.eye[1] > f(s.min.y)
+        {
+            solid(cv, &s, LID_SIDE);
+            lid_top(cv, &s, [f(o.x), f(o.z)], style.of(Material::Grass));
+            continue;
+        }
         solid(cv, &s, albedo);
+    }
+}
+
+/// Does a solid stand on the line from the eye to her, short of her?
+fn crosses(s: &Solid, eye: V, to: V) -> bool {
+    let line = sub(to, eye);
+    (0..20).any(|k| {
+        let p = add(eye, scale(line, k as f32 / 21.0));
+        let at = V3::new(fx(p[0]), fx(p[1]), fx(p[2]));
+        at.y > s.min.y && at.y < s.max.y && s.covers_at(at.x, at.z, at.y, Fx::ratio(3, 10))
+    })
+}
+
+/// The lid's broken side, and the bare pale rock along its edge.
+const LID_SIDE: [f32; 3] = [0.10, 0.14, 0.19];
+const LID_RIM: [f32; 3] = [0.76, 0.71, 0.62];
+
+/// The top of a box of the lid: turf, and near the eye a pale rim along
+/// whatever is open to the pit.
+fn lid_top(cv: &mut Canvas, s: &Solid, o: [f32; 2], turf: [f32; 3]) {
+    const NEAR: f32 = 48.0;
+    const CELL: f32 = 2.0;
+    let y = f(s.max.y);
+    let (x0, x1, z0, z1) = (f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z));
+    let (ex, ez) = (cv.eye[0], cv.eye[2]);
+    let mut quad = |xa: f32, xb: f32, za: f32, zb: f32, y: f32, rgb: [f32; 3]| {
+        let (a, b) = ([xa, y, za], [xb, y, za]);
+        let (c, d) = ([xb, y, zb], [xa, y, zb]);
+        for t in [[a, b, c], [a, c, d]] {
+            cv.tri_open(t[0], t[1], t[2], [0.0, 1.0, 0.0], rgb);
+        }
+    };
+    quad(x0, x1, z0, z1, y + 0.02, turf);
+    // The rim, a cell at a time: bare where the pit is within a stride or two.
+    let open = |x: f32, z: f32| {
+        sim::underfall::rent::open_to_sky((x + o[0]).round() as i32, (z + o[1]).round() as i32)
+    };
+    let cells = |lo: f32, hi: f32, at: f32| {
+        let (a, b) = (lo.max(at - NEAR), hi.min(at + NEAR));
+        ((a / CELL).floor() as i32)..((b / CELL).ceil() as i32)
+    };
+    for i in cells(x0, x1, ex) {
+        for k in cells(z0, z1, ez) {
+            let (xa, za) = (i as f32 * CELL, k as f32 * CELL);
+            let (cx, cz) = (xa + CELL * 0.5, za + CELL * 0.5);
+            let rim = [(3.0, 0.0), (-3.0, 0.0), (0.0, 3.0), (0.0, -3.0)]
+                .iter()
+                .any(|(dx, dz)| open(cx + dx, cz + dz));
+            if rim {
+                let (xb, zb) = ((xa + CELL).min(x1), (za + CELL).min(z1));
+                quad(xa.max(x0), xb, za.max(z0), zb, y + 0.05, LID_RIM);
+            }
+        }
     }
 }
 
@@ -468,7 +546,7 @@ fn solid(cv: &mut Canvas, s: &Solid, albedo: [f32; 3]) {
 
 /// An oriented box: centre, and the three half-axes. Outward normals are the
 /// unit axes.
-fn obox(cv: &mut Canvas, c: V, hx: V, hy: V, hz: V, albedo: [f32; 3]) {
+pub(crate) fn obox(cv: &mut Canvas, c: V, hx: V, hy: V, hz: V, albedo: [f32; 3]) {
     let corner =
         |sx: f32, sy: f32, sz: f32| add(c, add(scale(hx, sx), add(scale(hy, sy), scale(hz, sz))));
     type Face = ([(f32, f32, f32); 4], V);
@@ -532,7 +610,7 @@ fn obox(cv: &mut Canvas, c: V, hx: V, hy: V, hz: V, albedo: [f32; 3]) {
 /// A round solid: `bottom` radius at `base`, `top` radius `height` above it,
 /// with a hole `hollow` across if above zero.
 #[allow(clippy::too_many_arguments)]
-fn prism(
+pub(crate) fn prism(
     cv: &mut Canvas,
     base: V,
     height: f32,

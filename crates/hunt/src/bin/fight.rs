@@ -67,6 +67,20 @@ fn kit() -> Carry {
 }
 
 fn main() {
+    // `--knob <id>=<raw>`, as often as wanted: the fight with a number moved,
+    // nothing kept. The ids are the comments in the tuned files.
+    let args: Vec<String> = std::env::args().collect();
+    for set in args.windows(2).filter(|a| a[0] == "--knob") {
+        let (id, raw) = set[1].rsplit_once('=').unwrap_or((&set[1], ""));
+        let knob = sim::oven::all_knobs().into_iter().find(|k| k.id() == id);
+        match (knob, raw.parse()) {
+            (Some(k), Ok(raw)) => k.set_raw(raw),
+            _ => {
+                eprintln!("--knob <id>=<raw>: no knob, or no number, in {}", set[1]);
+                std::process::exit(2);
+            }
+        }
+    }
     let class = arg("--class")
         .and_then(|n| {
             sim::class::ALL_CLASSES
@@ -104,6 +118,10 @@ fn main() {
     let seed: u32 = arg("--seed")
         .and_then(|n| n.parse().ok())
         .unwrap_or(0x2545_F491);
+
+    if has("--shore") {
+        return shore(class, repeats, limit.min(36_000), seed, !has("--alone"));
+    }
 
     let mut card = hunt::plans::card(species).expect("checked above");
     if has("--gamble") {
@@ -232,5 +250,80 @@ fn main() {
         if !class.is_empty() {
             println!("  the class, over the runs: {}", class.join(", "));
         }
+    }
+}
+
+/// `--shore`: the Brackenmaw on the Underfall's shore as the game has it
+/// (`hunt::shore`); `--alone`, with the place's other animals taken out.
+fn shore(class: sim::Class, repeats: u32, limit: u32, seed: u32, others: bool) {
+    use hunt::shore::{End, SHE, hunt};
+    let at = arg("--at")
+        .and_then(|a| {
+            let (x, z) = a.split_once(',')?;
+            Some((x.parse().ok()?, z.parse().ok()?))
+        })
+        .unwrap_or(SHE);
+    let mut wading = 0u64;
+    let mut n = [0u32; 4];
+    let (mut frames, mut left, mut gave_up, mut afloat) = (0u64, 0i64, 0, 0u64);
+    let (mut by_it, mut by_none) = (0i64, 0i64);
+    let mut kinds: Vec<(u8, i64, u32)> = Vec::new();
+    for run in 0..repeats.max(1) {
+        let s = hunt(
+            class,
+            kit(),
+            seed.wrapping_add(run.wrapping_mul(0x9E37_79B9)),
+            others,
+            limit,
+            at,
+        );
+        if has("--each") {
+            println!("  run {run}: {s:?}");
+        }
+        n[s.end as usize] += 1;
+        frames += u64::from(s.frames);
+        afloat += u64::from(s.afloat);
+        wading += u64::from(s.wading);
+        left += i64::from(s.left);
+        gave_up += s.gave_up;
+        by_it += i64::from(s.by_it);
+        by_none += i64::from(s.by_none);
+        for (k, lost) in s.by_others.into_iter().filter(|(_, l)| *l > 0) {
+            match kinds.iter_mut().find(|x| x.0 == k) {
+                Some(x) => (x.1, x.2) = (x.1 + i64::from(lost), x.2 + 1),
+                None => kinds.push((k, i64::from(lost), 1)),
+            }
+        }
+    }
+    let of = f64::from(repeats.max(1));
+    println!(
+        "  {}/{} hunts won ({} killed, the rest sent home beaten), {} died, {} open; mean {:.0}s, {:.0} health left",
+        n[End::Killed as usize] + n[End::SentHome as usize],
+        repeats,
+        n[End::Killed as usize],
+        n[End::Died as usize],
+        n[End::Open as usize],
+        frames as f64 / 60.0 / of,
+        left as f64 / of
+    );
+    println!(
+        "  a hunt: it gave a chase up {:.1} times; afloat {:.0}% of it, water past the knee {:.0}%",
+        f64::from(gave_up) / of,
+        afloat as f64 * 100.0 / frames.max(1) as f64,
+        wading as f64 * 100.0 / frames.max(1) as f64
+    );
+    println!(
+        "  health lost a hunt: to it {:.0}, to nothing near (falls, her own magic) {:.0}, to others {:.0}",
+        by_it as f64 / of,
+        by_none as f64 / of,
+        kinds.iter().map(|k| k.1).sum::<i64>() as f64 / of
+    );
+    kinds.sort_by_key(|k| -k.1);
+    for (kind, lost, hunts) in kinds {
+        let (len, _) = sim::breed::world::size_of(kind as usize);
+        println!(
+            "    bred kind {kind}, {:.1} m long: {lost} in all, in {hunts} hunts",
+            len.to_f32_for_render()
+        );
     }
 }

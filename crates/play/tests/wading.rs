@@ -59,9 +59,13 @@ fn a_bot_held_by_a_low_step_in_the_water_jumps_out() {
     for (x, z) in [(18.0, 548.0), (-88.0, 592.0)] {
         for command in ["go course", "climb course"] {
             let mut s = waist_deep(x, z);
+            let from = s.world().players[0].pos;
             let out = out_after(&mut s, command, 8);
+            // Or well on its way: since 2026-12-23 a go whose only way is over
+            // deep water swims it whole, and does not climb out to begin.
+            let gone = s.world().players[0].pos.sub(from).flat_len();
             assert!(
-                out.is_some(),
+                out.is_some() || (command == "go course" && gone > sim::Fx::from_int(15)),
                 "{command} from {x},{z}: still wet to {:.2} m",
                 wet_to(&s)
             );

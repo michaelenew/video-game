@@ -109,6 +109,10 @@ fn bred_name(kind: usize) -> String {
     format!("a {body}, about {size} m")
 }
 
+/// A drop past an edge, metres, that is worth telling of: over what a fall
+/// costs nothing from.
+const EDGE_DROP: f32 = 8.0;
+
 /// Whose small bodies the world holds, if it holds any.
 fn w_critters_species(w: &sim::World) -> Option<sim::species::SpeciesId> {
     w.critters.any().then_some(w.critters.species)
@@ -907,6 +911,8 @@ impl Session {
         out.push_str(&self.morph_text());
         if !self.picture {
             out.push_str(&self.ground_text());
+        } else {
+            out.push_str(&self.edge_text());
         }
         out.push_str(&self.hall_text());
         out.push_str(&self.scene_text());
@@ -1157,6 +1163,57 @@ impl Session {
             return String::new();
         }
         format!("\nwall: {}", parts.join(" | "))
+    }
+
+    /// **An edge in view with a hurtful drop past it**, for a tester who plays
+    /// by the picture: the near ground ends, and how far down it goes on. The
+    /// game shows it by colour and depth from a long way off; in the small
+    /// flat picture it is a thin line, and three walkers of three went down
+    /// the hole in the roof (2026-12-23). Only drops that hurt, and only where
+    /// the edge itself is on the screen.
+    fn edge_text(&self) -> String {
+        let me = &self.w.players[0];
+        if !me.grounded {
+            return String::new();
+        }
+        let ground = self.w.terrain();
+        let mut told: Vec<String> = Vec::new();
+        for (turn, side) in [
+            (0, "ahead"),
+            (4096, "ahead to your right"),
+            (-4096, "ahead to your left"),
+        ] {
+            let dir = V3::from_turns(Fx::from_raw((self.aim as i32).wrapping_add(turn)));
+            let floor = |half_metres: i32| {
+                let p = me.pos.add(dir.scale(Fx::ratio(half_metres, 2)));
+                let y = ground.ground_under(V3::new(p.x, me.pos.y.add(Fx::ratio(1, 10)), p.z));
+                V3::new(p.x, y, p.z)
+            };
+            let mut last = me.pos;
+            for k in 1..=24 {
+                let at = floor(k);
+                let drop = m(last.y.sub(at.y));
+                if drop > EDGE_DROP {
+                    if self.sees(last.add(V3::new(Fx::ZERO, Fx::ratio(1, 10), Fx::ZERO))) {
+                        told.push(format!(
+                            "{:.0} m {side} the ground ends, {}",
+                            (k as f32 * 0.5).max(1.0),
+                            if drop > 40.0 {
+                                "a very long way down".to_string()
+                            } else {
+                                format!("about {drop:.0} m down")
+                            }
+                        ));
+                    }
+                    break;
+                }
+                last = at;
+            }
+        }
+        if told.is_empty() {
+            return String::new();
+        }
+        format!("\nedge: {}", told.join("; "))
     }
 
     /// The first change of the ground along `dir` within sixteen metres, as
