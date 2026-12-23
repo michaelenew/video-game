@@ -348,3 +348,26 @@ fn go_swims_the_lake_to_the_great_fall() {
         assert!(r.contains("woke: arrived"), "from ({x}, {z}): {r}");
     }
 }
+
+/// **The real start's orders** (`sim::underfall::orders`): the first line is in
+/// the opening, the rest are told as they fall due, none twice, and none
+/// after a death; the start at the top of the climb has none.
+#[test]
+fn the_hunter_gives_the_orders_once() {
+    use sim::underfall::orders::{LINES, SPEAKER};
+    let mut s = Session::new();
+    let mut all = s.run("start underfall novice");
+    assert!(all.contains(LINES[0].says), "{all}");
+    for _ in 0..25 {
+        all.push_str(&s.run("step 60"));
+    }
+    for l in &LINES {
+        assert_eq!(all.matches(l.says).count(), 1, "{:?}", l.says);
+    }
+    s.world_mut().players[0].health = 1;
+    s.stand_at(-21.0, 80.0, 23.0);
+    let after = s.run("step 10s");
+    assert!(!after.contains(SPEAKER), "{after}");
+    let top = s.run("start underfall top novice") + &s.run("step 5s");
+    assert!(!top.contains(SPEAKER), "{top}");
+}

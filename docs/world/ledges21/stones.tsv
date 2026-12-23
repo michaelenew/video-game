@@ -1,0 +1,124 @@
+stone	kind	map x	top y	map z
+B0.107	root	-25.0	115.7	535.0
+B0.108	root	-12.6	123.3	535.1
+B0.109	root	-1.6	130.9	541.1
+B0.110	root	3.8	138.5	548.9
+B0.111	rest slab	5.6	146.1	557.7
+B1.112	branch round	-31.7	115.7	542.2
+B1.113	bobbing	-22.9	123.3	545.3
+B1.114	bobbing	-24.8	123.3	535.9
+B1.115	branch round	-14.9	132.4	540.6
+B1.116	bobbing	-11.9	140.0	548.9
+B1.117	bobbing	-7.4	140.0	536.0
+B1.118	rest slab	-2.7	149.1	547.2
+B2.119	other	-21.7	114.8	542.5
+B2.120	other	1.2	128.8	549.7
+B2.121	other	14.2	142.8	563.5
+B2.122	rest slab	15.6	156.8	573.4
+EXIT	exit	-24.0	190.0	574.0
+F1	lookout	3.5	24.0	552.0
+F10	foot hung round	11.0	20.0	562.4
+F11	foot hung round	7.1	22.0	558.3
+F12	boulder	-16.5	3.5	551.9
+F13	boulder	-7.8	2.5	537.2
+F14	spire	38.7	31.8	563.7
+F15	boulder	8.6	5.9	563.7
+F16	boulder	18.0	3.2	564.9
+F17	shore plate	-15.7	0.4	539.8
+F18	shore plate	-21.6	0.4	544.6
+F19	shore plate	-25.7	0.4	551.4
+F2	boulder	-8.1	2.5	547.4
+F20	shore plate	-22.6	0.4	558.4
+F21	shore plate	-16.1	0.5	561.1
+F22	shore plate	-10.8	0.4	566.7
+F23	shore plate	-5.5	0.6	572.2
+F24	shore plate	2.0	0.3	572.9
+F25	shore plate	9.8	0.6	572.5
+F26	shore plate	17.6	0.4	574.1
+F27	shore plate	24.6	0.7	571.1
+F28	shore plate	27.0	0.6	563.9
+F29	shore plate	23.3	0.4	557.0
+F3	boulder	-8.0	5.2	556.2
+F30	shore plate	16.6	0.7	554.4
+F31	shore plate	12.7	0.4	547.2
+F4	boulder	-0.8	7.4	563.1
+F5	foot hung round	9.4	10.0	562.0
+F6	foot hung round	14.8	11.9	555.5
+F7	foot hung round	18.5	14.0	563.5
+F8	foot hung round	14.2	16.0	568.6
+F9	foot hung round	7.4	18.1	567.8
+L0	shelf slab	-7.5	25.5	557.0
+L1	line round	-15.6	27.0	561.8
+L10	line round	-39.0	46.0	578.1
+L11	line round	-32.4	48.4	579.9
+L12	shelf slab	-34.6	50.9	572.3
+L13	line round	-42.3	53.2	566.3
+L14	rest slab	-38.9	55.6	559.3
+L15	line round	-35.5	58.1	566.1
+L16	line round	-35.3	60.5	572.4
+L17	line round	-40.5	63.0	567.5
+L18	line round	-36.1	65.5	562.5
+L19	line round	-39.4	68.0	556.7
+L2	line round	-16.8	28.5	570.5
+L20	line round	-36.7	70.4	548.9
+L21	line round	-34.0	72.9	555.3
+L22	line round	-41.4	75.4	556.5
+L23	rest slab	-42.3	77.6	548.1
+L24	line round	-39.5	79.4	541.4
+L25	line round	-35.7	81.7	548.1
+L26	shelf slab	-41.7	83.8	548.9
+L27	shelf slab	-34.0	85.8	539.2
+L28	shelf slab	-36.4	88.3	548.9
+L29	line round	-30.4	90.8	544.2
+L3	line round	-22.2	30.0	575.3
+L30	shelf slab	-36.6	93.0	540.7
+L31	rest slab	-36.3	95.5	548.7
+L32	shelf slab	-31.9	97.2	543.0
+L33	shelf slab	-22.8	99.3	542.9
+L34	line round	-31.7	100.8	548.3
+L35	line round	-33.0	102.3	555.7
+L36	line round	-24.8	103.9	551.2
+L37	line round	-29.4	105.6	544.1
+L38	line round	-23.7	108.1	541.9
+L39	rest slab	-27.5	110.4	549.6
+L4	line round	-28.3	31.5	572.6
+L40	line round	-23.1	112.4	558.5
+L41	line round	-31.2	114.2	555.8
+L42	shelf slab	-24.6	116.7	552.4
+L43	line round	-22.3	119.2	561.2
+L44	line round	-29.0	121.7	560.6
+L45	shelf slab	-30.7	124.2	554.5
+L46	line round	-25.0	126.7	559.3
+L47	line round	-24.5	129.2	567.2
+L48	rest slab	-21.2	131.7	576.0
+L49	line round	-13.0	134.2	578.0
+L5	line round	-28.4	33.9	580.5
+L50	shelf slab	-3.4	136.7	578.6
+L51	line round	6.7	138.8	579.6
+L52	line round	1.1	140.7	573.2
+L53	line round	-5.5	143.2	578.6
+L54	line round	-13.7	145.4	578.8
+L55	rest slab	-4.8	147.0	571.9
+L56	shelf slab	1.9	148.6	578.6
+L57	line round	-6.2	150.9	580.7
+L58	shelf slab	-3.6	153.3	574.3
+L59	line round	-12.0	154.9	575.9
+L6	rest slab	-36.1	36.4	574.8
+L60	shelf slab	-9.6	157.2	565.9
+L61	line round	-6.7	159.6	573.6
+L62	shelf slab	-2.5	161.1	578.8
+L63	line round	-10.9	162.6	576.2
+L64	line round	-8.5	164.1	567.7
+L65	line round	-17.5	166.4	569.5
+L66	line round	-15.2	168.3	561.5
+L67	shelf slab	-9.7	170.8	568.9
+L68	line round	-13.7	172.5	573.6
+L69	line round	-18.2	174.9	567.3
+L7	line round	-26.3	38.8	572.0
+L70	line round	-10.0	177.3	564.2
+L71	line round	-15.1	179.8	572.5
+L72	line round	-17.5	182.3	564.9
+L73	line round	-10.3	184.8	566.3
+L74	line round	-16.6	187.3	569.4
+L8	line round	-26.2	41.2	579.5
+L9	line round	-32.0	43.7	573.0

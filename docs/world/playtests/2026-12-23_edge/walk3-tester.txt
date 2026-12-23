@@ -1,0 +1,78 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf novice`. I was on a green plateau beside a sheer drop, with grey rock stacks ahead and empty hands.
+   frame 64: Looked down over the edge and saw water, stepping stones and reddish planks far below.
+   frame 406: Walked to the "broken rock", which offered me a first class.
+   frame 496-527: Took Shadow Reaver. HP went from 1000 to 750 and a see-through grey shadow appeared.
+   frame 591: Sent the shadow (rmb). It flew 33 m down over the drop.
+   frame 730: `go course` stopped at the nearest dry ground, 193 m above the foot of the course.
+   frame 4832: Walked north and found a huge black pit in the plain, the "lid hole".
+   frame 5284: Looked over its rim. Far below were trees, a broken wall, orange things and thin coloured beams.
+   frame 5378-5442: Sent the shadow 176 m down into the pit, then used Guillotine there and saw bright steel far below.
+   frame 6762-8546: Walked round the pit. No way down on foot that I could find.
+   frame 18737-18777: Walked to the "mountain" and saw slab stairs spiralling up it to a little frame on top.
+   frame 20072: Climbed 10 steps (23.5 m). The next step was 8.2 m up, more than I could jump or catch.
+   frame 20547: Coming down, took a hard landing (-90).
+   frame 21261: Saw a trail of reddish planks on the ground leading toward a tower with ledges.
+   frame 24138-24330: Climbed the tower to y 200.9. The next ledge was out of reach.
+   frame 24675: A blind jump off the ledge dropped me (-48).
+   frame 25598: Back at the edge near the start, looked down at the drop again.
+   frame 26038: `go course swim` started taking me down the climb. A tree and two distant lakestilts came into view.
+   frame 27298: Fell 160 m into water, lost no HP, and was in the Underfall.
+   frame 27362: Looked up the waterfall at the sky through the hole, with stones hanging along the wall.
+   frame 28733-32423: Swam and walked north through forest and water. A brackenmaw appeared far off (first at 29653) and a herd of lakestilts with a LEADER.
+   frame 32487-33007: Saw a small four-legged creature (b6) and watched it and the herd for 8 s.
+   frame 33472-33522: Fought b6. It wound up a tailtrip and I dodged back and used Executioner.
+   frame 33558: A 5 m red many-legged crawler (b7) hit me for 94.
+   frame 33681: Ran away. A swarm of little orange things showed up.
+   frame 34246: Looked up and saw the lid hole from underneath.
+   frame 34286: Saw the brackenmaw 76 m off, prowling, and coloured beams on the cliffs beyond.
+   frame 36462: Arrived at the foot of the cliff beside a green beam.
+   frame 36502: Tried `take` there and was told there was nothing to take.
+   frame 37050: Climbed the cliff to within 14 m of the blue and amber beams.
+   frame 38551: Walking to the beams got stuck and left me 39 m off, with a wide view back over the cavern.
+   frame 38650: Threw a shuriken into the view and crouched. Stopped.
+
+2. The moments
+   Arrival:
+   I expected a flat start area with something to do in front of me (frame 0). I got a plateau with a black drop at my feet, and I spent the first few hundred frames looking down it (frames 44-496).
+   First sight:
+   I expected the first living thing to be close. It was two lakestilts 472 m away, listed as I climbed down (frame 26038). What really held me earlier was the pit floor at frame 5284: I sent my shadow down there because I could not go myself (frame 5378).
+   First fight:
+   I expected a one-on-one with the small four-legged thing. b6 wound up a tailtrip (frame 33472), I dodged and hit back, and then a 5 m red crawler I had been half ignoring rushed me for 94 (frame 33558). I ran (frame 33681). b6 had only gone from 409 to 385 hp (frame 33721).
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 2091-4792: A long walk over flat, empty green with nothing to see but the beams and the horizon.
+   frame 4832-8546: Could not get down into the pit. `goto` refused because of the drop, so I looked from the rim, sent the shadow and walked round.
+   frame 8546-18737: A very long walk to the mountain (about 10,000 frames in one command) that ended "stuck".
+   frame 20072: Stairs ended at an 8.2 m gap. I tried looking around, jumping, sending the shadow up and Executioner.
+   frame 21829: `goto` to the tower said no open landing, on what looked like flat ground. I held w by hand instead.
+   frame 24198-24535: On the tower ledge the camera was mostly inside the rock, so I could not see where to jump.
+   frame 38551: Stuck short of the beams after climbing the cliff.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 38650: Standing on a high stone shelf in the Underfall, looking out over the water, the falls and a knotted rock shape. Which of these: something else. I decided to stop, having passed the 10 minute and 100 command minimums.
+   What I still wanted to do next, and what stopped me from doing it: reach the blue and amber beams and see what is at their foot, go and look at the knotted rock shape and the far waterfall, and get near the brackenmaw. Only my decision stopped me. The walk to the beams had just stuck once, and I did not retry it.
+
+4. I wish I could ...
+   see where my shadow is looking (I had sent it 176 m into the pit, frame 5378)
+   switch places with the shadow to get across a gap (mountain stairs, frame 20072; tower, frame 24330)
+   know what the coloured beams are before walking to them (first seen frame 24, beside one at frame 36462)
+   move the camera out of the rock when I am on a narrow ledge (frames 24360-24535)
+   tell how to get down into the pit from the top (frames 5184-8546)
+   keep my eyes up as I fell 160 m, because the reply only told me afterwards (frame 27298)
+
+5. It would be cool if ...
+   the mountain stairs could be finished with a move of some kind, because the frame on top is very tempting (frame 18777)
+   the shadow left behind down the pit could show me something or bring something back (frame 5442)
+   the reddish plank trail clearly led somewhere with a payoff (frame 21261)
+   there were something alive on the top plain; I saw no creature at all up there (frames 0-25598)
+
+6. Would I go on? Why, or why not?
+   Yes. The Underfall was far more interesting than the plain above: the herd, the brackenmaw I only saw from a distance (frame 34286), the beams I did not reach, and a fight I ran from. The long flat walks on top would put me off doing that part again.
+
+7. Answers at pauses
+   The game never asked a question at a pause.
+
