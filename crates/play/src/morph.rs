@@ -14,6 +14,7 @@ use sim::fixed::Fx;
 use sim::keep::Item;
 use sim::math::V3;
 use sim::tuning as t;
+use tend::walk::Mood;
 use tend::{Declined, hunger_word, item_name};
 
 use crate::{Session, bearing_text, err, flat_gap, m};
@@ -143,11 +144,19 @@ impl Session {
                 // goes to a part, and feed on arrival.
                 let first = p.feed(&self.w, args);
                 let first = match first {
-                    Err(d) if d.code == "nothing_here" => {
-                        let home = p.home;
-                        let gap = flat_gap(home, self.w.players[0].pos);
+                    Err(d) if d.code == "nothing_here" || d.code == "hiding" => {
+                        // The cage, or where it hides: gone to, as a part is.
+                        // (It hides only once it is out, and then it has been
+                        // told where to: `Kept::hiding_from`.)
+                        let hiding = d.code == "hiding";
+                        let (spot, going) = if hiding {
+                            (p.at, "to where the morph hides")
+                        } else {
+                            (p.home, "to the cage")
+                        };
+                        let gap = flat_gap(spot, self.w.players[0].pos);
                         // The distance to a cage never seen is not told.
-                        if !self.known_thing("cage", home, self.part_listed(home)) {
+                        if !hiding && !self.known_thing("cage", spot, self.part_listed(spot)) {
                             Err(Declined {
                                 said: "there is nothing here to feed".into(),
                                 ..d
@@ -155,20 +164,37 @@ impl Session {
                         } else if gap <= TAKE_SEEN {
                             let goal = [
                                 "goto".to_string(),
-                                format!("{:.1}", m(home.x)),
-                                format!("{:.1}", m(home.z)),
+                                format!("{:.1}", m(spot.x)),
+                                format!("{:.1}", m(spot.z)),
                                 "8s".to_string(),
                             ];
-                            let goal: Vec<&str> = goal.iter().map(String::as_str).collect();
-                            let mut go = self.do_intent(&goal);
-                            for _ in 0..4 {
+                            let words: Vec<&str> = goal.iter().map(String::as_str).collect();
+                            let mut go = self.do_intent(&words);
+                            for _ in 0..8 {
                                 let p = self.morph.as_ref().expect("a morph");
-                                if p.there(&self.w, self.w.players[0].pos) || !self.woke_by_news() {
+                                let me = self.w.players[0].pos;
+                                // At the cage as before; after a morph in
+                                // hiding through whatever wakes the walk, to
+                                // where it is now.
+                                let goal = if hiding {
+                                    if p.hiding_from(&self.w, me).is_none() {
+                                        break;
+                                    }
+                                    [
+                                        goal[0].clone(),
+                                        format!("{:.1}", m(p.at.x)),
+                                        format!("{:.1}", m(p.at.z)),
+                                        goal[3].clone(),
+                                    ]
+                                } else if p.there(&self.w, me) || !self.woke_by_news() {
                                     break;
-                                }
+                                } else {
+                                    goal.clone()
+                                };
+                                let goal: Vec<&str> = goal.iter().map(String::as_str).collect();
                                 go = self.do_intent(&goal);
                             }
-                            walked = format!("going to the cage ({gap:.0} m).\n{go}\n");
+                            walked = format!("going {going} ({gap:.0} m).\n{go}\n");
                             let p = self.morph.as_mut().expect("a morph");
                             p.feed(&self.w, args)
                         } else {
@@ -444,8 +470,17 @@ impl Session {
             // The hunger word and its step, so `obs` shows it without `morph`
             // (`tend::hunger_word`, the same words `morph` gives).
             let hunger = format!("{} ({step} of {n})", hunger_word(step, n));
+            // Where its mood has it (`tend::walk`).
+            let doing = match p.walker.mood {
+                Mood::Safe if p.walker.wandering() => "sniffs about, follows",
+                Mood::Safe => "follows",
+                Mood::Wary => "wary, tucked behind you",
+                Mood::Hiding if p.walker.covered => "hidden behind cover",
+                Mood::Hiding => "hiding well back, low",
+                Mood::Caution => "waiting before it comes out",
+            };
             out.push_str(&format!(
-                "\nmorph d{gap:.1} {} follows: {hunger}; {pose}",
+                "\nmorph d{gap:.1} {} {doing}: {hunger}; {pose}",
                 bearing_text(self.off_look(p.at.sub(me)))
             ));
             if let Some(l) = seat.lent.filter(|l| l.holds(self.w.frame)) {
@@ -460,5 +495,31 @@ impl Session {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `feed` says nothing of a cage that has not been on the screen: not how
+    /// far, and it walks nowhere.
+    #[test]
+    fn feed_tells_nothing_of_an_unseen_cage() {
+        let mut s = Session::new();
+        s.run("start underfall morph; look 0; step 1");
+        let me = s.w.players[0].pos;
+        let home = V3::new(me.x.sub(Fx::from_int(20)), me.y, me.z);
+        s.morph.as_mut().expect("a morph").home = home;
+        let part = Item::Trophy(
+            sim::breed::cross::TrophyKind::Talon,
+            sim::species::SpeciesId::LAKESTILTS,
+        );
+        assert!(s.w.put_in_bag(0, part));
+        assert!(!s.known_thing("cage", home, s.part_listed(home)));
+        let r = s.morph_cmd("feed", &["1"]);
+        assert!(r.contains("there is nothing here to feed"), "{r}");
+        assert!(!r.contains("m off") && !r.contains("going to"), "{r}");
+        assert_eq!(s.w.players[0].pos, me);
     }
 }

@@ -1548,3 +1548,44 @@ Underfall round 13 goes now.
 - Rig parked. Owed when woken: the bot fighting in water; the way home off
   a crag; skill 75 skipping a line stone.
 - Queue: Look 80b18801 (creature skin), full gate next.
+
+## 2026-12-23 02:35 UTC — Systems 07 merged
+
+- Merged whole (fast-forward): `claude/world-systems` 5fe03953. Sits on the
+  line (03883a8c); gate PASS at a1e277ff (471 s, 3192 passed), two docs
+  since. Morph stays close and hides; feeding a trophy shows; a Novice may
+  take a first class at the broken rock on top.
+- Unwalked, class keys never pressed in the real game, sounds unheard; a
+  60 m drop 2 m from the rock; the reward is a text panel on bare ground.
+  Owner's defaults listed in systems/offer-07.md, open to overrule.
+- A first try clashed with Rig's play changes and my disk filled (45 GB of
+  old build output in mergecheck; cleaned with clean-targets.sh).
+- Systems parked. Queue: Look 80b18801 (creature skin).
+
+## 2026-12-23 03:25 UTC — Look's skin and fall merged; the sim frame is at its budget
+
+- Merged whole: `claude/world-picture` 7aea52f6 (bred creatures painted
+  from their genes; the great fall without its zigzag). gate.sh on the merge
+  with the line (034868a0): PASS in 788 s, 3201 passed, 0 failed — but
+  TIMING: MISS. No sim file in the offer, so the miss is the line's.
+- The miss: worst sim frame 350-380k ns against 347k (the valley's cliffs),
+  failing about half of runs on this container. Same test, same machine,
+  three runs each: ba32fd6f 200-241k; e20cacea 305-328k; 0a40ba81 212-299k;
+  f94180b8 302-325k; 1af03875 212-349k; 740d8390 322-377k; 1e4b45fd
+  308-367k; 6395e4b7 352-361k. Too noisy to name one merge. This container
+  restarted and runs about 1.3x slower than yesterday (ba32fd6f measured
+  129-190k then). Leads' own machines reported 144-230k tonight.
+- So: the valley's cliffs frame has roughly 1.5x'd since ba32fd6f and sits
+  near the budget on a slow host. Engine's first job when it next has a
+  slot: profile that frame, say what grew, bring it back under 250k here.
+
+## 2026-12-23 03:15 UTC — PAUSED by the owner
+
+- The owner: "Pause". Underfall and Look told to stop workers, push work in
+  hand to their own branches, and hold. Engine, Creature, Shelf, Rig,
+  Systems were already parked. My check-in is switched off. Nothing is
+  running here.
+- Line: 693db93d, gate PASS on tests; sim frame timing at its budget (see
+  above). On resuming: Engine first, for that frame.
+- In hand when paused: Underfall's upper climb (choice A: the foot, then
+  the line as switchbacks); Look's climb stones and the top.

@@ -49,6 +49,19 @@ impl Soundscape {
         }
     }
 
+    /// A sound this game has seen for itself on `frame` (its own morph's
+    /// meals and refusals, which no world transition holds): what it sounds
+    /// like is still `sound::cue`'s.
+    pub fn say(&mut self, frame: u32, patch: sound::patch::Patch, at: Vec3) {
+        self.pending.push((
+            frame,
+            Cue {
+                patch,
+                at: [at.x, at.y, at.z],
+            },
+        ));
+    }
+
     /// The world was put back to an earlier frame on purpose (`[`): what
     /// comes after it is new again.
     pub fn rewound_to(&mut self, frame: u32) {

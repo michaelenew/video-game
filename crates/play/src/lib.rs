@@ -53,6 +53,7 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
         start shelf [class]: the Underfall with the Shelf's lures, at the climb-out (-24, 574) on the roof, facing west
         start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
+        start underfall top novice: the same Novice, on the last stone of the climb up the fall
         start underfall novice morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
         skill <0-100> [seed <n>]: how clumsy the bot's hand is (go, climb, get away): 100 is perfect, lower
@@ -147,6 +148,7 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        (mends once; pots are carried, none lapse).
 §zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
 §zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the cage, or with it at heel; from up to 30 m off `feed` walks you there first); `morph`.
+§zMORPH  the morph out of its cage stays close at peace, tucks in behind you when a creature is near, and hides when something is after you (`ev pet` says each change; it wakes nothing).
 §zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); an egg restarts a grown morph only with `feed <n> yes`.
 §bBOTH   start underfall novice morph: a Novice (the kit above) AND the morph's cage and parts, in the same
 §bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
@@ -215,10 +217,12 @@ pub enum Kind {
     Done,
     Stuck,
     Cap,
+    /// The morph's mood changing: told, never a wake.
+    Pet,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 15] = [
+    const ALL: [(Kind, &'static str); 16] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -234,6 +238,7 @@ impl Kind {
         (Kind::Done, "done"),
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
+        (Kind::Pet, "pet"),
     ];
 
     fn name(self) -> &'static str {
@@ -632,7 +637,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
@@ -700,10 +705,12 @@ impl Session {
         // `start underfall morph` (`morph-y` the name of the cut it came from).
         let novice = args.contains(&"novice") || args.contains(&"novice-c");
         let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
+        // `start underfall top novice`: at the last stone of the climb.
+        let top = args.contains(&"top");
         let args: Vec<&str> = args
             .iter()
             .copied()
-            .filter(|a| !matches!(*a, "novice" | "novice-c" | "morph" | "morph-y"))
+            .filter(|a| !matches!(*a, "novice" | "novice-c" | "morph" | "morph-y" | "top"))
             .collect();
         let args = &args[..];
         let Some(&scn) = args.first() else {
@@ -840,11 +847,17 @@ impl Session {
             start.hunt = Some(sp.id);
             scn.to_string()
         };
+        if top && !start.arena.is_some_and(sim::underfall::is) {
+            return err("usage", "only the Underfall has a `top` start", usage);
+        }
         start.classes = [class; MAX_PLAYERS];
         let start = start.tidied();
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
+        if top {
+            self.stand_at_the_top();
+        }
         if walk && !self.after_the_take() {
             return err(
                 "no_walk",
@@ -903,8 +916,12 @@ impl Session {
             .enumerate()
             .filter_map(|(i, m)| m.map(|m| (Ent::Monster(i), m.health)))
             .collect();
-        // A hall's dummy is stood up by the first frame.
-        if scn == "hall" {
+        // A hall's dummy is stood up by the first frame. **And a top start
+        // plays one**: asked to `go` before any frame had been played, the bot
+        // walked off round the plateau instead of to the place named (seen
+        // 2026-12-22); one frame of standing there cures it, and wakes the
+        // Novice.
+        if scn == "hall" || top {
             self.raw(0, 2, false);
             self.ran = 0;
             self.heard.clear();
@@ -926,6 +943,30 @@ impl Session {
             return format!("{opening}\n{round}");
         }
         opening
+    }
+
+    /// **Stand the player on the last stone of the climb, facing the rock**
+    /// (`start underfall top`), so the top can be tried without the climb. On
+    /// the tape as an event, so a saved tape replays.
+    fn stand_at_the_top(&mut self) {
+        let exit = sim::underfall::course::course().exit.solid();
+        let o = self.w.map_origin();
+        let mid = |a: Fx, b: Fx| Fx::from_raw((a.raw() + b.raw()) / 2);
+        let at = V3::new(
+            mid(exit.min.x, exit.max.x),
+            exit.max.y,
+            mid(exit.min.z, exit.max.z),
+        )
+        .sub(o);
+        let to = sim::underfall::step_up::rock().sub(o).sub(at);
+        let flat = V3::new(to.x, Fx::ZERO, to.z).normalized();
+        let stand = sim::replay::Event::Stand {
+            seat: 0,
+            at: [at.x.raw(), at.y.raw(), at.z.raw()],
+            facing: [flat.x.raw(), flat.z.raw()],
+        };
+        self.tape.note(self.w.frame, stand);
+        stand.apply(&mut self.w);
     }
 
     /// **Let the Brackenmaw's first take happen, with nobody near it**, and
@@ -1028,6 +1069,7 @@ impl Session {
         self.books.advance(&mut self.w, inputs);
         self.books.confirm_through(self.w.frame, &self.w);
         self.camp_after(&before, hp_before, &mut pre);
+        self.stepped_up(&before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
         if self.started && self.w.players[0].grounded {
@@ -1050,6 +1092,14 @@ impl Session {
                 kind: Kind::Loot,
                 at: self.ran,
                 text,
+            });
+        }
+        // The morph's mood, when it changes: told, and it wakes nothing.
+        if let Some(word) = self.morph.as_mut().and_then(|p| p.word_of_mood.take()) {
+            evs.push(Ev {
+                kind: Kind::Pet,
+                at: self.ran,
+                text: word.say(),
             });
         }
         self.lure_events();
@@ -1441,6 +1491,7 @@ impl Session {
             "start" => self.start(args),
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
+            "take" if self.at_the_offer(args) => self.take_class(args),
             "take" if self.camp.is_none() && self.morph.is_some() => self.morph_take(args),
             "take" if self.morph.is_some() => self.take_any(args),
             "take" => self.camp_take(args),
