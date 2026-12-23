@@ -93,6 +93,14 @@ const FRAMES: u32 = 600;
 /// is the closest thing to the true cost that a wall clock can offer.
 const REPEATS: usize = 3;
 
+/// How many of the dearest readings are taken again, and how many times: see
+/// [`a_frame_of_simulation_fits_its_budget`]. About two seconds.
+const RETIMED: usize = 5;
+const RETIMES: usize = 8;
+
+/// What [`yardstick_ns`] reads on the container the budget table was made on.
+const YARDSTICK_NS: u128 = 1_000_000;
+
 // ---------------------------------------------------------------------------
 // Counting what a frame allocates
 // ---------------------------------------------------------------------------
@@ -150,32 +158,61 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
 ///
 /// Every class, alone in the arena and in a hunt, because the creature roughly
 /// triples the work and is the case a versus-only measurement would miss.
+///
+/// **Measured twice.** The minimum of three quick runs is only the true cost
+/// if one of the three found the machine quiet, and on a shared host a slow
+/// spell outlasts all three: the same build read 212 to 349 us (2026-12-23).
+/// So the dearest [`RETIMED`] of the first pass are timed again,
+/// [`RETIMES`] more times each and by turns, which spreads each one's runs
+/// over seconds. It can only bring a reading down towards what the code
+/// costs, never under it.
+///
+/// It prints the machine's own speed beside the answer ([`yardstick_ns`]): a
+/// host that is slow all through is not something a minimum removes, and
+/// without it a slow day looks like a slow change.
 #[test]
 fn a_frame_of_simulation_fits_its_budget() {
     let script = input_script(FRAMES);
-    let mut worst: Option<(String, u128)> = None;
+    let time = |class: Class, build: fn(Class) -> World| {
+        let mut world = build(class);
+        let started = frame_clock::now();
+        for inputs in &script {
+            world.advance(*inputs);
+        }
+        // Kept so the optimiser cannot decide the whole match was
+        // pointless and delete the thing being measured.
+        std::hint::black_box(world.checksum());
+        started.elapsed_ns() / script.len() as u128
+    };
 
+    let mut yard = yardstick_ns();
+    let mut read = Vec::new();
     for class in ALL_CLASSES {
         for (scenario, build) in scenarios() {
-            let mut best = u128::MAX;
-            for _ in 0..REPEATS {
-                let mut world = build(class);
-                let started = frame_clock::now();
-                for inputs in &script {
-                    world.advance(*inputs);
-                }
-                // Kept so the optimiser cannot decide the whole match was
-                // pointless and delete the thing being measured.
-                std::hint::black_box(world.checksum());
-                best = best.min(started.elapsed_ns() / script.len() as u128);
-            }
-            if worst.as_ref().is_none_or(|(_, ns)| best > *ns) {
-                worst = Some((format!("{class:?} in a {scenario}"), best));
-            }
+            let best = (0..REPEATS).map(|_| time(class, build)).min();
+            read.push((best.unwrap_or(u128::MAX), class, scenario, build));
         }
     }
+    let dearest_first = |a: &(u128, Class, &str, _), b: &(u128, Class, &str, _)| b.0.cmp(&a.0);
+    read.sort_by(dearest_first);
+    for _ in 0..RETIMES {
+        for (best, class, _, build) in read.iter_mut().take(RETIMED) {
+            *best = (*best).min(time(*class, *build));
+        }
+        yard = yard.min(yardstick_ns());
+    }
+    read.sort_by(dearest_first);
 
-    let (where_, ns) = worst.expect("there is at least one class to measure");
+    for (ns, class, scenario, _) in read.iter().take(RETIMED) {
+        println!("  {ns:>7} ns  {class:?} in {scenario}");
+    }
+    println!(
+        "  this machine: the yardstick took {yard} ns, {}% of the {YARDSTICK_NS} it takes where \
+         docs/world/budgets/frame.md was measured",
+        yard * 100 / YARDSTICK_NS
+    );
+    let (ns, class, scenario, _) = read[0];
+    let where_ = format!("{class:?} in {scenario}");
     println!("worst frame, thread CPU time: {ns} ns ({where_}); budget {ADVANCE_BUDGET_NS} ns");
     assert!(
         ns <= ADVANCE_BUDGET_NS,
@@ -184,6 +221,19 @@ fn a_frame_of_simulation_fits_its_budget() {
          rollback re-simulates inside one -- so this is not a frame being slightly slow, it is a \
          rollback no longer fitting in the time it has."
     );
+}
+
+/// A fixed piece of work that is not the simulation's: the machine's speed,
+/// for reading a budget number by. Nothing is judged by it.
+fn yardstick_ns() -> u128 {
+    let started = frame_clock::now();
+    let mut table = [1u64; 4096];
+    for i in 0..1_000_000usize {
+        let k = (table[i & 4095] as usize ^ i.wrapping_mul(0x9E37)) & 4095;
+        table[k] = table[k].wrapping_mul(0x2545_f491_4f6c_dd1d) / 7 + i as u64;
+    }
+    std::hint::black_box(&table);
+    started.elapsed_ns()
 }
 
 /// A frame of simulation never goes to the heap.
@@ -310,7 +360,7 @@ type Scenario = (&'static str, fn(Class) -> World);
 /// world holds, are twice that. The last is the same in the range: the biggest
 /// arena and the most solids any arena has, which is what every collision,
 /// floor and aiming query walks.
-fn scenarios() -> [Scenario; 22] {
+fn scenarios() -> [Scenario; 23] {
     [
         // The valley, one map of eighteen places: the Saddle, with every
         // other place's boxes in tiles around it, and a creature's room in it.
@@ -362,6 +412,10 @@ fn scenarios() -> [Scenario; 22] {
             w
         }),
         ("hunt", |c| World::hunt([c; 2])),
+        // The Brackenmaw, which looks for its fighters down a line of sight.
+        ("the brackenmaw", |c| {
+            World::hunt_of([c; 2], SpeciesId::BRACKENMAW)
+        }),
         ("two creatures", |c| {
             World::hunt_with([c; 2], [Some(SpeciesId::RIDGEBACK); MAX_MONSTERS])
         }),

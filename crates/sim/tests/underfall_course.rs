@@ -1059,7 +1059,10 @@ fn dive(
         if w.players[0].health <= 0 {
             break;
         }
-        if f > 3 && air > 3 && w.players[0].grounded {
+        // Down: on its feet, or afloat, which it stays (it ran every frame
+        // of the fifteen seconds for each fall into the lake).
+        let down = w.players[0].grounded || sim::water::afloat(&w.players[0], &w.terrain());
+        if f > 3 && air > 3 && down {
             landed += 1;
             if landed > 40 && w.players[0].vel.flat_len().raw() < Fx::ratio(1, 10).raw() {
                 break;
@@ -1094,6 +1097,9 @@ fn a_fall_from_anywhere_the_novice_can_stand_is_survived() {
     let (mut runs, mut worst, mut worst_at) = (0u32, 1000, String::new());
     for class in MOVERS {
         let mut w = world(class);
+        // Nobody else in it: the Brackenmaw on its loop is a third of a frame
+        // and no part of the question.
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
         for (i, s) in c.stands.iter().enumerate() {
             if !matches!(s.tier, Tier::Foot | Tier::Line) || s.sort == Sort::Pillar {
                 continue;

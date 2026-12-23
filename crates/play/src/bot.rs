@@ -36,12 +36,41 @@ const SLOW_S: u32 = 10;
 const STALL: u32 = 300;
 /// Frames a newcomer waits for the others that come in with it.
 const CROWD: u32 = 30;
+/// Beyond this (metres) a harmless, standing creature of a kind that has
+/// already stopped a walk does not stop another.
+const QUIET_FAR: f32 = 100.0;
+/// Frames a newcomer is watched before it is called standing.
+const QUIET_WATCH: u32 = 20;
+/// Standing or grazing moves slower than this, metres a second.
+const QUIET_SPEED: f32 = 0.5;
+
+/// A newcomer waiting for the walk's verdict.
+struct Newcomer {
+    ent: Option<Ent>,
+    text: String,
+    /// Where it was when it came into view, and when.
+    at: V3,
+    frame: u32,
+}
+
+/// Do the words the screen has for it say it is going somewhere or at something?
+fn busy(doing: &str) -> bool {
+    [
+        "WINDUP", "STRIKING", "walking", "running", "fleeing", "creeping", "rushing",
+    ]
+    .iter()
+    .any(|w| doing.contains(w))
+}
 /// A drop this far, unplanned, is a fall (metres).
 const FALL: f32 = 2.5;
 /// How near a landmark counts as having gone to it, metres.
 const LANDMARK_ARRIVE: f32 = 20.0;
 /// How far above or below a landmark's foot a walker may be and have arrived there, metres.
-const LANDMARK_LEVEL: f32 = 6.0;
+pub(crate) const LANDMARK_LEVEL: f32 = 6.0;
+/// Times in one run a way is sought again when a stretch of it fails.
+const WAYS: u32 = 3;
+/// How far over the place gone down to still counts as down, metres.
+const UNDER: f32 = 0.6;
 /// How near a place or a body counts as there, metres.
 const ARRIVE: f32 = 2.5;
 /// Water this deep over the feet (metres, over the waist) is left before the walk goes on: a
@@ -226,9 +255,18 @@ impl Session {
                 said: None,
             });
         }
-        // The way back down: the last place stood on that is lower than here.
+        // The way back down: the last place stood on that is lower than here and can be
+        // walked away from, so one asking comes right down; where none is, the last lower one.
         if matches!(spec, "down" | "back") {
-            let Some(p) = self.mem.lower_than(m(me.y.add(o.y))) else {
+            let open = |p: [f32; 3]| {
+                crate::reach::open_ground(&self.w, V3::new(fx(p[0]), fx(p[1]), fx(p[2])).sub(o))
+            };
+            let here = m(me.y.add(o.y));
+            let Some(p) = self
+                .mem
+                .lower_where(here, open)
+                .or_else(|| self.mem.lower_than(here))
+            else {
                 return Err(err(
                     "no_target",
                     "there is no lower place you have stood on",
@@ -421,6 +459,28 @@ impl Session {
         })
     }
 
+    /// A way to `goal` (map coordinates) back along the places the body has stood on.
+    fn walked_way(&self, goal: V3, near: f32) -> Option<crate::reach::Way> {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos.add(o);
+        let at = |p: V3| [m(p.x), m(p.y), m(p.z)];
+        let points = self
+            .mem
+            .walked_back(at(me), at(goal), near.max(crate::reach::STEP))?;
+        Some(crate::reach::Way::through(
+            points
+                .into_iter()
+                .map(|p| V3::new(fx(p[0]), fx(p[1]), fx(p[2])))
+                .collect(),
+        ))
+    }
+
+    /// A way to `goal` (map coordinates) over ground that has been on the screen.
+    fn way_to(&self, goal: V3, near: f32) -> Option<crate::reach::Way> {
+        let o = self.w.map_origin();
+        crate::reach::way(&self.w, goal.sub(o), near, &|x, z| self.mem.ground(x, z))
+    }
+
     /// Is a swim's goal a turn of a way round, in the water, not the ground swum for?
     fn turn_of_a_swim(&self, g: V3) -> bool {
         crate::path::feet_water(&self.w.terrain(), g) >= crate::path::WADE
@@ -535,6 +595,8 @@ impl Session {
                 );
             }
         }
+        // `down`: the one place with words of its own, which the body has stood on.
+        let down = target.as_ref().is_some_and(|t| t.plain && t.said.is_some());
         // **Before a step**: where is the goal, and does anything stop walking there?
         if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb) {
             if t.plain && !self.mem.ground(m(t.at.x), m(t.at.z)) {
@@ -547,7 +609,12 @@ impl Session {
                     ),
                 );
             }
-            if verb == Verb::Go && !swim && swim_out.is_none() && crate::path::footed(&self.w) {
+            if verb == Verb::Go
+                && !down
+                && !swim
+                && swim_out.is_none()
+                && crate::path::footed(&self.w)
+            {
                 let (verdict, dry) = crate::reach::can_walk_to(
                     &self.w,
                     t.at.sub(o),
@@ -626,8 +693,13 @@ impl Session {
                 (flat0 <= t.arrive && flat0 > crate::path::ON_IT)
                     .then(|| (flat0 * 0.5).max(crate::path::ON_IT))
             });
+        // **A far place, or the way down, is walked by a way over seen ground** where there
+        // is one (`reach::Way`): sought once the feet are down, and again if a stretch fails.
+        let mut way: Option<crate::reach::Way> = None;
+        let mut ways_sought = 0;
+        let mut stretch: Option<V3> = None;
         let mut away_goal: Option<(V3, u32)> = None;
-        let mut crowd: Option<(u32, Vec<String>)> = None;
+        let mut crowd: Option<(u32, Vec<Newcomer>)> = None;
         // What came into view while `new` was off: listed, not stopped for.
         let mut passed_by: Vec<String> = Vec::new();
         // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
@@ -769,6 +841,16 @@ impl Session {
             }
             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
             let arrive = tight.map_or(arrive, |t| arrive.min(t));
+            if ways_sought == 0 && down && !swim && crate::path::footed(&self.w) {
+                ways_sought = 1;
+                way = self
+                    .walked_way(goal, arrive)
+                    .or_else(|| self.way_to(goal, arrive));
+                stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                path = Path::default();
+            }
+            let along = stretch.filter(|_| swim_out.is_none());
+            let (goal, arrive) = along.map_or((goal, arrive), |p| (p, crate::reach::PASSED));
             if let Some((_, top)) = &asked
                 && onward.is_none()
                 && crate::path::footed(&self.w)
@@ -806,9 +888,45 @@ impl Session {
                         .as_ref()
                         .filter(|t| verb == Verb::Go && !t.plain && t.ent.is_none())
                         .map(|t| (m(t.at.y) - m(o.y), LANDMARK_LEVEL)),
+                    under: target
+                        .as_ref()
+                        .filter(|_| down)
+                        .map(|t| m(t.at.y) - m(o.y) + UNDER),
+                    unhurt: way.as_ref().is_some_and(|wy| wy.unhurt),
+                    drops: down || way.is_some(),
+                };
+                let opts = match along {
+                    Some(p) => Opts {
+                        goal_y: Some(m(p.y) - m(o.y)),
+                        level: Some((m(p.y) - m(o.y), LANDMARK_LEVEL)),
+                        under: None,
+                        ..opts
+                    },
+                    None => opts,
                 };
                 path.frame(&self.w, &self.gov[0], goal, arrive, &opts)
             };
+            // **A stretch of the way passed, or not to be made**: the next, or the way is
+            // sought again from here; given up, the goal is planned to as it always was.
+            if along.is_some() {
+                match &step {
+                    Err(Stop::Arrived(_)) => {
+                        stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                        path = Path::default();
+                        continue;
+                    }
+                    Err(_) => {
+                        ways_sought += 1;
+                        way = (ways_sought <= WAYS)
+                            .then(|| self.way_to(via.map_or(target.as_ref()?.at, |v| v.0), arrive))
+                            .flatten();
+                        stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                        path = Path::default();
+                        continue;
+                    }
+                    Ok(_) => {}
+                }
+            }
             // Short of the landmark's height by no more than a stride's worth, and nothing
             // left to do toward it: the climb goes on past it the same way.
             if let (Some((_, top)), None) = (&asked, onward)
@@ -1029,7 +1147,9 @@ impl Session {
                 let drop = up_from.max(stood_y) - y;
                 // A landing no lower than where the leg in hand was going is the plan's.
                 let planned_there = planned.is_some_and(|p| y >= p - 1.5);
-                if drop >= FALL && !planned_there {
+                // A way down is made of drops: one that cost nothing is the plan's.
+                let meant = (down || way.is_some()) && now.health == hp0;
+                if drop >= FALL && !planned_there && !meant {
                     landed_drop = Some(drop);
                 }
                 if y > stood_y + 0.4 {
@@ -1103,10 +1223,19 @@ impl Session {
             let news = self.wake & Kind::New.bit() != 0;
             if let Some(e) = newcomer {
                 if news {
+                    let body = self
+                        .bodies()
+                        .into_iter()
+                        .find(|v| e.text.starts_with(&format!("{} ", v.ent.label())));
                     crowd
                         .get_or_insert((self.w.frame + CROWD, Vec::new()))
                         .1
-                        .push(e.text);
+                        .push(Newcomer {
+                            ent: body.as_ref().map(|v| v.ent),
+                            at: body.map_or(V3::ZERO, |v| v.pos.add(self.w.map_origin())),
+                            frame: self.w.frame,
+                            text: e.text,
+                        });
                 } else {
                     passed_by.push(e.text);
                 }
@@ -1116,21 +1245,33 @@ impl Session {
             if let Some((until, names)) = &crowd
                 && self.w.frame >= *until
                 && footed
+                && let Some(quiet) = self.quiet_crowd(names)
             {
-                let more = names.len().saturating_sub(3);
-                out = Out {
-                    reason: "new",
-                    why: format!(
-                        "{}{} came into view",
-                        names.iter().take(3).cloned().collect::<Vec<_>>().join("; "),
-                        if more > 0 {
-                            format!("; and {more} more")
-                        } else {
-                            String::new()
-                        }
-                    ),
-                };
-                break;
+                if quiet {
+                    passed_by.extend(names.iter().map(|n| n.text.clone()));
+                    crowd = None;
+                } else {
+                    let more = names.len().saturating_sub(3);
+                    self.note_stopped(names);
+                    out = Out {
+                        reason: "new",
+                        why: format!(
+                            "{}{} came into view",
+                            names
+                                .iter()
+                                .take(3)
+                                .map(|n| n.text.clone())
+                                .collect::<Vec<_>>()
+                                .join("; "),
+                            if more > 0 {
+                                format!("; and {more} more")
+                            } else {
+                                String::new()
+                            }
+                        ),
+                    };
+                    break;
+                }
             }
             if ran % LOOK_EVERY == 0 && footed {
                 let fresh = self
@@ -1192,6 +1333,46 @@ impl Session {
             ));
         }
         reply
+    }
+
+    /// The kinds of these newcomers have stopped a walk.
+    fn note_stopped(&mut self, names: &[Newcomer]) {
+        let bodies = self.bodies();
+        for n in names {
+            if let Some(v) = bodies.iter().find(|v| Some(v.ent) == n.ent)
+                && !self.stopped_kinds.contains(&v.name)
+            {
+                self.stopped_kinds.push(v.name.clone());
+            }
+        }
+    }
+
+    /// May these newcomers pass without stopping the walk: each far, standing,
+    /// of a kind that has stopped one before and has not been shown attacking?
+    /// `None` while one that may has not been watched long enough to tell.
+    fn quiet_crowd(&self, names: &[Newcomer]) -> Option<bool> {
+        let bodies = self.bodies();
+        let o = self.w.map_origin();
+        let mut wait = false;
+        for n in names {
+            let Some(v) = bodies.iter().find(|v| Some(v.ent) == n.ent) else {
+                return Some(false);
+            };
+            if v.gap <= QUIET_FAR
+                || !self.stopped_kinds.contains(&v.name)
+                || self.hostile_kinds.contains(&v.name)
+                || busy(&v.doing)
+            {
+                return Some(false);
+            }
+            let age = self.w.frame.saturating_sub(n.frame);
+            if age < QUIET_WATCH {
+                wait = true;
+            } else if flat_gap(v.pos.add(o), n.at) > QUIET_SPEED * age as f32 / 60.0 {
+                return Some(false);
+            }
+        }
+        (!wait).then_some(true)
     }
 
     /// A refusal that costs no time: still the shape of a wake, with the
@@ -1490,4 +1671,70 @@ pub(crate) fn fight_args<'a>(args: &[&'a str]) -> Vec<&'a str> {
         v.insert(1, "near");
     }
     v
+}
+
+#[cfg(test)]
+mod quiet {
+    //! Which newcomers pass without stopping a walk.
+    use super::*;
+
+    /// The Underfall's far herd as a newcomer, watched for `age` frames.
+    fn herd(s: &Session, age: u32) -> (String, Newcomer) {
+        let o = s.w.map_origin();
+        let v = s
+            .bodies()
+            .into_iter()
+            .find(|v| v.gap > QUIET_FAR && !busy(&v.doing))
+            .expect("a far standing body");
+        let n = Newcomer {
+            ent: Some(v.ent),
+            text: String::new(),
+            at: v.pos.add(o),
+            frame: s.w.frame - age,
+        };
+        (v.name, n)
+    }
+
+    #[test]
+    fn only_a_far_standing_harmless_kind_that_has_stopped_before_passes() {
+        let mut s = Session::new();
+        s.run("start underfall champion; step 60");
+        let (kind, n) = herd(&s, 30);
+        let mut crowd = vec![n];
+        // A new kind stops.
+        assert_eq!(s.quiet_crowd(&crowd), Some(false));
+        s.note_stopped(&crowd);
+        assert_eq!(s.stopped_kinds, std::slice::from_ref(&kind));
+        assert_eq!(s.quiet_crowd(&crowd), Some(true));
+        // Not watched long enough: no verdict yet.
+        crowd[0].frame = s.w.frame;
+        assert_eq!(s.quiet_crowd(&crowd), None);
+        // It has moved since it came into view.
+        crowd[0].frame = s.w.frame - 30;
+        crowd[0].at.x = crowd[0].at.x.add(Fx::from_int(2));
+        assert_eq!(s.quiet_crowd(&crowd), Some(false));
+        // Shown attacking.
+        let (_, n) = herd(&s, 30);
+        s.hostile_kinds.push(kind);
+        assert_eq!(s.quiet_crowd(&[n]), Some(false));
+    }
+
+    #[test]
+    fn a_fork_has_the_kinds_that_have_stopped_a_walk() {
+        let mut s = Session::new();
+        s.run("start underfall champion");
+        s.stopped_kinds.push("lakestilt".into());
+        let r = s.run("step 5");
+        let pic = r
+            .rsplit_once("pic=")
+            .expect("a picture")
+            .1
+            .trim()
+            .to_string();
+        // The walk goes on and more is stopped for; the fork is from before.
+        s.stopped_kinds.push("gnawer".into());
+        s.run("step 5");
+        s.run(&format!("fork r1:{pic}"));
+        assert_eq!(s.stopped_kinds, ["lakestilt"]);
+    }
 }

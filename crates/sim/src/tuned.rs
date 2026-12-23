@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 984] = [
+pub const SCALARS: [i32; 1002] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -701,8 +701,8 @@ pub const SCALARS: [i32; 984] = [
            78643, // keep.picked_up_within_(m) = 1.2
           393216, // keep.an_egg_lies_behind_its_creature_by_(m) = 6
                2, // keep.trophies_a_beaten_creature_drops = 2
-          196608, // keep.the_morph_follows_past_(m) = 3
-          655360, // keep.the_morph_keeps_back_in_a_fight_(m) = 10
+          117965, // keep.at_peace,_the_morph_stays_within_(m) = 1.8
+          786432, // keep.with_nothing_to_hide_behind,_the_morph_hides_back_(m) = 12
               30, // keep.eats_again_after = 30
          1572864, // keep.the_morph,_left_further_than_this,_catches_up_(m) = 24
           131072, // keep.the_morph_hurries_at_most_(x_its_walk) = 2
@@ -988,10 +988,28 @@ pub const SCALARS: [i32; 984] = [
            32768, // breeding.a_swimmer_with_less_than_this_share_of_its_health_is_hurt:_it_stays_deep_and_comes_up_in_turns = 0.5
              360, // breeding.a_hurt_or_fleeing_swimmer_comes_up_once_in = 360
               90, // breeding.and_stays_up_(a_reaction_and_a_swing_at_the_least:_15_and_24) = 90
-           49152, // water.a_shot_under_water_travels_at_(x_speed);_a_line_spends_its_reach_as_much_faster = 0.75
+           49152, // water.a_shot_under_water_travels_at_(x_speed) = 0.75
            39322, // water.a_shot's_damage_fades_under_water_to_no_less_than_(x_damage) = 0.6
           655360, // water.a_shot's_damage_is_at_its_least_after_this_much_water_along_its_path_(m) = 10
            32768, // water.fire_over_water_deeper_than_the_knee_burns_at_(x_damage) = 0.5
+            6554, // morph.all_it_has_eaten_swells_a_morph_by_at_most_(size_slider) = 0.1
+          983040, // morph.half_that_swelling_is_reached_at_this_much_creature_eaten_(m) = 15
+          327680, // salvage.a_novice_takes_a_class_from_within_this_of_the_top's_rock_(m) = 5
+           65536, // keep.wary,_the_morph_tucks_in_behind_you_(m) = 1
+         1310720, // keep.a_creature_within_this_makes_the_morph_wary_(m) = 20
+         1638400, // keep.a_creature_after_you_within_this_sends_the_morph_into_hiding_(m) = 25
+          327680, // keep.the_morph_forgets_a_creature_this_much_further_off_(m) = 5
+              90, // keep.the_morph_holds_a_mood_at_least_(hiding_is_at_once) = 90
+             120, // keep.danger_past,_the_morph_waits_before_coming_out = 120
+          655360, // keep.the_morph_looks_for_cover_within_(m)_of_you = 10
+         1179648, // keep.hiding,_the_morph_moves_once_you_are_further_than_(m) = 18
+          131072, // keep.a_creature_looks_for_the_hiding_morph_from_(m)_over_its_feet = 2
+          163840, // keep.the_caged_morph_ambles_at_(m/s) = 2.5
+          458752, // keep.running_to_hide_or_to_catch_you,_the_morph_goes_at_least_(m/s) = 7
+             420, // keep.at_peace,_the_morph_wanders_off_every = 420
+              90, // keep.and_sniffs_about_there_for = 90
+          327680, // keep.at_peace,_it_wanders_to_things_within_(m)_of_you = 5
+           65536, // water.a_shot_keeps_this_much_of_the_reach_the_slower_pace_would_cost_it = 1
 ];
 
 #[rustfmt::skip]

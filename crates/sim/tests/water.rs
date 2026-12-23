@@ -482,3 +482,36 @@ fn a_swimmer_in_the_deep_pool_gets_out_by_its_chute() {
         );
     }
 }
+
+/// **Where the land says there can be no water, there is none**
+/// (`Land::may_be_wet`): what lets a shot over dry ground skip the land. Asked
+/// over the whole map; and it says no over most of it, or it saves nothing.
+#[test]
+fn no_water_where_the_land_says_there_can_be_none() {
+    let a = sim::atlas::of(sim::arena::ArenaId::SADDLE);
+    let land = a.land.as_ref().expect("the valley is land");
+    // An odd stride, so that the points fall anywhere in a cell.
+    let stride = sim::Fx::ratio(137, 100);
+    let (mut dry, mut maybe, mut wet) = (0u32, 0u32, 0u32);
+    let mut z = a.lo.1;
+    while z.raw() < a.hi.1.raw() {
+        let mut x = a.lo.0;
+        while x.raw() < a.hi.0.raw() {
+            if land.may_be_wet(x, z) {
+                maybe += 1;
+                wet += u32::from(land.sample(x, z).water.is_some());
+            } else {
+                dry += 1;
+                assert!(
+                    land.sample(x, z).water.is_none(),
+                    "water at ({x:?}, {z:?}), where the land says there can be none"
+                );
+            }
+            x = x.add(stride);
+        }
+        z = z.add(stride);
+    }
+    println!("dry {dry}, may be wet {maybe}, wet {wet}");
+    assert!(wet > 1000, "the map has water: {wet}");
+    assert!(dry > 3 * maybe, "dry {dry} against {maybe}");
+}

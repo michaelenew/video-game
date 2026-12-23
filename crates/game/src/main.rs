@@ -19,6 +19,7 @@
 //! elementalist, blood, dual.
 
 mod anatomy;
+mod ascend;
 // Grows bred bodies; the game does not draw a morph with one yet (exploration 0032).
 mod arenas;
 mod bag;
@@ -62,6 +63,7 @@ mod keep;
 mod land;
 mod lightwell;
 mod marks;
+mod meal;
 mod menu;
 mod models;
 mod novice;
@@ -334,6 +336,8 @@ fn main() {
         .init_resource::<keep::Bag>()
         .init_resource::<keep::Melt>()
         .init_resource::<keep::Puffs>()
+        .init_resource::<meal::Meals>()
+        .init_resource::<meal::Shown>()
         .init_resource::<scrape::Dust>()
         .init_resource::<bag::Keeping>()
         .init_resource::<heel::Heels>()
@@ -368,6 +372,7 @@ fn main() {
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
         .add_plugins(impact::ImpactPlugin)
+        .add_plugins(ascend::AscendPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail
@@ -553,6 +558,8 @@ fn main() {
                 // What you carry and your morph (`sim::keep`).
                 (
                     heel::follow,
+                    meal::shot,
+                    meal::watch,
                     keep::place_morphs,
                     keep::place_blobs,
                     keep::place_loose,
@@ -560,6 +567,7 @@ fn main() {
                     keep::draw_bag,
                     (novice::place, novice::update_text),
                     (tended::place, tended::update_text),
+                    meal::place_marks,
                 ),
             )
                 .chain()
@@ -579,7 +587,7 @@ fn main() {
         // The bag's key, before anything asks who owns the mouse: opening
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
-        .add_systems(Startup, (novice::setup, tended::setup))
+        .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
@@ -627,6 +635,9 @@ pub struct Sim {
     pub prev: World,
     pub cur: World,
     pub clock: TickClock,
+    /// The class picked at the top of the Underfall's climb, not yet taken
+    /// (`novice`): a key picks, `X` takes it.
+    pub(crate) offer_pick: Option<sim::Class>,
     paused: bool,
     step_once: bool,
     /// `SHOT_FRAME=N` runs to frame N and stops. Makes a screenshot land on an
@@ -939,6 +950,7 @@ impl Default for Sim {
             camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
                 .then(|| sim::wreck::Camp::wake(&seed)),
             camp_note: None,
+            offer_pick: None,
             morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
                 .then(|| tend::Kept::wake(&seed, false)),
             morph_note: None,
@@ -2057,6 +2069,60 @@ fn shot_stone(w: &mut World) {
         l.brain.rest = u16::MAX;
         return;
     }
+}
+
+/// `SHOT_BRED=metres,apart,kind,...` stands up to four of the Underfall's (or
+/// the Wood's) bred creatures, named by their row, in a rank `metres` ahead
+/// of player one and `apart` from each other, turned three quarters to them,
+/// and holds them there: a sheet of them from the fighter's own camera. Every
+/// other kind counts as slain, so no sleeper takes a slot. **A picture's hook
+/// only**, as `SHOT_STONE` is.
+fn shot_bred(w: &mut World) {
+    use sim::breed::world as bred;
+    let Some(spec) = platform::env("SHOT_BRED") else {
+        return;
+    };
+    let v: Vec<f32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    if !w.bred.on || v.len() < 3 {
+        return;
+    }
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let (metres, apart) = (v[0], v[1]);
+    let kinds: Vec<usize> = v[2..]
+        .iter()
+        .map(|&k| k as usize)
+        .filter(|&k| k < bred::ALL)
+        .take(w.bred.live.len())
+        .collect();
+    let at = w.players[0].pos;
+    let ahead = w.players[0].facing;
+    let side = sim::V3::new(ahead.z.neg(), sim::Fx::ZERO, ahead.x);
+    w.bred.slain = kinds.iter().fold(u64::MAX, |m, &k| m & !(1 << k));
+    let ground = w.terrain();
+    let mut posed = w.bred.live;
+    for (i, l) in posed.iter_mut().enumerate() {
+        let Some(&kind) = kinds.get(i) else {
+            *l = bred::Live::EMPTY;
+            continue;
+        };
+        let across = (i as f32 - (kinds.len() - 1) as f32 * 0.5) * apart;
+        let mut p = at.add(ahead.scale(fx(metres))).add(side.scale(fx(across)));
+        p.y = ground.floor_below(sim::V3::new(p.x, at.y.add(fx(4.0)), p.z));
+        // Broadside, and a third of the way round to face the fighter.
+        let look = side.sub(ahead.scale(fx(0.6)));
+        let turns = sim::math::atan2_turns(look.z, look.x);
+        *l = bred::Live::EMPTY;
+        l.kind = kind as u8;
+        l.health = bred::health_of(kind) as i16;
+        (l.x, l.y, l.z) = (p.x.raw(), p.y.raw(), p.z.raw());
+        l.facing = turns.raw() as i16;
+        l.age = 60;
+        l.brain.rest = u16::MAX;
+    }
+    w.bred.live = posed;
 }
 
 /// One fighter of [`shot_at`].
@@ -8181,16 +8247,19 @@ fn tick_sim(
         let frame = sim.cur.frame;
         // **A picture's hooks** (`SHOT_NOVICE`, `SHOT_MORPH`): the keys, and
         // a wound, at chosen frames of a scripted run.
-        let (novice_x, novice_z) = shot_novice(&mut sim.cur, frame);
+        let (novice_x, novice_z, novice_take) = shot_novice(&mut sim.cur, frame);
         let (morph_x, morph_z) = if sim.morph.is_some() {
             shot_morph(&mut sim)
         } else {
             (false, false)
         };
-        let both = sim.camp.is_some() && sim.morph.is_some();
+        // Once a class is taken at the top, a Novice's keys are over: the
+        // morph is fed as it is without `--novice`.
+        let novice = sim.camp.is_some() && !sim.cur.players[0].kit.is_graduated();
+        let both = novice && sim.morph.is_some();
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
-        let take = keys.just_pressed(KeyCode::KeyX) || novice_x || morph_x;
-        let salve = keys.just_pressed(KeyCode::KeyZ) || novice_z;
+        let take = keys.just_pressed(KeyCode::KeyX) || novice_x || novice_take.is_some() || morph_x;
+        let salve = novice && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
         let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
         let hp = sim.cur.players[0].health;
         let me = sim.cur.players[0].pos;
@@ -8200,9 +8269,31 @@ fn tick_sim(
             morph,
             camp_note,
             morph_note,
+            offer_pick,
             ..
         } = &mut *sim;
-        if take {
+        // **The stop at the top of the climb**: a number picks a class off
+        // the rock's list, and `X` takes it.
+        let offered = camp.is_some() && cur.may_step_up(0);
+        if offered {
+            for (key, class) in novice::OFFER_KEYS.into_iter().zip(sim::class::MOVERS) {
+                if keys.just_pressed(key) {
+                    *offer_pick = Some(class);
+                }
+            }
+        } else {
+            *offer_pick = None;
+        }
+        if novice_take.is_some() {
+            *offer_pick = novice_take;
+        }
+        let stepping = match (*offer_pick, camp.as_mut()) {
+            (Some(class), Some(c)) if take => c.step_up(cur, class),
+            _ => false,
+        };
+        if stepping {
+            *camp_note = None;
+        } else if take {
             match (camp.as_mut(), morph.as_mut()) {
                 (Some(c), Some(k)) => {
                     *camp_note = Some((novice::take_either(c, k, cur), frame + 60 * 6));
@@ -8287,7 +8378,9 @@ fn tick_sim(
         // Training's alone: the dummy is this machine's, and the seats are
         // the world's -- changed here, on one machine only, they would split
         // the two worlds apart. Online, every seat is somebody.
-        if training && keys.just_pressed(key) {
+        // The rock's list at the top of the climb takes the number keys.
+        let at_the_rock = sim.camp.is_some() && sim.cur.may_step_up(0);
+        if training && !at_the_rock && keys.just_pressed(key) {
             sim.dummy = mode;
             reseat(&mut sim);
         }
@@ -8434,11 +8527,10 @@ fn tick_sim(
                 // What changed outside the inputs before this frame -- the
                 // dummy keys' seating -- is applied as the tape says.
                 let at = playback.at as u32;
-                let mut seats = None;
+                let mut changes = Vec::new();
                 for (frame, event) in &playback.tape.events {
                     if *frame == at {
-                        let sim::replay::Event::Seats(n) = event;
-                        seats = Some(*n);
+                        changes.push(*event);
                     }
                 }
                 match playback.tape.frames.get(playback.at) {
@@ -8452,8 +8544,8 @@ fn tick_sim(
                         sim.playing = None;
                     }
                 }
-                if let Some(n) = seats {
-                    sim.cur.seats = n;
+                for change in changes {
+                    change.apply(&mut sim.cur);
                 }
             }
             // Remembered before the tick, so one press of `[` lands on the
@@ -8467,6 +8559,7 @@ fn tick_sim(
                 ..
             } = &mut *sim;
             shot_stone(cur);
+            shot_bred(cur);
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);
@@ -8717,19 +8810,29 @@ fn looking_at_her_feet(w: &World) -> (u16, i16) {
 /// capture can show a take and a salve without a person at the keys.
 /// `NEAR@5:2` stands player one a metre off the third piece lying about
 /// (the wreck is laid on the first frames, so it is a step, not a start),
-/// facing it. **A screenshot hook only**, like `SHOT_AT`: it acts on the
+/// facing it. `TAKE@40:2` takes the second class on the rock's list on the
+/// first frame from 40 on that it may (`X` and the number, for a picture of
+/// the flare). **A screenshot hook only**, like `SHOT_AT`: it acts on the
 /// local world, and nothing in the simulation reads it. Returns whether `X`
 /// and `Z` are pressed this frame.
-fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
+fn shot_novice(w: &mut World, frame: u32) -> (bool, bool, Option<sim::Class>) {
     let Some(spec) = platform::env("SHOT_NOVICE") else {
-        return (false, false);
+        return (false, false, None);
     };
-    let (mut x, mut z) = (false, false);
+    let (mut x, mut z, mut take) = (false, false, None);
     for step in spec.split(',') {
         let Some((what, at)) = step.trim().split_once('@') else {
             continue;
         };
         let (at, arg) = at.split_once(':').unwrap_or((at, ""));
+        // Not on one frame only: an update may step the world more than once.
+        if what.trim().eq_ignore_ascii_case("TAKE")
+            && at.trim().parse::<u32>().is_ok_and(|at| frame >= at)
+            && w.may_step_up(0)
+        {
+            let n: usize = arg.trim().parse().unwrap_or(1);
+            take = sim::class::MOVERS.get(n.saturating_sub(1)).copied();
+        }
         if at.trim().parse::<u32>() != Ok(frame) {
             continue;
         }
@@ -8748,7 +8851,7 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
             _ => {}
         }
     }
-    (x, z)
+    (x, z, take)
 }
 
 /// `SHOT_MORPH=NEAR@5:1,X@6,CAGE@10,Z@20,FIGHT@30:60,Z@40` for `--morph`:
@@ -8757,7 +8860,7 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
 /// one a metre off the nth part lying about, facing it; `CAGE@f` stands them
 /// three metres from the cage, facing it; `FIGHT@f:s` counts `s` seconds of
 /// fighting to the morph's hunger without a fight; `HURT@f:hp` sets player
-/// one's health. **A screenshot hook only**, like `SHOT_NOVICE`: it acts on
+/// one's health; `BEAST@f:m` puts the Brackenmaw, awake, `m` metres off. **A screenshot hook only**, like `SHOT_NOVICE`: it acts on
 /// the local world and the keeper, and nothing in the simulation reads it.
 /// Returns whether `X` and `Z` are pressed this frame.
 fn shot_morph(sim: &mut Sim) -> (bool, bool) {
@@ -8801,6 +8904,16 @@ fn shot_morph(sim: &mut Sim) -> (bool, bool) {
                 .appetite
                 .fought_for(arg.trim().parse().unwrap_or(60)),
             "CAGE" => stand(k.home, 3),
+            // The Brackenmaw, awake, that many metres up `+x` of you.
+            "BEAST" => {
+                let at = cur.players[0].pos;
+                if let Some(m) = cur.monsters[0].as_mut() {
+                    let gap = sim::Fx::from_int(arg.trim().parse().unwrap_or(16));
+                    m.pos = sim::V3::new(at.x.add(gap), at.y, at.z);
+                    m.brain.grace = 0;
+                    m.own[0] = 1;
+                }
+            }
             "NEAR" => {
                 if let Some(&(_, at)) = k.ground.get(arg.trim().parse().unwrap_or(0)) {
                     stand(at, 1);

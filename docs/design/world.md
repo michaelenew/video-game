@@ -158,6 +158,17 @@ trophy's creature you can see at once, in the same order every time. The count a
 and they *are* spent (fed). The rules, the numbers and why are
 [exploration/0022](exploration/0022_crossbreeding.md) §12.
 
+**The morph has moods (2026-12-22, from play: it stood far off almost
+always).** With nothing near that could hurt you it keeps within about two
+metres, watches you, and now and then goes to sniff something and comes back.
+With a creature near that is not after you it tucks in behind you, on the far
+side from it. With something after you it runs behind the nearest cover it
+cannot be seen past (else well back), low, and stays there; a beat after it
+passes, it comes out. What counts is what a creature is doing, never that it
+exists. It is what is drawn and told only -- nothing in a fight reads it --
+and every distance and time is a `Keep` knob. The rule is `tend::walk`, for
+the game's morph and the rig's alike.
+
 ### Sidegrades — ⚠️ parked, 2026-09-30
 
 *Not being built. Kept as the shape the parked system would take if it is

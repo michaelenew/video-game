@@ -70,6 +70,8 @@ fn a_part_beyond_take_reach_is_said_with_its_distance() {
     let mut s = Session::new();
     s.run("start underfall novice morph; look 116; step 10");
     lay_talon(&mut s, 40.0, 0.0);
+    // It has to have been on the screen to be spoken of.
+    s.run("look at near; look 0 -5; step 30; obs");
     let said = s.run("take lakestilts talon");
     assert!(said.starts_with("error out_of_reach"), "{said}");
     assert!(said.contains("40 m") && said.contains("30 m"), "{said}");

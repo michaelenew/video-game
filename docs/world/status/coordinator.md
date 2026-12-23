@@ -1524,3 +1524,215 @@ Underfall round 13 goes now.
   looks like turf; unwalked. Upper climb for skill 75 still 0/10: catching
   ledges failed, switchbacks being tried on one stretch.
 - Look holds the second working slot (Engine parked).
+
+## 2026-12-23 02:00 UTC — Creature's living Underfall merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 2221f15b. Sits on
+  the line (1e4b45fd); its gate PASS in 552 s, 3167 passed, stands.
+- No relict wakes; 33 kinds all live; homes re-placed on the ground as the
+  water now lies. The stone failures were test staging (a blow written into
+  a swimmer resting under water), not a lost warning; no assertion changed.
+- Known: east bank kills a stander in 14 s (walker takes 0); bodies on the
+  main way 106 against 172; row 5 loses windups to the depth check; no
+  walks or pictures of the re-stocked place. Den rule is Creature's first
+  job when next woken. Creature parked.
+
+## 2026-12-23 02:35 UTC — Rig's last merged
+
+- Merged whole: `claude/world-rig` (the head gated). gate.sh on the merge
+  with the line (6395e4b7): PASS in 1048 s, 3173 passed, 0 failed. Only
+  crates/play, rig/ and docs/.
+- My call on what the tool tells unseen: off-screen attackers by side and
+  distance, and the Brackenmaw's fall or flight, stay (hearing); pieces
+  within 12 m never on screen are a leak, to come out when Rig is woken.
+- Rig parked. Owed when woken: the bot fighting in water; the way home off
+  a crag; skill 75 skipping a line stone.
+- Queue: Look 80b18801 (creature skin), full gate next.
+
+## 2026-12-23 02:35 UTC — Systems 07 merged
+
+- Merged whole (fast-forward): `claude/world-systems` 5fe03953. Sits on the
+  line (03883a8c); gate PASS at a1e277ff (471 s, 3192 passed), two docs
+  since. Morph stays close and hides; feeding a trophy shows; a Novice may
+  take a first class at the broken rock on top.
+- Unwalked, class keys never pressed in the real game, sounds unheard; a
+  60 m drop 2 m from the rock; the reward is a text panel on bare ground.
+  Owner's defaults listed in systems/offer-07.md, open to overrule.
+- A first try clashed with Rig's play changes and my disk filled (45 GB of
+  old build output in mergecheck; cleaned with clean-targets.sh).
+- Systems parked. Queue: Look 80b18801 (creature skin).
+
+## 2026-12-23 03:25 UTC — Look's skin and fall merged; the sim frame is at its budget
+
+- Merged whole: `claude/world-picture` 7aea52f6 (bred creatures painted
+  from their genes; the great fall without its zigzag). gate.sh on the merge
+  with the line (034868a0): PASS in 788 s, 3201 passed, 0 failed — but
+  TIMING: MISS. No sim file in the offer, so the miss is the line's.
+- The miss: worst sim frame 350-380k ns against 347k (the valley's cliffs),
+  failing about half of runs on this container. Same test, same machine,
+  three runs each: ba32fd6f 200-241k; e20cacea 305-328k; 0a40ba81 212-299k;
+  f94180b8 302-325k; 1af03875 212-349k; 740d8390 322-377k; 1e4b45fd
+  308-367k; 6395e4b7 352-361k. Too noisy to name one merge. This container
+  restarted and runs about 1.3x slower than yesterday (ba32fd6f measured
+  129-190k then). Leads' own machines reported 144-230k tonight.
+- So: the valley's cliffs frame has roughly 1.5x'd since ba32fd6f and sits
+  near the budget on a slow host. Engine's first job when it next has a
+  slot: profile that frame, say what grew, bring it back under 250k here.
+
+## 2026-12-23 03:15 UTC — PAUSED by the owner
+
+- The owner: "Pause". Underfall and Look told to stop workers, push work in
+  hand to their own branches, and hold. Engine, Creature, Shelf, Rig,
+  Systems were already parked. My check-in is switched off. Nothing is
+  running here.
+- Line: 693db93d, gate PASS on tests; sim frame timing at its budget (see
+  above). On resuming: Engine first, for that frame.
+- In hand when paused: Underfall's upper climb (choice A: the foot, then
+  the line as switchbacks); Look's climb stones and the top.
+
+## 2026-12-23 05:15 UTC — Resumed; Engine's frame fix merged
+
+- The owner: fill each 5-hour usage window without hitting the limit
+  (windows from ~04:05Z). Resumed at three leads, two workers each: Engine,
+  Underfall, Look. Hold at 08:20Z.
+- Merged whole (fast-forward): `claude/world-engine` 35624356. Sits on the
+  line (f889a3af); its gate PASS in 545 s, 3203 passed, TIMING OK, stands.
+- The frame: cause was Engine's own `lto = "off"` for quick test builds, not
+  any merge (ba32fd6f and 693db93d cost the same built the same way). Fix: a
+  moving box is asked if it is near before it is moved. Measured here after
+  the merge: 159k and 161k ns (was 350-380k), this machine at 141% of the
+  yardstick. Budget 347k.
+- net `meet` test: now requires at least one side to hear "left", still
+  both to agree; read as a flaky-wait fix, not a loosened rule.
+
+## 2026-12-23 05:55 UTC — Engine's slow tests and library sharing merged
+
+- Merged whole (fast-forward): `claude/world-engine` 0d50f3da (not the
+  branch tip: the plunge pool is ahead and unready). Sits on the line
+  (88ab3d18); gate PASS, 3204 passed, TIMING OK (930 s, machine shared).
+- Brackenmaw traced sight to 8 seats a frame, 6 empty: 28 -> 16 us. Three
+  long fall tests 190 -> 96 CPU-seconds. Library sharing no longer mixes
+  two checkouts' builds.
+- Underfall's foot: no stone helped; cause is falls from stands 6-11 onto
+  dry ground and shallows. My call: A (plunge pool, Engine) and B (the
+  line as switchbacks) together.
+
+## 2026-12-23 06:20 UTC — Look's climb stones merged
+
+- Merged whole: `claude/world-picture` 8d6859c0 (the climb's stones drawn
+  as fallen rock, not cones with discs). gate.sh on the merge with the line
+  (fc75ad7e): PASS in 780 s, 3208 passed, 0 failed, TIMING OK. Test run
+  538 s (was ~720 s before Engine's trim).
+- Known: plain tops, one ruled crack, round stones still round from above;
+  not on a real card, browser page or blind walk.
+- Palette: agreed with Look — school owns the one vivid colour on the magic
+  parts; each kind its own quieter body colour; must read at 10-25 m.
+
+## 2026-12-23 06:35 UTC — Engine's plunge pool merged
+
+- Merged whole (fast-forward): `claude/world-engine` faceaa7f. Sits on the
+  line (cd60308b); gate PASS in 413 s, 3211 passed, TIMING OK, stands.
+- Lake bed 1.8-3 m down in two bays under the climb's stones, fifteen round
+  digs; worst frame 109 us; no creature home moved; nine fewer plants.
+- Not done: no fighter dropped off the stones into it; three stones over
+  the apron still hurt (Underfall's). Underfall measuring before/after.
+
+## 2026-12-23 06:55 UTC — Engine's water walks merged; a rig fault that taints old walks
+
+- Merged whole (fast-forward): `claude/world-engine` 66c629a0. Sits on the
+  line (312d682c); gate PASS at 3394511d (423 s, 3219 passed), two docs
+  since.
+- Three blind walks in the water (playtests/2026-12-23_water): a fall of
+  20 m into the plunge pool unhurt, then a climb to the top; swimmers got
+  out; fights read from a few metres. 800 falls by bodies: pool 334 none
+  hurt; stone on stone 314, 214 hurt; bank 152, 133 hurt; none died.
+- RIG FAULT, fixed: no picture given to a tester ever showed a bred
+  creature since 17 December — only the words did. Earlier walks' remarks
+  on creatures (popping, unseen, struck from nowhere) must be re-read with
+  that in mind; later walks are not like-for-like.
+- Game's longest test 99 -> ~25 CPU-seconds.
+
+## 2026-12-23 07:10 UTC — Look's top of the climb merged
+
+- Merged whole: `claude/world-picture` 6dbe22ae (the lid's top drawn from
+  the boxes it is solid from; turf, gravel and worn rock; pines; the
+  mountain as ridged rock). gate.sh on the merge with the line (90213004):
+  PASS in 583 s, 3226 passed, 0 failed, TIMING OK.
+- Cost to watch: at the exit, vertices 0.64 -> 0.96 M (+50%), frame +6% on
+  the software renderer; +14 MB mesh; first view +0.3 s.
+- Known: the hole's rim in 5 m square steps; lip crystals as plain posts;
+  the peg and the Tumble old; not on a real card, browser or blind walk.
+
+## 2026-12-23 07:40 UTC — Look's creature colours merged
+
+- Merged whole (fast-forward): `claude/world-picture` aca5e847. Sits on the
+  line (3243d8d3); gate PASS at bace684d (657 s, 3229 passed, TIMING OK),
+  status file since.
+- A school owns one vivid colour on its magic parts; each kind its own
+  quieter body colour; crests as ribbed fins.
+- Known: STONE does not read at 10-25 m (its parts wear the players'
+  stones' grey); blood and shadow have no kind; 21 same-haunt pairs close
+  for a red-green colour-blind eye; U8's swarm nearly vanishes on the lake.
+- My calls on Engine's shots: reach given back in water behind a knob
+  (75% speed and fade stay). Owner may overrule.
+
+## 2026-12-23 07:50 UTC — Look's den mouths and first-class rock merged
+
+- Merged whole (fast-forward): `claude/world-picture` 003d8376. Sits on the
+  line (18701bcd); gate PASS at 7b77d91f (430 s, 3233 passed, TIMING OK),
+  status file since. Drawing and sound only.
+- Known: dens found at 8 m, not 12 m; the rock is a drum; flare's frame
+  time unmeasured, sound never listened to, three classes' flares unseen.
+- Underfall: the switchback line NOT taken (catches more falls, nobody
+  higher, fails underfall_line_falls). Next window: widen the 27 small
+  stones in today's layout. Pool: skill 50 apron-to-lookout 3/7 -> 6/7.
+- Correction: the blind Novice who "climbed to the top" was carried by the
+  tool's `climb course`; no middling hand has been shown to reach the top.
+
+## 2026-12-23 08:10 UTC — Underfall's second stone and view rock merged
+
+- Merged whole: `claude/world-underfall` 8fc3233c (line stones 2 and 3
+  moved aside; the view rock bigger with two slabs). gate.sh on the merge
+  with the line (fa99ac96): PASS in 930 s, 3234 passed, 0 failed, TIMING OK.
+- Pool, skill 50, apron to lookout, all ten seeds: 4/10 with 4 deaths
+  before, 7/10 with 2 deaths after. Skill 75 to the top: 0/10 still.
+- Known: view rock not findable from the main way up; no blind walk.
+
+## 2026-12-23 08:20 UTC — Engine's shots in water merged
+
+- Merged whole: `claude/world-engine` 654140f4 (a shot in water is late,
+  not short: knob `water_shot_reach`, on). gate.sh on the merge with the
+  line (e1a9768a): PASS in 939 s, 0 failed, TIMING OK.
+- 800 fights at range: good throws ending short 51% -> 0.1%; won in two
+  minutes 264 -> 471. Bot never steps closer; no person has played it.
+- Class note for the owner, not tuned: the bot's Elementalist and Dual
+  mage lose to the Brackenmaw 0/10 on dry ground and in deep water.
+- My last two gates ran 930 and 939 s (test run ~650 s) against 583 s
+  earlier; cause not known.
+
+## 2026-12-23 08:35 UTC — Look's swimming fight poses merged; fleet held
+
+- Merged whole: `claude/world-picture` cfca5a17 (view only: a swimmer's
+  attack, dodge, hit and stagger poses). gate.sh on the merge with the line
+  (3472d3d4): PASS in 675 s, 3241 passed, 0 failed, TIMING OK.
+- Known: from behind the attack hardly differs; struck and side-dodging
+  swimmers never seen in the game; frame time for offers 5-7 unmeasured.
+- All three leads hold with everything pushed. Wake at 09:10Z (next
+  window): Engine, Underfall, Look, two workers each.
+
+## 2026-12-23 10:15 UTC — Engine's range walks, an aim fault in water, shorter tests merged
+
+- Merged whole (fast-forward): `claude/world-engine` e9ea73f5. Sits on the
+  line (b91d7dbb); gate PASS at 8b7f7f74 (573 s, 3245 passed, TIMING OK);
+  since then documents and a comment in test-all.py.
+- Aim fault fixed (aim.rs): a swimmer's swing followed the camera into the
+  deep and a shot at a body in water went to the lake bed; close attacks
+  that did 0 in water now land. Not played by a person.
+- Rig fault fixed: testers' pictures never drew a shot, effect or swing.
+- Five blind walks: late shots still unanswered (Brackenmaw closes 23 m in
+  four seconds); neither caster found the fight fair. Five of five found
+  no first step on the Shelf's spiral mountain.
+- no_traps 190 -> 83, underfall_course 66 -> 40 CPU-seconds. My gate's
+  spread is the shared cores; not a fault.
+- Underfall (not offered): widened small stones, skill 75 median height
+  54 -> 79 m, top 0/10 still; mending experiment running in the tool.

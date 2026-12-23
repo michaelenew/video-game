@@ -2516,6 +2516,7 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3061,7 +3062,7 @@ impl World {
     /// same spot, facing the same way, with the same wins and the same share
     /// of its bar -- a change is not a heal -- and whatever the old class
     /// had out in the world is taken back, because it was the old class's.
-    fn recast_in_place(&mut self, i: usize, class: Class) {
+    pub(crate) fn recast_in_place(&mut self, i: usize, class: Class) {
         let was = self.players[i];
         if was.class == class {
             return;
@@ -3539,6 +3540,7 @@ impl World {
                 Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
+                Some(Destination::Become(class)) => self.stepped_up(i, class),
                 _ => {}
             }
         }
@@ -6722,7 +6724,7 @@ impl World {
                 let reach = aim::soaked_reach(from, dir, reach, most, &ground);
                 let mut born = cast(EffectKind::Javelin, from, dir, reach);
                 let speed = t::javelin_speed().max(Fx::ONE);
-                let cost = crate::water::spent_along(&ground, from, dir, reach);
+                let cost = crate::water::time_along(&ground, from, dir, reach);
                 born.life = (cost.div(speed).div(DT).to_int().max(1) as u16)
                     .saturating_add(t::javelin_rest());
                 spawn_effect(&mut self.effects, born);
@@ -12299,11 +12301,18 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             } else {
                 aim::Stand::fighter()
             };
-            p.stoop = aim::stoop(input, p.grounded, stands);
-            let up = aim::underfoot_up(who, scene);
-            aim::swing_path(
-                p.pos, p.facing, input, p.grounded, reach, m.hand, stands, up,
-            )
+            if crate::water::fighting(p, scene.arena) {
+                let stands = aim::swing_stands(who, input, p.pos, p.facing, reach, scene);
+                let (path, drop) = aim::swing_afloat(p.pos, p.facing, input, reach, m.hand, stands);
+                p.stoop = drop;
+                path
+            } else {
+                p.stoop = aim::stoop(input, p.grounded, stands);
+                let up = aim::underfoot_up(who, scene);
+                aim::swing_path(
+                    p.pos, p.facing, input, p.grounded, reach, m.hand, stands, up,
+                )
+            }
         }
         aim::Kind::AtTheMechanic => aim::mechanic_path(p.pos, &p.mechanic),
         // From the stone she is holding churning, flat toward the crosshair's
@@ -12694,10 +12703,10 @@ fn step_mechanic(p: &mut Player, arena: &Terrain) {
             met,
         }) => {
             let step = vel.scale(DT);
-            // Under water it covers less of its step, and spends all of it
-            // (`crate::water`): slower, and short of its range.
+            // Under water it covers less of its step, and spends what it
+            // covers (`crate::water`): slower, not short of its range.
             let next = crate::water::leg(arena, pos, step);
-            let gone = travelled.add(step.flat_len());
+            let gone = travelled.add(crate::water::toll(arena, pos, next, step.flat_len()));
             p.mechanic = Mechanic::Shield(if outbound {
                 if gone.raw() >= t::shield_range().raw() {
                     // **Planted means standing on the floor** under where it
@@ -14267,11 +14276,11 @@ impl World {
             dir,
             reach,
         );
-        // In water it gets less far on the move's reach, and takes longer.
+        // In water it takes longer over the move's reach.
         let ground = self.terrain();
         let most = moves::get(p.class, kind).reach;
         born.reach = aim::soaked_reach(from, dir, reach, most, &ground);
-        let cost = crate::water::spent_along(&ground, from, dir, born.reach);
+        let cost = crate::water::time_along(&ground, from, dir, born.reach);
         let step = t::thrown_speed().mul(DT);
         born.life = if step.raw() > 0 {
             cost.div(step).to_int().clamp(1, u16::MAX as i32) as u16
@@ -17545,12 +17554,15 @@ fn decoy_for(
         let c = beast.nearest_to(at);
         V3::new(at.x.sub(c.x), Fx::ZERO, at.z.sub(c.z)).flat_len()
     };
-    let mine = near(real.pos);
+    // Measured only if there is a stand-in to measure against: it is every
+    // part of the beast, for every fighter, every frame.
+    let mut mine: Option<Fx> = None;
     let mut best: Option<(V3, Fx)> = None;
     for e in effects.iter().flatten() {
         if !(e.is_a_thrall() || e.is_a_heart()) || e.owner as usize != i {
             continue;
         }
+        let mine = *mine.get_or_insert_with(|| near(real.pos));
         let far = near(e.pos);
         if far.raw() >= mine.raw() {
             continue;
@@ -21936,7 +21948,9 @@ impl World {
     ///
     /// A species without the senses row is the Ridgeback's glance exactly:
     /// it perceives everybody, and nothing is asked, so a fight without
-    /// filters costs nothing here and hashes as it did.
+    /// filters costs nothing here and hashes as it did. Nor is anything asked
+    /// for a creature that does not look this frame
+    /// ([`Monster::glances_now`]).
     fn senses(&self, ground: &Terrain, field: &Field) -> [Senses; MAX_MONSTERS] {
         let mut out = [Senses::ALL; MAX_MONSTERS];
         if !self.monsters.iter().flatten().any(|m| m.sp().fight.row) {
@@ -21958,11 +21972,18 @@ impl World {
         for (slot, beast) in self.monsters.iter().enumerate() {
             let Some(m) = beast else { continue };
             let sp = m.sp();
-            if !sp.fight.row {
+            if !sp.fight.row || !m.glances_now() {
                 continue;
             }
             let head = m.head();
             for (i, p) in self.players.iter().enumerate() {
+                // Nobody looks for the dead, or for an empty seat, which is a
+                // kilometre down: a line of sight to each was two fifths of a
+                // Brackenmaw's fight (2026-12-23).
+                if p.health <= 0 {
+                    out[slot].perceived[i] = false;
+                    continue;
+                }
                 let q = Quarry {
                     pos: p.pos,
                     vel: p.vel,

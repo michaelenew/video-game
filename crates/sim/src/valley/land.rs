@@ -316,6 +316,9 @@ pub struct Land {
     h: i64,
     starts: Vec<u32>,
     entries: Vec<u16>,
+    /// Per fine cell: can any of its features put water here?
+    /// ([`Land::may_be_wet`])
+    wet: Vec<bool>,
     /// [`rise`] at every [`RISE_STEP`] off a floor's edge, for a floor to
     /// bound the ground a piece makes from below ([`Seg::cannot_matter`]).
     rises: Vec<Fx>,
@@ -702,18 +705,26 @@ impl Land {
         let (fw, fh) = (w * FINE, h * FINE);
         let mut starts = Vec::with_capacity((fw * fh) as usize + 1);
         let mut entries = Vec::new();
+        let mut wet = Vec::with_capacity((fw * fh) as usize);
         starts.push(0);
         for cz in 0..fh {
             for cx in 0..fw {
                 let list = &lists[((cz / FINE) * w + cx / FINE) as usize];
                 let lo = ((x0 * FINE + cx) * side, (z0 * FINE + cz) * side);
                 self.relevant(list, lo, (lo.0 + side - 1, lo.1 + side - 1), &mut entries);
+                let from = *starts.last().unwrap_or(&0) as usize;
+                wet.push(entries[from..].iter().any(|&k| {
+                    self.segs
+                        .get(k as usize)
+                        .is_some_and(|s| s.water.is_some() || s.flood.raw() > DRY.raw())
+                }));
                 starts.push(entries.len() as u32);
             }
         }
         (self.x0, self.z0, self.w, self.h) = (x0 * FINE, z0 * FINE, fw, fh);
         self.starts = starts;
         self.entries = entries;
+        self.wet = wet;
     }
 
     /// **The features of a list that can matter anywhere in a box of the
@@ -814,17 +825,30 @@ impl Land {
         }
     }
 
-    /// The features near a map point, by index: ways' pieces first, then
-    /// pads.
-    fn near(&self, x: Fx, z: Fx) -> &[u16] {
+    /// The fine cell a map point is in, by index; none off the land.
+    fn fine_cell(&self, x: Fx, z: Fx) -> Option<usize> {
         let (cx, cz) = (
             Self::fine(x.raw() as i64) - self.x0,
             Self::fine(z.raw() as i64) - self.z0,
         );
-        if cx < 0 || cz < 0 || cx >= self.w || cz >= self.h {
+        (cx >= 0 && cz >= 0 && cx < self.w && cz < self.h).then(|| (cz * self.w + cx) as usize)
+    }
+
+    /// **Can there be water at a map point at all?** No where nothing that
+    /// holds water reaches its cell, and there [`Land::sample`]'s `water` is
+    /// `None`. One read, for whoever wants only the water: a sample is most
+    /// of a frame's cost, and twelve blades asking their own path for water
+    /// on dry ground were a third of a Reaver's (2026-12-23).
+    pub fn may_be_wet(&self, x: Fx, z: Fx) -> bool {
+        self.fine_cell(x, z).is_some_and(|c| self.wet[c])
+    }
+
+    /// The features near a map point, by index: ways' pieces first, then
+    /// pads.
+    fn near(&self, x: Fx, z: Fx) -> &[u16] {
+        let Some(c) = self.fine_cell(x, z) else {
             return &[];
-        }
-        let c = (cz * self.w + cx) as usize;
+        };
         &self.entries[self.starts[c] as usize..self.starts[c + 1] as usize]
     }
 

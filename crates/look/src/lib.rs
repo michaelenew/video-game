@@ -18,7 +18,9 @@
 //! true about is moved into the derivation, so the next arena starts closer.
 
 pub mod brackenmaw;
+pub mod brood;
 pub mod cave;
+pub mod class;
 pub mod cover;
 pub mod crystal;
 pub mod edge;
@@ -28,12 +30,14 @@ pub mod growth;
 pub mod hide;
 pub mod lightwell;
 pub mod magic;
+pub mod morsel;
 pub mod palette;
 pub mod sheet;
 pub mod skies;
 pub mod sky;
 pub mod stone;
 pub mod strokes;
+pub mod summit;
 pub mod swatch;
 pub mod tint;
 pub mod waders;

@@ -171,4 +171,84 @@ impl World {
             }
         }
     }
+
+    /// **Where shots ran out under the water this frame**, for the picture and
+    /// the sound to mark: a shot that ends in open water with nothing there
+    /// looks like one that failed. Bolts, gusts, shards and thrown effects at
+    /// the point they were last at, and every line delivered at once at its
+    /// far end on the frame it came out. Only what ran out of reach: one that
+    /// met a body or a wall has its own mark. A query on two snapshots, as
+    /// [`World::splashes`] is; nothing in the simulation reads it.
+    pub fn spent_in_water(&self, before: &World, mut found: impl FnMut(V3)) {
+        if !self.valley.on || before.map_origin() != self.map_origin() {
+            return;
+        }
+        let ground = self.terrain();
+        let mut end = |at: V3| {
+            if ground
+                .water_surface_at(at.x, at.z)
+                .is_some_and(|surface| at.y.raw() < surface.raw())
+            {
+                found(at);
+            }
+        };
+        // Gone, or its place taken by a newer one, within a frame's flight of
+        // its range.
+        macro_rules! flights {
+            ($field:ident, $range:expr, $speed:expr) => {
+                for (was, now) in before.$field.iter().zip(self.$field.iter()) {
+                    let Some(was) = was else { continue };
+                    let flying = now.is_some_and(|n| n.travelled.raw() > was.travelled.raw());
+                    let step = $speed(was).mul(DT);
+                    if !flying && was.travelled.add(step).raw() >= $range(was).raw() {
+                        end(water::leg(&ground, was.pos, was.dir.scale(step)));
+                    }
+                }
+            };
+        }
+        flights!(
+            bolts,
+            |_: &crate::bolt::FireBolt| t::fire_bolt_range(),
+            |_: &crate::bolt::FireBolt| t::fire_bolt_speed()
+        );
+        flights!(
+            gusts,
+            |g: &crate::gust::Gust| g.gale.source().reach,
+            |g: &crate::gust::Gust| g.gale.speed()
+        );
+        flights!(
+            debris,
+            |_: &crate::debris::Shard| t::debris_range(),
+            |_: &crate::debris::Shard| t::debris_speed()
+        );
+        for (was, now) in before.effects.iter().zip(self.effects.iter()) {
+            let Some(was) = was else { continue };
+            let going = now.is_some_and(|n| n.kind == was.kind && n.age > was.age);
+            if going || was.age.saturating_add(1) < was.life {
+                continue;
+            }
+            match was.kind {
+                EffectKind::Crescent => end(was.head(&ground)),
+                EffectKind::ShadowFan => {
+                    for blade in 0..moves::reaver::blades(was.slot) {
+                        end(was.fan_blade_at(blade, &ground));
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (was, now) in before.players.iter().zip(self.players.iter()) {
+            let Action::Active { kind, .. } = now.action else {
+                continue;
+            };
+            if matches!(was.action, Action::Active { .. })
+                || water::of_move(now.class, kind) != Soak::Shot
+            {
+                continue;
+            }
+            if let Some(out) = hitbox(now).filter(Hitbox::is_a_beam) {
+                end(out.to);
+            }
+        }
+    }
 }

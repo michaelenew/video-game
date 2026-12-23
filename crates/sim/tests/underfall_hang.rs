@@ -45,6 +45,9 @@ fn cm(v: Fx) -> i32 {
 /// an edge a push into its wall does not climb: `(x, z, tier, y)` of each.
 fn hangs(xs: (i32, i32), zs: (i32, i32), step: (usize, usize)) -> (u32, Vec<(i32, i32, i32, i32)>) {
     let mut w = novice();
+    // Nobody else in it: the Brackenmaw on its loop is a third of a frame
+    // and no part of the question.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
     let o = w.map_origin();
     let (mut walks, mut stuck) = (0, Vec::new());
     for tier in [36, 27, 18, 9] {

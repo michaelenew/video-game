@@ -2288,6 +2288,19 @@ impl Monster {
         x
     }
 
+    /// **Will it look round this frame?** What [`Monster::glance`] is about to
+    /// do with its `senses`, asked first: on every other frame they are not
+    /// read, so `World::senses` does not work them out. Whatever keeps
+    /// [`Monster::step_with`] from reaching a glance belongs here too; saying
+    /// yes to a frame with none is only slower, saying no to one with a glance
+    /// would have it see everybody.
+    pub fn glances_now(&self) -> bool {
+        self.health > 0
+            && self.frozen == 0
+            && self.sp().fight.sight.is_none()
+            && self.brain.glance_left == 0
+    }
+
     /// Take a look, if one is due.
     ///
     /// Between glances the creature is working from stale information. That is
@@ -3500,7 +3513,7 @@ impl Monster {
             ))
             .mul(DT);
         let from = V3::new(self.pos.x, self.pos.y.add(thrown_over(&m)), self.pos.z);
-        let run = crate::water::run(arena, from, V3::from_turns(self.yaw), air);
+        let run = crate::water::coast(arena, from, V3::from_turns(self.yaw), air);
         if run.wet.raw() > 0 {
             let cm = crate::lore::to_cm(run.dist);
             self.brain.stop = Some(self.brain.stop.map_or(cm, |s| s.min(cm)));

@@ -631,7 +631,7 @@ fn dry_ground_costs_nothing_and_water_never_stops_a_shot() {
         let reach = fx(i as f32 * 0.137);
         let got = water::run(&dry, from, dir, reach);
         assert_eq!((got.dist, got.wet), (reach, Fx::ZERO));
-        assert_eq!(water::spent_along(&dry, from, dir, reach), reach);
+        assert_eq!(water::time_along(&dry, from, dir, reach), reach);
     }
     for i in 0..200 {
         let share = water::shot_share(fx(i as f32 * 0.5));
@@ -732,4 +732,48 @@ fn a_bred_creatures_throw_is_slowed_like_anybodys() {
     }
     println!("{moves} thrown moves, {slowed} shorter in the lake: {seen:?}");
     assert!(moves > 0 && slowed * 2 > moves, "{slowed} of {moves}");
+}
+
+/// **A shot in the water gets as far as it would in air, only later**
+/// (`tuning::water_shot_reach`): a fire bolt sent level a metre under, from
+/// where the lake is deep, against one with the water's rules off. With the
+/// reach given up it is short by the quarter it is slow by.
+#[test]
+fn a_shot_in_the_water_is_late_and_not_short() {
+    let _held = KNOBS.lock().unwrap_or_else(|e| e.into_inner());
+    let flight = || {
+        let mut w = world(Class::Elementalist);
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
+        w.bred.on = false;
+        let o = w.map_origin();
+        let from = V3::new(fx(0.0), fx(-1.0), fx(420.0)).sub(o);
+        w.players[0].pos = from;
+        sim::bolt::light(&mut w.bolts, 0, from, V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE));
+        let (mut far, mut frames) = (0.0f32, 0u32);
+        let mut ends = Vec::new();
+        while let Some(b) = w.bolts[0] {
+            far = f(b.pos.sub(from).len());
+            frames += 1;
+            let before = w.clone();
+            w.advance([sim::Input::default(); 2]);
+            w.spent_in_water(&before, |at| ends.push(f(at.sub(from).len())));
+            assert!(frames < 600, "it never ends");
+        }
+        // Said once, on the frame it is gone, where it got to.
+        assert_eq!(ends.len(), 1, "{ends:?}");
+        assert!((ends[0] - far).abs() < 1.0, "{ends:?}, last seen at {far}");
+        (far, frames)
+    };
+    water_is(Water::Off);
+    let air = flight();
+    water_is(Water::On);
+    let water = flight();
+    oven::set_scalar(Scalar::WaterShotReach, 0);
+    let short = flight();
+    oven::reset_to_baked();
+    println!("metres and frames: air {air:?}, water {water:?}, reach given up {short:?}");
+    assert!(air.0 > 8.0, "{air:?}");
+    assert!((water.0 - air.0).abs() < 0.6, "{water:?} against {air:?}");
+    assert!(water.1 as f32 > 1.25 * air.1 as f32, "{water:?} {air:?}");
+    assert!(short.0 < 0.8 * air.0, "{short:?} against {air:?}");
 }

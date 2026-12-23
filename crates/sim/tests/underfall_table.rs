@@ -49,9 +49,11 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 32722;
-const TABLE_HASH: u64 = 0x04198efde16578c1;
+const TABLE_LEN: usize = 32713;
+const TABLE_HASH: u64 = 0x7eaf59cf7ffe3873;
 const SOLIDS_HASH: u64 = 0xa2f3aeb3e29ac733;
+// Re-pinned 2026-12-23, the plunge pool (`layout::PLUNGE`): nine plants of the
+// shallows fewer, where the shallows are now the pool. The solids are the same.
 // Re-pinned 2026-12-21, round 12 SIDES (`docs/world/sides12`): the builder's hill moved
 // 85 m west and 140 m on, to the west shore (`layout::HILL`); where it stood is the
 // plain again (`layout::bank`, flat at 1 m) and grows plants (+952: grass and sedge, the
