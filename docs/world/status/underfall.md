@@ -524,3 +524,10 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 
 - wide17 (`wt/upper16`): today's layout, the 27 small stones widened, the widest gaps closed; to the top at skill 50 and 75.
 - find17 (`wt/view16`): the view rock findable from the main way up; `summit::PEAK` deleted. Then a blind walk.
+
+**The view rock's way (12-23, 10:20Z), taken; no gate yet.** Four low slabs of bare rock beside the walk from the last tread to the brow (`perch::BREAK`, pictures in `docs/world/perch15`). Still wrong: the nearest reads as a flat-sided block, the far ones are small and dim, nothing shows from lower treads. `summit::PEAK` deleted.
+- **Blind walk 1** (`docs/world/playtests/2026-12-23_hill`, from the hill's foot): did not reach the summit, so it says nothing of the rock. The bot's `climb` stopped on the front way at y 43.3 (next step 3.9 m up); by hand they got to y 56.9, ran off the edge, lost 260 then 645, and left the hill for the fall. **The front way loses people: a job for later.**
+- They then climbed the whole fall with `climb course` and came out on top on 95 health.
+- Stuck 27 s on the Shelf's mountain at (-350.6, 190, 580): told Shelf.
+- **For the Rig lead's review**: `start underfall_hill` in `crates/play/src/lib.rs`, `lures.rs`, `tests/placed.rs` (now three steps from the hill's top), and one function made general (`stand_facing_in`).
+- Climb, first version widened (not merged): skill 75 to 50/95/140 m 6/0/0 -> 10/3/2 of 10; top still 0. Mending is being measured.

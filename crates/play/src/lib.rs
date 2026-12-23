@@ -445,9 +445,9 @@ const LAKE_MAW: (f32, f32) = (0.0, 385.0);
 /// The hung stone `start underfall_stones` stands them on, over the plunge
 /// pool (`x`, `z`; its top is asked of the ground).
 const STONES_AT: (f32, f32) = (-6.6, 552.6);
-/// Where `start underfall_hill` stands them: the foot of the builder's hill's
-/// front way (`spray::WAYS`), facing up it.
-const HILL_AT: (f32, f32) = (-148.0, 356.0);
+/// Where `start underfall_hill` stands them: the third step from the top of
+/// the builder's hill's front way (`spray::WAYS`), facing the next.
+const HILL_AT: (f32, f32) = (-157.8, 409.8);
 
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
@@ -648,7 +648,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, at the foot of a hill",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside",
         );
         out
     }
@@ -911,10 +911,10 @@ impl Session {
             self.stand_in_the_lake();
         }
         if stones {
-            self.stand_facing_in(STONES_AT, 22.0);
+            self.stand_facing_in(STONES_AT, 22.0, [0, 65536]);
         }
         if hill {
-            self.stand_facing_in(HILL_AT, 60.0);
+            self.stand_facing_in(HILL_AT, 80.0, [-65536, 0]);
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
@@ -1039,10 +1039,10 @@ impl Session {
     }
 
     /// **Stand the player at a place of the map**, on the highest thing under
-    /// `under`, facing north, which is the fall from the stones and up the
-    /// hill from its foot (`start underfall_stones`, `underfall_hill`). On the
+    /// `under`, facing the way given: the fall from the stones, the next step
+    /// from the hillside (`start underfall_stones`, `underfall_hill`). On the
     /// tape as an event.
-    fn stand_facing_in(&mut self, at: (f32, f32), under: f32) {
+    fn stand_facing_in(&mut self, at: (f32, f32), under: f32, facing: [i32; 2]) {
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         let o = self.w.map_origin();
         let (x, z) = (f(at.0).sub(o.x), f(at.1).sub(o.z));
@@ -1055,7 +1055,7 @@ impl Session {
         let stand = sim::replay::Event::Stand {
             seat: 0,
             at: [x.raw(), y.raw(), z.raw()],
-            facing: [0, 65536],
+            facing,
         };
         self.tape.note(self.w.frame, stand);
         stand.apply(&mut self.w);
