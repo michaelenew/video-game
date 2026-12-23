@@ -802,7 +802,7 @@ pub fn draw_solid(
     // **What stands on the Underfall's lid** is not drawn from under it.
     let standing = (look.id == ArenaId::UNDERFALL
         && crate::forms::field::of(solid).is_some_and(crate::forms::field::under_the_lid))
-    .then(|| at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
+    .then_some(at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
     // **A box the camera passes through is drawn see-through round the line
     // to the fighter** (`crate::window`): the window paint, and its ghost
     // over the window.
