@@ -44,3 +44,10 @@ cores; frame times 400 to 590 ms moved more than any difference, and in the
 first pair the run without was slower). It adds one skinned model of the
 Reaver's size less the blades' 3,500 triangles, one shadowless point light and
 a handful of small meshes.
+
+**Pipelines:** every one the figure and lantern add is asked for in the first
+four seconds, before the opening lifts (`--profile`).
+
+**Not done:** waterfall and pinewood before/after pictures (the only change
+they could see is a skin shader branch that is off for them); a moving capture
+of the breath; a browser run (its type-check passes).
