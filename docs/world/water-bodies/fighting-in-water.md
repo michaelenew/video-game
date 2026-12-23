@@ -150,6 +150,14 @@ The Lakestilts live by the water and do not swim; they are prey that bolts,
 and were not changed. They have blows of their own, so a fighter past 1.6 m
 could strike one that cannot follow: not measured.
 
+## For the owner: the Elementalist and the Brackenmaw (a note on classes, not on water)
+
+The bot's Elementalist loses to the Brackenmaw 0 to 10 on dry ground and 0 to
+10 in deep water; the Dual mage the same. A blind tester lost to it as an
+Elementalist too, dealing 500 of its 7000 for 770 of her own 1000, while a
+Champion beat it unhurt. The bot plays some classes poorly on any ground, so
+this may be the player and not the class. Nothing was tuned.
+
 ## What was tried before it was turned on
 
 Five seeds, the knobs set by the harness (`waterfight` with no `--shipped`),
@@ -170,7 +178,38 @@ kinds could not be touched and the Brackenmaw fight was a stalemate.
 
 ## Shots at range
 
-Measured 2026-12-23. The testers had thrown from under 2 m, so none had seen a
+**Changed the same day, on what follows**: a fighter's shot in water now keeps
+its reach (`water_shot_reach` 1) and is only slower and softer. A fire bolt sent
+level a metre under goes 23.7 m in 51 frames; it went 17.6 in 38, and in air
+goes 23.4 in 38. The same 800 fights at 0.75, before and after:
+
+| | Reach given up | Reach kept |
+| --- | --- | --- |
+| Good throws that end short | 51% | **0.1%** |
+| Throws that hurt | 36% | 77% |
+| Won within two minutes | 264 | **471** |
+| Lost | 1 | 1 |
+
+| Won of 80 | Given up | Kept |
+| --- | --- | --- |
+| Air bolt | 13 | 60 |
+| Gale | 29 | 60 |
+| Crescent | 32 | 61 |
+| Heaven-piercer | 43 | 56 |
+| Fan | 0 | 37 |
+| Chain | 27 | 55 |
+| Lance | 20 | 40 |
+| Whirl | 60 | 62 |
+| Cast | 0 | 0 |
+| Flurry dash | 40 | 40 |
+
+The bred swimmers are what it helps against (kind 5: 71 of 200 to 167); the
+Brackenmaw, whose back stands out of the water, is as it was (12 and 10 of
+200). `--range fights --pace 0.75 --reach 0` is the old way.
+`World::spent_in_water` says where a fighter's shot ran out under the surface,
+for a mark to be drawn there; nothing draws it yet, nor `World::splashes`.
+
+Everything below was measured **before** that change. The testers had thrown from under 2 m, so none had seen a
 shot fall short. Nothing was tuned and `crates/sim` is as it was.
 
 ```

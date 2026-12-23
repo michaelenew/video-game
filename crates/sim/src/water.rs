@@ -317,8 +317,10 @@ pub fn buoy(p: &mut Player, ground: &Terrain) {
 //
 // ```text
 //   speed      a shot under water travels at `water_shot_pace` of its speed.
-//   reach      what is delivered along a line at once spends its reach as
-//              much faster there, so slow and instant shots lose the same.
+//   reach      a fighter's shot keeps `water_shot_reach` of what the slower
+//              pace would take from it: all of it, so it is late and not
+//              short. A creature's throw is out for its move's own frames, so
+//              a slower one is a shorter one still.
 //   damage     fades evenly from all of it at the surface to
 //              `water_shot_least` after `water_shot_fade` metres of water
 //              along its own path. No hard stop.
@@ -437,15 +439,24 @@ pub struct Run {
     pub wet: Fx,
 }
 
-/// The reach a metre of water costs over a metre of air.
-fn water_extra() -> Fx {
+/// The time a metre of water costs a shot over a metre of air, as a share.
+fn slower() -> Fx {
     Fx::ONE.div(t::water_shot_pace()).sub(Fx::ONE).max(Fx::ZERO)
 }
 
+/// The reach a metre of water costs over a metre of air: as much as the time
+/// it costs, less what `water_shot_reach` gives back. **Two questions and not
+/// one since 2026-12-23**: spending reach as time did put half a distant
+/// caster's good throws short of the body, three metres in the middle case and
+/// eight at the worst, with nothing to show why. Now a shot is late and softer
+/// and gets there.
+fn water_extra() -> Fx {
+    slower().mul(Fx::ONE.sub(t::water_shot_reach()).max(Fx::ZERO))
+}
+
 /// March from `from` along the unit `dir` for at most `len`, stopping when
-/// `budget` of reach is spent: a metre of air costs one, a metre of water
-/// `1 / water_shot_pace`.
-fn march(ground: &Terrain, from: V3, dir: V3, len: Fx, budget: Fx) -> Run {
+/// `budget` is spent: a metre of air costs one, a metre of water `extra` more.
+fn march(ground: &Terrain, from: V3, dir: V3, len: Fx, budget: Fx, extra: Fx) -> Run {
     let mut run = Run {
         dist: Fx::ZERO,
         wet: Fx::ZERO,
@@ -455,7 +466,6 @@ fn march(ground: &Terrain, from: V3, dir: V3, len: Fx, budget: Fx) -> Run {
     }
     let n = (len.div(MARCH).to_int() + 1).min(MARCHES);
     let step = len.div(Fx::from_int(n));
-    let extra = water_extra();
     let mut spent = Fx::ZERO;
     let mut was = below(ground, from);
     for i in 1..=n {
@@ -492,16 +502,26 @@ pub fn under(ground: &Terrain, a: V3, b: V3) -> Fx {
         return Fx::ZERO;
     }
     let dir = span.scale(Fx::ONE.div(len));
-    march(ground, a, dir, len, Fx::from_raw(i32::MAX)).wet
+    march(ground, a, dir, len, Fx::from_raw(i32::MAX), Fx::ZERO).wet
 }
 
 /// **How far along the unit `dir` a shot gets on `budget` of reach** -- the
 /// distance it would fly in air. On dry ground the answer is `budget`,
-/// exactly. Read it for one frame's step and it is a speed; read it for a
-/// whole line and it is a reach; read it backward from where a shot is, with
-/// what it has spent, and it is where the shot came from.
+/// exactly. Read it for a whole line and it is a reach; read it backward from
+/// where a shot is, with what it has spent, and it is where the shot came from.
+/// How far it gets in a *time* is [`coast`].
 pub fn run(ground: &Terrain, from: V3, dir: V3, budget: Fx) -> Run {
-    let found = march(ground, from, dir, budget, budget);
+    marched(ground, from, dir, budget, water_extra())
+}
+
+/// **How far along the unit `dir` a shot gets in the time it would take to fly
+/// `air` in air**: [`run`], for what is slow and not for what is short.
+pub fn coast(ground: &Terrain, from: V3, dir: V3, air: Fx) -> Run {
+    marched(ground, from, dir, air, slower())
+}
+
+fn marched(ground: &Terrain, from: V3, dir: V3, budget: Fx, extra: Fx) -> Run {
+    let found = march(ground, from, dir, budget, budget, extra);
     if found.wet.raw() <= 0 {
         Run {
             dist: budget,
@@ -520,8 +540,17 @@ pub fn leg(ground: &Terrain, at: V3, step: V3) -> V3 {
     if len.raw() <= 0 || under(ground, at, to).raw() <= 0 {
         return to;
     }
-    let got = run(ground, at, step.scale(Fx::ONE.div(len)), len).dist;
+    let got = coast(ground, at, step.scale(Fx::ONE.div(len)), len).dist;
     at.add(step.scale(share(got, len)))
+}
+
+/// **The reach a flying thing spent on the leg from `at` to `to`**, one that
+/// would have been `step` metres in air: `step`, exactly, on dry ground.
+pub fn toll(ground: &Terrain, at: V3, to: V3, step: Fx) -> Fx {
+    if under(ground, at, to).raw() <= 0 {
+        return step;
+    }
+    spent(ground, at, to).min(step)
 }
 
 /// **The share of its air speed** a flying thing has over one frame's step:
@@ -532,7 +561,10 @@ pub fn pace_over(ground: &Terrain, at: V3, step: V3) -> Fx {
     if len.raw() <= 0 || under(ground, at, at.add(step)).raw() <= 0 {
         return Fx::ONE;
     }
-    share(run(ground, at, step.scale(Fx::ONE.div(len)), len).dist, len)
+    share(
+        coast(ground, at, step.scale(Fx::ONE.div(len)), len).dist,
+        len,
+    )
 }
 
 /// **The water a flying thing has crossed**, from where it is, the unit way it
@@ -548,10 +580,16 @@ pub fn spent(ground: &Terrain, a: V3, b: V3) -> Fx {
     b.sub(a).len().add(under(ground, a, b).mul(water_extra()))
 }
 
-/// The reach the first `far` metres from `from` along the unit `dir` cost:
-/// `far` itself, exactly, where there is no water on them.
-pub fn spent_along(ground: &Terrain, from: V3, dir: V3, far: Fx) -> Fx {
-    far.add(under(ground, from, from.add(dir.scale(far))).mul(water_extra()))
+/// The time a flying thing takes over the first `far` metres from `from` along
+/// the unit `dir`, as the metres it would have flown in air meanwhile: `far`
+/// itself, exactly, where there is no water on them.
+pub fn time_along(ground: &Terrain, from: V3, dir: V3, far: Fx) -> Fx {
+    far.add(under(ground, from, from.add(dir.scale(far))).mul(slower()))
+}
+
+/// [`time_along`] for the line from `a` to `b`.
+pub fn time_between(ground: &Terrain, a: V3, b: V3) -> Fx {
+    b.sub(a).len().add(under(ground, a, b).mul(slower()))
 }
 
 /// **What share of its damage a shot carries** after `wet` metres of water.
@@ -598,8 +636,8 @@ pub fn fire_at(ground: &Terrain, at: V3) -> Fx {
 /// it would have gone `air`, never past `reach`.
 pub fn flown(ground: &Terrain, from: V3, dir: V3, air: Fx, reach: Fx) -> Fx {
     // Past a few reaches it has long since arrived however deep it is.
-    let air = air.min(reach.add(reach).add(reach.mul(water_extra())));
-    run(ground, from, dir, air).dist.min(reach)
+    let air = air.min(reach.add(reach).add(reach.mul(slower())));
+    coast(ground, from, dir, air).dist.min(reach)
 }
 
 /// **Where the leg from `a` to `b` crosses the water's surface**, if it does,

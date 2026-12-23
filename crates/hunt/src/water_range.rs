@@ -57,6 +57,14 @@ fn fx(v: f32) -> Fx {
     Fx::from_raw((v * 65536.0) as i32)
 }
 
+/// `--reach 0`: how it was before a shot in water kept its reach.
+fn reach_kept() {
+    if let Some(kept) = super::arg("--reach") {
+        let kept: f32 = kept.parse().expect("--reach 0 to 1");
+        oven::set_scalar(Scalar::WaterShotReach, (kept * 65536.0) as i32);
+    }
+}
+
 /// The creature's balls (a sphere a part), the biggest first.
 fn balls(w: &World, foe: Foe) -> Vec<(V3, f32)> {
     let mut out: Vec<(V3, f32)> = match foe {
@@ -567,6 +575,7 @@ fn reach_of(class: Class, kind: u8) -> f32 {
 
 pub fn run(what: &str) {
     let deep = (0, 420);
+    reach_kept();
     if what == "reach" {
         reach_table(deep);
         return;
