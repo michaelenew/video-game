@@ -574,3 +574,11 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - **The view rock is found** (blind walk 4, audit PASS, the testers' picture now drawing rock through turf): from the last tread they followed the stones over the brow on to the rock itself in 5 s and looked at the view for 7 more. One walk. **Going down the hill hurt them again** (85, then 579): four walkers of four have fallen off that hill.
 - **The hill's way down: tried, not taken** (`docs/world/hill18`). 117 free ledges on the east face took straight walks off the summit from 29 that kill of 108 to none, mean loss 734 to 226, but the hill looked like a heap of blocks from the plain, and it made a trap and six bad hangs. Next: one visible chain of big ledges each way, north-east and south-east.
 - **The moved foot, shape 2** (`wt/upper16`): skill 50 to 50 m 0 -> 4 of 10, deaths 7 -> 3. Sim list 204 passed; play 44 of 45: Engine's start `underfall_stones` stands on a stone that moved; asked Engine.
+
+**The moved foot taken on to this branch (12-23, 17:35Z), not offered yet.** `course.rs` shape 2, the sunk stone trimmed (`spray.rs`). Seeds 0-9, 15 min, before / after:
+- skill 50: lookout 8 / 10, 50 m 0 / 4, 95 m 0 / 0, deaths 7 / 3, median height 31 / 38, best 46 / 63 m
+- skill 75: 50 m 8 / 8, 95 m 3 / 4, top 2 / 1, deaths 7 / 3, median time to 50 m 114 / 72 s
+- Pictures `docs/world/upper16/foot_moved.jpg`: the next stone is in view on all five; from stones 2 and 6 which of two is next is a guess.
+- **Waits on Engine's yes**: the start `underfall_stones` and its test (`play` `placed`) made to follow the stone. If no: revert that one commit and hold the foot.
+- Next: at skill 50 most health now goes in falls on to other foot stones; line stone 0 on to a shore plate, about 400 a slip; `course::SUNK`.
+- Look has drawn the rim's wall and offers it with our rim18 next window. The solid's edge still reads as square steps from the top (theirs to us, not urgent).
