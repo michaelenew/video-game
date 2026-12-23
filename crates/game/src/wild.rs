@@ -770,7 +770,15 @@ pub fn place(
         let r = (size.y.min(size.z) * 0.5 * skin.eye.size).clamp(0.035, 0.24);
         // Forward and high on the side of the head, standing a little proud.
         let wide = herd.eye_out((live.kind as usize).min(ALL - 1));
-        let mut at = Vec3::new(0.24, 0.14, wide.unwrap_or(0.47) * out) * size;
+        // A grown head's eyes are set into its skin, further back than a
+        // box's, which stand proud on its side.
+        let mut at = match wide {
+            Some(wide) => {
+                let [along, up] = crate::bredskin::EYE_AT;
+                Vec3::new(along, up, out * (wide - r * 0.4 / size.z.max(1e-3))) * size
+            }
+            None => Vec3::new(0.24, 0.14, 0.47 * out) * size,
+        };
         if pupil {
             at += Vec3::new(r * 0.25, 0.0, r * 0.62 * out);
         }
