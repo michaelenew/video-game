@@ -629,11 +629,28 @@ fn appetite(m: &Monster, kind: u8, score: i32, _: &crate::monster::Mind) -> i32 
 /// on a swimmer, who has half a walk's pace and no ground to jump from. On
 /// land its wait is the move's own.
 fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
-    if kind == POUNCE && m.floating(mind.ground) {
+    if kind != POUNCE {
+        return;
+    }
+    // Where its mark is, up or down the hill from it: the floor there, or in
+    // water the depth it floats at.
+    let at = m.aimed_at();
+    let over = crate::math::V3::new(at.x, m.brain.seen.y.add(crate::tuning::step_over()), at.z);
+    let floor = mind
+        .ground
+        .floor_below(over)
+        .max(crate::valley::roam::held_to(
+            mind.ground,
+            at.x,
+            at.z,
+            m.swim(),
+        ));
+    m.brain.aim_up = crate::lore::to_cm(floor);
+    if m.floating(mind.ground) {
         let rest = knob(m, Knob::PounceRest) as u16;
+        let tell = knob(m, Knob::PounceTell) as u16;
         let wait = &mut m.brain.cooldown[POUNCE as usize];
         *wait = rest.max(*wait);
-        let tell = knob(m, Knob::PounceTell) as u16;
         // Its mark is set as it commits, so a longer windup is longer to be
         // out from under it.
         if let crate::monster::Doing::Startup { left, .. } = &mut m.doing {
@@ -642,11 +659,11 @@ fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
     }
 }
 
-/// **Its pounce lands on the ground it stands on.** A lobbed move lands at
+/// **Its pounce lands on the ground under its mark.** A lobbed move lands at
 /// nought unless its species says, and the Underfall's ground does not lie
 /// there: anywhere over two metres up, the pounce went by under her feet.
 fn pounce_height(m: &Monster) -> Fx {
-    m.pos.y
+    crate::lore::from_cm(m.brain.aim_up)
 }
 
 /// **What a hit did to a breakable part**: the neck plate takes it and goes,

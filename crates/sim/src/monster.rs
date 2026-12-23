@@ -648,6 +648,11 @@ pub struct Brain {
     /// solid on its line. See `species::MoveDecl`. Zero, and never read, for a
     /// move with neither flag, so it is only hashed when it is not.
     pub aim: [i16; 2],
+    /// **How high the floor under that mark is**, in centimetres, for a
+    /// species that sets it as the move commits and reads it back in
+    /// `FightDecl::lob_height` (the Brackenmaw's pounce, on ground that rises
+    /// and falls). Nought, and not hashed, for one that does not.
+    pub aim_up: i16,
     /// **How far the volume of a travelling move in progress may fly** before
     /// a solid stops it, centimetres: the spray against a rock. `None`, as
     /// for every move that does not travel or meets nothing.
@@ -672,6 +677,7 @@ impl Default for Brain {
             rng: 0x2545_F491,
             grace: 0,
             aim: [0; 2],
+            aim_up: 0,
             stop: None,
         }
     }

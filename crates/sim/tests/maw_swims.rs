@@ -275,40 +275,60 @@ fn a_pounce_lands_by_her_wherever_on_the_map_she_is() {
     }
 }
 
-/// **And at the height she stands at**: a lobbed move lands at nought unless
+/// **And on the ground she stands on**: a lobbed move lands at nought unless
 /// its species says, and most of the Underfall is higher, so on land over two
-/// metres up a pounce passed under her feet.
+/// metres up a pounce passed under her feet. Left to hunt somebody standing on
+/// a bank, it pounces, and the pounce's hit is at her height every time.
 #[test]
-fn a_pounce_lands_at_the_height_of_the_ground() {
-    let mut w = World::arrive(
-        [Class::Champion; 2],
-        sim::valley::Journey::default(),
-        sim::arena::ArenaId::UNDERFALL,
-        None,
-        1,
-    );
-    let ground = w.terrain();
-    // The Lip, forty-five metres up.
-    let feet = w.players[0].pos;
-    assert!(feet.y > Fx::from_int(20), "{feet:?}");
-    let m = w.monsters[0].as_mut().expect("the maw");
-    // Four metres off, whichever way the ground runs level.
-    m.pos = (0..16)
-        .map(|k| {
-            let at = feet.add(V3::from_turns(Fx::ratio(k, 16)).scale(Fx::from_int(4)));
+fn a_pounce_lands_on_the_ground_under_its_mark() {
+    let (mut pounces, mut uphill) = (0, 0);
+    for (x, z) in [(-21, 24), (0, 260), (40, 416)] {
+        let mut w = World::arrive(
+            [Class::Champion; 2],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        let ground = w.terrain();
+        let on = |x: i32, z: i32| {
+            let at = V3::new(Fx::from_int(x), Fx::from_int(60), Fx::from_int(z));
             V3::new(at.x, ground.ground_under(at), at.z)
-        })
-        .min_by_key(|p| p.y.sub(feet.y).abs().raw())
-        .expect("a way");
-    m.aim_at(feet);
-    m.doing = sim::monster::Doing::Active {
-        kind: sim::species::brackenmaw::POUNCE,
-        left: 10,
-    };
-    let (_, _, low, high) = m.hit_volume().expect("its hit");
+        };
+        w.players[1].health = 0;
+        let me = on(x, z);
+        let m = w.monsters[0].as_mut().expect("the maw");
+        m.pos = on(x + 6, z);
+        m.health -= 1;
+        m.pursuit.cool = 36_000;
+        let mut was = 0;
+        for _ in 0..3600 {
+            w.players[0].health = 1000;
+            w.players[0].pos = me;
+            w.players[0].vel = V3::ZERO;
+            w.advance([Input::default(); 2]);
+            let m = w.monsters[0].expect("alive");
+            let out = matches!(
+                m.doing,
+                sim::monster::Doing::Active {
+                    kind: sim::species::brackenmaw::POUNCE,
+                    ..
+                }
+            );
+            if out && was == 0 {
+                pounces += 1;
+                uphill += u32::from(me.y > Fx::from_int(2));
+                let (at, _, low, high) = m.hit_volume().expect("its hit");
+                assert!(
+                    low <= me.y.add(sim::tuning::body_height()) && high >= me.y,
+                    "at {at:?} from {low:?} to {high:?}, and she stands at {me:?}"
+                );
+            }
+            was = u32::from(out);
+        }
+    }
     assert!(
-        low <= feet.y.add(sim::tuning::body_height()) && high >= feet.y,
-        "from {low:?} to {high:?}, and she stands at {:?}",
-        feet.y
+        pounces >= 3 && uphill >= 1,
+        "{pounces} pounces, {uphill} high up"
     );
 }

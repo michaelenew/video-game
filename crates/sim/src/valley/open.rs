@@ -530,6 +530,9 @@ impl World {
         for m in self.monsters.iter_mut().flatten() {
             m.pos = m.pos.add(d);
             m.brain.seen = m.brain.seen.add(d);
+            if m.brain.aim_up != 0 {
+                m.brain.aim_up = crate::lore::moved_cm(m.brain.aim_up, crate::lore::cm_of(d.y));
+            }
             if m.brain.aim != [0; 2] {
                 m.brain.aim = [
                     m.brain.aim[0].wrapping_add(cm.0 as i16),
