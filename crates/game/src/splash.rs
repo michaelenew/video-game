@@ -22,6 +22,7 @@ use bevy::prelude::*;
 use bevy::render::mesh::PrimitiveTopology;
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::view::NoFrustumCulling;
+use look::palette::{SPLASH_AMBIENT, SPLASH_FOOT};
 use view::splash::{Kind, MARKS};
 
 use crate::sound::Soundscape;
@@ -37,8 +38,6 @@ const OVER_WATER: f32 = 40.0;
 const ROLES: usize = 3;
 /// Where the baked light comes from: high, and off to one side.
 const SUN: Vec3 = Vec3::new(0.62, 0.72, 0.31);
-/// The share of a face's shade that does not depend on which way it looks.
-const AMBIENT: f32 = 0.68;
 
 #[derive(Component, Clone, Copy)]
 pub struct Part {
@@ -129,13 +128,17 @@ impl Faces {
             n = -n;
         }
         let n = n.try_normalize().unwrap_or(Vec3::Y);
-        let k = k * (AMBIENT + (1.0 - AMBIENT) * n.dot(SUN.normalize()).max(0.0));
+        let k = 1.0 - (1.0 - k) * 0.5;
+        let lit = n.dot(SUN.normalize()).max(0.0);
+        let k = k * (SPLASH_AMBIENT + (1.0 - SPLASH_AMBIENT) * lit);
         let n = n.to_array();
         for (v, shade) in p {
-            let c = (shade * k).clamp(0.0, 1.0);
+            // 0 at a tongue's foot, the water's blue; 1 at its tip.
+            let up = ((shade - 0.38) / 0.62).clamp(0.0, 1.0);
+            let c = SPLASH_FOOT.map(|f| ((f + (1.0 - f) * up) * k).clamp(0.0, 1.0));
             self.at.push(v.to_array());
             self.normal.push(n);
-            self.colour.push([c, c, c, 1.0]);
+            self.colour.push([c[0], c[1], c[2], 1.0]);
         }
     }
 
@@ -249,27 +252,17 @@ fn crown() -> Mesh {
     out.mesh()
 }
 
-/// A swimmer's: nothing in front (+z, the way it went), the tallest to the
-/// sides, low behind, thrown well out; and drops beyond.
-fn wash() -> Mesh {
+/// Where a swimmer's dodge began: a small burst of short drops, none thrown
+/// the way it went (+z). Radius and height one.
+fn burst() -> Mesh {
     let mut out = Faces::default();
-    for i in 0..12 {
+    for i in 0..18 {
         let side = if i % 2 == 0 { 1.0 } else { -1.0 };
-        // 75 to 180 degrees round from the way it went.
-        let k = (i / 2) as f32 / 5.0;
-        let a = side * (1.3 + 1.75 * k + 0.2 * odd(i, 0.3));
-        let at_side = a.sin().abs();
-        let high = (0.3 + 0.7 * at_side) * (0.55 + 0.45 * odd(i, 0.9));
-        leaning(
-            &mut out,
-            a,
-            0.12 + 0.12 * odd(i, 0.5),
-            high,
-            1.1 + 0.22 * odd(i, 0.2),
-            i,
-        );
-        let far = round(a + 0.15 * side, 1.3 + 0.35 * odd(i, 0.6), high * 0.95);
-        out.drop(far, 0.026 + 0.022 * odd(i, 0.1), 0.13);
+        // 70 to 180 degrees round from the way it went.
+        let a = side * (1.22 + 1.9 * odd(i, 0.3));
+        let at = round(a, 0.25 + 0.75 * odd(i, 0.6), 0.15 + 0.85 * odd(i, 0.9));
+        let wide = 0.035 + 0.035 * odd(i, 0.1);
+        out.drop(at, wide, wide * 3.5);
     }
     out.mesh()
 }
@@ -333,22 +326,18 @@ fn ring() -> Mesh {
 }
 
 /// A wake, from the start at the origin along +z to length one: two lines of
-/// foam, a unit apart to each side where it began and closing on the swimmer,
-/// with some left between them. Height one.
+/// foam that stay apart, wider where the foam is older, with nothing between
+/// them and nothing across the front. A unit to each side at the start.
 fn wake() -> Mesh {
     let mut out = Faces::default();
-    for i in 0..11 {
-        let k = i as f32 / 10.0;
+    for i in 0..12 {
+        let k = i as f32 / 11.0;
         for (n, side) in [-1.0f32, 1.0].into_iter().enumerate() {
             let seed = i * 2 + n;
-            let off = 0.2 + 0.8 * (1.0 - k) + 0.08 * (odd(seed, 0.35) - 0.5);
-            let at = Vec3::new(side * off, 0.0, k + 0.04 * odd(seed, 0.65));
-            let wide = 0.09 + 0.09 * odd(seed, 0.15);
-            out.clump(at, wide, 0.06, 0.0, 0.6 + 0.4 * odd(seed, 0.9), seed);
-        }
-        if i % 2 == 1 {
-            let at = Vec3::new(0.3 * (odd(i, 0.45) - 0.5), 0.0, k);
-            out.clump(at, 0.11, 0.035, 0.0, 0.5, 40 + i);
+            let off = 0.55 + 0.45 * (1.0 - k) + 0.06 * (odd(seed, 0.35) - 0.5);
+            let at = Vec3::new(side * off, 0.0, k);
+            let wide = 0.05 + 0.06 * (1.0 - k) * (0.5 + odd(seed, 0.15));
+            out.clump(at, wide, 0.045, 0.0, 0.6 + 0.4 * odd(seed, 0.9), seed);
         }
     }
     out.mesh()
@@ -390,7 +379,7 @@ fn spawn(
     looks.shapes = [
         [meshes.add(crown()), meshes.add(drops()), ring.clone()],
         [meshes.add(bubbles()), meshes.add(boil()), ring.clone()],
-        [meshes.add(wash()), meshes.add(wake()), ring],
+        [meshes.add(burst()), meshes.add(wake()), ring],
     ];
     for slot in 0..MARKS {
         for role in 0..ROLES {
@@ -457,7 +446,14 @@ fn draw(
     let eye = camera.single().map_or(Vec3::ZERO, |t| t.translation);
     for (part, mut mesh, mut tf, mut seen, mut material) in parts.iter_mut() {
         let placed = live[part.slot].filter(|_| any).and_then(|(mark, age)| {
-            let shape = view::splash::shape(mark.kind, age);
+            let mut shape = view::splash::shape(mark.kind, age);
+            if scape.marks.echo(part.slot) {
+                // The splash has said it: a faint ring and no more.
+                if part.role != 2 {
+                    return None;
+                }
+                shape.ring_cover = shape.ring_cover.min(1.0 / STEPS as f32);
+            }
             // The marks are in map coordinates; what is drawn, the place's.
             let point = Vec3::from(mark.at) - origin;
             let top = Vec3::new(point.x, mark.surface - origin.y + LIFT, point.z);
@@ -486,7 +482,8 @@ fn draw(
                     let pos = point.lerp(top - Vec3::Y * 0.1, up);
                     let wide = (0.45 + 0.35 * up) * big;
                     let tall = 0.3 * (1.0 - 0.6 * up) * big;
-                    (at(pos, Vec3::new(wide, tall, wide)), spray, &looks.spray)
+                    let faint = spray * 0.5;
+                    (at(pos, Vec3::new(wide, tall, wide)), faint, &looks.spray)
                 }
                 (1, Kind::Shot) if shape.drops_height > 0.0 => {
                     let (r, h) = (shape.drops_radius * big, shape.drops_height * big);
@@ -496,11 +493,12 @@ fn draw(
                     (flat(shape.boil_radius, 0.12), foam, &looks.spray)
                 }
                 (1, Kind::Dive) => {
-                    let long = view::splash::wake_length(&mark, age);
+                    // Short of the swimmer, so it trails and never closes on it.
+                    let long = view::splash::wake_length(&mark, age) * 0.85;
                     if long <= 0.05 {
                         return None;
                     }
-                    let spread = 0.7 + age / 45.0;
+                    let spread = 0.55 + age / 40.0;
                     (at(top, Vec3::new(spread, 0.08, long)), foam, &looks.ring)
                 }
                 (2, _) if shape.ring_radius > 0.0 => {

@@ -159,7 +159,14 @@ pub const BOUNCE_CAST: f32 = 0.85;
 pub const BOUNCE_CAST_TOP: f32 = 0.45;
 
 /// The most any channel of a splash's colour is: foam, never pure white.
-pub const SPLASH_MOST: f32 = 0.92;
+pub const SPLASH_MOST: f32 = 1.0;
+/// The pale blue-white foam and spray are drawn toward.
+pub const SPLASH_PALE: [f32; 3] = [0.90, 0.97, 1.0];
+/// What the foot of a tongue is multiplied by (linear): the water's blue.
+pub const SPLASH_FOOT: [f32; 3] = [0.50, 0.72, 0.94];
+/// The share of a splash face's light that does not depend on which way it
+/// looks: facets differ by no more than the rest of it.
+pub const SPLASH_AMBIENT: f32 = 0.84;
 
 /// **What [`Palette::bounce`] says**: the albedo multiplier (each channel at
 /// or under one) and the gain the shader puts on the ambient term alone. A
@@ -1015,14 +1022,14 @@ impl Palette {
     /// **Spray thrown up by something going into water**: the foam, held a
     /// little toward the water so it is not a white cut-out in a dim place.
     pub fn splash_spray(&self) -> [f32; 3] {
-        let c = tint::mix(self.of(Material::Water), self.foam(), 0.8);
+        let c = tint::mix(self.of(Material::Water), SPLASH_PALE, 0.94);
         c.map(|v| v.clamp(0.0, SPLASH_MOST))
     }
 
     /// **The ring it leaves lying on the surface**: the same, further toward
     /// the water.
     pub fn splash_ring(&self) -> [f32; 3] {
-        let c = tint::mix(self.of(Material::Water), self.foam(), 0.62);
+        let c = tint::mix(self.of(Material::Water), SPLASH_PALE, 0.82);
         c.map(|v| v.clamp(0.0, SPLASH_MOST))
     }
 

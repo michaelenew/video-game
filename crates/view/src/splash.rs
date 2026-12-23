@@ -40,6 +40,11 @@ const SAME_TIME: u32 = 10;
 /// another as one crowded sheet.
 const SAME_BOIL: f32 = 2.4;
 
+/// A shot that goes in and runs out this close to where it went in, and this
+/// soon after, is one thing to the eye: metres along the water, and frames.
+const ECHO_REACH: f32 = 4.0;
+const ECHO_TIME: u32 = 30;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Mark {
     pub kind: Kind,
@@ -80,6 +85,22 @@ impl Marks {
             .unwrap_or(0);
         self.all[slot] = Some(mark);
         true
+    }
+
+    /// Whether slot `i` is a run-out right after, and close to, a shot going
+    /// in: to be drawn as next to nothing over that splash. The entry is read
+    /// even after its own mark has finished showing.
+    pub fn echo(&self, i: usize) -> bool {
+        let Some(spent) = self.all[i].filter(|m| m.kind == Kind::Spent) else {
+            return false;
+        };
+        self.all.iter().flatten().any(|shot| {
+            let (x, z) = (shot.at[0] - spent.at[0], shot.at[2] - spent.at[2]);
+            shot.kind == Kind::Shot
+                && spent.born >= shot.born
+                && spent.born - shot.born <= ECHO_TIME
+                && x * x + z * z <= ECHO_REACH * ECHO_REACH
+        })
     }
 
     /// The world was put back to `frame`: what came after has not happened.
@@ -174,15 +195,15 @@ pub fn shape(kind: Kind, age: f32) -> Shape {
                 ..Shape::default()
             }
         }
-        // Low, and out to the sides and behind (the mesh), so the swimmer is
-        // seen through it.
+        // Low and open (the mesh): a few drops where it began and two lines
+        // of foam, so the swimmer is seen.
         Kind::Dive => {
             let spray = (age / 30.0).min(1.0);
             Shape {
-                crown_radius: 0.75 + 0.65 * out(spray),
-                crown_height: 0.65 * leap(0.12 + 0.88 * (age / 30.0), 0.3),
-                ring_radius: 0.6 + 1.3 * out(t),
-                ring_cover: fade(0.45),
+                crown_radius: 0.45 + 0.45 * out(spray),
+                crown_height: 0.5 * leap(0.12 + 0.88 * (age / 30.0), 0.3),
+                // No ring of its own: `ring_cover` is the wake's.
+                ring_cover: fade(0.3),
                 spray_cover: 1.0 - ((age - 18.0) / 14.0).clamp(0.0, 1.0),
                 ..Shape::default()
             }
@@ -252,6 +273,21 @@ mod tests {
         assert!(m.add(under(30.0)));
         assert!(!m.add(under(31.8)));
         assert!(m.add(under(33.0)));
+    }
+
+    #[test]
+    fn a_run_out_beside_its_own_splash_is_an_echo() {
+        let mut m = Marks::default();
+        let under = |born, x| Mark {
+            kind: Kind::Spent,
+            ..mark(born, x)
+        };
+        m.add(mark(100, 0.0));
+        m.add(under(110, 3.0));
+        m.add(under(110, 9.0));
+        m.add(under(160, 0.0));
+        let echoes: Vec<bool> = (0..4).map(|i| m.echo(i)).collect();
+        assert_eq!(echoes, [false, true, false, false]);
     }
 
     #[test]
