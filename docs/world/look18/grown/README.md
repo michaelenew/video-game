@@ -11,7 +11,7 @@ be found, and land-going, so its legs are not under water. Its home is (-90, 96)
 from the wake ledge, on the way out over the basin. Nearer kinds are tiny (rows 2 and 11) or a
 plank on stubs (row 3).
 
-`kinds_offline.jpg` is the Underfall's kinds grown offline (a plain software render, not the
+`kinds_offline_before.jpg` is the Underfall's kinds grown offline (a plain software render, not the
 game). What is wrong with the others, and so what a next batch should not ship unmended:
 
 - rows 1, 10, 12, 17, 21, 22: feet are balls ("lollipops"): a walking limb with no claw grows
@@ -36,6 +36,27 @@ body), no shadow past 40 m. Six bodies can be drawn (four live, two for carcasse
 or `all`. It works for all 64 rows (71 s for all, 42 MB, 0.2 to 3.6 s a kind). A new kind is
 added to `BAKED` and baked; a test fails for a listed kind whose genome or rest body changed
 (a change to the growing alone does not fail it: raise `VERSION` or bake again).
+
+## Second head: feet, heads and the marking
+
+`kinds_offline_after.jpg` is the same sheet after three rules in `bred::fleshed` (only the bake
+calls it, so no hand-made body changes by construction; `bodies_digest` was not run). The sheet
+was drawn one step before the last: since then the muzzle is wider.
+
+- **Feet:** a walking limb with no claw, a shin too thin for a paw, or a body under 1.5 m, ends
+  in a flat pad, or a point on a many-legged kind. Rows 2, 10 and 13 still end in knobs.
+- **Heads:** a skull narrowing to a muzzle, a jaw, brows, a dark mouth line and eye sockets, all
+  inside the head's box; necks taper. A head can now be found on most rows. The socket shade
+  reads as a dark blotch on rows 23 and 28. Rows 9, 15 and 13 still have no face to speak of.
+- **Marking:** stripes with a dark edge in place of the blanket. A school's own parts (rows 30,
+  32) are still wholly its colour and too loud, and so is the head of 29.
+- **Back and flanks within 0.25 m: not done** (0.47 m standing on 29). Filling the box across
+  made it no better and was taken out.
+
+Would put in front of the owner: **29** and **4** (both baked). Next, after mending: 6 (a box
+face on a striking part 0.10 m bare on a 1.2 m body, over the 5 % limit), 26 (its feelers are
+drawn 1.25 m outside its boxes, where nothing hits). Not the rest. **The new bodies of 29 and 4
+have not been looked at in the game**: the game pictures below are of the first head's 29.
 
 ## Pictures
 
