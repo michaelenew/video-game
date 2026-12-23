@@ -1920,3 +1920,15 @@ Underfall round 13 goes now.
 - Known: Tumble reads as paving, hummocks as stumps, a crystal edge-on as
   a blue pane from the exit; the stair's slabs not done.
 - Engine's den-rule and carry measurements (1d3b5e71) next in my gate.
+
+## 2026-12-23 17:10 UTC — Engine's den rule and carry measurements merged
+
+- Merged whole: `claude/world-engine` 1d3b5e71. gate.sh on the merge with
+  the line (1163bace): PASS in 512 s, 3290 passed, 0 failed, TIMING OK.
+- Main way, bare Novice stopping 20 s every 10 m: 11 of 56 stops hurt,
+  all in the first 130 m; the east bank (42,80)-(64,130) costs 810-998 of
+  1000. U14, U32, U31 (huge, homes 9-26 m off the way). Rule tried: no
+  huge creature that fights at home within 30 m of the way -> killing
+  stops 6 -> 0. docs/world/creatures/den-rule.md. Creature's next job.
+- Carry, own arena against open floor: Ridgeback charge 9.8 -> 24.7 m,
+  Brackenmaw pounce 4.3 -> 9.5, Sandmaw 7.5 -> 14.8, Mantis 13 -> 20.4.
