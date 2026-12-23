@@ -913,6 +913,7 @@ impl Default for Sim {
         shot_reap(&mut w);
         shot_tally(&mut w);
         shot_chase(&mut w);
+        shot_hurt(&mut w);
         // `--replay <file>`: the fight is the tape's, from its own start.
         let playing = platform::value("--replay").and_then(|path| {
             let text = platform::load_replay(path)?;
@@ -2200,7 +2201,8 @@ fn shot_bred(w: &mut World) {
 }
 
 /// `SHOT_HURT=frame,percent[,frame,percent...]` takes each creature alive
-/// down to `percent` less than its full health from that simulation frame on:
+/// down to `percent` less than its full health from that simulation frame on
+/// (and a monster that far toward being knocked down):
 /// a picture of the health bars just struck (`SHOT_FRAME` two frames later,
 /// while the pale slice and the flash are up) or nearly dead. **A picture's
 /// hook only**, as `SHOT_AT` is.
@@ -2223,6 +2225,10 @@ fn shot_hurt(w: &mut World) {
     let cap = |full: i32| (full as i64 * (100 - off) as i64 / 100) as i32;
     for m in w.monsters.iter_mut().flatten() {
         m.health = m.health.min(cap(m.sp().health()));
+        // And that far toward being knocked down, for the second line.
+        m.poise = m
+            .poise
+            .max((m.sp().poise_max() as i64 * off as i64 / 100) as i32);
     }
     if w.pack.is_some() {
         let sp = w.critters.sp();

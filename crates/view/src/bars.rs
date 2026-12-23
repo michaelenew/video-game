@@ -35,14 +35,16 @@ pub const WIDE: [f32; 2] = [170.0, 11.0];
 pub const BODY: [f32; 2] = [68.0, 8.0];
 /// Unhurt and not fighting: thin, and dim.
 pub const THIN: [f32; 2] = [40.0, 3.0];
-pub const THIN_ALPHA: f32 = 0.5;
+pub const THIN_ALPHA: f32 = 0.65;
 /// The thin second line, for a creature that can be knocked down.
 pub const POISE_HIGH: f32 = 3.0;
 /// The bar's bottom edge, this far over the crown on the screen.
 pub const LIFT: f32 = 8.0;
 /// Held bars keep this far from the screen's edge.
 pub const MARGIN: f32 = 10.0;
-/// The top-left corner that is the player's own (health, class, state).
+/// The top left that is the player's own, width and height: the health bar
+/// and the round score run along the top, the class's lines under the corner.
+pub const HUD_TOP: [f32; 2] = [680.0, 56.0];
 pub const HUD: [f32; 2] = [330.0, 150.0];
 /// The slice a hit took stays this many simulation frames, then drains this
 /// share a frame.
@@ -454,6 +456,15 @@ pub fn too_far(c: &Creature, away: f32) -> bool {
     !c.hunting && away > RANGE
 }
 
+/// The highest a bar may sit at `x`: under the screen's edge, and under the
+/// player's own HUD on the left.
+fn ceiling(x: f32, k: f32) -> f32 {
+    [HUD_TOP, HUD]
+        .into_iter()
+        .filter(|corner| x < corner[0] * k)
+        .fold(MARGIN * k, |y, corner| y.max(corner[1] * k))
+}
+
 /// Put the bars on a screen `size` pixels wide and tall. Those struck or
 /// hurt are placed first, then the nearest; a thin bar that would lie on one
 /// already placed is left out, and a full one is stacked above it.
@@ -512,9 +523,7 @@ pub fn layout(
         let mut y = cy - h;
         let held = p.crown.is_none() || y < margin || (cx - w * 0.5 - x).abs() > 0.5;
         y = y.clamp(margin, (size[1] - margin - h).max(margin));
-        if x < HUD[0] * k && y < HUD[1] * k {
-            y = HUD[1] * k;
-        }
+        y = y.max(ceiling(x, k));
         let mut bar = Bar {
             x,
             y,
@@ -525,8 +534,10 @@ pub fn layout(
             poise: c.poise.filter(|_| full),
             held,
         };
-        let mut clear = false;
-        for _ in 0..4 {
+        // Stacked upward, and downward once there is no room above.
+        let (mut clear, mut down) = (false, false);
+        let step = bar.h + POISE_HIGH + 3.0;
+        for _ in 0..8 {
             let Some(under) = out.iter().flatten().find(|o| bar.overlaps(o)) else {
                 clear = true;
                 break;
@@ -534,7 +545,13 @@ pub fn layout(
             if !full {
                 break;
             }
-            bar.y = under.y - bar.h - POISE_HIGH - 3.0;
+            let up = under.y - step;
+            down |= up < ceiling(bar.x, k);
+            bar.y = if down {
+                under.y + under.h + POISE_HIGH + 3.0
+            } else {
+                up
+            };
         }
         if clear || full {
             out[i] = Some(bar);

@@ -171,12 +171,10 @@ fn paint(painter: &egui::Painter, bar: &Bar, k: f32) {
     };
     let whole = rect(bar.x, bar.y, bar.w, bar.h);
     let flash = bar.fill.flash;
-    // Dark behind, so it is read against snow and against night.
-    painter.rect_filled(
-        whole.expand(2.0 * k + 2.0 * k * flash),
-        2.0,
-        colour(BACK, 0.82),
-    );
+    // Dark behind, so it is read against snow and against night: not dimmed
+    // with the thin bar, which was lost on pale ground.
+    let back = egui::Color32::from_rgba_unmultiplied(BACK[0], BACK[1], BACK[2], 210);
+    painter.rect_filled(whole.expand(2.0 * k + 2.0 * k * flash), 2.0, back);
     painter.rect_stroke(
         whole.expand(1.0),
         1.0,
@@ -193,7 +191,7 @@ fn paint(painter: &egui::Painter, bar: &Bar, k: f32) {
     let gap = if bar.fill.hurt { 1.0 } else { 0.0 };
     let left = (bar.fill.share * bar.w).min(bar.w - lost.max(gap)).max(1.0);
     let lit = |c: [u8; 3]| {
-        std::array::from_fn(|i| (c[i] as f32 + (255.0 - c[i] as f32) * flash * 0.6) as u8)
+        std::array::from_fn(|i| (c[i] as f32 + (255.0 - c[i] as f32) * flash * 0.22) as u8)
     };
     painter.rect_filled(rect(bar.x, bar.y, left, bar.h), 0.0, colour(lit(LEFT), 1.0));
     if lost > 0.0 {

@@ -227,6 +227,25 @@ fn a_herd_in_a_heap_stacks_the_hurt_and_drops_the_thin() {
     );
 }
 
+#[test]
+fn a_heap_struck_at_the_top_of_the_screen_stays_on_it_and_off_the_hud() {
+    let w = hunt(SpeciesId::LAKESTILTS);
+    let c = of(&w);
+    let fills = Memory::default().update(1, &c);
+    let seen: [Option<Projected>; SLOTS] =
+        std::array::from_fn(|i| c[i].map(|_| ahead(1, 600.0, 70.0)[0].unwrap()));
+    let mut c = c;
+    for bar in c.iter_mut().flatten() {
+        bar.fighting = true;
+    }
+    for bar in bars::layout([1280.0, 760.0], &c, &fills, &seen)
+        .iter()
+        .flatten()
+    {
+        assert!(bar.y >= bars::HUD_TOP[1], "{bar:?}");
+    }
+}
+
 /// A rendered frame's worth: under a tenth of a millisecond against view's
 /// budget of an eighth of a frame, and nothing allocated.
 #[test]
