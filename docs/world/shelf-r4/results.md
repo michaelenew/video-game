@@ -41,7 +41,7 @@ rent.
 ```
    z
  640   [R] ring (-148,632)
- 600  [T] thicket (-188,602)     (tower)       [f] flitter (-66,598)
+ 600  [T] thicket (-188,602)     (tower)       [f] flitter (-76,584)
  575  mountain  <---- the worn way ------------------------- EXIT (-24,574)
  556      [B] great bones (-204,556) + guard (-212,540)
  525                            [G] tall grazer (-92,522)   [L] lookout (-44,520)
@@ -61,7 +61,7 @@ rent.
 | id | cue | where | pull | what you do | what pays | next pull | cut by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | G | the tall grazer; the green | (-92,522), (-90,528) | a six-metre neck over the ridge, from the climb-out; bushes under it | walk to it | a great animal walking its ring; it minds you up close | the ribs and swarm beyond | `open/green.rs`, a `HOMES` row |
-| f | the flitter | (-66,598) | a small thing moving, toward the tower | follow | it starts off | the ring, the tower | a `HOMES` row |
+| f | the flitter | (-76,584) | a small thing moving, toward the tower | follow | it starts off | the ring, the tower | a `HOMES` row |
 | D | the drag's end; the feeders | (-42,561) to (-116,508) | a broad furrow from beside the way | follow it | a ribbed carcass with dozens of small things crawling over it | the seep's reeds | `open/drag.rs`, a `HOMES` row |
 | L | the lookout on the drop | (-44,520) | a fallen trunk and split rocks, a trodden patch from the way down | walk to the rim | the country under the roof, the water far below | the grazer's side | `open/rim.rs` |
 | B | the great bones; the bone guard | (-204,556) | pale ribs against the mountain | walk between them | ribs over head height; a five-metre crawler that comes for you | the mountain, the thicket | `open/bones.rs`, a `HOMES` row |
@@ -79,5 +79,150 @@ the lid (`open/fauna.rs`). Up there they wake at twice the Oven's distance
 fighter is within 18 m, and otherwise behave as they do below. Four are awake
 at once (the pool's four records).
 
+**Nothing is built** in x -320..-225 z 480..560, x -300..-210 z 605..680, or
+x -330..-190 z 390..470 (kept for the Creature lead's herd;
+`the_open_ground_keeps_out_of_the_herds_boxes`).
+
 **Nothing pays in the hand**: `World::loose` is full. What pays is a sight, a
 scene or a scare.
+
+## Solids, drifts, step time
+
+| | before | after |
+| --- | --- | --- |
+| Shelf solids | 700 | 1490 (790 of them the open ground; test ceiling 1500, so there is no room left) |
+| drifts | 9 | 9 |
+
+One `advance`, median / 99th in microseconds, both fighters stood at the spot,
+frames 300-900, this machine (before is b0476fc9):
+
+| spot | before | after | solids within 40 m, before / after | awake after |
+| --- | --- | --- | --- | --- |
+| climb-out | 14 / 31 | 18 / 49 | 356 / 390 | 2 |
+| green (-80,530) | 13 / 28 | 19 / 49 | 229 / 371 | 3 |
+| bones (-200,550) | 11 / 27 | 16 / 47 | 86 / 204 | 2 |
+| seep | 12 / 30 | 15 / 37 | 60 / 97 | 2 |
+| south (-166,300) | 11 / 27 | 13 / 35 | 51 / 115 | 1 |
+| hole (-116,90) | 11 / 25 | 13 / 31 | 118 / 245 | 1 |
+
+## What was proven about the second homes
+
+- **The basin is as it was.** For each of the Underfall's 33 rows, a fight
+  against the kind alone and the whole pool stood by its home, 900 frames of
+  input each, the world's checksum every frame: identical to b0476fc9. That
+  scratch test is not kept. `tests/bred_world.rs` and net's `ggrs_synctest`
+  are unchanged and pass.
+- **The condition** is "no fighter within 90 m of a lid home" (3D), not "no
+  fighter on the roof": a fighter near the top of the fall's course could be
+  within it.
+- **Awake on the roof, a second fighter at its basin home**: it stays on the
+  roof, and the basin does not have that kind meanwhile. When the roof's
+  fighter is more than 140 m off it rests, and wakes below for the other. Woken
+  below, the roof does not pull it up. If both are near their homes when it
+  wakes, the nearer to its home gets it
+  (`a_kind_awake_at_one_home_stays_while_a_fighter_is_at_the_other`).
+- **Killed at one home, it is dead at both** (the slain bit is per kind), and
+  wounds are shared the same way (`a_kind_killed_at_one_home_is_dead_at_the_other`
+  tests the death; the shared wounds follow from the same per-kind record and
+  have no test of their own).
+- Four records serve both places: roof animals can push basin ones to rest only
+  when fighters are in both at once.
+
+## Test output
+
+```
+test-all -p sim --only <46 programs: shelf, underfall*, no_traps, knobs, budget,
+  no_floats, determinism, bred_*, breed, growth, ecology, arena, valley, ...>
+  PASS: 376 passed, 0 failed, 15 ignored in 46 programs
+test-all -p play            PASS: 192 passed, 0 failed, 0 ignored in 48 programs
+test-all -p view -p eye     PASS: 185 passed, 0 failed, 3 ignored in 20 programs
+cargo test -p net --test ggrs_synctest    ok. 7 passed; 0 failed
+tests/shelf.rs corners      420 corners, 0 hold a body
+cargo test --release --workspace --no-run    built
+```
+
+The gate was not run (ordered), so not clippy, not the browser check, not the
+`game` crate's tests.
+
+New in `tests/shelf.rs`: every mover and the Novice walk from the climb-out to
+eight open lures on real input (hopping when stopped, animals off); each animal
+wakes, stands on the lid, moves and keeps off the drop for 60 s; the two
+second-home tests; the kept boxes. **The no-traps flood covers z 500-800 only**:
+the lures south of that are covered by the corner test and by the walk.
+
+## Changes in files others own
+
+All small and additive. None offered yet: each owner is to be asked.
+
+| file | owner | what, and what each part is for |
+| --- | --- | --- |
+| `sim/src/breed/world.rs` | Creature | `lid_flat`: a kind's second home, from the Shelf's table. `up`: is this record a lid creature now (by its height, so no new bytes). `Lid` / `lid_of`: a `Place` whose floor is the lid's top, because `Terrain` answers the basin's floor under the roof. `seen`: lid homes wake and rest at twice the Oven's distances, so animals are not seen to appear. `ambled`: walk a ring round the home while no fighter is within 18 m, because most kinds stand still until they sense someone. `tend`: considers both homes and records which woke it. `born`: no cliff perch on the lid. `origin_of`: takes the record, so the brain's glances are off the right home. `swarm_members`: a lid swarm crawls on the lid. |
+| `sim/src/breed/brain.rs` | Creature | `amble`: a public wrapper of `toward`, for `ambled`. |
+| `view/src/wild.rs` | Look | swarms are asked through `swarm_members` (the game drew a lid swarm on the basin floor under it). |
+| `sim/src/underfall/growth.rs` | Underfall | `drawn()`: the table and the Shelf's plants. The table and its tests are untouched. |
+| `game/src/growth.rs`, `eye/src/growth.rs` | Look, Rig | read `drawn()` in place of `table()`. |
+| `eye/src/scene.rs` | Rig | water on the lid is drawn blue: its teal was the turf's own and a pool could not be seen. |
+| `sim/src/underfall/lures.rs` | Underfall (cue rows are the Shelf's) | `cues()` adds the open ground's. |
+
+## Pictures, and what is wrong with each
+
+`shots/` (game, Champion's camera). The testers' picture was looked at from
+`play` while building and not committed.
+
+| shot | what is wrong |
+| --- | --- |
+| `exit` | The only new pull is the tall grazer's neck over the ridge, small and dark. The ridge hides the drag, green and lookout. A blue shape fills the left edge (not the Shelf's). |
+| `exit_west` | The same view toward the mountain; nothing of the open ground adds to it but the neck. |
+| `green` | The neck reads as a leaning dead trunk until it moves. A white box of bone lies like litter. |
+| `drag_end` | The furrow is pale pink flat cut-outs: it reads as paving, not a drag. The ribs are stacked white boxes. The swarm is dark lozenges. |
+| `flitter` | **The animal is all but invisible** (half a metre, dark). The weakest lure; cut it first. |
+| `seep` | Reads well. The water is flat polygons with hard edges. |
+| `lookout` | The trunk and rocks are smooth ochre; the trodden patches are too sparse to lead. |
+| `bones` | Reads from far and near. Ruler-made: identical white blocks. The guard reads well. |
+| `ring` | Smooth ochre lumps (the thing the brief said not to do). The pale round things inside are not seen from here. |
+| `thicket` | Reads as a thicket. One lone ochre boulder by it. |
+| `grazer` | A pine of the game's own fills the left third. The beast reads well. |
+| `spoor` | Prints are pink flat plates. The game's pines crowd the line. |
+| `hole_end` | The bone heap is small against the hole; its keeper hides in the bushes. |
+
+## For the Look lead
+
+1. Trodden and dragged earth (`Material::Peat` flats): dark, ragged, not pink
+   plates. Prints (`shelf/open/spoor.rs`) want to read as pressed in.
+2. Bone (`Material::Snow` slabs and lumps): a bone form; ribs curved.
+3. The ring's and lookout's rocks: broken rock, not ochre lumps.
+4. Water on the lid (round water solids): a soft edge and a wet rim.
+5. The game's own pines on the roof hide lures on the southern line.
+6. Black seam lines across the lid in the testers' picture (there before this
+   round; the Rig's).
+
+## Wanted from the Creature lead
+
+- Yes or no to the second homes, or a better seam for them.
+- **Animals that do things unprompted.** Most kinds stand until they sense a
+  fighter; the ring walk is a stand-in. Grazing, drinking at the seep, feeding
+  on the ribs, hunting each other would all be more to watch.
+- More than four awake, or a priority for what is in view.
+- A small kind that visibly flees. The shy ones tried did not move from a
+  still fighter.
+
+## Not proven
+
+- That any of it draws anybody: no blind walk; my own opinion is not evidence.
+- "Something every ten seconds" holds by distance along the lures' own lines,
+  not for every heading. Thin: west of the climb-out before the drag is met
+  (the ridge hides the south), and the spoor's 400 m, with something only
+  about every 70 m.
+- Walked in `play` mostly as a Champion (a Novice on the first leg and the far
+  south). `play`'s `go` sometimes refused on the open lid ("not on ground you
+  have seen"), as it did in round 3.
+- The animals' fights on the lid: whether their moves and thrown stones behave
+  over a floor that `Terrain` says is 190 m down. Stone creatures' marks and
+  the floor markers were not checked up there.
+- Two players (rollback) on the roof: no synctest with a lid creature awake.
+- Plants and swarms in the browser build.
+
+## Build time
+
+`cargo.sh --report` at 20:44Z, this checkout, the whole day (rounds before this
+one included): 141 builds, 110.2 min; slowest 360 s. No `BUILD ALERT` line.

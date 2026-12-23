@@ -46,7 +46,7 @@ pub const HOMES: [Home; 8] = [
     // The great grazer by the climb-out, six metres tall.
     at("the tall grazer", 28, -92, 522, 9, 3600),
     // Something small that flits off.
-    at("the flitter", 11, -66, 598, 7, 900),
+    at("the flitter", 11, -76, 584, 5, 900),
     // The swarm on the ribs, at the end of the drag.
     at("the feeders", 8, -116, 507, 3, 1200),
     // What guards the great bones toward the mountain, and comes for you.
