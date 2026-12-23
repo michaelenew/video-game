@@ -13703,6 +13703,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
         h.write_u32(0x3A4C);
         h.write_u32(crate::lore::halves(m.brain.aim[0], m.brain.aim[1]));
     }
+    if m.brain.aim_up != 0 {
+        h.write_u32(0x3A4D);
+        h.write_u32(m.brain.aim_up as u16 as u32);
+    }
     // Getting up or down, and a spray a rock stopped: only when there is
     // one, so a creature that never does either hashes as it did.
     if let crate::monster::Doing::Climb { total, rise, .. } = m.doing {

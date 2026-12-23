@@ -15,6 +15,8 @@ pub const SKY: u8 = 0;
 pub const LAND: u8 = 1;
 /// A solid is `SOLID + material`.
 const SOLID: u8 = 2;
+/// One a fighter raised: stone, like any other.
+pub const STONE: u8 = SOLID + Material::Stone as u8;
 /// Water standing on end: it comes down rather than lies.
 pub const FALLING: u8 = 30;
 pub const BODY: u8 = 40;

@@ -12,20 +12,22 @@ use sim::{Fx, V3, World};
 
 use crate::raster::{Canvas, V, add, scale, unit};
 
-/// What a thing is made of: its plain name, and its colour.
-type Skin = (&'static str, [f32; 3]);
-const FIRE: Skin = ("orange", [1.0, 0.50, 0.12]);
-const AIR: Skin = ("white", [0.88, 0.97, 1.0]);
-const STONE: Skin = ("brown", [0.62, 0.45, 0.28]);
-const BLOOD: Skin = ("red", [0.80, 0.08, 0.12]);
-const LIGHT: Skin = ("pale gold", [1.0, 0.92, 0.55]);
-const DARK: Skin = ("violet", [0.45, 0.20, 0.75]);
-const STEEL: Skin = ("steel-grey", [0.70, 0.74, 0.85]);
+/// What a thing is made of: what it looks like in plain words, and its colour.
+pub(crate) type Skin = (&'static str, [f32; 3]);
+pub(crate) const FIRE: Skin = ("something bright orange", [1.0, 0.50, 0.12]);
+pub(crate) const AIR: Skin = ("something bright white", [0.88, 0.97, 1.0]);
+pub(crate) const STONE: Skin = ("something bright brown", [0.62, 0.45, 0.28]);
+pub(crate) const BLOOD: Skin = ("something bright red", [0.80, 0.08, 0.12]);
+pub(crate) const LIGHT: Skin = ("something bright pale gold", [1.0, 0.92, 0.55]);
+pub(crate) const DARK: Skin = ("something bright violet", [0.45, 0.20, 0.75]);
+pub(crate) const STEEL: Skin = ("something bright steel-grey", [0.70, 0.74, 0.85]);
+
+const SHIMMER: [f32; 3] = [0.62, 0.68, 0.72];
 
 /// One bright thing on the picture, for the words.
 #[derive(Clone, Copy, Debug)]
 pub struct Bright {
-    pub colour: &'static str,
+    pub what: &'static str,
     /// Its middle, in pixels, and how far off it is.
     pub x: f32,
     pub y: f32,
@@ -42,22 +44,81 @@ fn v3(p: V3) -> V {
     [f(p.x), f(p.y), f(p.z)]
 }
 
-struct Brush<'a> {
+pub(crate) struct Brush<'a> {
     cv: &'a mut Canvas,
     range: f32,
     seen: Vec<Bright>,
 }
 
 impl Brush<'_> {
+    /// A flat thing on the floor, over everything as the game draws it: her
+    /// own body would hide the one at her feet.
+    fn over(&mut self, a: V, b: V, c: V, rgb: [f32; 3]) {
+        self.cv.over = true;
+        self.cv.veil_tri(a, b, c, rgb);
+        self.cv.over = false;
+    }
+
+    pub(crate) fn floor_disc(&mut self, at: V3, r: Fx, skin: Skin) {
+        let (mut c, r) = (v3(at), f(r));
+        c[1] += 0.03;
+        if r < 0.01 || !self.note(c, r * 2.0, skin) {
+            return;
+        }
+        const ROUND: usize = 20;
+        let p = |i: usize| {
+            let a = i as f32 / ROUND as f32 * std::f32::consts::TAU;
+            [c[0] + r * a.cos(), c[1], c[2] + r * a.sin()]
+        };
+        for i in 0..ROUND {
+            self.over(c, p(i), p(i + 1), skin.1);
+        }
+    }
+
+    pub(crate) fn floor_ring(&mut self, at: V3, r: Fx, skin: Skin) {
+        let (mut c, r) = (v3(at), f(r));
+        c[1] += 0.03;
+        if r < 0.01 || !self.note(c, r * 2.0, skin) {
+            return;
+        }
+        const ROUND: usize = 20;
+        let p = |i: usize, r: f32| {
+            let a = i as f32 / ROUND as f32 * std::f32::consts::TAU;
+            [c[0] + r * a.cos(), c[1], c[2] + r * a.sin()]
+        };
+        let inner = r * 0.8;
+        for i in 0..ROUND {
+            self.over(p(i, inner), p(i, r), p(i + 1, r), skin.1);
+            self.over(p(i, inner), p(i + 1, r), p(i + 1, inner), skin.1);
+        }
+    }
+
+    /// A strip from `at`, `long` along `along` and `half` either side of it.
+    pub(crate) fn strip(&mut self, at: V3, along: V3, long: Fx, half: Fx, skin: Skin) {
+        let (mut a, d, long, half) = (v3(at), v3(along), f(long), f(half));
+        a[1] += 0.03;
+        let b = add(a, scale(d, long));
+        if long < 0.01 || !self.note(scale(add(a, b), 0.5), long.max(half * 2.0), skin) {
+            return;
+        }
+        let side = scale([-d[2], 0.0, d[0]], half);
+        let back = scale(side, -1.0);
+        self.over(add(a, side), add(b, side), add(b, back), skin.1);
+        self.over(add(a, side), add(b, back), add(a, back), skin.1);
+    }
+
     fn note(&mut self, at: V, wide: f32, skin: Skin) -> bool {
         let d = crate::raster::sub(at, self.cv.eye);
         if crate::raster::dot(d, d).sqrt() > self.range + wide {
             return false;
         }
+        if skin.0.is_empty() {
+            return true;
+        }
         if let Some((x, y, metres)) = self.cv.project(at) {
             if x >= 0.0 && y >= 0.0 && x < self.cv.w as f32 && y < self.cv.h as f32 {
                 self.seen.push(Bright {
-                    colour: skin.0,
+                    what: skin.0,
                     x,
                     y,
                     metres,
@@ -72,7 +133,7 @@ impl Brush<'_> {
         self.cv.veil_tri(a, b, c, rgb);
     }
 
-    fn ball(&mut self, at: V3, r: Fx, skin: Skin) {
+    pub(crate) fn ball(&mut self, at: V3, r: Fx, skin: Skin) {
         let at = v3(at);
         // Never under three pixels wide: the game's screen has six times as
         // many, and shows a bolt forty metres off.
@@ -103,7 +164,7 @@ impl Brush<'_> {
     }
 
     /// A column: from `bottom` to `top` over `foot`.
-    fn column(&mut self, foot: V3, r: Fx, bottom: Fx, top: Fx, skin: Skin) {
+    pub(crate) fn column(&mut self, foot: V3, r: Fx, bottom: Fx, top: Fx, skin: Skin) {
         let (foot, r, lo, hi) = (v3(foot), f(r).max(0.06), f(bottom), f(top));
         let middle = [foot[0], foot[1] + (lo + hi) * 0.5, foot[2]];
         if !self.note(middle, r * 2.0, skin) {
@@ -137,7 +198,7 @@ impl Brush<'_> {
     }
 
     /// A line as thick as `r`.
-    fn rod(&mut self, from: V3, to: V3, r: Fx, skin: Skin) {
+    pub(crate) fn rod(&mut self, from: V3, to: V3, r: Fx, skin: Skin) {
         let (a, b, r) = (v3(from), v3(to), f(r).max(0.05));
         let along = crate::raster::sub(b, a);
         let long = crate::raster::dot(along, along).sqrt();
@@ -169,13 +230,25 @@ impl Brush<'_> {
 
 /// Draw them all, over what is already on the canvas and behind what is
 /// nearer. Returns what is on the picture, widest on the screen first.
-pub(crate) fn draw(cv: &mut Canvas, world: &World, range: f32) -> Vec<Bright> {
+pub(crate) fn draw(cv: &mut Canvas, world: &World, range: f32, shimmer: &[[V; 4]]) -> Vec<Bright> {
     let ground = world.terrain();
     let mut b = Brush {
         cv,
         range,
         seen: Vec::new(),
     };
+    crate::marks::draw(&mut b, world);
+    // A veiled creature's parts, where they shimmer.
+    for [c, x, y, z] in shimmer {
+        for (n, u, v) in [(x, y, z), (y, z, x), (z, x, y)] {
+            for side in [-1.0, 1.0] {
+                let m = add(*c, scale(*n, side));
+                let p = |a: f32, b: f32| add(m, add(scale(*u, a), scale(*v, b)));
+                b.tri(p(-1., -1.), p(1., -1.), p(1., 1.), SHIMMER);
+                b.tri(p(-1., -1.), p(1., 1.), p(-1., 1.), SHIMMER);
+            }
+        }
+    }
     for bolt in world.bolts.iter().flatten() {
         b.ball(bolt.pos, sim::tuning::fire_bolt_radius(), FIRE);
     }
@@ -192,7 +265,10 @@ pub(crate) fn draw(cv: &mut Canvas, world: &World, range: f32) -> Vec<Bright> {
         if !world.is_present(i) {
             continue;
         }
-        let skin = made_of(p.class);
+        let skin = match p.action.attack_kind() {
+            Some(sim::moves::dual::DARK_AUTO) if p.class == sim::Class::DualMage => DARK,
+            _ => made_of(p.class),
+        };
         for hit in [sim::state::hitbox(p), sim::state::shield_hitbox(p)]
             .into_iter()
             .flatten()
@@ -335,11 +411,25 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
     }
 }
 
-/// The three that fill most of the screen, in words.
+/// Those that fill most of the screen, in words: one line a kind, the nearest
+/// of it, and how many there are.
 pub(crate) fn describe(seen: &[Bright], w: usize) -> Vec<String> {
-    seen.iter()
-        .take(3)
-        .map(|s| {
+    let mut lines: Vec<(&Bright, usize)> = Vec::new();
+    for s in seen {
+        match lines.iter_mut().find(|(b, _)| b.what == s.what) {
+            Some((b, n)) => {
+                *n += 1;
+                if s.metres < b.metres {
+                    *b = s;
+                }
+            }
+            None => lines.push((s, 1)),
+        }
+    }
+    lines
+        .iter()
+        .take(6)
+        .map(|(s, n)| {
             let x = s.x / w as f32;
             let side = if x < 0.35 {
                 "left of the crosshair"
@@ -348,9 +438,14 @@ pub(crate) fn describe(seen: &[Bright], w: usize) -> Vec<String> {
             } else {
                 "near the crosshair"
             };
+            let more = if *n > 1 {
+                format!(" (the nearest of {n})")
+            } else {
+                String::new()
+            };
             format!(
-                "something bright {}, {side}, {:.0} m away, {:.1} m across",
-                s.colour, s.metres, s.wide
+                "{}, {side}, {:.0} m away, {:.1} m across{more}",
+                s.what, s.metres, s.wide
             )
         })
         .collect()
