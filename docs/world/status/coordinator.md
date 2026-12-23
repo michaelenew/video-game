@@ -1908,3 +1908,15 @@ Underfall round 13 goes now.
   game's; mended. `go` swims to the great fall. Crowns, bushes, reeds.
 - Owner question: should a dodge carry up a steep-but-walkable slope
   (0.4 m of 3.6 now)?
+
+## 2026-12-23 16:55 UTC — Look's second pass on the top merged
+
+- Merged whole: `claude/world-picture` 67dcb0e4. gate.sh on the merge with
+  the line (43442d37): PASS in 768 s, 3289 passed, 0 failed, TIMING OK.
+- Mat as grassy hummocks, Tumble and scree as broken grey rock, the peg,
+  the lip's crystals. COST NOT SETTLED: vertex work +12% at the spawn,
+  +11% at the exit, on top of the first pass; frame time unjudgeable on
+  the shared software renderer.
+- Known: Tumble reads as paving, hummocks as stumps, a crystal edge-on as
+  a blue pane from the exit; the stair's slabs not done.
+- Engine's den-rule and carry measurements (1d3b5e71) next in my gate.
