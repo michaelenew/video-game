@@ -1709,3 +1709,13 @@ Underfall round 13 goes now.
   mage lose to the Brackenmaw 0/10 on dry ground and in deep water.
 - My last two gates ran 930 and 939 s (test run ~650 s) against 583 s
   earlier; cause not known.
+
+## 2026-12-23 08:35 UTC — Look's swimming fight poses merged; fleet held
+
+- Merged whole: `claude/world-picture` cfca5a17 (view only: a swimmer's
+  attack, dodge, hit and stagger poses). gate.sh on the merge with the line
+  (3472d3d4): PASS in 675 s, 3241 passed, 0 failed, TIMING OK.
+- Known: from behind the attack hardly differs; struck and side-dodging
+  swimmers never seen in the game; frame time for offers 5-7 unmeasured.
+- All three leads hold with everything pushed. Wake at 09:10Z (next
+  window): Engine, Underfall, Look, two workers each.
