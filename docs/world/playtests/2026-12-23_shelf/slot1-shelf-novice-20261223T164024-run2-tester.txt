@@ -1,0 +1,78 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf novice". I was on a grey roof. A broken stack stood to the left, reddish marks lay ahead and a pale pillar was close by.
+   frame 52: Looked at the "broken rock by the way out" and saw thin green, blue and amber beams about 500 m off.
+   frame 322: Walked west and found that the red marks are arrow-shaped stepping stones making a path.
+   frame 632: Saw a tall ledged tower with a red block on it and stairs at its foot, and went to it.
+   frame 1258: Ended up hanging by my hands. Jump and forward+jump did nothing (frames 1324, 1384). Crouch let me drop (frame 1430).
+   frame 2928: The climb bot took me 18 m up the tower (y213). I saw two spires and a patch of green stumps.
+   frame 3218: Jumped at the red block hanging in the air, missed, and landed on the stairs (-208 hp).
+   frame 4066: Another climb attempt ended in a small fall (-38 hp).
+   frame 4475: Walked among the green stumps and red logs. I punched once and nothing visibly happened (frame 4727).
+   frame 10167: Walked toward the far beams and heard of a caravan wagon with a creaking wheel.
+   frame 10207: goto was refused (145 m drop in the way). I walked toward the big hole to look.
+   frame 10427: Walked off the edge while looking down. I fell into a huge cavern, and a brackenmaw and loot appeared on the screen.
+   frame 10967: Ended the fall hanging from a ledge at y34, beside the wagon, with no damage.
+   frame 11157: Saw the cave floor: water, a lakestilt herd, waterfalls.
+   frame 11308-11670: Took the mail coat, the guard's spear and a salve pot (a second pot at frame 11976).
+   frame 11843: Used a salve (754 to 1000).
+   frame 12961: A small four-legged creature was on the wall above me, winding up a drop. I dodged it (frame 13007).
+   frame 13262: Fought it with the spear and took a -26 hit. My spear count stayed at 45, so I never landed a blow.
+   frame 13642: The brackenmaw pounced (amber shape on the floor). I took -45 (frame 13688).
+   frame 13688-14228: Ran and dodged. It followed and hit me again (-45).
+   frame 14499: Climbed a dead-tree platform with it prowling right underneath.
+   frame 15099-17978: Waited. By frame 17978 it was no longer listed, and a distant herd was walking.
+   frame 21503: Walked to the crag; the walker gave up at its foot.
+   frame 23775: Climbed 24 steps to the top of the crag (y84).
+   frame 23859: Looked across the whole cavern.
+   frame 25200: Jumped off the crag toward the water, hit stone (-479, mail took another 479), then used both salves (frames 25200-25380).
+   frame 28453: Swam and waded to the foot of the waterfall.
+   frame 33860: Climbed the stones up the fall to y182, with sky overhead.
+   frame 34314: Came out on the roof again (y197), in sight of the tower I started by.
+   frame 34764: Went to the broken rock, which offered me a class.
+   frame 34825: Became the Elementalist.
+   frame 35185: Made a fire pillar (orange). At frame 35281 I used Cataclysm.
+   frame 35419: A stone rose under my feet and lifted me.
+   frame 35797: Looked down on my stones and fire.
+   frame 37402: Followed the path west and made a white air ball.
+   frame 38397: Reached the mountain at the end of the path. climb said water lay round the steps, and I stopped there.
+
+2. The moments
+   Arrival: I expected a tutorial or an enemy. I got a quiet grey roof with strange marks and no creature (frame 0).
+   First sight: I expected the roof to be the whole world. Looking down the hole I saw a second world below with green floor, a wagon and loot (frame 10427). I did not mean to fall. I kept stepping and looking all the way down (frames 10487-10967). At the bottom I turned and saw water, a herd and waterfalls (frame 11157), then walked down toward the herd (frame 11976).
+   First fight: I expected to stab a small creature that was "recovering, open" (frame 13037). It rushed me and hit for 26 (frame 13262), none of my swings seemed to land, and the brackenmaw arrived (frame 13642). I gave up fighting and ran (frames 13688-14228), then climbed a dead tree (frame 14499) and stayed there until it was gone (frame 17978).
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 1258-1430: Stuck hanging by my hands beside the stairs. I tried jump, then forward+jump; only crouch released me.
+   frame 1483: climb said "arrived, on top" after 0 steps while I was on flat ground at the tower's foot.
+   frame 1856-4066: I fell off the tower stairs and ledges several times and never reached the red block.
+   frame 11057: take refused the maul, which was listed 7 m away.
+   frame 13688: get away answered "cannot" with the brackenmaw 0.4 m from me, so I had to steer by hand.
+   frame 15099-17978: Waiting on the dead tree was the dull stretch: about 45 seconds of the herd putting heads up and down.
+   frame 21503: The walk to the crag stopped against a slope, and my view was a blank wall.
+   frame 38397: climb mountain made no steps (water round it).
+
+3b. Where I was when I stopped, and why I stopped
+   frame 38397: standing on the roof at the west end of the stepping-stone path, below the mountain. It was something else: I had passed the 10 minutes and 100 commands the session asked for.
+   What I still wanted to do next: find a way through the water to the mountain steps, stack stones to reach the red block on the tower, try Bolt on a creature, and visit the coloured beams. Nothing in the game forced me to stop.
+
+4. I wish I could ...
+   climb up from a hang by pressing jump (stuck beside the tower stairs, frame 1324).
+   tell whether my spear swing hit or missed (fighting the small creature, frames 13262-13350).
+   see that a creature was on the wall above me without first looking straight up (frame 12921).
+   find out what the red block on the tower is for (jumping at it, frame 3218).
+   know what the coloured beams mean before walking to them (frames 52, 10167).
+   judge a ledge's height before jumping off (leaving the crag, frame 25200).
+
+5. It would be cool if ...
+   the red block on the tower were reachable with a raised stone and had something on it (frames 3088, 35419).
+   the lakestilts reacted when someone stood among them (watching them from the tree, frame 15099).
+   the world said something when you climb back out of the cavern for the first time (frame 34314).
+
+6. Would I go on? Yes. The climb from the cave water back to the roof by the waterfall (frames 28453-34314) was the best part, and the class rock opened new moves just as I was finishing (frame 34825). The mountain at the end of the path is still unexplored (frame 38397). What would put me off is fighting as a Novice, where I could not tell what my swings were doing.
+
+7. Answers at pauses
+   The game never asked a question at a pause.
+

@@ -11,7 +11,8 @@
 //! | --- | --- | --- |
 //! | mountain | [`peak`] | the two-horned mountain, 360 m west; A3 hangs on it |
 //! | A1 Tumble | [`tumble`] | a ridge of grey rock rising away to the west |
-//! | A3 Hanging Stair | [`peak`] | slabs hung up the tall horn to a stone gate |
+//! | A3 Hanging Stair | [`peak`] | stones up from the ground, then slabs hung up the tall horn |
+//! | the worn way | [`way`] | trodden earth from the exit to both feet, and what lies by it |
 //! | S2 tussock mat | [`mat`] | the dense ground by the exit, as ground cover |
 //! | S3 the peg | [`peg`] | a stem-stump with a spiral of ledges |
 //!
@@ -24,6 +25,7 @@ pub mod mat;
 pub mod peak;
 pub mod peg;
 pub mod tumble;
+pub mod way;
 
 use crate::arena::Solid;
 use crate::atlas::Plan;
@@ -44,6 +46,7 @@ pub fn parts() -> Vec<(&'static str, Part)> {
         ("A1 tumble", tumble::part()),
         ("S2 tussock mat", mat::part()),
         ("S3 peg", peg::part()),
+        ("worn way", way::part()),
     ]
 }
 

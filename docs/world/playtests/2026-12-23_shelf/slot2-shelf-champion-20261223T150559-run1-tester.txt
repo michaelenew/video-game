@@ -1,0 +1,68 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf champion". I was on a flat grey shelf with a tall grey tower, a jagged mountain and a line of red-brown slabs on the ground.
+   frame 62: Looked behind me and saw a deep cut with a thin spike.
+   frame 182: Walked along the trail of red slabs.
+   frame 932: Reached the tower, which has stone slabs spiralling round it.
+   frame 1336: Climbed 9 m up the tower.
+   frame 2481: Reached the top, 44 m up, and looked in all four directions (frames 2511-2601).
+   frame 4605: Climbed back down.
+   frame 6881: Walked to the mountain. Climb kept saying there was no step (frames 6921, 6951).
+   frame 9432: Found the start of the steps and climbed 14 m.
+   frame 9592: Jumped by hand and ended up "hanging-by-the-hands". I pulled up to y 209 (frame 9642).
+   frame 10266: Tried the next jump and fell back to y 201. I failed again several times, up to frame 14281.
+   frame 10857: A hard landing cost 47 hp. The same happened again at frame 14523.
+   frame 11326: Walked round the mountain and saw the slab spiral from another side, but still could not get up it.
+   frame 14523: Set off for the "lid hole" landmark.
+   frame 19430: Walked forward to look into the hole and walked off the edge.
+   frame 19990: "fell -- you wake at -21,24, whole". I was at full hp inside an enormous cavern.
+   frame 20054: Saw a lake, waterfalls, a coiled peak, herds of "lakestilts" and a LEADER.
+   frame 20127: A "brackenmaw" with 7000 hp came into view.
+   frame 21024: Went at a four-legged thing on the wall. A small "quillfling" hit me for 24.
+   frame 21158-21191: Hit the quillfling three times, 275 hp down to 39. I never finished it off.
+   frame 21552: The brackenmaw wound up a pounce with an amber patch on the floor. I dodged it (frame 21580).
+   frame 21764: Hit the brackenmaw for 32 of 7000.
+   frame 21781-22238: It and a many-legged crawler knocked me from 928 down to 536.
+   frame 22697: Ran and swam to a tree.
+   frame 27663: Travelled to the waterfall. On the way the log said the brackenmaw "limps away to its den" (f23878).
+   frame 33558: Climbed the waterfall, 194.6 m in 79 steps, and came out on the surface beside my starting area.
+   frame 33760: Pressed rmb, f and r on top, and my weapon changed from sword to spear. By frame 33914 it read sword again.
+   frame 35602: Climbed the tower again, to y 212.
+   frame 36237: Tried to climb further and ended up back on the ground.
+   frame 36567: Stopped, looking at the mountain.
+
+2. The moments
+   Arrival: I expected a tutorial or something to tell me what to do. I got a silent grey shelf, no creatures, and a trail of slabs, so I followed the trail. frame 0 / 182
+   First sight: I expected the "lid hole" to be a small pit. Falling in, I saw a whole world below, and then from the floor a lake, pale falling water, a coiled peak and red herds. I stopped going at the creatures and turned to look several times. frame 19430-20661
+   First fight: I expected to swing at the thing beside me. I found myself looking almost straight up at a red creature clinging to the wall while something else shot me. My first hit that landed did 64. frame 21024-21158
+   First death: did not die. The nearest to it was the fall into the hole, which the game undid and healed. frame 19990
+
+3. Where I was lost, bored or stuck
+   frame 6921-6951: The mountain steps were in plain sight but climb said it had seen no ground to jump to. I walked around until it worked from another spot.
+   frame 9432-14281: Stuck at y 204-209 on the mountain ("5.0 m up within 9 m ... nearest higher is 10.0 m up"). I tried climb again, several held jumps by hand, different headings and pulling up from a hang. I kept landing back on y 201. This was the dullest stretch.
+   frame 14523-19160: A long walk over empty flat ground to the hole, with "the way there is not all on ground you have seen" interrupting it.
+   frame 22018: "get away" refused because it had seen no ground to go to, while the brackenmaw was 0.5 m from me.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36567: Standing near the foot of the tower, looking at the mountain. It was something else: I had passed the minimum of 10 minutes and 100 commands, and I decided to stop.
+   What I still wanted to do: reach the small blue square outline on top of the mountain (seen at frame 36567), reach the red thing stuck on the side of the tower (frames 332 and 33626), and go back down to the cavern to see the coiled "course" peak and the crag. Nothing in the game blocked the last one; I just stopped. The mountain summit had also beaten my jumping.
+
+4. I wish I could ...
+   see which key does what. I was pressing q, e, f, r and rmb blindly and only saw the weapon name change (frame 33760).
+   tell which surface a jump would catch before jumping (mountain, frames 9642-14281).
+   look closely at a distant thing, such as the red mark on the tower or the dots in the sky (frames 332, 2961).
+   know that the lid hole was a drop I would survive before walking into it (frame 19430).
+   tell which creature was which by name when one is only "a four-legged creature, about 0.5 m" (frame 20460).
+
+5. It would be cool if ...
+   the red thing on the tower and the outline on the mountain top were things you could pick up or read.
+   you could choose to leap into the hole and glide or steer on the way down.
+   the herds reacted visibly when the brackenmaw came near, somewhere I could sit and watch.
+
+6. Would I go on? Why, or why not?
+   Yes. The fall into the hole and the 79-step climb back out (frames 19430-33558) made the two places feel joined, and there are still things I can see and have not reached. I would not go back to fighting the brackenmaw soon: my one hit took 32 of its 7000 (frame 21764) and I lost about 400 hp.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

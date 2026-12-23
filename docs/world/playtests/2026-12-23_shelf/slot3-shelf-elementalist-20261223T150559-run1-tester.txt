@@ -1,0 +1,73 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf elementalist" on the roof at (-24, 574), facing west. I saw a ledge-studded tower, a jagged mountain and red slabs on the ground.
+   frame 264: Walked west along the red slabs. They look like a path to the mountain.
+   frame 311: Pressed lmb. A grey stone pillar went up.
+   frame 375-751: Tried rmb (a gust), q/e (floating brown pieces, pillar gone), r and f (an orange cylinder).
+   frame 1382: Walked to the tower and saw stone slabs stepping up round it.
+   frame 1506-1911: The climb bot twice said "on top" after climbing 0.0 m.
+   frame 2286: Jumped by hand at the slabs and ended up hanging by my hands. w+jump did not pull me up; crouch dropped me (frame 2514).
+   frame 3057: A double jump put me on a slab (y193.1).
+   frame 3175-3831: Missed the next slabs, fell, raised stone as a step, missed again, and gave up on the tower.
+   frame 4571-4925: Went toward a landmark called "course" and found the edge of a huge chasm, with water far below and discs down the wall.
+   frame 4965-9287: Set off for a "lid hole" 530 m away. It was a long walk over flat roof.
+   frame 9342-9402: Looked into the hole and saw green ground far below.
+   frame 9402-10502: Jumped in. I floated down slowly (y75 at frame 9902) and landed at y45 with full health.
+   frame 10566-10686: Saw lakestilts, then turned and saw a whole underground country: a lake, a waterfall, trees, a crag with a spiral on it, and a column to the roof with stones winding up it.
+   frame 10854: Saw the brackenmaw (7000 hp) 50 m away.
+   frame 10894-11794: Watched it from a ledge while the lakestilts grazed.
+   frame 12283: Cast fire at it from above. It was not touched.
+   frame 12500: Its pounce hit me for 90.
+   frame 13001: First damage to it, 60.
+   frame 13093-14040: Took more hits, got it down to 6880, then ran. "get away" refused twice.
+   frame 14373: The herd bolted while the brackenmaw stood beside me.
+   frame 15259: A lakestilt had kicked me on the way (80). The brackenmaw limped to its den with me at 221 hp.
+   frame 16661-16961: Followed blood and drag marks.
+   frame 17163-17639: Fought a six-legged creature. I got it from 780 to 738, using fire and q/e.
+   frame 17663-23258: Ran and waded to the column with the winding stones.
+   frame 23288-28689: The climb bot took me all the way up to the roof again (y194.3).
+   frame 31824: Walked to the jagged mountain.
+   frame 32434: Saw its full route: low slab, rising pillar caps, then ledges spiralling up.
+   frame 32746: Climbed one step (y194.9).
+   frame 32862-34565: Fell twice trying the next cap, then could not get past the pillar in front of me.
+   frame 34649-39025: Came down, walked back past the tower, tried the gust and crouch, and went to the green bushes with the red blocks.
+
+2. The moments (for each: what I expected, what happened, the frame)
+   Arrival: I expected an arena with something to fight. I got an empty rock shelf, a long view and a path of red slabs (frame 0).
+   First sight: The tower and mountain caught me first (frame 0). The big one was the underground (frame 10626). I had expected a pit floor and saw a lit lake, a waterfall and a column with stones winding up to the roof. I stopped and picked that column as my way home, then went there (frames 17663-28689).
+   First fight: I expected my spells to hurt the brackenmaw. Fire and bot attacks left it at 7000. It pounced on me (frame 12500). The first damage came only when the game showed it as "open" (frame 13001, 60 of 7000). I saw that this would take far too long and ran (frames 13117-15259).
+   First death: did not die (lowest 221 hp, frame 15259).
+
+3. Where I was lost, bored or stuck (frame, and what I tried)
+   frames 1382-3831: Stuck on the tower slabs. The climb bot reported success without going up. I tried hand jumps, double jumps, hanging and raised stone, and could not repeat the one good landing.
+   frames 4965-9287: "go lid hole" refused (it is in the roof), and go or goto refused unseen ground or a drop. The walk over blank flat roof was the dull part.
+   frames 12775 and 13117: "get away" refused with the brackenmaw on top of me.
+   frames 17304-17663: Lost track of my own spells. I was looking straight down at water with creatures under me and could not tell what hit what.
+   frames 32037-34565: Stuck on the mountain. The climb bot did nothing until I had looked from the right spot, then gave one step. Three hand tries failed.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 39025: Standing on the roof at the green bushes with 221 hp. It was "something else": I had passed the minimum time and chose to stop.
+   What I still wanted to do next, and what stopped me from doing it
+   I wanted to reach the frame on top of the mountain, see what the orange lights over the lake are, and visit the crag with the spiral and the waterfall. For the mountain, the thing in the game was that I could not land the second step. The rest I just decided to leave.
+
+4. I wish I could ...
+   know what each of my buttons does and whether it hit (fighting the brackenmaw, frames 12283-13093)
+   see whether a jump will reach a ledge before I take it (mountain and tower, frames 3175 and 32746)
+   pull myself up from a hang without guessing the key (tower, frame 2286)
+   pick a far place I can see and be told how to get there (lid hole, frame 4965)
+   tell at a glance whether the small orange dots matter (frames 13411 and 16804)
+
+5. It would be cool if ...
+   raised stone clearly worked as a stair under my feet, so the elementalist could build a way up the mountain
+   the lakestilt herd could be led into the brackenmaw as help
+   the blood trail led to the den and something was there to find
+   the gust could carry me across gaps or slow a fall on purpose
+
+6. Would I go on? Why, or why not?
+   Yes. The drop into the underground (frames 9402-10626) and the climb back up (frames 23288-28689) were the best parts, and there are places down there I saw and never reached. I would not go on to fight the brackenmaw with this kit until I understood when my hits count.
+
+7. Answers at pauses (only if the game asked at a pause)
+   The game did not ask anything.
+
+Notes outside the form: "score" at frame 17663 returned "no_score: this start cannot be scored". The session clock read 10:50 at the end. My command count is an estimate of a little over 100, not an exact tally.

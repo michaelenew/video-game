@@ -5,12 +5,16 @@
 //! (`underfall/summit.rs`, `PEAK`), the same place and size, moved here; the
 //! Underfall lead deletes theirs when this merges.
 //!
-//! **The stair**: pale slabs hung up the tall horn's east face, the lowest
-//! 14 m up a smooth wall (out of reach of a jump and a dash: a promise, not a
-//! gate), going up to the ledge below the summit, where a stone gate (a hoop
-//! with the sky through it) stands. Each slab sways a little (a drift, Air:
-//! the breath that pulls at the stems). At the foot, a plaque of dressed stone
-//! to stand on and look up.
+//! **The stair**: it starts on the ground, on the side the climb-out is. Eight
+//! broad blocks, 1.36 m apiece ([`FOOT`]), climb the flank of the tall horn to
+//! the terrace its lowest course makes, 10.9 m up; eight more of the same
+//! ([`HUNG`] and the shelf, under 1.6 m each) hang on up the east face to a broad rest shelf ([`SHELF`]) 23.5 m
+//! up, looking out over the plain. All are still and made to be climbed by an
+//! unaimed forward jump. Above the shelf the stair breaks: the next slab is
+//! 10.5 m higher, out of any jump and any hand. From there slabs that sway (a
+//! drift, Air: the breath that pulls at the stems) go on 5 m apart to the ledge
+//! below the summit, where a stone gate (a hoop with the sky through it)
+//! stands.
 
 use super::{Part, kit::*};
 use crate::arena::{Material, Solid, cm};
@@ -140,10 +144,41 @@ pub const LANDING_WIDE: i32 = 300;
 pub const GATE_HALF: i32 = 300;
 pub const GATE_TALL: i32 = 700;
 
+/// **The blocks from the ground to the terrace**, lowest first: middle
+/// `(x, z)`, top over the lid, half its length and width, its turn
+/// (thousandths). The last is level with the foot course's own top (`PEAK[0]`,
+/// 10.9 m) and lies over its edge.
+pub const FOOT: [(i32, i32, i32, i32, i32, i32); 8] = [
+    (-33300, 58260, 136, 260, 300, 750),
+    (-33385, 57770, 272, 265, 310, 740),
+    (-33490, 57280, 409, 260, 295, 732),
+    (-33610, 56790, 545, 270, 305, 716),
+    (-33730, 56300, 681, 260, 300, 714),
+    (-33845, 55810, 818, 265, 310, 710),
+    (-33965, 55320, 954, 260, 300, 718),
+    (-34080, 54830, 1090, 290, 360, 712),
+];
+/// **The blocks hung up the face above the terrace**, the same way; each one's
+/// foot is just under the top of the one before.
+pub const HUNG: [(i32, i32, i32, i32, i32, i32); 7] = [
+    (-34215, 54460, 1248, 250, 310, 692),
+    (-34330, 54100, 1405, 240, 320, 700),
+    (-34465, 53740, 1562, 250, 305, 694),
+    (-34580, 53380, 1720, 245, 315, 702),
+    (-34720, 53020, 1878, 250, 305, 692),
+    (-34835, 52660, 2035, 240, 320, 700),
+    (-34965, 52300, 2192, 250, 310, 694),
+];
+/// **The rest shelf**: broad, its top 23.5 m up.
+pub const SHELF: (i32, i32, i32, i32, i32, i32) = (-35080, 51750, 2350, 480, 400, 692);
+/// The first of the swaying slabs that is still there: those below it gave way
+/// to the fixed blocks, and the gap over the shelf is left by it.
+pub const FIRST_SLAB: i32 = 4;
+
 /// The middle of each slab and its top, in the order up.
 pub fn slab_places() -> Vec<((i32, i32), i32)> {
     let mut out = Vec::new();
-    for k in 0..SLABS {
+    for k in FIRST_SLAB..SLABS {
         let top = TOP + FIRST + k * RISE;
         // The wall is read where the slab's foot is and where its top is.
         let z = 52500 - k * 150 + jit(3, k, 1, 220);
@@ -160,7 +195,8 @@ pub fn slab_places() -> Vec<((i32, i32), i32)> {
     out
 }
 
-/// The stair, the plaque at its foot and the gate at its top.
+/// The stair: its stones from the ground, its hung slabs and the gate at its
+/// top.
 pub fn stair() -> Part {
     let mut part = Part::default();
     for (k, &((x, z), top)) in slab_places().iter().enumerate() {
@@ -184,17 +220,27 @@ pub fn stair() -> Part {
             (k as u16) * 37,
         ));
     }
-    // The plaque: a flat, tidy rock at the foot, a step off the lid.
-    part.solids.push(slab(
-        -32400,
-        54800,
-        TOP - SINK,
-        TOP + 45,
-        220,
-        160,
-        20,
-        Material::Stone,
-    ));
+    // The blocks from the ground to the terrace, then up the face.
+    for &(x, z, top, half, wide, turn) in &FOOT {
+        block(
+            &mut part.solids,
+            (x, z),
+            (TOP - SINK, TOP + top),
+            (half, wide),
+            turn,
+        );
+    }
+    let mut under = FOOT[FOOT.len() - 1].2;
+    for &(x, z, top, half, wide, turn) in HUNG.iter().chain([&SHELF]) {
+        block(
+            &mut part.solids,
+            (x, z),
+            (TOP + under - 20, TOP + top),
+            (half, wide),
+            turn,
+        );
+        under = top;
+    }
     // The landing below the summit, a step above the last slab, and the gate
     // on it: two jambs and a lintel, seen from the east against the sky.
     let top = TOP + FIRST + SLABS * RISE;

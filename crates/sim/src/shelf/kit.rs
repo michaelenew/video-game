@@ -246,6 +246,44 @@ impl Fill<'_> {
     }
 }
 
+/// A tread's thickness: the dark stone on top of a block.
+pub const TREAD: i32 = 50;
+
+/// **A block of a flight**: broken rock from `foot` up, and on it a broad tread
+/// of dark stone whose top is `top`. Nothing overhangs and nothing stands out,
+/// so a jump that falls short slides up its face and one that goes long meets
+/// the next. `(half, wide)` are along and across `turn`.
+pub fn block(
+    solids: &mut Vec<Solid>,
+    at: (i32, i32),
+    (foot, top): (i32, i32),
+    (half, wide): (i32, i32),
+    turn: i32,
+) {
+    if top - TREAD - foot > 0 {
+        solids.push(slab(
+            at.0,
+            at.1,
+            foot,
+            top - TREAD,
+            half - 8,
+            wide - 8,
+            turn,
+            Material::Rock,
+        ));
+    }
+    solids.push(slab(
+        at.0,
+        at.1,
+        foot.max(top - TREAD),
+        top,
+        half,
+        wide,
+        turn,
+        Material::Stone,
+    ));
+}
+
 /// The bearing of a step `(dx, dz)`, in thousandths of a turn from +x.
 pub fn heading(dx: i32, dz: i32) -> i32 {
     let t = crate::math::atan2_turns(Fx::from_raw(dz), Fx::from_raw(dx));

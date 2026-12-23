@@ -26,7 +26,7 @@ pub enum Thing {
     /// A low shrub.
     Bush,
     /// A broken block of the mountain's rock: the Tumble, its scatter, the
-    /// mat's scree, the peg's first step.
+    /// mat's scree.
     Block,
     /// A drum of the peg's stem: its core or one of the lumps round it.
     Trunk,
@@ -79,24 +79,31 @@ fn lumps() -> &'static [(Solid, Thing)] {
 }
 
 /// The peg's solids, told apart: its cut top is the one drum as wide as
-/// [`sim::shelf::peg::CAP_R`], its ledges are the turned slabs, its first
-/// step the one low lump.
+/// [`sim::shelf::peg::CAP_R`], its ledges are the turned slabs. The blocks of
+/// its first flight ([`sim::shelf::peg::START`]) are left out: they are the
+/// mountain's stair's own (`sim::shelf::kit::block`), and drawn as it is.
 fn peg_solids() -> Vec<(Solid, Thing)> {
     let cap = sim::shelf::peg::CAP_R as f32 / 100.0;
     sim::shelf::peg::part()
         .solids
         .into_iter()
+        .filter(|s| !of_the_flight(s))
         .map(|s| {
             let c = cone(&s);
             let t = match s.shape {
                 Shape::Turned { .. } => Thing::Ledge,
                 _ if (c.radius(c.foot) - cap).abs() < 0.01 => Thing::Cut,
-                _ if c.top - TOP <= sim::shelf::peg::STEP_TOP as f32 / 100.0 + 0.01 => Thing::Block,
                 _ => Thing::Trunk,
             };
             (s, t)
         })
         .collect()
+}
+
+/// Is this solid of the peg a block of its first flight: a dark tread, or the
+/// rock under one, which stands on the lid where a ledge hangs?
+fn of_the_flight(s: &Solid) -> bool {
+    matches!(s.shape, Shape::Turned { .. }) && (s.material == Material::Stone || cone(s).foot < TOP)
 }
 
 /// The lit crystal and its dark twin on the lid's edge.
@@ -1018,11 +1025,19 @@ mod tests {
     }
 
     /// The peg's every solid has its drawing, the hanging root apart (it
-    /// swings, and is drawn as every drift is); so have the two crystals.
+    /// swings, and is drawn as every drift is) and its first flight, which is
+    /// drawn as the mountain's stair is; so have the two crystals.
     #[test]
     fn every_solid_of_the_peg_is_claimed() {
         let mut n = std::collections::HashMap::new();
-        for s in sim::shelf::peg::part().solids {
+        let (flight, stem): (Vec<_>, Vec<_>) = sim::shelf::peg::part()
+            .solids
+            .into_iter()
+            .partition(of_the_flight);
+        // A tread and the rock under it, each.
+        assert_eq!(flight.len(), 2 * sim::shelf::peg::START.len());
+        assert!(flight.iter().all(|s| of(s).is_none()));
+        for s in stem {
             *n.entry(of(&s).expect("claimed") as u32).or_insert(0) += 1;
         }
         let count = |t: Thing| n.get(&(t as u32)).copied().unwrap_or(0);
@@ -1030,7 +1045,6 @@ mod tests {
         assert_eq!(count(Thing::Trunk), drums);
         assert_eq!(count(Thing::Cut), 1);
         assert_eq!(count(Thing::Ledge), sim::shelf::peg::TOPS.len());
-        assert_eq!(count(Thing::Block), 1);
         let [lit, dark] = sim::underfall::course::lip_crystals();
         assert_eq!(of(&lit), Some(Thing::Lit));
         assert_eq!(of(&dark), Some(Thing::Twin));

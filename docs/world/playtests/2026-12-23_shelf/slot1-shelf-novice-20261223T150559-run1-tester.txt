@@ -1,0 +1,71 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf Novice" on a roof-height ledge: a pale pillar on my left, a tall rock tower, a trail of reddish slabs, red things far ahead.
+   frame 330: Walked to the "broken rock". It offered five classes. I walked on as a Novice.
+   frame 416: Looked down at "course": red planks and water far below.
+   frame 1401: Followed the slab trail west toward two mountains.
+   frame 3866: Saw stone slabs on pillars, and a chain of floating stones spiralling up the big mountain to a frame at the top.
+   frame 4651: The climb bot took me up 14 m and stopped.
+   frame 7380-7851: Walked round the mountain looking up for where the stairs start.
+   frame 9003-9215: Climb bot plus a hand jump got me onto the first floating stones.
+   frame 9405-10699: Missed several jumps and dropped back to the ledge.
+   frame 11134: A short run-up and held jump got me to y209, the next stone up.
+   frame 11288-11671: Missed again. Once I was left hanging by the hands (11611), pressed w and fell.
+   frame 12443: Fell to the ground, -125 hp. Gave up on the mountain.
+   frame 16815: Walked north toward the "lid hole" and heard a caravan wagon wheel creaking.
+   frame 17637-17827: Found a huge sinkhole and crept to the edge. Green water and ruins far down.
+   frame 18512-18904: Heard growls and a swing within a few metres; saw nothing.
+   frame 19559-22074: Went round the rim. Could not reach the wagon (a 145-189 m drop in the way).
+   frame 27194: Walked back to the rock and took Champion.
+   frame 27344: Tried sword, spear, hammer and a dodge. The dodge took me off the ledge, -122 hp.
+   frame 27415-30603: Went down the course into an enormous cavern with waterfalls, -15 and -55 hp on landings. Lakestilts came into view (27895), then the brackenmaw (28004).
+   frame 35728: After a long walk over the cavern floor, a red many-legged crawler about 5 m across stood in front of me.
+   frame 36114: Killed it.
+   frame 36726-36806: Tried spear and hammer on a small four-legged one, then killed it.
+   frame 37377: Killed a six-legged one about 5 m, 905 hp.
+   frame 37489-37581: Pressed keys looking for the Rush.
+   frame 38782: Went after the brackenmaw; it pounced on me.
+   frame 39880: After many hits it limped away, bleeding.
+   frame 40410-40877: Followed it. It lay down heaving, then wound up a snap, which I dodged (40913).
+   frame 41250: The brackenmaw fell.
+   frame 41504-41809: Walked to a green beam with a green orb at its foot, touched round it and swung at it. Nothing I could see happened.
+
+2. The moments
+   Arrival: I expected little. I got a roof over my head, a path, and a landscape with a tower in it (frame 0). I followed the path.
+   First sight: the spiral of floating stones (frame 3866). I expected a path I could simply walk up; it turned into about 8,000 frames of looking and jumping. The sinkhole (frame 17637) made me creep to the edge in small steps (17757-17827) rather than walk up to it.
+   First fight: the red crawler (frames 35813-36114). I expected to get hurt. I landed 11 blows and lost no hp. It felt easy.
+   First death: did not die. The nearest was 372 hp during the brackenmaw fight (frame 39757).
+
+3. Where I was lost, bored or stuck
+   frame 4651-12443: Stuck on the mountain stairs. I tried the climb bot many times, looking up from several sides, and hand jumps with different headings and run-ups. I got two or three stones higher than the bot could, then fell. The bot's message (seen ground 5.0 m up, hands catch 6.2 m) told me it was possible, but I could not repeat the jump reliably.
+   frame 16815-22074: Stuck trying to reach the wagon. I went nearly all round the hole.
+   frame 16815, 22074-27016: Long flat walks. The plain had nothing on it, and the walk back to the rock (about 4,900 frames) was dull.
+   frame 18512-18904: Lost. Growls close by and nothing visible from where I stood.
+   frame 37489-37581: Did not know which button was the Rush. Momentum fell from 100% to 16% somewhere among side1, side2 and r, and I could not tell what had happened.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 41809: Standing by the green beam and orb on the cavern floor, with 372 hp. Which of these: something else. I had passed 10 minutes and 100 commands, the biggest creature I met was dead, and I decided to stop.
+   What I still wanted to do next: find out what the green, blue and amber beams are for (in the game, walking up to and swinging at the green one did nothing visible); finish the mountain stairs to the frame on top (my jumping); reach the wagon (a drop); go to the lakestilt herd and its "LEADER" (I just stopped).
+
+4. I wish I could ...
+   see where my jump would land, or how close an edge must be for the hands to catch it (mountain stairs, frames 9215-12443)
+   pull myself up from a hang and know which button does it (frame 11611)
+   see how far down a drop is before dodging near it (frame 27344)
+   be told what a Rush is bound to (the kit lists only sword, spear, hammer, dodge, jump, crouch; frame 27194)
+   ask what the beams and the orb are (frames 27895, 41730)
+   find a way to the wagon whose wheel I could hear (frame 16815)
+   heal; the Champion left the Novice's salves at the rock (frame 27194)
+
+5. It would be cool if ...
+   the frame at the top of the floating stairs showed you the whole Underfall
+   the dead brackenmaw left something to take, or other creatures came to feed on it
+   the beams said something when you stood on them
+   there was something to find on the long plain between the start and the sinkhole
+
+6. Would I go on? Why, or why not?
+   Yes. The cavern is the part that pulls me: many kinds of creature standing about, a herd with a leader, waterfalls, structures on the far side (frame 36806), and beams I don't understand. I would not go back to the mountain stairs unless jumping felt more reliable. The fighting was fun but easier than I expected for something with 7000 hp (frames 38782-41250).
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+
