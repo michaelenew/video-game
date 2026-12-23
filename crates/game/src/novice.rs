@@ -29,6 +29,12 @@ pub struct Lying(usize);
 pub struct Beam(usize);
 #[derive(Component)]
 pub struct KitText;
+/// The dying hunter's orders (`sim::underfall::orders`): their own panel, low
+/// in the middle, up only while a line is said.
+#[derive(Component)]
+pub struct OrdersPanel;
+#[derive(Component)]
+pub struct OrdersText;
 /// The rock's offer: its own panel, up only while it is made.
 #[derive(Component)]
 pub struct OfferText;
@@ -150,6 +156,39 @@ pub fn setup(
         Visibility::Hidden,
         OfferText,
     ));
+    // Under the fighter's feet, in the middle: clear of the crosshair, of the
+    // fall in the first look and of the kit's line.
+    commands
+        .spawn((Node {
+            position_type: PositionType::Absolute,
+            bottom: Val::Px(26.0),
+            width: Val::Percent(100.0),
+            justify_content: JustifyContent::Center,
+            ..default()
+        },))
+        .with_children(|row| {
+            row.spawn((
+                Node {
+                    max_width: Val::Px(660.0),
+                    padding: UiRect::axes(Val::Px(14.0), Val::Px(9.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.05, 0.05, 0.08, 0.85)),
+                Visibility::Hidden,
+                OrdersPanel,
+            ))
+            .with_children(|panel| {
+                panel.spawn((
+                    Text::new(""),
+                    TextFont {
+                        font_size: 22.0,
+                        ..default()
+                    },
+                    TextColor(Color::srgba(1.0, 0.95, 0.82, 1.0)),
+                    OrdersText,
+                ));
+            });
+        });
 }
 
 pub(crate) fn fx3(v: sim::V3) -> Vec3 {
@@ -323,6 +362,36 @@ fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
     out
 }
 
+/// The dying hunter's words, while a line is said and the rock offers nothing.
+pub fn update_orders(
+    sim: Res<crate::Sim>,
+    mut panel: Query<&mut Visibility, With<OrdersPanel>>,
+    mut words: Query<&mut Text, With<OrdersText>>,
+) {
+    let (Ok(mut shown), Ok(mut text)) = (panel.single_mut(), words.single_mut()) else {
+        return;
+    };
+    let says = sim
+        .camp
+        .as_ref()
+        .filter(|_| !sim.cur.may_step_up(0))
+        .and_then(|c| c.saying(&sim.cur));
+    let want = if says.is_some() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    if *shown != want {
+        *shown = want;
+    }
+    if let Some(says) = says {
+        let s = format!("{}: \"{says}\"", sim::underfall::orders::SPEAKER);
+        if text.0 != s {
+            *text = Text::new(s);
+        }
+    }
+}
+
 /// The kit line, the wagon's cue and the last thing that happened.
 pub fn update_text(
     sim: Res<crate::Sim>,
@@ -394,7 +463,7 @@ pub fn update_text(
     let metres = Vec2::new(gap.x, gap.z).length();
     if !sim::wreck::ground(&sim.cur).is_empty() && c.wagon_heard(me) {
         lines.push(format!(
-            "A wheel creaks on the caravan's wagon, {metres:.0} m {}.",
+            "A wheel creaks on the expedition's wagon, {metres:.0} m {}.",
             bearing(gap, fx3(sim.cur.players[0].facing))
         ));
     }

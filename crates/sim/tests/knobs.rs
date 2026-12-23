@@ -209,6 +209,11 @@ const LEVEL_DATA: &[&str] = &[
     // tier (rise 3.0 m, run 4.5 m) and not a feel number; judged by
     // `tests/underfall_scramble.rs`.
     "scramble.rs",
+    // The dying hunter's orders on the wake ledge (`underfall/orders.rs`):
+    // where they lie, when each line is said and how far off it is heard;
+    // level data and reading time, not a feel number; judged by
+    // `tests/underfall_orders.rs`.
+    "orders.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
