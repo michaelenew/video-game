@@ -34,7 +34,7 @@ The owner, of the top section: "I'm not sure anyone but a reaver is supposed to 
 you're supposed to go next, and the jumps get pretty hard." [`top_hops.md`](top_hops.md) has today's 26 hops inside the roof against every
 mover and the Novice: on paper every class lands every one, and they ask no more than the hops below do (46% of what a Novice lands, on
 average, at both; the widest 57 to 59%). What is different: **the next stone's top does not show at 10 of 26** (they rise over 1.7 m, an eye's
-height), at five another stone is as near as the right one, all in shade; and many round stones refuse a hand
+height), at six another stone is as near as the right one, all in shade; and many round stones refuse a hand
 (`docs/world/ledges21`), so a short jump is a fall of the whole climb. So, for all sixteen hops and not only the top:
 
 1. Gap at most 2.5 m; **rise at most 1.6 m, under the eye**, so the next top is always seen. That is about a third of what a Novice lands.
