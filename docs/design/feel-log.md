@@ -10832,7 +10832,7 @@ walked on the air, about 0.7 m over the surface.
 3600 for the small swarm); not yet seen in the game or met by a walker. Whether
 water should stop a shot is not decided: `docs/world/water-bodies/README.md`.
 
-## A land creature wades by its height
+## 2026-12-22: a land creature wades by its height
 
 **Changed** `breed_wade_share`, new, 0.6: a bred land body steps into water no
 deeper than that share of its height.
@@ -10842,3 +10842,89 @@ small ones wholly under it.
 places; hunters still close across the shallows); 0.6 not yet judged by eye.
 The knee-deep lake at the homes now stops every kind under about 1.2 m, which
 a walker may find too safe a shore.
+
+## 2026-12-22: a swimmer who fights, to try (`water_fight`, off)
+
+**Changed** Nothing as built. New knob `water_fight` (Water, off): a swimmer
+throws what her class throws in the air, and dodges a burst of `water_dodge`
+(0.6) of its length, held on the surface's line; no guard, no jump, no move
+that drives her up or waits for a floor. Speeds as they were (wade 0.6, swim
+0.3).
+**Why** the owner: "Water realism less important than fun water fights. A bit
+of slowness but don't make it painful."
+**Verdict** to try. Bots against the lake's creatures over a head: off, the
+Brackenmaw fight is a stalemate and two of three bred kinds cannot be touched;
+on, won, but at 0.3 twice as long as dry; at swim 0.55 and wade 0.75 about the
+dry time, which is what is recommended
+(`docs/world/water-bodies/fighting-in-water.md`). Not yet played by a person.
+The Reaver's and the Elementalist's left click give nothing in the water.
+
+## 2026-12-22: water fights are on (swim 0.55, waist 0.75)
+
+**Changed** `water_fight` on; `water_swim_speed` 0.3 -> 0.55; `water_waist_slow`
+0.6 -> 0.75. Over deep water the Reaver's left click is Reave, its step at the
+swim's pace, and the Elementalist's is the Air bolt, where their own wanted a
+floor.
+**Why** the owner: "Yes, turn it on with swimming at 55% and wading at 75%".
+**Verdict** kept on bot measures, not yet played. Against the three bred kinds
+that swim, a kill over a head takes 17 s against 16 s on dry ground (170 of 180
+won on both); against the Brackenmaw put on the lake bed, 28 of 60 won over a head
+against 31 dry, 60 s against 40 s a kill
+(`docs/world/water-bodies/fighting-in-water.md`). No loophole found in what a
+swimmer can throw. **The Brackenmaw cannot follow into water over 1.6 m**, so a
+fighter with reach kills it from there for nothing: the Creature lead's.
+Watch: whether 3.9 m/s reads as water.
+
+## 2026-12-22: animals dive, and come up
+
+**Changed** a swimming creature dives by what it is about
+(`docs/world/water-bodies/README.md`): `breed_swim_hold` 0.5 to 0.7 of the
+real column (the 3 m cap is gone, its knob now `breed_dive_cover`, 0.2 m);
+new `breed_dive_hurt` 0.5, `breed_up_every` 360 frames, `breed_up_for` 90.
+Its legs stop when its step is refused.
+**Why** the owner: "Animals can dive", and water fights should be fun more
+than real: a little slow, never painful.
+**Verdict** kept on the measures (never more than 3.4 s out of reach of the
+bank while hunting somebody there, 4.4 s hurt or fleeing; every windup held at
+one depth); not yet seen or fought. A hunter of a swimmer stays at the
+swimmer's depth and cannot be touched from the shore meanwhile.
+
+## 2026-12-22 — a shot through water
+
+**Changed** four knobs, new, "Water": `water_shot_pace` 0.75, `water_shot_least`
+0.6, `water_shot_fade` 10 m, `water_fire_share` 0.5. A shot under water travels
+at the pace; a line delivered at once spends its reach as much faster; damage
+fades evenly to the least over 10 m of water along its path, with no hard stop;
+a strike from above fades by the water over what it hits; fire over water deeper
+than the knee burns at half.
+**Why** the owner: "water realism less important than fun water fights. A bit of
+slowness but don't make it painful" and "fire on water burns less, not 0". The
+proposal it replaces (40% speed, gone at 2 m) would have made a shot at
+something in plain sight do nothing.
+**Verdict** kept on the measures (`tests/water_shots.rs`); not played. Of
+crosshair aims that end on something in the Underfall's lake with water on the
+line, 15% (9 m reach), 25% (16 m) and 17% (25 m) fall short by 1, 2 and 3 m on
+average: the far quarter of a move's range, wholly under water, is out of
+reach. If that reads as a miss in play, raise the pace toward 0.85 before
+touching anything else.
+
+## The Brackenmaw swims after a fighter
+
+**Changed** its draught (0.7 of its shoulder height, 1.2 m) and its pace afloat
+(0.75), both new knobs of its own.
+**Why** swimmers can attack now, and it stopped at 1.6 m of water, so reach
+killed it from there for nothing. The owner: animals can dive; nowhere is
+perfectly safe; a bit of slowness, not painful.
+**Verdict** kept on the measures (no fighter holds still past the line and
+takes its health for free; dry ground unchanged); not seen or fought. In play
+its 120 m leash keeps it out of any water that deep unless its chase is
+cooling.
+
+## 2026-12-22: water ends at its bank (`valley::land`)
+
+**Changed** a way's water reaches past its half-width, up its own bank while
+that is under the surface, and into the cuts that run down into it.
+**Why** ground was drawn under water and called dry: a creature stood
+submerged on it, and in the deep pool the water ended as a wall metres high.
+**Verdict** open, not played. About 22,000 m2 more of the Underfall wades or
+swims; the shallows now begin where they are seen to.

@@ -611,7 +611,7 @@ struct Growth {
 
 fn g() -> &'static Growth {
     static G: OnceLock<Growth> = OnceLock::new();
-    G.get_or_init(build)
+    crate::lazy::table(&G, build)
 }
 
 fn cm(v: i32) -> Fx {
@@ -696,7 +696,7 @@ fn from_mask(mask: &[bool]) -> Vec<i32> {
 /// Each rock of the way down's outline's box, centimetres: `[x0, x1, z0, z1]`.
 fn rock_boxes() -> &'static [[i32; 4]; ledge::ROCKS.len()] {
     static B: OnceLock<[[i32; 4]; ledge::ROCKS.len()]> = OnceLock::new();
-    B.get_or_init(|| {
+    crate::lazy::table(&B, || {
         let mut out = [[0; 4]; ledge::ROCKS.len()];
         for (b, r) in out.iter_mut().zip(ledge::ROCKS.iter()) {
             let xs = r.outline.iter().map(|p| p.0 * 100);
@@ -770,7 +770,7 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
             top[i] = terrace_top(x, z).map_or(h, |t| t.max(h));
             slope[i] = slope_at(land, x, z);
             rise[i] = ((s.rise.raw() as i64 * 100) >> 16) as i32;
-            wet[i] = s.water.is_some();
+            wet[i] = s.channel.is_some();
             // Under the lid: past its ragged rim and not under the rent.
             deep_under_lid[i] = z > rent::shade_front_z(x / 100) * 100
                 && !rent::contains_cm(x, z)
@@ -1088,7 +1088,7 @@ fn site(gr: &Growth, x: i32, z: i32) -> Site<'_> {
     let s = gr.land.sample(cm(x), cm(z));
     let ground = ((s.height.raw() as i64 * 100) >> 16) as i32;
     let y = surface(&gr.land, x, z);
-    let depth = s.water.map_or(0, |w| {
+    let depth = s.channel.map_or(0, |w| {
         (((w.raw() as i64 * 100) >> 16) as i32 - ground).max(0)
     });
     Site {

@@ -566,3 +566,10 @@ lead finds the flag cannot carry it, a fifth is a four-byte add, to be agreed. P
 frame: one full creature's brain, as the Ridgeback's; the sentinel's schedule is
 a table lookup; the new reads (sentinel alive, bolt flag, adults within 3.5 m)
 are a few lookups over at most ten bodies; one floor hazard; no allocation.
+
+## In water
+
+It swims after a fighter into deep water, feet 1.2 m under the surface, at
+0.75 of its pace, and gets out again when it is no longer after anybody
+([fighting in water](../water-bodies/fighting-in-water.md)). The take on the
+herd is in the shallows and is as it was.

@@ -146,10 +146,11 @@ impl World {
                 let parried = matches!(victim.action, Action::Guard { held } if held < t::parry_window())
                     && facing_it;
                 let stun = t::bred_stun() as u16;
+                let damage = self.soak_bred(blow, water_shots::middle(&victim));
                 apply_hit(
                     &mut self.players[i],
                     Hit {
-                        damage: blow.damage,
+                        damage,
                         hitstun: stun,
                         blockstun: stun / 2,
                         knockback: t::bred_knock(),
@@ -211,6 +212,8 @@ impl World {
                     continue;
                 }
                 self.bred.live[slot].swung |= 1 << i;
+                let share = self.soak_swing(&attacker, box_out.flat_nearest(l.pos()));
+                let worth = crate::water::worth(worth, share);
                 let dealt = self.bred.hurt(slot, worth);
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
@@ -440,6 +443,7 @@ impl World {
                 EffectReach::Line(a, _, _) => a,
                 EffectReach::Slab(..) => effect.pos,
             };
+            let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
             let dealt = self.bred.hurt(slot, raw);
             if dealt > 0 && effect.spills_nothing() {
                 self.credit(effect.owner, dealt);

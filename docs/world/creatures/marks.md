@@ -14,7 +14,7 @@ table (Underfall 33 rows, Wood 31):
 
 | Mark | Read off | Underfall | Wood | Verdict |
 | --- | --- | --- | --- | --- |
-| **Den mouth** (hollow, spoil heap, scrape) | `Mind::den > 0` on land | **3** (U13 alive; U08, U11 relicts) | 3 | **built** |
+| **Den mouth** (hollow, spoil heap, scrape) | `Mind::den > 0` on land | **3** (U07, U09, U12, all living since the re-stock, 2026-12-22) | 3 | **built** |
 | **Burrow mound and scrape** | `Caps::burrows` (spades, small, not upright) | **0** | **6** | next: the Wood has a haunt (`homes::BURROW`) of exactly these |
 | **Claw scores** down the wall under the perch | `Caps::clings` (a gripping foot) | 2 (U02, U03, living) | 0 | cheap second: a few dark grooves on the terrace face under `homes::perch` |
 | **Nest** up high | `Caps::flies` | 0 | 4 (the grove) | Wood only; wants a tree to sit in (`growth` table) |
@@ -63,7 +63,7 @@ the pit stays the builder's.
 | What | How it reads |
 | --- | --- |
 | Something lives here | the heap, the dark arch |
-| How big | the mouth's width, `60..280 cm` by the kind's size slider (U13 is 0.9 m, U11 2.0 m) |
+| How big | the mouth's width, `60..280 cm` by the kind's size slider (U09 is 0.5 m, U07 4.5 m) |
 | What kind | later marks differ by gene: spoil and a scrape (a den-holder), scored rock (a clinger), a mound with a long scrape (a digger). A den says "small thing that goes home", never "hunter" |
 | Fresh or old | **fresh**: bare dark spoil, a worn scrape fan, a deep mouth. **Old**: a low turfed hump, a half-fallen mouth, no scrape |
 | Home now? | no. A mark is the place, not the animal: whether it is up is the creature's own wake distance (45 m) |
@@ -87,7 +87,9 @@ The strongest *next* mark is the burrow mound, and it belongs to the Wood (6 dig
 per `BURROW` home): `marks_of` takes a row, so the Wood's rows need only the rule and the
 drawing. Claw scores (2 live clingers at the terrace foot) come second.
 
-## The relicts (asked by the Creature lead: 16 of 33 kinds are `lives == false`)
+## The relicts (asked by the Creature lead: 16 of 33 kinds were `lives == false`; **none are, since 2026-12-22**)
+
+*As of the re-stock the Underfall has no relict, so none of what follows applies to it: the cold form is drawn only for a kind slain in the match. Kept for the Wood and for the day a re-bake lets one die.*
 
 **Built where a gene gives a mark, not built as a blanket.** A relict's home is a free place for an
 *old* mark, and the code already draws one: `Mark::lives == false` is drawn cold (low turfed hump,

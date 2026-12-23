@@ -1489,3 +1489,50 @@ Underfall round 13 goes now.
   summit::solids(), sets the_top_is_twenty_five_rocks to 13, repoints
   PEAK_HEAD; Look reads sim::shelf::peak::{PEAK,TALL}; then summit::PEAK
   goes. Shelf lead parked.
+
+## 2026-12-23 01:05 UTC — Engine's water merged
+
+- Merged whole: `claude/world-engine` b3d3a4f2 (swimmers fight, swim 0.55,
+  wade 0.75; shots 75% in water, damage to no less than 60% over 10 m; fire
+  half over water; animals dive and surface; two freezes gone). gate.sh on
+  the merge with the line (f94180b8): PASS in 1377 s, 3156 passed, 0 failed,
+  41 ignored (was 37), TIMING OK. 420 s of that was building.
+- Known: nobody has played it; swimmer stands up to slash (pose owed, Look
+  and Rig: water-bodies/swim-attack-pose.md); shots 1-3 m short near the end
+  of range one aim in five; browser page type-checked only.
+- Queue: Underfall f620e4c4 and Creature bf675b45, gated together next.
+
+## 2026-12-23 01:30 UTC — Engine's last merged; Creature's restock sent back
+
+- Merged whole (fast-forward): `claude/world-engine` 11a0cbcd. Sits on the
+  line (1af03875); gate PASS at 7bb69639 (573 s, 3163 passed), status file
+  only since. The Brackenmaw swims after a fighter into deep water; drawn
+  water and simulated water now agree in the Underfall (9,357 m2 -> 0).
+  Engine parked.
+- Creature bf675b45 NOT merged: gated with the line and Underfall f620e4c4,
+  3 stone tests fail (a stamp windup dropped after one frame, target in
+  shallows). Creature woken with one worker to find the cause.
+- Underfall f620e4c4: gating alone on the new line.
+
+## 2026-12-23 01:50 UTC — Underfall's view rock merged
+
+- Merged whole: `claude/world-underfall` f620e4c4 (one flat rock atop the
+  builder's hill with the fall, climb and lake in one sight; the Shelf's
+  mountain handed over). gate.sh on the merge with the line (740d8390):
+  PASS in 883 s, 3166 passed, 0 failed.
+- Known: nothing marks the view from below; the rock is behind the brow and
+  looks like turf; unwalked. Upper climb for skill 75 still 0/10: catching
+  ledges failed, switchbacks being tried on one stretch.
+- Look holds the second working slot (Engine parked).
+
+## 2026-12-23 02:00 UTC — Creature's living Underfall merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 2221f15b. Sits on
+  the line (1e4b45fd); its gate PASS in 552 s, 3167 passed, stands.
+- No relict wakes; 33 kinds all live; homes re-placed on the ground as the
+  water now lies. The stone failures were test staging (a blow written into
+  a swimmer resting under water), not a lost warning; no assertion changed.
+- Known: east bank kills a stander in 14 s (walker takes 0); bodies on the
+  main way 106 against 172; row 5 loses windups to the depth check; no
+  walks or pictures of the re-stocked place. Den rule is Creature's first
+  job when next woken. Creature parked.
