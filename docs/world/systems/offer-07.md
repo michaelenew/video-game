@@ -1,6 +1,9 @@
 # Offer 07 -- the last of the systems branch before parking (2026-12-23)
 
-Tested head 377594fa, on line 6395e4b7 (merged in, built and gated together).
+Tested head a1e277ff, on line 03883a8c (merged in, built and gated together). First sent at
+377594fa on line 6395e4b7; the Rig lead's last offer then conflicted in `play`'s `loot_c.rs` and
+`morph.rs`. Their rule is kept: nothing is told of a part, piece or cage never on the screen. A new
+test holds it for `feed` and the cage. `feed` still walks to a morph that is out and hiding.
 
 1. **The morph stays close, and hides when something is after you** (`tend::walk`, used by both the
    game and the rig). The cause of "stands quite far away from me almost always": it counted any
@@ -21,7 +24,7 @@ Tested head 377594fa, on line 6395e4b7 (merged in, built and gated together).
    top novice`, then `take` and `take <class>`. The five ideas weighed: `top-reward.md`.
    Picture: `shots/top_offer.png`.
 
-**Proof, by the lead**: `./scripts/gate.sh` PASS in 446 s at 377594fa: 3185 passed, 0 failed, 41 ignored; versus
+**Proof, by the lead**: `./scripts/gate.sh` PASS in 471 s at a1e277ff: 3192 passed, 0 failed, 41 ignored; versus
 pins among them; format, lint, browser check and frame budgets ok. No new `World` bytes.
 
 **Does not work, or was not run**
@@ -50,9 +53,8 @@ look lead an effect when the class changes; a first fight on the surface.
 the morph at peace and in danger.
 
 **TIME**: three Sonnet workers, building about 13 min (the morph), 20 min (the meal) and 25 min
-(the top), by their own reports. This checkout today: 22 builds, 25.1 min. No BUILD ALERT. The
-gate's builds were made just before it by `warm.sh`, on the same tree, so its 446 s is nearly all
-tests. A first gate was killed by a container restart.
+(the top), by their own reports. This checkout today: 32 builds, 27.2 min. No BUILD ALERT.
+Three gates today: one killed by a container restart, 446 s, 471 s.
 
 **I followed these principles for this:** D1 (three jobs, each its own commits), D2 (one head on
 the current line), D4 in part (pictures from the game, not of every state), D5 and D6 (this page,

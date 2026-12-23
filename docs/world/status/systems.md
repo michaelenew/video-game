@@ -107,7 +107,8 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 - **Parked** (2026-12-23), until the coordinator wakes the seat: no workers, no check-ins.
 - **Offer 07 sent** (2026-12-23; [offer-07](../systems/offer-07.md)): the morph close and hiding,
-  a meal that shows, the first class at the top. Gate PASS at 377594fa on line 6395e4b7. What does
+  a meal that shows, the first class at the top. Gate PASS at a1e277ff on line 03883a8c (re-offered
+  after the Rig lead's last offer; theirs is the rule for things never seen). What does
   not work, what was not run and the owner's defaults are listed there.
 - **First when woken**: blind walks (Sonnet and Haiku) of `start underfall top novice`, and of the
   morph at peace and in danger. Then: the class keys pressed in the real game; the valley morph's
