@@ -30,7 +30,7 @@ const BEDS: [f32; 8] = [6.0, 4.5, 8.0, 5.5, 9.0, 6.5, 8.0, 7.0];
 /// The furthest a bed is cut back into the rock, metres.
 const CUT: f32 = 2.4;
 /// How far back into the rock the collar reaches, metres.
-const COLLAR: f32 = 4.5;
+const COLLAR: f32 = 5.2;
 /// An open edge of the ground this near the curve is this hole's.
 pub const REACH: f32 = 4.0;
 const SEED: u32 = 0x7a11;
@@ -94,17 +94,68 @@ pub fn nearest(x: f32, z: f32) -> (P2, f32) {
     best
 }
 
-/// A map point, drawn back to the curve if it is out over the hole.
-pub fn held(x: f32, z: f32) -> P2 {
+/// How far into the rock a map point is from the curve; less than nothing
+/// out over the hole.
+pub fn depth(x: f32, z: f32) -> f32 {
     // Well clear of the hole: nothing to ask.
-    if !(-45.0..=35.0).contains(&x) || z < 490.0 {
-        return [x, z];
+    if !(-60.0..=50.0).contains(&x) || !(475.0..=605.0).contains(&z) {
+        return f32::MAX;
     }
+    let d = nearest(x, z).1;
     if look::lightwell::depth_in(curve(), x, z) > 0.0 {
-        nearest(x, z).0
+        -d
     } else {
-        [x, z]
+        d
     }
+}
+
+/// **No underside comes nearer the hole than this**, so that none of it shows
+/// between the wall's foot and the collar, which covers it from below.
+const KEEP: f32 = 3.75;
+/// The roof's underside is flat (the box's own plane, the collar's) this near
+/// the curve.
+pub const FLAT: f32 = 6.0;
+
+/// **An underside's cell by the hole**, cut back from it: the parts of the
+/// quad `q` (round it in order) that stay, each four corners as `(s, t)` in
+/// `0..1` from corner 0 toward 1 and toward 3. `None` for a cell clear of the
+/// hole, to be drawn whole.
+pub fn cut_back(q: [P2; 4]) -> Option<Vec<[[f32; 2]; 4]>> {
+    let mid = [0, 1].map(|k| q.iter().map(|p| p[k]).sum::<f32>() * 0.25);
+    let half = q
+        .iter()
+        .map(|p| (p[0] - mid[0]).hypot(p[1] - mid[1]))
+        .fold(0.0, f32::max);
+    if depth(mid[0], mid[1]) > FLAT + half {
+        return None;
+    }
+    let len = |a: usize, b: usize| (q[a][0] - q[b][0]).hypot(q[a][1] - q[b][1]);
+    let parts = |l: f32| (l / 1.2).ceil().max(1.0) as usize;
+    let (m, n) = (
+        parts(len(0, 1).max(len(3, 2))),
+        parts(len(0, 3).max(len(1, 2))),
+    );
+    let mut out = Vec::new();
+    for j in 0..n {
+        for i in 0..m {
+            let (s0, s1) = (i as f32 / m as f32, (i + 1) as f32 / m as f32);
+            let (t0, t1) = (j as f32 / n as f32, (j + 1) as f32 / n as f32);
+            let c = between(q, (s0 + s1) * 0.5, (t0 + t1) * 0.5);
+            if depth(c[0], c[1]) > KEEP {
+                out.push([[s0, t0], [s1, t0], [s1, t1], [s0, t1]]);
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The point of a quad at `(s, t)`.
+pub fn between(q: [P2; 4], s: f32, t: f32) -> P2 {
+    [0, 1].map(|k| {
+        let near = q[0][k] + (q[1][k] - q[0][k]) * s;
+        let far = q[3][k] + (q[2][k] - q[3][k]) * s;
+        near + (far - near) * t
+    })
 }
 
 /// **The rock's colour and its gain** at a height, `tone` as
@@ -308,31 +359,47 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
             last = [(fa, ya[j + 1]), (fb, yb[j + 1])];
         }
         // ---- The collar -------------------------------------------------
-        // Coloured and lit as the roof's underside beside it, so the two are
-        // one ceiling up to the hole's edge.
-        let under = |v: Vec3| {
-            let (x, z) = (v.x + o.x, v.z + o.z);
-            // Dimmed: the slabs beside it take theirs from corners in the rock.
-            let k = super::cavern::opening(x, z).0 * 0.15;
-            let (tone, stain) = mottle(x, z, x);
-            (
-                look::tint::mix(
-                    look::cave::rock(0.15 + 0.5 * tone, stain, 0.0),
-                    p.lip_rock(),
-                    k * 0.8,
-                ),
-                1.0 + (look::cave::THROAT_UNDER_GAIN - 1.0) * k,
-            )
+        // From the wall's foot back under the roof, at the roof's own plane
+        // and in the roof's own colour there, darker only toward the wall:
+        // so it has no outer border. How far the dark reaches is uneven,
+        // in places hardly at all.
+        let reach = |i: usize| {
+            let v = vnoise(SEED, c[i][0] / 7.0, c[i][1] / 7.0, 11);
+            (3.4 * smooth((v - 0.3) / 0.5)).max(0.1)
         };
-        let q = [
-            at(i, last[0].0, last[0].1),
-            at(k, last[1].0, last[1].1),
-            at(k, COLLAR, UNDER - 0.06),
-            at(i, COLLAR, UNDER - 0.06),
-        ];
-        for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
-            let raw = (t[1] - t[0]).cross(t[2] - t[0]);
-            kit.glow_tri(t, raw * turn, Vec3::Y, t.map(under));
+        // Each row: how far back, how high, how dark.
+        let rows = |i: usize, foot: (f32, f32)| {
+            let meet = (foot.0 + 0.8).min(COLLAR - 1.0);
+            let dark_to = (foot.0 + reach(i)).clamp(meet + 0.05, COLLAR - 0.5);
+            let at_meet = (1.0 - (meet - foot.0) / reach(i)).max(0.0);
+            [
+                (foot.0, foot.1, 1.0),
+                (meet, UNDER - 0.03, at_meet),
+                (dark_to, UNDER - 0.03, 0.0),
+                (COLLAR, UNDER - 0.03, 0.0),
+            ]
+        };
+        let (ra, rb) = (rows(i, last[0]), rows(k, last[1]));
+        for r in 0..3 {
+            let corner = |i: usize, v: (f32, f32, f32)| (at(i, v.0, v.1), v.2);
+            let q = [
+                corner(i, ra[r]),
+                corner(k, rb[r]),
+                corner(k, rb[r + 1]),
+                corner(i, ra[r + 1]),
+            ];
+            for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
+                let pts = t.map(|v| v.0);
+                let raw = (pts[1] - pts[0]).cross(pts[2] - pts[0]);
+                let m = (pts[0] + pts[1] + pts[2]) / 3.0 + o;
+                let rock = super::cavern::under_rock(m, 0.0);
+                let col = t.map(|(v, dark)| {
+                    let (rgb, gain) = super::cavern::under_colour(p, rock, v.x + o.x, v.z + o.z);
+                    let keep = 1.0 - 0.45 * dark;
+                    (rgb.map(|c| c * keep), 1.0 + (gain - 1.0) * keep)
+                });
+                kit.glow_tri(pts, raw * turn, Vec3::Y, col);
+            }
         }
     }
 }
@@ -340,6 +407,52 @@ pub(super) fn wall(kit: &mut Kit, p: &Palette, o: Vec3) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **No underside of the roof or the lid shows between the wall's foot
+    /// and the collar's outer edge**: none comes nearer the hole than the
+    /// foot's furthest cut, and the collar reaches past where it begins.
+    #[test]
+    fn no_underside_lies_between_the_walls_foot_and_the_collar() {
+        // A bed's furthest cut and its lean.
+        const FOOT: f32 = CUT + 0.45;
+        const _: () = assert!(KEEP > FOOT && COLLAR > KEEP + 1.0);
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let mut seen = 0;
+        for s in sim::underfall::roof::near()
+            .iter()
+            .chain(&sim::underfall::roof::infill())
+            .filter(|s| super::super::cavern::is_roof(s))
+        {
+            let lo = Vec3::new(f(s.min.x), f(s.min.y), f(s.min.z));
+            let hi = Vec3::new(f(s.max.x), f(s.max.y), f(s.max.z));
+            if depth((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5) > 100.0 {
+                continue;
+            }
+            let centre = (lo + hi) * 0.5;
+            let mesh = super::super::cavern::roof(lo, hi, &p, true);
+            let ps = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .and_then(|a| a.as_float3())
+                .expect("positions");
+            let ix: Vec<usize> = mesh.indices().expect("indices").iter().collect();
+            assert!(!ix.is_empty(), "a roof box wholly cut away: {lo} {hi}");
+            for t in ix.chunks(3) {
+                let v = [0, 1, 2].map(|k| Vec3::from(ps[t[k]]) + centre);
+                let n = (v[1] - v[0]).cross(v[2] - v[0]).normalize_or_zero();
+                // Level enough to be a ceiling: the underside and its cap.
+                if n.y.abs() < 0.5 {
+                    continue;
+                }
+                for q in [v[0], v[1], v[2], (v[0] + v[1] + v[2]) / 3.0] {
+                    let d = depth(q.x, q.z);
+                    seen += usize::from(d < 6.0);
+                    assert!(d > FOOT, "an underside {d} m from the hole at {q}");
+                }
+            }
+        }
+        assert!(seen > 100, "the roof comes up to the collar: {seen}");
+    }
 
     /// **The wall is on the whole table**, and **no further from the solid's
     /// own outline than a row's step**: every edge of `FALL_TORN` is followed

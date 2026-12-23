@@ -335,8 +335,7 @@ pub(super) fn lid(
                 (j + 1) * nx + i,
             ];
             let quad = ks.map(|k| {
-                let at = grid[k].at;
-                let a = super::fallwall::held(at[0], at[1]);
+                let a = grid[k].at;
                 local(a[0], under(k), a[1])
             });
             let mid = (quad[0] + quad[2]) * 0.5;
@@ -354,7 +353,22 @@ pub(super) fn lid(
             let far = look::lightwell::haze((o + mid - eye).length());
             let col = p.hazed(col, horizon.map(|v| v * look::growth::UNDERSIDE_HAZE), far);
             // Lit from below by the meadow: it takes the light a top does.
-            kit.poly_lit(&quad, -Vec3::Y, Vec3::new(0.0, 1.0, 0.0), ceil1(col));
+            // Cut back from the great fall's hole, as the roof's slabs are.
+            let at = ks.map(|k| grid[k].at);
+            let up = Vec3::new(0.0, 1.0, 0.0);
+            let Some(cells) = super::fallwall::cut_back(at) else {
+                kit.poly_lit(&quad, -Vec3::Y, up, ceil1(col));
+                continue;
+            };
+            for cell in cells {
+                let part = cell.map(|[u, v]| {
+                    let [x, z] = super::fallwall::between(at, u, v);
+                    let y = quad[0].y + (quad[1].y - quad[0].y) * u;
+                    let far = quad[3].y + (quad[2].y - quad[3].y) * u;
+                    local(x, y + (far - y) * v, z)
+                });
+                kit.poly_lit(&part, -Vec3::Y, up, ceil1(col));
+            }
         }
     }
     let under_end = kit.len();
