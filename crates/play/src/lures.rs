@@ -62,7 +62,14 @@ fn metres(v: f32) -> Fx {
 
 /// Is this a place with lures?
 fn here(scn: &str) -> bool {
-    scn == "place underfall" || scn == "place underfall_walk" || scn == "place shelf"
+    matches!(
+        scn,
+        "place underfall"
+            | "place underfall_walk"
+            | "place underfall_lake"
+            | "place underfall_stones"
+            | "place shelf"
+    )
 }
 
 /// The cues the feet at `feet` (world coordinates) are within reach of.

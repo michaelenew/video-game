@@ -149,3 +149,64 @@ fn a_pixel_reads_back_to_the_point_it_shows() {
     assert!(land > 50, "{land} land pixels");
     let _ = sky;
 }
+
+/// **Every bred creature that is awake is in the picture**: each kind of the
+/// Underfall stood by at its home and looked at, the picture with it and
+/// without it differ by a body's worth of pixels.
+#[test]
+fn every_bred_creature_is_drawn() {
+    use sim::breed::{homes, world as wild};
+    use sim::{Fx, Input, V3};
+    let start = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let mut seen = 0;
+    let mut unseen = Vec::new();
+    for kind in wild::kinds_of(start.arena) {
+        let mut w = start.clone();
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
+        let o = w.map_origin();
+        let (hx, hz) = homes::home(kind);
+        let (x, z) = (Fx::from_int(hx + 9).sub(o.x), Fx::from_int(hz).sub(o.z));
+        let y = w.terrain().ground_under(V3::new(x, Fx::from_int(30), z));
+        w.players[0].pos = V3::new(x, y, z);
+        for _ in 0..3 {
+            w.advance([Input::default(); 2]);
+        }
+        let Some(slot) = w.bred.slot_of(kind) else {
+            continue;
+        };
+        seen += 1;
+        let mut without = w.clone();
+        without.bred.on = false;
+        let f = |v: V3| {
+            [
+                v.x.to_f32_for_render(),
+                v.y.to_f32_for_render(),
+                v.z.to_f32_for_render(),
+            ]
+        };
+        let mut opts = eye::Options::new(320, 180);
+        opts.overlay = false;
+        let me = f(w.players[0].pos);
+        let mut at = f(w.bred.live[slot].pos());
+        at[1] += 0.5;
+        opts.look = Some(eye::Look::toward([me[0], me[1] + 1.6, me[2]], at));
+        let (a, b) = (
+            eye::draw_with(&w, 0, &opts),
+            eye::draw_with(&without, 0, &opts),
+        );
+        let changed = a.px.iter().zip(&b.px).filter(|(p, q)| p != q).count();
+        if changed < 20 {
+            unseen.push((kind, changed));
+        }
+    }
+    println!("{seen} kinds awake; hardly or not on the picture: {unseen:?}");
+    assert!(seen > 15, "{seen} kinds awake");
+    // A few are behind a trunk or a bank, or under the water.
+    assert!(unseen.len() * 5 <= seen, "not drawn: {unseen:?}");
+}

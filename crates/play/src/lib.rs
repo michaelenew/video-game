@@ -438,6 +438,14 @@ impl Default for Session {
 /// Where `start shelf` stands the fighter: the climb-out, map metres (x, y, z).
 const SHELF_AT: (f32, f32, f32) = (-24.0, 190.0, 574.0);
 
+/// Where `start underfall_lake` floats the fighter, and where the Brackenmaw
+/// wades in after them, 11 m off: `x`, `z` of the map, the deep of the lake.
+const LAKE_AT: (f32, f32) = (0.0, 396.0);
+const LAKE_MAW: (f32, f32) = (0.0, 385.0);
+/// The hung stone `start underfall_stones` stands them on, over the plunge
+/// pool (`x`, `z`; its top is asked of the ground).
+const STONES_AT: (f32, f32) = (-6.6, 552.6);
+
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
 const WALK_CAP: u32 = 20_000;
@@ -637,7 +645,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall",
         );
         out
     }
@@ -735,6 +743,8 @@ impl Session {
         let class;
         let mut walk = false;
         let mut shelf = false;
+        let mut lake = false;
+        let mut stones = false;
         let label = if scn == "hall" {
             class = match class_at(1) {
                 Ok(c) => c,
@@ -809,6 +819,20 @@ impl Session {
             start.arena = Some(arena.id);
             walk = true;
             "place underfall_walk".to_string()
+        } else if scn == "underfall_lake" || scn == "underfall_stones" {
+            // The Underfall from the middle of its water, or from a stone
+            // over it: what a walk from the spawn seldom gets to.
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            let Some(arena) = sim::arena::named("underfall") else {
+                return err("no_arena", "no arena `underfall`", "`list` names them");
+            };
+            start.arena = Some(arena.id);
+            lake = scn == "underfall_lake";
+            stones = !lake;
+            format!("place {scn}")
         } else if scn == "shelf" {
             // The Underfall with the Shelf's lures on top, the fighter at the
             // climb-out, on the roof, looking west at the mountain.
@@ -875,6 +899,12 @@ impl Session {
             // Standing, not dropped: the planner will not plan from the air.
             p.grounded = true;
         }
+        if lake {
+            self.stand_in_the_lake();
+        }
+        if stones {
+            self.stand_on_the_stones();
+        }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
         self.morph = morph_on.then(|| morph::Play::wake(&self.w, true));
@@ -921,7 +951,7 @@ impl Session {
         // walked off round the plateau instead of to the place named (seen
         // 2026-12-22); one frame of standing there cures it, and wakes the
         // Novice.
-        if scn == "hall" || top {
+        if scn == "hall" || top || stones {
             self.raw(0, 2, false);
             self.ran = 0;
             self.heard.clear();
@@ -964,6 +994,54 @@ impl Session {
             seat: 0,
             at: [at.x.raw(), at.y.raw(), at.z.raw()],
             facing: [flat.x.raw(), flat.z.raw()],
+        };
+        self.tape.note(self.w.frame, stand);
+        stand.apply(&mut self.w);
+    }
+
+    /// **Float the player in the lake with the Brackenmaw wading in after
+    /// them** (`start underfall_lake`). Not on the tape, as `shelf` is not: it
+    /// sets the creature. It is struck and its chase cooling, which is the one
+    /// way it comes this far from its den (`tests/maw_swims.rs`).
+    fn stand_in_the_lake(&mut self) {
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        let o = self.w.map_origin();
+        let ground = self.w.terrain();
+        let at = |(x, z): (f32, f32)| (f(x).sub(o.x), f(z).sub(o.z));
+        let (x, z) = at(LAKE_AT);
+        if let Some((surface, _)) = sim::water::column(&ground, x, z) {
+            let p = &mut self.w.players[0];
+            p.pos = V3::new(x, surface.sub(sim::tuning::water_float()), z);
+            p.vel = V3::ZERO;
+            p.grounded = false;
+            p.fall_over = p.pos.y;
+            p.facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::from_raw(-65536));
+        }
+        let (x, z) = at(LAKE_MAW);
+        let y = ground.ground_under(V3::new(x, Fx::from_int(60), z));
+        if let Some(m) = self.w.monsters[0].as_mut() {
+            m.pos = V3::new(x, y, z);
+            m.yaw = Fx::ratio(1, 4);
+            m.health -= 1;
+            m.pursuit.cool = 36000;
+        }
+    }
+
+    /// **Stand the player on a hung stone over the plunge pool**, facing the
+    /// fall (`start underfall_stones`). On the tape as an event.
+    fn stand_on_the_stones(&mut self) {
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        let o = self.w.map_origin();
+        let (x, z) = (f(STONES_AT.0).sub(o.x), f(STONES_AT.1).sub(o.z));
+        // Under the lookout's top (24 m), so it is the stone and nothing over it.
+        let y = self
+            .w
+            .terrain()
+            .ground_under(V3::new(x, f(22.0).sub(o.y), z));
+        let stand = sim::replay::Event::Stand {
+            seat: 0,
+            at: [x.raw(), y.raw(), z.raw()],
+            facing: [0, 65536],
         };
         self.tape.note(self.w.frame, stand);
         stand.apply(&mut self.w);

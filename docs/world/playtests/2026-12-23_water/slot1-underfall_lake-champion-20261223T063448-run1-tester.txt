@@ -1,0 +1,78 @@
+REPORT
+
+(Scenario underfall_lake, champion. About 40,266 frames, 11:11 of session, over 100 commands. I used the `go`, `climb` and `fight` bot verbs for much of the walking, climbing and fighting, so those parts were not my own hands. A rig notice before the first `start` said the play tool had been updated and a fresh game started.)
+
+1. What I did, in order
+   frame 0: Started swimming; a brackenmaw (6999 hp) 8 m ahead in a huge roofed cavern with a lake.
+   frame 71: It wound up a pounce; I dodged left and by frame 113 had taken no damage.
+   frame 151: My first two hits, 31 and 125.
+   frame 527: `fight` had landed 12 blows, down to 5188, with me still at 1000.
+   frame 585: First lakestilts, a group about 264 m off.
+   frame 1231: At 2376 hp it "limps away to its den".
+   frame 2132: Swam after it and reached ground, following blood and drag marks.
+   frame 3532: The bot lost it; I followed the marks place by place (frames 3954, 4417, 4744, 4986, 5280).
+   frame 5280: Saw new creatures, a four-legged one and a legless crawler.
+   frame 5379: The four-legged one held up a slab to hurl; I stepped aside.
+   frame 5613-5819: Tried q, e, rmb, f, r, mmb and side1 to learn what they did. Mostly I could see nothing.
+   frame 7420: A six-legged creature rushed me; dodged.
+   frame 7545-8019: Fought it; two stomps hit me for 122 each.
+   frame 8119: Killed it (756 hp left).
+   frame 8163: Turned and saw a giant pillar with a ring of stone on top, a spiral of floating steps and waterfalls.
+   frame 12763: Walked and swam to the foot of it.
+   frame 19674: `climb` took 81 steps, 196 m, and came out above the cave under an open blue sky.
+   frame 19878-19938: Saw a twisted tower with ledges, a stepped mountain, green trees, red logs and the pit I had come from.
+   frame 21403-21547: Walked to the tower; the climb found no first step.
+   frame 23124-23227: From another side got up to y 212, then stopped under an 11.9 m gap.
+   frame 26397-28053: Went to the stepped mountain; could not get onto its slabs by bot or by running jumps.
+   frame 30759-30843: Wandered among the green trees and swung at the air.
+   frame 32973: Stood on the rim of the pit looking down at the water.
+   frame 33163: Walked and jumped in.
+   frame 33629: "fell -- you wake at -21,24, whole", back at 1000 hp on a high green terrace.
+   frame 33713: From there saw the whole cavern, and the brackenmaw lying 66 m away.
+   frame 34525: Walked to it; it was lying still, flank heaving.
+   frame 34765: Watched it for 4 seconds before attacking.
+   frame 35146: "the brackenmaw falls".
+   frame 37456: While I was walking to the crag: "the hunt is won -- the world goes on".
+   frame 39676-39836: Climbed the crag's stair, 67 m, then a bit further by hand to y 73.7.
+   frame 39896: Looked back over the lake at the pillar.
+   frame 40242: Jumped off the crag and landed hard, -267.
+   frame 40266: Looked round once more and stopped.
+
+2. The moments
+   Arrival (frame 0): I expected to start on land and look around. I started in the water with the big creature already 8 m in front. I watched it rather than swinging first.
+   First sight (frame 8163): I expected more lake and rock. I saw the pillar with its spiral of floating steps, and I dropped what I was doing and walked over 4,000 frames to reach it. The open sky at frame 19674 was the other one; I stopped and looked in several directions.
+   First fight (frames 71-1231): I expected a 7000 hp creature to flatten me. I dodged when it wound up, the bot did the hitting, and it limped off with me unhurt. It felt easy.
+   First death: did not die. The fall into the pit (frame 33629) put me back whole.
+
+3. Where I was lost, bored or stuck
+   frame 2132 and 3532: `go` gave up as "slow" while chasing, and I lost the brackenmaw. I followed blood signs by hand.
+   frame 5613-5819: Pressed buttons and could not tell what any of them did.
+   frame 12823: `climb course` said the steps ended 188 m short. Walking closer and climbing again worked.
+   frame 21547-23645: Stuck on the tower. Tried several sides, running jumps, held jumps and e. Never got past 212 (216 in mid-jump).
+   frame 26457-28053: Stuck at the foot of the mountain. I could see the slabs going up and could not find where they start. This was the dullest stretch.
+   frame 30843 and 32403: Got caught among the trees and on the lumpy rocks; `go` reported "cannot" and "slow".
+   frame 2682-long walks: several walks (frames 8163-12763, 28077-30759) were a long time with little happening.
+
+3b. Where I was when I stopped, and why
+   frame 40266: Standing on a lower ledge of the crag after the hard landing, 733 hp, looking round. Which: something else. I had passed the minimum time and command count, the hunt was won, and I decided to stop.
+   What I still wanted to do: find the bottom slab of the mountain stair and climb it, reach the top of the tower, and get a close look at the 6 m two-legged creature reported at frame 37456. Nothing in the game stopped the last one; the first two had beaten me so far.
+
+4. I wish I could ...
+   know what each button had just done (frames 5613-5819, trying q, e, r, f).
+   tell at a glance which side of the tower or mountain has the first step (frames 21547 and 26457).
+   see the creature I was fighting from the side; during `fight` the view pointed almost straight down at water (frames 151-1146).
+   tell what the blue post in front of me was (first noticed around frame 1231). I suspect late on it was my own body, but the game never told me.
+   mark a place, such as where the blood trail led, and come back to it (frame 3532).
+
+5. It would be cool if ...
+   there were something waiting at the top of the floating-step climb besides sky and flat grey ground (frame 19674).
+   the ground up there had more to meet; I saw no creatures on it.
+   the brackenmaw lying wounded gave me a choice other than finishing it (frame 34525).
+
+6. Would I go on?
+   Yes, for a while, for the places. The sight from frame 8163, the sky at 19674 and the view back over the whole cavern at 33713 made me want to go to what I could see. I would not go on for the fighting as I played it: the same dodge-then-let-it-swing pattern won both fights, and a creature of 7000 hp never touched me.
+
+7. Answers at pauses
+   The game asked nothing at a pause.
+
+Other thing I noticed: `score` (frame 40242) printed "DOES NOT REPRODUCE: this build ended somewhere else than the game did; the numbers below are of a fight nobody played", recorded at build play-a.

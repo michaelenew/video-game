@@ -111,3 +111,89 @@ fn the_bank_is_walked_out_on_everywhere() {
     }
     println!("the steepest is {worst:?} of {most:?}");
 }
+
+/// **A body that leaves a stone over the pool is not hurt by the water**:
+/// every mover, off each of the five, sixteen ways, walked off and jumped off.
+/// Counted apart, and printed: those who came down on another stone, and those
+/// who went back toward the shore and met the bank, which is shallow.
+#[test]
+fn a_body_off_the_stones_is_caught_by_the_pool() {
+    use sim::arena::ArenaId;
+    use sim::{Input, V3, World};
+    let cm = |v: Fx| (v.raw() as i64 * 100 / 65536) as i32;
+    let l = layout::land();
+    let (mut caught, mut hurt) = (0, Vec::new());
+    let (mut stone, mut shore) = (Vec::new(), Vec::new());
+    for class in sim::class::MOVERS {
+        let mut w = World::arrive(
+            [class; 2],
+            sim::valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
+        w.bred.on = false;
+        let o = w.map_origin();
+        for (sx, sz, _) in STONES {
+            let (x, z) = (Fx::ratio(sx, 100).sub(o.x), Fx::ratio(sz, 100).sub(o.z));
+            let top = w.terrain().ground_under(V3::new(x, Fx::from_int(23), z));
+            assert!(cm(top) > 900, "a stone at ({sx}, {sz}): {}", cm(top));
+            for k in 0..16u16 {
+                for jump in [false, true] {
+                    let p = &mut w.players[0];
+                    p.pos = V3::new(x, top, z);
+                    p.vel = V3::ZERO;
+                    p.grounded = true;
+                    p.fall_over = top;
+                    p.ledge = sim::state::Ledge::NONE;
+                    p.health = 1000;
+                    let mut off = false;
+                    for _ in 0..600 {
+                        let keys = if off {
+                            0
+                        } else {
+                            Input::W | if jump { Input::SPACE } else { 0 }
+                        };
+                        w.advance([Input::looking_at(keys, k * 4096, 0), Input::new(0)]);
+                        let p = &w.players[0];
+                        // Off it: three metres under its top and falling.
+                        off |= p.pos.y.raw() < top.sub(Fx::from_int(3)).raw();
+                        if off && (p.grounded || sim::water::afloat(p, &w.terrain())) {
+                            break;
+                        }
+                    }
+                    let p = &w.players[0];
+                    let at = p.pos.add(o);
+                    let what = (class.name(), sx, sz, k, jump, p.health, cm(at.y));
+                    let bed = cm(l.height(at.x, at.z));
+                    if cm(at.y) > bed + 30 && p.grounded {
+                        stone.push(p.health);
+                    } else if bed > -160 {
+                        // The bank: back toward the shore, and never far.
+                        shore.push(p.health);
+                        assert!(cm(at.z) < 55200, "shallow, and not the bank: {what:?}");
+                    } else if p.health < 1000 {
+                        hurt.push(what);
+                    } else {
+                        caught += 1;
+                    }
+                }
+            }
+        }
+    }
+    let least = |v: &[i32]| v.iter().copied().min().unwrap_or(1000);
+    let harmed = |v: &[i32]| v.iter().filter(|&&h| h < 1000).count();
+    println!(
+        "caught by the pool {caught}, hurt in it {}; on another stone {} ({} hurt, least health {}); on the bank {} ({} hurt, least {})",
+        hurt.len(),
+        stone.len(),
+        harmed(&stone),
+        least(&stone),
+        shore.len(),
+        harmed(&shore),
+        least(&shore)
+    );
+    assert!(caught > 100, "{caught}");
+    assert!(hurt.is_empty(), "{} hurt: {:?}", hurt.len(), &hurt[..1]);
+}
