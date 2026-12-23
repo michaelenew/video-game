@@ -445,9 +445,9 @@ const LAKE_MAW: (f32, f32) = (0.0, 385.0);
 /// The hung stone `start underfall_stones` stands them on, over the plunge
 /// pool (`x`, `z`; its top is asked of the ground).
 const STONES_AT: (f32, f32) = (-6.6, 552.6);
-/// Where `start underfall_hill` stands them: the third step from the top of
-/// the builder's hill's front way (`spray::WAYS`), facing the next.
-const HILL_AT: (f32, f32) = (-157.8, 409.8);
+/// Where `start underfall_hill` stands them: the last step of the builder's
+/// hill's front way (`spray::WAYS`), facing the hilltop.
+const HILL_AT: (f32, f32) = (-162.3, 398.7);
 
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
@@ -914,7 +914,7 @@ impl Session {
             self.stand_facing_in(STONES_AT, 22.0, [0, 65536]);
         }
         if hill {
-            self.stand_facing_in(HILL_AT, 80.0, [-65536, 0]);
+            self.stand_facing_in(HILL_AT, 82.0, [65536, 0]);
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));

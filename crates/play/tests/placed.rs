@@ -53,17 +53,17 @@ fn the_stones_start_stands_over_the_pool() {
 }
 
 #[test]
-fn the_hill_start_stands_three_steps_from_the_top() {
+fn the_hill_start_stands_on_the_last_step() {
     let mut s = Session::new();
     let said = s.run("start underfall_hill novice");
     assert!(said.contains("started place underfall_hill"), "{said}");
     s.run("step 2s");
     let (x, y, z) = feet(&s);
     assert!(
-        (x + 157.8).abs() < 0.3 && (z - 409.8).abs() < 0.3,
+        (x + 162.3).abs() < 0.3 && (z - 398.7).abs() < 0.3,
         "{x} {z}"
     );
-    assert!((73.4..74.0).contains(&y), "standing at {y}");
+    assert!((79.0..79.6).contains(&y), "standing at {y}");
     assert!(s.world().players[0].grounded);
 }
 

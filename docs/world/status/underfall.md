@@ -529,5 +529,6 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - **Blind walk 1** (`docs/world/playtests/2026-12-23_hill`, from the hill's foot): did not reach the summit, so it says nothing of the rock. The bot's `climb` stopped on the front way at y 43.3 (next step 3.9 m up); by hand they got to y 56.9, ran off the edge, lost 260 then 645, and left the hill for the fall. **The front way loses people: a job for later.**
 - They then climbed the whole fall with `climb course` and came out on top on 95 health.
 - Stuck 27 s on the Shelf's mountain at (-350.6, 190, 580): told Shelf.
-- **For the Rig lead's review**: `start underfall_hill` in `crates/play/src/lib.rs`, `lures.rs`, `tests/placed.rs` (now three steps from the hill's top), and one function made general (`stand_facing_in`).
+- **For the Rig lead's review**: `start underfall_hill` in `crates/play/src/lib.rs`, `lures.rs`, `tests/placed.rs` (now on the last step of the hill), and one function made general (`stand_facing_in`).
 - Climb, first version widened (not merged): skill 75 to 50/95/140 m 6/0/0 -> 10/3/2 of 10; top still 0. Mending is being measured.
+- **Blind walk 2** (from three steps under the hill's top, audit PASS): turned away from the hill and never saw the rock's way either. **A fault found**: hung by the hands at (-144.3, 66.0, 411.7) on the front way's next tread and could not pull up. `wt/view16`'s worker is on it, with the step at y 43.3 and the edges people walk off.
