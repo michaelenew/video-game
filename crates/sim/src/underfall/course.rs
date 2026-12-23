@@ -938,6 +938,28 @@ pub fn pillar() -> Vec<Solid> {
         .collect()
 }
 
+/// **Two broken rocks on the apron's west side**, low and higher, leading
+/// toward the first step (`x`, `z`, top over the lake, the radius of the top
+/// and of the foot, centimetres). From the apron the lookout's pillar fills the
+/// view and the first step stands at its edge: these rise toward it from the
+/// middle of the picture, a knee's height and then a chest's. Not stands of the
+/// climb, and clear of the places the first steps are jumped from.
+pub const APRON_ROCKS: [((i32, i32), i32, i32, i32); 2] = [
+    ((-200, 54080), APRON.2 + 70, 90, 130),
+    ((-340, 54250), APRON.2 + 115, 100, 150),
+];
+
+/// [`APRON_ROCKS`] as solids.
+pub fn apron_rocks() -> Vec<Solid> {
+    let c = |v: i32| crate::arena::cm(v);
+    APRON_ROCKS
+        .iter()
+        .map(|&((x, z), top, r, foot)| {
+            Solid::round(c(x), c(z), c(0), c(top), c(foot), c(r), Material::Rock)
+        })
+        .collect()
+}
+
 /// How far the apron's rim is from a stand's outline, centimetres (negative
 /// where they overlap).
 pub fn apron_gap(s: &Stand) -> i32 {
@@ -2100,6 +2122,7 @@ pub fn solids() -> Vec<Solid> {
         .flat_map(|s| s.solids())
         .collect();
     out.extend(pillar());
+    out.extend(apron_rocks());
     let c = |v: i32| crate::arena::cm(v);
     for m in &course.marks {
         let material = match m.spot {
