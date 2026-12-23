@@ -185,6 +185,13 @@ fn the_rim_point_is_over_the_hole() {
     assert!(sim::underfall::rent::open_to_sky(x / 100, z / 100));
 }
 
+/// The head of the mountain's tall horn, a point just short of its east face
+/// (the Shelf's table, `sim::shelf::peak`).
+fn peak_head() -> (i32, i32, i32) {
+    let top = sim::shelf::peak::PEAK[sim::shelf::peak::TALL - 1];
+    (top.x + 800, top.top - 570, top.z)
+}
+
 /// **The mountain is on screen as the climber comes out**: stood on the exit
 /// facing as the last hop leaves them (west), its head is inside the view and
 /// nothing hides it. And the line to it from the rim point is clear of
@@ -200,7 +207,7 @@ fn the_mountain_is_in_sight() {
             players: &players,
             ..*scene
         };
-        let (x, y, z) = summit::PEAK_HEAD;
+        let (x, y, z) = peak_head();
         // West: half a turn from +x. A 45 degree cone.
         let look = Input::looking_at(0, 0x8000, 0);
         let head = at_cm(w, x, y, z);
@@ -209,16 +216,16 @@ fn the_mountain_is_in_sight() {
     });
     assert!(from_the_exit, "not seen from the exit");
     assert!(
-        clear(summit::VIEW_EYE, summit::PEAK_HEAD),
+        clear(summit::VIEW_EYE, peak_head()),
         "not in sight from the rim point"
     );
 }
 
-/// **The top is rock**: twenty-five solids, none of them a box.
+/// **The top is rock**: thirteen solids (the mountain is the Shelf's), none of them a box.
 #[test]
-fn the_top_is_twenty_five_rocks() {
+fn the_top_is_thirteen_rocks() {
     let s = summit::solids();
-    assert_eq!(s.len(), 25);
+    assert_eq!(s.len(), 13);
     for b in &s {
         assert!(!matches!(b.shape, Shape::Box), "a box on the top");
     }

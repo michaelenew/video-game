@@ -274,6 +274,10 @@ pub struct Stats {
     pub found: [usize; 2],
     /// How many each place keeps in the end.
     pub kept: [usize; 2],
+    /// **The Underfall's re-stocking** ([`underfall_that_lives`]): how many
+    /// rounds it took, and how many kinds the web had let die that were
+    /// replaced from the archive.
+    pub restocked: (usize, usize),
 }
 
 /// What a run makes.
@@ -621,6 +625,18 @@ pub fn run(cfg: &Config) -> Output {
 /// caller chooses the count -- the `generate` bin asks the machine -- so the
 /// library never asks anything of the platform.
 pub fn run_on(cfg: &Config, threads: usize) -> Output {
+    choose(&search(cfg, threads))
+}
+
+/// What the search has found, before a table is chosen from it: the two
+/// places' archives and the count of what was tried.
+pub struct Searched {
+    archives: [Archive; 2],
+    stats: Stats,
+}
+
+/// The first half of [`run_on`]: breed, measure and offer, to the archives.
+pub fn search(cfg: &Config, threads: usize) -> Searched {
     let mut rng = Rng::new(cfg.seed);
     let seeds = seeds();
     let weights = seed_weights(&seeds);
@@ -699,6 +715,13 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
         left -= n;
     }
 
+    Searched { archives, stats }
+}
+
+/// The second half of [`run_on`]: a table chosen from what was found.
+pub fn choose(found: &Searched) -> Output {
+    let archives = &found.archives;
+    let mut stats = found.stats;
     let mut dozens: Vec<Vec<(Entry, &Held)>> = Vec::new();
     for (p, a) in archives.iter().enumerate() {
         let mut cells: Vec<usize> = a.cells.iter().flatten().map(|h| h.cell.index()).collect();
@@ -724,7 +747,14 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
     };
     let mut entries = Vec::new();
     for (p, plain) in dozens.into_iter().enumerate() {
-        let out = with_magic(p, &archives[p], plain, keep[p]);
+        let out = if p == 0 {
+            drop(plain);
+            let (out, rounds, banned) = underfall_that_lives(archives, keep[0]);
+            stats.restocked = (rounds, banned);
+            out
+        } else {
+            with_magic(p, &archives[p], plain, keep[p])
+        };
         stats.kept[p] = out.len();
         stats.wanted[p] = out.iter().filter(|e| !e.want.is_empty()).count();
         entries.extend(out);
@@ -732,6 +762,330 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
     entries.extend(stand_ins());
     give_the_builder_its_den(&mut entries);
     Output { entries, stats }
+}
+
+/// The most rounds the Underfall's table is re-stocked.
+pub const RESTOCK_ROUNDS: usize = 12;
+
+/// **The Underfall's kinds are ones its web carries** (`docs/world/creatures/opening.md`,
+/// "Re-stocked"). The table is chosen as it always was; then the ecology
+/// ([`super::ecology`], with no replacements) is run on it, and each kind the
+/// web lets die out is **replaced by a kind from the archive that the web, as
+/// the survivors make it, would carry** ([`Web::admits`]: the mutants' own
+/// trial, so the newcomer holds above twice its minimum and ends no kind that
+/// would have lived without it). The replacement is the same sort of thing:
+/// a wanted cell's dead kind from that cell's candidates, a magical one from
+/// the same school's (the Kin if none of its school is carried), the rest from
+/// the plain cells -- under every cap and the near-copy distance the dozen was
+/// chosen under, in the dead kind's own row. Run again until nobody dies. A
+/// kind the web will not carry in its place and no replacement can be found
+/// for leaves the table a row short, and a table that is still losing kinds
+/// at the last round gives them up.
+///
+/// The ecology is asked of the table as it will be baked (the builder given
+/// its den first), so what lives here is what `tests/ecology.rs` sees live.
+/// Returns the entries, the rounds it took, and how many kinds were put back.
+fn underfall_that_lives(archives: &[Archive; 2], keep: usize) -> (Vec<Entry>, usize, usize) {
+    let a = &archives[0];
+    let mut breeding = Breeding {
+        archives,
+        seeds: seeds(),
+        weights: Vec::new(),
+        rng: Rng::new(RESTOCK_SEED),
+    };
+    breeding.weights = seed_weights(&breeding.seeds);
+    let plain = dozen(0, a);
+    let mut out = with_magic(0, a, plain, keep);
+    let mut replaced = 0;
+    // A kind the web let die is not the one that stands in for it.
+    let mut refused: Vec<u64> = Vec::new();
+    let held_of: std::collections::HashMap<u64, Held> = a
+        .cells
+        .iter()
+        .chain(&a.wants)
+        .chain(&a.magic)
+        .flatten()
+        .map(|h| (h.genome.fingerprint(), *h))
+        .collect();
+    // The places in the table nobody stands in yet, where they were.
+    let mut owed: Vec<(usize, Entry)> = Vec::new();
+    let mut round = 0;
+    while round <= RESTOCK_ROUNDS {
+        let dead = dies_out(&out);
+        let mut changed = !dead.is_empty();
+        refused.extend(dead.iter().map(|&i| out[i].genome.fingerprint()));
+        for &i in dead.iter().rev() {
+            let was = out.remove(i);
+            owed.push((i, was));
+        }
+        if round == RESTOCK_ROUNDS {
+            break;
+        }
+        // A wanted cell some other kind stands in, and that nobody has got
+        // round: the kinds in its cell that were not chosen for it step out
+        // for it to be tried, and are put back after it if it fails.
+        if round >= 3 {
+            let cells: Vec<Cell> = owed
+                .iter()
+                .filter(|(_, e)| !e.want.is_empty())
+                .map(|(_, e)| e.cell)
+                .collect();
+            let mut i = 0;
+            while i < out.len() {
+                if cells.contains(&out[i].cell)
+                    && out[i].want.is_empty()
+                    && PLACES[0].magic.class_of(&out[i].genome).is_none()
+                {
+                    owed.push((i, out.remove(i)));
+                    changed = true;
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        // The wanted cells first, then the places in the order they were.
+        owed.sort_by_key(|(i, e)| (e.want.is_empty(), *i));
+        let mut still = Vec::new();
+        for (i, was) in owed {
+            // A kind of its own sort first; a different sort only once the
+            // web has had a few rounds to find the same.
+            match replacement(a, &mut breeding, &held_of, &refused, &out, &was, round >= 3) {
+                Some(e) => {
+                    out.insert(i.min(out.len()), e);
+                    replaced += 1;
+                    changed = true;
+                }
+                None => still.push((i, was)),
+            }
+        }
+        owed = still;
+        if !changed {
+            break;
+        }
+        round += 1;
+    }
+    // A wanted cell some kind stands in that was not chosen for it is filled.
+    for w in habitat::wants(0) {
+        if out.iter().any(|e| e.want == w.idea) {
+            continue;
+        }
+        if let Some(e) = out
+            .iter_mut()
+            .find(|e| e.want.is_empty() && w.matches(&e.genome, e.cell))
+        {
+            e.want = w.idea;
+        }
+    }
+    (out, round, replaced)
+}
+
+/// The dice of the Underfall's re-stocking.
+pub const RESTOCK_SEED: u64 = 0x0000_5eed_0000_5a11;
+
+/// How many children one replacement tries at most, and how many it keeps to
+/// choose from.
+pub const RESTOCK_TRIES: usize = 4000;
+pub const RESTOCK_POOL: usize = 12;
+
+/// The search's own breeding, picked up again for the re-stocking: the same
+/// children (`child`), from the same archives.
+struct Breeding<'a> {
+    archives: &'a [Archive; 2],
+    seeds: Vec<Genome>,
+    weights: Vec<u32>,
+    rng: Rng,
+}
+
+impl Breeding<'_> {
+    /// Children of the archives' parents that pass what the archive's own
+    /// door asks (presentable, coherent, room to fly, not a near-copy of what
+    /// is kept, the ceiling of their fit) and `accept`, and then measure
+    /// as well as [`KEEP_FLOOR`]: up to [`RESTOCK_POOL`] of them, in the slots
+    /// of a pool to choose from.
+    fn offspring(
+        &mut self,
+        schooled: bool,
+        accept: &dyn Fn(&Genome, Cell) -> bool,
+        kept: &[(Shape, Silhouette)],
+        not: &dyn Fn(&Genome) -> bool,
+    ) -> Vec<Option<Held>> {
+        let mut pool: Vec<Option<Held>> = Vec::new();
+        for _ in 0..RESTOCK_TRIES {
+            if pool.len() >= RESTOCK_POOL {
+                break;
+            }
+            let g = child(
+                &mut self.rng,
+                &self.seeds,
+                &self.weights,
+                self.archives,
+                schooled,
+            );
+            if schooled && g.organ.schools == Schools::NONE || not(&g) {
+                continue;
+            }
+            if !habitat::presentable(&g) || !habitat::room_to_fly(&g, &PLACES[0]) {
+                continue;
+            }
+            let (cell, plausible) = habitat::glance(&g);
+            if plausible < PLAUSIBLE_FLOOR
+                || PLACES[0].magic.forbids(&g)
+                || !accept(&g, cell)
+                || habitat::ceiling(habitat::fit(&g, &PLACES[0]), plausible) < KEEP_FLOOR
+            {
+                continue;
+            }
+            let (sh, sil) = (Shape::of(&g), Silhouette::of(&g));
+            if kept.iter().any(|(k, ks)| {
+                shape::distance(&sh, k) < MIN_APART
+                    || shape::silhouette_distance(&sil, ks) < MIN_SILHOUETTE
+            }) {
+                continue;
+            }
+            let Some(reads) = habitat::measure(&g) else {
+                continue;
+            };
+            let score = Score::of(habitat::fit(&g, &PLACES[0]), plausible, reads);
+            if score.total >= KEEP_FLOOR {
+                pool.push(Some(Held {
+                    genome: g,
+                    score,
+                    cell,
+                    plan: Plan::of(&g),
+                }));
+            }
+        }
+        pool
+    }
+}
+
+/// Which of the Underfall's kinds (as the table will have them, the builder
+/// given its den) the ecology lets die out.
+fn dies_out(out: &[Entry]) -> Vec<usize> {
+    let mut baked = out.to_vec();
+    give_the_builder_its_den(&mut baked);
+    let rows: Vec<(usize, Genome)> = baked
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (i, e.genome))
+        .collect();
+    let plan = super::ecology::Plan {
+        cap: 0,
+        ..super::ecology::PLAN
+    };
+    let report = super::ecology::Model::new(0, &rows).run(&plan);
+    (0..out.len()).filter(|&i| !report.lives(i)).collect()
+}
+
+/// A kind to stand where `was` fell, from the archive, that the web of `out`
+/// would carry. See [`underfall_that_lives`].
+fn replacement(
+    a: &Archive,
+    breeding: &mut Breeding,
+    held_of: &std::collections::HashMap<u64, Held>,
+    refused: &[u64],
+    out: &[Entry],
+    was: &Entry,
+    relaxed: bool,
+) -> Option<Entry> {
+    use std::cell::RefCell;
+    let genomes: Vec<Genome> = out.iter().map(|e| e.genome).collect();
+    let web = RefCell::new(super::ecology::Web::settled(0, &genomes));
+    // A wanted cell, in the end, is worth a kind that harms the web a little
+    // to a place without it: the next round finds what it ended.
+    let harm = relaxed && !was.want.is_empty();
+    let late = |h: &Held| {
+        !refused.contains(&h.genome.fingerprint()) && web.borrow_mut().admits(&h.genome, harm)
+    };
+    let held: Vec<&Held> = out
+        .iter()
+        .filter_map(|e| held_of.get(&e.genome.fingerprint()))
+        .collect();
+    let cells_used: Vec<Cell> = held.iter().map(|h| h.cell).collect();
+    let kept: Vec<(Shape, Silhouette)> = held
+        .iter()
+        .map(|h| (Shape::of(&h.genome), Silhouette::of(&h.genome)))
+        .collect();
+    let sils = |slots: &[Option<Held>]| -> Vec<Option<Silhouette>> {
+        slots
+            .iter()
+            .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
+            .collect()
+    };
+    let st = Picks {
+        out,
+        cells_used: &cells_used,
+        held: &held,
+        kept: &kept,
+    };
+    let pm = PLACES[0].magic;
+    let plain_pick =
+        |ok: &dyn Fn(&Held) -> bool| best_of(0, &a.cells, &sils(&a.cells), &st, ok, &late);
+    let found = if !was.want.is_empty() {
+        // The wanted cell's own best bodies, then any plain body that is one
+        // of what the want asks for.
+        let i = habitat::wants(0).iter().position(|w| w.idea == was.want)?;
+        let w = &habitat::wants(0)[i];
+        let slots = &a.wants[i * PLANS..(i + 1) * PLANS];
+        // A wanted cell may be a cell another kind stands in already.
+        let st = Picks {
+            cells_used: &[],
+            ..st
+        };
+        best_of(0, slots, &sils(slots), &st, &|_| true, &late)
+            .or_else(|| plain_pick(&|h: &Held| w.matches(&h.genome, h.cell)))
+    } else if let Some(kin) = pm.class_of(&was.genome) {
+        let school = was.genome.organ.primary();
+        let worn: Vec<[Option<organ::Worn>; organ::MAX_INDICATORS]> = out
+            .iter()
+            .map(|e| organ::worn_by(&e.genome.organ.schools, &Parts::of(&e.genome)))
+            .collect();
+        let magic_sils = sils(&a.magic);
+        let pick = |same_school: bool| {
+            let ok = |h: &Held| {
+                pm.class_of(&h.genome) == Some(kin)
+                    && (!same_school || h.genome.organ.primary() == school)
+                    && !crowds(&worn, &h.genome)
+            };
+            best_of(0, &a.magic, &magic_sils, &st, &ok, &late)
+        };
+        pick(true)
+            .or_else(|| pick(false))
+            .or_else(|| relaxed.then(|| plain_pick(&|_| true)).flatten())
+    } else {
+        plain_pick(&|_| true)
+    };
+    let bred: Vec<Option<Held>>;
+    let found = match found {
+        Some(h) => Some(h),
+        None => {
+            // The archive has nothing the web would carry: the search goes
+            // on, for children of the same sort.
+            let want = (!was.want.is_empty())
+                .then(|| habitat::wants(0).iter().find(|w| w.idea == was.want))
+                .flatten();
+            let kin = pm.class_of(&was.genome);
+            let school = was.genome.organ.primary();
+            let seen: Vec<u64> = held.iter().map(|h| h.genome.fingerprint()).collect();
+            let accept = |g: &Genome, cell: Cell| match (want, kin) {
+                (Some(w), _) => g.organ.primary() == School::None && w.matches(g, cell),
+                (None, Some(k)) => {
+                    pm.class_of(g) == Some(k) && (relaxed || g.organ.primary() == school)
+                }
+                (None, None) => g.organ.primary() == School::None,
+            };
+            bred = breeding.offspring(kin.is_some(), &accept, &kept, &|g: &Genome| {
+                refused.contains(&g.fingerprint()) || seen.contains(&g.fingerprint())
+            });
+            let sl = sils(&bred);
+            best_of(0, &bred, &sl, &st, &|_| true, &late)
+        }
+    };
+    found.map(|h| {
+        let mut e = entry(0, h, "");
+        e.want = was.want;
+        e
+    })
 }
 
 /// **The builder holds a den** (`docs/world/creatures/magic/stone.md`, "The
@@ -960,7 +1314,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
             held: &held,
             kept: &kept,
         };
-        let Some(h) = best_of(place, &a.cells, &cell_sil, &st, &|_| true) else {
+        let Some(h) = best_of(place, &a.cells, &cell_sil, &st, &|_| true, &|_| true) else {
             break;
         };
         out.push(entry(place, h, ""));
@@ -1143,7 +1497,7 @@ impl<'a> Magical<'a> {
                 held,
                 kept,
             };
-            let Some(h) = best_of(self.place, self.slots, self.sils, &st, &ok) else {
+            let Some(h) = best_of(self.place, self.slots, self.sils, &st, &ok, &|_| true) else {
                 break;
             };
             out.push(entry(self.place, h, ""));
@@ -1190,13 +1544,15 @@ struct Picks<'a, 'b> {
 /// **The best of what is left**, from one archive's slots: a cell not yet used,
 /// under the caps of plan, haunt, swarm, armour, way of fighting, size and
 /// way of feeding, and not a near-copy of what is kept, the most worth by
-/// [`marginal`], and that `ok` allows.
+/// [`marginal`], that `ok` allows and that `late` -- the dear question, asked
+/// only of a candidate that would be the pick -- does.
 fn best_of<'a>(
     place: usize,
     slots: &'a [Option<Held>],
     sils: &[Option<Silhouette>],
     st: &Picks<'a, '_>,
     ok: &dyn Fn(&Held) -> bool,
+    late: &dyn Fn(&Held) -> bool,
 ) -> Option<&'a Held> {
     let plan_full = |p: Plan| st.held.iter().filter(|h| h.plan == p).count() >= plan_cap(place, p);
     let mut best: Option<(Fx, &Held)> = None;
@@ -1234,7 +1590,8 @@ fn best_of<'a>(
         let Some(w) = marginal(h, &Shape::of(&h.genome), sil, st.kept, KEEP_FLOOR) else {
             continue;
         };
-        if better(w, h, &best) {
+        // The dear question last, and only of one that would be the pick.
+        if better(w, h, &best) && late(h) {
             best = Some((w, h));
         }
     }

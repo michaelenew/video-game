@@ -1,0 +1,271 @@
+Parked, not applied (2026-12-23): `go` back to a place walked from, off the crag's steps. On 1a2ca608; 3 of 4 start places
+come down (0 of 4 without it), the last climb to the wreck unproven. See docs/world/status/rig.md.
+
+diff --git a/crates/play/src/bot.rs b/crates/play/src/bot.rs
+index 1ab2d599..7e68aa7a 100644
+--- a/crates/play/src/bot.rs
++++ b/crates/play/src/bot.rs
+@@ -69,6 +69,9 @@ const LANDMARK_ARRIVE: f32 = 20.0;
+ const LANDMARK_LEVEL: f32 = 6.0;
+ /// Times in one run a way is sought again when a stretch of it fails.
+ const WAYS: u32 = 3;
++/// A way over seen ground is taken to a place not walked from when it goes this far under
++/// both ends, metres.
++const DIP: Fx = Fx::from_int(8);
+ /// How far over the place gone down to still counts as down, metres.
+ const UNDER: f32 = 0.6;
+ /// How near a place or a body counts as there, metres.
+@@ -841,11 +844,22 @@ impl Session {
+             }
+             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
+             let arrive = tight.map_or(arrive, |t| arrive.min(t));
+-            if ways_sought == 0 && down && !swim && crate::path::footed(&self.w) {
++            if ways_sought == 0
++                && verb == Verb::Go
++                && !swim
++                && crate::path::footed(&self.w)
++                && let Some(t) = &target
++                && t.ent.is_none()
++                && (down || flat_gap(me.pos.add(o), goal) > crate::reach::FAR_OFF)
++            {
+                 ways_sought = 1;
+-                way = self
+-                    .walked_way(goal, arrive)
+-                    .or_else(|| self.way_to(goal, arrive));
++                // Only where the straight distance and the height mislead: back to a place
++                // walked from, down, or round by ground well under both ends.
++                way = self.walked_way(goal, arrive).or_else(|| {
++                    let low = (me.pos.y.min(goal.sub(o).y)).add(o.y).sub(DIP);
++                    self.way_to(goal, arrive)
++                        .filter(|wy| down || wy.lowest().raw() < low.raw())
++                });
+                 stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                 path = Path::default();
+             }
+@@ -911,6 +925,8 @@ impl Session {
+             if along.is_some() {
+                 match &step {
+                     Err(Stop::Arrived(_)) => {
++                        // Tries are for stretches that fail one after another.
++                        ways_sought = 1;
+                         stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                         path = Path::default();
+                         continue;
+diff --git a/crates/play/src/reach.rs b/crates/play/src/reach.rs
+index 43af9615..d67c50e5 100644
+--- a/crates/play/src/reach.rs
++++ b/crates/play/src/reach.rs
+@@ -325,6 +325,11 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
+     )
+ }
+ 
++/// A goal further off than this, flat, is walked to by way of a [`Way`], metres: a plan's
++/// search reaches some fifty metres, and past that the straight distance and the goal's height
++/// are a poor guide (a goal higher than the feet drew a walker up a crag, away from the ground
++/// that led to it).
++pub(crate) const FAR_OFF: f32 = 60.0;
+ /// How far along its way the next place planned to is, metres.
+ const AHEAD: f32 = 24.0;
+ /// How near a place on the way is passed, metres.
+@@ -342,6 +347,11 @@ pub(crate) struct Way {
+ }
+ 
+ impl Way {
++    /// The lowest point of it (map coordinates).
++    pub(crate) fn lowest(&self) -> Fx {
++        self.points.iter().fold(Fx::MAX, |low, p| low.min(p.y))
++    }
++
+     /// A way through places the body has stood on (map coordinates): nothing in it costs
+     /// health, going back.
+     pub(crate) fn through(points: Vec<V3>) -> Way {
+@@ -383,28 +393,44 @@ impl Way {
+     }
+ }
+ 
+-/// The dry way from the feet to `goal` (the world's coordinates) over ground `seen` (asked in map
+-/// coordinates): by steps that cost no health where there is one, else by any a goto takes.
++/// The dry way from the feet to `goal` (the world's coordinates) over ground `seen` (asked in
++/// map coordinates): by steps that cost no health where there is one, else by any a goto takes.
++/// **Where seen ground does not reach the goal**, the way to the place on it nearest the goal,
++/// if that is far nearer than here: the planner goes on from its end as it would have.
+ pub(crate) fn way(w: &World, goal: V3, near: f32, seen: &dyn Fn(f32, f32) -> bool) -> Option<Way> {
+-    [crate::path::FREE_DROP, FALL_LIMIT]
+-        .into_iter()
+-        .find_map(|fall| {
+-            let points = search_way(w, goal, near, fall, seen)?;
+-            Some(Way {
+-                points,
+-                at: 0,
+-                unhurt: fall < FALL_LIMIT,
+-            })
+-        })
++    let mut part: Option<(f32, Way)> = None;
++    for fall in [crate::path::FREE_DROP, FALL_LIMIT] {
++        let Some((points, short)) = search_way(w, goal, near, fall, seen) else {
++            continue;
++        };
++        let way = Way {
++            points,
++            at: 0,
++            unhurt: fall < FALL_LIMIT,
++        };
++        let Some(short) = short else {
++            return Some(way);
++        };
++        if part
++            .as_ref()
++            .is_none_or(|(s, _)| short < *s - FAR_OFF / 4.0)
++        {
++            part = Some((short, way));
++        }
++    }
++    let here = flat_gap(w.players[0].pos, goal);
++    part.filter(|(short, _)| *short < here - FAR_OFF)
++        .map(|(_, way)| way)
+ }
+ 
++/// The way to the goal, or else to the reached place nearest it, with how far short that is.
+ fn search_way(
+     w: &World,
+     goal: V3,
+     near: f32,
+     fall: f32,
+     seen: &dyn Fn(f32, f32) -> bool,
+-) -> Option<Vec<V3>> {
++) -> Option<(Vec<V3>, Option<f32>)> {
+     /// Further round than `MARGIN`: a way back off a crag goes wide of the two ends.
+     const WIDE: f32 = 80.0;
+     let me = w.players[0].pos;
+@@ -442,21 +468,27 @@ fn search_way(
+     let mut parent = vec![(0i32, 0i32); size];
+     let mut queue = std::collections::VecDeque::from([(0, 0)]);
+     height[g.index(0, 0)] = m(me.y);
++    // The reached cell nearest the goal on the flat: (metres, i, j).
++    let mut nearest = (f32::MAX, 0, 0);
++    let back = |height: &[f32], parent: &[(i32, i32)], mut c: (i32, i32)| {
++        let mut out = Vec::new();
++        while c != (0, 0) {
++            let (x, z) = g.at(c.0, c.1);
++            let y = Fx::from_raw((height[g.index(c.0, c.1)] * 65536.0) as i32);
++            out.push(V3::new(x, y, z).add(o));
++            c = parent[g.index(c.0, c.1)];
++        }
++        out.reverse();
++        out
++    };
+     while let Some((i, j)) = queue.pop_front() {
+         let h = height[g.index(i, j)];
+-        if ((i - gcell.0) as f32).hypot((j - gcell.1) as f32) * cell <= near.max(cell)
+-            && (h - gh).abs() <= g.climb
+-        {
+-            let mut out = Vec::new();
+-            let mut c = (i, j);
+-            while c != (0, 0) {
+-                let (x, z) = g.at(c.0, c.1);
+-                let y = Fx::from_raw((height[g.index(c.0, c.1)] * 65536.0) as i32);
+-                out.push(V3::new(x, y, z).add(o));
+-                c = parent[g.index(c.0, c.1)];
+-            }
+-            out.reverse();
+-            return Some(out);
++        let short = ((i - gcell.0) as f32).hypot((j - gcell.1) as f32) * cell;
++        if short <= near.max(cell) && (h - gh).abs() <= g.climb {
++            return Some((back(&height, &parent, (i, j)), None));
++        }
++        if short < nearest.0 {
++            nearest = (short, i, j);
+         }
+         for (di, dj) in [
+             (1, 0),
+@@ -497,7 +529,8 @@ fn search_way(
+             queue.push_back((ni, nj));
+         }
+     }
+-    None
++    let (short, i, j) = nearest;
++    Some((back(&height, &parent, (i, j)), Some(short)))
+ }
+ 
+ /// **Ground one can walk away from** at `p` (the world's coordinates): in several of the
+diff --git a/crates/play/tests/crag_down.rs b/crates/play/tests/crag_down.rs
+index 2e4e61b2..13559139 100644
+--- a/crates/play/tests/crag_down.rs
++++ b/crates/play/tests/crag_down.rs
+@@ -1,8 +1,21 @@
+-//! **Down off the crag** (round 14): `go down` from high up comes right down,
+-//! by the places the body has stood on, with no fall that hurts.
++//! **Back off the crag** (round 14): a tester who had walked from the wreck to
++//! the crag's steps asked `go -34 34` and was taken up the crag, the goal being
++//! higher than its feet. A place walked from is walked back to, down and over
++//! the ground seen on the way out; and `go down` from high up comes right down.
+ 
+ use play::Session;
+ 
++/// Where the walk out went, map metres: the wreck, the fold below it, the plain, the crag's steps.
++const OUT: [(f32, f32, f32); 7] = [
++    (-34.0, 37.6, 34.0),
++    (-12.0, 9.0, 68.0),
++    (-62.0, 1.0, 150.0),
++    (-96.4, 0.9, 214.4),
++    (-128.0, 1.0, 280.0),
++    (-150.0, 1.0, 330.0),
++    (-168.7, 24.9, 359.4),
++];
++
+ fn at(s: &Session) -> (f32, f32, f32) {
+     let w = s.world();
+     let p = w.players[0].pos.add(w.map_origin());
+@@ -13,6 +26,52 @@ fn at(s: &Session) -> (f32, f32, f32) {
+     )
+ }
+ 
++/// The ground seen as it was walked: looked round from each place along the way.
++fn walked_out(to: (f32, f32, f32)) -> Session {
++    let mut s = Session::new();
++    s.run("start underfall novice");
++    s.run("wake -new -seen -heard");
++    s.world_mut().bred.on = false;
++    for p in OUT.iter().chain([&to]) {
++        s.stand_at(p.0, p.1 + 0.1, p.2);
++        s.run("step 30; look round");
++    }
++    s
++}
++
++/// Off the steps, down on the plain, and well on the way home.
++fn on_the_way_home((_, y, z): (f32, f32, f32)) -> bool {
++    y < 8.0 && z < 250.0
++}
++
++#[test]
++#[ignore = "three of four: the first place is still on the steps after three asks"]
++fn a_place_walked_from_is_walked_back_to_from_the_steps() {
++    let mut failed = Vec::new();
++    for from in [
++        (-168.7, 24.9, 359.4),
++        (-162.3, 26.5, 359.4),
++        (-175.8, 23.7, 361.9),
++        (-158.0, 21.2, 353.0),
++    ] {
++        let mut s = walked_out(from);
++        let hp = s.world().players[0].health;
++        let mut highest = at(&s).1;
++        for _ in 0..3 {
++            s.run("go -34 34 45s");
++            highest = highest.max(at(&s).1);
++            if on_the_way_home(at(&s)) {
++                break;
++            }
++        }
++        let hurt = s.world().players[0].health < hp;
++        if !on_the_way_home(at(&s)) || highest >= 45.0 || hurt {
++            failed.push((from, at(&s), highest, hurt));
++        }
++    }
++    assert!(failed.is_empty(), "(from, to, highest, hurt): {failed:?}");
++}
++
+ /// Up the crag as the tester went: walked, so the places stood on are a way back.
+ #[test]
+ fn go_down_from_high_on_the_crag_comes_right_down() {

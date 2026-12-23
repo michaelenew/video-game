@@ -2364,6 +2364,15 @@ impl Terrain {
             .and_then(|a| a.water_depth_at(x.add(self.origin.x), z.add(self.origin.z)))
     }
 
+    /// **The water's surface over a point**, in this place's coordinates:
+    /// `None` on dry ground and in an arena fought on alone, as
+    /// [`Terrain::water_depth_at`] (`Atlas::water_surface_at`).
+    pub fn water_surface_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+        let a = self.atlas?;
+        a.water_surface_at(x.add(self.origin.x), z.add(self.origin.z))
+            .map(|s| s.sub(self.origin.y))
+    }
+
     /// [`Arena::inside`]: is a point still in the world at all? On a map,
     /// anywhere over the map and above its void.
     pub fn inside(&self, pos: V3) -> bool {

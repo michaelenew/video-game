@@ -531,3 +531,18 @@ makes with Rush.
   one thing v2 added that the proposal did not describe.
 - **Twelve blades and a quarter-damage copy is a lot of numbers hitting at once.** Nobody has
   played against it. The per-blade damage is deliberately small for that reason.
+
+## In deep water
+
+Over your head in water (`water::afloat`; the owner, 2026-12-22: "turn it on
+with swimming at 55% and wading at 75%") she swims at 0.55 of a walk, fights as
+a body with nothing under its feet, and dodges a short burst along the surface
+(0.6 of the dodge's length). No guard, no jump, and no move that drives her up
+or waits for a floor. Waist deep she walks at 0.75. The rules and the numbers:
+[fighting in water](../../world/water-bodies/fighting-in-water.md).
+
+- **Works:** Fan, Whirl, Guillotine, Executioner, and sending the shadow.
+- **Refused:** Plunge, Gallows, Tumble, Rising whirl. Her forward dodge is the
+  burst, not the dash to the shadow.
+- **Left click:** **Reave**, the ground slash, its step taken along the surface
+  at the swim's pace for the step's few frames.
