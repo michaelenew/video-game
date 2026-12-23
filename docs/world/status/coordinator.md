@@ -2131,3 +2131,14 @@ Underfall round 13 goes now.
   falls and lies where it fell, in its own colour; two carcasses kept.
   Bred pool 496 -> 512 B, its ceiling. The lead saw bred_world's
   no-allocation test fail once and pass 36 times: not seen in my gate.
+
+## 2026-12-23 23:13 UTC — Engine's "every edge is a hold" merged
+
+- Merged whole: `claude/world-engine` da365470. My gate on the line with
+  it (b86858f5): PASS 709 s, 3365 passed, TIMING OK. The owner's rule: a
+  ledge is grabbed because it is a ledge. The hanging body's room is no
+  longer a condition (the half of 6063edac, 2026-10-16, that was kept),
+  and a rounding fault on turned slabs is gone. On the climb, 1128 of
+  1964 rims caught before; now none falls past (1642 caught, 306 land
+  beside). The owner's replay's seven failed grabs hold
+  (every_edge.rs). Also exploration 0045 (rooms) and a net::group fix.
