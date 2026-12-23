@@ -59,6 +59,9 @@ wasm-bindgen --target web --no-typescript --out-name game --out-dir "$OUT" "$WAS
 # does not carry five of them.
 mkdir -p "$OUT/assets"
 cp crates/game/assets/*.glb "$OUT/assets/"
+# The bred creatures' baked bodies, fetched as the Underfall is entered.
+mkdir -p "$OUT/assets/bred"
+cp crates/game/assets/bred/*.bred "$OUT/assets/bred/"
 
 # ---------------------------------------------------------------------------
 # What gets published has to be something a browser will actually accept.
