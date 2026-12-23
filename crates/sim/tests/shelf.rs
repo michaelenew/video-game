@@ -838,7 +838,7 @@ fn every_mover_walks_to_every_lure_and_back_and_nothing_traps() {
             }
         }
         for c in clumps(&g, &bad) {
-            if c.len() < 2 || walks_off(&terr, g.at[c[0] as usize], mover.speed) {
+            if walks_off(&terr, g.at[c[0] as usize], mover.speed) {
                 continue;
             }
             let r = |f: fn(&V3) -> i32| {
@@ -1079,4 +1079,198 @@ fn the_mountain_stands_once() {
     for s in shelf::peak::mountain().solids {
         assert_eq!(plan.extras.iter().filter(|&&o| o == s).count(), 1);
     }
+}
+
+// ---- the tight places -----------------------------------------------------
+//
+// The flood above could not see the trap a blind walker found on the mountain
+// (2026-12-23): it counts a jump as a way out, it drops a lone cell, and its
+// body never raises anything. This asks the narrower question of the places
+// where two of our rocks cross, found from the solids: a body walked into the
+// corner gets out again **by walking**, back the way it came or along the open
+// side -- and still does with an Elementalist's own stone raised in the corner
+// with it, which is what held them.
+
+/// Where a body rests in the corner two rocks make, and which way is out.
+#[derive(Clone, Copy)]
+struct Corner {
+    at: (Fx, Fx),
+    out: (Fx, Fx),
+    of: (&'static str, &'static str),
+}
+
+/// The push a standing body at `(x, z)` on the lid gets out of `s`, as a
+/// direction.
+fn pushed(s: &sim::arena::Solid, x: Fx, z: Fx) -> Option<V3> {
+    let feet = Fx::from_int(TOP / 100);
+    let body = (
+        sim::tuning::body_radius(),
+        feet.add(sim::tuning::body_height()),
+    );
+    s.side_push(x, z, body.0, feet, body.1)
+        .map(|p| V3::new(p.push.0, Fx::ZERO, p.push.1).normalized())
+}
+
+/// **Every corner between two fixed solids of ours that stand over the lid**:
+/// each one's outline, grown by a body, walked round; where it goes into
+/// another, and no third covers the spot, and the two faces turn more than 25
+/// degrees from each other, a body can stand in a corner.
+fn corners() -> Vec<Corner> {
+    let lid = Fx::from_int(TOP / 100);
+    let over = lid.add(sim::tuning::step_over());
+    let head = lid.add(sim::tuning::body_height());
+    let all: Vec<(&'static str, sim::arena::Solid)> = shelf::parts()
+        .into_iter()
+        .flat_map(|(n, p)| p.solids.into_iter().map(move |s| (n, s)))
+        .filter(|(_, s)| s.max.y.raw() > over.raw() && s.min.y.raw() < head.raw())
+        .collect();
+    let pad = m(1);
+    let mut out: Vec<Corner> = Vec::new();
+    for (i, (an, a)) in all.iter().enumerate() {
+        let near: Vec<usize> = (0..all.len())
+            .filter(|&j| {
+                let b = &all[j].1;
+                j != i
+                    && b.min.x.raw() < a.max.x.add(pad).raw()
+                    && b.max.x.raw() > a.min.x.sub(pad).raw()
+                    && b.min.z.raw() < a.max.z.add(pad).raw()
+                    && b.max.z.raw() > a.min.z.sub(pad).raw()
+            })
+            .collect();
+        if near.is_empty() {
+            continue;
+        }
+        let (mx, mz) = a.middle();
+        let far = a.max.x.sub(a.min.x).max(a.max.z.sub(a.min.z)).add(m(2));
+        // About one point every ten centimetres of the outline.
+        let n = (((far.raw() >> 16) * 32) as usize).max(360);
+        let edge: Vec<((Fx, Fx), V3)> = (0..n)
+            .map(|k| {
+                let d = V3::from_turns(Fx::from_raw((k as i64 * 65536 / n as i64) as i32));
+                let at = |r: Fx| (mx.add(d.x.mul(r)), mz.add(d.z.mul(r)));
+                let (mut lo, mut hi) = (Fx::ZERO, far);
+                while hi.sub(lo).raw() > 8 {
+                    let mid = Fx::from_raw((lo.raw() + hi.raw()) / 2);
+                    let (x, z) = at(mid);
+                    if pushed(a, x, z).is_some() {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                let (x, z) = at(hi.sub(Fx::ratio(1, 50)));
+                (at(hi), pushed(a, x, z).unwrap_or(d))
+            })
+            .collect();
+        for &j in &near {
+            let (bn, b) = &all[j];
+            for k in 0..n {
+                let ((p, na), (q, _)) = (edge[k], edge[(k + 1) % n]);
+                let (in_p, in_q) = (pushed(b, p.0, p.1), pushed(b, q.0, q.1));
+                let (free, nb) = match (in_p, in_q) {
+                    (Some(nb), None) => (q, nb),
+                    (None, Some(nb)) => (p, nb),
+                    _ => continue,
+                };
+                let covered = near
+                    .iter()
+                    .any(|&c| c != j && pushed(&all[c].1, free.0, free.1).is_some());
+                let seen = out.iter().any(|c| {
+                    c.at.0.sub(free.0).abs().raw() < Fx::ratio(2, 5).raw()
+                        && c.at.1.sub(free.1).abs().raw() < Fx::ratio(2, 5).raw()
+                });
+                // cos 25 degrees.
+                let turn = na.x.mul(nb.x).add(na.z.mul(nb.z));
+                if covered || seen || turn.raw() > Fx::ratio(906, 1000).raw() {
+                    continue;
+                }
+                let way = na.add(nb).normalized();
+                out.push(Corner {
+                    at: free,
+                    out: (way.x, way.z),
+                    of: (an, bn),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The aim that walks along `(x, z)`.
+fn yaw_of(x: Fx, z: Fx) -> u16 {
+    (sim::math::atan2_turns(z, x).raw() & 0xFFFF) as u16
+}
+
+/// Walking from here, does the body get three metres off within two seconds:
+/// back the way it came, or to either side of that?
+fn walks_out(w: &World, out: (Fx, Fx)) -> bool {
+    let start = w.players[0].pos;
+    // Nought, an eighth and a quarter of a turn each way.
+    [0i32, 0x2000, -0x2000, 0x4000, -0x4000]
+        .iter()
+        .any(|&turn| {
+            let yaw = yaw_of(out.0, out.1).wrapping_add(turn as u16);
+            let mut w = w.clone();
+            (0..120).any(|_| {
+                w.advance([Input::looking_at(Input::W, yaw, 0), Input::default()]);
+                flat_between(start, w.players[0].pos).raw() > m(3).raw()
+            })
+        })
+}
+
+/// What holds a body in one corner: nothing, the rocks alone, or the rocks and
+/// a stone of its own.
+fn held_at(c: &Corner) -> Option<&'static str> {
+    let mut w = world(Class::Elementalist);
+    let o = w.map_origin();
+    let into = yaw_of(c.out.0.neg(), c.out.1.neg());
+    let p = &mut w.players[0];
+    p.pos = V3::new(c.at.0, Fx::from_int(TOP / 100), c.at.1).sub(o);
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    for _ in 0..30 {
+        w.advance([Input::looking_at(Input::W, into, 0), Input::default()]);
+    }
+    if !walks_out(&w, c.out) {
+        return Some("the rocks alone");
+    }
+    // Looking into the corner and down, one press of the left button.
+    for pitch in [-8000, -3000] {
+        let mut w = w.clone();
+        for f in 0..40 {
+            let keys = if f < 2 { Input::LEFT } else { 0 };
+            w.advance([Input::looking_at(keys, into, pitch), Input::default()]);
+        }
+        if !walks_out(&w, c.out) {
+            return Some("the rocks and a raised stone");
+        }
+    }
+    None
+}
+
+/// **No corner between our rocks holds a walking body.**
+#[test]
+fn a_body_walks_out_of_every_corner_between_our_rocks() {
+    let found = corners();
+    assert!(found.len() > 100, "only {} corners found", found.len());
+    let notches = found.iter().filter(|c| c.of.0 == "mountain").count();
+    assert!(notches >= 2, "the mountain's two feet cross: {notches}");
+    let held = par(&found, held_at);
+    let bad: Vec<String> = found
+        .iter()
+        .zip(held)
+        .filter_map(|(c, h)| {
+            h.map(|h| {
+                format!(
+                    "held by {h} at ({:.2}, {:.2}): {} and {}",
+                    c.at.0.to_f32_for_render(),
+                    c.at.1.to_f32_for_render(),
+                    c.of.0,
+                    c.of.1
+                )
+            })
+        })
+        .collect();
+    eprintln!("{} corners, {} hold a body", found.len(), bad.len());
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
