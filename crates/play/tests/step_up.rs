@@ -9,7 +9,6 @@ fn the_top_start_offers_a_class_and_take_takes_it() {
     let mut s = Session::new();
     let opening = s.run("start underfall top novice");
     assert!(!opening.contains("caravan"), "{opening}");
-    s.run("step 2");
     let far = s.run("obs");
     assert!(!far.contains("take <class>"), "offered from afar: {far}");
     let tape = s.tape();

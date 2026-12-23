@@ -848,8 +848,12 @@ impl Session {
             .enumerate()
             .filter_map(|(i, m)| m.map(|m| (Ent::Monster(i), m.health)))
             .collect();
-        // A hall's dummy is stood up by the first frame.
-        if scn == "hall" {
+        // A hall's dummy is stood up by the first frame. **And a top start
+        // plays one**: asked to `go` before any frame had been played, the bot
+        // walked off round the plateau instead of to the place named (seen
+        // 2026-12-22); one frame of standing there cures it, and wakes the
+        // Novice.
+        if scn == "hall" || top {
             self.raw(0, 2, false);
             self.ran = 0;
             self.heard.clear();

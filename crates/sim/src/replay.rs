@@ -274,6 +274,11 @@ impl Event {
                     p.pos = V3::new(x, y, z);
                     p.vel = V3::ZERO;
                     p.facing = V3::new(Fx::from_raw(facing[0]), Fx::ZERO, Fx::from_raw(facing[1]));
+                    // **As if she had stood here a while**: a fall is measured from
+                    // here. Left as the spawn's, a harness that rehearses a hop
+                    // before the first frame reads a drop from the top as free.
+                    p.grounded = true;
+                    p.falling_from(y);
                 }
             }
         }

@@ -304,7 +304,8 @@ pub(crate) const OFFER_KEYS: [KeyCode; 5] = [
 /// What the rock at the top of the climb offers, a line a class.
 fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
     let mut out = vec![
-        "The broken rock offers a first class. Your weapon, armour and salves stay here.".to_string(),
+        "The broken rock offers a first class. Your weapon, armour and salves stay here."
+            .to_string(),
     ];
     for (n, class) in sim::class::MOVERS.into_iter().enumerate() {
         out.push(format!(
