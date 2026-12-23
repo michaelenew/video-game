@@ -210,3 +210,47 @@ fn every_bred_creature_is_drawn() {
     // A few are behind a trunk or a bank, or under the water.
     assert!(unseen.len() * 5 <= seen, "not drawn: {unseen:?}");
 }
+
+/// **A shot is on the picture.** Three blind testers in a row played casters
+/// and said they wished they could see their spells (2026-12-23): nothing the
+/// fighters threw had ever been drawn.
+#[test]
+fn a_thrown_shot_is_on_the_picture_and_in_the_words() {
+    use sim::Input;
+    for (class, button) in [
+        (Class::Elementalist, Input::LEFT),
+        (Class::Elementalist, Input::RIGHT),
+        (Class::BloodMage, Input::RIGHT),
+        (Class::DualMage, Input::LEFT),
+        (Class::Champion, Input::LEFT),
+    ] {
+        let mut w = World::hunt_of([class], SpeciesId::RIDGEBACK);
+        let mut opts = eye::Options::new(320, 180);
+        opts.overlay = false;
+        let look = eye::Look::degrees(90.0, 0.0);
+        opts.look = Some(look);
+        let mut most = 0;
+        for i in 0..40 {
+            let mut input = Input::default();
+            input.aim = look.aim;
+            // In the air: the Elementalist's wind is thrown from there.
+            if i < 8 {
+                input.bits |= Input::SPACE;
+            }
+            if (12..16).contains(&i) {
+                input.bits |= button;
+            }
+            w.advance([input]);
+            let img = eye::draw_with(&w, 0, &opts);
+            if !img.bright.is_empty() {
+                assert!(
+                    eye::words::describe(&img)
+                        .iter()
+                        .any(|l| l.contains("something bright"))
+                );
+                most = most.max(img.bright.len());
+            }
+        }
+        assert!(most > 0, "{class:?} {button}: nothing seen");
+    }
+}

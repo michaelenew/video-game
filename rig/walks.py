@@ -89,11 +89,25 @@ def slot_logs(slot):
     return sorted(out)
 
 
+def started_at(log):
+    """When the run in this log was started (epoch of its first `start` call), or None."""
+    try:
+        with open(log, encoding="utf-8", errors="replace") as f:
+            m = re.search(r"^(\S+)Z CALL\n    \s*start\b", f.read(), re.M)
+    except OSError:
+        return None
+    return epoch(m.group(1)) if m else None
+
+
 def find_log(slot, since=None, until=None):
-    """The run log played longest, of those written to after `since` and begun before `until` (epochs)."""
-    found = [p for t, _, p in slot_logs(slot)
-             if (since is None or os.path.getmtime(p) >= since - SLACK)
-             and (until is None or t <= until + SLACK)]
+    """The log of the walk a tester played between `since` and `until` (epochs): of the runs
+    STARTED in that time, the one played longest. When a log was last written says nothing: a
+    tester's first `help` goes into the log of the run before its own."""
+    found = []
+    for _, _, p in slot_logs(slot):
+        t = started_at(p)
+        if t is not None and (since is None or t >= since - SLACK) and (until is None or t <= until + SLACK):
+            found.append(p)
     # A tester may start again (a last look at another start, say): the walk is the run it
     # played longest, and of equals the last.
     return max(reversed(found), key=frames_of, default=None)
@@ -483,8 +497,17 @@ def ready(args, root, force, stale_ok):
 
 def collect(dest, root):
     os.makedirs(dest, exist_ok=True)
+    seen = {slot: look(slot) for slot in SLOTS}
+    ran = any(word == "returned" for _, word, _, _ in seen.values())
     for slot in SLOTS:
-        state, word, _, _ = look(slot)
+        state, word, _, _ = seen[slot]
+        if word == "reserved" and ran:  # the round used fewer testers than slots
+            state.pop("ready", None)
+            save_state(slot, state)
+            if os.path.isfile(pin_path(root, slot)):
+                os.remove(pin_path(root, slot))
+            print("slot %d: no tester was sent; released" % slot)
+            continue
         if word in ("playing", "reserved", "stopped"):
             print("slot %d: not collected (%s); left pinned" % (slot, word))
             continue

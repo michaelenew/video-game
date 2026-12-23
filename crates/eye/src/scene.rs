@@ -132,6 +132,13 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         &opts.distant,
     );
 
+    // Not when only the ground is read back: a spell is no part of that.
+    let bright = if opts.survey {
+        Vec::new()
+    } else {
+        crate::spells::draw(&mut cv, world, range)
+    };
+
     let (tag, inv) = (cv.tag.clone(), cv.inv.clone());
     let (focal, eye, fwd) = (cv.focal, cv.eye, cv.fwd);
     let mut px = if opts.survey {
@@ -147,6 +154,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         h: opts.h,
         px,
         labels,
+        bright,
         depth: crate::words::Depth {
             tag,
             inv,

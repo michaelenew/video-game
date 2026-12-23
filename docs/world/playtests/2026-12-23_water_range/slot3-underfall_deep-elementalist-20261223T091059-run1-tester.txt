@@ -1,0 +1,70 @@
+REPORT
+
+1. What I did, in order
+   frame 3: started underfall_deep as an Elementalist, swimming. Saw a six-legged creature, a legless crawler, a small many-legged one, a swarm of orange dots, huge masses, falling water and a string of floating rubble.
+   frame 145: looked up. A hole in the roof with sky in it, and debris hanging under it.
+   frame 285-621: swam toward the "course" mark. The small crawler came within 2.5 m and nothing happened.
+   frame 1225-1331: walked onto green ground. Looked round (listed lakestilt and a brackenmaw far off). Tried Bolt and Air ball at nothing.
+   frame 2950: asked to walk to a lakestilt; the walking bot ended up back south and said the way was not all on ground I had seen.
+   frame 5382: walked to the course: shallow bowl-shaped stepping stones around a tall column.
+   frame 5626-6068: hopped stones by hand, fell in the water once, then got two in a row.
+   frame 6454: the climb bot took me 14 m up.
+   frame 6958: asked to climb somewhere else and came down again. Saw a crag with a spiral of little stairs.
+   frame 10016: walked toward the crag and found myself 77 m up with an 81 m drop beside me.
+   frame 13863: the climb bot went 123.5 m in 38 steps and put me out on top, under open sky (y 201), with a jagged mountain ahead.
+   frame 16048: walked to the mountain. It had slabs spiralling up it and, seen from farther off (17883), a frame or gate on the summit.
+   frame 16178-22544: went round it looking for the first step. The base face is 11 m; my hands catch 7.3 m.
+   frame 23064: jumped and fired Air ball downward at once. The state read "updraft" and I rose to about y 196.6.
+   frame 23290-24292: tried to get over the face with updraft, a second cast in the air ("gale") and a dodge. Best was y 198.4. Gave up.
+   frame 26782: went back to the top of the stairs and saw a forest of green stumps and red logs below.
+   frame 28270-28402: walked into the forest. Cast Fire pillar and Cataclysm; I saw no effect in the pictures.
+   frame 30370: tried to get back to the cave by walking; ended up on the roof above it. The lid hole was "55 m below your feet".
+   frame 33518: walked forward near a chasm edge and fell off it.
+   frame 33587: landed on a stone, -153 hp.
+   frame 34024-35150: the bot stepped down the stones (-7, -51, -11), then stalled at y 115.
+   frame 35314-35602: a jump left me hanging by my hands; pressed crouch twice to let go and landed on a stone.
+   frame 35702-36158: jumped off from about 100 m into the water. No damage.
+   frame 37153-41277: walked toward the lakestilt into a field of brown posts. Saw new two-legged and four-legged creatures, a LEADER, and the brackenmaw.
+   frame 41523-43202: fought a two-legged creature (689 hp) and killed it with the last Fire pillar. I ended on 538 hp.
+   frame 43522-44422: stood and watched the brackenmaw creep at the lakestilt herd, stop with its head down, and creep again.
+
+2. The moments
+   Arrival:
+     Expected: to start on dry land with something telling me what to do. Happened: I was chest-deep in water with three creatures about 22 m off and no instruction. I looked round and up before moving. Frame 3-145.
+   First sight:
+     Expected: a cave wall past the creatures. Happened: a roof with a hole showing sky and rubble hanging under it, which made me want to know how to get up there. Frame 145.
+     The bigger one: I expected the climb to end on another ledge. It ended outside, with sky and a mountain. I stopped, looked all eight ways, then set off for the mountain. Frame 13863.
+   First fight:
+     Expected: my spells to be easy to land. Happened: the two-legged creature churned a line along the floor and rushed, a 9 m four-legged one spat at me from 22 m (-79), and posts stood between me and the target. Fire pillar did 175 in one hit. Frame 41523-43202.
+   First death: did not die. First damage was the fall I walked into (frame 33587, -153).
+
+3. Where I was lost, bored or stuck
+   frame 1225 and 2950: the bot would not cross ground I had not looked at, and one walk took me back the way I came. I looked round and picked another target.
+   frame 10016: the bot stalled high on the stairs with a drop beside me. I looked round and used climb.
+   frame 16048-24292: the longest stuck, and the dullest part. I walked round the mountain to five or six places, tried climb, tried updraft and gale combinations, and never reached the first slab.
+   frame 26782-33308: on the surface I did not know how to get back down to the cave. Walking took me across the flat roof instead. It was long and empty.
+   frame 35150: the bot stalled at y 115 above the water. I ended it by jumping.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 44422: standing among the posts, 538 hp, watching the brackenmaw stalk the herd about 57 m off. I decided to stop, having played well past the minimum (12:20 of session time).
+   What I still wanted to do next: see whether the brackenmaw takes a lakestilt; reach the gate on the mountain's summit; visit the pale pink pillar; look at the four-legged 9 m creature up close. Nothing in the game stopped the first, third or fourth. The mountain stopped me on the second (I never found a way onto the first step).
+
+4. I wish I could ...
+   see where the mountain's climb begins (I was looking for the lowest slab from the ground, frames 16178-22544).
+   tell how high an updraft will carry me before I commit (frames 23064-24292).
+   see my own Fire pillar, Cataclysm and Bolt in the pictures; I only knew from the sound lines and damage numbers (frames 28336, 28402, 42138).
+   ask the walking bot to take me "back down into the cave" (I tried lid hole and "go down", frame 30370).
+   have a warning at an edge when holding forward by hand (frame 33518).
+
+5. It would be cool if ...
+   there was something waiting at the gate on the summit that you could see from the ground, more than its outline.
+   the updraft could be chained so an Elementalist could work up that 11 m face by timing it.
+   falling into deep water made a splash or some sound, after a 100 m dive (frame 36158).
+   the small orange dots over the water did something when you swim through them; I never found out what they were (frames 3-501).
+
+6. Would I go on? Why, or why not?
+   Yes, for a while. The climb from the water out to open sky (frames 5382-13863) and seeing the mountain made me want to go further, and the brackenmaw creeping at the herd is something I would stay to watch. What would put me off is another long hunt for a first step like the one at the mountain. Note that the go and climb bots did most of the walking and climbing, so much of the height I gained I did not earn by hand.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

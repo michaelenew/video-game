@@ -1,0 +1,81 @@
+REPORT
+
+1. What I did, in order
+   frame 3: Started underfall_deep as an Elementalist, floating in water in a huge cave. About 22 m ahead were a six-legged creature, a legless crawler and a small many-legged one, among a cloud of orange dots.
+   frame 25: Turned all the way round. Tall masses on every side and a roof overhead.
+   frame 405: Looked up. A hole in the roof with blue sky, falling water, and a column of loose stones hanging under it.
+   frame 435: Looked behind. A long cavern, lakestilts about 284 m off, small orange lights far away.
+   frame 685: Swam to within 0.9 m of the small crawler. It ignored me.
+   frame 1065: The bot swam me toward "course". I saw a stepped crag and a ledge stair on the walls.
+   frame 1506: Reached land. A "brackenmaw" was listed far off at about frame 1530.
+   frame 3903: Walked to the crag, next to a big dark wall.
+   frame 4029: Cast Bolt, then Fire pillar and Cataclysm (to frame 4097). I saw no effect in any picture.
+   frame 5252: Headed for the waterfall. The bot gave up, and again at frame 6387, so I swam by hand (frames 7007 to 8647) to a tower ringed with floating stones.
+   frame 12312: Told the bot to climb "course". In 60 s I was at height 134.
+   frame 14013: Climbed out through the roof at height 197, under open blue sky.
+   frame 14087: Saw a huge ledged tower, a patch of green pillars and mountains.
+   frame 15763: Saw a mountain with a small gate-like frame on top.
+   frame 17434: Tried to climb the mountain. "the steps end here", 0 steps (again at frames 18155 and 27267).
+   frame 17945 to 23047: Walked round the mountains looking for the bottom of the stair.
+   frame 24832: Hopped onto the green stumps and red blocks.
+   frame 27267: Saw the twisted mountain clearly, with the gate on its peak.
+   frame 27743: Saw a spiral of stone steps up its side, starting above my reach.
+   frame 31877: Walked west to the edge of a deep chasm with jagged green hills beyond.
+   frame 32015: Found that jump, then jump plus air ball ("updraft") lifts me about 7 m (y196.9 by frame 32027).
+   frame 33704 to 34114: Used updraft against the mountain's base. My best was y198.6, not enough, and I drifted past sideways.
+   frame 37282: Walked back toward the hole.
+   frame 38634: Walked off into the shaft.
+   frame 38724: Hard landing, -497, hp 503.
+   frame 39074: Fell again and ended up hanging by my hands.
+   frame 39344: Let go.
+   frame 39784: Landed in the water from about 130 m with no damage.
+   frame 41195: Went back to where the first creatures had been. They were not in view.
+   frame 46021: Tried to approach a lakestilt. It gave up as "stuck: lost sight".
+   frame 46165: Tried dodge, Fire pillar and Cataclysm once more, then stopped.
+
+2. The moments
+   Arrival:
+     Expected: a tutorial or an enemy straight away.
+     Happened: I was in water with three creatures that just stood or walked, and a very large cave around us.
+     Frame: 3.
+   First sight:
+     Expected: more cave.
+     Happened: looking up showed blue sky through a hole, with stones hanging in a column below it. After that I kept steering toward the stones, and they were my way up.
+     Frame: 405. The bigger one came at frame 14013, when the climb ended in open sky and I stopped to turn all the way round.
+   First fight:
+     Expected: the crawlers to attack.
+     Happened: there was no fight. Nothing attacked me and I never landed a blow on anything.
+     Frame: 685 is the closest I got.
+   First death: did not die. The nearest thing was the -497 landing at frame 38724.
+
+3. Where I was lost, bored or stuck
+   - frames 5252 and 6387: the bot would not get me to the waterfall, and once turned me the other way. Swimming by hand worked (frames 7007 to 8647).
+   - frames 15709 to 15733: I walked toward the tower and then could not see it. It was behind me (frame 15793).
+   - frames 17434 to 29547: stuck at the foot of the gate mountain. I tried the climb command several times, walked round it, and jumped at the wall (frame 29038). The steps I could see always started too high. This was the flattest stretch, mostly walking on a bare grey floor.
+   - frame 31247: the bot could not take me to the far green hills. There is a chasm.
+   - frames 41225 to 46021: a long walk after creatures that stayed far away.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 46165: standing on the shore in the cave, hp 503, having just cast Cataclysm. Which of these: something else. I had passed the 10 minutes and 100 commands, had tried my extra things, and decided to stop.
+   What I still wanted to do next, and what stopped me: reach the gate on the mountain (I could not get onto the first step), and see the brackenmaw up close (it was only ever listed hundreds of metres off; I did not go after it, which was my choice).
+
+4. I wish I could ...
+   - I wish I could see where a stair starts (trying to climb to the gate, frames 17434 to 28705).
+   - I wish I could tell how high a ledge is compared with my jump plus updraft (frame 33704).
+   - I wish I could see my spells (casting at frames 4029 to 4097 and 46165).
+   - I wish I could get the bot to use updraft when climbing (frame 28320).
+   - I wish I could mark something I saw, such as the tower or the gate, and find it again (frame 15733).
+   - I wish I could get across the chasm to the green hills (frame 31907).
+
+5. It would be cool if ...
+   - there were something at the gate on the peak worth the climb.
+   - there was something alive up on the surface. I saw no creatures there between frames 14013 and 38400.
+   - the updraft were hinted at near the gate mountain. I found it only by poking the air ball at frame 32015.
+   - the first creatures reacted when you swim right up to them (frame 685).
+
+6. Would I go on? Why, or why not?
+   Yes, for a while. The climb from the cave out into open sky (frames 8647 to 14013) and the gate on the twisted mountain (frame 27267) make me want to see what else is up there. I would be less keen on more long walks over the bare floor, or on a cave where nothing bothers me.
+
+7. Answers at pauses
+   The game asked no questions at any pause.
+

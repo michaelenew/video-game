@@ -345,5 +345,6 @@ pub fn describe(img: &crate::Image) -> Vec<String> {
         }
     ));
     lines.truncate(8);
+    lines.extend(crate::spells::describe(&img.bright, w));
     lines
 }

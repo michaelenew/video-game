@@ -55,6 +55,17 @@ pub const PEAK: [Course; 12] = [
     c(-37600, 61200, 22020, 23000, 1000, 150),
 ];
 
+/// **Two boulders that fill the notches where the two horns' feet cross.**
+/// Both feet are round, so east and west of where they overlap there was a
+/// notch about a right angle deep. An Elementalist who raised a stone there
+/// was pushed into the rock by it and out again by the rock, and could not
+/// move in any direction (a blind walk, 2026-12-23). Each boulder stands 2 m
+/// proud of the notch, so the two corners it leaves are about half as sharp.
+pub const NOTCH: [Course; 2] = [
+    c(-36170, 57910, TOP - 100, 20090, 1430, 1100),
+    c(-39330, 58120, TOP - 100, 20090, 1430, 1100),
+];
+
 /// How many courses make the tall horn.
 pub const TALL: usize = 8;
 
@@ -73,7 +84,7 @@ fn solid(k: &Course) -> Solid {
 /// The mountain.
 pub fn mountain() -> Part {
     Part {
-        solids: PEAK.iter().map(solid).collect(),
+        solids: PEAK.iter().chain(&NOTCH).map(solid).collect(),
         drifts: Vec::new(),
     }
 }
