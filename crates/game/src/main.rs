@@ -58,6 +58,7 @@ mod hill;
 mod horns;
 mod hub;
 mod hud;
+mod hunter;
 mod impact;
 mod ink;
 mod inspect;
@@ -572,7 +573,7 @@ fn main() {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
-                    (novice::place, novice::update_text),
+                    (novice::place, novice::update_text, novice::update_orders),
                     (tended::place, tended::update_text),
                     meal::place_marks,
                 ),
@@ -597,6 +598,11 @@ fn main() {
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        // The dying hunter on the Underfall's wake ledge.
+        .init_resource::<hunter::Hunter>()
+        .add_systems(Update, (hunter::spawn, hunter::pose).chain())
+        .add_systems(Update, hunter::shot.after(drive_camera))
+        .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
@@ -8714,7 +8720,8 @@ fn tick_sim(
                     camp_note,
                     ..
                 } = &mut *sim;
-                if let Some(c) = camp.as_ref() {
+                if let Some(c) = camp.as_mut() {
+                    c.hear(cur);
                     let hp = prev.players[0].health;
                     if let Some(n) = c.after(prev, cur, hp).into_iter().next_back() {
                         *camp_note = Some((novice::say(n), frame + 60 * 6));

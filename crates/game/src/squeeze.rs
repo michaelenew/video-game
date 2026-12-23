@@ -76,6 +76,7 @@ pub fn squeeze(
     device: Option<Res<RenderDevice>>,
     mut images: ResMut<Assets<Image>>,
     rigs: Res<Rigs>,
+    hunter: Res<crate::hunter::Hunter>,
     mut skins: ResMut<Assets<SkinMaterial>>,
     mut inks: ResMut<Assets<InkMaterial>>,
 ) {
@@ -118,7 +119,7 @@ pub fn squeeze(
             },
         );
     }
-    for look in rigs.looks.iter().flatten() {
+    for look in rigs.looks.iter().flatten().chain(&hunter.looks) {
         skins.get_mut(look);
     }
     for ink in rigs.inks.iter().flatten().flatten() {

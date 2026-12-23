@@ -23,6 +23,15 @@ struct Detail {
 }
 @group(2) @binding(103) var<uniform> detail: Detail;
 
+// A re-dyed cloth (`still::Dye`): off where `light.w` is nought.
+struct Dye {
+    light: vec4<f32>,
+    dark: vec4<f32>,
+    stain: vec4<f32>,
+    leather: vec4<f32>,
+}
+@group(2) @binding(104) var<uniform> dye: Dye;
+
 fn hash3(p: vec3<i32>, seed: u32) -> f32 {
     var h = (u32(p.x) * 73856093u) ^ (u32(p.y) * 19349663u) ^ (u32(p.z) * 83492791u) ^ (seed * 2654435761u);
     h = (h ^ (h >> 16u)) * 0x45d9f3bu;
@@ -83,6 +92,27 @@ const LUMA: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     pbr_input.material.base_color = alpha_discard(pbr_input.material, pbr_input.material.base_color);
+    if (dye.light.w > 0.5) {
+        // By how bright the cloth was, so its seams and wear survive.
+        // The vertex colour is which part of the figure this is, and is
+        // put back on after the dye.
+        var tex = pbr_input.material.base_color.rgb;
+        var part = vec3<f32>(1.0);
+        var stained = 0.0;
+#ifdef VERTEX_COLORS
+        part = in.color.rgb;
+        tex = tex / max(part, vec3<f32>(0.001));
+        stained = saturate(1.0 - in.color.a);
+#endif
+        let l = dot(tex, LUMA);
+        let t = saturate(l / dye.dark.w);
+        // Violet is her cloth and red-brown her leather.
+        let brown = smoothstep(1.2, 1.7, tex.r / max(tex.b, 1e-4));
+        let top = mix(dye.light.rgb, dye.leather.rgb, brown);
+        var c = mix(dye.dark.rgb, top, t) * part;
+        c = mix(c, dye.stain.rgb * (0.5 + t), stained);
+        pbr_input.material.base_color = vec4<f32>(c, 1.0);
+    }
 #ifdef VERTEX_UVS_A
 #ifdef VERTEX_UVS_B
     if (detail.on.x > 0.5) {
