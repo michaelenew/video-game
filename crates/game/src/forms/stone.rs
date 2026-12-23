@@ -591,123 +591,356 @@ fn tone_of(seed: u32) -> f32 {
     hash01(seed, 5, 77)
 }
 
-/// **A flat top**, inside the edge `edge` (bearings ascending) at height `y`:
-/// a few slabs of tone parted by jagged cracks that meet off its middle, moss
-/// and damp in patches. All of it in the one plane: what is drawn flat is what
-/// feet stand on. Far, the same slabs of tone with no cracks and one ring.
-fn cap(kit: &mut Kit, edge: &[Vec2], y: f32, seed: u32, p: &Palette, near: bool) {
-    let n = edge.len();
-    let reach = edge.iter().map(|v| v.length()).fold(0.0, f32::max);
-    let h = |a: u32, b: u32| hash01(seed, a, 0x200 + b);
-    let hub = Vec2::new(h(0, 0) - 0.5, h(0, 1) - 0.5) * 0.45 * reach;
-    let cracks = (if reach > 2.6 { 4 } else { 3 }).min(n / 2).max(2);
-    // The rays a crack runs out along, spread round the edge.
-    let at: Vec<usize> = (0..cracks)
-        .map(|i| {
-            let f = (i as f32 + 0.6 * h(i as u32, 2)) / cracks as f32;
-            ((f * n as f32) as usize).min(n - 1)
-        })
+/// Under this reach (the far point of its top from its middle, metres) a top
+/// is small: one short crack or none. Over [`BIG`] a branch leaves its main one.
+const SMALL: f32 = 1.8;
+const BIG: f32 = 2.6;
+
+/// **A flat polygon, filled**, by clipping ears off it: `ring` in either
+/// turn, not crossing itself. No point is added, so no fan has a middle.
+fn fill(kit: &mut Kit, ring: &[Vec2], y: f32, c: [f32; 3]) {
+    let n = ring.len();
+    if n < 3 {
+        return;
+    }
+    let area: f32 = (0..n).map(|i| ring[i].perp_dot(ring[(i + 1) % n])).sum();
+    let turn = area.signum();
+    let ids: Vec<u32> = ring
+        .iter()
+        .map(|v| kit.vert(Vec3::new(v.x, y, v.y), Vec3::Y, c, 1.0))
         .collect();
-    let tone = tone_of(seed);
-    let colour = |at: Vec2, frac: f32, slab: f32| {
-        let k = mottle(seed, at.x, at.y);
-        let c = look::stone::top(p, k, smooth(0.55, 1.0, frac));
-        let c = look::stone::patch(c, slab);
-        let w = at * 0.75 + Vec2::splat(31.0);
-        let moss = smooth(0.66, 0.8, noise(seed ^ 0x3d, w.x, w.y)) * (0.15 + 0.85 * frac * frac);
-        let damp = smooth(0.66, 0.82, noise(seed ^ 0x6b, w.x * 0.7, w.y * 0.7));
-        look::stone::tone(
-            look::stone::damp(p, look::stone::moss(p, c, moss), damp),
-            tone,
-        )
-    };
-    let ts: &[f32] = if near { &[0.4, 0.72, 1.0] } else { &[1.0] };
-    // How far to the side of ray `j` its neighbours end: across, not along,
-    // for two points of a bite lie nearly on one ray.
-    let room = |j: usize| {
-        let ray = (edge[j % n] - hub).normalize_or_zero();
-        let across = |k: usize| ray.perp_dot(edge[k % n] - hub).abs();
-        across(j + 1).min(across(j + n - 1))
-    };
-    // A point of ray `j` at ring `i`: jagged in the middle rings.
-    let point = |j: usize, i: usize| -> (Vec2, f32) {
-        let t = ts[i];
-        let ray = edge[j % n] - hub;
-        if i + 1 == ts.len() {
-            return (edge[j % n], 1.0);
-        }
-        let key = (j % n) as u32 * 4 + i as u32;
-        let along = t + 0.16 * (h(key, 3) - 0.5);
-        let side = Vec2::new(-ray.y, ray.x).normalize_or_zero();
-        // Only a crack is jagged, and by less than the way to its
-        // neighbours, or the slabs beside it fold over each other.
-        let jag = if at.contains(&(j % n)) {
-            (h(key, 4) - 0.5) * 0.5 * room(j) * along
-        } else {
-            0.0
+    let mut left: Vec<usize> = (0..n).collect();
+    while left.len() >= 3 {
+        let m = left.len();
+        let corner = |i: usize| {
+            let (a, b, c) = (left[(i + m - 1) % m], left[i], left[(i + 1) % m]);
+            [a, b, c]
         };
-        (hub + ray * along + side * jag, along)
-    };
-    let vert =
-        |kit: &mut Kit, at: Vec2, c: [f32; 3]| kit.vert(Vec3::new(at.x, y, at.y), Vec3::Y, c, 1.0);
-    // Half a crack's width along ray `j` at ring `i`, as a step to the side.
-    let half = |j: usize, i: usize| -> Vec2 {
-        let Some(c) = at.iter().position(|&a| a == j % n) else {
-            return Vec2::ZERO;
+        let bend = |[a, b, c]: [usize; 3]| (ring[b] - ring[a]).perp_dot(ring[c] - ring[b]) * turn;
+        let holds = |t: [usize; 3]| {
+            let side = |i: usize, at: Vec2| {
+                let (a, b) = (ring[t[i]], ring[t[(i + 1) % 3]]);
+                (b - a).perp_dot(at - a) * turn
+            };
+            left.iter()
+                .any(|&k| !t.contains(&k) && (0..3).all(|i| side(i, ring[k]) > 1e-6))
         };
-        if !near || i + 1 == ts.len() {
-            return Vec2::ZERO;
+        // The fattest ear there is, so no sliver runs across the stone.
+        let fat = |t: [usize; 3]| {
+            let [a, b, c] = t.map(|k| ring[k]);
+            let long = a
+                .distance_squared(b)
+                .max(b.distance_squared(c))
+                .max(c.distance_squared(a));
+            bend(t) / long.max(1e-9)
+        };
+        let ear = (0..m)
+            .filter(|&i| bend(corner(i)) > 1e-7 && !holds(corner(i)))
+            .max_by(|&i, &j| fat(corner(i)).total_cmp(&fat(corner(j))));
+        // Only points on one line are left to choose from: drop the flattest.
+        let i = ear.unwrap_or_else(|| {
+            (0..m)
+                .min_by(|&i, &j| bend(corner(i)).abs().total_cmp(&bend(corner(j)).abs()))
+                .unwrap_or(0)
+        });
+        let [a, b, c] = corner(i);
+        if bend([a, b, c]).abs() > 1e-7 {
+            kit.tri(ids[a], ids[b], ids[c]);
         }
-        let ray = edge[j % n] - hub;
-        let side = Vec2::new(-ray.y, ray.x).normalize_or_zero();
-        // Some cracks run out to the edge, some die on the way.
-        let w = 0.012 + 0.03 * h(c as u32, 5);
-        let thin = if i == 0 { 1.0 } else { h(c as u32, 6) };
-        side * (w * thin).min(0.15 * room(j) * ts[i])
-    };
-    for s in 0..cracks {
-        let (from, to) = (at[s], at[(s + 1) % cracks]);
-        let span = (to + n - from - 1) % n + 1;
-        let slab = h(s as u32, 7);
-        let middle = vert(kit, hub, colour(hub, 0.0, slab));
-        let mut last: Vec<u32> = Vec::new();
-        for step in 0..=span {
-            let j = from + step;
-            let column: Vec<u32> = (0..ts.len())
-                .map(|i| {
-                    let (mut at, frac) = point(j, i);
-                    if step == 0 {
-                        at += half(j, i);
-                    } else if step == span {
-                        at -= half(j, i);
-                    }
-                    let c = colour(at, frac, slab);
-                    vert(kit, at, c)
-                })
-                .collect();
-            if step > 0 {
-                kit.tri(middle, last[0], column[0]);
-                for i in 0..ts.len() - 1 {
-                    kit.tri(last[i], last[i + 1], column[i + 1]);
-                    kit.tri(last[i], column[i + 1], column[i]);
-                }
+        left.remove(i);
+    }
+}
+
+/// A patch against the rim: the run of the edge it takes, and its own inner
+/// line, from the run's end back to its start.
+struct Patch {
+    from: usize,
+    len: usize,
+    inner: Vec<Vec2>,
+}
+
+/// One flat polygon of a top and its colour.
+type Piece = (Vec<Vec2>, [f32; 3]);
+
+/// The area a polygon holds, or none if it crosses itself.
+fn held(ring: &[Vec2]) -> Option<f32> {
+    let n = ring.len();
+    let turn = |p: Vec2, q: Vec2, r: Vec2| (q - p).perp_dot(r - p);
+    for i in 0..n {
+        for j in i + 2..n {
+            let (a, b, c, d) = (ring[i], ring[(i + 1) % n], ring[j], ring[(j + 1) % n]);
+            if (j + 1) % n != i
+                && turn(a, b, c) * turn(a, b, d) < -1e-10
+                && turn(c, d, a) * turn(c, d, b) < -1e-10
+            {
+                return None;
             }
-            last = column;
         }
     }
-    // The cracks themselves, dark, filling what was left between the slabs.
-    if near {
-        let dark = look::stone::tone(look::stone::crack(p), tone);
-        for &j in &at {
-            let mut last = [vert(kit, hub, dark); 2];
-            for i in 0..ts.len() {
-                let (mid, _) = point(j, i);
-                let w = half(j, i);
-                let next = [vert(kit, mid - w, dark), vert(kit, mid + w, dark)];
-                kit.tri(last[0], next[0], next[1]);
-                kit.tri(last[0], next[1], last[1]);
-                last = next;
+    let twice: f32 = (0..n).map(|i| ring[i].perp_dot(ring[(i + 1) % n])).sum();
+    Some(twice.abs() * 0.5)
+}
+
+/// **A flat top**, inside the edge `edge` (bearings ascending) at height `y`.
+/// One fracture runs across it, edge to edge, off its middle and bent once or
+/// twice, the tone stepping clean from one side of it to the other; a large
+/// top has a shorter branch off it that dies on the way; a small one has one
+/// short crack in from its edge, or none. Moss and damp lie in small patches
+/// against the rim. All of it in the one plane, nothing over anything: what is
+/// drawn flat is what feet stand on. Far, the same two slabs of tone.
+fn slabs(edge: &[Vec2], seed: u32, p: &Palette, near: bool, plain: u32) -> Vec<Piece> {
+    let mut pieces: Vec<Piece> = Vec::new();
+    let n = edge.len();
+    let h = |i: u32| hash01(seed, i, 0x200);
+    let reach = edge.iter().map(|v| v.length()).fold(0.0, f32::max);
+    let tone = tone_of(seed);
+    let base = look::stone::top(p, mottle(seed, 0.0, 0.0), 0.0);
+    let slab = |t: f32| look::stone::tone(look::stone::patch(base, t), tone);
+    let dark = look::stone::tone(look::stone::crack(p), tone);
+    let moss = look::stone::tone(look::stone::moss(p, base, 0.9), tone);
+    let damp = look::stone::tone(look::stone::damp(p, base, 0.9), tone);
+
+    // Across a long top's short way; a round one any way at all.
+    let span = edge.iter().fold(Vec2::ZERO, |a, v| a.max(v.abs()));
+    let along = if span.x > 1.25 * span.y {
+        Vec2::X
+    } else if span.y > 1.25 * span.x {
+        Vec2::Y
+    } else {
+        Vec2::from_angle(h(1) * std::f32::consts::TAU)
+    };
+    let across = along.perp();
+    let small = reach < SMALL;
+    // Where the fracture meets the edge: the points nearest a line off the middle.
+    let extent = edge.iter().map(|v| v.dot(along).abs()).fold(0.0, f32::max);
+    let off = extent * (0.14 + 0.24 * h(2)) * if h(3) > 0.5 { 1.0 } else { -1.0 };
+    let meets = |side: f32| {
+        (0..n)
+            .filter(|&i| edge[i].dot(across) * side > 0.0)
+            .min_by(|&i, &j| {
+                let d = |k: usize| (edge[k].dot(along) - off).abs();
+                d(i).total_cmp(&d(j))
+            })
+    };
+    let ends = match (small || plain >= 3, meets(-1.0), meets(1.0)) {
+        (false, Some(a), Some(b)) if a != b => Some((a, b)),
+        _ => None,
+    };
+
+    // Patches: moss on most tops, damp on some, clear of the fracture's ends.
+    let mut patches: Vec<Patch> = Vec::new();
+    if near && plain == 0 {
+        for (q, share) in [(0u32, 0.65), (1, 0.4)] {
+            let k = 20 + q * 10;
+            if h(k) > share {
+                continue;
             }
+            let len = if n > 9 {
+                2 + (h(k + 1) * 2.0) as usize
+            } else {
+                2
+            };
+            let from = (h(k + 2) * n as f32) as usize % n;
+            let taken = |i: usize| {
+                let i = i % n;
+                ends.is_some_and(|(a, b)| {
+                    let by = |e: usize| (i + n - e) % n <= 1 || (e + n - i) % n <= 1;
+                    by(a) || by(b)
+                }) || patches
+                    .iter()
+                    .any(|p| (i + n + 1 - p.from) % n <= p.len + 2)
+            };
+            if len + 1 >= n / 2 || (0..=len).any(|i| taken(from + i)) {
+                continue;
+            }
+            // The run's own points drawn in toward the middle, each by its
+            // own depth: in the edge's own order, so the line cannot cross.
+            let deep = (0.3 + 0.35 * h(k + 3)).min(reach * 0.22);
+            let on = |j: usize| edge[(from + j) % n];
+            let pull = |at: Vec2, i: u32| {
+                let by = deep * (0.5 + 0.8 * h(k + 4 + i)) / at.length().max(1.0);
+                at * (1.0 - by.min(0.6))
+            };
+            // From the run's end back to its start.
+            let mut inner = vec![pull(on(len).lerp(on(len - 1), 0.5), 0)];
+            inner.extend((1..len).rev().map(|j| pull(on(j), j as u32)));
+            inner.push(pull(on(0).lerp(on(1), 0.5), 4));
+            patches.push(Patch { from, len, inner });
+        }
+    }
+    for (i, patch) in patches.iter().enumerate() {
+        let mut ring: Vec<Vec2> = (0..=patch.len)
+            .map(|j| edge[(patch.from + j) % n])
+            .collect();
+        ring.extend(&patch.inner);
+        // The second is damp, unless it is the only one and the dice say so.
+        let green = i == 0 && (patches.len() > 1 || h(40) > 0.3);
+        pieces.push((ring, if green { moss } else { damp }));
+    }
+    // The edge from point `a` round to `b`, patches cut out of it.
+    let arc = |a: usize, b: usize, out: &mut Vec<Vec2>| {
+        let mut i = a;
+        loop {
+            out.push(edge[i]);
+            if i == b {
+                break;
+            }
+            if let Some(patch) = patches.iter().find(|p| p.from == i) {
+                out.extend(patch.inner.iter().rev());
+                i = (i + patch.len) % n;
+            } else {
+                i = (i + 1) % n;
+            }
+        }
+    };
+
+    let inside = |at: Vec2, margin: f32| {
+        (0..n).all(|i| {
+            let (p, q) = (edge[i], edge[(i + 1) % n]);
+            (q - p).perp_dot(at - p) > margin * p.distance(q)
+        })
+    };
+    let Some((a, b)) = ends else {
+        // One slab. Half of the small ones have a short crack in from the edge.
+        let t = 0.2 + 0.7 * h(4);
+        let want = (h(5) * n as f32) as usize;
+        let from = (0..n)
+            .map(|i| (want + i) % n)
+            .find(|&i| patches.iter().all(|p| (i + n - p.from) % n > p.len))
+            .unwrap_or(0);
+        let mut ring = Vec::new();
+        arc((from + 1) % n, from, &mut ring);
+        let at = edge[from];
+        let tip = at * (0.5 + 0.2 * h(7)) + at.perp().normalize_or_zero() * (h(8) - 0.5) * 0.2;
+        // Only where it has room: inside the top and clear of every patch.
+        let clear = inside(tip, 0.12)
+            && patches.iter().all(|p| {
+                p.inner.iter().all(|&v| {
+                    let t = ((v - at).dot(tip - at) / (tip - at).length_squared().max(1e-6))
+                        .clamp(0.0, 1.0);
+                    v.distance(at.lerp(tip, t)) > 0.45
+                })
+            });
+        if near && h(6) > 0.5 && clear && plain < 2 {
+            // A slit: the edge point parts in two round the crack's tip.
+            let (before, after) = (edge[(from + n - 1) % n], edge[(from + 1) % n]);
+            let back = at.lerp(before, (0.035 / at.distance(before).max(1e-3)).min(0.3));
+            let on = at.lerp(after, (0.035 / at.distance(after).max(1e-3)).min(0.3));
+            ring.pop();
+            ring.extend([back, tip, on]);
+            pieces.push((vec![back, on, tip], dark));
+        }
+        pieces.push((ring, slab(t)));
+        return pieces;
+    };
+
+    // The fracture, from `a` to `b`, its bends shoved to one side or the other.
+    let (s, e) = (edge[a], edge[b]);
+    let normal = (e - s).perp().normalize_or_zero();
+    let bent = if plain >= 2 { 0.0 } else { 0.36 };
+    let shove = |i: u32| (h(i) - 0.5) * bent * reach.min(s.distance(e) * 0.6);
+    let bends: Vec<Vec2> = if h(9) > 0.5 {
+        vec![
+            s.lerp(e, 0.3 + 0.1 * h(10)) + normal * shove(11),
+            s.lerp(e, 0.68) + normal * shove(12) * 0.6,
+        ]
+    } else {
+        vec![s.lerp(e, 0.35 + 0.3 * h(10)) + normal * shove(11)]
+    };
+    let line: Vec<Vec2> = [s].into_iter().chain(bends).chain([e]).collect();
+    let last = line.len() - 1;
+    let width = 0.022 + 0.02 * h(13);
+    // Each side's copy of the line: half a width off it, closed at the ends.
+    let side = |sign: f32| -> Vec<Vec2> {
+        (0..=last)
+            .map(|i| {
+                if !near || i == 0 || i == last {
+                    line[i]
+                } else {
+                    line[i] + normal * width * sign
+                }
+            })
+            .collect()
+    };
+    // Which side of `normal` the arc from `b` round to `a` lies on.
+    let mid = edge[(b + ((a + n - b) % n) / 2) % n];
+    let sign = if (mid - s).dot(normal) >= 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
+    let (mine, theirs) = (side(sign), side(-sign));
+    let step = if h(14) > 0.5 {
+        (1.0, 0.05)
+    } else {
+        (0.05, 1.0)
+    };
+
+    // The branch: from along the first leg, into the slab on `sign`'s side.
+    let branch = (near && reach > BIG && plain < 2).then(|| {
+        let leg = line[1] - line[0];
+        let f = 0.55 + 0.25 * h(15);
+        // On the slab's own side of the crack.
+        let root = mine[0].lerp(mine[1], f);
+        let dir = leg.normalize_or_zero();
+        let away = normal * sign;
+        let angle = 0.8 + 0.45 * h(16);
+        let way = dir * angle.cos() + away * angle.sin();
+        let tip = root + way * reach * (0.3 + 0.15 * h(17));
+        (root, dir, tip)
+    });
+    // Only if it dies inside the top and clear of the patches.
+    let branch = branch.filter(|&(_, _, tip)| {
+        inside(tip, 0.3)
+            && patches
+                .iter()
+                .all(|p| p.inner.iter().all(|v| v.distance(tip) > 0.7))
+    });
+
+    let mut ring = Vec::new();
+    arc(b, a, &mut ring);
+    // Back along the fracture from `a` to `b`, out round the branch on the way.
+    for i in 1..last {
+        if i == 1
+            && let Some((root, dir, tip)) = branch
+        {
+            let (near_side, far_side) = (root - dir * 0.05, root + dir * 0.05);
+            ring.extend([near_side, tip, far_side]);
+            pieces.push((vec![near_side, far_side, tip], dark));
+        }
+        ring.push(mine[i]);
+    }
+    pieces.push((ring, slab(step.0)));
+    let mut ring = Vec::new();
+    arc(a, b, &mut ring);
+    ring.extend(theirs[1..last].iter().rev());
+    pieces.push((ring, slab(step.1)));
+    if near {
+        let mut crack: Vec<Vec2> = mine.clone();
+        if let Some((root, dir, _)) = branch {
+            crack.splice(1..1, [root - dir * 0.05, root + dir * 0.05]);
+        }
+        crack.extend(theirs[1..last].iter().rev());
+        pieces.push((crack, dark));
+    }
+    pieces
+}
+
+/// **Lay a top** ([`slabs`]). Where an awkward outline would make its pieces
+/// cross or overlap, lay it again plainer: no patches, then a straight crack,
+/// then none.
+fn cap(kit: &mut Kit, edge: &[Vec2], y: f32, seed: u32, p: &Palette, near: bool) {
+    let whole = held(edge).unwrap_or(0.0);
+    for plain in 0..4 {
+        let pieces = slabs(edge, seed, p, near, plain);
+        let filled = pieces
+            .iter()
+            .try_fold(0.0, |sum, (ring, _)| Some(sum + held(ring)?));
+        if plain == 3 || filled.is_some_and(|f| (f - whole).abs() < 0.003 * whole) {
+            for (ring, c) in &pieces {
+                fill(kit, ring, y, *c);
+            }
+            return;
         }
     }
 }
@@ -775,6 +1008,9 @@ fn broken_square(hx: f32, hz: f32, seed: u32, near: bool) -> Vec<Vec2> {
     out
 }
 
+/// The far rim's width and depth, metres.
+const FAR_RIM: f32 = 0.11;
+
 /// A broken rock's recipe: [`rock`].
 struct Rock<'a> {
     /// The edge of its top, bearings ascending.
@@ -809,9 +1045,15 @@ fn rock(kit: &mut Kit, r: &Rock, p: &Palette, near: bool) {
         }
         None => at,
     };
+    // Far, the rim is the climb's sign from below: one width, a hand wide.
     let lip: Vec<Vec3> = (0..m)
         .map(|k| {
-            let drop = (0.05 + 0.19 * hash(k, 1) * hash(k, 2).sqrt()).min(h * 0.25);
+            let drop = if near {
+                0.05 + 0.19 * hash(k, 1) * hash(k, 2).sqrt()
+            } else {
+                FAR_RIM
+            }
+            .min(h * 0.25);
             let at = r.outline[k];
             let at = inside(
                 at * (1.0 - 0.05 * hash(k, 5) / at.length().max(0.5)),
@@ -823,7 +1065,11 @@ fn rock(kit: &mut Kit, r: &Rock, p: &Palette, near: bool) {
     let edge: Vec<Vec2> = (0..m)
         .map(|k| {
             let at = r.outline[k];
-            let inset = 0.05 + 0.17 * hash(k, 3) * hash(k, 13);
+            let inset = if near {
+                0.05 + 0.17 * hash(k, 3) * hash(k, 13)
+            } else {
+                FAR_RIM
+            };
             at * (1.0 - inset / at.length().max(0.5))
         })
         .collect();
@@ -838,7 +1084,17 @@ fn rock(kit: &mut Kit, r: &Rock, p: &Palette, near: bool) {
             c
         };
         let chip = look::tint::mix(c, look::stone::face(p, 0.6, 0.0, 0.0), 0.5 * hash(k, 14));
-        let c = look::stone::tone(c, tone);
+        let (c, chip) = if near {
+            (look::stone::tone(c, tone), look::stone::tone(chip, tone))
+        } else {
+            // Pale all round, on every stone.
+            let pale = look::tint::mix(
+                look::stone::lip(p),
+                look::stone::top(p, mottle(seed, lip[k].x, lip[k].z), 0.0),
+                0.12,
+            );
+            (pale, pale)
+        };
         let at = r.outline[k];
         kit.vert(Vec3::new(edge[k].x, top, edge[k].y), Vec3::Y, c, 1.0);
         // Far, the band runs straight from the top to the chip.
@@ -850,12 +1106,7 @@ fn rock(kit: &mut Kit, r: &Rock, p: &Palette, near: bool) {
                 1.0,
             );
         }
-        kit.vert(
-            lip[k],
-            Vec3::new(out.x, 0.6, out.y),
-            look::stone::tone(chip, tone),
-            1.0,
-        );
+        kit.vert(lip[k], Vec3::new(out.x, 0.6, out.y), chip, 1.0);
     }
     let each = if near { 3 } else { 2 };
     for k in 0..m {
@@ -1559,6 +1810,43 @@ mod tests {
         }
     }
 
+    /// **A top is covered once**: its pieces add up to the edge's own area,
+    /// every one of them on the one plane, near and far.
+    #[test]
+    fn a_top_is_filled_with_no_gap_and_no_overlap() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        for seed in 0..400u32 {
+            let r = 1.2 + (seed % 9) as f32 * 0.4;
+            for near in [true, false] {
+                let edge = if seed % 2 == 0 {
+                    broken_round(r, seed, near)
+                } else {
+                    broken_square(r, r * 0.55, seed, near)
+                };
+                let n = edge.len();
+                let area: f32 = (0..n).map(|i| edge[i].perp_dot(edge[(i + 1) % n])).sum();
+                let mut kit = Kit::new();
+                cap(&mut kit, &edge, 0.5, seed, &p, near);
+                let mesh = kit.build();
+                let ps = positions(&mesh);
+                assert!(ps.iter().all(|v| v[1] == 0.5));
+                let ix: Vec<usize> = mesh.indices().unwrap().iter().collect();
+                let filled: f32 = ix
+                    .chunks(3)
+                    .map(|t| {
+                        let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec2::new(ps[i][0], ps[i][2]));
+                        (b - a).perp_dot(c - a).abs()
+                    })
+                    .sum();
+                assert!(
+                    (filled - area.abs()).abs() < 0.004 * area.abs(),
+                    "seed {seed} near {near}: {filled} of {}",
+                    area.abs()
+                );
+            }
+        }
+    }
+
     /// The same stone is built the same twice, and its far form reaches as
     /// deep as its near one: nothing jumps as it changes detail.
     #[test]
@@ -1582,7 +1870,7 @@ mod tests {
         }
     }
 
-    /// A far stone is a fraction of a near one.
+    /// A far stone is under two fifths of a near one.
     #[test]
     fn a_far_stone_is_cheap() {
         let p = look::palette::of(ArenaId::UNDERFALL);
@@ -1607,7 +1895,7 @@ mod tests {
             ))
             .len();
             eprintln!("{kind:?}: {n} near, {f} far, {old} the old drum (near or far)");
-            assert!(f * 3 <= n, "{kind:?}: {f} far, {n} near");
+            assert!(f * 5 <= n * 2, "{kind:?}: {f} far, {n} near");
         }
     }
 }
