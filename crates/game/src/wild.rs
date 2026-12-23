@@ -29,8 +29,8 @@
 //! so its body is not drawn, and a second fixed pool of `MAX_MITES` boxes
 //! (every swarm of the Underfall at once, 430) is placed where
 //! `view::wild::mites` says -- each the biggest part of the creature's own
-//! body, at the swarm's heading. A blow is still tested against the one body at
-//! the swarm's middle; a swarm that dies is drawn as that body.
+//! body, at the swarm's heading. A blow is tested against the ground they are
+//! spread on, with one health for them all; a swarm that dies is drawn as that body.
 
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};

@@ -3,6 +3,8 @@
 //! Round 1 was cut whole, so there are none: this is the one place a cue is
 //! listed when a round has them again.
 
+use std::sync::OnceLock;
+
 use crate::fixed::Fx;
 use crate::math::V3;
 
@@ -43,9 +45,19 @@ const WRECK: [Cue; 1] = [cue(
 /// the plain's foot of the way down (`cart_trail::PIECES[0]`, (-17, 82) m), on the ground.
 const TRAIL: Cue = cue("the cart's trail", -17, 1, 82, 8);
 
-/// Every cue now in the Underfall: the wreck's and the cart's trail's.
+/// Every cue now in the Underfall: the wreck's, the cart's trail's, and the
+/// open ground's on the lid (`crate::shelf::open`).
 pub fn cues() -> &'static [Cue] {
-    &CUES
+    static ALL: OnceLock<Vec<Cue>> = OnceLock::new();
+    crate::lazy::table(&ALL, || {
+        let mut out = CUES.to_vec();
+        out.extend(
+            crate::shelf::open::spots()
+                .into_iter()
+                .map(|(name, (x, z), reach)| cue(name, x, super::layout::SHELF_TOP + 1, z, reach)),
+        );
+        out
+    })
 }
 
 const CUES: [Cue; 2] = [WRECK[0], TRAIL];

@@ -1,0 +1,71 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf champion` on a flat green roof by the edge of a huge dark pit. There were rock towers ahead and nothing hostile in view.
+   frame 18: A small many-legged crawler came into view about 50 m off (during a look round).
+   frame 402-432: Looked back and down into the pit, and saw floating stones and turquoise water far below.
+   frame 1076-1134: Walked toward the tall "mountain". The crawler wound up a rush behind me, my dodge was late, and I took 52.
+   frame 1236-1513: Fought it, dodging its inflate and tail spear, and killed it. It was my first kill.
+   frame 2200-3903: Crossed the roof, saw stone arches in the distance with a big red thing in them, then saw that the mountain has a spiral stair up to a stone frame at the top.
+   frame 4674-6055: Climbed the stair to y 213.5. The next step up was 8.2 m, and I can reach 6.2.
+   frame 6770-6830: Tried running jumps off the ledge, fell, and took 362 (hp 586).
+   frame 7441: Looked from farther away and saw floating stones carrying on up past the gap.
+   frame 9678-10364: Climbed again and stopped at the same place.
+   frame 10723, 10864: The walking helper dropped me down on the way off the mountain (-11, -47).
+   frame 12061-12900: Watched and then fought a 5 m crawler near the arches, dodged its bellyflops and rush, and killed it without being hit.
+   frame 13309-14269: Found bushes and reeds and killed a four-legged creature (-20 to me).
+   frame 14299-14956: Followed a cloud of orange dots to a ring of stones. It was a swarm, which hit me for 32 before I killed it.
+   frame 15128-15188: Found red sticks and white stumps inside the stone ring. I could not tell what they were.
+   frame 15218-15909: Looked up the tall tower with ledges sticking out of it and walked round its base, but found no way up from where I tried.
+   frame 16785-17933: Went to the pit edge and looked down on stepping stones leading all the way to the water.
+   frame 17586-17856: Saw a 6 m two-legged red creature about 70 m off, watched it, and left it alone.
+   frame 18575-22689: Went down the stones (with the walking helper, swimming allowed) from y 190 to y 2.4, with no damage.
+   frame 22773-32215: Under the roof I found a cavern with a lake, forest, waterfalls and a herd of lakestilts, and swam to them.
+   frame 33115-35165: Watched them graze, then crept up crouched.
+   frame 35399-35593: The herd bolted at about 14 m. I swung the spear and hammer at empty water.
+   frame 35657: Looked up at the underside of the roof, with a waterfall and the stones I had come down.
+   frame 36065-36355: Ran and jumped into the herd, was kicked for 80 (hp 396), dodged away, and stopped in the forest.
+
+2. The moments
+   Arrival:
+     Expected: to start somewhere and be told what to do.
+     Happened: no task was given. I had a pit behind me and big shapes ahead, and I picked the tallest one to walk to. Frame 0.
+   First sight:
+     Expected: a creature to be obvious.
+     Happened: the crawler was a tiny red mark on the skyline that looked like a post. At frame 1076 it was suddenly right behind me and I took it for a red table until it moved. Frames 18 and 1076.
+   First fight:
+     Expected: to get hit a lot.
+     Happened: one early hit, then dodge-on-windup worked, and the reflex `do attack` command did most of the swinging. The last blow landed with it at 7 hp while it was inflating. Frames 1106-1513.
+   First death: did not die. The closest thing to a scare was the fall at frame 6775, which took 362 of my 948. After it I stopped jumping off ledges blind.
+
+3. Where I was lost, bored or stuck
+   frame 6055 and 10364: Stuck on the mountain stair with 8.2 m to the next step. I tried running jumps at several angles, walking the ledge, looking up, climbing a second time, and studying it from far off. I never got to the frame at the top, and I don't know whether I am meant to from this side.
+   frame 15218-15909: The tower's ledges start well above head height, and I found no first step.
+   frame 17856: The creature watch printed "walking" and "standing" alternating every one to four frames for dozens of lines, which buried anything useful.
+   frame 30661 and 30715: The walking helper said "cannot" while I stood on a stone in open water, though I could simply walk in and swim (frame 31315).
+   frame 18635-33115: The long crossing was mostly waiting for the helper or holding forward. The view made up for the first part, but the later swim dragged.
+   frame 33745 and 36317: The lakestilts looked like flat coloured posts to me. When I ran among them one filled the whole screen orange, and I could not see what was happening.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36355: In the forest at the edge of the lake beside the lakestilt herd, hp 396. It was something else: I had passed the 36000 frames and ten minutes I was asked to play, and I decided to stop.
+   What I still wanted to do next: find the brackenmaw (the game reported one about 440 m off during the swim, around frame 28000, but I never saw it on screen), climb back up the stones, look at the arches up close, and get past the mountain gap. Nothing in the game prevented the first three.
+
+4. I wish I could ...
+   - grab or wall-climb a little higher than 6.2 m (on the mountain stair, frame 6055)
+   - see where a route starts before walking all the way to it (the tower, frame 15523)
+   - ask what a thing is (the sticks and stumps in the stone ring, frame 15158; the frame on the summit, frame 3903)
+   - be warned that a jump would be a long fall (frame 6770)
+   - tell from the helper how much a drop will hurt before it takes it (frames 10723 and 10864)
+   - get a clear look at a lakestilt up close instead of a wall of orange (frame 36317)
+
+5. It would be cool if ...
+   - the summit frame on the mountain did something when you reached it
+   - the orange swarm led somewhere instead of just hovering over its ring
+   - the lakestilts got used to you if you stayed still or low long enough
+   - there were something to find on the tower ledges that you could glimpse from below
+
+6. Would I go on? Yes. The best thing was going over the pit edge and finding a whole second world under the roof I had been walking on (frames 17933 to 22689). I stayed on the stones and then swam toward the herd because of it. I still have the summit, the tower and the brackenmaw to chase. What would put me off is more long travel where I only send "go" and wait, and hitting climbs that look like stairs but stop.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

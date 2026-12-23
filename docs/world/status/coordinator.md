@@ -2084,3 +2084,32 @@ Underfall round 13 goes now.
   GRABBABLE — "a ledge can be grabbed because it's a ledge", no room-for-
   a-body condition — and a climb-out of water with a clock (Engine); the
   roof's crystals and roots by a geology (Underfall, next window).
+
+## 2026-12-23 22:00 UTC — Creature's swarm and wear merged
+
+- Merged whole: `claude/world-creatures` 8a5519c9. My gate on the line
+  with it (6b551187): PASS 874 s, 3337 passed, TIMING OK. A rushing bred
+  creature is drawn and struck where it is (the teleporting swarm); a
+  swarm is struck where its members are; the Brackenmaw staggers once at
+  75, 50 and 35% and shows it.
+- The owner on the climb: one minute for a clean run, not three; the top
+  must be readable and every class's; stone and light, not spray. Plan:
+  docs/world/climb22 on Underfall's branch (not yet on the line).
+
+## 2026-12-23 22:10 UTC — Shelf's open plain (round 4) merged
+
+- Merged whole (fast-forward): `claude/world-shelf` 8f9ec11a (code
+  3957eb77). First offer e0ad5432 conflicted with Creature's 8a5519c9 in
+  breed/world.rs and view/wild.rs; sent back, merged by Shelf with both
+  behaviours kept. Sits on 00d3501b; gate PASS 557 s, 3344 passed, TIMING
+  OK; status file only since. Nine animals on the plain that walkers went
+  to; the crossing to the sinkhole is still called empty (5 of 5).
+- Not tested: a swarm rushing on the roof; no blind walk since the merge.
+
+## 2026-12-23 22:30 UTC — Systems' health bars merged
+
+- Merged whole (fast-forward): `claude/world-systems` 05beb4af (code
+  a7149df8). Sits on 1f675880; gate PASS 588 s, 3354 passed; docs since.
+  A bar over every creature that can be hurt, moving with it; the fixed
+  bar and "the ... stands" gone. Faults: a struck herd is a pile of bars;
+  in a crowd an unhurt animal under another's bar shows none.

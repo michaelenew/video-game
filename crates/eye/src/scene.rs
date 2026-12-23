@@ -396,6 +396,14 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, feet: V)
         if s.material == Material::Water && f(s.max.y) - f(s.min.y) > 8.0 {
             albedo = [0.82, 0.92, 0.98];
         }
+        // Water standing on the Underfall's lid: the lake's teal is the
+        // turf's own, and a pool of it could not be told from the ground.
+        if s.material == Material::Water
+            && sim::underfall::is(ground.arena.id)
+            && f(s.min.y) > 150.0
+        {
+            albedo = [0.20, 0.42, 0.85];
+        }
         let jit = 0.93 + 0.14 * jitter((c[0] * 3.0) as i32, (c[2] * 3.0) as i32);
         for k in albedo.iter_mut() {
             *k *= jit;
