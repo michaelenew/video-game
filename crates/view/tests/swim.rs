@@ -181,3 +181,126 @@ fn a_swimmer_who_attacks_keeps_the_swims_legs_and_leans_and_hits_where_it_would(
     println!("furthest a hand is drawn from its place on land: {worst:?}");
     assert!(worst.0 < 0.6, "{worst:?}");
 }
+
+fn in_state(class: Class, action: sim::state::Action, swum: bool) -> PoseInput {
+    let mut input = swimming(30, 0.0);
+    input.class = class;
+    input.swimming = swum;
+    input.grounded = !swum;
+    input.action = action;
+    input
+}
+
+#[test]
+fn struck_staggered_and_held_keep_the_treads_legs_and_their_own_arms() {
+    use sim::state::Action;
+    use view::skeleton::Joint;
+    for class in sim::class::ALL_CLASSES {
+        let tread = pose_for(in_state(class, Action::Free, true));
+        for action in [
+            Action::HitStun { left: 6 },
+            Action::Stagger { left: 6 },
+            Action::Held { left: 6 },
+        ] {
+            let wet = pose_for(in_state(class, action, true));
+            for j in [Joint::Root, Joint::ThighL, Joint::ShinR] {
+                assert_eq!(wet.angles(j), tread.angles(j), "{class:?} {action:?} {j:?}");
+            }
+            assert_ne!(wet.angles(Joint::ArmR), tread.angles(Joint::ArmR));
+        }
+    }
+}
+
+/// On land these states are the clips they always were.
+#[test]
+fn on_dry_land_the_states_a_swimmer_changes_are_their_clips() {
+    use sim::state::Action;
+    use view::clips::Clip;
+    let at = |clip: Clip, left: u16| {
+        let last = clip.length() - 1;
+        clip.at((last - left.min(last)) as u32)
+    };
+    for class in sim::class::ALL_CLASSES {
+        let dry = |a| pose_for(in_state(class, a, false));
+        let stagger = dry(Action::Stagger { left: 6 });
+        let want = view::pose::secondary(at(Clip::Stagger, 6));
+        assert_eq!(stagger, want, "{class:?}");
+        let held = dry(Action::Held { left: 6 });
+        assert_eq!(
+            held,
+            view::pose::secondary(Clip::Grabbed.at(30)),
+            "{class:?}"
+        );
+        let hit = dry(Action::HitStun { left: 6 });
+        assert_eq!(
+            hit,
+            view::pose::secondary(at(Clip::HitLight, 6)),
+            "{class:?}"
+        );
+    }
+}
+
+#[test]
+fn a_dodge_in_the_water_lies_flat_and_turns_to_its_travel() {
+    use sim::state::Action;
+    use view::skeleton::Joint;
+    for class in sim::class::ALL_CLASSES {
+        let skin = skin(in_state(class, Action::Dodge { left: 8 }, true));
+        let (hip, head) = (
+            skin.origin[Joint::Root.index()],
+            skin.origin[Joint::Head.index()],
+        );
+        let (up, ahead) = (head[1] - hip[1], head[2] - hip[2]);
+        assert!(ahead > up, "{class:?}: {up} up, {ahead} ahead");
+        let hand = skin.origin[Joint::HandR.index()];
+        assert!(hand[2] > head[2], "{class:?}: the arms lead");
+    }
+    let dodge = Action::Dodge { left: 8 };
+    let yaw = |travel| view::interp::dive_yaw(dodge, travel);
+    assert_eq!(yaw([0.0, 5.0]), 0.0);
+    // `travel`'s strafe is positive to the body's left, which is +X.
+    assert!((yaw([5.0, 0.0]) - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
+    assert_eq!(view::interp::dive_yaw(Action::Free, [5.0, 0.0]), 0.0);
+}
+
+/// No state steps in one frame on the way into or out of the water.
+#[test]
+fn nothing_pops_into_an_attack_out_of_it_or_when_a_blow_lifts_the_body() {
+    use sim::state::Action;
+    use view::play::Crossfade;
+    for class in sim::class::ALL_CLASSES {
+        for (from, to) in [
+            (
+                (Action::Free, true),
+                (Action::Startup { kind: 1, left: 8 }, true),
+            ),
+            (
+                (Action::Recovery { kind: 1, left: 1 }, true),
+                (Action::Free, true),
+            ),
+            (
+                (Action::HitStun { left: 20 }, true),
+                (Action::HitStun { left: 19 }, false),
+            ),
+            (
+                (Action::HitStun { left: 20 }, false),
+                (Action::HitStun { left: 19 }, true),
+            ),
+        ] {
+            let mut fade = Crossfade::default();
+            let mut was = in_state(class, from.0, from.1);
+            let mut is = in_state(class, to.0, to.1);
+            // In the air, a struck body is not on the floor either.
+            was.grounded = false;
+            is.grounded = false;
+            let before = fade.pose(was, 1.0 / 60.0);
+            let first = fade.pose(is, 1.0 / 60.0);
+            let whole = before.separation(&pose_for(is));
+            let step = before.separation(&first);
+            assert!(
+                step <= whole * 0.25 + 0.5,
+                "{class:?} {from:?} to {to:?}: {step} of {whole}"
+            );
+        }
+    }
+}

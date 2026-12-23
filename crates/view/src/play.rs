@@ -199,6 +199,8 @@ pub fn pose_and_shape(input: PoseInput) -> (Pose, Shape) {
 /// fading it against itself would only soften it. What has to be caught is a
 /// *discontinuity* -- walking into an attack, an attack into a hit.
 fn shape_of(input: PoseInput) -> Shape {
+    /// Added to an action's shape in the water.
+    const SWUM: Shape = 1000;
     if input.health <= 0 {
         return 1;
     }
@@ -207,6 +209,16 @@ fn shape_of(input: PoseInput) -> Shape {
             action: Action::Free,
             ..input
         });
+    }
+    // The same action in the water and out of it are two pictures, so a blow
+    // that lifts a swimmer clear fades, and so does the fall back in. A free
+    // swimmer has its own numbers below.
+    if input.swimming && !matches!(input.action, Action::Free) {
+        let dry = shape_of(PoseInput {
+            swimming: false,
+            ..input
+        });
+        return dry + SWUM;
     }
     match input.action {
         // Four phases of one move, not three plus a prelude: a channel is the
@@ -568,7 +580,9 @@ fn chosen(input: PoseInput) -> Pose {
         Action::Guard { held } => guard(input, held),
         Action::BlockStun { left } => from_the_end(Clip::BlockStun, left),
         Action::HitStun { left } => {
-            if !input.grounded {
+            if input.swimming {
+                swim_hit(input, left)
+            } else if !input.grounded {
                 Clip::Launched.at(input.air_frames as u32)
             } else if input.stun_total > Clip::HitLight.length() {
                 from_the_end(Clip::HitHeavy, left)
@@ -576,10 +590,10 @@ fn chosen(input: PoseInput) -> Pose {
                 from_the_end(Clip::HitLight, left)
             }
         }
-        Action::Stagger { left } => from_the_end(Clip::Stagger, left),
+        Action::Stagger { left } => over_the_tread(input, from_the_end(Clip::Stagger, left)),
         // Held loops for as long as somebody is holding you, so it wants a
         // clock that keeps going rather than one that ends.
-        Action::Held { .. } => Clip::Grabbed.at(input.sim_frame),
+        Action::Held { .. } => over_the_tread(input, Clip::Grabbed.at(input.sim_frame)),
         Action::Dodge { left } => dodge(input, left),
         Action::Free => free(input),
     }
@@ -849,6 +863,9 @@ fn from_the_end(clip: Clip, left: u16) -> Pose {
 }
 
 fn dodge(input: PoseInput, left: u16) -> Pose {
+    if input.swimming {
+        return swim_dodge(input, left);
+    }
     if !input.grounded {
         let len = Clip::AirDodge.length();
         return Clip::AirDodge.at(len.saturating_sub(left) as u32);
@@ -1008,10 +1025,7 @@ fn under_way(input: &PoseInput) -> f32 {
 /// forward and aside, and never sink under where treading holds them.
 fn swim_attack(input: PoseInput, clip: Pose) -> Pose {
     let base = swim(input);
-    let tread = swim(PoseInput {
-        eased_speed: 0.0,
-        ..input
-    });
+    let tread = treading(input);
     let moving = under_way(&input);
     let mut out = clip.take_group(&base, Group::Legs);
     let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
@@ -1030,6 +1044,73 @@ fn swim_attack(input: PoseInput, clip: Pose) -> Pose {
         out.set_degrees(arm, 0, out.degrees(arm, 0) + back);
     }
     out.clamped(crate::pose::reference())
+}
+
+/// The upper body: what a swimmer keeps of a clip drawn standing.
+const UPPER: [Group; 4] = [Group::Spine, Group::Chest, Group::Head, Group::Arms];
+
+/// A swimmer's tread, whatever its speed.
+fn treading(input: PoseInput) -> Pose {
+    swim(PoseInput {
+        eased_speed: 0.0,
+        ..input
+    })
+}
+
+/// Staggered or held in the water: the tread's hips and legs under the state's
+/// own upper body. On land, the clip.
+fn over_the_tread(input: PoseInput, clip: Pose) -> Pose {
+    if !input.swimming {
+        return clip;
+    }
+    UPPER
+        .into_iter()
+        .fold(treading(input), |out, group| out.take_group(&clip, group))
+}
+
+/// Struck in the water: the tread, with what the light hit does to the torso
+/// and arms laid on it. A blow that lifts the body clear turns `swimming` off,
+/// and it is launched as anybody is.
+fn swim_hit(input: PoseInput, left: u16) -> Pose {
+    let tread = treading(input);
+    let struck = tread.layered(
+        &from_the_end(Clip::HitLight, left).difference(&Pose::rest()),
+        1.0,
+    );
+    UPPER
+        .into_iter()
+        .fold(tread, |out, group| out.take_group(&struck, group))
+        .clamped(crate::pose::reference())
+}
+
+/// Frames to one beat of a dodging swimmer's kick.
+const KICK_FRAMES: u16 = 10;
+
+/// **A dodge in the water**: a burst along the surface, the body flat and
+/// streamlined, arms out ahead, kicking hard. Turned to the way it goes by the
+/// whole-body yaw (`interp`), so this is only ever drawn head first.
+fn swim_dodge(input: PoseInput, left: u16) -> Pose {
+    let float = sim::tuning::water_float().to_f32_for_render();
+    let hip = crate::pose::reference().bone(Joint::Root).offset[1];
+    let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
+    let kick = ((left % KICK_FRAMES) as f32 / KICK_FRAMES as f32 * std::f32::consts::TAU).sin();
+    // The hips and the spine share the lie: neither bends far enough alone.
+    Pose::rest()
+        .hips(0.0, (float - 0.05) / scale - hip, 0.0)
+        .root(50.0, 0.0, 0.0)
+        .spine(24.0, 0.0, 0.0)
+        .chest(8.0, 0.0, 0.0)
+        .neck(-25.0, 0.0, 0.0)
+        .head(-35.0, 0.0, 0.0)
+        .shoulder_l(168.0, 6.0, 0.0)
+        .shoulder_r(168.0, 6.0, 0.0)
+        .elbows(6.0)
+        .hip_l(-28.0 + 22.0 * kick, 2.0, 0.0)
+        .hip_r(-28.0 - 22.0 * kick, 2.0, 0.0)
+        .knee_l(8.0 + 24.0 * (1.0 - kick))
+        .knee_r(8.0 + 24.0 * (1.0 + kick))
+        .ankles(40.0, 0.0, 0.0)
+        .clamped(crate::pose::reference())
 }
 
 /// How fast along the wall a hanging body has to be going before its hands
