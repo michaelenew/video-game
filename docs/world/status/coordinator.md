@@ -1862,3 +1862,21 @@ Underfall round 13 goes now.
 - Known: a shot spent under water unseen at 22 m; dodge splash like cut
   paper; cost of several splashes unmeasured; sounds never heard.
 - All leads hold, everything pushed. Wake at 14:10Z (next window).
+
+## 2026-12-23 15:10 UTC — Engine's nine blind walks and five mends merged
+
+- Merged whole (fast-forward): `claude/world-engine` 6faeb4b5. Sits on the
+  line (d8941fce); gate PASS at 8b9e6422 (557 s, 3279 passed, budgets ok);
+  two documents since.
+- Nine blind walks (playtests/2026-12-23_creatures), seven before the
+  mends: first creature reacts, late; Brackenmaw on land with spear and
+  jerkin "a good fight" (won at 328 hp); Blood mage in the lake took 6,300
+  off it in under a minute at full health; Elementalist's bolts felt
+  useless (14 a bolt). "Too hard bare-handed" NOT answered.
+- Mends: Brackenmaw turned by a blow after giving up a chase; pounce
+  warning by the fighter's water; camera held off sculpted rock; the lid
+  not a roof over a ledge hold; `look at` then punch.
+- NOT DONE: Brackenmaw's win rates not re-run after the mend.
+- To pass on: Shelf (no first step found, commonest complaint), Look
+  (orange specks, player hard to see in water), Rig (`get away`, `do
+  attack`), Systems (Dual mage's drain and wings not understood).
