@@ -1187,8 +1187,11 @@ fn swim_stagger(input: PoseInput, clip: Pose) -> Pose {
     arm(Joint::ArmL, Joint::ForearmL, 0.5 + 0.5 * reel);
     arm(Joint::ArmR, Joint::ForearmR, 0.5 - 0.5 * reel);
     let mut leg = |thigh: Joint, shin: Joint, k: f32| {
-        out.set_degrees(thigh, 0, 14.0 + 32.0 * k);
-        out.set_degrees(shin, 0, out.degrees(shin, 0) + 30.0 * (1.0 - k) - 20.0);
+        // Knees apart and the swing kept short of a stride: from the side a
+        // wider one read as running.
+        out.set_degrees(thigh, 0, 18.0 + 22.0 * k);
+        out.set_degrees(thigh, 1, 16.0);
+        out.set_degrees(shin, 0, 58.0 - 26.0 * k);
     };
     leg(Joint::ThighL, Joint::ShinL, kick);
     leg(Joint::ThighR, Joint::ShinR, -kick);
