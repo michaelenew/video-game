@@ -386,6 +386,25 @@ fn a_dodge_backward_shoves_off_facing_where_it_faced() {
     }
 }
 
+/// Drifting backward, after the dodge or with the key held, is a tread and not
+/// a crawl: a crawl would tip the body from leaning back to lying forward.
+#[test]
+fn a_swimmer_carried_backward_does_not_lie_into_a_crawl() {
+    use view::play::Crossfade;
+    for (travel, crawls) in [([0.0, -3.0], false), ([0.0, 3.0], true)] {
+        let mut fade = Crossfade::default();
+        let mut input = in_state(Class::Champion, sim::state::Action::Free, true);
+        input.speed = 3.0;
+        input.travel = travel;
+        let mut pose = view::pose::Pose::rest();
+        for _ in 0..30 {
+            pose = fade.pose(input, 1.0 / 60.0);
+        }
+        let lean = pose.degrees(view::skeleton::Joint::Root, 0);
+        assert_eq!(lean > 30.0, crawls, "{travel:?}: {lean}");
+    }
+}
+
 /// In the game, not from a made-up travel: a swimmer's dodge keeps one shape
 /// from its first frame to its last, whichever way the keys ask.
 #[test]

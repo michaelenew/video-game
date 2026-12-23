@@ -492,13 +492,17 @@ impl Crossfade {
         // should look like one; stopping is momentum running out, and blending
         // a sprint into an idle in five frames looks like the character was
         // switched off rather than slowed down.
-        let rate = if input.speed > self.speed {
-            0.20
+        // A swimmer carried backward is not stroking: its eased speed goes
+        // toward nought, so it sculls upright and the dodge backward does not
+        // end lying forward into a crawl.
+        let speed = if input.swimming && crate::interp::swims_backward(input.travel) {
+            0.0
         } else {
-            0.075
+            input.speed
         };
+        let rate = if speed > self.speed { 0.20 } else { 0.075 };
         let k = (dt * 60.0 * rate).clamp(0.0, 1.0);
-        self.speed += (input.speed - self.speed) * k;
+        self.speed += (speed - self.speed) * k;
         input.eased_speed = self.speed;
         input.eased_travel = self.smooth_travel(input.travel, dt);
         input
