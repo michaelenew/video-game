@@ -40,14 +40,20 @@ fn feet() -> impl Iterator<Item = &'static Boulder> {
 const TOP: f32 = SHELF_TOP as f32;
 /// Where the climb comes out and the walk goes, the middle of the near
 /// ground.
-pub(super) const SUMMIT: [f32; 2] = [-28.0, 558.0];
+const SUMMIT: [f32; 2] = [-28.0, 558.0];
 /// The two places the near trees must leave the mountain seen from: beside
 /// the exit and at the spur's tip.
 const VIEWS: [[f32; 2]; 2] = [[-33.5, 572.0], [-11.2, 536.2]];
 /// The mountain's south and north shoulders, the ends of what is framed.
 const FRAME: [[f32; 2]; 2] = [[-380.0, 462.0], [-376.0, 650.0]];
-/// Past this from [`SUMMIT`] a rim tree is a speck, drawn as it was.
-pub(super) const NEAR_TREES: f32 = 230.0;
+/// Past this from [`SUMMIT`] a rim tree is a speck.
+const NEAR_TREES: f32 = 230.0;
+
+/// Is a rim tree here one a body stands next to: by the walk, or by the new
+/// hole over the Lip?
+pub(super) fn by_a_walk(x: f32, z: f32) -> bool {
+    (x - SUMMIT[0]).hypot(z - SUMMIT[1]) < NEAR_TREES || (x + 20.0).hypot(z - 110.0) < 110.0
+}
 
 /// A point of `look::lightwell`'s two holes' outlines, how far, metres.
 fn to_a_hole(x: f32, z: f32) -> f32 {
@@ -493,7 +499,7 @@ pub(super) fn fringe(top: &Top) -> Vec<([f32; 2], [f32; 2], u32)> {
     top.edges()
         .into_iter()
         .enumerate()
-        .filter(|(i, (a, _, _))| a[1] > 470.0 && hash01(19, *i as u32, 1) < 0.45)
+        .filter(|(i, (a, _, _))| a[1] > 470.0 && hash01(19, *i as u32, 1) < 0.3)
         .map(|(i, (a, b, n))| ([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5], n, i as u32))
         .collect()
 }
@@ -1036,9 +1042,8 @@ mod tests {
         let all = spur.chain(boulders().chain(horn_rows()).map(boulder_solid));
         let mut horns = 0;
         for s in &all.collect::<Vec<_>>() {
-            match rock_of(s).expect("a rock of the summit") {
-                Rock::Horn(_) => horns += 1,
-                _ => {}
+            if let Rock::Horn(_) = rock_of(s).expect("a rock of the summit") {
+                horns += 1;
             }
         }
         assert_eq!(horns, HORNS.len());
