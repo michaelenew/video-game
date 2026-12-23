@@ -83,6 +83,9 @@ struct KindSkin {
     hide: usize,
     head: Option<usize>,
     eye: brood::Eye,
+    /// The school it wears, and the marking on each box of `rest`.
+    school: Option<sim::breed::Magic>,
+    marks: [Option<brood::Mark>; MAX_PARTS],
 }
 
 /// The box a stone creature has in its hand, or has thrown: one a slot.
@@ -288,6 +291,13 @@ impl KindSkin {
                 .unwrap_or(0),
             head: rest.iter().position(|b| b.name == "head"),
             eye: brood::eyes(g),
+            school: brood::accent_of(g),
+            marks: match brood::accent_of(g) {
+                Some(_) => brood::marks(&std::array::from_fn::<_, MAX_PARTS, _>(|i| {
+                    rest.get(i).map_or(brood::Shape::NONE, brood::Shape::of)
+                })),
+                None => [None; MAX_PARTS],
+            },
             rest,
         }
     }
@@ -314,7 +324,11 @@ impl KindSkin {
         };
         let g = world::genome_of(kind);
         let cuts = (size.max_element() / self.length * 30.0).clamp(CUT.0, CUT.1) as usize;
-        let (mut mesh, mut at, normal) = gridded(cuts);
+        // The marking on this box; a swarm's member wears none.
+        let mark = (self.parts.len() < self.rest.len())
+            .then(|| self.marks[self.parts.len()])
+            .flatten();
+        let (mut mesh, mut at, normal, grid) = gridded(cuts, mark);
         // A crest or a frill that is thin one way is drawn as a fan, inside
         // its box. A swarm's member has no part's name.
         let name = self.rest.get(self.parts.len()).map_or("", |b| b.name);
@@ -324,36 +338,18 @@ impl KindSkin {
             }
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, at.clone());
         }
-        // The magic parts whose colour spreads onto what is beside them.
-        let magic: Vec<(sim::breed::Magic, Vec3, Quat, Vec3)> = self
-            .rest
-            .iter()
-            .filter_map(|b| match Part::of(b.name) {
-                Part::Magic(m) if m != sim::breed::Magic::Stone => {
-                    let (turn, size) = placed(b);
-                    Some((m, v(b.centre), turn, size))
-                }
-                _ => None,
-            })
-            .collect();
-        let reach = self.length * brood::REACH;
+        let school = self.school;
         let colours: Vec<[f32; 4]> = at
             .iter()
             .zip(&normal)
-            .map(|(p, n)| {
+            .zip(&grid)
+            .map(|((p, n), d)| {
                 let p = *p;
                 let world = centre + turn * (p * size);
                 let up = (turn * (*n / size.max(Vec3::splat(1e-3))))
                     .normalize_or_zero()
                     .y;
-                let beside = magic
-                    .iter()
-                    .map(|&(m, c, t, s)| {
-                        let out = (t.inverse() * (world - c)).abs() - s * 0.5;
-                        (m, 1.0 - out.max(Vec3::ZERO).length() / reach)
-                    })
-                    .filter(|(_, near)| *near > 0.0)
-                    .max_by(|a, b| a.1.total_cmp(&b.1));
+                let worn = school.zip(mark.and_then(|m| m.at(d.to_array())));
                 linear(brood::paint(
                     &self.coat,
                     g,
@@ -365,7 +361,7 @@ impl KindSkin {
                         length: self.length,
                         height: self.height,
                         size: size.to_array(),
-                        beside,
+                        worn,
                     },
                 ))
             })
@@ -418,26 +414,50 @@ fn paint_some(
     Some(painted)
 }
 
+/// A mesh, its positions, its normals and each vertex's place in the grid.
+type Grid = (Mesh, Vec<Vec3>, Vec<Vec3>, Vec<Vec3>);
+
 /// **A unit box with rounded edges, cut evenly**: the very surface of
 /// `shapes::soft_box(Vec3::ONE, 0.3, ..)` -- the box a creature is drawn and
 /// hit as -- with its vertices in a grid on each face. The soft box's own
 /// crowd at its edges and leave a face's middle bare, which paint cannot be
-/// put on. The mesh, and its positions and normals.
-fn gridded(cuts: usize) -> (Mesh, Vec<Vec3>, Vec<Vec3>) {
+/// put on. A marking's margin gets lines of its own, so it is as sharp on a
+/// coarse box as on a fine one. The mesh, its positions and normals, and each
+/// vertex's place in the grid (-1 to 1), which a marking is read off.
+fn gridded(cuts: usize, mark: Option<brood::Mark>) -> Grid {
     // The soft box's surface is where this norm of a point is a half.
     const POWER: f32 = 2.0 / 0.3;
-    let (mut at, mut normal) = (Vec::new(), Vec::new());
+    let lines: [Vec<f32>; 3] = std::array::from_fn(|axis| {
+        let mut l: Vec<f32> = (0..=cuts)
+            .map(|i| i as f32 / cuts as f32 * 2.0 - 1.0)
+            .collect();
+        if let Some(m) = mark.filter(|m| m.axis == axis) {
+            // Either side of the margin, and of the rim's far edge.
+            for x in [m.from - brood::RIM, m.from] {
+                for x in [x - 0.006, x + 0.006] {
+                    let x = x * m.sign;
+                    if x.abs() < 1.0 {
+                        l.push(x);
+                    }
+                }
+            }
+            l.sort_by(f32::total_cmp);
+        }
+        l
+    });
+    let (mut at, mut normal, mut grid) = (Vec::new(), Vec::new(), Vec::new());
     let mut tris: Vec<u32> = Vec::new();
     for face in 0..6 {
         let (axis, sign) = (face / 2, if face % 2 == 0 { 1.0 } else { -1.0 });
         let (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
         let base = at.len() as u32;
-        for i in 0..=cuts {
-            for j in 0..=cuts {
+        for &u in &lines[a] {
+            for &w in &lines[b] {
                 let mut d = Vec3::ZERO;
                 d[axis] = sign;
-                d[a] = i as f32 / cuts as f32 * 2.0 - 1.0;
-                d[b] = j as f32 / cuts as f32 * 2.0 - 1.0;
+                d[a] = u;
+                d[b] = w;
+                grid.push(d);
                 let norm = (0..3)
                     .map(|k| d[k].abs().powf(POWER))
                     .sum::<f32>()
@@ -451,9 +471,9 @@ fn gridded(cuts: usize) -> (Mesh, Vec<Vec3>, Vec<Vec3>) {
                 normal.push(n.normalize_or(Vec3::Y));
             }
         }
-        let row = cuts as u32 + 1;
-        for i in 0..cuts as u32 {
-            for j in 0..cuts as u32 {
+        let row = lines[b].len() as u32;
+        for i in 0..lines[a].len() as u32 - 1 {
+            for j in 0..row - 1 {
                 let v = base + i * row + j;
                 let (w, x, y) = (v + row, v + 1, v + row + 1);
                 if sign > 0.0 {
@@ -471,7 +491,7 @@ fn gridded(cuts: usize) -> (Mesh, Vec<Vec3>, Vec<Vec3>) {
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at.clone())
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normal.clone())
     .with_inserted_indices(Indices::U32(tris));
-    (mesh, at, normal)
+    (mesh, at, normal, grid)
 }
 
 /// Whether a part is drawn as a fan of tissue rather than its whole box.
@@ -830,7 +850,7 @@ mod tests {
         let mut frames = 0;
         let coats = brood::coats();
         while let Some(painted) = paint_some(&coats, &mut skins, order(), &mut meshes) {
-            assert!(painted < VERTICES_A_FRAME + 6 * 13 * 13);
+            assert!(painted < VERTICES_A_FRAME + 6 * 17 * 17);
             let others = skins.iter().take(3).any(Option::is_some);
             assert!(!others || skins[awake].as_ref().is_some_and(KindSkin::done));
             frames += 1;
@@ -922,7 +942,7 @@ mod tests {
     /// out.
     #[test]
     fn the_painted_box_is_the_soft_box() {
-        let (mesh, at, normal) = gridded(6);
+        let (mesh, at, normal, _) = gridded(6, None);
         for (p, n) in at.iter().zip(&normal) {
             let r: f32 = (0..3).map(|k| (p[k] * 2.0).abs().powf(2.0 / 0.3)).sum();
             assert!((r - 1.0).abs() < 1e-3, "{p}");
