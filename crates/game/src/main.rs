@@ -87,6 +87,7 @@ mod sky;
 mod slash;
 mod sound;
 mod species;
+mod splash;
 mod splats;
 mod squeeze;
 mod still;
@@ -373,6 +374,7 @@ fn main() {
         .add_plugins(models::ModelsPlugin)
         .add_plugins(impact::ImpactPlugin)
         .add_plugins(ascend::AscendPlugin)
+        .add_plugins(splash::SplashPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail

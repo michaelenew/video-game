@@ -22,6 +22,7 @@ pub mod play;
 pub mod pose;
 pub mod scythe;
 pub mod skeleton;
+pub mod splash;
 pub mod trail;
 pub mod waders;
 pub mod wild;

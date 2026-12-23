@@ -1009,6 +1009,20 @@ impl Palette {
         tint::mix(self.of(Material::Water), [0.97, 0.98, 1.0], 0.85)
     }
 
+    /// **Spray thrown up by something going into water**: the foam, held a
+    /// little toward the water so it is not a white cut-out in a dim place.
+    pub fn splash_spray(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Water), self.foam(), 0.72);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The ring it leaves lying on the surface**: the same, further toward
+    /// the water.
+    pub fn splash_ring(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Water), self.foam(), 0.55);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **The turf on the Underfall's Lip**: the rim of the basin seen from
     /// above, in the light the place has -- olive and a little yellow, a
     /// step lighter than the meadow's own dark green (`of(Grass)` drew the

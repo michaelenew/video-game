@@ -17,8 +17,8 @@
 
 use look::sheet::{text, write};
 use sound::patch::{
-    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Roar, Rumble, Scrape, Step, Strike, Wet,
-    Whoosh,
+    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Roar, Rumble, Scrape, Splash, SplashKind,
+    Step, Strike, Wet, Whoosh,
 };
 use sound::{spectrum, wav};
 
@@ -95,6 +95,25 @@ fn rows() -> Vec<(&'static str, Vec<Patch>)> {
             ]
             .iter()
             .map(|m| step(0.3, *m))
+            .collect(),
+        ),
+        (
+            "into water: a shot, a dive, bubbles by depth; a wading step",
+            [
+                (SplashKind::Shot, 0.0),
+                (SplashKind::Dive, 0.0),
+                (SplashKind::Spent, 0.3),
+                (SplashKind::Spent, 3.0),
+            ]
+            .iter()
+            .map(|&(kind, depth)| {
+                Patch::Splash(Splash {
+                    kind,
+                    depth,
+                    travel: [0.0; 2],
+                })
+            })
+            .chain([step(0.3, Material::Water)])
             .collect(),
         ),
         (
