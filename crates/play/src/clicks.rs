@@ -191,11 +191,10 @@ impl Session {
             return Ok(have);
         }
         let target = target.unwrap_or("near");
-        let first = of(have).nth(1).map_or("lmb", |c| c.key);
         Err(err(
             "which_click",
             format!("you hold more than one click: {}", gear(have)),
-            &format!("add one, e.g. `do {verb} {target} {first}`"),
+            &format!("add one: `do {verb} {target} <click>`"),
         ))
     }
 
@@ -234,20 +233,18 @@ impl Session {
         if mode == 0 {
             return text;
         }
-        let (hand, more) = if mode == 1 {
-            ("sword on lmb", "")
+        let hand = if mode == 1 {
+            "sword on lmb"
         } else {
-            (
-                "sword on lmb, spear on rmb, hammer on mmb",
-                " (or `rmb`, `mmb`)",
-            )
+            "sword on lmb, spear on rmb, hammer on mmb"
         };
         let text = text.replace(
             "start underfall novice: a Novice (lmb, dodge, jump)",
             &format!("you are a Novice ({hand}, dodge, jump)"),
         );
         format!(
-            "{text}\nCLICK   `do attack`, `do approach` and `fight` take the click to use as a word: `do attack near lmb`{more}."
+            "{text}\nCLICK   `do attack`, `do approach` and `fight` take the click to use as a word: `do attack near <click>`. In hand: {}.",
+            keys(self.clicks_held())
         )
     }
 
