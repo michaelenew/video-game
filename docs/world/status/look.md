@@ -1,9 +1,9 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
 - **RESUMED 14:11Z, the line d8941fce (offer 10 merged). Two workers; hold at 18:20Z; stop without retrying on a usage limit.** The coordinator's order:
-  1. The splash's second pass with its cost (several at once, and the two queries): a spent shot read at 22 m, spray with volume, read at 16 to 25 m. Running: look17/splash (`stones` worktree).
+  1. The splash's second pass with its cost (several at once, and the two queries): a spent shot read at 22 m, spray with volume, read at 16 to 25 m. 16:08Z: first round judged. Shots read at 12 to 22 m and the cost is measured, but the spray reads as grey stone and the dodge as a collar of teeth: sent back for a short correction, due 16:55Z. Not offered yet. look17/splash (`stones` worktree).
   2. The top's second head: the mat's green drums, the Tumble, the peg, the lip crystals; the rim with Underfall's torn cut when that lead says it is ready. Running: look17/top (`summit` worktree).
-     The rim is ready to pair (14:57Z): docs/world/rim17/rim18.patch on claude/world-underfall, touching only underfall/{rent,roof,layout}.rs and tests/roof.rs. It goes in with our throat as one offer, their patch its own commit. First free slot, about 16:15Z.
+     The rim is ready to pair (14:57Z): docs/world/rim17/rim18.patch on claude/world-underfall, touching only underfall/{rent,roof,layout}.rs and tests/roof.rs. It goes in with our throat as one offer, their patch its own commit. 16:10Z: applied unchanged on look17/rim (`bodies` worktree) as its own commit; the throat's worker starts when the top's worker reports.
   3. The swim poses watched in motion (a short reel); the sounds judged by a sheet, and said plainly that nobody has heard them.
   4. The blood trail: testers are told of one and the game draws none. Draw it from what the simulation already records.
 - Was: **RESUMED 09:11Z, the line b91d7dbb (offer 7 merged). Two workers; hold at 13:20Z; stop without retrying on a usage limit.** The coordinator's order:
