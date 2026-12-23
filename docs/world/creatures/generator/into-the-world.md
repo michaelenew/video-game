@@ -421,7 +421,7 @@ A World taken in by another path -- net `take_world`/`DropIn`, a replay, a group
 ## Struck, it knows it (2026-12-23)
 
 A blow took health and could make a creature flinch, and told its brain nothing: 22 of the 64 baked
-kinds (16 of the Underfall's 33) stood at home and were beaten by a fighter standing still beside
+kinds (17 of the Underfall's 33) stood at home and were beaten by a fighter standing still beside
 them, because nothing they sense by had found them or because a rule let them be (nobody carries a
 lamp; a scavenger keeps out of fights; nobody is under the perch). Now `Lean::strike`, from
 `Pool::hurt`, sets two spare bits of the brain's flags, no byte more:

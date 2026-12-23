@@ -489,6 +489,9 @@ pub fn frame(w: &mut World) {
                     continue;
                 }
             }
+            if !on_shore {
+                nose_out(m, &near_of);
+            }
             // Awake: nobody within twice the waking distance for a while, and
             // it goes back to its loop -- to the nearest of its waypoints; or,
             // having broken off before, to its den.
@@ -520,6 +523,29 @@ fn nearest_waypoint(at: crate::math::V3) -> i32 {
     (0..waypoints())
         .min_by_key(|i| crate::math::wide_flat_dist(waypoint(*i), at).raw())
         .unwrap_or(0)
+}
+
+/// **In a hunt with no chase to give up, it noses its fighter out.** On the
+/// shore a fighter out of its senses for its memory ([`Knob::Memory`]) is lost
+/// and the chase ends. In a hunt of its own there is nowhere to give up to,
+/// and it went on clawing at the last place it saw her for as long as she
+/// stayed out of its sight, behind a rock or at its tail. Here the same memory
+/// ends that: past it, it goes to where the nearest fighter on their feet is,
+/// until it senses somebody for itself ([`crate::monster::Monster`]'s glance
+/// starts the memory over).
+fn nose_out(m: &mut Monster, near_of: &[Option<crate::math::V3>]) {
+    m.pursuit.unseen = m.pursuit.unseen.saturating_add(1);
+    if m.pursuit.unseen as i32 <= knob(m, Knob::Memory).max(1) {
+        return;
+    }
+    if let Some(at) = near_of
+        .iter()
+        .flatten()
+        .min_by_key(|at| crate::math::wide_flat_dist(**at, m.pos).raw())
+    {
+        m.brain.seen = *at;
+        m.brain.seen_vel = crate::math::V3::ZERO;
+    }
 }
 
 /// **What it perceives**: nobody while it works its loop (the fighters are not
