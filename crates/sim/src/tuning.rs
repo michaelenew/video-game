@@ -904,6 +904,13 @@ pub fn ledge_nowhere() -> u8 {
     oven::scalar(Scalar::LedgeNowhere).clamp(0, 250) as u8
 }
 
+/// Where a hold's edge goes no further, how far off the wall the stick may
+/// point (its part along the face's normal) and still climb
+/// (`state::hang_on`).
+pub fn ledge_end_lean() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LedgeEndLean))
+}
+
 /// A falling body catches a ledge whose top is between this ...
 pub fn ledge_reach_low() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LedgeReachLow))

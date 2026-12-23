@@ -893,6 +893,11 @@ const EXEMPT: &[(&str, &str)] = &[
          Numerically motivated, not felt.",
     ),
     (
+        "const AGREED: Fx = Fx::ratio(1, 50)",
+        "How near two collision answers are to being the same answer \
+         (`stones::resolve_against`). An epsilon, like the skin.",
+    ),
+    (
         "const ALONG: i32 = 12",
         "How finely the rest of the Dual mage's ball's flight is sampled when asking a \
          creature which part it carries through to. A discretisation of a continuous test, \

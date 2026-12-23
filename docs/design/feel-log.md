@@ -11009,3 +11009,16 @@ The owner: "a bit of slowness but don't make it painful."
 Standing and trading: 52 of 100, three movers of five. Dry land unchanged.
 **Verdict** open; set from a bot's table, for the owner to overrule. Nobody has
 played it.
+
+## 2026-12-23: two holds a person could not get out of
+
+**Changed** (1) Where a stone and the rock would hold a body between them, the
+stone gives way (`stones::resolve_against`). (2) Hanging from an edge that goes
+no further along, a stick anywhere but off the wall climbs (`LedgeEndLean`), in
+the world; a stage fought on alone is as it was.
+**Why** an Elementalist was held fast by her own stone in a corner of the
+mountain, and a blind tester hung for four seconds holding forward, 48 degrees
+off square.
+**Measured** the five corners where a stone held her before the Shelf filled
+them: none. Of 284 leans off square on the builder's hill, 92 went nowhere: none.
+**Verdict** open, not played by a person.
