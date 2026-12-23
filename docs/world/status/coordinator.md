@@ -1466,3 +1466,11 @@ Underfall round 13 goes now.
   spawned agent. Testers are started only from a turn no person's message
   opened; leads the owner typed to today (Look, Underfall) re-audit walks
   run since.
+
+## 2026-12-22 23:50 UTC — Systems 06 merged; fleet reined in
+
+- Merged whole (fast-forward): `claude/world-systems` 796e8e63. It sits on
+  the line (05910612); its `gate: PASS in 571 s`, 3117 passed, stands.
+- Owner: "rein it back in a bit as updates come in. Aim for 2 leads and 2
+  workers now." Working: Engine, Underfall, two workers each. Winding down
+  to parked after last offers: Rig, Look, Creature, Systems, Shelf.
