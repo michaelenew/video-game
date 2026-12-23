@@ -103,7 +103,9 @@ BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [
         It swims only if told (`swim`) or when water is the only way, and then it says so first. It stops
         and tells you, with a picture: woke: hurt (hp lost), new (something not seen before), dropped (a
         fall, how far), slow (no headway for 10 s), arrived or done (finished), cannot (why, in sizes),
-        unseen (ground not looked at). With `wake new=off` new does not stop a walk; the reply lists
+        unseen (ground not looked at). A creature over 100 m off, standing or grazing, of a kind that
+        has already stopped a walk and has not been seen attacking, is listed and does not stop one.
+        With `wake new=off` new does not stop a walk; the reply lists
         what came into view. `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
         `go on [30s]`: carry on with the last go, climb, get away, do or fight that was cut short
         before it finished, with the time it had left.
@@ -365,6 +367,11 @@ pub struct Session {
     heard: Vec<Heard>,
     /// Whether most of the far herds on the screen were running at the last look.
     pub(crate) bolted: bool,
+    /// The kinds of creature, by the name shown, that have stopped a bot's
+    /// walk since `start`.
+    pub(crate) stopped_kinds: Vec<String>,
+    /// The kinds shown winding up or striking, or that struck the walker.
+    pub(crate) hostile_kinds: Vec<String>,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
     /// The Underfall's lures already told this session (`lures.rs`).
@@ -487,6 +494,8 @@ impl Session {
             windup_within: 10.0,
             heard: Vec::new(),
             bolted: false,
+            stopped_kinds: Vec::new(),
+            hostile_kinds: Vec::new(),
             last_seen: Vec::new(),
             lure_reached: Vec::new(),
             lure_seen: Vec::new(),
@@ -874,6 +883,8 @@ impl Session {
         self.progress = Progress::default();
         self.heard.clear();
         self.bolted = false;
+        self.stopped_kinds.clear();
+        self.hostile_kinds.clear();
         self.last_seen.clear();
         self.mem = Default::default();
         self.bot_air = false;

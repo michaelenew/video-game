@@ -50,6 +50,9 @@ fn no_part(args: &[&str], far: Option<(f32, String)>) -> String {
     }
 }
 
+/// How far off `obs` lists a part or the cage it can see.
+const PART_SIGHT: f32 = 90.0;
+
 /// `take` refused because the morph's bag has no room for a part.
 fn bag_full(name: &str) -> String {
     err(
@@ -70,6 +73,63 @@ impl Session {
         }
     }
 
+    /// Would `obs` list this part, or the cage, now?
+    fn part_listed(&self, at: V3) -> bool {
+        let up = at.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
+        flat_gap(at, self.w.players[0].pos) <= PART_SIGHT && self.visible(up)
+    }
+
+    /// The parts that lie about: the wreck's, and what kills left.
+    fn parts_lying(&self) -> Vec<(Item, V3)> {
+        let Some(p) = self.morph.as_ref() else {
+            return Vec::new();
+        };
+        let fallen = self
+            .w
+            .loose
+            .iter()
+            .flatten()
+            .filter(|l| matches!(l.item, Item::Trophy(..)))
+            .map(|l| (l.item, l.at));
+        p.ground.iter().copied().chain(fallen).collect()
+    }
+
+    /// Every part, piece and cage `obs` would list now, by name and place:
+    /// what goes into the memory of the screen.
+    pub(crate) fn things_listed(&self) -> Vec<(String, V3)> {
+        let mut out: Vec<(String, V3)> = self
+            .parts_lying()
+            .into_iter()
+            .filter(|(_, at)| self.part_listed(*at))
+            .map(|(i, at)| (item_name(i), at))
+            .collect();
+        if let Some(p) = self.morph.as_ref()
+            && !p.free(&self.w)
+            && self.part_listed(p.home)
+        {
+            out.push(("cage".to_string(), p.home));
+        }
+        if self.camp.is_some() {
+            out.extend(
+                sim::wreck::ground(&self.w)
+                    .into_iter()
+                    .filter(|(_, at)| self.piece_listed(*at))
+                    .map(|(p, at)| (p.name().to_string(), at)),
+            );
+        }
+        out
+    }
+
+    /// Has the tester been shown the thing of this name at this place: listed
+    /// before, or listed now? Nothing is said of one that has not.
+    fn known_thing(&self, name: &str, at: V3, listed_now: bool) -> bool {
+        let o = self.w.map_origin();
+        listed_now
+            || self
+                .mem
+                .thing_seen(name, m(at.x.add(o.x)), m(at.z.add(o.z)))
+    }
+
     /// `bag`, `feed <n>`, `morph`.
     pub(crate) fn morph_cmd(&mut self, cmd: &str, args: &[&str]) -> String {
         let Some(p) = self.morph.as_mut() else {
@@ -86,13 +146,22 @@ impl Session {
                 let first = match first {
                     Err(d) if d.code == "nothing_here" || d.code == "hiding" => {
                         // The cage, or where it hides: gone to, as a part is.
-                        let (spot, going) = if d.code == "hiding" {
+                        // (It hides only once it is out, and then it has been
+                        // told where to: `Kept::hiding_from`.)
+                        let hiding = d.code == "hiding";
+                        let (spot, going) = if hiding {
                             (p.at, "to where the morph hides")
                         } else {
                             (p.home, "to the cage")
                         };
                         let gap = flat_gap(spot, self.w.players[0].pos);
-                        if gap <= TAKE_SEEN {
+                        // The distance to a cage never seen is not told.
+                        if !hiding && !self.known_thing("cage", spot, self.part_listed(spot)) {
+                            Err(Declined {
+                                said: "there is nothing here to feed".into(),
+                                ..d
+                            })
+                        } else if gap <= TAKE_SEEN {
                             let goal = [
                                 "goto".to_string(),
                                 format!("{:.1}", m(spot.x)),
@@ -107,7 +176,7 @@ impl Session {
                                 // At the cage as before; after a morph in
                                 // hiding through whatever wakes the walk, to
                                 // where it is now.
-                                let goal = if d.code == "hiding" {
+                                let goal = if hiding {
                                     if p.hiding_from(&self.w, me).is_none() {
                                         break;
                                     }
@@ -159,19 +228,15 @@ impl Session {
             return err("no_loot", "nothing to take here", "`start underfall morph`");
         };
         let me = self.w.players[0].pos;
-        let fallen = self
-            .w
-            .loose
-            .iter()
-            .flatten()
-            .filter(|l| matches!(l.item, Item::Trophy(..)))
-            .map(|l| (l.item, l.at));
         let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let mut best: Option<(f32, Item, V3)> = None;
         // The nearest that matches but is beyond `TAKE_SEEN`, if none is near.
         let mut far: Option<(f32, String)> = None;
-        for (item, at) in p.ground.iter().copied().chain(fallen) {
+        for (item, at) in self.parts_lying() {
             let name = item_name(item);
+            if !self.known_thing(&name, at, self.part_listed(at)) {
+                continue;
+            }
             // An egg only when asked for by name, as `feed` has it.
             if !want.iter().all(|w| name.contains(w.as_str()))
                 || matches!(item, Item::Egg(_)) && !want.iter().any(|w| w == "egg")
@@ -227,37 +292,30 @@ impl Session {
             return self.camp_take_at(args, true);
         }
         let me = self.w.players[0].pos;
-        let Some(p) = self.morph.as_ref() else {
+        if self.morph.is_none() {
             return self.camp_take(args);
-        };
-        let fallen = self
-            .w
-            .loose
-            .iter()
-            .flatten()
-            .filter(|l| matches!(l.item, Item::Trophy(..)))
-            .map(|l| (l.item, l.at));
+        }
         // (gap, name, where, is a piece)
         let mut best: Option<(f32, String, V3, bool)> = None;
         // The nearest that matches but is beyond `TAKE_SEEN`.
         let mut far: Option<(f32, String)> = None;
-        let parts = p
-            .ground
-            .iter()
-            .copied()
-            .chain(fallen)
-            .filter_map(|(i, at)| {
-                // An egg only when asked for by name, as `feed` has it.
-                let name = item_name(i);
-                let skip = matches!(i, Item::Egg(_)) && !want.iter().any(|w| w == "egg");
-                (!skip).then_some((name, at, false))
-            });
+        let parts = self.parts_lying().into_iter().filter_map(|(i, at)| {
+            // An egg only when asked for by name, as `feed` has it.
+            let name = item_name(i);
+            let skip = matches!(i, Item::Egg(_)) && !want.iter().any(|w| w == "egg");
+            (!skip).then_some((name, at, false))
+        });
         let pieces = sim::wreck::ground(&self.w)
             .into_iter()
             .map(|(pc, at)| (pc.name().to_string(), at, true));
         for (name, at, piece) in parts.chain(pieces) {
             let gap = flat_gap(at, me);
-            if !named(&name) {
+            let listed = if piece {
+                self.piece_listed(at)
+            } else {
+                self.part_listed(at)
+            };
+            if !named(&name) || !self.known_thing(&name, at, listed) {
                 continue;
             }
             if gap > TAKE_SEEN {
@@ -359,7 +417,7 @@ impl Session {
             let at = &at;
             let item = &item;
             let gap = flat_gap(*at, me);
-            if gap > 90.0 || !self.visible(up(*at)) {
+            if !self.part_listed(*at) {
                 continue;
             }
             seen.push((
@@ -376,7 +434,7 @@ impl Session {
         if !free {
             let gap = flat_gap(p.home, me);
             let sees = self.visible(up(p.home));
-            if sees && gap <= 90.0 {
+            if sees && gap <= PART_SIGHT {
                 let carrying = seat.carried() > 0;
                 let what = if carrying && gap <= m(t::morph_sense()) {
                     "rattling: something inside strains at what you carry"
@@ -437,5 +495,31 @@ impl Session {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `feed` says nothing of a cage that has not been on the screen: not how
+    /// far, and it walks nowhere.
+    #[test]
+    fn feed_tells_nothing_of_an_unseen_cage() {
+        let mut s = Session::new();
+        s.run("start underfall morph; look 0; step 1");
+        let me = s.w.players[0].pos;
+        let home = V3::new(me.x.sub(Fx::from_int(20)), me.y, me.z);
+        s.morph.as_mut().expect("a morph").home = home;
+        let part = Item::Trophy(
+            sim::breed::cross::TrophyKind::Talon,
+            sim::species::SpeciesId::LAKESTILTS,
+        );
+        assert!(s.w.put_in_bag(0, part));
+        assert!(!s.known_thing("cage", home, s.part_listed(home)));
+        let r = s.morph_cmd("feed", &["1"]);
+        assert!(r.contains("there is nothing here to feed"), "{r}");
+        assert!(!r.contains("m off") && !r.contains("going to"), "{r}");
+        assert_eq!(s.w.players[0].pos, me);
     }
 }

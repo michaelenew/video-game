@@ -23,12 +23,26 @@ have seen; look round first". Parked.
 **Offered at 0fa064ea (gate PASS in 874 s)**, then rig/ python fixes found by the first live round: the walk tool missed a
 tester, and misjudged ones that started again or forked at the end; the audit now fails a walk to which the harness
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
-**Merged since, for the next offer** (`test-all -p play` 167 passed; gate owed): the look stays level in fights (hits as
+**That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
+0.75); once Engine's note and code land, the bot must fight in water sensibly.
+**PARKED (2026-12-23), the last offer made: code at 098454c2, gate PASS in 892 s, 3169 passed. No workers. Wait to be woken.**
+Climb at skill 75 moved with the line, not with the rig: seeds 0-5 to the lookout 6/6 on 2009fcc8, 5/6 on 740d8390, and the
+same run for run with the rig's commits on top. Skill 100 still makes the lid in 96 s.
+**Also merged on the line with that offer**: the look stays level in fights (hits as
 before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the hands catch, not only the jump (Novice
 4.0 / 6.2 m; the bot itself still climbs a jump at most: with the catch it did worse); `take <name>` steps to the piece;
 `wake new=off` holds on a walk; `look at` a landmark or place.
-Working: rig/down (asked for lower ground on the crag, `go` climbed; `go down` in one ask; "free air" when afloat);
-rig/wants2 (morph `take` told of unseen parts; far, known, standing creatures no longer stop a walk).
+**For the last offer** (rig/wants2, rig/down2): nothing is told of a piece or part never on screen; far, known, standing
+creatures no longer stop a walk; `go down` comes right down off a crag in one ask; "swimming", not "air", when afloat.
+**Undone, first next slot:** `go` to a place walked from still climbs a crag it stands on when the goal is higher than the feet
+(slot 3's stranding). A fix worked on its own branch and failed on the merged tree; parked as
+docs/world/parked/rig-way-home.patch (3 of 4 start places come down, 0 of 4 without; the climb to the wreck unproven).
+Underfall asks (2026-12-22): tell them before a change to the bot's hop choice reaches the line. At skill 75 it often skips
+from line stone 3 to 5 (5.5 m gap, 3.9 m rise) instead of taking 4, and falls. Not looked at.
+rig/wants2 is merged here. Left for the coordinator: `obs` lists pieces within 12 m never on screen; attackers off screen are named
+with side and distance; the brackenmaw's fall or flight, and the morph's bearing, are told off screen.
+Not started: the bot in a fight in water (Engine's swimming attack is on the line since). Blind walks: a tester sent back early is
+still untried live.
 Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
 is read as a thing in pictures.
 
