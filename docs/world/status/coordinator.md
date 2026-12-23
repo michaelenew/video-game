@@ -1988,3 +1988,13 @@ Underfall round 13 goes now.
 - THE SUN: outdoors the page is all shade (WebGL keeps one distant light
   and Bevy keeps the fill). Not new (8 Dec the same). NOT FIXED; costs
   frame time; for Look and the owner.
+
+## 2026-12-23 18:40 UTC — The hole's rim merged (Underfall's cut, Look's wall)
+
+- Merged whole: `claude/world-picture` 367da910, which carries Underfall's
+  rim18 (bbbb8488). gate.sh on the merge with the line (a244692b): PASS in
+  749 s, 3300 passed, 0 failed, TIMING OK; the line since moved only in
+  the page's html, smoke.mjs and docs.
+- Roof and lid +10% triangles; frame time not measured; nobody walked the
+  new edge. 58497695 in this history does not build (mended c1f8dffb).
+- Fleet holding since 18:20Z. Underfall's foot (318506b0) in my gate next.
