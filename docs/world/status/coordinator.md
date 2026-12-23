@@ -1524,3 +1524,15 @@ Underfall round 13 goes now.
   looks like turf; unwalked. Upper climb for skill 75 still 0/10: catching
   ledges failed, switchbacks being tried on one stretch.
 - Look holds the second working slot (Engine parked).
+
+## 2026-12-23 02:00 UTC — Creature's living Underfall merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 2221f15b. Sits on
+  the line (1e4b45fd); its gate PASS in 552 s, 3167 passed, stands.
+- No relict wakes; 33 kinds all live; homes re-placed on the ground as the
+  water now lies. The stone failures were test staging (a blow written into
+  a swimmer resting under water), not a lost warning; no assertion changed.
+- Known: east bank kills a stander in 14 s (walker takes 0); bodies on the
+  main way 106 against 172; row 5 loses windups to the depth check; no
+  walks or pictures of the re-stocked place. Den rule is Creature's first
+  job when next woken. Creature parked.
