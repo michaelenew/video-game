@@ -767,6 +767,7 @@ pub fn stream(
             &started,
             pace.tiles,
             pace.ms,
+            w.bred.slain,
         );
     }
 

@@ -3513,7 +3513,7 @@ impl Monster {
             ))
             .mul(DT);
         let from = V3::new(self.pos.x, self.pos.y.add(thrown_over(&m)), self.pos.z);
-        let run = crate::water::run(arena, from, V3::from_turns(self.yaw), air);
+        let run = crate::water::coast(arena, from, V3::from_turns(self.yaw), air);
         if run.wet.raw() > 0 {
             let cm = crate::lore::to_cm(run.dist);
             self.brain.stop = Some(self.brain.stop.map_or(cm, |s| s.min(cm)));

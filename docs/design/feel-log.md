@@ -10928,3 +10928,18 @@ that is under the surface, and into the cuts that run down into it.
 submerged on it, and in the deep pool the water ended as a wall metres high.
 **Verdict** open, not played. About 22,000 m2 more of the Underfall wades or
 swims; the shallows now begin where they are seen to.
+
+## 2026-12-23: a shot in water is late, not short (`water_shot_reach`)
+
+**Changed** a fighter's shot under water keeps all its reach (new knob, 1). It
+still flies at 0.75 of its speed and fades to 0.6 over 10 m. A creature's
+throw is out for its move's own frames, so a slower one is still a shorter one.
+**Why** water took reach as it took time, and a caster at range lost half her
+good throws to it: 3 m short in the middle case, 8 at the worst, with nothing
+on the screen to say why (`waterfight --range`). The owner: "a bit of slowness
+but don't make it painful." Raising the pace to 0.85, tried first, left three
+in ten short.
+**Measured** of 800 fights at range: short 51% to 0.1%, throws that hurt 36%
+to 77%, fights won inside two minutes 264 to 471. The bot does not step closer
+after a miss, so the first figure of each is the bad end.
+**Verdict** open, not played by a person. To have it back: the knob at 0.

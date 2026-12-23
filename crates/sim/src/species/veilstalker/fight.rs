@@ -1683,7 +1683,7 @@ pub fn quills_in_flight(w: &World) -> impl Iterator<Item = Quill> + '_ {
         let d = speed.mul(Fx::from_int(t.max(0)));
         let dir = V3::from_turns(middle.add(quill_bearing(i)));
         let d = ground.as_ref().map_or(d, |g| {
-            crate::water::run(g, V3::new(from.x, height, from.z), dir, d).dist
+            crate::water::coast(g, V3::new(from.x, height, from.z), dir, d).dist
         });
         V3::new(
             from.x.add(dir.x.mul(d)),

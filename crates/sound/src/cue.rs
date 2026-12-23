@@ -317,6 +317,18 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         if now.parried == PARRY_FLOURISH && was.parried != PARRY_FLOURISH {
             out.push(Patch::Ring(Ring { pitch: 1760.0 }), chest(now));
         }
+        // A first class taken (the rock at the top of the climb): a long soft
+        // rush and a low clear note.
+        if was.kit.is_novice() && now.kit.is_graduated() {
+            out.push(
+                Patch::Gust(Gust {
+                    frames: 50,
+                    weight: 0.6,
+                }),
+                chest(now),
+            );
+            out.push(Patch::Ring(Ring { pitch: 523.0 }), chest(now));
+        }
         // Knocked out.
         if now.health <= 0 {
             out.push(
@@ -988,6 +1000,21 @@ pub fn roar_heading(world: &World, ears: [f32; 3]) -> Option<[f32; 3]> {
 
 #[cfg(test)]
 mod tests {
+    /// Taking a first class is heard on the frame it happens, and not after.
+    #[test]
+    fn a_class_taken_is_heard_once() {
+        let mut before = underfall();
+        before.players[0].kit = sim::salvage::Carry::novice();
+        let mut after = before.clone();
+        after.players[0].kit = sim::salvage::Carry::GRADUATED;
+        let chime = |p: &Patch| matches!(p, Patch::Ring(r) if r.pitch == 523.0);
+        let mut out = Cues::default();
+        cues(&before, &after, &mut out);
+        assert!(has(&out, chime));
+        cues(&after, &after.clone(), &mut out);
+        assert!(!has(&out, chime));
+    }
+
     /// The world's own morph eating is heard, once, on the frame it does.
     #[test]
     fn a_morphs_meal_is_heard() {

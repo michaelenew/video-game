@@ -1675,3 +1675,47 @@ Underfall round 13 goes now.
   for a red-green colour-blind eye; U8's swarm nearly vanishes on the lake.
 - My calls on Engine's shots: reach given back in water behind a knob
   (75% speed and fade stay). Owner may overrule.
+
+## 2026-12-23 07:50 UTC — Look's den mouths and first-class rock merged
+
+- Merged whole (fast-forward): `claude/world-picture` 003d8376. Sits on the
+  line (18701bcd); gate PASS at 7b77d91f (430 s, 3233 passed, TIMING OK),
+  status file since. Drawing and sound only.
+- Known: dens found at 8 m, not 12 m; the rock is a drum; flare's frame
+  time unmeasured, sound never listened to, three classes' flares unseen.
+- Underfall: the switchback line NOT taken (catches more falls, nobody
+  higher, fails underfall_line_falls). Next window: widen the 27 small
+  stones in today's layout. Pool: skill 50 apron-to-lookout 3/7 -> 6/7.
+- Correction: the blind Novice who "climbed to the top" was carried by the
+  tool's `climb course`; no middling hand has been shown to reach the top.
+
+## 2026-12-23 08:10 UTC — Underfall's second stone and view rock merged
+
+- Merged whole: `claude/world-underfall` 8fc3233c (line stones 2 and 3
+  moved aside; the view rock bigger with two slabs). gate.sh on the merge
+  with the line (fa99ac96): PASS in 930 s, 3234 passed, 0 failed, TIMING OK.
+- Pool, skill 50, apron to lookout, all ten seeds: 4/10 with 4 deaths
+  before, 7/10 with 2 deaths after. Skill 75 to the top: 0/10 still.
+- Known: view rock not findable from the main way up; no blind walk.
+
+## 2026-12-23 08:20 UTC — Engine's shots in water merged
+
+- Merged whole: `claude/world-engine` 654140f4 (a shot in water is late,
+  not short: knob `water_shot_reach`, on). gate.sh on the merge with the
+  line (e1a9768a): PASS in 939 s, 0 failed, TIMING OK.
+- 800 fights at range: good throws ending short 51% -> 0.1%; won in two
+  minutes 264 -> 471. Bot never steps closer; no person has played it.
+- Class note for the owner, not tuned: the bot's Elementalist and Dual
+  mage lose to the Brackenmaw 0/10 on dry ground and in deep water.
+- My last two gates ran 930 and 939 s (test run ~650 s) against 583 s
+  earlier; cause not known.
+
+## 2026-12-23 08:35 UTC — Look's swimming fight poses merged; fleet held
+
+- Merged whole: `claude/world-picture` cfca5a17 (view only: a swimmer's
+  attack, dodge, hit and stagger poses). gate.sh on the merge with the line
+  (3472d3d4): PASS in 675 s, 3241 passed, 0 failed, TIMING OK.
+- Known: from behind the attack hardly differs; struck and side-dodging
+  swimmers never seen in the game; frame time for offers 5-7 unmeasured.
+- All three leads hold with everything pushed. Wake at 09:10Z (next
+  window): Engine, Underfall, Look, two workers each.

@@ -44,5 +44,5 @@ place's job (a far thing that can be reached).
 ## Wants
 
 - **Underfall lead**: keep `summit::BROKEN[0]`, or tell us when it moves or goes.
-- **Look**: a rock that reads as a place to stop (today it is one of three alike), and something that shows the change when it happens.
+- **Look**: done 2026-12-23 (`docs/world/look15/first-class/`): the rock is split and marked in the five colours; taking a class flares.
 - **Someone**: a first fight on the surface, to try the new buttons on.
