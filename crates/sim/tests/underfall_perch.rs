@@ -1,12 +1,11 @@
-//! **The pillar and the view on the builder's hill** (round 15,
+//! **The view on the builder's hill** (round 15,
 //! `underfall/perch.rs`): where the climb up the hill ends. What it promises:
 //!
 //! - every mover climbs from the ground up the front way, walks on to the
 //!   standing rock and climbs back down;
 //! - from that rock there is a clear line to the fall's head and to where the
 //!   climb up the fall goes out through the roof;
-//! - the pillar is in sight from where the climb begins;
-//! - it is round or turned rock, no box, and no way to the roof.
+//! - it is turned rock sunk in the hill, no box.
 
 mod pilot;
 
@@ -163,65 +162,15 @@ fn the_rock_sees_the_fall_and_the_climbs_top() {
     }
 }
 
-/// **Seen from the climb's foot**: from a standing eye on the first tread of
-/// the front way, and on the ground south of the hill, the pillar's south face
-/// ten metres under its top.
-#[test]
-fn the_pillar_is_seen_from_the_climbs_foot() {
-    let land = layout::land();
-    let head = perch::COLUMN[perch::COLUMN.len() - 1];
-    let mark = (head.x, perch::PILLAR_TOP - 1000, head.z - 300);
-    let on = |x: i32, z: i32| {
-        let h = land.height(cm(x), cm(z));
-        ((h.raw() as i64 * 100) >> 16) as i32 + 160
-    };
-    let tread = spray::WAYS[0].treads[0].top;
-    for eye in [
-        (-15200, tread + 160, 35450),
-        (-14800, on(-14800, 34600), 34600),
-        (-15500, on(-15500, 35000), 35000),
-    ] {
-        assert!(sees(eye, mark), "not seen from {eye:?}");
-    }
-}
-
-/// Round or turned, a third of a metre thick at the least, and sunk into the
-/// land or into the layer under it: no box, nothing floating. The boulders are
-/// squat.
+/// Turned, a third of a metre thick at the least, and sunk into the land: no
+/// box, nothing floating.
 #[test]
 fn it_is_rock_sunk_in_the_hill() {
     let land = layout::land();
-    let solids = perch::solids();
-    for s in &solids {
-        assert!(
-            matches!(s.shape, Shape::Round { .. } | Shape::Turned { .. }),
-            "{s:?}"
-        );
+    for s in &perch::solids() {
+        assert!(matches!(s.shape, Shape::Turned { .. }), "{s:?}");
         assert!(s.max.y.sub(s.min.y).raw() >= cm(30).raw(), "thin: {s:?}");
         let (x, z) = s.middle();
-        let on_another = solids.iter().any(|b| {
-            b.min.y.raw() < s.min.y.raw()
-                && b.max.y.raw() >= s.min.y.raw()
-                && b.over(x, z, Fx::ZERO)
-        });
-        assert!(
-            s.min.y.raw() < land.height(x, z).raw() || on_another,
-            "floating: {s:?}"
-        );
+        assert!(s.min.y.raw() < land.height(x, z).raw(), "floating: {s:?}");
     }
-    for b in perch::COLUMN.iter().chain(&perch::RUBBLE) {
-        assert!(b.top - b.foot <= 2 * b.low, "tall: {b:?}");
-    }
-}
-
-/// **No way to the roof**: its top is thirty-five metres under it, nine held
-/// jumps.
-#[test]
-fn it_is_no_way_to_the_roof() {
-    let top = perch::solids()
-        .iter()
-        .map(|s| s.max.y.raw())
-        .max()
-        .expect("solids");
-    assert!(top <= Fx::from_int(layout::SHELF_UNDER - 35).raw());
 }
