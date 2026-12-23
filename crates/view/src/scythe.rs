@@ -208,6 +208,30 @@ pub fn scythe_between(
     Some(set(butt, grip, neck, tip, facing, width, breadth))
 }
 
+/// **A swimmer's scythe rides on her back**, between moves: the haft along
+/// the trunk just clear of it, the blade lying flat past the shoulders. Held
+/// upright under a crawling hand it swept the whole stroke.
+pub fn slung(p: &Player, chest: V3, hips: V3, facing: V3) -> Option<Scythe> {
+    let resting = scythe_between(p, p, 1.0, hips, chest)?;
+    let along = math::normalize_or(math::sub(chest, hips), [0.0, 1.0, 0.0]);
+    let facing = math::normalize_or([facing[0], 0.0, facing[2]], [1.0, 0.0, 0.0]);
+    // Off the back: up, for a body lying flat; behind, for one upright.
+    let off = math::sub([0.0, 0.7, 0.0], math::scale(facing, 0.7));
+    let back = square(along, off).unwrap_or([0.0, 1.0, 0.0]);
+    let side = math::cross(along, back);
+    let haft = crate::fx(sim::tuning::body_height()) * STANDS;
+    let butt = math::add(
+        math::add(hips, math::scale(back, BEHIND)),
+        math::scale(along, -0.3),
+    );
+    let neck = math::add(butt, math::scale(along, haft));
+    let tip = math::add(neck, math::scale(side, haft * HEAD));
+    Some(set(butt, chest, neck, tip, along, resting.width, BREADTH))
+}
+
+/// How far off the spine a slung scythe lies, in metres.
+const BEHIND: f32 = 0.19;
+
 /// **How far out her swing hits**, as a share of the weapon's own length:
 /// the volume's far end and its radius beyond that, so one and a little with
 /// no grey open, more as her grey buys reach and width. The trail behind the

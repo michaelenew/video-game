@@ -217,6 +217,15 @@ pub struct Torso {
     pub elbow: V3,
 }
 
+/// **A swimmer's weapon is put away**: whatever shape it holds between moves,
+/// it goes back into the coil on the arm, which the stroke carries with it. A
+/// sword or a spear held in a crawling hand would sweep a full circle a
+/// stroke.
+pub fn stow(arms: &mut Arms, torso: &Torso) {
+    arms.weight = [0.0; WEAPONS];
+    arms.beads = beads(arms, torso, arms.hand);
+}
+
 /// How much of the liquid is in each shape, worked out from the clocks.
 ///
 /// The liquid is a blend of four shapes -- the coil and the three weapons --

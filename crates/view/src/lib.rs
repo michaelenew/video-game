@@ -23,6 +23,7 @@ pub mod pose;
 pub mod scythe;
 pub mod skeleton;
 pub mod splash;
+pub mod swim;
 pub mod thread;
 pub mod trail;
 pub mod waders;

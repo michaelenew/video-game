@@ -793,7 +793,12 @@ struct Hands([[Vec3; 2]; MAX_PLAYERS]);
 /// liquid weapon up her arm, so it bends and turns with the arm rather than
 /// floating.
 #[derive(Resource, Default)]
-struct Torsos([[(Vec3, Quat); 2]; MAX_PLAYERS], [[Vec3; 2]; MAX_PLAYERS]);
+struct Torsos(
+    [[(Vec3, Quat); 2]; MAX_PLAYERS],
+    [[Vec3; 2]; MAX_PLAYERS],
+    /// Who is swimming: a swimmer's weapon is put away (`view::arms::stow`).
+    [bool; MAX_PLAYERS],
+);
 
 /// One cross-fade per fighter. Renderer-local: a rollback rewinds it to
 /// whatever it was, which is wrong by a few frames of blend weight and
@@ -4676,13 +4681,30 @@ fn place_marks(sim: Res<Sim>, mut meshes: Query<(&MarkMesh, &mut Transform, &mut
 fn place_scythes(
     sim: Res<Sim>,
     hands: Res<Hands>,
+    torsos: Res<Torsos>,
     mut meshes: Query<(&ScytheMesh, &mut Transform, &mut Visibility)>,
 ) {
     for (tag, mut tf, mut vis) in meshes.iter_mut() {
-        let Some(scythe) = drawn_scythe(&sim, &hands, tag.owner) else {
+        let Some(mut scythe) = drawn_scythe(&sim, &hands, tag.owner) else {
             *vis = Visibility::Hidden;
             continue;
         };
+        // A swimmer between moves carries it on her back.
+        let p = &sim.cur.players[tag.owner];
+        if torsos.2[tag.owner] && p.action.attack_kind().is_none() {
+            let torso = torso_of(&torsos, tag.owner);
+            let turn = torso.hips_turn;
+            // The hips lie forward in a crawl: their facing is flattened.
+            let forward = turn.rotate([0.0, 0.0, 1.0]);
+            let facing = if forward[1].abs() > 0.7 {
+                turn.rotate([0.0, 1.0, 0.0])
+            } else {
+                forward
+            };
+            if let Some(slung) = view::scythe::slung(p, torso.chest, torso.hips, facing) {
+                scythe = slung;
+            }
+        }
         // Two pieces of one weapon: the haft from the butt to the neck, and
         // the blade from the neck to the tip, bowed the way the hit test's
         // blade is. A third is not drawn.
@@ -4825,14 +4847,18 @@ fn drawn_arms(sim: &Sim, hands: &Hands, torsos: &Torsos, owner: usize) -> Option
     } else {
         cur
     };
-    view::arms::champion_arms_between(
+    let mut arms = view::arms::champion_arms_between(
         prev,
         cur,
         sim.clock.alpha(),
         left.into(),
         right.into(),
         &torso,
-    )
+    )?;
+    if torsos.2[owner] && cur.action.attack_kind().is_none() {
+        view::arms::stow(&mut arms, &torso);
+    }
+    Some(arms)
 }
 
 fn torso_of(torsos: &Torsos, owner: usize) -> view::arms::Torso {
@@ -9362,6 +9388,7 @@ fn apply_poses(
     let mut skins = Vec::with_capacity(MAX_PLAYERS);
     for (owner, skeleton) in skeletons.iter_mut().enumerate() {
         let p = frame.players[owner];
+        torsos.2[owner] = p.afloat;
         let class = sim.cur.players[owner].class;
         let mut input = PoseInput::of(&p, class, &frame);
         input.bind_pose = sim.bind_pose;
