@@ -132,6 +132,10 @@ pub struct PoseInput {
     /// `interp::PlayerView::shudder`; added to the hips on top of whatever
     /// the clip does, so it shakes the body without choosing its pose.
     pub shudder: f32,
+    /// A body reeling from the Plunge, and how long ago it landed
+    /// (`interp::PlayerView::reel`).
+    pub reel: u8,
+    pub reel_age: u8,
     /// The ledge held, if any (`interp::Hold`): a hang, a shuffle or a climb
     /// instead of a flight.
     pub ledge: Option<crate::interp::Hold>,
@@ -170,6 +174,8 @@ impl PoseInput {
             round_left: frame.round_left,
             sim_frame: frame.sim_frame,
             shudder: view.shudder,
+            reel: view.reel,
+            reel_age: view.reel_age,
             ledge: view.ledge,
             wall: view.wall,
             bind_pose: false,
@@ -540,8 +546,60 @@ pub fn pose_for(input: PoseInput) -> Pose {
     if input.shudder != 0.0 {
         pose.channels[2] += input.shudder;
     }
+    if input.reel > 0 {
+        reel_over(&mut pose, input.reel, input.reel_age);
+    }
     // Neck, collarbones and toes, which no clip is asked to write.
     crate::pose::secondary(pose)
+}
+
+/// **The reel** (2026-12-16, the art pass A6, from play: "stagger the attacker
+/// before they can get the attack off"). A body the Plunge landed on is
+/// thrown back off his heels: the hips driven back and down, the knees gone,
+/// the trunk and the head flung behind him and the arms thrown wide, the
+/// pose a body takes when the blow he was winding up for is knocked out of
+/// him. Laid over the stagger clip, which holds its first frame this long,
+/// and a function of how many frames ago the Plunge landed (`age`) only --
+/// quick in (three frames, overshooting), held, and eased out before the
+/// stagger itself ends. `kind` 2, a Plunge that caught an attack coming,
+/// reels further.
+pub fn reel_over(pose: &mut Pose, kind: u8, age: u8) {
+    use crate::skeleton::Joint;
+    let a = age as f32;
+    let weight = if a < 3.0 {
+        a / 3.0 * 1.25
+    } else if a < 6.0 {
+        1.25 - 0.25 * (a - 3.0) / 3.0
+    } else if a < 18.0 {
+        1.0
+    } else {
+        (1.0 - (a - 18.0) / 10.0).max(0.0)
+    };
+    let k = weight * if kind >= 2 { 1.2 } else { 1.0 };
+    let mut add = |j: Joint, c: usize, v: f32| {
+        let i = 3 + j.index() * 3 + c;
+        pose.channels[i] += v * k;
+    };
+    add(Joint::Root, 0, 0.24);
+    add(Joint::Spine, 0, 0.22);
+    add(Joint::Chest, 0, 0.20);
+    add(Joint::Neck, 0, 0.20);
+    add(Joint::Head, 0, 0.35);
+    // Arms thrown out and back.
+    for arm in [Joint::ArmL, Joint::ArmR] {
+        add(arm, 0, 0.9);
+        add(arm, 1, 0.9);
+    }
+    for fore in [Joint::ForearmL, Joint::ForearmR] {
+        add(fore, 0, 0.5);
+    }
+    // The knees gone.
+    for (thigh, shin) in [(Joint::ThighL, Joint::ShinL), (Joint::ThighR, Joint::ShinR)] {
+        add(thigh, 0, 0.55);
+        add(shin, 0, 0.95);
+    }
+    pose.channels[1] -= 0.22 * k;
+    pose.channels[2] -= 0.32 * k;
 }
 
 /// The pose the clips say, before anything is laid over it.

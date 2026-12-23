@@ -1,0 +1,85 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Woke as a Novice with a short sword beside a wrecked wagon, in a huge roofed cavern. The listing had a brackenmaw (7000 hp) 90 m ahead and a herd of lakestilts.
+   frame 22: Looked all round. Walls behind, water and a long view ahead.
+   frame 42: Looked down at the wreck and saw coloured loot beams over it.
+   frame 311: Walked onto the wagon.
+   frame 351: Took the boiled jerkin.
+   frame 369: Took a salve pot.
+   frame 512-542: Took the guard's spear (rmb).
+   frame 613-724: Looked at the mail coat, left it because it slows the dodge, and walked west.
+   frame 1301-2501: Went back to the high point and watched the brackenmaw creep at the grazing herd.
+   frame 2521-3316: Walked and dropped down the ledges toward the plain.
+   frame 3436-3766: Crept toward the herd. The maw lunged at a lakestilt (f3635) and was down to 6790.
+   frame 3828: "The herd bolts away from you".
+   frame 3858-4049: Fought a small four-legged creature (b11) and killed it.
+   frame 4453: Took the wheelwright's maul (mmb).
+   frame 4929: While I was attacking a swarm (b0), the brackenmaw pounced from behind me. I dodged.
+   frame 5067-5154: Hit the maw with the maul (284, then 146 and 44 more; topple bar up to 43%). A six-legged "conjure" creature hit me for 71.
+   frame 5174-5894: Ran into the forest.
+   frame 6004-10984: Walked to "the course", stepping stones in water under the fall.
+   frame 11038-11441: Tried to jump the stones, fell in, swam and climbed back.
+   frame 11501-15415: Climbed the waterfall, to 121 m and then 131.7 m, just under the roof.
+   frame 15529: Asked to climb further west; the climb did not go on.
+   frame 15671-16081: Jumped west and fell about 130 m into the water. No damage.
+   frame 16535-19409: Swam and walked to the crag.
+   frame 19797-19917: Climbed the crag as far as the steps went (y 15.4), then held a jump and got nowhere useful.
+   frame 20109-22005: Headed for the "lid hole" and ended on a steep grey slope.
+   frame 22029-33087: Walked back to the wreck.
+   frame 33147: Swapped the jerkin for the mail coat.
+   frame 33637: From the high point I saw a young lakestilt lying dead and the herd with heads low over it.
+   frame 34340-34722: Walked down and stood beside the dead young.
+   frame 34559: The herd ran off.
+   frame 34746-35655: Fought a many-legged crawler with the spear and killed it.
+   frame 35690-36347: Fought a tall two-legged creature with the maul and killed it, ending at 883 hp.
+   frame 36371: Last look round; the brackenmaw was 35 m behind-right. Checked score.
+
+2. The moments
+   Arrival:
+     Expected: a tutorial room or a small arena.
+     Happened: I came to among wreckage in a cavern with a roof overhead and ground running out to about 800 m. I went for the wagon first because the text said things lay about it. Frame 0.
+   First sight:
+     Expected: scenery as backdrop.
+     Happened: a pale waterfall column some 600 m off, a crag with a coiled shape on it and a herd out in the water. I looked all round and later walked the 450 m to the course under the fall. Frames 0, 22, 6004-10984.
+   First fight:
+     Expected: the small red creature to die quickly.
+     Happened: two sword hits (72, 100), a stoop wind-up, one hit on me for 31 through the jerkin, then the kill. I backed off with a dodge once before finishing it. Frames 3858-4049.
+   First death: did not die. The closest to expecting it was the fall from 131 m (frames 15671-16081), which cost nothing because I landed in water. I let it play out by stepping time to watch where I would land.
+   Also worth noting:
+     The brackenmaw's arrival at frame 4929 was the strongest moment. I was busy with a swarm, an amber patch appeared under me, and the listing put the maw 2 m behind. I dodged at once, then turned and hit it while it was open instead of running (frames 4975-5067).
+     The dead young with the herd standing over it (frames 33637-34380) made me walk down and stand by it before doing anything else.
+
+3. Where I was lost, bored or stuck
+   frame 369-494: "take salve" kept saying nothing was in reach. I had already taken the only pot nearby (gear showed 1/2); I stepped and retried before checking.
+   frame 2974, 3186-3256: "go" refused a place because it "has not been on your screen", even after I looked that way and down. I walked it by hand with raw w.
+   frame 4453-4620 and 4049 on: With more than one weapon, "do attack" and "do approach" errored until I added a click, including approach.
+   frame 15439-15671: At the top of the fall I could not tell where the way on was. The view was almost all grey underside. I tried looking up, climbing west (it reported y -3 m as the target's top) and jumping, which dropped me.
+   frame 19797-19917: The crag climb stopped 0.4 m short of a jump. A held jump by hand left the camera against rock.
+   frame 20109-22005: The lid hole never got closer ("no nearer for 10s, now 681 m"). I gave up on it.
+   frame 22029-33087: The walk back to the wreck was the dull stretch, about three minutes of game time with little for me to do.
+   frame 9:54 in session time (frame 35655): "use" refused the salve because I was not hurt enough, so I never tried it.
+   frame 36371: The score listed Hammer 11 thrown, 0 landed, although the replies had reported my maul hits on the maw and the two-legged creature. I could not tell what that column counts.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36371: Standing at the water's edge next to the body of the two-legged creature, with the herd and the brackenmaw some 35-50 m behind me. It was something else: I had passed the requested 36000 frames, 10 minutes and 100 commands, and decided to stop. I was not dead and the game had not ended.
+   What I still wanted to do next, and what stopped me: find the way past the top of the waterfall onto the roof, reach the lid hole, and knock the brackenmaw over with the maul. Nothing in the game stopped the last one; I just decided to stop. The other two I had tried and not worked out.
+
+4. I wish I could ...
+   see where the next foothold is from the top of the fall (trying to get onto the roof, frames 15439-15671)
+   be warned before a jump that there is nothing under it (jumping west off the climb-out, frame 15671)
+   ask "what is that?" about a landmark such as the lid hole or the course before walking there (frames 10984, 19797)
+   walk to somewhere I can plainly see without being told it has not been on my screen (frame 2974)
+   drink a salve whenever I like, just to see it (frame 35655)
+
+5. It would be cool if ...
+   the herd remembered that I hit the maw near them and behaved differently toward me
+   the dead young stayed and the herd came back to it later
+   the long walk back had something small happening close by
+   the top of the fall gave a clear sign of the route onward, such as a light or a draught sound
+
+6. Would I go on? Yes. The place kept giving me things to walk toward, and the creatures did things on their own (the stalk at frames 1301-3635, the mourning at 33637) that I would like to see more of. What would put me off is long crossings and climbs where I cannot tell whether a way exists (frames 19797-22005).
+
+7. Answers at pauses
+   The game did not ask a question at any pause.
+
