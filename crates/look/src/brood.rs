@@ -345,38 +345,84 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
     c.map(|x| (x * k).clamp(0.0, 1.0))
 }
 
+/// The colour of an eye: one of three, so the renderer can hold a material
+/// for each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Iris {
+    /// A hunter's amber.
+    Hunter,
+    /// A grazer's pale gold.
+    Grazer,
+    /// A blind animal's cloud.
+    Clouded,
+}
+
+impl Iris {
+    /// In the order of the enum: `ALL[i as usize] == i`.
+    pub const ALL: [Iris; 3] = [Iris::Hunter, Iris::Grazer, Iris::Clouded];
+
+    pub const fn colour(self) -> Rgb {
+        match self {
+            Iris::Hunter => [1.0, 0.56, 0.14],
+            Iris::Grazer => [1.0, 0.86, 0.36],
+            Iris::Clouded => [0.80, 0.83, 0.86],
+        }
+    }
+}
+
+/// The pupil of every sighted eye.
+pub const PUPIL: Rgb = [0.05, 0.03, 0.03];
+
+/// What a dead animal's skin is multiplied by.
+pub const DEAD: Rgb = [0.30, 0.28, 0.28];
+
+/// How a dead skin takes the light: `(roughness, reflectance)`.
+pub const DEAD_SHEEN: (f32, f32) = (1.0, 0.5);
+
+/// How a hide takes the light: `(roughness, reflectance)`.
+pub const fn sheen(hide: Hide) -> (f32, f32) {
+    match hide {
+        Hide::Slick => (0.22, 0.5),
+        Hide::Chitin => (0.34, 0.45),
+        Hide::Shell => (0.5, 0.35),
+        Hide::Plates => (0.66, 0.25),
+        Hide::Skin => (0.78, 0.2),
+        Hide::Feathers => (0.9, 0.12),
+        Hide::Fur => (0.97, 0.06),
+    }
+}
+
 /// What an animal's eyes look like.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
-    pub iris: Rgb,
-    /// None for a blind animal: a clouded eye has no pupil.
-    pub pupil: Option<Rgb>,
+    pub iris: Iris,
+    /// A clouded eye has no pupil.
+    pub pupil: bool,
     /// Its radius as a share of the head's lesser half-width.
     pub size: f32,
 }
 
 /// The eyes an animal's senses give it.
 pub fn eyes(g: &Genome) -> Eye {
-    let hunter = g.sliders.aggression.to_f32_for_render() > 0.5;
-    let iris = if hunter {
-        [1.0, 0.56, 0.14]
+    let iris = if g.sliders.aggression.to_f32_for_render() > 0.5 {
+        Iris::Hunter
     } else {
-        [1.0, 0.86, 0.36]
+        Iris::Grazer
     };
     match g.mind.senses.eyes {
         Eyes::None => Eye {
-            iris: [0.80, 0.83, 0.86],
-            pupil: None,
+            iris: Iris::Clouded,
+            pupil: false,
             size: 0.22,
         },
         Eyes::Poor => Eye {
             iris,
-            pupil: Some([0.05, 0.03, 0.03]),
+            pupil: true,
             size: 0.24,
         },
         Eyes::Sharp | Eyes::Perfect => Eye {
             iris,
-            pupil: Some([0.05, 0.03, 0.03]),
+            pupil: true,
             size: 0.30,
         },
     }
@@ -465,6 +511,19 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_eyes_and_the_sheen_are_named_once_and_in_range() {
+        for (i, iris) in Iris::ALL.into_iter().enumerate() {
+            assert_eq!(iris as usize, i);
+        }
+        let colours = Iris::ALL.map(Iris::colour).into_iter().chain([PUPIL, DEAD]);
+        assert!(colours.flatten().all(|x| (0.0..=1.0).contains(&x)));
+        for hide in Hide::ALL {
+            let (rough, mirror) = sheen(hide);
+            assert!((0.0..=1.0).contains(&rough) && (0.0..=1.0).contains(&mirror));
         }
     }
 

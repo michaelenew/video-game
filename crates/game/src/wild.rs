@@ -9,8 +9,10 @@
 //! **Its skin is its genes'** (`look::brood`): each part's box carries vertex
 //! colours worked out once from the body at rest -- the coat of its hide,
 //! darker above and pale below, its weapons in bone -- and the head carries
-//! two eyes. Dead, the same skin is darkened. The meshes are made the first
-//! frame a place keeps its creatures, never in a fight.
+//! two eyes. Dead, the same skin is darkened. The meshes are painted a few a
+//! frame from the first frame a place keeps its creatures ([`paint_some`]),
+//! the awake ones first; a kind not yet painted is the plain box in its
+//! flank's colour.
 //!
 //! A fixed pool of boxes is spawned at startup (four creatures of at most
 //! `MAX_PARTS` parts) and moved; nothing is spawned in a fight.
@@ -58,11 +60,24 @@ pub struct EyePiece(pub usize, pub usize, pub bool);
 /// How finely a part's box is cut for its paint, at the least and the most.
 const CUT: (f32, f32) = (4.0, 12.0);
 
-/// One kind's skin: a painted box a part, one for a swarm's member, and where
-/// its eyes are.
+/// How many vertices are painted in a frame, and then the box in hand is
+/// finished: what keeps a place's painting out of any one frame.
+const VERTICES_A_FRAME: usize = 2000;
+
+/// One kind's skin, painted a box at a time: a box a part, one for a swarm's
+/// member, and where its eyes are.
 struct KindSkin {
+    /// Its body at rest, and the extent of it: how long, how high, and where
+    /// its lowest point is.
+    rest: Vec<PartBox>,
+    length: f32,
+    height: f32,
+    floor: f32,
+    coat: Coat,
+    /// The boxes painted so far, in the order of the parts.
     parts: Vec<Handle<Mesh>>,
-    member: Handle<Mesh>,
+    /// Painted last.
+    member: Option<Handle<Mesh>>,
     hide: usize,
     head: Option<usize>,
     eye: brood::Eye,
@@ -74,8 +89,10 @@ pub struct Slab(pub usize);
 
 #[derive(Resource)]
 pub struct Coats {
-    /// A kind's skin, made when its place first keeps its creatures.
+    /// A kind's skin, begun once its place keeps its creatures.
     skins: Vec<Option<KindSkin>>,
+    /// A kind's flank, on the plain box, for what is not painted yet.
+    plain: Vec<Handle<SkinMaterial>>,
     /// The plain box: a slab, and a stone indicator, whose colour is its
     /// material's.
     cube: Handle<Mesh>,
@@ -85,9 +102,9 @@ pub struct Coats {
     /// What the stone indicator parts of each live slot are drawn in: a
     /// material a slot, because a windup changes it.
     stone: [Handle<SkinMaterial>; LIVE],
-    /// Eyes are lit from within, so they are found in the dark: the two
-    /// sighted irises, the clouded one, and the pupil.
-    irises: [(brood::Rgb, Handle<StandardMaterial>); 3],
+    /// Eyes are lit from within, so they are found in the dark: one for each
+    /// [`brood::Iris`], and the pupil.
+    irises: [Handle<StandardMaterial>; brood::Iris::ALL.len()],
     pupil: Handle<StandardMaterial>,
 }
 
@@ -122,28 +139,23 @@ pub fn setup(
 ) {
     // The skin the fighters and the grown creatures are drawn in, so the
     // boxes take a place's shade and its fill as every other body does.
-    let alive = std::array::from_fn(|i| {
-        let (roughness, reflectance) = match Hide::ALL[i] {
-            Hide::Slick => (0.22, 0.5),
-            Hide::Chitin => (0.34, 0.45),
-            Hide::Shell => (0.5, 0.35),
-            Hide::Plates => (0.66, 0.25),
-            Hide::Skin => (0.78, 0.2),
-            Hide::Feathers => (0.9, 0.12),
-            Hide::Fur => (0.97, 0.06),
-        };
+    let mut body = |colour: brood::Rgb, (roughness, reflectance): (f32, f32)| {
         skins.add(crate::still::skin(StandardMaterial {
-            base_color: Color::WHITE,
+            base_color: srgb(colour),
             perceptual_roughness: roughness,
             reflectance,
             ..default()
         }))
-    });
-    let dead = skins.add(crate::still::skin(StandardMaterial {
-        base_color: Color::srgb(0.30, 0.28, 0.28),
-        perceptual_roughness: 1.0,
-        ..default()
-    }));
+    };
+    // A painted mesh carries its own colour.
+    let alive = std::array::from_fn(|i| body([1.0; 3], brood::sheen(Hide::ALL[i])));
+    let dead = body(brood::DEAD, brood::DEAD_SHEEN);
+    let plain = (0..ALL)
+        .map(|k| {
+            let g = world::genome_of(k);
+            body(Coat::of(g).flank, brood::sheen(g.minors.hide))
+        })
+        .collect();
     let cube = meshes.add(crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None));
     let mut unlit = |c: brood::Rgb| {
         materials.add(StandardMaterial {
@@ -152,8 +164,8 @@ pub fn setup(
             ..default()
         })
     };
-    let irises = [[1.0, 0.56, 0.14], [1.0, 0.86, 0.36], [0.80, 0.83, 0.86]].map(|c| (c, unlit(c)));
-    let pupil = unlit([0.05, 0.03, 0.03]);
+    let irises = brood::Iris::ALL.map(|i| unlit(i.colour()));
+    let pupil = unlit(brood::PUPIL);
     let rest = magic::stone_tell(0.0, false);
     let stone = std::array::from_fn(|_| skins.add(crate::still::skin(stone_material(&rest))));
     let slab = materials.add(StandardMaterial {
@@ -208,6 +220,7 @@ pub fn setup(
     }
     commands.insert_resource(Coats {
         skins: (0..ALL).map(|_| None).collect(),
+        plain,
         cube,
         alive,
         dead,
@@ -223,38 +236,73 @@ fn linear(c: brood::Rgb) -> [f32; 4] {
     [l.red, l.green, l.blue, 1.0]
 }
 
-/// **A kind's skin**: its body at rest, each part's unit box painted where it
-/// lies on that body.
-fn skin_of(kind: usize, meshes: &mut Assets<Mesh>) -> KindSkin {
-    let g = world::genome_of(kind);
-    let coat = Coat::of(g);
-    let rest = world::Live {
-        kind: kind as u8,
-        health: 1,
-        ..world::Live::EMPTY
-    };
-    let blank = PartBox {
-        centre: sim::V3::ZERO,
-        axes: [sim::V3::ZERO; 3],
-        half: sim::V3::ZERO,
-        name: "",
-    };
-    let mut boxes = [blank; MAX_PARTS];
-    let n = world::boxes(&rest, 0, sim::V3::ZERO, &mut boxes);
-    let boxes = &boxes[..n];
-    // The body's own extent: how long it is, how high it stands.
-    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-    for b in boxes {
-        let (turn, size) = placed(b);
-        let h = size * 0.5;
-        let m = Mat3::from_quat(turn);
-        let reach = m.x_axis.abs() * h.x + m.y_axis.abs() * h.y + m.z_axis.abs() * h.z;
-        lo = lo.min(v(b.centre) - reach);
-        hi = hi.max(v(b.centre) + reach);
+impl KindSkin {
+    /// Measure a kind's body at rest; nothing is painted yet.
+    fn begin(kind: usize) -> KindSkin {
+        let g = world::genome_of(kind);
+        let live = world::Live {
+            kind: kind as u8,
+            health: 1,
+            ..world::Live::EMPTY
+        };
+        let blank = PartBox {
+            centre: sim::V3::ZERO,
+            axes: [sim::V3::ZERO; 3],
+            half: sim::V3::ZERO,
+            name: "",
+        };
+        let mut boxes = [blank; MAX_PARTS];
+        let n = world::boxes(&live, 0, sim::V3::ZERO, &mut boxes);
+        let rest = boxes[..n].to_vec();
+        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for b in &rest {
+            let (turn, size) = placed(b);
+            let h = size * 0.5;
+            let m = Mat3::from_quat(turn);
+            let reach = m.x_axis.abs() * h.x + m.y_axis.abs() * h.y + m.z_axis.abs() * h.z;
+            lo = lo.min(v(b.centre) - reach);
+            hi = hi.max(v(b.centre) + reach);
+        }
+        KindSkin {
+            length: (hi.x - lo.x).max(0.3),
+            height: (hi.y - lo.y).max(0.1),
+            floor: lo.y,
+            coat: Coat::of(g),
+            parts: Vec::with_capacity(rest.len()),
+            member: None,
+            hide: Hide::ALL
+                .iter()
+                .position(|h| *h == g.minors.hide)
+                .unwrap_or(0),
+            head: rest.iter().position(|b| b.name == "head"),
+            eye: brood::eyes(g),
+            rest,
+        }
     }
-    let (length, height) = ((hi.x - lo.x).max(0.3), (hi.y - lo.y).max(0.1));
-    let paint = |part: Part, centre: Vec3, turn: Quat, size: Vec3| {
-        let cuts = (size.max_element() / length * 30.0).clamp(CUT.0, CUT.1) as usize;
+
+    fn done(&self) -> bool {
+        self.member.is_some()
+    }
+
+    /// Paint the next box, and say how many vertices it took: nought once
+    /// every box is painted.
+    fn paint_next(&mut self, kind: usize, meshes: &mut Assets<Mesh>) -> usize {
+        let (part, centre, turn, size) = match self.rest.get(self.parts.len()) {
+            Some(b) => {
+                let (turn, size) = placed(b);
+                (Part::of(b.name), v(b.centre), turn, size)
+            }
+            None if self.member.is_none() => {
+                // A swarm's member is one small body of the kind's own coat.
+                let h = world::member_half(kind);
+                let size = Vec3::new(f(h.x), f(h.z), f(h.y)) * 2.0;
+                let middle = Vec3::new(0.0, self.floor + size.y * 0.5, 0.0);
+                (Part::Body, middle, Quat::IDENTITY, size)
+            }
+            None => return 0,
+        };
+        let g = world::genome_of(kind);
+        let cuts = (size.max_element() / self.length * 30.0).clamp(CUT.0, CUT.1) as usize;
         let (mut mesh, at, normal) = gridded(cuts);
         let colours: Vec<[f32; 4]> = at
             .iter()
@@ -266,43 +314,51 @@ fn skin_of(kind: usize, meshes: &mut Assets<Mesh>) -> KindSkin {
                     .normalize_or_zero()
                     .y;
                 linear(brood::paint(
-                    &coat,
+                    &self.coat,
                     g,
                     part,
                     brood::Point {
-                        at: [world.x, world.y - lo.y, world.z],
+                        at: [world.x, world.y - self.floor, world.z],
                         up,
                         local: (p * 2.0).to_array(),
-                        length,
-                        height,
+                        length: self.length,
+                        height: self.height,
                     },
                 ))
             })
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
-        mesh
-    };
-    let parts = boxes
-        .iter()
-        .map(|b| {
-            let (turn, size) = placed(b);
-            meshes.add(paint(Part::of(b.name), v(b.centre), turn, size))
-        })
-        .collect();
-    // A swarm's member is one small body of the kind's own coat.
-    let h = world::member_half(kind);
-    let size = Vec3::new(f(h.x), f(h.z), f(h.y)) * 2.0;
-    let middle = Vec3::new(0.0, lo.y + size.y * 0.5, 0.0);
-    KindSkin {
-        parts,
-        member: meshes.add(paint(Part::Body, middle, Quat::IDENTITY, size)),
-        hide: Hide::ALL
-            .iter()
-            .position(|h| *h == g.minors.hide)
-            .unwrap_or(0),
-        head: boxes.iter().position(|b| b.name == "head"),
-        eye: brood::eyes(g),
+        if self.parts.len() < self.rest.len() {
+            self.parts.push(meshes.add(mesh));
+        } else {
+            self.member = Some(meshes.add(mesh));
+        }
+        at.len()
     }
+}
+
+/// **A frame's painting**: the first kind in `order` not yet painted is begun
+/// (and that is the frame's work: its body is measured), or has boxes painted
+/// until [`VERTICES_A_FRAME`] are. `order` names the awake kinds first. The
+/// vertices painted, or `None` when all of `order` is painted.
+fn paint_some(
+    skins: &mut [Option<KindSkin>],
+    mut order: impl Iterator<Item = usize>,
+    meshes: &mut Assets<Mesh>,
+) -> Option<usize> {
+    let kind = order.find(|&k| !skins[k].as_ref().is_some_and(KindSkin::done))?;
+    let Some(skin) = skins[kind].as_mut() else {
+        skins[kind] = Some(KindSkin::begin(kind));
+        return Some(0);
+    };
+    let mut painted = 0;
+    while painted < VERTICES_A_FRAME {
+        match skin.paint_next(kind, meshes) {
+            0 => break,
+            n => painted += n,
+        }
+    }
+    Some(painted)
 }
 
 /// **A unit box with rounded edges, cut evenly**: the very surface of
@@ -426,13 +482,18 @@ pub fn place_mites(
             scale: halves[m.slot as usize],
         };
         let kind = w.bred.live[m.slot as usize].kind as usize;
-        let Some(skin) = coats.skins[kind.min(ALL - 1)].as_ref() else {
-            continue;
+        let kind = kind.min(ALL - 1);
+        let painted = coats.skins[kind]
+            .as_ref()
+            .and_then(|s| Some((s.member.as_ref()?, s.hide)));
+        let (member, skin) = match painted {
+            Some((member, hide)) => (member, &coats.alive[hide]),
+            None => (&coats.cube, &coats.plain[kind]),
         };
-        if mesh.0 != skin.member {
-            mesh.0 = skin.member.clone();
+        if mesh.0 != *member {
+            mesh.0 = member.clone();
         }
-        material.0 = coats.alive[skin.hide].clone();
+        material.0 = skin.clone();
         *visible = Visibility::Inherited;
     }
 }
@@ -471,12 +532,12 @@ pub fn place(
         }
         return;
     }
-    // Every skin of this place's kinds, made the first frame it keeps them.
-    for kind in world::kinds_of(w.arena) {
-        if coats.skins[kind].is_none() {
-            coats.skins[kind] = Some(skin_of(kind, &mut meshes));
-        }
-    }
+    // This place's skins, a little of them each frame, the awake kinds first.
+    let awake = w.bred.live.iter().filter(|l| l.here());
+    let order = awake
+        .map(|l| (l.kind as usize).min(ALL - 1))
+        .chain(world::kinds_of(w.arena));
+    paint_some(&mut coats.skins, order, &mut meshes);
     let origin = w.map_origin();
     // What each slot's stone indicator is doing: swelling and warming
     // through a stone windup, resting in grey otherwise.
@@ -525,10 +586,8 @@ pub fn place(
             *visible = Visibility::Hidden;
             continue;
         }
-        let Some(skin) = coats.skins[(live.kind as usize).min(ALL - 1)].as_ref() else {
-            *visible = Visibility::Hidden;
-            continue;
-        };
+        let kind = (live.kind as usize).min(ALL - 1);
+        let skin = coats.skins[kind].as_ref();
         // A stone look is the stone's, and swells through a stone windup.
         let stone = live.alive() && b.name.starts_with("look.stone.");
         let swell = if stone { tells[slot].swell } else { 1.0 };
@@ -537,20 +596,23 @@ pub fn place(
             rotation: turn,
             scale: size * swell,
         };
-        let painted = if stone {
-            &coats.cube
-        } else {
-            skin.parts.get(part).unwrap_or(&coats.cube)
+        // Not painted yet: the plain box in the flank's colour.
+        let own = skin.and_then(|s| Some((s.parts.get(part)?, s.hide)));
+        let painted = match own {
+            Some((painted, _)) if !stone => painted,
+            _ => &coats.cube,
         };
         if mesh.0 != *painted {
             mesh.0 = painted.clone();
         }
         material.0 = if stone {
             coats.stone[slot].clone()
-        } else if live.alive() {
-            coats.alive[skin.hide].clone()
-        } else {
+        } else if !live.alive() {
             coats.dead.clone()
+        } else if let Some((_, hide)) = own {
+            coats.alive[hide].clone()
+        } else {
+            coats.plain[kind].clone()
         };
         *visible = Visibility::Inherited;
     }
@@ -562,7 +624,7 @@ pub fn place(
             .then(|| coats.skins[(live.kind as usize).min(ALL - 1)].as_ref())
             .flatten()
             .and_then(|skin| Some((skin, skin.head.filter(|&h| h < counts[slot])?)));
-        let Some((skin, head)) = seen.filter(|(s, _)| !pupil || s.eye.pupil.is_some()) else {
+        let Some((skin, head)) = seen.filter(|(s, _)| !pupil || s.eye.pupil) else {
             *visible = Visibility::Hidden;
             continue;
         };
@@ -587,11 +649,7 @@ pub fn place(
         material.0 = if pupil {
             coats.pupil.clone()
         } else {
-            coats
-                .irises
-                .iter()
-                .find(|(c, _)| *c == skin.eye.iris)
-                .map_or_else(|| coats.pupil.clone(), |(_, m)| m.clone())
+            coats.irises[skin.eye.iris as usize].clone()
         };
         *visible = Visibility::Inherited;
     }
@@ -636,6 +694,70 @@ pub fn place_slabs(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every kind of the Underfall gets painted, the awake one first, and no
+    /// frame paints more than its share and the box in hand.
+    #[test]
+    fn a_places_skins_are_painted_a_little_at_a_time_the_awake_first() {
+        let mut meshes = Assets::<Mesh>::default();
+        let mut skins: Vec<Option<KindSkin>> = (0..ALL).map(|_| None).collect();
+        let awake = 7;
+        let order = || std::iter::once(awake).chain(0..3);
+        let mut frames = 0;
+        while let Some(painted) = paint_some(&mut skins, order(), &mut meshes) {
+            assert!(painted < VERTICES_A_FRAME + 6 * 13 * 13);
+            let others = skins.iter().take(3).any(Option::is_some);
+            assert!(!others || skins[awake].as_ref().is_some_and(KindSkin::done));
+            frames += 1;
+            assert!(frames < 1000);
+        }
+        for k in order() {
+            let s = skins[k].as_ref().expect("begun");
+            assert_eq!(s.parts.len(), s.rest.len());
+            assert!(s.member.is_some());
+        }
+    }
+
+    /// What painting the Underfall costs, frame by frame:
+    /// `cargo test --release -p game --bin game skin_paint_report -- --ignored --nocapture`
+    #[test]
+    #[ignore = "a report"]
+    fn skin_paint_report() {
+        let mut meshes = Assets::<Mesh>::default();
+        let mut skins: Vec<Option<KindSkin>> = (0..ALL).map(|_| None).collect();
+        for pass in ["cold", "warm"] {
+            skins.iter_mut().for_each(|s| *s = None);
+            meshes = Assets::default();
+            let (mut ms, mut begins) = (Vec::new(), Vec::new());
+            loop {
+                let from = std::time::Instant::now();
+                let painted = paint_some(&mut skins, 0..world::KINDS, &mut meshes);
+                let t = from.elapsed().as_secs_f64() * 1000.0;
+                match painted {
+                    None => break,
+                    Some(0) => begins.push(t),
+                    Some(_) => ms.push(t),
+                }
+            }
+            let most = |v: &[f64]| v.iter().cloned().fold(0.0, f64::max);
+            let sum = |v: &[f64]| v.iter().sum::<f64>();
+            let (mut verts, mut bytes) = (0, 0);
+            for (_, m) in meshes.iter() {
+                verts += m.count_vertices();
+                bytes += m.get_vertex_buffer_size() + m.indices().map_or(0, |i| i.len() * 4);
+            }
+            eprintln!(
+                "{pass}: {} meshes, {verts} vertices, {bytes} bytes; {:.1} ms in all; \
+                 {} begin frames, worst {:.2} ms; {} paint frames, worst {:.2} ms",
+                meshes.len(),
+                sum(&ms) + sum(&begins),
+                begins.len(),
+                most(&begins),
+                ms.len(),
+                most(&ms),
+            );
+        }
+    }
 
     /// The painted box is the box that was there: the same surface, facing
     /// out.
