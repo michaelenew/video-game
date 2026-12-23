@@ -313,6 +313,66 @@ fn after_giving_up_it_does_not_find_the_fighter_again_inside_the_cool_down() {
     );
 }
 
+/// **A scratch is not a wound**: giving a chase up at a point under its full
+/// health, it goes back to its loop as an unhurt one does; badly hurt, it
+/// limps home.
+#[test]
+fn a_scratch_does_not_send_it_limping_home() {
+    for (share, limps) in [(99, false), (50, true)] {
+        let mut w = awake(12.0);
+        let m = w.monsters[0].as_mut().unwrap();
+        m.health = m.sp().health() * share / 100;
+        for _ in 0..5000 {
+            let m = w.monsters[0].as_mut().unwrap();
+            m.pursuit.chase = knob(Knob::Stamina) as u16;
+            w.players[0].health = 10_000_000;
+            w.advance(idle());
+            if hunter(&w).pursuit.cooling() {
+                break;
+            }
+        }
+        assert!(hunter(&w).pursuit.cooling(), "it never gave up");
+        let home = brackenmaw::take_phase(&hunter(&w)) == brackenmaw::TakePhase::Home;
+        assert_eq!(home, limps, "at {share}% of its health");
+    }
+}
+
+/// **It stirs for somebody beside it**: resting at its den in the cool-down
+/// of a chase it gave up, a fighter eight metres off is let be, and one who
+/// comes and stands by it is not.
+#[test]
+fn resting_it_stirs_for_a_fighter_beside_it() {
+    let mut w = awake(12.0);
+    let line = knob(Knob::BreakOff);
+    let m = w.monsters[0].as_mut().unwrap();
+    m.health = m.sp().health() * (line - 5) / 100;
+    let far = w.players[0].pos;
+    for _ in 0..6000 {
+        w.players[0].pos = far;
+        w.players[0].health = 10_000_000;
+        w.advance(idle());
+        if brackenmaw::resting(&hunter(&w)) {
+            break;
+        }
+    }
+    assert!(brackenmaw::resting(&hunter(&w)), "it got home and rests");
+    let mut beside = |off: f32| {
+        for _ in 0..120 {
+            w.monsters[0].as_mut().unwrap().pursuit.cool = 600;
+            let at = hunter(&w).pos;
+            w.players[0].pos = ground(&w, met(at.x) - off, met(at.z));
+            w.players[0].health = 10_000_000;
+            w.advance(idle());
+            if !brackenmaw::at_its_loop(&hunter(&w)) {
+                return true;
+            }
+        }
+        false
+    };
+    assert!(!beside(8.0), "eight metres off, it has given up on them");
+    assert!(beside(2.5), "beside it, it does not stir");
+}
+
 // ---------------------------------------------------------------------------
 // The same rule, for a bred creature
 // ---------------------------------------------------------------------------

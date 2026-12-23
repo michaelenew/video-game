@@ -532,6 +532,11 @@ pub struct FightDecl {
     /// short of its aim point it pulls up, for the moves that do. `None` runs
     /// the whole of its active frames, wherever that is.
     pub pulls_up: Option<fn(&crate::monster::Monster, u8) -> Option<Fx>>,
+    /// **Is it past flinching now?** Then a blow over its flinch threshold
+    /// takes its health and does not stop it. What takes it off its feet (a
+    /// topple, a broken leg, a burst over its strain) still does. `None`
+    /// flinches every time.
+    pub braced: Option<fn(&crate::monster::Monster) -> bool>,
     // ---- a body with more legs than a clip can say ----
     /// **Its own say on the pose**, after the shared layers: handed the
     /// creature and the pose so far, it returns the pose to build the rig
@@ -718,6 +723,7 @@ impl FightDecl {
         glance: None,
         lob_height: None,
         pulls_up: None,
+        braced: None,
         repose: None,
         guard: None,
         covers: None,

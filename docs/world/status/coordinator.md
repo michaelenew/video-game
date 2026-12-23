@@ -2009,3 +2009,20 @@ Underfall round 13 goes now.
 - Owner asked about the Shelf's direction and where class advancement
   lives; my lean (a trainer at the top of a climb; unruled) is in chat.
 - All leads holding. Wake set for 19:10Z.
+
+## 2026-12-23 20:30 UTC — Creature's standing fighter and den rule merged; the owner's ruling
+
+- The owner ruled: the fantasy is the hunt; the opening's player is a
+  recruit of a hunters' expedition with a chain of command, not a
+  prisoner. In the plan ("2026-12-23: the fantasy is the hunt") and the
+  lead brief. Shelf woken (one worker): lures for the open plain.
+- Merged whole: `claude/world-creatures` b64d85fe. On 36bb4df5; gate PASS
+  at 5b6f721b (704 s, 3309 passed, timing OK); status file since; the
+  line since moved only in the plan and brief.
+- One flinch then none until its own blow lands (Brackenmaw); blows on a
+  downed creature's soft place no longer count to the next topple (all
+  hand-made). Standing-and-tapping still wins, at ~400 of 1000 health; the
+  Blood mage still ends whole (its kit, "Creature worth" 160%: OWNER).
+- Den rule: U14, U32, U31 moved off the ways; killing stops 6 -> 0. The
+  west meadow is now dangerous. Proposal for the owner: health 7700.
+- Underfall: the hole's edge reads (3 blind walks, nobody fell in).
