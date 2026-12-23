@@ -5064,6 +5064,11 @@ pub fn breed_swim_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwimSpeed))
 }
 
+/// How deep a land creature wades, as a share of its height.
+pub fn breed_wade_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedWadeShare))
+}
+
 /// A clinger's pace on a wall or a roof, as a share of its top speed.
 pub fn breed_cling_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedClingSpeed))
@@ -5478,6 +5483,16 @@ pub fn part_reach() -> Fx {
 /// What a grown morph's next stage adds to its size, as a share.
 pub fn morph_elder() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::MorphElder))
+}
+
+/// What a morph's meals swell it by at most, on the size slider.
+pub fn morph_swell() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphSwell))
+}
+
+/// The metres of creature eaten at which it has half of that.
+pub fn morph_swell_half() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphSwellHalf))
 }
 
 /// Stages a grown morph can pass.
@@ -6279,6 +6294,12 @@ pub fn salvage_salve_floor() -> i32 {
 pub fn salvage_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageReach))
 }
+/// How near the broken rock at the top of the Underfall's climb a Novice
+/// stands to take its first class.
+pub fn salvage_top_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SalvageTopReach))
+}
+
 /// How far off the wagon's creak is heard.
 pub fn salvage_heard() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageHeard))

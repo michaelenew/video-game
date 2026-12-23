@@ -57,7 +57,7 @@ pub struct Heels {
     /// Each seat's walker: its mood and where it is going.
     walker: [Walker; MAX_PLAYERS],
     /// Each seat's walk and size, and the body they were worked out for.
-    walk: [Option<(u64, Walk)>; MAX_PLAYERS],
+    walk: [Option<((u64, i32, u8), Walk)>; MAX_PLAYERS],
     /// Where the world's coordinates were last frame.
     origin: Option<Vec3>,
 }
@@ -76,6 +76,17 @@ pub fn fx(v: f32) -> sim::Fx {
 
 fn fx3(v: Vec3) -> sim::V3 {
     sim::V3::new(fx(v.x), fx(v.y), fx(v.z))
+}
+
+impl Heels {
+    /// **Hiding, out of a feeding's reach of `from`**: how far off, metres.
+    pub fn hiding_from(&self, seat: usize, from: Vec3) -> Option<f32> {
+        let h = self.seat[seat];
+        let radius = self.walk[seat].map_or(0.0, |(_, w)| w.radius);
+        let gap = Vec2::new(h.at.x - from.x, h.at.z - from.z).length();
+        let reach = sim::tuning::morph_reach().to_f32_for_render() + radius;
+        (h.placed && h.low && gap > reach).then_some(gap)
+    }
 }
 
 /// Each seat's morph moved on a frame.
@@ -114,7 +125,7 @@ pub fn follow(
         }
         // Its walk, worked out once each time its body changes.
         let m = &keeping.held().morphs[i];
-        let key = m.genome.fingerprint() ^ (m.growth.raw() as u64) << 40;
+        let key = (m.genome.fingerprint(), m.growth.raw(), m.heft);
         let gait = match walk[i] {
             Some((k, gait)) if k == key => gait,
             _ => {

@@ -37,7 +37,7 @@ use sim::input::{Destination, Travel};
 use sim::keep::Item;
 use sim::math::V3;
 use sim::morph_seat::{MorphSeat, WRECK};
-pub use sim::morph_seat::{STAND_IN, donor_genome, stood_in_by};
+pub use sim::morph_seat::{bulk_of, donor_genome};
 use sim::species::{self, SpeciesId};
 use sim::tuning as t;
 
@@ -219,6 +219,15 @@ impl Kept {
         self.free(w) || flat(self.home, me).raw() <= t::morph_reach().raw()
     }
 
+    /// Out, hiding, and further from `me` than a feeding reaches: how far
+    /// off it is (m).
+    pub fn hiding_from(&self, w: &World, me: V3) -> Option<f32> {
+        let gap = flat(self.at, me);
+        let reach = t::morph_reach().add(self.body(w).radius);
+        (self.free(w) && self.walker.placed && self.walker.low() && gap.raw() > reach.raw())
+            .then(|| gap.to_f32_for_render())
+    }
+
     /// `item` is a part taken up from the wreck's floor: a take word, which
     /// names nothing -- the world finds the part and puts it in the bag -- and
     /// said. (A kill's part is the sim's: it puts it in the bag itself.)
@@ -314,6 +323,89 @@ pub fn say(l: &Line) -> String {
             }
         }
     }
+}
+
+/// The verb for taking in a part of this kind.
+fn verb(k: TrophyKind) -> &'static str {
+    use TrophyKind as K;
+    match k {
+        K::Tooth | K::Fang | K::Quill => "gnaws down",
+        K::Claw | K::Talon | K::Horn | K::Beak | K::Hoof | K::Plate | K::Shell => "cracks",
+        K::Feather | K::Pelt | K::Chitin | K::TailTip | K::Sac => "swallows",
+    }
+}
+
+/// Whether a part of this kind puts claws on its forelimbs.
+pub fn claws(k: TrophyKind) -> bool {
+    matches!(k, TrophyKind::Claw | TrophyKind::Talon)
+}
+
+/// [`say`], with a pair of limbs named for where it is on the body.
+fn say_plainly(l: &Line) -> String {
+    let pair = |i: usize| ["forelimbs", "middle legs", "rear legs", "hind legs"][i.min(3)];
+    match l {
+        Line::Limb(i, ..) => format!("its {} are remade", pair(*i)),
+        Line::NewLimb(i, _) => format!("new {} bud", pair(*i)),
+        Line::LostLimb(i) => format!("its {} go", pair(*i)),
+        Line::Tip(i, x) => format!("its {} end in {} now", pair(*i), low(x)),
+        other => say(other),
+    }
+}
+
+/// **One plain line of a meal**: what it took in, what its body did, and what
+/// you got. `lent` is the virtue and the seconds it holds, none where the
+/// meal lends nothing. `formless` is a morph that has eaten no egg: a blob,
+/// with no limbs to say anything of.
+pub fn meal_line(
+    item: Item,
+    feeding: &[Line],
+    passed: bool,
+    formless: bool,
+    lent: Option<(Virtue, u32)>,
+) -> String {
+    let (kind, of) = match item {
+        Item::Trophy(k, s) => (k, species_name(s)),
+        Item::Egg(s) => {
+            let s = species_name(s);
+            return format!("The morph breaks the {s} egg open: it starts over as a young {s}.");
+        }
+        Item::Gear(p) => return format!("The morph will not eat the {}.", p.name()),
+    };
+    let mut body = if claws(kind) && !formless {
+        format!("it swells and its forelimbs harden to {of} hooks")
+    } else if claws(kind) {
+        format!("it swells and grows {of} claws")
+    } else {
+        format!("it swells and a {of} knob pushes up on its back")
+    };
+    // What else of its body moved, two at most: the size is said already.
+    if !formless {
+        // The forelimbs are said already, when claws went on them.
+        let said = |l: &&Line| {
+            !matches!(l, Line::Size(_))
+                && !(claws(kind) && matches!(l, Line::Limb(0, ..) | Line::Tip(0, _)))
+        };
+        for l in feeding.iter().filter(said).take(2) {
+            body.push_str(", ");
+            body.push_str(&say_plainly(l));
+        }
+    }
+    if passed {
+        body.push_str(", and it passes a stage");
+    }
+    let mut out = format!(
+        "The morph {} the {of} {}: {body}",
+        verb(kind),
+        kind_name(kind)
+    );
+    if let Some((v, secs)) = lent {
+        out.push_str(&match v {
+            Virtue::Edge => format!("; your blows cut deeper for {secs} s"),
+            Virtue::Ward => format!("; blows cost you less for {secs} s"),
+        });
+    }
+    out.push('.');
+    out
 }
 
 impl Kept {
@@ -467,7 +559,14 @@ impl Kept {
     /// The body its walker walks.
     pub fn body(&self, w: &World) -> walk::Body {
         walk::Body {
-            radius: Fx::from_raw(self.size(w).raw() / 2),
+            // Half across, swelled by what it has eaten as it is drawn
+            // (`game::tended`).
+            radius: Fx::from_raw(
+                self.size(w)
+                    .mul(Fx::ONE.add(self.seat(w).morph.swell().mul(Fx::from_int(6))))
+                    .raw()
+                    / 2,
+            ),
             pace: t::heel_amble(),
         }
     }
@@ -603,6 +702,20 @@ impl Kept {
                 "walk to the cage (or let the morph out to follow you), then `feed`",
             ));
         }
+        // **Hiding, it is fed where it is and nowhere else**: a meal out of
+        // sight would tell you nothing.
+        if let Some(off) = self.hiding_from(w, me) {
+            let reach = t::morph_reach()
+                .add(self.body(w).radius)
+                .to_f32_for_render();
+            return Err(declined(
+                "hiding",
+                format!(
+                    "the morph is hiding, {off:.0} m off, and feed reaches {reach:.0} m from where it is"
+                ),
+                "go to it, or wait until it comes out, then `feed`",
+            ));
+        }
         let seat = self.seat(w);
         let Some(item) = seat.items().nth(i) else {
             return Err(declined("no_item", format!("no item {}", i + 1), ""));
@@ -612,10 +725,11 @@ impl Kept {
             // The one reason there is: it is not hungry. No part is refused
             // for what it is, and the reply says so.
             let (step, n) = (seat.appetite.step(), t::morph_steps().max(1));
+            let left = (t::morph_fight() - seat.appetite.fought).max(0);
             return Ok(format!(
-                "the morph is not hungry yet ({}, hunger {step} of {n}): it turns from the {} and it stays in your pack. It is not the part; it fills as you fight creatures (a second of fighting at a time).\n{}",
-                hunger_word(step, n),
+                "the morph turns its head from the {}: it is not hungry yet ({}, hunger {step} of {n}). It will eat after {left} more seconds of fighting creatures; the part stays in your pack.\n{}",
                 item_name(item),
+                hunger_word(step, n),
                 self.bag_text(w)
             ));
         }
@@ -642,53 +756,26 @@ impl Kept {
         };
         self.words.push((Travel::feed(item), None));
         self.told = 0;
-        let mut out = format!("the morph eats the {}.", item_name(item));
+        let lines: Vec<Line> = meal.feeding.iter().copied().collect();
+        let mut out = meal_line(
+            item,
+            &lines,
+            meal.passed,
+            ghost.morph.of == Morph::UNFORMED,
+            meal.virtue
+                .map(|v| (v, (t::morph_virtue().max(0) / 60) as u32)),
+        );
         if !was_free {
             out.push_str(" The bars give way; it comes out after you.");
         }
-        match item {
-            Item::Egg(s) => {
-                out.push_str(&format!(" It starts over as a young {}.", species_name(s)));
-            }
-            Item::Trophy(..) => {
-                let lines: Vec<String> = meal.feeding.iter().map(say).collect();
-                if !lines.is_empty() {
-                    out.push_str(&format!(" {}.", capital(&lines.join("; "))));
-                }
-                if meal.passed {
-                    out.push_str(&format!(
-                        " It has passed a stage: now {} ({} of {}).",
-                        ghost.morph.stage(),
-                        ghost.morph.tier,
-                        t::morph_stages()
-                    ));
-                } else if meal.was_grown && lines.is_empty() {
-                    out.push_str(" It is as grown as it will get; the meal only lends its virtue.");
-                }
-                let s = match item {
-                    Item::Trophy(_, s) => s,
-                    _ => meal.from,
-                };
-                if meal.was_grown && meal.from != s {
-                    out.push_str(&format!(
-                        " It leans toward the {}, which it has eaten most.",
-                        species_name(meal.from)
-                    ));
-                }
-                if !meal.own {
-                    out.push_str(&format!(
-                        " (The {} has no body of its own yet: eaten as {}.)",
-                        species_name(meal.from),
-                        species_name(stood_in_by(meal.from))
-                    ));
-                }
-                out.push_str(match meal.virtue {
-                    Some(Virtue::Ward) => " Something hard settles over you.",
-                    _ => " Your hands feel sharper.",
-                });
-            }
-            // The Novice's wreck is taken with `take`, never fed.
-            Item::Gear(_) => {}
+        if let Item::Trophy(_, s) = item
+            && meal.was_grown
+            && meal.from != s
+        {
+            out.push_str(&format!(
+                " It leans toward the {}, which it has eaten most.",
+                species_name(meal.from)
+            ));
         }
         out.push('\n');
         // What is left: the bag after the meal.
@@ -708,11 +795,4 @@ fn bag_of(s: &MorphSeat) -> String {
         .map(|(i, it)| format!("{}) {}", i + 1, item_name(it)))
         .collect();
     format!("bag: {}", items.join("  "))
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| {
-        f.to_uppercase().collect::<String>() + c.as_str()
-    })
 }

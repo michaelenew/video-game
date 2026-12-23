@@ -105,6 +105,15 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Winding down** (2026-12-22, the owner: "Aim for 2 leads and 2 workers now"): no new workers,
+  blind walkers among them. The three running finish. Then: 06 again (gated on line 0886386c),
+  one more offer of what is done and gated, a list of what is left, and park.
+
+- **Offer 06 sent** (2026-12-22; [offer-06](../systems/offer-06.md)): the leftovers of 05; gate
+  PASS at d357415a.
+- **The first class at the top** (branch `claude/world-systems-top`, held): a Novice takes a first
+  class at the top of the climb ([`top-reward.md`] on that branch). Waits for the Underfall's rounds
+  14 and 15; being moved to the rock they chose, `summit::BROKEN[0]` (`-top2`). Then a blind walk.
 - **Working** (2026-12-22; the owner opened the fleet to Friday 12-25, four workers a lead).
   Line 86e4b7ca merged. Running: **alive** (the morph close when safe, hiding in danger;
   backlog 2), **trophy** (a feeding seen, heard and told; backlog 2), **keepall** (kit and

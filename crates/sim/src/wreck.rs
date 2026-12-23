@@ -12,6 +12,7 @@
 //! buttons (`Novice` on the first frame, `Take`, `Mend`), and words what a
 //! frame did by comparing the world before and after. Fixed point only.
 
+use crate::class::{Class, MOVERS};
 use crate::input::Travel;
 use crate::keep::Item;
 use crate::math::V3;
@@ -80,6 +81,21 @@ pub fn hurt_enough(full: i32) -> i32 {
     full - need as i32
 }
 
+/// **What a class offers a Novice at the top of the climb, in a line**, as
+/// the game and `play` both say it.
+pub fn offer_line(class: Class) -> &'static str {
+    match class {
+        Class::Champion => {
+            "sword, hammer and spear; what you land builds momentum, and a Rush closes"
+        }
+        Class::ShadowReaver => "a second body you send out; the fight is where your shadow is",
+        Class::Elementalist => "raise stones, then work them with fire and wind",
+        Class::BloodMage => "cut to bleed them; blink to the blood you spill",
+        Class::DualMage => "light and dark aimed at yourself; dodge your own spells onto them",
+        Class::Bulwark => "not offered",
+    }
+}
+
 /// What lies of the wreck, and where: the world's own floor.
 pub fn ground(w: &World) -> Vec<(Piece, V3)> {
     w.loose
@@ -116,6 +132,12 @@ impl Camp {
         }
         self.words.push(word);
         true
+    }
+
+    /// Ask the world to make this Novice a `class`, on the next frame.
+    /// False if the world would refuse it, or it is already asked.
+    pub fn step_up(&mut self, w: &World, class: Class) -> bool {
+        w.may_step_up(0) && MOVERS.contains(&class) && self.queue(Travel::step_up(class))
     }
 
     /// What taking the nearest piece would do, as the world will do it.
@@ -172,6 +194,10 @@ impl Camp {
     pub fn after(&self, before: &World, now: &World, hp_before: i32) -> Vec<Note> {
         let mut out = Vec::new();
         let (was, kit) = (before.players[0].kit, now.players[0].kit);
+        // What a class step leaves behind did not break.
+        if kit.is_graduated() {
+            return out;
+        }
         if let Some(w) = was.weapon() {
             match (kit.weapon(), kit.left().0) {
                 (None, _) => out.push(Note::Broke(Broke::Weapon(w))),

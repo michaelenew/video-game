@@ -1,0 +1,85 @@
+REPORT
+
+1. What I did, in order
+frame 0: started `start underfall novice`. Novice at -21,24. Brackenmaw (m0, 7000 hp) at 90 m, prowling; lakestilts at 94 m. Wreck 17 m away.
+frame 22: `look round`. Eight bearings. Wreck is to the right, behind, at d17.
+frame 291: `do goto -34 34`. Arrived at the wreck (caravan wagon). Loot listed: boiled jerkin, wheelwright's maul, guard's spear, mail coat.
+frame 307: `take jerkin` (after walking within 3 m). Jerkin in hand, 25% turn.
+frame 328: `take spear`. Spear on lmb, 45 blows.
+frame 400: `take mail coat`. Mail (50% turn, ~600 dmg) worn; jerkin set down.
+frame 424-1624: `look round`, `watch 20s`. Nothing near; the red stakes and the lakestilts far off.
+frame 2034: `do approach near 40s`. Brackenmaw now at 55 m, "rushing" at a lakestilt 62 m ahead. Frightening.
+frame 2054: `get away from m0`, then took a salve pot from the ground at -32,65 (frame 2056: salves 1/2).
+frame 2076-2196: `go tree`, `go on`. Crawler sighted.
+frame 2901-2964: `go crag`, `go on`, `do attack near`. Many small creatures (crawlers, four-legged, six-legged).
+frame 5209: first kill, b1 four-legged (0.6 m) with spear, 5 blows.
+frame 5307-5364: attacked a legless crawler; a six-legged creature (b32, 6 m) hit me for 55 with a "conjure" strike. Mail halved it.
+frame 5452-5484: `get away` from the six-legged and brackenmaw (23 m, prowling). Got clear.
+frame 5484-6567: `go -34 34` back to the wreck. Went through a crawler/ lakestilt area.
+frame 7944: back at the wreck. `score` showed 7944 frames, one fall, 0 blows taken on my side except 55.
+frame 8373-8853: `go course`, then watched the lakestilt herd (about 10 of them, 600 hp each) at the lake shore for a while.
+frame 9818: kill #2, b21 four-legged (1.3 m) after dodging its stamp and hurl windups.
+frame 10081: kill #3, b6 four-legged (1.4 m).
+frame 10740: kill #4, b13 six-legged (0.7 m) after a rush dodge.
+frame 10184, 10911: `get away` from a six-legged b25/b7 and an "unseen ground" stop.
+frame 11898: kill #5, b12 four-legged (2 m) with spear, 7 blows.
+frame 11950-12418: fought b24 four-legged (3 m, 677 hp) while b22 hurled slabs at marks on the ground. Salve used at about frame 12230 (hp 822 -> 1000). Kill #6 at frame 12418.
+frame 12453-12742: fought b22 (1.3 m, pounce/hurl). Pounce and conjure hits from a six-legged (b11, 7 m, spitter) took me from 966 to 866.
+frame 13059: `get away from b11`, clear.
+frame 13059-15159: `go crag` (the crag: a tall stone pillar by the lake). Route went up a stone stair and onto a high ledge at y 26-57 m. Got stuck there (frame 15159 "slow", 16664 "slow").
+frame 15297-17284: `go down`, `go -34 34`, `climb`. Long walk on stone steps. Brackenmaw seen at 330-340 m.
+frame 17989: hard landing on a step stone (-7 hp).
+frame 18441: "go crag" arrived at 2.7 m from the crag; looked at it with `look 100 -10` (frame 18481). Jumped off a ledge (frame 18511), landed in the lake area (frame 18573, -28 hp).
+frame 18573: `do attack c18` -> "stuck: no way on, 15 landings tried". `go c18 swim` -> refused (no way).
+frame 19124: `go down` back to dry ground.
+frame 19938-20774: `go waterfall`, `go on`. More stone stairs.
+frame 22574: `watch 30s every 10s`. Brackenmaw went "creeping" then "head down on the ground, standing still" at 332 m (frame 22490).
+frame 23179: `go -34 34` ended by the herd at the lake; lakestilts (c10 LEADER, c13, c14, c16, c17, c18) were in the water 2-20 m away.
+frame 23315-23577: fought in the lakestilt herd. Jabs, kicks, charges (50 dmg each, mail halved). Killed c7 "young lakestilt" at 23577 (kill #7, last blow 60).
+frame 23628-23697: LEADER charge (dodge reported "over" but the charge still landed, -50, hp 711).
+frame 23923: spear splintered ("the spear's shaft splinters in your hands; you are bare-handed"). Leader at 365 hp.
+frame 23963-24023: walked away backward (`raw s`). In water.
+frame 23963-25619: `get away`, then `go -34 34` ("slow" at 25619; herd stopped following).
+frame 25619-27527: `go on`. Stuck on stone climbs, then walked on.
+frame 27551: `look round`. On a steep stone wall, bare hands, hp 711.
+frame 27551-34751: `watch 120s every 60s` (game time passed, nothing big happened; brackenmaw and herd far away).
+frame 36251: `watch 25s`. Session time reached 10:04.
+frame 36271: tried the three things I had not tried: `raw crouch 20` (no visible change in the reply; picture the same), `look 255 -40` with `eye 240x135` (a small picture written), and `fork 5 then obs` (new run r1.1 from frame 326, the same wreck state as the first run: "the game is deterministic").
+Also used `score`, `strip`, `obs`, `gear`, `use`, `take`, `go`, `climb`, `get away`, `do attack`, `do dodge`, `do goto`, `watch`, `look round`, `look <yaw> <pitch>`, `raw <keys> <n> wake`.
+
+2. The moments
+Arrival: frame 0. Expected a calm start. Got a Brackenmaw (7000 hp) prowling 90 m away, with lakestilts 94 m ahead.
+First sight: frame 0 (Brackenmaw, lakestilts, the wagon wreck 17 m right). The "look round" at frame 22 listed the wreck.
+First fight: frame 2964-2983 (a many-legged crawler, I dodged its drop windup at frame 2998). First landed kill: frame 5209 (four-legged, 0.6 m). First real damage: frame 5364 (-55 from a six-legged, b32, a conjure strike).
+First death: did not die. Lowest hp was 711 (frame 23697 and after). One salve used at about frame 12230.
+
+3. Where I was lost, bored or stuck
+- frame 15159: "go crag" put me on a high stone ledge (y 26 m). Stuck, "slow" (no headway). Tried `look 200 -10`, `step`, `go down`, `climb -34 34` (refused: no steps higher). Got off after walking back down (frame 15297).
+- frame 16664-16815: `go -34 34` routed up a stone stair (y 57 m); "slow" and "cannot" replies (a 4 m jump cannot reach the next seen ground). Tried `go down`, `climb`. Got down at frame 16815.
+- frame 18573: landed in the lake on a ledge with "stuck: no way on, 15 landings tried from 16 places". Tried `go c18 swim` (refused) and a raw jump. Walked back out at frame 19124.
+- frame 23963-25619: herd (LEADER c10) kept charging; bare hands after the spear broke; I walked away with `raw s` and `go`.
+- frame 27551-34751: nothing much to do; I used `watch` to pass the time. Bored here. The lid hole (landmark, "up in the roof, about 135 m above") could not be reached: `go lid hole` refused.
+- The Brackenmaw stayed 50-350 m off the whole time and I never fought it (it fed on a young lakestilt, frames 3598-4498).
+
+3b. Where I was when I stopped, and why I stopped
+frame 36271: alive, hp 711/1000, bare hands, on a steep stone wall at -112.9,424.2 (y 13.6 m), near the lake. Reason: the session reached 10:04 and I had tried the three untried things (crouch, pitch and eye, fork). I stopped: "nothing left I wanted to do" was only partly true. What I still wanted to do next:
+  - get the maul at the wreck (-31,30) back, since the spear had broken; `go -34 34` kept stopping on stone steps ("slow", "cannot").
+  - get down from the lake ledges to dry ground without a 15-30 m drop; the route tool would not do it.
+  - reach the lid hole in the roof; `go lid hole` refused (it is in the roof).
+
+4. I wish I could ...
+- ... walk to the wreck (-34,34) from the lake without the route stopping on stone steps (frames 16664, 19278, 25619, 27527).
+- ... see the health of the herd leader and how far it is from dying before I start a fight (frame 23315-23923).
+- ... have a clear "dodge" that avoids a lakestilt charge; `do dodge r` and `do dodge b` at frames 23637 and 23654 were reported "dodge over" but the charge still hit (-50 at frame 23697).
+- ... swap to a weapon (the maul) without walking back to the wreck (frame 23923, spear splintered).
+- ... use `look at near` (frame 36271): it said "no near to look at", I wanted an id without listing it first.
+
+5. It would be cool if ...
+- the route tool showed the height of the next step before it climbed (I did not know I was going up a stone stair to y 57 m until I was there).
+- the herd and the Brackenmaw showed on a small map, since "obs" lists only what is on screen.
+- `crouch` did something visible in the reply (frame 36271 showed nothing).
+
+6. Would I go on? Yes, for the lid hole, the Brackenmaw fight with a proper weapon, and the lake herd from above. The stone stairs and drops were what stopped me, not the monsters. Fights with the small creatures were the most fun part: a clear hit-count and a clear kill message (kills #1-#7, frames 5209, 9818, 10081, 10740, 11898, 12418, 23577).
+
+7. Answers at pauses
+(The game did not ask me any question at a pause.)

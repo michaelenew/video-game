@@ -1,0 +1,68 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started `start underfall novice`. Wreck behind me at -21,24, brackenmaw (m0, 7000 hp) prowling 90 m away, lakestilt herd ahead. Bare hands, no armour.
+   frame 120: turned toward the wreck and walked; `do goto -34 34` arrived at the wagon by frame 389.
+   frame 463: took the boiled jerkin (25% turn). frame 523: took guard's spear (lmb becomes spear, ~45 blows).
+   frame 716: swapped jerkin for mail coat (50% turn, ~600 dmg). Salve pots were not at the wagon.
+   frame 1152: walked round the wreck; the brackenmaw was feeding head-down on the lakestilt herd at 85 m. `watch` 600 frames showed it did not move.
+   frame 1964: looked for salve, none found near the wagon. `go course` was refused (unseen ground) until I turned and looked.
+   frame 2593: `raw w 3s` walked me off a ledge into air. Saw a pot of drover's salve on the ground at 12 m.
+   frame 2731: took the first drover's salve (1/2) at -32,65.
+   frame 3271: looked right and the brackenmaw was now 60 m off, herd 64 m. `get away from m0` at frame 3428 worked; brackenmaw out of sight.
+   frame 3456-4167: fought and killed a many-legged crawler (b2) with the spear, two hits per swing, ~3 s each. The brackenmaw came back to 65-70 m during the fight.
+   frame 4800-4904: killed a four-legged creature (b1, ~290 hp) with spear.
+   frame 5232: took the second drover's salve (2/2) at -24,77.
+   frame 5490-5889: fought a four-legged 2 m creature (b3, 494 hp). It did a drop windup at me; my dodge at 5492 avoided the first hit. Took one hit (-34 at frame 5546). Killed it at frame 5889.
+   frame 5913: brackenmaw at 45 m, `get away` said "cannot" (boxed in). Moved a few metres and out of its view.
+   frame 6150-7161: `go course` through a herd area; fought a four-legged (b17, 345 hp) and a crawler (b31) that spat at me. Dodge at 7115 avoided the spit; the crawler still hit me for -23 at 7132.
+   frame 7549: `get away from m0` took me 60 m from it, out of sight.
+   frame 8409-12402: `go course` repeatedly; the bot walked a long way across the level (to 12.7,539.6). Arrived at "course" (a stone platform in water) at frame 12402.
+   frame 14226: `climb course` took me to y=51 on the stone steps. Looked round from height.
+   frame 14363: `go waterfall` arrived 18.8 m off the waterfall.
+   frame 14614: fell 16 hp onto a step stone.
+   frame 14450-15239: tried `go down swim`, `go waterfall swim`, raw walking into water. Swimming worked (frame 21843: "100% of the way was in water").
+   frame 14387/20163: `use` refused at 927/1000: "not hurt enough, keeps for when missing about half".
+   frame 20283-20703: deliberately jumped off a high stone to test falls; fell to water, no death.
+   frame 20823: `do approach c29` got "stuck" in water.
+   frame 21604: `go c29 swim` in deep water, slow.
+   frame 25572: `climb crag` took me to y=88 on the stone steps (wall of ledges). Looked round.
+   frame 25716-25956: jump test toward ledge, fell again to water.
+   frame 26557: `go waterfall swim`; stuck in stone maze.
+   frame 28357-36157: `watch` 60s and 100s with pictures. Nothing new moved near me.
+   frame 36157: game clock reached 10:02. Tried `look at near` (error: no near) and `wake` listing.
+   Also: `save` to scratchpad (frame 0 tape; reply "your play is kept"). `eye 480x270` produced PNGs.
+   Last: `start underfall novice morph` (new session, frame 0) to see the cage and parts. I did not play it further.
+
+2. The moments
+   Arrival: frame 0, among the splintered boards of the wreck, brackenmaw 90 m off.
+   First sight: frame 0, brackenmaw (m0) and lakestilt herd in the first view.
+   First fight: frame 3456, many-legged crawler b2 with the spear (killed frame 4167). Expected an easy small kill; it was.
+   First death: did not die. Hp went 1000 -> 927 by frame 14614 and never got near the 825 salve threshold.
+
+3. Where I was lost, bored or stuck
+   frame 1964-2413: `go course`/`go waterfall` kept stopping with "unseen: look round first". I had to turn by hand and look before the route would move.
+   frame 2233-2413: stuck in a narrow slot between walls; bot said nothing could be done. Got out with a raw walk.
+   frame 3271-3428 and 5913: "get away from m0" was refused as "nowhere further from m0 on ground you have seen" when boxed in. Had to turn and step by hand.
+   frame 14387-15239: stone maze near the waterfall; `go waterfall swim` kept reporting "no nearer for 10s" and wandering between step stones.
+   frame 20823: `do approach c29` was stuck in water with "no open landing".
+   frame 28357-36157: nothing near me changed for 8000 frames of watching. Bored.
+   Salve pots: I could not find them by walking near the wagon; they lay out of sight, found only by chance at -32,65 and -24,77.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36157 (game clock 10:02): standing in water near the waterfall at -21.5,567, held 927/1000 hp, mail coat and spear. Reason: "something else" -- I reached the minimum 10 minutes and over 120 commands, and I had covered the wreck, fights, falls, swims, the course, the waterfall, and watch. I then started the morph scenario at frame 0 and stopped there, without playing it.
+   What I still wanted to do next: take the morph's cage and parts (gnawers tooth at -34,82, hornback egg at -39,83), and look at how the brackenmaw kills a lakestilt herd from a safe distance. What stopped me: I was out of time I had planned for, and the bot's walking through stone and water kept getting stuck.
+
+4. I wish I could ...
+   - Find a salve and check where the wreck's loot lies: I wished for a list of every piece's position (out-of-sight items were not listed) when searching round the wagon at frame 1152-1964.
+   - Walk to `course` in one go: I wished the bot would look round for me when it said "unseen" (frame 2233).
+   - Use `look at near` at frame 10:02: it said "no near"; I wished `near` worked for looking (not only ids).
+   - Know whether I was swimming: the status said "free air" while in deep water (frame 15539), so I could not tell from the status line.
+
+5. It would be cool if ...
+   - The stone steps had a visible path the bot could follow up to the roof; the climb took me to 88 m with no way on.
+   - The brackenmaw's kills of the herd gave a clear message I could see (the `ev` lines showed "lunges" only when on screen).
+
+6. Would I go on? Yes, I would. The fights were readable (windup lines gave a chance to dodge), the falls and water were real, and the bot routes made a long walk possible. I would go back to the morph cage and the herd, and find the second salve-free route to the roof.
+
+7. Answers at pauses: none (the game did not ask a question at a pause).

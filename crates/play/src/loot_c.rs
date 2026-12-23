@@ -10,6 +10,7 @@
 
 use sim::fixed::Fx;
 use sim::input::Travel;
+use sim::keep::Item;
 use sim::math::V3;
 use sim::salvage::{Armour, Broke, Carry, Piece, Weapon};
 use sim::state::World;
@@ -79,6 +80,11 @@ fn behind(off: f32) -> &'static str {
     }
 }
 
+/// Does the piece's name hold every word?
+fn named(p: Piece, args: &[&str]) -> bool {
+    args.iter().all(|a| p.name().contains(&a.to_lowercase()))
+}
+
 impl Session {
     /// Whether this is a Novice's session.
     pub(crate) fn is_novice(&self) -> bool {
@@ -138,31 +144,37 @@ impl Session {
     /// `take <name>` that walked to its piece uses this (`take_any`), so one
     /// `take` both walks and takes. Otherwise as [`Session::camp_take`].
     pub(crate) fn camp_take_at(&mut self, args: &[&str], now: bool) -> String {
+        // The world's button takes the nearest piece only. A named one that is
+        // in reach and not the nearest is stepped up to first.
+        if self.camp.is_some()
+            && !args.is_empty()
+            && !self.nearest_is_named(args)
+            && let Some(k) = self.named_in_reach(args)
+            && self.w.players[0].kit.is_novice()
+        {
+            return self.step_and_take(k, args);
+        }
         // The slot the nearest piece lies in, read before the world decides.
         let slot = self.w.piece_within_reach(0).map(|(i, _)| i);
-        let Some(c) = self.camp.as_mut() else {
+        let Some(c) = self.camp.as_ref() else {
             return err(
                 "no_loot",
                 "nothing to take here",
                 "`start underfall novice`",
             );
         };
-        // `take <name>` is the nearest only if its name holds every word.
-        if let Ok((piece, _)) = c.take_check(&self.w)
-            && !args
-                .iter()
-                .all(|a| piece.name().contains(&a.to_lowercase()))
-        {
+        // A name the nearest does not answer to, and none in reach does: nothing
+        // is taken.
+        if c.take_check(&self.w).is_ok() && !self.nearest_is_named(args) {
             return err(
                 "no_such_piece",
-                format!(
-                    "no piece like `{}` is the nearest; the nearest is the {}",
-                    args.join(" "),
-                    piece.name()
-                ),
-                "`take` takes the nearest piece within reach; stand by the one you want",
+                format!("no `{}` within reach; nothing taken", args.join(" ")),
+                "walk within 3 m of it, then `take <name>`",
             );
         }
+        let Some(c) = self.camp.as_mut() else {
+            unreachable!("there was one above");
+        };
         if !self.w.players[0].kit.is_novice() {
             return err(
                 "no_kit",
@@ -203,6 +215,82 @@ impl Session {
         }
     }
 
+    /// Do the words name the piece the world's button would take now?
+    fn nearest_is_named(&self, args: &[&str]) -> bool {
+        self.w
+            .piece_within_reach(0)
+            .is_some_and(|(_, p)| named(p, args))
+    }
+
+    /// The nearest piece within the button's reach that the words name.
+    pub(crate) fn named_in_reach(&self, args: &[&str]) -> Option<usize> {
+        let me = self.w.players[0].pos;
+        let reach = t::salvage_reach().to_f32_for_render();
+        self.w
+            .loose
+            .iter()
+            .enumerate()
+            .filter_map(|(k, l)| {
+                let l = (*l)?;
+                let Item::Gear(p) = l.item else { return None };
+                let up = l.at.y.sub(me.y).abs().raw() <= t::body_height().raw();
+                let gap = flat_gap(l.at, me);
+                (named(p, args) && up && gap <= reach).then_some((gap, k))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, k)| k)
+    }
+
+    /// **Walk the last steps to the piece in slot `k`**, until it is clearly
+    /// the nearest and the body is still, then take it. Nothing is taken if it
+    /// cannot be made the nearest, or a blow lands on the way.
+    fn step_and_take(&mut self, k: usize, args: &[&str]) -> String {
+        let name = args.join(" ");
+        let mut all = Vec::new();
+        let (mut ran, mut still, mut hit) = (0, 0, false);
+        while ran < 150 && still < 10 && !hit && self.over.is_none() {
+            let Some(at) = self.w.loose[k].map(|l| l.at) else {
+                break;
+            };
+            let me = self.w.players[0].pos;
+            let gap = flat_gap(at, me);
+            let clear = gap < 0.3
+                || self.w.loose.iter().enumerate().all(|(i, l)| {
+                    i == k
+                        || l.is_none_or(|l| {
+                            !matches!(l.item, Item::Gear(_)) || flat_gap(l.at, me) > gap + 0.3
+                        })
+                });
+            still = if clear { still + 1 } else { 0 };
+            self.want.0 = self.look_onto(at).0;
+            let bits = if clear || self.aim != self.want.0 {
+                0
+            } else {
+                sim::Input::W
+            };
+            let (mut evs, n) = self.raw(bits, 1, false);
+            ran += n;
+            evs.iter_mut().for_each(|e| e.at = ran);
+            hit = evs.iter().any(|e| matches!(e.kind, Kind::Hit | Kind::Dead));
+            all.extend(evs);
+        }
+        let mut out = format!("stepping to the {name}.\n{}", self.timed(ran, &all));
+        let there = self.w.piece_within_reach(0).is_some_and(|(i, _)| i == k);
+        let taken = if there && !hit && self.over.is_none() {
+            self.camp_take_at(args, true)
+        } else {
+            err(
+                "not_taken",
+                format!("could not get the {name} nearest; nothing taken"),
+                "walk closer to it, then `take <name>`",
+            )
+        };
+        self.settle(if hit { "hit" } else { "done" }, ran, None, None);
+        out.push('\n');
+        out.push_str(&taken);
+        out
+    }
+
     /// The frame a queued `take` lands on, stepped here: the world takes the
     /// piece in `slot` or leaves that slot as it was, so a change in the slot
     /// is the take. Says so, and what it set down, if anything.
@@ -228,6 +316,79 @@ impl Session {
             out.push_str(&self.timed(ran, &evs));
         }
         out
+    }
+
+    /// Whether this `take` is the one at the stop on the top of the climb: a
+    /// Novice standing there, naming a class or nothing at all (and nothing
+    /// of the wreck lying within reach).
+    pub(crate) fn at_the_offer(&self, args: &[&str]) -> bool {
+        self.camp.is_some()
+            && self.w.may_step_up(0)
+            && match args {
+                [] => self.w.piece_within_reach(0).is_none(),
+                _ => sim::replay::class_named(&args.join("")).is_some(),
+            }
+    }
+
+    /// `take` at the rock: what each class offers; `take <class>`: become
+    /// it. The world does it, on the frame this steps.
+    pub(crate) fn take_class(&mut self, args: &[&str]) -> String {
+        let Some(class) = sim::replay::class_named(&args.join("")) else {
+            return format!("at the broken rock.{}", self.offer_text());
+        };
+        let asked = self
+            .camp
+            .as_mut()
+            .is_some_and(|c| c.step_up(&self.w, class));
+        if !asked {
+            return err(
+                "not_offered",
+                format!("the rock does not offer the {}", class.name()),
+                "`take` lists what it does",
+            );
+        }
+        let (evs, ran) = self.raw(0, 1, false);
+        if evs.is_empty() {
+            return err("not_taken", "nothing happened", "`take` again");
+        }
+        self.timed(ran, &evs)
+    }
+
+    /// The five lines at the rock.
+    fn offer_text(&self) -> String {
+        let mut out = String::from(
+            "
+the broken rock offers a first class: `take <class>` to become it, or walk away and stay a Novice (it will ask again). Your weapon, armour and salves stay here.",
+        );
+        for class in sim::class::MOVERS {
+            out.push_str(&format!(
+                "
+  {:<13} {}",
+                class.name(),
+                sim::wreck::offer_line(class)
+            ));
+        }
+        out
+    }
+
+    /// **The Novice became a class this frame**: the session is that class's
+    /// from here, with no Novice's camp.
+    pub(crate) fn stepped_up(&mut self, before: &World, evs: &mut Vec<Ev>) {
+        let now = self.w.players[0];
+        if before.players[0].kit.is_graduated() || !now.kit.is_graduated() {
+            return;
+        }
+        self.class = now.class;
+        self.camp = None;
+        self.hunter = self.fresh_hunter();
+        evs.push(ev(
+            self.ran,
+            format!(
+                "you are the {} now: {}. The Novice's weapon, armour and salves stay at the rock. `kit` says your buttons.",
+                now.class.name(),
+                sim::wreck::offer_line(now.class)
+            ),
+        ));
     }
 
     /// `use`: take a salve. The world refuses it unless one is held and the
@@ -313,6 +474,9 @@ impl Session {
         } else {
             bearing_text(off)
         };
+        if d > sim::tuning::salvage_heard().to_f32_for_render() {
+            return String::new();
+        }
         format!(
             "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- far ahead down the plain, where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold."
         )
@@ -369,6 +533,23 @@ impl Session {
         let reach = t::salvage_reach().to_f32_for_render();
         let mut out = String::new();
         out.push_str(&self.camp_held());
+        // The stop at the top: the rock while it is in sight and near, and
+        // what it offers once stood at it.
+        if self.w.may_step_up(0) {
+            out.push_str(&self.offer_text());
+        } else if sim::underfall::is(self.w.arena) {
+            let at = sim::underfall::step_up::rock().sub(self.w.map_origin());
+            let up = at.add(V3::new(Fx::ZERO, Fx::from_int(2), Fx::ZERO));
+            let gap = flat_gap(at, me);
+            if kit.is_novice() && me.y >= at.y && gap <= 60.0 && self.visible(up) {
+                out.push_str(&format!(
+                    "\na broken rock by the way out d{gap:.0} {} @{:.1},{:.1}",
+                    bearing_text(self.off_look(at.sub(me))),
+                    m(at.x),
+                    m(at.z)
+                ));
+            }
+        }
         let mut unseen = 0;
         let wagon_reach = Fx::from_int(50).to_f32_for_render();
         let mut seen: Vec<(f32, String)> = Vec::new();

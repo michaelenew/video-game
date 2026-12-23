@@ -73,6 +73,38 @@ pub fn wet(ground: &Terrain, at: V3) -> Option<Wet> {
     })
 }
 
+/// **The column of water at a point**: its surface, and the top of whatever
+/// is under it -- the bed, or a stone standing in it. `None` where the land
+/// holds no water. A top over the surface is a stone or a bank standing out
+/// of it. The same answer [`wet`] gives a swimmer there, asked without a body:
+/// what a creature of the water asks of a point it is not yet at
+/// (`breed::place::Place::water_column`).
+pub fn column(ground: &Terrain, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
+    let over = ground.water_depth_at(x, z)?;
+    let surface = ground.relief_at(x, z).add(over);
+    let at = V3::new(x, surface.sub(t::water_float()), z);
+    Some((surface, ground.ground_under(at)))
+}
+
+/// **How much water a body this tall needs under the surface to be in it as
+/// a swimmer**: all of it, up to the knee's depth -- so the big are not shut
+/// out of a lake shallower than they are tall (they go along its bed).
+pub fn draught(height: Fx) -> Fx {
+    height.min(t::water_knee())
+}
+
+/// **Where a swimming creature's feet are** in a column of water:
+/// `breed_swim_hold`'s share of the depth under the surface (the depth
+/// reckoned at no more than `breed_water_depth`, so a deep lake does not put
+/// it out of everybody's reach), far enough under that its back is not over
+/// the surface, and never below the bed: in water shallower than itself it
+/// stands on the bed and its back shows.
+pub fn held(surface: Fx, bed: Fx, height: Fx) -> Fx {
+    let deep = surface.sub(bed).max(Fx::ZERO).min(t::breed_water_depth());
+    let below = deep.mul(t::breed_swim_hold()).max(height);
+    surface.sub(below).max(bed)
+}
+
 /// How fast a body walks in water this deep over its feet, as a share of its
 /// walk. One on the knee and shallower; eased down to the waist's share at
 /// the waist; on down to the swim's over the head.

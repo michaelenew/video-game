@@ -2,10 +2,17 @@
 # seed-target: give a git worktree the main checkout's compiled dependencies
 # (Bevy and all), so its first build compiles only this repository's crates.
 #
-#   ./scripts/seed-target.sh        # scripts/cargo.sh runs it for you
+#   ./scripts/seed-target.sh          # before a build: main's to this worktree
+#   ./scripts/seed-target.sh --give   # after one: this worktree's to main
 #
-# What it copies: `target/{release,debug}/build/<package>/<hash>/` units of
-# packages Cargo.lock takes from a registry, and only those missing here.
+# scripts/cargo.sh runs both for you. `--give` is what makes a cold build
+# happen once: whoever pays for it leaves it in the main checkout, and the next
+# worktree takes it from there (2026-12-22: seven first gates, each cold, as
+# the main checkout only ever built `play`).
+#
+# What it copies: the `build/<package>/<hash>/` units, of every profile and of
+# the browser's target, of packages Cargo.lock takes from a registry, and only
+# those missing on the other side.
 #
 # Never our own crates. Cargo names a workspace member's unit by its path
 # relative to the workspace and judges it fresh by file mtime, so another
@@ -18,6 +25,17 @@
 # rewrite those in place. On a Mac every file is a copy-on-write clone
 # (not hard links), and a BSD cp takes a process a unit.
 #
+# A unit arrives whole, by a rename, and never over one that is there, so
+# either checkout may be building meanwhile.
+#
+# **Every library carries one date, in every checkout.** Cargo rebuilds what is older than something it depends on, and units
+# from two checkouts' builds are of any age; the unit's name is already a hash
+# of what is in it. The date is after any the registry gives a source file and
+# before any build. A file is shared between checkouts, its date too, so a
+# checkout that has not dated its own records yet does it before it builds
+# anything (`target/.dated` says it has), and again whenever it has compiled a
+# library itself (2026-12-22: one that had not was cold again, 21 minutes).
+#
 # Quiet and quick when there is nothing to do; does nothing in the main
 # checkout, outside git, or with CARGO_TARGET_DIR set.
 set -uo pipefail
@@ -28,7 +46,10 @@ gitdir=$(cd "$(git rev-parse --git-dir)" && pwd -P) || exit 0
 common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 0
 [ "$gitdir" != "$common" ] || exit 0
 main=$(dirname "$common")
-[ -d "$main/target" ] && [ -f "$here/Cargo.lock" ] || exit 0
+[ -f "$here/Cargo.lock" ] || exit 0
+giver=$main taker=$here
+[ "${1:-}" = --give ] && giver=$here taker=$main
+[ -d "$giver/target" ] || exit 0
 
 # Registry packages: every name Cargo.lock gives a `source`, less every name
 # either checkout builds from a path.
@@ -53,9 +74,11 @@ stage=""
 trap '[ -z "$stage" ] || rm -rf "$stage"' EXIT
 
 # Few processes, many files each: there are some 1,700 units.
-for profile in release debug; do
-  from="$main/target/$profile/build"
-  to="$here/target/$profile/build"
+wasm=wasm32-unknown-unknown
+profiles=(release debug "$wasm/debug" wasm-release "$wasm/wasm-release")
+for profile in "${profiles[@]}"; do
+  from="$giver/target/$profile/build"
+  to="$taker/target/$profile/build"
   [ -d "$from" ] || continue
   pkgs=() libs=() runs=() # names with something missing; units, as name/hash
   for pkg in "$from"/*/; do
@@ -77,8 +100,9 @@ for profile in release debug; do
     [ "$new" = 0 ] || pkgs+=("$name")
   done
   [ ${#pkgs[@]} -gt 0 ] || continue
-  mkdir -p "$here/target" "$to"
-  [ -n "$stage" ] || stage=$(mktemp -d "$here/target/.seed.XXXXXX") || exit 0
+  mkdir -p "$to"
+  [ -n "$stage" ] || stage=$(mktemp -d "$taker/target/.seed.XXXXXX") || exit 0
+
   s="$stage/$profile"
   mkdir -p "$s"
   if [ "$gnu" = 1 ]; then
@@ -116,7 +140,29 @@ for profile in release debug; do
   done
 done
 
+# Date the libraries of one checkout alike.
+date_all() {
+  local tree="$1" profile dir pkg mark="$1/target/.dated"
+  touch -t 202601010000 "$mark.new"
+  for profile in "${profiles[@]}"; do
+    dir="$tree/target/$profile/build"
+    [ -d "$dir" ] || continue
+    for pkg in "$dir"/*/; do
+      pkg=${pkg%/}
+      case "$names" in *" ${pkg##*/} "*) printf '%s\0' "$pkg" ;; esac
+    done
+  done | xargs -0 sh -c '[ $# = 0 ] || find "$@" -type f -newer "$0" -print0' "$mark.new" |
+    xargs -0 sh -c '[ $# = 0 ] || touch -r "$0" "$@"' "$mark.new" 2>/dev/null
+  mv -f "$mark.new" "$mark"
+}
+for tree in "$giver" "$taker"; do
+  [ -d "$tree/target" ] || continue
+  if [ "$seeded" -gt 0 ] || [ "${1:-}" = --give ] || [ ! -e "$tree/target/.dated" ]; then
+    date_all "$tree"
+  fi
+done
+
 if [ "$seeded" -gt 0 ]; then
-  echo "seed-target: $seeded dependency units from $main/target in $((SECONDS - start))s" >&2
+  echo "seed-target: $seeded dependency units from $giver/target in $((SECONDS - start))s" >&2
 fi
 exit 0

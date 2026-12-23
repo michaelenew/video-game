@@ -45,6 +45,7 @@ fn underfall() -> World {
         temper: 0,
         seats: 1,
         draft: false,
+        dev: false,
     }
     .tidied()
     .world();
@@ -359,4 +360,33 @@ fn walking_about_the_underfall_it_is_close() {
         spent / n,
     );
     assert!(sum / (n as f32) < 6.0);
+}
+
+/// Hiding across the ground, it is not fed from there: no meal nobody sees.
+#[test]
+fn hiding_out_of_reach_it_is_not_fed_and_says_why() {
+    let mut w = underfall();
+    w.morphs[0] = sim::morph_seat::MorphSeat::wake(0);
+    w.morphs[0].appetite.fed = true;
+    w.morphs[0].appetite.fought_for(10_000);
+    for part in &sim::morph_seat::WRECK[1..3] {
+        assert!(w.morphs[0].put(*part));
+    }
+    let mut k = tend::Kept::wake(&w, false);
+    let me = w.players[0].pos;
+    let off = me.add(V3::new(Fx::from_int(12), Fx::ZERO, Fx::ZERO));
+    k.walker.place(&w, off, w.players[0].facing);
+    k.walker.mood = Mood::Hiding;
+    k.at = off;
+    let no = k.feed_at(&w, 0, false).expect_err("fed from 12 m, hidden");
+    assert_eq!(no.code, "hiding");
+    assert!(no.said.contains("hiding, 12 m off"), "{}", no.said);
+    // Gone to it, it eats.
+    k.at = me.add(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
+    k.feed_at(&w, 0, false).expect("beside it");
+    assert!(k.pending(), "the meal is sent");
+    // And out in the open, a little off, it is not a chase.
+    k.walker.mood = Mood::Safe;
+    k.at = off;
+    assert!(k.feed_at(&w, 0, false).is_ok());
 }

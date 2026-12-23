@@ -84,26 +84,48 @@ impl Session {
                 // goes to a part, and feed on arrival.
                 let first = p.feed(&self.w, args);
                 let first = match first {
-                    Err(d) if d.code == "nothing_here" => {
-                        let home = p.home;
-                        let gap = flat_gap(home, self.w.players[0].pos);
+                    Err(d) if d.code == "nothing_here" || d.code == "hiding" => {
+                        // The cage, or where it hides: gone to, as a part is.
+                        let (spot, going) = if d.code == "hiding" {
+                            (p.at, "to where the morph hides")
+                        } else {
+                            (p.home, "to the cage")
+                        };
+                        let gap = flat_gap(spot, self.w.players[0].pos);
                         if gap <= TAKE_SEEN {
                             let goal = [
                                 "goto".to_string(),
-                                format!("{:.1}", m(home.x)),
-                                format!("{:.1}", m(home.z)),
+                                format!("{:.1}", m(spot.x)),
+                                format!("{:.1}", m(spot.z)),
                                 "8s".to_string(),
                             ];
-                            let goal: Vec<&str> = goal.iter().map(String::as_str).collect();
-                            let mut go = self.do_intent(&goal);
-                            for _ in 0..4 {
+                            let words: Vec<&str> = goal.iter().map(String::as_str).collect();
+                            let mut go = self.do_intent(&words);
+                            for _ in 0..8 {
                                 let p = self.morph.as_ref().expect("a morph");
-                                if p.there(&self.w, self.w.players[0].pos) || !self.woke_by_news() {
+                                let me = self.w.players[0].pos;
+                                // At the cage as before; after a morph in
+                                // hiding through whatever wakes the walk, to
+                                // where it is now.
+                                let goal = if d.code == "hiding" {
+                                    if p.hiding_from(&self.w, me).is_none() {
+                                        break;
+                                    }
+                                    [
+                                        goal[0].clone(),
+                                        format!("{:.1}", m(p.at.x)),
+                                        format!("{:.1}", m(p.at.z)),
+                                        goal[3].clone(),
+                                    ]
+                                } else if p.there(&self.w, me) || !self.woke_by_news() {
                                     break;
-                                }
+                                } else {
+                                    goal.clone()
+                                };
+                                let goal: Vec<&str> = goal.iter().map(String::as_str).collect();
                                 go = self.do_intent(&goal);
                             }
-                            walked = format!("going to the cage ({gap:.0} m).\n{go}\n");
+                            walked = format!("going {going} ({gap:.0} m).\n{go}\n");
                             let p = self.morph.as_mut().expect("a morph");
                             p.feed(&self.w, args)
                         } else {
@@ -195,9 +217,12 @@ impl Session {
     pub(crate) fn take_any(&mut self, args: &[&str]) -> String {
         let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let named = |name: &str| want.iter().all(|w| name.contains(w.as_str()));
-        // A piece in reach that the words name.
-        if let Some((_, piece)) = self.w.piece_within_reach(0)
-            && named(piece.name())
+        // A piece in reach that the words name, nearest or not.
+        if self
+            .w
+            .piece_within_reach(0)
+            .is_some_and(|(_, p)| named(p.name()))
+            || !args.is_empty() && self.named_in_reach(args).is_some()
         {
             return self.camp_take_at(args, true);
         }
@@ -286,7 +311,8 @@ impl Session {
         let here = self
             .w
             .piece_within_reach(0)
-            .is_some_and(|(_, p)| named(p.name()));
+            .is_some_and(|(_, p)| named(p.name()))
+            || !args.is_empty() && self.named_in_reach(args).is_some();
         if !here {
             return format!(
                 "going for the {name} ({gap:.0} m).\n{go}\n`take` again once you are there."
@@ -317,6 +343,10 @@ impl Session {
         let up = |a: V3| a.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
         let mut out = String::new();
         let mut seen: Vec<(f32, String)> = Vec::new();
+        // A part is taken into the bag, and a full bag leaves it where it lies
+        // (`take` refuses it for that): say so in its line, while it holds.
+        let room = seat.has_room();
+        let full = if room { "" } else { " (bag full)" };
         // What a kill left on the floor (`World::loose`, the sim's own).
         let fallen = self
             .w
@@ -335,7 +365,7 @@ impl Session {
             seen.push((
                 gap,
                 format!(
-                    "\npart {} d{gap:.0} {} @{:.1},{:.1}",
+                    "\npart {} d{gap:.0} {} @{:.1},{:.1}{full}",
                     item_name(*item),
                     bearing_text(self.off_look(at.sub(me))),
                     m(at.x),

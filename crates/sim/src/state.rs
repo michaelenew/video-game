@@ -2188,10 +2188,14 @@ impl World {
             .developer(self.dev)
             .with_kit_of(self);
         }
-        World::hunt_all(classes, self.hunted(), self.arena)
-            .tempered(self.temper())
-            .seated(self.seats)
-            .developer(self.dev)
+        World {
+            morphs: self.morphs,
+            ..World::hunt_all(classes, self.hunted(), self.arena)
+                .tempered(self.temper())
+                .seated(self.seats)
+                .developer(self.dev)
+        }
+        .with_kit_of(self)
     }
 
     /// **A Novice's kit across a rebuilt world** (`crate::salvage`): every
@@ -2511,6 +2515,7 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -2524,15 +2529,33 @@ impl World {
             .with_kit_of(self),
             Destination::Restart => self.restarted(classes),
             Destination::Versus => World::with_classes(classes),
+            // A hunt keeps the morph and the kit, as the valley does: they
+            // are the seat's own progress, not the fight's.
             Destination::Hunt(species, temper) => {
                 crate::species::lookup(species)?;
-                World::hunt_of(classes, species).tempered(temper)
+                World {
+                    morphs: self.morphs,
+                    ..World::hunt_of(classes, species).tempered(temper)
+                }
+                .with_kit_of(self)
             }
             // A course, or any arena: an unregistered one is no trip, for
-            // the reason an unregistered creature is not.
+            // the reason an unregistered creature is not. A course keeps the
+            // morph and the kit. A versus stage does not: its match must be
+            // what it was (`Destination::Versus`), and Shift+N reaches the
+            // stages through this same destination.
             Destination::Arena(place) => {
                 arena::lookup(place)?;
-                World::versus_in(classes, place)
+                let world = World::versus_in(classes, place);
+                if crate::versus::of(place).is_some() {
+                    world
+                } else {
+                    World {
+                        morphs: self.morphs,
+                        ..world
+                    }
+                    .with_kit_of(self)
+                }
             }
         };
         Some(
@@ -3038,7 +3061,7 @@ impl World {
     /// same spot, facing the same way, with the same wins and the same share
     /// of its bar -- a change is not a heal -- and whatever the old class
     /// had out in the world is taken back, because it was the old class's.
-    fn recast_in_place(&mut self, i: usize, class: Class) {
+    pub(crate) fn recast_in_place(&mut self, i: usize, class: Class) {
         let was = self.players[i];
         if was.class == class {
             return;
@@ -3516,6 +3539,7 @@ impl World {
                 Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
+                Some(Destination::Become(class)) => self.stepped_up(i, class),
                 _ => {}
             }
         }

@@ -1534,7 +1534,7 @@ scalars! {
     // **The forms the generator learned in round 1** (`breed::place`,
     // `breed::actor`): water as a medium, a foot that holds a roof, a body
     // rolled into a ball. Appended, as every knob above is.
-    BreedWaterDepth,      "Breeding", "Water is this deep where a place says only that it is water (m)", Fixed, fx(1,2), fx(20,1);
+    BreedWaterDepth,      "Breeding", "A swimmer's depth is reckoned on no more water than (m)", Fixed, fx(1,2), fx(20,1);
     BreedSwimHold,        "Breeding", "A swimmer holds this share of the depth below the surface", Fixed, 0, fx(1,1);
     BreedSwimSpeed,       "Breeding", "Swims at (x its walking top speed)",                 Fixed, fx(1,10), fx(4,1);
     BreedClingSpeed,      "Breeding", "Moves on a wall or a roof at (x its top speed)",     Fixed, fx(1,10), fx(2,1);
@@ -1642,6 +1642,16 @@ scalars! {
     // ledge with no room on top and nothing over it, pressed into, is let go
     // of after this long.
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
+    // **A land creature wades by its height** (`breed::actor`): appended.
+    BreedWadeShare,   "Breeding", "A land body wades no deeper than this share of its height: a tall walker fords what a short one cannot", Fixed, 0, fx(3,1);
+    // **A meal is seen** (`breed::morph::Morph::swell`, the owner 2026-12-19: "I
+    // also fed it the brackenmaw trophy and nothing happened").
+    MorphSwell,       "Morph", "All it has eaten swells a morph by at most (size slider)",     Fixed, 0, fx(1,4);
+    MorphSwellHalf,   "Morph", "Half that swelling is reached at this much creature eaten (m)", Fixed, fx(1,1), fx(60,1);
+    // **The first class** (`World::may_step_up`): how near the broken rock by
+    // the top of the Underfall's climb a Novice stands to take it. Appended,
+    // as every knob above is.
+    SalvageTopReach,      "Salvage",  "A Novice takes a class from within this of the top's rock (m)", Fixed, fx(1,1), fx(10,1);
     // **The morph's moods** (`tend::walk`, 2026-12-22, from play: "coming
     // close when no danger is around, going and hiding when there is"). What
     // is only drawn and told; nothing in a fight reads it. Appended.

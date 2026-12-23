@@ -37,6 +37,9 @@ pub struct Cage;
 pub struct Body;
 #[derive(Component)]
 pub struct LineText;
+/// The ball's head: what it turns away when it will not eat.
+#[derive(Component)]
+pub struct Snout;
 
 #[derive(Resource)]
 pub struct Shapes {
@@ -142,6 +145,13 @@ pub fn setup(
         Visibility::Hidden,
         Body,
     ));
+    commands.spawn((
+        Mesh3d(shapes.ball.clone()),
+        MeshMaterial3d(shapes.shell.clone()),
+        Transform::default(),
+        Visibility::Hidden,
+        Snout,
+    ));
     commands.insert_resource(shapes);
     // The Novice's text tells the morph too (`lines`).
     if crate::novice::wanted() {
@@ -156,7 +166,7 @@ pub fn setup(
         TextColor(Color::srgba(0.97, 0.95, 0.88, 0.95)),
         Node {
             position_type: PositionType::Absolute,
-            bottom: Val::Px(140.0),
+            bottom: Val::Px(220.0),
             left: Val::Px(18.0),
             max_width: Val::Px(620.0),
             ..default()
@@ -181,11 +191,14 @@ fn kind_of(item: Item) -> (bool, usize) {
 }
 
 /// The cage, the parts lying about and the morph, drawn.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn place(
     sim: Res<crate::Sim>,
     time: Res<Time>,
     shapes: Option<Res<Shapes>>,
+    meals: Res<crate::meal::Meals>,
+    colours: Res<crate::meal::Colours>,
+    mut shown: ResMut<crate::meal::Shown>,
     mut lying: Query<
         (
             &Lying,
@@ -216,6 +229,16 @@ pub fn place(
             &mut MeshMaterial3d<StandardMaterial>,
         ),
         (With<Body>, Without<Lying>, Without<Beam>, Without<Cage>),
+    >,
+    mut snout: Query<
+        (&mut Transform, &mut Visibility),
+        (
+            With<Snout>,
+            Without<Body>,
+            Without<Lying>,
+            Without<Beam>,
+            Without<Cage>,
+        ),
     >,
 ) {
     let (Some(shapes), Some(k)) = (shapes, sim.morph.as_ref()) else {
@@ -285,6 +308,9 @@ pub fn place(
         } else {
             0.6
         };
+        // Swelled by what it has eaten, as a body is (`Morph::swell`): a
+        // ball has no genome to draw, so it is drawn bigger itself.
+        let size = size * (1.0 + seat.morph.swell().to_f32_for_render() * 6.0);
         let want = if seat.morph.of == sim::breed::morph::Morph::UNFORMED {
             &shapes.pink
         } else {
@@ -297,15 +323,60 @@ pub fn place(
         };
         // Hiding, it flattens itself to the floor.
         let squat = if free && k.walker.low() { 0.6 } else { 1.0 };
+        let pose = meals.pose(k.seat);
+        let up = (size * 0.5 * pose.scale.y + bob) * squat;
+        let centre = fx3(at) + pose.shake + Vec3::new(0.0, up, 0.0);
         *tr = Transform {
-            translation: fx3(at) + Vec3::new(0.0, size * 0.5 * squat + bob * squat, 0.0),
+            translation: centre,
             rotation: Quat::IDENTITY,
-            scale: Vec3::new(size, size * squat, size),
+            scale: Vec3::new(size, size * squat, size) * pose.scale,
         };
         *vis = Visibility::Inherited;
+        // The colour of what it ate last, flushing as it swallows.
+        let last = (seat.last != sim::morph_seat::NO_SPECIES).then_some(seat.last as usize);
+        let want = match last {
+            Some(s) if pose.flush => &colours.flush[s],
+            Some(s) => &colours.hide[s],
+            None => want,
+        };
         if mat.0 != *want {
             mat.0 = want.clone();
         }
+        // It faces you, until it will not: then its head goes aside.
+        let to = fx3(w.players[k.seat].pos) - fx3(at);
+        let to = Vec3::new(to.x, 0.0, to.z)
+            .try_normalize()
+            .unwrap_or(Vec3::X);
+        let face = Quat::from_rotation_y(pose.turn) * to;
+        if let Ok((mut tr, mut vis)) = snout.single_mut() {
+            *tr = Transform {
+                translation: centre + (face * 0.5 + Vec3::Y * 0.2) * size,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::splat(size * 0.45),
+            };
+            *vis = Visibility::Inherited;
+        }
+        // Where its knobs and claws sit (`meal::place_marks`).
+        let mut outline = crate::meal::Outline::new(face);
+        let whole = Vec3::splat(size) * pose.scale;
+        outline.push(crate::meal::Block {
+            at: centre,
+            turn: Quat::IDENTITY,
+            size: whole,
+            fore: false,
+            back: true,
+        });
+        let right = face.cross(Vec3::Y);
+        for side in [-1.0f32, 1.0] {
+            outline.push(crate::meal::Block {
+                at: centre + (face * 0.4 + right * 0.3 * side - Vec3::Y * 0.4) * size,
+                turn: Quat::IDENTITY,
+                size: whole * 0.2,
+                fore: true,
+                back: false,
+            });
+        }
+        shown.seat[k.seat] = Some(outline);
     }
 }
 

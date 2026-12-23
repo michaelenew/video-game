@@ -618,7 +618,7 @@ pub const TABLE: &[Bred] = &[
         fit: 51168, plausible: 59565, reads: 61603, total: 56919,
         description: "medium, sharp-eyed, hears you move, follows scent, low and flat, blade tail, rolls into a ball, armoured, stone magic",
     },
-    // Underfall | large/browse/charge | large, blind, feels the floor, four-legged, head high on a long neck, a sail on its back, hooves, armoured, stone magic | fit 0.699 plausible 0.969 reads 0.951 total 0.855
+    // Underfall | large/browse/charge | large, blind, feels the floor, four-legged, head high on a long neck, a sail on its back, hooves, armoured, stone magic, guards a den | fit 0.699 plausible 0.969 reads 0.951 total 0.855
     Bred {
         place: 0,
         name: "",
@@ -637,11 +637,11 @@ pub const TABLE: &[Bred] = &[
                 minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Shell, back: Back::Sail },
                 sliders: Sliders { size: Fx::from_raw(30168), mass: Fx::from_raw(35800), pitch: Fx::from_raw(23598), speed: Fx::from_raw(18909), reaction: Fx::from_raw(33953), aggression: Fx::from_raw(16797), tempo: Fx::from_raw(33388), guard: Fx::from_raw(30603) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 2, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::None, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                mind: Mind { senses: Senses { eyes: Eyes::None, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(2162688), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::Stone, schools: Schools::new(super::School::Stone, super::School::None, 0, 0).with_second(4) },
             },
         fit: 45799, plausible: 63495, reads: 62331, total: 56009,
-        description: "large, blind, feels the floor, four-legged, head high on a long neck, a sail on its back, hooves, armoured, stone magic",
+        description: "large, blind, feels the floor, four-legged, head high on a long neck, a sail on its back, hooves, armoured, stone magic, guards a den",
     },
     // Underfall | large/scavenge/flees | large, dim-eyed, sees in the dark, sees only what moves, feels the floor, hears you move, follows scent, six-legged, leans back, front high, armoured, stone magic, eats the fallen, drawn to light, bolts with its herd | fit 0.961 plausible 0.573 reads 0.847 total 0.824
     Bred {

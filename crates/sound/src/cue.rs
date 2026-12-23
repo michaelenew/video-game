@@ -134,6 +134,8 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     let here = after.arena.get();
     let floor = |pos: V3| Material::of_floor(here.material_under(pos));
 
+    morph_meals(before, after, out);
+
     // The round itself.
     if matches!(before.phase, Phase::Fighting) && matches!(after.phase, Phase::RoundOver { .. }) {
         // A low gong: the end of it.
@@ -799,6 +801,45 @@ fn mechanic(was: &sim::state::Player, now: &sim::state::Player, out: &mut Cues) 
     }
 }
 
+// ---------------------------------------------------------------- the morph
+
+/// **A morph's meal**: a wet gulp, and a pleased grunt as long and as deep
+/// as the creature the part came off was big (`metres` long).
+pub fn meal(metres: f32) -> [Patch; 2] {
+    let metres = metres.clamp(0.0, 30.0);
+    [
+        Patch::Wet(Wet {
+            weight: (0.5 + metres / 12.0).min(1.0),
+        }),
+        Patch::Growl(Growl {
+            frames: (24.0 + metres * 3.0).min(70.0) as u16,
+            size: (0.6 + metres * 0.2).min(6.0),
+        }),
+    ]
+}
+
+/// **A morph turning a part down**: one short, high grunt and no gulp.
+pub fn balk() -> Patch {
+    Patch::Growl(Growl {
+        frames: 9,
+        size: 0.5,
+    })
+}
+
+/// The world's own morphs (`sim::morph_seat`): a meal counted is heard, from
+/// by its player.
+fn morph_meals(before: &World, after: &World, out: &mut Cues) {
+    for (i, (was, now)) in before.morphs.iter().zip(after.morphs.iter()).enumerate() {
+        if !was.has || !now.has || now.meals <= was.meals {
+            continue;
+        }
+        let ate = sim::morph_seat::bulk_of(sim::species::SpeciesId(now.last));
+        for patch in meal(ate.to_f32_for_render()) {
+            out.push(patch, after.players[i].pos);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- the bed
 
 /// **How far a fall's roar reaches, metres from the nearest point of its
@@ -947,6 +988,22 @@ pub fn roar_heading(world: &World, ears: [f32; 3]) -> Option<[f32; 3]> {
 
 #[cfg(test)]
 mod tests {
+    /// The world's own morph eating is heard, once, on the frame it does.
+    #[test]
+    fn a_morphs_meal_is_heard() {
+        let mut before = sim::World::new();
+        before.wake_morph(0);
+        let mut after = before.clone();
+        after.morphs[0].meals = 1;
+        after.morphs[0].last = sim::species::SpeciesId::BRACKENMAW.0;
+        let mut out = super::Cues::default();
+        super::cues(&before, &after, &mut out);
+        assert!(out.iter().any(|c| matches!(c.patch, super::Patch::Wet(_))));
+        out.clear();
+        super::cues(&after, &after, &mut out);
+        assert!(out.is_empty());
+    }
+
     use super::*;
     use sim::Input;
 

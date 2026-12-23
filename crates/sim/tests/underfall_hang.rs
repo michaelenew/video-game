@@ -152,3 +152,73 @@ fn the_walk_that_hung_a_blind_walker_lands() {
     assert!(!p.ledge.is_some(), "still hanging");
     assert!(p.grounded, "in the air at y {}", cm(p.pos.y.add(o.y)));
 }
+
+/// **Nothing hangs under the perch at map (89.2, 7.7, 69.9).** The tree there
+/// carries a spiral of boards (`underfall::columns`), and its own top, the
+/// made trunk standing flush on it, was a rim under a board: no room to climb
+/// on to it, and the roof over it kept the hold for good. A neighbour's trunk
+/// 2.8 m off ended the same way under the perch. Bodies are sent at the trunk
+/// from all round, from under the rim to over the perch, walking and jumping;
+/// none ends still holding an edge after being pushed into it.
+#[test]
+fn nothing_hangs_under_the_perch_by_the_heap() {
+    let mut w = novice();
+    let o = w.map_origin();
+    let (tx, tz) = (8907, 6974);
+    let (mut walks, mut stuck) = (0, Vec::new());
+    for k in 0..24 {
+        let a = k * 65536 / 24;
+        let d = V3::from_turns(Fx::from_raw(a));
+        for r in [80, 120, 200, 300] {
+            // Feet heights, centimetres; 0 is the ground.
+            for h in [670, 800, 920, 1070, 0] {
+                for jump in [false, true] {
+                    let x = m(tx).add(d.x.mul(m(r))).sub(o.x);
+                    let z = m(tz).add(d.z.mul(m(r))).sub(o.z);
+                    let y = if h == 0 {
+                        w.terrain().relief_at(x, z)
+                    } else {
+                        m(h).sub(o.y)
+                    };
+                    let p = &mut w.players[0];
+                    p.pos = V3::new(x, y, z);
+                    p.vel = V3::ZERO;
+                    p.grounded = h == 0;
+                    p.fall_over = y;
+                    p.ledge = sim::state::Ledge::NONE;
+                    p.health = 1000;
+                    let mut held = 0;
+                    for f in 0..440 {
+                        let p = &w.players[0];
+                        let aim = if p.ledge.is_some() {
+                            let n = p.ledge.edge.normal;
+                            sim::math::atan2_turns(n.z.neg(), n.x.neg())
+                        } else {
+                            sim::math::atan2_turns(
+                                m(tz).sub(o.z).sub(p.pos.z),
+                                m(tx).sub(o.x).sub(p.pos.x),
+                            )
+                        };
+                        let hop = jump && f % 60 < 30 && !p.ledge.is_some() && f < 240;
+                        let bits = Input::W | if hop { Input::SPACE } else { 0 };
+                        w.advance([Input::looking_at(bits, aim.raw() as u16, 0), Input::new(0)]);
+                        if f >= 240 && w.players[0].ledge.is_some() {
+                            held += 1;
+                        }
+                    }
+                    walks += 1;
+                    if held >= 190 {
+                        let p = w.players[0].ledge.edge.at;
+                        stuck.push((cm(p.x.add(o.x)), cm(p.y.add(o.y)), cm(p.z.add(o.z))));
+                    }
+                }
+            }
+        }
+    }
+    println!("{walks} walks, {} left hanging", stuck.len());
+    for s in stuck.iter().take(10) {
+        println!("  hung on x {} y {} z {}", s.0, s.1, s.2);
+    }
+    assert!(walks >= 960, "{walks} walks");
+    assert!(stuck.is_empty(), "{} left hanging", stuck.len());
+}

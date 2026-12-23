@@ -94,6 +94,11 @@ pub struct Spot {
 pub struct Ground {
     pub place: usize,
     pub spots: Vec<Spot>,
+    /// **The builder's den** (the Underfall's only): the good ground nearest
+    /// the foot of its way ([`crate::underfall::spray::BUILDER_DEN`]), found by
+    /// the same tests a home is. It is on the hill, 200 m and more from the
+    /// lattice, and so is not one of `spots`.
+    pub builder: Option<(i32, i32)>,
 }
 
 /// One kind's place: where it dens and where it feeds.
@@ -241,7 +246,27 @@ impl Ground {
         // A wall's foot is the table's six, and nothing else.
         spots.retain(|s| s.wall.is_some() || !homes::WALL.contains(&(s.x, s.z)));
         spots.sort_by_key(|s| (s.x, s.z, s.wall.is_some()));
-        Ground { place: 0, spots }
+        // The builder's den: the nearest spot to the foot of its way, within
+        // twelve metres, that is a home by the tests' rules.
+        let (bx, bz) = crate::underfall::spray::BUILDER_DEN;
+        let mut builder: Option<(i64, (i32, i32))> = None;
+        for x in (bx - 12..=bx + 12).step_by(1) {
+            for z in (bz - 12..=bz + 12).step_by(1) {
+                if let Some(s) = probe(&t, Fx::ZERO, Fx::ZERO, x, z, &starts, near, 3)
+                    && !s.wet
+                {
+                    let d = dist_m((x, z), (bx, bz));
+                    if builder.is_none_or(|(b, p)| (d, (x, z)) < (b, p)) {
+                        builder = Some((d, (x, z)));
+                    }
+                }
+            }
+        }
+        Ground {
+            place: 0,
+            spots,
+            builder: builder.map(|b| b.1),
+        }
     }
 
     /// The Great Wood's ground: the clearing's level ground, a six-metre
@@ -319,7 +344,11 @@ impl Ground {
             }
         }
         spots.sort_by_key(|s| (s.x, s.z));
-        Ground { place: 1, spots }
+        Ground {
+            place: 1,
+            spots,
+            builder: None,
+        }
     }
 }
 
@@ -749,6 +778,22 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
             }
         }
     }
+    // **The builder dens by its work**: the living kind that
+    // [`super::habitat::builds`] (a stone animal of the crusted forelimb, big
+    // enough, that fights) holds the den by the Underfall's spiral, on the hill
+    // 200 m from the basin, where it set its stones. By trait: a re-bake that
+    // moves the rows finds it again.
+    if let Some(den) = ground.builder
+        && ground.place == 0
+        && let Some(i) = (0..k).find(|&i| {
+            rep.lives(i)
+                && m.members[i].row.is_some()
+                && super::habitat::builds(&m.members[i].genome)
+        })
+    {
+        dens[i] = Some(den);
+        why_den[i] = "the builder's den, by its spiral of stones on the hill".to_string();
+    }
     // **Somebody lives by the way in.** A place's creatures are to be met
     // on the way through it, not only after crossing it (the Wood's road
     // runs down the clearing's middle: `tests/bred_wood.rs` walks it). The
@@ -860,7 +905,10 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
         // Underfall's table, nine before).
         let chosen = pick(SPACING, true)
             .or_else(|| pick(homes::MIN_SPACING, true))
-            .or_else(|| pick(homes::MIN_SPACING, false));
+            .or_else(|| pick(homes::MIN_SPACING, false))
+            // A mutant is not in the game's table and costs nobody a place: with
+            // every spot of its haunt taken (the wall has six) it shares one.
+            .or_else(|| m.members[i].row.is_none().then(|| pick(0, false)).flatten());
         let si = chosen.map(|c| c.1).unwrap_or_else(|| {
             panic!(
                 "no den for {} ({:?}): {} spots suit",

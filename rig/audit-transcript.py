@@ -39,6 +39,13 @@ REPO_MARKERS = ["Working in this repository", "CLAUDE.md", "docs/design", "crate
                 "Contents of /"]
 
 
+# Claude Code copies the starting session's last message into a subagent it spawns, as a
+# `queued_command` attachment. In a lead driven by other sessions it is this sentence, which
+# tells nothing; in one a person has just written to, it could be that person's words.
+FORWARD_EMPTY = "At this point Claude was answered or interrupted in a way not shown here;"
+NOT_OVER = "The session is not over: you have played"
+
+
 def slot_of(atype):
     """The slot N of an agentType `blind-playtester-N` (a plugin prefix before it is
     tolerated), or None. The tool is then `mcp__play<N>__command`, built from the number."""
@@ -176,6 +183,14 @@ def main(argv):
                 warns.append("deferred tool names were announced to the agent (%d); they are only "
                              "reachable through ToolSearch, which should not be in its tools"
                              % len(a["addedNames"]))
+        elif t == "queued_command":
+            told = str(a.get("prompt") or "").strip()
+            if NOT_OVER in told:
+                notes.append("told to play on: %s" % told[:300])
+            elif told.startswith(FORWARD_EMPTY) and len(told) < 200:
+                notes.append("the harness copied in its empty note about the lead's session (harmless)")
+            else:
+                fails.append("words from the lead's session were copied to the tester: %s" % told[:300])
         elif t == "edited_text_file":
             warns.append("an edited_text_file attachment (a file's text) is in the context: %s"
                          % a.get("filename", "?"))

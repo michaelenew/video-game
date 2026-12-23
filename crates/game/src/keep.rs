@@ -269,9 +269,15 @@ pub fn setup(
     let mut egg_of = Vec::new();
     for id in 0..sim::species::COUNT {
         let look = crate::species::look(SpeciesId(id as u8));
-        body.push(paint(&mut materials, look.armour, 0.0, 0.0));
-        limb.push(paint(&mut materials, look.breakable, 0.0, 0.0));
-        head.push(paint(&mut materials, look.weak, 0.0, 0.0));
+        // A pack's look has no monster body to paint (`NO_BODY`, a magenta
+        // never meant to be seen): its morph wears its first critter's hide.
+        let [b, l, h] = match look.critters.first() {
+            Some(c) if look.armour.rgb == crate::species::NO_BODY.rgb => [c.body; 3],
+            _ => [look.armour, look.breakable, look.weak],
+        };
+        body.push(paint(&mut materials, b, 0.0, 0.0));
+        limb.push(paint(&mut materials, l, 0.0, 0.0));
+        head.push(paint(&mut materials, h, 0.0, 0.0));
         // Every egg the one vivid colour, whatever laid it -- a creature's
         // own colour is often a stone's -- with a band of its creature's
         // beneath (`EGG_SHELL`).
@@ -403,7 +409,9 @@ pub fn setup(
         TextColor(Color::srgba(0.97, 0.95, 0.88, 0.95)),
         Node {
             position_type: PositionType::Absolute,
-            bottom: Val::Px(96.0),
+            // Above where a morph at heel stands, so that a meal's line is
+            // not written over the body it is about.
+            bottom: Val::Px(190.0),
             left: Val::Px(18.0),
             max_width: Val::Px(520.0),
             ..default()
@@ -503,6 +511,9 @@ pub fn place_morphs(
     kit: Res<Kit>,
     time: Res<Time>,
     mut melt: ResMut<Melt>,
+    meals: Res<crate::meal::Meals>,
+    colours: Res<crate::meal::Colours>,
+    mut shown: ResMut<crate::meal::Shown>,
     mut parts: Query<(
         &MorphPart,
         &mut Transform,
@@ -581,6 +592,63 @@ pub fn place_morphs(
             bodies[seat] = Some(drawn);
         }
     }
+    // Held as a meal or a refusal has it, and written down for the marks.
+    shown.seat = [None; MAX_PLAYERS];
+    for (seat, body) in bodies.iter_mut().enumerate() {
+        let Some(body) = body else { continue };
+        let heel = heels.seat[seat];
+        let yaw = Quat::from_rotation_y(-heel.facing * std::f32::consts::TAU);
+        let pose = meals.pose(seat);
+        // The head turns about the neck: the back of its own boxes, away
+        // from its player.
+        let heads = |b: &Drawn| {
+            (0..b.count)
+                .filter(|i| role(b.names[*i]) == 2)
+                .map(|i| b.parts[i].0)
+                .fold((0.0, f32::MAX, Vec3::ZERO), |(n, back, sum), c| {
+                    (n + 1.0, back.min(c.x), sum + c)
+                })
+        };
+        let (n, back, sum) = heads(body);
+        if pose.turn != 0.0 && n > 0.0 {
+            let neck = Vec3::new(back, sum.y / n, sum.z / n);
+            let player = fx3(w.players[seat].pos) - heel.at;
+            let side = if (yaw.inverse() * player).z > 0.0 {
+                1.0
+            } else {
+                -1.0
+            };
+            let turn = Quat::from_rotation_y(side * pose.turn);
+            for i in 0..body.count {
+                if role(body.names[i]) == 2 {
+                    let (c, q, s) = body.parts[i];
+                    body.parts[i] = (neck + turn * (c - neck), turn * q, s);
+                }
+            }
+        }
+        let grown = 1.0 - melt.blob[seat];
+        let hung = heel.at + Vec3::Y * BLOB_FLOAT;
+        let mut outline = crate::meal::Outline::new(yaw * Vec3::X);
+        for i in 0..body.count {
+            let (centre, turned, size) = body.parts[i];
+            let at = heel.at + pose.shake + (yaw * centre) * pose.scale;
+            let grow = (pose.scale.x * pose.scale.y * pose.scale.z).cbrt();
+            body.parts[i] = (
+                hung.lerp(at, grown),
+                yaw * turned,
+                size.max(Vec3::splat(0.02)) * grown * grow,
+            );
+            let (at, turn, size) = body.parts[i];
+            outline.push(crate::meal::Block {
+                at,
+                turn,
+                size,
+                fore: body.names[i].starts_with("fore"),
+                back: role(body.names[i]) == 0,
+            });
+        }
+        shown.seat[seat] = Some(outline);
+    }
     for (part, mut transform, mut visible, mut material) in parts.iter_mut() {
         let (seat, i) = (part.0, part.1);
         let Some(body) = bodies.get(seat).and_then(|b| b.as_ref()) else {
@@ -591,32 +659,29 @@ pub fn place_morphs(
             *visible = Visibility::Hidden;
             continue;
         }
-        let heel = heels.seat[seat];
-        let yaw = heel.facing * std::f32::consts::TAU;
-        // The builder's frame turned toward `+z` by the facing; Bevy's turn
-        // about `y` goes the other way.
-        let turn = Quat::from_rotation_y(-yaw);
-        let (centre, turned, size) = body.parts[i];
-        // Grown in from where the blob hung as it melts.
-        let grown = 1.0 - melt.blob[seat];
-        let hung = heel.at + Vec3::Y * BLOB_FLOAT;
-        let at = heel.at + turn * centre;
+        let (at, turned, size) = body.parts[i];
         *transform = Transform {
-            translation: hung.lerp(at, grown),
-            rotation: turn * turned,
-            scale: size.max(Vec3::splat(0.02)) * grown,
+            translation: at,
+            rotation: turned,
+            scale: size,
         };
         *visible = Visibility::Inherited;
         let m = &keeping.held().morphs[seat];
         let r = role(body.names[i]);
-        let wanted = if m.of == Morph::UNFORMED {
-            &kit.plain[r]
-        } else {
-            let s = m.of as usize;
-            match r {
-                0 => &kit.body[s],
-                1 => &kit.limb[s],
-                _ => &kit.head[s],
+        let last = crate::meal::diet(w, &keeping, seat).last;
+        let wanted = match (last, meals.pose(seat).flush) {
+            // Flushed with what it has just eaten.
+            (Some(s), true) => &colours.flush[s.0 as usize],
+            // Its forelimbs wear what it ate last.
+            (Some(s), false) if body.names[i].starts_with("fore") => &colours.hide[s.0 as usize],
+            _ if m.of == Morph::UNFORMED => &kit.plain[r],
+            _ => {
+                let s = m.of as usize;
+                match r {
+                    0 => &kit.body[s],
+                    1 => &kit.limb[s],
+                    _ => &kit.head[s],
+                }
             }
         };
         if material.0 != *wanted {
@@ -628,14 +693,27 @@ pub fn place_morphs(
 /// Each seat's blob: floating, bobbing, wobbling, turned the way its heel
 /// faces, and shrinking away as it melts into a creature; and, while it is
 /// a blob and moving, the puffs off its tail.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn place_blobs(
     sim: Res<crate::Sim>,
     heels: Res<crate::heel::Heels>,
     time: Res<Time>,
     melt: Res<Melt>,
     mut puffs: ResMut<Puffs>,
-    mut pieces: Query<(&BlobPiece, &mut Transform, &mut Visibility), Without<PuffPiece>>,
+    keeping: Res<crate::bag::Keeping>,
+    meals: Res<crate::meal::Meals>,
+    colours: Res<crate::meal::Colours>,
+    kit: Res<Kit>,
+    mut shown: ResMut<crate::meal::Shown>,
+    mut pieces: Query<
+        (
+            &BlobPiece,
+            &mut Transform,
+            &mut Visibility,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
+        Without<PuffPiece>,
+    >,
     mut drawn: Query<(&PuffPiece, &mut Transform, &mut Visibility), Without<BlobPiece>>,
 ) {
     let w = &sim.cur;
@@ -670,24 +748,54 @@ pub fn place_blobs(
         let bob = (phase * 1.9).sin() * 0.16 * BLOB_SIZE;
         let squash = (phase * 3.1).sin() * 0.06;
         let sway = (phase * 2.3).cos() * 0.04;
-        let size = BLOB_SIZE * left;
-        let body = Vec3::new(1.0 + squash, 1.0 - squash, 1.0 + squash * 0.5) * size;
-        let yaw = heel.facing * std::f32::consts::TAU;
+        // Swelled by what it has eaten, as a body is (`Morph::swell`): a
+        // blob has no genome to draw, so it is drawn bigger itself.
+        let m = &keeping.held().morphs[seat];
+        let full = 1.0 + m.swell().to_f32_for_render() * 14.0;
+        let pose = meals.pose(seat);
+        let size = BLOB_SIZE * left * full;
+        let body = Vec3::new(1.0 + squash, 1.0 - squash, 1.0 + squash * 0.5) * pose.scale * size;
+        // A refusal: the whole of it turns away, being mostly head.
+        let yaw = heel.facing * std::f32::consts::TAU + pose.turn;
         let tilt = if heel.going { -0.12 } else { 0.0 };
         let turn = Quat::from_rotation_y(-yaw) * Quat::from_rotation_x(tilt + sway);
         // Hiding, it sinks to the floor and keeps still.
         let lift = if heel.low { 0.35 } else { 1.0 };
-        let centre = heel.at + Vec3::Y * ((BLOB_FLOAT + bob) * lift);
+        let centre = heel.at + pose.shake + Vec3::Y * ((BLOB_FLOAT + bob) * lift);
         *frame = Some((centre, turn, body, size));
+        if left >= 1.0 {
+            let mut outline = crate::meal::Outline::new(turn * Vec3::Z);
+            for (k, (at, scale, _)) in BLOB.iter().enumerate().take(TAIL_TIP) {
+                outline.push(crate::meal::Block {
+                    at: centre + turn * (Vec3::from(*at) * body),
+                    turn,
+                    size: Vec3::from(*scale) * size,
+                    fore: k == 12 || k == 13,
+                    back: k == 0,
+                });
+            }
+            shown.seat[seat] = Some(outline);
+        }
     }
-    for (piece, mut transform, mut visible) in pieces.iter_mut() {
+    for (piece, mut transform, mut visible, mut material) in pieces.iter_mut() {
         let (seat, k) = (piece.0, piece.1);
         let Some((centre, turn, body, size)) = frames[seat] else {
             *visible = Visibility::Hidden;
             continue;
         };
         let phase = t + seat as f32 * 1.7;
-        let (at, scale, _) = BLOB[k];
+        let (at, scale, own) = BLOB[k];
+        // Its cheeks, nubs and tail take the colour of what it ate, and all
+        // of its body flushes with it as it swallows.
+        let last = crate::meal::diet(w, &keeping, seat).last;
+        let wanted = match last {
+            Some(s) if meals.pose(seat).flush && own == 0 => &colours.flush[s.0 as usize],
+            Some(s) if matches!(k, 1 | 2 | 10..=13) => &colours.hide[s.0 as usize],
+            _ => &kit.blob[own],
+        };
+        if material.0 != *wanted {
+            material.0 = wanted.clone();
+        }
         let mut at = Vec3::from(at) * body;
         let mut scale = Vec3::from(scale) * size;
         if k == 12 || k == 13 {
@@ -847,47 +955,6 @@ fn species_name(s: SpeciesId) -> &'static str {
     s.get().name
 }
 
-fn station(i: usize) -> &'static str {
-    ["front", "middle-front", "middle-back", "back"][i.min(3)]
-}
-
-fn lower<T: std::fmt::Debug>(v: T) -> String {
-    format!("{v:?}").to_lowercase()
-}
-
-/// A change, in words.
-fn say(line: &Line) -> String {
-    match line {
-        Line::Stance(s) => format!("stands {}", lower(s)),
-        Line::Head(h) => format!("head {}", lower(h)),
-        Line::Tail(t) => match t {
-            sim::breed::Tail::None => "lost its tail".into(),
-            t => format!("tail {}", lower(t)),
-        },
-        Line::Segments => "a new body segment".into(),
-        Line::Limb(i, b, r) => format!("{} limbs: {} ({})", station(*i), lower(b), lower(r)),
-        Line::NewLimb(i, b) => format!("grew {} limbs ({})", station(*i), lower(b)),
-        Line::LostLimb(i) => format!("lost its {} limbs", station(*i)),
-        Line::Tip(i, t) => format!("{} limbs end in {}", station(*i), lower(t)),
-        Line::Jaw(j) => format!("jaw: {}", lower(j)),
-        Line::Crown(c) => format!("crown: {}", lower(c)),
-        Line::TailTip(t) => format!("tail tip: {}", lower(t)),
-        Line::Hide(h) => format!("hide: {}", lower(h)),
-        Line::Back => "a new back".into(),
-        Line::Flies(true) => "it can fly!".into(),
-        Line::Flies(false) => "it can no longer fly".into(),
-        Line::Burrows(true) => "it can burrow!".into(),
-        Line::Burrows(false) => "it can no longer burrow".into(),
-        Line::Size(d) => {
-            if d.raw() > 0 {
-                "bigger".into()
-            } else {
-                "smaller".into()
-            }
-        }
-    }
-}
-
 fn item_name(it: &Item) -> String {
     match it {
         Item::Egg(s) => format!("{} egg", species_name(*s)),
@@ -906,6 +973,7 @@ pub struct Told {
 
 /// The lines: what the local seat carries, its morph, what a feeding just
 /// did, and the warning that a creature wants its egg back.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn update_text(
     sim: Res<crate::Sim>,
     time: Res<Time>,
@@ -914,6 +982,7 @@ pub fn update_text(
     mut told: Local<Told>,
     mut prev: Local<Option<Morph>>,
     mut shown: Local<Option<u64>>,
+    meals: Res<crate::meal::Meals>,
 ) {
     let Ok(mut t) = text.single_mut() else {
         return;
@@ -934,20 +1003,20 @@ pub fn update_text(
     let clock = time.elapsed_secs();
     if told.last != Some(now_key) {
         if let (Some(before), Some(_)) = (*prev, told.last) {
-            told.news = if m.of != before.of {
-                format!(
-                    "Your morph ate the {} egg: it is a young {} now.",
-                    species_name(SpeciesId(m.of)),
-                    species_name(SpeciesId(m.of))
-                )
-            } else {
-                let f = morph::changes(&before.genome, &m.genome, None);
-                let said: Vec<String> = f.iter().map(say).collect();
-                if said.is_empty() {
-                    format!("Generation {}: it grew.", m.generation)
-                } else {
-                    format!("Generation {}: {}.", m.generation, said.join(", "))
+            let item = keeping.held().eaten[me].last().copied();
+            told.news = match item {
+                Some(item) => {
+                    let f = morph::changes(&before.genome, &m.genome, None);
+                    let lines: Vec<Line> = f.iter().copied().collect();
+                    tend::meal_line(
+                        item,
+                        &lines,
+                        m.tier > before.tier,
+                        m.of == Morph::UNFORMED,
+                        None,
+                    )
                 }
+                None => String::new(),
             };
             told.until = clock + 6.0;
         }
@@ -968,6 +1037,11 @@ pub fn update_text(
     }
     key ^= carrier.map_or(0, |(i, s)| 0x1000_0000 + i as u64 * 0x100 + s.0 as u64);
     key ^= (clock < told.until) as u64 * 0x8000_0000_0000;
+    let balk = meals
+        .said
+        .as_ref()
+        .filter(|(_, until)| meals.now() < *until);
+    key ^= balk.map_or(0, |(_, until)| until.to_bits() as u64) << 3;
     if *shown == Some(key) {
         return;
     }
@@ -1002,6 +1076,9 @@ pub fn update_text(
     lines.push(format!("Your morph: {what} -- {hint}"));
     if clock < told.until {
         lines.push(told.news.clone());
+    }
+    if let Some((line, _)) = balk {
+        lines.push(line.clone());
     }
     *t = Text::new(lines.join("\n"));
 }
@@ -1078,6 +1155,9 @@ pub fn draw_bag(
     mut bag: ResMut<Bag>,
     mut sim: ResMut<crate::Sim>,
     keeping: Res<crate::bag::Keeping>,
+    mut meals: ResMut<crate::meal::Meals>,
+    mut scape: ResMut<crate::sound::Soundscape>,
+    heels: Res<crate::heel::Heels>,
 ) {
     // A feeding waiting on another trip goes as soon as the wire is free.
     if let Some(item) = bag.pending
@@ -1094,10 +1174,12 @@ pub fn draw_bag(
     };
     let me = sim.local_player().min(MAX_PLAYERS - 1);
     let w = &sim.cur;
+    let now = w.frame;
     let m = keeping.held().morphs[me];
     let items = carried(w, &keeping, me);
     let mut open = true;
     let mut feed = None;
+    let mut refused = None;
     egui::Window::new("Bag")
         .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
         .collapsible(false)
@@ -1136,21 +1218,22 @@ pub fn draw_bag(
                             Item::Gear(_) => "A piece of a wreck: it is taken, not fed.",
                         };
                         ui.label(why);
-                        match why_not(w, &keeping, me, *it) {
-                            None => {
-                                ui.horizontal(|ui| {
-                                    if ui.button("Feed to morph").clicked() {
-                                        feed = Some(*it);
-                                    }
-                                    if ui.button("Cancel").clicked() {
-                                        bag.chosen = None;
-                                    }
-                                });
+                        // Offered either way: a refusal is the morph's to
+                        // give, with its head turned and a line.
+                        let why = why_not(w, &keeping, me, *it);
+                        ui.horizontal(|ui| {
+                            if ui.button("Feed to morph").clicked() {
+                                match why {
+                                    None => feed = Some(*it),
+                                    Some(r) => refused = Some((*it, r)),
+                                }
                             }
-                            Some(r) => {
-                                ui.add_enabled(false, egui::Button::new("Feed to morph"));
-                                ui.label(refusal(r));
+                            if ui.button("Cancel").clicked() {
+                                bag.chosen = None;
                             }
+                        });
+                        if let Some(r) = why {
+                            ui.label(refusal(r));
                         }
                     });
                 }
@@ -1168,7 +1251,52 @@ pub fn draw_bag(
     {
         sim.travel = sim::input::Travel::grant(item);
     }
+    // **Hiding, it is not fed from across the ground**: said, and nothing
+    // sent -- a meal out of sight would tell you nothing.
+    let pos = sim.cur.players[me].pos;
+    let pos = Vec3::new(
+        pos.x.to_f32_for_render(),
+        pos.y.to_f32_for_render(),
+        pos.z.to_f32_for_render(),
+    );
+    if (feed.is_some() || refused.is_some())
+        && let Some(off) = heels.hiding_from(me, pos)
+    {
+        let line =
+            format!("The morph is hiding, {off:.0} m off. Go to it, or wait until it comes out.");
+        meals.said = Some((line, meals.now() + 6.0));
+        (feed, refused) = (None, None);
+        bag.chosen = None;
+        open = false;
+    }
+    // The window shuts either way, so that what the morph does is seen.
+    if let Some((item, r)) = refused {
+        let fed = keeping.held().fed_at[me].unwrap_or(0);
+        let left = (fed + sim::tuning::feed_cool().max(0) as u32).saturating_sub(now);
+        let when = match r {
+            Refusal::Eating => format!(
+                "it is still eating, and will eat again in {} s",
+                left.div_ceil(60).max(1)
+            ),
+            Refusal::Chased(s) => format!(
+                "the {} wants that back; it will eat it once you have beaten it",
+                species_name(s)
+            ),
+            Refusal::Down => "you are down; it will eat when you are up".into(),
+            Refusal::Empty => "you do not have it".into(),
+        };
+        let line = format!(
+            "The morph turns its head from the {}: {when}.",
+            item_name(&item)
+        );
+        meals.said = Some((line, meals.now() + 6.0));
+        let frame = sim.cur.frame;
+        meals.balk(me, &mut scape, frame, heels.seat[me].at);
+        bag.chosen = None;
+        open = false;
+    }
     if let Some(item) = feed {
+        open = false;
         bag.chosen = None;
         if sim.travel == sim::input::Travel::NONE {
             sim.travel = sim::input::Travel::feed(item);
@@ -1185,9 +1313,13 @@ pub fn draw_bag(
 fn every_item() -> impl Iterator<Item = Item> {
     (0..sim::species::COUNT).flat_map(|id| {
         let s = SpeciesId(id as u8);
-        let drops = sim::breed::archetypes::of_species(s)
+        let mut drops = sim::breed::archetypes::of_species(s)
             .map(sim::breed::archetypes::drops)
             .unwrap_or_default();
+        // A creature outside the bred cast still leaves its part.
+        if matches!(s, SpeciesId::LAKESTILTS | SpeciesId::BRACKENMAW) {
+            drops[0] = Some(sim::keep::part_of(s));
+        }
         std::iter::once(Item::Egg(s))
             .chain(drops.into_iter().flatten().map(move |k| Item::Trophy(k, s)))
     })

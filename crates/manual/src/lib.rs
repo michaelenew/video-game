@@ -929,6 +929,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every fight measured in the game's own units -- a reach (the movers' second-longest pointed reach) and a jump (their shortest full held jump): its size, its starts' distance from the point, how much of it is out of reach of the middle, its levels, where its structure is, and what in it moves you. With `-- --plan <arena>` it prints that place's plan from above as SVG. docs/design/fight-spaces.md.",
             ),
             e(
+                "cargo run --release -p hunt --bin opening",
+                "The Underfall's opening as a Novice meets it: map lists every bred kind's home by its distance from the wreck and the main way (with its mind, size and whether the ecology says it lives); density counts the kinds awake round a spot; stand keeps a bare-handed Novice still at the wreck (or --at x,z) for --wait seconds; walk takes it from the wake spot to the fall's apron along the main way (--via-wreck to call at the wreck). --no-maw leaves the Brackenmaw out, --no-relicts keeps the kinds the ecology says died out from waking, --near/--far set the wake and rest distances. docs/world/creatures/opening.md has what it found.",
+            ),
+            e(
                 "cargo run --release -p hunt --bin bredfight",
                 "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
             ),
@@ -1077,7 +1081,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "./scripts/seed-target.sh",
-                "Give a git worktree the main checkout's compiled dependencies. cargo.sh runs it.",
+                "Give a git worktree the main checkout's compiled dependencies, or with --give the main checkout this worktree's. cargo.sh runs both.",
+            ),
+            e(
+                "./scripts/warm.sh",
+                "Compile, once and in the background, every outside library a gate, a picture or the play tool needs: what a new container does first. --state says how far it is; --wait waits for one already running.",
+            ),
+            e(
+                "./scripts/clean-targets.sh",
+                "List the build output that can go when the disk is low: idle worktrees' targets, incremental caches, old kept games. --go deletes them. CLEAN_IDLE_HOURS says how long is idle (24).",
             ),
             e(
                 "./scripts/game-bin.sh",
@@ -1256,6 +1268,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
                 "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
+            ),
+            e(
+                "SHOT_MEAL=GIVE@120:16,FEED@300:16",
+                "In the valley with --dev, at those simulation frames give the bag a part of that creature (GIVE) and feed it to the morph (FEED), or its egg (EGG, HATCH): a capture of a meal without a person at the keys. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MORPH=NEAR@5:1,X@6,Z@20,FIGHT@30:60",
