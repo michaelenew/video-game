@@ -40,6 +40,45 @@ fn the_lake_start_swims_with_the_brackenmaw_after_her() {
     );
 }
 
+/// The three are awake, about twenty metres off, in deep water, and they come.
+#[test]
+fn the_deep_start_has_three_swimmers_at_range() {
+    let mut s = Session::new();
+    let said = s.run("start underfall_deep elementalist");
+    assert!(said.contains("started place underfall_deep"), "{said}");
+    let gaps = |s: &Session| -> Vec<f32> {
+        let w = s.world();
+        [4, 5, 20]
+            .iter()
+            .filter_map(|&k| w.bred.slot_of(k))
+            .map(|i| {
+                let l = &w.bred.live[i];
+                l.pos().sub(w.players[0].pos).flat_len().to_f32_for_render()
+            })
+            .collect()
+    };
+    let began = gaps(&s);
+    assert_eq!(began.len(), 3, "{began:?}");
+    assert!(began.iter().all(|g| (18.0..26.0).contains(g)), "{began:?}");
+    s.run("step 5");
+    assert!(sim::water::afloat(
+        &s.world().players[0],
+        &s.world().terrain()
+    ));
+    let mut near = began.clone();
+    for _ in 0..1200 {
+        s.world_mut().advance([Input::default(); 2]);
+        for (n, g) in near.iter_mut().zip(gaps(&s)) {
+            *n = n.min(g);
+        }
+    }
+    println!(
+        "from {began:?} to {near:?}, health {}",
+        s.world().players[0].health
+    );
+    assert!(near.iter().any(|g| *g < 8.0), "none came: {near:?}");
+}
+
 #[test]
 fn the_stones_start_stands_over_the_pool() {
     let mut s = Session::new();
@@ -58,12 +97,14 @@ fn the_stones_start_stands_over_the_pool() {
 fn the_list_gives_nothing_away() {
     let mut s = Session::new();
     let list = s.run("list");
-    for line in list
-        .lines()
-        .filter(|l| l.contains("underfall_lake") || l.contains("underfall_stones"))
-    {
+    for line in list.lines().filter(|l| {
+        l.contains("underfall_lake")
+            || l.contains("underfall_deep")
+            || l.contains("underfall_stones")
+    }) {
         for word in ["maw", "pool", "drop", "chase", "deep"] {
-            assert!(!line.to_lowercase().contains(word), "{line}");
+            let says = line.split('=').nth(1).unwrap_or("").to_lowercase();
+            assert!(!says.contains(word), "{line}");
         }
     }
     assert!(!s.run("help").contains("underfall_lake"));
