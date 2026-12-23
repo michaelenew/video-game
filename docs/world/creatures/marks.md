@@ -105,9 +105,8 @@ to follow (webs: no silk gene), so they wait for one.
 
 ## Pictures
 
-`marks/den_fresh_3m.png`: U13's den from the fighter's own camera, 3.5 m off, headless on lavapipe
-(`--underfall`, `SHOT_AT=-52.8,142,3`, `SHOT_YAW=2.435`). **Honest read: it reads, weakly.** A pale
-heap with a dark arch shows through the grass at 3 m and is lost in the cover at 8 m; the scrape is
-hidden by the grass; the heap lights nearer grey than earth. Fixes, not done: clear the cover over
-a mark's footprint (`crate::cover`), darken the spoil more. **The cold form was not seen**: a
-relict creature woke and stood over the site in the one shot taken.
+The first build's one picture, `marks/den_fresh_3m.png`, showed a pale heap lost in the grass at 8 m. **Since
+2026-12-23** (`docs/world/look15/marks/`, with what is wrong in each) the cover is worn off the den's floor and a run
+off it (`look::cover::Worn`), the spoil is darker and warmer earth, the mouth goes back into the heap, and a slain
+kind's patch shrinks and grows back. The cold form has now been seen (by a temporary hook). **Not done:** a fresh den
+reads at 8 m and hardly at 12; a small one under the trees (U12) does not read at 8; the cold heap is nearly invisible.

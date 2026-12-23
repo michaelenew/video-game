@@ -686,7 +686,11 @@ pub fn draw(
     match (rock, solid.shape) {
         (Rock::Horn(h), _) => Some(horn(h, at + offset, p)),
         (Rock::Boulder, sim::arena::Shape::Round { bottom, top, .. }) => {
-            Some(boulder((f(bottom), f(top)), height, seed, p))
+            if solid.min == boulder_solid(&BROKEN[0]).min {
+                Some(offer_rock((f(bottom), f(top)), height, seed, p))
+            } else {
+                Some(boulder((f(bottom), f(top)), height, seed, p))
+            }
         }
         (
             Rock::Spur,
@@ -789,6 +793,170 @@ pub fn boulder(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
             stone
         };
         facet(&mut kit, [ia, ib, crown], Vec3::Y, middle);
+    }
+    kit.build()
+}
+
+/// Which way [`offer_rock`]'s worn face looks: from the rock toward where the
+/// climb comes out ([`VIEWS`]), radians from `+x` toward `+z`.
+fn offer_faces() -> f32 {
+    let r = BROKEN[0];
+    (VIEWS[0][1] - r.z as f32 / 100.0).atan2(VIEWS[0][0] - r.x as f32 / 100.0)
+}
+
+/// **The rock that offers a first class** (`sim::underfall::step_up`): the
+/// first broken rock, unlike the other two. Split from the crown down and worn
+/// smooth on the face toward the way out, with five old marks in it, one in
+/// each mover's colour, in the order they are offered. Inside its solid but
+/// for the few centimetres a mark stands proud.
+fn offer_rock(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
+    use std::f32::consts::{PI, TAU};
+    let (bottom, top) = radii;
+    let face = offer_faces();
+    const ROWS: usize = 5;
+    // Where the split runs, round from the middle of the worn face.
+    let split = 7f32.to_radians();
+    let k = |a: usize, b: usize, c: u32| hash01(seed, (a * 61 + b) as u32, 250 + c);
+    // Angles from the face's middle, going round: the split's two lips and
+    // its root among them.
+    let mut turns: Vec<f32> = (0..30)
+        .map(|i| -PI + TAU * i as f32 / 30.0)
+        .filter(|a| (a - split).abs() > 9f32.to_radians())
+        .collect();
+    turns.extend([-6f32, 0.0, 6.0].map(|d| split + d.to_radians()));
+    turns.sort_by(f32::total_cmp);
+    let n = turns.len();
+    let root = turns
+        .iter()
+        .position(|a| (a - split).abs() < 1e-4)
+        .expect("put there");
+    let worn = |a: f32| a.abs() < 66f32.to_radians();
+    // The cone's own radius, `t` of the way up.
+    let cone = |t: f32| bottom + (top - bottom) * t;
+    let point = |j: usize, i: usize| -> Vec3 {
+        let i = i % n;
+        let t = j as f32 / ROWS as f32;
+        let mut a = turns[i];
+        let mut r = cone(t);
+        if !worn(a) && j != ROWS {
+            r *= 0.9 + 0.12 * k(j, i, 1);
+        }
+        // The split: its root far in, widening and wandering as it climbs.
+        if i == root {
+            r *= 0.9 - 0.34 * t;
+        }
+        if i.abs_diff(root) <= 1 {
+            a += 0.07 * (k(j, 0, 2) - 0.5);
+        }
+        let y = -height * 0.5 + height * t;
+        let y = if i == root && j == ROWS { y - 0.3 } else { y };
+        let at = face + a;
+        Vec3::new(at.cos() * r, y, at.sin() * r)
+    };
+    let mut kit = Kit::new();
+    for j in 0..ROWS {
+        for (i, &turn) in turns.iter().enumerate() {
+            let q = [
+                point(j, i),
+                point(j, i + 1),
+                point(j + 1, i + 1),
+                point(j + 1, i),
+            ];
+            let out = Vec3::new(q[0].x + q[1].x, 0.0, q[0].z + q[1].z);
+            let inside = i == root || (i + 1) % n == root;
+            let tone = if inside {
+                0.02
+            } else if worn(turn) {
+                // Paler, and in broad sweeps: a face that hands have been on.
+                0.62 + 0.16 * k(j / 2, i / 3, 3)
+            } else {
+                0.28 + 0.45 * k(j / 2, i / 2, 3) + 0.16 * k(j, i, 5)
+            };
+            let rgb = look::summit::rock(p, tone);
+            facet(&mut kit, [q[0], q[1], q[2]], out, rgb);
+            facet(&mut kit, [q[0], q[2], q[3]], out, rgb);
+        }
+    }
+    let crown = Vec3::new(0.0, height * 0.5, 0.0);
+    for i in 0..n {
+        let (a, b) = (point(ROWS, i), point(ROWS, i + 1));
+        let inside = i == root || (i + 1) % n == root;
+        let tone = if inside {
+            0.02
+        } else {
+            0.5 + 0.25 * k(9, i / 2, 9)
+        };
+        facet(
+            &mut kit,
+            [a, b, crown],
+            Vec3::Y,
+            look::summit::rock(p, tone),
+        );
+    }
+
+    // **The five marks**: a long worn patch each, in a dark bed so the colour
+    // is read from across the top. A point on the face, `a` round and `y` up.
+    let on_face = |a: f32, y: f32, proud: f32| -> Vec3 {
+        let t = (y / height + 0.5).clamp(0.0, 1.0);
+        let at = face + a;
+        let r = cone(t) + proud;
+        Vec3::new(at.cos() * r, y, at.sin() * r)
+    };
+    // The lid's top is above the solid's foot: the part that shows.
+    let ground = TOP - (BROKEN[0].foot as f32 / 100.0 + height * 0.5);
+    let shows = height * 0.5 - ground;
+    for (m, (&class, round)) in sim::class::MOVERS
+        .iter()
+        // Left to right as they are seen, in the order of the keys.
+        .zip([46f32, 25.0, -12.0, -32.0, -52.0])
+        .enumerate()
+    {
+        let mid = round.to_radians();
+        let lean = 0.05 * (k(m, 1, 11) - 0.5);
+        let (low, high) = (
+            ground + shows * (0.16 + 0.1 * k(m, 2, 11)),
+            ground + shows * (0.82 + 0.1 * k(m, 3, 11)),
+        );
+        // Half-widths up the mark, metres: rounded, and no two alike.
+        const WIDE: [f32; 6] = [0.04, 0.11, 0.14, 0.12, 0.09, 0.03];
+        // Old paint in stone, and the top is bright: deeper than the class
+        // colour, or it washes out to the rock's own tan.
+        let rgb = look::class::colour(class).map(|v| v.powf(1.5) * 0.72);
+        let stone = look::summit::rock(p, 0.6);
+        for (bed, proud, colour) in [
+            (0.07, 0.015, look::summit::rock(p, 0.05)),
+            (0.0, 0.035, rgb),
+        ] {
+            let edge = |j: usize, side: f32| {
+                let t = j as f32 / 5.0;
+                let y = low + (high - low) * t + bed * (t * 2.0 - 1.0);
+                let half = WIDE[j] * (0.8 + 0.4 * k(m, j, 12)) + bed * 0.7;
+                let a = mid + lean * (t - 0.5) + side * half / cone(0.7);
+                on_face(a, y, proud)
+            };
+            let paint = bed == 0.0;
+            for j in 0..5 {
+                let q = [
+                    edge(j, -1.0),
+                    edge(j, 1.0),
+                    edge(j + 1, 1.0),
+                    edge(j + 1, -1.0),
+                ];
+                let out = on_face(mid, 0.0, 1.0);
+                let out = Vec3::new(out.x, 0.0, out.z);
+                // Worn: the stone shows through, more in some facets
+                // than in others, and most where hands reach the top of it.
+                for (t, tri) in [[0, 1, 2], [0, 2, 3]].iter().enumerate() {
+                    let gone = if paint {
+                        0.45 * k(m, j * 2 + t, 13) + if j == 4 { 0.2 } else { 0.0 }
+                    } else {
+                        0.0
+                    };
+                    let shown = look::tint::mix(colour, stone, gone);
+                    facet(&mut kit, tri.map(|v| q[v]), out, shown);
+                }
+            }
+        }
     }
     kit.build()
 }

@@ -19,6 +19,7 @@
 //! elementalist, blood, dual.
 
 mod anatomy;
+mod ascend;
 // Grows bred bodies; the game does not draw a morph with one yet (exploration 0032).
 mod arenas;
 mod bag;
@@ -371,6 +372,7 @@ fn main() {
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
         .add_plugins(impact::ImpactPlugin)
+        .add_plugins(ascend::AscendPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail
@@ -8245,7 +8247,7 @@ fn tick_sim(
         let frame = sim.cur.frame;
         // **A picture's hooks** (`SHOT_NOVICE`, `SHOT_MORPH`): the keys, and
         // a wound, at chosen frames of a scripted run.
-        let (novice_x, novice_z) = shot_novice(&mut sim.cur, frame);
+        let (novice_x, novice_z, novice_take) = shot_novice(&mut sim.cur, frame);
         let (morph_x, morph_z) = if sim.morph.is_some() {
             shot_morph(&mut sim)
         } else {
@@ -8256,7 +8258,7 @@ fn tick_sim(
         let novice = sim.camp.is_some() && !sim.cur.players[0].kit.is_graduated();
         let both = novice && sim.morph.is_some();
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
-        let take = keys.just_pressed(KeyCode::KeyX) || novice_x || morph_x;
+        let take = keys.just_pressed(KeyCode::KeyX) || novice_x || novice_take.is_some() || morph_x;
         let salve = novice && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
         let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
         let hp = sim.cur.players[0].health;
@@ -8281,6 +8283,9 @@ fn tick_sim(
             }
         } else {
             *offer_pick = None;
+        }
+        if novice_take.is_some() {
+            *offer_pick = novice_take;
         }
         let stepping = match (*offer_pick, camp.as_mut()) {
             (Some(class), Some(c)) if take => c.step_up(cur, class),
@@ -8805,19 +8810,29 @@ fn looking_at_her_feet(w: &World) -> (u16, i16) {
 /// capture can show a take and a salve without a person at the keys.
 /// `NEAR@5:2` stands player one a metre off the third piece lying about
 /// (the wreck is laid on the first frames, so it is a step, not a start),
-/// facing it. **A screenshot hook only**, like `SHOT_AT`: it acts on the
+/// facing it. `TAKE@40:2` takes the second class on the rock's list on the
+/// first frame from 40 on that it may (`X` and the number, for a picture of
+/// the flare). **A screenshot hook only**, like `SHOT_AT`: it acts on the
 /// local world, and nothing in the simulation reads it. Returns whether `X`
 /// and `Z` are pressed this frame.
-fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
+fn shot_novice(w: &mut World, frame: u32) -> (bool, bool, Option<sim::Class>) {
     let Some(spec) = platform::env("SHOT_NOVICE") else {
-        return (false, false);
+        return (false, false, None);
     };
-    let (mut x, mut z) = (false, false);
+    let (mut x, mut z, mut take) = (false, false, None);
     for step in spec.split(',') {
         let Some((what, at)) = step.trim().split_once('@') else {
             continue;
         };
         let (at, arg) = at.split_once(':').unwrap_or((at, ""));
+        // Not on one frame only: an update may step the world more than once.
+        if what.trim().eq_ignore_ascii_case("TAKE")
+            && at.trim().parse::<u32>().is_ok_and(|at| frame >= at)
+            && w.may_step_up(0)
+        {
+            let n: usize = arg.trim().parse().unwrap_or(1);
+            take = sim::class::MOVERS.get(n.saturating_sub(1)).copied();
+        }
         if at.trim().parse::<u32>() != Ok(frame) {
             continue;
         }
@@ -8836,7 +8851,7 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
             _ => {}
         }
     }
-    (x, z)
+    (x, z, take)
 }
 
 /// `SHOT_MORPH=NEAR@5:1,X@6,CAGE@10,Z@20,FIGHT@30:60,Z@40` for `--morph`:

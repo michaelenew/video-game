@@ -116,7 +116,11 @@ pub fn far_ground(
         return rgb;
     };
     let soil = cover::soil(&f, &ground, x, z);
-    cover::ground(palette, rgb, &soil, x, z)
+    let rgb = cover::ground(palette, rgb, &soil, x, z);
+    match f.worn(x, z) {
+        0.0 => rgb,
+        t => look::tint::mix(rgb, cover::worn_earth(palette), 0.9 * t),
+    }
 }
 
 /// One band of a tile: not yet built, built and bare, or built and drawn.
@@ -242,6 +246,7 @@ pub fn tiles(
     started: &Instant,
     max_tiles: usize,
     max_ms: f32,
+    slain: u64,
 ) -> bool {
     let paints = cover
         .paints
@@ -265,6 +270,16 @@ pub fn tiles(
         .palette
         .get_or_insert_with(|| look::palette::of(sim::arena::ArenaId::UNDERFALL));
     let ground = Land { atlas };
+
+    // A den gone cold (its kind killed): the grass is placed again round it.
+    let mut regrown: Vec<(f32, f32, f32)> = Vec::new();
+    if let Ok(mut f) = field().lock() {
+        // `Vec::new` does not allocate, and nothing is pushed on a frame
+        // where no mark changed.
+        if f.cool(slain) {
+            regrown.extend(f.patches().iter().map(|w| (w.x, w.z, w.far())));
+        }
+    }
 
     // How far a tile's nearest and farthest points are from the camera, flat.
     let tile = cover::TILE;
@@ -303,6 +318,18 @@ pub fn tiles(
         }
     }
     for (&t, state) in cover.tiles.iter_mut() {
+        let stale = regrown.iter().any(|&(x, z, far)| {
+            let (x0, z0) = (t.0 as f32 * tile, t.1 as f32 * tile);
+            x + far > x0 && x - far < x0 + tile && z + far > z0 && z - far < z0 + tile
+        });
+        if stale && state.near.built() {
+            if let Some((e, tris)) = state.near.take() {
+                commands.entity(e).despawn();
+                let_go[0].0 += 1;
+                let_go[0].1 += tris;
+            }
+            state.near = Slot::Unbuilt;
+        }
         if state.near.built() && dense_for(near_of(t), Some(state.dense)) != state.dense {
             // Built at the wrong density for where the camera is now.
             if let Some((e, tris)) = state.near.take() {
