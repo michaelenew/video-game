@@ -1636,3 +1636,29 @@ Underfall round 13 goes now.
   digs; worst frame 109 us; no creature home moved; nine fewer plants.
 - Not done: no fighter dropped off the stones into it; three stones over
   the apron still hurt (Underfall's). Underfall measuring before/after.
+
+## 2026-12-23 06:55 UTC — Engine's water walks merged; a rig fault that taints old walks
+
+- Merged whole (fast-forward): `claude/world-engine` 66c629a0. Sits on the
+  line (312d682c); gate PASS at 3394511d (423 s, 3219 passed), two docs
+  since.
+- Three blind walks in the water (playtests/2026-12-23_water): a fall of
+  20 m into the plunge pool unhurt, then a climb to the top; swimmers got
+  out; fights read from a few metres. 800 falls by bodies: pool 334 none
+  hurt; stone on stone 314, 214 hurt; bank 152, 133 hurt; none died.
+- RIG FAULT, fixed: no picture given to a tester ever showed a bred
+  creature since 17 December — only the words did. Earlier walks' remarks
+  on creatures (popping, unseen, struck from nowhere) must be re-read with
+  that in mind; later walks are not like-for-like.
+- Game's longest test 99 -> ~25 CPU-seconds.
+
+## 2026-12-23 07:10 UTC — Look's top of the climb merged
+
+- Merged whole: `claude/world-picture` 6dbe22ae (the lid's top drawn from
+  the boxes it is solid from; turf, gravel and worn rock; pines; the
+  mountain as ridged rock). gate.sh on the merge with the line (90213004):
+  PASS in 583 s, 3226 passed, 0 failed, TIMING OK.
+- Cost to watch: at the exit, vertices 0.64 -> 0.96 M (+50%), frame +6% on
+  the software renderer; +14 MB mesh; first view +0.3 s.
+- Known: the hole's rim in 5 m square steps; lip crystals as plain posts;
+  the peg and the Tumble old; not on a real card, browser or blind walk.
