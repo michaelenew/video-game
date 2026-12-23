@@ -98,12 +98,18 @@ fn wearing(attack: Attack) -> Genome {
         Attack::Crack => 3,
         Attack::Stamp => 1,
     };
+    // A body that stands tall enough to hold a slab at its chest (two metres
+    // long; the first one with legs was a metre long once the table was
+    // re-stocked, 2026-12-22, and carries it at the knee) and has the crusted
+    // limb the first look is worn on.
     let mut g = (0..KINDS)
         .map(|k| TABLE[k].genome)
         .find(|g| {
             g.organ.magic == Magic::Stone
                 && g.limbs.iter().flatten().any(|p| p.role.grounded())
                 && g.mind.swarm.count == 0
+                && sim::breed::build::length_m(g.sliders.size) >= m(2)
+                && stone::attacks(g).contains(&Some(Attack::Hurl))
         })
         .expect("a stone kind with legs");
     // Only the part this attack's look needs: a body given the other one
@@ -630,11 +636,37 @@ fn staggered(w: &World, who: usize) -> bool {
     )
 }
 
+/// **Whether a kind's home is somewhere [`begin`] can stage a blow**: it writes
+/// one straight into the record of a creature standing at home, with fighters
+/// put on the floor round it. So the floor is level where they go (a fighter
+/// two metres off is not on a ledge over it), and the water, if any, too
+/// shallow for this body to dive: one resting under the water does not begin a
+/// blow there, it comes up to the blow's depth first so that the windup is seen
+/// (`Actor::step_in`; `tests/water_dive.rs` holds that for every swimmer).
+fn stageable(k: usize) -> bool {
+    use sim::breed::place::Place;
+    let w = World::bred_hunt([Class::Champion; 2], k, 14);
+    let t = w.terrain();
+    let home = world::home_in(k, w.map_origin(), &t);
+    let level = (-3..=3).all(|dx| {
+        (-3..=3).all(|dz| {
+            let there = V3::new(home.x.add(m(dx)), m(1000), home.z.add(m(dz)));
+            t.floor_below(there).sub(home.y).abs() <= Fx::ratio(1, 4)
+        })
+    });
+    let tall = Actor::new(&TABLE[k].genome, home, Fx::ZERO).height();
+    let dives = t
+        .water_column(home.x, home.z)
+        .is_some_and(|(surface, bed)| sim::water::depths(surface, bed, tall).is_some());
+    level && !dives
+}
+
 /// The stone kinds the world fights in, one for each attack (the first
-/// baked kind with that attack).
+/// baked kind with that attack whose home a blow can be staged at).
 fn world_kind(attack: Attack) -> usize {
     underfall_with(attack)
         .into_iter()
+        .filter(|&k| stageable(k))
         .find(|&k| {
             // The attack the kind's cast is, at the range the test aims at,
             // is the one asked for: a creature with two uses the range.
@@ -829,18 +861,32 @@ fn leaving_the_crack_is_not_hit_and_standing_on_it_is() {
 }
 
 /// **The crack in the world's frame**, on whichever baked kind wears the
-/// spades (the Wood has one; the Underfall's table has none today). Skipped,
-/// loudly, if the table has none at all.
+/// spades (the Underfall's has three since it was re-stocked, the Wood one).
+/// Skipped, loudly, if the table has none at all.
 #[test]
 fn in_the_world_the_crack_hits_one_standing_on_its_line_and_not_one_who_leaves_it() {
-    let Some(kind) = kinds_with(Attack::Crack).into_iter().find(|&k| {
-        let (_, spec) = conjure_of(k);
-        stone::pick(&TABLE[k].genome, spec.reach, spec.reach) == Attack::Crack
-    }) else {
+    // Of those, the first whose line runs on its own floor: where a ledge is
+    // over the half-way mark (the west wall's, a stone kind's home since the
+    // table was re-stocked, 2026-12-22) the fighter `put` there stands above
+    // the line and the crack, low, goes under him.
+    let Some((kind, mut w, slot)) = kinds_with(Attack::Crack)
+        .into_iter()
+        .filter(|&k| {
+            let (_, spec) = conjure_of(k);
+            stone::pick(&TABLE[k].genome, spec.reach, spec.reach) == Attack::Crack
+        })
+        .find_map(|k| {
+            let (w, slot) = stage_any(k);
+            let (_, spec) = conjure_of(k);
+            let from = w.bred.live[slot].pos();
+            let x = from.x.add(spec.reach.mul(Fx::ratio(1, 2)));
+            let floor = w.terrain().floor_below(V3::new(x, m(1000), from.z));
+            (floor.sub(from.y).abs() < Fx::ratio(1, 4)).then_some((k, w, slot))
+        })
+    else {
         println!("no baked kind wears spades: the crack is checked at the actor only");
         return;
     };
-    let (mut w, slot) = stage_any(kind);
     let (_, spec) = conjure_of(kind);
     let from = w.bred.live[slot].pos();
     let target = V3::new(from.x.add(spec.reach.mul(Fx::ratio(9, 10))), from.y, from.z);
