@@ -1,4 +1,5 @@
-# Shelf lead -- status (PARKED 2026-12-23, round 1 offered; wakes only on the coordinator)
+# Shelf lead -- status (ACTIVE 2026-12-23 15:06Z, one job, hold 18:20Z)
+- NOW: a first step that shows, on the mountain and the tower, with a worn way to each foot (from line 216af7f9). One worker building; then three blind walks from `start shelf`; then gate, offer, park. Report: docs/world/shelf-r3/results.md.
 
 - Job now (coordinator, 12-22): make the first minutes after climbing out of the Underfall worth it, by the owner's method (lure rounds, blind walks, start dense, natural shapes, intricate ground, build by rule then tune).
 - Done earlier: S0 premise "the Moorings" (decisions/0002), accepted on 7 conditions, written for the old Underfall; evidence in docs/world/shelf-s0/. Now a source of lures, not a spec, until play says otherwise.
