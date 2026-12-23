@@ -2566,6 +2566,22 @@ pub fn budget_in(g: &Genome, q: &super::posture::Posture) -> Budget {
     }
 }
 
+/// **Does it all fit?** [`budget`]'s answer without working out a motion for
+/// each move, which is nearly all of what that costs: `moves` here is what it is
+/// given, before one it could not make is taken away.
+pub fn fits(g: &Genome) -> Budget {
+    let q = super::posture::posture(g);
+    let body = body_in(g, &q);
+    let set = super::strike::given(g, &q, &body);
+    Budget {
+        bones: body.bone_count,
+        parts: body.part_count,
+        legs: body.leg_count,
+        moves: set.iter().count(),
+        overflow: body.overflow || set.overflow,
+    }
+}
+
 /// The move set a plan produces.
 pub fn moves(g: &Genome) -> MoveSet {
     let a = assess(g);

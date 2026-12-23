@@ -18,7 +18,8 @@
 //! frame.
 
 use crate::patch::{
-    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Rumble, Scrape, Step, Strike, Wet, Whoosh,
+    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Rumble, Scrape, Splash, SplashKind, Step,
+    Strike, Wet, Whoosh,
 };
 use sim::class::{Mechanic, Shield};
 use sim::effects::EffectKind;
@@ -135,6 +136,9 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     let floor = |pos: V3| Material::of_floor(here.material_under(pos));
 
     morph_meals(before, after, out);
+    // First, so a busy frame never drops them: a shot with no splash looks
+    // like one that failed.
+    water(before, after, out);
 
     // The round itself.
     if matches!(before.phase, Phase::Fighting) && matches!(after.phase, Phase::RoundOver { .. }) {
@@ -222,6 +226,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 }),
                 chest(now),
             );
+            swim_off(after, now, out);
         }
         // Leaving the floor, and coming back to it.
         if was.grounded && !now.grounded && now.vel.y.raw() > 0 {
@@ -840,6 +845,58 @@ pub fn balk() -> Patch {
 
 /// The world's own morphs (`sim::morph_seat`): a meal counted is heard, from
 /// by its player.
+/// **Shots going into water, and running out under it**: the simulation's two
+/// queries (`World::splashes`, `World::spent_in_water`), which answer nothing
+/// off the valley's map.
+fn water(before: &World, after: &World, out: &mut Cues) {
+    let splash = |kind, depth| {
+        Patch::Splash(Splash {
+            kind,
+            depth,
+            travel: [0.0; 2],
+        })
+    };
+    after.splashes(before, |at| out.push(splash(SplashKind::Shot, 0.0), at));
+    after.spent_in_water(before, |at| {
+        let surface = after.terrain().water_surface_at(at.x, at.z);
+        let depth = surface.map_or(0.0, |s| s.sub(at.y).to_f32_for_render());
+        out.push(splash(SplashKind::Spent, depth.max(0.0)), at);
+    });
+}
+
+/// **A swimmer throwing itself along**, on the frame its dodge starts: a
+/// splash and a wake at the surface, bubbles if it is well under it. Only on
+/// the valley's map, where the water is.
+fn swim_off(world: &World, p: &sim::state::Player, out: &mut Cues) {
+    if !world.valley.on {
+        return;
+    }
+    let ground = world.terrain();
+    if !sim::water::afloat(p, &ground) {
+        return;
+    }
+    let Some(surface) = ground.water_surface_at(p.pos.x, p.pos.z) else {
+        return;
+    };
+    // How far the feet are under where a swimmer's are held.
+    let sunk = surface.sub(p.pos.y).sub(sim::tuning::water_float());
+    let under = sunk.to_f32_for_render() > 0.6;
+    let (kind, at) = if under {
+        (SplashKind::Spent, chest(p))
+    } else {
+        (SplashKind::Dive, V3::new(p.pos.x, surface, p.pos.z))
+    };
+    let depth = surface.sub(at.y).to_f32_for_render().max(0.0);
+    out.push(
+        Patch::Splash(Splash {
+            kind,
+            depth,
+            travel: [p.vel.x.to_f32_for_render(), p.vel.z.to_f32_for_render()],
+        }),
+        at,
+    );
+}
+
 fn morph_meals(before: &World, after: &World, out: &mut Cues) {
     for (i, (was, now)) in before.morphs.iter().zip(after.morphs.iter()).enumerate() {
         if !was.has || !now.has || now.meals <= was.meals {
@@ -1231,6 +1288,96 @@ mod tests {
         later.frame += 1;
         cues(&after, &later, &mut c);
         assert!(!has(&c, |p| matches!(p, Patch::Step(_))), "{c:?}");
+    }
+
+    /// How many of each splash an Elementalist's bolt makes, thrown from just
+    /// over the Underfall's lake (or the same throw on the proving ground) at a
+    /// point under the surface ahead of her.
+    fn throw_at_water(mut w: World) -> [usize; 2] {
+        let lake = |v: i32| sim::Fx::from_int(v);
+        let (x, z) = (lake(-30), lake(548));
+        let surface = w.terrain().water_surface_at(x, z);
+        let top = surface.unwrap_or(sim::Fx::ZERO);
+        // Feet just under the surface, so the hand is over it: a swimmer
+        // floating lower throws from under the water and crosses nothing.
+        let from = V3::new(x, top.sub(sim::Fx::ratio(1, 10)), z);
+        let to = V3::new(x.add(lake(6)), top.sub(lake(2)), z);
+        let d = to.sub(from);
+        let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        let mut count = [0; 2];
+        let mut out = Cues::default();
+        for frame in 0..200 {
+            let p = &mut w.players[0];
+            (p.pos, p.vel, p.grounded) = (from, V3::ZERO, false);
+            let pitch = sim::aim::look_onto(from, yaw, p.aloft, p.clear, to);
+            let press = if (1..4).contains(&frame) {
+                Input::LEFT
+            } else {
+                0
+            };
+            let before = w.clone();
+            w.advance([Input::looking_at(press, yaw, pitch), Input::default()]);
+            cues(&before, &w, &mut out);
+            for cue in out.iter() {
+                if let Patch::Splash(s) = cue.patch {
+                    count[usize::from(s.kind == SplashKind::Spent)] += 1;
+                }
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn a_shot_into_the_lake_splashes_once() {
+        let w = World::arrive(
+            [Class::Elementalist, Class::Champion],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        assert_eq!(throw_at_water(w)[0], 1);
+    }
+
+    #[test]
+    fn a_swimmer_dodging_splashes_and_a_runner_does_not() {
+        let dives = |w: &mut World| {
+            let mut n = 0;
+            for frame in 0..40 {
+                let press = if frame == 5 {
+                    Input::SHIFT | Input::W
+                } else {
+                    0
+                };
+                for cue in step(w, [Input::new(press), Input::default()]).iter() {
+                    if let Patch::Splash(s) = cue.patch {
+                        assert_eq!(s.kind, SplashKind::Dive);
+                        assert!(s.travel != [0.0; 2]);
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        let mut w = World::arrive(
+            [Class::Champion, Class::Champion],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        let (x, z) = (sim::Fx::from_int(-30), sim::Fx::from_int(548));
+        let surface = w.terrain().water_surface_at(x, z).expect("the lake");
+        w.players[0].pos = V3::new(x, surface.sub(sim::tuning::water_float()), z);
+        assert_eq!(dives(&mut w), 1);
+        assert_eq!(dives(&mut World::new()), 0);
+    }
+
+    #[test]
+    fn nothing_splashes_off_the_map() {
+        let w = World::with_classes([Class::Elementalist, Class::Champion]);
+        assert!(!w.valley.on);
+        assert_eq!(throw_at_water(w), [0, 0]);
     }
 
     #[test]

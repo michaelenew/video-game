@@ -919,6 +919,7 @@ pub fn plan() -> Plan {
     let first = plan.extras.len();
     plan.extras.extend(wood_boxes);
     plan.hidden.push(first..plan.extras.len());
+    plan.cut_away.push(first..plan.extras.len());
     plan.extras.extend(wood_cairns);
     plan.trees = grown;
     // The Spire, on its plaza under the town's south wall.

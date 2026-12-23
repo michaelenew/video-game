@@ -1688,6 +1688,9 @@ scalars! {
     // **A shot in water is late, not short** (`crate::water::water_extra`,
     // 2026-12-23; the owner: "A bit of slowness but don't make it painful").
     WaterShotReach,   "Water",    "A shot keeps this much of the reach the slower pace would cost it", Fixed, 0, fx(1,1);
+    // **Along an edge that goes no further is up** (`state::hang_on`,
+    // 2026-12-23), in the world and not on a stage.
+    LedgeEndLean,     "Ledge",    "Where an edge ends, a stick no further off the wall than this climbs (0: square along it, below 0: into it)", Fixed, fx(-1,1), fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

@@ -426,7 +426,7 @@ fn under_the_roof() -> World {
 fn an_edge_with_no_room_over_it_is_hung_from_and_not_climbed() {
     let mut w = under_the_roof();
     let y = w.players[0].pos.y;
-    press(&mut w, Input::W, SOUTH, 120);
+    press(&mut w, Input::W, SOUTH, 400);
     assert!(holding(&w), "let go pushing into the wall");
     assert_eq!(w.players[0].ledge.grip, Grip::Hang, "climbed into the roof");
     assert_eq!(w.players[0].pos.y, y);

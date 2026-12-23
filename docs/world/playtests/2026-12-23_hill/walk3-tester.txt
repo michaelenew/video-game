@@ -1,0 +1,70 @@
+REPORT
+
+1. What I did, in order
+   frame 2: Started underfall_hill as a Novice with bare hands, high on a stone hill inside an enormous cave. A grey roof hung overhead, a waterfall fell far to the right, and lakestilts showed as orange specks about 450 m off.
+   frame 26-156: Looked round, then down and both ways. A third-person blue post turned out to be me. Spotted the pillar with stones round it ("course").
+   frame 156-2001: Tried to walk to the course and then to a tree. The walker stopped for new sights, unseen ground and no headway, and left me back near where I started.
+   frame 895: First saw "brackenmaw" listed, 327 m off.
+   frame 2091-2926: Went down the spiral stones by hand. Fell twice: -472 (about frame 2417) and -256 (about frame 2860), leaving 272 hp.
+   frame 4800: Walked into a flat of bare poles. A small red two-legged thing stood 1.8 m away.
+   frame 5430-5640: Found a 5 m red six-legged creature standing still. I walked up to 2.4 m and it did not react.
+   frame 5808: Punched it for 64. No reaction.
+   frame 6757: Killed it with bare hands after punching until it died. It never moved or hit back.
+   frame 7676: Saw the caravan wagon and a salve listed for the first time, as a 0.5 m creature wound up a rush at me.
+   frame 7914-7976: Was hit for 32, then for 66 by a 2 m creature (174 hp). Ran for the salve.
+   frame 8570-8680: Arrived with the brackenmaw (7000 hp) 4.6 m behind me. Took the salve, dodged its pounce and healed to 524.
+   frame 8770-9184: Ran. The brackenmaw followed and its pounce hit me for 150 (about frame 8977).
+   frame 9485: Climbed a pole with platforms to 5.4 m up.
+   frame 9661-13531: Waited up there. A 2 m creature kept striking under me (curl, conjure, inflate) and never touched me. The brackenmaw wandered 43 m off.
+   frame 14203-14298: Got down, took a second salve on a ledge and healed to 724.
+   frame 16490-16894: Reached the wagon. Took the boiled jerkin and the guard's spear and left the maul and the mail coat.
+   frame 17118: Looked down from the ledge at the lakestilt herd and saw one at 120 of 600 hp. I did not go to it.
+   frame 22838: Walked to the waterfall.
+   frame 26508-28809: Climbed stone by stone from about 2 m to 197 m and came out above the cave roof under blue sky.
+   frame 28833-29013: Looked every way over a flat plain with a huge drop, two spires and a far mountain.
+   frame 29356: Went to "a broken rock by the way out". It offered me a class.
+   frame 29447: Took Elementalist. The spear and jerkin stayed at the rock.
+   frame 29517-29775: Cast lmb, mmb and e. I heard rumbling and gusts but saw nothing in my pictures.
+   frame 32870: Crossed to the foot of the mountain. It has a spiral of slabs going up.
+   frame 33270-35021: Tried to get up it by raising stones, jumping, walking round, and firing q and e. I never reached the first slab.
+   frame 36101-36301: Backed off, looked far (a tall rock tower and two spikes), jumped, and stopped.
+   I never used the hand-over-a-question or morph features. I also did not use crouch.
+
+2. The moments (for each: what I expected, what happened, the frame)
+   Arrival (frame 2): I expected a room or a field. I got a ledge in a cave so big that the far wall was hundreds of metres off. I turned all the way round before moving.
+   First sight (frame 2 and 5430): The lakestilts were only orange dots at frame 2 and I did not think much of them. The first creature that made me stop was the big red one at frame 5430. I expected it to attack. It stood still, so I crept closer with 40-frame steps.
+   First fight (frame 5808, then 7676): I expected a punch to start a fight. The big one let me kill it (frame 6757), which left it feeling like hitting furniture. The real fight began at frame 7676, when a tiny creature wound up at me. It was followed by a 2 m one I had not noticed, and I ran.
+   First death: did not die. The lowest was 174 hp at frame 7976.
+
+3. Where I was lost, bored or stuck (frame, and what I tried)
+   frame 935-2001: "go tree" refused with "not all on ground you have seen", then after looking round it walked me in a circle back near the start (slow). A goto at frame 2091 said the place could not be reached. I walked the stairs by hand and fell twice.
+   frame 8680 and 8872: "get away" did nothing, both times with the brackenmaw beside me on what looked like open flat ground. I ran with raw keys instead.
+   frame 9931-13531: Waiting in the pole platforms was dull. Nothing changed for about a minute of game time.
+   frame 16580-16796: "take" refused several times. At frame 16756 the spear was marked "(take)" and it still refused. A short step later it worked (frame 16894).
+   frame 29517-29775: I could not tell what my new spells had done. I tried looking elsewhere and taking pictures mid-cast.
+   frame 32870-35021: Stuck at the mountain. "climb" climbed 0 m twice, and walking round by hand kept putting me against the wall below the slabs.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36301: Standing on the plain above the roof near the foot of the mountain, as an Elementalist at 724 hp. It was something else: I had passed the minimum game time and session time, and I decided to stop.
+   What I still wanted to do next, and what stopped me from doing it: Climb the slab spiral up the mountain. The climb command would not start it and I had not found the bottom slab by hand. I also wanted to go to the far rock tower, see what the raised stones look like, and go back to the hurt lakestilt. Those I just decided to leave.
+
+4. I wish I could ...
+   see where my raised stone went (casting lmb at frames 29517 and 33270)
+   point at the bottom slab and say "get on that" (at the mountain, frames 32870-35021)
+   get a direction to run that works when I am scared, not "cannot" (frames 8680 and 8872)
+   see the way down from a height before trying it, with fall depths marked (the stairs, frames 2091-2926)
+   tell whether a creature is asleep, dead or ignoring me (the red one, frames 5430-6757)
+   know what the pole platforms are for (frame 9485)
+
+5. It would be cool if ...
+   the big red creature I killed had stirred, fled or left something behind (frame 6757)
+   the walk across the top had something alive in it; after the climb the plain was empty (frames 28809-36301)
+   the creature under my tree had shown what conjure and inflate do (frames 9661-13531)
+   the class rock had let me try a class before leaving my spear and jerkin (frame 29356)
+
+6. Would I go on? Why, or why not?
+   Yes. Coming out into the sky at frame 28809 was the best thing that happened, and it made me look round, walk on to the class rock and cross to the mountain. The mountain's stairs are still unclimbed. I would want the spells to show on screen, and the walking commands to fail less often. One oddity: the line at frame 6757 said "sword active" while I had bare hands.
+
+7. Answers at pauses (only if the game asked at a pause)
+   The game did not ask me anything at a pause.
+

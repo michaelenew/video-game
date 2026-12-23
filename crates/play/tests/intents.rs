@@ -407,13 +407,14 @@ fn no_headway_and_cannot_say_how_long_and_how_big() {
     // swim reaches the stones by the fall before the cliff stops it: the go
     // ends `slow`, no nearer, with the same sizes, rather than `cannot`. A
     // creature coming into view first (`new`) is asked again from there,
-    // up to four times.
-    let mut r = s.run("go 20 590 swim 40s");
+    // up to four times. (-60, 640), on the rock west of the fall, since
+    // 2026-12-23: a swim is planned whole now, and gets to (20, 590).
+    let mut r = s.run("go -60 640 swim 40s");
     for _ in 0..4 {
         if reason(&r) != "new" {
             break;
         }
-        r = s.run("go 20 590 swim 40s");
+        r = s.run("go -60 640 swim 40s");
     }
     plain(&r);
     println!("{} -- {}", reason(&r), why(&r));

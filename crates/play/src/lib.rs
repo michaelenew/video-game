@@ -73,7 +73,7 @@ LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 
         look round (any sight mode): turn all the way round, eight bearings, and
         say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
-        over the next frames. keys are relative to the look: w=forward a=left s=back d=right
+        over the next frames (an attack in `raw` waits for it). keys are relative to the look: w=forward a=left s=back d=right
 KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = none
         Every button and look goes through a hand governor (hunt::hand): a tap is
         held at least 2 frames, presses are spaced, rates are capped; one that
@@ -141,7 +141,7 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
-§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
+§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you (at that start only); the wake
 §n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
 §n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
@@ -403,6 +403,8 @@ pub struct Session {
     pub(crate) bot_spent: Vec<V3>,
     /// The swim out in hand: its goal (map metres), the nearest it has come and when.
     pub(crate) bot_swim: Option<(V3, f32, u32)>,
+    /// The place the last `go` set off for over deep water, its only way.
+    bot_across: Option<String>,
     /// How clumsy the bot's hand is (`skill`), and the run in hand's mistakes.
     pub(crate) skill: hand::Skill,
     pub(crate) clumsy: hand::Clumsy,
@@ -454,6 +456,24 @@ const DEEP_WAKE: (f32, f32) = (-12.0, 150.0);
 /// The hung stone `start underfall_stones` stands them on, over the plunge
 /// pool (`x`, `z`; its top is asked of the ground).
 const STONES_AT: (f32, f32) = (-6.6, 552.6);
+/// Within this of a body, in metres, `look at` it looks as a swing does
+/// ([`Session::close_look`]), not down at the floor under it.
+const CLOSE_LOOK: f32 = 4.0;
+
+/// The longest `raw` waits for the hand to finish turning before an attack,
+/// frames: half a turn, and a little.
+const TURN_FIRST: u32 = 10;
+
+/// Where `start underfall_shore` stands them on dry land, and the Brackenmaw
+/// comes at them from, 26 m off.
+const SHORE_AT: (f32, f32) = (-6.0, 260.0);
+const SHORE_MAW: (f32, f32) = (-6.0, 234.0);
+/// Where `start underfall_plain` stands them: on the turf, two or three bred
+/// creatures of the land 20 to 30 m ahead, where they live.
+const PLAIN_AT: (f32, f32) = (-46.0, 181.0);
+/// Where `start underfall_hill` stands them: the last step of the builder's
+/// hill's front way (`spray::WAYS`), facing the hilltop.
+const HILL_AT: (f32, f32) = (-162.3, 398.7);
 
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
@@ -528,6 +548,7 @@ impl Session {
             bot_air: false,
             bot_spent: Vec::new(),
             bot_swim: None,
+            bot_across: None,
             skill: hand::Skill::default(),
             clumsy: hand::Clumsy::default(),
             bot_wet: (0, 0),
@@ -654,7 +675,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -755,6 +776,9 @@ impl Session {
         let mut lake = None;
         let mut deep = false;
         let mut stones = false;
+        let mut hill = false;
+        let mut shore = false;
+        let mut plain = false;
         let label = if scn == "hall" {
             class = match class_at(1) {
                 Ok(c) => c,
@@ -831,7 +855,13 @@ impl Session {
             "place underfall_walk".to_string()
         } else if matches!(
             scn,
-            "underfall_lake" | "underfall_range" | "underfall_deep" | "underfall_stones"
+            "underfall_lake"
+                | "underfall_range"
+                | "underfall_deep"
+                | "underfall_stones"
+                | "underfall_hill"
+                | "underfall_shore"
+                | "underfall_plain"
         ) {
             // The Underfall from the middle of its water, or from a stone
             // over it: what a walk from the spawn seldom gets to.
@@ -849,7 +879,10 @@ impl Session {
                 _ => None,
             };
             deep = scn == "underfall_deep";
-            stones = lake.is_none() && !deep;
+            stones = scn == "underfall_stones";
+            hill = scn == "underfall_hill";
+            shore = scn == "underfall_shore";
+            plain = scn == "underfall_plain";
             format!("place {scn}")
         } else if scn == "shelf" {
             // The Underfall with the Shelf's lures on top, the fighter at the
@@ -920,6 +953,13 @@ impl Session {
         if let Some(from) = lake {
             self.stand_in_the_lake(from);
         }
+        if shore {
+            self.stand_facing_in(SHORE_AT, 60.0, [0, -65536]);
+            self.bring_the_maw(SHORE_MAW);
+        }
+        if plain {
+            self.stand_facing_in(PLAIN_AT, 60.0, [0, 65536]);
+        }
         if deep && !self.stand_in_the_deep() {
             return err(
                 "no_deep",
@@ -928,7 +968,10 @@ impl Session {
             );
         }
         if stones {
-            self.stand_on_the_stones();
+            self.stand_facing_in(STONES_AT, 22.0, [0, 65536]);
+        }
+        if hill {
+            self.stand_facing_in(HILL_AT, 82.0, [65536, 0]);
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
@@ -945,6 +988,7 @@ impl Session {
         self.bot_air = false;
         self.bot_spent.clear();
         self.bot_swim = None;
+        self.bot_across = None;
         self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();
@@ -976,7 +1020,7 @@ impl Session {
         // walked off round the plateau instead of to the place named (seen
         // 2026-12-22); one frame of standing there cures it, and wakes the
         // Novice.
-        if scn == "hall" || top || stones {
+        if scn == "hall" || top || stones || hill {
             self.raw(0, 2, false);
             self.ran = 0;
             self.heard.clear();
@@ -989,8 +1033,15 @@ impl Session {
             self.scene_text()
         };
         let opening = format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{scene}",
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{}{scene}",
             if novice { "Novice" } else { class.name() },
+            // Walkers took the blue figure in front of the camera for a pillar,
+            // a creature, or whatever stood behind it (2026-12-23).
+            if self.picture {
+                " In the pictures the blue figure is you, seen from behind."
+            } else {
+                ""
+            },
             self.camp_waking(),
         ) + &self.morph_waking();
         if self.sight_round {
@@ -1029,13 +1080,20 @@ impl Session {
     /// sets the creature. It is struck and its chase cooling, which is the one
     /// way it comes this far from its den (`tests/maw_swims.rs`).
     fn stand_in_the_lake(&mut self, from: (f32, f32)) {
+        self.float_at(LAKE_AT, -1);
+        self.bring_the_maw(from);
+    }
+
+    /// The Brackenmaw at a place of the map, hunting: struck, and its chase
+    /// not yet run out.
+    fn bring_the_maw(&mut self, from: (f32, f32)) {
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         let o = self.w.map_origin();
-        let ground = self.w.terrain();
-        let at = |(x, z): (f32, f32)| (f(x).sub(o.x), f(z).sub(o.z));
-        self.float_at(LAKE_AT, -1);
-        let (x, z) = at(from);
-        let y = ground.ground_under(V3::new(x, Fx::from_int(60), z));
+        let (x, z) = (f(from.0).sub(o.x), f(from.1).sub(o.z));
+        let y = self
+            .w
+            .terrain()
+            .ground_under(V3::new(x, Fx::from_int(60), z));
         if let Some(m) = self.w.monsters[0].as_mut() {
             m.pos = V3::new(x, y, z);
             m.yaw = Fx::ratio(1, 4);
@@ -1090,21 +1148,24 @@ impl Session {
         true
     }
 
-    /// **Stand the player on a hung stone over the plunge pool**, facing the
-    /// fall (`start underfall_stones`). On the tape as an event.
-    fn stand_on_the_stones(&mut self) {
+    /// **Stand the player at a place of the map**, on the highest thing under
+    /// `under`, facing the way given: the fall from the stones, the next step
+    /// from the hillside (`start underfall_stones`, `underfall_hill`). On the
+    /// tape as an event.
+    fn stand_facing_in(&mut self, at: (f32, f32), under: f32, facing: [i32; 2]) {
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         let o = self.w.map_origin();
-        let (x, z) = (f(STONES_AT.0).sub(o.x), f(STONES_AT.1).sub(o.z));
-        // Under the lookout's top (24 m), so it is the stone and nothing over it.
+        let (x, z) = (f(at.0).sub(o.x), f(at.1).sub(o.z));
+        // The stones ask from under the lookout's top (24 m), so it is the
+        // stone and nothing over it.
         let y = self
             .w
             .terrain()
-            .ground_under(V3::new(x, f(22.0).sub(o.y), z));
+            .ground_under(V3::new(x, f(under).sub(o.y), z));
         let stand = sim::replay::Event::Stand {
             seat: 0,
             at: [x.raw(), y.raw(), z.raw()],
-            facing: [0, 65536],
+            facing,
         };
         self.tape.note(self.w.frame, stand);
         stand.apply(&mut self.w);
@@ -1357,8 +1418,19 @@ impl Session {
         let mut all = Vec::new();
         let mut ran = 0;
         self.ran = 0;
-        for _ in 0..frames {
-            let input = Input::looking_at(bits, self.want.0, self.want.1);
+        // **Turn, then click**: a hand still on its way to where it was told
+        // to look finishes the turn before an attack is pressed (a few
+        // frames, counted in what ran). Pressed at once, `look at m0; raw
+        // lmb 4` swung at whatever was in front of the old look.
+        const ATTACKS: u16 =
+            Input::LEFT | Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;
+        let turning = bits & ATTACKS != 0;
+        let mut left = frames;
+        while left > 0 {
+            let arrived = !turning || (self.aim, self.pitch) == self.want || ran >= TURN_FIRST;
+            let held = if arrived { bits } else { bits & !ATTACKS };
+            left -= u32::from(arrived);
+            let input = Input::looking_at(held, self.want.0, self.want.1);
             let evs = self.frame(input);
             ran += 1;
             let wake = wakeable && evs.iter().any(|e| self.wake & e.kind.bit() != 0);
@@ -1725,6 +1797,14 @@ impl Session {
             "score" => {
                 let tape = self.tape();
                 match hunt::replay::judge(&tape) {
+                    // A start that set the world up by hand (on the plain, in
+                    // the lake, the hunter brought) is not on the tape, so
+                    // what plays back is another fight.
+                    Ok(j) if j.matched == Some(false) => err(
+                        "no_score",
+                        "this start cannot be scored: a replay does not repeat how it was set up",
+                        "nothing is wrong with your game; `run list` and `obs` still tell it",
+                    ),
                     Ok(j) => self.novice_score(j.render(&tape, false)),
                     Err(e) => err("cannot_judge", e, "start a fight first"),
                 }
@@ -1853,7 +1933,15 @@ impl Session {
                     rest.join(" ")
                 };
                 if let Some(v) = self.resolve(&name) {
-                    self.want = self.look_onto(v.point);
+                    // Close to, as `do attack` looks: the crosshair on a body
+                    // a metre off is the floor under it, and a punch thrown
+                    // down there goes under the body (two blind walks swung
+                    // at an open Brackenmaw this way and never touched it).
+                    self.want = if v.gap <= CLOSE_LOOK && self.swings_standing() {
+                        self.close_look(&v, self.want.1)
+                    } else {
+                        self.look_onto(v.point)
+                    };
                 } else if let Some(look) = self.look_at_place(&name) {
                     self.want = look;
                 } else {

@@ -1820,3 +1820,91 @@ Underfall round 13 goes now.
   solid added to the mountain is drawn as what it sits in.
 - Known: the filled notch reads as a ledge; the mat draws as flat green
   drums; the Tumble still tan lumps.
+
+## 2026-12-23 12:40 UTC — Creature's Brackenmaw re-tune merged
+
+- Merged whole (fast-forward): `claude/world-creatures` (code 1573cc20).
+  Sits on the line (329c0194); gate PASS in 591 s, 3259 passed, TIMING OK.
+- Eight damages at 60%, health kept. Hunts won of 40, aim / now: Champion
+  36/34, Reaver 19/17, Elementalist 32/26, Blood mage 33/38, Dual mage
+  29/28; Novice bare 34/23, spear+mail 38/9, spear+jerkin 36 now.
+  PROVISIONAL; nobody has played it.
+- Fault mended: it clawed at a last-seen place for minutes; fights end now.
+- Water, with it: fleeing loses 0 of 50, keeping distance 0 of 50.
+- Underfall: climb v2 kept (skill 75 top 2/10, skill 50 0/10) — the
+  owner's rule NOT met; v3 for one hop tried and not taken.
+
+## 2026-12-23 13:05 UTC — Engine's pinned body and hilltop hold merged
+
+- Merged whole: `claude/world-engine` 5db24605. gate.sh on the merge with
+  the line (8f3a06c2, the Brackenmaw's re-tune): PASS in 792 s, 3261
+  passed, 0 failed, TIMING OK.
+- A raised stone lets a body through where rock and stone would only push
+  it back and forth (1,900 corners tested); a hang at an edge's end climbs
+  (92 of 284 leans got nowhere before, none now).
+- Underfall's climb v2: its gate FAILED (rig_faults: `go course` says
+  "arrived" 3.1 m off, 4.5 m up; Rig to rule). Not offered this window.
+
+## 2026-12-23 13:25 UTC — Underfall's climb version 2 merged
+
+- Merged whole: `claude/world-underfall` 7c212fac. gate.sh on the merge
+  with the line (12d907d5): PASS in 675 s, 3265 passed, 0 failed, TIMING OK.
+- Skill 75 to the top 0 -> 2 of 10, median height 54 -> 86 m; skill 50
+  0 of 10, best 46 m. THE OWNER'S RULE IS NOT MET. Next window: the bottom
+  25 m, measured at skill 50.
+- View rock's four slabs; `start underfall_hill`; summit::PEAK deleted.
+
+## 2026-12-23 13:40 UTC — Look's splash and struck swimmer merged; fleet held
+
+- Merged whole: `claude/world-picture` 074d9c5a (code cac8e3f0, docs
+  since). gate.sh on the merge with the line (5ce6fbaf): PASS in 569 s,
+  3274 passed, 0 failed, TIMING OK.
+- Known: a shot spent under water unseen at 22 m; dodge splash like cut
+  paper; cost of several splashes unmeasured; sounds never heard.
+- All leads hold, everything pushed. Wake at 14:10Z (next window).
+
+## 2026-12-23 15:10 UTC — Engine's nine blind walks and five mends merged
+
+- Merged whole (fast-forward): `claude/world-engine` 6faeb4b5. Sits on the
+  line (d8941fce); gate PASS at 8b9e6422 (557 s, 3279 passed, budgets ok);
+  two documents since.
+- Nine blind walks (playtests/2026-12-23_creatures), seven before the
+  mends: first creature reacts, late; Brackenmaw on land with spear and
+  jerkin "a good fight" (won at 328 hp); Blood mage in the lake took 6,300
+  off it in under a minute at full health; Elementalist's bolts felt
+  useless (14 a bolt). "Too hard bare-handed" NOT answered.
+- Mends: Brackenmaw turned by a blow after giving up a chase; pounce
+  warning by the fighter's water; camera held off sculpted rock; the lid
+  not a roof over a ledge hold; `look at` then punch.
+- NOT DONE: Brackenmaw's win rates not re-run after the mend.
+- To pass on: Shelf (no first step found, commonest complaint), Look
+  (orange specks, player hard to see in water), Rig (`get away`, `do
+  attack`), Systems (Dual mage's drain and wings not understood).
+
+## 2026-12-23 15:40 UTC — Engine's rig mends and second round of walks merged
+
+- Merged whole (fast-forward): `claude/world-engine` 0004cca9. Sits on the
+  line (216af7f9); gate PASS in 475 s, 3282 passed; play, eye, rig, docs.
+- Hunts table unchanged from Creature's (closed arena). ON THE SHORE the
+  script wins 0 of 40 before and after: SHORE DIFFICULTY UNMEASURED.
+- Rig: `get away` runs within 8 m; `do attack` steps in; fighters drawn in
+  pose; the player's own body had been left out of every level look.
+- Walks: bare-handed Novices dodge, swing once, flee for good; wreck's
+  spear found late and by luck (4 and 11 min); Elementalist's bolt is 15
+  on the hide against the Blood mage's 144 — the class against its hide,
+  not water; all three fell down the roof's hole, its edge not showing.
+- Underfall bottom v1 (not offered): skill 50 deaths 7 -> 0, height same.
+
+## 2026-12-23 16:30 UTC — Engine's shore hunts and rig pictures merged
+
+- Merged whole (fast-forward): `claude/world-engine` dc7984da. Sits on the
+  line (65018d3e); gate PASS in 399 s, 3285 passed, budgets ok.
+- THE SHORE, `fight --shore`, won of 40: Champion 0, Reaver 1,
+  Elementalist 23, Blood mage 6, Dual mage 16, Novice bare 0, spear+jerkin
+  0 (own arena: 34, 17, 26, 38, 28, 23, 36). Cause: the pounce carries
+  8.4 m on the shore, 4.5 m in its walled arena where every number was
+  set; and half the fight is in water past the knee. Creature woken.
+- Roof's hole edge and "bare grey roof" were the testers' picture, not the
+  game's; mended. `go` swims to the great fall. Crowns, bushes, reeds.
+- Owner question: should a dodge carry up a steep-but-walkable slope
+  (0.4 m of 3.6 now)?

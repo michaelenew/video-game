@@ -33,7 +33,7 @@ fn a_session_saves_a_tape_that_replays_to_the_same_end() {
     );
 
     // Raw buttons for a stretch, and the reflex layer's own pieces.
-    let swing = s.run("look at near; raw w+lmb 20");
+    let swing = s.run("look at near; step 10; raw w+lmb 20");
     assert!(
         swing.contains("+20f") || swing.contains("f woke"),
         "{swing}"

@@ -24,6 +24,20 @@ pub(crate) enum Tgt {
     Id(Ent),
 }
 
+/// What an attack's swings have done: the target's health as last seen, the
+/// frames swung since it changed, and how many times it has stepped nearer
+/// for want of a hit.
+#[derive(Default)]
+pub(crate) struct Swung {
+    hp: i32,
+    frames: u32,
+    nearer: u32,
+}
+
+/// Swinging this long with no mark on the target, frames: two or more of the
+/// slowest swings there are.
+const SWUNG_AT_NOTHING: u32 = 150;
+
 pub(crate) enum What {
     /// The creature's scripted hunter, plan and all (`Session::hunter`).
     Auto,
@@ -34,7 +48,7 @@ pub(crate) enum What {
     /// Go to a place on the floor (`goto <x> <z>`), by the same path. The
     /// goal is in the map's coordinates.
     Goto(V3, Path),
-    Attack(Tgt, Box<Hands>, Path),
+    Attack(Tgt, Box<Hands>, Path, Swung),
     Circle(bool, Tgt),
     /// Back off from the target; the frame it began on (`RETREAT_MIN`).
     Retreat(Tgt, u32),
@@ -145,7 +159,12 @@ impl Intent {
                 };
                 What::Goto(goal, path)
             }
-            "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands(), Path::default()))?,
+            "attack" | "hit" | "fight" => needs(What::Attack(
+                tgt,
+                hands(),
+                Path::default(),
+                Swung::default(),
+            ))?,
             "circle-left" | "circle-l" => needs(What::Circle(true, tgt))?,
             "circle-right" | "circle-r" | "circle" => needs(What::Circle(false, tgt))?,
             "retreat" | "back" => needs(What::Retreat(tgt, s.w.frame))?,
@@ -209,6 +228,20 @@ fn raw_deg(deg: f32) -> i16 {
 }
 
 impl Session {
+    /// Is the fighter on their feet with a swing on the left click?
+    pub(crate) fn swings_standing(&self) -> bool {
+        let me = &self.w.players[0];
+        // The move the click throws: a Novice's is the weapon it holds
+        // (`salvage::Carry::press` sends another button for it).
+        let click = match me.kit.weapon() {
+            Some(Weapon::Spear) => champion::SPEAR_GROUND,
+            Some(Weapon::Maul) => champion::HAMMER_GROUND,
+            None => sim::state::SLOT_POKE,
+        };
+        let swings = sim::moves::get(me.class, click).aim() == Kind::Swing;
+        swings && me.grounded
+    }
+
     /// Where to look at a target during an intent. The yaw is always onto it.
     ///
     /// **A standing fighter whose left click is a swing looks near level**:
@@ -228,15 +261,7 @@ impl Session {
         let (a, p) = self.look_onto(v.point);
         let me = &self.w.players[0];
         let dy = m(v.point.y.sub(me.pos.y));
-        // The move the click throws: a Novice's is the weapon it holds
-        // (`salvage::Carry::press` sends another button for it).
-        let click = match me.kit.weapon() {
-            Some(Weapon::Spear) => champion::SPEAR_GROUND,
-            Some(Weapon::Maul) => champion::HAMMER_GROUND,
-            None => sim::state::SLOT_POKE,
-        };
-        let swings = sim::moves::get(me.class, click).aim() == Kind::Swing;
-        if !swings || !me.grounded {
+        if !self.swings_standing() {
             let low = v.gap <= CLOSE && dy < SHORT;
             return (a, if low { rest } else { p });
         }
@@ -466,14 +491,42 @@ impl Session {
                     Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                 }
             }
-            What::Attack(t, hands, path) => {
+            What::Attack(t, hands, path, swung) => {
                 let Some(v) = self.target(*t) else {
                     return (idle, Some(self.gone_why(*t)));
                 };
                 let reach = m(hands.reach(&me));
-                let bits = if v.gap > reach * 0.85 {
+                // **Nothing landing is seen**: the reach is to its nearest
+                // part as measured flat, and a body lying down can be under
+                // the swing there. After a while without a mark on it, nearer;
+                // and with no nearer to go, said, not swung at the air until
+                // the time is up (a blind walk swung 57 times, 2026-12-23).
+                if v.hp != swung.hp {
+                    *swung = Swung {
+                        hp: v.hp,
+                        nearer: swung.nearer,
+                        ..Swung::default()
+                    };
+                }
+                if swung.frames >= SWUNG_AT_NOTHING {
+                    swung.frames = 0;
+                    swung.nearer += 1;
+                    if swung.nearer > 2 {
+                        return (
+                            idle,
+                            Some(format!(
+                                "stuck: none of these blows reaches {}, {:.1} m off: move or look yourself",
+                                v.ent.label(),
+                                v.gap
+                            )),
+                        );
+                    }
+                }
+                let share = [0.85, 0.5, 0.2][swung.nearer.min(2) as usize];
+                let bits = if v.gap > (reach * share).max(0.6) {
                     Input::W
                 } else {
+                    swung.frames += 1;
                     Input::LEFT
                 };
                 let plan = facing(self, &v, bits);

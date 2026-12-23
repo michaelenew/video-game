@@ -213,6 +213,20 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — the Brackenmaw fights back when it only gave a chase up, and warns a swimmer from the shallows
+
+**Changed** (1) Going home, a blow from somebody within its lost range turns it to fight again, unless it
+is beaten: at or under its break-off (35% of its health) it limps on and can be killed, as before.
+(2) The long pounce over water (45 frames more of windup, 720 between) goes by its fighter's water as
+well as its own. No number moved.
+**Why** from nine blind walks (`docs/world/playtests/2026-12-23_creatures/`). (1) A chase that ends takes
+the same way home as a beaten creature: one gave up at 91% and let itself be killed from there in fifty
+blows. (2) Two swimmers in a row were hit by its first pounce, thrown from the shallows with the land's
+30 frames, at half a walk's pace.
+**Measured** by test only (`thread.rs`, `maw_swims.rs`): 30 -> 75 frames at a swimmer from the shallows.
+**Verdict** open: the win rates in the table below were not run again. Kiting it home is no longer free,
+so hunts on the shore are harder than they were.
+
 ### 2026-12-23 — the Brackenmaw set again, now that it aims
 
 **Changed** (1) Eight of its damages to 60% of what they were: rake 100 -> 60, second rake 100 -> 60,
@@ -10859,7 +10873,7 @@ first (`tests/water_exits.rs`; each failed on the base).
 - **A ledge hold with no way up lets go** (`state::hang_on`). Into the wall
   for `LedgeNowhere` (30) frames, with no room on top (`room_on_top`) and
   **open sky over where she would stand** (`Terrain::roofed` finds
-  nothing), she lets go as pressing away does. A shelf under a roof is a hang
+  nothing within a body's height of her head: since 2026-12-23 the cavern's lid is no roof), she lets go as pressing away does. A shelf under a roof is a hang
   meant to be gone along, and keeps it. No new state: the hang's own `clock`
   (nothing else reads it there) counts the frames pressed in and is cleared by
   any other stick. Tried and not kept: refusing the catch (a fall past a
@@ -11039,3 +11053,16 @@ The owner: "a bit of slowness but don't make it painful."
 Standing and trading: 52 of 100, three movers of five. Dry land unchanged.
 **Verdict** open; set from a bot's table, for the owner to overrule. Nobody has
 played it.
+
+## 2026-12-23: two holds a person could not get out of
+
+**Changed** (1) Where a stone and the rock would hold a body between them, the
+stone gives way (`stones::resolve_against`). (2) Hanging from an edge that goes
+no further along, a stick anywhere but off the wall climbs (`LedgeEndLean`), in
+the world; a stage fought on alone is as it was.
+**Why** an Elementalist was held fast by her own stone in a corner of the
+mountain, and a blind tester hung for four seconds holding forward, 48 degrees
+off square.
+**Measured** the five corners where a stone held her before the Shelf filled
+them: none. Of 284 leans off square on the builder's hill, 92 went nowhere: none.
+**Verdict** open, not played by a person.

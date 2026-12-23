@@ -2009,11 +2009,16 @@ fn holds_the_camera(s: &Solid, whole: bool) -> bool {
 impl Atlas {
     /// **Does the map's box `k` hold the camera off**
     /// ([`Solid::holds_the_camera`])? Never a grown tree's wood
-    /// (`Atlas::hidden`), which is cut away round the line to the fighter by
+    /// (`Atlas::cut_away`), which is cut away round the line to the fighter by
     /// the tree's own drawing; always a box the town draws whole.
     pub fn holds_the_camera(&self, k: usize) -> bool {
-        if self.hidden[k] {
+        if self.cut_away[k] {
             return false;
+        }
+        // Drawn as one piece of rock from another box: nothing cuts a hole in
+        // it, so a sliver at its end holds the camera as the rest does.
+        if self.hidden[k] {
+            return true;
         }
         let src = self.sources[k];
         let whole = self
@@ -2159,7 +2164,7 @@ impl Terrain {
     /// **The solids within `reach` of a point that hold the camera off**:
     /// [`Terrain::around`] with only the boxes
     /// [`Solid::holds_the_camera`] -- large ones -- and never a grown tree's
-    /// wood (`Atlas::hidden`). What the camera keeps out of: everything else
+    /// wood (`Atlas::cut_away`). What the camera keeps out of: everything else
     /// is drawn see-through round the line to the fighter instead
     /// (`game::window`, `game::grove`), because a camera shoved in by every
     /// branch and platform it passes jerks. The raised solids are all here,
@@ -2629,7 +2634,13 @@ impl Terrain {
         let radius = t::body_radius();
         let feet = stand.y.add(SKIN);
         let head = stand.y.add(t::body_height());
-        if self.ceiling_over(stand.x, stand.z, stand.y).is_some() {
+        // A ceiling within reach of the hold, not a cavern's lid a hundred
+        // metres up, which is open sky to somebody on a rim.
+        let near = head.add(t::body_height());
+        if self
+            .ceiling_over(stand.x, stand.z, stand.y)
+            .is_some_and(|c| c.raw() < near.raw())
+        {
             return true;
         }
         self.around(stand, radius).any(|s| {

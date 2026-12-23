@@ -20,6 +20,11 @@ pub const STONE: u8 = SOLID + Material::Stone as u8;
 /// Water standing on end: it comes down rather than lies.
 pub const FALLING: u8 = 30;
 pub const BODY: u8 = 40;
+/// The body of whoever is looking: drawn, and never told as something seen.
+pub const SELF: u8 = 41;
+/// A tree with its crown, or several together; and low leafy growth.
+pub const TREE: u8 = 42;
+pub const BUSH: u8 = 43;
 
 /// The tag a solid is drawn with.
 pub fn of_solid(s: &Solid) -> u8 {
@@ -215,7 +220,7 @@ pub fn describe(img: &crate::Image) -> Vec<String> {
     // climbs highest on the screen if it is not among them.
     let mut shapes: Vec<&Part> = parts
         .iter()
-        .filter(|p| p.tag != LAND && p.blocks >= 3)
+        .filter(|p| p.tag != LAND && p.tag != SELF && p.blocks >= 3)
         .collect();
     shapes.sort_by_key(|p| std::cmp::Reverse(p.blocks));
     let mut shown: Vec<&Part> = shapes.iter().take(4).copied().collect();
@@ -265,6 +270,14 @@ pub fn describe(img: &crate::Image) -> Vec<String> {
         };
         let form = if p.tag == BODY {
             "living-sized shape"
+        } else if p.tag == TREE {
+            if wid > 1.6 * hei {
+                "stand of trees"
+            } else {
+                "tree"
+            }
+        } else if p.tag == BUSH {
+            "patch of bushes"
         } else if p.tag == FALLING {
             "band streaming downward"
         } else if hei > 2.2 * wid {

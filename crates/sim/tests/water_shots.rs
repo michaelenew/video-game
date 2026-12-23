@@ -777,3 +777,45 @@ fn a_shot_in_the_water_is_late_and_not_short() {
     assert!(water.1 as f32 > 1.25 * air.1 as f32, "{water:?} {air:?}");
     assert!(short.0 < 0.8 * air.0, "{short:?} against {air:?}");
 }
+
+/// **A swimmer's own shot splashes**: her hand is five centimetres under the
+/// surface, so a level shot never crossed it and nothing marked the throw (the
+/// Look lead, 2026-12-23). One splash, on the surface over the hand.
+#[test]
+fn a_swimmers_shot_breaks_the_surface_where_it_leaves_her() {
+    let _knobs = KNOBS.lock().unwrap_or_else(|e| e.into_inner());
+    water_is(Water::On);
+    let lane = lake();
+    for (class, press) in [
+        (Class::Elementalist, Input::LEFT),
+        (Class::Elementalist, Input::RIGHT),
+        // The chain, which comes from behind her.
+        (Class::DualMage, Input::MIDDLE),
+    ] {
+        let mut w = world(class);
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
+        let surface = w
+            .terrain()
+            .water_surface_at(fx(lane.0), fx(lane.1))
+            .expect("water");
+        let p = &mut w.players[0];
+        p.pos = V3::new(fx(lane.0), surface.sub(tuning::water_float()), fx(lane.1));
+        (p.vel, p.grounded) = (V3::ZERO, false);
+        for _ in 0..30 {
+            w.advance([Input::looking_at(0, 0, 0), Input::new(0)]);
+        }
+        assert!(water::afloat(&w.players[0], &w.terrain()));
+        let mut found = Vec::new();
+        for i in 0..120 {
+            let before = w.clone();
+            let keys = if i < 4 { press } else { 0 };
+            w.advance([Input::looking_at(keys, 0, -2000), Input::new(0)]);
+            w.splashes(&before, |at| found.push(at));
+        }
+        assert_eq!(found.len(), 1, "{class:?} {press}: {found:?}");
+        let at = found[0];
+        assert!(f(at.y.sub(surface)).abs() < 0.05, "{class:?}: {at:?}");
+        let off = at.sub(w.players[0].pos).flat_len();
+        assert!(f(off) < 4.0, "{class:?}: {} m from her", f(off));
+    }
+}

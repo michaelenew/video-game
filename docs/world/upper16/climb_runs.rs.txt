@@ -1,0 +1,292 @@
+use play::Session;
+use sim::fixed::Fx;
+use sim::math::V3;
+use sim::underfall::course;
+
+fn m(x: Fx) -> f32 {
+    x.to_f32_for_render()
+}
+fn look_round(s: &mut Session) {
+    for pitch in [0, -25, -50] {
+        for k in 0..12 {
+            s.run(&format!("look {} {pitch}", k * 30));
+            s.run("step 20");
+            s.run("obs");
+        }
+    }
+}
+fn pos(s: &Session) -> [f32; 3] {
+    let w = s.world();
+    let (p, o) = (w.players[0].pos, w.map_origin());
+    [m(p.x.add(o.x)), m(p.y.add(o.y)), m(p.z.add(o.z))]
+}
+/// The stand nearest a point (on or under the feet): "L<k>", "F<i>".
+fn name(p: [f32; 3]) -> String {
+    let c = course::course();
+    let mut best = (f32::MAX, String::from("?"));
+    for (i, st) in c.stands.iter().enumerate() {
+        let poly = st.poly();
+        let (x, z) = ((p[0] * 100.0) as f64, (p[2] * 100.0) as f64);
+        let n = poly.len();
+        let mut inside = false;
+        let mut d = f64::MAX;
+        let mut j = n - 1;
+        for a in 0..n {
+            let (xi, zi) = (poly[a].0 as f64, poly[a].1 as f64);
+            let (xj, zj) = (poly[j].0 as f64, poly[j].1 as f64);
+            if (zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi {
+                inside = !inside;
+            }
+            let (dx, dz) = (xj - xi, zj - zi);
+            let t =
+                (((x - xi) * dx + (z - zi) * dz) / (dx * dx + dz * dz).max(1.0)).clamp(0.0, 1.0);
+            d = d.min((x - xi - dx * t).hypot(z - zi - dz * t));
+            j = a;
+        }
+        if inside {
+            d = 0.0;
+        }
+        let dy = (p[1] - st.top as f32 / 100.0).abs();
+        let score = d as f32 / 100.0 + dy;
+        if score < best.0 && dy < 1.6 && d < 150.0 {
+            let n = c
+                .line
+                .iter()
+                .position(|&k| k == i)
+                .map_or(format!("F{i}"), |k| format!("L{k}"));
+            best = (score, n);
+        }
+    }
+    best.1
+}
+fn hp(s: &Session) -> i32 {
+    s.world().players[0].health as i32
+}
+
+struct R {
+    lookout: Option<f32>,
+    high: f32,
+    why: &'static str,
+    secs: f32,
+    falls: u32,
+    below_s: f32,
+    below_hp: i32,
+    hp_all: i32,
+    at: [Option<f32>; 4],
+    /// Health left as the chunk that killed began.
+    last_hp: i32,
+    found: Vec<f32>,
+    used: Vec<f32>,
+}
+
+/// Climb until `stop` or `minutes`; `tag` prefixes the fall lines.
+fn climb(s: &mut Session, tag: &str, minutes: u32, stop: f32) -> R {
+    let top = (course::LOOKOUT_TOP as f32) / 100.0 - 1.5;
+    let t0 = s.world().frame;
+    let mut o = R {
+        lookout: None,
+        high: pos(s)[1],
+        why: "time",
+        secs: 0.0,
+        falls: 0,
+        below_s: 0.0,
+        below_hp: 0,
+        hp_all: 0,
+        at: [None; 4],
+        last_hp: 0,
+        found: Vec::new(),
+        used: Vec::new(),
+    };
+    let mut stuck = 0;
+    // `mend` (measuring only): one salve at the lookout and at each resting
+    // place of the line, the first time; two carried at most.
+    let mend = std::env::args().any(|a| a == "mend");
+    let c = course::course();
+    let mut rests: Vec<f32> = c
+        .line
+        .iter()
+        .map(|&i| &c.stands[i])
+        .filter(|st| st.sort == course::Sort::Rest)
+        .map(|st| st.top as f32 / 100.0)
+        .collect();
+    rests.insert(0, c.stands[c.lookout].top as f32 / 100.0);
+    let mut held = 0;
+    s.fall_log.clear();
+    while s.world().frame - t0 < minutes * 3600 {
+        let (before, h0, f0) = (pos(s)[1], hp(s), s.world().frame);
+        let r = s.run("climb course 15s");
+        let now = pos(s)[1];
+        let lost = (h0 - hp(s)).max(0);
+        o.hp_all += lost;
+        if o.lookout.is_some() && before < top {
+            o.below_s += (s.world().frame - f0) as f32 / 60.0;
+        }
+        let at_t = (s.world().frame - t0) / 60;
+        let mut stood = now;
+        for f in std::mem::take(&mut s.fall_log) {
+            stood = stood.max(f.from[1]);
+            o.falls += 1;
+            let aim = f.aim.map_or("-".to_string(), name);
+            println!(
+                "FALL {tag} t {} from {} {:.1},{:.1},{:.1} aim {} landed {} {:.1},{:.1},{:.1} lost {}",
+                at_t,
+                name(f.from),
+                f.from[0],
+                f.from[1],
+                f.from[2],
+                aim,
+                name(f.landed),
+                f.landed[0],
+                f.landed[1],
+                f.landed[2],
+                lost
+            );
+        }
+        // Damage taken at or landing below the lookout.
+        if lost > 0 && now < top {
+            o.below_hp += lost;
+        }
+        if r.contains("-- you wake at") {
+            o.last_hp = h0;
+            o.why = "died";
+            break;
+        }
+        o.high = o.high.max(now);
+        if mend {
+            // Stood there: as high as it, at the end of a stretch of climbing
+            // or where a fall left the ground (the line goes one way up).
+            while rests.first().is_some_and(|&y| stood.max(o.high) >= y - 0.2) {
+                let y = rests.remove(0);
+                if held < 2 {
+                    held += 1;
+                    o.found.push(y);
+                    println!("SALVE {tag} found y {y:.0} t {at_t} held {held}");
+                }
+            }
+            let full = s.world().players[0].full_health() as i32;
+            if held > 0 && hp(s) > 0 && hp(s) < full / 2 {
+                let h = (hp(s) + 350).min(full);
+                s.world_mut().players[0].health = h as _;
+                held -= 1;
+                o.used.push(now);
+                println!("SALVE {tag} used y {now:.0} t {at_t} hp {h} held {held}");
+            }
+        }
+        for (k, h) in [50.0, 95.0, 140.0, 188.5].into_iter().enumerate() {
+            if o.at[k].is_none() && o.high >= h {
+                o.at[k] = Some((s.world().frame - t0) as f32 / 60.0);
+            }
+        }
+        if now >= top && o.lookout.is_none() {
+            o.lookout = Some((s.world().frame - t0) as f32 / 60.0);
+        }
+        if now >= stop {
+            o.why = "top";
+            break;
+        }
+        let why = r
+            .lines()
+            .rev()
+            .find(|l| l.starts_with("woke:"))
+            .and_then(|l| l.trim_start_matches("woke: ").split_whitespace().next())
+            .unwrap_or("");
+        match why {
+            "unseen" => look_round(s),
+            "dead" | "over" => {
+                o.why = "died";
+                break;
+            }
+            "done" | "arrived" | "cannot" => {
+                if now <= before + 0.5 {
+                    stuck += 1;
+                    s.run("step 30");
+                    if stuck == 3 {
+                        look_round(s);
+                    }
+                    if stuck >= 6 {
+                        o.why = "nowayon";
+                        break;
+                    }
+                }
+            }
+            _ => {}
+        }
+        if now > before + 0.5 {
+            stuck = 0;
+        }
+    }
+    o.secs = (s.world().frame - t0) as f32 / 60.0;
+    o
+}
+
+fn start() -> Session {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    s.world_mut().bred.on = false;
+    s
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let skill: u8 = a[1].parse().unwrap();
+    let first: u32 = a[2].parse().unwrap();
+    let n: u32 = a[3].parse().unwrap();
+    let look_top = course::LOOKOUT_TOP as f32 / 100.0 - 1.5;
+    if a[0] == "way" {
+        for p in &a[4..] {
+            let v: Vec<f32> = p.split(',').map(|v| v.parse().unwrap()).collect();
+            for seed in first..first + n {
+                let mut s = start();
+                s.stand_at(v[0], -0.6, v[1]);
+                s.run("step 30");
+                look_round(&mut s);
+                s.run(&format!("skill {skill} seed {seed}"));
+                let at = pos(&s);
+                let r = climb(&mut s, &format!("way {p} {seed}"), 4, look_top);
+                println!(
+                    "WAY {skill} {p} {seed} start {:.1},{:.1},{:.1} {} s {:.0} falls {} hp {} high {:.1}",
+                    at[0], at[1], at[2], r.why, r.secs, r.falls, r.hp_all, r.high
+                );
+            }
+        }
+        return;
+    }
+    let lid = a.get(4).is_some_and(|v| v == "lid");
+    let stop = if lid {
+        course::LID_TOP as f32 / 100.0 - 1.5
+    } else {
+        look_top
+    };
+    for seed in first..first + n {
+        let mut s = start();
+        let (ax, az) = course::APRON.0;
+        let (ax, az) = (ax as f32 / 100.0, az as f32 / 100.0 - 3.0);
+        let o = s.world().map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        let p = V3::new(f(ax).sub(o.x), Fx::from_int(60).sub(o.y), f(az).sub(o.z));
+        let y = m(s.world().terrain().ground_under(p).add(o.y));
+        s.stand_at(ax, y, az);
+        s.run("step 2");
+        look_round(&mut s);
+        s.run(&format!("skill {skill} seed {seed}"));
+        let r = climb(&mut s, &seed.to_string(), 15, stop);
+        println!(
+            "RUN {skill} {seed} {} lookout {} high {:.1} s {:.0} falls {} below_s {:.0} below_hp {} hp_all {} t50 {} t95 {} t140 {} t190 {} last_hp {} found {} used {}",
+            r.why,
+            r.lookout.map_or("-".into(), |t| format!("{t:.0}")),
+            r.high,
+            r.secs,
+            r.falls,
+            r.below_s,
+            r.below_hp,
+            r.hp_all,
+            r.at[0].map_or("-".into(), |t| format!("{t:.0}")),
+            r.at[1].map_or("-".into(), |t| format!("{t:.0}")),
+            r.at[2].map_or("-".into(), |t| format!("{t:.0}")),
+            r.at[3].map_or("-".into(), |t| format!("{t:.0}")),
+            r.last_hp,
+            r.found.len(),
+            r.used.len()
+        );
+    }
+}

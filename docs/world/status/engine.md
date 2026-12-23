@@ -125,3 +125,25 @@ A swimmer's swing and shot now go to what the crosshair is on (feel-log, aiming.
 
 ### Now (2026-12-23, 11:40): the Brackenmaw over water, and what a tester is shown
 Two faults mended: a creature's aim point stopped at 327 m from the map's middle, and the Brackenmaw's pounce landed at height nought. With them mended the deep killed every swimmer, so it has a pace (0.55), a wait between pounces (12 s) and a longer windup (+45 frames) of its own over water: provisional, `docs/world/water-bodies/keeping-it-off.md`. Elsewhere past 327 m: the shared brain's aim was the only one met on the map; noises and hazards keep the same sixteen bits (`lore::point_cm`), and only creatures in their own arenas use them. The testers' picture and words were audited (rig/README.md): floor marks, hazards, raised stones, the shadow, loot beams, the ground's materials and the class's meters are shown; untold until seen: loot behind you, a veiled creature. Next: a body pinned between rock and its own stone; the hold on the builder's hill; `sim breed`, `play intents`.
+
+### Now (2026-12-23, 12:40): two holds nobody could get out of; the play tests
+Offered at f068952b, gate PASS 630 s. A stone gives way where it and the rock hold a body between them (`stones::resolve_against`, `tests/stone_corners.rs`). A hold whose edge ends is climbed by leaning in, in the world only (`LedgeEndLean`, `tests/hang_ends.rs`). A bot's rehearsal leaves out creatures over 60 m off: the play tests 604 to 414 processor-seconds. `sim breed` left as it is. Open: two pockets on the Lip a body cannot walk out of, (-37.7, 36.0, 34.3) and (-15.2, 18.0, 54.5), Underfall's; whether they can be jumped out of was not tried.
+
+### 2026-12-23, afternoon -- offered
+Nine blind walks (`docs/world/playtests/2026-12-23_creatures/README.md`) and what they turned up: the Brackenmaw
+turns on a blow unless beaten; the long pounce warning goes by the fighter's water too; the camera stays out of the
+Underfall's rock (`Atlas::cut_away` split from `hidden`); a cavern's lid is no roof over a ledge hold
+(`Terrain::roofed`); play turns before it clicks. A swimmer's shot splashes where it leaves the hand
+(`World::splashes`; Look need change nothing). `sim breed` 58 -> 25 processor-seconds.
+Not done: the Brackenmaw's win rates were not run again after the turn-on-a-blow change.
+
+### 2026-12-23, later -- offered
+The hunts table run again (the same to the hunt: the arena alone never sends it home), the rig's `get away` and
+`do attack`, fighters posed in the testers' picture, three more blind walks (the second round, same README).
+Open: the shore's difficulty is measured by nothing (the scripted hunter loses all there, old build and new).
+
+### 2026-12-23, evening -- offered
+`fight --shore` and `docs/world/creatures/shore-hunt.md` (the pounce goes twice as far with no wall near); the testers'
+picture has the player posed, trees, bushes, the roof's hole and an `edge:` line; `go` plans a swim whole; the pool test reads its
+stones; two walks on it. Open: whether a dodge should carry up a slope in the slow band; the roof's pines are placed in the game
+crate (`forms/summit.rs`), where the testers' picture cannot read them.
