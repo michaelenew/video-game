@@ -82,7 +82,7 @@ pub fn lure() -> Lure {
             45,
             turn + jit(0x41, k, 3, 20),
             5,
-            Material::Wood,
+            Material::Peat,
         ));
         let side = polar(p, turn + 250, if k % 2 == 0 { 85 } else { -85 });
         solids.push(mark(
@@ -92,7 +92,7 @@ pub fn lure() -> Lure {
             9,
             turn + jit(0x41, k, 4, 60),
             4,
-            Material::Wood,
+            Material::Peat,
         ));
         if k % 3 == 1 {
             let t = polar(p, turn + 250, 140 + jit(0x41, k, 5, 60));
