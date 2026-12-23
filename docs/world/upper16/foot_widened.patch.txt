@@ -1,0 +1,72 @@
+diff --git a/crates/sim/src/underfall/course.rs b/crates/sim/src/underfall/course.rs
+index 59194fc2..db5d5e5b 100644
+--- a/crates/sim/src/underfall/course.rs
++++ b/crates/sim/src/underfall/course.rs
+@@ -175,6 +175,15 @@ pub const R_SPREAD: i32 = 225;
+ /// [`TIER_RUN`].
+ pub const GAP_LEAST: i32 = 230;
+ pub const GAP_SPREAD: i32 = 190;
++/// **The arm's hops made easy** (the way up and back): each hung stone of the
++/// arm widens until a gap beside it is down to [`EASY_GAP`], to
++/// [`EASY_R`] across at the most.
++pub const EASY_GAP: i32 = 200;
++pub const EASY_R: i32 = 430;
++/// Where the west step, and the shore's plate by the apron, are jumped onto
++/// from.
++pub const WEST_PAD: (i32, i32) = (-40, 53915);
++pub const EAST_PAD: (i32, i32) = (730, 54320);
+ /// How many tall spires stand about the foot: behind it, north and east of
+ /// the lookout (round 10: one; there were three, and west of the lookout).
+ pub const LOOSE: usize = 1;
+@@ -966,6 +975,17 @@ fn lane_free(c: &Stand, made: &[Stand]) -> bool {
+             .all(|o| open(dist(c.at, o.at) - r - o.radius_at(BED)))
+ }
+ 
++/// Where a walker on the apron jumps onto a stone from: a hop short of it,
++/// toward the apron's middle.
++fn first_pad(s: &Stand) -> (i32, i32) {
++    let d = dist(s.at, APRON.0).max(1);
++    let far = s.radius_at(APRON.2) + 450;
++    (
++        s.at.0 + (APRON.0.0 - s.at.0) * far / d,
++        s.at.1 + (APRON.0.1 - s.at.1) * far / d,
++    )
++}
++
+ /// A stone of the foot: on the bed, flared, if it is low; hung, if it is
+ /// high.
+ fn foot_stone(seed: u32, k: u32, at: (i32, i32), top: i32, form: Form) -> Stand {
+@@ -1114,6 +1134,33 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
+             stands.push(s);
+             route.push(stands.len() - 1);
+         }
++        // Widened where they stand, a hand at a time, so no stone moves.
++        for j in 1..route.len() {
++            loop {
++                let (i, prev) = (route[j], route[j - 1]);
++                let next = route.get(j + 1).copied().unwrap_or(look);
++                // A boulder keeps its size: it is the bed's and the shore's.
++                let (Form::Disc { r }, Sort::Float) = (stands[i].form, stands[i].sort) else {
++                    break;
++                };
++                let mut cand = stands[i];
++                cand.form = Form::Disc { r: r + 10 };
++                let poly = cand.poly();
++                let near = gap(&poly, &stands[prev].poly()).min(gap(&poly, &stands[next].poly()));
++                // Open sky over where a walker on the apron jumps from.
++                let open = [first_pad(&stands[route[0]]), WEST_PAD, EAST_PAD]
++                    .iter()
++                    .all(|&p| dist(cand.at, p) >= r + 10);
++                if r + 10 > EASY_R
++                    || near < EASY_GAP
++                    || !open
++                    || !clear_of(&cand, stands, &[prev, i, next, look - 1])
++                {
++                    break;
++                }
++                stands[i] = cand;
++            }
++        }
+         // **The braid**: a bypass beside some of the arm's hops, a stone a
+         // hop from both its ends, of a height between theirs, off to one
+         // side of the line: a body may take it or not, so the way up is

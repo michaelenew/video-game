@@ -38,7 +38,8 @@ fn name(p: [f32; 3]) -> String {
                 inside = !inside;
             }
             let (dx, dz) = (xj - xi, zj - zi);
-            let t = (((x - xi) * dx + (z - zi) * dz) / (dx * dx + dz * dz).max(1.0)).clamp(0.0, 1.0);
+            let t =
+                (((x - xi) * dx + (z - zi) * dz) / (dx * dx + dz * dz).max(1.0)).clamp(0.0, 1.0);
             d = d.min((x - xi - dx * t).hypot(z - zi - dz * t));
             j = a;
         }
@@ -105,8 +106,16 @@ fn climb(s: &mut Session, tag: &str, minutes: u32, stop: f32) -> R {
             println!(
                 "FALL {tag} t {} from {} {:.1},{:.1},{:.1} aim {} landed {} {:.1},{:.1},{:.1} lost {}",
                 at_t,
-                name(f.from), f.from[0], f.from[1], f.from[2], aim,
-                name(f.landed), f.landed[0], f.landed[1], f.landed[2], lost
+                name(f.from),
+                f.from[0],
+                f.from[1],
+                f.from[2],
+                aim,
+                name(f.landed),
+                f.landed[0],
+                f.landed[1],
+                f.landed[2],
+                lost
             );
         }
         // Damage taken at or landing below the lookout.
@@ -192,8 +201,12 @@ fn main() {
         }
         return;
     }
-    let lid = a[4] == "lid";
-    let stop = if lid { course::LID_TOP as f32 / 100.0 - 1.5 } else { look_top };
+    let lid = a.get(4).is_some_and(|v| v == "lid");
+    let stop = if lid {
+        course::LID_TOP as f32 / 100.0 - 1.5
+    } else {
+        look_top
+    };
     for seed in first..first + n {
         let mut s = start();
         let (ax, az) = course::APRON.0;
@@ -211,7 +224,12 @@ fn main() {
             "RUN {skill} {seed} {} lookout {} high {:.1} s {:.0} falls {} below_s {:.0} below_hp {} hp_all {}",
             r.why,
             r.lookout.map_or("-".into(), |t| format!("{t:.0}")),
-            r.high, r.secs, r.falls, r.below_s, r.below_hp, r.hp_all
+            r.high,
+            r.secs,
+            r.falls,
+            r.below_s,
+            r.below_hp,
+            r.hp_all
         );
     }
 }
