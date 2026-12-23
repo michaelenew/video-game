@@ -512,15 +512,12 @@ pub fn swing_stands(
             continue;
         }
         let (_, h) = crate::breed::world::size_of(l.kind as usize);
+        let at = crate::breed::world::stands(l);
         keep(
-            ahead(
-                l.pos(),
-                crate::breed::world::bound_of(l.kind as usize),
-                true,
-            ),
+            ahead(at, crate::breed::world::bound_of(l.kind as usize), true),
             Stand {
                 height: h,
-                at: Some(l.pos()),
+                at: Some(at),
             },
         );
     }
@@ -1293,7 +1290,8 @@ pub fn chain_next(
             // sphere that holds them all, so a body beyond `reach` of it
             // by that sphere is never posed.
             let bound = crate::breed::world::bound_of(l.kind as usize);
-            if crate::math::segment_gap(from, near, l.pos(), l.pos())
+            let at = crate::breed::world::stands(l);
+            if crate::math::segment_gap(from, near, at, at)
                 .raw()
                 .saturating_sub(bound.raw())
                 > reach.raw()
@@ -3010,7 +3008,8 @@ fn bred_along(scene: &Scene, slot: usize, from: V3, dir: V3, limit: Fx, girth: F
         return None;
     }
     let bound = crate::breed::world::bound_of(l.kind as usize).add(girth);
-    crate::math::ray_hits_capsule(from, dir, limit, l.pos(), l.pos(), bound)?;
+    let at = crate::breed::world::stands(l);
+    crate::math::ray_hits_capsule(from, dir, limit, at, at, bound)?;
     let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
     let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
     let mut nearest: Option<Fx> = None;

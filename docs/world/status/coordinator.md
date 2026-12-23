@@ -2069,3 +2069,29 @@ Underfall round 13 goes now.
   deliberate, not the damage); a finisher's press does not hold the tally
   on a creature; Gallows aims low at a swimmer (read, not tried); two
   explorations numbered 0039.
+
+## 2026-12-23 21:40 UTC — Systems' kit fix merged; the owner is playing
+
+- Merged whole (fast-forward): `claude/world-systems` afb34a3e (code
+  4ef8cbc5). Sits on the line (ba882a21); gate PASS 601 s, 3335 passed;
+  docs and pictures since. A Novice who wins the hunt, or falls on a jump
+  course, keeps the kit. Plans: docs/world/lost-fight, front-door.
+- The owner, playing the Underfall, asked for (and who has it): a health
+  bar over every creature, the "stands" card gone (Systems); dying
+  animation, pop-in, the teleporting swarm, bodies through rock
+  (Creature); the grown body in the game not boxes, the swim stroke, a
+  wade-out, squashed logs (Look); melee splashes, and EVERY LEDGE
+  GRABBABLE — "a ledge can be grabbed because it's a ledge", no room-for-
+  a-body condition — and a climb-out of water with a clock (Engine); the
+  roof's crystals and roots by a geology (Underfall, next window).
+
+## 2026-12-23 22:00 UTC — Creature's swarm and wear merged
+
+- Merged whole: `claude/world-creatures` 8a5519c9. My gate on the line
+  with it (6b551187): PASS 874 s, 3337 passed, TIMING OK. A rushing bred
+  creature is drawn and struck where it is (the teleporting swarm); a
+  swarm is struck where its members are; the Brackenmaw staggers once at
+  75, 50 and 35% and shows it.
+- The owner on the climb: one minute for a clean run, not three; the top
+  must be readable and every class's; stone and light, not spray. Plan:
+  docs/world/climb22 on Underfall's branch (not yet on the line).

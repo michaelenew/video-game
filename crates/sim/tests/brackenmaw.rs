@@ -520,3 +520,41 @@ fn blows_while_it_is_down_do_not_put_it_down_again() {
     }
     assert_eq!(m.poise, 0);
 }
+
+/// **It shows what it has lost**: each stage of its health is entered once, by
+/// a blow that staggers it, and said once; and hurt, it stands lower.
+#[test]
+fn each_stage_it_is_worn_down_staggers_it_once_and_shows() {
+    use sim::species::brackenmaw::{Worn, said, worn};
+    let mut w = World::hunt_of([Class::Champion; MAX_PLAYERS], SpeciesId::BRACKENMAW);
+    let m = w.monsters[0].as_mut().unwrap();
+    m.breaks = m.breaks.map(|_| 100_000);
+    let part = (0..m.sp().parts.len())
+        .find(|&i| !m.sp().is_weak_point(i))
+        .expect("a hard part");
+    let (mut lines, mut stages, mut backs) = (Vec::new(), Vec::new(), Vec::new());
+    while m.health > 200 {
+        m.doing = Doing::Prowl;
+        (m.strain, m.poise) = (0, 0);
+        let was = *m;
+        m.take_hit(part, 60);
+        if worn(m) != worn(&was) {
+            assert!(matches!(m.doing, Doing::Stumble { .. }), "{:?}", m.doing);
+            stages.push(worn(m));
+        } else {
+            assert!(!matches!(m.doing, Doing::Stumble { .. }));
+        }
+        lines.extend(said(&was, m));
+        // The same creature at rest, as each stage has it.
+        if backs.len() < worn(m) as usize + 1 {
+            let mut still = *m;
+            still.doing = Doing::Prowl;
+            (still.speed, still.beat) = (Fx::ZERO, 0);
+            backs.push(still.pose().hips.y);
+        }
+    }
+    assert_eq!(stages, [Worn::Hurt, Worn::Badly, Worn::Beaten]);
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    println!("{lines:?}, hips at {backs:?}");
+    assert!(backs.windows(2).all(|h| h[1] < h[0]), "{backs:?}");
+}

@@ -517,6 +517,14 @@ impl Session {
                 Doing::Toppled { .. } => ("TOPPLED (open!)".to_string(), None),
                 other => (format!("{other:?}").to_lowercase(), None),
             };
+            // How worn down it looks, whatever it is doing.
+            let doing = match (mon.species == sim::species::SpeciesId::BRACKENMAW)
+                .then(|| sim::species::brackenmaw::wounds(&mon))
+                .flatten()
+            {
+                Some(w) => format!("{doing}, {w}"),
+                None => doing,
+            };
             let point = mon.nearest_to(chest);
             push(
                 Ent::Monster(i),

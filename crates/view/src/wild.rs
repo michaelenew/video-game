@@ -13,9 +13,9 @@
 //! the pool's most, with all four of the Underfall's swarms awake at once
 //! (430 members), is a small share of the eighth of a frame `view` is given.
 //!
-//! **A swarm is hit as one body.** The members are drawn; the creature's own
-//! body, at the swarm's middle, is what a blow is tested against, with one
-//! health, so a member is never killed alone and a swarm that dies stops being
+//! **A swarm is hit anywhere it is, with one health.** The members are drawn;
+//! a blow is tested against balls over the whole of the ground they are spread
+//! on ([`sim::breed::world::balls`]), so a member is never killed alone and a swarm that dies stops being
 //! drawn as many ([`sim::breed::world::swarm_of`]).
 
 use sim::breed::place::Place;
@@ -49,7 +49,7 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     let mut at = [sim::V3::ZERO; sim::breed::mind::MAX_SWARM];
     let mut n = 0;
     for (slot, l) in w.bred.live.iter().enumerate().take(LIVE) {
-        let Some(record) = world::swarm_of(l) else {
+        let Some(record) = world::swarm_in(l, ground) else {
             continue;
         };
         let count = record.fill(now, ground, &mut at);
