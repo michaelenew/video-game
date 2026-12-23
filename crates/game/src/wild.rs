@@ -751,21 +751,17 @@ mod tests {
 
     #[test]
     fn a_thread_that_has_built_nothing_begins_no_sleeping_kind() {
-        // A test's own thread: nothing is built on it.
-        std::thread::spawn(|| {
-            assert!(!world::is_warm());
-            let mut meshes = Assets::<Mesh>::default();
-            let mut skins: Vec<Option<KindSkin>> = (0..ALL).map(|_| None).collect();
-            let order = || painting_order([7].into_iter(), 0..world::KINDS, world::is_warm());
-            while paint_some(&mut skins, order(), &mut meshes).is_some() {}
-            let begun: Vec<usize> = (0..ALL).filter(|&k| skins[k].is_some()).collect();
-            assert_eq!(begun, [7]);
-            // Warm, the sleeping ones follow.
-            world::warm();
-            assert_eq!(order().count(), 1 + world::KINDS);
-        })
-        .join()
-        .unwrap();
+        // The harness gives a test its own thread: nothing is built on it.
+        assert!(!world::is_warm());
+        let mut meshes = Assets::<Mesh>::default();
+        let mut skins: Vec<Option<KindSkin>> = (0..ALL).map(|_| None).collect();
+        let order = || painting_order([7].into_iter(), 0..world::KINDS, world::is_warm());
+        while paint_some(&mut skins, order(), &mut meshes).is_some() {}
+        let begun: Vec<usize> = (0..ALL).filter(|&k| skins[k].is_some()).collect();
+        assert_eq!(begun, [7]);
+        // Warm, the sleeping ones follow.
+        world::warm();
+        assert_eq!(order().count(), 1 + world::KINDS);
     }
 
     /// What painting the Underfall costs, frame by frame:
