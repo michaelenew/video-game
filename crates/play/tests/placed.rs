@@ -196,3 +196,101 @@ fn looked_at_close_to_it_can_be_punched_and_the_start_has_no_score() {
     let r = s.run("score");
     assert!(r.contains("no_score") && !r.contains("REPLAY"), "{r}");
 }
+
+/// **`get away` with the creature on top of her runs.** Every way out began
+/// within its reach, so every one was refused, in seven blind walks of nine.
+#[test]
+fn get_away_runs_from_a_creature_on_top_of_her() {
+    let mut s = play::Session::new();
+    s.run("start underfall_shore novice");
+    s.run("look round");
+    s.run("wake -hit -windup -new");
+    let mut near = 0;
+    for _ in 0..12 {
+        s.run("step 30");
+        let w = s.world();
+        let m = w.monsters[0].expect("the maw");
+        if m.pos.sub(w.players[0].pos).flat_len() < sim::Fx::from_int(6) {
+            near += 1;
+            break;
+        }
+    }
+    assert!(near > 0, "it never came near");
+    let r = s.run("get away from m0 3s");
+    assert!(!r.contains("woke: cannot"), "{r}");
+    let r2 = s.run("obs");
+    assert!(r.contains("+") && !r.contains("+0f"), "{r}\n{r2}");
+}
+
+/// **`do attack` does not swing at the air for ever**: at the hunter lying at
+/// its den, from all round it, it lands blows within its half minute (it steps
+/// nearer when nothing lands) or says that it cannot.
+#[test]
+fn an_attack_on_a_body_lying_down_lands_or_says_so() {
+    let f = |v: sim::Fx| v.raw() as f32 / 65536.0;
+    let mut s = play::Session::new();
+    s.run("start underfall bloodmage");
+    s.run("wake -hit -windup -new -seen");
+    let hurt = s.world_mut().monsters[0].as_mut().expect("it");
+    hurt.health = hurt.sp().health() / 10;
+    sim::species::brackenmaw::go_home(hurt);
+    for _ in 0..40 {
+        s.run("step 120");
+        if sim::species::brackenmaw::resting(&s.world().monsters[0].expect("it")) {
+            break;
+        }
+    }
+    let lying = s.world().monsters[0].expect("it");
+    assert!(
+        sim::species::brackenmaw::resting(&lying),
+        "it never got home"
+    );
+    let o = s.world().map_origin();
+    let mut landed = 0;
+    for turn in 0..SIDES {
+        s.world_mut().monsters[0] = Some(lying);
+        let a = turn as f32 * std::f32::consts::TAU / SIDES as f32;
+        let (x, z) = (
+            f(lying.pos.x) + 12.0 * a.cos(),
+            f(lying.pos.z) + 12.0 * a.sin(),
+        );
+        let y = f(s.world().terrain().relief_at(
+            sim::Fx::from_raw((x * 65536.0) as i32),
+            sim::Fx::from_raw((z * 65536.0) as i32),
+        ));
+        s.stand_at(x + f(o.x), y + f(o.y), z + f(o.z));
+        if turn == 0 {
+            // Where the walker stood, in reach by the numbers, and swung.
+            let m = s.world_mut().monsters[0].as_mut().expect("it");
+            let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
+            m.pos = sim::math::V3::new(fx(-43.3668), fx(1.0676), fx(87.2052));
+            m.yaw = fx(1.0038);
+            s.stand_at(-39.2606, 1.0829, 81.0241);
+        }
+        s.world_mut().players[0].health = 1000;
+        s.run("look round");
+        // As they had watched it: the crosshair on it, the view tipped down.
+        s.run("look at m0; step 20");
+        let mut said = false;
+        let mut hit = false;
+        let mut r = String::new();
+        for _ in 0..15 {
+            r = s.run("do attack m0 30s");
+            hit |= r.contains("dealt you hit m0");
+            said |= r.contains("stuck");
+            if hit || said || r.contains("woke: cap") {
+                break;
+            }
+        }
+        landed += u32::from(hit);
+        assert!(hit || said, "from side {turn}: {r}");
+    }
+    assert!(
+        landed * 4 >= SIDES * 3,
+        "landed from {landed} of {SIDES} sides"
+    );
+}
+
+/// Not the walk's own case, which no placing has made again (checked by playing
+/// its script back: nothing in 30 s before, the kill in 19 s now).
+const SIDES: u32 = 6;
