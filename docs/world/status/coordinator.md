@@ -1548,3 +1548,16 @@ Underfall round 13 goes now.
 - Rig parked. Owed when woken: the bot fighting in water; the way home off
   a crag; skill 75 skipping a line stone.
 - Queue: Look 80b18801 (creature skin), full gate next.
+
+## 2026-12-23 02:35 UTC — Systems 07 merged
+
+- Merged whole (fast-forward): `claude/world-systems` 5fe03953. Sits on the
+  line (03883a8c); gate PASS at a1e277ff (471 s, 3192 passed), two docs
+  since. Morph stays close and hides; feeding a trophy shows; a Novice may
+  take a first class at the broken rock on top.
+- Unwalked, class keys never pressed in the real game, sounds unheard; a
+  60 m drop 2 m from the rock; the reward is a text panel on bare ground.
+  Owner's defaults listed in systems/offer-07.md, open to overrule.
+- A first try clashed with Rig's play changes and my disk filled (45 GB of
+  old build output in mergecheck; cleaned with clean-targets.sh).
+- Systems parked. Queue: Look 80b18801 (creature skin).
