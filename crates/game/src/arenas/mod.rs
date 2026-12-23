@@ -1040,7 +1040,13 @@ pub fn solid_mesh(
                     crate::forms::stone::Kind::Root => {
                         crate::forms::stone::root(own, base, seed, palette, near)
                     }
-                    _ => crate::forms::stone::slab(own, base, seed, palette, near),
+                    _ => crate::forms::stone::slab(
+                        own,
+                        seed,
+                        palette,
+                        near,
+                        crate::forms::stone::is_lump(solid),
+                    ),
                 };
                 crate::forms::turn(&mut mesh, fx(cos), fx(sin));
                 return Some((mesh, None, at));
