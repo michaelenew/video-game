@@ -1,0 +1,75 @@
+REPORT
+
+1. What I did, in order
+   frame 0: woke as a Novice by the caravan wreck, in a huge cavern with a rock roof, a falling-water column far ahead and a large pale shape on a peak to the right
+   frame 22: looked all round; a brackenmaw 90 m ahead, a herd of lakestilts, green beams on the ground
+   frame 291: walked to the wagon; `take` answered "nothing within reach" although the loot was listed at d4
+   frame 349: took the jerkin and one salve pot (second pot by frame 792)
+   frame 792-857: watched the brackenmaw rush and kill a young lakestilt
+   frame 976: watched it drag the kill while the herd bolted
+   frame 1357: walked down to the water and saw a swarm of orange dots
+   frame 1655: approached the swarm; it hit me for 24 and the brackenmaw was suddenly 5 m away, winding up a pounce
+   frame 1663-2122: fought the brackenmaw with the hammer (35, 141, 43 and 144 damage); its pounce, snap, stomp and rakes took me to 671 hp
+   frame 3022: ran; a 3 m two-legged creature was "conjuring" beside me
+   frame 3022-3350: used a salve (671 to 1000) and ran again, 40 m out of its sight
+   frame 3394-7441: walked about 430 m to the foot of the waterfall
+   frame 9335-13710: climbed floating stones up the fall, with a blue hole in the roof showing from about frame 9695
+   frame 13710: came out on top at y197: blue sky, green plain, a rock tower and mountains
+   frame 14706: found the broken rock offering five classes
+   frame 16012-18381: tried to climb the rock tower, got onto the bottom steps only
+   frame 19832: went back to the rock and became the Elementalist
+   frame 19906-20217: left click raised a stone; tried the fire pillar and cataclysm on the empty plain
+   frame 23291-26460: walked to the mountain and climbed its stairs to y213.5; the next ledge was 8.2 m up
+   frame 26670-26899: tried to get up using a raised stone, went off the edge and fell 23 m (-137 hp)
+   frame 30519-31984: walked a long way back to the hole
+   frame 32464-33244: jumped in from y190, fell about 147 m, caught a ledge by my hands with no damage and pulled up
+   frame 33833: back near the herd, saw the brackenmaw lunge again
+   frame 34181-35200: fought it with cataclysm, fire pillar and bolt while its topple bar climbed to 98%
+   frame 35341: TOPPLED it
+   frame 35559: down to 63 hp with it at 4928/7000
+   frame 36304: ran into the trees and saw a 6 m two-legged creature
+   frame 36358-36448: tried air ball (saw no effect) and crouch
+   frame 36589: killed by the brackenmaw's rear-up stomp
+   frame 36789: woke at the start, whole, still an Elementalist
+
+2. The moments
+   Arrival:
+   I expected a small starting area. I got a cavern hundreds of metres long with a roof 85 m up and a herd and a predator already in view (frame 0, frame 22). I went to the wagon first because it was named for me.
+   First sight:
+   I expected the brackenmaw to come for me. It ignored me and hunted a young lakestilt, and I stood still and watched until the herd ran (frames 792-976). The other sight was the sky through the hole in the roof (frame 9695). I stopped climbing blind, looked for the next stones and kept going until I was out (frame 13710).
+   First fight:
+   I expected to poke the little swarm. The brackenmaw closed in while I was looking at the dots and pounced (frames 1655-1715). I stayed to hit it, saw 35 out of 7000, carried on until 671 hp, then ran (frames 1743-3022).
+   First death:
+   I expected the pounce or a rake to finish me at 63 hp. I dodged the pounce (frame 36496), tried one more scripted attack and the stomp killed me (frame 36589). It cost little: I woke whole at the start with the class kept (frame 36789).
+
+3. Where I was lost, bored or stuck
+   frame 291-375: `take` failing within sight of the loot; I walked onto each piece
+   frame 9635: climb stalled on a stone; I looked round and up, then climbed again with a new target
+   frame 9950: climb said "as high as asked" for a ground point; I named `course` instead
+   frame 16042-18381: the rock tower; tried several climb targets, a walk to the steps and manual jumps, never got up it
+   frame 23321-26460: the mountain ledges; tried climb, raised stones and manual jumps, then fell
+   frame 26919-31984: bored, a long walk over flat empty green back to the hole
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36789: standing where I woke after dying. It was something else: I had passed the 10 minutes, the 36000 frames and the hundred commands, and had just had a death that made a good place to end.
+   What I still wanted to do next: finish the toppled brackenmaw with a full health bar, look at the 6 m two-legged creature, follow the amber beam 20 m from the start, try another class, and get up the tower to the red thing on its side. Nothing in the game stopped me; I decided to stop.
+
+4. I wish I could ...
+   know which way a staircase starts when I am under it (trying to climb the tower and the mountain)
+   pick up loot listed a few metres away without a separate walk (at the wagon)
+   see what a raised stone is for and how high it gets me (trying to reach the 8.2 m ledge)
+   tell whether air ball did anything (point blank at the brackenmaw)
+   see the whole fight from level height, since aiming at a creature touching me pointed the view almost straight down (frames 34428-35200)
+
+5. It would be cool if ...
+   stones I raise could be stacked into my own stairs
+   the surface had something alive or something to find between the hole and the mountain
+   the game marked the hole-and-ledge catch as a feat, because it was the best surprise of the session
+   I could see what the brackenmaw does while toppled for longer than one or two casts
+
+6. Would I go on? Why, or why not?
+   Yes. The brackenmaw fight had just started to make sense (build the topple bar, then pour damage in), four classes are untried, and I saw several creatures I never went near (two-legged ones of 3 m and 6 m, crawlers, six-legged ones). What would put me off is the long flat walks on the surface.
+
+7. Answers at pauses
+   The game did not ask any question at a pause.
+

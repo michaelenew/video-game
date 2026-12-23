@@ -1,5 +1,7 @@
 # Bringing in the three clicks one at a time
 
+**The trial in section 6 has been run: [results](results.md).**
+
 **A proposal, 2026-12-23. Nothing here is settled: feel is the owner's.** Written on line 3f02e628. The owner's
 words that ask for it:
 

@@ -1,0 +1,75 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Came to as the Novice by a wrecked caravan, sword in hand. Saw a huge valley under a stone roof, a falling band of water about 600 m off, a tree and a crag.
+   frame 22: Turned all the way round. Roof overhead, walls behind, a brackenmaw and lakestilts about 90 m ahead.
+   frame 52: Looked at the wreck and saw coloured beams over the loot.
+   frame 353: Took the boiled jerkin and a salve. Typing `take` before walking right up to a piece got "nothing within reach".
+   frame 423: Took the guard's spear.
+   frame 1799: Took a second salve (2 of 2).
+   frame 1889-2064: Hunted for the maul, which I had glimpsed on a ledge at frame 1799, and saw a swarm of orange dots.
+   frame 2213: Took the maul.
+   frame 2639-2832: Stood and watched the brackenmaw rush the herd, take down a young lakestilt and drag it off. The herd bolted.
+   frame 4632: Waited. The kill had been dragged away and the herd had re-formed.
+   frame 5188-5471: A red lizard about 2 m long was on the cliff above me, winding up to drop. I dodged and killed it with the sword, taking no damage.
+   frame 5745: Passed a fence and a swarm on the way to the waterfall.
+   frame 10948: Reached the foot of the fall, with flat stones in the water.
+   frame 14648: Climbed the floating stones to height 124, with a very long drop on three sides.
+   frame 16904: Came out at height 197 under open sky: a green plain, a tall ledged tower, a mountain.
+   frame 18810-21354: Tried to climb the tower. Got up some steps and ledges (height 199). Saw a reddish box higher up and never reached it.
+   frame 21582-26982: Walked to the "lid hole", about 600 m across the plain.
+   frame 27631: Looked down the hole and saw the valley I started in, with my wagon's loot beams about 155-167 m below.
+   frame 27853: Tried the spear, hammer and crouch on empty ground.
+   frame 28003: Held forward near the rim and found I was in the air.
+   frame 28243-28543: Drifted down and landed on my starting spot. The jerkin took 350 damage and split, and hp stayed at 1000.
+   frame 28772: Took the mail coat.
+   frame 29317-31309: Fought the brackenmaw, mostly with the maul, taking it from 7000 to 3807 hp. The topple bar reached 92% around frame 30164.
+   frame 30440: Used a salve (816 to 1000 hp).
+   frame 31934-33080: Ran from it with `get away`. At frame 32672 the game said it limped away to its den.
+   frame 33104: Used my last salve.
+   frame 33144-33382: Followed its blood and drag marks.
+   frame 33637: Killed a small many-legged crawler.
+   frame 34071: Killed a swarm with the sword.
+   frame 34638: Followed the trail into shallow water. I did not find the den.
+   frame 34940-35206: Stood watching. A small four-legged thing and a 3 m two-legged one attacked me.
+   frame 36106-36730: Ran to a wooded spit and watched the water.
+   Note: I used the game's walk, climb, attack and escape helpers for most movement and fighting, and did the dodges myself.
+
+2. The moments
+   Arrival:
+     Expected: a small place to fight in. Happened: a very large valley with a ceiling, where the far wall and the waterfall were hundreds of metres off. I turned round twice before moving (frames 0-22).
+   First sight:
+     Expected: the brackenmaw, listed from frame 0, to be a monster I'd be avoiding. Happened: it was hard to pick out until it acted. At frames 2639-2832 it rushed the herd, killed a young one and dragged it away, without coming for me. I stopped walking and watched for about 2000 frames.
+   First fight:
+     Expected: to test the spear on a little animal. Happened: a lizard I hadn't noticed was on the wall over my head, winding up to drop (frame 5188). I backed off with a dodge before attacking, and killed it at frame 5471 without being hit.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 1889-2064: Couldn't find the maul again. It only appears in the loot list when it's on screen; I moved and turned until it showed at frame 2149.
+   frame 5013-5496: Close to the cliff, the view was mostly my own back or bare grey rock.
+   frame 18323-21354: Stuck on the tower. I tried climbing to several points, looking up from several sides and jumping by hand. Looking up often showed only rock or only sky, and I couldn't work out where the next step was.
+   frame 21582-26982: Bored. It was a long walk over flat green with nothing on it, 5400 frames with no event.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36730: Standing on a wooded spit with water on both sides at 934 hp, no salves and 172 damage left in the mail, watching. Something else: I had passed the 10 minutes and 36000 frames asked for, and decided to stop.
+   I still wanted to find the brackenmaw's den, reach the reddish box on the tower and visit the mountain. Nothing in the game stopped me from trying the den or the mountain. The tower box I couldn't find a way up to.
+
+4. I wish I could ...
+   see past my own character and the wall when I'm close to a cliff (frames 5013, 5496).
+   tell where the next foothold on the tower is (frames 18840-21354).
+   know what the reddish box on the tower is before committing to the climb (frame 20274).
+   be warned that holding forward would carry me over the rim (frame 28003). I had wanted to look over, not go, though it turned out well.
+   see the swing and hit better up close: in the brackenmaw fight my figure and the beast overlapped, and I relied on the text for damage (frames 29583-30380).
+
+5. It would be cool if ...
+   the floor of the lid hole could be planned as a jump, with the slow fall as a way home.
+   the brackenmaw's den could be found by following the blood, with something of its kills there.
+   there were something on the upper plain to meet or find on the long walk (frames 21582-26982).
+   the top of the tower gave a view back down into the valley.
+
+6. Would I go on? Why, or why not?
+   Yes. The climb from the waterfall into open sky (frames 14648-16904) and then finding the hole that looks back down on my own wreck (frame 27631) made the place feel like one connected world. I walked to that hole to see into it, and I'd now go after the den and the tower. The long empty stretches of the upper plain would put me off a second visit there.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+
