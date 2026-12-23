@@ -129,7 +129,7 @@ up and back).
 
 **Minimal case, for the Engine lead (shared collision, not changed):** two
 round solids of radius 47 m and 34 m crossing at about 90 degrees, a fighter
-resting in the corner, one stone raised there. One flat or convex face and a
+resting in the corner, one stone raised there. One convex face and a
 stone never held her (0 of 96 casts at three spots on the mountain's sides);
 the notch held her on 30 of 96. Corners of 60 degrees and up between our own
 small rocks did the same, so the same is likely true of any rock pile in the
