@@ -115,3 +115,4 @@ Open, for whoever comes next: nobody has played a fight in water; should the Bra
 
 ### Now (2026-12-23, 04:15): the frame, then the gate's length
 On the line at f889a3af. The frame: it was the Engine's own `lto = "off"`, not the game (budgets/frame.md); the valley's cliffs 153 -> 112 us, quick builds kept. In hand: trimming the two slowest test programs (one worker); a fault in seed-target.sh, which can mix libraries from two builds that do not fit ("can't find crate for bevy").
+The frame merged (35624356; the coordinator's container reads 159 us, yardstick 141 %). Then: the Brackenmaw's sight, the long fall tests, and the library mix-up, mended and tried on a checkout that had it (warm.sh, 10.5 min). For the Underfall lead: the worst dive off a hill leaves an Elementalist 1 health of 1000 (`fall_way`, from (-150, 375)), and the worst fall off the course 4; any more height there kills.

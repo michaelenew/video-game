@@ -1604,3 +1604,26 @@ Underfall round 13 goes now.
   yardstick. Budget 347k.
 - net `meet` test: now requires at least one side to hear "left", still
   both to agree; read as a flaky-wait fix, not a loosened rule.
+
+## 2026-12-23 05:55 UTC — Engine's slow tests and library sharing merged
+
+- Merged whole (fast-forward): `claude/world-engine` 0d50f3da (not the
+  branch tip: the plunge pool is ahead and unready). Sits on the line
+  (88ab3d18); gate PASS, 3204 passed, TIMING OK (930 s, machine shared).
+- Brackenmaw traced sight to 8 seats a frame, 6 empty: 28 -> 16 us. Three
+  long fall tests 190 -> 96 CPU-seconds. Library sharing no longer mixes
+  two checkouts' builds.
+- Underfall's foot: no stone helped; cause is falls from stands 6-11 onto
+  dry ground and shallows. My call: A (plunge pool, Engine) and B (the
+  line as switchbacks) together.
+
+## 2026-12-23 06:20 UTC — Look's climb stones merged
+
+- Merged whole: `claude/world-picture` 8d6859c0 (the climb's stones drawn
+  as fallen rock, not cones with discs). gate.sh on the merge with the line
+  (fc75ad7e): PASS in 780 s, 3208 passed, 0 failed, TIMING OK. Test run
+  538 s (was ~720 s before Engine's trim).
+- Known: plain tops, one ruled crack, round stones still round from above;
+  not on a real card, browser page or blind walk.
+- Palette: agreed with Look — school owns the one vivid colour on the magic
+  parts; each kind its own quieter body colour; must read at 10-25 m.
