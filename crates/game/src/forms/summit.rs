@@ -251,7 +251,7 @@ fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
 
 /// The ground's numbers at a point: noise at three sizes, each read through a
 /// warp so no lattice shows.
-fn ground_at(x: f32, z: f32) -> Ground {
+pub(super) fn ground_at(x: f32, z: f32) -> Ground {
     let wx = x + 9.0 * (vnoise(3, x / 23.0, z / 23.0, 202) - 0.5);
     let wz = z + 9.0 * (vnoise(4, x / 23.0, z / 23.0, 203) - 0.5);
     let (u, v) = (0.8 * wx + 0.6 * wz, 0.8 * wz - 0.6 * wx);
@@ -559,8 +559,9 @@ pub(super) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: 
 /// ground, the pines by the walks, the tufts and stones. The lid's own meshes
 /// are never culled from the cave, so this is one of its own, drawn when the
 /// camera is over the underside and not before.
+/// The number is how far over the lid's underside the entity's own middle is.
 #[derive(Component)]
-pub struct OnTheLid;
+pub struct OnTheLid(pub f32);
 
 /// **The lid drawn**: its underside and face, what hangs and grows, and the
 /// third mesh, hidden until the camera is over the underside. `middle` is the
@@ -608,23 +609,24 @@ pub fn draw_lid(
     }
     if let Some(above) = above {
         let top = child(above);
-        commands.entity(top).insert((Visibility::Hidden, OnTheLid));
+        let half = (SHELF_TOP - sim::underfall::layout::SHELF_UNDER) as f32 * 0.5;
+        commands
+            .entity(top)
+            .insert((Visibility::Hidden, OnTheLid(half)));
     }
     lid
 }
 
-/// Show [`OnTheLid`] by the camera's height: the lid's underside is
-/// half its thickness under the mesh's middle.
+/// Show [`OnTheLid`] by the camera's height against the lid's underside.
 pub fn show_the_top(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
-    mut tops: Query<(&GlobalTransform, &mut Visibility), With<OnTheLid>>,
+    mut tops: Query<(&GlobalTransform, &mut Visibility, &OnTheLid)>,
 ) {
     let Ok(eye) = camera.single() else {
         return;
     };
-    let half = (SHELF_TOP - sim::underfall::layout::SHELF_UNDER) as f32 * 0.5;
-    for (at, mut shown) in &mut tops {
-        let want = if eye.translation().y > at.translation().y - half {
+    for (at, mut shown, on) in &mut tops {
+        let want = if eye.translation().y > at.translation().y - on.0 {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -970,6 +972,11 @@ fn offer_rock(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
 /// flat walking top over its whole box but for a few centimetres at the edge,
 /// and broken rock drawn in underneath.
 pub fn spur(size: Vec3, seed: u32, p: &Palette) -> Mesh {
+    spur_in(size, seed, |tone| look::summit::rock(p, tone))
+}
+
+/// [`spur`] in another stone: `rock` is its colour by tone, 0 to 1.
+pub(super) fn spur_in(size: Vec3, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
     let (hx, hz, hy) = (size.x * 0.5, size.z * 0.5, size.y * 0.5);
     let k = |a: usize, b: u32| hash01(seed, a as u32, 240 + b);
     // The plan: the box's rim, walked round in short steps, corners just
@@ -1028,24 +1035,14 @@ pub fn spur(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         for j in 0..2 {
             let q = [row(j, i), row(j, i + 1), row(j + 1, i + 1), row(j + 1, i)];
             let tone = |m: u32| 0.3 + 0.35 * broad + 0.2 * k(i * 2 + j, m) - 0.12 * j as f32;
-            facet(
-                &mut kit,
-                [q[0], q[1], q[2]],
-                out,
-                look::summit::rock(p, tone(7)),
-            );
-            facet(
-                &mut kit,
-                [q[0], q[2], q[3]],
-                out,
-                look::summit::rock(p, tone(8)),
-            );
+            facet(&mut kit, [q[0], q[1], q[2]], out, rock(tone(7)));
+            facet(&mut kit, [q[0], q[2], q[3]], out, rock(tone(8)));
         }
         facet(
             &mut kit,
             [row(2, i), row(2, i + 1), foot],
             out - Vec3::Y,
-            look::summit::rock(p, 0.1),
+            rock(0.1),
         );
         // The top: an inner ring, so the middle is not one fan of long thin
         // faces.
@@ -1055,7 +1052,7 @@ pub fn spur(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         };
         let (a, b) = (row(0, i), row(0, i + 1));
         let (ia, ib) = (inner(i), inner(i + 1));
-        let tone = |m: u32| look::summit::rock(p, 0.55 + 0.3 * k(i / 2, m));
+        let tone = |m: u32| rock(0.55 + 0.3 * k(i / 2, m));
         facet(&mut kit, [a, b, ib], Vec3::Y, tone(9));
         facet(&mut kit, [a, ib, ia], Vec3::Y, tone(9));
         facet(&mut kit, [ia, ib, middle], Vec3::Y, tone(10));
@@ -1462,7 +1459,7 @@ mod tests {
         let at = GlobalTransform::from_xyz(0.0, 162.5, 0.0);
         let top = app
             .world_mut()
-            .spawn((at, Visibility::Hidden, OnTheLid))
+            .spawn((at, Visibility::Hidden, OnTheLid(27.5)))
             .id();
         let eye = app.world_mut().spawn(crate::MainCamera).id();
         for (y, want) in [
