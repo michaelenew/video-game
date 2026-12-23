@@ -563,6 +563,46 @@ becomes random rubble (unrelated interests close together suggest they relate). 
 line of work for the creature generator (backlog item 9): animals leave marks -- dens,
 mounds, webs, nests, scratch marks -- as a behaviour and an artifact.
 
+### 2026-12-23: the fantasy is the hunt; you are a recruit, not a prisoner (the owner)
+
+The owner, thinking aloud and then ruling, in order:
+
+- "The 'up' draw is one thing the world should offer. Not everywhere though.
+  The open areas need to be interesting as well."
+- "I think the game is close to monster hunter, but more like the sea beast,
+  with punctuation of material character advancement." A kingdom follows
+  from that, wanted as "something to contrast the world and monsters
+  against".
+- "For now I think we build a compelling game where your objective is to hunt
+  monsters ... the first step to that is to build a world and setting that
+  entices the player to want to engage, which I think can mean fighting for
+  now."
+- A Monster Hunter progression in the world style of the story MMOs (regions
+  joined together; the world does not change materially or unpredictably)
+  "isn't terrible, at the very least it's tried and true". Monsters replenish
+  over time; no conventional repeatable hunts are needed. Shared change, if
+  ever, is "many players' actions affect the next expansion", not built yet.
+- "Right now my focus is getting an hour of gameplay that I want to play and
+  find compelling, then make that hour something my brother will want to play
+  too."
+- **Ruled:** "I think yes, you are part of a hunt. The escapee path was too
+  nebulous for a game that needs structure in the opening to walk the player
+  through their character. A low level recruit in immediate danger with a
+  chain of command is a good way to offer guidance to the player." This
+  replaces the prisoner in §2g. Escape stays a motive: "the thing that
+  attacks you is still around, shifting the underfall under your feet." The
+  pit, the attack, the wreck, the Novice and "up, by the waterfall" stand.
+
+Noted, **not for now**: deserting the hunt as a sandbox option (it "might
+need a secondary class progression system"); advancing a class through
+encounters with creatures as well as through teachers, since creatures'
+magic is the older and people learned it from them; whether the kingdom is
+right about monsters (leaning grey: they "simply are"); training them (no
+system yet: "we have the morph as a friend"); several storylines colliding.
+Open: how multiplayer works with advancement (can a late-game friend carry
+you); the coordinator's suggestion, unruled, is that each rank and class is
+a trial passed yourself.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

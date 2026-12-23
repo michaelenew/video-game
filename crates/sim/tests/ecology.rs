@@ -6,6 +6,7 @@
 use sim::breed::bred::TABLE;
 use sim::breed::ecology::{self, EDGE, PLAN};
 use sim::breed::ecology_baked::{MUTANTS, PLACED};
+use sim::breed::ecology_place;
 use sim::breed::habitat::{self, Feeding};
 use sim::breed::homes;
 use sim::breed::search::{KEEP_FLOOR, PLAUSIBLE_FLOOR};
@@ -140,4 +141,59 @@ fn the_underfall_has_no_relicts() {
         assert!(p.lives, "row {k} died out (season {}): {}", p.died, p.cause);
     }
     assert_eq!(sim::breed::world::RELICTS, 0);
+}
+
+/// **The den rule** (`docs/world/creatures/den-rule.md`): no huge creature
+/// that fights at home dens within thirty metres of a way through the
+/// Underfall, the main way first (three did, and a Novice who stopped there
+/// was dead in fifteen seconds); each is moved, not dropped; and no two of the
+/// huge are put on top of each other.
+#[test]
+fn no_huge_fighter_dens_by_a_way_and_every_kind_has_a_home() {
+    use sim::underfall::{layout, stops};
+    let ways = [
+        ("the main way", stops::ways()),
+        ("the other way", layout::OTHER_WAY.to_vec()),
+        ("the west way", layout::WEST_WAY.to_vec()),
+    ];
+    let huge: Vec<usize> = (0..KINDS)
+        .filter(|&k| ecology_place::keeps_off_the_ways(&TABLE[k].genome))
+        .collect();
+    // It asks what fights, not what eats meat: a browser with no fear is in it.
+    let feeding = |k: usize| TABLE[k].cell.feeding;
+    assert!(huge.iter().any(|&k| feeding(k) == Feeding::Hunt));
+    assert!(huge.iter().any(|&k| feeding(k) == Feeding::Browse));
+    for &k in &huge {
+        let (x, z) = homes::home(k);
+        for (name, line) in &ways {
+            let cm = stops::from_way(line, (x * 100, z * 100)).0;
+            println!("U{k:02} at ({x}, {z}): {} m from {name}", cm / 100);
+            assert!(cm > 3000, "U{k:02} dens {cm} cm from {name}");
+        }
+    }
+    for (n, &a) in huge.iter().enumerate() {
+        for &b in &huge[n + 1..] {
+            let (p, q) = (homes::home(a), homes::home(b));
+            let d2 = (p.0 - q.0).pow(2) + (p.1 - q.1).pow(2);
+            assert!(
+                d2 >= ecology_place::HUGE_APART.pow(2),
+                "U{a:02} {p:?} and U{b:02} {q:?}: two huge dens in one"
+            );
+        }
+    }
+    // Moved, not dropped: every kind lives, at a home of its own.
+    assert_eq!(KINDS, 33);
+    let mut at: Vec<_> = (0..KINDS).map(homes::home).collect();
+    at.sort();
+    at.dedup();
+    assert_eq!(at.len(), KINDS, "two kinds share a home");
+    assert!((0..KINDS).all(|k| PLACED[k].lives && homes::count(k) > 0));
+    // And the main way is not emptied: what a passer-by wakes is still there.
+    let met = (0..KINDS)
+        .filter(|&k| {
+            let (x, z) = homes::home(k);
+            TABLE[k].genome.mind.hunts() && stops::from_way(&ways[0].1, (x * 100, z * 100)).0 < 3000
+        })
+        .count();
+    assert!(met >= 5, "only {met} hunters left by the main way");
 }

@@ -109,8 +109,8 @@ const PINNED: [(Class, u32, u64); 7] = [
     // deliberately: their damage on a creature (`tuning::creature_worth`), and
     // the Dual mage's hand throwing her majors with both bars full
     // (feel-log.md, 2026-12-08). The Champion and the Bulwark did not.
-    (Class::Champion, 0x2545_F491, 0x977c078c43b097ba),
-    (Class::Champion, 7, 0xad8e911776d92e33),
+    (Class::Champion, 0x2545_F491, 0x7fde07f5a4a98b4f),
+    (Class::Champion, 7, 0x66215cda1ff0d501),
     // Moved 2026-10-01, deliberately: the class layer throws his shield to
     // close on a window five to eleven metres off, leaps to it and Slams out
     // of the leap (`hunt::class`, `Hands::throw_in`), where it had handed
@@ -149,7 +149,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-10-12 with no change to her fight: an effect is hashed by
     // its kind's number, and the Dual mage's retired Shade bolt sat before
     // her shadow's blades in the list (0015).
-    (Class::ShadowReaver, 31, 0x680a051022b37eec),
+    (Class::ShadowReaver, 31, 0xa623763db8c8f657),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.
@@ -201,8 +201,14 @@ const PINNED: [(Class, u32, u64); 7] = [
     // (feel-log.md, 2026-11-06).
     // Moved again 2026-11-08, deliberately: a held click is the held move,
     // never the tap first, and does not repeat (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 83, 0x49d7d3511dba289b),
+    (Class::BloodMage, 83, 0xe1d9dd620a6a0312),
 ];
+
+// The Champion's two, the Reaver's and the Blood mage's moved 2026-12-23,
+// deliberately: a blow on a soft place while the animal is down no longer
+// counts toward putting it down again (`Monster::take_hit`). Forty hunts a
+// class against the Ridgeback, Mantis, Mireback and Hornback came out the
+// same to within one hunt (feel-log.md).
 
 #[test]
 fn the_scripted_ridgeback_hunt_is_bit_identical() {

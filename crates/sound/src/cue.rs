@@ -433,6 +433,51 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         }
         if !now.alive() {
             out.push(Patch::Growl(Growl { frames: 40, size }), head);
+            // And the body coming down.
+            out.push(
+                Patch::Step(Step {
+                    weight: 1.0,
+                    material: Material::of_floor(here.material_under(now.pos)),
+                    size,
+                    seed: after.frame as u8,
+                }),
+                now.pos,
+            );
+        }
+    }
+
+    // The bred: struck, and dying -- the same two sounds a creature makes, at
+    // its own size, so that a small one gone quiet is known to be dead and not
+    // fled.
+    for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
+        if !was.alive() || now.kind != was.kind || now.health >= was.health {
+            continue;
+        }
+        let size = sim::breed::world::size_of(now.kind as usize)
+            .0
+            .to_f32_for_render()
+            .max(0.3);
+        let died = !now.alive();
+        out.push(
+            Patch::Strike(Strike {
+                weight: if died { 0.7 } else { 0.35 },
+                sharp: 0.4,
+                material: Material::Hide,
+                size,
+            }),
+            now.pos(),
+        );
+        if died {
+            out.push(Patch::Growl(Growl { frames: 24, size }), now.pos());
+            out.push(
+                Patch::Step(Step {
+                    weight: 1.0,
+                    material: Material::of_floor(here.material_under(now.pos())),
+                    size,
+                    seed: after.frame as u8,
+                }),
+                now.pos(),
+            );
         }
     }
 
@@ -1163,6 +1208,36 @@ mod tests {
             );
         }
         assert!(landed);
+    }
+
+    #[test]
+    fn a_bred_creature_dying_is_heard_once_and_a_wounded_one_does_not_sound_dead() {
+        let mut before = World::arrive(
+            [Class::Champion; 2],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        // One of the pool's four, awake where the fighter stands.
+        let at = before.players[0].pos;
+        let l = &mut before.bred.live[0];
+        (l.kind, l.health) = (0, 100);
+        (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+        let heard = |a: &World, b: &World| {
+            let mut c = Cues::default();
+            cues(a, b, &mut c);
+            c.iter()
+                .filter(|c| matches!(c.patch, Patch::Growl(_)))
+                .count()
+        };
+        let mut hit = before.clone();
+        hit.bred.hurt(0, 40);
+        assert_eq!(heard(&before, &hit), 0, "wounded");
+        let mut dead = hit.clone();
+        dead.bred.hurt(0, 100);
+        assert_eq!(heard(&hit, &dead), 1, "killed");
+        assert_eq!(heard(&dead, &dead), 0, "and lying there");
     }
 
     #[test]
