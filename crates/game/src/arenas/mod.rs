@@ -936,6 +936,14 @@ pub fn solid_mesh(
             return Some((crate::forms::cavern::wall(lo, hi), None, at));
         }
     }
+    // **The climbs on the lid and the way to them**: `forms::climb`. A block
+    // under a tread and a patch of the way are drawn as part of what is over
+    // them.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(piece) = crate::forms::climb::of(solid)
+    {
+        return crate::forms::climb::draw(piece, solid, palette).map(|mesh| (mesh, None, at));
+    }
     // **The rocks of the top of the climb**: drawn by `forms::summit`.
     if look.id == ArenaId::UNDERFALL
         && let Some(rock) = crate::forms::summit::rock_of(solid)
