@@ -2215,15 +2215,20 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let half = size.y * 0.5;
     let wide = size.x * 0.5;
     let s = seed % 977;
-    let rows = 24usize;
+    // In the Underfall the sheet is seen close and lit: more rows, and its
+    // edge and tone wander smoothly down it (`look::cave::fall_wander`) where
+    // a fall a kilometre off has a row's own jitter.
+    let close = p.height_tone > 0.0;
+    let rows = if close { 72usize } else { 24 };
     let f_of = |j: usize| 1.0 - j as f32 / rows as f32;
     // It leans out from the cliff as it goes (the front is -z).
     let lean = |f: f32| -size.z * 0.5 * (1.0 - f);
     let y_of = |f: f32| -half + size.y * f;
     // The foam over the last rows.
     let foot = |j: usize| {
-        if j + 3 >= rows {
-            (j + 4 - rows) as f32 / 3.0
+        let last = rows / 8;
+        if j + last >= rows {
+            (j + last + 1 - rows) as f32 / last as f32
         } else {
             0.0
         }
@@ -2233,12 +2238,17 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let edge = |j: usize, side: u32| {
         let f = f_of(j);
         let w = wide * (0.85 + 0.15 * (1.0 - f));
-        w * (1.0 + 0.7 * (hash01(s, j as u32, 30 + side) - 0.5))
+        let wander = if close {
+            look::cave::fall_wander(s ^ (30 + side), (1.0 - f) * size.y)
+        } else {
+            hash01(s, j as u32, 30 + side) - 0.5
+        };
+        w * (1.0 + 0.7 * wander)
     };
     // Each row is its own tone; in the Underfall, where the fall is the thing the
     // eye goes to and is lit by its own hole, the steps between rows are kept
     // small so the water reads as one sheet and not a stack of slats.
-    let row_spread = if p.height_tone > 0.0 { 0.08 } else { 0.25 };
+    let row_spread = if close { 0.08 } else { 0.25 };
     for j in 0..rows {
         let (f0, f1) = (f_of(j), f_of(j + 1));
         let q = [
@@ -2249,10 +2259,12 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         ];
         // Lighter at the top than at the foot (`Palette::down_the_height`:
         // nothing for any arena but the Underfall's).
-        let shade = p.down_the_height(
-            p.fall_shade(0.5 + row_spread * hash01(s, j as u32, 35)),
-            (f0 + f1) * 0.5,
-        );
+        let tone = if close {
+            0.5 + look::cave::fall_wander(s ^ 35, (1.0 - f0) * size.y)
+        } else {
+            hash01(s, j as u32, 35)
+        };
+        let shade = p.down_the_height(p.fall_shade(0.5 + row_spread * tone), (f0 + f1) * 0.5);
         let c = p.fall_foot(shade, foot(j));
         kit.poly(&q, -Vec3::Z, c);
         // **The back face stands a little behind the front.** The depth prepass

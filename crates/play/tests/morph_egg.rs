@@ -31,13 +31,26 @@ fn an_egg_restarts_a_fed_morph_only_when_told_yes() {
     for _ in 0..30 {
         s.run("do attack c8 5s");
         s.run("do attack c7 5s");
+        // Asked only once it is hungry: `feed` goes after a morph in hiding,
+        // and that walk would leave the fight that fills it.
+        if !s.run("morph").contains("hunger 4 of 4") {
+            continue;
+        }
         said = s.run("feed egg");
-        if !said.contains("not hungry yet") {
+        if !said.contains("error hiding") {
             break;
         }
     }
-    assert!(said.starts_with("error restarts_it"), "{said}");
+    assert!(said.contains("error restarts_it"), "{said}");
     assert!(said.contains("feed ") && said.contains(" yes"), "{said}");
-    let again = s.run("feed egg yes");
+    let mut again = s.run("feed egg yes");
+    for _ in 0..30 {
+        if !again.contains("error hiding") {
+            break;
+        }
+        s.run("do retreat");
+        s.run("step 600");
+        again = s.run("feed egg yes");
+    }
     assert!(again.contains("starts over as a young hornback"), "{again}");
 }

@@ -42,6 +42,7 @@ pub mod roof;
 pub mod scramble;
 pub mod signs;
 pub mod spray;
+pub mod step_up;
 pub mod stops;
 pub mod summit;
 pub mod trail;

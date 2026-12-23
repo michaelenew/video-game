@@ -48,7 +48,10 @@ impl Default for Palette {
         Palette {
             // `OVEN=1` starts it open, so a headless capture can see it, and
             // `--dev` starts it open because that is the working mode.
-            open: crate::dev_mode() || crate::platform::env("OVEN").as_deref() == Some("1"),
+            // A meal's picture (`SHOT_MEAL`) needs `--dev`'s grant and not its
+            // panel.
+            open: (crate::dev_mode() && crate::platform::env("SHOT_MEAL").is_none())
+                || crate::platform::env("OVEN").as_deref() == Some("1"),
             // Presetting the search lets a headless capture show real rows.
             search: crate::platform::env("OVEN_SEARCH").unwrap_or_default(),
             message: String::new(),

@@ -2516,6 +2516,7 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3061,7 +3062,7 @@ impl World {
     /// same spot, facing the same way, with the same wins and the same share
     /// of its bar -- a change is not a heal -- and whatever the old class
     /// had out in the world is taken back, because it was the old class's.
-    fn recast_in_place(&mut self, i: usize, class: Class) {
+    pub(crate) fn recast_in_place(&mut self, i: usize, class: Class) {
         let was = self.players[i];
         if was.class == class {
             return;
@@ -3539,6 +3540,7 @@ impl World {
                 Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
+                Some(Destination::Become(class)) => self.stepped_up(i, class),
                 _ => {}
             }
         }
