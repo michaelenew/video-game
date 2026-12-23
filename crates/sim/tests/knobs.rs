@@ -893,6 +893,16 @@ const EXEMPT: &[(&str, &str)] = &[
          Numerically motivated, not felt.",
     ),
     (
+        "const NUDGE: Fx = Fx::ratio(1, 20)",
+        "The step aside that tells a body held between a stone and the rock from one \
+         balanced there (`stones::resolve_against`). A probe, never a movement.",
+    ),
+    (
+        "const AGAIN: Fx = Fx::ratio(1, 1000)",
+        "When a repeated collision answer is the same answer again \
+         (`stones::resolve_against`). An epsilon, like the skin.",
+    ),
+    (
         "const AGREED: Fx = Fx::ratio(1, 50)",
         "How near two collision answers are to being the same answer \
          (`stones::resolve_against`). An epsilon, like the skin.",
