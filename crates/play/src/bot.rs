@@ -992,6 +992,30 @@ impl Session {
                         };
                         break;
                     }
+                    // **Nor from well over or under it**: the dry place walked to may be a ledge
+                    // metres above a landmark's foot (a pillar's own, round 16's stone 5).
+                    let over = target
+                        .as_ref()
+                        .filter(|t| {
+                            verb == Verb::Go && via.is_some() && !t.plain && t.ent.is_none()
+                        })
+                        .map_or(0.0, |t| m(self.w.players[0].pos.y.add(o.y).sub(t.at.y)));
+                    if let Some(t) = target.as_ref()
+                        && over.abs() > LANDMARK_LEVEL
+                        && d > crate::path::ON_IT
+                    {
+                        out = Out {
+                            reason: "done",
+                            why: format!(
+                                "on the nearest dry ground to {} ({d:.1} m off, {:.0} m {} its foot); the rest is water: `go {} swim`",
+                                t.label,
+                                over.abs(),
+                                if over > 0.0 { "above" } else { "below" },
+                                t.label
+                            ),
+                        };
+                        break;
+                    }
                     out = Out {
                         reason: "arrived",
                         why: match &target {
