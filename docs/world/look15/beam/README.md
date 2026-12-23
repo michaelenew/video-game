@@ -61,3 +61,37 @@ only, the Underfall camera looks +z unless `SHOT_YAW` is set): `rub2` -100,578,8
 | `rub2_a23c38cd`, `rub3_a23c38cd`, `rub4_a23c38cd` | Smooth pale blocks, no break visible. |
 | `rub2_cleaved`, `rub3_cleaved`, `rub4_cleaved` | Blocks with chamfered shoulders; faces barely differ; in `rub4` hardly any stone is in frame but the right-hand one. |
 | `hill` | `forms/rubble.rs`'s treads on the hill, seen for the first time: a spiral of near-identical dark blocks, evenly spaced, which reads as a built stair and not as fallen rock; a trunk and leaves cover the right third. |
+
+## The web build
+
+`WEB_ROOM=0 WEB_QUERY='underfall&novice' ./scripts/web-smoke.sh` (WebGL2 on SwiftShader): the page
+starts with no console error or failed request, the replay it saves reproduces bit for bit, and the
+beam and the sheet are drawn (`web.jpg`), so `light.wgsl`'s depth read compiles there. The room,
+menu and diagnosis checks were skipped. **Still wrong in `web.jpg`**: the Oven panel `?dev` opens
+covers the left third; the beam is small and faint from the spawn, as on the desktop.
+
+## Cost
+
+`--profile`, software Vulkan, 110 s a run, before and after alternating, two runs each, medians of
+the readings after 40 s. Frame time is this machine's software rasteriser and varies 15 % run to
+run; the counts do not. The profiler reports no draw-call count; meshes in view stands in for it.
+
+| | far (-10,300) | climb (-14,569.1,45.5) |
+| --- | --- | --- |
+| frame time, ms (before / after) | 371, 315 / 358, 325 | 278, 262 / 272, 266 |
+| vertex shader invocations | 1,012,891 / 1,014,624 | 770,872 / 772,222 |
+| triangles out of the clipper | 368,950 / 370,830 | 314,698 / 314,810 |
+| meshes in view | 1801 / 1801 | 850 / 849 |
+| mesh memory, MB | 156.1 / 156.3 | 141.4 / 141.6 |
+
+## Other places
+
+Same frame (`SHOT_FRAME=60 SHOT_RENDER=150`), two before runs and one after. `--arena waterfall`:
+all three identical to the pixel. `--arena pinewood --open`: the two befores identical; after differs
+in 1092 pixels, all on the bobbing pink egg and its shadow, which moves on the renderer's clock.
+No registered arena has a tall water solid, so no arena outside the Underfall has a skyfall to
+check. For `close == false` the code is what it was: 24 rows, `last = 24 / 8 = 3`, so the foot is
+`(j + 4 - 24) / 3` as before, and the same per-row hashes for edge and tone.
+
+The camera in the Underfall looks +z whatever `SHOT_FACE` says (it turns the fighter); the spots
+above that give a face were all seen along +z.
