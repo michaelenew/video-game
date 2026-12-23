@@ -20,6 +20,7 @@
 pub mod brackenmaw;
 pub mod brood;
 pub mod cave;
+pub mod class;
 pub mod cover;
 pub mod crystal;
 pub mod edge;
