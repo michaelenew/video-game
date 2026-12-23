@@ -7,14 +7,16 @@
 //!     cargo run --release -p hunt --bin opening -- stand [--secs 60] [--at -37,88] [--no-maw]
 //!     cargo run --release -p hunt --bin opening -- walk  [--secs 240] [--wait 0] [--via-wreck] [--no-maw]
 //!
-//!     cargo run --release -p hunt --bin opening -- way [--secs 20] [--west] [--clear 0,10,20,30,45]
+//!     cargo run --release -p hunt --bin opening -- way [--secs 20] [--west | --other] [--clear 0,10,20,30,45]
 //!
-//! `way` goes along the main way (`--west`: the west way) from the foot of the
+//! `way` goes along the main way (`--west`: the west way; `--other`: the other way, down the east bank) from the foot of the
 //! terraces to the fall and has a Novice stop every ten metres and do nothing:
 //! who hurts them there, how much, and how far that creature's home is from
-//! the way. Then the same with every **huge hunter** whose home is within N
-//! metres of the way left out, for each N of `--clear`: what a den rule of
-//! that size would do. No Brackenmaw. `map` prints every Underfall kind: where it sleeps, how far that is from
+//! the way. Then the same with every **huge creature that fights at home**
+//! (`ecology_place::keeps_off_the_ways`) whose home is within N metres of the
+//! way left out, for each N of `--clear`: what a den rule of that size would
+//! do. The rule stands at thirty since 2026-12-23, so up to there every line
+//! is the same. No Brackenmaw. `map` prints every Underfall kind: where it sleeps, how far that is from
 //! the wreck and from the main way, what it is, what its mind says and how it
 //! hits. `density` prints how many homes are within wake distance of points
 //! over the basin. `stand` puts a Novice (bare hands, no armour) at a point
@@ -32,6 +34,7 @@
 
 use sim::arena::ArenaId;
 use sim::breed::bred::TABLE;
+use sim::breed::ecology_place::keeps_off_the_ways;
 use sim::breed::world::{self, KINDS, LIVE};
 use sim::fixed::Fx;
 use sim::replay::Start;
@@ -681,6 +684,8 @@ fn way() {
     let secs: u32 = arg("--secs").and_then(|s| s.parse().ok()).unwrap_or(20);
     let line: Vec<(i32, i32)> = if flag("--west") {
         layout::WEST_WAY.to_vec()
+    } else if flag("--other") {
+        layout::OTHER_WAY.to_vec()
     } else {
         // From the foot of the terraces: nothing is met on them.
         stops::ways().into_iter().filter(|p| p.1 >= 7500).collect()
@@ -694,7 +699,8 @@ fn way() {
         .collect();
     let kinds: Vec<Facts> = (0..KINDS).map(facts).collect();
     let far = |f: &Facts| from_way(&line, (f.home.0 as f32, f.home.1 as f32));
-    let huge = |f: &Facts| f.hunts && f.name.starts_with("huge");
+    // The placement's own question, so this and the rule cannot disagree.
+    let huge = |f: &Facts| keeps_off_the_ways(world::genome_of(f.row));
     println!("stopping {secs} s, every 10 m of {} m", long / 100);
     println!(
         "  at m     x    z   lost  died at   by (kind, its share; its home's distance from the way)"
@@ -717,7 +723,7 @@ fn way() {
         );
     }
     println!(
-        "\nhomes within 60 m of the way, nearest first (H: a huge hunter, what the rule leaves out)"
+        "\nhomes within 60 m of the way, nearest first (H: huge and fights at home, what the den rule moves)"
     );
     let mut near: Vec<&Facts> = kinds.iter().filter(|f| far(f) <= 60.0).collect();
     near.sort_by(|a, b| far(a).total_cmp(&far(b)));
@@ -740,7 +746,7 @@ fn way() {
             }
         );
     }
-    println!("\nwith no huge hunter at home within N m of the way:");
+    println!("\nwith nothing huge that fights at home within N m of the way:");
     println!("     N  left out                    stops hurt  stops killed  mean lost");
     let clear = arg("--clear").unwrap_or("0,10,20,30,45".into());
     for n in clear.split(',').filter_map(|v| v.parse::<f32>().ok()) {

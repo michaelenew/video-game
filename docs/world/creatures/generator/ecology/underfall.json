@@ -15,7 +15,7 @@
   {"id": 11, "name": "U11", "cell": "tiny/hunt/charge", "feeding": "hunt", "band": "tiny", "mutant": false, "lives": true, "count": 1379, "died": -1, "cause": "", "len": 50, "den": [18, 84], "feed": [-18, 204], "radius": 30, "haunt": "Floor"},
   {"id": 12, "name": "U12", "cell": "tiny/scavenge/flees", "feeding": "scavenge", "band": "tiny", "mutant": false, "lives": true, "count": 107, "died": -1, "cause": "", "len": 39, "den": [-72, 156], "feed": [-30, 198], "radius": 16, "haunt": "Floor"},
   {"id": 13, "name": "U13", "cell": "small/hunt/ranged", "feeding": "hunt", "band": "small", "mutant": false, "lives": true, "count": 830, "died": -1, "cause": "", "len": 95, "den": [78, 168], "feed": [-18, 204], "radius": 30, "haunt": "Floor"},
-  {"id": 14, "name": "U14", "cell": "huge/hunt/charge", "feeding": "hunt", "band": "huge", "mutant": false, "lives": true, "count": 175, "died": -1, "cause": "", "len": 895, "den": [48, 108], "feed": [-54, 143], "radius": 19, "haunt": "Floor"},
+  {"id": 14, "name": "U14", "cell": "huge/hunt/charge", "feeding": "hunt", "band": "huge", "mutant": false, "lives": true, "count": 175, "died": -1, "cause": "", "len": 895, "den": [174, 342], "feed": [-54, 143], "radius": 19, "haunt": "Floor"},
   {"id": 15, "name": "U15", "cell": "medium/filter/charge", "feeding": "filter", "band": "medium", "mutant": false, "lives": true, "count": 110, "died": -1, "cause": "", "len": 186, "den": [24, 108], "feed": [42, 84], "radius": 16, "haunt": "Shallows"},
   {"id": 16, "name": "U16", "cell": "tiny/scavenge/ambush", "feeding": "scavenge", "band": "tiny", "mutant": false, "lives": true, "count": 56274, "died": -1, "cause": "", "len": 50, "den": [-60, 144], "feed": [-30, 198], "radius": 30, "haunt": "Floor"},
   {"id": 17, "name": "U17", "cell": "medium/hunt/ranged", "feeding": "hunt", "band": "medium", "mutant": false, "lives": true, "count": 206, "died": -1, "cause": "", "len": 120, "den": [84, 132], "feed": [-18, 204], "radius": 20, "haunt": "Floor"},
@@ -32,8 +32,8 @@
   {"id": 28, "name": "U28", "cell": "huge/scavenge/charge", "feeding": "scavenge", "band": "huge", "mutant": false, "lives": true, "count": 167, "died": -1, "cause": "", "len": 610, "den": [-78, 138], "feed": [-30, 198], "radius": 18, "haunt": "Floor"},
   {"id": 29, "name": "U29", "cell": "large/graze/ambush", "feeding": "graze", "band": "large", "mutant": false, "lives": true, "count": 8, "died": -1, "cause": "", "len": 451, "den": [-90, 96], "feed": [-52, 76], "radius": 8, "haunt": "Floor"},
   {"id": 30, "name": "U30", "cell": "medium/browse/ambush", "feeding": "browse", "band": "medium", "mutant": false, "lives": true, "count": 59, "died": -1, "cause": "", "len": 210, "den": [-66, 126], "feed": [-18, 204], "radius": 13, "haunt": "Floor"},
-  {"id": 31, "name": "U31", "cell": "huge/browse/ranged", "feeding": "browse", "band": "huge", "mutant": false, "lives": true, "count": 3, "died": -1, "cause": "", "len": 632, "den": [84, 108], "feed": [60, 186], "radius": 7, "haunt": "Floor"},
-  {"id": 32, "name": "U32", "cell": "huge/hunt/ranged", "feeding": "hunt", "band": "huge", "mutant": false, "lives": true, "count": 2, "died": -1, "cause": "", "len": 601, "den": [36, 90], "feed": [-30, 198], "radius": 7, "haunt": "Floor"}
+  {"id": 31, "name": "U31", "cell": "huge/browse/ranged", "feeding": "browse", "band": "huge", "mutant": false, "lives": true, "count": 3, "died": -1, "cause": "", "len": 632, "den": [-102, 270], "feed": [60, 186], "radius": 7, "haunt": "Floor"},
+  {"id": 32, "name": "U32", "cell": "huge/hunt/ranged", "feeding": "hunt", "band": "huge", "mutant": false, "lives": true, "count": 2, "died": -1, "cause": "", "len": 601, "den": [-102, 222], "feed": [-30, 198], "radius": 7, "haunt": "Floor"}
  ],
  "edges": [
   {"from": 2, "to": 0, "ease": 423, "why": "a swarm scatters from it"},

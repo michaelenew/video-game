@@ -86,8 +86,8 @@ pub const PLACED: &[Placed] = &[
     Placed { lives: true, count: 107, home: (-72, 156), feed: (-30, 198), radius: 16, died: 0, cause: "" },
     // U13 small/hunt/ranged | kept | settled 830 | feeds: hunts where its prey feeds (U16 tiny/scavenge/ambush, U8 small/scavenge/swarm, U10 tiny/scavenge/armour) | dens: the dry basin floor, in cover
     Placed { lives: true, count: 830, home: (78, 168), feed: (-18, 204), radius: 30, died: 0, cause: "" },
-    // U14 huge/hunt/charge | kept | settled 175 | feeds: hunts where its prey feeds (U26 huge/graze/ambush, U31 huge/browse/ranged, U29 large/graze/ambush) | dens: the dry basin floor
-    Placed { lives: true, count: 175, home: (48, 108), feed: (-54, 143), radius: 19, died: 0, cause: "" },
+    // U14 huge/hunt/charge | kept | settled 175 | feeds: hunts where its prey feeds (U26 huge/graze/ambush, U31 huge/browse/ranged, U29 large/graze/ambush) | dens: open ground up the crossing, 57 m off the nearest way (the den rule)
+    Placed { lives: true, count: 175, home: (174, 342), feed: (-54, 143), radius: 19, died: 0, cause: "" },
     // U15 medium/filter/charge | kept | settled 110 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
     Placed { lives: true, count: 110, home: (24, 108), feed: (42, 84), radius: 16, died: 0, cause: "" },
     // U16 tiny/scavenge/ambush | kept | settled 56274 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U14 huge/hunt/charge dies and where U7 large/scavenge/charge dies | dens: the dry basin floor, in cover
@@ -120,10 +120,10 @@ pub const PLACED: &[Placed] = &[
     Placed { lives: true, count: 8, home: (-90, 96), feed: (-52, 76), radius: 8, died: 0, cause: "" },
     // U30 medium/browse/ambush | kept | settled 59 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor, in cover
     Placed { lives: true, count: 59, home: (-66, 126), feed: (-18, 204), radius: 13, died: 0, cause: "" },
-    // U31 huge/browse/ranged | kept | settled 3 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: true, count: 3, home: (84, 108), feed: (60, 186), radius: 7, died: 0, cause: "" },
-    // U32 huge/hunt/ranged | kept | settled 2 | feeds: hunts where its prey feeds (U3 medium/hunt/ambush, U29 large/graze/ambush, U24 large/browse/charge) | dens: the dry basin floor
-    Placed { lives: true, count: 2, home: (36, 90), feed: (-30, 198), radius: 7, died: 0, cause: "" },
+    // U31 huge/browse/ranged | kept | settled 3 | feeds: browses the spill drifted to the far shallows | dens: open ground up the crossing, 72 m off the nearest way (the den rule)
+    Placed { lives: true, count: 3, home: (-102, 270), feed: (60, 186), radius: 7, died: 0, cause: "" },
+    // U32 huge/hunt/ranged | kept | settled 2 | feeds: hunts where its prey feeds (U3 medium/hunt/ambush, U29 large/graze/ambush, U24 large/browse/charge) | dens: open ground up the crossing, 72 m off the nearest way (the den rule)
+    Placed { lives: true, count: 2, home: (-102, 222), feed: (-30, 198), radius: 7, died: 0, cause: "" },
     // W00 large/graze/flees | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: soft open ground, 61 m from any root
     Placed { lives: false, count: 0, home: (-170, -302), feed: (-170, -302), radius: 6, died: 415, cause: "eaten out by W17 large/hunt/charge, W24 huge/hunt/ranged" },
     // W01 huge/graze/armour | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 63 m from the trees
