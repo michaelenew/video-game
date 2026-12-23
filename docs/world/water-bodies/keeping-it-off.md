@@ -3,12 +3,11 @@
 For the owner's choice.
 `cargo run --release -p hunt --bin waterfight -- --keep --seeds 10`, and `--calm`.
 
-**In short.** Not by swimming. Somebody who swims away and stays in deep water
-is killed in every fight, at every pace tried, down to one as slow as theirs.
-Its **pounce** is what crosses the gap. Somebody who hurts it first does live,
-but only because of a fault that has a hurt creature swing at nobody. Its pace
-decides how soon it arrives (9 s behind a swimmer at 0.75, 14 s at 0.55), and
-not how the fight ends.
+**In short.** Not as the game was: with its pounce mended, somebody who swam away
+and stayed in deep water was killed in nearly every fight, at 0.75. Now, with three
+knobs set for it over water, somebody who keeps swimming and dodging lives 98
+times in 100, and somebody who stands and trades dies in three classes of five.
+Set from a bot's table, for the owner to overrule; nobody has played it.
 
 **Three faults came out of this; the first and last are mended.**
 
@@ -23,7 +22,8 @@ not how the fight ends.
    harder" **unscaled**. From 1% of its health gone, every move that does damage
    scores over nothing at any range, so it stops and swings at the air. Every
    creature of that brain has the line, on land too; only the Brackenmaw was
-   measured. Not mended: it is the Creature lead's. Moves begun with her over
+   measured. The Creature lead
+   has mended it (4db2ba26, their own offer), and the first table is with that in. Moves begun with her over
    16 m off, of all begun, a fight, at 0.75: Champion 30.3 of  51.9, Shadow Reaver 27.6 of  51.5, Elementalist 35.9 of  82.5, Blood mage 15.5 of  28.8, Dual mage 24.6 of  38.9. With "Aggression when
    wounded" at 0: none in any fight.
 3. *The pounce landed at height nought.* On land more than about 2 m up it passed
@@ -44,8 +44,8 @@ only, each a knob of its own (F7, Brackenmaw, "water"):
 Its mark on the floor is set as the windup begins, so the longer windup is time
 to swim out from under it.
 
-Each cell: **fights lost of 20; health she lost**, with both faults mended (the
-Creature lead's mend stood in for by one line, on a scratch copy):
+Each cell: **fights lost of 20; health she lost**, with all three faults
+mended, the Creature lead's merged on a scratch copy:
 
 | Hand | Mover | 0.75 | 0.65 | **0.55 (set)** | 0.43 |
 | --- | --- | --- | --- | --- | --- |
@@ -75,7 +75,10 @@ as it is on land, ten in ten. A shorter reach for the pounce was tried and did
 nothing worth a knob. Of the Champion's twelve losses while backing away: his
 buttons in water keep him in reach.
 
-**Dry land is as it was** (ten seeds a class: 30 of 60 won, 31 before).
+**Dry land is as it was** by these changes (ten seeds a class: 30 of 60 won, 31
+before). The wounded bonus's mend does change it, a great deal: the scripted hunts
+(`fight --hand`, 40 a class) won 36, 19, 32, 33 and 29 before it and 14, 2, 11, 27
+and 23 after, and the same with the pounce's changes added.
 
 # How it was measured, and what the faults looked like
 
