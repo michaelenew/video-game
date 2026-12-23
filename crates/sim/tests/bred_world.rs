@@ -202,8 +202,10 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
         v
     };
 
-    // In the middle of the floor, more than four homes are in reach.
-    let (ax, az) = (Fx::from_int(0), Fx::from_int(99));
+    // In the middle of the floor, more than four homes are in reach. (A few
+    // steps east of where this stood: the den rule moved the huge ones off the
+    // east bank, 2026-12-23, and at x 0 exactly four were left in reach.)
+    let (ax, az) = (Fx::from_int(14), Fx::from_int(99));
     stand(&mut w, ax, az);
     let here = w.players[0].pos;
     let in_reach = homes

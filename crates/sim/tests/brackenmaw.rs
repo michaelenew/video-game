@@ -460,3 +460,63 @@ fn its_pounce_does_not_fly_past_its_mark_on_the_open_shore() {
     // And it does still leap.
     assert!(furthest > sim::Fx::from_int(1), "{furthest:?} at most");
 }
+
+/// **One flinch, then a blow of its own.** Struck over its flinch threshold
+/// every fourteen frames -- quicker than a flinch and a windup together -- it
+/// was flinched out of every windup for as long as the fighter went on
+/// (2026-12-23). It flinches once, and comes on through the rest until a blow
+/// of its own is out.
+#[test]
+fn a_fighter_who_never_stops_swinging_is_answered() {
+    let mut w = World::hunt_of([Class::Champion; MAX_PLAYERS], SpeciesId::BRACKENMAW);
+    let part = (0..w.monsters[0].unwrap().sp().parts.len())
+        .find(|&i| !w.monsters[0].unwrap().sp().is_weak_point(i))
+        .expect("a hard part");
+    let (mut flinches, mut out, mut since) = (0, 0, 0);
+    for n in 0..1800 {
+        let m = w.monsters[0].as_mut().unwrap();
+        let was = m.doing;
+        // The flinch alone is asked about: it neither dies nor strains.
+        (m.health, m.strain, m.poise) = (m.sp().health(), 0, 0);
+        let ahead = V3::from_turns(m.yaw).scale(Fx::from_int(3));
+        let at = m.pos.add(ahead);
+        if n % 14 == 0 {
+            m.take_hit(part, 200);
+            m.breaks = m.breaks.map(|_| 100_000);
+        }
+        let struck = m.doing;
+        if matches!(struck, Doing::Flinch { .. }) && !matches!(was, Doing::Flinch { .. }) {
+            flinches += 1;
+            since += 1;
+            assert!(since <= 1, "flinched {since} times with no blow of its own");
+        }
+        w.players[0].health = 1000;
+        w.players[0].pos = at;
+        w.advance([Input::default(); 2]);
+        let now = w.monsters[0].unwrap().doing;
+        if matches!(now, Doing::Active { .. }) && !matches!(struck, Doing::Active { .. }) {
+            out += 1;
+            since = 0;
+        }
+    }
+    println!("{flinches} flinches, {out} blows of its own in thirty seconds");
+    assert!(flinches > 3 && out > 6, "{flinches} flinches, {out} blows");
+}
+
+/// **A topple is earned from when it is up**: what lands on a soft place
+/// while it lies there counts nothing toward the next one.
+#[test]
+fn blows_while_it_is_down_do_not_put_it_down_again() {
+    let mut w = World::hunt_of([Class::Champion; MAX_PLAYERS], SpeciesId::BRACKENMAW);
+    let m = w.monsters[0].as_mut().unwrap();
+    let soft = (0..m.sp().parts.len())
+        .find(|&i| m.sp().is_weak_point(i))
+        .expect("a soft place");
+    m.poise = m.sp().poise_max();
+    m.take_hit(soft, 20);
+    assert!(matches!(m.doing, Doing::Toppled { .. }), "{:?}", m.doing);
+    for _ in 0..10 {
+        m.take_hit(soft, 100);
+    }
+    assert_eq!(m.poise, 0);
+}

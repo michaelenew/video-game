@@ -334,3 +334,14 @@ vary what the genome can say.
   Unclear yet how exactly this works, and we don't need to know yet." "Fire
   on water burns less, not 0." So: mild slows, no hard stops; a diving animal
   stays fightable; nothing built may rule out fighters diving later.
+
+## Standing direction, 2026-12-23: the hunt; a recruit, not a prisoner
+
+Read `docs/design/plans/world-engagement.md`, "2026-12-23: the fantasy is the
+hunt". In short: the objective is to hunt monsters; the player in the opening
+is a low-level recruit of a hunters' expedition, in immediate danger, guided
+by a chain of command -- not a prisoner. The wreck is the expedition's. The
+thing that struck it is still about, shifting the Underfall. The owner's
+measure is one hour they want to play, then one their brother will. "Up" is
+one draw, not the only one: open ground must be interesting of itself. Build
+nothing that needs the world to change for good, and no training system.

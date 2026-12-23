@@ -83,6 +83,8 @@ keep a home (dry or wet, level, walkable, roofless, clear of every trunk and of 
   And **the wreck keeps who slept there**: the table rows whose lattice home lay within 50 m of the hulk stay at it, and no other den is put within 50 m of it, because
   `crates/play/tests/morph.rs` (the cage and its parts) fails otherwise, for a reason I did not find: it passes with those creatures awake by the hulk and
   fails with them moved, and the walk's timing differs by about 190 frames.
+- **The den rule** (2026-12-23, [`../den-rule.md`](../den-rule.md)): in the Underfall no huge creature that fights at home dens within 30 m of a way
+  (`WAY_OFF`). It is the last step: one put there by the rules above is moved to the open ground up the crossing (`Ground::wilds`), and nobody else moves for it.
 - **Somebody lives by the way in.** The Wood's road runs down the middle of the clearing and `bred_wood.rs` walks it: the living table row of open or
   wooded ground whose feeding ground is nearest the road dens beside it, so the way in meets something before the far side does.
 

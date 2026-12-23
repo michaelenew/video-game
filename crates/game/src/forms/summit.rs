@@ -271,7 +271,7 @@ pub(super) fn ground_at(x: f32, z: f32) -> Ground {
 
 /// How fine a tile of the ground is cut, by how near it is to where a body
 /// sees it from.
-fn step_for(x: f32, z: f32) -> f32 {
+pub(super) fn step_for(x: f32, z: f32) -> f32 {
     let d = (x - SUMMIT[0])
         .hypot(z - SUMMIT[1])
         .min((x + 34.0).hypot(z - 75.0));
@@ -285,6 +285,27 @@ fn step_for(x: f32, z: f32) -> f32 {
 
 /// A side of a tile of the ground.
 const TILE: f32 = 64.0;
+
+/// **The colour the ground is drawn in at a point**: not the colour worked out
+/// there, but what its mesh shows between the corners of the cell the point is
+/// in, which far off are metres apart. What lies on the ground and is to fade
+/// into it asks this.
+pub(super) fn drawn_ground(p: &Palette, x: f32, z: f32) -> [f32; 3] {
+    let mid = |v: f32| (v / TILE).floor() * TILE + TILE * 0.5;
+    let step = step_for(mid(x), mid(z));
+    let lo = |v: f32| (v / step).floor() * step;
+    let (x0, z0) = (lo(x), lo(z));
+    let (u, v) = ((x - x0) / step, (z - z0) / step);
+    let at = |dx: f32, dz: f32| look::summit::ground(p, ground_at(x0 + dx * step, z0 + dz * step));
+    // The mesh's own two triangles: (0,0) (1,0) (1,1) and (0,0) (1,1) (0,1).
+    let (a, c) = (at(0.0, 0.0), at(1.0, 1.0));
+    let (b, s, t) = if u >= v {
+        (at(1.0, 0.0), u, v)
+    } else {
+        (at(0.0, 1.0), v, u)
+    };
+    std::array::from_fn(|i| a[i] * (1.0 - s) + b[i] * (s - t) + c[i] * t)
+}
 
 /// **The ground of the lid's top**, and its broken lip round the holes, into
 /// `kit`, `o` the mesh's own origin.
@@ -315,6 +336,7 @@ pub(super) fn ground(kit: &mut Kit, lip: &mut Kit, top: &Top, o: Vec3, p: &Palet
         }
         tz += TILE;
     }
+    super::climb::way(kit, o, p);
     // ---- The lip: rock going down from the very edge, cut back ------------
     // Into `lip`, which is drawn from below too: it closes the top of the
     // throat.

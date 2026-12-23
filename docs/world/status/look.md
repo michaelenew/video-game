@@ -1,6 +1,14 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **HOLDING from 18:20Z. No worker running. Next window, in order: the blood trail finished; the swimmer's faults (under 3); the splash's loudness; the pines' table for Engine; the small queue.**
+- **OFFER 14, 2026-12-23 20:50Z: the Shelf's first steps as natural stone.** Code head 44b079aa on the line 3f02e628. Gate PASS (3310 passed, 1196 s, TIMING OK). Pictures: docs/world/look18/shelf/. Left: the stair too evenly made; its pale tops run together from above; the root not seen from the ledge where the walker jumped; the green column near (-340, 525) could not be found, now or at 36bb4df5.
+- 20:40Z, asked by Underfall as the owner's order: the dying senior hunter on the wake ledge. Next free slot, ahead of the pines, unless the coordinator says no. The swimmer: running, look18/swim (`stones` worktree), due 22:20Z.
+- **RESUMED 19:11Z, the line 36bb4df5 (offers 11 to 13 merged). Two workers; hold at 23:20Z; stop without retrying on a usage limit.** The coordinator's order:
+  1. The Shelf's first steps drawn as natural stone: the stair's and the tower's blocks, the way as trodden earth, the swinging root, the dark green column near (-340, 525). Running: look18/shelf (`bodies` worktree), due 21:15Z.
+  2. Why look17/rim's g_edge pictures show the old tan rock and green mat: they were taken on look17/rim, cut before the top was merged. The pictures are old, not the game; being retaken by 1's worker to prove it.
+  3. The blood trail finished: no allocation in a frame, mud and rock, the crossing. Running: look17/trail (`summit` worktree), due 21:00Z.
+  4. The swimmer's back dodge, then the splash's loudness (causes in docs/world/look17/motion/README.md).
+  5. The pines' table for Engine.
+  Not ours yet: the page's missing sun (the owner has not ruled).
 - Was: **RESUMED 14:11Z, the line d8941fce (offer 10 merged). Two workers; hold at 18:20Z; stop without retrying on a usage limit.** The coordinator's order:
   1. The splash's second pass with its cost (several at once, and the two queries): a spent shot read at 22 m, spray with volume, read at 16 to 25 m. 16:47Z: corrected, judged and merged here (pale water, an open wake for the dodge, one shot one splash). **Offered as offer 12, 17:48Z**: gate PASS at 07fac78d, on the line 7a82869d. look17/splash (`stones` worktree).
   2. The top's second head: the mat's green drums, the Tumble, the peg, the lip crystals; the rim with Underfall's torn cut when that lead says it is ready. **Offered as offer 11, 16:35Z** (mat, Tumble, peg, crystals): gate PASS at dd0af79a, on the line 65018d3e. Not done: the stair's dark slabs. look17/top (`summit` worktree).
