@@ -99,8 +99,19 @@ fn bred_name(kind: usize) -> String {
             _ => "many-legged crawler",
         }
     };
+    // Seen as many: the picture draws every member, and one name for the lot
+    // ("a legless crawler") sent testers looking for a body among the dots.
+    let count = world::genome_of(kind).mind.swarm.count;
+    if count > 0 {
+        let size = m(world::member_half(kind).x) * 2.0;
+        return format!("a swarm, dozens moving as one, each about {size:.1} m");
+    }
     format!("a {body}, about {size} m")
 }
+
+/// A drop past an edge, metres, that is worth telling of: over what a fall
+/// costs nothing from.
+const EDGE_DROP: f32 = 8.0;
 
 /// Whose small bodies the world holds, if it holds any.
 fn w_critters_species(w: &sim::World) -> Option<sim::species::SpeciesId> {
@@ -900,6 +911,8 @@ impl Session {
         out.push_str(&self.morph_text());
         if !self.picture {
             out.push_str(&self.ground_text());
+        } else {
+            out.push_str(&self.edge_text());
         }
         out.push_str(&self.hall_text());
         out.push_str(&self.scene_text());
@@ -1150,6 +1163,57 @@ impl Session {
             return String::new();
         }
         format!("\nwall: {}", parts.join(" | "))
+    }
+
+    /// **An edge in view with a hurtful drop past it**, for a tester who plays
+    /// by the picture: the near ground ends, and how far down it goes on. The
+    /// game shows it by colour and depth from a long way off; in the small
+    /// flat picture it is a thin line, and three walkers of three went down
+    /// the hole in the roof (2026-12-23). Only drops that hurt, and only where
+    /// the edge itself is on the screen.
+    fn edge_text(&self) -> String {
+        let me = &self.w.players[0];
+        if !me.grounded {
+            return String::new();
+        }
+        let ground = self.w.terrain();
+        let mut told: Vec<String> = Vec::new();
+        for (turn, side) in [
+            (0, "ahead"),
+            (4096, "ahead to your right"),
+            (-4096, "ahead to your left"),
+        ] {
+            let dir = V3::from_turns(Fx::from_raw((self.aim as i32).wrapping_add(turn)));
+            let floor = |half_metres: i32| {
+                let p = me.pos.add(dir.scale(Fx::ratio(half_metres, 2)));
+                let y = ground.ground_under(V3::new(p.x, me.pos.y.add(Fx::ratio(1, 10)), p.z));
+                V3::new(p.x, y, p.z)
+            };
+            let mut last = me.pos;
+            for k in 1..=24 {
+                let at = floor(k);
+                let drop = m(last.y.sub(at.y));
+                if drop > EDGE_DROP {
+                    if self.sees(last.add(V3::new(Fx::ZERO, Fx::ratio(1, 10), Fx::ZERO))) {
+                        told.push(format!(
+                            "{:.0} m {side} the ground ends, {}",
+                            (k as f32 * 0.5).max(1.0),
+                            if drop > 40.0 {
+                                "a very long way down".to_string()
+                            } else {
+                                format!("about {drop:.0} m down")
+                            }
+                        ));
+                    }
+                    break;
+                }
+                last = at;
+            }
+        }
+        if told.is_empty() {
+            return String::new();
+        }
+        format!("\nedge: {}", told.join("; "))
     }
 
     /// The first change of the ground along `dir` within sixteen metres, as
@@ -1641,7 +1705,8 @@ impl Session {
         let (was, now) = (before.players[0], after.players[0]);
         // Whose blows landed, noted at the end (`note_strikers`).
         let mut struck = None;
-        if now.health < was.health {
+        // Another class is another full health, and no blow.
+        if now.health < was.health && now.class == was.class {
             // The bred creature whose blow landed on the fighter this frame: its
             // `struck` bit is new, and no creature of its kind had it before.
             let bred = self

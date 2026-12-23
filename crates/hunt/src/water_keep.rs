@@ -237,8 +237,8 @@ pub fn run(seeds: u32, at: (i32, i32), calm: bool) {
                         s.spawn(move || {
                             set("Afloat, moves at", pace * 65536 / 100);
                             for (flag, label, one) in [
-                                ("--rest", "Afloat, waits this long", 1.0),
-                                ("--tell", "Afloat, a pounce is wound", 1.0),
+                                ("--rest", "It or its fighter swimming, waits", 1.0),
+                                ("--tell", "It or its fighter swimming, a pounce", 1.0),
                             ] {
                                 if let Some(v) =
                                     super::arg(flag).and_then(|v| v.parse::<f32>().ok())

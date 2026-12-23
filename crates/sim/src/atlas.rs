@@ -170,6 +170,11 @@ pub struct Plan {
     /// a grown tree's wood, which the renderer draws as the tree it is
     /// (`Plan::trees`) from the skeleton the boxes were made from.
     pub hidden: Vec<std::ops::Range<usize>>,
+    /// **Extras the camera passes through whatever their size**: the grown
+    /// trees' wood, which the renderer cuts away round the line to the
+    /// fighter. Not the same as [`Plan::hidden`]: a sculpted cliff is not
+    /// drawn as boxes either, and nothing cuts a hole in it.
+    pub cut_away: Vec<std::ops::Range<usize>>,
     /// **The grown trees** (`crate::valley::trees`), for the renderer.
     pub trees: Vec<crate::valley::trees::Tree>,
     /// **The boxes that move** (`crate::drift`), in map coordinates.
@@ -232,9 +237,11 @@ pub struct Atlas {
     /// Everything on the map lies inside this (x, z).
     pub lo: (Fx, Fx),
     pub hi: (Fx, Fx),
-    /// **Not drawn as a box**, box for box: a grown tree's wood
-    /// ([`Plan::hidden`]).
+    /// **Not drawn as a box**, box for box: a grown tree's wood, a sculpted
+    /// cliff ([`Plan::hidden`]).
     pub hidden: Vec<bool>,
+    /// **The camera passes through it**, box for box ([`Plan::cut_away`]).
+    pub cut_away: Vec<bool>,
     /// The grown trees, drawn from their skeletons.
     pub trees: Vec<crate::valley::trees::Tree>,
     /// **The boxes that move** (`crate::drift`), in map coordinates: not in
@@ -428,11 +435,14 @@ impl Atlas {
             });
         }
         let mut hidden = vec![false; solids.len()];
+        let mut cut_away = hidden.clone();
         for (i, s) in plan.extras.iter().enumerate() {
             let unseen = plan.hidden.iter().any(|r| r.contains(&i));
+            let cut = plan.cut_away.iter().any(|r| r.contains(&i));
             for piece in cut_all(*s) {
                 solids.push(piece);
                 hidden.push(unseen);
+                cut_away.push(cut);
                 sources.push(Source {
                     place: EXTRA,
                     index: (i as u32).min(u16::MAX as u32 - 1) as u16,
@@ -576,6 +586,7 @@ impl Atlas {
             lo,
             hi,
             hidden,
+            cut_away,
             trees: plan.trees.clone(),
             drifts: plan.drifts.clone(),
             vents: plan.vents.clone(),

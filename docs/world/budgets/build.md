@@ -161,6 +161,6 @@ tests cost is the bot rehearsing its walk on copies of the world, and a fifth of
 each rehearsed frame was the creatures. One more than 60 m from the body is now
 left out of the rehearsal (`play::path::quiet`): all 48 play and eye programs
 together went from 604 to 414 processor-seconds, and a tester's `go` thinks for
-less time by the same. `sim breed` is as it was: its two long tests build a few
-thousand bodies with every move they have, no one part of that is most of it,
-and the one saving tried was worth 4%.
+less time by the same. `sim breed`: 58 to 25. Its two guards built every move
+of 5,000 bodies into its motion to ask whether the body fits its caps, which is
+known before; they ask `build::fits`, and build one in eight whole to check it.

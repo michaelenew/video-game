@@ -1,0 +1,78 @@
+REPORT
+
+(Scenario: underfall_shore, Novice. I ended at frame 36933 with hp 949/1000, having sent over a hundred commands, many of them several joined on one line.)
+
+1. What I did, in order
+   frame 0: Started on a green shore in a huge cave, bare hands. A brackenmaw was 23 m ahead, lakestilts stood about 135 m off.
+   frame 22: Looked all round. Saw a very high roof, far cliffs and thin coloured beams far ahead.
+   frame 182: Watched. The brackenmaw wound up a pounce with an amber patch on the floor.
+   frame 238: Dodged right. It missed and was marked "open".
+   frame 276: Tried punching it while looking straight down. Its hp stayed 6999.
+   frame 342: Got snapped for 78. "get away" said it could not (water all round).
+   frame 542-1427: Ran toward the far wall, dodging pounces. Took 78 at frames 744 and 1053. New creatures came into view on the way.
+   frame 1780: Saw crates with orange specks around them ahead in the water. At frame 1860 the listing put the caravan wreck somewhere else, 116 m to the left.
+   frame 3560: "go" to the wreck stopped as slow at the foot of a cliff. The brackenmaw was still beside me.
+   frame 3590: Looked up and saw beams on top of the cliff.
+   frame 5187: "climb" took me 38 m up to the wreck. A jerkin, a spear and a maul lay there.
+   frame 5334-5344: Took the jerkin and the spear.
+   frame 5526: Saw the valley from the edge, with a waterfall from a hole in the roof with stones spiralling round it, and a crag.
+   frame 5655-6118: Collected two salve pots and used one (frame 5775, back to 1000). Climbed down. On the way the listing showed the brackenmaw lying still, and blood and drag signs.
+   frame 6416: Poked at a four-legged thing clinging to a wall. It dropped on me for 51.
+   frame 6461-6694: Fought it with the spear, down to 179 of 494. The camera kept filling with wall. I never saw it die.
+   frame 6801: Hit a small creature (160 of 275) and left it.
+   frame 7443: Followed the signs to the brackenmaw, lying with its flank heaving.
+   frame 7566: Stabbed it in its sleep, 36 damage. It got up.
+   frame 7795: Ran off toward the crag.
+   frame 11926-12828: Went up the crag to 84 m.
+   frame 12922: Looked at the waterfall from the top and decided to go there.
+   frame 15245-19623: Climbed down and swam to the foot of the fall.
+   frame 25143-25560: "climb" took me up the stones to 197 m, out of the cave and under open sky.
+   frame 25664: Saw a wide flat upper land, two thin spires, a ledged tower and a mountain.
+   frame 27870-27934: Ran to bare plateau, then saw a mountain with a small frame like a gate on top.
+   frame 29941: Reached its foot. Stone slabs hung up its side.
+   frame 30031: Saw another set of beams about 520-555 m away. I did not go.
+   frame 30121-35719: Tried from several sides to get onto the lowest slab.
+   frame 31800: Saw the whole spiral mountain and the gate clearly.
+   frame 35849-36003: Tried jump, jump with attack and crouch against the slope. Fell 3.1 m with no hp lost.
+   frame 36933: Tried to use a salve (refused, not hurt enough), went back to the viewing spot, looked at the gate once more, and ran "score".
+
+2. The moments
+   Arrival: I expected a quiet place to look around. A red beast was already 23 m in front of me and I had nothing in my hands. Frame 0.
+   First sight: What caught me was the fall with stones winding up to a hole in the roof. I expected scenery. I could climb it all the way out. Frames 5526, 12922, 25143.
+   First fight: I expected a pounce to kill me. The amber patch gave me time and a side dodge worked. My punch did nothing I could see, and the snap that followed took 78. Frames 182, 238, 276, 342.
+   First death: did not die. Lowest hp was 766, at frame 1053.
+
+3. Where I was lost, bored or stuck
+   frame 342: "get away" refused because of water. I ran by holding keys myself.
+   frame 744-1860: A long run with the brackenmaw at my heels and the same dodge each time.
+   frame 3560: Stuck under the cliff. Looking up and using "climb" solved it.
+   frame 5600 and 7068: I took the blue shape in my own picture for a pot or an object, although the start text says it is me.
+   frame 6598-6934: Fighting by the wall, the picture was mostly or wholly grey wall, and I could not tell what was happening.
+   frame 25694-27934: The upper plateau was flat and empty for a long stretch. At frame 27894 I had run past whatever I was heading for and had to look round again.
+   frame 29941-35719: Stuck at the spiral mountain. "climb" said variously that I had seen no ground within 9 m, that there was water round it, or that the nearest higher ground was 10.9 m up. I tried walking round it, looking up from several sides, standing by a flat slab on the ground, holding forward with jump, and looking at the small hill beside it. I never found the first step.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36933: Standing on the upper plateau looking at the spiral mountain and its gate. It was something else: I had reached the time and command minimums, and I decided to stop.
+   What I still wanted to do next: get to the gate, go to the far beams (frame 30031), climb the ledged tower, and see what became of the brackenmaw. The gate was blocked by my not finding the first step. The others I simply chose not to do.
+
+4. I wish I could ...
+   see where a flight of floating steps begins (frames 29941-35719, trying to reach the gate)
+   keep the camera out of walls in a fight (frames 6598-6934, trying to see the wall creature)
+   tell at a glance what a coloured beam marks before walking there (frames 22 and 30031, wondering if they were loot)
+   tell which nearby things are dangerous, since grazing lakestilts 400-600 m away counted as "foes" (frames 5655, 12922)
+   know whether the thing I was fighting had died or left (frame 6934, looking for the wall creature)
+   know what the brackenmaw's lying down meant before I poked it (frame 7483)
+
+5. It would be cool if ...
+   something waited on the upper plateau between the fall and the mountain, because after the climb it felt very empty (frames 25664-27894)
+   the gate on the mountain showed some light or sound from far off (frame 31800)
+   following the blood trail led to more than the sleeping beast, such as a den with things in it (frame 7443)
+   the descriptions of crates and posts said what they are (frames 1780, 7068)
+
+6. Would I go on? Why, or why not?
+   Yes. The climb out of the cave into open sky (frames 25143-25560) was the best part, and it made me think that places I can see can be reached. The gate on the mountain (frame 31800) is what I would go back for. I would be less keen if the upper land stays as bare as the stretch I crossed, or if the mountain's first step stays that hard to find.
+
+7. Answers at pauses
+   The game asked no questions.
+
+Note: "score" at frame 36933 said the replay DOES NOT REPRODUCE under this build. Its figures (for example 18 blows taken) do not match what I saw, so I have not used them.

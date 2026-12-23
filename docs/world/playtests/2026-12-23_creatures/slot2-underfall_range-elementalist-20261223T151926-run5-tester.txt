@@ -1,0 +1,91 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started underfall_range as elementalist. I was swimming in a huge cavern with the brackenmaw (6999 hp) about 23 m ahead.
+   frame 22: looked round and checked my buttons (air ball, fire pillar, bolt, cataclysm).
+   frame 171: watched. The brackenmaw closed to 7 m and a lakestilt appeared far off.
+   frame 201: it began a pounce behind me, with an amber circle on the water. I dodged sideways and took no damage.
+   frame 297: I thought the red figure in the middle of the screen was me. It was the brackenmaw.
+   frame 674: swam for shore with the bot's "go". A stomp had taken 84 hp on the way.
+   frame 1043: hit it with cataclysm for 141. It hit me back for 63 (frame 1113).
+   frame 1287: ran onto dry ground.
+   frame 1841: it followed and pounced for 90.
+   frame 3020: led it toward other animals. A 5 m crawler rushed in next to it, and I found that I was the blue cylinder (frames 3066-3322).
+   frame 3701: kept running and dodging. I saw a waterfall, a pillar and floating stones ahead (frame 3607).
+   frame 5408: pounced again (hp 225).
+   frame 7441: reached the floating stone "course".
+   frame 11114: climbed it with the bot's "climb" to 134 m up. The brackenmaw had limped off to its den (frame 8823).
+   frame 11158: looked down from there over the whole cavern.
+   frame 12807: climbed on out of the cave into daylight, with sky, a plain, a tall rock tower, a mountain and a grove of green stumps.
+   frame 14787: walked past the tower by mistake. I found it behind me (frame 14831) and came back.
+   frame 18792: climbed the tower's ledges to 212 m and looked over the plain (frame 18892).
+   frame 21036: found two thin spires and a shimmering white patch on the ground.
+   frame 21196: looked at the patch and a moving pale band beside the drop.
+   frame 21401: walked off the edge and was falling.
+   frame 21521: "fell -- you wake at -21,24, whole". I was on a high green shelf with full hp.
+   frame 22645: watched the lakestilt herd graze and the brackenmaw lying still, breathing.
+   frame 22665: saw a wagon below the shelf.
+   frame 23099: went to find the wagon and ended up in a narrow crevice. I never reached it.
+   frame 23872: walked down to the herd. A scorpion-like crawler rushed me.
+   frame 24026: cast cataclysm at it. It was gone from my list by frame 24100, and I never saw a kill message.
+   frame 24418: fired an air ball at the herd and "the herd bolts away from you".
+   frame 24702: followed blood marks.
+   frame 25118: found the brackenmaw lying still in its den.
+   frame 25192: struck it while it lay there (208 damage). It got up.
+   frame 26522: let the scripted "auto" hunter fight for me. The fire pillars chipped it to 5754 while it pounced me.
+   frame 28217: still fighting (it was at 4843, I was at 387).
+   frame 29425: down to 64 hp. A 2 m four-legged creature had joined in and hit me.
+   frame 30188: tried to run and got nowhere among wooden posts.
+   frame 30333: died to a pounce from behind.
+   frame 30537: woke on the shelf again with full hp.
+   frame 30661: tried jump and crouch.
+   frame 32303: walked toward the back of the shelf until the bot gave up.
+   frame 34642: tried to walk to the distant "crag" (the stair-wrapped peak). Stuck on the shelf.
+   frame 35608: tried running and jumping off the shelf, then stood watching. I did not get off it.
+   frame 36118: took a last long look at the cavern from the shelf and stopped.
+
+2. The moments
+   Arrival:
+     Expected: nothing in particular, probably to be standing somewhere.
+     Happened: I was afloat in turquoise water under a rock roof, facing a creature and a far green terrace (frame 0).
+   First sight:
+     Expected: with 6999 hp, something enormous.
+     Happened: a small red figure with a box head, which I took for myself for a while (frames 0-297). From above it was a long-tailed beast (frame 336).
+   First fight:
+     Expected: the amber circle meant I should move.
+     Happened: moving worked the first time (frames 201-267). After that it kept catching me from off screen (frames 1841, 3020, 5408). My cataclysm did 141 of 6999 (frame 1043), so I ran and climbed instead.
+   First death:
+     Expected: the next pounce would kill me at 64 hp.
+     Happened: it did, "you died", with a wake-up on the shelf 2.5 s later (frames 30333, 30537). The brackenmaw then limped back to its den (frame 30833).
+
+3. Where I was lost, bored or stuck
+   frames 0-3000: I did not know which figure was me.
+   frame 7461: "climb lid hole" was refused because it is in the roof. I chose the waterfall instead and that worked.
+   frames 14787-14831: I overshot the tower and saw only flat grey and a mountain.
+   frames 17429-19492: around the tower, climb said there was water round it while I saw dry plain, and "go" made no headway against the rock.
+   frames 21701-23099: after the fall I could not reach the wagon.
+   frames 32303-35608: stuck on the shelf, mostly looking at green floor and grey wall. This was the dull stretch. I tried "go" to two targets, "climb", and running and jumping.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36118: standing on the shelf looking out over the cavern. Something else: I had passed the 10-minute minimum and decided to stop.
+   I still wanted to reach the stair-wrapped peak, the wagon and the 6 m two-legged creature (seen at frame 28692). The shelf drop and the bot's "cannot get there" were in the way, but stopping was my decision.
+
+4. I wish I could ...
+   - tell at once which figure was me (watching the first creature, frames 0-297).
+   - know where a pounce was coming from when it was behind me (running to the waterfall, frames 1841 and 5408).
+   - see which stones are jumpable (climbing the tower, frames 16673-18892).
+   - find a way down from the shelf without falling (heading for the crag, frames 32303-34642).
+   - get some hp back without dying or falling (running with 225 hp, frames 5408-21401).
+   - see clearly that something died (after the cataclysm on the crawler, frames 24026-24100).
+
+5. It would be cool if ...
+   - there were something to find at the top of the tower.
+   - the other animals would properly fight the brackenmaw when I led it into them (I tried at frames 3020-3322).
+   - a fall from the surface had a moment of its own. At frame 21521 I simply woke up healed, which was better than staying up with 225 hp.
+
+6. Would I go on? Why, or why not?
+   Yes. Climbing out of the cave into sky (frames 11114-12807) was the best part, and I made for the tower because I could see it from there. I still have not been to the mountain, the stair peak or the far lakestilts. I would not go back to slugging the brackenmaw: after about 4000 frames of fighting it still had 4843 hp (frames 25192-29425).
+
+7. Answers at pauses
+   The game asked no questions.
+

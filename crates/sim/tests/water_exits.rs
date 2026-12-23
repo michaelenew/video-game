@@ -138,11 +138,18 @@ fn press_into_rim(class: Class, at: (f32, f32, f32), frames: u32) -> World {
 
 /// **A hold with no room on top and open sky lets go** (water10 README, item
 /// 3): a walker pressing into the wall is let down, for every mover, where it
-/// used to hang for ever.
+/// used to hang for ever. A cavern's lid is open sky to somebody on a rim: the
+/// last spot has nothing over it for 125 m, and was held on to for the lid's
+/// sake. (Under a vault she can touch the hold is kept: `ledge.rs`,
+/// `an_edge_with_no_room_over_it_is_hung_from_and_not_climbed`.)
 #[test]
 fn a_hold_with_no_way_up_and_open_sky_is_let_go() {
     for class in MOVERS {
-        for at in [(-30.70, 34.1, 37.75), (88.9, 7.1, 70.5)] {
+        for at in [
+            (-30.70, 34.1, 37.75),
+            (88.9, 7.1, 70.5),
+            (-96.40, 7.1, 66.75),
+        ] {
             let w = press_into_rim(class, at, 1500);
             let p = &w.players[0];
             assert!(
@@ -160,20 +167,6 @@ fn a_hold_with_no_way_up_and_open_sky_is_let_go() {
                 p.ledge.clock
             );
         }
-    }
-}
-
-/// And a shelf under a roof is still hung from and gone along: nothing lets go.
-#[test]
-fn a_hold_under_a_roof_is_kept() {
-    for class in MOVERS {
-        let w = press_into_rim(class, (-96.40, 7.1, 66.75), 400);
-        let p = &w.players[0];
-        assert!(
-            p.ledge.is_some(),
-            "{class:?}: let go of a roofed shelf at {:?}",
-            (f(p.pos.x), f(p.pos.y), f(p.pos.z))
-        );
     }
 }
 

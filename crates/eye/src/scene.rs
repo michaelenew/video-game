@@ -392,7 +392,64 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
             *k *= jit;
         }
         cv.cur = crate::words::of_solid(&s);
+        // The Underfall's lid: turf on top and dark down its broken sides, as
+        // the game draws it. All one grey, its hole could not be told from
+        // the roof round it.
+        let o = ground.origin();
+        let top = f(s.max.y) + f(o.y);
+        if sim::underfall::is(ground.arena.id)
+            && s.material == Material::Rock
+            && (top - sim::underfall::layout::SHELF_TOP as f32).abs() < 0.6
+            && ground.hangs(&s)
+        {
+            solid(cv, &s, LID_SIDE);
+            lid_top(cv, &s, [f(o.x), f(o.z)], style.of(Material::Grass));
+            continue;
+        }
         solid(cv, &s, albedo);
+    }
+}
+
+/// The lid's broken side, and the bare pale rock along its edge.
+const LID_SIDE: [f32; 3] = [0.10, 0.14, 0.19];
+const LID_RIM: [f32; 3] = [0.76, 0.71, 0.62];
+
+/// The top of a box of the lid: turf, and near the eye a pale rim along
+/// whatever is open to the pit.
+fn lid_top(cv: &mut Canvas, s: &Solid, o: [f32; 2], turf: [f32; 3]) {
+    const NEAR: f32 = 48.0;
+    const CELL: f32 = 2.0;
+    let y = f(s.max.y);
+    let (x0, x1, z0, z1) = (f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z));
+    let (ex, ez) = (cv.eye[0], cv.eye[2]);
+    let mut quad = |xa: f32, xb: f32, za: f32, zb: f32, y: f32, rgb: [f32; 3]| {
+        let (a, b) = ([xa, y, za], [xb, y, za]);
+        let (c, d) = ([xb, y, zb], [xa, y, zb]);
+        for t in [[a, b, c], [a, c, d]] {
+            cv.tri_open(t[0], t[1], t[2], [0.0, 1.0, 0.0], rgb);
+        }
+    };
+    quad(x0, x1, z0, z1, y + 0.02, turf);
+    // The rim, a cell at a time: bare where the pit is within a stride or two.
+    let open = |x: f32, z: f32| {
+        sim::underfall::rent::open_to_sky((x + o[0]).round() as i32, (z + o[1]).round() as i32)
+    };
+    let cells = |lo: f32, hi: f32, at: f32| {
+        let (a, b) = (lo.max(at - NEAR), hi.min(at + NEAR));
+        ((a / CELL).floor() as i32)..((b / CELL).ceil() as i32)
+    };
+    for i in cells(x0, x1, ex) {
+        for k in cells(z0, z1, ez) {
+            let (xa, za) = (i as f32 * CELL, k as f32 * CELL);
+            let (cx, cz) = (xa + CELL * 0.5, za + CELL * 0.5);
+            let rim = [(3.0, 0.0), (-3.0, 0.0), (0.0, 3.0), (0.0, -3.0)]
+                .iter()
+                .any(|(dx, dz)| open(cx + dx, cz + dz));
+            if rim {
+                let (xb, zb) = ((xa + CELL).min(x1), (za + CELL).min(z1));
+                quad(xa.max(x0), xb, za.max(z0), zb, y + 0.05, LID_RIM);
+            }
+        }
     }
 }
 
@@ -632,38 +689,75 @@ fn bodies(
     shimmer: &mut Vec<[V; 4]>,
 ) {
     // Fighters.
-    let (radius, height) = (f(sim::tuning::body_radius()), f(sim::tuning::body_height()));
+    let height = f(sim::tuning::body_height());
+    let posed = view::interpolate(world, world, 1.0);
     for (i, p) in world.players.iter().enumerate() {
-        if !world.is_present(i) || (i == seat && hidden > 0.2) {
+        // Her own body is left out only when the camera is in it. The game
+        // dims it a little under the crosshair and she still sees it; at a
+        // fifth hidden it was dropped, which is every level look, and tester
+        // after tester did not know which figure they were.
+        if !world.is_present(i) || (i == seat && hidden > 0.6) {
             continue;
         }
         let base = v3(p.pos);
+        cv.cur = if i == seat {
+            crate::words::SELF
+        } else {
+            crate::words::BODY
+        };
         let mut c = SEATS[i % SEATS.len()];
         if p.health <= 0 {
             c = [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4];
         }
-        prism(cv, base, height, radius, radius, 0.0, 8, c);
+        // **The body in the pose the game puts it in**, a box a bone
+        // (`view::play`, the same answer the game skins its models with): a
+        // swing, a dodge, a swim and a fall look like themselves, and a person
+        // looks like one. A column until 2026-12-23, which one walker after
+        // another could not tell for themselves.
+        let input = view::play::PoseInput::of(&posed.players[i], p.class, &posed);
+        let bones = view::skeleton::skeleton_for(p.class);
+        let skin = view::skeleton::solve(&bones, &view::play::pose_for(input));
+        let facing = [f(p.facing.x), f(p.facing.z)];
+        let turn = view::body_turn(facing);
+        for j in view::skeleton::JOINTS {
+            let (at, rot) = skin.box_of(&bones, j);
+            let half = bones.bone(j).half;
+            let axis = |k: usize| {
+                let mut e = [0.0; 3];
+                e[k] = half[k];
+                turn.rotate(rot.rotate(e))
+            };
+            // The head and the hands bare, the legs darker than the coat.
+            let name = j.name().to_lowercase();
+            let tone = if name.contains("head") || name.contains("hand") {
+                [c[0] * 0.3 + 0.62, c[1] * 0.3 + 0.5, c[2] * 0.3 + 0.4]
+            } else if ["leg", "foot", "thigh", "shin", "toe", "calf"]
+                .iter()
+                .any(|w| name.contains(w))
+            {
+                [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6]
+            } else {
+                c
+            };
+            obox(
+                cv,
+                view::into_world(at, base, facing),
+                axis(0),
+                axis(1),
+                axis(2),
+                tone,
+            );
+        }
         if i != seat {
             mark(cv, base, height, c);
         }
-        // A nose on the chest toward the facing, so a back reads as a back.
-        let fa = v3(p.facing);
-        let fa = unit([fa[0], 0.0, fa[2]]);
-        let mid = [base[0], base[1] + height * 0.7, base[2]];
-        let side = [-fa[2], 0.0, fa[0]];
-        obox(
-            cv,
-            add(mid, scale(fa, radius * 0.9)),
-            scale(fa, radius * 0.45),
-            [0.0, height * 0.12, 0.0],
-            scale(side, radius * 0.35),
-            [c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.5],
-        );
         if overlay && i != seat {
             let head = [base[0], base[1] + height + 0.35, base[2]];
             labels.push(label(cv, format!("P{} {}", i + 1, p.class.name()), head));
         }
     }
+
+    cv.cur = crate::words::BODY;
 
     // Creatures: every part's box, at the rig's pose.
     for (slot, m) in world.monsters.iter().enumerate() {
@@ -842,7 +936,7 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
         name: "",
     };
     let mut boxes = [blank; sim::beast::MAX_PARTS];
-    let mut members = [V3::ZERO; 64];
+    let mut members = [V3::ZERO; 256];
     for l in world.bred.live.iter().filter(|l| l.here()) {
         let mut col = species_colour(&format!("bred {}", l.kind), style);
         if !l.alive() {
