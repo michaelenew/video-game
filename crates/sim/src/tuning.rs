@@ -5049,12 +5049,28 @@ pub fn breed_burrow_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedBurrowFrom))
 }
 
-/// How deep water is where a place says only that there is water.
-pub fn breed_water_depth() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::BreedWaterDepth))
+/// How far under the surface a lurking swimmer's back is, how far out of it
+/// when it is up, and how far off the bed it keeps.
+pub fn breed_dive_cover() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDiveCover))
 }
 
-/// The share of the depth a swimmer holds below the surface.
+/// The share of its health under which a swimmer is hurt.
+pub fn breed_dive_hurt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDiveHurt))
+}
+
+/// A diver comes up once in this many frames.
+pub fn breed_up_every() -> i32 {
+    oven::scalar(Scalar::BreedUpEvery)
+}
+
+/// And stays up for this many.
+pub fn breed_up_for() -> i32 {
+    oven::scalar(Scalar::BreedUpFor)
+}
+
+/// The share of the depth a swimmer dives below the surface.
 pub fn breed_swim_hold() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwimHold))
 }
@@ -6289,6 +6305,16 @@ pub fn water_swim_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterSwimFrom))
 }
 
+/// May a swimmer attack, cast and dodge?
+pub fn water_fight() -> bool {
+    oven::scalar(Scalar::WaterFight) != 0
+}
+
+/// A swimmer's dodge, as a share of the dodge's length.
+pub fn water_dodge() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterDodge))
+}
+
 /// Swimming, how fast, as a share of the walk.
 pub fn water_swim_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterSwimSpeed))
@@ -6317,4 +6343,24 @@ pub fn water_roam_deep() -> Fx {
 /// Swimming, how far past the body's width a bank is looked for.
 pub fn water_climb_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterClimbReach))
+}
+
+/// A shot under water, how fast it travels, as a share of its speed in air.
+pub fn water_shot_pace() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterShotPace))
+}
+
+/// The least of its damage a shot fades to under water.
+pub fn water_shot_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterShotLeast))
+}
+
+/// Metres of water along its path after which a shot's damage is at its least.
+pub fn water_shot_fade() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterShotFade))
+}
+
+/// What share of its damage fire burns at over water deeper than the knee.
+pub fn water_fire_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterFireShare))
 }

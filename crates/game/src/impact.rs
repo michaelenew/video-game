@@ -261,6 +261,8 @@ fn draw(
     }
 
     // Her blades: a part that has caught somebody it had not a frame ago.
+    // What they fly through, asked only when one has.
+    let mut ground = None;
     for slot in 0..MAX_EFFECTS {
         let now = sim.cur.effects[slot];
         let before = std::mem::replace(&mut bursts.seen[slot], now);
@@ -275,7 +277,9 @@ fn draw(
             if !new {
                 continue;
             }
-            let Some(piece) = crate::effect_piece(&e, part).or_else(|| crate::effect_piece(&e, 0))
+            let ground = ground.get_or_insert_with(|| sim.cur.terrain());
+            let Some(piece) = crate::effect_piece(&e, part, ground)
+                .or_else(|| crate::effect_piece(&e, 0, ground))
             else {
                 continue;
             };

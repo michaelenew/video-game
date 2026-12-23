@@ -193,16 +193,64 @@ fn playing(a: &Actor) -> Option<(MoveSpec, i32, strike::Motion)> {
     .then_some((spec, frame, m))
 }
 
-/// How many frames a hurled slab is in the air: never past the move.
-fn flight_of(spec: &MoveSpec) -> i32 {
-    tuning::stone_hurl_flight().min(spec.active + spec.recovery)
+/// How many frames a hurled slab is in the air: never past the move. Longer
+/// for what of its way is under water, where it is slower.
+fn flight_of(a: &Actor, spec: &MoveSpec, m: &strike::Motion, place: &dyn Place) -> i32 {
+    let base = tuning::stone_hurl_flight();
+    let Hurl { chest, down, .. } = hurl(a, spec, m, place);
+    let len = down.sub(chest).len();
+    let cost = place.shot_cost(chest, down);
+    let flight = if cost > len && len > Fx::ZERO {
+        Fx::from_int(base).mul(cost.div(len)).to_int()
+    } else {
+        base
+    };
+    flight.min(spec.active + spec.recovery)
+}
+
+/// The hurl's lane: where the slab leaves the chest, which way, how far, and
+/// where its middle comes down.
+struct Hurl {
+    chest: V3,
+    dir: V3,
+    length: Fx,
+    down: V3,
+}
+
+/// Water on the way spends its reach, so it lands shorter.
+fn hurl(a: &Actor, spec: &MoveSpec, m: &strike::Motion, place: &dyn Place) -> Hurl {
+    let p = proportions(&a.genome);
+    let size = slab_radius(mark_radius(p.len));
+    let chest = at_front(
+        a,
+        m,
+        p.front.add(slab_radius(mark_radius(p.len))),
+        a.posture.root,
+    );
+    let (dir, length, _) = lane(a, spec, m, chest, place);
+    let high = V3::new(chest.x, a.at.y.add(Fx::ONE), chest.z);
+    let far = place.shot_run(high, dir, spec.reach).min(length);
+    let land = chest.add(dir.scale(far));
+    let down = V3::new(land.x, place.floor(land.x, land.z).add(size), land.z);
+    Hurl {
+        chest,
+        dir,
+        length: far,
+        down,
+    }
 }
 
 /// How long the attack's blow is out from the strike: the move's own active
 /// frames, but a slab's flight for the hurl.
-fn live_frames(attack: Attack, spec: &MoveSpec) -> i32 {
+fn live_frames(
+    a: &Actor,
+    attack: Attack,
+    spec: &MoveSpec,
+    m: &strike::Motion,
+    place: &dyn Place,
+) -> i32 {
     match attack {
-        Attack::Hurl => flight_of(spec),
+        Attack::Hurl => flight_of(a, spec, m, place),
         _ => spec.active,
     }
 }
@@ -215,12 +263,12 @@ pub fn attack_of(a: &Actor) -> Option<Attack> {
 
 /// **Whether a blow is out this frame**: the strike's frames, and the hurled
 /// slab's flight, which outlasts them.
-pub fn blowing(a: &Actor) -> bool {
+pub fn blowing(a: &Actor, place: &dyn Place) -> bool {
     let Some((spec, frame, m)) = playing(a) else {
         return false;
     };
     let attack = pick(&a.genome, m.aim_at, spec.reach);
-    frame >= spec.startup && frame < spec.startup + live_frames(attack, &spec)
+    frame >= spec.startup && frame < spec.startup + live_frames(a, attack, &spec, &m, place)
 }
 
 /// The crack's line, or the hurl's lane, from where the body ends toward
@@ -258,7 +306,7 @@ fn at_front(a: &Actor, m: &strike::Motion, x: Fx, y: Fx) -> V3 {
 pub fn cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
     let (spec, frame, m) = playing(a)?;
     let attack = pick(&a.genome, m.aim_at, spec.reach);
-    if frame >= spec.startup + live_frames(attack, &spec) {
+    if frame >= spec.startup + live_frames(a, attack, &spec, &m, place) {
         return None;
     }
     let p = proportions(&a.genome);
@@ -296,11 +344,15 @@ pub fn cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
             });
         }
         Attack::Hurl => {
-            let chest = at_front(a, &m, p.front.add(slab_radius(r)), a.posture.root);
-            let (dir, length, land) = lane(a, &spec, &m, chest, place);
+            let Hurl {
+                chest,
+                dir,
+                length,
+                down,
+            } = hurl(a, &spec, &m, place);
             let size = slab_radius(r);
-            let floor = place.floor(land.x, land.z);
-            let land = V3::new(land.x, floor, land.z);
+            let floor = place.floor(down.x, down.z);
+            let land = V3::new(down.x, floor, down.z);
             cue.field = Some((land, size));
             cue.line = Some(Line {
                 from: chest,
@@ -309,7 +361,7 @@ pub fn cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
                 half: size,
             });
             let t = if live {
-                Fx::ratio(frame - spec.startup, flight_of(&spec).max(1))
+                Fx::ratio(frame - spec.startup, flight_of(a, &spec, &m, place).max(1))
             } else {
                 Fx::ZERO
             };
@@ -343,7 +395,7 @@ pub fn hit(a: &Actor, place: &dyn Place) -> Option<Hit> {
     if attack == Attack::Stamp {
         return None;
     }
-    if frame < spec.startup || frame >= spec.startup + live_frames(attack, &spec) {
+    if frame < spec.startup || frame >= spec.startup + live_frames(a, attack, &spec, &m, place) {
         return Some(out);
     }
     let p = proportions(&a.genome);
@@ -372,11 +424,13 @@ pub fn hit(a: &Actor, place: &dyn Place) -> Option<Hit> {
         Attack::Hurl => {
             // The slab through the frame's share of its flight, strung
             // close enough that nothing passes between two frames.
-            let chest = at_front(a, &m, p.front.add(slab_radius(r)), a.posture.root);
-            let (_, _, land) = lane(a, &spec, &m, chest, place);
+            let Hurl { chest, down, .. } = hurl(a, &spec, &m, place);
             let size = slab_radius(r);
-            let down = V3::new(land.x, place.floor(land.x, land.z).add(size), land.z);
-            let flight = flight_of(&spec).max(1);
+            out.thrown = Some(strike::Thrown {
+                from: chest,
+                fire: false,
+            });
+            let flight = flight_of(a, &spec, &m, place).max(1);
             let (f0, f1) = (frame - spec.startup, frame - spec.startup + 1);
             let at = |f: i32| chest.add(down.sub(chest).scale(Fx::ratio(f, flight)));
             let (a0, a1) = (at(f0), at(f1));

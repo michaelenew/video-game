@@ -489,6 +489,8 @@ fn swims_home(
     let mut home = way_back(g, banned, seeds);
     let (mut anchor, mut since, mut struck) = (here(w), 0, 0);
     let mut target = None;
+    // The nearest home it has been on this way, and when.
+    let (mut best, mut better) = (u32::MAX, 0);
     for f in 0..limit {
         let (px, _, pz) = here(w);
         let (cx, cz) = ((px + 50).div_euclid(100), (pz + 50).div_euclid(100));
@@ -498,11 +500,20 @@ fn swims_home(
         if home[cell] == Some(0) && !swimming(w) {
             return Ok(f);
         }
-        // Held: she has not moved a third of a metre in 90 frames.
+        // Held: she has not moved a third of a metre in 90 frames, or is no
+        // nearer home in 240 (a quick wader overshoots, and goes to and fro
+        // between two cells beside a stone without ever standing still).
+        if let Some(n) = home[cell]
+            && n < best
+        {
+            (best, better) = (n, f);
+        }
         let moved = flat(here(w), (anchor.0, anchor.2));
-        if moved > 33 {
+        let circling = f - better > 240;
+        if moved > 33 && !circling {
             (anchor, since) = (here(w), f);
-        } else if f - since > 90 {
+        } else if f - since > 90 || circling {
+            (best, better) = (u32::MAX, f);
             if let Some((a, b)) = target {
                 banned.insert((a, b));
                 struck += 1;

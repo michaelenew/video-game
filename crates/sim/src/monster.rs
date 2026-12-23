@@ -3401,6 +3401,8 @@ impl Monster {
     /// the body is, so a rock it has turned to face is in the lane.
     fn spare_the_lane(&mut self, arena: &Terrain) {
         if !self.sp().fight.collides {
+            self.brain.stop = None;
+            self.soak_the_lane(arena);
             return;
         }
         let kind = match self.doing {
@@ -3429,6 +3431,35 @@ impl Monster {
         // by its radius, and below nothing when it starts in the rock.
         self.brain.stop = (room.raw() < reach.raw())
             .then(|| crate::lore::to_cm(room.sub(start).sub(m.hit_radius)));
+        self.soak_the_lane(arena);
+    }
+
+    /// **A spray over water is slower and falls short** (`crate::water`): the
+    /// frames it is out cover less of its lane, held in [`Brain::stop`] as a
+    /// rock in the way is, so the hit volume and the telegraph read the one
+    /// distance. Where there is no water nothing is written.
+    fn soak_the_lane(&mut self, arena: &Terrain) {
+        let Doing::Active { kind, left } = self.doing else {
+            return;
+        };
+        let m = self.sp().attack(kind);
+        if m.travel.raw() <= 0
+            || crate::water::of_creature(self.species, kind) != crate::water::Soak::Shot
+        {
+            return;
+        }
+        let air = m
+            .travel
+            .mul(Fx::from_int(
+                m.active.saturating_sub(left).saturating_sub(1) as i32,
+            ))
+            .mul(DT);
+        let from = V3::new(self.pos.x, self.pos.y.add(thrown_over(&m)), self.pos.z);
+        let run = crate::water::run(arena, from, V3::from_turns(self.yaw), air);
+        if run.wet.raw() > 0 {
+            let cm = crate::lore::to_cm(run.dist);
+            self.brain.stop = Some(self.brain.stop.map_or(cm, |s| s.min(cm)));
+        }
     }
 
     /// **Walk into the arena's solids**, for a species that `collides`: pushed

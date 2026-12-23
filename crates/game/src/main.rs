@@ -879,6 +879,9 @@ impl Default for Sim {
         // run's own start, and not from a room's link -- a room's peers must
         // agree on the flag, and a developer's build does not share its
         // world with a player's.
+        // The menu walks from a versus stage into the valley on a frame: its
+        // map is asked for now, where the run is loading anyway (`sim::lazy`).
+        sim::lazy::load_valley();
         let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
@@ -5677,9 +5680,11 @@ fn place_effects(
     let alpha = sim.clock.alpha();
     let eye = camera.single().map(|c| c.translation()).unwrap_or(Vec3::Y);
     let same_frame = sim.prev.map_origin() == sim.cur.map_origin();
+    // What a thrown thing flies through: water slows it (`sim::water`).
+    let ground = sim.cur.terrain();
     for (tag, mut tf, mut vis, mut mesh, mut mat) in meshes.iter_mut() {
         let effect = sim.cur.effects[tag.slot];
-        let piece = effect.and_then(|e| effect_piece(&e, tag.part));
+        let piece = effect.and_then(|e| effect_piece(&e, tag.part, &ground));
         let Some(mut piece) = piece else {
             *vis = Visibility::Hidden;
             continue;
@@ -5690,7 +5695,7 @@ fn place_effects(
             .filter(|t| {
                 same_frame && effect.is_some_and(|e| t.kind == e.kind && t.age + 1 == e.age)
             })
-            .and_then(|t| effect_piece(&t, tag.part));
+            .and_then(|t| effect_piece(&t, tag.part, &ground));
         let moved = then.map(|t| piece.at - t.at);
         piece = between(then, piece, alpha);
         if let Some(leaves) = piece.trail {
@@ -6178,7 +6183,11 @@ fn floating_in(skin: Skin, at: Vec3, radius: f32) -> Piece {
     }
 }
 
-fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
+fn effect_piece(
+    effect: &sim::effects::Effect,
+    part: usize,
+    ground: &sim::arena::Terrain,
+) -> Option<Piece> {
     use sim::effects::{EffectKind, GRASP_ARMS, LOTUS_BLADES};
 
     let at = fx3(effect.pos);
@@ -6789,8 +6798,13 @@ fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
         EffectKind::ShadowFan if part < sim::moves::reaver::blades(effect.slot) => {
             let r = effect.field_radius().to_f32_for_render();
             Some(
-                shuriken(fx3(effect.fan_blade_at(part)), r * 2.0, effect.age, part)
-                    .leaving(Leaves::streak(part as u8, r * 0.8, SHADOW_TINT, 4.0)),
+                shuriken(
+                    fx3(effect.fan_blade_at(part, ground)),
+                    r * 2.0,
+                    effect.age,
+                    part,
+                )
+                .leaving(Leaves::streak(part as u8, r * 0.8, SHADOW_TINT, 4.0)),
             )
         }
         // Shards of shadow driven up out of the floor where the ring runs,
@@ -6828,7 +6842,7 @@ fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
             Some(Piece {
                 shape: Shape::Column,
                 skin: Skin::Gilt,
-                at: fx3(effect.head()),
+                at: fx3(effect.head(ground)),
                 scale: Vec3::new(r * 2.0, 0.12, r * 2.0),
                 turn: Quat::from_rotation_arc(Vec3::X, flat),
                 trail: Some(Leaves::streak(0, r, LIGHT_TINT, 5.0).flat(side * r)),
@@ -6869,7 +6883,7 @@ fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
         // The javelin: one spear of light, its head at the javelin's and its
         // tail streaming back a spear's length, and the streak it leaves.
         EffectKind::Javelin if part == 0 => {
-            let head = fx3(effect.head());
+            let head = fx3(effect.head(ground));
             let back = fx3(effect.dir).normalize_or_zero() * (3.0 * 0.7);
             Some(
                 rod(Skin::Gilt, head - back, head, 0.12)
@@ -6880,7 +6894,7 @@ fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
         EffectKind::Claw => claw_marks(effect, part),
         EffectKind::GuillotineLotus if part < LOTUS_BLADES => Some(
             shuriken(
-                fx3(effect.lotus_at(part, effect.pos)),
+                fx3(effect.lotus_at(part, effect.pos, ground)),
                 effect.field_radius().to_f32_for_render() * 2.0,
                 effect.age,
                 part,
@@ -8001,6 +8015,10 @@ fn place_shields(
 // Systems
 // ---------------------------------------------------------------------------
 
+/// Never inserted: a system that asks for it, even as an `Option`, is run on
+/// the main thread.
+struct MainThread;
+
 /// Read real input, run whole fixed ticks, keep the previous snapshot.
 // A Bevy system's parameter list *is* its dependency declaration: every entry
 // is something the scheduler has to know this system touches. Splitting one to
@@ -8023,7 +8041,10 @@ fn tick_sim(
     mut trophies: ResMut<trophies::Trophies>,
     mut scape: ResMut<sound::Soundscape>,
     mut keeping: ResMut<bag::Keeping>,
-    settings: Res<settings::Settings>,
+    // **The world is stepped on the main thread**, the one that built it: the
+    // sim keeps what it has worked out by thread (`sim::lazy`), and a frame
+    // run on a fresh one of the pool's pays for it again, and allocates.
+    (settings, _main): (Res<settings::Settings>, Option<NonSend<MainThread>>),
     mut coach: ResMut<tutorial::Coach>,
     opening: Res<opening::Hold>,
 ) {
@@ -9615,6 +9636,11 @@ fn fx3(v: sim::V3) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
+    /// Ground with no water on it, for a thrown thing to be asked about.
+    fn dry() -> sim::arena::Terrain {
+        sim::World::new().terrain()
+    }
+
     use super::*;
     use palette::UiFocus;
     use sim::effects::{Effect, EffectKind, GRASP_ARMS, LOTUS_BLADES};
@@ -9704,15 +9730,15 @@ mod tests {
         // The disc it came out of, as `World::advance` sets it on the spawn.
         effect.reach = sim::moves::get(sim::Class::BloodMage, sim::state::SLOT_MECHANIC).radius;
         assert!(
-            effect_piece(&effect, 0).is_none(),
+            effect_piece(&effect, 0, &dry()).is_none(),
             "a bare spike is drawn with a skirt"
         );
         // Erupted from a pool, it has the skirt: the disc it hit across,
         // once it has spread out to it (2026-10-19).
         effect.banked = 1;
         effect.age = sim::tuning::erupt_spread();
-        let field = effect_piece(&effect, 0).expect("the field is drawn");
-        let spike = effect_piece(&effect, 1).expect("the spike is drawn");
+        let field = effect_piece(&effect, 0, &dry()).expect("the field is drawn");
+        let spike = effect_piece(&effect, 1, &dry()).expect("the spike is drawn");
         assert_eq!(field.shape, Shape::Column);
         assert_eq!(spike.shape, Shape::Spike);
         assert!(
@@ -9734,14 +9760,14 @@ mod tests {
         effect.reach = sim::moves::get(sim::Class::BloodMage, sim::state::SLOT_MECHANIC).radius;
         effect.banked = 1;
         let volume = effect.spike_volume();
-        let spike = effect_piece(&effect, 1).expect("the spike is drawn");
+        let spike = effect_piece(&effect, 1, &dry()).expect("the spike is drawn");
         assert!(
             (spike.scale.y - volume.top.to_f32_for_render()).abs() < 0.001,
             "drawn {} tall, drains up to {}",
             spike.scale.y,
             volume.top.to_f32_for_render()
         );
-        let field = effect_piece(&effect, 0).expect("the field is drawn");
+        let field = effect_piece(&effect, 0, &dry()).expect("the field is drawn");
         assert!(
             (field.scale.x * 0.5 - volume.radius.to_f32_for_render()).abs() < 0.001,
             "the drawn field is not the width of the drained one"
@@ -9757,13 +9783,13 @@ mod tests {
         let mut furthest = 0.0f32;
         for _ in 0..effect.life {
             effect.age += 1;
-            let drawn = effect_piece(&effect, 0).expect("the blade is drawn");
+            let drawn = effect_piece(&effect, 0, &dry()).expect("the blade is drawn");
             assert_eq!(drawn.at, fx3(effect.blade_at()));
             furthest = furthest.max(drawn.at.x);
         }
         assert!(furthest > 1.0, "the blade never went anywhere");
         assert!(
-            effect_piece(&effect, 1).is_none(),
+            effect_piece(&effect, 1, &dry()).is_none(),
             "a blade is one object, not two"
         );
     }
@@ -9776,7 +9802,7 @@ mod tests {
         let mut effect = cast(EffectKind::Grasp, sim::state::SLOT_SPECIAL);
         effect.age = effect.life / 2;
         let drawn: Vec<Piece> = (0..GRASP_ARMS)
-            .map(|arm| effect_piece(&effect, arm).expect("every arm is drawn"))
+            .map(|arm| effect_piece(&effect, arm, &dry()).expect("every arm is drawn"))
             .collect();
         for (arm, piece) in drawn.iter().enumerate() {
             assert_eq!(piece.at, fx3(effect.arm_at(arm)));
@@ -9809,9 +9835,9 @@ mod tests {
         let centre = fx3(effect.pos);
         let radius = effect.pool_radius().to_f32_for_render();
         let pieces: Vec<Piece> = (0..STAIN_PARTS)
-            .map(|k| effect_piece(&effect, k).expect("every piece of a stain is drawn"))
+            .map(|k| effect_piece(&effect, k, &dry()).expect("every piece of a stain is drawn"))
             .collect();
-        assert!(effect_piece(&effect, STAIN_PARTS).is_none());
+        assert!(effect_piece(&effect, STAIN_PARTS, &dry()).is_none());
         let Skin::Essence(step) = pieces[0].skin else {
             panic!("a pool is not drawn as essence");
         };
@@ -9842,7 +9868,7 @@ mod tests {
         );
         let mut less = effect;
         less.banked = 20;
-        let smaller = effect_piece(&less, 0).expect("drawn");
+        let smaller = effect_piece(&less, 0, &dry()).expect("drawn");
         assert!(smaller.scale.x < pieces[0].scale.x);
         let Skin::Essence(faint) = smaller.skin else {
             panic!("a pool is not drawn as essence");
@@ -9878,10 +9904,10 @@ mod tests {
         );
         effect.age = sim::tuning::lotus_erupt();
         let drawn: Vec<Piece> = (0..LOTUS_BLADES)
-            .map(|blade| effect_piece(&effect, blade).expect("every blade is drawn"))
+            .map(|blade| effect_piece(&effect, blade, &dry()).expect("every blade is drawn"))
             .collect();
         for (blade, piece) in drawn.iter().enumerate() {
-            assert_eq!(piece.at, fx3(effect.lotus_at(blade, effect.pos)));
+            assert_eq!(piece.at, fx3(effect.lotus_at(blade, effect.pos, &dry())));
         }
         // Open, so no two of them are in the same place -- which is also what
         // says the count the renderer walks is the count the flower has.
@@ -10002,7 +10028,7 @@ mod tests {
             };
             let effect = cast_as(kind, sim::Class::ShadowReaver, sim::state::SLOT_SPECIAL);
             assert!(
-                effect_piece(&effect, EFFECT_PARTS).is_none(),
+                effect_piece(&effect, EFFECT_PARTS, &dry()).is_none(),
                 "{} draws a piece at part {EFFECT_PARTS}, which is past the end \
                  of the pool the renderer spawns -- it would never be seen",
                 kind.name()
