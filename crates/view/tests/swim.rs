@@ -483,6 +483,7 @@ fn a_swimmers_swing_is_drawn_on_its_volume() {
         ] {
             for pitch in [0i16, -3000] {
                 for (name, w) in [("land", ashore(class)), ("swim", afloat(class))] {
+                    let base = w.frame;
                     for f in swung(w, bits, pitch) {
                         let p = &f.players[0];
                         let sim::state::Action::Active { kind, left } = p.action else {
@@ -497,8 +498,9 @@ fn a_swimmers_swing_is_drawn_on_its_volume() {
                         let (_, dry_hand, dry_tip) = miss(&f, false);
                         checked += 1;
                         println!(
-                            "MISS {class:?} {} {name} pitch {pitch} left {left}: hand {hand:.2} (stood {dry_hand:.2}) tip {tip:?} (stood {dry_tip:?})",
+                            "MISS {class:?} {} {name} pitch {pitch} left {left} on {}: hand {hand:.2} (stood {dry_hand:.2}) tip {tip:?} (stood {dry_tip:?})",
                             sim::moves::get(class, kind).name,
+                            f.frame - base,
                         );
                         assert!(hand <= dry_hand + 0.1, "{class:?} {kind} {name}");
                         if let (Some(a), Some(b)) = (tip, dry_tip) {

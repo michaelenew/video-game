@@ -1080,7 +1080,12 @@ const KNOCKED: [[f32; 5]; 2] = [
 /// stance to take a blow on, so the whole of it rocks back about the hips,
 /// rolls to a side and sinks, arms flung wide: what reads from behind, where a
 /// bend of the torso alone does not show. `amount` is one at the blow.
-fn knocked(mut out: Pose, input: PoseInput, [lean, roll, head, arms, sink]: [f32; 5], amount: f32) -> Pose {
+fn knocked(
+    mut out: Pose,
+    input: PoseInput,
+    [lean, roll, head, arms, sink]: [f32; 5],
+    amount: f32,
+) -> Pose {
     let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
     out.channels[1] -= sink * amount / scale;
     let mut add = |j: Joint, c: usize, v: f32| {
