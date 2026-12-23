@@ -15,7 +15,7 @@ import re, sys
 MIN_FRAMES = 36000
 STATE = re.compile(r"\bt=(\d+) [^@]*?\bhp(\d+)/(\d+)")
 FRAME = re.compile(r"\bt=(\d+)")
-WORLD = re.compile(r"^\s*start\s+underfall(?:_walk|_lake|_range|_deep|_stones)?\b")
+WORLD = re.compile(r"^\s*start\s+(?:underfall\w*|shelf)\b")
 OVER = re.compile(r"^\s*woke: (dead|won|over)\b", re.M)
 HEAD = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ([A-Z][A-Z ]*)$")
 
