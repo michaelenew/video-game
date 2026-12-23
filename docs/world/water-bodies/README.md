@@ -288,12 +288,13 @@ the herds wade there; `ranges.rs` allows that up to `water_roam_deep`. A body
 of water-and-land stepping off a stone at the edge drops to the ground (0.18 m).
 
 **For the rig's lead.** `play/tests/intents.rs`
-(`hurt_kicks_out_with_what_it_cost`) no longer passes from 25 m west of the
-Brackenmaw: the walker now comes within 3 m before a blow lands, and a `go`
-that has arrived takes no frames, so none ever does. It starts 20 m short along
-z instead. It passed at few of the eighteen starts tried: the test leans on the
-timing of one walk. Walking back and forth there, `go` also ends "no nearer for
-10s" in the shallows.
+(`hurt_kicks_out_with_what_it_cost`): with the water up to its banks the
+walker comes within 3 m of the Brackenmaw before a blow lands, and a `go` that
+has arrived takes no frames, so none ever did. The test now waits by it until
+the windup and then goes on; its start is the old one. Of eighteen starts
+round it 8 pass, where 2 did without the wait: the others end in `slow`,
+`cannot` or `unseen`, which is `go` finding its way to a creature through the
+shallows, and is still weak.
 
 **The valley's far view** still draws 666 m2 wet that is dry, to 1.62 m, most
 of it near 160,-32 and 96,-32. That is the drawing's (`game/src/land.rs`,
