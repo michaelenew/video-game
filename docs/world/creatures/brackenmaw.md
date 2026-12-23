@@ -31,8 +31,9 @@ been measured yet; these are the targets the first report is held to):
   below.
 - Wins about two in three for the scripted fighter, a won fight of two to
   four minutes, the fed part of it a minute to a minute and a half.
-  Set again on 2026-12-23 (feel-log): 34 of 40 for the Champion, 17 to 38 across
-  the movers, 23 for a bare-handed Novice.
+  Set again on 2026-12-23 (feel-log), for the shore, where it is met: of 40 there
+  29 to 38 across the movers and 17 for a bare-handed Novice; in its own arena
+  18 to 40, and 32.
 - **Unanswerable hits: zero.** Every move below has a tell of at least sixteen
   frames, so each can be answered on sight, and the shortest (the Shoulder Check)
   is also answered by where you stand.

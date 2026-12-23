@@ -2838,7 +2838,19 @@ impl Monster {
         // reads as a buck, so it threw braced riders off the barrel. Within
         // its braking distance of the wall it brakes instead: speed squared
         // over twice the braking rate.
+        //
+        // **And short of its mark**, a move that carries it to one
+        // (`FightDecl::pulls_up`): the same braking, so it lands as far off
+        // on an open shore as it does with a wall behind her.
+        let mark = match (self.doing, self.sp().fight.pulls_up) {
+            (Doing::Active { kind, .. }, Some(f)) => f(self, kind),
+            _ => None,
+        };
         let room = self.room_ahead(bounds);
+        let room = match mark {
+            Some(short) => room.min(self.room_to_aim(short)),
+            None => room,
+        };
         let stopping = self
             .speed
             .mul(self.speed)
