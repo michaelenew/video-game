@@ -611,6 +611,28 @@ fn nothing_strands_a_swimmer() {
         "deep cells {deep}, stranded {}, the longest swim to a bank {far} m",
         stranded.len()
     );
+    // **A gap narrower than the grid's metre is a wall to it and not to her**:
+    // the pocket between three of the climb's boulders at (-11, 553). So a
+    // cell it gives up on is asked of the body itself, which must get out to
+    // a cell with a way by holding one direction, and by one in five of them
+    // at the least: a person tries a few.
+    let given_up = stranded.clone();
+    stranded.retain(|&(x, z)| {
+        let out = (0..32)
+            .filter(|k| {
+                put(&mut w, x * 100, -100, z * 100, true);
+                let aim = (k * 2048) as u16;
+                (0..420).any(|_| {
+                    w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
+                    let at = here(&w);
+                    g.at(at.0.div_euclid(100), at.2.div_euclid(100))
+                        .is_some_and(|c| swim[c].is_some() || home[c] == Some(0))
+                })
+            })
+            .count();
+        println!("({x}, {z}): out by {out} of 32 bearings");
+        out < 7
+    });
     assert!(
         stranded.is_empty(),
         "{} deep cells have no way out; first {:?}",
@@ -626,6 +648,11 @@ fn nothing_strands_a_swimmer() {
             continue;
         }
         let (x, z) = cell_of(&g, k);
+        // The pilot steers by the grid, which has no way from these: the
+        // body found it above, to a cell it does steer from.
+        if given_up.contains(&(x, z)) {
+            continue;
+        }
         let under = g.cover[k];
         if !(under || (x.rem_euclid(16) == 0 && z.rem_euclid(16) == 0)) {
             continue;

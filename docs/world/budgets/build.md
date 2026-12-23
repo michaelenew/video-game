@@ -10,6 +10,11 @@ bodies off cliffs had one walking its loop out of sight. **A test that steps a
 world a million times should ask what else is in it.** Processor-seconds:
 `hunt brackenmaw` 46 to under 20, those three 190 to 96, same answers.
 
+The gate alone on the machine: 545 s before, 413 after. Then
+`every_stage_of_every_line_grows`, 99 processor-seconds: a line's two ends at
+full detail, the stages between on a coarser grid, which is the harder
+question, and a test a line. About 25.
+
 ## 2026-12-23: two builds of a library, mixed
 
 A warm-up ended "can't find crate for `bevy`" with the file there. `serde_core`

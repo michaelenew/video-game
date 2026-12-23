@@ -184,6 +184,7 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
     };
     let gcell = ((gx / cell).round() as i32, (gz / cell).round() as i32);
     let gh = g.height(gcell.0, gcell.1, m(me.y) + 60.0);
+    let afloat = g.water(gcell.0, gcell.1, m(goal.y)) >= deep();
     let mut height = vec![f32::NAN; (n.0 * n.1) as usize];
     let mut queue = std::collections::VecDeque::new();
     height[g.index(0, 0)] = m(me.y);
@@ -210,7 +211,16 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
             } else {
                 0.0
             };
-            let score = flat + wet;
+            // And, for what stands out in deep water, at a height that counts
+            // as having come to it, which the walk asks as well: it made for
+            // a boulder's top too high to arrive on, once the fall's near
+            // shore was deep (2026-12-23). A crag is come to up its side.
+            let high = if afloat && (h - m(goal.y)).abs() > crate::bot::LANDMARK_LEVEL {
+                500.0
+            } else {
+                0.0
+            };
+            let score = flat + wet + high;
             if best.is_none_or(|(s, ..)| score < s) {
                 best = Some((score, i, j, h));
             }
