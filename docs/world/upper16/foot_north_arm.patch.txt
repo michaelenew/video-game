@@ -1,0 +1,72 @@
+diff --git a/crates/sim/src/underfall/course.rs b/crates/sim/src/underfall/course.rs
+index 731ad5e2..e2e647c0 100644
+--- a/crates/sim/src/underfall/course.rs
++++ b/crates/sim/src/underfall/course.rs
+@@ -184,6 +184,35 @@ pub const EASY_R: i32 = 430;
+ /// from.
+ pub const WEST_PAD: (i32, i32) = (-40, 53915);
+ pub const EAST_PAD: (i32, i32) = (730, 54320);
++/// **The arm's upper stones, over the deep water north of the lookout**: the
++/// arm's stone (its place on the arm), `x`, `z`, top, radius. The rule above
++/// would wind them south over the apron, where a slip from 13 to 18 m comes
++/// down on dry ground; here it comes down in the lake.
++pub const UPPER: [(usize, i32, i32, i32, i32); 6] = [
++    (4, 1580, 56960, 1215, 360),
++    (5, 860, 57420, 1390, 340),
++    (6, 60, 57080, 1590, 370),
++    (7, -740, 57300, 1800, 320),
++    (8, -780, 56460, 1990, 340),
++    (9, 80, 56050, 2195, 300),
++];
++/// The arm's hops with no bypass beside them: the upper ones, over the lake.
++const UPPER_PAIRS: std::ops::Range<usize> = 3..9;
++/// **The shore's plates moved out from under the upper stones and the line's
++/// first**: the plate's place round the ring, `x`, `z`.
++pub const SHORE_OUT: [(usize, i32, i32); 9] = [
++    (3, -2350, 55970),
++    (4, -2000, 56650),
++    (5, -1500, 57200),
++    (6, -1050, 57800),
++    (7, -250, 58050),
++    (8, 550, 58150),
++    (9, 1350, 58050),
++    (10, 2050, 57650),
++    (11, 2620, 57050),
++];
++/// The one plate more the wider ring takes, on its east side.
++pub const SHORE_MORE: (i32, i32) = (2760, 56280);
+ /// How many tall spires stand about the foot: behind it, north and east of
+ /// the lookout (round 10: one; there were three, and west of the lookout).
+ pub const LOOSE: usize = 1;
+@@ -1162,13 +1191,17 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
+                 stands[i] = cand;
+             }
+         }
++        for &(j, x, z, top, r) in &UPPER {
++            let s = &mut stands[route[j]];
++            (s.at, s.top, s.form) = ((x, z), top, Form::Disc { r });
++        }
+         // **The braid**: a bypass beside some of the arm's hops, a stone a
+         // hop from both its ends, of a height between theirs, off to one
+         // side of the line: a body may take it or not, so the way up is
+         // many ways.
+         let on_arm: Vec<usize> = route.clone();
+         for (j, pair) in on_arm.windows(2).enumerate() {
+-            if pick(seed, 700 + j as u32, 100) >= BRAID_PCT {
++            if pick(seed, 700 + j as u32, 100) >= BRAID_PCT || UPPER_PAIRS.contains(&j) {
+                 continue;
+             }
+             let (a, b) = (stands[pair[0]], stands[pair[1]]);
+@@ -1863,6 +1896,12 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
+             break;
+         }
+     }
++    for &(k, x, z) in &SHORE_OUT {
++        stands[ring[k]].at = (x, z);
++    }
++    let (r, top) = shore_size(0xF777);
++    stands.push(plate(SHORE_MORE, top, r));
++    ring.insert(12, stands.len() - 1);
+     (
+         ring,
+         vec![Route {
