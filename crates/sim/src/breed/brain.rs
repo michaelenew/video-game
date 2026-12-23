@@ -262,6 +262,15 @@ impl Brain {
         }
     }
 
+    /// **It cannot miss this one**, whatever its senses are: a glance at a
+    /// fighter who is right by an animal in the middle of something
+    /// (`crate::shelf::open::run`), if it has not just had one.
+    pub fn minds(&mut self, now: i32, s: &Subject) {
+        if now - self.last_glance >= self.gap() {
+            self.glance_of(now, s.at, s.velocity, Look::of(s));
+        }
+    }
+
     /// Where its home is, if it has one: set it, or it is where the guard
     /// first stood.
     pub fn home_at(&mut self, p: V3) {
@@ -1154,6 +1163,24 @@ impl Brain {
         self.anchor = Some(origin);
         self.home = home;
         self.thrown = [0; build::MAX_MOVES];
+    }
+
+    /// **Its chases are measured from here** and it goes back here, whatever
+    /// point its glances are kept against ([`Brain::resume`]): an animal of a
+    /// scene has no fixed home (`crate::shelf::open::run`).
+    pub fn anchor_at(&mut self, at: V3) {
+        self.anchor = Some(at);
+    }
+
+    /// **Something has it**: it has been struck and has not calmed, or it is
+    /// in a chase.
+    pub fn engaged(&self) -> bool {
+        self.struck || self.roused || self.pursuit.chasing()
+    }
+
+    /// Whether it has given a chase up and is not to take another yet.
+    pub fn cooling(&self) -> bool {
+        self.pursuit.cooling()
     }
 }
 

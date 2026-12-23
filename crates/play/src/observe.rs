@@ -614,6 +614,9 @@ impl Session {
                     self.bred_move(kind, &l)
                 } else {
                     let words = match l.act {
+                        // `share` is half the raw bits of its share of its top
+                        // speed: over half of it is no walk.
+                        1 if l.share > 1 << 14 => "running",
                         1 => "walking",
                         2 => "under the ground",
                         _ => "standing",

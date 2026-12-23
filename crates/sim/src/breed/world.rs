@@ -54,6 +54,7 @@ use super::{Genome, fx};
 use crate::beast::MAX_PARTS;
 use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::V3;
+use crate::shelf::open::run;
 use crate::tuning;
 
 /// How many creatures are in the world at once.
@@ -580,6 +581,13 @@ pub fn health_of(kind: usize) -> i32 {
     with_kind(kind, |k| k.health)
 }
 
+/// How fast it goes flat out, metres a second, on dry ground.
+pub fn top_speed(kind: usize) -> Fx {
+    with_kind(kind, |k| {
+        super::locomotion::at(&k.actor.genome, &k.actor.posture, Fx::ONE).speed
+    })
+}
+
 /// Its genome.
 pub fn genome_of(kind: usize) -> &'static Genome {
     &TABLE[kind].genome
@@ -637,7 +645,9 @@ pub fn soft_places(kind: usize) -> (usize, Fx) {
 /// the point, at the lid's top, in the world. A kind has one record, so it is
 /// at whichever of its two homes a fighter is near: the basin's, or this.
 fn lid_flat(kind: usize, origin: V3) -> Option<V3> {
-    crate::shelf::open::fauna::home(kind).map(|(x, z)| {
+    use crate::shelf::open::fauna;
+    let home = fauna::home(kind).or(run::part(kind).map(|_| run::SPOT.1));
+    home.map(|(x, z)| {
         V3::new(
             Fx::from_int(x).sub(origin.x),
             Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(origin.y),
@@ -650,7 +660,32 @@ fn lid_flat(kind: usize, origin: V3) -> Option<V3> {
 /// needs nothing more.
 fn up(l: &Live) -> bool {
     l.y > Fx::from_int(crate::underfall::layout::SHELF_TOP - 1).raw()
-        && crate::shelf::open::fauna::home(l.kind as usize).is_some()
+        && lid_flat(l.kind as usize, V3::ZERO).is_some()
+}
+
+/// **How a kind lives on the lid** this frame: where it sleeps (a fixed
+/// home, or its point on the score of the run), how many times the Oven's
+/// distances it wakes and rests at, and how many times nearer than it is it
+/// counts for a place among the four. From the tables, the frame and which
+/// are slain, so a rollback agrees.
+fn lid_home(kind: usize, now: i32, slain: u64, origin: V3) -> Option<(V3, Fx, Fx)> {
+    use crate::shelf::open::fauna;
+    if let Some(p) = run::part(kind) {
+        let at = run_flat(p, now, slain, origin);
+        return Some((at, Fx::from_int(run::SEEN), Fx::from_int(run::FIRST)));
+    }
+    let h = fauna::row(kind)?;
+    Some((lid_flat(kind, origin)?, Fx::from_int(h.seen), Fx::ONE))
+}
+
+/// Where the score of the run has an animal, in the world, on the lid.
+fn run_flat(part: &run::Part, now: i32, slain: u64, origin: V3) -> V3 {
+    let (x, z) = run::at(part, now, run::hunted(slain));
+    V3::new(
+        x.sub(origin.x),
+        Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(origin.y),
+        z.sub(origin.z),
+    )
 }
 
 /// The lid's floor for a creature that is up there.
@@ -661,10 +696,48 @@ fn lid_of<'a>(l: &Live, place: &'a dyn Place) -> Option<Lid<'a>> {
     })
 }
 
-/// How far over the Oven's two distances a fighter wakes one of the lid's
-/// from, and leaves it at.
-fn seen() -> Fx {
-    Fx::from_int(crate::shelf::open::fauna::SEEN)
+/// **An animal of the run on its score** (`crate::shelf::open::run`): toward
+/// where it is meant to be a moment from now, at the speed that brings it
+/// there by then, at most its own top.
+fn scored(
+    brain: &Brain,
+    me: &Actor,
+    now: i32,
+    part: &run::Part,
+    slain: u64,
+    map_origin: V3,
+) -> Choice {
+    let to = run_flat(part, now + run::LEAD, slain, map_origin);
+    let far = crate::math::wide_flat_dist(to, me.at);
+    if far <= Fx::from_int(run::THERE) {
+        return Choice::Stand;
+    }
+    // What it would take to be there in time, and no more than a little over
+    // the score's own pace: one that is slow to turn round lopes after its
+    // point rather than bolting for a few steps. Left far behind (it has been
+    // in a fight), it comes back at a trot.
+    let a_second = |d: Fx| {
+        d.mul(Fx::from_int(crate::TICK_HZ as i32))
+            .div(Fx::from_int(run::LEAD))
+    };
+    let top = me.gait_for(Fx::ONE).speed;
+    let own = a_second(crate::math::wide_flat_dist(
+        to,
+        run_flat(part, now, slain, map_origin),
+    ));
+    let most = own
+        .mul(run::HASTE)
+        .add(Fx::ONE)
+        .max(if far > Fx::from_int(run::ASTRAY) {
+            top.mul(run::TROT)
+        } else {
+            Fx::ZERO
+        });
+    let speed = a_second(far).min(most);
+    // A pace goes as the root of the share it is asked for at
+    // (`locomotion::at`), so the share is its square.
+    let pace = speed.div(top).min(Fx::ONE);
+    brain.amble(me, to, pace.mul(pace))
 }
 
 /// **The walk of an animal of the lid** with no fighter near: toward a point
@@ -782,6 +855,8 @@ fn turn_to(t: Fx) -> i16 {
 fn origin_of(l: &Live, map_origin: V3) -> V3 {
     let kind = l.kind as usize;
     match lid_flat(kind, map_origin) {
+        // (One of the run's: the middle of the scene. Where it is meant to be
+        // moves, and a glance is kept against a point that does not.)
         Some(at) if up(l) => at,
         _ => home_flat(kind, map_origin),
     }
@@ -940,7 +1015,7 @@ impl Pool {
         if !self.on {
             return out;
         }
-        self.tend(fighters, place, map_origin, kinds);
+        self.tend(now, fighters, place, map_origin, kinds);
         if !self.live.iter().any(Live::alive) {
             return out;
         }
@@ -956,12 +1031,14 @@ impl Pool {
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
         }
+        let slain = self.slain;
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
             if !l.alive() {
                 continue;
             }
             let kind = l.kind as usize;
+            let part = run::part(kind).filter(|_| up(l));
             let origin = origin_of(l, map_origin);
             let lid = lid_of(l, place);
             let place: &dyn Place = match &lid {
@@ -986,11 +1063,38 @@ impl Pool {
             }
             out.blows[slot] = with_kind(kind, |k| {
                 load(k, l, now, origin);
+                if let Some(p) = part {
+                    k.brain.anchor_at(run_flat(p, now, slain, map_origin));
+                }
                 k.brain.notice(now, &k.actor, &subjects[..n], &around);
-                let choice = if stunned {
+                let by_it = fighters
+                    .iter()
+                    .filter(|f| gap(f.at, k.actor.at) <= run::by_it())
+                    .min_by_key(|f| gap(f.at, k.actor.at).raw());
+                if let (Some(_), Some(f)) = (part.filter(|p| p.minds), by_it) {
+                    k.brain.minds(now, f);
+                }
+                // **One of the run's keeps its score** while nothing has it
+                // and no fighter is by it. With one by it, it thinks, and
+                // what it makes of him is what it does; if that is nothing
+                // (he has not been noticed), or it has given him up, it goes on.
+                let alone =
+                    part.is_some() && !k.brain.engaged() && !k.brain.cooling() && by_it.is_none();
+                let own = if stunned || alone {
                     Choice::Stand
                 } else {
                     k.brain.think_in(&k.actor, now, &around)
+                };
+                let choice = match (part, own) {
+                    (Some(p), _)
+                        if !stunned
+                            && !k.brain.engaged()
+                            && (k.brain.cooling()
+                                || matches!(own, Choice::Hold | Choice::Stand)) =>
+                    {
+                        scored(&k.brain, &k.actor, now, p, slain, map_origin)
+                    }
+                    _ => own,
                 };
                 // One of the lid's with nobody about walks its ring.
                 let choice = match choice {
@@ -1057,6 +1161,7 @@ impl Pool {
     /// frame has at most `LIVE` of them. Ties go to the lower row.
     fn tend(
         &mut self,
+        now: i32,
         fighters: &[Subject],
         place: &dyn Place,
         map_origin: V3,
@@ -1069,7 +1174,10 @@ impl Pool {
         let mut n_gone = 0;
         for (i, l) in self.live.iter().enumerate().filter(|(_, l)| l.here()) {
             let at = l.pos();
-            let far = if up(l) { far.mul(seen()) } else { far };
+            let far = match lid_home(l.kind as usize, now, self.slain, map_origin) {
+                Some((_, seen, _)) if up(l) => far.mul(seen),
+                _ => far,
+            };
             if !fighters.iter().any(|f| gap(f.at, at) <= far) {
                 gone[n_gone] = i;
                 n_gone += 1;
@@ -1081,31 +1189,34 @@ impl Pool {
         // Which sleepers a fighter is within reach of, and the nearest fighter
         // to each: once a frame (a swap changes who is awake, not where a
         // home is). A home that is further than `near` along either axis is
-        // out before it costs a square root.
-        let mut reach: [Option<(Fx, V3, bool)>; ALL] = [None; ALL];
+        // out before it costs a square root. The distance kept is what it
+        // counts for (`lid_home`), with the home on the lid if it wakes there.
+        let mut reach: [Option<(Fx, V3, Option<V3>)>; ALL] = [None; ALL];
         for (kind, r) in reach.iter_mut().enumerate() {
             if !kinds.contains(&kind) || (self.slain | RELICTS) >> kind & 1 != 0 {
                 continue;
             }
             let both = [
-                Some((home_flat(kind, map_origin), near, false)),
-                lid_flat(kind, map_origin).map(|at| (at, near.mul(seen()), true)),
+                Some((home_flat(kind, map_origin), near, Fx::ONE, None)),
+                lid_home(kind, now, self.slain, map_origin)
+                    .map(|(at, seen, first)| (at, near.mul(seen), first, Some(at))),
             ];
-            for (flat, near, lid) in both.into_iter().flatten() {
+            for (flat, near, first, lid) in both.into_iter().flatten() {
                 for f in fighters {
                     if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
                         continue;
                     }
                     let d = gap(f.at, flat);
-                    if d <= near && r.is_none_or(|(b, _, _)| d < b) {
-                        *r = Some((d, f.at, lid));
+                    let counts = d.div(first);
+                    if d <= near && r.is_none_or(|(b, _, _)| counts < b) {
+                        *r = Some((counts, f.at, lid));
                     }
                 }
             }
         }
         // Wake those a fighter has come to, the nearest to one first.
         for _ in 0..2 * LIVE {
-            let mut best: Option<(Fx, usize, V3, bool)> = None;
+            let mut best: Option<(Fx, usize, V3, Option<V3>)> = None;
             for (kind, r) in reach.iter().enumerate() {
                 let Some((d, who, lid)) = *r else { continue };
                 if self.slot_of(kind).is_some() {
@@ -1129,6 +1240,10 @@ impl Pool {
                             .map(|f| gap(f.at, l.pos()))
                             .min_by_key(|d| d.raw())
                             .unwrap_or(Fx::ZERO);
+                        let away = match lid_home(l.kind as usize, now, self.slain, map_origin) {
+                            Some((_, _, first)) if up(l) => away.div(first),
+                            _ => away,
+                        };
                         let key = (!l.alive(), away.raw(), l.kind);
                         if farthest.is_none_or(|(k, _)| key > k) {
                             farthest = Some((key, slot));
@@ -1145,11 +1260,13 @@ impl Pool {
             };
             // It wakes facing whoever woke it, with the wounds it went to rest
             // with; the one it takes the place of goes back to rest with its.
-            let home = match lid_flat(kind, map_origin) {
-                Some(at) if lid => at,
-                _ => home_in(kind, map_origin, place),
+            let home = lid.unwrap_or_else(|| home_in(kind, map_origin, place));
+            let (x, z) = match run::part(kind).filter(|_| lid.is_some()) {
+                // One of the run's faces the way its score has it going.
+                Some(p) => run::heading(p, now, run::hunted(self.slain)),
+                None => (who.x.sub(home.x), who.z.sub(home.z)),
             };
-            let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
+            let facing = crate::math::atan2_turns(z, x);
             self.rest(slot);
             let wound = self.wound_of(kind);
             self.live[slot] = born(kind, home, facing, place, map_origin, wound);
