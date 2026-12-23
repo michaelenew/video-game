@@ -66,7 +66,7 @@ const FALL: f32 = 2.5;
 /// How near a landmark counts as having gone to it, metres.
 const LANDMARK_ARRIVE: f32 = 20.0;
 /// How far above or below a landmark's foot a walker may be and have arrived there, metres.
-const LANDMARK_LEVEL: f32 = 6.0;
+pub(crate) const LANDMARK_LEVEL: f32 = 6.0;
 /// Times in one run a way is sought again when a stretch of it fails.
 const WAYS: u32 = 3;
 /// How far over the place gone down to still counts as down, metres.
