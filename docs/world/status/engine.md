@@ -147,3 +147,7 @@ Open: the shore's difficulty is measured by nothing (the scripted hunter loses a
 picture has the player posed, trees, bushes, the roof's hole and an `edge:` line; `go` plans a swim whole; the pool test reads its
 stones; two walks on it. Open: whether a dodge should carry up a slope in the slow band; the roof's pines are placed in the game
 crate (`forms/summit.rs`), where the testers' picture cannot read them.
+
+### 2026-12-23, 16:45 -- offered
+`docs/world/creatures/den-rule.md` (`opening -- way`), `docs/world/creatures/carry.md` (`carry`); grass, the curse's motes, the Reaver's pips and
+the topple bar in the testers' picture and words. Nothing in the simulation or the game changed.

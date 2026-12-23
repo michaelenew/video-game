@@ -857,8 +857,21 @@ impl Session {
                 ));
                 continue;
             }
+            // The second bar under the game's health bar: how near it is to
+            // going over. Said once there is any of it.
+            let topple = match v.ent {
+                Ent::Monster(i) => self.w.monsters[i].map_or(0, |m| {
+                    (m.poise.max(0) * 100 / m.sp().poise_max().max(1)).min(100)
+                }),
+                _ => 0,
+            };
+            let topple = if topple > 0 {
+                format!(" (topple bar {topple}% full)")
+            } else {
+                String::new()
+            };
             out.push_str(&format!(
-                "\n{} {} d{:.1} {} hp{}{} {}",
+                "\n{} {} d{:.1} {} hp{}{} {}{topple}",
                 v.ent.label(),
                 v.name,
                 v.gap,

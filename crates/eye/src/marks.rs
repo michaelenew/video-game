@@ -37,9 +37,57 @@ const GREEN_BEAM: Skin = (
     [0.40, 1.0, 0.45],
 );
 
+const CURSE: Skin = (
+    "a dark mote turning round a body: it is cursed, one mote a layer",
+    [0.36, 0.10, 0.52],
+);
+const PIP: Skin = (
+    "a pale violet pip over a head: a Reaver's mark on it, ready to be spent",
+    [0.80, 0.62, 1.0],
+);
+
+/// **What a body carries** that the game shows on it: the Dual mage's curse, a
+/// ring of motes round the chest that turns faster the fuller it is
+/// (`game::main::curse_spot`), and the Reaver's marks, a ring of pips over the
+/// head (`pip_spot`). Nothing else is shown on a body there: a bleed is not.
+fn carried(b: &mut Brush, world: &World) {
+    let mut ring = |mid: V3, n: u8, round: f32, spin: f32, size: f32, skin: Skin| {
+        for k in 0..n {
+            let turn = f32::from(k) / f32::from(n) * std::f32::consts::TAU + spin;
+            let (x, z) = (turn.cos() * round, turn.sin() * round);
+            let at = mid.add(V3::new(crate::scene::fx(x), Fx::ZERO, crate::scene::fx(z)));
+            b.ball(at, crate::scene::fx(size), skin);
+        }
+    };
+    let mut body = |curse: u8, marks: u8, chest: V3, over: V3, round: f32| {
+        let n = sim::dual::stacks(curse);
+        let spin = world.frame as f32 * (0.03 + 0.012 * f32::from(n));
+        ring(chest, n, round, spin, 0.07 + 0.0125 * f32::from(n), CURSE);
+        ring(over, marks, 0.3, 0.0, 0.08, PIP);
+    };
+    let up = |v: V3, by: Fx| V3::new(v.x, v.y.add(by), v.z);
+    if let Some(m) = world.monster().filter(|m| m.alive()) {
+        let sp = m.sp();
+        let part = (0..sp.part_count())
+            .find(|p| sp.parts[*p].name.to_lowercase().contains("head"))
+            .unwrap_or(0);
+        let head = m.rig().part_to_world(part, V3::ZERO);
+        body(m.curse, m.marks, head, up(head, Fx::ratio(3, 2)), 1.3);
+    }
+    let tall = sim::tuning::body_height();
+    for (i, p) in world.players.iter().enumerate() {
+        if world.is_present(i) && p.health > 0 {
+            let chest = up(p.pos, tall.mul(Fx::ratio(3, 5)));
+            let over = up(p.pos, tall.add(Fx::ratio(7, 20)));
+            body(p.curse, p.marks, chest, over, 0.65);
+        }
+    }
+}
+
 /// Everything marked, onto the veil.
 pub(crate) fn draw(b: &mut Brush, world: &World) {
     let terrain = world.terrain();
+    carried(b, world);
 
     // The blows coming, in the order the game lists them: the creatures', the
     // body that is not there, the pack's, the stone creatures'.
