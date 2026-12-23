@@ -1513,3 +1513,14 @@ Underfall round 13 goes now.
   3 stone tests fail (a stamp windup dropped after one frame, target in
   shallows). Creature woken with one worker to find the cause.
 - Underfall f620e4c4: gating alone on the new line.
+
+## 2026-12-23 01:50 UTC — Underfall's view rock merged
+
+- Merged whole: `claude/world-underfall` f620e4c4 (one flat rock atop the
+  builder's hill with the fall, climb and lake in one sight; the Shelf's
+  mountain handed over). gate.sh on the merge with the line (740d8390):
+  PASS in 883 s, 3166 passed, 0 failed.
+- Known: nothing marks the view from below; the rock is behind the brow and
+  looks like turf; unwalked. Upper climb for skill 75 still 0/10: catching
+  ledges failed, switchbacks being tried on one stretch.
+- Look holds the second working slot (Engine parked).
