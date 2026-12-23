@@ -312,3 +312,21 @@ fn an_edge_in_view_is_told_to_a_tester_who_plays_by_the_picture() {
     let r = s.run("look 210 0; step 20; raw w 110; obs");
     assert!(!r.contains("edge: "), "{r}");
 }
+
+/// **`go` crosses the lake**: from the west shore where two walkers were
+/// stopped, `go waterfall swim` goes over the water and gets there. Planned a
+/// hop at a time it went up and down twenty metres of the shore.
+#[test]
+fn go_swims_the_lake_to_the_great_fall() {
+    for (x, z) in [(-103.0, 449.5), (-116.2, 458.3)] {
+        let mut s = play::Session::new();
+        s.set_picture(true);
+        s.run("start underfall novice");
+        s.stand_at(x, 1.1, z);
+        s.run("wake -hit -windup -new -seen");
+        s.run("step 5");
+        s.run("look round");
+        let r = s.run("go waterfall swim 60s");
+        assert!(r.contains("woke: arrived"), "from ({x}, {z}): {r}");
+    }
+}

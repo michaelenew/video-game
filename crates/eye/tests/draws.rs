@@ -435,3 +435,42 @@ fn the_player_sees_themselves_and_is_not_told_of_as_a_stranger() {
         }
     }
 }
+
+/// **A wood is trees**: on the Underfall's plain the picture has crowns and
+/// bushes in it, from the table the game draws them from, and the words call
+/// them trees. (It was their trunks alone: "a forest of dead posts".)
+#[test]
+fn a_wood_is_drawn_with_its_crowns() {
+    let w = World::arrive(
+        [Class::Champion; 2],
+        Default::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let mut w = w;
+    let at = |x: i32, z: i32| {
+        let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z));
+        let from = sim::V3::new(x, sim::Fx::from_int(60), z);
+        sim::V3::new(x, w.terrain().ground_under(from), z)
+    };
+    let stand = at(-46, 181);
+    w.players[0].pos = stand;
+    let mut opts = eye::Options::new(320, 180);
+    opts.overlay = false;
+    opts.look = Some(eye::Look::degrees(90.0, 0.0));
+    let img = eye::draw_with(&w, 0, &opts);
+    let of = |tag: u8| img.depth.tag.iter().filter(|t| **t == tag).count();
+    assert!(
+        of(eye::words::TREE) > 500,
+        "{} of tree",
+        of(eye::words::TREE)
+    );
+    assert!(
+        of(eye::words::BUSH) > 20,
+        "{} of bush",
+        of(eye::words::BUSH)
+    );
+    let words = eye::words::describe(&img).join("\n");
+    assert!(words.contains("tree"), "{words}");
+}

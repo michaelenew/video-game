@@ -119,6 +119,9 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     land(&mut cv, &ground, &style, range, id);
     solids(&mut cv, &ground, &style, range);
     raised(&mut cv, world, &style);
+    if sim::underfall::is(id) {
+        crate::growth::draw(&mut cv, &ground, &style.pal, range);
+    }
     cv.cur = crate::words::BODY;
 
     let mut shimmer = Vec::new();
@@ -401,6 +404,8 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
             && s.material == Material::Rock
             && (top - sim::underfall::layout::SHELF_TOP as f32).abs() < 0.6
             && ground.hangs(&s)
+            // From above; from the pit it is the rock of a cavern's roof.
+            && cv.eye[1] > f(s.min.y)
         {
             solid(cv, &s, LID_SIDE);
             lid_top(cv, &s, [f(o.x), f(o.z)], style.of(Material::Grass));
@@ -525,7 +530,7 @@ fn solid(cv: &mut Canvas, s: &Solid, albedo: [f32; 3]) {
 
 /// An oriented box: centre, and the three half-axes. Outward normals are the
 /// unit axes.
-fn obox(cv: &mut Canvas, c: V, hx: V, hy: V, hz: V, albedo: [f32; 3]) {
+pub(crate) fn obox(cv: &mut Canvas, c: V, hx: V, hy: V, hz: V, albedo: [f32; 3]) {
     let corner =
         |sx: f32, sy: f32, sz: f32| add(c, add(scale(hx, sx), add(scale(hy, sy), scale(hz, sz))));
     type Face = ([(f32, f32, f32); 4], V);
@@ -589,7 +594,7 @@ fn obox(cv: &mut Canvas, c: V, hx: V, hy: V, hz: V, albedo: [f32; 3]) {
 /// A round solid: `bottom` radius at `base`, `top` radius `height` above it,
 /// with a hole `hollow` across if above zero.
 #[allow(clippy::too_many_arguments)]
-fn prism(
+pub(crate) fn prism(
     cv: &mut Canvas,
     base: V,
     height: f32,

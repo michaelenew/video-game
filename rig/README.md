@@ -168,10 +168,12 @@ stones, planted shields and plants; the ground in the game's colours (rock throu
 beams. The words say the six largest. A veiled creature is neither drawn nor listed. `obs` has a `meters:` line,
 the class's own bars as the game's screen shows them. A piece of the wreck is told only in sight or in reach.
 
-**Still not shown:** tree crowns, bushes and grass (woods look like posts); the dark of a cave; water you can see
+**Still not shown:** grass; the dark of a cave; water you can see
 into; a curse or a buff on a body; how near a creature is to toppling; dens; the roar of the great fall; the
 valley's waystones and updrafts; capture points. (Fighters stand in the game's own pose since 2026-12-23, the
-player's own body included, which every level look had left out.)
+player's own body included, which every level look had left out. Trees have their crowns, bushes, reeds and fallen wood are drawn from the
+game's own table, the roof is turf with a pale broken rim round its hole, and an `edge:` line says where the ground
+ends with a hurtful drop past it.)
 
 **Still told, though no screen shows it:** a bred creature's exact health; `sign blood` and `sign drag` (the game
 does not draw the trail yet, so it is Look's to draw or the rig's to drop); who struck you from off the screen;
