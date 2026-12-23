@@ -10919,3 +10919,12 @@ perfectly safe; a bit of slowness, not painful.
 takes its health for free; dry ground unchanged); not seen or fought. In play
 its 120 m leash keeps it out of any water that deep unless its chase is
 cooling.
+
+## 2026-12-22: water ends at its bank (`valley::land`)
+
+**Changed** a way's water reaches past its half-width, up its own bank while
+that is under the surface, and into the cuts that run down into it.
+**Why** ground was drawn under water and called dry: a creature stood
+submerged on it, and in the deep pool the water ended as a wall metres high.
+**Verdict** open, not played. About 22,000 m2 more of the Underfall wades or
+swims; the shallows now begin where they are seen to.

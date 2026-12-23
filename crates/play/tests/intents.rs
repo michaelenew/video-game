@@ -323,7 +323,11 @@ fn hurt_kicks_out_with_what_it_cost() {
     let mut s = underfall();
     let h = s.world().monsters[0].as_ref().expect("a hunter").pos;
     let o = s.world().map_origin();
-    stand(&mut s, m(h.x.add(o.x)) - 25.0, m(h.z.add(o.z)));
+    // 20 m short of it along z, not 25 m along x: with the water up to its
+    // banks (2026-12-22) the walk from there comes within 3 m before a blow
+    // has landed, and a `go` that has arrived takes no time for one to
+    // (`docs/world/water-bodies/README.md`).
+    stand(&mut s, m(h.x.add(o.x)), m(h.z.add(o.z)) - 20.0);
     s.run("look 0 0");
     s.run("step 30");
     s.run("obs");

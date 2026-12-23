@@ -52,11 +52,7 @@ reaches of tens of metres, nothing about "near" changes.
 
 ## Left, and whose
 
-- **Where the land's water stops short** over ground still under its surface
-  (seen at x 30.7, z 115: 0.87 m deep on one side, dry on the other), a
-  swimmer drops the height it was held at, about 0.4 m (more than a climb, it
-  sinks: see below). It is the map's water
-  that ends there, and a fighter's ends there too.
+- The water that stopped short of its banks is fixed: see "The water's edge".
 - Before diving: in deep water, with ambush and scavenging switched off for the measure, rows
   4, 5 and 20 reach a swimmer with their blows. Row 15 did not move or strike
   in 30 seconds; why was not looked into (its brain was left alone).
@@ -248,3 +244,62 @@ go where it is, not on the bed.
 | --- | --- |
 | Dry ground, 64 kinds, 900 frames each, `state_checksum` | 59 identical; the five that differ are the four that dive and rows 22 and 24, stopped at the water with their legs now still |
 | Cost of a step | 0.8 to 2.3 us for the same build from run to run on a loaded machine; before and after are inside that noise |
+
+## The water's edge
+
+Fixed 2026-12-22. A way's water was given only within its half-width, while
+the bank past it starts at the floor and climbs, so ground under the surface
+was drawn wet and simulated dry. Now it reaches as far as that way's own
+profile is under its surface (`valley/land.rs`, `wet_rise`, with the noise's
+depth allowed for), and it is let into a trodden cut that runs down into it
+(`flood`: the deep pool's slumped banks, which are lower than the bank they go
+through).
+
+A metre apart, ground drawn under water and dry in the simulation (the near
+view's drawing rule, reproduced):
+
+| | before | after |
+| --- | --- | --- |
+| Underfall | 9,357 m2: 6,313 under 1 m, 104 to 2 m, 2,940 deeper (to 18.8 m, the pool's banks) | 0 |
+| Valley | 1,549 m2, to 1.55 m | 574 m2, under 0.5 m: the drawing's flat plane a tile |
+| Water in the simulation, Underfall / valley | 196,447 / 2,870 m2 | 218,254 / 5,880 m2 |
+| Steps in depth over 0.2 m that the ground does not make | 2,258 in the Underfall, to 17.6 m | 0 on both maps |
+
+(The valley's far, coarse view still draws 666 m2 wet and dry: below.)
+
+[Row 17 again, after](stopped-row17-after.jpg) (the same camera; zoomed and
+brightened below). The simulation now stops it at x 31.8 in 0.2 m, its wading
+depth, where it stood at x 27 in 0.8 m. In the picture it stands at the
+water's edge with its legs in the water. It is small and dark there, and the
+drawn water still has a hard straight line across it, as before.
+
+**Nothing moved.** The land's height, rise and path on a metre grid over both
+maps, every box, tree, plant, stop, crystal, home and the course are the same
+before and after. What the map is *laid out* by (the Underfall's growth, the
+valley's trees, the drawn cover) asks `Sample::channel`, the water as it was.
+
+**For the Underfall's lead.** Two land animals' homes are under water, as they
+always were in the picture: kind 6 (0.41 m tall) at -42,132 in 0.58 m and kind
+18 at 12,102 in 0.91 m. They were not moved (`bred_world.rs` names them).
+
+**The other walkers.** A roaming herd's loop now crosses the edge of water in
+two places (South Bank near 58,-32, 0.42 m; the Moor near 780,3, 0.10 m):
+the herds wade there; `ranges.rs` allows that up to `water_roam_deep`. A body
+of water-and-land stepping off a stone at the edge drops to the ground (0.18 m).
+
+**For the rig's lead.** `play/tests/intents.rs`
+(`hurt_kicks_out_with_what_it_cost`) no longer passes from 25 m west of the
+Brackenmaw: the walker now comes within 3 m before a blow lands, and a `go`
+that has arrived takes no frames, so none ever does. It starts 20 m short along
+z instead. It passed at few of the eighteen starts tried: the test leans on the
+timing of one walk. Walking back and forth there, `go` also ends "no nearer for
+10s" in the shallows.
+
+**The valley's far view** still draws 666 m2 wet that is dry, to 1.62 m, most
+of it near 160,-32 and 96,-32. That is the drawing's (`game/src/land.rs`,
+`stream.rs`): far off, a tile's water is one level plane at its highest
+surface, and the simulation's water there has no step. Left.
+
+Cost of a land sample, worked out fresh: about 4% more instructions (callgrind,
+sampling both maps 2 m apart); timing is within the machine's noise. `Sample`
+is one field larger.
