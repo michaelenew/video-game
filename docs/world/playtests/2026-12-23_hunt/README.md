@@ -20,7 +20,7 @@ Reports and the walkers' own words are beside this file.
 **To fight, only for two of the five who tried.** Novice 1 stayed "because the bar kept climbing" -- the topple bar -- and
 the Blood mage killed it "with my own combination" and wanted more. The other three left within half a minute.
 
-- **It reads.** Five of five dodged the first pounce, or saw what it was, from its amber mark. The rake and the snap are what hit
+- **It reads.** Four of the five dodged the first pounce by its amber mark; the Elementalist stood and was hit. The rake and the snap are what hit
   people, often from off the screen. It is hard to pick out at 90 m: "a few orange and red blocks".
 - **It is fair.** Nobody died to it. Nobody called a hit unfair; several could not tell where one came from.
 - **What puts people off is that its health does not seem to move**, not that it hits too hard or too softly.
