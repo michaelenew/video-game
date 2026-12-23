@@ -1,0 +1,402 @@
+//! **The way down off the builder's hill** (`sim::underfall::hill_down`,
+//! `docs/world/hill20`): two broken outcrops, one toward the north-east and
+//! one toward the south-east, followed down shelf by shelf, and no new way up.
+//! A Novice is the Champion's body. Fall damage only, health put back each
+//! frame, so a walk that would kill is counted whole.
+
+use sim::arena::ArenaId;
+use sim::underfall::hill_down::{NORTH_EAST, SOUTH_EAST};
+use sim::underfall::summit::Slab;
+use sim::underfall::{layout, spray};
+use sim::{Class, Fx, Input, V3, World, valley};
+
+fn cm(v: i32) -> Fx {
+    sim::arena::cm(v)
+}
+fn m(v: Fx) -> f32 {
+    v.to_f32_for_render()
+}
+fn world() -> World {
+    World::arrive(
+        [Class::Champion; 2],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    )
+}
+fn stood(base: &World, at: (f32, f32, f32)) -> World {
+    let mut w = base.clone();
+    let p3 = V3::new(
+        cm((at.0 * 100.0) as i32),
+        cm((at.1 * 100.0) as i32),
+        cm((at.2 * 100.0) as i32),
+    )
+    .sub(w.map_origin());
+    let p = &mut w.players[0];
+    p.pos = p3;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = p3.y.sub(sim::tuning::fall_free());
+    p.ledge = sim::state::Ledge::NONE;
+    p.action = sim::state::Action::Free;
+    w
+}
+fn feet(w: &World) -> (f32, f32, f32) {
+    let p = w.players[0].pos.add(w.map_origin());
+    (m(p.x), m(p.y), m(p.z))
+}
+/// One frame with these buttons, looking `a` radians from `+x` toward `+z`;
+/// the health its landing cost.
+fn step(w: &mut World, buttons: u16, a: f32) -> i32 {
+    let turns = a / std::f32::consts::TAU;
+    let look = (turns.rem_euclid(1.0) * 65536.0) as u32 as u16;
+    let was = w.players[0];
+    let low = w.terrain().lowest();
+    w.players[0].health = 1000;
+    w.advance([Input::looking_at(buttons, look, 0), Input::new(0)]);
+    sim::state::landing_damage_over(&was, &w.players[0], low)
+}
+
+struct Rng(u64);
+impl Rng {
+    /// A value in `-1..1`.
+    fn unit(&mut self) -> f32 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((self.0 >> 40) as f32 / (1u64 << 23) as f32) - 1.0
+    }
+}
+
+/// The two chains as they are followed: where on the summit the walk starts,
+/// then the tread stepped down to first and the shelves. `(x, height, z)`.
+type Chain = (&'static str, (f32, f32, f32), Vec<(f32, f32, f32)>);
+fn chains() -> [Chain; 2] {
+    let shelf = |s: &Slab| (s.x as f32 / 100.0, s.top as f32 / 100.0, s.z as f32 / 100.0);
+    let tread = |i: usize| {
+        let t = &spray::WAYS[2].treads[i];
+        (
+            (t.stand.0.0 + t.stand.0.1) as f32 / 200.0,
+            t.top as f32 / 100.0,
+            (t.stand.1.0 + t.stand.1.1) as f32 / 200.0,
+        )
+    };
+    let chain = |t, shelves: &[Slab]| {
+        let mut c = vec![tread(t)];
+        c.extend(shelves.iter().map(shelf));
+        c
+    };
+    [
+        (
+            "north-east",
+            (-148.5, 83.5, 401.0),
+            chain(NE_TREAD, &NORTH_EAST),
+        ),
+        (
+            "south-east",
+            (-148.0, 83.5, 397.0),
+            chain(SE_TREAD, &SOUTH_EAST),
+        ),
+    ]
+}
+const NE_TREAD: usize = 27;
+const SE_TREAD: usize = 25;
+
+/// Follow a chain from `from`: aim at the next place lower than the feet
+/// (within 25 degrees and 1.5 m), hold forward until footed lower down, and
+/// again. Returns the health lost, whether the foot of the hill was reached,
+/// and the place the walker was making for when it first paid.
+fn follow(
+    base: &World,
+    from: (f32, f32, f32),
+    chain: &[(f32, f32, f32)],
+    rng: &mut Rng,
+) -> (i32, bool, Option<usize>) {
+    let land = layout::land();
+    let mut w = stood(base, from);
+    let mut total = 0;
+    let mut next = 0;
+    let mut aim = 0.0f32;
+    let mut aimed = false;
+    let mut airborne = false;
+    let mut failed_at = None;
+    for _ in 0..1500 {
+        let p = feet(&w);
+        if !w.players[0].footed() {
+            airborne = true;
+        } else {
+            let landed = std::mem::take(&mut airborne);
+            let g = m(land.height(cm((p.0 * 100.0) as i32), cm((p.2 * 100.0) as i32)));
+            // The foot of the hill: the ground, low and walkable.
+            let at =
+                |x: f32, z: f32| m(land.height(cm((x * 100.0) as i32), cm((z * 100.0) as i32)));
+            let slope = (at(p.0 + 0.5, p.2) - at(p.0 - 0.5, p.2))
+                .hypot(at(p.0, p.2 + 0.5) - at(p.0, p.2 - 0.5));
+            if p.1 < 16.0 && slope < 1.05 && (p.1 - g).abs() < 0.3 {
+                return (total, true, failed_at);
+            }
+            let want = (next..chain.len())
+                .find(|&i| chain[i].1 < p.1 - 2.5)
+                .unwrap_or(chain.len());
+            if !aimed || landed || want != next {
+                next = want;
+                aimed = true;
+                aim = match chain.get(next) {
+                    Some(t) => {
+                        let (dx, dz) = (rng.unit() * 1.06, rng.unit() * 1.06);
+                        (t.2 + dz - p.2).atan2(t.0 + dx - p.0) + rng.unit() * 25f32.to_radians()
+                    }
+                    None => aim + rng.unit() * 25f32.to_radians(),
+                };
+            }
+        }
+        let cost = step(&mut w, Input::W, aim);
+        if cost > 0 && total < 100 && total + cost >= 100 {
+            failed_at = Some(next);
+        }
+        total += cost;
+    }
+    (total, false, failed_at)
+}
+
+const TRIES: usize = 100;
+
+/// Followed with small errors of aim, a chain is seldom paid for.
+#[test]
+fn each_outcrop_is_followed_to_the_bottom() {
+    let base = world();
+    let mut bad = Vec::new();
+    let land = layout::land();
+    for (name, mut summit, chain) in chains() {
+        summit.1 = m(land.height(cm((summit.0 * 100.0) as i32), cm((summit.2 * 100.0) as i32)));
+        for (what, from, skip) in [("summit", summit, 0), ("first tread", chain[0], 1)] {
+            let mut rng = Rng(7);
+            let (mut good, mut dead, mut lost) = (0, 0, 0);
+            let mut at = vec![0; chain.len() + 1];
+            for _ in 0..TRIES {
+                let (cost, down, failed) = follow(&base, from, &chain[skip..], &mut rng);
+                good += (down && cost < 100) as usize;
+                dead += (cost >= 1000) as usize;
+                lost += (!down) as usize;
+                if let Some(i) = failed {
+                    at[i + skip] += 1;
+                }
+            }
+            println!(
+                "{name} from the {what}: {good} of {TRIES} down under 100, {dead} killed, {lost} not down; first paid going for place {at:?}"
+            );
+            if good < 90 {
+                bad.push(format!("{name} from the {what}: {good}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// Places to stand on the summit: a lattice over its cap.
+fn summit() -> Vec<(f32, f32, f32)> {
+    let land = layout::land();
+    let mut out = Vec::new();
+    for ix in 0..8 {
+        for iz in 0..8 {
+            let (x, z) = (-16400 + ix * 350, 38600 + iz * 350);
+            let y = m(land.height(cm(x), cm(z)));
+            if y >= 80.0 {
+                out.push((x as f32 / 100.0, y, z as f32 / 100.0));
+            }
+        }
+    }
+    out
+}
+
+/// The middle of each tread's stand.
+fn stands(treads: &[spray::Tread]) -> Vec<(f32, f32, f32)> {
+    treads
+        .iter()
+        .map(|t| {
+            (
+                (t.stand.0.0 + t.stand.0.1) as f32 / 200.0,
+                t.top as f32 / 100.0,
+                (t.stand.1.0 + t.stand.1.1) as f32 / 200.0,
+            )
+        })
+        .collect()
+}
+
+/// The table of straight walks of twenty seconds, `k` sixteenths of a turn
+/// from `+x` toward `+z`: `-- --ignored --nocapture the_walks_off`.
+#[test]
+#[ignore = "prints the table of walks off the hill"]
+fn the_walks_off() {
+    let base = world();
+    for (what, from) in [
+        ("summit", summit()),
+        ("treads", stands(spray::WAYS[0].treads)),
+    ] {
+        let rows: Vec<Vec<i32>> = from
+            .iter()
+            .map(|at| {
+                (0..16)
+                    .map(|k| {
+                        let mut w = stood(&base, *at);
+                        let a = k as f32 * std::f32::consts::TAU / 16.0;
+                        (0..1200).map(|_| step(&mut w, Input::W, a)).sum()
+                    })
+                    .collect()
+            })
+            .collect();
+        for k in 0..16 {
+            let v: Vec<i32> = rows.iter().map(|r| r[k]).collect();
+            println!(
+                "DIR {what} {k} n {} under150 {} dead {} mean {}",
+                v.len(),
+                v.iter().filter(|d| **d < 150).count(),
+                v.iter().filter(|d| **d >= 1000).count(),
+                v.iter().sum::<i32>() / v.len() as i32
+            );
+        }
+        let all: Vec<i32> = rows.concat();
+        println!(
+            "ALL {what} walks {} under150 {} dead {}",
+            all.len(),
+            all.iter().filter(|d| **d < 150).count(),
+            all.iter().filter(|d| **d >= 1000).count()
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// No new way up
+// ---------------------------------------------------------------------------
+
+fn on(s: &Slab, p: (f32, f32, f32)) -> bool {
+    let a = s.yaw as f32 / 1000.0 * std::f32::consts::TAU;
+    let (dx, dz) = (p.0 - s.x as f32 / 100.0, p.2 - s.z as f32 / 100.0);
+    (p.1 - s.top as f32 / 100.0).abs() < 0.3
+        && (dx * a.cos() + dz * a.sin()).abs() < s.half as f32 / 100.0 + 0.3
+        && (-dx * a.sin() + dz * a.cos()).abs() < s.wide as f32 / 100.0 + 0.3
+}
+
+/// Run at `target` from `from`, jumping once `run` frames have gone, forward
+/// held and jump tapped again every `again` frames (which also climbs off a
+/// ledge the hands caught). Every footed place passed through.
+fn try_up(
+    base: &World,
+    from: (f32, f32, f32),
+    target: (f32, f32),
+    run: usize,
+    again: usize,
+) -> Vec<(f32, f32, f32)> {
+    let mut w = stood(base, from);
+    let mut out = Vec::new();
+    let mut a = (target.1 - from.2).atan2(target.0 - from.0);
+    for f in 0..240 {
+        let p = feet(&w);
+        if (target.0 - p.0).hypot(target.1 - p.2) > 1.0 {
+            a = (target.1 - p.2).atan2(target.0 - p.0);
+        }
+        let jumping = f >= run && (f - run) % again < again * 2 / 3;
+        step(&mut w, Input::W | if jumping { Input::SPACE } else { 0 }, a);
+        if w.players[0].footed() {
+            out.push(feet(&w));
+        }
+    }
+    out
+}
+
+const WAYS_OF_JUMPING: [(usize, usize); 3] = [(2, 45), (20, 30), (40, 60)];
+
+/// **No outcrop is a new way up**, by play: a Novice runs and jumps at every
+/// shelf from the ground about it, from each lower shelf and from each tread
+/// under it, and from every shelf at each tread and shelf over it. Chaining
+/// what it got onto: from the ground it gains no more than one hop of its
+/// hands (6.4 m) by the shelves, and from a tread no more than three treads
+/// of the ways (9 m).
+#[test]
+fn no_shelf_is_a_new_way_up() {
+    let base = world();
+    let land = layout::land();
+    let h = |x: f32, z: f32| m(land.height(cm((x * 100.0) as i32), cm((z * 100.0) as i32)));
+    let shelves: Vec<Slab> = NORTH_EAST.iter().chain(&SOUTH_EAST).copied().collect();
+    let n = shelves.len();
+    let mid = |s: &Slab| (s.x as f32 / 100.0, s.z as f32 / 100.0);
+    let tops: Vec<f32> = shelves.iter().map(|s| s.top as f32 / 100.0).collect();
+    let treads: Vec<(f32, f32, f32)> = spray::WAYS.iter().flat_map(|w| stands(w.treads)).collect();
+    let gets = |from, to: &Slab| {
+        WAYS_OF_JUMPING.iter().any(|&(r, a)| {
+            try_up(&base, from, mid(to), r, a)
+                .iter()
+                .any(|&p| on(to, p))
+        })
+    };
+    // The lowest ground, and the lowest tread, that gets onto each shelf.
+    let mut ground = vec![f32::MAX; n];
+    let mut tread = vec![f32::MAX; n];
+    // The highest each shelf leads to, and which shelves lead to which.
+    let mut high = tops.clone();
+    let mut edges = Vec::new();
+    for (i, s) in shelves.iter().enumerate() {
+        let c = mid(s);
+        for r in [3.0f32, 5.0, 7.0, 9.0] {
+            for k in 0..12 {
+                let a = k as f32 * std::f32::consts::TAU / 12.0;
+                let (x, z) = (c.0 + r * a.cos(), c.1 + r * a.sin());
+                let g = h(x, z);
+                if g < tops[i] - 0.6 && g > tops[i] - 9.0 && g < ground[i] && gets((x, g, z), s) {
+                    ground[i] = g;
+                }
+            }
+        }
+        for &t in &treads {
+            if t.1 < tops[i] - 0.3 && tops[i] - t.1 < 9.0 && (t.0 - c.0).hypot(t.2 - c.1) < 12.0 {
+                if t.1 < tread[i] && gets(t, s) {
+                    tread[i] = t.1;
+                }
+            }
+        }
+        for (j, o) in shelves.iter().enumerate() {
+            let d = (mid(o).0 - c.0).hypot(mid(o).1 - c.1);
+            if j != i && tops[j] < tops[i] && tops[i] - tops[j] < 10.0 && d < 16.0 {
+                if gets((mid(o).0, tops[j], mid(o).1), s) {
+                    edges.push((j, i));
+                }
+            }
+        }
+        let at = (c.0, tops[i], c.1);
+        for &t in &treads {
+            if t.1 > high[i] + 0.3 && t.1 - tops[i] < 7.0 && (t.0 - c.0).hypot(t.2 - c.1) < 12.0 {
+                let got = WAYS_OF_JUMPING.iter().any(|&(r, a)| {
+                    try_up(&base, at, (t.0, t.2), r, a)
+                        .iter()
+                        .any(|p| (p.1 - t.1).abs() < 0.3 && (p.0 - t.0).hypot(p.2 - t.2) < 3.0)
+                });
+                if got {
+                    high[i] = t.1;
+                }
+            }
+        }
+    }
+    for _ in 0..n {
+        for &(a, b) in &edges {
+            ground[b] = ground[b].min(ground[a]);
+            tread[b] = tread[b].min(tread[a]);
+            high[a] = high[a].max(high[b]);
+        }
+    }
+    println!("shelf-to-shelf climbs {edges:?}");
+    let mut found = Vec::new();
+    for i in 0..n {
+        println!(
+            "shelf {i} top {:.1}: from ground {:.1}, from tread {:.1}, leads to {:.1}",
+            tops[i], ground[i], tread[i], high[i]
+        );
+        if (ground[i] < f32::MAX && high[i] - ground[i] > 6.4)
+            || (tread[i] < f32::MAX && high[i] - tread[i] > 9.0)
+        {
+            found.push(i);
+        }
+    }
+    assert!(found.is_empty(), "a new way up by shelves {found:?}");
+}

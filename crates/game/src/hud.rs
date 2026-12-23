@@ -1329,7 +1329,7 @@ pub fn update(
         // A Novice session (`--novice`) is a Champion body underneath
         // (`sim.camp` is the Novice's own play); it is named for what it is.
         let novice = sim.camp.is_some() && p.kit.is_novice();
-        let class_name = if novice { "Novice" } else { p.class.name() };
+        let class_name = if novice { "Recruit" } else { p.class.name() };
         let name = if sim.cur.pvp() || matches!(sim.cur.phase, Phase::Picking { .. }) {
             format!(
                 "{}   launch x{:.1}",
@@ -1928,7 +1928,7 @@ pub fn update_class_buttons(
     for (label, mut text) in labels.iter_mut() {
         let at = seat(&sim, label.0);
         let name = if sim.camp.is_some() && at == 0 {
-            "Novice"
+            "Recruit"
         } else {
             sim.cur.players[at].class.name()
         };

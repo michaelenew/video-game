@@ -19,6 +19,7 @@ use crate::math::V3;
 use crate::salvage::{Broke, Piece, Refused};
 use crate::state::World;
 use crate::tuning as t;
+use crate::underfall::orders;
 
 pub use crate::salvage::{WAGON, WRECK};
 
@@ -32,6 +33,10 @@ pub struct Camp {
     /// Queued for the next frames, oldest first: one a frame.
     words: Vec<Travel>,
     pub wagon: V3,
+    /// How many of the dying hunter's lines have been said
+    /// (`underfall::orders`): a line is never said twice, whatever the
+    /// world's frame does.
+    heard: usize,
 }
 
 /// Why a salve will not be taken (the world would refuse it).
@@ -114,7 +119,24 @@ impl Camp {
         Camp {
             words: vec![Travel::NOVICE],
             wagon: w.wagon_at(0),
+            heard: 0,
         }
+    }
+
+    /// **The hunter's line that begins now**, if one does: once each, in
+    /// order, to a Novice near enough to hear.
+    pub fn hear(&mut self, w: &World) -> Option<&'static str> {
+        let i = orders::due(w, 0).filter(|&i| i >= self.heard)?;
+        self.heard = i + 1;
+        Some(orders::LINES[i].says)
+    }
+
+    /// The line being said, for the words on the screen: the last one heard,
+    /// while it is still due.
+    pub fn saying(&self, w: &World) -> Option<&'static str> {
+        orders::due(w, 0)
+            .filter(|&i| i + 1 == self.heard)
+            .map(|i| orders::LINES[i].says)
     }
 
     /// The word this frame carries, if one is queued.

@@ -114,9 +114,17 @@ impl Session {
     /// What this frame did to the kit, read off the world before and after.
     pub(crate) fn camp_after(&mut self, before: &World, hp_before: i32, evs: &mut Vec<Ev>) {
         let at = self.ran;
-        let Some(c) = self.camp.as_ref() else {
+        let Some(c) = self.camp.as_mut() else {
             return;
         };
+        // The dying hunter's orders: told, and they wake nothing.
+        if let Some(says) = c.hear(&self.w) {
+            evs.push(Ev {
+                kind: Kind::Says,
+                at,
+                text: format!("{}: \"{says}\"", sim::underfall::orders::SPEAKER),
+            });
+        }
         for n in c.after(before, &self.w, hp_before) {
             evs.push(ev(
                 at,
@@ -478,7 +486,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
             return String::new();
         }
         format!(
-            "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- far ahead down the plain, where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold."
+            "\nYou come to among splintered boards. Somebody in a long coat lies hurt on the ground beside you, one arm out toward a waterfall far ahead. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold."
         )
     }
 
@@ -613,7 +621,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         if unseen && gap <= t::salvage_heard().to_f32_for_render() {
             let off = self.off_look(c.wagon.sub(me));
             out.push_str(&format!(
-                "\nwreck the caravan's wagon, a wheel creaking, d{gap:.0} {} @{:.1},{:.1}{}: things lie about it out of sight",
+                "\nwreck the expedition's wagon, a wheel creaking, d{gap:.0} {} @{:.1},{:.1}{}: things lie about it out of sight",
                 bearing_text(off),
                 m(c.wagon.x),
                 m(c.wagon.z),
