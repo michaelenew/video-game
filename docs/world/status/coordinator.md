@@ -1799,3 +1799,15 @@ Underfall round 13 goes now.
 - Testers' picture: floor warnings, hazards, stones, shadow, loot, ground
   colours; leaks closed (loot within 12 m unseen, veiled Veilstalker).
 - OWED: the Brackenmaw's re-tune (Creature), dry land much harder now.
+
+## 2026-12-23 12:10 UTC — Look's second colour pass merged
+
+- Merged whole: `claude/world-picture` 199f4b1d (code da74d917, docs
+  since). gate.sh on the merge with the line (a332c118): PASS in 584 s,
+  3257 passed, 0 failed, TIMING OK.
+- School colour is a saddle, mask or stockings, 25-34% of a side view;
+  bodies duller; the Wood's kinds no longer near black.
+- Known: stone not named at range (owner); tiny kinds specks at 25 m.
+- Underfall mending table whole: does NOT get a medium hand to the top
+  (skill 50: 0/10 either way). One hop at 34-37 m (line stone 5 to 6)
+  ends 7 of 13 deaths; a third version for that hop is being measured.
