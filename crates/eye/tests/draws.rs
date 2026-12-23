@@ -474,3 +474,33 @@ fn a_wood_is_drawn_with_its_crowns() {
     let words = eye::words::describe(&img).join("\n");
     assert!(words.contains("tree"), "{words}");
 }
+
+/// **What a body carries is on it**: a curse's motes and a Reaver's marks,
+/// where the game shows them, and in the words; and a clean body has neither.
+#[test]
+fn a_curse_and_marks_are_on_the_body_that_carries_them() {
+    let mut w = World::hunt_of([Class::ShadowReaver], SpeciesId::RIDGEBACK);
+    for _ in 0..30 {
+        w.advance([sim::Input::default()]);
+    }
+    let f = |p: sim::V3| [p.x, p.y, p.z].map(|v| v.to_f32_for_render());
+    let to = f(w.monsters[0].as_ref().unwrap().pos);
+    let mut look = eye::Look::toward(f(w.players[0].pos), to);
+    look.pitch = eye::Look::degrees(0.0, 4.0).pitch;
+    let mut opts = eye::Options::new(480, 270);
+    opts.overlay = false;
+    opts.look = Some(look);
+    let words = |w: &World| eye::words::describe(&eye::draw_with(w, 0, &opts)).join("\n");
+    let clean = words(&w);
+    assert!(
+        !clean.contains("cursed") && !clean.contains("Reaver's mark"),
+        "{clean}"
+    );
+    let m = w.monsters[0].as_mut().unwrap();
+    m.marks = 3;
+    m.curse = 3;
+    assert!(sim::dual::stacks(m.curse) > 0);
+    let told = words(&w);
+    assert!(told.contains("it is cursed"), "{told}");
+    assert!(told.contains("a Reaver's mark"), "{told}");
+}
