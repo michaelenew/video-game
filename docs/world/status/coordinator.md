@@ -1833,3 +1833,14 @@ Underfall round 13 goes now.
 - Water, with it: fleeing loses 0 of 50, keeping distance 0 of 50.
 - Underfall: climb v2 kept (skill 75 top 2/10, skill 50 0/10) — the
   owner's rule NOT met; v3 for one hop tried and not taken.
+
+## 2026-12-23 13:05 UTC — Engine's pinned body and hilltop hold merged
+
+- Merged whole: `claude/world-engine` 5db24605. gate.sh on the merge with
+  the line (8f3a06c2, the Brackenmaw's re-tune): PASS in 792 s, 3261
+  passed, 0 failed, TIMING OK.
+- A raised stone lets a body through where rock and stone would only push
+  it back and forth (1,900 corners tested); a hang at an edge's end climbs
+  (92 of 284 leans got nowhere before, none now).
+- Underfall's climb v2: its gate FAILED (rig_faults: `go course` says
+  "arrived" 3.1 m off, 4.5 m up; Rig to rule). Not offered this window.
