@@ -60,7 +60,7 @@ fn sent_again(s: &Seen) -> bool {
     })
 }
 fn copied(s: &Seen) -> bool {
-    s.began_any(&[REAVE, EXECUTIONER])
+    s.began_any(&[REAVE, SENTENCE])
         && s.shadow()
             .is_some_and(|(was, _)| matches!(was.doing, Ghost::Waiting))
 }
@@ -80,7 +80,7 @@ fn lotus(s: &Seen) -> bool {
     s.began(LOTUS)
 }
 fn executioner(s: &Seen) -> bool {
-    s.began(EXECUTIONER)
+    s.began(SENTENCE)
 }
 fn dash(s: &Seen) -> bool {
     s.shadow()
@@ -272,7 +272,7 @@ pub const ROOMS: [Room; 10] = [
     Room {
         title: "Q, E and the dash",
         advanced: false,
-        intro: "Q opens twelve blades round wherever the shadow is. E is a huge slow overhead. \
+        intro: "Q opens twelve blades round wherever the shadow is. E is the Sentence, a slow overhead that marks whoever it cuts for death. \
                 Shift toward the shadow -- crosshair on it -- dashes you to it across the room, \
                 and takes it back with a burst.",
         tasks: &[
@@ -283,7 +283,7 @@ pub const ROOMS: [Room; 10] = [
                 lands: true,
             },
             Task {
-                what: "Executioner",
+                what: "Sentence",
                 keys: "E, close to the dummy",
                 check: executioner,
                 lands: true,
