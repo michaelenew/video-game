@@ -1,0 +1,71 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started underfall_plain as a Novice. I was standing in water, facing a huge cavern with a falling band far ahead and a grey crag to the right.
+   frame 22: looked all round. Crawlers and four-legged things appeared 23-30 m off, with a herd of lakestilts and a "brackenmaw" about 75 m away.
+   frame 52: looked behind me and saw orange and red boxes on the water, and a forest of posts.
+   frame 480: walked toward the boxes. The game first told me the caravan wagon was 116 m away at -34,34.
+   frame 534: the brackenmaw took down a young lakestilt about 26-32 m from me.
+   frame 653: the herd bolted.
+   frame 1272: walked to a green beam and found a salve pot. Took it (1302).
+   frame 2070: a small crawler wound up a "drop" on me. I dodged and took nothing.
+   frame 2453: tried bare-handed on the crawler (b2) and it hit me for 36.
+   frame 3053: ten seconds more of swinging, with no hit reported.
+   frame 3989: found that the wagon was far up the cliff. The climb bot said it had seen no step it could take.
+   frame 4314: the brackenmaw was 31 m ahead, between me and the cliff. I stood and watched it for five seconds (4614). It did not move on me.
+   frame 6421: something dropped at me from the wall. I dodged, then looked up and saw blue sky through a hole in the roof (6487).
+   frame 7128: from a new spot the climb worked, 8 m up.
+   frame 8450: climbed to the wagon, 39 m up.
+   frame 8984: took the boiled jerkin. Frame 9074: took the guard's spear.
+   frame 9384: looked out over the whole valley from the ledge.
+   frame 9581: picked up the second salve.
+   frame 10549: swapped the jerkin for a mail coat.
+   frame 10972: followed the ledge west; it was more of the same ledge between rock and green walls.
+   frame 11812: first spear blow landed on the crawler (60 damage). A second did 115 (by 12535), leaving it at 156, and then I lost sight of it.
+   frame 16699: walked toward the crag; the bot gave up partway up a slope.
+   frame 18434: climbed to the top of the crag, 84 m up.
+   frame 19132: tried to head for the waterfall from there and got stuck on a high ledge.
+   frame 23775: walking stopped at deep water.
+   frame 25603-27243: swam to the waterfall, looking up at the stones floating beside it.
+   frame 32699: climbed the stones to 185 m and saw open sky.
+   frame 33151: came out on top, at 197 m, onto a flat land with a tall rock tower and green growths.
+   frame 35857: walked to the tower. The climb bot found no step (0 m climbed).
+   frame 36342-39467: circled its base, looking for the slabs I had seen sticking out and jumping at the slope. I never got up.
+   frame 41104: walked back east and saw the tower next to a low ruin-like hill with two masts.
+   frame 41364: stopped.
+
+2. The moments
+   Arrival: (frame 0) I expected some small starting room. I got a vast roofed cavern with a waterfall hundreds of metres off, and I turned round to take it in (22).
+   First sight: (frame 22, then 534) I expected the creatures to come for me. They mostly stood. Then the brackenmaw killed a young lakestilt near me (534), and I turned to watch for two seconds (653) before moving off to the salve.
+   First fight: (frame 2453) I expected to swat a 0.9 m crawler bare-handed. It hit me first and the camera filled with grey wall, so I could not see it. With the spear (11812) my blows did land, though I never saw it die.
+   First death: did not die (964/1000 hp at the end; one blow taken).
+
+3. Where I was lost, bored or stuck
+   frame 3989: the wagon was "55 m ahead" but 35 m above me, and climb said no. I backed off, looked from three places (4314, 4644, 5126) and tried again from below a ledge (7128).
+   frame 8570-8690: "take jerkin" and "take spear" said nothing was in reach at 6 m. I walked closer.
+   frame 16699 and 19132: the walk bot stopped as "slow" on slopes and ledges. I used climb, then a different route.
+   frame 23775-25263: deep water, then a swim that stalled. I held forward and jump myself (25603-27243).
+   frame 35857-39467: the tower. I could see slabs sticking out going up it, but could not find where they start. This was the one dull stretch.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 41364: standing on the upper land looking at the tower and the masted hill. It was something else: I had passed the time and command minimums and decided to stop.
+   I still wanted to climb the tower and reach the masted hill. For the tower, I could not find the first step. For the hill, the goto I tried toward it (-130,610) said a 5 m fall of water lay across the way; I did not try swimming or going round.
+   Not tried: using a salve (I was never low enough), the maul, and fighting the brackenmaw or a large creature.
+
+4. I wish I could ...
+   ... be told how high the wagon was before I tried to walk to it (I was looking for the caravan, frame 3989).
+   ... know what the green, blue and amber beams mean without walking to them (frame 4314).
+   ... find out whether the crawler I hit died or just slipped away (frame 12535).
+   ... keep the camera out of the wall while fighting beside it (frame 2453).
+   ... be shown where a climb begins when I can see its upper steps (tower, frame 35897).
+
+5. It would be cool if ...
+   ... the tower's slabs could be climbed to the top, with a view back down the hole I came out of.
+   ... something up on the top land reacted to me arriving from below; I saw no creature there (33151-41364).
+   ... the brackenmaw's kill left something I could go and look at or take.
+
+6. Would I go on? Yes. Climbing from the lake to the open sky (27243 to 33151) was the best part, and it made me walk straight to the next tall thing I saw (33215 to 35857). I would go back for the tower, the hill with masts and the brackenmaw. What would put me off is more stretches like 35857-39467, where I could see steps and had no way to work out how to reach them.
+
+7. Answers at pauses
+   The game never asked a question at a pause.
+

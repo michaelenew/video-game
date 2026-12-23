@@ -76,7 +76,7 @@ While pinned, `start <other> ...` is refused (`error pinned`, the game never see
 scenario and the classes. Any class is allowed. Set it before each tester's first `start`.
 
 **Placed starts for water**: `underfall_lake <class>` floats the tester in the lake with the Brackenmaw 11 m
-off and after them, `underfall_range <class>` the same from 26 m off; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
+off and after them, `underfall_range <class>` the same from 26 m off; `underfall_shore <class>` it comes at them on dry land from 26 m; `underfall_plain <class>` stands them by the homes of three bred land creatures; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
 `underfall_stones novice` stands them on a stone 20 m over the plunge pool. The game's
 `help` does not name them. For two scenarios in one round, `ready` one and rewrite the other slot's pin file.
 
@@ -170,7 +170,8 @@ the class's own bars as the game's screen shows them. A piece of the wreck is to
 
 **Still not shown:** tree crowns, bushes and grass (woods look like posts); the dark of a cave; water you can see
 into; a curse or a buff on a body; how near a creature is to toppling; dens; the roar of the great fall; the
-valley's waystones and updrafts; a fighter's pose; capture points.
+valley's waystones and updrafts; capture points. (Fighters stand in the game's own pose since 2026-12-23, the
+player's own body included, which every level look had left out.)
 
 **Still told, though no screen shows it:** a bred creature's exact health; `sign blood` and `sign drag` (the game
 does not draw the trail yet, so it is Look's to draw or the rig's to drop); who struck you from off the screen;

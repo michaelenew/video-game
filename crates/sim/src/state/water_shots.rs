@@ -98,7 +98,8 @@ impl World {
     /// **Where shots crossed the water's surface this frame**, for a splash
     /// to be drawn and sounded: every flying thing's leg from `before` to
     /// now, and every line delivered at once on the frame it came out, asked
-    /// `water::crossing`. A query on two snapshots; nothing is kept and
+    /// `water::crossing`; and, thrown by a swimmer, where it broke the surface
+    /// over the hand it left. A query on two snapshots; nothing is kept and
     /// nothing in the simulation reads it. Creatures' sprays, quills and
     /// thrown stones are not in it.
     pub fn splashes(&self, before: &World, mut found: impl FnMut(V3)) {
@@ -106,9 +107,18 @@ impl World {
             return;
         }
         let ground = self.terrain();
-        let mut leg = |a: V3, b: V3| {
+        // `new`: this is the leg it left the hand on.
+        let mut leg = |a: V3, b: V3, new: bool| {
             if let Some(at) = water::crossing(&ground, a, b) {
                 found(at);
+            } else if new
+                && let Some(surface) = ground.water_surface_at(a.x, a.z)
+                && a.y < surface
+                && surface.sub(a.y) < t::body_radius()
+            {
+                // Out of a hand held at the surface (a swimmer's is five
+                // centimetres under it): what it breaks is over the hand.
+                found(V3::new(a.x, surface, a.z));
             }
         };
         // Bolts, gusts and shards: from where they were, or, new this frame,
@@ -117,10 +127,10 @@ impl World {
             ($field:ident) => {
                 for (was, now) in before.$field.iter().zip(self.$field.iter()) {
                     let Some(now) = now else { continue };
-                    let from = was
-                        .filter(|w| w.owner == now.owner && w.travelled < now.travelled)
-                        .map_or_else(|| now.pos.sub(now.dir.scale(now.travelled)), |w| w.pos);
-                    leg(from, now.pos);
+                    let was = was.filter(|w| w.owner == now.owner && w.travelled < now.travelled);
+                    let from =
+                        was.map_or_else(|| now.pos.sub(now.dir.scale(now.travelled)), |w| w.pos);
+                    leg(from, now.pos, was.is_none());
                 }
             };
         }
@@ -134,21 +144,27 @@ impl World {
             match now.kind {
                 EffectKind::Crescent | EffectKind::Javelin => {
                     let from = same.map_or(now.pos, |w| w.head(&ground));
-                    leg(from, now.head(&ground));
+                    leg(from, now.head(&ground), same.is_none());
                 }
                 EffectKind::ShadowFan => {
                     for blade in 0..moves::reaver::blades(now.slot) {
                         let from = same.map_or(now.pos, |w| w.fan_blade_at(blade, &ground));
-                        leg(from, now.fan_blade_at(blade, &ground));
+                        leg(from, now.fan_blade_at(blade, &ground), same.is_none());
                     }
                 }
-                EffectKind::ScytheHead => leg(same.map_or(now.pos, |w| w.home), now.home),
+                EffectKind::ScytheHead => {
+                    leg(same.map_or(now.pos, |w| w.home), now.home, same.is_none());
+                }
                 EffectKind::Haemorrhage | EffectKind::Nail => {
-                    leg(same.map_or(now.pos, |w| w.bolt_at()), now.bolt_at());
+                    leg(
+                        same.map_or(now.pos, |w| w.bolt_at()),
+                        now.bolt_at(),
+                        same.is_none(),
+                    );
                 }
                 // Laid along its line at once.
                 EffectKind::FireCarpet | EffectKind::Tether if same.is_none() => {
-                    leg(now.pos, now.pos.add(now.dir.scale(now.reach)));
+                    leg(now.pos, now.pos.add(now.dir.scale(now.reach)), true);
                 }
                 _ => {}
             }
@@ -156,7 +172,7 @@ impl World {
         for (was, now) in before.players.iter().zip(self.players.iter()) {
             if let Some(Shield::Flying { pos, .. }) = now.shield() {
                 let from = was.shield().and_then(|s| s.world_pos());
-                leg(from.unwrap_or(pos), pos);
+                leg(from.unwrap_or(pos), pos, from.is_none());
             }
             let Action::Active { kind, .. } = now.action else {
                 continue;
@@ -167,7 +183,7 @@ impl World {
                 continue;
             }
             if let Some(out) = hitbox(now).filter(Hitbox::is_a_beam) {
-                leg(out.from, out.to);
+                leg(out.from, out.to, true);
             }
         }
     }

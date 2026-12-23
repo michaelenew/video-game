@@ -1,0 +1,72 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_range as Blood mage. I was swimming in a huge cavern, with a brackenmaw 23 m ahead. I watched it close in.
+   frame 171: It was 6.9 m away. A lakestilt appeared far off.
+   frame 211: Tried Black spike (mmb). My hp dropped 50, and a pounce warning showed. I tried dodging.
+   frame 317: Its pounce hit me for 90.
+   frame 352: Looked down and first understood that I was the blue figure and the red thing was the monster.
+   frame 565: "do attack" landed hits and my hp went up from 703 to 845.
+   frame 694-3094: Kept attacking. At about frame 2900 (f2226 in the game's line) it limped off at 658/6999 and I was at 1000 hp.
+   frame 4294-5208: Followed it and its blood trail. New creatures appeared (lakestilts with a LEADER, four-legged creatures, crawlers).
+   frame 6408: Watched for 20 s. The brackenmaw was gone from view.
+   frame 6762: Went to look at a 5 m many-legged crawler. It rushed me for 94.
+   frame 7275-9166: Fought it to 584/876. Its rushes took me to 275 hp. Several spikes and swings did nothing I could see.
+   frame 9386: Ran away on foot.
+   frame 9440: Saw the waterfall pouring from a hole in the roof, with floating stones spiralling up to it.
+   frame 9443-12863: Walked to the foot of the stones.
+   frame 12887-18327: Told the bot to "climb course". It did the climbing, and I came out at y190 under a blue sky.
+   frame 18381: Looked at a surface land with a rock tower and a mountain with slabs up its side.
+   frame 20516-24441: Walked to the mountain and tried from several sides to get onto the slab stair. I never got off the ground.
+   frame 24680-27386: Walked to the tower, then past it.
+   frame 27440-27840: Found a patch of green stumps and fallen logs, with two thin spires beyond.
+   frame 29343: A walk toward -x,520 ended inside the waterfall shaft at y145, among planks, pillars and ledges with small cones on them.
+   frame 30876-30906: Looked down the shaft at the cavern far below.
+   frame 31046: Jumped off.
+   frame 31474: "fell -- you wake at -21,24, whole". I was back at 1000 hp on a green height.
+   frame 31600: Saw the whole cavern from there, and the brackenmaw "lying still, flank heaving".
+   frame 32211: Walked down to it.
+   frame 33711: Watched it for 25 s. It did not move.
+   frame 35511: "do attack" swung for 30 s from 6.2 m and never connected.
+   frame 35684: Stepped closer, hit it for 194 and 144, then "the brackenmaw falls".
+   frame 35954: Tried crouch, jump, f, e and r. Took a 100 hp hit "from nowhere you can place" somewhere in that sequence.
+   frame 36114-36458: Walked toward a cloud of orange dots and small creatures, pressed f, e, side1, side2 and jump, and looked round. I saw no effect from f, e or the side buttons.
+
+2. The moments
+   Arrival: I expected to see my character. What happened was a flat blue sheet of water with a small red figure in it that I could not place, and the text said I was blue (frame 0). I worked it out only when I looked down (frame 352).
+   First sight: I expected a big monster at 6999 hp to look big. It was a small red shape from behind, and it came from 23 m to 6.9 m while I stood watching (frames 0-171).
+   First fight: I expected to be crushed. It hit me for 90 and 60, but once my swings landed I healed faster than it hurt me and finished a long exchange at full hp (frames 317-3094). The bot did most of the swinging. The crawler was the harder fight (frames 6762-9166): it took me to 275 and I fled.
+   First death: did not die. The nearest thing was jumping down the shaft, where the game put me back whole (frame 31474).
+
+3. Where I was lost, bored or stuck
+   frame 352: Could not tell which figure was me. Looked straight down.
+   frame 9166: Wanted to flee the crawler, but "get away" said "cannot", having seen no ground to jump to. I ran by holding w.
+   frame 9443: "go course" also said "cannot". I walked it by hand.
+   frame 12443-16000: Long stretches of holding w or waiting on the bot, with nothing to decide.
+   frame 21103-24441: Stuck under the mountain stair. "climb" climbed 0 steps three times, held jumps hit a wall, and "go" said an 11 m face lay across.
+   frame 30876: In the shaft, "go" ended "slow" among ledges I could not work out, and "go down" had no target. I jumped.
+   frame 35511: Attack ran 30 s without reaching the lying brackenmaw and did not say it was out of reach.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36458: Standing on the green cavern floor near the small creatures, at 900 hp. Something else: I was past the 10 minutes and the command minimum, and I decided to stop.
+   What I still wanted to do next, and what stopped me from doing it: get to the framed thing at the top of the mountain stair (seen at frames 23200 and 23846), climb the stone stair on the crag (frame 9440), and approach the orange dots. Nothing stopped me from trying the last two but my decision. The mountain stair stopped me because I could not find its lowest step.
+
+4. I wish I could ...
+   see at a glance which figure is me when I am in the water (arriving, frame 0).
+   find out what Black spike and Coagulate cost and do (frames 211 and 6843, when my hp dropped from "nowhere you can place").
+   be shown where a stair starts (at the mountain, frames 21103-24441).
+   be told "out of reach" when attacking (the lying brackenmaw, frame 35511).
+   get something from, or look closely at, the brackenmaw after killing it (frame 35684).
+   know what the orange dots are (frames 6762 and 36144).
+
+5. It would be cool if ...
+   the framed thing on top of the mountain showed something of the whole cavern or the surface from up there.
+   the brackenmaw lying and heaving reacted when you came close, so that finishing it or leaving it felt like a choice.
+   the paired cones on the shaft ledges (frame 29400) were something you could reach and use.
+
+6. Would I go on? Why, or why not?
+   Yes, mostly for the places. The first view of the waterfall and floating stones (frame 9440) made me stop fighting and walk toward it, and coming out under the sky (frame 18327) made me keep walking to see the next landmark. The view back over the cavern (frame 31600) sent me down to the brackenmaw. I would go on less for the fighting, which I mostly handed to the bot, and less for the surface, where the ground between landmarks was bare (frames 24680-27386).
+
+7. Answers at pauses
+   The game asked no questions at any pause.
+

@@ -1604,7 +1604,10 @@ impl Session {
                 let len2 = (ax * ax + az * az).max(0.01);
                 let along = ((tx * ax + tz * az) / len2).clamp(0.0, 1.0);
                 let near = (tx - ax * along).hypot(tz - az * along);
-                if near < 8.0 {
+                // Nearer than it is now, that is: with the creature on top of
+                // her every way out starts within its reach, and all of them
+                // were refused (seven blind walks of nine, 2026-12-23).
+                if near < 8.0f32.min(here - 0.5) {
                     continue;
                 }
                 if !self.line_walkable(me, there) {

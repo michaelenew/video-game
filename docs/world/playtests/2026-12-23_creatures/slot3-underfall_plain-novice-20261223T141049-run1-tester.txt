@@ -1,0 +1,91 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_plain as a Novice. I was in shallow water in a huge cavern, with a distant waterfall, bare-handed.
+   frame 22: Looked round and saw a many-legged crawler, small four-legged things, lakestilts and a "brackenmaw" about 75 m off.
+   frame 622: Stood and watched for 10 s. The near creatures did not move.
+   frame 916: Walked up to a small four-legged creature (1.4 m).
+   frame 1108: The crawler wound up a rush.
+   frame 1162: I sidestepped late and took 94 (hp 906).
+   frame 1194: `get away` refused ("nowhere further ... on ground you have seen"), so I walked off by hand.
+   frame 2091: Set off for the waterfall.
+   frame 4870: Arrived at stone pillars at the foot of it.
+   frame 8565: `climb` took me to y 129, among floating stones.
+   frame 8595: Looked down and the whole screen went flat grey.
+   frame 10591: Came out on top at y 197, with open sky, a tall ledged tower, mountains and a green forest.
+   frame 12303: Saw thin coloured beams far off and did not know what they were.
+   frame 12333: Tried to climb the tower; 0 steps.
+   frame 13163: Jumped about by hand at its foot and gave up on it by frame 14158.
+   frame 14769: Hand-jumped over a rock barrier after `go` stopped at it.
+   frame 20498: Heard "the caravan's wagon, a wheel creaking" while crossing the top.
+   frame 20808: Went to look over a huge hole and walked off it.
+   frame 21288: "fell -- you wake at -21,24, whole", full hp, on a ledge near the wagon. The beams were loot.
+   frame 21440: Took the guard's spear and boiled jerkin.
+   frame 22123: Picked up two salve pots.
+   frame 22870: Walked down to the lakestilt herd.
+   frame 23087: Fought small crawlers. I was hit for 24 and 39 and saw none of my blows land.
+   frame 23929: Went over to the brackenmaw on purpose.
+   frame 24137: Dodged its pounce off the amber floor warning.
+   frame 24191: First hit on it, 108 (6892/7000).
+   frame 25021: After more trading (down to 6379), tried to get away and was refused again.
+   frame 25930: It was still on me in the herd and the dead trees. I ran.
+   frame 26039: Used a salve (758 to 1000).
+   frame 26181: "the brackenmaw limps away to its den".
+   frame 27063: Killed a 1.2 m four-legged spitter, my first kill.
+   frame 27477: Followed the blood and drag marks and found the brackenmaw limping.
+   frame 28377: Told the bot to `fight` it. It landed 22 blows (down to 2749).
+   frame 28696: "your weapon is cracked".
+   frame 28914: The spear splintered. The brackenmaw was TOPPLED at 402.
+   frame 29089: Punched it bare-handed (129 left).
+   frame 29122: "the brackenmaw falls".
+   frame 30980: Took another salve on the run.
+   frame 31581: Tried to walk back to the wagon for the maul; `go` stalled under the cliff (also frame 33328).
+   frame 33711: While trying to fight a tiny legless crawler, a 5 m six-legged thing charged me (-78).
+   frame 33956: Used a salve.
+   frame 34376: By running along the cliff foot I stumbled on a flight of stone steps.
+   frame 35677: `climb` took me 32 m back up to the wagon.
+   frame 36019: Took the wheelwright's maul.
+   frame 36306: Took the mail coat, which set the jerkin down.
+   frame 36406: Dodged left then right to feel the mail's dodge delay. I could not tell from the replies whether the second dodge was refused.
+   frame 36446: Looked at the crag, a mountain with a path winding up it, 390 m off.
+   frame 36666: Jumped and walked on the ledge beside the wagon.
+
+2. The moments
+   Arrival: I expected a tutorial and some kit near me. I got still water, an enormous cavern, no kit and no instruction in the world. The waterfall off the huge column was what I wanted to go to (frame 0).
+   First sight: I expected the creatures to come at once. They stood about, and the brackenmaw's name in the list made me keep clear of it at first and move toward the waterfall instead (frames 22 to 2091).
+   First fight: I expected the crawler to ignore me as it had so far. It wound up a rush, I dodged with 8 frames left and still took 94. I then left without a weapon (frames 1108 to 1194).
+   First death: did not die. The nearest thing was walking off the hole at frame 20808. I expected to die and was put back whole (frame 21288).
+
+3. Where I was lost, bored or stuck
+   frame 1194, 25021, 29212: `get away` said there was nowhere further on ground I had seen, with a creature right beside me. I moved by hand.
+   frame 8595: Looking down on the climb filled the screen with flat grey (the camera seemed to be inside rock).
+   frame 12333 to 14158: Stuck at the foot of the tower. I tried `climb`, `go` (a 5 m face) and held jumps.
+   frame 19268: `go lid hole` said it was "up in the roof, about 55 m below your feet", which confused me. `go 25 90` kept saying unseen even after I looked there.
+   frame 17720 to 20498: The long walk over the flat top was dull: flat grey ground and the same picture for thousands of frames.
+   frame 21745 to 22056: `take salve` said nothing was within reach until I walked to the exact spot.
+   frame 22870 to 23217: `fight` and my own swings at small crawlers showed no damage. I could not tell whether I was missing.
+   frame 31581, 33328: Could not find the way back up to the wagon until I hit the steps by luck.
+   frame 36019 to 36199: The wagon's side filled the screen, so I could not see my maul swings.
+
+3b. Where I was when I stopped, and why
+   frame 36666: Standing by the wagon on the cliff ledge with maul, mail coat and one salve, hp 851. It was "something else": I had passed the 10 minutes and 36000 frames and decided to stop. Not dead, and the game had not ended.
+   What I still wanted to do: walk the winding path up the crag, find a way up the tower on top, try the maul on something, and go see what the brackenmaw's den is. Nothing in the game stopped me.
+
+4. I wish I could ...
+   ... see how to start up the tower; I was trying to climb it from its foot (frame 12333).
+   ... ask `get away` to just run a direction when it finds no safe ground (frame 25021).
+   ... see my own blow connect or miss; I was swinging at small crawlers (frame 23217).
+   ... find the steps up the cliff without luck; I was going back for the maul (frame 31581).
+   ... look down from a height without the screen going grey; I wanted to see how far I had climbed (frame 8595).
+   ... know what a beam was before reaching it; I crossed the whole roof toward them (frames 12303 to 20498).
+
+5. It would be cool if ...
+   the world reacted when the brackenmaw dies. After frame 29122 nothing I saw changed and the two-legged thing carried on beside the body.
+   the brackenmaw fought back while wounded. I saw no attack from it between frames 27477 and 29122 while it lost all its remaining 6379 hp, so the kill felt handed to me.
+   there were something to find on the roof top for having climbed there (frames 10591 to 20498, I found only the hole).
+
+6. Would I go on? Yes. Climbing out of the cavern into sky (frame 10591) made me want to know how big the place is, and the crag path (frame 36446) and tower are still unvisited. What would put me off is fighting with the `fight` command, where I mostly watched (frames 28377 to 29122), and getting stuck at rock faces.
+
+7. Answers at pauses
+   The game asked no questions.
+

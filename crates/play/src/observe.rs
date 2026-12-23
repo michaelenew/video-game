@@ -99,6 +99,13 @@ fn bred_name(kind: usize) -> String {
             _ => "many-legged crawler",
         }
     };
+    // Seen as many: the picture draws every member, and one name for the lot
+    // ("a legless crawler") sent testers looking for a body among the dots.
+    let count = world::genome_of(kind).mind.swarm.count;
+    if count > 0 {
+        let size = m(world::member_half(kind).x) * 2.0;
+        return format!("a swarm, dozens moving as one, each about {size:.1} m");
+    }
     format!("a {body}, about {size} m")
 }
 
@@ -1641,7 +1648,8 @@ impl Session {
         let (was, now) = (before.players[0], after.players[0]);
         // Whose blows landed, noted at the end (`note_strikers`).
         let mut struck = None;
-        if now.health < was.health {
+        // Another class is another full health, and no blow.
+        if now.health < was.health && now.class == was.class {
             // The bred creature whose blow landed on the fighter this frame: its
             // `struck` bit is new, and no creature of its kind had it before.
             let bred = self

@@ -2253,6 +2253,27 @@ pub fn slab_at(m: &Motion, spec: &MoveSpec, yaw: Fx) -> V3 {
     super::actor::spin(V3::new(ahead, Fx::ZERO, Fx::ZERO), yaw)
 }
 
+/// **The moves a body is given**, before any is settled into a motion: what its
+/// plan has, and one to cover a range nothing in it threatens. Whether they
+/// all found a slot is known here.
+pub(super) fn given(g: &Genome, q: &Posture, rest: &build::Body) -> build::MoveSet {
+    let mut set = build::moves(g);
+    let len = proportions(g).len;
+    let (close, mid, long) = super::verdict::coverage(g, q, rest, &set);
+    if !(mid && long) {
+        set.push(build::spec_for(g, MoveKind::Rush, rush_length(len)));
+    }
+    if !close {
+        let kind = if g.sliders.size < fx(1, 2) || g.stance == super::Stance::Limbless {
+            MoveKind::Shoulder
+        } else {
+            MoveKind::Stomp
+        };
+        set.push(build::spec_for(g, kind, len.mul(fx(1, 3))));
+    }
+    set
+}
+
 /// Every move this body has, with its motion -- and, when nothing in it
 /// threatens a range a fighter can stand at (bestiary §1.3), the move that
 /// covers it: a rush for mid and long, which runs through both, and a
@@ -2268,21 +2289,9 @@ pub fn kit_checked(
     g: &Genome,
     q: &Posture,
 ) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize, bool) {
-    let mut set = build::moves(g);
     let len = proportions(g).len;
     let rest = build::body_in(g, q);
-    let (close, mid, long) = super::verdict::coverage(g, q, &rest, &set);
-    if !(mid && long) {
-        set.push(build::spec_for(g, MoveKind::Rush, rush_length(len)));
-    }
-    if !close {
-        let kind = if g.sliders.size < fx(1, 2) || g.stance == super::Stance::Limbless {
-            MoveKind::Shoulder
-        } else {
-            MoveKind::Stomp
-        };
-        set.push(build::spec_for(g, kind, len.mul(fx(1, 3))));
-    }
+    let set = given(g, q, &rest);
     let mut out: [Option<(MoveSpec, Motion)>; build::MAX_MOVES] = [None; build::MAX_MOVES];
     let mut n = 0;
     for spec in set.iter() {
