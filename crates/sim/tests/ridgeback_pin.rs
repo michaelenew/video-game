@@ -225,7 +225,17 @@ const PINNED: [(Class, u64); 6] = [
     // the Bulwark's, at a hundred percent, did not.
     (Class::Champion, 0xfbacfef552cf3608),
     (Class::Bulwark, 0x0514478fd7c7f116),
-    (Class::ShadowReaver, 0x7f5c84005be0965f),
+    // Hers alone moved 2026-12-15, deliberately: a full tally holds and goes at
+    // once, the Plunge staggers, Gallows keeps half the marks, `E` is the
+    // Sentence (exploration 0040). Every other class is the number it was.
+    // And again 2026-12-16, hers alone: a finisher's press holds the tally, the
+    // lotus is thrown with the shadow at her heel, Gallows ends on a body.
+    // And 2026-12-16 (the art pass's second round), hers alone, with no
+    // change of hers: a lotus thrown from the heel keeps where it began in
+    // `Effect::home`, which is hashed, so the pictures can draw the throw.
+    // Measured again 2026-12-23, hers alone: both of the changes above and the
+    // world line's (creatures, water, land) in one build.
+    (Class::ShadowReaver, 0xdf5067349d079048),
     // The Blood mage's alone again 2026-11-08, deliberately: a held click is
     // the held move and never the tap first (from play). Before that, round three --
     // the head a weight on a chain, the chain on her left hand, the Red

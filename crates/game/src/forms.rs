@@ -30,6 +30,7 @@ use crate::shapes::hash01;
 
 mod bluff;
 pub mod cavern;
+pub mod climb;
 pub mod fallwall;
 pub mod field;
 pub mod growth;

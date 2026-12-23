@@ -70,6 +70,12 @@ away from the shadow slowly cleans himself.
 Marks are drawn **on the victim**, as pips both players can read. That is the counterplay
 made visible: a fighter watching his own marks climb knows what is coming and where from.
 
+**The lotus is drawn as the blades and nothing else** (2026-12-17, 0040 A15-A17): twelve stars at the
+size that cuts (0.44 m), violet and crimson trails a few frames long, and nothing on the floor -- no
+wheel, spokes, stripe or ring. Thrown from her heel they fly with the shadow as one tight cluster and
+open into the flower as it lands; that gathering is a picture only, the cutting reach is the
+simulation's and unchanged.
+
 The attending shadow marks nothing. It is at her shoulder; there is nothing being set up.
 
 ### The cash-in

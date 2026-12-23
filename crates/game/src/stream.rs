@@ -193,7 +193,7 @@ pub struct Stream {
     /// What grows on the Underfall's ground (`crate::growth`).
     growth: crate::growth::Layers,
     /// The dens its kinds leave at home (`crate::marks`).
-    marks: crate::marks::Marked,
+    marks: crate::dens::Marked,
     /// The crystals of the Underfall's roof (`crate::crystal`).
     crystals: crate::crystal::Crystals,
 }
@@ -774,7 +774,7 @@ pub fn stream(
     // What its kinds leave where they live: a den at each home that holds one
     // (`sim::breed::marks`), and cold where the kind is gone.
     if w.arena == sim::arena::ArenaId::UNDERFALL {
-        crate::marks::update(
+        crate::dens::update(
             &mut commands,
             &mut meshes,
             &mut st.marks,

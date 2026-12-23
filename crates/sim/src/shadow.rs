@@ -712,12 +712,13 @@ pub fn resting(p: &Player) -> bool {
 }
 
 /// **Gallows' drive** (2026-10-18): along `dir` for `frames` frames, covering
-/// `tuning::gallows_drive`, then the speed is cut to `tuning::gallows_kept`
-/// of itself. Which way is `aim::rise_dir`'s.
-pub fn begin_rise(p: &mut Player, dir: V3, frames: u16) {
+/// `length` -- `tuning::gallows_drive`, or less when it ends on a body
+/// (2026-12-16) -- then the speed is cut to `tuning::gallows_kept` of itself.
+/// Which way and how far is `aim::rise_to`'s.
+pub fn begin_rise(p: &mut Player, dir: V3, length: Fx, frames: u16) {
     let Some(mut shadow) = of(p) else { return };
     let frames = frames.clamp(1, u8::MAX as u16 - 1);
-    let speed = t::gallows_drive().div(DT.mul(Fx::from_int(frames as i32)));
+    let speed = length.div(DT.mul(Fx::from_int(frames as i32)));
     shadow.rise = dir.scale(speed);
     // One more than the drive: the last is the frame its speed is cut.
     shadow.rising = frames as u8 + 1;
@@ -861,26 +862,130 @@ fn step_her_dash(p: &mut Player) {
 /// Once per victim per *event* -- a copy, a lotus pass, a recall -- and the
 /// callers are what make it once: each already remembers whom it has cut.
 /// A new mark restarts the fade, so a victim the shadow is still working does
-/// not lose the count it is building.
+/// not lose the count it is building. **The fifth buys a longer hold**
+/// (`mark_full_hold`, 2026-12-15): a full tally is the thing she is working
+/// toward, so it stays long enough to be cashed.
 pub fn mark(victim: &mut Player) {
     victim.marks = victim.marks.saturating_add(1).min(t::mark_cap());
-    victim.mark_clock = t::mark_fade();
+    victim.mark_clock = clock_for(victim.marks);
+}
+
+/// How long the clock runs with `marks` on a body: one fade, or the full
+/// tally's hold.
+///
+/// **A mark lands and the clock ticks on the same frame**, so a clock set to
+/// the hold would show five for one frame less than the hold says
+/// (`reavercheck` R2: 239 frames against the promised 240). The full tally's
+/// is set one over it, so that "holds for 240 frames" is 240 frames on screen.
+pub fn clock_for(marks: u8) -> u16 {
+    if full_tally(marks) {
+        t::mark_full_hold().saturating_add(1)
+    } else {
+        t::mark_fade()
+    }
+}
+
+/// Is this fighter in the middle of a finisher -- the wind-up or the blow of
+/// anything that cashes the tally (`moves::reaver::cashes`)?
+///
+/// **The clock stands still on whoever she is cashing** (2026-12-16, `R3` of
+/// the promise card): the Reave takes six frames to land and the Plunge
+/// takes as long as the fall, and a tally that faded in between spent the
+/// press on fewer marks than were there when she pressed. From play: "the
+/// stacks feel like they are always slipping away right before I cash in".
+pub fn is_cashing(p: &Player) -> bool {
+    p.class == Class::ShadowReaver
+        && matches!(
+            p.action,
+            Action::Startup { kind, .. } | Action::Active { kind, .. }
+                if moves::reaver::cashes(kind)
+        )
 }
 
 /// Run a fighter's marks down: one every `mark_fade` frames since the last
-/// mark or the last fade.
-pub fn fade_mark(p: &mut Player) {
+/// mark or the last fade -- **except a full tally, which holds and then goes
+/// all five at once** (2026-12-15), so the picture is one thing breaking and
+/// not five slipping away one at a time. `cashed` is that somebody is in the
+/// middle of a finisher on this body ([`is_cashing`]): nothing fades then.
+pub fn fade_mark(p: &mut Player, cashed: bool) {
+    p.mark_broke = p.mark_broke.saturating_sub(1);
+    p.cashed_for = p.cashed_for.saturating_sub(1);
+    p.plunged_for = p.plunged_for.saturating_sub(1);
+    if cashed && p.marks > 0 {
+        return;
+    }
     if p.marks == 0 {
         p.mark_clock = 0;
         return;
     }
     p.mark_clock = p.mark_clock.saturating_sub(1);
     if p.mark_clock == 0 {
-        p.marks -= 1;
-        if p.marks > 0 {
-            p.mark_clock = t::mark_fade();
+        if full_tally(p.marks) {
+            p.marks = 0;
+            p.mark_broke = BROKEN_FOR;
+        } else {
+            p.marks -= 1;
+            if p.marks > 0 {
+                p.mark_clock = t::mark_fade();
+            }
         }
     }
+}
+
+/// How many frames the picture of a full tally breaking is kept: presentation
+/// only, in the snapshot because a clock the renderer kept would pop on a
+/// rollback.
+pub const BROKEN_FOR: u8 = 24;
+
+/// How many frames the pictures of a cash-in and of a Plunge's shock are kept
+/// (2026-12-16, the art pass): presentation only, in the snapshot for the
+/// same reason as [`BROKEN_FOR`].
+pub const PICTURE_FOR: u8 = 28;
+
+/// **The Sentence lands** (2026-12-15): lay the death mark on `victim`, whose
+/// health after the blow is `health`. A second Sentence on the same body runs
+/// the clock again and keeps what is banked. Health is read after the blow, so
+/// the Sentence's own damage is not echoed.
+pub fn sentence(victim: &mut Player, by: u8) {
+    if victim.sentence == 0 {
+        victim.sentence_pool = 0;
+    }
+    victim.sentence = t::sentence_for();
+    victim.sentence_by = by;
+    victim.sentence_hp = victim.health;
+}
+
+/// Run a sentence a frame: bank what the body has lost since the last look and
+/// say whether it just ran out and should be echoed. A body that has died, or
+/// whose sentencer has, is let go.
+pub fn run_sentence(victim: &mut Player, sentencer_alive: bool) -> bool {
+    victim.sentence_pop = victim.sentence_pop.saturating_sub(1);
+    if victim.sentence == 0 {
+        return false;
+    }
+    if victim.health <= 0 || !sentencer_alive {
+        victim.sentence = 0;
+        victim.sentence_pool = 0;
+        return false;
+    }
+    let lost = victim.sentence_hp - victim.health;
+    if lost > 0 {
+        victim.sentence_pool += lost;
+    }
+    victim.sentence_hp = victim.health;
+    victim.sentence -= 1;
+    victim.sentence == 0
+}
+
+/// What the echo deals: the pool's share, and no more than
+/// `tuning::sentence_echo_cap` of his full bar. Spent when read.
+pub fn echo_of(victim: &mut Player) -> i32 {
+    let most = victim.full_health() * t::sentence_echo_cap() / 100;
+    let echo = (victim.sentence_pool * t::sentence_echo() / 100).min(most);
+    victim.sentence_pool = 0;
+    victim.sentence_pop = t::sentence_pop();
+    victim.echo_share = (echo * 100 / victim.full_health().max(1)).clamp(1, 100) as u8;
+    echo
 }
 
 /// What a finisher that spends `marks` is worth, as a multiple of itself:

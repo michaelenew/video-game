@@ -105,6 +105,9 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Awake for one job** (2026-12-23, the owner: "introduce the 3 click system one piece at a time"): the plan is
+  [`intro-clicks/`](../intro-clicks/README.md), a proposal. One worker builds the throwaway flag
+  (`claude/world-systems-clicks`, not for the line); then three blind walks an arm. Hold at 23:20Z.
 - **Parked** (2026-12-23), until the coordinator wakes the seat: no workers, no check-ins.
 - **Offer 07 sent** (2026-12-23; [offer-07](../systems/offer-07.md)): the morph close and hiding,
   a meal that shows, the first class at the top. Gate PASS at a1e277ff on line 03883a8c (re-offered

@@ -4,7 +4,7 @@ The owner (backlog 9): "worth looking into how we fold this into the procedural 
 behavior and artifact. Digging dens or making mounds, webs, nests, scratch marks, etc are all
 marks that can make a place feel inhabited and alive." Branch `marks` from
 `claude/world-creatures` (9b6c42f9). Code: `crates/sim/src/breed/marks.rs`,
-`crates/game/src/marks.rs`, `crates/sim/tests/marks.rs`.
+`crates/game/src/dens.rs`, `crates/sim/tests/marks.rs`.
 
 ## What a mark is in the genome: a reading, not a gene
 
@@ -50,7 +50,7 @@ the pit stays the builder's.
   (**`size_of::<Pool>()` is still 496 B**, test `marks_are_static_and_cost_no_bytes`), nothing in
   `World::shift` (a mark is the map's own point), no frame of `advance` reads it, no allocation.
 - **Renderer:** one entity and one mesh a den, built only while the camera is within 140 m of it,
-  dropped past 170 m (`game::marks::update`, called where `stream.rs` calls the growth's). A fresh
+  dropped past 170 m (`game::dens::update`, called where `stream.rs` calls the growth's). A fresh
   den is about 650 vertices (a heap of ~25 lumps, the arch, a scrape), a cold one about 300. The
   Underfall has three. `Paint::white()`, the material everything standing still uses, so **no new
   pipeline** for `game::warm`.

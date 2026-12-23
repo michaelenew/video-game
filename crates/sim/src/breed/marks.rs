@@ -9,7 +9,7 @@
 //! answer ([`super::ecology_baked::Placed::lives`]). So it has **no byte in the
 //! `World`, none in the [`super::world::Pool`], nothing in `World::shift`, and
 //! no frame of the simulation ever reads it** -- the renderer asks for the table
-//! (`crates/game/src/marks.rs`) and draws it. Whether the kind has been killed
+//! (`crates/game/src/dens.rs`) and draws it. Whether the kind has been killed
 //! in this match is the pool's own `slain` bit, which the renderer reads where
 //! it already reads the snapshot; a slain kind's mark goes cold with no byte
 //! kept for it.

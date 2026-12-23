@@ -25,6 +25,12 @@ Three appeals, each borrowed from a different kind of game:
 The tension between the second and third rows is the point: the tools are
 strong, and the challenges are stronger still.
 
+**No waste** (the owner, 2026-12-23): *"No redundant moves, no 'bigger is
+different because it's bigger'. Differences in kind are how we express
+differences in scale and advancement."* A new move, ability or stage earns its
+place by doing something no other one does. A later thing is not the earlier
+thing with larger numbers; it is a different kind of thing.
+
 ## 2 · Monster fights: soulslike
 
 **Fair, but tough. Winning is a legitimate accomplishment**, reached with
@@ -87,6 +93,12 @@ any of the rest of the kit.
 class, then subclasses, earned by trials -- a way to unlock parts of the character
 without swapping parts out, and a thread for §5's "forward". Ideas and open
 questions are [exploration/0039](exploration/0039_class_advancement.md).
+
+**The ability layer** (the owner, 2026-12-20): bigger abilities on `Q`, `E`, `1`, `2`, `3`
+over the three-click core, doled out a stage at a time -- a ramp of power, then a plateau where
+complexity is added. Equipment gates and strengthens abilities rather than the clicks, which
+replaces the weapon direction above. Versus is an open loadout fixed for the match. See
+[exploration/0041](exploration/0041_the_ability_layer.md).
 
 How this meets what is already written in [parked.md](parked.md):
 

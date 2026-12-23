@@ -24,6 +24,12 @@ revisions written against the old system and are kept as source material, not as
 
 ## No cooldowns
 
+> **Under review, 2026-12-20.** The owner's ability layer
+> ([exploration/0041](exploration/0041_the_ability_layer.md)) adds bigger abilities on top of the
+> three clicks, limited per ability -- by charge earned from hits, by a cooldown ("a cooldown is
+> just earning survival"), or by what is in the world. What follows stays true of the core
+> loop; how it is rewritten for the layer above is AB-7.
+
 Abilities have **no cooldowns**. They are balanced by:
 
 1. **Frame data** — startup, active, and recovery windows. The cost of throwing out a
