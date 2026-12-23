@@ -595,6 +595,7 @@ fn main() {
         // The dying hunter on the Underfall's wake ledge.
         .init_resource::<hunter::Hunter>()
         .add_systems(Update, (hunter::spawn, hunter::pose).chain())
+        .add_systems(Update, hunter::shot.after(drive_camera))
         .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.

@@ -16,8 +16,8 @@ use crate::skeleton::{Joint, Skeleton, Skin, skeleton_for, solve};
 /// How high the spine stands from the ground, radians.
 const PITCH: f32 = 45.0;
 /// How far the chest is tipped toward the ground from facing the recruit,
-/// degrees.
-const TIP: f32 = 18.0;
+/// degrees; negative, turned a little to the roof.
+const TIP: f32 = -8.0;
 /// The hips' joint over the ground: lying on one of them.
 const HIPS: f32 = 0.17;
 /// The whole body is swung this far about the hips, head end toward the
@@ -104,7 +104,7 @@ fn straight(frame: f32, aim: V3, watch: V3) -> Lie {
     let sk = Lie::skeleton();
     let deg = math::deg;
     // Lay the body: the spine pitched up from the ground toward `+z`, then
-    // rolled about itself until the chest faces `+x`, tipped a little down.
+    // rolled about itself until the chest faces `+x`, barely tipped.
     let u = [0.0, deg(PITCH).sin(), deg(PITCH).cos()];
     let turn = Quat::axis_angle(u, deg(90.0 - TIP)).mul(Quat::from_x(deg(90.0 - PITCH)));
     let at = sub([0.0, HIPS, 0.0], turn.rotate([0.0, sk.hip_height, 0.0]));
@@ -118,7 +118,7 @@ fn straight(frame: f32, aim: V3, watch: V3) -> Lie {
         Pose::rest()
             // Heaved up from the waist, away from the ground.
             .spine(-7.0, 9.0, -6.0)
-            .chest(-8.0 - 5.0 * full, 5.0, -45.0)
+            .chest(-8.0 - 5.0 * full, 5.0, -15.0)
             .clavicle_l(4.0, 6.0)
             .clavicle_r(30.0, 4.0 + 6.0 * full)
     };
@@ -137,7 +137,13 @@ fn straight(frame: f32, aim: V3, watch: V3) -> Lie {
         let knee = reach_floor(hip, knee_way, knee_y, thigh);
         let foot = reach_floor(knee, foot_way, foot_y, shin);
         let mid = scale(add(hip, foot), 0.5);
-        ik::reach(&mut pose, &sk, upper, into(foot), back.rotate(sub(knee, mid)));
+        ik::reach(
+            &mut pose,
+            &sk,
+            upper,
+            into(foot),
+            back.rotate(sub(knee, mid)),
+        );
     }
 
     // The arm propping them: elbow on the ground under the shoulder, forearm
@@ -168,7 +174,10 @@ fn straight(frame: f32, aim: V3, watch: V3) -> Lie {
     // The upper arm lifted up and out from the head, the forearm and hand
     // laid along the line: the hood would hide a straight arm from the
     // recruit, who sees it from behind.
-    let lifted = normalize_or(add(add(scale(way, 0.55), [0.0, 0.55, 0.0]), [0.62, 0.0, 0.0]), way);
+    let lifted = normalize_or(
+        add(add(scale(way, 0.55), [0.0, 0.55, 0.0]), [0.62, 0.0, 0.0]),
+        way,
+    );
     let elbow = add(shoulder, scale(lifted, sk.bone(Joint::ArmR).length));
     let hand = add(elbow, scale(way, sk.bone(Joint::ForearmR).length));
     let mid = scale(add(shoulder, hand), 0.5);
@@ -189,9 +198,11 @@ fn straight(frame: f32, aim: V3, watch: V3) -> Lie {
         .rotate(back.rotate(normalize_or(sub(watch, head), [1.0, 0.0, 0.0])));
     let yaw = math::to_deg(want[0].clamp(-1.0, 1.0).asin());
     let nod = math::to_deg((-want[1]).atan2(want[2]));
-    let pose = pose
-        .neck(nod * 0.4 - 3.0 * full, -12.0, yaw * 0.4)
-        .head(nod * 0.55 - 2.0 * full, -14.0, yaw * 0.6);
+    let pose = pose.neck(nod * 0.4 - 3.0 * full, -5.0, yaw * 0.4).head(
+        nod * 0.55 - 2.0 * full,
+        -7.0,
+        yaw * 0.6,
+    );
 
     Lie {
         turn,
@@ -206,15 +217,14 @@ fn reach_floor(from: V3, way: [f32; 2], y: f32, length: f32) -> V3 {
     let drop = from[1] - y;
     let flat = (length * length - drop * drop).max(0.0).sqrt();
     let n = (way[0] * way[0] + way[1] * way[1]).sqrt();
-    let p = [
-        from[0] + way[0] / n * flat,
-        y,
-        from[2] + way[1] / n * flat,
-    ];
+    let p = [from[0] + way[0] / n * flat, y, from[2] + way[1] / n * flat];
     if drop.abs() <= length {
         p
     } else {
-        add(from, scale(normalize_or(sub(p, from), [0.0, -1.0, 0.0]), length))
+        add(
+            from,
+            scale(normalize_or(sub(p, from), [0.0, -1.0, 0.0]), length),
+        )
     }
 }
 
@@ -224,7 +234,7 @@ mod tests {
 
     /// The real mark and the wake spot, in the hunter's frame, near enough.
     const AIM: V3 = [0.0, -21.0, 528.0];
-    const WATCH: V3 = [2.25, 1.6, -0.1];
+    const WATCH: V3 = [2.25, 1.6, -2.0];
 
     fn joint(l: &Lie, j: Joint) -> V3 {
         l.place(l.skin().origin[j.index()])
@@ -237,9 +247,12 @@ mod tests {
             let skin = l.skin();
             for j in crate::skeleton::JOINTS {
                 let p = l.place(skin.origin[j.index()]);
-                println!("{frame} {:12} {:6.2} {:6.2} {:6.2}", j.name(), p[0], p[1], p[2]);
                 assert!(p[1] > -0.01, "{} under the ground: {p:?}", j.name());
-                assert!(p[0].abs() < 0.7 && p[2] < 1.2 && p[2] > -1.6, "{}: {p:?}", j.name());
+                assert!(
+                    p[0].abs() < 0.7 && p[2] < 1.2 && p[2] > -1.6,
+                    "{}: {p:?}",
+                    j.name()
+                );
             }
             for j in [
                 Joint::ShinL,
@@ -256,7 +269,6 @@ mod tests {
             let way = normalize_or(sub(h, s), [0.0; 3]);
             let want = normalize_or(sub(AIM, s), [0.0; 3]);
             let off = math::dot(way, want).acos().to_degrees();
-            println!("{frame} arm off {off}");
             assert!(off < 12.0, "the forearm is {off} degrees off");
         }
     }
@@ -265,12 +277,14 @@ mod tests {
     fn faces_the_recruit() {
         let l = lie(0.0, AIM, WATCH);
         let skin = l.skin();
-        let face = l.turn.rotate(skin.rot[Joint::Head.index()].rotate([0.0, 0.0, 1.0]));
+        let face = l
+            .turn
+            .rotate(skin.rot[Joint::Head.index()].rotate([0.0, 0.0, 1.0]));
         let head = joint(&l, Joint::Head);
         let off = math::dot(face, normalize_or(sub(WATCH, head), [0.0; 3]))
             .acos()
             .to_degrees();
-        assert!(off < 35.0, "the face is {off} degrees off");
+        assert!(off < 25.0, "the face is {off} degrees off");
     }
 
     #[test]

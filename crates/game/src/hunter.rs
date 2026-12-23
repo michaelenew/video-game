@@ -52,7 +52,13 @@ fn wanted(w: &sim::World) -> bool {
 /// The hunter's frame in the picture: where the ground under the hips is,
 /// and the turn that takes `+z` to the flat way to what is pointed at.
 fn frame_of(w: &sim::World) -> (Vec3, Quat) {
-    let v = |v: sim::V3| Vec3::new(v.x.to_f32_for_render(), v.y.to_f32_for_render(), v.z.to_f32_for_render());
+    let v = |v: sim::V3| {
+        Vec3::new(
+            v.x.to_f32_for_render(),
+            v.y.to_f32_for_render(),
+            v.z.to_f32_for_render(),
+        )
+    };
     let at = v(sim::underfall::orders::hunter(w));
     let to = mark(w) - at;
     (at, Quat::from_rotation_y(to.x.atan2(to.z)))
@@ -97,8 +103,7 @@ pub fn spawn(
         return;
     }
     let reaver = crate::models::model_of(sim::Class::ShadowReaver).expect("the Reaver has a model");
-    let scene =
-        server.load(GltfAssetLabel::Scene(0).from_asset(crate::models::MODELS[reaver].1));
+    let scene = server.load(GltfAssetLabel::Scene(0).from_asset(crate::models::MODELS[reaver].1));
     let root = commands
         .spawn((Transform::default(), Visibility::Hidden))
         .id();
@@ -136,16 +141,13 @@ pub fn spawn(
         ..default()
     });
     let lamp = commands
-        .spawn((
-            Transform::from_translation(LANTERN),
-            Visibility::default(),
-        ))
+        .spawn((Transform::from_translation(LANTERN), Visibility::default()))
         .id();
     commands.entity(root).add_child(lamp);
     let part = |commands: &mut Commands,
-                    mesh: Handle<Mesh>,
-                    material: &Handle<StandardMaterial>,
-                    at: Vec3| {
+                mesh: Handle<Mesh>,
+                material: &Handle<StandardMaterial>,
+                at: Vec3| {
         let e = commands
             .spawn((
                 Mesh3d(mesh),
@@ -241,11 +243,14 @@ fn pool_mesh(radius: f32) -> Mesh {
         index.extend([0, b, a, a, b, c, b, d, c]);
     }
     let up = vec![[0.0, 1.0, 0.0]; at.len()];
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, up)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colour)
-        .with_inserted_indices(Indices::U32(index))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, up)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colour)
+    .with_inserted_indices(Indices::U32(index))
 }
 
 /// The model's own copy of a mesh: her blades cut away (every triangle held
@@ -296,7 +301,10 @@ fn dressed(mesh: &Mesh, hands: [u16; 2]) -> Mesh {
         .map(|((j, a), p)| {
             let legs = JOINTS.get(j).is_some_and(|j| {
                 use view::Joint::*;
-                matches!(j, ThighL | ThighR | ShinL | ShinR | FootL | FootR | ToeL | ToeR)
+                matches!(
+                    j,
+                    ThighL | ThighR | ShinL | ShinR | FootL | FootR | ToeL | ToeR
+                )
             });
             let head = j == view::Joint::Head.index();
             // As bound: the mask is the front of the head under the eyes.
@@ -416,6 +424,34 @@ pub fn ready(
         hunter.joints = Some(joints);
         if crate::platform::flag("--profile") {
             eprintln!("the hunter is ready");
+        }
+    }
+}
+
+/// `SHOT_HUNTER=degrees,metres,height` puts the camera that far from the
+/// figure, the angle round from the way they point toward the recruit's side,
+/// looking at `height` over the ground: a picture hook, as `SHOT_PORTRAIT`
+/// is for a fighter.
+pub fn shot(
+    sim: Res<crate::Sim>,
+    hunter: Res<Hunter>,
+    mut cameras: Query<&mut Transform, With<Camera3d>>,
+) {
+    let Some(spec) = crate::platform::env("SHOT_HUNTER") else {
+        return;
+    };
+    let v: Vec<f32> = spec.split(',').filter_map(|v| v.parse().ok()).collect();
+    let (&[deg, far, height], Some(_)) = (v.as_slice(), hunter.root) else {
+        return;
+    };
+    let (at, turn) = frame_of(&sim.cur);
+    let look = at + turn * Vec3::new(0.05, height, 0.1);
+    let way = turn * Quat::from_rotation_y(deg.to_radians()) * Vec3::new(0.0, 0.28, 1.0);
+    for mut tf in &mut cameras {
+        // The still world's shadow camera is orthographic and elsewhere.
+        if tf.translation.distance(at) < 60.0 {
+            *tf =
+                Transform::from_translation(look + way.normalize() * far).looking_at(look, Vec3::Y);
         }
     }
 }
