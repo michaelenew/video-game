@@ -184,11 +184,6 @@ pub const EASY_R: i32 = 430;
 /// from.
 pub const WEST_PAD: (i32, i32) = (-40, 53915);
 pub const EAST_PAD: (i32, i32) = (730, 54320);
-/// **The arm's upper stones over the apron and the west side, wider where
-/// they stand** (the arm's stone, its radius): the hops a slip from which
-/// comes down on dry ground, 12 to 20 m below, have a narrower gap. No stone
-/// moves, and the bypasses are placed before this.
-pub const WIDER: [(usize, i32); 4] = [(4, 320), (6, 330), (7, 290), (8, 355)];
 /// How many tall spires stand about the foot: behind it, north and east of
 /// the lookout (round 10: one; there were three, and west of the lookout).
 pub const LOOSE: usize = 1;
@@ -1251,9 +1246,6 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
         stands.push(west);
         let mut by_west = vec![stands.len() - 1];
         by_west.extend(route.iter().copied());
-        for &(j, r) in &WIDER {
-            stands[route[j]].form = Form::Disc { r };
-        }
         route.push(look);
         by_west.push(look);
         arms.push(Route {
