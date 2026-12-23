@@ -1,6 +1,8 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
 - **RESUMED 04:16Z (coordinator; the owner's word). Two workers at most. At 08:20Z finish what is in hand and hold. If a turn fails on a usage limit, stop.** Offers 1 and 2 are on the line (f889a3af, merged here). Order:
+  - **OFFER 3, 2026-12-23 05:55Z: the climb's stones.** Gate PASS at f042284a on the line 88ab3d18 (3207 passed, 600 s, TIMING OK). Pictures: docs/world/look15/stones/.
+  - Running: summit (cost, last pictures); look15/palette (job 2: the school owns the one vivid colour, on magic parts and the markings by them, design.md R2; each kind its own quieter body colour, kept apart from its neighbours' and the floor; crests as tissue, not boards).
   1. The two parked jobs, offered apart: the stones (tops judged right 04:20Z; cost and other places being measured) and the top (blades out; cost, last pictures, the edge by the class rock).
   2. The creature skins' palette: colour by each kind's school of magic, neighbours told apart at a glance, crests not pale boards.
   3. Den mouths lost in the grass at 3 m; the spiral's builder reading as the maker.
