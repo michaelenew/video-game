@@ -513,6 +513,10 @@ pub struct FightDecl {
     /// it -- a cat standing on a wall top. Off, it is on the floor, as every
     /// creature always was.
     pub keeps_height: bool,
+    /// **It swims** where the water is deeper than its draught, rather than
+    /// walking the bed (`valley::roam::Swim`). None: a body on foot, which
+    /// will not step into water over `water_roam_deep`.
+    pub swims: Option<fn(&crate::monster::Monster) -> crate::valley::roam::Swim>,
     /// **Its pace this frame**, times its speed: the Pair's survivor,
     /// enraged, runs past its gallop. `None` is one.
     pub pace: Option<fn(&crate::monster::Monster) -> Fx>,
@@ -705,6 +709,7 @@ impl FightDecl {
         radius: None,
         bodies: 1,
         keeps_height: false,
+        swims: None,
         pace: None,
         glance: None,
         lob_height: None,

@@ -1489,3 +1489,103 @@ Underfall round 13 goes now.
   summit::solids(), sets the_top_is_twenty_five_rocks to 13, repoints
   PEAK_HEAD; Look reads sim::shelf::peak::{PEAK,TALL}; then summit::PEAK
   goes. Shelf lead parked.
+
+## 2026-12-23 01:05 UTC — Engine's water merged
+
+- Merged whole: `claude/world-engine` b3d3a4f2 (swimmers fight, swim 0.55,
+  wade 0.75; shots 75% in water, damage to no less than 60% over 10 m; fire
+  half over water; animals dive and surface; two freezes gone). gate.sh on
+  the merge with the line (f94180b8): PASS in 1377 s, 3156 passed, 0 failed,
+  41 ignored (was 37), TIMING OK. 420 s of that was building.
+- Known: nobody has played it; swimmer stands up to slash (pose owed, Look
+  and Rig: water-bodies/swim-attack-pose.md); shots 1-3 m short near the end
+  of range one aim in five; browser page type-checked only.
+- Queue: Underfall f620e4c4 and Creature bf675b45, gated together next.
+
+## 2026-12-23 01:30 UTC — Engine's last merged; Creature's restock sent back
+
+- Merged whole (fast-forward): `claude/world-engine` 11a0cbcd. Sits on the
+  line (1af03875); gate PASS at 7bb69639 (573 s, 3163 passed), status file
+  only since. The Brackenmaw swims after a fighter into deep water; drawn
+  water and simulated water now agree in the Underfall (9,357 m2 -> 0).
+  Engine parked.
+- Creature bf675b45 NOT merged: gated with the line and Underfall f620e4c4,
+  3 stone tests fail (a stamp windup dropped after one frame, target in
+  shallows). Creature woken with one worker to find the cause.
+- Underfall f620e4c4: gating alone on the new line.
+
+## 2026-12-23 01:50 UTC — Underfall's view rock merged
+
+- Merged whole: `claude/world-underfall` f620e4c4 (one flat rock atop the
+  builder's hill with the fall, climb and lake in one sight; the Shelf's
+  mountain handed over). gate.sh on the merge with the line (740d8390):
+  PASS in 883 s, 3166 passed, 0 failed.
+- Known: nothing marks the view from below; the rock is behind the brow and
+  looks like turf; unwalked. Upper climb for skill 75 still 0/10: catching
+  ledges failed, switchbacks being tried on one stretch.
+- Look holds the second working slot (Engine parked).
+
+## 2026-12-23 02:00 UTC — Creature's living Underfall merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 2221f15b. Sits on
+  the line (1e4b45fd); its gate PASS in 552 s, 3167 passed, stands.
+- No relict wakes; 33 kinds all live; homes re-placed on the ground as the
+  water now lies. The stone failures were test staging (a blow written into
+  a swimmer resting under water), not a lost warning; no assertion changed.
+- Known: east bank kills a stander in 14 s (walker takes 0); bodies on the
+  main way 106 against 172; row 5 loses windups to the depth check; no
+  walks or pictures of the re-stocked place. Den rule is Creature's first
+  job when next woken. Creature parked.
+
+## 2026-12-23 02:35 UTC — Rig's last merged
+
+- Merged whole: `claude/world-rig` (the head gated). gate.sh on the merge
+  with the line (6395e4b7): PASS in 1048 s, 3173 passed, 0 failed. Only
+  crates/play, rig/ and docs/.
+- My call on what the tool tells unseen: off-screen attackers by side and
+  distance, and the Brackenmaw's fall or flight, stay (hearing); pieces
+  within 12 m never on screen are a leak, to come out when Rig is woken.
+- Rig parked. Owed when woken: the bot fighting in water; the way home off
+  a crag; skill 75 skipping a line stone.
+- Queue: Look 80b18801 (creature skin), full gate next.
+
+## 2026-12-23 02:35 UTC — Systems 07 merged
+
+- Merged whole (fast-forward): `claude/world-systems` 5fe03953. Sits on the
+  line (03883a8c); gate PASS at a1e277ff (471 s, 3192 passed), two docs
+  since. Morph stays close and hides; feeding a trophy shows; a Novice may
+  take a first class at the broken rock on top.
+- Unwalked, class keys never pressed in the real game, sounds unheard; a
+  60 m drop 2 m from the rock; the reward is a text panel on bare ground.
+  Owner's defaults listed in systems/offer-07.md, open to overrule.
+- A first try clashed with Rig's play changes and my disk filled (45 GB of
+  old build output in mergecheck; cleaned with clean-targets.sh).
+- Systems parked. Queue: Look 80b18801 (creature skin).
+
+## 2026-12-23 03:25 UTC — Look's skin and fall merged; the sim frame is at its budget
+
+- Merged whole: `claude/world-picture` 7aea52f6 (bred creatures painted
+  from their genes; the great fall without its zigzag). gate.sh on the merge
+  with the line (034868a0): PASS in 788 s, 3201 passed, 0 failed — but
+  TIMING: MISS. No sim file in the offer, so the miss is the line's.
+- The miss: worst sim frame 350-380k ns against 347k (the valley's cliffs),
+  failing about half of runs on this container. Same test, same machine,
+  three runs each: ba32fd6f 200-241k; e20cacea 305-328k; 0a40ba81 212-299k;
+  f94180b8 302-325k; 1af03875 212-349k; 740d8390 322-377k; 1e4b45fd
+  308-367k; 6395e4b7 352-361k. Too noisy to name one merge. This container
+  restarted and runs about 1.3x slower than yesterday (ba32fd6f measured
+  129-190k then). Leads' own machines reported 144-230k tonight.
+- So: the valley's cliffs frame has roughly 1.5x'd since ba32fd6f and sits
+  near the budget on a slow host. Engine's first job when it next has a
+  slot: profile that frame, say what grew, bring it back under 250k here.
+
+## 2026-12-23 03:15 UTC — PAUSED by the owner
+
+- The owner: "Pause". Underfall and Look told to stop workers, push work in
+  hand to their own branches, and hold. Engine, Creature, Shelf, Rig,
+  Systems were already parked. My check-in is switched off. Nothing is
+  running here.
+- Line: 693db93d, gate PASS on tests; sim frame timing at its budget (see
+  above). On resuming: Engine first, for that frame.
+- In hand when paused: Underfall's upper climb (choice A: the foot, then
+  the line as switchbacks); Look's climb stones and the top.

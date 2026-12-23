@@ -660,7 +660,16 @@ fn every_roaming_herd_walks_open_ground() {
                         bad.push(format!("{where_}: out of its territory"));
                         break;
                     }
-                    if land.sample(fx, fz).water.is_some() {
+                    // In none of the water the loop was laid clear of
+                    // (`Sample::channel`), and where the water has since
+                    // reached up a bank over it (2026-12-22), no deeper than
+                    // a herd walks into (`water_roam_deep`): it wades.
+                    let here = land.sample(fx, fz);
+                    if here.channel.is_some()
+                        || here.water.is_some_and(|w| {
+                            w.sub(here.height).raw() > sim::tuning::water_roam_deep().raw()
+                        })
+                    {
                         bad.push(format!("{where_}: in water"));
                         break;
                     }

@@ -569,9 +569,11 @@ mod tests {
             .and_then(|(k, n)| Some((k.parse().ok()?, n.parse().ok()?)))
             .unwrap_or((0usize, 1usize));
         for (name, a) in every_body().into_iter().skip(k).step_by(n) {
+            let from = std::time::Instant::now();
             let g = crate::grown::grow(&a);
+            let ms = from.elapsed().as_secs_f32() * 1000.0;
             eprintln!(
-                "BODY {name}: {:?}",
+                "BODY {name}: {:?} in {ms:.0} ms",
                 g.map(|g| (g.mesh.count_vertices(), digest(&g)))
             );
         }
