@@ -1578,3 +1578,14 @@ Underfall round 13 goes now.
 - So: the valley's cliffs frame has roughly 1.5x'd since ba32fd6f and sits
   near the budget on a slow host. Engine's first job when it next has a
   slot: profile that frame, say what grew, bring it back under 250k here.
+
+## 2026-12-23 03:15 UTC — PAUSED by the owner
+
+- The owner: "Pause". Underfall and Look told to stop workers, push work in
+  hand to their own branches, and hold. Engine, Creature, Shelf, Rig,
+  Systems were already parked. My check-in is switched off. Nothing is
+  running here.
+- Line: 693db93d, gate PASS on tests; sim frame timing at its budget (see
+  above). On resuming: Engine first, for that frame.
+- In hand when paused: Underfall's upper climb (choice A: the foot, then
+  the line as switchbacks); Look's climb stones and the top.
