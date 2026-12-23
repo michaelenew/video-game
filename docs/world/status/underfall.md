@@ -511,3 +511,11 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - **Next at the foot, by Engine's table** (2240 falls off the 14 stands 10 to 25.5 m up, none died, least health 584; last section of `docs/world/water-bodies/plunge/README.md` on the engine branch): move the shore plates 23 to 29 out from under stands 10, 11, 16 and 36, after `wt/upper16` and `wt/view16` are in. The pool is not to grow (agreed with Engine).
 
 **The foot's two picture faults: not fixed (12-23, 07:00Z), no stone changed.** A low rock before the pillar trapped swimmers; a step at the water lay under a killing fall from line stone 70 and read as a loose slab. Numbers and pictures in `docs/world/upper16/foot.md`; to try again when the new line is in. Good news from the same runs: with Engine's pool, apron to lookout at skill 75 is 10/10, no death, 139 hp a run (before the pool 9/10, one death, 304).
+
+## OFFERED 8fc3233c (12-23, 07:50Z): gate PASS in 2401 s, 3227 passed. Holding until about 09:10Z.
+
+- **The line in stretch 1's manner: not taken**, `course.rs` unchanged (`docs/world/upper16/line.md`, `line_*`). It catches more falls but nobody gets higher, deaths 10/10 at skill 75 (8/10 today's), and `underfall_line_falls` fails with 10: the old rows above hang over the same water. Measured without the pool.
+- **The pool, final.** Skill 75, whole climb, 10 seeds: top 0 and 0, deaths 8 -> 5. Skill 50, apron to lookout, seeds 0-6: 3/7 with 3 deaths -> 6/7 with none.
+- **Next (agreed with the coordinator):** no more re-laying. Today's layout; widen the 27 stones under 2 m in radius and close the widest gaps; pool in; skill 50 and 75, 10 seeds, to the top; report at the first measured result.
+- **Also next:** delete `summit::PEAK` (Look has moved off it; tell Look before touching `RISE`; the comment at `shelf/mod.rs:53` is Shelf's); the plates 23 to 29; the hole's edge, square 5 m slices in `layout::lid` and `roof::infill`; blind walks of the view rock and the climb.
+- The blind Novice who reached the top used the tool's `climb course`: the way is there, not proof that a person can do it.
