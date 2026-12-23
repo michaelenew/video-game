@@ -1286,6 +1286,10 @@ pub const SECTIONS: &[Section] = &[
                 "In the valley with --dev, at those simulation frames give the bag a part of that creature (GIVE) and feed it to the morph (FEED), or its egg (EGG, HATCH): a capture of a meal without a person at the keys. A capture hook only; the simulation does not read it.",
             ),
             e(
+                "SHOT_TRAIL=40*-16,118,200",
+                "Lay the wounded hunter's trail for a picture, on the drawing side only: x,z,deg[,b|d] entries in map metres, several with semicolons between, deg from +x; blood and drag in turn unless said; n*x,z,deg is n marks walked on from there, four metres apart. They are drawn in place of the world's own marks. A capture hook only; the world is not written and the play tool does not name them.",
+            ),
+            e(
                 "SHOT_MORPH=NEAR@5:1,X@6,Z@20,FIGHT@30:60",
                 "With --morph, press X (take) and Z (feed; F is the same, for --novice --morph, where Z is SHOT_NOVICE's salve and X is either hook's take) at those updates (drawn frames, counted as SHOT_RENDER counts them), stand player one a metre off the nth part lying about (NEAR@5:1), three metres off the cage (CAGE@5), count n seconds of fighting to the morph's hunger without a fight (FIGHT@30:60), set player one's health (HURT@9:30), or put the Brackenmaw, awake, that many metres off (BEAST@60:16). SHOT_MORPH=NEAR@5:1,X@6,CAGE@8,Z@20 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200. A capture hook only; the simulation does not read it.",
             ),

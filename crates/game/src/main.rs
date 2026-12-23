@@ -96,6 +96,7 @@ mod swing;
 mod tended;
 #[allow(dead_code)]
 mod touch;
+mod thread;
 mod town;
 mod trophies;
 mod tutorial;
@@ -375,6 +376,7 @@ fn main() {
         .add_plugins(impact::ImpactPlugin)
         .add_plugins(ascend::AscendPlugin)
         .add_plugins(splash::SplashPlugin)
+        .add_plugins(thread::ThreadPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail

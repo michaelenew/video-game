@@ -39,6 +39,7 @@ pub mod stone;
 pub mod strokes;
 pub mod summit;
 pub mod swatch;
+pub mod thread;
 pub mod tint;
 pub mod waders;
 pub mod wash;
