@@ -1,0 +1,248 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>shadow_reaver_mid</title><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="c" width="1600" height="900"></canvas><script>
+const W=1600,H=900;
+const cv=document.getElementById('c');let ctx=cv.getContext('2d');
+function RNG(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=RNG(7);
+const R=(a,b)=>a+(b-a)*rnd();
+const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const CRIM=[235,25,60],HOT=[255,150,120],VIO=[120,60,255],PALE=[255,235,235],PLUM=[40,16,48];
+function vgrad(y0,y1,stops){const g=ctx.createLinearGradient(0,y0,0,y1);stops.forEach(s=>g.addColorStop(s[0],s[1]));return g}
+function glow(x,y,r,c,a,sx=1,sy=1){ctx.save();ctx.globalCompositeOperation='lighter';ctx.translate(x,y);ctx.scale(sx,sy);const g=ctx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,rgba(c,a));g.addColorStop(.3,rgba(c,a*.4));g.addColorStop(.7,rgba(c,a*.08));g.addColorStop(1,rgba(c,0));ctx.fillStyle=g;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore()}
+function blur(px,fn){ctx.save();ctx.filter=`blur(${px}px)`;fn();ctx.restore()}
+function add(fn){ctx.save();ctx.globalCompositeOperation='lighter';fn();ctx.restore()}
+// a light stroke: wide faint to thin hot, additive
+function lightStroke(path,col,w,a){add(()=>{ctx.lineCap='round';ctx.lineJoin='round';
+ [[4,.10],[2.2,.2],[1.2,.45]].forEach(([m,k])=>{ctx.lineWidth=w*m;ctx.strokeStyle=rgba(col,a*k);ctx.beginPath();path();ctx.stroke()});
+ ctx.lineWidth=Math.max(.8,w*.5);ctx.strokeStyle=rgba(PALE,a*.9);ctx.beginPath();path();ctx.stroke();})}
+function haze(y,h,col,a,seed){const r=RNG(seed);blur(30,()=>{for(let i=0;i<40;i++){ctx.fillStyle=rgba(col,a*(.4+r()*.6));ctx.beginPath();ctx.ellipse(r()*W,y+(r()-.5)*h,120+r()*260,10+r()*40,0,0,7);ctx.fill()}})}
+function clouds(y0,y1,cols,n,seed,a){const r=RNG(seed);blur(22,()=>{for(let i=0;i<n;i++){const c=cols[(r()*cols.length)|0];ctx.fillStyle=rgba(c,a*(.3+r()*.7));ctx.beginPath();ctx.ellipse(r()*W,y0+r()*(y1-y0),90+r()*320,18+r()*55,(r()-.5)*.3,0,7);ctx.fill()}})}
+function grain(amount=.05){const id=ctx.getImageData(0,0,W,H),d=id.data,r=RNG(99);
+ for(let i=0;i<d.length;i+=4){const n=(r()-.5)*255*amount;d[i]+=n;d[i+1]+=n*.9;d[i+2]+=n}
+ ctx.putImageData(id,0,0);
+ const g=ctx.createRadialGradient(W/2,H*.52,H*.35,W/2,H*.5,H*.95);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(4,0,10,.62)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+// ---- The Reaver, seen from behind. ox,oy = feet; s = pixels per unit (hood peak ~ 192 units up).
+// angles: 0 = down, 90 = toward screen-right, 180 = up. Cloth is curved: tails stream with `sway` and `flow`.
+function reaver(ox,oy,s,p){
+ p=Object.assign({lean:0,sway:0,flow:1,stance:14,aL:[200,170],aR:[160,190],blades:[1,1],dark:[10,5,18],rim:[235,40,70],light:[-1,-.2],rimw:2.2,alpha:1,bladeLen:34,bladeCol:CRIM,t:0},p);
+ const P=(x,y)=>[ox+(x+p.lean*(-y)/175)*s,oy+y*s];
+ const limb=(a1,a2,sx,sy,l1,l2)=>{const A=a1*Math.PI/180,x1=sx+Math.sin(A)*l1,y1=sy+Math.cos(A)*l1;const C=(a1+a2)*Math.PI/180;return [[sx,sy],[x1,y1],[x1+Math.sin(C)*l2,y1+Math.cos(C)*l2],C]};
+ const armL=limb(p.aL[0],p.aL[1],-23,-140,27,25),armR=limb(p.aR[0],p.aR[1],23,-140,27,25);
+ const sw=p.sway;
+ const parts=(col,dx,dy)=>{
+  ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineCap='round';ctx.lineJoin='round';
+  // smooth closed shape through points (midpoint quadratics)
+  const sm=(pts)=>{const Q=pts.map(pt=>{const [x,y]=P(pt[0],pt[1]);return [x+dx,y+dy]});const n=Q.length;ctx.beginPath();
+    let m0=[(Q[n-1][0]+Q[0][0])/2,(Q[n-1][1]+Q[0][1])/2];ctx.moveTo(...m0);
+    for(let i=0;i<n;i++){const c=Q[i],nx=Q[(i+1)%n],m=[(c[0]+nx[0])/2,(c[1]+nx[1])/2];ctx.quadraticCurveTo(c[0],c[1],m[0],m[1])}ctx.closePath();ctx.fill()};
+  // sharp-pointed shape: cloth tails ending in a point
+  const tail=(x0,y0,x1,y1,w,bend,k)=>{const A=P(x0-w,y0),B=P(x0+w,y0),T=P(x1,y1),C1=P(x0-w*1.1+bend*.5,(y0+y1)/2),C2=P(x0+w*1.1+bend*.5,(y0+y1)/2);
+    ctx.beginPath();ctx.moveTo(A[0]+dx,A[1]+dy);ctx.quadraticCurveTo(C1[0]+dx,C1[1]+dy,T[0]+dx,T[1]+dy);ctx.quadraticCurveTo(C2[0]+dx,C2[1]+dy,B[0]+dx,B[1]+dy);ctx.closePath();ctx.fill()};
+  const st=p.stance;
+  [-1,1].forEach(sg=>{const a=P(sg*9,-84),b=P(sg*(8+st*.35),-44),c=P(sg*(10+st),-4);
+    ctx.lineWidth=13.5*s;ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.quadraticCurveTo(b[0]+dx,b[1]+dy,c[0]+dx,c[1]+dy);ctx.stroke();
+    // wrapped boot, tapering
+    ctx.beginPath();ctx.ellipse(c[0]+dx+sg*3*s,c[1]+dy,9.5*s,4.2*s,0,0,7);ctx.fill()});
+  // long split coat tails: curved, streaming
+  tail(-9,-92,-14+sw*1.2,-4+Math.abs(sw)*.15,13,sw*.8);
+  tail(9,-92,14+sw*1.2,-2+Math.abs(sw)*.15,13,sw*.8);
+  tail(-1,-95,-2+sw*1.5,-30,9,sw*.8);
+  // jerkin, waist cinched
+  sm([[-18,-90],[-12,-104],[-17,-124],[-25,-141],[0,-147],[25,-141],[17,-124],[12,-104],[18,-90],[0,-86]]);
+  // cowl over the shoulders, pointed at the back
+  sm([[-31,-136],[-22,-149],[-9,-156],[0,-148],[9,-156],[22,-149],[31,-136],[16,-128],[0,-124],[-16,-128]]);
+  // hood: tall and soft, peak curling away on the wind
+  sm([[0+sw*.12,-196],[-8,-186],[-14,-170],[-14,-158],[-8,-150],[0,-149],[8,-150],[14,-158],[14,-170],[8,-184]]);
+  tail(0,-186,24*p.flow+sw*.5,-192+Math.abs(sw)*.3,5,10); // the hood's trailing point
+  // layered pauldron (her left), edge over edge
+  sm([[-36,-140],[-26,-150],[-14,-146],[-16,-134],[-30,-126]]);
+  // sash end, whipping
+  tail(11,-88,16+sw*1.1,-56,2.6,sw*.5);
+  [armL,armR].forEach(a=>{
+    const [x0,y0]=P(a[0][0],a[0][1]),[x1,y1]=P(a[1][0],a[1][1]),[x2,y2]=P(a[2][0],a[2][1]);
+    ctx.lineWidth=9*s;ctx.beginPath();ctx.moveTo(x0+dx,y0+dy);ctx.quadraticCurveTo(x1+dx,y1+dy,x2+dx,y2+dy);ctx.stroke();
+    // a sleeve trailing off the forearm
+    ctx.beginPath();ctx.moveTo(x1+dx,y1+dy);ctx.quadraticCurveTo((x1+x2)/2+dx-sw*.1*s,(y1+y2)/2+8*s+dy,x2+dx,y2+dy+5*s);ctx.lineWidth=5*s;ctx.stroke();});
+ };
+ const [lx,ly]=p.light,n=Math.hypot(lx,ly),rx=lx/n*p.rimw*s,ry=ly/n*p.rimw*s;
+ const main=ctx;const off=document.createElement('canvas');off.width=W;off.height=H;ctx=off.getContext('2d');
+ parts(rgba(p.rim,1),rx,ry);
+ parts(rgba(p.dark,1),0,0);
+ ctx.globalCompositeOperation='source-atop';
+ // value: violet sheen high on her, haze sinking into the cloth at the feet
+ let gg=ctx.createLinearGradient(0,oy-195*s,0,oy);gg.addColorStop(0,'rgba(90,55,150,.30)');gg.addColorStop(.55,'rgba(40,20,70,.05)');gg.addColorStop(1,'rgba(150,70,100,.38)');ctx.fillStyle=gg;ctx.fillRect(0,0,W,H);
+ ctx.lineCap='round';ctx.strokeStyle='rgba(120,80,170,.42)';ctx.lineWidth=Math.max(.7,.8*s);
+ const fold=(x0,y0,x1,y1,bend)=>{const a=P(x0,y0),b=P(x1,y1),m=P((x0+x1)/2+bend,(y0+y1)/2);ctx.beginPath();ctx.moveTo(...a);ctx.quadraticCurveTo(m[0],m[1],b[0],b[1]);ctx.stroke()};
+ const sw2=p.sway;
+ fold(-12,-92,-18+sw2*1.1,-10,sw2*.4);fold(-6,-92,-10+sw2*1.1,-14,sw2*.4);fold(12,-92,18+sw2*1.1,-8,sw2*.4);fold(6,-92,10+sw2*1.1,-12,sw2*.4);
+ fold(0,-146,0,-90,0);fold(-14,-124,-10,-92,2);fold(14,-124,10,-92,-2);fold(-9,-188,-12,-152,1);fold(9,-188,12,-152,-1);
+ ctx.strokeStyle='rgba(200,170,230,.18)';fold(-18,-128,-18,-96,0);
+ ctx.globalCompositeOperation='source-over';
+ ctx=main;ctx.save();ctx.globalAlpha=p.alpha;ctx.drawImage(off,0,0);ctx.restore();
+ const out=[];
+ [armL,armR].forEach((a,i)=>{if(!p.blades[i])return;const [hx,hy]=P(a[2][0],a[2][1]);const C=a[3]+(i?-0.3:0.3);
+   const L=p.bladeLen*s,tx=hx+Math.sin(C)*L,ty=hy+Math.cos(C)*L;out.push([hx,hy,tx,ty]);
+   ctx.save();ctx.globalAlpha=p.alpha;ctx.lineCap='round';
+   // curved single-edged blade, steel with a light edge
+   const nx=-Math.cos(C),ny=Math.sin(C);
+   ctx.fillStyle='rgb(170,170,200)';ctx.beginPath();ctx.moveTo(hx,hy);ctx.quadraticCurveTo((hx+tx)/2+nx*3*s,(hy+ty)/2+ny*3*s,tx,ty);ctx.quadraticCurveTo((hx+tx)/2-nx*.5*s,(hy+ty)/2-ny*.5*s,hx,hy);ctx.fill();
+   ctx.strokeStyle='rgba(255,240,240,.95)';ctx.lineWidth=Math.max(.8,.6*s);ctx.beginPath();ctx.moveTo(hx,hy);ctx.quadraticCurveTo((hx+tx)/2+nx*3*s,(hy+ty)/2+ny*3*s,tx,ty);ctx.stroke();ctx.restore();
+   glow(tx,ty,16*s,p.bladeCol,.5*p.alpha);glow(hx,hy,7*s,p.bladeCol,.2*p.alpha);});
+ return {hands:out,P};
+}
+// ---- An armoured, horned warrior, seen from behind (feet at ox,oy; s px/unit; horns reach ~210 units).
+function warrior(ox,oy,s,p){
+ p=Object.assign({lean:0,sway:0,stance:18,aL:[60,30],aR:[300,-30],dark:[22,12,30],rim:[255,150,120],light:[.9,-.4],rimw:2.2,alpha:1,weapon:0},p);
+ const P=(x,y)=>[ox+(x+p.lean*(-y)/175)*s,oy+y*s];
+ const limb=(a1,a2,sx,sy,l1,l2)=>{const A=a1*Math.PI/180,x1=sx+Math.sin(A)*l1,y1=sy+Math.cos(A)*l1;const C=(a1+a2)*Math.PI/180;return [[sx,sy],[x1,y1],[x1+Math.sin(C)*l2,y1+Math.cos(C)*l2],C]};
+ const armL=limb(p.aL[0],p.aL[1],-36,-140,28,26),armR=limb(p.aR[0],p.aR[1],36,-140,28,26);
+ const sw=p.sway;
+ const parts=(col,dx,dy)=>{
+  ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineCap='round';ctx.lineJoin='round';
+  const sm=(pts)=>{const Q=pts.map(pt=>{const [x,y]=P(pt[0],pt[1]);return [x+dx,y+dy]});const n=Q.length;ctx.beginPath();
+    ctx.moveTo((Q[n-1][0]+Q[0][0])/2,(Q[n-1][1]+Q[0][1])/2);
+    for(let i=0;i<n;i++){const c=Q[i],nx=Q[(i+1)%n];ctx.quadraticCurveTo(c[0],c[1],(c[0]+nx[0])/2,(c[1]+nx[1])/2)}ctx.closePath();ctx.fill()};
+  const spike=(x0,y0,x1,y1,w)=>{const a=P(x0-w,y0),b=P(x0+w,y0),t=P(x1,y1);ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.lineTo(t[0]+dx,t[1]+dy);ctx.lineTo(b[0]+dx,b[1]+dy);ctx.closePath();ctx.fill()};
+  const st=p.stance;
+  [-1,1].forEach(sg=>{const a=P(sg*14,-88),b=P(sg*(12+st*.35),-46),c=P(sg*(14+st),-4);ctx.lineWidth=19*s;ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.quadraticCurveTo(b[0]+dx,b[1]+dy,c[0]+dx,c[1]+dy);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(c[0]+dx+sg*3*s,c[1]+dy,13*s,5*s,0,0,7);ctx.fill()});
+  // cloak streaming in the wind, tattered hem
+  const c0=P(-30,-146),c1=P(30,-146),c2=P(34+sw*1.3,-16),c3=P(sw*1.5,-4),c4=P(-34+sw*1.2,-20);
+  ctx.beginPath();ctx.moveTo(c0[0]+dx,c0[1]+dy);ctx.lineTo(c1[0]+dx,c1[1]+dy);ctx.quadraticCurveTo(c2[0]+dx+sw*s*.4,(c1[1]+c2[1])/2+dy,c2[0]+dx,c2[1]+dy);ctx.lineTo(c3[0]+dx,c3[1]+dy+6*s);ctx.lineTo(c4[0]+dx+10*s,c4[1]+dy+14*s);ctx.quadraticCurveTo(c4[0]+dx+sw*s*.4,(c0[1]+c4[1])/2+dy,c0[0]+dx,c0[1]+dy);ctx.fill();
+  // broad plated torso, narrow waist
+  sm([[-24,-92],[-30,-116],[-40,-140],[-18,-153],[0,-150],[18,-153],[40,-140],[30,-116],[24,-92],[0,-88]]);
+  // great layered pauldrons with spikes
+  [-1,1].forEach(sg=>{sm([[sg*26,-150],[sg*44,-152],[sg*54,-140],[sg*48,-124],[sg*30,-128]]);spike(sg*48,-150,sg*60,-170,6)});
+  // helm, and horns that curve out and up
+  sm([[-14,-150],[-17,-166],[-9,-182],[9,-182],[17,-166],[14,-150],[0,-146]]);
+  [-1,1].forEach(sg=>{const a=P(sg*12,-172),b=P(sg*46,-176),t=P(sg*40,-214),d=P(sg*30,-186),e=P(sg*11,-160);
+    ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.quadraticCurveTo(b[0]+dx,b[1]+dy,t[0]+dx,t[1]+dy);ctx.quadraticCurveTo(d[0]+dx,d[1]+dy,e[0]+dx,e[1]+dy);ctx.closePath();ctx.fill()});
+  [armL,armR].forEach(a=>{const [x0,y0]=P(a[0][0],a[0][1]),[x1,y1]=P(a[1][0],a[1][1]),[x2,y2]=P(a[2][0],a[2][1]);ctx.lineWidth=13*s;ctx.beginPath();ctx.moveTo(x0+dx,y0+dy);ctx.quadraticCurveTo(x1+dx,y1+dy,x2+dx,y2+dy);ctx.stroke()});
+  if(p.weapon){const [hx,hy]=P(armR[2][0],armR[2][1]);const C=armR[3]+.15;const L=95*s;ctx.lineWidth=5*s;ctx.beginPath();ctx.moveTo(hx+dx-Math.sin(C)*20*s,hy+dy-Math.cos(C)*20*s);ctx.lineTo(hx+dx+Math.sin(C)*L,hy+dy+Math.cos(C)*L);ctx.stroke();
+    const tx=hx+Math.sin(C)*L,ty=hy+Math.cos(C)*L;ctx.beginPath();ctx.ellipse(tx+dx,ty+dy,16*s,12*s,C,0,7);ctx.fill()}
+ };
+ const [lx,ly]=p.light,n=Math.hypot(lx,ly),rx=lx/n*p.rimw*s,ry=ly/n*p.rimw*s;
+ const main=ctx;const off=document.createElement('canvas');off.width=W;off.height=H;ctx=off.getContext('2d');
+ parts(rgba(p.rim,1),rx,ry);parts(rgba(p.dark,1),0,0);
+ ctx.globalCompositeOperation='source-atop';
+ let gg=ctx.createLinearGradient(0,oy-215*s,0,oy);gg.addColorStop(0,'rgba(120,80,110,.28)');gg.addColorStop(.6,'rgba(30,14,40,.05)');gg.addColorStop(1,'rgba(150,70,100,.4)');ctx.fillStyle=gg;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='rgba(170,150,190,.35)';ctx.lineWidth=Math.max(.7,.9*s);ctx.lineCap='round';
+ const ln=(x0,y0,x1,y1)=>{const a=P(x0,y0),b=P(x1,y1);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()};
+ ln(-22,-142,-18,-96);ln(22,-142,18,-96);ln(-30,-120,30,-120);ln(0,-150,0,-92);ln(-12,-176,12,-176);
+ ctx.globalCompositeOperation='source-over';ctx=main;ctx.save();ctx.globalAlpha=p.alpha;ctx.drawImage(off,0,0);ctx.restore();
+ return {P};
+}
+// ---- The painterly finishing pass. Reads the canvas, lays semi-transparent elongated dabs coloured from the pixel
+// under them, turned along local edges, big far from the focal point, small near it; bright cores are left alone.
+function painterly(fx,fy,opts={}){
+ const o=Object.assign({n:34000,min:2.2,max:15,alpha:.34,jit:10,seed:5,coreCut:.78},opts);
+ const id=ctx.getImageData(0,0,W,H),d=id.data;const lum=new Float32Array(W*H);
+ for(let i=0,j=0;i<d.length;i+=4,j++)lum[j]=(d[i]*.3+d[i+1]*.55+d[i+2]*.15)/255;
+ const L=(x,y)=>lum[Math.max(0,Math.min(H-1,y|0))*W+Math.max(0,Math.min(W-1,x|0))];
+ const r=RNG(o.seed);ctx.save();
+ for(let k=0;k<o.n;k++){
+  const x=r()*W,y=r()*H;const dist=Math.hypot((x-fx)/W,(y-fy)/H*1.2);
+  const size=o.min+(o.max-o.min)*Math.min(1,dist*1.5)*(.55+r()*.9);
+  const i=((y|0)*W+(x|0))*4;let R_=d[i],G=d[i+1],B=d[i+2];
+  const lu=lum[(y|0)*W+(x|0)];if(lu>o.coreCut&&r()<.9)continue;
+  const gx=L(x+2,y)-L(x-2,y),gy=L(x,y+2)-L(x,y-2);const gm=Math.hypot(gx,gy);
+  let ang=gm>.01?Math.atan2(gy,gx)+Math.PI/2:(r()-.5)*1.2+.15;ang+=(r()-.5)*.5;
+  const j=(r()-.5)*o.jit,v=1+(r()-.5)*.12;
+  ctx.fillStyle=`rgba(${Math.max(0,Math.min(255,R_*v+j))|0},${Math.max(0,Math.min(255,G*v+j*.5))|0},${Math.max(0,Math.min(255,B*v+j*1.2))|0},${o.alpha*(.5+r()*.8)})`;
+  ctx.beginPath();ctx.ellipse(x,y,size*(1.1+r()*1.2),size*.38,ang,0,7);ctx.fill();}
+ ctx.restore();
+}
+// vertical sparks / embers
+function embers(n,box,cols,seed,life=1){const r=RNG(seed);add(()=>{for(let i=0;i<n;i++){const x=box[0]+r()*(box[2]-box[0]),y=box[1]+r()*(box[3]-box[1]);const c=cols[(r()*cols.length)|0];const z=r();const rr=.6+z*2.4;
+ ctx.fillStyle=rgba(c,.4+z*.6);ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fill();
+ if(z>.55){const g=ctx.createRadialGradient(x,y,0,x,y,rr*5);g.addColorStop(0,rgba(c,.5));g.addColorStop(1,rgba(c,0));ctx.fillStyle=g;ctx.fillRect(x-rr*5,y-rr*5,rr*10,rr*10)}}})}
+
+// The Hungry Dark: her shadow, a black liquid animal, pours across the floor and clamps onto a warrior's own shadow, eating his marks.
+const HZ=380;
+function ridge(base,amp,col,seed,freq,a=1){const r=RNG(seed);const ph=[r()*9,r()*9,r()*9];ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);
+ for(let x=0;x<=W;x+=8){const y=base-amp*(.5+.28*Math.sin(x*freq+ph[0])+.2*Math.sin(x*freq*2.3+ph[1])+.12*Math.sin(x*freq*5.1+ph[2])+(r()-.5)*.04);ctx.lineTo(x,y)}ctx.lineTo(W,H);ctx.fill()}
+function crag(x,base,w,h,col,seed){const r=RNG(seed);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x-w/2,base);let n=7;for(let i=0;i<=n;i++){ctx.lineTo(x-w/2+w*i/n+r()*8,base-h*(i==0||i==n?0:(.45+.55*Math.sin(Math.PI*i/n))*(.8+r()*.4)))}ctx.lineTo(x+w/2,base);ctx.fill()}
+function tree(x,base,h,col,seed){const r=RNG(seed);ctx.strokeStyle=col;ctx.lineCap='round';function br(x0,y0,a,l,w,dep){if(dep>5||l<3)return;const x1=x0+Math.cos(a)*l,y1=y0+Math.sin(a)*l;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();br(x1,y1,a-.35-r()*.3,l*.74,w*.68,dep+1);br(x1,y1,a+.35+r()*.3,l*.74,w*.68,dep+1);if(r()<.4)br(x1,y1,a+(r()-.5)*.2,l*.6,w*.6,dep+1)}br(x,base,-Math.PI/2+(r()-.5)*.3,h*.3,h*.05,0)}
+function stone(x,base,w,h,col,seed){const r=RNG(seed);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x-w/2,base);ctx.lineTo(x-w*.46+r()*4,base-h*.7);ctx.lineTo(x-w*.18,base-h);ctx.lineTo(x+w*.3,base-h*.94);ctx.lineTo(x+w*.5,base-h*.3);ctx.lineTo(x+w/2,base);ctx.fill()}
+
+ctx.fillStyle=vgrad(0,HZ,[[0,'#050310'],[.4,'#121040'],[.8,'#3a2a70'],[1,'#7a5a98']]);ctx.fillRect(0,0,W,HZ+2);
+for(let i=0;i<160;i++){ctx.fillStyle=`rgba(255,255,255,${R(.1,.7)})`;ctx.fillRect(R(0,1600),R(0,300),R(.8,1.8),R(.8,1.8))}
+clouds(40,HZ,[[40,30,100],[80,60,130],[120,100,160],[30,20,70]],50,61,.45);
+// big moon, upper right, behind thin cloud
+glow(1290,150,520,[170,160,255],.38);ctx.fillStyle='rgba(238,236,255,.96)';ctx.beginPath();ctx.arc(1290,150,52,0,7);ctx.fill();glow(1290,150,110,[200,190,255],.5);
+blur(6,()=>{ctx.fillStyle='rgba(60,50,110,.5)';ctx.beginPath();ctx.ellipse(1300,170,160,10,-.05,0,7);ctx.fill()});
+ridge(HZ-40,150,'rgba(60,50,110,.9)',62,.004);haze(HZ-45,60,[150,140,230],.3,63);
+ridge(HZ-10,110,'rgba(34,28,76,.95)',64,.006);
+crag(160,HZ+10,420,380,'rgba(18,12,40,1)',65);crag(1500,HZ+10,300,340,'rgba(18,12,40,1)',66);
+for(let i=0;i<10;i++)tree(R(0,1600),HZ+R(4,20),R(70,150),'rgba(12,8,30,.95)',120+i);
+for(let i=0;i<6;i++)stone(R(300,1300),HZ+R(12,40),R(24,40),R(70,130),'rgba(14,10,34,1)',140+i);
+haze(HZ+15,55,[150,140,230],.28,67);
+ctx.fillStyle=vgrad(HZ,H,[[0,'#6a60a0'],[.1,'#3c3478'],[.5,'#1a1640'],[1,'#080620']]);ctx.fillRect(0,HZ,W,H-HZ);
+glow(1100,HZ+90,800,[150,140,230],.25,1.7,.3);
+for(let i=0;i<60;i++){const x=R(0,1600),y=R(HZ+12,H),k=(y-HZ)/(H-HZ);stone(x,y,6+k*36*R(.5,1.4),4+k*24*R(.5,1.3),`rgba(${14+k*6|0},${12+k*4|0},${36+k*8|0},.95)`,i)}
+ctx.strokeStyle='rgba(12,10,36,.85)';for(let i=0;i<520;i++){const x=R(0,1600),y=R(HZ+30,H),k=(y-HZ)/(H-HZ),h=6+k*36;ctx.lineWidth=.6+k*1.6;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+R(-4,4)*k,y-h*.6,x+R(-14,14)*k,y-h);ctx.stroke()}
+// moonlit pale grass patch where her shadow should be
+// ---- the warrior (right, mid), his own shadow thrown long toward the camera by the moon
+const WX=1170,WY=700,WS=1.55;
+// his shadow: from his feet toward the lower left
+function foeShadow(){ctx.beginPath();ctx.moveTo(WX-30,WY);ctx.bezierCurveTo(WX-120,WY+30,WX-260,WY+60,WX-420,WY+70);ctx.bezierCurveTo(WX-440,WY+40,WX-380,WY+8,WX-300,WY-4);ctx.bezierCurveTo(WX-210,WY-14,WX-120,WY-24,WX+30,WY-6);ctx.closePath()}
+ctx.save();ctx.fillStyle='rgba(2,1,10,.92)';foeShadow();ctx.fill();
+// horns and shoulders in his shadow: little shapes to read as his
+ctx.beginPath();ctx.moveTo(WX-380,WY+14);ctx.lineTo(WX-455,WY-40);ctx.lineTo(WX-405,WY+20);ctx.fill();ctx.beginPath();ctx.moveTo(WX-370,WY+50);ctx.lineTo(WX-440,WY+96);ctx.lineTo(WX-400,WY+52);ctx.fill();ctx.restore();
+// ---- the stain: black, liquid, an animal. Spine from her feet to his shadow.
+const SP=[[380,836],[520,822],[650,794],[780,772],[900,752],[1000,738],[1070,726],[1120,716]];
+function sp(t){const n=SP.length-1,f=t*n,i=Math.min(n-1,Math.floor(f)),u=f-i;const a=SP[i],b=SP[i+1];const sm=u*u*(3-2*u);return [a[0]+(b[0]-a[0])*sm,a[1]+(b[1]-a[1])*sm]}
+function stain(wid,col,off=0){const N=120,top=[],bot=[];for(let i=0;i<=N;i++){const t=i/N,p=sp(t);const w=wid*(.28+.72*Math.pow(Math.sin(Math.min(1,t*1.04)*Math.PI*.95+.12),.7))*(1+.18*Math.sin(t*37)+.1*Math.sin(t*71))*(t>.8?1+(t-.8)*5:1);top.push([p[0],p[1]-w*.34+off]);bot.push([p[0],p[1]+w*.38+off])}
+ ctx.fillStyle=col;ctx.beginPath();top.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));for(let i=N;i>=0;i--)ctx.lineTo(...bot[i]);ctx.closePath();ctx.fill();return {top,bot}}
+glow(760,780,640,[170,150,255],.30,1.8,.35);
+const body=stain(230,'#030108');
+ctx.save();ctx.globalCompositeOperation='source-atop';ctx.restore();
+// tendrils: branching feelers, reaching and curling
+const rr=RNG(77);
+function feeler(x,y,a,L,w,dep){if(dep>3||L<8)return;ctx.fillStyle='#030108';ctx.strokeStyle='#030108';ctx.lineCap='round';let px=x,py=y;ctx.beginPath();ctx.moveTo(x,y);const n=10;for(let i=1;i<=n;i++){const t=i/n;a+=(rr()-.5)*.5;px+=Math.cos(a)*L/n;py+=Math.sin(a)*L/n*.4;ctx.lineTo(px,py)}ctx.lineWidth=w;ctx.stroke();feeler(px,py,a+.5,L*.5,w*.6,dep+1);feeler(px,py,a-.5,L*.5,w*.6,dep+1)}
+for(let i=0;i<22;i++){const t=.1+rr()*.8,p=sp(t);feeler(p[0],p[1]+(rr()<.5?-18:20),(rr()<.5?-1:1)*(.5+rr()*.7)+(rr()<.5?0:Math.PI*0),R(30,90),R(5,12),0)}
+// crests: the front of the stain rears up and clamps on his shadow in jaws
+for(let i=0;i<14;i++){const x=WX-330+i*28+R(-8,8),y=WY+30+R(-10,20);const h=R(50,130);ctx.fillStyle='#030108';ctx.beginPath();ctx.moveTo(x-14,y+10);ctx.quadraticCurveTo(x-6,y-h*.5,x+R(-10,16),y-h);ctx.quadraticCurveTo(x+10,y-h*.4,x+16,y+10);ctx.fill()}
+// wet highlights along the stain's back, and drops
+add(()=>{ctx.lineCap='round';body.top.forEach((p,i)=>{if(i%3)return;const q=body.top[Math.min(body.top.length-1,i+2)];ctx.strokeStyle=`rgba(190,170,255,${.25+.35*Math.sin(i*.5)**2})`;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(p[0],p[1]+3);ctx.lineTo(q[0],q[1]+3);ctx.stroke()})});
+for(let i=0;i<40;i++){const t=R(.05,.95),p=sp(t),x=p[0]+R(-40,40),y=p[1]-R(30,120),r=R(2,7);ctx.fillStyle='#030108';ctx.beginPath();ctx.ellipse(x,y,r*1.4,r*2,0,0,7);ctx.fill();add(()=>{ctx.fillStyle='rgba(190,170,255,.6)';ctx.beginPath();ctx.arc(x-r*.3,y-r*.5,r*.35,0,7);ctx.fill()})}
+
+// ---- the creature: the stain rears into a jaw of liquid dark, hooked claws gripping his shadow
+const MX=WX-215,MY=WY-34; // mouth centre
+function liquid(pathFn,col='#030108'){ctx.fillStyle=col;ctx.beginPath();pathFn();ctx.closePath();ctx.fill()}
+// neck rising out of the stain
+liquid(()=>{ctx.moveTo(MX-250,WY+62);ctx.bezierCurveTo(MX-250,WY-60,MX-300,WY-150,MX-200,WY-210);ctx.lineTo(MX-120,WY-186);ctx.bezierCurveTo(MX-170,WY-110,MX-150,WY-30,MX-120,WY+70)});
+// upper jaw: sweeps over and hooks down with fangs
+liquid(()=>{ctx.moveTo(MX-235,WY-190);ctx.bezierCurveTo(MX-170,WY-240,MX-30,WY-200,MX+40,WY-104);ctx.bezierCurveTo(MX-10,WY-134,MX-70,WY-128,MX-130,WY-126);ctx.lineTo(MX-150,WY-160)});
+// lower jaw: drops to the floor and hooks up, gripping the shadow
+liquid(()=>{ctx.moveTo(MX-170,WY-86);ctx.bezierCurveTo(MX-110,WY-60,MX-10,WY-22,MX+34,WY+26);ctx.bezierCurveTo(MX-30,WY+30,MX-110,WY+22,MX-190,WY+30);ctx.lineTo(MX-200,WY-30)});
+// fangs
+[[MX+40,WY-104,MX+14,WY-62],[MX-4,WY-128,MX-14,WY-84],[MX-50,WY-128,MX-52,WY-90],[MX+34,WY+26,MX+16,WY-18],[MX-12,WY+26,MX-12,WY-14],[MX-60,WY+26,MX-56,WY-8]].forEach(([x0,y0,x1,y1])=>{ctx.fillStyle='#030108';ctx.beginPath();ctx.moveTo(x0-9,y0);ctx.lineTo(x1,y1);ctx.lineTo(x0+9,y0);ctx.fill()});
+// the throat glows crimson where the marks go in
+glow(MX-60,MY-10,150,[255,40,70],.7,1,.8);glow(MX-60,MY-10,60,[255,170,170],.6);
+// hooked claw-tendrils gripping the shadow's edge
+function claw(x0,y0,x1,y1,bend){ctx.save();ctx.strokeStyle='#030108';ctx.lineCap='round';const N=16;let px=x0,py=y0;for(let i=1;i<=N;i++){const t=i/N;const x=(1-t)*(1-t)*x0+2*(1-t)*t*((x0+x1)/2+bend*.4)+t*t*x1,y=(1-t)*(1-t)*y0+2*(1-t)*t*((y0+y1)/2-Math.abs(bend)*.9)+t*t*y1;ctx.lineWidth=15*(1-t)+3;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);ctx.stroke();px=x;py=y}
+ ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(px,py);ctx.quadraticCurveTo(px+14*Math.sign(bend||1),py+12,px+6*Math.sign(bend||1),py+26);ctx.stroke();ctx.restore()}
+claw(MX-250,WY+70,MX-300,WY+8,-50);claw(MX-110,WY+78,MX-20,WY+20,60);claw(MX-60,WY+66,MX+90,WY-10,70);claw(MX-280,WY+60,MX-360,WY+40,-60);
+// glossy rim on the jaws (soft sheen, no hard line)
+add(()=>{ctx.strokeStyle='rgba(170,150,255,.35)';ctx.lineWidth=2.4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(MX-235,WY-190);ctx.bezierCurveTo(MX-170,WY-238,MX-30,WY-198,MX+40,WY-104);ctx.stroke();ctx.beginPath();ctx.moveTo(MX-200,WY-204);ctx.bezierCurveTo(MX-290,WY-150,MX-240,WY-40,MX-250,WY+50);ctx.stroke()});
+// the warrior, lit by the moon behind him and by the glow of his marks
+glow(WX,WY-300,200,[255,60,90],.3,1.2,1);
+// painterly over the scene, then the sparks and cores on top
+painterly(940,620,{n:36000,alpha:.27});
+glow(WX,WY-170,260,[255,60,90],.22,1,1.2);
+warrior(WX,WY,WS,{aL:[105,55],aR:[250,-55],weapon:1,dark:[18,12,36],rim:[170,160,255],light:[1,-.6],stance:34,lean:-20,sway:-22,rimw:2.4});
+
+// his marks: a ring of embers over his head, with sparks pulled in streaks down into the maw
+const HX=WX-2,HY=WY-232*WS+34;
+add(()=>{for(let i=0;i<5;i++){const a=i/5*6.28+.4;ctx.fillStyle=`rgba(255,${100+i*10},130,${.9-i*.12})`;const x=HX+Math.cos(a)*40,y=HY-34+Math.sin(a)*10;ctx.beginPath();ctx.arc(x,y,4+i*.2,0,7);ctx.fill()}});
+for(let i=0;i<5;i++){const a=i/5*6.28+.4+.5;const x0=HX+Math.cos(a)*40,y0=HY-34+Math.sin(a)*10;
+ lightStroke(()=>{ctx.moveTo(x0,y0);ctx.bezierCurveTo(x0-50-i*20,y0+100,MX+120-i*20,MY-110,MX-50+i*8,MY-6)},[255,80,110],3-i*.3,.85-i*.1);
+ for(let k=0;k<7;k++){const t=k/7;const x=(1-t)**3*x0+3*(1-t)**2*t*(x0-50-i*20)+3*(1-t)*t*t*(WX-190-i*30)+t**3*(MX-50+i*8),y=(1-t)**3*y0+3*(1-t)**2*t*(y0+100)+3*(1-t)*t*t*(MY-110)+t**3*(MY-6);glow(x,y,10+t*10,[255,140,150],.7*(1-t*.3))}}
+glow(WX-250,WY+10,160,[255,60,90],.35,1.5,.5);
+embers(120,[200,100,1500,800],[[255,90,110],[170,150,255],[255,170,140]],81);
+// ---- her: no shadow at her feet, a pale bare patch of moonlit grass where it should fall
+glow(380,850,200,[210,200,255],.5,1.8,.25);
+reaver(330,846,2.0,{aL:[28,10],aR:[96,12],blades:[1,1],lean:6,sway:-16,flow:-1.2,stance:24,rim:[225,210,255],light:[1,-.35],rimw:3.4,bladeLen:34,dark:[8,4,16],bladeCol:[170,120,255]});
+grain(.04);
+
+</script></body></html>

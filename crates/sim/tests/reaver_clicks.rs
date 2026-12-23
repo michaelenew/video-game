@@ -5,7 +5,7 @@
 //! Left is the finishers -- a dash strike, a plunge, a slam out of the sky;
 //! middle is the neutral blades -- a ring, a spin, a tumbling double jump that
 //! throws a fan; right is the shadow -- the send that moves it, the Whirl, the
-//! arc. `E` is Executioner.
+//! arc. `E` is the Sentence (the Executioner until 2026-12-15).
 
 use sim::class::{Ghost, Mechanic, Shadow};
 use sim::effects::EffectKind;
@@ -159,10 +159,10 @@ fn space_and_a_click_is_a_takeoff() {
 }
 
 #[test]
-fn e_is_executioner_and_q_is_still_the_lotus() {
+fn e_is_the_sentence_and_q_is_still_the_lotus() {
     let mut w = alone();
-    step(&mut w, keys::EXECUTIONER);
-    assert_eq!(doing(&w), Some(r::EXECUTIONER));
+    step(&mut w, keys::SENTENCE);
+    assert_eq!(doing(&w), Some(r::SENTENCE));
     let mut w = alone();
     step(&mut w, keys::LOTUS);
     assert_eq!(doing(&w), Some(r::LOTUS));
@@ -732,17 +732,18 @@ fn each_mark_is_worth_more_than_the_last() {
 fn the_marks_fade_on_one_clock() {
     let mut w = alone();
     w.players[1].pos = at(-3.0, 0.0, 8.0);
-    w.players[1].marks = 5;
+    // Four, short of a full tally: a full one holds and goes all at once.
+    w.players[1].marks = 4;
     w.players[1].mark_clock = t::mark_fade();
     run(&mut w, t::mark_fade() as u32 - 1, 0, 0);
     assert_eq!(
-        w.players[1].marks, 5,
+        w.players[1].marks, 4,
         "nothing fades before the clock runs out"
     );
     run(&mut w, 1, 0, 0);
-    assert_eq!(w.players[1].marks, 4, "then one");
+    assert_eq!(w.players[1].marks, 3, "then one");
     run(&mut w, t::mark_fade() as u32, 0, 0);
-    assert_eq!(w.players[1].marks, 3, "and one more each cycle");
+    assert_eq!(w.players[1].marks, 2, "and one more each cycle");
 }
 #[test]
 fn a_forward_dodge_follows_the_shadow_while_it_is_still_flying() {

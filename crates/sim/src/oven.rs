@@ -1691,6 +1691,22 @@ scalars! {
     // **Along an edge that goes no further is up** (`state::hang_on`,
     // 2026-12-23), in the world and not on a stage.
     LedgeEndLean,     "Ledge",    "Where an edge ends, a stick no further off the wall than this climbs (0: square along it, below 0: into it)", Fixed, fx(-1,1), fx(1,1);
+    // **The Reaver's setups and cash-ins** (2026-12-15, 0040): a full tally
+    // holds and then goes all at once, the Plunge staggers, Gallows carries,
+    // and `E` is the Sentence. Appended: `tuned::SCALARS` is read by this
+    // enum's own discriminant.
+    MarkFullHold,         "Shadow Reaver", "Marks, a full tally holds for",                   Frames, 1, 900;
+    PlungeStagger,        "Shadow Reaver", "Plunge, stagger on any hit",                      Frames, 0, 90;
+    PlungeCatch,          "Shadow Reaver", "Plunge, stagger added on one caught mid-attack",  Frames, 0, 90;
+    GallowsPays,          "Shadow Reaver", "Gallows, share of the cash-in it pays (%)",       Percent, 0, 100;
+    GallowsKeeps,         "Shadow Reaver", "Gallows, share of the marks it leaves (%)",       Percent, 0, 100;
+    SentenceFor,          "Shadow Reaver", "Sentence, runs for",                              Frames, 1, 900;
+    SentenceEcho,         "Shadow Reaver", "Sentence, echoes this share of what she dealt (%)", Percent, 0, 200;
+    SentencePop,          "Shadow Reaver", "Sentence, the echo is seen for",                  Frames, 1, 120;
+    SentenceMarks,        "Shadow Reaver", "Sentence, marks the echo lays",                   Int, 0, 12;
+    // **A Sentence is not a kill button** (2026-12-16, `R11`): the echo may
+    // be no more than this much of what a full bar is.
+    SentenceEchoCap,      "Shadow Reaver", "Sentence, the echo is at most this share of his full bar (%)", Percent, 0, 100;
 }
 
 // ---------------------------------------------------------------------------
