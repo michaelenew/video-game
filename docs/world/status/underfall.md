@@ -563,3 +563,12 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 
 - foot18 (`wt/upper16`): the bottom 25 m, judged at skill 50 to 50 m, then to the top.
 - lip18 (`wt/view16`): the two pockets on the Lip; the rim's rows overlapped, ready for Look; then a first step that shows from the apron.
+
+**14:11Z window, so far.**
+- The two pockets on the Lip are no traps: a body there is in a ledge climb, which a half-second look reads as held (`tests/lip_pockets.rs`; told Engine). No ground changed.
+- The rim, our half, ready: `docs/world/rim17/rim18.patch` (2 cm overlaps; 231 sim tests and 49 forms tests passed on it). Waits for Look's throat.
+- The climb's baseline on today's code: skill 50 to the lookout 8/10, 50 m 0/10, best 45.7 m, deaths 7; skill 75 to 50/95/140 m/top 8/3/2/2, deaths 7.
+- **First step from the apron: two rocks tried and dropped** (`docs/world/first18`, before and after). At a level look the broad flat-topped boulder at the right already reads as the step; the rocks were dark humps in front of it. The old fault was mostly the camera looking up from 6 m off the pillar.
+- The channel's bank at (1.8, 291.7) is walkable at a quarter pace (slope 1.01 of 1.05); left; a walk-out test added (`tests/underfall_channel.rs`).
+- The climb: version 1 (foot stones moved over the lake) took skill-50 deaths 7 -> 0 but fails `underfall_line_falls` and the lake view: next window. Version 3 (sunk stone trimmed): 50 m 0 -> 1 of 10, deaths 7 -> 6. Version 4 (wider foot stones on top) being measured.
+- **The view rock is found** (blind walk 4, audit PASS, the testers' picture now drawing rock through turf): from the last tread they followed the stones over the brow on to the rock itself in 5 s and looked at the view for 7 more. One walk. **Going down the hill hurt them again** (85, then 579): four walkers of four have fallen off that hill.
