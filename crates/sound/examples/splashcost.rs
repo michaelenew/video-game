@@ -30,7 +30,13 @@ fn time(mut f: impl FnMut()) -> (f64, f64) {
 
 /// A Fan in the air, to fill the effects' pool with.
 fn fan() -> sim::effects::Effect {
-    for button in [Input::LEFT, Input::RIGHT, Input::MIDDLE, Input::SHIFT, Input::SPACE] {
+    for button in [
+        Input::LEFT,
+        Input::RIGHT,
+        Input::MIDDLE,
+        Input::SHIFT,
+        Input::SPACE,
+    ] {
         let mut w = World::with_classes([Class::ShadowReaver, Class::Champion]);
         for frame in 0..90 {
             let press = if frame < 20 { button } else { 0 };
@@ -159,6 +165,9 @@ fn main() {
             "spent_in_water",
             time(|| after.spent_in_water(black_box(&before), |at| _ = black_box(at))),
         );
-        show("cues, whole", time(|| cues(black_box(&before), &after, &mut out)));
+        show(
+            "cues, whole",
+            time(|| cues(black_box(&before), &after, &mut out)),
+        );
     }
 }

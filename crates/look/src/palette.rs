@@ -158,6 +158,9 @@ pub const BOUNCE_CAST: f32 = 0.85;
 /// weathered rock turns to sand.
 pub const BOUNCE_CAST_TOP: f32 = 0.45;
 
+/// The most any channel of a splash's colour is: foam, never pure white.
+pub const SPLASH_MOST: f32 = 0.92;
+
 /// **What [`Palette::bounce`] says**: the albedo multiplier (each channel at
 /// or under one) and the gain the shader puts on the ambient term alone. A
 /// gain of one is no lift, which is what every other surface has.
@@ -1012,15 +1015,15 @@ impl Palette {
     /// **Spray thrown up by something going into water**: the foam, held a
     /// little toward the water so it is not a white cut-out in a dim place.
     pub fn splash_spray(&self) -> [f32; 3] {
-        let c = tint::mix(self.of(Material::Water), self.foam(), 0.72);
-        c.map(|v| v.clamp(0.0, 1.0))
+        let c = tint::mix(self.of(Material::Water), self.foam(), 0.8);
+        c.map(|v| v.clamp(0.0, SPLASH_MOST))
     }
 
     /// **The ring it leaves lying on the surface**: the same, further toward
     /// the water.
     pub fn splash_ring(&self) -> [f32; 3] {
-        let c = tint::mix(self.of(Material::Water), self.foam(), 0.55);
-        c.map(|v| v.clamp(0.0, 1.0))
+        let c = tint::mix(self.of(Material::Water), self.foam(), 0.62);
+        c.map(|v| v.clamp(0.0, SPLASH_MOST))
     }
 
     /// **The turf on the Underfall's Lip**: the rim of the basin seen from

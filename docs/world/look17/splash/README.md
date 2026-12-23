@@ -28,7 +28,7 @@ load 4 to 7). Frame time is the median of the last twelve readings.
 | 0 | 262, 269 | 23.9, 24.8 | 23500 | 0.7 us |
 | 1 | 267, 273 | 25.9, 25.7 | 24259 | 6 to 7 us |
 | 4 | 257, 263 | 24.6, 24.5 | 26536 | 8 us |
-| 16 | 261, (lost) | 27.2 | 35644 | 11 us |
+| 16 | 261, 185 (the machine quieter) | 27.2, 17.3 | 35644 | 11 us |
 
 What carries to a real graphics card: the counts and the CPU. A splash was about 760 vertices,
 sixteen about 12,000; `draw` is microseconds. What does not: the fill cost, which is a few
