@@ -8,6 +8,10 @@ is killed or beaten to its break-off (35%) and limps home. `--knob <id>=<raw>` t
 `fight --arena underfall` is not this hunt, and its "0 of 40" meant nothing: it starts on the ledge 45 m up, the
 script walks off, and fights on with a tenth of its health.
 
+**Mended the same day** (creature lead): the pounce stops at its mark and does 60, not 90. The shore is now
+32, 29, 31, 38, 32, and for the Novice 17 bare and 32 in spear and jerkin; the feel log has both tables.
+What follows is how it was found.
+
 ## Won of forty
 
 | | Champion | Reaver | Elementalist | Blood mage | Dual mage | Novice, bare | Novice, spear and jerkin |

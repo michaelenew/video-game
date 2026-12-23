@@ -223,6 +223,7 @@ crate::species_knobs! {
     SwimPace,     "water", "Afloat, moves at (x its pace on foot)", Fixed, fx(1,10), fx(1,1);
     PounceRest,   "water", "It or its fighter swimming, waits this long between pounces", Frames, 0, 3600;
     PounceTell,   "water", "It or its fighter swimming, a pounce is wound up this much longer", Frames, 0, 120;
+    PounceShort,  "leap",  "Its pounce pulls up this far short of its mark (its middle to the mark's)", Fixed, 0, fx(9,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -709,6 +710,13 @@ fn pounce_height(m: &Monster) -> Fx {
     crate::lore::from_cm(m.brain.aim_up)
 }
 
+/// **Its pounce comes down where its mark is**, and not as far as ten frames
+/// at its speed would carry it. It flew over her: in its own arena the wall
+/// cut it short, on the open shore nothing did (`shore-hunt.md`, 2026-12-23).
+fn pounce_stops(m: &Monster, kind: u8) -> Option<Fx> {
+    (kind == POUNCE).then(|| knob_fx(m, Knob::PounceShort))
+}
+
 /// **What a hit did to a breakable part**: the neck plate takes it and goes,
 /// with no stumble (a plate is not a leg); anything else is the shared
 /// ladder's.
@@ -967,6 +975,7 @@ pub static FIGHT: FightDecl = FightDecl {
     appetite: Some(appetite),
     commit: Some(commit),
     lob_height: Some(pounce_height),
+    pulls_up: Some(pounce_stops),
     struck: Some(struck),
     radius: Some(radius),
     clip: Some(pose),

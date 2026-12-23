@@ -246,3 +246,27 @@ fn every_mover_against_the_brackenmaw() {
         }
     }
 }
+
+/// **It can be beaten where it lives**: every number of it was once set in its
+/// own arena, and on the shore, where a Novice meets it, the same script won
+/// none of forty (`docs/world/creatures/shore-hunt.md`). Loose on purpose: at
+/// this writing the Champion wins four in five there and a bare-handed Novice
+/// two in five.
+#[test]
+fn it_can_be_beaten_on_the_shore() {
+    use hunt::shore::{End, SHE, hunt};
+    for (who, kit) in [
+        ("the Champion", sim::salvage::Carry::NONE),
+        ("a bare-handed Novice", sim::salvage::Carry::novice()),
+    ] {
+        let won = (1..=16u32)
+            .filter(|seed| {
+                let seed = seed.wrapping_mul(2_654_435_761) | 1;
+                let s = hunt(Class::Champion, kit, seed, true, BUDGET, SHE);
+                matches!(s.end, End::Killed | End::SentHome)
+            })
+            .count();
+        println!("{who} on the shore: {won} of 16");
+        assert!(won >= 3, "{who} won {won} of 16 on the shore");
+    }
+}
