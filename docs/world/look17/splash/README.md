@@ -54,38 +54,49 @@ the scene: not measurable, and cut anyway in the redrawing below (48).
 - **A fan** run out under water makes three boils, not five on one another.
 - **Three parts a slot, not seven** (48 entities).
 
+## Second pass (same day)
+
+- **Colour** back to a pale blue-white, lighter, the facets about half as far apart, the feet of
+  the tongues taking the water's blue (`look::palette`, `SPLASH_*`).
+- **Dodge**: the collar of teeth is gone. A small burst of short drops where it began and two
+  lines of foam behind, apart from start to end; no ring.
+- **A run-out beside its own splash** (within 4 m, 30 frames) is a faint ring only, decided from
+  the marks held (`view::splash::Marks::echo`).
+- **Bubbles** of a run-out drawn at half strength.
+
 ## Cost after
 
-Same method, 0 and 16 alternating. Other sessions were on the machine (load 5 to 9).
+Vertices and fill, measured on the first pass (0 and 16 alternating, load 5 to 9): a splash about
+1300 vertices (was 760), sixteen 44092 transparent vertex calls against 23500 with none; the
+transparent pass 34 ms with sixteen against 23 to 29 with none (software drawing; was 27 against
+24). Entities 20425, 64 fewer. Not measured on a graphics card.
 
-| splashes | frame, ms (two runs) | transparent pass, ms | its vertex calls | entities |
+`draw`'s CPU on the second pass's shapes, one run each, load 12 to 15, timed inside the system
+and then removed:
+
+| splashes | 0 | 1 | 4 | 16 |
 | --- | --- | --- | --- | --- |
-| 0 | 263, 310 | 23.4, 29.2 | 23500 | 20425 (64 fewer) |
-| 16 | 294, 313 | 34.1, 34.0 | 44092 | 20425 |
+| `draw`, us | 1.1 | 8.5 | 8.5 | 9.4 |
+| first shapes (112 parts) | 0.7 | 6 to 7 | 8 | 11 |
 
-A splash is now about 1300 vertices (was 760). That and the larger painted area cost more fill:
-about 5 to 10 ms of software drawing with all sixteen up, against about 3 before. On a graphics
-card 21,000 vertices is small; the fill was not measured on one. `draw`'s CPU time was **not
-re-measured** (it was 11 us walking 112 parts; it now walks 48). 1, 4 and the dodge's own cost
-were not re-measured.
+Frame times of that run (500 to 580 ms) are load and say nothing.
 
-Waterfall, pinewood (`--open`, at 772,-4) and the Anvil: before twice and after once, `DEMO=0
-SHOT_FRAME=40 SHOT_RENDER=200`, zero pixels differ in every pair.
+Waterfall and pinewood (`--open`, at 772,-4) on the first pass, and the Anvil on both: zero
+pixels differ, before against before and before against after.
 
 ## Pictures
 
 `--underfall`, `DEMO=1`, from the fighter's camera; shore at `-81,420,3` facing +x, swimming at
-`-30,548,3`; spent shots `SHOT_FACE=180 SHOT_YAW=3.14`. Before is the last round's binary.
-Sheets are crops at real size. Columns are 3, 10 and 20 frames after unless said.
+`-30,548,3`; spent shots `SHOT_FACE=180 SHOT_YAW=3.14`. Before is the previous day-round's
+binary. Sheets are crops at real size; columns are 3, 10 and 20 frames after unless said.
 
 | Picture | What it is | What is still wrong in it |
 | --- | --- | --- |
 | before_shots | rows 5, 12, 16 m | 12 m washed out by the water plane; flat pale cut shapes |
-| after_shots | rows 5, 12, 16 m | 5 m: the same bolt's run-out further on is drawn over the splash and reads as one stack; its rising bubbles look like flat squares lying on top. Tongues still read as shards close up. Crown and jet shade little from each other. All grey-white: little of the water's colour |
-| after_near_10, after_far_10 | full frames | as above |
+| after_shots, after_near_10, after_far_10 | rows 5, 12, 16 m | Tongues still read as cut shards close up, with little volume now that the facets are closer in shade. At 5 m the faint run-out ring still shows as a second loop behind the crown |
 | after_held_25m | a mark **held by `SHOT_SPLASHES`** 25 m from the shore fighter, not a fired shot; no real shot from this shore crosses past 16 m | small; found because it is under the crosshair. No before picture |
-| after_dive_10, dodge | top row before, bottom after | The body now shows. The two wake lines join the crown into **one loop** and do not read well as a trail, least at 3 frames. Side tongues lie flat and spiky. On the bright lake the shaded faces are greyer and read less than the old pale ones |
-| spent | left before, right after; rows: Fan at 8 m, 10 and 25 frames; bolt at 22 m, 10 and 25 frames | At 8 m and 25 frames the three boils and rings run into one wide band, too loud. Under-water bubbles are drawn over the water at full strength and read as a second patch nearer you. At 22 m it is seen if you look where you shot, still slight |
+| after_dive_10, dodge | top row before, bottom after | The foam lines are stubby chains of chevrons more than foam; the drops are all one little cone shape; at 3 frames there is little to see. Quiet on the bright lake |
+| spent | left before, right after; rows: Fan at 8 m, 10 and 25 frames; bolt at 22 m, 10 and 25 frames | **The bubbles still read as a second patch** nearer you at 10 frames, at half strength too; they would need to be fainter again or not drawn from above. At 8 m and 25 frames the three boils run into one wide loud band (left as it was). At 22 m slight |
 | after_spent22_25 | full frame | a low pale patch only; no ring can be told from it at that slant |
 
 ## Not done
