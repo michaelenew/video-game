@@ -103,7 +103,8 @@ fn bred_name(kind: usize) -> String {
     // ("a legless crawler") sent testers looking for a body among the dots.
     let count = world::genome_of(kind).mind.swarm.count;
     if count > 0 {
-        return "a swarm of small creatures, dozens of them, moving as one".into();
+        let size = m(world::member_half(kind).x) * 2.0;
+        return format!("a swarm, dozens moving as one, each about {size:.1} m");
     }
     format!("a {body}, about {size} m")
 }
