@@ -373,6 +373,13 @@ pub struct Crossfade {
     lean: crate::lean::Lean,
 }
 
+/// Frames a change of animation fades over.
+const FADE: f32 = 6.0;
+/// Frames for the change into a swimmer's hit or stagger. Six of them left the
+/// tread on screen for two frames after the blow, with the throw already
+/// dying: nothing braces a body in the water, so it goes at once.
+const BLOW_FADE: f32 = 2.0;
+
 /// How fast the drawn body turns side-on to a wall, and back: the share of
 /// what is left closed each second, as a rate. About a tenth of a second to
 /// most of the way.
@@ -385,7 +392,7 @@ impl Default for Crossfade {
             drawn: Pose::rest(),
             shape: Shape::MAX,
             left: 0.0,
-            length: 6.0,
+            length: FADE,
             speed: 0.0,
             travel: [0.0, 1.0],
             turn: 0.0,
@@ -417,6 +424,31 @@ impl Crossfade {
         // fade at the moment it happens; only the blending is eased.
         let shape = shape_of(input);
         let target = pose_for(input);
+        // **A blow on a swimmer shows at once** (`BLOW_FADE`): every other
+        // change takes the usual fade, a struck body falling back into the
+        // water among them.
+        let dry = shape_of(PoseInput {
+            swimming: false,
+            ..input
+        });
+        let blow = input.swimming
+            && matches!(
+                input.action,
+                Action::HitStun { .. } | Action::Stagger { .. }
+            );
+        let changed = shape != self.shape;
+        // Not on the first picture, and not the same blow crossing the surface.
+        let fresh = changed && blow && self.shape != dry && self.shape != Shape::MAX;
+        if changed {
+            self.length = if fresh { BLOW_FADE } else { FADE };
+        }
+        if fresh {
+            // Start a frame in, so the first picture of the blow already has
+            // half of it.
+            self.from = self.drawn;
+            self.shape = shape;
+            self.left = self.length - 1.0;
+        }
         let pose = self.blend_into(target, shape, dt);
         // Only a body on its feet doing nothing but moving leans into it:
         // an attack, a dodge or a flight carries its own weight.
@@ -1120,20 +1152,44 @@ fn swim_hit(input: PoseInput, left: u16) -> Pose {
     knocked(out, input, KNOCKED[usize::from(heavy)], amount)
 }
 
-/// Frames to one roll of a staggered swimmer.
-const REEL_FRAMES: u32 = 40;
+/// Frames to one roll of a staggered swimmer, and to one beat of its legs.
+const REEL_FRAMES: u16 = 24;
+const FLAIL_KICK_FRAMES: u16 = 14;
 
-/// Staggered in the water: the stagger's upper body, the whole of it
-/// floundering from side to side and tipped back.
+/// Staggered in the water: **floundering**. Tipped back and rolling, one arm
+/// thrown up as the other drops, the elbows bent, the legs kicking out of step
+/// to stay up. Never both arms out level, which read as balancing. Counted
+/// from the frame the stagger began, so every one starts the same way.
 fn swim_stagger(input: PoseInput, clip: Pose) -> Pose {
     if !input.swimming {
         return clip;
     }
-    let phase = (input.sim_frame % REEL_FRAMES) as f32 / REEL_FRAMES as f32;
-    let reel = (phase * std::f32::consts::TAU).sin();
-    let out = over_the_tread(input, clip);
-    let out = knocked(out, input, [0.0, 22.0, 0.0, 0.0, 0.0], reel);
-    knocked(out, input, [20.0, 0.0, 10.0, 40.0, 0.08], 1.0)
+    let tau = std::f32::consts::TAU;
+    let since = match input.action {
+        Action::Stagger { left } => input.stun_total.saturating_sub(left),
+        _ => 0,
+    };
+    let beat = |frames: u16| ((since % frames) as f32 / frames as f32 * tau).sin();
+    let reel = ((since % REEL_FRAMES) as f32 / REEL_FRAMES as f32 * tau).cos();
+    let kick = beat(FLAIL_KICK_FRAMES);
+    let mut out = over_the_tread(input, clip);
+    let mut arm = |upper: Joint, fore: Joint, up: f32| {
+        // `up` from one (flung over the head) to nought (down by the side).
+        out.set_degrees(upper, 0, 20.0 + 110.0 * up);
+        out.set_degrees(upper, 1, 16.0 + 10.0 * up);
+        out.set_degrees(upper, 2, 0.0);
+        out.set_degrees(fore, 0, 85.0 - 35.0 * up);
+    };
+    arm(Joint::ArmL, Joint::ForearmL, 0.5 + 0.5 * reel);
+    arm(Joint::ArmR, Joint::ForearmR, 0.5 - 0.5 * reel);
+    let mut leg = |thigh: Joint, shin: Joint, k: f32| {
+        out.set_degrees(thigh, 0, 14.0 + 32.0 * k);
+        out.set_degrees(shin, 0, out.degrees(shin, 0) + 30.0 * (1.0 - k) - 20.0);
+    };
+    leg(Joint::ThighL, Joint::ShinL, kick);
+    leg(Joint::ThighR, Joint::ShinR, -kick);
+    let out = knocked(out, input, [0.0, 22.0, 0.0, 0.0, 0.0], beat(REEL_FRAMES));
+    knocked(out, input, [20.0, 0.0, 10.0, 0.0, 0.08], 1.0)
 }
 
 /// Frames to one beat of a dodging swimmer's kick.

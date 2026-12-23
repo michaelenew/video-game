@@ -203,8 +203,11 @@ fn struck_staggered_and_held_keep_the_treads_legs_and_are_thrown_about() {
             Action::Held { left: 6 },
         ] {
             let wet = pose_for(in_state(class, action, true));
-            for j in [Joint::ThighL, Joint::ShinR] {
-                assert_eq!(wet.angles(j), tread.angles(j), "{class:?} {action:?} {j:?}");
+            // A stagger kicks to stay up; the other two keep the tread's legs.
+            if !matches!(action, Action::Stagger { .. }) {
+                for j in [Joint::ThighL, Joint::ShinR] {
+                    assert_eq!(wet.angles(j), tread.angles(j), "{class:?} {action:?} {j:?}");
+                }
             }
             // A blow and a stagger rock the whole body back; a hold does not.
             let held = matches!(action, Action::Held { .. });
@@ -233,6 +236,58 @@ fn a_heavy_blow_throws_a_swimmer_further_than_a_light_one() {
         let roll = |p: &view::pose::Pose| p.degrees(Joint::Root, 1);
         assert!(lean(&heavy) < lean(&light) - 8.0, "{class:?}");
         assert!(roll(&heavy) > roll(&light) + 6.0, "{class:?}");
+    }
+}
+
+/// A staggered swimmer flounders: never both arms out level, one up as the
+/// other drops, and the legs out of step.
+#[test]
+fn a_staggered_swimmer_flounders() {
+    use sim::state::Action;
+    use view::skeleton::Joint;
+    for class in sim::class::ALL_CLASSES {
+        let (mut left_up, mut right_up, mut kicked) = (false, false, false);
+        for left in 1..=40 {
+            let mut input = in_state(class, Action::Stagger { left }, true);
+            input.stun_total = 40;
+            let pose = pose_for(input);
+            let (l, r) = (pose.degrees(Joint::ArmL, 1), pose.degrees(Joint::ArmR, 1));
+            assert!(l < 45.0 && r < 45.0, "{class:?} {left}: out {l} {r}");
+            let skin = skin(input);
+            let y = |j: Joint| skin.origin[j.index()][1];
+            let apart = y(Joint::HandL) - y(Joint::HandR);
+            left_up |= apart > 0.3;
+            right_up |= apart < -0.3;
+            let legs = pose.degrees(Joint::ThighL, 0) - pose.degrees(Joint::ThighR, 0);
+            kicked |= legs.abs() > 30.0;
+        }
+        assert!(left_up && right_up && kicked, "{class:?}");
+    }
+}
+
+/// A blow on a swimmer is on screen on its first frame and whole on its
+/// second; on land it fades in as ever.
+#[test]
+fn a_blow_on_a_swimmer_shows_at_once() {
+    use sim::state::Action;
+    use view::play::Crossfade;
+    for action in [Action::HitStun { left: 30 }, Action::Stagger { left: 30 }] {
+        for swum in [true, false] {
+            let mut fade = Crossfade::default();
+            let was = in_state(Class::Champion, Action::Free, swum);
+            let mut is = in_state(Class::Champion, action, swum);
+            is.stun_total = 34;
+            let before = fade.pose(was, 1.0 / 60.0);
+            let first = fade.pose(is, 1.0 / 60.0);
+            let second = fade.pose(is, 1.0 / 60.0);
+            let whole = before.separation(&pose_for(is));
+            let (a, b) = (before.separation(&first), before.separation(&second));
+            if swum {
+                assert!(a > whole * 0.3 && b > whole * 0.9, "{a} {b} of {whole}");
+            } else {
+                assert!(a < whole * 0.1, "{a} of {whole}");
+            }
+        }
     }
 }
 
