@@ -10,7 +10,7 @@
 
 use super::*;
 use look::summit::Ground;
-use sim::shelf::peak::{Course, PEAK, TALL};
+use sim::shelf::peak::{Course, NOTCH, PEAK, TALL};
 use sim::underfall::layout::SHELF_TOP;
 use sim::underfall::summit::{BROKEN, Boulder, SPUR, WAY, boulder_solid, slab_solid};
 
@@ -664,6 +664,11 @@ pub fn rock_of(s: &Solid) -> Option<Rock> {
     if boulders().any(|b| same(boulder_solid(b))) {
         return Some(Rock::Boulder);
     }
+    // The boulders filling the notches between the horns' feet are the
+    // mountain's own rock, drawn with the tall horn ([`notches`]).
+    if NOTCH.iter().any(|k| same(course_solid(k))) {
+        return Some(Rock::Course);
+    }
     let i = horn_rows().iter().position(|b| same(course_solid(b)))?;
     Some(match HORNS.iter().position(|h| h.start == i) {
         Some(h) => Rock::Horn(h),
@@ -1094,26 +1099,141 @@ fn round_noise(seed: u32, a: f32, y: f32, turns: f32, stretch: f32, salt: u32) -
     )
 }
 
+/// The rows of a horn's mesh are this far apart or a little less, metres.
+const RISE_STEP: f32 = 3.0;
+
+/// A horn's own noise.
+fn horn_seed(horn: usize) -> u32 {
+    41 + horn as u32 * 97
+}
+
+/// How far out the rock stands at a bearing, 0 a gully to 1 a ridge.
+fn ridge(seed: u32, a: f32, y: f32) -> f32 {
+    let warp = a + 0.9 * (round_noise(seed, a, y, 3.0, 46.0, 250) - 0.5);
+    let fold = |n: f32| 1.0 - (2.0 * n - 1.0).abs();
+    let big = fold(round_noise(seed, warp, y * 0.25, 5.0, 40.0, 251));
+    let small = fold(round_noise(seed, warp, y * 0.5, 13.0, 30.0, 252));
+    0.7 * big * big + 0.3 * small
+}
+
+/// The mountain's colour on a face: `a` the bearing it looks, `y` its height,
+/// `g` its ridge, `foot` the horn's foot, `jit` 0..1 its own.
+fn face_colour(p: &Palette, seed: u32, a: f32, y: f32, g: f32, foot: f32, jit: f32) -> [f32; 3] {
+    let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
+    let air = 0.22 - 0.14 * smooth((y - foot) / 70.0);
+    // Streaks down the fall of the slope.
+    let streak = round_noise(seed, a, y * 0.12, 17.0, 9.0, 257);
+    let tone = -0.05 + 0.65 * g + 0.5 * (streak - 0.5) + 0.12 * jit;
+    look::summit::far_rock(p, tone, horizon, air)
+}
+
+/// Sides round a notch's boulder: facets about as broad as the horns' near
+/// their feet.
+const NOTCH_SIDES: usize = 20;
+/// How far inside its solid a notch's face is broken, metres, at most.
+const NOTCH_BITE: f32 = 0.35;
+/// How far under its solid's top a notch's broken head may dip, metres: it is
+/// 11 m up, where nobody stands, and a level rim read as a wall.
+const NOTCH_DIP: f32 = 1.5;
+
+/// **The boulders in the notches between the two horns' feet**
+/// (`sim::shelf::peak::NOTCH`), as the mountain's own rock: the horns' rows,
+/// facets and colours, so that each face takes the colour of the horn it
+/// meets. Never outside its solid; `centre` as for [`horn`].
+fn notches(kit: &mut Kit, centre: Vec3, p: &Palette) {
+    let lines = [profile(0), profile(1)];
+    let (y0, y1) = (lines[0][0][0], lines[0][lines[0].len() - 1][0]);
+    let step = (y1 - y0) / ((y1 - y0) / RISE_STEP).ceil();
+    for (n, k) in NOTCH.iter().enumerate() {
+        let m = |v: i32| v as f32 / 100.0;
+        let (mid_x, mid_z) = (m(k.x), m(k.z));
+        let (foot, top, low, high) = (m(k.foot), m(k.top), m(k.low), m(k.high));
+        let seed = 331 + n as u32 * 59;
+        let h = |j: usize, i: usize, s: u32| hash01(seed, (j * 61 + i) as u32, 270 + s);
+        // The levels under the head, then the head.
+        let rows = ((top - NOTCH_DIP - foot) / step).floor() as usize + 1;
+        let point = |j: usize, i: usize| -> Vec3 {
+            let i = i % NOTCH_SIDES;
+            let head = j == rows;
+            let loose = if j == 0 { 0.0 } else { 1.0 };
+            let y = if head {
+                top - NOTCH_DIP * h(j, i, 0)
+            } else {
+                foot + j as f32 * step + loose * 0.5 * (h(j, i, 1) - 0.5)
+            };
+            let a = std::f32::consts::TAU * (i as f32 + loose * 0.4 * (h(j, i, 2) - 0.5))
+                / NOTCH_SIDES as f32;
+            let r = low + (high - low) * ((y - foot) / (top - foot)).clamp(0.0, 1.0);
+            let r = r - loose * NOTCH_BITE * h(j, i, 3);
+            Vec3::new(mid_x + r * a.cos(), y, mid_z + r * a.sin())
+        };
+        let mut face = |q: [Vec3; 3], out: Vec3, jit: f32| {
+            let at = (q[0] + q[1] + q[2]) / 3.0;
+            // The horn whose face is nearest: its ridges run on over this.
+            let off = |h: usize| {
+                let l = along(&lines[h], at.y);
+                (at.x - l[1]).hypot(at.z - l[2]) - l[3]
+            };
+            let near = usize::from(off(1) < off(0));
+            let l = along(&lines[near], at.y);
+            let g = ridge(horn_seed(near), (at.z - l[2]).atan2(at.x - l[1]), at.y);
+            let rgb = face_colour(
+                p,
+                horn_seed(near),
+                out.z.atan2(out.x),
+                at.y,
+                g,
+                lines[near][0][0],
+                jit,
+            );
+            facet(kit, q.map(|v| v - centre), out, rgb);
+        };
+        for j in 0..rows {
+            for i in 0..NOTCH_SIDES {
+                let q = [
+                    point(j, i),
+                    point(j, i + 1),
+                    point(j + 1, i + 1),
+                    point(j + 1, i),
+                ];
+                let mid = (q[0] + q[2]) * 0.5;
+                let out = Vec3::new(mid.x - mid_x, 0.0, mid.z - mid_z).normalize() + Vec3::Y * 0.1;
+                let tris = if h(j, i, 4) < 0.5 {
+                    [[0, 1, 2], [0, 2, 3]]
+                } else {
+                    [[0, 1, 3], [1, 2, 3]]
+                };
+                for (t, tri) in tris.iter().enumerate() {
+                    face(tri.map(|v| q[v]), out, h(j, i, 5 + t as u32));
+                }
+            }
+        }
+        // The head: broken in to a low crown, never over the solid's top.
+        let crown = Vec3::new(mid_x, top - 0.4, mid_z);
+        let inner = |i: usize| {
+            let i = i % NOTCH_SIDES;
+            let q = point(rows, i).lerp(crown, 0.35 + 0.3 * h(9, i, 7));
+            Vec3::new(q.x, top - 1.2 * h(9, i, 8), q.z)
+        };
+        for i in 0..NOTCH_SIDES {
+            let (a, b) = (point(rows, i), point(rows, i + 1));
+            let (ia, ib) = (inner(i), inner(i + 1));
+            face([a, b, ib], Vec3::Y, h(9, i, 9));
+            face([a, ib, ia], Vec3::Y, h(9, i, 10));
+            face([ia, ib, crown], Vec3::Y, h(9, i, 11));
+        }
+    }
+}
+
 /// **A horn of the mountain**, about the middle of its first course: ridges
 /// and gullies running down it, shoulders breaking out of it, nothing level,
 /// with the air's colour over it, most at its foot.
 pub fn horn(horn: usize, centre: Vec3, p: &Palette) -> Mesh {
     const ROUND: usize = 44;
-    const RISE_STEP: f32 = 3.0;
     let line = profile(horn);
     let (y0, y1) = (line[0][0], line[line.len() - 1][0]);
     let rows = ((y1 - y0) / RISE_STEP).ceil() as usize;
-    let seed = 41 + horn as u32 * 97;
-    let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
-    let air = |y: f32| 0.22 - 0.14 * smooth((y - y0) / 70.0);
-    // How far out the rock stands at a bearing, 0 a gully to 1 a ridge.
-    let ridge = |a: f32, y: f32| {
-        let warp = a + 0.9 * (round_noise(seed, a, y, 3.0, 46.0, 250) - 0.5);
-        let fold = |n: f32| 1.0 - (2.0 * n - 1.0).abs();
-        let big = fold(round_noise(seed, warp, y * 0.25, 5.0, 40.0, 251));
-        let small = fold(round_noise(seed, warp, y * 0.5, 13.0, 30.0, 252));
-        0.7 * big * big + 0.3 * small
-    };
+    let seed = horn_seed(horn);
     let point = |j: usize, i: usize| -> (Vec3, f32) {
         let i = i % ROUND;
         let h = |s: u32| hash01(seed, (j * 131 + i) as u32, s);
@@ -1124,7 +1244,7 @@ pub fn horn(horn: usize, centre: Vec3, p: &Palette) -> Mesh {
         let y = y + loose * free * RISE_STEP * 0.9 * (h(253) - 0.5);
         let a = std::f32::consts::TAU * (i as f32 + 0.5 * free * (h(254) - 0.5)) / ROUND as f32;
         let q = along(&line, y);
-        let g = ridge(a, y);
+        let g = ridge(seed, a, y);
         let mut shape = 0.62 + 0.62 * g + 0.14 * (h(255) - 0.5);
         // The Hanging Stair hangs off the tall horn's east face, placed by
         // the courses' own radius: there the rock stays just inside it.
@@ -1141,16 +1261,9 @@ pub fn horn(horn: usize, centre: Vec3, p: &Palette) -> Mesh {
     let mut kit = Kit::new();
     let face = |kit: &mut Kit, q: [Vec3; 3], out: Vec3, g: f32, s: u32| {
         let mid = (q[0] + q[1] + q[2]) / 3.0 + centre;
-        // Streaks down the fall of the slope.
-        let a = out.z.atan2(out.x);
-        let streak = round_noise(seed, a, mid.y * 0.12, 17.0, 9.0, 257);
-        let tone = -0.05 + 0.65 * g + 0.5 * (streak - 0.5) + 0.12 * hash01(seed, s, 258);
-        facet(
-            kit,
-            q,
-            out,
-            look::summit::far_rock(p, tone, horizon, air(mid.y)),
-        );
+        let jit = hash01(seed, s, 258);
+        let rgb = face_colour(p, seed, out.z.atan2(out.x), mid.y, g, y0, jit);
+        facet(kit, q, out, rgb);
     };
     for j in 0..rows {
         for i in 0..ROUND {
@@ -1203,6 +1316,9 @@ pub fn horn(horn: usize, centre: Vec3, p: &Palette) -> Mesh {
             face(&mut kit, [u, v, apex], way, g, n * 16 + k as u32);
         }
     }
+    if horn == 0 {
+        notches(&mut kit, centre, p);
+    }
     kit.build()
 }
 
@@ -1252,6 +1368,15 @@ mod tests {
                 span(0, x) && span(1, z)
             })
             .collect()
+    }
+
+    /// A course's middle and radius at a height.
+    fn radius_of(k: &Course, y: f32) -> Option<(f32, f32, f32)> {
+        let m = |v: i32| v as f32 / 100.0;
+        (y >= m(k.foot) && y <= m(k.top)).then(|| {
+            let t = (y - m(k.foot)) / (m(k.top) - m(k.foot));
+            (m(k.x), m(k.z), m(k.low) + (m(k.high) - m(k.low)) * t)
+        })
     }
 
     fn inside(p: [f32; 2], t: &[[f32; 2]; 3]) -> bool {
@@ -1416,6 +1541,128 @@ mod tests {
             }
         }
         assert_eq!(horns, HORNS.len());
+    }
+
+    /// **What was added to fill a trap is drawn as what it sits in**: every
+    /// solid of the Shelf's mountain is the mountain's, the notches too, and
+    /// the plugs of the Tumble and the mat are drawn by the same path as the
+    /// lumps beside them.
+    #[test]
+    fn every_filler_of_the_shelf_is_drawn_as_what_it_sits_in() {
+        for s in sim::shelf::peak::mountain().solids {
+            assert!(rock_of(&s).is_some(), "not the mountain's: {:?}", s.min);
+        }
+        assert!(
+            NOTCH
+                .iter()
+                .all(|k| matches!(rock_of(&course_solid(k)), Some(Rock::Course)))
+        );
+        let fillers = [
+            (
+                sim::shelf::tumble::part(),
+                &sim::shelf::tumble::PLUGS[..],
+                Material::Rock,
+            ),
+            (
+                sim::shelf::mat::part(),
+                &sim::shelf::mat::PLUGS[..],
+                Material::Grass,
+            ),
+        ];
+        for (part, plugs, material) in fillers {
+            for &(x, z, r, h) in plugs {
+                let lump = sim::shelf::kit::lump(x, z, h, r, material);
+                assert!(part.solids.contains(&lump), "({x}, {z}) is not a lump");
+                assert!(rock_of(&lump).is_none());
+                assert!(crate::forms::stone::kind_of(&lump).is_none());
+                // Under the height at which a round rock is drawn as a stem.
+                assert!(lump.max.y.sub(lump.min.y).to_f32_for_render() < 12.0);
+            }
+        }
+    }
+
+    /// How far along a ray from `o` toward `d` a triangle is.
+    fn hit(o: Vec3, d: Vec3, t: [Vec3; 3]) -> Option<f32> {
+        let (e1, e2) = (t[1] - t[0], t[2] - t[0]);
+        let p = d.cross(e2);
+        let det = e1.dot(p);
+        if det.abs() < 1e-7 {
+            return None;
+        }
+        let s = o - t[0];
+        let u = s.dot(p) / det;
+        let q = s.cross(e1);
+        let v = d.dot(q) / det;
+        let at = e2.dot(q) / det;
+        (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0 + 1e-4 && at > 0.0).then_some(at)
+    }
+
+    /// **The notches are drawn where they are solid**: wherever one shows out
+    /// of the horns, the drawn rock is at most 60 cm inside it, and its own
+    /// faces are never outside it.
+    #[test]
+    fn the_notches_are_drawn_where_they_are_solid() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let mut kit = Kit::new();
+        notches(&mut kit, Vec3::ZERO, &p);
+        let own = positions(&kit.build());
+        let mut all: Vec<[Vec3; 3]> = Vec::new();
+        for h in 0..2 {
+            let line = profile(h);
+            let c = Vec3::new(line[0][1], 195.0, line[0][2]);
+            let mesh = horn(h, c, &p);
+            let ps = positions(&mesh);
+            let idx: Vec<usize> = mesh.indices().expect("indices").iter().collect();
+            all.extend(idx.chunks(3).map(|t| [0, 1, 2].map(|k| ps[t[k]] + c)));
+        }
+        let radius = |k: &Course, y: f32| {
+            let m = |v: i32| v as f32 / 100.0;
+            (y >= m(k.foot) && y <= m(k.top)).then(|| {
+                m(k.low) + (m(k.high) - m(k.low)) * (y - m(k.foot)) / (m(k.top) - m(k.foot))
+            })
+        };
+        let (mut over, mut short, mut shown) = (0.0f32, 0.0f32, 0);
+        for k in &NOTCH {
+            let (x, z) = (k.x as f32 / 100.0, k.z as f32 / 100.0);
+            for v in &own {
+                let off = (v.x - x).hypot(v.z - z);
+                if off < 16.0 {
+                    let r = radius(k, v.y.min(k.top as f32 / 100.0)).expect("in height");
+                    over = over.max(off - r).max(v.y - k.top as f32 / 100.0);
+                }
+            }
+            let near: Vec<&[Vec3; 3]> = all
+                .iter()
+                .filter(|t| t.iter().any(|v| (v.x - x).hypot(v.z - z) < 30.0))
+                .collect();
+            let mut y = TOP + 0.2;
+            while y < k.top as f32 / 100.0 - NOTCH_DIP - 0.3 {
+                let r = radius(k, y).expect("in height");
+                for i in 0..180 {
+                    let a = std::f32::consts::TAU * i as f32 / 180.0;
+                    let d = Vec3::new(a.cos(), 0.0, a.sin());
+                    let at = Vec3::new(x, y, z) + d * r;
+                    let buried = PEAK.iter().any(|c| {
+                        radius_of(c, y).is_some_and(|cr| (at.x - cr.0).hypot(at.z - cr.1) < cr.2)
+                    });
+                    if buried {
+                        continue;
+                    }
+                    shown += 1;
+                    let far = near
+                        .iter()
+                        .filter_map(|&&t| hit(Vec3::new(x, y, z), d, t))
+                        .filter(|&t| t < r + 8.0)
+                        .fold(0.0f32, f32::max);
+                    short = short.max(r - far);
+                }
+                y += 0.7;
+            }
+        }
+        println!("notches: {shown} places shown, {over:.2} m over, {short:.2} m short");
+        assert!(shown > 300, "{shown}");
+        assert!(over < 0.05, "{over} m outside the solid");
+        assert!(short < 0.6, "{short} m inside the solid");
     }
 
     /// No tree stands over air, on the walk, or tall between the exit and the

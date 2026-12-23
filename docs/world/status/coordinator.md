@@ -1811,3 +1811,12 @@ Underfall round 13 goes now.
 - Underfall mending table whole: does NOT get a medium hand to the top
   (skill 50: 0/10 either way). One hop at 34-37 m (line stone 5 to 6)
   ends 7 of 13 deaths; a third version for that hop is being measured.
+
+## 2026-12-23 12:20 UTC — Look's filler rocks merged
+
+- Merged whole (fast-forward): `claude/world-picture` (code 6ca29df0). Sits
+  on the line (b108e852); gate PASS in 582 s, 3259 passed, TIMING OK.
+- Two notch boulders drawn as the mountain's own rock; new test that a
+  solid added to the mountain is drawn as what it sits in.
+- Known: the filled notch reads as a ledge; the mat draws as flat green
+  drums; the Tumble still tan lumps.
