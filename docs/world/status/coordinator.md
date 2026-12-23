@@ -1947,3 +1947,17 @@ Underfall round 13 goes now.
   (forms/field.rs reads sim::shelf::peg::STEP_TOP, which Shelf removed).
   Sent back.
 - Underfall foot, shape 2 (not offered): skill 50 to 50 m 0 -> 4 of 10.
+
+## 2026-12-23 17:55 UTC — Shelf's first steps merged
+
+- Merged whole (fast-forward): `claude/world-shelf` 32e93ada, which holds
+  the line at 7a82869d. gate.sh on it here: PASS in 774 s, 3294 passed, 0
+  failed, TIMING OK.
+- A worn way to both feet; four low blocks to the tower's first ledge; a
+  stair to a rest shelf 23.5 m up the mountain, then a break. Six of six
+  blind walkers followed the way and got onto a first step (thin on the
+  new stair: one climbed it). 700 solids, 9 drifts on the Shelf.
+- For Look next window: the stair reads as built (smooth ochre blocks,
+  dark planks), the way as pink cut-outs, the root as a red prize; Shelf
+  edited forms/field.rs (the tower's four blocks drawn as the stair is).
+- For Shelf next: something on the rest shelf that pays.
