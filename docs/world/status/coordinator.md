@@ -1736,3 +1736,17 @@ Underfall round 13 goes now.
   spread is the shared cores; not a fault.
 - Underfall (not offered): widened small stones, skill 75 median height
   54 -> 79 m, top 0/10 still; mending experiment running in the tool.
+
+## 2026-12-23 10:40 UTC — Rig's small offer merged; two creature faults found
+
+- Merged whole: `claude/world-rig` f55b945a (rig/ Python and status only;
+  no Rust, so no gate; the rig's four test programs pass on the merge).
+- WITHDRAWN: "a fighter who keeps moving can hold the Brackenmaw off".
+  Engine found a creature's aim point stopped at 327 m of a 960 m map, so
+  the pounce never hit in the deep. With it working, swimmers die 10/10.
+  Creature is mending the wounded-swings-at-nobody bonus; Engine the aim
+  point, offered with a knob for the pounce over water. Measured together.
+- Rig gaps found today: bred creatures, shots and swings never drawn; turf
+  and rock the same grey. Earlier blind verdicts on fights and on cues of
+  ground colour are weak evidence.
+- Shelf woken for one job: the crevice at (-350.6, 190, 580).
