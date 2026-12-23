@@ -85,7 +85,43 @@ inside that noise: no measurable difference.
 
 ## Cost
 
-Not measured by profile. Per box the draw call is the same; a painted box has up to 1,014
-vertices (the old soft box 91), and each creature that stands as one body draws up to four more
-small spheres for its eyes. Skins are built the first frame a place keeps its creatures (33
-kinds in the Underfall); that load time was not measured. Nothing is allocated in a fight.
+**Painting.** The Underfall's 33 kinds are 874 meshes, 313,698 vertices, 18.4 MB of mesh data
+(held on the card and in main memory both). All in one frame it was about 370 ms. Now a frame
+begins one kind or paints about 2,000 vertices, the awake kinds first; a kind not painted yet is
+the plain box in its flank colour. The set fills in over 184 drawn frames (about 3 s at 60 a
+second), an awake kind within its first few. Timed by `skin_paint_report` in release:
+
+| | painting, worst frame | beginning a kind, worst frame |
+| --- | --- | --- |
+| thread that has not built the kinds | 2.7 ms (7.2 ms on a loaded machine) | 8.9 to 10.5 ms |
+| thread that has | 2.6 to 3.2 ms | 0.03 ms |
+
+The long beginning is the simulation's own per-thread build of a kind's body (`world::boxes`),
+which one kind a frame cannot split.
+
+**Pipelines.** With `--profile`, four creatures waking mid-run, then dying: every pipeline was
+asked for in the first 5 s of the run, none after. The painted boxes have the soft box's vertex
+layout, which `game::warm` primes at startup.
+
+**Frame.** `--underfall --novice --profile`, the fighter's spot of the pictures, rows 7, 11, 14
+and 29 awake, 120 s a run, readings after 20 s, runs A B A B then B A A B on a shared machine
+(load 8 to 15), lavapipe:
+
+| median of a run | before | after |
+| --- | --- | --- |
+| frame time, four runs | 590, 739, 702, 648 ms | 770, 821, 659, 487 ms |
+| vertex shader invocations | 856 to 884 thousand | 870 to 923 thousand |
+| meshes in view | 2,190 | 2,206 (16 eyes) |
+| of those casting shadows | 150 | 166 |
+| mesh memory on the card | 139.3 MB | 150 to 153 MB |
+
+The frame times overlap: no difference can be told from this machine's noise. The four bodies'
+boxes hold 36,252 vertices painted against 8,918 plain. The profiler does not count draw calls:
+before, a creature's boxes were one mesh instanced; now each is its own, so up to about 100 more
+draws with four awake unless the renderer's multi-draw folds them. Not measured, and not on a
+real card or in a browser.
+
+`after_merge_near.jpg` (rows 8 to 11, after merging the line at 0a40ba81): the look of
+`after_near.jpg`'s third tile. Still wrong in it: the frills are pale boards, the left animal's
+head is lost in its own frill, the middle one is nearly all under water, the right one's legs are
+plain posts with stain-like patches.
