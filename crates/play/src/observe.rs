@@ -466,6 +466,11 @@ impl Session {
                 continue;
             };
             let sp = mon.sp();
+            // Veiled whole, it is nowhere on the screen and is not listed
+            // (`World::shown`, which the game draws each part by).
+            if (0..sp.part_count()).all(|part| w.shown(i, part) <= Fx::ZERO) {
+                continue;
+            }
             let (doing, windup) = match mon.doing {
                 // What the screen shows it doing, where its life has words for
                 // it (the Brackenmaw's stalk, rush and feed): the pose and the
@@ -806,6 +811,9 @@ impl Session {
             deg(self.aim as f32),
             self.pitch as f32 * 360.0 / 65536.0,
         );
+        if !self.is_novice() {
+            out.push_str(&format!("\nmeters: {}", meters_text(&me)));
+        }
         let views = self.views();
         let mut shown = 0;
         let mut hidden = 0;
@@ -2130,6 +2138,54 @@ pub(crate) fn action_text(p: &sim::state::Player) -> String {
         Action::Held { left } => format!("HELD {left}f"),
         Action::Channel { kind, held } => format!("{} charging {held}f", name(kind)),
     }
+}
+
+/// **What her own meters say**, as the game's screen has them under the health
+/// bar (`game::hud`): the class's mechanic in a line, a Champion's momentum
+/// and which hit is next, what a Blood mage has stored, and the soonest move
+/// she may not throw yet. A tester was told none of it, and a Dual mage
+/// learned of her two bars by losing health to them (2026-12-23).
+pub(crate) fn meters_text(p: &sim::state::Player) -> String {
+    use sim::class::alloc_free::Summary;
+    let mut out = match p.mechanic.summary() {
+        Summary::Text(t) => t.to_string(),
+        Summary::Value(label, v) => format!("{label} {v}"),
+        Summary::Bars {
+            dark, light, tier, ..
+        } => format!("dark {dark} / light {light} {tier}")
+            .trim_end()
+            .to_string(),
+    };
+    if let sim::class::Mechanic::Forms { fury, .. } = p.mechanic {
+        let full = sim::tuning::momentum_max().max(1);
+        out.push_str(&format!(
+            ", momentum {}%",
+            fury.momentum as i32 * 100 / full as i32
+        ));
+    }
+    if p.vessel != sim::state::NO_VESSEL {
+        let m = sim::moves::get(p.class, p.vessel);
+        out.push_str(&format!(
+            ", stored {} {}",
+            m.name.to_lowercase(),
+            ["I", "I", "II", "III"][(p.vessel_tier as usize).min(3)]
+        ));
+    }
+    let locked = (0..sim::moves::table(p.class).len())
+        .filter_map(|slot| {
+            let left = p.repeat_lock.get(slot).copied().unwrap_or(0);
+            (left > 0).then_some((left, slot))
+        })
+        .min();
+    if let Some((left, slot)) = locked {
+        let name = sim::moves::get(p.class, slot as u8).name.to_lowercase();
+        if sim::moves::lingers(p.class, slot as u8) {
+            out.push_str(&format!(", {name} still out"));
+        } else {
+            out.push_str(&format!(", {name} not ready for {left}f"));
+        }
+    }
+    out
 }
 
 /// A yaw in wire units as whole degrees, 0 to 359.

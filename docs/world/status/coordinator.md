@@ -1776,3 +1776,26 @@ Underfall round 13 goes now.
 - Look: frame time for offers 5-7 measured, no scene measurably slower
   (software renderer; a real card not available).
 - Underfall mending, skill 75: deaths 7 -> 2, top 2 -> 3, timeouts 1 -> 5.
+
+## 2026-12-23 11:35 UTC — Creature's struck-and-roused mend merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 4ce59f24. Sits on
+  the line (0920d1ab); gate PASS in 671 s, 3248 passed, TIMING OK.
+- 22 of 64 bred kinds (16 of the Underfall's 33) neither moved nor struck
+  back when hit: a blow told the brain nothing. Now all 52 fearless kinds
+  strike back and all 12 fearful ones leave. Very likely the owner's
+  "don't do or take damage". Not walked blind; no pictures.
+- Engine's pounce-over-water offer (e7a23b3e) is in my gate on this line.
+
+## 2026-12-23 11:55 UTC — Engine's pounce over water and rig picture merged
+
+- Merged whole: `claude/world-engine` e7a23b3e. gate.sh on the merge with
+  the line (6d4a0d35, both Creature mends): PASS in 780 s, 3255 passed,
+  0 failed, TIMING OK.
+- Aim point past 327 m mended; pounce hit lands on the ground under its
+  mark (was height 0). Over water, provisional knobs: pace 0.55, 12 s
+  between pounces, 75-frame windup. Fights lost of 100: swim away and
+  dodge 2; back away and throw ~15 (12 the Champion); stand and trade 52.
+- Testers' picture: floor warnings, hazards, stones, shadow, loot, ground
+  colours; leaks closed (loot within 12 m unseen, veiled Veilstalker).
+- OWED: the Brackenmaw's re-tune (Creature), dry land much harder now.
