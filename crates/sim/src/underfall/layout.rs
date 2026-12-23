@@ -840,7 +840,37 @@ pub fn rubble_stones(land: &Land) -> Vec<Solid> {
         .collect()
 }
 
-/// **The mounds of the land**: the hill's, the rubble's, the crossing's, then the west way's.
+/// **The plunge pool**: what the fall has dug out of the lake's bed at the
+/// climb's foot, `(x, z, radius, height)` in map centimetres, the heights
+/// down. Two bays, west and east of the pillar's foot at (3.5, 552), running
+/// out into the deep water north of `z` 561: the climb's hung stones, 12 to
+/// 22 m up, stood over a metre of water or less, and a fall off one killed.
+/// Over [`crate::tuning`]'s swimming depth a fall is free.
+///
+/// The bed is 1.8 to 3 m down in both bays. The apron ([`APRON`]) and the
+/// jumping places south of `z` 547 are within a hand of where they were, and
+/// the bank between is walkable all along, for it is a swimmer's way out.
+/// Fitted to those rather than drawn (2026-12-23), and held to them by
+/// `tests/underfall_plunge.rs`.
+pub const PLUNGE: [(i32, i32, i32, i32); 14] = [
+    (-1429, 54406, 378, -178),
+    (-1312, 54718, 258, -92),
+    (-1518, 55088, 600, -121),
+    (-845, 55373, 702, -103),
+    (-962, 55235, 567, -95),
+    (-195, 55271, 590, -255),
+    (-861, 55970, 555, -12),
+    (554, 55698, 616, -94),
+    (593, 55207, 513, -207),
+    (1013, 55112, 364, -60),
+    (1244, 55337, 650, -146),
+    (1867, 55333, 713, -65),
+    (922, 55844, 626, -36),
+    (-196, 55859, 566, -110),
+];
+
+/// **The mounds of the land**: the hill's, the rubble's, the crossing's, the
+/// west way's, then the plunge pool's.
 pub fn mounds() -> Vec<Mound> {
     let mut out = hill();
     out.extend(RUBBLE.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
@@ -850,6 +880,7 @@ pub fn mounds() -> Vec<Mound> {
             .iter()
             .map(|&(x, z, r, h)| mound(x, z, r, h)),
     );
+    out.extend(PLUNGE.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
     out
 }
 
