@@ -344,10 +344,19 @@ fn hurt_kicks_out_with_what_it_cost() {
 /// **Something new**: a creature or a landmark not seen before.
 #[test]
 fn something_new_in_view_kicks_out_and_is_named() {
-    // From the wake spot, the walk to the fall comes over a rise onto the
-    // lid's hole and the herd, none of which was on the screen when it began.
+    // From the wake spot, having looked only the way it is going (the half
+    // circle round the fall), so there is something behind it and to its
+    // sides that was never on the screen when the walk began. Looked all round
+    // first, what was left to come into view was a far herd, and whether it
+    // did was a matter of where the walk was when it stood there.
     let mut s = underfall();
-    look_round(&mut s);
+    for pitch in [0, -25, -50] {
+        for k in [9, 10, 11, 0, 1, 2, 3] {
+            s.run(&format!("look {} {pitch}", k * 30));
+            s.run("step 20");
+            s.run("obs");
+        }
+    }
     let r = s.run("go waterfall 120s");
     println!("{} -- {}", reason(&r), why(&r));
     plain(&r);
@@ -384,17 +393,19 @@ fn no_headway_and_cannot_say_how_long_and_how_big() {
     stand(&mut s, ax, az - 3.0);
     look_round(&mut s);
     // The fall's foot: the way is water, over a head, to ground nobody walks.
+    // (20, 590) since 2026-12-22: (6, 585), asked before, is open water that a
+    // swim at 0.55 of a walk reaches, where one at 0.3 ran out of patience.
     // Since swimmers climb out onto stones (2026-12-21, the Engine lead) the
     // swim reaches the stones by the fall before the cliff stops it: the go
     // ends `slow`, no nearer, with the same sizes, rather than `cannot`. A
     // creature coming into view first (`new`) is asked again from there,
     // up to four times.
-    let mut r = s.run("go 6 585 swim 40s");
+    let mut r = s.run("go 20 590 swim 40s");
     for _ in 0..4 {
         if reason(&r) != "new" {
             break;
         }
-        r = s.run("go 6 585 swim 40s");
+        r = s.run("go 20 590 swim 40s");
     }
     plain(&r);
     println!("{} -- {}", reason(&r), why(&r));
@@ -432,17 +443,17 @@ fn swimming_is_said_before_it_is_done() {
     let mut s = underfall();
     stand(&mut s, ax, az - 3.0);
     look_round(&mut s);
-    let r = s.run("go 0 575 40s");
+    let r = s.run("go 8 575 40s");
     plain(&r);
     let first = r.lines().next().unwrap_or("");
     assert!(
-        first.starts_with("note: the only way to 0,575 is through deep water"),
+        first.starts_with("note: the only way to 8,575 is through deep water"),
         "the reply opens by saying so: {r}"
     );
     assert_eq!(reason(&r), "arrived", "{r}");
     // And with it said, no note: the tester knew.
     stand(&mut s, ax, az - 3.0);
-    let r = s.run("go 0 575 swim 40s");
+    let r = s.run("go 8 575 swim 40s");
     assert!(!r.starts_with("note:"), "{r}");
 }
 

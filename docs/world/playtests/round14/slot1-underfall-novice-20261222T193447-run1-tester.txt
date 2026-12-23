@@ -1,0 +1,80 @@
+REPORT
+
+1. What I did, in order
+frame 0: start underfall novice. Woke on splintered boards; brackenmaw (7000 hp) prowling 90 m away, lakestilt herd ahead, wreck 17 m away.
+frame 0-180: looked round; `look +64` turned me the wrong way (wreck is at -34,34 from me at -21,24).
+frame 449: `do goto` to the wreck, arrived. Loot list: boiled jerkin, wheelwright's maul, guard's spear, mail coat (further, -45,29), and "pot of drover's salve" (not visible at wreck).
+frame 459-461: took boiled jerkin (25% of hits turned). Took maul at 493, then spear at 511 (spear sets the maul down), then mail coat at 582 (sets the jerkin down). Gear at 582: spear, mail coat (50% turned, ~600 dmg).
+frame 692-770: returned to wreck, could not find any salve pots within reach; `take salve` said nothing within reach.
+frame 1370: watch 10s idle, nothing happened.
+frame 1394: `go waterfall` refused ("way not all on ground you have seen"); `look round` then retried.
+frame 1574-1994: raw w walking; got stuck on wreck; raw w+jump at 1994 got me up onto a ledge at y36.
+frame 2373: `go waterfall` brought me to a four-legged b1 in view; obs showed the drover's salve pot at -33,55.
+frame 2403-2405: picked up the salve pot (salves 1/2).
+frame 2425: brackenmaw seen at d67 "head down, facing the herd". I used `get away from m0`, reached 68-70 m from it (frame 2430).
+frame 2430-3030: watched the herd and brackenmaw from ~70 m (watch 10s/20s/600 frames). Herd and brackenmaw out of view by 3030.
+frame 3171-3853: `go crag` then `go on`; the bot routed me back toward the herd (slow wake at 3853).
+frame 5295: `do approach c3` (a lakestilt) brought me within ~46 m of the brackenmaw (frame 5295 wake: m0 d46.6, head down facing the herd). Got away at 5340.
+frame 5379-5562: fought a many-legged crawler b2 with the spear (took -18). Look pitch kept dropping to the ground during attack, so swings often missed.
+frame 5677-5854: brackenmaw came back into view (d57-65); got away again.
+frame 5896-6509: killed a legless crawler b0 (262 hp) with the spear in ~5 hits (frame 6509 kill).
+frame 6510-7115: long dance with b2 (crawler, windup rush) and b32 (six-legged caster, "conjure"); little damage; brackenmaw seen at d70 again (7115); got away.
+frame 7284-7397: `go waterfall`; a four-legged spitter b8 (921 hp) spat and bellyflopped at me; dodged backward and sideways (frames 7312, 7397, 7399).
+frame 7583-7772: fought b8 down to 466/921 hp, while a six-legged conjurer b29 (1067 hp) kept hitting me from ~6 m (-54 each). My hp went 982 -> 767.
+frame 7797-7917: retreated by raw s 2s (get away refused: no seen ground).
+frame 7941: `use` salve at 767 hp -> 1000 (salves 0/2).
+frame 7983-8403: went on toward waterfall; more spitters/crawlers/hurlers (b7, b9, b10, b11, b22, b23).
+frame 8709: brackenmaw at d85 R43 again; got away (frame 8709).
+frame 8994-9277: killed b12 (2 m four-legged, 522 hp) with spear (~7 hits, took no damage).
+frame 9456-9921: killed b24 (3 m four-legged, 677 hp) with spear, dodging its hurl (slab) and stamp (ring under me). Took -14 to -35 hits.
+frame 9967-10547: long fight with b22 (199/399 hp left) while six-legged b11 spat from 7 m. Hp 865 -> 613. Armour broke at 10547 ("the mail coat's rings pop; no armour"). Walked away with raw w 3s.
+frame 10571: look round, brackenmaw at 120 m behind-left.
+frame 10571-14426: `go waterfall` (long walk, ~3800 frames), then `go waterfall swim`; arrived at waterfall base at frame 14426 (42.9 m off). Brackenmaw seen at 303 m (frame 13077) and 455 m (14317).
+frame 14450-15650: watch 20s in a stone niche, nothing happened.
+frame 18067: `climb waterfall 40s` took me up to y79 on a ledge; brackenmaw wandered at 460-490 m.
+frame 18151: raw crouch 1s; look 0 -35 to see down (saw the blue cylinder below, which is not a creature and not loot).
+frame 18211: `go course` says I was already on the nearest dry ground; the rest is water.
+frame 18788: `go course swim` (ended in a hard landing, -15 hp).
+frame 19999: `go course swim` again, a hard landing: -106 hp (hp 492/1000).
+frame 20023-21823: watch 30s then 1800 frames; hp did not regenerate (492 all the time).
+frame 21835: `go course swim` arrived at course (2.5 m off). Nothing marked here.
+frame 21859-25459: watch 60s (3600 frames), quiet.
+frame 29749: `go tree` (4290 frames) arrived at a tree (8 m off), hp 492. Brackenmaw wandered 200-450 m away during the walk.
+frame 33373: watch 60s every 30s: brackenmaw "creeping at the herd, head carried at the ground" (frames 29868-31132); herd grazing with heads up and down.
+frame 34962: brackenmaw lunged at a young lakestilt 124 m to my right; frame 35032 it "goes down under the brackenmaw"; frame 35151 the herd bolted toward me; frame 35678 brackenmaw "feeding" 130 m away.
+frame 36051: 10:00 of game time reached. Still alive at 492/1000 hp, no armour, 0 salves.
+
+2. The moments
+Arrival: frame 0. Woke among splinters, wreck 17 m away, brackenmaw 90 m away.
+First sight: frame 0 (brackenmaw m0 at d89.9 "prowl"; lakestilt herd c9/c6/c7 at ~95 m). Also a "wreck" line and loot listed at frame 449.
+First fight: frame 5562 (many-legged crawler b2 rushed me, -18 hp, I hit back). First kill: frame 6509 (legless crawler b0 with the spear).
+First death: did not die. Lowest hp was 492/1000 (frames 19999 onward), from a hard landing (-106) at frame 19999.
+
+3. Where I was lost, bored or stuck
+- frame 692-770: searched the wreck for salve pots; `take salve` found nothing within reach and the loot list did not show them. I did not find the other salve.
+- frame 1394 and 8709: `go` / `get away` kept refusing with "not all on ground you have seen" or "no ground within 9 m a jump lands on" when I was looking at the ground. Tried `look round`, `dodge`, and raw keys.
+- frame 5379-7772: attacks made my look drop to the ground ("look -30 to -76"), so I could see only grass and swung at things I could not see. I had to reset with `look 0 0` several times.
+- frame 7797-7917: retreat by get away refused; I walked backward with raw s.
+- frame 8340-8709 and 10571-14426: go waterfall took very long walks past the brackenmaw's area and I could not see the route.
+- frame 14450-15650 and 20023-25459: long idle watches in a pocket; nothing much happened. Bored.
+- frame 18211-21835: `go course` refused (water) and the swim routes ended in hard falls (-15 and -106).
+
+3b. Where I was when I stopped, and why I stopped
+frame 36051: at a tree near (-93, 205), hp 492/1000, no armour, 0 salves, spear with 15 blows left. Reason: the game time requirement (10:00) was reached. The reason I stopped: the game was not over and I was not dead; I had nothing pressing left that was safe to do at this hp. Things I still wanted: check the "lid hole" landmark (d190 R18 from here), the crag (d230), and the blue pillar that I could never reach or identify, and find the 2nd salve pot. Stopped by: my own decision (time reached, hp too low and no salves to fight the spitters and the brackenmaw).
+
+4. I wish I could ...
+- ...keep the look level during a fight (frame 5379-7772): the attack intent let my view slide to the ground so I could not see what I was hitting.
+- ...see loot under the wreck (frame 740-770) when `obs` only said "4 things lie about it out of sight".
+- ...tell the bot to go around a known creature (frame 8340-8709, 10571-14426): `go waterfall` kept leading me past the brackenmaw.
+- ...get hp back without a salve (frame 20023-21823): hp stayed at 492 for 30 s of game time.
+- ...keep my armour (frame 10547): the mail coat burst after ~1000 hits' worth of damage with no way to repair.
+- ...pick a landing that does not hurt (frames 18788 and 19999): `go course swim` fell two times, -15 and -106.
+
+5. It would be cool if ...
+- the `go` routes showed the planned path on the picture before walking it, and stopped before the brackenmaw's range.
+- the spitters and conjurers were listed with their range (they hit me from 6-7 m, out of "near" distance).
+- the blue cylinder and the "lid hole" were named in `obs` with what they are.
+
+6. Would I go on? Yes. The brackenmaw-herd cycle (frames 29868-35678) was the most interesting part to watch, and I would like to learn how to avoid it and how to get the second salve, the crag, and the lid hole. I would be more careful with the falls and the fights, which cost most of my hp. I would also like to try the morph start (`start underfall novice morph`), which I did not try.
+
+7. Answers at pauses: none (the game did not ask a question at a pause).

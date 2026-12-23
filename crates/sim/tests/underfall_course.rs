@@ -305,7 +305,15 @@ fn the_bobbing_stones_are_drifts_in_pairs_half_a_cycle_apart() {
     }
     // They are on the map with everything else.
     let atlas = sim::atlas::Atlas::compose(&sim::underfall::plan());
-    assert_eq!(atlas.drifts.len(), drifts.len());
+    // Every one of the course's own is there; the place holds other
+    // sections' drifts too (the Shelf's), so it is not the whole list.
+    for d in &drifts {
+        assert!(
+            atlas.drifts.contains(d),
+            "a bobbing stone is not on the map"
+        );
+    }
+    assert!(atlas.drifts.len() >= drifts.len());
 }
 
 // ---------------------------------------------------------------------------
@@ -446,37 +454,33 @@ fn the_novice_and_every_mover_walk_the_line_from_the_foot_out_of_the_pit() {
     );
 }
 
-/// **The line winds**: it turns round its axis more than a whole turn at a
-/// time, and no run of its stones is on a straight line (no stair).
+/// **The line wanders**: it swings both ways, by several whole turns of
+/// heading in all, and no run of its stones is on a straight line (no stair,
+/// and, since round 14, no coil: `tests/underfall_line_falls.rs` asks that).
 #[test]
 fn the_line_winds_and_is_not_a_stair() {
     let c = course::course();
-    let mut turned = 0i32;
-    let mut last: Option<i32> = None;
-    let bearing = |i: usize| {
-        let s = &c.stands[i];
-        let (dx, dz) = (s.at.0 - course::AXIS.0, s.at.1 - course::AXIS.1);
-        sim::math::atan2_turns(Fx::from_raw(dz << 4), Fx::from_raw(dx << 4))
-            .raw()
-            .rem_euclid(65536) as i32
+    let heading = |p: &[usize]| {
+        let (a, b) = (c.stands[p[0]].at, c.stands[p[1]].at);
+        sim::math::atan2_turns(
+            Fx::from_raw((b.1 - a.1) << 4),
+            Fx::from_raw((b.0 - a.0) << 4),
+        )
+        .raw()
+        .rem_euclid(65536) as i32
     };
-    for &i in &c.line {
-        let b = bearing(i);
-        if let Some(l) = last {
-            let mut d = b - l;
-            if d > 32768 {
-                d -= 65536
-            }
-            if d < -32768 {
-                d += 65536
-            }
-            turned += d;
-        }
-        last = Some(b);
+    let mut ways = [0i32; 2];
+    let headings: Vec<i32> = c.line.windows(2).map(heading).collect();
+    for h in headings.windows(2) {
+        let d = (h[1] - h[0] + 32768).rem_euclid(65536) - 32768;
+        ways[usize::from(d < 0)] += d.abs();
     }
-    let turns = turned as f32 / 65536.0;
-    println!("the line turns {turns:.1} times round its axis");
-    assert!(turns >= 3.0, "only {turns} turns");
+    let (left, right) = (ways[0] as f32 / 65536.0, ways[1] as f32 / 65536.0);
+    println!("the line's heading turns {left:.1} one way and {right:.1} the other");
+    assert!(
+        left >= 2.0 && right >= 2.0,
+        "it swings {left} one way and {right} the other"
+    );
     // No three in a row are in one line, and no two rises alike twice.
     let at = |k: usize| c.stands[c.line[k]].at;
     let mut straight = 0;

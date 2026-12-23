@@ -1377,3 +1377,127 @@ Underfall round 13 goes now.
   in a checkout cold), Look when it can push, Creature.
 - My call, owner told: the second roof hole keeps its ledges and gets a small
   find at their end, later round.
+
+## 2026-12-22 20:45 UTC — Owner opens the fleet fully until Friday
+
+- Owner: "Actually, crank it all the way up. I have a reset that expires on
+  Friday. All leads, 4 workers per lead". In force until 2026-12-25: all
+  seven leads working, up to four workers each. After Friday: ask, else half
+  rate.
+- Woken with jobs: Engine (cold first gate, seed misses game deps, bounded
+  game binaries, own queue), Look (beam outline, the new climb and top,
+  frayed, creature skin), Creature (animals leave marks, day/night look-into,
+  stone builder, opening density), Systems (queue; a first reward at the
+  top), Shelf (state and plan; the minutes after climbing out), Underfall
+  (round 15 plus the second-hole find, tall steps, overhang hold), Rig
+  (boulder, time cap, then fork/unattended walks).
+- Gate stays serial: offers in order of arrival.
+- Underfall's change to Look's stone test is committed by Underfall
+  (33581f9c) after the owner approved it in that session; Look to review.
+
+## 2026-12-22 21:05 UTC — Creature's day-and-night page merged (doc only)
+
+- Merged whole: `claude/world-creatures` 4d6ba47b,
+  docs/world/creatures/day-and-night.md only; no code, no gate.
+- Four questions in it for the owner: does the Underfall have a night; is a
+  day minutes or hours; is a sleeper a third state; are eggs ever in the
+  bred creatures.
+
+## 2026-12-22 21:50 UTC — My fault: the line did not compile its tests
+
+- The "doc only" Creature head 4d6ba47b also carried a second copy of
+  `every_frame_at_the_great_tree` in crates/sim/tests/budget.rs (the
+  creature branch's older copy beside the one already on the line). I merged
+  it without a gate because the offer said no code, and my own look at the
+  diff cut the file list short. Engine caught it within 40 minutes.
+- Fixed here: budget.rs restored to the line's copy at 4ad17b22; sim's tests
+  compile again.
+- Rule from now: "doc only" is checked by me with the full file list
+  (`git diff --name-only`), and anything outside docs/ gets the gate.
+
+## 2026-12-22 22:20 UTC — Engine merged: warm first builds, water for creatures, worst frames
+
+- Merged whole (fast-forward): `claude/world-engine` 748eb79d. It sat on the
+  line as it stood, so its `gate: PASS in 478 s` (3074 passed, 0 failed,
+  TIMING OK) is on exactly this tree; not rerun.
+- A fresh worktree compiles no outside libraries; `scripts/warm.sh --state`
+  for a restarted container; game-bin keeps three; clean-targets.sh.
+- Creatures get the fighters' water; land kinds stop at 0.6 of their height.
+  Not seen in the game by anyone yet.
+- A swing in the open ray-tested every box (885 us frame); worst of 239,400
+  frames now 228 us.
+- Open for the owner: should water slow a shot and stop it past a depth.
+
+## 2026-12-22 22:50 UTC — Creature merged: marks, the opening study, the builder
+
+- Merged whole (fast-forward): `claude/world-creatures` 18b4a00f. It sat on
+  the line as it stood; its `gate: PASS in 1042 s` (3083 passed) is on this
+  tree; not rerun. Full file list read; two knob exemptions read (level data
+  for mark placement), reasonable.
+- Marks: den mouths from an existing gene, no bytes; three in the Underfall
+  (one fresh, two cold). Reads at 3 m, lost in grass by 8 m (Look's).
+- Builder: kind U24 homed by the spiral; reads as "something lives here",
+  small for its treads. Home set by hand pending the re-bake.
+- Opening: relict fix not in this head; `living` worker running.
+- Owner's water rulings recorded in lead-brief (2cf14fc3).
+
+## 2026-12-22 23:10 UTC — Underfall rounds 14+15 merged
+
+- Merged whole: `claude/world-underfall` 440b7418. gate.sh on the merge with
+  the line (e20cacea): PASS in 904 s, 3086 passed, 0 failed, TIMING OK.
+- Known fault taken on purpose: a medium hand (bot skill 75) no longer
+  reaches the top (5/10 -> 0/10); skill 100 10/10; two blind walkers climbed
+  out. The earlier "foot is worse" was a tool fault (deaths counted as
+  arrivals): lookout 75 10/10 both, 50 2/10 -> 3/10.
+- Owner rulings today: swimmers fight (ON, swim 0.55, wade 0.75); water is
+  for fun fights; animals dive; fire on water burns less.
+- Queue: Rig 0fa064ea+1, Systems 161e9121 — gated together next.
+
+## 2026-12-22 23:35 UTC — Rig merged; Systems 06 sent back
+
+- Merged whole: `claude/world-rig` 258dae58 (bot out of the water 85 -> 99 of
+  99; never lets go mid-jump; fork keeps the intent; walks.py runs three
+  walks unattended; the audit fails a walk whose tester was handed a
+  person's message). gate.sh on the merge: PASS in 821 s, 3101 passed.
+- Systems 161e9121 NOT merged: with the line it did not build (its new
+  `dev` field in replay::Start against Creature's opening.rs). Sent back;
+  it is re-gating on 0886386c.
+- Blindness: Claude Code copies the starting session's last message into a
+  spawned agent. Testers are started only from a turn no person's message
+  opened; leads the owner typed to today (Look, Underfall) re-audit walks
+  run since.
+
+## 2026-12-22 23:50 UTC — Systems 06 merged; fleet reined in
+
+- Merged whole (fast-forward): `claude/world-systems` 796e8e63. It sits on
+  the line (05910612); its `gate: PASS in 571 s`, 3117 passed, stands.
+- Owner: "rein it back in a bit as updates come in. Aim for 2 leads and 2
+  workers now." Working: Engine, Underfall, two workers each. Winding down
+  to parked after last offers: Rig, Look, Creature, Systems, Shelf.
+
+## 2026-12-23 00:40 UTC — Shelf round 1 merged (rough, as a round of lures)
+
+- Merged whole (fast-forward): `claude/world-shelf` bb11f8d2. Sits on the
+  line (0a40ba81); gate PASS at 8ecedc35 (3129 passed, 929 s), docs and
+  pictures only since (full list read). The loosened drift check in
+  underfall_course.rs read: every course stone still must be on the map.
+- It is a round of lures, not a place: nothing pays, the mountain cannot be
+  climbed (first slab 14 m up), ground flat and pale, mesh gaps on the
+  mountain, a ladder of grey slabs. 418 solids, 13 drifts; budgets pass, no
+  Shelf-only step time measured.
+- Follow-ups passed on: Underfall drops `.chain(&PEAK)` from
+  summit::solids(), sets the_top_is_twenty_five_rocks to 13, repoints
+  PEAK_HEAD; Look reads sim::shelf::peak::{PEAK,TALL}; then summit::PEAK
+  goes. Shelf lead parked.
+
+## 2026-12-23 01:05 UTC — Engine's water merged
+
+- Merged whole: `claude/world-engine` b3d3a4f2 (swimmers fight, swim 0.55,
+  wade 0.75; shots 75% in water, damage to no less than 60% over 10 m; fire
+  half over water; animals dive and surface; two freezes gone). gate.sh on
+  the merge with the line (f94180b8): PASS in 1377 s, 3156 passed, 0 failed,
+  41 ignored (was 37), TIMING OK. 420 s of that was building.
+- Known: nobody has played it; swimmer stands up to slash (pose owed, Look
+  and Rig: water-bodies/swim-attack-pose.md); shots 1-3 m short near the end
+  of range one aim in five; browser page type-checked only.
+- Queue: Underfall f620e4c4 and Creature bf675b45, gated together next.

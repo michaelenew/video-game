@@ -145,6 +145,23 @@ longer *changes* which attack it is.
 - **Airborne attacks are their own moves on the class that has them.** Settled 2026-09-12
   for the Champion and still open for everyone else — see below.
 
+## In deep water
+
+Over your head you swim, at 0.55 of a walk (waist deep you wade at 0.75), and
+the buttons mostly do what they do in the air (2026-12-22):
+
+| Input | Over deep water |
+| --- | --- |
+| Click, `Q`, `E`, `F` | The air move, where it needs no floor and does not drive you up |
+| Left click | The same, and for the two whose own is refused: the Reaver's ground slash, the Elementalist's Air bolt |
+| `shift` and a direction | A short burst along the surface |
+| `space` | Nothing |
+| Guard | Nothing |
+| Swim at a bank | Climbs out |
+
+What each class has is in its kit; the rules are in
+[fighting in water](../world/water-bodies/fighting-in-water.md).
+
 ## Open since the dodge moved
 
 Moving dodge onto shift retired **"shift beats WASD when both are held"**, which was the rule

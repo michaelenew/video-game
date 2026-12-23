@@ -102,6 +102,7 @@ mkdir -p "$(dirname "$log")"
 marker=$(mktemp "${TMPDIR:-/tmp}/cargo-sh.XXXXXX")
 trap 'rm -f "$marker"' EXIT
 alert=""
+paid=0
 limit="${BUILD_ALERT_SECONDS:-600}"
 command_line=$(printf 'cargo %s' "$*" | tr '\t\n' '  ')
 
@@ -130,6 +131,7 @@ record() {
       /^source = / { print name }' "$root/Cargo.lock" 2>/dev/null)
     if printf '%s\n' "$compiled" | grep -qxF -f <(printf '%s\n' "$registry" | grep .); then
       warmth=cold
+      paid=1
     fi
   fi
   load=$(uptime | sed 's/.*load average[s]*: *//' | awk '{ print $1 }' | tr -d ,)
@@ -202,5 +204,10 @@ else
   case " ${before[*]-} " in *" --doc "*) [ "$sub" = doc ] || kind=run ;; esac
   timed $kind "$CARGO_BIN" "$@" || status=$?
 fi
+# Somebody paid for a dependency: leave it where every other worktree looks.
+[ "$paid" = 0 ] || "$here/scripts/seed-target.sh" --give || true
+free=$(df -Pk "$root" 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }')
+[ "${free:-99}" -ge 8 ] ||
+  echo "cargo.sh: only $free GB of disk left; ./scripts/clean-targets.sh says what can go" >&2
 [ -z "$alert" ] || echo "$alert" >&2
 exit $status

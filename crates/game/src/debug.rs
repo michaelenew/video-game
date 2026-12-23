@@ -51,6 +51,7 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
         return;
     }
     let frame: Frame = view::interpolate(&sim.prev, &sim.cur, sim.clock.alpha());
+    let ground = sim.cur.terrain();
 
     for (i, p) in frame.players.iter().enumerate() {
         let pos = Vec3::from_array(p.pos);
@@ -388,7 +389,9 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
             EffectKind::ShadowFan => {
                 for blade in 0..sim::moves::reaver::blades(effect.slot) {
                     gizmos.sphere(
-                        Isometry3d::from_translation(crate::fx3(effect.fan_blade_at(blade))),
+                        Isometry3d::from_translation(crate::fx3(
+                            effect.fan_blade_at(blade, &ground),
+                        )),
                         effect.field_radius().to_f32_for_render(),
                         PILLAR,
                     );
@@ -397,7 +400,7 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
             // The Champion's thrown ones: the ball they test, at the head.
             EffectKind::Crescent | EffectKind::Javelin => {
                 gizmos.sphere(
-                    Isometry3d::from_translation(crate::fx3(effect.head())),
+                    Isometry3d::from_translation(crate::fx3(effect.head(&ground))),
                     effect.field_radius().to_f32_for_render(),
                     PILLAR,
                 );
@@ -533,7 +536,7 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
                 let hub = v3(effect.lotus_hub(effect.pos));
                 let wide = effect.field_radius().to_f32_for_render();
                 for blade in 0..sim::effects::LOTUS_BLADES {
-                    let head = v3(effect.lotus_at(blade, effect.pos));
+                    let head = v3(effect.lotus_at(blade, effect.pos, &ground));
                     // A **circle lying flat**, not a sphere: the blade is a
                     // shuriken thrown level, wide in the flower's plane and
                     // barely there across it, and a sphere drawn here would be

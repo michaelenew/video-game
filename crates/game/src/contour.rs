@@ -226,14 +226,6 @@ impl Contour {
         (r.0 * (1.0 - self.ends) * s.0 * 0.999, r.1 * s.1 * 1.001)
     }
 
-    /// Whether the profile is not a number at the very end of the part: a
-    /// keel's is the power of a sine that rounds to just under nothing there.
-    /// The distance reads such a point as on the end's own plane, however far
-    /// across it is, so nothing may be said of it from the bounds.
-    pub fn frayed(&self) -> bool {
-        self.kinds[Kind::Keel as usize] > 0.0 && self.span.1 >= 1.0
-    }
-
     /// How round the cross-section is made, 0 keeping the box's own aspect
     /// and 1 a circle: a tail is round whatever its box, a wing never is.
     pub fn roundness(&self) -> f32 {
@@ -299,7 +291,9 @@ fn radius(kind: Kind, t: f32, c: &Contour) -> f32 {
         // Thinning to a point.
         Kind::Whip => (1.0 - 0.82 * t).max(0.02) * (1.0 - 0.3 * smooth(0.0, 0.08, 1.0 - t)),
         // Fusiform: narrow at both ends.
-        Kind::Keel => 0.25 + 0.85 * (PI * t).sin().powf(0.6),
+        // The sine of a rounded pi is a hair below nothing at the far end,
+        // and a power of that is not a number.
+        Kind::Keel => 0.25 + 0.85 * (PI * t).sin().max(0.0).powf(0.6),
         // A wing keeps its planform.
         Kind::Wing => 1.0 - 0.1 * t,
         // Narrowing to the muzzle.
@@ -486,10 +480,6 @@ mod tests {
             let (lo, hi) = c.bounds();
             assert!(lo >= 0.0 && hi < 3.0, "{c:?}: {lo} {hi}");
             for i in 0..=60 {
-                // The one point `frayed` is about.
-                if c.frayed() && i == 60 {
-                    continue;
-                }
                 for j in 0..=72 {
                     let theta = (j as f32 / 36.0 - 1.0) * PI;
                     let (r, s) = c.surface(i as f32 / 60.0, theta);
@@ -514,6 +504,33 @@ mod tests {
             }
         }
         assert!(seen > 1_000_000);
+    }
+
+    /// A radius that is not a number reads to the distance field as a flat
+    /// plane across the part's whole bounds.
+    #[test]
+    fn every_profile_is_a_number_and_not_below_nothing_over_the_whole_span() {
+        for a in KIND_LIST {
+            for b in KIND_LIST {
+                for mix in [0.0, 0.5] {
+                    let c = Contour::of(a).between(Contour::of(b), mix);
+                    for span in [(0.0, 1.0), (0.0, 0.3), (0.3, 1.0), (0.7, 1.0)] {
+                        let c = c.span(span.0, span.1);
+                        for c in [c, c.rounded(1.0, 1.0)] {
+                            for t in [0.0, 1.0e-6, 0.25, 0.5, 0.75, 1.0 - 1.0e-6, 1.0] {
+                                for j in 0..=8 {
+                                    let (r, s) = c.surface(t, (j as f32 / 4.0 - 1.0) * PI);
+                                    assert!(
+                                        r.is_finite() && s.is_finite() && r >= 0.0 && s >= 0.0,
+                                        "{c:?} at {t}: {r} {s}"
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]
