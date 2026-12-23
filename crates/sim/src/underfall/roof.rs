@@ -75,7 +75,7 @@ pub(super) fn lap(boxes: &mut [Solid]) {
         let met = |side: (Fx, Fx), on: &dyn Fn(&Solid) -> Option<(Fx, Fx)>| {
             covered(side, all.iter().filter_map(on).collect())
         };
-        let mut east = met(z, &|o| (o.min.x == x.1).then_some((o.min.z, o.max.z)));
+        let east = met(z, &|o| (o.min.x == x.1).then_some((o.min.z, o.max.z)));
         let mut west = met(z, &|o| (o.max.x == x.0).then_some((o.min.z, o.max.z)));
         let mut south = met(x, &|o| (o.min.z == z.1).then_some((o.min.x, o.max.x)));
         let mut north = met(x, &|o| (o.max.z == z.0).then_some((o.min.x, o.max.x)));
