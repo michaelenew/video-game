@@ -972,8 +972,10 @@ mod tests {
             }
         }
         let c = course::course();
-        let still = |f: &dyn Fn(&course::Stand) -> bool| {
-            c.stands.iter().filter(|s| s.bob.is_none() && f(s)).count()
+        // A stone of the line is one solid and whatever is locked into it or hangs under it.
+        let still = |f: &dyn Fn(&course::Stand) -> bool| -> usize {
+            let kept = c.stands.iter().filter(|s| s.bob.is_none() && f(s));
+            kept.map(|s| s.solids().len()).sum()
         };
         assert_eq!(steps, still(&|s| s.sort == Sort::Boulder), "steps");
         assert_eq!(plates, c.shore.len(), "plates");

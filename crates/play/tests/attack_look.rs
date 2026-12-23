@@ -1,11 +1,15 @@
 //! Where the look goes after `do attack` (every blind tester's top complaint:
-//! the pitch ended near -70 and they had to type `look 0 0`). A melee target
-//! that is short and in reach is looked at from the pitch the player had
-//! (the swing stoops to it, `aim::swing_stands`), and the pitch returns when
-//! the intent ends. Trace by hand with
+//! the pitch ended near -70 and they had to type `look 0 0`). A standing
+//! fighter with a swing fights with the look near level -- the swing is level
+//! there whatever the body's height (`aim::swing_path`, `aim::swing_stands`)
+//! -- and the pitch returns when the intent ends. Trace by hand with
 //! `cargo test --release -p play --test attack_look -- --nocapture`.
 
 use play::Session;
+use sim::V3;
+use sim::breed::world;
+use sim::fixed::Fx;
+use sim::salvage::{Piece, Weapon};
 
 /// The wanted pitch in degrees, from the `look` reply (`look 97/-12`).
 fn pitch(s: &mut Session) -> f32 {
@@ -66,4 +70,102 @@ fn the_pitch_the_player_had_comes_back_when_the_intent_ends() {
     }
     let p = pitch(&mut s);
     assert!((p + 10.0).abs() < 1.5, "pitch {p}, wanted -10");
+}
+
+/// An Underfall champion `d` metres from the home of bred creature `kind`,
+/// facing it, the creature awake and on the screen.
+fn beside_bred(who: &str, kind: usize, d: i32) -> Session {
+    let mut s = Session::new();
+    s.run(&format!("start underfall {who}"));
+    let at = {
+        let w = s.world();
+        let home = world::home_in(kind, w.map_origin(), &w.terrain());
+        V3::new(home.x.add(Fx::from_int(d)), home.y, home.z)
+    };
+    s.world_mut().bred.live = [world::Live::EMPTY; world::LIVE];
+    s.world_mut().players[0].pos = at;
+    s.run("look 180 0");
+    for _ in 0..8 {
+        if s.world().bred.slot_of(kind).is_some() {
+            break;
+        }
+        s.run("step 15");
+    }
+    assert!(s.world().bred.slot_of(kind).is_some(), "b{kind} never woke");
+    s.run(&format!("look at b{kind}"));
+    s.run("look +0 -5");
+    s.run("step 20");
+    s
+}
+
+/// The pitch of the screen itself, as a reply's state line has it.
+fn screen_pitch(reply: &str) -> f32 {
+    reply
+        .lines()
+        .find(|l| l.trim_start().starts_with("t="))
+        .and_then(|l| l.split(" look ").nth(1))
+        .and_then(|t| t.split_whitespace().next())
+        .and_then(|t| t.split('/').nth(1))
+        .and_then(|p| p.parse().ok())
+        .unwrap_or_else(|| panic!("no look in {reply}"))
+}
+
+/// Six commands of `do attack` on a bred body: the screen is never looked
+/// down past near level (up is the blow's own, a body overhead), the body
+/// stays on it, blows land, and the look the player had is back.
+fn fights_level(kind: usize, d: i32) {
+    fights_level_as("champion", None, kind, d);
+}
+
+fn fights_level_as(who: &str, weapon: Option<Weapon>, kind: usize, d: i32) {
+    let mut s = beside_bred(who, kind, d);
+    if let Some(w) = weapon {
+        let kit = &mut s.world_mut().players[0].kit;
+        kit.take(Piece::Weapon(w)).expect("a Novice takes a weapon");
+    }
+    let health = world::health_of(kind);
+    for i in 0..6 {
+        let full = s.world().players[0].full_health();
+        s.world_mut().players[0].health = full;
+        let r = s.run(&format!("do attack b{kind} 2s"));
+        let p = screen_pitch(&r);
+        assert!(p > -16.0, "b{kind} attack {i}: screen {p}\n{r}");
+        if s.world().bred.slain >> kind & 1 != 0 {
+            break;
+        }
+        assert!(
+            r.lines().any(|l| l.starts_with(&format!("b{kind} "))),
+            "b{kind} off the screen after attack {i}\n{r}"
+        );
+        let back = pitch(&mut s);
+        assert!((back + 5.0).abs() < 1.5, "b{kind} attack {i}: want {back}");
+    }
+    let w = s.world();
+    let left = w
+        .bred
+        .slot_of(kind)
+        .map_or(0, |i| i32::from(w.bred.live[i].health));
+    assert!(left < health, "no blow landed on b{kind}");
+}
+
+#[test]
+fn a_low_bred_crawler_is_fought_with_a_level_look() {
+    // b2: 0.9 m long, 0.35 m high, the tester's crawler.
+    fights_level(2, 6);
+}
+
+#[test]
+fn a_middling_bred_creature_is_fought_with_a_level_look() {
+    fights_level(23, 5);
+}
+
+#[test]
+fn a_big_bred_creature_is_fought_with_a_level_look() {
+    // b8: its middle is 1.6 m up, and the crosshair on it close by is -60.
+    fights_level(8, 5);
+}
+
+#[test]
+fn a_novice_with_the_spear_fights_a_big_creature_with_a_level_look() {
+    fights_level_as("novice", Some(Weapon::Spear), 8, 5);
 }
