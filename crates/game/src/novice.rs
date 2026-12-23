@@ -357,7 +357,7 @@ fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
     }
     out.push(match pick {
         Some(class) => format!("[X] become the {} -- or walk away", class.name()),
-        None => "[1-5] choose -- or walk away and stay a Novice".to_string(),
+        None => "[1-5] choose -- or walk away and stay a recruit".to_string(),
     });
     out
 }
