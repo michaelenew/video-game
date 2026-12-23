@@ -13,7 +13,7 @@ fn the_top_start_offers_a_class_and_take_takes_it() {
     assert!(!far.contains("take <class>"), "offered from afar: {far}");
     let tape = s.tape();
     assert!(!tape.events.is_empty(), "the start is on the tape");
-    let walked = s.run("go -25 567 30s");
+    let walked = s.run("go -28 567 30s");
     let offer = s.run("take");
     assert!(offer.contains("take <class>"), "{walked}\n{offer}");
     assert!(offer.contains("Elementalist"), "{offer}");
