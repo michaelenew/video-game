@@ -118,8 +118,10 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     cv.cur = crate::words::LAND;
     land(&mut cv, &ground, &style, range, id);
     solids(&mut cv, &ground, &style, range);
+    raised(&mut cv, world, &style);
     cv.cur = crate::words::BODY;
 
+    let mut shimmer = Vec::new();
     let mut labels = Vec::new();
     bodies(
         &mut cv,
@@ -130,13 +132,14 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         &mut labels,
         opts.overlay && opts.names,
         &opts.distant,
+        &mut shimmer,
     );
 
     // Not when only the ground is read back: a spell is no part of that.
     let bright = if opts.survey {
         Vec::new()
     } else {
-        crate::spells::draw(&mut cv, world, range)
+        crate::spells::draw(&mut cv, world, range, &shimmer)
     };
 
     let (tag, inv) = (cv.tag.clone(), cv.inv.clone());
@@ -382,6 +385,24 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
     }
 }
 
+/// What the fighters have raised out of the floor, or planted in it: stones,
+/// a shield, a plant (`stones::gather`, which every collision reads).
+fn raised(cv: &mut Canvas, world: &World, style: &Style) {
+    for s in sim::stones::gather(&world.players).iter().flatten() {
+        let up = f(s.height()) * f(s.risen());
+        if up < 0.02 {
+            continue;
+        }
+        let mut col = style.of(Material::Stone);
+        if s.lit > 0 {
+            col = [1.0, 0.55, 0.2];
+        }
+        cv.cur = crate::words::STONE;
+        let r = f(s.radius());
+        prism(cv, v3(s.at), up, r, r, 0.0, 12, col);
+    }
+}
+
 fn solid(cv: &mut Canvas, s: &Solid, albedo: [f32; 3]) {
     let (lo, hi) = (v3(s.min), v3(s.max));
     match s.shape {
@@ -597,6 +618,7 @@ fn bodies(
     labels: &mut Vec<Label>,
     overlay: bool,
     distant: &[crate::Distant],
+    shimmer: &mut Vec<[V; 4]>,
 ) {
     // Fighters.
     let (radius, height) = (f(sim::tuning::body_radius()), f(sim::tuning::body_height()));
@@ -633,7 +655,8 @@ fn bodies(
     }
 
     // Creatures: every part's box, at the rig's pose.
-    for m in world.monsters.iter().flatten() {
+    for (slot, m) in world.monsters.iter().enumerate() {
+        let Some(m) = m else { continue };
         let sp = m.sp();
         let rig = m.rig();
         let hue = species_colour(sp.name, style);
@@ -642,6 +665,12 @@ fn bodies(
         for part in 0..sp.part_count() {
             let sh = sp.shape(part);
             if sh.hollow || rig.buried & (1u64 << part) != 0 {
+                continue;
+            }
+            // A veil: what is not shown is not drawn, and what is half shown
+            // is a shimmer (`World::shown`, as the game asks it).
+            let shown = world.shown(slot, part);
+            if shown <= Fx::ZERO {
                 continue;
             }
             let info = &sp.parts[part];
@@ -672,6 +701,10 @@ fn bodies(
             }
             if !m.alive() {
                 col = [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5];
+            }
+            if shown < Fx::ONE {
+                shimmer.push([c, hx, hy, hz]);
+                continue;
             }
             obox(cv, c, hx, hy, hz, col);
             let crown = [c[0], c[1] + hy[1].abs() + hx[1].abs() + hz[1].abs(), c[2]];

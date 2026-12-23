@@ -246,11 +246,129 @@ fn a_thrown_shot_is_on_the_picture_and_in_the_words() {
                 assert!(
                     eye::words::describe(&img)
                         .iter()
-                        .any(|l| l.contains("something bright"))
+                        .any(|l| l.contains("something bright "))
                 );
                 most = most.max(img.bright.len());
             }
         }
         assert!(most > 0, "{class:?} {button}: nothing seen");
     }
+}
+
+/// What the picture's words say over some frames of a fight.
+fn said(w: &mut World, frames: u32, bits: u16, look: eye::Look) -> String {
+    let mut out = String::new();
+    let mut opts = eye::Options::new(320, 180);
+    opts.overlay = false;
+    opts.look = Some(look);
+    for _ in 0..frames {
+        let input = sim::Input {
+            aim: look.aim,
+            pitch: look.pitch,
+            bits,
+            ..Default::default()
+        };
+        w.advance([input]);
+        for l in eye::words::describe(&eye::draw_with(w, 0, &opts)) {
+            out.push_str(&l);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// **The warnings on the floor are on the picture** (the audit of what a
+/// tester was never shown, 2026-12-23): standing in front of a creature until
+/// it swings, the amber footprint is there, and red when the blow lands.
+#[test]
+fn a_blow_coming_is_marked_on_the_floor() {
+    let mut w = World::hunt_of([Class::Champion], SpeciesId::RIDGEBACK);
+    w.players[0].health = 100_000;
+    let to = w.monsters[0].as_ref().unwrap().pos;
+    let from = w.players[0].pos;
+    let f = |p: sim::V3| {
+        [
+            p.x.to_f32_for_render(),
+            p.y.to_f32_for_render(),
+            p.z.to_f32_for_render(),
+        ]
+    };
+    let mut look = eye::Look::toward(f(from), f(to));
+    look.pitch = eye::Look::degrees(0.0, -20.0).pitch;
+    let words = said(&mut w, 900, sim::Input::W, look);
+    assert!(words.contains("a blow coming"), "{words:.400}");
+    assert!(words.contains("a blow landing"));
+}
+
+/// A raised stone stands on the picture, solid: it is at the depth it is at,
+/// and not there without it.
+#[test]
+fn a_raised_stone_is_drawn() {
+    let mut w = World::hunt_of([Class::Elementalist], SpeciesId::RIDGEBACK);
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    let look = eye::Look::degrees(90.0, -15.0);
+    let mut opts = eye::Options::new(320, 180);
+    opts.overlay = false;
+    opts.look = Some(look);
+    let at = w.players[0].pos.add(sim::V3::new(
+        sim::Fx::ZERO,
+        sim::Fx::ZERO,
+        sim::Fx::from_int(6),
+    ));
+    let sim::class::Mechanic::Structures(field) = &mut w.players[0].mechanic else {
+        panic!("her stones")
+    };
+    let mut stone = sim::class::Structure::raised(at);
+    stone.age = 600;
+    field[0] = Some(stone);
+    let with = eye::draw_with(&w, 0, &opts);
+    w.players[0].mechanic =
+        World::hunt_of([Class::Champion], SpeciesId::RIDGEBACK).players[0].mechanic;
+    let without = eye::draw_with(&w, 0, &opts);
+    let differ = (with.depth.inv.iter().zip(&without.depth.inv))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(differ > 100, "the stone covers {differ} pixels");
+}
+
+/// The Reaver's shadow, sent out ahead of her.
+#[test]
+fn the_reavers_shadow_is_on_the_picture() {
+    let mut w = World::hunt_of([Class::ShadowReaver], SpeciesId::RIDGEBACK);
+    let look = eye::Look::degrees(90.0, -10.0);
+    let words = said(&mut w, 2, 0, look);
+    assert!(words.contains("a shadowy figure"), "{words}");
+}
+
+/// **A veiled creature is not on the picture**: the Veilstalker's part that
+/// is shown at nothing covers no pixel.
+#[test]
+fn what_is_veiled_is_not_drawn() {
+    let mut w = World::hunt_of([Class::Champion], SpeciesId::VEILSTALKER);
+    let mut veiled = 0;
+    for _ in 0..1200 {
+        w.advance([sim::Input::default()]);
+        let Some(m) = w.monsters[0] else { break };
+        if (0..m.sp().part_count()).any(|p| w.shown(0, p) > sim::Fx::ZERO) {
+            continue;
+        }
+        veiled += 1;
+        if veiled % 30 != 1 {
+            continue;
+        }
+        let opts = eye::Options::new(320, 180);
+        let img = eye::draw_with(&w, 0, &opts);
+        assert!(
+            !img.labels.iter().any(|l| l.text.contains("eilstalker")),
+            "it is named while nobody can see it"
+        );
+        let mut gone = w.clone();
+        gone.monsters = [None; sim::monster::MAX_MONSTERS];
+        let mut opts = opts;
+        opts.look = Some(eye::Look::degrees(0.0, 0.0));
+        let a = eye::draw_with(&w, 0, &opts);
+        let b = eye::draw_with(&gone, 0, &opts);
+        assert_eq!(a.depth.inv, b.depth.inv, "its body is on the picture");
+    }
+    assert!(veiled > 0, "it never veiled");
 }

@@ -1791,17 +1791,23 @@ impl Monster {
     }
 
     /// The brain's aim point, on the floor. See [`Brain::aim`].
+    ///
+    /// **Of the places its sixteen bits could mean, the one nearest the
+    /// body**: they come round every 655 m, and a creature aims at nothing
+    /// half that far off. They were held at 327 m, which the Underfall runs
+    /// past: from there on the Brackenmaw's pounce and its mark on the floor
+    /// lay tens of metres behind it (2026-12-23).
     pub fn aimed_at(&self) -> V3 {
         V3::new(
-            crate::lore::from_cm(self.brain.aim[0]),
+            crate::lore::near_cm(self.brain.aim[0], self.pos.x),
             Fx::ZERO,
-            crate::lore::from_cm(self.brain.aim[1]),
+            crate::lore::near_cm(self.brain.aim[1], self.pos.z),
         )
     }
 
     /// Set the brain's aim point. See [`Brain::aim`].
     pub fn aim_at(&mut self, at: V3) {
-        self.brain.aim = [crate::lore::to_cm(at.x), crate::lore::to_cm(at.z)];
+        self.brain.aim = [crate::lore::round_cm(at.x), crate::lore::round_cm(at.z)];
     }
 
     /// How far a travelling volume that starts `start` metres ahead of the

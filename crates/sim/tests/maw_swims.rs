@@ -249,3 +249,28 @@ fn it_is_the_same_twice_and_after_a_rollback() {
     };
     assert_eq!(run(saved.clone()), run(saved));
 }
+
+/// **It aims at where she is, however far down the map that is**: a move
+/// kept its mark in centimetres held at 327 m, the Underfall runs to 960, and
+/// a pounce over the deep of the lake (z 396) was marked, and tested, sixty
+/// metres behind the creature (2026-12-23).
+#[test]
+fn a_pounce_lands_by_her_wherever_on_the_map_she_is() {
+    for z in [250, 340, 396, 600] {
+        let mut w = World::arrive(
+            [Class::Champion; 2],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        let m = w.monsters[0].as_mut().expect("the maw");
+        m.pos = V3::new(Fx::ZERO, Fx::ZERO, Fx::from_int(z));
+        let mark = m
+            .pos
+            .add(V3::new(Fx::from_int(3), Fx::ZERO, Fx::from_int(8)));
+        m.aim_at(mark);
+        let off = m.aimed_at().sub(mark).flat_len();
+        assert!(off < Fx::ratio(1, 20), "at z {z}: {:?}", m.aimed_at());
+    }
+}

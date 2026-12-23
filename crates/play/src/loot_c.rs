@@ -523,12 +523,15 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         )
     }
 
-    /// Does `obs` list the piece lying here: near, or in sight?
+    /// Does `obs` list the piece lying here: in sight, or so near that a
+    /// `take` would close on it? It was anything within twelve metres, which
+    /// told a tester of pieces behind them that had never been on the screen.
     pub(crate) fn piece_listed(&self, at: V3) -> bool {
         let me = self.w.players[0].pos;
         let gap = flat_gap(at, me);
         let up = at.add(V3::new(Fx::ZERO, Fx::ratio(1, 4), Fx::ZERO));
-        let near = gap <= 12.0 && (at.y.sub(me.y).abs().raw() as f32) < 6.0 * 65536.0;
+        let near = gap <= t::salvage_reach().to_f32_for_render()
+            && (at.y.sub(me.y).abs().raw() as f32) < 6.0 * 65536.0;
         near || gap <= 70.0 && self.visible(up)
     }
 

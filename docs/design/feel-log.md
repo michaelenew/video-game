@@ -10955,3 +10955,16 @@ either, though the same swings on land did 42 to 60.
 **Measured** those swings and shots now land as on dry ground. A body dived
 two metres is still out of a sword's reach.
 **Verdict** open, not played by a person.
+
+## 2026-12-23: the Brackenmaw's pounce lands where it is aimed, all down the Underfall
+
+**Changed** a creature's aim point is read as the place nearest it, instead of
+stopping at 327 m from the middle of the map (`Monster::aim_at`).
+**Why** past there the pounce and its mark on the floor lay behind the
+creature. The deep of the lake is past there, so nobody swimming had ever been
+pounced on. Found by drawing the floor marks for the blind testers.
+**Measured** a fighter who swims away and stays in the deep went from losing 3
+to 6% of her health in three minutes to dying ten times in ten. On ground
+nearer than 327 m nothing changes.
+**Verdict** a fault mended, and water is much more dangerous for it; whether
+that is wanted is the owner's (`docs/world/water-bodies/keeping-it-off.md`).

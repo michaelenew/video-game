@@ -532,8 +532,8 @@ impl World {
             m.brain.seen = m.brain.seen.add(d);
             if m.brain.aim != [0; 2] {
                 m.brain.aim = [
-                    crate::lore::moved_cm(m.brain.aim[0], cm.0),
-                    crate::lore::moved_cm(m.brain.aim[1], cm.1),
+                    m.brain.aim[0].wrapping_add(cm.0 as i16),
+                    m.brain.aim[1].wrapping_add(cm.1 as i16),
                 ];
             }
         }

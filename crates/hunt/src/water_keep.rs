@@ -166,7 +166,7 @@ fn fight(class: Class, hand: Hand, at: (i32, i32), seed: u32) -> Sum {
             let d = part.sub(me.pos);
             let aim = atan2_turns(d.z, d.x);
             let wire = turns_to_aim(aim.sub(me.carry_yaw));
-            let go = steer(aim, away(&w, me.pos, part));
+            let mut go = steer(aim, away(&w, me.pos, part));
             let free = me.action.actionable();
             // A person's dodge: off a windup seen for a quarter of a second,
             // or to get room, and never twice in under three quarters.
@@ -177,8 +177,15 @@ fn fight(class: Class, hand: Hand, at: (i32, i32), seed: u32) -> Sum {
                 _ => false,
             };
             hold = hold.saturating_sub(1);
-            if free && hold == 0 && gap < AT_RANGE && (winding || gap < CLOSED) {
+            if free && hold == 0 && (winding && gap < NOBODY || gap < CLOSED) {
                 hold = 45;
+                // Aside from a blow, whichever side leaves deep water by her.
+                if winding {
+                    let line = V3::from_turns(aim);
+                    let side = V3::new(line.z.neg(), Fx::ZERO, line.x);
+                    let from = me.pos.sub(side.scale(Fx::from_int(4)));
+                    go = steer(aim, away(&w, me.pos, from));
+                }
                 Input::aimed(go | Input::SHIFT, wire)
             } else if hand == Hand::Keep && free && wait == 0 && gap < 30.0 {
                 wait = 24;
