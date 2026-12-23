@@ -1974,3 +1974,17 @@ Underfall round 13 goes now.
 - Underfall's foot of the climb (318506b0, gate PASS; skill 50 to 50 m
   0 -> 4 of 10, best 63 m) waits on Engine's yes to 52325afc and a gate
   on the line: next window.
+
+## 2026-12-23 18:30 UTC — Engine's browser page check merged
+
+- Merged whole: `claude/world-engine` 3a6718ef (page html, smoke check,
+  docs only; gate PASS 445 s on a82cf9c4; the line since moved in sim and
+  game, which these files do not touch).
+- The page builds (7 min 24 s), loads clean, draws. web-smoke.sh as a
+  whole still FAILS at the two-tabs room check (pages freeze ~32 s on
+  software graphics; a meeting gives up at 30 s) — not changed.
+- SOUND was silent on the page, all of it: fixed (resumed on a click);
+  smoke now fails on a silent page.
+- THE SUN: outdoors the page is all shade (WebGL keeps one distant light
+  and Bevy keeps the fill). Not new (8 Dec the same). NOT FIXED; costs
+  frame time; for Look and the owner.
