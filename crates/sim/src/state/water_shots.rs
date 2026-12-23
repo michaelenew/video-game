@@ -99,7 +99,8 @@ impl World {
     /// to be drawn and sounded: every flying thing's leg from `before` to
     /// now, and every line delivered at once on the frame it came out, asked
     /// `water::crossing`; and, thrown by a swimmer, where it broke the surface
-    /// over the hand it left. A query on two snapshots; nothing is kept and
+    /// over the hand it left. And a fighter's swing, where it meets the water.
+    /// A query on two snapshots; nothing is kept and
     /// nothing in the simulation reads it. Creatures' sprays, quills and
     /// thrown stones are not in it.
     pub fn splashes(&self, before: &World, mut found: impl FnMut(V3)) {
@@ -107,6 +108,17 @@ impl World {
             return;
         }
         let ground = self.terrain();
+        // **A swing through the surface** (the owner, 2026-12-23: "make melee
+        // hits splash too"): on the frame its volume meets the water, not on
+        // each one it is in it.
+        for (i, (was, now)) in before.players.iter().zip(self.players.iter()).enumerate() {
+            if self.is_present(i)
+                && let Some(at) = swing_in_water(now, &ground)
+                && swing_in_water(was, &ground).is_none()
+            {
+                found(at);
+            }
+        }
         // `new`: this is the leg it left the hand on.
         let mut leg = |a: V3, b: V3, new: bool| {
             if let Some(at) = water::crossing(&ground, a, b) {
@@ -267,4 +279,39 @@ impl World {
             }
         }
     }
+}
+
+/// Where a fighter's swing breaks the water this frame, if it does: the point
+/// of its volume ([`hitbox`]) nearest the surface, on it. Only a body moving
+/// (`aim::Kind::Swing`) -- what is thrown is found on its own way.
+fn swing_in_water(p: &Player, ground: &Terrain) -> Option<V3> {
+    let Action::Active { kind, .. } = p.action else {
+        return None;
+    };
+    if moves::get(p.class, kind).aim() != aim::Kind::Swing {
+        return None;
+    }
+    let h = hitbox(p)?;
+    // Points along it no further apart than it is thick.
+    let along = h.to.sub(h.from);
+    let n = along.len().div(h.radius).to_int().clamp(0, 8) + 1;
+    let mut best: Option<(Fx, V3)> = None;
+    for k in 0..=n {
+        let at = h.from.add(along.scale(Fx::ratio(k, n)));
+        let Some(surface) = ground.water_surface_at(at.x, at.z) else {
+            continue;
+        };
+        let off = at.y.sub(surface);
+        // A flat volume has no height of its own: its line, not its width.
+        let dips = if h.flat {
+            off.raw() <= 0
+        } else {
+            // The blade, not all the room a blow is given to land in.
+            off.abs().raw() < h.radius.mul(HALF).raw()
+        };
+        if dips && best.is_none_or(|(b, _)| off.abs().raw() < b.raw()) {
+            best = Some((off.abs(), V3::new(at.x, surface, at.z)));
+        }
+    }
+    best.map(|(_, at)| at)
 }
