@@ -88,9 +88,7 @@ fn table() -> &'static [(Solid, Piece)] {
             .solids
             .iter()
             .copied()
-            .filter(|s| {
-                turned(s).is_some() && (s.material == Material::Stone || m(s.min.y) < TOP)
-            })
+            .filter(|s| turned(s).is_some() && (s.material == Material::Stone || m(s.min.y) < TOP))
             .collect();
         flight(&start, true);
         out.extend(stair.drifts.iter().map(|d| (d.solid, Piece::Slab)));
@@ -211,7 +209,13 @@ pub fn broken(b: &Broken, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
         let n = (d.length() / 0.75).ceil().max(1.0) as usize;
         let out = Vec3::new(d.z, 0.0, -d.x).normalize_or(Vec3::X);
         for t in 0..n {
-            let f = (t as f32 + if t > 0 { 0.5 * (k(i * 17 + t, 1) - 0.5) } else { 0.0 }) / n as f32;
+            let f = (t as f32
+                + if t > 0 {
+                    0.5 * (k(i * 17 + t, 1) - 0.5)
+                } else {
+                    0.0
+                })
+                / n as f32;
             rim.push((Vec3::new(a[0], 0.0, a[1]) + d * f, out));
         }
     }
@@ -251,14 +255,14 @@ pub fn broken(b: &Broken, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
     let own = 0.14 * (k(99, 13) - 0.5);
     let mut kit = Kit::new();
     for j in 0..=beds {
-        for i in 0..n {
+        for (i, &(_, away)) in rim.iter().enumerate() {
             let q = [
                 point(j, i),
                 point(j, i + 1),
                 point(j + 1, i + 1),
                 point(j + 1, i),
             ];
-            let out = rim[i].1 + Vec3::Y * if j == 0 { 0.7 } else { 0.0 };
+            let out = away + Vec3::Y * if j == 0 { 0.7 } else { 0.0 };
             let tone = if j == 0 {
                 // The worn lip.
                 0.6 + 0.2 * k(i, 14)
@@ -280,23 +284,35 @@ pub fn broken(b: &Broken, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
     // The top: flat at the solid's top, worn paler where it is walked.
     let inner = |i: usize| {
         let q = rim[i % n].0;
-        Vec3::new(q.x * (1.0 - 0.3 / hx.max(0.4)), b.top, q.z * (1.0 - 0.3 / hz.max(0.4)))
+        Vec3::new(
+            q.x * (1.0 - 0.3 / hx.max(0.4)),
+            b.top,
+            q.z * (1.0 - 0.3 / hz.max(0.4)),
+        )
     };
-    let crown = Vec3::new(hx * 0.3 * (k(1, 20) - 0.5), b.top, hz * 0.3 * (k(2, 20) - 0.5));
+    let crown = Vec3::new(
+        hx * 0.3 * (k(1, 20) - 0.5),
+        b.top,
+        hz * 0.3 * (k(2, 20) - 0.5),
+    );
     for i in 0..n {
         let (a, c) = (point(0, i), point(0, i + 1));
         let (ia, ic) = (inner(i), inner(i + 1));
         let tone = 0.64 + 0.18 * k(i / 2, 21) + own;
         kit.poly(&[a, c, ic], Vec3::Y, rock(tone));
         kit.poly(&[a, ic, ia], Vec3::Y, rock(tone - 0.08));
-        kit.poly(&[ia, ic, crown], Vec3::Y, rock(0.7 + 0.14 * k(i / 3, 22) + own));
+        kit.poly(
+            &[ia, ic, crown],
+            Vec3::Y,
+            rock(0.7 + 0.14 * k(i / 3, 22) + own),
+        );
     }
     // The underside, to a few low points.
     let belly = Vec3::new(0.0, b.foot, 0.0);
-    for i in 0..n {
+    for (i, &(_, away)) in rim.iter().enumerate() {
         kit.poly(
             &[point(beds + 1, i), point(beds + 1, i + 1), belly],
-            rim[i].1 - Vec3::Y * 2.0,
+            away - Vec3::Y * 2.0,
             rock(0.12 * k(i / 2, 23)).map(|v| v * 0.8),
         );
     }
@@ -334,7 +350,11 @@ fn jamb(s: &Solid, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
     }
     for i in 0..SIDES {
         kit.poly(
-            &[point(ROWS, i), point(ROWS, i + 1), Vec3::Y * (c.top - mid.y)],
+            &[
+                point(ROWS, i),
+                point(ROWS, i + 1),
+                Vec3::Y * (c.top - mid.y),
+            ],
             Vec3::Y,
             rock(0.7),
         );
@@ -371,8 +391,12 @@ fn root(s: &Solid, p: &Palette) -> Mesh {
     kit.keep(&knee, Transform::IDENTITY);
     // Toward the tower's axis.
     let peg = sim::shelf::peg::PEG;
-    let inward = Vec3::new(peg.0 as f32 / 100.0 - mid.x, 0.0, peg.1 as f32 / 100.0 - mid.z)
-        .normalize_or(Vec3::X);
+    let inward = Vec3::new(
+        peg.0 as f32 / 100.0 - mid.x,
+        0.0,
+        peg.1 as f32 / 100.0 - mid.z,
+    )
+    .normalize_or(Vec3::X);
     let across = Vec3::new(-inward.z, 0.0, inward.x);
     // A strand: a bent, tapering run of tubes through points.
     let mut strand = |pts: &[Vec3], r0: f32, r1: f32, tone: f32| {
@@ -404,11 +428,7 @@ fn root(s: &Solid, p: &Palette) -> Mesh {
     }
     // Down: the root's own end, long and tapering, and its fibres.
     for j in 0..6 {
-        let from = Vec3::new(
-            (k(j, 2) - 0.5) * hx,
-            -tall * 0.2,
-            (k(j, 3) - 0.5) * hz,
-        );
+        let from = Vec3::new((k(j, 2) - 0.5) * hx, -tall * 0.2, (k(j, 3) - 0.5) * hz);
         let long = if j == 0 { 5.5 } else { 1.2 + 2.4 * k(j, 4) };
         let drift = Vec3::new(k(j, 5) - 0.5, 0.0, k(j, 6) - 0.5);
         let pts: [Vec3; 5] = std::array::from_fn(|i| {
@@ -423,30 +443,13 @@ fn root(s: &Solid, p: &Palette) -> Mesh {
 }
 
 /// **The trodden way**, into the lid's ground: bare earth along the worn way's
-/// three legs, its edges uneven and faded into the ground's own colour, and
-/// raised only where a patch of the way is solid, so that feet stand on it.
-/// Its colour at a point is a function of the point, so where the legs meet
-/// the two agree. `o` is the mesh's origin.
+/// three legs, its edges uneven and faded into the ground's own colour. The
+/// way's solid patches stand 6 to 8 cm proud; the earth is drawn half that
+/// high and level, so a foot is never more than a boot's sole off it, and with
+/// no steps in it for the ink to draw. Colour and height at a point are
+/// functions of the point, so where the legs meet the two agree. `o` is the
+/// mesh's origin.
 pub fn way(kit: &mut Kit, o: Vec3, p: &Palette) {
-    let patches: Vec<(Vec3, f32, f32, f32, f32)> = sim::shelf::way::part()
-        .solids
-        .iter()
-        .filter(|s| s.material == Material::Peat)
-        .filter_map(|s| {
-            let (hx, hz, cos, sin) = turned(s)?;
-            Some((middle(s).with_y(m(s.max.y) - TOP), hx, hz, cos, sin))
-        })
-        .collect();
-    let proud = |x: f32, z: f32| {
-        patches
-            .iter()
-            .filter(|(c, hx, hz, cos, sin)| {
-                let (dx, dz) = (x - c.x, z - c.z);
-                (dx * cos + dz * sin).abs() < hx + 0.1 && (dz * cos - dx * sin).abs() < hz + 0.1
-            })
-            .map(|(c, ..)| c.y)
-            .fold(0.01f32, f32::max)
-    };
     let legs: Vec<Vec<Vec2>> = sim::shelf::way::legs()
         .iter()
         .map(|leg| {
@@ -480,6 +483,8 @@ pub fn way(kit: &mut Kit, o: Vec3, p: &Palette) {
     };
     // Across the way, metres from its middle line.
     const ACROSS: [f32; 9] = [-2.0, -1.5, -1.05, -0.55, 0.0, 0.55, 1.05, 1.5, 2.0];
+    /// How high its middle is drawn over the ground, metres.
+    const RISE: f32 = 0.04;
     /// Along it, from one row to the next.
     const PACE: f32 = 0.6;
     for leg in &legs {
@@ -503,13 +508,9 @@ pub fn way(kit: &mut Kit, o: Vec3, p: &Palette) {
             let side = Vec2::new(-dir.y, dir.x);
             let row: [u32; 9] = std::array::from_fn(|i| {
                 let q = at(s) + side * ACROSS[i];
-                let y = TOP + proud(q.x, q.y) - o.y;
-                kit.vert(
-                    Vec3::new(q.x - o.x, y, q.y - o.z),
-                    Vec3::Y,
-                    colour(q),
-                    1.0,
-                )
+                let high = 1.0 - smooth((off(q) - 0.9) / 1.0);
+                let y = TOP + 0.008 + (RISE - 0.008) * high - o.y;
+                kit.vert(Vec3::new(q.x - o.x, y, q.y - o.z), Vec3::Y, colour(q), 1.0)
             });
             if let Some(back) = last {
                 for i in 0..8 {

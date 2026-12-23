@@ -201,11 +201,7 @@ pub fn stair(p: &Palette, tone: f32, horizon: [f32; 3]) -> [f32; 3] {
 pub fn trodden(p: &Palette, k: f32) -> [f32; 3] {
     let wet = [0.23, 0.17, 0.12];
     let dry = [0.36, 0.27, 0.17];
-    clamp1(tint::mix(
-        p.surface(wet),
-        p.surface(dry),
-        k.clamp(0.0, 1.0),
-    ))
+    clamp1(tint::mix(p.surface(wet), p.surface(dry), k.clamp(0.0, 1.0)))
 }
 
 /// **A hanging root's bark**: `k` 0 in a furrow to 1 on a ridge. Dark, grey
