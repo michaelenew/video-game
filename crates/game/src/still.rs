@@ -169,7 +169,9 @@ pub struct Shaded {
     pub map_b: Handle<Image>,
     #[uniform(103)]
     pub detail: Detail,
-    #[uniform(104)]
+    /// In `detail`'s buffer, not one of its own: a browser's shader stage
+    /// has about a dozen, and Bevy's own take most of them.
+    #[uniform(103)]
     pub dye: Dye,
 }
 

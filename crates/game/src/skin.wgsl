@@ -21,7 +21,6 @@ struct Detail {
     ember: vec4<f32>,
     on: vec4<f32>,
 }
-@group(2) @binding(103) var<uniform> detail: Detail;
 
 // A re-dyed cloth (`still::Dye`): off where `light.w` is nought.
 struct Dye {
@@ -30,7 +29,13 @@ struct Dye {
     stain: vec4<f32>,
     leather: vec4<f32>,
 }
-@group(2) @binding(104) var<uniform> dye: Dye;
+// Both in one buffer: a browser allows a shader stage about a dozen, and
+// Bevy's own take most of them.
+struct Worn {
+    detail: Detail,
+    dye: Dye,
+}
+@group(2) @binding(103) var<uniform> worn: Worn;
 
 fn hash3(p: vec3<i32>, seed: u32) -> f32 {
     var h = (u32(p.x) * 73856093u) ^ (u32(p.y) * 19349663u) ^ (u32(p.z) * 83492791u) ^ (seed * 2654435761u);
@@ -92,7 +97,7 @@ const LUMA: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     pbr_input.material.base_color = alpha_discard(pbr_input.material, pbr_input.material.base_color);
-    if (dye.light.w > 0.5) {
+    if (worn.dye.light.w > 0.5) {
         // By how bright the cloth was, so its seams and wear survive.
         // The vertex colour is which part of the figure this is, and is
         // put back on after the dye.
@@ -105,17 +110,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         stained = saturate(1.0 - in.color.a);
 #endif
         let l = dot(tex, LUMA);
-        let t = saturate(l / dye.dark.w);
+        let t = saturate(l / worn.dye.dark.w);
         // Violet is her cloth and red-brown her leather.
         let brown = smoothstep(1.2, 1.7, tex.r / max(tex.b, 1e-4));
-        let top = mix(dye.light.rgb, dye.leather.rgb, brown);
-        var c = mix(dye.dark.rgb, top, t) * part;
-        c = mix(c, dye.stain.rgb * (0.5 + t), stained);
+        let top = mix(worn.dye.light.rgb, worn.dye.leather.rgb, brown);
+        var c = mix(worn.dye.dark.rgb, top, t) * part;
+        c = mix(c, worn.dye.stain.rgb * (0.5 + t), stained);
         pbr_input.material.base_color = vec4<f32>(c, 1.0);
     }
 #ifdef VERTEX_UVS_A
 #ifdef VERTEX_UVS_B
-    if (detail.on.x > 0.5) {
+    if (worn.detail.on.x > 0.5) {
         // Where on the creature at rest, and what it is there -- stone, soft
         // flesh or a hard part (`grown::grow`) -- so the detail rides on the
         // skin as it moves.
@@ -133,8 +138,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // gets there.
         let pixel = max(length(dpdx(rest)), length(dpdy(rest)));
         // What the skin is: plumage (1), chitin (2), or hide.
-        let plumage = select(0.0, skin, detail.on.y > 0.5 && detail.on.y < 1.5);
-        let chitin = select(0.0, skin, detail.on.y > 1.5);
+        let plumage = select(0.0, skin, worn.detail.on.y > 0.5 && worn.detail.on.y < 1.5);
+        let chitin = select(0.0, skin, worn.detail.on.y > 1.5);
         if (plumage > 0.01) {
             // Feathers: cells longer than wide along the body, each a
             // cushion with a dark seam where the next overlaps it, and fine
@@ -203,7 +208,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.N = normalize(abs(det) * n - g);
         let c = pbr_input.material.base_color.rgb * clamp(1.0 - dark, 0.35, 1.25);
         pbr_input.material.base_color = vec4<f32>(c, pbr_input.material.base_color.a);
-        pbr_input.material.emissive = vec4<f32>(detail.ember.rgb * detail.ember.w * glow, 1.0);
+        pbr_input.material.emissive = vec4<f32>(worn.detail.ember.rgb * worn.detail.ember.w * glow, 1.0);
     }
 #endif
 #endif
@@ -229,9 +234,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let share = sun / max(sun + rest, 1e-4);
         out.color = vec4<f32>(out.color.rgb * (1.0 - share * (1.0 - s)), out.color.a);
     }
-    // **`detail.on.w` is the roofed place's own fill** (`cave.rs`), added to the
+    // **`worn.detail.on.w` is the roofed place's own fill** (`cave.rs`), added to the
     // body's: 0 under the open sky, so every other arena reads as it did.
-    // A fill proportional to the surface's own colour (`detail.on.z`, 0 for
+    // A fill proportional to the surface's own colour (`worn.detail.on.z`, 0 for
     // everything but a body that asks): the Underfall's floor is in shade
     // with no sun in it, and a very dark hide under the fill light alone came
     // out near black. Added after the shade above, and by colour rather than
@@ -239,7 +244,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // **It is added in the sun too, not only in shade**: a sunlit Brackenmaw is
     // a little brighter than it needs to be, and one that is lit more often
     // than not would want this scaled by how little sun it has.
-    out.color = vec4<f32>(out.color.rgb + pbr_input.material.base_color.rgb * (detail.on.z + detail.on.w), out.color.a);
+    out.color = vec4<f32>(out.color.rgb + pbr_input.material.base_color.rgb * (worn.detail.on.z + worn.detail.on.w), out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }
