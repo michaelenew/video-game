@@ -1750,3 +1750,16 @@ Underfall round 13 goes now.
   and rock the same grey. Earlier blind verdicts on fights and on cues of
   ground colour are weak evidence.
 - Shelf woken for one job: the crevice at (-350.6, 190, 580).
+
+## 2026-12-23 10:55 UTC — Shelf's trap closed, merged
+
+- Merged whole: `claude/world-shelf` 63e87e63. Gate PASS at 13e263e0 on
+  line b0a83e68 (629 s, 3246 passed, TIMING OK); docs and a picture since;
+  the line had moved only in rig/ Python and docs, so the PASS stands.
+- 13 filler rocks (430 -> 443 solids); new test: every ground-level corner
+  between Shelf rocks lets a body walk out, with and without a raised stone.
+- SHARED BUG, for Engine: Terrain::resolve pushes the Elementalist out of
+  rock and stones::resolve_body pushes her back in — two round rocks at
+  ~90 degrees plus her own raised stone hold her (30 of 96 casts). Other
+  rock piles could do the same.
+- Underfall v2 (not offered): first time at the top, 2/10 at skill 75.
