@@ -1,5 +1,6 @@
 # Shelf lead -- status (ACTIVE 2026-12-23 15:06Z, one job, hold 18:20Z)
-- NOW: a first step that shows, on the mountain and the tower, with a worn way to each foot (from line 216af7f9). One worker building; then three blind walks from `start shelf`; then gate, offer, park. Report: docs/world/shelf-r3/results.md.
+- NOW: a first step that shows -- built (docs/world/shelf-r3/results.md), six blind walks read (docs/world/playtests/2026-12-23_shelf/README.md): six of six followed the way and got onto a first step. Final gate running on the merge d2ac790c (line 43442d37), log target/gate-shelf5.log; then offer, park.
+- Next, for when woken, in order: something on the mountain's rest shelf (23.5 m) that pays and says "this is the end for now"; the tower's root drawn as a root, not a red prize; something on the plain toward the sinkhole; natural shapes for the stair (it is ruler-made); then round two's climb.
 
 - Job now (coordinator, 12-22): make the first minutes after climbing out of the Underfall worth it, by the owner's method (lure rounds, blind walks, start dense, natural shapes, intricate ground, build by rule then tune).
 - Done earlier: S0 premise "the Moorings" (decisions/0002), accepted on 7 conditions, written for the old Underfall; evidence in docs/world/shelf-s0/. Now a source of lures, not a spec, until play says otherwise.
@@ -25,3 +26,5 @@
 - Underfall lead: the climb lets a player out about 3 m from the notch's edge; walking on is safe, turning back is a fall.
 - Engine lead (12-23): a fighter in a corner of about 90 degrees between two round rocks, with a stone raised in the corner, cannot move: `Terrain::resolve` pushes her out of the rock, then `stones::resolve_body` pushes her back (`crates/sim/src/state.rs`, about line 8831). Held on 30 of 96 casts at the mountain. We filled our own corners; any other rock pile in the game may do the same.
 - Look lead (12-23): the two filler boulders (`shelf::peak::NOTCH`) are drawn as ochre rock against the mountain's grey-mauve faces; they need the horns' own faces (`crates/game/src/forms/summit.rs`).
+- Look lead (12-23, round 3): the way (`sim::shelf::way`) is drawn as pale pink cut-outs, wanted as dark trodden earth in the lid's own ground along `way::legs()`; the stair's blocks (`kit::block`, `peak::FOOT`/`HUNG`, `peg::START`) want one broken-stone form; the tower's swinging root (wood drift) reads as a red box; a dark green column drawn at about (-340, 525), with no solid, hid the stair in the first pass.
+- Rig lead (12-23): five play-tool faults with frames, in the walks' README above; the first (`climb` reads the lake under the dry roof as water) stopped a walker at the mountain.
