@@ -71,6 +71,14 @@ const LEVEL_DATA: &[&str] = &[
     // spur, the rim rocks and the mountain stand on the lid --
     // level data in map centimetres, judged by `tests/underfall_summit.rs`.
     "summit.rs",
+    // **The Shelf's top** (`src/shelf/`, `docs/world/shelf-r2/`): where the
+    // mountain and its stair, the ridge, the mat and the peg stand on the lid, in map centimetres; level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/shelf.rs`.
+    "kit.rs",
+    "peak.rs",
+    "tumble.rs",
+    "mat.rs",
+    "peg.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
