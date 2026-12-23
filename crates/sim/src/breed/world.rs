@@ -424,8 +424,11 @@ impl Kind {
                 let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
                 far = far.max(body.centre(i).len().add(half.x.max(half.y).max(half.z)));
             }
-            // A limb in a stride or a strike goes further than at rest.
-            far.add(length).add(Fx::ONE)
+            // A limb in a stride or a strike goes further than at rest; a
+            // swarm is as wide as it spreads.
+            let s = genome.mind.swarm;
+            let spread = if s.count > 0 { s.spread } else { Fx::ZERO };
+            far.add(length).add(Fx::ONE).max(spread.add(Fx::ONE))
         };
         let member = {
             let body = build::body_in(&actor.genome, &actor.posture);
@@ -1340,9 +1343,8 @@ pub const SWARM_TOTAL: usize = {
 /// is**: every member's place is a pure function of that, the frame and the
 /// floor, and a rollback re-derives them.
 ///
-/// **A swarm is hit as one body**: the balls a blow is tested against
-/// ([`balls`]) are the creature's single body at the swarm's middle, with one
-/// health. Members are not separately killable, and the ones drawn when it
+/// **A swarm is hit anywhere it is, with one health**: the balls a blow is
+/// tested against ([`balls`]) cover the disc its members are spread on. Members are not separately killable, and the ones drawn when it
 /// dies are none: the body lies where it fell.
 pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     if !l.alive() {
@@ -1350,12 +1352,28 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     }
     let s = TABLE[l.kind as usize].genome.mind.swarm;
     (s.count > 0).then_some(super::swarm::SwarmRecord {
-        at: l.pos(),
+        at: stands(l),
         heading: l.facing(),
         spread: s.spread,
         count: s.count,
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
     })
+}
+
+/// The same swarm on its ground: in the middle of a rush its middle goes no
+/// further than what is solid lets it, drawn back toward where it set off.
+pub fn swarm_in(l: &Live, place: &dyn Place) -> Option<super::swarm::SwarmRecord> {
+    let mut r = swarm_of(l)?;
+    let from = l.pos();
+    let up = V3::new(Fx::ZERO, fx(1, 2), Fx::ZERO);
+    for _ in 0..4 {
+        if r.at == from || place.clear(from.add(up), r.at.add(up)) {
+            return Some(r);
+        }
+        r.at = from.add(r.at.sub(from).scale(fx(1, 2)));
+    }
+    r.at = from;
+    Some(r)
 }
 
 /// **Where every member of a live swarm is** at `now`, in the world: as many
@@ -1368,7 +1386,7 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
         Some(lid) => lid,
         None => place,
     };
-    swarm_of(l).map_or(0, |r| r.fill(now, place, out))
+    swarm_in(l, place).map_or(0, |r| r.fill(now, place, out))
 }
 
 /// Half the extents (along, across, up), metres, of the one box a member of
@@ -1382,11 +1400,50 @@ pub fn member_half(kind: usize) -> V3 {
 /// How many balls a creature is struck by, at most: a few down each part.
 pub const MAX_BALLS: usize = MAX_PARTS * 3;
 
+/// **Where a creature stands this frame**, the move it is in and all: its
+/// record's place is where the move *began* until it ends, and a rush carries
+/// a body twelve metres in the meantime. What is asked how near it is, and
+/// where a swarm is drawn, goes by this; by the record, a rushing creature could
+/// not be struck past its own length from where it set off, and a swarm bit
+/// from twelve metres away (2026-12-23).
+pub fn stands(l: &Live) -> V3 {
+    if l.act != 3 || !l.here() {
+        return l.pos();
+    }
+    with_kind(l.kind as usize, |k| {
+        load(k, l, 0, l.pos());
+        k.actor.root()
+    })
+}
+
+/// **A swarm as balls**: one at its middle and two rings, six and twelve,
+/// over the disc its members are spread on, so a blow that passes through what
+/// is drawn strikes it wherever that is. It was struck only at the one body at
+/// its middle, which is not drawn: a walker stood among them, bitten, and
+/// nothing they did landed (2026-12-23).
+fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
+    let girth = r.spread.mul(fx(1, 4));
+    let mut n = 0;
+    for (ring, count) in [(0, 1), (1, 6), (2, 12)] {
+        let far = r.spread.mul(fx(3 * ring, 8));
+        for i in 0..count {
+            let t = r.heading.add(fx(i, count));
+            let at = V3::new(cos_turns(t).mul(far), Fx::ZERO, sin_turns(t).mul(far));
+            out[n] = (r.at.add(at), girth);
+            n += 1;
+        }
+    }
+    n
+}
+
 /// **A creature's body as balls**, for a blow to be tested against: up to
 /// three down each part's length, as thick as the part. Returns how many.
 pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
     if !l.alive() {
         return 0;
+    }
+    if let Some(r) = swarm_of(l) {
+        return cloud(&r, out);
     }
     let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {

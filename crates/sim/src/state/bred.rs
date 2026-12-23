@@ -257,7 +257,7 @@ impl World {
         // The coarse sphere first: a creature's balls all lie inside it, so
         // a volume that misses it misses every ball and the body is not posed.
         let bound = world::bound_of(l.kind as usize);
-        let at = l.pos();
+        let at = world::stands(&l);
         let reach = box_out.radius.add(bound);
         let near = if box_out.flat {
             crate::math::wide_flat_dist(box_out.flat_nearest(at), at)
@@ -289,7 +289,7 @@ impl World {
         }
         // The coarse sphere first (see `bred_swung_at`).
         let bound = world::bound_of(l.kind as usize);
-        let at = l.pos();
+        let at = world::stands(&l);
         let near = match reach {
             EffectReach::Column(a, radius) => {
                 let flat = crate::math::wide_flat_dist(a, at).raw() <= radius.add(bound).raw();

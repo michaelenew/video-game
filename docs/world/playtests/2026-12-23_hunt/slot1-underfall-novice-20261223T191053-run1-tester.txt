@@ -1,0 +1,86 @@
+REPORT
+
+I played `underfall novice` for about 37,500 game frames (about 10:25 session time) and well over 100 commands. I did not die and was not asked anything at a pause. The `go` and `climb` bots did most of the long walking and nearly all the jumping.
+
+1. What I did, in order
+   frame 0: Woke as a Novice by a wrecked caravan. Saw a huge roofed cavern with water, trees, a waterfall and a great grey column.
+   frame 82: Turned to the wreck and saw coloured loot beams below a 9 m drop.
+   frame 351: Walked down to the wreck.
+   frame 393: Took the boiled jerkin, after a `take` from too far off had failed.
+   frame 439: Took the guard's spear. Read the mail coat (frame 509) and left it because it delays the dodge.
+   frame 940: Took a pot of salve, then the second by frame 1108.
+   frame 2368: Stood watching the lakestilt herd and something orange in the water.
+   frame 2753: Walked closer. "The brackenmaw lunges at a lakestilt."
+   frame 2827: A young lakestilt went down. The herd bolted (frame 2946) and the maw fed (frame 3473).
+   frame 4425: Went up to the feeding maw. It wound up a pounce, shown as an amber patch on the ground.
+   frame 4475: Dodged the pounce.
+   frame 4484: First spear hit, 120 damage. I kept stabbing.
+   frame 4683: First hit taken, -45 from its rake. The jerkin took 15 off.
+   frame 4914: The maw TOPPLED. A many-legged crawler joined in and hit me.
+   frame 5100: Had it down to 5823/7000 and backed off.
+   frame 5529: Ran. The maw followed (frames 5772, 6192), and a two-legged creature drew a crack line along the floor (frame 6026).
+   frame 9957: Outran it with a long `go waterfall`.
+   frame 10101: Used a salve, 716 to 1000.
+   frame 10986: Looked straight up and saw a hole of blue sky with floating stones leading up to it.
+   frame 12588: Climbed to y 36. The bot got stuck there and I looked around.
+   frame 15532: Climbed to y 126.
+   frame 17624: Came out on top at y 197, on an open green plain under the sky.
+   frame 19717: Climbed partway up a stone tower. Slipped off a ledge on the next try (frame 20015, -27).
+   frame 21590: Saw a slab road leading to a mountain with a stair and a stone gate on the summit.
+   frame 23953: Climbed the mountain stair to y 213.5, where the steps ended 8.2 m below the next ground.
+   frame 24541: Came down, taking two hard landings (-68, and -36 at frame 24915).
+   frame 26250 to 29350: Chased a small black object on the plain and never reached it.
+   frame 31505: Reached two thin spires and a clump of giant green stumps, and climbed onto a stump (frame 31881).
+   frame 33031: Found "a broken rock by the way out" beside a huge hole. It offered five classes.
+   frame 33060: Became the Elementalist.
+   frame 33188: Raised stone pillars with left click. Tried fire pillar, bolt, air ball and cataclysm up to frame 33376.
+   frame 33600: Ended up standing on a stone I had raised.
+   frame 33754: Looked down the hole and saw the whole cavern far below.
+   frame 36434: Jumped into the hole to see what would happen.
+   frame 37514: Landed swimming in water by the waterfall, with no damage (hp 869).
+
+2. The moments
+   Arrival:
+     Expected: a small arena with a monster in it.
+     Happened: a whole valley under a roof, with loot beams and a herd in the distance.
+     Frame 0.
+   First sight:
+     Expected: the brackenmaw to be obvious, given 7000 hp.
+     Happened: from 90 m it was a few orange and red blocks that I could not tell from the lakestilts until it lunged. I took the orange dots (a swarm) for part of it.
+     Frames 2753 to 4260.
+   First fight:
+     Expected: to poke it once and be killed.
+     Happened: I dodged the pounce, landed a string of hits, filled the topple bar and toppled it. It hit for only 45 through the jerkin. My later dodges on the rake and second rake were all late or in the wrong direction (frames 4683, 4823, 4873). I stayed because the bar kept climbing.
+     Frames 4425 to 5100.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frames 12588 to 13092: Stuck on a floating stone. The message said the next ground was 7.3 m up. I looked all round and up, and `climb waterfall` then got me going.
+   frames 21506, 21590, 25530: `go` refused to cross flat open plain ("a jump from here lands nowhere nearer"). I held `w` with `raw` instead. This puzzled me.
+   frame 22190: `climb mountain` did nothing until I walked closer.
+   frames 23953 to 24193: The stair ended. I tried other look angles and `climb` again and got nowhere. I never reached the gate on the summit.
+   frames 26250 to 29350: The dullest stretch. I was crossing a flat green plain after a black square that I kept walking past or losing.
+   frames 33188 to 33376: I could not tell what fire pillar, bolt or cataclysm did. There was nothing to hit and little showed in the pictures.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37514: Swimming in the cavern water near the waterfall after jumping down. This was "something else": I decided to stop once I had passed 36,000 frames and 10 minutes and had seen what the jump did.
+   Still wanted: try the Elementalist against the brackenmaw, reach the mountain gate, try the other four classes, and visit the great tree and the "lid hole". Only my decision to stop prevented it.
+
+4. I wish I could ...
+   - take a named piece of loot from a few metres off without walking first (frame 393; `help` suggests `take <name>` steps up to it).
+   - see which way the next stepping stone is when a climb stalls (frame 12588).
+   - ask which way the mountain stair continues (frame 23953).
+   - walk to something I can see on screen without working out x and z myself (frames 26250 to 29350, the black object).
+   - see clearly what my spells did and where they landed (frame 33376).
+   - know how far away a thing in the picture is when it is not listed in `obs`, like the tower or the black square (frames 17708, 28150).
+
+5. It would be cool if ...
+   - the gate on the mountain top were somewhere I could go through (seen at frame 21590).
+   - the brackenmaw remembered me after being stabbed and toppled, for example by limping.
+   - the other classes' buttons could be tried on a dummy beside the broken rock before choosing.
+   - the fall down the hole gave some sense of speed or a splash. The long slide along the rock face (frames 36794 to 37514) was quiet.
+
+6. Would I go on? Yes. The climb from the cavern into open sky (frames 10986 to 17624) made me change plans and keep going, and finding the class rock at frame 33031 opened something new just as the plain had gone thin. I would go back down and hunt the brackenmaw as an Elementalist. What would put me off is more long crossings of the empty plain, and the climb bot stopping without saying where to go next.
+
+7. Answers at pauses: none; the game did not ask.
+

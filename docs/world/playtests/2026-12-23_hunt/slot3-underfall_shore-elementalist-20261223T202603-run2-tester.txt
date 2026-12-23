@@ -1,0 +1,88 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_shore as Elementalist. A huge cave with water, trees, a red creature (brackenmaw, 6999 hp) 23 m ahead and a lakestilt herd far off.
+   frame 22: Turned all the way round. A roof 130 m up, walls on every side.
+   frame 213: I was standing and watching the brackenmaw when it pounced me (-60).
+   frame 285-512: Tried Bolt, Cataclysm and Air ball by hand. The camera kept ending up looking straight down, and I took more hits (-78, -60, -60).
+   frame 582: Cataclysm landed (208, hp 6791/6999).
+   frame 697: Let the hunter reflex fight and hit for 144. Looking up from here I first saw the waterfall coming out of a hole in the roof, with stones spiralling up to it.
+   frame 1698: Ran from the brackenmaw. The bot said there was nowhere further on ground I had seen, and it was still 2.8 m away.
+   frame 5173: Walked to the foot of the stone course.
+   frame 5218: The brackenmaw pounced me off screen (-60).
+   frame 10273: The climb bot took me up 196 m in 60 steps, out of the roof into blue sky with a spire, a tower, jagged peaks and a chasm.
+   frame 11232-13820: Walked to the stacked-stone tower and tried to climb it. I got to a small ledge at y206 and no higher.
+   frame 11870: Strafed off a tower ledge (-75).
+   frame 13994: A climb command walked me off the tower ledge (-75).
+   frame 15680-16508: Walked to the jagged mountain and found a staircase of floating slabs on its far side.
+   frame 17803: Climb bot reached y213, then said the next ledge was 8.2 m up, too high.
+   frame 17891: Jumped, looked down and pressed right mouse (listed as Air ball). The game called it "updraft" and I hung higher.
+   frame 18147: Jump, updraft, forward. I was hanging by my hands at y224. At frame 18207 I was standing on the ledge.
+   frame 18375: Climb bot took me to y234.
+   frame 18511-18631: Tried the same trick again, went off the side and fell. "you wake at -21,24, whole".
+   frame 19331-19847: Climbed a stair of stone blocks by hand, with hangs and pull-ups.
+   frame 20223-20331: Found the red wagon wreck and fired Cataclysm near it. I saw no change.
+   frame 21210-21458: Waded to the lakestilt herd. A swarm hit me (-31, -11). My hits did not change its hp.
+   frame 22292: Ran from the swarm into the pine woods.
+   frame 22852: A six-legged red creature rushed me (-104).
+   frame 22989-23121: The fight bot took two hits from behind (-94, -94).
+   frame 23157-23712: Turned round and fought it with Fire pillar, Cataclysm and Bolt, 876, 701, 545, 214, 39, dead. The kill came between frame 23567 and 23712.
+   frame 28478: Walked to the crag (the trip was long, with many big creatures listed on the way).
+   frame 29415: Climb bot took me to the top of the crag, y83.8.
+   frame 29469: From there saw the brackenmaw about 300 m off, "head down on the ground, standing still, facing the herd".
+   frame 29484-31471: Watched it lie like that while the herd fed.
+   frame 31471-31544: It rushed, and a young lakestilt went down under it.
+   frame 31590-32190: It dragged the kill and then fed. The herd bolted and settled again.
+   frame 33559-33849: Jumped off the crag with the updraft and glided, from y90 down to y17 over the treetops.
+   frame 33969: "fell -- you wake at -21,24, whole", full health.
+   frame 35082-35247: Waded into the lake and tried crouching and crouch-walking.
+   frame 36090: Stood in the shallows and a swarm hit me (-31).
+   frame 36110: Last look at the terraced cliff and the lake. Stopped.
+
+2. The moments
+   Arrival:
+   I expected a quiet look around. There was a red creature 23 m ahead from the first frame, and it pounced me while I watched it (frame 0, frame 213).
+   First sight:
+   I expected more trees and cliff. I saw a waterfall pouring from a hole in the roof with stones winding up it (frame 697, clearer at 1735 and 5207). I dropped the fight and went straight there.
+   First fight:
+   I expected my spells to matter. A 208 hit barely moved 6999 hp, and it kept hitting me from close up while my view pointed at the ground (frames 182-697). I ran.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 1698: Running away stalled with the brackenmaw 2.8 m off. I walked to the course instead.
+   frame 1698: Asked to go to the "lid hole" and was told it was 130 m up in the roof.
+   frame 10329: Walking to the tower stopped at a 5 m face. I walked down by hand.
+   frame 12190-13994: Stuck on the tower. The climb either said "arrived, 0 m up" (frame 12572) or walked me off a ledge (13994). I gave up on the tower.
+   frame 16155: Climbing the mountain from the wrong side gave 0 steps. Walking round found the stairs.
+   frame 17803-17863: Ledge 8.2 m up. The updraft solved it, and this was my best moment of working something out.
+   frame 19241: The climb bot again said "on top, 0 m up" when I wanted to reach the wagon.
+   frame 21311-21458: Could not hurt the swarm with anything I tried.
+   frame 29469-31471: Waiting on the crag was long but not dull, because I wanted to know what the brackenmaw would do.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36110: Standing in the lake shallows facing the terraced cliff, hp 969. Something else: I had passed the 10 minutes of game time and 100 commands I was asked for, and I decided to stop.
+   I still wanted to reach the top of the sky mountain, climb the tower and see the red thing on its side, and go up to the terraces. Nothing in the game stopped the terraces. The mountain and tower had beaten me on the climbing, but I had not exhausted them.
+
+4. I wish I could ...
+   know that right mouse in the air lifts you; the kit only says "Air ball, dmg 0" (frame 17803, trying to reach the next ledge)
+   mark the next ledge I mean to jump to and see whether it is in reach (frame 18375, on the mountain slabs)
+   get back to the sky after falling, not be sent to the bottom of the cave (frame 18631)
+   know why I "fell" after a slow glide that felt safe (frame 33969)
+   see which way an attack is coming from when it is off screen (frames 22989 and 23121)
+   keep the camera level when something is at my feet (frames 285-434)
+   hit the swarm with something (frame 21311)
+   look closely at the body of what I killed (frame 23712, I walked about and saw nothing)
+   get near enough to the feeding brackenmaw to watch it (frame 32190)
+
+5. It would be cool if ...
+   the wagon wreck told you something when you reached it (frame 20235)
+   the red tile lines on the surface led to something you could follow (frame 15680)
+   the herd reacted to my updraft glide passing over (frame 33849)
+   the tower had a clear first step to show where its climb begins (frame 12190)
+
+6. Would I go on? Why, or why not?
+   Yes. Three things pull me: the whole surface above the cave, which I only brushed (frames 10273-18511); the updraft, because combining it with a ledge grab or a long glide feels like my own discovery (frames 18147, 33849); and watching the animals, since the brackenmaw's long wait and then the kill was better than fighting it (frames 29469-32190). I would be less keen on more climbing where the bot does the work or walks me off a ledge (frames 10273, 13994).
+
+7. Answers at pauses
+   The game did not ask any question at a pause.
+
