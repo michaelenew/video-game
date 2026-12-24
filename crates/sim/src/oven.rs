@@ -1788,6 +1788,7 @@ scalars! {
     BredRootFlier,    "Bred creatures", "A flier's haunches are this share of the rule", Fixed, fx(1,10), fx(1,1);
     BredHeadUp,       "Bred creatures", "A head carried high looks up no steeper than this (the sine) before it is tipped level", Fixed, 0, fx(1,1);
     BredHeadBack,     "Bred creatures", "A head carried high is tipped level in full while it leans ahead by this much (the sine), less as it is thrown back", Fixed, fx(1,100), fx(1,1);
+    BredLowTuck,      "Bred creatures", "A head hung low is drawn back up its neck by this share of its muzzle", Fixed, 0, fx(1,1);
     BredBroadChest,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its depth", Fixed, fx(1,2), fx(3,1);
     BredBroadBelly,   "Bred creatures", "A trunk broader than it is long: its middle is this many times its depth", Fixed, fx(1,2), fx(3,1);
     BredBroadHips,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its depth", Fixed, fx(1,2), fx(3,1);

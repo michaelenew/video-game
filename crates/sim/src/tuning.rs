@@ -5410,6 +5410,11 @@ pub fn bred_head_back() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredHeadBack))
 }
 
+/// How much of its muzzle a head hung low is drawn back by.
+pub fn bred_low_tuck() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLowTuck))
+}
+
 /// A broad trunk's chest, of its depth.
 pub fn bred_broad_chest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredBroadChest))

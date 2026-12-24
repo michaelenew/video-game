@@ -54,6 +54,14 @@ fn show(f: &Fight) {
         f.swings, f.hits_dealt, f.dodges
     );
     let (moves, n) = sim::breed::world::moves_of(f.kind);
+    for (k, hurt, part, off, doing) in &f.blows {
+        println!(
+            "  struck by {:?} for {hurt}: {}, {:.2} m off, {doing}",
+            moves[*k].map_or(sim::breed::build::MoveKind::Bite, |m| m.kind),
+            part.replace(' ', "_"),
+            off.raw() as f32 / 65536.0
+        );
+    }
     match f.first.and_then(|k| moves[k]) {
         Some(m) => println!("  opened with: {:?}", m.kind),
         None => println!("  opened with: nothing"),
@@ -229,6 +237,11 @@ fn main() {
     };
     if arg("--flesh").as_deref() == Some("off") {
         sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
+    }
+    if let Ok(v) = std::env::var("JOG") {
+        // JOGGLE
+        let k = sim::oven::Scalar::BredFlinchScale;
+        sim::oven::set_scalar(k, sim::oven::scalar(k) + 2 * v.parse::<i32>().unwrap());
     }
     if std::env::args().any(|a| a == "--reach") {
         reach(&kinds);

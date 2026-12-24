@@ -721,7 +721,7 @@ pub fn plan_body(g: &Genome) -> Body {
 
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let mut body = build_body(g, q, d);
-    if flesh::worn_by(g) {
+    if !q.bare && flesh::worn_by(g) {
         let mut r = Rig { body };
         flesh::fill(g, &proportions(g), &mut r);
         body = r.body;
