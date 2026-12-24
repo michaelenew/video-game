@@ -20,6 +20,10 @@ use sim::{Class, World};
 #[derive(Resource, Default)]
 pub struct Coach {
     pub progress: Progress,
+    /// What each blow did, for showing it (`crate::hits`), and whether that is
+    /// asked for.
+    pub hits: view::hits::Hits,
+    pub show: view::hits::Show,
     /// The menu asked for this class's hall: the class first, then the trip.
     pub want: Option<Class>,
     /// The newest frame tallied: online a rollback makes a frame again, and
@@ -39,6 +43,7 @@ impl Coach {
             self.game = opened;
             self.through = None;
             self.dodge = view::hud::DodgeLesson::default();
+            self.hits = view::hits::Hits::default();
         }
     }
 }
@@ -54,6 +59,10 @@ pub fn observe(coach: &mut Coach, before: &World, after: &World, me: usize) {
         return;
     }
     coach.through = Some(after.frame);
+    if coach.show != view::hits::Show::Off {
+        let hardest = crate::hits::heaviest(after.players[me].class);
+        coach.hits.frame(after, me, hardest);
+    }
     coach.progress.observe(before, after, me);
     // The cue is the teaching animal's, and joins here when it is in.
     let landed = false;

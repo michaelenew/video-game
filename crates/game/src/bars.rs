@@ -94,6 +94,7 @@ pub fn draw(
     hub: Res<crate::hub::Hub>,
     opening: Res<crate::opening::Hold>,
     front: Res<crate::front::Front>,
+    trial: Res<crate::hits::Trial>,
 ) {
     let memory = &mut *memory;
     memory.drawn = memory.drawn.wrapping_add(1);
@@ -145,7 +146,9 @@ pub fn draw(
         sight.clear.then_some(p)
     });
 
-    let laid = bars::layout(size.to_array(), &creatures, &fills, &seen);
+    let slim = trial.0.numbers();
+    let sizes = if slim { bars::SLIM } else { bars::SIZES };
+    let laid = bars::layout_of(sizes, size.to_array(), &creatures, &fills, &seen);
     if laid.iter().all(Option::is_none) {
         return;
     }
@@ -158,7 +161,11 @@ pub fn draw(
     ));
     let k = (size.y / 760.0).clamp(0.6, 2.5);
     for bar in laid.iter().flatten() {
-        paint(&painter, bar, k);
+        if slim {
+            paint_slim(&painter, bar, k);
+        } else {
+            paint(&painter, bar, k);
+        }
     }
 }
 
@@ -167,6 +174,43 @@ const EDGE: [u8; 3] = [214, 206, 196];
 const LEFT: [u8; 3] = [230, 62, 44];
 const GHOST: [u8; 3] = [255, 236, 176];
 const POISE: [u8; 3] = [250, 199, 89];
+
+/// **On trial** (`--hits`): a dark rounded back, what is left, and the pale
+/// slice just lost. No frame and no flash: the numbers and the body say that.
+fn paint_slim(painter: &egui::Painter, bar: &Bar, k: f32) {
+    let colour = |c: [u8; 3], a: f32| {
+        egui::Color32::from_rgba_unmultiplied(c[0], c[1], c[2], (a * bar.alpha * 255.0) as u8)
+    };
+    let part = |from: f32, to: f32| {
+        egui::Rect::from_min_max(
+            egui::pos2(bar.x + from * bar.w, bar.y),
+            egui::pos2(bar.x + to * bar.w, bar.y + bar.h),
+        )
+    };
+    let round = bar.h * 0.5;
+    painter.rect_filled(
+        part(0.0, 1.0).expand(1.2 * k),
+        round + 1.2 * k,
+        colour(BACK, 0.72),
+    );
+    if bar.fill.ghost > bar.fill.share {
+        let least = bar.fill.share + bars::GHOST_LEAST * k / bar.w;
+        painter.rect_filled(
+            part(0.0, bar.fill.ghost.max(least).min(1.0)),
+            round,
+            colour(GHOST, 0.9),
+        );
+    }
+    painter.rect_filled(part(0.0, bar.fill.share), round, colour(LEFT, 1.0));
+    if let Some(poise) = bar.poise {
+        let y = bar.y + bar.h + 2.5 * k;
+        let line = egui::Rect::from_min_size(
+            egui::pos2(bar.x, y),
+            egui::vec2(bar.w * poise.min(1.0), 1.4 * k),
+        );
+        painter.rect_filled(line, 0.0, colour(POISE, 0.8));
+    }
+}
 
 fn paint(painter: &egui::Painter, bar: &Bar, k: f32) {
     let colour = |c: [u8; 3], a: f32| {
