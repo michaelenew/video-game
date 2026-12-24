@@ -227,22 +227,6 @@ pub fn shard(pick: f32, t: f32, facet: f32) -> [f32; 3] {
     c.map(|v| (v * k).clamp(0.0, 1.0))
 }
 
-/// **A blade of a great crystal**: [`shard`]'s colour, lit from inside along
-/// its middle. `core` is 1 down the middle of a broad face and 0 at its sharp
-/// edges, which are clear: darker, with the cave seen in them.
-pub fn blade(pick: f32, t: f32, facet: f32, core: f32) -> [f32; 3] {
-    let core = core.clamp(0.0, 1.0);
-    let skin = shard(pick, t, facet);
-    let clear = crate::tint::mix(skin, [0.06, 0.30, 0.55], 0.30);
-    // Brightest two thirds of the way down: the light stands in the body,
-    // not on the point.
-    let in_body = 1.0 - (t - 0.6).abs();
-    let lit = crate::tint::mix(skin, CORE, 0.9 * in_body.clamp(0.0, 1.0) * core);
-    crate::tint::mix(clear, lit, core).map(|v| v.clamp(0.0, 1.0))
-}
-/// The light at the heart of a blade.
-pub const CORE: [f32; 3] = [0.74, 1.0, 0.98];
-
 /// **A cluster's halo**: a soft disc of its own colour laid over the dark
 /// round it, in light added to the picture, so that from a long way off a
 /// cluster is a lamp and not a fleck of ice. Its colour, its radius in
@@ -250,19 +234,10 @@ pub const CORE: [f32; 3] = [0.74, 1.0, 0.98];
 /// at the middle (alpha, 0..1; the rim is nothing).
 pub const HALO: [f32; 3] = [0.16, 0.62, 0.95];
 pub fn halo_radius(size: u8) -> f32 {
-    2.0 + 1.2 * size as f32
+    3.0 + 1.6 * size as f32
 }
-/// How much narrower a halo is across a cluster's axis than along it: it
-/// follows what it is round, and is not a ball.
-pub const HALO_NARROW: f32 = 0.55;
-/// A great crystal's halo is laid blade by blade: how much colour is at the
-/// middle of one blade's, and of the long one under a comb or a curtain.
-pub const HALO_BLADE: f32 = 0.34;
-pub const HALO_ROW: f32 = 0.24;
-/// The glow in the rock at the root of a burst or a spar.
-pub const HALO_ROOT: f32 = 0.42;
 pub fn halo_core(size: u8) -> f32 {
-    0.11 + 0.028 * size as f32
+    0.07 + 0.02 * size as f32
 }
 
 /// **The light a shard gives off, for the point lights**: its colour and
@@ -313,7 +288,6 @@ mod tests {
         for pick in [0.0, 0.5, 1.0] {
             for t in [0.0, 0.5, 1.0] {
                 for f in [0.0, 1.0] {
-                    assert!(blade(pick, t, f, f).iter().all(|v| (0.0..=1.0).contains(v)));
                     assert!(shard(pick, t, f).iter().all(|v| (0.0..=1.0).contains(v)));
                 }
             }

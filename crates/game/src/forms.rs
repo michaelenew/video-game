@@ -38,6 +38,7 @@ pub mod growth;
 pub mod ledge;
 mod lid;
 pub mod limb;
+pub mod pitroof;
 pub mod rubble;
 pub mod shore;
 pub mod stone;
@@ -883,7 +884,11 @@ pub fn build_all(
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
-    kit.settle(floor, reach, 0.3);
+    // Not the lid's underside, which is one surface with the roof's slabs
+    // and takes no foot's shade of its own.
+    if form != Form::Lid {
+        kit.settle(floor, reach, 0.3);
+    }
     relief.settle(floor, reach, 0.3);
     let mut mesh = kit.build();
     // Stone as it was found is brushed loosely and coloured by how it bends,
@@ -2749,9 +2754,14 @@ mod tests {
         for q in &ps {
             let v = Vec3::from(*q);
             // But for the broken foot of the wall round the great fall's
-            // hole, which hangs as the roof beside it does, and a little more.
+            // hole, which hangs as the roof beside it does, and a little more;
+            // and a fold of the underside, which hangs under the lid's box.
             let by_the_fall = fallwall::nearest(v.x + o.x, v.z + o.z).1 < 6.0;
-            let lo = if by_the_fall { lo - 2.0 } else { lo };
+            let lo = if by_the_fall {
+                lo - 2.0
+            } else {
+                lo - 0.3 - pitroof::DOWN
+            };
             assert!(
                 v.y >= lo - 1e-3 && v.y <= hi + 1e-3,
                 "a vertex at {v} is outside the lid's thickness"
