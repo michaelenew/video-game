@@ -10,12 +10,6 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The painter of the stroke sheets, and nothing of the crate it is in: see
-/// [`bake_strokes`].
-#[allow(dead_code)]
-#[path = "../look/src/strokes.rs"]
-mod strokes;
-
 fn main() {
     bake_strokes();
     println!("cargo:rerun-if-env-changed=ARENA_BUILD");
@@ -63,10 +57,10 @@ fn watch(name: &str) {
 /// **Drawn once, and kept in the target directory** under a hash of this file
 /// and of `strokes.rs`, which rests on nothing else. This script runs again at
 /// every commit, for the stamp, and drawing took 27 s each time in each of a
-/// gate's three builds (2026-12-24). It takes that one file by its path and
-/// not the `look` crate for the same reason: `look` rests on `sim`, and as a
-/// build dependency had the whole simulation compiled a second time, for the
-/// machine doing the building, after every change to it.
+/// gate's three builds (2026-12-24). It rests on that one file, as the
+/// `strokes` crate, and not on `look` for the same reason: `look` rests on
+/// `sim`, and as a build dependency had the whole simulation compiled a second
+/// time, for the machine doing the building, after every change to it.
 fn bake_strokes() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../look/src/strokes.rs");

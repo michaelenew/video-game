@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/sim", "crates/net", "crates/view", "crates/anim",
     "crates/manual", "crates/game", "crates/web", "crates/hunt",
-    "crates/look", "crates/sound", "crates/regions", "crates/play", "crates/eye", "crates/tend"]
+    "crates/look", "crates/strokes", "crates/sound", "crates/regions", "crates/play", "crates/eye", "crates/tend"]
 
 [workspace.package]
 edition = "2024"
@@ -51,13 +51,23 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
-# Build scripts at full speed: `crates/game/build.rs` draws the brush strokes,
-# which is a second optimised and most of a minute not.
-[profile.dev.build-override]
-opt-level = 3
+# **What only runs while building is not optimised**, but for what draws the
+# brush strokes (`crates/game/build.rs`). Asked for as a whole, it had every
+# macro library in the tree compiled at full strength, to be run for a moment:
+# 70% of a cold browser check, 736 processor-seconds with it and 291 without
+# (2026-12-24), and a warm one no faster for it. `ship` and the browser's
+# builds take these from `release`.
+[profile.dev.package]
+strokes = { opt-level = 3 }
+png = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+flate2 = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }
 [profile.release.build-override]
-opt-level = 3
-[profile.ship.build-override]
-opt-level = 3
-[profile.wasm-release.build-override]
-opt-level = 3
+opt-level = 0
+[profile.release.package]
+strokes = { opt-level = 3 }
+png = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+flate2 = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }

@@ -1,5 +1,29 @@
 # Build budget
 
+## 2026-12-24: what a cold build was made of
+
+The leads' cold browser check had reached 1,060 s and a cold test build 14.5 minutes.
+
+- **Every library that only runs while building was compiled at full strength**, so
+  that one build script could draw the brush strokes quickly: 972 of the 1,389 unit-seconds
+  of a cold browser check. Now only the painter is (`crates/strokes`, the same file as
+  `look::strokes`, and the picture writer). A cold browser check: 736 processor-seconds
+  before, 315 after, the drawing included; 374 s to 186 s by the clock, both with other
+  work on the machine. A warm one is unchanged (3 s after touching `view`).
+- **The strokes were drawn again at every commit**, 27 s, in each of the gate's three
+  builds: the script also stamps the commit, and cargo runs a script whole. The sheet is
+  kept in `target/strokes-<hash>.png` now, by what draws it.
+- **The simulation was compiled twice more a gate**, because that script rested on `look`,
+  which rests on `sim`.
+- **One word too many compiled half the engine twice.** A test asked for the font
+  reader with its default features, the game without; cargo takes those for two libraries,
+  and builds everything above them twice. `scripts/one-build.sh`, in the gate, fails on it.
+- **`warm.sh` judged the main checkout**, which stays at the commit a container opened
+  on, so it said `warm` to a line whose libraries had changed. It judges the checkout it is
+  run from. After merging a line that touches a Cargo.toml, run it in the worktree.
+- **Two at once is slower than two in turn**: a gate beside a helper that was building took
+  1,640 s, the next one alone 537 (with its tests already built).
+
 ## 2026-12-23: a creature nobody asked about
 
 The full run had grown to about 720 s. Two of the longest programs were paying
