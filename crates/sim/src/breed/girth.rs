@@ -641,6 +641,11 @@ impl Actor {
                 }
             }
         }
+        // Wedged, and told to turn: it turns where it stands, brushing the stone
+        // with its nose or its tail, rather than stand there for good.
+        if best.is_none() && yaw != was {
+            best = Some((most, V3::ZERO, yaw));
+        }
         if let Some((_, by, yaw)) = best {
             self.at = here.add(by);
             self.facing = yaw;
