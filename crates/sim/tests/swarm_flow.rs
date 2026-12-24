@@ -14,16 +14,12 @@ use sim::{Class, Fx, Input, V3, World};
 /// The most a member moves in a frame beyond what its middle did, metres.
 const JUMP: f64 = 1.0;
 
-/// A middle that goes further than this in a frame is in a rush, metres. What
-/// its members do then is counted and printed and **not held to**: past a
-/// rock at two metres a frame the near side of it changes faster than that.
+/// A middle that goes further than this in a frame is in a rush, metres, and
+/// no member then moves more than [`RUSH_JUMP`] beyond it: what is left is a
+/// member coming off a ledge, straight down, as the rush carries it past the
+/// edge.
 const RUSHING: f64 = 0.5;
-
-/// **What is not mended, kind 19's**: walking, with its middle grazing the
-/// corner of a rock, the way to that corner swings and its far members with
-/// it. No further than this, and no oftener than this share of the time.
-const CORNER: f64 = 3.0;
-const CORNERS: f64 = 0.0002;
+const RUSH_JUMP: f64 = 2.0;
 
 fn m(v: Fx) -> f64 {
     v.raw() as f64 / 65536.0
@@ -151,7 +147,11 @@ fn run(kind: usize, lid: Option<(i32, i32)>, ring: i32, by_rock: bool) -> Tally 
         {
             let fast = far(r.at, *mid) > RUSHING;
             for (a, b) in before.iter().zip(&now_at[..k]) {
-                let moved = far(b.sub(r.at), a.sub(*mid));
+                // Across the floor, beside what the middle did; up and down, by
+                // its own: a member stays on its ground while the middle goes
+                // off a ledge, and has not moved.
+                let (d, c) = (b.sub(r.at), a.sub(*mid));
+                let moved = far(V3::new(d.x, b.y, d.z), V3::new(c.x, a.y, c.z));
                 let over = (moved > JUMP) as u64;
                 if fast {
                     out.fast_worst = out.fast_worst.max(moved);
@@ -207,12 +207,10 @@ fn no_member_of_a_swarm_jumps() {
             t.through,
             t.rush
         );
-        let cornered =
-            kind == 19 && t.worst <= CORNER && t.jumps as f64 <= CORNERS * t.members as f64;
-        if (t.jumps > 0 && !cornered) || t.buried > 0 {
+        if t.jumps > 0 || t.fast_worst > RUSH_JUMP || t.buried > 0 {
             bad.push(format!(
-                "{name}: {} jumps, worst {:.2}, {} buried",
-                t.jumps, t.worst, t.buried
+                "{name}: {} jumps, worst {:.2}, in a rush {:.2}, {} buried",
+                t.jumps, t.worst, t.fast_worst, t.buried
             ));
         }
         all.add(t);
