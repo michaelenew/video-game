@@ -1,10 +1,9 @@
 # Hits: which move is which kind
 
 For the owner to correct. The letters are in `crates/look/src/hit.rs`
-(`KINDS`); a change there is the whole change. Drawn as themselves so far: cut,
-blunt, pierce, finisher and from below; the others are drawn as a cut until their step lands. A
+(`KINDS`); a change there is the whole change. All six kinds are drawn. A
 Novice's bare hands are blunt; its spear is the Champion's Spear and its maul
-the Hammer.
+the Hammer. The blow that kills draws its own kind larger.
 
 | Class | cut | blunt | pierce | from below | lightning | finisher |
 |---|---|---|---|---|---|---|

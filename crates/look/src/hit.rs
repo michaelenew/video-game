@@ -281,7 +281,8 @@ pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
 }
 
 /// The kinds that are drawn as themselves yet; the rest as a cut.
-const DRAWN: [Kind; 5] = [
+const DRAWN: [Kind; 6] = [
+    Kind::Lightning,
     Kind::Below,
     Kind::Cut,
     Kind::Blunt,
