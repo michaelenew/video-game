@@ -6,6 +6,10 @@
 //! the shader's, from the simulation's frame. Blended, in no depth prepass, so
 //! nothing is inked round it, and built once: a frame writes one tag.
 
+// `ShaderType` writes a helper per field that nothing calls, and the lint
+// lands on the field (as in `outline.rs`).
+#![allow(dead_code)]
+
 use bevy::asset::weak_handle;
 use bevy::pbr::{MaterialPipeline, MaterialPipelineKey, NotShadowCaster};
 use bevy::prelude::*;
@@ -24,7 +28,6 @@ const MATERIAL: Handle<Falling> = weak_handle!("9e4a7c31-0d52-4b8f-a176-c3e8f2b5
 
 /// The shader's numbers, all from `look::fall`.
 #[derive(ShaderType, Reflect, Debug, Clone)]
-#[allow(dead_code)] // Read by the shader; `ShaderType`'s own checks trip the lint.
 pub struct Numbers {
     /// `x`: the lip's speed, `y`: the body's terminal, `z`: the ropes', `w`: gravity.
     pub water: Vec4,
