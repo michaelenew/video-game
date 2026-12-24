@@ -1724,3 +1724,105 @@ fn every_rest_says_where_one_goes_on() {
         assert!(!at(30.0), "rest {k}: ({x}, {z}) is in from the rim");
     }
 }
+
+/// Walks a Novice from `(x, z)` at the first step's middle, jumping once
+/// `short` metres short of the shore's lip (nought: never); answers whether it
+/// ends on the first step, its top or one of its lips.
+fn comes_on(x: f32, z: f32, short: f32) -> bool {
+    let first = &seam::STONES[0];
+    let mut w = world(None, 1);
+    let at = local(
+        &w,
+        V3::new(
+            cm_of((x * 100.0) as i32),
+            Fx::from_int(3),
+            cm_of((z * 100.0) as i32),
+        ),
+    );
+    put(&mut w, 0, at);
+    w.players[0].grounded = false;
+    idle(&mut w, 90);
+    let on = |w: &World, t: &seam::Stone| {
+        let at = w.players[0].pos.add(w.map_origin());
+        (f(at.y) - t.top as f32 / 100.0).abs() < 0.1
+            && (f(at.x) - t.at.0 as f32 / 100.0).hypot(f(at.z) - t.at.1 as f32 / 100.0)
+                < t.half as f32 / 100.0 + 0.3
+    };
+    let mut held = 0;
+    let mut jumped = false;
+    for _ in 0..900 {
+        let p = w.players[0].pos.add(w.map_origin());
+        // Short of the nearest of them.
+        let gap = seam::LIPS
+            .iter()
+            .map(|l| {
+                (f(p.x) - l.at.0 as f32 / 100.0).hypot(f(p.z) - l.at.1 as f32 / 100.0)
+                    - l.half as f32 / 100.0
+            })
+            .fold(f32::MAX, f32::min);
+        if short > 0.0 && !jumped && gap <= short && w.players[0].grounded {
+            (jumped, held) = (true, 25);
+        }
+        let mut bits = Input::W;
+        if held > 0 {
+            held -= 1;
+            bits |= Input::SPACE;
+        }
+        let yaw = toward_of(p, V3::new(cm_of(first.at.0), p.y, cm_of(first.at.1)));
+        w.advance([Input::aimed(bits, yaw), Input::new(0)]);
+        if w.players[0].grounded && (on(&w, first) || seam::LIPS.iter().any(|l| on(&w, l))) {
+            return true;
+        }
+    }
+    false
+}
+
+/// **The first step cannot be missed**: from ten places along the shore
+/// between (-5, 541) and (7.5, 547) and six in the water about it, a Novice
+/// holding toward its middle ends on it, its top or a lip, with one jump from
+/// about a metre short (and often with none). No reeds stand within 6 m.
+#[test]
+fn the_first_step_is_met_from_the_shore_and_the_water() {
+    if !seam::LAID {
+        return;
+    }
+    let first = &seam::STONES[0];
+    for p in sim::underfall::growth::table() {
+        let far = ((p.x - first.at.0) as f32).hypot((p.z - first.at.1) as f32) / 100.0;
+        assert!(
+            p.kind != sim::underfall::growth::Kind::Reed || far > 6.0,
+            "reeds at ({}, {})",
+            p.x,
+            p.z
+        );
+    }
+    let shore: [(f32, f32); 10] = [
+        (-5.0, 541.0),
+        (-3.5, 541.0),
+        (-2.0, 540.5),
+        (-0.5, 540.0),
+        (1.0, 540.0),
+        (3.0, 540.0),
+        (4.5, 541.0),
+        (5.5, 542.5),
+        (6.5, 544.5),
+        (7.5, 547.0),
+    ];
+    let water: [(f32, f32); 6] = [
+        (-10.8, 539.6),
+        (-10.0, 543.0),
+        (-8.6, 550.0),
+        (3.9, 554.5),
+        (3.9, 552.0),
+        (2.2, 551.0),
+    ];
+    let mut bad = Vec::new();
+    for (x, z) in shore.into_iter().chain(water) {
+        let got: Vec<bool> = [0.0f32, 1.0].map(|s| comes_on(x, z, s)).into();
+        println!("from ({x}, {z}): walking {}, one jump {}", got[0], got[1]);
+        if !got[1] {
+            bad.push((x, z));
+        }
+    }
+    assert!(bad.is_empty(), "not on it from {bad:?}");
+}

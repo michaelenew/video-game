@@ -61,6 +61,9 @@ fn holds() -> Vec<World> {
 /// Leaning in, 50 to 70 degrees off square to either side: up, or along.
 #[test]
 fn a_hold_with_nowhere_along_to_go_is_climbed() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The holds are on the high crag's treads.
+    }
     let holds = holds();
     let (mut stuck, mut up, mut along) = (Vec::new(), 0, 0);
     for w in &holds {
