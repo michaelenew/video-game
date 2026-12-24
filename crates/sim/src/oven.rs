@@ -1822,6 +1822,7 @@ scalars! {
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
     WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
+    WaterOutJump,     "Water", "Climbing out, a jump leaves it from this far through (%)", Int, 1, 100;
     WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
     // **A pod's glide** (`crate::glide`).
     GlideSpeed,       "Glide", "Holding a pod, forward (m/s)", Fixed, fx(1,1), fx(30,1);
