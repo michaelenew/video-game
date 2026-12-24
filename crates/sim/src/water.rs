@@ -45,11 +45,11 @@
 //! Arenas fought on alone have no depth of water (a pool there is a box to
 //! stand on), so this changes nothing in a versus stage.
 
-use crate::arena::Terrain;
+use crate::arena::{Edge, Terrain};
 use crate::class::Class;
 use crate::fixed::Fx;
 use crate::species::SpeciesId;
-use crate::state::Player;
+use crate::state::{Grip, Ledge, Player};
 use crate::{V3, tuning as t};
 
 /// What water is over the ground at a body.
@@ -260,9 +260,15 @@ pub fn hoist(ground: &Terrain, from: V3, dir: V3, surface: Fx) -> Option<V3> {
 /// **Out of the water onto a bank she is pressed against**: [`hoist`] along
 /// the way she pushes (`pushing`), and then along the way into the face that
 /// stopped her (`face`, the face's own normal, out of it), and she is put
-/// on what she is hoisted onto, standing. Swimming or wading, in water over
-/// her knees; true if she was lifted.
+/// on her way out, on to what she is hoisted onto: a state with a clock
+/// (`state::Grip::Out`, 2026-12-24), where it was one frame from the water to
+/// the top. Swimming or wading, in water over her knees, and only with her
+/// hands free: a dodge or a blow that meets a bank ends in the water, and she
+/// climbs after it. True if she has started.
 pub fn climb_out(p: &mut Player, ground: &Terrain, pushing: V3, face: V3) -> bool {
+    if !p.action.actionable() {
+        return false;
+    }
     let Some(w) = wet(ground, p.pos) else {
         return false;
     };
@@ -272,9 +278,28 @@ pub fn climb_out(p: &mut Player, ground: &Terrain, pushing: V3, face: V3) -> boo
     else {
         return false;
     };
-    p.pos = on;
-    p.vel.y = Fx::ZERO;
-    p.grounded = true;
+    // Straight on to where she stands: the way out, for the facing and the
+    // hands.
+    let out = V3::new(p.pos.x.sub(on.x), Fx::ZERO, p.pos.z.sub(on.z));
+    let normal = if out.flat_len().raw() > 0 {
+        out.normalized()
+    } else {
+        face
+    };
+    p.ledge = Ledge {
+        edge: Edge {
+            at: on,
+            normal,
+            out: Fx::ZERO,
+        },
+        from: p.pos,
+        grip: Grip::Out,
+        clock: 0,
+        since: 0,
+        fresh: false,
+    };
+    p.vel = V3::ZERO;
+    p.grounded = false;
     true
 }
 
@@ -282,14 +307,18 @@ pub fn climb_out(p: &mut Player, ground: &Terrain, pushing: V3, face: V3) -> boo
 /// head: the feet come to `water_float` under the surface (never lower than
 /// the ground under them) at no more than `water_buoy` a second, whatever the
 /// body was doing -- walking, falling in, knocked down. Never footed, so
-/// there is no landing to hurt, and the fall starts again from here.
-pub fn buoy(p: &mut Player, ground: &Terrain) {
+/// there is no landing to hurt, and the fall starts again from here. **True
+/// for a body it holds**: the frame's one answer to "is she swimming", which
+/// the camera's framing and the stroke's clock are given.
+pub fn buoy(p: &mut Player, ground: &Terrain) -> bool {
     if !may_be_wet(p) {
-        return;
+        return false;
     }
-    let Some(w) = wet(ground, p.pos) else { return };
+    let Some(w) = wet(ground, p.pos) else {
+        return false;
+    };
     if w.depth.raw() < t::water_swim_from().raw() || p.pos.y.raw() > w.surface.raw() {
-        return;
+        return false;
     }
     let line = swim_line(&w);
     let step = t::water_buoy().mul(crate::DT);
@@ -306,6 +335,7 @@ pub fn buoy(p: &mut Player, ground: &Terrain) {
     }
     p.grounded = false;
     p.fall_over = p.pos.y.sub(t::fall_free());
+    true
 }
 
 // ---------------------------------------------------------------------------

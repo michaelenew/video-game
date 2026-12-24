@@ -261,6 +261,19 @@ pub struct Scene<'a> {
     pub arena: &'a Terrain,
 }
 
+impl Scene<'_> {
+    /// Is there anything in this fight that may be shorter than a fighter: a
+    /// pack's small body, or one of the Underfall's? What a standing swing
+    /// asks before it looks for one to stoop to ([`swing_stands`]).
+    pub fn has_small_bodies(&self) -> bool {
+        self.critters.any()
+            || self
+                .bred
+                .pool
+                .is_some_and(|p| p.live.iter().any(|l| l.alive()))
+    }
+}
+
 /// Where a fighter standing at `pos` casts from: the height abilities leave at.
 pub fn origin(pos: V3) -> V3 {
     V3::new(pos.x, pos.y.add(t::cast_height()), pos.z)
