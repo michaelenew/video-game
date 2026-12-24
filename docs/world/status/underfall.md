@@ -689,3 +689,8 @@ Never tested before together with the line. Ours to mend before the trunk is off
    root's tip cannot be climbed out on from most sides.
 Not traced (ours, or the fleshed animals'; Look runs a gate without the trunk and tells us): `meadow` (the_pop_at_promotion, a_hand_over_moves...: 2.89 m),
 `tend_walk` (hunted_it_hides: no cover found), play `session` (scene_words_describe_the_view_without_names).
+
+**The coordinator's order for the window at 10:10Z:** 1. the catch's path goes round the stone. 2. The pillar out, the start faced. 3. The trunk's
+solids through the full gate on OUR side before they go under Look's drawing again. 4. The hill (`spray.rs` `WAYS`): from the wake ledge its box treads
+stand before the tree and read as a spiral built on the trunk; move or take out the way crossing the face seen from the ledge, so that the first
+view shows the tree's foot. (Its other tread-ways, the stop on top and `underfall_hill_holds` stay whole.)
