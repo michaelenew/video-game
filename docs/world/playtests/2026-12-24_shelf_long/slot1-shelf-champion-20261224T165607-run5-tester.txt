@@ -1,0 +1,83 @@
+REPORT
+
+I played `start shelf champion` to frame 36818 (about 10 min 14 s of game time), with well over a hundred commands. I did not die.
+
+1. What I did, in order
+   frame 0: Started on a roof by a dark drop, a tall pale column to my left, rocks and a mountain ahead, a crawler 51 m off.
+   frame 22: Looked all round. Heard falling water behind.
+   frame 122: Jumped, dodged, walked. A trail of reddish-brown slabs ran ahead.
+   frame 362: Followed the trail and saw a tall stone tower with ledges and a small red-brown block high up.
+   frame 541: Walked up to the red crawler. It just stood there through frame 721.
+   frame 725: Poked it with the sword (64 damage). It tailspeared me for 52.
+   frame 1176-2076: Let the auto-fight run. It took six rushes (-312) and landed nothing.
+   frame 2400: Jumped and attacked, got a "rising cut" for 130 and left the ground. That felt good.
+   frame 2670: Killed the crawler.
+   frame 3315-4536: Climbed the tower, past a swarm of orange dots, to the top (28 m up in the last leg).
+   frame 4560-4584: From the top saw a spiral stair up the mountain, a huge ribcage, a dark pit, two spires, herds and a blue patch.
+   frame 4584: Walking down was refused (37 m drop). Retraced my steps and reached the ground by frame 5579.
+   frame 6400-6840: Walked to the ribcage, among 5 m crawlers.
+   frame 7898-8538: Went to the mountain and hunted for the foot of the stair.
+   frame 9682-9774: Climbed to y 213.5. The next ledge was 9.4 m up.
+   frame 9978: Tried a jump and air attack at the wall for more height and went off the side.
+   frame 10057: Hard landing, -330, leaving 183 health.
+   frame 12353: Walked to the blue patch, a river with reeds. Heard something shooting on the way.
+   frame 12427-12643: A very large six-legged beast appeared beside me, winding up a stamp. I dodged and ran.
+   frame 13083: Got 70 m clear.
+   frame 13597-14617: Crept into a herd of two dozen four-legged animals. They parted round me.
+   frame 14740: Hit one with the hammer. They scattered, then calmed, and none hit back.
+   frame 19226-19274: Walked to the "lid hole", looked down the pit and saw forests and water far below.
+   frame 19665-20017: Fought a 2 m four-legged creature with hammer and spear and killed it, ending on 87 health.
+   frame 20037-20241: Pressed q, e, r, f, side1 and side2. I saw nothing happen.
+   frame 24866: Back at my starting point. Looked into the drop (walking was refused as 190 m).
+   frame 26272-26424: A big beast hurled a slab near me by the river. I dodged away.
+   frame 26952: Went into the blue water. My health did not change.
+   frame 28421-28589: Back to the ribcage. Tried to get up on it and could not.
+   frame 28589-30389: Stood and watched the big animals move about.
+   frame 32840-36140: Returned to the pit edge and watched.
+   frame 36270: Jumped in. Saw waterfalls and a blue glow by a dark crystal.
+   frame ~36518: "fell -- you wake at -21,24, whole". I was at the bottom with full health.
+   frame 36678: Saw the whole under-world: a lake, forests, a giant pillar with blue lights, rust-red funnel shapes.
+   frame 36708-36818: Saw a body and lantern on the ledge, a wooden wreck, and a "brackenmaw" with 7000 health prowling 59 m off.
+
+2. The moments
+   Arrival: (frame 0) I expected an arena with a fight in it. I got an open landscape with far shapes and one small crawler. I looked round before doing anything (frame 22).
+   First sight: (frame 362) The first thing that pulled me was the tower with the red block, more than the creature. I changed course and climbed it (frames 3315-4536). I never found out what the block was.
+   First fight: (frames 725-2670) I expected a few sword swings. The crawler's rush hit me again and again while the auto-fight did nothing, and I only won once I jumped in and attacked by hand (frame 2400).
+   First death: did not die. The nearest to it was 87 health (frame 20017). The pit jump (frame 36270) looked like certain death, but the game put me at the bottom, healed.
+
+3. Where I was lost, bored or stuck
+   frame 4584: On the tower top, the walk command refused to take me down. Using `go down` worked.
+   frame 7898 and 8418: `climb mountain` said the steps ended where I stood, although I could see stairs. I walked closer by hand and tried again, which worked (frame 9682).
+   frame 9774-9814: Stuck halfway up. The upper stair was visible overhead but out of jump reach. Looking up close showed only rock. I never reached the frame at the summit.
+   frame 2149 and 3693: My own character filled the screen next to a wall or enemy and hid what I wanted to see.
+   frame 12509: `get away` refused because of water around me, so I dodged and ran by hand.
+   frame 19226-24866: Long walks over flat green with "nothing near on the screen". This was the dullest stretch.
+   frame 28589-30389: Watching the big animals. They walked and stood, and I learned little.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36818: Standing on a ledge at the bottom of the pit, looking at the brackenmaw. Which: something else. I had passed the 10 minutes and hundred commands asked for, and decided to stop.
+   What I still wanted to do next: see the body and the wreck up close, follow the lake to the pillar and the blue lights, and meet the brackenmaw. Only my decision to stop prevented it.
+
+4. I wish I could ...
+   eat, rest or find something to heal with (wanted at frame 10057 and after)
+   reach the top of the mountain and see what the frame up there is (frame 9774)
+   find out what the red-brown block on the tower was (frame 362)
+   climb onto the ribcage (frame 28459)
+   swim or dive and tell that I was in water, since I looked like I was standing over it (frame 26952)
+   be told what q, e, r, f, side1 and side2 do, or that they do nothing for this class (frame 20241)
+   go down to the under-world on purpose instead of by jumping and hoping (frame 24902)
+
+5. It would be cool if ...
+   the upper stair could be reached by some trick, such as using the rising cut for height
+   the calm herd reacted over time to being hit, or remembered me
+   the ribcage held something to find
+   the fall into the pit had a moment of its own on landing, not just a line of text
+   the fight helper dodged the rush instead of standing in it (frames 1176-2076)
+
+6. Would I go on? Why, or why not?
+   Yes. The view after the fall (frame 36678) is the best thing I saw, and it gave me several places to head for. Seeing that world from the rim first (frame 19262) made it worth the trip. What would put me off is the long flat walks up top and having no way to get health back short of falling into the pit.
+
+7. Answers at pauses
+   The game asked no questions.
+
+Odd things I noticed: thin dark stripes and lines across the ground in the distance (frames 4584, 13597, 26424), and a message around frame 4030 saying the ground under me was "sliding sideways" while I was climbing the tower, with nothing visibly moving that I could tell.

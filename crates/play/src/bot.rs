@@ -349,9 +349,18 @@ impl Session {
         } else {
             lm.foot[2]
         };
+        // The hole in the lid, to a walker on the lid, is a hole in the ground: gone to at
+        // the height they stand, as far as its rim.
+        let here = m(me.y.add(o.y));
+        let lid = lm.foot[1] + lm.top;
+        let y = if lm.name == "lid hole" && !climbing && (here - lid).abs() <= LANDMARK_LEVEL {
+            here
+        } else {
+            lm.foot[1]
+        };
         Ok(Target {
             label: lm.name.to_string(),
-            at: V3::new(f(x), f(lm.foot[1]), f(z)),
+            at: V3::new(f(x), f(y), f(z)),
             arrive: if climbing {
                 ARRIVE
             } else {
@@ -598,6 +607,8 @@ impl Session {
         } else {
             self.swim_out_goal(false).map(|g| (g, false))
         };
+        // Swum to the nearest dry ground, which may be a rock with water all round it.
+        let from_water = swim_out.is_some();
         if let Some((g, _)) = swim_out {
             note.push_str(&format!(
                 "note: you are in water too deep to walk; swimming {} to dry ground first ({})\n",
@@ -622,7 +633,12 @@ impl Session {
             let under = self.w.terrain().ground_under(at);
             let me = self.w.players[0].pos;
             let above = m(at.y.sub(me.y));
-            if m(at.y.sub(under)) > OVERHEAD && (verb == Verb::Go || above > LANDMARK_LEVEL) {
+            // (The hole always: from some places a ledge of the roof stands under its nearest
+            // point, and a walker was led 400 m to it and up a hill, 2026-12-24.)
+            if (t.label == "lid hole" || m(at.y.sub(under)) > OVERHEAD)
+                && above.abs() > LANDMARK_LEVEL
+                && (verb == Verb::Go || above > LANDMARK_LEVEL)
+            {
                 return self.refuse(
                     "cannot",
                     format!(
@@ -1070,7 +1086,7 @@ impl Session {
             }
             // **Nothing higher to take, and in the water**: not the end of the climb while
             // other seen ground with steps over it is a swim away.
-            if verb == Verb::Climb
+            if (verb == Verb::Climb || (verb == Verb::Go && from_water))
                 && onward.is_none()
                 && !swim
                 && matches!(step, Err(Stop::Top(_) | Stop::Stuck(_)))
@@ -1079,7 +1095,12 @@ impl Session {
             {
                 self.bot_spent.push(me.pos.add(o));
                 note.push_str(&format!(
-                    "note: found no step up from here; swimming {}to other ground you have seen ({})\n",
+                    "note: found no {} from here; swimming {}to other ground you have seen ({})\n",
+                    if verb == Verb::Go {
+                        "way on"
+                    } else {
+                        "step up"
+                    },
                     if self.turn_of_a_swim(g) { "round " } else { "" },
                     self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
                 ));
