@@ -84,6 +84,9 @@ const WAIST_OUT: f32 = 0.5;
 const SWIM_OUT_FRAMES: u32 = 900;
 /// A swim out that has come no nearer for this long (frames) is given up.
 const SWIM_STALL: u32 = 240;
+/// A stone standing no more than this out of deep water is left by swimming, once a climb
+/// has found nothing higher from it.
+const AWASH: f32 = 1.0;
 /// A run that ends this far (metres, flat) from where it began has walked.
 const WALKED: f32 = 3.0;
 /// Ground this near (metres) a spot a climb was given up from is that spot.
@@ -368,7 +371,7 @@ impl Session {
         let o = self.w.map_origin();
         let wet = sim::water::wet(&ground, me.pos)?;
         if off {
-            if me.pos.y.raw() > wet.surface.add(fx(0.1)).raw() || !self.deep_round(me.pos) {
+            if me.pos.y.raw() > wet.surface.add(fx(AWASH)).raw() || !self.deep_round(me.pos) {
                 return None;
             }
         } else if !(sim::water::afloat(&me, &ground)

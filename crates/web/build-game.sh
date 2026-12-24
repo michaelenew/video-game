@@ -15,6 +15,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# The source as it stands, in one line: the commit, and `+dirty` with a digest
+# if any file differs from it. Kept beside the page (target/web-from.txt), and
+# asked for alone with `--from`: `scripts/web-smoke.sh` holds one to the other.
+source_now() {
+  local from
+  from=$(git rev-parse HEAD 2>/dev/null || echo dev)
+  if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    from="$from+dirty-$({ git diff HEAD --binary; git ls-files -z --others --exclude-standard | xargs -0 -r sha1sum; } | sha1sum | cut -c1-10)"
+  fi
+  echo "$from"
+}
+if [ "${1:-}" = --from ]; then
+  source_now
+  exit 0
+fi
+
 OUT=target/web
 WASM=target/wasm32-unknown-unknown/wasm-release/game.wasm
 
@@ -48,6 +64,9 @@ rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
 # a desktop built from the deployed commit can join a page's room.
 ARENA_BUILD="$(git rev-parse --short=7 HEAD 2>/dev/null || echo dev)"
 export ARENA_BUILD
+# Asked before the build, and gone while there is no whole page to speak for.
+FROM=$(source_now)
+rm -f target/web-from.txt
 ./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile wasm-release
 
 rm -rf "$OUT"
@@ -113,6 +132,7 @@ PY
 # GitHub Pages runs Jekyll over anything without this, which is slower and has
 # opinions about files beginning with an underscore.
 touch "$OUT/.nojekyll"
+echo "$FROM" > target/web-from.txt
 
 echo
 echo "$OUT"

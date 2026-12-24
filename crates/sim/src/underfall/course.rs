@@ -1976,13 +1976,31 @@ fn build(laid_out: bool) -> Course {
 
 /// West of this and north of that, map centimetres, the old foot's boulders
 /// go when the one-minute climb is laid: they look like steps beside the first
-/// ones and lead nowhere. The two north of the start stay: the owner's own
-/// grabs are of them (`every_edge`).
+/// ones and lead nowhere.
 const WEST_OF: i32 = -500;
 const NORTH_OF: i32 = 54500;
-/// **All but this one**: without it the shallows where the pillar was are a
-/// pocket a swimmer stands wading in (`water_exits`).
-const KEPT_AT: (i32, i32) = (-813, 54739);
+/// **The decoys about the first step** (`docs/world/climb27/README.md`), by
+/// where they stood: the old west step, as high as the first step itself; the
+/// three boulders north of the start, which made a finished stair to nowhere
+/// (the great one on top drew both blind walkers); and the flat plates of the
+/// shore on the start's side. **Kept**: the plate `water_exits` wades up to
+/// ([`CAP`]), lower than the grass.
+const DECOYS: [(i32, i32); 14] = [
+    (-785, 53721),
+    (-83, 56313),
+    (860, 56372),
+    (1801, 56490),
+    (1273, 54719),
+    (-1567, 53983),
+    (-2163, 54463),
+    (-2260, 55838),
+    (-1610, 56114),
+    (-1076, 56668),
+    (-548, 57216),
+    (196, 57291),
+    (978, 57251),
+    (2332, 55704),
+];
 
 /// Where the one-minute climb lets a fighter off, on the lid.
 fn way_out() -> Stand {
@@ -2005,12 +2023,10 @@ fn laid(mut c: Course, footing: usize) -> Course {
         .map(|i| {
             let s = &c.stands[i];
             matches!(s.sort, Sort::Pillar | Sort::Lookout | Sort::Spire)
+                || DECOYS.contains(&s.at)
                 || i < footing
                     && (s.sort == Sort::Float
-                        || (s.sort == Sort::Boulder
-                            && s.at != KEPT_AT
-                            && s.at.0 < WEST_OF
-                            && s.at.1 > NORTH_OF))
+                        || (s.sort == Sort::Boulder && s.at.0 < WEST_OF && s.at.1 > NORTH_OF))
         })
         .collect();
     // Each kept stand's new place.

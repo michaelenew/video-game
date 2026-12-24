@@ -1194,3 +1194,254 @@ fn nothing_stands_between_an_arrival_and_the_first_step() {
         .collect();
     assert!(tall.is_empty(), "about the old pillar: {tall:?}");
 }
+
+/// **One inviting step** (2026-12-24): from where a player arrives, and on the
+/// way in, of everything within 20 m that stands over knee height and no
+/// higher than a held jump, the first stone is the nearest to straight ahead
+/// (+z) and nothing else is within [`ASIDE_DEG`] of it. Asked of the terrain,
+/// by each solid's middle.
+#[test]
+fn the_first_step_is_the_only_one_ahead() {
+    if !seam::LAID {
+        return;
+    }
+    const ASIDE_DEG: f32 = 25.0;
+    let w = world(None, 1);
+    let ground = w.terrain();
+    let o = w.map_origin();
+    let first = &seam::STONES[0];
+    let (fx, fz) = (first.at.0 as f32 / 100.0, first.at.1 as f32 / 100.0);
+    let mut bad = Vec::new();
+    // From (0, 480) to (3, 540), every five metres of it.
+    for k in 0..=12 {
+        let (x, z) = (3.0 * k as f32 / 12.0, 480.0 + 60.0 * k as f32 / 12.0);
+        let at = local(
+            &w,
+            V3::new(
+                cm_of((x * 100.0) as i32),
+                Fx::from_int(30),
+                cm_of((z * 100.0) as i32),
+            ),
+        );
+        let stands = f(ground.ground_under(V3::new(at.x, Fx::from_int(6), at.z))).max(0.0);
+        let mut seen = false;
+        for s in ground.around(at, Fx::from_int(21)) {
+            let (mx, mz) = s.middle();
+            let (dx, dz) = (f(mx.add(o.x)) - x, f(mz.add(o.z)) - z);
+            let (far, top) = (dx.hypot(dz), f(s.max.y));
+            // Knee high over what she stands on, and within a held jump.
+            if far > 20.0 || top < stands + 0.5 || top > stands + 4.0 {
+                continue;
+            }
+            if (dx + x - fx).abs() < 0.1 && (dz + z - fz).abs() < 0.1 {
+                seen = true;
+                continue;
+            }
+            // Seen from back along the way in, the climb's own later stones
+            // stand behind the first: they are what comes next.
+            let climbs = seam::STONES.iter().any(|t| {
+                (dx + x - t.at.0 as f32 / 100.0).abs() < 0.1
+                    && (dz + z - t.at.1 as f32 / 100.0).abs() < 0.1
+            });
+            if k < 12 && climbs && far > (fx - x).hypot(fz - z) {
+                continue;
+            }
+            let off = dx.atan2(dz).to_degrees();
+            if off.abs() < ASIDE_DEG {
+                bad.push(format!(
+                    "from ({x:.1}, {z:.0}): a top of {top:.1} at ({:.1}, {:.1}), {far:.0} m, {off:.0} deg off",
+                    x + dx,
+                    z + dz
+                ));
+            }
+        }
+        if (fx - x).hypot(fz - z) < 20.0 && !seen {
+            bad.push(format!(
+                "from ({x:.1}, {z:.0}): the first stone is not there"
+            ));
+        }
+    }
+    assert!(bad.is_empty(), "{}:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// **The first step is the easiest hop on the map**: from where a player
+/// arrives, facing the fall, every body holds forward and jumps once, and is
+/// on it for at least a quarter of a second's worth of moments to jump.
+#[test]
+fn holding_forward_and_jumping_once_reaches_the_first_step() {
+    if !seam::LAID {
+        return;
+    }
+    for (name, class) in bodies() {
+        let mut ground = world(class, 1);
+        let at = local(&ground, V3::new(cm_of(300), Fx::from_int(4), cm_of(54000)));
+        put(&mut ground, 0, at);
+        ground.players[0].grounded = false;
+        idle(&mut ground, 90);
+        let stood = ground.players[0].pos.y;
+        let top = cm_of(seam::STONES[0].top);
+        let mut on = Vec::new();
+        for press in 0..90 {
+            let mut w = ground.clone();
+            for k in 0..240 {
+                let mut bits = Input::W;
+                if (press..press + 40).contains(&k) {
+                    bits |= Input::SPACE;
+                }
+                w.advance([Input::aimed(bits, 16384), Input::new(0)]);
+                let p = w.players[0];
+                if p.grounded && f(p.pos.y.sub(top)).abs() < 0.1 {
+                    on.push(press);
+                    break;
+                }
+            }
+        }
+        println!(
+            "{name}: from {:.2} to {:.2}, a rise of {:.2} m; {} of 90 moments to jump land on it: {:?}..{:?}",
+            f(stood),
+            f(top),
+            f(top.sub(stood)),
+            on.len(),
+            on.first(),
+            on.last()
+        );
+        assert!(on.len() >= 10, "{name}: {on:?}");
+    }
+}
+
+/// **The decoys are gone from the ground itself**.
+#[test]
+fn the_decoys_are_not_on_the_ground() {
+    if !seam::LAID {
+        return;
+    }
+    let w = world(None, 1);
+    let ground = w.terrain();
+    let highest = |x: i32, z: i32| {
+        let at = local(&w, V3::new(cm_of(x), Fx::from_int(1), cm_of(z)));
+        ground
+            .around(at, Fx::ratio(1, 2))
+            .filter(|s| s.covers_at(at.x, at.z, s.max.y, Fx::ZERO) && s.max.y < Fx::from_int(8))
+            .map(|s| f(s.max.y))
+            .fold(f32::MIN, f32::max)
+    };
+    for (x, z) in [
+        (-785, 53721),
+        (-83, 56313),
+        (860, 56372),
+        (1801, 56490),
+        (1273, 54719),
+        (-1567, 53983),
+        (-2163, 54463),
+        (-2260, 55838),
+        (-1610, 56114),
+        (-1076, 56668),
+        (-548, 57216),
+        (196, 57291),
+        (978, 57251),
+        (2332, 55704),
+    ] {
+        assert!(highest(x, z) < 0.0, "({x}, {z}) stands {}", highest(x, z));
+    }
+    let west = highest(-813, 54739);
+    assert!(west < 0.0, "the west boulder stands {west}");
+}
+
+/// **From the grass and the first stones there is nothing to go to but the
+/// next step**: from the top of A1, A2, rest 0 and the first slab, whatever a
+/// Novice can jump to (4 m up at the most, 6.3 m across) is the climb's own or
+/// is more than a metre lower than what they stand on; and nothing within 40 m
+/// of rest 0 but the climb's own has its top over 1.5 m.
+#[test]
+fn nothing_to_go_to_but_the_next_step() {
+    if !seam::LAID {
+        return;
+    }
+    let w = world(None, 1);
+    let ground = w.terrain();
+    let o = w.map_origin();
+    let slabs = seam::slabs();
+    // The climb's own: its stones, its rests' crystals and its slabs.
+    let climbs = |s: &Solid| {
+        let (mx, mz) = s.middle();
+        let (x, z) = (f(mx.add(o.x)), f(mz.add(o.z)));
+        let at = |a: (i32, i32), by: f32| {
+            (x - a.0 as f32 / 100.0).abs() < by && (z - a.1 as f32 / 100.0).abs() < by
+        };
+        let course = sim::underfall::course::course();
+        course
+            .line
+            .iter()
+            .flat_map(|&i| course.stands[i].solids())
+            .any(|t| {
+                let (tx, tz) = t.middle();
+                (x - f(tx)).abs() < 0.1 && (z - f(tz)).abs() < 0.1
+            })
+            || seam::STONES.iter().any(|t| at(t.at, 0.1))
+            || (0..RESTS.len()).any(|k| {
+                let c = seam::crystal_at(k);
+                (x - f(c.x)).abs() < 2.5 && (z - f(c.z)).abs() < 2.5
+            })
+            || slabs
+                .iter()
+                .enumerate()
+                .any(|(k, _)| at(seam::SLABS[k].at, 0.1))
+    };
+    let flat_gap = |a: &Solid, b: &Solid| {
+        let x = f(a.min.x.sub(b.max.x))
+            .max(f(b.min.x.sub(a.max.x)))
+            .max(0.0);
+        let z = f(a.min.z.sub(b.max.z))
+            .max(f(b.min.z.sub(a.max.z)))
+            .max(0.0);
+        x.hypot(z)
+    };
+    let name = |s: &Solid| {
+        let (mx, mz) = s.middle();
+        format!(
+            "({:.1}, {:.1}) top {:.2}",
+            f(mx.add(o.x)),
+            f(mz.add(o.z)),
+            f(s.max.y)
+        )
+    };
+    let stone = |k: usize| {
+        let t = &seam::STONES[k];
+        let at = local(&w, V3::new(cm_of(t.at.0), cm_of(t.top), cm_of(t.at.1)));
+        ground
+            .around(at, Fx::ONE)
+            .find(|s| (f(s.max.y) - t.top as f32 / 100.0).abs() < 0.05 && climbs(s))
+            .expect("a stone of the climb")
+    };
+    let mut bad = Vec::new();
+    let rest0 = stone(3);
+    for (from_name, from) in [
+        ("A1", stone(0)),
+        ("A2", stone(1)),
+        ("rest 0", rest0),
+        ("slab 0", slab_box(&w, 0)),
+    ] {
+        let at = mid(&from);
+        for s in ground.around(at, Fx::from_int(20)) {
+            let top = f(s.max.y);
+            if climbs(&s) || flat_gap(&from, &s) > 6.3 {
+                continue;
+            }
+            if top <= f(from.max.y) + 4.0 && top >= f(from.max.y) - 1.0 {
+                bad.push(format!("from {from_name}: {}", name(&s)));
+            }
+        }
+    }
+    let about = mid(&rest0);
+    for s in ground.around(about, Fx::from_int(40)) {
+        let (mx, mz) = s.middle();
+        let far = f(mx.sub(about.x)).hypot(f(mz.sub(about.z)));
+        // What hangs high over the lake is not stood on from below.
+        // The fall's own cliff, 190 m of it, is a wall and no stone.
+        let stone = f(s.min.y) < 12.0 && f(s.max.y) < 40.0;
+        if far <= 40.0 && stone && f(s.max.y) > 1.5 && !climbs(&s) {
+            bad.push(format!("within 40 m of rest 0: {}", name(&s)));
+        }
+    }
+    assert!(bad.is_empty(), "{}:\n{}", bad.len(), bad.join("\n"));
+}

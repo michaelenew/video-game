@@ -1823,9 +1823,26 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
         !out
     });
     let _ = before;
+    // And the two trees that stood between a walker on the way in and the
+    // one-minute climb's first steps (`super::seam`) stand aside: moved, not
+    // taken, so that the table keeps its length and its order.
+    if super::seam::LAID {
+        for p in &mut plants {
+            for (at, to) in FIRST_SIGHT {
+                if p.kind == Kind::Tree && (p.x, p.z) == at {
+                    p.x = to;
+                    p.y = surface(&gr.land, p.x, p.z);
+                }
+            }
+        }
+    }
     thickets(&gr.land, &mut plants);
     (plants, thinned)
 }
+
+/// The trees of the table on the line of sight from (0, 480) to the climb's
+/// first step, by where they would stand, and the `x` each stands at instead.
+const FIRST_SIGHT: [((i32, i32), i32); 2] = [((17, 51071), 1620), ((-520, 50793), -1920)];
 
 /// **Is this a tree that stands before the great trunk's foot as the wake
 /// ledge sees it**, with the low hill (`layout::CRAG_LAID` off)? The eye is at
