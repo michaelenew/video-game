@@ -74,7 +74,7 @@ pub fn draws(id: SpeciesId) -> bool {
 }
 
 /// One kind's grown body, at each level of detail.
-struct Kind {
+pub struct Kind {
     mesh: [Handle<Mesh>; LODS],
     binds: Handle<SkinnedMeshInverseBindposes>,
 }

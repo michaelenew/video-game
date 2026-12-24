@@ -347,9 +347,7 @@ fn section(kind: Kind, t: f32, theta: f32, c: &Contour) -> f32 {
         // a wing laid flat is forward).
         Kind::Wing => 1.0 + 0.6 * up.max(0.0).powi(4),
         // A brow over the eyes, a flatter jaw.
-        Kind::Wedge => {
-            1.0 + 0.06 * up.max(0.0).powi(3) * bell(t, 0.3, 0.25) - 0.05 * down.powi(2)
-        }
+        Kind::Wedge => 1.0 + 0.06 * up.max(0.0).powi(3) * bell(t, 0.3, 0.25) - 0.05 * down.powi(2),
         // Flattened front to back where it flares, a shield's edge.
         Kind::Stalk => 1.0 + 0.25 * side * bell(t, 0.86, 0.16),
     }

@@ -79,8 +79,8 @@ fn step(world: &mut World) {
     if world.resource::<Loading>().done() {
         return;
     }
-    let covered =
-        world.resource::<crate::Sim>().cur.valley.on && !world.resource::<crate::opening::Hold>().lifted();
+    let covered = world.resource::<crate::Sim>().cur.valley.on
+        && !world.resource::<crate::opening::Hold>().lifted();
     if !covered {
         world.resource_mut::<Loading>().at_once = true;
         while !world.resource::<Loading>().done() {

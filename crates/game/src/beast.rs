@@ -1433,9 +1433,11 @@ pub fn install_models(
     if arriving.0.is_empty() {
         return;
     }
+    // One a frame: making one ready is a good part of a second on a page.
     let mut still = Vec::new();
+    let mut placed = false;
     for (id, hide, material) in std::mem::take(&mut arriving.0) {
-        let (Some(h), Some(m)) = (meshes.get(&hide), standard.get(&material)) else {
+        let (false, Some(h), Some(m)) = (placed, meshes.get(&hide), standard.get(&material)) else {
             still.push((id, hide, material));
             continue;
         };
@@ -1449,6 +1451,7 @@ pub fn install_models(
             );
             continue;
         };
+        placed = true;
         // Its textures go the way the cast's do: into the GPU's own
         // compressed formats once they have arrived.
         if let Some(sq) = squeeze.as_mut() {
