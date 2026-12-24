@@ -18,6 +18,9 @@ use sim::World;
 use sim::effects::{MAX_EFFECTS, Struck};
 use sim::state::{Action, MAX_PLAYERS};
 
+mod place;
+pub use place::{Place, place};
+
 /// What `--hits` asked for: the one place the word is read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Show {

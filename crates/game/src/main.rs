@@ -59,6 +59,7 @@ mod grown;
 mod growth;
 mod heel;
 mod hill;
+mod hitfx;
 mod hits;
 mod horns;
 mod hub;
@@ -421,6 +422,7 @@ fn assemble(app: &mut App) {
         .init_resource::<sighted::Sighted>()
         .init_resource::<bars::Bars>()
         .init_resource::<hits::Trial>()
+        .add_plugins(hitfx::HitFxPlugin)
         .init_resource::<Scripted>()
         .init_resource::<Sparring>()
         .add_plugins(MaterialPlugin::<beast::MarkMaterial>::default())
