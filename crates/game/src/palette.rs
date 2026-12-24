@@ -200,7 +200,6 @@ pub fn toggle(
 }
 
 /// Ask egui what it is currently claiming.
-#[allow(clippy::too_many_arguments)] // a Bevy system: one argument per window that can own them
 pub fn sample_focus(
     mut contexts: EguiContexts,
     palette: Res<Palette>,

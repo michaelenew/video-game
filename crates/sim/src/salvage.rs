@@ -241,6 +241,17 @@ impl Carry {
         }
     }
 
+    /// **What the left click is, in words**: the weapon's name and two words
+    /// for what it does, for the tile. The other clicks are empty for a
+    /// Novice ([`Carry::press`]).
+    pub const fn click_words(&self) -> (&'static str, &'static str) {
+        match self.weapon() {
+            Some(Weapon::Spear) => ("Spear", "long thrust"),
+            Some(Weapon::Maul) => ("Maul", "heavy slam"),
+            None => ("Bare hands", "short swing"),
+        }
+    }
+
     /// Pots of salve held.
     pub const fn salves(&self) -> i32 {
         (self.packed >> SALVES_AT & 0b111) as i32

@@ -318,7 +318,28 @@ fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
     out
 }
 
-/// The kit line, the wagon's cue and the last thing that happened.
+/// What the Novice carries, in a sentence.
+fn kit_line(kit: sim::salvage::Carry, both: bool) -> String {
+    let (w, a) = kit.left();
+    let weapon = match (kit.weapon(), w) {
+        (Some(Weapon::Spear), Some(l)) => format!("guard's spear, {l} blows left"),
+        (Some(Weapon::Maul), Some(l)) => format!("wheelwright's maul, {l} blows left"),
+        _ => "bare hands".into(),
+    };
+    let armour = match (kit.armour(), a) {
+        (Some(Armour::Jerkin), Some(l)) => format!("boiled jerkin, turns {l} more"),
+        (Some(Armour::Mail), Some(l)) => format!("mail coat, turns {l} more"),
+        _ => "no armour".into(),
+    };
+    format!(
+        "Kit: {weapon} | {armour} | salves {}/{}{}",
+        kit.salves(),
+        sim::tuning::salvage_salve_carry(),
+        if both { "" } else { "   [X take  Z salve]" }
+    )
+}
+
+/// The wagon's cue and the last thing that happened; in dev mode, the kit.
 pub fn update_text(
     sim: Res<crate::Sim>,
     mut text: Query<&mut Text, (With<KitText>, Without<OfferText>)>,
@@ -367,26 +388,15 @@ pub fn update_text(
         }
         return;
     }
-    let (w, a) = kit.left();
-    let weapon = match (kit.weapon(), w) {
-        (Some(Weapon::Spear), Some(l)) => format!("guard's spear, {l} blows left"),
-        (Some(Weapon::Maul), Some(l)) => format!("wheelwright's maul, {l} blows left"),
-        _ => "bare hands".into(),
-    };
-    let armour = match (kit.armour(), a) {
-        (Some(Armour::Jerkin), Some(l)) => format!("boiled jerkin, turns {l} more"),
-        (Some(Armour::Mail), Some(l)) => format!("mail coat, turns {l} more"),
-        _ => "no armour".into(),
-    };
+    // **The kit's sentence is dev mode's**: the weapon is its tile's, and
+    // what can be taken or used is the line over the tiles (`tiles`).
     let both = sim.morph.is_some();
-    let mut lines = vec![format!(
-        "Kit: {weapon} | {armour} | salves {}/{}{}",
-        kit.salves(),
-        sim::tuning::salvage_salve_carry(),
-        if both { "" } else { "   [X take  Z salve]" }
-    )];
-    // With the morph's cage and parts too, its lines follow the kit's, and
-    // one hint line says the three keys.
+    let mut lines = Vec::new();
+    if crate::dev_mode() {
+        lines.push(kit_line(kit, both));
+    }
+    // With the morph's cage and parts too, its lines follow, and one hint
+    // line says the three keys.
     lines.extend(crate::tended::lines(&sim, ""));
     let me = sim.cur.players[0].pos;
     let gap = fx3(c.wagon) - fx3(me);
