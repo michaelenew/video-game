@@ -221,3 +221,71 @@ fn no_member_of_a_swarm_jumps() {
     );
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// **A rush is told before it strikes** (M1): every swarm that has one, on the
+/// real map, is drawn in from its full spread over the windup, never again
+/// wider than the frame before while it gathers, at its narrowest by the frame
+/// it strikes from -- and what a blow is tested against is as narrow.
+#[test]
+fn a_swarm_that_rushes_is_drawn_in_before_it_strikes() {
+    use sim::breed::build::MoveKind;
+    for kind in [5usize, 8, 19] {
+        let (kit, _) = world::moves_of(kind);
+        let mut w = World::bred_hunt([Class::Champion], kind, 40);
+        let map = w.map_origin();
+        let home = world::home_in(kind, map, &w.terrain());
+        let full = m(world::genome_of(kind).mind.swarm.spread);
+        let (mut told, mut last) = (0, full);
+        let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+        for n in 0..3600 {
+            let a = n as f64 / 90.0;
+            let (x, z) = (home.x.add(f(9.0 * a.cos())), home.z.add(f(9.0 * a.sin())));
+            w.players[0].pos = V3::new(
+                x,
+                w.terrain()
+                    .floor_below(V3::new(x, home.y.add(Fx::from_int(3)), z)),
+                z,
+            );
+            w.players[0].health = sim::state::max_health();
+            if n % 60 == 59
+                && let Some(slot) = w.bred.slot_of(kind)
+            {
+                w.bred.live[slot].brain.strike();
+            }
+            w.advance([Input::new(0)]);
+            let Some(slot) = w.bred.slot_of(kind) else {
+                continue;
+            };
+            let l = w.bred.live[slot];
+            let Some(spec) =
+                kit[l.index as usize].filter(|s| l.act == 3 && s.kind == MoveKind::Rush)
+            else {
+                last = full;
+                continue;
+            };
+            let Some(r) = world::swarm_of(&l) else {
+                continue;
+            };
+            let (frame, now) = (l.act_a as i32, m(r.spread));
+            if frame <= spec.startup {
+                assert!(now <= last + 0.001, "kind {kind}: wider at frame {frame}");
+            }
+            if frame == spec.startup {
+                assert!(
+                    now <= 0.6 * full,
+                    "kind {kind}: strikes from {now:.1} of {full:.1}"
+                );
+                let k = world::balls(&l, w.frame as i32, map, &mut balls);
+                let out = balls[..k]
+                    .iter()
+                    .map(|(at, _)| m(sim::math::wide_flat_dist(*at, r.at)))
+                    .fold(0.0, f64::max);
+                assert!(out <= 0.75 * now + 0.01, "kind {kind}: struck {out:.1} out");
+                told += 1;
+            }
+            last = now;
+        }
+        println!("kind {kind}: {told} rushes told, from {full:.1} m");
+        assert!(told > 0, "kind {kind}: never rushed");
+    }
+}

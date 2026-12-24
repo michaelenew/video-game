@@ -207,7 +207,7 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
     // east bank, 2026-12-23, and at x 0 exactly four were left in reach. West
     // of the wreck since 2026-12-24: two lairs left the east for it,
     // `homes::SETTLED`.)
-    let (ax, az) = (Fx::from_int(-60), Fx::from_int(105));
+    let (ax, az) = (Fx::from_int(-72), Fx::from_int(130));
     stand(&mut w, ax, az);
     let here = w.players[0].pos;
     let in_reach = homes
@@ -1437,12 +1437,13 @@ fn the_dead_lie_where_they_fell_and_their_clock_runs() {
 #[test]
 fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
     const MITES: usize = 0;
-    const OTHER: usize = 1;
+    const OTHER: usize = 15;
     assert!(world::genome_of(MITES).mind.flocks_to_the_dead());
     let flat = |a: V3, b: V3| sim::math::wide_flat_dist(a, b);
     for (metres, seconds) in [(12, 20), (28, 40)] {
         let mut w = World::bred_hunt([Class::Champion; 2], MITES, 30);
         w.bred.slain &= !(1u64 << OTHER);
+        w.bred.slain |= 1u64 << homes::TEACHER;
         w.players[1].health = 0;
         let step = |w: &mut World, frames: u32| {
             for _ in 0..frames {
@@ -1454,9 +1455,14 @@ fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
         let other = w.bred.slot_of(OTHER).expect("its neighbour is awake");
         let home = w.bred.live[mites].pos();
         let whole = world::swarm_of(&w.bred.live[mites]).unwrap().spread;
-        // The neighbour, dead `metres` from the mites toward the plain.
+        // The neighbour, dead `metres` from the mites on the dry side, by the
+        // foot of the terraces.
         let origin = w.map_origin();
-        let middle = V3::new(origin.x.neg(), home.y, Fx::from_int(96).sub(origin.z));
+        let middle = V3::new(
+            Fx::from_int(60).sub(origin.x),
+            home.y,
+            Fx::from_int(84).sub(origin.z),
+        );
         let way = V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
         let mut at = home.add(way.scale(Fx::from_int(metres)));
         at.y = w
@@ -1490,5 +1496,85 @@ fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
             "{metres} m: not home"
         );
         assert_eq!(world::swarm_of(&l).unwrap().spread, whole);
+    }
+}
+
+/// **The curious scavengers that go about alone eat too** (rows 21, 25 and
+/// 28): each walks to a carcass 20 m off and waits on it, leaves it to deal
+/// with a fighter who strikes it there, and goes home when it is gone.
+#[test]
+fn a_curious_scavenger_eats_goes_home_and_still_fights() {
+    let flat = |a: V3, b: V3| sim::math::wide_flat_dist(a, b);
+    for kind in [21, 25, 28] {
+        assert!(world::genome_of(kind).mind.leaves_off_to_eat(), "{kind}");
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 30);
+        w.players[1].health = 0;
+        let step = |w: &mut World, frames: u32| {
+            for _ in 0..frames {
+                w.advance([Input::default(); 2]);
+            }
+        };
+        step(&mut w, 60);
+        let me = w.bred.slot_of(kind).expect("awake");
+        let home = w.bred.live[me].pos();
+        // A dead spindly scavenger, 20 m off to the west, where the ground
+        // lies open for all three.
+        let way = V3::new(Fx::ONE.neg(), Fx::ZERO, Fx::ZERO);
+        let mut at = home.add(way.scale(Fx::from_int(20)));
+        at.y = w
+            .terrain()
+            .floor_below(V3::new(at.x, Fx::from_int(1000), at.z));
+        // The fighter well behind it, so that nobody is by either.
+        let far = home.sub(way.scale(Fx::from_int(30)));
+        w.players[0].pos = far;
+        let other = (0..LIVE).find(|&s| s != me).unwrap();
+        w.bred.live[other] = Live {
+            kind: 1,
+            x: at.x.raw(),
+            y: at.y.raw(),
+            z: at.z.raw(),
+            ..Live::EMPTY
+        };
+        w.bred.slain |= 1 << 1;
+        step(&mut w, 40 * 60);
+        let me = w.bred.slot_of(kind).expect("still awake");
+        let off = flat(w.bred.live[me].pos(), at);
+        assert!(off < Fx::from_int(4), "{kind}: {} raw off", off.raw());
+        // Nobody by it and the carcass gone: home.
+        let carcass = w.bred.live[other];
+        w.players[0].pos = far;
+        w.bred.live[other] = Live::EMPTY;
+        step(&mut w, 90 * 60);
+        let me = w.bred.slot_of(kind).expect("still awake");
+        let off = flat(w.bred.live[me].pos(), home);
+        assert!(
+            off <= Fx::from_int(3),
+            "{kind}: {} raw from home",
+            off.raw()
+        );
+        // Back on it, and struck as it eats: it leaves off for the one who
+        // did it.
+        w.bred.live[other] = carcass;
+        step(&mut w, 40 * 60);
+        let me = w.bred.slot_of(kind).expect("still awake");
+        let mut beside = w.bred.live[me].pos();
+        beside.x = beside.x.add(Fx::from_int(5));
+        let health = w.players[0].health;
+        w.players[0].pos = beside;
+        w.bred.hurt(me, 10);
+        let at_meal = w.bred.live[me].pos();
+        let (mut moved, mut gone) = (false, Fx::ZERO);
+        for _ in 0..600 {
+            w.players[0].health = health;
+            step(&mut w, 1);
+            let l = w.bred.live[w.bred.slot_of(kind).expect("awake")];
+            moved |= l.act == 3;
+            gone = gone.max(flat(l.pos(), at_meal));
+        }
+        // A fighter strikes back; one that runs, runs.
+        assert!(
+            moved || gone > Fx::from_int(5),
+            "{kind}: ate on through a blow"
+        );
     }
 }

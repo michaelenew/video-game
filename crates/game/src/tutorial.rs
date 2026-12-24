@@ -344,24 +344,28 @@ mod tests {
     use sim::input::Input;
     use sim::state::MAX_PLAYERS;
 
-    /// Played against the animal that teaches the dodge (the Underfall's row
-    /// 30): who stands still in its flash is told, and who has dodged before it
-    /// is not.
+    /// Played against the animal that teaches the dodge, wherever it lairs:
+    /// who stands still in its flash is told, and who has dodged before it is
+    /// not.
     #[test]
     fn the_teachers_flash_tells_of_the_dodge() {
         for dodges in [false, true] {
-            let mut w = World::bred_hunt([Class::Champion; 2], 30, 6);
+            let mut w = World::bred_hunt([Class::Champion; 2], sim::breed::homes::TEACHER, 3);
             w.players[1].health = 0;
+            let spot = w.players[0].pos;
             let mut coach = Coach::default();
             let (mut told, mut landed) = (0, 0);
             for f in 0..3_000 {
-                let before = w.clone();
-                // Out to one side and back into its reach.
+                // Out to one side, and then put back into its reach.
                 let bits = match f {
-                    10..14 if dodges => Input::SHIFT | Input::A,
-                    80..84 if dodges => Input::SHIFT | Input::D,
+                    4..8 if dodges => Input::SHIFT | Input::A,
                     _ => 0,
                 };
+                if f == 40 {
+                    w.players[0].pos = spot;
+                }
+                w.players[0].health = w.players[0].health.max(500);
+                let before = w.clone();
                 let mut all = [Input::default(); MAX_PLAYERS];
                 all[0] = Input::aimed(bits, 0);
                 w.advance(all);

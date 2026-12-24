@@ -1669,6 +1669,9 @@ scalars! {
     BreedUpFor,       "Breeding", "and stays up (a reaction and a swing at the least: 15 and 24)", Frames, 39, 1200;
     BreedSwarmShy,        "Breeding", "A swarm's members stay this far off the face of what is solid (m)", Fixed, 0, fx(2,1);
     BreedSwarmFan,        "Breeding", "Past the end of it they fan back round at this many metres back a metre along (less, the wider)", Fixed, fx(1,4), fx(4,1);
+    BreedSwarmGather,     "Breeding", "Before a swarm rushes it draws in to this share of its spread", Fixed, fx(1,4), fx(1,1);
+    BreedSwarmLean,       "Breeding", "and bunches toward where it will go by this share of what spread is left", Fixed, 0, fx(1,1);
+    BreedSwarmRise,       "Breeding", "and rises by (m)", Fixed, 0, fx(3,1);
     // **A shot through water** (`crate::water`, the owner: "water realism
     // less important than fun water fights. A bit of slowness but don't make
     // it painful", and "fire on water burns less, not 0"): appended.
@@ -1824,6 +1827,7 @@ scalars! {
     BredLegSlack,     "Bred creatures", "And never less than their whole stand by more than this (m)", Fixed, 0, fx(2,1);
     TeachWarning,     "Bred creatures", "The one that teaches the dodge: its flash gathers for this many frames", Frames, 15, 180;
     TeachDamage,      "Bred creatures", "The one that teaches the dodge: its flash deals this much", Int, 0, 1000;
+    TeachFrom,        "Bred creatures", "The one that teaches the dodge: it opens with its flash at anybody this near (m)", Fixed, 0, fx(30,1);
     // **The climb out of the water, and the stroke** (2026-12-24, the owner:
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;

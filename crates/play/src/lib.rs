@@ -490,8 +490,6 @@ const RANGE_MAW: (f32, f32) = (0.0, 370.0);
 /// swimmers it puts some twenty metres off: kind, `x`, `z`.
 const DEEP_AT: (f32, f32) = (0.0, 420.0);
 const DEEP_THREE: [(usize, f32, f32); 3] = [(4, -9.0, 440.0), (5, 1.0, 443.0), (20, 11.0, 440.0)];
-/// Where the three are woken: between their homes in the shallows.
-const DEEP_WAKE: (f32, f32) = (-12.0, 150.0);
 /// The hung stone `start underfall_stones` stands them on (`x`, `z`), read from
 /// the course so that it follows the stone: of the floating stands over the
 /// plunge pool's deep water, the highest under the lookout.
@@ -1253,23 +1251,28 @@ impl Session {
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         let o = self.w.map_origin();
         let me = self.w.players[0];
-        self.w.players[0].pos = {
-            let (x, z) = (f(DEEP_WAKE.0).sub(o.x), f(DEEP_WAKE.1).sub(o.z));
-            V3::new(x, self.w.terrain().ground_under(V3::new(x, me.pos.y, z)), z)
-        };
-        for _ in 0..3 {
-            self.w.advance([Input::default(); 2]);
-        }
-        let ground = self.w.terrain();
-        for (kind, x, z) in DEEP_THREE {
+        // Each is woken at its own lair, wherever that is, and put in the deep
+        // as it woke.
+        let mut three = [sim::breed::world::Live::EMPTY; 3];
+        for ((kind, x, z), l) in DEEP_THREE.into_iter().zip(&mut three) {
+            let (hx, hz) = sim::breed::homes::home(kind);
+            let (hx, hz) = (Fx::from_int(hx).sub(o.x), Fx::from_int(hz).sub(o.z));
+            let y = self.w.terrain().ground_under(V3::new(hx, me.pos.y, hz));
+            self.w.players[0].pos = V3::new(hx, y, hz);
+            for _ in 0..3 {
+                self.w.advance([Input::default(); 2]);
+            }
             let Some(slot) = self.w.bred.slot_of(kind) else {
                 return false;
             };
+            *l = self.w.bred.live[slot];
             let (x, z) = (f(x).sub(o.x), f(z).sub(o.z));
-            let y = sim::water::column(&ground, x, z).map_or(Fx::ZERO, |(top, _)| top);
-            let l = &mut self.w.bred.live[slot];
+            let y = sim::water::column(&self.w.terrain(), x, z).map_or(Fx::ZERO, |(top, _)| top);
             (l.x, l.y, l.z) = (x.raw(), y.sub(Fx::ONE).raw(), z.raw());
         }
+        let live = &mut self.w.bred.live;
+        *live = [sim::breed::world::Live::EMPTY; sim::breed::world::LIVE];
+        live[..3].copy_from_slice(&three);
         self.w.players[0] = me;
         self.float_at(DEEP_AT, 1);
         true

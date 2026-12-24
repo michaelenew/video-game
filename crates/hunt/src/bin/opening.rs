@@ -7,6 +7,7 @@
 //!     cargo run --release -p hunt --bin opening -- stand [--secs 60] [--at -37,88] [--no-maw]
 //!     cargo run --release -p hunt --bin opening -- walk  [--secs 240] [--wait 0] [--via-wreck] [--no-maw]
 //!
+//!     cargo run --release -p hunt --bin opening -- ground [--off 28]
 //!     cargo run --release -p hunt --bin opening -- way [--secs 20] [--west | --other] [--clear 0,10,20,30,45]
 //!
 //! `way` goes along the main way (`--west`: the west way; `--other`: the other way, down the east bank) from the foot of the
@@ -333,6 +334,9 @@ struct Run {
 impl Run {
     fn new(no_maw: bool) -> Run {
         // What-ifs on the pool's own knobs, set before the world is made.
+        if let Some(m) = arg("--teach-from").and_then(|v| v.parse::<i32>().ok()) {
+            sim::oven::set_scalar(sim::oven::Scalar::TeachFrom, m * 65536);
+        }
         if let Some(m) = arg("--near").and_then(|v| v.parse::<i32>().ok()) {
             sim::oven::set_scalar(sim::oven::Scalar::BredNear, m * 65536);
         }
@@ -769,6 +773,22 @@ fn way() {
     }
 }
 
+/// The ground beside the main way a lair could lie on: `x,z:metres off it`,
+/// `~` where it is wet, `t` where something stands close by.
+fn ground() {
+    let far = arg("--off").and_then(|s| s.parse().ok()).unwrap_or(28);
+    let mut row = i32::MIN;
+    for (s, off) in sim::breed::ecology_place::Ground::wayside(far) {
+        if s.z != row {
+            row = s.z;
+            print!("\nz {row:>3} ");
+        }
+        let (wet, tight) = (["", "~"][s.wet as usize], ["", "t"][s.tight as usize]);
+        print!(" {}:{off}{wet}{tight}", s.x);
+    }
+    println!();
+}
+
 fn main() {
     let mode = std::env::args().nth(1).unwrap_or_default();
     match mode.as_str() {
@@ -777,6 +797,9 @@ fn main() {
         "stand" => stand(),
         "walk" => walk(),
         "way" => way(),
-        _ => eprintln!("opening map | density | stand | walk | way (see the file's header)"),
+        "ground" => ground(),
+        _ => {
+            eprintln!("opening map | density | stand | walk | way | ground (see the file's header)")
+        }
     }
 }

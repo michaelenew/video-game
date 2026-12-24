@@ -124,6 +124,9 @@ pub struct DodgeLesson {
 
 impl DodgeLesson {
     pub const WORDS: &'static str = "[Shift] dodge";
+    /// Its size at 1280 x 760, and the smallest it is let go: well over the
+    /// tiles' own words, for somebody watching an animal and not the tiles.
+    pub const SIZE: [f32; 2] = [32.0, 20.0];
     /// Simulated frames it is up for.
     const UP: u32 = 240;
     const TIMES: u8 = 2;
