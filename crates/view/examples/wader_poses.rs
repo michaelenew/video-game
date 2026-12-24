@@ -41,6 +41,7 @@ fn base(young: bool) -> Cue {
         head: 1.0,
         flinch: 0.0,
         down: 0.0,
+        sunk: 0.0,
         sentinel: false,
         slot: 0,
         defence: Defence::NONE,
