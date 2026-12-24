@@ -280,7 +280,12 @@ pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
 }
 
 /// The kinds that are drawn as themselves yet; the rest as a cut.
-const DRAWN: [Kind; 3] = [Kind::Cut, Kind::Blunt, Kind::Pierce];
+const DRAWN: [Kind; 4] = [
+    Kind::Cut,
+    Kind::Blunt,
+    Kind::Pierce,
+    Kind::Finisher,
+];
 
 /// Which of [`ROWS`] a blow is drawn by; of what nobody threw, the cut's.
 pub fn row_of(by: Option<(Class, u8, bool)>) -> usize {
