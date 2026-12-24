@@ -629,3 +629,17 @@ Not urgent: a swimmer in the pocket near (-11, 552) west of the foot is stuck fo
 **22:31Z.** Look has drawn the hunter (claude/world-picture 24552260, on my older a201a280); it goes with cff5654a. Looked at: it reads. Next
 window: try `HUNTER` at (-2450, 4500, 2450) from the wake camera, then the three blind walks. Engine's ledge rule tried early on 7a112285:
 `ledges21/after_engine.md`.
+
+## RESUMED (12-24, 00:11Z). Hold at 04:20Z.
+
+**OFFERED a641af92 (03:05Z): gate PASS in 710 s, 3428 passed.** The first gate (0b829e98) failed on four tests, all from turning the rubble heap by
+the wagon; the heap is square again, the turned one a patch (`open20/turned_heap.patch.txt`).
+In it: the roof's geology and its 321 crystals; the one reachable trunk's head solid from y 65; the two falls' shapes as data; a test that a
+Novice gets back up to the hunter; `course_ledges` passing under Engine's rule; pages.
+
+- **Three blind walks with the hunter's orders** (`playtests/2026-12-24_hunter`): 3 of 3 know the way out; all want to go back to the hunter.
+- **The climb's proof** (`climb24`, code as a patch, not to land): the light catch works on every body; the slab must give a leaver no speed
+  (Engine's, in drifts). Engine's rulings: fields on Player; test `lift` for last frame's place; ggrs_synctest with boarding and leaving.
+- **The trunks** (`trunks23`): only (-250, 640) is a player's. The coordinator said yes to the way up without pods: running on `wt/root24`.
+- **The great fall's box** can go when Look's drawing no longer reads it.
+- **Asked of the owner**: light catch, right in feel? A rock column or stone to stone? The hunter's come-back lines? The trunk's pods?
