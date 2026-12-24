@@ -20,7 +20,7 @@ enum Leg {
     Out,
 }
 
-const WAY: [Leg; 23] = {
+const WAY: [Leg; 24] = {
     use Leg::{First, Out, Ride, Stone};
     [
         First,
@@ -32,25 +32,26 @@ const WAY: [Leg; 23] = {
         Stone(6),
         Stone(7),
         Stone(8),
-        Ride(1),
         Stone(9),
-        Stone(11),
+        Ride(1),
+        Stone(10),
         Stone(12),
         Stone(13),
         Stone(14),
-        Ride(2),
         Stone(15),
+        Ride(2),
         Stone(16),
         Stone(17),
         Stone(18),
         Stone(19),
+        Stone(20),
         Ride(3),
         Out,
     ]
 };
 
 /// The first step's middle and top, map centimetres.
-const FIRST: (i32, i32, i32) = (150, 245, 54700);
+const FIRST: (i32, i32, i32) = (80, 245, 54660);
 /// Within this of the first step, metres, and dry, the climb is taken up
 /// from the ground; from further off the planner walks, as for any place.
 const NEAR: i32 = 14;
