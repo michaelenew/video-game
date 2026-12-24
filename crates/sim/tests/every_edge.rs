@@ -7,6 +7,7 @@
 //! these 1964 rims were caught and 974 climbed.
 
 use sim::arena::Edge;
+use sim::state::Grip;
 use sim::underfall::course::{Sort, course};
 use sim::{Class, Fx, Input, V3, World, tuning as t, valley};
 
@@ -157,6 +158,11 @@ fn sweep(base: &World) -> Count {
                 c.up += 1;
             }
 
+            // A climb out of the water is carried through, not let go of: she
+            // has been asked whether it got her up.
+            if w.players[0].ledge.grip == Grip::Out {
+                continue;
+            }
             // And let go of: into the air, never into a stone or up on to one.
             for _ in 0..t::ledge_catch() + 2 {
                 w.advance([Input::default(); 2]);
