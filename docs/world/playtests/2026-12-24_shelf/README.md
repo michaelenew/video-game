@@ -23,5 +23,6 @@ grazer from 0 to 1.5 m, twice (the play tool: "none of these blows reaches"). In
 animal's reach the picture is one flat colour (Champion, Reaver). The Reaver killed a
 6 m animal and the Brackenmaw by repeating one attack command.
 
-**Nothing to heal with** was asked for by two of the three. Two fell off the world's
-edge and woke whole in the cavern, and liked it.
+**Nothing to heal with** was asked for by two of the three. All three
+fell from a height at some point and woke whole in the cavern; the Elementalist
+called that the best thing in the session.
