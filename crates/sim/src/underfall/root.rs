@@ -26,6 +26,18 @@ pub const FOOT: i32 = -500;
 pub const ROOF: i32 = super::layout::SHELF_UNDER * 100;
 /// What a root's flanks stand on, under the lake's bed.
 pub const BED: i32 = -400;
+/// **The crest a root ends at where it runs out into deep water: one nose**,
+/// straight sided and round at its end, its top a height a swimmer climbs out
+/// on to from any side. A root whose last node stands at this is one. The
+/// nose is as wide as that node, and runs from where the crest has come down
+/// to [`PAST_NOSE`].
+pub const NOSE: i32 = 70;
+/// How high the crest slabs behind a nose begin: over what a swimmer climbs,
+/// so no slab between is a step out of the water that only one side reaches.
+const PAST_NOSE: i32 = 85;
+/// Behind a nose, the crest under which there are no flaring tapers (their
+/// waist holds a swimmer off) and the slabs stand on the bed.
+const NOSE_WALL: i32 = 350;
 
 /// A point of a root's centre line: where, how high its crest is, and half
 /// its width at the crest and at the bed. Between two, everything is straight.
@@ -83,7 +95,8 @@ pub const ROOTS: [Root; 8] = [
             node(-12400, 64000, 680, 440, 1000),
             node(-12106, 63941, 680, 440, 1000),
             node(-11202, 63759, 300, 380, 860),
-            node(-10009, 63477, -150, 220, 400),
+            node(-10600, 63617, 75, 350, 400),
+            node(-10009, 63477, NOSE, 350, 350),
         ],
         cleft: (6300, 6700, 560),
     },
@@ -105,7 +118,7 @@ pub const ROOTS: [Root; 8] = [
             node(-20510, 65288, 3800, 280, 800),
             node(-17494, 66439, 1700, 220, 750),
             node(-14952, 66136, 800, 260, 800),
-            node(-12350, 67627, -50, 100, 300),
+            node(-12717, 67417, NOSE, 250, 250),
         ],
         cleft: (0, 0, 0),
     },
@@ -114,7 +127,7 @@ pub const ROOTS: [Root; 8] = [
         nodes: &[
             node(-14952, 66136, 800, 180, 500),
             node(-14736, 69230, 400, 140, 380),
-            node(-13950, 70380, -50, 80, 200),
+            node(-14160, 70073, NOSE, 200, 200),
         ],
         cleft: (0, 0, 0),
     },
@@ -218,7 +231,7 @@ pub const BOUGHS: [Bough; 4] = [
 /// `(x, z)` from the axis, the height each dies into the shaft, its radius at
 /// the lake's bed and there.
 pub const SWELLS: [(i32, i32, i32, i32, i32); 4] = [
-    (945, -4092, 9600, 4000, 667),
+    (945, -4092, 9600, 3400, 667),
     (3575, -2895, 8000, 3400, 684),
     (-4069, -500, 9000, 4000, 923),
     (851, 4826, 7000, 3000, 645),
@@ -449,6 +462,23 @@ fn buried(x: i32, z: i32, r: i32, y: i32) -> bool {
     hypot((x - AXIS.0) as i64, (z - AXIS.1) as i64) as i32 + r < shaft_round(y)
 }
 
+/// **Is the head overhead at a map point**, within `air` of it: the shaft at
+/// the roof, or a bough high enough to be in the way of what hangs from it.
+/// Centimetres.
+pub fn head_near(x: i32, z: i32, air: i32) -> bool {
+    let off = |dx: i32, dz: i32| hypot((x - AXIS.0 - dx) as i64, (z - AXIS.1 - dz) as i64) as i32;
+    off(0, 0) < shaft_round(ROOF) + air
+        || BOUGHS.iter().any(|b| {
+            b.rows.windows(2).filter(|w| w[0].0 >= HIGH).any(|w| {
+                let (a, d) = (w[0], w[1]);
+                off((a.1 + d.1) / 2, (a.2 + d.2) / 2) < a.3.max(d.3) + air
+            })
+        })
+}
+
+/// The height from which a bough's sections are up among what hangs.
+const HIGH: i32 = 10_500;
+
 /// The shaft's swells, as solids.
 pub fn swells() -> Vec<Solid> {
     SWELLS
@@ -493,6 +523,8 @@ fn lowest(r: &Root, from: i32, to: i32) -> i32 {
 pub fn root_solids(k: usize) -> Vec<Solid> {
     let r = &ROOTS[k];
     let len = root_length(r);
+    let end = r.nodes[r.nodes.len() - 1];
+    let nosed = end.crest == NOSE;
     let mut out = Vec::new();
     // The flanks.
     let mut s = 0;
@@ -504,7 +536,7 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
             let out = root_half(&n, low);
             low = low.min(lowest(r, s - out, s + out) - 20);
         }
-        if low > -150 && !buried(n.x, n.z, n.foot, low) {
+        if low > -150 && !(nosed && n.crest < NOSE_WALL) && !buried(n.x, n.z, n.foot, low) {
             // No wider at its top than the slabs over it: a rim left showing
             // under them is a ledge a body drops to and cannot leave.
             let mut rim = root_half(&n, low);
@@ -525,6 +557,10 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
     for (i, w) in r.nodes.windows(2).take(r.nodes.len() - 2).enumerate() {
         s += hypot((w[1].x - w[0].x) as i64, (w[1].z - w[0].z) as i64) as i32;
         let n = w[1];
+        // The nose has no corner: it is straight.
+        if nosed && n.crest < PAST_NOSE {
+            continue;
+        }
         // As the tapers: under the crest as far down the root as it runs.
         // How far it may stand over the root below: less where feet run.
         let proud = if walked(k, n.crest) { 15 } else { 60 };
@@ -562,7 +598,11 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
     // The crest, from the tip in: a slab ends where the crest has risen a
     // step, or at the longest a slab may be.
     let (from, to, floor) = r.cleft;
-    let runs = [(if to > 0 { to } else { 0 }, len), (0, from)];
+    let mut tail = len;
+    while nosed && tail > 0 && root_at(r, tail).crest < PAST_NOSE {
+        tail -= 10;
+    }
+    let runs = [(if to > 0 { to } else { 0 }, tail), (0, from)];
     for (start, end) in runs {
         let mut far = end;
         while far > start {
@@ -589,7 +629,8 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
             // Down into the taper under it.
             let under = root_at(r, far + mid.half).crest.min(low) - 150;
             // Near the lake it is filled to the bed: nothing to swim under.
-            let under = if under < 100 { BED } else { under };
+            let fill = if nosed { NOSE_WALL - 150 } else { 100 };
+            let under = if under < fill { BED } else { under };
             if !buried(mid.x, mid.z, half_long + mid.half, under) {
                 out.push(Solid::turned(
                     c(mid.x),
@@ -604,6 +645,25 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
             }
             far = near;
         }
+    }
+    // The nose: straight sided from where the slabs leave off to its end.
+    if nosed {
+        let n = root_at(r, tail);
+        let (dx, dz) = (end.x - n.x, end.z - n.z);
+        let long = hypot(dx as i64, dz as i64) as i32;
+        if long > 0 {
+            out.push(Solid::turned(
+                c((n.x + end.x) / 2),
+                c((n.z + end.z) / 2),
+                c(BED),
+                c(NOSE),
+                c(long / 2),
+                c(end.half),
+                crate::math::atan2_turns(c(dz), c(dx)),
+                Material::Wood,
+            ));
+        }
+        out.push(round(end.x, end.z, (BED, NOSE), (end.half, end.half)));
     }
     // The floor of the cleft.
     if to > 0 {
