@@ -35,7 +35,7 @@ pub struct Brush {
 
 impl Brush {
     /// The colour at a point, in **linear** light, ready to be a vertex colour.
-    pub(crate) fn at(&self, base: [f32; 3], to_edge: f32, up: f32, height: f32) -> [f32; 4] {
+    fn at(&self, base: [f32; 3], to_edge: f32, up: f32, height: f32) -> [f32; 4] {
         let amount = self.edge.at(to_edge, up, height);
         let c = tint::linear(self.palette.accented(base, amount));
         [c[0], c[1], c[2], 1.0]
