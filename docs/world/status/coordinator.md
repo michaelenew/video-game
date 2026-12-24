@@ -2616,3 +2616,43 @@ Underfall round 13 goes now.
   lightning dances; rings grow, shrink or move, and fade. With Look.
 - The environment: image search and picture hosts allowed at the
   owner's word (two Reddit hosts refused by the tool).
+
+## 2026-12-24 17:00 UTC — The owner on characters; offers waiting
+
+- The owner: "The game will become that you build your character then
+  fight with that character. People will have multiple characters
+  though. Fast class switching remains a dev feature for now". So no
+  class change in play outside dev mode; versus does not offer one
+  between rounds. No character screen yet.
+- Waiting for my gate, in order: Rig's a53ccfc3 (running; carries
+  Underfall's 5127570a, the climb's new start), Systems' offer 13
+  (14807b27, the HUD with the top left), Engine's 0652dcc9 (the slide;
+  waits on its page load).
+- Rig's walks: all five who climbed by hand ask where a jump lands or
+  which stone is next; 7 of 11 from waking wanted to help the hunter.
+
+## 2026-12-24 17:03 UTC — Rig's offer merged, with the climb's new start
+
+- Merged whole: `claude/world-rig` a53ccfc3, which holds Underfall's
+  5127570a (the climb without its dead-end boulders; Underfall stands
+  behind it). My gate on the line 93e59c3c: PASS 889 s, 3,586 passed,
+  TIMING OK. No page load of it (it draws the line less some boulders).
+- Testers make their own jumps (`hop`), a long walk says what it
+  passed, `go` no longer plans over unseen ground.
+- Known in the climb: two sharp turns lose people; grey blocks ahead
+  of the second stone read as steps. Underfall's next head mends them.
+
+## 2026-12-24 17:22 UTC — Systems' offer 13 merged: the HUD with the owner's top left
+
+- Merged whole: `claude/world-systems` 15f3c1dd (tested head 14807b27).
+  My gate on the line 5d201c9e: PASS 751 s, 3,595 passed, TIMING OK.
+  Lead's page: built from 14807b27, every step, exit 0.
+- The class is a gold label over a framed bar with a heart; red under
+  a quarter. One face, the taller fade, a drawn mouse on the tiles,
+  versus asks once, small screens, Tab changes no class in a lone game.
+- Still wrong: the slice a hit took is very bright; the bar short at
+  phone width; no person has played it.
+- Trials seen, not offered: Systems' numbers (Ragnarok's hop, a yellow
+  total, thin bar), Look's cut (streak, shards, rings; a miss shows
+  nothing). Rig: the Shelf crossing is dull in itself (21 s of 68 with
+  nothing within 60 m).

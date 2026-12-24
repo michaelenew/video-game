@@ -532,3 +532,155 @@ fn the_dying_hunter_is_drawn_beside_the_one_who_wakes() {
     }
     assert!(flame >= 4, "only {flame} pixels of a lit lantern");
 }
+
+/// A fighter on the Underfall's climb: feet at a map point, `lit` rests
+/// lit, looking at another map point.
+fn on_the_climb(feet: [i32; 3], at: [i32; 3], lit: u8) -> (World, eye::Options) {
+    let mut w = World::arrive(
+        [Class::Champion],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    let o = w.map_origin();
+    let cm = |v: i32| sim::Fx::ratio(v, 100);
+    w.players[0].pos = sim::V3::new(
+        cm(feet[0]).sub(o.x),
+        cm(feet[1]).sub(o.y),
+        cm(feet[2]).sub(o.z),
+    );
+    w.players[0].lit = lit;
+    let p = |v: [i32; 3]| [0, 1, 2].map(|k| v[k] as f32 / 100.0);
+    let mut opts = eye::Options::new(480, 270);
+    opts.overlay = false;
+    opts.look = Some(eye::Look::toward(p(feet), p(at)));
+    (w, opts)
+}
+
+const FIRST_STONE: [i32; 3] = [-800, 545, 55250];
+const FIRST_SLAB: [i32; 3] = [-1030, 450, 56140];
+
+/// **A slab that rises says so on the picture and in the words**, more while
+/// it rises, and not when it is not looked at.
+#[test]
+fn a_slabs_light_is_on_the_picture_and_in_the_words() {
+    let (mut w, mut opts) = on_the_climb(FIRST_STONE, FIRST_SLAB, 1);
+    let said = |w: &World, o: &eye::Options| eye::words::describe(&eye::draw_with(w, 0, o));
+    let waiting = said(&w, &opts);
+    assert!(
+        waiting
+            .iter()
+            .any(|l| l.starts_with("a pale blue glow along the edge of a slab")),
+        "{waiting:?}"
+    );
+    let before = eye::draw_with(&w, 0, &opts);
+    w.lifts[0] = 30;
+    let rising = said(&w, &opts);
+    assert!(
+        rising.iter().any(|l| l.contains("light streaming down")),
+        "{rising:?}"
+    );
+    assert!(before.px != eye::draw_with(&w, 0, &opts).px);
+    let mut away = opts.look.unwrap();
+    away.aim = away.aim.wrapping_add(0x8000);
+    opts.look = Some(away);
+    let behind = said(&w, &opts);
+    assert!(
+        !behind.iter().any(|l| l.contains("edge of a slab")),
+        "{behind:?}"
+    );
+}
+
+/// **A great crystal is dark until reached and lit after**, and the picture of
+/// either is the same every time.
+#[test]
+fn a_crystal_changes_when_it_is_lit() {
+    let (mut w, opts) = on_the_climb(FIRST_STONE, [-590, 650, 55560], 0);
+    let next = eye::draw_with(&w, 0, &opts);
+    assert_eq!(next.px, eye::draw_with(&w, 0, &opts).px);
+    w.players[0].lit = 1;
+    let lit = eye::draw_with(&w, 0, &opts);
+    assert_eq!(lit.px, eye::draw_with(&w, 0, &opts).px);
+    let differ = next.px.iter().zip(&lit.px).filter(|(a, b)| a != b).count();
+    assert!(differ > 500, "{differ} pixels");
+    let words = |i: &eye::Image| eye::words::describe(i).join("\n");
+    assert!(
+        words(&next).contains("thin shaft of light"),
+        "{}",
+        words(&next)
+    );
+    assert!(
+        words(&lit).contains("a brightly glowing blue crystal"),
+        "{}",
+        words(&lit)
+    );
+}
+
+/// **A ripe seed pod is on the picture**, and not while it grows back.
+#[test]
+fn a_seed_pod_is_drawn_while_it_is_ripe() {
+    let under = [-12644, 4400, 56200];
+    let (mut w, opts) = on_the_climb(under, [-12644, 4590, 54900], 0);
+    let ripe = eye::draw_with(&w, 0, &opts);
+    w.pods[1] = 100;
+    let gone = eye::draw_with(&w, 0, &opts);
+    let differ = ripe.px.iter().zip(&gone.px).filter(|(a, b)| a != b).count();
+    assert!(differ > 40, "{differ} pixels");
+}
+
+/// **A wading animal near by stands on legs**: its picture has a body over
+/// thinner things, not one block to the ground.
+#[test]
+fn a_wader_is_drawn_with_its_legs() {
+    let mut w = World::arrive(
+        [Class::Champion],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    sim::underfall::stock_whole(&mut w);
+    assert_eq!(w.critters.species, SpeciesId::LAKESTILTS);
+    let (n, at) = w
+        .critters
+        .iter()
+        .enumerate()
+        .find(|(_, c)| c.present() && c.kind != sim::species::lakestilts::YOUNG)
+        .map(|(n, c)| (n, c.pos))
+        .expect("an adult");
+    let f = |p: sim::V3| [p.x, p.y, p.z].map(|v| v.to_f32_for_render());
+    w.players[0].pos = at.add(sim::V3::new(
+        sim::Fx::from_int(6),
+        sim::Fx::ZERO,
+        sim::Fx::ZERO,
+    ));
+    let mut opts = eye::Options::new(480, 270);
+    opts.overlay = false;
+    let to = f(at);
+    opts.look = Some(eye::Look::toward(
+        f(w.players[0].pos),
+        [to[0], to[1] + 1.5, to[2]],
+    ));
+    let with = eye::draw_with(&w, 0, &opts);
+    let mut without = w.clone();
+    without.critters[n] = sim::critter::Critter::default();
+    let gone = eye::draw_with(&without, 0, &opts);
+    let differ: Vec<usize> = (0..with.px.len())
+        .filter(|&i| with.depth.inv[i] != gone.depth.inv[i])
+        .collect();
+    assert!(differ.len() > 100, "{} pixels", differ.len());
+    // Its box, filled well under whole: there is air between its parts.
+    let span = |it: &mut dyn Iterator<Item = usize>| {
+        let v: Vec<usize> = it.collect();
+        v.iter().max().unwrap() - v.iter().min().unwrap() + 1
+    };
+    let wide = span(&mut differ.iter().map(|i| i % 480));
+    let tall = span(&mut differ.iter().map(|i| i / 480));
+    assert!(
+        differ.len() * 2 < wide * tall,
+        "{} of {wide} by {tall}",
+        differ.len()
+    );
+}

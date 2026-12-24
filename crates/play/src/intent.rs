@@ -422,7 +422,10 @@ impl Session {
                         &self.gov[0],
                         at,
                         ARRIVE,
-                        &Opts::walk(&self.w, at),
+                        &Opts {
+                            walk_only: self.hands,
+                            ..Opts::walk(&self.w, at)
+                        },
                     ) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
@@ -438,6 +441,7 @@ impl Session {
                             )),
                         ),
                         Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
+                        Err(Stop::Jump) => (idle, Some(format!("stuck: {}", crate::bot::YOURS))),
                     };
                 };
                 *last = Some(v.point);
@@ -461,7 +465,10 @@ impl Session {
                         &self.gov[0],
                         v.point,
                         arrive,
-                        &Opts::walk(&self.w, v.point),
+                        &Opts {
+                            walk_only: self.hands,
+                            ..Opts::walk(&self.w, v.point)
+                        },
                     ) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
@@ -470,6 +477,7 @@ impl Session {
                         ),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
                         Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
+                        Err(Stop::Jump) => (idle, Some(format!("stuck: {}", crate::bot::YOURS))),
                     };
                 }
                 *path = Path::default();
@@ -481,7 +489,10 @@ impl Session {
                     &self.gov[0],
                     *goal,
                     ARRIVE,
-                    &Opts::walk(&self.w, *goal),
+                    &Opts {
+                        walk_only: self.hands,
+                        ..Opts::walk(&self.w, *goal)
+                    },
                 ) {
                     Ok(input) => (input, None),
                     Err(Stop::Arrived(d)) => {
@@ -507,6 +518,7 @@ impl Session {
                         (idle, Some(format!("stuck: {why}{from_here}")))
                     }
                     Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
+                    Err(Stop::Jump) => (idle, Some(format!("stuck: {}", crate::bot::YOURS))),
                 }
             }
             What::Attack(t, hands, path, swung) => {
@@ -556,12 +568,16 @@ impl Session {
                         &self.gov[0],
                         v.point,
                         reach * 0.8,
-                        &Opts::walk(&self.w, v.point),
+                        &Opts {
+                            walk_only: self.hands,
+                            ..Opts::walk(&self.w, v.point)
+                        },
                     ) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (idle, None),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
                         Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
+                        Err(Stop::Jump) => (idle, Some(format!("stuck: {}", crate::bot::YOURS))),
                     };
                 }
                 let out = hands.hit(&self.w, &me, v.point, plan, None);
@@ -618,7 +634,7 @@ impl Session {
                 // Toward the hall's axis (z = 0) as it goes.
                 let ahead = Fx::from_int(8 * *dir);
                 let yaw = (sim::math::atan2_turns(me.pos.z.neg(), ahead).raw() & 0xFFFF) as u16;
-                let jump = if self.w.frame % 50 < 3 {
+                let jump = if !self.hands && self.w.frame % 50 < 3 {
                     Input::SPACE
                 } else {
                     0

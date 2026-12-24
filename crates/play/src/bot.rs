@@ -84,6 +84,11 @@ const WAIST_OUT: f32 = 0.5;
 const SWIM_OUT_FRAMES: u32 = 900;
 /// A swim out that has come no nearer for this long (frames) is given up.
 const SWIM_STALL: u32 = 240;
+/// A landmark is climbed to from within this, metres (flat); from further it is walked to first.
+const CLIMB_FROM: f32 = 150.0;
+/// A stone standing no more than this out of deep water is left by swimming, once a climb
+/// has found nothing higher from it.
+const AWASH: f32 = 1.0;
 /// A run that ends this far (metres, flat) from where it began has walked.
 const WALKED: f32 = 3.0;
 /// Ground this near (metres) a spot a climb was given up from is that spot.
@@ -164,6 +169,10 @@ struct Out {
     /// In plain words, with sizes.
     why: String,
 }
+
+/// Where a walk stops when the jumps are the tester's own.
+pub(crate) const YOURS: &str =
+    "a jump from here on is yours (`hop`); in this session `go` only walks";
 
 impl Session {
     /// `go`, `climb`, `get away`: `args` are what follow the verb.
@@ -368,7 +377,7 @@ impl Session {
         let o = self.w.map_origin();
         let wet = sim::water::wet(&ground, me.pos)?;
         if off {
-            if me.pos.y.raw() > wet.surface.add(fx(0.1)).raw() || !self.deep_round(me.pos) {
+            if me.pos.y.raw() > wet.surface.add(fx(AWASH)).raw() || !self.deep_round(me.pos) {
                 return None;
             }
         } else if !(sim::water::afloat(&me, &ground)
@@ -557,6 +566,12 @@ impl Session {
         cap: u32,
     ) -> String {
         let asked_verb = verb;
+        if self.hands && verb == Verb::Climb {
+            return self.refuse(
+                "cannot",
+                "in this session the jumps are your own: `hop` (see `help`)".into(),
+            );
+        }
         let o = self.w.map_origin();
         let mut note = String::new();
         // Where the walk is planned to, if not at the target itself: a dry place and how near is there.
@@ -615,6 +630,27 @@ impl Session {
                         t.label,
                         (above.abs() / 5.0).round() * 5.0,
                         if above < 0.0 { "below" } else { "above" }
+                    ),
+                );
+            }
+        }
+        // **A climb to a landmark far off is a walk first**: it took the stones nearest the
+        // walker, whatever they led to, and two walkers who woke 560 m from the fall were
+        // brought back up to the ledge they woke on, over and over (2026-12-24).
+        if let (Verb::Climb, Some(t)) = (
+            verb,
+            target.as_ref().filter(|t| !t.plain && t.ent.is_none()),
+        ) {
+            let gap = flat_gap(self.w.players[0].pos.add(self.w.map_origin()), t.at);
+            if gap > CLIMB_FROM {
+                return self.refuse(
+                    "cannot",
+                    format!(
+                        "{} is {:.0} m off: `go {}` first, then `climb {}`",
+                        t.label,
+                        (gap / 10.0).round() * 10.0,
+                        t.label,
+                        t.label
                     ),
                 );
             }
@@ -732,9 +768,12 @@ impl Session {
         let mut last_to: Option<[f32; 3]> = None;
         let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
+        // What is passed on the way (`passing.rs`): watched, never steered.
+        let mut walk = self.passing.then(|| crate::passing::Walk::new(self));
         // **The Underfall's climb** is walked from its own table: its slabs
         // rise when stood on, which no step planner knows (`crate::seam`).
-        let climbing = sim::underfall::seam::LAID
+        let climbing = self.pilot
+            && sim::underfall::seam::LAID
             && verb == Verb::Climb
             && target.as_ref().is_some_and(|t| t.label == "course");
         let mut climber: Option<crate::seam::Pilot> = None;
@@ -744,6 +783,9 @@ impl Session {
             if ran >= cap && (crate::path::footed(&self.w) || ran >= cap + crate::path::LAND_FRAMES)
             {
                 break;
+            }
+            if let Some(w) = walk.as_mut() {
+                w.watch(self, ran);
             }
             // ---- what the bot does this frame
             let me = self.w.players[0];
@@ -838,11 +880,15 @@ impl Session {
                     let to = g.sub(me.pos);
                     let yaw = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
                     // Held by a low step on the way out: jumped, not walked into.
-                    let jump = if wade.hop(&self.w, yaw) {
-                        Input::SPACE
-                    } else {
-                        0
-                    };
+                    let hop = wade.hop(&self.w, yaw);
+                    if hop && self.hands {
+                        out = Out {
+                            reason: "cannot",
+                            why: YOURS.into(),
+                        };
+                        break;
+                    }
+                    let jump = if hop { Input::SPACE } else { 0 };
                     let input = self.novice_buttons(Input::looking_at(Input::W | jump, yaw, 0));
                     let evs = self.frame(input);
                     ran += 1;
@@ -960,6 +1006,7 @@ impl Session {
                         .filter(|_| down)
                         .map(|t| m(t.at.y) - m(o.y) + UNDER),
                     unhurt: way.as_ref().is_some_and(|wy| wy.unhurt),
+                    walk_only: self.hands,
                     drops: down || way.is_some(),
                 };
                 let opts = match along {
@@ -977,6 +1024,7 @@ impl Session {
             // sought again from here; given up, the goal is planned to as it always was.
             if along.is_some() {
                 match &step {
+                    Err(Stop::Jump) => {}
                     Err(Stop::Arrived(_)) => {
                         // Getting on: a stretch that fails later has its own tries.
                         ways_sought = 1;
@@ -1185,6 +1233,24 @@ impl Session {
                     };
                     break;
                 }
+                Err(Stop::Jump) => {
+                    out = Out {
+                        reason: "cannot",
+                        why: YOURS.into(),
+                    };
+                    break;
+                }
+                Err(Stop::Unseen)
+                    if verb == Verb::Go && {
+                        // A walker sees as it goes: what is on the screen here counts too.
+                        // Asked again only if that was new ground, so it ends.
+                        let before = self.mem.cells();
+                        self.remember_screen();
+                        self.mem.cells() > before
+                    } =>
+                {
+                    continue;
+                }
                 Err(Stop::Unseen) => {
                     // Never where the unseen ground is, nor how far: that would tell the
                     // tester a way is there, and where (the coordinator, 2026-12-22).
@@ -1238,6 +1304,13 @@ impl Session {
             }
             let mut input = input;
             if input.bits & Input::W != 0 && wade.hop(&self.w, input.aim) {
+                if self.hands {
+                    out = Out {
+                        reason: "cannot",
+                        why: YOURS.into(),
+                    };
+                    break;
+                }
                 input.bits |= Input::SPACE;
             }
             let input = self.novice_buttons(input);
@@ -1472,6 +1545,20 @@ impl Session {
                 .then(|| crate::strip::Held::bot(asked_verb, target, swim, cap, ran, walked)),
         );
         let mut reply = format!("{note}{said}{}", self.timed(ran, &all));
+        let held = self.did.clone().flatten();
+        if let Some(passage) = walk.and_then(|w| w.finish(self, ran, held)) {
+            // Not twice: what the passage names is not listed again.
+            passed_by.retain(|t| {
+                let label = t.split_whitespace().next().unwrap_or("");
+                let named = passage.split(['(', ')', ' ']).any(|w| w == label);
+                let lm = t.starts_with("a ")
+                    && t.split(',')
+                        .next()
+                        .is_some_and(|n| passage.contains(n.trim_start_matches("a ")));
+                !(Ent::parse(label).is_some() && named || lm)
+            });
+            reply.push_str(&passage);
+        }
         if !passed_by.is_empty() {
             let more = passed_by.len().saturating_sub(6);
             passed_by.truncate(6);
