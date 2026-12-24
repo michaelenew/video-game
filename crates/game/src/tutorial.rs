@@ -55,8 +55,7 @@ pub fn observe(coach: &mut Coach, before: &World, after: &World, me: usize) {
     }
     coach.through = Some(after.frame);
     coach.progress.observe(before, after, me);
-    // The cue is the teaching animal's, and joins here when it is in.
-    let landed = false;
+    let landed = sim::breed::world::flash_landed(before, after, me);
     let dodging = matches!(after.players[me].action, sim::state::Action::Dodge { .. });
     coach.dodge.frame(dodging, landed);
 }
@@ -328,4 +327,45 @@ fn panel(ui: &mut egui::Ui, t: &Tutorial, k: usize, w: &World, progress: &Progre
             .small()
             .weak(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::input::Input;
+    use sim::state::MAX_PLAYERS;
+
+    /// Played against the animal that teaches the dodge (the Underfall's row
+    /// 30): who stands still in its flash is told, and who has dodged before it
+    /// is not.
+    #[test]
+    fn the_teachers_flash_tells_of_the_dodge() {
+        for dodges in [false, true] {
+            let mut w = World::bred_hunt([Class::Champion; 2], 30, 6);
+            let mut coach = Coach::default();
+            let (mut told, mut full) = (0, w.players[0].health);
+            let mut hurt = false;
+            for f in 0..1_500 {
+                let before = w.clone();
+                let bits = if dodges && (10..14).contains(&f) {
+                    Input::SHIFT | Input::A
+                } else {
+                    0
+                };
+                let mut all = [Input::default(); MAX_PLAYERS];
+                all[0] = Input::aimed(bits, 0);
+                w.advance(all);
+                hurt |= w.players[0].health < full;
+                full = w.players[0].health;
+                observe(&mut coach, &before, &w, 0);
+                told += u32::from(coach.dodge.said(w.frame, false));
+            }
+            assert!(hurt, "the flash never reached them");
+            assert_eq!(
+                told > 0,
+                !dodges,
+                "dodges {dodges}: told in {told} pictures"
+            );
+        }
+    }
 }
