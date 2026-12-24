@@ -86,6 +86,10 @@ them on the dry land at the fall's foot, facing the way somebody arrives. The ga
 1. `python3 rig/walks.py ready <scenario> [class [class class]]` (class `champion` unless given; names from
    the game's `list`). It refuses if a slot is busy or the `play` binary is missing or older than its sources,
    pins the scenario on all three slots and prints three Agent calls.
+   **`--hands`** for a round meant to judge hops: the testers make every jump themselves (`hop`), `climb` is
+   off and `go` only walks. The report then says so, and has a Hops section (count, misses with where,
+   repeats from one place). A marker file beside the pin, `rig/slot-start/N.hands`, which `play-mcp.py`
+   turns into the game's `--hands`.
 2. Send the three calls in **one** message (`subagent_type="blind-playtester-N"`, prompt
    `start <scenario> <class>`). Nothing else: no hints, and nothing to do while they play.
 3. When testers return, `python3 rig/walks.py status`. It finds each slot's transcript itself (the newest

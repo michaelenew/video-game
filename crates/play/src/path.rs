@@ -120,6 +120,9 @@ pub(crate) struct Opts<'a> {
     /// A leg that misses its top but comes down whole on lower ground is a landing too: on a
     /// face of ledges the walk off one stops short of the next but one.
     pub drops: bool,
+    /// Never jump: a walking way is preferred, and a leg that jumps stops
+    /// the walk (the jumps are the tester's own).
+    pub walk_only: bool,
 }
 
 impl Opts<'_> {
@@ -134,6 +137,7 @@ impl Opts<'_> {
         let over = V3::new(at.x, me.pos.y.add(Fx::from_int(60)), at.z);
         let up = m(w.terrain().ground_under(over).sub(me.pos.y));
         Opts {
+            walk_only: false,
             swim: false,
             rise: if up > STEP {
                 crate::jump::landing_rise(me.class)
@@ -579,6 +583,8 @@ pub(crate) enum Stop {
     Unseen,
     /// A climb that goes no higher: the height it stands at (the world's).
     Top(f32),
+    /// The next leg jumps, and this walk does not.
+    Jump,
 }
 
 impl Path {
@@ -668,6 +674,9 @@ impl Path {
         if footed(w)
             && let Some(mut leg) = self.queue.pop_front()
         {
+            if o.walk_only && leg.jump {
+                return Err(Stop::Jump);
+            }
             let input = leg.step(w);
             self.leg = Some(leg);
             return Ok(input);
@@ -713,6 +722,9 @@ impl Path {
         }
         let mut legs = found.legs;
         let mut leg = legs.remove(0);
+        if o.walk_only && leg.jump {
+            return Err(Stop::Jump);
+        }
         self.queue = legs.into();
         let input = leg.step(w);
         self.leg = Some(leg);
@@ -1203,7 +1215,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                         ng,
                         leg,
                         t,
-                        (goal, low, flat, o.wet),
+                        (goal, low, flat, o.wet, o.walk_only),
                     );
                     landed = true;
                     break;
@@ -1217,7 +1229,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                         ng,
                         leg,
                         t,
-                        (goal, low, flat, o.wet),
+                        (goal, low, flat, o.wet, o.walk_only),
                     );
                     landed = true;
                     break;
@@ -1243,7 +1255,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     ng,
                     leg,
                     t,
-                    (goal, low, flat, o.wet),
+                    (goal, low, flat, o.wet, o.walk_only),
                 );
             }
             if budget == 0 {
@@ -1261,7 +1273,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     ng,
                     leg,
                     t,
-                    (goal, low, flat, o.wet),
+                    (goal, low, flat, o.wet, o.walk_only),
                 );
             }
         }
@@ -1345,10 +1357,16 @@ fn expand(
     g: f32,
     leg: Leg,
     t: Tried,
-    (goal, low, flat, wet): (V3, f32, f32, f32),
+    (goal, low, flat, wet, walk_only): (V3, f32, f32, f32, bool),
 ) {
     let Some((world, gov)) = t.end else { return };
-    let g = g + t.frames as f32 + t.lost as f32 * HURT + t.wet as f32 * wet;
+    let jumping = if walk_only && leg.jump {
+        // Any walk round is cheaper.
+        3600.0
+    } else {
+        0.0
+    };
+    let g = g + t.frames as f32 + t.lost as f32 * HURT + t.wet as f32 * wet + jumping;
     let pos = world.players[0].pos;
     let key = cell(pos);
     if closed.get(&key).is_some_and(|&c| c <= g) {

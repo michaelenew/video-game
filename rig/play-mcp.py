@@ -64,6 +64,12 @@ def pinned():
     return (os.environ.get("PLAY_START") or "").strip() or None
 
 
+def hands():
+    """Is this slot's walk in hands mode? (rig/slot-start/<PLAY_SLOT>.hands, written by
+    `walks.py ready --hands`.) The game is then run with `--hands`."""
+    return bool(_slot) and os.path.isfile(os.path.join(ROOT, "rig", "slot-start", _slot + ".hands"))
+
+
 def kept_reply(line):
     """`save` from a tester: the rig keeps every walk itself, and a path a tester
     makes up is only somewhere on the machine it should not be writing."""
@@ -150,6 +156,8 @@ def log(kind, text):
             _logf = open(LOGPATH, "a", encoding="utf-8")
             # the first line of every run log names the sight mode (walk-report.py reads it)
             _logf.write("%s SIGHT\n    %s\n" % (now(), SIGHT or "text"))
+            if hands():
+                _logf.write("%s HANDS\n    on\n" % now())
         _logf.write("%s %s\n" % (now(), kind))
         for l in str(text).splitlines() or [""]:
             _logf.write("    " + l + "\n")
@@ -412,6 +420,7 @@ def main():
             pass
     play = None
     launched = None
+    launched_hands = False
     base = None   # the frame of this run's `start` reply
     played = 0     # frames played since it, summed forward
     last = None   # the latest frame seen
@@ -493,7 +502,8 @@ def main():
                 # progress never does. A `start` the pin refuses is no new walk.
                 newer = stamp(binpath)
                 newer = newer is not None and newer != launched
-                if play is not None and (restart or (is_start and newer)) \
+                switched = hands() != launched_hands
+                if play is not None and (restart or (is_start and (newer or switched))) \
                         and not pin_refuses(pinned(), line):
                     if build_running():
                         berr = wait_rebuild(binpath)
@@ -519,7 +529,9 @@ def main():
                             "isError": berr != STILL_BUILDING}})
                         continue
                     exe, launched = pin_binary(binpath)
-                    play = Play([exe] + (["--sight", SIGHT] if SIGHT else []) + argv)
+                    launched_hands = hands()
+                    play = Play([exe] + (["--sight", SIGHT] if SIGHT else [])
+                                + (["--hands"] if launched_hands else []) + argv)
                     if restart:
                         log("CALL", line)
                         play.greeting, bad = play.reply()

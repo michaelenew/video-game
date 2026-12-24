@@ -17,6 +17,7 @@
 
 mod bot;
 mod hand;
+mod hop;
 mod intent;
 mod jump;
 mod loot_c;
@@ -94,6 +95,12 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         they say why (`stuck: ...`). A body come back into view wakes an intent only
         if it is the one named; a creature never seen before still wakes; the rest
         are listed in the reply.
+HOP     hop [at <x> <z>] [run 3m|0.5s] [hold 0.6s] [left|right|back] [air <dir> [after 0.3s]] [dodge [0.3s]]
+        you make one jump yourself, toward the look (`at`: the look goes to a place on your screen first).
+        Left out: no run-up, the jump held all the way, the same key held in the air, no dodge. `air`
+        takes forward back left right none. The look stays yours. It ends when you land, hang by your
+        hands or are afloat, and says how it went against what the crosshair was on at take-off.
+        hops: the jumps you have made and how each went.
 BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [10s] | fight <id|near> [8s]
         You say what; a bot plays the stick. target: a creature id (c3), a name from the `landmarks:`
         line, `down` (the last lower place you stood), or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
@@ -164,6 +171,20 @@ STRIP   strip [run]: each reply that ended time, numbered: `  7  02:10  arrived 
         where it forks. A picture is `r1:7` to name a run's own; the last 200 of a run are kept.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
+/// Help where the jumps are the tester's own: nothing that jumps for them.
+fn hands_help(help: &str) -> String {
+    let climbs = "`climb` takes the stones and steps up toward the target as far as they go. ";
+    help.replace("climb <target> [30s] | ", "")
+        .replace(climbs, "")
+        .replace("go, climb, get away", "go, get away")
+        .replace("climb 60s, ", "")
+        .replace(
+            "hops what your\n        class can hop, and goes",
+            "walks and never jumps (the jumps are yours, with `hop`), and goes",
+        )
+        + "\nJUMPS   in this session every jump is your own (`hop`, or `raw`): there is no `climb`, and `go`\n        stops where a jump comes in."
+}
+
 /// The help text. `cut` is `Some('n')` for a Novice session, so a
 /// tester sees only the commands that work; `None` shows all.
 pub fn help_for(cut: Option<char>) -> String {
@@ -222,10 +243,12 @@ pub enum Kind {
     Pet,
     /// Somebody spoke to her: the dying hunter's orders. Told, never a wake.
     Says,
+    /// What is stood on starting or ceasing to move. Told, never a wake.
+    Ground,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 17] = [
+    const ALL: [(Kind, &'static str); 18] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -243,6 +266,7 @@ impl Kind {
         (Kind::Cap, "cap"),
         (Kind::Pet, "pet"),
         (Kind::Says, "says"),
+        (Kind::Ground, "ground"),
     ];
 
     fn name(self) -> &'static str {
@@ -429,6 +453,14 @@ pub struct Session {
     pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
+    /// The harness's own climber for `climb course` (`seam.rs`). **Never a
+    /// tester's**: it knows the climb's table, so it shows the way.
+    pub(crate) pilot: bool,
+    /// The jumps are the tester's own: no `climb`, and `go` only walks.
+    pub(crate) hands: bool,
+    /// The jumps made by `hop` since `start`.
+    pub(crate) hops: Vec<hop::Rec>,
+    pub(crate) riding: hop::Riding,
     /// The review strip: every run's pictures (`strip.rs`).
     pub(crate) strip: strip::Strip,
     /// Frames stepped since the session began, for knowing whether a line ran time.
@@ -555,6 +587,10 @@ impl Session {
                 | Kind::Stuck.bit()
                 | Kind::Cap.bit(),
             windup_within: 10.0,
+            pilot: false,
+            hands: false,
+            hops: Vec::new(),
+            riding: hop::Riding::default(),
             heard: Vec::new(),
             bolted: false,
             stopped_kinds: Vec::new(),
@@ -603,6 +639,28 @@ impl Session {
         let o = self.w.map_origin();
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         self.w.players[0].pos = V3::new(f(x), f(y), f(z)).sub(o);
+    }
+
+    /// Switch the harness's climber on (`seam.rs`): tests and
+    /// `examples/skill_course.rs` only. No command of a tester's does this.
+    #[doc(hidden)]
+    pub fn pilot(&mut self, on: bool) {
+        self.pilot = on;
+    }
+
+    /// `--hands`: the jumps are the tester's own.
+    pub fn set_hands(&mut self, on: bool) {
+        self.hands = on;
+    }
+
+    /// The text of `help` for this session.
+    pub fn help(&self) -> String {
+        let cut = match self.morph.as_ref() {
+            Some(p) => Some(if self.camp.is_some() { 'b' } else { p.tag() }),
+            None => self.camp.is_some().then_some('n'),
+        };
+        let help = help_for(cut);
+        if self.hands { hands_help(&help) } else { help }
     }
 
     pub fn world(&self) -> &World {
@@ -1356,6 +1414,7 @@ impl Session {
             });
         }
         self.lure_events();
+        self.ride_frame(&before, &mut evs);
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -1509,7 +1568,7 @@ impl Session {
         let fight = |k: Kind| {
             matches!(
                 k,
-                Kind::Hit | Kind::Dealt | Kind::Kill | Kind::Dead | Kind::Fell
+                Kind::Hit | Kind::Dealt | Kind::Kill | Kind::Dead | Kind::Fell | Kind::Ground
             )
         };
         let mut told = 0;
@@ -1745,14 +1804,19 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
-                Some(if self.camp.is_some() { 'b' } else { p.tag() })
-            } else {
-                self.camp.is_some().then_some('n')
-            }),
+            "help" | "h" | "?" => self.help(),
+            "hop" => self.hop_cmd(args),
+            "hops" => self.hops_cmd(),
             "list" | "ls" => self.list(),
             "skill" => self.skill_cmd(args),
-            "start" => self.start(args),
+            "start" => {
+                let out = self.start(args);
+                if !out.starts_with("error") {
+                    self.hops.clear();
+                    self.riding = hop::Riding::default();
+                }
+                out
+            }
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
             "take" if self.at_the_offer(args) => self.take_class(args),

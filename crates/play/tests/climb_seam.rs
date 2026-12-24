@@ -10,6 +10,7 @@ fn climb_course_from_the_apron_comes_out_on_the_lid() {
     }
     let mut s = Session::new();
     s.run("start underfall novice");
+    s.pilot(true);
     let a = sim::underfall::layout::APRON;
     s.stand_at(a.x as f32 / 100.0, a.top as f32 / 100.0, a.z as f32 / 100.0);
     s.run("step 30");
