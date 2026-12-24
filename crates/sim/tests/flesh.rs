@@ -54,7 +54,7 @@ fn a_fleshed_body_has_the_same_boxes_in_every_frame_of_every_move() {
         let rest = build::body_in(&a.genome, &a.posture);
         assert!(!rest.overflow, "row {k}");
         for (spec, m) in a.kit.iter().flatten() {
-            for frame in 0..(spec.startup + spec.active + spec.recovery) as i32 {
+            for frame in 0..(spec.startup + spec.active + spec.recovery) {
                 let b = strike::body_at(&a.genome, &a.posture, m, spec, frame);
                 assert!(!b.overflow, "row {k} {:?} frame {frame}", spec.kind);
                 assert!(

@@ -800,7 +800,7 @@ fn kit() {
         for (spec, m) in a.kit.iter().flatten() {
             let (mut few, mut most, mut same, mut over) = (usize::MAX, 0, true, false);
             let mut o = NOWHERE;
-            for frame in 0..(spec.startup + spec.active + spec.recovery) as i32 {
+            for frame in 0..(spec.startup + spec.active + spec.recovery) {
                 let b = strike::body_at(g, q, m, spec, frame);
                 few = few.min(b.part_count);
                 most = most.max(b.part_count);

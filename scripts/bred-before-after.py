@@ -6,14 +6,14 @@
 
 A row is the side view, the front three-quarter and the rear three-quarter of
 the boxes a blow is tested against, at rest. A last argument: `flat` draws them black,
-`at` at one scale, the size they are on a screen at 15 m, and `area` prints the
+`at` at one scale, the size they are on a screen at 15 m (`at-flat` the same in black), and `area` prints the
 area there is to hit from the side and from ahead. It reads the dump `scripts/bred-sheet.py` does."""
 import sys,importlib.util,numpy as np
 from PIL import Image,ImageDraw
 sys.dont_write_bytecode=True
 R=sys.argv[1]; a,b,rows,out=sys.argv[2],sys.argv[3],[int(x) for x in sys.argv[4].split(',')],sys.argv[5]
 mode=sys.argv[6] if len(sys.argv)>6 else ''
-sil=mode=='flat'
+sil=mode.endswith('flat')
 av=sys.argv; sys.argv=av[:1]
 sp=importlib.util.spec_from_file_location('bs',R+'/scripts/breed-sheet.py'); bs=importlib.util.module_from_spec(sp); sp.loader.exec_module(bs); sys.argv=av
 def load(p):
@@ -55,7 +55,7 @@ def view(boxes,yaw,tilt,W,H,scale,cx,gy):
                 z[y0:y1+1,x0:x1+1][m]=zz[m]; img[y0:y1+1,x0:x1+1][m]=c
     return Image.fromarray(img)
 A,B=load(a),load(b)
-if mode=="at":
+if mode.startswith("at"):
     # Every kind at one scale: as many pixels to a metre as a 1080-line screen
     # has at 15 m through the game's 57 degree field, seen from a little above.
     M=1080/2/np.tan(np.radians(28.5))/15
