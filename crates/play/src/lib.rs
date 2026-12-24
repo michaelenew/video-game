@@ -532,6 +532,9 @@ const PLAIN_AT: (f32, f32) = (-46.0, 181.0);
 /// Where `start underfall_hill` stands them: the last step of the builder's
 /// hill's front way (`spray::WAYS`), facing the hilltop.
 const HILL_AT: (f32, f32) = (-162.3, 398.7);
+/// Where `start underfall_root` stands them: the low end of the great trunk's long root,
+/// clear of the water, facing the trunk (`sim::underfall::root::ROOTS`).
+const ROOT_AT: (f32, f32) = (-112.0, 637.6);
 
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
@@ -759,7 +762,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -861,6 +864,7 @@ impl Session {
         let mut deep = false;
         let mut stones = false;
         let mut hill = false;
+        let mut root = false;
         let mut shore = false;
         let mut plain = false;
         let mut apron = false;
@@ -946,6 +950,7 @@ impl Session {
                 | "underfall_stones"
                 | "underfall_climb"
                 | "underfall_hill"
+                | "underfall_root"
                 | "underfall_shore"
                 | "underfall_plain"
         ) {
@@ -967,6 +972,7 @@ impl Session {
             deep = scn == "underfall_deep";
             stones = scn == "underfall_stones";
             hill = scn == "underfall_hill";
+            root = scn == "underfall_root";
             shore = scn == "underfall_shore";
             plain = scn == "underfall_plain";
             apron = scn == "underfall_climb";
@@ -1073,6 +1079,9 @@ impl Session {
         if hill {
             self.stand_facing_in(HILL_AT, 82.0, [65536, 0]);
         }
+        if root {
+            self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
+        }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
         self.morph = morph_on.then(|| morph::Play::wake(&self.w, true));
@@ -1120,7 +1129,7 @@ impl Session {
         // walked off round the plateau instead of to the place named (seen
         // 2026-12-22); one frame of standing there cures it, and wakes the
         // Novice.
-        if scn == "hall" || top || stones || hill {
+        if scn == "hall" || top || stones || hill || root {
             self.raw(0, 2, false);
             self.ran = 0;
             self.heard.clear();

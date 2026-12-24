@@ -78,7 +78,7 @@ word; a pin that is only a scenario takes any one class. Set it before each test
 
 **Placed starts for water**: `underfall_lake <class>` floats the tester in the lake with the Brackenmaw 11 m
 off and after them, `underfall_range <class>` the same from 26 m off; `underfall_shore <class>` it comes at them on dry land from 26 m; `underfall_plain <class>` stands them by the homes of three bred land creatures; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
-`underfall_stones novice` stands them on a stone by the fall, over the plunge pool; `underfall_climb <class>` stands
+`underfall_stones novice` stands them on a stone by the fall, over the plunge pool; `underfall_root novice` stands them at the low end of the giant trunk's long root; `underfall_climb <class>` stands
 them on the dry land at the fall's foot, facing the way somebody arrives. The game's
 `help` does not name them. For two scenarios in one round, `ready` one and rewrite the other slot's pin file.
 
