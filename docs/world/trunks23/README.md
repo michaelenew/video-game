@@ -122,6 +122,15 @@ at about 3 m: the solid sits on the formula, the mesh wanders round it.
 
 ## Part 3. A way up -250, 640 (proposal, nothing built)
 
+**The lead's ruling on it (2026-12-24): the place, the falls and the pods are right; the way itself is not yet.** Drawn, it is 21 steps at
+nearly one spacing: a stair, which is what this pit must not have. Before it is built it becomes **runs and not hops**:
+- **One great root you run up**, thick as a road (6 to 9 m), coming out of the water in one long curve: 24 m of height over 80 to 100 m of
+  running (15 degrees or so, walkable), broken in two places where you jump the gap.
+- The burl, then **no more than three shelves**, each big enough to stand a wagon on, to the low limb.
+- **The low limb**, run as drawn, and **one more limb** leaning on it that carries you to the crown limb: not five knots.
+- So about 8 hops, none alike, four runs, and the shape said in one line: up the root, across the fungus, out along two limbs.
+Not measured: whether a body runs up a root made of turned boxes without catching on their edges. That is the first thing to try.
+
 **Which and why**: it is the only one reachable; it is the great dark shape right of the fall in the first frame (20 degrees off the spawn's
 facing); the water at its foot, bearing 300 to 350 (the Lip's side, 0 is +x, 90 is +z), is 2 to 3 m deep, so **every fall from a way on that
 face is free**. It is well off the waterfall climb, which stays the one obvious way.
