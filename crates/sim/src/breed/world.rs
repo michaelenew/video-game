@@ -2656,6 +2656,21 @@ pub fn light_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
     })
 }
 
+/// **Whether a creature of light is resting from its flash**: its gland is
+/// dull, from the frame after it struck. (The rest is counted from the throw,
+/// so through the windup there is one already.)
+pub fn light_spent(l: &Live) -> bool {
+    if !l.alive() || l.brain.rest == 0 || l.brain.last == super::brain::Lean::NO_MOVE {
+        return false;
+    }
+    with_kind(l.kind as usize, |k| {
+        k.actor.genome.organ.magic == super::Magic::Light
+            && matches!(k.actor.kit.get(l.brain.last as usize), Some(Some((s, _)))
+                if s.kind == super::build::MoveKind::Conjure
+                    && (l.act != 3 || i32::from(l.act_a) >= s.startup + s.active))
+    })
+}
+
 /// **Whether the teacher's flash has just landed on the fighter in `seat`**:
 /// true on the one frame it does, read off two snapshots a frame apart, for
 /// whoever tells them of the dodge.

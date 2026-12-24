@@ -47,6 +47,8 @@ struct Outline {
     // The trees' window on to the fighter (`Paint::cut`), world space; `w`
     // zero where there is none.
     cut: vec4<f32>,
+    water: vec4<f32>,
+    water_small: vec4<f32>,
 }
 
 @group(0) @binding(0) var screen_texture: texture_2d<f32>;
@@ -168,6 +170,30 @@ fn noise2(p: vec2<f32>) -> f32 {
     );
 }
 
+// **How much of a fall stands between the eye and a point** (`Outline::water`):
+// across it, and near its foot, where the spray and the boil lie, all of it.
+fn drowned(at: vec3<f32>, fall: vec4<f32>) -> f32 {
+    if (fall.w <= 0.0) {
+        return 0.0;
+    }
+    var out = 0.0;
+    let eye = view.world_position;
+    let a = eye.z - fall.z;
+    let b = at.z - fall.z;
+    if (a * b < 0.0) {
+        let p = mix(eye, at, a / (a - b));
+        let across = smoothstep(fall.x - 4.0, fall.x + 2.0, p.x) * (1.0 - smoothstep(fall.y - 2.0, fall.y + 4.0, p.x));
+        let low = 1.0 - smoothstep(25.0, 60.0, p.y);
+        out = across * (1.0 - smoothstep(fall.w - 8.0, fall.w, p.y)) * (0.7 + 0.3 * low);
+    }
+    // The water round its foot.
+    if (at.y < 4.0) {
+        let off = vec2<f32>(at.x - clamp(at.x, fall.x, fall.y), at.z - fall.z);
+        out = max(out, 1.0 - smoothstep(12.0, 26.0, length(off)));
+    }
+    return out;
+}
+
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // **A hand's line**: the depth is read a pixel or so off where it is
@@ -239,6 +265,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     }
 
     var ink = colour.rgb;
+    var lost = vec3<f32>(0.0);
     if (closest > settings.step) {
         // **No ring round the trees' window**: the step from the wood at its
         // rim to what is behind is the camera's doing, not an edge in the
@@ -247,17 +274,20 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             return colour;
         }
         ink = ink_over(textureLoad(screen_texture, found, 0).rgb);
+        lost = world_at(found, size);
     } else if (fold > settings.fold) {
         if (by_window(settings.cut, view.world_position, world_at(here, size))) {
             return colour;
         }
         ink = ink_over(colour.rgb);
+        lost = world_at(here, size);
     } else {
         return colour;
     }
     // Sepia: one warm dark ink, the colour of what it outlines showing
     // through it a little.
     ink = mix(ink, vec3<f32>(0.045, 0.026, 0.016) + ink * 0.25, settings.sepia);
-    let out = mix(colour.rgb, ink, min(seen, 1.0));
+    let dry = 1.0 - max(drowned(lost, settings.water), drowned(lost, settings.water_small));
+    let out = mix(colour.rgb, ink, min(seen, 1.0) * dry);
     return vec4<f32>(out, colour.a);
 }
