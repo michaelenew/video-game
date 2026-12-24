@@ -478,7 +478,8 @@ struct Link<L> {
     /// How long this end has been awake for since it began, whatever the
     /// friend was doing ([`FRIEND_LOADS_MS`]).
     waited: u64,
-    /// How much of `spent` went on the line it has now ([`TRY_MS`]).
+    /// How much of `spent` went on the line it has now, since its answer came
+    /// ([`TRY_MS`]).
     tried: u64,
     /// It was open when last looked at.
     open: bool,
@@ -834,6 +835,9 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                     {
                         link.line.accept(sdp);
                         link.stage = Stage::Calling;
+                        // Its own ten seconds begin here: a slow answer
+                        // has used none of them.
+                        link.tried = 0;
                     }
                 }
             }

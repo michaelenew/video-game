@@ -134,6 +134,21 @@ pub const STONES: [Stone; 21] = [
     disc((-2150, 55030), 15710, 470, 140),            // R6
 ];
 
+/// **The foot of the first step**, part of the same boulder: low lips that
+/// cannot be missed. The first, against it on the shore side and half on the
+/// bank, a body coming along the shore from either way meets as a step up from
+/// the turf. The others stand a hand's breadth under a swimmer's climb
+/// (`water_climb_out`) round its water sides and the second step's west and
+/// north, so that whoever wades or swims at them is lifted on; the last of
+/// them fills the hollow west of the second step, where a wader stopped.
+pub const LIPS: [Stone; 5] = [
+    disc((90, 54520), 130, 320, 100), // the shore's
+    disc((-240, 54680), 50, 210, 0),  // west
+    disc((140, 54920), 50, 240, 0),   // north
+    disc((440, 54730), 50, 180, 0),   // east
+    disc((-470, 55030), 50, 300, 0),  // the second step's, over the hollow
+];
+
 /// Where the way out lets a fighter off: on the lid's top, west of the last
 /// slab, and half how wide that place is.
 pub const OUT: ((i32, i32), i32) = ((-2720, 55800), 120);
@@ -334,28 +349,30 @@ pub fn solids() -> Vec<Solid> {
     RESTS.iter().map(Rest::great_crystal).collect()
 }
 
-/// The slabs as drifts, each at the bottom of its travel.
-pub fn slabs() -> Vec<Drift> {
-    SLABS
-        .iter()
-        .zip(0u8..)
-        .map(|(s, slot)| Drift {
-            solid: Solid::cm(
-                [s.at.0 - s.half, s.top - SLAB_THICK, s.at.1 - s.half],
-                [s.at.0 + s.half, s.top, s.at.1 + s.half],
-                Material::Rock,
-            ),
-            travel: V3::new(Fx::ZERO, cm(s.rise), Fx::ZERO),
-            wait: 0,
-            go: 0,
-            stay: 0,
-            back: 0,
-            phase: 0,
-            kind: Kind::Ridden {
-                slot,
-                speed: s.speed,
-            },
-            hands_speed: false,
-        })
-        .collect()
+/// Slab `k` as a drift, at the bottom of its travel.
+pub fn slab_drift(k: usize) -> Drift {
+    let s = &SLABS[k];
+    Drift {
+        solid: Solid::cm(
+            [s.at.0 - s.half, s.top - SLAB_THICK, s.at.1 - s.half],
+            [s.at.0 + s.half, s.top, s.at.1 + s.half],
+            Material::Rock,
+        ),
+        travel: V3::new(Fx::ZERO, cm(s.rise), Fx::ZERO),
+        wait: 0,
+        go: 0,
+        stay: 0,
+        back: 0,
+        phase: 0,
+        kind: Kind::Ridden {
+            slot: k as u8,
+            speed: s.speed,
+        },
+        hands_speed: false,
+    }
+}
+
+/// The slabs as drifts, from the bottom up. An array: it is asked in a frame.
+pub fn slabs() -> [Drift; SLABS.len()] {
+    core::array::from_fn(slab_drift)
 }
