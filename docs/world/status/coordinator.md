@@ -2500,3 +2500,22 @@ Underfall round 13 goes now.
 - OPEN: the page check's two-tabs-by-link step fails 3 of 5 today
   (Creature); Creature is testing the line without its work, Systems
   has both steps. A friend joining in the browser is not known to work.
+
+## 2026-12-24 14:21 UTC — Engine's creases, the menu click and the gate's skip merged; the hold
+
+- Merged whole: aac85b9a; my gate of the line 5843e7c1 with it
+  (9a1da49e): PASS 790 s, 3528 passed, TIMING OK, everything run.
+- A body held where a steep bank runs into a rock's face (1,585 points
+  in the Underfall) now stands and can jump; under one frame a second a
+  quick press was never a click (the menu-join failure: the game's, not
+  the check's); the gate skips programs that passed unchanged
+  (GATE_ALL=1 for mine); land's height a fifth cheaper.
+- Page loads: Creature's of today were of an old build (web-smoke
+  builds only when no page is there); Look's and Underfall's were
+  fresh. The line 2dceaed3, freshly built, passes every step, link and
+  menu. Rule: an offer quotes the page's own "build <hash>".
+- Rulings: the climb out of water 24 frames low, 40 at most, a jump
+  from half-way; banks slide at 4.5 m/s with a jump always possible.
+- The hold. Still to come, in this order: Look's offer 28 (my gate),
+  then Underfall's one head with the climb, the trunk and the pods
+  (their gate on that line; the only thing running past the hold).
