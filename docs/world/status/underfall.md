@@ -724,3 +724,16 @@ Gate: 3,537 passed, ONE failed, play `intents::go_to_a_seen_landmark_arrives_dry
 5. The pods drawn (Look; `pod_stopgap.rs` is a yellow pear), a picture of somebody hanging from one, letting go measured again under the falls rule.
 6. The rubble by the wagon turned (Rig's walker). The hunter's come-back lines (owner). The fall's box out (Look). The shoulder at rest 6.
    Engine's `tests/creases.rs` (aac85b9a) sweeps the whole Underfall for places that hold a body: run it on new ground.
+
+## 12-24, afternoon (next hold 19:20Z)
+
+**17b3f059 is on the line** (6ea23a28): climb, trunk with bark, two pods. Gate PASS, 3,546. The page's room check fails for everybody (wall clock; Systems).
+
+**Rig's blind walks** (`playtests/2026-12-24_hunt1`, `_climb2` on claude/world-rig): nobody got up. Three of five ended on the boulder at (-0.8, 563.1); it
+and its stair come out first (worker, wt/climb27). Their picture drew no lights.
+
+**Running**: wt/climb27 (decoys, film, rest 6), wt/hill27 (the low hill, coordinator's go on `hill27/wake_both.jpg`; the crag behind `layout::CRAG_LAID`).
+
+**Queued, from the walks**: the giant tree's root WALLS seen from the water look climbable and are not: one walker lost 100 s swimming along them and got
+boxed in between two. Either every root's side takes a hand from the water, or the wall plainly says no and the nose plainly says yes.
+The hurt hunter is asked for help by three of five and never reacts again: the come-back lines (`open20/come_back_lines.patch.txt`) wait on the owner.
