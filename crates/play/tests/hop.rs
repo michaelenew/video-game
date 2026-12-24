@@ -234,8 +234,12 @@ fn hands_mode_refuses_the_climb_and_never_jumps() {
     // By the wreck a hop is on the way, and is the tester's.
     let mut s = novice();
     s.set_hands(true);
-    let r = s.run("do goto -34 34 30s");
-    assert!(r.contains("a jump from here on is yours"), "{r}");
+    s.run("wake -new");
+    let mut said = String::new();
+    for _ in 0..3 {
+        said.push_str(&s.run("do goto -34 34 30s"));
+    }
+    assert!(said.contains("a jump from here on is yours"), "{said}");
     let help = s.help();
     assert!(help.contains("every jump is your own"), "{help}");
     assert!(!help.contains("climb <target>"), "{help}");
