@@ -1490,8 +1490,25 @@ fn resolve_among(
             }
         }
 
+        // **Most frames touch nothing**, and are told so by the boxes at the
+        // body's own height alone. The walk below hands on the first box that
+        // moves the body, and until one does the body is where it was asked
+        // from -- so if none of these would, none of the rest does either, and
+        // the walk through every height is not taken.
         let reach = radius.add(RESOLVE_REACH);
-        for solid in ground.around(pos, reach) {
+        let (feet, head) = (pos.y, pos.y.add(height));
+        let touched = ground
+            .near_between(
+                V3::new(pos.x.sub(reach), feet, pos.z.sub(reach)),
+                V3::new(pos.x.add(reach), head, pos.z.add(reach)),
+            )
+            .any(|s| {
+                head.raw() > s.min.y.raw()
+                    && feet.raw() < s.max.y.raw()
+                    && s.side_push(pos.x, pos.z, radius, feet, head).is_some()
+            });
+        let meets = touched.then(|| ground.around(pos, reach));
+        for solid in meets.into_iter().flatten() {
             let feet = pos.y;
             let head = pos.y.add(height);
             if head.raw() <= solid.min.y.raw() || feet.raw() >= solid.max.y.raw() {
@@ -1854,7 +1871,11 @@ fn off_the_face(vel: V3, side: SidePush) -> V3 {
 fn headroom(ground: &Terrain, at: V3, radius: Fx, height: Fx) -> bool {
     let feet = at.y.add(SKIN);
     let head = at.y.add(height);
-    !ground.around(at, radius).any(|s| {
+    let (lo, hi) = (
+        V3::new(at.x.sub(radius), feet, at.z.sub(radius)),
+        V3::new(at.x.add(radius), head, at.z.add(radius)),
+    );
+    !ground.near_between(lo, hi).any(|s| {
         s.min.y.raw() < head.raw()
             && s.max.y.raw() > feet.raw()
             && match s.shape {
@@ -1868,8 +1889,13 @@ fn supported_among(ground: &Terrain, pos: V3, radius: Fx) -> bool {
     if pos.y.sub(ground.relief_at(pos.x, pos.z)).abs().raw() <= SKIN.raw() {
         return true;
     }
+    // Only a top within a skin of the feet holds them up.
+    let (lo, hi) = (
+        V3::new(pos.x.sub(radius), pos.y.sub(SKIN), pos.z.sub(radius)),
+        V3::new(pos.x.add(radius), pos.y.add(SKIN), pos.z.add(radius)),
+    );
     ground
-        .around(pos, radius)
+        .near_between(lo, hi)
         .any(|s| s.over(pos.x, pos.z, radius) && pos.y.sub(s.max.y).abs().raw() <= SKIN.raw())
 }
 
