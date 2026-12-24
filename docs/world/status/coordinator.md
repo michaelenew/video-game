@@ -2397,3 +2397,14 @@ Underfall round 13 goes now.
 - Known faults on the line: the swimmer vanishes looking up (Engine,
   first at 10:10Z); the climb's catch carries the eye through the stone
   (Underfall, first at 10:10Z).
+
+## 2026-12-24 09:27 UTC — Look's offer 23 merged (the death fall, rows 4 and 29); the hold
+
+- Merged whole (fast-forward): 09700390, gated at that commit on the
+  line a8514cae: PASS 517 s, 3505 passed, TIMING OK. Not the branch's
+  head: that holds the trunk, whose solids fail six tests (a bough under
+  a roof crystal at (-161, 602), the root's tip in a water exit at
+  (-105, 636), and four that follow); Underfall mends them first.
+- The hold: all four leads stopped by 09:30Z. Wake set for 10:10Z.
+- New rule: a shape handed from one lead to another comes with its own
+  full gate.
