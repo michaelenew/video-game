@@ -60,7 +60,7 @@ pub struct Slab {
 /// The slabs, from the bottom up: two throws, the long ride for the view, and
 /// the way out. Each waits level with one rest and stops level with the next.
 pub const SLABS: [Slab; 4] = [
-    slab((-1750, 55750), 290, 545, 4055, 1600),  // S1
+    slab((-1755, 55760), 280, 545, 4055, 1600),  // S1
     slab((1530, 54540), 300, 5060, 5140, 600),   // S2
     slab((-500, 55895), 240, 10680, 4520, 1600), // S3
     slab((-2320, 55810), 240, 15710, 3290, 500), // S4
@@ -154,9 +154,9 @@ pub const LIPS: [Stone; 5] = [
 /// faces stone and not the water. Its middle, its radius and its top; it goes
 /// down the rest's own face, so that edge is closed. The slab's side is open.
 pub const OUTCROP: [((i32, i32), i32, i32); 3] = [
-    ((-790, 55720), 110, 785),
-    ((-976, 55770), 130, 765),
-    ((-1140, 55740), 70, 690),
+    ((-775, 55745), 110, 785),
+    ((-975, 55805), 130, 765),
+    ((-1150, 55765), 70, 690),
 ];
 /// How far down the outcrop goes: the first rest's underside.
 const OUTCROP_FOOT: i32 = 405;
@@ -216,6 +216,37 @@ const SMALL_LIGHT: u8 = 2;
 /// how far to the side of the way, centimetres.
 const EDGE: (i32, i32) = (130, 230);
 
+/// **Three small lights round the first rest**, from where hands bring one up
+/// over its front to beside the way on to the slab, closing up toward it:
+/// `(bearing from the middle, thousandths of a turn from +x toward +z; how far
+/// out, centimetres)`.
+const ROUND_R0: [(i32, i32); 3] = [(83, 400), (250, 250), (355, 380)];
+/// **The stones a small light says to go to**, where the way turns hard: the
+/// second rest off the lift, the curve after it, and the one after the third.
+const TURNS: [usize; 7] = [4, 5, 6, 7, 12, 13, 14];
+/// On the side one comes from, how far in from the rim and how far round from
+/// the line walked, away from the next stone (thousandths of a turn).
+const ON_RIM: (i32, i32) = (45, 139);
+
+/// Where the light on stone `i` of [`TURNS`] stands: map metres.
+fn turn_light(i: usize) -> V3 {
+    let s = &STONES[i];
+    let mid = V3::new(cm(s.at.0), cm(s.top), cm(s.at.1));
+    let toward = |p: (i32, i32)| {
+        V3::new(cm(p.0 - s.at.0), Fx::ZERO, cm(p.1 - s.at.1)).normalized()
+    };
+    // The second rest is come to off the first slab.
+    let from = if i == 4 { SLABS[0].at } else { STONES[i - 1].at };
+    let (came, next) = (toward(from), toward(STONES[i + 1].at));
+    let turns = crate::math::atan2_turns(came.z, came.x);
+    let round = |by: i32| V3::from_turns(turns.add(Fx::ratio(by, 1000)));
+    let (a, b) = (round(ON_RIM.1), round(-ON_RIM.1));
+    let dot = |v: V3| v.x.mul(next.x).add(v.z.mul(next.z)).raw();
+    let way = if dot(a) < dot(b) { a } else { b };
+    let r = if s.wide > 0 { s.half.min(s.wide) } else { s.half };
+    mid.add(way.scale(cm(r - ON_RIM.0)))
+}
+
 /// **The seven lights that climb beside the fall**: one cluster standing on
 /// each rest, growing up where its solid crystal is. Lit from the start until
 /// the drawing has a dark one.
@@ -245,6 +276,18 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
             .add(side.scale(cm(EDGE.1)));
         small(at, k as u32)
     });
+    let round = ROUND_R0
+        .iter()
+        .take(if LAID { ROUND_R0.len() } else { 0 })
+        .map(move |&(bearing, out)| {
+            let way = V3::from_turns(Fx::ratio(bearing, 1000));
+            let at = RESTS[0].middle().add(way.scale(cm(out)));
+            small(at, bearing as u32)
+        });
+    let turns = TURNS
+        .iter()
+        .take(if LAID { TURNS.len() } else { 0 })
+        .map(move |&i| small(turn_light(i), i as u32));
     (0..n)
         .map(|k| {
             let r = &RESTS[k];
@@ -268,6 +311,8 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
         })
         .chain(first)
         .chain(lifts)
+        .chain(round)
+        .chain(turns)
 }
 
 /// **Where one goes on from rest `k`**: the point on its rim, map
@@ -356,9 +401,14 @@ impl Rest {
     }
 }
 
-/// The rests' crystals and the outcrop. The stones are the course's (`underfall::course`).
+/// The rests' crystals. The stones are the course's (`underfall::course`).
 pub fn solids() -> Vec<Solid> {
-    let rocks = OUTCROP.iter().map(|&((x, z), r, top)| {
+    RESTS.iter().map(Rest::great_crystal).collect()
+}
+
+/// The outcrop's rocks ([`OUTCROP`]).
+pub fn outcrop() -> impl Iterator<Item = Solid> {
+    OUTCROP.iter().map(|&((x, z), r, top)| {
         Solid::round(
             cm(x),
             cm(z),
@@ -368,8 +418,7 @@ pub fn solids() -> Vec<Solid> {
             cm(r * 7 / 10),
             Material::Rock,
         )
-    });
-    RESTS.iter().map(Rest::great_crystal).chain(rocks).collect()
+    })
 }
 
 /// Slab `k` as a drift, at the bottom of its travel.
