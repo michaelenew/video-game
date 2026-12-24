@@ -1,0 +1,953 @@
+diff --git a/crates/eye/examples/minds.rs b/crates/eye/examples/minds.rs
+new file mode 100644
+index 00000000..bdd874b2
+--- /dev/null
++++ b/crates/eye/examples/minds.rs
+@@ -0,0 +1,72 @@
++//! **An animal of the Shelf's plain that minds a walker**, on the walk itself
++//! (`sim::breed::shadow`): he walks from one point to another on real input,
++//! and every so often the picture he has is drawn.
++//!
++//! ```text
++//! cargo run --release -p eye --example minds -- <x> <z> <to x> <to z> <frames> <every> <out stem> [stop|back|herd]
++//! ```
++//!
++//! `stop`: for the last third he stands and looks at the animal; `back`: he
++//! stands and looks away from it, and in the last picture he has turned round.
++//! `herd`: the herd (`sim::breed::herd`), and he walks on.
++
++use sim::input::Input;
++use sim::{Class, Fx, V3, World};
++
++fn main() {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let n: Vec<i32> = args.iter().take(6).filter_map(|a| a.parse().ok()).collect();
++    let [x, z, tx, tz, frames, every] = n[..] else {
++        eprintln!("minds <x> <z> <to x> <to z> <frames> <every> <out stem> [stop|back|herd]");
++        std::process::exit(2);
++    };
++    let stem = args.get(6).map_or("target/minds", |s| s.as_str());
++    let then = args.get(7).map_or("", |s| s.as_str());
++    let herd = then == "herd";
++    let kind = if herd {
++        sim::breed::herd::KIND
++    } else {
++        sim::breed::shadow::KIND
++    };
++    let c = [Class::Champion];
++    let j = sim::valley::Journey::default();
++    let mut w = World::arrive(c, j, sim::underfall::START, None, 1);
++    let up = Fx::from_int(sim::underfall::layout::SHELF_TOP);
++    let o = w.map_origin();
++    w.players[0].pos = V3::new(Fx::from_int(x), up, Fx::from_int(z)).sub(o);
++    w.players[0].fall_over = w.players[0].pos.y;
++    let to = V3::new(Fx::from_int(tx), up, Fx::from_int(tz)).sub(o);
++    for t in 1..=frames {
++        let at = w.players[0].pos;
++        let ground = w.terrain();
++        let body = w.bred.body_of(kind, w.frame as i32, o, &ground, true);
++        let p = body.map_or(to, |l| l.pos());
++        let yaw = |d: V3| sim::math::atan2_turns(d.z, d.x).raw() as u16;
++        let stopped = !then.is_empty() && !herd && t > frames * 2 / 3;
++        let turned = if then == "back" && t < frames {
++            32768
++        } else {
++            0
++        };
++        let (keys, yaw) = if stopped {
++            (0, yaw(p.sub(at)).wrapping_add(turned))
++        } else {
++            (Input::W, yaw(to.sub(at)))
++        };
++        w.advance([Input::looking_at(keys, yaw, 0)]);
++        if t % every == 0 {
++            let l = w.bred.body_of(kind, w.frame as i32, o, &w.terrain(), true);
++            let l = l.expect("the animal");
++            let far = sim::math::wide_flat_dist(l.pos(), w.players[0].pos);
++            println!("{t}: {:.0} m off, act {}", far.to_f32_for_render(), l.act);
++            let turns = yaw as f32 / 65536.0;
++            let (s, c) = (turns * std::f32::consts::TAU).sin_cos();
++            let mut opts = eye::Options::new(640, 360);
++            opts.look = Some(eye::Look::toward([0.0; 3], [c * 40.0, -3.0, s * 40.0]));
++            let out = format!("{stem}-{t}.png");
++            eye::draw_with(&w, 0, &opts)
++                .write_png(&out)
++                .expect("the picture");
++        }
++    }
++}
+diff --git a/crates/sim/src/breed/brain.rs b/crates/sim/src/breed/brain.rs
+index da80d53c..e3a1a6ee 100644
+--- a/crates/sim/src/breed/brain.rs
++++ b/crates/sim/src/breed/brain.rs
+@@ -294,6 +294,11 @@ impl Brain {
+         }
+     }
+ 
++    /// It does nothing of its own till then (`super::shadow`).
++    pub(super) fn wait(&mut self, until: i32) {
++        self.rest_until = until;
++    }
++
+     /// Where its home is, if it has one: set it, or it is where the guard
+     /// first stood.
+     pub fn home_at(&mut self, p: V3) {
+diff --git a/crates/sim/src/breed/herd.rs b/crates/sim/src/breed/herd.rs
+new file mode 100644
+index 00000000..d35bbf8d
+--- /dev/null
++++ b/crates/sim/src/breed/herd.rs
+@@ -0,0 +1,100 @@
++//! **The herd** (the Shelf's plain, `crate::shelf::open::fauna`): a swarm, one
++//! record drawn as many, whose members give way to a fighter who comes through
++//! them and close up behind him. It is no danger: it stands, and struck it
++//! runs.
++//!
++//! **An experiment, made to be thrown away**: this file, its row of
++//! `fauna::HOMES`, and the lines of `breed::world`, `breed::swarm` and `breed`
++//! that name it.
++//!
++//! **Where he is among them is in the record**: in how far it was aimed to
++//! throw (`Live::dist`), which nothing reads of an animal that is not throwing,
++//! and this one never throws. The way he goes is the way it faces: it turns to
++//! it as he comes. So the members' places are still a function of the record,
++//! the frame and the floor, and it is no byte of the snapshot.
++
++use super::actor::Actor;
++use super::brain::{Brain, Choice};
++use super::place::Place;
++use super::senses::Subject;
++use crate::fixed::{Fx, cos_turns, sin_turns};
++use crate::math::{V3, wide_flat_dist};
++
++/// Its row of `breed::bred::TABLE`.
++pub const KIND: usize = 8;
++
++/// Half the lane they leave him, and how far to either side of him they move
++/// at all (m).
++const LANE: Fx = Fx::from_int(3);
++const WIDE: Fx = Fx::from_int(9);
++/// How far ahead of him and behind him it is open (m), least at the ends.
++const LONG: Fx = Fx::from_int(11);
++/// It turns the way he goes from this near (m); struck, it runs while he is.
++const MINDS: Fx = Fx::from_int(45);
++/// Slower than this he is standing (m a frame).
++const STILL: Fx = Fx::ratio(1, 60);
++
++/// What it does with a fighter near it, or `None` with none: it walks its ring.
++pub(super) fn does(
++    brain: &mut Brain,
++    me: &Actor,
++    fighters: &[Subject],
++    place: &dyn Place,
++) -> Option<Choice> {
++    let him = nearest(me.at, fighters)?;
++    if brain.engaged() {
++        let away = me.at.add(me.at.sub(him.at));
++        return Some(brain.amble(me, away, Fx::ONE, place));
++    }
++    let pace = V3::new(him.velocity.x, Fx::ZERO, him.velocity.z);
++    if pace.len() <= STILL {
++        // It goes on round its ring; with him close by it stands.
++        return None;
++    }
++    let on = crate::math::wide_normalized(pace);
++    Some(super::shadow::faces(me, me.at.add(on.scale(WIDE))))
++}
++
++fn nearest(at: V3, fighters: &[Subject]) -> Option<&Subject> {
++    fighters
++        .iter()
++        .filter(|f| wide_flat_dist(f.at, at) <= MINDS && f.at.y.sub(at.y).abs() <= LONG)
++        .min_by_key(|f| wide_flat_dist(f.at, at).raw())
++}
++
++/// Where he is from its middle, as its record keeps it: centimetres east and
++/// south, a half word each. Nought for nobody near.
++pub(super) fn note(at: V3, fighters: &[Subject]) -> i32 {
++    let cm = |v: Fx| ((v.raw() as i64 * 100) >> 16) as i16;
++    nearest(at, fighters).map_or(0, |f| {
++        let d = f.at.sub(at);
++        // (Dead centre is a centimetre off it.)
++        (((cm(d.x) as i32) << 16) | (cm(d.z) as u16 as i32)).max(i32::MIN + 1)
++    })
++}
++
++/// **Where a member that would be at `m` from the middle stands with him
++/// there** (`note`): moved straight aside off the lane along `facing`, the
++/// less the further it was from him, so none passes another.
++pub(super) fn gives_way(m: V3, note: i32, facing: Fx) -> V3 {
++    if note == 0 {
++        return m;
++    }
++    let back = |v: i16| Fx::from_raw(((v as i64) << 16).div_euclid(100) as i32);
++    let him = V3::new(back((note >> 16) as i16), Fx::ZERO, back(note as i16));
++    let (ax, az) = (cos_turns(facing), sin_turns(facing));
++    let d = m.sub(him);
++    let along = d.x.mul(ax).add(d.z.mul(az)).abs();
++    let aside = d.z.mul(ax).sub(d.x.mul(az));
++    if along >= LONG || aside.abs() >= WIDE {
++        return m;
++    }
++    // Whole beside him, and none at the ends: smooth at both.
++    let near = Fx::ONE.sub(along.div(LONG));
++    let open = near.mul(near).mul(Fx::from_int(3).sub(near).sub(near));
++    let push = LANE.mul(open).mul(Fx::ONE.sub(aside.abs().div(WIDE)));
++    // From one side of the lane's middle to the other over a metre each way,
++    // and not at a step: he may bend his way among them.
++    let push = push.mul(aside.max(Fx::ONE.neg()).min(Fx::ONE));
++    V3::new(m.x.sub(az.mul(push)), m.y, m.z.add(ax.mul(push)))
++}
+diff --git a/crates/sim/src/breed/mod.rs b/crates/sim/src/breed/mod.rs
+index 2e6ef07c..601efd0a 100644
+--- a/crates/sim/src/breed/mod.rs
++++ b/crates/sim/src/breed/mod.rs
+@@ -75,6 +75,7 @@ pub mod ecology_baked;
+ pub mod ecology_place;
+ pub mod girth;
+ pub mod habitat;
++pub mod herd;
+ pub mod homes;
+ pub mod locomotion;
+ pub mod marks;
+@@ -87,6 +88,7 @@ pub mod posture;
+ pub mod rear;
+ pub mod search;
+ pub mod senses;
++pub mod shadow;
+ pub mod shape;
+ pub mod stone;
+ pub mod strike;
+diff --git a/crates/sim/src/breed/shadow.rs b/crates/sim/src/breed/shadow.rs
+new file mode 100644
+index 00000000..ac85cac5
+--- /dev/null
++++ b/crates/sim/src/breed/shadow.rs
+@@ -0,0 +1,166 @@
++//! **The shadow** (the Shelf's plain, `crate::shelf::open::fauna`): one animal
++//! that minds whoever crosses. It goes along with a walker, ahead of him and to
++//! one side, as well as its legs can; it stands and looks back while he stands
++//! and looks at it; it comes nearer while he stands and looks elsewhere.
++//!
++//! **An experiment, made to be thrown away**: this file, its row of
++//! `fauna::HOMES`, and the lines of `breed::world` and `breed` that name it.
++//!
++//! **What it does is a function of where it is, where the fighter is and what
++//! is on his screen this frame**, and of nothing it remembers, so it is no byte
++//! of the snapshot. Its own mind has it from [`NEAR`] on, only once he can see
++//! it there, and that mind is given its first glance of him then: so there is
++//! always a reaction and a whole windup between seeing it and being struck.
++
++use super::actor::{Act, Actor};
++use super::brain::{Brain, Choice};
++use super::place::Place;
++use super::senses::Subject;
++use super::world::Seen;
++use crate::fixed::Fx;
++use crate::math::{V3, atan2_turns, wide_flat_dist};
++
++/// Its row of `breed::bred::TABLE`.
++pub const KIND: usize = 32;
++
++/// It minds a fighter this near (m); past that it walks its ring.
++const MINDS: Fx = Fx::from_int(180);
++/// Where it keeps to beside one who is walking: this far ahead of him and
++/// this far to the side it is on already (m).
++const AHEAD: Fx = Fx::from_int(42);
++const ASIDE: Fx = Fx::from_int(24);
++/// It is slower than he is, so it makes for the first point along his way it
++/// can be at before he is [`AHEAD`] short of it: points this far apart (m),
++/// and this many of them.
++const STEP: Fx = Fx::from_int(8);
++const STEPS: i32 = 16;
++/// Standing where it waits for him, it does not shift for less than this (m).
++const SHIFT: Fx = Fx::from_int(4);
++/// How near it comes to one who stands and does not look (m, middle to middle),
++/// and from how near its own mind has it, if he can see it there.
++const NEAR: Fx = Fx::from_int(13);
++const ITS_OWN: Fx = Fx::from_int(15);
++/// How long it stands before its own mind does anything (frames).
++const BEAT: i32 = 45;
++/// He looks at it when it is this near the middle of his screen (turns).
++pub const LOOK: Fx = Fx::ratio(1, 18);
++/// Slower than this he is standing (m a frame).
++const STILL: Fx = Fx::ratio(1, 60);
++/// It creeps up at this share of its top speed (as `Choice::Go` has it: a pace
++/// goes as its root).
++const CREEP: Fx = Fx::ratio(1, 2);
++/// How far off facing him it stands before it turns to him again, and how near
++/// facing him it stops (turns).
++const OFF: Fx = Fx::ratio(1, 16);
++const ROUND: Fx = Fx::ratio(1, 64);
++/// How far ahead of itself it looks for a drop (m).
++const FEELS: Fx = Fx::from_int(9);
++/// The ground it keeps to, on the map (m): west of the climb-out, east of the
++/// mountain's foot, north of the lid's bare end and south of the worn way.
++const PEN: [(i32, i32); 2] = [(-330, -45), (50, 560)];
++
++/// **What it does about the nearest fighter**, or `None`: nobody it minds, or
++/// its own mind has it.
++pub(super) fn does(
++    brain: &mut Brain,
++    me: &Actor,
++    now: i32,
++    fighters: &[Subject],
++    map_origin: V3,
++    (seen, watched): (Seen, Seen),
++    place: &dyn Place,
++) -> Option<Choice> {
++    if brain.engaged() || !me.idle() {
++        return None;
++    }
++    let him = fighters
++        .iter()
++        .min_by_key(|f| wide_flat_dist(f.at, me.at).raw())?;
++    let gap = wide_flat_dist(him.at, me.at);
++    // One in the cavern under it is nobody.
++    if gap > MINDS || him.at.y.sub(me.at.y).abs() > ITS_OWN {
++        return None;
++    }
++    let own = gap <= ITS_OWN && !brain.cooling();
++    let half = me.height();
++    let middle = me.at.add(V3::new(Fx::ZERO, half, Fx::ZERO));
++    if own && seen(middle, Fx::ZERO) {
++        return None;
++    }
++    // Its own mind will begin with a beat: he turns round, and there it is.
++    brain.wait(now + BEAT);
++    let pace = V3::new(him.velocity.x, Fx::ZERO, him.velocity.z);
++    let (to, share) = if pace.len() > STILL {
++        // Beside his way, on the side of it that it is on.
++        let on = crate::math::wide_normalized(pace);
++        let across = V3::new(on.z.neg(), Fx::ZERO, on.x);
++        let rel = me.at.sub(him.at);
++        let along = |d: V3| rel.x.mul(d.x).add(rel.z.mul(d.z));
++        let side = if along(across) < Fx::ZERO {
++            ASIDE.neg()
++        } else {
++            ASIDE
++        };
++        let least = AHEAD.max(along(on));
++        let point = |i: i32| {
++            let far = least.add(STEP.mul(Fx::from_int(i)));
++            him.at.add(on.scale(far)).add(across.scale(side))
++        };
++        let top = me.gait_for(Fx::ONE).speed;
++        let his = pace.len().mul(Fx::from_int(crate::TICK_HZ as i32));
++        let in_time = |i: i32| {
++            let left = least.sub(AHEAD).add(STEP.mul(Fx::from_int(i)));
++            wide_flat_dist(point(i), me.at).div(top) <= left.div(his)
++        };
++        let to = point((0..STEPS).find(|i| in_time(*i)).unwrap_or(STEPS));
++        if matches!(me.act, Act::Stand) && wide_flat_dist(to, me.at) <= SHIFT {
++            return Some(faces(me, him.at));
++        }
++        (to, Fx::ONE)
++    } else if gap <= NEAR || watched(middle, Fx::ZERO) {
++        return Some(faces(me, him.at));
++    } else {
++        (him.at, CREEP)
++    };
++    let to = penned(V3::new(to.x, me.at.y, to.z), map_origin);
++    let way = to.sub(me.at);
++    let far = crate::math::wide_flat_len(way);
++    if far <= Fx::ONE {
++        return Some(faces(me, him.at));
++    }
++    let next = me
++        .at
++        .add(crate::math::wide_normalized(way).scale(FEELS))
++        .add(map_origin);
++    if crate::underfall::rent::open_to_sky(next.x.to_int(), next.z.to_int()) {
++        return Some(faces(me, him.at));
++    }
++    Some(brain.amble(me, to, share.min(far.div(FEELS)), place))
++}
++
++/// It stands, turned to him: round on the spot when he has got well off its
++/// nose, and not a little at a time.
++pub(super) fn faces(me: &Actor, him: V3) -> Choice {
++    let rel = me.to_own(him);
++    let off = atan2_turns(rel.z, rel.x);
++    let turning = matches!(me.act, Act::Go { .. });
++    if off.abs() <= if turning { ROUND } else { OFF } {
++        return Choice::Stand;
++    }
++    Choice::Settle {
++        share: Fx::ZERO,
++        turn: off.div(me.turn_rate()),
++    }
++}
++
++/// A point of the world held inside the ground it keeps to.
++fn penned(p: V3, map_origin: V3) -> V3 {
++    let hold = |v: Fx, o: Fx, (a, b): (i32, i32)| {
++        v.max(Fx::from_int(a).sub(o)).min(Fx::from_int(b).sub(o))
++    };
++    V3::new(
++        hold(p.x, map_origin.x, PEN[0]),
++        p.y,
++        hold(p.z, map_origin.z, PEN[1]),
++    )
++}
+diff --git a/crates/sim/src/breed/swarm.rs b/crates/sim/src/breed/swarm.rs
+index a984042a..fe1e56c8 100644
+--- a/crates/sim/src/breed/swarm.rs
++++ b/crates/sim/src/breed/swarm.rs
+@@ -58,6 +58,11 @@ pub struct SwarmRecord {
+     /// Its members swim: in water they are at the swarm's depth. A land
+     /// swarm's stand on whatever is under them, the bed of the lake too.
+     pub swims: bool,
++    /// Where a fighter is that its members give way to ([`super::herd`]);
++    /// nought for nobody.
++    pub him: i32,
++    /// Which way he goes, turns.
++    pub his: Fx,
+ }
+ 
+ /// How far each sector is open, as a share of the spread: `1` is clear all
+@@ -78,6 +83,8 @@ impl SwarmRecord {
+             spread: s.spread,
+             count: s.count,
+             swims: a.caps.swims,
++            him: 0,
++            his: Fx::ZERO,
+         })
+     }
+ 
+@@ -183,7 +190,7 @@ impl SwarmRecord {
+         let blocked = parting.iter().any(|o| *o < Fx::ONE);
+         let n = (self.count as usize).min(MAX_SWARM).min(out.len());
+         for (i, slot) in out[..n].iter_mut().enumerate() {
+-            let mut m = self.member(i, frame, &parting);
++            let mut m = super::herd::gives_way(self.member(i, frame, &parting), self.him, self.his);
+             if blocked {
+                 for _ in 0..4 {
+                     let to = self.at.add(V3::new(m.x, self.lift(), m.z));
+diff --git a/crates/sim/src/breed/world.rs b/crates/sim/src/breed/world.rs
+index f0c9e06c..964ff192 100644
+--- a/crates/sim/src/breed/world.rs
++++ b/crates/sim/src/breed/world.rs
+@@ -1639,7 +1639,7 @@ impl Pool {
+         place: &dyn Place,
+         map_origin: V3,
+         kinds: std::ops::Range<usize>,
+-        seen: Seen,
++        (seen, watched): (Seen, Seen),
+     ) -> Stepped {
+         let mut out = Stepped::NONE;
+         if !self.on {
+@@ -1696,12 +1696,32 @@ impl Pool {
+             }
+             out.blows[slot] = with_kind(kind, |k| {
+                 load(k, l, now, origin);
+-                k.brain
+-                    .mild(lid.is_some() && kind == crate::shelf::open::fauna::MILD);
++                k.brain.mild(
++                    lid.is_some()
++                        && matches!(kind, crate::shelf::open::fauna::MILD | super::herd::KIND),
++                );
+                 if let Some(p) = part {
+                     k.brain.anchor_at(run_flat(p, hour, map_origin));
+                 }
+-                k.brain.notice(now, &k.actor, &subjects[..n], &around);
++                // The one that minds you, while its own mind has not got you.
++                let shadow = match (kind, lid.is_some() && !stunned) {
++                    (super::shadow::KIND, true) => super::shadow::does(
++                        &mut k.brain,
++                        &k.actor,
++                        now,
++                        fighters,
++                        map_origin,
++                        (seen, watched),
++                        place,
++                    ),
++                    (super::herd::KIND, true) => {
++                        super::herd::does(&mut k.brain, &k.actor, fighters, place)
++                    }
++                    _ => None,
++                };
++                if shadow.is_none() {
++                    k.brain.notice(now, &k.actor, &subjects[..n], &around);
++                }
+                 let by_it = fighters
+                     .iter()
+                     .filter(|f| gap(f.at, k.actor.at) <= run::by_it())
+@@ -1716,7 +1736,9 @@ impl Pool {
+                 let alone =
+                     part.is_some() && !k.brain.engaged() && !k.brain.cooling() && by_it.is_none();
+                 let mut called = false;
+-                let own = if stunned || alone {
++                let own = if let Some(does) = shadow {
++                    does
++                } else if stunned || alone {
+                     Choice::Stand
+                 } else {
+                     let choice = k.brain.think_in(&k.actor, now, &around);
+@@ -1746,6 +1768,7 @@ impl Pool {
+                         if !stunned
+                             && lid.is_some()
+                             && k.actor.idle()
++                            && shadow.is_none()
+                             && homeward[slot].is_none() =>
+                     {
+                         ambled(
+@@ -1792,6 +1815,9 @@ impl Pool {
+                     k.brain.landed();
+                 }
+                 store(k, l, share, now, origin);
++                if lid.is_some() && kind == super::herd::KIND && l.act < 2 {
++                    l.dist = super::herd::note(l.pos(), fighters);
++                }
+                 // The blow knows which move: stored just above.
+                 blow.map(|b| Blow {
+                     index: l.index,
+@@ -1868,7 +1894,9 @@ impl Pool {
+         for (slot, home) in homeward.iter_mut().enumerate() {
+             let l = self.live[slot];
+             let far = match lid_home(l.kind as usize, hour, map_origin) {
+-                Some((_, seen)) if up(&l) => far.mul(seen),
++                Some((_, seen)) if up(&l) => {
++                    far.mul(seen.min(Fx::from_int(crate::shelf::open::fauna::RESTS)))
++                }
+                 _ => far,
+             };
+             if !l.here() || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {
+@@ -2221,13 +2249,17 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
+     if !l.alive() {
+         return None;
+     }
++    // The herd keeps its places whichever way it turns.
++    let herd = l.kind as usize == super::herd::KIND && up(l);
+     let s = TABLE[l.kind as usize].genome.mind.swarm;
+     (s.count > 0).then_some(super::swarm::SwarmRecord {
+         at: stands(l),
+-        heading: l.facing(),
++        heading: if herd { Fx::ZERO } else { l.facing() },
+         spread: s.spread,
+         count: s.count,
+         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
++        him: if herd && l.act < 2 { l.dist } else { 0 },
++        his: l.facing(),
+     })
+ }
+ 
+@@ -2237,6 +2269,8 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
+ pub fn swarm_fallen(l: &Live, place: &dyn Place, out: &mut [V3]) -> usize {
+     let mut was = *l;
+     was.health = 1;
++    // (The frame it died on, now, and nobody they give way to.)
++    was.dist = 0;
+     let lid = lid_of(l, place);
+     let place: &dyn Place = match &lid {
+         Some(lid) => lid,
+diff --git a/crates/sim/src/shelf/open/fauna.rs b/crates/sim/src/shelf/open/fauna.rs
+index 50976ed5..f931915a 100644
+--- a/crates/sim/src/shelf/open/fauna.rs
++++ b/crates/sim/src/shelf/open/fauna.rs
+@@ -47,6 +47,9 @@ pub const FAR: i32 = 2;
+ /// **A lurker at the Oven's own**: it is not for seeing from afar, and awake
+ /// it holds one of the four places from something that is.
+ pub const CLOSE: i32 = 1;
++/// **None rests at more than this many**: a fighter in the cavern under it is
++/// 190 m off, and would keep it from its other home.
++pub const RESTS: i32 = 3;
+ /// How near its home counts as having come to an animal.
+ pub const REACH: i32 = 14;
+ /// With no fighter this near (m) an animal walks its ring, at this share of
+@@ -54,7 +57,7 @@ pub const REACH: i32 = 14;
+ pub const CALM: i32 = 18;
+ pub const AMBLE: i32 = 35;
+ 
+-pub const HOMES: [Home; 7] = [
++pub const HOMES: [Home; 9] = [
+     // By the climb-out: tall enough to hit, and [`MILD`].
+     at("the near grazer", 15, (-75, 580), (5, 1500), FAR),
+     // The great grazer, six metres tall.
+@@ -68,6 +71,23 @@ pub const HOMES: [Home; 7] = [
+     // (Rows 23 and 31, the southern hunter and the great walker, walked rings
+     // at (-56, 182) and (-236, 348): they are the quarrel now, `run::QUARREL`.)
+     at("the carpet", 0, (-192, 246), (6, 1800), FAR),
++    // It minds whoever crosses (`breed::shadow`): by the great walker's old ring.
++    at(
++        "the shadow",
++        crate::breed::shadow::KIND,
++        (-221, 319),
++        (12, 3600),
++        4,
++    ),
++    // It parts for whoever comes through (`breed::herd`): where the southern
++    // hunter's ring was, on the way from the climb-out.
++    at(
++        "the herd",
++        crate::breed::herd::KIND,
++        (-64, 185),
++        (6, 1800),
++        FAR,
++    ),
+     // Lying by the bones at the far end.
+     at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),
+ ];
+diff --git a/crates/sim/src/state/bred.rs b/crates/sim/src/state/bred.rs
+index 3354f171..4c99f1ba 100644
+--- a/crates/sim/src/state/bred.rs
++++ b/crates/sim/src/state/bred.rs
+@@ -77,6 +77,13 @@ impl World {
+                 aim::on_screen(i, looks[i], at, half, &scene)
+             })
+         };
++        // **Is anybody looking at that?** Near the middle of a screen, not
++        // somewhere on it.
++        let watched = |at: V3, _: Fx| {
++            (0..MAX_PLAYERS)
++                .filter(|&i| here_is[i])
++                .any(|i| aim::on_screen(i, looks[i], at, crate::breed::shadow::LOOK, &scene))
++        };
+         // **The place's own creatures** wake: the Underfall's rows in the
+         // Underfall, the Wood's in the Wood (`world::kinds_of`); anywhere
+         // else none do, and the ones already up rest as the fighters leave.
+@@ -86,7 +93,7 @@ impl World {
+             here,
+             origin,
+             world::kinds_of(arena),
+-            &seen,
++            (&seen, &watched),
+         )
+     }
+ 
+diff --git a/crates/sim/tests/knobs.rs b/crates/sim/tests/knobs.rs
+index 4e0c4e47..f5cceeb6 100644
+--- a/crates/sim/tests/knobs.rs
++++ b/crates/sim/tests/knobs.rs
+@@ -90,6 +90,13 @@ const LEVEL_DATA: &[&str] = &[
+     "hole.rs",
+     "marks.rs",
+     "nest.rs",
++    // **The two animals of the plain that mind a walker** (`breed/shadow.rs`,
++    // `breed/herd.rs`): two experiments, each made to be cut whole by deleting
++    // its file, so its distances are in it and not in the Oven, where cutting
++    // it would leave knobs that do nothing. What is kept of them becomes knobs;
++    // judged by `tests/shelf_minds.rs` and by the blind walks.
++    "shadow.rs",
++    "herd.rs",
+     // The run (`open/run.rs`): the scores of its two scenes, times and
+     // points on the lid; judged by `tests/shelf_run.rs`.
+     "run.rs",
+diff --git a/crates/sim/tests/shelf_minds.rs b/crates/sim/tests/shelf_minds.rs
+new file mode 100644
+index 00000000..4b8d3a90
+--- /dev/null
++++ b/crates/sim/tests/shelf_minds.rs
+@@ -0,0 +1,312 @@
++//! **The animals of the Shelf's plain that mind a walker**
++//! (`sim::breed::shadow`): what each does
++//! about one who crosses, on real input, and what of it is on his screen.
++//! `cargo test --release -p sim --test shelf_minds -- --nocapture`
++
++use sim::arena::ArenaId;
++use sim::breed::{herd, shadow, world as bw};
++use sim::shelf::open::run;
++use sim::{Class, Fx, Input, V3, World, aim, underfall, valley};
++
++fn m(v: i32) -> Fx {
++    Fx::from_int(v)
++}
++fn f(v: Fx) -> f32 {
++    v.to_f32_for_render()
++}
++
++fn flat(a: V3, b: V3) -> f32 {
++    f(sim::math::wide_flat_dist(a, b))
++}
++
++/// Three ways over the plain to the sinkhole, metres.
++const WAYS: [(&str, &[(i32, i32)]); 3] = [
++    ("from the thicket", &[(-190, 600), (-82, 32)]),
++    ("from the climb-out", &[(-38, 572), (-50, 450), (-82, 32)]),
++    (
++        "down the west side",
++        &[(-330, 480), (-310, 300), (-310, 110), (-280, 30), (-90, 26)],
++    ),
++];
++const MOMENTS: i32 = 20;
++
++struct Walk {
++    w: World,
++    look: Input,
++}
++
++/// What of an animal a walker has, this frame.
++#[derive(Clone, Copy, Debug)]
++struct Has {
++    away: f32,
++    on: bool,
++}
++
++impl Walk {
++    fn at(at: (i32, i32), frame: i32) -> Walk {
++        let c = [Class::Champion];
++        let j = valley::Journey::default();
++        let mut w = World::arrive(c, j, ArenaId::UNDERFALL, None, 1);
++        w.frame = frame as u32;
++        let p = V3::new(m(at.0), m(underfall::layout::SHELF_TOP), m(at.1)).sub(w.map_origin());
++        w.players[0].pos = p;
++        w.players[0].fall_over = p.y;
++        Walk {
++            w,
++            look: Input::default(),
++        }
++    }
++
++    fn me(&self) -> V3 {
++        self.w.players[0].pos.add(self.w.map_origin())
++    }
++
++    fn yaw_to(&self, x: Fx, z: Fx) -> u16 {
++        let at = self.me();
++        sim::math::atan2_turns(z.sub(at.z), x.sub(at.x)).raw() as u16
++    }
++
++    fn step(&mut self, keys: u16, yaw: u16) {
++        self.look = Input::looking_at(keys, yaw, 0);
++        self.w.advance([self.look]);
++    }
++
++    fn body(&self, kind: usize) -> Option<bw::Live> {
++        let (w, g) = (&self.w, self.w.terrain());
++        w.bred
++            .body_of(kind, w.frame as i32, w.map_origin(), &g, true)
++    }
++
++    fn has(&self, kind: usize) -> Option<Has> {
++        let l = self.body(kind)?;
++        let w = &self.w;
++        let ground = w.terrain();
++        let scene = aim::Scene {
++            stones: &[None; sim::stones::MAX_STONES],
++            players: &w.players,
++            effects: &w.effects,
++            quarry: &w.monsters,
++            critters: &w.critters,
++            bred: aim::BredView::NONE,
++            arena: &ground,
++        };
++        let up = l.pos().add(V3::new(Fx::ZERO, m(2), Fx::ZERO));
++        Some(Has {
++            away: f(sim::math::wide_flat_dist(l.pos(), w.players[0].pos)),
++            on: aim::in_view(0, self.look, up, sim::tuning::SCREEN_HALF_VIEW, &scene),
++        })
++    }
++}
++
++#[derive(Default, Debug)]
++struct Tally {
++    frames: i32,
++    /// On his screen in the open, within 30, 50 and 80 m.
++    on: [i32; 3],
++    /// The longest unbroken within 50 m.
++    long: i32,
++    nearest: f32,
++    hurt: i32,
++    each: Vec<i32>,
++}
++
++fn cross(way: &[(i32, i32)], frame: i32, kind: usize) -> Tally {
++    let mut k = Walk::at(way[0], frame);
++    let mut t = Tally {
++        nearest: f32::MAX,
++        ..Default::default()
++    };
++    let mut run = 0;
++    let (mut was, mut aside, mut tries) = (k.me(), 0, 0);
++    for &(x, z) in &way[1..] {
++        for held in 1..9000 {
++            let at = k.me();
++            if f(sim::math::wide_flat_dist(at, V3::new(m(x), at.y, m(z)))) < 2.0 {
++                break;
++            }
++            assert!(held < 8999, "stuck at {at:?}");
++            let hop = if held % 90 > 80 { Input::SPACE } else { 0 };
++            t.hurt += 1000.min(k.w.players[0].health.max(0)) - 1000;
++            k.w.players[0].health = 1000;
++            let mut yaw = k.yaw_to(m(x), m(z));
++            // Round a rock he is held up by.
++            if held % 60 == 0 {
++                aside = if flat(at, was) < 3.0 { 45 } else { 0 };
++                tries = if aside > 0 { tries + 1 } else { 0 };
++                // (A pocket of the mountain's tumble: ten metres on.)
++                if tries > 3 {
++                    let to = V3::new(m(x), at.y, m(z)).sub(at);
++                    let on = sim::math::wide_normalized(to).scale(m(10));
++                    let p = &mut k.w.players[0].pos;
++                    *p = p.add(V3::new(on.x, Fx::ZERO, on.z));
++                    p.y = m(underfall::layout::SHELF_TOP);
++                }
++                was = at;
++            }
++            if aside > 0 {
++                aside -= 1;
++                yaw = yaw.wrapping_add(16384);
++            }
++            k.step(Input::W | hop, yaw);
++            t.frames += 1;
++            let Some(h) = k.has(kind) else { continue };
++            t.nearest = t.nearest.min(h.away);
++            for (o, far) in t.on.iter_mut().zip([30.0, 50.0, 80.0]) {
++                *o += (h.on && h.away <= far) as i32;
++            }
++            run = if h.on && h.away <= 50.0 { run + 1 } else { 0 };
++            t.long = t.long.max(run);
++            if t.frames % 300 == 0 {
++                t.each.push(h.away as i32 * if h.on { 1 } else { -1 });
++            }
++        }
++    }
++    t
++}
++
++/// **What a walker has of it**, along the three ways from twenty moments.
++fn measure(kind: usize) -> [i32; 3] {
++    let mut seen = [0; 3];
++    for (which, (name, way)) in WAYS.into_iter().enumerate() {
++        let (mut three, mut longs, mut secs) = (0, Vec::new(), [0; 3]);
++        for k in 0..MOMENTS {
++            let t = cross(way, k * run::CYCLE / MOMENTS, kind);
++            three += (t.long >= 180) as i32;
++            longs.push(t.long);
++            for (s, o) in secs.iter_mut().zip(t.on) {
++                *s += o;
++            }
++            if k % 5 == 0 {
++                println!(
++                    "  {name} {k}: {} s, on {:?} s, longest {} s, nearest {:.0} m, hurt {}\n    every 5 s (minus: off the screen): {:?}",
++                    t.frames / 60,
++                    t.on.map(|o| o / 60),
++                    t.long / 60,
++                    t.nearest,
++                    t.hurt,
++                    t.each
++                );
++            }
++        }
++        seen[which] = three;
++        longs.sort();
++        println!(
++            "{name}: {three} of {MOMENTS} have it within 50 m on the screen for 3 s unbroken; \
++             the longest {} to {} s, middle {}; mean seconds within 30/50/80 m {:?}",
++            longs[0] / 60,
++            longs[19] / 60,
++            longs[10] / 60,
++            secs.map(|s| s / 60 / MOMENTS)
++        );
++    }
++    seen
++}
++
++#[test]
++fn a_walker_has_the_shadow() {
++    let seen = measure(shadow::KIND);
++    assert!(seen[0] >= 18 && seen[2] >= 15, "{seen:?}");
++}
++
++/// **The herd parts and closes**: run through from the climb-out's side, no
++/// member is within reach of him, none jumps, and behind him they stand where
++/// they stood.
++#[test]
++fn the_herd_parts_for_a_walker_and_closes_behind_him() {
++    let mut k = Walk::at((-60, 260), 0);
++    k.w.bred.slain = !(1 << herd::KIND);
++    let mut was = [V3::ZERO; 255];
++    let (mut near, mut jump, mut most, mut close) = (f32::MAX, 0.0f32, 0, f32::MAX);
++    let mut brush = 0;
++    for t in 0..1200 {
++        let yaw = k.yaw_to(m(-64), m(110));
++        if k.me().z > m(112) {
++            k.step(Input::W, yaw);
++        }
++        let l = k.body(herd::KIND).unwrap();
++        let mut at = [V3::ZERO; 255];
++        let n = bw::swarm_members(&l, k.w.frame as i32, &k.w.terrain(), &mut at);
++        let him = k.w.players[0].pos;
++        for i in 0..n {
++            near = near.min(flat(at[i], him));
++            brush = brush.max((0..n).filter(|&i| flat(at[i], him) < 2.0).count());
++            if t > 0 {
++                jump = jump.max(flat(at[i], was[i]));
++            }
++        }
++        // The nearest two with him between them.
++        close = close.min(flat(l.pos(), him));
++        most = most.max((0..n).filter(|&i| flat(at[i], him) < 12.0).count());
++        was = at;
++    }
++    println!(
++        "nearest member {near:.1} m, {brush} at once within 2 m, middle {close:.1} m, most within 12 m {most}, furthest step {jump:.2} m"
++    );
++    assert!(close < 3.0 && most > 20, "he did not go through them");
++    assert!(brush <= 6 && jump < 0.9, "{brush} {jump}");
++}
++
++#[test]
++fn a_walker_has_the_herd() {
++    let seen = measure(herd::KIND);
++    assert!(seen[1] >= 18, "{seen:?}");
++}
++
++/// He walks up to it, stops, and looks at it; then the other way; then round
++/// again: how far off it is each second, and what it does.
++#[test]
++fn the_shadow_stands_when_looked_at_and_comes_when_not() {
++    for start in 0..6 {
++        let mut k = Walk::at((-190, 600), start * 800);
++        // Nobody else: he stops in the middle of the quarrel's ground.
++        k.w.bred.slain = !(1 << shadow::KIND);
++        while k.me().z > m(330 + 4 * start) {
++            let yaw = k.yaw_to(m(-82), m(32));
++            k.step(Input::W, yaw);
++        }
++        let gap = |k: &Walk| k.has(shadow::KIND).unwrap().away;
++        let stand = |k: &mut Walk, off: u16, secs: i32| {
++            let mut said = Vec::new();
++            for t in 0..secs * 60 {
++                let p = k.body(shadow::KIND).unwrap().pos().add(k.w.map_origin());
++                let yaw = k.yaw_to(p.x, p.z).wrapping_add(off);
++                k.step(0, yaw);
++                if t % 60 == 0 {
++                    said.push(gap(k) as i32);
++                }
++            }
++            said
++        };
++        let stopped = gap(&k);
++        let looked = stand(&mut k, 0, 8);
++        let held = gap(&k);
++        let hurt = k.w.players[0].health;
++        let turned = stand(&mut k, 32768, 25);
++        let came = gap(&k);
++        assert_eq!(k.w.players[0].health, hurt, "struck from behind");
++        // He turns round: how long till its first windup, and till a blow.
++        let (mut wind, mut blow) = (None, None);
++        for t in 0..900 {
++            let p = k.body(shadow::KIND).unwrap().pos().add(k.w.map_origin());
++            let yaw = k.yaw_to(p.x, p.z);
++            k.step(0, yaw);
++            if wind.is_none() && k.body(shadow::KIND).unwrap().act == 3 {
++                wind = Some(t);
++            }
++            if blow.is_none() && k.w.players[0].health < hurt {
++                blow = Some(t);
++            }
++        }
++        println!(
++            "stopped {stopped:.0} m off; looked at {looked:?}; back turned {turned:?}; \
++             round again: windup after {wind:?} frames, blow after {blow:?}"
++        );
++        assert!((stopped - held).abs() < 1.5, "it moved, looked at");
++        assert!(came < 15.0, "it did not come: {came}");
++        assert!(wind.is_none_or(|w| w >= 40), "no beat before {wind:?}");
++        assert!(
++            blow.is_none_or(|b| b >= wind.unwrap() + 15),
++            "{wind:?} {blow:?}"
++        );
++    }
++}
