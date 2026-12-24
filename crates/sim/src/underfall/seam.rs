@@ -60,10 +60,10 @@ pub struct Slab {
 /// The slabs, from the bottom up: two throws, the long ride for the view, and
 /// the way out. Each waits level with one rest and stops level with the next.
 pub const SLABS: [Slab; 4] = [
-    slab((-2790, 55920), 220, 585, 4015, 1600),  // S1
-    slab((1490, 54600), 300, 5060, 5140, 600),   // S2
-    slab((-570, 55970), 240, 10680, 4520, 1600), // S3
-    slab((-2320, 55770), 240, 15710, 3290, 500), // S4
+    slab((-2860, 55970), 220, 585, 4015, 1600),  // S1
+    slab((1530, 54540), 300, 5060, 5140, 600),   // S2
+    slab((-500, 55895), 240, 10680, 4520, 1600), // S3
+    slab((-2320, 55810), 240, 15710, 3290, 500), // S4
 ];
 
 const fn slab(at: (i32, i32), half: i32, top: i32, rise: i32, speed: u16) -> Slab {
@@ -175,31 +175,67 @@ pub fn burst(k: usize) -> core::ops::Range<usize> {
 /// ones above the third, the last one's, and its lean, hundredths of a metre in every metre up.
 const LIGHT: (u8, u8, u8, i32) = (5, 6, 8, 8);
 
+/// **Two small lights on the first two stones**, at their north edges, off
+/// the line walked: `(x, z, top)`. What glows at eye height from the way in,
+/// with the first rest's great one behind it.
+const FIRST_LIGHTS: [(i32, i32, i32); 2] = [(-785, 53960, 245), (-1830, 53960, 295)];
+const SMALL_LIGHT: u8 = 2;
+/// A slab rest's small light: how far in from the reach toward the slab, and
+/// how far to the side of the way, centimetres.
+const EDGE: (i32, i32) = (130, 230);
+
 /// **The seven lights that climb beside the fall**: one cluster standing on
 /// each rest, growing up where its solid crystal is. Lit from the start until
 /// the drawing has a dark one.
 pub fn lights() -> impl Iterator<Item = Cluster> {
     let n = if LAID { RESTS.len() } else { 0 };
-    (0..n).map(|k| {
-        let r = &RESTS[k];
-        let size = if k + 1 == RESTS.len() {
-            LIGHT.2
-        } else if k < 3 {
-            // Smaller at the lowest three, which are seen from close by.
-            LIGHT.0
-        } else {
-            LIGHT.1
-        };
-        // Each leans its own way, a little: away from the stone's middle.
-        let lean = |v: i32| Fx::ratio(if v < 0 { -LIGHT.3 } else { LIGHT.3 }, 100);
-        Cluster {
-            at: crystal_at(k),
-            dir: V3::new(lean(r.crystal.0), Fx::ONE, lean(r.crystal.1)).normalized(),
-            size,
-            seed: (k as u32).wrapping_mul(0x9E37_79B9),
-            over_water: true,
-        }
-    })
+    let up = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
+    let small = move |at: V3, seed: u32| Cluster {
+        at,
+        dir: up,
+        size: SMALL_LIGHT,
+        seed,
+        over_water: true,
+    };
+    let first = FIRST_LIGHTS
+        .iter()
+        .take(if LAID { FIRST_LIGHTS.len() } else { 0 })
+        .map(move |&(x, z, top)| small(V3::new(cm(x), cm(top), cm(z)), z as u32));
+    // And one at the edge of each slab's rest, toward the slab and a step to
+    // one side of the way on to it: that stone is the one that lifts.
+    let lifts = (0..if LAID { SLABS.len() } else { 0 }).map(move |k| {
+        let (r, s) = (&RESTS[2 * k], &SLABS[k]);
+        let way = V3::new(cm(s.at.0 - r.at.0), Fx::ZERO, cm(s.at.1 - r.at.1)).normalized();
+        let side = V3::new(way.z.neg(), Fx::ZERO, way.x);
+        let at = r
+            .middle()
+            .add(way.scale(cm(r.reach - EDGE.0)))
+            .add(side.scale(cm(EDGE.1)));
+        small(at, k as u32)
+    });
+    (0..n)
+        .map(|k| {
+            let r = &RESTS[k];
+            let size = if k + 1 == RESTS.len() {
+                LIGHT.2
+            } else if k < 3 {
+                // Smaller at the lowest three, which are seen from close by.
+                LIGHT.0
+            } else {
+                LIGHT.1
+            };
+            // Each leans its own way, a little: away from the stone's middle.
+            let lean = |v: i32| Fx::ratio(if v < 0 { -LIGHT.3 } else { LIGHT.3 }, 100);
+            Cluster {
+                at: crystal_at(k),
+                dir: V3::new(lean(r.crystal.0), Fx::ONE, lean(r.crystal.1)).normalized(),
+                size,
+                seed: (k as u32).wrapping_mul(0x9E37_79B9),
+                over_water: true,
+            }
+        })
+        .chain(first)
+        .chain(lifts)
 }
 
 /// Where the hole's shaft begins, its walls over the roof's underside.

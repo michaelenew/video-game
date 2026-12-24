@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf` as Elementalist. I saw my blue figure on a pale rim by a black drop, a many-legged crawler (b15) 51 m off, a tall rock tower to the left and a jagged mountain far ahead.
+   frame 22-212: Looked round, up and behind. Walked to the edge and looked down into the gorge: turquoise water, round rocks, red planks.
+   frame 399-723: Walked to the small red crawler past rows of flat brown slabs.
+   frame 967-1888: Tried air ball and bolt on it, and let the fight bot try. Its hp stayed at 479 (a white spark showed at 1888).
+   frame 1936: Fire pillar did the first damage (87, then it kept burning).
+   frame 1965-2238: It wound up a rush. I dodged, threw more fire and cataclysm, and it left my view. I thought I might have killed it; it turned up alive with 120 hp at 11987.
+   frame 2198: The fire pillar had moved from about 13 m to 24-33 m off after a cataclysm. I took it that my wind pushes it.
+   frame 2309-3999: Walked toward a 9 m four-legged creature and found several big red creatures.
+   frame 4285-5578: Fought the 5 m crawler. It hit me twice for 94. My pillars mostly landed past or in front of it. The `auto` intent then ran me 100 m away.
+   frame 6143-7017: Walked up to the 9 m beast. It wound up "swallow" and hit me for 79. I took it from 1542 to 1146, mostly with bolts and a few pillars.
+   frame 7578: Ran away from it.
+   frame 8433-9426: Went to the mountain and tried to climb. The faces were too steep and the bot found no steps.
+   frame 10554-11791: Saw an orange swarm and a 1.2 m four-legged creature that spat. Walked to the tall tower.
+   frame 11851-12666: The climb stopped at water. I swam, pushed at the walls, then found steps on another side.
+   frame 13374: Climbed the tower, 19.7 m in 6 steps.
+   frame 13458-13518: Looked out over the plain: stone ridges, orange dots, a black hole in the ground.
+   frame 13608-13728: Held jump to reach higher, went off the tower instead, and took 328 on landing.
+   frame 14810-15180: Went to the gorge edge at "course". Asked to go to "lid hole" and was told it is up in the roof, below my feet.
+   frame 17576-19923: Walked a long way past a long-necked animal to the lid hole. Looked down and saw a green-topped mountain far below.
+   frame 20019: Fired an air ball into the hole and watched the bubble drift.
+   frame 20586-21968: A 2 m four-legged creature rushed me and hit for 66. I ran.
+   frame 22935-25862: Explored grassy slopes, a flat grey plain and tall teal hills. Could not get up them.
+   frame 28163-28399: Walked back and tried crouch, jump and dodge.
+   frame 29840-30572: Fought the 2 m creature again with the camera pitched about -30 to -35. A pillar did 175 and I killed it.
+   frame 30846-31384: Looked at bushes and grey bone-like blocks, and put a pillar near the hole.
+   frame 31514-32154: Held forward along the rim and walked off into the lid hole by accident.
+   frame 32178-32358: Fell slowly past a great rock wall, seeing forest, water and creatures below.
+   frame 32598: "you wake at -21,24, whole", with 1000 hp, down in the Underfall.
+   frame 32622-33022: Saw the brackenmaw (7000 hp), a herd of lakestilts with a LEADER, and a wooden wreck with a figure and a small lantern-like thing on the ground near me.
+   frame 33358-34093: Walked into the cavern toward the lakestilts, wading.
+   frame 34181: A swarm hit me (31) and the brackenmaw pounced from behind (60).
+   frame 35282-35837: Ran. It followed and pounced twice more (60 each).
+   frame 36049: Hit it for 182 with a spell (6818/7000), took a snap (78), and stopped with it winding up a rake.
+
+2. The moments
+   Arrival: I expected a flat arena. I got a rim over a black drop, a plain with landmarks and one crawler standing (frame 0). I spent my first commands looking down and behind instead of going forward (22-212).
+   First sight: I expected the first creature to attack. The red crawler just stood while I walked to 7 m and watched it for 3 s (frames 723-903). It wound up only after fire had hurt it (1965).
+   First fight: I expected my bolt to hurt at 5-7 m. It did nothing visible to its hp (frames 1041, 1401, 1888). The crosshair on screen was not where the hit went, as far as I could tell. Fire pillar worked (1936).
+   First death: did not die. The nearest thing was the fall through the lid hole (frames 32154-32598). I expected death, and the game put me down whole at the bottom.
+
+3. Where I was lost, bored or stuck
+   frames 967-1888: Could not land a bolt. Tried several pitches and the fight bot.
+   frames 4427-4978: Spells went past or in front of the big crawler. I kept turning to find it. I only got the hang of the pitch around 30086.
+   frames 8433-9426: Stuck at the mountain's faces. Tried climb, walking into it and jumping.
+   frames 11043-11987: Water stopped me getting to the tower. Swimming fixed it.
+   frames 15915-19753: Long walk over featureless green toward the lid hole. This was the dull part. Two `go` commands were refused because I had not looked at the ground (17896).
+   frames 23497-28163: The grey plain and teal hills led nowhere I could climb, and the walk back was long.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36049: In the water in the Underfall, 1 m from the brackenmaw as it wound up a rake, with a four-legged creature starting a rush. 711 hp. It was "something else": I had passed 10 minutes of game time and decided to stop.
+   Still wanted: to look at the wreck and the lantern-like thing up close, reach the hanging stairs on the tall stone column, and watch the lakestilts without being jumped. Only my decision stopped me.
+
+4. I wish I could ...
+   know where a spell would land before casting it (fighting the big crawler, frames 4427-4978)
+   see a blow land or miss more clearly (bolting the first crawler, frames 1041-1888)
+   get up the mountain (frames 8433-9426)
+   tell what the flat brown slabs, orange dots and grey bone-like blocks were (frames 723, 13458, 30918)
+   know whether anything heals me, since I sat at 339 hp for a long stretch (frames 21361-32358)
+
+5. It would be cool if ...
+   there were something to find or read at the top of the tower
+   the mountain had a visible path up
+   the big calm creatures did something of their own I could follow to somewhere
+   wind could visibly blow creatures about, and into the lid hole
+
+6. Would I go on? Why, or why not?
+   Yes. The lid hole was the best thing I found: a hill seen through a hole in the ground (frame 19993), then falling through into a whole second world with a waterfall, forest and animals (32178-33358). I stopped walking and crept to the edge to look. I would go back to see the wreck and the column. I would not go out of my way to fight more on the upper plain until I understood aiming.
+
+7. Answers at pauses
+   The game never asked me a question.
+
