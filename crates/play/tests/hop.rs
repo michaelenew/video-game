@@ -220,8 +220,11 @@ fn hands_mode_refuses_the_climb_and_never_jumps() {
     assert!(r.contains("the jumps are your own"), "{r}");
     assert_eq!(t, s.world().frame);
     let mut jumped = false;
+    // The first rest, a stone no walk reaches.
+    let (x, z) = sim::underfall::seam::RESTS[0].at;
+    s.run(&format!("look at {} {}; step 30", x / 100, z / 100));
     for _ in 0..4 {
-        let r = s.run("go course 30s");
+        let r = s.run(&format!("go {} {} 30s", x / 100, z / 100));
         jumped |= r.contains("a jump from here on is yours");
     }
     assert!(jumped, "`go` never came to a jump on the climb");

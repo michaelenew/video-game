@@ -1244,7 +1244,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                         ng,
                         leg,
                         t,
-                        (goal, low, flat, o.wet, o.walk_only),
+                        (goal, low, flat, o),
+                        &mut dark,
                     );
                     landed = true;
                     break;
@@ -1258,7 +1259,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                         ng,
                         leg,
                         t,
-                        (goal, low, flat, o.wet, o.walk_only),
+                        (goal, low, flat, o),
+                        &mut dark,
                     );
                     landed = true;
                     break;
@@ -1284,7 +1286,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     ng,
                     leg,
                     t,
-                    (goal, low, flat, o.wet, o.walk_only),
+                    (goal, low, flat, o),
+                    &mut dark,
                 );
             }
             if budget == 0 {
@@ -1302,7 +1305,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     ng,
                     leg,
                     t,
-                    (goal, low, flat, o.wet, o.walk_only),
+                    (goal, low, flat, o),
+                    &mut dark,
                 );
             }
         }
@@ -1350,10 +1354,12 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
             })
     };
     // **Nothing seen goes nearer, and ground nobody has looked at might**: said, and no
-    // walk sideways along the edge of what was seen.
+    // walk sideways along the edge of what was seen. Down a drop toward the goal's height
+    // is nearer: what lies under a ledge is seen from its foot.
+    let nearer = |i: usize| nodes[i].left < start - 1.0 || nodes[i].high < nodes[0].high - 2.0;
     if goal_node.is_none()
-        && best.is_none_or(|i| nodes[i].left >= start - 1.0 && dark < nodes[i].left - 1.0)
         && dark.is_finite()
+        && best.is_none_or(|i| !nearer(i) && dark < nodes[i].left - 1.0)
     {
         return Err(Stop::Unseen);
     }
@@ -1394,17 +1400,23 @@ fn expand(
     g: f32,
     leg: Leg,
     t: Tried,
-    (goal, low, flat, wet, walk_only): (V3, f32, f32, f32, bool),
+    (goal, low, flat, o): (V3, f32, f32, &Opts),
+    dark: &mut f32,
 ) {
     let Some((world, gov)) = t.end else { return };
-    let jumping = if walk_only && leg.jump {
+    let jumping = if o.walk_only && leg.jump {
         // Any walk round is cheaper.
         3600.0
     } else {
         0.0
     };
-    let g = g + t.frames as f32 + t.lost as f32 * HURT + t.wet as f32 * wet + jumping;
+    let g = g + t.frames as f32 + t.lost as f32 * HURT + t.wet as f32 * o.wet + jumping;
     let pos = world.players[0].pos;
+    // It may come down past where it was sent: that ground must have been seen too.
+    if !lit(&world, nodes[parent].world.players[0].pos, pos, o) {
+        *dark = dark.min(flat_gap(pos, goal));
+        return;
+    }
     let key = cell(pos);
     if closed.get(&key).is_some_and(|&c| c <= g) {
         return;
