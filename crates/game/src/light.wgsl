@@ -64,6 +64,9 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
     var clip = position_world_to_clip(world.xyz);
     out.world_position = world;
+#ifdef VERTEX_COLORS
+    out.color = vertex.color;
+#endif
 #ifdef VERTEX_UVS_A
 #ifdef VERTEX_UVS_B
 #ifdef VERTEX_NORMALS
@@ -90,6 +93,18 @@ fn vertex(vertex: Vertex) -> VertexOutput {
             clip = position_world_to_clip(at);
             out.world_position = vec4<f32>(at, 1.0);
         }
+        // A thread along a segment of the way come: its local z, widened
+        // square to the eye, never under a pixel and a half.
+        if (floor(vertex.uv_b.x) == 6.0) {
+            let along = world_from_local[2].xyz;
+            let eye = view.world_position.xyz - world.xyz;
+            let focal = view.clip_from_view[1][1] * view.viewport.w * 0.5;
+            let half = max(0.05, 1.3 * length(eye) / focal);
+            let side = normalize(cross(along, eye) + vec3<f32>(1e-5, 0.0, 0.0));
+            let at = world.xyz + side * half * vertex.uv.x;
+            clip = position_world_to_clip(at);
+            out.world_position = vec4<f32>(at, 1.0);
+        }
         // A speck: the normal is (metres, least pixels, metres toward the eye).
         if (vertex.normal.x > 0.0) {
             if (vertex.normal.z > 0.0) {
@@ -99,7 +114,17 @@ fn vertex(vertex: Vertex) -> VertexOutput {
                 clip = position_world_to_clip(world.xyz + normalize(eye) * toward);
             }
             let focal = view.clip_from_view[1][1] * view.viewport.w * 0.5;
-            let size = scale * max(vertex.normal.x * focal / max(clip.w, 0.1), vertex.normal.y);
+            // Sized by the mesh's y alone, so that drawing a cloud of them
+            // wide does not swell each; and never more than a part of the
+            // screen's height.
+            let own = length(world_from_local[1].xyz);
+            let size = min(own * max(vertex.normal.x * focal / max(clip.w, 0.1), vertex.normal.y), 0.17 * view.viewport.w);
+#ifdef VERTEX_COLORS
+            // **Nothing here may cover the eye**: gone as the eye comes into
+            // it, whole three metres outside.
+            let reach = own * vertex.normal.x;
+            out.color.a = out.color.a * smoothstep(reach, reach + 3.0, distance(view.world_position.xyz, world.xyz));
+#endif
             let ndc = vec2<f32>(2.0 / view.viewport.z, 2.0 / view.viewport.w);
             clip = vec4<f32>(clip.xy + vertex.uv * size * ndc * clip.w, clip.zw);
         }
@@ -126,9 +151,6 @@ fn vertex(vertex: Vertex) -> VertexOutput {
 #endif
 #ifdef VERTEX_NORMALS
     out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, vertex.instance_index);
-#endif
-#ifdef VERTEX_COLORS
-    out.color = vertex.color;
 #endif
 #ifdef VERTEX_OUTPUT_INSTANCE_INDEX
     out.instance_index = vertex.instance_index;
@@ -188,9 +210,10 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
             let side = clamp(1.0 - uv.x * uv.x, 0.0, 1.0);
             a = strength * level * side * (0.2 + 0.8 * run * run * run) * (1.0 - uv.y);
         } else if (sort == 4.0) {
-            // The streak gives way close to the eye, which rides behind it.
-            let near = distance(view.world_position.xyz, in.world_position.xyz);
-            a = strength * shape * smoothstep(0.8, 3.2, near);
+            a = strength * shape;
+        } else if (sort == 6.0) {
+            // The way come: fading with its age, which is its level.
+            a = strength * level * clamp(1.0 - abs(uv.x), 0.0, 1.0);
         } else if (sort == 5.0) {
             // The shaft: a bright thread in a soft width, fading up, fuller
             // from far off; only over the next rest.
@@ -213,7 +236,9 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
                 }
             }
         }
-        a *= look.w;
+        // And every surface of it gives way to an eye near it: a pool, a
+        // shaft or a blade of the streak that the camera stands in is not there.
+        a *= look.w * smoothstep(1.0, 3.2, distance(view.world_position.xyz, in.world_position.xyz));
     } else if (look.x < 0.5) {
         let n = normalize(in.world_normal);
         let eye = normalize(view.world_position.xyz - in.world_position.xyz);

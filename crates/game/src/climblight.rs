@@ -45,6 +45,13 @@ const MARK: f32 = 3.0;
 const STREAK: f32 = 4.0;
 /// The shaft of light over the next rest, sized on the screen by its distance.
 const SHAFT: f32 = 5.0;
+/// A thread along the way a caught fighter has come.
+const LINE: f32 = 6.0;
+/// The way come is kept this many frames, a length of it every `STEP`, and a
+/// length fades out over them: two thirds of a second.
+const KEPT: usize = 40;
+const STEP: usize = 2;
+const LENGTHS: usize = KEPT / STEP;
 
 fn f(v: sim::Fx) -> f32 {
     v.to_f32_for_render()
@@ -695,6 +702,24 @@ fn streak() -> Mesh {
     s.build()
 }
 
+/// **One length of the way come**: a thread a metre long along `+Z`, scaled
+/// and turned to lie between two places the fighter was.
+fn thread() -> Mesh {
+    let mut s = Sheet::default();
+    for (x, z) in [(-1.0f32, 0.0f32), (1.0, 0.0), (1.0, 1.0), (-1.0, 1.0)] {
+        s.lit(
+            Vec3::Z * z,
+            Vec3::ZERO,
+            paint::GLOW,
+            paint::TRAIL,
+            [x, z],
+            [LINE, 0.0],
+        );
+    }
+    s.i.extend_from_slice(&[0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]);
+    s.build()
+}
+
 /// **The light gathering into a body**: a column a fighter's height, motes
 /// in it, about the middle of the body.
 fn gather() -> Mesh {
@@ -737,12 +762,36 @@ struct Built {
     rests: Vec<Rest>,
     bursts: Vec<(usize, Entity)>,
     streaks: [(Entity, Entity); MAX_PLAYERS],
+    trails: [[Entity; LENGTHS]; MAX_PLAYERS],
     lamp: Entity,
     all: Vec<Entity>,
 }
 
-#[derive(Resource, Default)]
-struct Climb(Option<Built>);
+/// Where a seat was at a frame, map metres. By the frame's number, so that a
+/// frame run again writes over itself.
+#[derive(Clone, Copy, Default)]
+struct Was {
+    frame: u32,
+    at: Vec3,
+}
+
+#[derive(Resource)]
+struct Climb {
+    built: Option<Built>,
+    way: [[Was; KEPT + 1]; MAX_PLAYERS],
+    /// The last frame each seat was light.
+    light: [Option<u32>; MAX_PLAYERS],
+}
+
+impl Default for Climb {
+    fn default() -> Self {
+        Climb {
+            built: None,
+            way: [[Was::default(); KEPT + 1]; MAX_PLAYERS],
+            light: [None; MAX_PLAYERS],
+        }
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 fn build(
@@ -852,6 +901,25 @@ fn build(
         all.extend([a, b]);
         (a, b)
     });
+    let length = meshes.add(thread());
+    let trails = std::array::from_fn(|_| {
+        std::array::from_fn(|_| {
+            let e = commands
+                .spawn((
+                    Mesh3d(length.clone()),
+                    MeshMaterial3d(light.clone()),
+                    Transform::default(),
+                    Visibility::Hidden,
+                    MeshTag(0),
+                    NotShadowCaster,
+                    bevy::render::view::NoFrustumCulling,
+                    ChildOf(root),
+                ))
+                .id();
+            all.push(e);
+            e
+        })
+    });
     let c = look::crystal::LIGHT;
     let lamp = commands
         .spawn((
@@ -875,6 +943,7 @@ fn build(
         rests,
         bursts,
         streaks,
+        trails,
         lamp,
         all,
     }
@@ -893,16 +962,10 @@ fn show(seen: &mut Query<&mut Visibility>, e: Entity, on: bool) {
 /// The mesh's tag: the simulation's frame, with a level in the top byte.
 type Tags<'w, 's> = Query<'w, 's, (&'static mut MeshTag, &'static mut NotShadowCaster)>;
 
-/// **Bevy 0.16 does not send a changed `MeshTag` to the card by itself**
-/// (`extract_meshes_for_gpu_building` does not ask for it), so the entity is
-/// marked by a component it does ask for.
 fn tell(tags: &mut Tags, e: Entity, frame: u32, level: f32) {
     if let Ok((mut tag, mut mark)) = tags.get_mut(e) {
         let want = (frame & 0x00ff_ffff) | (((level.clamp(0.0, 1.0) * 255.0).round() as u32) << 24);
-        if tag.0 != want {
-            tag.0 = want;
-            mark.set_changed();
-        }
+        crate::lightwell::send(&mut tag, &mut mark, want);
     }
 }
 
@@ -922,10 +985,10 @@ fn draw(
 ) {
     let on = seam::LAID && crate::cave::roofed(&sim);
     let root = stream.root().filter(|_| on);
-    if climb.0.as_ref().map(|b| b.root) != root {
+    if climb.built.as_ref().map(|b| b.root) != root {
         // Out of the place, or a new root: drop what stood (some of it went
         // with its root already).
-        if let Some(old) = climb.0.take() {
+        if let Some(old) = climb.built.take() {
             for e in old.all {
                 if let Some(mut c) = commands.get_entity(e).ok() {
                     c.despawn();
@@ -933,7 +996,7 @@ fn draw(
             }
         }
         if let Some(r) = root {
-            climb.0 = Some(build(
+            climb.built = Some(build(
                 &mut commands,
                 &mut meshes,
                 &mut standard,
@@ -943,7 +1006,8 @@ fn draw(
         }
         return;
     }
-    let Some(built) = &climb.0 else {
+    let Climb { built, way, light } = &mut *climb;
+    let Some(built) = built else {
         return;
     };
     let w = &sim.cur;
@@ -1011,6 +1075,37 @@ fn draw(
         lamp.intensity = look::crystal::pool_lumens(c.size) * 0.12;
     }
     let o = v3(w.map_origin());
+    for (i, lengths) in built.trails.iter().enumerate() {
+        let p = &w.players[i];
+        let here = v3(p.pos) + o + Vec3::Y * 0.9;
+        way[i][frame as usize % (KEPT + 1)] = Was { frame, at: here };
+        if p.drawn > 0 {
+            light[i] = Some(frame);
+        }
+        // Up while it is light and for as long after as a length takes to go.
+        let on = i < w.present()
+            && light[i].is_some_and(|f| f <= frame && frame - f < KEPT as u32);
+        let kept = |age: usize| {
+            let f = frame.checked_sub(age as u32)?;
+            let was = way[i][f as usize % (KEPT + 1)];
+            (was.frame == f).then_some(was.at)
+        };
+        for (k, &e) in lengths.iter().enumerate() {
+            let ends = on.then(|| kept(k * STEP).zip(kept((k + 1) * STEP))).flatten();
+            let Some((a, b)) = ends.filter(|(a, b)| a.distance_squared(*b) > 0.01) else {
+                show(&mut seen, e, false);
+                continue;
+            };
+            show(&mut seen, e, true);
+            if let Ok(mut t) = places.get_mut(e) {
+                let along = b - a;
+                t.translation = a;
+                t.rotation = Quat::from_rotation_arc(Vec3::Z, along.normalize());
+                t.scale = Vec3::new(1.0, 1.0, along.length());
+            }
+            tell(&mut tags, e, frame, 1.0 - k as f32 / LENGTHS as f32);
+        }
+    }
     for (i, &(tail, body)) in built.streaks.iter().enumerate() {
         let (p, was) = (&w.players[i], &sim.prev.players[i]);
         let drawn = i < w.present() && p.drawn > 0;
@@ -1127,6 +1222,7 @@ mod tests {
             rest_crystal(5, Vec3::Y, 1, 0.0),
             rest_light(5, Vec3::Y, 1),
             streak(),
+            thread(),
             gather(),
         ];
         all.extend(BURSTS.iter().map(|&k| burst_light(k).0));

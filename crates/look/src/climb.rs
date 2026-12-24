@@ -58,6 +58,8 @@ pub const STONE_FADE: f32 = 0.78;
 
 /// **The light a faller is**: the streak's strength.
 pub const STREAK: f32 = 0.95;
+/// And the thread of the way it has come, where it is newest.
+pub const TRAIL: f32 = 0.8;
 
 #[cfg(test)]
 mod tests {
