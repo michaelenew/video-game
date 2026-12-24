@@ -1,5 +1,24 @@
 # Build budget
 
+## 2026-12-24: the land's height, a quarter fewer instructions
+
+`Land::work_out_with`, the same answers. The nearest point of a way's piece was
+found by the prune and again by the measure; and each cell of the index now keeps
+how low its ground can be (no embankment under that is looked for) and whether any
+rim there asks after the lowest trodden way. Instructions in the function, over
+points recorded from real runs: 25% fewer on `no_traps`'s, 22% fewer on `shelf`'s.
+
+The clock says less. Processor-seconds, old program and new in turn, twice, on a
+busy machine: `no_traps` 101.7, 100.1 before and 73.7, 88.4 after; `heights` 35.0,
+44.9 and 39.5, 33.6 (no answer); `shelf` 100.9, 100.6 and 105.7, 105.5 (no gain,
+not explained).
+
+**Tried and left out**: each cell's pieces sorted lowest first (3% fewer
+instructions, about twice the time to index the land); cells of 4 m (the index
+took about 50 ms a land, against about 8); leaving out water no higher than what
+is already there (under 1% without the sort); pruning a piece the point stands on
+(more instructions, not fewer).
+
 ## 2026-12-24: what a cold build was made of
 
 The leads' cold browser check had reached 1,060 s and a cold test build 14.5 minutes.
