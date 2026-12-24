@@ -41,12 +41,20 @@ fn a_far_goal_that_can_be_walked_to_is_still_walked() {
 }
 
 #[test]
-fn a_goto_that_ends_stuck_says_what_shuts_it_from_there() {
+fn a_long_way_back_up_arrives_or_says_what_shuts_it() {
     let mut s = Session::new();
     s.run("start underfall novice");
     stand(&mut s, -81, 52);
     s.run("wake -new -seen -heard -windup -hit");
     let r = s.run("do goto -21 24 150s");
+    // Looking for its steps a jump up and not 2 m (2026-12-24), it gets there; should it not,
+    // it says why.
+    if r.contains("woke: arrived") {
+        let w = s.world();
+        let y = w.players[0].pos.y.add(w.map_origin().y).to_f32_for_render();
+        assert!(y > 42.0, "arrived under the ledge, at y {y}: {r}");
+        return;
+    }
     let why = r
         .lines()
         .find(|l| l.starts_with("woke: stuck"))
