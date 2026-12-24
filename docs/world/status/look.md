@@ -1,6 +1,10 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **HOLDING from 23:32Z until woken. No worker runs, nothing is uncommitted.**
+- **RESUMED 2026-12-24 00:11Z, the line e7c430e7 (offer 15 merged). Two workers; hold at 04:20Z; stop without retrying on a usage limit.**
+  1. The swimming stroke, first why the swimmer leaves the frame; then the wade-out. Running: look18/stroke (`summit` worktree), due 02:00Z.
+  2. The grown bodies: the failing test, kinds 4 and 29 seen walking and fighting, more kinds by batches; then the fall and a sleeper that lies down. Running: look18/grown (`stones` worktree), due 01:50Z.
+  Then as workers free: the great trunks' drawn face (0.15 m outside, 0.5 m inside); the arms that stop short of the rim on the new ledge hang; the waterfall's far view (plan first); the squashed logs. The roof and the pines after those.
+- Was: HOLDING from 23:32Z.
   **OFFER 15, 23:20Z**: gated head 5f2b17c8, PASS (3394 passed, 730 s, TIMING OK), holding f6c13543, da365470, f9dee27d and cff5654a. In it: the dying hunter, the first grown animal (kind 29; seen asleep and dead after the joins), the blood trail, the swimmer's dodge, hits, stagger and splashes.
   Parked as patches with what each needs: docs/world/look18/PARKED.md.
   **On waking, in this order:**
