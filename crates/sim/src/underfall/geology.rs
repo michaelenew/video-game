@@ -279,23 +279,29 @@ pub const HOLLOWS: [((i32, i32), i32, i32); 3] = [
 ];
 
 /// **The one trunk a player sees**, where it meets the roof: its middle and
-/// how far out it is drawn there, metres.
+/// how far out its cracks are drawn round, metres. The crystals keep off the
+/// head's own wood (`super::root::head_near`), not off this circle.
 pub const TRUNK: (i32, i32, i32) = (-250, 640, 90);
+
+/// How far off the trunk's head a crystal hangs at the least, centimetres.
+const HEAD_AIR: i32 = 400;
 
 /// **A root of the great trunk**, along the roof: `(x, z, thickness)`, metres
 /// and centimetres, from the trunk to where it dies.
 pub const ROOTS: [&[(i32, i32, i32)]; 6] = [
-    &[(-172, 620, 420), (-112, 592, 260), (-74, 545, 60)],
-    &[(-322, 688, 460), (-374, 734, 300), (-444, 722, 60)],
+    // The first four start where the head's boughs go into the roof
+    // (`super::root::BOUGHS`): wood runs on.
+    &[(-144, 618, 700), (-112, 592, 260), (-74, 545, 60)],
+    &[(-320, 691, 700), (-374, 734, 300), (-444, 722, 60)],
     &[
-        (-258, 556, 500),
+        (-260, 547, 650),
         (-240, 470, 340),
         (-260, 410, 200),
         (-214, 358, 50),
     ],
-    &[(-190, 700, 360), (-120, 742, 200), (-60, 735, 50)],
-    &[(-282, 722, 400), (-300, 800, 260), (-372, 850, 60)],
-    &[(-196, 575, 300), (-168, 505, 170), (-184, 440, 50)],
+    &[(-195, 701, 650), (-120, 742, 200), (-60, 735, 50)],
+    &[(-318, 694, 450), (-300, 800, 260), (-372, 850, 60)],
+    &[(-148, 614, 400), (-168, 505, 170), (-184, 440, 50)],
 ];
 
 fn hash(a: i32, b: i32, salt: u32) -> u32 {
@@ -547,8 +553,8 @@ pub fn crystals() -> Vec<((i32, i32), u8, (i32, i32))> {
             }
         }
     }
-    // None in the trunk, whose head fills the roof there.
-    out.retain(|&((x, z), ..)| dist(x - TRUNK.0 * 100, z - TRUNK.1 * 100) > TRUNK.2 * 100);
+    // None in the trunk or its boughs, which fill the roof there.
+    out.retain(|&((x, z), ..)| !super::root::head_near(x, z, HEAD_AIR));
     out
 }
 

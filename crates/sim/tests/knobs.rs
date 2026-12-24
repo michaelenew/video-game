@@ -75,6 +75,10 @@ const LEVEL_DATA: &[&str] = &[
     // spur, the rim rocks and the mountain stand on the lid --
     // level data in map centimetres, judged by `tests/underfall_summit.rs`.
     "summit.rs",
+    // **The one giant trunk a player sees** (`underfall/root.rs`): its swells,
+    // roots and boughs, map centimetres read by the drawing too, judged by
+    // `tests/underfall_root.rs` and `tests/underfall_trunks.rs`.
+    "root.rs",
     // **The Shelf's top** (`src/shelf/`, `docs/world/shelf-r2/`): where the
     // mountain and its stair, the ridge, the mat, the peg and the worn way lie on the lid, in map centimetres; level data sized to a
     // Novice's jump and not a feel number; judged by `tests/shelf.rs`.
@@ -283,6 +287,10 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const SIDES: i32 = 16",
+        "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",
+    ),
     (
         "const WAYS: i32 = 16",
         "how finely a bred creature looks round itself for a way past a rock: a sampling count, budgeted",

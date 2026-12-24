@@ -3642,6 +3642,18 @@ pub fn lift_back() -> u16 {
 pub fn lift_over() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LiftOver))
 }
+pub fn catch_gate() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchGate))
+}
+pub fn catch_round() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchRound))
+}
+pub fn catch_under() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchUnder))
+}
+pub fn catch_turn() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchTurn))
+}
 
 /// A fall is free up to this many metres. See `state::Player::fall_over`.
 pub fn fall_free() -> Fx {
@@ -7049,4 +7061,14 @@ pub fn herd_stragglers() -> i32 {
 /// How far round the middle one of a herd is nudged at the loosest (turns).
 pub fn herd_round() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HerdRound))
+}
+
+/// How long the teacher's flash gathers, frames.
+pub fn teach_warning() -> i32 {
+    oven::scalar(Scalar::TeachWarning)
+}
+
+/// What the teacher's flash deals.
+pub fn teach_damage() -> i32 {
+    oven::scalar(Scalar::TeachDamage)
 }

@@ -11606,3 +11606,18 @@ and dry falls everywhere else cost what they did.
 fight began at a third of a bar. A hand's depth more and each had been free.
 **With it** the same three cost 115, 111 and 77; the 246 on to dry stone at (-9, 5, 554) stays.
 **Verdict** the owner's to give.
+
+### 2026-12-24 — the pods hung
+**Changed** The two pods hang off the great trunk's limbs (`glide::LAID`), each 2 m out from the limb's end and 6.4 m over it, so a held
+jump toward one takes it and running off the end does not.
+**Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
+**Verdict** open; flown by scripted hands only.
+
+### 2026-12-24 — a wall no longer ends a glide
+**Changed** A wall no longer takes the hands off a pod, and a glide is never raised by what it scrapes: a body held into a wall keeps
+sinking at the glide's 4 m/s until the ground, the water or falling water, with no limit on frames. A jump and a blow still let go.
+(Engine agreed to both lines.)
+**Why** Flown at the trunk, the pod met it half way down and dropped the body some 30 m: 399 to 707 of 1000. With only the wall's line
+out, two slopes that lean together (the shaft and its north-west swell) carried a held body up between them and kept it there.
+**Verdict** open; flown by scripted hands only.
+
