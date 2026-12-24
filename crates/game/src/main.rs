@@ -104,8 +104,10 @@ mod touch;
 mod town;
 mod trophies;
 mod tutorial;
+mod typeface;
 mod valley;
 mod veil;
+mod voice;
 mod waders;
 mod warm;
 mod wash;
@@ -575,7 +577,7 @@ fn main() {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
-                    (novice::place, novice::update_text, novice::update_orders),
+                    (novice::place, novice::update_text, voice::update),
                     (tended::place, tended::update_text),
                     meal::place_marks,
                 ),
@@ -600,6 +602,10 @@ fn main() {
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        // The reading face, and the voice set in it.
+        .add_plugins(typeface::TypefacePlugin)
+        .init_resource::<voice::Voice>()
+        .add_systems(Startup, voice::setup)
         // The dying hunter on the Underfall's wake ledge.
         .init_resource::<hunter::Hunter>()
         .add_systems(Update, (hunter::spawn, hunter::pose).chain())

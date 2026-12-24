@@ -417,6 +417,7 @@ pub fn setup(
             ..default()
         },
         KeepText,
+        crate::voice::Hushed,
     ));
 }
 

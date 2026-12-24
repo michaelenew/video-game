@@ -417,10 +417,7 @@ pub fn setup(mut commands: Commands) {
             .with_children(|mid| {
                 mid.spawn((
                     Text::new(""),
-                    TextFont {
-                        font_size: 44.0,
-                        ..default()
-                    },
+                    crate::typeface::reading(crate::typeface::BANNER),
                     TextColor(INK),
                     Banner,
                 ));
@@ -442,6 +439,7 @@ pub fn setup(mut commands: Commands) {
                     },
                     TextColor(P1),
                     StateText(0),
+                    crate::voice::Hushed,
                 ));
                 // The middle was empty, and it is where the frame readout
                 // goes. There was a control legend here once, assembled from
@@ -1367,7 +1365,10 @@ pub fn update(
     }
 
     if let Ok(mut t) = banner.single_mut() {
-        set_text(&mut t, banner_line(&sim.cur, sim.local_player()));
+        set_text(
+            &mut t,
+            crate::typeface::set(&banner_line(&sim.cur, sim.local_player())),
+        );
     }
 }
 
