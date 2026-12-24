@@ -1012,6 +1012,10 @@ impl Default for Sim {
         shot_momentum(&mut w);
         shot_form(&mut w);
         shot_at(&mut w);
+        // `SHOT_LIT=n`: player one has lit the climb's first `n` rests.
+        if let Some(n) = platform::env_parsed::<u8>("SHOT_LIT") {
+            w.players[0].lit = n;
+        }
         shot_bracken(&mut w);
         shot_move(&mut w);
         shot_climb(&mut w);

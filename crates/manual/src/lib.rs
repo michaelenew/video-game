@@ -1289,6 +1289,10 @@ pub const SECTIONS: &[Section] = &[
                 "Put the camera at (x, y, z) looking at (tx, ty, tz), in metres in the place the world is in, whatever the fighter is doing -- a capture of something no fighter's camera frames, such as the Sleeper's horn arch: SHOT_EYE=560,300,470,690,240,370 SHOT_AT=700,0 with --arena pinewood --open. What is loaded follows the camera.",
             ),
             e(
+                "SHOT_LIT=<n>",
+                "Player one has lit the first n rests of the Underfall's climb, for a picture of what the climb shows from there. A capture hook only.",
+            ),
+            e(
                 "SHOT_CLIMB=up",
                 "Start a hunt with the creature at the proving ground's west platform, side on to the camera, already getting up it; SHOT_CLIMB=down has it on the platform, getting down. Pair it with SHOT_FRAME to land partway through, and DEMO=0.",
             ),
