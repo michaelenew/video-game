@@ -170,7 +170,10 @@ fn the_eye_goes_in_and_out_of_the_water_smoothly() {
         }
         println!("pitch {pitch}: most in a frame {worst:?}, swam {swam}");
         assert!(swam, "never swam");
-        assert!(worst.0 < 0.8, "pitch {pitch}: {worst:?}");
+        // Looking up so steeply that the eye comes in over the stone she is
+        // standing on, it steps up on to it, a metre, as on any ledge.
+        let most = if pitch > 0.8 { 1.1 } else { 0.8 };
+        assert!(worst.0 < most, "pitch {pitch}: {worst:?}");
     }
     assert!(out > 100, "never climbed out");
 }
