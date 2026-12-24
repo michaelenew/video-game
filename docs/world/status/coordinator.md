@@ -2748,3 +2748,21 @@ Underfall round 13 goes now.
   and updated health bars in this week. If the hit indications aren't
   a lot of work get that too." Systems has it as one offer, first.
 - Meter 21:21Z: 24% of the five hours, 90% of the week.
+
+## 2026-12-24 22:28 UTC — Systems' offer 14 merged: a hit is seen
+
+- Merged, fast-forward: `claude/world-systems` e735dc74 (tested head
+  54188a2a, with Look's 40bed2f7) on the line 639cc698. Lead's gate:
+  PASS 957 s, 3,643 passed. Page: built from 54188a2a, every step.
+- ON by default (`--hits off` is the game as it was): damage numbers
+  (one stream; at most half the body's size as seen; the kill red and
+  larger, the total jumping once; the total always above its bar),
+  thin bars over animals, Look's reaction on every animal. Also the
+  dimmer slice, the bar at phone width, the score on a dark plate, one
+  golden light over loot, "[Shift] dodge" when the teacher's flash lands.
+- Still wrong: in a pack the lifted bars stack away from their
+  animals; every blow answers with the cut; fast numbers overlap a
+  little at the start. No person has played it.
+- Waiting for one gate together on this line: Creature's decd46e7
+  (the teacher on the way), Underfall's 85224520 (the tree's root),
+  Look's 12e9db07 (the climb's lights).
