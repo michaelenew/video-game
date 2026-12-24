@@ -19,6 +19,10 @@
 //! The kinds are the food web's own: the hunter's prey in the Underfall's
 //! table (`docs/world/creatures/generator/ecology/tables.md`, U14) is U25 and
 //! U26 among others. Cutting the scene is deleting [`CAST`]'s rows.
+//!
+//! **The quarrel** ([`QUARREL`]) is a second scene of the same make, on the
+//! empty stretch from there to the sinkhole: a two-legged charger drives a
+//! seven-metre giant north, the giant turns at bay and drives it back.
 
 use super::Spot;
 use crate::fixed::Fx;
@@ -43,10 +47,16 @@ pub struct Part {
     /// last legs, so that it stands as it would have there and the one takes
     /// over from the other. (The hunter's own is its score.)
     pub quiet: &'static [Mark],
+    /// The kind it is about: with that one dead it goes [`Part::quiet`].
+    pub foe: usize,
+    /// The scene it is in: a point its glances are kept against.
+    pub spot: Spot,
 }
 
 /// The scene's cue, for the walks' logs: the middle of the grazing.
 pub const SPOT: Spot = ("the run", (-248, 520), 30);
+/// The other scene's: the middle of the ground they drive each other over.
+pub const QUARREL: Spot = ("the quarrel", (-125, 280), 30);
 
 /// Once round, in tenths of a second.
 pub const ROUND: i32 = 800;
@@ -56,6 +66,11 @@ const TENTH: i32 = crate::TICK_HZ as i32 / 10;
 pub const CYCLE: i32 = ROUND * TENTH;
 /// When the two rushes begin, and how long each is worth watching (tenths).
 pub const RUSHES: [(i32, i32); 2] = [(0, 200), (410, 225)];
+/// When the quarrel's two drives begin, and how long each lasts (tenths):
+/// the charger's at the giant, and the giant's at the charger. Between them
+/// they stand at bay.
+pub const DRIVES: [(i32, i32); 2] = [(8, 314), (398, 342)];
+
 /// How far ahead on its score an animal looks (frames): it goes at the speed
 /// that would bring it there by then, so it is on its point when it keeps up
 /// and slows into a stop.
@@ -76,12 +91,26 @@ pub const SEEN: i32 = 1;
 pub const RUNNER: usize = 26;
 pub const HUMPBACK: usize = 25;
 pub const HUNTER: usize = 14;
+pub const CHARGER: usize = 23;
+pub const GIANT: usize = 31;
 
-pub const CAST: [Part; 3] = [
+/// The kinds somebody's part is about, a bit each.
+pub const FOES: u64 = {
+    let (mut m, mut k) = (0, 0);
+    while k < CAST.len() {
+        m |= 1 << CAST[k].foe;
+        k += 1;
+    }
+    m
+};
+
+pub const CAST: [Part; 5] = [
     // Six metres long, low, a sail and a club tail; the only kind free that
     // outruns the hunter (5.2 m/s).
     Part {
         name: "the runner",
+        foe: HUNTER,
+        spot: SPOT,
         kind: RUNNER,
         minds: false,
         score: &[
@@ -124,6 +153,8 @@ pub const CAST: [Part; 3] = [
     // (3.7 m/s): it goes the moment the hunter does.
     Part {
         name: "the humpback",
+        foe: HUNTER,
+        spot: SPOT,
         kind: HUMPBACK,
         minds: false,
         score: &[
@@ -166,6 +197,8 @@ pub const CAST: [Part; 3] = [
     // up after twenty seconds, whatever it is gaining.
     Part {
         name: "the hunter",
+        foe: HUNTER,
+        spot: SPOT,
         kind: HUNTER,
         minds: true,
         score: &[
@@ -195,6 +228,92 @@ pub const CAST: [Part; 3] = [
         ],
         quiet: &[],
     },
+    // **The quarrel**, on the bare plain between the run and the sinkhole. No
+    // hunt: a charger a third of the giant's height goes at it and drives it
+    // 110 m north, it turns at bay, and drives the charger back. Neither gives
+    // way for good. They have 80 seconds, so a drive is 30 and the wheeling
+    // round between them seven.
+    Part {
+        name: "the charger",
+        foe: GIANT,
+        spot: QUARREL,
+        kind: CHARGER,
+        minds: false,
+        score: &[
+            (0, -113, 203),
+            (8, -113, 203),
+            (76, -136, 219),
+            (137, -154, 236),
+            (187, -152, 257),
+            (260, -135, 281),
+            (312, -132, 301),
+            (378, -132, 301),
+            (398, -125, 306),
+            (424, -116, 300),
+            (481, -108, 282),
+            (558, -85, 265),
+            (613, -81, 246),
+            (698, -100, 222),
+            (740, -104, 205),
+            (757, -106, 198),
+            (772, -112, 198),
+            (785, -113, 203),
+            (ROUND, -113, 203),
+        ],
+        quiet: &[
+            (0, -113, 203),
+            (120, -113, 203),
+            (260, -123, 213),
+            (400, -123, 213),
+            (530, -92, 254),
+            (624, -88, 244),
+            (698, -100, 222),
+            (740, -104, 205),
+            (757, -106, 198),
+            (772, -112, 198),
+            (785, -113, 203),
+            (ROUND, -113, 203),
+        ],
+    },
+    Part {
+        name: "the giant",
+        foe: CHARGER,
+        spot: QUARREL,
+        kind: GIANT,
+        minds: false,
+        score: &[
+            (0, -113, 223),
+            (12, -113, 223),
+            (24, -117, 225),
+            (40, -123, 228),
+            (96, -143, 238),
+            (146, -143, 259),
+            (209, -132, 281),
+            (278, -116, 304),
+            (326, -132, 316),
+            (338, -137, 321),
+            (354, -143, 318),
+            (368, -140, 313),
+            (385, -140, 313),
+            (410, -127, 308),
+            (455, -129, 292),
+            (543, -100, 277),
+            (609, -82, 260),
+            (690, -103, 238),
+            (734, -113, 223),
+            (ROUND, -113, 223),
+        ],
+        quiet: &[
+            (0, -113, 223),
+            (100, -113, 223),
+            (260, -126, 238),
+            (380, -126, 238),
+            (560, -115, 254),
+            (690, -103, 238),
+            (734, -113, 223),
+            (ROUND, -113, 223),
+        ],
+    },
 ];
 
 /// With a fighter this near, one of the scene thinks for itself: what the
@@ -213,7 +332,11 @@ pub fn part(kind: usize) -> Option<&'static Part> {
 /// (`breed::world`): with none the others graze and nothing bolts.
 pub fn at(part: &Part, frame: i32, hunted: bool) -> (Fx, Fx) {
     let t = frame.rem_euclid(CYCLE);
-    let score = if hunted { part.score } else { part.quiet };
+    let score = if hunted || part.quiet.is_empty() {
+        part.score
+    } else {
+        part.quiet
+    };
     let mut last = score[0];
     for &next in &score[1..] {
         if t <= next.0 * TENTH {

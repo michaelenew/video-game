@@ -101,6 +101,60 @@ without the scene and 13.7 us with it. The three walks take 40 ms to work out as
 the Underfall loads (and again if a knob is moved), and half a megabyte that
 every thread shares.
 
+## The quarrel: a second scene, on the way south to the sinkhole
+
+Three blind walks (2026-12-24) still found the plain empty south of the run,
+x -160 to -90, z 450 to 110. So the great walker (U31) and the southern hunter
+(U23), which walked rings of their own at (-236, 348) and (-56, 182), are now
+one scene there: x -154 to -79, z 195 to 325. No kind was added.
+
+**Why not the run carried south**: its hunter does 4.6 m/s. South and back is
+600 m, more than two minutes, and all that time nothing would be at the north
+end. The run's round and its numbers are as they were.
+
+| who | row | body | flat out |
+| --- | --- | --- | --- |
+| the charger | U23, large grazer | 3.3 m long, 2.1 m tall, two legs, a long tail | 4.7 m/s |
+| the giant | U31, huge browser | 6.3 m long, 6.9 m tall, six legs, a long neck | 6.8 m/s |
+
+Neither eats the other. The charger goes at the giant, the giant gives way
+110 m north, turns round and stands, then drives the charger back where it
+came from.
+
+| second | what |
+| --- | --- |
+| 1 to 32 | the charger drives the giant north, round by the west |
+| 32 to 40 | the giant wheels round; they face each other 14 m apart |
+| 40 to 74 | the giant drives the charger south, round by the east, 9 to 17 m behind it |
+| 74 to 81 | the charger wheels round; they face each other again |
+
+**What a walker sees**, at a run, looking where he goes, from twenty moments
+of the round (`whoever_crosses_to_the_sinkhole_sees_the_quarrel`): both animals
+on his screen within 80 m, one driving the other.
+
+| way | see it at all | for 3 s unbroken |
+| --- | --- | --- |
+| thicket to sinkhole, down the middle | 20 of 20 | 18 |
+| the same, held to x -160 | 19 | 17 |
+| the same, held to x -90 | 20 | 16 |
+| from the climb-out, at x -50 | 5 | 4 |
+| from the mountain's foot, by (-220, 340) | 7 | 3 |
+
+Nearer than that is fewer: with both within 50 m, where the small one still
+shows, two seconds or more at 11 of 20 down the middle and 5 down either side.
+
+**What it costs**: the last two ways each lost the animal that walked beside
+them. Those ways are emptier than they were, and that is not solved.
+
+**Pictures**: `notes/run/quarrel-30m.png`, `-50m`, `-80m`. The giant reads at
+all three, by its neck and its run. The charger reads at 30 m, is small at
+50 m and is a speck at 80 m: from there it is a giant running, and what it runs
+from is a guess.
+
+- With one of them dead the other finishes its round and then strolls.
+- Come within 18 m and they think for themselves, by their own senses. A walker
+  in the way may have either run right past him without a glance.
+
 ## The dead (the pool's rule, for every bred creature)
 
 A carcass is never taken away while it is on somebody's screen. Four records

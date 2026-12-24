@@ -383,6 +383,24 @@ fn nothing_pops_on_the_crossing_to_the_sinkhole() {
     assert_eq!(walks_roof("the crossing", &line, 0), 0);
 }
 
+/// From the mountain's thicket down the middle of the plain to the sinkhole,
+/// through the quarrel, at four moments of its round.
+#[test]
+fn nothing_pops_on_the_way_south() {
+    let line = [
+        (-19000, 60000),
+        (-15500, 45000),
+        (-13000, 28000),
+        (-10800, 11000),
+        (-9200, 5000),
+    ];
+    let round = sim::shelf::open::run::CYCLE as u32;
+    let pops: usize = (0..4)
+        .map(|k| walks_roof("the way south", &line, k * round / 4))
+        .sum();
+    assert_eq!(pops, 0);
+}
+
 /// In from the Needle, through the homes, and out again: across the seam.
 #[test]
 fn nothing_pops_in_the_great_wood() {
