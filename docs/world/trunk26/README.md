@@ -19,3 +19,11 @@ head and they are not drawn (shore, lake).
 Also wrong: the trunk's mesh takes 1.4 to 1.9 s to build, not in a loading
 step; every bark face is drawn twice; bark and solid differ by more than the
 rule in places on roots and limbs (`docs/world/look20/trunk/README.md`).
+
+**The page** (`page.jpg`, built at b52a19a9, before the limbs' smaller steps):
+`?underfall&novice` loads and draws with no console error and no failed
+request. `scripts/web-smoke.sh` with that query FAILED here all the same: its
+picture is given 30 s, and on this machine, drawing in software with two
+builds beside it, single frames took up to 34 s while the place was built and
+about 1 s after. `page_probe.mjs.txt` is the same load with time to wait. Not
+shown: how long it takes on a real card, and the rooms and menu checks.
