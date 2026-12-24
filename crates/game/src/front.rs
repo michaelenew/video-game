@@ -261,8 +261,14 @@ fn caps(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("caps".into()))
 }
 
-/// The two faces, given to egui once.
+/// The two faces, given to egui once -- and **a click is a press and a letting
+/// go in the same place, however slow**. Egui's own rule is that one held for
+/// 0.8 s is no click at all, and it counts in pictures drawn: on a machine
+/// that takes a second over each, every click was too long, and the menu did
+/// nothing (the page's room check, 2026-12-24). Somebody who presses slowly
+/// met the same.
 fn dress(ctx: &egui::Context) {
+    ctx.options_mut(|o| o.input_options.max_click_duration = f64::INFINITY);
     let mut fonts = egui::FontDefinitions::default();
     for (name, bytes) in [
         ("words", crate::typeface::WORDS_TTF),
@@ -836,6 +842,46 @@ mod tests {
             playing,
             ..Front::default()
         }
+    }
+
+    /// A choice pressed and let go two seconds later is chosen: a picture on
+    /// a slow machine can take longer than egui lets a click last.
+    #[test]
+    fn a_slow_press_is_a_click() {
+        let ctx = egui::Context::default();
+        dress(&ctx);
+        let press = |pressed| egui::Event::PointerButton {
+            pos: egui::pos2(30.0, 20.0),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        let mut chosen = Vec::new();
+        for (time, events) in [
+            (0.0, vec![egui::Event::PointerMoved(egui::pos2(30.0, 20.0))]),
+            (2.0, vec![]),
+            (4.0, vec![press(true)]),
+            (6.0, vec![press(false)]),
+            (8.0, vec![]),
+        ] {
+            let input = egui::RawInput {
+                time: Some(time),
+                events,
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 500.0),
+                )),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::Area::new(egui::Id::new("t"))
+                    .fixed_pos(egui::Pos2::ZERO)
+                    .show(ctx, |ui| {
+                        chosen.push(choice(ui, "Everything else", 24.0, false).clicked());
+                    });
+            });
+        }
+        assert_eq!(chosen.iter().filter(|c| **c).count(), 1, "{chosen:?}");
     }
 
     /// Back is always up one, and the landing is the top.

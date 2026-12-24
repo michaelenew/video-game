@@ -40,47 +40,67 @@ const page = async (name) => {
   const p = await context.newPage();
   p.on('console', (m) => m.type() === 'error' && errors.push(`${name} console: ${m.text()}`));
   p.on('pageerror', (e) => errors.push(`${name} page: ${e.message}`));
+  // The game says when its first view is built and shown (`opening.rs`), and
+  // hears nothing before it. How long that takes is this machine's business,
+  // and with another tab already playing it is much longer: a flat 25 seconds
+  // pressed Escape at a page still loading (2026-12-24).
+  let shown = false;
+  p.on('console', (m) => {
+    if (m.text().startsWith('opening: cover lifts')) shown = true;
+  });
+  const began = Date.now();
   await p.goto(`${url}${url.includes('?') ? '&' : '?'}board=tabs`, { waitUntil: 'load', timeout: 120_000 });
-  await p.waitForTimeout(25_000);
+  while (!shown && Date.now() - began < 300_000) await p.waitForTimeout(1_000);
+  if (!shown) errors.push(`${name}: the game did not show its first view in five minutes`);
+  await frames(p, 5);
+  console.log(`${name} tab showing after ${Math.round((Date.now() - began) / 1000)} s`);
   return p;
 };
+// Wait for the page to have drawn `n` more pictures, however long it takes:
+// the game reads the mouse and keys once a picture, and here a picture can be
+// a tenth of a second or three.
+const frames = (p, n) => p.evaluate((n) => new Promise((done) => {
+  const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
+  next();
+}), n);
 const status = (p) => p.evaluate(() => document.getElementById('online-status')?.textContent ?? '');
 // Where the canvas is, so a position in the menu is a position on the page.
 const at = async (p, x, y) => {
   const box = await p.locator('canvas').boundingBox();
   return [box.x + x, box.y + y];
 };
-// A click with the pointer settled first: this page draws two frames a second
-// in software, and egui has to see the pointer over a button before the press.
-// Held well under egui's 0.8 s, past which a press is a drag, not a click.
+// A click with the pointer settled first: egui has to have drawn a button
+// under the pointer before the press. How long the press lasts is up to the
+// machine: two pictures can be seconds apart here, and the game has to take it
+// for a click all the same (`front.rs`, `dress`).
 const click = async (p, [x, y]) => {
   await p.mouse.move(x, y);
-  await p.waitForTimeout(1_200);
+  await frames(p, 4);
   await p.mouse.down();
-  await p.waitForTimeout(150);
   await p.mouse.up();
-  await p.waitForTimeout(1_200);
+  await frames(p, 4);
 };
 // Where Everything else is on the stopped screen, at this window's size.
 const ELSE = [100, 250];
 const menu = async (p) => {
   await p.locator('canvas').focus({ timeout: 180_000 });
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(3_000);
+  await frames(p, 5);
   // Esc stops the game and shows its own few words (`front.rs`); the window
   // with the rooms in it is behind the fourth, Everything else.
-  await p.screenshot({ path: `${prefix}-stopped.png` });
+  await p.screenshot({ path: `${prefix}-${p === second ? 'second' : 'first'}-stopped.png`, timeout: 120_000 });
   await click(p, await at(p, ELSE[0], ELSE[1]));
-  await p.waitForTimeout(2_000);
+  await frames(p, 3);
 };
 
+let second;
 const first = await page('first');
 await menu(first);
-await first.screenshot({ path: `${prefix}-menu.png` });
+await first.screenshot({ path: `${prefix}-menu.png`, timeout: 120_000 });
 await click(first, await at(first, 70, 228));
-await first.waitForTimeout(4_000);
+await frames(first, 5);
 const link = await first.evaluate(() => location.href);
-await first.screenshot({ path: `${prefix}-room.png` });
+await first.screenshot({ path: `${prefix}-room.png`, timeout: 120_000 });
 console.log(`first tab made: ${link}`);
 // Copy link: the button under the link, and then the clipboard holds it.
 await click(first, await at(first, 54, 318));
@@ -89,21 +109,22 @@ console.log(`clipboard after Copy link: ${copied}`);
 if (copied !== link) errors.push(`Copy link put ${JSON.stringify(copied)} on the clipboard, not the link`);
 if (!link.includes('room=') || !link.includes('#key=')) errors.push(`no room in the address bar after Create: ${link}`);
 
-const second = await page('second');
+second = await page('second');
 await menu(second);
 await click(second, await at(second, 160, 304));
 await second.keyboard.type(link, { delay: 5 });
-await second.waitForTimeout(1_500);
+await frames(second, 4);
 await click(second, await at(second, 316, 304));
+await second.screenshot({ path: `${prefix}-second-joining.png`, timeout: 120_000 });
 
-const deadline = Date.now() + 150_000;
+const deadline = Date.now() + 240_000;
 let a = '', b = '';
 while (Date.now() < deadline) {
   [a, b] = [await status(first), await status(second)];
   if (a.includes('in a group') && b.includes('in a group')) break;
   await first.waitForTimeout(1_000);
 }
-await second.screenshot({ path: `${prefix}-joined.png` });
+await second.screenshot({ path: `${prefix}-joined.png`, timeout: 120_000 });
 await browser.close();
 console.log(`first tab:  ${a}`);
 console.log(`second tab: ${b}`);
