@@ -65,6 +65,11 @@ pub fn tiles(w: &World, seat: usize) -> [Option<Tile>; 4] {
     out
 }
 
+/// **Under a quarter**: the health bar's low state.
+pub fn low(health: i32, full: i32) -> bool {
+    health > 0 && health.saturating_mul(4) < full
+}
+
 /// Whether the Champion's momentum, tempo and `Hit:` pips are this fighter's
 /// to see. A recruit is a Champion's body and has been taught none of it.
 /// Dev mode keeps them.
@@ -102,9 +107,94 @@ pub fn line(w: &World, seat: usize, versus: bool) -> String {
     parts.join("     ")
 }
 
+/// **The dodge, told once it is needed** (the owner, 2026-12-24): the teaching
+/// animal's flash has landed on a fighter who has not dodged in this game. The
+/// line is up for four seconds or until they dodge, once more at the second
+/// hit, and then never again. Kept by whoever draws, one for each game opened:
+/// it is a line of text, and nothing in the `World` knows of it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DodgeLesson {
+    dodged: bool,
+    /// A hit still to be answered, while somebody else is speaking.
+    due: bool,
+    told: u8,
+    left: u32,
+    frame: u32,
+}
+
+impl DodgeLesson {
+    pub const WORDS: &'static str = "[Shift] dodge";
+    /// Simulated frames it is up for.
+    const UP: u32 = 240;
+    const TIMES: u8 = 2;
+
+    /// One simulated frame: whether they are dodging in it, and whether the
+    /// flash landed on them in it. Every frame, or a hit is missed.
+    pub fn frame(&mut self, dodging: bool, landed: bool) {
+        self.dodged |= dodging;
+        if self.dodged {
+            self.due = false;
+            self.left = 0;
+        } else if landed && self.left == 0 && self.told < Self::TIMES {
+            self.due = true;
+        }
+    }
+
+    /// One picture, of this frame: is it said in it? Not while the line is
+    /// hushed, and a hit taken then is answered after.
+    pub fn said(&mut self, frame: u32, hushed: bool) -> bool {
+        self.left = self.left.saturating_sub(frame.saturating_sub(self.frame));
+        self.frame = frame;
+        if self.due && !hushed {
+            self.due = false;
+            self.told += 1;
+            self.left = Self::UP;
+        }
+        self.left > 0 && !hushed
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pictures that say it, one in `step` frames, with the flash landing
+    /// at each of `hits`, a dodge at `dodge` and the line hushed for `hush`.
+    fn told(step: u32, hits: &[u32], dodge: Option<u32>, hush: std::ops::Range<u32>) -> Vec<u32> {
+        let mut lesson = DodgeLesson::default();
+        let mut said = Vec::new();
+        for f in 0..3_000 {
+            lesson.frame(dodge == Some(f), hits.contains(&f));
+            if f % step == 0 && lesson.said(f, hush.contains(&f)) {
+                said.push(f);
+            }
+        }
+        said
+    }
+
+    #[test]
+    fn the_dodge_is_told_at_two_hits_and_never_again() {
+        // The hits fall between pictures on a slow machine.
+        for step in [1, 6] {
+            let at = told(step, &[295, 895, 1_500], None, 0..0);
+            let up = |f: &u32| (295..545).contains(f) || (895..1_145).contains(f);
+            assert!(at.iter().all(up), "{at:?}");
+            assert_eq!(at.len() as u32, 480 / step);
+        }
+    }
+
+    #[test]
+    fn who_has_dodged_is_not_told() {
+        assert_eq!(told(1, &[300, 900], Some(100), 0..0), []);
+        let at = told(1, &[300, 900], Some(350), 0..0);
+        assert_eq!((at.first(), at.last()), (Some(&300), Some(&349)));
+    }
+
+    #[test]
+    fn it_waits_for_whoever_is_speaking() {
+        let at = told(1, &[300], None, 200..700);
+        assert_eq!((at.first(), at.len()), (Some(&700), 240));
+    }
 
     fn recruit() -> World {
         let mut w = World::new();
@@ -133,6 +223,13 @@ mod tests {
         w.players[0].kit = sim::salvage::Carry::NONE;
         assert!(champion_meters(&w.players[0], false));
         assert_eq!(tiles(&w, 0)[3].unwrap().name, "Rush");
+    }
+
+    #[test]
+    fn low_is_under_a_quarter_and_not_down() {
+        assert!(!low(250, 1000));
+        assert!(low(249, 1000));
+        assert!(!low(0, 1000));
     }
 
     #[test]
