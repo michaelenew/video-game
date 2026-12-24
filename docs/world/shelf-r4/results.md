@@ -383,3 +383,18 @@ it (31 and 0 from the mountain, 23 from the climb-out). That is not solved.
 **Changed in a test others own**: `sim/tests/wreck.rs`
 (`the_cues_are_named_and_reach`, the Underfall's) wanted exactly two cues; it
 now wants those two and then exactly the ones `shelf::open` declares.
+
+# Corrections and what came after (2026-12-24, the lead)
+
+- **"The rent is a window" is wrong** (above, "What is possible", and the
+  keep-off line given to the Creature lead). `rent::OUTLINE` was roofed over
+  (`underfall/roof.rs`). The roof is open in two places only, by
+  `rent::open_to_sky`: the fall's hole, and the sinkhole. The ground between is
+  solid and walkers cross it.
+- **The Creature lead's "run"** is on the line. **Their "quarrel"** is offered
+  (claude/world-creatures 543678e6): rows 23 and 31 leave (-56, 182) and
+  (-236, 348) for one 80 s scene across the walked lines, x -154 to -79,
+  z 195 to 325. The Shelf does not object: three newer walks (their
+  playtests/2026-12-24_shelf) found lone animals 40 to 130 m off unremarked.
+- Left thin by that: the climb-out line south of z 500, and the mountain line
+  above z 330. To be judged by a walk with both scenes in, not before.
