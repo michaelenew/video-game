@@ -276,32 +276,32 @@ pub const LIMBS: [Limb; 3] = [
     Limb {
         name: "the low limb",
         nodes: &[
-            joint(-20832, 59684, 3400, 380),
-            joint(-19415, 58700, 3480, 330),
-            joint(-17906, 57833, 3640, 280),
-            joint(-16295, 57440, 3840, 230),
-            joint(-14628, 57768, 3920, 180),
+            joint(-20832, 59684, 3400, 530),
+            joint(-19415, 58700, 3480, 460),
+            joint(-17906, 57833, 3640, 390),
+            joint(-16295, 57440, 3840, 320),
+            joint(-14628, 57768, 3920, 250),
         ],
     },
     Limb {
         name: "the leaning limb",
         nodes: &[
-            joint(-14041, 58416, 4140, 170),
-            joint(-15134, 59607, 4340, 210),
-            joint(-16377, 60516, 4620, 260),
-            joint(-17768, 61078, 4920, 310),
-            joint(-19336, 61478, 5000, 370),
+            joint(-14041, 58416, 4140, 240),
+            joint(-15134, 59607, 4340, 290),
+            joint(-16377, 60516, 4620, 360),
+            joint(-17768, 61078, 4920, 430),
+            joint(-19336, 61478, 5000, 520),
         ],
     },
     Limb {
         name: "the crown limb",
         nodes: &[
-            joint(-21051, 60317, 5560, 440),
-            joint(-19484, 59372, 5600, 390),
-            joint(-17493, 58343, 5700, 340),
-            joint(-15961, 56415, 5760, 280),
-            joint(-15452, 53761, 5720, 220),
-            joint(-15434, 52187, 5620, 170),
+            joint(-21051, 60317, 5560, 620),
+            joint(-19484, 59372, 5600, 550),
+            joint(-17493, 58343, 5700, 480),
+            joint(-15961, 56415, 5760, 390),
+            joint(-15452, 53761, 5720, 310),
+            joint(-15434, 52187, 5620, 240),
         ],
     },
 ];
@@ -653,7 +653,7 @@ pub fn limb_at(l: &Limb, s: i32) -> Joint {
 
 /// How thick a limb is where it is this broad.
 pub fn limb_deep(half: i32) -> i32 {
-    (half * 9 / 10).clamp(130, 340)
+    (half * 9 / 10).clamp(180, 480)
 }
 
 /// Where a limb comes out of the bark.
@@ -687,6 +687,7 @@ pub fn collar(l: &Limb) -> Solid {
 
 /// The most a limb's slab is long, and the most one steps to the next.
 const LIMB_SLAB: i32 = 350;
+const LIMB_STEP: i32 = 10;
 
 /// **A limb's solids**: slabs no more than a walked step apart, a disc at
 /// each joint and at its far end, and its collar.
@@ -698,7 +699,7 @@ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
         let len = hypot(dx as i64, dz as i64) as i32;
         let rise = (b.top - a.top).abs();
         let n = ((len + LIMB_SLAB - 1) / LIMB_SLAB)
-            .max((rise + WALKED - 1) / WALKED)
+            .max((rise + LIMB_STEP - 1) / LIMB_STEP)
             .max(1);
         let yaw = crate::math::atan2_turns(c(dz), c(dx));
         for i in 0..n {
