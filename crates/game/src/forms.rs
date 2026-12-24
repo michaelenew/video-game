@@ -1231,7 +1231,14 @@ fn log_places(size: Vec3) -> Vec<(Vec3, Vec3)> {
         .collect()
 }
 
+/// Logs in a log's box. **The Underfall's alone keep to [`log_places`]** (its
+/// height tone is what no other place has): the rule changes the decks and logs
+/// of versus stages, and there the light came through a deck's seams, so
+/// elsewhere a log is still one, fitted to its box.
 fn log(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    if p.height_tone <= 0.0 {
+        return one_log(kit, size, seed, p, true);
+    }
     for (i, (at, own)) in log_places(size).into_iter().enumerate() {
         let from = kit.len();
         let seed = seed.wrapping_add(i as u32 * 7919);

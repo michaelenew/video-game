@@ -61,7 +61,9 @@ about 3 to 1, at (-25, 535, 114), (-12.6, 535, 122), (3.8, 549, 137); and in
 other places the Kilnworks' decks, 12 m by 0.5 m (24 to 1), at (0, +-25, 6.5).
 No squashed Trunk or Column was found.
 
-**The log rule is every arena's.** It changes: Low meadow (one, 3.75 to 1),
+**The log rule was every arena's, and the lead has held it to the Underfall** (03:15Z): in the
+versus stages it changed what is fought on, and Kilnworks' deck let light through its seams. Were it
+let out again, it would change: Low meadow (one, 3.75 to 1),
 Quarry and its bigger two (four each, to 9 to 1), Gorge and its bigger two
 (one each, 5.7), Kilnworks (seven), and any of the Hearth's wooden boxes that
 the town does not draw itself (not checked which). The Commons' 1.5 by 1 log
