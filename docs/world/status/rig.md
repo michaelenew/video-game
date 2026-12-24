@@ -43,7 +43,7 @@ slabs' and crystals' light, the pods, and the herd's legs and necks (slab rims a
 is caught; a great crystal filling the view costs 15 % more).
 Weak: `skill.rs`'s "a clumsier hand climbs no higher" ties at rest 0; without the pilot the climber stops at rest 0, so the climb
 past it is held only by `climb_seam.rs`; no test reaches the plain `unseen` words every time.
-Not started: where a jump will land, or which stone is next, shown before it (five of six climb and hunt walkers ask; it is the
+Not started: where a jump will land, or which stone is next, shown before it (all five who climbed by hand ask, and two of three hunters ask which ledges a jump reaches; it is the
 game's question as much as the tool's); `go` jumping for a hands tester is refused only when it gets there; `sword active` with bare hands.
 
 **PARKED (2026-12-23), the last offer made: code at 098454c2, gate PASS in 892 s, 3169 passed. No workers. Wait to be woken.**
