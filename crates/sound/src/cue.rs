@@ -105,8 +105,10 @@ fn edge(class: Class) -> f32 {
     }
 }
 
-/// A fighter's move, as the weight and edge of its blow.
-fn blow(class: Class, kind: u8) -> (f32, f32) {
+/// A fighter's move, as the weight and edge of its blow. **The one weight of a
+/// blow**: what is seen of a hit is scaled by the same number
+/// (`game::hitfx`).
+pub fn blow(class: Class, kind: u8) -> (f32, f32) {
     let m = sim::moves::get(class, kind);
     let freeze = m.hitstop as f32 / HEAVIEST_FREEZE;
     let damage = m.damage as f32 / 200.0;

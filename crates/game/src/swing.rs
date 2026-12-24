@@ -223,6 +223,18 @@ pub struct Held {
 #[derive(Resource)]
 pub struct Slots([Option<Held>; SLOTS]);
 
+impl Slots {
+    /// Where the thing of this trail has been, if it has one now: the path a
+    /// blade really took, which a hit's line is drawn along (`hitfx`).
+    pub fn path_of(&self, key: u32) -> Option<&Path> {
+        self.0
+            .iter()
+            .flatten()
+            .find(|h| h.last.key == key)
+            .map(|h| &h.path)
+    }
+}
+
 impl Default for Slots {
     fn default() -> Self {
         Slots([None; SLOTS])
