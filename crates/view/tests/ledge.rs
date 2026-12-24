@@ -273,46 +273,61 @@ fn a_shuffle_goes_hand_over_hand_with_one_palm_always_on_the_edge() {
 /// standing.
 #[test]
 fn a_haul_out_of_the_water_keeps_its_hands_on_the_bank_and_ends_standing() {
-    let (rise, forward, frames) = (1.6_f32, 0.42_f32, 15);
-    let rising = t::ledge_climb_rise().to_f32_for_render();
-    let stood = view::Clip::LedgeClimb.at(view::Clip::LedgeClimb.length() as u32 - 1);
-    for class in CLASSES {
-        let skeleton = skeleton_for(class);
-        let mut last: Option<view::skeleton::Skin> = None;
-        for k in 0..=frames {
-            let u = k as f32 / frames as f32;
-            let up = rise * (1.0 - u / rising).max(0.0);
-            let over = forward * (1.0 - ((u - rising) / (1.0 - rising)).clamp(0.0, 1.0));
-            let rim = view::ledge::Rim::straight(over, up);
-            let body = solve(&skeleton, &view::ledge::haul(stood, class, &rim, u));
-            if (0.15..0.70).contains(&u) {
-                for hand in [Joint::HandL, Joint::HandR] {
-                    let i = hand.index();
-                    let along = body.rot[i].rotate(skeleton.bone(hand).axis);
-                    let palm = add(
-                        body.origin[i],
-                        scale(along, skeleton.bone(hand).length * 0.5),
-                    );
-                    let off = (palm[1] - up).hypot(palm[2] - over - 0.08);
+    // A level bank, a middling one and the highest, at the longest and the
+    // shortest they are likely to take.
+    for (rise, frames) in [(1.3_f32, 24), (1.6, 15), (2.1, 40)] {
+        let forward = 0.42_f32;
+        let rising = t::ledge_climb_rise().to_f32_for_render();
+        let stood = view::Clip::LedgeClimb.at(view::Clip::LedgeClimb.length() as u32 - 1);
+        for class in CLASSES {
+            let skeleton = skeleton_for(class);
+            let mut last: Option<view::skeleton::Skin> = None;
+            for k in 0..=frames {
+                let u = k as f32 / frames as f32;
+                let up = rise * (1.0 - u / rising).max(0.0);
+                let over = forward * (1.0 - ((u - rising) / (1.0 - rising)).clamp(0.0, 1.0));
+                let rim = view::ledge::Rim::straight(over, up);
+                let body = solve(&skeleton, &view::ledge::haul(stood, class, &rim, u));
+                if (0.15..0.70).contains(&u) {
+                    for hand in [Joint::HandL, Joint::HandR] {
+                        let i = hand.index();
+                        let along = body.rot[i].rotate(skeleton.bone(hand).axis);
+                        let palm = add(
+                            body.origin[i],
+                            scale(along, skeleton.bone(hand).length * 0.5),
+                        );
+                        let off = (palm[1] - up).hypot(palm[2] - over - 0.22);
+                        assert!(
+                            off < 0.14,
+                            "{class:?} at {u:.2}: a palm {off:.2} m off the lip"
+                        );
+                    }
+                }
+                // No knee or ankle in the face, under the lip.
+                if up > 0.1 {
+                    for j in [Joint::ShinL, Joint::ShinR, Joint::FootL, Joint::FootR] {
+                        let at = body.origin[j.index()];
+                        assert!(
+                            at[1] > up - 0.03 || at[2] < over + 0.01,
+                            "{class:?} at {u:.2}: {j:?} {:.2} m into the face",
+                            at[2] - over
+                        );
+                    }
+                }
+                if let Some(was) = &last {
+                    let hips = Joint::Root.index();
+                    let step = length(view::math::sub(body.origin[hips], was.origin[hips]));
                     assert!(
-                        off < 0.14,
-                        "{class:?} at {u:.2}: a palm {off:.2} m off the lip"
+                        step < 0.35,
+                        "{class:?} at {u:.2}: the hips jump {step:.2} m"
                     );
                 }
+                last = Some(body);
             }
-            if let Some(was) = &last {
-                let hips = Joint::Root.index();
-                let step = length(view::math::sub(body.origin[hips], was.origin[hips]));
-                assert!(
-                    step < 0.35,
-                    "{class:?} at {u:.2}: the hips jump {step:.2} m"
-                );
-            }
-            last = Some(body);
+            let end = last.unwrap();
+            let standing = solve(&skeleton, &stood);
+            let head = Joint::Head.index();
+            assert!(length(view::math::sub(end.origin[head], standing.origin[head])) < 0.05);
         }
-        let end = last.unwrap();
-        let standing = solve(&skeleton, &stood);
-        let head = Joint::Head.index();
-        assert!(length(view::math::sub(end.origin[head], standing.origin[head])) < 0.05);
     }
 }

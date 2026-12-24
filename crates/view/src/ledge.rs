@@ -355,13 +355,13 @@ fn move_shoulders(pose: &mut Pose, skeleton: &Skeleton, to: V3) {
 #[rustfmt::skip]
 const HAUL: [(f32, [f32; 5]); 5] = [
     // The hands slap on to the bank, the body still low in the water.
-    (0.00, [-0.16, -0.30, 14.0, 0.0, 1.0]),
+    (0.00, [-0.16, -0.24, 14.0, 0.0, 1.0]),
     // The pull: elbows out and bent, the chin over the lip.
-    (0.25, [ 0.02, -0.25, 24.0, 0.0, 0.8]),
+    (0.25, [ 0.04, -0.17, 24.0, 0.0, 0.8]),
     // The press: the arms straight under her, the chest up over the bank.
-    (0.55, [ 0.44, -0.06, 34.0, 0.15, 0.0]),
+    (0.55, [ 0.46,  0.04, 34.0, 0.15, 0.0]),
     // A knee over, the weight going forward on to it.
-    (0.74, [ 0.46,  0.14, 50.0, 1.0, 0.0]),
+    (0.74, [ 0.46,  0.20, 50.0, 1.0, 0.0]),
     // Pushing up off it: the stand is blended in from here.
     (1.00, [ 0.80,  0.30, 30.0, 0.6, 0.0]),
 ];
@@ -383,6 +383,30 @@ fn haul_at(t: f32) -> [f32; 5] {
     std::array::from_fn(|c| a.1[c] + (b.1[c] - a.1[c]) * k)
 }
 
+/// How far past the lip a palm is laid, beyond where a hang holds it, metres.
+const FLAT_ON: f32 = 0.16;
+/// How far in front of the face a knee or an ankle keeps its middle, metres.
+const CLEAR: f32 = 0.08;
+
+/// **Nothing of a leg goes into the bank**: while the lip is over her feet, a
+/// knee or an ankle under it keeps the near side of the face, and the whole
+/// body is moved back by as much as the deepest of them is in.
+fn out_of_the_face(mut pose: Pose, skeleton: &Skeleton, lip: V3) -> Pose {
+    if lip[1] <= 0.05 {
+        return pose;
+    }
+    let skin = solve(skeleton, &pose);
+    let mut deep: f32 = 0.0;
+    for j in [Joint::ShinL, Joint::ShinR, Joint::FootL, Joint::FootR] {
+        let at = skin.origin[j.index()];
+        if at[1] < lip[1] - 0.03 {
+            deep = deep.max(at[2] + CLEAR - lip[2]);
+        }
+    }
+    pose.channels[2] -= deep.min(0.35) / skeleton.scale;
+    pose
+}
+
 /// **Out of the water on to a bank** (`sim::state::Grip::Out`): a haul, not
 /// the ledge's climb. The hands on the lip, the chest up over them, a knee
 /// over, and up to stand in `stood`. `t` is how far through the simulation's
@@ -397,6 +421,8 @@ pub fn haul(stood: Pose, class: sim::Class, rim: &Rim, t: f32) -> Pose {
     let skeleton = skeleton_for(class);
     let lip = rim.at(0.0);
     let [over, past, lean, knee, kick] = haul_at(t);
+    // No knee comes over a lip that is still up at her hips.
+    let knee = knee * (1.0 - eased(lip[1], (0.05, 0.55)));
     // The left leg beats once or twice as it is dragged up.
     let beat = (t * 22.0).sin() * kick;
     let thigh = |to: f32| lean * 0.8 + (to - lean * 0.8) * knee;
@@ -413,6 +439,7 @@ pub fn haul(stood: Pose, class: sim::Class, rim: &Rim, t: f32) -> Pose {
     move_shoulders(&mut pose, &skeleton, [lip[0], lip[1] + over, lip[2] + past]);
     let pose = pose.clamped(&skeleton);
     let pose = pose.blend(&crate::play::same_reading(stood, &pose), eased(t, STANDING));
+    let pose = out_of_the_face(pose, &skeleton, lip);
 
     let hands = 1.0 - eased(t, LETTING_GO);
     if hands <= 0.0 {
@@ -427,7 +454,9 @@ pub fn haul(stood: Pose, class: sim::Class, rim: &Rim, t: f32) -> Pose {
         let side = skin.origin[upper.index()][0].signum();
         let x = side * (half + 0.08);
         let inward = rim.inward(x);
-        let palm = math::add(rim.palm(x, 0.0), math::scale(inward, 0.06));
+        // Well on to the top: the drawn rock can stand a little inside
+        // what is solid, and a hand short of it holds air.
+        let palm = math::add(rim.palm(x, 0.0), math::scale(inward, FLAT_ON));
         let fingers = math::normalize_or([inward[0], -0.1, inward[2]], [0.0, 0.0, 1.0]);
         lay_hand(&mut held, &skeleton, left, side, palm, fingers);
     }

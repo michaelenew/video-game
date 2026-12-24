@@ -888,3 +888,14 @@ fn the_pulling_hand_holds_the_water() {
         assert!(hi - lo < 0.26, "{class:?}: the hand slips {:.2} m", hi - lo);
     }
 }
+
+/// From a little past the depth the simulation swims her at, she is drawn
+/// swimming and nothing else: the Underfall's lake is about two metres.
+#[test]
+fn two_metres_of_water_is_a_swim_and_no_walk() {
+    let from = sim::tuning::water_swim_from().to_f32_for_render();
+    for depth in [from + view::wade::EASE, 1.9, 2.1, 2.8] {
+        let wade = view::wade::Wade { depth, sunk: 1.3 };
+        assert_eq!(view::wade::swum(wade), 1.0, "{depth}");
+    }
+}
