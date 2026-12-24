@@ -485,12 +485,19 @@ impl CameraRig {
             fx_of(feet),
             fx_of(self.focus[2] + offset[2]),
         );
+        // **Land too steep to walk up, behind, is a wall** and not a floor to
+        // ride over (2026-12-24, filmed: sliding down a bank, the eye was
+        // lifted twenty metres over the fighter by the bank nine metres
+        // behind; standing under the valley's cliffs, a hundred). The arm comes
+        // in for it, as it does for any wall.
+        let (steep, walled) = room_under_steep(self.focus, feet, offset, &around.arena);
         let ground = around.arena.floor_below(over).to_f32_for_render();
         let underfoot = beasts.iter().flatten().fold(ground, |floor, b| {
             b.top_under(over, ceiling)
                 .map_or(floor, |top| floor.max(top.to_f32_for_render()))
         });
         let lowest = underfoot + FLOOR_CLEARANCE;
+        let asked = offset[1];
         offset[1] = offset[1].max((lowest - self.focus[1]) * (1.0 - sky));
 
         // Arena geometry must never get between the camera and the fighter.
@@ -532,7 +539,7 @@ impl CameraRig {
             }
         }
         let want = lerp(
-            unobstructed_fraction(self.focus, offset, &blockers, &around.arena),
+            unobstructed_fraction(self.focus, offset, &blockers, &around.arena).min(steep),
             1.0,
             sky,
         );
@@ -542,8 +549,19 @@ impl CameraRig {
             self.clear += (want - self.clear) * smoothing_for(ARM_OUT, dt);
         }
         let clear = self.clear;
+        // The arm as it was asked for, where land took it in: what rode over
+        // the land nine metres back is not carried to where the eye is now.
+        offset[1] = lerp(offset[1], asked, walled);
         for axis in offset.iter_mut() {
             *axis *= clear;
+        }
+        if walled > 0.0 {
+            let at = |v: f32| fx_of(v);
+            let under = around
+                .arena
+                .relief_at(at(self.focus[0] + offset[0]), at(self.focus[2] + offset[2]))
+                .to_f32_for_render();
+            offset[1] = offset[1].max((under + FLOOR_CLEARANCE - self.focus[1]) * (1.0 - sky));
         }
         // **A swimmer's eye stays over the water when the arm comes in**: what
         // it is pulled toward is under it. (`sim::camera::clear_afloat`; the
@@ -625,6 +643,64 @@ fn lerp(from: f32, to: f32, at: f32) -> f32 {
 // ---------------------------------------------------------------------------
 // Solving the framing
 // ---------------------------------------------------------------------------
+
+/// **How much of the arm stays in front of land too steep to walk up**: all of
+/// it where the land behind rises no faster than a fighter could walk, so
+/// nothing changes on a hillside (and the second number, nought to one, is how
+/// far this has gone); and for land over that, in proportion, down
+/// to as much as clears it with no lifting at all. Continuous in where the
+/// fighter is and which way they look. On the map only: an arena fought on
+/// alone keeps its rim's framing.
+fn room_under_steep(
+    focus: [f32; 3],
+    feet: f32,
+    offset: [f32; 3],
+    arena: &sim::arena::Terrain,
+) -> (f32, f32) {
+    /// Samples along the arm.
+    const STEPS: i32 = 12;
+    /// Land this far over the steepest walk takes the arm all the way in, in
+    /// metres; and a bump this high is nothing.
+    const ALL_IN: f32 = 7.0;
+    const BUMP: f32 = 0.5;
+    if !arena.on_a_map() {
+        return (1.0, 0.0);
+    }
+    let long = offset[0].hypot(offset[2]);
+    let walk = crate::fx(sim::tuning::terrain_steepest());
+    // How far the arm is over the land at `t` of it, with its clearance, and
+    // how far the land there is over the steepest walk from the feet.
+    let at = |t: f32| {
+        let (x, z) = (focus[0] + offset[0] * t, focus[2] + offset[2] * t);
+        let land = arena.relief_at(fx_of(x), fx_of(z)).to_f32_for_render();
+        let gap = focus[1] + offset[1] * t - land - FLOOR_CLEARANCE;
+        (gap, land - feet - walk * long * t - BUMP)
+    };
+    let (mut over, mut met) = (0.0f32, None);
+    for i in 1..=STEPS {
+        let t = i as f32 / STEPS as f32;
+        let (gap, by) = at(t);
+        over = over.max(by);
+        if gap < 0.0 && met.is_none() {
+            met = Some(t);
+        }
+    }
+    let (Some(mut far), true) = (met, over > 0.0) else {
+        return (1.0, 0.0);
+    };
+    // Where it meets the land, closer than a sample.
+    let mut free = far - 1.0 / STEPS as f32;
+    for _ in 0..6 {
+        let mid = (free + far) * 0.5;
+        if at(mid).0 < 0.0 {
+            far = mid;
+        } else {
+            free = mid;
+        }
+    }
+    let walled = (over / ALL_IN).clamp(0.0, 1.0);
+    (lerp(1.0, free, walled), walled)
+}
 
 /// How much of the camera's offset from the focus stays out of level geometry,
 /// as a fraction between `MINIMUM` and one.
