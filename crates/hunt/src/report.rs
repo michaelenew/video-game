@@ -775,7 +775,7 @@ impl Report {
             let paid = sim::state::landing_damage_over(was, now, lowest);
             if paid > 0 {
                 g.falls += 1;
-                g.fall_damage += paid;
+                g.fall_damage += after.fall_softened(now, paid);
             }
         }
         if after.lore.owner.is_none() {

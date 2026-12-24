@@ -6864,6 +6864,21 @@ pub fn water_stroke() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterStroke)).max(Fx::ONE)
 }
 
+/// Landing in water, how much of a fall is left to pay, in hundredths.
+pub fn fall_water() -> i32 {
+    oven::scalar(Scalar::FallWater).clamp(0, 100)
+}
+
+/// How deep water has to be to take a fall ([`fall_water`]).
+pub fn fall_water_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FallWaterFrom))
+}
+
+/// The most of a whole bar one fall takes in the Underfall, in hundredths.
+pub fn fall_most() -> i32 {
+    oven::scalar(Scalar::FallMost).clamp(1, 100)
+}
+
 /// Holding a pod (`crate::glide`), how fast it goes forward.
 pub fn glide_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::GlideSpeed))

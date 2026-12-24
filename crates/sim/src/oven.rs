@@ -1823,6 +1823,10 @@ scalars! {
     LiftEase,         "Light catches", "A slab takes this long to come to its speed, and to stop", Frames, 1, 120;
     LiftBack,         "Light catches", "A slab left goes back this many times quicker", Int, 1, 6;
     LiftOver,         "Light catches", "A jumper this high over a slab is riding it still (m)", Fixed, fx(1,1), fx(20,1);
+    // **What a landing costs, softened** (2026-12-24, `World::fall_softened`).
+    FallWater,        "Air", "Fall, into water this much of it is left (%)", Int, 0, 100;
+    FallWaterFrom,    "Air", "Fall, water from this deep takes it (m)", Fixed, fx(1,20), fx(3,2);
+    FallMost,         "Air", "Fall, in the Underfall never more than this much of a whole bar (%)", Int, 1, 100;
     CatchGate,        "Light catches", "Drawn back, she comes down on to a rest from this high (m)", Fixed, fx(1,1), fx(20,1);
     CatchRound,       "Light catches", "Drawn back, she goes up this far past a rest's reach (m)", Fixed, fx(1,1), fx(20,1);
     CatchUnder,       "Light catches", "Drawn back from below, she passes this far under a rest's top (m)", Fixed, fx(2,1), fx(20,1);
