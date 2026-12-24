@@ -1,5 +1,24 @@
 # Build budget
 
+## 2026-12-24: the land's height, a quarter fewer instructions
+
+`Land::work_out_with`, the same answers. The nearest point of a way's piece was
+found by the prune and again by the measure; and each cell of the index now keeps
+how low its ground can be (no embankment under that is looked for) and whether any
+rim there asks after the lowest trodden way. Instructions in the function, over
+points recorded from real runs: 25% fewer on `no_traps`'s, 22% fewer on `shelf`'s.
+
+The clock says less. Processor-seconds, old program and new in turn, twice, on a
+busy machine: `no_traps` 101.7, 100.1 before and 73.7, 88.4 after; `heights` 35.0,
+44.9 and 39.5, 33.6 (no answer); `shelf` 100.9, 100.6 and 105.7, 105.5 (no gain,
+not explained).
+
+**Tried and left out**: each cell's pieces sorted lowest first (3% fewer
+instructions, about twice the time to index the land); cells of 4 m (the index
+took about 50 ms a land, against about 8); leaving out water no higher than what
+is already there (under 1% without the sort); pruning a piece the point stands on
+(more instructions, not fewer).
+
 ## 2026-12-24: what a cold build was made of
 
 The leads' cold browser check had reached 1,060 s and a cold test build 14.5 minutes.
@@ -219,3 +238,22 @@ together went from 604 to 414 processor-seconds, and a tester's `go` thinks for
 less time by the same. `sim breed`: 58 to 25. Its two guards built every move
 of 5,000 bodies into its motion to ask whether the body fits its caps, which is
 known before; they ask `build::fits`, and build one in eight whole to check it.
+
+## The gate leaves out what passed here already (2026-12-24)
+
+A test program that is **the same file, to the byte, as one that passed on this
+machine** is not run again (`scripts/test-all.py --changed`, which
+`scripts/gate.sh` uses). The compiler makes the same program of the same source
+and everything it calls is inside it, so a second run can only say the same.
+
+- **Always run:** a program whose own source opens a file, runs a program, or
+  reads the date; one whose environment settings differ; and any program that failed or was never
+  seen to pass. Changing any data file in the repository, or the compiler, runs
+  everything.
+- **What it saves** depends on the change. Anything in `crates/sim/src` changes
+  every program that has the simulation in it, so a gate after one saves nearly
+  nothing. A gate after a mended test, or a merge of pages or notes, saves
+  nearly all of the running.
+- **`GATE_ALL=1 ./scripts/gate.sh` runs every one.** The coordinator's own
+  merge gate always does. A lead's offer says which it was; the gate's last
+  lines give the number left out.

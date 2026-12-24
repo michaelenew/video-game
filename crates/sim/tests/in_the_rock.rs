@@ -36,6 +36,9 @@ const DEEP: f64 = 0.15;
 /// does not have.
 const SHARE: f64 = 1.0;
 const WORST: f64 = 0.5;
+/// The most of its frames a kind that splays its legs may have one in a solid
+/// (row 2 had one so in 20% before its legs were given room, `BredLegRoom`).
+const LEGS: f64 = 1.0;
 
 fn m(v: Fx) -> f64 {
     v.raw() as f64 / 65536.0
@@ -505,6 +508,20 @@ fn no_kind_stands_in_the_rock() {
         let mut t = Tally::default();
         for (way, seed) in [(Way::Rock(0), 3), (Way::Rock(1), 4), (Way::Home(16), 2)] {
             t.add(&run(kind, way, seed, 480));
+        }
+        // A swarm's members are each placed out of rock, rush or no; and a
+        // body that splays its legs keeps its feet out of it too.
+        if world::is_swarm(kind) && t.rock > 0 {
+            bad.push(format!(
+                "kind {kind}: a member in the rock in {} frames",
+                t.rock
+            ));
+        }
+        if world::genome_of(kind).stance == sim::breed::Stance::Lowslung && t.share(t.limb) > LEGS {
+            bad.push(format!(
+                "kind {kind}: legs in rock {:.1}% of frames",
+                t.share(t.limb)
+            ));
         }
         if t.share(t.rock) > SHARE || t.worst.depth > WORST {
             bad.push(format!(

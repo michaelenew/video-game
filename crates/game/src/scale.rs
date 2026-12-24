@@ -25,7 +25,7 @@ use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use look::Palette;
-use look::lightwell::{MIST_GAIN, MIST_GAIN_CAVE};
+use look::lightwell::{MIST_GAIN, MIST_GAIN_CAVE, VEIL_SHADE, veil};
 
 use crate::paint::{Materials, Paint};
 use crate::shapes::hash01;
@@ -148,13 +148,21 @@ pub fn mist(
         } else {
             -half + m * 0.25 + m * 2.4 * fy.powf(1.3)
         };
+        // Under the roof a card stands on the water and never through it:
+        // its own soft rim is its foot, where a card cut by the water ends
+        // in a ruled line.
+        let rise = if cave {
+            rise.max(radius.1 - half)
+        } else {
+            rise
+        };
         let at = Vec3::new(u * reach, rise, -size.z * 0.5 - m * 0.5 * hash01(s, d, 45));
         // Thinner as it climbs: the foot is where the spray is.
         let strength = gain * (1.0 - 0.6 * fy) * (0.7 + 0.3 * hash01(s, d, 47));
         let puff = palette.mist_puff(hash01(s, d, 46));
         // Under the roof the spray is lit by the day down the hole: warm white.
         let rgb = if cave {
-            look::lightwell::mist_by_day(puff)
+            look::lightwell::mist_by_day(puff).map(|c| c * VEIL_SHADE)
         } else {
             puff
         };
@@ -170,7 +178,32 @@ pub fn mist(
                 strength,
             );
         }
+        // Under the roof each puff is its own, to give way to the eye by
+        // itself (`near_the_eye`).
+        if cave {
+            let card = std::mem::take(&mut soft);
+            let drawn = spawn_veil(commands, meshes, materials, parent, card, s, cave);
+            commands.entity(drawn.0).insert(Veil {
+                at,
+                radius: radius.0,
+                paint: drawn.1,
+            });
+        }
     }
+    if !cave {
+        spawn_veil(commands, meshes, materials, parent, soft, s, cave);
+    }
+}
+
+fn spawn_veil(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Materials,
+    parent: Entity,
+    soft: Soft,
+    s: u32,
+    cave: bool,
+) -> (Entity, Handle<StandardMaterial>) {
     let material = materials.standard.add(StandardMaterial {
         base_color: Color::WHITE,
         unlit: true,
@@ -179,20 +212,58 @@ pub fn mist(
         double_sided: true,
         ..default()
     });
-    commands.spawn((
-        Mesh3d(meshes.add(soft.build())),
-        MeshMaterial3d(material),
-        Transform::default(),
-        bevy::pbr::NotShadowCaster,
-        // Under the roof the veil stirs a little, on the simulation's clock
-        // (`drift`); elsewhere it stays where it was built.
-        Drift {
-            phase: std::f32::consts::TAU * hash01(s, 0, 49),
-            amp: if cave { MIST_DRIFT } else { 0.0 },
-            rise: 0.33,
-        },
-        ChildOf(parent),
-    ));
+    let e = commands
+        .spawn((
+            Mesh3d(meshes.add(soft.build())),
+            MeshMaterial3d(material.clone()),
+            Transform::default(),
+            bevy::pbr::NotShadowCaster,
+            // Under the roof the veil stirs a little, on the simulation's
+            // clock (`drift`); elsewhere it stays where it was built.
+            Drift {
+                phase: std::f32::consts::TAU * hash01(s, 0, 49),
+                amp: if cave { MIST_DRIFT } else { 0.0 },
+                rise: 0.33,
+            },
+            ChildOf(parent),
+        ))
+        .id();
+    (e, material)
+}
+
+/// A puff of the roofed Underfall's mist: its middle and half-width in its
+/// parent's frame, and its own paint.
+#[derive(Component)]
+pub struct Veil {
+    at: Vec3,
+    radius: f32,
+    paint: Handle<StandardMaterial>,
+}
+
+/// **Each frame**: a puff the eye has come up to fades out of the way
+/// (`look::lightwell::veil`).
+pub fn near_the_eye(
+    camera: Query<&Transform, With<crate::MainCamera>>,
+    veils: Query<(&Veil, &GlobalTransform)>,
+    mut paints: ResMut<Assets<StandardMaterial>>,
+) {
+    let Ok(eye) = camera.single() else {
+        return;
+    };
+    for (v, place) in &veils {
+        let to = eye.translation - place.transform_point(v.at);
+        let out = (Vec2::new(to.x, to.z).length() - v.radius).max(0.0);
+        let want = veil(Vec2::new(out, to.y).length());
+        // Looked at before it is taken mutably, so an unchanged puff is not
+        // sent to the card again.
+        if paints
+            .get(&v.paint)
+            .is_some_and(|m| (m.base_color.alpha() - want).abs() > 0.01)
+            && let Some(m) = paints.get_mut(&v.paint)
+        {
+            m.base_color.set_alpha(want);
+        }
+    }
 }
 
 /// **The spray's drift under the roof**, in metres: how far the veil at a

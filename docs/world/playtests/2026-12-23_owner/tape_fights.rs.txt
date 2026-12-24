@@ -1,0 +1,60 @@
+use sim::breed::world::{self, MAX_BALLS};
+use sim::{Fx, Input, V3};
+fn f(v: Fx) -> f32 { v.to_f32_for_render() }
+fn main() {
+    let t = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();
+    let tape = sim::replay::Tape::from_text(&t).unwrap();
+    println!("frames {}", tape.len());
+    let mut books = regions::Ledger::for_tape(&tape, &tape.world().unwrap(), false); let mut last = 0u16; let mut near = [0u32; 4]; let mut deaths = 0;
+    let mut open: Vec<(usize, usize, u32, i32, i32, f32, Option<u32>, i32)> = vec![];
+    let mut press: std::collections::BTreeMap<u16,u32> = Default::default();
+    let mut mk = [None::<(u8,i32)>; 4];
+    let end = tape.play(&mut books, |b, inp, w| {
+        let (p, q) = (b.players[0], w.players[0]);
+        let bits = inp[0].bits; let rise = bits & !last; last = bits;
+        for k in 0..16 { if rise & (1<<k) != 0 { *press.entry(1<<k).or_default() += 1; } }
+        let fr = w.frame;
+        let mp = q.pos.add(w.map_origin());
+        if q.health < p.health { println!("HURT f{fr} {} -> {} at {:.0},{:.0},{:.0} act {:?}", p.health, q.health, f(mp.x), f(mp.y), f(mp.z), std::mem::discriminant(&p.action)); if p.health - q.health > 150 { println!("  vel {:.2} {:.2} y {:.1}->{:.1}; monsters {:?}", f(p.vel.y), f(q.vel.y), f(p.pos.y), f(q.pos.y), w.monsters.iter().flatten().map(|m| (m.species, f(m.pos.sub(q.pos).flat_len()), format!("{:?}", m.doing))).collect::<Vec<_>>()); } }
+        if q.health > p.health + 50 { println!("UP f{fr} {} -> {}", p.health, q.health); if f(q.pos.sub(p.pos).flat_len()) > 4.0 { deaths += 1; } }
+        for (i, m) in w.monsters.iter().enumerate().take(4) {
+            if let (Some(m), Some(o)) = (m, b.monsters.get(i).and_then(|x| x.as_ref())) {
+                let d = f(m.pos.sub(q.pos).flat_len());
+                if m.health < o.health { println!("DEALT f{fr} monster {:?} {} -> {} from {d:.1} m", m.species, o.health, m.health); }
+                let _ = &mut mk;
+            }
+        }
+        for (i, c) in w.critters.iter().enumerate() {
+            { let o = &b.critters[i]; if c.health < o.health { println!("DEALT f{fr} critter {i} {} -> {}", o.health, c.health); } }
+        }
+        let mut close = 999.0f32;
+        for s in 0..world::LIVE {
+            let l = w.bred.live[s]; if !l.alive() { let o = b.bred.live[s]; if o.alive() && o.kind == l.kind && l.health <= 0 { println!("KILLED f{fr} kind {}", l.kind); } continue; }
+            let was = b.bred.live[s];
+            let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+            if f(l.pos().sub(q.pos).flat_len()) > 60.0 { continue; }
+            let n = world::balls(&l, fr as i32, w.map_origin(), &mut balls);
+            let e = balls[..n].iter().map(|(c, r)| f(c.sub(q.pos).flat_len()) - f(*r)).fold(999.0, f32::min);
+            close = close.min(e);
+            if was.kind == l.kind && l.health < was.health { println!("DEALT f{fr} kind {} {} -> {} edge {e:.1} m", l.kind, was.health, l.health); }
+            if was.kind == l.kind && was.alive() && l.health <= 0 { println!("KILLED f{fr} kind {}", l.kind); }
+            if l.act == 3 && l.act_a <= 1 && !(was.act == 3 && was.act_a <= l.act_a && was.act_a > 0) {
+                let (mv, c) = world::moves_of(l.kind as usize);
+                if (l.index as usize) < c { let m = mv[l.index as usize].unwrap();
+                    if m.damage > 0 && e <= f(m.reach) + 1.4 { open.push((l.kind as usize, l.index as usize, fr, m.startup, m.active, e, None, q.health as i32));
+                        println!("MOVE f{fr} kind {} {:?} startup {} active {} dmg {} reach {:.1} edge {e:.1}", l.kind, m.kind, m.startup, m.active, m.damage, f(m.reach)); } }
+            }
+        }
+        for (i, r) in [2.0, 5.0, 10.0, 20.0].iter().enumerate() { near[i] += (close < *r) as u32; }
+        open.retain_mut(|o| {
+            if rise & Input::SHIFT != 0 && o.6.is_none() { o.6 = Some(fr - o.2); println!("  dodge pressed {} frames after kind {} began (hits at {})", fr - o.2, o.0, o.3); }
+            if rise & Input::SPACE != 0 && o.6.is_none() { println!("  jump pressed {} after kind {} began", fr - o.2, o.0); }
+            let done = fr - o.2 > (o.3 + o.4) as u32 + 5;
+            if done { println!("  => kind {} from f{}: {}", o.0, o.2, if (q.health as i32) < o.7 { "HIT" } else { "not hit" }); }
+            !done
+        });
+    }).unwrap();
+    println!("matched {:?} end frame {} health {} deaths {deaths}", tape.matched(&end), end.frame, end.players[0].health);
+    println!("seconds within 2/5/10/20 m of a cavern animal {:?}", near.map(|n| n / 60));
+    println!("presses {press:?}");
+}

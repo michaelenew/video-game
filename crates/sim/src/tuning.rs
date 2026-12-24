@@ -5475,6 +5475,11 @@ pub fn bred_broad_ends() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredBroadEnds))
 }
 
+/// How wide a trunk that is broader than long may be, of its length.
+pub fn bred_broad_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadMost))
+}
+
 /// How much of a sail or a ridge stands clear of the flesh under it.
 pub fn bred_back_shows() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredBackShows))
@@ -5628,6 +5633,17 @@ pub fn breed_shy_step() -> Fx {
 /// How fast a swarm's members wander about their places, turns a second.
 pub fn breed_swarm_rate() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwarmRate))
+}
+
+/// How far off a solid's face a swarm's members stay, metres.
+pub fn breed_swarm_shy() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmShy))
+}
+
+/// How steeply a swarm's members fan back round the end of a solid: metres
+/// less held back for each metre past it.
+pub fn breed_swarm_fan() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmFan))
 }
 
 /// How far a swarm's members wander, as a share of its spread.
@@ -5824,6 +5840,12 @@ pub fn bred_stun() -> i32 {
 /// (`breed::girth`): nought and it walks through it.
 pub fn bred_girth() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredGirth))
+}
+
+/// How much of its legs' stance a bred creature keeps out of rock, where it
+/// has legs (`breed::girth`): nought and only its trunk is kept out.
+pub fn bred_leg_room() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLegRoom))
 }
 
 /// What a bred creature steps over, metres.
@@ -6850,6 +6872,21 @@ pub fn water_out_slow() -> u8 {
 /// swimmer's `Player::stride`.
 pub fn water_stroke() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterStroke)).max(Fx::ONE)
+}
+
+/// Landing in water, how much of a fall is left to pay, in hundredths.
+pub fn fall_water() -> i32 {
+    oven::scalar(Scalar::FallWater).clamp(0, 100)
+}
+
+/// How deep water has to be to take a fall ([`fall_water`]).
+pub fn fall_water_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FallWaterFrom))
+}
+
+/// The most of a whole bar one fall takes in the Underfall, in hundredths.
+pub fn fall_most() -> i32 {
+    oven::scalar(Scalar::FallMost).clamp(1, 100)
 }
 
 /// Holding a pod (`crate::glide`), how fast it goes forward.

@@ -51,6 +51,21 @@ pub const EYE: [f32; 3] = [-3.0, 127.5, 17.0];
 /// (It was 0.0008, and a stranger shown the first frame put the lid tens of
 /// metres up: three-tenths at 450 m is not air to look through, docs/world/lip.)
 pub const HAZE_PER_M: f32 = 0.0012;
+/// The roofed Underfall's mist gives way to an eye: gone with the eye this
+/// near a card, metres,
+pub const VEIL_GONE: f32 = 15.0;
+/// and all of it from here.
+pub const VEIL_FULL: f32 = 50.0;
+/// Its colour is this share of the day's white, so that it lies on the water
+/// behind it without outshining it.
+pub const VEIL_SHADE: f32 = 0.6;
+
+/// How much of a card of mist is drawn with the eye `near` metres from it.
+pub fn veil(near: f32) -> f32 {
+    let k = ((near - VEIL_GONE) / (VEIL_FULL - VEIL_GONE)).clamp(0.0, 1.0);
+    k * k * (3.0 - 2.0 * k)
+}
+
 /// How much of the colour of the mist at a fall's foot stays when it is seen
 /// through, at the heart of a puff: mist is a veil, not a body, so even its
 /// thickest part lets the fall behind it show.
@@ -522,5 +537,16 @@ mod tests {
     #[test]
     fn a_sun_on_the_horizon_lights_nothing() {
         assert!(patch([1.0, 0.0, 0.0], ([0.0, 1.0], [0.0, 1.0]), 10.0, 20.0, 0.0).is_none());
+    }
+}
+
+#[cfg(test)]
+mod veil_tests {
+    #[test]
+    fn the_mist_is_gone_near_the_eye_and_whole_far_off() {
+        assert_eq!(super::veil(0.0), 0.0);
+        assert_eq!(super::veil(super::VEIL_GONE), 0.0);
+        assert_eq!(super::veil(super::VEIL_FULL), 1.0);
+        assert_eq!(super::veil(400.0), 1.0);
     }
 }
