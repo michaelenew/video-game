@@ -34,6 +34,7 @@ use bevy::render::view::NoFrustumCulling;
 
 use crate::beast::MarkMaterial;
 use crate::brushwork::Brushwork;
+use crate::greatfall::Falling;
 use crate::ink::InkMaterial;
 use crate::lightwell::Light;
 use crate::paint::Paint;
@@ -62,6 +63,7 @@ impl Plugin for WarmPlugin {
                 prime::<SwingMaterial>,
                 prime::<Brushwork>,
                 prime::<Light>,
+                prime::<Falling>,
                 retire,
             )
                 .before(bevy::render::view::VisibilitySystems::CheckVisibility),
@@ -181,6 +183,10 @@ impl Warm for Light {
 }
 
 /// One form: cut out, both sides.
+impl Warm for Falling {
+    fn key(&self, _h: &mut DefaultHasher) {}
+}
+
 impl Warm for Brushwork {
     fn key(&self, _h: &mut DefaultHasher) {}
 }

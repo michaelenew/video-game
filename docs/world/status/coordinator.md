@@ -2731,3 +2731,20 @@ Underfall round 13 goes now.
 - The pool is agreed (lairs, 14 kinds, six awake, 720 B, the dead come
   back arriving) but NOT started: Creature's permission check refused
   the worker and it asks the owner in its own session.
+
+## 2026-12-24 21:27 UTC — Look's offer 31 merged: the great fall, the teacher's flash
+
+- Merged, fast-forward: 530f2a42 on the line d6ea7d88. Lead's gate:
+  PASS 1,034 s, 3,618 passed, TIMING OK. Page: built from 530f2a42,
+  starts clean, replay bit for bit.
+- The falls are falling water (torn, see-through; 1,032 triangles, was
+  about 5,200); row 30's flash is seen coming (ring to 3.2 m). Carries
+  Creature's `world::light_spent`.
+- Still wrong: the small fall is a thin line with too large a foot;
+  near strands are flat blades; row 30 is boxes. Frame time of the
+  fall's shader NOT measured. One unexplained nine-minute hang of an
+  earlier page at Escape in front-smoke, not seen again in four runs.
+- The owner, 21:17Z: "Try to get the remaining hud, damage numbers,
+  and updated health bars in this week. If the hit indications aren't
+  a lot of work get that too." Systems has it as one offer, first.
+- Meter 21:21Z: 24% of the five hours, 90% of the week.

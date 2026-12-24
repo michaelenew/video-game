@@ -633,6 +633,7 @@ pub(crate) fn place(
                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
                 // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
+                crate::flash::swell_gland(w, l, &mut boxes[..n]);
                 for (i, b) in boxes[..n].iter().enumerate() {
                     let rest = kind.rest.get(i);
                     let joint = Frame::of(b)
@@ -663,9 +664,16 @@ pub(crate) fn place(
             if !on {
                 continue;
             }
-            let skin = match stricken.bred(w, kind.kind).pale {
-                0 => coats.skin_of(kind.kind),
-                n => &kind.pale[usize::from(n.min(2)) - 1],
+            // Struck, it pales for a moment, whatever else it is doing; the
+            // teacher's body dims while its flash gathers.
+            let dim = live
+                .as_ref()
+                .filter(|l| crate::flash::body_dim(w, l).is_some())
+                .and_then(|_| w.bred.slot_of(kind.kind));
+            let skin = match (stricken.bred(w, kind.kind).pale, dim) {
+                (0, None) => coats.skin_of(kind.kind),
+                (0, Some(slot)) => &coats.dim[slot],
+                (n, _) => &kind.pale[usize::from(n.min(2)) - 1],
             };
             if material.0 != *skin {
                 material.0 = skin.clone();
