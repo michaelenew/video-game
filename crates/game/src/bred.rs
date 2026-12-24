@@ -132,6 +132,7 @@ pub fn anatomy_of(g: &Genome, body: &Body) -> Anatomy {
     look.no_knuckles = &[];
     Anatomy {
         capsules: true,
+        slim: false,
         long: vec![Some(0); parts.len()],
         roles,
         shapes,
@@ -217,6 +218,7 @@ pub fn fleshed(a: &mut Anatomy, g: &Genome) -> Fleshed {
         (m.transform_point3((lo + hi) * 0.5), axes, (hi - lo) * 0.5)
     };
 
+    a.slim = true;
     // -- Feet.
     let length = (0..n).fold((f32::MAX, f32::MIN), |(lo, hi), i| {
         let (c, axes, h) = box_of(a, i);
@@ -234,10 +236,24 @@ pub fn fleshed(a: &mut Anatomy, g: &Genome) -> Fleshed {
         limb_of(a.bones[a.parts[i].shape.bone].name)
             .filter(|&(station, s)| s == seg && g.limbs[station].is_some_and(|p| p.role.grounded()))
     };
+    let low = |a: &Anatomy, i: usize| {
+        let (c, axes, h) = box_of(a, i);
+        c.y - (axes[0].y.abs() * h.x + axes[1].y.abs() * h.y + axes[2].y.abs() * h.z)
+    };
+    let ground = (0..n).map(|i| low(a, i)).fold(f32::MAX, f32::min);
     for i in 0..n {
         let Some((station, _)) = limb_part(a, i, 2) else {
             continue;
         };
+        // **A foot held off the floor is a hand**: a walking limb's last
+        // box up in the air (a middle pair carried folded) is all of it
+        // that can strike. A pad there was a stub with the box's end bare.
+        if low(a, i) - ground > 0.06 * length {
+            a.parts[i].shape.hollow = false;
+            // Blunt: a tapered end thins below the grid it is grown on.
+            a.shapes[i] = Some(Contour::of(Kind::Column).between_const(Kind::Taper, 0.25));
+            continue;
+        }
         let bone = a.bones[a.parts[i].shape.bone].name;
         let Some(shin) = (0..n).find(|&j| {
             let other = a.bones[a.parts[j].shape.bone].name;

@@ -2212,9 +2212,11 @@ fn shot_bred(w: &mut World) {
             .as_deref()
             .and_then(|s| s.split_once(','))
         {
-            // `dead,0`: as its carcass is drawn.
+            // `dead,40`: that many frames after it died, as it falls
+            // and lies.
             if name == "dead" {
                 l.health = 0;
+                l.act_a = frame.parse().unwrap_or(0);
             }
             let (moves, n) = bred::moves_of(kind);
             if let Some((index, m)) = moves[..n].iter().enumerate().find_map(|(i, m)| {

@@ -113,6 +113,10 @@ pub struct Anatomy {
     /// own end's radius, rather than flat: a bred body's limb segments meet
     /// joint to joint, and flat ends there read as pipes.
     pub capsules: bool,
+    /// A sinew is never fatter than the part it holds, so a thin limb is
+    /// drawn as thin as it is hit. The baked bred bodies only
+    /// ([`crate::bred::fleshed`]).
+    pub slim: bool,
     pub build: crate::species::Build,
     pub look: Look,
 }
@@ -135,6 +139,7 @@ impl Anatomy {
             roles: vec![None; parts.len()],
             shapes: vec![None; parts.len()],
             capsules: false,
+            slim: false,
             parts,
             rest,
             frames,
@@ -887,6 +892,18 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             .map(|(_, l)| l.half.min_element() * 2.0)
             .fold(f32::MAX, f32::min)
     };
+    // **A sinew is never fatter than the part it holds**, on a `slim` body:
+    // at least `blend` of the whole body swelled a thin
+    // limb to three times the box it is hit as. The floor is what the grid
+    // can still hold.
+    let grid = (hi - lo).max_element() / cells;
+    let least = |half: f32| {
+        if sp.slim {
+            blend.min(half.max(grid * 0.75))
+        } else {
+            blend
+        }
+    };
     let mut sinew = |a: Vec3, b: Vec3, radius: f32| {
         let r = Vec3::splat(radius + blend * 1.5);
         sinews.push(Sinew {
@@ -911,7 +928,7 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             } else {
                 thin_parent
             }) * SINEW;
-            sinew(joint, parent, radius.max(blend));
+            sinew(joint, parent, radius.max(least(thin * 0.5)));
         }
         for (_, l) in lumps.iter().filter(|(_, l)| l.bone == b) {
             // The part's middle in its own frame -- which for a species is
@@ -920,7 +937,7 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             sinew(
                 joint,
                 middle,
-                (l.half.min_element() * 2.0 * SINEW).max(blend),
+                (l.half.min_element() * 2.0 * SINEW).max(least(l.half.min_element())),
             );
         }
     }
