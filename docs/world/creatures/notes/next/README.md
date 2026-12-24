@@ -1,10 +1,7 @@
-# One piece of work not yet on the line (2026-12-23)
+# Row 7 with flesh, for Look (2026-12-24)
 
-Saved as patches because their branches were only in one session's container.
-
-| file | what | applies on |
-|---|---|---|
-| `rock_4ab48ccf.patch.txt` | bred creatures keep out of rock (`breed/girth.rs`, `Place::out_of`, `tests/in_the_rock.rs`) | 8a5519c9 |
-
-`git checkout <base>`, a branch, `git apply <file>`, commit, then merge the line. What each still needs is in
-`docs/world/status/creatures.md`, "NEXT WINDOW". Delete this folder when it is in.
+`flesh_row7_44d752a3.patch.txt`: the boxes of row 7 alone, every other kind as it was.
+Applies on this branch's head: `git apply docs/world/creatures/notes/next/flesh_row7_44d752a3.patch.txt`.
+37 boxes, the same ones in the same order at rest and in every move (32 before).
+`row07_before_after.png`: before above, after below. Not for the line: rows 24, 17 and
+29 follow, and the amounts will then come from the genome. Delete the folder when they are in.

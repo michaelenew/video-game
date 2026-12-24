@@ -1287,7 +1287,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_BRED_MOVE=<move>,<frame>",
-                "With SHOT_BRED, hold the creatures that many frames into that move, if they have one, to see a windup or a strike: SHOT_BRED_MOVE=Gore,14. dead,0 stands them as their carcass is drawn. A capture hook only.",
+                "With SHOT_BRED, hold the creatures that many frames into that move, if they have one, to see a windup or a strike: SHOT_BRED_MOVE=Gore,14. dead,<frame> holds them that many frames after death: the fall, or (600) the carcass lying. A capture hook only.",
             ),
             e(
                 "SHOT_BOXES=1",
