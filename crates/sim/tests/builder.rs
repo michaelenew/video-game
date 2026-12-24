@@ -82,7 +82,24 @@ fn its_home_is_the_den_by_the_spiral_and_the_spiral_is_within_its_leash() {
         "the leash is {} m and the work reaches {reach} m",
         leash.raw() as f64 / 65536.0
     );
-    for way in spray::WAYS.iter().take(2) {
+    // With the low hill (`layout::CRAG_LAID` off) the work is the builder's
+    // ring on its shelf (`underfall::perch::SET`); no tread stands.
+    let ring = if sim::underfall::layout::CRAG_LAID {
+        &[][..]
+    } else {
+        &sim::underfall::perch::SET[..]
+    };
+    for s in ring {
+        let (cx, cz) = (s.x / 100, s.z / 100);
+        let d = Fx::from_int((((cx - hx).pow(2) + (cz - hz).pow(2)) as f64).sqrt() as i32);
+        assert!(d <= leash, "a set stone at ({cx},{cz}) is out of its leash");
+    }
+    let ways = if sim::underfall::layout::CRAG_LAID {
+        &spray::WAYS[..2]
+    } else {
+        &[]
+    };
+    for way in ways {
         for t in way.treads {
             let (cx, cz) = ((t.x.0 + t.x.1) / 200, (t.z.0 + t.z.1) / 200);
             let d = Fx::from_int((((cx - hx).pow(2) + (cz - hz).pow(2)) as f64).sqrt() as i32);
@@ -95,7 +112,14 @@ fn its_home_is_the_den_by_the_spiral_and_the_spiral_is_within_its_leash() {
     }
     // The leash is not the whole hill: the north way's far foot is out of it,
     // so the maker does not own every stone on the mound.
-    let north = spray::WAYS[2].entry;
+    // On the low hill the far foot is where its flank meets the west wall,
+    // at map (-260, 434): the outer edge of its mounds on low ground, the
+    // farthest of it from the home (183 m).
+    let north = if sim::underfall::layout::CRAG_LAID {
+        spray::WAYS[2].entry
+    } else {
+        (-26000, 43400, 0)
+    };
     let far = (((north.0 / 100 - hx).pow(2) + (north.1 / 100 - hz).pow(2)) as f64).sqrt();
     assert!(
         far as i32 > leash.to_int(),

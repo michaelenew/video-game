@@ -25,6 +25,12 @@ const CAP: u32 = 600;
 const SIGHT: i32 = 60;
 /// Frames stood after landing, to see the feet stay.
 const SETTLE: u32 = 20;
+/// A run-up jumps with this much footing left ahead of the feet, metres: a player sees the
+/// edge come and jumps at it, whatever length of run they had in mind. (Of nine walks by
+/// hand on 2026-12-24 seven ran off one, 19 of their 83 lost jumps: the run was counted blind.)
+const LAST_FOOTING: f32 = 0.35;
+/// Ground this far under the feet is no footing, metres.
+const DROP: f32 = 0.7;
 /// When an air dodge is pressed if no time is said, frames after take-off.
 const DODGE_AT: u32 = 15;
 
@@ -34,6 +40,22 @@ pub(crate) struct Rec {
     word: &'static str,
     from: [f32; 3],
     to: [f32; 3],
+}
+
+/// Does the footing end just ahead, the way the body is going?
+fn edge_ahead(w: &World) -> bool {
+    let me = &w.players[0];
+    let flat = V3::new(me.vel.x, Fx::ZERO, me.vel.z);
+    if flat.flat_len().raw() == 0 {
+        return false;
+    }
+    let ahead = me.pos.add(
+        flat.normalized()
+            .scale(Fx::ratio((LAST_FOOTING * 100.0) as i32, 100)),
+    );
+    let ground = w.terrain();
+    let y = ground.ground_under(V3::new(ahead.x, me.pos.y.add(Fx::ratio(1, 2)), ahead.z));
+    m(me.pos.y.sub(y)) > DROP
 }
 
 #[derive(Default)]
@@ -256,6 +278,8 @@ impl Session {
         let (mut airborne, mut ran_off, mut caught) = (None::<u32>, false, false);
         let (mut pressed, mut run_frames, mut settled, mut hung) = (0u32, 0u32, 0u32, 0u32);
         let mut dodged = 0u32;
+        // The run-up cut short by an edge: how far it had come.
+        let mut at_edge = None::<f32>;
         // The last place before a caught fall set the body down elsewhere.
         let mut last = start;
         let word = loop {
@@ -313,7 +337,11 @@ impl Session {
                     && (plan.run_m.is_some_and(|d| flat(start, now) < d)
                         || plan.run_f.is_some_and(|n| run_frames < n))
                     && run_frames < 300;
-                if running {
+                let edge = running && run_frames > 0 && edge_ahead(&self.w);
+                if edge {
+                    at_edge = Some(flat(start, now));
+                }
+                if running && !edge {
                     run_frames += 1;
                 } else {
                     if pressed == 0 && self.picture && !self.replaying {
@@ -449,6 +477,11 @@ impl Session {
                 "\n  rose {:.1} m; ended {level}, {:.1} m from it",
                 (peak - from[1]).max(0.0),
                 flat(from, end)
+            ));
+        }
+        if let Some(d) = at_edge {
+            out.push_str(&format!(
+                "\n  you jumped at the edge, after {d:.1} m of the run"
             ));
         }
         if ran_off {

@@ -696,10 +696,41 @@ pub const HILL: (i32, i32) = (-16000, 38000);
 /// Where the hill stood before round 12 (round 9's place): its plateau is kept as [`bank`].
 pub const HILL_WAS: (i32, i32) = (-7500, 24000);
 
+/// **Is the high crag laid**: the switch between the 83 m crag with its
+/// treaded ways (`true`, kept whole) and the low hill (`false`), which leaves
+/// the great trunk's foot in sight from the wake ledge
+/// (`docs/world/hill27/README.md`).
+pub const CRAG_LAID: bool = false;
+
+/// **The low hill**: a spur running out from the west wall, its summit a
+/// broad shelf some 37 m up at about (-200, 360); a south-east shoulder with
+/// a dry hollow beside it, a swell on the north flank, the wall's rock
+/// breaking through (`super::perch`). Walkable all round and from the shore
+/// to the summit; **no higher, because a higher one is a ramp up the west
+/// wall** (at 50 m a body walks on to 67 m of the rim). `(x, z, radius,
+/// height)` in map centimetres; the broadest first.
+pub const LOW_HILL: [(i32, i32, i32, i32); 6] = [
+    (-23280, 36530, 7840, 2480),
+    (-19290, 36250, 6390, 1750),
+    (-17000, 35440, 5120, 1200),
+    // The south-east shoulder.
+    (-14600, 32600, 4000, 1500),
+    // The hollow beside it.
+    (-14500, 36300, 3000, -400),
+    // The north flank's swell.
+    (-16000, 40800, 3600, 1000),
+];
+
 /// **The mounds of the hill**, in map centimetres: the dome, the crag, its two
 /// shoulders and the hollow.
 pub fn hill() -> Vec<Mound> {
     let (x, z) = HILL;
+    if !CRAG_LAID {
+        return LOW_HILL
+            .iter()
+            .map(|&(x, z, r, h)| mound(x, z, r, h))
+            .collect();
+    }
     vec![
         // The dome: a broad low hill, walkable all round (steepest 0.82),
         // which the crag stands on.

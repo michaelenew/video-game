@@ -211,7 +211,7 @@ impl Session {
                     if !self.morph.as_ref().is_some_and(|p| p.pending()) {
                         break;
                     }
-                    let _ = self.raw(0, 1, false);
+                    let _ = self.raw(0, 1, false, None);
                 }
                 said
             }

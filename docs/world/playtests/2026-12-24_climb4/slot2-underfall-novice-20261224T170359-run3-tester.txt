@@ -1,0 +1,81 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `underfall novice`. Came to by a wrecked wagon beside a hurt senior hunter. A huge cavern with a roof, a distant waterfall, a red rock shape and a brackenmaw 90 m off.
+   frame 22: Looked all round. Walls behind, a valley with water and creatures ahead.
+   frame 562: Walked to the wreck. Loot showed as coloured beams.
+   frame 574: Took the jerkin and then the guard's spear.
+   frame 644: Looked at the mail coat and left it, because it slows the dodge.
+   frame 1143: Took the maul, then swapped back to the spear (frame 1155) for its reach and more blows.
+   frame 1377: Picked up a pot of salve.
+   frame 1987: Looked down from the ledge at the forest and water below.
+   frame 2418: Watched a swarm of orange dots. The brackenmaw stood head down, "facing the herd".
+   frame 2731: Walked down to the swarm.
+   frame 2888: Attacked a small 0.4 m crawler.
+   frame 3142: The swarm hit me for 24.
+   frame 3275: Killed the crawler, my first kill.
+   frame 3718: The swarm spread all around me, so I walked off.
+   frame 9748: Walked toward the waterfall and reached a meadow with a red rock formation ahead.
+   frame 11366: Found floating stones with blue crystals over the water.
+   frame 11396: Looked up and saw blue sky through a hole in the roof, with stones leading to it.
+   frame 11810: Tried jumping the stones and landed in the water (also 12153 and 12389).
+   frame 12776: Landed on the first stone.
+   frame 13355: Reached the big crystal stone, the third one up.
+   frame 13557: Ran off its edge before jumping, toward a sparkling slab, and fell in the water.
+   frame 17936: Swam and waded toward some small yellow lights. I never found out what they were.
+   frame 18666: Walked right up to a young lakestilt. It did not flee and I left it alone.
+   frame 18696: Saw a cone-shaped crag with a staircase of blocks spiralling round it.
+   frame 26974: Found the foot of the stairs and got onto the first block.
+   frame 27105-27720: Climbed block by block up to height y23.5.
+   frame 28048: Ran off an edge and fell 22 m (-126 hp).
+   frame 29695: Walked up to a 6 m red six-legged creature. It started "conjure".
+   frame 29753: It hit me for 83 although I had dodged.
+   frame 29872: Used my salve (756 to 1000) and attacked.
+   frame 30875: Killed the red creature.
+   frame 33534-33737: Joined the stairs higher up and climbed to y32.4.
+   frame 34027: Missed a jump and fell about 25 m (-147 hp).
+   frame 34697: Crouched and watched a 3 m dark red four-legged creature for 10 s. It just stood.
+   frame 35048: Tried a jump followed by an attack. I saw no blow land.
+   frame 36106: Killed the four-legged creature, finishing at 853 hp.
+
+2. The moments
+   Arrival:
+   Expected a tutorial room. Got an enormous roofed valley, a wounded man, and a hunter telling me to arm myself and that the stones by the waterfall are the only way out (first lines at frames 0 and 157-562). I went to the wagon first.
+   First sight:
+   Expected the brackenmaw, 90 m off, to be the immediate threat (frame 0). It never came for me in the whole session. What actually pulled me off the path was the floating stones (frame 11366), the sky through the roof (frame 11396) and the staircase crag (frame 18696). I changed course for each.
+   First fight:
+   Expected a small crawler to die in a couple of pokes. It spat, pounced and stamped with a yellow ring on the floor, and a swarm joined in (frames 2888-3275). I backed out of the ring, took one swarm hit for 24 and one spit for 11, then killed it.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 6118: The walking bot left me pressed against a slope. I looked at the waterfall and set off again.
+   frame 11526-12600: The first floating stone took several tries. I kept hitting its side or overshooting, because I could not judge the aim from the camera. I fixed it by backing further off.
+   frame 19297: "go crag" headed for a different crag from the one I had seen, and stopped as "slow" in the water. I used coordinates instead.
+   frame 21727-25511: Wandered round the staircase crag on its slopes, looking for the lowest block.
+   frame 28048-28277: After the fall I sent more jumps without checking where I was, and ended up in the forest.
+   frame 33419: A 40 s walk toward where the brackenmaw was last seen put me on the stairs instead. I climbed them.
+   I was never really bored. The long swims and walks (frames 15605-17936) were the flattest part.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36106: Standing over the dead four-legged creature near the foot of the stairs. It was something else: I had passed the minimum session length (10:01 of session time) and decided to stop.
+   Still wanted to do: climb the stairs to the top, finish the floating stones to the roof hole, go up close to the brackenmaw, find out what the yellow lights are, and try the sparkling slab. Nothing in the game prevented these. I just stopped.
+
+4. I wish I could ...
+   see where a jump would land before making it (trying the floating stones).
+   have a run-up stop at the edge and jump, instead of running off (frames 13557 and 28048).
+   ask to be taken to the foot of the stairs I could see (looking for the first block).
+   tell two landmarks with the same name apart ("crag", frame 19297).
+   see the whole creature when I am under it. The screen was solid red (frames 29872, 30487).
+   know whether a dead creature leaves anything behind (frames 30965, 36106; I saw no loot listed).
+
+5. It would be cool if ...
+   the young lakestilts and the adults reacted to someone standing right among them.
+   the climb had a few places to rest and look out, with something to find on them.
+   the senior hunter said something when I first saw the hole in the roof.
+
+6. Would I go on? Why, or why not?
+   Yes. The stairs and floating stones both visibly lead up toward the sky, and I have not reached the top of either. The fights with the big creatures were good too: I could learn the "shed" warning, back off, and go in again (frames 30288-30875). What would put me off is falling a long way from one badly judged jump.
+
+7. Answers at pauses
+   The game asked no questions.
+

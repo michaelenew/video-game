@@ -1,0 +1,75 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf reaver`: a roof-top plain, a grey tower ahead, a crawler 51 m off.
+   frame 22: Looked round. A see-through grey cylinder ("shadowy figure") stood near me.
+   frame 68-181: Tried lmb, rmb (the shadow went out 18 m) and q (a ring of steel bits appeared out at the shadow).
+   frame 276: Walked toward the mountain; a 6 m red two-legged creature (b28) and a crawler came into view.
+   frame 456: Stood watching. The shadow came back ("with you"), and the screen was darkened with my own back filling the middle.
+   frame 1002: Walked to b28.
+   frame 1307: Threw a shuriken, hp 1115 -> 1085.
+   frame 1396-1452: It wound up "crack" (a line along the floor); I dodged left and it was then "open".
+   frame 1699-3124: Fought b28: hits of 70; I took -18 (f2387), -85 (stamp ring, f2475) and -76 (I swung into its parry, f2792). It was at 505/1115 when I gave up on it.
+   frame 3626: Ran away (`get away`).
+   frame 3982: Walked into a herd of two dozen small red beasts that parted round me.
+   frame 4094-4906: Attacked one and killed it.
+   frame 5086: Tried `go lid hole`; told it is "up in the roof, about 55 m below your feet".
+   frame 5126-7246: Walked toward it by holding w. A huge black hole showed on the plain.
+   frame 7976: Kept holding w and found myself in the air (y131), inside an enormous cavern.
+   frame 8446: Landed at y36.8 after falling from y190, hp unchanged at 571.
+   frame 8510: Saw a forest, water, a rust-brown structure with posts, a waterfall and a blue glow.
+   frame 9967: Walked to a tree with plank "branches" round it.
+   frame 10264: First jump onto the planks, no height gained. A creature hit me for -74 (f10304) and a tail sweep for -96 (f10440).
+   frame 11185: I used `do auto` on that attacker (f10440) and ended up 70 m away facing the Brackenmaw (7000 hp), which pounced for -60.
+   frame 11982: Ran from it; came out on a bank with water and the waterfall beyond.
+   frame 14382-17956: Swam and walked to the waterfall, through red stilted creatures.
+   frame 18121: Jumped onto the first floating stone toward a glowing blue crystal.
+   frame 18232: Ran off its edge into the water.
+   frame 19551-20524: Got back up and reached the second stone.
+   frame 20592-21274: Ran off the second stone, missed again from the first, and gave up on the big crystal.
+   frame 21597: Saw a giant brown trunk with walkways and little lanterns climbing to the roof.
+   frame 25087-27404: Swam to its roots and got up onto one (y3.9).
+   frame 30243: Found a long curving staircase in the root.
+   frame 30848: Fell off the stairs into the water.
+   frame 32648-37533: Swam back and forth trying to get back onto the stairs; one hop went into water (f35103).
+   frame 37703: Tried jumping at the low end of the stairs from the water; did not get up.
+   frame 38217: Back on a root; tried a jump with a dodge in it and a crouch. Neither seemed to do anything.
+   frame 38257: Looked up and saw a bright opening in the roof beside a tall pale pillar with small ledges below it.
+
+2. The moments
+   Arrival: I expected a small arena. I got a wide open plain with far shapes and a see-through figure that turned out to be tied to me. Frame 0-22.
+   First sight: I expected the crawler to be the thing to look at. A 6 m red creature came into view at d69 and I walked straight to it. Frame 276-1002.
+   First fight: I expected to hack at it. The floor-line and ring warnings made me dodge and wait for "open". Up close the camera went inside its body and I could not see what it was doing. Frame 1307-3124.
+   First death: did not die. Lowest hp was 341/750 (frame 11185).
+
+3. Where I was lost, bored or stuck
+   frame 2667: Screen entirely one flat red (inside the creature). I dodged forward blind.
+   frame 5086: "lid hole ... up in the roof, about 55 m below your feet" made no sense to me. I walked toward the marker anyway.
+   frame 5126-7246: Long walk over flat featureless green; the least interesting stretch.
+   frame 10264-10440: Could not work out how to get onto the tree planks; the view swung to look straight down and I got hit from behind.
+   frame 18232-21104: Kept missing the floating stones. A run-up of any length walked me off the small ones (f18232, f20592), and standing jumps fell short (f20039). I aimed by guessed coordinates.
+   frame 30848-37703: Stuck below the root staircase. The walk command took me to the water under the stairs (f33117), and each retry was a 30-40 s swim.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 38257: Standing on a root of the giant trunk, looking up at the opening in the roof. Something else: I had passed the 10 minutes and 100 commands, and I decided to stop. Not dead, and the game had not ended.
+   What I still wanted to do next: climb the root staircase to the lantern walkways, and reach the big blue crystal. My own jumping and aiming stopped me, plus my decision to stop. Of my last untried things, I did the jump-with-dodge, the crouch and the look up at the roof; I did not go back to fight the Brackenmaw.
+
+4. I wish I could ...
+   see past a creature's body when it is on top of me (fighting b28, f2667).
+   see my own shadow without it covering the thing I was looking at (watching b28, f1242).
+   see how far a jump will carry before taking it (floating stones, f18121-21104).
+   climb out of water onto a ledge right beside me (by the second stone f21274, by the stairs f37703).
+   know what the shadow does for me: whether it saved me from the fall (f8446) and what "guillotine still out" meant (f181).
+
+5. It would be cool if ...
+   the lanterns on the trunk walkways were somewhere to rest or something to take (f21597).
+   the herd reacted more after one of them was killed, for example by mourning or turning on me (f4906; I saw them "scattering" at f4094).
+   the big crystal did something when touched (seen close at f20524).
+   the fall into the cavern had a moment of its own, with sound or a slower look, because it was the best thing that happened (f7976-8446).
+
+6. Would I go on? Why, or why not?
+   Yes. The fall into the cavern made me walk to the tree, then the waterfall, then the trunk, because each one showed the next from where I stood (f8510, f16782, f21597). I saw ledges up the pale pillar and an opening in the roof (f38257) that I never reached. What would put me off is retrying jumps that end in a long swim back (f30848-37533).
+
+7. Answers at pauses
+   The game did not ask anything.
+

@@ -81,6 +81,9 @@ fn the_foot_is_sized_for_the_novice_on_paper() {
 /// asks).
 #[test]
 fn the_hill_is_a_walk_below_and_a_wall_above() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's.
+    }
     let ms = layout::hill();
     assert_eq!(ms.len(), 5);
     let steepest: Vec<f32> = ms
@@ -158,6 +161,9 @@ fn the_atlas_floor_is_the_land_on_the_real_underfall() {
 
 #[test]
 fn there_are_three_ways_and_they_are_three() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's.
+    }
     let routes = spray::routes();
     assert_eq!(routes.len(), 3);
     let land = layout::land();
@@ -243,6 +249,9 @@ fn every_hop_is_within_the_novice_on_paper() {
 /// a ledge: no tread is thicker than 6 m, none a sliver, none a column.
 #[test]
 fn every_stand_is_over_the_land_and_every_tread_is_a_ledge() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's.
+    }
     let land = layout::land();
     for h in spray::heaps() {
         for (b, l) in h.boxes.iter().zip(&h.stands) {
@@ -340,6 +349,9 @@ fn the_fields_stones_keep_clear_of_the_course() {
 /// **Up**: every mover jumps every hop of every way.
 #[test]
 fn every_mover_climbs_every_route() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's.
+    }
     let mut failed = Vec::new();
     for class in MOVERS {
         let mut w = world(class);
@@ -379,6 +391,9 @@ fn every_mover_reaches_the_porch_and_gets_back() {
 /// **Down**: every hop back.
 #[test]
 fn every_mover_gets_back_down_every_route() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's.
+    }
     let mut failed = Vec::new();
     for class in MOVERS {
         let mut w = world(class);
@@ -603,6 +618,9 @@ fn nothing_stands_in_the_tunnel() {
 /// middle of the fall's hole in the lid, and to its near edge.
 #[test]
 fn the_top_of_the_hill_looks_into_the_hole_in_the_lid() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's.
+    }
     let w = world(MOVERS[0]);
     let t = w.terrain();
     let o = w.map_origin();
@@ -668,6 +686,9 @@ fn the_top_of_the_hill_looks_into_the_hole_in_the_lid() {
 /// and the dome's gentler foot. Judged on where it ends after it has settled.
 #[test]
 fn a_dive_off_the_hill_is_survived() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's.
+    }
     let land = layout::land();
     let mut dives: Vec<(i32, i32, i32)> = Vec::new();
     for h in spray::heaps() {

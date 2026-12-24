@@ -1079,8 +1079,12 @@ pub fn mouth() -> ([i32; 3], [i32; 3]) {
 /// the foot's own, the other spill, and the blocks that fell beside it.
 pub fn blocks() -> Vec<Solid> {
     let mut out: Vec<Solid> = Vec::new();
-    for h in heaps() {
-        out.extend(h.boxes.iter().copied());
+    // The treads are the high crag's (`layout::CRAG_LAID`): the low hill is
+    // walked up.
+    if super::layout::CRAG_LAID {
+        for h in heaps() {
+            out.extend(h.boxes.iter().copied());
+        }
     }
     for l in foot() {
         if l.top != PORCH_TOP && l.top != SPILLS[0].2 {
@@ -1132,7 +1136,30 @@ fn way() -> Vec<Ledge> {
             });
         }
     }
+    // Where the climb's decoys stood (`course::TAKEN`), while it is laid.
+    if super::seam::LAID {
+        for ((x, z), r) in super::course::TAKEN {
+            out.push(Ledge {
+                x: (x - r, x + r),
+                z: (z - r, z + r),
+                top: 0,
+            });
+        }
+    }
     out
+}
+
+/// How near the climb's first rest the field has nothing that reads out of
+/// the water, and how deep a top must be not to: centimetres.
+const UNSEEN: (i32, i32) = (3200, -100);
+
+/// Would a stone of the field at `(x, z)` with this top read as a step off
+/// the climb's first stones?
+fn reads_as_a_step(x: i32, z: i32, top: i32) -> bool {
+    let (rx, rz) = super::seam::RESTS[0].at;
+    let (dx, dz) = ((x - rx) as i64, (z - rz) as i64);
+    let near = dx * dx + dz * dz <= (UNSEEN.0 as i64).pow(2);
+    super::seam::LAID && near && top > UNSEEN.1
 }
 
 /// **The stones in the spray**: one per cell of a jittered grid, by chance,
@@ -1172,7 +1199,7 @@ pub fn stones() -> Vec<Solid> {
                 [east, top, cz + dp / 2],
                 Material::Rock,
             );
-            if !clear_of(&b, &route) {
+            if !clear_of(&b, &route) || reads_as_a_step(cx, cz, top) {
                 continue;
             }
             out.push(b);
