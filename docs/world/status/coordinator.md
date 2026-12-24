@@ -2674,3 +2674,16 @@ Underfall round 13 goes now.
   "the total switches from above to below the bar at one point. Should
   be consistent". With Systems: one start, one path, size by distance,
   the total always above.
+
+## 2026-12-24 17:56 UTC — Creature's offer merged: mites eat kills, the dodge teacher
+
+- Merged whole: `claude/world-creatures` 22be4830. My gate on the line
+  9b7103d3 (with Engine's slide): PASS 895 s, 3,602 passed, TIMING OK.
+  Lead's page: built from 22be4830, all five steps.
+- Scavenging swarms go to a carcass within 30 m and eat it; row 30's
+  flash gathers 58 frames and deals 120; swarms thin as hit and stand
+  on the floor; kind 19 no longer jumps near rock; rows 26 and 4 skinned.
+- NOT finished, sent back: the main way is bare (bodies within 40 m of
+  the novice's walk 103 -> 9); the teacher is 16 m off the trail and
+  can be walked past; it is still boxes and its flash is not drawn; no
+  person or blind walker has met it.
