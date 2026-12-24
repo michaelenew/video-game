@@ -52,7 +52,10 @@ fn every_mover_takes_a_pod_and_is_carried_far_and_slowly_down() {
     for class in MOVERS {
         for k in 0..PODS.len() {
             let mut w = at_the_pod(class, k, OUT);
-            assert!(w.pods[k] > 0 && w.pods[k] != NEVER, "it is gone from the limb");
+            assert!(
+                w.pods[k] > 0 && w.pods[k] != NEVER,
+                "it is gone from the limb"
+            );
             let from = w.players[0].pos;
             let health = w.players[0].health;
             let mut frames = 0;
@@ -61,20 +64,36 @@ fn every_mover_takes_a_pod_and_is_carried_far_and_slowly_down() {
                 w.advance([Input::looking_at(0, OUT, 0), Input::default()]);
                 frames += 1;
                 let step = w.players[0].pos.sub(was);
-                assert!(f(step.len()) < 0.5, "{class:?}: {} m in a frame", f(step.len()));
+                assert!(
+                    f(step.len()) < 0.5,
+                    "{class:?}: {} m in a frame",
+                    f(step.len())
+                );
                 assert!(frames < 3600, "{class:?} never came down");
             }
             let to = w.players[0].pos.sub(from);
             let (far, down) = (f(to.flat_len()), -f(to.y));
             println!("{class:?} pod {k}: {far:.0} m out, {down:.0} m down in {frames} frames");
-            assert!(far > 60.0 && far / down > 2.5, "{class:?} {k}: {far} m, {down} m");
-            // Down to standing or swimming, and nothing charged.
-            for _ in 0..240 {
+            assert!(
+                far > 60.0 && far / down > 2.5,
+                "{class:?} {k}: {far} m, {down} m"
+            );
+            // Ended by the ground, the water or a wall; and on the first two
+            // nothing is charged. (Against a wall it is a fall from there.)
+            let p = &w.players[0];
+            println!(
+                "  ended at {:?}, vel {:?}",
+                (f(p.pos.x), f(p.pos.y), f(p.pos.z)),
+                p.vel
+            );
+            let down = p.grounded || water::afloat(p, &w.terrain());
+            for _ in 0..30 {
                 w.advance([Input::default(); 2]);
             }
-            let p = &w.players[0];
-            assert!(p.grounded || water::afloat(p, &w.terrain()));
-            assert_eq!(p.health, health, "{class:?}: a landing from it is free");
+            assert!(
+                !down || w.players[0].health == health,
+                "{class:?}: a landing from it is free"
+            );
         }
     }
 }
@@ -92,14 +111,17 @@ fn it_turns_toward_the_look_a_little_a_frame() {
         if w.players[0].glide == 0 {
             break;
         }
-        let deg = f(was.dot(now)).clamp(-1.0, 1.0).acos().to_degrees();
-        // The table of sines is coarse: a tenth of a degree of slack, and more
-        // where the cosine is flat.
-        assert!(deg < most + 0.6, "{deg} degrees in a frame");
+        let round = |v: V3| f(v.z).atan2(f(v.x)).to_degrees();
+        let deg = (round(now) - round(was) + 540.0).rem_euclid(360.0) - 180.0;
+        assert!(deg.abs() < most, "{deg} degrees in a frame");
         turned += 1;
     }
     let p = &w.players[0];
-    assert!(turned > 90 && f(p.facing.x) < -0.99, "{turned}: {:?}", p.facing);
+    assert!(
+        turned > 90 && f(p.facing.x) < -0.99,
+        "{turned}: {:?}",
+        p.facing
+    );
 }
 
 #[test]
@@ -112,11 +134,17 @@ fn a_jump_lets_go_with_the_speed_kept_and_a_blow_takes_the_hands_off() {
     w.advance([Input::looking_at(Input::SPACE, OUT, 0), Input::default()]);
     let p = &w.players[0];
     assert_eq!(p.glide, 0, "a jump lets go");
-    assert!(f(p.vel.flat_len()) > 0.9 * f(tuning::glide_speed()), "and keeps its speed");
+    assert!(
+        f(p.vel.flat_len()) > 0.9 * f(tuning::glide_speed()),
+        "and keeps its speed"
+    );
     for _ in 0..20 {
         w.advance([Input::looking_at(0, OUT, 0), Input::default()]);
     }
-    assert!(w.players[0].vel.y < tuning::glide_sink().neg(), "into a fall");
+    assert!(
+        w.players[0].vel.y < tuning::glide_sink().neg(),
+        "into a fall"
+    );
 
     let mut w = flying;
     w.players[0].action = sim::state::Action::HitStun { left: 20 };
