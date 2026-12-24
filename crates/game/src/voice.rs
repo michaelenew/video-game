@@ -215,11 +215,15 @@ pub fn update(
     // The rock's offer at the top of the climb wins over the hunter.
     let camp = sim.camp.as_ref().filter(|_| !sim.cur.may_step_up(0));
     let says = camp.and_then(|c| c.saying(&sim.cur));
-    // A line due and not yet heard (the frame between two) is still his turn.
-    let speaking = says.is_some() || camp.is_some() && orders::due(&sim.cur, 0).is_some();
+    // A line due and not yet heard (the frame between two) is still his turn,
+    // but the fade never rises with no words to stand on it: a game stopped
+    // before its first frame has a line due and none said.
+    let due = camp.is_some() && orders::due(&sim.cur, 0).is_some();
+    let worded = words.iter().any(|(text, ..)| !text.0.is_empty());
+    let speaking = says.is_some() || due && worded;
     let level = step(voice.level, speaking, time.delta_secs());
     voice.level = level;
-    let quiet = !speaking && level <= 0.0;
+    let quiet = !speaking && !due && level <= 0.0;
     for mut v in &mut hushed {
         v.set_if_neq(if quiet {
             Visibility::Inherited

@@ -7,7 +7,7 @@
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
-use crate::hud::{Banner, HudRoot};
+use crate::hud::Banner;
 use crate::novice::KitText;
 use crate::typeface;
 
@@ -190,34 +190,18 @@ pub fn update(
     mut banner: Query<&mut TextFont, (With<Banner>, Without<Line>, Without<Word>)>,
     mut frames: Query<
         (&Frame, &mut Node, &mut BorderColor),
-        (
-            Without<KitText>,
-            Without<Mouse>,
-            Without<Cap>,
-            Without<HudRoot>,
-        ),
+        (Without<KitText>, Without<Mouse>, Without<Cap>),
     >,
-    mut cue: Query<&mut Node, (With<KitText>, Without<HudRoot>)>,
+    mut cue: Query<&mut Node, With<KitText>>,
     mut mice: Query<
         (&Mouse, &mut Node, &mut BorderColor),
-        (
-            Without<KitText>,
-            Without<Cap>,
-            Without<Frame>,
-            Without<HudRoot>,
-        ),
+        (Without<KitText>, Without<Cap>, Without<Frame>),
     >,
     mut caps: Query<
         (&Cap, &mut Node, &mut BorderColor),
-        (
-            Without<KitText>,
-            Without<Mouse>,
-            Without<Frame>,
-            Without<HudRoot>,
-        ),
+        (Without<KitText>, Without<Mouse>, Without<Frame>),
     >,
     mut buttons: Query<(&Button, &mut BackgroundColor)>,
-    mut column: Query<&mut Node, With<HudRoot>>,
     mut words: Query<
         (&Word, &mut Text, &mut TextFont, &mut TextColor),
         (Without<Line>, Without<Banner>),
@@ -307,19 +291,6 @@ pub fn update(
             Color::NONE
         };
         fill.set_if_neq(BackgroundColor(ink));
-    }
-    // Meant to keep the class meters clear of the tiles on a small screen.
-    // **It does not yet**: the column already overflows there, so it is packed
-    // either way. The hidden row of seats three and four is what takes the room.
-    for mut hud in &mut column {
-        let spread = if window.height() < 500.0 {
-            JustifyContent::FlexStart
-        } else {
-            JustifyContent::SpaceBetween
-        };
-        if hud.justify_content != spread {
-            hud.justify_content = spread;
-        }
     }
     for (word, mut text, mut font, mut colour) in &mut words {
         let Some(tile) = tiles[word.0] else {
