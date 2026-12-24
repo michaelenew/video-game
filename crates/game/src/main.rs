@@ -9760,6 +9760,7 @@ fn mouse_look(
     mut front: ResMut<front::Front>,
     mut bag: ResMut<keep::Bag>,
     mut lock_seen: Local<bool>,
+    mut held_for: Local<u8>,
     mut windows: Query<&mut Window>,
     inspect: Res<inspect::Inspect>,
 ) {
@@ -9788,7 +9789,16 @@ fn mouse_look(
 
     // While the camera is on a close look (F6) the mouse goes round the
     // fighter instead, and their aim stays where it was.
-    if look.grabbed && inspect.seat.is_none() {
+    // **The first of the motion after a capture is not the player's**: a page
+    // reports the pointer's jump to where it is held as if the mouse had been
+    // moved that far, and Play, clicked in a corner, looked at the ceiling. So
+    // nothing turns until the mouse has been held two frames.
+    *held_for = if look.grabbed && *lock_seen {
+        held_for.saturating_add(1)
+    } else {
+        0
+    };
+    if look.grabbed && *held_for > 2 && inspect.seat.is_none() {
         let sensitivity = settings.radians_per_pixel();
         let (mut dx, mut dy) = (0.0, 0.0);
         for ev in motion.read() {
