@@ -1608,7 +1608,7 @@ fn build(seed: u32, p: &Palette) -> Mesh {
             gain,
         ]
     });
-    worn(&mut kit);
+    worn(&mut kit, lent.tint);
     kit.build()
 }
 
@@ -1617,8 +1617,12 @@ fn build(seed: u32, p: &Palette) -> Mesh {
 /// metres, which lie in the shade of the face where the eye should go on, are
 /// worn pale on their back and catch the light off the water. All found from
 /// the tables.
-fn worn(kit: &mut Kit) {
-    let linear = |c: [f32; 3]| look::tint::linear(c);
+fn worn(kit: &mut Kit, tint: [f32; 3]) {
+    // Under the pit's own light, as the bark round it is.
+    let linear = |c: [f32; 3]| {
+        let c = look::tint::linear(c);
+        [c[0] * tint[0], c[1] * tint[1], c[2] * tint[2]]
+    };
     let heart = linear(growth::BARK_HEART);
     let pale = linear(growth::SPLINTER_PALE);
     let mix = |a: [f32; 4], b: [f32; 3], t: f32| {
@@ -1652,6 +1656,17 @@ fn worn(kit: &mut Kit) {
             (0..4).map(move |k| a.lerp(b, k as f32 / 4.0))
         })
         .collect();
+    // The toes' own lines.
+    let toes: Vec<Vec3> = ROOTS
+        .iter()
+        .skip(8)
+        .flat_map(|r| {
+            (0..=root::root_length(r)).step_by(150).map(move |s| {
+                let n = root::root_at(r, s);
+                Vec3::new(m(n.x), 0.0, m(n.z)) - axis()
+            })
+        })
+        .collect();
     // The arch's far end is the burl's; its start is where one comes on to
     // it from the forked root: the tables write it from the burl down.
     let start = arch.last().copied().unwrap_or(Vec3::ZERO);
@@ -1663,10 +1678,28 @@ fn worn(kit: &mut Kit) {
             if off < 6.5 && p.y < crest + 0.4 && p.y > 1.0 && facing > 0.45 {
                 let grain = vnoise(0x9a1, p.x * 2.3 + p.z * 2.3, p.y * 0.25, 62);
                 let torn = vnoise(0x9a2, p.x * 0.9, p.y * 1.4 + p.z * 0.9, 63);
-                let wood = [0, 1, 2].map(|i| heart[i] + (pale[i] - heart[i]) * grain);
-                c = mix(c, wood, ease((torn - 0.12) * 4.0));
-                c[3] *= 1.35;
+                // Warm wood, streaked along the grain: dark splits, a
+                // few pale fresh ones.
+                let wood = [0, 1, 2].map(|i| {
+                    let dark = heart[i] * 0.35;
+                    let base = dark + (heart[i] - dark) * ease((grain - 0.25) * 4.0);
+                    base + (pale[i] - base) * ease((grain - 0.68) * 6.0)
+                });
+                c = mix(c, wood, 0.7 * ease((torn - 0.12) * 4.0));
             }
+        }
+        // The toes: a back clear of the water is a lighter, warmer wood than
+        // the shade it lies in, so that it is seen to be root.
+        let toe = toes
+            .iter()
+            .map(|a| Vec2::new(a.x - p.x, a.z - p.z).length_squared())
+            .fold(f32::MAX, f32::min)
+            .sqrt();
+        if toe < 4.0 && p.y < 2.0 && p.y > 0.1 {
+            let back = ease((n.y - 0.3) * 2.0);
+            let ridge = vnoise(0x9a3, p.x * 1.6, p.z * 1.6, 64);
+            c = mix(c, heart, back * 0.45 * ease((ridge - 0.3) * 3.0));
+            c[3] *= 1.0 + 0.8 * back;
         }
         let near = arch
             .iter()
