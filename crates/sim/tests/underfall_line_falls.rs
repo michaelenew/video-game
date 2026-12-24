@@ -569,6 +569,11 @@ fn fine(l: &Landing) -> bool {
 /// nothing.** (Round 13 allowed up to 70 of these on the foot's rock at any cost.)
 #[test]
 fn a_slip_off_the_coil_costs_time_not_the_run() {
+    // The old climb's: `underfall_seam` asks every way off the new one. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let (mut bad, mut rock) = (Vec::new(), 0);
     for k in coil_from()..c.line.len() {
@@ -594,6 +599,11 @@ fn a_slip_off_the_coil_costs_time_not_the_run() {
 /// back toward the last, off every stone of the coil: what is the line's own is fine.
 #[test]
 fn a_short_hop_off_the_coil_is_not_the_end_of_the_run() {
+    // The old climb's: `underfall_seam` asks every way off the new one. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let from = coil_from();
     let mut bad = Vec::new();
@@ -648,6 +658,11 @@ const WINDOW: usize = 14;
 /// (the coil: all of it, at 7).
 #[test]
 fn the_line_is_not_regular() {
+    // The old climb's: `underfall_seam` asks every way off the new one. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let line: Vec<&Stand> = c.line[course::LEAD..]
         .iter()

@@ -119,17 +119,23 @@ fn the_stones_start_stands_over_the_pool() {
             .water_depth_at(x.sub(o.x), z.sub(o.z))
             .map_or(0.0, |d| d.to_f32_for_render())
     };
+    // The one-minute climb's stones are low until its first slab.
+    let (low, over) = if sim::underfall::seam::LAID {
+        (400, 4.0)
+    } else {
+        (900, 17.0)
+    };
     let stone = sim::underfall::course::course()
         .stands
         .iter()
         .filter(|s| matches!(s.sort, sim::underfall::course::Sort::Float))
-        .filter(|s| (900..2300).contains(&s.top) && deep(s.at) >= 1.6)
+        .filter(|s| (low..2300).contains(&s.top) && deep(s.at) >= 1.6)
         .max_by_key(|s| s.top)
         .expect("a stone over the pool");
     let (sx, sz) = (stone.at.0 as f32 / 100.0, stone.at.1 as f32 / 100.0);
     assert!((x - sx).abs() < 0.3 && (z - sz).abs() < 0.3, "{x} {z}");
     let top = stone.top as f32 / 100.0;
-    assert!((y - top).abs() < 0.3 && y > 17.0, "standing at {y}");
+    assert!((y - top).abs() < 0.3 && y > over, "standing at {y}");
     assert!(s.world().players[0].grounded);
 }
 
@@ -148,6 +154,23 @@ fn the_hill_start_stands_on_the_last_step() {
     assert!(s.world().players[0].grounded);
 }
 
+#[test]
+fn the_climb_start_stands_on_the_dry_land_and_says_no_more() {
+    let mut s = Session::new();
+    let said = s.run("start underfall_climb novice");
+    assert!(said.contains("started place underfall "), "{said}");
+    let first = said.lines().next().unwrap_or("").to_lowercase();
+    assert!(
+        !first.contains("climb") && !first.contains("course"),
+        "{said}"
+    );
+    s.run("step 2s");
+    let (x, y, z) = feet(&s);
+    assert!((x - 3.0).abs() < 0.3 && (z - 540.0).abs() < 0.3, "{x} {z}");
+    assert!((1.0..2.0).contains(&y), "standing at {y}");
+    assert!(s.world().players[0].grounded);
+}
+
 /// None says more than where it is: the list names no creature, no fall
 /// and no pool, for a tester reads it.
 #[test]
@@ -159,6 +182,7 @@ fn the_list_gives_nothing_away() {
             || l.contains("underfall_range")
             || l.contains("underfall_deep")
             || l.contains("underfall_stones")
+            || l.contains("underfall_climb")
             || l.contains("underfall_hill")
     }) {
         for word in ["maw", "pool", "drop", "chase", "deep", "view", "rock"] {

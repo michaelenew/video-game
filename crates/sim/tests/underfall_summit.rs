@@ -221,7 +221,11 @@ fn the_look_down_from_the_rim_point_is_clear() {
     let fall = seen_pct((-1000, 1500), (2000, 14000), (58300, 58300), 250);
     println!("in sight from the rim point: {lake}% of the lake, {fall}% of the fall");
     assert!(lake >= 33, "only {lake}% of the lake");
-    assert!(fall >= 75, "only {fall}% of the fall");
+    // 2026-12-24, the coordinator's ruling: with the one-minute climb laid
+    // the way you came stands in the view (rests 5 and 6 are straight under
+    // the point), which is worth seeing; measured 64.
+    let least = if sim::underfall::seam::LAID { 62 } else { 75 };
+    assert!(fall >= least, "only {fall}% of the fall");
 }
 
 /// The rim point is out over the open hole, with nothing under it.

@@ -724,10 +724,10 @@ impl Session {
         self.ran = 0;
         // **The Underfall's climb** is walked from its own table: its slabs
         // rise when stood on, which no step planner knows (`crate::seam`).
-        let mut climber = (sim::underfall::seam::LAID
+        let climbing = sim::underfall::seam::LAID
             && verb == Verb::Climb
-            && target.as_ref().is_some_and(|t| t.label == "course"))
-        .then(|| crate::seam::Pilot::new(&self.w));
+            && target.as_ref().is_some_and(|t| t.label == "course");
+        let mut climber: Option<crate::seam::Pilot> = None;
         loop {
             // **Never let go in the air**: the stick and the jump let go mid-leap drop the
             // body short, so a run out of time comes down first.
@@ -737,7 +737,10 @@ impl Session {
             }
             // ---- what the bot does this frame
             let me = self.w.players[0];
-            let fetch = climber.as_ref().and_then(|c| c.fetch(&self.w));
+            // Taken up as soon as the body is on it, or by its foot.
+            if climbing && climber.is_none() {
+                climber = crate::seam::Pilot::new(&self.w);
+            }
             let goal = match (&target, verb) {
                 (Some(t), Verb::Go | Verb::Climb) => via.map_or(t.at, |(p, _)| p),
                 (_, Verb::Away) => {
@@ -896,15 +899,16 @@ impl Session {
                     .map(|y| if onward.is_some() { NO_TOP } else { y - m(o.y) }),
                 _ => None,
             };
-            let led = match climber.as_mut().filter(|_| fetch.is_none()) {
+            let led = match climber.as_mut() {
                 Some(c) => match c.step(&self.w) {
                     crate::seam::Step::Walk(input) => Some(input),
                     crate::seam::Step::Done => {
                         out = Out {
                             reason: "arrived",
                             why: format!(
-                                "out on the lid at the top of the course, y {:.1} m",
-                                m(me.pos.y.add(o.y))
+                                "out on the lid at the top of the course, y {:.1} m, in {} steps",
+                                m(me.pos.y.add(o.y)),
+                                c.steps
                             ),
                         };
                         break;
@@ -912,7 +916,6 @@ impl Session {
                 },
                 None => None,
             };
-            let (goal, arrive) = fetch.map_or((goal, arrive), |a| (a, crate::path::ON_IT));
             let step = if let Some(input) = led {
                 // A slab on its way up is headway, though the feet are still.
                 if climber.as_ref().is_some_and(crate::seam::Pilot::riding) {

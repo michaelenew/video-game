@@ -33,7 +33,7 @@ pub const RESTS: [Rest; 7] = [
     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
     rest((-220, 56690), 10680, 680, (-307, 274)),  // R4
-    rest((-1100, 55500), 15200, 500, (-299, 181)), // R5
+    rest((-1300, 55500), 15200, 500, (-299, 181)), // R5
     rest((-2150, 55030), 15710, 470, (327, 37)),   // R6
 ];
 
@@ -62,7 +62,7 @@ pub struct Slab {
 pub const SLABS: [Slab; 4] = [
     slab((-2790, 55920), 220, 585, 4015, 1600),  // S1
     slab((1490, 54600), 300, 5060, 5140, 600),   // S2
-    slab((-370, 55970), 240, 10680, 4520, 1600), // S3
+    slab((-570, 55970), 240, 10680, 4520, 1600), // S3
     slab((-2320, 55770), 240, 15710, 3290, 500), // S4
 ];
 
@@ -107,7 +107,7 @@ const fn long(at: (i32, i32), top: i32, shape: (i32, i32, i32), deep: i32) -> St
 /// Every stone, in the order of the way up (the rests among them; the slabs
 /// are [`SLABS`]).
 pub const STONES: [Stone; 20] = [
-    long((-1830, 53760), 295, (440, 280, 40), 90),    // A2
+    long((-1830, 53760), 295, (440, 280, 40), 40),    // A2
     disc((-2550, 54260), 455, 280, 160),              // A3
     disc((-2320, 54410), 455, 190, 160),              // A3 (its second piece)
     disc((-3000, 55150), 585, 520, 140),              // R0
@@ -122,7 +122,7 @@ pub const STONES: [Stone; 20] = [
     disc((1720, 57170), 10500, 280, 260),             // C2
     long((1040, 57110), 10560, (430, 280, 220), 100), // C3
     long((-220, 56690), 10680, (680, 400, 20), 140),  // R4
-    disc((-1100, 55500), 15200, 500, 140),            // R5
+    disc((-1300, 55500), 15200, 500, 140),            // R5
     disc((-1190, 54510), 15260, 320, 150),            // D1
     long((-1300, 53630), 15420, (420, 280, 280), 90), // D2
     disc((-2150, 54120), 15550, 280, 220),            // D3
@@ -172,8 +172,8 @@ pub fn burst(k: usize) -> core::ops::Range<usize> {
 
 /// The great light drawn about each rest's crystal
 /// (`super::crystals::table`): its size (metres to the longest shard), the
-/// last one's, and its lean, hundredths of a metre in every metre up.
-const LIGHT: (u8, u8, i32) = (6, 8, 8);
+/// ones above the third, the last one's, and its lean, hundredths of a metre in every metre up.
+const LIGHT: (u8, u8, u8, i32) = (5, 6, 8, 8);
 
 /// **The seven lights that climb beside the fall**: one cluster standing on
 /// each rest, growing up where its solid crystal is. Lit from the start until
@@ -183,12 +183,15 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
     (0..n).map(|k| {
         let r = &RESTS[k];
         let size = if k + 1 == RESTS.len() {
-            LIGHT.1
-        } else {
+            LIGHT.2
+        } else if k < 3 {
+            // Smaller at the lowest three, which are seen from close by.
             LIGHT.0
+        } else {
+            LIGHT.1
         };
         // Each leans its own way, a little: away from the stone's middle.
-        let lean = |v: i32| Fx::ratio(if v < 0 { -LIGHT.2 } else { LIGHT.2 }, 100);
+        let lean = |v: i32| Fx::ratio(if v < 0 { -LIGHT.3 } else { LIGHT.3 }, 100);
         Cluster {
             at: crystal_at(k),
             dir: V3::new(lean(r.crystal.0), Fx::ONE, lean(r.crystal.1)).normalized(),
@@ -198,6 +201,9 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
         }
     })
 }
+
+/// Where the hole's shaft begins, its walls over the roof's underside.
+pub const SHAFT_FOOT: i32 = 13500;
 
 /// The climb's own ground, where a fall is caught: `(x0, x1, z0, z1)`.
 pub const GROUND: (i32, i32, i32, i32) = (-4500, 4000, 51000, 60000);
