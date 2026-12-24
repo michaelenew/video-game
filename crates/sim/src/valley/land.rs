@@ -234,6 +234,18 @@ fn far(square: u64) -> Fx {
 /// and the water.
 type SoFar = (Fx, Fx, Fx, Fx, Option<Fx>);
 
+/// What is known of a fine cell of the index before any point of it is asked.
+#[derive(Clone, Copy, Debug)]
+struct Known {
+    /// Can any of its features put water here? ([`Land::may_be_wet`])
+    wet: bool,
+    /// Does any of its pads have a rim? Nothing else reads the lowest trail.
+    rimmed: bool,
+    /// The ground is nowhere in it under this, before the mounds: so an
+    /// embankment no higher changes nothing.
+    floor: Fx,
+}
+
 /// Which way a piece runs, a unit vector in 2^30ths, and how long it is in
 /// raw units, rounded up. Nought each for a piece of no length.
 fn run_of(a: (i64, i64), b: (i64, i64)) -> ((i64, i64), i64) {
@@ -407,9 +419,8 @@ pub struct Land {
     h: i64,
     starts: Vec<u32>,
     entries: Vec<u16>,
-    /// Per fine cell: can any of its features put water here?
-    /// ([`Land::may_be_wet`])
-    wet: Vec<bool>,
+    /// Per fine cell, what is known of it ([`Known`]).
+    known: Vec<Known>,
     /// [`rise`] at every [`RISE_STEP`] off a floor's edge, for a floor to
     /// bound the ground a piece makes from below ([`Seg::cannot_matter`]).
     rises: Vec<Fx>,
@@ -826,26 +837,37 @@ impl Land {
         let (fw, fh) = (w * FINE, h * FINE);
         let mut starts = Vec::with_capacity((fw * fh) as usize + 1);
         let mut entries = Vec::new();
-        let mut wet = Vec::with_capacity((fw * fh) as usize);
+        let mut known = Vec::with_capacity((fw * fh) as usize);
         starts.push(0);
         for cz in 0..fh {
             for cx in 0..fw {
                 let list = &lists[((cz / FINE) * w + cx / FINE) as usize];
                 let lo = ((x0 * FINE + cx) * side, (z0 * FINE + cz) * side);
-                self.relevant(list, lo, (lo.0 + side - 1, lo.1 + side - 1), &mut entries);
+                let hi = (lo.0 + side - 1, lo.1 + side - 1);
+                let floor = self.relevant(list, lo, hi, &mut entries);
                 let from = *starts.last().unwrap_or(&0) as usize;
-                wet.push(entries[from..].iter().any(|&k| {
-                    self.segs
-                        .get(k as usize)
-                        .is_some_and(|s| s.water.is_some() || s.flood.raw() > DRY.raw())
-                }));
+                let kept = &entries[from..];
+                known.push(Known {
+                    wet: kept.iter().any(|&k| {
+                        self.segs
+                            .get(k as usize)
+                            .is_some_and(|s| s.water.is_some() || s.flood.raw() > DRY.raw())
+                    }),
+                    rimmed: kept.iter().any(|&k| {
+                        (k as usize)
+                            .checked_sub(self.segs.len())
+                            .and_then(|p| self.pads.get(p))
+                            .is_some_and(|p| p.rim.is_some())
+                    }),
+                    floor,
+                });
                 starts.push(entries.len() as u32);
             }
         }
         (self.x0, self.z0, self.w, self.h) = (x0 * FINE, z0 * FINE, fw, fh);
         self.starts = starts;
         self.entries = entries;
-        self.wet = wet;
+        self.known = known;
     }
 
     /// **The features of a list that can matter anywhere in a box of the
@@ -861,7 +883,10 @@ impl Land {
     /// nearest path, or the highest embankment. Each of those is a bound
     /// from the distance to the box one way and from the farthest corner to
     /// its ends the other. Pads are all kept.
-    fn relevant(&self, list: &[u16], lo: (i64, i64), hi: (i64, i64), out: &mut Vec<u16>) {
+    ///
+    /// It answers how low the ground can be anywhere in the box: no lower
+    /// than the lowest any kept feature can make it.
+    fn relevant(&self, list: &[u16], lo: (i64, i64), hi: (i64, i64), out: &mut Vec<u16>) -> Fx {
         // Per piece: nearest it can be, the lowest ground it can make and
         // the highest embankment.
         struct Bound {
@@ -914,6 +939,7 @@ impl Land {
             }
             bounds.push(Bound { near, low, hold });
         }
+        let mut floor = SKY_HIGH;
         let mut seen = 0;
         for &k in list {
             let Some(s) = self.segs.get(k as usize) else {
@@ -921,6 +947,17 @@ impl Land {
                 match (k as usize).checked_sub(self.segs.len() + self.pads.len()) {
                     Some(h) if !self.heaps[h].reaches(lo, hi) => {}
                     _ => out.push(k),
+                }
+                if let Some(p) = (k as usize)
+                    .checked_sub(self.segs.len())
+                    .and_then(|p| self.pads.get(p))
+                {
+                    // A rim rises from its feet, and nothing of it falls
+                    // under them where it can be the ground.
+                    let foot = p.rim.map_or(0, |(rim, _)| {
+                        rim.foot.iter().copied().min().unwrap_or(0).min(0)
+                    });
+                    floor = floor.min(p.y.add(crate::arena::cm(foot)));
                 }
                 continue;
             };
@@ -942,8 +979,10 @@ impl Land {
                     && (b.low.raw() < trail.raw() || b.near < path || b.hold.raw() > fill.raw()));
             if matters {
                 out.push(k);
+                floor = floor.min(b.low);
             }
         }
+        floor
     }
 
     /// The fine cell a map point is in, by index; none off the land.
@@ -961,16 +1000,17 @@ impl Land {
     /// of a frame's cost, and twelve blades asking their own path for water
     /// on dry ground were a third of a Reaver's (2026-12-23).
     pub fn may_be_wet(&self, x: Fx, z: Fx) -> bool {
-        self.fine_cell(x, z).is_some_and(|c| self.wet[c])
+        self.fine_cell(x, z).is_some_and(|c| self.known[c].wet)
     }
 
     /// The features near a map point, by index: ways' pieces first, then
-    /// pads.
-    fn near(&self, x: Fx, z: Fx) -> &[u16] {
+    /// pads. With what is known of the cell, where the point is on the land.
+    fn near(&self, x: Fx, z: Fx) -> (&[u16], Option<Known>) {
         let Some(c) = self.fine_cell(x, z) else {
-            return &[];
+            return (&[], None);
         };
-        &self.entries[self.starts[c] as usize..self.starts[c + 1] as usize]
+        let list = &self.entries[self.starts[c] as usize..self.starts[c + 1] as usize];
+        (list, Some(self.known[c]))
     }
 
     /// Is a map point on one of the pads -- a place with its own floor?
@@ -1071,7 +1111,16 @@ impl Land {
         // What the mounds add, summed.
         let mut raised = Fx::ZERO;
         let beyond = self.segs.len() + self.pads.len();
-        for &k in self.near(x, z) {
+        let (near, known) = self.near(x, z);
+        if let Some(known) = known.filter(|_| PRUNE) {
+            // An embankment under the lowest the ground can be is none, and
+            // where no rim asks after the trail there is none to find.
+            fill = known.floor;
+            if !known.rimmed {
+                trail = Fx::from_int(-10_000);
+            }
+        }
+        for &k in near {
             let k = k as usize;
             if k >= beyond {
                 raised = raised.add(self.heaps[k - beyond].raise(px, pz));
@@ -1333,7 +1382,7 @@ mod tests {
                     (b.height, b.rise, b.path, b.water, b.channel),
                     "at {x:?}, {z:?}"
                 );
-                for &k in land.near(x, z) {
+                for &k in land.near(x, z).0 {
                     if let Some(s) = land.segs.get(k as usize) {
                         let d = s.nearest(px, pz).1.raw() as i64;
                         assert!(s.at_least(px, pz) <= d, "nearer than it is at {x:?}, {z:?}");
