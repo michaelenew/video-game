@@ -11500,3 +11500,11 @@ diving in. Not the moves of the few species that test their own hits, none of wh
 half-metre animal in 15 of 40 fights); and the owner: "a projectile into water makes a splash but a
 melee hit doesn't".
 **Verdict** open; not played. Small animals will die sooner: the hunts want measuring again.
+
+### 2026-12-24 — the Reave keeps its near part when it dips
+**Changed** The Reaver's cut is a strip from her body to its far end. Dipping to a short animal made
+it the far end alone, so close up it passed over and only her shadow's copy landed, 8 for 70. Since
+the entry above had every swing dip to the bred kinds, that was every small animal. The strip stays.
+**Why** Creature's hunts: 528 wins to 452, 14.6 s to 37.5. With the strip kept, their same run gave
+528 wins and 14.6 s again.
+**Verdict** a mend. Every standing swing of every class is now tested at arm's length, dipped.
