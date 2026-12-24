@@ -27,6 +27,7 @@ pub use lures::set_test_cues;
 mod observe;
 mod path;
 mod reach;
+mod seam;
 mod round;
 mod seen;
 mod strip;
