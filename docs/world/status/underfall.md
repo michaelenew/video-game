@@ -694,3 +694,7 @@ Not traced (ours, or the fleshed animals'; Look runs a gate without the trunk an
 solids through the full gate on OUR side before they go under Look's drawing again. 4. The hill (`spray.rs` `WAYS`): from the wake ledge its box treads
 stand before the tree and read as a spiral built on the trunk; move or take out the way crossing the face seen from the ledge, so that the first
 view shows the tree's foot. (Its other tread-ways, the stop on top and `underfall_hill_holds` stay whole.)
+
+**09:25Z, Look's gate without the trunk PASSES** (09700390, 3505, on a8514cae): so `meadow` (both, 2.89 m), `tend_walk` (no cover found) and play `session`
+(scene words) are the trunk's as well: FIVE things to mend, all ours. First guesses, not looked at: a grazing or hiding place that now lies in or
+under a root (the roots cover ground the old cone did not); the session test's words name what is in view, and the trunk changed.
