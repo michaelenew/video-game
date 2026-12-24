@@ -2539,3 +2539,15 @@ Underfall round 13 goes now.
   course; they do not show that the way is obvious.
 - Rulings: the hill before the tree — B, a low broad hill, judged on
   its picture, the owner may overrule.
+
+## 2026-12-24 14:45 UTC — The owner's word: mites eat kills, teach the dodge; breakable walls, for later
+
+- The owner: "Yes to both: mites eat kills, teach the dodge". Creature
+  builds both (row 30's flash as the dodge's teacher, met early and
+  alone, the key shown once on screen with Systems).
+- The owner, "a thought for the future" (not to build now): breakable
+  walls that need a single large hit. Early you bait a monster into
+  hitting one; later your own hits are big enough to clear it. "A
+  gradient of hit size lets us gate parts of the world." To keep in
+  mind for which animals have one big blow, where walls could stand,
+  and how the size of blows grows.
