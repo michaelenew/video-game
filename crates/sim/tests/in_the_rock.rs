@@ -498,6 +498,7 @@ fn run(kind: usize, way: Way, seed: i32, frames: i32) -> Tally {
 #[test]
 fn no_kind_stands_in_the_rock() {
     without_the_rule_they_do();
+    nor_on_the_lid();
     let mut all = Tally::default();
     let mut bad = Vec::new();
     for kind in 0..KINDS {
@@ -527,6 +528,132 @@ fn no_kind_stands_in_the_rock() {
         all.hurt
     );
     assert!(bad.is_empty(), "in the rock:\n{}", bad.join("\n"));
+}
+
+/// **Nor on the Underfall's lid** (`shelf::open::fauna`), whose animals walk on
+/// a place that wraps the ground they stand on (`world::Lid`): each left to walk
+/// its ring for a minute, and then with a fighter going round its home. And
+/// that this sees the fault: with the rule off, some of them are in the rock.
+fn on_the_lid() -> (Tally, Vec<String>) {
+    use sim::shelf::open::fauna::{HOMES, Home};
+    let run = |h: &Home, chased: bool| {
+        let mut w = World::bred_hunt([Class::Champion], h.kind, 40);
+        let map = w.map_origin();
+        let top = Fx::from_int(sim::underfall::layout::SHELF_TOP).sub(map.y);
+        let home = V3::new(
+            Fx::from_int(h.x).sub(map.x),
+            top,
+            Fx::from_int(h.z).sub(map.z),
+        );
+        let mut out = Tally::default();
+        let mut boxes = [PartBox {
+            centre: V3::ZERO,
+            axes: [V3::ZERO; 3],
+            half: V3::ZERO,
+            name: "",
+        }; MAX_PARTS];
+        let mut swarm = vec![V3::ZERO; world::SWARM_TOTAL.max(1)];
+        let (kit, _) = world::moves_of(h.kind);
+        let mut last: Option<Live> = None;
+        for n in 0..if chased { 1200 } else { 3600 } {
+            let (x, z) = if chased {
+                round(home, 12, h.kind as i32, n)
+            } else {
+                (home.x.add(Fx::from_int(25)), home.z)
+            };
+            w.players[0].pos = V3::new(x, top, z);
+            w.players[0].vel = V3::ZERO;
+            w.players[0].health = sim::state::max_health();
+            w.advance([Input::new(0)]);
+            let Some(slot) = w.bred.slot_of(h.kind) else {
+                continue;
+            };
+            let l = w.bred.live[slot];
+            let t = w.terrain();
+            assert!(l.pos().y >= top, "{}: under the lid", h.name);
+            let (what, under) = doing(&l, &kit);
+            let now = w.frame as i32;
+            out.frames += 1;
+            let deepest = if world::swarm_of(&l).is_some() {
+                let k = world::swarm_members(&l, now, &t, &mut swarm);
+                let mut d = Worst::default();
+                for p in swarm[..k].iter().filter(|p| Place::buried(&t, **p)) {
+                    d.take(1.0, "member", p.add(map), &what);
+                }
+                d
+            } else {
+                let k = world::boxes(&l, now, map, &mut boxes);
+                depths(&boxes[..k], &t, map, world::stands(&l).y, under, &what).rock
+            };
+            out.rock += (deepest.depth > DEEP) as u32;
+            if deepest.depth > out.worst.depth {
+                out.worst = deepest;
+            }
+            if let Some(p) = last
+                && l.act == 1
+                && p.act == 1
+                && l.share as i32 * 2 > 65536 / 4
+            {
+                out.going += 1;
+                let feet = l.pos().add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+                let by = world::bound_of(h.kind);
+                let rocky = t
+                    .around(feet, by)
+                    .any(|s| s.outside_at(feet.x, feet.z, feet.y) < by);
+                let still = m(l.pos().sub(p.pos()).flat_len()) < 0.002;
+                out.stopped += (rocky && still) as u32;
+            }
+            last = Some(l);
+        }
+        out
+    };
+    let mut all = Tally::default();
+    let mut lines = Vec::new();
+    for h in &HOMES {
+        for chased in [false, true] {
+            let t = run(h, chased);
+            assert!(t.frames > 300, "{}: never woke", h.name);
+            lines.push(format!(
+                "{} ({}{}): {:.1}% of {} frames in rock, worst {:.2} its {} at {:.0},{:.0} in a {}; stopped {} of {}",
+                h.name,
+                h.kind,
+                if chased { ", chased" } else { "" },
+                t.share(t.rock),
+                t.frames,
+                t.worst.depth,
+                t.worst.part,
+                t.worst.at.0,
+                t.worst.at.1,
+                t.worst.doing,
+                t.stopped,
+                t.going
+            ));
+            all.add(&t);
+        }
+    }
+    (all, lines)
+}
+
+/// Asked by the test above, which holds the Oven's `BredGirth`.
+fn nor_on_the_lid() {
+    let (on, lines) = on_the_lid();
+    println!("on the lid:\n{}", lines.join("\n"));
+    let girth = sim::tuning::bred_girth();
+    sim::oven::set_scalar(sim::oven::Scalar::BredGirth, 0);
+    let (off, was) = on_the_lid();
+    sim::oven::set_scalar(sim::oven::Scalar::BredGirth, girth.raw());
+    println!("with the rule off:\n{}", was.join("\n"));
+    println!(
+        "lid: {:.2}% -> {:.2}% in rock, {} of {} -> {} of {} stopped",
+        off.share(off.rock),
+        on.share(on.rock),
+        off.stopped,
+        off.going,
+        on.stopped,
+        on.going
+    );
+    assert!(off.share(off.rock) > 1.0, "nothing to see up there");
+    assert!(on.share(on.rock) <= SHARE, "{}", lines.join("\n"));
 }
 
 /// **The test can see the fault**: with the rule off (`BredGirth` nought, the

@@ -273,6 +273,30 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const WAYS: i32 = 16",
+        "how finely a bred creature looks round itself for a way past a rock: a sampling count, budgeted",
+    ),
+    (
+        "const SHORE: i32 = 3",
+        "how many of those looks are still nearer to where it is going, along a shore: the geometry of a sixteenth turn",
+    ),
+    (
+        "const WADES: i32 = 3",
+        "how many points of a way the water is asked at: a sampling count, budgeted",
+    ),
+    (
+        "const BEAT: i32 = 32",
+        "the unit of a three-bit clock in the snapshot (`breed::girth::Round`): its packing",
+    ),
+    (
+        "pub const SLACK: Fx = Fx::from_raw(65536 / 50)",
+        "two centimetres: what the push out of a rock is worked out to, not a distance anybody feels",
+    ),
+    (
+        "const WELL_IN: Fx = Fx::from_raw(",
+        "how deep in a rock counts as lost in it, for the way out of last resort between rock and water",
+    ),
+    (
         "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
         "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
     ),

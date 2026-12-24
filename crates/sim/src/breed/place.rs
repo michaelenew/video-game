@@ -280,7 +280,7 @@ impl Place for Terrain {
                 break;
             }
         }
-        if left > Fx::ZERO && n > 0 {
+        if left > super::girth::SLACK && n > 0 {
             // One box's shortest way out may be into the next: a cliff is many
             // side by side. So the nearest of the ways round that is out of
             // them all, up to the metre that was read.

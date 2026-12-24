@@ -106,6 +106,9 @@ pub struct Actor {
     /// How wide it is along itself, for what is solid ([`super::girth`]):
     /// read once, off its body at rest.
     pub girth: super::girth::Girth,
+    /// This step is the last of its way to where it lies
+    /// (`brain::Choice::Settle`), which no rock stops: for one step.
+    pub settling: bool,
     /// What it is on (a clinger's): the floor, a wall, or the roof.
     pub surface: Surface,
     /// It is swimming this frame: a swimmer's gait. For a body that lives
@@ -204,6 +207,7 @@ impl Actor {
             velocity: V3::ZERO,
             caps: super::plan::assess(genome).caps,
             girth: super::girth::Girth::of(&build::body_in(genome, &q)),
+            settling: false,
             surface: Surface::Floor,
             in_water: false,
             about: About::default(),
@@ -807,6 +811,7 @@ impl Actor {
         }
         let stepped = self.at;
         self.settle(place, before, (from, was));
+        self.settling = false;
         if let Some(phase) = phase {
             self.pace_legs(before, stepped, phase);
         }
@@ -859,18 +864,10 @@ impl Actor {
         // Out of what is solid, by its whole length: after the water, which
         // would put it back in.
         let column = if self.keep_out_of_rock(place, was.0, was.1) {
-            let (clear, turned) = (self.at, self.facing);
-            if matches!(self.act, Act::Go { .. }) {
-                // A walk pushed off a rock is not pushed out of its water, or
-                // over its depth: between the two it stays as it was.
-                self.keep_to_water(place, before);
-                if self.at != clear {
-                    self.velocity = V3::ZERO;
-                    self.at = V3::new(before.x, self.at.y, before.z);
-                    if self.facing == turned {
-                        self.facing = was.1;
-                    }
-                }
+            // A walk pushed off a rock is not pushed out of its water, or over
+            // its depth.
+            if matches!(self.act, Act::Go { .. }) && self.out_of_its_water(place, self.at, before) {
+                self.between(place, before, was.1);
             }
             place.water_column(self.at.x, self.at.z)
         } else {
@@ -978,8 +975,8 @@ impl Actor {
                     // Out of wall, or back down to the floor.
                     self.surface = Surface::Floor;
                     // It lets go where it is: a swimmer in the water swims
-                    // from there, anything else falls from there.
-                    self.spring_off(normal);
+                    // from there, anything else falls from there, and what
+                    // of it is in the rock is put out of it as it goes.
                     self.at.y = self.at.y.max(floor);
                 }
             }

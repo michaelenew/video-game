@@ -21,10 +21,8 @@
 //!   place with no room for it anywhere near is one it does not go into: it stays
 //!   where, and turned as, it was.
 //! - **It goes round** ([`Actor::way_round`]): a walk whose next few metres are
-//!   not wide enough for it is turned to the nearest way, off the way it
-//!   already faces, that is; and it does not turn into a rock beside it. It
-//!   is a pure function of where it stands, which way it faces and what it was
-//!   told, so nothing of it is in the snapshot.
+//!   not wide enough for it takes the nearest way, off the one it wants, that
+//!   is, and keeps to the side it took ([`Round`]) till it is past.
 
 use super::actor::{Act, Actor, Surface, spin, wrap_half};
 use super::brain::Choice;
@@ -36,6 +34,13 @@ use crate::beast::MAX_PARTS;
 use crate::fixed::Fx;
 use crate::math::V3;
 use crate::tuning;
+
+/// **As deep as counts as out**, metres: a body between two rocks a hair closer
+/// than it is wide scrapes through.
+pub const SLACK: Fx = Fx::from_raw(65536 / 50);
+
+/// Deeper in a rock than this it steps whichever way is out of it.
+const WELL_IN: Fx = Fx::from_raw(65536 * 3 / 8);
 
 /// The most discs a body has along it.
 pub const MAX_DISCS: usize = 8;
@@ -86,6 +91,64 @@ impl Out {
 pub struct Girth {
     discs: [Disc; MAX_DISCS],
     len: usize,
+}
+
+/// What stops a way.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Way {
+    Open,
+    Rock,
+    /// Water it does not go into, or, for a body of the water, too little.
+    Water,
+}
+
+/// The ways round are looked at a sixteenth of a turn apart, and along a shore
+/// only as far as three of them: past that it would be going away.
+const WAYS: i32 = 16;
+const SHORE: i32 = 3;
+/// How many places along a way the water is asked.
+const WADES: i32 = 3;
+
+/// **Which way round it is going**, kept for a few seconds after the last rock
+/// it went round, so that at the next one it goes on the same way. Four bits
+/// ([`Round::bits`]), which the snapshot had to spare.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Round {
+    back: bool,
+    /// Beats left of it, up to [`Round::MOST`]; nought for none taken.
+    left: u8,
+}
+
+impl Round {
+    /// Frames to a beat.
+    const BEAT: i32 = 32;
+    const MOST: u8 = 7;
+
+    pub fn bits(self) -> u8 {
+        self.back as u8 | self.left << 1
+    }
+    pub fn of(bits: u8) -> Round {
+        Round {
+            back: bits & 1 != 0,
+            left: bits >> 1 & 7,
+        }
+    }
+    fn taken(&self) -> bool {
+        self.left > 0
+    }
+    fn side(&self) -> Option<i32> {
+        self.taken().then_some(if self.back { -1 } else { 1 })
+    }
+    fn take(&mut self, side: i32) {
+        *self = Round {
+            back: side < 0,
+            left: Round::MOST,
+        };
+    }
+    fn pass(&mut self) {
+        self.left = self.left.saturating_sub(1);
+        self.back &= self.left > 0;
+    }
 }
 
 /// A push, no longer than `most`.
@@ -190,9 +253,22 @@ impl Girth {
     /// The discs of a body standing at `at` and turned to `facing`, `share`
     /// of their width: over the kerb it steps over.
     fn stood(&self, at: V3, facing: Fx, share: Fx) -> ([Disc; MAX_DISCS], usize) {
+        self.stepped(at, at.y, facing, share)
+    }
+
+    /// The same of one stepping down to `at` from `rear` high: what is behind
+    /// its middle comes down after it, so a stone it walks off is not in its
+    /// tail.
+    fn stepped(&self, at: V3, rear: Fx, facing: Fx, share: Fx) -> ([Disc; MAX_DISCS], usize) {
         let kerb = tuning::bred_kerb();
         let mut out = self.discs;
+        let front = at;
         for d in out.iter_mut().take(self.len) {
+            let at = if d.at.x < Fx::ZERO {
+                V3::new(front.x, front.y.max(rear), front.z)
+            } else {
+                front
+            };
             let p = at.add(spin(V3::new(d.at.x, Fx::ZERO, d.at.z), facing));
             d.bank = at.y.add(d.at.y).add(kerb);
             // Half its clearance: a rush crouches, and its legs are down there.
@@ -202,6 +278,26 @@ impl Girth {
             d.radius = d.radius.mul(share);
         }
         (out, self.len)
+    }
+
+    /// **Put down at `at`**, and moved out of whatever is solid there: pushed
+    /// until it is clear, for one push may leave it touching.
+    fn put_down(&self, at: V3, facing: Fx, place: &dyn Place) -> V3 {
+        const PUSHES: usize = 4;
+        let share = tuning::bred_girth();
+        let mut at = at;
+        if share <= Fx::ZERO {
+            return at;
+        }
+        for _ in 0..PUSHES {
+            let (discs, n) = self.stood(at, facing, share);
+            let out = place.out_of(&discs[..n]);
+            if out == Out::CLEAR {
+                break;
+            }
+            at = at.add(out.push);
+        }
+        at
     }
 
     /// How far ahead its nose is, and how wide it is at its widest.
@@ -262,7 +358,7 @@ impl Actor {
     /// turn there either. Whether it was moved.
     pub(super) fn keep_out_of_rock(&mut self, place: &dyn Place, from: V3, was: Fx) -> bool {
         let share = tuning::bred_girth();
-        if share <= Fx::ZERO || self.surface != Surface::Floor {
+        if share <= Fx::ZERO || self.surface != Surface::Floor || self.settling {
             return false;
         }
         let (root, yaw) = self.posed();
@@ -277,65 +373,97 @@ impl Actor {
             .mul(share)
             .max(fx(1, 20));
         let far = crate::math::wide_flat_len(moved);
-        // Where it woke is where it is put; it walked from nowhere.
-        let woke = self.age <= 1;
-        let steps = if woke {
-            1
-        } else {
-            (far.div(thin).to_int() + 1).clamp(1, 8)
-        };
+        let steps = (far.div(thin).to_int() + 1).clamp(1, 8);
         let most = tuning::bred_shove();
-        let slack = fx(1, 50);
-        let start = if woke {
-            root
+        let step = moved.scale(fx(1, steps));
+        let stride = step.len();
+        let ahead = if stride > Fx::ZERO {
+            step.scale(Fx::ONE.div(stride))
         } else {
-            V3::new(from.x, root.y, from.z)
-        };
-        let step = if woke {
             V3::ZERO
-        } else {
-            moved.scale(fx(1, steps))
         };
-        let mut at = start;
+        let mut at = V3::new(from.x, root.y, from.z);
         let mut touched = false;
+        // Put down where it wakes, it is out of all of it before it takes a
+        // step, or its first steps go on getting out.
+        if self.age <= 1 {
+            let put = girth.put_down(at, yaw, place);
+            touched = put != at;
+            at = put;
+        }
         // A slide along a face is about as long as the step that met it.
         let slide = far.mul(fx(2, steps)).add(fx(1, 10));
         for _ in 0..steps {
             let to = at.add(step);
-            let (discs, n) = girth.stood(to, yaw, share);
+            let (discs, n) = girth.stepped(self.level(place, to), root.y, yaw, share);
             let out = place.out_of(&discs[..n]);
             if out == Out::CLEAR {
                 at = to;
                 continue;
             }
             touched = true;
-            if woke || (out.left <= slack && out.push.len() <= slide) {
-                at = to.add(out.push);
-                continue;
-            }
-            // No room for it there: it goes no further, if there is where it is.
-            let (discs, n) = girth.stood(at, yaw, share);
-            let here = place.out_of(&discs[..n]);
-            if here == Out::CLEAR {
-                // A walk goes along it instead, and past it when it can.
-                if let Act::Go { turn, .. } = self.act {
-                    let side = if turn < Fx::ZERO { -1 } else { 1 };
-                    for eighths in [side, -side, 2 * side, -2 * side] {
-                        let by = spin(step, fx(eighths, 8));
-                        let (discs, n) = girth.stood(at.add(by), yaw, share);
-                        let out = place.out_of(&discs[..n]);
-                        if out.left <= slack && out.push.len() <= slide {
-                            at = at.add(by).add(out.push);
-                            break;
-                        }
+            let turn_told = matches!(self.act, Act::Go { turn, .. } if turn != Fx::ZERO);
+            let ok = |out: &Out| out.left <= SLACK && out.push.len() <= slide;
+            let mut by = ok(&out).then(|| step.add(out.push));
+            let walks = matches!(self.act, Act::Go { .. });
+            // A walk that would be turned back or stopped by it goes along it
+            // instead, whichever way takes it furthest on: the way that did a
+            // frame ago still does, so it goes round a corner without a wobble.
+            let gain = |by: V3| by.x.mul(ahead.x).add(by.z.mul(ahead.z));
+            if walks && by.is_none_or(|by| gain(by) < stride.mul(fx(1, 2))) {
+                // The side it is turning to, or the one the face leans to.
+                let lean = ahead.x.mul(out.push.z).sub(ahead.z.mul(out.push.x));
+                let side = match self.act {
+                    Act::Go { turn, .. } if turn != Fx::ZERO => turn,
+                    _ => lean,
+                };
+                let side = if side < Fx::ZERO { -1 } else { 1 };
+                let along = |eighths: i32| {
+                    let along = spin(step, fx(eighths, 8));
+                    let to = self.level(place, at.add(along));
+                    let (discs, n) = girth.stepped(to, root.y, yaw, share);
+                    let out = place.out_of(&discs[..n]);
+                    ok(&out).then(|| along.add(out.push))
+                };
+                let least = stride.mul(fx(1, 8));
+                for way in [side, -side].into_iter().filter_map(along) {
+                    if by.is_none_or(|by| gain(way) > gain(by).add(least)) {
+                        by = Some(way);
                     }
                 }
-                break;
+                // Straight into a corner nothing takes it on: along the face
+                // to one side, if that is not back.
+                if turn_told && by.is_none_or(|by| gain(by) < least) {
+                    by = [2 * side, -2 * side]
+                        .into_iter()
+                        .filter_map(along)
+                        .find(|way| gain(*way) >= Fx::ZERO)
+                        .or(by);
+                }
+            }
+            // No room for it there: it goes no further, if there is where it is.
+            let (discs, n) = girth.stepped(self.level(place, at), root.y, yaw, share);
+            let here = place.out_of(&discs[..n]);
+            let worth = if turn_told {
+                Fx::ZERO
+            } else {
+                stride.mul(fx(1, 4))
+            };
+            let free = here.left <= SLACK && here.push.len() <= fx(1, 256);
+            match by {
+                // Never a step back out of nothing, nor, told straight on, one
+                // that is all to the side.
+                Some(by) if !walks || gain(by) >= worth || (turn_told && !free) => {
+                    at = at.add(by);
+                    continue;
+                }
+                _ if free => break,
+                _ => {}
             }
             // It is the turn that has no room: a walk steps back to make it, or
             // does not make it.
             if matches!(self.act, Act::Go { .. }) && yaw != was {
-                let (discs, n) = girth.stood(at, was, share);
+                let (discs, n) = girth.stepped(self.level(place, at), root.y, was, share);
                 if place.out_of(&discs[..n]) == Out::CLEAR {
                     let pace = far.max(fx(1, 50));
                     let back = |yaw| spin(V3::new(pace.neg(), Fx::ZERO, Fx::ZERO), yaw);
@@ -345,9 +473,10 @@ impl Actor {
                     self.facing = was;
                     let on = V3::ZERO.sub(back(was));
                     for (by, yaw) in [(back(yaw), yaw), (aside, was), (back(was), was), (on, was)] {
-                        let (discs, n) = girth.stood(at.add(by), yaw, share);
+                        let (discs, n) =
+                            girth.stepped(self.level(place, at.add(by)), root.y, yaw, share);
                         let out = place.out_of(&discs[..n]);
-                        if out.left <= slack && out.push.len() <= slide {
+                        if out.left <= SLACK && out.push.len() <= slide {
                             at = at.add(by).add(out.push);
                             self.facing = yaw;
                             break;
@@ -356,8 +485,22 @@ impl Actor {
                     break;
                 }
             }
-            // It is in it already: out by the shorter way, and never held.
+            // It is in it already: it walks on out of it if that is no deeper in,
+            // or it is put out by the shorter way, and never held.
             let worse = |a: &Out, b: &Out| (a.left, a.push.len()) > (b.left, b.push.len());
+            if walks && !worse(&out, &here) {
+                at = to;
+                continue;
+            }
+            // Told straight on, deeper in, it goes up a bank and stops at a
+            // rock: what steers it will turn it.
+            if walks && !turn_told {
+                if self.gets_over(place, to, root.y, &girth, yaw) {
+                    at = to;
+                    continue;
+                }
+                break;
+            }
             at = if worse(&out, &here) {
                 at.add(held(here.push, most))
             } else {
@@ -388,9 +531,127 @@ impl Actor {
         self.facing = crate::math::atan2_turns(normal.z.neg(), normal.x.neg());
     }
 
-    /// Is the way `reach` metres past its nose along `heading` wide enough?
-    fn way_open(&self, place: &dyn Place, heading: Fx, reach: Fx, share: Fx) -> bool {
+    /// **Where it lies at a home**: the point, out of whatever is solid there
+    /// for its whole length turned to `heading` -- where it was put down when it
+    /// woke, and so where going home is going to.
+    pub(super) fn lies_at(&self, place: &dyn Place, home: V3, heading: Fx) -> V3 {
+        self.girth.put_down(home, heading, place)
+    }
+
+    /// **The height it would stand at there**, for a walk: a step down onto a
+    /// lower bed beside a stone it was over is a step into the stone, and is
+    /// asked as one, not found out of and pushed back from a frame later; and
+    /// one up a bank carries its tail up with it.
+    fn level(&self, place: &dyn Place, p: V3) -> V3 {
+        if !matches!(self.act, Act::Go { .. }) || self.caps.swims {
+            return p;
+        }
+        let floor = place.floor(p.x, p.z);
+        if floor >= p.y {
+            return V3::new(p.x, floor, p.z);
+        }
+        let bed = place.water_column(p.x, p.z).map_or(floor, |(_, b)| b);
+        V3::new(p.x, p.y.min(bed.max(floor)), p.z)
+    }
+
+    /// Would it stand in nothing at `at` but a bank, or a stone it is all but
+    /// over (a second kerb's height)? For one already in it with no other
+    /// way: land is climbed, and a low stone is stepped off.
+    fn gets_over(&self, place: &dyn Place, at: V3, rear: Fx, girth: &Girth, yaw: Fx) -> bool {
+        let at = self.level(place, at);
+        let (mut discs, n) = girth.stepped(at, rear, yaw, tuning::bred_girth());
+        for d in &mut discs[..n] {
+            d.bank = Fx::MAX.mul(fx(1, 2));
+            d.at.y = d.at.y.add(tuning::bred_kerb());
+            d.top = d.top.max(d.at.y.add(fx(1, 10)));
+        }
+        place.out_of(&discs[..n]) == Out::CLEAR
+    }
+
+    /// **Between a rock and water it does not go into**: its step off the one
+    /// was into the other, so it is taken again from where it was (`before`,
+    /// faced `was`): turning where it stands, or a little to one side, or
+    /// back the way it came: the first that is clear, or no deeper in than it
+    /// is already. With none of them open it stays as it was.
+    pub(super) fn between(&mut self, place: &dyn Place, before: V3, was: Fx) {
+        let share = tuning::bred_girth();
+        let yaw = self.facing;
+        let pace = match self.act {
+            Act::Go { gait, .. } => gait.speed.div(Fx::from_int(super::locomotion::FPS)),
+            _ => Fx::ZERO,
+        };
+        let step = |eighths: i32| {
+            let way = V3::new(pace, Fx::ZERO, Fx::ZERO);
+            spin(way, yaw.add(fx(eighths, 8)))
+        };
+        let here = V3::new(before.x, self.at.y, before.z);
+        self.velocity = V3::ZERO;
+        self.at = here;
+        self.facing = was;
+        let out = |at: V3, yaw: Fx| {
+            let (discs, n) = self
+                .girth
+                .stepped(self.level(place, at), here.y, yaw, share);
+            place.out_of(&discs[..n])
+        };
+        let deep = |o: Out| o.left.max(o.push.len());
+        let most = deep(out(here, was));
+        let ways = [
+            (V3::ZERO, yaw),
+            (step(1), yaw),
+            (step(-1), yaw),
+            (step(2), yaw),
+            (step(-2), yaw),
+            (step(4), yaw),
+            (step(4), was),
+        ];
+        // Told straight on it only slides: a step back is to make a turn.
+        let ways = if yaw == was { &ways[1..3] } else { &ways[..] };
+        let mut best: Option<(Fx, V3, Fx)> = None;
+        for (by, yaw) in ways {
+            let to = here.add(*by);
+            let d = deep(out(to, *yaw));
+            if d <= most && !self.out_of_its_water(place, to, here) {
+                best = Some((d, *by, *yaw));
+                break;
+            }
+        }
+        // Between a bank and the water it goes up the bank, or along it, if no
+        // stone is on it: land is climbed.
+        if best.is_none() {
+            best = [0, 1, -1]
+                .into_iter()
+                .map(step)
+                .find(|by| {
+                    let to = here.add(*by);
+                    self.gets_over(place, to, here.y, &self.girth, yaw)
+                        && !self.out_of_its_water(place, to, here)
+                })
+                .map(|by| (Fx::ZERO, by, yaw));
+        }
+        // Well in the rock, with its way straight out in the water: whichever step
+        // takes it further out of the rock.
+        if best.is_none() && most > WELL_IN {
+            for eighths in 0..8 {
+                let by = step(eighths);
+                let to = here.add(by);
+                let d = deep(out(to, was));
+                if d < best.map_or(most, |b| b.0) && !self.out_of_its_water(place, to, here) {
+                    best = Some((d, by, was));
+                }
+            }
+        }
+        if let Some((_, by, yaw)) = best {
+            self.at = here.add(by);
+            self.facing = yaw;
+            self.velocity = by;
+        }
+    }
+
+    /// What is on the way `reach` metres past its nose along `heading`.
+    fn way(&self, place: &dyn Place, heading: Fx, reach: Fx, water: &Option<(Fx, Fx)>) -> Way {
         const LOOKS: usize = 4;
+        let share = tuning::bred_girth();
         let (nose, wide) = self.girth.ahead();
         let r = wide.mul(share);
         let kerb = tuning::bred_kerb();
@@ -414,61 +675,140 @@ impl Actor {
                     .add(x.mul(fx(1, 2))),
             };
         }
-        place.out_of(&discs) == Out::CLEAR
+        if place.out_of(&discs) != Out::CLEAR {
+            return Way::Rock;
+        }
+        // Water is asked of its middle, as the water itself asks it.
+        if let Some((least, most)) = *water {
+            for k in 0..=WADES {
+                // Its next step or two first: there may be a hole at its feet.
+                let far = reach.mul(fx(k, WADES)).max(fx(1, 10));
+                let p = self.at.add(dir.scale(far));
+                let d = place.water(p.x, p.z).unwrap_or(Fx::ZERO);
+                if d < least || d > most {
+                    return Way::Water;
+                }
+            }
+        }
+        Way::Open
+    }
+
+    /// The least and the most water it can go on in from `from`
+    /// (`Actor::keep_to_water`'s rule); `None` for a body no water stops.
+    fn waters(&self, place: &dyn Place, from: V3) -> Option<(Fx, Fx)> {
+        let here = || place.water(from.x, from.z).unwrap_or(Fx::ZERO);
+        match self.genome.form.medium {
+            super::Medium::Land => Some((Fx::ZERO, self.wade_depth().max(here()))),
+            super::Medium::Water => {
+                Some((crate::water::draught(self.height()).min(here()), Fx::MAX))
+            }
+            _ => None,
+        }
+    }
+
+    /// Is `at` in water it does not go into from `before`?
+    pub(super) fn out_of_its_water(&self, place: &dyn Place, at: V3, before: V3) -> bool {
+        self.waters(place, before).is_some_and(|(least, most)| {
+            let d = place.water(at.x, at.z).unwrap_or(Fx::ZERO);
+            d < least || d > most
+        })
     }
 
     /// **Round what is in the way**: what it was told, turned to a way that is
-    /// wide enough for it. Told to stand, to strike, or with the way ahead
-    /// open and no rock where it would turn, it does as it was told.
-    pub fn way_round(&self, choice: Choice, place: &dyn Place) -> Choice {
+    /// wide enough for it. `goal` is the point it was told to go to, `None`
+    /// for on the way it faces. Told to stand, to strike, or with the way
+    /// open, it does as it was told.
+    ///
+    /// The way it takes is **the first open one off the way it wants, on the
+    /// side it has taken** (`round`): so it follows a face round, out of a corner
+    /// and past the end of it, and not to and fro. Water it will not go
+    /// into closes a way as a rock does; with nothing but water between it and
+    /// `goal` it goes along the edge only while that brings it nearer, and
+    /// stands at the nearest point.
+    pub fn way_round(
+        &self,
+        choice: Choice,
+        goal: Option<V3>,
+        round: &mut Round,
+        place: &dyn Place,
+    ) -> Choice {
         let Choice::Go { share, turn } = choice else {
             return choice;
         };
-        let girth = tuning::bred_girth();
-        if girth <= Fx::ZERO || self.surface != Surface::Floor || self.under() {
+        if tuning::bred_girth() <= Fx::ZERO || self.surface != Surface::Floor || self.under() {
             return choice;
+        }
+        if self.age.rem_euclid(Round::BEAT) == 0 {
+            round.pass();
         }
         let (nose, _) = self.girth.ahead();
         let mut reach = nose.mul(tuning::bred_look_ahead()).max(Fx::ONE);
-        // No further than what it is after: somebody with their back to a rock
-        // is walked up to.
-        if let Some(q) = self.about.quarry {
-            let gap = crate::math::wide_flat_dist(q, self.at).sub(nose);
-            reach = reach.min(gap.max(fx(1, 4)));
-        }
-        let walk = fx(2, 5);
-        if self.way_open(place, self.facing, reach, girth) {
-            if turn == Fx::ZERO {
-                return choice;
+        let mut wish = self.facing;
+        if let Some(p) = goal {
+            // No further than where it is going: somebody with their back to a
+            // rock is walked up to.
+            let gap = crate::math::wide_flat_dist(p, self.at);
+            reach = reach.min(gap.sub(nose).max(fx(1, 4)));
+            if gap > fx(1, 10) {
+                wish = crate::math::atan2_turns(p.z.sub(self.at.z), p.x.sub(self.at.x));
             }
-            // Turning the way it wants to, would it be turning into rock?
-            let side = if turn > Fx::ZERO {
-                fx(1, 16)
+        }
+        let water = self.waters(place, self.at);
+        let off = wrap_half(wish.sub(self.facing));
+        let on = self.way(place, wish, reach, &water);
+        let ahead = if off.abs() < fx(1, 64) {
+            on
+        } else {
+            self.way(place, self.facing, reach, &water)
+        };
+        let (walk, creep) = (fx(2, 5), fx(1, 10));
+        // In the water, what is a way for it is the water's own rule.
+        let swims = self.genome.form.medium == super::Medium::Water;
+        if on == Way::Open || (swims && on == Way::Water && !round.taken()) {
+            // Turning to it past something: slowly, till it has turned.
+            let share = if ahead == Way::Rock {
+                share.min(creep)
             } else {
-                fx(-1, 16)
+                share
             };
-            if self.way_open(place, self.facing.add(side), reach, girth) {
-                return choice;
-            }
-            // Along it, until it can.
-            return Choice::Go {
-                share: share.max(walk),
-                turn: Fx::ZERO,
-            };
+            return Choice::Go { share, turn };
         }
-        // The nearest open way off the one it faces, its own side first.
-        let first = if turn < Fx::ZERO { -1 } else { 1 };
+        let shore = on == Way::Water && !round.taken();
+        let most = if shore { SHORE } else { WAYS - 1 };
+        // The side it has taken, or the one it is turned to already.
+        let turned = if off > Fx::ZERO { -1 } else { 1 };
+        let sides: [i32; 2] = match round.side() {
+            Some(s) => [s, 0],
+            None => [turned, -turned],
+        };
         // In a corner nothing is open that far: then the first few steps are.
         for reach in [reach, reach.mul(fx(1, 4))] {
-            for n in 1..=5 {
-                for side in [first, -first] {
-                    let off = fx(side * n, 12);
-                    if self.way_open(place, wrap_half(self.facing.add(off)), reach, girth) {
-                        return Choice::Go {
-                            share: if n > 2 { fx(1, 10) } else { walk },
-                            turn: Fx::from_int(side),
-                        };
+            for n in 1..=most {
+                for side in sides.into_iter().filter(|s| *s != 0) {
+                    let heading = wrap_half(wish.add(fx(side * n, WAYS)));
+                    if self.way(place, heading, reach, &water) != Way::Open {
+                        continue;
                     }
+                    if !shore {
+                        round.take(side);
+                    }
+                    let off = wrap_half(heading.sub(self.facing));
+                    let share = if off.abs() > fx(1, 6) {
+                        fx(1, 20)
+                    } else if ahead == Way::Open {
+                        share.max(walk)
+                    } else if off.abs() > fx(1, 12) {
+                        creep
+                    } else {
+                        walk
+                    };
+                    // As much of its turn as brings it round, and no more.
+                    return Choice::Go {
+                        share,
+                        turn: off
+                            .div(self.turn_rate().max(fx(1, 1000)))
+                            .clamp(Fx::ONE.neg(), Fx::ONE),
+                    };
                 }
             }
         }

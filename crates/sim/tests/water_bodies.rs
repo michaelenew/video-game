@@ -505,6 +505,10 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
         let mut stopped = 0;
         for &((x, z), heading) in &shores {
             let mut a = placed(&g, &t, x, z, heading);
+            // Some of these points are inside a stone. The world puts a creature
+            // down standing (`world::born`), and so out of it, before its
+            // first step: that is not one of its steps.
+            a.step_in(&t);
             let most = a.wade_depth();
             let (mut last, mut still) = ((Fx::ZERO, Fx::ZERO), 0);
             for n in 0..900 {
@@ -528,9 +532,12 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
                 deepest = deepest.max(d);
                 let moved = (a.at.x.sub(was.x), a.at.z.sub(was.z));
                 // Never a step and back again.
-                let back = moved.0.mul(last.0).add(moved.1.mul(last.1));
+                // Exactly: `Fx::mul` rounds down, so of two steps a millimetre
+                // long on the same way it made a step back.
+                let times = |a: Fx, b: Fx| a.raw() as i64 * b.raw() as i64;
+                let back = times(moved.0, last.0) + times(moved.1, last.1);
                 assert!(
-                    back >= Fx::ZERO,
+                    back >= 0,
                     "kind {kind}: jitters at {:?} in frame {n}: {:?} then {:?}",
                     (f(a.at.x), f(a.at.z)),
                     (f(last.0), f(last.1)),

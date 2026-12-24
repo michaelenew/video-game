@@ -893,12 +893,13 @@ fn seen_from_afar() -> Fx {
 /// going round its home, a function of the frame alone, so it costs the
 /// snapshot nothing. `None` with a fighter near, or if it has no ring.
 fn ambled(
-    brain: &Brain,
+    brain: &mut Brain,
     me: &Actor,
     now: i32,
     kind: usize,
     fighters: &[Subject],
     map_origin: V3,
+    place: &dyn Place,
 ) -> Option<Choice> {
     use crate::shelf::open::fauna;
     let h = fauna::row(kind)?;
@@ -917,7 +918,7 @@ fn ambled(
     Some(if gap(to, me.at) <= Fx::ONE {
         Choice::Stand
     } else {
-        brain.amble(me, to, Fx::ratio(fauna::AMBLE, 100))
+        brain.amble(me, to, Fx::ratio(fauna::AMBLE, 100), place)
     })
 }
 
@@ -1010,6 +1011,9 @@ impl Place for Lid<'_> {
     }
     fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
         self.under.room(from, dir, reach)
+    }
+    fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
+        self.under.out_of(body)
     }
 }
 
@@ -1282,7 +1286,10 @@ impl Pool {
                 } else {
                     let choice = k.brain.think_in(&k.actor, now, &around);
                     homeward[slot]
-                        .and_then(|h| k.brain.lie_down(&k.actor, now, h.at, h.facing, h.left))
+                        .and_then(|h| {
+                            k.brain
+                                .lie_down(&k.actor, now, h.at, h.facing, h.left, place)
+                        })
                         .unwrap_or(choice)
                 };
                 // One of the lid's with nobody about walks its ring.
@@ -1293,13 +1300,23 @@ impl Pool {
                             && k.actor.idle()
                             && homeward[slot].is_none() =>
                     {
-                        ambled(&k.brain, &k.actor, now, kind, fighters, map_origin)
-                            .unwrap_or(choice)
+                        ambled(
+                            &mut k.brain,
+                            &k.actor,
+                            now,
+                            kind,
+                            fighters,
+                            map_origin,
+                            place,
+                        )
+                        .unwrap_or(choice)
                     }
                     _ => choice,
                 };
                 let share = match choice {
-                    Choice::Go { share, .. } => (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16,
+                    Choice::Go { share, .. } | Choice::Settle { share, .. } => {
+                        (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16
+                    }
                     _ => l.share,
                 };
                 Brain::act(choice, &mut k.actor);
