@@ -58,12 +58,12 @@ fn back_at(body: &Body, x: Fx, reach: Fx) -> Option<(Fx, Fx)> {
         if !is_spine(body.parts[i].name) {
             continue;
         }
-        let c = body.centre(i);
-        let off = c.x.sub(root.x).sub(x).abs();
+        let stood = body.placed(i);
+        let off = stood.centre.x.sub(root.x).sub(x).abs();
         if !best.is_none_or(|(o, _, _)| off < o) {
             continue;
         }
-        let corners = body.corners(i);
+        let corners = stood.corners();
         let (mut lo, mut hi) = (Fx::from_int(1000), Fx::from_int(-1000));
         for k in corners {
             lo = lo.min(k.x);

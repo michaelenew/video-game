@@ -97,13 +97,17 @@ fn up_it_goes(w: &mut World, look: u16) -> bool {
 }
 
 fn world() -> World {
-    World::arrive(
+    let mut w = World::arrive(
         [Class::Champion; 2],
         valley::Journey::default(),
         ArenaId::UNDERFALL,
         None,
         1,
-    )
+    );
+    // Nobody else in it: the Brackenmaw on its loop is a third of a frame and
+    // no part of the question.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    w
 }
 
 fn middle(l: &Ledge) -> (i32, i32) {

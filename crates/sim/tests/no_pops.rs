@@ -112,10 +112,13 @@ impl Watch {
             arena: &ground,
         };
         let origin = w.map_origin();
+        let screens: Vec<_> = (looks.iter().enumerate())
+            .map(|(i, look)| aim::on_screen_all(i, *look, &scene))
+            .collect();
         let on = |at: V3| {
-            looks.iter().enumerate().any(|(i, look)| {
+            screens.iter().enumerate().any(|(i, on_screen)| {
                 let away = sim::math::wide_len(at.sub(w.players[i].pos));
-                away < Fx::from_int(599) && aim::on_screen(i, *look, at, SCREEN_HALF_VIEW, &scene)
+                away < Fx::from_int(599) && on_screen(at, SCREEN_HALF_VIEW)
             })
         };
         t.frames += 1;

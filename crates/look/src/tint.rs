@@ -97,13 +97,61 @@ pub struct Lch {
     pub h: f32,
 }
 
+/// Three numbers' answers of three, the last few hundred asked: each keyed on
+/// the bits of what was asked, so what is handed back is what working it out
+/// gives, to the bit.
+struct Kept(std::cell::RefCell<[Place; Kept::PLACES]>);
+
+/// What was asked, by its bits, and its answer.
+type Place = Option<([u32; 3], [f32; 3])>;
+
+impl Kept {
+    const PLACES: usize = 512;
+
+    const fn new() -> Kept {
+        Kept(std::cell::RefCell::new([None; Kept::PLACES]))
+    }
+
+    fn get(&self, asked: [f32; 3], work_out: impl FnOnce() -> [f32; 3]) -> [f32; 3] {
+        let key = asked.map(f32::to_bits);
+        let h = key[0].wrapping_mul(0x9E37_79B1)
+            ^ key[1].wrapping_mul(0x85EB_CA77)
+            ^ key[2].wrapping_mul(0xC2B2_AE35);
+        let place = ((h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> 23) as usize % Kept::PLACES;
+        if let Some((of, answer)) = self.0.borrow()[place]
+            && of == key
+        {
+            return answer;
+        }
+        let answer = work_out();
+        self.0.borrow_mut()[place] = Some((key, answer));
+        answer
+    }
+}
+
 impl Lch {
     pub const fn new(l: f32, c: f32, h: f32) -> Lch {
         Lch { l, c, h }
     }
 
     /// From a colour written the way a person writes one: sRGB, 0 to 1.
+    ///
+    /// **Remembered**, and so is [`Lch::rgb`]: a palette's colours are asked for
+    /// at every point of a ground, and each way is half a dozen powers and a
+    /// turn for the same handful of answers.
     pub fn of(rgb: Rgb) -> Lch {
+        thread_local!(static KEPT: Kept = const { Kept::new() });
+        let [l, c, h] = KEPT.with(|k| {
+            k.get(rgb, || {
+                let Lch { l, c, h } = Lch::worked_out(rgb);
+                [l, c, h]
+            })
+        });
+        Lch { l, c, h }
+    }
+
+    /// [`Lch::of`], worked out.
+    fn worked_out(rgb: Rgb) -> Lch {
         let lab = to_oklab(linear(rgb));
         let c = (lab[1] * lab[1] + lab[2] * lab[2]).sqrt();
         let h = lab[2].atan2(lab[1]) / std::f32::consts::TAU;
@@ -122,6 +170,12 @@ impl Lch {
     /// would shift the hue, which is the one property every rule here is built
     /// on holding, so chroma gives way and hue and lightness survive.
     pub fn rgb(self) -> Rgb {
+        thread_local!(static KEPT: Kept = const { Kept::new() });
+        KEPT.with(|k| k.get([self.l, self.c, self.h], || self.rgb_worked_out()))
+    }
+
+    /// [`Lch::rgb`], worked out.
+    fn rgb_worked_out(self) -> Rgb {
         let lab = |c: f32| {
             let a = self.h * std::f32::consts::TAU;
             from_oklab([self.l, c * a.cos(), c * a.sin()])
@@ -268,4 +322,28 @@ pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
         x.toward_hue(y.h, t).h
     };
     Lch::new(x.l + (y.l - x.l) * t, x.c + (y.c - x.c) * t, hue).rgb()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A colour remembered is the colour worked out, to the bit: asked once,
+    /// asked again, and asked after thousands of others.
+    #[test]
+    fn a_colour_remembered_is_the_colour_worked_out() {
+        let bits = |c: [f32; 3]| c.map(f32::to_bits);
+        let parts = |c: Lch| bits([c.l, c.c, c.h]);
+        for _ in 0..2 {
+            for k in 0..20_000u32 {
+                let part = |by: u32| (k.wrapping_mul(by) >> 12) as f32 / (1 << 20) as f32;
+                let rgb = [part(0x9E37_79B1), part(0x85EB_CA77), part(0xC2B2_AE35)];
+                let lch = Lch::new(rgb[0], rgb[1] * 0.4, rgb[2]);
+                for _ in 0..2 {
+                    assert_eq!(parts(Lch::of(rgb)), parts(Lch::worked_out(rgb)), "{rgb:?}");
+                    assert_eq!(bits(lch.rgb()), bits(lch.rgb_worked_out()), "{lch:?}");
+                }
+            }
+        }
+    }
 }

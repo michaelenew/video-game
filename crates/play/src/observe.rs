@@ -718,8 +718,9 @@ impl Session {
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
+        let seen = aim::in_view_all(0, look, sim::tuning::SCREEN_HALF_VIEW, &scene);
         for x in v.iter_mut() {
-            x.seen = aim::in_view(0, look, x.point, sim::tuning::SCREEN_HALF_VIEW, &scene);
+            x.seen = seen(x.point);
         }
         v
     }
@@ -1073,6 +1074,7 @@ impl Session {
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
+        let on_view = aim::in_view_all(0, look, sim::tuning::SCREEN_HALF_VIEW, &scene);
         let mut seen: Vec<(f32, f32, Landmark)> = Vec::new();
         for lm in &table {
             let foot = V3::new(fx_m(lm.foot[0]), fx_m(lm.foot[1]), fx_m(lm.foot[2])).sub(o);
@@ -1084,10 +1086,9 @@ impl Session {
             let lifts = [1.0, lm.top * 0.5, lm.top];
             let across = [-lm.half, 0.0, lm.half];
             let on = across.iter().any(|&dx| {
-                lifts.iter().any(|&lift| {
-                    let at = foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO));
-                    aim::in_view(0, look, at, sim::tuning::SCREEN_HALF_VIEW, &scene)
-                })
+                lifts
+                    .iter()
+                    .any(|&lift| on_view(foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO))))
             });
             if on {
                 seen.push((gap, self.off_look(foot.sub(me)), lm.clone()));
