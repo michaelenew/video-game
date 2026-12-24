@@ -205,21 +205,6 @@ const SMALL_LIGHT: u8 = 2;
 /// how far to the side of the way, centimetres.
 const EDGE: (i32, i32) = (130, 230);
 
-/// Stand-in until the picture lead's climb lights land; delete this list and
-/// its one chain in [`lights`]. Small, low lights, `(x, z, top)`: one on
-/// the first rest's far rim, across the way on to the slab from the slab's own,
-/// and one on the near side of the next stone at each hard turn.
-const STAND_IN_LIGHTS: [(i32, i32, i32); 8] = [
-    (450, 56060, 545),    // R0
-    (-175, 57412, 4600),  // R1
-    (-1188, 57433, 4690), // B1
-    (-1799, 56678, 4780), // B2
-    (-1559, 55593, 4870), // B3
-    (2552, 56081, 10320), // C1
-    (1935, 57202, 10460), // C2
-    (1145, 57427, 10560), // C3
-];
-
 /// **The seven lights that climb beside the fall**: one cluster standing on
 /// each rest, growing up where its solid crystal is. Lit from the start until
 /// the drawing has a dark one.
@@ -249,10 +234,6 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
             .add(side.scale(cm(EDGE.1)));
         small(at, k as u32)
     });
-    let stand_in = STAND_IN_LIGHTS
-        .iter()
-        .take(if LAID { STAND_IN_LIGHTS.len() } else { 0 })
-        .map(move |&(x, z, top)| small(V3::new(cm(x), cm(top), cm(z)), x as u32));
     (0..n)
         .map(|k| {
             let r = &RESTS[k];
@@ -276,7 +257,6 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
         })
         .chain(first)
         .chain(lifts)
-        .chain(stand_in)
 }
 
 /// **Where one goes on from rest `k`**: the point on its rim, map
