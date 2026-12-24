@@ -120,10 +120,13 @@ fn every_home_is_footing_in_its_own_haunt_and_far_from_the_start() {
             _ => assert!(!wet, "{k}: a land animal's home is under water ({x},{z})"),
         }
         // On the basin's floor, not on a rock or a ledge: within three
-        // metres of the lake's surface.
+        // metres of the lake's surface. The builder's is up on the hill, by
+        // its ring (`tests/builder.rs`).
         let floor = Place::floor(&t, fx, fz);
+        let up =
+            sim::breed::habitat::builds(world::genome_of(k)) && !sim::underfall::layout::CRAG_LAID;
         assert!(
-            floor.abs() < Fx::from_int(3),
+            up || floor.abs() < Fx::from_int(3),
             "{k}: home ({x},{z}) is {} m up",
             floor.raw() as f64 / 65536.0
         );
