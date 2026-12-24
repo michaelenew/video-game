@@ -807,7 +807,8 @@ pub fn draw_solid(
     // to the fighter** (`crate::window`): the window paint, and its ghost
     // over the window.
     let (white, (window, ghost)) = paints;
-    let see = !solid.holds_the_camera();
+    let falls = solid.material == Material::Water;
+    let see = !solid.holds_the_camera() || falls;
     let paint = if see { window } else { white };
     // Made for this box and drawn by nothing else, so held once, on the
     // graphics card.
@@ -837,7 +838,11 @@ pub fn draw_solid(
                 Transform::default(),
                 Visibility::Hidden,
                 bevy::pbr::NotShadowCaster,
-                crate::window::Ghost::over(lo, hi),
+                if falls {
+                    crate::window::Ghost::over_a_fall(lo, hi)
+                } else {
+                    crate::window::Ghost::over(lo, hi)
+                },
                 ChildOf(e),
             ))
             .id();
@@ -890,6 +895,19 @@ pub fn solid_mesh(
     if crate::town::whole(look.id, min, max) {
         return None;
     }
+    // **A slab of the climb is a stone like the others**, its edge the one
+    // `climblight` sets its seam of crystal in.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(k) = crate::climblight::slab_of(solid)
+    {
+        let seed = crate::climblight::slab_seed(k);
+        let mesh = crate::forms::stone::slab(size, seed, palette, true, false);
+        return Some((mesh, None, at));
+    }
+    // A rest's crystal is drawn dark or lit by `climblight`, round its solid.
+    if look.id == ArenaId::UNDERFALL && crate::climblight::is_rest_crystal(solid) {
+        return None;
+    }
     // **The old kill on the Underfall's plain** (`sim::underfall::layout::
     // carcass`): a spine six metres long and six ribs standing off it, all
     // Sand boxes, drawn as bleached bone built inside the boxes.
@@ -907,6 +925,22 @@ pub fn solid_mesh(
             }
             None => {}
         }
+    }
+    // **A wheel fallen off the cart** (`sim::underfall::cart_trail`): a
+    // thin upright box of timber, which as a log is a squashed one.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Wood
+        && matches!(solid.shape, sim::arena::Shape::Box)
+        && size.x.min(size.z) <= 0.25
+        && (1.3..=1.6).contains(&size.x.max(size.z))
+        && (1.3..=1.7).contains(&size.y)
+    {
+        return Some((crate::forms::wheel(size, palette), None, at));
+    }
+    // **The way back up** (`sim::underfall::debris`), square or turned:
+    // fallen blocks of the Lip's own cliff (`forms::rubble::way_back`).
+    if look.id == ArenaId::UNDERFALL && sim::underfall::debris::heap(solid).is_some() {
+        return Some((crate::forms::rubble::way_back(solid, palette), None, at));
     }
     // **A rock of the way down** (`sim::underfall::ledge`): the landing, a
     // pillar, a shelf or an apron is drawn whole from its outline, hung from
@@ -1024,8 +1058,14 @@ pub fn solid_mesh(
                 return Some((mesh, None, at));
             }
             if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock {
+                // **A stem that stands wholly behind the wall that ends the
+                // pit is drawn by nobody**: no sight line reaches it
+                // (docs/world/look19/solid/README.md).
+                if fx(solid.min.z) > sim::underfall::roof::WALL_Z as f32 {
+                    return None;
+                }
                 let seed = crate::forms::seed_of(at, size);
-                let mesh = crate::forms::stem((fx(bottom), fx(top)), size.y, seed, palette);
+                let mesh = crate::forms::stem(solid, seed, palette);
                 return Some((mesh, None, at));
             }
             let mesh = crate::forms::round(

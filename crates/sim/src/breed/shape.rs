@@ -328,7 +328,7 @@ pub struct Silhouette {
 /// looked through along the axis `free` (0, 1 or 2, of the body's frame): the
 /// line of sight through the cell is a line in the body, and it meets a box
 /// where three slabs agree on one interval.
-fn covered(boxes: &[([V3; 3], V3, V3)], free: usize, at: [Fx; 3]) -> bool {
+fn covered(boxes: &[Slab], free: usize, at: [Fx; 3]) -> bool {
     let comp = |v: V3, i: usize| match i {
         0 => v.x,
         1 => v.y,
@@ -365,34 +365,55 @@ fn covered(boxes: &[([V3; 3], V3, V3)], free: usize, at: [Fx; 3]) -> bool {
     false
 }
 
-impl Silhouette {
-    /// The silhouette of the body a genome builds, standing at rest.
-    pub fn of(g: &Genome) -> Silhouette {
-        let body = super::build::body(g);
-        let mut boxes: Vec<([V3; 3], V3, V3)> = Vec::new();
-        let (mut lo, mut hi) = (
-            V3::new(Fx::from_int(1000), Fx::from_int(1000), Fx::from_int(1000)),
-            V3::new(
-                Fx::from_int(-1000),
-                Fx::from_int(-1000),
-                Fx::from_int(-1000),
-            ),
-        );
-        for i in 0..body.part_count {
-            let p = &body.parts[i];
-            // A school's indicator is decoration: the outline the search keeps
-            // bodies apart by is the body's own (`strike::decoration`).
-            if super::strike::decoration(p.name) {
-                continue;
-            }
-            let (v, w) = super::build::frame(body.axes[i]);
-            let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
-            boxes.push(([body.axes[i], v, w], body.centre(i), half));
-            for c in body.corners(i) {
-                lo = V3::new(lo.x.min(c.x), lo.y.min(c.y), lo.z.min(c.z));
-                hi = V3::new(hi.x.max(c.x), hi.y.max(c.y), hi.z.max(c.z));
-            }
+/// A box as [`covered`] asks of it: its axes, its middle, its half-extents.
+type Slab = ([V3; 3], V3, V3);
+
+/// Every box of a body that is the body's own, and the corners of all of them.
+fn boxes_of(body: &super::build::Body) -> (Vec<Slab>, V3, V3) {
+    let mut boxes: Vec<Slab> = Vec::new();
+    let (mut lo, mut hi) = (
+        V3::new(Fx::from_int(1000), Fx::from_int(1000), Fx::from_int(1000)),
+        V3::new(
+            Fx::from_int(-1000),
+            Fx::from_int(-1000),
+            Fx::from_int(-1000),
+        ),
+    );
+    for i in 0..body.part_count {
+        let p = &body.parts[i];
+        // A school's indicator is decoration: the outline the search keeps
+        // bodies apart by is the body's own (`strike::decoration`).
+        if super::strike::decoration(p.name) {
+            continue;
         }
+        let (v, w) = super::build::frame(body.axes[i]);
+        let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
+        boxes.push(([body.axes[i], v, w], body.centre(i), half));
+        for c in body.corners(i) {
+            lo = V3::new(lo.x.min(c.x), lo.y.min(c.y), lo.z.min(c.z));
+            hi = V3::new(hi.x.max(c.x), hi.y.max(c.y), hi.z.max(c.z));
+        }
+    }
+    (boxes, lo, hi)
+}
+
+impl Silhouette {
+    /// The silhouette of the body a genome builds, standing at rest: what a
+    /// player sees.
+    pub fn of(g: &Genome) -> Silhouette {
+        Silhouette::of_body(&super::build::body(g))
+    }
+
+    /// The silhouette of its plan alone ([`super::build::plan_body`]): what
+    /// the search and the ecology keep creatures apart by, so that fleshing
+    /// a baked row never changes which rows are baked.
+    pub fn of_plan(g: &Genome) -> Silhouette {
+        Silhouette::of_body(&super::build::plan_body(g))
+    }
+
+    /// The silhouette of a body already built.
+    pub fn of_body(body: &super::build::Body) -> Silhouette {
+        let (boxes, lo, hi) = boxes_of(body);
         if boxes.is_empty() {
             return Silhouette {
                 side: [0; WORDS],
@@ -519,3 +540,154 @@ pub fn silhouette_distance(a: &Silhouette, b: &Silhouette) -> i32 {
 /// the same animal. See `docs/world/creatures/generator/first-proof.md`,
 /// round 4, for what it was set from.
 pub const MIN_SILHOUETTE: i32 = 150;
+
+// ---------------------------------------------------------------------------
+// Figure: a second measure, on trial (2026-12-24). Nothing asks it yet.
+// ---------------------------------------------------------------------------
+
+/// Squares along a side of the grid a figure's thickness is read off: four to
+/// a [`Silhouette`]'s one.
+const FINE: usize = 4 * GRID;
+
+/// The widths a figure is asked about, in those squares: about half as wide
+/// again each, from a fiftieth of the animal to two thirds of it.
+const WIDTHS: [usize; 11] = [2, 3, 4, 6, 8, 11, 16, 23, 32, 45, 64];
+
+/// What a doubling in size is worth, in the thousandths a silhouette is
+/// measured in, and how many doublings count.
+const DOUBLING: i32 = 50;
+const DOUBLINGS: i32 = 3;
+
+/// **A body's outline, how thick it is, and how big**: what
+/// [`silhouette_distance`] cannot tell. That one fits every body to the same
+/// grid, so size is gone, and forgives a square either way, which is about how
+/// wide a leg is.
+///
+/// On trial beside it (`tests/figures.rs`,
+/// `docs/world/creatures/notes/flesh/numbers.md`): the search and the test that
+/// keeps a place's kinds apart ask the old one. **Offline only.**
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Figure {
+    pub outline: Silhouette,
+    /// For the side view and the front: what share of it, in thousandths, no
+    /// square of each of [`WIDTHS`] fits in.
+    pub thin: [[i32; WIDTHS.len()]; 2],
+    /// Its longest extent, metres.
+    pub long: Fx,
+}
+
+impl Figure {
+    pub fn of_body(body: &super::build::Body) -> Figure {
+        let (boxes, lo, hi) = boxes_of(body);
+        let long =
+            hi.x.sub(lo.x)
+                .max(hi.y.sub(lo.y))
+                .max(hi.z.sub(lo.z))
+                .max(fx(1, 100));
+        let cell = long.div(Fx::from_int(FINE as i32));
+        let at = |k: usize| cell.mul(Fx::from_int(k as i32).add(fx(1, 2)));
+        let middle = lo.z.add(hi.z).mul(fx(1, 2)).sub(long.mul(fx(1, 2)));
+        let mut thin = [[0; WIDTHS.len()]; 2];
+        for (view, out) in thin.iter_mut().enumerate() {
+            let mut filled = vec![false; FINE * FINE];
+            for (i, f) in filled.iter_mut().enumerate() {
+                let (y, off) = (lo.y.add(at(i / FINE)), at(i % FINE));
+                *f = if view == 0 {
+                    covered(&boxes, 2, [lo.x.add(off), y, Fx::ZERO])
+                } else {
+                    covered(&boxes, 0, [Fx::ZERO, y, middle.add(off)])
+                };
+            }
+            *out = thinness(&filled);
+        }
+        Figure {
+            outline: Silhouette::of_body(body),
+            thin,
+            long,
+        }
+    }
+
+    pub fn of(g: &Genome) -> Figure {
+        Figure::of_body(&super::build::body(g))
+    }
+}
+
+/// What share of a view, in thousandths, is in no filled square of each of
+/// [`WIDTHS`].
+fn thinness(filled: &[bool]) -> [i32; WIDTHS.len()] {
+    // How many are filled above and to the left of each corner: whether a
+    // square is full is then four reads.
+    const N: usize = FINE + 1;
+    let sums = |on: &dyn Fn(usize, usize) -> i32| {
+        let mut s = vec![0i32; N * N];
+        for r in 0..FINE {
+            for c in 0..FINE {
+                s[(r + 1) * N + c + 1] =
+                    on(r, c) + s[r * N + c + 1] + s[(r + 1) * N + c] - s[r * N + c];
+            }
+        }
+        s
+    };
+    let inside = |s: &[i32], r0: usize, c0: usize, r1: usize, c1: usize| {
+        s[r1 * N + c1] - s[r0 * N + c1] - s[r1 * N + c0] + s[r0 * N + c0]
+    };
+    let all = sums(&|r, c| filled[r * FINE + c] as i32);
+    let total = all[N * N - 1].max(1);
+    core::array::from_fn(|k| {
+        let w = WIDTHS[k];
+        // Where a full square of this width begins; and a cell is in one if
+        // one begins within a width above and to the left of it.
+        let begins = sums(&|r, c| {
+            (r + w <= FINE && c + w <= FINE && inside(&all, r, c, r + w, c + w) == (w * w) as i32)
+                as i32
+        });
+        let mut held = 0;
+        for r in 0..FINE {
+            for c in 0..FINE {
+                let (r0, c0) = ((r + 1).saturating_sub(w), (c + 1).saturating_sub(w));
+                held += (inside(&begins, r0, c0, r + 1, c + 1) > 0) as i32;
+            }
+        }
+        1000 * (total - held) / total
+    })
+}
+
+/// A doubling, in hundredths: how many times bigger one length is than another.
+fn doublings(a: Fx, b: Fx) -> i32 {
+    let (big, small) = (a.max(b).raw() as i64, a.min(b).raw().max(1) as i64);
+    let mut m = (big << 16) / small;
+    let mut whole = 0;
+    while m >= 2 << 16 {
+        m >>= 1;
+        whole += 1;
+    }
+    // The part of a doubling left, a bit at a time: squared, it doubles.
+    let mut part = 0;
+    for bit in (0..8).rev() {
+        m = (m * m) >> 16;
+        if m >= 2 << 16 {
+            m >>= 1;
+            part |= 1 << bit;
+        }
+    }
+    100 * whole + 100 * part / 256
+}
+
+/// The three parts of [`figure_distance`]: outline, thickness, size.
+pub fn figure_parts(a: &Figure, b: &Figure) -> [i32; 3] {
+    let apart: i32 = (0..2)
+        .flat_map(|v| (0..WIDTHS.len()).map(move |k| (v, k)))
+        .map(|(v, k)| (a.thin[v][k] - b.thin[v][k]).abs())
+        .sum();
+    [
+        silhouette_distance(&a.outline, &b.outline),
+        apart / (2 * WIDTHS.len() as i32),
+        DOUBLING * doublings(a.long, b.long).min(100 * DOUBLINGS) / 100,
+    ]
+}
+
+/// **How far apart two figures are**: their outlines, how thick they are, and
+/// how much bigger one is.
+pub fn figure_distance(a: &Figure, b: &Figure) -> i32 {
+    figure_parts(a, b).iter().sum()
+}

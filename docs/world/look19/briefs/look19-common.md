@@ -1,0 +1,9 @@
+Read /home/user/video-game/target/look15-brief.md first: it binds you, but pictures now go in docs/world/look19/<job>/ and at most TWO workers share the build queue. Then CLAUDE.md where it bears on you. In force besides:
+- No new uniform buffer on `Paint` or `still::Shaded` (the browser allows about a dozen a shader stage).
+- A new flag, `SHOT_` or other environment variable, script or binary must be described in crates/manual/src/lib.rs, or the gate fails: `./scripts/test-all.py -p manual` takes seconds.
+- Never raise a limit in a test to make it pass. Mend the thing, or report it.
+- After a merge, look for conflict marks before you commit.
+- Disk is tight (about 9 GB): keep at most two copies of the game in your worktree's target, and delete only files you made in this job.
+- Builds through /home/user/video-game/target/look-queue.sh. At most two games running at once. Xvfb on your own display.
+- Pictures judged at the fighter's own camera first. Look at every picture yourself with Read.
+- Commit in small steps. Do not push, open a PR, or run gate.sh.

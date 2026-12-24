@@ -1,0 +1,80 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf" as a Shadow Reaver on a flat high place facing west. I saw a pillar, rock masses, a zigzag mountain and a many-legged crawler 51 m off.
+   frame 22: Turned all the way round. A see-through grey figure was standing near me (my shadow). The text said there was a roof 40 m overhead, and I saw only sky when I looked up (frame 52).
+   frame 92: Looked behind me into a huge dark chasm with water far down.
+   frame 196: Right button sent the shadow 18 m out.
+   frame 304: Pressed q. A ring of pale blades appeared round the shadow.
+   frame 513: Walked west. Saw two big red creatures, one two-legged and 6 m tall.
+   frame 1662: Hit the two-legger with a shuriken (1115 to 1085). At 1782 it sent a line churning along the floor, which missed.
+   frame 1851: First melee hit on it, 70 damage.
+   frame 2751: The scripted "auto" plan ended with me about 110 m from where it started, and the two-legger out of sight.
+   frame 5143: A smaller two-legger's line attack hit me (-49).
+   frame 5684: Killed it after several reaves.
+   frame 7109: Found that the "swarm" was a flock of small orange and red blocks. Guillotine did 20 to it (frame 7173).
+   frame 8165: Stood on the lip of the "lid hole" and looked down at green floor and rock far below.
+   frame 9129: A small four-legged creature near some bushes and pale pegs rushed me (-66).
+   frame 10349: Killed it (two more hits taken, at 9433 and 9535).
+   frame 10422: A big six-legged creature wound up a spit at me. I left (frame 10920).
+   frame 11951: A huge red shape filled the screen right in front of me. It was not in the list of creatures, and I never found out what it was.
+   frame 16029: Walked toward "course" (spikes and tower) and ended up back near my start, told the landmark was 193 m below its foot.
+   frame 17465: Climbed two steps at the foot of the stone tower (6 m up). Could not get higher, and fell back at 18293.
+   frame 21942: Went to the zigzag mountain and climbed 11 steps (23.5 m). The view from there was very good.
+   frame 22550: A held jump with a dodge in the middle took me from y213 to y223.
+   frame 22832: Climbed on to y234 among floating slabs.
+   frame 23052: Tried the same jump again and went off into the air.
+   frame 23142: "fell -- you wake at -21,24, whole": full health, underground, with a roof overhead.
+   frame 23266: Looked out over a whole cave world: lake, forests, a waterfall from a hole in the roof, a spiral-stepped crag, huge trees.
+   frame 24833: Walked into a herd of tall lakestilts and they bolted. The list showed something called the brackenmaw.
+   frame 25442: The brackenmaw wound up a pounce with an amber circle under me. I dodged it (frame 25478).
+   frame 25493: Hit it for 252 of 7000.
+   frame 25561 to 27607: Fought it, hit it for 252 to 336 a time down to 5484, and was hit repeatedly until I was at 299.
+   frame 28610: Ran. It was still 6 m behind me at 28634, and it pounced me again at 29076 (239 hp).
+   frame 34203: Swam to the waterfall and saw stepping stones spiralling up it.
+   frame 39022: The climb command took 57 steps, 198 m, and put me back on the roof near where I started.
+   frame 39092: Crouched (I saw no difference), then looked over the hole and saw a curved run of stone slabs.
+   frame 39471: Jumped into the hole on purpose and landed on a stone 8 m down.
+   frame 39631: Saw little stones with small white spikes on them hanging below.
+   frame 40732: Tried to reach one, went through deep water, and ended at y137 on another stone, short of it. I stopped there.
+
+2. The moments (for each: what I expected, what happened, the frame)
+   Arrival: I expected a small arena. I got an open plateau with big rocks, a crawler far off, and a drop behind me (frames 0 to 92).
+   First sight: I expected the crawler to come at me. It just walked (frames 0 to 22). The bigger surprise was the chasm when I turned round (frame 92).
+   First fight: I expected the 6 m two-legger to be deadly. It stood still until I threw a shuriken, then sent one line attack that missed, and I got one 70 hit in (frames 1662 to 1851). My first real exchange, with the small two-legger, cost me 49 and ended with a kill (frames 5143 to 5684).
+   First death: did not die. The nearest thing was the fall at frame 23052. I expected to die or be set back on the ledge, and I woke underground with full health (frame 23142). That turned out to be the best thing that happened.
+
+3. Where I was lost, bored or stuck (frame, and what I tried)
+   frames 196 to 390: I did not understand the shadow. I pressed right button again, q and, later, r, f, e, side1, side2, jump+rmb and crouch+rmb (frames 8229 to 8361 and 22210 to 22390). It said "still out" or "coming back". I never found how to go to it, if that is possible.
+   frames 2751 to 3782: After "auto" moved me I had lost the fight and crossed a flat green plain with little on it.
+   frames 7221 and 8095: "lid hole is up in the roof, about 55 m below your feet" confused me until I stood at the edge.
+   frames 11951 to 12051: The huge red shape was on screen but not in the list. I backed off and looked at it from two angles.
+   frames 13606 to 16029: A long walk over flat ground. This was the dullest stretch.
+   frames 17009 to 18293: Stuck at the tower. The climb command said I was "on top" at 0 m up, or stopped at two steps. I tried jumping by hand and fell.
+   frames 20396 and 21942: The climb stopped for lack of a step within reach. Jump plus dodge solved it at 22550.
+   frames 1598 to 1782 and often later: When the shadow or my own body was between the camera and the thing, I could not see the creature well.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 40732: standing on a stone inside the hole at y137, after failing to reach the stone with the white spikes. Something else: I decided to stop, having passed 10 minutes of game time.
+   What I still wanted to do next, and what stopped me from doing it: reach the white spikes (I was 10 m off, and the higher stones were out of jump reach from where I stood), climb the spiral crag, and find out how the shadow is meant to be used. Only my decision to stop.
+
+4. I wish I could ...
+   - ... go to my shadow, or swap places with it (trying to reach the higher ledge on the mountain, frame 22210).
+   - ... be told what a button just did (pressing q, e and r with the shadow out, frames 8229 to 8361).
+   - ... see the creature when my shadow is in front of the camera (approaching the two-legger, frame 1598).
+   - ... tell what the white spikes and pale pegs are (frames 9433 and 39631).
+   - ... shake off the brackenmaw by some means other than distance (running through the forest, frames 27304 to 29076).
+   - ... see a place on a map, to know "course" was far below me before I walked there (frame 16029).
+
+5. It would be cool if ...
+   - the herd or other creatures could be drawn into the brackenmaw so I could slip away.
+   - a fall from the roof showed you dropping into the cave, because the first view down there is so good.
+   - the floating slabs on the mountain led to something at the top.
+   - the shadow could stand on a high ledge and pull me up.
+
+6. Would I go on? Why, or why not?
+   Yes. The moment at frame 23266, finding that the plain I had walked on was the roof of a whole world, made me want to see all of it. The spiral crag, the brackenmaw (5484 hp left) and the shadow are all unfinished. What would put me off is the long flat crossings on top, like frames 13606 to 16029.
+
+7. Answers at pauses
+   The game did not ask a question at any pause.
+

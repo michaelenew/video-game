@@ -1028,6 +1028,10 @@ pub const SECTIONS: &[Section] = &[
                 "Draw the generator's contact sheets (docs/world/creatures/generator/sheets/) from `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: one cell per baked creature with its grid cell, score and description, isometric box bodies at rest. Needs Pillow.",
             ),
             e(
+                "python3 scripts/bred-before-after.py . <before> <after> <rows> <out.png> [flat|at|at-flat|area]",
+                "Draw kinds of the baked table before and after a change to the builder, from two `breedcheck bred all` dumps: the side and the two three-quarter views of the boxes a blow is tested against. `flat` draws them black, `at` at the size they have on a screen at 15 m, `area` prints the area there is to hit. Needs Pillow and numpy.",
+            ),
+            e(
                 "python3 scripts/bred-silhouettes.py <dumps> <outdir> [prefix]",
                 "Draw one sheet a place of every baked creature's side silhouette, small, in a grid (docs/world/creatures/generator/sheets/silhouettes_underfall.png and silhouettes_wood.png; the optional prefix, `before_`, names the sheet of an earlier table): flat ink so only the outline reads, the plates a vocabulary round added (a sail, a frill) in teal, a letter under each for the new genes it carries (N long neck, L lean, S sail, F frill). Reads the same `breedcheck bred` dumps as bred-sheet.py. Needs Pillow.",
             ),
@@ -1109,6 +1113,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/warm.sh",
                 "Compile, once and in the background, every outside library a gate, a picture or the play tool needs: what a new container does first. --state says how far it is; --wait waits for one already running.",
+            ),
+            e(
+                "./scripts/one-build.sh",
+                "Check that the tests ask for the same outside libraries as the game does, so none is compiled twice. The gate runs it.",
             ),
             e(
                 "./scripts/clean-targets.sh",

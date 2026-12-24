@@ -71,15 +71,18 @@ js-sys = "0.3"
 # The build script bakes the brush strokes (`look::strokes`) into a PNG the
 # game compiles in: the one place a dependency on an image encoder is paid.
 [build-dependencies]
-look = { path = "../look" }
+strokes = { path = "../strokes" }
 png = "0.18"
 
 # The shader checks (`still.rs`): naga is what wgpu compiles WGSL with, at
 # the version wgpu already pulls in, so a module that imports nothing can be
 # validated in a test instead of vanishing silently from the picture.
 [dev-dependencies]
-# Asks the two fonts which characters they have (`typeface.rs`).
-ttf-parser = "0.21"
+# Asks the two fonts which characters they have (`typeface.rs`). **Without its
+# default features**: what a library is built with is part of which library it
+# is, so a word more here than the game asks for compiles the text half of the
+# engine a second time for the tests (scripts/one-build.sh).
+ttf-parser = { version = "0.21", default-features = false, features = ["std"] }
 # The mixer's own panning, asked which side a source on the left comes out of.
 rodio = { version = "0.20", default-features = false }
 naga = { version = "24", features = ["wgsl-in"] }

@@ -150,22 +150,24 @@ impl Fx {
 
 /// The square root of `n`, rounded down: Newton's steps from just above the
 /// root, until they stop falling. The start is read off [`ROOTS`] by the
-/// number's top eight bits, within a part in a hundred of the root, so it
-/// takes two or three divisions where a start at a power of two took six.
+/// number's top eight bits, within a part in a hundred of the root, so two
+/// steps land on the root or one above it for anything under 2^52 (a distance
+/// of a kilometre, squared) and a product says which; past that the steps go
+/// on until they stop. Under 64 it is read off a table.
 pub const fn floor_sqrt(n: u64) -> u64 {
-    if n < 2 {
-        return n;
+    if n < 64 {
+        return SMALL_ROOTS[n as usize] as u64;
     }
-    let bits = 64 - n.leading_zeros();
-    let mut x = if bits < 7 {
-        1u64 << bits.div_ceil(2)
-    } else {
-        // `n >> 2 * half` is in 64..256, and the root of one more than it,
-        // shifted back up, is above the root of `n`.
-        let half = (bits - 7) / 2;
-        let top = (n >> (2 * half)) as usize;
-        (((ROOTS[top - 64] as u64) << half) + 15) >> 4
-    };
+    // `n >> 2 * half` is in 64..256, and the root of one more than it,
+    // shifted back up, is above the root of `n`.
+    let half = (57 - n.leading_zeros()) / 2;
+    let top = (n >> (2 * half)) as usize;
+    let mut x = (((ROOTS[top - 64] as u64) << half) + 15) >> 4;
+    x = (x + n / x) >> 1;
+    x = (x + n / x) >> 1;
+    if n < 1 << 52 {
+        return x - (x * x > n) as u64;
+    }
     loop {
         let y = (x + n / x) >> 1;
         if y >= x {
@@ -174,6 +176,21 @@ pub const fn floor_sqrt(n: u64) -> u64 {
         x = y;
     }
 }
+
+/// The square roots of 0, 1 ... 63, rounded down.
+static SMALL_ROOTS: [u8; 64] = {
+    let mut table = [0u8; 64];
+    let mut k = 0;
+    while k < 64 {
+        let mut root = 0;
+        while (root + 1) * (root + 1) <= k {
+            root += 1;
+        }
+        table[k] = root as u8;
+        k += 1;
+    }
+    table
+};
 
 /// Sixteen times the square root of 65, 66 ... 256, rounded up.
 static ROOTS: [u16; 192] = {

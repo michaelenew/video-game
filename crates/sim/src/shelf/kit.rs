@@ -176,6 +176,8 @@ pub fn drift(
     phase: u16,
 ) -> Drift {
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid,
         travel: V3::new(cm(travel.0), cm(travel.1), cm(travel.2)),
         wait,

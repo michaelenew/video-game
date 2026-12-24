@@ -183,6 +183,8 @@ const DELTA_DRIFTS: [Drift; 4] = [
     // down -- the east's half a cycle behind the west's, so one breach is
     // open while the other is shut.
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: GATE,
         travel: V3::new(cm(0), cm(650), cm(0)),
         wait: 360,
@@ -192,6 +194,8 @@ const DELTA_DRIFTS: [Drift; 4] = [
         phase: 0,
     },
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: turned(GATE),
         travel: V3::new(cm(0), cm(650), cm(0)),
         wait: 360,
@@ -202,6 +206,8 @@ const DELTA_DRIFTS: [Drift; 4] = [
     },
     // The floats: three seconds down, four up, two at the top, three down.
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: FLOAT,
         travel: V3::new(cm(0), cm(1450), cm(0)),
         wait: 180,
@@ -211,6 +217,8 @@ const DELTA_DRIFTS: [Drift; 4] = [
         phase: 0,
     },
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: turned(FLOAT),
         travel: V3::new(cm(0), cm(1450), cm(0)),
         wait: 180,

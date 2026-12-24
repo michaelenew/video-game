@@ -184,6 +184,8 @@ const QUARRY_SOLIDS: [Solid; 49] = whole(
 /// on one clock, so neither side's is ever the one waiting.
 const fn hoist(solid: Solid) -> Drift {
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid,
         travel: V3::new(Fx::ZERO, cm(800), Fx::ZERO),
         wait: 150,

@@ -935,7 +935,7 @@ impl Breeding<'_> {
             {
                 continue;
             }
-            let (sh, sil) = (Shape::of(&g), Silhouette::of(&g));
+            let (sh, sil) = (Shape::of(&g), Silhouette::of_plan(&g));
             if kept.iter().any(|(k, ks)| {
                 shape::distance(&sh, k) < MIN_APART
                     || shape::silhouette_distance(&sil, ks) < MIN_SILHOUETTE
@@ -1004,12 +1004,12 @@ fn replacement(
     let cells_used: Vec<Cell> = held.iter().map(|h| h.cell).collect();
     let kept: Vec<(Shape, Silhouette)> = held
         .iter()
-        .map(|h| (Shape::of(&h.genome), Silhouette::of(&h.genome)))
+        .map(|h| (Shape::of(&h.genome), Silhouette::of_plan(&h.genome)))
         .collect();
     let sils = |slots: &[Option<Held>]| -> Vec<Option<Silhouette>> {
         slots
             .iter()
-            .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
+            .map(|h| h.as_ref().map(|h| Silhouette::of_plan(&h.genome)))
             .collect()
     };
     let st = Picks {
@@ -1248,7 +1248,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
     // What each candidate looks like, built once: a body each.
     let silhouettes = |held: &[Option<Held>]| -> Vec<Option<Silhouette>> {
         held.iter()
-            .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
+            .map(|h| h.as_ref().map(|h| Silhouette::of_plan(&h.genome)))
             .collect()
     };
     let want_sil = silhouettes(&a.wants);
@@ -1295,7 +1295,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
         }
         let Some((i, _, _, h)) = pick else { break };
         chosen[i] = Some(h);
-        kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
+        kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
         held.push(h);
     }
     let mut out: Vec<Entry> = Vec::new();
@@ -1319,7 +1319,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
         };
         out.push(entry(place, h, ""));
         cells_used.push(h.cell);
-        kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
+        kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
         held.push(h);
     }
     out.into_iter().zip(held).collect()
@@ -1378,14 +1378,14 @@ fn with_magic<'a>(
         if !gone.contains(&i) {
             out.push(e.clone());
             cells_used.push(h.cell);
-            kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
+            kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
             held.push(h);
         }
     }
     let magic_sil: Vec<Option<Silhouette>> = a
         .magic
         .iter()
-        .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
+        .map(|h| h.as_ref().map(|h| Silhouette::of_plan(&h.genome)))
         .collect();
     let each = |n: usize, set: super::habitat::SchoolSet| n.div_ceil(set.schools().count().max(1));
     let mut chosen_magic = Magical {
@@ -1502,7 +1502,7 @@ impl<'a> Magical<'a> {
             };
             out.push(entry(self.place, h, ""));
             cells_used.push(h.cell);
-            kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
+            kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
             held.push(h);
             taken += 1;
         }

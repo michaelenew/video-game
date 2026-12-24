@@ -5,6 +5,10 @@
 //!     cargo run --release -p hunt --bin bredfight          (the three: 3, 4, 20)
 //!     cargo run --release -p hunt --bin bredfight -- --kind 0,1,2,...,28   (every kind: `fights.md`, round three)
 //!
+//! `--from 18,24,30` starts the fighter that many metres off, a fight each;
+//! `--flesh off` fights the plan's tubes (`sim::breed::build::flesh`);
+//! `--reach` prints what a level swing and a level shot meet of each, no fight.
+//!
 //! `--kind` is a row of `sim::breed::bred::TABLE` (0 to `world::KINDS - 1`, 28
 //! as of round four, are the Underfall's). Prints, per fight, how it ended, how long it took, the damage each
 //! way and what became of every move the creature began (`hunt::bred`).
@@ -50,6 +54,14 @@ fn show(f: &Fight) {
         f.swings, f.hits_dealt, f.dodges
     );
     let (moves, n) = sim::breed::world::moves_of(f.kind);
+    for (k, hurt, part, off, doing) in &f.blows {
+        println!(
+            "  struck by {:?} for {hurt}: {}, {:.2} m off, {doing}",
+            moves[*k].map_or(sim::breed::build::MoveKind::Bite, |m| m.kind),
+            part.replace(' ', "_"),
+            off.raw() as f32 / 65536.0
+        );
+    }
     match f.first.and_then(|k| moves[k]) {
         Some(m) => println!("  opened with: {:?}", m.kind),
         None => println!("  opened with: nothing"),
@@ -117,6 +129,99 @@ fn m5(kinds: &[usize]) {
     }
 }
 
+/// What is there to hit at a fighter's own chest height (half its own, for
+/// one shorter than that), all round it: how far
+/// out from its middle a level line meets it, from each side, and how
+/// broad it is to a level shot from each. Asked of the game's own
+/// `aim::first_along`, of the creature awake and standing.
+fn reach(kinds: &[usize]) {
+    use sim::aim::{self, Path, Targets};
+    use sim::{Fx, Input, V3};
+    const BEARINGS: i32 = 16;
+    const STEP: i32 = 20;
+    for &kind in kinds {
+        let mut w = sim::World::bred_hunt([sim::Class::Champion; 2], kind, 24);
+        let slot = (0..240).find_map(|_| {
+            w.advance([Input::default(); 2]);
+            w.bred.slot_of(kind)
+        });
+        let Some(slot) = slot else {
+            println!("kind {kind}: did not wake");
+            continue;
+        };
+        let live = w.bred.live[slot];
+        let at = live.pos();
+        let ground = w.terrain();
+        let stones = sim::stones::gather(&w.players);
+        let scene = aim::Scene {
+            stones: &stones,
+            players: &w.players,
+            effects: &w.effects,
+            quarry: &w.monsters,
+            critters: &w.critters,
+            bred: w.bred_view(),
+            arena: &ground,
+        };
+        // A swing dips to meet what is shorter than a fighter: its middle.
+        let height =
+            sim::tuning::cast_height().min(sim::breed::world::size_of(kind).1.mul(Fx::ratio(1, 2)));
+        let far = Fx::from_int(15);
+        // Straight at it from `far` off, `aside` metres to one side.
+        let meets = |bearing: i32, aside: Fx, girth: Fx| -> Option<Fx> {
+            let turn = Fx::ratio(bearing, BEARINGS).add(live.facing());
+            let (c, s) = (sim::fixed::cos_turns(turn), sim::fixed::sin_turns(turn));
+            let mid = V3::new(
+                at.x.sub(s.mul(aside)),
+                at.y.add(height),
+                at.z.add(c.mul(aside)),
+            );
+            let from = V3::new(mid.x.add(c.mul(far)), mid.y, mid.z.add(s.mul(far)));
+            let to = V3::new(mid.x.sub(c.mul(far)), mid.y, mid.z.sub(s.mul(far)));
+            let met = aim::first_along(
+                Path { from, to },
+                girth,
+                0,
+                &scene,
+                Targets::none().quarry(true),
+            );
+            match met {
+                Some(aim::Contact::Bred { .. }) => met.map(|m| far.sub(m.dist())),
+                _ => None,
+            }
+        };
+        let f = |x: Fx| x.raw() as f32 / 65536.0;
+        println!("kind {kind}:");
+        for (side, first) in [
+            ("ahead", 0),
+            ("its right", 4),
+            ("behind", 8),
+            ("its left", 12),
+        ] {
+            // That bearing and one either side of it.
+            let near = [first - 1, first, first + 1];
+            let out: Vec<f32> = near
+                .iter()
+                .filter_map(|&b| meets(b, Fx::ZERO, Fx::ZERO).map(f))
+                .collect();
+            let broad = near
+                .iter()
+                .map(|&b| {
+                    (-6 * STEP..=6 * STEP)
+                        .filter(|&k| meets(b, Fx::ratio(k, STEP), Fx::ZERO).is_some())
+                        .count() as f32
+                        / STEP as f32
+                })
+                .sum::<f32>()
+                / near.len() as f32;
+            println!(
+                "  from {side:9}: a level line at its middle meets it {:.2} m out ({} of 3 lines); a level shot has {broad:.2} m of it to hit",
+                out.iter().sum::<f32>() / out.len().max(1) as f32,
+                out.len()
+            );
+        }
+    }
+}
+
 fn main() {
     let class = arg("--class")
         .and_then(|n| {
@@ -130,6 +235,13 @@ fn main() {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
         None => vec![3, 4, 20],
     };
+    if arg("--flesh").as_deref() == Some("off") {
+        sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
+    }
+    if std::env::args().any(|a| a == "--reach") {
+        reach(&kinds);
+        return;
+    }
     if std::env::args().any(|a| a == "--m5") {
         m5(&kinds);
         return;
@@ -139,13 +251,18 @@ fn main() {
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
         .unwrap_or(60 * 120);
+    let standoffs: Vec<i32> = arg("--from")
+        .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect())
+        .unwrap_or(vec![24]);
     for kind in kinds {
         let row = &sim::breed::bred::TABLE[kind];
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
-            let f = bred::play_as(kind, class, novice, seed, limit);
-            println!(" {} seed {seed}:", f.class);
-            show(&f);
+            for &standoff in &standoffs {
+                let f = bred::play_from(kind, class, novice, seed, limit, standoff);
+                println!(" {} seed {seed} from {standoff} m:", f.class);
+                show(&f);
+            }
         }
     }
 }

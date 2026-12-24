@@ -137,6 +137,62 @@ pub fn rock(tone: f32, stain: f32, damp: f32) -> [f32; 3] {
     c.map(|v| v.clamp(0.0, 1.0))
 }
 
+/// **A bed that has slipped and hangs from the roof** (`sim::underfall::
+/// geology`'s folds), seen from 200 m: what its two sides are told apart by.
+/// The steep face is broken rock in its own shadow; the long side lies open
+/// to the crystals and is paler. Strata run along both, strongest on the
+/// face; the lowest edge is a pale lip. The colour is a multiple of the
+/// rock's, the gain one on the ambient term (the light it catches).
+pub const FOLD_SHADOW: [f32; 3] = [0.86, 0.82, 0.86];
+pub const FOLD_LIT: [f32; 3] = [1.14, 1.20, 1.22];
+pub const FOLD_LIP: [f32; 3] = [1.36, 1.38, 1.30];
+pub const FOLD_BEDS: [f32; 5] = [1.45, 0.74, 1.14, 0.70, 1.28];
+/// How much more of the ambient the long side and the lip take.
+pub const FOLD_CATCH: f32 = 1.3;
+
+/// The rock of a fold: `rock` as it would be flat, `fold` how far into one
+/// it is (0..1), `steep` 0 (the long side) to 1 (the face), `bed` which
+/// stratum, `lip` 0..1 by the lowest edge. The colour and the gain.
+pub fn fold(rock: [f32; 3], fold: f32, steep: f32, bed: i32, lip: f32) -> ([f32; 3], f32) {
+    let side = crate::tint::mix(FOLD_LIT, FOLD_SHADOW, steep);
+    let side = crate::tint::mix(side, FOLD_LIP, lip);
+    let strata = FOLD_BEDS[bed.rem_euclid(FOLD_BEDS.len() as i32) as usize];
+    let strata = 1.0 + (strata - 1.0) * (0.25 + 0.75 * steep);
+    let out = [0, 1, 2].map(|k| {
+        let v = rock[k] * side[k] * strata;
+        (rock[k] + (v - rock[k]) * fold).clamp(0.0, 1.0)
+    });
+    let catch = ((1.0 - steep).max(lip)) * fold;
+    (out, 1.0 + (FOLD_CATCH - 1.0) * catch)
+}
+
+/// **The cracks of the roof** (`sim::underfall::geology`), judged from
+/// below in the cave's light: black inside, a sharp pale lip and a stain of
+/// mineral and damp beside a seam that water came down, dark earth beside one
+/// a root has got into.
+pub const CRACK_DEEP: [f32; 3] = [0.015, 0.02, 0.035];
+pub const CRACK_WALL: [f32; 3] = [0.07, 0.09, 0.13];
+pub const SEAM_LIP: [f32; 3] = [0.80, 0.86, 0.84];
+pub const SEAM_MINERAL: [f32; 3] = [0.62, 0.70, 0.68];
+pub const SEAM_DAMP: [f32; 3] = [0.10, 0.21, 0.24];
+pub const ROOT_LIP: [f32; 3] = [0.40, 0.29, 0.20];
+pub const ROOT_EARTH: [f32; 3] = [0.15, 0.095, 0.07];
+/// The gain on the ambient term of a seam's pale rock: it catches what
+/// light there is.
+pub const SEAM_CATCH: f32 = 1.5;
+
+/// **The broken lip of a fold**, an overhang: its wall in shadow with the
+/// beds showing in it, and the underside behind it lit from below, bedded
+/// too. Multiplied by nothing: judged in the cave's light.
+pub const LIP_WALL: [[f32; 3]; 3] = [[0.17, 0.20, 0.28], [0.34, 0.38, 0.48], [0.12, 0.14, 0.21]];
+pub const LIP_UNDER: [[f32; 3]; 4] = [
+    [0.90, 0.95, 0.98],
+    [0.50, 0.56, 0.68],
+    [0.76, 0.81, 0.88],
+    [0.40, 0.45, 0.57],
+];
+pub const LIP_CATCH: f32 = 1.9;
+
 /// **The wall of the pit at height `y`** (metres over the lake): beds of hard
 /// and soft stone, a few metres to a few tens thick, so a face of it reads as
 /// layered rock and says how tall it is. `broad` and `fine` are 0..1 noise at

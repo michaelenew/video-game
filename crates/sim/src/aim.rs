@@ -261,6 +261,19 @@ pub struct Scene<'a> {
     pub arena: &'a Terrain,
 }
 
+impl Scene<'_> {
+    /// Is there anything in this fight that may be shorter than a fighter: a
+    /// pack's small body, or one of the Underfall's? What a standing swing
+    /// asks before it looks for one to stoop to ([`swing_stands`]).
+    pub fn has_small_bodies(&self) -> bool {
+        self.critters.any()
+            || self
+                .bred
+                .pool
+                .is_some_and(|p| p.live.iter().any(|l| l.alive()))
+    }
+}
+
 /// Where a fighter standing at `pos` casts from: the height abilities leave at.
 pub fn origin(pos: V3) -> V3 {
     V3::new(pos.x, pos.y.add(t::cast_height()), pos.z)
@@ -514,7 +527,7 @@ pub fn swing_stands(
         let (_, h) = crate::breed::world::size_of(l.kind as usize);
         let at = crate::breed::world::stands(l);
         keep(
-            ahead(at, crate::breed::world::bound_of(l.kind as usize), true),
+            ahead(at, crate::breed::world::bound_at(l), true),
             Stand {
                 height: h,
                 at: Some(at),
@@ -1289,7 +1302,7 @@ pub fn chain_next(
             // The coarse sphere first: no ball is nearer the line than the
             // sphere that holds them all, so a body beyond `reach` of it
             // by that sphere is never posed.
-            let bound = crate::breed::world::bound_of(l.kind as usize);
+            let bound = crate::breed::world::bound_at(l);
             let at = crate::breed::world::stands(l);
             if crate::math::segment_gap(from, near, at, at)
                 .raw()
@@ -2019,16 +2032,25 @@ pub fn sight_clear(a: V3, b: V3, scene: &Scene) -> bool {
 /// the character's own. Found by the Gnawers' report, whose every bite on a
 /// hunter backed against a wall counted as begun off screen.
 pub fn in_view(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -> bool {
-    if !on_screen(who, look, at, half_angle, scene) {
-        return false;
-    }
-    let p = &scene.players[who];
+    in_view_all(who, look, half_angle, scene)(at)
+}
+
+/// [`in_view`], to be asked of every point of one look: the eye, which is most
+/// of what asking costs, is found once.
+pub fn in_view_all<'a>(
+    who: usize,
+    look: Input,
+    half_angle: Fx,
+    scene: &'a Scene,
+) -> impl Fn(V3) -> bool + 'a {
+    let on_screen = on_screen_all(who, look, scene);
     // And nothing hides it **from the character's own chest**: the camera
     // the renderer draws is pulled in off any wall behind the fighter, so
     // what stands between the character and the point is what can hide it.
     // From the eye this function places, a fighter with their back to a
     // wall had the wall between the camera and everything in front of them.
-    sight_clear(origin(p.pos), at, scene)
+    let chest = origin(scene.players[who].pos);
+    move |at| on_screen(at, half_angle) && sight_clear(chest, at, scene)
 }
 
 /// **Is that point inside this fighter's screen at all**: [`in_view`]'s
@@ -2037,14 +2059,23 @@ pub fn in_view(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -
 /// lane on the plateau is on the screen of a fighter on a ledge above it,
 /// with the ledge between them.
 pub fn on_screen(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -> bool {
+    on_screen_all(who, look, scene)(at, half_angle)
+}
+
+/// [`on_screen`], to be asked of every point of one look, each with its own
+/// half angle: the eye is found once.
+pub fn on_screen_all(who: usize, look: Input, scene: &Scene) -> impl Fn(V3, Fx) -> bool + use<> {
     let p = &scene.players[who];
     let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
-    let to = at.sub(eye);
-    if crate::math::wide_len(to).raw() <= 0 {
-        return true;
+    let along = look.look_dir();
+    move |at, half_angle| {
+        let to = at.sub(eye);
+        if crate::math::wide_len(to).raw() <= 0 {
+            return true;
+        }
+        let dir = crate::math::wide_normalized(to);
+        dir.dot(along).raw() >= cos_turns(half_angle).raw()
     }
-    let dir = crate::math::wide_normalized(to);
-    dir.dot(look.look_dir()).raw() >= cos_turns(half_angle).raw()
 }
 
 /// **[`in_view`] as a creature remembers it**: a fighter who stood at `pos`
@@ -3007,7 +3038,7 @@ fn bred_along(scene: &Scene, slot: usize, from: V3, dir: V3, limit: Fx, girth: F
     if !l.alive() {
         return None;
     }
-    let bound = crate::breed::world::bound_of(l.kind as usize).add(girth);
+    let bound = crate::breed::world::bound_at(l).add(girth);
     let at = crate::breed::world::stands(l);
     crate::math::ray_hits_capsule(from, dir, limit, at, at, bound)?;
     let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];

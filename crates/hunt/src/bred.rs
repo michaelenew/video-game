@@ -319,6 +319,11 @@ pub struct Fight {
     pub swings: u32,
     /// Blows of the fighter's that landed on the creature.
     pub hits_dealt: u32,
+    /// Every blow of its that landed: the kit index, the damage, the part
+    /// whose box touched the fighter (the one deepest in), and how far off
+    /// the creature's middle the fighter stood, metres, and what they were
+    /// doing.
+    pub blows: Vec<(usize, i32, &'static str, Fx, &'static str)>,
 }
 
 impl Fight {
@@ -337,7 +342,19 @@ pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
 /// bare hands, one slow swing, no armour -- so the report says how a creature
 /// treats somebody who barely fights.
 pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -> Fight {
-    let mut w = World::bred_hunt([class; 2], kind, 24);
+    play_from(kind, class, novice, seed, limit, 24)
+}
+
+/// [`play_as`], the fighter starting `standoff` metres from its home.
+pub fn play_from(
+    kind: usize,
+    class: Class,
+    novice: bool,
+    seed: u32,
+    limit: u32,
+    standoff: i32,
+) -> Fight {
+    let mut w = World::bred_hunt([class; 2], kind, standoff);
     if novice {
         w.players[0].kit = sim::salvage::Carry::novice();
     }
@@ -397,6 +414,16 @@ pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -
         if a.health < b.health && open.is_some() {
             if let Some(o) = open.as_mut() {
                 o.3 = true;
+                if let Some(s) = w.bred.slot_of(kind) {
+                    let l = w.bred.live[s];
+                    fight.blows.push((
+                        l.index as usize,
+                        b.health - a.health,
+                        struck_with(&w, &l, &b),
+                        l.pos().sub(b.pos).flat_len(),
+                        doing(&b.action),
+                    ));
+                }
             }
         }
         // The creature.
@@ -460,6 +487,41 @@ pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -
     fight.dodges = plan.dodges;
     fight.swings = plan.swings;
     fight
+}
+
+/// The part whose blow reached the fighter: the box the deepest of the
+/// spheres that reach them was strung down.
+fn struck_with(w: &World, l: &Live, me: &sim::state::Player) -> &'static str {
+    let (now, map) = (w.frame as i32, w.map_origin());
+    let hit = {
+        let t = w.terrain();
+        world::blow_out(l, now, map, &t)
+    };
+    let mut boxes = [world::PartBox {
+        centre: V3::ZERO,
+        axes: [V3::ZERO; 3],
+        half: V3::ZERO,
+        name: "",
+    }; sim::beast::MAX_PARTS];
+    let n = world::boxes(l, now, map, &mut boxes);
+    let wide = sim::tuning::body_radius();
+    let Some(s) = hit
+        .iter()
+        .filter(|s| world::reaches(s, me.pos, me.hurt_height(), wide))
+        .min_by_key(|s| s.at.sub(me.pos).flat_len().sub(s.radius).raw())
+    else {
+        return "(not its body)";
+    };
+    boxes[..n]
+        .iter()
+        .filter(|b| (b.half.y.max(b.half.z).sub(s.radius)).abs() < Fx::ratio(1, 50))
+        .min_by_key(|b| {
+            // How far the sphere's middle is off the box's own axis.
+            let d = s.at.sub(b.centre);
+            let along = d.dot(b.axes[0]).clamp(b.half.x.neg(), b.half.x);
+            d.sub(b.axes[0].scale(along)).len().raw()
+        })
+        .map_or("(an area)", |b| b.name)
 }
 
 fn close(

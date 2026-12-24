@@ -1,0 +1,66 @@
+diff --git a/crates/view/tests/carried_eye.rs bcrates/view/tests/carried_eye.rs
+index 6340fb6c..1039968d 100644
+--- a/crates/view/tests/carried_eye.rs
++++ bcrates/view/tests/carried_eye.rs
+@@ -1,11 +1,11 @@
+ //! **Nobody who is carried looks out of the inside of a rock** (2026-12-24,
+ //! from the climb's reel: "the light draws her straight to the rest's middle
+ //! through the stone and the eye is inside rock for a few frames"). A body the
+-//! player is not steering -- ridden up on a slab, under a pod (drawn back as light
+-//! comes in with the mended path: `docs/world/engine-wip/drawn_eye.patch.txt`) -- with the drawn camera on it, looking every way: the eye is in no
++//! player is not steering -- drawn back as light, ridden up on a slab, under a
++//! pod -- with the drawn camera on it, looking every way: the eye is in no
+ //! solid that holds the camera off, on any frame.
+ 
+-use sim::underfall::seam::SLABS;
++use sim::underfall::seam::{RESTS, SLABS};
+ use sim::{Class, Fx, Input, V3, World};
+ 
+ fn fx(v: f32) -> Fx {
+@@ -108,6 +108,46 @@ fn watch(name: &str, w: &World, found: &mut Found, carried: impl Fn(&World) -> b
+     }
+ }
+ 
++#[test]
++fn drawn_back_as_light_the_eye_is_in_no_rock() {
++    let mut found = Found::default();
++    let mut falls = 0;
++    for (k, rest) in RESTS.iter().enumerate() {
++        for turn in 0..8 {
++            let mut w = world();
++            let o = w.map_origin();
++            let at = rest.middle().sub(o);
++            stand(&mut w, at);
++            for _ in 0..5 {
++                w.advance([Input::default(); 2]);
++            }
++            assert_eq!(w.players[0].lit as usize, k + 1);
++            // Off its edge, that way.
++            let way = V3::from_turns(Fx::ratio(turn, 8));
++            let out = Fx::from_int(rest.reach).div(Fx::from_int(100)).add(Fx::ONE);
++            let p = &mut w.players[0];
++            p.pos = at.add(way.scale(out));
++            p.vel = way.scale(Fx::from_int(4));
++            p.grounded = false;
++            // Some ways it lands on something first.
++            let mut trial = w.clone();
++            let caught = (0..900).any(|_| {
++                trial.advance([Input::default(); 2]);
++                trial.players[0].drawn > 0
++            });
++            if caught {
++                falls += 1;
++                watch(&format!("rest {k} way {turn}"), &w, &mut found, |w| {
++                    w.players[0].drawn > 0
++                });
++            }
++        }
++    }
++    println!("{falls} falls: {found:?}");
++    assert!(falls > 20, "{falls}");
++    assert_eq!(found.eye, 0, "{found:?}");
++}
++
+ #[test]
+ fn riding_a_slab_the_eye_is_in_no_rock() {
+     let mut found = Found::default();

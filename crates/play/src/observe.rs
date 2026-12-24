@@ -79,7 +79,7 @@ pub struct View {
 /// A bred creature as a first-time player names it, from its body alone: how
 /// long it is and how many legs it has. Never its row, its genes or what
 /// kind of animal the generator made of it.
-fn bred_name(kind: usize) -> String {
+fn bred_name(kind: usize, herd: bool) -> String {
     use sim::breed::{shape::Shape, world};
     let sh = Shape::of(world::genome_of(kind));
     let (len, _) = world::size_of(kind);
@@ -102,6 +102,10 @@ fn bred_name(kind: usize) -> String {
     // Seen as many: the picture draws every member, and one name for the lot
     // ("a legless crawler") sent testers looking for a body among the dots.
     let count = world::genome_of(kind).mind.swarm.count;
+    if herd {
+        let long = m(sim::tuning::herd_long_each());
+        return format!("a herd, two dozen {body}s, each about {long:.1} m");
+    }
     if count > 0 {
         let size = m(world::member_half(kind).x) * 2.0;
         return format!("a swarm, dozens moving as one, each about {size:.1} m");
@@ -628,8 +632,18 @@ impl Session {
                     continue;
                 }
                 let point = at.add(V3::new(Fx::ZERO, Fx::from_raw(top.raw() / 2), Fx::ZERO));
+                let note = sim::breed::world::is_herd(&l)
+                    .then(|| sim::breed::herd::Note::of(l.dist))
+                    .filter(|n| n.him.is_some());
                 let (doing, windup) = if l.act == 3 {
                     self.bred_move(kind, &l)
+                } else if note.is_some_and(|n| n.clock > 0) {
+                    ("scattering".to_string(), None)
+                } else if note
+                    .and_then(|n| n.him)
+                    .is_some_and(|h| m(h.flat_len()) < 14.0)
+                {
+                    ("parting round you".to_string(), None)
                 } else {
                     let words = match l.act {
                         // `share` is half the raw bits of its share of its top
@@ -643,7 +657,7 @@ impl Session {
                 };
                 push(
                     Ent::Bred(kind),
-                    bred_name(kind),
+                    bred_name(kind, sim::breed::world::is_herd(&l)),
                     at,
                     point,
                     i32::from(l.health),
@@ -718,8 +732,9 @@ impl Session {
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
+        let seen = aim::in_view_all(0, look, sim::tuning::SCREEN_HALF_VIEW, &scene);
         for x in v.iter_mut() {
-            x.seen = aim::in_view(0, look, x.point, sim::tuning::SCREEN_HALF_VIEW, &scene);
+            x.seen = seen(x.point);
         }
         v
     }
@@ -1073,6 +1088,7 @@ impl Session {
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
+        let on_view = aim::in_view_all(0, look, sim::tuning::SCREEN_HALF_VIEW, &scene);
         let mut seen: Vec<(f32, f32, Landmark)> = Vec::new();
         for lm in &table {
             let foot = V3::new(fx_m(lm.foot[0]), fx_m(lm.foot[1]), fx_m(lm.foot[2])).sub(o);
@@ -1084,10 +1100,9 @@ impl Session {
             let lifts = [1.0, lm.top * 0.5, lm.top];
             let across = [-lm.half, 0.0, lm.half];
             let on = across.iter().any(|&dx| {
-                lifts.iter().any(|&lift| {
-                    let at = foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO));
-                    aim::in_view(0, look, at, sim::tuning::SCREEN_HALF_VIEW, &scene)
-                })
+                lifts
+                    .iter()
+                    .any(|&lift| on_view(foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO))))
             });
             if on {
                 seen.push((gap, self.off_look(foot.sub(me)), lm.clone()));
@@ -1410,7 +1425,7 @@ impl Session {
         // **A bred creature's blow**: it makes no sound, so it is named by what
         // it is, as the observation names it, and where it stands.
         if let Some(kind) = bred {
-            let name = bred_name(kind);
+            let name = bred_name(kind, false);
             let to = self
                 .w
                 .bred
@@ -1528,7 +1543,7 @@ impl Session {
 
     /// Keep the kinds whose blow landed on the walker this frame.
     fn note_strikers(&mut self, before: &World, bred: Option<usize>) {
-        let mut names: Vec<String> = bred.map(bred_name).into_iter().collect();
+        let mut names: Vec<String> = bred.map(|k| bred_name(k, false)).into_iter().collect();
         for (b, a) in before.monsters.iter().zip(self.w.monsters.iter()) {
             if let (Some(b), Some(a)) = (b, a)
                 && !b.hit_used
@@ -1721,7 +1736,7 @@ impl Session {
             }
             say(
                 Ent::Bred(kind),
-                bred_name(kind),
+                bred_name(kind, sim::breed::world::is_herd(&lb)),
                 i32::from(lb.health) - left,
                 left.max(0),
                 Some(sim::breed::world::health_of(kind)),
@@ -2088,7 +2103,10 @@ impl Session {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
-                    text: format!("b{kind} {} is dead", bred_name(kind)),
+                    text: format!(
+                        "b{kind} {} is dead",
+                        bred_name(kind, sim::breed::world::is_herd(&lb))
+                    ),
                 });
             }
         }
