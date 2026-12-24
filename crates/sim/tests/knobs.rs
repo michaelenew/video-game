@@ -368,10 +368,6 @@ const EXEMPT: &[(&str, &str)] = &[
         "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found, and what stands higher is kept off as a wall. Not a feel number; how far a swarm spreads is its gene.",
     ),
     (
-        "const AHEAD: i32 = 2",
-        "A search width in `breed::girth`, beside SHORE and WAYS: how many sixteenths of a turn to either side of the way wanted a way wide enough for a body's legs is looked for before its trunk's will do. How much room legs are given is the Oven's `BredLegRoom`.",
-    ),
-    (
         "const HALF: Fx = fx(1, 2)",
         "Half of `breed::swarm`'s own STEP above: the band over which a solid goes from stood on to kept off, so no member jumps as the middle steps up.",
     ),
