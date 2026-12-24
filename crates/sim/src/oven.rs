@@ -32,6 +32,7 @@
 
 use crate::class::{ALL_CLASSES, Class};
 use crate::fixed::Fx;
+use crate::keyed::{self, Key};
 use crate::species::{self, Species, SpeciesId};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
@@ -98,6 +99,8 @@ macro_rules! scalars {
 
         impl Scalar {
             pub const ALL: &'static [Scalar] = &[$(Scalar::$variant,)*];
+            /// Each knob's key in `tuned.rs`, by position.
+            const IDENTS: &'static [&'static str] = &[$(stringify!($variant),)*];
 
             pub const fn family(self) -> &'static str {
                 match self { $(Scalar::$variant => $family,)* }
@@ -121,6 +124,14 @@ macro_rules! scalars {
     };
 }
 
+// **Where a new knob goes, here and in `view_knobs!`: beside its family,
+// anywhere in the list.** `tuned.rs` is read by each knob's name (`keyed`), not
+// by its position, so nothing here has to be appended; the many notes below
+// that say "Appended" are from before that (2026-12-24). The same holds for
+// `MoveField` and `AirField`. Add the knob, add `("Name", raw),` anywhere in
+// its list in `tuned.rs`, and run `bake_tuning`. **A species' lists (`Common`,
+// its own, `MonsterField` and the other rows) are still read by position and
+// are still appended to.**
 scalars! {
     MoveSpeed,        "Movement", "Walk speed",             Fixed,   fx(1,1),   fx(20,1);
     GuardMoveSpeed,   "Movement", "Walk speed, guarding",   Fixed,   0,         fx(10,1);
@@ -1814,6 +1825,7 @@ scalars! {
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
     WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
+    WaterOutJump,     "Water", "Climbing out, a jump leaves it from this far through (%)", Int, 1, 100;
     WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
     // **A pod's glide** (`crate::glide`).
     GlideSpeed,       "Glide", "Holding a pod, forward (m/s)", Fixed, fx(1,1), fx(30,1);
@@ -1865,6 +1877,8 @@ macro_rules! view_knobs {
 
         impl ViewKnob {
             pub const ALL: &'static [ViewKnob] = &[$(ViewKnob::$variant,)*];
+            /// Each knob's key in `tuned.rs`, by position.
+            const IDENTS: &'static [&'static str] = &[$(stringify!($variant),)*];
 
             pub const fn label(self) -> &'static str {
                 match self { $(ViewKnob::$variant => $label,)* }
@@ -2001,10 +2015,7 @@ view_knobs! {
 }
 
 /// Counted from the table rather than written down, the same way
-/// [`SCALAR_COUNT`] is. A literal here is a second statement of how many camera
-/// knobs there are, and the two disagree the first time somebody appends one --
-/// which shows up as a type error on the baked array rather than as anything
-/// that names the cause.
+/// [`SCALAR_COUNT`] is.
 pub const VIEW_COUNT: usize = ViewKnob::ALL.len();
 
 // ---------------------------------------------------------------------------
@@ -2558,10 +2569,8 @@ impl Tunable {
 pub const MAX_SPECIES_KNOBS: usize = 640;
 
 pub const CLASSES: usize = 6;
-/// Counted from the table rather than written down. A literal here is a second
-/// statement of how many knobs there are, and the two disagree the first time
-/// somebody appends one -- which shows up as a type error on the baked array
-/// rather than as anything that names the cause.
+/// Counted from the table rather than written down: a literal here would be a
+/// second statement of how many knobs there are.
 pub const SCALAR_COUNT: usize = Scalar::ALL.len();
 pub const AIR_COUNT: usize = CLASSES * 4;
 /// Move storage is packed to each class's own slot count rather than to a
@@ -2570,6 +2579,86 @@ pub const AIR_COUNT: usize = CLASSES * 4;
 /// class in the palette and in the baked file.
 pub const MOVE_COUNT: usize = crate::moves::TOTAL_SLOTS * MOVE_FIELDS;
 pub const MOVE_FIELDS: usize = 30;
+
+// ---------------------------------------------------------------------------
+// The keys `tuned.rs` is read by
+// ---------------------------------------------------------------------------
+
+/// A variant's own identifier, as its key.
+macro_rules! idents {
+    ($($ty:ident: $($variant:ident)*;)*) => {
+        $(pub(super) const fn $ty(v: $ty) -> &'static str {
+            match v { $($ty::$variant => stringify!($variant),)* }
+        })*
+    };
+}
+
+#[allow(non_snake_case)]
+mod ident {
+    use super::{AirField, Class, MoveField};
+    idents! {
+        Class: Bulwark Champion ShadowReaver Elementalist BloodMage DualMage;
+        AirField: Jump Gravity FallCap AirSpeed;
+        MoveField: Startup Active Recovery Damage Reach Radius Hitstun Blockstun
+            Knockback Mobility AirStall Unblockable HitsCrouching NeedsMechanic
+            Launch SelfLift Grabs Effect Cost Leech Aim Arc Rehit Channel
+            ChannelFrom RepeatMul Reactivate Step Drink Hitstop;
+    }
+}
+
+const fn flat_keys<const N: usize>(names: &[&str]) -> [Key; N] {
+    let mut keys = [Key::EMPTY; N];
+    let mut i = 0;
+    while i < N {
+        keys[i] = Key::of(&[names[i]]);
+        i += 1;
+    }
+    keys
+}
+
+static SCALAR_KEYS: [Key; SCALAR_COUNT] = flat_keys(Scalar::IDENTS);
+static VIEW_KEYS: [Key; VIEW_COUNT] = flat_keys(ViewKnob::IDENTS);
+
+static AIR_KEYS: [Key; AIR_COUNT] = {
+    let mut keys = [Key::EMPTY; AIR_COUNT];
+    let mut c = 0;
+    while c < CLASSES {
+        let class = ALL_CLASSES[c];
+        let mut f = 0;
+        while f < AirField::ALL.len() {
+            let field = AirField::ALL[f];
+            keys[air_index(class, field)] = Key::of(&[ident::Class(class), ident::AirField(field)]);
+            f += 1;
+        }
+        c += 1;
+    }
+    keys
+};
+
+/// `Class.move name.Field`: the move by its name, so that a move added or put
+/// in another slot takes no other's numbers.
+static MOVE_KEYS: [Key; MOVE_COUNT] = {
+    assert!(MoveField::ALL.len() == MOVE_FIELDS);
+    let mut keys = [Key::EMPTY; MOVE_COUNT];
+    let mut c = 0;
+    while c < CLASSES {
+        let class = ALL_CLASSES[c];
+        let mut slot = 0;
+        while slot < crate::moves::slots(class) {
+            let name = crate::moves::NAMES[class as usize][slot];
+            let mut f = 0;
+            while f < MOVE_FIELDS {
+                let field = MoveField::ALL[f];
+                keys[move_index(class, slot, field)] =
+                    Key::of(&[ident::Class(class), name, ident::MoveField(field)]);
+                f += 1;
+            }
+            slot += 1;
+        }
+        c += 1;
+    }
+    keys
+};
 
 // ---------------------------------------------------------------------------
 // The live store
@@ -2589,10 +2678,16 @@ pub fn edits() -> u32 {
     EDITS.load(Ordering::Relaxed)
 }
 
-static SCALAR_CELLS: LazyLock<[AtomicI32; SCALAR_COUNT]> = LazyLock::new(|| cells(&tuned::SCALARS));
-static AIR_CELLS: LazyLock<[AtomicI32; AIR_COUNT]> = LazyLock::new(|| cells(&tuned::AIR));
-static MOVE_CELLS: LazyLock<[AtomicI32; MOVE_COUNT]> = LazyLock::new(|| cells(&tuned::MOVES));
-static VIEW_CELLS: LazyLock<[AtomicI32; VIEW_COUNT]> = LazyLock::new(|| cells(&tuned::VIEW));
+/// What `tuned.rs` holds, by position: worked out while the crate compiles.
+static BAKED_SCALARS: [i32; SCALAR_COUNT] = keyed::table("SCALARS", &SCALAR_KEYS, tuned::SCALARS);
+static BAKED_AIR: [i32; AIR_COUNT] = keyed::table("AIR", &AIR_KEYS, tuned::AIR);
+static BAKED_MOVES: [i32; MOVE_COUNT] = keyed::table("MOVES", &MOVE_KEYS, tuned::MOVES);
+static BAKED_VIEW: [i32; VIEW_COUNT] = keyed::table("VIEW", &VIEW_KEYS, tuned::VIEW);
+
+static SCALAR_CELLS: LazyLock<[AtomicI32; SCALAR_COUNT]> = LazyLock::new(|| cells(&BAKED_SCALARS));
+static AIR_CELLS: LazyLock<[AtomicI32; AIR_COUNT]> = LazyLock::new(|| cells(&BAKED_AIR));
+static MOVE_CELLS: LazyLock<[AtomicI32; MOVE_COUNT]> = LazyLock::new(|| cells(&BAKED_MOVES));
+static VIEW_CELLS: LazyLock<[AtomicI32; VIEW_COUNT]> = LazyLock::new(|| cells(&BAKED_VIEW));
 
 pub fn view(k: ViewKnob) -> i32 {
     VIEW_CELLS[k as usize].load(Ordering::Relaxed)
@@ -2701,7 +2796,7 @@ pub fn set_scalar(s: Scalar, raw: i32) {
     EDITS.fetch_add(1, Ordering::Relaxed);
 }
 
-fn air_index(class: Class, field: AirField) -> usize {
+const fn air_index(class: Class, field: AirField) -> usize {
     class as usize * 4 + field as usize
 }
 
@@ -2714,7 +2809,7 @@ pub fn set_air(class: Class, field: AirField, raw: i32) {
     EDITS.fetch_add(1, Ordering::Relaxed);
 }
 
-fn move_index(class: Class, slot: usize, field: MoveField) -> usize {
+const fn move_index(class: Class, slot: usize, field: MoveField) -> usize {
     (crate::moves::base_slot(class) + slot) * MOVE_FIELDS + field as usize
 }
 
@@ -2730,19 +2825,19 @@ pub fn set_move_field(class: Class, slot: usize, field: MoveField, raw: i32) {
 /// Put everything back to what is committed in `tuned.rs`.
 pub fn reset_to_baked() {
     for (i, cell) in SCALAR_CELLS.iter().enumerate() {
-        cell.store(tuned::SCALARS[i], Ordering::Relaxed);
+        cell.store(BAKED_SCALARS[i], Ordering::Relaxed);
         EDITS.fetch_add(1, Ordering::Relaxed);
     }
     for (i, cell) in AIR_CELLS.iter().enumerate() {
-        cell.store(tuned::AIR[i], Ordering::Relaxed);
+        cell.store(BAKED_AIR[i], Ordering::Relaxed);
         EDITS.fetch_add(1, Ordering::Relaxed);
     }
     for (i, cell) in MOVE_CELLS.iter().enumerate() {
-        cell.store(tuned::MOVES[i], Ordering::Relaxed);
+        cell.store(BAKED_MOVES[i], Ordering::Relaxed);
         EDITS.fetch_add(1, Ordering::Relaxed);
     }
     for (i, cell) in VIEW_CELLS.iter().enumerate() {
-        cell.store(tuned::VIEW[i], Ordering::Relaxed);
+        cell.store(BAKED_VIEW[i], Ordering::Relaxed);
         EDITS.fetch_add(1, Ordering::Relaxed);
     }
     for (id, row) in SPECIES_CELLS.iter().enumerate() {
@@ -2759,19 +2854,19 @@ pub fn is_dirty() -> bool {
     SCALAR_CELLS
         .iter()
         .enumerate()
-        .any(|(i, c)| c.load(Ordering::Relaxed) != tuned::SCALARS[i])
+        .any(|(i, c)| c.load(Ordering::Relaxed) != BAKED_SCALARS[i])
         || AIR_CELLS
             .iter()
             .enumerate()
-            .any(|(i, c)| c.load(Ordering::Relaxed) != tuned::AIR[i])
+            .any(|(i, c)| c.load(Ordering::Relaxed) != BAKED_AIR[i])
         || MOVE_CELLS
             .iter()
             .enumerate()
-            .any(|(i, c)| c.load(Ordering::Relaxed) != tuned::MOVES[i])
+            .any(|(i, c)| c.load(Ordering::Relaxed) != BAKED_MOVES[i])
         || VIEW_CELLS
             .iter()
             .enumerate()
-            .any(|(i, c)| c.load(Ordering::Relaxed) != tuned::VIEW[i])
+            .any(|(i, c)| c.load(Ordering::Relaxed) != BAKED_VIEW[i])
         || SPECIES_CELLS.iter().enumerate().any(|(id, row)| {
             row.iter()
                 .enumerate()
@@ -2826,19 +2921,19 @@ const _: () = assert!(CELLS < u16::MAX as usize, "a cell is named in sixteen bit
 fn cell_of(cell: usize) -> (&'static AtomicI32, i32) {
     let mut i = cell;
     if i < SCALAR_COUNT {
-        return (&SCALAR_CELLS[i], tuned::SCALARS[i]);
+        return (&SCALAR_CELLS[i], BAKED_SCALARS[i]);
     }
     i -= SCALAR_COUNT;
     if i < AIR_COUNT {
-        return (&AIR_CELLS[i], tuned::AIR[i]);
+        return (&AIR_CELLS[i], BAKED_AIR[i]);
     }
     i -= AIR_COUNT;
     if i < MOVE_COUNT {
-        return (&MOVE_CELLS[i], tuned::MOVES[i]);
+        return (&MOVE_CELLS[i], BAKED_MOVES[i]);
     }
     i -= MOVE_COUNT;
     if i < VIEW_COUNT {
-        return (&VIEW_CELLS[i], tuned::VIEW[i]);
+        return (&VIEW_CELLS[i], BAKED_VIEW[i]);
     }
     i -= VIEW_COUNT;
     let (id, k) = (i / MAX_SPECIES_KNOBS, i % MAX_SPECIES_KNOBS);
@@ -3226,10 +3321,10 @@ impl Knob {
     /// What is committed in `tuned.rs`, for showing how far a knob has drifted.
     pub fn baked_raw(self) -> i32 {
         match self {
-            Knob::Scalar(s) => tuned::SCALARS[s as usize],
-            Knob::View(k) => tuned::VIEW[k as usize],
-            Knob::Air(c, f) => tuned::AIR[air_index(c, f)],
-            Knob::Move(c, slot, f) => tuned::MOVES[move_index(c, slot, f)],
+            Knob::Scalar(s) => BAKED_SCALARS[s as usize],
+            Knob::View(k) => BAKED_VIEW[k as usize],
+            Knob::Air(c, f) => BAKED_AIR[air_index(c, f)],
+            Knob::Move(c, slot, f) => BAKED_MOVES[move_index(c, slot, f)],
             Knob::Species(id, t) => species_baked(id, t.index(id.get())),
         }
     }
@@ -3243,9 +3338,8 @@ impl Knob {
 /// families are first met.
 ///
 /// Deliberately not "runs of adjacent knobs sharing a family". The registry's
-/// order is a *storage* concern — appending a new knob to the end is what keeps
-/// every existing index in `tuned.rs` valid, so a knob almost always arrives
-/// away from its relatives. The first version of the palette grouped by
+/// order is the order they were declared in, and a knob often arrives away from
+/// its relatives. The first version of the palette grouped by
 /// adjacency and drew a second "Air" header the moment two air scalars were
 /// appended, which egui flagged as a duplicate widget.
 pub fn grouped(knobs: &[Knob]) -> Vec<(String, Vec<Knob>)> {
@@ -3357,22 +3451,33 @@ pub fn emit() -> String {
          //! Written by the Oven's bake button, or by `cargo run -p sim --bin bake_tuning`.\n\
          //! Edit these in the running game (F7) and bake; the palette is the editor.\n\
          //!\n\
-         //! Each entry is an integer: fixed-point values are raw 16.16 bits,\n\
-         //! frame counts are frames. See `oven::Unit`.\n\n",
+         //! A line a knob, `(key, value)`: fixed-point values are raw 16.16 bits,\n\
+         //! frame counts are frames. See `oven::Unit`. A line is found by its key\n\
+         //! (`keyed`), so **its place means nothing**: to add a knob, add its line\n\
+         //! anywhere in its list and bake. After a merge conflict here, keep both\n\
+         //! sides' lines and bake.\n\n",
     );
 
     let knobs = all_knobs();
-    let write_block = |out: &mut String, name: &str, count: usize, from: usize| {
+    // A block's lines in `keyed::order` of their keys, not in the knobs'.
+    let write_block = |out: &mut String, name: &str, keys: &[Key], from: usize| {
+        let mut lines: Vec<(&str, Knob)> = keys
+            .iter()
+            .map(Key::as_str)
+            .zip(knobs.iter().skip(from).copied())
+            .collect();
+        lines.sort_by_key(|(key, _)| keyed::order(key));
         // `rustfmt::skip` so the file stays byte-identical to what `emit`
-        // produces. Without it `cargo fmt` re-columnises the arrays, the
-        // generated file stops matching its generator, and the test that
-        // catches a stale bake has to be weakened to a fuzzy comparison.
+        // produces. Without it `cargo fmt` re-lays the lines, the generated
+        // file stops matching its generator, and the test that catches a
+        // stale bake has to be weakened to a fuzzy comparison.
         out.push_str(&format!(
-            "#[rustfmt::skip]\npub const {name}: [i32; {count}] = [\n"
+            "#[rustfmt::skip]\npub const {name}: &[(&str, i32)] = &[\n"
         ));
-        for k in knobs.iter().skip(from).take(count) {
+        for (key, k) in lines {
             out.push_str(&format!(
-                "    {:>12}, // {} = {}\n",
+                "    ({:?}, {}), // {} = {}\n",
+                key,
                 k.raw(),
                 k.id(),
                 k.unit().show(k.raw())
@@ -3381,13 +3486,13 @@ pub fn emit() -> String {
         out.push_str("];\n\n");
     };
 
-    write_block(&mut out, "SCALARS", SCALAR_COUNT, 0);
-    write_block(&mut out, "AIR", AIR_COUNT, SCALAR_COUNT);
-    write_block(&mut out, "MOVES", MOVE_COUNT, SCALAR_COUNT + AIR_COUNT);
+    write_block(&mut out, "SCALARS", &SCALAR_KEYS, 0);
+    write_block(&mut out, "AIR", &AIR_KEYS, SCALAR_COUNT);
+    write_block(&mut out, "MOVES", &MOVE_KEYS, SCALAR_COUNT + AIR_COUNT);
     write_block(
         &mut out,
         "VIEW",
-        VIEW_COUNT,
+        &VIEW_KEYS,
         SCALAR_COUNT + AIR_COUNT + MOVE_COUNT,
     );
     // Exactly one trailing newline: `cargo fmt` strips a blank line at the end

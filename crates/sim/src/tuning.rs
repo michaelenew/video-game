@@ -6880,6 +6880,11 @@ pub fn water_out_slow() -> u8 {
     oven::scalar(Scalar::WaterOutSlow).clamp(1, 90) as u8
 }
 
+/// Climbing out of the water, the share of it (%) after which a jump leaves it.
+pub fn water_out_jump() -> u8 {
+    oven::scalar(Scalar::WaterOutJump).clamp(1, 100) as u8
+}
+
 /// Swimming, how far one stroke of both arms carries her: the length of a
 /// swimmer's `Player::stride`.
 pub fn water_stroke() -> Fx {

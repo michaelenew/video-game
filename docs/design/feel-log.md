@@ -11595,7 +11595,7 @@ body on the Underfall's rim, 134 and 158 m up, where nobody can be.
 
 Held by `crates/sim/tests/creases.rs`, which fails on the rule before it.
 
-### 2026-12-24 — PROPOSED, not merged: falls into water, and falls in the Underfall
+### 2026-12-24 — falls into water, and falls in the Underfall (merged by the coordinator; the owner may overrule)
 **Changed** Landing in water 0.3 m deep or more leaves a quarter of a fall to pay, and less the deeper,
 down to nothing at 1.6 m, where a body swims and it was free already. Shallower than 0.3 m it comes in evenly
 from dry ground. And no one fall in the Underfall takes more than a third of a whole bar. Knobs: `Fall, into
@@ -11621,3 +11621,26 @@ sinking at the glide's 4 m/s until the ground, the water or falling water, with 
 out, two slopes that lean together (the shaft and its north-west swell) carried a held body up between them and kept it there.
 **Verdict** open; flown by scripted hands only.
 
+## 2026-12-24: the climb out of the water is a haul, and a jump leaves it
+
+**What changed.** 24 frames on to a bank level with the water (was 8), 40 on to
+the highest there is, 0.8 m over it (was 26); less for a stone still under the
+surface (21 at a hand's depth). **A jump leaves it from half-way**
+(`WaterOutJump`, 50 %): space pressed at any frame of the climb is kept, and at
+half-way it is an ordinary jump at a walk the way the stick points. Under a
+rock that leans out over her it waits until she is over the lip. A blow still
+knocks her off. `WaterOutQuick`, `WaterOutSlow`.
+
+**Why.** Eight frames were not read as a haul (the look lead asked for 30 and 50 to
+60); the owner wants nothing slow and nothing that holds a body, so shorter
+than asked and with a way out of it.
+
+**What it does to a fight at the edge.** The scripted hunter's shore hunts are the
+same to the health point (34, 30, 30, 38, 28 of 40): it never swims. So it was
+read apart (`crates/hunt/tests/out_of_the_water.rs`): treading water by a boulder
+with the Brackenmaw 5 or 9 m behind and attacking, then out at any moment of
+it. Struck off the climb, of 40, a Champion: 2 and 11 before, 5 and 17 now, 4 and
+11 jumping. Health lost in the second and a half from the start: 22, then 27 or
+28. Every class is within a few of that.
+
+**Verdict** open; not played by a hand.
