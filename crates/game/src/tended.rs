@@ -167,6 +167,7 @@ pub fn setup(
             ..default()
         },
         LineText,
+        crate::voice::Hushed,
     ));
 }
 

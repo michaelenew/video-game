@@ -1,5 +1,13 @@
 # Third-party notices for `crates/game`
 
+## Alegreya -- the reading face
+
+`assets/fonts/Alegreya-Medium.ttf` and `AlegreyaSC-Medium.ttf` are Alegreya by
+Juan Pablo del Peral, Huerta Tipografica
+(github.com/huertatipografica/Alegreya), Copyright 2011 The Alegreya Project
+Authors, cut to Latin, under the SIL Open Font License 1.1; the licence is
+beside them in `assets/fonts/OFL.txt`. Both are compiled into the game.
+
 Two open-source works are used in the painted treatment (`wash.wgsl`,
 `paper.jpg`; see `docs/design/painting.md`). Both are MIT-licensed; their
 notices follow.
