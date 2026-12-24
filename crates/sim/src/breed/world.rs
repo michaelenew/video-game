@@ -2347,6 +2347,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
         note: if herd { l.dist } else { 0 },
         herd,
+        flies: super::swarm::winged(&TABLE[l.kind as usize].genome),
         his: l.facing(),
     })
 }

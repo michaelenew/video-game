@@ -72,6 +72,14 @@ pub struct SwarmRecord {
     pub herd: bool,
     /// Which way he goes, turns.
     pub his: Fx,
+    /// Its members have wings ([`winged`]): they hover. Without, each stands
+    /// on whatever is under it.
+    pub flies: bool,
+}
+
+/// Has its body a pair of wings?
+pub fn winged(g: &super::Genome) -> bool {
+    g.pairs().any(|(_, p)| p.role == super::Role::Wing)
 }
 
 /// The golden angle, in turns: what spreads a spiral's members so none
@@ -91,6 +99,7 @@ impl SwarmRecord {
             note: 0,
             herd: false,
             his: Fx::ZERO,
+            flies: winged(&a.genome),
         })
     }
 
@@ -142,9 +151,12 @@ impl SwarmRecord {
             local = local.scale(self.spread.div(out));
         }
         let flat = spin(local, self.heading);
-        let hover = self
-            .lift()
-            .mul(Fx::ONE.add(sin_turns(clock.add(Fx::from_raw(phase >> 5)))));
+        let hover = if self.flies {
+            self.lift()
+                .mul(Fx::ONE.add(sin_turns(clock.add(Fx::from_raw(phase >> 5)))))
+        } else {
+            Fx::ZERO
+        };
         V3::new(flat.x, hover, flat.z)
     }
 
