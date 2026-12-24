@@ -29,7 +29,8 @@
 //!    (the mountain, where it comes down), or off the pit.
 //!
 //! **A cluster** ([`Cluster`]): `at` the ceiling (metres, on the roof's
-//! rock as drawn: [`ceiling_cm`] and `geology::lift`), `dir` the way it grows (down, leaned by up to
+//! flat underside, [`ceiling_cm`]: a drawing that draws the folds adds
+//! `geology::lift` there), `dir` the way it grows (down, leaned by up to
 //! [`LEAN`] of a metre of every metre: the roof is not level to it), `size`
 //! 1 to 18 (the crystals in it, and how long: `size` metres to the longest),
 //! `seed` so no two look alike, and `over_water` -- the floor under it is
@@ -262,9 +263,8 @@ fn build() -> Vec<Cluster> {
             // On a whole metre, as every cluster is.
             let (x, z) = (x.div_euclid(100), z.div_euclid(100));
             let (ceiling, over_water) = may_hang(&land, x, z)?;
-            let lift = Fx::ratio(geology::lift(x * 100, z * 100), 100);
             Some(Cluster {
-                at: V3::new(Fx::from_int(x), ceiling.add(lift), Fx::from_int(z)),
+                at: V3::new(Fx::from_int(x), ceiling, Fx::from_int(z)),
                 dir: V3::new(
                     Fx::ratio(lean.0, 100),
                     Fx::ONE.neg(),
