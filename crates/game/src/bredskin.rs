@@ -35,7 +35,7 @@ use crate::wild::Coats;
 /// about 0.7 MB for a browser to fetch. 2, 3, 5, 13, 15, 16, 22 and 25
 /// pass the tests too and look much as their boxes do
 /// (`docs/world/look19/grown/`).
-pub const BAKED: &[usize] = &[3, 4, 7, 17, 24, 25, 29, 31];
+pub const BAKED: &[usize] = &[3, 4, 7, 17, 24, 25, 26, 29, 31];
 
 #[cfg(test)]
 /// The grids a body is grown on, across its longest side.
@@ -793,6 +793,8 @@ pub fn bake(kind: usize) -> Option<BredFile> {
     // The cast's brows and jaws, placed off a head box, stand out of a bred
     // one's.
     anatomy.build.horns = 0.0;
+    // Nor feelers, which stood a metre and more over every box.
+    anatomy.build.antennae = 0.0;
     // The stone is drawn as its boxes, not as flesh.
     for (p, stone) in anatomy.parts.iter_mut().zip(&stone) {
         p.shape.hollow |= stone;
@@ -901,7 +903,9 @@ pub fn bake(kind: usize) -> Option<BredFile> {
                 .legs
                 .retain(|l| chain_of(boxes[own(l.foot)].name) == chain);
             if chain.is_some() {
+                // Nor what a head wears: it was grown again with every leg.
                 apart.build.horns = 0.0;
+                (apart.build.crest, apart.build.beak, apart.build.eyes) = (0.0, 0.0, 0.0);
                 // The masses placed off a leg stand out of its boxes.
                 apart.build.girth = apart.build.girth.min(1.0);
                 apart.look.spikes = None;
