@@ -237,8 +237,7 @@ const fn joint(x: i32, z: i32, top: i32, half: i32) -> Joint {
     Joint { x, z, top, half }
 }
 
-/// A limb of the way, its joints in the order it is run: the low limb and the
-/// crown limb from the bark out, the leaning one from its far end back in.
+/// A limb of the way, its joints from where it grows to its tip.
 #[derive(Clone, Copy, Debug)]
 pub struct Limb {
     pub name: &'static str,
@@ -270,50 +269,53 @@ const fn rest(name: &'static str, at: (i32, i32), top: i32, r: (i32, i32), deep:
     }
 }
 
-/// **The way up's limbs**, in the order they are run: each starts inside the
-/// bark and leaves it once; only its far end is in the air.
+/// **The way up's limbs**: the low limb, run out along; the crown limb,
+/// which crosses over it and hangs its end down to it, run in along; and its
+/// fork toward the lake and the fall, run out to its end. Joints from the
+/// bark (the fork: from the crown limb) to the tip; thinner all the way.
 pub const LIMBS: [Limb; 3] = [
     Limb {
         name: "the low limb",
         nodes: &[
-            joint(-20832, 59684, 3400, 530),
-            joint(-19415, 58700, 3480, 460),
-            joint(-17906, 57833, 3640, 390),
-            joint(-16295, 57440, 3840, 320),
-            joint(-14628, 57768, 3920, 250),
-        ],
-    },
-    Limb {
-        name: "the leaning limb",
-        nodes: &[
-            joint(-14041, 58416, 4140, 240),
-            joint(-15134, 59607, 4340, 290),
-            joint(-16377, 60516, 4620, 360),
-            joint(-17768, 61078, 4920, 430),
-            joint(-19336, 61478, 5000, 520),
+            joint(-19400, 60840, 2950, 400),
+            joint(-17350, 60400, 3680, 345),
+            joint(-16900, 60170, 3780, 335),
+            joint(-16050, 59050, 4020, 300),
+            joint(-15300, 57500, 4260, 260),
+            joint(-13800, 55800, 4280, 190),
+            joint(-12900, 55100, 3950, 125),
         ],
     },
     Limb {
         name: "the crown limb",
         nodes: &[
-            joint(-21051, 60317, 5560, 620),
-            joint(-19484, 59372, 5600, 550),
-            joint(-17493, 58343, 5700, 480),
-            joint(-15961, 56415, 5760, 390),
-            joint(-15452, 53761, 5720, 310),
-            joint(-15434, 52187, 5620, 240),
+            joint(-19800, 61000, 5950, 500),
+            joint(-17000, 59600, 6050, 400),
+            joint(-16250, 59340, 6040, 370),
+            joint(-15200, 58350, 5575, 310),
+            joint(-14200, 57500, 5150, 250),
+            joint(-13900, 56500, 4815, 210),
+            joint(-13800, 55800, 4585, 180),
+            joint(-13750, 55350, 4445, 145),
+        ],
+    },
+    Limb {
+        name: "the fork",
+        nodes: &[
+            joint(-17000, 59600, 6050, 300),
+            joint(-15600, 59800, 6040, 230),
+            joint(-13800, 59900, 6100, 160),
+            joint(-12100, 59850, 5980, 90),
         ],
     },
 ];
 
-/// The burl, three shelves of fungus and the knot, in the order climbed,
-/// each against the bark.
-pub const RESTS: [Rest; 5] = [
+/// The burl and two shelves of fungus, in the order climbed, each against
+/// the bark. From the second the low limb is jumped on to.
+pub const RESTS: [Rest; 3] = [
     rest("the burl", (-17429, 63338), 2120, (800, 600), 360),
-    rest("the first shelf", (-17965, 62049), 2460, (500, 340), 160),
-    rest("the second shelf", (-18475, 60957), 2820, (460, 280), 140),
-    rest("the third shelf", (-19102, 59870), 3160, (500, 320), 160),
-    rest("the knot", (-19488, 60556), 5300, (460, 300), 240),
+    rest("the first shelf", (-17900, 62320), 2460, (500, 340), 160),
+    rest("the second shelf", (-18200, 61540), 2820, (460, 280), 140),
 ];
 
 /// The most a crest slab steps where nobody is meant to walk, and where the
@@ -651,9 +653,9 @@ pub fn limb_at(l: &Limb, s: i32) -> Joint {
     l.nodes[last]
 }
 
-/// How thick a limb is where it is this broad.
+/// How thick a limb is where it is this broad: it is round.
 pub fn limb_deep(half: i32) -> i32 {
-    (half * 9 / 10).clamp(180, 480)
+    half * 2
 }
 
 /// Where a limb comes out of the bark.
@@ -672,25 +674,35 @@ pub fn limb_bark(l: &Limb) -> Joint {
         .unwrap_or(l.nodes[0])
 }
 
-/// **The collar a limb grows from**: a swelling of the bark as thick as the
-/// limb, under its top.
+/// **The collar a limb grows from**: a swelling as thick as the limb, under
+/// its top, narrower underneath. The fork's is the knuckle inside the crown
+/// limb where it parts.
 pub fn collar(l: &Limb) -> Solid {
     let n = limb_bark(l);
-    let deep = limb_deep(n.half) * 3 / 2;
+    let deep = limb_deep(n.half);
     round(
         n.x,
         n.z,
         (n.top - 30 - deep, n.top - 30),
-        (n.half, n.half + 180),
+        (n.half * 7 / 10, n.half + 100),
     )
 }
 
 /// The most a limb's slab is long, and the most one steps to the next.
 const LIMB_SLAB: i32 = 350;
 const LIMB_STEP: i32 = 10;
+/// How far down a limb its full width goes, and where its narrower belly
+/// begins under that, hundredths of its depth.
+const BACK: i32 = 55;
+const BELLY: i32 = 45;
+/// At and under this half width a limb does not lean in underneath.
+const THIN: i32 = 200;
 
-/// **A limb's solids**: slabs no more than a walked step apart, a disc at
-/// each joint and at its far end, and its collar.
+/// **A limb's solids**, leaning in underneath as a round thing does: its
+/// back, slabs no more than a walked step apart at its full width; its belly,
+/// longer slabs two thirds as wide; a disc at each joint and at its far end;
+/// and its collar. A thin end keeps its width all the way down: a body
+/// jumping up beside a lip that hung out would hit its head.
 pub fn limb_solids(l: &Limb) -> Vec<Solid> {
     let mut out = vec![collar(l)];
     for w in l.nodes.windows(2) {
@@ -698,32 +710,38 @@ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
         let (dx, dz) = (b.x - a.x, b.z - a.z);
         let len = hypot(dx as i64, dz as i64) as i32;
         let rise = (b.top - a.top).abs();
-        let n = ((len + LIMB_SLAB - 1) / LIMB_SLAB)
-            .max((rise + LIMB_STEP - 1) / LIMB_STEP)
-            .max(1);
+        let long = ((len + LIMB_SLAB - 1) / LIMB_SLAB).max(1);
+        let fine = long.max((rise + LIMB_STEP - 1) / LIMB_STEP);
         let yaw = crate::math::atan2_turns(c(dz), c(dx));
-        for i in 0..n {
-            let at = |k: i32| {
-                joint(
-                    a.x + dx * k / (2 * n),
-                    a.z + dz * k / (2 * n),
-                    a.top + (b.top - a.top) * k / (2 * n),
-                    a.half + (b.half - a.half) * k / (2 * n),
-                )
-            };
-            let m = at(2 * i + 1);
-            let top = m.top + 5;
-            out.push(Solid::turned(
-                c(m.x),
-                c(m.z),
-                c(top - limb_deep(m.half)),
-                c(top),
-                c(len / (2 * n) + 30),
-                c(m.half),
-                yaw,
-                Material::Wood,
-            ));
-        }
+        // `n` slabs over the stretch, each from and to a share of its depth.
+        let mut layer = |n: i32, from: i32, to: i32, wide: i32| {
+            for i in 0..n {
+                let at = |k: i32| {
+                    joint(
+                        a.x + dx * k / (2 * n),
+                        a.z + dz * k / (2 * n),
+                        a.top + (b.top - a.top) * k / (2 * n),
+                        a.half + (b.half - a.half) * k / (2 * n),
+                    )
+                };
+                let m = at(2 * i + 1);
+                let top = m.top + 5;
+                let deep = limb_deep(m.half);
+                let wide = if m.half <= THIN { 100 } else { wide };
+                out.push(Solid::turned(
+                    c(m.x),
+                    c(m.z),
+                    c(top - deep * to / 100),
+                    c(top - deep * from / 100),
+                    c(len / (2 * n) + 30),
+                    c(m.half * wide / 100),
+                    yaw,
+                    Material::Wood,
+                ));
+            }
+        };
+        layer(fine, 0, BACK, 100);
+        layer(long, BELLY, 100, 66);
     }
     let mut s = 0;
     for (i, w) in l.nodes.windows(2).enumerate() {
