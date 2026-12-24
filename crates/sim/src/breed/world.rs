@@ -1541,9 +1541,10 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
         },
         _ => Act::Stand,
     };
-    // A guard holds its home, and a scavenging swarm goes back to it.
-    let den =
-        (a.genome.mind.den > Fx::ZERO || a.genome.mind.flocks_to_the_dead()).then_some(origin);
+    // A guard holds its home, and what goes out to eat goes back to it.
+    let mind = a.genome.mind;
+    let den = (mind.den > Fx::ZERO || mind.flocks_to_the_dead() || mind.leaves_off_to_eat())
+        .then_some(origin);
     k.brain.resume(&l.brain, now, origin, den);
     // What it is about, from what is kept, for how deep it swims.
     let full = k.health.max(1);
@@ -1615,6 +1616,12 @@ pub struct Blow {
 /// Its fighters and what it has to eat, as it senses them: at most eight
 /// fighters and a body for each slot.
 const SUBJECTS: usize = crate::state::MAX_PLAYERS + LIVE;
+
+/// Does this kind stay on a carcass that has lost its record?
+fn seeks_lying(kind: usize) -> bool {
+    let mind = TABLE[kind].genome.mind;
+    mind.flocks_to_the_dead() || mind.leaves_off_to_eat()
+}
 
 /// Is this kind a scavenging swarm ([`super::Mind::flocks_to_the_dead`])?
 fn flocks(kind: usize) -> bool {
@@ -1720,12 +1727,12 @@ impl Pool {
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
         }
-        // The carcasses with no record left: a scavenging swarm is still on
-        // them ([`Pool::lying`]).
+        // The carcasses with no record left: what goes to the dead is still
+        // on them ([`Pool::lying`]).
         let lying = self
             .live
             .iter()
-            .any(|l| l.alive() && flocks(l.kind as usize))
+            .any(|l| l.alive() && seeks_lying(l.kind as usize))
             .then(|| self.lying(map_origin));
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
@@ -1741,12 +1748,12 @@ impl Pool {
                 None => place,
             };
             let around = Surroundings { place, mates: &[] };
-            // What this one has to sense: a scavenging swarm also the nearest
-            // of the carcasses that have no record.
+            // What this one has to sense: what goes to the dead, also the
+            // nearest of the carcasses that have no record.
             let mut mine = [Subject::standing(V3::ZERO, V3::ZERO); SUBJECTS + 1];
             mine[..n].copy_from_slice(&subjects[..n]);
             let mut n = n;
-            if flocks(kind)
+            if seeks_lying(kind)
                 && let Some(c) = lying
                     .iter()
                     .flatten()
@@ -2331,7 +2338,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     let s = TABLE[l.kind as usize].genome.mind.swarm;
     // A herd keeps its places whichever way it turns.
     let herd = super::herd::is(l.kind as usize, up(l));
-    (s.count > 0).then_some(super::swarm::SwarmRecord {
+    let mut r = (s.count > 0).then(|| super::swarm::SwarmRecord {
         at: stands(l),
         heading: if herd { Fx::ZERO } else { l.facing() },
         spread: if herd {
@@ -2349,7 +2356,44 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         herd,
         flies: super::swarm::winged(&TABLE[l.kind as usize].genome),
         his: l.facing(),
-    })
+    })?;
+    if !herd {
+        gather(l, &mut r);
+    }
+    Some(r)
+}
+
+/// How far ahead of its body a gathered cloud bunches, toward where it goes.
+fn leans(from: V3, to: V3, spread: Fx, g: Fx) -> V3 {
+    let go = V3::new(to.x.sub(from.x), Fx::ZERO, to.z.sub(from.z));
+    crate::math::wide_normalized(go).scale(tuning::breed_swarm_lean().mul(spread).mul(g))
+}
+
+/// **A rush is told by the cloud** (`docs/design/monster-design.md` M1): in
+/// its windup it draws in, bunches toward where it will go and rises, and it
+/// stays so until it has arrived ([`super::swarm::gathered`]). Done to the
+/// record, so what a blow strikes ([`balls`]) is what is drawn.
+fn gather(l: &Live, r: &mut super::swarm::SwarmRecord) {
+    if l.act != 3 || !l.here() {
+        return;
+    }
+    let Some(spec) = moves_of(l.kind as usize).0[l.index as usize] else {
+        return;
+    };
+    if spec.kind != super::build::MoveKind::Rush {
+        return;
+    }
+    let g = super::swarm::gathered(l.act_a as i32, spec.startup, spec.active, spec.recovery);
+    let keep = Fx::ONE.sub(tuning::breed_swarm_gather());
+    r.spread = r.spread.mul(Fx::ONE.sub(keep.mul(g)));
+    r.note = tuning::breed_swarm_rise().mul(g).raw();
+    let way = with_kind(l.kind as usize, |k| {
+        load(k, l, 0, l.pos());
+        k.actor.carries()
+    });
+    if let Some((from, to, _)) = way {
+        r.at = r.at.add(leans(from, to, r.spread, g));
+    }
 }
 
 /// **A dead swarm's members where they stopped**, for the drawing: each at the
@@ -2422,11 +2466,25 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
             load(k, l, 0, l.pos());
             k.actor.carries()
         })
-        .map(|(from, to, share)| super::swarm::Carried { from, to, share })
     } else {
         None
     };
-    swarm_in(l, place).map_or(0, |r| r.fill_carried(now, place, carried, out))
+    swarm_in(l, place).map_or(0, |r| {
+        // Its way is its middle's, which is ahead of its body by as much as
+        // it has bunched.
+        let carried = carried.map(|(from, to, share)| {
+            let full = TABLE[l.kind as usize].genome.mind.swarm.spread;
+            let g = Fx::ONE.sub(r.spread.div(full)).max(Fx::ZERO);
+            let g = g.div(Fx::ONE.sub(tuning::breed_swarm_gather()).max(fx(1, 100)));
+            let by = leans(from, to, r.spread, g.min(Fx::ONE));
+            super::swarm::Carried {
+                from: from.add(by),
+                to: to.add(by),
+                share,
+            }
+        });
+        r.fill_carried(now, place, carried, out)
+    })
 }
 
 /// Half the extents (along, across, up), metres, of the one box a member of
@@ -2507,7 +2565,12 @@ fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usiz
         for i in 0..count {
             let t = r.heading.add(fx(i, count));
             let at = V3::new(cos_turns(t).mul(far), Fx::ZERO, sin_turns(t).mul(far));
-            out[n] = (r.at.add(at), girth);
+            // As high as it has risen.
+            out[n] = (
+                r.at.add(at)
+                    .add(V3::new(Fx::ZERO, Fx::from_raw(r.note), Fx::ZERO)),
+                girth,
+            );
             n += 1;
         }
     }
@@ -2687,13 +2750,17 @@ pub fn flash_landed(prev: &crate::World, cur: &crate::World, seat: usize) -> boo
     };
     let ground = cur.terrain();
     let l = &cur.bred.live[slot];
-    let Some(cue) = light_cue(l, cur.frame as i32, cur.map_origin(), &ground) else {
+    let (now, origin) = (cur.frame as i32, cur.map_origin());
+    if light_cue(l, now, origin, &ground).is_none() {
         return false;
-    };
-    let (at, wide) = cue.burst;
-    cue.live
-        && crate::math::wide_flat_dist(at, was.pos)
-            <= wide.add(crate::tuning::body_radius()).add(Fx::ONE)
+    }
+    // What is out of it this frame: the burst, or for one who touches the
+    // gland the gland itself, a frame or two before.
+    let hit = blow_out(l, now, origin, &ground);
+    hit.iter().any(|s| {
+        crate::math::wide_flat_dist(s.at, was.pos)
+            <= s.radius.add(crate::tuning::body_radius()).add(Fx::ONE)
+    })
 }
 
 /// Whether one of a creature's blow spheres reaches a fighter's column.

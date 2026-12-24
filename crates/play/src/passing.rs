@@ -1122,6 +1122,8 @@ mod tests {
     fn a_change_underfoot_is_said() {
         let mut s = Session::new();
         s.run("start underfall_lake champion");
+        // Nobody to pass: a crowded lake's list leaves the last lines out.
+        s.world_mut().bred.on = false;
         let mut walk = Walk::new(&s);
         walk.watch(&s, 0);
         walk.watch(&s, EVERY);

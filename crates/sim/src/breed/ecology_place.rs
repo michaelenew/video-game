@@ -349,6 +349,36 @@ impl Ground {
         }
     }
 
+    /// **The ground beside the main way**: every good spot no further than
+    /// `far` metres from it, from the plain to the apron, with how far off it
+    /// is. What a lair put by hand (`homes::SETTLED`) is chosen from; nothing
+    /// is placed by it.
+    pub fn wayside(far: i64) -> Vec<(Spot, i64)> {
+        let w = World::arrive(
+            [Class::Champion; 2],
+            crate::valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        let t = w.terrain();
+        let starts: Vec<V3> = w.players.iter().take(2).map(|p| p.pos).collect();
+        let near = crate::tuning::bred_near().mul(Fx::ratio(3, 2));
+        let way = stops::ways();
+        let mut out = Vec::new();
+        for z in (78..=534).step_by(4) {
+            for x in (-60..=120).step_by(4) {
+                let off = stops::from_way(&way, (x * 100, z * 100)).0 / 100;
+                if off <= far
+                    && let Some(s) = probe(&t, Fx::ZERO, Fx::ZERO, x, z, &starts, near, 3)
+                {
+                    out.push((s, off));
+                }
+            }
+        }
+        out
+    }
+
     /// The Great Wood's ground: the clearing's level ground, a six-metre
     /// lattice kept clear of every trunk (nine metres for the grove,
     /// fifteen for the rest) and of the ways in, and the old tables' points.
