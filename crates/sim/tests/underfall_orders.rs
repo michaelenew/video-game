@@ -121,3 +121,36 @@ fn a_runner_hears_the_way_out() {
     assert!(said.contains(&LINES[2].says), "{said:?}");
     assert!(LINES[1].says.contains("waterfall") && LINES[2].says.contains("Arm yourself"));
 }
+
+/// **A player can go back to them**: from the wreck's ledge under them, a
+/// Novice's plain jumps up the fallen rock (`underfall::debris`), held toward
+/// the hunter, end beside them. Two of three blind walkers wanted to
+/// (`docs/world/playtests/2026-12-24_hunter`).
+#[test]
+fn there_is_a_way_back_up_to_them() {
+    for x in [-2300, -2100, -1900] {
+        let mut w = world();
+        w.players[0].kit = sim::salvage::Carry::novice();
+        let o = w.map_origin();
+        let c = |v: i32| Fx::ratio(v, 100);
+        let foot = V3::new(c(x), c(3700), c(3700)).sub(o);
+        let foot = V3::new(foot.x, w.terrain().ground_under(foot), foot.z);
+        w.players[0].pos = foot;
+        w.players[0].grounded = true;
+        let mut up = None;
+        for f in 0..900 {
+            let me = w.players[0].pos;
+            let to = orders::hunter(&w).sub(me);
+            if w.players[0].grounded && to.y.abs() < Fx::ONE {
+                up = Some(f);
+                break;
+            }
+            let aim = sim::math::atan2_turns(to.z, to.x).raw() as u16;
+            let jump = if f % 50 < 34 { Input::SPACE } else { 0 };
+            w.advance([Input::looking_at(Input::W | jump, aim, 0), Input::default()]);
+        }
+        let up =
+            up.unwrap_or_else(|| panic!("from x {x} never up: at y {}", f(w.players[0].pos.y)));
+        println!("from x {x}: up in {} s", up as f32 / 60.0);
+    }
+}
