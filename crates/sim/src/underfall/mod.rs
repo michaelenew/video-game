@@ -31,6 +31,7 @@ pub mod crag;
 pub mod crossing;
 pub mod crystals;
 pub mod debris;
+pub mod geology;
 pub mod growth;
 pub mod layout;
 pub mod ledge;

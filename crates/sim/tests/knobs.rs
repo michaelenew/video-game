@@ -226,6 +226,10 @@ const LEVEL_DATA: &[&str] = &[
     // level data and reading time, not a feel number; judged by
     // `tests/underfall_orders.rs`.
     "orders.rs",
+    // The roof's geology (`underfall/geology.rs`): where its cracks, folds,
+    // roots and great crystals are; level data, drawn only, judged from
+    // pictures and by its own tests.
+    "geology.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
