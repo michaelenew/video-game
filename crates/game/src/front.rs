@@ -86,6 +86,8 @@ pub fn settings_for(pick: Pick) -> Options {
             o.set("arena", &arena.get().slug());
             o.set("p1", &class(c));
             o.set("bot", level.name());
+            // Chosen here: the match does not open by asking again.
+            o.set("picked", "1");
         }
         // Nothing said is the valley's town, as it always was.
         Pick::Valley => {}
@@ -941,6 +943,13 @@ mod tests {
             let w = open(Pick::Stage(s.arena, Class::DualMage, hunt::Level::Hard));
             assert_eq!(w.arena, s.arena);
             assert_eq!(w.players[0].class, Class::DualMage);
+            // Chosen on the way here, so not asked again...
+            assert!(!matches!(w.phase, sim::state::Phase::Picking { .. }));
+            // ...and a link that does not say so, as a room's, is.
+            let mut link = crate::platform::Options::default();
+            link.set("arena", &s.arena.get().slug());
+            let w = start_world(&link, Dummy::Human);
+            assert!(matches!(w.phase, sim::state::Phase::Picking { .. }));
         }
         assert_eq!(open(Pick::Valley).arena, sim::valley::START);
         for c in sim::class::ROTATION {
@@ -1004,6 +1013,9 @@ mod tests {
         let ours = egui::Context::default();
         clicks_at_any_pace(&ours);
         assert!(pressed(&ours, 1.5));
-        assert!(pressed(&ours, 1.0 / 60.0));
+        // A fresh one: a context's clock may not go back, and a test build says so.
+        let quick = egui::Context::default();
+        clicks_at_any_pace(&quick);
+        assert!(pressed(&quick, 1.0 / 60.0));
     }
 }

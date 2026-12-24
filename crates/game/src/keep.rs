@@ -402,10 +402,7 @@ pub fn setup(
     commands.insert_resource(kit);
     commands.spawn((
         Text::new(""),
-        TextFont {
-            font_size: 16.0,
-            ..default()
-        },
+        crate::typeface::reading(crate::typeface::SMALL),
         TextColor(Color::srgba(0.97, 0.95, 0.88, 0.95)),
         Node {
             position_type: PositionType::Absolute,
@@ -416,6 +413,7 @@ pub fn setup(
             max_width: Val::Px(520.0),
             ..default()
         },
+        crate::typeface::SHADOW,
         KeepText,
         crate::voice::Hushed,
     ));
@@ -1081,7 +1079,7 @@ pub fn update_text(
     if let Some((line, _)) = balk {
         lines.push(line.clone());
     }
-    *t = Text::new(lines.join("\n"));
+    *t = Text::new(crate::typeface::set(&lines.join("\n")));
 }
 
 /// B opens and shuts the bag, in the valley. Opening it frees the cursor,

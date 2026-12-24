@@ -206,16 +206,23 @@ impl Default for ShowClassButtons {
     }
 }
 
+/// The column the bars and meters are laid out down.
+#[derive(Component)]
+pub struct HudRoot;
+
 pub fn setup(mut commands: Commands) {
     commands
-        .spawn(Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            justify_content: JustifyContent::SpaceBetween,
-            padding: UiRect::all(Val::Px(18.0)),
-            ..default()
-        })
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                flex_direction: FlexDirection::Column,
+                justify_content: JustifyContent::SpaceBetween,
+                padding: UiRect::all(Val::Px(18.0)),
+                ..default()
+            },
+            HudRoot,
+        ))
         .with_children(|root| {
             // Top: your health, and the round counter beside it. There was a
             // second player's set mirrored on the right once, for two people
@@ -241,10 +248,7 @@ pub fn setup(mut commands: Commands) {
                     spawn_health(top, 0, P1);
                     top.spawn((
                         Text::new("0 - 0"),
-                        TextFont {
-                            font_size: 26.0,
-                            ..default()
-                        },
+                        crate::typeface::reading(30.0),
                         TextColor(INK),
                         RoundText,
                     ));
@@ -278,10 +282,7 @@ pub fn setup(mut commands: Commands) {
                 .with_children(|row| {
                     row.spawn((
                         Text::new(""),
-                        TextFont {
-                            font_size: 20.0,
-                            ..default()
-                        },
+                        crate::typeface::reading(22.0),
                         TextColor(INK),
                         HillText,
                     ));
@@ -399,10 +400,7 @@ pub fn setup(mut commands: Commands) {
             .with_children(|row| {
                 row.spawn((
                     Text::new(""),
-                    TextFont {
-                        font_size: 15.0,
-                        ..default()
-                    },
+                    crate::typeface::reading(17.0),
                     TextColor(STEP),
                     OnlineText,
                 ));
@@ -484,10 +482,7 @@ pub struct PickerText;
 pub fn setup_picker(mut commands: Commands) {
     commands.spawn((
         Text::new(""),
-        TextFont {
-            font_size: 13.0,
-            ..default()
-        },
+        crate::typeface::reading(15.0),
         TextColor(DIM),
         Node {
             position_type: PositionType::Absolute,
@@ -661,10 +656,7 @@ fn spawn_class_button(parent: &mut ChildSpawnerCommands, who: usize, colour: Col
         ClassButton(who),
         children![(
             Text::new("—"),
-            TextFont {
-                font_size: 14.0,
-                ..default()
-            },
+            crate::typeface::reading(16.0),
             TextColor(colour),
             ClassLabel(who),
         )],
@@ -915,10 +907,7 @@ fn spawn_tempo(parent: &mut ChildSpawnerCommands, who: usize, width: f32) {
         .with_children(|line| {
             line.spawn((
                 Text::new("Hit:"),
-                TextFont {
-                    font_size: 13.0,
-                    ..default()
-                },
+                crate::typeface::reading(15.0),
                 TextColor(INK),
             ));
             for hit in 0..3u8 {

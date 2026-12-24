@@ -34,10 +34,11 @@ pub struct Name(bool);
 
 /// How long the fade takes, in or out (s).
 const FADE: f32 = 0.33;
-/// The fade's height, as a share of the screen's: clear by about a quarter.
-const SHARE: f32 = 0.27;
+/// The fade's height, as a share of the screen's: high enough that the
+/// speaker's name stands on real dark rather than on its edge (the owner).
+const SHARE: f32 = 0.34;
 /// How black it is at the bottom edge.
-const DARKEST: f32 = 0.97;
+const DARKEST: f32 = 0.98;
 /// Texels up the fade.
 const STEPS: u32 = 256;
 
@@ -51,9 +52,23 @@ pub struct Voice {
 /// the bottom edge to 1 at its top. Flat at both ends, so neither shows as a
 /// line, and held dark low down, where the words are.
 fn shade(t: f32) -> f32 {
-    let s = t.clamp(0.0, 1.0).powf(1.5);
+    let s = t.clamp(0.0, 1.0).powi(2);
     DARKEST * (1.0 - s * s * (3.0 - 2.0 * s))
 }
+
+/// The speaker's name, against words of `px`: never under 14.
+fn name_size(px: f32) -> f32 {
+    (px * 0.75).max(14.0)
+}
+
+/// How high the fade stands on a screen `h` tall under words and name `tall`
+/// from the bottom edge: the top of the name is never past [`NAME_AT`] of it.
+fn fade_height(h: f32, tall: f32) -> f32 {
+    (h * SHARE).max(tall / NAME_AT)
+}
+
+/// The furthest up the fade that the top of the name may stand.
+const NAME_AT: f32 = 0.46;
 
 fn shade_image() -> Image {
     let data = (0..STEPS)
@@ -231,7 +246,7 @@ pub fn update(
     let (w, h) = (window.width(), window.height());
     let px = typeface::spoken(w, h);
     if let Some(says) = says {
-        let set = typeface::set(says);
+        let set = typeface::tie(&typeface::set(says));
         if text.0 != set {
             text.0 = set;
         }
@@ -240,7 +255,7 @@ pub fn update(
         font.font_size = px;
     }
     for (name, mut font) in &mut names {
-        let letter = (px * 0.75).max(12.0);
+        let letter = name_size(px);
         let size = if name.0 { letter * 0.5 } else { letter };
         if font.font_size != size {
             font.font_size = size;
@@ -253,10 +268,10 @@ pub fn update(
         block.bottom = Val::Px(margin);
         block.row_gap = air;
     }
-    // A quarter of the screen, or higher where the words wrap to more lines
+    // A third of the screen, or higher where the words wrap to more lines
     // than that holds (a tall phone, a small window): the name stays on dark.
     let tall = margin + size.size().y * size.inverse_scale_factor();
-    let height = Val::Px((h * SHARE).max(tall * 1.5).round());
+    let height = Val::Px(fade_height(h, tall).round());
     if fade.height != height {
         fade.height = height;
     }
@@ -279,8 +294,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_fade_is_darkest_at_the_bottom_and_clear_by_a_quarter_of_the_screen() {
-        const { assert!(SHARE <= 0.27) };
+    fn the_fade_is_darkest_at_the_bottom_and_clear_by_the_top() {
+        const { assert!(SHARE <= 0.34) };
         assert!(shade(0.0) >= 0.95);
         assert_eq!(shade(1.0), 0.0);
         let at = |row: u32| shade(row as f32 / (STEPS - 1) as f32);
@@ -289,9 +304,18 @@ mod tests {
             // Never lighter below, and no step that would show as a band.
             assert!((0.0..0.012).contains(&fall), "row {row} falls {fall}");
         }
-        // No edge where it ends, and dark where the words sit.
-        assert!(shade(0.95) < 0.02);
-        assert!(shade(0.3) > 0.8);
+        assert!(shade(0.95) < 0.03);
+    }
+
+    /// The top of the name is on real dark on a desk and on both phones,
+    /// whatever the words under it take.
+    #[test]
+    fn the_name_stands_on_dark() {
+        for (h, tall) in [(760.0, 110.0), (285.0, 66.0), (760.0, 150.0)] {
+            let t = tall / fade_height(h, tall);
+            assert!(shade(t) >= 0.75, "{h} {tall}: {}", shade(t));
+        }
+        assert_eq!(name_size(15.0), 14.0);
     }
 
     #[test]
