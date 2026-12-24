@@ -73,6 +73,7 @@ pub mod ecology;
 pub mod ecology_bake;
 pub mod ecology_baked;
 pub mod ecology_place;
+pub mod girth;
 pub mod habitat;
 pub mod homes;
 pub mod locomotion;
