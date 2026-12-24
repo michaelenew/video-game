@@ -1,6 +1,10 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **HOLDING from 2026-12-24 04:14Z until woken. No worker runs, nothing is uncommitted.**
+- **RESUMED 2026-12-24 05:11Z, the line 14ee7d50 (offer 19 merged). Two workers; hold at 09:20Z; stop without retrying on a usage limit.** The coordinator's order:
+  1. The roof as one surface: no saw-tooth, folds, cracks that explain the crystals, then the crystals as blades. Running: look19/roof (`stones` worktree), due 07:45Z.
+  2. Rows 24 and 29 with flesh, and the grown bodies watched walking and fighting; then any rows Creature sends. Running: look20/flesh (`bodies` worktree), due 07:30Z.
+  3. The trunk as a tree, on Underfall's root solids when they come (brief trunk2). 4. The great fall, piece A (docs/world/look19/fall/PLAN.md). Small: the hang's stiff legs, the pull-up through the air. A page load on the last head; frame time given, or said to be not measured.
+- Was: HOLDING from 04:14Z.
   **OFFER 19, 04:13Z**: gated head 5176f8ce, PASS (3443 passed, 529 s, TIMING OK), on the line 095e1348 with Creature's 5a2e9acf in it. In it: hands on the rim in a ledge hang (docs/world/look19/hang/), the fleshed kinds 7 and 17 grown (look19/grown/), the even fringe of roots gone from the roof (look19/roof/). The page loaded clean at the wake ledge on that very head (look19/web_last_head.jpg).
   Offers 16, 17 and 18 went out before it (the swimming stroke; grown kinds 4, 29, 31; the trunk, the heap, the wheels and wading).
   **On waking: docs/world/look19/PARKED.md, in its order** (the roof; fleshed 24 and 29; the trunk's second pass; the great fall; the small list). Briefs for workers beside it.
