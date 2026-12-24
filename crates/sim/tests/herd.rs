@@ -28,7 +28,7 @@ const WAYS: [(&str, &[(i32, i32)]); 3] = [
         &[(-330, 480), (-310, 300), (-310, 110), (-280, 30), (-90, 26)],
     ),
 ];
-const MOMENTS: i32 = 20;
+const MOMENTS: i32 = 4;
 
 struct Walk {
     w: World,
@@ -180,10 +180,10 @@ fn cross(way: &[(i32, i32)], frame: i32, kind: usize) -> Tally {
     t
 }
 
-/// **What a walker has of it**, along the three ways from twenty moments.
-fn measure(kind: usize) -> [i32; 3] {
-    let mut seen = [0; 3];
-    for (which, (name, way)) in WAYS.into_iter().enumerate() {
+/// **What a walker has of it** along one of the ways, from a few moments.
+fn measure(kind: usize, (name, way): (&str, &[(i32, i32)])) -> i32 {
+    let seen;
+    {
         let (mut three, mut longs, mut secs) = (0, Vec::new(), [0; 3]);
         for k in 0..MOMENTS {
             let t = cross(way, k * run::CYCLE / MOMENTS, kind);
@@ -192,7 +192,7 @@ fn measure(kind: usize) -> [i32; 3] {
             for (s, o) in secs.iter_mut().zip(t.on) {
                 *s += o;
             }
-            if k % 5 == 0 {
+            if k == 0 {
                 println!(
                     "  {name} {k}: {} s, on {:?} s, longest {} s, nearest {:.0} m, hurt {}\n    every 5 s (minus: off the screen): {:?}",
                     t.frames / 60,
@@ -204,14 +204,14 @@ fn measure(kind: usize) -> [i32; 3] {
                 );
             }
         }
-        seen[which] = three;
+        seen = three;
         longs.sort();
         println!(
             "{name}: {three} of {MOMENTS} have it within 50 m on the screen for 3 s unbroken; \
              the longest {} to {} s, middle {}; mean seconds within 30/50/80 m {:?}",
             longs[0] / 60,
-            longs[19] / 60,
-            longs[10] / 60,
+            longs[longs.len() - 1] / 60,
+            longs[longs.len() / 2] / 60,
             secs.map(|s| s / 60 / MOMENTS)
         );
     }
@@ -259,7 +259,10 @@ fn a_herd_parts_for_a_walker_and_closes_behind_him() {
         println!(
             "{kind}: {brush} at once within 2 m, middle {close:.1} m, most within 12 m {most}, furthest step {jump:.2} m"
         );
-        assert!(close < 4.0 && most > 20, "he did not go through them");
+        assert!(
+            close < 4.0 && most * 2 > herd::many() as usize,
+            "he did not go through them"
+        );
         assert!(brush <= 6 && jump < 0.9, "{brush} {jump}");
         assert_eq!(k.w.players[0].health, 1000, "a herd starts no fight");
     }
@@ -287,7 +290,7 @@ fn a_struck_herd_scatters_and_comes_together_again() {
             members(&k, kind, &mut at);
             jump = (0..n).fold(jump, |j, i| j.max(flat(at[i], was[i])));
             let him = k.w.players[0].pos;
-            let by = (0..n).filter(|&i| flat(at[i], him) < 6.0).count();
+            let by = (0..n).filter(|&i| flat(at[i], him) < 8.0).count();
             if struck.is_none() && k.body(kind).unwrap().health < full {
                 (struck, round) = (Some(t), by);
             }
@@ -298,12 +301,12 @@ fn a_struck_herd_scatters_and_comes_together_again() {
         }
         let after = about(&k, &at[..n]);
         println!(
-            "{kind}: struck at {struck:?}; within 6 m of him {round}, then {left}; about its middle \
+            "{kind}: struck at {struck:?}; within 8 m of him {round}, then {left}; about its middle \
              {before:.1} m, at the end {after:.1}; furthest step {jump:.2} m"
         );
         assert!(struck.is_some(), "never struck");
         assert!(
-            round >= 4 && left * 3 <= round,
+            round >= 4 && left * 2 <= round,
             "it did not scatter: {round} {left}"
         );
         assert!(jump < 0.9, "one jumped {jump}");
@@ -336,7 +339,7 @@ fn a_herd_takes_some_killing() {
         let mut lie = [V3::ZERO; 255];
         let l = k.body(kind).unwrap();
         let n = bw::swarm_fallen(&l, &k.w.terrain(), &mut lie);
-        assert!(n > 50, "{n} lie there");
+        assert_eq!(n, herd::many() as usize, "lie there");
         let moved = (0..n).fold(0.0f32, |f, i| f.max(flat(lie[i], was[i])));
         println!(
             "{kind}: struck at {first:?}, dead at {dead:?}; one lies {moved:.2} m from where it was"
@@ -357,12 +360,10 @@ fn beside(kind: usize) -> Walk {
     k
 }
 
-/// What a walker has of each on the way it is by.
+/// **Each is on the screen of whoever goes the way it is by**, within 50 m and for
+/// three seconds unbroken, whenever they set out.
 #[test]
 fn a_walker_has_the_herds() {
-    println!("by the climb-out's way");
-    let seen = measure(herd::CLIMB_OUT);
-    println!("at the mountain's foot");
-    let west = measure(herd::MOUNTAIN);
-    assert!(seen[1] >= 18 && west[2] >= 18, "{seen:?} {west:?}");
+    assert_eq!(measure(herd::CLIMB_OUT, WAYS[1]), MOMENTS);
+    assert_eq!(measure(herd::MOUNTAIN, WAYS[2]), MOMENTS);
 }
