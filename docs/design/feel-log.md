@@ -213,6 +213,29 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — animals are there before you are
+
+**Changed** a bred creature was drawn only while it was one of the four awake. Every kind now stands at its home
+whether or not it is awake, wakes as it stood, and goes back to rest only at its home or where nobody is looking,
+walking there if it has to. At rest it looks toward the way in, so one with eyes sees you come; coming from behind
+works until it notices. A climber that runs out of wall falls rather than being on the floor.
+**Why** the owner, playing: "I'm still seeing animals kind of pop into existence sometimes".
+**Measured** 85 pops over sixteen walks, now none (`tests/no_pops.rs`).
+**Verdict** open; not seen in the game. A sleeper that finds all four places taken cannot be struck until one is free: none
+was left so within 12 m of a walker on the three ways.
+
+### 2026-12-23 — animals fall when they die
+
+**Changed** a dead creature has a clock (`breed::world::Live::died`, `Monster::died`) and falls by it instead of
+standing there: a bred one rolls on to its side away from the fighter, a tall one slower; a wide one's legs give
+way under it; a swarm's members drop where they were. It keeps its own colour. The hand-made go from standing to their dead
+pose over the length of a stumble. Two carcasses lie on after their records are wanted for the living.
+**Why** the owner, playing: "animals dying right now just means they freeze then go brownish. They need to have a
+dying animation."
+**Cost** 16 bytes of the pool (496 -> 512, its ceiling), for the two carcasses; the clocks are in fields the dead do not use.
+**Verdict** open; looked at in the testers' picture only (`cargo run --release -p eye --example fall -- <rows>`), not
+in the game. The Look lead draws the real fall over it.
+
 ### 2026-12-23 — the Brackenmaw shows what it has lost
 
 **Changed** three stages read off the health it already has, no byte kept (`brackenmaw::worn`): under 75% hurt, under
@@ -11299,3 +11322,59 @@ trail first three frames back in flight, which on a bundle crossing the field aw
 of vertical streaks; now two in flight, three open. Left: the stars read pale (steel), and at 15 m a
 hanging lotus is specks -- the price of not enlarging it. The mark pip at range is a large magenta disc in
 the 15 m pictures; not this round.
+
+## 2026-12-23: an edge is a hold because it is an edge
+
+**Changed** what can be caught (`Terrain::ledge_near`). Room for the hanging
+body beside the rock is not asked any more. Where the rock comes out under the
+rim she hangs out from it, up to a metre (`LedgeLean`), and if even that is not
+clear she hangs against it. Where a round stone goes in under its rim she takes
+the rim from up to 0.8 m inside it (`LedgeUnder`). A body pressed against a turned
+slab counts as beside it: rounding left it a hair inside, and that alone refused
+the hold. Climbing steps up on to a second rock a hand higher. Letting go starts
+clear of the rock.
+
+**Still refused**: a seam between two tops within a step of each other; a rim with
+somewhere to stand less than a hang below it (a step down); where the rock is in
+the way or the rim overhangs, a top with no room to stand on. A sheer edge with no
+room over it is still hung from and gone along, as asked for on 2026-10-16.
+
+**Why** the owner, playing the climb: "every single ledge on the way up the
+waterfall has no edge grab ... that's not a condition that constitutes a ledge
+that can be grabbed. A ledge can be grabbed because it's a ledge." The fix they
+remembered is 6063edac (2026-10-16): it took out room on the *top* and the least
+drop, and kept "a hanging body fits beside it". Nothing had been lost since; that
+half was never taken out.
+
+**Measured** a body dropped past every rim of the climb from sixteen sides, holding
+forward (`tests/every_edge.rs`; 1964 rims, 1948 without the pillar's top, which
+the lookout stands on). Before: 1128 caught, 974 climbed. After: 1642 caught and
+1634 climbed for the Champion and the Novice; 306 land on a stone beside it; 8 have a boulder standing on
+them; none falls past. 134 hang out from the rock and 1 against it.
+The owner's replay (build 945483d) has seven plain failures: three by the rounding,
+four held 22 to 42 cm off by a boulder's flare. Played on from the owner's own place, speed and
+presses, all seven hold. Three more, falling with the top 2.6 to 2.9 m over the feet or
+pressing away, still do not.
+
+**Elsewhere** every edge in the game is this rule's. One footing of the Shelf's
+mountain is 1.2 m taller, or an Elementalist on her raised stone would have
+reached it from the rest shelf. A bot steered at the Pinewood's cliff now blunders
+up the jump course's own ledges; its test asks about ways that are not the course.
+
+**Not done** the drawn arms reach a sheer face; held out from one they stop short
+of the rim by up to a metre (Look's).
+
+**Verdict** open; asked for from play, not yet played.
+
+## 2026-12-23: a swing splashes too
+
+**Changed** a fighter's swing that meets the water marks a splash where it does,
+once a swing, the same splash and sound a shot makes (`World::splashes`). It is
+the blade that has to meet it, half the thickness a blow is given to land in. The
+Champion's slash ends by his ankle, so in knee-deep water it splashes; aimed up,
+it does not.
+**Why** the owner: "A projectile into water makes a splash but a melee hit
+doesn't. Feel unnatural. I like the splash, make melee hits splash too."
+**Not done** creatures' blows; a heavier blow's splash is no bigger, as a shot's
+is not.
+**Verdict** open, not yet played.

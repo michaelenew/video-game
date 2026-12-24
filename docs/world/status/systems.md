@@ -105,9 +105,11 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- **Building: health bars** (2026-12-23, the owner: "just give everything a health bar that lives in clear view and moves with the thing"): one worker,
-  `claude/world-systems-bars`; the words "the ... stands" go with it. Hold at 23:20Z.
-- **Offer 08** (2026-12-23; [offer-08](../systems/offer-08.md)): the winner keeps the kit. Gate PASS at 4ef8cbc5 on line ba882a21. With it, three
+- **Holding** (2026-12-23, 22:30Z): no workers, no check-ins. Waits on the owner: which way a lost fight goes, the five questions of the front door, the three of the
+  clicks. First build when woken: the front door's steps 1 to 3.
+- **Offer 09 sent** (2026-12-23; [offer-09](../systems/offer-09.md)): a health bar over every creature; "the ... stands" gone. Gate PASS at a7149df8 on line 1f675880. Not run: a person
+  playing it, the page in a browser.
+- **Offer 08 merged** (2026-12-23; [offer-08](../systems/offer-08.md)): the winner keeps the kit. Gate PASS at 4ef8cbc5 on line ba882a21. With it, three
   plans that wait on the owner: [the clicks](../intro-clicks/README.md) (six walks run; [results](../intro-clicks/results.md)), [the front door](../front-door/README.md),
   [losing a fight](../lost-fight/README.md). The clicks flag is on `claude/world-systems-clicks`, not for the line.
 - **Offer 07 sent** (2026-12-23; [offer-07](../systems/offer-07.md)): the morph close and hiding,

@@ -203,8 +203,11 @@ fn struck_staggered_and_held_keep_the_treads_legs_and_are_thrown_about() {
             Action::Held { left: 6 },
         ] {
             let wet = pose_for(in_state(class, action, true));
-            for j in [Joint::ThighL, Joint::ShinR] {
-                assert_eq!(wet.angles(j), tread.angles(j), "{class:?} {action:?} {j:?}");
+            // A stagger kicks to stay up; the other two keep the tread's legs.
+            if !matches!(action, Action::Stagger { .. }) {
+                for j in [Joint::ThighL, Joint::ShinR] {
+                    assert_eq!(wet.angles(j), tread.angles(j), "{class:?} {action:?} {j:?}");
+                }
             }
             // A blow and a stagger rock the whole body back; a hold does not.
             let held = matches!(action, Action::Held { .. });
@@ -233,6 +236,58 @@ fn a_heavy_blow_throws_a_swimmer_further_than_a_light_one() {
         let roll = |p: &view::pose::Pose| p.degrees(Joint::Root, 1);
         assert!(lean(&heavy) < lean(&light) - 8.0, "{class:?}");
         assert!(roll(&heavy) > roll(&light) + 6.0, "{class:?}");
+    }
+}
+
+/// A staggered swimmer flounders: never both arms out level, one up as the
+/// other drops, and the legs out of step.
+#[test]
+fn a_staggered_swimmer_flounders() {
+    use sim::state::Action;
+    use view::skeleton::Joint;
+    for class in sim::class::ALL_CLASSES {
+        let (mut left_up, mut right_up, mut kicked) = (false, false, false);
+        for left in 1..=40 {
+            let mut input = in_state(class, Action::Stagger { left }, true);
+            input.stun_total = 40;
+            let pose = pose_for(input);
+            let (l, r) = (pose.degrees(Joint::ArmL, 1), pose.degrees(Joint::ArmR, 1));
+            assert!(l < 45.0 && r < 45.0, "{class:?} {left}: out {l} {r}");
+            let skin = skin(input);
+            let y = |j: Joint| skin.origin[j.index()][1];
+            let apart = y(Joint::HandL) - y(Joint::HandR);
+            left_up |= apart > 0.3;
+            right_up |= apart < -0.3;
+            let legs = pose.degrees(Joint::ThighL, 0) - pose.degrees(Joint::ThighR, 0);
+            kicked |= legs.abs() > 30.0;
+        }
+        assert!(left_up && right_up && kicked, "{class:?}");
+    }
+}
+
+/// A blow on a swimmer is on screen on its first frame and whole on its
+/// second; on land it fades in as ever.
+#[test]
+fn a_blow_on_a_swimmer_shows_at_once() {
+    use sim::state::Action;
+    use view::play::Crossfade;
+    for action in [Action::HitStun { left: 30 }, Action::Stagger { left: 30 }] {
+        for swum in [true, false] {
+            let mut fade = Crossfade::default();
+            let was = in_state(Class::Champion, Action::Free, swum);
+            let mut is = in_state(Class::Champion, action, swum);
+            is.stun_total = 34;
+            let before = fade.pose(was, 1.0 / 60.0);
+            let first = fade.pose(is, 1.0 / 60.0);
+            let second = fade.pose(is, 1.0 / 60.0);
+            let whole = before.separation(&pose_for(is));
+            let (a, b) = (before.separation(&first), before.separation(&second));
+            if swum {
+                assert!(a > whole * 0.3 && b > whole * 0.9, "{a} {b} of {whole}");
+            } else {
+                assert!(a < whole * 0.1, "{a} of {whole}");
+            }
+        }
     }
 }
 
@@ -286,6 +341,99 @@ fn a_dodge_in_the_water_lies_flat_and_turns_to_its_travel() {
     // `travel`'s strafe is positive to the body's left, which is +X.
     assert!((yaw([5.0, 0.0]) - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
     assert_eq!(view::interp::dive_yaw(Action::Free, [5.0, 0.0]), 0.0);
+}
+
+#[test]
+fn a_dodge_backward_shoves_off_facing_where_it_faced() {
+    use sim::state::Action;
+    use view::skeleton::Joint;
+    let dodge = Action::Dodge { left: 8 };
+    let back_left = std::f32::consts::FRAC_1_SQRT_2 * 5.0;
+    for travel in [
+        [0.0, -5.0],
+        [back_left, -back_left],
+        [-back_left, -back_left],
+    ] {
+        assert!(view::interp::swims_backward(travel), "{travel:?}");
+        assert_eq!(view::interp::dive_yaw(dodge, travel), 0.0, "{travel:?}");
+    }
+    // Sideways, give or take the fixed point's last bit, is not backward.
+    for travel in [
+        [5.0, 0.0],
+        [-5.0, -0.01],
+        [back_left, back_left],
+        [0.0, 5.0],
+    ] {
+        assert!(!view::interp::swims_backward(travel), "{travel:?}");
+    }
+    for class in sim::class::ALL_CLASSES {
+        let mut input = in_state(class, dodge, true);
+        input.travel = [0.0, -5.0];
+        let skin = skin(input);
+        let at = |j: Joint| skin.origin[j.index()];
+        let (hip, head, hand) = (at(Joint::Root), at(Joint::Head), at(Joint::HandR));
+        assert!(head[2] < hip[2], "{class:?}: leaning back");
+        assert!(head[1] > hip[1], "{class:?}: head up");
+        for foot in [Joint::FootL, Joint::FootR] {
+            assert!(at(foot)[2] > hip[2] + 0.2, "{class:?}: legs in front");
+        }
+        assert!(hand[2] > head[2], "{class:?}: arms ahead");
+        assert!(
+            pose_for(input)
+                .violations(view::pose::reference())
+                .is_empty()
+        );
+    }
+}
+
+/// Drifting backward, after the dodge or with the key held, is a tread and not
+/// a crawl: a crawl would tip the body from leaning back to lying forward.
+#[test]
+fn a_swimmer_carried_backward_does_not_lie_into_a_crawl() {
+    use view::play::Crossfade;
+    for (travel, crawls) in [([0.0, -3.0], false), ([0.0, 3.0], true)] {
+        let mut fade = Crossfade::default();
+        let mut input = in_state(Class::Champion, sim::state::Action::Free, true);
+        input.speed = 3.0;
+        input.travel = travel;
+        let mut pose = view::pose::Pose::rest();
+        for _ in 0..30 {
+            pose = fade.pose(input, 1.0 / 60.0);
+        }
+        let lean = pose.degrees(view::skeleton::Joint::Root, 0);
+        assert_eq!(lean > 30.0, crawls, "{travel:?}: {lean}");
+    }
+}
+
+/// In the game, not from a made-up travel: a swimmer's dodge keeps one shape
+/// from its first frame to its last, whichever way the keys ask.
+#[test]
+fn a_swimmers_dodge_is_one_shape_all_the_way_through() {
+    use sim::state::Action;
+    let settled = afloat(Class::Champion);
+    for (keys, back) in [
+        (Input::S, true),
+        (Input::S | Input::A, true),
+        (Input::S | Input::D, true),
+        (Input::A, false),
+        (Input::D, false),
+        (Input::W, false),
+    ] {
+        let mut w = settled.clone();
+        let mut frames = 0;
+        for i in 0..60 {
+            let bits = if i < 2 { keys | Input::SHIFT } else { 0 };
+            w.advance([Input::new(bits).looking(0, 0), Input::new(0)]);
+            let view = view::interpolate(&w, &w, 1.0);
+            let v = &view.players[0];
+            if matches!(v.action, Action::Dodge { .. }) {
+                frames += 1;
+                let got = view::interp::swims_backward(v.travel);
+                assert_eq!(got, back, "keys {keys} frame {frames}: {:?}", v.travel);
+            }
+        }
+        assert!(frames > 8, "keys {keys}: {frames}");
+    }
 }
 
 /// No state steps in one frame on the way into or out of the water.

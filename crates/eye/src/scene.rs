@@ -396,6 +396,14 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, feet: V)
         if s.material == Material::Water && f(s.max.y) - f(s.min.y) > 8.0 {
             albedo = [0.82, 0.92, 0.98];
         }
+        // Water standing on the Underfall's lid: the lake's teal is the
+        // turf's own, and a pool of it could not be told from the ground.
+        if s.material == Material::Water
+            && sim::underfall::is(ground.arena.id)
+            && f(s.min.y) > 150.0
+        {
+            albedo = [0.20, 0.42, 0.85];
+        }
         let jit = 0.93 + 0.14 * jitter((c[0] * 3.0) as i32, (c[2] * 3.0) as i32);
         for k in albedo.iter_mut() {
             *k *= jit;
@@ -943,7 +951,8 @@ fn bodies(
     }
 }
 
-/// **The Underfall's bred creatures**, the awake ones: every box of the body
+/// **The place's bred creatures**, awake or resting at their homes
+/// (`Pool::body_of`): every box of the body
 /// as the game places it (`sim::breed::world::boxes`), and a swarm as its
 /// members. Until 2026-12-23 they were in a tester's words and in no picture:
 /// one struck a five-metre animal a pace off, looking at bare grass.
@@ -958,15 +967,28 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
     };
     let mut boxes = [blank; sim::beast::MAX_PARTS];
     let mut members = [V3::ZERO; 256];
-    for l in world.bred.live.iter().filter(|l| l.here()) {
+    if !world.bred.on {
+        return;
+    }
+    let ground = world.terrain();
+    let high = wild::on_the_lid(world);
+    for kind in wild::drawn_in(world.arena) {
+        let Some(l) = &world.bred.body_of(kind, origin, &ground, high) else {
+            continue;
+        };
         let mut col = species_colour(&format!("bred {}", l.kind), style);
         if !l.alive() {
             col = scale(col, 0.5);
         }
         let foot = v3(l.pos());
-        if wild::swarm_of(l).is_some() {
+        let awake = world.bred.slot_of(kind).is_some();
+        if wild::is_swarm(l.kind as usize) {
             let h = v3(wild::member_half(l.kind as usize));
-            let n = wild::swarm_members(l, now, &world.terrain(), &mut members);
+            let n = if l.alive() {
+                wild::swarm_members(l, now, &ground, &mut members)
+            } else {
+                wild::swarm_fallen(l, &ground, &mut members)
+            };
             for at in &members[..n] {
                 let at = v3(*at);
                 obox(
@@ -977,11 +999,19 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
                     [0.0, 0.0, h[1]],
                     col,
                 );
-                mark(cv, at, h[2] * 2.0, col);
+                if awake {
+                    mark(cv, at, h[2] * 2.0, col);
+                }
+            }
+            // One at rest across the lake is one thing far off, not a
+            // hundred bright ones.
+            if !awake {
+                mark(cv, foot, h[2] * 2.0, col);
             }
             continue;
         }
         let n = wild::boxes(l, now, origin, &mut boxes);
+        view::wild::fall(l, &ground, &mut boxes[..n]);
         let mut top = foot[1];
         for b in &boxes[..n] {
             let side = |k: usize, half: Fx| scale(v3(b.axes[k]), f(half));

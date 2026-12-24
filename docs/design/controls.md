@@ -862,7 +862,7 @@ you walked off the edge, jumped short of it or fell past it:
 
 | Part | Knob | Default |
 | --- | --- | --- |
-| Fully off the edge: no part of the body over the top | `Ledge, caught within, past the body` | out to 0.2 m past the body's side |
+| Beside the edge | `Ledge, caught within, past the body` | out to 0.2 m past the body's side, or as near as the rock lets it |
 | Not leaving fast: moving away from the face no faster than this (toward it, any speed) | `Ledge, caught moving away from it at up to` | 2 m/s |
 | At the hands: the top between the shoulder and the arms' reach overhead | `Ledge, caught, top over the feet from` / `up to` | 1.5 m to 2.3 m |
 | Not pushing away: the stick into the wall, along it, or let go | `Walls, into or away within` | 45° |
@@ -873,14 +873,16 @@ the time the top reaches the shoulders the body is two metres out. What is caugh
 off slowly, a jump that falls short against the face, or a fall past an edge with the stick
 toward it; the two knobs above decide how much more of a walk-off is forgiven.
 
-And only an edge a body fits beside, hanging (`Terrain::ledge_near`): nothing solid where it
-would hang and no floor above its feet — which is also what tells a real edge from a seam
-between two boxes. **Nothing is asked of the top.** An edge with no room over it — a lip under a
-roof, a shelf in a wall — is hung from and gone along hand over hand like any other, which is
-what makes a shuffle along a wall something an agility section can be built from; it is only
-never climbed (`Terrain::room_on_top`, asked when the climb would start). And no drop is too
-short, so long as the hanging feet clear the floor: a 2 m boulder is a ledge, a 1.5 m step is
-not. Only a solid's top is a ledge — land too steep to climb is a slope, as it is to the slide.
+**An edge is a hold because it is an edge** (`Terrain::ledge_near`, 2026-12-23): a top with a
+face under it. Room for the hanging body is not asked. Where the rock comes out under the rim she
+hangs out from it (`Ledge, hanging, held out from the rim`, up to 1 m); where a round stone goes in
+under its rim she takes it from inside (`Ledge, caught from under an overhanging rim`, 0.8 m); those
+two only where there is room to stand on top. A sheer edge with no room over it -- a lip under a
+roof, a shelf in a wall -- is hung from and gone along hand over hand like any other, which is what
+makes a shuffle along a wall something an agility section can be built from; it is only never
+climbed (`Terrain::room_on_top`, asked when the climb would start). What is not an edge: a seam
+between two tops within a step of each other, and a rim with somewhere to stand less than a hang
+below it: a 2 m boulder is a ledge, a 1.5 m step is not. Only a solid's top is a ledge — land too steep to climb is a slope, as it is to the slide.
 
 **Hanging** (`state::hang_on`): the catch settles you over `Ledge, catching, settles over` (8
 frames) into a hang `Ledge, hanging, feet under the top` (1.9 m) under the top, facing the

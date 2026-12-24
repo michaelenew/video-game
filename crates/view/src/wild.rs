@@ -1,8 +1,9 @@
 //! **The Underfall's swarms, as the renderer draws them** (bred creatures,
 //! round 4; `sim::breed::swarm`, `sim::breed::world`).
 //!
-//! A swarm is one record in the snapshot -- the creature's own `Live`, whose
-//! count and spread are its genome's -- and **many bodies on the screen**:
+//! A swarm is one record -- the creature's own `Live`, in the snapshot while
+//! it is awake and the table's while it rests (`Pool::body_of`), whose count
+//! and spread are its genome's -- and **many bodies on the screen**:
 //! every member's place is a pure function of that record, the frame and the
 //! floor, so nothing about them is stored and a rollback re-derives them. This
 //! is the one place that turns the records into the members a frame draws:
@@ -18,11 +19,12 @@
 //! on ([`sim::breed::world::balls`]), so a member is never killed alone and a swarm that dies stops being
 //! drawn as many ([`sim::breed::world::swarm_of`]).
 
+use sim::Fx;
 use sim::breed::place::Place;
-use sim::breed::world::{self, LIVE, SWARM_TOTAL};
+use sim::breed::world::{self, SWARM_TOTAL};
 use sim::state::World;
 
-/// The most members drawn at once: every swarm of the Underfall awake.
+/// The most members drawn at once: every swarm of a place, awake or resting.
 pub const MAX_MITES: usize = SWARM_TOTAL;
 
 /// One member of a swarm, as it is drawn.
@@ -34,11 +36,11 @@ pub struct Mite {
     /// heading, turned a little by which member it is, so a cloud is not a
     /// grid of boxes all pointing one way.
     pub yaw: f32,
-    /// Which live slot's swarm it belongs to (its colour, its size).
-    pub slot: u8,
+    /// Which kind's swarm it belongs to (its colour, its size).
+    pub kind: u8,
 }
 
-/// Every member of every live swarm in `w`, written into `out`: as many as
+/// Every member of every swarm in `w`, awake or resting, written into `out`: as many as
 /// there are (at most `out.len()`). Returns how many. The creature of a swarm
 /// that is dead has none, and is drawn as the one body it is.
 pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
@@ -48,16 +50,38 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     let now = w.frame as i32;
     let mut at = [sim::V3::ZERO; sim::breed::mind::MAX_SWARM];
     let mut n = 0;
-    for (slot, l) in w.bred.live.iter().enumerate().take(LIVE) {
-        let Some(record) = world::swarm_in(l, ground) else {
+    let origin = w.map_origin();
+    let high = world::on_the_lid(w);
+    for kind in world::drawn_in(w.arena).filter(|&k| world::is_swarm(k)) {
+        let Some(l) = w.bred.body_of(kind, origin, ground, high) else {
             continue;
         };
-        let count = record.fill(now, ground, &mut at);
+        // One at rest out of sight of everybody costs nothing.
+        let near = |p: &sim::state::Player| {
+            sim::math::wide_len(p.pos.sub(l.pos())).raw() < world::SEEN_FROM.raw()
+        };
+        if w.bred.slot_of(kind).is_none() && !w.players[..w.present()].iter().any(near) {
+            continue;
+        }
+        // Through the sim's own, which knows a creature of the lid from one
+        // of the basin under it, and where a swarm is in the middle of a rush
+        // (`world::swarm_in`). The dead lie where they were, dropped out of
+        // the air.
+        let count = match l.died() {
+            Some(_) => world::swarm_fallen(&l, ground, &mut at),
+            None => world::swarm_members(&l, now, ground, &mut at),
+        };
+        let dropped = l.died().map(|d| drop_of(d as f32));
         let heading = l.facing().raw() as f32 / 65536.0;
         for (i, p) in at[..count].iter().enumerate() {
             let Some(m) = out.get_mut(n) else {
                 return n;
             };
+            let mut p = *p;
+            if let Some(d) = dropped {
+                let floor = ground.top(p.x, p.z, p.y);
+                p.y = p.y.sub(Fx::from_raw((d * 65536.0) as i32)).max(floor);
+            }
             // A twist of up to an eighth of a turn either way, from the index.
             let twist = ((i as u32).wrapping_mul(2_654_435_761) >> 20) as f32 / 4096.0 - 0.5;
             *m = Mite {
@@ -67,12 +91,154 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
                     p.z.raw() as f32 / 65536.0,
                 ],
                 yaw: heading + twist * 0.25,
-                slot: slot as u8,
+                kind: kind as u8,
             };
             n += 1;
         }
     }
     n
+}
+
+/// How far a body has dropped, metres, so many frames after it was let go.
+fn drop_of(frames: f32) -> f32 {
+    let t = frames / 60.0;
+    0.5 * 22.0 * t * t
+}
+
+/// **How far over a body `tall` metres high is, `died` frames after it died**:
+/// nought standing, one on its side. It goes slowly and then all at once, a
+/// tall one slower than a short one, and rocks once as it lands.
+pub fn toppled(died: f32, tall: f32) -> f32 {
+    let span = 16.0 + 18.0 * tall.max(0.1).sqrt();
+    let t = died / span;
+    if t < 1.0 {
+        return t * t * (3.0 - t) * 0.5;
+    }
+    let after = (t - 1.0) * 3.0;
+    1.0 - 0.07 * (after * std::f32::consts::PI).sin().abs() * (-2.5 * after).exp()
+}
+
+/// **A dead creature's fall**, laid over the standing body the simulation
+/// gives (`world::boxes`): it rolls on to its side about the line it faced
+/// along, the way it was knocked, or, a wide one, its legs give way under it; and
+/// it lies on the ground; one that held a wall or
+/// a roof drops to the floor as it goes. Nothing strikes a carcass, so the
+/// fall is the drawing's alone. A pure function of the record.
+pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
+    let Some(died) = l.died() else { return };
+    if boxes.is_empty() {
+        return;
+    }
+    let f = |x: Fx| x.raw() as f32 / 65536.0;
+    let three = |v: sim::V3| [f(v.x), f(v.y), f(v.z)];
+    let back = |v: [f32; 3]| {
+        let x = |k: f32| Fx::from_raw((k * 65536.0) as i32);
+        sim::V3::new(x(v[0]), x(v[1]), x(v[2]))
+    };
+    // The lowest and highest any box reaches.
+    let ends = |b: &world::PartBox| {
+        let reach = f(b.axes[0].y).abs() * f(b.half.x)
+            + f(b.axes[1].y).abs() * f(b.half.y)
+            + f(b.axes[2].y).abs() * f(b.half.z);
+        (f(b.centre.y) - reach, f(b.centre.y) + reach)
+    };
+    let span = |boxes: &[world::PartBox]| {
+        boxes
+            .iter()
+            .map(ends)
+            .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)))
+    };
+    let (low, high) = span(boxes);
+    let over = toppled(died as f32, high - low);
+    // Which side: the one it was knocked toward.
+    let turn = |t: Fx| f(t) * std::f32::consts::TAU;
+    let (face, way) = (turn(l.facing()), turn(l.knocked()));
+    let along = [face.cos(), 0.0, face.sin()];
+    let side = if (way - face).sin() >= 0.0 { 1.0 } else { -1.0 };
+    let (s, c) = (side * over * std::f32::consts::FRAC_PI_2).sin_cos();
+    // About `along`: up goes toward the side it is knocked to.
+    let across = [-along[2], 0.0, along[0]];
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let roll = |v: [f32; 3]| {
+        let (a, o, u) = (dot(v, along), dot(v, across), v[1]);
+        let (o, u) = (o * c + u * s, u * c - o * s);
+        [
+            along[0] * a + across[0] * o,
+            u,
+            along[2] * a + across[2] * o,
+        ]
+    };
+    let foot = three(l.pos());
+    // How high it would lie on its side, each box turned a quarter over: the
+    // width of it. One wider than nine tenths of its height does not go over,
+    // it would lie propped on the ends of its legs: they give way under it.
+    let wide = {
+        let ends = |b: &world::PartBox| {
+            let at = dot(three(b.centre), across);
+            let reach = (0..3)
+                .zip([b.half.x, b.half.y, b.half.z])
+                .map(|(k, h)| dot(three(b.axes[k]), across).abs() * f(h))
+                .sum::<f32>();
+            (at - reach, at + reach)
+        };
+        let (a, b) = boxes
+            .iter()
+            .map(ends)
+            .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+        b - a
+    };
+    if wide > (high - low) * 0.9 {
+        let flat = 1.0 - 0.75 * over;
+        let unit = |v: [f32; 3]| {
+            let n = dot(v, v).sqrt().max(1e-4);
+            [v[0] / n, v[1] / n, v[2] / n]
+        };
+        for b in boxes.iter_mut() {
+            let a = three(b.axes[0]);
+            let up = three(b.axes[2]);
+            let a = unit([a[0], a[1] * flat, a[2]]);
+            let d = dot(up, a);
+            let up = unit([up[0] - a[0] * d, up[1] - a[1] * d, up[2] - a[2] * d]);
+            // Across, on the side it was.
+            let turned = [
+                up[1] * a[2] - up[2] * a[1],
+                up[2] * a[0] - up[0] * a[2],
+                up[0] * a[1] - up[1] * a[0],
+            ];
+            let k = dot(turned, three(b.axes[1])).signum();
+            b.axes = [
+                back(a),
+                back([turned[0] * k, turned[1] * k, turned[2] * k]),
+                back(up),
+            ];
+            let reach = f(b.axes[0].y).abs() * f(b.half.x)
+                + f(b.axes[1].y).abs() * f(b.half.y)
+                + f(b.axes[2].y).abs() * f(b.half.z);
+            let mut c = three(b.centre);
+            c[1] = low + ((c[1] - low) * flat).max(reach * over);
+            b.centre = back(c);
+        }
+    } else {
+        for b in boxes.iter_mut() {
+            let p = three(b.centre);
+            let r = roll([p[0] - foot[0], p[1] - foot[1], p[2] - foot[2]]);
+            b.centre = back([r[0] + foot[0], r[1] + foot[1], r[2] + foot[2]]);
+            for a in b.axes.iter_mut() {
+                *a = back(roll(three(*a)));
+            }
+        }
+    }
+    // On the ground: as low as it stood, or down on to what is under it.
+    let floor = f(ground.top(l.pos().x, l.pos().z, l.pos().y));
+    let rest = if low - floor > 0.5 && ground.water(l.pos().x, l.pos().z).is_none() {
+        (low - drop_of(died as f32)).max(floor)
+    } else {
+        low
+    };
+    let lift = Fx::from_raw(((rest - span(boxes).0) * 65536.0) as i32);
+    for b in boxes.iter_mut() {
+        b.centre.y = b.centre.y.add(lift);
+    }
 }
 
 /// **A stone creature's attack, as the floor markers draw it**

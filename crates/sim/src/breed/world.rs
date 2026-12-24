@@ -23,10 +23,17 @@
 //! is not live is **dormant**, and dormant it is nothing but its row in
 //! [`super::homes`]: a fixed point of the Underfall's map, so it has no
 //! position in the snapshot at all (and none in `World::shift`: the point is in
-//! the map's own coordinates, which a change of frame does not move). A
-//! fighter coming within [`crate::tuning::bred_near`] of a home wakes the
-//! creature there, whole, in the frame it comes, at its full health and at
-//! rest; every fighter further than [`crate::tuning::bred_far`] puts it back.
+//! the map's own coordinates, which a change of frame does not move). **It is
+//! drawn all the same**, standing at its home ([`Pool::resting`]), and a
+//! fighter coming within [`crate::tuning::bred_near`] of that home wakes the
+//! creature there exactly as it stood.
+//!
+//! **Nobody sees one put back** ([`Pool::may_rest`]). A creature further than
+//! [`crate::tuning::bred_far`] from every fighter, or whose slot a nearer
+//! sleeper wants, goes back to rest only standing as its resting body stands,
+//! or when neither it nor its home is on anybody's screen. Until then it keeps
+//! its slot, walks home if it has nobody to fight, and the sleeper stays a
+//! resting body.
 //! **Both are decided in `advance`, from the snapshot alone** -- the fighters'
 //! positions and this table -- so a rollback makes the same choice. A creature
 //! that died stays dead ([`Pool::slain`]).
@@ -100,6 +107,38 @@ pub fn kinds_of(arena: crate::arena::ArenaId) -> std::ops::Range<usize> {
         0..0
     }
 }
+
+/// **Which rows of [`TABLE`] are drawn in a place, awake or resting**: its own,
+/// and from anywhere in the valley the Great Wood's, which is in sight before a
+/// fighter crosses into it. Asked only where the pool is on ([`Pool::on`]).
+pub fn drawn_in(arena: crate::arena::ArenaId) -> std::ops::Range<usize> {
+    if crate::underfall::is(arena) {
+        0..KINDS
+    } else {
+        KINDS..ALL
+    }
+}
+
+/// The most bodies there are to draw in one place: a row each.
+pub const MOST_DRAWN: usize = if KINDS > WOOD_KINDS {
+    KINDS
+} else {
+    WOOD_KINDS
+};
+
+/// **How far off a creature is drawn, and counts as seen**, metres. It is past
+/// the length of the Underfall, so nothing there is ever cut off; in the valley
+/// it is well into the fog, where a two-metre animal is three pixels tall.
+pub const SEEN_FROM: Fx = Fx::from_int(600);
+
+/// How near its resting place (metres) and heading (turns) a creature stands
+/// for the resting body to be the same to the eye.
+const AS_IT_LAY: (Fx, Fx) = (Fx::ratio(1, 8), Fx::ratio(1, 128));
+
+/// How much nearer (metres) than an awake one a sleeper has to be to take its
+/// slot, so two at one distance do not change places every frame.
+const NEARER_BY: Fx = Fx::ratio(1, 2);
+
 /// **The Underfall's relicts**: a bit a row of the Underfall whose baked ecology
 /// says it died out (`ecology_baked::Placed::lives`). The pool has no way to
 /// remove a row, so what the web does not carry is not woken: it is asleep for
@@ -230,6 +269,95 @@ impl Live {
     pub fn facing(&self) -> Fx {
         Fx::from_raw(self.facing as i32)
     }
+
+    /// **How many frames ago it died**: from one, on the frame after, up to
+    /// [`LAIN`], where it stops. `None` for a living one. The clock whatever draws
+    /// the fall runs on, in the snapshot so that a frame made again falls the
+    /// same; in a field a dead creature has no other use for, so no byte.
+    pub fn died(&self) -> Option<u16> {
+        (self.here() && self.health <= 0).then_some(self.act_a.max(0) as u16)
+    }
+
+    /// Which way a dead one was knocked, turns from `+x` toward `+z`: away
+    /// from the fighter nearest it as it died.
+    pub fn knocked(&self) -> Fx {
+        Fx::from_raw(self.act_b as i32)
+    }
+
+    /// The frame a dead one died on: where a dead swarm's members stopped.
+    pub fn stopped(&self) -> i32 {
+        self.dist
+    }
+}
+
+/// Where the death clock stops, frames: long after the longest fall.
+pub const LAIN: u16 = 600;
+
+/// How many carcasses outlast their records: what the pool's bytes leave.
+pub const CARCASSES: usize = 2;
+
+/// **A carcass with no record**: its row, which way it lies, and where, in
+/// decimetres of the map, so a change of frame does not move it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Carcass {
+    /// Its row, with bit 7 for the side it fell to; [`NONE`] for nobody.
+    kind: u8,
+    /// Which way it faced, in 256ths of a turn.
+    yaw: u8,
+    x: i16,
+    y: i16,
+    z: i16,
+}
+
+impl Carcass {
+    pub const NONE: Carcass = Carcass {
+        kind: NONE,
+        yaw: 0,
+        x: 0,
+        y: 0,
+        z: 0,
+    };
+
+    fn of(l: &Live, map_origin: V3) -> Carcass {
+        let dm = |v: i32, o: Fx| {
+            (((v as i64 + o.raw() as i64) * 10 + 32768) >> 16)
+                .clamp(i16::MIN as i64, i16::MAX as i64) as i16
+        };
+        let off = crate::math::wrap_turns(l.knocked().sub(l.facing()));
+        Carcass {
+            kind: l.kind | if off < Fx::ZERO { 0x80 } else { 0 },
+            yaw: ((l.facing as u16) >> 8) as u8,
+            x: dm(l.x, map_origin.x),
+            y: dm(l.y, map_origin.y),
+            z: dm(l.z, map_origin.z),
+        }
+    }
+
+    /// The same as a record, dead long since: what the drawing and the tools
+    /// read, as they read one of the four.
+    fn record(&self, map_origin: V3) -> Option<Live> {
+        if self.kind == NONE {
+            return None;
+        }
+        let m = |dm: i16, o: Fx| ((dm as i64 * 65536 / 10) - o.raw() as i64) as i32;
+        let facing = ((self.yaw as u16) << 8) as i16;
+        let quarter: i16 = if self.kind & 0x80 != 0 {
+            -0x4000
+        } else {
+            0x4000
+        };
+        Some(Live {
+            kind: self.kind & 0x7F,
+            health: 0,
+            x: m(self.x, map_origin.x),
+            y: m(self.y, map_origin.y),
+            z: m(self.z, map_origin.z),
+            facing,
+            act_a: LAIN as i16,
+            act_b: facing.wrapping_add(quarter),
+            ..Live::EMPTY
+        })
+    }
 }
 
 /// What the snapshot holds of the dozen: four live creatures, and which kinds
@@ -249,6 +377,10 @@ pub struct Pool {
     /// a kind is bytes the pool has not got. A fresh world (a restart, the
     /// next match) is the only thing that heals them.
     pub wounds: [u64; 2],
+    /// **Carcasses whose records were wanted for the living**
+    /// ([`Pool::lying`]): they lie on where they fell until a later one takes
+    /// the place of the one furthest from every fighter.
+    pub carcasses: [Carcass; CARCASSES],
     /// The place keeps them (set as the Underfall is stocked).
     pub on: bool,
 }
@@ -258,6 +390,7 @@ impl Pool {
         live: [Live::EMPTY; LIVE],
         slain: 0,
         wounds: [0; 2],
+        carcasses: [Carcass::NONE; CARCASSES],
         on: false,
     };
 
@@ -279,17 +412,96 @@ impl Pool {
     }
 
     /// **Send a creature back to rest** with what it has lost kept: the
-    /// wound rule. A carcass is not kept (it is slain, and stays so).
-    fn rest(&mut self, slot: usize) {
+    /// wound rule. A dead one stays slain, and lies on as a [`Carcass`].
+    fn rest(&mut self, slot: usize, map_origin: V3, fighters: &[Subject]) {
         let l = self.live[slot];
+        if l.here() && !l.alive() {
+            let away = |c: &Carcass| match c.record(map_origin) {
+                None => Fx::MAX,
+                Some(r) => fighters
+                    .iter()
+                    .map(|f| gap(f.at, r.pos()))
+                    .min_by_key(|d| d.raw())
+                    .unwrap_or(Fx::ZERO),
+            };
+            let mut goes = 0;
+            for i in 1..CARCASSES {
+                if away(&self.carcasses[i]) > away(&self.carcasses[goes]) {
+                    goes = i;
+                }
+            }
+            self.carcasses[goes] = Carcass::of(&l, map_origin);
+        }
         if l.alive() {
-            let kind = l.kind as usize;
-            let full = health_of(kind).max(1);
-            let lost = (full - l.health as i32).clamp(0, full);
-            let quarters = ((lost * 4 + full / 2) / full).clamp(0, 3) as u8;
-            self.set_wound(kind, quarters);
+            self.set_wound(l.kind as usize, lost_of(&l));
         }
         self.live[slot] = Live::EMPTY;
+    }
+
+    /// **The carcasses that have no record left**, as records dead long since.
+    pub fn lying(&self, map_origin: V3) -> [Option<Live>; CARCASSES] {
+        self.carcasses.map(|c| c.record(map_origin))
+    }
+
+    /// **The body a sleeper is drawn as**: standing at its home, exactly as it
+    /// will be the frame it wakes. `None` for a kind that is awake (it has a
+    /// record of its own), slain or a relict. A function of the table, the
+    /// pool and the ground, so it is nothing in the snapshot; what draws an
+    /// awake one ([`boxes`], [`swarm_in`]) draws this.
+    ///
+    /// `high`: asked from on the Underfall's lid, where some kinds have a second
+    /// home (`crate::shelf::open`): there it is that one's body.
+    pub fn resting(
+        &self,
+        kind: usize,
+        map_origin: V3,
+        place: &dyn Place,
+        high: bool,
+    ) -> Option<Live> {
+        let lid = high && lid_flat(kind, map_origin).is_some();
+        let gone = !self.on || (self.slain | RELICTS) >> kind & 1 != 0;
+        (!gone && self.slot_of(kind).is_none())
+            .then(|| born(kind, map_origin, place, self.wound_of(kind), lid))
+    }
+
+    /// **The body of a kind, awake or resting**: what the pictures and the play
+    /// tool ask, a kind at a time over [`drawn_in`].
+    pub fn body_of(
+        &self,
+        kind: usize,
+        map_origin: V3,
+        place: &dyn Place,
+        high: bool,
+    ) -> Option<Live> {
+        match self.slot_of(kind) {
+            Some(slot) => Some(self.live[slot]),
+            None => self.resting(kind, map_origin, place, high).or_else(|| {
+                // Or its carcass, if it is one of those that lie on.
+                self.lying(map_origin)
+                    .into_iter()
+                    .flatten()
+                    .find(|l| l.kind as usize == kind)
+            }),
+        }
+    }
+
+    /// **May the creature in this slot be put back to rest, unseen?** Where it
+    /// stands as its resting body does, or where neither it nor the home it
+    /// would be drawn at is on anybody's screen. A carcass has no home to go
+    /// to: it is asked only of where it lies.
+    fn may_rest(&self, slot: usize, place: &dyn Place, map_origin: V3, seen: Seen) -> bool {
+        let l = &self.live[slot];
+        let wide = girth_of(l.kind as usize);
+        if !l.alive() {
+            return !seen(l.pos(), wide);
+        }
+        let r = born(l.kind as usize, map_origin, place, lost_of(l), up(l));
+        let turned = super::actor::wrap_half(l.facing().sub(r.facing())).abs();
+        let as_it_lay = l.act == 0
+            && l.surface == r.surface
+            && gap(l.pos(), r.pos()) <= AS_IT_LAY.0
+            && turned <= AS_IT_LAY.1;
+        as_it_lay || !(seen(l.pos(), wide) || seen(r.pos(), wide))
     }
 
     /// The slot a kind is live in.
@@ -315,6 +527,13 @@ impl Pool {
         if self.wounds != [0; 2] {
             put(self.wounds[0]);
             put(self.wounds[1]);
+        }
+        for c in self.carcasses.iter().filter(|c| c.kind != NONE) {
+            put(c.kind as u64
+                | (c.yaw as u64) << 8
+                | (c.x as u16 as u64) << 16
+                | (c.y as u16 as u64) << 32
+                | (c.z as u16 as u64) << 48);
         }
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
@@ -636,6 +855,106 @@ pub fn soft_places(kind: usize) -> (usize, Fx) {
     })
 }
 
+/// **A kind's second home, on the Underfall's lid** (`crate::shelf::open`):
+/// the point, at the lid's top, in the world. A kind has one record, so it is
+/// at whichever of its two homes a fighter is near: the basin's, or this.
+fn lid_flat(kind: usize, origin: V3) -> Option<V3> {
+    crate::shelf::open::fauna::home(kind).map(|(x, z)| {
+        V3::new(
+            Fx::from_int(x).sub(origin.x),
+            Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(origin.y),
+            Fx::from_int(z).sub(origin.z),
+        )
+    })
+}
+
+/// Whether a creature is one of the lid's now: by where it is, so the record
+/// needs nothing more.
+fn up(l: &Live) -> bool {
+    l.y > Fx::from_int(crate::underfall::layout::SHELF_TOP - 1).raw()
+        && crate::shelf::open::fauna::home(l.kind as usize).is_some()
+}
+
+/// The lid's floor for a creature that is up there.
+fn lid_of<'a>(l: &Live, place: &'a dyn Place) -> Option<Lid<'a>> {
+    up(l).then(|| Lid {
+        under: place,
+        top: Fx::from_int(crate::underfall::layout::SHELF_TOP),
+    })
+}
+
+/// How far over the Oven's two distances a fighter wakes one of the lid's
+/// from, and leaves it at.
+fn seen_from_afar() -> Fx {
+    Fx::from_int(crate::shelf::open::fauna::SEEN)
+}
+
+/// **The walk of an animal of the lid** with no fighter near: toward a point
+/// going round its home, a function of the frame alone, so it costs the
+/// snapshot nothing. `None` with a fighter near, or if it has no ring.
+fn ambled(
+    brain: &Brain,
+    me: &Actor,
+    now: i32,
+    kind: usize,
+    fighters: &[Subject],
+    map_origin: V3,
+) -> Option<Choice> {
+    use crate::shelf::open::fauna;
+    let h = fauna::row(kind)?;
+    let calm = Fx::from_int(fauna::CALM);
+    if fighters.iter().any(|f| gap(f.at, me.at) <= calm) {
+        return None;
+    }
+    let turn = Fx::ratio(now.rem_euclid(h.round), h.round);
+    let beat = Fx::from_int(h.beat);
+    let home = lid_flat(kind, map_origin)?;
+    let to = V3::new(
+        home.x.add(cos_turns(turn).mul(beat)),
+        me.at.y,
+        home.z.add(sin_turns(turn).mul(beat)),
+    );
+    Some(if gap(to, me.at) <= Fx::ONE {
+        Choice::Stand
+    } else {
+        brain.amble(me, to, Fx::ratio(fauna::AMBLE, 100))
+    })
+}
+
+/// How far from its position anything a kind is drawn as reaches: its body, or
+/// the disc its swarm is spread on.
+fn girth_of(kind: usize) -> Fx {
+    bound_of(kind).max(TABLE[kind].genome.mind.swarm.spread)
+}
+
+/// How much of its health a creature has lost, in the quarters a rest keeps.
+fn lost_of(l: &Live) -> u8 {
+    let full = health_of(l.kind as usize).max(1);
+    let lost = (full - l.health as i32).clamp(0, full);
+    ((lost * 4 + full / 2) / full).clamp(0, 3) as u8
+}
+
+/// **Which way a kind faces at rest**, turns: toward where walkers come into
+/// its place from ([`homes::WAY_IN`]), up to a twelfth of a turn to either side
+/// by its row, so a crowd of them is not on parade. Fixed, so a sleeper and the
+/// creature that wakes are one body; and toward the way in because most of them
+/// see only ahead: a sleeper with its back to the way never knows who passes.
+fn heading(kind: usize, lid: bool) -> Fx {
+    let (x, z, wx, wz) = match crate::shelf::open::fauna::home(kind).filter(|_| lid) {
+        // On the lid, toward where the climb comes out.
+        Some((x, z)) => (x, z, homes::CLIMB_OUT.0, homes::CLIMB_OUT.1),
+        None => {
+            let (x, z) = homes::home(kind);
+            let (wx, wz) = homes::WAY_IN[(kind >= KINDS) as usize];
+            (x, z, wx, wz)
+        }
+    };
+    let straight = crate::math::atan2_turns(Fx::from_int(wz - z), Fx::from_int(wx - x));
+    // The golden ratio's share of a turn a row, which spreads any run of them.
+    let off = super::actor::wrap_half(Fx::from_raw((kind as i32 * 40_503) & 0xFFFF));
+    super::actor::wrap_half(straight.add(off.mul(fx(1, 6))))
+}
+
 /// Where a kind's home is in the world on the flat, no floor under it: what a
 /// distance to it is taken to.
 fn home_flat(kind: usize, origin: V3) -> V3 {
@@ -647,12 +966,76 @@ fn home_flat(kind: usize, origin: V3) -> V3 {
     )
 }
 
+/// **The floor of a creature that lives on the lid**: a [`Terrain`] answers
+/// the basin's floor for any point under the roof, so this one answers the
+/// lid's top, flat. A creature up there steps onto nothing and falls off
+/// nothing: over a hole it is the lid still (no home is near one).
+///
+/// [`Terrain`]: crate::arena::Terrain
+struct Lid<'a> {
+    under: &'a dyn Place,
+    top: Fx,
+}
+
+impl Place for Lid<'_> {
+    fn floor(&self, _: Fx, _: Fx) -> Fx {
+        self.top
+    }
+    fn top(&self, _: Fx, _: Fx, _: Fx) -> Fx {
+        self.top
+    }
+    fn buried(&self, at: V3) -> bool {
+        self.under.buried(at)
+    }
+    fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+        None
+    }
+    fn water_column(&self, _: Fx, _: Fx) -> Option<(Fx, Fx)> {
+        None
+    }
+    fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
+        self.under.shot_run(from, dir, budget)
+    }
+    fn shot_cost(&self, a: V3, b: V3) -> Fx {
+        self.under.shot_cost(a, b)
+    }
+    fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+        None
+    }
+    fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
+        self.under.wall(at, normal, height)
+    }
+    fn clear(&self, from: V3, to: V3) -> bool {
+        self.under.clear(from, to)
+    }
+    fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
+        self.under.room(from, dir, reach)
+    }
+}
+
 /// Where a kind's home is in the world: the map's point, less the origin the
 /// world is run from, standing on its floor.
 pub fn home_in(kind: usize, origin: V3, place: &dyn Place) -> V3 {
     let (x, z) = homes::home(kind);
     let (x, z) = (Fx::from_int(x).sub(origin.x), Fx::from_int(z).sub(origin.z));
     V3::new(x, place.floor(x, z), z)
+}
+
+/// The home of the two a creature is at: the lid's, or its own.
+fn home_of(kind: usize, origin: V3, place: &dyn Place, lid: bool) -> V3 {
+    match lid_flat(kind, origin) {
+        Some(at) if lid => at,
+        _ => home_in(kind, origin, place),
+    }
+}
+
+/// **Is anybody here on the Underfall's lid?** What the drawing asks, to know
+/// which of its two homes a kind is drawn asleep at.
+pub fn on_the_lid(w: &crate::state::World) -> bool {
+    crate::underfall::is(w.arena)
+        && w.players[..w.present()].iter().any(|p| {
+            p.pos.y.add(w.map_origin().y) > Fx::from_int(crate::underfall::layout::SHELF_TOP - 2)
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -669,13 +1052,12 @@ fn turn_to(t: Fx) -> i16 {
 
 /// The brain's glances are centimetres off the creature's home; a point of the
 /// world is the map's, so is its home.
-fn origin_of(kind: usize, map_origin: V3) -> V3 {
-    let (x, z) = homes::home(kind);
-    V3::new(
-        Fx::from_int(x).sub(map_origin.x),
-        Fx::ZERO,
-        Fx::from_int(z).sub(map_origin.z),
-    )
+fn origin_of(l: &Live, map_origin: V3) -> V3 {
+    let kind = l.kind as usize;
+    match lid_flat(kind, map_origin) {
+        Some(at) if up(l) => at,
+        _ => home_flat(kind, map_origin),
+    }
 }
 
 fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
@@ -814,6 +1196,21 @@ impl Stepped {
     };
 }
 
+/// **Could anybody see a body this wide standing there?** What
+/// [`Pool::step`] is handed to ask with: the world's answer is
+/// `aim::on_screen`'s, of every fighter, within [`SEEN_FROM`].
+pub type Seen<'a> = &'a dyn Fn(V3, Fx) -> bool;
+
+/// What a creature told to go back to its home is told.
+#[derive(Clone, Copy, Debug)]
+struct Homeward {
+    at: V3,
+    facing: Fx,
+    /// No fighter is within `bred_far` of it: what it remembers of one does
+    /// not hold it.
+    left: bool,
+}
+
 impl Pool {
     /// **One frame of every creature**: wake and rest them, then let each
     /// sense, decide, move and throw. `fighters` are those in the fight, alive
@@ -826,12 +1223,14 @@ impl Pool {
         place: &dyn Place,
         map_origin: V3,
         kinds: std::ops::Range<usize>,
+        seen: Seen,
     ) -> Stepped {
         let mut out = Stepped::NONE;
         if !self.on {
             return out;
         }
-        self.tend(fighters, place, map_origin, kinds);
+        self.lie(now, fighters);
+        let homeward = self.tend(fighters, place, map_origin, kinds, seen);
         if !self.live.iter().any(Live::alive) {
             return out;
         }
@@ -847,14 +1246,19 @@ impl Pool {
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
         }
-        let around = Surroundings { place, mates: &[] };
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
             if !l.alive() {
                 continue;
             }
             let kind = l.kind as usize;
-            let origin = origin_of(kind, map_origin);
+            let origin = origin_of(l, map_origin);
+            let lid = lid_of(l, place);
+            let place: &dyn Place = match &lid {
+                Some(lid) => lid,
+                None => place,
+            };
+            let around = Surroundings { place, mates: &[] };
             let stunned = l.stun > 0;
             if stunned {
                 // A flinch: the windup in hand is lost, and it stands.
@@ -876,7 +1280,23 @@ impl Pool {
                 let choice = if stunned {
                     Choice::Stand
                 } else {
-                    k.brain.think_in(&k.actor, now, &around)
+                    let choice = k.brain.think_in(&k.actor, now, &around);
+                    homeward[slot]
+                        .and_then(|h| k.brain.lie_down(&k.actor, now, h.at, h.facing, h.left))
+                        .unwrap_or(choice)
+                };
+                // One of the lid's with nobody about walks its ring.
+                let choice = match choice {
+                    Choice::Hold | Choice::Stand
+                        if !stunned
+                            && lid.is_some()
+                            && k.actor.idle()
+                            && homeward[slot].is_none() =>
+                    {
+                        ambled(&k.brain, &k.actor, now, kind, fighters, map_origin)
+                            .unwrap_or(choice)
+                    }
+                    _ => choice,
                 };
                 let share = match choice {
                     Choice::Go { share, .. } => (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16,
@@ -922,107 +1342,171 @@ impl Pool {
         out
     }
 
-    /// **Wake and rest**: from the fighters' places and this table alone.
+    /// **The dead lie**: their clocks run ([`Live::died`]), and on the first
+    /// frame which way they were knocked is settled.
+    fn lie(&mut self, now: i32, fighters: &[Subject]) {
+        for l in self.live.iter_mut().filter(|l| l.here() && l.health <= 0) {
+            if l.act_a == 0 {
+                let at = l.pos();
+                let from = fighters
+                    .iter()
+                    .map(|f| f.at)
+                    .min_by_key(|f| gap(*f, at).raw())
+                    .unwrap_or(at);
+                let way = crate::math::atan2_turns(at.z.sub(from.z), at.x.sub(from.x));
+                l.act_b = crate::math::wrap_turns(way).raw().clamp(-32768, 32767) as i16;
+                l.dist = now;
+            }
+            l.act_a = (l.act_a + 1).min(LAIN as i16);
+        }
+    }
+
+    /// **Wake and rest**: from the fighters' places, what they can see and this
+    /// table alone.
     ///
     /// **The four nearest are the ones awake** (round 4: forty kinds, four
     /// slots). A sleeper whose home a fighter has come within `bred_near`
     /// of is a candidate; the nearest candidate to any fighter takes a free
     /// slot, and with none free it takes the place of whichever awake one is
-    /// **farthest from a fighter** (a carcass first, then by where the
-    /// creature stands now) if the candidate's home is nearer than that: the
-    /// farthest goes back to rest whole, as one the fighters left does. Each
+    /// **farthest from a fighter** and may be put back unseen
+    /// ([`Pool::may_rest`]), if the candidate's home is nearer than that. A
+    /// carcass goes first: one nobody sees before any living one, and one that
+    /// is seen last of all, so the dead never keep a sleeper from waking. Each
     /// swap lowers the sum of the awake ones' distances, so it ends, and a
     /// frame has at most `LIVE` of them. Ties go to the lower row.
+    ///
+    /// Returns who is wanted back at rest and could not be put there: they
+    /// walk home, if they have nobody to fight.
     fn tend(
         &mut self,
         fighters: &[Subject],
         place: &dyn Place,
         map_origin: V3,
         kinds: std::ops::Range<usize>,
-    ) {
+        seen: Seen,
+    ) -> [Option<Homeward>; LIVE] {
         let near = tuning::bred_near();
         let far = tuning::bred_far();
+        let mut homeward = [None; LIVE];
+        let send = |l: &Live, left: bool| {
+            let kind = l.kind as usize;
+            l.alive().then(|| Homeward {
+                at: home_of(kind, map_origin, place, up(l)),
+                facing: heading(kind, up(l)),
+                left,
+            })
+        };
         // Rest those every fighter has left, wounds kept.
-        let mut gone = [0usize; LIVE];
-        let mut n_gone = 0;
-        for (i, l) in self.live.iter().enumerate().filter(|(_, l)| l.here()) {
-            let at = l.pos();
-            if !fighters.iter().any(|f| gap(f.at, at) <= far) {
-                gone[n_gone] = i;
-                n_gone += 1;
+        for (slot, home) in homeward.iter_mut().enumerate() {
+            let l = self.live[slot];
+            let far = if up(&l) {
+                far.mul(seen_from_afar())
+            } else {
+                far
+            };
+            if !l.here() || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {
+                continue;
+            }
+            if self.may_rest(slot, place, map_origin, seen) {
+                self.rest(slot, map_origin, fighters);
+            } else {
+                *home = send(&l, true);
             }
         }
-        for &slot in &gone[..n_gone] {
-            self.rest(slot);
-        }
-        // Which sleepers a fighter is within reach of, and the nearest fighter
-        // to each: once a frame (a swap changes who is awake, not where a
-        // home is). A home that is further than `near` along either axis is
-        // out before it costs a square root.
-        let mut reach: [Option<(Fx, V3)>; ALL] = [None; ALL];
+        // Which sleepers a fighter is within reach of, and how far the nearest
+        // fighter is from each: once a frame (a swap changes who is awake, not
+        // where a home is). A home that is further than `near` along either
+        // axis is out before it costs a square root.
+        let mut reach: [Option<(Fx, bool)>; ALL] = [None; ALL];
         for (kind, r) in reach.iter_mut().enumerate() {
             if !kinds.contains(&kind) || (self.slain | RELICTS) >> kind & 1 != 0 {
                 continue;
             }
-            let flat = home_flat(kind, map_origin);
-            for f in fighters {
-                if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
-                    continue;
-                }
-                let d = gap(f.at, flat);
-                if d <= near && r.is_none_or(|(b, _)| d < b) {
-                    *r = Some((d, f.at));
+            let both = [
+                Some((home_flat(kind, map_origin), near, false)),
+                lid_flat(kind, map_origin).map(|at| (at, near.mul(seen_from_afar()), true)),
+            ];
+            for (flat, near, lid) in both.into_iter().flatten() {
+                for f in fighters {
+                    if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
+                        continue;
+                    }
+                    let d = gap(f.at, flat);
+                    if d <= near && r.is_none_or(|(b, _)| d < b) {
+                        *r = Some((d, lid));
+                    }
                 }
             }
         }
         // Wake those a fighter has come to, the nearest to one first.
         for _ in 0..2 * LIVE {
-            let mut best: Option<(Fx, usize, V3)> = None;
+            let mut best: Option<(Fx, usize, bool)> = None;
             for (kind, r) in reach.iter().enumerate() {
-                let Some((d, who)) = *r else { continue };
+                let Some((d, lid)) = *r else { continue };
                 if self.slot_of(kind).is_some() {
                     continue;
                 }
                 if best.is_none_or(|(b, _, _)| d < b) {
-                    best = Some((d, kind, who));
+                    best = Some((d, kind, lid));
                 }
             }
-            let Some((d, kind, who)) = best else {
+            let Some((d, kind, lid)) = best else {
                 break;
             };
             let slot = match self.live.iter().position(|l| !l.here()) {
                 Some(slot) => slot,
                 None => {
-                    // Full: the farthest awake one, if the newcomer is nearer.
-                    let mut farthest: Option<((bool, i32, u8), usize)> = None;
+                    // Full: of the awake ones further off than the newcomer,
+                    // the farthest that nobody would see go.
+                    let mut goes: Option<((u8, i32, u8), usize)> = None;
+                    let mut wanted: Option<((i32, u8), usize)> = None;
                     for (slot, l) in self.live.iter().enumerate() {
                         let away = fighters
                             .iter()
                             .map(|f| gap(f.at, l.pos()))
                             .min_by_key(|d| d.raw())
                             .unwrap_or(Fx::ZERO);
-                        let key = (!l.alive(), away.raw(), l.kind);
-                        if farthest.is_none_or(|(k, _)| key > k) {
-                            farthest = Some((key, slot));
+                        if l.alive() && d.add(NEARER_BY) >= away {
+                            continue;
+                        }
+                        let rank = match (l.alive(), self.may_rest(slot, place, map_origin, seen)) {
+                            (false, true) => 2,
+                            (true, true) => 1,
+                            (false, false) => 0,
+                            (true, false) => {
+                                let key = (away.raw(), l.kind);
+                                if wanted.is_none_or(|(k, _)| key > k) {
+                                    wanted = Some((key, slot));
+                                }
+                                continue;
+                            }
+                        };
+                        let key = (rank, away.raw(), l.kind);
+                        if goes.is_none_or(|(k, _)| key > k) {
+                            goes = Some((key, slot));
                         }
                     }
-                    let Some(((dead, away, _), slot)) = farthest else {
+                    let Some((_, slot)) = goes else {
+                        // Nobody may go: the newcomer stays the resting body
+                        // it is, and the farthest starts for home.
+                        if let Some((_, slot)) = wanted
+                            && homeward[slot].is_none()
+                        {
+                            homeward[slot] = send(&self.live[slot], false);
+                        }
                         break;
                     };
-                    if !dead && d.raw() >= away {
-                        break;
-                    }
                     slot
                 }
             };
-            // It wakes facing whoever woke it, with the wounds it went to rest
-            // with; the one it takes the place of goes back to rest with its.
-            let home = home_in(kind, map_origin, place);
-            let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
-            self.rest(slot);
+            // It wakes as it lay, with the wounds it went to rest with; the
+            // one it takes the place of goes back to rest with its.
+            self.rest(slot, map_origin, fighters);
+            homeward[slot] = None;
             let wound = self.wound_of(kind);
-            self.live[slot] = born(kind, home, facing, place, map_origin, wound);
+            self.live[slot] = born(kind, map_origin, place, wound, lid);
         }
+        homeward
     }
 
     /// Hurt a creature; the one that dies stays dead. What was taken.
@@ -1035,9 +1519,15 @@ impl Pool {
         l.health -= dealt as i16;
         if l.health <= 0 {
             self.slain |= 1u64 << l.kind;
+            // Where it died: a rush had carried it on from its record's place.
+            let at = stands(l);
+            (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
             l.act = 0;
             l.index = 0;
             l.stun = 0;
+            // The death clock, and the way it falls ([`Live::died`]).
+            l.act_a = 0;
+            l.act_b = 0;
         } else {
             if dealt > 0 {
                 l.brain.strike();
@@ -1089,10 +1579,20 @@ impl Pool {
     }
 }
 
-/// A fresh creature at its home, facing `facing`: **a clinger on the face
-/// of the cliff it hangs from** (`homes::perch`), high above where a fighter
-/// walks at its foot, and everything else on its floor.
-fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3, wound: u8) -> Live {
+/// A fresh creature at its home, facing the way it rests ([`heading`]): **a
+/// clinger on the face of the cliff it hangs from** (`homes::perch`), high
+/// above where a fighter walks at its foot, and everything else on its floor or
+/// at its depth in the water. It is **where its first step would settle it**,
+/// so what is drawn of a sleeper is what wakes.
+fn born(kind: usize, map_origin: V3, place: &dyn Place, wound: u8, lid: bool) -> Live {
+    let home = home_of(kind, map_origin, place, lid);
+    let on_lid = Lid {
+        under: place,
+        top: Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(map_origin.y),
+    };
+    let place: &dyn Place = if lid { &on_lid } else { place };
+    let origin = home;
+    let mut facing = heading(kind, lid);
     with_kind(kind, |k| {
         let mut l = Live::EMPTY;
         l.kind = kind as u8;
@@ -1100,6 +1600,7 @@ fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3, wo
         l.y = home.y.raw();
         l.z = home.z.raw();
         if k.actor.caps.clings
+            && !lid
             && let Some(((x, z, rise), normal)) = homes::perch(kind)
         {
             let cm = |v: i32| Fx::from_raw(((v as i64 * 65536) / 100) as i32);
@@ -1109,11 +1610,16 @@ fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3, wo
             l.y = place.floor(px, pz).add(cm(rise)).raw();
             l.surface = 1;
             l.wall = normal as u16;
+            // It looks out from its wall.
+            facing = super::actor::wrap_half(Fx::from_raw(normal));
         }
         l.health = (k.health - k.health * wound as i32 / 4).max(1) as i16;
-        l.facing = super::actor::wrap_half(facing)
-            .raw()
-            .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+        l.facing = facing.raw().clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+        l.brain = k.fresh;
+        load(k, &l, 0, origin);
+        k.actor.step_in(place);
+        store(k, &mut l, 0, 0, origin);
+        l.age = 0;
         l.brain = k.fresh;
         l
     })
@@ -1159,7 +1665,7 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
     if !l.here() {
         return 0;
     }
-    let origin = origin_of(l.kind as usize, map_origin);
+    let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
         load(k, l, now, origin);
         let a = &mut k.actor;
@@ -1225,6 +1731,28 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     })
 }
 
+/// **A dead swarm's members where they stopped**, for the drawing: each at the
+/// place it had on the frame the swarm died, over whatever is under it. How
+/// far each has dropped since is the drawing's ([`Live::died`]).
+pub fn swarm_fallen(l: &Live, place: &dyn Place, out: &mut [V3]) -> usize {
+    let mut was = *l;
+    was.health = 1;
+    let lid = lid_of(l, place);
+    let place: &dyn Place = match &lid {
+        Some(lid) => lid,
+        None => place,
+    };
+    match l.died() {
+        Some(_) => swarm_in(&was, place).map_or(0, |r| r.fill(l.stopped(), place, out)),
+        None => 0,
+    }
+}
+
+/// Is this kind drawn as many?
+pub fn is_swarm(kind: usize) -> bool {
+    TABLE[kind].genome.mind.swarm.count > 0
+}
+
 /// The same swarm on its ground: in the middle of a rush its middle goes no
 /// further than what is solid lets it, drawn back toward where it set off.
 pub fn swarm_in(l: &Live, place: &dyn Place) -> Option<super::swarm::SwarmRecord> {
@@ -1232,7 +1760,9 @@ pub fn swarm_in(l: &Live, place: &dyn Place) -> Option<super::swarm::SwarmRecord
     let from = l.pos();
     let up = V3::new(Fx::ZERO, fx(1, 2), Fx::ZERO);
     for _ in 0..4 {
-        if r.at == from || place.clear(from.add(up), r.at.add(up)) {
+        // Clear to the very face of a wall is a middle in the wall's skin.
+        let to = r.at.add(up);
+        if r.at == from || (place.clear(from.add(up), to) && !place.buried(to)) {
             return Some(r);
         }
         r.at = from.add(r.at.sub(from).scale(fx(1, 2)));
@@ -1245,6 +1775,12 @@ pub fn swarm_in(l: &Live, place: &dyn Place) -> Option<super::swarm::SwarmRecord
 /// as its count (at most `out.len()`). Returns how many; none for a creature
 /// that is not a swarm, or is dead.
 pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> usize {
+    // One of the lid's crawls on the lid.
+    let lid = lid_of(l, place);
+    let place: &dyn Place = match &lid {
+        Some(lid) => lid,
+        None => place,
+    };
     swarm_in(l, place).map_or(0, |r| r.fill(now, place, out))
 }
 
@@ -1304,7 +1840,7 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
     if let Some(r) = swarm_of(l) {
         return cloud(&r, out);
     }
-    let origin = origin_of(l.kind as usize, map_origin);
+    let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
         if let Some(p) = &k.posed
             && p.from == (*l, now, origin)
@@ -1355,7 +1891,7 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
     if !l.alive() || l.act != 3 {
         return None;
     }
-    let origin = origin_of(l.kind as usize, map_origin);
+    let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
         if k.actor.genome.organ.magic != super::Magic::Stone {
             return None;

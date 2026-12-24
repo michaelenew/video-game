@@ -1589,3 +1589,367 @@ fn a_body_walks_out_of_every_corner_between_our_rocks() {
     eprintln!("{} corners, {} hold a body", found.len(), bad.len());
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+
+/// **Each animal of the open ground** stands on the lid, wakes when a fighter
+/// comes, moves, and in a minute neither falls through it nor comes near the
+/// drop. The fighter stands 30 m east of each home and takes no harm.
+#[test]
+fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
+    use sim::shelf::open::fauna::HOMES;
+    let top = m(underfall::layout::SHELF_TOP);
+    let mut wrong = Vec::new();
+    for h in HOMES {
+        let mut w = world(Class::Champion);
+        let spot = V3::new(m(h.x + 25), top, m(h.z));
+        let mut first = None;
+        let mut moved = Fx::ZERO;
+        let mut low = top;
+        for _ in 0..60 * 60 {
+            w.players[0].pos = spot;
+            w.players[0].vel = V3::ZERO;
+            w.players[0].health = 1000;
+            w.players[1].pos = spot;
+            w.advance([Input::default(), Input::default()]);
+            let Some(slot) = w.bred.slot_of(h.kind) else {
+                assert!(first.is_none(), "{} went back to rest", h.name);
+                continue;
+            };
+            let p = w.bred.live[slot].pos();
+            low = low.min(p.y);
+            assert!(
+                !underfall::rent::open_to_sky(at_m(p).0, at_m(p).2),
+                "{} is over the drop at {:?}",
+                h.name,
+                at_m(p)
+            );
+            let from = *first.get_or_insert(p);
+            moved = moved.max(sim::math::wide_flat_dist(p, from));
+        }
+        let from = first.unwrap_or_else(|| panic!("{} never woke", h.name));
+        eprintln!(
+            "{}: woke at {:?}, went {:.1} m, lowest {:.1}",
+            h.name,
+            at_m(from),
+            moved.to_f32_for_render(),
+            low.to_f32_for_render()
+        );
+        if low < top {
+            wrong.push(format!("{} fell through", h.name));
+        }
+        if moved <= m(2) {
+            wrong.push(format!("{} never moved", h.name));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Walk toward a point, jumping when the walk stops getting anywhere: what a
+/// player does at a low rock or a fallen trunk.
+fn walks_and_hops(w: &mut World, to: (i32, i32)) -> bool {
+    let (mut best, mut stuck) = (Fx::from_int(10_000), 0);
+    for _ in 0..3600 {
+        let (yaw, left) = toward(w, to);
+        if left.raw() < m(2).raw() {
+            return true;
+        }
+        if left.raw() < best.sub(Fx::ratio(1, 4)).raw() {
+            (best, stuck) = (left, 0);
+        } else {
+            stuck += 1;
+        }
+        let mut keys = Input::W;
+        if stuck % 40 > 20 {
+            keys |= Input::SPACE;
+        }
+        w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+    }
+    false
+}
+
+/// **Every mover and the Novice walk from the climb-out to each lure** of the
+/// open ground, on real input. The animals are put away (the pool off): this
+/// is about the ground.
+#[test]
+fn everyone_walks_from_the_exit_to_every_open_lure() {
+    use sim::shelf::way;
+    let m_of = |line: &[(i32, i32)]| line.to_vec();
+    let out = vec![(-4400, 55900), (-5600, 53600), (-7600, 52800)];
+    let routes: Vec<(&str, Vec<(i32, i32)>)> = vec![
+        (
+            "the seep",
+            [out, vec![(-9800, 49000), (-11000, 46400)]].concat(),
+        ),
+        (
+            "the great bones",
+            [
+                m_of(&way::FIRST_LEG),
+                way::TO_MOUNTAIN[..4].to_vec(),
+                vec![(-19600, 56200)],
+            ]
+            .concat(),
+        ),
+        (
+            "the ring",
+            [
+                m_of(&way::FIRST_LEG),
+                way::TO_PEG[..3].to_vec(),
+                vec![(-10000, 63800), (-12500, 64800), (-14900, 63900)],
+            ]
+            .concat(),
+        ),
+        (
+            "the thicket",
+            [
+                m_of(&way::FIRST_LEG),
+                way::TO_MOUNTAIN[..4].to_vec(),
+                vec![(-18700, 59800)],
+            ]
+            .concat(),
+        ),
+        // Down the crossing's two lines.
+        (
+            "the bones by the hole, from the climb-out",
+            vec![
+                (-4100, 55800),
+                (-4000, 53700),
+                (-4000, 42200),
+                (-4000, 35400),
+                (-4000, 26200),
+                (-4000, 17200),
+                (-4500, 10500),
+                (-11200, 9000),
+            ],
+        ),
+    ];
+    let mut bad = Vec::new();
+    for (who, mut w) in climbers() {
+        w.bred.on = false;
+        for (name, route) in &routes {
+            let mut w = at_the_exit(w.clone());
+            for &p in route {
+                if !walks_and_hops(&mut w, p) {
+                    let at = w.players[0].pos.add(w.map_origin());
+                    bad.push(format!(
+                        "{who}: {name} stops short of {p:?} at {:?}",
+                        at_m(at)
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A world with both seats played.
+fn pair() -> World {
+    let w = World::arrive(
+        [Class::Champion; 2],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        2,
+    );
+    assert_eq!(w.present(), 2);
+    w
+}
+
+/// Stand the two fighters at two points and step `frames`.
+fn two_stand(w: &mut World, a: V3, b: V3, frames: u32) {
+    for _ in 0..frames {
+        for (p, at) in w.players.iter_mut().zip([a, b]) {
+            p.pos = at;
+            p.vel = V3::ZERO;
+            p.health = 1000;
+        }
+        w.advance([Input::default(), Input::default()]);
+    }
+}
+
+/// The two places a kind of the open ground lives: a spot 8 m from its home
+/// on the lid, and one a metre from its home in the basin (four slots go to
+/// the nearest); and a spot out of sight of both (one put back to rest is put back
+/// unseen, `world::SEEN_FROM`).
+fn both_homes(w: &World, kind: usize) -> (V3, V3, V3) {
+    let (x, z) = sim::shelf::open::fauna::home(kind).unwrap();
+    let lid = V3::new(m(x + 8), m(underfall::layout::SHELF_TOP), m(z));
+    let (x, z) = sim::breed::homes::home(kind);
+    let (x, z) = (m(x + 1), m(z));
+    let basin = V3::new(x, w.terrain().relief_at(x, z), z);
+    (lid, basin, V3::new(m(-1400), m(190), m(1700)))
+}
+
+fn on_lid(p: V3) -> bool {
+    p.y >= m(underfall::layout::SHELF_TOP - 1)
+}
+
+/// **One record, two homes**: woken on the lid, a kind stays there while a
+/// second fighter stands at its basin home; with the roof's fighter gone it
+/// is the basin's again; and woken below, the roof's fighter does not pull it
+/// up.
+#[test]
+fn a_kind_awake_at_one_home_stays_while_a_fighter_is_at_the_other() {
+    for h in sim::shelf::open::fauna::HOMES {
+        let mut w = pair();
+        let (lid, basin, far) = both_homes(&w, h.kind);
+        two_stand(&mut w, lid, far, 60);
+        let at = |w: &World| w.bred.slot_of(h.kind).map(|s| on_lid(w.bred.live[s].pos()));
+        assert_eq!(at(&w), Some(true), "{}: not on the lid", h.name);
+        for _ in 0..600 {
+            two_stand(&mut w, lid, basin, 1);
+            assert_eq!(at(&w), Some(true), "{}: it left the lid", h.name);
+        }
+        two_stand(&mut w, far, basin, 5);
+        assert_eq!(at(&w), Some(false), "{}: not back below", h.name);
+        for _ in 0..120 {
+            two_stand(&mut w, lid, basin, 1);
+            // It may roam below; it does not go up.
+            assert_ne!(at(&w), Some(true), "{}: pulled up", h.name);
+        }
+    }
+}
+
+/// **Dead is dead, at both homes**: the pool keeps a slain kind by kind, so
+/// one killed on the lid never wakes in the basin, and one killed below never
+/// wakes on the lid.
+#[test]
+fn a_kind_killed_at_one_home_is_dead_at_the_other() {
+    for h in sim::shelf::open::fauna::HOMES {
+        for up_first in [true, false] {
+            let mut w = pair();
+            let (lid, basin, far) = both_homes(&w, h.kind);
+            let (first, then) = if up_first { (lid, basin) } else { (basin, lid) };
+            two_stand(&mut w, first, far, 60);
+            let slot = w.bred.slot_of(h.kind).expect("awake");
+            w.bred.hurt(slot, 1_000_000);
+            two_stand(&mut w, far, far, 60);
+            two_stand(&mut w, then, far, 120);
+            assert!(
+                w.bred
+                    .slot_of(h.kind)
+                    .is_none_or(|s| !w.bred.live[s].alive()),
+                "{}: up again (killed on the lid: {up_first})",
+                h.name
+            );
+        }
+    }
+}
+
+/// **Room kept for the Creature lead's herd, its hunter and its prey**:
+/// nothing of the open ground stands in these three boxes (x0, x1, z0, z1,
+/// metres).
+#[test]
+fn the_open_ground_keeps_out_of_the_herds_boxes() {
+    const KEPT: [(i32, i32, i32, i32); 3] = [
+        (-320, -225, 480, 560),
+        (-300, -210, 605, 680),
+        (-330, -190, 390, 470),
+    ];
+    let inside = |x: i32, z: i32| {
+        KEPT.iter()
+            .any(|&(a, b, c, d)| x >= a && x <= b && z >= c && z <= d)
+    };
+    for s in sim::shelf::open::part().solids {
+        for (x, z) in [
+            (s.min.x, s.min.z),
+            (s.min.x, s.max.z),
+            (s.max.x, s.min.z),
+            (s.max.x, s.max.z),
+        ] {
+            assert!(
+                !inside(x.raw() >> 16, z.raw() >> 16),
+                "a solid at {x:?} {z:?}"
+            );
+        }
+    }
+    for p in sim::shelf::open::plants() {
+        assert!(!inside(p.x / 100, p.z / 100), "a plant at {} {}", p.x, p.z);
+    }
+    for h in sim::shelf::open::fauna::HOMES {
+        assert!(!inside(h.x, h.z), "{}", h.name);
+    }
+}
+
+/// **The first animal met answers a left click**: from where it is met on the
+/// lid, every mover's left button and the Novice's punch take health off the
+/// near grazer on real input, and in ten seconds of being hit it does not put
+/// anyone near death. The Elementalist's is **held**: her tapped click is
+/// Bolt, which goes through every body by design (`sim::bolt`).
+#[test]
+fn every_left_click_hits_the_near_grazer() {
+    use sim::shelf::open::fauna;
+    let h = fauna::HOMES[0];
+    assert_eq!(h.name, "the near grazer");
+    let mut wrong = Vec::new();
+    for (who, w0) in climbers() {
+        let held = who == "Elementalist";
+        let mut best = (0, 0);
+        for d in [20, 30, 50] {
+            let mut w = w0.clone();
+            w.players[0].pos = V3::new(m(h.x + 20), m(underfall::layout::SHELF_TOP), m(h.z));
+            for _ in 0..30 {
+                w.advance([Input::default(), Input::default()]);
+            }
+            let s = w.bred.slot_of(h.kind).expect("awake");
+            let at = w.bred.live[s].pos();
+            w.players[0].pos = V3::new(at.x.add(Fx::ratio(d, 10)), at.y, at.z);
+            let (full, mine) = (w.bred.live[s].health, w.players[0].health);
+            for f in 0..600u32 {
+                let at = w.bred.live[s].pos();
+                let me = w.players[0];
+                let dv = at.sub(me.pos);
+                let yaw = (sim::math::atan2_turns(dv.z, dv.x).raw() & 0xFFFF) as u16;
+                let middle = V3::new(at.x, at.y.add(Fx::ONE), at.z);
+                let pitch = sim::aim::look_onto_closely(me.pos, yaw, me.aloft, me.clear, middle);
+                let press = f % 45 < if held { 25 } else { 4 };
+                let keys = if press { Input::LEFT } else { 0 };
+                w.advance([Input::looking_at(keys, yaw, pitch), Input::default()]);
+            }
+            let dealt = full - w.bred.live[s].health;
+            let taken = mine - w.players[0].health;
+            eprintln!(
+                "{who} from {:.1} m: dealt {dealt} of {full}, took {taken} of {mine}",
+                d as f32 / 10.0
+            );
+            if dealt as i32 > best.0 {
+                best = (dealt as i32, taken);
+            }
+        }
+        if best.0 == 0 {
+            wrong.push(format!("{who} never hits it"));
+        }
+        if best.1 > w0.players[0].health / 2 {
+            wrong.push(format!("{who} loses {} to it", best.1));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// **What is met first does no harm, and what bites is away from the
+/// climb-out**: a fighter standing by the near grazer for twenty seconds
+/// loses nothing, and every other animal's ring keeps over sixty metres from
+/// where a walker comes out. All of them keep west of x -40 and off the holes.
+#[test]
+fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
+    use sim::shelf::open::fauna::HOMES;
+    let h = HOMES[0];
+    let mut w = world(Class::Champion);
+    let at = V3::new(m(h.x + 3), m(underfall::layout::SHELF_TOP), m(h.z));
+    for _ in 0..1200 {
+        w.players[0].pos = at;
+        w.advance([Input::default(), Input::default()]);
+    }
+    assert_eq!(
+        w.players[0].health,
+        world(Class::Champion).players[0].health
+    );
+    for h in &HOMES {
+        assert!(h.x + h.beat <= -40, "{} comes east of x -40", h.name);
+        assert!(!underfall::rent::open_to_sky(h.x, h.z), "{}", h.name);
+    }
+    for h in &HOMES[1..] {
+        let (dx, dz) = ((h.x + 27) as f32, (h.z - 565) as f32);
+        let near = dx.hypot(dz) - h.beat as f32;
+        assert!(near > 60.0, "{} comes within {near:.0} m", h.name);
+    }
+}
