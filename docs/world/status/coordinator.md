@@ -2800,3 +2800,19 @@ Underfall round 13 goes now.
 - `docs/world/creatures/drops-proposal.md` and `pool-plan.md` are on
   the line for the owner. The pool is not built: Creature's own
   permission check refused the worker; it asks the owner there.
+
+## 2026-12-25 00:02 UTC — Underfall's new start of the climb merged
+
+- Merged whole: 0af43a2a. My gate on the line 2fe80267: PASS 1,235 s
+  (build 557 s), 3,661 passed, TIMING OK.
+- The climb starts straight at the fall: grass, two steps, the first
+  rest and an 8 m lift in one line. A slide down a wall over 20 m up
+  counts as a fall (a wrong jump at the fall costs 3 to 6 s, was 12).
+  Clean climb 53.3 to 56.3 s.
+- Not walked blind (held to the week's reset). Known: a mossy stone
+  by the bank reads as a step; the fall is still straight ahead at the
+  lift's top; a 63 degree turn at the second rest; the Dual mage a
+  metre left can miss. "Click to take the mouse" covers the hunter's
+  first line on the page: Systems', next week.
+- Next in the gate: Look's offer 33 (e276d3ad), the kill and six
+  kinds of hit.
