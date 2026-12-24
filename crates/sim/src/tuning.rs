@@ -7062,3 +7062,13 @@ pub fn herd_stragglers() -> i32 {
 pub fn herd_round() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HerdRound))
 }
+
+/// How long the teacher's flash gathers, frames.
+pub fn teach_warning() -> i32 {
+    oven::scalar(Scalar::TeachWarning)
+}
+
+/// What the teacher's flash deals.
+pub fn teach_damage() -> i32 {
+    oven::scalar(Scalar::TeachDamage)
+}

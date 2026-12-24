@@ -204,8 +204,10 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
 
     // In the middle of the floor, more than four homes are in reach. (A few
     // steps east of where this stood: the den rule moved the huge ones off the
-    // east bank, 2026-12-23, and at x 0 exactly four were left in reach.)
-    let (ax, az) = (Fx::from_int(14), Fx::from_int(99));
+    // east bank, 2026-12-23, and at x 0 exactly four were left in reach. West
+    // of the wreck since 2026-12-24: two lairs left the east for it,
+    // `homes::SETTLED`.)
+    let (ax, az) = (Fx::from_int(-60), Fx::from_int(105));
     stand(&mut w, ax, az);
     let here = w.players[0].pos;
     let in_reach = homes
