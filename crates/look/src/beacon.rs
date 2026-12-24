@@ -1,0 +1,68 @@
+//! **The column of light over a thing lying about** (the recruit's kit and
+//! the morph's parts): there to find it from across the basin, and gone by
+//! the time you are near enough to see the thing itself. From near by five of
+//! them read as poles.
+
+/// Nothing of a column is drawn this near, in metres along the ground.
+pub const GONE: f32 = 25.0;
+/// And all of it from here.
+pub const FULL: f32 = 40.0;
+/// Past here it thins toward a glint,
+pub const FAR: f32 = 80.0;
+/// which it is from here on.
+pub const GLINT: f32 = 160.0;
+/// The alpha of a whole column.
+pub const ALPHA: f32 = 0.3;
+/// How many strengths a column is drawn in: one material each, made once.
+pub const STEPS: usize = 8;
+
+/// How a column `away` metres off is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Column {
+    /// Which of the [`STEPS`] strengths, the last the whole one.
+    pub step: usize,
+    /// Its width, as a share of the whole.
+    pub width: f32,
+}
+
+/// The alpha of strength `step`.
+pub fn alpha(step: usize) -> f32 {
+    ALPHA * (step + 1) as f32 / STEPS as f32
+}
+
+/// The column at `away` metres, or none at all.
+pub fn column(away: f32) -> Option<Column> {
+    let near = ((away - GONE) / (FULL - GONE)).clamp(0.0, 1.0);
+    let far = ((away - FAR) / (GLINT - FAR)).clamp(0.0, 1.0);
+    if near <= 0.0 {
+        return None;
+    }
+    let strength = near * (1.0 - 0.5 * far);
+    Some(Column {
+        step: ((strength * STEPS as f32).ceil() as usize).clamp(1, STEPS) - 1,
+        width: (0.35 + 0.65 * near) * (1.0 - 0.55 * far),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_column_is_gone_near_whole_at_a_distance_and_thin_far_off() {
+        assert_eq!(column(0.0), None);
+        assert_eq!(column(GONE), None);
+        let mut last = 0.0;
+        for k in 1..=15 {
+            let c = column(GONE + k as f32).unwrap();
+            assert!(c.width > last);
+            last = c.width;
+        }
+        let whole = column(FULL).unwrap();
+        assert_eq!((whole.step, whole.width), (STEPS - 1, 1.0));
+        let far = column(GLINT).unwrap();
+        assert!(far.width < 0.5 && far.step < STEPS - 1);
+        assert_eq!(column(1000.0), Some(far));
+        assert!(alpha(STEPS - 1) <= 1.0);
+    }
+}

@@ -47,7 +47,7 @@ pub mod summit;
 pub mod throat;
 pub mod trail;
 
-pub use bark::{is_stem, load as load_trunk, part as trunk_part, stem};
+pub use bark::{is_stem, is_trunk, load as load_trunk, part as trunk_part, stem};
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
 /// into one list of triangles.
@@ -433,7 +433,7 @@ impl Kit {
     /// has the place (to a sixty-fourth of a metre), the way and the colour
     /// (to the last bit of a byte or so) of one before it is that one.
     pub(super) fn weld(&mut self, from: usize) {
-        let mut first = std::collections::HashMap::new();
+        let mut first = pitroof::Fast::default();
         let mut to: Vec<u32> = (0..from as u32).collect();
         let mut kept = from;
         for v in from..self.p.len() {
