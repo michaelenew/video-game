@@ -222,6 +222,7 @@ fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
         "it walks as far as the seen ground goes: {r}"
     );
     // A place by its numbers that has never been on the screen: behind us.
+    let mut s = underfall();
     let r = s.run("go -60 -40 30s");
     plain(&r);
     assert_eq!(reason(&r), "unseen", "{r}");
