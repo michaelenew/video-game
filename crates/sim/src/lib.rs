@@ -33,6 +33,7 @@ pub mod envelope;
 pub mod family;
 pub mod fightspace;
 pub mod fixed;
+pub mod glide;
 pub mod ground;
 pub mod group;
 pub mod gust;

@@ -6842,6 +6842,36 @@ pub fn water_stroke() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterStroke)).max(Fx::ONE)
 }
 
+/// Holding a pod (`crate::glide`), how fast it goes forward.
+pub fn glide_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::GlideSpeed))
+}
+
+/// Holding a pod, how fast it comes down.
+pub fn glide_sink() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::GlideSink))
+}
+
+/// Holding a pod, how fast it turns toward the look, degrees a second.
+pub fn glide_turn() -> i32 {
+    oven::scalar(Scalar::GlideTurn)
+}
+
+/// How near a pod hands take it.
+pub fn glide_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::GlideReach))
+}
+
+/// How many frames a pod draws a body up over.
+pub fn glide_ease() -> u8 {
+    oven::scalar(Scalar::GlideEase).clamp(1, 60) as u8
+}
+
+/// How long a taken pod is gone.
+pub fn glide_regrow() -> u16 {
+    oven::scalar(Scalar::GlideRegrow).clamp(1, 3600) as u16
+}
+
 /// A creature on foot refuses a step into water deeper than this.
 pub fn water_roam_deep() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterRoamDeep))

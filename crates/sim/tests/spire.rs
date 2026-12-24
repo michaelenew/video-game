@@ -340,12 +340,10 @@ fn gap_rise(a: &Solid, b: &Solid) -> (Fx, Fx) {
     )
 }
 
-/// Does any plain jump of a class's -- run, jump, airdodge -- catch a gap?
-fn plain_catches(class: Class, gap: Fx, rise: Fx) -> bool {
-    use sim::envelope::{self as e, Extra};
-    let mut paths = vec![e::off_the_edge(class, Extra::Nothing)];
-    paths.extend(e::airdodge_paths(class));
-    e::widest_caught(&paths, rise).is_some_and(|w| w.raw() >= gap.raw())
+/// Does any plain jump of a class's -- run, jump, airdodge
+/// (`sim::envelope::airdodge_paths`, the plain one among them) -- catch a gap?
+fn plain_catches(paths: &[sim::envelope::Path], gap: Fx, rise: Fx) -> bool {
+    sim::envelope::widest_caught(paths, rise).is_some_and(|w| w.raw() >= gap.raw())
 }
 
 /// **The crown's tricks are tricks**: no plain jump makes the shuttle's gap
@@ -372,8 +370,9 @@ fn the_crown_is_made_only_the_way_it_is_laid_out() {
     ];
     let mut cheats = Vec::new();
     for class in sim::class::MOVERS {
+        let paths = sim::envelope::airdodge_paths(class);
         let (g, r) = gap_rise(&stopped, &rest);
-        if plain_catches(class, g, r) {
+        if plain_catches(&paths, g, r) {
             cheats.push(format!(
                 "{}: the rest, {} m from the shuttle stopped",
                 class.name(),
@@ -382,7 +381,7 @@ fn the_crown_is_made_only_the_way_it_is_laid_out() {
         }
         for (what, deck) in waits {
             let (g, r) = gap_rise(&top, &deck);
-            if plain_catches(class, g, r) {
+            if plain_catches(&paths, g, r) {
                 cheats.push(format!(
                     "{}: the ferry waiting {what}, {} m from the stack's top",
                     class.name(),

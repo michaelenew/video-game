@@ -242,6 +242,44 @@ fn ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake() {
     );
 }
 
+/// **A pod taken, flown and let go under rollback** (`sim::glide`): both
+/// fighters fall to one pod each, turn about, and let go at different frames.
+#[test]
+fn ggrs_synctest_finds_no_desync_over_a_pods_glide() {
+    let mut w = World::arrive(
+        [Class::Champion, Class::DualMage],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        2,
+    );
+    w.pods = [0; sim::glide::PODS.len()];
+    let o = w.map_origin();
+    for (k, p) in w.players.iter_mut().take(2).enumerate() {
+        let one = sim::V3::new(sim::Fx::ZERO, sim::Fx::from_int(1), sim::Fx::ZERO);
+        p.pos = sim::glide::at(k, o).sub(one);
+        p.grounded = false;
+    }
+    let mut took = w.clone();
+    for _ in 0..30 {
+        took.advance([Input::default(); 2]);
+    }
+    assert!(
+        took.players[..2].iter().all(|p| p.glide > 0),
+        "nobody took a pod: the test proved nothing about them"
+    );
+    let flown = |frame: u32, roll: &mut dyn FnMut() -> u64| {
+        let jump = if frame > 60 && roll().is_multiple_of(90) {
+            Input::SPACE
+        } else {
+            0
+        };
+        Input::looking_at(jump, (0xA000 + (frame % 200) * 80) as u16, 0)
+    };
+    let w = synctest_with(w, "a pod's glide", 900, flown);
+    assert!(w.players[..2].iter().all(|p| p.glide == 0), "never let go");
+}
+
 /// **R14 of the Reaver's promise card** (2026-12-16,
 /// `docs/design/exploration/0040_reaver_setups_and_cash_ins.md`): a bout with
 /// a Sentence, a full tally holding and the tally's break replays bit for bit

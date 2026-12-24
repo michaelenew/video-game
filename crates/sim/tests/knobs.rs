@@ -312,6 +312,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "how deep in a rock counts as lost in it, for the way out of last resort between rock and water",
     ),
     (
+        "pub const NEVER: u16 = u16::MAX",
+        "A mark, not a time, in `glide`: the clock of a pod that is not on the map. How long a taken one is gone is the Oven's `GlideRegrow`.",
+    ),
+    (
+        "roll(Fx::from_int(",
+        "The dice of a test in `arena` (`a_resolve_that_asks_first`), which throws bodies at the ground at random to compare two ways of resolving them. It is not compiled into the game.",
+    ),
+    (
         "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
         "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
     ),

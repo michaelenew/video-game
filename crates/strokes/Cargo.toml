@@ -1,0 +1,15 @@
+# The painter of the brush-stroke sheets, `crates/look/src/strokes.rs`, as a
+# crate of its own for `crates/game/build.rs`, which needs that file and
+# nothing `look` rests on. The file stays where it is and `look` has it too.
+# A crate and not a `#[path]` module so that Cargo.toml can ask for this one
+# to be optimised, and leave every other build-time crate alone.
+[package]
+name = "strokes"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+
+[lib]
+path = "../look/src/strokes.rs"
+test = false
+doctest = false

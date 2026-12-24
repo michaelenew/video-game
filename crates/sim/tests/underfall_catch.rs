@@ -46,6 +46,8 @@ fn world(class: Class) -> World {
     // four, twenty-nine homes a dozen metres apart on the floor the way down
     // lands on) would wake and hurt a walker that is being asked about a fall.
     w.bred.on = false;
+    // And the Brackenmaw on its loop, which was a third of every frame.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
     w
 }
 
