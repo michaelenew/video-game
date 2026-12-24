@@ -973,7 +973,10 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
     let ground = world.terrain();
     let high = wild::on_the_lid(world);
     for kind in wild::drawn_in(world.arena) {
-        let Some(l) = &world.bred.body_of(kind, origin, &ground, high) else {
+        let Some(l) = &world
+            .bred
+            .body_of(kind, world.frame as i32, origin, &ground, high)
+        else {
             continue;
         };
         let mut col = species_colour(&format!("bred {}", l.kind), style);

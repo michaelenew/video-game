@@ -616,7 +616,7 @@ impl Session {
             let (origin, ground) = (w.map_origin(), w.terrain());
             let high = sim::breed::world::on_the_lid(w);
             for kind in sim::breed::world::drawn_in(w.arena) {
-                let Some(l) = w.bred.body_of(kind, origin, &ground, high) else {
+                let Some(l) = w.bred.body_of(kind, w.frame as i32, origin, &ground, high) else {
                     continue;
                 };
                 if !l.alive() {
@@ -632,6 +632,9 @@ impl Session {
                     self.bred_move(kind, &l)
                 } else {
                     let words = match l.act {
+                        // `share` is half the raw bits of its share of its top
+                        // speed: over half of it is no walk.
+                        1 if l.share > 1 << 14 => "running",
                         1 => "walking",
                         2 => "under the ground",
                         _ => "standing",
