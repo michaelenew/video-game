@@ -751,6 +751,8 @@ pub fn collar(l: &Limb) -> Solid {
 /// The most a limb's slab is long, and the most one steps to the next.
 const LIMB_SLAB: i32 = 350;
 const LIMB_STEP: i32 = 10;
+/// The most its belly steps: over this a drawn underside cannot lie on it.
+const BELLY_STEP: i32 = 30;
 /// How far down a limb its full width goes, and where its narrower belly
 /// begins under that, hundredths of its depth.
 const BACK: i32 = 55;
@@ -760,7 +762,7 @@ const THIN: i32 = 200;
 
 /// **A limb's solids**, leaning in underneath as a round thing does: its
 /// back, slabs no more than a walked step apart at its full width; its belly,
-/// longer slabs two thirds as wide; a disc at each joint and at its far end;
+/// two thirds as wide, in steps small enough for a drawn face to lie on; a disc at each joint and at its far end;
 /// and its collar. A thin end keeps its width all the way down: a body
 /// jumping up beside a lip that hung out would hit its head.
 pub fn limb_solids(l: &Limb) -> Vec<Solid> {
@@ -772,6 +774,7 @@ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
         let rise = (b.top - a.top).abs();
         let long = ((len + LIMB_SLAB - 1) / LIMB_SLAB).max(1);
         let fine = long.max((rise + LIMB_STEP - 1) / LIMB_STEP);
+        let belly = long.max((rise + BELLY_STEP - 1) / BELLY_STEP);
         let yaw = crate::math::atan2_turns(c(dz), c(dx));
         // `n` slabs over the stretch, each from and to a share of its depth.
         let mut layer = |n: i32, from: i32, to: i32, wide: i32| {
@@ -801,7 +804,7 @@ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
             }
         };
         layer(fine, 0, BACK, 100);
-        layer(long, BELLY, 100, 66);
+        layer(belly, BELLY, 100, 66);
     }
     let mut s = 0;
     for (i, w) in l.nodes.windows(2).enumerate() {
@@ -812,10 +815,18 @@ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
         if i + 2 < l.nodes.len() {
             top = top.min(limb_at(l, s + n.half).top + 10);
         }
+        // Its flat foot no lower than the underside is a little way either
+        // side: on a slope it would hang proud of the drawn face.
+        let reach = n.half * 6 / 10;
+        let under = n
+            .top
+            .max(limb_at(l, s - reach).top)
+            .max(limb_at(l, s + reach).top)
+            - limb_deep(n.half);
         out.push(round(
             n.x,
             n.z,
-            (top - limb_deep(n.half), top),
+            (under.min(top - 30), top),
             (n.half * 2 / 3, n.half),
         ));
     }
