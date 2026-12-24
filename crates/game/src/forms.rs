@@ -2100,12 +2100,6 @@ fn face_bands(seed: u32, total: f32) -> Vec<f32> {
     out.iter().map(|m| m / total).collect()
 }
 
-/// A smooth lumpy ball of leaves: a puff whose rings are pulled about by
-/// `seed`, darker under than over.
-fn crown(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
-    crown_of(kit, at, radii, seed, rgb, (3, 7));
-}
-
 /// A crown of the fewest faces that is still a lump: two rings of six, for a
 /// canopy of hundreds.
 fn crown_lo(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
@@ -2205,70 +2199,6 @@ fn hair(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
     let tip = mid - Vec3::Y * len * 0.5 + sway(1);
     kit.tube(from, mid, r, r * 0.75, 3, ceil1(rgb), None);
     kit.tube(mid, tip, r * 0.75, r * 0.2, 3, ceil1(rgb), None);
-}
-
-/// **A mass of roots** hanging from `from`: a thick trunk of root that
-/// leaves the earth and tapers, three branches off it, a rootlet or two off
-/// each, none of them straight.
-fn root_mass(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
-    let sway =
-        |k: u32, by: f32| Vec3::new(hash01(seed, k, 81) - 0.5, 0.0, hash01(seed, k, 82) - 0.5) * by;
-    let mid = from - Vec3::Y * len * 0.45 + sway(0, len * 0.12);
-    let tip = mid - Vec3::Y * len * 0.55 + sway(1, len * 0.12);
-    kit.tube(from, mid, r, r * 0.6, 6, ceil1(rgb), None);
-    kit.tube(mid, tip, r * 0.6, r * 0.1, 5, ceil1(rgb), Some(ceil1(rgb)));
-    for b in 0..3u32 {
-        let t = 0.2 + 0.25 * b as f32;
-        let start = from.lerp(mid, t);
-        let end =
-            start - Vec3::Y * len * (0.3 + 0.25 * hash01(seed, b, 83)) + sway(b + 2, len * 0.35);
-        kit.tube(
-            start,
-            end,
-            r * 0.42,
-            r * 0.07,
-            4,
-            ceil1(rgb),
-            Some(ceil1(rgb)),
-        );
-        for j in 0..2u32 {
-            let from2 = start.lerp(end, 0.5 + 0.2 * j as f32);
-            let to2 = from2 - Vec3::Y * len * 0.2 + sway(b * 2 + j + 7, len * 0.2);
-            kit.tube(from2, to2, r * 0.25, r * 0.06, 4, ceil1(rgb), None);
-        }
-    }
-}
-
-/// **A hanging lump of turf**: earth let down out of the ceiling, tapering,
-/// with a ring of grass round the root where it leaves the lid.
-fn turf_lump(
-    kit: &mut Kit,
-    from: Vec3,
-    r: f32,
-    len: f32,
-    (earth, grass): ([f32; 3], [f32; 3]),
-    seed: u32,
-) {
-    kit.tube(
-        from,
-        from - Vec3::Y * len,
-        r,
-        r * 0.3,
-        7,
-        ceil1(earth),
-        Some(ceil1(earth)),
-    );
-    for k in 0..4u32 {
-        let a = hash01(seed, k, 84) * std::f32::consts::TAU;
-        let at = from + Vec3::new(a.cos(), 0.0, a.sin()) * r * 0.9 - Vec3::Y * r * 0.3;
-        crown(
-            kit,
-            at,
-            Vec3::new(r * 0.8, r * 0.6, r * 0.8),
-            seed ^ k,
-            vary(grass, hash01(seed, k, 85), look::growth::SPREAD_LEAF),
-        );
-    }
 }
 
 /// **A skyfall**: a river leaving an edge and falling its whole height --
