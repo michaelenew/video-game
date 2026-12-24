@@ -11378,3 +11378,19 @@ doesn't. Feel unnatural. I like the splash, make melee hits splash too."
 **Not done** creatures' blows; a heavier blow's splash is no bigger, as a shot's
 is not.
 **Verdict** open, not yet played.
+
+## 2026-12-24: pack animals fall over when killed
+
+**Changed** a killed Lakestilt goes over from as it stood, slowly and then all at
+once, a grown one in about half a second to half its height and a young one a
+little sooner; at the end of its time it sinks into the ground instead of being
+gone between two frames. Every other pack animal rolls on to its side over the
+same time. The fall runs on the corpse's own clock (`critter::died`), so it costs
+no bytes. One the Brackenmaw has fed on and left does not get up and fall again
+(`critter::leave_lying`).
+**Why** the owner: "animals dying right now just means they freeze then go
+brownish. They need to have a dying animation." The bred animals and the big
+hand-made ones had theirs on 2026-12-23; these still lay down in one frame.
+**Not done** past the hand-over to the far shape a Lakestilt changes from standing
+to lying in one frame, half way over. Not looked at in the game's own picture.
+**Verdict** open, not yet played.

@@ -157,6 +157,8 @@ pub struct Cue {
     pub flinch: f32,
     /// Down: nought on its feet, one on its side.
     pub down: f32,
+    /// How far a corpse at the end of its time has gone into the ground.
+    pub sunk: f32,
     /// The sentinel, the one with a job.
     pub sentinel: bool,
     /// Which body, so no two keep the same time.
@@ -310,7 +312,6 @@ pub fn cue(c: &Critter, sp: &Species, mood: Mood, alpha: f32, slot: usize) -> Cu
         low.to_f32_for_render().min(t_of(up)),
     );
     let flinch_for = 20.0;
-    let alive = c.state != is::DEAD;
     let speed = Vec2(c.vel.x.to_f32_for_render(), c.vel.z.to_f32_for_render()).len();
     Cue {
         young,
@@ -323,7 +324,16 @@ pub fn cue(c: &Critter, sp: &Species, mood: Mood, alpha: f32, slot: usize) -> Cu
         } else {
             0.0
         },
-        down: if alive { 0.0 } else { 1.0 },
+        // Over by its death clock, a tall one slower than a short one; and at
+        // the very end it goes into the ground rather than being gone.
+        down: sim::critter::died(sp, c).map_or(0.0, |d| {
+            crate::wild::toppled(d as f32 + alpha, t_of(up)).max(0.001)
+        }),
+        sunk: if c.state == is::DEAD {
+            smooth(1.0 - (c.timer as f32 - alpha) / SINKS_FOR)
+        } else {
+            0.0
+        },
         sentinel: leads,
         slot,
         defence: defence(c, sp, alpha),
@@ -380,6 +390,9 @@ fn defence(c: &Critter, sp: &Species, alpha: f32) -> Defence {
         lead,
     }
 }
+
+/// A corpse goes into the ground over its last so many frames.
+const SINKS_FOR: f32 = 120.0;
 
 fn t_of(v: Fx) -> f32 {
     v.to_f32_for_render()
@@ -725,15 +738,16 @@ pub fn pose(cue: &Cue) -> Pose {
 
     // Down: on its side, the neck let go.
     if cue.down > 0.0 {
-        p.bone[b::ROOT] = V3::new(Fx::ZERO, Fx::ZERO, fx(0.25 * cue.down));
-        p.hips = V3::new(
-            Fx::ZERO,
-            fx(-(cut.hips_at() as f32 / 100.0) * 0.82 * cue.down),
-            Fx::ZERO,
-        );
+        // Over from as it stood.
+        let hips = cut.hips_at() as f32 / 100.0;
+        let mut lain = p;
+        lain.bone[b::ROOT] = V3::new(Fx::ZERO, Fx::ZERO, fx(0.25));
+        lain.hips = V3::new(Fx::ZERO, fx(-hips * 0.82), Fx::ZERO);
         for bone in [b::NECK1, b::NECK2, b::NECK3] {
-            p.bone[bone] = V3::new(fx(-0.04), Fx::ZERO, Fx::ZERO);
+            lain.bone[bone] = V3::new(fx(-0.04), Fx::ZERO, Fx::ZERO);
         }
+        p = p.blend(&lain, fx(cue.down));
+        p.hips.y = p.hips.y.sub(fx(hips * 0.4 * cue.sunk));
     }
     p
 }
@@ -807,7 +821,7 @@ impl Far {
 /// ([`period`]) and with its phase (`slot` offsets it).
 pub fn far(cue: &Cue) -> Far {
     let bolting = cue.mood == Mood::Bolting && cue.speed > 3.0;
-    if cue.down > 0.0 {
+    if cue.down > 0.5 {
         return Far::Down;
     }
     if cue.speed < 0.2 {
@@ -843,6 +857,7 @@ mod far_tests {
             head: 1.0,
             flinch: 0.0,
             down: 0.0,
+            sunk: 0.0,
             sentinel: false,
             slot: 0,
             defence: Defence::NONE,

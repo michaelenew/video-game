@@ -384,10 +384,13 @@ fn held(sp: &Species, c: &Critter, stance: Option<crate::species::Stance>) -> He
             h.roll = 0.45;
             h.pitch = 0.2;
         }
-        // On its side, and fading as the corpse runs out.
+        // Over on to its side by its death clock, and fading as the corpse runs
+        // out.
         (is::DEAD, _) => {
             let corpse = sim::critter::stat(sp, c.kind, CritterField::Corpse).max(1) as f32;
-            h.roll = std::f32::consts::FRAC_PI_2;
+            let died = sim::critter::died(sp, c).unwrap_or(0) as f32;
+            let tall = sim::critter::stat_fx(sp, c.kind, CritterField::Height).to_f32_for_render();
+            h.roll = std::f32::consts::FRAC_PI_2 * view::wild::toppled(died, tall);
             h.stride = 0.0;
             h.tail = 0.0;
             h.left = (c.timer as f32 / corpse * 4.0).clamp(0.0, 1.0);
