@@ -70,6 +70,6 @@ pub fn spots() -> Vec<Spot> {
             .iter()
             .map(|h| (h.name, (h.x, h.z), fauna::REACH)),
     );
-    out.push(run::SPOT);
+    out.extend([run::SPOT, run::QUARREL]);
     out
 }

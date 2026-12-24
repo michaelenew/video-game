@@ -112,7 +112,7 @@ fn screen_pitch(reply: &str) -> f32 {
 
 /// Six commands of `do attack` on a bred body: the screen is never looked
 /// down past near level (up is the blow's own, a body overhead), the body
-/// stays on it, blows land, and the look the player had is back.
+/// stays on it (but for one dropping on him), blows land, and the look the player had is back.
 fn fights_level(kind: usize, d: i32) {
     fights_level_as("champion", None, kind, d);
 }
@@ -133,8 +133,16 @@ fn fights_level_as(who: &str, weapon: Option<Weapon>, kind: usize, d: i32) {
         if s.world().bred.slain >> kind & 1 != 0 {
             break;
         }
+        // One that climbs may be coming down on him off the wall just then
+        // (its drop): over his head it is on nobody's level screen.
+        let overhead = {
+            let w = s.world();
+            w.bred
+                .slot_of(kind)
+                .is_some_and(|i| w.bred.live[i].pos().y > w.players[0].pos.y.add(Fx::ONE))
+        };
         assert!(
-            r.lines().any(|l| l.starts_with(&format!("b{kind} "))),
+            overhead || r.lines().any(|l| l.starts_with(&format!("b{kind} "))),
             "b{kind} off the screen after attack {i}\n{r}"
         );
         let back = pitch(&mut s);

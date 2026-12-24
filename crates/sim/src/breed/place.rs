@@ -10,7 +10,8 @@
 //!
 //! Every answer is in the place's coordinates, metres.
 
-use crate::arena::Terrain;
+use super::girth::{Disc, Out};
+use crate::arena::{Solid, Terrain};
 use crate::fixed::Fx;
 use crate::math::V3;
 
@@ -116,6 +117,15 @@ pub trait Place {
         Fx::ONE
     }
 
+    /// **What takes a body out of what is solid here** ([`super::girth`]): the
+    /// flat push that clears every one of its discs of everything that stands
+    /// between their undersides and their tops, and how deep it still is after.
+    /// A place with nothing in it answers clear, the default. **A place that
+    /// wraps another has to pass this on**, or its creatures walk through it.
+    fn out_of(&self, _body: &[Disc]) -> Out {
+        Out::CLEAR
+    }
+
     /// The slope of the floor: how much it rises for a metre east and a
     /// metre south, from a half-metre either side of the point.
     fn slope(&self, x: Fx, z: Fx) -> (Fx, Fx) {
@@ -176,6 +186,133 @@ impl Place for Terrain {
 
     fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
         crate::aim::room_along(from, dir, reach, self)
+    }
+
+    /// The same push a fighter gets ([`Solid::side_push`]), a disc at a time,
+    /// the whole body moved by each. Three rounds: a corner is out in two, and
+    /// what is left after three is a place with no room. The solids are read
+    /// once, into a table of [`MOST`].
+    fn out_of(&self, body: &[Disc]) -> Out {
+        const MOST: usize = 64;
+        let Some(first) = body.first() else {
+            return Out::CLEAR;
+        };
+        let (mut lo, mut hi) = (first.at, first.at);
+        for d in body {
+            let r = d.radius;
+            lo = V3::new(
+                lo.x.min(d.at.x.sub(r)),
+                lo.y.min(d.at.y),
+                lo.z.min(d.at.z.sub(r)),
+            );
+            hi = V3::new(
+                hi.x.max(d.at.x.add(r)),
+                hi.y.max(d.top),
+                hi.z.max(d.at.z.add(r)),
+            );
+        }
+        let mut near = [Solid::new(V3::ZERO, V3::ZERO); MOST];
+        let mut n = 0;
+        // A push moves it, so what is a little past it is read too.
+        let pad = V3::new(Fx::ONE, Fx::ZERO, Fx::ONE);
+        let (lo, hi) = (lo.sub(pad), hi.add(pad));
+        for s in self.near_between(lo, hi) {
+            if s.max.y <= lo.y
+                || s.min.y >= hi.y
+                || s.max.x <= lo.x
+                || s.min.x >= hi.x
+                || s.max.z <= lo.z
+                || s.min.z >= hi.z
+            {
+                continue;
+            }
+            // A cliff is a hundred boxes; one no disc could be pushed into is not
+            // asked again.
+            let reach = Fx::ONE;
+            if !body.iter().any(|d| {
+                let r = d.radius.add(reach);
+                d.at.x.add(r) > s.min.x
+                    && d.at.x.sub(r) < s.max.x
+                    && d.at.z.add(r) > s.min.z
+                    && d.at.z.sub(r) < s.max.z
+                    && d.top > s.min.y
+                    && d.at.y < s.max.y
+            }) {
+                continue;
+            }
+            if n < MOST {
+                near[n] = s;
+                n += 1;
+            }
+        }
+        let mut push = V3::ZERO;
+        let mut left = Fx::ZERO;
+        for _ in 0..3 {
+            left = Fx::ZERO;
+            for d in body {
+                // The land itself, where it stands up like a wall: back down it.
+                let (x, z) = (d.at.x.add(push.x), d.at.z.add(push.z));
+                let over = self.relief_at(x, z).sub(d.bank);
+                if over > Fx::ZERO {
+                    let (gx, gz) = self.slope(x, z);
+                    let up = V3::new(gx, Fx::ZERO, gz);
+                    let steep = up.len();
+                    // Nearly level, there is no way down it to be pushed.
+                    if steep > super::fx(1, 4) {
+                        let back = over.div(steep).add(Fx::ratio(1, 50)).min(Fx::ONE);
+                        push = push.sub(up.scale(back.div(steep)));
+                        left = left.max(over);
+                    }
+                }
+                for s in &near[..n] {
+                    if s.max.y <= d.at.y || s.min.y >= d.top {
+                        continue;
+                    }
+                    let (x, z) = (d.at.x.add(push.x), d.at.z.add(push.z));
+                    if let Some(side) = s.side_push(x, z, d.radius, d.at.y, d.top) {
+                        push.x = push.x.add(side.push.0);
+                        push.z = push.z.add(side.push.1);
+                        left = left.max(side.depth);
+                    }
+                }
+            }
+            if left == Fx::ZERO {
+                break;
+            }
+        }
+        if left > super::girth::SLACK && n > 0 {
+            // One box's shortest way out may be into the next: a cliff is many
+            // side by side. So the nearest of the ways round that is out of
+            // them all, up to the metre that was read.
+            let clear = |push: V3| {
+                body.iter().all(|d| {
+                    near[..n].iter().all(|s| {
+                        s.max.y <= d.at.y
+                            || s.min.y >= d.top
+                            || s.side_push(
+                                d.at.x.add(push.x),
+                                d.at.z.add(push.z),
+                                d.radius,
+                                d.at.y,
+                                d.top,
+                            )
+                            .is_none()
+                    })
+                })
+            };
+            for far in [Fx::ratio(1, 4), Fx::ratio(1, 2), Fx::ONE] {
+                for k in 0..8 {
+                    let way = V3::from_turns(Fx::ratio(k, 8)).scale(far);
+                    if clear(way) {
+                        return Out {
+                            push: way,
+                            left: Fx::ZERO,
+                        };
+                    }
+                }
+            }
+        }
+        Out { push, left }
     }
 
     /// **A stub, and honest about it**: the map has no light yet -- no sun,

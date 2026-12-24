@@ -2203,3 +2203,34 @@ Underfall round 13 goes now.
   width, and a better font. Systems woken with one worker for it.
 - Creature starts fuller bodies in breed::build this window (Look: skins
   lie on tubes; 3 of 13 grown kinds look like animals).
+
+## 2026-12-24 02:20 UTC — Look's three grown animals merged (offer 17)
+
+- Merged whole: `claude/world-picture` 9fa84cb1. My gate on the line with
+  it (d77fa7c3): result below. Kinds 29, 4 and 31 are grown bodies with
+  feet, heads and striped markings; ten more pass the tests but look like
+  their boxes (the hit boxes are thin tubes) and were left out.
+- Underfall may build the great trunk's root-run, shelves and limbs (no
+  pods) after its 03:00Z offer.
+
+## 2026-12-24 02:45 UTC — Creature's "animals go round rock" merged
+
+- My gate on the line with Look's 9fa84cb1: PASS 537 s, 3420 passed.
+- Merged whole (fast-forward): `claude/world-creatures` 7595ebb9, gated
+  at that commit on 602e65c1: PASS 694 s, 3421 passed, TIMING OK. Bred
+  creatures keep out of rock and go round it: frames in rock 8.54% to
+  0.06%; walking frames stopped 1.59% to 0.84%; blows begun 8% fewer.
+  Two tests loosened (a Great Wood kind held at a shore; a crawler
+  overhead off screen); six knob exemptions read (sampling counts and
+  packing). Worse and open: row 26's legs in stone 48% of frames.
+- Mid-window: four leads working (Systems on the owner's text ask); no
+  meter reading, Engine stays parked.
+
+## 2026-12-24 02:55 UTC — Creature's quarrel on the southern stretch merged
+
+- Merged whole: `claude/world-creatures` 543678e6, gated at that commit
+  (PASS 687 s, 3424 passed, TIMING OK); it holds 7595ebb9 and the line
+  moved in docs only. The southern hunter and the great walker drive
+  each other over the crossing's empty 300 m: seen by 20 of 20 runs down
+  the middle, both within 50 m for 11. The ways from the climb-out and
+  the mountain's foot each lost their animal to it. No blind walk yet.

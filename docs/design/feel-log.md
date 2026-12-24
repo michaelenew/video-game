@@ -11422,3 +11422,34 @@ and set off again from its first step, up to every other frame: four of the nine
 **Why** a blind walk's log. The same three walks still call the plain's southern
 half empty; the run is at the north end.
 **Verdict** open, not yet played.
+
+## 2026-12-24: animals go round rock
+
+**Changed** bred creatures keep out of rock by their whole length, and go round
+what they meet: the first open way off the one they want, keeping to the side they
+took for a few seconds, with water they will not wade counted as closed. With only
+water in the way they go along the shore while that brings them nearer. One wedged
+between a stone and deep water turns where it stands, brushing the stone, rather than
+stand there. A crawler by a wall now goes up it, and may drop on you.
+**Why** the owner: "Some animals will still walk into / through parts of the terrain
+or big stone outcroppings."
+**Tried and reverted** letting a nose sink a quarter of its reach into a bank (more in
+the land, no fewer stops); springing a clinger clear of its wall in one frame (a
+1.7 m jump on screen).
+**Not done** a swarm's members still cross rock in a rush; row 25 sinks into one
+bank; legs still go through stones (2.6% of frames, 8.9% before).
+**Verdict** open, not yet played.
+
+## 2026-12-24: a quarrel on the Shelf's empty stretch
+
+**Changed** the southern hunter (U23) and the great walker (U31) leave their rings and
+share a scene on the way to the lid hole, every 80 seconds: the small one drives
+the giant 110 m north, the giant wheels round and drives it back.
+**Why** a blind walk with the run in it still called this stretch empty. Down its
+middle, from 20 moments of the round, every walker sees it and 18 have three seconds
+of it unbroken; 11 have both animals within 50 m for two seconds.
+**Tried** not carrying the run south: its hunter would be gone from the north end for
+two minutes a time.
+**Not done** at 80 m the small one is a speck. The ways from the climb-out and the
+mountain's foot each lost the animal beside them. Neither minds a walker they pass.
+**Verdict** open, not yet played.

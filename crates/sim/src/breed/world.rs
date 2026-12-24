@@ -454,19 +454,25 @@ impl Pool {
         self.slain != 0 || self.wounds != [0; 2] || self.live.iter().any(Live::here)
     }
 
-    /// **Is there still a hunter for the run to run from?** The hunter dead,
-    /// the others finish the round they are in, for the frame of their score
-    /// must not jump: from the start of the next they graze
-    /// ([`Pool::lie`]). That it has started is kept in the dead one's own
-    /// wound, which nothing else reads, so it is no byte.
-    fn hunted(&self) -> bool {
-        self.slain >> run::HUNTER & 1 == 0 || self.wound_of(run::HUNTER) == 0
+    /// **Which of the ones a scene is about are dead and done with**
+    /// ([`run::Part::foe`]). One dead, the others finish the round they are
+    /// in, for the frame of their score must not jump: from the start of the
+    /// next they graze ([`Pool::lie`]). That it has started is kept in the dead
+    /// one's own wound, which nothing else reads, so it is no byte.
+    fn gone(&self) -> u64 {
+        run::FOES & self.slain & {
+            let mut m = 0;
+            for p in &run::CAST {
+                m |= ((self.wound_of(p.foe) != 0) as u64) << p.foe;
+            }
+            m
+        }
     }
 
     fn hour(&self, now: i32) -> Hour {
         Hour {
             now,
-            hunted: self.hunted(),
+            gone: self.gone(),
         }
     }
 
@@ -1049,7 +1055,7 @@ pub fn soft_places(kind: usize) -> (usize, Fx) {
 /// at whichever of its two homes a fighter is near: the basin's, or this.
 fn lid_flat(kind: usize, origin: V3) -> Option<V3> {
     use crate::shelf::open::fauna;
-    let home = fauna::home(kind).or(run::part(kind).map(|_| run::SPOT.1));
+    let home = fauna::home(kind).or(run::part(kind).map(|p| p.spot.1));
     home.map(|(x, z)| {
         V3::new(
             Fx::from_int(x).sub(origin.x),
@@ -1066,15 +1072,20 @@ fn up(l: &Live) -> bool {
         && lid_flat(l.kind as usize, V3::ZERO).is_some()
 }
 
-/// **What the run's score is read at**: the frame, and whether there is still
-/// a hunter to run from ([`Pool::hunted`]).
+/// **What a scene's score is read at**: the frame, and which kinds are dead
+/// and done with, a bit each ([`Pool::gone`]).
 #[derive(Clone, Copy, Debug)]
 struct Hour {
     now: i32,
-    hunted: bool,
+    gone: u64,
 }
 
 impl Hour {
+    /// Whether a part still has the other one it is about.
+    fn hunted(self, part: &run::Part) -> bool {
+        self.gone >> part.foe & 1 == 0
+    }
+
     fn after(self, frames: i32) -> Hour {
         Hour {
             now: self.now + frames,
@@ -1097,7 +1108,7 @@ fn lid_home(kind: usize, hour: Hour, origin: V3) -> Option<(V3, Fx)> {
 
 /// Where the score of the run has an animal, in the world, on the lid.
 fn run_flat(part: &run::Part, hour: Hour, origin: V3) -> V3 {
-    let (x, z) = run::at(part, hour.now, hour.hunted);
+    let (x, z) = run::at(part, hour.now, hour.hunted(part));
     V3::new(
         x.sub(origin.x),
         Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(origin.y),
@@ -1116,7 +1127,14 @@ fn lid_of<'a>(l: &Live, place: &'a dyn Place) -> Option<Lid<'a>> {
 /// **An animal of the run on its score** (`crate::shelf::open::run`): toward
 /// where it is meant to be a moment from now, at the speed that brings it
 /// there by then, at most its own top.
-fn scored(brain: &Brain, me: &Actor, part: &run::Part, hour: Hour, map_origin: V3) -> Choice {
+fn scored(
+    brain: &mut Brain,
+    me: &Actor,
+    part: &run::Part,
+    hour: Hour,
+    map_origin: V3,
+    place: &dyn Place,
+) -> Choice {
     let to = run_flat(part, hour.after(run::LEAD), map_origin);
     let far = crate::math::wide_flat_dist(to, me.at);
     if far <= Fx::from_int(run::THERE) {
@@ -1147,7 +1165,7 @@ fn scored(brain: &Brain, me: &Actor, part: &run::Part, hour: Hour, map_origin: V
     // A pace goes as the root of the share it is asked for at
     // (`locomotion::at`), so the share is its square.
     let pace = speed.div(top).min(Fx::ONE);
-    brain.amble(me, to, pace.mul(pace))
+    brain.amble(me, to, pace.mul(pace), place)
 }
 
 /// One frame of a [`Track`]: what a record keeps of a body on its legs, as
@@ -1171,14 +1189,16 @@ struct Stride {
 /// and no part of the snapshot. One round with the hunter, one of the grazing
 /// there is when it is dead.
 struct Track {
+    part: &'static run::Part,
     hunted: Vec<Stride>,
     quiet: Vec<Stride>,
 }
 
 impl Track {
-    fn of(k: &mut Kind, part: &run::Part) -> Track {
+    fn of(k: &mut Kind, part: &'static run::Part) -> Track {
         let mut one = |hunted| Track::round(k, part, hunted);
         Track {
+            part,
             hunted: one(true),
             quiet: if part.quiet.is_empty() {
                 Vec::new()
@@ -1196,13 +1216,21 @@ impl Track {
         };
         let long = run::CYCLE;
         let mut l = Live::EMPTY;
-        let at = run_flat(part, Hour { now: 0, hunted }, V3::ZERO);
+        let gone = if hunted { 0 } else { 1 << part.foe };
+        let at = run_flat(part, Hour { now: 0, gone }, V3::ZERO);
         (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
         l.brain = k.fresh;
         let mut out = Vec::with_capacity(long as usize);
         for now in 0..2 * long {
             load(k, &l, now, at);
-            let choice = scored(&k.brain, &k.actor, part, Hour { now, hunted }, V3::ZERO);
+            let choice = scored(
+                &mut k.brain,
+                &k.actor,
+                part,
+                Hour { now, gone },
+                V3::ZERO,
+                &place,
+            );
             let share = share_of(choice, &l);
             Brain::act(choice, &mut k.actor);
             k.actor.step_in(&place);
@@ -1223,7 +1251,7 @@ impl Track {
     }
 
     fn at(&self, hour: Hour) -> &Stride {
-        let round = if hour.hunted || self.quiet.is_empty() {
+        let round = if hour.hunted(self.part) || self.quiet.is_empty() {
             &self.hunted
         } else {
             &self.quiet
@@ -1250,7 +1278,9 @@ fn on_track(kind: usize, hour: Hour, map_origin: V3) -> Option<V3> {
 /// The share of its top speed a record keeps for what it is about to do.
 fn share_of(choice: Choice, l: &Live) -> u16 {
     match choice {
-        Choice::Go { share, .. } => (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16,
+        Choice::Go { share, .. } | Choice::Settle { share, .. } => {
+            (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16
+        }
         _ => l.share,
     }
 }
@@ -1259,12 +1289,13 @@ fn share_of(choice: Choice, l: &Live) -> u16 {
 /// going round its home, a function of the frame alone, so it costs the
 /// snapshot nothing. `None` with a fighter near, or if it has no ring.
 fn ambled(
-    brain: &Brain,
+    brain: &mut Brain,
     me: &Actor,
     now: i32,
     kind: usize,
     fighters: &[Subject],
     map_origin: V3,
+    place: &dyn Place,
 ) -> Option<Choice> {
     use crate::shelf::open::fauna;
     let h = fauna::row(kind)?;
@@ -1293,7 +1324,12 @@ fn ambled(
         .mul(gap(to, me.at).min(Fx::from_int(fauna::CALM)))
         .div(me.gait_for(Fx::ONE).speed)
         .min(Fx::ONE);
-    Some(brain.amble(me, to, pace.mul(pace).min(Fx::ratio(fauna::AMBLE, 100))))
+    Some(brain.amble(
+        me,
+        to,
+        pace.mul(pace).min(Fx::ratio(fauna::AMBLE, 100)),
+        place,
+    ))
 }
 
 /// How far from its position anything a kind is drawn as reaches: its body, or
@@ -1385,6 +1421,9 @@ impl Place for Lid<'_> {
     }
     fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
         self.under.room(from, dir, reach)
+    }
+    fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
+        self.under.out_of(body)
     }
 }
 
@@ -1681,8 +1720,10 @@ impl Pool {
                     Choice::Stand
                 } else {
                     let choice = k.brain.think_in(&k.actor, now, &around);
-                    let lies = homeward[slot]
-                        .and_then(|h| k.brain.lie_down(&k.actor, now, h.at, h.facing, h.left));
+                    let lies = homeward[slot].and_then(|h| {
+                        k.brain
+                            .lie_down(&k.actor, now, h.at, h.facing, h.left, place)
+                    });
                     called = lies.is_some();
                     lies.unwrap_or(choice)
                 };
@@ -1695,7 +1736,7 @@ impl Pool {
                                     && (k.brain.cooling()
                                         || matches!(own, Choice::Hold | Choice::Stand))) =>
                     {
-                        scored(&k.brain, &k.actor, p, hour, map_origin)
+                        scored(&mut k.brain, &k.actor, p, hour, map_origin, place)
                     }
                     _ => own,
                 };
@@ -1707,8 +1748,16 @@ impl Pool {
                             && k.actor.idle()
                             && homeward[slot].is_none() =>
                     {
-                        ambled(&k.brain, &k.actor, now, kind, fighters, map_origin)
-                            .unwrap_or(choice)
+                        ambled(
+                            &mut k.brain,
+                            &k.actor,
+                            now,
+                            kind,
+                            fighters,
+                            map_origin,
+                            place,
+                        )
+                        .unwrap_or(choice)
                     }
                     _ => choice,
                 };
@@ -1756,8 +1805,12 @@ impl Pool {
     /// **The dead lie**: their clocks run ([`Live::died`]), and on the first
     /// frame which way they were knocked is settled.
     fn lie(&mut self, now: i32, fighters: &[Subject]) {
-        if self.slain >> run::HUNTER & 1 != 0 && now.rem_euclid(run::CYCLE) == 0 {
-            self.set_wound(run::HUNTER, 1);
+        if now.rem_euclid(run::CYCLE) == 0 {
+            for p in &run::CAST {
+                if self.slain >> p.foe & 1 != 0 {
+                    self.set_wound(p.foe, 1);
+                }
+            }
         }
         for l in self.live.iter_mut().filter(|l| l.here() && l.health <= 0) {
             if l.act_a == 0 {
@@ -1943,8 +1996,9 @@ impl Pool {
         l.health -= dealt as i16;
         if l.health <= 0 {
             self.slain |= 1u64 << l.kind;
-            if l.kind as usize == run::HUNTER {
-                self.set_wound(run::HUNTER, 0);
+            let kind = l.kind as usize;
+            if run::FOES >> kind & 1 != 0 {
+                self.set_wound(kind, 0);
             }
             let l = &mut self.live[slot];
             // Where it died: a rush had carried it on from its record's place.
