@@ -136,7 +136,9 @@ That took two lines in `glide::fly` (Engine agreed): a wall is no longer an end,
 `tests/glide.rs` holds a body into the trunk from all round and into every root's corner: down every second, her middle never in the
 wood (0 of 73,061 frames; her head neither).
 
-**Letting go** costs what a fall costs. The share of the flight's time at which it would kill, released every 10 frames (Novice / Dual
+**Letting go** (**measured before the falls rule** that is on the line now: in the Underfall no fall takes more than a third of a whole bar,
+and water takes most of one; so the deaths, the 973 of 1,000 and the half-way figures below are out of date once merged, and were not
+measured again) costs what a fall costs. The share of the flight's time at which it would kill, released every 10 frames (Novice / Dual
 mage, of 1000 health; the plain look is straight off the limb's end):
 
 | pod | plain | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 |
@@ -156,9 +158,15 @@ class's air moves can add after letting go.
 
 ![From the fork's end](pod_fork.jpg)
 
+`pod_fork.jpg`. Wrong: a flat yellow pear with no light or shade; the stalk is two straight brown bars that leave the frame and hang from
+nothing; the eye is in the fighter's head when looking up, so no fighter; the dark upright lines by the fall read as part of it.
+
 ![From the low limb](pod_low.jpg)
 
-![Hanging, over the lake](pod_flight.jpg)
+`pod_low.jpg`. Wrong: the same flat pear and bar stalk; the limb one stands on is out of the frame, so how far off it hangs cannot be
+judged.
+
+No picture of hanging from a pod over the lake: the screenshot hook put the body in the water, not on the pod.
 
 ## The way up: two limbs and a fork
 
