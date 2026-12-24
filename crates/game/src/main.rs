@@ -36,6 +36,7 @@ mod cairns;
 mod carapace;
 mod cave;
 mod claimed;
+mod climblight;
 mod coat;
 mod contour;
 mod cover;
@@ -419,6 +420,7 @@ fn assemble(app: &mut App) {
         .add_plugins(still::StillPlugin)
         .add_plugins(cave::CavePlugin)
         .add_plugins(crystal::CrystalPlugin)
+        .add_plugins(climblight::ClimbPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(lightwell::LightPlugin)

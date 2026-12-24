@@ -981,7 +981,7 @@ fn broken_round(r: f32, seed: u32, near: bool) -> Vec<Vec2> {
 
 /// **A slab's outline**: its rectangle, broken along every side and chipped at
 /// every corner, never more than [`EDGE_BITE`] inside it.
-fn broken_square(hx: f32, hz: f32, seed: u32, near: bool) -> Vec<Vec2> {
+pub(crate) fn broken_square(hx: f32, hz: f32, seed: u32, near: bool) -> Vec<Vec2> {
     let corners = [
         Vec2::new(hx, -hz),
         Vec2::new(hx, hz),
