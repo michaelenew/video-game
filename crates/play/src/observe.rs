@@ -184,9 +184,12 @@ fn underfall_landmarks() -> Vec<Landmark> {
     // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
     // the lid's hole it pours out of.
     let fall = rent::FALLS[0].x;
+    let fall_face = rent::FALLS[0].tip;
     let mut out = vec![Landmark {
         name: "waterfall",
-        foot: [cm(spray::FOOT_AT.0), floor, cm(spray::FOOT_AT.1)],
+        // At the water's face, not the middle of its box: with the old foot's
+        // pillar gone nobody can stand as near as that.
+        foot: [cm(spray::FOOT_AT.0), floor, fall_face as f32],
         half: (fall[1] - fall[0]) as f32 / 2.0,
         top: layout::SHELF_UNDER as f32 - floor,
     }];
@@ -215,7 +218,13 @@ fn underfall_landmarks() -> Vec<Landmark> {
     out.push(Landmark {
         name: "course",
         foot: [cm(look.0), floor, cm(look.1)],
-        half: cm(course::FOOT_REACH) / 2.0,
+        // Named at the first rest while the one-minute climb is laid, and
+        // only as wide as it.
+        half: if sim::underfall::seam::LAID {
+            cm(sim::underfall::seam::RESTS[0].reach)
+        } else {
+            cm(course::FOOT_REACH) / 2.0
+        },
         top: cm(course::LID_TOP) - floor,
     });
     // The new hole in the lid, at the middle of its back edge.
