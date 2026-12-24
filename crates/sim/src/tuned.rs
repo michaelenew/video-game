@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1099] = [
+pub const SCALARS: [i32; 1105] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1107,6 +1107,12 @@ pub const SCALARS: [i32; 1099] = [
                8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
               26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
           262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4
+          917504, // glide.holding_a_pod,_forward_(m/s) = 14
+          262144, // glide.holding_a_pod,_down_(m/s) = 4
+              60, // glide.holding_a_pod,_turns_toward_the_look_by_(degrees_a_second) = 60
+           58982, // glide.a_pod_is_taken_by_hands_this_near_it_(m) = 0.9
+              15, // glide.holding_a_pod,_the_frames_it_draws_up_over = 15
+             600, // glide.a_pod_grows_back_after = 600
 ];
 
 #[rustfmt::skip]

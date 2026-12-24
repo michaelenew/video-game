@@ -11552,3 +11552,13 @@ them, so a swing into a gap misses.
 **Why** A herd is known at a distance by its ragged edge. The disc would have been struck in empty
 grass once it was this wide.
 **Verdict** open; not played. A Champion chasing the nearest kills one in about 7 s.
+
+### 2026-12-24 — a pod's glide, built and not laid
+**Changed** The Underfall lead's proposal (`docs/world/trunks23/README.md`, part 3), as a state in the
+simulation (`sim::glide`): jump into a pod and it carries you toward your look, along the floor only, at
+14 m/s forward and 4 down, turning 60 degrees a second and drawing up over a quarter of a second or so;
+a jump lets go and keeps the speed; ground, water, a wall, falling water or a blow ends it; the landing is free;
+it grows back in ten seconds. No moves while holding. Six knobs, family `Glide`.
+**Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
+**Not on the map** (`glide::LAID`): the limbs they hang from are not built and nothing draws one.
+**Verdict** open; nobody has flown it.

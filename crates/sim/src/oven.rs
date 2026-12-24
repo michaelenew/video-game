@@ -1805,6 +1805,13 @@ scalars! {
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
     WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
     WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
+    // **A pod's glide** (`crate::glide`).
+    GlideSpeed,       "Glide", "Holding a pod, forward (m/s)", Fixed, fx(1,1), fx(30,1);
+    GlideSink,        "Glide", "Holding a pod, down (m/s)", Fixed, fx(1,2), fx(20,1);
+    GlideTurn,        "Glide", "Holding a pod, turns toward the look by (degrees a second)", Int, 5, 360;
+    GlideReach,       "Glide", "A pod is taken by hands this near it (m)", Fixed, fx(1,4), fx(4,1);
+    GlideEase,        "Glide", "Holding a pod, the frames it draws up over", Int, 1, 60;
+    GlideRegrow,      "Glide", "A pod grows back after", Frames, 1, 3600;
 }
 
 // ---------------------------------------------------------------------------
