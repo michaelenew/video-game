@@ -8539,7 +8539,7 @@ fn tick_sim(
     if keys.just_pressed(KeyCode::F2) {
         sim.bind_pose = !sim.bind_pose;
     }
-    if keys.just_pressed(KeyCode::Tab) {
+    if keys.just_pressed(KeyCode::Tab) && may_change_class(&sim) {
         // Cycle your own class, where you stand: nobody else is touched.
         // Asked for on the wire rather than done here, like the picker below,
         // so against a person both machines recast you on the same frame --
@@ -9104,6 +9104,18 @@ fn rehearsal(since: u32, w: &World) -> SimInput {
     }
     let (yaw, tilt) = looking_at_her_feet(w);
     SimInput::new(v).looking(yaw, tilt)
+}
+
+/// **May this player take another class now?** "You don't get to change
+/// classes" (the owner, 2026-12-24): the one chosen as a game was opened is
+/// kept to its end, and one press no longer ends a recruit. Where a class *is*
+/// chosen Tab still does it: a match's pick, the halls that teach them, a room
+/// of friends, whose link says only what each came in as, and dev mode.
+fn may_change_class(sim: &Sim) -> bool {
+    dev_mode()
+        || front::company(sim)
+        || sim::tutorial::of(sim.cur.arena).is_some()
+        || matches!(sim.cur.phase, sim::state::Phase::Picking { .. })
 }
 
 /// The yaw and pitch that put the **crosshair** on the patch of floor the
@@ -10197,6 +10209,28 @@ mod tests {
         // And it is the very game a link opens.
         let linked = super::start_world(&ask("novice"), super::Dummy::Idle);
         assert_eq!(sim.cur.checksum(), linked.checksum());
+    }
+
+    /// **Alone, the class you came in with is yours to the end** (the owner,
+    /// 2026-12-24) -- but where one is chosen, Tab chooses it.
+    #[test]
+    fn a_lone_player_keeps_their_class() {
+        let ask = |q: &str| super::platform::Options::from_query(q);
+        let mut sim = super::Sim::default();
+        let mut look = super::Look::opening(&ask(""));
+        for (q, may) in [
+            ("novice", false),
+            ("hunt=mantis&p1=reaver", false),
+            ("arena=anvil&picked", false),
+            ("arena=anvil", true),
+            ("tutorial=champion", true),
+        ] {
+            super::open(&mut sim, &mut look, &ask(q));
+            // The pick opens on the round's first frame.
+            sim.cur
+                .advance([super::SimInput::default(); sim::state::MAX_PLAYERS]);
+            assert_eq!(super::may_change_class(&sim), may, "{q}");
+        }
     }
 
     /// Ground with no water on it, for a thrown thing to be asked about.
