@@ -759,3 +759,5 @@ Blind walks on 84feef23 (`playtests/2026-12-24_climb5`): one of two out at the t
 **First next**: `docs/world/wip27/README.txt` (three workers' unfinished steps, as patches). Then: ask Engine about LONG; rest 0 and the slab; the tree's
 roots with the picture lead's list; one gate for all, a page load, the offer; the hash to Rig, Creature (lair at (-206, 361), once on the line), Look.
 Said to nobody yet: the low hill's west shoulder leads nowhere ("a notch with no way higher"): lead the eye from it to the ring.
+
+**The climb's start to be laid out again (12-24, 21:40Z, not offered):** the leaning rocks on the first rest are out (85224520): two blind walkers, neither reached the lift, one jumped from the rocks at the fall (`climb28/README.md`). Full gate and a fresh page load running on 85224520 (tree's roots, wider first slab, stand-in lights, bark budget). On branch wt/climb29, on paper first: the first rest and lift go between the second stone and the fall, the lift makes the turn. Clean run by script 52.9 to 56.0 s by class. Blind walks again after 26 Dec 01:00Z, the tree's pair first.
