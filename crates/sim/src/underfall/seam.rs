@@ -28,8 +28,8 @@ pub struct Rest {
 
 /// The rests, from the bottom up.
 pub const RESTS: [Rest; 7] = [
-    rest((220, 55965), 545, 400, (-330, 40)),      // R0
-    rest((-596, 57402), 4600, 350, (-50, 265)),    // R1
+    rest((220, 55810), 545, 380, (-315, -60)),     // R0
+    rest((-465, 57400), 4600, 350, (-50, 265)),    // R1
     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
     rest((-220, 56690), 10680, 680, (-307, 274)),  // R4
@@ -60,7 +60,7 @@ pub struct Slab {
 /// The slabs, from the bottom up: two throws, the long ride for the view, and
 /// the way out. Each waits level with one rest and stops level with the next.
 pub const SLABS: [Slab; 4] = [
-    slab((210, 56835), 400, 545, 4055, 1600),    // S1
+    slab((210, 56660), 400, 545, 4055, 1600),    // S1
     slab((1530, 54540), 300, 5060, 5140, 600),   // S2
     slab((-500, 55895), 240, 10680, 4520, 1600), // S3
     slab((-2320, 55810), 240, 15710, 3290, 500), // S4
@@ -110,14 +110,14 @@ pub const STONES: [Stone; 21] = [
     // Straight on at the falling water, which is where everybody who arrives
     // looks and goes: two steps, the first rest and the first slab in one line,
     // no turn over 15 degrees. The slab is what turns.
-    disc((260, 54660), 245, 290, 300), // A1
-    disc((230, 55255), 395, 210, 120), // A2
-    disc((350, 55295), 395, 180, 90),  // A2 (its second piece)
-    disc((220, 55965), 545, 400, 140), // R0
+    disc((260, 54515), 245, 290, 300), // A1
+    disc((255, 55110), 395, 210, 120), // A2
+    disc((360, 55180), 395, 170, 90),  // A2 (its second piece)
+    disc((220, 55810), 545, 380, 140), // R0
     // Off the lift an arc, no turn over 55 degrees, away from the fall and
     // round over the start to the second rest.
-    disc((-596, 57402), 4600, 350, 140),              // R1
-    disc((-1360, 57180), 4690, 350, 240),             // B1
+    disc((-465, 57400), 4600, 350, 140),              // R1
+    disc((-1310, 57170), 4690, 350, 240),             // B1
     disc((-1660, 56390), 4780, 380, 110),             // B2
     disc((-1250, 55510), 4870, 380, 190),             // B3
     disc((-490, 54990), 4960, 370, 150),              // B4
@@ -143,7 +143,7 @@ pub const STONES: [Stone; 21] = [
 /// north, so that whoever wades or swims at them is lifted on; the last of
 /// them fills the hollow west of the second step, where a wader stopped.
 pub const LIPS: [Stone; 5] = [
-    disc((270, 54520), 130, 320, 100), // the shore's
+    disc((270, 54375), 130, 320, 100), // the shore's
     disc((-90, 55020), 50, 230, 0),    // west
     disc((240, 55060), 50, 270, 0),    // north
     disc((620, 54880), 50, 210, 0),    // east
@@ -199,7 +199,7 @@ const LIGHT: (u8, u8, u8, i32) = (5, 6, 8, 8);
 /// **Two small lights on the first two stones**, at their far edges, off
 /// the line walked: `(x, z, top)`. What glows at eye height from the way in,
 /// with the first rest's great one behind it.
-const FIRST_LIGHTS: [(i32, i32, i32); 2] = [(435, 54800, 245), (70, 55375, 395)];
+const FIRST_LIGHTS: [(i32, i32, i32); 2] = [(435, 54655, 245), (95, 55230, 395)];
 const SMALL_LIGHT: u8 = 2;
 /// A slab rest's small light: how far in from the reach toward the slab, and
 /// how far to the side of the way, centimetres.
@@ -210,10 +210,10 @@ const EDGE: (i32, i32) = (130, 230);
 /// the first rest's far rim, across the way on to the slab from the slab's own,
 /// and one on the near side of the next stone at each hard turn.
 const STAND_IN_LIGHTS: [(i32, i32, i32); 8] = [
-    (450, 56235, 545),    // R0
-    (-316, 57476, 4600),  // R1
-    (-1243, 57445, 4690), // B1
-    (-1816, 56669, 4780), // B2
+    (450, 56060, 545),    // R0
+    (-175, 57412, 4600),  // R1
+    (-1188, 57433, 4690), // B1
+    (-1799, 56678, 4780), // B2
     (-1559, 55593, 4870), // B3
     (2552, 56081, 10320), // C1
     (1935, 57202, 10460), // C2
@@ -326,6 +326,12 @@ impl Stone {
 
 /// Where the hole's shaft begins, its walls over the roof's underside.
 pub const SHAFT_FOOT: i32 = 13500;
+
+/// Over this height a slide down a wall under the rest last lit is a fall the
+/// light takes up (`crate::catch`): the cliff behind the fall stands within a
+/// long jump of the first lift's top. Under it a body is about the lake's
+/// shore and roots, and slides where it likes.
+pub const SLIDE_FOOT: i32 = 2000;
 
 /// The climb's own ground, where a fall is caught: `(x0, x1, z0, z1)`.
 pub const GROUND: (i32, i32, i32, i32) = (-4500, 4000, 51000, 60000);
