@@ -28,7 +28,7 @@ from `underfall/seam.rs` and draws the sheet again. The tests are in
 
 | file | what is still wrong |
 | --- | --- |
-| `arrive.jpg` | A low green-topped stone at the right, there to lift waders out, looks like a step. The slab hides behind rest 0. |
+| `arrive.jpg` | A low stone by the bank at the right, there to lift waders out, was cut from 6 m across to under 5 and tucked in; it can still be taken for a step. The slab hides behind rest 0. |
 | `a1.jpg` | The same stone. |
 | `a2.jpg` | The slab is a thin line behind rest 0. |
 | `r0.jpg` | The great crystal is at the right, beside the way and not on it. |
