@@ -656,3 +656,45 @@ Novice gets back up to the hunter; `course_ledges` passing under Engine's rule; 
 3. **The heap by the wagon turned**, once Rig has mended the walker (first on Rig's list).
 4. The fall's box out when Look's water reads `rent::GREAT`. The hunter's come-back lines when the owner has chosen.
 5. Measure the climb again under the new ledge rule (the proof's seeds without the catch: best 121.7 m at skill 50).
+
+## RESUMED (12-24, 05:11Z). Hold at 09:20Z.
+
+**OFFERED 5d4b491e (08:34Z), the one-minute climb: gate PASS in 798 s, 3489 passed.** The first gate (08c5aef7) failed on two; mended. Offered as a
+hash and not as this branch's head, which also holds the trunk without its bark. Page `docs/world/climb25`; walks `playtests/2026-12-24_climb`.
+
+**The trunk** (`docs/world/trunk25`): narrower shaft, eight roots, four boughs, two sagging limbs and a fork; the way up in 41 to 44 s, 5 jumps.
+Final; Look draws shaft, roots and boughs now, the limbs last. Not offered without the bark. My stopgap: `crates/game/src/trunk_stopgap.rs`.
+
+**Next window, in order**
+1. **The climb's foot**: the old pillar, lookout and spire out (they hide the first stone; two of three blind walkers hunted for it). Look at
+   `water_exits`, `burst.rs` (finds the lookout) and the pocket at (-6, 549) before moving any boulder there.
+2. **The climb by hand**: nobody has. Ask the owner. Then skill 50 by a hand that knows slabs (Rig).
+3. Look's four for the climb: slabs, rests dark and lit, the streak, the next stones. When the rests are drawn dark, take
+   `.chain(super::seam::lights())` out of `crystals.rs`.
+4. The trunk offered with its bark. Then the pods (Engine), and maybe a fall from the lid one can steer.
+5. The rubble by the wagon turned, when Rig has mended the walker. The hunter's come-back lines (owner). The fall's box out (Look).
+
+**08:51Z: THE CLIMB IS ON THE LINE** (4a65e6fc, through Engine's e6224393, 3502 passed). Look gates the trunk with its bark tonight.
+**First next window**, before the rest of the list: the light's way back goes round the rest and not up through it (`climb25/catch.gif`, about frame
+210); then the pillar out, and the start turned to face the first stone.
+Engine has built a glide: see it before planning the pods.
+
+## HOLDING (12-24, 08:58Z).
+
+**09:16Z, from Look: the trunk FAILED its gate** at 5987493f (on claude/world-picture: the line 4a65e6fc, our trunk to c6e43518, their drawing).
+Never tested before together with the line. Ours to mend before the trunk is offered:
+1. `roof::every_crystal_hangs_from_the_roof`: at (-161, 602) a bough's solid is the lowest rock (125 m) under a crystal at 135. Crystals keep off
+   the boughs (`geology::TRUNK` still says a round 90 m; ask `root::bough_at`).
+2. `water_exits`: stones #4123 to #4126, (-104.4, 635.8) to (-105.5, 636.1), tops 0.12 to 0.56 m, half 0.4 by 3.3 to 3.5: the crest slabs at the long
+   root's tip cannot be climbed out on from most sides.
+Not traced (ours, or the fleshed animals'; Look runs a gate without the trunk and tells us): `meadow` (the_pop_at_promotion, a_hand_over_moves...: 2.89 m),
+`tend_walk` (hunted_it_hides: no cover found), play `session` (scene_words_describe_the_view_without_names).
+
+**The coordinator's order for the window at 10:10Z:** 1. the catch's path goes round the stone. 2. The pillar out, the start faced. 3. The trunk's
+solids through the full gate on OUR side before they go under Look's drawing again. 4. The hill (`spray.rs` `WAYS`): from the wake ledge its box treads
+stand before the tree and read as a spiral built on the trunk; move or take out the way crossing the face seen from the ledge, so that the first
+view shows the tree's foot. (Its other tread-ways, the stop on top and `underfall_hill_holds` stay whole.)
+
+**09:25Z, Look's gate without the trunk PASSES** (09700390, 3505, on a8514cae): so `meadow` (both, 2.89 m), `tend_walk` (no cover found) and play `session`
+(scene words) are the trunk's as well: FIVE things to mend, all ours. First guesses, not looked at: a grazing or hiding place that now lies in or
+under a root (the roots cover ground the old cone did not); the session test's words name what is in view, and the trunk changed.

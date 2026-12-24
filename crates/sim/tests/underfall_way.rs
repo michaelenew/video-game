@@ -493,7 +493,6 @@ fn a_swimmer_gets_up_on_to_the_foot_of_the_root() {
     let mut bad = Vec::new();
     for who in bodies() {
         // From off the foot's end, and from either side of its first metres.
-        let foot = &root_runs()[0];
         // By the tip its crest is at the water: further up its flanks are a
         // wall.
         let r = &ROOTS[0];

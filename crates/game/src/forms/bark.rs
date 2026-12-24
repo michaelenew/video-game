@@ -13,8 +13,9 @@ use super::*;
 use look::growth;
 use sim::underfall::layout::STEMS;
 use sim::underfall::root::{self, BED, BOUGHS, Bough, FOOT, ROOF, ROOTS, Root};
+use std::collections::HashMap;
 use std::f32::consts::TAU;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 /// How far outside the solids the drawing may stand, metres.
 const OUT: f32 = 0.15;
@@ -44,12 +45,66 @@ pub fn part(solid: &Solid) -> bool {
     PARTS.get_or_init(root::solids).contains(solid)
 }
 
+/// **Is this solid the one the whole trunk is drawn at** ([`stem`])?
+pub fn is_stem(solid: &Solid) -> bool {
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    matches!(solid.shape, sim::arena::Shape::Round { .. })
+        && solid.material == Material::Rock
+        && f(solid.max.y) - f(solid.min.y) >= 12.0
+        && crate::forms::stone::kind_of(solid).is_none()
+        && f(solid.min.z) <= sim::underfall::roof::WALL_Z as f32
+}
+
 // ---- What is solid, asked by the drawing.
+
+/// The round stone in the crotch of the west root and the shaft
+/// (`root::KNEE`), as a solid.
+fn knee() -> Solid {
+    let (x, z, top, _) = root::KNEE;
+    let at = |v: sim::Fx, cm: i32| (v.to_f32_for_render() - m(cm)).abs() < 0.01;
+    root::solids()
+        .into_iter()
+        .find(|s| {
+            let (mx, mz) = s.middle();
+            at(s.max.y, top) && at(mx, x) && at(mz, z)
+        })
+        .expect("the knee is one of the trunk's solids")
+}
 
 /// The shaft's radius at a height and a bearing in radians, metres.
 fn shaft_r(y: f32, a: f32) -> f32 {
     let turn = (a.rem_euclid(TAU) / TAU * 65536.0) as u32 as u16;
     m(root::shaft_radius(cm(y), turn))
+}
+
+/// [`shaft_r`] for the building of the mesh, which asks it millions of times:
+/// the same sum from the same table in floating point, out from the axis in
+/// the direction `(x, z)`, within a centimetre of the solids' own integers.
+/// The tests hold the drawing to the integers.
+fn shaft_near(y: f32, x: f32, z: f32) -> f32 {
+    use sim::underfall::layout::STEMS;
+    let over = y.clamp(m(FOOT), m(ROOF)) - m(FOOT);
+    let high = m(ROOF) - m(FOOT);
+    let (_, _, r, flare) = STEMS[0];
+    let mut widest = r as f32 + (m(r * flare) - r as f32) * over / high;
+    let long = x.hypot(z).max(1e-6);
+    let (c, s) = (x / long, z / long);
+    for &(sx, sz, top, r0, r1) in &root::SWELLS {
+        if y > m(top) {
+            continue;
+        }
+        let r = m(r0) + m(r1 - r0) * (y.max(m(FOOT)) - m(FOOT)) / (m(top) - m(FOOT));
+        let off = (m(sx) * s - m(sz) * c).abs();
+        if off < r {
+            widest = widest.max(m(sx) * c + m(sz) * s + (r * r - off * off).sqrt());
+        }
+    }
+    widest
+}
+
+/// How far a point of the trunk's frame stands out of the shaft.
+fn proud(q: Vec3) -> f32 {
+    q.x.hypot(q.z) - shaft_near(q.y, q.x, q.z)
 }
 
 /// Where the trunk's axis is, map metres.
@@ -61,6 +116,21 @@ fn axis() -> Vec3 {
 /// upright through the origin).
 struct Probe {
     solids: Vec<Solid>,
+    /// Each one's corners on the map.
+    bounds: Vec<[Vec3; 2]>,
+    /// Which stand over each square of the map, [`SQUARE`] metres wide.
+    squares: HashMap<(i32, i32), Vec<u32>>,
+    /// The faces already asked for.
+    asked: Mutex<HashMap<[u32; 6], Option<f32>>>,
+}
+
+/// How wide the squares the solids are sorted into are, metres.
+const SQUARE: f32 = 6.0;
+/// No shaft is wider than this, metres: past it there is no need to ask.
+const WIDEST: f32 = 80.0;
+
+fn square(v: f32) -> i32 {
+    (v / SQUARE).floor() as i32
 }
 
 impl Probe {
@@ -68,30 +138,61 @@ impl Probe {
         let mut solids = root::swells();
         solids.extend((0..ROOTS.len()).flat_map(root::root_solids));
         solids.extend(root::way_solids());
-        Probe { solids }
+        solids.push(knee());
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let bounds: Vec<[Vec3; 2]> = solids
+            .iter()
+            .map(|s| {
+                [
+                    Vec3::new(f(s.min.x), f(s.min.y), f(s.min.z)),
+                    Vec3::new(f(s.max.x), f(s.max.y), f(s.max.z)),
+                ]
+            })
+            .collect();
+        let mut squares = HashMap::<(i32, i32), Vec<u32>>::new();
+        for (n, [lo, hi]) in bounds.iter().enumerate() {
+            for i in square(lo.x)..=square(hi.x) {
+                for k in square(lo.z)..=square(hi.z) {
+                    squares.entry((i, k)).or_default().push(n as u32);
+                }
+            }
+        }
+        Probe {
+            solids,
+            bounds,
+            squares,
+            asked: Mutex::default(),
+        }
     }
 
     /// The solids near a point of the trunk's frame.
     fn near(&self, p: Vec3, by: f32) -> Vec<&Solid> {
         let q = p + axis();
-        let f = |v: sim::Fx| v.to_f32_for_render();
-        self.solids
-            .iter()
-            .filter(|s| {
-                q.x >= f(s.min.x) - by
-                    && q.x <= f(s.max.x) + by
-                    && q.y >= f(s.min.y) - by
-                    && q.y <= f(s.max.y) + by
-                    && q.z >= f(s.min.z) - by
-                    && q.z <= f(s.max.z) + by
-            })
-            .collect()
+        let (i0, k0) = (square(q.x - by), square(q.z - by));
+        let mut out = Vec::new();
+        for i in i0..=square(q.x + by) {
+            for k in k0..=square(q.z + by) {
+                for &n in self.squares.get(&(i, k)).map_or(&[][..], |v| v) {
+                    let [lo, hi] = self.bounds[n as usize];
+                    // Taken from the first of its squares that is looked in.
+                    if i == square(lo.x).max(i0)
+                        && k == square(lo.z).max(k0)
+                        && q.cmpge(lo - by).all()
+                        && q.cmple(hi + by).all()
+                    {
+                        out.push(&self.solids[n as usize]);
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Is a point of the trunk's frame in the shaft's wood or in one of
     /// `near`?
     fn covered(near: &[&Solid], p: Vec3) -> bool {
-        if p.y >= m(FOOT) && p.y <= m(ROOF) && p.x.hypot(p.z) < shaft_r(p.y, p.z.atan2(p.x)) {
+        let out = p.x.hypot(p.z);
+        if p.y >= m(FOOT) && p.y <= m(ROOF) && out < WIDEST && out < shaft_near(p.y, p.x, p.z) {
             return true;
         }
         let q = p + axis();
@@ -104,6 +205,16 @@ impl Probe {
     /// **How far out along `n` what is solid ends**, from `p`: `None` if
     /// that is further than a metre and a half either way.
     fn face(&self, p: Vec3, n: Vec3) -> Option<f32> {
+        let key = [p.x, p.y, p.z, n.x, n.y, n.z].map(f32::to_bits);
+        if let Some(&found) = self.asked.lock().expect("no panic").get(&key) {
+            return found;
+        }
+        let found = self.seek(p, n);
+        self.asked.lock().expect("no panic").insert(key, found);
+        found
+    }
+
+    fn seek(&self, p: Vec3, n: Vec3) -> Option<f32> {
         // Out of it, a long way back is looked: the stepped solids stand far
         // inside the smooth face about the cleft.
         let mut near = self.near(p, 1.6);
@@ -205,8 +316,11 @@ fn sheet<S: Skin>(
     tracks: usize,
     ts: &[f32],
     colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3],
-) {
+) -> [Vec<Vec3>; 2] {
     let rows = ts.len();
+    // The corners of its first row and its last, in order across: what a cap
+    // over an end is closed to, so that no crack is left round it.
+    let mut ends = [Vec::new(), Vec::new()];
     let step = 1.0 / tracks as f32;
     let cells = tracks;
     // The furrows: where each is across, and half how wide, row by row.
@@ -344,6 +458,13 @@ fn sheet<S: Skin>(
             skin.at(skin.gather(u, t), t, skin.bound(out, t))
         };
         let mut low: [(Vec3, Vec3); COLS + 1] = std::array::from_fn(|c| corner(c, 0));
+        let last = if !S::ROUND && i + 1 == cells {
+            COLS + 1
+        } else {
+            COLS
+        };
+        ends[0].extend(low.iter().take(last).map(|c| c.0));
+        ends[1].extend((0..last).map(|c| corner(c, rows - 1).0));
         // `j` numbers the rows of the heights and of the furrows alike.
         #[allow(clippy::needless_range_loop)]
         for j in 0..rows - 1 {
@@ -378,6 +499,19 @@ fn sheet<S: Skin>(
                 kit.i.extend(order.map(|k| v[k]));
             }
             low = up;
+        }
+    }
+    ends
+}
+
+/// **An end closed**: a fan from the middle of `ring` to its own corners,
+/// seen from the side `out`.
+fn cap(kit: &mut Kit, ring: &[Vec3], out: Vec3, rgb: [f32; 3]) {
+    let middle = ring.iter().sum::<Vec3>() / ring.len().max(1) as f32;
+    for k in 0..ring.len() {
+        let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+        if a.distance_squared(b) > 1e-6 {
+            kit.poly(&[middle, a, b], out, rgb);
         }
     }
 }
@@ -428,7 +562,7 @@ const WEB_FROM: f32 = 68.0;
 /// the shaft and the boughs ends. A bough's own face stands proud of this
 /// except in the crease, which is what this fills.
 fn webbed(y: f32, a: f32) -> f32 {
-    let shaft = shaft_r(y, a);
+    let shaft = shaft_near(y, a.cos(), a.sin());
     let fill = 17.0 * ease((y - WEB_FROM) / 14.0);
     if fill <= 0.0 {
         return shaft;
@@ -732,25 +866,29 @@ impl Skin for Limb {
 /// deep inside, so the corners of any that does are moved.
 fn ease_shaft(kit: &mut Kit) {
     let key = |p: [f32; 3]| p.map(|v| (v * 100.0).round() as i32);
-    let proud = |q: Vec3| q.x.hypot(q.z) - shaft_r(q.y, q.z.atan2(q.x));
+    // What each flat breaks the rule by, asked again only when it has moved.
+    let mut found: Vec<Option<(f32, f32)>> = vec![None; kit.i.len() / 3];
     for _ in 0..12 {
         // By corner: how far it must go in, and how far out.
-        let mut by = std::collections::HashMap::<[i32; 3], (f32, f32)>::new();
-        for t in kit.i.chunks(3) {
+        let mut by = HashMap::<[i32; 3], (f32, f32)>::new();
+        for (t, found) in kit.i.chunks(3).zip(&mut found) {
             let v = [0, 1, 2].map(|k| Vec3::from(kit.p[t[k] as usize]));
-            if v[0].y.min(v[1].y).min(v[2].y) > 67.0 {
-                continue;
-            }
-            let (mut over, mut under) = (0.0f32, 0.0f32);
-            for u in 0..=6 {
-                for w in 0..=6 - u {
-                    let q =
-                        v[0] + (v[1] - v[0]) * (u as f32 / 6.0) + (v[2] - v[0]) * (w as f32 / 6.0);
-                    let d = proud(q);
-                    over = over.max(d - (OUT - 0.07));
-                    under = under.max(-d - (IN - 0.012));
+            let (over, under) = *found.get_or_insert_with(|| {
+                let (mut over, mut under) = (0.0f32, 0.0f32);
+                if v[0].y.min(v[1].y).min(v[2].y) <= 67.0 {
+                    for u in 0..=6 {
+                        for w in 0..=6 - u {
+                            let q = v[0]
+                                + (v[1] - v[0]) * (u as f32 / 6.0)
+                                + (v[2] - v[0]) * (w as f32 / 6.0);
+                            let d = proud(q);
+                            over = over.max(d - (OUT - 0.07));
+                            under = under.max(-d - (IN - 0.012));
+                        }
+                    }
                 }
-            }
+                (over, under)
+            });
             if over > 0.0 || under > 0.0 {
                 for p in v {
                     let e = by.entry(key(p.to_array())).or_insert((0.0, 0.0));
@@ -761,14 +899,22 @@ fn ease_shaft(kit: &mut Kit) {
         if by.is_empty() {
             break;
         }
-        for p in &mut kit.p {
+        let mut moved = vec![false; kit.p.len()];
+        for (p, moved) in kit.p.iter_mut().zip(&mut moved) {
             if let Some(&(over, under)) = by.get(&key(*p)) {
                 let q = Vec3::from(*p);
                 let flat = Vec3::new(q.x, 0.0, q.z).normalize_or_zero();
                 // A corner never goes past the rule itself.
                 let d = proud(q);
                 let to = (d - over + under).clamp(0.018 - IN, OUT - 0.09);
-                *p = (q + flat * (to - d)).to_array();
+                let to = (q + flat * (to - d)).to_array();
+                *moved = to != *p;
+                *p = to;
+            }
+        }
+        for (t, found) in kit.i.chunks(3).zip(&mut found) {
+            if t.iter().any(|&v| moved[v as usize]) {
+                *found = None;
             }
         }
     }
@@ -785,10 +931,11 @@ fn split_shaft(kit: &mut Kit) {
         let (a, b) = (key(a), key(b));
         if a < b { (a, b) } else { (b, a) }
     };
-    let proud = |q: Vec3| q.x.hypot(q.z) - shaft_r(q.y, q.z.atan2(q.x));
+    // Whether each flat is new, and so not yet measured.
+    let mut fresh = vec![true; kit.i.len() / 3];
     for _ in 0..7 {
         let mut marked = std::collections::HashSet::<Key>::new();
-        for t in kit.i.chunks(3) {
+        for (t, _) in kit.i.chunks(3).zip(&fresh).filter(|(_, fresh)| **fresh) {
             let v = [0, 1, 2].map(|k| Vec3::from(kit.p[t[k] as usize]));
             if v[0].y.min(v[1].y).min(v[2].y) > 67.0 {
                 continue;
@@ -811,6 +958,7 @@ fn split_shaft(kit: &mut Kit) {
             return;
         }
         let old = std::mem::take(&mut kit.i);
+        fresh.clear();
         for t in old.chunks(3) {
             let v = [t[0], t[1], t[2]];
             let mid: [Option<u32>; 3] = std::array::from_fn(|k| {
@@ -847,6 +995,7 @@ fn split_shaft(kit: &mut Kit) {
                 (Some(x), None, None) => kit.i.extend([a, x, c, x, b, c]),
                 _ => kit.i.extend([a, b, c]),
             }
+            fresh.resize(kit.i.len() / 3, cut > 0);
         }
     }
 }
@@ -1052,112 +1201,195 @@ impl Skin for Turned<'_> {
     }
 }
 
+/// A flat piece of bark of a kind, for the caps.
+fn plain(kind: u8) -> Quad {
+    Quad {
+        role: 2,
+        open: 0.0,
+        tone: 0.5,
+        kind,
+        broken: false,
+        dim: 0.0,
+    }
+}
+
+/// Both ends of a turned thing, closed.
+fn closed(
+    kit: &mut Kit,
+    ends: &[Vec<Vec3>; 2],
+    kind: u8,
+    colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3],
+) {
+    for (ring, out) in [(&ends[0], Vec3::NEG_Y), (&ends[1], Vec3::Y)] {
+        let at = ring.iter().sum::<Vec3>() / ring.len().max(1) as f32;
+        cap(kit, ring, out, colour(at, out, 0.5, plain(kind)));
+    }
+}
+
 /// The trunk's pieces as meshes of one kit, in the trunk's frame at map
 /// heights. Each piece's first vertex is noted, the shaft's first.
-fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit, Vec<usize>) {
-    let mut kit = Kit::new();
-    let mut from = Vec::new();
+fn tree(
+    seed: u32,
+    colour: &(impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3] + Sync),
+) -> (Kit, Vec<usize>) {
     let end = m(ROOF) + EMBED;
-    from.push(kit.len());
-    let ys = rows(m(FOOT), end, |y| {
-        if y < -1.0 {
-            3.5
-        } else if y < 16.0 {
-            1.3
-        } else if y < 66.0 {
-            1.9
-        } else {
-            3.6
-        }
-    });
-    let shaft = Shaft { leaves: leaves() };
-    sheet(&mut kit, &shaft, seed, 76, &ys, colour);
-    ease_shaft(&mut kit);
-    split_shaft(&mut kit);
-    let probe = Probe::new();
+    let probe = &Probe::new();
+    // Each piece is built by itself, side by side where there are cores for
+    // it (a page has one), and they are put together in this order.
+    let mut pieces: Vec<Piece> = Vec::new();
+    pieces.push(Box::new(move |kit, _| {
+        let ys = rows(m(FOOT), end, |y| {
+            if y < -1.0 {
+                3.5
+            } else if y < 16.0 {
+                1.3
+            } else if y < 66.0 {
+                1.9
+            } else {
+                3.6
+            }
+        });
+        let shaft = Shaft { leaves: leaves() };
+        sheet(kit, &shaft, seed, 76, &ys, colour);
+        ease_shaft(kit);
+        split_shaft(kit);
+    }));
     for (k, r) in ROOTS.iter().enumerate() {
-        from.push(kit.len());
-        let skin = Buttress { r, probe: &probe };
-        let len = skin.length();
-        // As many furrows as its girth at the bark wants.
-        let girth = skin.across(0.0).min(150.0);
-        let tracks = ((girth / 4.2) as usize).clamp(5, 30);
-        let mut ss = rows(0.0, len, |_| 1.1);
-        // **The cleft's two walls**: a row at each lip and one at each foot,
-        // and none between them sheared, so that no bark crosses the gap.
-        let (lo, hi, _) = r.cleft;
-        if hi > 0 {
-            let (lo, hi) = (m(lo), m(hi));
-            ss.retain(|&s| [lo, hi].iter().all(|&e| (s - e).abs() > 0.5));
-            ss.extend([lo, lo + 0.06, hi - 0.06, hi]);
-            ss.sort_by(f32::total_cmp);
-        }
-        sheet(
-            &mut kit,
-            &skin,
-            seed ^ ((k as u32 + 1) * 7919),
-            tracks,
-            &ss,
-            colour,
-        );
-        // The end, under the water.
-        let sec = skin.section(len);
-        let (at, side) = skin.line(len);
-        let face: Vec<Vec3> = sec
-            .iter()
-            .map(|q| at + side * q.x + Vec3::Y * q.y)
-            .collect();
-        let out = side.cross(Vec3::Y);
-        let out = if out.dot(at - skin.line(len - 3.0).0) < 0.0 {
-            -out
-        } else {
-            out
-        };
-        kit.poly(&face, out, [0.05, 0.06, 0.05]);
+        pieces.push(Box::new(move |kit, _| {
+            let skin = Buttress { r, probe };
+            let len = skin.length();
+            // As many furrows as its girth at the bark wants.
+            let girth = skin.across(0.0).min(150.0);
+            let tracks = ((girth / 4.2) as usize).clamp(5, 30);
+            let mut ss = rows(0.0, len, |_| 1.1);
+            // **The cleft's two walls**: a row at each lip and one at each foot,
+            // and none between them sheared, so that no bark crosses the gap.
+            let (lo, hi, _) = r.cleft;
+            if hi > 0 {
+                let (lo, hi) = (m(lo), m(hi));
+                ss.retain(|&s| [lo, hi].iter().all(|&e| (s - e).abs() > 0.5));
+                ss.extend([lo, lo + 0.06, hi - 0.06, hi]);
+                ss.sort_by(f32::total_cmp);
+            }
+            let ends = sheet(
+                kit,
+                &skin,
+                seed ^ ((k as u32 + 1) * 7919),
+                tracks,
+                &ss,
+                colour,
+            );
+            // Both ends: the one in the shaft and the one under the water.
+            for (ring, at, back) in [(&ends[0], 0.0, 3.0f32.min(len)), (&ends[1], len, len - 3.0)] {
+                let (here, side) = skin.line(at);
+                let out = side.cross(Vec3::Y);
+                let out = if out.dot(here - skin.line(back).0) < 0.0 {
+                    -out
+                } else {
+                    out
+                };
+                cap(kit, ring, out, [0.05, 0.06, 0.05]);
+            }
+        }));
     }
     for (k, l) in root::LIMBS.iter().enumerate() {
-        from.push(kit.len());
-        let skin = Branch { l, probe: &probe };
-        let len = skin.length();
-        let tracks = ((skin.across(0.0) / 2.8) as usize).clamp(7, 18);
-        let seed = seed ^ ((k as u32 + 1) * 15_485_863);
-        let ss = rows(0.0, len, |_| 0.8);
-        sheet(&mut kit, &skin, seed, tracks, &ss, colour);
-        // The broken tip.
-        let (at, side) = skin.line(len);
-        let face: Vec<Vec3> = skin.section(len)[..BRANCH - 1]
-            .iter()
-            .map(|q| at + side * q.x + Vec3::Y * q.y)
-            .collect();
-        kit.poly(&face, at - skin.line(len - 2.0).0, growth::BARK_HEART);
-        // The swollen collar it grows from.
-        from.push(kit.len());
-        let skin = Turned::new(&root::collar(l), 0, 0.5, &probe);
-        let ts = rows(0.0, skin.length(), |_| 0.9);
-        sheet(&mut kit, &skin, seed ^ 5, 16, &ts, colour);
+        pieces.push(Box::new(move |kit, from| {
+            let skin = Branch { l, probe };
+            let len = skin.length();
+            let tracks = ((skin.across(0.0) / 2.8) as usize).clamp(7, 18);
+            let seed = seed ^ ((k as u32 + 1) * 15_485_863);
+            let ss = rows(0.0, len, |_| 0.8);
+            let ends = sheet(kit, &skin, seed, tracks, &ss, colour);
+            // The broken tip, and the butt.
+            let (at, _) = skin.line(len);
+            cap(
+                kit,
+                &ends[1],
+                at - skin.line(len - 2.0).0,
+                growth::BARK_HEART,
+            );
+            let (at, _) = skin.line(0.0);
+            cap(kit, &ends[0], at - skin.line(2.0).0, growth::BARK_HEART);
+            // The swollen collar it grows from.
+            from.push(kit.len());
+            let skin = Turned::new(&root::collar(l), 0, 0.5, probe);
+            let ts = rows(0.0, skin.length(), |_| 0.9);
+            let ends = sheet(kit, &skin, seed ^ 5, 16, &ts, colour);
+            closed(kit, &ends, 0, colour);
+        }));
     }
     for (k, r) in root::RESTS.iter().enumerate() {
-        from.push(kit.len());
-        let burl = k == 0;
-        let (kind, knobs) = if burl { (2, 1.1) } else { (1, 0.25) };
-        let skin = Turned::new(&root::rest_solid(r), kind, knobs, &probe);
-        let ts = rows(0.0, skin.length(), |_| 0.7);
-        sheet(
-            &mut kit,
-            &skin,
-            seed ^ ((k as u32 + 9) * 7717),
-            22,
-            &ts,
-            colour,
-        );
+        pieces.push(Box::new(move |kit, _| {
+            let burl = k == 0;
+            let (kind, knobs) = if burl { (2, 1.1) } else { (1, 0.25) };
+            let skin = Turned::new(&root::rest_solid(r), kind, knobs, probe);
+            let ts = rows(0.0, skin.length(), |_| 0.7);
+            let ends = sheet(kit, &skin, seed ^ ((k as u32 + 9) * 7717), 22, &ts, colour);
+            closed(kit, &ends, kind, colour);
+        }));
     }
+    // The knee in the west root's crotch: a burl, flat on top, where a body
+    // stands.
+    pieces.push(Box::new(move |kit, _| {
+        let skin = Turned::new(&knee(), 2, 0.6, probe);
+        let ts = rows(0.0, skin.length(), |_| 1.4);
+        let ends = sheet(kit, &skin, seed ^ 0x6e33, 16, &ts, colour);
+        closed(kit, &ends, 2, colour);
+    }));
     for (k, bough) in BOUGHS.iter().enumerate() {
-        from.push(kit.len());
-        let ys = rows(m(bough.rows[0].0), end, |_| 3.0);
-        let seed = seed ^ ((k as u32 + 1) * 104_729);
-        sheet(&mut kit, &Limb::new(k), seed, 40, &ys, colour);
+        pieces.push(Box::new(move |kit, _| {
+            let ys = rows(m(bough.rows[0].0), end, |_| 3.3);
+            let seed = seed ^ ((k as u32 + 1) * 104_729);
+            let ends = sheet(kit, &Limb::new(k), seed, 38, &ys, colour);
+            // Where it leaves the shaft its foot stands out of it: closed, from
+            // below. Its head is in the roof.
+            let (at, _) = Limb::new(k).section(m(bough.rows[0].0));
+            let rgb = colour(at, Vec3::NEG_Y, 0.5, plain(0));
+            cap(kit, &ends[0], Vec3::NEG_Y, rgb);
+        }));
     }
+    let (mut kit, mut from) = (Kit::new(), Vec::new());
+    for (piece, inner) in built(pieces) {
+        let base = kit.p.len() as u32;
+        from.push(kit.len());
+        from.extend(inner.iter().map(|v| v + base as usize));
+        kit.p.extend(piece.p);
+        kit.n.extend(piece.n);
+        kit.c.extend(piece.c);
+        kit.i.extend(piece.i.iter().map(|i| i + base));
+    }
+    // A flat with two corners in one place is nothing to draw.
+    let p = &kit.p;
+    let apart = |a: u32, b: u32| {
+        Vec3::from(p[a as usize]).distance_squared(Vec3::from(p[b as usize])) > 1e-8
+    };
+    kit.i = kit
+        .i
+        .chunks(3)
+        .filter(|t| apart(t[0], t[1]) && apart(t[1], t[2]) && apart(t[2], t[0]))
+        .flatten()
+        .copied()
+        .collect();
     (kit, from)
+}
+
+/// What builds one piece of the trunk into its own kit, noting where any
+/// part after its first begins.
+type Piece<'a> = Box<dyn FnOnce(&mut Kit, &mut Vec<usize>) + Send + 'a>;
+
+/// Every piece built, in the order given: side by side on the engine's task
+/// pool, which in a page is one thread.
+fn built(pieces: Vec<Piece>) -> Vec<(Kit, Vec<usize>)> {
+    let pool = bevy::tasks::ComputeTaskPool::get_or_init(Default::default);
+    pool.scope(|scope| {
+        for piece in pieces {
+            scope.spawn(async move {
+                let (mut kit, mut from) = (Kit::new(), Vec::new());
+                piece(&mut kit, &mut from);
+                (kit, from)
+            });
+        }
+    })
 }
 
 /// Is the drawing the plain grey of the shape alone?
@@ -1171,10 +1403,11 @@ fn bark_colour(seed: u32, moss: [f32; 3], at: Vec3, n: Vec3, w: f32, q: Quad) ->
         return [0.5, 0.5, 0.5];
     }
     let noise = |x: f32, z: f32, salt: u32| vnoise(seed ^ salt, x + 300.0, z + 300.0, salt);
-    // The height the colour goes by wanders, so that nothing changes level.
-    let y = at.y
-        + 22.0 * (noise(at.x / 23.0 + at.y / 41.0, at.z / 23.0, 230) - 0.5)
+    // The height the colour goes by wanders, so that nothing changes level;
+    // little by the water, so that no crest a body walks is taken for foot.
+    let wander = 22.0 * (noise(at.x / 23.0 + at.y / 41.0, at.z / 23.0, 230) - 0.5)
         + 8.0 * (noise(at.x / 7.0, at.z / 7.0 + at.y / 13.0, 231) - 0.5);
+    let y = at.y + wander * ease((at.y - 2.0) / 18.0);
     let base = growth::bark_at(y);
     let streak = noise(w * 700.0, at.y / 9.0, 232);
     let patch = noise(at.x / 6.0 + at.y / 17.0, at.z / 6.0, 233);
@@ -1217,21 +1450,38 @@ fn bark_colour(seed: u32, moss: [f32; 3], at: Vec3, n: Vec3, w: f32, q: Quad) ->
     let grown = top.max(low).max(under);
     let green = moss.map(|v| (v * (0.45 + 0.9 * clump)).clamp(0.0, 1.0));
     col = look::tint::mix(col, green, 0.85 * grown);
-    let wet = 1.0 - ease((at.y - 0.6 - 3.5 * patch) / 3.0);
+    let wet = 1.0 - ease((at.y - 0.4 - 0.8 * patch) / 0.9);
     look::tint::mix(col, growth::BARK_WET, 0.8 * wet)
 }
 
-/// **The great trunk**, about its shaft's middle. **Built once and kept**:
-/// it takes over a second, and the streaming draws a solid again each time a
-/// player comes back to it. The place has one such trunk and one palette.
-pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
-    static BUILT: OnceLock<Mesh> = OnceLock::new();
-    BUILT.get_or_init(|| build(s, seed, p)).clone()
-}
-
-fn build(s: &Solid, seed: u32, p: &Palette) -> Mesh {
+/// **The great trunk**, about its shaft's middle. **Built once and kept**
+/// ([`load`]): the streaming draws a solid again each time a player comes
+/// back to it, and gets a copy.
+pub fn stem(s: &Solid, p: &Palette) -> Mesh {
     let f = |v: sim::Fx| v.to_f32_for_render();
     let middle = (f(s.min.y) + f(s.max.y)) * 0.5;
+    let mut mesh = load(p).clone();
+    if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(ps)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    {
+        ps.iter_mut().for_each(|v| v[1] -= middle);
+    }
+    mesh
+}
+
+/// The bark's own seed: the one the tests hold to the solids.
+const SEED: u32 = 7;
+
+static BUILT: OnceLock<Mesh> = OnceLock::new();
+
+/// **The trunk's mesh, at map heights, made if nobody has made it**: asked
+/// for where a run that stands in the pit is loading, so that no frame in
+/// play makes it.
+pub fn load(p: &Palette) -> &'static Mesh {
+    BUILT.get_or_init(|| build(SEED, p))
+}
+
+fn build(seed: u32, p: &Palette) -> Mesh {
     // The great fall is the light on this side of the basin: its bearing.
     let fall = &sim::underfall::rent::FALLS[0];
     let lit_from = Vec2::new(
@@ -1255,23 +1505,22 @@ fn build(s: &Solid, seed: u32, p: &Palette) -> Mesh {
             gain,
         ]
     });
-    // **No holes**: every face is seen from behind too, so that where the
-    // sheet folds or two flats part by a hair the eye meets bark, never the
-    // sky. The indices alone are doubled.
-    let back: Vec<u32> = kit.i.chunks(3).flat_map(|t| [t[0], t[2], t[1]]).collect();
-    kit.i.extend(back);
-    let mut mesh = kit.build();
-    if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(ps)) =
-        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
-    {
-        ps.iter_mut().for_each(|v| v[1] -= middle);
-    }
-    mesh
+    kit.build()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **The trunk is inside its budget, drawn once**: at most 200 000
+    /// triangles sent, and no empty mesh, which stops the browser.
+    #[test]
+    fn the_trunk_is_one_mesh_inside_its_budget() {
+        let mesh = load(&look::palette::of(ArenaId::UNDERFALL));
+        let tris = mesh.indices().map_or(0, |i| i.len() / 3);
+        assert!(mesh.count_vertices() > 0 && tris > 0, "the trunk is empty");
+        assert!(tris <= 200_000, "{tris} triangles");
+    }
 
     /// The ways out from a point a face is looked for in.
     fn ways(n: Vec3) -> [Vec3; 15] {
