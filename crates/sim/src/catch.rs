@@ -530,6 +530,20 @@ impl World {
         self.tend_the_catch(&ground, &mut [Input::new(0); MAX_PLAYERS]);
     }
 
+    /// The slab fighter `i` stands on, if it is at the top of its rise.
+    fn rode_to_the_top(&self, i: usize) -> Option<usize> {
+        let o = self.map_origin();
+        // A hand of its travel short of the top is at it.
+        let hair = Fx::from_raw(Fx::ONE.raw() >> 3);
+        seam::slabs().iter().enumerate().find_map(|(k, d)| {
+            let d = d.moved(V3::ZERO.sub(o));
+            let off = d.ridden_offset(&self.lifts);
+            let up = d.travel.y.sub(off.y).raw() <= hair.raw();
+            let on = matches!(attached(&self.players[i], &lifted(&d, off)), Some(Hold::On));
+            (up && on).then_some(k)
+        })
+    }
+
     /// Is this fighter's fall one the light takes up?
     fn falls_to_the_light(&self, i: usize, ground: &Terrain, input: Input) -> bool {
         let p = &self.players[i];
@@ -593,6 +607,13 @@ impl World {
                     let feet = p.pos.add(origin);
                     if let Some(k) = seam::RESTS.iter().position(|r| r.holds(feet)) {
                         self.players[i].lit = k as u8 + 1;
+                    } else if let Some(k) = self.rode_to_the_top(i) {
+                        // **A slab ridden to its top has lit the rest it goes
+                        // to**: slab `k` goes from rest `2k` to rest `2k + 1`,
+                        // and `lit` counts from one.
+                        // The last goes out on to the lid, to no rest: it leaves
+                        // the one it left lit.
+                        self.players[i].lit = (2 * k + 2).min(seam::RESTS.len()) as u8;
                     }
                 }
                 if !self.falls_to_the_light(i, ground, inputs[i]) {
