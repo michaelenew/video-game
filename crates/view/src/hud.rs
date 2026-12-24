@@ -102,9 +102,95 @@ pub fn line(w: &World, seat: usize, versus: bool) -> String {
     parts.join("     ")
 }
 
+/// **The dodge, told once it is needed** (the owner, 2026-12-24): the teaching
+/// animal's flash has landed on a fighter who has not dodged in this game. The
+/// line is up for four seconds or until they dodge, once more at the second
+/// hit, and then never again. Kept by whoever draws, one for each game opened:
+/// it is a line of text, and nothing in the `World` knows of it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DodgeLesson {
+    dodged: bool,
+    /// The flash was on them when last looked at: one hit is one beginning.
+    on: bool,
+    /// A hit still to be answered, while somebody else is speaking.
+    due: bool,
+    told: u8,
+    left: u32,
+    frame: u32,
+}
+
+impl DodgeLesson {
+    pub const WORDS: &'static str = "[Shift] dodge";
+    /// Simulated frames it is up for.
+    const UP: u32 = 240;
+    const TIMES: u8 = 2;
+
+    /// Look at the frame just drawn: whether they are dodging, whether the
+    /// flash is on them, whether the line is hushed. True while it is said.
+    pub fn look(&mut self, frame: u32, dodging: bool, flash: bool, hushed: bool) -> bool {
+        let passed = frame.saturating_sub(self.frame);
+        self.frame = frame;
+        self.left = self.left.saturating_sub(passed);
+        self.dodged |= dodging;
+        let hit = flash && !self.on;
+        self.on = flash;
+        if self.dodged {
+            self.due = false;
+            self.left = 0;
+        } else if hit && self.left == 0 && self.told < Self::TIMES {
+            self.due = true;
+        }
+        if self.due && !hushed {
+            self.due = false;
+            self.told += 1;
+            self.left = Self::UP;
+        }
+        self.left > 0 && !hushed
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// How many pictures of `frames` say it, a flash on for twenty frames at
+    /// each of `hits` and a dodge at `dodge`, one picture in `step` frames.
+    fn told(step: usize, hits: &[u32], dodge: Option<u32>, hush: std::ops::Range<u32>) -> Vec<u32> {
+        let mut lesson = DodgeLesson::default();
+        (0..3_000)
+            .step_by(step)
+            .filter(|&f| {
+                let flash = hits.iter().any(|&h| (h..h + 20).contains(&f));
+                lesson.look(f, dodge == Some(f), flash, hush.contains(&f))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_dodge_is_told_at_two_hits_and_never_again() {
+        for step in [1, 6] {
+            let at = told(step, &[300, 900, 1_500], None, 0..0);
+            assert_eq!(at.first(), Some(&300));
+            assert!(
+                at.iter()
+                    .all(|f| (300..540).contains(f) || (900..1_140).contains(f))
+            );
+            assert_eq!(at.len(), 480 / step);
+        }
+    }
+
+    #[test]
+    fn who_has_dodged_is_not_told() {
+        assert_eq!(told(1, &[300, 900], Some(100), 0..0), []);
+        let at = told(1, &[300, 900], Some(350), 0..0);
+        assert_eq!((at.first(), at.last()), (Some(&300), Some(&349)));
+    }
+
+    #[test]
+    fn it_waits_for_whoever_is_speaking() {
+        let at = told(1, &[300], None, 200..700);
+        assert_eq!((at.first(), at.len()), (Some(&700), 240));
+    }
 
     fn recruit() -> World {
         let mut w = World::new();
