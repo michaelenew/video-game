@@ -1,7 +1,7 @@
-//! **A plain stopgap for the near trunk** until the drawing lead's bark,
-//! roots and head are drawn from `sim::underfall::root` (`docs/world/trunk25`):
-//! the whole tree as smooth lofted faces in one tone, hung from the shaft's
-//! box. To be thrown away whole, with its one call in `arenas::solid_mesh`.
+//! **A plain stopgap for the way up the near trunk** (its limbs, burl and
+//! shelves, `sim::underfall::root`), which are still being reshaped: smooth
+//! lofted faces in one tone. The shaft, roots and boughs are
+//! `forms::bark`'s. To be thrown away whole when the way is drawn.
 
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
@@ -62,66 +62,10 @@ fn m(v: i32) -> f32 {
     v as f32 / 100.0
 }
 
-/// The whole tree, in the world's frame shifted by `offset`.
-fn tree(offset: Vec3, bark: [f32; 3], brush: &Brush) -> Loft {
+/// The way's limbs, rests and collars, in the world's frame shifted by
+/// `offset`.
+fn way(offset: Vec3, bark: [f32; 3], brush: &Brush) -> Loft {
     let mut out = Loft::default();
-    let axis = Vec3::new(m(root::AXIS.0), 0.0, m(root::AXIS.1)) - offset;
-    // Turning from +x toward +z is clockwise from above, so a ring is taken
-    // the other way round for its faces to look out.
-    let ring = |y: i32, f: &dyn Fn(u16, Vec3) -> Vec3| -> Vec<Vec3> {
-        (0..128u32)
-            .map(|i| {
-                let turn = ((65536 - i * 512) % 65536) as u16;
-                let a = turn as f32 / 65536.0 * std::f32::consts::TAU;
-                f(turn, Vec3::new(a.cos(), 0.0, a.sin())) + Vec3::Y * (m(y) - offset.y)
-            })
-            .collect()
-    };
-    let shaft = |y: i32| ring(y, &|turn, d| axis + d * m(root::shaft_radius(y, turn)));
-    let mut y = root::FOOT;
-    while y < root::ROOF {
-        let next = (y + 400).min(root::ROOF);
-        out.band(&shaft(y), &shaft(next), true, bark, brush);
-        y = next;
-    }
-    for b in root::BOUGHS.iter() {
-        let at = |y: i32| {
-            let (x, z, r) = root::bough_at(b, y).unwrap_or((0, 0, 0));
-            ring(y, &|_, d| axis + Vec3::new(m(x), 0.0, m(z)) + d * m(r))
-        };
-        let (mut y, top) = (b.rows[0].0, b.rows[b.rows.len() - 1].0);
-        while y < top {
-            let next = (y + 300).min(top);
-            out.band(&at(y), &at(next), true, bark, brush);
-            y = next;
-        }
-    }
-    for r in root::ROOTS.iter() {
-        let len = root::root_length(r);
-        // One side's foot and crest, then the other's.
-        let section = |s: i32| -> [Vec3; 4] {
-            let n = root::root_at(r, s);
-            let (a, b) = (root::root_at(r, s - 200), root::root_at(r, s + 200));
-            let along = Vec3::new(m(b.x - a.x), 0.0, m(b.z - a.z)).normalize_or_zero();
-            let side = Vec3::new(-along.z, 0.0, along.x);
-            let p = Vec3::new(m(n.x), 0.0, m(n.z)) - offset;
-            let at = |w: i32, y: i32| p + side * m(w) + Vec3::Y * m(y);
-            [
-                at(-n.foot, root::BED),
-                at(-n.half, n.crest),
-                at(n.half, n.crest),
-                at(n.foot, root::BED),
-            ]
-        };
-        let mut s = 0;
-        while s < len {
-            let next = (s + 150).min(len);
-            out.band(&section(s), &section(next), false, bark, brush);
-            s = next;
-        }
-        let e = section(len);
-        out.face([e[0], e[1], e[2], e[3]], bark, brush);
-    }
     // The way: the limbs leaning in underneath, the rests and the collars.
     let limb = look::tint::mix(bark, [0.86, 0.80, 0.66], 0.35);
     for l in root::LIMBS.iter() {
@@ -179,23 +123,21 @@ fn tree(offset: Vec3, bark: [f32; 3], brush: &Brush) -> Loft {
     out
 }
 
-/// What a solid of the near trunk is drawn as: the whole tree for its shaft,
-/// nothing for the rest of it, and `None` for any other solid.
+/// What a solid of the way is drawn as: all of it for the first limb's
+/// collar, nothing for the rest, and `None` for any other solid.
 pub fn draw(solid: &Solid, offset: Vec3, bark: [f32; 3], brush: &Brush) -> Option<Option<Mesh>> {
     static PARTS: std::sync::OnceLock<Vec<Solid>> = std::sync::OnceLock::new();
-    let shaft = matches!(solid.shape, Shape::Round { .. })
-        && solid.middle() == (sim::arena::cm(root::AXIS.0), sim::arena::cm(root::AXIS.1))
-        && solid.max.y.sub(solid.min.y) == sim::arena::cm(root::ROOF - root::FOOT);
-    if shaft {
-        let f = |v: sim::Fx| v.to_f32_for_render();
-        let middle = (Vec3::new(f(solid.min.x), f(solid.min.y), f(solid.min.z))
-            + Vec3::new(f(solid.max.x), f(solid.max.y), f(solid.max.z)))
-            * 0.5
-            - offset;
-        return Some(Some(tree(offset, bark, brush).mesh(middle)));
+    let parts = PARTS.get_or_init(root::way_solids);
+    if !parts.contains(solid) {
+        return None;
     }
-    PARTS
-        .get_or_init(root::solids)
-        .contains(solid)
-        .then_some(None)
+    if *solid != root::collar(&root::LIMBS[0]) {
+        return Some(None);
+    }
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    let middle = (Vec3::new(f(solid.min.x), f(solid.min.y), f(solid.min.z))
+        + Vec3::new(f(solid.max.x), f(solid.max.y), f(solid.max.z)))
+        * 0.5
+        - offset;
+    Some(Some(way(offset, bark, brush).mesh(middle)))
 }
