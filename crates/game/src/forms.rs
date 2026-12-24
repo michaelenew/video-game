@@ -47,7 +47,7 @@ pub mod summit;
 pub mod throat;
 pub mod trail;
 
-pub use bark::{part as trunk_part, stem};
+pub use bark::{is_stem, load as load_trunk, part as trunk_part, stem};
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
 /// into one list of triangles.

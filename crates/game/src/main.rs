@@ -1028,6 +1028,11 @@ impl Default for Sim {
                 }
             }
         });
+        // The great trunk takes long enough to build that it is built here,
+        // where a run in the pit is loading, and by no frame.
+        if w.arena == sim::arena::ArenaId::UNDERFALL {
+            forms::load_trunk(&look::palette::of(w.arena));
+        }
         let seed = w.clone();
         let driver = online::start(opts, &w, w.players[0].class);
         Sim {
