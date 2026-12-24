@@ -1280,11 +1280,20 @@ fn ambled(
         me.at.y,
         home.z.add(sin_turns(turn).mul(beat)),
     );
-    Some(if gap(to, me.at) <= Fx::ONE {
-        Choice::Stand
-    } else {
-        brain.amble(me, to, Fx::ratio(fauna::AMBLE, 100))
-    })
+    // At the point's own pace a metre behind it, quicker from further back, up
+    // to its amble. Never a stop on reaching it: it would catch the point up,
+    // stop, and set off again from its first step, every other frame.
+    let around = crate::math::turns_to_radians(Fx::ONE)
+        .mul(beat)
+        .mul(Fx::from_int(crate::TICK_HZ as i32))
+        .div(Fx::from_int(h.round));
+    // A pace goes as the root of the share it is asked for at
+    // (`locomotion::at`), so the share is its square.
+    let pace = around
+        .mul(gap(to, me.at).min(Fx::from_int(fauna::CALM)))
+        .div(me.gait_for(Fx::ONE).speed)
+        .min(Fx::ONE);
+    Some(brain.amble(me, to, pace.mul(pace).min(Fx::ratio(fauna::AMBLE, 100))))
 }
 
 /// How far from its position anything a kind is drawn as reaches: its body, or

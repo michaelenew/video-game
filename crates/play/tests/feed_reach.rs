@@ -67,5 +67,10 @@ fn feed_within_30_m_of_the_cage_walks_there_and_feeds() {
     assert!(said.contains("going to the cage"), "{said}");
     assert!(said.contains("The morph "), "{said}");
     assert!(said.contains("breaks the hornback egg"), "{said}");
-    assert!(!s.run("bag").contains("hornback egg"), "{}", s.run("bag"));
+    // The egg carried is gone. (The walk may pick up another that lies by the cage: it goes last.)
+    assert!(
+        !s.run("bag").contains("1) hornback egg"),
+        "{}",
+        s.run("bag")
+    );
 }

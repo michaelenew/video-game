@@ -2,7 +2,9 @@
 
 - **RESUMED 2026-12-24 00:11Z, the line e7c430e7 (offer 15 merged). Two workers; hold at 04:20Z; stop without retrying on a usage limit.**
   1. **OFFER 16, 01:38Z: the swimming stroke.** Head 1b4ae566, gate PASS (3400 passed, 536 s, TIMING OK). docs/world/look19/stroke/. Asked of Engine: a 4 m swimming stride; a swimmer counted as height nought in `step_aloft` (the camera takes it for a body in the air). Next: the wade-out, and the tread.
-  2. The grown bodies: the failing test, kinds 4 and 29 seen walking and fighting, more kinds by batches; then the fall and a sleeper that lies down. Running: look18/grown (`stones` worktree), due 01:50Z.
+  2. **OFFER 17, 01:56Z: grown kinds 4, 29 and 31.** Head 9fa84cb1, gate PASS (3417 passed, 579 s, TIMING OK). docs/world/look19/grown/. Thirteen pass; ten look as their boxes do and are left out. Creature is making fuller boxes: row 7 first for us to bake and judge, then 24, 17, 29. Then the fall and a sleeper that lies down.
+  2b. Running: the wade-out and the tread, look19/wade (`summit`), due 03:20Z; the trunk, the wagon's heap, the logs, the ledge arms, look19/solid (`bodies`), due 03:15Z.
+  2c. Next free slot: THE ROOF from `sim::underfall::geology` (brief target/look19-roof-brief.md, branch look19/roof in `stones`, Underfall's 1267bf98 merged). Their table and our drawing land together.
   3. Small, together, at the first free worker: the way back's heap behind the wagon (`underfall::debris`, forms/rubble.rs) in the cliff's rock with broken faces and turf on the treads (asked by Underfall 00:48Z; docs/world/open20/way_back.jpg there; they may turn the solids), with the squashed logs and the trunks.
   The great fall's plan: docs/world/look19/fall/PLAN.md; Underfall's stations are in it.
   Then as workers free: the great trunks' drawn face (0.15 m outside, 0.5 m inside); the arms that stop short of the rim on the new ledge hang; the waterfall's far view (plan first); the squashed logs. The roof and the pines after those.

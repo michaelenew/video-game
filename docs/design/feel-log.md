@@ -11413,3 +11413,12 @@ others: it took places from nearer animals. Making every feeder mild: two of the
 are the plain's own hunters, and eleven or so more live elsewhere.
 **Not done** the grazers have no grazing pose and nothing is ever caught.
 **Verdict** open, not yet played.
+
+## 2026-12-24: a wanderer's legs keep going
+
+**Changed** an animal walking its ring on the Shelf keeps to the point it follows at
+that point's own pace, about a metre behind. It used to catch the point up, stop,
+and set off again from its first step, up to every other frame: four of the nine did.
+**Why** a blind walk's log. The same three walks still call the plain's southern
+half empty; the run is at the north end.
+**Verdict** open, not yet played.
