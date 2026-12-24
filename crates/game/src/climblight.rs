@@ -47,8 +47,6 @@ const STREAM: f32 = 2.0;
 const MARK: f32 = 3.0;
 /// The caught fighter's streak: a glow that gives way close to the eye.
 const STREAK: f32 = 4.0;
-/// The shaft of light over the next rest, sized on the screen by its distance.
-const SHAFT: f32 = 5.0;
 /// A thread along the way a caught fighter has come.
 const LINE: f32 = 6.0;
 /// A light that runs along a row: each brightens in its turn (`light.wgsl`).
@@ -403,9 +401,9 @@ fn slab_glow(h: f32, seed: u32) -> Mesh {
     let across = (edge.knots[0] + edge.len() / 2) % edge.len();
     for (k, &i) in edge.knots.iter().chain([&across]).enumerate() {
         let foot = edge.inward(i, 0.15);
-        let tall = Vec3::Y * paint::MOTE_RISE * [0.95, 0.75, 0.6, 0.8][k];
+        let tall = Vec3::Y * paint::MOTE_RISE * [0.3, 0.24, 0.19, 0.26][k];
         for side in [Vec3::X, Vec3::Z] {
-            let w = side * 0.11;
+            let w = side * 0.3;
             let r = paint::SLAB_RAY;
             quad(
                 &mut s,
@@ -637,17 +635,31 @@ fn rest_light(size: u8, axis: Vec3, seed: u32) -> Mesh {
         MARK,
         unreached,
     );
-    // The beacon.
+    // The beacon: a wide low glow round the crystal's foot, nothing that
+    // stands up like a pole (the motes are `next_motes`).
     speck(
         &mut s,
-        axis * (long * 0.5),
-        long * 0.75,
-        14.0,
+        axis * (long * 0.4),
+        long * 0.9,
+        13.0,
         paint::DEEP,
-        paint::BEACON,
+        paint::BEACON * 0.75,
         MARK,
         next,
     );
+    for k in 0..4 {
+        let a = std::f32::consts::TAU * (k as f32 + 0.3) / 4.0;
+        speck(
+            &mut s,
+            Vec3::new(a.cos() * 1.4, 0.45, a.sin() * 1.4),
+            1.1,
+            7.0,
+            paint::DEEP,
+            paint::BEACON * 0.55,
+            MARK,
+            next,
+        );
+    }
     speck(
         &mut s,
         axis * (long * 0.55),
@@ -658,9 +670,6 @@ fn rest_light(size: u8, axis: Vec3, seed: u32) -> Mesh {
         MARK,
         next,
     );
-    // And a shaft of light standing over it, which the shader sizes by the
-    // eye's distance: a thin bright line from across the pit.
-    shaft(&mut s, paint::DEEP, next);
     ring(
         &mut s,
         Vec3::Y * 0.06,
@@ -718,22 +727,26 @@ fn rest_light(size: u8, axis: Vec3, seed: u32) -> Mesh {
     s.build()
 }
 
-/// A shaft of light standing at the mesh's middle: four corners at its
-/// foot, which the shader stands up and widens.
-fn shaft(s: &mut Sheet, rgb: [f32; 3], state: f32) {
-    let base = s.p.len() as u32;
-    for uv in [[-1.0f32, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]] {
-        s.lit(
-            Vec3::ZERO,
-            Vec3::ZERO,
-            rgb,
+/// The motes rising round the next rest.
+fn next_motes(seed: u32) -> Mesh {
+    let mut s = Sheet::default();
+    const MOTES: u32 = 36;
+    for k in 0..MOTES {
+        let r = |n: u32| hash01(seed ^ 0x6d, k, n);
+        let a = std::f32::consts::TAU * r(1);
+        let out = 0.4 + 1.6 * r(2);
+        speck(
+            &mut s,
+            Vec3::new(a.cos() * out, 0.15, a.sin() * out),
+            0.07 + 0.06 * r(3),
+            3.0,
+            if r(4) > 0.6 { paint::CORE } else { paint::GLOW },
             paint::BEACON,
-            uv,
-            [SHAFT, state],
+            MOTE + (k as f32 * 0.618).fract().min(0.98),
+            2.0 + 1.4 * r(5),
         );
     }
-    s.i.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
-    s.i.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+    s.build()
 }
 
 /// Is a point of the map (centimetres) on top of this stone?
@@ -1071,6 +1084,7 @@ struct Rest {
     /// Unreached, next, lit.
     crystals: [Entity; 3],
     light: Entity,
+    motes: Entity,
 }
 
 struct Built {
@@ -1215,7 +1229,13 @@ fn build(
         .map(|(_, at, axis, size, seed, crystals)| {
             let l = glow(commands, rest_light(size, axis, seed), at, root);
             all.push(l);
-            Rest { crystals, light: l }
+            let motes = glow(commands, next_motes(seed), at, root);
+            all.push(motes);
+            Rest {
+                crystals,
+                light: l,
+                motes,
+            }
         })
         .collect();
     let ways = way_lines
@@ -1396,6 +1416,8 @@ fn draw(
             show(&mut seen, e, i == which);
         }
         tell(&mut tags, rest.light, frame, state);
+        show(&mut seen, rest.motes, which == 1);
+        tell(&mut tags, rest.motes, frame, 1.0);
     }
     for &(k, e) in &built.bursts {
         let now = lit == k + 1;
@@ -1568,6 +1590,7 @@ mod tests {
             rest_crystal(5, Vec3::Y, 1, 1.0),
             rest_crystal(5, Vec3::Y, 1, 0.0),
             rest_light(5, Vec3::Y, 1),
+            next_motes(1),
             streak(),
             thread(),
             gather(),
