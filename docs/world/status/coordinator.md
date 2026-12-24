@@ -2583,3 +2583,204 @@ Underfall round 13 goes now.
   off by default until played.
 - The low hill: ruled to go on; the ring unlit in the first view; the
   dome's even shape sent back.
+
+## 2026-12-24 16:20 UTC — Look's offer 29 merged: a swim that is a swim, the climb out of water drawn
+
+- Merged whole: `claude/world-picture` c6a785bc on the line 02fd853c
+  (with Engine's longer climb out). My gate: PASS 927 s, 3,557 passed,
+  TIMING OK. crates/view only. Lead's page load on its own base: built
+  fresh, "build c6a785b", clean.
+- A swimmer in 1.8 m or more lies flat and crawls (the lake is 2 m deep
+  and she was drawn half wading). Out of the water: hands, up, a step.
+  Still wrong: hands short of the rim, no water off her, half
+  see-through from behind.
+- Underfall: a blind walker climbed out for the first time (172 s, 42
+  jumps of their own), on a head not yet offered. On top: "emptier and
+  flatter than the cavern", no way found on to the stairs.
+- The owner on numbers: favourite is body + numbers + thin bar; asked
+  for the arc of Ragnarok/MapleStory, tighter. Two mockups sent (a
+  tight hop, a stack); waiting for their choice.
+
+## 2026-12-24 16:46 UTC — Look's offer 30 merged: the roof's pinholes closed, no poles, rocks are rocks
+
+- Merged whole: `claude/world-picture` 1b957984. My gate on the line:
+  PASS 734 s, 3,560 passed, TIMING OK. Lead's page load: built fresh,
+  "build 1b95798", clean; the tree stands with its bark (I asked: an
+  offered picture was from before the tree; the lead now captions
+  every picture with its commit).
+- The roof is cut as one sheet: 265 open sides where 51,613 were, a
+  test with a ceiling of 400. It builds in 0.91 s against 0.83: taken.
+  Columns of light fade within 25 m. Only layout::STEMS are trunks.
+- The owner on the hit sheet (docs/world/hits): all six kinds as a
+  first cut; lines follow the blade's real path, streak and fade;
+  lightning dances; rings grow, shrink or move, and fade. With Look.
+- The environment: image search and picture hosts allowed at the
+  owner's word (two Reddit hosts refused by the tool).
+
+## 2026-12-24 17:00 UTC — The owner on characters; offers waiting
+
+- The owner: "The game will become that you build your character then
+  fight with that character. People will have multiple characters
+  though. Fast class switching remains a dev feature for now". So no
+  class change in play outside dev mode; versus does not offer one
+  between rounds. No character screen yet.
+- Waiting for my gate, in order: Rig's a53ccfc3 (running; carries
+  Underfall's 5127570a, the climb's new start), Systems' offer 13
+  (14807b27, the HUD with the top left), Engine's 0652dcc9 (the slide;
+  waits on its page load).
+- Rig's walks: all five who climbed by hand ask where a jump lands or
+  which stone is next; 7 of 11 from waking wanted to help the hunter.
+
+## 2026-12-24 17:03 UTC — Rig's offer merged, with the climb's new start
+
+- Merged whole: `claude/world-rig` a53ccfc3, which holds Underfall's
+  5127570a (the climb without its dead-end boulders; Underfall stands
+  behind it). My gate on the line 93e59c3c: PASS 889 s, 3,586 passed,
+  TIMING OK. No page load of it (it draws the line less some boulders).
+- Testers make their own jumps (`hop`), a long walk says what it
+  passed, `go` no longer plans over unseen ground.
+- Known in the climb: two sharp turns lose people; grey blocks ahead
+  of the second stone read as steps. Underfall's next head mends them.
+
+## 2026-12-24 17:22 UTC — Systems' offer 13 merged: the HUD with the owner's top left
+
+- Merged whole: `claude/world-systems` 15f3c1dd (tested head 14807b27).
+  My gate on the line 5d201c9e: PASS 751 s, 3,595 passed, TIMING OK.
+  Lead's page: built from 14807b27, every step, exit 0.
+- The class is a gold label over a framed bar with a heart; red under
+  a quarter. One face, the taller fade, a drawn mouse on the tiles,
+  versus asks once, small screens, Tab changes no class in a lone game.
+- Still wrong: the slice a hit took is very bright; the bar short at
+  phone width; no person has played it.
+- Trials seen, not offered: Systems' numbers (Ragnarok's hop, a yellow
+  total, thin bar), Look's cut (streak, shards, rings; a miss shows
+  nothing). Rig: the Shelf crossing is dull in itself (21 s of 68 with
+  nothing within 60 m).
+
+## 2026-12-24 17:38 UTC — Engine's slide merged; the owner on the numbers
+
+- Merged, fast-forward: `claude/world-engine` 02ad2852, which sat on
+  the line 0bf6885a. Lead's gate there: PASS 1,068 s, 3,598 passed.
+  Page: every step at 0652dcc9, before the line was merged in.
+- A slope too steep to walk carries you down at 4.5 m/s and can be
+  jumped off; the herd is out of the tree's root; the page is 12.6 MB
+  (was 21.6); the link's ten seconds start when the answer comes.
+- I stopped my own gate of Creature's 22be4830 (it was on the old
+  line) and start it again on this one.
+- The owner on the hit numbers: "Killing blows look different. The
+  waterfall is about right, but on the ridgeback the numbers scatter a
+  lot ... it makes it read chaotic. I also need to make sure distant
+  hits don't produce numbers that are large relative to the body" and
+  "the total switches from above to below the bar at one point. Should
+  be consistent". With Systems: one start, one path, size by distance,
+  the total always above.
+
+## 2026-12-24 17:56 UTC — Creature's offer merged: mites eat kills, the dodge teacher
+
+- Merged whole: `claude/world-creatures` 22be4830. My gate on the line
+  9b7103d3 (with Engine's slide): PASS 895 s, 3,602 passed, TIMING OK.
+  Lead's page: built from 22be4830, all five steps.
+- Scavenging swarms go to a carcass within 30 m and eat it; row 30's
+  flash gathers 58 frames and deals 120; swarms thin as hit and stand
+  on the floor; kind 19 no longer jumps near rock; rows 26 and 4 skinned.
+- NOT finished, sent back: the main way is bare (bodies within 40 m of
+  the novice's walk 103 -> 9); the teacher is 16 m off the trail and
+  can be walked past; it is still boxes and its flash is not drawn; no
+  person or blind walker has met it.
+
+## 2026-12-24 18:40 UTC — HOLD at 94%; the owner on animals, drops and gear
+
+- The owner's meter read 94% at about 18:00Z, two hours before the
+  window ends. Every lead was told to stop and push; I overshot (six
+  leads, two or three workers each). Next window: about four leads,
+  a reading asked at two hours.
+- Not to be merged as they stand: `claude/world-picture` (head joined
+  by hand, not compiled); `claude/world-underfall` (Engine's
+  `tests/slides.rs` is red there: its bank stood where the low hill is).
+- The owner, for the next window:
+  - Animals are reused in a place, like kinds clustered where social.
+    "Closer to RO": "there's a pool of animals and they don't stay
+    dead", not quite phasing in from nothing. Some "non hostile or
+    friendly by default". (Today: one home a kind, one slain bit a
+    kind, the dead stay dead.)
+  - What a kill gives is for "armor and weapons" with enchantments
+    ("double jump, faster movement, damage, magic effects, resistance"),
+    the hunters' guild, and feeding the morph. No plants or stones yet.
+  - The drop direction is approved ("let's do it"): a generated body
+    drops its own most telling part; the part's magic is the animal's,
+    so a place's gear says what lives there. A proposal first: what a
+    body drops, the first three enchantments, what it costs.
+  - Killing blows look different; one stream of numbers from one
+    start; a number's size held against the body as seen; the total
+    always above the bar.
+
+## 2026-12-24 20:47 UTC — Underfall's 4b459f8f merged; the meter; the pool
+
+- Merged, fast-forward: `claude/world-underfall` 4b459f8f on the line
+  f78fe150. Lead's gate: PASS 942 s, 3,615 passed. Page: the plain
+  page starts clean; replay and the Underfall's load were still
+  running; rooms and menu not run.
+- In it: the climb's first stones in one line and an even curve, a
+  first step one cannot miss, the low hill (crag behind
+  `layout::CRAG_LAID`), Rig's f72a684d, Engine's slides.rs.
+- Still wrong: rest 0 faces the fall; clean run not timed on the new
+  places (54.8 to 58.0 s before); the hill's west shoulder leads nowhere.
+- The meter: I read it from this session's `rate_limit_event` records
+  (list_events). The owner: stop at 90% of the five hours or 98% of
+  the week. 20:33Z: 13% and 89%.
+- The pool is agreed (lairs, 14 kinds, six awake, 720 B, the dead come
+  back arriving) but NOT started: Creature's permission check refused
+  the worker and it asks the owner in its own session.
+
+## 2026-12-24 21:27 UTC — Look's offer 31 merged: the great fall, the teacher's flash
+
+- Merged, fast-forward: 530f2a42 on the line d6ea7d88. Lead's gate:
+  PASS 1,034 s, 3,618 passed, TIMING OK. Page: built from 530f2a42,
+  starts clean, replay bit for bit.
+- The falls are falling water (torn, see-through; 1,032 triangles, was
+  about 5,200); row 30's flash is seen coming (ring to 3.2 m). Carries
+  Creature's `world::light_spent`.
+- Still wrong: the small fall is a thin line with too large a foot;
+  near strands are flat blades; row 30 is boxes. Frame time of the
+  fall's shader NOT measured. One unexplained nine-minute hang of an
+  earlier page at Escape in front-smoke, not seen again in four runs.
+- The owner, 21:17Z: "Try to get the remaining hud, damage numbers,
+  and updated health bars in this week. If the hit indications aren't
+  a lot of work get that too." Systems has it as one offer, first.
+- Meter 21:21Z: 24% of the five hours, 90% of the week.
+
+## 2026-12-24 22:28 UTC — Systems' offer 14 merged: a hit is seen
+
+- Merged, fast-forward: `claude/world-systems` e735dc74 (tested head
+  54188a2a, with Look's 40bed2f7) on the line 639cc698. Lead's gate:
+  PASS 957 s, 3,643 passed. Page: built from 54188a2a, every step.
+- ON by default (`--hits off` is the game as it was): damage numbers
+  (one stream; at most half the body's size as seen; the kill red and
+  larger, the total jumping once; the total always above its bar),
+  thin bars over animals, Look's reaction on every animal. Also the
+  dimmer slice, the bar at phone width, the score on a dark plate, one
+  golden light over loot, "[Shift] dodge" when the teacher's flash lands.
+- Still wrong: in a pack the lifted bars stack away from their
+  animals; every blow answers with the cut; fast numbers overlap a
+  little at the start. No person has played it.
+- Waiting for one gate together on this line: Creature's decd46e7
+  (the teacher on the way), Underfall's 85224520 (the tree's root),
+  Look's 12e9db07 (the climb's lights).
+
+## 2026-12-24 23:16 UTC — Three merged on one gate: the tree's root, the climb's lights, Engine's camera and load
+
+- Merged whole, in this order: Underfall's 85224520, Look's 12e9db07
+  (offer 32), Engine's 57294fc0. My one gate of the three together on
+  the line 942712bc: PASS 897 s, 3,652 passed, TIMING OK.
+- The tree's arched root; the climb's first lift wider; the next
+  stone lit in its seams, rests with a row of crystals toward the way
+  on; the camera comes in under steep land (was up to 102 m over the
+  head); the load in pieces under a cover that says how far (longest
+  freeze 46 -> 39 s on the test page).
+- Not a mend of the climb's start: walkers are still lost toward the
+  fall; Underfall lays the start straight at the fall next.
+- An earlier gate with Creature's decd46e7 FAILED one test of Systems'
+  (the teacher had moved; the test stood at a fixed place). Systems
+  mended the test (5826f302, which holds the line, Creature's offer and
+  its own pack bars); it comes gated.
+- Meter 22:28Z: 41% of the five hours, 93% of the week.

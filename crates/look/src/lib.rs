@@ -17,6 +17,7 @@
 //! they change by hand is a tweak. What the tweak turns out to be *generally*
 //! true about is moved into the derivation, so the next arena starts closer.
 
+pub mod beacon;
 pub mod brackenmaw;
 pub mod brood;
 pub mod cave;
@@ -26,7 +27,9 @@ pub mod cover;
 pub mod crystal;
 pub mod edge;
 pub mod eyeview;
+pub mod fall;
 pub mod fallen;
+pub mod flash;
 pub mod growth;
 pub mod hide;
 pub mod hit;

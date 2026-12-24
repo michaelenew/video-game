@@ -407,14 +407,14 @@ impl FromWorld for WashPipeline {
         });
         let sheet = {
             let image = Image::from_buffer(
-                include_bytes!("paper.jpg"),
+                &crate::platform::sheet(crate::platform::Sheet::Paper),
                 bevy::image::ImageType::Extension("jpg"),
                 bevy::image::CompressedImageFormats::NONE,
                 false,
                 bevy::image::ImageSampler::Default,
                 bevy::asset::RenderAssetUsages::RENDER_WORLD,
             )
-            .expect("the paper scan is a jpeg compiled into the game");
+            .expect("the paper scan is a jpeg");
             let texture = device.create_texture_with_data(
                 world.resource::<RenderQueue>(),
                 &image.texture_descriptor,

@@ -34,6 +34,7 @@ use bevy::render::view::NoFrustumCulling;
 
 use crate::beast::MarkMaterial;
 use crate::brushwork::Brushwork;
+use crate::greatfall::Falling;
 use crate::ink::InkMaterial;
 use crate::lightwell::Light;
 use crate::paint::Paint;
@@ -62,6 +63,7 @@ impl Plugin for WarmPlugin {
                 prime::<SwingMaterial>,
                 prime::<Brushwork>,
                 prime::<Light>,
+                prime::<Falling>,
                 retire,
             )
                 .before(bevy::render::view::VisibilitySystems::CheckVisibility),
@@ -181,6 +183,10 @@ impl Warm for Light {
 }
 
 /// One form: cut out, both sides.
+impl Warm for Falling {
+    fn key(&self, _h: &mut DefaultHasher) {}
+}
+
 impl Warm for Brushwork {
     fn key(&self, _h: &mut DefaultHasher) {}
 }
@@ -268,18 +274,26 @@ fn prime<M: Warm>(
             // Seen by the still world's shadow camera too, which asks for
             // its own pipelines the next time it draws -- and a new kind of
             // still thing streaming in is a reason it will.
+            let mut layers = vec![0, crate::opening::UNSEEN];
             if M::still() {
-                e.insert(bevy::render::view::RenderLayers::from_layers(&[
-                    0,
-                    crate::still::LAYER,
-                ]));
+                layers.push(crate::still::LAYER);
             }
+            e.insert(bevy::render::view::RenderLayers::from_layers(&layers));
         }
     }
 }
 
 /// A primer's frames run out, and it goes.
-fn retire(mut commands: Commands, mut primers: Query<(Entity, &mut Primer)>) {
+fn retire(
+    mut commands: Commands,
+    hold: Res<crate::opening::Hold>,
+    mut primers: Query<(Entity, &mut Primer)>,
+) {
+    // While the world is not drawn (`crate::opening`) a primer has not been
+    // seen by the lights, and its shadow's pipeline is still to be asked for.
+    if hold.blank() {
+        return;
+    }
     for (e, mut left) in &mut primers {
         if left.0 == 0 {
             commands.entity(e).despawn();

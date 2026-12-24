@@ -67,21 +67,47 @@ fn rim(w: &World, at: V3, way: V3) -> Option<Fx> {
     None
 }
 
-/// Bodies hanging on the climb, one world apiece.
-/// A few under the hangs the one-minute climb's stones give (36).
-const LEAST: usize = 32;
+/// The middles and tops of the climb's stones a body is hung from, map
+/// centimetres: every third.
+fn stones() -> Vec<(i32, i32, i32)> {
+    course()
+        .stands
+        .iter()
+        .enumerate()
+        .filter(|(i, s)| s.sort != Sort::Pillar && i % 3 == 0)
+        .map(|(_, s)| (s.at.0, s.at.1, s.top))
+        .collect()
+}
 
-fn hangers() -> Vec<World> {
+/// And of the giant tree's rests and walked limbs (`sim::underfall::root`).
+fn tree() -> Vec<(i32, i32, i32)> {
+    use sim::underfall::root;
+    let mut from: Vec<_> = root::RESTS.iter().map(|r| (r.x, r.z, r.top)).collect();
+    for l in &root::LIMBS {
+        from.extend((1..6).map(|k| {
+            let j = root::limb_at(l, k * 300);
+            (j.x, j.z, j.top)
+        }));
+    }
+    from
+}
+
+/// About two thirds of the hangs the climb gives (111, sixteen ways round
+/// each of its stones).
+const LEAST: usize = 74;
+
+/// Bodies hanging on these, so many ways round each (4 or 16), one world
+/// apiece.
+fn hangers(from: Vec<(i32, i32, i32)>, ways: i32) -> Vec<World> {
     let base = climb();
     let o = base.map_origin();
     let mut hung = Vec::new();
-    for (i, s) in course().stands.iter().enumerate() {
-        if s.sort == Sort::Pillar || i % 3 != 0 {
-            continue;
-        }
-        let at = V3::new(cm(s.at.0), cm(s.top), cm(s.at.1)).sub(o);
-        for b in 0..4 {
-            let way = V3::from_turns(Fx::from_raw((b * 4 + i as i32 % 4) * 65536 / 16));
+    for (n, (x, z, top)) in from.into_iter().enumerate() {
+        let at = V3::new(cm(x), cm(top), cm(z)).sub(o);
+        for b in 0..ways {
+            // Fewer ways start a little further round at each stone.
+            let turn = b * (16 / ways) + 3 * n as i32 % (16 / ways);
+            let way = V3::from_turns(Fx::from_raw(turn * 65536 / 16));
             let Some(r) = rim(&base, at, way) else {
                 continue;
             };
@@ -190,7 +216,7 @@ fn palms(view: &PlayerView, class: Class, frame: &view::Frame) -> [[f32; 3]; 2] 
 
 #[test]
 fn a_hanging_bodys_palms_lie_on_the_edge_and_never_in_the_rock() {
-    let hung = hangers();
+    let hung = hangers(stones(), 16);
     // The one-minute climb (`sim::underfall::seam`) has a third of the old
     // climb's stones: a few dozen hangs where there were over a hundred.
     let least = if sim::underfall::seam::LAID {
@@ -201,6 +227,25 @@ fn a_hanging_bodys_palms_lie_on_the_edge_and_never_in_the_rock() {
     assert!(hung.len() > least, "only {} hung", hung.len());
     let mut hung = hung;
     hung.extend(stage_hangers());
+    palms_are_on(&hung);
+}
+
+/// **The same on the giant tree: NOT YET TRUE, so not run** (2026-12-24). Of
+/// 187 hangs on its rests and limbs 45 have a palm off the edge or in the
+/// wood. All 31 on the low limb's first fifteen metres, from (-191, 607.8) to
+/// (-179.3, 605.3), where it climbs in steps and the hand lies in the next
+/// one; 13 on the crown limb and its fork; one of ten on the burl (0.31 m
+/// off, a free hand past the end). The shuffle there fails too. The drawing
+/// lead mends the pose; take the `ignore` off then.
+#[test]
+#[ignore]
+fn a_hanging_bodys_palms_lie_on_the_giant_trees_limbs() {
+    let hung = hangers(tree(), 16);
+    assert!(hung.len() > 120, "only {} hung", hung.len());
+    palms_are_on(&hung);
+}
+
+fn palms_are_on(hung: &[World]) {
     let (mut worst, mut leaned, mut bad) = ([0.0f32; 5], 0, Vec::new());
     for (k, w) in hung.iter().enumerate() {
         let frame = interpolate(w, w, 1.0);
@@ -236,7 +281,7 @@ fn a_hanging_bodys_palms_lie_on_the_edge_and_never_in_the_rock() {
 #[test]
 fn a_shuffle_goes_hand_over_hand_with_one_palm_always_on_the_edge() {
     let mut went = 0;
-    for (k, w) in hangers().into_iter().enumerate().step_by(9) {
+    for (k, w) in hangers(stones(), 4).into_iter().enumerate().step_by(9) {
         for way in [Input::A, Input::D] {
             let mut w = w.clone();
             let n = w.players[0].ledge.edge.normal;
@@ -264,4 +309,70 @@ fn a_shuffle_goes_hand_over_hand_with_one_palm_always_on_the_edge() {
         }
     }
     assert!(went > 100, "only {went} frames shuffled");
+}
+
+/// **The haul out of the water** (`view::ledge::haul`), against a bank that
+/// moves as the simulation moves it -- down to her feet, then back under
+/// them: the palms are on the lip while she pulls and presses, no joint
+/// jumps at the shortest climb a bank of that height takes, and she ends
+/// standing.
+#[test]
+fn a_haul_out_of_the_water_keeps_its_hands_on_the_bank_and_ends_standing() {
+    // A level bank, a middling one and the highest, at the longest and the
+    // shortest they are likely to take.
+    for (rise, frames) in [(1.3_f32, 24), (1.6, 15), (2.1, 40)] {
+        let forward = 0.42_f32;
+        let rising = t::ledge_climb_rise().to_f32_for_render();
+        let stood = view::Clip::LedgeClimb.at(view::Clip::LedgeClimb.length() as u32 - 1);
+        for class in CLASSES {
+            let skeleton = skeleton_for(class);
+            let mut last: Option<view::skeleton::Skin> = None;
+            for k in 0..=frames {
+                let u = k as f32 / frames as f32;
+                let up = rise * (1.0 - u / rising).max(0.0);
+                let over = forward * (1.0 - ((u - rising) / (1.0 - rising)).clamp(0.0, 1.0));
+                let rim = view::ledge::Rim::straight(over, up);
+                let body = solve(&skeleton, &view::ledge::haul(stood, class, &rim, u));
+                if (0.15..0.70).contains(&u) {
+                    for hand in [Joint::HandL, Joint::HandR] {
+                        let i = hand.index();
+                        let along = body.rot[i].rotate(skeleton.bone(hand).axis);
+                        let palm = add(
+                            body.origin[i],
+                            scale(along, skeleton.bone(hand).length * 0.5),
+                        );
+                        let off = (palm[1] - up).hypot(palm[2] - over - 0.22);
+                        assert!(
+                            off < 0.14,
+                            "{class:?} at {u:.2}: a palm {off:.2} m off the lip"
+                        );
+                    }
+                }
+                // No knee or ankle in the face, under the lip.
+                if up > 0.1 {
+                    for j in [Joint::ShinL, Joint::ShinR, Joint::FootL, Joint::FootR] {
+                        let at = body.origin[j.index()];
+                        assert!(
+                            at[1] > up - 0.03 || at[2] < over + 0.01,
+                            "{class:?} at {u:.2}: {j:?} {:.2} m into the face",
+                            at[2] - over
+                        );
+                    }
+                }
+                if let Some(was) = &last {
+                    let hips = Joint::Root.index();
+                    let step = length(view::math::sub(body.origin[hips], was.origin[hips]));
+                    assert!(
+                        step < 0.35,
+                        "{class:?} at {u:.2}: the hips jump {step:.2} m"
+                    );
+                }
+                last = Some(body);
+            }
+            let end = last.unwrap();
+            let standing = solve(&skeleton, &stood);
+            let head = Joint::Head.index();
+            assert!(length(view::math::sub(end.origin[head], standing.origin[head])) < 0.05);
+        }
+    }
 }

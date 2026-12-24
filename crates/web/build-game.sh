@@ -67,7 +67,10 @@ export ARENA_BUILD
 # Asked before the build, and gone while there is no whole page to speak for.
 FROM=$(source_now)
 rm -f target/web-from.txt
-./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile wasm-release
+# The messages say where the game's build script put what it baked.
+MESSAGES=target/web-build.json
+./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile wasm-release \
+  --message-format=json-render-diagnostics >"$MESSAGES"
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -81,6 +84,18 @@ cp crates/game/assets/*.glb "$OUT/assets/"
 # The bred creatures' baked bodies, fetched as the Underfall is entered.
 mkdir -p "$OUT/assets/bred"
 cp crates/game/assets/bred/*.bred "$OUT/assets/bred/"
+# The painted looks' two pictures, fetched by the page when a link asks for one.
+cp crates/game/src/paper.jpg "$OUT/assets/"
+STROKES=$(python3 - "$MESSAGES" <<'PY'
+import json, sys
+for line in open(sys.argv[1]):
+    if line.startswith("{"):
+        m = json.loads(line)
+        if m.get("reason") == "build-script-executed" and "/crates/game#" in m["package_id"]:
+            print(m["out_dir"] + "/strokes.png")
+PY
+)
+cp "$STROKES" "$OUT/assets/strokes.png"
 
 # ---------------------------------------------------------------------------
 # What gets published has to be something a browser will actually accept.

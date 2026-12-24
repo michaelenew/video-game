@@ -34,6 +34,7 @@
 
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
+use look::beacon;
 use sim::breed::build::{self, Body};
 use sim::breed::morph::{self, Line, Morph};
 use sim::breed::{locomotion, posture};
@@ -226,8 +227,8 @@ pub struct Kit {
     /// A morph that has eaten no egg.
     plain: [Handle<StandardMaterial>; 3],
     gold: Handle<StandardMaterial>,
-    beam_egg: Handle<StandardMaterial>,
-    beam_trophy: Handle<StandardMaterial>,
+    beam_egg: [Handle<StandardMaterial>; beacon::STEPS],
+    beam_trophy: [Handle<StandardMaterial>; beacon::STEPS],
     /// The blob's pink, its eyes' white and black, its mouth, its blush.
     blob: [Handle<StandardMaterial>; 5],
 }
@@ -248,9 +249,15 @@ fn paint(
     })
 }
 
-fn beam(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
+/// A column of light over a thing on the floor, in one of its strengths
+/// (`look::beacon`).
+fn beam(
+    materials: &mut Assets<StandardMaterial>,
+    rgb: [f32; 3],
+    step: usize,
+) -> Handle<StandardMaterial> {
     materials.add(StandardMaterial {
-        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], 0.35),
+        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], beacon::alpha(step)),
         emissive: LinearRgba::rgb(rgb[0] * 2.0, rgb[1] * 2.0, rgb[2] * 2.0),
         alpha_mode: AlphaMode::Blend,
         unlit: true,
@@ -312,8 +319,8 @@ pub fn setup(
             0.0,
             0.6,
         ),
-        beam_egg: beam(&mut materials, EGG_SHELL.rgb),
-        beam_trophy: beam(&mut materials, [1.0, 0.8, 0.3]),
+        beam_egg: std::array::from_fn(|k| beam(&mut materials, EGG_SHELL.rgb, k)),
+        beam_trophy: std::array::from_fn(|k| beam(&mut materials, [1.0, 0.8, 0.3], k)),
         blob: [
             materials.add(StandardMaterial {
                 base_color: Color::srgb(1.0, 0.62, 0.82),
@@ -392,7 +399,7 @@ pub fn setup(
         ));
         commands.spawn((
             Mesh3d(kit.beam.clone()),
-            MeshMaterial3d(kit.beam_egg.clone()),
+            MeshMaterial3d(kit.beam_egg[0].clone()),
             Transform::default(),
             Visibility::Hidden,
             bevy::pbr::NotShadowCaster,
@@ -933,11 +940,17 @@ pub fn place_loose(
             *visible = Visibility::Hidden;
             continue;
         };
+        let from = fx3(w.players[sim.local_player()].pos) - fx3(l.at);
+        let Some(column) = beacon::column(Vec2::new(from.x, from.z).length()) else {
+            *visible = Visibility::Hidden;
+            continue;
+        };
         let (height, want) = match l.item {
             Item::Egg(_) => (14.0, &kit.beam_egg),
             Item::Trophy(..) | Item::Gear(_) => (8.0, &kit.beam_trophy),
         };
-        let pulse = 1.0 + (t * 3.0 + slot.0 as f32).sin() * 0.15;
+        let want = &want[column.step];
+        let pulse = column.width * (1.0 + (t * 3.0 + slot.0 as f32).sin() * 0.15);
         *transform = Transform {
             translation: fx3(l.at) + Vec3::new(0.0, height * 0.5, 0.0),
             rotation: Quat::IDENTITY,

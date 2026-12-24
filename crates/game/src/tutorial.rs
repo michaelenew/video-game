@@ -64,8 +64,7 @@ pub fn observe(coach: &mut Coach, before: &World, after: &World, me: usize) {
         coach.hits.frame(after, me, hardest);
     }
     coach.progress.observe(before, after, me);
-    // The cue is the teaching animal's, and joins here when it is in.
-    let landed = false;
+    let landed = sim::breed::world::flash_landed(before, after, me);
     let dodging = matches!(after.players[me].action, sim::state::Action::Dodge { .. });
     coach.dodge.frame(dodging, landed);
 }
@@ -337,4 +336,45 @@ fn panel(ui: &mut egui::Ui, t: &Tutorial, k: usize, w: &World, progress: &Progre
             .small()
             .weak(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::input::Input;
+    use sim::state::MAX_PLAYERS;
+
+    /// Played against the animal that teaches the dodge (the Underfall's row
+    /// 30): who stands still in its flash is told, and who has dodged before it
+    /// is not.
+    #[test]
+    fn the_teachers_flash_tells_of_the_dodge() {
+        for dodges in [false, true] {
+            let mut w = World::bred_hunt([Class::Champion; 2], 30, 6);
+            w.players[1].health = 0;
+            let mut coach = Coach::default();
+            let (mut told, mut landed) = (0, 0);
+            for f in 0..3_000 {
+                let before = w.clone();
+                // Out to one side and back into its reach.
+                let bits = match f {
+                    10..14 if dodges => Input::SHIFT | Input::A,
+                    80..84 if dodges => Input::SHIFT | Input::D,
+                    _ => 0,
+                };
+                let mut all = [Input::default(); MAX_PLAYERS];
+                all[0] = Input::aimed(bits, 0);
+                w.advance(all);
+                landed += u32::from(sim::breed::world::flash_landed(&before, &w, 0));
+                observe(&mut coach, &before, &w, 0);
+                told += u32::from(coach.dodge.said(w.frame, false));
+            }
+            assert!(landed > 0, "the flash never reached them");
+            assert_eq!(
+                told > 0,
+                !dodges,
+                "dodges {dodges}: told in {told} pictures"
+            );
+        }
+    }
 }

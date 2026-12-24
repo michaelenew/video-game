@@ -27,6 +27,14 @@ if (!url) {
   console.error('usage: node crates/web/menu-smoke.mjs <url> [screenshot-prefix]');
   process.exit(2);
 }
+// The whole of it has a limit: a page that stops drawing takes no key and
+// answers nothing, and a press waits for it for ever (2026-12-24).
+let step = 'starting the browser';
+const LIMIT = 18;
+setTimeout(() => {
+  console.error(`gave up after ${LIMIT} minutes, while: ${step}`);
+  process.exit(1);
+}, LIMIT * 60_000).unref();
 const browser = await chromium.launch({
   args: [
     '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
@@ -94,6 +102,7 @@ const menu = async (p) => {
 };
 
 let second;
+step = 'the first tab';
 const first = await page('first');
 await menu(first);
 await first.screenshot({ path: `${prefix}-menu.png`, timeout: 120_000 });
@@ -109,6 +118,7 @@ console.log(`clipboard after Copy link: ${copied}`);
 if (copied !== link) errors.push(`Copy link put ${JSON.stringify(copied)} on the clipboard, not the link`);
 if (!link.includes('room=') || !link.includes('#key=')) errors.push(`no room in the address bar after Create: ${link}`);
 
+step = 'the second tab';
 second = await page('second');
 await menu(second);
 await click(second, await at(second, 160, 304));
@@ -117,6 +127,7 @@ await frames(second, 4);
 await click(second, await at(second, 316, 304));
 await second.screenshot({ path: `${prefix}-second-joining.png`, timeout: 120_000 });
 
+step = 'the two meeting';
 const deadline = Date.now() + 240_000;
 let a = '', b = '';
 while (Date.now() < deadline) {

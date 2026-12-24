@@ -31,17 +31,28 @@ struct Sight {
 
 #[derive(Resource)]
 pub struct Bars {
+    /// Where each was painted this picture, by slot: what a running total
+    /// stands over (`crate::hits`).
+    laid: Option<[Option<Bar>; SLOTS]>,
+    /// The last bar each slot had: a total outlives the bar of what it
+    /// killed, and stays where it was.
+    last: [Option<Bar>; SLOTS],
     memory: bars::Memory,
     sight: [Sight; SLOTS],
     drawn: u32,
+    /// What keeps a bar lifted off the fighter from flickering.
+    steady: bars::Steady,
 }
 
 impl Default for Bars {
     fn default() -> Bars {
         Bars {
+            laid: None,
+            last: [None; SLOTS],
             memory: bars::Memory::default(),
             sight: [Sight::default(); SLOTS],
             drawn: 0,
+            steady: bars::Steady::default(),
         }
     }
 }
@@ -85,6 +96,56 @@ fn project(camera: &Camera, at: &GlobalTransform, c: &Creature, size: Vec2) -> P
     }
 }
 
+/// The box the player's own fighter fills on the screen: none when they are
+/// down or off it.
+fn own_box(
+    sim: &crate::Sim,
+    camera: &Camera,
+    at: &GlobalTransform,
+    size: Vec2,
+) -> Option<bars::Own> {
+    let slot = sim.local_player();
+    let (now, was) = (&sim.cur.players[slot], &sim.prev.players[slot]);
+    if !sim.cur.is_present(slot) || now.health <= 0 {
+        return None;
+    }
+    let fx = |p: sim::V3| {
+        Vec3::new(
+            p.x.to_f32_for_render(),
+            p.y.to_f32_for_render(),
+            p.z.to_f32_for_render(),
+        )
+    };
+    let feet = fx(was.pos).lerp(fx(now.pos), sim.clock.alpha());
+    let tall = sim::tuning::body_height().to_f32_for_render();
+    let wide = sim::tuning::body_radius().to_f32_for_render();
+    let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+    for (side, up) in [(-1.0, 0.0), (1.0, 0.0), (-1.0, tall), (1.0, tall)] {
+        let p = feet + at.right() * (side * wide) + Vec3::Y * up;
+        if at.forward().dot(p - at.translation()) <= 0.2 {
+            return None;
+        }
+        let p = camera.world_to_viewport(at, p).ok()?;
+        (lo, hi) = (lo.min(p), hi.max(p));
+    }
+    (hi.x >= 0.0 && lo.x <= size.x && hi.y >= 0.0 && lo.y <= size.y).then(|| bars::Own {
+        lo: lo.to_array(),
+        hi: hi.to_array(),
+    })
+}
+
+impl Bars {
+    /// The bar painted for this slot in this picture, if one was.
+    pub fn laid(&self, slot: usize) -> Option<Bar> {
+        self.laid.as_ref()?.get(slot).copied().flatten()
+    }
+
+    /// The bar this slot has, or the last it had.
+    pub fn stood(&self, slot: usize) -> Option<Bar> {
+        self.laid(slot).or_else(|| *self.last.get(slot)?)
+    }
+}
+
 /// Place and paint every bar, after the camera has been put.
 pub fn draw(
     sim: Res<crate::Sim>,
@@ -98,6 +159,7 @@ pub fn draw(
 ) {
     let memory = &mut *memory;
     memory.drawn = memory.drawn.wrapping_add(1);
+    memory.laid = None;
     let creatures = bars::collect(&sim.prev, &sim.cur, sim.clock.alpha());
     let fills = memory.memory.update(sim.cur.frame, &creatures);
     if hub.open
@@ -148,7 +210,24 @@ pub fn draw(
 
     let slim = trial.0.numbers();
     let sizes = if slim { bars::SLIM } else { bars::SIZES };
-    let laid = bars::layout_of(sizes, size.to_array(), &creatures, &fills, &seen);
+    // Room for a total over every bar while the numbers are on, and no bar
+    // on the player's own fighter.
+    let room = if slim { view::hits::TOTAL_ROOM } else { 0.0 };
+    let laid = bars::layout_clear(
+        room,
+        sizes,
+        size.to_array(),
+        &creatures,
+        &fills,
+        &seen,
+        own_box(&sim, camera, &at, size),
+        &mut memory.steady,
+        sim.cur.frame,
+    );
+    memory.laid = Some(laid);
+    for (last, bar) in memory.last.iter_mut().zip(laid) {
+        *last = bar.or(*last);
+    }
     if laid.iter().all(Option::is_none) {
         return;
     }
@@ -175,7 +254,7 @@ const LEFT: [u8; 3] = [230, 62, 44];
 const GHOST: [u8; 3] = [255, 236, 176];
 const POISE: [u8; 3] = [250, 199, 89];
 
-/// **On trial** (`--hits`): a dark rounded back, what is left, and the pale
+/// With the numbers of a hit (`--hits`): a dark rounded back, what is left, and the pale
 /// slice just lost. No frame and no flash: the numbers and the body say that.
 fn paint_slim(painter: &egui::Painter, bar: &Bar, k: f32) {
     let colour = |c: [u8; 3], a: f32| {

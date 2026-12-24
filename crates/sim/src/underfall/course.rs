@@ -1976,13 +1976,55 @@ fn build(laid_out: bool) -> Course {
 
 /// West of this and north of that, map centimetres, the old foot's boulders
 /// go when the one-minute climb is laid: they look like steps beside the first
-/// ones and lead nowhere. The two north of the start stay: the owner's own
-/// grabs are of them (`every_edge`).
+/// ones and lead nowhere.
 const WEST_OF: i32 = -500;
 const NORTH_OF: i32 = 54500;
-/// **All but this one**: without it the shallows where the pillar was are a
-/// pocket a swimmer stands wading in (`water_exits`).
-const KEPT_AT: (i32, i32) = (-813, 54739);
+/// **The decoys about the first step** (`docs/world/climb27/README.md`), by
+/// where they stood: the old west step, as high as the first step itself; the
+/// three boulders north of the start, which made a finished stair to nowhere
+/// (the great one on top drew both blind walkers); and the flat plates of the
+/// shore on the start's side. **Kept**: the plate `water_exits` wades up to
+/// ([`CAP`]), lower than the grass.
+const DECOYS: [(i32, i32); 14] = [
+    (-785, 53721),
+    (-83, 56313),
+    (860, 56372),
+    (1801, 56490),
+    (1273, 54719),
+    (-1567, 53983),
+    (-2163, 54463),
+    (-2260, 55838),
+    (-1610, 56114),
+    (-1076, 56668),
+    (-548, 57216),
+    (196, 57291),
+    (978, 57251),
+    (2332, 55704),
+];
+
+/// **Where the old foot's stones that were taken away stood**, and how far
+/// out each went: the spray's field keeps off these as it did when they
+/// stood, or new square blocks come up out of the lake in their places.
+pub const TAKEN: [((i32, i32), i32); 15] = [
+    ((-813, 54739), 520),
+    ((-785, 53721), 380),
+    ((-83, 56313), 560),
+    ((860, 56372), 390),
+    ((1801, 56490), 430),
+    ((1273, 54719), 260),
+    ((-1567, 53983), 260),
+    ((-2163, 54463), 260),
+    ((-2260, 55838), 260),
+    ((-1610, 56114), 260),
+    ((-1076, 56668), 260),
+    ((-548, 57216), 260),
+    ((196, 57291), 260),
+    ((978, 57251), 260),
+    ((2332, 55704), 260),
+];
+
+/// How much the climb's first step widens downward, thousandths.
+const FIRST_FLARE: i32 = 100;
 
 /// Where the one-minute climb lets a fighter off, on the lid.
 fn way_out() -> Stand {
@@ -2005,12 +2047,10 @@ fn laid(mut c: Course, footing: usize) -> Course {
         .map(|i| {
             let s = &c.stands[i];
             matches!(s.sort, Sort::Pillar | Sort::Lookout | Sort::Spire)
+                || DECOYS.contains(&s.at)
                 || i < footing
                     && (s.sort == Sort::Float
-                        || (s.sort == Sort::Boulder
-                            && s.at != KEPT_AT
-                            && s.at.0 < WEST_OF
-                            && s.at.1 > NORTH_OF))
+                        || (s.sort == Sort::Boulder && s.at.0 < WEST_OF && s.at.1 > NORTH_OF))
         })
         .collect();
     // Each kept stand's new place.
@@ -2042,12 +2082,22 @@ fn laid(mut c: Course, footing: usize) -> Course {
             };
             (form, Sort::Shelf)
         };
+        // The first step stands on the bed, like a boulder that rolled
+        // there: nothing hangs over its lips for a swimmer to catch under.
+        let (sort, deep) = if s.at == super::seam::STONES[0].at {
+            (Sort::Boulder, FIRST_FLARE)
+        } else {
+            (sort, s.deep)
+        };
         if s.at == first_rest.at && s.top == first_rest.top {
             c.lookout = c.stands.len();
         }
         c.line.push(c.stands.len());
-        c.stands
-            .push(hung(s.at, s.top, form, Tier::Line, sort, s.deep));
+        let mut stand = hung(s.at, s.top, form, Tier::Line, sort, deep);
+        if sort == Sort::Boulder {
+            (stand.spread, stand.deep) = (deep, 0);
+        }
+        c.stands.push(stand);
     }
     // **Light means "this way" and nothing else**: no crystal, lit or dark,
     // on the lookout or a ledge (`super::seam`'s are the rests').
@@ -2249,6 +2299,21 @@ pub fn solids() -> Vec<Solid> {
         ));
     }
     out.extend(lip_crystals());
+    // The first step's lips (`seam::LIPS`): parts of its boulder, not stands
+    // of the way.
+    if super::seam::LAID {
+        for l in &super::seam::LIPS {
+            out.push(Solid::round(
+                c(l.at.0),
+                c(l.at.1),
+                c(BED - 150),
+                c(l.top),
+                c(l.half + l.deep * (l.top - BED) / 1000),
+                c(l.half),
+                Material::Rock,
+            ));
+        }
+    }
     let (lo, hi) = SUNK;
     out.push(Solid::cm(lo, hi, Material::Rock));
     out

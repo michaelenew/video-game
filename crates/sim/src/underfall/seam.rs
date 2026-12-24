@@ -28,8 +28,8 @@ pub struct Rest {
 
 /// The rests, from the bottom up.
 pub const RESTS: [Rest; 7] = [
-    rest((-990, 55370), 545, 460, (400, 190)),     // R0
-    rest((-1970, 56560), 4600, 680, (-158, 249)),  // R1
+    rest((-990, 55370), 545, 460, (-280, -160)),   // R0
+    rest((-1860, 56500), 4600, 380, (-158, 249)),  // R1
     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
     rest((-220, 56690), 10680, 680, (-307, 274)),  // R4
@@ -60,7 +60,7 @@ pub struct Slab {
 /// The slabs, from the bottom up: two throws, the long ride for the view, and
 /// the way out. Each waits level with one rest and stops level with the next.
 pub const SLABS: [Slab; 4] = [
-    slab((-1030, 56140), 220, 545, 4055, 1600),  // S1
+    slab((-1755, 55760), 280, 545, 4055, 1600),  // S1
     slab((1530, 54540), 300, 5060, 5140, 600),   // S2
     slab((-500, 55895), 240, 10680, 4520, 1600), // S3
     slab((-2320, 55810), 240, 15710, 3290, 500), // S4
@@ -106,29 +106,47 @@ const fn long(at: (i32, i32), top: i32, shape: (i32, i32, i32), deep: i32) -> St
 
 /// Every stone, in the order of the way up (the rests among them; the slabs
 /// are [`SLABS`]).
-pub const STONES: [Stone; 20] = [
+pub const STONES: [Stone; 21] = [
     // Ahead of whoever arrives on the fall's apron, looking the way they
-    // came: two steps and the first rest, its crystal behind them.
-    disc((150, 54700), 245, 210, 300),                // A1
-    disc((-260, 55040), 395, 180, 120),               // A2
-    disc((-140, 55150), 395, 150, 90),                // A2 (its second piece)
-    disc((-990, 55370), 545, 460, 140),               // R0
-    long((-1970, 56560), 4600, (680, 380, 60), 140),  // R1
-    disc((-860, 57120), 4730, 340, 240),              // B1
-    long((-350, 56320), 4780, (290, 450, 30), 80),    // B2
-    disc((-90, 55380), 4940, 280, 180),               // B3
+    // came: two steps and the first rest, its crystal on the way on. The row
+    // turns no more than 25 degrees at either step.
+    disc((80, 54660), 245, 290, 300),   // A1
+    disc((-275, 55045), 395, 180, 120), // A2
+    disc((-265, 55155), 395, 150, 90),  // A2 (its second piece)
+    disc((-990, 55370), 545, 460, 140), // R0
+    // Off the lift an arc, no turn over 55 degrees, round to the second rest.
+    disc((-1860, 56500), 4600, 380, 140),             // R1
+    disc((-1240, 57070), 4690, 260, 240),             // B1
+    disc((-620, 56960), 4780, 270, 110),              // B2
+    disc((-290, 56260), 4870, 250, 190),              // B3
+    disc((30, 55560), 4960, 280, 150),                // B4
     disc((580, 54620), 5060, 580, 140),               // R2
     long((2360, 55340), 10200, (550, 420, 0), 140),   // R3
     long((2110, 55700), 10200, (300, 260, 0), 140),   // R3 (its second piece)
-    disc((2290, 56490), 10360, 380, 130),             // C1
-    disc((1720, 57170), 10500, 280, 260),             // C2
-    long((1040, 57110), 10560, (430, 280, 220), 100), // C3
+    disc((2400, 56380), 10320, 380, 130),             // C1
+    disc((1700, 57200), 10460, 280, 260),             // C2
+    long((980, 57260), 10560, (430, 280, 220), 100),  // C3
     long((-220, 56690), 10680, (680, 400, 20), 140),  // R4
     disc((-1300, 55500), 15200, 500, 140),            // R5
     disc((-1190, 54510), 15260, 320, 150),            // D1
     long((-1300, 53630), 15420, (420, 280, 280), 90), // D2
     disc((-2150, 54120), 15550, 280, 220),            // D3
     disc((-2150, 55030), 15710, 470, 140),            // R6
+];
+
+/// **The foot of the first step**, part of the same boulder: low lips that
+/// cannot be missed. The first, against it on the shore side and half on the
+/// bank, a body coming along the shore from either way meets as a step up from
+/// the turf. The others stand a hand's breadth under a swimmer's climb
+/// (`water_climb_out`) round its water sides and the second step's west and
+/// north, so that whoever wades or swims at them is lifted on; the last of
+/// them fills the hollow west of the second step, where a wader stopped.
+pub const LIPS: [Stone; 5] = [
+    disc((90, 54520), 130, 320, 100), // the shore's
+    disc((-240, 54680), 50, 210, 0),  // west
+    disc((140, 54920), 50, 240, 0),   // north
+    disc((440, 54730), 50, 180, 0),   // east
+    disc((-470, 55030), 50, 300, 0),  // the second step's, over the hollow
 ];
 
 /// Where the way out lets a fighter off: on the lid's top, west of the last
@@ -180,11 +198,28 @@ const LIGHT: (u8, u8, u8, i32) = (5, 6, 8, 8);
 /// **Two small lights on the first two stones**, at their far edges, off
 /// the line walked: `(x, z, top)`. What glows at eye height from the way in,
 /// with the first rest's great one behind it.
-const FIRST_LIGHTS: [(i32, i32, i32); 2] = [(150, 54860, 245), (-280, 55180, 395)];
+const FIRST_LIGHTS: [(i32, i32, i32); 2] = [(170, 54790, 245), (-225, 55195, 395)];
 const SMALL_LIGHT: u8 = 2;
 /// A slab rest's small light: how far in from the reach toward the slab, and
 /// how far to the side of the way, centimetres.
 const EDGE: (i32, i32) = (130, 230);
+
+/// Stand-in until the picture lead's climb lights land; delete this list and
+/// its one chain in [`lights`]. Small, low lights, `(x, z, top)`: three along
+/// the first rest's rim from where hands bring one up round to the slab's side,
+/// and one on the near side of the next stone at each hard turn.
+const STAND_IN_LIGHTS: [(i32, i32, i32); 10] = [
+    (-644, 55570, 545),   // R0
+    (-990, 55620, 545),   // R0
+    (-1224, 55669, 545),  // R0
+    (-2084, 56251, 4600), // R1
+    (-1453, 57098, 4690), // B1
+    (-732, 57155, 4780),  // B2
+    (-204, 56446, 4870),  // B3
+    (2552, 56081, 10320), // C1
+    (1935, 57202, 10460), // C2
+    (1145, 57427, 10560), // C3
+];
 
 /// **The seven lights that climb beside the fall**: one cluster standing on
 /// each rest, growing up where its solid crystal is. Lit from the start until
@@ -215,6 +250,10 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
             .add(side.scale(cm(EDGE.1)));
         small(at, k as u32)
     });
+    let stand_in = STAND_IN_LIGHTS
+        .iter()
+        .take(if LAID { STAND_IN_LIGHTS.len() } else { 0 })
+        .map(move |&(x, z, top)| small(V3::new(cm(x), cm(top), cm(z)), x as u32));
     (0..n)
         .map(|k| {
             let r = &RESTS[k];
@@ -238,6 +277,52 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
         })
         .chain(first)
         .chain(lifts)
+        .chain(stand_in)
+}
+
+/// **Where one goes on from rest `k`**: the point on its rim, map
+/// centimetres at its top, and the yaw from its middle toward the next stand
+/// -- the slab's waiting place, or the first stone of the burst after it --
+/// in thousandths of a turn, as [`Stone::yaw`] is (nought toward `+x`, a
+/// quarter toward `+z`). Worked out from the tables, so a stone moved moves it.
+pub fn leaving(k: usize) -> ((i32, i32, i32), i32) {
+    let r = &RESTS[k];
+    let to = if k % 2 == 0 {
+        SLABS[k / 2].at
+    } else {
+        STONES[burst(k).start].at
+    };
+    let way = V3::new(cm(to.0 - r.at.0), Fx::ZERO, cm(to.1 - r.at.1));
+    let turns = crate::math::atan2_turns(way.z, way.x);
+    let dir = way.normalized();
+    // Out from the middle while still on any piece of the rest's own stone:
+    // two of the rests are two stones grown together.
+    let mut out = 0;
+    for far in (0..1500).step_by(5) {
+        let x = r.at.0 + (dir.x.raw() as i64 * far as i64 >> 16) as i32;
+        let z = r.at.1 + (dir.z.raw() as i64 * far as i64 >> 16) as i32;
+        if STONES.iter().any(|s| s.top == r.top && s.covers((x, z))) {
+            out = far;
+        }
+    }
+    let at = |from: i32, d: Fx| from + (d.raw() as i64 * out as i64 >> 16) as i32;
+    let yaw = ((turns.raw() & 0xFFFF) as i64 * 1000 >> 16) as i32;
+    ((at(r.at.0, dir.x), r.top, at(r.at.1, dir.z)), yaw)
+}
+
+impl Stone {
+    /// Is a point of the map (centimetres) within its outline?
+    fn covers(&self, p: (i32, i32)) -> bool {
+        let (dx, dz) = ((p.0 - self.at.0) as i64, (p.1 - self.at.1) as i64);
+        if self.wide == 0 {
+            return dx * dx + dz * dz <= (self.half as i64).pow(2);
+        }
+        let way = V3::from_turns(Fx::ratio(self.yaw, 1000));
+        let (c, s) = (way.x.raw() as i64, way.z.raw() as i64);
+        let along = (dx * c + dz * s) >> 16;
+        let across = (dz * c - dx * s) >> 16;
+        along.abs() <= self.half as i64 && across.abs() <= self.wide as i64
+    }
 }
 
 /// Where the hole's shaft begins, its walls over the roof's underside.
@@ -286,28 +371,30 @@ pub fn solids() -> Vec<Solid> {
     RESTS.iter().map(Rest::great_crystal).collect()
 }
 
-/// The slabs as drifts, each at the bottom of its travel.
-pub fn slabs() -> Vec<Drift> {
-    SLABS
-        .iter()
-        .zip(0u8..)
-        .map(|(s, slot)| Drift {
-            solid: Solid::cm(
-                [s.at.0 - s.half, s.top - SLAB_THICK, s.at.1 - s.half],
-                [s.at.0 + s.half, s.top, s.at.1 + s.half],
-                Material::Rock,
-            ),
-            travel: V3::new(Fx::ZERO, cm(s.rise), Fx::ZERO),
-            wait: 0,
-            go: 0,
-            stay: 0,
-            back: 0,
-            phase: 0,
-            kind: Kind::Ridden {
-                slot,
-                speed: s.speed,
-            },
-            hands_speed: false,
-        })
-        .collect()
+/// Slab `k` as a drift, at the bottom of its travel.
+pub fn slab_drift(k: usize) -> Drift {
+    let s = &SLABS[k];
+    Drift {
+        solid: Solid::cm(
+            [s.at.0 - s.half, s.top - SLAB_THICK, s.at.1 - s.half],
+            [s.at.0 + s.half, s.top, s.at.1 + s.half],
+            Material::Rock,
+        ),
+        travel: V3::new(Fx::ZERO, cm(s.rise), Fx::ZERO),
+        wait: 0,
+        go: 0,
+        stay: 0,
+        back: 0,
+        phase: 0,
+        kind: Kind::Ridden {
+            slot: k as u8,
+            speed: s.speed,
+        },
+        hands_speed: false,
+    }
+}
+
+/// The slabs as drifts, from the bottom up. An array: it is asked in a frame.
+pub fn slabs() -> [Drift; SLABS.len()] {
+    core::array::from_fn(slab_drift)
 }

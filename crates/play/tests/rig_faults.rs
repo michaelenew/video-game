@@ -240,7 +240,13 @@ fn every_verb_refuses_a_hole_in_the_roof_before_a_step() {
 /// it is said at once, and no step is taken.
 #[test]
 fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
-    for (x, z, from) in [(-34.0, 34.0, 60.0), (0.0, 200.0, 20.0), (3.0, 537.0, 3.0)] {
+    for (x, z, from) in [
+        (-34.0, 34.0, 60.0),
+        (0.0, 200.0, 20.0),
+        (3.0, 537.0, 3.0),
+        (7.4, 544.1, 3.0),
+        (-159.6, 359.9, 30.0),
+    ] {
         let mut s = underfall();
         let o = s.world().map_origin();
         let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
@@ -271,15 +277,12 @@ fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
 /// the line. Where it runs out it says so, and says no more than that.
 #[test]
 fn a_climb_goes_on_past_its_landmarks_height_to_the_top_of_the_steps() {
-    // The old climb's: stepping stones past the landmark's height. The
-    // one-minute climb has slabs there, which `climb waterfall` does not
-    // ride; `climb course` does (`tests/climb_seam.rs`). For Rig to rule.
-    if sim::underfall::seam::LAID {
-        return;
-    }
     let c = sim::underfall::course::course();
     // The first stone of the line over the waterfall's top (the 65th, y 142, until round 12's
     // line was eased: it has more, lower stones; the stone is found, not numbered).
+    // On the one-minute climb it is the rest the third slab stops at, and the line goes on from
+    // it by stones to the last rest, where only a slab goes higher (`climb` rides none).
+    let laid = sim::underfall::seam::LAID;
     let first_over = *c
         .line
         .iter()
@@ -303,7 +306,12 @@ fn a_climb_goes_on_past_its_landmarks_height_to_the_top_of_the_steps() {
         }
     }
     let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
-    assert!(y > 180.0, "the line goes on from over the fall: y {y}");
+    let end = if laid {
+        sim::underfall::seam::RESTS[6].top as f32 / 100.0 - 0.5
+    } else {
+        180.0
+    };
+    assert!(y > end, "the line goes on from over the fall: y {y}");
     assert_eq!(reason(&r), "done", "{r}");
     let w = why(&r);
     assert!(w.contains("past the top of waterfall (y 135 m)"), "{w}");
@@ -376,4 +384,81 @@ fn a_bot_on_a_shelf_over_its_waist_swims_out_too() {
         "{r}"
     );
     assert!(ran(&r) > 0, "{r}");
+}
+
+/// From where one wakes, half a kilometre from the fall, `climb waterfall` is a walk first: it
+/// went up the stones nearest, to the ledge one woke on (four times over, two walkers).
+#[test]
+fn a_climb_to_a_far_landmark_says_to_go_there_first() {
+    let mut s = underfall();
+    s.run("step 10");
+    look_round(&mut s);
+    let r = s.run("climb waterfall 60s");
+    assert_eq!(reason(&r), "cannot", "{r}");
+    assert!(
+        why(&r).contains(" m off: `go waterfall` first, then `climb waterfall`"),
+        "{r}"
+    );
+    assert_eq!(ran(&r), 0);
+}
+
+/// Back up to the hunter from the wagon and from the valley floor: `go` circled below, and four
+/// walkers of eleven never got back to them (2026-12-24).
+#[test]
+fn a_walk_goes_back_up_to_where_they_woke() {
+    for away in ["go -34 34 30s", "go -46 181 90s"] {
+        let mut s = Session::new();
+        s.run("start underfall novice; wake new=off; look round");
+        let begun = s.world().players[0].pos.y;
+        for ask in ["go -34 34 30s", away, away] {
+            s.run(ask);
+            s.run("look round");
+        }
+        let left = s.world().players[0].pos.y;
+        assert!(left.raw() < begun.raw(), "{away} left the ledge");
+        let mut last = String::new();
+        for _ in 0..3 {
+            last = s.run("go -21 24 60s");
+            if last.contains("woke: arrived") {
+                break;
+            }
+            s.run("look round");
+        }
+        assert!(last.contains("woke: arrived"), "after {away}: {last}");
+        let up = s.world().players[0].pos.y.sub(begun).to_f32_for_render();
+        assert!(up > -3.0, "arrived {up:.1} m from the height of the ledge");
+    }
+}
+
+/// On the lid the hole is a hole in the ground: `go` walks to its rim and not over it. It said
+/// "up in the roof, about 55 m below your feet" (2026-12-24).
+#[test]
+fn go_to_the_hole_from_the_lid_walks_to_its_rim() {
+    let mut s = Session::new();
+    s.run("start shelf reaver; wake -new");
+    s.stand_at(-57.9, 190.05, 394.5);
+    s.run("step 5; look 270 0; step 30; look round");
+    let mut last = String::new();
+    for _ in 0..3 {
+        last = s.run("go lid hole 90s");
+        let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
+        assert!(y > 188.0, "over the rim, at y {y:.0}: {last}");
+        if last.contains("woke: arrived") {
+            break;
+        }
+        s.run("look round");
+    }
+    println!("{last}");
+    assert!(last.contains("woke: arrived"), "{last}");
+    assert!(last.contains("on the way:"), "{last}");
+}
+
+/// A long way walked on the keys is told like one the walker is sent on.
+#[test]
+fn a_long_way_on_the_keys_says_what_it_passed() {
+    let mut s = Session::new();
+    s.run("start shelf reaver");
+    assert!(s.run("raw w 600").contains("on the way:"));
+    assert!(!s.run("raw w 60").contains("on the way:"));
+    assert!(!s.run("step 600").contains("on the way:"));
 }

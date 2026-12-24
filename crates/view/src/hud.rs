@@ -65,6 +65,11 @@ pub fn tiles(w: &World, seat: usize) -> [Option<Tile>; 4] {
     out
 }
 
+/// **Under a quarter**: the health bar's low state.
+pub fn low(health: i32, full: i32) -> bool {
+    health > 0 && health.saturating_mul(4) < full
+}
+
 /// Whether the Champion's momentum, tempo and `Hit:` pips are this fighter's
 /// to see. A recruit is a Champion's body and has been taught none of it.
 /// Dev mode keeps them.
@@ -218,6 +223,13 @@ mod tests {
         w.players[0].kit = sim::salvage::Carry::NONE;
         assert!(champion_meters(&w.players[0], false));
         assert_eq!(tiles(&w, 0)[3].unwrap().name, "Rush");
+    }
+
+    #[test]
+    fn low_is_under_a_quarter_and_not_down() {
+        assert!(!low(250, 1000));
+        assert!(low(249, 1000));
+        assert!(!low(0, 1000));
     }
 
     #[test]

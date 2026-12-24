@@ -280,7 +280,7 @@ fn clicks_at_any_pace(ctx: &egui::Context) {
 }
 
 /// The two faces, given to egui once.
-fn dress(ctx: &egui::Context) {
+pub fn dress(ctx: &egui::Context) {
     clicks_at_any_pace(ctx);
     let mut fonts = egui::FontDefinitions::default();
     for (name, bytes) in [
@@ -815,7 +815,7 @@ fn sliders(ui: &mut egui::Ui, settings: &mut crate::settings::Settings, k: f32) 
 /// **Somebody is in the game, or on the way to it.** A room waiting for its
 /// friends meets them by the world's own frames, so a world stood still
 /// behind the menu the room was made in would never meet anybody.
-fn company(sim: &crate::Sim) -> bool {
+pub fn company(sim: &crate::Sim) -> bool {
     sim.driver.online() || sim.driver.room().is_some()
 }
 

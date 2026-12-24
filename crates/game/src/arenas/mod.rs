@@ -792,6 +792,25 @@ pub fn draw_solid(
             commands, meshes, solid, offset, under, paints.0, palette,
         );
     }
+    // **The Underfall's falls are water falling**, not their boxes: an empty
+    // holder for each.
+    if look.id == ArenaId::UNDERFALL
+        && crate::forms::form_of(look.id, solid, hangs) == crate::forms::Form::Skyfall
+    {
+        let lo = Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z));
+        let hi = Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z));
+        let e = put(
+            commands,
+            under,
+            (
+                Transform::from_translation((lo + hi) * 0.5),
+                Visibility::default(),
+            ),
+        );
+        let stations = crate::greatfall::stations(hi.x - lo.x);
+        crate::greatfall::spawn(commands, meshes, e, (lo + hi) * 0.5, stations);
+        return e;
+    }
     let Some((mesh, relief, at)) = solid_mesh(solid, offset, hangs, look, near) else {
         return put(
             commands,
@@ -842,11 +861,7 @@ pub fn draw_solid(
                 Transform::default(),
                 Visibility::Hidden,
                 bevy::pbr::NotShadowCaster,
-                if falls {
-                    crate::window::Ghost::over_a_fall(lo, hi)
-                } else {
-                    crate::window::Ghost::over(lo, hi)
-                },
+                crate::window::Ghost::over(lo, hi),
                 ChildOf(e),
             ))
             .id();
@@ -1053,7 +1068,10 @@ pub fn solid_mesh(
                 );
                 return Some((mesh, None, at));
             }
-            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock && size.y < 12.0 {
+            if look.id == ArenaId::UNDERFALL
+                && solid.material == Material::Rock
+                && !crate::forms::is_trunk(solid)
+            {
                 // **A layer of a shore boulder** (`sim::underfall::cover`),
                 // not a stem: lumpy, worn, its lumps those of its height.
                 let mesh = crate::forms::shore::boulder(
@@ -1069,7 +1087,7 @@ pub fn solid_mesh(
                 // **A stem that stands wholly behind the wall that ends the
                 // pit is drawn by nobody**: no sight line reaches it
                 // (docs/world/look19/solid/README.md).
-                if fx(solid.min.z) > sim::underfall::roof::WALL_Z as f32 {
+                if !crate::forms::is_stem(solid) {
                     return None;
                 }
                 let mesh = crate::forms::stem(solid, palette);

@@ -47,7 +47,7 @@ pub mod summit;
 pub mod throat;
 pub mod trail;
 
-pub use bark::{is_stem, load as load_trunk, part as trunk_part, stem};
+pub use bark::{is_stem, is_trunk, load as load_trunk, part as trunk_part, stem};
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
 /// into one list of triangles.
@@ -433,7 +433,7 @@ impl Kit {
     /// has the place (to a sixty-fourth of a metre), the way and the colour
     /// (to the last bit of a byte or so) of one before it is that one.
     pub(super) fn weld(&mut self, from: usize) {
-        let mut first = std::collections::HashMap::new();
+        let mut first = pitroof::Fast::default();
         let mut to: Vec<u32> = (0..from as u32).collect();
         let mut kept = from;
         for v in from..self.p.len() {
@@ -2244,8 +2244,9 @@ fn hair(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
     kit.tube(mid, tip, r * 0.75, r * 0.2, 3, ceil1(rgb), None);
 }
 
-/// **A skyfall**: a river leaving an edge and falling its whole height --
-/// the Underfall's falls off the Shelf (`docs/world/decisions/0003`). What
+/// **A skyfall**: a river leaving an edge and falling its whole height
+/// (`docs/world/decisions/0003`; the Underfall's are water that falls,
+/// `crate::greatfall`, and are not drawn by this). What
 /// the eye has of one from a kilometre off is water, not a beam of light:
 /// a **sheet** of dark water with ragged edges, broken by **ropes** of white
 /// that start and stop at different heights and wander as they fall, a
@@ -2262,11 +2263,7 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let half = size.y * 0.5;
     let wide = size.x * 0.5;
     let s = seed % 977;
-    // In the Underfall the sheet is seen close and lit: more rows, and its
-    // edge and tone wander smoothly down it (`look::cave::fall_wander`) where
-    // a fall a kilometre off has a row's own jitter.
-    let close = p.height_tone > 0.0;
-    let rows = if close { 72usize } else { 24 };
+    let rows = 24usize;
     let f_of = |j: usize| 1.0 - j as f32 / rows as f32;
     // It leans out from the cliff as it goes (the front is -z).
     let lean = |f: f32| -size.z * 0.5 * (1.0 - f);
@@ -2285,17 +2282,10 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let edge = |j: usize, side: u32| {
         let f = f_of(j);
         let w = wide * (0.85 + 0.15 * (1.0 - f));
-        let wander = if close {
-            look::cave::fall_wander(s ^ (30 + side), (1.0 - f) * size.y)
-        } else {
-            hash01(s, j as u32, 30 + side) - 0.5
-        };
+        let wander = hash01(s, j as u32, 30 + side) - 0.5;
         w * (1.0 + 0.7 * wander)
     };
-    // Each row is its own tone; in the Underfall, where the fall is the thing the
-    // eye goes to and is lit by its own hole, the steps between rows are kept
-    // small so the water reads as one sheet and not a stack of slats.
-    let row_spread = if close { 0.08 } else { 0.25 };
+    // Each row is its own tone.
     for j in 0..rows {
         let (f0, f1) = (f_of(j), f_of(j + 1));
         let q = [
@@ -2306,12 +2296,8 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         ];
         // Lighter at the top than at the foot (`Palette::down_the_height`:
         // nothing for any arena but the Underfall's).
-        let tone = if close {
-            0.5 + look::cave::fall_wander(s ^ 35, (1.0 - f0) * size.y)
-        } else {
-            hash01(s, j as u32, 35)
-        };
-        let shade = p.down_the_height(p.fall_shade(0.5 + row_spread * tone), (f0 + f1) * 0.5);
+        let tone = hash01(s, j as u32, 35);
+        let shade = p.down_the_height(p.fall_shade(0.5 + 0.25 * tone), (f0 + f1) * 0.5);
         let c = p.fall_foot(shade, foot(j));
         kit.poly(&q, -Vec3::Z, c);
         // **The back face stands a little behind the front.** The depth prepass
@@ -2329,11 +2315,7 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     // The ropes: narrow, white, standing a little in front of the sheet,
     // each starting and stopping where it likes.
     let ahead = size.x * 0.01;
-    // None in the Underfall: a rope standing off the sheet is a depth step the
-    // outline pass inks, which shows as black dashes across a lit fall. The
-    // fall's white is carried by `scale::streaks` there, blended and moving.
-    let ropes = if p.height_tone > 0.0 { 0 } else { 22u32 };
-    for r in 0..ropes {
+    for r in 0..22u32 {
         let u0 = (hash01(s, r, 36) - 0.5) * 2.0 * wide * 0.78;
         let wr = wide * (0.07 + 0.12 * hash01(s, r, 37));
         let j0 = (hash01(s, r, 38) * rows as f32 * 0.55) as usize;
@@ -2367,22 +2349,6 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
                 Vec3::Z,
                 c,
             );
-        }
-    }
-    // **The Underfall's fall is lit by its own hole**: the ambient term's
-    // gain, in the vertex alpha, as the rock's bounce is carried.
-    // The gain rises from the foot to the lip (`FALL_TOP_GAIN`): the day comes
-    // down the hole and strikes the top of the sheet first.
-    if p.height_tone > 0.0 {
-        for (c, at) in kit.c.iter_mut().zip(kit.p.iter()) {
-            let tint = look::cave::FALL_TINT;
-            let up = ((at[1] + half) / size.y).clamp(0.0, 1.0);
-            *c = [
-                c[0] * tint[0],
-                c[1] * tint[1],
-                c[2] * tint[2],
-                look::cave::FALL_GAIN * (1.0 + look::cave::FALL_TOP_GAIN * up),
-            ];
         }
     }
     // **No mist here**: it was solid puffs, and an opaque puff reads as a

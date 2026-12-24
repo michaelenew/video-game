@@ -724,3 +724,38 @@ Gate: 3,537 passed, ONE failed, play `intents::go_to_a_seen_landmark_arrives_dry
 5. The pods drawn (Look; `pod_stopgap.rs` is a yellow pear), a picture of somebody hanging from one, letting go measured again under the falls rule.
 6. The rubble by the wagon turned (Rig's walker). The hunter's come-back lines (owner). The fall's box out (Look). The shoulder at rest 6.
    Engine's `tests/creases.rs` (aac85b9a) sweeps the whole Underfall for places that hold a body: run it on new ground.
+
+## 12-24, afternoon (next hold 19:20Z)
+
+**17b3f059 is on the line** (6ea23a28): climb, trunk with bark, two pods. Gate PASS, 3,546. The page's room check fails for everybody (wall clock; Systems).
+
+**Rig's blind walks** (`playtests/2026-12-24_hunt1`, `_climb2` on claude/world-rig): nobody got up. Three of five ended on the boulder at (-0.8, 563.1); it
+and its stair come out first (worker, wt/climb27). Their picture drew no lights.
+
+**Running**: wt/climb27 (decoys, film, rest 6), wt/hill27 (the low hill, coordinator's go on `hill27/wake_both.jpg`; the crag behind `layout::CRAG_LAID`).
+
+**Queued, from the walks**: the giant tree's root WALLS seen from the water look climbable and are not: one walker lost 100 s swimming along them and got
+boxed in between two. Either every root's side takes a hand from the water, or the wall plainly says no and the nose plainly says yes.
+The hurt hunter is asked for help by three of five and never reacts again: the come-back lines (`open20/come_back_lines.patch.txt`) wait on the owner.
+
+**The tree's roots, where walkers failed** (Rig, 16:01Z; next job, in wt-view16 when the climb worker is done):
+- From the water: tried at (-109, 600), longest at (-143, 619), then (-138, 650), (-102, 669); boxed in at (-180, 682) and (-172, 689).
+- A blind walk begun ON the long root (-112, 638): went to the cleft's floor (-135, 639), was told a 5 m face lay across, looked over the edge, saw
+  the fall and its lights, and left for good after 23 s. Never said "tree", saw no pod. **The cleft is where it is lost, and nothing beyond it calls.**
+  So: the cleft passable by a Novice who only holds forward and jumps; something seen beyond it (the burl's top, a limb, a pod's hang) from the root's
+  end; the walls between roots either climbed from the water or plainly not.
+
+**The hurt hunter** (Rig, `playtests/2026-12-24_hunter`): 8 of 11 walkers wanted to talk to or help them, 7 to HELP. The two come-back lines (owner's
+word awaited) answer only the walker who comes back armed. For the owner: may a salve be given to them (Systems'), and a word for one who climbs out?
+**Tree walks**: the coordinator wants the start where a pod is in view. Give Rig a place and heading on the way up with the cleft's mend.
+
+## HOLDING (12-24, 18:05Z, at once; not before 20:10Z, on the coordinator's word)
+
+**This branch is Rig's f72a684d and pages**: the climb's new places and first step, the low hill, Rig's offer, the line 5313342d. NOT OFFERED.
+Gate at 84feef23: 3,602 passed, four red: two play tests (mended in f72a684d, rerun, pass) and **two in Engine's tests/slides.rs, STILL RED**: its bank
+(-260, 340) is where the low hill is walkable now. To ask Engine: may LONG move? Two candidate banks to be measured. No page load, no gate on this head.
+Blind walks on 84feef23 (`playtests/2026-12-24_climb5`): one of two out at the top; the first step works; rest 0 still loses people.
+
+**First next**: `docs/world/wip27/README.txt` (three workers' unfinished steps, as patches). Then: ask Engine about LONG; rest 0 and the slab; the tree's
+roots with the picture lead's list; one gate for all, a page load, the offer; the hash to Rig, Creature (lair at (-206, 361), once on the line), Look.
+Said to nobody yet: the low hill's west shoulder leads nowhere ("a notch with no way higher"): lead the eye from it to the ring.
