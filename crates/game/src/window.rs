@@ -27,6 +27,29 @@ use crate::paint::Paint;
 /// edge.
 pub const WIDTH: f32 = 3.0;
 
+/// **A fall beside you** (2026-12-24, from the lake): the Underfall's great
+/// fall is one opaque sheet, and a couple of metres from it that is a flat pale
+/// wall with a ruled edge over half the screen. So a fall has a window of its own,
+/// opening from this far off, metres, flat, and all open at the second: out
+/// ahead of the fighter by `FALL_PAST`, and `FALL_WIDTH` wide.
+const FALL_FROM: f32 = 24.0;
+const FALL_OPEN: f32 = 8.0;
+const FALL_PAST: f32 = 30.0;
+const FALL_WIDTH: f32 = 36.0;
+
+/// A fall's paints, and its footprint in the map's coordinates.
+struct Fall {
+    pair: Pair,
+    lo: Vec2,
+    hi: Vec2,
+}
+
+/// How open a fall's window is with the eye at `eye`, nought to one.
+fn fall_open(eye: Vec2, lo: Vec2, hi: Vec2) -> f32 {
+    let off = (lo - eye).max(eye - hi).max(Vec2::ZERO).length();
+    ((FALL_FROM - off) / (FALL_FROM - FALL_OPEN)).clamp(0.0, 1.0)
+}
+
 /// A paint with a window in it, and its ghost.
 type Pair = (Handle<Paint>, Handle<Paint>);
 
@@ -43,6 +66,8 @@ pub struct Windows {
     /// the valley is entered), made once and handed back, so `painted`
     /// does not grow with every visit.
     kept: Vec<(crate::paint::Sway, Pair)>,
+    /// The falls' paints, one pair a fall.
+    falls: Vec<Fall>,
 }
 
 impl Windows {
@@ -54,6 +79,30 @@ impl Windows {
         let w = self.of(paints, Paint::white());
         self.white = Some(w.clone());
         w
+    }
+
+    /// The paint of a fall whose box is `lo` to `hi` on the map: the white one,
+    /// with a window that opens as the eye comes up to it.
+    pub fn fall(
+        &mut self,
+        paints: &mut Assets<Paint>,
+        lo: Vec3,
+        hi: Vec3,
+    ) -> (Handle<Paint>, Handle<Paint>) {
+        let (lo, hi) = (lo.xz(), hi.xz());
+        if let Some(f) = self.falls.iter().find(|f| f.lo == lo && f.hi == hi) {
+            return f.pair.clone();
+        }
+        let pair = (
+            paints.add(Paint::white().window()),
+            paints.add(Paint::white().ghost()),
+        );
+        self.falls.push(Fall {
+            pair: pair.clone(),
+            lo,
+            hi,
+        });
+        pair
     }
 
     /// [`Windows::of`] for a paint that may be asked for more than once:
@@ -90,11 +139,13 @@ impl Windows {
 
 /// **A ghost**, and the footprint of what it is the ghost of, flat, in the
 /// map's coordinates (the picture's off the valley): shown only while the
-/// line from the eye to the fighter passes within [`WIDTH`] of it.
+/// line from the eye to the fighter passes within `pad` of it: [`WIDTH`],
+/// or for a fall as far as its own window opens from.
 #[derive(Component, Clone, Copy)]
 pub struct Ghost {
     pub lo: Vec2,
     pub hi: Vec2,
+    pub pad: f32,
 }
 
 impl Ghost {
@@ -103,6 +154,15 @@ impl Ghost {
         Ghost {
             lo: lo.xz(),
             hi: hi.xz(),
+            pad: WIDTH,
+        }
+    }
+
+    /// The footprint of a fall's box.
+    pub fn over_a_fall(lo: Vec3, hi: Vec3) -> Ghost {
+        Ghost {
+            pad: FALL_FROM,
+            ..Ghost::over(lo, hi)
         }
     }
 
@@ -160,8 +220,18 @@ pub fn follow(
         (eye.translation + origin).xz(),
         (cut.truncate() + origin).xz(),
     );
+    let to = cut.truncate() - eye.translation;
+    let past = cut.truncate() + to.normalize_or_zero() * FALL_PAST;
+    for f in &windows.falls {
+        let wide = FALL_WIDTH * fall_open(a, f.lo, f.hi);
+        for h in [&f.pair.0, &f.pair.1] {
+            if let Some(p) = paints.get_mut(h) {
+                p.cut = past.extend(wide);
+            }
+        }
+    }
     for (g, mut v) in &mut ghosts {
-        v.set_if_neq(if g.near(a, b, WIDTH) {
+        v.set_if_neq(if g.near(a, b, g.pad) {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -172,6 +242,16 @@ pub fn follow(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fall_opens_as_the_eye_comes_up_to_it() {
+        let (lo, hi) = (Vec2::new(-18.0, 586.0), Vec2::new(18.0, 598.0));
+        assert_eq!(fall_open(Vec2::new(-60.0, 590.0), lo, hi), 0.0);
+        let half = fall_open(Vec2::new(-34.0, 590.0), lo, hi);
+        assert!((half - 0.5).abs() < 0.01, "{half}");
+        assert_eq!(fall_open(Vec2::new(-24.0, 590.0), lo, hi), 1.0);
+        assert_eq!(fall_open(Vec2::new(0.0, 592.0), lo, hi), 1.0);
+    }
 
     #[test]
     fn a_ghost_is_near_a_line_that_crosses_or_passes_it() {

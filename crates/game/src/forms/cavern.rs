@@ -261,6 +261,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
         let pts = [top, top + Vec3::X * 0.02, top - Vec3::Y * 0.02];
         kit.glow_tri(pts, Vec3::Z, Vec3::Y, [c, c, c]);
     }
+    kit.weld(0);
     kit.build()
 }
 

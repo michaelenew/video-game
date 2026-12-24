@@ -1984,6 +1984,9 @@ view_knobs! {
     // the rise by the distance it buys keeps the fighter in frame. Nought: no
     // cap (the rise alone, as it was).
     EyeRiseShare, "Eye bubble, rise at most this share of the eye's distance", Fixed, 0, fx(1,1);
+    // **Swimming, and in the air over a lake** (2026-12-24): the eye stays back
+    // and is never lower than this over the water. See `camera::clear_afloat`.
+    EyeOverWater, "Eye kept over water by (m)", Fixed, fx(1,10), fx(3,1);
 }
 
 /// Counted from the table rather than written down, the same way

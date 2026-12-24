@@ -312,6 +312,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "how deep in a rock counts as lost in it, for the way out of last resort between rock and water",
     ),
     (
+        "const AFLOAT_A_FRAME: Fx = Fx::ratio(1, 30)",
+        "How finely one camera's rule is blended into another's, in `camera`: half a second from the walker's to the swimmer's, so that neither cuts. Where the eye ends up is the Oven's `EyeOverWater`.",
+    ),
+    (
         "pub const NEVER: u16 = u16::MAX",
         "A mark, not a time, in `glide`: the clock of a pod that is not on the map. How long a taken one is gone is the Oven's `GlideRegrow`.",
     ),

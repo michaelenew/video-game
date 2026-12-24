@@ -545,6 +545,16 @@ impl CameraRig {
         for axis in offset.iter_mut() {
             *axis *= clear;
         }
+        // **A swimmer's eye stays over the water when the arm comes in**: what
+        // it is pulled toward is under it. (`sim::camera::clear_afloat`; the
+        // whole arm is already over.)
+        if around.clear < 0.0
+            && let Some(water) = around.arena.water_surface_at(stood.x, stood.z)
+        {
+            let water = crate::fx(water);
+            let over = crate::fx(sim::camera::eye_over_water()) * -around.clear.max(-1.0);
+            offset[1] = offset[1].max(water + over - self.focus[1]);
+        }
 
         let mut eye = [
             self.focus[0] + offset[0],

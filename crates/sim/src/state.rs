@@ -14224,7 +14224,11 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input
     } else {
         height
     };
-    p.clear = camera::clear_step(p.clear, room);
+    p.clear = if afloat {
+        camera::clear_afloat(p.clear, look, p.aloft)
+    } else {
+        camera::clear_step(p.clear, room)
+    };
 }
 
 /// Advance the clocks the renderer needs and combat does not.
