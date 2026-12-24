@@ -1796,6 +1796,11 @@ scalars! {
     BredBroadEnds,    "Bred creatures", "A trunk broader than it is long: its chest and its hips are each this share of its length", Fixed, fx(1,10), fx(2,5);
     BredBackShows,    "Bred creatures", "At least this share of a sail or a ridge stands clear of the flesh under it", Fixed, 0, fx(1,1);
     BredShellOver,    "Bred creatures", "A shell on a level back stands over the flesh by this share of the trunk's half-depth", Fixed, 0, fx(1,1);
+    // **The climb out of the water, and the stroke** (2026-12-24, the owner:
+    // "you just appear on the land"; `state::climb_from_the_water`).
+    WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
+    WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
+    WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
 }
 
 // ---------------------------------------------------------------------------

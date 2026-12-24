@@ -6800,6 +6800,23 @@ pub fn water_climb_out() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterClimbOut))
 }
 
+/// Climbing out of the water, how long on to a bank level with the surface.
+pub fn water_out_quick() -> u8 {
+    oven::scalar(Scalar::WaterOutQuick).clamp(1, 60) as u8
+}
+
+/// Climbing out of the water, how long on to the highest bank she can climb
+/// (`water_climb_out` over the surface).
+pub fn water_out_slow() -> u8 {
+    oven::scalar(Scalar::WaterOutSlow).clamp(1, 90) as u8
+}
+
+/// Swimming, how far one stroke of both arms carries her: the length of a
+/// swimmer's `Player::stride`.
+pub fn water_stroke() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterStroke)).max(Fx::ONE)
+}
+
 /// A creature on foot refuses a step into water deeper than this.
 pub fn water_roam_deep() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterRoamDeep))

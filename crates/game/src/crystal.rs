@@ -199,11 +199,15 @@ fn distances(layer: Layer, c: (i32, i32), at: Vec3) -> (f32, f32) {
     ((dx * dx + dz * dz).sqrt(), (fx * fx + fz * fz).sqrt())
 }
 
+/// Where a cluster's root is **drawn**: the table hangs every one from the
+/// flat roof, and the rock it grows in is the roof's one surface
+/// (`forms::pitroof`), over that flat or hanging under it.
 fn at_of(c: &Cluster) -> Vec3 {
+    let (x, z) = (c.at.x.to_f32_for_render(), c.at.z.to_f32_for_render());
     Vec3::new(
-        c.at.x.to_f32_for_render(),
-        c.at.y.to_f32_for_render(),
-        c.at.z.to_f32_for_render(),
+        x,
+        c.at.y.to_f32_for_render() + crate::forms::pitroof::height(x, z),
+        z,
     )
 }
 

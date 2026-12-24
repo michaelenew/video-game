@@ -28,7 +28,6 @@
 
 use super::*;
 use sim::underfall::layout::SHELF_UNDER;
-use sim::underfall::rent;
 
 /// The roof's relief and the lattice it is sampled on, metres.
 const CELL: f32 = 8.0;
@@ -37,8 +36,8 @@ const CELL: f32 = 8.0;
 /// 16 m lattice is the same rock.
 const CELL_FAR: f32 = 16.0;
 const RELIEF: f32 = 7.0;
-/// How far from a seam (the lid's underside, a hole) the underside is
-/// brought back to the box's plane, metres.
+/// How far from a hole the rock's grain is brought back to the box's plane,
+/// metres.
 const SEAM: f32 = 16.0;
 /// The world's own seed for the cave's noise: a function of the world point
 /// only, so slabs that touch agree.
@@ -83,42 +82,6 @@ pub fn is_wall(s: &sim::arena::Solid) -> bool {
 
 const SHELF_TOP_M: f32 = sim::underfall::layout::SHELF_TOP as f32;
 
-/// How far a map point is from the nearest of the lid's own seams: the
-/// rent's outline and the lid's near rim, where the lid's mesh takes over
-/// from these slabs, metres.
-fn from_a_seam(x: f32, z: f32) -> f32 {
-    use std::sync::OnceLock;
-    static LINES: OnceLock<Vec<([f32; 2], [f32; 2])>> = OnceLock::new();
-    let lines = LINES.get_or_init(|| {
-        let mut v = Vec::new();
-        let o = rent::OUTLINE;
-        for i in 0..o.len() {
-            let (a, b) = (o[i], o[(i + 1) % o.len()]);
-            v.push(([a.0 as f32, a.1 as f32], [b.0 as f32, b.1 as f32]));
-        }
-        for w in rent::FRONT.windows(2) {
-            v.push((
-                [w[0].0 as f32, w[0].1 as f32],
-                [w[1].0 as f32, w[1].1 as f32],
-            ));
-        }
-        v
-    });
-    let mut best = f32::MAX;
-    for &(a, b) in lines {
-        let (ab, ap) = ([b[0] - a[0], b[1] - a[1]], [x - a[0], z - a[1]]);
-        let l2 = ab[0] * ab[0] + ab[1] * ab[1];
-        let t = if l2 > 0.0 {
-            ((ap[0] * ab[0] + ap[1] * ab[1]) / l2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let (dx, dz) = (ap[0] - ab[0] * t, ap[1] - ab[1] * t);
-        best = best.min(dx * dx + dz * dz);
-    }
-    best.sqrt()
-}
-
 /// **How far up into the rock the underside is at a map point**, 0 (the box's
 /// own plane: a pendant's tip) to [`RELIEF`] metres.
 pub fn lift(x: f32, z: f32) -> f32 {
@@ -133,8 +96,8 @@ pub fn lift(x: f32, z: f32) -> f32 {
     let c = vnoise(WORLD, x / 33.0 + 0.3 * z / 33.0, z / 29.0, 4);
     let fin = (1.0 - (2.0 * c - 1.0).abs()).powi(3);
     let u = (RELIEF * low - 3.0 * fin).max(0.0);
-    // Nothing at a seam: the lid's underside, or the opening of a hole.
-    let seam = from_a_seam(x, z).min(super::throat::from_a_hole(x, z));
+    // Nothing at the opening of a hole.
+    let seam = super::throat::from_a_hole(x, z);
     let u = u * smooth(seam / SEAM);
     // Flat where the great fall's collar lies under it.
     if u > 0.0 {
@@ -264,62 +227,10 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     let local = |x: f32, y: f32, z: f32| Vec3::new(x - centre.x, y - centre.y, z - centre.z);
     let floor = min.y;
     // ---- The underside ----------------------------------------------------
+    // This box's part of the one surface (`forms::pitroof`).
     let xs = lattice(min.x, max.x, cell);
     let zs = lattice(min.z, max.z, cell);
-    let hgt = |x: f32, z: f32| lift(x, z);
-    for j in 0..zs.len() - 1 {
-        for i in 0..xs.len() - 1 {
-            let (x0, x1, z0, z1) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
-            let q = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-            let u = q.map(|[x, z]| hgt(x, z));
-            // By the great fall's hole the cell is cut back from it, in
-            // small parts: flat near the hole, and as the whole cell's
-            // corners beyond, so that it still meets its neighbours.
-            let mut parts = Vec::new();
-            match super::fallwall::cut_back(q) {
-                None => parts.push((q, u)),
-                Some(cells) => {
-                    for cell in cells {
-                        let pts = cell.map(|[s, t]| super::fallwall::between(q, s, t));
-                        let up = [0, 1, 2, 3].map(|k| {
-                            let [s, t] = cell[k];
-                            let near = u[0] + (u[1] - u[0]) * s;
-                            let far = u[3] + (u[2] - u[3]) * s;
-                            if super::fallwall::depth(pts[k][0], pts[k][1]) < super::fallwall::FLAT
-                            {
-                                0.0
-                            } else {
-                                near + (far - near) * t
-                            }
-                        });
-                        parts.push((pts, up));
-                    }
-                }
-            }
-            for (q, u) in parts {
-                let pts = [0, 1, 2, 3].map(|k| local(q[k][0], floor + u[k], q[k][1]));
-                // The diagonal that follows the low corners, so a pendant is a
-                // point and not a crease.
-                let flip = (u[0] + u[2]) < (u[1] + u[3]);
-                let tris: [[usize; 3]; 2] = if flip {
-                    [[0, 1, 3], [1, 2, 3]]
-                } else {
-                    [[0, 1, 2], [0, 2, 3]]
-                };
-                for t in tris {
-                    let (a, b, c) = (pts[t[0]], pts[t[1]], pts[t[2]]);
-                    let m = (a + b + c) / 3.0 + centre;
-                    let um = (u[t[0]] + u[t[1]] + u[t[2]]) / 3.0 / RELIEF;
-                    let rock = under_rock(m, um);
-                    let raw = (b - a).cross(c - a).normalize_or(Vec3::NEG_Y);
-                    let facing = if raw.y > 0.0 { -raw } else { raw };
-                    let lit = Vec3::new(facing.x * 0.9, 0.0, facing.z * 0.9) + Vec3::Y * 0.5;
-                    let col = |v: Vec3| under_colour(p, rock, v.x + centre.x, v.z + centre.z);
-                    kit.glow_tri([a, b, c], Vec3::NEG_Y, lit, [col(a), col(b), col(c)]);
-                }
-            }
-        }
-    }
+    super::pitroof::lay(&mut kit, p, centre, (min.x, max.x), (min.z, max.z), &[]);
     // The dark cap above the relief: a hairline between slabs shows rock.
     let cap = look::cave::rock(0.0, 0.0, 0.0).map(|v| v * 0.6);
     let y = floor + RELIEF + 0.5;
@@ -358,12 +269,12 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
             if cx - r < min.x || cx + r > max.x || cz - r < min.z || cz + r > max.z {
                 continue;
             }
-            let u = hgt(cx, cz);
+            let u = lift(cx, cz);
             if u < 2.0 {
                 continue;
             }
-            let long = u * (0.55 + 0.4 * s1);
-            let base_y = floor + u + 0.3;
+            let long = u * (0.55 + 0.4 * s1) * 0.6;
+            let base_y = floor + super::pitroof::height(cx, cz) + 0.3;
             let tip = local(cx, base_y - long - 0.3, cz);
             let ring: Vec<Vec3> = (0..6)
                 .map(|k| {
@@ -756,7 +667,8 @@ mod tests {
     use super::*;
     use sim::underfall::layout::SHELF_TOP;
 
-    fn inside(mesh: &Mesh, half: Vec3) {
+    /// Every vertex in the box, or under it by no more than `down`.
+    fn inside(mesh: &Mesh, half: Vec3, down: f32) {
         let ps = mesh
             .attribute(Mesh::ATTRIBUTE_POSITION)
             .and_then(|a| a.as_float3())
@@ -766,7 +678,8 @@ mod tests {
             let v = Vec3::from(*p);
             assert!(
                 v.x.abs() <= half.x + 1e-3
-                    && v.y.abs() <= half.y + 1e-3
+                    && v.y <= half.y + 1e-3
+                    && v.y >= -half.y - down - 1e-3
                     && v.z.abs() <= half.z + 1e-3,
                 "{v:?} outside {half:?}"
             );
@@ -774,9 +687,12 @@ mod tests {
     }
 
     #[test]
-    fn the_roof_and_the_wall_stay_inside_their_boxes_and_never_hang_below_them() {
+    fn the_roof_stays_in_its_box_but_for_a_fold_and_the_wall_in_its_box() {
         let p = look::palette::of(ArenaId::UNDERFALL);
         let under = SHELF_UNDER as f32 - 0.3;
+        // A fold of the rock hangs under its box, as far as the table's
+        // folds go and no further.
+        let hang = super::super::pitroof::DOWN;
         // A column in the new hole, one over the pit and a long one.
         for (lo, hi) in [
             (
@@ -792,14 +708,14 @@ mod tests {
                 Vec3::new(9.0, SHELF_TOP as f32, 500.0),
             ),
         ] {
-            inside(&roof(lo, hi, &p, true), (hi - lo) * 0.5);
-            inside(&roof(lo, hi, &p, false), (hi - lo) * 0.5);
+            inside(&roof(lo, hi, &p, true), (hi - lo) * 0.5, hang);
+            inside(&roof(lo, hi, &p, false), (hi - lo) * 0.5, hang);
         }
         let (lo, hi) = (
             Vec3::new(-150.0, -10.0, 966.0),
             Vec3::new(0.0, SHELF_TOP as f32, 984.0),
         );
-        inside(&wall(lo, hi), (hi - lo) * 0.5);
+        inside(&wall(lo, hi), (hi - lo) * 0.5, 0.0);
     }
 
     #[test]

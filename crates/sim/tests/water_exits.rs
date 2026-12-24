@@ -103,6 +103,112 @@ fn a_swimmer_climbs_a_stone_whose_top_is_under_the_surface() {
     }
 }
 
+/// **Out of the water is a move with a clock, not a jump of the picture**
+/// (2026-12-24, the owner: "you just appear on the land"): from where she was
+/// stopped straight up to the top and then on to it, over as many frames as
+/// the bank is high, never far in one of them; and a blow part way puts her
+/// back in the water.
+#[test]
+fn the_climb_out_of_the_water_is_carried_frame_by_frame() {
+    use sim::state::Grip;
+    for class in MOVERS {
+        let mut lengths = Vec::new();
+        let sunk = sunk_stone(&world(class));
+        let spots = [
+            (sunk.1, sunk.2),
+            ((13.84, -1.3, 492.53), (0.0, 1.0)), // the boulder that flares
+        ];
+        for (at, dir) in spots {
+            for struck in [false, true] {
+                let mut w = world(class);
+                let p = &mut w.players[0];
+                p.pos = V3::new(fx(at.0), fx(at.1), fx(at.2));
+                p.vel = V3::ZERO;
+                p.grounded = false;
+                let push = Input::looking_at(Input::W, aim_at(dir.0, dir.1), 0);
+                let mut frames = 0;
+                while w.players[0].ledge.grip != Grip::Out {
+                    w.advance([push, Input::new(0)]);
+                    frames += 1;
+                    assert!(frames < 120, "{class:?} never began to climb at {at:?}");
+                }
+                let held = w.players[0].ledge;
+                let total = held.out_frames();
+                let mut taken = 0;
+                let mut over = false;
+                while w.players[0].ledge.is_some() {
+                    let was = w.players[0].pos;
+                    if struck && taken == total / 2 {
+                        w.players[0].action = sim::state::Action::HitStun { left: 20 };
+                    }
+                    w.advance([push, Input::new(0)]);
+                    taken += 1;
+                    let p = &w.players[0];
+                    let across = flat(was, p.pos);
+                    let up = f(p.pos.y) - f(was.y);
+                    if !struck {
+                        // Up first, then over.
+                        over |= across > 0.001;
+                        assert!(
+                            !over || up < 0.001,
+                            "{class:?}: rose {up} after she was over the top"
+                        );
+                        assert!(
+                            up < 0.5 && across < 0.45,
+                            "{class:?} at {at:?}: {up} up and {across} across in one frame"
+                        );
+                    }
+                    assert!(taken <= total + 1);
+                }
+                let p = &w.players[0];
+                if struck {
+                    assert!(!p.grounded, "{class:?} was struck and stood on the bank");
+                } else {
+                    assert_eq!(taken, total, "{class:?} at {at:?}");
+                    assert!(p.grounded && flat(p.pos, held.edge.at) < 0.02);
+                    lengths.push(total);
+                }
+            }
+        }
+        eprintln!("{class:?}: {lengths:?} frames");
+        assert!(lengths[0] < lengths[1], "a higher bank takes longer");
+        assert!(lengths.iter().all(|l| *l <= 30), "painful: {lengths:?}");
+    }
+}
+
+/// **A swimmer is on the ground to the camera, and a stroke is a metre count
+/// of its own**: over eleven metres of water the framing stays the walker's,
+/// and one cycle of the arms carries her `water_stroke`.
+#[test]
+fn a_swimmer_is_framed_as_a_walker_and_strokes_slowly() {
+    let mut w = world(Class::Champion);
+    let (_, at, dir) = sunk_stone(&w);
+    let p = &mut w.players[0];
+    p.pos = V3::new(fx(at.0), fx(at.1), fx(at.2));
+    p.vel = V3::ZERO;
+    p.grounded = false;
+    // Away from the stone, into the lake.
+    let away = Input::looking_at(Input::W, aim_at(-dir.0, -dir.1), 0);
+    for _ in 0..40 {
+        w.advance([away, Input::new(0)]);
+    }
+    let (mut turned, mut swum) = (0u32, 0.0);
+    for _ in 0..60 {
+        let was = w.players[0];
+        w.advance([away, Input::new(0)]);
+        let p = &w.players[0];
+        assert!(water::afloat(p, &w.terrain()), "left the water");
+        assert_eq!(p.aloft, Fx::ZERO, "the camera thinks she is in the air");
+        turned += p.stride.wrapping_sub(was.stride) as u32;
+        swum += flat(was.pos, p.pos);
+    }
+    let strokes = turned as f32 / 65536.0;
+    let each = swum / strokes;
+    let want = f(sim::tuning::water_stroke());
+    eprintln!("{swum:.2} m in {strokes:.2} strokes");
+    assert!((each - want).abs() < 0.1, "{each} m a stroke, not {want}");
+}
+
 #[test]
 fn a_swimmer_climbs_a_stone_that_flares() {
     for class in MOVERS {

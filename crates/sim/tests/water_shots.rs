@@ -816,7 +816,18 @@ fn a_swimmers_shot_breaks_the_surface_where_it_leaves_her() {
         let at = found[0];
         assert!(f(at.y.sub(surface)).abs() < 0.05, "{class:?}: {at:?}");
         let off = at.sub(w.players[0].pos).flat_len();
-        assert!(f(off) < 4.0, "{class:?}: {} m from her", f(off));
+        println!(
+            "{class:?} {press}: splash {:?} from her",
+            [
+                f(at.x.sub(w.players[0].pos.x)),
+                f(at.z.sub(w.players[0].pos.z))
+            ]
+        );
+        // The chain comes down over her shoulder and goes in ahead of her,
+        // further off the flatter it is: 7.4 m now that her camera stands
+        // where a walker's does (2026-12-24).
+        let near = if class == Class::DualMage { 9.0 } else { 1.0 };
+        assert!(f(off) < near, "{class:?}: {} m from her", f(off));
     }
 }
 
@@ -888,4 +899,111 @@ fn a_swing_that_meets_the_water_splashes_once() {
     assert_eq!(splashes((0.4, 0.6), 0), 1, "knee-deep, looking level");
     assert_eq!(splashes((0.4, 0.6), 14000), 0, "knee-deep, swung up");
     assert_eq!(splashes((-1.0, 0.0), DOWN), 0, "on dry ground");
+}
+
+/// **A creature's blow in the water splashes** (2026-12-24, the owner: "make
+/// melee hits splash too"): the great ones' and the bred kinds', stood in the
+/// shallows with each of their moves out; once a blow, on the surface; and
+/// nothing from the same blows on dry ground.
+#[test]
+fn a_creatures_blow_in_the_water_splashes_once() {
+    use sim::monster::Doing;
+    let _knobs = KNOBS.lock().unwrap_or_else(|e| e.into_inner());
+    water_is(Water::On);
+    let mut base = world(Class::Champion);
+    base.monsters = [None; sim::monster::MAX_MONSTERS];
+    let ground = base.terrain();
+    let o = base.map_origin();
+    let depth = |x: Fx, z: Fx| ground.water_depth_at(x, z).map_or(0.0, f);
+    let spot = |wet: bool| {
+        (150..560)
+            .flat_map(|z| (-60..20).step_by(4).map(move |x| (x, z)))
+            .map(|(x, z)| (Fx::from_int(x).sub(o.x), Fx::from_int(z).sub(o.z)))
+            .find(|&(x, z)| {
+                // For ten metres round, all of it.
+                (-2..=2).all(|i| {
+                    (-2..=2).all(|k| {
+                        let d = depth(x.add(Fx::from_int(5 * i)), z.add(Fx::from_int(5 * k)));
+                        if wet {
+                            (0.2..2.5).contains(&d)
+                        } else {
+                            d == 0.0
+                        }
+                    })
+                })
+            })
+            .map(|(x, z)| V3::new(x, ground.relief_at(x, z), z))
+            .expect("a place like that")
+    };
+    let (wet, dry) = (spot(true), spot(false));
+    let surface = f(ground.water_surface_at(wet.x, wet.z).unwrap());
+
+    // The great one of the lake.
+    let moves = SpeciesId::BRACKENMAW.get().moves.len() as u8;
+    let mut met = 0;
+    for kind in 0..moves {
+        for (at, wants) in [(wet, true), (dry, false)] {
+            let mut w = base.clone();
+            let mut beast = Monster::new(SpeciesId::BRACKENMAW);
+            beast.pos = at;
+            let long = beast.sp().attack(kind).active;
+            let show = |w: &mut World, doing| {
+                beast.doing = doing;
+                w.monsters[0] = Some(beast);
+            };
+            let mut n = 0;
+            let mut show = show;
+            show(&mut w, Doing::Startup { kind, left: 1 });
+            for left in (0..long).rev() {
+                let before = w.clone();
+                show(&mut w, Doing::Active { kind, left });
+                w.blows_in_water(&before, |at, _| {
+                    n += 1;
+                    assert!((f(at.y) - surface).abs() < 0.01, "on the surface");
+                });
+            }
+            println!("brackenmaw move {kind}, wet {wants}: {n}");
+            assert!(n <= 1, "once a blow: {n}");
+            assert!(wants || n == 0, "a splash on dry ground");
+            met += n;
+        }
+    }
+    assert!(met * 2 > moves as u32, "{met} of its {moves} moves splash");
+
+    // Every bred kind of the place.
+    let (mut splashed, mut quiet) = (0, Vec::new());
+    for kind in 0..sim::breed::world::KINDS {
+        let mut any = 0;
+        for (at, wants) in [(wet, true), (dry, false)] {
+            for index in 0..sim::breed::world::moves_of(kind).1 as u8 {
+                let mut w = World::bred_hunt([Class::Champion; 2], kind, 6);
+                for _ in 0..120 {
+                    if w.bred.slot_of(kind).is_some() {
+                        break;
+                    }
+                    w.advance([Input::default(); 2]);
+                }
+                let slot = w.bred.slot_of(kind).expect("awake");
+                let shift = |v: V3| v.add(o).sub(w.map_origin());
+                let at = shift(at);
+                let l = &mut w.bred.live[slot];
+                (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+                (l.act, l.index, l.act_b, l.dist) = (3, index, 0, Fx::from_int(2).raw());
+                let mut n = 0;
+                for frame in 0..240 {
+                    let before = w.clone();
+                    w.bred.live[slot].act_a = frame;
+                    w.blows_in_water(&before, |_, _| n += 1);
+                }
+                assert!(wants || n == 0, "row {kind} move {index}: dry");
+                any += n;
+            }
+        }
+        splashed += (any > 0) as usize;
+        if any == 0 {
+            quiet.push(kind);
+        }
+    }
+    println!("{splashed} kinds splash; not {quiet:?}");
+    assert!(splashed * 2 > sim::breed::world::KINDS);
 }
