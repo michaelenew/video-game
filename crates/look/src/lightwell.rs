@@ -51,41 +51,10 @@ pub const EYE: [f32; 3] = [-3.0, 127.5, 17.0];
 /// (It was 0.0008, and a stranger shown the first frame put the lid tens of
 /// metres up: three-tenths at 450 m is not air to look through, docs/world/lip.)
 pub const HAZE_PER_M: f32 = 0.0012;
-/// The roofed Underfall's mist gives way to an eye: gone with the eye this
-/// near a card, metres,
-pub const VEIL_GONE: f32 = 15.0;
-/// and all of it from here.
-pub const VEIL_FULL: f32 = 50.0;
-/// Its colour is this share of the day's white, so that it lies on the water
-/// behind it without outshining it.
-pub const VEIL_SHADE: f32 = 0.92;
-
-/// How much of a card of mist is drawn with the eye `near` metres from it.
-pub fn veil(near: f32) -> f32 {
-    let k = ((near - VEIL_GONE) / (VEIL_FULL - VEIL_GONE)).clamp(0.0, 1.0);
-    k * k * (3.0 - 2.0 * k)
-}
-
 /// How much of the colour of the mist at a fall's foot stays when it is seen
 /// through, at the heart of a puff: mist is a veil, not a body, so even its
 /// thickest part lets the fall behind it show.
 pub const MIST_GAIN: f32 = 0.42;
-/// The roofed Underfall's, lower, so the fall shows through it. It was 0.24
-/// before the fall's daylight came back (`docs/world/fallgoal`).
-pub const MIST_GAIN_CAVE: f32 = 0.2;
-/// The spray at a fall's foot under the roof is lit by the daylight down its
-/// hole: its puffs are pulled this far toward [`MIST_DAYLIGHT`].
-pub const MIST_DAYLIGHT_SHARE: f32 = 0.5;
-/// The colour the daylight makes of spray: a warm white.
-pub const MIST_DAYLIGHT: [f32; 3] = [1.0, 0.96, 0.84];
-
-/// **A puff of spray at a fall's foot, under the roof**: its colour pulled
-/// toward the warm white the daylight makes of it ([`MIST_DAYLIGHT`]). Never
-/// above one.
-pub fn mist_by_day(puff: [f32; 3]) -> [f32; 3] {
-    let s = MIST_DAYLIGHT_SHARE;
-    [0, 1, 2].map(|i| (puff[i] * (1.0 - s) + MIST_DAYLIGHT[i] * s).clamp(0.0, 1.0))
-}
 
 /// **How much of the horizon's colour a thing `distance` metres off has
 /// taken on**, 0..0.85: aerial perspective, which says how far off the lid
@@ -528,25 +497,12 @@ mod tests {
         // than the daylight it is lit by.
         let [r, _, b] = FALL_DAYLIGHT;
         assert!(r > b && r <= 1.0);
-        for c in [FALL_DAYLIGHT, MIST_DAYLIGHT, mist_by_day([0.2, 0.3, 0.9])] {
-            assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
-        }
+        assert!(FALL_DAYLIGHT.iter().all(|v| (0.0..=1.0).contains(v)));
         const { assert!(PATCH_GAIN_FALL > 20.0 * PATCH_GAIN_NEW && SHAFT_FALL > 0.22) };
     }
 
     #[test]
     fn a_sun_on_the_horizon_lights_nothing() {
         assert!(patch([1.0, 0.0, 0.0], ([0.0, 1.0], [0.0, 1.0]), 10.0, 20.0, 0.0).is_none());
-    }
-}
-
-#[cfg(test)]
-mod veil_tests {
-    #[test]
-    fn the_mist_is_gone_near_the_eye_and_whole_far_off() {
-        assert_eq!(super::veil(0.0), 0.0);
-        assert_eq!(super::veil(super::VEIL_GONE), 0.0);
-        assert_eq!(super::veil(super::VEIL_FULL), 1.0);
-        assert_eq!(super::veil(400.0), 1.0);
     }
 }

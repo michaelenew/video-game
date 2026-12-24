@@ -1556,8 +1556,9 @@ impl BoxKit<'_, '_, '_, '_> {
             );
         }
         // **A fall's mist** is a veil of its own, blended, so that it has no
-        // outline and the water shows through it.
-        if form == crate::forms::Form::Skyfall {
+        // outline and the water shows through it. The Underfall's falls
+        // throw their own spray (`crate::greatfall`).
+        if form == crate::forms::Form::Skyfall && look.id != ArenaId::UNDERFALL {
             let (lo, hi) = (v3(s.min), v3(s.max));
             crate::scale::mist(
                 self.commands,
@@ -1568,21 +1569,6 @@ impl BoxKit<'_, '_, '_, '_> {
                 crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
                 &look.palette,
             );
-            // **Water running down it**, in the Underfall: from the roof's
-            // underside, which is as high as the pit shows of it, to the
-            // foot (`scale::streaks`, on the simulation's clock).
-            if look.id == ArenaId::UNDERFALL && crate::greatfall::stations(hi.x - lo.x).is_none() {
-                let roof = sim::underfall::layout::SHELF_UNDER as f32 - (lo.y + hi.y) * 0.5;
-                crate::scale::streaks(
-                    self.commands,
-                    self.meshes,
-                    self.materials,
-                    e,
-                    hi - lo,
-                    roof,
-                    crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
-                );
-            }
         }
         Some((e, lod.then_some(near)))
     }

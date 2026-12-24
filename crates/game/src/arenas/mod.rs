@@ -792,25 +792,24 @@ pub fn draw_solid(
             commands, meshes, solid, offset, under, paints.0, palette,
         );
     }
-    // **The great fall is water falling**, not its box: an empty holder for
-    // it and its mist.
+    // **The Underfall's falls are water falling**, not their boxes: an empty
+    // holder for each.
     if look.id == ArenaId::UNDERFALL
         && crate::forms::form_of(look.id, solid, hangs) == crate::forms::Form::Skyfall
     {
         let lo = Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z));
         let hi = Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z));
-        if let Some(stations) = crate::greatfall::stations(hi.x - lo.x) {
-            let e = put(
-                commands,
-                under,
-                (
-                    Transform::from_translation((lo + hi) * 0.5),
-                    Visibility::default(),
-                ),
-            );
-            crate::greatfall::spawn(commands, meshes, e, (lo + hi) * 0.5, stations);
-            return e;
-        }
+        let e = put(
+            commands,
+            under,
+            (
+                Transform::from_translation((lo + hi) * 0.5),
+                Visibility::default(),
+            ),
+        );
+        let stations = crate::greatfall::stations(hi.x - lo.x);
+        crate::greatfall::spawn(commands, meshes, e, (lo + hi) * 0.5, stations);
+        return e;
     }
     let Some((mesh, relief, at)) = solid_mesh(solid, offset, hangs, look, near) else {
         return put(

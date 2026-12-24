@@ -102,7 +102,9 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     reach = in.color.g;
 #endif
     if (own.y > 1.5) {
-        return lit(in, n.white.rgb, rings(uv, own.x, reach, now));
+        let look = view.world_position.xyz - in.world_position.xyz;
+        let steep = smoothstep(0.03, 0.22, abs(look.y) / length(look));
+        return lit(in, n.white.rgb, rings(uv, own.x, reach, now, steep));
     }
     let rope = step(0.5, own.y);
     let d = uv.y;
@@ -123,8 +125,8 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let height = all - d;
     // Torn along its fall: long pointed slits of three sizes, nearly none
     // under the lip, more of them low down and at the sides.
-    let torn = smoothstep(22.0, 110.0, d) * (0.75 + 0.25 * smoothstep(100.0, 180.0, d))
-        + 0.55 * smoothstep(0.55, 0.15, side) * smoothstep(8.0, 40.0, d);
+    let torn = smoothstep(26.0, 110.0, d) * (0.75 + 0.25 * smoothstep(100.0, 180.0, d))
+        + 0.55 * smoothstep(0.55, 0.15, side) * smoothstep(15.0, 45.0, d);
     // A ragged edge to every one of them.
     let rag = vec2<f32>(0.9 * (noise(vec2<f32>(along.x / 0.7, along.y / 0.11)) - 0.5), 0.0);
     let cut = at + rag * 0.6;
@@ -132,41 +134,43 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     hole = max(hole, slits(cut + vec2<f32>(1.9, 0.37), vec2<f32>(2.3, 0.62), 0.75 * torn, fine, 1u));
     hole = max(hole, slits(cut + vec2<f32>(0.6, 0.11), vec2<f32>(1.0, 0.31), 0.85 * torn, fine, 2u));
     // Broken water is white: more of it the further it has fallen.
-    let broken = smoothstep(5.0, 34.0, d);
+    let broken = smoothstep(14.0, 40.0, d);
     let lumps = 0.40 * gout + 0.38 * strand + 0.22 * thread;
-    let white = smoothstep(0.54 - 0.11 * broken, 0.66 - 0.08 * broken, lumps + 0.18 * (1.0 - broken) * (thread - 0.5));
+    // Whole for the first metres off the lip: no blots, only long fine lines.
+    let whole = 1.0 - smoothstep(12.0, 26.0, d);
+    let line = water(vec2<f32>(along.x + 0.35 * u, along.y), vec2<f32>(0.55, 1.9), fine);
+    var white = smoothstep(0.54 - 0.11 * broken, 0.66 - 0.08 * broken, lumps) * (1.0 - whole);
+    white = max(white, whole * 0.75 * smoothstep(0.58, 0.74, line));
     // The sheet behind the white: blue-green, seen through, blue in its folds.
     let fold = smoothstep(0.38, 0.62, 0.6 * gout + 0.4 * strand);
     var rgb = mix(n.deep.rgb, n.body.rgb, fold * broken);
-    let day = smoothstep(12.0, 30.0, d) * (1.0 - smoothstep(55.0, 120.0, d));
+    // Warm where the day down the hole strikes: the top, and the side the
+    // hole reaches further on.
+    let day = max(smoothstep(12.0, 30.0, d) * (1.0 - smoothstep(55.0, 120.0, d)), 0.85 * smoothstep(0.1, -0.8, own.x));
     rgb = mix(rgb, mix(n.white.rgb, n.day.rgb, day), white);
     let sheet = mix(0.88, 0.50 + 0.22 * fold, broken);
-    var a = mix(sheet, 0.97, white);
+    var a = mix(mix(sheet, 0.80, whole), 0.97, white);
     if (rope > 0.5) {
         // The ropes: only the white, sparser.
         rgb = mix(n.white.rgb, n.day.rgb, day);
-        a = 0.9 * smoothstep(0.54, 0.68, lumps) * smoothstep(3.0, 30.0, d);
+        a = 0.9 * smoothstep(0.54, 0.68, lumps) * smoothstep(15.0, 40.0, d);
     }
     a *= 1.0 - 0.96 * hole;
-    // Near the water it breaks up: gone at a height of its own all along it,
-    // so that it stands on nothing and there is no line.
-    let low = height + 11.0 * (noise(vec2<f32>(along.x / 3.5, along.y / 0.18)) - 0.5);
-    a *= smoothstep(5.0, 22.0, low + 14.0 * (lumps - 0.5));
+    // **Each strand ends at a height of its own**: some reach the water whole,
+    // some are gone to spray twenty metres up.
+    let gone = 30.0 * smoothstep(0.32, 0.72, water(vec2<f32>(u + 3.7, along.y), vec2<f32>(2.4, 0.9), fine))
+        + 9.0 * (noise(vec2<f32>(u / 0.7, along.y / 0.16)) - 0.45);
+    let last = height - gone;
+    a *= smoothstep(-3.0, 9.0, last + 16.0 * (lumps - 0.5)) * smoothstep(0.0, 1.5 + 2.0 * thread, height);
     // Its sides: torn by what is falling there, so the outline runs.
     let ragged = water(at + vec2<f32>(5.0, 41.0), vec2<f32>(2.6, 0.45), fine) - 0.5;
     a *= smoothstep(0.0, 0.1, side) * smoothstep(0.12, 0.30, side + 1.2 * ragged + 0.5 * (strand - 0.5));
-    // The ropes' last metres are spray thrown back up, clump after clump.
-    if (rope > 0.5 && height < 34.0) {
-        let lean = 2.0 * noise(vec2<f32>(uv.x / 6.0, now * 0.7));
-        let tall = fwidth(height);
-        let puff = 0.6 * water(vec2<f32>(uv.x + lean, height - 8.0 * now), vec2<f32>(2.2, 2.6), vec2<f32>(fine.x, tall))
-            + 0.4 * water(vec2<f32>(uv.x - lean, height - 14.0 * now), vec2<f32>(0.7, 0.9), vec2<f32>(fine.x, tall));
-        let top = 1.0 - smoothstep(5.0, 30.0, height);
-        let spray = smoothstep(0.46, 0.66, puff + 0.22 * top - 0.08)
-            * top * smoothstep(0.3, 4.0 + 5.0 * puff, height)
-            * smoothstep(0.0, 0.45, side);
-        rgb = mix(rgb, n.white.rgb, clamp(spray * 2.0, 0.0, 1.0));
-        a = max(a, 0.95 * spray);
+    // The ropes' last metres are spray: small torn puffs thrown up and out that
+    // fall back.
+    if (rope > 0.5 && height < 30.0) {
+        let spray = puffs(vec2<f32>(uv.x, height), now, fine.x) * smoothstep(0.0, 0.3, side);
+        rgb = mix(rgb, mix(n.white.rgb, n.day.rgb, day), clamp(spray * 3.0, 0.0, 1.0));
+        a = max(a, spray);
     }
     // **Near the eye it is threads**, narrow and broken, with the world behind
     // in its own colours between them, and nothing at all on the eye itself:
@@ -182,6 +186,39 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
         a *= smoothstep(1.0, 3.5, away);
     }
     return lit(in, rgb, a);
+}
+
+// Spray thrown from the foot: in each five metres along the lip two puffs, each
+// thrown again and again, up and aside, falling back as it came. None more than
+// four metres across. `at` is along the lip and above the water, metres.
+fn puffs(at: vec2<f32>, now: f32, fine: f32) -> f32 {
+    let column = i32(floor(at.x / 5.0));
+    var most = 0.0;
+    for (var k = 0; k < 6; k = k + 1) {
+        let id = vec2<i32>(column + k / 2 - 1, 4001 + k % 2);
+        let r = vec3<f32>(hash(id), hash(id + vec2<i32>(131, 7)), hash(id + vec2<i32>(17, 911)));
+        let up = 7.0 + 12.0 * r.x * r.x + 3.0 * r.y;
+        let life = up / 4.9;
+        let turns = now / life + r.z;
+        let age = fract(turns);
+        let t = age * life;
+        // Each throw its own place and its own way.
+        let again = vec2<i32>(i32(floor(turns)), id.x * 2 + id.y);
+        let born = (f32(id.x) + hash(again)) * 5.0;
+        let centre = vec2<f32>(born + 2.4 * (hash(again + vec2<i32>(5, 3)) - 0.5) * t, up * t - 4.9 * t * t);
+        let size = 0.5 + 1.1 * r.y * (0.4 + age);
+        // Drawn out along its flight.
+        let drawn = vec2<f32>(1.0, 1.0 + 0.08 * abs(up - 9.8 * t));
+        let off = (at - centre) / (size * drawn);
+        let far = dot(off, off);
+        if (far < 1.0) {
+            // Torn: eaten into by grain that goes with it.
+            let grain = noise(off * vec2<f32>(3.6, 4.5) + vec2<f32>(r.z * 90.0, r.x * 90.0 + age * 2.0));
+            let torn = smoothstep(0.0, 0.9, (1.0 - far) - 1.7 * (grain - 0.35));
+            most = max(most, torn * (0.8 - 0.5 * age) * smoothstep(0.0, 0.08, age));
+        }
+    }
+    return most * clamp(1.6 - 1.4 * fine, 0.25, 1.0);
 }
 
 // One size of tear. A cell `size` (metres of the lip, seconds of falling) may
@@ -209,14 +246,14 @@ fn slits(at: vec2<f32>, size: vec2<f32>, many: f32, fine: vec2<f32>, seed: u32) 
 }
 
 // The water round the foot: a boil where it lands, and rings going out from it.
-fn rings(at: vec2<f32>, half: f32, reach: f32, now: f32) -> f32 {
+fn rings(at: vec2<f32>, half: f32, reach: f32, now: f32, steep: f32) -> f32 {
     let fine = fwidth(at);
     let off = vec2<f32>(max(abs(at.x) - 0.7 * half, 0.0), at.y - 2.0);
     let r = length(off);
     // Round the foot, and out from it.
     let round = atan2(at.x, at.y + half) * (half + 8.0);
     let out = r - 5.0 * now;
-    let wave = 0.65 * water(vec2<f32>(round, out), vec2<f32>(8.0, 2.4), fine)
+    let wave = 0.65 * water(vec2<f32>(round, out), vec2<f32>(5.0, 2.4), fine)
         + 0.35 * water(vec2<f32>(round + 19.0, out), vec2<f32>(2.5, 1.0), fine);
     let ring = smoothstep(0.55, 0.70, wave) * (1.0 - smoothstep(0.35 * reach, reach, r));
     let churn = 0.5 * water(at + vec2<f32>(2.0 * now, -3.1 * now), vec2<f32>(3.2, 3.2), fine)
@@ -224,7 +261,7 @@ fn rings(at: vec2<f32>, half: f32, reach: f32, now: f32) -> f32 {
     let boil = smoothstep(0.34, 0.66, churn) * (1.0 - smoothstep(4.0, 15.0, r + 9.0 * (churn - 0.5)));
     // Nothing at the mesh's own edges.
     let edge = 1.0 - smoothstep(0.8, 1.0, abs(at.x) / (half + reach));
-    return max(0.6 * ring, 0.95 * boil) * edge * smoothstep(-4.0, 0.0, at.y);
+    return max(0.6 * steep * ring, 0.95 * boil) * edge * smoothstep(-4.0, 0.0, at.y);
 }
 
 fn lit(in: VertexOutput, rgb: vec3<f32>, a: f32) -> FragmentOutput {

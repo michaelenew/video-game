@@ -15,7 +15,7 @@ use bevy::render::render_resource::{
     AsBindGroup, RenderPipelineDescriptor, ShaderRef, ShaderType, SpecializedMeshPipelineError,
 };
 use look::fall::{BODY, BODY_SPEED, DAY, DEEP, GRAVITY, LIP_SPEED, ROPE_SPEED, WHITE};
-use sim::underfall::rent::{GREAT, Station};
+use sim::underfall::rent::{GREAT, SMALL, Station};
 
 use crate::lightwell::Shimmer;
 
@@ -104,6 +104,7 @@ impl Plugin for GreatFallPlugin {
         app.world_mut()
             .resource_mut::<Assets<Falling>>()
             .insert(MATERIAL.id(), Falling::new());
+        app.add_systems(Update, dry_the_ink);
     }
 }
 
@@ -123,15 +124,67 @@ pub fn spawn(
         NotShadowCaster,
         MeshTag(0),
         Shimmer,
+        Face {
+            middle: centre,
+            ..Face::of(stations)
+        },
         ChildOf(parent),
         Name::new("falling water"),
     ));
 }
 
-/// The stations of the fall whose water box is `wide` metres across. Only the
-/// great one until the small one is drawn by this too.
-pub fn stations(wide: f32) -> Option<&'static [Station]> {
-    (wide > 20.0).then_some(&GREAT[..])
+/// Where a fall's face is, about its holder's middle: what the outline is told
+/// not to draw through.
+#[derive(Component)]
+pub struct Face {
+    west: f32,
+    east: f32,
+    front: f32,
+    top: f32,
+    middle: Vec3,
+}
+
+impl Face {
+    fn of(stations: &[Station]) -> Face {
+        let m = |v: i32| v as f32 / 100.0;
+        let (top, foot) = (&stations[0], &stations[stations.len() - 1]);
+        let half = m(foot.wide) * 0.5;
+        Face {
+            west: m(foot.x) - half,
+            east: m(foot.x) + half,
+            front: m(top.front),
+            top: m(top.y),
+            middle: Vec3::ZERO,
+        }
+    }
+}
+
+/// **Each frame**: the outline is told where the falls in view stand.
+fn dry_the_ink(
+    falls: Query<(&Face, &GlobalTransform)>,
+    mut outlines: Query<&mut crate::outline::Outline>,
+) {
+    let (mut great, mut small) = (Vec4::ZERO, Vec4::ZERO);
+    for (f, place) in &falls {
+        let by = place.translation() - f.middle;
+        let v = Vec4::new(f.west + by.x, f.east + by.x, f.front + by.z, f.top + by.y);
+        if f.east - f.west > 20.0 {
+            great = v;
+        } else {
+            small = v;
+        }
+    }
+    for mut o in &mut outlines {
+        if o.water != great || o.water_small != small {
+            o.water = great;
+            o.water_small = small;
+        }
+    }
+}
+
+/// The stations of the fall whose water box is `wide` metres across.
+pub fn stations(wide: f32) -> &'static [Station] {
+    if wide > 20.0 { &GREAT } else { &SMALL }
 }
 
 /// A row of a sheet: how far down the water has come to it, and where the
@@ -311,7 +364,7 @@ fn sheets(stations: &[Station], centre: Vec3) -> Mesh {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sim::underfall::rent::{FALLS, SMALL};
+    use sim::underfall::rent::FALLS;
 
     #[test]
     fn each_fall_is_a_whole_mesh_cheaper_than_what_it_replaced() {
@@ -337,6 +390,7 @@ mod tests {
             assert_eq!(rows[rows.len() - 1].y, 0.0);
         }
         assert_eq!(FALLS[0].x[1] - FALLS[0].x[0], 36);
-        assert!(stations(36.0).is_some());
+        assert_eq!(stations(36.0).len(), GREAT.len());
+        assert_eq!(stations(8.0).len(), SMALL.len());
     }
 }
