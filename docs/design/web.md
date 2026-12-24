@@ -579,3 +579,13 @@ Worth being clear, because a link is easy to over-read:
   is one player on a dummy that stands still, blocks, or attacks on a
   seventy-frame cadence: *does this class feel like anything*, not *is this
   matchup fair*.
+
+## No mesh of nothing (2026-12-24)
+
+A mesh with no vertices is a buffer of no bytes. The desktop draws nothing and goes on; WebGL
+refuses it and the page dies. The page did not load for an hour and a half on 32 of them, with every test
+passing. Now every mesh is looked at as it is made (`game::empties`): an empty one is an error on
+the console, which `web-smoke.sh` fails on, and is given a triangle of no size so that a player's
+page goes on. And the game's own tests start the whole game with no window and no graphics card
+(`headless`) at three of the places a player opens on, and fail on any. What that cannot see: a mesh
+first made further in, and anything else only a browser minds; for those, load the page.
