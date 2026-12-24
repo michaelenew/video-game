@@ -627,14 +627,15 @@ fn watch(
                     size: place.size.clamp(0.5, 2.2),
                     weight: heavy,
                     born,
-                    ground: place.ground,
+                    // With nobody named there is no blade to draw a line along.
+                    ground: place.ground || blow.by.is_none(),
                     live: true,
                     keys: trails(blow.by),
                     path: [Vec3::ZERO; view::trail::TRAIL],
                     points: 0,
                 };
                 pool.next = (next + 1) % BURSTS;
-                pool.blows[slot] = (level, heavy, place.ground);
+                pool.blows[slot] = (level, heavy, place.ground || blow.by.is_none());
             }
         }
         // The body's own answer.
