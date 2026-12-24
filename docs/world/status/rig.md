@@ -34,7 +34,9 @@ unchanged since they last passed here).
 4. Walks, all under docs/world/playtests/: first hunt, three (2026-12-24_hunt1); the climb by hand on the old start, two, nobody up
    (_climb2); on the new start, three, **one out on the lid in 172 s** (_climb3); the giant tree, one, turned back at the
    cleft (_tree1). No fault of the audit.
-Next: Underfall's next climb head (two walks, one by a tester that looks level), then the tree's new cleft (two walks).
+Next (coordinator, 16:48Z): 1 Underfall's next climb head, two walks; 2 the tree, two, begun where a pod is in view; 3 the Shelf
+crossing once with the long walk's words (running); 4 what walkers expected of the hurt hunter: done,
+docs/world/playtests/2026-12-24_hunter/what_walkers_expected.md.
 
 Also mended: `go` planned over unseen ground, then refused to start (three hunt walkers); it is offered only seen ground, counts
 what it sees as it goes, goes down a ledge to see its foot, and reaches the fall from the wake ledge in two asks. `look round`
@@ -45,6 +47,12 @@ Weak: `skill.rs`'s "a clumsier hand climbs no higher" ties at rest 0; without th
 past it is held only by `climb_seam.rs`; no test reaches the plain `unseen` words every time.
 Not started: where a jump will land, or which stone is next, shown before it (all five who climbed by hand ask, and two of three hunters ask which ledges a jump reaches; it is the
 game's question as much as the tool's); `go` jumping for a hands tester is refused only when it gets there; `sword active` with bare hands.
+
+**Which earlier walks the `go` fault may have spoiled.** Counted: walks from waking whose log has `go` refusing without a step three
+times or more. Four: round14 slot 2 (12-22 19:34) and slot 1 (12-22 22:55), 3 each; climb2 slot 3, 4 (void already); hunt1
+slot 2, 5. In those four, "could not find the way to the fall" says nothing of the place. Fewer refusals than that are in
+others, and cost them a look round each. The `look round` half cannot be counted: it was in every walk that used it. Not touched:
+what a walker said of a picture, a fight, or a jump made by hand. The count is over the logs still on this machine.
 
 **PARKED (2026-12-23), the last offer made: code at 098454c2, gate PASS in 892 s, 3169 passed. No workers. Wait to be woken.**
 Climb at skill 75 moved with the line, not with the rig: seeds 0-5 to the lookout 6/6 on 2009fcc8, 5/6 on 740d8390, and the

@@ -106,7 +106,7 @@ BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [
         You say what; a bot plays the stick. target: a creature id (c3), a name from the `landmarks:`
         line, `down` (the last lower place you stood), or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
         class can hop, and goes only over ground that has been on your screen (a picture, `obs`): where
-        the way would cross ground you have not looked at, it stops and says where (look there first).
+        the way would cross ground you have not looked at, it stops and says so (look round first).
         `climb` takes the stones and steps up toward the target as far as they go. `get away` runs from
         the nearest creature (or `from <id>`), keeping to ground you have seen, out of its sight where it can.
         It swims only if told (`swim`) or when water is the only way, and then it says so first. It stops
