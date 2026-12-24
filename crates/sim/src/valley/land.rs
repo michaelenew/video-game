@@ -223,6 +223,17 @@ struct Seg {
     inverse: u64,
 }
 
+/// The distance whose square is this, rounded down.
+#[inline]
+fn far(square: u64) -> Fx {
+    Fx::from_raw(crate::fixed::floor_sqrt(square).min(i32::MAX as u64) as i32)
+}
+
+/// What the ground has come to as the pieces are gone through: the lowest
+/// ground, the lowest trodden way's, the nearest path, the highest embankment
+/// and the water.
+type SoFar = (Fx, Fx, Fx, Fx, Option<Fx>);
+
 /// Which way a piece runs, a unit vector in 2^30ths, and how long it is in
 /// raw units, rounded up. Nought each for a piece of no length.
 fn run_of(a: (i64, i64), b: (i64, i64)) -> ((i64, i64), i64) {
@@ -319,8 +330,7 @@ impl Seg {
     #[inline]
     fn nearest(&self, px: i64, pz: i64) -> (Fx, Fx) {
         if let Some((t, square)) = self.nearest_squared(px, pz) {
-            let d = crate::fixed::floor_sqrt(square).min(i32::MAX as u64) as i32;
-            return (t, Fx::from_raw(d));
+            return (t, far(square));
         }
         let (vx, vz) = (self.b.0 - self.a.0, self.b.1 - self.a.1);
         let (wx, wz) = (px - self.a.0, pz - self.a.1);
@@ -666,48 +676,48 @@ impl Land {
         land
     }
 
-    /// **Can this piece change nothing here?** A cheap look at where it can
+    /// **Can this piece change anything here?** A cheap look at where it can
     /// be -- its box, its widest, its floor's range -- against what the
     /// ground has come to so far, for every way the piece could change the
     /// answer: the lowest ground (`best`), the trodden way's (`trail`,
-    /// `path`) and the embankment a trodden way holds up (`fill`). It says
-    /// yes only where measuring the piece would leave all four as they are,
-    /// so a piece skipped is a piece measured to no effect: the height is
-    /// exactly the one measuring it would give.
+    /// `path`), the embankment a trodden way holds up (`fill`) and the water.
+    /// `None` only where measuring the piece would leave all of them as they
+    /// are, so a piece skipped is a piece measured to no effect: the height is
+    /// exactly the one measuring it would give. Otherwise it is to be
+    /// measured, with what [`Seg::nearest_squared`] said of it where that was
+    /// worked out here, so it is not worked out again.
     ///
     /// The distance from the box bounds the distance to the piece from
     /// below, and [`Seg::at_least`] bounds it closer; [`rise`] never falls as it goes further, and a floor is
     /// between its ends.
     #[allow(clippy::too_many_arguments)]
+    #[inline]
     fn cannot_matter(
         &self,
         s: &Seg,
         (px, pz): (i64, i64),
-        best: Fx,
-        trail: Fx,
-        path: Fx,
-        fill: Fx,
-        water: Option<Fx>,
-    ) -> bool {
+        so_far: SoFar,
+    ) -> Option<Option<(Fx, u64)>> {
         let dx = (s.lo.0 - px).max(px - s.hi.0).max(0);
         let dz = (s.lo.1 - pz).max(pz - s.hi.1).max(0);
         // A raw unit less, for the rounding of where on the piece it measures.
         let near = dx.max(dz) - 1;
-        let so_far = (best, trail, path, fill, water);
         let range = (s.floor_lo, s.floor_hi);
         if self.no_effect(s, near, range, s.half, so_far) {
-            return true;
+            return None;
         }
         let near = s.at_least(px, pz);
         if self.no_effect(s, near, range, s.half, so_far) {
-            return true;
+            return None;
         }
         // And with its floor and its width at the very place: all but the
         // distance, whose root is most of what measuring a piece costs.
-        s.nearest_squared(px, pz).is_some_and(|(t, _)| {
-            let (floor, half) = s.across(t);
-            self.no_effect(s, near, (floor, floor), half.raw() as i64, so_far)
-        })
+        let Some((t, square)) = s.nearest_squared(px, pz) else {
+            return Some(None);
+        };
+        let (floor, half) = s.across(t);
+        (!self.no_effect(s, near, (floor, floor), half.raw() as i64, so_far))
+            .then_some(Some((t, square)))
     }
 
     /// [`Land::cannot_matter`], of a piece known to be `near` off at the least,
@@ -719,7 +729,7 @@ impl Land {
         near: i64,
         (floor_lo, floor_hi): (Fx, Fx),
         half: i64,
-        (best, trail, path, fill, water): (Fx, Fx, Fx, Fx, Option<Fx>),
+        (best, trail, path, fill, water): SoFar,
     ) -> bool {
         // How far off its edge, at the least.
         let off = near - half;
@@ -1067,10 +1077,19 @@ impl Land {
                 raised = raised.add(self.heaps[k - beyond].raise(px, pz));
             } else if k < self.segs.len() {
                 let s = &self.segs[k];
-                if PRUNE && self.cannot_matter(s, (px, pz), best, trail, path, fill, water) {
-                    continue;
-                }
-                let (t, d) = s.nearest(px, pz);
+                let measured = if PRUNE {
+                    let so_far = (best, trail, path, fill, water);
+                    let Some(measured) = self.cannot_matter(s, (px, pz), so_far) else {
+                        continue;
+                    };
+                    measured
+                } else {
+                    None
+                };
+                let (t, d) = match measured {
+                    Some((t, square)) => (t, far(square)),
+                    None => s.nearest(px, pz),
+                };
                 let (floor, half) = s.across(t);
                 let dry = s.path && s.water.is_none();
                 if dry && d.raw() < path.raw() {
