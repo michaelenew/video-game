@@ -1,0 +1,40 @@
+bloodmage: 439 frames (7.3 s), build e251e70, 18 m over the takeoff
+  frame   1  y +  0.3  vy   15.7  S+space                
+  frame  19  y +  3.6  vy    6.6  W                      
+  frame  42  y +  3.0  vy   -5.2  W+A+middle             Black spike
+  frame  72  y +  0.0  vy    0.0  D                      (floor) 
+  frame  78  y +  0.0  vy    0.0  S                      (floor) 
+  frame  82  y +  0.0  vy    0.0  S                      (floor) 
+  frame  84  y +  0.0  vy    0.0  S                      (floor) 
+  frame  89  y +  0.0  vy    0.0  A                      (floor) 
+  frame  91  y +  0.3  vy   15.7  W+D+space              
+  frame 113  y +  3.9  vy    3.9  D                      
+  frame 137  y +  2.0  vy  -12.6  W                      
+  frame 146  y +  0.0  vy    0.0  W                      (floor) 
+  frame 148  y +  0.0  vy    0.0  D                      (floor) 
+  frame 152  y +  0.0  vy    0.0  S                      (floor) 
+  frame 161  y +  0.0  vy    0.0  W                      (floor) 
+  frame 168  y +  0.3  vy   15.7  space                  
+  frame 185  y +  0.9  vy   -0.7  shift+W                air dodge
+  frame 209  y +  0.0  vy    0.0  A+middle               (floor) Black spike
+  frame 211  y +  0.0  vy    0.0  A                      (floor) 
+  frame 215  y +  0.0  vy    0.0  W                      (floor) 
+  frame 231  y +  3.9  vy   17.6  W+D                    
+  frame 255  y +  7.5  vy    1.1  right click            Sweep
+  frame 267  y +  6.8  vy   -7.1                         Cast
+  frame 269  y +  6.7  vy   -2.7  W                      
+  frame 272  y +  6.7  vy   -0.7  A                      
+  frame 277  y +  6.7  vy   -0.1  D                      
+  frame 287  y +  6.5  vy   -2.7  W                      
+  frame 293  y +  6.0  vy   -6.9  W                      
+  frame 295  y +  5.8  vy   -8.2  W                      
+  frame 302  y +  4.7  vy   -0.7  shift+W                air dodge
+  frame 319  y +  2.7  vy  -12.3  S                      
+  frame 332  y +  0.0  vy    0.0  A                      (floor) 
+  frame 333  y +  0.0  vy    0.0  W+D                    
+  frame 341  y + -0.4  vy   -5.5  S                      
+  frame 365  y + -5.8  vy  -18.0  D                      
+  frame 369  y + -7.0  vy  -18.0  D                      
+  frame 376  y + -9.0  vy    0.0  left click             (floor) 
+  frame 377  y + -8.9  vy   10.4  W                      
+  frame 400  y + -0.8  vy   40.0  space                  

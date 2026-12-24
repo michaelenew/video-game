@@ -6,7 +6,14 @@ climbable as I had asked, and c) offer no way to move quickly once scaled, as I 
 - **The solid**: five plain tapering cylinders in `underfall/layout.rs`, world y -5 to 135 (the roof's underside). Lake surface is y 0.
 - **The drawing**: `stem()` in `crates/game/src/forms.rs`, numbers in `crates/look/src/growth.rs`.
 
-## Part 1. Measured
+## Only one of the five is a player's trunk
+
+The roof's back wall (`underfall/roof.rs`, `wall()`) runs floor to roof (y -10 to 190), x -800 to 800, z 960 to 993. Four trunks stand
+behind it (z 1040 to 1300). Sight lines from (-250, 900) and (230, 900): to -250, 640, 117 of 117 points clear; to each of the other four,
+0 of 117, all stopped by the wall. Nothing opens round its ends (the land at x +-760 to +-1000 is 150 to 197 m, over the roof's underside
+at 135). **So -250, 640 is the only trunk a player sees or reaches**; the other four's solids are left exactly as they were.
+
+## Part 1. Measured (before part 2)
 
 How: `crates/game/src/trunk_gap.rs` builds the five meshes through the game's own `arenas::solid_mesh` (no window), cuts the triangles at
 each height and compares the cut with the solid's radius there. `./scripts/cargo.sh test -p game trunk_gap -- --ignored --nocapture`.
@@ -44,33 +51,27 @@ Worst vertex of the whole mesh, and how high the gap goes past a limit (1 m step
 
 Bearing: 0 is +x, 90 is +z (away from the Lip). The mesh goes on to y 151, inside the lid.
 
-**Two of the five stand in the mountain** (land height 2 m out from the foot, read from the atlas, every 30 degrees). -780, 1040: land is
-125 to 190 m on every side, so only its flare under the roof shows. 690, 1180: land 3 to 194 m; open only toward the lake's side.
--250, 640, 230, 1300 and -340, 1210 stand in flat shallows or bank (-3 to 2 m, one side of -250 rising to 68).
+### How high a body gets today, at -250, 640
 
-### How high a body gets today
+Jumps (measured by `sim::fightspace`): full jump Champion 4.0 m, Blood mage 4.0, Elementalist 5.0, Reaver 5.1, Dual mage 6.0.
 
-Jumps (measured by `sim::fightspace`): full jump Champion 4.0 m, Blood mage 4.0, Elementalist 5.0, Reaver 5.1, Dual mage 6.0. There is
-no ledge, root or box to stand on within 12 m of any trunk but -250, 640 (logs and rocks, tops 3 m or less).
+Beam search of random inputs (up to 80 steps of 0.4 s) on the Underfall's own world, counting only feet within 3 m of the trunk's surface;
+world y, the lake at 0. A random search finds a floor, not the ceiling.
 
-Beam search of random inputs (up to 80 steps of 0.4 s) on the Underfall's own world, on the two bare trunks in flat shallows (ground y 2),
-counting only feet within 3 m of the trunk's surface. Metres over the ground. A random search finds a floor, not the ceiling: the two
-trunks' figures differ by chance as much as by the trunk.
-
-| | feet reached, 230, 1300 / -340, 1210 | stood on something, 230, 1300 / -340, 1210 |
+| | highest feet | highest stood on anything |
 | --- | --- | --- |
-| Novice (Champion body, Novice kit; one trunk) | 7 / - | - |
-| Champion | 10 / 7 | ground |
-| Shadow Reaver | 22 / 16 | 13 / 7 |
-| Elementalist (her own stones) | 27 / 14 | 9 / 5 |
-| Blood mage | 118 / 131 (airborne) | 5 / 4 |
-| Dual mage | 57 / 45 (airborne) | ground |
+| Champion | 18 | 9 |
+| Shadow Reaver | 27 | 10 |
+| Elementalist (her own stones) | 19 | 9 |
+| Blood mage | 78 (airborne) | 48 (not diagnosed) |
+| Dual mage | 57 (airborne) | 2 |
 
-So no class gets onto the trunk itself: there is nothing on it to stand on. What the Reaver "stood on" is not diagnosed.
+The starts were all round the trunk, some on the rising bank on its far side from the fall, which is where the 9 to 10 m of "stood" may come
+from (not checked). No class gets onto the trunk itself: there is nothing on it to stand on. The Novice was tried only on a trunk behind
+the wall (bare, flat ground): 7 m over the ground.
 
-**The Blood mage and the Dual mage gain height in open air**, away from any trunk: a wider search (within 25 m) reached 96 to 133 m for the
-Dual mage and 81 to 120 m for the Blood mage, airborne, with repeated mid-air boosts. So a trunk's height stops neither of them. Found by
-search, not diagnosed and not tried by hand in the game: for the Engine lead.
+**The Blood mage and the Dual mage gain height in open air**, away from any trunk: searches reached 96 to 133 m, airborne, with repeated
+mid-air boosts. Not diagnosed, and not tried by hand in the game: for the Engine lead.
 
 ### How high a shot gets
 
@@ -78,26 +79,119 @@ Worked out, not fired: the longest pointed reach, aimed up at the 85 degree limi
 Elementalist 32 m (about y 35), Champion 25 (28), Blood mage 22 (25), Dual mage 16 (19), Reaver 14 (17). From the top of a jump add the
 jump. Nothing reaches the flare (y 75) from the ground.
 
-### The pictures
+### The pictures (-250, 640)
 
-![From inside, facing the trunk](inside.jpg)
+![The body against the solid, facing the trunk](near_in.jpg)
 
-`inside.jpg`, at 230, 1300, the body against the solid, facing it: **the screen is black but for grass blades**. Neither the body nor any
-shape is visible. The camera is inside the drawing.
+`near_in.jpg`, the body against the solid on the Lip's side, facing it: **the whole screen is one dark green-black**. No body, no water, no
+shape. The camera and the body are both inside the drawing.
 
-![From inside, facing along the trunk](inside_b.jpg)
+![Facing along the trunk](near_along.jpg)
 
-`inside_b.jpg`, the same spot, facing along the bark: the body shows, but the lake, mountains and roof are gone behind a flat dark
-field (the drawing's inside), and the ground runs under "bark" that is not there to touch.
+`near_along.jpg`, the same spot, facing along the bark: the body and the water show, but what stands to the left is the drawing's inside, a
+flat slate field with a few stray lines on it, and the body wades where it looks as if there is wood.
 
-![The foot of 230, 1300](foot.jpg)
-![The foot of -340, 1210](foot_b.jpg)
+![The trunk from the player's side](near_foot.jpg)
 
-`foot.jpg`, `foot_b.jpg`, from 75 to 120 m out: a near-black silhouette with no grain, light or scale readable on it; a smooth lumpy
-cone that meets a flat floor with no root, mound or litter; the beds read as turned rings; the head runs out of the frame into a lid
-that is one flat dark slab. Nothing in either picture says "tree" rather than "chimney".
+`near_foot.jpg`, from the shore side, about 190 m out: the best of them. The crystals give it scale. But it is one near-black green mass with
+rings like a turned post, no bark, root or light on it; the foot meets the water in a clean edge with a pale rim; the head is a torn flat
+star against the roof rather than boughs going into it.
 
-![The trunk in the mountain](buried.jpg)
+## Part 2. The head is rock now (built)
 
-`buried.jpg`, toward -780, 1040: the trunk is not there to see; only a dark ragged patch where its flare meets the roof above the
-mountain wall.
+`underfall/layout.rs` `heads()`: **three round tapers** on the near trunk, joints at y 65, 85, 110 and 135, radii 67.0, 69.5, 75.5 and 84 m,
+the first being the shaft's own radius (no lip). Within 1.25 m of the table's "drawn between ribs" figure at y 75 to 135
+(`tests/underfall_trunks.rs`). Below y 65 nothing changed. The pieces are hidden in the plan, so **no drawing changed and no file of
+Look's**: the trunk is still drawn once, from its shaft.
+
+What else reads those boxes: bodies, shots and the camera (they are large, so the camera holds off them): meant. `game::stream` draws nothing
+for a hidden box. The lid's roof boxes only overlap them. The rent is nowhere within them. 27 `underfall*` test programs, `atlas`,
+`determinism`, `ledges`, `every_edge`, `knobs` and `no_floats` passed with a first version (heads on all five, one column 0.6 m different);
+`underfall_trunks`, `underfall` and `atlas` were run again on what is committed.
+
+Measured off the mesh after (metres; worst all round):
+
+| y | 70 | 80 | 90 | 100 | 110 | 120 | 130 | 134.5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| out, before | 9.8 | 17.7 | 26.1 | 40.0 | 53.0 | 69.1 | 84.2 | 93.8 |
+| out, now (the ribs) | 7.2 | 9.8 | 12.4 | 19.9 | 26.5 | 35.2 | 42.9 | 49.2 |
+| in, now | 2.5 | 2.6 | 2.7 | 2.4 | 3.0 | 2.5 | 2.2 | 1.2 |
+
+**What Look must do**, above y 75: flatten the ribs, and also the flute noise (+-3.5 % of the radius, +-2.5 m) and the beds, or the "in" stays
+at about 3 m: the solid sits on the formula, the mesh wanders round it.
+
+## Part 3. A way up -250, 640 (proposal, nothing built)
+
+**Which and why**: it is the only one reachable; it is the great dark shape right of the fall in the first frame (20 degrees off the spawn's
+facing); the water at its foot, bearing 300 to 350 (the Lip's side, 0 is +x, 90 is +z), is 2 to 3 m deep, so **every fall from a way on that
+face is free**. It is well off the waterfall climb, which stays the one obvious way.
+
+![From above](way_above.jpg)
+
+![Side on](way_side.jpg)
+
+In order, from the water (heights over the lake):
+
+1. **A great root**, rising out of the water 48 m off the bark: eight humps, none alike, 1 to 21 m. 7 hops.
+2. **Rest: a burl** where the root meets the trunk, y 24, broad enough to stand and look back.
+3. **Shelf fungus** up a damp crack: six shelves of different sizes, y 27 to 41, leaning rightward.
+4. **Rest and run: a low limb** that leaves the bark at y 44, bows 20 m out over the water and comes back at y 50: about 50 m of running.
+5. **Knots** of old broken branches, five, y 53 to 65, on from the limb's end.
+6. **The crown limb** at y 68, just under where the head starts to widen, running 60 m out toward the lake. The top.
+
+**Hops**: 21, rises 2.3 to 3.3 m, gaps 2.0 to 5.3 m. The measured Novice reach at a 3 m rise is 6.1 m, and every edge 1.5 to 2.3 m over the
+feet can be grabbed. **Quick**: about 290 m of path, mostly run at 7 m/s (measured), no climbing state anywhere: **about 50 s** (worked out).
+**A fall** lands in deep water: no damage; the cost is the swim back to the root, under 100 m.
+**At the top**: the first view over the whole pit from inside it, the crystals close overhead, and pod A.
+
+**Taste, honestly**: the drawing shows the pieces zigzagging. Built, the sizes must differ more than the table's dots suggest, and Look's roots
+and bark should run between the pieces so that they read as one tree's growth, not as steps.
+
+### The smallest true pod
+
+- **Take it**: jump into its stalk, as a ledge is caught; no new button.
+- **It flies** toward where you look (flat only), turning slowly (60 degrees a second), 14 m/s forward and **4 m/s down** (a ratio of 3.5 : 1;
+  a fall reaches 15 to 18 m/s). No moves while holding. A hit knocks you off.
+- **Leave it**: jump lets go (you fall, keeping the forward speed); touching ground, water or a wall ends it. A landing from the glide is free.
+- **Pod A**, at the end of the crown limb (-148, 560, y 68): 17 s, up to 235 m. Reaches the course's stones toward the Lip (-75, 375: 200 m),
+  the shore a little short in water, or the middle of the lake (0, 600: 155 m).
+- **Pod B**, under the low limb (-166, 592, y 47): 12 s, up to 165 m, to the mid-lake stones (-25, 550: 150 m). The halfway reward.
+- A taken pod grows back in 10 s. It does not come back up: the way up is the root.
+
+The reaches are arithmetic from the two speeds; whether the stones named are clear of the fall's curtain, which pushes a body down, is not
+checked.
+
+### What the Engine lead must build
+
+A glide is a state with a clock in the World snapshot.
+
+| field | where | bytes |
+| --- | --- | --- |
+| `glide: u16`, frames held, 0 is none (and which pod's speeds, if they ever differ) | per `Player` | 2 |
+| `pods: [u16; 2]`, frames until each grows back | `World` | 4 |
+
+`World` is 25,744 bytes of a 26,624 cap, `Player` 736: room. **Nothing new goes into `World::shift`**: the glide uses the player's own
+position and velocity, and the pods' hanging places are a fixed table (as updraft vents are), not snapshot. If a pod ever hangs in the valley
+its table is read through the map's origin, as drifts are.
+
+**Nearest thing in the simulation**: `ride_the_air` in `state.rs` (an updraft: after gravity, it overrides the velocity of a body in the air,
+and `fall_rule` starts a fall afresh from a push up) for the flight; the ledge hang (`Player::ledge`, a grip with a clock that a jump leaves)
+for the taking and leaving. A drift (`sim::drift`) is **not** it: a drift is a function of the frame number, a glide starts when a person
+takes it. The glide must also reset `fall_over` every frame, or letting go at the end is billed from the pod's height. Look: the pod, its
+stalk, and the body's pose under it.
+
+## For the Engine lead: the open-air flights
+
+A fighter gaining height with nothing under or beside them, from the Lip's spawn (y 45), found by random search and then cut down (every
+frame and key that could go, went; not proven shortest). Game replay format, **build e251e70**; both reproduce bit for bit:
+
+    cargo run -p hunt --bin replay -- docs/world/trunks23/open-air_<class>_e251e70.replay --motion 1..440
+
+- `open-air_dualmage_e251e70.replay`: 313 frames, **25 m up from one takeoff** without touching anything. A jump, Lance, Flurry dash four
+  times, an air dodge, and jumps pressed in the air that rise at up to 48 m/s.
+- `open-air_bloodmage_e251e70.replay`: 439 frames, **18 m over the spawn**. It returns to the floor between its set-ups (Black spike, jumps,
+  air dodges, a drop off the Lip to a floor 9 m below); the last launch, a press of jump at frame 400 rising at 40 m/s, carries about 27 m
+  from there.
+
+`open-air_<class>_moves.txt` lists the keys as they are first pressed and the moves as they start, with height over the spawn. Not tried by
+hand in the game, and not diagnosed.
