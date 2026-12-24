@@ -143,9 +143,10 @@ impl Session {
             let (name, p) = self.lure_points[i];
             let at_lift = |l: f32| V3::new(metres(p[0]), metres(p[1] + l), metres(p[2])).sub(o);
             if aim::on_screen(0, look, at_lift(LIFTS[0]), half, &scene)
-                && LIFTS
-                    .iter()
-                    .any(|&l| aim::in_view(0, look, at_lift(l), half, &scene))
+                && {
+                    let seen = aim::in_view_all(0, look, half, &scene);
+                    LIFTS.iter().any(|&l| seen(at_lift(l)))
+                }
             {
                 told.push(name);
             }

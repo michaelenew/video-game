@@ -2032,16 +2032,25 @@ pub fn sight_clear(a: V3, b: V3, scene: &Scene) -> bool {
 /// the character's own. Found by the Gnawers' report, whose every bite on a
 /// hunter backed against a wall counted as begun off screen.
 pub fn in_view(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -> bool {
-    if !on_screen(who, look, at, half_angle, scene) {
-        return false;
-    }
+    in_view_all(who, look, half_angle, scene)(at)
+}
+
+/// [`in_view`], to be asked of every point of one look: the eye, which is most
+/// of what asking costs, is found once.
+pub fn in_view_all<'a>(
+    who: usize,
+    look: Input,
+    half_angle: Fx,
+    scene: &'a Scene,
+) -> impl Fn(V3) -> bool + 'a {
     let p = &scene.players[who];
+    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
     // And nothing hides it **from the character's own chest**: the camera
     // the renderer draws is pulled in off any wall behind the fighter, so
     // what stands between the character and the point is what can hide it.
     // From the eye this function places, a fighter with their back to a
     // wall had the wall between the camera and everything in front of them.
-    sight_clear(origin(p.pos), at, scene)
+    move |at| in_cone(eye, look, at, half_angle) && sight_clear(origin(p.pos), at, scene)
 }
 
 /// **Is that point inside this fighter's screen at all**: [`in_view`]'s
@@ -2052,6 +2061,11 @@ pub fn in_view(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -
 pub fn on_screen(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -> bool {
     let p = &scene.players[who];
     let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
+    in_cone(eye, look, at, half_angle)
+}
+
+/// Is a point inside a cone of `half_angle` round a look from `eye`?
+fn in_cone(eye: V3, look: Input, at: V3, half_angle: Fx) -> bool {
     let to = at.sub(eye);
     if crate::math::wide_len(to).raw() <= 0 {
         return true;
