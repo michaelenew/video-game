@@ -16,8 +16,13 @@ The first set was taken before the character models had loaded, and showed no
 fighter; these wait 90 frames more. Looking up, the eye is in the fighter's
 head and they are not drawn (shore, lake).
 
-Also wrong: the trunk's mesh takes 1.4 to 1.9 s to build, not in a loading
-step; every bark face is drawn twice; bark and solid differ by more than the
+**Since these pictures** (the picture lead's 813ffa8c; theirs are in
+`docs/world/look21/trunk`): the trunk builds in about a third of a second, in
+loading; half the triangles; the wood underfoot is no longer black; the stone
+that fills the west root's crotch is a burl.
+
+Also wrong: close up the bark is large flat panels with no grain; frame time
+was not measured; bark and solid differ by more than the
 rule in places on roots and limbs (`docs/world/look20/trunk/README.md`).
 
 **The page** (`page.jpg`, built at b52a19a9, before the limbs' smaller steps):
@@ -28,7 +33,12 @@ builds beside it, single frames took up to 34 s while the place was built and
 about 1 s after. `page_probe.mjs.txt` is the same load with time to wait. Not
 shown: how long it takes on a real card, and the rooms and menu checks.
 
-## The hill's way (12-24, after the rest of this page)
+## The hill's way: TRIED AND PUT BACK (12-24)
+
+**Not in the game.** The commit is 1d0d155e. With the treads in, 5 of 2,676
+bodies dropped on the hill had not landed after 15 s; without them 232, with no
+jump on the way. Next time: a face that lets go of a body, and the front way
+moved too. What was seen while it was out:
 
 The north way up the hill at (-160, 380) is taken out (`spray::WAYS`, now two). `hill_before.jpg` and `hill_after.jpg`, from the
 ledge where the player wakes; `hill_foot.jpg`, from the hill's foot (wrong: the front way's treads stand off the slope as dull blocks,
