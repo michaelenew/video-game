@@ -14,6 +14,7 @@ use sim::breed::shape::{Figure, figure_distance, figure_parts, silhouette_distan
 use sim::breed::strike::decoration;
 use sim::breed::{Genome, Rng};
 use sim::fixed::Fx;
+use sim::oven;
 
 /// Unlike in one thing at a time, and by how much.
 #[test]
@@ -196,6 +197,15 @@ fn two_measures() {
             both.push(animal(format!("{k}N"), build::fleshed_body(&e.genome)));
         }
     }
+    // And with the builds on trial (`flesh`'s, off in the game).
+    let was = oven::scalar(oven::Scalar::BredOwnBuild);
+    oven::set_scalar(oven::Scalar::BredOwnBuild, 1);
+    for (k, e) in TABLE.iter().enumerate() {
+        if e.place == 0 && e.name.is_empty() {
+            both.push(animal(format!("{k}O"), build::fleshed_body(&e.genome)));
+        }
+    }
+    oven::set_scalar(oven::Scalar::BredOwnBuild, was);
     for (i, a) in both.iter().enumerate() {
         for b in &both[i + 1..] {
             say("cavern_either", a, b);
