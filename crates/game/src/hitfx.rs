@@ -54,6 +54,8 @@ struct Burst {
     size: f32,
     weight: f32,
     born: u32,
+    /// Who struck, when it was a swing: the drawing is kept off their head.
+    swung: Option<usize>,
     /// From a thing on the ground, which goes on burning: a small ring and a
     /// few shards going up, and no line, till it has a kind of its own.
     ground: bool,
@@ -67,6 +69,13 @@ struct Burst {
 
 /// How long after a blow lands its line still follows the blade on, frames.
 const FOLLOWS: f32 = 4.0;
+/// How far from where a swing met it toward the middle of the part struck its
+/// burst is drawn, and how much it may be raised clear of the striker's head,
+/// metres; the head's height, and how near the line of sight hides it.
+const INTO: f32 = 0.4;
+const RAISE: f32 = 0.3;
+const HEAD: f32 = 1.6;
+const COVERS: f32 = 0.6;
 /// Columns of the drawn line.
 const COLUMNS: usize = 32;
 
@@ -651,8 +660,15 @@ fn watch(
                 let dir = Vec3::from(place.dir);
                 let next = pool.next;
                 let level = Vec3::new(dir.x, 0.0, dir.z).normalize_or_zero();
+                // **A swing's is drawn into the body** from where it met: the
+                // near flank is right behind the fighter, seen from behind.
+                let met = Vec3::from(place.at);
                 pool.bursts[next] = Burst {
-                    at: Vec3::from(place.at),
+                    at: met.lerp(Vec3::from(place.into), INTO),
+                    swung: blow
+                        .by
+                        .filter(|by| by.effect.is_none() && !place.ground)
+                        .map(|by| usize::from(by.seat)),
                     dir,
                     size: place.size.clamp(0.5, 2.2),
                     weight: heavy,
@@ -820,7 +836,22 @@ fn draw(
         let ray = |turn: f32| right * (side * turn.cos()) + up * turn.sin();
         // Everything is measured against the body, a light blow's smaller.
         let s = b.size * by(row.reach) * if b.ground { 0.5 } else { 1.0 };
-        let at = b.at + to_eye * (b.size * 0.7 + 0.2);
+        // Raised if the striker's head is in front of it.
+        let raise = b
+            .swung
+            .and_then(|seat| sim.cur.players.get(seat))
+            .map_or(0.0, |p| {
+                let head = Vec3::new(
+                    p.pos.x.to_f32_for_render(),
+                    p.pos.y.to_f32_for_render() + HEAD,
+                    p.pos.z.to_f32_for_render(),
+                );
+                let to_head = head - eye.translation;
+                let along = to_head.dot(-to_eye);
+                let off = (to_head + to_eye * along).length();
+                RAISE * (1.0 - off / COVERS).clamp(0.0, 1.0).sqrt()
+            });
+        let at = b.at + Vec3::Y * raise + to_eye * (b.size * 0.7 + 0.2);
         // Laid along `x`, `long` by `wide`, `lift` layers nearer the eye.
         let mut lay = |x: Vec3, centre: Vec3, long: f32, wide: f32, lift: f32| {
             let y = to_eye.cross(x).normalize_or(up);
