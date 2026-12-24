@@ -585,6 +585,9 @@ pub(super) fn lid(
             ]
         });
     }
+    // The cracks the crystals stand in, over the whole pit's roof: in the
+    // lid's mesh, which is always drawn.
+    super::pitcrack::cracks(growth, p, o);
     summit::ground(above, kit, &ground, o, p);
     summit::scatter(above, &ground, o, p);
     summit::backing(kit, &ground, o, p);

@@ -38,6 +38,7 @@ pub mod growth;
 pub mod ledge;
 mod lid;
 pub mod limb;
+mod pitcrack;
 pub mod pitroof;
 pub mod rubble;
 pub mod shore;
