@@ -57,14 +57,56 @@ out to the left and one to the right (20 to 38 m, 0.37 to 0.69 m): nothing to go
   like its siblings.
 - `underfall_table` re-pinned for the two moved trees (length and solids unchanged).
 
+## Later the same day: the turns
+
+Three more walks, lights drawn (`claude/world-rig`, `playtests/2026-12-24_climb3`): **one got to the top by their own
+hands** (172 s, 42 jumps, "the best part") and understood the lift and the light that catches. All three took the first
+stone. The two that stopped were lost where the way turned: at the second step (80 degrees, rest 0 off to the right) and
+on the ledge past the first lift, where B3 was 70 to 90 degrees to the left. One jumped from the top of the lift straight
+past rest 1, so each miss sent them back under the lift.
+
+`lands.jpg` is the view from where one lands, facing as one arrives, with a level look.
+
+- **The row.** A1 (0.8, 546.6), 2.9 m across its half; A2 (-2.75, 550.45); rest 0 as it was, its crystal to the side.
+  The first lift to (-16.6, 557.0). Rest 1 a 9 m disc at (-18.1, 565.0), and four stones curve round from it to rest 2
+  (one more than before). C1 to C3 closer together and C1 lower.
+- **Turns**, degrees, at each stand from A1 to rest 4: 24, 23, 2, 53 (lift's top), 56, 55, 55, 1, 6, 55, 49 (lift's
+  foot), 44, 43, 45, 30. The most anywhere was 129. Under 50 would need a second new stone or rest 2 moved.
+- **A lift ridden to its top lights the rest it goes to** (`catch.rs`); touching it as it passes counts, being drawn
+  back past it does not. The last lift goes to no rest.
+- **The field's blocks.** Taking the boulders out had let `spray.rs`'s field put square blocks where they stood; it
+  keeps off those places again, and has nothing that reads out of the water within 32 m of rest 0.
+- **`seam::leaving(k)`** says where one goes on from each rest (point and yaw), for the drawing's lights.
+- A scripted body takes 52.8 to 55.9 s to the top, 25 to 26 s of it on the lifts; no way off costs health.
+
+## The first step's welcome
+
+Two walkers came at the first stone along the shore or from the water west of it and could not get on. It stands on the
+bed now, a boulder with a low lip on the bank side (1.30 m, 6.4 m across) and four in the water round it and west of the
+second step (0.50 m: a swimmer is lifted on). A Novice holding toward it gets on with one jump from ten places along the
+shore and six in the water (`underfall_seam::the_first_step_is_met_from_the_shore_and_the_water`). `shore_539.jpg` is from
+(-5, 539). A reed by it stands elsewhere.
+
+## The films
+
+Real speed, six pictures a second, a level-fixed look.
+
+| file | what |
+| --- | --- |
+| `lift.gif` | from rest 0 on to the first lift, up, and the hop to rest 1 |
+| `catch_b2.gif` | from rest 1 to B1 and B2, a step off B2, drawn back as light |
+| `catch_r6.gif` | a step off rest 6 |
+
 ## Still wrong
 
-- **`play`'s `water_stuck::a_climb_on_a_sunk_stone_swims_off_to_the_steps` fails.** `climb course` asked from the sunk
-  stone got out of the water by the old stair; now it stops afloat. The play bot needs to swim for the dry land by the
-  first step.
-- Nobody has walked the new start, blind or by hand.
-- The Dual mage's window on to the first step is a sixth of a second.
-- Since the move of the trees, no picture from (0, 480).
-- On the way back of the light a shoulder goes through rock on some frames, at rests 0, 4 and 6 (97 frames of the test's
-  falls, rest 6 the worst). Not mended.
-- `catch.gif` of `climb25` still shows the old way back.
+- **`play`'s `rig_faults::a_bot_in_deep_water_swims_out_first` fails** since the climb's places moved: the walking bot
+  stops 29 m short of rest 0 from behind the fall. The lips do not change it.
+- `view`'s `ledge` test hung only 27 times before these stones moved (it asks 32): fewer stones to hang from.
+- From B1 and B2 the next stone is at the left edge of the picture, from C1 and C2 at the right. At the first lift's top
+  rest 1 is in the left third and the giant tree fills the middle.
+- Nobody has walked these places yet.
+- The Dual mage's window on to the first step is the narrowest.
+- From rest 2 to the second lift the way turns 55, and from the lift 49: they cannot move without rest 3.
+- On the way back of the light a shoulder goes through rock on some frames (rest 6 the worst; measured before these
+  places moved). Not mended.
+- `climb25`'s `catch.gif` shows the old way back.

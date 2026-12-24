@@ -2023,6 +2023,9 @@ pub const TAKEN: [((i32, i32), i32); 15] = [
     ((2332, 55704), 260),
 ];
 
+/// How much the climb's first step widens downward, thousandths.
+const FIRST_FLARE: i32 = 100;
+
 /// Where the one-minute climb lets a fighter off, on the lid.
 fn way_out() -> Stand {
     let ((x, z), half) = super::seam::OUT;
@@ -2079,12 +2082,22 @@ fn laid(mut c: Course, footing: usize) -> Course {
             };
             (form, Sort::Shelf)
         };
+        // The first step stands on the bed, like a boulder that rolled
+        // there: nothing hangs over its lips for a swimmer to catch under.
+        let (sort, deep) = if s.at == super::seam::STONES[0].at {
+            (Sort::Boulder, FIRST_FLARE)
+        } else {
+            (sort, s.deep)
+        };
         if s.at == first_rest.at && s.top == first_rest.top {
             c.lookout = c.stands.len();
         }
         c.line.push(c.stands.len());
-        c.stands
-            .push(hung(s.at, s.top, form, Tier::Line, sort, s.deep));
+        let mut stand = hung(s.at, s.top, form, Tier::Line, sort, deep);
+        if sort == Sort::Boulder {
+            (stand.spread, stand.deep) = (deep, 0);
+        }
+        c.stands.push(stand);
     }
     // **Light means "this way" and nothing else**: no crystal, lit or dark,
     // on the lookout or a ledge (`super::seam`'s are the rests').
@@ -2286,6 +2299,21 @@ pub fn solids() -> Vec<Solid> {
         ));
     }
     out.extend(lip_crystals());
+    // The first step's lips (`seam::LIPS`): parts of its boulder, not stands
+    // of the way.
+    if super::seam::LAID {
+        for l in &super::seam::LIPS {
+            out.push(Solid::round(
+                c(l.at.0),
+                c(l.at.1),
+                c(BED - 150),
+                c(l.top),
+                c(l.half + l.deep * (l.top - BED) / 1000),
+                c(l.half),
+                Material::Rock,
+            ));
+        }
+    }
     let (lo, hi) = SUNK;
     out.push(Solid::cm(lo, hi, Material::Rock));
     out

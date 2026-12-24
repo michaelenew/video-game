@@ -532,16 +532,25 @@ impl World {
 
     /// The slab fighter `i` stands on, if it is at the top of its rise.
     fn rode_to_the_top(&self, i: usize) -> Option<usize> {
+        let p = &self.players[i];
+        if !p.grounded {
+            return None;
+        }
         let o = self.map_origin();
+        let feet = p.pos.add(o);
         // A hand of its travel short of the top is at it.
         let hair = Fx::from_raw(Fx::ONE.raw() >> 3);
-        seam::slabs().iter().enumerate().find_map(|(k, d)| {
-            let d = d.moved(V3::ZERO.sub(o));
-            let off = d.ridden_offset(&self.lifts);
-            let up = d.travel.y.sub(off.y).raw() <= hair.raw();
-            let on = matches!(attached(&self.players[i], &lifted(&d, off)), Some(Hold::On));
-            (up && on).then_some(k)
-        })
+        // Only the slab she is over is asked, and it is made here on the
+        // stack: nothing is built in a frame.
+        let k = seam::SLABS.iter().position(|s| {
+            let reach = cm(s.half).add(t::body_radius());
+            feet.x.sub(cm(s.at.0)).abs() <= reach && feet.z.sub(cm(s.at.1)).abs() <= reach
+        })?;
+        let d = seam::slab_drift(k).moved(V3::ZERO.sub(o));
+        let off = d.ridden_offset(&self.lifts);
+        let up = d.travel.y.sub(off.y).raw() <= hair.raw();
+        let on = matches!(attached(p, &lifted(&d, off)), Some(Hold::On));
+        (up && on).then_some(k)
     }
 
     /// Is this fighter's fall one the light takes up?
