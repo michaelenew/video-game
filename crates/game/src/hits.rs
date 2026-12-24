@@ -202,7 +202,7 @@ pub fn draw(
             let tall = t.size(p.distance(q) / k);
             // Over the creature's bar, always: the bars leave the room
             // (`bars::draw`), and nothing else moves it.
-            let [x, y] = match bars.laid(t.slot) {
+            let [x, y] = match bars.stood(t.slot) {
                 Some(bar) => view::bars::over(&bar, tall * k, k),
                 None => [p.x, p.y - (24.0 + tall * 0.5) * k],
             };
@@ -220,7 +220,7 @@ pub fn draw(
             let low = p.y.max((n.rise(metre) + 70.0) * k);
             // The stream is never left of its creature\'s bar, over whose
             // middle the total stands.
-            let base = bars.laid(n.slot).map_or(p.x, |b| p.x.max(b.x + b.w * 0.5));
+            let base = bars.stood(n.slot).map_or(p.x, |b| p.x.max(b.x + b.w * 0.5));
             write(
                 base + dx * k,
                 low + dy * k,

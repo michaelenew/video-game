@@ -34,6 +34,9 @@ pub struct Bars {
     /// Where each was painted this picture, by slot: what a running total
     /// stands over (`crate::hits`).
     laid: Option<[Option<Bar>; SLOTS]>,
+    /// The last bar each slot had: a total outlives the bar of what it
+    /// killed, and stays where it was.
+    last: [Option<Bar>; SLOTS],
     memory: bars::Memory,
     sight: [Sight; SLOTS],
     drawn: u32,
@@ -45,6 +48,7 @@ impl Default for Bars {
     fn default() -> Bars {
         Bars {
             laid: None,
+            last: [None; SLOTS],
             memory: bars::Memory::default(),
             sight: [Sight::default(); SLOTS],
             drawn: 0,
@@ -135,6 +139,11 @@ impl Bars {
     pub fn laid(&self, slot: usize) -> Option<Bar> {
         self.laid.as_ref()?.get(slot).copied().flatten()
     }
+
+    /// The bar this slot has, or the last it had.
+    pub fn stood(&self, slot: usize) -> Option<Bar> {
+        self.laid(slot).or_else(|| *self.last.get(slot)?)
+    }
 }
 
 /// Place and paint every bar, after the camera has been put.
@@ -216,6 +225,9 @@ pub fn draw(
         sim.cur.frame,
     );
     memory.laid = Some(laid);
+    for (last, bar) in memory.last.iter_mut().zip(laid) {
+        *last = bar.or(*last);
+    }
     if laid.iter().all(Option::is_none) {
         return;
     }
