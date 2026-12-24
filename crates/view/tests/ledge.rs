@@ -112,6 +112,37 @@ fn hangers() -> Vec<World> {
     hung
 }
 
+/// And on a versus stage, off all four sides of the Ziggurat and its
+/// corners: square edges, where a lateral hand can run off the end.
+fn stage_hangers() -> Vec<World> {
+    let base = World::versus_in([Class::Champion; 2], sim::arena::ArenaId::ZIGGURAT);
+    let at = |x: i32, z: i32| V3::new(cm(x), cm(3810), cm(z));
+    let hung: Vec<World> = [
+        (1208, 0),
+        (0, 908),
+        (-1208, 0),
+        (0, -908),
+        (890, 890),
+        (-890, -890),
+    ]
+    .into_iter()
+    .filter_map(|(x, z)| {
+        let mut w = base.clone();
+        let p = &mut w.players[0];
+        p.pos = at(x, z);
+        p.vel = V3::ZERO;
+        p.grounded = false;
+        p.fall_over = p.pos.y;
+        for _ in 0..40 {
+            w.advance([Input::default(), Input::default()]);
+        }
+        w.players[0].ledge.is_some().then_some(w)
+    })
+    .collect();
+    assert!(hung.len() >= 4, "only {} hung on the stage", hung.len());
+    hung
+}
+
 /// How far a point is from the edge the body holds: level, to where the top
 /// ends along the edge's own normal; and up, over it.
 fn off_the_edge(w: &World, p: [f32; 3]) -> f32 {
@@ -158,6 +189,8 @@ fn palms(view: &PlayerView, class: Class, frame: &view::Frame) -> [[f32; 3]; 2] 
 fn a_hanging_bodys_palms_lie_on_the_edge_and_never_in_the_rock() {
     let hung = hangers();
     assert!(hung.len() > 100, "only {} hung", hung.len());
+    let mut hung = hung;
+    hung.extend(stage_hangers());
     let (mut worst, mut leaned, mut bad) = ([0.0f32; 5], 0, Vec::new());
     for (k, w) in hung.iter().enumerate() {
         let frame = interpolate(w, w, 1.0);

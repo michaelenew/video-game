@@ -1392,7 +1392,7 @@ fn on_the_ledge(hold: crate::interp::Hold) -> Holding {
 /// simulation's own clock, because the body is carried along the climb's path
 /// by it, frame by frame.
 fn ledge(hold: crate::interp::Hold) -> Pose {
-    let cut = match on_the_ledge(hold) {
+    match on_the_ledge(hold) {
         Holding::Hang => Clip::LedgeHang.at(hold.since as u32),
         Holding::Shuffle { right } => {
             let len = Clip::LedgeShuffle.length() as u32;
@@ -1400,8 +1400,7 @@ fn ledge(hold: crate::interp::Hold) -> Pose {
             Clip::LedgeShuffle.at(if right { at } else { (len - at) % len })
         }
         Holding::Climb => Clip::LedgeClimb.at(hold.clock.saturating_sub(1) as u32),
-    };
-    cut
+    }
 }
 
 /// How far off the face the kick runs, in metres: the kick clip is indexed
