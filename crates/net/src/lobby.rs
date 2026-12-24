@@ -448,6 +448,13 @@ enum Stage {
     },
 }
 
+/// How long one line is tried, its offer answered, before the end that offered
+/// throws it away and offers another. The far end may have let its own go
+/// while this one stood still, and a browser gives a line up by itself when
+/// nothing comes back down it. The whole of the trying is still
+/// [`NEGOTIATE_MS`].
+const TRY_MS: u64 = 10_000;
+
 /// How long a friend this end is to connect to may stand still, loading,
 /// before they are taken to have gone. The host does not count it: a friend
 /// gone quiet is let out of the lineup and back in when they wake.
@@ -471,6 +478,8 @@ struct Link<L> {
     /// How long this end has been awake for since it began, whatever the
     /// friend was doing ([`FRIEND_LOADS_MS`]).
     waited: u64,
+    /// How much of `spent` went on the line it has now ([`TRY_MS`]).
+    tried: u64,
     /// It was open when last looked at.
     open: bool,
 }
@@ -678,6 +687,7 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                 stage,
                 spent: 0,
                 waited: 0,
+                tried: 0,
                 open: false,
             });
         }
@@ -800,7 +810,7 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                                 attempt,
                                 answer: None,
                             };
-                            link.spent = 0;
+                            link.tried = 0;
                         }
                         _ => {}
                     }
@@ -1163,11 +1173,29 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
                 link.waited += awake;
                 if self.partners.iter().any(|p| p.awake(link.partner, now)) {
                     link.spent += awake;
+                    link.tried += awake;
                 }
-                if state == LineState::Failed || link.spent > NEGOTIATE_MS {
+                if link.spent > NEGOTIATE_MS {
                     self.failed = Some(LINE_FAILED.into());
                 } else if link.waited > FRIEND_LOADS_MS {
                     self.failed = Some(FRIEND_GONE.into());
+                } else if state == LineState::Failed
+                    || matches!(link.stage, Stage::Calling) && link.tried > TRY_MS
+                {
+                    // Again, on a new line: the end that offers offers, and
+                    // the end that answers waits to be offered one.
+                    link.line = Shared::new((self.make_line)());
+                    link.tried = 0;
+                    link.stage = if self.me < link.partner {
+                        link.line.offer();
+                        self.attempts += 1;
+                        Stage::Offering {
+                            attempt: self.attempts,
+                            posted: None,
+                        }
+                    } else {
+                        Stage::Looking
+                    };
                 }
             }
         }

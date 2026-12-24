@@ -11,6 +11,8 @@ use net::lobby::{Gathering, Lobby};
 use net::loopback::{Hall, MemoryBoard, Switchboard, SwitchedLine};
 use net::meet::{Line, LineState};
 use sim::Class;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 type Peer = Lobby<MemoryBoard, Box<dyn Line>>;
 
@@ -21,43 +23,106 @@ fn peer(hall: &Hall, id: u64, line: impl Fn() -> Box<dyn Line> + Send + Sync + '
     Lobby::new(hall.board(), line, id, "t", 2, Class::Champion)
 }
 
-/// A line that takes a moment to describe itself, as a browser's does while it
-/// asks how it can be reached: so nothing is settled in the poll that began it.
-struct Browsers(SwitchedLine, Option<u64>);
+/// How a line between two browsers is getting on, by the offer it began with:
+/// each end's looks at it since the answer was accepted, and whether that end
+/// still has it.
+#[derive(Default)]
+struct Opening {
+    looks: [u32; 2],
+    gone: [bool; 2],
+}
+
+type Openings = Arc<Mutex<HashMap<String, Opening>>>;
+
+/// How many looks each end takes before the line is open.
+const LOOKS: u32 = 20;
+
+/// **A line that opens the way a browser's does.** It takes a moment to say
+/// how it can be reached; once its answer is accepted, both ends have to be
+/// awake a while before it is open; and one whose far end was thrown away
+/// before that is never told: it goes on trying.
+struct Browsers {
+    line: SwitchedLine,
+    asked: Option<u64>,
+    end: usize,
+    offer: String,
+    openings: Openings,
+}
+
+/// What the lines of one test are made from.
+#[derive(Clone, Default)]
+struct Exchange(Switchboard, Openings);
+
+impl Exchange {
+    fn line(&self) -> Browsers {
+        Browsers {
+            line: self.0.line(),
+            asked: None,
+            end: 0,
+            offer: String::new(),
+            openings: self.1.clone(),
+        }
+    }
+}
+
+impl Drop for Browsers {
+    fn drop(&mut self) {
+        let mut all = self.openings.lock().unwrap();
+        all.entry(self.offer.clone()).or_default().gone[self.end] = true;
+    }
+}
 
 impl Line for Browsers {
     fn offer(&mut self) {
-        self.0.offer();
+        self.line.offer();
+        self.offer = format!("offer {}", self.line.serial());
     }
     fn answer(&mut self, offer: &str) {
-        self.0.answer(offer);
+        self.line.answer(offer);
+        self.end = 1;
+        self.offer = offer.into();
     }
     fn accept(&mut self, answer: &str) {
-        self.0.accept(answer);
+        self.line.accept(answer);
     }
     fn description(&mut self, now: u64) -> Option<String> {
-        let asked = *self.1.get_or_insert(now);
+        let asked = *self.asked.get_or_insert(now);
         (now >= asked + 1_500)
-            .then(|| self.0.description(now))
+            .then(|| self.line.description(now))
             .flatten()
     }
     fn state(&mut self) -> LineState {
-        self.0.state()
+        let at = self.line.state();
+        if at != LineState::Open {
+            return at;
+        }
+        let mut all = self.openings.lock().unwrap();
+        let it = all.entry(self.offer.clone()).or_default();
+        let open = it.looks.iter().all(|n| *n >= LOOKS);
+        match (open, it.gone[1 - self.end]) {
+            (true, true) => LineState::Failed,
+            (true, false) => LineState::Open,
+            (false, true) => LineState::Negotiating,
+            (false, false) => {
+                it.looks[self.end] += 1;
+                LineState::Negotiating
+            }
+        }
     }
     fn send(&mut self, packet: &[u8]) {
-        self.0.send(packet);
+        self.line.send(packet);
     }
     fn recv(&mut self) -> Option<Vec<u8>> {
-        self.0.recv()
+        self.line.recv()
     }
 }
 
 fn pair() -> [Peer; 2] {
     let hall = Hall::default();
-    let switch = Switchboard::default();
+    let switch = Exchange::default();
     [HOST, FRIEND].map(|id| {
         let switch = switch.clone();
-        peer(&hall, id, move || Box::new(Browsers(switch.line(), None)))
+        peer(&hall, id, move || Box::new(switch.line()))
     })
 }
 
@@ -124,45 +189,166 @@ fn a_friend_whose_page_stands_still_is_waited_for() {
     }
 }
 
-/// Three in a room, and each of them in turn stands still, at every moment of
-/// the meeting: whoever was part way to whom, nobody is told it failed.
+/// Three come into a room one after another, in every order of their ids --
+/// which say who offers a line to whom, and with the coming who is host -- and
+/// each in turn stands still, beginning at every moment of the meeting.
+/// Whoever was part way to whom, nobody is told it failed.
 #[test]
 fn three_meet_whoever_stands_still_and_whenever() {
-    for frozen in 0..3 {
-        for from in (1_000..9_000).step_by(300) {
-            for freeze in [4_000, 12_000, 40_000] {
-                let hall = Hall::default();
-                let switch = Switchboard::default();
-                let mut peers: Vec<Peer> = (1..=3)
-                    .map(|id| {
-                        let switch = switch.clone();
-                        Lobby::new(
-                            hall.board(),
-                            move || Box::new(Browsers(switch.line(), None)) as Box<dyn Line>,
-                            id,
-                            "t",
-                            3,
-                            Class::Champion,
-                        )
-                    })
-                    .collect();
-                for now in (1_000..200_000).step_by(100) {
-                    for (k, p) in peers.iter_mut().enumerate() {
-                        if k != frozen || now < from || now >= from + freeze {
-                            p.poll(now);
+    for ids in [
+        [1, 2, 3],
+        [1, 3, 2],
+        [2, 1, 3],
+        [2, 3, 1],
+        [3, 1, 2],
+        [3, 2, 1],
+    ] {
+        for frozen in 0..3 {
+            for from in (1_000..8_000).step_by(200) {
+                for freeze in [12_000, 40_000] {
+                    let hall = Hall::default();
+                    let switch = Exchange::default();
+                    let mut peers: Vec<Option<Peer>> = (0..3).map(|_| None).collect();
+                    for now in (1_000..130_000).step_by(100) {
+                        for (k, p) in peers.iter_mut().enumerate() {
+                            if now < 1_000 + 700 * k as u64 {
+                                continue;
+                            }
+                            let p = p.get_or_insert_with(|| {
+                                let switch = switch.clone();
+                                Lobby::new(
+                                    hall.board(),
+                                    move || Box::new(switch.line()) as Box<dyn Line>,
+                                    ids[k],
+                                    "t",
+                                    3,
+                                    Class::Champion,
+                                )
+                            });
+                            if k != frozen || now < from || now >= from + freeze {
+                                p.poll(now);
+                            }
                         }
                     }
-                }
-                let what = format!("{frozen} frozen from {from} for {freeze}");
-                // The two awake may have started without the third, who is
-                // then a newcomer to a running match (`drop_in.rs`).
-                for (k, p) in peers.iter().enumerate() {
-                    assert_eq!(p.failed(), None, "{what}: {}", k + 1);
-                    let started = p.lineup().is_some_and(|l| l.go && l.has(k as u64 + 1));
-                    assert!(started || k == frozen, "{what}: {} waits", k + 1);
+                    let what = format!("{ids:?}, {frozen} frozen from {from} for {freeze}");
+                    // The two awake may have started without the third, who is
+                    // then a newcomer to a running match (`drop_in.rs`).
+                    for (k, p) in peers.iter().enumerate() {
+                        let p = p.as_ref().expect("came in");
+                        assert_eq!(p.failed(), None, "{what}: {k}");
+                        let started = p.lineup().is_some_and(|l| l.go && l.has(ids[k]));
+                        assert!(started || k == frozen, "{what}: {k} waits");
+                    }
                 }
             }
         }
+    }
+}
+
+/// **The host may be the end that answers**: somebody came and went, so the
+/// room is this host's already, and the next to come has a lower id and so
+/// makes the offer. Their page stands still, from every moment of it. When
+/// that is after their offer was answered, the host has let the line go and
+/// waits to be offered another.
+#[test]
+fn the_one_who_offers_offers_again_to_a_host_who_let_go() {
+    let (host, first, second) = (5, 9, 1);
+    for from in (30_000..40_000).step_by(100) {
+        for freeze in [12_000, 17_000, 40_000] {
+            let hall = Hall::default();
+            let switch = Exchange::default();
+            let mut peers = [host, first, second].map(|id| {
+                let switch = switch.clone();
+                Lobby::new(
+                    hall.board(),
+                    move || Box::new(switch.line()) as Box<dyn Line>,
+                    id,
+                    "t",
+                    3,
+                    Class::Champion,
+                )
+            });
+            for now in (1_000..160_000).step_by(100) {
+                peers[0].poll(now);
+                // The first is gone before a line is open.
+                if now < 1_500 {
+                    peers[1].poll(now);
+                }
+                if now >= 30_000 && (now < from || now >= from + freeze) {
+                    peers[2].poll(now);
+                }
+            }
+            let what = format!("frozen from {from} for {freeze}");
+            for p in [&peers[0], &peers[2]] {
+                assert_eq!(p.failed(), None, "{what}");
+                assert!(together(p), "{what}: {:?}", p.lineup());
+            }
+        }
+    }
+}
+
+/// A line the browser gives up on by itself, as it does when the far page
+/// stands still just after it is answered; the next one works.
+struct GivesUp {
+    line: Browsers,
+    looks: Option<u32>,
+}
+
+impl Line for GivesUp {
+    fn offer(&mut self) {
+        self.line.offer();
+    }
+    fn answer(&mut self, offer: &str) {
+        self.line.answer(offer);
+    }
+    fn accept(&mut self, answer: &str) {
+        if self.looks.is_none() {
+            self.line.accept(answer);
+        }
+    }
+    fn description(&mut self, now: u64) -> Option<String> {
+        self.line.description(now)
+    }
+    fn state(&mut self) -> LineState {
+        match &mut self.looks {
+            Some(0) => LineState::Failed,
+            Some(n) => {
+                *n -= 1;
+                LineState::Negotiating
+            }
+            None => self.line.state(),
+        }
+    }
+    fn send(&mut self, packet: &[u8]) {
+        self.line.send(packet);
+    }
+    fn recv(&mut self) -> Option<Vec<u8>> {
+        self.line.recv()
+    }
+}
+
+#[test]
+fn a_line_the_browser_gave_up_on_is_tried_again() {
+    for gives_up in [HOST, FRIEND] {
+        let hall = Hall::default();
+        let switch = Exchange::default();
+        let mut peers = [HOST, FRIEND].map(|id| {
+            let switch = switch.clone();
+            let made = std::sync::atomic::AtomicU32::new(0);
+            peer(&hall, id, move || {
+                let first = made.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0;
+                Box::new(GivesUp {
+                    line: switch.line(),
+                    looks: (first && id == gives_up).then_some(50),
+                })
+            })
+        });
+        let (failed, _) = play(&mut peers, 100, 0, 0, 60_000);
+        assert_eq!(failed, [None, None], "{gives_up} gave up");
+        assert!(
+            peers.iter().all(together),
+            "{gives_up} gave up: not together"
+        );
     }
 }
 
