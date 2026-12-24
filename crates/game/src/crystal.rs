@@ -1058,7 +1058,8 @@ impl Plugin for CrystalPlugin {
             .init_resource::<Baked>()
             .add_systems(
                 Update,
-                (tell, lights, crate::scale::run, crate::scale::drift).after(crate::stream::stream),
+                (tell, lights, crate::scale::run, crate::scale::drift, crate::scale::near_the_eye)
+                    .after(crate::stream::stream),
             );
     }
 }
