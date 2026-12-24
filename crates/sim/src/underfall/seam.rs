@@ -107,7 +107,7 @@ const fn long(at: (i32, i32), top: i32, shape: (i32, i32, i32), deep: i32) -> St
 /// Every stone, in the order of the way up (the rests among them; the slabs
 /// are [`SLABS`]).
 pub const STONES: [Stone; 20] = [
-    long((-1830, 53760), 295, (440, 280, 40), 90),    // A2
+    long((-1830, 53760), 295, (440, 280, 40), 40),    // A2
     disc((-2550, 54260), 455, 280, 160),              // A3
     disc((-2320, 54410), 455, 190, 160),              // A3 (its second piece)
     disc((-3000, 55150), 585, 520, 140),              // R0
