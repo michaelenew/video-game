@@ -144,7 +144,7 @@ fn facts(k: usize) -> Facts {
     Facts {
         row: k,
         name: format!("{:?}/{:?}/{:?}", c.band, c.feeding, c.mode).to_lowercase(),
-        home: p.home,
+        home: sim::breed::homes::home(k),
         lives: p.lives,
         count: p.count,
         length: metres(length),
@@ -511,7 +511,7 @@ impl Run {
                         .map(|f| format!("{:.1}", f as f32 / 60.0))
                         .unwrap_or_else(|| "-".into()),
                     sim::breed::ecology_baked::PLACED[k].lives,
-                    sim::breed::ecology_baked::PLACED[k].home,
+                    sim::breed::homes::home(k),
                 );
             }
         }

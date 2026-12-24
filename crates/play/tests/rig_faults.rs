@@ -240,7 +240,13 @@ fn every_verb_refuses_a_hole_in_the_roof_before_a_step() {
 /// it is said at once, and no step is taken.
 #[test]
 fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
-    for (x, z, from) in [(-34.0, 34.0, 60.0), (0.0, 200.0, 20.0), (3.0, 537.0, 3.0)] {
+    for (x, z, from) in [
+        (-34.0, 34.0, 60.0),
+        (0.0, 200.0, 20.0),
+        (3.0, 537.0, 3.0),
+        (7.4, 544.1, 3.0),
+        (-159.6, 359.9, 30.0),
+    ] {
         let mut s = underfall();
         let o = s.world().map_origin();
         let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
@@ -394,4 +400,65 @@ fn a_climb_to_a_far_landmark_says_to_go_there_first() {
         "{r}"
     );
     assert_eq!(ran(&r), 0);
+}
+
+/// Back up to the hunter from the wagon and from the valley floor: `go` circled below, and four
+/// walkers of eleven never got back to them (2026-12-24).
+#[test]
+fn a_walk_goes_back_up_to_where_they_woke() {
+    for away in ["go -34 34 30s", "go -46 181 90s"] {
+        let mut s = Session::new();
+        s.run("start underfall novice; wake new=off; look round");
+        let begun = s.world().players[0].pos.y;
+        for ask in ["go -34 34 30s", away, away] {
+            s.run(ask);
+            s.run("look round");
+        }
+        let left = s.world().players[0].pos.y;
+        assert!(left.raw() < begun.raw(), "{away} left the ledge");
+        let mut last = String::new();
+        for _ in 0..3 {
+            last = s.run("go -21 24 60s");
+            if last.contains("woke: arrived") {
+                break;
+            }
+            s.run("look round");
+        }
+        assert!(last.contains("woke: arrived"), "after {away}: {last}");
+        let up = s.world().players[0].pos.y.sub(begun).to_f32_for_render();
+        assert!(up > -3.0, "arrived {up:.1} m from the height of the ledge");
+    }
+}
+
+/// On the lid the hole is a hole in the ground: `go` walks to its rim and not over it. It said
+/// "up in the roof, about 55 m below your feet" (2026-12-24).
+#[test]
+fn go_to_the_hole_from_the_lid_walks_to_its_rim() {
+    let mut s = Session::new();
+    s.run("start shelf reaver; wake -new");
+    s.stand_at(-57.9, 190.05, 394.5);
+    s.run("step 5; look 270 0; step 30; look round");
+    let mut last = String::new();
+    for _ in 0..3 {
+        last = s.run("go lid hole 90s");
+        let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
+        assert!(y > 188.0, "over the rim, at y {y:.0}: {last}");
+        if last.contains("woke: arrived") {
+            break;
+        }
+        s.run("look round");
+    }
+    println!("{last}");
+    assert!(last.contains("woke: arrived"), "{last}");
+    assert!(last.contains("on the way:"), "{last}");
+}
+
+/// A long way walked on the keys is told like one the walker is sent on.
+#[test]
+fn a_long_way_on_the_keys_says_what_it_passed() {
+    let mut s = Session::new();
+    s.run("start shelf reaver");
+    assert!(s.run("raw w 600").contains("on the way:"));
+    assert!(!s.run("raw w 60").contains("on the way:"));
+    assert!(!s.run("step 600").contains("on the way:"));
 }

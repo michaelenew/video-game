@@ -25,21 +25,34 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
-**AWAKE (2026-12-24 14:22 to the hold at 19:20Z).** The coordinator's order, and where it stands at 16:00Z:
+**AWAKE (2026-12-24 14:22 to the hold at 19:20Z). OFFERED at a53ccfc3, gate PASS in 418 s** (276 of 393 test programs left out as
+unchanged since they last passed here).
 1. Review of Underfall's re-pointing: done, sent (three tests had been switched off for the new climb; live again).
-2. The tester's own jumps (`hop`, `hops`, hands mode; the climb's pilot is only the harness's): merged here.
-3. Long walks say what they passed (`on the way:`, over 8 s; two or three pictures on the strip): merged here. Costs 4 to 8 %
-   of a walk's time. The Shelf's walkers have not been run again with it.
-4. Walks: first hunt, three, all valid (docs/world/playtests/2026-12-24_hunt1); the climb by hand, two valid, nobody up
-   (2026-12-24_climb2); the giant tree from its long root's low end (`start underfall_root novice`), one, running. **The
-   climb's next three wait for Underfall's head without the pool's boulders.** Questions, in order: do they take the first
-   stone unprompted; do they step on the first slab, and what do they think it does; after a fall caught by the light, do
-   they know what happened.
+2. The tester's own jumps (`hop`, `hops`, hands mode; the climb's pilot is only the harness's).
+3. Long walks say what they passed (`on the way:`, over 8 s, with two or three pictures). 4 to 8 % of a walk's time. The
+   Shelf's walkers have not been run again with it.
+4. Walks, all under docs/world/playtests/: first hunt, three (2026-12-24_hunt1); the climb by hand on the old start, two, nobody up
+   (_climb2); on the new start, three, **one out on the lid in 172 s** (_climb3); the giant tree, one, turned back at the
+   cleft (_tree1). No fault of the audit.
+Next (coordinator, 16:48Z): 1 Underfall's next climb head, two walks; 2 the tree, two, begun where a pod is in view; 3 the Shelf
+crossing once with the long walk's words (running); 4 what walkers expected of the hurt hunter: done,
+docs/world/playtests/2026-12-24_hunter/what_walkers_expected.md.
 
 Also mended: `go` planned over unseen ground, then refused to start (three hunt walkers); it is offered only seen ground, counts
-what it sees as it goes, and walks from the wreck to the fall. `look round` had kept one view of its eight. `climb <landmark>`
-from over 150 m off says to `go` there first. The testers' picture draws the slabs' and crystals' light, the pods, and the
-herd's legs and necks (slab rims are square in it; no thread of light when a fall is caught).
+what it sees as it goes, goes down a ledge to see its foot, and reaches the fall from the wake ledge in two asks. `look round`
+had kept one view of its eight. `climb <landmark>` from over 150 m off says to `go` there first. The testers' picture draws the
+slabs' and crystals' light, the pods, and the herd's legs and necks (slab rims are square in it; no thread of light when a fall
+is caught; a great crystal filling the view costs 15 % more).
+Weak: `skill.rs`'s "a clumsier hand climbs no higher" ties at rest 0; without the pilot the climber stops at rest 0, so the climb
+past it is held only by `climb_seam.rs`; no test reaches the plain `unseen` words every time.
+Not started: where a jump will land, or which stone is next, shown before it (all five who climbed by hand ask, and two of three hunters ask which ledges a jump reaches; it is the
+game's question as much as the tool's); `go` jumping for a hands tester is refused only when it gets there; `sword active` with bare hands.
+
+**Which earlier walks the `go` fault may have spoiled.** Counted: walks from waking whose log has `go` refusing without a step three
+times or more. Four: round14 slot 2 (12-22 19:34) and slot 1 (12-22 22:55), 3 each; climb2 slot 3, 4 (void already); hunt1
+slot 2, 5. In those four, "could not find the way to the fall" says nothing of the place. Fewer refusals than that are in
+others, and cost them a look round each. The `look round` half cannot be counted: it was in every walk that used it. Not touched:
+what a walker said of a picture, a fight, or a jump made by hand. The count is over the logs still on this machine.
 
 **PARKED (2026-12-23), the last offer made: code at 098454c2, gate PASS in 892 s, 3169 passed. No workers. Wait to be woken.**
 Climb at skill 75 moved with the line, not with the rig: seeds 0-5 to the lookout 6/6 on 2009fcc8, 5/6 on 740d8390, and the
@@ -50,9 +63,8 @@ before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the 
 `wake new=off` holds on a walk; `look at` a landmark or place.
 **For the last offer** (rig/wants2, rig/down2): nothing is told of a piece or part never on screen; far, known, standing
 creatures no longer stop a walk; `go down` comes right down off a crag in one ask; "swimming", not "air", when afloat.
-**Undone, first next slot:** `go` to a place walked from still climbs a crag it stands on when the goal is higher than the feet
-(slot 3's stranding). A fix worked on its own branch and failed on the merged tree; parked as
-docs/world/parked/rig-way-home.patch (3 of 4 start places come down, 0 of 4 without; the climb to the wreck unproven).
+**Done since (2026-12-24):** `go` back to a place walked from. The new `go` gets back up to the hunter from the wagon and from 180 m out
+in two asks (`rig_faults.rs`); the parked patch is dropped (in the history at b265dbec).
 Underfall asks (2026-12-22): tell them before a change to the bot's hop choice reaches the line. At skill 75 it often skips
 from line stone 3 to 5 (5.5 m gap, 3.9 m rise) instead of taking 4, and falls. Not looked at.
 rig/wants2 is merged here. Left for the coordinator: `obs` lists pieces within 12 m never on screen; attackers off screen are named

@@ -349,9 +349,18 @@ impl Session {
         } else {
             lm.foot[2]
         };
+        // The hole in the lid, to a walker on the lid, is a hole in the ground: gone to at
+        // the height they stand, as far as its rim.
+        let here = m(me.y.add(o.y));
+        let lid = lm.foot[1] + lm.top;
+        let y = if lm.name == "lid hole" && !climbing && (here - lid).abs() <= LANDMARK_LEVEL {
+            here
+        } else {
+            lm.foot[1]
+        };
         Ok(Target {
             label: lm.name.to_string(),
-            at: V3::new(f(x), f(lm.foot[1]), f(z)),
+            at: V3::new(f(x), f(y), f(z)),
             arrive: if climbing {
                 ARRIVE
             } else {
@@ -624,7 +633,12 @@ impl Session {
             let under = self.w.terrain().ground_under(at);
             let me = self.w.players[0].pos;
             let above = m(at.y.sub(me.y));
-            if m(at.y.sub(under)) > OVERHEAD && (verb == Verb::Go || above > LANDMARK_LEVEL) {
+            // (The hole always: from some places a ledge of the roof stands under its nearest
+            // point, and a walker was led 400 m to it and up a hill, 2026-12-24.)
+            if (t.label == "lid hole" || m(at.y.sub(under)) > OVERHEAD)
+                && above.abs() > LANDMARK_LEVEL
+                && (verb == Verb::Go || above > LANDMARK_LEVEL)
+            {
                 return self.refuse(
                     "cannot",
                     format!(
