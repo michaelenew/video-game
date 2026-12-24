@@ -407,9 +407,13 @@ pub fn draw(
                     // **The ring breaks at a stone**: no piece of it where its
                     // ends or its neighbours stand much higher or lower, or it
                     // hangs in the air as a loose bar.
-                    if [-1.0f32, -0.45, 0.45, 1.0]
-                        .iter()
-                        .any(|&o| (height(a + o * step) - y).abs() > STEP)
+                    let centre =
+                        sim::V3::new(fx(d.burst.0.x), fx(d.burst.0.y + 1.0), fx(d.burst.0.z));
+                    let under = ground.ground_under(centre).to_f32_for_render();
+                    if (y - under).abs() > STEP
+                        || [-1.0f32, -0.45, 0.45, 1.0]
+                            .iter()
+                            .any(|&o| (height(a + o * step) - y).abs() > STEP)
                     {
                         return None;
                     }

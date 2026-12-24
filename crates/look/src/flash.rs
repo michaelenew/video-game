@@ -27,13 +27,13 @@ pub const RING_FULL: f32 = 0.75;
 /// there on the frame it hurts and only fades: nothing travels outward
 /// afterwards**, or it would say to run from a wave.
 pub const BURST: [(f32, f32, f32); 7] = [
-    (0.17, 0.95, 0.060),
-    (0.13, 0.75, 0.048),
-    (0.10, 0.58, 0.038),
-    (0.075, 0.43, 0.030),
-    (0.052, 0.30, 0.022),
-    (0.032, 0.18, 0.015),
-    (0.016, 0.08, 0.009),
+    (0.021, 0.44, 0.060),
+    (0.017, 0.35, 0.048),
+    (0.013, 0.27, 0.038),
+    (0.009, 0.20, 0.030),
+    (0.006, 0.14, 0.022),
+    (0.004, 0.08, 0.015),
+    (0.002, 0.035, 0.009),
 ];
 /// How many streaks run from the gland to the reach.
 pub const STREAKS: usize = 11;
