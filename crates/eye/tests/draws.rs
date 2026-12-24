@@ -617,3 +617,15 @@ fn a_crystal_changes_when_it_is_lit() {
         words(&lit)
     );
 }
+
+/// **A ripe seed pod is on the picture**, and not while it grows back.
+#[test]
+fn a_seed_pod_is_drawn_while_it_is_ripe() {
+    let under = [-12644, 4400, 56200];
+    let (mut w, opts) = on_the_climb(under, [-12644, 4590, 54900], 0);
+    let ripe = eye::draw_with(&w, 0, &opts);
+    w.pods[1] = 100;
+    let gone = eye::draw_with(&w, 0, &opts);
+    let differ = ripe.px.iter().zip(&gone.px).filter(|(a, b)| a != b).count();
+    assert!(differ > 40, "{differ} pixels");
+}

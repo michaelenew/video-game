@@ -120,6 +120,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     solids(&mut cv, &ground, &style, range, feet);
     raised(&mut cv, world, &style);
     crate::climb::crystals(&mut cv, world, seat, range);
+    crate::pods::draw(&mut cv, world, range);
     if sim::underfall::is(id) {
         crate::growth::draw(&mut cv, &ground, &style.pal, range, feet);
     }
