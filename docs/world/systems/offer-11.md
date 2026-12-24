@@ -3,7 +3,7 @@
 Tested head 3ba1dbd0, on line 88753163 (merged in, built and gated together). **It holds [offer 10](offer-10.md) and replaces it**: take this one only.
 
 **1. A fault in offer 10, fixed.** With the menu up, the game stood still even while a room waited for its friends, and a waiting room meets people only while the game runs. Two tabs in one room waited for ever. A game with a room open is no longer stopped.
-Checked in the browser: a room made from one tab's menu was joined from another's, and both said they were in a group. The same check failed before the fix.
+Checked in the browser: a room made from one tab's menu was joined from another's, and both said they were in a group. The same check failed before the fix. Opening a room's link directly in two tabs works too (`room-smoke.mjs`).
 
 **2. The smaller HUD** (step 2 of [the plan](../front-door/README.md)). Dev mode keeps everything that was there.
 - **Gone:** the 0 (a versus match keeps its score), the three-line readout, the kit sentence, and the recruit's two meters and "Hit:" pips.
@@ -23,7 +23,7 @@ Checked in the browser: a room made from one tab's menu was joined from another'
 - Versus asks for a class twice; the old window behind "With a friend" and "Everything else" keeps its old looks.
 - The health bar's label and the versus score are still in the old face.
 
-**Not run**: pictures of the tiles for the Elementalist, Reaver, Dual mage and Bulwark; the tiles in the browser, except as the room check loaded them; opening a room's link straight into the game; a phone-sized landing; a person playing any of it.
+**Not run**: pictures of the tiles for the Elementalist, Reaver, Dual mage and Bulwark; the tiles in the browser, except as the room check loaded them; a phone-sized landing; a person playing any of it.
 
 **The owner's to judge:** the two words on each tile are the worker's (`crates/sim/src/moves.rs`, `clicks`). Offer 10's assumptions stand.
 

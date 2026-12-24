@@ -2539,3 +2539,28 @@ Underfall round 13 goes now.
   course; they do not show that the way is obvious.
 - Rulings: the hill before the tree — B, a low broad hill, judged on
   its picture, the owner may overrule.
+
+## 2026-12-24 14:45 UTC — The owner's word: mites eat kills, teach the dodge; breakable walls, for later
+
+- The owner: "Yes to both: mites eat kills, teach the dodge". Creature
+  builds both (row 30's flash as the dodge's teacher, met early and
+  alone, the key shown once on screen with Systems).
+- The owner, "a thought for the future" (not to build now): breakable
+  walls that need a single large hit. Early you bait a monster into
+  hitting one; later your own hits are big enough to clear it. "A
+  gradient of hit size lets us gate parts of the world." To keep in
+  mind for which animals have one big blow, where walls could stand,
+  and how the size of blows grows.
+
+## 2026-12-24 15:40 UTC — Systems' offer 12 merged: a friend still loading is waited for
+
+- Merged whole (fast-forward): f6041349 (tested head 65f8986e, on the
+  line c0cefc62; the tip adds only its page and status). Lead's gate
+  PASS 913 s, 3,553 passed; page built fresh from 65f8986e, every
+  step passed first time, link and menu (the script's exit was 1 only
+  because the lead's checkout had moved on).
+- The 30 s to connect counts only while both ends are awake; a line
+  that does not open is tried again. Not run: two real machines.
+  Engine has not yet read the last version.
+- The owner: the HUD's top left redone; the class is a label, not a
+  button. With Systems, in the HUD offer.
