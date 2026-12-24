@@ -219,3 +219,22 @@ together went from 604 to 414 processor-seconds, and a tester's `go` thinks for
 less time by the same. `sim breed`: 58 to 25. Its two guards built every move
 of 5,000 bodies into its motion to ask whether the body fits its caps, which is
 known before; they ask `build::fits`, and build one in eight whole to check it.
+
+## The gate leaves out what passed here already (2026-12-24)
+
+A test program that is **the same file, to the byte, as one that passed on this
+machine** is not run again (`scripts/test-all.py --changed`, which
+`scripts/gate.sh` uses). The compiler makes the same program of the same source
+and everything it calls is inside it, so a second run can only say the same.
+
+- **Always run:** a program whose own source opens a file, runs a program, or
+  reads the environment or a clock; and any program that failed or was never
+  seen to pass. Changing any data file in the repository, or the compiler, runs
+  everything.
+- **What it saves** depends on the change. Anything in `crates/sim/src` changes
+  every program that has the simulation in it, so a gate after one saves nearly
+  nothing. A gate after a mended test, or a merge of pages or notes, saves
+  nearly all of the running.
+- **`GATE_ALL=1 ./scripts/gate.sh` runs every one.** The coordinator's own
+  merge gate always does. A lead's offer says which it was; the gate's last
+  lines give the number left out.
