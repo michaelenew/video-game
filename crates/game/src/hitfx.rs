@@ -27,7 +27,10 @@ use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::view::NoFrustumCulling;
-use view::bars::{BRED_AT, SLOTS};
+use sim::monster::MAX_MONSTERS;
+use view::bars::{BRED_AT, CRITTERS_AT, SLOTS};
+
+use crate::still::SkinMaterial;
 
 /// Bursts at once; the oldest goes first.
 const BURSTS: usize = 4;
@@ -39,6 +42,8 @@ const LIFE: f32 = 30.0;
 const OUT: f32 = 2.0;
 const ROCK: f32 = 14.0;
 const ROCKS: [f32; 2] = [0.09, 0.2];
+/// The shove along the blow, metres: the least, and what the heaviest adds.
+const SHOVE: [f32; 2] = [0.15, 0.2];
 
 #[derive(Clone, Copy, Default)]
 struct Burst {
@@ -49,6 +54,9 @@ struct Burst {
     size: f32,
     weight: f32,
     born: u32,
+    /// From a thing on the ground, which goes on burning: a small ring and a
+    /// few shards going up, and no line, till it has a kind of its own.
+    ground: bool,
     live: bool,
     /// Whose trail the line is drawn along, and the path copied from it: the
     /// last of them when it has stopped growing.
@@ -88,21 +96,268 @@ fn trails(by: Option<view::hits::By>) -> [u32; 3] {
     }
 }
 
-/// What the struck bodies are to do, by bred kind: read where they are drawn
-/// (`bredskin`).
+/// **What a struck body is to do this picture.**
+#[derive(Clone, Copy)]
+pub struct Jolt {
+    /// 0 as it is, 1 paled, 2 paled hard.
+    pub pale: u8,
+    /// A light coat, which is turned warm: whitening cannot be seen on it.
+    pub light: bool,
+    /// A turn about its own foot, away from the blow, and a short shove of
+    /// the whole of it the same way.
+    pub rock: Quat,
+    pub shove: Vec3,
+    pub about: Vec3,
+    /// Changes whenever the body moves, and is 0 once it is back: a renderer
+    /// that poses a body only when something changed reads it.
+    pub stamp: u32,
+}
+
+impl Jolt {
+    pub const NONE: Jolt = Jolt {
+        pale: 0,
+        light: false,
+        rock: Quat::IDENTITY,
+        shove: Vec3::ZERO,
+        about: Vec3::ZERO,
+        stamp: 0,
+    };
+
+    pub fn apply(&self, t: &mut Transform) {
+        t.translation = self.about + self.rock * (t.translation - self.about) + self.shove;
+        t.rotation = self.rock * t.rotation;
+    }
+}
+
+/// Every creature's, in the slots of the health bars (`view::bars`). Read
+/// where the bodies are drawn.
 #[derive(Resource)]
 pub struct Stricken {
-    /// 0 as it is, 1 paled, 2 paled hard.
-    pub pale: [u8; sim::breed::world::ALL],
-    /// A turn about its own foot, away from the blow.
-    pub rock: [Quat; sim::breed::world::ALL],
+    slots: [Jolt; SLOTS],
 }
 
 impl Default for Stricken {
     fn default() -> Stricken {
         Stricken {
-            pale: [0; sim::breed::world::ALL],
-            rock: [Quat::IDENTITY; sim::breed::world::ALL],
+            slots: [Jolt::NONE; SLOTS],
+        }
+    }
+}
+
+impl Stricken {
+    pub fn slot(&self, slot: usize) -> Jolt {
+        self.slots.get(slot).copied().unwrap_or(Jolt::NONE)
+    }
+
+    /// A bred creature's by its kind; one resting cannot have been struck.
+    pub fn bred(&self, w: &sim::World, kind: usize) -> Jolt {
+        w.bred
+            .slot_of(kind)
+            .map_or(Jolt::NONE, |i| self.slot(BRED_AT + i))
+    }
+}
+
+/// A part of a body that its renderer's own components do not name: which
+/// creature it belongs to, and the material it wore before it was struck.
+#[derive(Component)]
+pub struct Of {
+    who: Who,
+    standard: Option<Handle<StandardMaterial>>,
+    skin: Option<Handle<SkinMaterial>>,
+}
+
+#[derive(Clone, Copy)]
+pub enum Who {
+    Monster(usize),
+    Critter(usize),
+}
+
+impl Of {
+    pub fn new(who: Who) -> Of {
+        Of {
+            who,
+            standard: None,
+            skin: None,
+        }
+    }
+}
+
+/// **A skin struck.** A dark coat takes pale light, never so much that it is
+/// a white shape; a light one is turned warm instead.
+pub fn struck_look(base: &mut StandardMaterial, light: bool, hard: bool) {
+    let hard = f32::from(u8::from(hard));
+    if light {
+        let k = 0.75 + 0.25 * hard;
+        let c = base.base_color.to_linear();
+        base.base_color =
+            Color::linear_rgba(c.red, c.green * (1.0 - 0.55 * k), c.blue * (1.0 - 0.8 * k), c.alpha);
+        base.emissive = LinearRgba::rgb(0.12 * k, 0.02 * k, 0.0);
+    } else {
+        let by = 0.3 + 0.8 * hard;
+        base.emissive = LinearRgba::rgb(by, by * 0.95, by * 0.84);
+        base.emissive_texture = None;
+    }
+}
+
+/// Is a coat of this colour a light one?
+pub fn light_coat(c: [f32; 3]) -> bool {
+    0.21 * c[0] + 0.72 * c[1] + 0.07 * c[2] > 0.3
+}
+
+trait Skinned: Material + Clone {
+    fn base(&mut self) -> &mut StandardMaterial;
+}
+
+impl Skinned for StandardMaterial {
+    fn base(&mut self) -> &mut StandardMaterial {
+        self
+    }
+}
+
+impl Skinned for SkinMaterial {
+    fn base(&mut self) -> &mut StandardMaterial {
+        &mut self.base
+    }
+}
+
+/// The struck twins of the materials creatures wear, each made the first time
+/// one is struck: (original, light, hard, twin).
+struct Twins<M: Material>(Vec<(AssetId<M>, bool, bool, Handle<M>)>);
+
+impl<M: Material> Default for Twins<M> {
+    fn default() -> Self {
+        Twins(Vec::new())
+    }
+}
+
+impl<M: Skinned> Twins<M> {
+    /// Put the twin on, or the original back.
+    fn wear(
+        &mut self,
+        materials: &mut Assets<M>,
+        worn: &mut Mut<MeshMaterial3d<M>>,
+        own: Option<&mut Option<Handle<M>>>,
+        jolt: Jolt,
+    ) {
+        let now = worn.0.id();
+        let is_twin = self.0.iter().any(|t| t.3.id() == now);
+        if jolt.pale == 0 {
+            // A renderer that writes its materials again does this itself; one
+            // that dresses a body once needs it done for it.
+            if is_twin && let Some(was) = own.and_then(Option::take) {
+                worn.0 = was;
+            }
+            return;
+        }
+        if is_twin {
+            return;
+        }
+        let hard = jolt.pale > 1;
+        let made = self
+            .0
+            .iter()
+            .find(|t| t.0 == now && t.1 == jolt.light && t.2 == hard)
+            .map(|t| t.3.clone());
+        let twin = match made {
+            Some(t) => t,
+            None => {
+                let Some(mut look) = materials.get(&worn.0).cloned() else {
+                    return;
+                };
+                struck_look(look.base(), jolt.light, hard);
+                let t = materials.add(look);
+                self.0.push((now, jolt.light, hard, t.clone()));
+                t
+            }
+        };
+        if let Some(own) = own {
+            *own = Some(worn.0.clone());
+        }
+        worn.0 = twin;
+    }
+}
+
+/// **Every creature that is not a grown bred animal** (those are posed in
+/// `bredskin`): after its own renderer has put it where it is this picture,
+/// shove it, rock it and change its skin. Only what was written this picture
+/// is moved, so nothing is moved twice.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn jolt(
+    sim: Res<crate::Sim>,
+    stricken: Res<Stricken>,
+    pool: Option<Res<Pool>>,
+    mut standard: ResMut<Assets<StandardMaterial>>,
+    mut skins: ResMut<Assets<SkinMaterial>>,
+    mut plain_twins: Local<Twins<StandardMaterial>>,
+    mut skin_twins: Local<Twins<SkinMaterial>>,
+    mut parts: Query<
+        (
+            &mut Transform,
+            Option<&crate::beast::Limb>,
+            Option<&crate::beast::Knuckle>,
+            Option<&crate::critters::Bit>,
+            Option<&crate::wild::Piece>,
+            Option<&crate::wild::EyePiece>,
+            Option<&crate::wild::MitePiece>,
+            Option<&mut Of>,
+            Option<&mut MeshMaterial3d<StandardMaterial>>,
+            Option<&mut MeshMaterial3d<SkinMaterial>>,
+        ),
+        Or<(
+            With<crate::beast::Limb>,
+            With<crate::beast::Knuckle>,
+            With<crate::critters::Bit>,
+            With<crate::wild::Piece>,
+            With<crate::wild::EyePiece>,
+            With<crate::wild::MitePiece>,
+            With<Of>,
+        )>,
+    >,
+) {
+    if pool.is_none() {
+        return;
+    }
+    let w = &sim.cur;
+    let rows = sim::breed::world::drawn_in(w.arena);
+    let monster = |slot: usize| (slot < MAX_MONSTERS).then_some(slot);
+    for (mut tf, limb, knuckle, bit, piece, eye, mite, mut of, plain, skin) in &mut parts {
+        let slot = if let Some(l) = limb {
+            monster(l.0)
+        } else if let Some(k) = knuckle {
+            monster(k.0)
+        } else if let Some(b) = bit {
+            (b.0 == 0).then_some(CRITTERS_AT + b.1)
+        } else if let Some(of) = &of {
+            Some(match of.who {
+                Who::Monster(i) if i >= MAX_MONSTERS => continue,
+                Who::Monster(i) => i,
+                Who::Critter(i) => CRITTERS_AT + i,
+            })
+        } else {
+            let kind = piece
+                .map(|p| rows.start + p.0)
+                .or(eye.map(|e| rows.start + e.0))
+                .or(mite.map(|m| usize::from(m.1)));
+            kind.and_then(|k| w.bred.slot_of(k)).map(|i| BRED_AT + i)
+        };
+        let Some(slot) = slot else {
+            continue;
+        };
+        let j = stricken.slot(slot);
+        if j.stamp != 0 && tf.is_changed() {
+            j.apply(&mut tf);
+        }
+        // Eyes move with their head and keep their colour.
+        if eye.is_some() {
+            continue;
+        }
+        if let Some(mut worn) = plain {
+            let own = of.as_mut().map(|of| &mut of.standard);
+            plain_twins.wear(&mut standard, &mut worn, own, j);
+        }
+        if let Some(mut worn) = skin {
+            let own = of.as_mut().map(|of| &mut of.skin);
+            skin_twins.wear(&mut skins, &mut worn, own, j);
         }
     }
 }
@@ -115,9 +370,8 @@ struct Pool {
     next: usize,
     /// The frame of the last blow shown on each creature.
     shown: [u32; SLOTS],
-    /// The way it went, how heavy, and its share of the struck one's health,
-    /// for the body's own answer.
-    blows: [(Vec3, f32, f32); SLOTS],
+    /// The way it went and how heavy, for the body's own answer.
+    blows: [(Vec3, f32, bool); SLOTS],
 }
 
 #[derive(Component, Clone, Copy)]
@@ -135,7 +389,17 @@ impl Plugin for HitFxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Stricken>()
             .add_systems(Startup, spawn)
-            .add_systems(Update, watch.before(crate::bredskin::place))
+            .add_systems(
+                Update,
+                watch
+                    .before(crate::bredskin::place)
+                    .before(crate::wild::place),
+            )
+            // After every renderer has posed its bodies.
+            .add_systems(
+                PostUpdate,
+                jolt.before(bevy::transform::TransformSystem::TransformPropagate),
+            )
             // After the camera has settled: it is drawn facing it.
             .add_systems(
                 PostUpdate,
@@ -274,7 +538,7 @@ fn spawn(
         std::array::from_fn(|_| meshes.add(ribbon(row.streak, row.core)));
     let ring = materials.add(flat(row.ring, 1.0));
     let halo = materials.add(flat(row.halo, 0.3));
-    let wind = materials.add(flat(row.wind_colour, 0.75));
+    let wind = materials.add(flat(row.wind_colour, 0.9));
     let shards = row.shards.map(|c| materials.add(flat(c, 1.0)));
     for (b, strip) in lines.iter().enumerate() {
         let parts = [
@@ -307,7 +571,7 @@ fn spawn(
         bursts: [Burst::default(); BURSTS],
         next: 0,
         shown: [0; SLOTS],
-        blows: [(Vec3::X, 0.0, 0.0); SLOTS],
+        blows: [(Vec3::X, 0.0, false); SLOTS],
     });
 }
 
@@ -352,54 +616,84 @@ fn watch(
             if let Some(place) = view::hits::place(w, slot, blow.by) {
                 let dir = Vec3::from(place.dir);
                 let next = pool.next;
+                let level = Vec3::new(dir.x, 0.0, dir.z).normalize_or_zero();
                 pool.bursts[next] = Burst {
                     at: Vec3::from(place.at),
                     dir,
                     size: place.size.clamp(0.5, 2.2),
                     weight: heavy,
                     born,
+                    ground: place.ground,
                     live: true,
                     keys: trails(blow.by),
                     path: [Vec3::ZERO; view::trail::TRAIL],
                     points: 0,
                 };
                 pool.next = (next + 1) % BURSTS;
-                let full = slot
-                    .checked_sub(BRED_AT)
-                    .and_then(|i| w.bred.live.get(i))
-                    .map_or(1, |l| sim::breed::world::health_of(l.kind as usize).max(1));
-                pool.blows[slot] = (dir, heavy, blow.amount as f32 / full as f32);
+                pool.blows[slot] = (level, heavy, place.ground);
             }
         }
-        // The body's own answer, for a bred animal.
-        let Some(kind) = slot
-            .checked_sub(BRED_AT)
-            .and_then(|i| w.bred.live.get(i))
-            .map(|l| l.kind as usize)
-            .filter(|&k| k < sim::breed::world::ALL)
-        else {
-            continue;
-        };
+        // The body's own answer.
         if pool.shown[slot] == 0 {
             continue;
         }
-        let (dir, heavy, share) = pool.blows[slot];
         let ago = now.saturating_sub(pool.shown[slot]) as f32 + sim.clock.alpha();
-        if ago < 3.0 + 3.0 * heavy {
-            stricken.pale[kind] = if heavy >= 0.45 { 2 } else { 1 };
+        if ago >= ROCK {
+            continue;
         }
-        if ago < ROCK {
-            // It starts on the frame of the hit: fast out, slow back.
-            let gone = if ago < OUT {
-                (ago + 1.0) / (OUT + 1.0)
+        let Some((about, light)) = body_of(w, slot) else {
+            continue;
+        };
+        let (dir, heavy, ground) = pool.blows[slot];
+        // It starts on the frame of the hit: fast out, slow back.
+        let gone = if ago < OUT {
+            (ago + 1.0) / (OUT + 1.0)
+        } else {
+            let back = 1.0 - (ago - OUT) / (ROCK - OUT);
+            back * back
+        };
+        let axis = Vec3::Y.cross(dir).normalize_or(Vec3::X);
+        stricken.slots[slot] = Jolt {
+            pale: if ground || ago >= 3.0 + 3.0 * heavy {
+                0
+            } else if heavy >= 0.45 {
+                2
             } else {
-                let back = 1.0 - (ago - OUT) / (ROCK - OUT);
-                back * back
-            };
-            let angle = (ROCKS[0] + ROCKS[1] * (share * 3.0).min(1.0)) * gone;
-            let axis = Vec3::Y.cross(dir).normalize_or(Vec3::X);
-            stricken.rock[kind] = Quat::from_axis_angle(axis, angle);
-        }
+                1
+            },
+            light,
+            rock: Quat::from_axis_angle(axis, (ROCKS[0] + ROCKS[1] * heavy) * gone),
+            shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * gone,
+            about,
+            stamp: ((now as f32 + sim.clock.alpha()) * 64.0) as u32 | 1,
+        };
+    }
+}
+
+/// Where the creature in a bar's slot stands, and whether its coat is light.
+fn body_of(w: &sim::World, slot: usize) -> Option<(Vec3, bool)> {
+    let at = |p: sim::V3| {
+        Vec3::new(
+            p.x.to_f32_for_render(),
+            p.y.to_f32_for_render(),
+            p.z.to_f32_for_render(),
+        )
+    };
+    if slot >= BRED_AT {
+        let l = w.bred.live.get(slot - BRED_AT)?;
+        let coat = look::brood::coats().get(l.kind as usize)?.flank;
+        Some((at(l.pos()), light_coat(coat)))
+    } else if slot >= CRITTERS_AT {
+        let c = &w.critters[slot - CRITTERS_AT];
+        let hide = crate::species::look(w.critters.species)
+            .critters
+            .get(c.kind as usize)
+            .map(|p| p.body.rgb);
+        Some((at(c.pos), hide.is_some_and(light_coat)))
+    } else {
+        let m = w.monsters.get(slot)?.as_ref()?;
+        let coat = crate::species::look(m.species).armour.rgb;
+        Some((at(m.pos), light_coat(coat)))
     }
 }
 
@@ -453,15 +747,20 @@ fn draw(
             | Part::Shard(n, _) => n,
         };
         let b = pool.bursts[n];
-        let age = now.saturating_sub(b.born) as f32 + alpha;
         let w = b.weight;
+        // A light blow's is over sooner, so that quick ones do not pile up.
+        let age = (now.saturating_sub(b.born) as f32 + alpha) / (0.65 + 0.35 * w);
         let by = |pair: [f32; 2]| pair[0] + (pair[1] - pair[0]) * w;
-        let count = (row.count[0] as f32 + (row.count[1] - row.count[0]) as f32 * w) as usize;
+        let mut count = (row.count[0] as f32 + (row.count[1] - row.count[0]) as f32 * w) as usize;
+        if b.ground {
+            count = row.count[0] / 2;
+        }
         let shown = b.live
             && match *part {
-                Part::Line(_) => age < row.streak_frames,
-                Part::Ring(_) | Part::Halo(_) => row.hoop.is_some() && age < row.ring_frames,
-                Part::Wind(_, k) => k < row.wind && age < row.streak_frames,
+                Part::Line(_) => !b.ground && age < row.streak_frames,
+                Part::Ring(_) => row.hoop.is_some() && age < row.ring_frames,
+                Part::Halo(_) => !b.ground && row.hoop.is_some() && age < row.ring_frames * 0.8,
+                Part::Wind(_, k) => !b.ground && k < row.wind && age < row.streak_frames,
                 Part::Shard(_, k) => k < count && age < by(row.shard_frames),
             };
         let want = if shown {
@@ -485,7 +784,7 @@ fn draw(
         // went.
         let ray = |turn: f32| right * (side * turn.cos()) + up * turn.sin();
         // Everything is measured against the body, a light blow's smaller.
-        let s = b.size * by(row.reach);
+        let s = b.size * by(row.reach) * if b.ground { 0.5 } else { 1.0 };
         let at = b.at + to_eye * (b.size * 0.7 + 0.2);
         // Laid along `x`, `long` by `wide`, `lift` layers nearer the eye.
         let mut lay = |x: Vec3, centre: Vec3, long: f32, wide: f32, lift: f32| {
@@ -576,10 +875,12 @@ fn draw(
                 let out = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
                 let [r, over] = row.hoop.unwrap_or_default();
                 let thick = matches!(part, Part::Ring(_));
+                // It ends about the body's size: the faint one a little past
+                // the thick.
                 let (r, lift) = if thick {
-                    (s * r * (0.5 + 0.75 * out), 1.0)
+                    (s * r * (0.45 + 0.55 * out), 1.0)
                 } else {
-                    (s * r * over * (0.55 + 0.95 * out), 0.0)
+                    (s * r * (0.7 + 0.3 * over * out), 0.0)
                 };
                 if thick && let Ok(mut mesh) = shapes.get_mut(entity) {
                     let step = &pool.hoops[((t * 4.0) as usize).min(3)];
@@ -595,7 +896,7 @@ fn draw(
                 // Thin lines of wind among the shards, the way the blow went:
                 // longer the harder it was, streaking out and fading from the
                 // tail.
-                let turn = [0.24, -0.04, -0.3, 0.45][k];
+                let turn = [0.36, -0.5, 0.52, -0.66][k];
                 let way = ray(turn * 0.7);
                 let long = b.size.max(0.9) * (0.6 + 1.3 * w) * [1.0, 0.8, 0.65, 0.5][k];
                 let from = b.size.max(0.9) * [0.8, 1.25, 0.95, 1.1][k];
@@ -607,7 +908,7 @@ fn draw(
                     way,
                     at + ray(turn) * from + way * (start - from + shown * 0.5),
                     shown,
-                    s * 0.03,
+                    s * 0.055,
                     2.0,
                 );
             }
@@ -617,7 +918,11 @@ fn draw(
                 // **A narrow fan thrown away from the blade**, to the side the
                 // blow went: strung out from just off it to well past the
                 // outer ring, smaller the further.
-                let turn = (u - 0.5) * row.fan + row.drift;
+                let turn = if b.ground {
+                    std::f32::consts::FRAC_PI_2 + (u - 0.5) * row.fan * 1.4
+                } else {
+                    (u - 0.5) * row.fan + row.drift
+                };
                 let far = (k as f32 + v) / row.count[1] as f32;
                 let gone = 1.0 - (-(age + 1.0) / 6.0).exp();
                 let out = b.size.max(0.9) * (0.25 + (0.3 + 1.7 * far) * (0.5 + 0.8 * gone));
