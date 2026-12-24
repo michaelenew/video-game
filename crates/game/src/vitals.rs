@@ -35,7 +35,7 @@ mod look {
     pub const BACK: Color = Color::srgba(0.04, 0.05, 0.07, 0.92);
     pub const RING: Color = Color::srgba(0.0, 0.0, 0.0, 0.85);
     /// The slice a hit just took.
-    pub const LOST: Color = Color::srgb(1.0, 0.91, 0.72);
+    pub const LOST: Color = Color::srgb(0.72, 0.53, 0.40);
     /// Health the Blood mage can still get back.
     pub const GREY: Color = Color::srgb(0.42, 0.40, 0.42);
     /// The lighter upper edge of the fill.
