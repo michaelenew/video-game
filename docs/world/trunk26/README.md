@@ -27,3 +27,21 @@ picture is given 30 s, and on this machine, drawing in software with two
 builds beside it, single frames took up to 34 s while the place was built and
 about 1 s after. `page_probe.mjs.txt` is the same load with time to wait. Not
 shown: how long it takes on a real card, and the rooms and menu checks.
+
+## The hill's way (12-24, after the rest of this page)
+
+The north way up the hill at (-160, 380) is taken out (`spray::WAYS`, now two). `hill_before.jpg` and `hill_after.jpg`, from the
+ledge where the player wakes; `hill_foot.jpg`, from the hill's foot (wrong: the front way's treads stand off the slope as dull blocks,
+and the trees hide the fighter and the foot itself).
+
+- **Still wrong: one stair line remains**, the front way's, slanting across the hill from the summit down to the right. It could not be
+  moved (the tool that laid the treads is not in the repository) and it is the way `tests/underfall_hill_holds` holds. So the hill does
+  not yet read as a natural hill; it reads as a hill with one stair on it.
+- **The hill still hides the tree's foot** without any tread: the summit stands before the middle of the shaft. Worked out from the
+  heights, up to about 105 m of the shaft's 135 is behind it; the picture shows about two thirds hidden. The head shows above and the
+  roots' flanks either side. The hill was not moved.
+- A body going off the top on the south or west now slides down the bare crag, slowly and without a jump, for up to 26 s
+  (2676 drops, none held; `tests/underfall_drops.rs`).
+- No plant moved: none grows where the treads were (32,713 before and after).
+- Sliding on the crag, a body is neither standing nor wall sliding, so it cannot jump. Whether steering takes it off the face was not
+  measured.
