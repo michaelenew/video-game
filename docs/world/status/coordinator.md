@@ -2519,3 +2519,67 @@ Underfall round 13 goes now.
 - The hold. Still to come, in this order: Look's offer 28 (my gate),
   then Underfall's one head with the climb, the trunk and the pods
   (their gate on that line; the only thing running past the hold).
+
+## 2026-12-24 14:37 UTC — Underfall's climb mends, the giant tree and two pods merged; the hold lifted
+
+- Merged whole (fast-forward): `claude/world-underfall` 17b3f059, gated
+  at that commit on the line 89fb4fe3: PASS 1,017 s, 3,546 passed. The
+  catch goes round the stone; the start faces the first stone; the tree
+  with its solids mended and Look's bark; two pods that fly. Its fresh
+  page load was still running when merged (an earlier build of the
+  climb and trunk, 38842e7, loaded clean).
+- Merged: Engine's e8f52519, two shell files: the page check builds the
+  page when it is not the source as it stands and prints the hash.
+- THE OWNER'S METER, 14:20Z: 59% with 50 minutes left. The hold was
+  lifted; six leads now work (Systems and Rig woken), two workers each,
+  three for Look, Engine and Underfall; later holds are short.
+- Systems: the link join fails when a page stands still loading past
+  30 s of wall clock (a real fault; their mend, Engine reads it). Rig:
+  the climb's three blind walks were flown by a pilot that knew the
+  course; they do not show that the way is obvious.
+- Rulings: the hill before the tree — B, a low broad hill, judged on
+  its picture, the owner may overrule.
+
+## 2026-12-24 14:45 UTC — The owner's word: mites eat kills, teach the dodge; breakable walls, for later
+
+- The owner: "Yes to both: mites eat kills, teach the dodge". Creature
+  builds both (row 30's flash as the dodge's teacher, met early and
+  alone, the key shown once on screen with Systems).
+- The owner, "a thought for the future" (not to build now): breakable
+  walls that need a single large hit. Early you bait a monster into
+  hitting one; later your own hits are big enough to clear it. "A
+  gradient of hit size lets us gate parts of the world." To keep in
+  mind for which animals have one big blow, where walls could stand,
+  and how the size of blows grows.
+
+## 2026-12-24 15:40 UTC — Systems' offer 12 merged: a friend still loading is waited for
+
+- Merged whole (fast-forward): f6041349 (tested head 65f8986e, on the
+  line c0cefc62; the tip adds only its page and status). Lead's gate
+  PASS 913 s, 3,553 passed; page built fresh from 65f8986e, every
+  step passed first time, link and menu (the script's exit was 1 only
+  because the lead's checkout had moved on).
+- The 30 s to connect counts only while both ends are awake; a line
+  that does not open is tried again. Not run: two real machines.
+  Engine has not yet read the last version.
+- The owner: the HUD's top left redone; the class is a label, not a
+  button. With Systems, in the HUD offer.
+
+## 2026-12-24 16:00 UTC — Engine's climb out of the water and the bake merged; the hit job
+
+- Merged whole (fast-forward): `claude/world-engine` 85173ef6, gated on
+  the line 44056103: PASS 875 s, 3,554 passed, frame worst 160 of 347.
+  The climb out of water is 24 to 40 frames with a jump from half-way
+  (Champion struck off it 5 and 17 of 40 with the Brackenmaw at 5 and
+  9 m, was 2 and 11; 4 and 11 if they jump). tuned.rs is one line a
+  knob read by name: two branches adding knobs merge clean. EVERY LEAD
+  ONCE: take the line's tuned.rs whole, add your knob's line, bake.
+- Not in it: the slide (broke eight tests; mended apart). No page load
+  for it yet.
+- The owner on hits: "fighting well and missing every shot feel mostly
+  the same until the thing dies". Mockups sent; the owner chose the
+  body's own reaction AND a stream of numbers, with a thinner bar.
+  Look builds the body, Systems the numbers and the bar, one switch,
+  off by default until played.
+- The low hill: ruled to go on; the ring unlit in the first view; the
+  dome's even shape sent back.
