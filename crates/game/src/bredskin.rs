@@ -451,23 +451,14 @@ fn load(
         let reach = (hi - lo).length() + 1.0;
         let cull = Aabb::from_min_max(Vec3::splat(-reach), Vec3::splat(reach));
         let skin = coats.skin_of(kind).clone();
-        // Its skin struck. A dark coat takes pale light, never so much that
-        // it is a white shape; a light one, which whitening cannot be seen
-        // on, is turned warm instead.
+        // Its skin struck (`hitfx::struck_look`), made now so that it is
+        // there for the first blow.
         let light = look::brood::coats()
             .get(kind)
-            .is_some_and(|c| 0.21 * c.flank[0] + 0.72 * c.flank[1] + 0.07 * c.flank[2] > 0.3);
-        let pale = [0.0f32, 1.0].map(|hard| {
+            .is_some_and(|c| crate::hitfx::light_coat(c.flank));
+        let pale = [false, true].map(|hard| {
             let mut struck = skins.get(&skin).cloned()?;
-            if light {
-                let k = 0.75 + 0.25 * hard;
-                struck.base.base_color = Color::linear_rgb(1.0, 1.0 - 0.55 * k, 1.0 - 0.8 * k);
-                struck.base.emissive = LinearRgba::rgb(0.12 * k, 0.02 * k, 0.0);
-            } else {
-                let by = 0.3 + 0.8 * hard;
-                struck.base.emissive = LinearRgba::rgb(by, by * 0.95, by * 0.84);
-                struck.base.emissive_texture = None;
-            }
+            crate::hitfx::struck_look(&mut struck.base, light, hard);
             Some(skins.add(struck))
         });
         let pale = pale.map(|h| h.unwrap_or_else(|| skin.clone()));
@@ -635,8 +626,8 @@ pub(crate) fn place(
             herd.lod[own] = view::bred::grid(herd.lod[own], d, kind.length);
             // Struck, it rocks away from the blow about its foot, and is
             // posed afresh each picture until it is back.
-            let rock = stricken.rock[kind.kind];
-            let rocking = rock != Quat::IDENTITY;
+            let jolt = stricken.bred(w, kind.kind);
+            let rocking = jolt.stamp != 0;
             if rocking || kind.posed != Some((*l, origin)) {
                 kind.posed = (!rocking).then_some((*l, origin));
                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
@@ -650,8 +641,7 @@ pub(crate) fn place(
                     if let Ok(mut t) = transforms.get_mut(herd.joints[own][i]) {
                         *t = transform_of(&joint);
                         if rocking {
-                            t.translation = at + rock * (t.translation - at);
-                            t.rotation = rock * t.rotation;
+                            jolt.apply(&mut t);
                         }
                     }
                 }
@@ -673,7 +663,7 @@ pub(crate) fn place(
             if !on {
                 continue;
             }
-            let skin = match stricken.pale[kind.kind] {
+            let skin = match stricken.bred(w, kind.kind).pale {
                 0 => coats.skin_of(kind.kind),
                 n => &kind.pale[usize::from(n.min(2)) - 1],
             };

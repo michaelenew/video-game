@@ -57,7 +57,7 @@ pub struct Piece(pub usize, pub usize);
 
 /// One member of a swarm of the pool.
 #[derive(Component)]
-pub struct MitePiece(pub usize);
+pub struct MitePiece(pub usize, pub u8);
 
 /// Part of an eye: which body, which side, and whether the pupil.
 #[derive(Component)]
@@ -240,7 +240,7 @@ pub fn setup(
             MeshMaterial3d(dead.clone()),
             Transform::default(),
             Visibility::Hidden,
-            MitePiece(i),
+            MitePiece(i, 0),
         ));
     }
     commands.insert_resource(Coats {
@@ -600,7 +600,7 @@ pub fn place_mites(
     sim: Res<crate::Sim>,
     coats: Res<Coats>,
     mut pieces: Query<(
-        &MitePiece,
+        &mut MitePiece,
         &mut Transform,
         &mut Visibility,
         &mut Mesh3d,
@@ -628,7 +628,7 @@ pub fn place_mites(
         let h = world::member_half(kind);
         sizes[kind] = Vec3::new(f(h.x) * 2.0, f(h.z) * 2.0, f(h.y) * 2.0);
     }
-    for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
+    for (mut piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Some(m) = scratch[..n].get(piece.0) else {
             if *visible != Visibility::Hidden {
                 *visible = Visibility::Hidden;
@@ -636,6 +636,7 @@ pub fn place_mites(
             continue;
         };
         let kind = (m.kind as usize).min(ALL - 1);
+        piece.1 = kind as u8;
         let turns = m.yaw * std::f32::consts::TAU;
         let along = Vec3::new(turns.cos(), 0.0, turns.sin());
         let side = along.cross(Vec3::Y);
@@ -673,7 +674,7 @@ pub fn place_mites(
 /// What a body of the pool was last put to: the record and the map's origin it
 /// was posed from, and how many of its boxes were painted. The same again is
 /// the same picture, so nothing of it is touched.
-type Posed = (Live, sim::V3, usize);
+type Posed = (Live, sim::V3, usize, u32);
 
 /// What [`place`] keeps from one frame to the next: each body's last posing,
 /// and room to pose into.
@@ -695,6 +696,7 @@ const BLANK: PartBox = PartBox {
 pub fn place(
     sim: Res<crate::Sim>,
     herd: Res<crate::bredskin::Herd>,
+    stricken: Res<crate::hitfx::Stricken>,
     mut coats: ResMut<Coats>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkinMaterial>>,
@@ -811,7 +813,12 @@ pub fn place(
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
             let grown = herd.draws(l.kind as usize) as usize * 2 * MAX_PARTS;
-            (l, origin, painted + grown)
+            (
+                l,
+                origin,
+                painted + grown,
+                stricken.bred(w, l.kind as usize).stamp,
+            )
         });
         if posed[body] == now {
             continue;

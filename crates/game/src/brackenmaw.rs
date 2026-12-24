@@ -563,9 +563,10 @@ pub fn setup(
     skin.extension.detail.on = Vec4::new(0.0, 0.0, paint::FILL, 0.0);
     let hide = skins.add(skin);
     let mut slots = Vec::new();
-    for _ in 0..MAX_MONSTERS {
+    for i in 0..MAX_MONSTERS {
+        let of = || crate::hitfx::Of::new(crate::hitfx::Who::Monster(i));
         let joints: Vec<Entity> = (0..b::COUNT)
-            .map(|_| commands.spawn(Transform::default()).id())
+            .map(|_| commands.spawn((Transform::default(), of())).id())
             .collect();
         let mut bodies = [Body {
             entity: Entity::PLACEHOLDER,
@@ -583,6 +584,7 @@ pub fn setup(
                     Transform::default(),
                     Visibility::Hidden,
                     Aabb::from_min_max(CULL_MIN, CULL_MAX),
+                    of(),
                 ))
                 .id();
         }
