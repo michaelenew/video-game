@@ -27,12 +27,14 @@ were all the smaller tester model, which reports less of everything.
 Nobody expected the hunter to fight beside them. Nobody disliked the orders,
 and every walker armed at the wagon.
 
-## Three tried to go back, or did
+## Five tried to go back; one got there
 
 - Two of the eight since asked the tool to walk back up to the hunter, and it
   left them 9 m below (climb2, both walks: frames 2529 and 2970). Two of the
   earlier three met the same. **That is the tool**: a Novice can climb back by
-  the fallen rock behind the wagon. My mend for it is parked, not in.
+  the fallen rock behind the wagon. Mended since: `go`
+  gets back up to the hunter in two asks (jumps its own; a hands walk still has
+  to make them).
 - One got back by the tool's climb (hunt1, walk 1, frames 1226 to 1305), saw
   the hunter "standing and gesturing", and got nothing new.
 

@@ -1134,7 +1134,7 @@ impl Session {
         // 2026-12-22); one frame of standing there cures it, and wakes the
         // Novice.
         if scn == "hall" || top || stones || hill || root {
-            self.raw(0, 2, false);
+            self.raw(0, 2, false, None);
             self.ran = 0;
             self.heard.clear();
         }
@@ -1537,7 +1537,13 @@ impl Session {
     }
 
     /// Hold `bits` for `frames`, with the crosshair wanted where it is.
-    fn raw(&mut self, bits: u16, frames: u32, wakeable: bool) -> (Vec<Ev>, u32) {
+    fn raw(
+        &mut self,
+        bits: u16,
+        frames: u32,
+        wakeable: bool,
+        mut walk: Option<&mut passing::Walk>,
+    ) -> (Vec<Ev>, u32) {
         let mut all = Vec::new();
         let mut ran = 0;
         self.ran = 0;
@@ -1550,6 +1556,9 @@ impl Session {
         let turning = bits & ATTACKS != 0;
         let mut left = frames;
         while left > 0 {
+            if let Some(w) = walk.as_mut() {
+                w.watch(self, ran);
+            }
             let arrived = !turning || (self.aim, self.pitch) == self.want || ran >= TURN_FIRST;
             let held = if arrived { bits } else { bits & !ATTACKS };
             left -= u32::from(arrived);
@@ -1871,7 +1880,7 @@ impl Session {
                     },
                 };
                 let wakeable = args.contains(&"wake");
-                let (evs, ran) = self.raw(0, n, wakeable);
+                let (evs, ran) = self.raw(0, n, wakeable, None);
                 let (reason, ev) = self.stop_reason(&evs, wakeable);
                 self.settle(reason, ran, ev, None);
                 self.timed(ran, &evs)
@@ -1892,10 +1901,14 @@ impl Session {
                     Err(e) => return e,
                 };
                 let wakeable = args.contains(&"wake");
-                let (evs, ran) = self.raw(bits, n, wakeable);
+                // A long way walked on the keys is told like one the walker is sent on.
+                let going = bits & (Input::W | Input::A | Input::S | Input::D) != 0;
+                let mut walk = (self.passing && going).then(|| passing::Walk::new(self));
+                let (evs, ran) = self.raw(bits, n, wakeable, walk.as_mut());
                 let (reason, ev) = self.stop_reason(&evs, wakeable);
                 self.settle(reason, ran, ev, None);
-                self.timed(ran, &evs)
+                let passage = walk.and_then(|w| w.finish(self, ran, None));
+                self.timed(ran, &evs) + passage.as_deref().unwrap_or("")
             }
             "do" | "d" => self.asked(|s| s.do_intent(args)),
             "fight" => self.asked(|s| s.do_intent(&bot::fight_args(args))),

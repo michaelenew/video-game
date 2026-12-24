@@ -63,9 +63,8 @@ before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the 
 `wake new=off` holds on a walk; `look at` a landmark or place.
 **For the last offer** (rig/wants2, rig/down2): nothing is told of a piece or part never on screen; far, known, standing
 creatures no longer stop a walk; `go down` comes right down off a crag in one ask; "swimming", not "air", when afloat.
-**Undone, first next slot:** `go` to a place walked from still climbs a crag it stands on when the goal is higher than the feet
-(slot 3's stranding). A fix worked on its own branch and failed on the merged tree; parked as
-docs/world/parked/rig-way-home.patch (3 of 4 start places come down, 0 of 4 without; the climb to the wreck unproven).
+**Done since (2026-12-24):** `go` back to a place walked from. The new `go` gets back up to the hunter from the wagon and from 180 m out
+in two asks (`rig_faults.rs`); the parked patch is dropped (in the history at b265dbec).
 Underfall asks (2026-12-22): tell them before a change to the bot's hop choice reaches the line. At skill 75 it often skips
 from line stone 3 to 5 (5.5 m gap, 3.9 m rise) instead of taking 4, and falls. Not looked at.
 rig/wants2 is merged here. Left for the coordinator: `obs` lists pieces within 12 m never on screen; attackers off screen are named
