@@ -185,7 +185,8 @@ pub const BELOW: Row = Row {
     count: [10, 28],
     fan: 0.8,
     drift: 0.0,
-    shard: 0.6,
+    shard: 0.95,
+    slim: 0.24,
     wind: 0,
     ring_frames: 16.0,
     ..CUT
@@ -202,10 +203,10 @@ pub const LIGHTNING: Row = Row {
     shards: [[1.0, 1.0, 1.0], [0.35, 0.68, 1.0], [0.75, 0.90, 1.0]],
     hoop: None,
     count: [10, 22],
-    shard: 0.32,
-    slim: 0.1,
+    shard: 0.6,
+    slim: 0.16,
     wind: 0,
-    streak_frames: 14.0,
+    streak_frames: 10.0,
     shard_frames: [10.0, 16.0],
     ..CUT
 };
@@ -280,7 +281,8 @@ pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
 }
 
 /// The kinds that are drawn as themselves yet; the rest as a cut.
-const DRAWN: [Kind; 4] = [
+const DRAWN: [Kind; 5] = [
+    Kind::Below,
     Kind::Cut,
     Kind::Blunt,
     Kind::Pierce,

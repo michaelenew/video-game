@@ -2,7 +2,7 @@
 
 For the owner to correct. The letters are in `crates/look/src/hit.rs`
 (`KINDS`); a change there is the whole change. Drawn as themselves so far: cut,
-blunt, pierce and finisher; the others are drawn as a cut until their step lands. A
+blunt, pierce, finisher and from below; the others are drawn as a cut until their step lands. A
 Novice's bare hands are blunt; its spear is the Champion's Spear and its maul
 the Hammer.
 

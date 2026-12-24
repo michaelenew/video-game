@@ -89,7 +89,7 @@ const COLUMNS: usize = 32;
 /// Lines a burst may draw at once.
 const LINES: usize = 3;
 /// How often lightning is drawn anew, frames.
-const DANCE: f32 = 3.0;
+const DANCE: f32 = 2.0;
 
 /// The trails a blow's line may be drawn along: the thrown thing's, or the
 /// striker's weapon's.
@@ -995,7 +995,11 @@ fn draw(
         };
         let shown = b.live
             && match *part {
-                Part::Line(_, k) => !b.ground && k < lines && age < row.streak_frames,
+                // Lightning is told by its frames, however light the blow.
+                Part::Line(_, k) => {
+                    let age = if row.lines == Lines::Forks { real } else { age };
+                    !b.ground && k < lines && age < row.streak_frames
+                }
                 Part::Ring(_) => rings && age < row.ring_frames,
                 Part::Halo(_) => {
                     !b.ground && rings && row.rings != Rings::Travel && age < row.ring_frames * 0.8
@@ -1067,6 +1071,7 @@ fn draw(
                 // It streaks on over three frames the way it went, and then
                 // fades from its tail.
                 let head = ((age + 2.0) / 3.0).min(1.0);
+                let age = if row.lines == Lines::Forks { real } else { age };
                 let gone = ((age - 3.0) / (row.streak_frames - 3.0)).clamp(0.0, 1.0);
                 let wide = s * row.thick;
                 let Some(mesh) = meshes.get_mut(&pool.lines[n][k]) else {
@@ -1105,7 +1110,7 @@ fn draw(
                             let i = (x as usize).min(5);
                             joint(i).lerp(joint(i + 1), x - i as f32)
                         };
-                        let thin = wide * [0.75, 0.45, 0.35][k] * (1.0 - 0.6 * gone);
+                        let thin = wide * [1.3, 0.8, 0.65][k] * (1.0 - 0.6 * gone);
                         v.ribbon(mesh, here, 0.0, 1.0, thin, row.streak, row.core);
                     }
                     _ => {
@@ -1184,7 +1189,7 @@ fn draw(
                 if thick || third {
                     let steps = if third {
                         &pool.wisps
-                    } else if matches!(row.rings, Rings::Squashed | Rings::Travel) {
+                    } else if matches!(row.rings, Rings::Squashed | Rings::Travel | Rings::Ground) {
                         &pool.fat
                     } else {
                         &pool.hoops
