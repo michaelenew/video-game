@@ -175,7 +175,8 @@ fn allowed(tall: f32, metre: f32) -> f32 {
 impl Drawn {
     /// Its height in pixels at 760 tall.
     pub fn size(&self, metre: f32) -> f32 {
-        allowed(self.tall, metre) * self.weight * self.shrink
+        // The floor is what it begins at, a light blow's too.
+        (allowed(self.tall, metre) * self.weight).max(SIZE[0]) * self.shrink
     }
 
     /// The height of its hop, the same for every body at that distance.
