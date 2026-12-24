@@ -49,6 +49,8 @@ const STREAK: f32 = 4.0;
 const SHAFT: f32 = 5.0;
 /// A thread along the way a caught fighter has come.
 const LINE: f32 = 6.0;
+/// A light that runs along a row: each brightens in its turn (`light.wgsl`).
+const RUN: f32 = 7.0;
 /// The way come is kept this many frames, a length of it every `STEP`, and a
 /// length fades out over them: two thirds of a second.
 const KEPT: usize = 40;
@@ -107,7 +109,12 @@ fn speck(
     param: f32,
 ) {
     // A rest's mark stands in its crystal: drawn that far toward the eye.
-    let pull = if sort.floor() == MARK { 1.2 } else { 0.0 };
+    // And a run's light stands a little before the crystal it brightens.
+    let pull = match sort.floor() {
+        x if x == MARK => 1.2,
+        x if x == RUN => 0.3,
+        _ => 0.0,
+    };
     let base = s.p.len() as u32;
     for uv in [[-1.0f32, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
         s.lit(
@@ -783,76 +790,64 @@ fn way_on(k: usize, apart: f32, inside: f32) -> Vec<Vec3> {
         .collect()
 }
 
-/// **A line of small low crystals round a rest's rim**, each brighter and
-/// taller than the last toward where one goes on, and light running along the
-/// floor between them that way. The crystals, the light, and where both are.
+/// How much of the way round is left out at the start: what lies behind and
+/// beside the one coming over the edge there.
+const WAY_FROM: f32 = 0.27;
+
+/// **A row of small low crystals round a rest's rim**, in twos and threes,
+/// each clump taller and more lit than the last toward where one goes on, and
+/// a light that brightens them one after another that way, a whole run every
+/// second and a half. The crystals, the light, and where both are.
 fn way_line(k: usize) -> (Mesh, Mesh, Vec3) {
-    let points = way_on(k, 0.85, 0.35);
+    // Fine points, to stand the clumps between.
+    let points = way_on(k, 0.2, 0.35);
     let origin = points[0];
     let mut kit = Kit::new();
     let mut s = Sheet::default();
     let last = (points.len() - 1) as f32;
-    for (i, &p) in points.iter().enumerate() {
-        let f = i as f32 / last;
-        let at = p - origin;
-        // Leaning the way on.
-        let next = points[(i + 1).min(points.len() - 1)] - points[i.saturating_sub(1)];
-        let way = (Vec3::Y * 1.6 + next.normalize_or_zero()).normalize();
-        // Little and dark at the start, tall and lit at the end: a line
-        // that only reads one way.
-        let rise = f * f.sqrt();
-        let len = 0.18 + 0.7 * rise;
-        glass_shard(
-            &mut kit,
-            at - way * 0.05,
-            way,
-            len,
-            len * 0.2,
-            0.05 + 0.95 * rise,
-        );
-        speck(
-            &mut s,
-            at + way * len,
-            0.12 + 0.55 * rise,
-            1.5 + 4.5 * rise,
-            paint::GLOW,
-            0.15 + 0.85 * rise,
-            GLOW,
-            1.0,
-        );
-    }
-    // The light running along: dashes toward the end of the line, on the
-    // floor, a metre and a half from one to the next.
-    let mut gone = 0.0;
-    let whole: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
-    for (i, w) in points.windows(2).enumerate() {
-        let (a, b) = (
-            w[0] - origin + Vec3::Y * 0.07,
-            w[1] - origin + Vec3::Y * 0.07,
-        );
-        let step = a.distance(b);
-        let side = (b - a).cross(Vec3::Y).normalize_or_zero() * 0.17;
-        let bright = |d: f32| 0.35 + 0.65 * d / whole.max(0.1);
-        let base = s.p.len() as u32;
-        for (at, across, d) in [
-            (a - side, -1.0, gone),
-            (a + side, 1.0, gone),
-            (b + side, 1.0, gone + step),
-            (b - side, -1.0, gone + step),
-        ] {
-            // The shader runs `uv.y * own` cycles toward a greater `uv.y`,
-            // and fades by `uv.y`, which is kept small here.
-            s.lit(
-                at,
-                Vec3::ZERO,
-                if i % 2 == 0 { paint::CORE } else { paint::GLOW },
-                bright(d),
-                [across, d / whole.max(0.1) * 0.25],
-                [STREAM, whole / 1.5 * 4.0],
+    let seed = 0x3a7u32 ^ k as u32;
+    let mut at = (last * WAY_FROM) as usize;
+    let mut clump = 0u32;
+    while at < points.len() {
+        let pick = |n: u32| hash01(seed, clump, n);
+        let many = if pick(1) < 0.5 { 2 } else { 3 };
+        for one in 0..many {
+            let own = |n: u32| hash01(seed, clump * 4 + one, n + 8);
+            let i = (at + one as usize * 2).min(points.len() - 1);
+            let f = ((i as f32 / last - WAY_FROM) / (1.0 - WAY_FROM)).clamp(0.0, 1.0);
+            let along = points[(i + 1).min(points.len() - 1)] - points[i.saturating_sub(1)];
+            let along = along.normalize_or_zero();
+            let side = along.cross(Vec3::Y);
+            // Little and dark at the start, tall and lit at the end, no two
+            // of a clump alike or leaning alike.
+            let rise = f * f.sqrt();
+            let tall = if one == 1 { 1.0 } else { 0.45 + 0.3 * own(1) };
+            let len = (0.2 + 0.7 * rise) * tall * (0.85 + 0.3 * own(2));
+            let way = (Vec3::Y * 1.5 + along * (0.3 + 0.7 * own(3)) + side * (own(4) - 0.5) * 0.9)
+                .normalize();
+            let p = points[i] - origin + side * (own(5) - 0.5) * 0.3;
+            glass_shard(
+                &mut kit,
+                p - way * 0.05,
+                way,
+                len,
+                len * (0.17 + 0.07 * own(6)),
+                0.05 + 0.95 * rise,
+            );
+            speck(
+                &mut s,
+                p + way * (len * 0.6),
+                len * 0.55,
+                1.5 + 4.0 * rise,
+                if rise > 0.5 { paint::CORE } else { paint::GLOW },
+                0.3 + 0.7 * rise,
+                RUN + 0.9 * f,
+                1.0,
             );
         }
-        s.i.extend([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2].map(|i| base + i));
-        gone += step;
+        // Uneven gaps: from half a metre to a metre and a half.
+        at += many as usize * 2 + 2 + (pick(2) * 5.0) as usize;
+        clump += 1;
     }
     (kit.build(), s.build(), origin)
 }
@@ -1578,7 +1573,7 @@ mod tests {
             all.extend([a, b]);
             // From the side one comes on to where one goes on.
             let (leave, _) = seam::leaving(k);
-            let end = *way_on(k, 0.85, 0.0).last().unwrap();
+            let end = *way_on(k, 0.2, 0.0).last().unwrap();
             let off = Vec2::new(end.x - m(leave.0), end.z - m(leave.2)).length();
             assert!(off < 1.0, "rest {k}: the line ends {off} m from the way on");
         }
