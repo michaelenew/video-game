@@ -157,3 +157,10 @@ Seen in the game: 29 and 4 at 5, 15, 25 m, a move held twice with the boxes over
 lying; 29 asleep, walking (eight frames, 8 apart) and in a fight begun by the demo inputs. No
 tear or pinch seen. Sliding feet cannot be judged: the grass hides them. The other eleven have
 been seen standing only. Not done: frame cost with many in sight, the web page load.
+
+### The lead's choice, 2026-12-24 01:50Z: three shipped, not thirteen
+4, 29 and 31 are in the game (2.4 MB). The other ten pass every test and are left out: beside their
+boxes a player sees no difference (25 loses its round abdomen), and each is a file to fetch. They are
+one line in `BAKED` and one `./scripts/bake-bred.sh` away. What holds them back is the boxes: thin
+tubes of one width, which a skin held to them can only round. Asked of the Creature lead: tapered
+legs with a haunch, a trunk with a deep end, a neck that narrows, a head with a jaw of its own.
