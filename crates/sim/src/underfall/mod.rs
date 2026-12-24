@@ -43,6 +43,7 @@ pub mod rent;
 pub mod roof;
 pub mod root;
 pub mod scramble;
+pub mod seam;
 pub mod signs;
 pub mod spray;
 pub mod step_up;

@@ -194,6 +194,8 @@ const GORGE_DRIFTS: [Drift; 4] = [
     // Two seconds at the foot, two and a half up, two at the lip, two and
     // a half down.
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: HOIST,
         travel: V3::new(cm(0), cm(700), cm(0)),
         wait: 120,
@@ -203,6 +205,8 @@ const GORGE_DRIFTS: [Drift; 4] = [
         phase: 0,
     },
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: turned(HOIST),
         travel: V3::new(cm(0), cm(700), cm(0)),
         wait: 120,
@@ -213,6 +217,8 @@ const GORGE_DRIFTS: [Drift; 4] = [
     },
     // Four seconds at each dock, eight across.
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: CAR,
         travel: V3::new(cm(0), cm(0), cm(-6100)),
         wait: 240,
@@ -222,6 +228,8 @@ const GORGE_DRIFTS: [Drift; 4] = [
         phase: 0,
     },
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: turned(CAR),
         travel: V3::new(cm(0), cm(0), cm(6100)),
         wait: 240,

@@ -62,6 +62,9 @@ impl World {
         // **Is a body that wide, there, on anybody's screen?** The cone of the
         // screen, opened by as much as the body reaches either side of its
         // middle.
+        // A fighter's eye is found the first time it is asked of, and once.
+        let screens: [std::cell::OnceCell<_>; MAX_PLAYERS] =
+            std::array::from_fn(|_| std::cell::OnceCell::new());
         let seen = |at: V3, wide: Fx| {
             (0..MAX_PLAYERS).filter(|&i| here_is[i]).any(|i| {
                 let away = crate::math::wide_len(at.sub(players[i].pos));
@@ -74,7 +77,7 @@ impl World {
                 } else {
                     quarter
                 });
-                aim::on_screen(i, looks[i], at, half, &scene)
+                screens[i].get_or_init(|| aim::on_screen_all(i, looks[i], &scene))(at, half)
             })
         };
         // **The place's own creatures** wake: the Underfall's rows in the

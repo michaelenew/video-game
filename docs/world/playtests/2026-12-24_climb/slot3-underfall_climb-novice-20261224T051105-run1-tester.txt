@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started as a Novice (bare hands) on grass by the water in a huge roofed cavern. Lakestilts stood about 230 m off, with a great pillar ahead.
+   frame 54: Looked at "course" and saw a hole in the roof with blue sky and stones floating under it.
+   frame 164-547: Sent the bot with `climb course` and `climb waterfall`. It crossed stepping stones, then said the steps ended at y 5.8 with the target 129 m higher.
+   frame 575-1085: The stone under me rose by itself, from y 9 to y 46, while I looked and watched.
+   frame 1415-4017: `climb course` and `go on` rode and hopped up through the hole. I came out on the surface at y 190 with open sky, a tall ruined tower, a mountain and a red two-legged creature.
+   frame 4081: Looked round and saw thin green, blue and amber beams far off.
+   frame 5146: Walked right under the red creature (6 m tall, 1115 hp), then punched it (64 damage).
+   frame 5177-6818: Fought it, dodged twice, and let `fight` do most of the blows. Killed it and finished at 461 hp.
+   frame 6888: Saw its body lying on the grass. `take` found nothing.
+   frame 7599-9519: Walked south toward the beams, past a six-legged creature and a small two-legged one.
+   frame 10897: Heard of "the expedition's wagon, a wheel creaking" across a huge hole.
+   frame 10897-13439: Tried to reach the wagon from the west, south and east. Each time I was told a 154 m drop lay in the way.
+   frame 14080: Walked to the rim, looked down and saw the whole underfall below, trees, water and orange dots.
+   frame 19480-20589: Went to the ruined tower, tried to climb it, ran and jumped at it, and could not get up.
+   frame 21013-21819: Met a swarm of orange specks, dodged its rush, hit it and killed it (450 hp).
+   frame 24207-25453: Went to the mountain and tried three sides. All were sheer walls.
+   frame 29197: Back near where I came up, saw "a broken rock by the way out".
+   frame 29277: At the rock I was offered five classes and took Elementalist.
+   frame 29346-29546: Tried every button. A stone pillar rose under my feet, and there was a brown ring on the ground.
+   frame 32382-33187: Found another swarm and killed it with a fire pillar (175) and Cataclysm.
+   frame 37429: Looked down the hole and saw lakestilts and the brackenmaw far below.
+   frame 37429-38211: Ran and jumped into the hole, drifted down for a long while, then got "fell -- you wake at -21,24, whole", with 1000 hp.
+   frame 38624: Stood on the wagon I had wanted from above. There was nothing to take.
+   frame 38764: Tried crouch and saw no difference.
+   frame 39568-39637: Walked toward the lakestilts, tried Bolt and Air ball, and the brackenmaw came into view.
+   frame 39937-40698: Watched the brackenmaw close from 32 m to 22 m, then started `fight`. It ended 1.5 m from me, still "prowl" at 7000/7000. Small creatures hit me (921 hp).
+
+2. The moments
+   Arrival:
+     Expected a small climbing course. Found a cavern with walls hundreds of metres off and a roof overhead (frame 0, frame 22). I turned round to take it in before moving.
+   First sight:
+     Expected the pillar to be the climb. Looking up it showed a sky hole with stones hanging in it (frame 54). I went for that straight away. Coming out into open sky at frame 4017 was the best moment of the session. The other was looking back down the hole (frame 14080), which made me creep closer to the rim.
+   First fight:
+     Expected the big red creature to flatten me. It stood there until I hit it, and its blows took only 18-34 each (frames 5177-6818). I stayed in and finished it. Much of the time the screen was solid red with sky because I was underneath it (frames 5324, 5375, 5470), so I could not read what it was doing and relied on the text.
+   First death: did not die. The jump down the hole gave "fell -- you wake ... whole" (frame 38211), with full health and no penalty I could see.
+
+3. Where I was lost, bored or stuck
+   frame 547: The climb "ended" at y 5.8 and I did not know how to go higher. The answer was to try again and ride a moving stone, which nothing told me.
+   frame 10897-13439: Stuck on the wagon. I walked three sides of the hole before understanding that the wagon was 154 m below me, not across from me. The "@x,z" with no height misled me.
+   frame 7623, 20953: Bored on flat empty grass with nothing but horizon.
+   frame 17000-19480 and 33187-37319: Long walks with little to see on the way.
+   frame 20184, 24267: The tower and the mountain could not be climbed at all, which was a let-down after the climb up.
+   frame 6314, 40698: "none of these blows reaches it" while I was right against the creature.
+   frame 29546: `go down` said there was no lower place I had stood on, although I had just climbed up from one.
+   The climbing itself was mostly done by the `climb` command, so I watched more than I played it (frames 164-4017).
+
+3b. Where I was when I stopped, and why I stopped
+   frame 40698: On the underfall floor in shallow water with the brackenmaw 1.5 m in front of me and a small four-legged creature behind, 921 hp. Reason: something else. I had passed the required time (over 11 minutes and over 36000 frames) and decided to stop there.
+   What I still wanted to do next, and what stopped me: fight the brackenmaw properly, find the big bone shape on the far side of the cavern, and go back up to reach the coloured beams on the surface. Only my own decision to stop.
+
+4. I wish I could ...
+   see how far below or above a thing is when the game gives its place (looking for the wagon).
+   climb the ruined tower (standing at its foot, frame 20184).
+   find a way down the hole other than jumping (frame 29546).
+   heal somehow after the first fight (frames 6888 to 29277 spent at about 450 hp).
+   see the creature I am fighting when I am under its belly (frame 5324).
+   know what the Elementalist's other keys do. `kit` listed four attacks, but the left button raised a stone that was not listed (frame 29450).
+   take something from a body I had killed (frame 6888).
+
+5. It would be cool if ...
+   there was something at the top of the tower or the mountain to reward getting up there.
+   the game said something on first coming out into the sky, such as a name for the place.
+   the raised stones let an Elementalist build a way up the tower.
+   the slow drift down through the hole were a proper way home that I could steer.
+
+6. Would I go on? Why, or why not?
+   Yes. The two levels seen through one hole make me want to move between them, and I had only just got a new class with a boss walking up to me. I would be less keen to cross the flat surface again without something to find on the way.
+
+7. Answers at pauses
+   The game never asked a question at a pause.
+

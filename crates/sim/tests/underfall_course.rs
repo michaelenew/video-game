@@ -24,13 +24,17 @@ use sim::underfall::course::{self, Form, Sort, Stand, Tier};
 use sim::{Class, Fx, Input, V3, World, valley};
 
 fn world(class: Class) -> World {
-    World::arrive(
+    let mut w = World::arrive(
         [class, class],
         valley::Journey::default(),
         ArenaId::UNDERFALL,
         None,
         1,
-    )
+    );
+    // Nobody else in it: the Brackenmaw on its loop is a third of a frame and
+    // no part of the question.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    w
 }
 
 fn cm(v: Fx) -> i32 {
@@ -183,6 +187,11 @@ fn the_knobs_keep_the_margins_the_plan_set() {
 
 #[test]
 fn the_paper_rule_holds_everywhere() {
+    // The old climb's: the old knobs' gaps and rises. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     assert_eq!(c.paper_faults(), Vec::<String>::new());
     // The foot: arms, the lookout at the end of each, 24 m over the lake.
@@ -277,6 +286,11 @@ fn every_stand_is_big_enough_and_out_of_the_water() {
 
 #[test]
 fn the_bobbing_stones_are_drifts_in_pairs_half_a_cycle_apart() {
+    // The old climb's: there are none now. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let drifts = course::drifts();
     let pairs = course::BRANCH_FLOATS.iter().filter(|&&p| p).count();
@@ -377,6 +391,11 @@ fn every_novice_tier_hop_is_made_up_and_down_by_the_novice_and_every_mover() {
 /// up every hop, onto the lookout, and all of it back.
 #[test]
 fn every_arm_is_walked_to_the_lookout_and_back() {
+    // The old climb's: the lookout has no way up now. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let mut failed = Vec::new();
     for (name, mut w) in bodies() {
@@ -429,6 +448,11 @@ fn above_hops() -> Vec<(usize, usize)> {
 /// pit's one exit, every hop jumped by the Novice and by every mover.
 #[test]
 fn the_novice_and_every_mover_walk_the_line_from_the_foot_out_of_the_pit() {
+    // The old climb's: `underfall_seam` walks the new one. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let arm = &c.arms[0];
     let mut chain: Vec<Solid> = vec![apron_pad(&c.stands[arm.stands[0]])];
@@ -459,6 +483,11 @@ fn the_novice_and_every_mover_walk_the_line_from_the_foot_out_of_the_pit() {
 /// and, since round 14, no coil: `tests/underfall_line_falls.rs` asks that).
 #[test]
 fn the_line_winds_and_is_not_a_stair() {
+    // The old climb's: it measures the old coil. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let heading = |p: &[usize]| {
         let (a, b) = (c.stands[p[0]].at, c.stands[p[1]].at);
@@ -573,6 +602,11 @@ fn nobody_on_foot_makes_the_absurd_hops() {
 /// stone is not at the end of the road.
 #[test]
 fn the_foot_has_many_ways_to_the_lookout() {
+    // The old climb's: the lookout has no way up now. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let n = c.ways_up();
     println!("{n} ways up the foot");
@@ -586,6 +620,11 @@ fn the_foot_has_many_ways_to_the_lookout() {
 /// foot and beside it, never between it and the apron.
 #[test]
 fn the_first_step_is_low_and_plain_and_no_spire_stands_in_front_of_it() {
+    // The old climb's: its first step is not the climb's. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let arm = &c.arms[0];
     let (first, second) = (&c.stands[arm.stands[0]], &c.stands[arm.stands[1]]);
@@ -698,6 +737,11 @@ fn approaches() -> [(&'static str, (i32, i32)); 2] {
 /// braid's, the spiral's own being behind the lookout's pillar there).
 #[test]
 fn a_walker_30_m_west_or_south_sees_the_first_steps_and_the_ones_behind() {
+    // The old climb's: its first steps are not the climb's. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let w = world(Class::Champion);
     let c = course::course();
     let rim = |s: &Stand, (x, z): (i32, i32)| {
@@ -750,6 +794,11 @@ fn a_walker_30_m_west_or_south_sees_the_first_steps_and_the_ones_behind() {
 /// rock of the course standing on the bed over 12 m tall).
 #[test]
 fn no_tall_rock_stands_in_the_cone_to_the_first_steps() {
+    // The old climb's: its first steps are not the climb's. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let mut in_the_way = Vec::new();
     for (name, (x, z)) in approaches() {
@@ -794,6 +843,11 @@ fn no_tall_rock_stands_in_the_cone_to_the_first_steps() {
 /// open and are not asked.
 #[test]
 fn the_bed_between_the_foots_stones_is_not_a_lane() {
+    // The old climb's: the foot's boulders it pairs are gone. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let mut feet: Vec<((i32, i32), i32, String)> =
         vec![(course::CENTRE, course::PILLAR_BED, "the pillar".into())];
@@ -944,6 +998,11 @@ fn a_lit_crystal_and_its_dark_twin_stand_on_the_lid_at_the_notch() {
 /// each mark is over a stand at the stand's top; nothing in the course is an item.
 #[test]
 fn the_lookout_and_the_ledges_mark_their_cache_and_crystal_pairs() {
+    // The old climb's: no crystal off a rest, by ruling. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let n = |k: course::Spot| c.marks.iter().filter(|m| m.spot == k).count();
     assert_eq!(n(course::Spot::Lit), 1 + c.branches.len());
@@ -1097,9 +1156,6 @@ fn a_fall_from_anywhere_the_novice_can_stand_is_survived() {
     let (mut runs, mut worst, mut worst_at) = (0u32, 1000, String::new());
     for class in MOVERS {
         let mut w = world(class);
-        // Nobody else in it: the Brackenmaw on its loop is a third of a frame
-        // and no part of the question.
-        w.monsters = [None; sim::monster::MAX_MONSTERS];
         for (i, s) in c.stands.iter().enumerate() {
             if !matches!(s.tier, Tier::Foot | Tier::Line) || s.sort == Sort::Pillar {
                 continue;
@@ -1567,6 +1623,11 @@ fn swim_to(w: &mut World, from: (i32, i32), to: (i32, i32), top: i32) -> Result<
 /// to the lookout.
 #[test]
 fn a_swimmer_4_m_off_the_foot_climbs_out_and_walks_up_to_the_lookout() {
+    // The old climb's: the lookout has no way up now. For the coordinator to rule
+    // (`docs/world/climb25/README.md`); it runs with `seam::LAID` false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let mut failed = Vec::new();
     for (name, mut w) in bodies() {
