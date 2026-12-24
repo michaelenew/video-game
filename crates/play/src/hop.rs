@@ -420,7 +420,9 @@ impl Session {
         }
         let word = match word {
             "landed" if made => "made",
-            "landed" if aimed.is_some() => "missed",
+            // Missed is a jump that lost ground: well down, or nowhere. A
+            // sound landing short of the crosshair is a step taken.
+            "landed" if end[1] - from[1] < -1.0 || flat(from, end) < 0.5 => "missed",
             other => other,
         };
         let n = self.hops.len() + 1;
@@ -501,9 +503,10 @@ impl Session {
             .map(|h| h.from[1] - h.to[1])
             .fold(0.0f32, f32::max);
         let mut out = format!(
-            "hops: {} (made {}, missed {}, by the hands {}, in the water {}); furthest fall {fall:.1} m",
+            "hops: {} (made {}, landed {}, missed {}, by the hands {}, in the water {}); furthest fall {fall:.1} m",
             self.hops.len(),
             count("made"),
+            count("landed"),
             count("missed"),
             count("hands"),
             count("water"),

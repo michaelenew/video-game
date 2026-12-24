@@ -73,6 +73,14 @@ pub struct Canvas {
     veil: Vec<([u8; 3], f32)>,
     /// The triangles being drawn go on the veil.
     veiling: bool,
+    /// Light added to the finished picture (linear), where it is nearer than
+    /// what stands there; empty until something is.
+    glow: Vec<[f32; 3]>,
+    /// The first and last rows any of it is on.
+    lit_rows: (usize, usize),
+    /// The pixels the light since [`Canvas::glow_taken`] showed on: how
+    /// many, and the sums of where.
+    shone: (u32, f32, f32),
     /// And over whatever solid stands nearer: a marker on the floor.
     pub over: bool,
 }
@@ -106,6 +114,9 @@ impl Canvas {
             veil: Vec::new(),
             veiling: false,
             over: false,
+            glow: Vec::new(),
+            shone: (0, 0.0, 0.0),
+            lit_rows: (usize::MAX, 0),
         }
     }
 
@@ -151,6 +162,133 @@ impl Canvas {
         self.veiling = true;
         self.cut(a, b, c, look::sheet::byte(rgb));
         self.veiling = false;
+    }
+
+    /// One triangle in its own colour, unshaded, from either side.
+    pub fn flat_tri(&mut self, a: V, b: V, c: V, rgb: [f32; 3]) {
+        self.cut(a, b, c, look::sheet::byte(rgb));
+    }
+
+    /// **A triangle of added light** (sRGB colour, a strength at each
+    /// corner), behind whatever stands nearer and never fogged.
+    pub fn glow_tri(&mut self, p: [V; 3], a: [f32; 3], rgb: [f32; 3]) {
+        if a.iter().all(|a| *a <= 0.0) {
+            return;
+        }
+        let cam = p.map(|p| self.to_cam(p));
+        let mut poly: [(V, f32); 4] = [([0.0; 3], 0.0); 4];
+        let mut n = 0;
+        for i in 0..3 {
+            let (p, q) = (cam[i], cam[(i + 1) % 3]);
+            let (pin, qin) = (p[2] >= NEAR, q[2] >= NEAR);
+            if pin {
+                poly[n] = (p, a[i]);
+                n += 1;
+            }
+            if pin != qin {
+                let t = (NEAR - p[2]) / (q[2] - p[2]);
+                let at = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, NEAR];
+                poly[n] = (at, a[i] + (a[(i + 1) % 3] - a[i]) * t);
+                n += 1;
+            }
+        }
+        let (cx, cy) = (self.w as f32 * 0.5, self.h as f32 * 0.5);
+        let f = self.focal;
+        let scr = |(p, a): (V, f32)| [cx + p[0] / p[2] * f, cy - p[1] / p[2] * f, 1.0 / p[2], a];
+        let lin = linear(rgb);
+        for i in 1..n.saturating_sub(1) {
+            self.shine(scr(poly[0]), scr(poly[i]), scr(poly[i + 1]), lin);
+        }
+    }
+
+    fn shine(&mut self, a: [f32; 4], b: [f32; 4], c: [f32; 4], rgb: [f32; 3]) {
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if area.abs() < 1e-6 {
+            return;
+        }
+        let min_x = a[0].min(b[0]).min(c[0]).floor().max(0.0) as i32;
+        let max_x = a[0].max(b[0]).max(c[0]).ceil().min(self.w as f32 - 1.0) as i32;
+        let min_y = a[1].min(b[1]).min(c[1]).floor().max(0.0) as i32;
+        let max_y = a[1].max(b[1]).max(c[1]).ceil().min(self.h as f32 - 1.0) as i32;
+        let inv_area = 1.0 / area;
+        let dx0 = -(c[1] - b[1]) * inv_area;
+        let dx1 = -(a[1] - c[1]) * inv_area;
+        let edge = |p: [f32; 4], q: [f32; 4], x: f32, y: f32| {
+            (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])
+        };
+        for y in min_y..=max_y {
+            let (px, py) = (min_x as f32 + 0.5, y as f32 + 0.5);
+            let mut w0 = edge(b, c, px, py) * inv_area;
+            let mut w1 = edge(c, a, px, py) * inv_area;
+            for x in min_x..=max_x {
+                if w0 >= 0.0 && w1 >= 0.0 && w0 + w1 <= 1.0 {
+                    let w2 = 1.0 - w0 - w1;
+                    let z = w0 * a[2] + w1 * b[2] + w2 * c[2];
+                    let k = w0 * a[3] + w1 * b[3] + w2 * c[3];
+                    self.add_light(x as usize, y as usize, z, k, rgb);
+                }
+                w0 += dx0;
+                w1 += dx1;
+            }
+        }
+    }
+
+    /// A soft round spot of added light on the screen: `radius` pixels to its
+    /// rim, at `z` metres ahead.
+    pub fn glow_disc(&mut self, (x, y, z): (f32, f32, f32), radius: f32, a: f32, rgb: [f32; 3]) {
+        if a <= 0.0 {
+            return;
+        }
+        let lin = linear(rgb);
+        // Under a pixel across, it is one pixel, fainter.
+        if radius < 0.8 {
+            if x >= 0.0 && y >= 0.0 && x < self.w as f32 && y < self.h as f32 {
+                let k = a * (radius / 0.8).powi(2);
+                self.add_light(x as usize, y as usize, 1.0 / z, k, lin);
+            }
+            return;
+        }
+        let span = |c: f32, most: usize| {
+            ((c - radius).floor().max(0.0) as i32)
+                ..=((c + radius).ceil().min(most as f32 - 1.0) as i32)
+        };
+        for py in span(y, self.h) {
+            for px in span(x, self.w) {
+                let (dx, dy) = (px as f32 + 0.5 - x, py as f32 + 0.5 - y);
+                let r2 = (dx * dx + dy * dy) / (radius * radius);
+                if r2 < 1.0 {
+                    let k = a * (1.0 - r2) * (1.0 - r2).sqrt();
+                    self.add_light(px as usize, py as usize, 1.0 / z, k, lin);
+                }
+            }
+        }
+    }
+
+    fn add_light(&mut self, x: usize, y: usize, z: f32, a: f32, rgb: [f32; 3]) {
+        let i = y * self.w + x;
+        // A hair of room: a glow lies on the surface it lights.
+        if a <= 0.004 || z < self.inv[i] * 0.999 {
+            return;
+        }
+        if self.glow.is_empty() {
+            self.glow = vec![[0.0; 3]; self.w * self.h];
+        }
+        self.lit_rows = (self.lit_rows.0.min(y), self.lit_rows.1.max(y));
+        for k in 0..3 {
+            self.glow[i][k] += rgb[k] * a.min(1.0);
+        }
+        if a > 0.05 {
+            self.shone.0 += 1;
+            self.shone.1 += x as f32;
+            self.shone.2 += y as f32;
+        }
+    }
+
+    /// Where the light added since the last asking showed, if on enough of
+    /// the picture to be seen: its middle, in pixels.
+    pub fn glow_taken(&mut self) -> Option<(f32, f32)> {
+        let (n, x, y) = std::mem::take(&mut self.shone);
+        (n >= 4).then(|| (x / n as f32, y / n as f32))
     }
 
     fn emit(&mut self, a: V, b: V, c: V, n: V, albedo: [f32; 3]) {
@@ -317,9 +455,36 @@ impl Canvas {
                 self.col[i] = out;
             }
         }
+        self.lay_glow();
         self.mark_bodies(&inv_depth);
         self.lay_veil();
         self.col
+    }
+
+    /// The added light, on to the finished picture. By tables: a great
+    /// crystal's pool is half the screen.
+    fn lay_glow(&mut self) {
+        if self.glow.is_empty() {
+            return;
+        }
+        let (to_linear, to_srgb) = TABLES.get_or_init(|| {
+            (
+                std::array::from_fn(|v| linear_one(v as f32 / 255.0)),
+                (0..=FINE)
+                    .map(|v| (srgb_one(v as f32 / FINE as f32) * 255.0 + 0.5) as u8)
+                    .collect(),
+            )
+        });
+        let lit = self.lit_rows.0 * self.w..(self.lit_rows.1 + 1) * self.w;
+        for (px, add) in self.col[lit.clone()].iter_mut().zip(&self.glow[lit]) {
+            if *add == [0.0; 3] {
+                continue;
+            }
+            for k in 0..3 {
+                let v = to_linear[px[k] as usize] + add[k];
+                px[k] = to_srgb[(v.min(1.0) * FINE as f32) as usize];
+            }
+        }
     }
 
     /// The veil over the finished picture: a tint, with a solid rim.
@@ -395,6 +560,31 @@ impl Canvas {
     }
 }
 
+fn linear_one(v: f32) -> f32 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn srgb_one(v: f32) -> f32 {
+    if v <= 0.003_130_8 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+fn linear(rgb: [f32; 3]) -> [f32; 3] {
+    rgb.map(linear_one)
+}
+
+/// The steps of the table from linear light back to a byte.
+const FINE: usize = 4095;
+/// A byte to linear light, and linear light back.
+static TABLES: std::sync::OnceLock<([f32; 256], Vec<u8>)> = std::sync::OnceLock::new();
+
 /// The sky's colour for a ray at this height (the sine of its elevation).
 pub fn sky_at(sky: &Sky, up: f32) -> [f32; 3] {
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| {
@@ -412,5 +602,28 @@ pub fn sky_at(sky: &Sky, up: f32) -> [f32; 3] {
         )
     } else {
         mix(sky.horizon, sky.ground, (-up * 5.0).clamp(0.0, 1.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Added light shows where nothing nearer stands, and not behind a wall.
+    #[test]
+    fn light_behind_a_wall_is_not_on_the_picture() {
+        let at = |x: f32, y: f32, z: f32| [x, y, z];
+        let glow = |wall: bool| {
+            let mut cv = Canvas::new(64, 36, 1.0, at(0.0, 0.0, 0.0), at(0.0, 0.0, 1.0));
+            if wall {
+                let c = [at(-9.0, -9.0, 5.0), at(9.0, -9.0, 5.0), at(0.0, 9.0, 5.0)];
+                cv.flat_tri(c[0], c[1], c[2], [0.5; 3]);
+            }
+            let p = [at(-2.0, -2.0, 9.0), at(2.0, -2.0, 9.0), at(0.0, 2.0, 9.0)];
+            cv.glow_tri(p, [1.0; 3], [0.5, 0.8, 1.0]);
+            cv.glow_taken().is_some()
+        };
+        assert!(glow(false));
+        assert!(!glow(true));
     }
 }
