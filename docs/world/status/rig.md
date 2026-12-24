@@ -56,6 +56,13 @@ as a tester would. Pass with and without their sunk stone trimmed; the boulder t
 `crates/eye/src/hunter.rs`); `do goto` and `climb <x> <z>` get back up to the wake ledge from both places testers gave up;
 `climb` that came down no longer says "on top". `climb course` run for run as on the line (skill 100 x3, 75 x3). Known: `go` counts
 a tread 2.2 m under a place as there.
+**FIRST NEXT WINDOW (Underfall, 2026-12-24 03:30; the coordinator and Look want it): the rubble heap's blocks turned 6 to 10
+degrees, each its own way.** A Novice climbs it by hand in 4-5 s; the walker does not. Layout to try:
+docs/world/open20/turned_heap.patch.txt on claude/world-underfall. Two jobs, both the tool's:
+(a) `arrived` asks for the height too, for a plain place (it said so 2.5 m under the ledge); (b) `goto -21 24 60s` from
+(-39.9, 41.8) ran out its time at y 36: why a turned tread is not taken. Pass: walk_back_up, morph and take_piece on that layout,
+and `climb course` run for run as before. The morph test's walk wakes on `loot` as it passes another part and its loop does not ask
+again: the test's, to change with Systems' agreement. take_piece's place Underfall will suit.
 Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
 is read as a thing in pictures.
 
