@@ -926,6 +926,10 @@ fn ack(epoch: u32) -> Vec<u8> {
 impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
     fn poll(&mut self, now: u64) {
         let joined = *self.joined.get_or_insert(now);
+        let asleep = crate::meet::asleep(self.now, now);
+        for link in &mut self.links {
+            link.since = (link.since + asleep).min(now);
+        }
         self.now = now;
         let waited = now.saturating_sub(joined);
         if self.board.reach(now) == Reach::Down && !self.running {

@@ -92,7 +92,21 @@ pub(crate) const PARTNER_SILENT_MS: u64 = 15_000;
 
 /// From finding a partner to an open line. Past this the line is not going to
 /// open: one of the two networks will not take a direct connection.
+///
+/// **Counted in time the page was awake** ([`asleep`]): this is how long the
+/// networks are given, and a page that is loading, or a tab put away, gives
+/// them nothing.
 pub(crate) const NEGOTIATE_MS: u64 = 30_000;
+
+/// The most one step may use up of [`NEGOTIATE_MS`].
+const AWAKE_MS: u64 = 1_000;
+
+/// How much of the time between two polls this end spent doing nothing: a
+/// page compiling its shaders stands still for half a minute, and had used up
+/// the whole of the time for connecting before its third step (2026-12-24).
+pub(crate) fn asleep(before: u64, now: u64) -> u64 {
+    now.saturating_sub(before).saturating_sub(AWAKE_MS)
+}
 
 // ---------------------------------------------------------------------------
 // The board
@@ -856,6 +870,7 @@ impl<B: Board, L: Line> Room<B, L> {
 impl<B: Board, L: Line + 'static> Rendezvous for Room<B, L> {
     fn poll(&mut self, now: u64) -> Progress {
         let joined = *self.joined.get_or_insert(now);
+        self.since = (self.since + asleep(self.now, now)).min(now);
         self.now = now;
         let waited = now.saturating_sub(joined);
         let reach = self.board.reach(now);
