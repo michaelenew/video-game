@@ -807,7 +807,8 @@ pub fn draw_solid(
     // to the fighter** (`crate::window`): the window paint, and its ghost
     // over the window.
     let (white, (window, ghost)) = paints;
-    let see = !solid.holds_the_camera();
+    let falls = solid.material == Material::Water;
+    let see = !solid.holds_the_camera() || falls;
     let paint = if see { window } else { white };
     // Made for this box and drawn by nothing else, so held once, on the
     // graphics card.
@@ -837,7 +838,11 @@ pub fn draw_solid(
                 Transform::default(),
                 Visibility::Hidden,
                 bevy::pbr::NotShadowCaster,
-                crate::window::Ghost::over(lo, hi),
+                if falls {
+                    crate::window::Ghost::over_a_fall(lo, hi)
+                } else {
+                    crate::window::Ghost::over(lo, hi)
+                },
                 ChildOf(e),
             ))
             .id();

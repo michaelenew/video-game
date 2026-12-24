@@ -1520,6 +1520,11 @@ impl BoxKit<'_, '_, '_, '_> {
             );
             return Some((e, None));
         }
+        // A fall opens as you come up to it (`crate::window`).
+        let fall = (s.material == sim::arena::Material::Water).then(|| {
+            self.windows
+                .fall(self.materials.paint, v3(s.min), v3(s.max))
+        });
         let e = draw_solid(
             self.commands,
             self.meshes,
@@ -1527,7 +1532,7 @@ impl BoxKit<'_, '_, '_, '_> {
             offset,
             hangs,
             &look,
-            (self.white, self.see),
+            (self.white, fall.as_ref().unwrap_or(self.see)),
             Under::Parent(self.root),
             near || !lod,
         );
