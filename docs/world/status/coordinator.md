@@ -2253,3 +2253,17 @@ Underfall round 13 goes now.
   in stone 48% to 7.4% of frames; all kinds 2.64% to 1.66%.
 - Underfall holds the trunk's way up (69 m in 43-44 s, falls free) to
   next window: it reads as a concrete flyover until Look draws it.
+
+## 2026-12-24 03:57 UTC — Look's trunk, heap, wheels and wading merged (offer 18)
+
+- Merged whole: `claude/world-picture` 082078ea; my gate on the line
+  with it (45967ecb): PASS 639 s, 3438 passed, TIMING OK. The great
+  trunk's drawn face within 0.10 m outside / 0.47 m inside its solid;
+  the four unreachable trunks not drawn; the way back's heap as broken
+  rock; cart wheels as wheels; wading in and out. Fault sent back: the
+  trunk reads as a wooden tub from the lake.
+- Creature's fuller bodies: ruled (c) flesh the kinds that stay apart
+  now, (a) flesh as a gene as a page for the owner; never lower the
+  outline floor.
+- Systems offer 10 (words on a black fade in Alegreya; a landing
+  screen) gates next. BUILD ALERT relayed: 14.5 min cold test build.
