@@ -276,9 +276,9 @@ fn spawn(
     let halo = materials.add(flat(row.halo, 0.3));
     let wind = materials.add(flat(row.wind_colour, 0.75));
     let shards = row.shards.map(|c| materials.add(flat(c, 1.0)));
-    for (b, line) in lines.iter().enumerate() {
+    for (b, strip) in lines.iter().enumerate() {
         let parts = [
-            (Part::Line(b), line.clone(), white.clone()),
+            (Part::Line(b), strip.clone(), white.clone()),
             (Part::Ring(b), thick.clone(), ring.clone()),
             (Part::Halo(b), thin.clone(), halo.clone()),
         ]
