@@ -25,6 +25,13 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
+**HELD until the week's meter turns (26 Dec 01:00Z), the coordinator, 2026-12-24 21:04Z.** The line has this branch to f72a684d.
+The one pair allowed is walked: docs/world/playtests/2026-12-24_climb6 (nobody up; both lost the way toward the fall).
+Then, in order: (1) `docs/world/parked/rig-kills.patch` (a kill told as dead, the mites over it; not compiled), before the teacher's
+walks; (2) `help` to say that a short hold makes a short hop; (3) two walks of the giant tree, Underfall's 60c4ce09 or later, begun from the fall's
+foot if they turn to it by themselves, else in the water at (-120, 675); a pod is in view from (-138, 558.5) y 45.9 heading 322;
+(4) two recruits from waking past the dodge teacher, on Creature's word; (5) a full gate and an offer.
+
 **AWAKE (2026-12-24 14:22 to the hold at 19:20Z). OFFERED at a53ccfc3, gate PASS in 418 s** (276 of 393 test programs left out as
 unchanged since they last passed here).
 1. Review of Underfall's re-pointing: done, sent (three tests had been switched off for the new climb; live again).

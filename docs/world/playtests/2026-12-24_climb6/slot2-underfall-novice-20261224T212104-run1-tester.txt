@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "underfall novice". I woke in splinters beside a hurt man in a long coat, with a waterfall far ahead and a creaking wagon off to the right. A huge cave with a roof, trees, water and creatures.
+   frame 22: Looked all round. Walls on most sides, far things ahead: waterfall, lakestilts, a brackenmaw.
+   frame 150: Walked toward the wagon. Saw coloured beams standing over things on the ground.
+   frame 179-899: The senior hunter said the stones beside the waterfall are the only way out, and to arm myself first. `go` stopped, saying a jump there was mine to make.
+   frame 899-910: Took the boiled jerkin and the guard's spear over the maul and mail coat.
+   frame 989-1052: The hunter said "Go. That's an order."
+   frame 1062-2262: Stood on the edge and watched the brackenmaw creep at the lakestilt herd with its head at the ground.
+   frame 2483: Picked up a salve pot.
+   frame 2503-7903: Walked 550 m to the waterfall in one go.
+   frame 8447-8767: Swam under a slab hung with blue crystals.
+   frame 8637 and 11181: Looked straight up and saw floating stones climbing to a hole of blue sky.
+   frame 8867-15118: Tried 17 hops onto the stones. Reached a grey block (frames 11331 and 13047) but never the first floating disc. Several landed me in the water (9803, 11485, 12000, 12454, 13192, 13898).
+   frame 15148-19268: Swam over to a lakestilt herd and its LEADER.
+   frame 19403-20003: Approached and attacked. The herd bolted and ran up onto the shore.
+   frame 20114-20233: Got jabbed and dodged. A young one lay dead; I don't know whether I killed it.
+   frame 20286-21311: Fled onto grass, then walked up to the crag.
+   frame 23030: Walked right up to a red six-legged creature about 5 m tall. It just stood there.
+   frame 23090: Looked up past its flank and saw a hole in the roof with sky.
+   frame 23174: Poked it once (60 damage). It ran a short way and stood.
+   frame 29084: Walking back toward the wagon, found the brackenmaw 5.7 m behind me in mid-pounce.
+   frame 29115: Grabbed a second salve while it recovered.
+   frame 29161-31326: Fought it, mostly with the `fight`/`auto` bot and some dodges of my own. Used both salves (29645 or so, and about 30899).
+   frame 30667: It staggered and started bleeding.
+   frame 31326-33394: Ran for the maul. It was up on the shelf and I couldn't walk there.
+   frame 33454-34246: Went back to the fight. It was "badly hurt" at 33809. My spear was cracked at 33920.
+   frame 34246-35254: Ran out into shallow water. It came after me.
+   frame 35447: My jerkin split and fell off.
+   frame 35526: My spear splintered. I kept at it bare-handed.
+   frame 35606-35657: It was "nearly done", then limped away to its den with 2344 of 7000 hp. I was at 174.
+   frame 35760-36050: A swarm bit me. I followed the blood a little and looked round. Stopped at 143/1000.
+
+2. The moments
+   Arrival:
+   Expected: a small tutorial spot. Happened: an enormous roofed cavern with something 550 m off to walk to. I looked all round and then watched the hunt below from the edge for 20 seconds instead of going straight on (frames 0-2262).
+   First sight:
+   Expected: the brackenmaw to strike the herd while I watched. Happened: it crept, stopped, crept, and never struck while I was looking. I moved on (frames 1062-2262). The other sight that stopped me was the sky through the roof; I looked up again twice (frames 8637, 11181).
+   First fight:
+   Expected: stilt-legged birds to just run away. Happened: they ran, then jabbed and charged me with amber circles on the floor. I dodged and then got out (frames 20114-20286).
+   First death: did not die (lowest 143 hp, frame 35760).
+
+3. Where I was lost, bored or stuck
+   frame 899: `go` stopped on the way to the wagon; I walked to the pieces with other commands.
+   frame 2483-2503: Couldn't find the second salve pot by looking around the wagon area.
+   frame 8867-15118: Badly stuck on the climb, about 4 minutes. A hop rose 4 m and went 6-8 m even with a 0.2 s run-up, so I kept overshooting the small discs. "aimed at ... short by 30 m" was no help, as my crosshair was on far scenery. I tried different headings, run-ups and start stones, then gave up and went to the lakestilts.
+   frame 18748: `approach` said "stuck: no way on" while I was swimming; `go` worked.
+   frame 32526-33394: Couldn't get back up to the wagon's shelf for the maul.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36050: Standing in shallow water, bare-handed, no armour, no salves, 143 hp, with a swarm beside me and the brackenmaw limping off. Something else: I had reached the 10 minutes asked for.
+   What I still wanted to do: follow the blood to the brackenmaw's den, get the maul, climb the floating stones to the sky, and see what the "lid hole" is. What stopped me was my own decision to stop, though low hp and a climb I couldn't manage made the first three look hard.
+
+4. I wish I could ...
+   see where a jump will land before I take it (trying for the first floating disc, frames 9685-13898)
+   ask for a gentle or short hop to a stone I'm looking at (same place)
+   know which stone is the first one of the climb (frames 8637-8867)
+   walk back up to the wagon for the maul (frames 31326-33394)
+   know whether I was the one who killed the young lakestilt (frame 20233)
+   go back and help the hurt man, or talk to him (frame 0 onward)
+
+5. It would be cool if ...
+   the senior hunter said something when I drove the brackenmaw off (frame 35657, I heard nothing from him)
+   the big six-legged creatures could be climbed or ridden (frame 23090)
+   the lakestilts remembered that I had attacked them
+   there were a marker or a worn stone showing where the climb begins (frame 8637)
+
+6. Would I go on?
+   Yes. The brackenmaw fight built up well: the stagger, then bleeding, then sagging, then my spear cracking and splintering and the armour falling off, then it limping home while I had almost nothing left (frames 30667-35657). I want to see whether it can be finished at its den. The sky through the roof also pulls me. The thing that would put me off is the hopping: repeated dunks in the water with no idea what to change (frames 9803-13898).
+
+7. Answers at pauses
+   The game asked no questions at a pause.
+
