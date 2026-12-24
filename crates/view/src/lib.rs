@@ -20,6 +20,7 @@ pub mod hunter;
 pub mod ik;
 pub mod interp;
 pub mod lean;
+pub mod ledge;
 pub mod math;
 pub mod play;
 pub mod pose;
