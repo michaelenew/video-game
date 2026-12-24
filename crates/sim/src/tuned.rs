@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1031] = [
+pub const SCALARS: [i32; 1035] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1023,6 +1023,10 @@ pub const SCALARS: [i32; 1031] = [
               15, // shadow_reaver.sentence,_the_echo_is_at_most_this_share_of_his_full_bar_(%) = 15
            65536, // ledge.hanging,_held_out_from_the_rim_by_the_rock_under_it_at_most_(m) = 1
            52429, // ledge.caught_from_under_an_overhanging_rim,_the_body's_middle_at_most_this_far_in_(m) = 0.8
+           72090, // bred_creatures.a_creature_keeps_this_share_of_its_trunk's_width_out_of_rock_(nought_walks_through_it) = 1.1
+           19661, // bred_creatures.a_creature_steps_over_what_is_no_higher_than_(m) = 0.3
+           32768, // bred_creatures.rock_pushes_a_body_clear_of_it_at_most_this_far_a_frame_(m) = 0.5
+           98304, // bred_creatures.a_walk_looks_this_far_ahead_for_rock_to_go_round_(x_how_far_its_nose_is_ahead_of_it) = 1.5
            81920, // bred_creatures.a_leg's_thigh_is_this_many_times_the_leg's_own_thickness = 1.25
            36045, // bred_creatures.a_leg's_shin_is_this_many_times_the_leg's_own_thickness = 0.55
            88474, // bred_creatures.the_rearmost_pair's_thighs_and_haunches_are_this_much_thicker_again = 1.35

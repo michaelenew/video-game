@@ -235,10 +235,10 @@ impl Body {
 #[derive(Clone, Copy)]
 pub struct Placed {
     pub centre: V3,
-    u: V3,
-    v: V3,
-    w: V3,
-    half: V3,
+    pub(super) u: V3,
+    pub(super) v: V3,
+    pub(super) w: V3,
+    pub(super) half: V3,
 }
 
 impl Placed {
