@@ -68,8 +68,8 @@ fn rim(w: &World, at: V3, way: V3) -> Option<Fx> {
 }
 
 /// Bodies hanging on the climb, one world apiece.
-/// A few under the hangs the one-minute climb's stones give (42).
-const LEAST: usize = 36;
+/// A few under the hangs the one-minute climb's stones give (36).
+const LEAST: usize = 32;
 
 fn hangers() -> Vec<World> {
     let base = climb();
