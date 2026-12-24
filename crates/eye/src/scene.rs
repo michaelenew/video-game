@@ -884,7 +884,13 @@ fn bodies(
         let (cs, sn) = (f(b.cos), f(b.sin));
         let (hl, hw, ht) = (f(b.half_len), f(b.half_wid), f(b.height));
         let foot = v3(b.foot);
-        let centre = [foot[0], foot[1] + ht * 0.5, foot[2]];
+        // A dead one goes over on to its side.
+        let over = sim::critter::died(sp, c).map_or(0.0, |d| view::wild::toppled(d as f32, ht))
+            * std::f32::consts::FRAC_PI_2;
+        let (ro, co) = over.sin_cos();
+        let half = ht * 0.5;
+        let rest = half * co.abs() + hw * ro.abs();
+        let centre = [foot[0], foot[1] + rest, foot[2]];
         let mut col = SEATS[(n + 1) % 4];
         col = [col[0] * 0.6 + 0.3, col[1] * 0.4 + 0.2, col[2] * 0.3 + 0.1];
         if !c.alive() {
@@ -894,8 +900,8 @@ fn bodies(
             cv,
             centre,
             [cs * hl, 0.0, sn * hl],
-            [0.0, ht * 0.5, 0.0],
-            [-sn * hw, 0.0, cs * hw],
+            [-sn * half * ro, half * co, cs * half * ro],
+            [-sn * hw * co, -hw * ro, cs * hw * co],
             col,
         );
         if c.alive() {
@@ -973,7 +979,10 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
     let ground = world.terrain();
     let high = wild::on_the_lid(world);
     for kind in wild::drawn_in(world.arena) {
-        let Some(l) = &world.bred.body_of(kind, origin, &ground, high) else {
+        let Some(l) = &world
+            .bred
+            .body_of(kind, world.frame as i32, origin, &ground, high)
+        else {
             continue;
         };
         let mut col = species_colour(&format!("bred {}", l.kind), style);

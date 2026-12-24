@@ -580,7 +580,10 @@ fn place(
         // A living swarm is drawn as its members (`wild::place_mites`); a
         // resting body as far off as the simulation counts one as seen.
         let live = (w.bred.on && world::drawn_in(w.arena).contains(&kind.kind))
-            .then(|| w.bred.body_of(kind.kind, origin, &ground, high))
+            .then(|| {
+                w.bred
+                    .body_of(kind.kind, w.frame as i32, origin, &ground, high)
+            })
             .flatten()
             .filter(|l| world::swarm_of(l).is_none());
         let at = live.map_or(Vec3::ZERO, |l| {

@@ -11378,3 +11378,38 @@ doesn't. Feel unnatural. I like the splash, make melee hits splash too."
 **Not done** creatures' blows; a heavier blow's splash is no bigger, as a shot's
 is not.
 **Verdict** open, not yet played.
+
+## 2026-12-24: pack animals fall over when killed
+
+**Changed** a killed Lakestilt goes over from as it stood, slowly and then all at
+once, a grown one in about half a second to half its height and a young one a
+little sooner; at the end of its time it sinks into the ground instead of being
+gone between two frames. Every other pack animal rolls on to its side over the
+same time. The fall runs on the corpse's own clock (`critter::died`), so it costs
+no bytes. One the Brackenmaw has fed on and left does not get up and fall again
+(`critter::leave_lying`).
+**Why** the owner: "animals dying right now just means they freeze then go
+brownish. They need to have a dying animation." The bred animals and the big
+hand-made ones had theirs on 2026-12-23; these still lay down in one frame.
+**Not done** past the hand-over to the far shape a Lakestilt changes from standing
+to lying in one frame, half way over. Not looked at in the game's own picture.
+**Verdict** open, not yet played.
+
+## 2026-12-24: the run on the Shelf, and the first grazer lets you be
+
+**Changed** on the Shelf's plain a hunter rushes two grazers in turn, every 80
+seconds, whether or not a player is near enough for them to be awake: one asleep
+is drawn at the walk it would be doing, so nothing shows when it wakes. The one it
+cannot catch is U26, because U25 is slower than the hunter and its escape would be a
+lie; U25 is the one the hunter gains on. A carcass is never taken away in sight.
+The first animal met at the climb-out (U15) no longer goes at a walker: it stands,
+or walks its ring, until it is struck, and then fights back. Its fear gene is
+`Fight` and what a kind eats is nothing its mind is told. The one on the basin's
+floor still attacks, and so do the other feeders with that gene.
+**Why** the crossing was still called empty; walkers were rushed, unprovoked, by
+the first animal they met.
+**Tried and dropped** waking the run's animals from 90 m, ahead of the Shelf's
+others: it took places from nearer animals. Making every feeder mild: two of them
+are the plain's own hunters, and eleven or so more live elsewhere.
+**Not done** the grazers have no grazing pose and nothing is ever caught.
+**Verdict** open, not yet played.

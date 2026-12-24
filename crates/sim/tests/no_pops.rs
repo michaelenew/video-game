@@ -3,7 +3,8 @@
 //! pop into existence sometimes").
 //!
 //! A fighter is walked with real input along the Underfall's three ways and
-//! through the Great Wood, looking ahead, to either side and back, and every
+//! through the Great Wood, and over the Shelf's roof (the worn way, the seep,
+//! the crossing to the sinkhole; the run's three among what is there), looking ahead, to either side and back, and every
 //! frame each kind's drawn body (`Pool::body_of`: awake or resting) is held
 //! against the one drawn a frame before. Counted, inside the screen's cone and
 //! nearer than `world::SEEN_FROM`: a body drawn that was not there, one gone
@@ -41,7 +42,9 @@ fn met(v: Fx) -> f32 {
 }
 
 fn body(w: &World, kind: usize, ground: &sim::arena::Terrain) -> Option<Live> {
-    w.bred.body_of(kind, w.map_origin(), ground, false)
+    let high = world::on_the_lid(w);
+    w.bred
+        .body_of(kind, w.frame as i32, w.map_origin(), ground, high)
 }
 
 #[derive(Clone, Copy)]
@@ -228,8 +231,17 @@ fn put(w: &mut World, at: (i32, i32)) {
     p.grounded = true;
 }
 
+/// Stand the walker on the Shelf's roof at a map point, centimetres.
+fn put_up(w: &mut World, at: (i32, i32)) {
+    put(w, at);
+    let p = &mut w.players[0];
+    p.pos.y = Fx::from_int(layout::SHELF_TOP);
+    p.fall_over = p.pos.y;
+}
+
 /// Walk a line with the look turned `off` the way walked, watching.
-fn walk(mut w: World, line: &[(i32, i32)], (off, key): (i32, u16)) -> Tally {
+fn walk(mut w: World, line: &[(i32, i32)], (off, key): (i32, u16), roof: bool) -> Tally {
+    let put = if roof { put_up } else { put };
     let mut t = Tally::default();
     let mut watch = Watch::new();
     put(&mut w, line[0]);
@@ -264,10 +276,21 @@ fn walk(mut w: World, line: &[(i32, i32)], (off, key): (i32, u16)) -> Tally {
 }
 
 fn walks(name: &str, arena: ArenaId, line: &[(i32, i32)]) -> usize {
+    walks_from(name, arena, line, None)
+}
+
+/// Over the roof, from a frame of the world's clock (the run's score).
+fn walks_roof(name: &str, line: &[(i32, i32)], frame: u32) -> usize {
+    walks_from(name, ArenaId::UNDERFALL, line, Some(frame))
+}
+
+fn walks_from(name: &str, arena: ArenaId, line: &[(i32, i32)], roof: Option<u32>) -> usize {
     let mut pops = 0;
     for (look, off, key) in LOOKS {
         println!("  {name}, looking {look}:");
-        let t = walk(arrive(arena), line, (off, key));
+        let mut w = arrive(arena);
+        w.frame = roof.unwrap_or(w.frame);
+        let t = walk(w, line, (off, key), roof.is_some());
         println!(
             "    {} frames: {} appeared, {} vanished, {} jumped; resting in sight {} at most, {:.1} mean; \
              {} kinds slept beside the walker, {} frames at the longest",
@@ -307,6 +330,57 @@ fn nothing_pops_on_the_other_way() {
         walks("the other way", ArenaId::UNDERFALL, &layout::OTHER_WAY),
         0
     );
+}
+
+/// From the climb-out along the worn way to the mountain's foot, past the
+/// run, at four moments of its round.
+#[test]
+fn nothing_pops_on_the_roofs_way() {
+    use sim::shelf::way;
+    let line = [&way::FIRST_LEG[..], &way::TO_MOUNTAIN[1..]].concat();
+    let round = sim::shelf::open::run::CYCLE as u32;
+    let pops: usize = (0..4)
+        .map(|k| walks_roof("the roof's way", &line, k * round / 4))
+        .sum();
+    assert_eq!(pops, 0);
+}
+
+/// From the climb-out to the seep, through the middle of the run, and back up
+/// to the way.
+#[test]
+fn nothing_pops_on_the_way_to_the_seep() {
+    let line = [
+        (-3820, 57220),
+        (-6200, 57350),
+        (-13600, 57400),
+        (-14500, 53000),
+        (-11900, 47000),
+        (-15000, 49000),
+        (-20600, 50500),
+        (-24000, 52500),
+        (-26000, 57800),
+    ];
+    assert_eq!(walks_roof("to the seep", &line, 900), 0);
+}
+
+/// Over the plain to the sinkhole, from the climb-out and back by the
+/// mountain's side.
+#[test]
+fn nothing_pops_on_the_crossing_to_the_sinkhole() {
+    let line = [
+        (-3820, 57220),
+        (-5000, 45000),
+        (-5200, 30000),
+        (-5600, 19500),
+        (-8000, 9000),
+        (-11200, 8600),
+        (-15000, 15000),
+        (-19000, 24000),
+        (-23000, 34000),
+        (-25000, 46000),
+        (-26000, 57800),
+    ];
+    assert_eq!(walks_roof("the crossing", &line, 0), 0);
 }
 
 /// In from the Needle, through the homes, and out again: across the seam.

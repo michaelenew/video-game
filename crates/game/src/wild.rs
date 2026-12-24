@@ -690,7 +690,9 @@ pub fn place(
     let rows = world::drawn_in(w.arena);
     let shown: [Option<Live>; MOST_DRAWN] = std::array::from_fn(|body| {
         let kind = Some(rows.start + body).filter(|k| rows.contains(k))?;
-        let live = w.bred.body_of(kind, origin, &ground, high)?;
+        let live = w
+            .bred
+            .body_of(kind, w.frame as i32, origin, &ground, high)?;
         let awake = w.bred.slot_of(kind).is_some();
         (awake || v(live.pos()).distance(eye) < f(world::SEEN_FROM)).then_some(live)
     });
