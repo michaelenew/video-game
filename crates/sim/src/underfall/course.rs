@@ -2267,26 +2267,8 @@ pub fn solids() -> Vec<Solid> {
     out.extend(lip_crystals());
     let (lo, hi) = SUNK;
     out.push(Solid::cm(lo, hi, Material::Rock));
-    if super::seam::LAID {
-        let ((x, z), top, r) = TALL;
-        out.push(Solid::round(
-            c(x),
-            c(z),
-            c(BED),
-            c(top),
-            c(r + 100),
-            c(r),
-            Material::Rock,
-        ));
-    }
     out
 }
-
-/// **One stone standing high out of the lake**, far behind the climb by the
-/// fall (over 40 m from its first rest): where its middle is, its top over the
-/// surface and its radius. The boulders about the start were the only ones,
-/// and the Engine lead's `water_bodies` swims at one.
-pub const TALL: ((i32, i32), i32, i32) = ((-3400, 59000), 260, 220);
 
 /// **A stone whose top is just under the surface**, in the fall's pool west
 /// of the line, clear of where a fall off it comes down: the Engine lead's
