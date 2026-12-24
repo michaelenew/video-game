@@ -6,6 +6,7 @@ use sim::breed::actor::Actor;
 use sim::breed::archetypes::CAST;
 use sim::breed::bred::TABLE;
 use sim::breed::build::{self, Body, flesh};
+use sim::breed::posture;
 use sim::breed::strike;
 use sim::fixed::Fx;
 
@@ -115,6 +116,36 @@ fn a_head_tipped_level_does_not_flip() {
                 );
                 was = now;
             }
+        }
+    }
+}
+
+/// A muzzle is ahead of the skull, and a bite is thrown that much less: what
+/// strikes goes no further than the plan's head did.
+#[test]
+fn a_blow_goes_no_further_than_the_plans() {
+    for k in worn() {
+        let a = Actor::new(&TABLE[k].genome, V3::ZERO, Fx::ZERO);
+        let bare = posture::bare(&a.genome);
+        for (spec, m) in a.kit.iter().flatten() {
+            if m.delivery != strike::Delivery::Swept || !m.strikers.contains(&"head") {
+                continue;
+            }
+            let whole = strike::kit(&a.genome, &bare).0;
+            let same = whole.iter().flatten().find(|(s, _)| s.kind == spec.kind);
+            let Some((s, plan)) = same else { continue };
+            let far = |q, m, s: &build::MoveSpec| {
+                strike::hit_at(&a.genome, q, m, s, s.startup + s.active - 1)
+                    .iter()
+                    .map(|s| s.at.x.add(s.radius))
+                    .fold(Fx::MIN, Fx::max)
+            };
+            let (mine, plans) = (far(&a.posture, m, spec), far(&bare, plan, s));
+            assert!(
+                mine <= plans.add(Fx::ratio(1, 10)),
+                "row {k} {:?}: {mine:?} m ahead, the plan's {plans:?}",
+                spec.kind
+            );
         }
     }
 }
