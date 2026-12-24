@@ -68,6 +68,9 @@ fn rim(w: &World, at: V3, way: V3) -> Option<Fx> {
 }
 
 /// Bodies hanging on the climb, one world apiece.
+/// Fewer hangs than the one-minute climb's stones give (42).
+const LEAST: usize = 36;
+
 fn hangers() -> Vec<World> {
     let base = climb();
     let o = base.map_origin();
@@ -188,7 +191,14 @@ fn palms(view: &PlayerView, class: Class, frame: &view::Frame) -> [[f32; 3]; 2] 
 #[test]
 fn a_hanging_bodys_palms_lie_on_the_edge_and_never_in_the_rock() {
     let hung = hangers();
-    assert!(hung.len() > 100, "only {} hung", hung.len());
+    // The one-minute climb (`sim::underfall::seam`) has a third of the old
+    // climb's stones: a few dozen hangs where there were over a hundred.
+    let least = if sim::underfall::seam::LAID {
+        LEAST
+    } else {
+        100
+    };
+    assert!(hung.len() > least, "only {} hung", hung.len());
     let mut hung = hung;
     hung.extend(stage_hangers());
     let (mut worst, mut leaned, mut bad) = ([0.0f32; 5], 0, Vec::new());

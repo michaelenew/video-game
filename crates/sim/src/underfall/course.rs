@@ -1978,6 +1978,10 @@ fn build(laid_out: bool) -> Course {
 /// go when the one-minute climb is laid.
 const WEST_OF: i32 = -500;
 const NORTH_OF: i32 = 54500;
+/// The one of those kept, lowered to this: at 70 and under the pocket is still
+/// there, and at 120 its own rim is no hold (`every_edge`).
+const SILL_AT: (i32, i32) = (-813, 54739);
+const SILL_TOP: i32 = 170;
 
 /// Where the one-minute climb lets a fighter off, on the lid.
 fn way_out() -> Stand {
@@ -1995,6 +1999,14 @@ fn way_out() -> Stand {
 /// stands' floats) are taken away, the line is the seam's stones, and no
 /// branch leaves it. The slabs that carry from rest to rest are drifts.
 fn laid(mut c: Course, footing: usize) -> Course {
+    // **One of them is kept low**, a broad rock under two metres over the water: without
+    // it the shallows there are a pocket a swimmer pushes into and stands
+    // wading in (`water_exits`).
+    for s in c.stands[..footing].iter_mut() {
+        if s.at == SILL_AT {
+            s.top = SILL_TOP;
+        }
+    }
     let gone: Vec<bool> = (0..c.stands.len())
         .map(|i| {
             let s = &c.stands[i];
@@ -2002,7 +2014,10 @@ fn laid(mut c: Course, footing: usize) -> Course {
             // steps beside the first one and now lead nowhere.
             i < footing
                 && (s.sort == Sort::Float
-                    || (s.sort == Sort::Boulder && s.at.0 < WEST_OF && s.at.1 > NORTH_OF))
+                    || (s.sort == Sort::Boulder
+                        && s.at != SILL_AT
+                        && s.at.0 < WEST_OF
+                        && s.at.1 > NORTH_OF))
         })
         .collect();
     // Each kept stand's new place.
