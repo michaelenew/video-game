@@ -748,3 +748,14 @@ The hurt hunter is asked for help by three of five and never reacts again: the c
 **The hurt hunter** (Rig, `playtests/2026-12-24_hunter`): 8 of 11 walkers wanted to talk to or help them, 7 to HELP. The two come-back lines (owner's
 word awaited) answer only the walker who comes back armed. For the owner: may a salve be given to them (Systems'), and a word for one who climbs out?
 **Tree walks**: the coordinator wants the start where a pod is in view. Give Rig a place and heading on the way up with the cleft's mend.
+
+## HOLDING (12-24, 18:05Z, at once; not before 20:10Z, on the coordinator's word)
+
+**This branch is Rig's f72a684d and pages**: the climb's new places and first step, the low hill, Rig's offer, the line 5313342d. NOT OFFERED.
+Gate at 84feef23: 3,602 passed, four red: two play tests (mended in f72a684d, rerun, pass) and **two in Engine's tests/slides.rs, STILL RED**: its bank
+(-260, 340) is where the low hill is walkable now. To ask Engine: may LONG move? Two candidate banks to be measured. No page load, no gate on this head.
+Blind walks on 84feef23 (`playtests/2026-12-24_climb5`): one of two out at the top; the first step works; rest 0 still loses people.
+
+**First next**: `docs/world/wip27/README.txt` (three workers' unfinished steps, as patches). Then: ask Engine about LONG; rest 0 and the slab; the tree's
+roots with the picture lead's list; one gate for all, a page load, the offer; the hash to Rig, Creature (lair at (-206, 361), once on the line), Look.
+Said to nobody yet: the low hill's west shoulder leads nowhere ("a notch with no way higher"): lead the eye from it to the ring.

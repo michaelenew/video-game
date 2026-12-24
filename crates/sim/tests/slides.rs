@@ -33,14 +33,56 @@ fn let_go(w: &mut World, x: f32, z: f32) {
     p.falling_from(y);
 }
 
-/// The bank the 37 seconds were measured on: 82 m of it.
-const LONG: (f32, f32) = (-260.0, 340.0);
+/// **The longest bank there is to slide down now**, found and not named: the
+/// land is moved by whoever builds on it, and a test of the slide is not a claim
+/// on any of it. From every fourteen metres of a map, down the way the land
+/// falls until it can be stood on, clear of anything solid. (The 37 seconds were
+/// 82 m from (-260, 340) in the Underfall.)
+fn longest_bank(w: &World) -> (f32, f32) {
+    let (g, o) = (w.terrain(), w.map_origin());
+    let mut best = (0.0f32, (0.0f32, 0.0f32));
+    for iz in -30..60 {
+        for ix in -30..30 {
+            let (mx, mz) = (Fx::from_int(ix * 14), Fx::from_int(iz * 14));
+            let (mut x, mut z) = (mx.sub(o.x), mz.sub(o.z));
+            if !g.on_land(x, z) {
+                continue;
+            }
+            let from = g.relief_at(x, z);
+            let mut low = from;
+            for _ in 0..200 {
+                let Some(down) = g.downhill(x, z) else { break };
+                let next = (x.add(down.x), z.add(down.z));
+                let y = g.relief_at(next.0, next.1);
+                let feet = V3::new(next.0, y, next.1);
+                let fell = low.sub(y);
+                // A step to and fro, a cliff, a thing in the way or the edge.
+                let clear = g.on_land(next.0, next.1)
+                    && fell > Fx::ZERO
+                    && fell < tuning::terrain_cliff()
+                    && g.ground_under(feet.add(V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO))) == y;
+                if !clear {
+                    break;
+                }
+                (x, z, low) = (next.0, next.1, y);
+            }
+            let drop = f(from.sub(low));
+            if g.downhill(x, z).is_none() && drop > best.0 {
+                best = (drop, (f(mx), f(mz)));
+            }
+        }
+    }
+    println!("the longest bank: {:.0} m down, from {:?}", best.0, best.1);
+    assert!(best.0 > 25.0, "no bank worth sliding down: {best:?}");
+    best.1
+}
 
 #[test]
 fn a_body_goes_down_a_bank_at_the_pace_it_is_set_to_and_pays_nothing() {
     for class in MOVERS {
         let mut w = alone(class, ArenaId::UNDERFALL);
-        let_go(&mut w, LONG.0, LONG.1);
+        let from = longest_bank(&w);
+        let_go(&mut w, from.0, from.1);
         let full = w.players[0].health;
         for _ in 0..30 {
             w.advance([Input::default(); 2]);
@@ -70,7 +112,8 @@ fn a_body_goes_down_a_bank_at_the_pace_it_is_set_to_and_pays_nothing() {
 fn a_slide_can_be_jumped_off_and_not_climbed() {
     for class in MOVERS {
         let mut w = alone(class, ArenaId::UNDERFALL);
-        let_go(&mut w, LONG.0, LONG.1);
+        let from = longest_bank(&w);
+        let_go(&mut w, from.0, from.1);
         for _ in 0..60 {
             w.advance([Input::default(); 2]);
         }

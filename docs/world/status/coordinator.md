@@ -2687,3 +2687,47 @@ Underfall round 13 goes now.
   the novice's walk 103 -> 9); the teacher is 16 m off the trail and
   can be walked past; it is still boxes and its flash is not drawn; no
   person or blind walker has met it.
+
+## 2026-12-24 18:40 UTC — HOLD at 94%; the owner on animals, drops and gear
+
+- The owner's meter read 94% at about 18:00Z, two hours before the
+  window ends. Every lead was told to stop and push; I overshot (six
+  leads, two or three workers each). Next window: about four leads,
+  a reading asked at two hours.
+- Not to be merged as they stand: `claude/world-picture` (head joined
+  by hand, not compiled); `claude/world-underfall` (Engine's
+  `tests/slides.rs` is red there: its bank stood where the low hill is).
+- The owner, for the next window:
+  - Animals are reused in a place, like kinds clustered where social.
+    "Closer to RO": "there's a pool of animals and they don't stay
+    dead", not quite phasing in from nothing. Some "non hostile or
+    friendly by default". (Today: one home a kind, one slain bit a
+    kind, the dead stay dead.)
+  - What a kill gives is for "armor and weapons" with enchantments
+    ("double jump, faster movement, damage, magic effects, resistance"),
+    the hunters' guild, and feeding the morph. No plants or stones yet.
+  - The drop direction is approved ("let's do it"): a generated body
+    drops its own most telling part; the part's magic is the animal's,
+    so a place's gear says what lives there. A proposal first: what a
+    body drops, the first three enchantments, what it costs.
+  - Killing blows look different; one stream of numbers from one
+    start; a number's size held against the body as seen; the total
+    always above the bar.
+
+## 2026-12-24 20:47 UTC — Underfall's 4b459f8f merged; the meter; the pool
+
+- Merged, fast-forward: `claude/world-underfall` 4b459f8f on the line
+  f78fe150. Lead's gate: PASS 942 s, 3,615 passed. Page: the plain
+  page starts clean; replay and the Underfall's load were still
+  running; rooms and menu not run.
+- In it: the climb's first stones in one line and an even curve, a
+  first step one cannot miss, the low hill (crag behind
+  `layout::CRAG_LAID`), Rig's f72a684d, Engine's slides.rs.
+- Still wrong: rest 0 faces the fall; clean run not timed on the new
+  places (54.8 to 58.0 s before); the hill's west shoulder leads nowhere.
+- The meter: I read it from this session's `rate_limit_event` records
+  (list_events). The owner: stop at 90% of the five hours or 98% of
+  the week. 20:33Z: 13% and 89%.
+- The pool is agreed (lairs, 14 kinds, six awake, 720 B, the dead come
+  back arriving) but NOT started: Creature's permission check refused
+  the worker and it asks the owner in its own session.
