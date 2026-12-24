@@ -24,6 +24,15 @@ The leads' cold browser check had reached 1,060 s and a cold test build 14.5 min
 - **Two at once is slower than two in turn**: a gate beside a helper that was building took
   1,640 s, the next one alone 537 (with its tests already built).
 
+**What an everyday gate still is**: 740 s after a change to the simulation, 210 building and
+504 running, no better than before. A test build on its own is 517 unit-seconds: the simulation
+48 and its own tests 31, first and with everything waiting on them; the 226 programs of
+`sim/tests` 181, under a second each; the game's 57. Putting those programs together into a
+few would save some 30 s by the clock and move everybody's files.
+
+**Tried, no gain outside the noise** (three slow programs, twice each): compiling for this
+processor's own instructions (`x86-64-v3`), and `sim` in four pieces rather than sixteen.
+
 ## 2026-12-24: where the tests' time goes, function by function
 
 A sampling profiler hung on the test programs (a `SIGPROF` handler that keeps
