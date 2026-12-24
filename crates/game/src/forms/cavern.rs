@@ -31,10 +31,6 @@ use sim::underfall::layout::SHELF_UNDER;
 
 /// The roof's relief and the lattice it is sampled on, metres.
 const CELL: f32 = 8.0;
-/// The roof's cell far from the camera (`near` false), a quarter of the
-/// triangles: seen from over 60 m flat from its footprint, relief of 7 m on a
-/// 16 m lattice is the same rock.
-const CELL_FAR: f32 = 16.0;
 const RELIEF: f32 = 7.0;
 /// How far from a hole the rock's grain is brought back to the box's plane,
 /// metres.
@@ -219,9 +215,9 @@ pub(super) fn under_colour(p: &Palette, rock: [f32; 3], x: f32, z: f32) -> ([f32
 /// **A slab of the roof**: `min` and `max` are its corners on the map; the
 /// mesh is in its own coordinates about its middle, its underside lifted into
 /// the rock, its faces on a hole drawn as throat.
-pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
+pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
     let centre = (min + max) * 0.5;
-    let cell = if near { CELL } else { CELL_FAR };
+    let cell = CELL;
     let mut kit = Kit::new();
     let bone = p.lip_rock();
     let local = |x: f32, y: f32, z: f32| Vec3::new(x - centre.x, y - centre.y, z - centre.z);
@@ -251,7 +247,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
         }
     }
     // ---- A few stalactites of their own -------------------------------------
-    for j in 0..if near { zs.len() - 1 } else { 0 } {
+    for j in 0..zs.len() - 1 {
         for i in 0..xs.len() - 1 {
             let (x0, x1, z0, z1) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
             let key = (x0 * 0.5) as i32 as u32;

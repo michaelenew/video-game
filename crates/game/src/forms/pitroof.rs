@@ -28,32 +28,8 @@ const BIG: f32 = 32.0;
 /// How much of the cave's noise is left on the rock as grain.
 const GRAIN: f32 = 0.3;
 
-/// Where the beds slope this much, metres a metre, or hang, the grid is
-/// finest.
-const FACE: f32 = 0.3;
 /// How far apart the strata of a fold are, metres of hang.
 const STRATUM: f32 = 2.7;
-
-/// The squares of the pit whose beds are steep somewhere, by `(i, k)` from
-/// `(-16, -8)`: found once.
-fn steep_square(i: i32, k: i32) -> bool {
-    const SIDE: (i32, i32) = (32, 40);
-    static STEEP: std::sync::OnceLock<Vec<bool>> = std::sync::OnceLock::new();
-    let all = STEEP.get_or_init(|| {
-        (0..SIDE.0 * SIDE.1)
-            .map(|n| {
-                let (i, k) = (n % SIDE.0 - 16, n / SIDE.0 - 8);
-                (0..25).any(|m| {
-                    let x = i as f32 * BIG + (m % 5) as f32 * 8.0;
-                    let z = k as f32 * BIG + (m / 5) as f32 * 8.0;
-                    slope(x, z, 4.0) > FACE || beds(x, z) < -1.5
-                })
-            })
-            .collect()
-    });
-    let (a, b) = (i + 16, k + 8);
-    (0..SIDE.0).contains(&a) && (0..SIDE.1).contains(&b) && all[(b * SIDE.0 + a) as usize]
-}
 
 /// How steep the beds are at a point, metres a metre, over `d` either way.
 fn slope(x: f32, z: f32, d: f32) -> f32 {
@@ -64,9 +40,6 @@ fn slope(x: f32, z: f32, d: f32) -> f32 {
 
 /// How wide the cells of a big square are, by which square it is.
 fn cell(i: i32, k: i32) -> f32 {
-    if steep_square(i, k) {
-        return 4.0;
-    }
     let (x, z) = ((i as f32 + 0.5) * BIG, (k as f32 + 0.5) * BIG);
     let pit = (-224.0..992.0).contains(&z);
     if pit && (-288.0..448.0).contains(&x) {
@@ -78,21 +51,76 @@ fn cell(i: i32, k: i32) -> f32 {
     }
 }
 
+/// The lattice the surface's slow parts are kept on, metres, and its
+/// corners: from `(FROM_X, FROM_Z)`, this many.
+const KEPT: f32 = 4.0;
+const FROM_X: i32 = -386;
+const FROM_Z: i32 = -64;
+const SIDE: (i32, i32) = (772, 648);
+
+/// A value at the lattice's corner nearest `(x, z)`, worked out the first
+/// time it is asked for and read from then on: asked for only as the roof's
+/// meshes are made.
+fn kept(table: &'static Table, x: f32, z: f32, f: fn(f32, f32) -> f32) -> f32 {
+    use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    let all = table.get_or_init(|| {
+        (0..SIDE.0 * SIDE.1)
+            .map(|_| AtomicU32::new(u32::MAX))
+            .collect()
+    });
+    let (i, k) = (
+        (x / KEPT).round() as i32 - FROM_X,
+        (z / KEPT).round() as i32 - FROM_Z,
+    );
+    if !(0..SIDE.0).contains(&i) || !(0..SIDE.1).contains(&k) {
+        return f(x, z);
+    }
+    let slot = &all[(k * SIDE.0 + i) as usize];
+    let bits = slot.load(Relaxed);
+    if bits != u32::MAX {
+        return f32::from_bits(bits);
+    }
+    let v = f(
+        (i + FROM_X) as f32 * KEPT,
+        (k + FROM_Z) as f32 * KEPT,
+    );
+    slot.store(v.to_bits(), Relaxed);
+    v
+}
+
+type Table = std::sync::OnceLock<Vec<std::sync::atomic::AtomicU32>>;
+
 /// **How far a fold hangs (under nothing) or a hollow is worn (over it)** at
-/// a map point, metres: the table's (`sim::underfall::geology::lift`).
+/// a map point, metres: the table's (`sim::underfall::geology::lift`), kept
+/// every [`KEPT`] metres and straight between.
 pub(super) fn beds(x: f32, z: f32) -> f32 {
-    sim::underfall::geology::lift((x * 100.0).round() as i32, (z * 100.0).round() as i32) as f32
-        / 100.0
+    static BEDS: Table = Table::new();
+    let exact = |x: f32, z: f32| {
+        sim::underfall::geology::lift((x * 100.0).round() as i32, (z * 100.0).round() as i32) as f32
+            / 100.0
+    };
+    let (a, b) = ((x / KEPT).floor() * KEPT, (z / KEPT).floor() * KEPT);
+    let (s, t) = ((x - a) / KEPT, (z - b) / KEPT);
+    let at = |x: f32, z: f32| kept(&BEDS, x, z, exact);
+    let near = at(a, b) + (at(a + KEPT, b) - at(a, b)) * s;
+    let far = at(a, b + KEPT) + (at(a + KEPT, b + KEPT) - at(a, b + KEPT)) * s;
+    near + (far - near) * t
 }
 
 /// The rock's height over [`FLAT`] at a corner of the grid.
 fn raw(x: f32, z: f32) -> f32 {
+    static RAW: Table = Table::new();
+    kept(&RAW, x, z, worked)
+}
+
+/// [`raw`], worked out.
+fn worked(x: f32, z: f32) -> f32 {
     let beds = beds(x, z);
     // **A bed that slipped broke as it went**: blocks of it stand out and
     // are missing, so that a fold's edge is torn rock and not a swell.
     let torn = smooth((-beds - 0.5) / 3.0);
     let block = vnoise(0x70a1, x / 19.0, z / 19.0, 1) - 0.5;
-    let stone = vnoise(0x70a1, x / 7.0, z / 7.0, 2) - 0.5;
+    let stone = vnoise(0x70a1, x / 13.0, z / 13.0, 2) - 0.5;
     // Most on the face; the long side is broken only a little.
     let face = 0.25 + 0.75 * smooth((slope(x, z, 4.0) - 0.15) / 0.3);
     let broken = torn * face * (5.0 * block + 3.0 * stone);
@@ -241,7 +269,7 @@ fn plates() -> &'static [Option<Plate>] {
                 let b = broken(Vec2::new(at.x / LONG, at.y));
                 // One in sixteen always, so that none is too wide.
                 let always = i.rem_euclid(4) == 1 && j.rem_euclid(4) == 1;
-                (always || h(3) < 0.02 + 0.75 * b * b).then(|| Plate {
+                (always || h(3) < 0.02 + 0.5 * b * b).then(|| Plate {
                     at,
                     tone: 1.0 + (h(4) - 0.5) * (0.20 + 0.40 * b),
                     tilt: Vec2::new(h(5) - 0.5, h(6) - 0.5) * (0.4 + 0.9 * b),

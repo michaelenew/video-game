@@ -1495,7 +1495,7 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     // rebuilt for it.
     let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry
         || (look.id == ArenaId::UNDERFALL
-            && (crate::forms::cavern::is_roof(s) || crate::forms::stone::kind_of(s).is_some()));
+            && crate::forms::stone::kind_of(s).is_some());
     Some((look, v3(place.at), hangs, lod))
 }
 
