@@ -11,8 +11,10 @@
 //! the first view is built whole (`stream::Pace::OPENING`: the same pass with
 //! none of its caps, everything within reach of the camera the fighter really
 //! looks from), then while the pipelines that view asked for compile
-//! (`crate::warm`'s primers and every new kind of box), and only then does the
-//! cover lift. The simulation does not run behind it (offline), so the
+//! (`crate::warm`'s primers and every new kind of box) and the character
+//! models that view draws arrive (the seats' own and the lying hunter: in a
+//! browser they come over the network), and only then does the cover lift
+//! (`view::opening`). The simulation does not run behind it (offline), so the
 //! player's first second is the first second they see. Mid-play streaming is
 //! unchanged and keeps its caps.
 //!
@@ -26,17 +28,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use bevy::prelude::*;
 use bevy::render::render_resource::PipelineCache;
 use bevy::render::{Render, RenderApp, RenderSet};
+use sim::state::MAX_PLAYERS;
+use view::opening::{lifts, settle};
 
 use crate::stream::Stream;
-
-/// How many frames after the first view is built the cover stays: the
-/// primers live three, and the pipelines they ask for are specialised a
-/// frame behind.
-const AFTER_BUILT: u32 = 5;
-
-/// The longest the cover waits for the pipelines, in seconds. A cover that
-/// never lifts is worse than a pipeline that arrives late.
-const AT_MOST: f32 = 20.0;
 
 #[derive(Resource, Default)]
 pub struct Hold {
@@ -47,6 +42,8 @@ pub struct Hold {
     /// How long the first view took to build, in milliseconds.
     pub built_ms: f32,
     frames: u32,
+    /// Frames on end with everything the view needs there.
+    settled: u32,
     waited: f32,
     began: Option<f32>,
     lifted: bool,
@@ -126,6 +123,8 @@ fn hold(
     st: Res<Stream>,
     maps: Res<crate::still::Maps>,
     idle: Res<PipelinesIdle>,
+    rigs: Res<crate::models::Rigs>,
+    hunter: Res<crate::hunter::Hunter>,
     real: Res<Time<Real>>,
     mut hold: ResMut<Hold>,
     mut cover: Query<&mut Node, With<Cover>>,
@@ -138,18 +137,25 @@ fn hold(
     if wanted && st.is_opened() {
         hold.frames += 1;
         hold.waited += real.delta_secs();
-        let warm = hold.frames > AFTER_BUILT && maps.is_current() && idle.0.load(Ordering::Relaxed);
-        if warm || hold.waited > AT_MOST {
+        let w = &sim.cur;
+        let models = hunter.arrived(w)
+            && (0..MAX_PLAYERS).all(|i| {
+                let class = w.players[i].class;
+                !w.is_present(i) || !crate::models::drawn(class) || rigs.ready(i, class)
+            });
+        hold.settled = settle(hold.settled, models && maps.is_current());
+        let idle = idle.0.load(Ordering::Relaxed);
+        if lifts(hold.settled, idle, hold.waited) {
             hold.lifted = true;
             held = false;
             crate::platform::log(&format!(
                 "opening: cover lifts {} frames after the view was built, held {:.0} ms{}",
                 hold.frames,
                 (real.elapsed_secs() - hold.began.unwrap_or(0.0)) * 1000.0,
-                if warm {
-                    ""
-                } else {
-                    " (pipelines not idle: gave up)"
+                match (models, idle) {
+                    (true, true) => "",
+                    (false, _) => " (models not loaded: gave up)",
+                    (true, false) => " (pipelines not idle: gave up)",
                 }
             ));
         }
@@ -159,6 +165,7 @@ fn hold(
         // valley is opened afresh.
         hold.lifted = false;
         hold.frames = 0;
+        hold.settled = 0;
         hold.waited = 0.0;
         hold.began = None;
     }

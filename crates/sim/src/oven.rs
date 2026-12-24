@@ -1653,6 +1653,8 @@ scalars! {
     BreedDiveHurt,    "Breeding", "A swimmer with less than this share of its health is hurt: it stays deep and comes up in turns", Fixed, 0, fx(1,1);
     BreedUpEvery,     "Breeding", "A hurt or fleeing swimmer comes up once in", Frames, 60, 3600;
     BreedUpFor,       "Breeding", "and stays up (a reaction and a swing at the least: 15 and 24)", Frames, 39, 1200;
+    BreedSwarmShy,        "Breeding", "A swarm's members stay this far off the face of what is solid (m)", Fixed, 0, fx(2,1);
+    BreedSwarmFan,        "Breeding", "Past the end of it they fan back round at this many metres back a metre along (less, the wider)", Fixed, fx(1,4), fx(4,1);
     // **A shot through water** (`crate::water`, the owner: "water realism
     // less important than fun water fights. A bit of slowness but don't make
     // it painful", and "fire on water burns less, not 0"): appended.
@@ -1801,8 +1803,10 @@ scalars! {
     BredBroadFront,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its width", Fixed, fx(1,4), fx(2,1);
     BredBroadRear,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its width", Fixed, fx(1,4), fx(2,1);
     BredBroadEnds,    "Bred creatures", "A trunk broader than it is long: its chest and its hips are each this share of its length", Fixed, fx(1,10), fx(2,5);
+    BredBroadMost,    "Bred creatures", "A trunk broader than it is long: and it is no wider than this many times its length", Fixed, fx(1,2), fx(4,1);
     BredBackShows,    "Bred creatures", "At least this share of a sail or a ridge stands clear of the flesh under it", Fixed, 0, fx(1,1);
     BredShellOver,    "Bred creatures", "A shell on a level back stands over the flesh by this share of the trunk's half-depth", Fixed, 0, fx(1,1);
+    BredLegRoom,      "Bred creatures", "A creature that splays its legs keeps this share of how far they stand out of rock", Fixed, 0, fx(3,2);
     // **The climb out of the water, and the stroke** (2026-12-24, the owner:
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
@@ -1823,6 +1827,10 @@ scalars! {
     LiftEase,         "Light catches", "A slab takes this long to come to its speed, and to stop", Frames, 1, 120;
     LiftBack,         "Light catches", "A slab left goes back this many times quicker", Int, 1, 6;
     LiftOver,         "Light catches", "A jumper this high over a slab is riding it still (m)", Fixed, fx(1,1), fx(20,1);
+    // **What a landing costs, softened** (2026-12-24, `World::fall_softened`).
+    FallWater,        "Air", "Fall, into water this much of it is left (%)", Int, 0, 100;
+    FallWaterFrom,    "Air", "Fall, water from this deep takes it (m)", Fixed, fx(1,20), fx(3,2);
+    FallMost,         "Air", "Fall, in the Underfall never more than this much of a whole bar (%)", Int, 1, 100;
 }
 
 // ---------------------------------------------------------------------------

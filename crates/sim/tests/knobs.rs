@@ -356,8 +356,12 @@ const EXEMPT: &[(&str, &str)] = &[
         "Level data, like the homes' own coordinates in `breed::homes`: the least metres between any two of the Underfall's creatures' homes, which the three tables of points were laid out to and `tests/bred_world.rs` measures pair by pair. A different number is a different layout, not a different feel.",
     ),
     (
-        "const STEP: Fx = fx(2, 1)",
-        "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found and a wall beside it is not. Not a feel number; how far a swarm spreads is its gene.",
+        "const STEP: Fx = fx(1, 1)",
+        "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found, and what stands higher is kept off as a wall. Not a feel number; how far a swarm spreads is its gene.",
+    ),
+    (
+        "const HALF: Fx = fx(1, 2)",
+        "Half of `breed::swarm`'s own STEP above: the band over which a solid goes from stood on to kept off, so no member jumps as the middle steps up.",
     ),
     (
         "const GOLDEN: Fx = Fx::from_raw(25_033)",

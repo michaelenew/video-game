@@ -261,14 +261,20 @@ fn caps(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("caps".into()))
 }
 
-/// The two faces, given to egui once -- and **a click is a press and a letting
-/// go in the same place, however slow**. Egui's own rule is that one held for
-/// 0.8 s is no click at all, and it counts in pictures drawn: on a machine
-/// that takes a second over each, every click was too long, and the menu did
-/// nothing (the page's room check, 2026-12-24). Somebody who presses slowly
-/// met the same.
-fn dress(ctx: &egui::Context) {
+/// **A press is a click however slow the pictures come.** egui takes a button
+/// held longer than 0.8 s for the start of a drag, and it tells the time by
+/// frames: a page under about one frame a second, as one is while its graphics
+/// are being prepared, has every quick press end a whole frame later, and no
+/// button on it could be pressed (2026-12-24). Nothing here is done by holding
+/// a press still, so there is nothing to tell it from; a slider is dragged by
+/// moving.
+fn clicks_at_any_pace(ctx: &egui::Context) {
     ctx.options_mut(|o| o.input_options.max_click_duration = f64::INFINITY);
+}
+
+/// The two faces, given to egui once.
+fn dress(ctx: &egui::Context) {
+    clicks_at_any_pace(ctx);
     let mut fonts = egui::FontDefinitions::default();
     for (name, bytes) in [
         ("words", crate::typeface::WORDS_TTF),
@@ -844,46 +850,6 @@ mod tests {
         }
     }
 
-    /// A choice pressed and let go two seconds later is chosen: a picture on
-    /// a slow machine can take longer than egui lets a click last.
-    #[test]
-    fn a_slow_press_is_a_click() {
-        let ctx = egui::Context::default();
-        dress(&ctx);
-        let press = |pressed| egui::Event::PointerButton {
-            pos: egui::pos2(30.0, 20.0),
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::default(),
-        };
-        let mut chosen = Vec::new();
-        for (time, events) in [
-            (0.0, vec![egui::Event::PointerMoved(egui::pos2(30.0, 20.0))]),
-            (2.0, vec![]),
-            (4.0, vec![press(true)]),
-            (6.0, vec![press(false)]),
-            (8.0, vec![]),
-        ] {
-            let input = egui::RawInput {
-                time: Some(time),
-                events,
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(900.0, 500.0),
-                )),
-                ..Default::default()
-            };
-            let _ = ctx.run(input, |ctx| {
-                egui::Area::new(egui::Id::new("t"))
-                    .fixed_pos(egui::Pos2::ZERO)
-                    .show(ctx, |ui| {
-                        chosen.push(choice(ui, "Everything else", 24.0, false).clicked());
-                    });
-            });
-        }
-        assert_eq!(chosen.iter().filter(|c| **c).count(), 1, "{chosen:?}");
-    }
-
     /// Back is always up one, and the landing is the top.
     #[test]
     fn back_goes_up_one_and_stops_at_the_landing() {
@@ -952,5 +918,52 @@ mod tests {
             assert!(!lands(&Options::from_query(q)), "{q}");
         }
         assert!(lands(&Options::from_query("front=hunts")));
+    }
+
+    /// Down on one frame and up on the next, `apart` seconds later.
+    fn pressed(ctx: &egui::Context, apart: f64) -> bool {
+        let at = egui::pos2(20.0, 20.0);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut clicked = false;
+        for (k, events) in [
+            vec![egui::Event::PointerMoved(at)],
+            vec![],
+            vec![button(true)],
+            vec![button(false)],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let input = egui::RawInput {
+                time: Some(k as f64 * apart),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::Area::new("a".into())
+                    .fixed_pos(egui::Pos2::ZERO)
+                    .show(ctx, |ui| {
+                        clicked |= ui
+                            .add_sized([80.0, 40.0], egui::Button::new("go"))
+                            .clicked();
+                    });
+            });
+        }
+        clicked
+    }
+
+    #[test]
+    fn a_press_is_a_click_at_under_a_frame_a_second() {
+        let slow = egui::Context::default();
+        assert!(!pressed(&slow, 1.5), "egui's own limit has gone: drop ours");
+        let ours = egui::Context::default();
+        clicks_at_any_pace(&ours);
+        assert!(pressed(&ours, 1.5));
+        assert!(pressed(&ours, 1.0 / 60.0));
     }
 }

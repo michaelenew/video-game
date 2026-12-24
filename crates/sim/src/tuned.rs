@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1114] = [
+pub const SCALARS: [i32; 1121] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -988,6 +988,8 @@ pub const SCALARS: [i32; 1114] = [
            32768, // breeding.a_swimmer_with_less_than_this_share_of_its_health_is_hurt:_it_stays_deep_and_comes_up_in_turns = 0.5
              360, // breeding.a_hurt_or_fleeing_swimmer_comes_up_once_in = 360
               90, // breeding.and_stays_up_(a_reaction_and_a_swing_at_the_least:_15_and_24) = 90
+           16384, // breeding.a_swarm's_members_stay_this_far_off_the_face_of_what_is_solid_(m) = 0.25
+           65536, // breeding.past_the_end_of_it_they_fan_back_round_at_this_many_metres_back_a_metre_along_(less,_the_wider) = 1
            49152, // water.a_shot_under_water_travels_at_(x_speed) = 0.75
            39322, // water.a_shot's_damage_fades_under_water_to_no_less_than_(x_damage) = 0.6
           655360, // water.a_shot's_damage_is_at_its_least_after_this_much_water_along_its_path_(m) = 10
@@ -1105,8 +1107,10 @@ pub const SCALARS: [i32; 1114] = [
            58982, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_width = 0.9
            51118, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_width = 0.78
            17695, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_and_its_hips_are_each_this_share_of_its_length = 0.27
+           58982, // bred_creatures.a_trunk_broader_than_it_is_long:_and_it_is_no_wider_than_this_many_times_its_length = 0.9
            29491, // bred_creatures.at_least_this_share_of_a_sail_or_a_ridge_stands_clear_of_the_flesh_under_it = 0.45
            19661, // bred_creatures.a_shell_on_a_level_back_stands_over_the_flesh_by_this_share_of_the_trunk's_half-depth = 0.3
+           52429, // bred_creatures.a_creature_that_splays_its_legs_keeps_this_share_of_how_far_they_stand_out_of_rock = 0.8
                8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
               26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
           262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4
@@ -1122,6 +1126,9 @@ pub const SCALARS: [i32; 1114] = [
               30, // light_catches.a_slab_takes_this_long_to_come_to_its_speed,_and_to_stop = 30
                2, // light_catches.a_slab_left_goes_back_this_many_times_quicker = 2
           393216, // light_catches.a_jumper_this_high_over_a_slab_is_riding_it_still_(m) = 6
+              25, // air.fall,_into_water_this_much_of_it_is_left_(%) = 25
+           19661, // air.fall,_water_from_this_deep_takes_it_(m) = 0.3
+              33, // air.fall,_in_the_underfall_never_more_than_this_much_of_a_whole_bar_(%) = 33
 ];
 
 #[rustfmt::skip]

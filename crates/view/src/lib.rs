@@ -23,6 +23,7 @@ pub mod interp;
 pub mod lean;
 pub mod ledge;
 pub mod math;
+pub mod opening;
 pub mod play;
 pub mod pose;
 pub mod scythe;
