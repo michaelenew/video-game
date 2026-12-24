@@ -37,7 +37,7 @@ she swings about 270 times and touches nothing, while it begins three moves or f
 shows 0.77 m to a shot from the side, from 1.13. **Answered,
 05:25Z**: not the flesh. A level swing passes over any short bred body when there are no critters about
 (`state.rs`, the `Swing` arm); with that condition gone she wins 40 of 40, fleshed or thin. The
-Engine lead has it (`notes/next/README.md`).
+Engine mended it (3c009e41).
 
 # Sixteen more (2026-12-24)
 
