@@ -12,7 +12,8 @@
 id to resume, at most MAX_RESUMES times. Reports are written beside the run logs
 (/tmp/blind-logs; BLIND_LOGS overrides).
 
-`ready` takes --force (take a slot that looks busy) and --stale-ok (run an older build).
+`ready` takes --force (take a slot that looks busy), --stale-ok (run an older build) and
+--hands (the jumps are the tester's own: `hop`; no `climb`, and `go` only walks).
 --root names the checkout the play servers run from (found from the running servers
 otherwise). Python 3 standard library only.
 """
@@ -350,6 +351,17 @@ def pin_path(root, slot):
     return os.path.join(root, "rig", "slot-start", str(slot))
 
 
+def hands_path(root, slot):
+    """Beside the pin: this slot's walk judges hops, so play-mcp.py passes `--hands`."""
+    return pin_path(root, slot) + ".hands"
+
+
+def unpin(root, slot):
+    for p in (pin_path(root, slot), hands_path(root, slot)):
+        if os.path.isfile(p):
+            os.remove(p)
+
+
 def stale_sources(root):
     """-> None if the play binary is built and newer than its sources, else why not."""
     binary = os.environ.get("PLAY_BIN") or os.path.join(root, "target", "release", "play")
@@ -467,7 +479,7 @@ def status():
     return 0
 
 
-def ready(args, root, force, stale_ok):
+def ready(args, root, force, stale_ok, hands=False):
     if len(args) not in (1, 2, 4):
         sys.stderr.write(__doc__)
         return 2
@@ -483,13 +495,18 @@ def ready(args, root, force, stale_ok):
         print("not ready: " + why)
         return 1
     os.makedirs(os.path.join(root, "rig", "slot-start"), exist_ok=True)
-    for slot in SLOTS:
+    for slot, cls in zip(SLOTS, classes):
         with open(pin_path(root, slot), "w", encoding="utf-8") as f:
-            f.write(scenario + "\n")
+            f.write("%s %s\n" % (scenario, cls))
+        if hands:
+            with open(hands_path(root, slot), "w", encoding="utf-8") as f:
+                f.write("on\n")
+        elif os.path.isfile(hands_path(root, slot)):
+            os.remove(hands_path(root, slot))
         state = load_state(slot)
         state["ready"] = {"at": time.time(), "scenario": scenario}
         save_state(slot, state)
-    print("ready (%s). Send these three Agent calls in ONE message:" % root)
+    print("ready (%s)%s. Send these three Agent calls in ONE message:" % (root, ", hands mode" if hands else ""))
     for slot, cls in zip(SLOTS, classes):
         print('  subagent_type="blind-playtester-%d" prompt="start %s %s"' % (slot, scenario, cls))
     return 0
@@ -504,8 +521,7 @@ def collect(dest, root):
         if word == "reserved" and ran:  # the round used fewer testers than slots
             state.pop("ready", None)
             save_state(slot, state)
-            if os.path.isfile(pin_path(root, slot)):
-                os.remove(pin_path(root, slot))
+            unpin(root, slot)
             print("slot %d: no tester was sent; released" % slot)
             continue
         if word in ("playing", "reserved", "stopped"):
@@ -525,8 +541,8 @@ def collect(dest, root):
             print("slot %d: no finished walk" % slot)
         if more:
             print("\n".join(more))  # stays pinned for the resume
-        elif os.path.isfile(pin_path(root, slot)):
-            os.remove(pin_path(root, slot))
+        else:
+            unpin(root, slot)
     return 0
 
 
@@ -546,7 +562,7 @@ def finish(slot, transcript):
 
 
 def main(argv):
-    opts = {"--force": False, "--stale-ok": False}
+    opts = {"--force": False, "--stale-ok": False, "--hands": False}
     root, args, i = None, [], 0
     while i < len(argv):
         if argv[i] in opts:
@@ -559,7 +575,7 @@ def main(argv):
         i += 1
     cmd, rest = (args[0], args[1:]) if args else ("", [])
     if cmd == "ready":
-        return ready(rest, server_root(root), opts["--force"], opts["--stale-ok"])
+        return ready(rest, server_root(root), opts["--force"], opts["--stale-ok"], opts["--hands"])
     if cmd == "status" and not rest:
         return status()
     if cmd == "collect" and len(rest) == 1:

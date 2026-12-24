@@ -17,6 +17,7 @@
 
 mod bot;
 mod hand;
+mod hop;
 mod intent;
 mod jump;
 mod loot_c;
@@ -25,6 +26,7 @@ mod morph;
 #[doc(hidden)]
 pub use lures::set_test_cues;
 mod observe;
+mod passing;
 mod path;
 mod reach;
 mod round;
@@ -94,6 +96,12 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         they say why (`stuck: ...`). A body come back into view wakes an intent only
         if it is the one named; a creature never seen before still wakes; the rest
         are listed in the reply.
+HOP     hop [at <x> <z>] [run 3m|0.5s] [hold 0.6s] [left|right|back] [air <dir> [after 0.3s]] [dodge [0.3s]]
+        you make one jump yourself, toward the look (`at`: the look goes to a place on your screen first).
+        Left out: no run-up, the jump held all the way, the same key held in the air, no dodge. `air`
+        takes forward back left right none. The look stays yours. It ends when you land, hang by your
+        hands or are afloat, and says how it went against what the crosshair was on at take-off.
+        hops: the jumps you have made and how each went.
 BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [10s] | fight <id|near> [8s]
         You say what; a bot plays the stick. target: a creature id (c3), a name from the `landmarks:`
         line, `down` (the last lower place you stood), or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
@@ -164,6 +172,20 @@ STRIP   strip [run]: each reply that ended time, numbered: `  7  02:10  arrived 
         where it forks. A picture is `r1:7` to name a run's own; the last 200 of a run are kept.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
+/// Help where the jumps are the tester's own: nothing that jumps for them.
+fn hands_help(help: &str) -> String {
+    let climbs = "`climb` takes the stones and steps up toward the target as far as they go. ";
+    help.replace("climb <target> [30s] | ", "")
+        .replace(climbs, "")
+        .replace("go, climb, get away", "go, get away")
+        .replace("climb 60s, ", "")
+        .replace(
+            "hops what your\n        class can hop, and goes",
+            "walks and never jumps (the jumps are yours, with `hop`), and goes",
+        )
+        + "\nJUMPS   in this session every jump is your own (`hop`, or `raw`): there is no `climb`, and `go`\n        stops where a jump comes in."
+}
+
 /// The help text. `cut` is `Some('n')` for a Novice session, so a
 /// tester sees only the commands that work; `None` shows all.
 pub fn help_for(cut: Option<char>) -> String {
@@ -222,10 +244,12 @@ pub enum Kind {
     Pet,
     /// Somebody spoke to her: the dying hunter's orders. Told, never a wake.
     Says,
+    /// What is stood on starting or ceasing to move. Told, never a wake.
+    Ground,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 17] = [
+    const ALL: [(Kind, &'static str); 18] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -243,6 +267,7 @@ impl Kind {
         (Kind::Cap, "cap"),
         (Kind::Pet, "pet"),
         (Kind::Says, "says"),
+        (Kind::Ground, "ground"),
     ];
 
     fn name(self) -> &'static str {
@@ -352,6 +377,8 @@ pub struct Session {
     pub(crate) picture: bool,
     /// Silent replay of a log: no pictures are written.
     replaying: bool,
+    /// A long walk's reply says what was passed on the way (`passing.rs`).
+    passing: bool,
     /// `--sight scene`: obs says what fills the view, in neutral words
     /// (`eye::words`), and the cost of the last one, in milliseconds.
     scene_words: bool,
@@ -429,6 +456,14 @@ pub struct Session {
     pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
+    /// The harness's own climber for `climb course` (`seam.rs`). **Never a
+    /// tester's**: it knows the climb's table, so it shows the way.
+    pub(crate) pilot: bool,
+    /// The jumps are the tester's own: no `climb`, and `go` only walks.
+    pub(crate) hands: bool,
+    /// The jumps made by `hop` since `start`.
+    pub(crate) hops: Vec<hop::Rec>,
+    pub(crate) riding: hop::Riding,
     /// The review strip: every run's pictures (`strip.rs`).
     pub(crate) strip: strip::Strip,
     /// Frames stepped since the session began, for knowing whether a line ran time.
@@ -500,6 +535,9 @@ const PLAIN_AT: (f32, f32) = (-46.0, 181.0);
 /// Where `start underfall_hill` stands them: the last step of the builder's
 /// hill's front way (`spray::WAYS`), facing the hilltop.
 const HILL_AT: (f32, f32) = (-162.3, 398.7);
+/// Where `start underfall_root` stands them: the low end of the great trunk's long root,
+/// clear of the water, facing the trunk (`sim::underfall::root::ROOTS`).
+const ROOT_AT: (f32, f32) = (-112.0, 637.6);
 
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
@@ -535,6 +573,7 @@ impl Session {
             picture: false,
             replaying: false,
             scene_words: false,
+            passing: true,
             scene_ms: 0.0,
             fall_log: Vec::new(),
             chain: Chain::default(),
@@ -555,6 +594,10 @@ impl Session {
                 | Kind::Stuck.bit()
                 | Kind::Cap.bit(),
             windup_within: 10.0,
+            pilot: false,
+            hands: false,
+            hops: Vec::new(),
+            riding: hop::Riding::default(),
             heard: Vec::new(),
             bolted: false,
             stopped_kinds: Vec::new(),
@@ -603,6 +646,28 @@ impl Session {
         let o = self.w.map_origin();
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         self.w.players[0].pos = V3::new(f(x), f(y), f(z)).sub(o);
+    }
+
+    /// Switch the harness's climber on (`seam.rs`): tests and
+    /// `examples/skill_course.rs` only. No command of a tester's does this.
+    #[doc(hidden)]
+    pub fn pilot(&mut self, on: bool) {
+        self.pilot = on;
+    }
+
+    /// `--hands`: the jumps are the tester's own.
+    pub fn set_hands(&mut self, on: bool) {
+        self.hands = on;
+    }
+
+    /// The text of `help` for this session.
+    pub fn help(&self) -> String {
+        let cut = match self.morph.as_ref() {
+            Some(p) => Some(if self.camp.is_some() { 'b' } else { p.tag() }),
+            None => self.camp.is_some().then_some('n'),
+        };
+        let help = help_for(cut);
+        if self.hands { hands_help(&help) } else { help }
     }
 
     pub fn world(&self) -> &World {
@@ -701,7 +766,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -803,6 +868,7 @@ impl Session {
         let mut deep = false;
         let mut stones = false;
         let mut hill = false;
+        let mut root = false;
         let mut shore = false;
         let mut plain = false;
         let mut apron = false;
@@ -888,6 +954,7 @@ impl Session {
                 | "underfall_stones"
                 | "underfall_climb"
                 | "underfall_hill"
+                | "underfall_root"
                 | "underfall_shore"
                 | "underfall_plain"
         ) {
@@ -909,6 +976,7 @@ impl Session {
             deep = scn == "underfall_deep";
             stones = scn == "underfall_stones";
             hill = scn == "underfall_hill";
+            root = scn == "underfall_root";
             shore = scn == "underfall_shore";
             plain = scn == "underfall_plain";
             apron = scn == "underfall_climb";
@@ -1015,6 +1083,9 @@ impl Session {
         if hill {
             self.stand_facing_in(HILL_AT, 82.0, [65536, 0]);
         }
+        if root {
+            self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
+        }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
         self.morph = morph_on.then(|| morph::Play::wake(&self.w, true));
@@ -1062,7 +1133,7 @@ impl Session {
         // walked off round the plateau instead of to the place named (seen
         // 2026-12-22); one frame of standing there cures it, and wakes the
         // Novice.
-        if scn == "hall" || top || stones || hill {
+        if scn == "hall" || top || stones || hill || root {
             self.raw(0, 2, false);
             self.ran = 0;
             self.heard.clear();
@@ -1356,6 +1427,7 @@ impl Session {
             });
         }
         self.lure_events();
+        self.ride_frame(&before, &mut evs);
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -1509,7 +1581,7 @@ impl Session {
         let fight = |k: Kind| {
             matches!(
                 k,
-                Kind::Hit | Kind::Dealt | Kind::Kill | Kind::Dead | Kind::Fell
+                Kind::Hit | Kind::Dealt | Kind::Kill | Kind::Dead | Kind::Fell | Kind::Ground
             )
         };
         let mut told = 0;
@@ -1701,6 +1773,12 @@ impl Session {
         self.picture = on;
     }
 
+    /// Long walks say what was passed on the way (`passing.rs`): on unless
+    /// turned off. The walking is the same either way.
+    pub fn set_passing(&mut self, on: bool) {
+        self.passing = on;
+    }
+
     /// `--sight scene`: obs, and the reply to `start`, say what fills the view.
     pub fn set_scene_words(&mut self, on: bool) {
         self.scene_words = on;
@@ -1745,14 +1823,19 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
-                Some(if self.camp.is_some() { 'b' } else { p.tag() })
-            } else {
-                self.camp.is_some().then_some('n')
-            }),
+            "help" | "h" | "?" => self.help(),
+            "hop" => self.hop_cmd(args),
+            "hops" => self.hops_cmd(),
             "list" | "ls" => self.list(),
             "skill" => self.skill_cmd(args),
-            "start" => self.start(args),
+            "start" => {
+                let out = self.start(args);
+                if !out.starts_with("error") {
+                    self.hops.clear();
+                    self.riding = hop::Riding::default();
+                }
+                out
+            }
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
             "take" if self.at_the_offer(args) => self.take_class(args),
@@ -2370,9 +2453,14 @@ impl Session {
         let mut why: Option<String> = Some(format!("{}s", cap / 60));
         let mut hit_ev: Option<Ev> = None;
         let mut ran = 0;
+        // A `do goto` is a walk: what it passes is told, as a `go` tells it.
+        let mut walk = (self.passing && doing.name == "goto").then(|| passing::Walk::new(self));
         loop {
             if ran >= cap {
                 break;
+            }
+            if let Some(w) = walk.as_mut() {
+                w.watch(self, ran);
             }
             let (input, done) = self.intent_frame();
             if let Some(d) = done {
@@ -2422,7 +2510,9 @@ impl Session {
                 "arrived" | "done" | "stuck" | "dead" | "won" | "over"
             );
         self.did = Some((!finished).then(|| strip::Held::doing(doing, cap, ran)));
-        self.timed(ran, &all)
+        let held = self.did.clone().flatten();
+        let passage = walk.and_then(|w| w.finish(self, ran, held));
+        self.timed(ran, &all) + passage.as_deref().unwrap_or("")
     }
 }
 

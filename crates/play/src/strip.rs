@@ -254,12 +254,20 @@ impl Session {
 
     /// Keep a picture of the reply that just ended time. Returns its number.
     pub(crate) fn record_picture(&mut self, kind: String, reason: String) -> u32 {
-        if self.strip.runs.is_empty() {
-            return 0;
-        }
         let snap = Box::new(self.snapshot());
-        let frame = self.w.frame;
-        let run = &mut self.strip.runs[self.strip.cur];
+        self.keep_picture(self.w.frame, kind, reason, snap)
+            .unwrap_or(0)
+    }
+
+    /// Put a snapshot on the strip as the next picture of the run being played.
+    pub(crate) fn keep_picture(
+        &mut self,
+        frame: u32,
+        kind: String,
+        reason: String,
+        snap: Box<Snap>,
+    ) -> Option<u32> {
+        let run = self.strip.runs.get_mut(self.strip.cur)?;
         run.next += 1;
         let n = run.next;
         run.entries.push(Entry {
@@ -273,7 +281,7 @@ impl Session {
         if run.entries.len() > KEEP {
             run.entries.remove(0);
         }
-        n
+        Some(n)
     }
 
     /// A fresh first run, for a `start`.
@@ -594,5 +602,34 @@ impl Session {
         self.newcomers.clear();
         self.ran = 0;
         self.hunter = self.fresh_hunter();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sim::V3;
+    use sim::fixed::Fx;
+
+    /// A fork has the swim memory its picture had: ground the bot gave up *after* the picture
+    /// is not left alone in a fork from before it. Written into the memory by hand: it was a
+    /// climb off a sunk stone, until the stone went (2026-12-24).
+    #[test]
+    fn a_fork_forgets_the_water_given_up_after_its_picture() {
+        let at = |x: i32| V3::new(Fx::from_int(x), Fx::ZERO, Fx::ZERO);
+        let mut s = crate::Session::new();
+        s.run("start underfall novice");
+        s.bot_spent.push(at(1));
+        s.bot_swim = Some((at(2), 3.0, 4));
+        let r = s.run("step 1");
+        let pic: String = (r.split("pic=").nth(1))
+            .unwrap_or_else(|| panic!("no picture: {r}"))
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        s.bot_spent.push(at(5));
+        s.bot_swim = None;
+        s.run(&format!("fork {pic}"));
+        assert_eq!(s.bot_spent, vec![at(1)]);
+        assert_eq!(s.bot_swim, Some((at(2), 3.0, 4)));
     }
 }

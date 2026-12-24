@@ -95,6 +95,64 @@ def mmss(s):
     return "%d:%02d" % (int(s) // 60, int(s) % 60)
 
 
+HOP = re.compile(r"^hop (\d+): (\w+) -- from @(-?[\d.]+),(-?[\d.]+) y(-?[\d.]+) "
+                 r"to @(-?[\d.]+),(-?[\d.]+) y(-?[\d.]+)$")
+NEAR = 2.0  # misses that took off within this of each other (metres, flat) are one place
+
+
+def hop_lines(steps):
+    """The Hops section: every `hop` reply's own first line."""
+    hops = []
+    for s in steps:
+        if not (s["cmd"] or "").startswith(("hop ", "hop;")) and (s["cmd"] or "") != "hop":
+            continue
+        for l in s["reply"].splitlines():
+            m = HOP.match(l.strip())
+            if m:
+                x0, z0, y0, x1, z1, y1 = map(float, m.group(3, 4, 5, 6, 7, 8))
+                hops.append((m.group(2), (x0, z0, y0), (x1, z1, y1)))
+    if not hops:
+        return []
+    count = lambda w: sum(1 for h in hops if h[0] == w)
+    out = ["- **Hops**: %d (made %d, landed %d, missed %d, by the hands %d, in the water %d)" % (
+        len(hops), count("made"), count("landed"), count("missed"), count("hands"), count("water"))]
+    misses = [h for h in hops if h[0] in ("missed", "hands", "water")]
+    for word, a, b in misses[:12]:
+        out.append("  - %s: from @%.0f,%.0f y%.0f to @%.0f,%.0f y%.0f" % (
+            word, a[0], a[1], a[2], b[0], b[1], b[2]))
+    places = []  # (first take-off, how many)
+    for _, a, _ in misses:
+        for p in places:
+            if d2(p[0], a) <= NEAR:
+                p[1] += 1
+                break
+        else:
+            places.append([a, 1])
+    again = ["%d from @%.0f,%.0f y%.0f" % (n, a[0], a[1], a[2]) for a, n in places if n > 1]
+    if again:
+        out.append("  - missed again from the same place: " + "; ".join(again))
+    return out
+
+
+PASSED = re.compile(r"^passed walk=(\d+)s lines=(\d+) empty=(\d+)s(?: at=@(-?\d+),(-?\d+))?")
+
+
+def passed(steps):
+    """'What was passed', from the side lines a long walk leaves in its reply's log
+    record: the walks, their lines, and the longest stretch with nothing in it."""
+    walks = [(m, s["frame"]) for s in steps for l in s["reply"].splitlines()
+             for m in [PASSED.match(l)] if m]
+    if not walks:
+        return "no long walk"
+    worst, frame = max(walks, key=lambda w: int(w[0].group(3)))
+    text = "%d long walks (%d s), %d lines" % (
+        len(walks), sum(int(m.group(1)) for m, _ in walks), sum(int(m.group(2)) for m, _ in walks))
+    if int(worst.group(3)) == 0:
+        return text + "; no stretch with nothing in it"
+    return text + "; longest stretch with nothing: %s s at @%s,%s (walk ending f%d)" % (
+        worst.group(3), worst.group(4), worst.group(5), frame)
+
+
 def section_report(text):
     """Pick the tester's wants and stopping words out of its report."""
     wants, stop, in3b, in4 = [], [], False, False
@@ -183,6 +241,8 @@ def main(argv):
     sight = next((e["text"].strip() for e in entries if e["kind"] == "SIGHT"), "text (no SIGHT record: an older log)")
     P("- **Sight mode**: %s" % sight)
     P("- **Tester model**: %s" % tester_model(opt["--model"], opt["--transcript"]))
+    if any(e["kind"] == "HANDS" for e in entries):
+        P("- **Hands mode**: the jumps were the tester's own (`climb` off, `go` only walked)")
     calls = [s for s in steps if s["cmd"]]
     forks = [s["cmd"] for s in calls if s["fork"]]
     started = [s for s in calls if s["cmd"].startswith("start")]
@@ -230,6 +290,8 @@ def main(argv):
     P("- **Lures reached** (marker `%s`): %s" % (opt["--marker"], "; ".join(
         "f%d `%s`" % (f, n[:80]) for n, f in sorted(seen.items(), key=lambda kv: kv[1])) or "none"))
 
+    P("- **What was passed**: " + passed(steps))
+
     # stuck / stalls
     stuck = []
     for s in steps:
@@ -269,6 +331,8 @@ def main(argv):
     if last:
         wk = [l for l in last["reply"].splitlines() if l.startswith("woke:")]
         P("- **Last reply** f%d after `%s`: %s" % (last["frame"], last["cmd"], wk[0] if wk else "(no woke line)"))
+
+    out.extend(hop_lines(steps))
 
     # the tester's own words
     if rep:

@@ -1,0 +1,68 @@
+REPORT
+
+1. What I did, in order
+frame 0: Started `underfall novice`. I was among wreck pieces at -21,24. A Brackenmaw (m0, 7000 hp) prowled 90 m away and lakestilt herds grazed nearby. Bare hands only.
+frame 60: Walked west toward the wagon. The Brackenmaw was head-down, feeding on the herd.
+frame 136-275: Took the wheelwright's maul, then the boiled jerkin, the guard's spear (which set the maul down), and the mail coat (which set the jerkin down). Wore the mail coat (50%, about 600 damage), spear on lmb.
+frame 498: Took a pot of drover's salve (1/2).
+frame 522-1310: `look round`. Ran `climb waterfall`. The bot climbed the stones to y45 and stopped: "the steps end here". No jump up from the plateau was found.
+frame 1334-1934: Idled on the plateau (watch). Herd and Brackenmaw visible across the water.
+frame 1934-2643: Walked the plateau edges. Dead end: rock wall ahead, drops of about 9 m on the sides.
+frame 2937: Looked up at the wall. `climb` refused: no seen ground to jump to.
+frame 3452-3576: Returned to the lowland. `hop run 3m`: missed; rose 4 m but did not land on the ledge.
+frame 3950: Held jump into a green block: missed, stuck in a corner.
+frame 4445-4472: `go` toward the crawler area. Took a second salve pot (2/2).
+frame 5247-5505: Approached the Brackenmaw (65 m off, grazing). `retreat m0` to back off.
+frame 5738: `get away from m0` said "cannot": no seen ground further away.
+frame 5421-5445: `fight b7` walked me onto the water's edge; "the herd bolts away from you" (frame 5738).
+frame 6075: Walked back to the cliff base. `climb waterfall` again: back to the y45 plateau (frame 7162).
+frame 7256-9315: Watched the lowland from the wagon valley. Herd stayed across the water.
+frame 9597-9621: `fight` started. A young lakestilt lay dead nearby, herd head-down over it. Brackenmaw 38 m off to my right.
+frame 10609: Retreated with `goto -30 40`.
+frame 10713-10818: Climbed stone steps by hand: `raw w+jump`, then a held jump that hung me from the hands.
+frame 11031-11101: Pulled up with `raw w 1s` onto a green ledge at y36. `climb waterfall` then took me back to the y45 plateau (frame 11518).
+frame 11518-12948: `go crag 90s` walked me down to a forest and water area (y0). Brackenmaw 35 m away (frame 12972). `get away from m0`.
+frame 13263-13790: Fought b9 (0.5 m four-legged). It rushed; I took 16 damage. Killed it at frame 13790.
+frame 14042-14566: Fought b16 (0.5 m six-legged), then b30 (2 m four-legged). Killed b30 at frame 14566, b16 at frame 15660.
+frame 15750-16526: Fought b12 (0.4 m two-legged). Killed at frame 16526.
+frame 16725-18560: Fought b10 (0.4 m six-legged; many rushes and retreats). Killed at frame 18560.
+frame 18913-19120: Fought b18 (3 m six-legged). Killed at frame 19120. b26 (6 m) then wound up a slab-hurl at a marked spot 7 m away; I retreated (frame 19180).
+frame 19180-24580: `go lid hole 90s`: long walk. Brackenmaw came within 76 m (frame 24580).
+frame 28204: `go lid hole` refused: "lid hole is up in the roof, about 125 m above your feet". Looked up (look 40/45, frame 28224): sky visible through it.
+frame 28249-35304: Watched (watch 100s, watch 60s). Herd bolted at frame 31704. Brackenmaw dragging a kill 82 m away at frame 31649.
+frame 36104: `score` reported 10:01 of play. Frame 36181: final `hop run 2m dodge` missed.
+Tape saved at frame 7:50 (session time) to /tmp/claude-0/s/186625692904/scratchpad/underfall_novice.tape (the game said "your play is kept for you").
+
+2. The moments
+Arrival: frame 0, among splintered boards by a wreck; a senior hunter lay hurt; the Brackenmaw was 90 m away.
+First sight: frame 0. Brackenmaw (m0) at 89.9 m, prowling. Lakestilt herd nearby.
+First fight: frame 13263-13295. I attacked b9 (0.5 m four-legged) after it began a rush; it hit me for 16. Earlier `fight` calls (frames 5421, 9597) only moved me around.
+First death: did not die. Lowest hp was 850/1000 (frame 18239 onward, and at the end).
+
+3. Where I was lost, bored or stuck
+frame 498-1310, 2463, 7162, 11518: `climb waterfall` kept stopping at y45 ("the steps end here"). I tried watching, walking the plateau edges, and a held jump. The top of the waterfall stones was never reached.
+frame 3452-3950: Hop attempts from the lowland ledge missed (hops 1, 2, 4).
+frame 5738: `get away from m0` returned "cannot" (no seen ground further away).
+frame 28204: `go lid hole` refused (the hole is 125 m up in the roof).
+frame 9315-9597 and 28249-35304: long watch periods with little to do; the herd stayed across the water.
+
+3b. Where I was when I stopped, and why
+frame 36181: On the flat lowland at -50.8,60.0, y9.0, hp 850/1000, spear with 13 blows left, mail coat 457 left. Reason: something else. I reached the 10-minute mark (10:01 per `score`) and had tried the untried items. Not dead; game not ended.
+What I still wanted: reach the top of the waterfall stones (the climb ended at y45 and no upper route was found), and deal with the Brackenmaw safely (not possible as a Novice with 7000 hp). Both were stopped by the terrain and the creature's strength.
+
+4. I wish I could ...
+- Climb the waterfall stones past y45 (frames 498, 1310, 2463, 7162, 11518). The bot's `climb` said "the steps end here" each time.
+- Know which ledges can be jumped to before trying (frames 3452-3950). Hop reports came only after each miss.
+- Get away from the Brackenmaw when it was close and the area was dead-ended (frame 5738: "cannot").
+- Carry a second weapon without setting the first down (frame 201 spear, frame 275 mail coat).
+
+5. It would be cool if ...
+- The herd and Brackenmaw interplay had a clearer map (frame 5738 "the herd bolts away from you"; frame 31649 "dragging its kill").
+- The lid hole had a route: sky was visible through it at frame 28224, but no path to it was offered.
+- `goto` worked as a plain command (it said "unknown_command"; `do goto` worked).
+
+6. Would I go on?
+Yes, for the waterfall climb and the lid hole. The game gave clear feedback, the herd and Brackenmaw felt alive, and fights had real stakes. The stone steps were hard to read, and the bot's climbs kept stopping at the same ledge, which was frustrating.
+
+7. Answers at pauses
+The game asked no questions at pauses.
