@@ -247,11 +247,7 @@ fn give_way(boxes: &mut [world::PartBox], along: [f32; 3], gone: f32, late: f32)
         let (s, c) = angle.sin_cos();
         let a = v[0] * along[0] + v[2] * along[2];
         let (a2, u2) = (a * c - v[1] * s, a * s + v[1] * c);
-        [
-            v[0] + along[0] * (a2 - a),
-            u2,
-            v[2] + along[2] * (a2 - a),
-        ]
+        [v[0] + along[0] * (a2 - a), u2, v[2] + along[2] * (a2 - a)]
     };
     let swung = |b: &mut world::PartBox, pivot: [f32; 3], to: [f32; 3], angle: f32| {
         let c = three(b.centre);
