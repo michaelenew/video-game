@@ -22,9 +22,9 @@ use bevy::pbr::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::render::mesh::MeshTag;
 use look::climb as paint;
-use sim::underfall::seam;
 use sim::V3;
 use sim::state::MAX_PLAYERS;
+use sim::underfall::seam;
 
 use crate::forms::{Kit, vnoise};
 use crate::lightwell::{Light, Sheet};
@@ -152,9 +152,9 @@ fn ring(
 pub fn slab_of(solid: &sim::arena::Solid) -> Option<usize> {
     (seam::LAID && solid.material == sim::arena::Material::Rock)
         .then(|| {
-            seam::slabs().iter().position(|d| {
-                d.solid.min == solid.min && d.solid.max == solid.max
-            })
+            seam::slabs()
+                .iter()
+                .position(|d| d.solid.min == solid.min && d.solid.max == solid.max)
         })
         .flatten()
 }
@@ -241,7 +241,10 @@ impl Edge {
             } else {
                 0.5 * (hash01(seed, (k * 4 + j) as u32, 53) - 0.5)
             };
-            (from + way * long * t + side * kink, 0.13 * (1.0 - t) + 0.015)
+            (
+                from + way * long * t + side * kink,
+                0.13 * (1.0 - t) + 0.015,
+            )
         })
     }
 }
@@ -582,7 +585,11 @@ fn glass_shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32, lit: f
             colour(0.35, facet),
         );
         kit.poly(
-            &[at(shoulder, rad, k), at(shoulder, rad, k + 1), root + axis * len],
+            &[
+                at(shoulder, rad, k),
+                at(shoulder, rad, k + 1),
+                root + axis * len,
+            ],
             out + axis * (rad * 2.5),
             colour(0.85, facet * 1.1),
         );
@@ -599,24 +606,101 @@ fn rest_light(size: u8, axis: Vec3, seed: u32) -> Mesh {
     let heart = axis * 0.5;
     // The ember: small, and never under a few pixels, so seven can be counted
     // from the ground.
-    speck(&mut s, heart + Vec3::Y * 0.1, 0.55, 5.0, paint::DEEP, paint::EMBER, MARK, unreached);
-    speck(&mut s, heart + Vec3::Y * 0.1, 0.18, 2.4, paint::CORE, paint::EMBER, MARK, unreached);
+    speck(
+        &mut s,
+        heart + Vec3::Y * 0.1,
+        0.55,
+        5.0,
+        paint::DEEP,
+        paint::EMBER,
+        MARK,
+        unreached,
+    );
+    speck(
+        &mut s,
+        heart + Vec3::Y * 0.1,
+        0.18,
+        2.4,
+        paint::CORE,
+        paint::EMBER,
+        MARK,
+        unreached,
+    );
     // The beacon.
-    speck(&mut s, axis * (long * 0.5), long * 0.75, 14.0, paint::DEEP, paint::BEACON, MARK, next);
-    speck(&mut s, axis * (long * 0.55), 0.55, 6.5, paint::CORE, paint::BEACON, MARK, next);
+    speck(
+        &mut s,
+        axis * (long * 0.5),
+        long * 0.75,
+        14.0,
+        paint::DEEP,
+        paint::BEACON,
+        MARK,
+        next,
+    );
+    speck(
+        &mut s,
+        axis * (long * 0.55),
+        0.55,
+        6.5,
+        paint::CORE,
+        paint::BEACON,
+        MARK,
+        next,
+    );
     // And a shaft of light standing over it, which the shader sizes by the
     // eye's distance: a thin bright line from across the pit.
     shaft(&mut s, paint::DEEP, next);
-    ring(&mut s, Vec3::Y * 0.06, (0.9, 0.0), (1.6, paint::BEACON), paint::GLOW, MARK, next);
-    ring(&mut s, Vec3::Y * 0.06, (1.6, paint::BEACON), (2.3, 0.0), paint::DEEP, MARK, next);
+    ring(
+        &mut s,
+        Vec3::Y * 0.06,
+        (0.9, 0.0),
+        (1.6, paint::BEACON),
+        paint::GLOW,
+        MARK,
+        next,
+    );
+    ring(
+        &mut s,
+        Vec3::Y * 0.06,
+        (1.6, paint::BEACON),
+        (2.3, 0.0),
+        paint::DEEP,
+        MARK,
+        next,
+    );
     // Lit: the light is in the crystal, with one soft halo round all of it.
     light_in(&mut s, size, axis, seed);
     for (t, r, k) in [(0.3, 0.8, 1.0), (0.6, 0.6, 0.7)] {
-        speck(&mut s, axis * (long * t), long * r, 5.0, paint::DEEP, paint::HALO * k, MARK, lit);
+        speck(
+            &mut s,
+            axis * (long * t),
+            long * r,
+            5.0,
+            paint::DEEP,
+            paint::HALO * k,
+            MARK,
+            lit,
+        );
     }
     let floor = Vec3::Y * 0.05;
-    ring(&mut s, floor, (0.0, paint::POOL), (1.3, paint::POOL * 0.7), paint::GLOW, MARK, lit);
-    ring(&mut s, floor, (1.3, paint::POOL * 0.7), (4.2, 0.0), paint::DEEP, MARK, lit);
+    ring(
+        &mut s,
+        floor,
+        (0.0, paint::POOL),
+        (1.3, paint::POOL * 0.7),
+        paint::GLOW,
+        MARK,
+        lit,
+    );
+    ring(
+        &mut s,
+        floor,
+        (1.3, paint::POOL * 0.7),
+        (4.2, 0.0),
+        paint::DEEP,
+        MARK,
+        lit,
+    );
     s.build()
 }
 
@@ -625,7 +709,14 @@ fn rest_light(size: u8, axis: Vec3, seed: u32) -> Mesh {
 fn shaft(s: &mut Sheet, rgb: [f32; 3], state: f32) {
     let base = s.p.len() as u32;
     for uv in [[-1.0f32, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]] {
-        s.lit(Vec3::ZERO, Vec3::ZERO, rgb, paint::BEACON, uv, [SHAFT, state]);
+        s.lit(
+            Vec3::ZERO,
+            Vec3::ZERO,
+            rgb,
+            paint::BEACON,
+            uv,
+            [SHAFT, state],
+        );
     }
     s.i.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     s.i.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
@@ -645,9 +736,26 @@ fn small_lights() -> (Mesh, Mesh, Vec3) {
             let r = |n: u32| hash01(c.seed, k, n);
             let way = Vec3::new(r(1) - 0.5, 1.0, r(2) - 0.5).normalize();
             let len = if k == 0 { 1.1 } else { 0.4 + 0.3 * r(3) };
-            crate::crystal::shard(&mut kit, at - way * 0.1, way, len, len * 0.14, 0.2, c.seed ^ k);
+            crate::crystal::shard(
+                &mut kit,
+                at - way * 0.1,
+                way,
+                len,
+                len * 0.14,
+                0.2,
+                c.seed ^ k,
+            );
         }
-        speck(&mut s, at + Vec3::Y * 0.6, 0.9, 3.0, paint::DEEP, paint::HALO * 1.6, GLOW, 1.0);
+        speck(
+            &mut s,
+            at + Vec3::Y * 0.6,
+            0.9,
+            3.0,
+            paint::DEEP,
+            paint::HALO * 1.6,
+            GLOW,
+            1.0,
+        );
     }
     (kit.build(), s.build(), origin)
 }
@@ -667,10 +775,43 @@ fn burst_light(k: usize) -> (Mesh, Vec3) {
         let st = &seam::STONES[i];
         let r = m(if st.wide > 0 { st.wide } else { st.half });
         let c = at(i) - origin + Vec3::Y * 0.06;
-        ring(&mut s, c, (0.0, 0.0), (r * 0.55, strength * 0.45), paint::DEEP, GLOW, 1.0);
-        ring(&mut s, c, (r * 0.55, strength * 0.45), (r * 0.9, strength), paint::GLOW, GLOW, 1.0);
-        ring(&mut s, c, (r * 0.9, strength), (r * 1.05, 0.0), paint::GLOW, GLOW, 1.0);
-        speck(&mut s, c + Vec3::Y * 0.35, 0.14, 2.2, paint::CORE, strength, GLOW, 1.0);
+        ring(
+            &mut s,
+            c,
+            (0.0, 0.0),
+            (r * 0.55, strength * 0.45),
+            paint::DEEP,
+            GLOW,
+            1.0,
+        );
+        ring(
+            &mut s,
+            c,
+            (r * 0.55, strength * 0.45),
+            (r * 0.9, strength),
+            paint::GLOW,
+            GLOW,
+            1.0,
+        );
+        ring(
+            &mut s,
+            c,
+            (r * 0.9, strength),
+            (r * 1.05, 0.0),
+            paint::GLOW,
+            GLOW,
+            1.0,
+        );
+        speck(
+            &mut s,
+            c + Vec3::Y * 0.35,
+            0.14,
+            2.2,
+            paint::CORE,
+            strength,
+            GLOW,
+            1.0,
+        );
         strength *= paint::STONE_FADE;
     }
     (s.build(), origin)
@@ -689,7 +830,12 @@ fn streak() -> Mesh {
         ] {
             quad(
                 &mut s,
-                [-w * width, w * width, Vec3::Z + w * 0.05, Vec3::Z - w * 0.05],
+                [
+                    -w * width,
+                    w * width,
+                    Vec3::Z + w * 0.05,
+                    Vec3::Z - w * 0.05,
+                ],
                 [a, a, 0.0, 0.0],
                 rgb,
                 STREAK,
@@ -697,8 +843,26 @@ fn streak() -> Mesh {
             );
         }
     }
-    speck(&mut s, Vec3::ZERO, 0.6, 6.0, paint::DEEP, paint::STREAK, STREAK, 1.0);
-    speck(&mut s, Vec3::ZERO, 0.24, 3.0, paint::CORE, paint::STREAK, STREAK, 1.0);
+    speck(
+        &mut s,
+        Vec3::ZERO,
+        0.6,
+        6.0,
+        paint::DEEP,
+        paint::STREAK,
+        STREAK,
+        1.0,
+    );
+    speck(
+        &mut s,
+        Vec3::ZERO,
+        0.24,
+        3.0,
+        paint::CORE,
+        paint::STREAK,
+        STREAK,
+        1.0,
+    );
     s.build()
 }
 
@@ -725,8 +889,26 @@ fn thread() -> Mesh {
 fn gather() -> Mesh {
     let mut s = Sheet::default();
     for (t, r) in [(-0.55, 0.45), (0.0, 0.55), (0.55, 0.42)] {
-        speck(&mut s, Vec3::Y * t, r, 4.0, paint::DEEP, paint::STREAK * 0.6, GLOW, 1.0);
-        speck(&mut s, Vec3::Y * t, r * 0.45, 2.0, paint::CORE, paint::STREAK * 0.7, GLOW, 1.0);
+        speck(
+            &mut s,
+            Vec3::Y * t,
+            r,
+            4.0,
+            paint::DEEP,
+            paint::STREAK * 0.6,
+            GLOW,
+            1.0,
+        );
+        speck(
+            &mut s,
+            Vec3::Y * t,
+            r * 0.45,
+            2.0,
+            paint::CORE,
+            paint::STREAK * 0.7,
+            GLOW,
+            1.0,
+        );
     }
     for k in 0..24u32 {
         let r = |n: u32| hash01(77, k, n);
@@ -836,7 +1018,12 @@ fn build(
                 Name::new("a slab's light"),
             ))
             .id();
-        solid(commands, slab_crystal(m(s.half), slab_seed(k)), Vec3::ZERO, e);
+        solid(
+            commands,
+            slab_crystal(m(s.half), slab_seed(k)),
+            Vec3::ZERO,
+            e,
+        );
         slab_roots.push((drift, at, e, m(s.half), slab_seed(k)));
     }
     let mut rest_solids = Vec::new();
@@ -1066,11 +1253,9 @@ fn draw(
         .then(|| seam::lights().nth(lit.min(seam::RESTS.len()) - 1))
         .flatten();
     show(&mut seen, built.lamp, at.is_some());
-    if let (Some(c), Ok(mut t), Ok(mut lamp)) = (
-        at,
-        places.get_mut(built.lamp),
-        lamps.get_mut(built.lamp),
-    ) {
+    if let (Some(c), Ok(mut t), Ok(mut lamp)) =
+        (at, places.get_mut(built.lamp), lamps.get_mut(built.lamp))
+    {
         t.translation = v3(c.at) + v3(c.dir) * 3.0;
         lamp.intensity = look::crystal::pool_lumens(c.size) * 0.12;
     }
@@ -1083,15 +1268,16 @@ fn draw(
             light[i] = Some(frame);
         }
         // Up while it is light and for as long after as a length takes to go.
-        let on = i < w.present()
-            && light[i].is_some_and(|f| f <= frame && frame - f < KEPT as u32);
+        let on = i < w.present() && light[i].is_some_and(|f| f <= frame && frame - f < KEPT as u32);
         let kept = |age: usize| {
             let f = frame.checked_sub(age as u32)?;
             let was = way[i][f as usize % (KEPT + 1)];
             (was.frame == f).then_some(was.at)
         };
         for (k, &e) in lengths.iter().enumerate() {
-            let ends = on.then(|| kept(k * STEP).zip(kept((k + 1) * STEP))).flatten();
+            let ends = on
+                .then(|| kept(k * STEP).zip(kept((k + 1) * STEP)))
+                .flatten();
             let Some((a, b)) = ends.filter(|(a, b)| a.distance_squared(*b) > 0.01) else {
                 show(&mut seen, e, false);
                 continue;

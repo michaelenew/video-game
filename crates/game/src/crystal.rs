@@ -245,7 +245,15 @@ const FACET_LIGHT: Vec3 = Vec3::new(0.35, -0.55, 0.45);
 /// long and `rad` across, with a pointed tip: a band of faces up to the
 /// shoulder and six facets to the point. Each face a flat colour, a step
 /// lighter toward the tip.
-pub(crate) fn shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32, pick: f32, seed: u32) {
+pub(crate) fn shard(
+    kit: &mut Kit,
+    root: Vec3,
+    axis: Vec3,
+    len: f32,
+    rad: f32,
+    pick: f32,
+    seed: u32,
+) {
     let a = axis.normalize();
     let u = a.any_orthonormal_vector();
     let v = a.cross(u);
