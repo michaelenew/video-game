@@ -22,3 +22,17 @@ recipe: flesh as a gene, off for the cast, with the table chosen again on fleshe
 
 **Kind 11's** four extra boxes are the wing's, folded in 4 and open in 6; mended by the flesh pass
 when it is fleshed. Wood rows 38, 54, 59, 60 do the same.
+
+**Row 17 and the Dual mage** (asked for by the coordinator; the scripted hunter, one fight from each metre
+5 to 44, `bredfight --kind 17 --class dual --from 5,6,...`):
+
+| | won | clock ran out | she dealt nothing | blows landed, mean |
+|---|---|---|---|---|
+| thin | 16 of 40 | 24 | 1 | 13.0 of 206 |
+| fleshed | 12 of 40 | 28 | 15 | 8.3 of 228 |
+
+Champion and Reaver win 40 of 40 both ways, a little slower (7.4 -> 8.1 s, 10.6 -> 12.1 s). So
+the clock was most of it already, and the fuller body adds something of its own: in 15 fights
+she swings about 270 times and touches nothing, while it begins three moves or fewer in 18. It
+shows 0.77 m to a shot from the side, from 1.13. **Not known**: whether the script stands off at a
+range where her blows pass it, or a player would meet this too. Watch one fight first.
