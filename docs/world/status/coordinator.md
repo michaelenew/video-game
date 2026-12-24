@@ -2449,3 +2449,16 @@ Underfall round 13 goes now.
   Frame time: no rise seen, 3% not provable on this machine.
 - The roof is performant; its look is still open (flat plates, pale
   bands, dotted far strata, roots across it).
+
+## 2026-12-24 12:48 UTC — Look's climb's lights merged (offer 26)
+
+- Merged whole (fast-forward): ec732e7e, gated at that commit on the
+  line 702876ba: PASS 443 s, 3516 passed, TIMING OK. Drawing only.
+  Slabs read as lifts (crystal rim, motes going up), rests lit / next /
+  dark, the catch drawn as light with a thread; glints, beams and sway
+  move again (the clock was never sent to the card).
+- Still wrong: the eye in the rest's stone for some frames of the catch
+  (Underfall's and Engine's mends are next); frame time not measured.
+- Waiting: Creature's 402c5935 (my gate running; its page load FAILED
+  at the rooms step, being re-run); Engine's falls f01e4b0f (my gate
+  next; put to the owner, my call is yes).
