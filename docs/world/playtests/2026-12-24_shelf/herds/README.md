@@ -14,6 +14,6 @@ little to see", "long walk over featureless green").
 - **A blind walk cannot tell whether a passing thing is noticed**: what happens inside a
   long `go` is not shown to the walker unless it stops. It can tell what draws one from afar.
 
-Asked for again: a way to heal (all three sat low for a long stretch), a way up past the 9.4 m
-gap on the mountain (all three), what an ability does (Reaver: the shadow; Elementalist: her
+Asked for again: a way to heal (Champion, Elementalist), a way up past the 9.4 m
+gap on the mountain (Reaver, Champion; the Elementalist found no way on to it), what an ability does (Reaver: the shadow; Elementalist: her
 tapped bolt "did nothing").
