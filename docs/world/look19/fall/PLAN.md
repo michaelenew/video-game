@@ -54,3 +54,12 @@ apron, before and after, with the vertices and the share of the screen. One new 
 ## How it is judged
 Reels at real speed from the wake, the shore, the apron and (C) inside; two frames half a second
 apart. The question: does any curve stay in one spot? If so it has failed.
+
+## The shape, from Underfall, 2026-12-24 00:32Z
+A draft of eight stations and two breaking rocks: docs/world/climb22/fall_stations.md on
+claude/world-underfall (rim at y 190, z 584; about 30 to 40 m wide; whole to y 135, ropes from 100,
+white at 15, the boil at 0). They are for the new climb. **Until it is laid out, draw against today's
+plane, z 586**: water leaning out from the rim would pass through ten of today's top stones.
+So the drawing takes a table of stations from the start (heights, widths and thicknesses theirs, the
+front held at z 586 for now), and changing the climb changes one table. A and B are then one head.
+Their box goes as soon as nothing here reads it (`forms::MOUTHS`); the patch is ready on their side.
