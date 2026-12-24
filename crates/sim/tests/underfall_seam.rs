@@ -1369,6 +1369,10 @@ fn nothing_to_go_to_but_the_next_step() {
         let at = |a: (i32, i32), by: f32| {
             (x - a.0 as f32 / 100.0).abs() < by && (z - a.1 as f32 / 100.0).abs() < by
         };
+        // The first rest's outcrop is part of the rest.
+        if seam::OUTCROP.iter().any(|r| at(r.0, 0.1)) {
+            return true;
+        }
         let course = sim::underfall::course::course();
         course
             .line
@@ -1590,7 +1594,8 @@ fn from_the_first_stands_nothing_else_is_ahead() {
                 at((cm_at(c.x), cm_at(c.z)), 60)
             });
             let piece = next.0 == "A2" && at(seam::STONES[2].at, 10);
-            if at(here.1, 30) || at(next.1, 30) || crystal || piece {
+            let outcrop = seam::OUTCROP.iter().any(|r| at(r.0, 10));
+            if at(here.1, 30) || at(next.1, 30) || crystal || piece || outcrop {
                 continue;
             }
             if far <= 9.5
@@ -1825,4 +1830,54 @@ fn the_first_step_is_met_from_the_shore_and_the_water() {
         }
     }
     assert!(bad.is_empty(), "not on it from {bad:?}");
+}
+
+/// **The outcrop holds nobody**: a Novice put anywhere on the first rest, or
+/// against the outcrop, walks to the middle of the rest.
+#[test]
+fn nobody_is_held_by_the_outcrop() {
+    if !seam::LAID {
+        return;
+    }
+    let middle = seam::RESTS[0].at;
+    let mut bad = Vec::new();
+    for turn in 0..64 {
+        for out in [200, 300, 380, 440] {
+            let way = (turn as f32 / 64.0) * std::f32::consts::TAU;
+            let at = (
+                middle.0 + (out as f32 * way.cos()) as i32,
+                middle.1 + (out as f32 * way.sin()) as i32,
+            );
+            let mut w = world(None, 1);
+            let feet = local(
+                &w,
+                V3::new(cm_of(at.0), cm_of(seam::RESTS[0].top), cm_of(at.1)),
+            );
+            if body_inside(&w, feet) {
+                continue;
+            }
+            put(&mut w, 0, feet);
+            idle(&mut w, 10);
+            let to = rest(&w, 0);
+            // Round the crystal if it is in the way: straight, then a side.
+            let got = [0u16, 8192, 57344].into_iter().any(|aside| {
+                let mut v = w.clone();
+                for k in 0..240 {
+                    let p = v.players[0];
+                    let turn = if k < 40 { aside } else { 0 };
+                    let yaw = toward_of(p.pos, to).wrapping_add(turn);
+                    v.advance([Input::aimed(Input::W, yaw), Input::new(0)]);
+                    let p = v.players[0];
+                    if p.grounded && p.pos.y == to.y && p.pos.sub(to).flat_len() < Fx::ONE {
+                        return true;
+                    }
+                }
+                false
+            });
+            if !got {
+                bad.push(at);
+            }
+        }
+    }
+    assert!(bad.is_empty(), "held at {bad:?}");
 }

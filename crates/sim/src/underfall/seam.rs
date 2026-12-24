@@ -29,7 +29,7 @@ pub struct Rest {
 /// The rests, from the bottom up.
 pub const RESTS: [Rest; 7] = [
     rest((-990, 55370), 545, 460, (-280, -160)),   // R0
-    rest((-1810, 56500), 4600, 450, (-158, 249)),  // R1
+    rest((-1860, 56500), 4600, 380, (-158, 249)),  // R1
     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
     rest((-220, 56690), 10680, 680, (-307, 274)),  // R4
@@ -60,7 +60,7 @@ pub struct Slab {
 /// The slabs, from the bottom up: two throws, the long ride for the view, and
 /// the way out. Each waits level with one rest and stops level with the next.
 pub const SLABS: [Slab; 4] = [
-    slab((-1660, 55697), 220, 545, 4055, 1600),  // S1
+    slab((-1750, 55750), 290, 545, 4055, 1600),  // S1
     slab((1530, 54540), 300, 5060, 5140, 600),   // S2
     slab((-500, 55895), 240, 10680, 4520, 1600), // S3
     slab((-2320, 55810), 240, 15710, 3290, 500), // S4
@@ -115,7 +115,7 @@ pub const STONES: [Stone; 21] = [
     disc((-265, 55155), 395, 150, 90),  // A2 (its second piece)
     disc((-990, 55370), 545, 460, 140), // R0
     // Off the lift an arc, no turn over 55 degrees, round to the second rest.
-    disc((-1810, 56500), 4600, 450, 140),             // R1
+    disc((-1860, 56500), 4600, 380, 140),             // R1
     disc((-1240, 57070), 4690, 260, 240),             // B1
     disc((-620, 56960), 4780, 270, 110),              // B2
     disc((-290, 56260), 4870, 250, 190),              // B3
@@ -148,6 +148,18 @@ pub const LIPS: [Stone; 5] = [
     disc((440, 54730), 50, 180, 0),   // east
     disc((-470, 55030), 50, 300, 0),  // the second step's, over the hollow
 ];
+
+/// **The outcrop on the first rest's fall side**: three rocks grown together,
+/// two large and one small, so that whoever gets up there by the near edge
+/// faces stone and not the water. Its middle, its radius and its top; it goes
+/// down the rest's own face, so that edge is closed. The slab's side is open.
+pub const OUTCROP: [((i32, i32), i32, i32); 3] = [
+    ((-790, 55720), 110, 785),
+    ((-976, 55770), 130, 765),
+    ((-1140, 55740), 70, 690),
+];
+/// How far down the outcrop goes: the first rest's underside.
+const OUTCROP_FOOT: i32 = 405;
 
 /// Where the way out lets a fighter off: on the lid's top, west of the last
 /// slab, and half how wide that place is.
@@ -344,9 +356,20 @@ impl Rest {
     }
 }
 
-/// The rests' crystals. The stones are the course's (`underfall::course`).
+/// The rests' crystals and the outcrop. The stones are the course's (`underfall::course`).
 pub fn solids() -> Vec<Solid> {
-    RESTS.iter().map(Rest::great_crystal).collect()
+    let rocks = OUTCROP.iter().map(|&((x, z), r, top)| {
+        Solid::round(
+            cm(x),
+            cm(z),
+            cm(OUTCROP_FOOT),
+            cm(top),
+            cm(r),
+            cm(r * 7 / 10),
+            Material::Rock,
+        )
+    });
+    RESTS.iter().map(Rest::great_crystal).chain(rocks).collect()
 }
 
 /// Slab `k` as a drift, at the bottom of its travel.
