@@ -44,6 +44,7 @@ mod crosshair;
 mod crystal;
 mod debug;
 mod dens;
+mod empties;
 mod falls;
 mod far_waders;
 mod forms;
@@ -305,26 +306,68 @@ fn main() {
     platform::report_panics();
     platform::one_move_an_event();
     platform::fewer_pixels();
-    App::new()
-        .add_plugins(
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(window()),
-                    ..default()
-                })
-                .set(bevy::render::RenderPlugin {
-                    synchronous_pipeline_compilation: platform::flag("--sync-pipelines"),
-                    ..default()
-                })
-                .set(AssetPlugin {
-                    file_path: platform::asset_root(),
-                    // No settings file beside a model: asked for, it is a
-                    // request a page's host answers with a 404.
-                    meta_check: bevy::asset::AssetMetaCheck::Never,
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(window()),
+                ..default()
+            })
+            .set(bevy::render::RenderPlugin {
+                synchronous_pipeline_compilation: platform::flag("--sync-pipelines"),
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: platform::asset_root(),
+                // No settings file beside a model: asked for, it is a
+                // request a page's host answers with a 404.
+                meta_check: bevy::asset::AssetMetaCheck::Never,
+                ..default()
+            }),
+    );
+    assemble(&mut app);
+    app.run();
+}
+
+/// **The game with no window, no sound and no graphics card**: every system
+/// that decides what is drawn, and nothing that draws it. For a test that
+/// asks what the game makes as it starts (`empties`); each `update` is a frame.
+#[cfg(test)]
+pub fn headless() -> App {
+    use bevy::render::settings::{RenderCreation, WgpuSettings};
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(window()),
+                exit_condition: bevy::window::ExitCondition::DontExit,
+                ..default()
+            })
+            .set(bevy::render::RenderPlugin {
+                render_creation: RenderCreation::Automatic(WgpuSettings {
+                    backends: None,
                     ..default()
                 }),
-        )
-        .insert_resource(ClearColor(Color::srgb(0.05, 0.06, 0.08)))
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: platform::asset_root(),
+                meta_check: bevy::asset::AssetMetaCheck::Never,
+                ..default()
+            })
+            .disable::<bevy::winit::WinitPlugin>()
+            .disable::<bevy::audio::AudioPlugin>(),
+    );
+    app.init_asset::<AudioSource>();
+    assemble(&mut app);
+    app.finish();
+    app.cleanup();
+    app
+}
+
+/// Everything that is this game's own, on top of the engine.
+fn assemble(app: &mut App) {
+    app.insert_resource(ClearColor(Color::srgb(0.05, 0.06, 0.08)))
         .init_resource::<Sim>()
         .init_resource::<arenas::Drawn>()
         .init_resource::<stream::Stream>()
@@ -404,6 +447,7 @@ fn main() {
             PostUpdate,
             wash::follow.after(TransformSystem::TransformPropagate),
         )
+        .add_plugins(empties::EmptiesPlugin)
         .add_plugins(profile::ProfilePlugin)
         .add_systems(
             Startup,
@@ -639,8 +683,7 @@ fn main() {
             )
                 .chain()
                 .after(palette::draw),
-        )
-        .run();
+        );
 }
 
 /// The window the arena is drawn in.
