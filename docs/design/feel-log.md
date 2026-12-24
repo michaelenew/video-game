@@ -11573,6 +11573,28 @@ at any look upward, and he was not drawn. Before that it went up to 2.9 m under 
 Beside the great fall, half the screen was one flat pale sheet: the fall, two metres off.
 **Verdict** open; not played. Looking up steeply the swimmer is off the bottom of the picture.
 
+## 2026-12-24: a steep bank that ends at a rock no longer holds you
+
+**What happened.** Ground too steep to stand on slides a body down it and
+gives no jump. Where such a bank runs down into the face of a rock, the slide
+put a Champion into the rock and the rock put them back, 13 cm to and fro, for
+good: never on their feet, so no jump, and no other key moved them. A sweep of
+every steep place at two or three metres found 34 more in the valley and 1,585
+points in the Underfall, long runs of them at the feet of its walls.
+
+**What changed.** A slide that comes straight back is footing
+(`arena::slides_nowhere`): if a rock or an opposite bank would leave the body
+less than half a step from where it was, it stands there and can jump. A gutter
+that falls away still carries a body down it, and the foot of an open cliff
+still slides one off, so no steep bank is a ladder. No new number to tune.
+
+**Tried first.** Two banks facing each other, which is what it looked like and
+was not: the old ground's own frames showed a rock. Looking four moves on
+rather than one: found nothing more. What is left is two gaps narrower than a
+body on the Underfall's rim, 134 and 158 m up, where nobody can be.
+
+Held by `crates/sim/tests/creases.rs`, which fails on the rule before it.
+
 ### 2026-12-24 — PROPOSED, not merged: falls into water, and falls in the Underfall
 **Changed** Landing in water 0.3 m deep or more leaves a quarter of a fall to pay, and less the deeper,
 down to nothing at 1.6 m, where a body swims and it was free already. Shallower than 0.3 m it comes in evenly
