@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1121] = [
+pub const SCALARS: [i32; 1122] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1111,8 +1111,8 @@ pub const SCALARS: [i32; 1121] = [
            29491, // bred_creatures.at_least_this_share_of_a_sail_or_a_ridge_stands_clear_of_the_flesh_under_it = 0.45
            19661, // bred_creatures.a_shell_on_a_level_back_stands_over_the_flesh_by_this_share_of_the_trunk's_half-depth = 0.3
            52429, // bred_creatures.a_creature_that_splays_its_legs_keeps_this_share_of_how_far_they_stand_out_of_rock = 0.8
-               8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
-              26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
+              24, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 24
+              40, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 40
           262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4
           917504, // glide.holding_a_pod,_forward_(m/s) = 14
           262144, // glide.holding_a_pod,_down_(m/s) = 4
@@ -1129,6 +1129,7 @@ pub const SCALARS: [i32; 1121] = [
               25, // air.fall,_into_water_this_much_of_it_is_left_(%) = 25
            19661, // air.fall,_water_from_this_deep_takes_it_(m) = 0.3
               33, // air.fall,_in_the_underfall_never_more_than_this_much_of_a_whole_bar_(%) = 33
+              50, // water.climbing_out,_a_jump_leaves_it_from_this_far_through_(%) = 50
 ];
 
 #[rustfmt::skip]

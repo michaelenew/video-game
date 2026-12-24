@@ -11606,3 +11606,27 @@ and dry falls everywhere else cost what they did.
 fight began at a third of a bar. A hand's depth more and each had been free.
 **With it** the same three cost 115, 111 and 77; the 246 on to dry stone at (-9, 5, 554) stays.
 **Verdict** the owner's to give.
+
+## 2026-12-24: the climb out of the water is a haul, and a jump leaves it
+
+**What changed.** 24 frames on to a bank level with the water (was 8), 40 on to
+the highest there is, 0.8 m over it (was 26); less for a stone still under the
+surface (21 at a hand's depth). **A jump leaves it from half-way**
+(`WaterOutJump`, 50 %): space pressed at any frame of the climb is kept, and at
+half-way it is an ordinary jump at a walk the way the stick points. Under a
+rock that leans out over her it waits until she is over the lip. A blow still
+knocks her off. `WaterOutQuick`, `WaterOutSlow`.
+
+**Why.** Eight frames were not read as a haul (the look lead asked for 30 and 50 to
+60); the owner wants nothing slow and nothing that holds a body, so shorter
+than asked and with a way out of it.
+
+**What it does to a fight at the edge.** The scripted hunter's shore hunts are the
+same to the health point (34, 30, 30, 38, 28 of 40): it never swims. So it was
+read apart (`crates/hunt/tests/out_of_the_water.rs`): treading water by a boulder
+with the Brackenmaw 5 or 9 m behind and attacking, then out at any moment of
+it. Struck off the climb, of 40, a Champion: 2 and 11 before, 5 and 17 now, 4 and
+11 jumping. Health lost in the second and a half from the start: 22, then 27 or
+28. Every class is within a few of that.
+
+**Verdict** open; not played by a hand.

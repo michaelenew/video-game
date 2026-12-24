@@ -1831,6 +1831,8 @@ scalars! {
     FallWater,        "Air", "Fall, into water this much of it is left (%)", Int, 0, 100;
     FallWaterFrom,    "Air", "Fall, water from this deep takes it (m)", Fixed, fx(1,20), fx(3,2);
     FallMost,         "Air", "Fall, in the Underfall never more than this much of a whole bar (%)", Int, 1, 100;
+    // Out of the climb out of the water, by a jump (`state::climb_from_the_water`).
+    WaterOutJump,     "Water", "Climbing out, a jump leaves it from this far through (%)", Int, 1, 100;
 }
 
 // ---------------------------------------------------------------------------
