@@ -35,6 +35,8 @@ use crate::shapes::hash01;
 const SHARD_PER_SIZE: f32 = 0.62;
 /// The stones that have a burst after them.
 const BURSTS: [usize; 3] = [1, 3, 5];
+/// How much of a lit crystal's inner light the next one has.
+const NEXT_WITHIN: f32 = 0.45;
 /// The rests whose rim shows the way on.
 const WAYS: [usize; 1] = [0];
 
@@ -526,7 +528,7 @@ fn rest_crystal(size: u8, axis: Vec3, seed: u32, lit: f32) -> Mesh {
 
 /// **The light in a lit crystal**: a skin of light just over each shard,
 /// whitest and strongest at the root and thinning up the blade.
-fn light_in(s: &mut Sheet, size: u8, axis: Vec3, seed: u32) {
+fn light_in(s: &mut Sheet, size: u8, axis: Vec3, seed: u32, state: f32, gain: f32) {
     for (root, way, len, rad) in shards(size, axis, seed) {
         let u = way.any_orthonormal_vector();
         let v = way.cross(u);
@@ -552,10 +554,10 @@ fn light_in(s: &mut Sheet, size: u8, axis: Vec3, seed: u32) {
                         at(h1 * len, r1 * rad, k + 1),
                         at(h1 * len, r1 * rad, k),
                     ],
-                    [a0, a0, a1, a1],
+                    [a0 * gain, a0 * gain, a1 * gain, a1 * gain],
                     if h0 < 0.3 { paint::CORE } else { paint::GLOW },
                     MARK,
-                    2.0,
+                    state,
                 );
             }
         }
@@ -678,7 +680,10 @@ fn rest_light(size: u8, axis: Vec3, seed: u32) -> Mesh {
         next,
     );
     // Lit: the light is in the crystal, with one soft halo round all of it.
-    light_in(&mut s, size, axis, seed);
+    light_in(&mut s, size, axis, seed, lit, 1.0);
+    // The next one is awake and not lit: a little of that light inside it,
+    // breathing slowly with the rest of its mark.
+    light_in(&mut s, size, axis, seed, next, NEXT_WITHIN);
     for (t, r, k) in [(0.3, 0.8, 1.0), (0.6, 0.6, 0.7)] {
         speck(
             &mut s,
