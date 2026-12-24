@@ -2385,3 +2385,15 @@ Underfall round 13 goes now.
   Twenty tests of the old stones are off while it is laid. Nobody has
   played it by hand; the start faces the old pillar.
 - Cargo.toml changed: every lead runs ./scripts/warm.sh after merging.
+
+## 2026-12-24 09:10 UTC — Creature's rows 14 and 28 in flesh merged
+
+- Merged whole (fast-forward): `claude/world-creatures` (offer f0224e1f
+  plus a status line), gated at f0224e1f on the line 4a65e6fc: PASS
+  400 s, 3503 passed. 21 rows wear flesh; the 150 floor and the old
+  measure stand (the trial measure is in, asked by nothing).
+- Waiting past the hold, one gate only: Look's 5987493f (the trunk as a
+  tree, the death fall, rows 4 and 29), about 09:30Z.
+- Known faults on the line: the swimmer vanishes looking up (Engine,
+  first at 10:10Z); the climb's catch carries the eye through the stone
+  (Underfall, first at 10:10Z).
