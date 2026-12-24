@@ -1,0 +1,77 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf reaver". I was on a high flat roof, facing west, with a crawler about 51 m off, a "mountain" landmark, grey rock towers and a black drop beside me.
+   frame 68: Pressed q. My shadow went out ("guillotine still out") and pale dots showed ahead.
+   frame 204: Pressed e ("Sentence"). Nothing was there to hit.
+   frame 696: Looked down and around. There was green ground, a rock mass, and a white pillar.
+   frame 1825: Walked to the "course" and stopped on a cliff edge. The game said it was 193 m above the course's foot.
+   frame 1865: Looked straight down and saw water and round stones far below.
+   frame 1955: Saw two 6 m creatures, one two-legged and one six-legged.
+   frame 3195: Walked to where the six-legged one had been. Found reeds and a blue pool, and it had moved.
+   frame 4305: First fight, with b26. It held up a slab and marked the floor, and I dodged.
+   frame 4986: First damage, -79, from a second, bigger creature (b14) spitting at me.
+   frame 5481: Killed b26 with a thrown shuriken at its last 19 hp. I had 176 hp left.
+   frame 6043: Ran away with "get away".
+   frame 6643: Stood 10 seconds. My hp did not come back.
+   frame 7841: Tried to climb a ledged tower. "climbed 0.0 m".
+   frame 8071: Tried a jump at the tower wall, and walked round it. No way up.
+   frame 8793: Fought a small creature. It barely lost hp (357 of 381 by frame 9038). An orange swarm appeared.
+   frame 10868: Followed a trail of reddish slabs to the mountain.
+   frame 11803: Saw a figure like a statue on the summit and a long stair down one side.
+   frame 13259: Climbed 23.5 m of steps. The next ledge was 9.4 m up and too high.
+   frame 15226: Took the clear stairway and ended at the same height, 213.5.
+   frame 19853: Killed a whole swarm (b0) with three blows.
+   frame 22178: Reached the "lid hole". Through it was another world far below, with trees and ground.
+   frame 22398: Strafed along the rim and walked off it by accident.
+   frame 22938: The game said "fell -- you wake at -21,24, whole". I was at 750 hp. A small body with a lantern lay beside me.
+   frame 23087: Turned round and saw a cavern with a lake, forest, a huge waterfall and a great crag.
+   frame 23967: Walked toward a herd of "lakestilts" and saw the brackenmaw, 7000 hp.
+   frame 24917: Stood still while it walked up to 11 m.
+   frame 24951: Threw a shuriken. It flinched (-192) and got a violet pip over its head.
+   frame 25135: Found that e on the pip does 256.
+   frame 25531: Toppled it.
+   frame 25787: Down to 408 hp with the brackenmaw at about 5276, I gave up and ran (frame 26697).
+   frame 27102: Walked through tall forest toward the waterfall.
+   frame 31969: Looked up the fall. Water and a spiral of floating stones ran up to a hole with blue sky.
+   frame 34526: Swam in the lake.
+   frame 38431: Climbed the floating stones to 65 m, looking down over the forest and lake.
+   frame 41333: Reached the roof again: 131.5 m in 37 steps, past the top of the waterfall.
+   frame 41541: Tried crouch, a jump attack, and sending the shadow out and calling it.
+   frame 41601: Tried the tower once more. "water up to 3.0 m deep round it", 0 m climbed. Stopped.
+
+2. The moments
+   Arrival (frame 0): I expected a menu or a tutorial. I got a quiet roof with a drop beside me and far-off shapes. I looked all round (frame 22) and set off toward the landmarks.
+   First sight: I expected the drop to be a black void (frame 0). At frame 1865 it had water and stones far below. At frame 22178 the lid hole showed a whole land under my feet, and at frame 23087 the cavern opened up. After 23087 I dropped the roof and went exploring down there.
+   First fight (frames 3765-5481): I expected my attack button to do the work. The six-legged creature threw, tail-swept and opened itself up afterwards, and the big one spat at me from the side. I learned to dodge, hit while it was "open", and finished it from range. I ran off at 176 hp.
+   First death: did not die. I expected to die from the fall (frame 22398), but the game put me on a ledge at full health (frame 22938), so it healed me.
+
+3. Where I was lost, bored or stuck
+   frame 68-576: I pressed q, r and f without knowing what they did. The kit list (frame 576) gives only timings, damage and reach.
+   frame 7841-8461: Stuck at the leaning tower. I tried the climb command, jumping at the wall and circling it.
+   frame 10898, 13259, 15226: Stuck on the mountain stairs below a 9.4 m gap. I tried both stair approaches and a manual jump.
+   frame 16000-22000: Bored on the long walk to the lid hole over flat green ground. The walk stopped several times with "ground you have not seen".
+   frame 31885, 34526, 35441: The walking bot gave up in water ("no nearer for 10s").
+   Often (e.g. frame 1666): The see-through shadow sat over my character and filled the middle of the screen.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 41601: Standing on a stone at the top of the climb, looking at the leaning tower. It was something else: I had passed the 10 minutes, climbed back to where I started from, and decided to stop.
+   What I still wanted to do next: climb the leaning tower, where something red sits partway up (frame 41333); reach the statue on the mountain; and see the rib-like skeleton up close (seen at frame 3765, never visited). The tower and mountain are blocked by ledges I could not reach. The skeleton I just did not get to.
+
+4. I wish I could ...
+   - know what each ability does, when I was trying out q, r, f and rmb (frames 68-576)
+   - heal without falling off the world, when I was at 176 hp (frame 6643)
+   - look at or take from the body with the lantern, which I saw at frame 22938 and which was not listed when I looked for it (frame 23047)
+   - find the start of the way up the tower (frame 7841) and past the mountain gap (frame 13259)
+   - see my character clearly when the shadow is standing with me (frame 1666)
+
+5. It would be cool if ...
+   - the violet pip were explained the first time it appears, because spending it for 256 was the best thing I found (frame 25135)
+   - the game told you something on waking after a fall, such as who the body is (frame 22938)
+   - the summit statue could be reached and did something (frame 11803)
+
+6. Would I go on? Yes, mostly for the places. The view through the lid hole (frame 22178), the cavern (frame 23087) and the climb up the floating stones (frames 38431-41333) made me want to see what else is out there. I would also like a proper go at the brackenmaw now that I know the pip combo. What would put me off is the long flat walks and the climbs that stop with no hint of another way.
+
+7. Answers at pauses
+   The game never asked me a question.
+

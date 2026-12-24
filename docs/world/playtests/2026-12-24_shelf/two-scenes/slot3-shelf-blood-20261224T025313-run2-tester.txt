@@ -1,0 +1,72 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf blood" as a Blood mage, facing a tall stacked rock, a far mountain, pink stepping stones and a many-legged crawler at 51 m.
+   frame 22-112: Turned all round and found a black drop beside me and very tall spires. A walk to (0,574) was refused (deep water across the way).
+   frame 405-860: Walked the stepping stones to the crimson crawler and watched it stand still for 5 s.
+   frame 908: Hit it with Black spike. I lost 50 hp, a dark red pool appeared, and it was damaged.
+   frame 1102: Tried Coagulate (q) and saw nothing happen.
+   frame 1552-2261: Fought it until it died, and noticed my hp rising while I stood in my own blood pool (807 to 887 at frame 2056).
+   frame 3186-4166: Walked toward the mountain and watched a herd of large red creatures (up to 9 m) and a ribcage-like structure on the horizon.
+   frame 5241-5454: Walked right up to a 9 m four-legged creature. It hit me for 79 (frame 5394), and my blows barely touched it (1542 to 1530).
+   frame 6012-6096: Ran away, then saw a stairway cut into the side of the mountain.
+   frame 8496-9813: Walked to its foot and climbed to 23.5 m above the ground, under floating blocks I could not reach.
+   frame 10172: Looked out from the ledge over the spires, the tower, orange dots and the creatures.
+   frame 10787-12475: Came down and walked back to the big tower.
+   frame 12529-13796: Swam to the tower and tried a held jump at its ledges. I did not get up.
+   frame 15171-15460: Went to the two thin spires, crept to the edge of the chasm and saw turquoise water and rocks far below.
+   frame 16006: A climb toward "course" took me up a rock instead of down.
+   frame 16498-17456: Ran off the edge onto the rocks below (-30 hp) and worked down by the floating stones (y 190 to 136.7).
+   frame 17540-17840: Saw the whole underground valley (forest, water, red planks, a spiral stair, orange dots, far lakestilts) and stopped to look.
+   frame 19641-20529: Kept going down past a waterfall. One walk took me back up to y 97.
+   frame 20559-20979: Jumped from y 97 into the water and took no damage.
+   frame 21063-24663: Swam and waded to the forest floor.
+   frame 24757-25024: A six-legged creature rushed me. I dodged once (frame 24822) and was hit later for 90.
+   frame 25574-26709: Fought it and killed it. The bot stuck once ("none of these blows reaches"), and the camera often stared straight down.
+   frame 26615-26807: Saw the message that the brackenmaw lunged at a lakestilt, then the herd bolted away from me.
+   frame 27407-27807: Watched the brackenmaw climb and prowl while the lakestilts grazed.
+   frame 28371-28935: Walked up and fought the brackenmaw (7000 to 5948). It hit me for 60-78 each time.
+   frame 28970-30014: Ran away and ended up among huge red creatures in the trees.
+   frame 32303-33742: Walked to the crag and climbed 44 m of it.
+   frame 33767-35567: Looked round and watched the valley for 30 s.
+   frame 35727: Tried a jump and a crouch.
+   frame 36057: Jumped off the perch. The game said "you wake at -21,24, whole".
+   frame 36087-36201: Found a small body lying on the green ledge by where I woke, tried "take" (nothing to take), stepped back and looked at it.
+
+2. The moments
+   Arrival: I expected a simple arena. I got a wide open place with a black drop beside me and far rocks much taller than me (frame 0). I turned round three ways before moving (frames 22-112).
+   First sight: I expected the chasm to be a dead black wall. Instead there was water and stones at the bottom (frame 15460), which made me go down. The full valley (frame 17540) was far bigger than I expected, and I stopped and watched it for 5 s before moving on.
+   First fight: I expected the red crawler to attack on sight. It stood still until I struck it (frames 560-908), then rushed and got behind me. It died at frame 2261, and the blood pool healing me was a surprise.
+   First death: did not die. The nearest thing was the jump off the crag, where I was put back whole at full hp (by frame 36057). I expected to land in water as at frame 20979.
+
+3. Where I was lost, bored or stuck
+   frame 9813-10112: The climb ended with the next ground 9.4 m up and floating blocks overhead. I looked in several directions and walked the ledge both ways, then gave up and came down.
+   frame 12529-13796: The tower's ledges looked made for climbing. I tried the climb bot, a swim and a held jump, and never got on.
+   frame 14280-14364: I swam after the orange dots and arrived facing empty flat green.
+   frame 19641, 20529: "no nearer for 10s" on floating platforms. The route to the crag went up again, so I jumped.
+   frame 24663-25738: The fight camera ended up pointing at the floor, and I lost track of where everything was.
+   I never learned what Coagulate does (frames 1102, 28935).
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36201: Standing on a grey stone ledge at y 42.8, looking at the small body on the green ledge. I stopped because I decided to: I had passed 36000 frames, 10 minutes of session time and a hundred commands. It was neither death nor a game ending.
+   What I still wanted to do next: get to the body properly and find out what it was, go to the big waterfall, reach the floating stones on the mountain, and find out what the "lid hole" is. Only my decision to stop prevented it, apart from the floating stones, which I could not find a way up to.
+
+4. I wish I could ...
+   know what Coagulate had done, when I pressed it and saw nothing change (frame 1102).
+   see that a blow cost my own health before pressing it; "hit from nowhere you can place" read like an unseen enemy (frame 908).
+   grab the tower's ledges, when I was swimming round its base looking up (frame 13796).
+   tell water from green ground at a glance; both walking and swimming areas looked like flat floor to me early on (frames 112, 14310).
+   inspect or examine something, when I found the body (frame 36171).
+   know what the orange dots were before walking to them (frames 12529, 24757).
+
+5. It would be cool if ...
+   the floating objects on the platforms in the chasm did something when reached (frames 16552, 16862).
+   the lakestilts reacted to me helping or harming them, for instance when one was down to 40 hp (frame 33742).
+   the blood pools could be pulled or shaped, which is what I hoped Coagulate would do (frame 28935).
+   the camera in a close fight stayed level enough to see what was around me (frame 25574).
+
+6. Would I go on? Yes. The valley under the roof is the best thing I found (frame 17540), with stairs, waterfalls, herds and a big predator that hunts on its own (frame 26615). Fighting interested me less: much of it was repeating the same blow while the bot steered (frames 26290-26709), and the brackenmaw looked hopeless at about 40 damage a hit against 7000 (frame 28935).
+
+7. Answers at pauses
+   The game did not ask any questions.
+
