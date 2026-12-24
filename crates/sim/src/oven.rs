@@ -1711,6 +1711,13 @@ scalars! {
     // 2026-12-23). Appended, as every knob above is.
     LedgeLean,            "Ledge",    "Hanging, held out from the rim by the rock under it at most (m)", Fixed, 0, fx(2,1);
     LedgeUnder,           "Ledge",    "Caught from under an overhanging rim, the body's middle at most this far in (m)", Fixed, 0, fx(2,1);
+    // **A bred creature keeps out of rock** (`breed::girth`, 2026-12-23, from
+    // play: "some animals will still walk into / through ... big stone
+    // outcroppings"). Appended.
+    BredGirth,        "Bred creatures", "A creature keeps this share of its trunk's width out of rock (nought walks through it)", Fixed, 0, fx(3,2);
+    BredKerb,         "Bred creatures", "A creature steps over what is no higher than (m)", Fixed, 0, fx(2,1);
+    BredShove,        "Bred creatures", "Rock pushes a body clear of it at most this far a frame (m)", Fixed, fx(1,20), fx(4,1);
+    BredLookAhead,    "Bred creatures", "A walk looks this far ahead for rock to go round (x how far its nose is ahead of it)", Fixed, 0, fx(6,1);
 }
 
 // ---------------------------------------------------------------------------
