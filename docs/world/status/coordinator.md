@@ -2182,3 +2182,10 @@ Underfall round 13 goes now.
   the roof's ways; no carcass removed in sight; the roof's first grazer
   leaves you be until struck. Not seen in the game's renderer; no blind
   walk.
+
+## 2026-12-24 01:45 UTC — Rig's tester-tool mends merged
+
+- Merged whole: `claude/world-rig` eb400e8a (play, eye, docs). My gate on
+  the line with it: see below. The hunter on the testers' picture; goto
+  looks for steps as high as the class jumps; a climb that came down no
+  longer says "on top".
