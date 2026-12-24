@@ -533,7 +533,7 @@ impl Pool {
 
     /// Find a carcass somewhere to lie: whether there was anywhere.
     fn lay(&mut self, b: Laid, map_origin: V3, fighters: &[Subject], seen: Seen) -> bool {
-        let on = |l: Live| seen(l.pos(), girth_of(l.kind as usize));
+        let on = |l: Live| seen(l.pos(), girth_of(&l));
         let away = |l: Live| {
             fighters
                 .iter()
@@ -664,7 +664,7 @@ impl Pool {
         seen: Seen,
     ) -> bool {
         let l = &self.live[slot];
-        let wide = girth_of(l.kind as usize);
+        let wide = girth_of(l);
         if !l.alive() {
             return !seen(l.pos(), wide);
         }
@@ -781,6 +781,9 @@ struct Kind {
     /// Half the extents of the biggest of its parts at rest, along, across
     /// and up: what one member of a swarm is drawn as ([`member_half`]).
     member: V3,
+    /// Its length and how tall it stands at rest, metres ([`size_of`]): kept,
+    /// because every standing swing near it asks.
+    size: (Fx, Fx),
     edits: u32,
     /// Its walk in the run, if it has a part in it: shared by every thread's
     /// copy.
@@ -849,6 +852,7 @@ impl Kind {
             }
             best
         };
+        let size = size_at_rest(&build::body_in(&actor.genome, &actor.posture));
         let mut k = Kind {
             actor,
             brain,
@@ -856,6 +860,7 @@ impl Kind {
             health,
             bound,
             member,
+            size,
             edits,
             track: None,
             posed: None,
@@ -985,6 +990,19 @@ pub fn bound_of(kind: usize) -> Fx {
     with_kind(kind, |k| k.bound)
 }
 
+/// The same for the one that `l` is: a herd's holds every animal of it, burst
+/// out or moved off the lane.
+pub fn bound_at(l: &Live) -> Fx {
+    if !super::herd::is(l.kind as usize, up(l)) {
+        return bound_of(l.kind as usize);
+    }
+    tuning::herd_spread()
+        .add(tuning::herd_burst().max(Fx::ZERO))
+        .add(tuning::herd_lane())
+        .add(tuning::herd_leap())
+        .add(tuning::herd_long_each())
+}
+
 /// A creature's health at full.
 pub fn health_of(kind: usize) -> i32 {
     with_kind(kind, |k| k.health)
@@ -1018,20 +1036,23 @@ pub fn moves_of(kind: usize) -> ([Option<MoveSpec>; build::MAX_MOVES], usize) {
 
 /// Its length and how tall it stands at rest, metres.
 pub fn size_of(kind: usize) -> (Fx, Fx) {
-    with_kind(kind, |k| {
-        let body = build::body_in(&k.actor.genome, &k.actor.posture);
-        let mut top = Fx::ZERO;
-        for i in 0..body.part_count {
-            let c = body.centre(i);
-            let p = &body.parts[i];
-            if strike::decoration(p.name) {
-                continue;
-            }
-            let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
-            top = top.max(c.y.add(half.x.max(half.y).max(half.z)));
+    with_kind(kind, |k| k.size)
+}
+
+fn size_at_rest(body: &build::Body) -> (Fx, Fx) {
+    let mut top = Fx::ZERO;
+    for i in 0..body.part_count {
+        if strike::decoration(body.parts[i].name) {
+            continue;
         }
-        (body.length, top)
-    })
+        // Its box as it lies: a long trunk is not as tall as it is long.
+        let at = body.placed(i);
+        let up = (at.u.y.abs().mul(at.half.x))
+            .add(at.v.y.abs().mul(at.half.y))
+            .add(at.w.y.abs().mul(at.half.z));
+        top = top.max(at.centre.y.add(up));
+    }
+    (body.length, top)
 }
 
 /// The height of the highest of its weak parts (the ones the body builder
@@ -1334,8 +1355,8 @@ fn ambled(
 
 /// How far from its position anything a kind is drawn as reaches: its body, or
 /// the disc its swarm is spread on.
-fn girth_of(kind: usize) -> Fx {
-    bound_of(kind).max(TABLE[kind].genome.mind.swarm.spread)
+fn girth_of(l: &Live) -> Fx {
+    bound_at(l).max(TABLE[l.kind as usize].genome.mind.swarm.spread)
 }
 
 /// How much of its health a creature has lost, in the quarters a rest keeps.
@@ -1698,6 +1719,12 @@ impl Pool {
                 load(k, l, now, origin);
                 k.brain
                     .mild(lid.is_some() && kind == crate::shelf::open::fauna::MILD);
+                let herd = super::herd::is(kind, lid.is_some());
+                let minds = if herd && !stunned {
+                    super::herd::does(&mut k.brain, &k.actor, l.dist, fighters, place)
+                } else {
+                    None
+                };
                 if let Some(p) = part {
                     k.brain.anchor_at(run_flat(p, hour, map_origin));
                 }
@@ -1716,7 +1743,9 @@ impl Pool {
                 let alone =
                     part.is_some() && !k.brain.engaged() && !k.brain.cooling() && by_it.is_none();
                 let mut called = false;
-                let own = if stunned || alone {
+                let own = if let Some(does) = minds {
+                    does
+                } else if stunned || alone {
                     Choice::Stand
                 } else {
                     let choice = k.brain.think_in(&k.actor, now, &around);
@@ -1746,6 +1775,7 @@ impl Pool {
                         if !stunned
                             && lid.is_some()
                             && k.actor.idle()
+                            && minds.is_none()
                             && homeward[slot].is_none() =>
                     {
                         ambled(
@@ -1791,7 +1821,11 @@ impl Pool {
                 if blow.is_some() {
                     k.brain.landed();
                 }
+                let note = l.dist;
                 store(k, l, share, now, origin);
+                if herd {
+                    l.dist = super::herd::noted(note, l.pos(), fighters);
+                }
                 // The blow knows which move: stored just above.
                 blow.map(|b| Blow {
                     index: l.index,
@@ -1822,6 +1856,11 @@ impl Pool {
                     .unwrap_or(at);
                 let way = crate::math::atan2_turns(at.z.sub(from.z), at.x.sub(from.x));
                 l.act_b = crate::math::wrap_turns(way).raw().clamp(-32768, 32767) as i16;
+                // Where they had scattered to goes where nothing is read of one
+                // lying on a floor.
+                if super::herd::is(l.kind as usize, up(l)) {
+                    (l.share, l.wall) = (l.dist as u16, (l.dist >> 16) as u16);
+                }
                 l.dist = now;
             }
             l.act_a = (l.act_a + 1).min(LAIN as i16);
@@ -1992,6 +2031,11 @@ impl Pool {
         if !l.alive() {
             return 0;
         }
+        let damage = if super::herd::is(l.kind as usize, up(l)) {
+            super::herd::worth(l.dist, damage)
+        } else {
+            damage
+        };
         let dealt = damage.clamp(0, l.health as i32);
         l.health -= dealt as i16;
         if l.health <= 0 {
@@ -2013,6 +2057,9 @@ impl Pool {
         } else {
             if dealt > 0 {
                 l.brain.strike();
+                if super::herd::is(l.kind as usize, up(l)) {
+                    l.dist = super::herd::struck(l.dist);
+                }
             }
             self.flinch(slot, dealt);
         }
@@ -2222,12 +2269,21 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         return None;
     }
     let s = TABLE[l.kind as usize].genome.mind.swarm;
+    // A herd keeps its places whichever way it turns.
+    let herd = super::herd::is(l.kind as usize, up(l));
     (s.count > 0).then_some(super::swarm::SwarmRecord {
         at: stands(l),
-        heading: l.facing(),
-        spread: s.spread,
-        count: s.count,
+        heading: if herd { Fx::ZERO } else { l.facing() },
+        spread: if herd {
+            tuning::herd_spread()
+        } else {
+            s.spread
+        },
+        count: if herd { super::herd::many() } else { s.count },
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
+        note: if herd { l.dist } else { 0 },
+        herd,
+        his: l.facing(),
     })
 }
 
@@ -2237,6 +2293,8 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
 pub fn swarm_fallen(l: &Live, place: &dyn Place, out: &mut [V3]) -> usize {
     let mut was = *l;
     was.health = 1;
+    // Where a herd had scattered to ([`Pool::lie`]).
+    was.dist = l.share as i32 | (l.wall as i32) << 16;
     let lid = lid_of(l, place);
     let place: &dyn Place = match &lid {
         Some(lid) => lid,
@@ -2292,6 +2350,30 @@ pub fn member_half(kind: usize) -> V3 {
     with_kind(kind, |k| k.member)
 }
 
+/// Is this one of the herds of the lid, whose members are whole animals
+/// ([`super::herd`])?
+pub fn is_herd(l: &Live) -> bool {
+    super::herd::is(l.kind as usize, up(l))
+}
+
+/// **One animal of a herd**: the kind's own body at rest, every box of it, on the
+/// floor at the origin looking along `+x`, as big as a herd's are. Returns how many
+/// boxes.
+pub fn herd_animal(kind: usize, out: &mut [PartBox; MAX_PARTS]) -> usize {
+    let l = Live {
+        kind: kind as u8,
+        health: 1,
+        ..Live::EMPTY
+    };
+    let n = boxes(&l, 0, V3::ZERO, out);
+    let grown = tuning::herd_long_each().div(size_of(kind).0.max(fx(1, 10)));
+    for b in &mut out[..n] {
+        b.centre = b.centre.scale(grown);
+        b.half = b.half.scale(grown);
+    }
+    n
+}
+
 /// How many balls a creature is struck by, at most: a few down each part.
 pub const MAX_BALLS: usize = MAX_PARTS * 3;
 
@@ -2317,6 +2399,21 @@ pub fn stands(l: &Live) -> V3 {
 /// its middle, which is not drawn: a walker stood among them, bitten, and
 /// nothing they did landed (2026-12-23).
 fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
+    // A herd's are its animals, a ball each: there is ground between them.
+    if r.herd {
+        let girth = tuning::herd_long_each().mul(fx(1, 2));
+        let open = [Fx::ONE; super::swarm::SECTORS];
+        let n = (r.count as usize).min(MAX_BALLS);
+        for (i, ball) in out[..n].iter_mut().enumerate() {
+            let at = super::herd::gives_way(r.member(i, 0, &open), r.note, r.his);
+            *ball = (
+                r.at.add(at)
+                    .add(V3::new(Fx::ZERO, girth.mul(fx(1, 2)), Fx::ZERO)),
+                girth,
+            );
+        }
+        return n;
+    }
     let girth = r.spread.mul(fx(1, 4));
     let mut n = 0;
     for (ring, count) in [(0, 1), (1, 6), (2, 12)] {
@@ -2381,6 +2478,20 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
             balls: *out,
         });
         n
+    })
+}
+
+/// **What a creature has out as the frame ended**, as the step worked it out
+/// ([`Blow::hit`]): for what asks a snapshot rather than the step (a blow
+/// breaking the water, `World::blows_in_water`). Empty for one not striking.
+pub fn blow_out(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Hit {
+    if !l.alive() || l.act != 3 {
+        return Hit::EMPTY;
+    }
+    let origin = origin_of(l, map_origin);
+    with_kind(l.kind as usize, |k| {
+        load(k, l, now, origin);
+        k.actor.hit_in(place)
     })
 }
 

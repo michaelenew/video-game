@@ -11467,3 +11467,88 @@ those were tubes.
 **Tried** the same recipe on all 33: they came to look alike, 19 of them under the floor
 that holds two kinds apart.
 **Verdict** open, not yet played.
+
+## 2026-12-24: two herds on the Shelf that mind you
+
+**Changed** two of the cavern's kinds have a second home on the plain, two dozen to a herd,
+each a whole animal 1.8 m long, leaping when they scatter: U08
+on the way from the climb-out, U05 at the mountain's foot. Run through one and its members
+move aside, three metres to either hand, and close up behind you. Strike it and those
+round you burst away; it stays apart three quarters of a second and comes together over
+a second and a half. A blow on a scattered herd is worth a third of one on a herd that is
+together, so it takes a Champion some eight seconds of chasing. It never fights.
+**Why** six blind walks calling the plain empty with two scenes in it that ignore the
+walker. A first herd drew two of two walkers off their way, and one killed it in six
+blows.
+**Tried first** the swarms as the cavern draws them, 57 to a herd and a member one small box:
+three more walks, and nobody saw a herd in it.
+**Tried and dropped** a hunter that kept alongside at forty metres: nobody named it, and
+once it had fought it stood on top of the walker. Letting the burst follow the
+walker: whoever he walked over was thrown to the other side.
+**Verdict** open.
+
+## 2026-12-24: fifteen more bodies with flesh
+
+**Changed** bred kinds 0, 3, 6, 8, 9, 10, 11, 15, 16, 20, 21, 23, 26, 30 and 32 have the
+taper too. A splayed leg's haunch is no deeper than it is long, a trunk broader than it is
+long is a dome and not a stair, a head carried high looks ahead, a shell or a sail
+stands clear of the fuller back.
+**Why** the owner: "all still just glue blocks".
+**What moved in a fight** (scripted, 16 to 40 starts): 32 is easier for the Blood mage (11.5 to
+7.9 s) and hurts the Dual mage more (79 to 145); 21 hurts the Reaver less (188 to 67); 20
+hurts the Champion more (8 to 29). None was lost, before or after.
+**Held back** 25: the Blood mage won 26 of 40 against it, then 15. **Little changed** 10 and 30;
+on 0 and 8, swarms, it does not show.
+**Verdict** open, not yet played.
+
+### 2026-12-24 — climbing out of the water is a move, and the swim's stroke and camera
+**Changed** A swimmer (or a wader past the waist) pressed against a bank she can reach was put
+on its top in one frame. She is now carried there: straight up from where she was stopped, then
+forward over the top, facing the bank (`state::Grip::Out`, in the ledge's own state, so no new
+bytes in the snapshot). How long is by how far her feet come up: 8 frames for a top level with the
+surface (`WaterOutQuick`), about 14 at 0.3 m over it, 26 at the highest she can climb, 0.8 m
+(`WaterOutSlow`), and less than 8 on to a stone still under the surface. **What she can do in it:
+nothing.** It is under half a second at its longest. A blow knocks her off, back into the water,
+as one does off a ledge. It starts only with her hands free: a dodge that meets a bank ends in the
+water and the climb follows it.
+One stroke of both arms now carries her 4 m (`WaterStroke`), where it was a run's stride and went
+round about 1.7 times a second: at the swim's 3.85 m/s that is a stroke a second.
+The camera counts a swimmer as standing on the ground. It was counting her height over the bed of
+the lake, so she slid up and down the picture as the bed shelved.
+**Why** The owner: "you just appear on the land. Needs to be one", and that the swimmer left the
+frame. Their rule for water holds: "a bit of slowness but don't make it painful".
+**Verdict** open; not played. The climb out is drawn with the ledge's climb until it has its own.
+
+### 2026-12-24 — a standing swing meets a short creature, and a creature's blow splashes
+**Changed** A swing thrown standing already dipped to meet something shorter than a fighter, but
+only looked for it in a fight with a pack in it, so it went over the Underfall's own small
+creatures. It looks for them too now (`Scene::has_small_bodies`). A long creature was also taken to
+be as tall as it is long (`size_of`), so one lying low was not stooped to. Every plain click of
+the four classes that swing, against every one of the 38 kinds shorter than a fighter, from 0.8 to
+1.6 m, looking level and looking at it: 715 of 912 landed, now 894. The Dual mage could not touch 20
+of them and now misses one, taller than her chest, from inside its legs.
+A creature's blow that meets the water splashes, as a fighter's does; a wide one as a body
+diving in. Not the moves of the few species that test their own hits, none of which is by water.
+**Why** Reported by the Shelf (the flitter) and by Creature (the Dual mage dealt nothing to a
+half-metre animal in 15 of 40 fights); and the owner: "a projectile into water makes a splash but a
+melee hit doesn't".
+**Verdict** open; not played. Small animals will die sooner: the hunts want measuring again.
+
+### 2026-12-24 — the Reave keeps its near part when it dips
+**Changed** The Reaver's cut is a strip from her body to its far end. Dipping to a short animal made
+it the far end alone, so close up it passed over and only her shadow's copy landed, 8 for 70. Since
+the entry above had every swing dip to the bred kinds, that was every small animal. The strip stays.
+**Why** Creature's hunts: 528 wins to 452, 14.6 s to 37.5. With the strip kept, their same run gave
+528 wins and 14.6 s again.
+**Verdict** a mend. Every standing swing of every class is now tested at arm's length, dipped.
+
+### 2026-12-24 — the plain's herds stand loose, and a blow must reach one of them
+**Changed** The two herds of the Shelf's plain stood on an even disc 10 m round and read as a
+clump. Each animal is now nudged off its even place, all but a few keep within about 11 m of the
+middle, and one in five stands off at 17 m, a straggler (`herd::strung`; "Herds" in the Oven: how
+loose, how close the most keep, one in how many). No two stand nearer than 1.6 m. A blow is now
+tested against the animals themselves, where it was against a disc that covered the ground between
+them, so a swing into a gap misses.
+**Why** A herd is known at a distance by its ragged edge. The disc would have been struck in empty
+grass once it was this wide.
+**Verdict** open; not played. A Champion chasing the nearest kills one in about 7 s.

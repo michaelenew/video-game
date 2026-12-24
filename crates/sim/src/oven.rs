@@ -1767,6 +1767,45 @@ scalars! {
     BredRootFlat,     "Bred creatures", "A haunch or a shoulder is this much as thick across as it is deep", Fixed, fx(1,4), fx(3,2);
     BredRootCap,      "Bred creatures", "A haunch is no deeper than this many times the trunk at its deepest", Fixed, fx(1,2), fx(3,1);
     BredFleshUpright, "Bred creatures", "The pillars under a body stood up taper by this much of the rule", Fixed, 0, fx(3,1);
+    // **A herd minds you** (`breed::herd`, 2026-12-24, six blind walks calling the
+    // Shelf's plain empty). Appended.
+    HerdMinds,        "Herds", "It minds a fighter this near (m)", Fixed, fx(10,1), fx(63,1);
+    HerdLane,         "Herds", "Half the lane its members leave him (m)", Fixed, 0, fx(6,1);
+    HerdWide,         "Herds", "They move aside at all this far to either side of him (m)", Fixed, fx(1,1), fx(30,1);
+    HerdLong,         "Herds", "and this far ahead of him and behind (m)", Fixed, fx(1,1), fx(40,1);
+    HerdBurst,        "Herds", "Struck, one beside the blow bursts away this far (m)", Fixed, 0, fx(12,1);
+    HerdBursts,       "Herds", "in", Frames, 1, 45;
+    HerdStays,        "Herds", "They stay scattered", Frames, 0, 60;
+    HerdGathers,      "Herds", "and come together again over", Frames, 1, 110;
+    HerdScattered,    "Herds", "A blow on a scattered herd is worth this share", Fixed, 0, fx(1,1);
+    HerdBurstReach,   "Herds", "and one this far from it not at all (m)", Fixed, fx(1,1), fx(40,1);
+    HerdMany,         "Herds", "There are this many in one", Int, 1, 57;
+    HerdSpread,       "Herds", "They stand this far about its middle (m)", Fixed, fx(2,1), fx(20,1);
+    HerdLongEach,     "Herds", "Each is this long (m)", Fixed, fx(1,2), fx(4,1);
+    HerdLeap,         "Herds", "Startled, one bounds this high (m)", Fixed, 0, fx(3,1);
+    HerdLeapLong,     "Herds", "and one bound is half this (m)", Fixed, fx(1,1), fx(8,1);
+    HerdLoose,        "Herds", "One stands off its even place by up to this share", Fixed, 0, fx(1,1);
+    HerdCore,         "Herds", "All but the stragglers keep within this share of the spread", Fixed, fx(1,10), fx(1,1);
+    HerdStragglers,   "Herds", "and one in this many is a straggler", Int, 1, 57;
+    HerdRound,         "Herds", "At the loosest one is nudged this far round the middle (turns)", Fixed, 0, fx(1,4);
+    BredRootSquare,   "Bred creatures", "A leg held out to the side has a haunch no deeper than this many times its length", Fixed, fx(1,4), fx(3,1);
+    BredRootFlier,    "Bred creatures", "A flier's haunches are this share of the rule", Fixed, fx(1,10), fx(1,1);
+    BredHeadUp,       "Bred creatures", "A head carried high looks up no steeper than this (the sine) before it is tipped level", Fixed, 0, fx(1,1);
+    BredHeadBack,     "Bred creatures", "A head carried high is tipped level in full while it leans ahead by this much (the sine), less as it is thrown back", Fixed, fx(1,100), fx(1,1);
+    BredLowTuck,      "Bred creatures", "A head hung low is drawn back up its neck by this share of its muzzle", Fixed, 0, fx(1,1);
+    BredBroadChest,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadBelly,   "Bred creatures", "A trunk broader than it is long: its middle is this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadHips,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadFront,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its width", Fixed, fx(1,4), fx(2,1);
+    BredBroadRear,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its width", Fixed, fx(1,4), fx(2,1);
+    BredBroadEnds,    "Bred creatures", "A trunk broader than it is long: its chest and its hips are each this share of its length", Fixed, fx(1,10), fx(2,5);
+    BredBackShows,    "Bred creatures", "At least this share of a sail or a ridge stands clear of the flesh under it", Fixed, 0, fx(1,1);
+    BredShellOver,    "Bred creatures", "A shell on a level back stands over the flesh by this share of the trunk's half-depth", Fixed, 0, fx(1,1);
+    // **The climb out of the water, and the stroke** (2026-12-24, the owner:
+    // "you just appear on the land"; `state::climb_from_the_water`).
+    WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
+    WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
+    WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,82 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf reaver". Blue figure on a roof at the edge of a dark drop, a tall pale spire to the left, a crawler 51 m off.
+   frame 22-214: Looked round, then tried right mouse (send shadow) and q (guillotine). A see-through grey cylinder went out in front of me, and steel-coloured shapes appeared for q.
+   frame 274: Turned round and held forward without checking. Walked off the edge.
+   frame 364: Landed on a stone below (-30 hp).
+   frame 645: Climbed back up with the climb bot.
+   frame 1071: Walked to the red long-necked crawler.
+   frame 1139: First hit on it (70).
+   frame 1377: It rushed me. I dodged late and took -52.
+   frame 1485-1677: It inflated and I backed off, then finished it with e (Sentence).
+   frame 1797: Saw a tall tower with ledges round it and a rust-red thing partway up.
+   frame 2248-4204: Tried to climb it. Fell off or got stuck against it several times. Reached y199.
+   frame 4354: Jumped from the ledge and fell back to the ground.
+   frame 4508-5227: Fought a swarm of orange dots and killed it.
+   frame 5535: Found a ruin: a ring of stone stumps, brown beams lying about, white drums.
+   frame 6801-6881: Saw big red creatures on the plain and what I took for a giant ribcage.
+   frame 7708-8121: Went to it. Up close it was broken white pillars.
+   frame 8161: A crawler about 5 m tall stood 10 m from me. I picked the fight.
+   frame 8291-8361: It began a bellyflop. I backed out and dodged, unhurt.
+   frame 8654: A later bellyflop hit me for -206.
+   frame 8762: Killed it with e.
+   frame 10087: Reached the stepped mountain with a frame on its summit.
+   frame 10756: Found the foot of its stairs.
+   frame 11658-11874: Climbed to y213.5. No next step I could reach.
+   frame 12184-12640: Searched the ledge. Saw higher slabs out of reach. Tried f, r, the side keys and crouch+jump and saw no effect.
+   frame 13261-13510: Came down, taking -11 and -47 from landings.
+   frame 17062-19083: Walked to a landmark called "lid hole".
+   frame 19213-19293: Stepped to the rim and tipped the camera down. A forest and water lay far below the ground I had been walking on.
+   frame 21058-24494: Walked back to the start to use the stones down.
+   frame 24975-25015: Got down to the first stones.
+   frame 26199: The bot took me on and I fell 153.8 m into water. No hp lost.
+   frame 26223-26263: Looked at waterfalls, huge columns, a roof 130 m up, stones on the roof with a red thing among them.
+   frame 28531-28625: Swam to a herd of tall "lakestilts" with a LEADER. They bolted.
+   frame 29525: Watched them settle and lower their heads.
+   frame 29845-30465: Crept after them crouched and got within 7.5 m of the LEADER.
+   frame 30489: Looked round and they bolted again.
+   frame 31409-32329: Walked into the forest: grass, conifers, fallen logs, small pink bits.
+   frame 34906: Set off for a "crag". The bot gave up after getting no nearer. The log had named a "brackenmaw" 801 m off on the way.
+   frame 36346-36486: Watched, then held crouch in the water. I stayed swimming at the same depth.
+   frame 36510: Stopped.
+
+2. The moments
+   Arrival: I expected an ordinary flat start. I got a roof with a drop at my back and a plain full of odd shapes (frame 0). I did not look behind me carefully enough and walked off (frame 274).
+   First sight: I expected the crawler to be the thing of interest. What held me was the landscape: the tower with ledges (frame 1797) and the spiral mountain (frame 1737). I changed course to go to both.
+   First fight: I expected to mash attack. It had windups with names (rush, inflate), and my late dodge cost me 52 (frame 1377). The fight bot swung for me much of the time, so I felt I was mostly watching until the finisher (frame 1677). The big crawler was better: I backed out from under its bellyflop (frame 8361). The next one took over a quarter of my health (frame 8654).
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 3098: Stuck against the tower base after falling off. I walked out and tried the stairs again.
+   frame 3352-4354: Kept jumping off the sides of the tower ledges. I could not tell where the next ledge was, because the camera was filled with rock. I gave up on the top.
+   frame 11874-12640: Stuck on the mountain at y213.5. The next ground I had seen was 9.4 m up and I can reach 7.4 m. I looked in several directions and tried unused keys. I never found the way.
+   frame 13510-19083: Long walk over flat green with little to see. The bot stopped twice for unseen ground. This was the dullest stretch until the hole appeared.
+   frame 19293-24494: A long walk back to the start to find the way down.
+   frame 34906: The bot could not get me toward the crag through the forest.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36510: Swimming among trees in the underground forest. Reason: something else. I had passed the minimum of 10 minutes and 36000 frames and decided to stop.
+   I still wanted to see the brackenmaw, reach the crag, and get to the top of the mountain with the frame on it. The first two only because I decided to stop. The summit because I could not find a next step (frame 11874).
+
+4. I wish I could ...
+   ... tell what my shadow does. I sent it out and saw it follow me, but never understood what it was for (frame 86-214).
+   ... see where the next ledge is while pressed against a wall; the camera showed only grey rock (frame 3838, 12224).
+   ... tell from the ground which way up the mountain is the real route (frame 11874).
+   ... find out what the rust-red thing on the tower was (frame 1797).
+   ... look at the brackenmaw when the log named it; "look at m0" said there was no such thing (frame 34966).
+   ... dive under the water (frame 36486).
+   ... read something about the ruins to know who lived there (frame 5535).
+
+5. It would be cool if ...
+   ... the mountain summit had something that paid off the climb, visible from partway up.
+   ... the lakestilts came to trust someone who stayed crouched and still (frame 30465).
+   ... the fall through the hole were something you chose with your own eyes open. It happened inside a bot walk and I only learned of it afterwards (frame 26199).
+   ... a fall of 153 m into water made a big splash or some sense of the drop.
+
+6. Would I go on?
+   Yes. The hole in the ground with a whole forest under it (frame 19213) made the place feel much bigger than I had assumed, and most of the underground is still unvisited. I would not want more long flat walks (frame 13510-17062) or more ledge-hunting with the camera in the rock.
+
+7. Answers at pauses
+   The game asked no question at a pause.
+

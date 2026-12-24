@@ -1857,7 +1857,7 @@ fn deck(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
 }
 
 /// A smooth value noise in 0..1 over a lattice, for the Shelf's relief.
-fn vnoise(seed: u32, x: f32, z: f32, salt: u32) -> f32 {
+pub(crate) fn vnoise(seed: u32, x: f32, z: f32, salt: u32) -> f32 {
     let (fx, fz) = (x.floor(), z.floor());
     let (tx, tz) = (x - fx, z - fz);
     let (tx, tz) = (tx * tx * (3.0 - 2.0 * tx), tz * tz * (3.0 - 2.0 * tz));

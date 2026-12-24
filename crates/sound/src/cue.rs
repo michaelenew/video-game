@@ -888,8 +888,10 @@ pub fn balk() -> Patch {
     })
 }
 
-/// The world's own morphs (`sim::morph_seat`): a meal counted is heard, from
-/// by its player.
+/// How wide a creature's blow has to be, in metres, to go into water as a
+/// diving body does rather than as a shot.
+const BIG_BLOW: f32 = 0.8;
+
 /// **Shots going into water, and running out under it**: the simulation's two
 /// queries (`World::splashes`, `World::spent_in_water`), which answer nothing
 /// off the valley's map.
@@ -902,6 +904,15 @@ fn water(before: &World, after: &World, out: &mut Cues) {
         })
     };
     after.splashes(before, |at| out.push(splash(SplashKind::Shot, 0.0), at));
+    // A creature's blow: a big one goes in as a body does.
+    after.blows_in_water(before, |at, wide| {
+        let kind = if wide.to_f32_for_render() < BIG_BLOW {
+            SplashKind::Shot
+        } else {
+            SplashKind::Dive
+        };
+        out.push(splash(kind, 0.0), at);
+    });
     after.spent_in_water(before, |at| {
         let surface = after.terrain().water_surface_at(at.x, at.z);
         let depth = surface.map_or(0.0, |s| s.sub(at.y).to_f32_for_render());

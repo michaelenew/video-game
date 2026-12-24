@@ -1,0 +1,84 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf champion`. A blue figure on a rooftop plain, facing a tower mountain and a crawler 51 m off.
+   frame 34: Looked back east: a grey spire ("course") and a very deep drop.
+   frame 467: Walked to the small crawler along a trail of brown slabs. It just stood there.
+   frame 521: Hit it with the sword (64). It wound up in reply.
+   frame 757: Pressed rmb, then q. I now held a spear; the crawler hit me for 19.
+   frame 982: Killed the crawler.
+   frame 1431: Walking to the mountain, a "lid hole" 540 m off stopped the walk.
+   frame 2401: Walked right up to a 6 m two-legged red creature; all I saw was red slabs and sky.
+   frame 2455: Hit it (64); it flared its wings and hit me for 18.
+   frame 4287: After 30 s of `auto` I was on an empty plain, far from where the fight started.
+   frame 5280: Looked at rows of black rectangles in the ground.
+   frame 5913: Killed a swarm of orange dots with a few swings.
+   frame 6554: Found the lid hole, a huge black pit; `goto` said it was a 189 m drop.
+   frame 6814: Held forward and went over the edge.
+   frame 7414: "fell -- you wake at -21,24, whole". I was underground with a small lantern-holding body lying next to me.
+   frame 7468: Turned round and saw a lake, forests, a waterfall column, orange swarms and a huge rock roof.
+   frame 8632: The brackenmaw pounced me from off screen (-60). A red monkey-like thing clung to the wall.
+   frame 9132: 8 s of `auto` on the brackenmaw took none of its 7000 hp.
+   frame 9248-9620: Hit it by hand; its topple bar filled, it began bleeding and toppled.
+   frame 10100-10264: It stumbled, sagged and toppled again ("nearly done").
+   frame 10289: It limped away "to its den". I had taken it to 1854 and was at 523.
+   frame 10840: Followed a little and let it lie there, flank heaving.
+   frame 11429: A herd of lakestilts bolted away from me.
+   frame 11961: Killed a second swarm in the shallows.
+   frame 17263: Walked and waded to the waterfall.
+   frame 17407: Looked straight up: blue sky through a hole in the roof, with rocks and planks floating under it.
+   frame 21027: Climbing those stones, 114 m up, forest tiny below.
+   frame 22827: Stalled at 172 m for lack of headway.
+   frame 23629: Got out at 197 m, back on the roof facing the tower mountain.
+   frame 27266: Reached the foot of the mountain.
+   frame 29596: Climbed ledges to 213 m; the next ground was 9 m up.
+   frame 29990: Jumped off the ledge and took two hard landings (hp 523 to 386).
+   frame 30268: Trying unused buttons, found I was holding a hammer.
+   frame 31435-31642: Hit a six-legged creature (905 to 705); a 9 m four-legged one hit me from behind (-79).
+   frame 32124: Ran away with `get away`; saw a long staircase along the mountain.
+   frame 34243-34375: Climbed the stairs to 213 m and hit the same dead end.
+   frame 36205: Stood on the ledge for 30 s watching the creatures on the plain.
+
+2. The moments
+   Arrival:
+     Expected: a training arena. Happened: a wide open plain with a tower mountain, a sheer drop behind me and one small crawler. I walked toward the mountain (frames 0, 467).
+   First sight:
+     Expected: more flat grass. Happened: after falling through the hole, a whole second world under a rock roof, with a lake, forest, falling water and herds (frame 7468). I dropped my plan and walked 500 m to the waterfall (frames 7948-17263). Looking up the shaft at the sky (frame 17407) made me try to climb out.
+   First fight:
+     Expected: the crawler to rush me. Happened: it stood while I walked up and hit it, then answered with a tail windup; I dodged back, and it got me later for 19 and 52 (frames 521-982). It was easy and I felt a bit like the aggressor.
+   First death: did not die. The nearest thing was the 189 m fall, which I expected to kill me; I woke whole (frame 7414).
+
+3. Where I was lost, bored or stuck
+   frame 4287: `go lid hole` said it was "up in the roof, about 55 m below your feet", which I could not make sense of. Two tries to go toward it by coordinates were refused as unseen (4287, 5943); I walked there in short hops.
+   frame 4287: I did not know why `auto` had carried me so far, or where the two-legged creature had gone.
+   frames 5413: Looked down at the ground near the black rectangles and saw only flat green; I never learned what they were.
+   frame 9132: `auto` did nothing to the brackenmaw, so I switched to hand-timed swings.
+   frames 12267-17263: A long walk in which I only watched the walker go (about 83 s).
+   frames 27290, 29596, 32154, 34375: `climb mountain` ended with no step to take. I tried looking up, both sides, a blind jump, walking round the base and the long staircase.
+   frames 30034, 30078: Pressed e and f and saw nothing happen.
+   frames 30268-30462: I could not tell which button gave the hammer, and by the next reply I had the spear again.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36205: Standing on a mountain ledge at 213 m with 307 hp, watching the plain. Something else: I had passed the minimum of ten minutes and 36000 frames, and decided to stop.
+   I still wanted to get to the top of the tower mountain (the dead end at 9 m stopped me), see the brackenmaw's den, visit the giant tree and find out what the lantern body was. The last three I simply did not get to.
+
+4. I wish I could ...
+   - get a hint of where the real way up the tower starts (trying to climb the mountain, frames 27290-34375).
+   - examine the body with the lantern (beside it after waking, frames 7414-7438; `take` said nothing to take).
+   - see a short list of my weapons and which button is which (frames 757 and 30268).
+   - go to a landmark I can clearly see without the walker saying I have not looked at that ground (frames 6554, 7948).
+   - get any response from the monkey thing on the wall (frames 8632-10012; I never tried to reach it).
+   - heal (after the brackenmaw, frame 10418 onward).
+
+5. It would be cool if ...
+   - the brackenmaw, after I let it go, remembered that and behaved differently.
+   - the floating rocks and planks in the shaft moved or dropped while I climbed.
+   - the swarms scattered and re-formed around a swing instead of just losing hp.
+   - reaching a high ledge gave some reward or a named view.
+
+6. Would I go on? Why, or why not?
+   Yes. The underground lake and the climb back out to the sky were the best parts, and the brackenmaw fight changed visibly as it weakened (toppling, bleeding, limping home, frames 9580-10289). The flat roof plain interested me much less: long empty walks, and most creatures just stood or ran past.
+
+7. Answers at pauses
+   The game asked nothing at a pause.
+

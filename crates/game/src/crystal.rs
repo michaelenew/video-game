@@ -29,8 +29,10 @@ use bevy::prelude::*;
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use sim::underfall::crystals::{self, Cluster};
+use sim::underfall::geology::{self, Habit};
 
 use crate::forms::Kit;
+use crate::forms::vnoise;
 use crate::paint::Paint;
 use crate::shapes::hash01;
 use crate::stream::{Pace, drawn_only};
@@ -199,18 +201,6 @@ fn distances(layer: Layer, c: (i32, i32), at: Vec3) -> (f32, f32) {
     ((dx * dx + dz * dz).sqrt(), (fx * fx + fz * fz).sqrt())
 }
 
-/// Where a cluster's root is **drawn**: the table hangs every one from the
-/// flat roof, and the rock it grows in is the roof's one surface
-/// (`forms::pitroof`), over that flat or hanging under it.
-fn at_of(c: &Cluster) -> Vec3 {
-    let (x, z) = (c.at.x.to_f32_for_render(), c.at.z.to_f32_for_render());
-    Vec3::new(
-        x,
-        c.at.y.to_f32_for_render() + crate::forms::pitroof::height(x, z),
-        z,
-    )
-}
-
 fn dir_of(c: &Cluster) -> Vec3 {
     Vec3::new(
         c.dir.x.to_f32_for_render(),
@@ -222,6 +212,7 @@ fn dir_of(c: &Cluster) -> Vec3 {
 
 fn make_index(l: &mut Crystals) {
     l.made = true;
+    roots();
     for (i, c) in crystals::table().iter().enumerate() {
         for layer in [Layer::Near, Layer::Far, Layer::Halo] {
             let k = chunk_of(
@@ -271,13 +262,308 @@ fn shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32, pick: f32, s
     }
 }
 
+// ---------------------------------------------------------------------------
+// The great ones, each drawn by how it grew (`geology::GREAT`).
+// ---------------------------------------------------------------------------
+
+/// **Which great crystal a cluster is**, if it is one: how it grew, and the
+/// way it lies (its crack's, or its curtain's).
+fn great_of(c: &Cluster) -> Option<(Habit, Vec3)> {
+    let at = at_of(c);
+    let g = geology::GREAT.iter().find(|g| {
+        g.size == c.size && (at.x - g.at.0 as f32).abs() < 1.0 && (at.z - g.at.1 as f32).abs() < 1.0
+    })?;
+    let (x, z) = match g.habit {
+        Habit::Curtain(x, z) => (x, z),
+        _ => geology::way_at(g.at.0 * 100, g.at.1 * 100),
+    };
+    Some((
+        g.habit,
+        Vec3::new(x as f32, 0.0, z as f32).normalize_or(Vec3::X),
+    ))
+}
+
+/// One blade: where it is rooted, the way it grew, how long and how wide.
+#[derive(Clone, Copy)]
+struct Blade {
+    root: Vec3,
+    axis: Vec3,
+    len: f32,
+    wide: f32,
+}
+
+/// **The blades of a great crystal** standing at `at`: few, long and unequal,
+/// out of one root in the crack. A burst leans every way; a spar is one huge
+/// blade and a second; a comb is a row of blades standing in the crack; a
+/// curtain hangs along the fold's lip, many and near one length. **They lean
+/// across the pit more than along it**, because the pit is looked up from its
+/// two ends, and a blade seen end on is a chip.
+fn blades(c: &Cluster, habit: Habit, way: Vec3, at: Vec3) -> Vec<Blade> {
+    let size = c.size as f32;
+    let h = |k: u32, n: u32| hash01(c.seed, k, n);
+    let mut v = Vec::new();
+    let mut add = |root: Vec3, x: f32, z: f32, len: f32, wide: f32| {
+        v.push(Blade {
+            root,
+            axis: Vec3::new(x, -1.0, z).normalize(),
+            len,
+            wide,
+        })
+    };
+    // Teeth round the root, short: what the great ones grow out of.
+    let (teeth, along) = match habit {
+        Habit::Burst => (7, size * 0.45),
+        Habit::Spar => (5, size * 0.3),
+        Habit::Comb => (8, size * 1.6),
+        Habit::Curtain(..) => (0, 0.0),
+    };
+    for k in 0..teeth {
+        let off = way * (2.0 * h(k, 28) - 1.0) * along;
+        let len = size * (0.14 + 0.22 * h(k, 29) * h(k, 29));
+        add(
+            at + off,
+            1.6 * (h(k, 30) - 0.5),
+            h(k, 31) - 0.5,
+            len,
+            len * 0.17,
+        );
+    }
+    match habit {
+        Habit::Burst => {
+            // Lean across and along, and length against the longest.
+            const FAN: [(f32, f32, f32); 6] = [
+                (0.06, -0.05, 1.0),
+                (-0.62, 0.10, 0.76),
+                (0.48, -0.12, 0.66),
+                (-1.35, -0.20, 0.50),
+                (1.15, 0.25, 0.44),
+                (0.20, 0.60, 0.34),
+            ];
+            for (k, (x, z, long)) in FAN.into_iter().enumerate() {
+                let k = k as u32;
+                let len = size * 2.3 * long * (0.92 + 0.16 * h(k, 21));
+                let x = x + 0.2 * (h(k, 22) - 0.5);
+                add(
+                    at + Vec3::X * x * size * 0.12,
+                    x,
+                    z,
+                    len,
+                    size * 0.17 * long.sqrt(),
+                );
+            }
+        }
+        Habit::Spar => {
+            let lean = if way.x < 0.0 { -0.42 } else { 0.42 };
+            add(at, lean, -0.08, size * 2.7, size * 0.21);
+            add(at, -lean * 1.7, 0.15, size * 1.15, size * 0.10);
+        }
+        Habit::Comb => {
+            const ROW: [f32; 7] = [0.42, 0.70, 0.55, 1.0, 0.74, 0.86, 0.40];
+            for (k, long) in ROW.into_iter().enumerate() {
+                let k = k as u32;
+                let a = (k as f32 - 3.0 + 0.4 * (h(k, 23) - 0.5)) / 3.0;
+                let len = size * 2.2 * long * (0.9 + 0.2 * h(k, 24));
+                add(
+                    at + way * a * size * 1.7,
+                    way.x * a * 0.22,
+                    way.z * a * 0.22,
+                    len,
+                    size * 0.13,
+                );
+            }
+        }
+        Habit::Curtain(..) => {
+            for k in 0..19u32 {
+                let a = (k as f32 - 9.0 + 0.7 * (h(k, 23) - 0.5)) / 9.0;
+                let len = size * (1.35 + 0.65 * h(k, 24));
+                add(
+                    at + way * a * size * 3.2,
+                    0.06 * (h(k, 26) - 0.5),
+                    0.06 * (h(k, 25) - 0.5),
+                    len,
+                    size * 0.13,
+                );
+            }
+        }
+    }
+    v
+}
+
+/// **A blade**: flat, its two broad faces turned to the pit's ends and lit
+/// from inside, its two sharp edges bright, up to a shoulder and then to a
+/// point a little off its axis.
+fn blade(kit: &mut Kit, b: &Blade, pick: f32, seed: u32) {
+    use look::crystal::Part;
+    let a = b.axis;
+    // The thin way is along the pit, turned a little, so the broad face is
+    // what is seen.
+    let turn = (hash01(seed, 3, 31) - 0.5) * 1.1;
+    let thin = Vec3::new(turn.sin(), 0.0, -turn.cos());
+    let u = a.cross(thin).normalize_or(Vec3::X);
+    let v = u.cross(a);
+    // Round the section: (across, through, which part).
+    const RING: [(f32, f32, Part); 8] = [
+        (1.0, 0.0, Part::Edge),
+        (0.72, 0.30, Part::Face),
+        (0.0, 0.46, Part::Heart),
+        (-0.72, 0.30, Part::Face),
+        (-1.0, 0.0, Part::Edge),
+        (-0.72, -0.30, Part::Face),
+        (0.0, -0.46, Part::Heart),
+        (0.72, -0.30, Part::Face),
+    ];
+    let out_at = |k: usize| u * RING[k % 8].0 + v * RING[k % 8].1;
+    // Sunk into the rock at its root.
+    let foot = b.root - a * (b.len * 0.06);
+    let shoulder = 0.60 + 0.18 * hash01(seed, 7, 3);
+    let tip = b.root + a * b.len + u * b.wide * (hash01(seed, 9, 32) - 0.5);
+    for k in 0..8 {
+        let k1 = (k + 1) % 8;
+        let out = (out_at(k) + out_at(k1)).normalize_or(u);
+        // One side of the blade a shade darker than the other.
+        let facet = if out.dot(u) > 0.0 { 1.0 } else { 0.55 };
+        let col = |t: f32, k: usize| look::crystal::blade(pick, t, facet, RING[k % 8].2);
+        let low = |k: usize| foot + out_at(k) * b.wide * 0.75;
+        let high = |k: usize| b.root + a * (b.len * shoulder) + out_at(k) * b.wide;
+        kit.smooth_poly(
+            &[low(k), low(k1), high(k1), high(k)],
+            &[out; 4],
+            &[col(0.1, k), col(0.1, k1), col(0.66, k1), col(0.66, k)],
+        );
+        kit.smooth_poly(
+            &[high(k), high(k1), tip],
+            &[out; 3],
+            &[
+                col(0.66, k),
+                col(0.66, k1),
+                look::crystal::blade(pick, 1.0, facet, Part::Edge),
+            ],
+        );
+    }
+}
+
+fn great_shards(kit: &mut Kit, origin: Vec3, c: &Cluster, habit: Habit, way: Vec3) {
+    let pick = hash01(c.seed, 1, 5) * 0.5;
+    for (k, b) in blades(c, habit, way, at_of(c) - origin).iter().enumerate() {
+        blade(kit, b, pick, c.seed ^ k as u32);
+    }
+}
+
+/// A soft ellipse: `u` and `v` its two half axes.
+fn glow_disc(kit: &mut Kit, centre: Vec3, u: Vec3, v: Vec3, alpha: f32) {
+    let lin = look::tint::linear(look::crystal::HALO);
+    let ring: [Vec3; 12] = std::array::from_fn(|k| {
+        let t = std::f32::consts::TAU * k as f32 / 12.0;
+        centre + u * t.cos() + v * t.sin()
+    });
+    kit.halo(centre, &ring, [lin[0], lin[1], lin[2], alpha]);
+}
+
+/// **A great crystal's glow**: each long blade has its own, long and narrow
+/// and crossed, and the crack it grows from shines along it. The glow has the
+/// shape of the thing and is not a ball.
+fn great_halo(kit: &mut Kit, origin: Vec3, c: &Cluster, habit: Habit, way: Vec3) {
+    let at = at_of(c) - origin;
+    let size = c.size as f32;
+    for b in blades(c, habit, way, at) {
+        if b.len < size * 0.6 {
+            continue;
+        }
+        let u = b.axis.cross(Vec3::Z).normalize_or(Vec3::X);
+        let centre = b.root + b.axis * (b.len * 0.5);
+        for side in [u, b.axis.cross(u)] {
+            glow_disc(
+                kit,
+                centre,
+                b.axis * (b.len * 0.68),
+                side * (b.wide * 2.8),
+                look::crystal::HALO_BLADE,
+            );
+        }
+    }
+    let half = match habit {
+        Habit::Comb => size * 2.2,
+        Habit::Curtain(..) => size * 3.6,
+        _ => size * 1.3,
+    };
+    glow_disc(
+        kit,
+        at - Vec3::Y * (size * 0.25),
+        way * half,
+        way.cross(Vec3::Y) * (size * 0.6),
+        look::crystal::HALO_ROOT,
+    );
+}
+
+/// **Where every cluster's root is drawn, and whether it is**: worked out
+/// once, as the place is loaded ([`make_index`]), and read from then on. The
+/// table hangs every one from the flat roof, and the rock it grows in is the
+/// roof's one surface (`forms::pitroof`), over that flat or hanging under
+/// it. The small ones strung along the cracks are drawn only where the crack
+/// gapes, in knots with dark between: evenly all the way they were beads on a
+/// string.
+fn roots() -> &'static [(Vec3, bool)] {
+    static ROOTS: OnceLock<Vec<(Vec3, bool)>> = OnceLock::new();
+    ROOTS.get_or_init(|| {
+        crystals::table()
+            .iter()
+            .map(|c| {
+                let (x, z) = (c.at.x.to_f32_for_render(), c.at.z.to_f32_for_render());
+                let y = c.at.y.to_f32_for_render() + crate::forms::pitroof::height(x, z);
+                let shown = c.size > 3
+                    || (crate::forms::pitroof::gapes(x, z)
+                        && vnoise(0x6a9, x / 21.0, z / 21.0, 1) > 0.52);
+                (Vec3::new(x, y, z), shown)
+            })
+            .collect()
+    })
+}
+
+/// Where a cluster's root is drawn.
+fn at_of(c: &Cluster) -> Vec3 {
+    // The table's own entry: its place in the table is its place here.
+    let i = (c as *const Cluster as usize - crystals::table().as_ptr() as usize)
+        / std::mem::size_of::<Cluster>();
+    roots()[i].0
+}
+
+/// Is a cluster of the table drawn?
+fn shown(c: &Cluster) -> bool {
+    let i = (c as *const Cluster as usize - crystals::table().as_ptr() as usize)
+        / std::mem::size_of::<Cluster>();
+    roots()[i].1
+}
+
+/// **How long a lesser cluster is drawn**, metres: those that stand by a
+/// great one well under it, so that its own blades are what is seen, and the
+/// strung small ones very unlike each other.
+fn lesser_size(c: &Cluster) -> f32 {
+    let size = c.size as f32;
+    if c.size <= 3 {
+        size * (0.6 + 3.2 * hash01(c.seed, 2, 6) * hash01(c.seed, 3, 6))
+    } else {
+        size * 0.6
+    }
+}
+
 /// **A cluster, near**: `size` plus a few shards leaning out of one root,
 /// the longest `size` metres.
 fn cluster_near(kit: &mut Kit, origin: Vec3, c: &Cluster) {
+    if let Some((habit, way)) = great_of(c) {
+        return great_shards(kit, origin, c, habit, way);
+    }
+    if !shown(c) {
+        return;
+    }
     let (at, dir) = (at_of(c) - origin, dir_of(c));
-    let size = c.size as f32;
+    let size = lesser_size(c);
     let pick = hash01(c.seed, 1, 5);
-    let n = 2 + c.size as u32 + (c.seed >> 7) % 2;
+    // A knot of a few, unequal.
+    let n = if c.size <= 3 {
+        2 + (c.seed >> 7) % 3
+    } else {
+        1 + c.size as u32 / 3 + (c.seed >> 7) % 2
+    };
     let side = dir.any_orthonormal_vector();
     let other = dir.cross(side);
     for k in 0..n {
@@ -314,15 +600,22 @@ fn cluster_near(kit: &mut Kit, origin: Vec3, c: &Cluster) {
 /// **A cluster, far**: two spikes, three faces each, as long as the cluster's
 /// longest: a glint of a shape from a long way off.
 fn cluster_far(kit: &mut Kit, origin: Vec3, c: &Cluster) {
+    // A great one keeps its shape from as far as it is seen.
+    if let Some((habit, way)) = great_of(c) {
+        return great_shards(kit, origin, c, habit, way);
+    }
+    if !shown(c) {
+        return;
+    }
     let (at, dir) = (at_of(c) - origin, dir_of(c));
-    let size = c.size as f32;
+    let size = lesser_size(c);
     let pick = hash01(c.seed, 1, 5);
     let side = dir.any_orthonormal_vector();
     let other = dir.cross(side);
     for k in 0..2u32 {
         let a = hash01(c.seed, k, 12) * std::f32::consts::TAU;
         let axis = (dir + (side * a.cos() + other * a.sin()) * (0.1 + 0.4 * k as f32)).normalize();
-        let len = size * (1.7 - 0.5 * k as f32);
+        let len = size * (1.4 - 0.6 * k as f32);
         let rad = len * 0.2;
         let u = axis.any_orthonormal_vector();
         let v = axis.cross(u);
@@ -350,6 +643,12 @@ fn cluster_far(kit: &mut Kit, origin: Vec3, c: &Cluster) {
 /// middle and nothing at the rim, laid in light added to the picture
 /// (`look::crystal::HALO`).
 fn halo(kit: &mut Kit, origin: Vec3, c: &Cluster) {
+    if let Some((habit, way)) = great_of(c) {
+        return great_halo(kit, origin, c, habit, way);
+    }
+    if !shown(c) {
+        return;
+    }
     let (at, dir) = (at_of(c) - origin, dir_of(c));
     let size = c.size;
     let centre = at + dir * (0.55 * size as f32);
@@ -359,7 +658,12 @@ fn halo(kit: &mut Kit, origin: Vec3, c: &Cluster) {
     let core = [lin[0], lin[1], lin[2], a];
     let side = dir.any_orthonormal_vector();
     let other = dir.cross(side);
-    for (u, v) in [(side, other), (dir, side), (dir, other)] {
+    let narrow = look::crystal::HALO_NARROW;
+    for (u, v) in [
+        (side * narrow, other * narrow),
+        (dir, side * narrow),
+        (dir, other * narrow),
+    ] {
         let ring: [Vec3; 12] = std::array::from_fn(|k| {
             let t = std::f32::consts::TAU * k as f32 / 12.0;
             centre + (u * t.cos() + v * t.sin()) * r
@@ -739,6 +1043,21 @@ impl Plugin for CrystalPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_great_crystal_is_found_in_the_table_and_grows_its_own_way() {
+        let greats: Vec<_> = crystals::table()
+            .iter()
+            .filter_map(|c| great_of(c).map(|(habit, way)| (c, habit, way)))
+            .collect();
+        assert_eq!(greats.len(), geology::GREAT.len());
+        for (c, habit, way) in greats {
+            let v = blades(c, habit, way, Vec3::ZERO);
+            assert!(v.iter().all(|b| b.axis.y < 0.0), "a blade grew up");
+            let longest = v.iter().map(|b| b.len).fold(0.0, f32::max);
+            assert!(longest >= 1.7 * c.size as f32, "{habit:?}: {longest}");
+        }
+    }
 
     /// The shader reads the grid where `look` baked it.
     /// A colour as the shader writes it: linear, four places.

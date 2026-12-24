@@ -182,3 +182,11 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 ## 2026-12-23, 23:19Z: HOLDING
 - Offered: every edge is a hold, the owner's seven failed grabs as a test, a swing's splash. Gate PASS in 821 s at 4b11add3 (3366 passed, 0 failed, 49 ignored; TIMING OK) on line f6c13543.
 - Next, in the coordinator's order: climbing out of the water as a motion (Look's four asks); a short bred creature that no swing stoops for (unchecked); the cost of the climb's light catch and rising slabs (cost only, the owner has not said yes); a start inside the Brackenmaw's leash (Creature names the place); creatures' blows splashing.
+- 12-24 02:00Z, unconfirmed, for the next window: two classes gain height in open air (Underfall's search; replays and moves in `docs/world/trunks23` on claude/world-underfall, build e251e70). Dual mage 25 m from one takeoff touching nothing (jumps in the air rising at up to 48 m/s); Blood mage's last launch about 27 m at 40 m/s. Not looked at by me, not tried by hand.
+- Underfall's own ledge sweep passes on the new rule, still and bobbing stones.
+- 12-24 03:00Z, ruled for Underfall's climb proof (`docs/world/climb24` on theirs), nothing built and nothing to land before the owner's yes: its state on `Player` (+128 bytes), hashed only when set; a `Drift` flag for whether it hands its speed to a leaver, mine to add; the slab is a second kind of drift (it reads `World::lift`) and needs a forced-rollback test; feet that follow box steps down as they do land, a job of its own with the versus pins measured.
+
+### 2026-12-24
+- OFFERED 06:28Z: 2c8cf63a, gate PASS 537 s (3463/0/54), on line 14ee7d50: the climb out of water as a timed move (`Grip::Out`), the 4 m stroke and the swimmer's camera, standing swings that dip to bred creatures (715 -> 894 of 912), creatures' blows splashing, and the first part of the gate's cost (a font feature that built half the engine twice, the stroke sheet redrawn at each commit, `sim` compiled twice more for it, `warm.sh` judging the wrong checkout; `scripts/one-build.sh` holds the first). World 25,744 B.
+- The climb's sim side is Underfall's (f65c67dd, eeb244a0): read, corrected. It waits for the offer above.
+- Going on: the slow tests (a helper), a cold browser check, a fair before and after.

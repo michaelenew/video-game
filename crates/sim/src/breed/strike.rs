@@ -1827,6 +1827,48 @@ fn steady(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
     }
 }
 
+/// **A blow goes no further than the plan's** (`build::flesh`): a muzzle
+/// ahead of the skull took every bite as much further as it is long. The box
+/// that strikes is the box that is drawn, so it is the neck that is thrown
+/// less -- or, for a head that is the front of the body, the body -- until
+/// what strikes ends where the plan's head did.
+fn no_further(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
+    if q.bare
+        || m.delivery != Delivery::Swept
+        || !m.strikers.contains(&"head")
+        || !build::flesh::worn_by(g)
+    {
+        return;
+    }
+    let plan = super::posture::bare(g);
+    let far = |q: &Posture, m: &Motion| {
+        let last = spec.startup + spec.active - 1;
+        hit_at(g, q, m, spec, last)
+            .iter()
+            .map(|s| s.at.x.add(s.radius))
+            .fold(Fx::MIN, Fx::max)
+    };
+    let most = far(&plan, m);
+    let neck = proportions(g).neck_len.max(fx(1, 20));
+    for _ in 0..4 {
+        let over = far(q, m).sub(most);
+        if over <= Fx::ZERO {
+            return;
+        }
+        if g.head == super::HeadKind::Merged {
+            m.struck.surge = m.struck.surge.sub(over);
+        } else {
+            // A neck is drawn in by half its length at most: the rest is the
+            // body's.
+            let before = m.struck.neck_reach;
+            let short = before.sub(over.div(neck)).max(before.min(fx(-1, 2)));
+            m.struck.neck_reach = short;
+            let left = over.sub(before.sub(short).mul(neck));
+            m.struck.surge = m.struck.surge.sub(left.max(Fx::ZERO));
+        }
+    }
+}
+
 /// The lowest point of the striking parts.
 fn lowest(body: &Body, strikers: &Strikers) -> Option<Fx> {
     let mut low: Option<Fx> = None;
@@ -2100,7 +2142,8 @@ pub fn struck_by(name: &str, strikers: &Strikers) -> bool {
 /// The striking parts of a body, each as spheres strung down its box.
 fn striking_spheres(body: &Body, strikers: &Strikers, out: &mut Hit) {
     for (i, part) in body.parts().iter().enumerate() {
-        if !struck_by(part.name, strikers) {
+        // A leg strikes with what swings, not with the hip it swings from.
+        if !struck_by(part.name, strikers) || build::flesh::is_root(part.name) {
             continue;
         }
         let half = part.shape.max.sub(part.shape.min).scale(fx(1, 2));
@@ -2298,6 +2341,7 @@ pub fn kit_checked(
         let mut m = motion(g, q, spec.kind);
         steady(g, q, spec, &mut m);
         settle(g, q, spec, &mut m);
+        no_further(g, q, spec, &mut m);
         // **A move it could make, or none** (exploration 0035): a windup
         // that leaves the weight off the feet still standing, or puts
         // anything but what strikes into the floor, is not given to it --

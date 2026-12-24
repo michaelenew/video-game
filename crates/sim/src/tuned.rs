@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1065] = [
+pub const SCALARS: [i32; 1100] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1073,6 +1073,41 @@ pub const SCALARS: [i32; 1065] = [
            47841, // bred_creatures.a_haunch_or_a_shoulder_is_this_much_as_thick_across_as_it_is_deep = 0.73
            65536, // bred_creatures.a_haunch_is_no_deeper_than_this_many_times_the_trunk_at_its_deepest = 1
            65536, // bred_creatures.the_pillars_under_a_body_stood_up_taper_by_this_much_of_the_rule = 1
+         2949120, // herds.it_minds_a_fighter_this_near_(m) = 45
+          196608, // herds.half_the_lane_its_members_leave_him_(m) = 3
+          589824, // herds.they_move_aside_at_all_this_far_to_either_side_of_him_(m) = 9
+          720896, // herds.and_this_far_ahead_of_him_and_behind_(m) = 11
+          458752, // herds.struck,_one_beside_the_blow_bursts_away_this_far_(m) = 7
+              30, // herds.in = 30
+              45, // herds.they_stay_scattered = 45
+             100, // herds.and_come_together_again_over = 100
+           22938, // herds.a_blow_on_a_scattered_herd_is_worth_this_share = 0.35
+         1376256, // herds.and_one_this_far_from_it_not_at_all_(m) = 21
+              24, // herds.there_are_this_many_in_one = 24
+         1114112, // herds.they_stand_this_far_about_its_middle_(m) = 17
+          117964, // herds.each_is_this_long_(m) = 1.8
+           78643, // herds.startled,_one_bounds_this_high_(m) = 1.2
+          262144, // herds.and_one_bound_is_half_this_(m) = 4
+           19661, // herds.one_stands_off_its_even_place_by_up_to_this_share = 0.3
+           44564, // herds.all_but_the_stragglers_keep_within_this_share_of_the_spread = 0.68
+               5, // herds.and_one_in_this_many_is_a_straggler = 5
+            4096, // herds.at_the_loosest_one_is_nudged_this_far_round_the_middle_(turns) = 0.063
+           65536, // bred_creatures.a_leg_held_out_to_the_side_has_a_haunch_no_deeper_than_this_many_times_its_length = 1
+           39322, // bred_creatures.a_flier's_haunches_are_this_share_of_the_rule = 0.6
+           32768, // bred_creatures.a_head_carried_high_looks_up_no_steeper_than_this_(the_sine)_before_it_is_tipped_level = 0.5
+           11796, // bred_creatures.a_head_carried_high_is_tipped_level_in_full_while_it_leans_ahead_by_this_much_(the_sine),_less_as_it_is_thrown_back = 0.18
+           65536, // bred_creatures.a_head_hung_low_is_drawn_back_up_its_neck_by_this_share_of_its_muzzle = 1
+           72090, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_depth = 1.1
+           85197, // bred_creatures.a_trunk_broader_than_it_is_long:_its_middle_is_this_many_times_its_depth = 1.3
+           61604, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_depth = 0.94
+           58982, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_width = 0.9
+           51118, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_width = 0.78
+           17695, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_and_its_hips_are_each_this_share_of_its_length = 0.27
+           29491, // bred_creatures.at_least_this_share_of_a_sail_or_a_ridge_stands_clear_of_the_flesh_under_it = 0.45
+           19661, // bred_creatures.a_shell_on_a_level_back_stands_over_the_flesh_by_this_share_of_the_trunk's_half-depth = 0.3
+               8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
+              26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
+          262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4
 ];
 
 #[rustfmt::skip]
