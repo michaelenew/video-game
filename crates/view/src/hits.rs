@@ -74,8 +74,8 @@ pub const HANG: u32 = 14;
 /// numbers scattered and read as chaos). The hop is `HOP` metres at the
 /// struck body, the same for a gnawer and a Ridgeback, so it shrinks with
 /// distance and not with anything else; held in pixels between `RISE`.
-pub const HOP: f32 = 1.25;
-pub const RISE: [f32; 2] = [31.0, 150.0];
+pub const HOP: f32 = 1.5;
+pub const RISE: [f32; 2] = [48.0, 150.0];
 /// How far to the right it has drifted when it goes, in hops.
 pub const DRIFT: f32 = 1.1;
 /// It starts its body's half-width right of where the blow met it, so the
@@ -87,13 +87,15 @@ pub const CLEAR: f32 = 1.6;
 /// Where the stream starts follows the blows this much of the way at each, so
 /// that a string is one stream though the blows land about the body.
 pub const FOLLOW: f32 = 0.25;
-/// **How big a number is**: `OF_BODY` of the struck body's height as it is
-/// seen, never more than `MOST_METRES` of it, and held in pixels between
-/// `SIZE` -- the floor the least that reads. So far off it is the same share
-/// of its body as near, and never a bigger one but at the floor.
-pub const OF_BODY: f32 = 0.33;
-pub const MOST_METRES: f32 = 0.5;
-pub const SIZE: [f32; 2] = [13.0, 64.0];
+/// **How big a number is**: `OF_BODY` of the struck body's size as it is
+/// seen -- its height, or half its length where it is long and low, or a
+/// lizard in the grass had numbers for ants -- held between `METRES` at the
+/// body, and in pixels between `SIZE`, the floor the least that reads. So far
+/// off as near a number is never more than that share of its body, but at the
+/// floor.
+pub const OF_BODY: f32 = 0.5;
+pub const METRES: [f32; 2] = [0.3, 1.3];
+pub const SIZE: [f32; 2] = [13.0, 54.0];
 /// A light blow's share of that, to a heavy one's whole.
 pub const WEIGHT: [f32; 2] = [0.8, 1.0];
 /// **The blow that kills**: its number this much bigger than any other's (the
@@ -105,7 +107,7 @@ pub const JUMPS: u32 = 12;
 /// It holds its size for `SETTLE` frames and then shrinks to `END` of it,
 /// soonest first, so the older in a stream are the smaller; fading out, so
 /// that none is left a speck.
-pub const SETTLE: f32 = 4.0;
+pub const SETTLE: f32 = 9.0;
 pub const END: f32 = 0.5;
 /// The sizes of the straight rise it replaces (`--hits rise`).
 const RISING_SIZE: [f32; 2] = [21.0, 42.0];
@@ -169,7 +171,7 @@ pub struct Drawn {
 /// What a body `tall` metres high allows a number, pixels at 760 tall, when a
 /// metre there is `metre` such pixels.
 fn allowed(tall: f32, metre: f32) -> f32 {
-    ((tall * OF_BODY).min(MOST_METRES) * metre).clamp(SIZE[0], SIZE[1])
+    ((tall * OF_BODY).clamp(METRES[0], METRES[1]) * metre).clamp(SIZE[0], SIZE[1])
 }
 
 impl Drawn {
@@ -424,7 +426,8 @@ impl Hits {
                     t.seen = now;
                     (t.at, t.beside) = start(c);
                     t.crown = c.crown;
-                    t.tall = c.hi[1] - c.lo[1];
+                    let long = (c.hi[0] - c.lo[0]).max(c.hi[2] - c.lo[2]);
+                    t.tall = (c.hi[1] - c.lo[1]).max(long * 0.5);
                     let lost = t.low - c.health;
                     if lost >= 0 {
                         t.low = c.health;

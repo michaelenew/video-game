@@ -6,7 +6,7 @@ use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
 use view::hits::{
-    CLEAR, Drawn, END, HANG, Hits, LIFE, MOST_METRES, OF_BODY, RISE, SIZE, START_MOST, Show,
+    CLEAR, Drawn, END, HANG, Hits, LIFE, METRES, OF_BODY, RISE, SIZE, START_MOST, Show,
     TOTAL_STAND, keep_off,
 };
 
@@ -129,8 +129,8 @@ fn it_starts_big_hops_and_is_never_a_speck() {
     assert_eq!(body(1.0).rise(1.0), RISE[0]);
 }
 
-/// A number is a share of its body as seen, and never a bigger one far off
-/// than near, but where it would no longer read.
+/// A number is never more than its share of the body as seen, far off as near,
+/// but where it would no longer read.
 #[test]
 fn far_off_a_number_is_no_bigger_beside_its_body() {
     // Pixels in a metre about 5 m and 30 m from the eye.
@@ -150,14 +150,17 @@ fn far_off_a_number_is_no_bigger_beside_its_body() {
             slot: 0,
         };
         let share = |metre: f32| d.size(metre) / (tall * metre);
-        assert!(
-            share(far) <= share(near) + 1e-4 || d.size(far) == SIZE[0],
-            "{tall}: {} far, {} near",
-            share(far),
-            share(near)
-        );
-        assert!(share(near) <= OF_BODY + 1e-4 || d.size(near) == SIZE[0]);
-        assert!(d.size(near) <= MOST_METRES * near + 1e-3);
+        // The smallest bodies have a little more than their share, to read.
+        let most = OF_BODY.max(METRES[0] / tall) + 1e-4;
+        for metre in [near, far] {
+            assert!(
+                share(metre) <= most || d.size(metre) == SIZE[0],
+                "{tall} m tall, {metre} px a metre: {}",
+                share(metre)
+            );
+        }
+        assert!(d.size(far) < d.size(near));
+        assert!(d.size(near) <= METRES[1] * near + 1e-3);
     }
 }
 
