@@ -381,7 +381,13 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
         .zip(prev.players.iter().zip(cur.players.iter()))
     {
         *slot = view_of(p, c, a);
-        slot.afloat = ground.as_ref().is_some_and(|g| sim::water::afloat(c, g));
+        // And down in it: a body whose feet have only just gone under is still
+        // in the air to look at, and a crawl drawn there swims over the water.
+        slot.afloat = ground.as_ref().is_some_and(|g| {
+            sim::water::afloat(c, g)
+                && sim::water::wet(g, c.pos)
+                    .is_some_and(|w| w.surface.sub(c.pos.y).to_f32_for_render() >= SUNK_TO_SWIM)
+        });
         if slot.afloat {
             slot.roll_yaw = dive_yaw(c.action, slot.travel);
         }
@@ -706,6 +712,10 @@ fn ghosting(shadow: sim::class::Shadow) -> crate::play::Ghosting {
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
+
+/// How far under the surface the feet of a swimmer are before it is drawn
+/// swimming, metres: over half of `water_float`, where it is held.
+const SUNK_TO_SWIM: f32 = 0.8;
 
 /// Blend the stride phase across a tick, the short way round.
 ///

@@ -844,3 +844,21 @@ fn a_hand_going_in_splashes() {
     assert!((hand[2] - want[1] * scale).abs() < 0.3, "{hand:?}");
     assert!(count(&mut w, Input::S).len() <= 1);
 }
+
+/// Falling in, the feet go under before the body: it is drawn falling until
+/// it is down in the water, not crawling over it.
+#[test]
+fn a_body_only_just_in_is_not_yet_drawn_swimming() {
+    let mut w = in_the_lake(44.0, 688.0);
+    // It is 14 m deep there: up to the surface's line.
+    for _ in 0..300 {
+        w.advance([Input::new(0), Input::new(0)]);
+    }
+    let line = w.players[0].pos.y;
+    let up = |v: f32| Fx::from_raw(line.raw() + fx(v).raw());
+    w.players[0].pos.y = up(1.0);
+    assert!(sim::water::afloat(&w.players[0], &w.terrain()));
+    assert!(!view::interpolate(&w, &w, 1.0).players[0].afloat);
+    w.players[0].pos.y = up(0.3);
+    assert!(view::interpolate(&w, &w, 1.0).players[0].afloat);
+}

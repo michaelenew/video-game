@@ -149,7 +149,7 @@ pub fn pose(input: &PoseInput) -> Pose {
         // Treading: the hands out to the sides, just under the surface,
         // sweeping apart and together -- wide enough to be seen doing it
         // from behind.
-        let still: V3 = [0.40 + 0.14 * s, -0.11 + 0.04 * c, 0.20 - 0.12 * s];
+        let still: V3 = [0.33 + 0.11 * s, -0.13 + 0.04 * c, 0.24 - 0.09 * s];
         let still_elbow: V3 = [0.5, -0.8, -0.4];
         let (go, elbow) = hand(u + if left { 0.5 } else { 0.0 });
         let at: V3 = std::array::from_fn(|i| mix(still[i], go[i], m));
