@@ -111,7 +111,7 @@ pub const STONES: [Stone; 20] = [
     // came: two steps and the first rest, its crystal behind them.
     disc((150, 54700), 245, 210, 300),                // A1
     disc((-260, 55040), 395, 180, 120),               // A2
-    disc((-140, 55150), 395, 150, 90),                // A2 (its second piece)
+    disc((-240, 55150), 395, 150, 90),                // A2 (its second piece)
     disc((-990, 55370), 545, 460, 140),               // R0
     long((-1970, 56560), 4600, (680, 380, 60), 140),  // R1
     disc((-860, 57120), 4730, 340, 240),              // B1

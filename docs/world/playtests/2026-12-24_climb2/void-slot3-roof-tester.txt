@@ -1,0 +1,81 @@
+REPORT
+
+Note on frames: I played two runs. Run A was `start underfall novice`, frames 0 to about 6600 (I did not finish the climb there). Run B was `start underfall top novice` (its own frame counter restarted at 0), which I played to frame 36200. Frame numbers below say which run they belong to where it matters. The game's session-time line for run B reads 10:03 at the end.
+
+1. What I did, in order
+Run A (underfall novice)
+frame 0: Woke at the wreck. Senior hunter spoke. Brackenmaw (7000 hp) seen 90 m away, prowling. Wagon 17 m right.
+frame 130: Walked toward a wrong spot, then to the wagon area.
+frame 491: Reached the wreck. Took the maul (frame ~492). Took the boiled jerkin (frame ~511).
+frame 631: Swapped the jerkin for the mail coat (50 percent turn, 600 damage). Armed: maul plus mail.
+frame 1035: Walked on, fell onto a ledge near the herd and the Brackenmaw.
+frame 1104: Took the drover's salve (salves 1/2).
+frame 1704: Watched quietly for 10 s.
+frame 2322: Used `fight b23`. The bot walked me into the herd and near the Brackenmaw (53 m). Escaped with `get away` (frame 2342).
+frame 2425: Took a second drover's salve (salves 2/2).
+frame 2884, 3251, 3591: Hop attempts up the stone stairs. Hops 1, 2 missed. Hop 3 caught the hands at y16.1. `raw d 1s` pulled me up to y18 (frame 3651).
+frame 3911 to 5111: Watched the Brackenmaw creep at the grazing lakestilt herd, 20 s and then 60 s.
+frame 5554 to 5619: Watched the Brackenmaw lunge and kill a young lakestilt (79 m off).
+frame 6221: `go` into the herd area; bot stuck (slow).
+frame 6372 to 6729: Several hop attempts at the stair base, mostly missed (hops 5, 7, 8, 9). Fell back to the valley floor more than once.
+Run B (underfall top novice)
+frame 2: Start on top of the fall, y190.
+frame 46 to 86: Walked to a broken rock that offers a class.
+frame 89: Took the Champion (sword, spear, hammer, dodge, jump). Novice gear left at the rock.
+frame 263 to 363: Walked to a grey obelisk and looked over the chasm.
+frame 606: `go course` took me to the river course's dry edge.
+frame 606 to 2180: Fought b28 (two-legged wingflare/inflate creature, 1115 hp). Killed at frame 2180, hp 916/1000. Bot moved me around a lot during the fight.
+frame 2210 to 2624: Walked the top plain, watched a six-legged creature (b26).
+frame 3006 to 3406: `go lid hole` through a herd (b8, about two dozen 1.8 m creatures; passive, grazing). Mountain seen at 3406.
+frame 4535 to 8793: Several `go lid hole` and `go mountain` legs. Lid hole (a huge crater) reached at frame 8793; I stood on its lip, 55 m above its foot, and looked over.
+frame 7291 to 8161: Killed b30 (four-legged rusher, 515 hp) at frame 8161, hp 850. Took a 66 hit.
+frame 8833 to 8921: Tried the spear (`raw rmb 1s`). Looked at the chasm.
+frame 10374 to 11207: `go mountain` (a long walk); a swarm (b0, 262 hp) came into view and was killed at frame 11384.
+frame 11721 to 12556: Fought b23 (three-metre two-legged, 689 hp) then b31 (six-legged conjurer, 1148 hp). Killed b31 at frame 12556, hp 850. Dodged its stamp ring late (frame 18188).
+frame 12975: Killed b23.
+frame 14172 to 16546: `go mountain` to its base; fought and killed b25 (five-metre six-legged, 905 hp) at frame 16546, hp 850.
+frame 16709 to 17415: Fought b14 (nine-metre four-legged, 1542 hp). Killed at frame 17415, hp 615 after several spews and a 79 hit.
+frame 17971 to 18461: Fought b26 (six-legged, 1157 hp, stamp, tail sweep). Killed at frame 18461, hp 445.
+frame 19800: `go mountain` arrived at the mountain foot (8 m off). Its face is terraced, but the wall I tried (frames 20000 to 20224) was sheer. Hops at frames 20000 and 20104 missed. I stopped trying to climb.
+frame 20880 to 21187: Fought b7 (five-metre crawler, 876 hp). It hit me for 94 at frame 21187 (hp 351). Got away at frame 21616.
+frame 21771 to 23170: Fought b17 (1.2 m four-legged spitter, 381 hp). Killed at frame 23170, hp 237. Under-used `fight`: the bot did not close distance well, so I used raw presses (`raw w+lmb 40`, `raw lmb 60`) and then `fight` again.
+frame 23180 to 36080: Got away from b7 (46 m, out of sight) and rested with `watch` (120 s, then 95 s blocks). hp stayed 237/1000 the whole time; no regeneration seen.
+frame 36140: `raw q 1s`: nothing visible.
+frame 36200: `raw e 1s`: I moved about 6 m, and the rush readout changed (from "rush ready" to none). I read this as e being the Rush. Not confirmed by the game text.
+
+2. The moments
+Arrival: Run A frame 0, on the wreck slope, Brackenmaw in view at 90 m. Run B frame 2, on top of the fall at y190.
+First sight: Run A frame 0 (Brackenmaw, lakestilt herd, wagon). Run B frame 2 (the chasm, obelisks, the course water).
+First fight: Run A: none. The only contact was a `fight` on b23 that the bot walked me into at frame 2322; I escaped. Run B: first real fight vs b28 at frame 606 to 2180 (win).
+First death: did not die. Lowest hp: 237/1000 at frame 23170 (Run B).
+
+3. Where I was lost, bored or stuck
+- frame 130, 1788, 1808, 6497, 7005 (Run A and B): `go` refused with "unseen: look round first" many times, even after looking round. I had to walk by hand with `raw w` to see more ground.
+- frame 491 (run A, `go` to waterfall) and 1808: "stuck: a jump from here on is yours (hop)". Many hops missed; the stone stairs took a long time to climb.
+- frame 6372 to 6729 (Run A): repeated missed hops on the stone stairs. I stopped trying in Run A and restarted as Run B.
+- frame 20000 to 20224 (Run B): the mountain's sheer face; the stair I wanted was not where I tried. Stopped.
+- frame 23180 to 36080 (Run B): bored and resting; `watch` is cheap but passes time with nothing to do. hp never recovered.
+
+3b. Where I was when I stopped, and why I stopped
+frame 36200: Run B, on the plain near the mountain foot (-175, 570), champion, hp 237/1000, alive. Reason: "something else". I reached the 10-minute game time and over 100 commands, and I was not in a fight. I did not stop because I was dead, the game ended, or I was out of things I wanted.
+What I still wanted to do next: climb the mountain stairs (I never found the right stair); swim or fall into the lid hole; fight the herds (b5 two dozen crawlers, b8 two dozen lakestilts) with the hammer; test the spear and hammer properly; find healing (none for a Champion that I found). What stopped me: the hop landings missed most of the time, `go` says ground is unseen, and my hp was too low to pick fights safely.
+Three things I had not tried, which I did in part: (a) the Champion's spear (rmb), used once at frame 8921; (b) the hammer (mmb), one `raw mmb 1s` at frame 21248 with no visible effect; (c) the Rush (e), at frame 36200. I did not try the lid hole's water or a swim.
+
+4. I wish I could ...
+- hop up a stone step reliably. I was trying to climb the stairs in run A at frames 2884 to 6729 and most hops missed the ledge; `hop` gives no preview of the landing.
+- see which keys are which. I was trying to find the Rush; `kit` lists only lmb, rmb, mmb, dodge, jump, crouch. I found e by accident (frame 36200).
+- heal without a salve. Frame 23180 to 36080: hp stayed 237/1000 after 13,000 frames of rest.
+- make `fight` close the distance. Frames 606 to 2180 and 22733 to 23170: the bot's look pitched into the sky or the ground and it missed the target until I pressed keys by hand.
+- have `go` route over ground it has not seen without a long look-round. Frames 130, 1788, 1808 (Run A), 3406, 6497, 7005 (Run B) all stopped with "unseen".
+
+5. It would be cool if ...
+- the stone stairs showed a clear landing marker, or the `hop` reply gave the ledge height before I jumped.
+- `watch` could report hp changes while idle, and whether anything regenerates.
+- the lid hole and the chasm each had a short description: what is down there, and whether the water is a way out.
+- the herd grazing scenes gave me a way to join the herd or to lure a predator.
+
+6. Would I go on? Why, or why not?
+Yes. The fights are readable (windup, stamp, spit, pounce are all named in the replies) and the Champion's sword combos felt solid; killing six creatures was the best part. What put me off was the travel: the `go` route stops at unseen ground, and the stair climb took more commands than anything else. With a reliable step-up I would go back to the mountain and see the top, and try the lid hole's water.
+
+7. Answers at pauses
+No pause question was asked.

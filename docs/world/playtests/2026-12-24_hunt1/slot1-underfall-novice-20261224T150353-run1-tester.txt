@@ -1,0 +1,75 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `underfall novice`. A hurt Senior hunter lay beside me ("Recruit... you're alive. Good."), a wagon wheel creaked, and a huge cavern ran out to a waterfall.
+   frame 22: Looked round. A brackenmaw (7000 hp) 90 m off, lakestilts, walls behind me, a roof overhead.
+   frame 82: Turned to the wreck and saw coloured light beams standing over the gear.
+   frame 218: Walked down to the wagon. Maul, jerkin and spear listed.
+   frame 298: Took the jerkin and spear. I passed over the mail coat because of its slower dodge.
+   frame 369-719: Wandered the ledge behind the wreck chasing beams.
+   frame 1056: Missed my own jump on a stack of grey blocks.
+   frame 1226: The climb bot took me back up to the hunter.
+   frame 1305: The hunter appeared to be standing and gesturing.
+   frame 1905-3213: Watched the brackenmaw creep at the herd, head down, for a long while.
+   frame 2313: Picked up the first salve pot.
+   frame 3413: Picked up the second.
+   frame 3676-3828: The brackenmaw wound up and struck at the lakestilts. The herd bolted.
+   frame 4341-4849: A small four-legged thing rushed me. I dodged and speared it dead without being hurt.
+   frame 4929-5295: Looked at wooden-looking platforms among the trees, a red creature in the water and a swarm of orange dots.
+   frame 5784-10485: Walked through the forest to the waterfall. Found flat stones and discs over water and a giant brown tree-like mass.
+   frame 10887: Climbed the fall's stones. They ended at y 7.4.
+   frame 11147-17231: Swam to the giant brown mass and tried to find a way up its roots.
+   frame 18347: Lost 7 hp to a hard landing.
+   frame 19513-21723: Got boxed in by root walls in shallow water and swam back out.
+   frame 24776: Looked up and saw a dark rectangle hanging high under the roof.
+   frame 27604: Swam and walked to the crag.
+   frame 28184-28565: Climbed part of it (y 15.6), tried a jump, slid down to y 9.6.
+   frame 30818: Swam back toward the herd.
+   frame 32170-35343: Fought the brackenmaw with the spear. Landed four hits (6370 to 5914), used both salves, then ran.
+   frame 35397-35610: A small spitting crawler pecked me. I hit it twice and the brackenmaw pounced on me again.
+   frame 36128: Looked up through the lid hole and saw blue sky.
+   frame 38360: Tried walking to the lid hole. The way stopped at rock.
+   frame 41392: Went back to the wreck and swapped the jerkin for the mail coat.
+   frame 41621: Swapped the spear for the maul and swung it at the air.
+   frame 41931: Climbed back to the start ledge and looked out over the valley.
+   I leaned on the built-in walking, climbing and `auto` fight bots for much of this.
+
+2. The moments
+   Arrival: I expected a tutorial room. I got an injured man, a wrecked wagon and a valley about 800 m deep, and I turned a full circle before moving (frame 0-22).
+   First sight: I expected the wreck to be a menu of items. From above it was a broken red wagon with tall coloured beams and the man lying near it (frame 82). I went straight down to it.
+   First fight: I expected a novice to be fragile. The half-metre creature wound up a rush, I dodged sideways, and four spear blows killed it while I took nothing (frame 4341-4849). The first brackenmaw pounce put an amber shape on the floor; my dodge did not fully clear it and it cost 45 hp, less than I feared (frame 32170-32203). After that I stayed in and kept attacking.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 298: `take jerkin` and `take spear` had failed before this because I was not close enough. I walked to each.
+   frame 719: I was chasing an amber beam that kept leaving the screen and could not tell which item was which.
+   frame 10887: The waterfall climb ended at two steps with water all round. I looked up (frame 10927) and saw only a flat pale sheet.
+   frame 14028-20500: The longest stuck stretch. The brown root walls looked climbable but I found no way up from the water. I tried swimming along them, several climb targets and looking up.
+   frame 21723-23166: Mostly swimming with nothing happening. This was the dullest part.
+   frame 28565: The crag jump slid me back down. I could not judge which ledges were in reach.
+   frame 38360: No route to the lid hole on foot.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 41931: Standing on the start ledge with the maul and mail coat, 867 hp, watching the brackenmaw creep at the herd. Something else: I had passed the minimum time and command count, tried more things afterwards, and decided to stop.
+   I still wanted to reach the lid hole, get to the top of the waterfall and hit the brackenmaw with the maul. The first two stopped at rock or at the end of the stones (frames 38360, 10887). The third was just my choice.
+
+4. I wish I could ...
+   climb the roots of the giant brown mass (frame 14028, trying to get up from the water)
+   tell from the look of a ledge whether I can jump to it (frame 28565, on the crag)
+   see which beam is which item without it being on screen (frame 719, looking for the salve)
+   talk to the Senior hunter or help him (frame 1305, back beside him)
+   find where the waterfall climb carries on (frame 10887)
+   tell how close I was to toppling the brackenmaw (frame 32691, when "topple bar 4% full" appeared)
+
+5. It would be cool if ...
+   the roots of the big tree were a long climb up to the hole in the roof (frame 13383)
+   the herd reacted to me as help or as a threat in a way I could use against the brackenmaw (frame 3828, when they bolted from me)
+   the hunter said something new when I came back armed (frame 41931)
+   the wooden-looking platforms in the trees could be climbed (frame 4929; I did not try them)
+
+6. Would I go on? Why, or why not?
+   Yes, for a while. The views kept pulling me: the roots overhead (frame 13383), the slope of the crag looking back at the tree (frame 28184) and the blue sky through the roof (frame 36128). The amber floor shapes made the fight readable enough that I want another try. What would put me off is more long swims and walls with no obvious way up (frames 14028-23166).
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

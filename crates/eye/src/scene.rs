@@ -119,6 +119,8 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     land(&mut cv, &ground, &style, range, id);
     solids(&mut cv, &ground, &style, range, feet);
     raised(&mut cv, world, &style);
+    crate::climb::crystals(&mut cv, world, seat, range);
+    crate::pods::draw(&mut cv, world, range);
     if sim::underfall::is(id) {
         crate::growth::draw(&mut cv, &ground, &style.pal, range, feet);
     }
@@ -148,6 +150,11 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     } else {
         crate::spells::draw(&mut cv, world, range, &shimmer)
     };
+    let lamps = if opts.survey {
+        Vec::new()
+    } else {
+        crate::climb::lights(&mut cv, world, seat, range)
+    };
 
     let (tag, inv) = (cv.tag.clone(), cv.inv.clone());
     let (focal, eye, fwd) = (cv.focal, cv.eye, cv.fwd);
@@ -165,6 +172,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         px,
         labels,
         bright,
+        lamps,
         depth: crate::words::Depth {
             tag,
             inv,
@@ -372,7 +380,11 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
 fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, feet: V) {
     let chest = add(feet, [0.0, 1.2, 0.0]);
     let eye = V3::new(fx(cv.eye[0]), fx(cv.eye[1]), fx(cv.eye[2]));
+    let rods = sim::underfall::seam::solids();
     for s in ground.around(eye, fx(range)) {
+        if crate::climb::hidden(&s, ground.arena.id, &rods) {
+            continue;
+        }
         let c = [
             (f(s.min.x) + f(s.max.x)) * 0.5,
             (f(s.min.y) + f(s.max.y)) * 0.5,
@@ -729,7 +741,9 @@ fn bodies(
         // dims it a little under the crosshair and she still sees it; at a
         // fifth hidden it was dropped, which is every level look, and tester
         // after tester did not know which figure they were.
-        if !world.is_present(i) || (i == seat && hidden > 0.6) {
+        // Nor is one the climb's light has caught: they are light
+        // (`climb::lights`).
+        if !world.is_present(i) || (i == seat && hidden > 0.6) || p.drawn > 0 {
             continue;
         }
         let base = v3(p.pos);
@@ -915,8 +929,24 @@ fn bodies(
             tally.2 = tally.2.max(ht);
         }
     };
+    let wading = (world.critters.species == sim::species::SpeciesId::LAKESTILTS)
+        .then_some(world.pack.as_ref())
+        .flatten()
+        .map(sim::species::lakestilts::mood);
     for (n, c) in world.critters.iter().enumerate() {
-        if c.present() {
+        if let Some(mood) = wading {
+            // A dead one is gone when its time is up, as the game has it.
+            if c.present() && !(c.state == sim::critter::is::DEAD && c.timer == 0) {
+                let tall = crate::waders::draw(cv, c, csp, mood, n);
+                if c.alive() {
+                    let foot = v3(c.pos);
+                    mark(cv, foot, tall.max(0.5), look::waders::part_rgb(0, false));
+                    herd.0 += 1;
+                    herd.1 = add(herd.1, foot);
+                    herd.2 = herd.2.max(tall);
+                }
+            }
+        } else if c.present() {
             body(cv, n, c, csp, &mut herd);
         }
     }
@@ -930,6 +960,14 @@ fn bodies(
                 far.len() - 1
             }
         };
+        if d.species == sim::species::SpeciesId::LAKESTILTS {
+            let calm = sim::species::lakestilts::Mood::Calm;
+            let tall = crate::waders::draw(cv, &d.critter, d.species.get(), calm, d.id as usize);
+            let (foot, t) = (v3(d.critter.pos), &mut far[at].1);
+            mark(cv, foot, tall.max(0.5), look::waders::part_rgb(0, false));
+            (t.0, t.1, t.2) = (t.0 + 1, add(t.1, foot), t.2.max(tall));
+            continue;
+        }
         body(
             cv,
             d.id as usize,

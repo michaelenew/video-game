@@ -26,6 +26,11 @@ pub const SELF: u8 = 41;
 pub const TREE: u8 = 42;
 pub const BUSH: u8 = 43;
 
+/// The tag a box of this material is drawn with.
+pub(crate) fn of_material(m: Material) -> u8 {
+    SOLID + (m as u8).min(15)
+}
+
 /// The tag a solid is drawn with.
 pub fn of_solid(s: &Solid) -> u8 {
     let w = (s.max.x.to_f32_for_render() - s.min.x.to_f32_for_render())
@@ -34,7 +39,7 @@ pub fn of_solid(s: &Solid) -> u8 {
     if s.material == Material::Water && h > 4.0 && h > 1.5 * w {
         FALLING
     } else {
-        SOLID + (s.material as u8).min(15)
+        of_material(s.material)
     }
 }
 
@@ -370,5 +375,6 @@ pub fn describe(img: &crate::Image) -> Vec<String> {
     ));
     lines.truncate(9);
     lines.extend(crate::spells::describe(&img.bright, w));
+    lines.extend(crate::climb::describe(&img.lamps, w));
     lines
 }

@@ -25,6 +25,22 @@ pub struct Coach {
     /// The newest frame tallied: online a rollback makes a frame again, and
     /// it is counted the first time (as it is sounded).
     through: Option<u32>,
+    /// Whether they have been told to dodge (`tiles`).
+    pub dodge: view::hud::DodgeLesson,
+    /// The game this is a tally of, by `Sim::opened`.
+    game: u32,
+}
+
+impl Coach {
+    /// Another game was opened: its frames are counted from the start, and
+    /// nobody has been told anything in it.
+    pub fn in_game(&mut self, opened: u32) {
+        if self.game != opened {
+            self.game = opened;
+            self.through = None;
+            self.dodge = view::hud::DodgeLesson::default();
+        }
+    }
 }
 
 /// One tick of the halls: what this machine's fighter, in seat `me`, did --
@@ -39,6 +55,10 @@ pub fn observe(coach: &mut Coach, before: &World, after: &World, me: usize) {
     }
     coach.through = Some(after.frame);
     coach.progress.observe(before, after, me);
+    // The cue is the teaching animal's, and joins here when it is in.
+    let landed = false;
+    let dodging = matches!(after.players[me].action, sim::state::Action::Dodge { .. });
+    coach.dodge.frame(dodging, landed);
 }
 
 /// **Keep the hall and the class together**: playing a class in another
