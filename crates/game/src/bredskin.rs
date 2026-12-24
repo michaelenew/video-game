@@ -30,11 +30,11 @@ use crate::still::SkinMaterial;
 use crate::wild::Coats;
 
 /// The kinds with a baked file. A kind is added here and then baked.
-pub const BAKED: &[usize] = &[4, 29];
+pub const BAKED: &[usize] = &[2, 3, 4, 5, 7, 13, 15, 16, 22, 24, 25, 29, 31];
 
 #[cfg(test)]
 /// The grids a body is grown on, across its longest side.
-const CELLS: [f32; LODS] = [150.0, 76.0, 44.0];
+const CELLS: [f32; LODS] = [125.0, 68.0, 40.0];
 
 /// The file's layout: raised when it changes, so an old file fails the test.
 const VERSION: u32 = 2;
@@ -1047,13 +1047,22 @@ mod tests {
     /// furthest face middle of a box is from any vertex.
     #[test]
     fn the_skin_stays_by_the_boxes_it_is_hit_as() {
+        // Every kind's misses are gathered, so a batch is seen at once.
+        let mut wrong: Vec<String> = Vec::new();
         for &kind in BAKED {
             let file = decode(&crate::platform::read_bytes(&file_of(kind))).unwrap();
             let g = &file.grids[0];
             for (name, live) in poses(kind) {
                 let mut boxes = [BLANK; MAX_PARTS];
                 let n = world::boxes(&live, 0, sim::V3::ZERO, &mut boxes);
-                assert_eq!(n, file.rest.len());
+                // A move that adds boxes would have them struck and not drawn.
+                if n != file.rest.len() {
+                    wrong.push(format!(
+                        "kind {kind} {name}: boxes the body has no joint for: {n} m of {}.0 m (count)",
+                        file.rest.len()
+                    ));
+                    continue;
+                }
                 let now: Vec<Frame> = boxes[..n]
                     .iter()
                     .zip(&file.rest)
@@ -1183,12 +1192,15 @@ mod tests {
                     ("a box face with no skin by it", bare, 0.15),
                     ("a striking box face with no skin by it", striking, 0.05),
                 ] {
-                    assert!(
-                        is <= share * size,
-                        "kind {kind} {name}: {what}: {is:.2} m of {size:.1} m"
-                    );
+                    if is > share * size {
+                        wrong.push(format!(
+                            "kind {kind} {name}: {what}: {is:.2} m of {size:.1} m (part {} {})",
+                            striking_face.0, striking_face.1
+                        ));
+                    }
                 }
             }
         }
+        assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
     }
 }

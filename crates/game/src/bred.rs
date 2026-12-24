@@ -240,7 +240,12 @@ pub fn fleshed(a: &mut Anatomy, g: &Genome) -> Fleshed {
         let (c, axes, h) = box_of(a, i);
         c.y - (axes[0].y.abs() * h.x + axes[1].y.abs() * h.y + axes[2].y.abs() * h.z)
     };
-    let ground = (0..n).map(|i| low(a, i)).fold(f32::MAX, f32::min);
+    // The floor is where the lowest foot stands: a hanging tail may reach
+    // under it.
+    let ground = (0..n)
+        .filter(|&i| limb_part(a, i, 2).is_some())
+        .map(|i| low(a, i))
+        .fold(f32::MAX, f32::min);
     for i in 0..n {
         let Some((station, _)) = limb_part(a, i, 2) else {
             continue;
@@ -303,6 +308,27 @@ pub fn fleshed(a: &mut Anatomy, g: &Genome) -> Fleshed {
             out.pads.push(a.parts.len() - 1);
         }
     }
+    // -- No part is grown thinner than the grid holds: a whip of a tail on
+    // a small body tapered to nothing, and its box struck with no skin.
+    let least = length * 0.014;
+    for i in 0..n {
+        if a.parts[i].shape.hollow {
+            continue;
+        }
+        let tail = a.parts[i].name.starts_with("tail");
+        let s = &mut a.parts[i].shape;
+        let (mut lo, mut hi) = (fx3(s.min), fx3(s.max));
+        if tail && (hi.y - lo.y).min(hi.z - lo.z) * 0.5 < least * 2.0 {
+            for k in 1..3 {
+                let (mid, half) = ((lo[k] + hi[k]) * 0.5, (hi[k] - lo[k]) * 0.5);
+                (lo[k], hi[k]) = (mid - half.max(least), mid + half.max(least));
+            }
+            (s.min, s.max) = (v3(lo), v3(hi));
+            a.shapes[i] = Some(Contour::of(Kind::Column).between_const(Kind::Taper, 0.4));
+        }
+    }
+    // -- A shell stands no thicker than a small body's limbs can carry.
+    a.build.armour = a.build.armour.min(length * 0.008);
     // Where no walking foot keeps a paw, none is grown over the pads.
     if out.owner.iter().any(|&o| a.parts[o].shape.hollow) {
         a.build.claws = 0;
@@ -371,7 +397,7 @@ pub fn fleshed(a: &mut Anatomy, g: &Genome) -> Fleshed {
     }
     // -- A neck thins from the shoulders to the head.
     for i in 0..n {
-        if a.parts[i].name == "neck" {
+        if a.parts[i].name == "neck" && length > SMALL {
             a.shapes[i] = Some(Contour::of(Kind::Taper).between_const(Kind::Column, 0.2));
         }
     }
