@@ -105,6 +105,8 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Holding** from 2026-12-24 14:20Z. **Joining a friend, on a slow machine.** (1) From the menu: egui took no press over 0.8 s for a click; mended here (17a286ad, gated) and by Engine (`clicks_at_any_pace`). Engine's is the one to keep: drop `dress`'s line and its test when merging. (2) By link: a real fault, open. The 30 s for connecting (`net::meet::NEGOTIATE_MS`) is wall-clock time, and a page standing still while it loads spends it. Half a mend, not gated, on `claude/world-systems-link`: the loading end now lasts, the end that was awake still gives up. Engine's crate.
+
 - **Holding** from 2026-12-24 04:20Z. **Offer 11 made** (replaces 10): the hunter's words on a black fade in Alegreya, the front door's steps 1 to 3, the smaller HUD with a tile a click; gated at 3ba1dbd0. Next, from the owner's pictures: the health label, score and bars in the new face; the fade a little higher and darker behind the name. Also: the morph beside a rock backed into a bank (near (-92, 601) in the Underfall, found by the Underfall lead): check it goes well back when there is no floor behind the rock. Then: words for the meters, the old menu window's looks, versus asking for a class twice. Still the owner's: the lost fight (three ways), the front door's five questions, the three about clicks.
 
 - **Holding** (2026-12-23, 22:30Z): no workers, no check-ins. Waits on the owner: which way a lost fight goes, the five questions of the front door, the three of the
