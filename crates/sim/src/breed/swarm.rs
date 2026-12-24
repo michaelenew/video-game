@@ -82,6 +82,20 @@ pub fn winged(g: &super::Genome) -> bool {
     g.pairs().any(|(_, p)| p.role == super::Role::Wing)
 }
 
+/// The most hems a move's whole way is kept off.
+pub const WAY_HEMS: usize = 192;
+
+/// **A move that carries the swarm**: where its middle ends, and how much of
+/// the whole way there its members are kept off, nought to one. A member kept
+/// off everything along the way keeps its place while the middle goes past,
+/// so the cloud narrows to what clears the path and widens after.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Carried {
+    pub from: V3,
+    pub to: V3,
+    pub share: Fx,
+}
+
 /// The golden angle, in turns: what spreads a spiral's members so none
 /// lines up behind another.
 const GOLDEN: Fx = Fx::from_raw(25_033);
@@ -165,6 +179,17 @@ impl SwarmRecord {
     /// ([`kept_off`]). Each member sits on the floor under it. Returns how
     /// many it wrote.
     pub fn fill(&self, frame: i32, place: &dyn Place, out: &mut [V3]) -> usize {
+        self.fill_carried(frame, place, None, out)
+    }
+
+    /// [`SwarmRecord::fill`] in the middle of a move that carries it.
+    pub fn fill_carried(
+        &self,
+        frame: i32,
+        place: &dyn Place,
+        carried: Option<Carried>,
+        out: &mut [V3],
+    ) -> usize {
         let mut hems = [Hem::default(); HEMS];
         let reach = self
             .spread
@@ -184,10 +209,34 @@ impl SwarmRecord {
         );
         let hems = &hems[..found];
         let (shy, fan) = (tuning::breed_swarm_shy(), tuning::breed_swarm_fan());
+        // What stands by the whole of a move's way, a step at a time.
+        let mut along = [Hem::default(); WAY_HEMS];
+        let mut met = 0;
+        let carried = carried.filter(|c| c.share > Fx::ZERO && c.from != c.to);
+        if let Some(c) = carried {
+            let way = c.to.sub(c.from);
+            let steps = (way.len().div(STEP).to_int() + 1).clamp(1, (WAY_HEMS / 8) as i32);
+            for k in 0..=steps {
+                let at = c.from.add(way.scale(Fx::ratio(k, steps)));
+                met += place.hems(
+                    at,
+                    reach,
+                    self.at.y.add(HALF),
+                    self.at.y.add(STEP),
+                    &mut along[met..],
+                );
+            }
+        }
+        let along = &along[..met];
         let n = (self.count as usize).min(MAX_SWARM).min(out.len());
         for (i, slot) in out[..n].iter_mut().enumerate() {
             let m = super::herd::gives_way(self.member(i, frame), self.note, self.his);
-            let mut m = kept_off(m, self.at.y, hems, shy, fan);
+            let mut kept = kept_off(m, self.at.y, hems, shy, fan);
+            if let Some(c) = carried {
+                let whole = kept_off(m, self.at.y, along, shy, fan);
+                kept = kept.add(whole.sub(kept).scale(c.share));
+            }
+            let mut m = kept;
             // On whatever is there to stand on, a bank or a step as well as the
             // land, up to what the middle could step onto; and out of any solid
             // the sector's lines passed the corner of, drawn in toward the

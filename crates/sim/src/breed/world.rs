@@ -2417,7 +2417,16 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
         Some(lid) => lid,
         None => place,
     };
-    swarm_in(l, place).map_or(0, |r| r.fill(now, place, out))
+    let carried = if l.act == 3 && l.here() && !is_herd(l) {
+        with_kind(l.kind as usize, |k| {
+            load(k, l, 0, l.pos());
+            k.actor.carries()
+        })
+        .map(|(from, to, share)| super::swarm::Carried { from, to, share })
+    } else {
+        None
+    };
+    swarm_in(l, place).map_or(0, |r| r.fill_carried(now, place, carried, out))
 }
 
 /// Half the extents (along, across, up), metres, of the one box a member of
@@ -2587,6 +2596,89 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
         load(k, l, now, origin);
         k.actor.stone(place)
     })
+}
+
+/// **What a light gland shows while its flash gathers and goes off**, for the
+/// picture and for whoever is told of the dodge.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct LightCue {
+    /// Nought to one through the windup; one from the strike on.
+    pub progress: Fx,
+    /// The frame it goes off: the flash strikes now.
+    pub live: bool,
+    /// It has gone off, or is still striking: nothing more gathers.
+    pub spent: bool,
+    /// Which of the creature's boxes ([`boxes`]) is the gland.
+    pub gland: Option<usize>,
+    /// Where the flash comes from, and how far it reaches.
+    pub burst: (V3, Fx),
+}
+
+/// The flash a creature of light is playing, if it is playing one. The burst
+/// is the one that strikes ([`blow_out`] on the frame it goes off), told from
+/// the first frame of the windup.
+pub fn light_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Option<LightCue> {
+    if !l.alive() || l.act != 3 {
+        return None;
+    }
+    let origin = origin_of(l, map_origin);
+    with_kind(l.kind as usize, |k| {
+        if k.actor.genome.organ.magic != super::Magic::Light {
+            return None;
+        }
+        load(k, l, now, origin);
+        let (spec, frame, _) = k.actor.striking()?;
+        if spec.kind != super::build::MoveKind::Conjure {
+            return None;
+        }
+        let last = spec.startup + spec.active - 1;
+        // Its burst, on the frame it goes off.
+        let mut then = *l;
+        then.act_a = last as i16;
+        load(k, &then, now, origin);
+        let hit = k.actor.hit_in(place);
+        let burst = hit
+            .iter()
+            .map(|s| (s.at, s.radius))
+            .max_by_key(|s| s.1.raw())?;
+        load(k, l, now, origin);
+        let body = k.actor.body();
+        Some(LightCue {
+            progress: Fx::ratio(frame, spec.startup.max(1)).min(Fx::ONE),
+            live: frame == last,
+            spent: frame > last,
+            gland: body
+                .parts()
+                .iter()
+                .position(|p| p.name.starts_with("gland")),
+            burst,
+        })
+    })
+}
+
+/// **Whether the teacher's flash has just landed on the fighter in `seat`**:
+/// true on the one frame it does, read off two snapshots a frame apart, for
+/// whoever tells them of the dodge.
+pub fn flash_landed(prev: &crate::World, cur: &crate::World, seat: usize) -> bool {
+    let (was, me) = (&prev.players[seat], &cur.players[seat]);
+    // Hurt, or stood up again whole somewhere else for having died of it.
+    let hurt = me.health < was.health;
+    let died = me.health > was.health && me.pos.sub(was.pos).flat_len() > Fx::ONE;
+    if !hurt && !died {
+        return false;
+    }
+    let Some(slot) = cur.bred.slot_of(homes::TEACHER) else {
+        return false;
+    };
+    let ground = cur.terrain();
+    let l = &cur.bred.live[slot];
+    let Some(cue) = light_cue(l, cur.frame as i32, cur.map_origin(), &ground) else {
+        return false;
+    };
+    let (at, wide) = cue.burst;
+    cue.live
+        && crate::math::wide_flat_dist(at, was.pos)
+            <= wide.add(crate::tuning::body_radius()).add(Fx::ONE)
 }
 
 /// Whether one of a creature's blow spheres reaches a fighter's column.

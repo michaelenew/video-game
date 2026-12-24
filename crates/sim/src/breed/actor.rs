@@ -603,6 +603,29 @@ impl Actor {
         }
     }
 
+    /// **Where the move in hand will have carried it**, from where it began,
+    /// and how much that way counts for a cloud now: coming in over its
+    /// windup, whole while it goes, and out over its recovery.
+    pub(super) fn carries(&self) -> Option<(V3, V3, Fx)> {
+        let (spec, frame, motion) = self.striking()?;
+        let end = motion.struck;
+        if end.surge == Fx::ZERO {
+            return None;
+        }
+        let to = self.at.add(dir_of(
+            self.surface,
+            self.facing,
+            V3::new(end.surge, Fx::ZERO, Fx::ZERO),
+            end.yaw,
+        ));
+        let in_by = spec.startup - spec.startup / 3;
+        let out_over = spec.recovery - spec.recovery / 4;
+        let coming = Fx::ratio(frame, in_by.max(1)).min(Fx::ONE);
+        let going = Fx::ratio(strike::frames(&spec) - frame, out_over.max(1)).min(Fx::ONE);
+        let share = crate::math::smoothstep(coming.min(going).max(Fx::ZERO));
+        Some((self.at, to, share))
+    }
+
     /// Where its root is over the floor, in the world, counting a move's
     /// travel so far.
     pub fn root(&self) -> V3 {

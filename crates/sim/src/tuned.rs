@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1125] = [
+pub const SCALARS: [i32; 1128] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1111,6 +1111,9 @@ pub const SCALARS: [i32; 1125] = [
            29491, // bred_creatures.at_least_this_share_of_a_sail_or_a_ridge_stands_clear_of_the_flesh_under_it = 0.45
            19661, // bred_creatures.a_shell_on_a_level_back_stands_over_the_flesh_by_this_share_of_the_trunk's_half-depth = 0.3
            52429, // bred_creatures.a_creature_that_splays_its_legs_keeps_this_share_of_how_far_they_stand_out_of_rock = 0.8
+            9830, // bred_creatures.and_never_less_than_their_whole_stand_by_more_than_this_(m) = 0.15
+              58, // bred_creatures.the_one_that_teaches_the_dodge:_its_flash_gathers_for_this_many_frames = 58
+             120, // bred_creatures.the_one_that_teaches_the_dodge:_its_flash_deals_this_much = 120
                8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
               26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
           262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4

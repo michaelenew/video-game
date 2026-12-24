@@ -105,7 +105,9 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- **Holding** from 2026-12-24 04:20Z. **Offer 11 made** (replaces 10): the hunter's words on a black fade in Alegreya, the front door's steps 1 to 3, the smaller HUD with a tile a click; gated at 3ba1dbd0. Next: words for the meters, the old menu window's looks, versus asking for a class twice. Still the owner's: the lost fight (three ways), the front door's five questions, the three about clicks.
+- **Offer 12 made** (2026-12-24 15:40Z): a friend whose page is still loading is waited for; gated at 65f8986e. **Next:** the HUD list (built: one face, the taller darker fade, mouse pictures on the tiles, versus asking once, small screens), then the line "[Shift] dodge" for Creature's teaching animal (the rule is in `view::hud::DodgeLesson`; the cue `flash_on` is Creature's).
+
+- **Holding** from 2026-12-24 04:20Z. **Offer 11 made** (replaces 10): the hunter's words on a black fade in Alegreya, the front door's steps 1 to 3, the smaller HUD with a tile a click; gated at 3ba1dbd0. Next, from the owner's pictures: the health label, score and bars in the new face; the fade a little higher and darker behind the name. Also: the morph beside a rock backed into a bank (near (-92, 601) in the Underfall, found by the Underfall lead): check it goes well back when there is no floor behind the rock. Then: words for the meters, the old menu window's looks, versus asking for a class twice. Still the owner's: the lost fight (three ways), the front door's five questions, the three about clicks.
 
 - **Holding** (2026-12-23, 22:30Z): no workers, no check-ins. Waits on the owner: which way a lost fight goes, the five questions of the front door, the three of the
   clicks. First build when woken: the front door's steps 1 to 3.
