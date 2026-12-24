@@ -1,0 +1,63 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf Champion". I was on a flat roof at y190, with a tall pillar, a mountain, and a chasm edge behind me.
+   frame 52-321: Looked behind and down over the edge. Saw water, round stones and orange planks far below (the "course"), about 193 m down.
+   frame 381-986: Walked up to b28, a 6 m red two-legged creature, which stood still.
+   frame 1116-2316: Watched it and the distant herds for 20 seconds.
+   frame 2414-2429: Hit it twice (64 and 72 damage).
+   frame 2431-2439: It wound up "wingflare" and hit me for 25.
+   frame 2482-3682: Let `do auto` run. It carried me about 150 m away from the fight.
+   frame 4656-5868: Approached a 3 m two-legged creature (b23) with a floor-crack attack. Dodged, and `auto` again ran me off.
+   frame 6698: Held w toward the "lid hole" without looking closely and found myself in mid-air inside a huge cavern.
+   frame 6974: "fell -- you wake at -21,24, whole", full health, on a ledge under the roof.
+   frame 7092-8032: Saw the underground lake, forest, lakestilt herd and waterfall, and watched for 15 seconds.
+   frame 8190-10008: Walked down toward the brackenmaw.
+   frame 10045-10075: Saw the amber pounce circle and side-dodged it cleanly.
+   frame 10183-11814: Fought the brackenmaw, mostly with the hammer (hits up to 178). Got it from 7000 to 5745 hp, topple bar up to 53%, while I dropped to 394.
+   frame 12496-13331: Ran away. A rushing six-legged thing (b29) and a last pounce took me to 230.
+   frame 14531-19035: Crossed the lake and swamp to the waterfall, partly swimming.
+   frame 22687: Had climbed the floating stones beside the fall to y124 and looked down on the whole cavern.
+   frame 24915: Came out on the roof at y197, past the top of the waterfall.
+   frame 25740-28329: Went to the tall rock tower and climbed its lower ledges (y200). Hand jumps got me nowhere useful and I came off at y190.
+   frame 26916-27325: Fought a swarm and killed it, my first and only kill.
+   frame 30543-31462: Walked to the mountain and saw its spiral staircase from a distance.
+   frame 33595: Climbed 14 steps (23.5 m). The next step up was 9.4 m, too high.
+   frame 33793-33887: Crouched, jumped, thrust the spear into the air.
+   frame 34060: Ran and jumped off the step. Got "fell -- you wake at -21,24, whole" again, health restored from 187 to 1000.
+   frame 35707-35777: Walked into the middle of the lakestilt herd and took a swarm hit (-31) on the way.
+   frame 35801-35921: Speared the herd's leader (60 damage). The herd bolted.
+   frame 36093-36281: The herd stopped about 35-40 m off and went back to head-up and head-down.
+
+2. The moments
+   Arrival: I expected a small arena. I got a wide plain with a pillar, a mountain and a bottomless-looking drop (frame 0). I walked to the edge and looked down (frames 52-321).
+   First sight: I expected the orange and red dots to be items. The first one I walked up to was a 6 m creature that just stood there (frames 986-1116). I backed off and watched before touching it.
+   First fight: I expected it to defend itself at once. It took two hits before winding up (frames 2414-2431), then hit me for only 25 (frame 2439). The camera was so close that the screen was mostly red and pale slabs, and I could not read what was happening (frames 2414-2431). The brackenmaw fight was far better, because the amber circle showed where to get out of (frames 10045-10075).
+   First death: did not die. The two falls put me back whole (frames 6974 and 34060).
+
+3. Where I was lost, bored or stuck
+   frame 3682, 5868: `do auto` left me far from the creature I was fighting, facing empty green. I turned round to find it.
+   frame 3706-4656: `go lid hole` and `go <x z>` refused ("up in the roof", "not on your screen"). I used raw w and approach instead.
+   frame 8032: `go c0` refused until I used `do approach`.
+   frame 25966-28329: Tower. `climb` kept saying I had arrived or was as high as asked. I could not work out how to name a higher target, jumped by hand and came off.
+   frame 33595-33729: Mountain staircase ended for me at a 9.4 m gap. Looking round showed only grey wall.
+
+3b. Where I was when I stopped
+   frame 36281: standing in the lake, looking up at the cavern roof after scattering the herd. Something else: I decided to stop, having passed 10 minutes of game time and 100 commands.
+   What I still wanted to do: reach the frame-shaped thing on the mountain summit (seen at 31462), find the right way up the tower (25740), try the course planks (seen 321), and finish the brackenmaw (left at 5745 hp). Nothing in the game forbade these. The summit and tower needed a route I had not found.
+
+4. I wish I could ...
+   name a height or a particular ledge for `climb`, not only x and z (tower, frames 26518-26836).
+   have the camera pull back when I am pressed against a big creature (frames 2414-2431) or a wall (frames 27999, 33729).
+   see my health heal or find something to heal with after the brackenmaw (frames 12496-31462, stuck at 394 and then lower).
+   tell `do auto` to stay on the target and not wander off (frames 2482-3682).
+
+5. It would be cool if ...
+   the summit frame on the mountain did something when reached (seen at frame 31462).
+   the lakestilt herd could be followed or walked among without bolting (frame 35801).
+
+6. Would I go on? Yes. The place kept paying off: the hole in the roof leading to a whole world underneath (frames 6698-8032), the climb back out up the fall (22687-24915), and the spiral stair on the mountain (31462). Each made me turn toward the next thing. The fighting interested me less than the places, except the brackenmaw, where the floor warnings and topple bar gave me something to read.
+
+7. Answers at pauses
+   The game asked no questions.
+

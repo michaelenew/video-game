@@ -132,6 +132,7 @@ pub fn anatomy_of(g: &Genome, body: &Body) -> Anatomy {
     look.no_knuckles = &[];
     Anatomy {
         capsules: true,
+        slim: false,
         long: vec![Some(0); parts.len()],
         roles,
         shapes,
@@ -143,6 +144,264 @@ pub fn anatomy_of(g: &Genome, body: &Body) -> Anatomy {
         build,
         look,
     }
+}
+
+/// **What a baked body has that the breeder's boxes do not say** (the
+/// owner's "glue blocks"): a foot under a limb that has no claw to show, a
+/// muzzle and a jaw on the head, a brow over each eye and a neck that
+/// thins. Rules of the genome and the boxes, never of one kind. Only the
+/// bake calls this (`crate::bredskin`), so no hand-made body changes.
+pub struct Fleshed {
+    /// For each part added past the genome's own, the genome's part it
+    /// belongs to: what carries it and whose colour it is.
+    pub owner: Vec<usize>,
+    /// The added parts that stand on the floor, and are cut flat there.
+    pub pads: Vec<usize>,
+}
+
+/// A shin thinner than this share of the body's length grows a paw too
+/// small to be anything but a ball, whatever its limb ends in.
+const THIN_SHIN: f32 = 0.022;
+
+/// Nor one on a body shorter than this, metres.
+const SMALL: f32 = 1.5;
+
+pub fn fleshed(a: &mut Anatomy, g: &Genome) -> Fleshed {
+    let n = a.parts.len();
+    let mut out = Fleshed {
+        owner: Vec::new(),
+        pads: Vec::new(),
+    };
+    let v3 = |p: Vec3| {
+        let k = |x: f32| sim::Fx::from_raw((x * 65536.0) as i32);
+        sim::V3::new(k(p.x), k(p.y), k(p.z))
+    };
+    // A part added in the body's frame: its middle, its own three axes and
+    // its half-size along them, hung on `of`'s bone.
+    let add = |a: &mut Anatomy,
+               out: &mut Fleshed,
+               of: usize,
+               middle: Vec3,
+               axes: [Vec3; 3],
+               half: Vec3,
+               contour: Contour| {
+        let mut p = a.parts[of];
+        let origin = a.rest[p.shape.bone].transform_point3(Vec3::ZERO);
+        let d = middle - origin;
+        let c = Vec3::new(d.dot(axes[0]), d.dot(axes[1]), d.dot(axes[2]));
+        p.shape.min = v3(c - half);
+        p.shape.max = v3(c + half);
+        p.shape.hollow = false;
+        p.weak = false;
+        a.parts.push(p);
+        a.frames.push(Mat4::from_cols(
+            axes[0].extend(0.0),
+            axes[1].extend(0.0),
+            axes[2].extend(0.0),
+            origin.extend(1.0),
+        ));
+        a.long.push(Some(0));
+        a.roles.push(Some(Part_::Body));
+        a.shapes.push(Some(contour));
+        out.owner.push(of);
+    };
+    // A part's middle, axes and half-size in the body's frame.
+    let box_of = |a: &Anatomy, i: usize| {
+        let s = a.shape(i);
+        let (lo, hi) = (fx3(s.min), fx3(s.max));
+        let m = a.frames[i];
+        let axes = [
+            m.x_axis.truncate(),
+            m.y_axis.truncate(),
+            m.z_axis.truncate(),
+        ];
+        (m.transform_point3((lo + hi) * 0.5), axes, (hi - lo) * 0.5)
+    };
+
+    a.slim = true;
+    // -- Feet.
+    let length = (0..n).fold((f32::MAX, f32::MIN), |(lo, hi), i| {
+        let (c, axes, h) = box_of(a, i);
+        let r = axes[0].x.abs() * h.x + axes[1].x.abs() * h.y + axes[2].x.abs() * h.z;
+        (lo.min(c.x - r), hi.max(c.x + r))
+    });
+    let length = (length.1 - length.0).max(0.3);
+    let grounded = g
+        .limbs
+        .iter()
+        .flatten()
+        .filter(|p| p.role.grounded())
+        .count();
+    let limb_part = |a: &Anatomy, i: usize, seg: usize| {
+        limb_of(a.bones[a.parts[i].shape.bone].name)
+            .filter(|&(station, s)| s == seg && g.limbs[station].is_some_and(|p| p.role.grounded()))
+    };
+    let low = |a: &Anatomy, i: usize| {
+        let (c, axes, h) = box_of(a, i);
+        c.y - (axes[0].y.abs() * h.x + axes[1].y.abs() * h.y + axes[2].y.abs() * h.z)
+    };
+    // The floor is where the lowest foot stands: a hanging tail may reach
+    // under it.
+    let ground = (0..n)
+        .filter(|&i| limb_part(a, i, 2).is_some())
+        .map(|i| low(a, i))
+        .fold(f32::MAX, f32::min);
+    for i in 0..n {
+        let Some((station, _)) = limb_part(a, i, 2) else {
+            continue;
+        };
+        // **A foot held off the floor is a hand**: a walking limb's last
+        // box up in the air (a middle pair carried folded) is all of it
+        // that can strike. A pad there was a stub with the box's end bare.
+        if low(a, i) - ground > 0.06 * length {
+            a.parts[i].shape.hollow = false;
+            // Blunt: a tapered end thins below the grid it is grown on.
+            a.shapes[i] = Some(Contour::of(Kind::Column).between_const(Kind::Taper, 0.25));
+            continue;
+        }
+        let bone = a.bones[a.parts[i].shape.bone].name;
+        let Some(shin) = (0..n).find(|&j| {
+            let other = a.bones[a.parts[j].shape.bone].name;
+            limb_part(a, j, 1).is_some()
+                && other.strip_suffix(".lower") == bone.strip_suffix(".foot")
+        }) else {
+            continue;
+        };
+        let tip = g.limbs[station].map(|p| p.tip);
+        let shin_h = box_of(a, shin).2;
+        let r = (shin_h.x + shin_h.y + shin_h.z - shin_h.max_element() - shin_h.min_element())
+            .max(0.008);
+        // Nor does a small animal's: its whole paw is a knob.
+        let keeps = length > SMALL
+            && (tip == Some(Tip::Talon) || (tip == Some(Tip::Claw) && r >= THIN_SHIN * length));
+        if keeps {
+            continue;
+        }
+        let (c, axes, h) = box_of(a, i);
+        let floor = c.y - (axes[0].y.abs() * h.x + axes[1].y.abs() * h.y + axes[2].y.abs() * h.z);
+        // The breeder's foot stays out of the growing: the pad is the foot.
+        a.parts[i].shape.hollow = true;
+        if grounded >= 3 {
+            // Many legs stand on points.
+            let top = floor + r * 4.0;
+            add(
+                a,
+                &mut out,
+                i,
+                Vec3::new(c.x, (top + floor) * 0.5, c.z),
+                [Vec3::NEG_Y, Vec3::Z, Vec3::NEG_X],
+                Vec3::new((top - floor) * 0.5, r * 0.8, r * 0.8),
+                Contour::of(Kind::Whip),
+            );
+        } else {
+            // A pad: wider than the shin, longer forward than back.
+            let up = r * 0.9;
+            add(
+                a,
+                &mut out,
+                i,
+                Vec3::new(c.x + r * 0.9, floor + up * 0.8, c.z),
+                [Vec3::X, Vec3::NEG_Z, Vec3::Y],
+                Vec3::new(r * 2.3, r * 1.5, up),
+                Contour::of(Kind::Column),
+            );
+            out.pads.push(a.parts.len() - 1);
+        }
+    }
+    // -- No part is grown thinner than the grid holds: a whip of a tail on
+    // a small body tapered to nothing, and its box struck with no skin.
+    let least = length * 0.014;
+    for i in 0..n {
+        if a.parts[i].shape.hollow {
+            continue;
+        }
+        let tail = a.parts[i].name.starts_with("tail");
+        let s = &mut a.parts[i].shape;
+        let (mut lo, mut hi) = (fx3(s.min), fx3(s.max));
+        if tail && (hi.y - lo.y).min(hi.z - lo.z) * 0.5 < least * 2.0 {
+            for k in 1..3 {
+                let (mid, half) = ((lo[k] + hi[k]) * 0.5, (hi[k] - lo[k]) * 0.5);
+                (lo[k], hi[k]) = (mid - half.max(least), mid + half.max(least));
+            }
+            (s.min, s.max) = (v3(lo), v3(hi));
+            a.shapes[i] = Some(Contour::of(Kind::Column).between_const(Kind::Taper, 0.4));
+        }
+    }
+    // -- A shell stands no thicker than a small body's limbs can carry.
+    a.build.armour = a.build.armour.min(length * 0.008);
+    // Where no walking foot keeps a paw, none is grown over the pads.
+    if out.owner.iter().any(|&o| a.parts[o].shape.hollow) {
+        a.build.claws = 0;
+        a.build.foot = Foot::Paw;
+        // A foot that kept its paw has its box back, with none to grow.
+        for i in 0..n {
+            if limb_part(a, i, 2).is_some() && !out.owner.contains(&i) {
+                a.parts[i].shape.hollow = false;
+            }
+        }
+    }
+    // -- A face: a skull that narrows to a muzzle, a jaw under it, a brow
+    // over each eye; all of it inside the head's own box.
+    if let Some(head) = (0..n).find(|&i| a.parts[i].name == "head") {
+        let (c, axes, h) = box_of(a, head);
+        let joint = a.rest[a.parts[head].shape.bone].transform_point3(Vec3::ZERO);
+        let ahead = if (c - joint).dot(axes[0]) < -0.01 {
+            -axes[0]
+        } else {
+            axes[0]
+        };
+        let (side, up) = (axes[1], axes[2]);
+        let at = |x: f32, z: f32| c + ahead * x * h.x + up * z * h.z;
+        // The skull: the back of the box.
+        let s = &mut a.parts[head].shape;
+        let (lo, hi) = (fx3(s.min), fx3(s.max));
+        let back = if ahead.dot(axes[0]) > 0.0 {
+            (lo.x, lo.x + (hi.x - lo.x) * 0.64)
+        } else {
+            (hi.x - (hi.x - lo.x) * 0.64, hi.x)
+        };
+        s.min = v3(Vec3::new(back.0, lo.y, lo.z));
+        s.max = v3(Vec3::new(back.1, hi.y, hi.z));
+        let frame = [ahead, side, up];
+        add(
+            a,
+            &mut out,
+            head,
+            at(0.45, -0.02),
+            frame,
+            Vec3::new(h.x * 0.55, h.y * 0.68, h.z * 0.5),
+            Contour::of(Kind::Taper),
+        );
+        if !a.parts[..n].iter().any(|p| p.name == "jaw") {
+            add(
+                a,
+                &mut out,
+                head,
+                at(0.28, -0.72),
+                frame,
+                Vec3::new(h.x * 0.6, h.y * 0.42, h.z * 0.2),
+                Contour::of(Kind::Taper),
+            );
+        }
+        for way in [-1.0f32, 1.0] {
+            add(
+                a,
+                &mut out,
+                head,
+                at(0.18, 0.62) + side * way * h.y * 0.62,
+                frame,
+                Vec3::new(h.x * 0.26, h.y * 0.3, h.z * 0.18),
+                Contour::of(Kind::Column),
+            );
+        }
+    }
+    // -- A neck thins from the shoulders to the head.
+    for i in 0..n {
+        if a.parts[i].name == "neck" && length > SMALL {
+            a.shapes[i] = Some(Contour::of(Kind::Taper).between_const(Kind::Column, 0.2));
+        }
+    }
+    out
 }
 
 /// Which limb a bone is on, and which of its three segments: `fore.l`,

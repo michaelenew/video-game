@@ -126,3 +126,41 @@ simulation poses boxes and has no bone frames to give.
 - `grown18b.patch` (feet, heads, markings) is **confirmed failing** its drawn-against-solid test: kind
   29, `Inflate 12`, a striking face 0.28 m from any skin. Widening the muzzle did not change the
   number; which face it is has not been found.
+
+## Thirteen kinds (2026-12-24)
+
+Baked and by the solid test: **2, 3, 4, 5, 7, 13, 15, 16, 22, 24, 25, 29, 31** of 33. 8.8 MB
+(all 33 would be about 21 MB at the same grid). Pictures: [`../../look19/grown/`](../../look19/grown/).
+
+Worth showing: **29, 4, 31**. **24 and 25** are a modest gain. The other eight are grown but
+read much as their boxes did: thin chitin legs and very small bodies.
+
+What was wrong, and the general rules that mend it (`grown.rs`, on `Anatomy::slim`, which only
+`bred::fleshed` sets; `bodies_digest` is the same for all 154 bodies before and after those):
+
+- the `Inflate 12` face: a middle limb carried off the floor was hidden and given a pad. A pad
+  is now only for a foot near the lowest foot; a box held up keeps its own, blunt;
+- a sinew was at least `blend` thick (a share of the whole body), so a thin limb was drawn at
+  three times its box; now no fatter than the part;
+- jaw, muscle and the like joined by a fixed 0.15 m and the grid had 0.3 m of empty room each
+  side, which fattened small bodies and lost their thin parts;
+- thin tails are held to the grid; a shell is capped by the body's length;
+- the game did not build at 63d1d7c2 (`bake` had lost its `cfg(test)`).
+
+Not in, by what fails (limits as before): 0, 1, 6, 8, 19, 21, 27 a small head or tail just over
+5 %; 9, 10, 11, 12, 18, 20, 26, 28 skin standing outside the boxes; 14, 30, 32 a face bare in
+an inflate or a slam; 17 its tail lies inside its abdomen at rest, so has no skin of its own
+when it swings out; **11 has moves with 36 boxes against 32 at rest**: a grown body has no joint
+for the extra four, which would be struck and not drawn.
+
+Seen in the game: 29 and 4 at 5, 15, 25 m, a move held twice with the boxes over, falling and
+lying; 29 asleep, walking (eight frames, 8 apart) and in a fight begun by the demo inputs. No
+tear or pinch seen. Sliding feet cannot be judged: the grass hides them. The other eleven have
+been seen standing only. Not done: frame cost with many in sight, the web page load.
+
+### The lead's choice, 2026-12-24 01:50Z: three shipped, not thirteen
+4, 29 and 31 are in the game (2.4 MB). The other ten pass every test and are left out: beside their
+boxes a player sees no difference (25 loses its round abdomen), and each is a file to fetch. They are
+one line in `BAKED` and one `./scripts/bake-bred.sh` away. What holds them back is the boxes: thin
+tubes of one width, which a skin held to them can only round. Asked of the Creature lead: tapered
+legs with a haunch, a trunk with a deep end, a neck that narrows, a head with a jaw of its own.

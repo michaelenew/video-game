@@ -1116,7 +1116,14 @@ fn lid_of<'a>(l: &Live, place: &'a dyn Place) -> Option<Lid<'a>> {
 /// **An animal of the run on its score** (`crate::shelf::open::run`): toward
 /// where it is meant to be a moment from now, at the speed that brings it
 /// there by then, at most its own top.
-fn scored(brain: &Brain, me: &Actor, part: &run::Part, hour: Hour, map_origin: V3) -> Choice {
+fn scored(
+    brain: &mut Brain,
+    me: &Actor,
+    part: &run::Part,
+    hour: Hour,
+    map_origin: V3,
+    place: &dyn Place,
+) -> Choice {
     let to = run_flat(part, hour.after(run::LEAD), map_origin);
     let far = crate::math::wide_flat_dist(to, me.at);
     if far <= Fx::from_int(run::THERE) {
@@ -1147,7 +1154,7 @@ fn scored(brain: &Brain, me: &Actor, part: &run::Part, hour: Hour, map_origin: V
     // A pace goes as the root of the share it is asked for at
     // (`locomotion::at`), so the share is its square.
     let pace = speed.div(top).min(Fx::ONE);
-    brain.amble(me, to, pace.mul(pace))
+    brain.amble(me, to, pace.mul(pace), place)
 }
 
 /// One frame of a [`Track`]: what a record keeps of a body on its legs, as
@@ -1202,7 +1209,14 @@ impl Track {
         let mut out = Vec::with_capacity(long as usize);
         for now in 0..2 * long {
             load(k, &l, now, at);
-            let choice = scored(&k.brain, &k.actor, part, Hour { now, hunted }, V3::ZERO);
+            let choice = scored(
+                &mut k.brain,
+                &k.actor,
+                part,
+                Hour { now, hunted },
+                V3::ZERO,
+                &place,
+            );
             let share = share_of(choice, &l);
             Brain::act(choice, &mut k.actor);
             k.actor.step_in(&place);
@@ -1250,7 +1264,9 @@ fn on_track(kind: usize, hour: Hour, map_origin: V3) -> Option<V3> {
 /// The share of its top speed a record keeps for what it is about to do.
 fn share_of(choice: Choice, l: &Live) -> u16 {
     match choice {
-        Choice::Go { share, .. } => (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16,
+        Choice::Go { share, .. } | Choice::Settle { share, .. } => {
+            (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16
+        }
         _ => l.share,
     }
 }
@@ -1259,12 +1275,13 @@ fn share_of(choice: Choice, l: &Live) -> u16 {
 /// going round its home, a function of the frame alone, so it costs the
 /// snapshot nothing. `None` with a fighter near, or if it has no ring.
 fn ambled(
-    brain: &Brain,
+    brain: &mut Brain,
     me: &Actor,
     now: i32,
     kind: usize,
     fighters: &[Subject],
     map_origin: V3,
+    place: &dyn Place,
 ) -> Option<Choice> {
     use crate::shelf::open::fauna;
     let h = fauna::row(kind)?;
@@ -1280,11 +1297,25 @@ fn ambled(
         me.at.y,
         home.z.add(sin_turns(turn).mul(beat)),
     );
-    Some(if gap(to, me.at) <= Fx::ONE {
-        Choice::Stand
-    } else {
-        brain.amble(me, to, Fx::ratio(fauna::AMBLE, 100))
-    })
+    // At the point's own pace a metre behind it, quicker from further back, up
+    // to its amble. Never a stop on reaching it: it would catch the point up,
+    // stop, and set off again from its first step, every other frame.
+    let around = crate::math::turns_to_radians(Fx::ONE)
+        .mul(beat)
+        .mul(Fx::from_int(crate::TICK_HZ as i32))
+        .div(Fx::from_int(h.round));
+    // A pace goes as the root of the share it is asked for at
+    // (`locomotion::at`), so the share is its square.
+    let pace = around
+        .mul(gap(to, me.at).min(Fx::from_int(fauna::CALM)))
+        .div(me.gait_for(Fx::ONE).speed)
+        .min(Fx::ONE);
+    Some(brain.amble(
+        me,
+        to,
+        pace.mul(pace).min(Fx::ratio(fauna::AMBLE, 100)),
+        place,
+    ))
 }
 
 /// How far from its position anything a kind is drawn as reaches: its body, or
@@ -1376,6 +1407,9 @@ impl Place for Lid<'_> {
     }
     fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
         self.under.room(from, dir, reach)
+    }
+    fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
+        self.under.out_of(body)
     }
 }
 
@@ -1672,8 +1706,10 @@ impl Pool {
                     Choice::Stand
                 } else {
                     let choice = k.brain.think_in(&k.actor, now, &around);
-                    let lies = homeward[slot]
-                        .and_then(|h| k.brain.lie_down(&k.actor, now, h.at, h.facing, h.left));
+                    let lies = homeward[slot].and_then(|h| {
+                        k.brain
+                            .lie_down(&k.actor, now, h.at, h.facing, h.left, place)
+                    });
                     called = lies.is_some();
                     lies.unwrap_or(choice)
                 };
@@ -1686,7 +1722,7 @@ impl Pool {
                                     && (k.brain.cooling()
                                         || matches!(own, Choice::Hold | Choice::Stand))) =>
                     {
-                        scored(&k.brain, &k.actor, p, hour, map_origin)
+                        scored(&mut k.brain, &k.actor, p, hour, map_origin, place)
                     }
                     _ => own,
                 };
@@ -1698,8 +1734,16 @@ impl Pool {
                             && k.actor.idle()
                             && homeward[slot].is_none() =>
                     {
-                        ambled(&k.brain, &k.actor, now, kind, fighters, map_origin)
-                            .unwrap_or(choice)
+                        ambled(
+                            &mut k.brain,
+                            &k.actor,
+                            now,
+                            kind,
+                            fighters,
+                            map_origin,
+                            place,
+                        )
+                        .unwrap_or(choice)
                     }
                     _ => choice,
                 };

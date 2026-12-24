@@ -1086,6 +1086,13 @@ fn spawn_gates(
     }
 }
 
+/// **Water is drawn before everything else that is see-through.** A tile of it
+/// is one mesh sixteen metres a side, sorted by its middle, so a body faded for
+/// the camera was drawn first, and the water over it, whenever the middle of
+/// its tile was nearer the eye: all but its hair went to a ghost. As depth this
+/// is a few parts in a hundred thousand of the distance.
+const UNDER_ALL: f32 = -500.0;
+
 /// How many tiles of land are built, or rebuilt finer or coarser, in one
 /// frame.
 const TILES_PER_FRAME: usize = 24;
@@ -1400,6 +1407,7 @@ fn pond(
                 alpha_mode: AlphaMode::Blend,
                 perceptual_roughness: 0.15,
                 reflectance: 0.6,
+                depth_bias: UNDER_ALL,
                 ..default()
             })
         })
@@ -1411,6 +1419,7 @@ fn pond(
                 alpha_mode: AlphaMode::Blend,
                 perceptual_roughness: 0.15,
                 reflectance: 0.6,
+                depth_bias: UNDER_ALL,
                 ..default()
             })
         })
