@@ -2551,3 +2551,16 @@ Underfall round 13 goes now.
   gradient of hit size lets us gate parts of the world." To keep in
   mind for which animals have one big blow, where walls could stand,
   and how the size of blows grows.
+
+## 2026-12-24 15:40 UTC — Systems' offer 12 merged: a friend still loading is waited for
+
+- Merged whole (fast-forward): f6041349 (tested head 65f8986e, on the
+  line c0cefc62; the tip adds only its page and status). Lead's gate
+  PASS 913 s, 3,553 passed; page built fresh from 65f8986e, every
+  step passed first time, link and menu (the script's exit was 1 only
+  because the lead's checkout had moved on).
+- The 30 s to connect counts only while both ends are awake; a line
+  that does not open is tried again. Not run: two real machines.
+  Engine has not yet read the last version.
+- The owner: the HUD's top left redone; the class is a label, not a
+  button. With Systems, in the HUD offer.
