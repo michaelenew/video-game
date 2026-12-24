@@ -27,7 +27,8 @@ one or two windows; all their skins are drawn again, which is quick.* **This is 
 full. But it replaces **every one**: a trial search brought back none of today's animals, and found
 31 for the cavern, not 33. 14 of them filled a role today's have. Homes, food web, the Shelf's
 scenes, every fight and every skin would be done again. *Cost: a guess, three windows or more.*
-Boxes only, and not a picture of a new set: we have not drawn one.
+[What one such set looks like](notes/flesh/rechosen_underfall.png): today's above, a new one
+below, both full, plain boxes. About as good as today's, and not plainly better.
 
 ## What to look at
 
@@ -40,4 +41,5 @@ Boxes only, and not a picture of a new set: we have not drawn one.
 from its side half a metre further out, and the Champion beats it in 9.2 seconds, from 10.9.
 Nothing they do to you has changed.
 
-**What we need from you:** is choice 2 right, or would you rather have a new set of animals (3)?
+**What we need from you:** the work goes on with 1 and then 2. Say if you would rather have a new
+set of animals (3).
