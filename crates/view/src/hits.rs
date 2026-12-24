@@ -95,7 +95,9 @@ pub const FOLLOW: f32 = 0.25;
 /// floor.
 pub const OF_BODY: f32 = 0.5;
 pub const METRES: [f32; 2] = [0.3, 1.3];
-pub const SIZE: [f32; 2] = [13.0, 54.0];
+pub const SIZE: [f32; 2] = [17.0, 54.0];
+/// And none shrinks under this: a far Ridgeback's fourteens were specks.
+pub const LEAST: f32 = 13.0;
 /// A light blow's share of that, to a heavy one's whole.
 pub const WEIGHT: [f32; 2] = [0.8, 1.0];
 /// **The blow that kills**: its number this much bigger than any other's (the
@@ -178,7 +180,7 @@ impl Drawn {
     /// Its height in pixels at 760 tall.
     pub fn size(&self, metre: f32) -> f32 {
         // The floor is what it begins at, a light blow's too.
-        (allowed(self.tall, metre) * self.weight).max(SIZE[0]) * self.shrink
+        ((allowed(self.tall, metre) * self.weight).max(SIZE[0]) * self.shrink).max(LEAST)
     }
 
     /// The height of its hop, the same for every body at that distance.

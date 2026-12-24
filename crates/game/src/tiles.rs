@@ -196,7 +196,7 @@ pub fn update(
     mut coach: ResMut<crate::tutorial::Coach>,
     voice: Res<crate::voice::Voice>,
     screen: Query<&Window, With<PrimaryWindow>>,
-    mut line: Query<(&mut Text, &mut TextFont), (With<Line>, Without<Word>)>,
+    mut line: Query<(&mut Text, &mut TextFont, &mut TextColor), (With<Line>, Without<Word>)>,
     mut banner: Query<&mut TextFont, (With<Banner>, Without<Line>, Without<Word>)>,
     mut frames: Query<
         (&Frame, &mut Node, &mut BorderColor),
@@ -217,7 +217,8 @@ pub fn update(
         (Without<Line>, Without<Banner>),
     >,
 ) {
-    let (Ok(window), Ok((mut text, mut font))) = (screen.single(), line.single_mut()) else {
+    let (Ok(window), Ok((mut text, mut font, mut ink))) = (screen.single(), line.single_mut())
+    else {
         return;
     };
     let k = scale(window.width(), window.height());
@@ -234,13 +235,25 @@ pub fn update(
     let mut said = typeface::set(&view::hud::line(&sim.cur, me, crate::hud::versus(&sim.cur)));
     coach.in_game(sim.opened);
     // What saves them is said alone.
-    if coach.dodge.said(sim.cur.frame, voice.speaking()) {
+    let dodge = coach.dodge.said(sim.cur.frame, voice.speaking());
+    if dodge {
         said = view::hud::DodgeLesson::WORDS.into();
     }
     if text.0 != said {
         text.0 = said;
     }
-    let small = (typeface::SMALL * k).max(12.0).round();
+    let (size, least) = if dodge {
+        let [size, least] = view::hud::DodgeLesson::SIZE;
+        (size, least)
+    } else {
+        (typeface::SMALL, 12.0)
+    };
+    ink.set_if_neq(TextColor(if dodge {
+        typeface::GOLD
+    } else {
+        typeface::CREAM
+    }));
+    let small = (size * k).max(least).round();
     if font.font_size != small {
         font.font_size = small;
     }
