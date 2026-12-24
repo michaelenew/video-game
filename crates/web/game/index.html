@@ -433,9 +433,20 @@ __CONTROLS__
       return;
     }
 
+    // The painted looks' two pictures are not in the module: a link that asks
+    // for one fetches them here, and the game reads them as it starts
+    // (`platform.rs`, `sheet`).
+    const asked = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`);
+    const painted = [...asked.keys()].some((k) => /^-*(look|pretty)$/i.test(k));
+    const sheets = Promise.all((painted ? ['strokes.png', 'paper.jpg'] : []).map(async (name) => {
+      const response = await fetch(`assets/${name}`);
+      if (!response.ok) throw new Error(`assets/${name}: ${response.status} ${response.statusText}`);
+      (window.arenaSheets ??= {})[name] = new Uint8Array(await response.arrayBuffer());
+    }));
+
     let bytes;
     try {
-      bytes = await fetchWithProgress('game_bg.wasm');
+      [bytes] = await Promise.all([fetchWithProgress('game_bg.wasm'), sheets]);
     } catch (e) {
       die(`Could not download the build.\n\n${e}`);
       return;

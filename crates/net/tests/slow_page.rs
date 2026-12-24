@@ -405,3 +405,56 @@ fn a_network_that_refuses_is_still_said_so() {
         assert!(why.contains("networks would not open"), "{why}");
     }
 }
+
+/// A line whose ends each take six seconds to say how they can be reached.
+struct SlowToSay {
+    line: Browsers,
+    asked: Option<u64>,
+}
+
+impl Line for SlowToSay {
+    fn offer(&mut self) {
+        self.line.offer();
+    }
+    fn answer(&mut self, offer: &str) {
+        self.line.answer(offer);
+    }
+    fn accept(&mut self, answer: &str) {
+        self.line.accept(answer);
+    }
+    fn description(&mut self, now: u64) -> Option<String> {
+        let asked = *self.asked.get_or_insert(now);
+        let said = self.line.description(now);
+        said.filter(|_| now >= asked + 6_000)
+    }
+    fn state(&mut self) -> LineState {
+        self.line.state()
+    }
+    fn send(&mut self, packet: &[u8]) {
+        self.line.send(packet);
+    }
+    fn recv(&mut self) -> Option<Vec<u8>> {
+        self.line.recv()
+    }
+}
+
+/// **A line is not thrown away for how long its answer took.** Twelve seconds
+/// went by before this one was accepted; the ten it is then tried for begin
+/// there, or no such line would ever open.
+#[test]
+fn an_answer_slow_to_come_is_still_tried() {
+    let hall = Hall::default();
+    let switch = Exchange::default();
+    let mut peers = [HOST, FRIEND].map(|id| {
+        let switch = switch.clone();
+        peer(&hall, id, move || {
+            Box::new(SlowToSay {
+                line: switch.line(),
+                asked: None,
+            })
+        })
+    });
+    let (failed, _) = play(&mut peers, 100, 0, 0, 60_000);
+    assert_eq!(failed, [None, None]);
+    assert!(peers.iter().all(together), "not together");
+}

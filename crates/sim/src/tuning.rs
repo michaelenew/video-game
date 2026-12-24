@@ -333,7 +333,26 @@ pub fn terrain_steepest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::TerrainSteepest)).max(Fx::ratio(1, 10))
 }
 
-/// How fast a body slides off ground too steep to stand on, in metres a
+/// How fast a fighter slides down ground too steep to stand on, in metres a
+/// second along the ground.
+pub fn slide_pace() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SlidePace)).max(Fx::ONE)
+}
+
+/// How long a fighter has slid before a jump leaves the bank, in frames: less
+/// is a step up a short one that did not hold, and the next hop is off the
+/// footing it slid back to.
+pub fn slide_jump() -> u8 {
+    oven::scalar(Scalar::SlideJump).clamp(1, 60) as u8
+}
+
+/// Steeper than this is a cliff: a body falls down it, touching it, and is not
+/// sliding.
+pub fn terrain_cliff() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::TerrainCliff)).max(Fx::ONE)
+}
+
+/// How fast anything else slides off ground too steep to stand on, in metres a
 /// second.
 pub fn terrain_slide() -> Fx {
     let back = slope_slide_back();
@@ -7066,4 +7085,19 @@ pub fn herd_stragglers() -> i32 {
 /// How far round the middle one of a herd is nudged at the loosest (turns).
 pub fn herd_round() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HerdRound))
+}
+
+/// How long the teacher's flash gathers, frames.
+pub fn teach_warning() -> i32 {
+    oven::scalar(Scalar::TeachWarning)
+}
+
+/// What the teacher's flash deals.
+pub fn teach_damage() -> i32 {
+    oven::scalar(Scalar::TeachDamage)
+}
+
+/// How far short of its whole stand a wide-legged body's room may be, metres.
+pub fn bred_leg_slack() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLegSlack))
 }

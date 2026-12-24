@@ -2656,3 +2656,60 @@ Underfall round 13 goes now.
   total, thin bar), Look's cut (streak, shards, rings; a miss shows
   nothing). Rig: the Shelf crossing is dull in itself (21 s of 68 with
   nothing within 60 m).
+
+## 2026-12-24 17:38 UTC — Engine's slide merged; the owner on the numbers
+
+- Merged, fast-forward: `claude/world-engine` 02ad2852, which sat on
+  the line 0bf6885a. Lead's gate there: PASS 1,068 s, 3,598 passed.
+  Page: every step at 0652dcc9, before the line was merged in.
+- A slope too steep to walk carries you down at 4.5 m/s and can be
+  jumped off; the herd is out of the tree's root; the page is 12.6 MB
+  (was 21.6); the link's ten seconds start when the answer comes.
+- I stopped my own gate of Creature's 22be4830 (it was on the old
+  line) and start it again on this one.
+- The owner on the hit numbers: "Killing blows look different. The
+  waterfall is about right, but on the ridgeback the numbers scatter a
+  lot ... it makes it read chaotic. I also need to make sure distant
+  hits don't produce numbers that are large relative to the body" and
+  "the total switches from above to below the bar at one point. Should
+  be consistent". With Systems: one start, one path, size by distance,
+  the total always above.
+
+## 2026-12-24 17:56 UTC — Creature's offer merged: mites eat kills, the dodge teacher
+
+- Merged whole: `claude/world-creatures` 22be4830. My gate on the line
+  9b7103d3 (with Engine's slide): PASS 895 s, 3,602 passed, TIMING OK.
+  Lead's page: built from 22be4830, all five steps.
+- Scavenging swarms go to a carcass within 30 m and eat it; row 30's
+  flash gathers 58 frames and deals 120; swarms thin as hit and stand
+  on the floor; kind 19 no longer jumps near rock; rows 26 and 4 skinned.
+- NOT finished, sent back: the main way is bare (bodies within 40 m of
+  the novice's walk 103 -> 9); the teacher is 16 m off the trail and
+  can be walked past; it is still boxes and its flash is not drawn; no
+  person or blind walker has met it.
+
+## 2026-12-24 18:40 UTC — HOLD at 94%; the owner on animals, drops and gear
+
+- The owner's meter read 94% at about 18:00Z, two hours before the
+  window ends. Every lead was told to stop and push; I overshot (six
+  leads, two or three workers each). Next window: about four leads,
+  a reading asked at two hours.
+- Not to be merged as they stand: `claude/world-picture` (head joined
+  by hand, not compiled); `claude/world-underfall` (Engine's
+  `tests/slides.rs` is red there: its bank stood where the low hill is).
+- The owner, for the next window:
+  - Animals are reused in a place, like kinds clustered where social.
+    "Closer to RO": "there's a pool of animals and they don't stay
+    dead", not quite phasing in from nothing. Some "non hostile or
+    friendly by default". (Today: one home a kind, one slain bit a
+    kind, the dead stay dead.)
+  - What a kill gives is for "armor and weapons" with enchantments
+    ("double jump, faster movement, damage, magic effects, resistance"),
+    the hunters' guild, and feeding the morph. No plants or stones yet.
+  - The drop direction is approved ("let's do it"): a generated body
+    drops its own most telling part; the part's magic is the animal's,
+    so a place's gear says what lives there. A proposal first: what a
+    body drops, the first three enchantments, what it costs.
+  - Killing blows look different; one stream of numbers from one
+    start; a number's size held against the body as seen; the total
+    always above the bar.

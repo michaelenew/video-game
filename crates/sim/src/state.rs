@@ -597,6 +597,9 @@ pub struct Player {
     /// next frame's reading of the velocity can lose speed but never gain
     /// it: see there for why.
     pub slide_run: Fx,
+    /// Frames she has been sliding down ground too steep to stand on, up to
+    /// where it stops counting; nought when she is not (`arena::Resolved::bank`).
+    pub banked: u8,
     /// The ledge this fighter is holding, or [`Ledge::NONE`]. See [`hang_on`].
     pub ledge: Ledge,
     /// Frames before a ledge can be caught again (`tuning::ledge_regrab`).
@@ -1727,6 +1730,7 @@ impl Default for Player {
             wall_press: 0,
             sliding: false,
             slide_flip: 0,
+            banked: 0,
             slide_run: Fx::ZERO,
             ledge: Ledge::NONE,
             ledge_regrab: 0,
@@ -8816,6 +8820,17 @@ fn step_player(
         jump_off_the_wall(p, mob.jump, input, moving);
         p.wall_press = 0;
     }
+    // **A jump off a bank she is sliding down** (2026-12-24: nothing holds a
+    // body). The wall jump's own, away down the bank, so every rule against
+    // a ladder is its rule too, and one more: only from `wall_jump_drop`
+    // below the last jump off anything, whichever way it faced. A bank is not
+    // climbed by it.
+    let wall_jump = wall_jump
+        || p.banked >= t::slide_jump()
+            && jump_pressed(p, input)
+            && !carrying
+            && p.action.actionable()
+            && jump_off_a_bank(p, mob.jump, input, scene.arena);
     let mut beat = false;
     if pressed_space
         && !wall_jump
@@ -9045,8 +9060,8 @@ fn step_player(
     // resolve, which is what stops it.
     let impact = p.vel.y;
     let was_grounded = p.grounded;
-    let r = scene.arena.resolve(p.pos, p.vel, was_grounded);
-    let wall_normal = r.wall_normal;
+    let r = scene.arena.resolve_a_step(p.pos, p.vel, was_grounded);
+    let (wall_normal, bank) = (r.wall_normal, r.bank);
     let hit_a_wall = r.wall;
     let pushing = p.vel;
     let r = stones::resolve_against(field, scene.arena, r, was_grounded);
@@ -9069,6 +9084,18 @@ fn step_player(
         water::climb_out(p, scene.arena, dir, wall_normal);
     }
     cling_to_the_wall(p, wall_normal, scene.arena);
+    p.banked = if bank != V3::ZERO && !p.grounded {
+        p.banked.saturating_add(1)
+    } else {
+        0
+    };
+    // **A slide down a bank is footing to the fall rule**, as one down a wall
+    // is: what is paid for is the drop after it. Not on the climb, where the
+    // light is counting how far she has come from her last rest
+    // (`crate::catch`): a slide there is a fall to it.
+    if p.banked > 0 && p.lit == 0 {
+        p.fall_over = p.pos.y.sub(t::fall_free()).max(scene.arena.lowest());
+    }
     // Every creature there is, in slot order, until one of them has you --
     // unless she is slipping past them (`dual::slips_past`).
     for (slot, beast) in herd.iter().enumerate() {
@@ -9707,6 +9734,27 @@ fn may_wall_jump(p: &Player) -> bool {
     }
     let lowest = p.wall_jumped.at.y.sub(t::wall_jump_drop());
     p.pos.y.raw() <= lowest.raw()
+}
+
+/// The jump off the bank she is sliding down, if she has come far enough down
+/// since her last off anything. True if she jumped.
+fn jump_off_a_bank(p: &mut Player, jump: Fx, input: Input, ground: &Terrain) -> bool {
+    let lowest = p.wall_jumped.at.y.sub(t::wall_jump_drop());
+    if p.wall_jumped.is_some() && p.pos.y.raw() > lowest.raw() {
+        return false;
+    }
+    let Some(down) = ground.downhill(p.pos.x, p.pos.z) else {
+        return false;
+    };
+    p.wall = Wall {
+        at: p.pos,
+        normal: down,
+    };
+    jump_off_the_wall(p, jump, input, false);
+    p.space_ago = u8::MAX;
+    p.wall_press = 0;
+    p.banked = 0;
+    true
 }
 
 /// **Jump off the wall**: a fresh rise, never less than the body already
@@ -13953,6 +14001,9 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     }
     // The same for the slide's state and a ledge: a fight that never slides
     // or hangs hashes as it did before either existed.
+    if p.banked != 0 {
+        h.write_u32(p.banked as u32);
+    }
     if p.sliding || p.slide_flip != 0 || p.ledge.is_some() || p.ledge_regrab != 0 {
         h.write_u32(0x1ED6);
         h.write_u32(p.sliding as u32);
