@@ -2267,3 +2267,18 @@ Underfall round 13 goes now.
   outline floor.
 - Systems offer 10 (words on a black fade in Alegreya; a landing
   screen) gates next. BUILD ALERT relayed: 14.5 min cold test build.
+
+## 2026-12-24 04:15 UTC — Look's offer 19 and Creature's fuller bodies merged
+
+- Merged whole: `claude/world-picture` at its tip (gated head 5176f8ce,
+  PASS 529 s, 3443 passed, TIMING OK; later commits docs only), sitting
+  on the line 095e1348 and holding `claude/world-creatures` 5a2e9acf
+  (fuller bodies for rows 7, 17, 24). My own gate of 5a2e9acf alone was
+  stopped as redundant. Ledge-hang palms on the lip; rows 7 and 17 grown
+  on fleshed boxes (five kinds of 33 have bodies); the roof's even root
+  fringe gone; a clean page load on that head.
+- Open: Dual mage deals nothing to row 17 in 15 of 40 scripted fights
+  with the fuller body (1 of 40 before): Creature's first job next.
+- Systems withdrew offer 10 (a friend cannot join from the menu).
+- Underfall holds the trunk's way up: limbs stood 8-50 m off the trunk.
+- All leads parked for the hold. Next window ~05:05Z.
