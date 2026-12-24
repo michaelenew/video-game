@@ -81,6 +81,7 @@ mod paint;
 mod palette;
 mod picker;
 mod platform;
+mod pod_stopgap;
 mod pretty;
 mod profile;
 mod scale;
@@ -421,6 +422,7 @@ fn assemble(app: &mut App) {
         .add_plugins(cave::CavePlugin)
         .add_plugins(crystal::CrystalPlugin)
         .add_plugins(climblight::ClimbPlugin)
+        .add_plugins(pod_stopgap::PodPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(lightwell::LightPlugin)

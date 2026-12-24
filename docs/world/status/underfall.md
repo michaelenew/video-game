@@ -698,3 +698,29 @@ view shows the tree's foot. (Its other tread-ways, the stop on top and `underfal
 **09:25Z, Look's gate without the trunk PASSES** (09700390, 3505, on a8514cae): so `meadow` (both, 2.89 m), `tend_walk` (no cover found) and play `session`
 (scene words) are the trunk's as well: FIVE things to mend, all ours. First guesses, not looked at: a grazing or hiding place that now lies in or
 under a root (the roots cover ground the old cone did not); the session test's words name what is in view, and the trunk changed.
+
+## RESUMED (12-24, 10:10Z). Hold at 14:20Z.
+
+**THE CLIMB, GATE PASS: 99c0cb25** (on the line 2dceaed3), 3,524 passed, 868 s. The light carries a faller round the stone; pillar, lookout and
+spires out; the first stone 12 degrees off straight ahead. Page `docs/world/climb26`. Its first gate (3e0836cc) failed on three play tests, and the
+pictures showed the pillar's rock still standing (`course::solids` added it whatever the stand list said): both mended.
+
+**THE TRUNK, on this branch** (38842e7d and pages): the five faults mended, noses at the roots' tips, a crease filled that held a falling body for good
+(`tests/underfall_drops.rs`), Look's bark 813ffa8c, two pods laid (`glide::PODS`; a wall no longer ends a glide, nor raises it: Engine agreed).
+Gate: 3,537 passed, ONE failed, play `intents::go_to_a_seen_landmark_arrives_dry`: the walker's wording, Rig mends it (13:48Z).
+
+**The hill's way: tried and put back** (1d0d155e): bodies slid down the bare face for up to 26 s without a jump. `docs/world/trunk26`.
+
+**OFFERED 99c0cb25, the climb** (14:05Z); page loaded clean, replay says build 38842e7. **The trunk's gate** with the climb, Rig's a7e4ad26 and the line
+5843e7c1 runs on 36c1eac5; its result is the last thing written below.
+
+**Next window, in order**
+1. **The climb's start: clear or sink the decoys** (coordinator, 14:02Z): two boulders and a dozen flat stones round the first stone lead nowhere and
+   look as good as it. Look first at the start with Look's climb lights in. Mind `water_exits`.
+2. The trunk, if its gate did not pass.
+3. A film of the new way back (`climb25/catch.sh.txt`, one run at a time, longer wait). A blind walk of the climb. By hand: nobody has.
+4. The hill's face, once the coordinator has ruled on the pace of banks: Engine found that every steep bank lets a body creep (13 cm, then a short
+   fall, again and again; 2,197 of 11,000 drops over 8 s). Until then the treads stay in. Then the front way moved too.
+5. The pods drawn (Look; `pod_stopgap.rs` is a yellow pear), a picture of somebody hanging from one, letting go measured again under the falls rule.
+6. The rubble by the wagon turned (Rig's walker). The hunter's come-back lines (owner). The fall's box out (Look). The shoulder at rest 6.
+   Engine's `tests/creases.rs` (aac85b9a) sweeps the whole Underfall for places that hold a body: run it on new ground.
