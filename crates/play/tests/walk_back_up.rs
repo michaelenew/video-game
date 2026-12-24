@@ -120,3 +120,42 @@ fn goto_the_wreck_from_the_west_climbs_the_stair() {
     }
     assert!(best > 4.0, "never off the plain: {best} m");
 }
+
+/// **Back up to where one woke** (two blind walkers gave up, 2026-12-24): up the heap of rubble
+/// against each face, in rises of 2.25 m. `goto` looked 2 m up for its steps; `climb` took the
+/// highest block near and ended there.
+#[test]
+fn the_ledge_one_woke_on_is_climbed_back_to() {
+    for (from, y, ask) in [
+        ((-26.8, 31.5), 37.1, "do goto -21 24 25s"),
+        ((-39.9, 41.8), 29.7, "do goto -21 24 60s"),
+        ((-39.9, 41.8), 29.7, "climb -21 24 60s"),
+        ((-26.8, 31.5), 37.1, "climb -21 24 60s"),
+    ] {
+        let mut s = Session::new();
+        s.run("start underfall novice; step 30");
+        s.run("wake -new -seen -heard");
+        s.world_mut().bred.on = false;
+        // What a walker has seen: from the ledge before leaving it, and from here.
+        for (x, y, z) in [(-21.0, 45.0, 23.8), (from.0, y, from.1)] {
+            s.stand_at(x, y + 0.1, z);
+            s.run("step 10");
+            for pitch in [0, 25, -25, -50] {
+                for k in 0..12 {
+                    s.run(&format!("look {} {pitch}", k * 30));
+                    s.run("step 20");
+                    s.run("obs");
+                }
+            }
+        }
+        let r = s.run(ask);
+        let w = s.world();
+        let y = w.players[0].pos.y.add(w.map_origin().y);
+        let y = y.to_f32_for_render();
+        assert!(
+            r.contains("woke: arrived") && y > 44.0,
+            "{ask} from {from:?}: at y {y}: {}",
+            r.lines().last().unwrap_or("")
+        );
+    }
+}

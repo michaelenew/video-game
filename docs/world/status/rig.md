@@ -52,6 +52,10 @@ Ruled for Underfall (12:44): `go` said `arrived` from a ledge 7.5 m over the cou
 tests 186/186 on their tree b1fbe025, 185/185 here; no full gate.
 Ruled for Underfall (16:24): `unseen` on coming out of the lake is a fair answer; two tests in water_stuck.rs now look round, once,
 as a tester would. Pass with and without their sunk stone trimmed; the boulder test still fails on the bot of 10a19864.
+**2026-12-24, asked by Underfall, done by the lead alone:** the dying hunter is on the testers' picture (the game's own pose,
+`crates/eye/src/hunter.rs`); `do goto` and `climb <x> <z>` get back up to the wake ledge from both places testers gave up;
+`climb` that came down no longer says "on top". `climb course` run for run as on the line (skill 100 x3, 75 x3). Known: `go` counts
+a tread 2.2 m under a place as there.
 Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
 is read as a thing in pictures.
 
