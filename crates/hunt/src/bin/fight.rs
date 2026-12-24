@@ -67,6 +67,10 @@ fn kit() -> Carry {
 }
 
 fn main() {
+    // `--flesh-off`: the plan's tubes (`sim::breed::build::flesh`).
+    if std::env::args().any(|a| a == "--flesh-off") {
+        sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
+    }
     // `--knob <id>=<raw>`, as often as wanted: the fight with a number moved,
     // nothing kept. The ids are the comments in the tuned files.
     let args: Vec<String> = std::env::args().collect();

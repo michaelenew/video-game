@@ -26,7 +26,7 @@ pub enum Ent {
     Critter(usize),
     /// A fighter nobody plays: a hall's dummy (`d1`).
     Fighter(usize),
-    /// One of the Underfall's bred creatures, awake (`b3`): the row of its kind.
+    /// One of the Underfall's bred creatures, awake or resting (`b3`): the row of its kind.
     Bred(usize),
 }
 
@@ -108,6 +108,11 @@ fn bred_name(kind: usize) -> String {
     }
     format!("a {body}, about {size} m")
 }
+
+/// How many times its own height off a resting creature may stand and still be
+/// listed: a degree of the view, sixteen pixels of a full screen. Nearer than
+/// that a player sees an animal; further, a speck.
+const SPECK: f32 = 60.0;
 
 /// A drop past an edge, metres, that is worth telling of: over what a fall
 /// costs nothing from.
@@ -603,25 +608,33 @@ impl Session {
                 false,
             );
         }
-        // **The Underfall's bred creatures**: the awake ones only. A dormant
-        // one is a point on the map, not a body, so it is not listed; a
-        // first-time player meets it when it wakes, and is told it by its body.
+        // **The place's bred creatures**, awake or resting at their homes, as
+        // the game draws them (`Pool::body_of`): one at rest is standing, and a
+        // walker is not told it is anything else. One at rest too far off to be
+        // more than a speck is left out ([`SPECK`]).
         if w.bred.on {
-            for kind in 0..sim::breed::world::KINDS {
-                let Some(slot) = w.bred.slot_of(kind) else {
+            let (origin, ground) = (w.map_origin(), w.terrain());
+            let high = sim::breed::world::on_the_lid(w);
+            for kind in sim::breed::world::drawn_in(w.arena) {
+                let Some(l) = w.bred.body_of(kind, w.frame as i32, origin, &ground, high) else {
                     continue;
                 };
-                let l = w.bred.live[slot];
                 if !l.alive() {
                     continue;
                 }
                 let (_, top) = sim::breed::world::size_of(kind);
                 let at = l.pos();
+                if w.bred.slot_of(kind).is_none() && flat_gap(at, me.pos) > m(top) * SPECK {
+                    continue;
+                }
                 let point = at.add(V3::new(Fx::ZERO, Fx::from_raw(top.raw() / 2), Fx::ZERO));
                 let (doing, windup) = if l.act == 3 {
                     self.bred_move(kind, &l)
                 } else {
                     let words = match l.act {
+                        // `share` is half the raw bits of its share of its top
+                        // speed: over half of it is no walk.
+                        1 if l.share > 1 << 14 => "running",
                         1 => "walking",
                         2 => "under the ground",
                         _ => "standing",
@@ -2176,6 +2189,12 @@ impl Session {
                 .map(|v| (v.ent, v.point, v.far))
                 .collect();
             for (ent, point, far) in seen {
+                // One of the place's sleepers is on the list from as far off as
+                // it is an animal, and is news when it wakes, so a walk is not
+                // stopped by each of a basin's worth of them.
+                if matches!(ent, Ent::Bred(k) if self.w.bred.slot_of(k).is_none()) {
+                    continue;
+                }
                 // A far animal turning in and out of the screen as the look
                 // swings is not news a second time: it wakes an intent once.
                 let fresh = self

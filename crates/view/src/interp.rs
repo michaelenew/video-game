@@ -109,6 +109,9 @@ pub struct PlayerView {
     /// `sim::tuning::water_float` under the surface, which is where the swim's
     /// pose (`play::swim`) puts the hips from.
     pub afloat: bool,
+    /// The water it stands, wades or swims in (`crate::wade`), if its feet
+    /// are under a surface.
+    pub wade: Option<crate::wade::Wade>,
     /// Which force she is carrying, for whatever is drawn in its colour. Only
     /// the Dual mage has one.
     pub force: Option<sim::class::Force>,
@@ -202,6 +205,11 @@ pub struct Hold {
     /// **Off the two snapshots' positions**, because a hanging body's velocity
     /// is held at zero -- the shuffle moves it by placing it.
     pub along: f32,
+    /// Frames since the catch, part frames and all.
+    pub time: f32,
+    /// The edge in her hands, where the ground was there to be asked. None
+    /// draws the clip as it is cut.
+    pub rim: Option<crate::ledge::Rim>,
 }
 
 /// How far the body is turned over this snapshot, and about where. See
@@ -374,14 +382,31 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
     // Who swims is a question of the land under them, so it is asked of the
     // terrain, once, and only where there is a map with water on it. The ground
     // is built on the stack, as the simulation's own step builds it.
-    let ground = cur.valley.on.then(|| cur.terrain());
+    let holding = cur.players.iter().any(|p| p.ledge.is_some());
+    let ground = (cur.valley.on || holding).then(|| cur.terrain());
     let mut players = [view_of(&prev.players[0], &cur.players[0], a); MAX_PLAYERS];
     for (slot, (p, c)) in players
         .iter_mut()
         .zip(prev.players.iter().zip(cur.players.iter()))
     {
         *slot = view_of(p, c, a);
-        slot.afloat = ground.as_ref().is_some_and(|g| sim::water::afloat(c, g));
+        // And down in it: a body whose feet have only just gone under is still
+        // in the air to look at, and a crawl drawn there swims over the water.
+        slot.afloat = ground.as_ref().is_some_and(|g| {
+            sim::water::afloat(c, g)
+                && sim::water::wet(g, c.pos)
+                    .is_some_and(|w| w.surface.sub(c.pos.y).to_f32_for_render() >= SUNK_TO_SWIM)
+        });
+        slot.wade = ground.as_ref().and_then(|g| wade_of(p, c, g, slot));
+        if let (Some(hold), Some(g)) = (slot.ledge.as_mut(), ground.as_ref()) {
+            hold.rim = Some(crate::ledge::Rim::sample(
+                g,
+                c.ledge.edge,
+                slot.pos,
+                slot.facing,
+            ));
+            hold.time = (hold.since as f32 - 1.0 + a).max(0.0);
+        }
         if slot.afloat {
             slot.roll_yaw = dive_yaw(c.action, slot.travel);
         }
@@ -398,16 +423,70 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
     }
 }
 
+/// The water a body's feet are under: on its feet, swimming, or settling the
+/// last of the way between the two. A jump is none of these.
+fn wade_of(
+    p: &sim::state::Player,
+    c: &sim::state::Player,
+    ground: &sim::arena::Terrain,
+    slot: &PlayerView,
+) -> Option<crate::wade::Wade> {
+    if c.health <= 0 || c.aboard() || c.ledge.is_some() || c.swimming() {
+        return None;
+    }
+    let now = sim::water::wet(ground, c.pos)?;
+    let surface = now.surface.to_f32_for_render();
+    let sunk = surface - slot.pos[1];
+    if sunk <= 0.02 {
+        return None;
+    }
+    let depth = now.depth.to_f32_for_render();
+    let before = sim::water::wet(ground, p.pos).map_or(depth, |w| w.depth.to_f32_for_render());
+    // Held at the surface and let go onto the bed, a body is off its feet for
+    // a few frames on the way.
+    let settling =
+        !c.grounded && depth >= 0.9 && c.vel.y.to_f32_for_render() <= 0.5 && depth - sunk <= 0.45;
+    (c.grounded || slot.afloat || settling).then(|| crate::wade::Wade {
+        depth: lerp(before, depth, a_of(p, c, slot.pos)),
+        sunk,
+    })
+}
+
+/// How far between two snapshots a drawn place is.
+fn a_of(p: &sim::state::Player, c: &sim::state::Player, pos: [f32; 3]) -> f32 {
+    let from = [fx(p.pos.x), fx(p.pos.y), fx(p.pos.z)];
+    let to = [fx(c.pos.x), fx(c.pos.y), fx(c.pos.z)];
+    let whole = dist(from, to);
+    if whole < 1e-5 {
+        1.0
+    } else {
+        (dist(from, pos) / whole).clamp(0.0, 1.0)
+    }
+}
+
+/// Is a swimmer's travel mostly **backward**? Past 112.5 degrees off the
+/// facing, which is midway between the keys' two nearest headings (a side at
+/// 90, a back diagonal at 135), so no direction a player can ask for sits on
+/// the line. A dodge locks the facing and sets the velocity once, so the answer
+/// holds for the whole of it. `travel`'s second half is forward.
+pub fn swims_backward(travel: [f32; 2]) -> bool {
+    let [strafe, forward] = travel;
+    forward < -0.2 && -forward > strafe.abs() * (std::f32::consts::FRAC_PI_8).tan()
+}
+
 /// How far a dodging swimmer is turned to face its travel: a burst along the
-/// surface goes head first whichever way it goes. Turned in over the first
-/// frames and back over the last, off the dodge's own count. `travel`'s strafe
-/// is positive to the body's left, which is `+X` as drawn (`dodge::way`).
+/// surface goes head first forward or to a side. **Backward it does not turn**
+/// ([`swims_backward`]): half round and back again in a third of a second read
+/// as tumbling, so it keeps facing and is drawn shoving off (`play`). Turned in
+/// over the first frames and back over the last, off the dodge's own count.
+/// `travel`'s strafe is positive to the body's left, which is `+X` as drawn
+/// (`dodge::way`).
 pub fn dive_yaw(action: Action, travel: [f32; 2]) -> f32 {
     let Action::Dodge { left } = action else {
         return 0.0;
     };
     let [strafe, forward] = travel;
-    if strafe.abs() + forward.abs() < 0.2 {
+    if strafe.abs() + forward.abs() < 0.2 || swims_backward(travel) {
         return 0.0;
     }
     let done = crate::dodge::length().saturating_sub(left) as f32;
@@ -504,6 +583,7 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
         floating: sim::state::floating(c),
         sunk: lerp(p.swimming() as u8 as f32, c.swimming() as u8 as f32, a),
         afloat: false,
+        wade: None,
         force: match c.mechanic {
             sim::class::Mechanic::Meter { colour, .. } => Some(colour),
             _ => None,
@@ -621,6 +701,8 @@ fn hold_of(p: &sim::state::Player, c: &sim::state::Player, facing: [f32; 3]) -> 
         clock: c.ledge.clock,
         since: c.ledge.since,
         along,
+        time: c.ledge.since as f32,
+        rim: None,
     })
 }
 
@@ -693,6 +775,10 @@ fn ghosting(shadow: sim::class::Shadow) -> crate::play::Ghosting {
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
+
+/// How far under the surface the feet of a swimmer are before it is drawn
+/// swimming, metres: over half of `water_float`, where it is held.
+const SUNK_TO_SWIM: f32 = 0.8;
 
 /// Blend the stride phase across a tick, the short way round.
 ///

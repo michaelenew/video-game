@@ -848,7 +848,7 @@ fn feed(m: &mut Monster, c: &mut Ctx) -> bool {
         .get_mut(target(m))
         .filter(|b| b.state == is::DEAD)
     {
-        body.timer = lies;
+        crate::critter::leave_lying(body, lies);
     }
     let gap = knob(m, Knob::TakeGap);
     call_off(m, gap);

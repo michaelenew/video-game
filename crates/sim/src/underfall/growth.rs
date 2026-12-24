@@ -906,12 +906,12 @@ const GLOW_WORTH: [i32; 6] = [0, 80, 200, 420, 720, 1000];
 
 /// **Where the roof's crystals feed what grows under them**, a grid like the
 /// other fields (`0..=1000`): each dry-ground cluster
-/// ([`super::crystals::table`]) lays a cone of its worth, falling off with
+/// ([`super::crystals::lattice`]) lays a cone of its worth, falling off with
 /// the distance from the point under it, and the richest wins where cones
 /// meet (a knot of clusters is richer because each is, not by adding up).
 fn crystal_glow() -> Vec<i32> {
     let mut out = vec![0i32; NX * NZ];
-    for c in super::crystals::table() {
+    for c in super::crystals::lattice() {
         if c.over_water {
             continue;
         }

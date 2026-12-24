@@ -118,6 +118,8 @@ const NEAR_SLACK: f32 = 12.0;
 #[derive(Resource, Default)]
 pub struct Stream {
     root: Option<Entity>,
+    /// Which map it is loaded from: its address, there being one of each.
+    map: Option<usize>,
     /// The map origin the root was last put at.
     origin: Option<Vec3>,
     /// Places by their index on the map.
@@ -291,6 +293,28 @@ pub fn drawn_only(mut mesh: Mesh) -> Mesh {
 }
 
 impl Stream {
+    /// **Let the map go**: its root with everything hung on it, and all that
+    /// is kept by an index into it. What is kept by a place's name (its look,
+    /// its palette) and the shared materials stay.
+    fn forget(&mut self, commands: &mut Commands) {
+        if let Some(root) = self.root.take() {
+            commands.entity(root).despawn();
+        }
+        self.cover.clear();
+        *self = Stream {
+            looks: std::mem::take(&mut self.looks),
+            palettes: std::mem::take(&mut self.palettes),
+            white: self.white.take(),
+            ground: self.ground.take(),
+            water: self.water.take(),
+            cave_water: self.cave_water.take(),
+            pond: self.pond.take(),
+            cover: std::mem::take(&mut self.cover),
+            trees: std::mem::take(&mut self.trees),
+            ..default()
+        };
+    }
+
     /// The land's tiles by (column, row): the tile, how finely it is drawn,
     /// and its water. `splats::follow` places the brush's strokes on them.
     pub fn tiles(&self) -> &HashMap<(i32, i32), (Entity, usize, Option<Entity>)> {
@@ -419,31 +443,25 @@ pub fn stream(
     };
     let w = &sim.cur;
     if !w.valley.on {
-        if let Some(root) = st.root.take() {
-            commands.entity(root).despawn();
-        }
-        st.places.clear();
-        st.solids.clear();
-        st.merged.clear();
-        st.gates.clear();
-        st.drifts.clear();
-        st.vents = false;
-        st.tiles.clear();
-        st.blocks.clear();
-        st.cover.clear();
-        st.groves.clear();
-        st.grown.clear();
-        st.growth = Default::default();
-        st.marks = Default::default();
-        st.crystals = Default::default();
-        st.origin = None;
-        st.at = None;
-        st.opened = false;
-        st.settled = false;
-        st.opening_began = None;
+        st.forget(&mut commands);
         return;
     }
     let atlas = atlas::of(w.arena);
+    // Another map: a game opened from inside this one (`crate::open`), the
+    // Underfall's and the valley's being two. Everything held is by its index
+    // on the map it came from, so none of it says anything about this one.
+    // The cover goes up again, and the first view waits for the camera to
+    // have been driven to where this one starts.
+    let map = std::ptr::from_ref(atlas) as usize;
+    if st.map != Some(map) {
+        let another = st.map.is_some();
+        st.forget(&mut commands);
+        st.map = Some(map);
+        if another {
+            hold.again();
+            return;
+        }
+    }
     let origin = v3(w.map_origin());
     let root = match st.root {
         Some(root) => root,
@@ -1068,6 +1086,13 @@ fn spawn_gates(
     }
 }
 
+/// **Water is drawn before everything else that is see-through.** A tile of it
+/// is one mesh sixteen metres a side, sorted by its middle, so a body faded for
+/// the camera was drawn first, and the water over it, whenever the middle of
+/// its tile was nearer the eye: all but its hair went to a ghost. As depth this
+/// is a few parts in a hundred thousand of the distance.
+const UNDER_ALL: f32 = -500.0;
+
 /// How many tiles of land are built, or rebuilt finer or coarser, in one
 /// frame.
 const TILES_PER_FRAME: usize = 24;
@@ -1382,6 +1407,7 @@ fn pond(
                 alpha_mode: AlphaMode::Blend,
                 perceptual_roughness: 0.15,
                 reflectance: 0.6,
+                depth_bias: UNDER_ALL,
                 ..default()
             })
         })
@@ -1393,6 +1419,7 @@ fn pond(
                 alpha_mode: AlphaMode::Blend,
                 perceptual_roughness: 0.15,
                 reflectance: 0.6,
+                depth_bias: UNDER_ALL,
                 ..default()
             })
         })

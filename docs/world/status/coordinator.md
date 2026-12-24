@@ -2131,3 +2131,166 @@ Underfall round 13 goes now.
   falls and lies where it fell, in its own colour; two carcasses kept.
   Bred pool 496 -> 512 B, its ceiling. The lead saw bred_world's
   no-allocation test fail once and pass 36 times: not seen in my gate.
+
+## 2026-12-23 23:13 UTC — Engine's "every edge is a hold" merged
+
+- Merged whole: `claude/world-engine` da365470. My gate on the line with
+  it (b86858f5): PASS 709 s, 3365 passed, TIMING OK. The owner's rule: a
+  ledge is grabbed because it is a ledge. The hanging body's room is no
+  longer a condition (the half of 6063edac, 2026-10-16, that was kept),
+  and a rounding fault on turned slabs is gone. On the climb, 1128 of
+  1964 rims caught before; now none falls past (1642 caught, 306 land
+  beside). The owner's replay's seven failed grabs hold
+  (every_edge.rs). Also exploration 0045 (rooms) and a net::group fix.
+
+## 2026-12-23 23:25 UTC — Look's offer 15 merged, and Creature's pop-in with it
+
+- Merged whole: `claude/world-picture` 049e579b (code 5f2b17c8), which
+  holds Creature's f9dee27d (nothing pops in) and the line's code as it
+  stood; gate PASS 730 s, 3394 passed, TIMING OK. The merged tree's code
+  is the gated tree exactly (checked by diff). Creature's f9dee27d alone
+  conflicted with Engine's ledges in tests/knobs.rs; Look kept both.
+- In it: the dying hunter drawn on the wake ledge; the first grown body
+  in the game (kind 29), others still boxes; the blood trail; the
+  swimmer's back dodge, hit and stagger; quieter splashes.
+- Owed by Look: a look at the grown animal asleep and dead in the game.
+
+## 2026-12-23 23:42 UTC — Engine's melee splash merged; the window's hold
+
+- Merged whole: `claude/world-engine` 9a00a04f. My gate on the line with
+  it (6a7f0815): PASS 707 s, 3395 passed, TIMING OK. A fighter's swing
+  splashes where its volume meets the water. Creatures' blows do not yet.
+- Look's documents after offer 15 (the grown animal asleep and dead,
+  seen in the game) merged; docs only.
+- All seven leads parked at the hold. Wake set for 00:10Z with the
+  owner's order: Underfall (trunks, climb's proof, roof), Look (swim,
+  grown bodies), Creature (animals in rock), then Engine, Systems, Shelf.
+
+## 2026-12-24 00:40 UTC — Creature's pack animals fall merged
+
+- Window opened 00:05Z: Underfall, Look, Creature woken, two workers each.
+- Merged whole (fast-forward): `claude/world-creatures` b6c2b62f (code
+  6d236862). Sits on e7c430e7; gate PASS 498 s, 3396 passed, TIMING OK. A
+  killed Lakestilt topples and sinks; other pack animals roll over. Not
+  seen in the game's picture.
+
+## 2026-12-24 01:15 UTC — Creature's run on the plain merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 8aac1b0b, gated
+  at that commit on 436db7fe: PASS 582 s, 3412 passed, TIMING OK. Every
+  80 s a hunter rushes two grazers on the Shelf's crossing; no pops on
+  the roof's ways; no carcass removed in sight; the roof's first grazer
+  leaves you be until struck. Not seen in the game's renderer; no blind
+  walk.
+
+## 2026-12-24 01:45 UTC — Rig's tester-tool mends merged
+
+- Merged whole: `claude/world-rig` eb400e8a (play, eye, docs). My gate on
+  the line with it: see below. The hunter on the testers' picture; goto
+  looks for steps as high as the class jumps; a climb that came down no
+  longer says "on top".
+
+## 2026-12-24 02:05 UTC — Creature's wanderers and Look's swimming stroke merged
+
+- My gate on the line with Rig's eb400e8a: PASS 817 s, 3414 passed.
+- Merged whole, gated together on the line (186b73a7): PASS 672 s, 3420
+  passed, TIMING OK. `claude/world-creatures` 71fba814: the Shelf's
+  wanderers keep walking (four of nine stopped 277-497 times in 1200
+  frames); three blind walks still call the crossing empty.
+  `claude/world-picture` 1b4ae566 (offer 16): a head-up crawl, the arm
+  back over the water, the body turned the way it swims; treading.
+- The owner: spoken lines want a black fade up from the bottom, whole
+  width, and a better font. Systems woken with one worker for it.
+- Creature starts fuller bodies in breed::build this window (Look: skins
+  lie on tubes; 3 of 13 grown kinds look like animals).
+
+## 2026-12-24 02:20 UTC — Look's three grown animals merged (offer 17)
+
+- Merged whole: `claude/world-picture` 9fa84cb1. My gate on the line with
+  it (d77fa7c3): result below. Kinds 29, 4 and 31 are grown bodies with
+  feet, heads and striped markings; ten more pass the tests but look like
+  their boxes (the hit boxes are thin tubes) and were left out.
+- Underfall may build the great trunk's root-run, shelves and limbs (no
+  pods) after its 03:00Z offer.
+
+## 2026-12-24 02:45 UTC — Creature's "animals go round rock" merged
+
+- My gate on the line with Look's 9fa84cb1: PASS 537 s, 3420 passed.
+- Merged whole (fast-forward): `claude/world-creatures` 7595ebb9, gated
+  at that commit on 602e65c1: PASS 694 s, 3421 passed, TIMING OK. Bred
+  creatures keep out of rock and go round it: frames in rock 8.54% to
+  0.06%; walking frames stopped 1.59% to 0.84%; blows begun 8% fewer.
+  Two tests loosened (a Great Wood kind held at a shore; a crawler
+  overhead off screen); six knob exemptions read (sampling counts and
+  packing). Worse and open: row 26's legs in stone 48% of frames.
+- Mid-window: four leads working (Systems on the owner's text ask); no
+  meter reading, Engine stays parked.
+
+## 2026-12-24 02:55 UTC — Creature's quarrel on the southern stretch merged
+
+- Merged whole: `claude/world-creatures` 543678e6, gated at that commit
+  (PASS 687 s, 3424 passed, TIMING OK); it holds 7595ebb9 and the line
+  moved in docs only. The southern hunter and the great walker drive
+  each other over the crossing's empty 300 m: seen by 20 of 20 runs down
+  the middle, both within 50 m for 11. The ways from the climb-out and
+  the mountain's foot each lost their animal to it. No blind walk yet.
+
+## 2026-12-24 03:25 UTC — Underfall's roof merged
+
+- Merged whole: `claude/world-underfall` a641af92. My gate on the line
+  with it (50ea99a2): result below. The roof's geology as a table; 321
+  crystal clusters on its cracks (seven great) for 1,265 scattered; the
+  reachable trunk's head solid from y 65; a Novice climbs back to the
+  hunter. Look still to draw: cracks, folds, roots, crystal shapes; the
+  even fringe of hanging roots is still there.
+
+## 2026-12-24 03:42 UTC — Creature's "lies down clear of stone" merged
+
+- My gate on the line with Underfall's a641af92: PASS 899 s (a full
+  gate over ten minutes: reported to the owner), 3431 passed.
+- Merged whole: `claude/world-creatures` e0e2bac1; my gate on the line
+  with it (fa1553d7): PASS 727 s, 3431 passed, TIMING OK. Row 26's legs
+  in stone 48% to 7.4% of frames; all kinds 2.64% to 1.66%.
+- Underfall holds the trunk's way up (69 m in 43-44 s, falls free) to
+  next window: it reads as a concrete flyover until Look draws it.
+
+## 2026-12-24 03:57 UTC — Look's trunk, heap, wheels and wading merged (offer 18)
+
+- Merged whole: `claude/world-picture` 082078ea; my gate on the line
+  with it (45967ecb): PASS 639 s, 3438 passed, TIMING OK. The great
+  trunk's drawn face within 0.10 m outside / 0.47 m inside its solid;
+  the four unreachable trunks not drawn; the way back's heap as broken
+  rock; cart wheels as wheels; wading in and out. Fault sent back: the
+  trunk reads as a wooden tub from the lake.
+- Creature's fuller bodies: ruled (c) flesh the kinds that stay apart
+  now, (a) flesh as a gene as a page for the owner; never lower the
+  outline floor.
+- Systems offer 10 (words on a black fade in Alegreya; a landing
+  screen) gates next. BUILD ALERT relayed: 14.5 min cold test build.
+
+## 2026-12-24 04:15 UTC — Look's offer 19 and Creature's fuller bodies merged
+
+- Merged whole: `claude/world-picture` at its tip (gated head 5176f8ce,
+  PASS 529 s, 3443 passed, TIMING OK; later commits docs only), sitting
+  on the line 095e1348 and holding `claude/world-creatures` 5a2e9acf
+  (fuller bodies for rows 7, 17, 24). My own gate of 5a2e9acf alone was
+  stopped as redundant. Ledge-hang palms on the lip; rows 7 and 17 grown
+  on fleshed boxes (five kinds of 33 have bodies); the roof's even root
+  fringe gone; a clean page load on that head.
+- Open: Dual mage deals nothing to row 17 in 15 of 40 scripted fights
+  with the fuller body (1 of 40 before): Creature's first job next.
+- Systems withdrew offer 10 (a friend cannot join from the menu).
+- Underfall holds the trunk's way up: limbs stood 8-50 m off the trunk.
+- All leads parked for the hold. Next window ~05:05Z.
+
+## 2026-12-24 04:45 UTC — Systems' words, front door and smaller HUD merged (offer 11)
+
+- Merged whole: `claude/world-systems` 5d607d30 (tested head 3ba1dbd0;
+  later commits docs only). My gate on the line with it (ad2cb9a9):
+  PASS 714 s, 3459 passed, TIMING OK. A first run of that gate checked
+  the wrong tree (my two fetches collided and the merge never ran); it
+  was run again with a line proving the offer was in it.
+- The hunter's words on a black fade in Alegreya; a landing screen with
+  Back and Esc; a tile a click; a friend joins from the menu and by a
+  room link (the fault that withdrew offer 10).
+- Hold from 04:20Z; every lead parked. Wake set for 05:10Z.

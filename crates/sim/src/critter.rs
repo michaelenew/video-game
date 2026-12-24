@@ -850,6 +850,30 @@ impl CritterField {
     }
 }
 
+/// **How many frames ago it died**, `None` for a living one: what whatever draws
+/// its fall runs on. Read off the corpse's own clock ([`Critter::timer`]), which
+/// counts down from [`CritterField::Corpse`]. One left lying longer than that
+/// ([`leave_lying`]) died long since, all the way down its new clock.
+pub fn died(sp: &Species, c: &Critter) -> Option<u16> {
+    if c.state != is::DEAD {
+        return None;
+    }
+    if c.health < 0 {
+        return Some(crate::monster::LAIN);
+    }
+    let lies = stat(sp, c.kind, CritterField::Corpse).clamp(0, u16::MAX as i32) as u16;
+    Some(lies.saturating_sub(c.timer).min(crate::monster::LAIN))
+}
+
+/// Leave a body lying `frames` from now, as a kill that was fed on is. Its health
+/// goes below nought, which only this does: the mark that it fell some time ago,
+/// or it would get up and fall again as the longer clock came down past
+/// [`CritterField::Corpse`].
+pub fn leave_lying(c: &mut Critter, frames: u16) {
+    c.timer = frames;
+    c.health = -1;
+}
+
 /// One of a kind's numbers, live from the Oven.
 pub fn stat(sp: &Species, kind: u8, field: CritterField) -> i32 {
     species_raw(sp.id, sp.critter_index(kind as usize, field))

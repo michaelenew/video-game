@@ -13,6 +13,7 @@ pub mod grow;
 pub mod hole;
 pub mod marks;
 pub mod nest;
+pub mod run;
 pub mod seep;
 pub mod thicket;
 
@@ -61,7 +62,7 @@ pub fn plants() -> Vec<Plant> {
     out
 }
 
-/// Every cue: the lures', then the animals'.
+/// Every cue: the lures', the animals', the run's.
 pub fn spots() -> Vec<Spot> {
     let mut out: Vec<Spot> = LURES.iter().map(|l| l.0).collect();
     out.extend(
@@ -69,5 +70,6 @@ pub fn spots() -> Vec<Spot> {
             .iter()
             .map(|h| (h.name, (h.x, h.z), fauna::REACH)),
     );
+    out.extend([run::SPOT, run::QUARREL]);
     out
 }

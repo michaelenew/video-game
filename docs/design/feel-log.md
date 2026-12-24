@@ -213,6 +213,17 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — animals are there before you are
+
+**Changed** a bred creature was drawn only while it was one of the four awake. Every kind now stands at its home
+whether or not it is awake, wakes as it stood, and goes back to rest only at its home or where nobody is looking,
+walking there if it has to. At rest it looks toward the way in, so one with eyes sees you come; coming from behind
+works until it notices. A climber that runs out of wall falls rather than being on the floor.
+**Why** the owner, playing: "I'm still seeing animals kind of pop into existence sometimes".
+**Measured** 85 pops over sixteen walks, now none (`tests/no_pops.rs`).
+**Verdict** open; not seen in the game. A sleeper that finds all four places taken cannot be struck until one is free: none
+was left so within 12 m of a walker on the three ways.
+
 ### 2026-12-23 — animals fall when they die
 
 **Changed** a dead creature has a clock (`breed::world::Live::died`, `Monster::died`) and falls by it instead of
@@ -11366,4 +11377,93 @@ it does not.
 doesn't. Feel unnatural. I like the splash, make melee hits splash too."
 **Not done** creatures' blows; a heavier blow's splash is no bigger, as a shot's
 is not.
+**Verdict** open, not yet played.
+
+## 2026-12-24: pack animals fall over when killed
+
+**Changed** a killed Lakestilt goes over from as it stood, slowly and then all at
+once, a grown one in about half a second to half its height and a young one a
+little sooner; at the end of its time it sinks into the ground instead of being
+gone between two frames. Every other pack animal rolls on to its side over the
+same time. The fall runs on the corpse's own clock (`critter::died`), so it costs
+no bytes. One the Brackenmaw has fed on and left does not get up and fall again
+(`critter::leave_lying`).
+**Why** the owner: "animals dying right now just means they freeze then go
+brownish. They need to have a dying animation." The bred animals and the big
+hand-made ones had theirs on 2026-12-23; these still lay down in one frame.
+**Not done** past the hand-over to the far shape a Lakestilt changes from standing
+to lying in one frame, half way over. Not looked at in the game's own picture.
+**Verdict** open, not yet played.
+
+## 2026-12-24: the run on the Shelf, and the first grazer lets you be
+
+**Changed** on the Shelf's plain a hunter rushes two grazers in turn, every 80
+seconds, whether or not a player is near enough for them to be awake: one asleep
+is drawn at the walk it would be doing, so nothing shows when it wakes. The one it
+cannot catch is U26, because U25 is slower than the hunter and its escape would be a
+lie; U25 is the one the hunter gains on. A carcass is never taken away in sight.
+The first animal met at the climb-out (U15) no longer goes at a walker: it stands,
+or walks its ring, until it is struck, and then fights back. Its fear gene is
+`Fight` and what a kind eats is nothing its mind is told. The one on the basin's
+floor still attacks, and so do the other feeders with that gene.
+**Why** the crossing was still called empty; walkers were rushed, unprovoked, by
+the first animal they met.
+**Tried and dropped** waking the run's animals from 90 m, ahead of the Shelf's
+others: it took places from nearer animals. Making every feeder mild: two of them
+are the plain's own hunters, and eleven or so more live elsewhere.
+**Not done** the grazers have no grazing pose and nothing is ever caught.
+**Verdict** open, not yet played.
+
+## 2026-12-24: a wanderer's legs keep going
+
+**Changed** an animal walking its ring on the Shelf keeps to the point it follows at
+that point's own pace, about a metre behind. It used to catch the point up, stop,
+and set off again from its first step, up to every other frame: four of the nine did.
+**Why** a blind walk's log. The same three walks still call the plain's southern
+half empty; the run is at the north end.
+**Verdict** open, not yet played.
+
+## 2026-12-24: animals go round rock
+
+**Changed** bred creatures keep out of rock by their whole length, and go round
+what they meet: the first open way off the one they want, keeping to the side they
+took for a few seconds, with water they will not wade counted as closed. With only
+water in the way they go along the shore while that brings them nearer. One wedged
+between a stone and deep water turns where it stands, brushing the stone, rather than
+stand there. A crawler by a wall now goes up it, and may drop on you.
+**Why** the owner: "Some animals will still walk into / through parts of the terrain
+or big stone outcroppings."
+**Tried and reverted** letting a nose sink a quarter of its reach into a bank (more in
+the land, no fewer stops); springing a clinger clear of its wall in one frame (a
+1.7 m jump on screen).
+**Not done** a swarm's members still cross rock in a rush; row 25 sinks into one
+bank; legs still go through stones (1.7% of frames, 8.9%
+before; row 26 lay with a foot in one for half of its time until its sleeping place
+was made to clear its legs too).
+**Verdict** open, not yet played.
+
+## 2026-12-24: a quarrel on the Shelf's empty stretch
+
+**Changed** the southern hunter (U23) and the great walker (U31) leave their rings and
+share a scene on the way to the lid hole, every 80 seconds: the small one drives
+the giant 110 m north, the giant wheels round and drives it back.
+**Why** a blind walk with the run in it still called this stretch empty. Down its
+middle, from 20 moments of the round, every walker sees it and 18 have three seconds
+of it unbroken; 11 have both animals within 50 m for two seconds.
+**Tried** not carrying the run south: its hunter would be gone from the north end for
+two minutes a time.
+**Not done** at 80 m the small one is a speck. The ways from the climb-out and the
+mountain's foot each lost the animal beside them. Neither minds a walker they pass.
+**Verdict** open, not yet played.
+
+## 2026-12-24: bodies with flesh
+
+**Changed** three bred kinds (7, 17 and 24) have thighs thicker than their shins,
+haunches, a chest deeper than their hips, a narrowing neck and a muzzle. What is drawn is
+what is hit, so row 7 is met by a swing from its side half a metre further out; the
+Champion beats it in 9.2 seconds, from 10.9. No reach or damage of theirs moved.
+**Why** the owner: "all still just glue blocks". The skin can only lie on the boxes, and
+those were tubes.
+**Tried** the same recipe on all 33: they came to look alike, 19 of them under the floor
+that holds two kinds apart.
 **Verdict** open, not yet played.

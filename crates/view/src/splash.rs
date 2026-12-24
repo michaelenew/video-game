@@ -19,6 +19,9 @@ pub enum Kind {
     Spent,
     /// A swimmer throwing itself along: a splash and a wake.
     Dive,
+    /// A crawl's hand going in: a small one, made from the stride
+    /// ([`hand_entry`]) and saying nothing.
+    Hand,
 }
 
 impl Kind {
@@ -28,6 +31,7 @@ impl Kind {
             Kind::Shot => 50,
             Kind::Spent => 46,
             Kind::Dive => 54,
+            Kind::Hand => 18,
         }
     }
 }
@@ -195,6 +199,17 @@ pub fn shape(kind: Kind, age: f32) -> Shape {
                 ..Shape::default()
             }
         }
+        // A few drops and a small ring, gone before the next hand.
+        Kind::Hand => Shape {
+            crown_radius: 0.05 + 0.07 * out(t),
+            crown_height: 0.14 * leap(0.15 + 0.85 * t, 0.3),
+            drops_radius: 0.06 + 0.14 * t,
+            drops_height: 0.16 * leap(0.1 + 0.9 * t, 0.4),
+            ring_radius: 0.1 + 0.25 * out(t),
+            ring_cover: fade(0.3),
+            spray_cover: fade(0.5),
+            ..Shape::default()
+        },
         // Low and open (the mesh): a few drops where it began and two lines
         // of foam, so the swimmer is seen.
         Kind::Dive => {
@@ -221,7 +236,7 @@ pub fn grown(kind: Kind, metres: f32) -> f32 {
         Kind::Shot => (12.0, 1.5),
         // Fainter to begin with, and lying flat: seen at a slant.
         Kind::Spent => (9.0, 2.0),
-        Kind::Dive => return 1.0,
+        Kind::Dive | Kind::Hand => return 1.0,
     };
     (metres / from).clamp(1.0, most)
 }
@@ -234,6 +249,119 @@ pub fn wake_length(mark: &Mark, age: f32) -> f32 {
     }
     let speed = (mark.travel[0].powi(2) + mark.travel[1].powi(2)).sqrt();
     (speed * 0.23 * (1.0 - 0.93f32.powf(age.max(0.0)))).min(4.0)
+}
+
+/// Where a crawl's hand goes in, from the swimmer's feet in the reference
+/// body's metres: out to its side, and ahead.
+pub const HAND_IN: [f32; 2] = [0.3, 0.95];
+
+/// Slower than this, metres a second, and nobody is crawling.
+const CRAWLING: f32 = 1.5;
+
+/// **The splash of a hand going in**, if seat `seat`'s did between `before`
+/// and `after`: the stride passed the start of the right arm's stroke or,
+/// half a cycle on, the left's (`crate::swim`).
+pub fn hand_entry(before: &sim::World, after: &sim::World, seat: usize) -> Option<Mark> {
+    let (a, b) = (&before.players[seat], &after.players[seat]);
+    // Which arm: the stride is a 16-bit cycle.
+    let (was, is) = (a.stride >> 15, b.stride >> 15);
+    if was == is || !matches!(b.action, sim::state::Action::Free) || !after.is_present(seat) {
+        return None;
+    }
+    let (vx, vz) = (b.vel.x.to_f32_for_render(), b.vel.z.to_f32_for_render());
+    let speed = (vx * vx + vz * vz).sqrt();
+    let (fx, fz) = (
+        b.facing.x.to_f32_for_render(),
+        b.facing.z.to_f32_for_render(),
+    );
+    // Backward it sculls (`interp::swims_backward`).
+    if speed < CRAWLING || vx * fx + vz * fz < -0.5 * speed {
+        return None;
+    }
+    let ground = after.terrain();
+    if !sim::water::afloat(b, &ground) {
+        return None;
+    }
+    let scale = crate::skeleton::build_for(b.class).scale;
+    let (side, ahead) = (HAND_IN[0] * scale, HAND_IN[1] * scale);
+    // The pose's right arm at the wrap, its left half way.
+    let side = if is == 0 { side } else { -side };
+    let (dx, dz) = (vx / speed, vz / speed);
+    let origin = after.map_origin();
+    let at = |v: sim::Fx| v.to_f32_for_render();
+    let surface = at(b.pos.y) + at(sim::tuning::water_float()) + at(origin.y);
+    Some(Mark {
+        kind: Kind::Hand,
+        born: after.frame,
+        at: [
+            at(b.pos.x) + at(origin.x) + side * dz + ahead * dx,
+            surface,
+            at(b.pos.z) + at(origin.z) - side * dx + ahead * dz,
+        ],
+        surface,
+        travel: [0.0, 0.0],
+    })
+}
+
+/// Frames between the rings of a treading swimmer's hands: a quarter of its
+/// scull.
+const SCULL_RING: u32 = 24;
+/// The depths, metres, at which a wading leg breaks the surface and leaves a
+/// ring where it goes in.
+const SHINS: (f32, f32) = (0.15, 0.85);
+/// Slower than this, metres a second, a wader leaves no rings.
+const STRIDING: f32 = 1.0;
+
+/// **The small rings of a body in the water that is not crawling**: at the
+/// hands of one treading, turn about, and at the shins of one striding
+/// through the shallows, once a footfall.
+pub fn stirred(before: &sim::World, after: &sim::World, seat: usize) -> Option<Mark> {
+    let (a, b) = (&before.players[seat], &after.players[seat]);
+    if !after.valley.on
+        || !matches!(b.action, sim::state::Action::Free)
+        || !after.is_present(seat)
+        || b.health <= 0
+    {
+        return None;
+    }
+    let at = |v: sim::Fx| v.to_f32_for_render();
+    let (vx, vz) = (at(b.vel.x), at(b.vel.z));
+    let speed = (vx * vx + vz * vz).sqrt();
+    let scale = crate::skeleton::build_for(b.class).scale;
+    let ground = after.terrain();
+    let swimming = sim::water::afloat(b, &ground);
+    let (left, side, ahead) = if swimming {
+        if speed >= CRAWLING || after.frame % SCULL_RING != 0 {
+            return None;
+        }
+        (after.frame / SCULL_RING % 2 == 0, 0.72, 0.15)
+    } else {
+        // A footfall is half a cycle of the stride.
+        if !b.grounded || speed < STRIDING || a.stride >> 15 == b.stride >> 15 {
+            return None;
+        }
+        (b.stride >> 15 == 0, 0.16, 0.3)
+    };
+    let water = sim::water::wet(&ground, b.pos)?;
+    if !swimming && !(SHINS.0..=SHINS.1).contains(&at(water.depth)) {
+        return None;
+    }
+    let side = if left { -side } else { side } * scale;
+    let ahead = ahead * scale;
+    let (fx, fz) = (at(b.facing.x), at(b.facing.z));
+    let origin = after.map_origin();
+    let surface = at(water.surface) + at(origin.y);
+    Some(Mark {
+        kind: Kind::Hand,
+        born: after.frame,
+        at: [
+            at(b.pos.x) + at(origin.x) + side * fz + ahead * fx,
+            surface,
+            at(b.pos.z) + at(origin.z) - side * fx + ahead * fz,
+        ],
+        surface,
+        travel: [0.0, 0.0],
+    })
 }
 
 #[cfg(test)]

@@ -124,6 +124,10 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     }
     cv.cur = crate::words::BODY;
 
+    if sim::underfall::is(id) {
+        crate::hunter::draw(&mut cv, world);
+    }
+
     let mut shimmer = Vec::new();
     let mut labels = Vec::new();
     bodies(
@@ -884,7 +888,13 @@ fn bodies(
         let (cs, sn) = (f(b.cos), f(b.sin));
         let (hl, hw, ht) = (f(b.half_len), f(b.half_wid), f(b.height));
         let foot = v3(b.foot);
-        let centre = [foot[0], foot[1] + ht * 0.5, foot[2]];
+        // A dead one goes over on to its side.
+        let over = sim::critter::died(sp, c).map_or(0.0, |d| view::wild::toppled(d as f32, ht))
+            * std::f32::consts::FRAC_PI_2;
+        let (ro, co) = over.sin_cos();
+        let half = ht * 0.5;
+        let rest = half * co.abs() + hw * ro.abs();
+        let centre = [foot[0], foot[1] + rest, foot[2]];
         let mut col = SEATS[(n + 1) % 4];
         col = [col[0] * 0.6 + 0.3, col[1] * 0.4 + 0.2, col[2] * 0.3 + 0.1];
         if !c.alive() {
@@ -894,8 +904,8 @@ fn bodies(
             cv,
             centre,
             [cs * hl, 0.0, sn * hl],
-            [0.0, ht * 0.5, 0.0],
-            [-sn * hw, 0.0, cs * hw],
+            [-sn * half * ro, half * co, cs * half * ro],
+            [-sn * hw * co, -hw * ro, cs * hw * co],
             col,
         );
         if c.alive() {
@@ -951,7 +961,8 @@ fn bodies(
     }
 }
 
-/// **The Underfall's bred creatures**, the awake ones: every box of the body
+/// **The place's bred creatures**, awake or resting at their homes
+/// (`Pool::body_of`): every box of the body
 /// as the game places it (`sim::breed::world::boxes`), and a swarm as its
 /// members. Until 2026-12-23 they were in a tester's words and in no picture:
 /// one struck a five-metre animal a pace off, looking at bare grass.
@@ -966,18 +977,30 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
     };
     let mut boxes = [blank; sim::beast::MAX_PARTS];
     let mut members = [V3::ZERO; 256];
-    for l in world.bred.live.iter().filter(|l| l.here()) {
+    if !world.bred.on {
+        return;
+    }
+    let ground = world.terrain();
+    let high = wild::on_the_lid(world);
+    for kind in wild::drawn_in(world.arena) {
+        let Some(l) = &world
+            .bred
+            .body_of(kind, world.frame as i32, origin, &ground, high)
+        else {
+            continue;
+        };
         let mut col = species_colour(&format!("bred {}", l.kind), style);
         if !l.alive() {
             col = scale(col, 0.5);
         }
         let foot = v3(l.pos());
+        let awake = world.bred.slot_of(kind).is_some();
         if wild::is_swarm(l.kind as usize) {
             let h = v3(wild::member_half(l.kind as usize));
             let n = if l.alive() {
-                wild::swarm_members(l, now, &world.terrain(), &mut members)
+                wild::swarm_members(l, now, &ground, &mut members)
             } else {
-                wild::swarm_fallen(l, &world.terrain(), &mut members)
+                wild::swarm_fallen(l, &ground, &mut members)
             };
             for at in &members[..n] {
                 let at = v3(*at);
@@ -989,12 +1012,19 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
                     [0.0, 0.0, h[1]],
                     col,
                 );
-                mark(cv, at, h[2] * 2.0, col);
+                if awake {
+                    mark(cv, at, h[2] * 2.0, col);
+                }
+            }
+            // One at rest across the lake is one thing far off, not a
+            // hundred bright ones.
+            if !awake {
+                mark(cv, foot, h[2] * 2.0, col);
             }
             continue;
         }
         let n = wild::boxes(l, now, origin, &mut boxes);
-        view::wild::fall(l, &world.terrain(), &mut boxes[..n]);
+        view::wild::fall(l, &ground, &mut boxes[..n]);
         let mut top = foot[1];
         for b in &boxes[..n] {
             let side = |k: usize, half: Fx| scale(v3(b.axes[k]), f(half));

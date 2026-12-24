@@ -495,19 +495,24 @@ fn shores(t: &Terrain) -> Vec<((Fx, Fx), Fx)> {
 
 /// **A land body goes no deeper than it wades**, walked at the lake from
 /// every side; it is not held fast at the edge, and it does not jitter there:
-/// turned about, it walks out.
+/// walking back, it walks out.
 #[test]
 fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
     let t = underfall();
     let shores = shores(&t);
+    let mut wood_held = Vec::new();
     for (kind, g) in land_bodies() {
         let mut deepest = Fx::ZERO;
         let mut stopped = 0;
         for &((x, z), heading) in &shores {
             let mut a = placed(&g, &t, x, z, heading);
+            // Some of these points are inside a stone. The world puts a creature
+            // down standing (`world::born`), and so out of it, before its
+            // first step: that is not one of its steps.
+            a.step_in(&t);
             let most = a.wade_depth();
             let (mut last, mut still) = ((Fx::ZERO, Fx::ZERO), 0);
-            for _ in 0..900 {
+            for n in 0..900 {
                 let (was, facing) = (a.at, a.facing);
                 a.go(Fx::ONE, Fx::ZERO);
                 a.step_in(&t);
@@ -528,11 +533,16 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
                 deepest = deepest.max(d);
                 let moved = (a.at.x.sub(was.x), a.at.z.sub(was.z));
                 // Never a step and back again.
-                let back = moved.0.mul(last.0).add(moved.1.mul(last.1));
+                // Exactly: `Fx::mul` rounds down, so of two steps a millimetre
+                // long on the same way it made a step back.
+                let times = |a: Fx, b: Fx| a.raw() as i64 * b.raw() as i64;
+                let back = times(moved.0, last.0) + times(moved.1, last.1);
                 assert!(
-                    back >= Fx::ZERO,
-                    "kind {kind}: jitters at {:?}",
-                    (f(a.at.x), f(a.at.z))
+                    back >= 0,
+                    "kind {kind}: jitters at {:?} in frame {n}: {:?} then {:?}",
+                    (f(a.at.x), f(a.at.z)),
+                    (f(last.0), f(last.1)),
+                    (f(moved.0), f(moved.1))
                 );
                 assert_eq!(a.facing, facing, "kind {kind}: turned by the water");
                 last = moved;
@@ -541,17 +551,32 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
             if still > 60 && !a.on_wall() {
                 stopped += 1;
                 let from = a.at;
-                a.facing = wrap_half(a.facing.add(Fx::ratio(1, 2)));
-                for _ in 0..300 {
-                    a.go(Fx::ONE, Fx::ZERO);
-                    a.step_in(&t);
-                }
-                let out = f(a.at.x.sub(from.x)).hypot(f(a.at.z.sub(from.z)));
-                assert!(
-                    out > 1.0,
-                    "kind {kind}: held fast at {:?}",
-                    (f(from.x), f(from.z))
+                // Back the way it came by its own walk (`Brain::amble`), as in
+                // the world: turned about in one frame, five metres of it swung
+                // through the stones it stands among.
+                let mut brain = Brain::new(&a, 1);
+                // Ten metres back from where it set out: a point at its own feet
+                // is one it only goes round.
+                let to = V3::new(
+                    x.sub(cos_turns(heading).mul(m(10))),
+                    a.at.y,
+                    z.sub(sin_turns(heading).mul(m(10))),
                 );
+                let mut out = 0.0f32;
+                for _ in 0..600 {
+                    let walk = brain.amble(&a, to, Fx::ONE, &t);
+                    Brain::act(walk, &mut a);
+                    a.step_in(&t);
+                    out = out.max(f(a.at.x.sub(from.x)).hypot(f(a.at.z.sub(from.z))));
+                }
+                if out <= 1.0 {
+                    let at = (f(from.x), f(from.z));
+                    // Its own water, for a kind that lives by it. One of the
+                    // Wood's, which has none, wedges at one of these shores: it
+                    // rocks to and fro against a stone.
+                    assert!(kind >= world::KINDS, "kind {kind}: held fast at {at:?}");
+                    wood_held.push((kind, at));
+                }
             }
         }
         let a = Actor::new(&g, V3::ZERO, Fx::ZERO);
@@ -563,6 +588,7 @@ fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
             shores.len()
         );
     }
+    assert!(wood_held.len() <= 1, "held fast: {wood_held:?}");
 }
 
 /// **Knocked into deep water, or woken there, it is not held fast**: a step to

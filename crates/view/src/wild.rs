@@ -1,8 +1,9 @@
 //! **The Underfall's swarms, as the renderer draws them** (bred creatures,
 //! round 4; `sim::breed::swarm`, `sim::breed::world`).
 //!
-//! A swarm is one record in the snapshot -- the creature's own `Live`, whose
-//! count and spread are its genome's -- and **many bodies on the screen**:
+//! A swarm is one record -- the creature's own `Live`, in the snapshot while
+//! it is awake and the table's while it rests (`Pool::body_of`), whose count
+//! and spread are its genome's -- and **many bodies on the screen**:
 //! every member's place is a pure function of that record, the frame and the
 //! floor, so nothing about them is stored and a rollback re-derives them. This
 //! is the one place that turns the records into the members a frame draws:
@@ -20,10 +21,10 @@
 
 use sim::Fx;
 use sim::breed::place::Place;
-use sim::breed::world::{self, LIVE, SWARM_TOTAL};
+use sim::breed::world::{self, SWARM_TOTAL};
 use sim::state::World;
 
-/// The most members drawn at once: every swarm of the Underfall awake.
+/// The most members drawn at once: every swarm of a place, awake or resting.
 pub const MAX_MITES: usize = SWARM_TOTAL;
 
 /// One member of a swarm, as it is drawn.
@@ -35,11 +36,11 @@ pub struct Mite {
     /// heading, turned a little by which member it is, so a cloud is not a
     /// grid of boxes all pointing one way.
     pub yaw: f32,
-    /// Which live slot's swarm it belongs to (its colour, its size).
-    pub slot: u8,
+    /// Which kind's swarm it belongs to (its colour, its size).
+    pub kind: u8,
 }
 
-/// Every member of every live swarm in `w`, written into `out`: as many as
+/// Every member of every swarm in `w`, awake or resting, written into `out`: as many as
 /// there are (at most `out.len()`). Returns how many. The creature of a swarm
 /// that is dead has none, and is drawn as the one body it is.
 pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
@@ -49,8 +50,17 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     let now = w.frame as i32;
     let mut at = [sim::V3::ZERO; sim::breed::mind::MAX_SWARM];
     let mut n = 0;
-    for (slot, l) in w.bred.live.iter().enumerate().take(LIVE) {
-        if !l.here() || !world::is_swarm(l.kind as usize) {
+    let origin = w.map_origin();
+    let high = world::on_the_lid(w);
+    for kind in world::drawn_in(w.arena).filter(|&k| world::is_swarm(k)) {
+        let Some(l) = w.bred.body_of(kind, now, origin, ground, high) else {
+            continue;
+        };
+        // One at rest out of sight of everybody costs nothing.
+        let near = |p: &sim::state::Player| {
+            sim::math::wide_len(p.pos.sub(l.pos())).raw() < world::SEEN_FROM.raw()
+        };
+        if w.bred.slot_of(kind).is_none() && !w.players[..w.present()].iter().any(near) {
             continue;
         }
         // Through the sim's own, which knows a creature of the lid from one
@@ -58,8 +68,8 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
         // (`world::swarm_in`). The dead lie where they were, dropped out of
         // the air.
         let count = match l.died() {
-            Some(_) => world::swarm_fallen(l, ground, &mut at),
-            None => world::swarm_members(l, now, ground, &mut at),
+            Some(_) => world::swarm_fallen(&l, ground, &mut at),
+            None => world::swarm_members(&l, now, ground, &mut at),
         };
         let dropped = l.died().map(|d| drop_of(d as f32));
         let heading = l.facing().raw() as f32 / 65536.0;
@@ -81,7 +91,7 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
                     p.z.raw() as f32 / 65536.0,
                 ],
                 yaw: heading + twist * 0.25,
-                slot: slot as u8,
+                kind: kind as u8,
             };
             n += 1;
         }

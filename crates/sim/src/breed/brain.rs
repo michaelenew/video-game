@@ -92,6 +92,13 @@ pub enum Choice {
         share: Fx,
         turn: Fx,
     },
+    /// **The last of the way to where it lies** ([`Brain::lie_down`]): a `Go`
+    /// that no rock stops, for where it lies is clear of them and a long body
+    /// turning in beside one may not be.
+    Settle {
+        share: Fx,
+        turn: Fx,
+    },
     /// **Lie still** (generator B2, B4, B5): stop where it is.
     Stand,
 }
@@ -131,6 +138,8 @@ pub struct Brain {
     /// scavenger's restraint, an ambush not sprung -- no longer does. Until it
     /// loses who did it or gives up on them.
     roused: bool,
+    /// **It starts no fight** ([`Brain::mild`]): struck, it fights back.
+    mild: bool,
     /// Aggression a guard at home, or a creature in the dark, is given.
     fury: Fx,
     /// **How its chase ends** ([`crate::pursuit`]): the same rule the
@@ -139,6 +148,10 @@ pub struct Brain {
     /// Where it leashes to: its home, a fixed point of the map (`None` for a
     /// brain out of the world, which has no leash).
     anchor: Option<V3>,
+    /// Where this frame's walk is to: worked out each frame, never kept.
+    bound: Option<V3>,
+    /// Which way round a rock it is going.
+    round: super::girth::Round,
 }
 
 impl Brain {
@@ -170,9 +183,12 @@ impl Brain {
             sprung: false,
             struck: false,
             roused: false,
+            mild: false,
             fury: Fx::ZERO,
             pursuit: Pursuit::NONE,
             anchor: None,
+            bound: None,
+            round: Default::default(),
             glances: [None; MEMORY],
             span: MEMORY,
             next: 0,
@@ -184,6 +200,13 @@ impl Brain {
             rest_until: 0,
             thrown: [0; build::MAX_MOVES],
         }
+    }
+
+    /// Whether it lets whoever comes be until it is struck
+    /// (`crate::shelf::open::fauna::MILD`): said each frame from where it is,
+    /// and in no snapshot.
+    pub fn mild(&mut self, mild: bool) {
+        self.mild = mild;
     }
 
     /// Take a glance, if one is due.
@@ -259,6 +282,15 @@ impl Brain {
         }
         if let Some((_, sample, look)) = best {
             self.glance_of(now, sample.at, sample.velocity, look);
+        }
+    }
+
+    /// **It cannot miss this one**, whatever its senses are: a glance at a
+    /// fighter who is right by an animal in the middle of something
+    /// (`crate::shelf::open::run`), if it has not just had one.
+    pub fn minds(&mut self, now: i32, s: &Subject) {
+        if now - self.last_glance >= self.gap() {
+            self.glance_of(now, s.at, s.velocity, Look::of(s));
         }
     }
 
@@ -339,6 +371,18 @@ impl Brain {
     /// with no mind gene goes straight to [`Brain::fight`], which is all
     /// `think` ever was.
     pub fn think_in(&mut self, me: &Actor, now: i32, around: &Surroundings) -> Choice {
+        self.bound = None;
+        let choice = self.wish(me, now, around);
+        self.round_to(me, choice, around.place)
+    }
+
+    /// Round what is solid on the way to where it is bound ([`super::girth`]).
+    fn round_to(&mut self, me: &Actor, choice: Choice, place: &dyn super::place::Place) -> Choice {
+        me.way_round(choice, self.bound, &mut self.round, place)
+    }
+
+    /// What it would do with nothing solid in its way.
+    fn wish(&mut self, me: &Actor, now: i32, around: &Surroundings) -> Choice {
         if me.under() {
             return self.under(me, now);
         }
@@ -399,13 +443,65 @@ impl Brain {
     }
 
     /// **Going home having given up**: to its home and standing there.
-    fn retreat(&self, me: &Actor) -> Choice {
+    fn retreat(&mut self, me: &Actor) -> Choice {
         match self.anchor {
             Some(home) if crate::math::wide_flat_dist(me.at, home) > tuning::breed_home_reach() => {
                 self.toward(me, home, Fx::ONE)
             }
             _ => Choice::Stand,
         }
+    }
+
+    /// **Going back to where it rests, and standing as it lay** (`home`,
+    /// `heading`): what a creature that is wanted back at rest does with
+    /// nobody to fight ([`super::world`]). `None` while it is after somebody,
+    /// or knows of one -- unless every fighter has `left` it far behind -- or
+    /// is off the floor. Slower as it comes near, then round on the spot.
+    pub fn lie_down(
+        &mut self,
+        me: &Actor,
+        now: i32,
+        home: V3,
+        heading: Fx,
+        left: bool,
+        place: &dyn super::place::Place,
+    ) -> Option<Choice> {
+        let calm = left || self.pursuit.cooling() || self.believed(now).is_none();
+        if !calm || self.pursuit.chasing() || !me.idle() || me.on_roof() || me.on_wall() {
+            return None;
+        }
+        // Out of the rock beside it, as it was put down there.
+        let home = me.lies_at(place, home, heading);
+        // As much of its turn rate as brings it round by `off` and no more.
+        let round = |off: Fx| off.div(me.turn_rate().max(fx(1, 1000)));
+        let away = crate::math::wide_flat_dist(me.at, home);
+        if away > self.len.max(Fx::ONE) {
+            let choice = self.toward(me, home, self.pace_to(away));
+            return Some(self.round_to(me, choice, place));
+        }
+        if away > fx(1, 10) {
+            // The last of it straight at the spot, turned to it first where it
+            // stands: a large one curving in would circle it for ever.
+            let rel = me.to_own(home);
+            let off = atan2_turns(rel.z, rel.x);
+            let share = if off.abs() > fx(1, 32) {
+                Fx::ZERO
+            } else {
+                fx(1, 10)
+            };
+            return Some(Choice::Settle {
+                share,
+                turn: round(off),
+            });
+        }
+        let off = wrap_half(heading.sub(me.facing));
+        if off.abs() <= fx(1, 256) {
+            return Some(Choice::Stand);
+        }
+        Some(Choice::Settle {
+            share: Fx::ZERO,
+            turn: round(off),
+        })
     }
 
     /// A blow of its landed: the one thing that gives a chase more time.
@@ -610,6 +706,7 @@ impl Brain {
             }
         }
         // Nothing lands from here: face it, close on it, or circle.
+        self.bound = Some(target);
         let turn = if bearing.abs() < fx(1, 64) {
             Fx::ZERO
         } else if bearing > Fx::ZERO {
@@ -638,6 +735,7 @@ impl Brain {
             fx(2, 5)
         } else {
             // Too close for anything it has ahead: circle to find a lane.
+            self.bound = None;
             return Choice::Go {
                 share: fx(1, 4),
                 turn: Fx::ONE,
@@ -749,6 +847,11 @@ impl Brain {
             }
         }
 
+        // Mild: a fighter is nothing to it until one strikes it.
+        if self.mild && !self.roused {
+            return Some(Choice::Stand);
+        }
+
         // B3, prey: what is larger than it is, it does not fight.
         if m.fear != Fear::Fight
             && let Some((at, look)) = seen.filter(|(_, l)| !l.fallen)
@@ -858,21 +961,29 @@ impl Brain {
     }
 
     /// Go to a point in the world.
-    fn toward(&self, me: &Actor, p: V3, share: Fx) -> Choice {
+    fn toward(&mut self, me: &Actor, p: V3, share: Fx) -> Choice {
+        self.bound = Some(p);
         let rel = me.to_own(p);
         self.steer(atan2_turns(rel.z, rel.x), share)
     }
 
     /// **Walk toward a point of the world, unhurried**: what a creature of
     /// the lid does with nobody about (`crate::shelf::open`).
-    pub fn amble(&self, me: &Actor, to: V3, share: Fx) -> Choice {
-        self.toward(me, to, share)
+    pub fn amble(
+        &mut self,
+        me: &Actor,
+        to: V3,
+        share: Fx,
+        place: &dyn super::place::Place,
+    ) -> Choice {
+        let choice = self.toward(me, to, share);
+        self.round_to(me, choice, place)
     }
 
     /// **Run from a point**: the way directly away, and with a flock a
     /// share of the way toward where its mates are (their middle), so a
     /// herd runs together.
-    fn run_from(&self, me: &Actor, from: V3, mates: &[V3], pull: Fx) -> Choice {
+    fn run_from(&mut self, me: &Actor, from: V3, mates: &[V3], pull: Fx) -> Choice {
         let rel = me.to_own(from);
         let (ax, az) = flat_unit(rel.x.neg(), rel.z.neg());
         let (mut dx, mut dz) = (ax, az);
@@ -891,6 +1002,12 @@ impl Brain {
                 az.mul(keep).add(mz.mul(pull)),
             );
         }
+        // Somewhere off that way, further than it looks ahead.
+        let away = super::actor::spin(
+            V3::new(dx, Fx::ZERO, dz).scale(self.len.mul(fx(8, 1)).max(fx(8, 1))),
+            me.facing,
+        );
+        self.bound = Some(me.at.add(away));
         self.steer(atan2_turns(dz, dx), Fx::ONE)
     }
 
@@ -979,6 +1096,10 @@ impl Brain {
                 me.strike_at(index, bearing, distance);
             }
             Choice::Go { share, turn } => me.go(share, turn),
+            Choice::Settle { share, turn } => {
+                me.go(share, turn);
+                me.settling = true;
+            }
             Choice::Stand => me.stand(),
         }
     }
@@ -1021,7 +1142,8 @@ pub struct Lean {
     /// Frames it still rests.
     pub rest: u16,
     /// Bit 0: a guard going home. Bit 1: an ambusher that has sprung. Bit 2:
-    /// struck, and not yet looked round. Bit 3: roused by a blow.
+    /// struck, and not yet looked round. Bit 3: roused by a blow. Bits 4 to
+    /// 7: which way round a rock it is going ([`super::girth::Round`]).
     pub flags: u8,
     /// How its chase is going ([`crate::pursuit`]): nought for none.
     pub pursuit: Pursuit,
@@ -1108,7 +1230,8 @@ impl Brain {
             flags: self.returning as u8
                 | (self.sprung as u8) << 1
                 | (self.struck as u8) << 2
-                | (self.roused as u8) << 3,
+                | (self.roused as u8) << 3
+                | self.round.bits() << 4,
             pursuit: self.pursuit,
         }
     }
@@ -1149,11 +1272,31 @@ impl Brain {
         self.sprung = l.flags & 2 != 0;
         self.struck = l.flags & 4 != 0;
         self.roused = l.flags & 8 != 0;
+        self.round = super::girth::Round::of(l.flags >> 4);
+        self.bound = None;
         self.fury = Fx::ZERO;
         self.pursuit = l.pursuit;
         self.anchor = Some(origin);
         self.home = home;
         self.thrown = [0; build::MAX_MOVES];
+    }
+
+    /// **Its chases are measured from here** and it goes back here, whatever
+    /// point its glances are kept against ([`Brain::resume`]): an animal of a
+    /// scene has no fixed home (`crate::shelf::open::run`).
+    pub fn anchor_at(&mut self, at: V3) {
+        self.anchor = Some(at);
+    }
+
+    /// **Something has it**: it has been struck and has not calmed, or it is
+    /// in a chase.
+    pub fn engaged(&self) -> bool {
+        self.struck || self.roused || self.pursuit.chasing()
+    }
+
+    /// Whether it has given a chase up and is not to take another yet.
+    pub fn cooling(&self) -> bool {
+        self.pursuit.cooling()
     }
 }
 

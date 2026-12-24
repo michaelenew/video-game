@@ -504,3 +504,31 @@ fn a_curse_and_marks_are_on_the_body_that_carries_them() {
     assert!(told.contains("it is cursed"), "{told}");
     assert!(told.contains("a Reaver's mark"), "{told}");
 }
+
+/// The hurt hunter on the wake ledge is on the picture as one wakes and turns. Told by the lit
+/// lantern beside them: the wagon is as warm a red as the coat, and nothing else is so bright.
+#[test]
+fn the_dying_hunter_is_drawn_beside_the_one_who_wakes() {
+    let mut world = World::arrive(
+        [Class::Champion],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    world.monsters = [None; sim::monster::MAX_MONSTERS];
+    let mut opts = eye::Options::new(320, 180);
+    opts.overlay = false;
+    let mut flame = 0;
+    for k in 0..12u16 {
+        opts.look = Some(eye::Look {
+            aim: k * 5461,
+            pitch: -3640,
+        });
+        let img = eye::draw_with(&world, 0, &opts);
+        let lit =
+            |p: &&[u8; 3]| p[0] > 235 && p[1] > 190 && p[2] < 225 && p[0] > p[2].saturating_add(25);
+        flame = flame.max(img.px.iter().filter(lit).count());
+    }
+    assert!(flame >= 4, "only {flame} pixels of a lit lantern");
+}

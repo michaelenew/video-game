@@ -1768,15 +1768,15 @@ fn two_stand(w: &mut World, a: V3, b: V3, frames: u32) {
 
 /// The two places a kind of the open ground lives: a spot 8 m from its home
 /// on the lid, and one a metre from its home in the basin (four slots go to
-/// the nearest); and a spot far from
-/// both.
+/// the nearest); and a spot out of sight of both (one put back to rest is put back
+/// unseen, `world::SEEN_FROM`).
 fn both_homes(w: &World, kind: usize) -> (V3, V3, V3) {
     let (x, z) = sim::shelf::open::fauna::home(kind).unwrap();
     let lid = V3::new(m(x + 8), m(underfall::layout::SHELF_TOP), m(z));
     let (x, z) = sim::breed::homes::home(kind);
     let (x, z) = (m(x + 1), m(z));
     let basin = V3::new(x, w.terrain().relief_at(x, z), z);
-    (lid, basin, V3::new(m(-600), m(190), m(900)))
+    (lid, basin, V3::new(m(-1400), m(190), m(1700)))
 }
 
 fn on_lid(p: V3) -> bool {
@@ -1926,8 +1926,8 @@ fn every_left_click_hits_the_near_grazer() {
 }
 
 /// **What is met first does no harm, and what bites is away from the
-/// climb-out**: a fighter standing by the near grazer for twenty seconds
-/// loses nothing, and every other animal's ring keeps over sixty metres from
+/// climb-out**: a fighter standing by the near grazer for twenty seconds, or
+/// walking and running round it close by, loses nothing and is not gone at; and every other animal's ring keeps over sixty metres from
 /// where a walker comes out. All of them keep west of x -40 and off the holes.
 #[test]
 fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
@@ -1943,6 +1943,23 @@ fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
         w.players[0].health,
         world(Class::Champion).players[0].health
     );
+    // Its eyes see what moves, so moving is what it would answer.
+    for keys in [Input::W, Input::W | Input::SHIFT] {
+        let mut w = world(Class::Champion);
+        w.players[0].pos = V3::new(m(h.x + 12), m(underfall::layout::SHELF_TOP), m(h.z));
+        let full = w.players[0].health;
+        let mut rushed = 0;
+        for f in 0..1800u32 {
+            let yaw = (f * 65536 / 600) as u16;
+            w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+            if let Some(s) = w.bred.slot_of(h.kind) {
+                rushed += (w.bred.live[s].act == 3) as u32;
+            }
+        }
+        assert!(w.bred.slot_of(h.kind).is_some(), "it was awake");
+        assert_eq!(w.players[0].health, full, "hurt by it, keys {keys}");
+        assert_eq!(rushed, 0, "it wound up {rushed} frames, keys {keys}");
+    }
     for h in &HOMES {
         assert!(h.x + h.beat <= -40, "{} comes east of x -40", h.name);
         assert!(!underfall::rent::open_to_sky(h.x, h.z), "{}", h.name);
@@ -1952,4 +1969,39 @@ fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
         let near = dx.hypot(dz) - h.beat as f32;
         assert!(near > 60.0, "{} comes within {near:.0} m", h.name);
     }
+}
+
+/// **What walks its ring walks**: with nobody near, none of the wanderers stops
+/// and sets off again every few frames, its legs starting over each time (a blind
+/// walk of 2026-12-24 saw the near grazer do it every other frame).
+#[test]
+fn a_wanderer_keeps_walking_its_ring() {
+    let mut wrong = Vec::new();
+    for h in sim::shelf::open::fauna::HOMES {
+        let mut w = world(Class::Champion);
+        // Near enough to wake it, too far to stop it walking.
+        let off = h.beat + 25;
+        let at = V3::new(m(h.x + off), m(underfall::layout::SHELF_TOP), m(h.z));
+        let (mut stops, mut walked, mut awake, mut was) = (0, 0, 0, 0u8);
+        for f in 0..1500 {
+            w.players[0].pos = at;
+            w.players[0].health = 1000;
+            w.advance([Input::default(), Input::default()]);
+            let Some(s) = w.bred.slot_of(h.kind) else {
+                continue;
+            };
+            let act = w.bred.live[s].act;
+            if f > 300 {
+                awake += 1;
+                walked += (act == 1) as u32;
+                stops += (was == 1 && act == 0) as u32;
+            }
+            was = act;
+        }
+        println!("{}: awake {awake}, walking {walked}, stops {stops}", h.name);
+        if stops > 12 {
+            wrong.push((h.name, stops));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }

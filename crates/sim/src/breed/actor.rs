@@ -55,6 +55,10 @@ pub enum Act {
     },
 }
 
+/// How far a climber that has come off its wall falls in a frame, metres
+/// (fifteen a second).
+const LETS_GO: Fx = Fx::ratio(1, 4);
+
 /// Churning ground: where a body under the floor is, or is coming up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Mark {
@@ -99,6 +103,12 @@ pub struct Actor {
     pub velocity: V3,
     /// What its plan can do ([`super::plan::assess`]), read once.
     pub caps: super::plan::Caps,
+    /// How wide it is along itself, for what is solid ([`super::girth`]):
+    /// read once, off its body at rest.
+    pub girth: super::girth::Girth,
+    /// This step is the last of its way to where it lies
+    /// (`brain::Choice::Settle`), which no rock stops: for one step.
+    pub settling: bool,
     /// What it is on (a clinger's): the floor, a wall, or the roof.
     pub surface: Surface,
     /// It is swimming this frame: a swimmer's gait. For a body that lives
@@ -196,6 +206,8 @@ impl Actor {
             kit_len,
             velocity: V3::ZERO,
             caps: super::plan::assess(genome).caps,
+            girth: super::girth::Girth::of(&build::body_in(genome, &q)),
+            settling: false,
             surface: Surface::Floor,
             in_water: false,
             about: About::default(),
@@ -770,6 +782,7 @@ impl Actor {
     /// down the slope under it; the floor under everything else.
     pub fn step_in(&mut self, place: &dyn Place) {
         let before = self.at;
+        let (from, was) = self.posed();
         let blinking = matches!(self.striking(), Some((s, _, _)) if s.kind == MoveKind::Conjure)
             && self.genome.organ.magic == super::Magic::Shadow;
         // A blow asked for at the wrong depth is not begun: it goes there
@@ -797,7 +810,8 @@ impl Actor {
             }
         }
         let stepped = self.at;
-        self.settle(place, before);
+        self.settle(place, before, (from, was));
+        self.settling = false;
         if let Some(phase) = phase {
             self.pace_legs(before, stepped, phase);
         }
@@ -827,7 +841,7 @@ impl Actor {
         }
     }
 
-    fn settle(&mut self, place: &dyn Place, before: V3) {
+    fn settle(&mut self, place: &dyn Place, before: V3, was: (V3, Fx)) {
         // A ball: carried by the slope while it is curled. Before the water
         // is asked, so it rolls no further in than it may.
         if self.curled() {
@@ -846,6 +860,18 @@ impl Actor {
             self.keep_to_water(place, before)
         } else {
             place.water_column(self.at.x, self.at.z)
+        };
+        // Out of what is solid, by its whole length: after the water, which
+        // would put it back in.
+        let column = if self.keep_out_of_rock(place, was.0, was.1) {
+            // A walk pushed off a rock is not pushed out of its water, or over
+            // its depth.
+            if matches!(self.act, Act::Go { .. }) && self.out_of_its_water(place, self.at, before) {
+                self.between(place, before, was.1);
+            }
+            place.water_column(self.at.x, self.at.z)
+        } else {
+            column
         };
         let deep = column.map_or(Fx::ZERO, |(s, b)| s.sub(b).max(Fx::ZERO));
         let need = crate::water::draught(self.height());
@@ -870,13 +896,19 @@ impl Actor {
             } else {
                 self.at.y.sub(self.at.y.sub(floor).div(Fx::from_int(left)))
             };
+            if let Surface::Wall { normal } = self.surface {
+                self.spring_off(normal);
+            }
             self.surface = Surface::Floor;
             return;
         }
 
         match self.surface {
             Surface::Floor => {
-                let floor = place.floor(self.at.x, self.at.z);
+                // The ground under its body, which a move has carried on from
+                // where it began: a rush up a bank goes up it, not into it.
+                let under = self.posed().0;
+                let floor = place.floor(under.x, under.z);
                 self.at.y = match column {
                     // In the lake: a swimmer holds a depth, or stands on the
                     // bed; a wader stands on the bed or a stone in it; on a
@@ -919,9 +951,12 @@ impl Actor {
                             .sub(crate::tuning::water_buoy().mul(crate::DT))
                             .max(floor)
                     }
+                    // Off the top or the end of a wall it was climbing: down
+                    // to the floor in the air, not in one frame.
+                    _ if self.caps.clings && self.age > 1 => self.at.y.sub(LETS_GO).max(floor),
                     _ => floor,
                 };
-                if self.caps.clings {
+                if self.caps.clings && self.at.y <= floor {
                     self.try_wall(place, len);
                 }
             }
@@ -939,13 +974,10 @@ impl Actor {
                 } else if held < reach.mul(fx(1, 4)) || self.at.y <= floor {
                     // Out of wall, or back down to the floor.
                     self.surface = Surface::Floor;
-                    // A swimmer coming off a wall in the water lets go
-                    // where it is, and swims from there.
-                    let afloat = self.caps.swims
-                        && column.is_some_and(|(s, _)| self.at.y < s && self.at.y > floor);
-                    if !afloat {
-                        self.at.y = floor;
-                    }
+                    // It lets go where it is: a swimmer in the water swims
+                    // from there, anything else falls from there, and what
+                    // of it is in the rock is put out of it as it goes.
+                    self.at.y = self.at.y.max(floor);
                 }
             }
             Surface::Roof => match place.roof(self.at.x, self.at.z) {

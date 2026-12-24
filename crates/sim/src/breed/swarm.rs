@@ -198,7 +198,7 @@ impl SwarmRecord {
             // the sector's lines passed the corner of, drawn in toward the
             // middle until it is not in one.
             let mut at = V3::ZERO;
-            for _ in 0..=4 {
+            for tries in 0..=4 {
                 let x = self.at.x.add(m.x);
                 let z = self.at.z.add(m.z);
                 let mut ground = place.top(x, z, self.at.y.add(STEP));
@@ -213,7 +213,16 @@ impl SwarmRecord {
                 if !place.buried(at) {
                     break;
                 }
-                m = V3::new(m.x.mul(fx(1, 2)), m.y, m.z.mul(fx(1, 2)));
+                // The last is the middle's own spot: with the middle against a
+                // wall, no share of the way there is out of it.
+                let share = if tries < 3 { fx(1, 2) } else { Fx::ZERO };
+                m = V3::new(m.x.mul(share), m.y, m.z.mul(share));
+            }
+            // With the middle hard against a rock even that may not do: the
+            // middle, which is kept out of rock, is.
+            if place.buried(at) {
+                let ground = place.top(self.at.x, self.at.z, self.at.y.add(STEP));
+                at = V3::new(self.at.x, ground.max(self.at.y).add(m.y), self.at.z);
             }
             *slot = at;
         }

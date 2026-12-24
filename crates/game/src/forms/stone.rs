@@ -1432,14 +1432,12 @@ pub fn slab(own: Vec3, seed: u32, p: &Palette, near: bool, lump: bool) -> Mesh {
 /// top, a rounded underside and strands hanging from it.
 pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
     let (hx, hz) = (own.x * 0.5, own.z * 0.5);
-    let nth = 3.4_f32;
-    let ridges = 9.0 + (seed % 5) as f32;
-    let phase = hash01(seed, 3, 55) * std::f32::consts::TAU;
-    let rim = move |a: f32| {
-        let (c, s) = (a.cos().abs().max(1e-4), a.sin().abs().max(1e-4));
-        let r = 1.0 / ((c / hx).powf(nth) + (s / hz).powf(nth)).powf(1.0 / nth);
-        r * (0.975 + 0.025 * (ridges * a + phase).cos())
-    };
+    // **A root is round**: one as broad as this and as thin would be a
+    // squashed log, so it is as many roots side by side as keep each one's
+    // section about as wide as it is deep, their tops worn to one footing.
+    let n = crate::forms::logs_across(own.z, own.y);
+    let wide = own.z / n as f32;
+    let nth = if n > 1 { 6.0_f32 } else { 3.4 };
     // A rounded underside: a log's belly.
     let w = move |t: f32| (1.0 - (1.0 - t).powi(2)).max(0.0).sqrt() * 0.92 + 0.04;
     let ts: Vec<f32> = if near {
@@ -1447,38 +1445,54 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
     } else {
         vec![0.5, 0.85]
     };
-    let b = Body {
-        h: own.y,
-        base,
-        seed,
-        sides: if near { 34 } else { 14 },
-        rim: &rim,
-        w: &w,
-        ts,
-        lump: (0.12, 0.02),
-        jag: 0.0,
-        bevel: 0.14_f32.min(own.y * 0.25),
-        closure: Closure::Flat,
-        grain: 1.4,
-        rings: near,
-        cuts: 0,
-        waist: 0.0,
-        closed: true,
-    };
     let mut kit = Kit::new();
-    let top = hx.max(hz);
-    body(&mut kit, &b, &|v: &V| match v.zone {
-        Zone::Cap => {
-            let k = mottle(seed, v.a.cos() * v.frac * top, v.a.sin() * v.frac * top);
-            look::stone::root_top(p, k)
+    let top = hx.max(wide * 0.5);
+    for i in 0..n {
+        let seed = seed ^ (i as u32).wrapping_mul(0x9E37_79B1);
+        let ridges = 9.0 + (seed % 5) as f32;
+        let phase = hash01(seed, 3, 55) * std::f32::consts::TAU;
+        let rim = move |a: f32| {
+            let (c, s) = (a.cos().abs().max(1e-4), a.sin().abs().max(1e-4));
+            let r = 1.0 / ((c / hx).powf(nth) + (s / (wide * 0.5)).powf(nth)).powf(1.0 / nth);
+            r * (0.975 + 0.025 * (ridges * a + phase).cos())
+        };
+        let b = Body {
+            h: own.y,
+            base,
+            seed,
+            sides: if near { 34 } else { 14 },
+            rim: &rim,
+            w: &w,
+            ts: ts.clone(),
+            lump: (0.12, 0.02),
+            jag: 0.0,
+            bevel: 0.14_f32.min(own.y * 0.25),
+            closure: Closure::Flat,
+            grain: 1.4,
+            rings: near,
+            cuts: 0,
+            waist: 0.0,
+            closed: true,
+        };
+        let from = kit.len();
+        body(&mut kit, &b, &|v: &V| match v.zone {
+            Zone::Cap => {
+                let k = mottle(seed, v.a.cos() * v.frac * top, v.a.sin() * v.frac * top);
+                look::stone::root_top(p, k)
+            }
+            Zone::Bevel => look::stone::root_lip(p, v.k),
+            Zone::Bottom | Zone::Side => {
+                let ridge = 0.5 + 0.5 * (ridges * v.a + phase).cos();
+                let c =
+                    look::stone::bark(p, 0.35 * v.k + 0.45 * ridge, smooth(0.6, 1.0, v.t) * 0.5);
+                look::tint::mix(c, look::stone::under(p, v.k, 0.0), 0.35 * (1.0 - v.t))
+            }
+        });
+        let z = -hz + wide * (i as f32 + 0.5);
+        for v in &mut kit.p[from..] {
+            v[2] += z;
         }
-        Zone::Bevel => look::stone::root_lip(p, v.k),
-        Zone::Bottom | Zone::Side => {
-            let ridge = 0.5 + 0.5 * (ridges * v.a + phase).cos();
-            let c = look::stone::bark(p, 0.35 * v.k + 0.45 * ridge, smooth(0.6, 1.0, v.t) * 0.5);
-            look::tint::mix(c, look::stone::under(p, v.k, 0.0), 0.35 * (1.0 - v.t))
-        }
-    });
+    }
     kit.lift_normals(0, 0.25);
     lend(&mut kit, 0, p, true);
     // The rootlets: thin strands hanging from the belly, some long.
@@ -1487,9 +1501,8 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
     for i in 0..strands {
         let key = i as u32 + 1;
         let a = hash01(seed, key, 61) * std::f32::consts::TAU;
-        let at = rim(a) * 0.55;
-        let x = a.cos() * at;
-        let z = a.sin() * at;
+        let x = a.cos() * hx * 0.55;
+        let z = a.sin() * hz * 0.55;
         let len = (0.8 + 1.6 * hash01(seed, key, 62)).min(own.y * 2.0 + 1.0);
         let from = Vec3::new(x, y0 + own.y * 0.12, z);
         let to = from

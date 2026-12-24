@@ -14,6 +14,7 @@
 //! sliders -- heavier and bigger is slower and harder, a quick tempo trims
 //! the startup -- and its appetite off the disposition.
 
+pub mod flesh;
 pub mod organs;
 pub mod trunk;
 
@@ -234,10 +235,10 @@ impl Body {
 #[derive(Clone, Copy)]
 pub struct Placed {
     pub centre: V3,
-    u: V3,
-    v: V3,
-    w: V3,
-    half: V3,
+    pub(super) u: V3,
+    pub(super) v: V3,
+    pub(super) w: V3,
+    pub(super) half: V3,
 }
 
 impl Placed {
@@ -709,8 +710,22 @@ impl WingLook {
     }
 }
 
+/// A genome's body as its plan alone lays it out, standing at rest, before
+/// any [`flesh`]: what the search tells two plans apart by. It is choosing
+/// between plans, and a row it has already baked is one of them.
+pub fn plan_body(g: &Genome) -> Body {
+    let q = super::posture::posture(g);
+    let d = super::locomotion::rest(g);
+    organs::attach(g, build_body(g, &q, &d))
+}
+
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
-    let body = build_body(g, q, d);
+    let mut body = build_body(g, q, d);
+    if flesh::worn_by(g) {
+        let mut r = Rig { body };
+        flesh::fill(g, &proportions(g), &mut r);
+        body = r.body;
+    }
     organs::attach(g, body)
 }
 

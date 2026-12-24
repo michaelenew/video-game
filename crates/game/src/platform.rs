@@ -46,7 +46,7 @@ use std::sync::OnceLock;
 ///
 /// A `Vec` and a linear scan: this is built once at startup and read a dozen
 /// times, so the frame budget has no opinion about it and neither should we.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pairs: Vec<(String, Option<String>)>,
 }
@@ -143,6 +143,11 @@ impl Options {
         }
     }
 
+    /// Nothing was said at all.
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+
     /// Give a name a value, replacing any it had. How the Esc menu writes a
     /// room it has just made into the settings a link is built from.
     pub fn set(&mut self, name: &str, value: &str) {
@@ -179,6 +184,9 @@ impl Options {
         }
     }
 }
+
+/// Whether a menu offers to quit: a page is left by leaving it.
+pub const QUITS: bool = cfg!(not(target_arch = "wasm32"));
 
 /// Percent-decoding, plus `+` for a space.
 ///
@@ -296,6 +304,33 @@ mod host {
             let _ = std::fs::create_dir_all(dir);
         }
         if let Err(e) = std::fs::write(p, text) {
+            eprintln!("could not save {what} to {}: {e}", p.display());
+        }
+    }
+
+    /// A file's bytes, or none.
+    #[cfg(test)]
+    pub fn read_bytes(p: &std::path::Path) -> Vec<u8> {
+        std::fs::read(p).unwrap_or_default()
+    }
+
+    /// The names of the files in a folder.
+    #[cfg(test)]
+    pub fn files_in(p: &std::path::Path) -> Vec<String> {
+        std::fs::read_dir(p)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned()))
+            .collect()
+    }
+
+    /// [`write_to`] for a file that is not text: a baked body.
+    #[cfg(test)]
+    pub fn write_bytes(p: &std::path::Path, bytes: &[u8], what: &str) {
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Err(e) = std::fs::write(p, bytes) {
             eprintln!("could not save {what} to {}: {e}", p.display());
         }
     }
@@ -686,6 +721,9 @@ pub use host::{
 /// A sheet a test draws, written where a person can look at it.
 #[cfg(test)]
 pub use host::write_to;
+/// A baked body, written and checked by its tests.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub use host::{files_in, read_bytes, write_bytes};
 
 // ---------------------------------------------------------------------------
 

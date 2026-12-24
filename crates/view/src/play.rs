@@ -95,6 +95,8 @@ pub struct PoseInput {
     /// `sim::tuning::water_float` under the surface and swims, on the
     /// simulation's frame ([`swim`]).
     pub swimming: bool,
+    /// The water its feet are under (`crate::wade`), if any.
+    pub wade: Option<crate::wade::Wade>,
     pub speed: f32,
     /// Strafe and forward velocity in the character's own frame.
     pub travel: [f32; 2],
@@ -157,6 +159,7 @@ impl PoseInput {
             crouching: view.crouching,
             floating: view.floating,
             swimming: view.afloat,
+            wade: view.wade,
             speed: view.speed,
             travel: view.travel,
             eased_speed: view.speed,
@@ -249,10 +252,14 @@ fn shape_of(input: PoseInput) -> Shape {
                     Holding::Shuffle { right: false } => 214,
                     Holding::Climb => 215,
                 }
-            } else if input.swimming {
-                // Treading water and swimming are two stances the crossfade
-                // meets as it does a stand and a walk.
-                if input.speed < 0.5 { 220 } else { 221 }
+            } else if input.swimming
+                || input.wade.is_some_and(|w| w.depth > 0.1) && !input.floating && !input.crouching
+            {
+                // Wading, treading water and swimming are one shape: the pose itself
+                // runs from one to the other with the eased speed
+                // (`swim::pose`), and a fade on top of that only held a frozen
+                // frame.
+                220
             } else if let Some(wall) = input.wall {
                 // A side each, so changing which side of her the wall is on
                 // is a fade rather than a cut from one mirror to the other.
@@ -379,10 +386,30 @@ pub struct Crossfade {
     lean: crate::lean::Lean,
 }
 
+/// Frames a change of animation fades over.
+const FADE: f32 = 6.0;
+/// Frames for the change into a swimmer's hit or stagger. Six of them left the
+/// tread on screen for two frames after the blow, with the throw already
+/// dying: nothing braces a body in the water, so it goes at once.
+const BLOW_FADE: f32 = 2.0;
+
+/// How fast a catch is drawn: a grab should feel caught.
+const CAUGHT_FADE: f32 = 3.0;
+
+/// Is `shape` one of the ledge's (`shape_of`)?
+fn on_a_ledge(shape: Shape) -> bool {
+    (212..=215).contains(&shape)
+}
+
 /// How fast the drawn body turns side-on to a wall, and back: the share of
 /// what is left closed each second, as a rate. About a tenth of a second to
 /// most of the way.
 const TURNING_IN: f32 = 18.0;
+/// And back to its facing for a swimmer who does something: most of the way in
+/// three frames.
+const TURNING_BACK: f32 = 36.0;
+/// A free swimmer coming round to the way it goes: most of the way in 0.15 s.
+const TURNING_SWUM: f32 = 13.0;
 
 impl Default for Crossfade {
     fn default() -> Self {
@@ -391,7 +418,7 @@ impl Default for Crossfade {
             drawn: Pose::rest(),
             shape: Shape::MAX,
             left: 0.0,
-            length: 6.0,
+            length: FADE,
             speed: 0.0,
             travel: [0.0, 1.0],
             turn: 0.0,
@@ -423,6 +450,37 @@ impl Crossfade {
         // fade at the moment it happens; only the blending is eased.
         let shape = shape_of(input);
         let target = pose_for(input);
+        // **A blow on a swimmer shows at once** (`BLOW_FADE`): every other
+        // change takes the usual fade, a struck body falling back into the
+        // water among them.
+        let dry = shape_of(PoseInput {
+            swimming: false,
+            ..input
+        });
+        let blow = input.swimming
+            && matches!(
+                input.action,
+                Action::HitStun { .. } | Action::Stagger { .. }
+            );
+        let changed = shape != self.shape;
+        // Not on the first picture, and not the same blow crossing the surface.
+        let fresh = changed && blow && self.shape != dry && self.shape != Shape::MAX;
+        if changed {
+            self.length = if fresh {
+                BLOW_FADE
+            } else if on_a_ledge(shape) && !on_a_ledge(self.shape) {
+                CAUGHT_FADE
+            } else {
+                FADE
+            };
+        }
+        if fresh {
+            // Start a frame in, so the first picture of the blow already has
+            // half of it.
+            self.from = self.drawn;
+            self.shape = shape;
+            self.left = self.length - 1.0;
+        }
         let pose = self.blend_into(target, shape, dt);
         // Only a body on its feet doing nothing but moving leans into it:
         // an attack, a dodge or a flight carries its own weight.
@@ -448,13 +506,38 @@ impl Crossfade {
     /// round.
     fn turn_toward(&mut self, input: PoseInput, dt: f32) {
         use std::f32::consts::{PI, TAU};
+        // **A free swimmer turns its body to the way it goes**: a crawl
+        // sliding sideways is nobody swimming. Backward it keeps its facing
+        // and sculls. Anything it does (a blow, a dodge) turns it back at
+        // once, so the blow is drawn where it lands.
+        let [strafe, forward] = input.travel;
+        let free = matches!(input.action, Action::Free);
+        // On a ledge she faces it square, at once: her hands are on it.
+        if input.ledge.is_some() {
+            self.turn = 0.0;
+            return;
+        }
         let target = match input.wall {
             Some(wall) if !input.bind_pose => wall.turn,
+            _ if input.swimming
+                && free
+                && !input.bind_pose
+                && input.health > 0
+                && input.speed > 0.3
+                && !crate::interp::swims_backward(input.travel) =>
+            {
+                strafe.atan2(forward) * crate::wade::swim_share(&input)
+            }
             _ => 0.0,
         };
         let wrap = |a: f32| (a + PI).rem_euclid(TAU) - PI;
         let step = wrap(target - self.turn);
-        let k = 1.0 - (-dt * TURNING_IN).exp();
+        let rate = match input.swimming {
+            true if free => TURNING_SWUM,
+            true => TURNING_BACK,
+            false => TURNING_IN,
+        };
+        let k = 1.0 - (-dt * rate).exp();
         self.turn = wrap(self.turn + step * k);
     }
 
@@ -466,13 +549,24 @@ impl Crossfade {
         // should look like one; stopping is momentum running out, and blending
         // a sprint into an idle in five frames looks like the character was
         // switched off rather than slowed down.
-        let rate = if input.speed > self.speed {
-            0.20
+        // A swimmer carried backward is not stroking: its eased speed goes
+        // toward nought, so it sculls upright and the dodge backward does not
+        // end lying forward into a crawl.
+        let swum = crate::wade::swim_share(&input) > 0.5;
+        let speed = if swum && crate::interp::swims_backward(input.travel) {
+            0.0
         } else {
-            0.075
+            input.speed
+        };
+        // A swimmer gathers way slowly: the lie from upright to level is a
+        // third of a second's work, not three frames'.
+        let rate = match swum {
+            true if speed > self.speed => 0.06,
+            _ if speed > self.speed => 0.20,
+            _ => 0.075,
         };
         let k = (dt * 60.0 * rate).clamp(0.0, 1.0);
-        self.speed += (input.speed - self.speed) * k;
+        self.speed += (speed - self.speed) * k;
         input.eased_speed = self.speed;
         input.eased_travel = self.smooth_travel(input.travel, dt);
         input
@@ -499,7 +593,11 @@ impl Crossfade {
             // Eased, so the fade has no corner at either end.
             let t = 1.0 - (self.left / self.length).clamp(0.0, 1.0);
             let k = t * t * (3.0 - 2.0 * t);
-            self.from.blend(&target, k)
+            if k > 0.0 {
+                same_reading(self.from, &target).blend(&target, k)
+            } else {
+                self.from
+            }
         } else {
             target
         };
@@ -534,6 +632,31 @@ impl Crossfade {
     }
 }
 
+/// `from` with each upper arm's three angles written the way round that is
+/// nearest `to`'s. Swing, spread and twist say every rotation twice
+/// (`skeleton::other_reading`), and an arm near overhead is solved now one way
+/// and now the other: blended number by number across the two it would wind
+/// right round, between two poses that look alike.
+pub(crate) fn same_reading(mut from: Pose, to: &Pose) -> Pose {
+    let skeleton = crate::pose::reference();
+    for arm in [Joint::ArmL, Joint::ArmR] {
+        let (a, b) = (from.angles(arm), to.angles(arm));
+        let other = crate::skeleton::other_reading(skeleton.bone(arm), arm, a);
+        let far = |r: [f32; 3]| (0..3).map(|i| (r[i] - b[i]).abs()).sum::<f32>();
+        // Only a reading the joint can hold: one past its limits is another
+        // pose.
+        let limits = &skeleton.bone(arm).limits;
+        let held = (0..3).all(|i| {
+            let (lo, hi) = limits.channel(i);
+            (lo..=hi).contains(&other[i])
+        });
+        if held && far(other) + 0.5 < far(a) {
+            from.set_angles(arm, other);
+        }
+    }
+    from
+}
+
 /// The whole animation system.
 pub fn pose_for(input: PoseInput) -> Pose {
     if input.bind_pose {
@@ -550,7 +673,21 @@ pub fn pose_for(input: PoseInput) -> Pose {
         reel_over(&mut pose, input.reel, input.reel_age);
     }
     // Neck, collarbones and toes, which no clip is asked to write.
-    crate::pose::secondary(pose)
+    let pose = crate::pose::secondary_over(pose, !input.swimming);
+    // **A hanging body's hands go on the edge last** (`crate::ledge`): the
+    // collarbones move the shoulders, and the hands are solved from where
+    // they end up.
+    match input.ledge {
+        Some(crate::interp::Hold {
+            rim: Some(rim),
+            along,
+            time,
+            ..
+        }) if input.action == Action::Free && input.health > 0 => {
+            crate::ledge::hold(pose, input.class, &rim, along, time)
+        }
+        _ => pose,
+    }
 }
 
 /// **The reel** (2026-12-16, the art pass A6, from play: "stagger the attacker
@@ -942,10 +1079,32 @@ fn free(input: PoseInput) -> Pose {
     if let Some(hold) = input.ledge {
         return ledge(hold);
     }
+    // **In water**, drawn off its depth (`crate::wade`): the walk taken as
+    // the water lets it be, and past a body's head easing into the swim.
+    if let Some(wade) = input.wade
+        && !input.floating
+        && !input.crouching
+    {
+        let share = crate::wade::swim_share(&input);
+        if share >= 1.0 {
+            return crate::swim::free(&input);
+        }
+        // The water takes a landing: coming up out of a swim is not a fall.
+        let mut walk = input;
+        if wade.depth >= 0.9 {
+            walk.air_frames = 0;
+        }
+        let wading = crate::wade::over(&walk, wade, on_the_floor(walk));
+        if share <= 0.0 {
+            return wading;
+        }
+        let swim = crate::swim::free(&input);
+        return crate::wade::ease(wading, swim, share);
+    }
     // **Swimming** is not a flight: a body in deep water is never grounded
     // (`sim::water`), and would take the airborne pose without this.
     if input.swimming {
-        return swim(input);
+        return crate::swim::free(&input);
     }
     if let Some(wall) = input.wall {
         return on_the_wall(input, wall);
@@ -954,6 +1113,11 @@ fn free(input: PoseInput) -> Pose {
         return airborne(input);
     }
 
+    on_the_floor(input)
+}
+
+/// A body on its feet: standing, walking, running, or just landed.
+fn on_the_floor(input: PoseInput) -> Pose {
     // Landing, if the flight was long enough to be worth acknowledging.
     if input.air_frames >= LANDING_WORTH_PLAYING {
         let clip = if input.air_frames >= HARD_FALL {
@@ -972,91 +1136,6 @@ fn free(input: PoseInput) -> Pose {
     }
 
     grounded(input)
-}
-
-/// Frames to one stroke of a swimming body's arms, and to one scull of a body
-/// treading water.
-const STROKE_FRAMES: f32 = 56.0;
-const TREAD_FRAMES: f32 = 96.0;
-
-/// **A body in deep water** (`sim::water::afloat`, 2026-12-20): the simulation
-/// holds its feet `water_float` under the surface and calls it swimming; this
-/// draws it so. Moving, it lies forward on the water with its head up, arms
-/// turning over in a crawl and the legs kicking; still, it stands in the water
-/// to the shoulders and sculls with its hands.
-///
-/// **Off the simulation's frame, nothing else**: the arms' phase is `sim_frame`
-/// over the stroke's length, and the kick runs on it at three times the rate,
-/// so a rollback redraws the same stroke. The hips are placed from the
-/// surface, which is `water_float` over the feet whatever the body's build (a
-/// pose's hip offset is in reference metres, scaled by the build when it is
-/// solved): moving, the back breaks the surface; still, the hips are a half metre under.
-fn swim(input: PoseInput) -> Pose {
-    let tau = std::f32::consts::TAU;
-    let float = sim::tuning::water_float().to_f32_for_render();
-    // The reference hip's height over its feet: 0.95 for the 1.8 m body.
-    let hip = crate::pose::reference().bone(Joint::Root).offset[1];
-    // A pose's hip offset is in reference metres and the build scales it (and
-    // the hip's own height) when solved, so a height over the feet is asked of
-    // the reference body as that height over the build's scale.
-    let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
-    let hips = |height: f32| height / scale - hip;
-    let tread = {
-        let phase = (input.sim_frame % TREAD_FRAMES as u32) as f32 / TREAD_FRAMES;
-        let sculling = (phase * tau).sin();
-        // Upright, the hips well under, the hands out to the sides pushing
-        // down and in, in turn.
-        Pose::rest()
-            .hips(0.0, hips(float - 0.45) + 0.02 * sculling, 0.0)
-            .root(10.0, 0.0, 0.0)
-            .head(-6.0, 0.0, 0.0)
-            .shoulder_l(18.0 + 12.0 * sculling, 38.0 + 8.0 * sculling, 0.0)
-            .shoulder_r(18.0 - 12.0 * sculling, 38.0 - 8.0 * sculling, 0.0)
-            .elbows(62.0)
-            .hip_l(8.0 + 10.0 * sculling, 8.0, 0.0)
-            .hip_r(8.0 - 10.0 * sculling, 8.0, 0.0)
-            .knee_l(30.0 + 14.0 * sculling)
-            .knee_r(30.0 - 14.0 * sculling)
-    };
-    if input.eased_speed < 0.15 {
-        return tread;
-    }
-    let phase = (input.sim_frame % STROKE_FRAMES as u32) as f32 / STROKE_FRAMES;
-    let arm = |phase: f32| {
-        let a = (phase * tau).cos();
-        // The recovery, arm coming over the water, is the half where the
-        // angle is rising: the elbow folds there, and runs straight in the pull.
-        let rising = (phase * tau).sin().max(0.0);
-        (70.0 + 100.0 * a, 12.0 + 66.0 * rising)
-    };
-    let (swing_l, bend_l) = arm(phase);
-    let (swing_r, bend_r) = arm(phase + 0.5);
-    let kick = ((phase * 3.0) * tau).sin();
-    let roll = (phase * tau).sin();
-    let crawl = Pose::rest()
-        .hips(
-            0.0,
-            hips(float + 0.02) + 0.025 * (phase * 2.0 * tau).sin(),
-            0.0,
-        )
-        .root(42.0, 5.0 * roll, 0.0)
-        .spine(22.0, 0.0, 6.0 * roll)
-        .chest(8.0, 0.0, -10.0 * roll)
-        .neck(-18.0, 0.0, 0.0)
-        .head(-26.0, 0.0, 4.0 * roll)
-        .shoulder_l(swing_l, 10.0, 0.0)
-        .shoulder_r(swing_r, 10.0, 0.0)
-        .elbow_l(bend_l)
-        .elbow_r(bend_r)
-        .hip_l(-6.0 + 16.0 * kick, 2.0, 0.0)
-        .hip_r(-6.0 - 16.0 * kick, 2.0, 0.0)
-        .knee_l(10.0 + 14.0 * (1.0 - kick))
-        .knee_r(10.0 + 14.0 * (1.0 + kick))
-        .ankles(35.0, 0.0, 0.0);
-    // Below a walking pace the stroke fades into the scull, so a swimmer
-    // who stops does not snap upright.
-    let moving = ((input.eased_speed - 0.15) / (WALK_AT * 0.5)).clamp(0.0, 1.0);
-    tread.blend(&crawl, moving)
 }
 
 /// The lean a fighting swimmer's body keeps, in degrees: treading, and under
@@ -1082,7 +1161,7 @@ fn under_way(input: &PoseInput) -> f32 {
 /// volume, and the eyes stay on the target. The hips keep the move's own reach
 /// forward and aside, and never sink under where treading holds them.
 fn swim_attack(input: PoseInput, clip: Pose) -> Pose {
-    let base = swim(input);
+    let base = crate::swim::pose(&input);
     let tread = treading(input);
     let moving = under_way(&input);
     let mut out = clip.take_group(&base, Group::Legs);
@@ -1109,7 +1188,7 @@ const UPPER: [Group; 4] = [Group::Spine, Group::Chest, Group::Head, Group::Arms]
 
 /// A swimmer's tread, whatever its speed.
 fn treading(input: PoseInput) -> Pose {
-    swim(PoseInput {
+    crate::swim::pose(&PoseInput {
         eased_speed: 0.0,
         ..input
     })
@@ -1178,20 +1257,47 @@ fn swim_hit(input: PoseInput, left: u16) -> Pose {
     knocked(out, input, KNOCKED[usize::from(heavy)], amount)
 }
 
-/// Frames to one roll of a staggered swimmer.
-const REEL_FRAMES: u32 = 40;
+/// Frames to one roll of a staggered swimmer, and to one beat of its legs.
+const REEL_FRAMES: u16 = 24;
+const FLAIL_KICK_FRAMES: u16 = 14;
 
-/// Staggered in the water: the stagger's upper body, the whole of it
-/// floundering from side to side and tipped back.
+/// Staggered in the water: **floundering**. Tipped back and rolling, one arm
+/// thrown up as the other drops, the elbows bent, the legs kicking out of step
+/// to stay up. Never both arms out level, which read as balancing. Counted
+/// from the frame the stagger began, so every one starts the same way.
 fn swim_stagger(input: PoseInput, clip: Pose) -> Pose {
     if !input.swimming {
         return clip;
     }
-    let phase = (input.sim_frame % REEL_FRAMES) as f32 / REEL_FRAMES as f32;
-    let reel = (phase * std::f32::consts::TAU).sin();
-    let out = over_the_tread(input, clip);
-    let out = knocked(out, input, [0.0, 22.0, 0.0, 0.0, 0.0], reel);
-    knocked(out, input, [20.0, 0.0, 10.0, 40.0, 0.08], 1.0)
+    let tau = std::f32::consts::TAU;
+    let since = match input.action {
+        Action::Stagger { left } => input.stun_total.saturating_sub(left),
+        _ => 0,
+    };
+    let beat = |frames: u16| ((since % frames) as f32 / frames as f32 * tau).sin();
+    let reel = ((since % REEL_FRAMES) as f32 / REEL_FRAMES as f32 * tau).cos();
+    let kick = beat(FLAIL_KICK_FRAMES);
+    let mut out = over_the_tread(input, clip);
+    let mut arm = |upper: Joint, fore: Joint, up: f32| {
+        // `up` from one (flung over the head) to nought (down by the side).
+        out.set_degrees(upper, 0, 20.0 + 110.0 * up);
+        out.set_degrees(upper, 1, 16.0 + 10.0 * up);
+        out.set_degrees(upper, 2, 0.0);
+        out.set_degrees(fore, 0, 85.0 - 35.0 * up);
+    };
+    arm(Joint::ArmL, Joint::ForearmL, 0.5 + 0.5 * reel);
+    arm(Joint::ArmR, Joint::ForearmR, 0.5 - 0.5 * reel);
+    let mut leg = |thigh: Joint, shin: Joint, k: f32| {
+        // Knees apart and the swing kept short of a stride: from the side a
+        // wider one read as running.
+        out.set_degrees(thigh, 0, 18.0 + 22.0 * k);
+        out.set_degrees(thigh, 1, 16.0);
+        out.set_degrees(shin, 0, 58.0 - 26.0 * k);
+    };
+    leg(Joint::ThighL, Joint::ShinL, kick);
+    leg(Joint::ThighR, Joint::ShinR, -kick);
+    let out = knocked(out, input, [0.0, 22.0, 0.0, 0.0, 0.0], beat(REEL_FRAMES));
+    knocked(out, input, [20.0, 0.0, 10.0, 0.0, 0.08], 1.0)
 }
 
 /// Frames to one beat of a dodging swimmer's kick.
@@ -1199,12 +1305,16 @@ const KICK_FRAMES: u16 = 10;
 
 /// **A dodge in the water**: a burst along the surface, the body flat and
 /// streamlined, arms out ahead, kicking hard. Turned to the way it goes by the
-/// whole-body yaw (`interp`), so this is only ever drawn head first.
+/// whole-body yaw (`interp`), so it is only ever drawn head first. Backward,
+/// which is not turned to, it is [`swim_shove`].
 fn swim_dodge(input: PoseInput, left: u16) -> Pose {
     let float = sim::tuning::water_float().to_f32_for_render();
     let hip = crate::pose::reference().bone(Joint::Root).offset[1];
     let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
     let kick = ((left % KICK_FRAMES) as f32 / KICK_FRAMES as f32 * std::f32::consts::TAU).sin();
+    if crate::interp::swims_backward(input.travel) {
+        return swim_shove((float - 0.22) / scale - hip, kick);
+    }
     // The hips and the spine share the lie: neither bends far enough alone.
     Pose::rest()
         .hips(0.0, (float - 0.05) / scale - hip, 0.0)
@@ -1224,10 +1334,32 @@ fn swim_dodge(input: PoseInput, left: u16) -> Pose {
         .clamped(crate::pose::reference())
 }
 
+/// **The dodge backward**: a shove off, facing where it faced. The body leans
+/// back on the water, the legs come up and kick out in front, the arms stay
+/// reaching ahead, a little apart so they show past the trunk from behind, and
+/// the chin tucks to keep the eyes forward.
+fn swim_shove(hips: f32, kick: f32) -> Pose {
+    Pose::rest()
+        .hips(0.0, hips, 0.0)
+        .root(-34.0, 0.0, 0.0)
+        .spine(-6.0, 0.0, 0.0)
+        .neck(12.0, 0.0, 0.0)
+        .head(20.0, 0.0, 0.0)
+        .shoulder_l(62.0, 22.0, 0.0)
+        .shoulder_r(62.0, 22.0, 0.0)
+        .elbows(14.0)
+        .hip_l(44.0 + 20.0 * kick, 5.0, 0.0)
+        .hip_r(44.0 - 20.0 * kick, 5.0, 0.0)
+        .knee_l(10.0 + 22.0 * (1.0 - kick))
+        .knee_r(10.0 + 22.0 * (1.0 + kick))
+        .ankles(35.0, 0.0, 0.0)
+        .clamped(crate::pose::reference())
+}
+
 /// How fast along the wall a hanging body has to be going before its hands
 /// go over one another, in metres a second. Under the shuffle's own speed
 /// (`tuning::ledge_shuffle`), over the wobble of a body settling on its edge.
-const SHUFFLING: f32 = 0.3;
+pub(crate) const SHUFFLING: f32 = 0.3;
 
 /// What a body on a ledge is doing, in the terms the clips are cut in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1253,7 +1385,8 @@ fn on_the_ledge(hold: crate::interp::Hold) -> Holding {
 /// The catch -- the frames the simulation spends settling the body from its
 /// fall into the hang -- is the hang itself: the shape changes from the fall's
 /// to the hang's on the frame of the catch, and the cross-fade is the settle.
-/// The shuffle is one clip moving to her right, and played backwards it moves
+/// The hands are then laid on the edge as it is and the body hung from them
+/// (`crate::ledge`). The shuffle is one clip moving to her right, and played backwards it moves
 /// to her left: a planted hand slides one way across the body, and time run
 /// the other way slides it the other. The climb is indexed by the
 /// simulation's own clock, because the body is carried along the climb's path

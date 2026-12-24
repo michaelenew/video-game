@@ -58,6 +58,12 @@ impl Hold {
         self.held
     }
 
+    /// Another map is about to be built: the cover goes up again, and the
+    /// camera has yet to be put where that one starts.
+    pub(crate) fn again(&mut self) {
+        *self = Hold::default();
+    }
+
     /// Whether the cover has been lifted on this world.
     pub fn lifted(&self) -> bool {
         self.lifted
@@ -68,7 +74,7 @@ impl Hold {
 struct PipelinesIdle(Arc<AtomicBool>);
 
 #[derive(Component)]
-struct Cover;
+pub struct Cover;
 
 pub struct OpeningPlugin;
 
@@ -78,7 +84,9 @@ impl Plugin for OpeningPlugin {
         app.init_resource::<Hold>()
             .insert_resource(PipelinesIdle(idle.clone()))
             .add_systems(Startup, spawn_cover)
-            .add_systems(Last, hold);
+            // Before the interface is laid out, so the cover is up in the same
+            // picture the new map is first missing from.
+            .add_systems(PostUpdate, hold.before(bevy::ui::UiSystem::Layout));
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             render
                 .insert_resource(PipelinesIdle(idle))

@@ -90,6 +90,9 @@ const LEVEL_DATA: &[&str] = &[
     "hole.rs",
     "marks.rs",
     "nest.rs",
+    // The run (`open/run.rs`): the scores of its two scenes, times and
+    // points on the lid; judged by `tests/shelf_run.rs`.
+    "run.rs",
     "seep.rs",
     "thicket.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
@@ -226,6 +229,10 @@ const LEVEL_DATA: &[&str] = &[
     // level data and reading time, not a feel number; judged by
     // `tests/underfall_orders.rs`.
     "orders.rs",
+    // The roof's geology (`underfall/geology.rs`): where its cracks, folds,
+    // roots and great crystals are; level data, drawn only, judged from
+    // pictures and by its own tests.
+    "geology.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -273,8 +280,52 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const WAYS: i32 = 16",
+        "how finely a bred creature looks round itself for a way past a rock: a sampling count, budgeted",
+    ),
+    (
+        "const SHORE: i32 = 3",
+        "how many of those looks are still nearer to where it is going, along a shore: the geometry of a sixteenth turn",
+    ),
+    (
+        "const WADES: i32 = 3",
+        "how many points of a way the water is asked at: a sampling count, budgeted",
+    ),
+    (
+        "const BEAT: i32 = 32",
+        "the unit of a three-bit clock in the snapshot (`breed::girth::Round`): its packing",
+    ),
+    (
+        "pub const SLACK: Fx = Fx::from_raw(65536 / 50)",
+        "two centimetres: what the push out of a rock is worked out to, not a distance anybody feels",
+    ),
+    (
+        "const WELL_IN: Fx = Fx::from_raw(",
+        "how deep in a rock counts as lost in it, for the way out of last resort between rock and water",
+    ),
+    (
         "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
         "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
+    ),
+    (
+        "pub const SEEN_FROM: Fx = Fx::from_int(600)",
+        "What the pictures draw, in `breed::world`: how far off a bred creature is drawn and so counts as seen when one is put back to rest. Past the length of the Underfall and into the valley's fog; a smaller number is a creature that pops, not a different feel (`tests/no_pops.rs`).",
+    ),
+    (
+        "const AS_IT_LAY: (Fx, Fx)",
+        "A tolerance, in `breed::world`: how near its resting place and heading a creature stands for the resting body drawn in its place to look the same. Tuning it could only make the change of one for the other show (`tests/no_pops.rs`).",
+    ),
+    (
+        "const NEARER_BY: Fx",
+        "A dead band, in `breed::world`: how much nearer a sleeper has to be than an awake creature to take its slot, so two at one distance do not swap every frame. It decides no fight and is not felt.",
+    ),
+    (
+        "const LETS_GO: Fx",
+        "What is seen, in `breed::actor`: how fast a climber that has run out of wall comes down it, which was all in one frame. It carries no blow and nothing waits on it; a drop onto prey is a move, with its own frames.",
+    ),
+    (
+        "let quarter = Fx::ratio(1, 4);",
+        "Geometry, in `state::bred`: a quarter turn, the most a body as wide as it is far off reaches either side of its middle as an eye sees it. What opens the screen's cone by a body's width.",
     ),
     (
         "pub const FAR_FROM_INTENT: i32 = 100",

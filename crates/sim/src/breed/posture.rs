@@ -903,8 +903,10 @@ impl Solver<'_> {
                     // A head that is the front of the body is lifted as
                     // the trunk is.
                     head = self.g.head != HeadKind::Merged
-                        && (matches!(part.name, "head" | "jaw" | "neck")
-                            || part.name.starts_with("horn"));
+                        && (matches!(
+                            part.name,
+                            "head" | "jaw" | "neck" | super::build::flesh::MUZZLE
+                        ) || part.name.starts_with("horn"));
                     ahead = body.centre(i).x > body.at(0).x;
                 }
             }

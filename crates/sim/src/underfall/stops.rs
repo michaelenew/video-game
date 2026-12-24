@@ -509,7 +509,7 @@ fn hard() -> &'static [growth::Plant] {
 /// of a point (centimetres), as its map metres.
 fn lit_by(p: (i32, i32)) -> Option<(i32, i32)> {
     let reach = (LIT_REACH * 100) as i64;
-    crystals::table()
+    crystals::lattice()
         .iter()
         .filter(|c| c.size >= LIT_SIZE)
         .map(|c| (c.at.x.raw() >> 16, c.at.z.raw() >> 16))

@@ -1,0 +1,87 @@
+diff --git a/crates/game/src/forms/cavern.rs b/crates/game/src/forms/cavern.rs
+index 18134c7e..4caba69a 100644
+--- a/crates/game/src/forms/cavern.rs
++++ b/crates/game/src/forms/cavern.rs
+@@ -144,6 +144,41 @@ pub fn lift(x: f32, z: f32) -> f32 {
+     }
+ }
+ 
++/// How much of [`lift`]'s noise is left as grain on the rock, and the most
++/// the underside goes up into its slab.
++const GRAIN: f32 = 0.4;
++
++/// **How far a fold hangs or a hollow is worn at a map point**, metres:
++/// the table's (`sim::underfall::geology::lift`), under nothing where it
++/// hangs.
++fn beds(x: f32, z: f32) -> f32 {
++    sim::underfall::geology::lift((x * 100.0) as i32, (z * 100.0) as i32) as f32 / 100.0
++}
++
++/// **Where the roof's rock is drawn**, metres above the slab's own flat
++/// underside (below it where a fold hangs). What hangs from it stands here.
++pub fn under(x: f32, z: f32) -> f32 {
++    (lift(x, z) * GRAIN + beds(x, z)).min(RELIEF)
++}
++
++/// **The tone of a bed that has slipped**: its steep face is in shadow, its
++/// long side catches the crystals' light, and it is banded along its depth.
++/// `hang` is how far down it is, metres, `steep` how much the face stands
++/// up, 0..1.
++fn bed_tone(hang: f32, steep: f32) -> f32 {
++    if hang < 0.3 {
++        return 1.0;
++    }
++    let band = if (hang / 3.2) as i32 % 2 == 0 {
++        1.2
++    } else {
++        0.84
++    };
++    let side = if steep > 0.45 { 0.5 } else { 1.25 };
++    let k = smooth(hang / 3.0);
++    1.0 + (band * side - 1.0) * k
++}
++
+ /// Where the day comes in: how open to a hole a point is, 0..1, and its
+ /// distance, metres.
+ fn opening(x: f32, z: f32) -> (f32, f32) {
+@@ -266,7 +301,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
+     // ---- The underside ----------------------------------------------------
+     let xs = lattice(min.x, max.x, cell);
+     let zs = lattice(min.z, max.z, cell);
+-    let hgt = |x: f32, z: f32| lift(x, z);
++    let hgt = under;
+     for j in 0..zs.len() - 1 {
+         for i in 0..xs.len() - 1 {
+             let (x0, x1, z0, z1) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
+@@ -309,11 +344,15 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
+                 for t in tris {
+                     let (a, b, c) = (pts[t[0]], pts[t[1]], pts[t[2]]);
+                     let m = (a + b + c) / 3.0 + centre;
+-                    let um = (u[t[0]] + u[t[1]] + u[t[2]]) / 3.0 / RELIEF;
++                    let mid = (u[t[0]] + u[t[1]] + u[t[2]]) / 3.0;
++                    let um = (mid / RELIEF).clamp(0.0, 1.0);
+                     let rock = under_rock(m, um);
+                     let raw = (b - a).cross(c - a).normalize_or(Vec3::NEG_Y);
+                     let facing = if raw.y > 0.0 { -raw } else { raw };
+                     let lit = Vec3::new(facing.x * 0.9, 0.0, facing.z * 0.9) + Vec3::Y * 0.5;
++                    let steep = Vec2::new(facing.x, facing.z).length();
++                    let tone = bed_tone(-beds(m.x, m.z), steep);
++                    let rock = rock.map(|v| (v * tone).min(1.0));
+                     let col = |v: Vec3| under_colour(p, rock, v.x + centre.x, v.z + centre.z);
+                     kit.glow_tri([a, b, c], Vec3::NEG_Y, lit, [col(a), col(b), col(c)]);
+                 }
+@@ -358,12 +397,12 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
+             if cx - r < min.x || cx + r > max.x || cz - r < min.z || cz + r > max.z {
+                 continue;
+             }
+-            let u = hgt(cx, cz);
++            let u = lift(cx, cz);
+             if u < 2.0 {
+                 continue;
+             }
+             let long = u * (0.55 + 0.4 * s1);
+-            let base_y = floor + u + 0.3;
++            let base_y = floor + hgt(cx, cz) + 0.3;
+             let tip = local(cx, base_y - long - 0.3, cz);
+             let ring: Vec<Vec3> = (0..6)
+                 .map(|k| {
