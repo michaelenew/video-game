@@ -25,6 +25,13 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
+**AWAKE (2026-12-24 14:22 to the hold at 19:20Z), two workers.** Order from the coordinator: 1 review of Underfall's re-pointing
+(done: three tests had been switched off for the new climb, live again; `climb course` was flown from the climb's own table,
+so the climb's three walks of 12-24 say nothing of whether the way is obvious); 2 rig/hops: the tester's own jumps, misses
+reported, the pilot taken from testers, a hands mode; 3 rig/passing: a long walk says what it passed; 4 blind walks on the line
+6ea23a28: three of the climb from waking (hands mode), three of the first hunt (`start underfall novice`), one of the giant tree
+and off it by a pod. Questions: was the way obvious, are the slabs seen as lifts, is the dodge known.
+
 **PARKED (2026-12-23), the last offer made: code at 098454c2, gate PASS in 892 s, 3169 passed. No workers. Wait to be woken.**
 Climb at skill 75 moved with the line, not with the rig: seeds 0-5 to the lookout 6/6 on 2009fcc8, 5/6 on 740d8390, and the
 same run for run with the rig's commits on top. Skill 100 still makes the lid in 96 s.

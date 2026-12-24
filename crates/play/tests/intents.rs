@@ -285,12 +285,6 @@ fn climb_from_the_apron_gets_the_novice_up_the_course() {
 /// pit, and at the end a size, not a verdict on the place.
 #[test]
 fn a_climb_that_ends_says_how_high_the_next_ground_is() {
-    // The old climb's: stepping stones past the landmark's height. The
-    // one-minute climb has slabs there, which `climb waterfall` does not
-    // ride; `climb course` does (`tests/climb_seam.rs`). For Rig to rule.
-    if sim::underfall::seam::LAID {
-        return;
-    }
     let (ax, az) = apron();
     let mut s = underfall();
     stand(&mut s, ax, az - 3.0);
@@ -311,6 +305,16 @@ fn a_climb_that_ends_says_how_high_the_next_ground_is() {
     println!("climbed from y {y0:.2} to y {y1:.2}");
     assert_eq!(reason(&r), "done", "{r}");
     let w = why(&r);
+    if sim::underfall::seam::LAID {
+        // The one-minute climb's stones go to its first rest, and a slab on from there, which
+        // `climb` does not ride: it ends so, with how much higher the target is.
+        assert!(
+            w.contains("the target is ") && w.contains(" m higher"),
+            "{w}"
+        );
+        assert!(y1 > 5.0, "only to y {y1:.1}, under the first rest");
+        return;
+    }
     // Past the fall's own height the climb goes on to the top of the line, and says how it
     // ended without a word of ground it has not seen.
     assert!(w.contains("past the top of waterfall"), "{w}");
