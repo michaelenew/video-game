@@ -984,8 +984,8 @@ fn a_swimmer_from_where_the_walkers_failed_stands_on_a_root() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// **Whoever stands on a low toe sees where to go**: a clear line from over
-/// its nose to the back of the long root or the forked root within fifteen
+/// **Whoever stands on a low toe sees where to go**: a line from over
+/// its nose that meets first the back of the long root or the forked root within fifteen
 /// metres of its end. The toe in the hollow walks up to the fork instead.
 #[test]
 fn from_each_low_toe_the_end_of_a_way_is_in_view() {
@@ -995,11 +995,25 @@ fn from_each_low_toe_the_end_of_a_way_is_in_view() {
             s.min.y <= cm(y) && s.max.y >= cm(y) && s.covers_at(cm(x), cm(z), cm(y), Fx::ZERO)
         })
     };
-    let clear = |a: (i32, i32, i32), b: (i32, i32, i32)| {
-        (1..200).all(|i| {
+    // Clear as far as the point, or as far as the way itself: the first wood
+    // met is that root, within fifteen metres of its end.
+    let sees = |a: (i32, i32, i32), b: (i32, i32, i32), k: usize| {
+        let way = &ROOTS[k];
+        let end = way.nodes[way.nodes.len() - 1];
+        let mine = root::root_solids(k);
+        for i in 1..200 {
             let at = |p: i32, q: i32| p + (q - p) * i / 200;
-            !solid(at(a.0, b.0), at(a.1, b.1), at(a.2, b.2))
-        })
+            let (x, y, z) = (at(a.0, b.0), at(a.1, b.1), at(a.2, b.2));
+            if solid(x, y, z) {
+                return gap((x, z), (end.x, end.z)) <= 1500
+                    && mine.iter().any(|s| {
+                        s.min.y <= cm(y)
+                            && s.max.y >= cm(y)
+                            && s.covers_at(cm(x), cm(z), cm(y), Fx::ZERO)
+                    });
+            }
+        }
+        true
     };
     let mut bad = Vec::new();
     // The flat toes: under the long root, and the far end of the arm
@@ -1012,7 +1026,7 @@ fn from_each_low_toe_the_end_of_a_way_is_in_view() {
             let len = root::root_length(way);
             (0..=1500).step_by(100).any(|short| {
                 let m = root::root_at(way, len - short);
-                clear(eye, (m.x, m.crest + 20, m.z))
+                sees(eye, (m.x, m.crest + 20, m.z), k)
             })
         });
         if !seen {

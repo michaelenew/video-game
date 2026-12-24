@@ -178,7 +178,8 @@ pub const ROOTS: [Root; 12] = [
     },
     // **The toes**: low spurs a swimmer climbs out on where the walls
     // between the roots are too high for a hand. A flat one is walked back
-    // off; the one in the hollow walks up to the fork. Keep them last.
+    // off; the one in the hollow walks up to the fork, and runs on to the
+    // shaft so that no swimmer goes round its end. Keep them last.
     Root {
         name: "the toe under the long root",
         nodes: &[
@@ -208,7 +209,7 @@ pub const ROOTS: [Root; 12] = [
         nodes: &[
             node(-14830, 67200, 620, 220, 450),
             node(-17436, 68145, 80, 250, 260),
-            node(-18000, 68350, NOSE, 250, 250),
+            node(-18900, 68300, NOSE, 250, 250),
         ],
         cleft: (0, 0, 0),
     },
