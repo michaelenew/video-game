@@ -1,5 +1,27 @@
 # Build budget
 
+## 2026-12-24: where the tests' time goes, function by function
+
+A sampling profiler hung on the test programs (a `SIGPROF` handler that keeps
+the stack, preloaded) said what each was really doing. Processor-seconds, old
+program and new run one after the other, on a machine that was also building:
+
+| Program | Before | After | Why |
+| --- | --- | --- | --- |
+| `sim underfall_reach` | 42 | 4 | `envelope::lands` built an arena and resolved a body on every frame of a jump, touching or not, for every gap from the near end |
+| `play seen` | 86 | 48 | a whole body built to say how big a creature is; an eye found again for every point of one look |
+| `sim underfall_catch` | 54 | 25 | the Brackenmaw on its loop |
+| `sim no_pops` | 44 | 25 | the same eye, found again for every creature |
+| `sim schools`, `sim breed` | 27, 25 | 20, 18 | a part's frame worked out at every question about it |
+| `sim underfall_water` | 25 | 18 | the lake swept three times; the Brackenmaw |
+| `play intents`, `morph`, `rig_faults` | 71, 46, 54 | 64, 36, 45 | the frames two legs of a walk share are played once |
+
+**What did not pay**: a square root by multiplications (slower than the three
+divisions it saved); leaving the Brackenmaw out of `underfall_course` and
+`fall_way` (no change); and measuring fewer of the ways at each point of the
+land, which is right to the bit and has not shown a gain outside the noise in
+`no_traps`, whose time is still the land's height, two thirds of it.
+
 ## 2026-12-23: a creature nobody asked about
 
 The full run had grown to about 720 s. Two of the longest programs were paying

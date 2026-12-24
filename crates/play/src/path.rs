@@ -360,6 +360,7 @@ impl Tried {
 /// A leg whose turn has not come, as far as it has been played beside the ones
 /// before it: `frames` of it, to the world at `at`, and how it ended if those
 /// were all of it.
+#[allow(clippy::redundant_allocation)] // The last to stand there takes the box itself.
 struct Waiting {
     /// As it was asked for: what is walked, if it is chosen.
     asked: Leg,
@@ -498,6 +499,7 @@ impl Rehearsals {
 
 impl Waiting {
     /// Set aside from the leg it was played beside.
+    #[allow(clippy::redundant_allocation)]
     fn part(
         &mut self,
         leg: Leg,

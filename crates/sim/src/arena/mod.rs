@@ -1511,16 +1511,17 @@ fn resolve_asking<const ASK: bool>(
         // the walk through every height is not taken.
         let reach = radius.add(RESOLVE_REACH);
         let (feet, head) = (pos.y, pos.y.add(height));
-        let touched = !ASK || ground
-            .near_between(
-                V3::new(pos.x.sub(reach), feet, pos.z.sub(reach)),
-                V3::new(pos.x.add(reach), head, pos.z.add(reach)),
-            )
-            .any(|s| {
-                head.raw() > s.min.y.raw()
-                    && feet.raw() < s.max.y.raw()
-                    && s.side_push(pos.x, pos.z, radius, feet, head).is_some()
-            });
+        let touched = !ASK
+            || ground
+                .near_between(
+                    V3::new(pos.x.sub(reach), feet, pos.z.sub(reach)),
+                    V3::new(pos.x.add(reach), head, pos.z.add(reach)),
+                )
+                .any(|s| {
+                    head.raw() > s.min.y.raw()
+                        && feet.raw() < s.max.y.raw()
+                        && s.side_push(pos.x, pos.z, radius, feet, head).is_some()
+                });
         let meets = touched.then(|| ground.around(pos, reach));
         for solid in meets.into_iter().flatten() {
             let feet = pos.y;
@@ -2992,7 +2993,10 @@ mod tests {
                 }
             }
         }
-        assert!(moved > 50_000 && free > 50_000, "{moved} moved, {free} free");
+        assert!(
+            moved > 50_000 && free > 50_000,
+            "{moved} moved, {free} free"
+        );
     }
 
     /// [`supported_among`], reading every box round the body.

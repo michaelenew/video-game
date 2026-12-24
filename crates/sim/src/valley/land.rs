@@ -734,9 +734,7 @@ impl Land {
         }
         if s.path && s.water.is_none() {
             // Water let into it no higher than there is here already is none.
-            if water.is_none_or(|w| s.flood.raw() > w.raw())
-                && flooded(up, s.flood.sub(floor_lo))
-            {
+            if water.is_none_or(|w| s.flood.raw() > w.raw()) && flooded(up, s.flood.sub(floor_lo)) {
                 return false;
             }
             let off = Fx::from_raw(off as i32);
@@ -1041,13 +1039,7 @@ impl Land {
     /// Sleeper or not, and with its body or not.
     /// `PRUNE` off, every piece near by is measured whether it can matter or
     /// not, which must come to the same (`tests`).
-    fn work_out_with<const PRUNE: bool>(
-        &self,
-        x: Fx,
-        z: Fx,
-        carved: bool,
-        body: bool,
-    ) -> Sample {
+    fn work_out_with<const PRUNE: bool>(&self, x: Fx, z: Fx, carved: bool, body: bool) -> Sample {
         let (px, pz) = (x.raw() as i64, z.raw() as i64);
         let mut best = SKY_HIGH;
         let mut best_rise = SKY_HIGH;
@@ -1097,8 +1089,7 @@ impl Land {
                 if PRUNE && edge.raw() > 0 {
                     let up = self.rises[((edge.raw() >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)];
                     let low = floor.add(up);
-                    let lowest =
-                        low.raw() < best.raw() || (dry && low.raw() < trail.raw());
+                    let lowest = low.raw() < best.raw() || (dry && low.raw() < trail.raw());
                     let wets = s.water.is_some() && up.raw() < s.wet_rise.raw();
                     let floods = s.flood.raw() > DRY.raw()
                         && water.is_none_or(|w| s.flood.raw() > w.raw())
@@ -1343,7 +1334,7 @@ mod tests {
                 for k in 0..200i64 {
                     let t = roll(1 << 16);
                     let round = [1i64 << 16, 1 << 19, 1 << 22][(k % 3) as usize];
-                    let on = |a: i64, b: i64| a + ((b - a) * t >> 16);
+                    let on = |a: i64, b: i64| a + (((b - a) * t) >> 16);
                     same(
                         on(s.a.0, s.b.0) + roll(2 * round) - round,
                         on(s.a.1, s.b.1) + roll(2 * round) - round,
