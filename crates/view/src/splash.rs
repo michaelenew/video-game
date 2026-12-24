@@ -303,6 +303,67 @@ pub fn hand_entry(before: &sim::World, after: &sim::World, seat: usize) -> Optio
     })
 }
 
+/// Frames between the rings of a treading swimmer's hands: a quarter of its
+/// scull.
+const SCULL_RING: u32 = 24;
+/// The depths, metres, at which a wading leg breaks the surface and leaves a
+/// ring where it goes in.
+const SHINS: (f32, f32) = (0.15, 0.85);
+/// Slower than this, metres a second, a wader leaves no rings.
+const STRIDING: f32 = 1.0;
+
+/// **The small rings of a body in the water that is not crawling**: at the
+/// hands of one treading, turn about, and at the shins of one striding
+/// through the shallows, once a footfall.
+pub fn stirred(before: &sim::World, after: &sim::World, seat: usize) -> Option<Mark> {
+    let (a, b) = (&before.players[seat], &after.players[seat]);
+    if !after.valley.on
+        || !matches!(b.action, sim::state::Action::Free)
+        || !after.is_present(seat)
+        || b.health <= 0
+    {
+        return None;
+    }
+    let at = |v: sim::Fx| v.to_f32_for_render();
+    let (vx, vz) = (at(b.vel.x), at(b.vel.z));
+    let speed = (vx * vx + vz * vz).sqrt();
+    let scale = crate::skeleton::build_for(b.class).scale;
+    let ground = after.terrain();
+    let swimming = sim::water::afloat(b, &ground);
+    let (left, side, ahead) = if swimming {
+        if speed >= CRAWLING || after.frame % SCULL_RING != 0 {
+            return None;
+        }
+        (after.frame / SCULL_RING % 2 == 0, 0.72, 0.15)
+    } else {
+        // A footfall is half a cycle of the stride.
+        if !b.grounded || speed < STRIDING || a.stride >> 15 == b.stride >> 15 {
+            return None;
+        }
+        (b.stride >> 15 == 0, 0.16, 0.3)
+    };
+    let water = sim::water::wet(&ground, b.pos)?;
+    if !swimming && !(SHINS.0..=SHINS.1).contains(&at(water.depth)) {
+        return None;
+    }
+    let side = if left { -side } else { side } * scale;
+    let ahead = ahead * scale;
+    let (fx, fz) = (at(b.facing.x), at(b.facing.z));
+    let origin = after.map_origin();
+    let surface = at(water.surface) + at(origin.y);
+    Some(Mark {
+        kind: Kind::Hand,
+        born: after.frame,
+        at: [
+            at(b.pos.x) + at(origin.x) + side * fz + ahead * fx,
+            surface,
+            at(b.pos.z) + at(origin.z) - side * fx + ahead * fz,
+        ],
+        surface,
+        travel: [0.0, 0.0],
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

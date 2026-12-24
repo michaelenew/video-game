@@ -95,6 +95,8 @@ pub struct PoseInput {
     /// `sim::tuning::water_float` under the surface and swims, on the
     /// simulation's frame ([`swim`]).
     pub swimming: bool,
+    /// The water its feet are under (`crate::wade`), if any.
+    pub wade: Option<crate::wade::Wade>,
     pub speed: f32,
     /// Strafe and forward velocity in the character's own frame.
     pub travel: [f32; 2],
@@ -157,6 +159,7 @@ impl PoseInput {
             crouching: view.crouching,
             floating: view.floating,
             swimming: view.afloat,
+            wade: view.wade,
             speed: view.speed,
             travel: view.travel,
             eased_speed: view.speed,
@@ -249,8 +252,10 @@ fn shape_of(input: PoseInput) -> Shape {
                     Holding::Shuffle { right: false } => 214,
                     Holding::Climb => 215,
                 }
-            } else if input.swimming {
-                // Treading water and swimming are one shape: the pose itself
+            } else if input.swimming
+                || input.wade.is_some_and(|w| w.depth > 0.1) && !input.floating && !input.crouching
+            {
+                // Wading, treading water and swimming are one shape: the pose itself
                 // runs from one to the other with the eased speed
                 // (`swim::pose`), and a fade on top of that only held a frozen
                 // frame.
@@ -502,7 +507,7 @@ impl Crossfade {
                 && input.speed > 0.3
                 && !crate::interp::swims_backward(input.travel) =>
             {
-                strafe.atan2(forward)
+                strafe.atan2(forward) * crate::wade::swim_share(&input)
             }
             _ => 0.0,
         };
@@ -528,14 +533,15 @@ impl Crossfade {
         // A swimmer carried backward is not stroking: its eased speed goes
         // toward nought, so it sculls upright and the dodge backward does not
         // end lying forward into a crawl.
-        let speed = if input.swimming && crate::interp::swims_backward(input.travel) {
+        let swum = crate::wade::swim_share(&input) > 0.5;
+        let speed = if swum && crate::interp::swims_backward(input.travel) {
             0.0
         } else {
             input.speed
         };
         // A swimmer gathers way slowly: the lie from upright to level is a
         // third of a second's work, not three frames'.
-        let rate = match input.swimming {
+        let rate = match swum {
             true if speed > self.speed => 0.06,
             _ if speed > self.speed => 0.20,
             _ => 0.075,
@@ -612,7 +618,7 @@ impl Crossfade {
 /// (`skeleton::other_reading`), and an arm near overhead is solved now one way
 /// and now the other: blended number by number across the two it would wind
 /// right round, between two poses that look alike.
-fn same_reading(mut from: Pose, to: &Pose) -> Pose {
+pub(crate) fn same_reading(mut from: Pose, to: &Pose) -> Pose {
     let skeleton = crate::pose::reference();
     for arm in [Joint::ArmL, Joint::ArmR] {
         let (a, b) = (from.angles(arm), to.angles(arm));
@@ -1040,10 +1046,32 @@ fn free(input: PoseInput) -> Pose {
     if let Some(hold) = input.ledge {
         return ledge(hold);
     }
+    // **In water**, drawn off its depth (`crate::wade`): the walk taken as
+    // the water lets it be, and past a body's head easing into the swim.
+    if let Some(wade) = input.wade
+        && !input.floating
+        && !input.crouching
+    {
+        let share = crate::wade::swim_share(&input);
+        if share >= 1.0 {
+            return crate::swim::free(&input);
+        }
+        // The water takes a landing: coming up out of a swim is not a fall.
+        let mut walk = input;
+        if wade.depth >= 0.9 {
+            walk.air_frames = 0;
+        }
+        let wading = crate::wade::over(&walk, wade, on_the_floor(walk));
+        if share <= 0.0 {
+            return wading;
+        }
+        let swim = crate::swim::free(&input);
+        return crate::wade::ease(wading, swim, share);
+    }
     // **Swimming** is not a flight: a body in deep water is never grounded
     // (`sim::water`), and would take the airborne pose without this.
     if input.swimming {
-        return crate::swim::pose(&input);
+        return crate::swim::free(&input);
     }
     if let Some(wall) = input.wall {
         return on_the_wall(input, wall);
@@ -1052,6 +1080,11 @@ fn free(input: PoseInput) -> Pose {
         return airborne(input);
     }
 
+    on_the_floor(input)
+}
+
+/// A body on its feet: standing, walking, running, or just landed.
+fn on_the_floor(input: PoseInput) -> Pose {
     // Landing, if the flight was long enough to be worth acknowledging.
     if input.air_frames >= LANDING_WORTH_PLAYING {
         let clip = if input.air_frames >= HARD_FALL {
