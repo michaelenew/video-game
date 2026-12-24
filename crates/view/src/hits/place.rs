@@ -23,6 +23,9 @@ pub struct Place {
     pub dir: [f32; 3],
     /// It came from a thing on the ground.
     pub ground: bool,
+    /// The middle of the part a swing struck, for drawing further into the
+    /// body than where it was met; `at` itself for anything else.
+    pub into: [f32; 3],
     /// Half the body's size: half its height, or a third of its length if
     /// that is more, metres.
     pub size: f32,
@@ -247,6 +250,7 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
         let dir = unit([away[0] * 0.5, 1.0, away[2] * 0.5]).unwrap_or([0.0, 1.0, 0.0]);
         Place {
             at,
+            into: at,
             dir,
             ground: true,
             size,
@@ -270,6 +274,7 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
         return Some(burning.map_or(
             Place {
                 at: [middle[0], hi[1], middle[2]],
+                into: [middle[0], hi[1], middle[2]],
                 dir: [0.0, 1.0, 0.0],
                 ground: false,
                 size,
@@ -327,6 +332,7 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
             at[1] = at[1].clamp(feet + LOW, feet + HIGH);
             return Some(Place {
                 at,
+                into: b.c,
                 dir,
                 ground: false,
                 size,
@@ -357,6 +363,7 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
     let t = t.clamp(BACK + reach.min(AHEAD), BACK + reach);
     Some(Place {
         at: [0, 1, 2].map(|k| from[k] + way[k] * t),
+        into: [0, 1, 2].map(|k| from[k] + way[k] * t),
         dir,
         ground: false,
         size,
