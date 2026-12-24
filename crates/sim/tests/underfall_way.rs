@@ -186,6 +186,13 @@ fn fork_run() -> Run {
     root_stretch("its fork", r, len - 300, 0)
 }
 
+/// A toe from where it is dry up to the root it grows from, short of the
+/// last metres, which are inside that root.
+fn toe_run(k: usize) -> Run {
+    let r = &ROOTS[k];
+    root_stretch("a toe", r, root::root_length(r) - 100, 250)
+}
+
 /// The arched root, from the bend up into the burl.
 fn arch_run() -> Run {
     let burl = &RESTS[0];
@@ -231,6 +238,8 @@ fn runs() -> Vec<Run> {
         stair_run(),
         arch_run(),
         fork_run(),
+        // The toe in the hollow, up out of the water to the fork.
+        toe_run(10),
     ]
 }
 
@@ -841,12 +850,7 @@ fn a_walk_off_any_side_or_end_kills_nobody_and_hangs_nobody() {
             walks += 1;
             match walk_off(&mut w, who, from, to) {
                 Ok(cost) => {
-                    // The one walk over 400: from the burl toward the bark
-                    // goes up the long root above the way and off its flank.
-                    // The root is as it was.
-                    let root_head = what == "the burl toward (-1, 1)" && cost <= 450;
-                    let cost = if root_head { 400 } else { cost };
-                    if cost > 400 {
+                    if cost > 250 {
                         println!("  {} {what}: {cost}", name(who));
                     }
                     free += (cost < 10) as i32;
@@ -892,7 +896,8 @@ fn a_walk_off_any_side_or_end_kills_nobody_and_hangs_nobody() {
         }
     }
     println!("{walks} walks off: {free} free, the worst {most} health");
-    assert!(most <= 400, "a walk off costs {most}");
+    // No single fall here takes more than a third of a bar.
+    assert!(most <= 334, "a walk off costs {most}");
     assert!(
         bad.is_empty(),
         "{} of {walks}:\n{}",
@@ -903,6 +908,116 @@ fn a_walk_off_any_side_or_end_kills_nobody_and_hangs_nobody() {
         free * 10 >= walks * 7,
         "most should cost nothing: {free} of {walks}"
     );
+}
+
+/// **Where the walkers failed** (2026-12-24, Rig's blind walks): swum from
+/// each place toward the tree with one jump a second, the Novice stands on a
+/// root inside twenty seconds.
+#[test]
+fn a_swimmer_from_where_the_walkers_failed_stands_on_a_root() {
+    let who = (Class::Champion, true);
+    let tries: [(i32, i32); 6] = [
+        (-10900, 60000),
+        (-14300, 61900),
+        (-13800, 65000),
+        (-10200, 66900),
+        (-18000, 68200),
+        (-17200, 68900),
+    ];
+    let mut bad = Vec::new();
+    for from in tries {
+        let mut w = world(who);
+        let at = wp(&w, from, -130);
+        stand(&mut w, at);
+        w.players[0].grounded = false;
+        let tree = wp(&w, root::AXIS, 0);
+        let up = wp(&w, (0, 0), 40).y;
+        let mut got = None;
+        let mut path = String::new();
+        for frame in 0..60 * 20 {
+            let p = &w.players[0];
+            let (bits, aim) = if p.ledge.is_some() {
+                let n = p.ledge.edge.normal;
+                (
+                    Input::W,
+                    sim::math::atan2_turns(n.z.neg(), n.x.neg()).raw() as u16,
+                )
+            } else {
+                let jump = if frame % 60 < 30 { Input::SPACE } else { 0 };
+                (Input::W | jump, yaw(p.pos, tree))
+            };
+            step(&mut w, bits, aim);
+            let p = &w.players[0];
+            if frame % 60 == 0 {
+                let q = p.pos.add(w.map_origin());
+                path += &format!(" ({:.0},{:.1},{:.0})", f(q.x), f(q.y), f(q.z));
+            }
+            // On a root, not on some stone of the lake.
+            let q = p.pos.add(w.map_origin());
+            let on_a_root = (0..ROOTS.len()).flat_map(root::root_solids).any(|s| {
+                s.covers_at(q.x, q.z, q.y.sub(cm(5)), cm(45))
+                    && sim::Fx::from_raw((s.max.y.raw() - q.y.raw()).abs()).raw() < cm(10).raw()
+            });
+            if p.grounded && p.pos.y.raw() >= up.raw() && on_a_root {
+                got = Some((frame, p.pos.add(w.map_origin())));
+                break;
+            }
+        }
+        println!("from {from:?} went{path}");
+        let p = w.players[0].pos.add(w.map_origin());
+        match got {
+            Some((frame, q)) => println!(
+                "from {from:?}: up in {:.1} s at ({:.1}, {:.1}, {:.1})",
+                frame as f32 / 60.0,
+                f(q.x),
+                f(q.y),
+                f(q.z)
+            ),
+            None => bad.push(format!(
+                "from {from:?}: ended at ({:.1}, {:.1}, {:.1})",
+                f(p.x),
+                f(p.y),
+                f(p.z)
+            )),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// **Whoever stands on a low toe sees where to go**: a clear line from over
+/// its nose to the back of the long root or the forked root within fifteen
+/// metres of its end. The toe in the hollow walks up to the fork instead.
+#[test]
+fn from_each_low_toe_the_end_of_a_way_is_in_view() {
+    let all = root::solids();
+    let solid = |x: i32, y: i32, z: i32| {
+        all.iter().any(|s| {
+            s.min.y <= cm(y) && s.max.y >= cm(y) && s.covers_at(cm(x), cm(z), cm(y), Fx::ZERO)
+        })
+    };
+    let clear = |a: (i32, i32, i32), b: (i32, i32, i32)| {
+        (1..200).all(|i| {
+            let at = |p: i32, q: i32| p + (q - p) * i / 200;
+            !solid(at(a.0, b.0), at(a.1, b.1), at(a.2, b.2))
+        })
+    };
+    let mut bad = Vec::new();
+    for r in ROOTS.iter().skip(8).take(2) {
+        let n = r.nodes[r.nodes.len() - 1];
+        let eye = (n.x, n.crest + 200, n.z);
+        let seen = [0, 2].iter().any(|&k| {
+            let way = &ROOTS[k];
+            let len = root::root_length(way);
+            (0..=1500).step_by(100).any(|short| {
+                let m = root::root_at(way, len - short);
+                clear(eye, (m.x, m.crest + 20, m.z))
+            })
+        });
+        if !seen {
+            bad.push(r.name);
+        }
+    }
+    assert!(bad.is_empty(), "no way in view from {bad:?}");
 }
 
 // --------------------------------------------------------- what it is beside

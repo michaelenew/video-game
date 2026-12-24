@@ -80,7 +80,7 @@ pub struct Bough {
 
 /// **The buttress roots**, bunched and uneven, a wide bare bay between the
 /// long root and the far great one, toward the wake ledge.
-pub const ROOTS: [Root; 8] = [
+pub const ROOTS: [Root; 11] = [
     Root {
         name: "the long root",
         nodes: &[
@@ -173,6 +173,38 @@ pub const ROOTS: [Root; 8] = [
             node(-28913, 67057, 1500, 200, 600),
             node(-31783, 67916, 500, 130, 450),
             node(-32850, 69098, -50, 80, 200),
+        ],
+        cleft: (0, 0, 0),
+    },
+    // **The toes**: low spurs a swimmer climbs out on where the walls
+    // between the roots are too high for a hand. Keep them last; the one in
+    // the hollow walks up to the fork, the others are walked back off.
+    Root {
+        name: "the toe under the long root",
+        nodes: &[
+            node(-17300, 62900, 250, 200, 350),
+            node(-16990, 61969, 80, 250, 260),
+            node(-16800, 61400, NOSE, 250, 250),
+        ],
+        cleft: (0, 0, 0),
+    },
+    Root {
+        name: "the toe between the roots",
+        nodes: &[
+            node(-15500, 64200, 250, 200, 350),
+            node(-14914, 64815, 80, 280, 290),
+            node(-14500, 65250, NOSE, 280, 280),
+        ],
+        cleft: (0, 0, 0),
+    },
+    Root {
+        name: "the toe in the hollow",
+        nodes: &[
+            node(-14830, 67200, 620, 200, 450),
+            node(-15200, 67800, 500, 200, 450),
+            node(-16400, 68300, 300, 200, 450),
+            node(-17400, 68331, 80, 250, 260),
+            node(-18000, 68350, NOSE, 250, 250),
         ],
         cleft: (0, 0, 0),
     },
@@ -554,6 +586,7 @@ fn walked(k: usize, crest: i32) -> Option<i32> {
     match k {
         0 if crest <= 2600 => Some(WALKED),
         2 | 3 if crest <= 800 => Some(TREAD),
+        8.. => Some(TREAD),
         _ => None,
     }
 }
