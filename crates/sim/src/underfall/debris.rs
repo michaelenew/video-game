@@ -28,7 +28,6 @@
 //! 0.24 m).
 
 use crate::arena::{Material, Solid};
-use crate::fixed::Fx;
 
 use super::layout::{FACE, LANDING_Y, LIP_Y};
 use super::ledge::{self, ROCKS};
@@ -109,26 +108,19 @@ pub fn faces() -> [(i32, i32); 4] {
     ]
 }
 
-/// **A fallen block**, turned: its middle's `x`, half its width along the
-/// face, the `z` its back must reach at both corners and the `z` of the middle
-/// of its front, its foot and its top (centimetres), and the turn in
-/// thousandths of a whole one (28 is ten degrees).
-fn block(x: i32, half: i32, back: i32, front: i32, y: (i32, i32), turn: i32) -> Solid {
-    // How far a corner of the back swings out from the face: the sine of a
-    // small turn, near enough.
-    let swing = half * turn.abs() * 63 / 10_000;
-    let back = back - swing;
-    let c = crate::arena::cm;
-    Solid::turned(
-        c(x),
-        c((back + front) / 2),
-        c(y.0),
-        c(y.1),
-        c(half),
-        c((front - back) / 2),
-        Fx::ratio(turn, 1000),
-        Material::Rock,
-    )
+fn cm_box(lo: [i32; 3], hi: [i32; 3]) -> Solid {
+    Solid::cm(lo, hi, Material::Rock)
+}
+
+/// A boulder that did not make the heap: a squared block of rock, not a
+/// round one (a body that falls on a cone is thrown off it).
+fn boulder_box(x: i32, z: i32, w: i32, d: i32, y0: i32, h: i32) -> Solid {
+    cm_box([x - w / 2, y0, z - d], [x + w / 2, y0 + h, z])
+}
+
+#[allow(dead_code)]
+fn boulder(x: i32, z: i32, r: i32, y0: i32, h: i32) -> Solid {
+    cm_box([x - r, y0, z - r * 9 / 10], [x + r, y0 + h, z + r * 9 / 10])
 }
 
 /// One flight against one face: three treads, each sitting on the one before
@@ -158,12 +150,10 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
     // that has no room on it and nothing in a walker's hands lets go, so it
     // hung there, still (`docs/world/water10/README.md`, `tests/
     // underfall_hang.rs`: 326 of 15,832 walks off the landing and the
-    // terraces round the heap ended so). Each tread is now 0.85 m wider
+    // terraces round the heap ended so). Each tread is now 0.5 m wider
     // than the one below on both flanks, so the body that would hang from a
     // lower rim has the tread above in its head and there is no rim to
-    // catch; the top tread's rim and each front step's are clear. (0.5 m
-    // while they lay square to the face: turned, one left and the next right,
-    // a corner of the lower stood out from under the upper again.)
+    // catch; the top tread's rim and each front step's are clear.
     let cx = sx + jitter(seed, 2, 25);
     let base = 300 + (mix(seed, 3) % 20) as i32 + if level == 0 { 0 } else { 80 };
     let mut under = floor * 100;
@@ -171,22 +161,10 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
         let s = seed.wrapping_add(k as u32 * 7);
         let t = floor * 100 + k * rise + if k == 3 { 0 } else { jitter(s, 5, 15) };
         let reach = z0 + (4 - k) * run + jitter(s, 1, 40);
-        let half = base + (k - 1) * 85;
-        // No two lie the same way: one left, the next right, and each a
-        // little off the middle.
-        let lies = 9 + (mix(s, 6) % 10) as i32;
-        let turn = if (seed as i32 + k) % 2 == 0 {
-            lies
-        } else {
-            -lies
-        };
-        out.push(block(
-            cx + jitter(s, 7, 30),
-            half,
-            z0 - embed,
-            reach,
-            (under, t),
-            turn,
+        let half = base + (k - 1) * 50;
+        out.push(cm_box(
+            [cx - half, under, z0 - embed],
+            [cx + half, t, reach],
         ));
         // A slab spilled beside it, lower and further out, one side then
         // the other; the first two treads' only.
@@ -203,13 +181,9 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
             } else {
                 (edge - w, edge)
             };
-            out.push(block(
-                (a + b) / 2,
-                (b - a) / 2,
-                z0 - embed,
-                reach + 60,
-                (floor * 100, floor * 100 + k * rise - 110),
-                -turn - 8 * side,
+            out.push(cm_box(
+                [a, floor * 100, z0 - embed],
+                [b, floor * 100 + k * rise - 110, reach + 60],
             ));
         }
         under = t;
@@ -229,14 +203,7 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
         let cx = sx + if west { -off } else { off };
         let hi_z =
             (z0 + 150 + (mix(s, 5) % (reach_max - z0 - 150).max(1) as u32) as i32).min(reach_max);
-        out.push(block(
-            cx,
-            w / 2,
-            hi_z - d,
-            hi_z,
-            (floor * 100, floor * 100 + h),
-            jitter(s, 6, 42),
-        ));
+        out.push(boulder_box(cx, hi_z, w, d, floor * 100, h));
     }
 }
 

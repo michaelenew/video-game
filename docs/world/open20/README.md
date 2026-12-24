@@ -23,3 +23,8 @@ there is no figure yet, so a voice comes from nowhere; the light posts over the 
 
 **Moving the hunter, tried and not taken (2026-12-24)**, `hunter_moved.jpg`: above where they lie now, below at (-2450, 4500, 2450). Further
 right and back the arm is no clearer, the legs run off the ledge's edge into the wagon, and the figure loses the pale rock behind it.
+
+**The heap's rocks turned, tried and held back (2026-12-24)**: `way_back_turned.jpg`, `turned_heap.patch.txt`. It reads as fallen rock at last,
+and a Novice climbs it in 5 s, but the testers' walker was tuned on the square one: of ten layouts none passed `play`'s `walk_back_up`, `morph`
+and `take_piece` together. Next: agree with Rig on what the walker must stand, then turn them. The first turned version also made two falls by
+the far heap 1.3 m too long (`underfall_catch`), so only the heap by the wagon is to turn.
