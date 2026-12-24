@@ -75,8 +75,8 @@ fn the_owners_three_drops_into_the_shallows_cost_little() {
 fn the_deeper_the_water_the_less_a_fall_costs() {
     let w = world(Class::Champion, ArenaId::UNDERFALL);
     let mut by_depth: Vec<(f32, i32)> = Vec::new();
-    for z in 100..220 {
-        for x in [-24, -12, 0, 12] {
+    for z in (126..620).step_by(3) {
+        for x in [-60, -44, -30, -12, 12, 40] {
             let Some((paid, old, depth)) = dropped(&w, x as f32, z as f32, 30.0, 36.0) else {
                 continue;
             };
