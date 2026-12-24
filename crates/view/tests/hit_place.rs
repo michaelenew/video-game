@@ -74,3 +74,24 @@ fn a_tick_nobody_is_named_for_is_met_over_the_fire_under_it() {
     ));
     assert!(place(&w, 0, None).unwrap().ground);
 }
+
+#[test]
+fn a_fire_named_for_the_arm_that_cast_it_is_still_met_over_the_fire() {
+    let mut w = beside_a_ridgeback();
+    let under = w.monsters[0].as_ref().unwrap().pos;
+    w.effects[0] = Some(Effect::cast(
+        EffectKind::FirePillar,
+        0,
+        Class::Elementalist,
+        2,
+        under,
+        V3::ZERO,
+        Fx::ONE,
+    ));
+    let by = By {
+        seat: 0,
+        kind: 2,
+        effect: None,
+    };
+    assert!(place(&w, 0, Some(by)).unwrap().ground);
+}

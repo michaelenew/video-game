@@ -292,6 +292,19 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
     if let Some(e) = thrown.filter(|e| on_the_ground(e.kind)) {
         return Some(from_ground(v3(e.pos)));
     }
+    // The first hit of a move that leaves something burning is named for the
+    // arm that cast it: what that move left is what met the body.
+    let left = w.effects.iter().flatten().find(|e| {
+        let off = sub(v3(e.pos), middle);
+        by.effect.is_none()
+            && e.owner == by.seat
+            && e.slot == by.kind
+            && on_the_ground(e.kind)
+            && off[0] * off[0] + off[2] * off[2] < UNDER * UNDER
+    });
+    if let Some(e) = left {
+        return Some(from_ground(v3(e.pos)));
+    }
     let dir = level(sub(middle, from))
         .or_else(|| level(sub(middle, chest)))
         .unwrap_or([1.0, 0.0, 0.0]);
