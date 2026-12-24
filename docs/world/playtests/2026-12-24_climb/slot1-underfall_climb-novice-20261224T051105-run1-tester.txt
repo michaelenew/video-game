@@ -1,0 +1,75 @@
+REPORT
+
+Played `underfall_climb novice`, taking Elementalist at the top, to frame 36264 (session clock 10:04), with well over 100 command lines. Much of the moving and part of the fighting was done by the game's own bot verbs (`climb`, `go`, `fight`), not by me by hand.
+
+1. What I did, in order
+   frame 0: started as a Novice on grass; a huge pillar ahead, water, a moving blue fall to the right; landmark "course d10 ahead".
+   frame 22: looked round; lakestilts and a "six-legged creature" far off.
+   frame 27: looked up; a hole of blue sky in the roof with blocks and discs hanging under it.
+   frames 142-176: walked round the pillar; `goto` refused (10 m face, deep water).
+   frames 321 and 403: `climb course` twice; each ended in a fall of about 4 m.
+   frames 438-621: tried to look at the pillar from closer and saw mostly blank grey; brackenmaw first listed far off.
+   frames 648-682: saw a brown stick on the grass, walked over, `take` said nothing within reach.
+   frames 942-1056: jumped by hand off the shore near a stone block and ended up in shallow water.
+   frame 1226: `climb course` got me onto floating discs at y 4.5.
+   frames 1443-1548: `climb waterfall` ended at y 5.8, then the stone I stood on carried me up (y 7.6, 13.9, 29.9).
+   frames 1728-2628: found myself back low at y 5.8 on a disc with a pale rod; waited, nothing moved.
+   frames 2905-3085: went back to the same spot and rode up again, to y 46.
+   frames 3696-4466: climbed to y 50.6; looked over the lake; `take` at the rod did nothing, punching it did nothing.
+   frame 6745: `climb course` took me 14 steps and came out on top of the roof at y 190, under open sky.
+   frame 6844: took Elementalist at the "broken rock by the way out".
+   frames 6954-7094: raised a stone (lmb), then saw a fire pillar (mmb).
+   frames 7724-10359: walked up to a 6 m red two-legged creature and started a fight with it.
+   frame ~10575: killed it with a fire pillar; I had 123 of 1000 hp.
+   frames 11281-11978: saw a ledged rock tower; `climb` got me one short pillar up (y 194.5), then back to the base; an orange stick-like thing on a ledge that I never reached.
+   frames 13644-14383: crossed to a mountain with a spiral stair, following brown slabs on the ground.
+   frames 15239-16391: climbed to y 213.5; raised stones to get over a wall, got as high as y 217 in the air, fell back to the ledge.
+   frames 19647-22485: watched a herd for 20 s, approached a many-legged crawler, returned to the hole.
+   frames 22995-28523: tried to reach the thin coloured beams; `go` kept refusing because of the drop; ran from a six-legged creature (25449-25910); walked round the hole.
+   frames 29222-29472: held forward toward the edge and walked straight off it.
+   frames 29472-29952: fell from y 180 to y 53, looking down on the whole cave.
+   frame ~30086: "fell -- you wake at -21,24, whole"; hp back to 1000.
+   frames 30396-30835: found the beams standing on the ground a few metres from where I woke; `take` said nothing to take.
+   frames 32065-33885: watched the lakestilt herd; at 33885 I was "hanging-by-the-hands" without having meant to.
+   frames 34619-34690: saw the brackenmaw (6790/7000) by the herd; the game said the herd bolted.
+   frames 34834-36264: a 0.5 m four-legged creature rushed me repeatedly; fought it without killing it; watched a swarm of orange dots come over the water.
+
+2. The moments
+   Arrival: I expected a tutorial patch. I got a cave with a roof, a pillar, water and a sky hole overhead (frames 0-27). I looked up and kept trying to get there.
+   First sight: far-off lakestilts and a six-legged shape meant little (frame 22). The first thing I turned toward and walked up to was the red two-legged creature (frames 7124-7881). I closed to 7 m and stood looking at it for 2 s (frame 8001) before hitting it.
+   First fight: frames 8001-10575. I expected my new powers to make it quick. A raised stone hit for 66, fire pillars for 116-123. Its "crack" attack hit me several times even when I dodged sideways (frames 8255, 8507, 8756). It got under and on top of me; the bot said "none of these blows reaches" (frames 9575, 10359) and the camera showed only sky or red body. I finished its last 15 hp after backing off. I went from 1000 to 123 hp.
+   First death: did not die, as far as the game said. The nearest thing was walking off the hole at about frame 29300 with 123 hp. I expected to die on landing; instead it said I woke whole (frame ~30086).
+
+3. Where I was lost, bored or stuck
+   frames 27-1056: could not find where the climb began. I tried `climb course` twice, `goto` to several places, looking up, and a blind jump.
+   frames 1968-2628: waited on a still disc after the first ride, not knowing whether the stone would move again or why it had.
+   frames 3891-4486: stuck on the y 50.6 disc; tried the rod (walk, take, punch, wait) and `go` to the next slab.
+   frames 14383-17920: the spiral stair. `climb mountain` took a side branch that ended at a wall, then reported "0 steps" from the bottom; I never got up the main stair.
+   frames 22995-29222: trying to reach the beams; long walks over flat green, the dullest stretch.
+   frames 9575-10411: in the fight, could not see or aim with the creature on top of me.
+
+3b. Where I was when I stopped, and why
+   frame 36264: standing on the shore at 948 hp, a small creature winding up at me and the swarm 19 m ahead. Something else: I had passed the 10-minute and hundred-command minimum and decided to stop.
+   Still wanted to do: climb the spiral stair to its top; reach the orange thing on the tower ledge; fight or follow the brackenmaw; see what the swarm does; go to the far waterfall and the bone-like shape by it. Nothing in the game forbade these; I decided to stop (the stair had already defeated me once).
+
+4. I wish I could ...
+   know which stone is the one that lifts (trying to climb, frames 1548-2628)
+   know what the pale rods are for (frames 2628-4466)
+   see the creature when it is on top of me (the fight, frames 10359-10443)
+   climb onto my own raised stones reliably (getting over the wall, frames 15716-16391)
+   be shown where a stair starts (the mountain, frames 17332-17920)
+   do something with the coloured beams once I stood by them (frames 30815-30835)
+   be asked, or warned, before walking off a 190 m hole (frame 29252)
+   find a way down that is not falling (frames 22642-22815, `go down` had nothing)
+
+5. It would be cool if ...
+   raised stones stacked into a stair I could build.
+   the beams had something at their base that told me what they were.
+   the fall from the lid were a thing you could steer, with the cave below as the reward. It was already the best view I had.
+   the broken rock showed what a class does before I chose it.
+
+6. Would I go on? Yes. Coming out of the roof into open sky (frame 6745) and then falling back through it (frames 29472-29952) made me want to see what else connects. What would put me off is the guesswork about where climbing works, and long flat walks between things.
+
+7. Answers at pauses
+   The game asked no question at any pause.
+
