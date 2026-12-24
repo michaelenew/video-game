@@ -7,6 +7,11 @@
 //!
 //! `--from 18,24,30` starts the fighter that many metres off, a fight each;
 //! `--flesh off` fights the plan's tubes (`sim::breed::build::flesh`);
+//! `--by beginner|easy|normal|hard|expert` plays as well as that person would
+//! (`hunt::duel::Level`), not as well as the plan can; `--knows` backs out of
+//! what is answered by being out of its range, where the plan dodges it;
+//! `--walks` never dodges, but walks aside and jumps; `--crowd` leaves every
+//! other kind of the place alive where it lives, and it fights what comes;
 //! `--reach` prints what a level swing and a level shot meet of each, no fight.
 //!
 //! `--kind` is a row of `sim::breed::bred::TABLE` (0 to `world::KINDS - 1`, 28
@@ -50,8 +55,8 @@ fn show(f: &Fight) {
         f.starts, f.reactable, f.aimed_at_me, f.landed, f.answered
     );
     println!(
-        "  the fighter: {} swings, {} blows landed on it, {} dodges",
-        f.swings, f.hits_dealt, f.dodges
+        "  the fighter: {} swings, {} blows landed on it, {} dodges; {} others killed, at most {} round it",
+        f.swings, f.hits_dealt, f.dodges, f.others, f.round_it
     );
     let (moves, n) = sim::breed::world::moves_of(f.kind);
     for (k, hurt, part, off, doing) in &f.blows {
@@ -247,6 +252,26 @@ fn main() {
         return;
     }
     let novice = std::env::args().any(|a| a == "--novice");
+    // `--by beginner|easy|normal|hard|expert`: played as well as that person
+    // would (`hunt::duel::Level`), not as the plan can.
+    let by = arg("--by").map(|n| {
+        hunt::duel::Level::ALL
+            .into_iter()
+            .find(|l| l.name() == n)
+            .unwrap_or_else(|| panic!("--by {n}: no such player"))
+            .skill()
+    });
+    let flag = |n: &str| std::env::args().any(|a| a == n);
+    let how = bred::How {
+        novice,
+        by,
+        // `--knows`: backs out of what is answered by being out of range.
+        knows: flag("--knows"),
+        // `--walks`: never dodges, but walks aside and jumps.
+        walks: flag("--walks"),
+        // `--crowd`: everything else that lives there is alive too.
+        crowd: flag("--crowd"),
+    };
     let repeats: u32 = arg("--repeats").and_then(|n| n.parse().ok()).unwrap_or(1);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
@@ -259,7 +284,7 @@ fn main() {
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
             for &standoff in &standoffs {
-                let f = bred::play_from(kind, class, novice, seed, limit, standoff);
+                let f = bred::play_from(kind, class, how, seed, limit, standoff);
                 println!(" {} seed {seed} from {standoff} m:", f.class);
                 show(&f);
             }

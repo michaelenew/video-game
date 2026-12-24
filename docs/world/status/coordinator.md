@@ -2476,3 +2476,16 @@ Underfall round 13 goes now.
   building: mergecheck's first cold build since Cargo.toml changed).
 - Systems woken for one job: joining a room from the menu fails in the
   page check (found by Creature; not shown to be the line's or theirs).
+
+## 2026-12-24 13:36 UTC — Creature's skins, legs out of stone and steadier swarms merged
+
+- Merged whole (fast-forward): `claude/world-creatures` f53bb252; gated
+  at 4ab26233 on the line 2dceaed3: PASS 741 s, 3522 passed; the commit
+  after it is two documents. Page load still running when merged: the
+  one step expected to fail is the menu join, which is the page check's
+  (a press longer than a slow frame taken for a drag), found by Engine.
+- Skins for rows 31, 3, 25; row 30 narrowed; legs out of stone (row 2:
+  20% -> under 1%); swarm members no longer jump while walking; the
+  hunt tool sees a death, plays as a person, a crowd, no dodge.
+- For the owner: company makes the cavern hard, not any one animal; the
+  dodge is worth almost nothing there.

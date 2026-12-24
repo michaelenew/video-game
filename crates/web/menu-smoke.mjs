@@ -40,8 +40,17 @@ const page = async (name) => {
   const p = await context.newPage();
   p.on('console', (m) => m.type() === 'error' && errors.push(`${name} console: ${m.text()}`));
   p.on('pageerror', (e) => errors.push(`${name} page: ${e.message}`));
+  // Showing, as `smoke.mjs` hears it: clicks before that go to nobody.
+  let shown = false;
+  p.on('console', (m) => {
+    if (m.text().startsWith('opening: cover lifts')) shown = true;
+  });
   await p.goto(`${url}${url.includes('?') ? '&' : '?'}board=tabs`, { waitUntil: 'load', timeout: 120_000 });
-  await p.waitForTimeout(25_000);
+  const began = Date.now();
+  while (!shown && Date.now() - began < 240_000) await p.waitForTimeout(1_000);
+  if (!shown) errors.push(`the ${name} tab did not show its first view in four minutes`);
+  await p.waitForTimeout(8_000);
+  console.log(`${name} tab showing after ${Math.round((Date.now() - began) / 1000)} s`);
   return p;
 };
 const status = (p) => p.evaluate(() => document.getElementById('online-status')?.textContent ?? '');
