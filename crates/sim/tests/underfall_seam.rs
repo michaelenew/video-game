@@ -1338,6 +1338,8 @@ fn the_decoys_are_not_on_the_ground() {
         ground
             .around(at, Fx::ratio(1, 2))
             .filter(|s| s.covers_at(at.x, at.z, s.max.y, Fx::ZERO) && s.max.y < Fx::from_int(8))
+            // The first rest hangs now where the great boulder stood.
+            .filter(|s| (f(s.max.y) - RESTS[0].top as f32 / 100.0).abs() > 0.05)
             .map(|s| f(s.max.y))
             .fold(f32::MIN, f32::max)
     };
@@ -1989,7 +1991,7 @@ fn a_jump_at_the_fall_lands_on_the_next_stand() {
     let mut bad = Vec::new();
     for (name, class) in bodies() {
         let (mut asked, mut slab) = (0, 0);
-        for (from, on, r) in [("A2", &[1usize, 2][..], 1.7f32), ("R0", &[3][..], 3.9)] {
+        for (from, on, r) in [("A2", &[1usize, 2][..], 1.7f32), ("R0", &[3][..], 3.8)] {
             let m = &seam::STONES[on[0]];
             let (mx, mz) = (m.at.0 as f32 / 100.0, m.at.1 as f32 / 100.0);
             for (across, ahead) in [(0.0, 1.0), (0.4, 0.8), (-0.4, 0.8), (0.0, 0.5), (0.2, 0.9)] {
@@ -2172,12 +2174,12 @@ fn a_novice_running_at_the_first_slab_lands_on_it() {
     const FROM: [(i32, i32, i32); 6] = [
         // As they stood about the old middle, turned with the way: straight
         // ahead now, a quarter less.
-        (-10, 56480, 85),
-        (110, 56460, 90),
-        (190, 56400, 96),
-        (-90, 56440, 76),
-        (50, 56320, 88),
-        (20, 56420, 85),
+        (150, 56370, 85),
+        (270, 56350, 90),
+        (350, 56290, 96),
+        (70, 56330, 76),
+        (210, 56210, 88),
+        (180, 56310, 85),
     ];
     let mut bad = Vec::new();
     for (x, z, deg) in FROM {
