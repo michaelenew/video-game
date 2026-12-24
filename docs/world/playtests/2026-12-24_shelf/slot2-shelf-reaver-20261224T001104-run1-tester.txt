@@ -1,0 +1,75 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf reaver`. Saw my blue figure, a grass shelf, a sheer drop, rock towers ahead, and two creatures listed far off.
+   frame 82: Looked down over the edge and saw stepping stones and water below.
+   frame 176-678: Tried rmb (the shadow goes out about 9 m and comes back after a few seconds), q (a ring of steel-grey blades around the shadow), mmb and e.
+   frame 798-2109: Walked along pinkish slabs toward the "mountain"; `go mountain` stopped when a small four-legged creature came into view.
+   frame 2714: It wound up a spit; I dodged right.
+   frame 3529: Killed it (b17) without taking damage, mostly with `do attack`.
+   frame 3555-10513: Saw a "lid hole" landmark about 600 m off and walked there across a flat plain, stopping and restarting several times.
+   frame 8872: Saw it as a huge dark hole in the plain.
+   frame 9167-10513: Fought a 2 m four-legged creature; Sentence hit for 80 (by 9359); it hit me for 60 (in the command ending 9927) and 24 (10386); killed it at 10513.
+   frame 11300: Looked straight down into the hole and saw a whole valley with trees, water and orange dots under the plain.
+   frame 13466: `go tree` took me to a spot on the plain 189 m above the tree.
+   frame 13466-18151: Walked back and went up to a 6 m two-legged creature that stood still while I was 1.1 m from it.
+   frame 18342-18866: Attacked it; it hit me for 25 and 34s; I killed it (1115 hp).
+   frame 19598: Back at my starting place.
+   frame 29132: Another try at `go tree` had landed me on the plain again (24052), so I walked back to the start again.
+   frame 29545: Got down onto the first floating stone, 27 m below the shelf.
+   frame 30461: Under the plain: an enormous cavern with red planks, hanging rocks, a forest, a lake, and the "brackenmaw" with 7000 hp.
+   frame 31910-33043: Worked down the stones beside the waterfall until the bot said it was getting no nearer.
+   frame 33083-33543: Ran and jumped off a stone, fell about 80 m into the lake, took no damage.
+   frame 33603: Looked up: the falls, the loose rocks and a patch of blue sky through the hole.
+   frame 33667-42237: Swam to a herd of lakestilts.
+   frame 42281-43096: The herd bolted, the leader charged, and I fought. Took 40 + 40 + 100 + 100 + 40. Killed two, one of them a "young" one.
+   frame 43156-55259: Tried to travel to the brackenmaw (camera inside a lakestilt at 43180; ledges at 52922 and 55259).
+   frame 55259-55579: Jumped off a ledge; "fell -- you wake at -21,24, whole", hp back to 750.
+   frame 55663: From that spot the brackenmaw was 64 m below me.
+   frame 56297-56328: Walked in; it pounced (amber shape on the ground) and hit me for 60.
+   frame 56328-57731: `do attack` for about 23 seconds of game time: hits up to 336; it "staggers: it is bleeding now" (56721), "badly hurt" (57078), "nearly done" (57304), "limps away to its den" (57355), then the reply said "the brackenmaw falls" (by 57731). I ended on 517 hp.
+   frame 57834-57934: Tried q, jump and lmb over the body, then looked up from the valley floor at the waterfall and the roof.
+
+2. The moments
+   Arrival:
+     frame 0: I expected an arena with something to hit. I got a wide shelf with a drop beside me and two creatures hundreds or tens of metres away. I turned right round and then looked over the edge (frames 22-82).
+   First sight:
+     frame 1281-2109 (first creature I walked up to): I expected a big monster. It was a 1.2 m red thing that mostly stood. I watched it for 6 seconds (2139-2499), then approached.
+     frame 30461 (the cavern): I had thought the drop was just the edge of the map. I stopped travelling, turned to look at the brackenmaw and the crag (30525, 30565), and decided to go down.
+   First fight:
+     frame 2714-3529: I expected the spit to hurt and dodged it. I never lost any hp, and the bot's `do attack` did nearly all the work.
+   First death: did not die.
+     Around frame 55336 a jump off a ledge ended with "fell -- you wake at -21,24, whole". I expected a hurt or a death. It put me back healed, much closer to the boss than I had managed to get on purpose.
+
+3. Where I was lost, bored or stuck
+   frames 3555-8832: A long walk over featureless green. `go` stopped again and again with "the way there is not all on ground you have seen; look round first". I looked round and repeated it.
+   frames 13466 and 24052: `go tree` twice walked me to the point on the roof above the tree. The tree was 189 m below, and there was no hint of how to get down from there.
+   frames 14143-17412: The same "unseen" stops on the way back.
+   frames 19638-29132: A 5,000-frame walk back with nothing happening.
+   frames 30461, 31910, 33043, 52922, 55259: The bot stopped on stones or ledges because the next step was too high.
+   frame 18342: Fighting the giant, the view was pure sky. Frame 42489 and 43180: the view was one flat colour, inside a creature.
+   After frame 43180: A `go` command timed out on my side after 60 s, though the game had kept going (47811).
+
+3b. Where I was when I stopped, and why
+   frame 57934: Standing on the valley floor next to where the brackenmaw fell, looking at the waterfall. Why: something else. I had passed the minimum time and command count and decided to stop, with the boss down.
+   What I still wanted to do: follow the blood sign (seen at 57731), find the brackenmaw's den, go near the orange swarm (my approach at 57731 came back "stuck: no way on from here"), climb the "crag", and climb back up the fall. Only the swarm was blocked by the game; the rest was my choice.
+
+4. I wish I could ...
+   know a way down from the plain other than finding the one stair (frame 13466, trying to reach the tree).
+   see through or past a creature when I am standing against it (frames 18342, 42489, 43180, trying to see what I was hitting).
+   tell what my shadow is for: I sent it, saw blades, but could not tell what it did that my own blade did not (frames 218-678, 9205-9239).
+   walk a long way without the walk stopping for unseen ground (frames 5266-17412, trying to reach the lid hole and get back).
+   tell whether the brackenmaw had limped off or died (frames 57355-57731).
+
+5. It would be cool if ...
+   the roof plain had something to find along the way; the walk across it was empty (frames 3555-8832).
+   there were a visible way or marker down at the lid hole, so the valley seen at frame 11300 could be reached from there.
+   the fall into the lake had a splash or some impact; I fell about 80 m and nothing marked it (frames 33243-33543).
+   the herd reacted to losing its young one in a way I could read (frame 43096; I noticed I felt a bit bad about that kill).
+
+6. Would I go on? Why, or why not?
+   Yes, for the places. The cavern under the plain (30461) and the view up from the lake (33603) made me want to see the rest of it. Less for the fighting: a 6 m creature (18866) and a 7000 hp boss (57731) both fell to me repeating one attack command, so I did not learn much about fighting them.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+
