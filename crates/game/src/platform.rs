@@ -46,7 +46,7 @@ use std::sync::OnceLock;
 ///
 /// A `Vec` and a linear scan: this is built once at startup and read a dozen
 /// times, so the frame budget has no opinion about it and neither should we.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pairs: Vec<(String, Option<String>)>,
 }
@@ -143,6 +143,11 @@ impl Options {
         }
     }
 
+    /// Nothing was said at all.
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+
     /// Give a name a value, replacing any it had. How the Esc menu writes a
     /// room it has just made into the settings a link is built from.
     pub fn set(&mut self, name: &str, value: &str) {
@@ -179,6 +184,9 @@ impl Options {
         }
     }
 }
+
+/// Whether a menu offers to quit: a page is left by leaving it.
+pub const QUITS: bool = cfg!(not(target_arch = "wasm32"));
 
 /// Percent-decoding, plus `+` for a space.
 ///

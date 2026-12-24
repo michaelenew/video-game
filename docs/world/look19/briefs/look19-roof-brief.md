@@ -1,0 +1,23 @@
+# The Underfall's roof, drawn from its geology
+
+Read /home/user/video-game/target/look19-common.md first; it binds you. Worktree /home/user/video-game/.claude/worktrees/stones, branch look19/roof: Look's head with Underfall's table merged (1267bf98). Display :42. Pictures docs/world/look19/roof/. Scratch: your own subfolder `roof19/` of /tmp/claude-0/s/178128826696/scratchpad/.
+
+The owner, playing: the roof "still seems unfinished. The crystals don't look good, the roots are too evenly placed. This should register as something natural, crystals grow in clusters and on places that it makes sense for minerals to be deposited. The roof needs to have some more structure and interest. Right now it reads like someone added crystals with a brownian noise generator."
+
+THE TABLE, `sim::underfall::geology` (read its header; docs/world/roof21/README.md; look at docs/world/roof21/seen/before_after.jpg, plan_below.png): `line(k)` of 7 `CRACKS` (x, z, width in cm; `.deep`, `.kind` Seam or Rooted), `lift(x, z)` in cm (smooth, 0 at the holes; two great folds hang 13-14 m, steep on one side), `ROOTS` (six lines with thickness), `crystals::table()` (190 clusters, seven great; `size` now to 18 m: find whatever assumed 1 to 5). Nothing in crates/sim changes by you.
+
+WHERE THE DRAWING IS: crates/game/src/forms/cavern.rs `roof()` and its own noise `lift` (8 m cells near, 16 far), crates/game/src/crystal.rs and crates/look/src/crystal.rs (shards, the baked light field, the pool of 8 moving lights), crates/game/src/forms/lid.rs (the hashed roots, vines and drips along the rim).
+
+In this order, looking at each before the next, from the wake ledge first:
+1. FOLDS: the roof's mesh from the table's `lift`, with a little of today's noise as grain only. Rock beds that slipped: steep side in shadow, long side catching the crystals' light. A fold must be SEEN from the wake ledge in that light; if slope alone does not do it, use tone along the beds. The edges at both holes and at the mountains must meet what they meet today.
+2. CRACKS: a strip of its own along each line, sharp lips, dark and deep inside, the rock beside it stained: pale mineral and damp for a Seam, dark earth and root hair for a Rooted one. Any width from 2 m must show from below; tapering out.
+3. CRYSTALS: standing out of the crack at their feet. A great one is a few great blades of unequal size from one root, leaning apart, with small ones round its foot; not a hundred equal shards. Facets that catch light, clear at the edges and brighter at the core; the glow a halo and not a fog ball. The way out is the brightest line on the roof.
+4. ROOTS from ROOTS, thick at the trunk, thinning, gripping the crack's lips, a few hairs. The hashed fringe along the old rent's rim goes; a few short strands may stay under a pine that stands at a hole's edge.
+5. LIGHT: gathered in pools, dark between, but the pit no darker than today where it is played. Measure the ground's light before and after at points every 40 m along the way: the wreck (-34, 34), the terraces to the lake (-24, 77), then x -30 to 0 to (0, 550); and the Brackenmaw's near shore round (-10, 120). A table of numbers in the README, and a picture at the darkest. If a place falls dark, first give the great ones more reach.
+COST: the roof is large. Triangles, meshes in view and mesh memory before and after, at the wake ledge, the shore and the apron. No allocation in a frame. A new material goes on `game::warm`; no new uniform buffer.
+JUDGE at the wake ledge, the shore by the wreck, the apron, and looking straight up from the lake. Ask: does it look like rock that cracked, let water through and grew crystals, or like decoration?
+
+NEWER, 02:00Z (merged into your branch): the table grew. 321 clusters, small ones strung along the seams; `geology::GREAT` says how each great one grew: Burst, Spar, Comb, or Curtain along a fold's lip. **Draw the four differently**, so that from the wake ledge they are not four round glows: a Burst leans out all ways, a Spar is one or two huge blades, a Comb is a row along the crack, a Curtain hangs along the fold's edge. The glow follows the shape and is not a ball. If the strung small ones read as beads on a string, say so with a picture: the lead asked Underfall for runs with gaps.
+The even fringe of hanging roots along the old rim is the one thing the owner named that is still on screen: do step 4's removal early, as its own commit, so it can go out alone.
+
+NEWEST, 02:01Z (merged): every crystal in the table now hangs from the FLAT roof, so the table can land before the drawing. When you draw the folds, add `geology::lift(x, z)` (cm, at the cluster's x and z) to its `at.y`, in the shards, the halo, the baked light and the moving lights alike.

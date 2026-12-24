@@ -1,0 +1,1242 @@
+# Applies to 2af29b64235ee407f7c3e140d7546fbe89903e61 (claude/world-underfall). The climb's proof, wt/climb24 at 0caa5692: NOT to land without the owner's and Engine's yes.
+diff --git a/crates/game/src/stream.rs b/crates/game/src/stream.rs
+index 1725b88d..07d3c0c3 100644
+--- a/crates/game/src/stream.rs
++++ b/crates/game/src/stream.rs
+@@ -575,7 +575,8 @@ pub fn stream(
+     }
+     let alpha = sim.clock.alpha();
+     for (d, &(e, mid)) in atlas.drifts.iter().zip(&st.drifts) {
+-        let (a, b) = (v3(d.offset(sim.prev.frame)), v3(d.offset(w.frame)));
++        // PROOF: a ridden slab is where its world says (`underfall::proof`).
++        let (a, b) = (v3(sim.prev.drift_offset(d)), v3(w.drift_offset(d)));
+         if let Ok(mut t) = moving.get_mut(e) {
+             t.translation = mid + a.lerp(b, alpha);
+         }
+diff --git a/crates/sim/src/drift.rs b/crates/sim/src/drift.rs
+index e8bb9fa5..68a0b485 100644
+--- a/crates/sim/src/drift.rs
++++ b/crates/sim/src/drift.rs
+@@ -276,8 +276,8 @@ impl World {
+                 .any(|i| d.near(self.players[i].pos.add(o), reach))
+             {
+                 let d = d.moved(V3::ZERO.sub(o));
+-                let on_its_way = d.step(self.frame) != V3::ZERO;
+-                ground.raise_moving(d.at(self.frame), on_its_way);
++                let on_its_way = !d.ridden() && d.step(self.frame) != V3::ZERO;
++                ground.raise_moving(self.drift_box(&d), on_its_way);
+             }
+         }
+     }
+@@ -285,28 +285,44 @@ impl World {
+     /// **Move every body holding on to a drift with it**, from where it was
+     /// last frame to where it is this one: before anybody steps, so a body's
+     /// own step starts from where the drift took it.
+-    pub(crate) fn carry_riders(&mut self) -> Carried {
++    pub(crate) fn carry_riders(&mut self, slab: Option<(Solid, V3)>) -> Carried {
+         let mut carried: Carried = [None; MAX_PLAYERS];
+         let frame = self.frame;
+         let reach = near_reach();
+         let seats = self.drift_seats();
+         let (list, o) = self.drift_list();
+         for (k, d) in list.iter().enumerate() {
++            // PROOF: a ridden drift's clock is the world's, and has run
++            // already (`World::tend_the_slabs`): where it was, and its step.
++            let ridden = slab.filter(|_| d.ridden());
+             for i in seats.clone() {
+                 let p = &mut self.players[i];
+                 if carried[i].is_some() || !d.near(p.pos.add(o), reach) {
+                     continue;
+                 }
+-                let was = d.moved(V3::ZERO.sub(o)).at(frame.wrapping_sub(1));
++                let (was, step) = ridden.unwrap_or_else(|| {
++                    let was = d.moved(V3::ZERO.sub(o)).at(frame.wrapping_sub(1));
++                    (was, d.step(frame))
++                });
+                 if attached(p, &was).is_some() {
+-                    carry(p, d.step(frame));
+-                    carried[i] = Some((k, d.velocity(frame)));
++                    carry(p, step);
++                    let v = step.scale(Fx::from_int(crate::TICK_HZ as i32));
++                    carried[i] = Some((k, v));
+                 }
+             }
+         }
+         carried
+     }
+ 
++    /// PROOF, Engine's to rule on (`underfall::proof`): run the clock of a
++    /// drift that is ridden, before the ground of the frame is read, so the
++    /// ground has it where its riders are about to be carried.
++    pub(crate) fn tend_the_slabs(&mut self) -> Option<(Solid, V3)> {
++        let (list, o) = self.drift_list();
++        let d = list.iter().find(|d| d.ridden())?;
++        Some(self.tend_the_slab(&d.moved(V3::ZERO.sub(o))))
++    }
++
+     /// **A body that let go keeps the drift's speed**: after the step, any
+     /// body carried this frame that no longer holds on to the drift that
+     /// carried it -- jumped, walked off, kicked away -- has its velocity
+@@ -326,8 +342,8 @@ impl World {
+             if let Some((k, v)) = held
+                 && let Some(d) = list.get(k)
+             {
++                let now = self.drift_box(&d.moved(V3::ZERO.sub(o)));
+                 let p = &mut self.players[i];
+-                let now = d.moved(V3::ZERO.sub(o)).at(frame);
+                 if attached(p, &now).is_none() && !p.grounded && !p.aboard() {
+                     p.vel = p.vel.add(v);
+                 }
+@@ -339,7 +355,8 @@ impl World {
+                     continue;
+                 }
+                 let d = d.moved(V3::ZERO.sub(o));
+-                if attached(p, &d.at(frame)) == Some(Hold::Against) {
++                // A ridden slab is too thin to kick off: nothing to take off.
++                if !d.ridden() && attached(p, &d.at(frame)) == Some(Hold::Against) {
+                     p.vel.y = p.vel.y.sub(d.velocity(frame).y);
+                     break;
+                 }
+diff --git a/crates/sim/src/state.rs b/crates/sim/src/state.rs
+index bfd13414..c50c06eb 100644
+--- a/crates/sim/src/state.rs
++++ b/crates/sim/src/state.rs
+@@ -483,6 +483,12 @@ pub struct Player {
+     /// off.
+     pub haul: u16,
+     pub haul_to: V3,
++    /// PROOF, Engine's to rule on (`underfall::proof`): which of the climb's
++    /// rests this fighter last lit, 0 none; and frames left of being drawn
++    /// back to it as light, out of how many.
++    pub lit: u8,
++    pub drawn: u16,
++    pub drawn_of: u16,
+     /// How fast that haul reels, in metres a second.
+     ///
+     /// Per haul rather than one knob, because the two things that arm one want
+@@ -1423,7 +1429,7 @@ impl Player {
+     /// hit asks before it lands -- `Action::invulnerable` is only the dodge's
+     /// half of it.
+     pub fn untouchable(&self) -> bool {
+-        self.action.invulnerable() || dual::veiled(self)
++        self.action.invulnerable() || dual::veiled(self) || self.drawn > 0
+     }
+ 
+     /// Grey just opened: it holds for `tuning::grey_grace` before it fades.
+@@ -1672,6 +1678,9 @@ impl Default for Player {
+             air_stall: 0,
+             haul: 0,
+             haul_to: V3::ZERO,
++            lit: 0,
++            drawn: 0,
++            drawn_of: 0,
+             haul_speed: Fx::ZERO,
+             air_stalls: 0,
+             carpets: 0,
+@@ -1839,6 +1848,9 @@ pub struct World {
+     /// [`crate::underfall::trail`]): a ring of marks. Blank, and not hashed,
+     /// until it has bled.
+     pub trail: crate::underfall::trail::Trail,
++    /// PROOF, Engine's to rule on (`underfall::proof`): how far up its rise
++    /// the climb's slab is, in frames.
++    pub lift: u16,
+     /// **A jump course's runs**, one per fighter: the furthest gate reached,
+     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
+     /// arena that is not a course.
+@@ -2002,6 +2014,7 @@ impl World {
+             pack: None,
+             lore: Lore::NONE,
+             trail: crate::underfall::trail::Trail::NONE,
++            lift: 0,
+             course: [crate::course::Run::default(); MAX_PLAYERS],
+             paused: false,
+             seats: MAX_PLAYERS as u8,
+@@ -3735,6 +3748,8 @@ impl World {
+                 input.bits = p.kit.press(input.bits);
+             }
+         }
++        // PROOF, Engine's to rule on: the ridden slab's clock.
++        let slab = self.tend_the_slabs();
+         let here = self.terrain();
+         let here = &here;
+         if let Phase::RoundOver { winner, left } = self.phase {
+@@ -4027,7 +4042,12 @@ impl World {
+         // before anybody steps or is seen: every body on a moving stone, or
+         // hanging from or sliding down one, starts the frame where the stone
+         // took it.
+-        let carried = self.carry_riders();
++        let carried = self.carry_riders(slab);
++        // PROOF, Engine's to rule on: light catches (`underfall::proof`).
++        let was_drawn: [bool; MAX_PLAYERS] = std::array::from_fn(|i| self.players[i].drawn > 0);
++        self.tend_the_catch(here, &mut inputs);
++        let drawn: [bool; MAX_PLAYERS] =
++            std::array::from_fn(|i| self.players[i].drawn > 0 || was_drawn[i]);
+ 
+         // Everything the aiming ray can meet, as it stood at the top of the
+         // frame. Copied rather than borrowed because the loop below takes each
+@@ -4053,6 +4073,12 @@ impl World {
+                 p.frozen = p.frozen.saturating_sub(1);
+                 continue;
+             }
++            // PROOF: drawn back as light, she was moved by `tend_the_catch`.
++            if drawn[i] {
++                advance_clocks(p);
++                step_aloft(p, &field, here, None);
++                continue;
++            }
+             let scene = Scene {
+                 stones: &field,
+                 players: &seen,
+@@ -5360,6 +5386,11 @@ impl World {
+         let mut h = Fnv::new();
+         h.write_u64(tuning);
+         h.write_u32(self.frame);
++        // PROOF (`underfall::proof`): only while set, so every pin stays.
++        if self.lift != 0 {
++            h.write_u32(0x6c69_6674);
++            h.write_u32(self.lift as u32);
++        }
+         if self.ids != [0; MAX_PLAYERS] {
+             h.write_u32(0x6964_7321);
+             for id in self.ids {
+@@ -13737,6 +13768,11 @@ fn hash_player(h: &mut Fnv, p: &Player) {
+     h.write_u32(p.jump_hold as u32);
+     h.write_u32(p.air_stall as u32);
+     h.write_u32(p.haul as u32);
++    // PROOF (`underfall::proof`): only while set, so every pin stays.
++    if p.lit != 0 || p.drawn != 0 {
++        h.write_u32(0x6c69_7400 | p.lit as u32);
++        h.write_u32(p.drawn as u32 | (p.drawn_of as u32) << 16);
++    }
+     hash_v3(h, &p.haul_to);
+     h.write_i32(p.haul_speed.raw());
+     // The carpets in the byte above, so a fighter who never lays one hashes
+@@ -14188,6 +14224,8 @@ fn separate_bodies(players: &mut [Player; MAX_PLAYERS], present: usize) {
+             && p.action.attack_kind() == Some(moves::champion::THOUSAND_CUTS)
+             && rushing(p).is_some())
+             || (p.haul > 0 && p.class == Class::DualMage && dual::veiled(p))
++            // PROOF: a body drawn back as light pushes nobody.
++            || p.drawn > 0
+     };
+     if players.iter().any(through) {
+         return;
+diff --git a/crates/sim/src/underfall/course.rs b/crates/sim/src/underfall/course.rs
+index 4d9f073b..94bc6e70 100644
+--- a/crates/sim/src/underfall/course.rs
++++ b/crates/sim/src/underfall/course.rs
+@@ -2161,6 +2161,10 @@ pub fn drifts() -> Vec<Drift> {
+ pub fn put(plan: &mut crate::atlas::Plan) {
+     plan.extras.extend(solids());
+     plan.drifts.extend(drifts());
++    // PROOF, Engine's to rule on (`super::proof`): the rest's crystal and the
++    // slab that rises.
++    plan.extras.push(super::proof::crystal());
++    plan.drifts.push(super::proof::slab());
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/sim/src/underfall/mod.rs b/crates/sim/src/underfall/mod.rs
+index cbd92eaa..4c514bf2 100644
+--- a/crates/sim/src/underfall/mod.rs
++++ b/crates/sim/src/underfall/mod.rs
+@@ -38,6 +38,7 @@ pub mod lip;
+ pub mod lures;
+ pub mod orders;
+ pub mod perch;
++pub mod proof;
+ pub mod rent;
+ pub mod roof;
+ pub mod scramble;
+diff --git a/crates/sim/src/underfall/proof.rs b/crates/sim/src/underfall/proof.rs
+new file mode 100644
+index 00000000..ed23572e
+--- /dev/null
++++ b/crates/sim/src/underfall/proof.rs
+@@ -0,0 +1,326 @@
++//! **PROOF, Engine's to rule on: light catches, stone carries**
++//! (`docs/world/climb22/README.md`, built in `docs/world/climb24/README.md`).
++//! One lit rest on today's climb that draws a faller back, and one slab beside
++//! it that rises while it is stood on. Ugly on purpose; nothing is laid out
++//! again and no stone moved. Nothing here goes to the main line without the
++//! Engine lead's yes: the state it adds to the snapshot is
++//! [`World::lift`], `Player::lit` and `Player::drawn`, and that is all of it.
++//! None of the three is a position, so `World::shift` moves none.
++//!
++//! The numbers are constants here and not knobs, for the proof only.
++
++use super::course::{self, Stand};
++use crate::arena::{Material, Solid, Terrain, cm};
++use crate::drift::{Drift, Hold, attached};
++use crate::fixed::Fx;
++use crate::input::Input;
++use crate::math::{V3, smoothstep};
++use crate::state::{Action, Ledge, MAX_PLAYERS, Player, World};
++use crate::tuning as t;
++
++/// The lit rest: its place on the line ([`course::Course::line`]).
++pub const REST_LINE: usize = 23;
++/// The slab: its middle (map centimetres), half its width, how thick.
++pub const SLAB_AT: (i32, i32) = (-3807, 55313);
++pub const SLAB_HALF: i32 = 170;
++pub const SLAB_THICK: i32 = 60;
++/// How far it rises, centimetres: from the rest's height to the height of the
++/// line's stone 41, which is a jump off it at the top.
++pub const SLAB_RISE: i32 = 3665;
++/// Its cruising speed up, centimetres a second (600 and 1600 were measured).
++pub const SLAB_SPEED: i32 = 1600;
++/// Frames it takes to come to that speed, and to stop from it.
++pub const SLAB_EASE: i32 = 30;
++/// How many times faster it goes back.
++pub const SLAB_BACK: u16 = 2;
++/// How high over the slab a body in the air is still riding it, centimetres.
++pub const SLAB_OVER: i32 = 600;
++/// A body is caught this far under its last footing, centimetres.
++pub const CATCH_DROP: i32 = 900;
++/// Frames of being drawn back, at the least.
++pub const DRAW_FRAMES: u16 = 120;
++/// The fastest the draw goes, centimetres a second (25 m/s with a hair to spare for
++/// the rounding of a frame): a longer way takes longer.
++pub const DRAW_SPEED: i32 = 2475;
++/// Health the catch costs (never the last point).
++pub const CATCH_COST: i32 = 0;
++/// The climb's own ground, map centimetres: `(x0, x1, z0, z1)`.
++pub const GROUND: (i32, i32, i32, i32) = (-6200, 2600, 52000, 60000);
++/// The crystal on the rest, from the rest's middle, centimetres: a stand-in
++/// that does not yet light.
++pub const CRYSTAL_OFF: (i32, i32) = (-250, -95);
++/// Where else on the rest a faller is set down, if somebody stands at its
++/// middle: from the middle, centimetres.
++const ASIDE: [(i32, i32); 5] = [(0, 0), (120, 0), (-120, 0), (0, 120), (0, -120)];
++/// How near another body counts as standing there, centimetres.
++const CROWDED: i32 = 100;
++
++/// The lit rest's stone.
++pub fn rest() -> &'static Stand {
++    let c = course::course();
++    &c.stands[c.line[REST_LINE]]
++}
++
++/// The crystal on it, in map coordinates.
++pub fn crystal() -> Solid {
++    let r = rest();
++    let (x, z) = (r.at.0 + CRYSTAL_OFF.0, r.at.1 + CRYSTAL_OFF.1);
++    Solid::round(
++        cm(x),
++        cm(z),
++        cm(r.top - 30),
++        cm(r.top + 220),
++        cm(35),
++        cm(15),
++        Material::Crystal,
++    )
++}
++
++/// The frames the slab takes from the bottom to the top.
++pub const fn slab_frames() -> u16 {
++    ((SLAB_RISE * 60 + SLAB_SPEED / 2) / SLAB_SPEED + SLAB_EASE) as u16
++}
++
++/// How far up its travel the slab is, `p` frames into its rise: speeding up
++/// for [`SLAB_EASE`] frames, steady, and slowing for as many.
++pub fn slab_share(p: u16) -> Fx {
++    let (whole, a) = (slab_frames() as i32, SLAB_EASE);
++    let p = (p as i32).clamp(0, whole);
++    let twice = if p < a {
++        p * p
++    } else if p <= whole - a {
++        2 * a * p - a * a
++    } else {
++        2 * a * (whole - a) - (whole - p) * (whole - p)
++    };
++    Fx::ratio(twice, 2 * a * (whole - a))
++}
++
++/// **The slab**, at its bottom, in map coordinates: a drift with no clock
++/// ([`Drift::ridden`]).
++pub fn slab() -> Drift {
++    let top = rest().top;
++    Drift {
++        solid: Solid::cm(
++            [
++                SLAB_AT.0 - SLAB_HALF,
++                top - SLAB_THICK,
++                SLAB_AT.1 - SLAB_HALF,
++            ],
++            [SLAB_AT.0 + SLAB_HALF, top, SLAB_AT.1 + SLAB_HALF],
++            Material::Rock,
++        ),
++        travel: V3::new(Fx::ZERO, cm(SLAB_RISE), Fx::ZERO),
++        wait: 0,
++        go: 0,
++        stay: 0,
++        back: 0,
++        phase: 0,
++    }
++}
++
++impl Drift {
++    /// **Moved by being ridden, not by the clock**: a drift with no cycle.
++    /// How far it is up is the world's ([`World::lift`]).
++    pub const fn ridden(&self) -> bool {
++        self.period() == 0
++    }
++}
++
++impl World {
++    /// Where a drift is from its first stop, this frame.
++    pub fn drift_offset(&self, d: &Drift) -> V3 {
++        if d.ridden() {
++            d.travel.scale(slab_share(self.lift))
++        } else {
++            d.offset(self.frame)
++        }
++    }
++
++    /// **A drift's box this frame**, given in the world's coordinates.
++    pub fn drift_box(&self, d: &Drift) -> Solid {
++        let off = self.drift_offset(d);
++        Solid {
++            min: d.solid.min.add(off),
++            max: d.solid.max.add(off),
++            ..d.solid
++        }
++    }
++
++    /// **A frame of the slab's clock**, `d` in the world's coordinates: up
++    /// while anybody rides it, back when nobody does, held while somebody is
++    /// under it. Answers where its box was, and how far it moved.
++    pub(crate) fn tend_the_slab(&mut self, d: &Drift) -> (Solid, V3) {
++        let was = self.drift_box(d);
++        let before = self.drift_offset(d);
++        let r = t::body_radius();
++        let seats = self.present();
++        let riding = self.players.iter().take(seats).any(|p| {
++            if p.health <= 0 || p.drawn > 0 || p.aboard() {
++                return false;
++            }
++            match attached(p, &was) {
++                Some(Hold::On | Hold::Hanging) => true,
++                // Jumping on a slab on its way is riding it still.
++                _ => {
++                    self.lift > 0
++                        && !p.grounded
++                        && was.over(p.pos.x, p.pos.z, r)
++                        && p.pos.y.raw() >= was.max.y.sub(Fx::ratio(1, 4)).raw()
++                        && p.pos.y.raw() < was.max.y.add(cm(SLAB_OVER)).raw()
++                }
++            }
++        });
++        if riding {
++            self.lift = (self.lift + 1).min(slab_frames());
++        } else if self.lift > 0 {
++            let next = self.lift.saturating_sub(SLAB_BACK);
++            let low = d.travel.scale(slab_share(next)).y.add(d.solid.min.y);
++            let under = self.players.iter().take(seats).any(|p| {
++                p.health > 0
++                    && p.drawn == 0
++                    && was.over(p.pos.x, p.pos.z, r)
++                    && p.pos.y.raw() < was.max.y.sub(Fx::ratio(1, 4)).raw()
++                    && p.pos.y.add(t::body_height()).add(Fx::ratio(1, 4)).raw() > low.raw()
++            });
++            if !under {
++                self.lift = next;
++            }
++        }
++        (was, self.drift_offset(d).sub(before))
++    }
++
++    /// The climb's lit rest as a box in this world's coordinates.
++    fn lit_rest(&self) -> Solid {
++        let s = rest().solid();
++        let o = self.map_origin();
++        Solid {
++            min: s.min.sub(o),
++            max: s.max.sub(o),
++            ..s
++        }
++    }
++
++    /// **Light catches**: lights the rest for whoever stands on it, takes up
++    /// a fighter who lit it and is falling, and draws the taken ones back.
++    /// A drawn fighter's buttons are not heard.
++    pub(crate) fn tend_the_catch(&mut self, ground: &Terrain, inputs: &mut [Input; MAX_PLAYERS]) {
++        if !(self.valley.on && super::is(self.arena)) {
++            // Taken out of the Underfall mid-catch: nothing is held over.
++            for p in &mut self.players {
++                (p.lit, p.drawn, p.drawn_of) = (0, 0, 0);
++            }
++            return;
++        }
++        let rest_box = self.lit_rest();
++        let top = rest_box.max.y;
++        let origin = self.map_origin();
++        let middle = V3::new(cm(rest().at.0), top.add(origin.y), cm(rest().at.1)).sub(origin);
++        let seats = self.present();
++        for i in 0..seats {
++            let p = self.players[i];
++            let mut taken = false;
++            if p.drawn == 0 {
++                let feet = p.pos.y.sub(top);
++                if p.grounded
++                    && p.health > 0
++                    && feet.abs().raw() < Fx::ratio(1, 4).raw()
++                    && rest_box.over(p.pos.x, p.pos.z, t::body_radius())
++                {
++                    self.players[i].lit = 1;
++                }
++                if self.falls_to_the_light(i, ground, inputs[i]) {
++                    let p = &mut self.players[i];
++                    taken = true;
++                    p.action = Action::Free;
++                    p.haul = 0;
++                    p.ledge = Ledge::NONE;
++                    p.vel = V3::ZERO;
++                    p.sliding = false;
++                    p.health -= CATCH_COST.min(p.health - 1);
++                } else {
++                    continue;
++                }
++            }
++            inputs[i].bits = 0;
++            // Set down where nobody stands.
++            let spot = ASIDE
++                .iter()
++                .map(|&(x, z)| middle.add(V3::new(cm(x), Fx::ZERO, cm(z))))
++                .find(|at| {
++                    (0..seats).all(|j| {
++                        let q = &self.players[j];
++                        j == i || q.drawn > 0 || q.pos.sub(*at).len().raw() > cm(CROWDED).raw()
++                    })
++                })
++                .unwrap_or(middle);
++            if taken {
++                let p = &mut self.players[i];
++                p.drawn_of = draw_frames(spot.sub(p.pos).len());
++                p.drawn = p.drawn_of;
++            }
++            draw_back(&mut self.players[i], spot, ground.lowest());
++        }
++    }
++
++    /// Is this fighter's fall one the light takes up?
++    fn falls_to_the_light(&self, i: usize, ground: &Terrain, input: Input) -> bool {
++        let p = &self.players[i];
++        if p.lit == 0
++            || p.health <= 0
++            || p.frozen > 0
++            || p.grounded
++            || p.aboard()
++            || p.ledge.is_some()
++            || p.vel.y.raw() >= 0
++            || input.has(Input::CROUCH)
++            || matches!(p.action, Action::Held { .. })
++            || p.fall_over.raw() <= ground.lowest().raw()
++        {
++            return false;
++        }
++        let at = p.pos.add(self.map_origin());
++        let over = at.x.raw() > cm(GROUND.0).raw()
++            && at.x.raw() < cm(GROUND.1).raw()
++            && at.z.raw() > cm(GROUND.2).raw()
++            && at.z.raw() < cm(GROUND.3).raw();
++        // `fall_over` is the last footing less the free fall.
++        let footing = p.fall_over.add(t::fall_free());
++        over && p.pos.y.raw() < footing.sub(cm(CATCH_DROP)).raw()
++    }
++}
++
++/// How many frames a draw of this length takes: [`DRAW_FRAMES`], or what
++/// keeps its peak, one and a half times its mean, at [`DRAW_SPEED`].
++pub fn draw_frames(far: Fx) -> u16 {
++    let per_metre = Fx::ratio(3 * 60 * 100, 2 * DRAW_SPEED);
++    (far.mul(per_metre).to_int() + 1).max(DRAW_FRAMES as i32) as u16
++}
++
++/// **A frame of the way back**: eased at both ends, and worked out from where
++/// the body is, so nothing about where it began is kept.
++fn draw_back(p: &mut Player, spot: V3, lowest: Fx) {
++    let whole = p.drawn_of as i32;
++    let done = whole - p.drawn as i32;
++    let now = smoothstep(Fx::ratio(done, whole));
++    let next = smoothstep(Fx::ratio(done + 1, whole));
++    let left = Fx::ONE.sub(now);
++    let share = if p.drawn <= 1 || left.raw() <= 0 {
++        Fx::ONE
++    } else {
++        next.sub(now).div(left)
++    };
++    let step = spot.sub(p.pos).scale(share);
++    p.pos = if p.drawn <= 1 { spot } else { p.pos.add(step) };
++    p.vel = step.scale(Fx::from_int(crate::TICK_HZ as i32));
++    p.grounded = false;
++    // No fall is counted, on the way or at the end of it.
++    p.fall_over = lowest;
++    p.drawn -= 1;
++    if p.drawn == 0 {
++        p.drawn_of = 0;
++        p.vel = V3::ZERO;
++        p.grounded = true;
++        p.fall_over = spot.y.sub(t::fall_free()).max(lowest);
++    }
++}
+diff --git a/crates/sim/tests/knobs.rs b/crates/sim/tests/knobs.rs
+index 57580e9f..faec4db8 100644
+--- a/crates/sim/tests/knobs.rs
++++ b/crates/sim/tests/knobs.rs
+@@ -64,6 +64,11 @@ const LEVEL_DATA: &[&str] = &[
+     // units, sized against the real jumps measured by
+     // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
+     "course.rs",
++    // PROOF, Engine's to rule on (`docs/world/climb24/README.md`): the lit
++    // rest, the slab and the catch on the climb, level data and frames for a
++    // proof on a branch; a feel number here goes to the Oven before the main
++    // line.
++    "proof.rs",
+     // Where the caravan's wreck lies in the Underfall, and the metres a
+     // blow is counted within: level data, walked to by `play`.
+     "wreck.rs",
+diff --git a/crates/sim/tests/underfall_proof.rs b/crates/sim/tests/underfall_proof.rs
+new file mode 100644
+index 00000000..9084dec3
+--- /dev/null
++++ b/crates/sim/tests/underfall_proof.rs
+@@ -0,0 +1,639 @@
++//! **PROOF: light catches, stone carries** (`docs/world/climb24/README.md`,
++//! `sim::underfall::proof`), on a real body: the Novice and every mover off
++//! the lit rest, and up the slab beside it.
++//!
++//! `cargo test --release -p sim --test underfall_proof -- --nocapture` prints
++//! the tables.
++
++use sim::arena::{ArenaId, Solid};
++use sim::underfall::proof::{self, DRAW_FRAMES, slab_frames};
++use sim::{Class, Fx, Input, V3, World, class::MOVERS, valley};
++
++const DIRS: i32 = 16;
++
++fn m(cm: i32) -> Fx {
++    Fx::ratio(cm, 100)
++}
++fn f(v: Fx) -> f32 {
++    v.raw() as f32 / 65536.0
++}
++
++/// The Novice (`None`) and every mover.
++fn bodies() -> Vec<(String, Option<Class>)> {
++    std::iter::once(("Novice".to_string(), None))
++        .chain(MOVERS.iter().map(|&c| (format!("{c:?}"), Some(c))))
++        .collect()
++}
++
++fn world(class: Option<Class>, seats: u8) -> World {
++    let c = class.unwrap_or(Class::Champion);
++    let mut w = World::arrive(
++        [c, c],
++        valley::Journey::default(),
++        ArenaId::UNDERFALL,
++        None,
++        seats,
++    );
++    if class.is_none() {
++        for p in w.players.iter_mut().take(seats as usize) {
++            p.kit = sim::salvage::Carry::novice();
++        }
++    }
++    w
++}
++
++/// A box of the map's, in the world's coordinates.
++fn here(w: &World, s: Solid) -> Solid {
++    let o = w.map_origin();
++    Solid {
++        min: s.min.sub(o),
++        max: s.max.sub(o),
++        ..s
++    }
++}
++fn rest(w: &World) -> (Solid, V3) {
++    let b = here(w, proof::rest().solid());
++    let o = w.map_origin();
++    let at = proof::rest().at;
++    (b, V3::new(m(at.0).sub(o.x), b.max.y, m(at.1).sub(o.z)))
++}
++fn slab_box(w: &World) -> Solid {
++    w.drift_box(&proof::slab().moved(V3::ZERO.sub(w.map_origin())))
++}
++fn mid(s: &Solid) -> V3 {
++    V3::new(
++        s.min.x.add(s.max.x).mul(Fx::ratio(1, 2)),
++        s.max.y,
++        s.min.z.add(s.max.z).mul(Fx::ratio(1, 2)),
++    )
++}
++
++fn put(w: &mut World, i: usize, at: V3) {
++    let p = &mut w.players[i];
++    p.pos = at;
++    p.vel = V3::ZERO;
++    p.grounded = true;
++    p.falling_from(at.y);
++}
++fn idle(w: &mut World, n: usize) {
++    for _ in 0..n {
++        w.advance([Input::new(0), Input::new(0)]);
++    }
++}
++/// The yaw from one point to another, in the wire's 1/65536 of a turn.
++fn toward(from: V3, to: V3) -> u16 {
++    let (dx, dz) = (f(to.x) - f(from.x), f(to.z) - f(from.z));
++    ((dz.atan2(dx) / std::f32::consts::TAU).rem_euclid(1.0) * 65536.0) as u16
++}
++
++/// How a body starts its fall.
++#[derive(Clone, Copy, Debug, PartialEq)]
++enum From {
++    /// Walking off the rest, the stick held.
++    Walk,
++    /// Running and jumping off it.
++    Leap,
++    /// In the air this far out from the rest's middle and this far over or
++    /// under it, with its footing there.
++    Air(i32, i32),
++}
++const FROMS: [From; 6] = [
++    From::Walk,
++    From::Leap,
++    From::Air(500, 0),
++    From::Air(500, 3000),
++    From::Air(500, 8000),
++    From::Air(500, -2500),
++];
++
++#[derive(Default, Debug)]
++struct Tally {
++    caught: usize,
++    /// Came down on something less than the catch's drop below, or waded.
++    own: usize,
++    /// Came down in the lake uncaught.
++    lake: usize,
++    dead: usize,
++    stuck: usize,
++    astray: usize,
++    hurt: usize,
++    seconds: Vec<f32>,
++    fall: Vec<f32>,
++    far: f32,
++    speed: f32,
++}
++
++/// A body standing on the rest, the rest lit.
++fn lit(class: Option<Class>) -> World {
++    let mut w = world(class, 1);
++    let (_, at) = rest(&w);
++    put(&mut w, 0, at);
++    idle(&mut w, 5);
++    w
++}
++
++fn fly(stood: &World, from: From, dir: i32, t: &mut Tally) {
++    let mut w = stood.clone();
++    let (rb, at) = rest(&w);
++    assert_eq!(w.players[0].lit, 1, "standing on the rest lights it");
++    let yaw = (dir * 65536 / DIRS) as u16;
++    let health = w.players[0].health;
++    let (bits, air) = match from {
++        From::Walk => (Input::W, None),
++        From::Leap => (Input::W | Input::SPACE, None),
++        From::Air(out, up) => (0, Some((out, up))),
++    };
++    if let Some((out, up)) = air {
++        let a = dir as f32 / DIRS as f32 * std::f32::consts::TAU;
++        let p = &mut w.players[0];
++        p.pos = at.add(V3::new(
++            m((a.cos() * out as f32) as i32),
++            m(up),
++            m((a.sin() * out as f32) as i32),
++        ));
++        p.grounded = false;
++        p.falling_from(p.pos.y);
++    }
++    let mut left: Option<usize> = None;
++    let mut taken: Option<(usize, V3)> = None;
++    for k in 0..1800 {
++        let was = w.players[0];
++        let held = if taken.is_some() { 0 } else { bits };
++        w.advance([Input::aimed(held, yaw), Input::new(0)]);
++        let p = w.players[0];
++        if left.is_none() && !p.grounded && (air.is_some() || !rb.over(p.pos.x, p.pos.z, Fx::ZERO))
++        {
++            left = Some(k);
++        }
++        if p.drawn > 0 {
++            if taken.is_none() {
++                taken = Some((k, p.pos));
++                t.far = t.far.max(f(p.pos.sub(at).len()));
++            }
++            t.speed = t.speed.max(f(p.pos.sub(was.pos).len()) * 60.0);
++        }
++        if p.health <= 0 {
++            t.dead += 1;
++            return;
++        }
++        if was.drawn == 1 && p.drawn == 0 {
++            let (start, _) = taken.unwrap();
++            let began = left.unwrap_or(start);
++            t.caught += 1;
++            t.seconds.push((k - began) as f32 / 60.0);
++            t.fall.push((start - began) as f32 / 60.0);
++            // Then stands there, on the rest and nowhere else.
++            idle(&mut w, 90);
++            let p = w.players[0];
++            if !(p.grounded && p.pos.y == rb.max.y && rb.over(p.pos.x, p.pos.z, Fx::ZERO)) {
++                t.astray += 1;
++            }
++            if p.health < health - proof::CATCH_COST {
++                t.hurt += 1;
++            }
++            return;
++        }
++        // Came down somewhere without being caught.
++        let settled = p.grounded
++            || p.swimming()
++            || p.ledge.is_some()
++            || (p.vel.y == Fx::ZERO && p.vel.x == Fx::ZERO);
++        // In the lake and never taken up: a miss, counted on its own.
++        if taken.is_none() && p.pos.y < Fx::ZERO {
++            t.lake += 1;
++            return;
++        }
++        if taken.is_none() && left.is_some_and(|l| k > l + 5) && settled {
++            t.own += 1;
++            return;
++        }
++    }
++    if left.is_none() {
++        t.own += 1;
++    } else {
++        t.stuck += 1;
++        let p = w.players[0];
++        println!(
++            "  stuck {from:?} dir {dir}: {:?} from the rest, vel {:?}, grounded {} lit {} drawn {} ledge {} action {:?}",
++            [
++                f(p.pos.x.sub(at.x)),
++                f(p.pos.y.sub(at.y)),
++                f(p.pos.z.sub(at.z))
++            ],
++            [f(p.vel.x), f(p.vel.y), f(p.vel.z)],
++            p.grounded,
++            p.lit,
++            p.drawn,
++            p.ledge.is_some(),
++            p.action
++        );
++    }
++}
++
++#[test]
++fn every_body_is_drawn_back_from_every_way_off() {
++    println!("cost {} hp", proof::CATCH_COST);
++    println!(
++        "body         | from           | caught | own | lake | dead | stuck | astray | hurt | s mean/max | fall s | far m | m/s"
++    );
++    for (name, class) in bodies() {
++        for from in FROMS {
++            let stood = lit(class);
++            let mut t = Tally::default();
++            for dir in 0..DIRS {
++                fly(&stood, from, dir, &mut t);
++            }
++            let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len().max(1) as f32;
++            let max = |v: &[f32]| v.iter().copied().fold(0.0, f32::max);
++            println!(
++                "{name:12} | {:14} | {:6} | {:3} | {:4} | {:4} | {:5} | {:6} | {:4} | {:4.1} / {:4.1} | {:4.1} | {:5.0} | {:3.0}",
++                format!("{from:?}"),
++                t.caught,
++                t.own,
++                t.lake,
++                t.dead,
++                t.stuck,
++                t.astray,
++                t.hurt,
++                mean(&t.seconds),
++                max(&t.seconds),
++                mean(&t.fall),
++                t.far,
++                t.speed
++            );
++            assert_eq!(
++                (t.dead, t.stuck, t.astray, t.hurt),
++                (0, 0, 0, 0),
++                "{name} {from:?}"
++            );
++        }
++    }
++}
++
++#[test]
++fn crouch_lets_you_fall_and_the_unlit_are_not_caught() {
++    for (lit, crouch) in [(true, true), (false, false)] {
++        let mut w = world(None, 1);
++        let (_, at) = rest(&w);
++        if lit {
++            put(&mut w, 0, at);
++            idle(&mut w, 5);
++        }
++        let p = &mut w.players[0];
++        p.pos = at.add(V3::new(Fx::from_int(-8), Fx::from_int(5), Fx::ZERO));
++        p.grounded = false;
++        p.falling_from(p.pos.y);
++        let bits = if crouch { Input::CROUCH } else { 0 };
++        for _ in 0..600 {
++            w.advance([Input::new(bits), Input::new(0)]);
++            assert_eq!(w.players[0].drawn, 0);
++        }
++        assert!(w.players[0].pos.y < at.y.sub(Fx::from_int(20)));
++    }
++}
++
++/// Stand on the slab and ride it up, then step off and watch it home.
++#[test]
++fn the_slab_carries_every_body_up_and_goes_back() {
++    println!(
++        "slab: {} cm in {} frames ({:.1} s) at {} cm/s",
++        proof::SLAB_RISE,
++        slab_frames(),
++        slab_frames() as f32 / 60.0,
++        proof::SLAB_SPEED
++    );
++    println!(
++        "body         | up s | off the slab, m | worst gap cm | home s | onto it from the rest"
++    );
++    for (name, class) in bodies() {
++        let mut w = world(class, 1);
++        // From the rest, over the gap, on to the slab.
++        let (_, at) = rest(&w);
++        put(&mut w, 0, at);
++        idle(&mut w, 5);
++        let to = mid(&slab_box(&w));
++        let yaw = toward(at, to);
++        let mut boarded = false;
++        for k in 0..300 {
++            let p = w.players[0];
++            let s = slab_box(&w);
++            if p.grounded && s.over(p.pos.x, p.pos.z, Fx::ZERO) && p.pos.y >= s.max.y {
++                boarded = true;
++                break;
++            }
++            let near_edge = f(p.pos.sub(at).flat_len()) > 1.0;
++            let bits = Input::W
++                | if near_edge && k % 40 < 20 {
++                    Input::SPACE
++                } else {
++                    0
++                };
++            let bits = if s.over(p.pos.x, p.pos.z, Fx::ZERO) {
++                0
++            } else {
++                bits
++            };
++            w.advance([Input::aimed(bits, yaw), Input::new(0)]);
++        }
++        // The ride, from a standing start on its middle.
++        let mut w = world(class, 1);
++        let start = mid(&slab_box(&w));
++        put(&mut w, 0, start);
++        let health = w.players[0].health;
++        let (mut up, mut worst) = (0, 0.0f32);
++        while w.lift < slab_frames() {
++            w.advance([Input::new(0), Input::new(0)]);
++            up += 1;
++            let p = w.players[0];
++            assert!(p.grounded, "{name}: off its feet {up} frames up");
++            worst = worst.max((f(p.pos.y) - f(slab_box(&w).max.y)).abs());
++            assert!(up < 2000, "{name}: never reached the top, lift {}", w.lift);
++        }
++        let off = f(w.players[0].pos.sub(start).flat_len());
++        // It waits.
++        idle(&mut w, 600);
++        assert_eq!(w.lift, slab_frames());
++        assert!(w.players[0].grounded);
++        assert_eq!(w.players[0].health, health);
++        // Walk off the far side and it goes home.
++        let (_, at) = rest(&w);
++        put(&mut w, 0, at);
++        let mut home = 0;
++        while w.lift > 0 {
++            w.advance([Input::new(0), Input::new(0)]);
++            home += 1;
++            assert!(home < 2000);
++        }
++        println!(
++            "{name:12} | {:4.1} | {off:15.2} | {:12.1} | {:6.1} | {boarded}",
++            up as f32 / 60.0,
++            worst * 100.0,
++            home as f32 / 60.0
++        );
++    }
++}
++
++/// The hop off the top to the line's stone, by every body: walk at it and jump
++/// at the edge.
++#[test]
++fn from_the_top_the_line_is_a_hop_away() {
++    let c = sim::underfall::course::course();
++    let stone = c.stands[c.line[41]];
++    for (name, class) in bodies() {
++        let mut made = None;
++        for wait in (0..60).step_by(3) {
++            let mut w = world(class, 1);
++            let start = mid(&slab_box(&w));
++            put(&mut w, 0, start);
++            while w.lift < slab_frames() {
++                idle(&mut w, 1);
++            }
++            let s = here(&w, stone.solid());
++            let from = w.players[0].pos;
++            let yaw = toward(from, mid(&s));
++            for k in 0..240 {
++                let p = w.players[0];
++                if p.grounded && s.over(p.pos.x, p.pos.z, Fx::ZERO) && p.pos.y >= s.max.y {
++                    made.get_or_insert(wait);
++                    break;
++                }
++                let bits = Input::W
++                    | if k >= wait && k < wait + 30 {
++                        Input::SPACE
++                    } else {
++                        0
++                    };
++                w.advance([Input::aimed(bits, yaw), Input::new(0)]);
++            }
++            if made.is_some() {
++                break;
++            }
++        }
++        println!("{name:12} off the top to stone 41: jump at frame {made:?}");
++    }
++}
++
++#[test]
++fn a_slab_does_not_come_down_on_a_body() {
++    let mut w = world(None, 2);
++    let start = mid(&slab_box(&w));
++    put(&mut w, 0, start);
++    while w.lift < slab_frames() {
++        idle(&mut w, 1);
++    }
++    let (_, at) = rest(&w);
++    put(&mut w, 0, at);
++    // The second body is held in the air just under it.
++    let under = mid(&slab_box(&w)).sub(V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO));
++    for _ in 0..300 {
++        let p = &mut w.players[1];
++        p.pos = under;
++        p.vel = V3::ZERO;
++        p.falling_from(under.y);
++        let before = w.lift;
++        idle(&mut w, 1);
++        assert!(w.lift >= before.saturating_sub(proof::SLAB_BACK));
++    }
++    let low = slab_box(&w).min.y;
++    assert!(
++        low > under.y,
++        "the slab came down to {} on a body at {}",
++        f(low),
++        f(under.y)
++    );
++}
++
++#[test]
++fn two_players_share_the_slab_and_the_rest() {
++    // One rides; the other comes to the rest and can call nothing.
++    let mut w = world(None, 2);
++    let start = mid(&slab_box(&w));
++    let (rb, at) = rest(&w);
++    put(&mut w, 0, start);
++    put(&mut w, 1, at);
++    while w.lift < slab_frames() {
++        idle(&mut w, 1);
++    }
++    idle(&mut w, 300);
++    assert_eq!(w.lift, slab_frames(), "held while ridden");
++    assert!(w.players[1].grounded && w.players[1].lit == 1);
++    // One caught while another stands on the rest's middle.
++    let mut w = world(None, 2);
++    let (_, at) = rest(&w);
++    put(&mut w, 0, at);
++    idle(&mut w, 5);
++    put(&mut w, 1, at);
++    let p = &mut w.players[0];
++    p.pos = at.add(V3::new(Fx::from_int(-5), Fx::from_int(30), Fx::ZERO));
++    p.grounded = false;
++    p.falling_from(p.pos.y);
++    let mut drawn = 0;
++    for _ in 0..600 {
++        idle(&mut w, 1);
++        if w.players[0].drawn > 0 {
++            drawn += 1;
++            assert!(w.players[0].untouchable());
++        }
++    }
++    assert_eq!(drawn, DRAW_FRAMES as usize - 1);
++    let (a, b) = (w.players[0], w.players[1]);
++    for p in [a, b] {
++        assert!(p.grounded && p.pos.y == rb.max.y && rb.over(p.pos.x, p.pos.z, Fx::ZERO));
++    }
++    let apart = f(a.pos.sub(b.pos).flat_len());
++    println!("caught beside a stander: set down {apart:.2} m from them");
++    assert!(apart > 0.7, "set down on a neighbour");
++}
++
++#[test]
++fn a_replay_from_the_middle_of_a_catch_and_a_ride_is_the_same() {
++    let mut w = world(None, 2);
++    let (_, at) = rest(&w);
++    put(&mut w, 0, at);
++    idle(&mut w, 5);
++    let start = mid(&slab_box(&w));
++    put(&mut w, 1, start);
++    let p = &mut w.players[0];
++    p.pos = at.add(V3::new(Fx::from_int(-5), Fx::from_int(30), Fx::ZERO));
++    p.grounded = false;
++    p.falling_from(p.pos.y);
++    while w.players[0].drawn == 0 || w.players[0].drawn > DRAW_FRAMES / 2 {
++        idle(&mut w, 1);
++    }
++    assert!(w.lift > 0 && w.lift < slab_frames(), "mid ride: {}", w.lift);
++    let mut again = w.clone();
++    // Something else runs between, as a rollback's other frames do.
++    let mut other = world(None, 2);
++    idle(&mut other, 7);
++    for k in 0..300u16 {
++        let bits = if k % 50 < 20 { Input::W } else { 0 };
++        let inputs = [Input::aimed(bits, k * 400), Input::aimed(bits, k * 90)];
++        w.advance(inputs);
++        again.advance(inputs);
++        assert_eq!(w.checksum(), again.checksum(), "frame {k}");
++    }
++    println!("size of World {} bytes", std::mem::size_of::<World>());
++    println!(
++        "size of Player {} bytes",
++        std::mem::size_of::<sim::state::Player>()
++    );
++}
++
++/// Off the climb's highest stones, the rest lit below: how long the draw is,
++/// and how fast.
++#[test]
++fn a_draw_from_the_top_takes_its_time() {
++    let c = sim::underfall::course::course();
++    let top = c.stands[*c.line.last().unwrap()];
++    println!("body         | caught of 16 | far m | draw s | edge to standing s | peak m/s");
++    for (name, class) in bodies() {
++        let stood = lit(class);
++        let (mut n, mut far, mut draw, mut all, mut speed) = (0, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
++        for dir in 0..DIRS {
++            let mut w = stood.clone();
++            let (rb, at) = rest(&w);
++            let from = mid(&here(&w, top.solid()));
++            put(&mut w, 0, from);
++            idle(&mut w, 3);
++            let yaw = (dir * 65536 / DIRS) as u16;
++            let (mut left, mut drawn) = (None, 0);
++            for k in 0..3000 {
++                let was = w.players[0];
++                let held = if drawn > 0 { 0 } else { Input::W };
++                w.advance([Input::aimed(held, yaw), Input::new(0)]);
++                let p = w.players[0];
++                assert!(p.health > 0);
++                if left.is_none() && !p.grounded {
++                    left = Some(k);
++                }
++                if p.drawn > 0 {
++                    if drawn == 0 {
++                        far = far.max(f(p.pos.sub(at).len()));
++                    }
++                    drawn += 1;
++                    speed = speed.max(f(p.pos.sub(was.pos).len()) * 60.0);
++                }
++                if was.drawn == 1 && p.drawn == 0 {
++                    n += 1;
++                    draw = draw.max((drawn + 1) as f32 / 60.0);
++                    all = all.max((k - left.unwrap()) as f32 / 60.0);
++                    assert!(p.pos.y == rb.max.y && rb.over(p.pos.x, p.pos.z, Fx::ZERO));
++                    break;
++                }
++                if drawn == 0 && left.is_some_and(|l| k > l + 5) && p.grounded {
++                    break;
++                }
++            }
++        }
++        println!("{name:12} | {n:12} | {far:5.0} | {draw:6.1} | {all:18.1} | {speed:8.1}");
++        assert!(speed < 25.05, "{name}: {speed} m/s");
++    }
++}
++
++/// Leaving the slab while it moves: how high it throws, and what it costs.
++#[test]
++fn leaving_the_slab_on_its_way() {
++    println!("slab at {} cm/s", proof::SLAB_SPEED);
++    println!(
++        "body         | when   | how      | over the leaving m | over the slab top m | lost hp | came down"
++    );
++    for (name, class) in bodies() {
++        for (when, at_frame) in [
++            ("start", slab_frames() / 8),
++            ("middle", slab_frames() / 2),
++            ("near top", slab_frames() - proof::SLAB_EASE as u16),
++        ] {
++            for (how, bits) in [
++                ("step off", Input::W),
++                ("jump up", Input::SPACE),
++                ("jump off", Input::W | Input::SPACE),
++            ] {
++                let mut w = world(class, 1);
++                let start = mid(&slab_box(&w));
++                put(&mut w, 0, start);
++                while w.lift < at_frame {
++                    idle(&mut w, 1);
++                }
++                let health = w.players[0].health;
++                let from = w.players[0].pos;
++                // Away from the rest.
++                let (_, r) = rest(&w);
++                let yaw = toward(r, from);
++                let (mut peak, mut over, mut end) = (from.y, 0.0f32, "still in the air");
++                let mut away = false;
++                for k in 0..1500 {
++                    let held = if k < 40 { bits } else { 0 };
++                    w.advance([Input::aimed(held, yaw), Input::new(0)]);
++                    let p = w.players[0];
++                    let s = slab_box(&w);
++                    if p.pos.y > peak {
++                        peak = p.pos.y;
++                    }
++                    over = over.max(f(p.pos.y.sub(s.max.y)));
++                    away |= !p.grounded;
++                    if p.health <= 0 {
++                        end = "died";
++                        break;
++                    }
++                    if away && (p.grounded || p.pos.y < Fx::ZERO) {
++                        end = if s.over(p.pos.x, p.pos.z, Fx::ratio(1, 2)) && p.grounded {
++                            "on the slab"
++                        } else if p.pos.y < Fx::ONE {
++                            "the lake"
++                        } else {
++                            "a stone"
++                        };
++                        break;
++                    }
++                }
++                let p = w.players[0];
++                println!(
++                    "{name:12} | {when:8} | {how:8} | {:18.1} | {over:19.1} | {:7} | {end}{}",
++                    f(peak.sub(from.y)),
++                    health - p.health.max(0),
++                    if away { "" } else { " (never left)" }
++                );
++            }
++        }
++    }
++}

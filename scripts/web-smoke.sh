@@ -42,6 +42,8 @@ node crates/web/smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "$O
 node crates/web/replay-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}"
 cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4
 
+node crates/web/front-smoke.mjs "http://127.0.0.1:$PORT/" "${OUT%.png}-front"
+
 if [ "${WEB_ROOM:-1}" != 0 ]; then
   node crates/web/room-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-room"
   node crates/web/menu-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-menu"

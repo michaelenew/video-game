@@ -1,0 +1,72 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Read help and started "underfall novice". I woke among splintered boards, a hunter said "Recruit... you're alive", a wagon was 17 m off and a waterfall was far ahead.
+   frame 22: Looked round. Saw a cavern with a roof, the brackenmaw about 90 m off, a lakestilt herd and several other creatures.
+   frame 291: Walked to the wagon. The hunter said the stones beside the waterfall are the only way out. Coloured beams stood over the gear.
+   frame 316: Tried "take jerkin" from 4 m and was refused.
+   frame 349: Took the jerkin and then the wheelwright's maul. Saw the guard's spear and left it.
+   frame 379-610: Looked for the salve pots, mostly into rock and ceiling.
+   frame 2111: Tried to walk back toward the hurt hunter. The walker circled a block for 25 s and gave up ("stuck").
+   frame 2454: Walked toward a tree and came out on a ledge with the brackenmaw 59 m ahead, head down, facing the herd.
+   frame 2753-2827: Stood and watched it creep, rush and take down a young lakestilt.
+   frame 3387: Took one salve pot (1/2).
+   frame 8645: Walked to the waterfall.
+   frame 12285: Climbed the stones to y 124, high above the water.
+   frame 14392: Kept climbing and came out on the surface: blue sky, grassland, a tall stone tower and a mountain.
+   frame 16130: Overshot the tower, turned and found it right above me.
+   frame 16732-18051: Climbed the tower to its top, y 234.
+   frame 18115: From the top saw a mountain with stairs winding up it and a red dotted path leading there.
+   frame 18666-18720: Came down and took two hard landings (-24, -29).
+   frame 21142: Reached the foot of the mountain.
+   frame 25120-26580: Found the bottom stair and climbed to y 213.
+   frame 26644-27155: Could not find the next flight and dropped off twice (-68, -36).
+   frame 28404: Walked up to a red crawler about 5 m across. It wound up a rush.
+   frame 28439: Took my first creature hit (-71).
+   frame 28730-29654: Fought it, stepping back from the bellyflop. My hits did 70 each. I took one -155.
+   frame 29715: Used the salve (607 to 957).
+   frame 29721: Another -155.
+   frame 29773: Killed the crawler.
+   frame 30871-31291: Walked among dark holes and a trench in the ground, and looked down where I thought the trench was. I saw only green.
+   frame 31532-31953: Fought and killed a small four-legged spitter in the reeds. It hit me once (-26).
+   frame 32037: Tried jump, forward jump and crouch.
+   frame 37376: Followed "lid hole". The walker stopped on unseen ground beside a huge black opening.
+   frame 38101-38645: Stood on the rim and looked down into the cavern I had started in. The loot beams and wagon marker were far below. Watched, swung once at the air, and stopped.
+
+2. The moments
+   Arrival (frame 0): I expected a menu-like training room. Instead I got an injured person, scattered gear and a cave so big it had trees and a herd in it. I turned right round to look before touching anything (frame 22).
+   First sight (frame 22 for the name, frame 2454 for a real look): I expected the brackenmaw to come for me. It was busy stalking the herd, so I stopped walking and watched it for about 6 s (frames 2454-2827) until it killed a young one. After that I went for the waterfall and did not go down to it.
+   First fight (frames 28404-29773): I expected a novice with a maul to be flattened by something that size. It was slow enough to read: the windup was called, I stepped back, went in and hit. The maul went from 26 to 13 blows, so durability was on my mind. I took four crawler or spitter hits in the session in total, the biggest 155, and never came close to dying.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frames 610-2111: Lost among the boulders near the wagon. The automatic walk looped and ended "stuck". I looked round and headed for a distant tree instead.
+   frames 3387-3417: The salve pots: the opening text mentions them, but I saw none listed until I was back by the wagon and looked west (frame 3292). I never found the second one.
+   frames 3417-8645 and 32067-37376: Long automatic walks (about 90 s each) where I had nothing to do.
+   frames 16036-16130: Walked past the tower and was looking at empty sky until I turned back.
+   frames 21206 and 26580-27155: Stuck on the mountain. "The steps end here" while I could see more stairs overhead. I tried looking up, several climb targets, walking round, and dropping back down. I gave up on the summit.
+   frames 31291 and 16852: Looks that showed only flat green or flat sky.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 38645: On the sandy rim of the great hole, looking down at the wagon beams. Something else: I decided to stop, with the session past 10 minutes (10:44, 38645 frames).
+   What I still wanted to do next: reach the top of the mountain, find the other side of the stairs, go to the two thin spires and the "crag", take the spear, and find the hurt hunter again (I never got a clear look at him). The mountain stairs defeated me in the game. The rest I just did not get to.
+
+4. I wish I could ...
+   see where the next stair actually connects, when trying to climb the mountain (frame 26580).
+   go to the hurt hunter and do something for him, after he spoke at the start (frames 610-2111).
+   pick something up from the dead crawler, after killing it (frame 29773).
+   see my health and what is near me while on a long walk, without waiting for it to stop (frames 3417-8645).
+   point at a thing on screen, like the tower or the hole, and say "go there" without working out coordinates (frames 14456-16130).
+
+5. It would be cool if ...
+   the Senior hunter had something to say when I reached the surface or looked back down the hole.
+   the tower top held something to find. I climbed it and got the view, which did show me the mountain stairs (frame 18115).
+   the brackenmaw reacted to someone watching from the ledge.
+   the maul showed wear before it broke.
+
+6. Would I go on? Why, or why not?
+   Yes. The climb from the cave into open sky (frames 8645-14392) and then finding the start again from above (frame 38101) made me want to know what else connects to what. The mountain stairs are unfinished business. I would be less keen if it meant more long walks over flat green with nothing happening.
+
+7. Answers at pauses
+   The game asked no question at a pause.
+

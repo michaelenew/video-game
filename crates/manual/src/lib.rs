@@ -215,10 +215,21 @@ pub const SECTIONS: &[Section] = &[
         blurb: "Camera-relative: W is away from the camera, not along a world axis.",
         entries: &[
             e("Mouse", "Aim. Where you look is where you are pointed."),
-            e("Click / Esc", "Capture the mouse, and release it."),
+            e(
+                "The front screen",
+                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
+            ),
+            e(
+                "--front <screen>, ?front=<screen>",
+                "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+            ),
+            e(
+                "Click / Esc",
+                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Settings, Everything else, Leave. With somebody else in the game it goes on behind the menu.",
+            ),
             e(
                 "Esc menu",
-                "Esc steps out of the fight and brings up the menu; a click in the arena goes back. In it: Create a room, which makes a link for the fight you are practising, and a box to paste a friend's link and Join; while a room is active, its name, how meeting is going, the link with a Copy link button, and Leave. Save replay writes the fight so far -- every frame of it, from its start -- to a file (a download, in a browser) that cargo run -p hunt --bin replay judges. The creature list with your trophies and tempers is on the right, and only there while the menu is up.",
+                "Esc, then Everything else (With a friend, on the front screen, is the same window). In it: Create a room, which makes a link for the fight you are practising, and a box to paste a friend's link and Join; while a room is active, its name, how meeting is going, the link with a Copy link button, and Leave. Save replay writes the fight so far -- every frame of it, from its start -- to a file (a download, in a browser) that cargo run -p hunt --bin replay judges. The creature list with your trophies and tempers is on the right, and only there while the menu is up.",
             ),
             e(
                 "Y",
@@ -580,7 +591,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "V",
-                "Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
+                "Dev mode only (the front screen's More has the valley). Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
             ),
             e(
                 "--versus, ?versus",
@@ -592,7 +603,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--underfall, ?underfall",
-                "Start on the Underfall's own map instead of the valley's: a second map, for now a bare stub place with a lip and a few boxes.",
+                "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
             e(
                 "--arena mouth, ?arena=mouth",
@@ -607,7 +618,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "H",
-                "Hunt the Ridgeback, or go back to fighting each other. Restarts the match either way.",
+                "Dev mode only (the front screen's Hunts has every creature). Hunt the Ridgeback, or go back to fighting each other. Restarts the match either way.",
             ),
             e(
                 "Shift+H",
@@ -646,7 +657,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "N",
-                "The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
+                "Dev mode only (Esc, Everything else has them for everybody). The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
             ),
             e(
                 "--arena stair, ?arena=stair",
@@ -669,7 +680,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "Shift+N",
-                "The next versus stage: the Anvil, the Ziggurat, the Caldera and the Twin Isles (floating duel stages), then the Quarry, the Glacier, the Delta, the Gorge and the Henge (King of the Hill). The Esc menu lists them too. From anywhere else, the first. Online, both players go together.",
+                "Dev mode only (the front screen's Versus has them for everybody). The next versus stage: the Anvil, the Ziggurat, the Caldera and the Twin Isles (floating duel stages), then the Quarry, the Glacier, the Delta, the Gorge and the Henge (King of the Hill). From anywhere else, the first. Online, both players go together.",
             ),
             e(
                 "--arena anvil, ?arena=anvil",
@@ -763,7 +774,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "--novice, ?novice",
-                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. The line at the bottom left says what you hold, and which way the wagon creaks.",
+                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
             ),
             e(
                 "X",

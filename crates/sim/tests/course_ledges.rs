@@ -305,8 +305,11 @@ fn fly(base: &World, tg: &Target, a: f32, shot: Shot, stick: bool) -> Option<Str
                             && (m(x) - m(e.x)).abs() < 0.08
                             && (m(z) - m(e.z)).abs() < 0.08
                     });
-                return own_lower
-                    .then(|| format!("hung from a rock {:.2} m under the top", top_now - m(e.y)));
+                if !own_lower {
+                    return None;
+                }
+                // Held by a rock of its own under the top: a hold, if it gets
+                // the body up.
             }
             // Climb: press into the face that is held.
             let n = p.ledge.edge.normal;
@@ -329,10 +332,10 @@ fn fly(base: &World, tg: &Target, a: f32, shot: Shot, stick: bool) -> Option<Str
             return room.then(|| "held, with room to stand, and not climbed".to_string());
         }
         if rel >= low && rel <= high {
-            let pad = t::body_radius().add(f(0.05));
+            let pad = t::body_radius().add(f(0.01));
             let (lo, hi) = (p.pos.y.add(f(SKIN)), p.pos.y.add(t::body_height()));
             let d = nearest(tg, m(p.pos.x), m(p.pos.z)).0 - rad;
-            if d <= m(t::ledge_reach()) + 0.01
+            if d <= m(t::ledge_reach()) - 0.03
                 || tg
                     .solids
                     .iter()
@@ -352,6 +355,17 @@ fn fly(base: &World, tg: &Target, a: f32, shot: Shot, stick: bool) -> Option<Str
             break;
         }
     }
+    // Somewhere to stand less than a hang below the rim is a step up, not a
+    // hang (the bank beside a foot boulder).
+    let (sx, sz, ..) = place(tg, bx, bz, rad);
+    let floor = m(w.terrain().floor_below(v3(sx, top + 1.0, sz)));
+    if top - floor < m(t::ledge_depth()) + 0.1 {
+        return None;
+    }
+    // Flying past along it, just out of reach, is not a refusal.
+    if shot.vtan != 0.0 && closest > m(t::ledge_reach()) {
+        return None;
+    }
     reached.then(|| format!("not held, {closest:.2} m past the body from the rim"))
 }
 
@@ -369,9 +383,10 @@ fn stones(w0: &World) -> Vec<Target> {
     for (i, s) in c.stands.iter().chain(std::iter::once(&c.exit)).enumerate() {
         let top = s.top as f32 / 100.0;
         let line = c.line.iter().position(|&k| k == i);
-        // The pillar is no stand, and a shore plate is met swimming.
+        // The pillar is no stand, the spire's top is under the lookout, and a
+        // shore plate is met swimming.
         let shore = matches!(s.sort, Sort::Float) && line.is_none() && top < 1.0;
-        if matches!(s.sort, Sort::Pillar) || shore {
+        if matches!(s.sort, Sort::Pillar | Sort::Spire) || shore {
             continue;
         }
         let label = if i == exit {
@@ -421,7 +436,7 @@ fn stones(w0: &World) -> Vec<Target> {
 }
 
 #[test]
-#[ignore = "waits for the engine's ledge rule"]
+#[ignore = "a minute long: tests/every_edge.rs is the daily one"]
 fn every_edge_of_the_climb_that_a_body_reaches_is_held() {
     let base = start(Class::Champion, ArenaId::UNDERFALL, true);
     let j = jump_of(Class::Champion, true);

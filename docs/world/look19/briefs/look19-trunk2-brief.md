@@ -1,0 +1,8 @@
+# The great trunk, second pass: a living tree and not a tub
+
+Read /home/user/video-game/target/look19-common.md first; it binds you. The trunk at (-250, 640) is drawn by crates/game/src/forms/bark.rs (numbers in crates/look/src/growth.rs), held to its solid by a test: at most 0.15 m outside, 0.5 m inside. Keep that.
+The coordinator, on what is there (docs/world/look19/solid/trunk_lake.jpg): "from the lake [it] reads as a wooden TUB: even vertical staves and level hoops of orange and brown, a ruled silhouette, a drum for a head. A living trunk this size has a few great buttress roots that flare unevenly into the water, deep furrows that wander and fork, and bark colour that changes with height (wet and mossy low, pale high), never level bands ... do not lose the awe to the rule."
+1. Take out every level band and even stave. Furrows wander, fork and rejoin, 1 to 6 m wide, unequal, gathering toward where the roots leave; plates between them broken at slants.
+2. Colour by height without an edge anywhere: near black, wet and mossy at the water; brown; grey and pale high up. No orange. One side (toward the fall) lit, the other in shade. Moss in clumps that hang from ledges in the bark. The change at y 75 between shaft and head must not show.
+3. Buttress roots and an uneven head are asked of Underfall as solids, in a table: check `git log origin/claude/world-underfall` and `underfall::layout` for them. If they are there, draw them as one with the trunk. If not, draw low roots that leave the foot along the lake bed under the water's surface, no higher than an ankle where a body walks, and say so.
+Judge from the lake (-20, 590), the wake ledge and 30 m. It should make somebody stop.

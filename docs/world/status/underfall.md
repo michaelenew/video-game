@@ -605,3 +605,41 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - **THE CLIMB RESHAPED BY THE OWNER (12-23, 21:39Z)**: "too slow and unforgiving ... no checkpoint"; sections with catches and stretches that carry, whole height kept. Plan with a side-on drawing: `docs/world/climb22`. To the coordinator before building; starts next window. No more tuning of single slips.
 - The hill's way down: closed. Two chains and a ridge do not work (`docs/world/hill20`).
 - The skill bots DO hang from ledges (19 in 235 s at skill 75). The full sweep with reasons is running (`wt/ledges21`).
+
+## HOLDING. OFFERED cff5654a (12-23, 22:16Z): gate PASS in 763 s, 3343 passed.
+
+**In it:** the dying hunter's orders (Systems reviewed a201a280; both fixes in), "Recruit" on the screen, an ignored test of the climb's
+ledges (`course_ledges`, never run), and records. `course.rs` is unchanged.
+
+- **The climb's foot: closed.** Twenty seeds at skill 50, 50 m reached: today 7, shape 3 6 (deaths 6 and 9). Nothing taken; notes in
+  `upper16/foot_slips.md`. The one-minute plan replaces most of it.
+- **Ledges** (`docs/world/ledges21`), with Engine: 1 mm of slack takes held-and-climbed from 20,615 to 29,337. Boulders bulge past the reach
+  and need more. The owner's replay: 7 plain failures, 3 rounding, 4 bulge.
+- **The climb plan** (`docs/world/climb22`): spray out; light catches, stone carries. Asked the owner: one great rock column, or stone to
+  stone. Asked Engine: the state (about 24 bytes) and who builds it.
+- **The great fall** loses its solid: Look plans for it; the box stays until Look's drawing reads the data.
+- **The giant trunks** (`docs/world/trunks23`): drawn far wider than solid; no way up; no pods.
+
+**Next window, in order:** 1. the trunks' page (gap off the mesh, picture from inside, reach, a way up, the smallest pod), nothing built.
+2. The roof, one worker alone: table and top-down picture to Look first. 3. The proof of the lit rest and the rising slab, ugly, on one body.
+4. The climb with the fall's box gone, then the fall's stations to Look. 5. Three blind walks from `start underfall novice` once the hunter is
+drawn. 6. When Engine's ledge rule lands: run `course_ledges`, measure the climb again, mend the note in `underfall_hill_holds.rs`.
+Not urgent: a swimmer in the pocket near (-11, 552) west of the foot is stuck for the bot (2 of 20 runs today); is a person?
+
+**22:31Z.** Look has drawn the hunter (claude/world-picture 24552260, on my older a201a280); it goes with cff5654a. Looked at: it reads. Next
+window: try `HUNTER` at (-2450, 4500, 2450) from the wake camera, then the three blind walks. Engine's ledge rule tried early on 7a112285:
+`ledges21/after_engine.md`.
+
+## RESUMED (12-24, 00:11Z). Hold at 04:20Z.
+
+**OFFERED a641af92 (03:05Z): gate PASS in 710 s, 3428 passed.** The first gate (0b829e98) failed on four tests, all from turning the rubble heap by
+the wagon; the heap is square again, the turned one a patch (`open20/turned_heap.patch.txt`).
+In it: the roof's geology and its 321 crystals; the one reachable trunk's head solid from y 65; the two falls' shapes as data; a test that a
+Novice gets back up to the hunter; `course_ledges` passing under Engine's rule; pages.
+
+- **Three blind walks with the hunter's orders** (`playtests/2026-12-24_hunter`): 3 of 3 know the way out; all want to go back to the hunter.
+- **The climb's proof** (`climb24`, code as a patch, not to land): the light catch works on every body; the slab must give a leaver no speed
+  (Engine's, in drifts). Engine's rulings: fields on Player; test `lift` for last frame's place; ggrs_synctest with boarding and leaving.
+- **The trunks** (`trunks23`): only (-250, 640) is a player's. The coordinator said yes to the way up without pods: running on `wt/root24`.
+- **The great fall's box** can go when Look's drawing no longer reads it.
+- **Asked of the owner**: light catch, right in feel? A rock column or stone to stone? The hunter's come-back lines? The trunk's pods?

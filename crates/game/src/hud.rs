@@ -408,8 +408,13 @@ pub fn setup(mut commands: Commands) {
                 ));
             });
 
-            // Middle: the round banner, empty while fighting.
+            // Middle: the round banner, empty while fighting. Placed by the
+            // screen rather than by the rows above it, so it is never down
+            // on the button tiles (`tiles`).
             root.spawn(Node {
+                position_type: PositionType::Absolute,
+                top: Val::Percent(24.0),
+                left: Val::Px(0.0),
                 width: Val::Percent(100.0),
                 justify_content: JustifyContent::Center,
                 ..default()
@@ -417,11 +422,10 @@ pub fn setup(mut commands: Commands) {
             .with_children(|mid| {
                 mid.spawn((
                     Text::new(""),
-                    TextFont {
-                        font_size: 44.0,
-                        ..default()
-                    },
+                    crate::typeface::reading(crate::typeface::BANNER),
                     TextColor(INK),
+                    TextLayout::new_with_justify(JustifyText::Center),
+                    crate::typeface::SHADOW,
                     Banner,
                 ));
             });
@@ -442,6 +446,7 @@ pub fn setup(mut commands: Commands) {
                     },
                     TextColor(P1),
                     StateText(0),
+                    crate::voice::Hushed,
                 ));
                 // The middle was empty, and it is where the frame readout
                 // goes. There was a control legend here once, assembled from
@@ -832,7 +837,8 @@ pub fn update_momentum(
     mut fills: Query<(&MomentumFill, &mut Node, &mut BackgroundColor)>,
 ) {
     for (row, mut visible, mut border) in rows.iter_mut() {
-        let has = momentum_of(&sim.cur.players[seat(&sim, row.0)]);
+        let p = &sim.cur.players[seat(&sim, row.0)];
+        let has = momentum_of(p).filter(|_| view::hud::champion_meters(p, crate::dev_mode()));
         *visible = if has.is_some() {
             Visibility::Inherited
         } else {
@@ -966,7 +972,8 @@ pub fn update_tempo(
     >,
 ) {
     let shown = |who: usize| {
-        if sim::state::tempo(&sim.cur.players[seat(&sim, who)]).is_some() {
+        let p = &sim.cur.players[seat(&sim, who)];
+        if sim::state::tempo(p).is_some() && view::hud::champion_meters(p, crate::dev_mode()) {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -1177,6 +1184,12 @@ type StepQuery<'w, 's> = Query<
     ),
 >;
 
+/// Whether this is a versus match: two or more fighters who may hurt each
+/// other, or the class pick before one.
+pub fn versus(w: &sim::World) -> bool {
+    w.present() > 1 && (w.pvp() || matches!(w.phase, Phase::Picking { .. }))
+}
+
 /// What a stepped frame is doing, in the terms the thing being stepped through
 /// is made of.
 ///
@@ -1339,10 +1352,14 @@ pub fn update(
         } else {
             class_name.to_string()
         };
-        set_text(
-            &mut text,
-            format!("{}\n{}\n{}", name, describe(p), mechanic(p, novice)),
-        );
+        // **A developer's instrument**, and dev mode's alone: what a fight
+        // needs of it is on the tiles and the line over them (`tiles`).
+        let readout = if crate::dev_mode() {
+            format!("{}\n{}\n{}", name, describe(p), mechanic(p, novice))
+        } else {
+            String::new()
+        };
+        set_text(&mut text, readout);
     }
 
     if let Ok(mut t) = rounds.single_mut() {
@@ -1357,7 +1374,12 @@ pub fn update(
             .iter()
             .map(|p| p.rounds_won.to_string())
             .collect();
-        let score = wins.join(" - ");
+        // Rounds are a versus match's: nowhere else is there a score to keep.
+        let score = if versus(&sim.cur) || crate::dev_mode() {
+            wins.join(" - ")
+        } else {
+            String::new()
+        };
         let line = if sim.stepping() {
             format!("{score}   f{}", sim.cur.frame)
         } else {
@@ -1367,7 +1389,10 @@ pub fn update(
     }
 
     if let Ok(mut t) = banner.single_mut() {
-        set_text(&mut t, banner_line(&sim.cur, sim.local_player()));
+        set_text(
+            &mut t,
+            crate::typeface::set(&banner_line(&sim.cur, sim.local_player())),
+        );
     }
 }
 
