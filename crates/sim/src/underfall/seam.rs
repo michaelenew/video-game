@@ -154,9 +154,9 @@ pub const LIPS: [Stone; 5] = [
 /// faces stone and not the water. Its middle, its radius and its top; it goes
 /// down the rest's own face, so that edge is closed. The slab's side is open.
 pub const OUTCROP: [((i32, i32), i32, i32); 3] = [
-    ((-775, 55745), 110, 785),
-    ((-975, 55805), 130, 765),
-    ((-1150, 55765), 70, 690),
+    ((-665, 55800), 115, 785),
+    ((-890, 55820), 120, 765),
+    ((-1095, 55780), 70, 690),
 ];
 /// How far down the outcrop goes: the first rest's underside.
 const OUTCROP_FOOT: i32 = 405;
