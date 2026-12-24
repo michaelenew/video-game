@@ -331,6 +331,8 @@ struct Body {
 
 /// One kind, loaded.
 struct Kind {
+    /// Its skin paled, a light blow\'s and a heavy one\'s (`hitfx`).
+    pale: [Handle<SkinMaterial>; 2],
     kind: usize,
     rest: Vec<Frame>,
     length: f32,
@@ -412,6 +414,7 @@ fn load(
     mut files: ResMut<Assets<BredFile>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut binds: ResMut<Assets<SkinnedMeshInverseBindposes>>,
+    mut skins: ResMut<Assets<SkinMaterial>>,
 ) {
     let (Some(mut herd), Some(coats)) = (herd, coats) else {
         return;
@@ -448,6 +451,15 @@ fn load(
         let reach = (hi - lo).length() + 1.0;
         let cull = Aabb::from_min_max(Vec3::splat(-reach), Vec3::splat(reach));
         let skin = coats.skin_of(kind).clone();
+        // Its skin struck: the same, with pale light added to it, never so
+        // much that it is a white shape.
+        let pale = [0.35f32, 1.4].map(|by| {
+            let mut struck = skins.get(&skin).cloned()?;
+            struck.base.emissive = LinearRgba::rgb(by, by * 0.95, by * 0.84);
+            struck.base.emissive_texture = None;
+            Some(skins.add(struck))
+        });
+        let pale = pale.map(|h| h.unwrap_or_else(|| skin.clone()));
         let handles: [Handle<Mesh>; LODS] =
             std::array::from_fn(|g| meshes.add(mesh_of(&file.grids[g])));
         let parts = file.rest.len();
@@ -481,6 +493,7 @@ fn load(
         }
         herd.kinds.push(Kind {
             kind,
+            pale,
             rest: file.rest,
             length,
             eye_out,
@@ -535,7 +548,7 @@ fn transform_of(j: &Joint) -> Transform {
 /// lying dead. Nothing here allocates:
 /// the shadow marker is a command only on the frame it flips.
 #[allow(clippy::too_many_arguments)]
-fn place(
+pub(crate) fn place(
     mut commands: Commands,
     sim: Res<crate::Sim>,
     herd: Option<ResMut<Herd>>,
@@ -544,6 +557,7 @@ fn place(
     mut transforms: Query<&mut Transform>,
     mut bodies: Query<(&mut Visibility, &mut MeshMaterial3d<SkinMaterial>)>,
     mut lines: Gizmos,
+    stricken: Res<crate::hitfx::Stricken>,
 ) {
     let (Some(mut herd), Some(coats)) = (herd, coats) else {
         return;
@@ -608,8 +622,12 @@ fn place(
         let here = live.is_some();
         if let Some(l) = &live {
             herd.lod[own] = view::bred::grid(herd.lod[own], d, kind.length);
-            if kind.posed != Some((*l, origin)) {
-                kind.posed = Some((*l, origin));
+            // Struck, it rocks away from the blow about its foot, and is
+            // posed afresh each picture until it is back.
+            let rock = stricken.rock[kind.kind];
+            let rocking = rock != Quat::IDENTITY;
+            if rocking || kind.posed != Some((*l, origin)) {
+                kind.posed = (!rocking).then_some((*l, origin));
                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
                 // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
@@ -620,6 +638,10 @@ fn place(
                         .map_or(Joint::HIDDEN, |(f, r)| f.joint(r));
                     if let Ok(mut t) = transforms.get_mut(herd.joints[own][i]) {
                         *t = transform_of(&joint);
+                        if rocking {
+                            t.translation = at + rock * (t.translation - at);
+                            t.rotation = rock * t.rotation;
+                        }
                     }
                 }
             }
@@ -640,7 +662,10 @@ fn place(
             if !on {
                 continue;
             }
-            let skin = coats.skin_of(kind.kind);
+            let skin = match stricken.pale[kind.kind] {
+                0 => coats.skin_of(kind.kind),
+                n => &kind.pale[usize::from(n.min(2)) - 1],
+            };
             if material.0 != *skin {
                 material.0 = skin.clone();
             }

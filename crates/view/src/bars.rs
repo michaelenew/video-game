@@ -36,6 +36,29 @@ pub const BODY: [f32; 2] = [68.0, 8.0];
 /// Unhurt and not fighting: thin, and dim.
 pub const THIN: [f32; 2] = [40.0, 3.0];
 pub const THIN_ALPHA: f32 = 0.65;
+
+/// A bar's width and height by what it is over: a monster, any other body,
+/// one unhurt and not fighting.
+#[derive(Clone, Copy, Debug)]
+pub struct Sizes {
+    pub wide: [f32; 2],
+    pub body: [f32; 2],
+    pub thin: [f32; 2],
+}
+
+pub const SIZES: Sizes = Sizes {
+    wide: WIDE,
+    body: BODY,
+    thin: THIN,
+};
+/// **On trial, with the numbers** (`crate::hits`; the owner, 2026-12-24:
+/// "just wide enough it's easily discernible but doesn't grab attention").
+pub const SLIM: Sizes = Sizes {
+    wide: [100.0, 4.5],
+    body: [46.0, 4.0],
+    thin: [30.0, 2.5],
+};
+
 /// The thin second line, for a creature that can be knocked down.
 pub const POISE_HIGH: f32 = 3.0;
 /// The bar's bottom edge, this far over the crown on the screen.
@@ -479,6 +502,17 @@ pub fn layout(
     fills: &[Option<Fill>; SLOTS],
     seen: &[Option<Projected>; SLOTS],
 ) -> [Option<Bar>; SLOTS] {
+    layout_of(SIZES, size, creatures, fills, seen)
+}
+
+/// The same, with bars of these sizes.
+pub fn layout_of(
+    sizes: Sizes,
+    size: [f32; 2],
+    creatures: &Creatures,
+    fills: &[Option<Fill>; SLOTS],
+    seen: &[Option<Projected>; SLOTS],
+) -> [Option<Bar>; SLOTS] {
     let k = (size[1] / 760.0).clamp(0.6, 2.5);
     let mut order = [(0u8, 0.0f32, 0usize); SLOTS];
     let mut n = 0;
@@ -513,9 +547,9 @@ pub fn layout(
         };
         let full = rank < 3;
         let [w, h] = match (full, c.big) {
-            (false, _) => THIN,
-            (true, true) => WIDE,
-            (true, false) => BODY,
+            (false, _) => sizes.thin,
+            (true, true) => sizes.wide,
+            (true, false) => sizes.body,
         };
         let (w, h) = (w * k, h * k);
         let (cx, cy) = match p.crown {

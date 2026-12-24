@@ -220,8 +220,16 @@ pub const SECTIONS: &[Section] = &[
                 "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
             ),
             e(
+                "--picked, ?picked",
+                "The class was chosen already: a versus fight does not open with the twelve-second pick, nor hold one between rounds, and Tab changes class at any time. The front screen's Versus starts a match this way; a room's link never does.",
+            ),
+            e(
                 "--front <screen>, ?front=<screen>",
                 "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+            ),
+            e(
+                "--hits both, ?hits=both",
+                "On trial: how a hit is shown. stream puts a number beside whatever you strike and thins the creatures' bars, body has the struck body show it, both does both, off is the game as it is.",
             ),
             e(
                 "Click / Esc",
