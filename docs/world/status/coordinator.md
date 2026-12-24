@@ -2307,3 +2307,14 @@ Underfall round 13 goes now.
 - Found by Creature, fixed by Engine (not yet offered): a level swing
   passed over any short bred animal when no critter was about.
 - Underfall may re-point Rig's climb tests itself, no assertion weakened.
+
+## 2026-12-24 06:45 UTC — Engine's water, swing and gate fixes merged
+
+- Merged whole: `claude/world-engine` 2c8cf63a; my gate on the line with
+  it (ac527b71): PASS 642 s, 3464 passed, TIMING OK. Out of the water is
+  a timed move (Grip::Out); a swimming stroke is 4 m and the camera
+  counts a swimmer as standing; standing swings dip to small bred
+  creatures (715 to 894 of 912 clicks land); creatures' blows splash;
+  four causes of slow gates mended. BUILD ALERT relayed: 11.0 min, the
+  lead's helper built beside its gate.
+- Each lead runs ./scripts/warm.sh once after merging this.
