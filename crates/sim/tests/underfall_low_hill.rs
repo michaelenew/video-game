@@ -44,7 +44,10 @@ fn bodies() -> Vec<(Class, bool)> {
 fn body(class: Class, recruit: bool) -> World {
     let mut w = world(class);
     if recruit {
-        w.advance([Input::default().travelling(Travel::NOVICE), Input::default()]);
+        w.advance([
+            Input::default().travelling(Travel::NOVICE),
+            Input::default(),
+        ]);
         assert!(w.players[0].kit.is_novice());
     }
     w

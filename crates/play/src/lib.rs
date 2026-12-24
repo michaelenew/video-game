@@ -535,6 +535,9 @@ const PLAIN_AT: (f32, f32) = (-46.0, 181.0);
 /// Where `start underfall_hill` stands them: the last step of the builder's
 /// hill's front way (`spray::WAYS`), facing the hilltop.
 const HILL_AT: (f32, f32) = (-162.3, 398.7);
+/// The same with the low hill (`layout::CRAG_LAID` off): the last and highest
+/// of the builder's set stones (`perch::SET`), facing the standing stone.
+const LOW_HILL_AT: (f32, f32) = (-193.0, 352.0);
 /// Where `start underfall_root` stands them: the low end of the great trunk's long root,
 /// clear of the water, facing the trunk (`sim::underfall::root::ROOTS`).
 const ROOT_AT: (f32, f32) = (-112.0, 637.6);
@@ -1080,8 +1083,10 @@ impl Session {
             let at = stone_over_the_pool(&self.w);
             self.stand_facing_in(at, 23.5, [0, 65536]);
         }
-        if hill {
+        if hill && sim::underfall::layout::CRAG_LAID {
             self.stand_facing_in(HILL_AT, 82.0, [65536, 0]);
+        } else if hill {
+            self.stand_facing_in(LOW_HILL_AT, 46.0, [0, 65536]);
         }
         if root {
             self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);

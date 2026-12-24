@@ -37,7 +37,21 @@ the crag's tops (today). Highest she stands or hangs, and how far west, metres:
 Nobody gets higher than some body does today; the Elementalist gets much higher
 than her own today and the Champion much further west. The wall can be climbed
 with no hill at all. Whether anything up there leads out was not looked for.
-Measured before the ring moved 3 m and before the shoulder and stones.
+Measured before the ring moved 3 m and before the shoulder and stones, and
+before the slide the Engine is bringing: to be run again with it.
+
+## Measured on the final shape
+
+- Walked up from the east, south and north by all five movers and the recruit,
+  unhurt (`underfall_low_hill`).
+- 5,022 bodies dropped over the hill, the ring and every big stone: none held.
+- By rays from the wake eye, the trunk's width seen at 5 / 20 / 40 m over the
+  lake: land only 64 / 81 / 100 %, with the solids 58 / 79 / 100 % (their boxes,
+  so the round stones count for more than they cover). Today's: 0 / 10 / 20 %.
+- The big faces of turf are one flat tone in this light: the drawing's, not the
+  shape's.
+- The recruit at the standing stone: feet at most 49.5 m in the test (53.6 by
+  the search over every button), head 55.5 m.
 
 ## Out of reach
 
