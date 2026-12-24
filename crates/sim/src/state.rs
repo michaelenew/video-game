@@ -518,6 +518,9 @@ pub struct Player {
     pub lit: u8,
     pub drawn: u16,
     pub drawn_of: u16,
+    /// Which way back she is being drawn (`crate::catch::way_back`), chosen
+    /// when the draw began.
+    pub drawn_way: u8,
     /// How fast that haul reels, in metres a second.
     ///
     /// Per haul rather than one knob, because the two things that arm one want
@@ -1711,6 +1714,7 @@ impl Default for Player {
             lit: 0,
             drawn: 0,
             drawn_of: 0,
+            drawn_way: 0,
             haul_speed: Fx::ZERO,
             air_stalls: 0,
             carpets: 0,
@@ -4112,6 +4116,9 @@ impl World {
             if drawn[i] {
                 advance_clocks(p, false);
                 step_aloft(p, &field, here, None, false);
+                // And her eye is not let out under her: on the way back
+                // there is stone under a look upward.
+                p.clear = Fx::ZERO;
                 continue;
             }
             let scene = Scene {
@@ -13956,6 +13963,7 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     if p.lit != 0 || p.drawn != 0 || p.drawn_of != 0 {
         h.write_u32(0x6c69_7400 | p.lit as u32);
         h.write_u32(p.drawn as u32 | (p.drawn_of as u32) << 16);
+        h.write_u32(p.drawn_way as u32);
     }
     hash_v3(h, &p.haul_to);
     h.write_i32(p.haul_speed.raw());

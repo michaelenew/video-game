@@ -10,7 +10,7 @@ use sim::{Fx, Input, V3, World};
 
 #[derive(Clone, Copy)]
 enum Leg {
-    /// The old foot's west boulder, the first step.
+    /// The first step, ahead on the apron.
     First,
     /// On to a stone of [`STONES`].
     Stone(usize),
@@ -20,11 +20,10 @@ enum Leg {
     Out,
 }
 
-const WAY: [Leg; 24] = {
+const WAY: [Leg; 23] = {
     use Leg::{First, Out, Ride, Stone};
     [
         First,
-        Stone(0),
         Stone(1),
         Stone(3),
         Ride(0),
@@ -51,7 +50,7 @@ const WAY: [Leg; 24] = {
 };
 
 /// The first step's middle and top, map centimetres.
-const FIRST: (i32, i32, i32) = (-785, 245, 53721);
+const FIRST: (i32, i32, i32) = (150, 245, 54700);
 /// Within this of the first step, metres, and dry, the climb is taken up
 /// from the ground; from further off the planner walks, as for any place.
 const NEAR: i32 = 14;

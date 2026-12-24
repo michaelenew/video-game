@@ -11630,3 +11630,36 @@ it. Struck off the climb, of 40, a Champion: 2 and 11 before, 5 and 17 now, 4 an
 28. Every class is within a few of that.
 
 **Verdict** open; not played by a hand.
+### 2026-12-24 — the pods hung
+**Changed** The two pods hang off the great trunk's limbs (`glide::LAID`), each 2 m out from the limb's end and 6.4 m over it, so a held
+jump toward one takes it and running off the end does not.
+**Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
+**Verdict** open; flown by scripted hands only.
+
+### 2026-12-24 — a wall no longer ends a glide
+**Changed** A wall no longer takes the hands off a pod, and a glide is never raised by what it scrapes: a body held into a wall keeps
+sinking at the glide's 4 m/s until the ground, the water or falling water, with no limit on frames. A jump and a blow still let go.
+(Engine agreed to both lines.)
+**Why** Flown at the trunk, the pod met it half way down and dropped the body some 30 m: 399 to 707 of 1000. With only the wall's line
+out, two slopes that lean together (the shaft and its north-west swell) carried a held body up between them and kept it there.
+**Verdict** open; flown by scripted hands only.
+
+
+## 2026-12-24: a slide goes at its pace, and a jump leaves it
+
+**What happened.** Ground too steep to stand on slid a body at about a sixth of
+the pace it was set to: 13 cm along the flat, which left it over the ground, to
+fall from rest for five or six frames till it met it again. 82 m of the
+Underfall's outer bank took 37 seconds, with no jump all the way, and the whole
+82 m were charged as a fall at the bottom.
+
+**What changed.** The slide is along the ground, feet on it, at `TerrainSlide`: now
+4.5 m/s (8 was the number, about 1.3 what it did). The same bank takes 21
+seconds. Off its end she goes on down as fast as she was going. **Space jumps
+off it**: the wall jump's own kick, away down the bank, and only from a metre
+(`wall_jump_drop`) under the last kick off anything, so no bank is climbed by it
+(`tests/slides.rs`: every mover, mashing, stick into the bank, ends lower). It
+costs nothing at the bottom, as a slide down a wall does not. Steeper than 3 in 1
+(`TerrainCliff`) is a cliff: a body falls down it as it did, and pays.
+
+**Verdict** open; not played by a hand.

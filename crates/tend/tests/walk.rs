@@ -155,6 +155,11 @@ fn by_a_rock() -> (World, V3) {
             continue;
         }
         let threat = V3::new(threat.x, ty, threat.z);
+        // A rock backed into a bank has nowhere to hide behind.
+        let by = terrain.ground_under(V3::new(mid.x, y.add(Fx::ONE), s.min.z.sub(Fx::ONE)));
+        if by.sub(y).abs() > Fx::from_int(2) {
+            continue;
+        }
         let behind = V3::new(mid.x, y, s.min.z.sub(Fx::from_int(1)));
         if seen_from(&w, &terrain, threat, behind, BODY.radius)
             || !seen_from(&w, &terrain, threat, at, BODY.radius)
