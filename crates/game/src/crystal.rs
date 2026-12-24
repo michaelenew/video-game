@@ -1057,17 +1057,7 @@ impl Plugin for CrystalPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Pool>()
             .init_resource::<Baked>()
-            .add_systems(
-                Update,
-                (
-                    tell,
-                    lights,
-                    crate::scale::run,
-                    crate::scale::drift,
-                    crate::scale::near_the_eye,
-                )
-                    .after(crate::stream::stream),
-            );
+            .add_systems(Update, (tell, lights).after(crate::stream::stream));
     }
 }
 

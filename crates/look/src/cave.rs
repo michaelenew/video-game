@@ -45,44 +45,6 @@ pub const FOG: [f32; 3] = [0.075, 0.10, 0.135];
 /// (`brackenmaw::FILL`, 0.30) does in the open Underfall's shade.
 pub const BODY_FILL: f32 = 0.40;
 
-/// **The fall is lit by its own hole**: the great fall drops through
-/// `rent::FALL_HOLE`, so it is the one thing in the pit the sky reaches the
-/// whole way down. Its mesh carries this gain on the ambient term alone
-/// (the vertex alpha, as `Palette::bounce` does for rock), which with the
-/// cave's low ambient puts it at the brightest thing in the picture.
-pub const FALL_GAIN: f32 = 340.0;
-/// How much brighter the top of the sheet is than its foot, where the day
-/// comes down the hole and strikes it first: the gain is `FALL_GAIN` at the
-/// foot, and `FALL_GAIN * (1 + FALL_TOP_GAIN)` at the lip.
-pub const FALL_TOP_GAIN: f32 = 0.6;
-
-/// **How the sheet of a fall seen close wanders**, -0.5..0.5, `down` metres
-/// below its lip: two smooth swells, one long and one short, so its edge and
-/// its tone run and bulge like falling water. A value of its own at every row
-/// is a saw blade.
-pub fn fall_wander(seed: u32, down: f32) -> f32 {
-    let knot = |k: i32, salt: u32| {
-        let mut h = (k as u32)
-            .wrapping_mul(0x9e37_79b9)
-            .wrapping_add(seed.wrapping_mul(0x85eb_ca6b))
-            .wrapping_add(salt);
-        h = (h ^ (h >> 16)).wrapping_mul(0x7feb_352d);
-        h = (h ^ (h >> 15)).wrapping_mul(0x846c_a68b);
-        ((h ^ (h >> 16)) >> 8) as f32 / (1u32 << 24) as f32 - 0.5
-    };
-    let swell = |long: f32, salt: u32| {
-        let x = down / long;
-        let (k, t) = (x.floor() as i32, x - x.floor());
-        let t = t * t * (3.0 - 2.0 * t);
-        knot(k, salt) * (1.0 - t) + knot(k + 1, salt) * t
-    };
-    0.65 * swell(31.0, 1) + 0.35 * swell(12.0, 2)
-}
-/// The warmth of the day on the water, multiplied into the fall's albedo
-/// (each channel at or under one), which the cave's cool ambient would
-/// otherwise turn blue.
-pub const FALL_TINT: [f32; 3] = [1.0, 0.90, 0.76];
-
 /// **The throats of the holes**: the gain on the ambient term at the sky end
 /// of a hole's inner wall, how it falls toward the cave (the height share to
 /// this power), how far from a hole's edge a wall counts as its throat, and
@@ -207,10 +169,6 @@ pub fn wall(y: f32, broad: f32, fine: f32) -> [f32; 3] {
     rock(tone, stain, damp)
 }
 
-/// The colour of a streak of white water down the fall: the sky's own,
-/// pale and a little warm, at or under one.
-pub const FALL_STREAK: [f32; 3] = [0.92, 0.97, 1.0];
-
 /// **Daylight**: the colour of the sun down a hole, and the illuminance the
 /// spot light down it gives on the axis of its beam, in lux. The open sky's
 /// sun is 11 000.
@@ -234,20 +192,6 @@ pub fn air(id: ArenaId, sky: &Sky) -> Sky {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_close_falls_edge_runs_and_does_not_saw() {
-        for seed in [0u32, 30, 31, 900] {
-            let (mut lo, mut hi) = (0.0f32, 0.0f32);
-            for i in 0..2000 {
-                let a = super::fall_wander(seed, i as f32 * 0.1);
-                let b = super::fall_wander(seed, (i + 1) as f32 * 0.1);
-                assert!((a - b).abs() < 0.02, "a step of {}", a - b);
-                (lo, hi) = (lo.min(a), hi.max(a));
-            }
-            assert!(lo >= -0.5 && hi <= 0.5 && hi - lo > 0.2, "{lo} {hi}");
-        }
-    }
-
     use super::*;
 
     #[test]
