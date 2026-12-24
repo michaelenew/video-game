@@ -8,7 +8,8 @@ use play::Session;
 fn the_top_start_offers_a_class_and_take_takes_it() {
     let mut s = Session::new();
     let opening = s.run("start underfall top novice");
-    assert!(!opening.contains("caravan"), "{opening}");
+    assert!(!opening.contains("expedition"), "{opening}");
+    assert!(!opening.contains("Senior hunter"), "{opening}");
     let far = s.run("obs");
     assert!(!far.contains("take <class>"), "offered from afar: {far}");
     let tape = s.tape();

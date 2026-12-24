@@ -819,3 +819,73 @@ fn a_swimmers_shot_breaks_the_surface_where_it_leaves_her() {
         assert!(f(off) < 4.0, "{class:?}: {} m from her", f(off));
     }
 }
+
+/// **A swing that meets the water splashes, once** (the owner, 2026-12-23: "a
+/// projectile into water makes a splash but a melee hit doesn't"): a Champion
+/// in the lake's shallows, and swimming; not one swinging up out of it, and not
+/// one on dry ground.
+#[test]
+fn a_swing_that_meets_the_water_splashes_once() {
+    let _knobs = KNOBS.lock().unwrap_or_else(|e| e.into_inner());
+    water_is(Water::On);
+    let base = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let o = base.map_origin();
+    let splashes = |deep: (f32, f32), pitch: i16| {
+        let mut w = base.clone();
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
+        w.bred.slain = u64::MAX;
+        // The first place along the shore's middle line this deep.
+        let ground = w.terrain();
+        let at = (150..560)
+            .map(|z| {
+                V3::new(
+                    Fx::from_int(-20).sub(o.x),
+                    Fx::ZERO,
+                    Fx::from_int(z).sub(o.z),
+                )
+            })
+            .find(|at| {
+                let d = ground
+                    .water_depth_at(at.x, at.z)
+                    .map_or(0.0, |d| d.to_f32_for_render());
+                // Dry ground is dry for a swing's reach all round.
+                let near = |x: i32, z: i32| {
+                    let (x, z) = (Fx::from_int(x), Fx::from_int(z));
+                    ground.water_depth_at(at.x.add(x), at.z.add(z)).is_some()
+                };
+                (deep.0..=deep.1).contains(&d)
+                    && (deep.1 > 0.0
+                        || ![(4, 0), (-4, 0), (0, 4), (0, -4)]
+                            .iter()
+                            .any(|d| near(d.0, d.1)))
+            })
+            .expect("a place that deep");
+        let p = &mut w.players[0];
+        p.pos = V3::new(at.x, ground.relief_at(at.x, at.z), at.z);
+        p.grounded = true;
+        for _ in 0..60 {
+            w.advance([Input::default(); 2]);
+        }
+        let mut n = 0;
+        for f in 0..40 {
+            let before = w.clone();
+            let keys = if f < 3 { Input::LEFT } else { 0 };
+            w.advance([Input::looking_at(keys, 0, pitch), Input::default()]);
+            w.splashes(&before, |_| n += 1);
+        }
+        n
+    };
+    const DOWN: i16 = -14000;
+    assert_eq!(splashes((0.4, 0.6), DOWN), 1, "knee-deep, swung down");
+    assert_eq!(splashes((2.0, 9.0), 0), 1, "swimming");
+    // His slash is a diagonal one: looking level, it ends by his ankle.
+    assert_eq!(splashes((0.4, 0.6), 0), 1, "knee-deep, looking level");
+    assert_eq!(splashes((0.4, 0.6), 14000), 0, "knee-deep, swung up");
+    assert_eq!(splashes((-1.0, 0.0), DOWN), 0, "on dry ground");
+}

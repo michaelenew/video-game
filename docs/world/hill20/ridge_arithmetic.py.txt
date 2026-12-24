@@ -1,0 +1,64 @@
+import numpy as np, math
+from common import T
+W=np.loadtxt('wide.txt')  # z from 180, x from -250, 2 m
+def h(x,z):
+    fx=min(max((x+250)/2,0),149.99); fz=min(max((z-180)/2,0),149.99); i=int(fx); j=int(fz); tx=fx-i; tz=fz-j
+    return W[j,i]*(1-tx)*(1-tz)+W[j,i+1]*tx*(1-tz)+W[j+1,i]*(1-tx)*tz+W[j+1,i+1]*tx*tz
+plants=[(int(a[0])/100,int(a[1])/100,a[2]) for a in (l.split() for l in open('plants.txt'))]
+PATHS={
+ 'SSE bent (toward the wreck)':[(-150,397),(-160,372),(-152,340),(-128,318),(-116,290),(-104,262),(-92,235)],
+ 'S then SW (away from the fall)':[(-150,397),(-166,378),(-178,350),(-176,320),(-188,292),(-184,262),(-190,235)],
+ 'SW':[(-153,397),(-175,384),(-190,362),(-212,346),(-222,318),(-240,296),(-246,268)],
+}
+for name,P in PATHS.items():
+    pts=[]; s=0
+    for (a,b),(c,d) in zip(P,P[1:]):
+        L=math.hypot(c-a,d-b); n=int(L)
+        for i in range(n):
+            pts.append((a+(c-a)*i/n,b+(d-b)*i/n,s+L*i/n))
+        s+=L
+    print(name,'path room',round(s))
+    for slope in (0.45,0.57,0.70):
+      for k in (1.9,):
+        top=10.0
+        rid=[]
+        for x,z,sd in pts:
+            r=84-slope*sd
+            if sd>0 and r<=h(x,z)+0.1 and r<2.5: break
+            if r<0.5: break
+            rid.append((x,z,r,sd))
+        length=rid[-1][3]
+        # ground with the ridge
+        def surf(px,pz):
+            best=-99
+            for x,z,r,_ in rid:
+                d=math.hypot(px-x,pz-z)
+                v=r-max(0,d-top/2)*k
+                if v>best: best=v
+            return best
+        fills=[(r-h(x,z),x,z,sd) for x,z,r,sd in rid]
+        mf=max(fills)
+        widest=top+2*mf[0]/k
+        buried=[];touched=[]
+        for t in T:
+            cx=sum(t['sx'])/2; cz=sum(t['sz'])/2
+            v=surf(cx,cz); g=h(cx,cz)
+            if v>max(g,t['top']-0.2): buried.append((t['w'],t['i']))
+            elif v>max(g,t['bot'])+0.3: touched.append((t['w'],t['i']))
+        area=0;vol=0;den=0;trees=0
+        xs=np.arange(-240,-40,3.0); zs=np.arange(200,430,3.0)
+        rr=np.array([(x,z,r) for x,z,r,_ in rid[::2]])
+        def surfv(px,pz):
+            d=np.hypot(rr[:,0]-px,rr[:,1]-pz)
+            return np.max(rr[:,2]-np.maximum(0,d-top/2)*k)
+        for x in xs:
+            for z in zs:
+                f=surfv(x,z)-h(x,z)
+                if f>0.5:
+                    area+=9; vol+=9*f
+                    if -108<=x<=-84 and 346<=z<=402: den+=9
+        for px,pz,kind in plants:
+            if kind=='Tree' and -240<px<-40 and 200<pz<430 and surfv(px,pz)-h(px,pz)>0.5: trees+=1
+        w=collections={}
+        print(f'  slope {slope}: ridge length {length:.0f} m, ends ({rid[-1][0]:.0f},{rid[-1][1]:.0f}) y {rid[-1][2]:.0f} (land {h(rid[-1][0],rid[-1][1]):.0f}); most fill {mf[0]:.0f} m at {mf[3]:.0f} m along; base {widest:.0f} m wide; new ground {area:.0f} m2, {vol/1000:.0f} thousand m3')
+        print(f'     treads buried {len(buried)} {[sum(1 for a in buried if a[0]==i) for i in range(3)]} touched {len(touched)}; den ground {den} m2; trees under it {trees}')

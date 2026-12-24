@@ -134,6 +134,15 @@ pub const WILD: [(i32, i32); 10] = [
     (-44, -422),
 ];
 
+/// Where the climb out of the Underfall comes up on its lid (x, z): what the
+/// sleepers up there look toward.
+pub const CLIMB_OUT: (i32, i32) = (-24, 574);
+
+/// **Where walkers come from**, a point for the Underfall and one for the Wood
+/// (the places' own map metres): the foot of the way down, and the seam from the
+/// Needle. What a creature at rest looks toward (`breed::world`).
+pub const WAY_IN: [(i32, i32); 2] = [(0, 96), (13, -150)];
+
 /// The basin floor, a hex lattice twelve metres a side over the dry floor
 /// west and east of the bowl and below the way down (x, z): rows eleven
 /// metres apart from z 88, every other row half a step along, a point kept

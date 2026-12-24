@@ -24,6 +24,7 @@ mod ascend;
 mod arenas;
 mod bag;
 mod bake;
+mod bars;
 mod beast;
 mod blades;
 mod brackenmaw;
@@ -58,6 +59,7 @@ mod hill;
 mod horns;
 mod hub;
 mod hud;
+mod hunter;
 mod impact;
 mod ink;
 mod inspect;
@@ -96,6 +98,7 @@ mod still;
 mod stream;
 mod swing;
 mod tended;
+mod thread;
 #[allow(dead_code)]
 mod touch;
 mod town;
@@ -358,6 +361,7 @@ fn main() {
         .init_resource::<inspect::Inspect>()
         .init_resource::<beast::Boom>()
         .init_resource::<sighted::Sighted>()
+        .init_resource::<bars::Bars>()
         .init_resource::<Scripted>()
         .init_resource::<Sparring>()
         .add_plugins(MaterialPlugin::<beast::MarkMaterial>::default())
@@ -378,6 +382,7 @@ fn main() {
         .add_plugins(ascend::AscendPlugin)
         .add_plugins(splash::SplashPlugin)
         .add_plugins(marks::MarksPlugin)
+        .add_plugins(thread::ThreadPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail
@@ -570,7 +575,7 @@ fn main() {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
-                    (novice::place, novice::update_text),
+                    (novice::place, novice::update_text, novice::update_orders),
                     (tended::place, tended::update_text),
                     meal::place_marks,
                 ),
@@ -582,6 +587,8 @@ fn main() {
         // The window through what the camera passes through, on to where
         // the camera has just been put.
         .add_systems(Update, window::follow.after(drive_camera))
+        // Every creature's health bar, over where the camera has just been put.
+        .add_systems(Update, bars::draw.after(drive_camera).after(inspect::steer))
         .add_systems(Update, shot_bare.after(crosshair::update))
         // The close look's orbit, read after the fight's look has been and
         // before the camera is placed from it.
@@ -593,6 +600,11 @@ fn main() {
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        // The dying hunter on the Underfall's wake ledge.
+        .init_resource::<hunter::Hunter>()
+        .add_systems(Update, (hunter::spawn, hunter::pose).chain())
+        .add_systems(Update, hunter::shot.after(drive_camera))
+        .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
@@ -911,6 +923,7 @@ impl Default for Sim {
         shot_reap(&mut w);
         shot_tally(&mut w);
         shot_chase(&mut w);
+        shot_hurt(&mut w);
         // `--replay <file>`: the fight is the tape's, from its own start.
         let playing = platform::value("--replay").and_then(|path| {
             let text = platform::load_replay(path)?;
@@ -2214,6 +2227,49 @@ fn shot_bred(w: &mut World) {
         }
     }
     w.bred.live = posed;
+}
+
+/// `SHOT_HURT=frame,percent[,frame,percent...]` takes each creature alive
+/// down to `percent` less than its full health from that simulation frame on
+/// (and a monster that far toward being knocked down):
+/// a picture of the health bars just struck (`SHOT_FRAME` two frames later,
+/// while the pale slice and the flash are up) or nearly dead. **A picture's
+/// hook only**, as `SHOT_AT` is.
+fn shot_hurt(w: &mut World) {
+    let Some(spec) = platform::env("SHOT_HURT") else {
+        return;
+    };
+    let v: Vec<u32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    let Some(off) = v
+        .chunks_exact(2)
+        .filter(|c| w.frame >= c[0])
+        .map(|c| c[1].min(99) as i32)
+        .max()
+    else {
+        return;
+    };
+    let cap = |full: i32| (full as i64 * (100 - off) as i64 / 100) as i32;
+    for m in w.monsters.iter_mut().flatten() {
+        m.health = m.health.min(cap(m.sp().health()));
+        // And that far toward being knocked down, for the second line.
+        m.poise = m
+            .poise
+            .max((m.sp().poise_max() as i64 * off as i64 / 100) as i32);
+    }
+    if w.pack.is_some() {
+        let sp = w.critters.sp();
+        for c in w.critters.iter_mut().filter(|c| c.alive()) {
+            let full = sim::critter::stat(sp, c.kind, sim::critter::CritterField::Health);
+            c.health = (c.health as i32).min(cap(full)) as i16;
+        }
+    }
+    for l in w.bred.live.iter_mut().filter(|l| l.alive()) {
+        let full = sim::breed::world::health_of(l.kind as usize);
+        l.health = (l.health as i32).min(cap(full)) as i16;
+    }
 }
 
 /// One fighter of [`shot_at`].
@@ -8635,6 +8691,7 @@ fn tick_sim(
             } = &mut *sim;
             shot_stone(cur);
             shot_bred(cur);
+            shot_hurt(cur);
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);
@@ -8684,7 +8741,8 @@ fn tick_sim(
                     camp_note,
                     ..
                 } = &mut *sim;
-                if let Some(c) = camp.as_ref() {
+                if let Some(c) = camp.as_mut() {
+                    c.hear(cur);
                     let hp = prev.players[0].health;
                     if let Some(n) = c.after(prev, cur, hp).into_iter().next_back() {
                         *camp_note = Some((novice::say(n), frame + 60 * 6));

@@ -429,6 +429,7 @@ impl Ledge {
         edge: crate::arena::Edge {
             at: V3::ZERO,
             normal: V3::ZERO,
+            out: Fx::ZERO,
         },
         from: V3::ZERO,
         grip: Grip::Hang,
@@ -2655,10 +2656,13 @@ impl World {
                 let (stand, facing) = (course.gate(gate).stand(), course.facing(gate));
                 let p = &mut self.players[i];
                 let (wins, class) = (p.rounds_won, p.class);
+                // A fall is not a stripping: the kit is kept, as in a death.
+                let kit = p.kit.kept_through_death();
                 *p = Player {
                     pos: stand,
                     facing,
                     rounds_won: wins,
+                    kit,
                     ..Player::new(class)
                 };
                 if let Mechanic::Shadow(_) = p.mechanic {
@@ -2887,10 +2891,14 @@ impl World {
         let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
         for p in self.players.iter_mut().take(seats) {
             let (pos, facing, wins, class) = (p.pos, p.facing, p.rounds_won, p.class);
+            // Rested, not stripped: a Novice wins with its kit, and a seat
+            // that took a class stays one that did (`crate::salvage`).
+            let kit = p.kit.kept_through_death();
             *p = Player {
                 pos,
                 facing,
                 rounds_won: wins,
+                kit,
                 ..Player::new(class)
             };
             if let Mechanic::Shadow(_) = p.mechanic {
@@ -3935,7 +3943,10 @@ impl World {
         // fighters stand, each sensing, deciding and moving through the breed
         // actor and brain; what they have out is landed with the creature's
         // exchange below.
-        let bred_blows = self.step_the_bred(here);
+        // Where each fighter is looking, as the frame will have it.
+        let looks: [Input; MAX_PLAYERS] =
+            std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
+        let bred_blows = self.step_the_bred(here, &looks);
 
         // **The species' own rules**, after its bodies have moved and before
         // anybody else does: where its tar spreads, when a vent blows. Then
@@ -3946,9 +3957,6 @@ impl World {
         // The Underfall's hunter is stepped here, not by the herd's hook: the
         // herd may be out in the Meadow while the hunter works its loop.
         if crate::underfall::is(self.arena) {
-            // Where each fighter is looking, as the frame will have it.
-            let looks: [Input; MAX_PLAYERS] =
-                std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
             crate::species::brackenmaw::witness(self, &looks);
             crate::species::brackenmaw::frame(self);
         }
@@ -7991,6 +7999,7 @@ fn step_player(
             hang_on(p, input, scene.arena);
             return;
         }
+        p.pos = clear_of_the_rock(p, scene.arena);
         p.ledge = Ledge::NONE;
         p.ledge_regrab = t::ledge_regrab();
     }
@@ -9207,9 +9216,9 @@ fn off_the_kicked_wall(p: &Player, wish: V3) -> V3 {
 /// of it or fell past it -- the owner's, word for word in its parts:
 ///
 /// ```text
-///   fully off the edge     no part of the body over the top: its middle at
-///                          least its radius out from the rim, and no more
-///                          than `ledge_reach` past that
+///   beside the edge        no more than `ledge_reach` past the body, or as
+///                          near as the rock under the rim lets it; or under
+///                          the rim, where the rock goes in beneath it
 ///   not leaving fast       moving away from the face no faster than
 ///                          `ledge_away` (toward it, any speed)
 ///   at the hands           the top between `ledge_reach_low` and
@@ -9222,8 +9231,9 @@ fn off_the_kicked_wall(p: &Player, wish: V3) -> V3 {
 /// And only for a body free to act -- or in a move's recovery, which the catch
 /// ends -- and not rising -- an edge passed on the
 /// way up is one a jump is clearing -- and not within `tuning::ledge_regrab`
-/// of letting go of one. Only an edge [`Terrain::ledge_near`] says a body fits
-/// beside, hanging; whether it can be climbed is asked when the climb is.
+/// of letting go of one. **An edge is a hold because it is an edge**
+/// ([`Terrain::ledge_near`], 2026-12-23): room for the hanging body is not
+/// asked; whether it can be climbed is asked when the climb is.
 fn catch_a_ledge(p: &mut Player, input: Input, ground: &Terrain) {
     if p.ledge.is_some()
         || p.grounded
@@ -9366,10 +9376,19 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                     // from there, with a little slack for the step and for
                     // going round an outside corner.
                     let skin = crate::arena::SKIN;
-                    let slack = skin.add(skin).add(t::ledge_reach());
+                    let slack = skin.add(skin).add(t::ledge_reach()).add(p.ledge.edge.out);
                     let was = p.ledge.edge;
-                    if let Some(next) =
-                        ground.ledge_near(probe, depth.sub(skin), depth.add(skin), slack, depth)
+                    if let Some(next) = ground
+                        .ledge_near(probe, depth.sub(skin), depth.add(skin), slack, depth)
+                        // Round a corner -- where the edge turns more than its
+                        // own length, not the rim of a stone -- only on to a
+                        // face with clear air to hang in.
+                        .filter(|e| {
+                            let (a, b) = (was.normal, e.normal);
+                            let turn = a.x.mul(b.z).sub(a.z.mul(b.x)).abs();
+                            turn.raw() <= t::ledge_shuffle().mul(DT).raw()
+                                || e.out.raw() == 0 && ground.hangs_clear(*e, depth)
+                        })
                     {
                         p.ledge.edge = next;
                     }
@@ -9411,7 +9430,8 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 .clamp(1, total);
             let hang = p.ledge.edge.hang(depth);
             let lip = V3::new(hang.x, p.ledge.edge.at.y, hang.z);
-            let stand = p.ledge.edge.stand();
+            let edge = p.ledge.edge;
+            let stand = ground.foothold(edge).unwrap_or(edge.stand());
             p.pos = if clock <= rising {
                 toward(hang, lip, clock, rising)
             } else {
@@ -9435,6 +9455,19 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
 }
 
+/// Where a body knocked off its hold falls from: where it is, or clear of the
+/// rock it was hanging into.
+fn clear_of_the_rock(p: &Player, ground: &Terrain) -> V3 {
+    let depth = t::ledge_depth();
+    let hang = p.ledge.edge.hang(depth);
+    let clear = ground.let_go_at(p.ledge.edge, depth);
+    if p.ledge.grip == Grip::Hang && clear != hang {
+        clear
+    } else {
+        p.pos
+    }
+}
+
 /// Is the top a hold's edge leads to open to the sky: no roof over where a
 /// body would stand?
 fn nothing_over_the_top(ground: &Terrain, edge: crate::arena::Edge) -> bool {
@@ -9456,7 +9489,7 @@ fn toward(from: V3, to: V3, clock: u8, total: u8) -> V3 {
 fn let_go_of_the_ledge(p: &mut Player, into_a_slide: bool, ground: &Terrain) {
     let edge = p.ledge.edge;
     let n = edge.normal;
-    let hang = edge.hang(t::ledge_depth());
+    let hang = ground.let_go_at(edge, t::ledge_depth());
     p.ledge = Ledge::NONE;
     p.ledge_regrab = t::ledge_regrab();
     p.slide_flip = t::wall_slide_flip();
@@ -13737,6 +13770,11 @@ fn hash_player(h: &mut Fnv, p: &Player) {
         h.write_u32(p.slide_flip as u32);
         hash_v3(h, &p.ledge.edge.at);
         hash_v3(h, &p.ledge.edge.normal);
+        // Only where the rock holds her out, so every other hang is the
+        // number it was.
+        if p.ledge.edge.out.raw() != 0 {
+            h.write_i32(p.ledge.edge.out.raw());
+        }
         hash_v3(h, &p.ledge.from);
         h.write_u32(p.ledge.grip as u32);
         h.write_u32(p.ledge.clock as u32);

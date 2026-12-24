@@ -137,6 +137,10 @@ pub const SECTIONS: &[Section] = &[
                 "Draw the Brackenmaw as the boxes the simulation collides against, as it was before its body was grown (docs/world/creatures/brackenmaw.md; crates/game/src/brackenmaw.rs): to compare, and to measure what the body costs. --box-creatures does it for every creature, the herd's waders too.",
             ),
             e(
+                "cargo run -p game --release -- --underfall --box-bred",
+                "Draw the Underfall's bred creatures as the boxes the simulation collides against, those with a grown body too (crates/game/src/bredskin.rs): to compare, and to measure what the bodies cost.",
+            ),
+            e(
                 "cargo run -p manual",
                 "This text, without building the game.",
             ),
@@ -755,7 +759,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The Novice",
         in_browser: true,
-        blurb: "The Underfall as a Novice, with a caravan's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
+        blurb: "The Underfall as a Novice, with an expedition's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
         entries: &[
             e(
                 "--novice, ?novice",
@@ -1144,6 +1148,10 @@ pub const SECTIONS: &[Section] = &[
                 "Install, once, the tools a fresh machine lacks: wasm-bindgen for the web build, Xvfb and a software GPU for screenshots, Playwright for the smoke test. The one place those steps are written; start it in the background.",
             ),
             e(
+                "./scripts/bake-bred.sh [rows|all]",
+                "Grow the Underfall's bred creatures' bodies and write them to crates/game/assets/bred/, a file a kind: the kinds the game ships, or the rows named, or all. Run it when a test says a kind was bred again. It sets BAKE_BRED, which the baking test reads.",
+            ),
+            e(
                 "scripts\\play-windows.cmd [args]",
                 "Windows, from nothing: double-click it. Installs the C++ build tools, Git and Rust if missing, clones the game into %USERPROFILE%\\video-game (or pulls the latest), then hands over to the launcher in that version, which plays it in release mode, passing on its arguments. Inside a checkout it plays that checkout and leaves git alone.",
             ),
@@ -1278,12 +1286,36 @@ pub const SECTIONS: &[Section] = &[
                 "Stand up to four bred creatures, named by their row of the breeder's table, in a rank that many metres ahead of player one and apart from each other, turned three quarters to them, and hold them there; every other kind counts as slain. A sheet of them from the fighter's own camera: SHOT_BRED=9,3.8,4,5,6,7 SHOT_AT=-24,134,20 SHOT_FACE=90 SHOT_YAW=1.5708 DEMO=0 --underfall --novice. A capture hook only, as SHOT_STONE is; nothing in the simulation reads it.",
             ),
             e(
+                "SHOT_BRED_MOVE=<move>,<frame>",
+                "With SHOT_BRED, hold the creatures that many frames into that move, if they have one, to see a windup or a strike: SHOT_BRED_MOVE=Gore,14. dead,0 stands them as their carcass is drawn. A capture hook only.",
+            ),
+            e(
+                "SHOT_BOXES=1",
+                "Draw the boxes a blow is tested against as lines over the bred creatures' grown bodies (crates/game/src/bredskin.rs), to see how near the drawn skin is to what is hit.",
+            ),
+            e(
+                "SHOT_HUNTER=degrees,metres,height",
+                "Put the camera round the dying hunter on the Underfall's wake ledge (crates/game/src/hunter.rs): that many degrees round, metres off and metres up. A capture hook only.",
+            ),
+            e(
+                "SHOT_NO_HUNTER=1",
+                "Leave the dying hunter and the lantern out, to measure what they cost.",
+            ),
+            e(
+                "SHOT_HURT=frame,percent[,frame,percent...]",
+                "From that simulation frame on, take every creature alive down to that much less than its full health: a picture of the health bars just struck (SHOT_FRAME two frames later, while the pale slice and the flash are up) or nearly dead (a large percent, and a later frame). SHOT_HURT=200,4 SHOT_FRAME=202 DEMO=0 with --hunt ridgeback. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
                 "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MEAL=GIVE@120:16,FEED@300:16",
                 "In the valley with --dev, at those simulation frames give the bag a part of that creature (GIVE) and feed it to the morph (FEED), or its egg (EGG, HATCH): a capture of a meal without a person at the keys. A capture hook only; the simulation does not read it.",
+            ),
+            e(
+                "SHOT_TRAIL=40*-16,118,200",
+                "Lay the wounded hunter's trail for a picture, on the drawing side only: x,z,deg[,b|d] entries in map metres, several with semicolons between, deg from +x; blood and drag in turn unless said; n*x,z,deg is n marks walked on from there, four metres apart. They are drawn in place of the world's own marks. A capture hook only; the world is not written and the play tool does not name them.",
             ),
             e(
                 "SHOT_MORPH=NEAR@5:1,X@6,Z@20,FIGHT@30:60",

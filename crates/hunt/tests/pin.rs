@@ -109,8 +109,8 @@ const PINNED: [(Class, u32, u64); 7] = [
     // deliberately: their damage on a creature (`tuning::creature_worth`), and
     // the Dual mage's hand throwing her majors with both bars full
     // (feel-log.md, 2026-12-08). The Champion and the Bulwark did not.
-    (Class::Champion, 0x2545_F491, 0x7fde07f5a4a98b4f),
-    (Class::Champion, 7, 0x66215cda1ff0d501),
+    (Class::Champion, 0x2545_F491, 0x9793fa937122ee00),
+    (Class::Champion, 7, 0xa05ac8d30c152084),
     // Moved 2026-10-01, deliberately: the class layer throws his shield to
     // close on a window five to eleven metres off, leaps to it and Slams out
     // of the leap (`hunt::class`, `Hands::throw_in`), where it had handed
@@ -158,7 +158,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // exploration 0040).
     // Measured again 2026-12-23, hers alone: both of the changes above and the
     // world line's (creatures, water, land) in one build.
-    (Class::ShadowReaver, 31, 0x27262b2444f46e8b),
+    (Class::ShadowReaver, 31, 0xb826affc189f53da),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.
@@ -210,7 +210,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // (feel-log.md, 2026-11-06).
     // Moved again 2026-11-08, deliberately: a held click is the held move,
     // never the tap first, and does not repeat (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 83, 0xe1d9dd620a6a0312),
+    (Class::BloodMage, 83, 0x9a8b502ea2bba999),
 ];
 
 // The Champion's two, the Reaver's and the Blood mage's moved 2026-12-23,
@@ -218,6 +218,10 @@ const PINNED: [(Class, u32, u64); 7] = [
 // counts toward putting it down again (`Monster::take_hit`). Forty hunts a
 // class against the Ridgeback, Mantis, Mireback and Hornback came out the
 // same to within one hunt (feel-log.md).
+
+// The same four again the same day, with no change to play: they are the hunts
+// it dies in, and a dead creature has a clock its fall is drawn by
+// (`Monster::died`), which is in `state_checksum`.
 
 #[test]
 fn the_scripted_ridgeback_hunt_is_bit_identical() {

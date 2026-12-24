@@ -2267,6 +2267,17 @@ fn splat(gr: &mut Growth) {
 
 // ---------------------------------------------------------------- the table
 
+/// **Everything there is to draw**: [`table`], and what the Shelf grows on the
+/// lid (`crate::shelf::open`), which no rule of the table's is asked of.
+pub fn drawn() -> &'static [Plant] {
+    static DRAWN: OnceLock<Vec<Plant>> = OnceLock::new();
+    crate::lazy::table(&DRAWN, || {
+        let mut out = table().to_vec();
+        out.extend(crate::shelf::open::plants());
+        out
+    })
+}
+
 /// **The table**: every plant on the ground, deterministic, built once.
 pub fn table() -> &'static [Plant] {
     &g().plants

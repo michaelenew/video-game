@@ -80,6 +80,18 @@ const LEVEL_DATA: &[&str] = &[
     "mat.rs",
     "peg.rs",
     "way.rs",
+    // **The Shelf's open ground** (`src/shelf/open/`, `docs/world/shelf-r4/`):
+    // throwaway lures, each where it lies on the lid, its shape in map
+    // centimetres, and the animals' homes with the ring each walks; level
+    // data, judged by `tests/shelf.rs` and by the blind walks.
+    "bones.rs",
+    "fauna.rs",
+    "grow.rs",
+    "hole.rs",
+    "marks.rs",
+    "nest.rs",
+    "seep.rs",
+    "thicket.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -209,6 +221,11 @@ const LEVEL_DATA: &[&str] = &[
     // tier (rise 3.0 m, run 4.5 m) and not a feel number; judged by
     // `tests/underfall_scramble.rs`.
     "scramble.rs",
+    // The dying hunter's orders on the wake ledge (`underfall/orders.rs`):
+    // where they lie, when each line is said and how far off it is heard;
+    // level data and reading time, not a feel number; judged by
+    // `tests/underfall_orders.rs`.
+    "orders.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -255,6 +272,30 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
+        "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
+    ),
+    (
+        "pub const SEEN_FROM: Fx = Fx::from_int(600)",
+        "What the pictures draw, in `breed::world`: how far off a bred creature is drawn and so counts as seen when one is put back to rest. Past the length of the Underfall and into the valley's fog; a smaller number is a creature that pops, not a different feel (`tests/no_pops.rs`).",
+    ),
+    (
+        "const AS_IT_LAY: (Fx, Fx)",
+        "A tolerance, in `breed::world`: how near its resting place and heading a creature stands for the resting body drawn in its place to look the same. Tuning it could only make the change of one for the other show (`tests/no_pops.rs`).",
+    ),
+    (
+        "const NEARER_BY: Fx",
+        "A dead band, in `breed::world`: how much nearer a sleeper has to be than an awake creature to take its slot, so two at one distance do not swap every frame. It decides no fight and is not felt.",
+    ),
+    (
+        "const LETS_GO: Fx",
+        "What is seen, in `breed::actor`: how fast a climber that has run out of wall comes down it, which was all in one frame. It carries no blow and nothing waits on it; a drop onto prey is a move, with its own frames.",
+    ),
+    (
+        "let quarter = Fx::ratio(1, 4);",
+        "Geometry, in `state::bred`: a quarter turn, the most a body as wide as it is far off reaches either side of its middle as an eye sees it. What opens the screen's cone by a body's width.",
+    ),
     (
         "pub const FAR_FROM_INTENT: i32 = 100",
         "Level data, in `breed::marks`: the least metres between an animal's mark and the Underfall's one sign of intent (the builder's spiral), a floor `tests/marks.rs` holds so unrelated interests are not put together (lead brief, signs of intent). The marks are static and drawn, never read by a frame; a different number is a different layout, not a different feel.",
@@ -497,6 +538,12 @@ const EXEMPT: &[(&str, &str)] = &[
          standard deviation of the square root of a third, so subtracting two and scaling by \
          the square root of three is what makes `breed::Rng::normal` a bell of the given \
          width. The width itself is the caller's, `cross::Rates::mutation_sigma`.",
+    ),
+    (
+        "pub const LAIN: u16 = 600",
+        "Presentation: where a dead creature's clock (`Monster::died`, `breed::world::Live::died`) \
+         stops counting, so that a body that lies there hashes the same every frame. No rule reads \
+         it; it only has to be longer than the longest fall.",
     ),
     (
         "pub const FORGED_MAX: u16 = (1 << FORGED_BITS) - 1",

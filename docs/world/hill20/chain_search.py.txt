@@ -1,0 +1,207 @@
+from common import *
+import json,random,sys,collections
+TAU=2*math.pi
+W_OFF=0.7
+TURN=4.0
+VARY=1.0
+def reach(D):
+    t=math.sqrt(D/21) if D<=3.857 else 0.4286+(D-3.857)/18
+    return 7*t
+def fallline(x,z):
+    gx,gz=grad(x,z); n=math.hypot(gx,gz)
+    return (-gx/n,-gz/n),n
+def contour_dist(x,z,T):
+    # how far point is out from the land contour at height T along fall line
+    (ux,uz),_=fallline(x,z)
+    s=0.0
+    while s<15 and h(x-ux*s,z-uz*s)<T: s+=0.25
+    return s
+def foot_pts(s,step=0.8):
+    a=s['yaw']*TAU; u=(math.cos(a),math.sin(a)); v=(-u[1],u[0])
+    nh=max(2,int(2*s['half']/step)); nw=max(2,int(2*s['wide']/step))
+    for i in range(nh+1):
+        for j in range(nw+1):
+            p=-1+2*i/nh; q=-1+2*j/nw
+            yield (s['x']+u[0]*p*s['half']+v[0]*q*s['wide'], s['z']+u[1]*p*s['half']+v[1]*q*s['wide'])
+def inside(s,x,z,m=0.0):
+    a=s['yaw']*TAU; u=(math.cos(a),math.sin(a))
+    dx,dz=x-s['x'],z-s['z']
+    return abs(dx*u[0]+dz*u[1])<=s['half']+m and abs(-dx*u[1]+dz*u[0])<=s['wide']+m
+def rd(p,t):
+    dx=max(t['x'][0]-p[0],p[0]-t['x'][1],0); dz=max(t['z'][0]-p[1],p[1]-t['z'][1],0); return math.hypot(dx,dz)
+def lift_foot(s):
+    pts=None
+    for t in T:
+        if s['top']>t['top']+0.05 and s['foot']<t['top']+6.42 and s['top']-(t['top']+6.42)>=0.9:
+            if pts is None: pts=list(foot_pts(s,0.7))
+            if any(rd(p,t)<0.9 for p in pts): s['foot']=t['top']+6.42
+def tread_bad(s):
+    lift_foot(s)
+    near=[t for t in T if abs((t['x'][0]+t['x'][1])/2-s['x'])<14 and abs((t['z'][0]+t['z'][1])/2-s['z'])<14]
+    if not near: return False
+    pts=list(foot_pts(s,0.7))
+    for t in near:
+        if s['top']>t['top']+0.05 and s['foot']<t['top']+6.4:
+            if any(rd(p,t)<0.9 for p in pts): return True
+        # a shelf just under a tread must not bury it either
+        if abs(s['top']-t['top'])<=0.05 or (s['top']>t['top'] and s['foot']<t['top']):
+            if any(rd(p,t)<0.1 for p in pts): return True
+    return False
+def blocked(x,y,z,shelves,y0=None):
+    for t in T:
+        if y0 is not None and abs(t['top']-y0)<0.1: continue
+        if t['x'][0]-0.4<x<t['x'][1]+0.4 and t['z'][0]-0.4<z<t['z'][1]+0.4 and t['bot']-1.8<y<t['top']-0.05: return True
+    for s in shelves:
+        if s['foot']-1.8<y<s['top']-0.05 and inside(s,x,z,0.3): return True
+    return False
+def make(L,T_,rng):
+    x,z=L
+    (ux,uz),g=fallline(x,z)
+    cd=contour_dist(x,z,T_)   # L is this far out of the hill
+    front=max(cd+rng.uniform(1.8,2.6),rng.uniform(3.0,3.8))
+    back=-1.4
+    wide=(front-back)/2
+    mid=(back+front)/2-cd
+    cx,cz=x+ux*mid,z+uz*mid
+    half=rng.choice([rng.uniform(2.8,3.6),rng.uniform(3.6,4.6),rng.uniform(4.8,6.2)])
+    yaw=(math.atan2(uz,ux)/TAU+0.25+rng.uniform(-0.035,0.035))%1.0
+    foot=T_-rng.uniform(2.2,3.6)
+    return dict(x=cx,z=cz,top=T_,foot=foot,half=half,wide=wide,yaw=yaw,cd=cd,L=(x,z),front=front)
+def step(P,y0,psi,D,shelves,rng):
+    # walk from P along psi until off the shelf last (or off footing), then fall D
+    ux,uz=math.cos(psi),math.sin(psi)
+    x,z=P
+    if shelves:
+        s=shelves[-1]
+        while inside(s,x,z,0.35): 
+            x+=ux*0.2; z+=uz*0.2
+            if h(x,z)>y0+0.3: return None
+    else:
+        # walk on while the ground holds a foot
+        for _ in range(100):
+            if h(x,z)-h(x+ux*0.5,z+uz*0.5)>0.55: break
+            x+=ux*0.25; z+=uz*0.25
+        y0=h(x,z)
+    E=(x,z)
+    R=reach(D)
+    for k in range(1,13):
+        d=R*k/12; t=d/7
+        dy=21*t*t if t<0.4286 else 3.857+18*(t-0.4286)
+        px,pz=x+ux*d,z+uz*d
+        if h(px,pz)>y0-dy+0.15:
+            # on the slope: it slides on down to the height asked
+            gx,gz=grad(px,pz)
+            if math.hypot(gx,gz)<1.1: return None
+            while h(px,pz)>y0-D:
+                (fx_,fz_),g=fallline(px,pz)
+                if g<1.1: return None
+                wx,wz=fx_+ux*0.6,fz_+uz*0.6; n=math.hypot(wx,wz)
+                px+=wx/n*0.3; pz+=wz/n*0.3
+                if blocked(px,h(px,pz),pz,shelves[:-1],y0): return None
+            return (px,pz),E
+        if blocked(px,y0-dy,pz,shelves[:-1],y0): return None
+    return (x+ux*R,z+uz*R),E
+def done(P,y0,psi,shelves):
+    # does walking off here end on walkable ground with a free drop?
+    ux,uz=math.cos(psi),math.sin(psi)
+    x,z=P
+    s=shelves[-1]
+    while inside(s,x,z,0.35): x+=ux*0.2; z+=uz*0.2
+    d=0
+    while d<9:
+        d+=0.2; t=d/7
+        dy=21*t*t if t<0.4286 else 3.857+18*(t-0.4286)
+        px,pz=x+ux*d,z+uz*d
+        if blocked(px,y0-dy,pz,shelves[:-1],y0): return False
+        if h(px,pz)>=y0-dy:
+            gx,gz=grad(px,pz)
+            return dy<8.6 and math.hypot(gx,gz)<1.1
+    return False
+def search(B,via,seed,width=150,nmax=11,start=None):
+    rng=random.Random(seed)
+    if start[0]=='pt':
+        cx,cz=start[1],start[2]; B=(cx,cz)
+        t=dict(top=h(cx,cz),bot=h(cx,cz)-1,sx=(cx-1,cx+1),sz=(cz-1,cz+1))
+    else:
+        w,i=start
+        t=[t for t in T if t['w']==w and t['i']==i][0]
+        cx=sum(t['sx'])/2; cz=sum(t['sz'])/2; B=(cx,cz)
+    v=dict(x=cx,z=cz,top=t['top'],foot=t['bot'],half=(t['sx'][1]-t['sx'][0])/2,wide=(t['sz'][1]-t['sz'][0])/2,yaw=0.0,virtual=True)
+    beam=[dict(sh=[v],P=B,y=t['top'],sign=0,cost=0.0)]
+    finished=[]
+    for n in range(nmax):
+        new=[]; C=collections.Counter()
+        for st in beam:
+            tgt=via(st['y'])
+            for trial in range(600 if len(st['sh'])<2 else max(60,2000//len(beam))):
+                D=rng.uniform(5.9 if len(st['sh'])<2 else 6.7,8.3)
+                if rng.random()<0.45:
+                    cand=[st['y']-t['top']+rng.uniform(0.1,0.35) for t in T if 5.9<=st['y']-t['top']+0.2<=8.4 and math.hypot(t['x'][0]+3.5-st['P'][0],t['z'][0]+3.5-st['P'][1])<16]
+                    if cand: D=rng.choice(cand)
+                (ux,uz),g=fallline(*st['P'])
+                base=math.atan2(uz,ux)
+                want=math.atan2(tgt[1]-st['P'][1],tgt[0]-st['P'][0])
+                psi=(want if rng.random()<0.5 else base)+rng.uniform(-1.6,1.6)
+                r=step(st['P'],st['y'],psi,D,st['sh'],rng)
+                if not r: C['step']+=1; continue
+                L,E=r
+                T_=st['y']-D
+                if h(*L)>T_+0.3: C['land']+=1; continue
+                s=make(L,T_,rng)
+                if not (s['cd']<=4.6) or s['front']>6.4 or s['wide']<2.0: C['shape']+=1; continue
+                if tread_bad(s): C['tread']+=1; continue
+                # upper shelves may not roof this one
+                bad=False
+                for q in st['sh']:
+                    if not q.get('virtual') and q['foot']<T_+3.2 and any(inside(q,*p) for p in foot_pts(s,1.2)): 
+                        # overlap under the upper shelf: allowed only at the back
+                        frac=sum(inside(q,*p) for p in foot_pts(s,1.2))/len(list(foot_pts(s,1.2)))
+                        if frac>0.2: bad=True
+                if bad: C['roof']+=1; continue
+                # the landing and the errors about it: share over the shelf
+                miss=0
+                for da in (-0.44,-0.2,0.2,0.44):
+                    for off in (-1.2,1.2):
+                        P2=(st['P'][0]-math.sin(psi)*off, st['P'][1]+math.cos(psi)*off)
+                        r2=step(P2,st['y'],psi+da,D,st['sh'],rng)
+                        if not r2: miss+=0.5; continue
+                        if not inside(s,*r2[0],0.3): miss+=1
+                sign=1 if math.sin(psi-base)>0 else -1
+                off_t=math.hypot(L[0]-tgt[0],L[1]-tgt[1])
+                c=st['cost']+miss*2+off_t*W_OFF+(0.6 if sign==st['sign'] else 0)+s['front']*0.3
+                new.append(dict(Pp=st['P'],sh=st['sh']+[s],P=L,y=T_,sign=sign,cost=c,psi=psi))
+        print(n,dict(C),file=sys.stderr)
+        new.sort(key=lambda a:a['cost']/len(a['sh']))
+        keep=[];seen={}
+        for a in new:
+            k=(round(a['P'][0]/3),round(a['P'][1]/3),round(a['y']/3))
+            if seen.get(k,0)>=2: continue
+            seen[k]=seen.get(k,0)+1; keep.append(a)
+            if len(keep)>=width: break
+        beam=keep
+        if not beam: print('dead at',n,file=sys.stderr); break
+        for a in beam:
+            if len(a['sh'])>=8:
+                (ux,uz),g=fallline(*a['P'])
+                base=math.atan2(uz,ux)
+                ok=sum(done(a['P'],a['y'],base+d,a['sh']) for d in (-0.6,-0.3,0,0.3,0.6))
+                if ok>=4: finished.append(a)
+        print(n,len(beam),round(beam[0]['y'],1),[round(v,1) for v in beam[0]['P']],len(finished),file=sys.stderr)
+        if len(finished)>40: break
+    finished.sort(key=lambda a:a['cost']/len(a['sh']))
+    return finished,beam
+def brow(deg,g0=1.0):
+    a=math.radians(deg); r=0
+    while True:
+        r+=0.25; x,z=-150+math.cos(a)*r,399+math.sin(a)*r
+        gx,gz=grad(x,z)
+        if math.hypot(gx,gz)>g0 and h(x,z)<80.5: return (x,z)
+def via_path(pts):
+    # pts: (height, x, z) high to low; aim a bit below current height
+    def f(y):
+        yt=y-7.5
+        for (y0,x0,z0),(y1,x1,z1) in zip(pts,pts[1:]):
+            if yt>=y1:
+                k=min(1,max(0,(y0-yt)/(y0-y1))); return (x0+(x1-x0)*k,z0+(z1-z0)*k)
+        return (pts[-1][1],pts[-1][2])
+    return f

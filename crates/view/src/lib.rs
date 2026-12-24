@@ -9,12 +9,14 @@
 
 pub mod arms;
 pub mod baked;
+pub mod bars;
 pub mod brackenmaw;
 pub mod bred;
 pub mod camcheck;
 pub mod camera;
 pub mod clips;
 pub mod dodge;
+pub mod hunter;
 pub mod ik;
 pub mod interp;
 pub mod lean;
@@ -24,6 +26,7 @@ pub mod pose;
 pub mod scythe;
 pub mod skeleton;
 pub mod splash;
+pub mod thread;
 pub mod trail;
 pub mod waders;
 pub mod wild;

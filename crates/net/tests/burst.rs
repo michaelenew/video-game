@@ -145,6 +145,24 @@ fn cases() -> Vec<Case> {
             }
             w
         }),
+        ("four bred awake, eight there", 8, || {
+            let mut w = arrive(lobby(), ArenaId::UNDERFALL);
+            for i in 0..8 {
+                let (x, z) = sim::breed::homes::home(i % 4);
+                put(&mut w, i, x * 100 + 800, z * 100 + 150 * (i as i32 / 4));
+            }
+            w
+        }),
+        ("one of eight seats taken", 8, || {
+            // A room built for eight with one in it: what empty seats cost.
+            let mut w = arrive(lobby(), ArenaId::UNDERFALL);
+            let (x, z) = sim::breed::homes::home(0);
+            put(&mut w, 0, x * 100 + 800, z * 100);
+            for i in 1..8 {
+                w.away.set(i);
+            }
+            w
+        }),
         ("the course's foot", 2, || {
             let course = sim::underfall::course::course();
             let s = course
