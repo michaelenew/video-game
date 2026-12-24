@@ -379,7 +379,12 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
     let mut s = 0;
     loop {
         let n = root_at(r, s);
-        let low = root_at(r, s + n.half).crest.min(n.crest) - 20;
+        // Its top is under the crest as far down the root as its disc runs.
+        let mut low = n.crest;
+        for _ in 0..3 {
+            let out = root_half(&n, low);
+            low = low.min(root_at(r, s + out).crest - 20);
+        }
         if low > -150 && !buried(n.x, n.z, n.foot, low) {
             out.push(round(n.x, n.z, (BED, low), (n.foot, root_half(&n, low))));
         }
@@ -395,13 +400,35 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
     for w in r.nodes.windows(2).take(r.nodes.len() - 2) {
         s += hypot((w[1].x - w[0].x) as i64, (w[1].z - w[0].z) as i64) as i32;
         let n = w[1];
-        let top = (root_at(r, s + n.half).crest + 60).min(n.crest);
+        // As the tapers: under the crest as far down the root as it runs.
+        let mut top = n.crest;
+        for _ in 0..3 {
+            top = top.min(root_at(r, s + root_half(&n, top)).crest + 60);
+        }
         if !buried(n.x, n.z, n.half, top) {
             out.push(round(
                 n.x,
                 n.z,
                 (BED, top),
                 (root_half(&n, BED), root_half(&n, top)),
+            ));
+        }
+        // A short slab across the corner at the crest's own height, lying
+        // halfway between the two headings.
+        let (a, b) = (root_at(r, s - 300), root_at(r, s + 300));
+        // Short enough to stand no more than 0.6 m over the root below.
+        let drop = (n.crest - root_at(r, s + 300).crest).max(1);
+        let long = (60 * 300 / drop).clamp(30, 120);
+        if !buried(n.x, n.z, n.half, n.crest) {
+            out.push(Solid::turned(
+                c(n.x),
+                c(n.z),
+                c((top - 150).max(BED)),
+                c(n.crest),
+                c(long),
+                c(n.half),
+                crate::math::atan2_turns(c(b.z - a.z), c(b.x - a.x)),
+                Material::Wood,
             ));
         }
     }
