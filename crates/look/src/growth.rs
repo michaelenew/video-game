@@ -75,19 +75,19 @@ pub fn canopy_tone(rgb: [f32; 3], tone: f32) -> [f32; 3] {
 /// still green. The full haze turned every tree to the horizon's blue-teal.
 pub const GROWTH_HAZE: f32 = 0.45;
 
-/// **A stem of the lid** (`sim::underfall::layout::extras`'s four rock
-/// pillars), from the floor up to where it flares into the underside.
-///
-/// How many metres of its top are the head (the flare, with the root-like
-/// ribs standing out of it), how far it is drawn into the lid (past its
-/// box, hidden by the lid's own mesh, so the head never stops short of an
-/// underside that is lifted), and how much wider the head's top is than
-/// the shaft there.
+/// **A stem of the lid** (`sim::underfall::layout::extras`'s rock
+/// pillars), from the floor up into the underside: how many metres of its top
+/// are the head, darker and ribbed by colour, and how far it is drawn into
+/// the lid (past its box, hidden by the lid's own mesh, so it never stops
+/// short of an underside that is lifted).
 pub const STEM_HEAD: f32 = 80.0;
 pub const STEM_EMBED: f32 = 16.0;
-pub const STEM_FLARE: f32 = 1.15;
-/// How deep the head's ribs stand out of it, as a share of its radius.
-pub const STEM_RIB: f32 = 0.5;
+/// **The great trunk's solid flare**, `(y, radius)` in metres: the Underfall
+/// lead's `layout::heads()` on `claude/world-underfall` (e251e706), three
+/// tapers round the shaft, not on this branch yet. The drawing is held to
+/// it; when it merges, these go and `heads()` is read.
+pub const STEM_SOLID_HEAD: [(f32, f32); 4] =
+    [(65.0, 67.0), (85.0, 69.5), (110.0, 75.5), (135.0, 84.0)];
 
 /// One bed of a stem, `tone` 0..1 from the rock's own colour, `head` 0..1
 /// how far into the flare it is. Beds a step apart so the column reads as
@@ -103,6 +103,24 @@ pub fn stem_bed(rock: [f32; 3], tone: f32, head: f32) -> [f32; 3] {
 pub fn stem_groove(rgb: [f32; 3], rib: f32) -> [f32; 3] {
     let k = 0.48 + 0.52 * rib.clamp(0.0, 1.0);
     rgb.map(|v| (v * k).clamp(0.0, 1.0))
+}
+
+/// **The bark of the giant that is stood against** (`game::forms::stem`):
+/// a plate of it, `tone` 0..1 from one plate to the next, from a grey-brown
+/// to a warm red one. Pale, because nothing but the ambient lights it. Never
+/// above 1.
+pub fn stem_plate(rock: [f32; 3], tone: f32) -> [f32; 3] {
+    let t = tone.clamp(0.0, 1.0);
+    let grey = tint::mix(rock, [0.74, 0.68, 0.58], 0.7);
+    let red = tint::mix(rock, [0.80, 0.44, 0.24], 0.6);
+    let c = tint::mix(red, grey, t);
+    c.map(|v| (v * (0.82 + 0.3 * t)).clamp(0.0, 1.0))
+}
+
+/// **The floor of a furrow** in it, from the plate beside it: dark and warm,
+/// so that a furrow is a line the eye can size from across the lake.
+pub fn stem_furrow(plate: [f32; 3]) -> [f32; 3] {
+    [plate[0] * 0.36, plate[1] * 0.27, plate[2] * 0.22]
 }
 
 /// A fine root or a rootlet: the root colour darkened a little, `tone`
@@ -127,6 +145,8 @@ mod tests {
             let t = k as f32 / 10.0;
             assert!(within(stem_bed(rock, t, t)));
             assert!(within(stem_groove(rock, t)));
+            assert!(within(stem_plate(rock, t)));
+            assert!(within(stem_furrow(stem_plate(rock, t))));
             assert!(within(stratum(rock, t)));
             assert!(within(canopy_tone([1.0, 1.0, 1.0], t)));
         }

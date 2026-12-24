@@ -95,6 +95,8 @@ pub struct PoseInput {
     /// `sim::tuning::water_float` under the surface and swims, on the
     /// simulation's frame ([`swim`]).
     pub swimming: bool,
+    /// The water its feet are under (`crate::wade`), if any.
+    pub wade: Option<crate::wade::Wade>,
     pub speed: f32,
     /// Strafe and forward velocity in the character's own frame.
     pub travel: [f32; 2],
@@ -157,6 +159,7 @@ impl PoseInput {
             crouching: view.crouching,
             floating: view.floating,
             swimming: view.afloat,
+            wade: view.wade,
             speed: view.speed,
             travel: view.travel,
             eased_speed: view.speed,
@@ -249,8 +252,10 @@ fn shape_of(input: PoseInput) -> Shape {
                     Holding::Shuffle { right: false } => 214,
                     Holding::Climb => 215,
                 }
-            } else if input.swimming {
-                // Treading water and swimming are one shape: the pose itself
+            } else if input.swimming
+                || input.wade.is_some_and(|w| w.depth > 0.1) && !input.floating && !input.crouching
+            {
+                // Wading, treading water and swimming are one shape: the pose itself
                 // runs from one to the other with the eased speed
                 // (`swim::pose`), and a fade on top of that only held a frozen
                 // frame.
@@ -388,6 +393,14 @@ const FADE: f32 = 6.0;
 /// dying: nothing braces a body in the water, so it goes at once.
 const BLOW_FADE: f32 = 2.0;
 
+/// How fast a catch is drawn: a grab should feel caught.
+const CAUGHT_FADE: f32 = 3.0;
+
+/// Is `shape` one of the ledge's (`shape_of`)?
+fn on_a_ledge(shape: Shape) -> bool {
+    (212..=215).contains(&shape)
+}
+
 /// How fast the drawn body turns side-on to a wall, and back: the share of
 /// what is left closed each second, as a rate. About a tenth of a second to
 /// most of the way.
@@ -453,7 +466,13 @@ impl Crossfade {
         // Not on the first picture, and not the same blow crossing the surface.
         let fresh = changed && blow && self.shape != dry && self.shape != Shape::MAX;
         if changed {
-            self.length = if fresh { BLOW_FADE } else { FADE };
+            self.length = if fresh {
+                BLOW_FADE
+            } else if on_a_ledge(shape) && !on_a_ledge(self.shape) {
+                CAUGHT_FADE
+            } else {
+                FADE
+            };
         }
         if fresh {
             // Start a frame in, so the first picture of the blow already has
@@ -493,6 +512,11 @@ impl Crossfade {
         // once, so the blow is drawn where it lands.
         let [strafe, forward] = input.travel;
         let free = matches!(input.action, Action::Free);
+        // On a ledge she faces it square, at once: her hands are on it.
+        if input.ledge.is_some() {
+            self.turn = 0.0;
+            return;
+        }
         let target = match input.wall {
             Some(wall) if !input.bind_pose => wall.turn,
             _ if input.swimming
@@ -502,7 +526,7 @@ impl Crossfade {
                 && input.speed > 0.3
                 && !crate::interp::swims_backward(input.travel) =>
             {
-                strafe.atan2(forward)
+                strafe.atan2(forward) * crate::wade::swim_share(&input)
             }
             _ => 0.0,
         };
@@ -528,14 +552,15 @@ impl Crossfade {
         // A swimmer carried backward is not stroking: its eased speed goes
         // toward nought, so it sculls upright and the dodge backward does not
         // end lying forward into a crawl.
-        let speed = if input.swimming && crate::interp::swims_backward(input.travel) {
+        let swum = crate::wade::swim_share(&input) > 0.5;
+        let speed = if swum && crate::interp::swims_backward(input.travel) {
             0.0
         } else {
             input.speed
         };
         // A swimmer gathers way slowly: the lie from upright to level is a
         // third of a second's work, not three frames'.
-        let rate = match input.swimming {
+        let rate = match swum {
             true if speed > self.speed => 0.06,
             _ if speed > self.speed => 0.20,
             _ => 0.075,
@@ -612,7 +637,7 @@ impl Crossfade {
 /// (`skeleton::other_reading`), and an arm near overhead is solved now one way
 /// and now the other: blended number by number across the two it would wind
 /// right round, between two poses that look alike.
-fn same_reading(mut from: Pose, to: &Pose) -> Pose {
+pub(crate) fn same_reading(mut from: Pose, to: &Pose) -> Pose {
     let skeleton = crate::pose::reference();
     for arm in [Joint::ArmL, Joint::ArmR] {
         let (a, b) = (from.angles(arm), to.angles(arm));
@@ -648,7 +673,21 @@ pub fn pose_for(input: PoseInput) -> Pose {
         reel_over(&mut pose, input.reel, input.reel_age);
     }
     // Neck, collarbones and toes, which no clip is asked to write.
-    crate::pose::secondary_over(pose, !input.swimming)
+    let pose = crate::pose::secondary_over(pose, !input.swimming);
+    // **A hanging body's hands go on the edge last** (`crate::ledge`): the
+    // collarbones move the shoulders, and the hands are solved from where
+    // they end up.
+    match input.ledge {
+        Some(crate::interp::Hold {
+            rim: Some(rim),
+            along,
+            time,
+            ..
+        }) if input.action == Action::Free && input.health > 0 => {
+            crate::ledge::hold(pose, input.class, &rim, along, time)
+        }
+        _ => pose,
+    }
 }
 
 /// **The reel** (2026-12-16, the art pass A6, from play: "stagger the attacker
@@ -1040,10 +1079,32 @@ fn free(input: PoseInput) -> Pose {
     if let Some(hold) = input.ledge {
         return ledge(hold);
     }
+    // **In water**, drawn off its depth (`crate::wade`): the walk taken as
+    // the water lets it be, and past a body's head easing into the swim.
+    if let Some(wade) = input.wade
+        && !input.floating
+        && !input.crouching
+    {
+        let share = crate::wade::swim_share(&input);
+        if share >= 1.0 {
+            return crate::swim::free(&input);
+        }
+        // The water takes a landing: coming up out of a swim is not a fall.
+        let mut walk = input;
+        if wade.depth >= 0.9 {
+            walk.air_frames = 0;
+        }
+        let wading = crate::wade::over(&walk, wade, on_the_floor(walk));
+        if share <= 0.0 {
+            return wading;
+        }
+        let swim = crate::swim::free(&input);
+        return crate::wade::ease(wading, swim, share);
+    }
     // **Swimming** is not a flight: a body in deep water is never grounded
     // (`sim::water`), and would take the airborne pose without this.
     if input.swimming {
-        return crate::swim::pose(&input);
+        return crate::swim::free(&input);
     }
     if let Some(wall) = input.wall {
         return on_the_wall(input, wall);
@@ -1052,6 +1113,11 @@ fn free(input: PoseInput) -> Pose {
         return airborne(input);
     }
 
+    on_the_floor(input)
+}
+
+/// A body on its feet: standing, walking, running, or just landed.
+fn on_the_floor(input: PoseInput) -> Pose {
     // Landing, if the flight was long enough to be worth acknowledging.
     if input.air_frames >= LANDING_WORTH_PLAYING {
         let clip = if input.air_frames >= HARD_FALL {
@@ -1293,7 +1359,7 @@ fn swim_shove(hips: f32, kick: f32) -> Pose {
 /// How fast along the wall a hanging body has to be going before its hands
 /// go over one another, in metres a second. Under the shuffle's own speed
 /// (`tuning::ledge_shuffle`), over the wobble of a body settling on its edge.
-const SHUFFLING: f32 = 0.3;
+pub(crate) const SHUFFLING: f32 = 0.3;
 
 /// What a body on a ledge is doing, in the terms the clips are cut in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1319,7 +1385,8 @@ fn on_the_ledge(hold: crate::interp::Hold) -> Holding {
 /// The catch -- the frames the simulation spends settling the body from its
 /// fall into the hang -- is the hang itself: the shape changes from the fall's
 /// to the hang's on the frame of the catch, and the cross-fade is the settle.
-/// The shuffle is one clip moving to her right, and played backwards it moves
+/// The hands are then laid on the edge as it is and the body hung from them
+/// (`crate::ledge`). The shuffle is one clip moving to her right, and played backwards it moves
 /// to her left: a planted hand slides one way across the body, and time run
 /// the other way slides it the other. The climb is indexed by the
 /// simulation's own clock, because the body is carried along the climb's path

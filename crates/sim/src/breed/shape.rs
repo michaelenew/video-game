@@ -366,9 +366,20 @@ fn covered(boxes: &[([V3; 3], V3, V3)], free: usize, at: [Fx; 3]) -> bool {
 }
 
 impl Silhouette {
-    /// The silhouette of the body a genome builds, standing at rest.
+    /// The silhouette of the body a genome builds, standing at rest: what a
+    /// player sees.
     pub fn of(g: &Genome) -> Silhouette {
-        let body = super::build::body(g);
+        Silhouette::of_body(&super::build::body(g))
+    }
+
+    /// The silhouette of its plan alone ([`super::build::plan_body`]): what
+    /// the search and the ecology keep creatures apart by, so that fleshing
+    /// a baked row never changes which rows are baked.
+    pub fn of_plan(g: &Genome) -> Silhouette {
+        Silhouette::of_body(&super::build::plan_body(g))
+    }
+
+    fn of_body(body: &super::build::Body) -> Silhouette {
         let mut boxes: Vec<([V3; 3], V3, V3)> = Vec::new();
         let (mut lo, mut hi) = (
             V3::new(Fx::from_int(1000), Fx::from_int(1000), Fx::from_int(1000)),

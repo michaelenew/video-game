@@ -2243,3 +2243,54 @@ Underfall round 13 goes now.
   reachable trunk's head solid from y 65; a Novice climbs back to the
   hunter. Look still to draw: cracks, folds, roots, crystal shapes; the
   even fringe of hanging roots is still there.
+
+## 2026-12-24 03:42 UTC — Creature's "lies down clear of stone" merged
+
+- My gate on the line with Underfall's a641af92: PASS 899 s (a full
+  gate over ten minutes: reported to the owner), 3431 passed.
+- Merged whole: `claude/world-creatures` e0e2bac1; my gate on the line
+  with it (fa1553d7): PASS 727 s, 3431 passed, TIMING OK. Row 26's legs
+  in stone 48% to 7.4% of frames; all kinds 2.64% to 1.66%.
+- Underfall holds the trunk's way up (69 m in 43-44 s, falls free) to
+  next window: it reads as a concrete flyover until Look draws it.
+
+## 2026-12-24 03:57 UTC — Look's trunk, heap, wheels and wading merged (offer 18)
+
+- Merged whole: `claude/world-picture` 082078ea; my gate on the line
+  with it (45967ecb): PASS 639 s, 3438 passed, TIMING OK. The great
+  trunk's drawn face within 0.10 m outside / 0.47 m inside its solid;
+  the four unreachable trunks not drawn; the way back's heap as broken
+  rock; cart wheels as wheels; wading in and out. Fault sent back: the
+  trunk reads as a wooden tub from the lake.
+- Creature's fuller bodies: ruled (c) flesh the kinds that stay apart
+  now, (a) flesh as a gene as a page for the owner; never lower the
+  outline floor.
+- Systems offer 10 (words on a black fade in Alegreya; a landing
+  screen) gates next. BUILD ALERT relayed: 14.5 min cold test build.
+
+## 2026-12-24 04:15 UTC — Look's offer 19 and Creature's fuller bodies merged
+
+- Merged whole: `claude/world-picture` at its tip (gated head 5176f8ce,
+  PASS 529 s, 3443 passed, TIMING OK; later commits docs only), sitting
+  on the line 095e1348 and holding `claude/world-creatures` 5a2e9acf
+  (fuller bodies for rows 7, 17, 24). My own gate of 5a2e9acf alone was
+  stopped as redundant. Ledge-hang palms on the lip; rows 7 and 17 grown
+  on fleshed boxes (five kinds of 33 have bodies); the roof's even root
+  fringe gone; a clean page load on that head.
+- Open: Dual mage deals nothing to row 17 in 15 of 40 scripted fights
+  with the fuller body (1 of 40 before): Creature's first job next.
+- Systems withdrew offer 10 (a friend cannot join from the menu).
+- Underfall holds the trunk's way up: limbs stood 8-50 m off the trunk.
+- All leads parked for the hold. Next window ~05:05Z.
+
+## 2026-12-24 04:45 UTC — Systems' words, front door and smaller HUD merged (offer 11)
+
+- Merged whole: `claude/world-systems` 5d607d30 (tested head 3ba1dbd0;
+  later commits docs only). My gate on the line with it (ad2cb9a9):
+  PASS 714 s, 3459 passed, TIMING OK. A first run of that gate checked
+  the wrong tree (my two fetches collided and the merge never ran); it
+  was run again with a line proving the offer was in it.
+- The hunter's words on a black fade in Alegreya; a landing screen with
+  Back and Esc; a tile a click; a friend joins from the menu and by a
+  room link (the fault that withdrew offer 10).
+- Hold from 04:20Z; every lead parked. Wake set for 05:10Z.

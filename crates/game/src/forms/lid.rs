@@ -17,7 +17,7 @@
 //! - that line -- every side of a drawn cell that has no drawn cell beyond --
 //!   is **the edge**: a face of turf over soil over strata, leaning out at
 //!   the top, with the same bands all the way round, and with the lid's
-//!   canopy, roots, vines and hanging turf along it;
+//!   canopy along it, and by a hole a few short roots and ropes of water;
 //! - the same goes for the lid's near rim over the Lip.
 //!
 //! The top is not the grid's: it is drawn from the solid boxes themselves
@@ -43,6 +43,9 @@ const SHAKE: f32 = 1.2;
 const SAMPLE: f32 = 5.0;
 /// The grid's cell near the rent.
 const CELL: f32 = 8.0;
+/// How near a hole's edge the underside still has anything hanging from the
+/// rim, metres.
+const BY_A_HOLE: f32 = 16.0;
 
 /// A point on the ground, `x` and `z` in map metres.
 type P2 = [f32; 2];
@@ -456,11 +459,8 @@ pub(super) fn lid(
     // **A canopy, not a row of trees**: hundreds of small trees, 10 to 20 m,
     // along the rim and back over the top, so that from the Lip -- a hundred
     // metres under them -- each is a speck and the lid is the size it is.
-    // The roots are hair, many of them, and a few long vines and ropes of
-    // water fall well below the ceiling. All of it along the rent's edge;
-    // the torn line decides where it stands.
+    // Under the edge, only by a hole: a few short roots and a rope of water.
     let bark = p.rent_bark();
-    let green = p.rim_leaf(false);
     // A far stand of the same pines, with the air over it.
     let far_leaf = |up: f32, k: f32| {
         p.hazed(
@@ -470,7 +470,6 @@ pub(super) fn lid(
         )
     };
     let root = look::growth::root(p.soil());
-    let vine = p.vine();
     let drip = p.drip();
     // Land, and not the rent (a point in the rent is air).
     let on_lid = |x: f32, z: f32| depth_in(&outline, x, z) < -1.0;
@@ -571,81 +570,42 @@ pub(super) fn lid(
                         far_leaf(0.7, k(10)),
                     );
                 }
-                // A long vine over the lip, hanging past the face and the ceiling.
-                if k(14 + 20) < 0.035 {
-                    let l = 55.0 + 60.0 * k(35);
-                    hair(
-                        growth,
-                        at(-2.4, h - 3.0),
-                        l,
-                        0.3,
-                        vary(vine, k(36), 0.2),
-                        s ^ d ^ 13,
-                    );
-                }
             }
-            // Roots out of the ceiling by the edge: hair, a few to a slot,
-            // and now and then a branching one -- only where there is a
-            // ceiling.
+            // **A few short strands where the rim is a hole's edge**, under
+            // the pines that stand there, and nowhere else: a fringe the
+            // whole way round, one thickness apart, read as trimming. What
+            // grows down through the roof grows from the trunk's roots and
+            // its cracks (`sim::underfall::geology`).
             let ceiling = |w: f32| {
                 let (cx, cz) = (x - out[0] * w, z - out[1] * w);
-                on_lid(cx, cz).then(|| {
+                (on_lid(cx, cz) && super::throat::from_a_hole(cx, cz) < BY_A_HOLE).then(|| {
                     let e = (-depth_in(&outline, cx, cz)).max(0.0);
                     (cx, cz, -h + lift(cx, cz, e) + 0.5)
                 })
             };
-            let strands = (4.0 * k(17)) as u32;
-            for r in 0..strands {
-                let kr = |salt: u32| hash01(s ^ r.wrapping_mul(0x9E37), d, 150 + salt);
-                if let Some((cx, cz, y)) = ceiling(0.5 + 30.0 * kr(0) * kr(0)) {
-                    let l = 5.0 + 30.0 * kr(1) * kr(1);
+            if k(17) < 0.3 {
+                if let Some((cx, cz, y)) = ceiling(0.5 + 6.0 * k(18)) {
                     hair(
                         growth,
-                        local(cx + 2.0 * kr(2), y, cz),
-                        l,
-                        0.1 + 0.2 * kr(3),
-                        look::growth::rootlet(root, kr(4)),
-                        s ^ d ^ r.wrapping_mul(17),
-                    );
-                }
-            }
-            if k(18) < 0.12 {
-                if let Some((cx, cz, y)) = ceiling(1.0 + 16.0 * k(19) * k(19)) {
-                    root_mass(
-                        growth,
                         local(cx, y, cz),
-                        14.0 + 30.0 * k(20),
-                        0.35 + 0.5 * k(21),
-                        vary(root, k(22), look::growth::SPREAD_BARK),
-                        s ^ d.wrapping_mul(131),
+                        3.0 + 6.0 * k(19) * k(19),
+                        0.1 + 0.15 * k(20),
+                        look::growth::rootlet(root, k(21)),
+                        s ^ d ^ 17,
                     );
                 }
             }
-            // A rope of water let down out of the ceiling, falling a long way
+            // And a rope of water let down by the hole, falling a long way
             // clear of everything: the thing that says how far down it is.
-            if k(23) < 0.007 && x.abs() > 40.0 {
-                if let Some((cx, cz, y)) = ceiling(3.0 + 30.0 * k(24)) {
-                    let l = 70.0 + 70.0 * k(25);
+            if k(23) < 0.02 {
+                if let Some((cx, cz, y)) = ceiling(3.0 + 10.0 * k(24)) {
                     hair(
                         growth,
                         local(cx, y, cz),
-                        l,
+                        70.0 + 70.0 * k(25),
                         0.35 + 0.25 * k(26),
                         vary(drip, k(27), 0.1),
                         s ^ d ^ 29,
-                    );
-                }
-            }
-            // A lump of turf let down by the edge, grass at its root.
-            if k(28) < 0.08 {
-                if let Some((cx, cz, y)) = ceiling(2.0 + 14.0 * k(29)) {
-                    turf_lump(
-                        growth,
-                        local(cx, y + 1.5, cz),
-                        1.5 + 2.0 * k(30),
-                        5.0 + 9.0 * k(31),
-                        (root, green),
-                        s ^ d.wrapping_mul(71),
                     );
                 }
             }
