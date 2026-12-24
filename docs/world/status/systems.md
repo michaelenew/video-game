@@ -105,7 +105,7 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- **Offer 10 made** (2026-12-24): the hunter's words on a black fade in Alegreya, and the front door's steps 1 and 3 (landing, Back, Esc stops the game), gated at b1f6fb5d. Next is step 2, the smaller HUD with a tile a click. Still the owner's: the lost fight (three ways), the front door's five questions, the three about clicks.
+- **Holding** from 2026-12-24 04:20Z. **Offer 11 made** (replaces 10): the hunter's words on a black fade in Alegreya, the front door's steps 1 to 3, the smaller HUD with a tile a click; gated at 3ba1dbd0. Next: words for the meters, the old menu window's looks, versus asking for a class twice. Still the owner's: the lost fight (three ways), the front door's five questions, the three about clicks.
 
 - **Holding** (2026-12-23, 22:30Z): no workers, no check-ins. Waits on the owner: which way a lost fight goes, the five questions of the front door, the three of the
   clicks. First build when woken: the front door's steps 1 to 3.

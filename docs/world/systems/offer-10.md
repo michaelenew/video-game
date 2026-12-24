@@ -1,5 +1,7 @@
 # Offer 10 -- the hunter's words on a black fade; a front door (2026-12-24)
 
+**Replaced by [offer 11](offer-11.md)**: a friend could not join from the menu in this one.
+
 Tested head b1f6fb5d, on line 1b124ce5 (merged in, built and gated together). It merges with line 88753163 without a conflict; that pair has not been gated. After b1f6fb5d the branch has only this page, pictures, and a click position in `crates/web/menu-smoke.mjs`.
 
 **1. The hunter's words** (the owner: "Do a black fade up from screen bottom, whole width, choose better font")
