@@ -2372,3 +2372,16 @@ Underfall round 13 goes now.
 - Waiting: the climb (Underfall, in its second gate); Engine's 73f6f15e
   (glide, off on the map, with the gate's second part) for the hold.
 - For my ruling at the hold: the outline measure (size added; floor).
+
+## 2026-12-24 08:50 UTC — The one-minute climb, the glide and the gate's second part merged
+
+- Merged whole (fast-forward): `claude/world-engine` e6224393, gated at
+  that commit on the line 91e4fbcf: PASS 715 s, 3502 passed, TIMING OK.
+  It holds the whole of Underfall's climb 5d4b491e (which alone did not
+  merge with the line: tuned.rs), Engine's glide (off on the map,
+  glide::LAID) and the gate's second part. World 25,888 B of 26,624.
+- THE CLIMB: 16 hops, four rising slabs, seven lit rests, a fall drawn
+  back as light; scripted clean run 54.8-58.0 s. Old climb: seam::LAID.
+  Twenty tests of the old stones are off while it is laid. Nobody has
+  played it by hand; the start faces the old pillar.
+- Cargo.toml changed: every lead runs ./scripts/warm.sh after merging.

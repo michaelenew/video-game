@@ -41,7 +41,26 @@ use crate::math::V3;
 use crate::state::Player;
 use crate::tuning as t;
 
-/// **A box that moves** between two stops on a fixed clock.
+/// **What says where a drift is.**
+///
+/// Every ferry, lift and wall is [`Kind::Clock`]: its place is a function of
+/// the frame number and nothing else. A [`Kind::Ridden`] one **is not**: it
+/// reads [`World::lifts`], which is in the snapshot, and rises while it is
+/// ridden (`crate::catch`). Ask the world where it is
+/// ([`World::drift_box`]), never [`Drift::at`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Clock,
+    /// Which of [`World::lifts`] is its, and its cruising speed up in
+    /// centimetres a second. `travel` is the whole rise; its clock fields are
+    /// nought.
+    Ridden {
+        slot: u8,
+        speed: u16,
+    },
+}
+
+/// **A box that moves** between two stops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Drift {
     /// The box at its first stop.
@@ -56,6 +75,11 @@ pub struct Drift {
     pub back: u16,
     /// How far into its cycle it is at frame zero, in frames.
     pub phase: u16,
+    /// What moves it.
+    pub kind: Kind,
+    /// Whether a body that leaves it keeps its speed (every clocked one), or
+    /// none (the climb's slabs, which would throw a jumper thirty metres).
+    pub hands_speed: bool,
 }
 
 /// How far from a fighter, sideways, a drift is raised into the terrain:
@@ -102,7 +126,8 @@ impl Drift {
         self.travel.scale(self.share(frame))
     }
 
-    /// The box on a frame.
+    /// The box on a frame. Not for a [`Kind::Ridden`] one, whose place is the
+    /// world's to say ([`World::drift_box`]).
     pub fn at(&self, frame: u32) -> Solid {
         moved(self.solid, self.offset(frame))
     }
@@ -161,6 +186,11 @@ impl Drift {
         within(at.x, s.min.x, s.max.x, self.travel.x)
             && within(at.z, s.min.z, s.max.z, self.travel.z)
     }
+}
+
+/// A drift's box, `off` from its first stop.
+pub(crate) fn lifted(d: &Drift, off: V3) -> Solid {
+    moved(d.solid, off)
 }
 
 /// A box moved by `d`.
@@ -233,6 +263,7 @@ pub fn carry(p: &mut Player, d: V3) {
 // ---------------------------------------------------------------------------
 
 use crate::arena::Terrain;
+use crate::catch::Lifts;
 use crate::state::{MAX_PLAYERS, World};
 
 /// What carrying did to each body this frame: the drift it held, by its
@@ -261,7 +292,7 @@ impl World {
     }
 
     /// The seats that are played, by index.
-    fn drift_seats(&self) -> core::ops::Range<usize> {
+    pub(crate) fn drift_seats(&self) -> core::ops::Range<usize> {
         0..(self.seats as usize).clamp(1, MAX_PLAYERS)
     }
 
@@ -276,8 +307,10 @@ impl World {
                 .any(|i| d.near(self.players[i].pos.add(o), reach))
             {
                 let d = d.moved(V3::ZERO.sub(o));
-                let on_its_way = d.step(self.frame) != V3::ZERO;
-                ground.raise_moving(d.at(self.frame), on_its_way);
+                // A ridden one is solid from the side always: it starts
+                // under whoever steps on it.
+                let on_its_way = !d.ridden() && d.step(self.frame) != V3::ZERO;
+                ground.raise_moving(self.drift_box(&d), on_its_way);
             }
         }
     }
@@ -285,9 +318,10 @@ impl World {
     /// **Move every body holding on to a drift with it**, from where it was
     /// last frame to where it is this one: before anybody steps, so a body's
     /// own step starts from where the drift took it.
-    pub(crate) fn carry_riders(&mut self) -> Carried {
+    pub(crate) fn carry_riders(&mut self, before: &Lifts) -> Carried {
         let mut carried: Carried = [None; MAX_PLAYERS];
         let frame = self.frame;
+        let self_lifts = self.lifts;
         let reach = near_reach();
         let seats = self.drift_seats();
         let (list, o) = self.drift_list();
@@ -297,10 +331,24 @@ impl World {
                 if carried[i].is_some() || !d.near(p.pos.add(o), reach) {
                     continue;
                 }
-                let was = d.moved(V3::ZERO.sub(o)).at(frame.wrapping_sub(1));
+                // Where it was last frame, and how it has moved since.
+                let (was, step) = if d.ridden() {
+                    let d = d.moved(V3::ZERO.sub(o));
+                    let was = lifted(&d, d.ridden_offset(before));
+                    let now = lifted(&d, d.ridden_offset(&self_lifts));
+                    (was, now.min.sub(was.min))
+                } else {
+                    let was = d.moved(V3::ZERO.sub(o)).at(frame.wrapping_sub(1));
+                    (was, d.step(frame))
+                };
                 if attached(p, &was).is_some() {
-                    carry(p, d.step(frame));
-                    carried[i] = Some((k, d.velocity(frame)));
+                    carry(p, step);
+                    let kept = if d.hands_speed {
+                        step.scale(Fx::from_int(crate::TICK_HZ as i32))
+                    } else {
+                        V3::ZERO
+                    };
+                    carried[i] = Some((k, kept));
                 }
             }
         }
@@ -326,8 +374,8 @@ impl World {
             if let Some((k, v)) = held
                 && let Some(d) = list.get(k)
             {
+                let now = self.drift_box(&d.moved(V3::ZERO.sub(o)));
                 let p = &mut self.players[i];
-                let now = d.moved(V3::ZERO.sub(o)).at(frame);
                 if attached(p, &now).is_none() && !p.grounded && !p.aboard() {
                     p.vel = p.vel.add(v);
                 }
@@ -339,7 +387,8 @@ impl World {
                     continue;
                 }
                 let d = d.moved(V3::ZERO.sub(o));
-                if attached(p, &d.at(frame)) == Some(Hold::Against) {
+                // One that hands on no speed gives none to a kick either.
+                if d.hands_speed && attached(p, &d.at(frame)) == Some(Hold::Against) {
                     p.vel.y = p.vel.y.sub(d.velocity(frame).y);
                     break;
                 }

@@ -509,6 +509,15 @@ pub struct Player {
     /// off.
     pub haul: u16,
     pub haul_to: V3,
+    /// **Frames held of a pod's glide** (`crate::glide`), nought holding none.
+    pub glide: u16,
+    /// **Light catches** (`crate::catch`): which of the climb's rests this
+    /// fighter last lit, counted from 1, 0 none; and frames left of being
+    /// drawn back to it as light, out of how many. No position, so
+    /// `World::shift` moves none of them.
+    pub lit: u8,
+    pub drawn: u16,
+    pub drawn_of: u16,
     /// How fast that haul reels, in metres a second.
     ///
     /// Per haul rather than one knob, because the two things that arm one want
@@ -1449,7 +1458,7 @@ impl Player {
     /// hit asks before it lands -- `Action::invulnerable` is only the dodge's
     /// half of it.
     pub fn untouchable(&self) -> bool {
-        self.action.invulnerable() || dual::veiled(self)
+        self.action.invulnerable() || dual::veiled(self) || self.drawn > 0
     }
 
     /// Grey just opened: it holds for `tuning::grey_grace` before it fades.
@@ -1698,6 +1707,10 @@ impl Default for Player {
             air_stall: 0,
             haul: 0,
             haul_to: V3::ZERO,
+            glide: 0,
+            lit: 0,
+            drawn: 0,
+            drawn_of: 0,
             haul_speed: Fx::ZERO,
             air_stalls: 0,
             carpets: 0,
@@ -1865,6 +1878,11 @@ pub struct World {
     /// [`crate::underfall::trail`]): a ring of marks. Blank, and not hashed,
     /// until it has bled.
     pub trail: crate::underfall::trail::Trail,
+    /// **Frames until each of the Underfall's pods is back** (`crate::glide`).
+    pub pods: crate::glide::Pods,
+    /// **How far up its rise each of the climb's slabs is**, in frames
+    /// (`crate::catch`, `drift::Kind::Ridden`).
+    pub lifts: crate::catch::Lifts,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -2028,6 +2046,8 @@ impl World {
             pack: None,
             lore: Lore::NONE,
             trail: crate::underfall::trail::Trail::NONE,
+            pods: crate::glide::hung(),
+            lifts: [0; crate::catch::LIFTS],
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
             seats: MAX_PLAYERS as u8,
@@ -3761,6 +3781,9 @@ impl World {
                 input.bits = p.kit.press(input.bits);
             }
         }
+        // The ridden slabs' clocks, before the frame's ground is read, so that
+        // it has each where its riders are about to be carried.
+        let lifts_were = self.tend_the_slabs();
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -4054,7 +4077,12 @@ impl World {
         // before anybody steps or is seen: every body on a moving stone, or
         // hanging from or sliding down one, starts the frame where the stone
         // took it.
-        let carried = self.carry_riders();
+        let carried = self.carry_riders(&lifts_were);
+        // Light catches (`crate::catch`).
+        let was_drawn: [bool; MAX_PLAYERS] = std::array::from_fn(|i| self.players[i].drawn > 0);
+        self.tend_the_catch(here, &mut inputs);
+        let drawn: [bool; MAX_PLAYERS] =
+            std::array::from_fn(|i| self.players[i].drawn > 0 || was_drawn[i]);
 
         // Everything the aiming ray can meet, as it stood at the top of the
         // frame. Copied rather than borrowed because the loop below takes each
@@ -4080,6 +4108,12 @@ impl World {
                 p.frozen = p.frozen.saturating_sub(1);
                 continue;
             }
+            // Drawn back as light, she was moved by `tend_the_catch`.
+            if drawn[i] {
+                advance_clocks(p, false);
+                step_aloft(p, &field, here, None, false);
+                continue;
+            }
             let scene = Scene {
                 stones: &field,
                 players: &seen,
@@ -4097,6 +4131,8 @@ impl World {
         }
         // And a body that let go of one keeps its speed.
         self.let_riders_go(carried);
+        // The pods (`crate::glide`), from where the step left everybody.
+        self.tend_the_pods();
         // The Blood mage's chain (2026-11-04): the leash on what her head
         // holds, and the zip to it.
         self.hold_the_leashes(&seen);
@@ -5344,6 +5380,11 @@ impl World {
             if !self.trail.is_blank() {
                 hash_trail(&mut h, &self.trail);
             }
+            if self.pods != crate::glide::hung() {
+                for left in self.pods {
+                    h.write_u32(left as u32);
+                }
+            }
             if self.valley.on {
                 let v = &self.valley;
                 h.write_u32(v.beaten);
@@ -5387,6 +5428,13 @@ impl World {
         let mut h = Fnv::new();
         h.write_u64(tuning);
         h.write_u32(self.frame);
+        // Only while a slab is up, so nothing else's hash moves.
+        if self.lifts != [0; crate::catch::LIFTS] {
+            h.write_u32(0x6c69_6674);
+            for l in self.lifts {
+                h.write_u32(l as u32);
+            }
+        }
         if self.ids != [0; MAX_PLAYERS] {
             h.write_u32(0x6964_7321);
             for id in self.ids {
@@ -5635,6 +5683,12 @@ impl World {
         }
         if !self.trail.is_blank() {
             hash_trail(&mut h, &self.trail);
+        }
+        if self.pods != crate::glide::hung() {
+            h.write_u32(0x706f_6473);
+            for left in self.pods {
+                h.write_u32(left as u32);
+            }
         }
         h.finish()
     }
@@ -8033,6 +8087,17 @@ fn step_player(
         p.pos = clear_of_the_rock(p, scene.arena);
         p.ledge = Ledge::NONE;
         p.ledge_regrab = t::ledge_regrab();
+    }
+
+    // **Holding a pod is another** (`crate::glide`): a blow, and dying, take
+    // the hands off it.
+    if p.glide > 0 {
+        if p.action.actionable() && p.health > 0 {
+            step_mechanic(p, scene.arena);
+            crate::glide::fly(p, input, pressed_space, scene.arena);
+            return;
+        }
+        p.glide = 0;
     }
 
     // **A swimmer who may fight** (`tuning::water_fight`): she
@@ -13805,6 +13870,15 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     h.write_u32(p.jump_hold as u32);
     h.write_u32(p.air_stall as u32);
     h.write_u32(p.haul as u32);
+    // Only while held, so nobody else's hash moves.
+    if p.glide != 0 {
+        h.write_u32(0x676c_0000 | p.glide as u32);
+    }
+    // Only while set, so nobody else's hash moves (`crate::catch`).
+    if p.lit != 0 || p.drawn != 0 || p.drawn_of != 0 {
+        h.write_u32(0x6c69_7400 | p.lit as u32);
+        h.write_u32(p.drawn as u32 | (p.drawn_of as u32) << 16);
+    }
     hash_v3(h, &p.haul_to);
     h.write_i32(p.haul_speed.raw());
     // The carpets in the byte above, so a fighter who never lays one hashes
@@ -14268,6 +14342,8 @@ fn separate_bodies(players: &mut [Player; MAX_PLAYERS], present: usize) {
             && p.action.attack_kind() == Some(moves::champion::THOUSAND_CUTS)
             && rushing(p).is_some())
             || (p.haul > 0 && p.class == Class::DualMage && dual::veiled(p))
+            // A body drawn back as light pushes nobody.
+            || p.drawn > 0
     };
     if players.iter().any(through) {
         return;

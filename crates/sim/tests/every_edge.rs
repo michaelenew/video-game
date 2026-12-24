@@ -99,6 +99,13 @@ fn sweep(base: &World) -> Count {
             p.grounded = false;
             p.fall_over = p.pos.y;
             p.health = 1000;
+            let start = p.pos;
+            // Against a rest, a slab stands a hand off its rim, level with it:
+            // there is no room there for a body to be falling at all.
+            if in_rock(&w, start) {
+                c.beside += 1;
+                continue;
+            }
             let toward = |v: V3| sim::math::atan2_turns(v.z.neg(), v.x.neg()).raw() as u16;
             let name = format!("stone {i} {:?} top {} bearing {b}", s.sort, s.top);
             for _ in 0..60 {
@@ -181,7 +188,13 @@ fn every_edge_of_the_climb_is_a_hold() {
              {} with a rock standing on them, {} on a stone beside",
             c.edges, c.caught, c.leaned, c.against, c.up, c.no_room, c.beside
         );
-        assert!(c.caught > 1500, "{name}: only {} caught", c.caught);
+        // The one-minute climb (`underfall::seam`) has a third of the stones.
+        let least = if sim::underfall::seam::LAID {
+            350
+        } else {
+            1500
+        };
+        assert!(c.caught > least, "{name}: only {} caught", c.caught);
         assert!(c.no_room <= 12, "{name}: {} with no room", c.no_room);
         bad.extend(c.bad.iter().map(|b| format!("{name}: {b}")));
     }
@@ -225,5 +238,12 @@ fn the_owners_failed_grabs_hold() {
         }
     }
     assert_eq!(held.len(), 7);
-    assert!(held.iter().all(|h| h.1), "{held:?}");
+    // With the one-minute climb laid the first three have nothing to hold
+    // (stones of the old line), nor the last (a crystal that stood on the
+    // lookout); the three on the foot's boulders hold.
+    let gone = |i: usize| sim::underfall::seam::LAID && !(3..6).contains(&i);
+    assert!(
+        held.iter().enumerate().all(|(i, h)| gone(i) || h.1),
+        "{held:?}"
+    );
 }

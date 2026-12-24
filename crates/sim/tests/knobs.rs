@@ -64,6 +64,10 @@ const LEVEL_DATA: &[&str] = &[
     // units, sized against the real jumps measured by
     // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
     "course.rs",
+    // **The one-minute climb** (`underfall/seam.rs`): where its rests and
+    // slabs stand, how big and how high, in centimetres of the map -- level
+    // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.
+    "seam.rs",
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",
@@ -302,6 +306,14 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const WELL_IN: Fx = Fx::from_raw(",
         "how deep in a rock counts as lost in it, for the way out of last resort between rock and water",
+    ),
+    (
+        "pub const NEVER: u16 = u16::MAX",
+        "A mark, not a time, in `glide`: the clock of a pod that is not on the map. How long a taken one is gone is the Oven's `GlideRegrow`.",
+    ),
+    (
+        "roll(Fx::from_int(",
+        "The dice of a test in `arena` (`a_resolve_that_asks_first`), which throws bodies at the ground at random to compare two ways of resolving them. It is not compiled into the game.",
     ),
     (
         "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",

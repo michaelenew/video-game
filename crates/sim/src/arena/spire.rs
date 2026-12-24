@@ -321,6 +321,8 @@ impl Lift {
                 cairn: false,
             };
             Drift {
+                kind: crate::drift::Kind::Clock,
+                hands_speed: true,
                 solid: Solid {
                     material: Material::Wood,
                     ..deck.solid(base, CAR_DEEP)
@@ -589,6 +591,8 @@ fn drift_of(
     clock: (u16, u16, u16, u16),
 ) -> Drift {
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: deck.solid(base, deep),
         travel: V3::new(cm(travel.0), cm(travel.1), cm(travel.2)),
         wait: clock.0,

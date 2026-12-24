@@ -1,0 +1,80 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_climb as a Novice. I stood on grass under a huge stone roof, with a pillar in front, water, floating slabs and a falling stream to the right.
+   frame 22: Looked all round. Saw lakestilts about 230 m off, a six-legged creature far away, and walls about 190 m tall.
+   frame 35-749: Tried to walk to "course". The pillar face was too high to walk onto, and `climb course` made no headway (frame 749).
+   frame 789: Looked straight up and saw a hole in the roof with blue sky and a ring of stones leading to it. This made me want to get up there.
+   frame 869-1259: Looked around the foot of the pillar and pushed my nose into the rock.
+   frame 1350: The climb bot tried again and I fell 3.8 m with no damage.
+   frame 1723: Walked out onto a flat slab over the water.
+   frame 2079-2679: Went toward the waterfall and found my stone was rising under me, from y5.8 to y46. I watched the pool and trees drop away.
+   frame 3150: The bot took me 4 more steps to y50.6, where that line of steps ended.
+   frame 3214-5467: Sent `climb course`. The bot climbed the whole way, 14 steps, and I came out on top at y190 under open sky.
+   frame 5568: Found "a broken rock by the way out" offering a first class.
+   frame 5608: Looked down the hole at the pool I had come from.
+   frame 5609: Took Elementalist.
+   frame 5713-5815: Tried the buttons: raised a stone, made a fire pillar, sent an air ball.
+   frame 8215-11111: Walked out over the plain toward coloured beams, which were gone when I got close.
+   frame 11314-11985: Fought a small four-legged creature (515 hp). It rushed and curled, and nothing I did took any hp off it. I never took damage from it, and I left it.
+   frame 12846-13744: Found a swarm of orange motes. Fire took it from 262 to 87 (frame 13680), it burned down to 35, and one bolt killed it (frame 13744).
+   frame 16771-16999: Reached the mountain, found no way up from that side, and raised stones at its foot.
+   frame 17039-18239: Saw large creatures behind me and stood watching them.
+   frame 18634-20055: Fought a 9 m four-legged creature (1542 hp) through its spew, swallow and inflate, and killed it. I ended at 711 hp.
+   frame 21063-21815: Walked through a ring of rib-like stone arches, then saw a path of brown slabs leading to a peak with something on top.
+   frame 23030-24745: Went round the mountain looking for the start of the way up.
+   frame 25503-25957: The bot climbed the mountain to y207 and then y213.5. The next ledge was 9.4 m up.
+   frame 26141-26739: Raised stones under and beside myself to get higher. It got me about 2 m and no further.
+   frame 27066: Came down off the mountain and lost 47 hp on a hard landing.
+   frame 31895: Walked to where I thought the beams had been and saw none.
+   frame 31949-32332: Saw black striped bands lying on the ground and looked down at them.
+   frame 33387-34162: Fought and killed a tall six-legged creature with a long neck (1148 hp).
+   frame 34817-35433: Fought and killed a two-legged creature (689 hp) that sent a crack along the ground. I ended at 454 hp.
+   frame 36393: Stood looking at the mountain I had not topped, and stopped.
+
+2. The moments
+   Arrival:
+     Expected a small test area. Got an enormous cavern with a roof overhead and a forest across the water (frame 0). I stopped to look round before moving (frame 22).
+   First sight:
+     Expected the climb to start at the "course" marker beside me. Looking up showed the sky through a hole and stones going to it (frame 789). I spent the next several commands hunting for the first step because of it.
+     Coming out on top (frame 5467) I expected more cave and got flat green plain and sky. I looked in every direction and then down the hole.
+   First fight:
+     Expected raw stone, fire and bolt to hurt the small red creature. Its hp stayed at 515 through everything (frames 11314-11985), and it stood 2 m from me without harming me (frame 11901). I could not tell why, and gave up on it.
+     The first real one was the 9 m creature (frames 18634-20055). Expected to be flattened. Its "swallow" windup made me dodge back twice (frame 18787). Fire did the work, up to 175 a blow (frame 19543). Its blows took 52 to 79 hp each.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 35-1350: Could not find the start of the climb. I tried walking to the marker, circling the pillar, looking up and `climb course` twice. In the end the bot found it, so I never learned the route myself.
+   frame 3214-5467: The climb I had looked forward to happened in one command. I pressed nothing for 14 steps and only saw the end.
+   frame 8215-11111 and 27066-31895: Long walks over flat, empty green with little to look at.
+   frame 11314-11985: A creature my attacks did nothing to, with no hint why.
+   frame 16771-16999 and 25957-26739: Stuck on the mountain. I tried other sides, jumping at the slope and stacking stones.
+   frame 18789-18943: Cataclysm did no damage that I could see at 8-16 m, and I did not understand what it needed.
+   frame 19543-19633: The 9 m creature was in my picture but missing from the creature list, so I could not tell whether it was dead. It reappeared in the list at 443 hp (frame 19753).
+   frame 31949-32332: The black striped bands on the ground looked like a drawing fault to me. I could not tell whether they were cracks, shadows or something else.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36393: Standing on the plain at about (-149, 247) with 454 hp, facing the mountain. It was something else: I had passed the 10 minute and 36000 frame minimum and decided to stop.
+   What I still wanted to do next, and what stopped me from doing it: get to the thing on the mountain peak, and visit the tall ledged tower. The mountain was stopped by a 9.4 m ledge I could not reach (frame 25957). The tower was just my decision; I saw it from 147 m (frame 20305) and never walked up to it.
+
+4. I wish I could ...
+   get up one ledge with my raised stones (trying to reach the mountain top, frame 26141).
+   know what hurts a creature, or why my hits do nothing (the small curling one, frame 11985).
+   see where my spell will land before casting (aiming stone and fire, frames 11406 and 16875).
+   find the first step of a climb myself from a clearer sign (foot of the pillar, frame 869).
+   take something from a body I had killed (I walked to where the big one fell, frame 20265, and found nothing).
+   have a map or a marker for the coloured beams, which vanished as I got nearer (frame 11111).
+
+5. It would be cool if ...
+   the rising stone made more of a moment of it: a sound or a note that it is carrying me. I only noticed from the height number (frames 2159-2199).
+   the rib arches and the slab path led to something or held something to read (frame 21479).
+   the thing on the mountain peak could be seen better from below, to pull me up there (frame 21815).
+   big creatures left something behind when they die (frame 20265).
+   stacking stones really could build a stair up a cliff (frame 26415).
+
+6. Would I go on? Why, or why not?
+   Yes, for a while. Seeing the sky from the bottom (frame 789), coming out on the plain (frame 5467) and bringing down the 9 m creature (frame 20055) were good. I would go back for the peak and the tower, and try another class, since the rock said it would ask again. What would put me off is the long flat walking and the bot doing the climbing for me.
+
+7. Answers at pauses
+   The game asked no questions.
+

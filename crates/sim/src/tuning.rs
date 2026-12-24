@@ -3623,6 +3623,26 @@ pub fn judgement_field_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::JudgementFieldSpeed))
 }
 
+/// Light catches a fighter this far under their last footing (`crate::catch`).
+pub fn catch_drop() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchDrop))
+}
+pub fn catch_draw() -> u16 {
+    oven::scalar(Scalar::CatchDraw) as u16
+}
+pub fn catch_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchSpeed))
+}
+pub fn lift_ease() -> u16 {
+    oven::scalar(Scalar::LiftEase) as u16
+}
+pub fn lift_back() -> u16 {
+    oven::scalar(Scalar::LiftBack) as u16
+}
+pub fn lift_over() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LiftOver))
+}
+
 /// A fall is free up to this many metres. See `state::Player::fall_over`.
 pub fn fall_free() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FallFree))
@@ -6830,6 +6850,36 @@ pub fn water_out_slow() -> u8 {
 /// swimmer's `Player::stride`.
 pub fn water_stroke() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterStroke)).max(Fx::ONE)
+}
+
+/// Holding a pod (`crate::glide`), how fast it goes forward.
+pub fn glide_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::GlideSpeed))
+}
+
+/// Holding a pod, how fast it comes down.
+pub fn glide_sink() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::GlideSink))
+}
+
+/// Holding a pod, how fast it turns toward the look, degrees a second.
+pub fn glide_turn() -> i32 {
+    oven::scalar(Scalar::GlideTurn)
+}
+
+/// How near a pod hands take it.
+pub fn glide_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::GlideReach))
+}
+
+/// How many frames a pod draws a body up over.
+pub fn glide_ease() -> u8 {
+    oven::scalar(Scalar::GlideEase).clamp(1, 60) as u8
+}
+
+/// How long a taken pod is gone.
+pub fn glide_regrow() -> u16 {
+    oven::scalar(Scalar::GlideRegrow).clamp(1, 3600) as u16
 }
 
 /// A creature on foot refuses a step into water deeper than this.
