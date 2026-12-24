@@ -11437,7 +11437,9 @@ or big stone outcroppings."
 the land, no fewer stops); springing a clinger clear of its wall in one frame (a
 1.7 m jump on screen).
 **Not done** a swarm's members still cross rock in a rush; row 25 sinks into one
-bank; legs still go through stones (2.6% of frames, 8.9% before).
+bank; legs still go through stones (1.7% of frames, 8.9%
+before; row 26 lay with a foot in one for half of its time until its sleeping place
+was made to clear its legs too).
 **Verdict** open, not yet played.
 
 ## 2026-12-24: a quarrel on the Shelf's empty stretch
@@ -11453,3 +11455,154 @@ two minutes a time.
 **Not done** at 80 m the small one is a speck. The ways from the climb-out and the
 mountain's foot each lost the animal beside them. Neither minds a walker they pass.
 **Verdict** open, not yet played.
+
+## 2026-12-24: bodies with flesh
+
+**Changed** three bred kinds (7, 17 and 24) have thighs thicker than their shins,
+haunches, a chest deeper than their hips, a narrowing neck and a muzzle. What is drawn is
+what is hit, so row 7 is met by a swing from its side half a metre further out; the
+Champion beats it in 9.2 seconds, from 10.9. No reach or damage of theirs moved.
+**Why** the owner: "all still just glue blocks". The skin can only lie on the boxes, and
+those were tubes.
+**Tried** the same recipe on all 33: they came to look alike, 19 of them under the floor
+that holds two kinds apart.
+**Verdict** open, not yet played.
+
+## 2026-12-24: two herds on the Shelf that mind you
+
+**Changed** two of the cavern's kinds have a second home on the plain, two dozen to a herd,
+each a whole animal 1.8 m long, leaping when they scatter: U08
+on the way from the climb-out, U05 at the mountain's foot. Run through one and its members
+move aside, three metres to either hand, and close up behind you. Strike it and those
+round you burst away; it stays apart three quarters of a second and comes together over
+a second and a half. A blow on a scattered herd is worth a third of one on a herd that is
+together, so it takes a Champion some eight seconds of chasing. It never fights.
+**Why** six blind walks calling the plain empty with two scenes in it that ignore the
+walker. A first herd drew two of two walkers off their way, and one killed it in six
+blows.
+**Tried first** the swarms as the cavern draws them, 57 to a herd and a member one small box:
+three more walks, and nobody saw a herd in it.
+**Tried and dropped** a hunter that kept alongside at forty metres: nobody named it, and
+once it had fought it stood on top of the walker. Letting the burst follow the
+walker: whoever he walked over was thrown to the other side.
+**Verdict** open.
+
+## 2026-12-24: fifteen more bodies with flesh
+
+**Changed** bred kinds 0, 3, 6, 8, 9, 10, 11, 15, 16, 20, 21, 23, 26, 30 and 32 have the
+taper too. A splayed leg's haunch is no deeper than it is long, a trunk broader than it is
+long is a dome and not a stair, a head carried high looks ahead, a shell or a sail
+stands clear of the fuller back.
+**Why** the owner: "all still just glue blocks".
+**What moved in a fight** (scripted, 16 to 40 starts): 32 is easier for the Blood mage (11.5 to
+7.9 s) and hurts the Dual mage more (79 to 145); 21 hurts the Reaver less (188 to 67); 20
+hurts the Champion more (8 to 29). None was lost, before or after.
+**Held back** 25: the Blood mage won 26 of 40 against it, then 15. **Little changed** 10 and 30;
+on 0 and 8, swarms, it does not show.
+**Verdict** open, not yet played.
+
+### 2026-12-24 — climbing out of the water is a move, and the swim's stroke and camera
+**Changed** A swimmer (or a wader past the waist) pressed against a bank she can reach was put
+on its top in one frame. She is now carried there: straight up from where she was stopped, then
+forward over the top, facing the bank (`state::Grip::Out`, in the ledge's own state, so no new
+bytes in the snapshot). How long is by how far her feet come up: 8 frames for a top level with the
+surface (`WaterOutQuick`), about 14 at 0.3 m over it, 26 at the highest she can climb, 0.8 m
+(`WaterOutSlow`), and less than 8 on to a stone still under the surface. **What she can do in it:
+nothing.** It is under half a second at its longest. A blow knocks her off, back into the water,
+as one does off a ledge. It starts only with her hands free: a dodge that meets a bank ends in the
+water and the climb follows it.
+One stroke of both arms now carries her 4 m (`WaterStroke`), where it was a run's stride and went
+round about 1.7 times a second: at the swim's 3.85 m/s that is a stroke a second.
+The camera counts a swimmer as standing on the ground. It was counting her height over the bed of
+the lake, so she slid up and down the picture as the bed shelved.
+**Why** The owner: "you just appear on the land. Needs to be one", and that the swimmer left the
+frame. Their rule for water holds: "a bit of slowness but don't make it painful".
+**Verdict** open; not played. The climb out is drawn with the ledge's climb until it has its own.
+
+### 2026-12-24 — a standing swing meets a short creature, and a creature's blow splashes
+**Changed** A swing thrown standing already dipped to meet something shorter than a fighter, but
+only looked for it in a fight with a pack in it, so it went over the Underfall's own small
+creatures. It looks for them too now (`Scene::has_small_bodies`). A long creature was also taken to
+be as tall as it is long (`size_of`), so one lying low was not stooped to. Every plain click of
+the four classes that swing, against every one of the 38 kinds shorter than a fighter, from 0.8 to
+1.6 m, looking level and looking at it: 715 of 912 landed, now 894. The Dual mage could not touch 20
+of them and now misses one, taller than her chest, from inside its legs.
+A creature's blow that meets the water splashes, as a fighter's does; a wide one as a body
+diving in. Not the moves of the few species that test their own hits, none of which is by water.
+**Why** Reported by the Shelf (the flitter) and by Creature (the Dual mage dealt nothing to a
+half-metre animal in 15 of 40 fights); and the owner: "a projectile into water makes a splash but a
+melee hit doesn't".
+**Verdict** open; not played. Small animals will die sooner: the hunts want measuring again.
+
+### 2026-12-24 — the Reave keeps its near part when it dips
+**Changed** The Reaver's cut is a strip from her body to its far end. Dipping to a short animal made
+it the far end alone, so close up it passed over and only her shadow's copy landed, 8 for 70. Since
+the entry above had every swing dip to the bred kinds, that was every small animal. The strip stays.
+**Why** Creature's hunts: 528 wins to 452, 14.6 s to 37.5. With the strip kept, their same run gave
+528 wins and 14.6 s again.
+**Verdict** a mend. Every standing swing of every class is now tested at arm's length, dipped.
+
+### 2026-12-24 — the plain's herds stand loose, and a blow must reach one of them
+**Changed** The two herds of the Shelf's plain stood on an even disc 10 m round and read as a
+clump. Each animal is now nudged off its even place, all but a few keep within about 11 m of the
+middle, and one in five stands off at 17 m, a straggler (`herd::strung`; "Herds" in the Oven: how
+loose, how close the most keep, one in how many). No two stand nearer than 1.6 m. A blow is now
+tested against the animals themselves, where it was against a disc that covered the ground between
+them, so a swing into a gap misses.
+**Why** A herd is known at a distance by its ragged edge. The disc would have been struck in empty
+grass once it was this wide.
+**Verdict** open; not played. A Champion chasing the nearest kills one in about 7 s.
+
+### 2026-12-24 — a pod's glide, built and not laid
+**Changed** The Underfall lead's proposal (`docs/world/trunks23/README.md`, part 3), as a state in the
+simulation (`sim::glide`): jump into a pod and it carries you toward your look, along the floor only, at
+14 m/s forward and 4 down, turning 60 degrees a second and drawing up over a quarter of a second or so;
+a jump lets go and keeps the speed; ground, water, a wall, falling water or a blow ends it; the landing is free;
+it grows back in ten seconds. No moves while holding. Six knobs, family `Glide`.
+**Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
+**Not on the map** (`glide::LAID`): the limbs they hang from are not built and nothing draws one.
+**Verdict** open; nobody has flown it.
+
+### 2026-12-24 — the swimmer's camera looks up
+**Changed** A swimmer's eye keeps its whole distance at every look and is never lower than 0.6 m over
+the water (`EyeOverWater`); it is raised where it would have gone under. Going in and out of the water
+the change is eased over half a second. In the air over a lake the eye is kept out of the water too.
+The Underfall's falls open round the line to the fighter as the camera comes within 24 m of them.
+**Why** The change this morning, counting a swimmer as on the ground, brought the eye into the head
+at any look upward, and he was not drawn. Before that it went up to 2.9 m under the lake.
+Beside the great fall, half the screen was one flat pale sheet: the fall, two metres off.
+**Verdict** open; not played. Looking up steeply the swimmer is off the bottom of the picture.
+
+## 2026-12-24: a steep bank that ends at a rock no longer holds you
+
+**What happened.** Ground too steep to stand on slides a body down it and
+gives no jump. Where such a bank runs down into the face of a rock, the slide
+put a Champion into the rock and the rock put them back, 13 cm to and fro, for
+good: never on their feet, so no jump, and no other key moved them. A sweep of
+every steep place at two or three metres found 34 more in the valley and 1,585
+points in the Underfall, long runs of them at the feet of its walls.
+
+**What changed.** A slide that comes straight back is footing
+(`arena::slides_nowhere`): if a rock or an opposite bank would leave the body
+less than half a step from where it was, it stands there and can jump. A gutter
+that falls away still carries a body down it, and the foot of an open cliff
+still slides one off, so no steep bank is a ladder. No new number to tune.
+
+**Tried first.** Two banks facing each other, which is what it looked like and
+was not: the old ground's own frames showed a rock. Looking four moves on
+rather than one: found nothing more. What is left is two gaps narrower than a
+body on the Underfall's rim, 134 and 158 m up, where nobody can be.
+
+Held by `crates/sim/tests/creases.rs`, which fails on the rule before it.
+
+### 2026-12-24 — PROPOSED, not merged: falls into water, and falls in the Underfall
+**Changed** Landing in water 0.3 m deep or more leaves a quarter of a fall to pay, and less the deeper,
+down to nothing at 1.6 m, where a body swims and it was free already. Shallower than 0.3 m it comes in evenly
+from dry ground. And no one fall in the Underfall takes more than a third of a whole bar. Knobs: `Fall, into
+water ...`, `... from this deep`, `... never more than`. The rule itself (nine metres free, then 25 a metre) stands,
+and dry falls everywhere else cost what they did.
+**Why** The owner's run of the 23rd, played back on its own build: falls were 2,351 of the damage. Two drops of
+36.7 m into 0.75 m of water took 693 and 694 of 1,000, a third of 27.7 m 468; both deaths followed one. The first
+fight began at a third of a bar. A hand's depth more and each had been free.
+**With it** the same three cost 115, 111 and 77; the 246 on to dry stone at (-9, 5, 554) stays.
+**Verdict** the owner's to give.

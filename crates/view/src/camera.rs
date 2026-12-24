@@ -545,12 +545,30 @@ impl CameraRig {
         for axis in offset.iter_mut() {
             *axis *= clear;
         }
+        // **A swimmer's eye stays over the water when the arm comes in**: what
+        // it is pulled toward is under it. (`sim::camera::clear_afloat`; the
+        // whole arm is already over.)
+        if around.clear < 0.0
+            && let Some(water) = around.arena.water_surface_at(stood.x, stood.z)
+        {
+            let water = crate::fx(water);
+            let over = crate::fx(sim::camera::eye_over_water()) * -around.clear.max(-1.0);
+            offset[1] = offset[1].max(water + over - self.focus[1]);
+        }
 
-        let eye = [
+        let mut eye = [
             self.focus[0] + offset[0],
             self.focus[1] + offset[1],
             self.focus[2] + offset[2],
         ];
+        // **Never inside a rock** (2026-12-24, the climb's light carrying a body
+        // past a corner by a hand's width). The focus trails the body, and the
+        // arm has a least length, so close by a wall both can end in it. The
+        // fighter's own chest is where the fighter is, and that is clear.
+        if inside_geometry(eye, 0.0, &around.arena) && !inside_geometry(target, 0.0, &around.arena)
+        {
+            eye = target;
+        }
 
         // The fighter's own body, taken away for either of the two reasons it
         // has to be. Measured on the eye the camera actually ended up at, so

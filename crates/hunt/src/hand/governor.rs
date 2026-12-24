@@ -61,7 +61,7 @@ pub const RELEASE_LAG: u8 = 2;
 const HISTORY: usize = SUSTAINED_PRESSES as usize;
 
 /// One button's state.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct Key {
     /// Frames it has been in its present state (down, or up), the present
     /// frame not counted.
@@ -87,7 +87,7 @@ const REST: Key = Key {
 };
 
 /// See the module comment.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Governor {
     keys: [Key; 16],
     /// What it sent last: the look and the buttons.

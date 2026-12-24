@@ -12,7 +12,7 @@
 //! after they are made.
 
 use bevy::asset::weak_handle;
-use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
+use bevy::pbr::{MaterialPipeline, MaterialPipelineKey, NotShadowCaster};
 use bevy::prelude::*;
 use bevy::render::mesh::{
     Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexAttributeValues,
@@ -58,6 +58,17 @@ pub struct Light {
 impl Light {
     const BEAM: f32 = 0.0;
     const GLINT: f32 = 1.0;
+    pub(crate) const CLIMB: f32 = 2.0;
+
+    /// The climb's lights (`climblight`): one look, each vertex saying what
+    /// it is.
+    pub(crate) fn climb() -> Self {
+        Light {
+            look: Vec4::new(Self::CLIMB, 0.0, 0.0, 1.0),
+            waves: Vec4::ZERO,
+            soft: Vec4::ZERO,
+        }
+    }
 }
 
 impl Material for Light {
@@ -108,34 +119,47 @@ impl Plugin for LightPlugin {
 #[derive(Component)]
 pub struct Shimmer;
 
+/// **A mesh's tag, sent to the card.** Bevy 0.16 does not ask after a
+/// changed `MeshTag` when it gathers what to upload
+/// (`extract_meshes_for_gpu_building`), so a tag written alone stays on the
+/// machine and nothing moves by it: the entity is marked by a component it
+/// does ask after. No allocation: a flag set on a component that is there.
+pub fn send(tag: &mut Mut<MeshTag>, mark: &mut Mut<NotShadowCaster>, want: u32) {
+    if tag.0 != want {
+        tag.0 = want;
+        mark.set_changed();
+    }
+}
+
 /// **The shimmer's clock**: the simulation's frame, written to the mesh's tag
 /// when it changes. A paused world holds still, and a rollback that rewinds the
 /// frame rewinds the glints with it (`light.wgsl` reads the tag).
-pub fn clock(sim: Res<crate::Sim>, mut tags: Query<&mut MeshTag, With<Shimmer>>) {
+pub fn clock(
+    sim: Res<crate::Sim>,
+    mut tags: Query<(&mut MeshTag, &mut NotShadowCaster), With<Shimmer>>,
+) {
     let frame = sim.cur.frame;
-    for mut tag in &mut tags {
-        if tag.0 != frame {
-            tag.0 = frame;
-        }
+    for (mut tag, mut mark) in &mut tags {
+        send(&mut tag, &mut mark, frame);
     }
 }
 
 /// A mesh being laid out: positions, vertex colours (rgb with the light's
 /// strength in alpha), two triangles a cell.
 #[derive(Default)]
-struct Sheet {
-    p: Vec<[f32; 3]>,
+pub(crate) struct Sheet {
+    pub(crate) p: Vec<[f32; 3]>,
     n: Vec<[f32; 3]>,
     c: Vec<[f32; 4]>,
     /// Only for what `light.wgsl` draws: a beam's (metres along its outline,
     /// share of the way up), a glint's (across, along) and its own (phase, rate).
     uv: Vec<[f32; 2]>,
     uv_b: Vec<[f32; 2]>,
-    i: Vec<u32>,
+    pub(crate) i: Vec<u32>,
 }
 
 impl Sheet {
-    fn vertex(&mut self, at: Vec3, normal: Vec3, rgb: [f32; 3], strength: f32) {
+    pub(crate) fn vertex(&mut self, at: Vec3, normal: Vec3, rgb: [f32; 3], strength: f32) {
         self.p.push(at.to_array());
         self.n.push(normal.to_array());
         let c = look::tint::linear(rgb);
@@ -143,7 +167,7 @@ impl Sheet {
     }
 
     /// A vertex that `light.wgsl` draws.
-    fn lit(
+    pub(crate) fn lit(
         &mut self,
         at: Vec3,
         normal: Vec3,
@@ -157,7 +181,7 @@ impl Sheet {
         self.uv_b.push(b);
     }
 
-    fn build(self) -> Mesh {
+    pub(crate) fn build(self) -> Mesh {
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
@@ -496,7 +520,7 @@ pub fn spawn(
             Mesh3d(ground),
             MeshMaterial3d(pool_light.clone()),
             local,
-            bevy::pbr::NotShadowCaster,
+            NotShadowCaster,
             ChildOf(parent),
         ));
         commands.spawn((
@@ -505,7 +529,7 @@ pub fn spawn(
             local,
             MeshTag(0),
             Shimmer,
-            bevy::pbr::NotShadowCaster,
+            NotShadowCaster,
             ChildOf(parent),
         ));
         // **The spot light down the hole**, for what moves (the pool and the
@@ -552,7 +576,7 @@ pub fn spawn(
             Transform::default(),
             MeshTag(0),
             Shimmer,
-            bevy::pbr::NotShadowCaster,
+            NotShadowCaster,
             ChildOf(parent),
         ));
     }

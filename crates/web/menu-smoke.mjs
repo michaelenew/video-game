@@ -40,8 +40,17 @@ const page = async (name) => {
   const p = await context.newPage();
   p.on('console', (m) => m.type() === 'error' && errors.push(`${name} console: ${m.text()}`));
   p.on('pageerror', (e) => errors.push(`${name} page: ${e.message}`));
+  // Showing, as `smoke.mjs` hears it: clicks before that go to nobody.
+  let shown = false;
+  p.on('console', (m) => {
+    if (m.text().startsWith('opening: cover lifts')) shown = true;
+  });
   await p.goto(`${url}${url.includes('?') ? '&' : '?'}board=tabs`, { waitUntil: 'load', timeout: 120_000 });
-  await p.waitForTimeout(25_000);
+  const began = Date.now();
+  while (!shown && Date.now() - began < 240_000) await p.waitForTimeout(1_000);
+  if (!shown) errors.push(`the ${name} tab did not show its first view in four minutes`);
+  await p.waitForTimeout(8_000);
+  console.log(`${name} tab showing after ${Math.round((Date.now() - began) / 1000)} s`);
   return p;
 };
 const status = (p) => p.evaluate(() => document.getElementById('online-status')?.textContent ?? '');
@@ -61,10 +70,17 @@ const click = async (p, [x, y]) => {
   await p.mouse.up();
   await p.waitForTimeout(1_200);
 };
+// Where Everything else is on the stopped screen, at this window's size.
+const ELSE = [100, 250];
 const menu = async (p) => {
   await p.locator('canvas').focus({ timeout: 180_000 });
   await p.keyboard.press('Escape');
   await p.waitForTimeout(3_000);
+  // Esc stops the game and shows its own few words (`front.rs`); the window
+  // with the rooms in it is behind the fourth, Everything else.
+  await p.screenshot({ path: `${prefix}-stopped.png` });
+  await click(p, await at(p, ELSE[0], ELSE[1]));
+  await p.waitForTimeout(2_000);
 };
 
 const first = await page('first');

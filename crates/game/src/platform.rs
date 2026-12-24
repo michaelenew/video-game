@@ -46,7 +46,7 @@ use std::sync::OnceLock;
 ///
 /// A `Vec` and a linear scan: this is built once at startup and read a dozen
 /// times, so the frame budget has no opinion about it and neither should we.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pairs: Vec<(String, Option<String>)>,
 }
@@ -143,6 +143,11 @@ impl Options {
         }
     }
 
+    /// Nothing was said at all.
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+
     /// Give a name a value, replacing any it had. How the Esc menu writes a
     /// room it has just made into the settings a link is built from.
     pub fn set(&mut self, name: &str, value: &str) {
@@ -179,6 +184,9 @@ impl Options {
         }
     }
 }
+
+/// Whether a menu offers to quit: a page is left by leaving it.
+pub const QUITS: bool = cfg!(not(target_arch = "wasm32"));
 
 /// Percent-decoding, plus `+` for a space.
 ///
@@ -226,8 +234,26 @@ fn decode(s: &str) -> String {
 /// How this run was configured: argv on the desktop, the query string in the
 /// browser.
 pub fn options() -> &'static Options {
+    #[cfg(test)]
+    if let Some(o) = *PRETENDED.lock().unwrap_or_else(|e| e.into_inner()) {
+        return o;
+    }
     static OPTIONS: OnceLock<Options> = OnceLock::new();
     OPTIONS.get_or_init(read_options)
+}
+
+#[cfg(test)]
+static PRETENDED: std::sync::Mutex<Option<&'static Options>> = std::sync::Mutex::new(None);
+
+/// As if this run had been started with these arguments, for a test that
+/// starts the game; `None` puts the run's own back.
+#[cfg(test)]
+pub fn pretend(args: Option<&[&str]>) {
+    let given = args.map(|a| {
+        let owned = a.iter().map(|s| s.to_string());
+        &*Box::leak(Box::new(Options::from_args(owned)))
+    });
+    *PRETENDED.lock().unwrap_or_else(|e| e.into_inner()) = given;
 }
 
 /// Is this switch on for this run?
@@ -411,6 +437,11 @@ mod host {
     /// A line for whoever is debugging: the terminal.
     pub fn log(line: &str) {
         eprintln!("{line}");
+    }
+
+    /// A fault of the game's own that it goes on past: the terminal.
+    pub fn fault(line: &str) {
+        eprintln!("ERROR: {line}");
     }
 
     /// Where the published page lives, which is what a room's link opens: a
@@ -701,11 +732,17 @@ mod host {
     pub fn log(line: &str) {
         web_sys::console::log_1(&wasm_bindgen::JsValue::from_str(line));
     }
+
+    /// A fault of the game's own that it goes on past: an error on the
+    /// browser's console, which `scripts/web-smoke.sh` fails on.
+    pub fn fault(line: &str) {
+        web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(line));
+    }
 }
 
 use host::read_options;
 pub use host::{
-    announce, fewer_pixels, load_cairns, load_replay, load_settings, load_trophies, log,
+    announce, fault, fewer_pixels, load_cairns, load_replay, load_settings, load_trophies, log,
     one_move_an_event, page_url, pointer_lock_lost, report_panics, save_cairns, save_replay,
     save_settings, save_trophies, say, show_room,
 };

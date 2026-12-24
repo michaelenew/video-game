@@ -585,7 +585,7 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
         if let Some(h) = health(&w) {
             last = h;
         }
-        if me.health <= 0 {
+        if me.health <= 0 || hunt::bred::stood_up(&before_me, &me) {
             t.lost = 1;
             break;
         }
@@ -595,7 +595,13 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
     }
     t.won = (last <= 0 && t.lost == 0) as u32;
     t.dealt = f64::from(began.0 - last.max(0)) / f64::from(began.0);
-    t.taken = f64::from(began.1 - w.players[0].health.max(0)) / f64::from(began.1.max(1));
+    // (One who has died is on their feet again, whole.)
+    let left = if t.lost == 1 {
+        0
+    } else {
+        w.players[0].health.max(0)
+    };
+    t.taken = f64::from(began.1 - left) / f64::from(began.1.max(1));
     t
 }
 

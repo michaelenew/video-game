@@ -271,6 +271,11 @@ pub fn path_apex(path: &Path) -> Fx {
 /// top is a landing, on its face is a miss. The path is the body's own; what
 /// it would have done *after* touching is not asked, because the first touch
 /// decides.
+///
+/// **Only a frame that touches is resolved.** In the air, clear of the ledge and
+/// over the bench's floor (which is flat, at nought), the resolve hands a body
+/// back as it came, neither standing nor against a wall: nearly every frame of
+/// a path, and every one of them on the way to a ledge past its reach.
 pub fn lands(path: &Path, gap: Fx, rise: Fx) -> bool {
     // Lifted 30 m so the bench stands on the floor whatever the rise.
     let lift = m(30);
@@ -280,7 +285,8 @@ pub fn lands(path: &Path, gap: Fx, rise: Fx) -> bool {
         material: Material::Rock,
         shape: crate::arena::Shape::Box,
     };
-    let bench = bench_arena(ledge);
+    let (radius, height) = (crate::tuning::body_radius(), crate::tuning::body_height());
+    let mut bench: Option<arena::Terrain> = None;
     let mut grounded = false;
     let mut prev = V3::ZERO;
     for (i, at) in path.iter().enumerate() {
@@ -291,7 +297,18 @@ pub fn lands(path: &Path, gap: Fx, rise: Fx) -> bool {
             pos.sub(prev).div_dt()
         };
         prev = pos;
-        let r = bench.resolve(pos, vel, grounded);
+        let (feet, head) = (pos.y, pos.y.add(height));
+        let touches = grounded
+            || pos.y.raw() <= 0
+            || (head.raw() > ledge.min.y.raw()
+                && feet.raw() < ledge.max.y.raw()
+                && ledge.side_push(pos.x, pos.z, radius, feet, head).is_some());
+        if !touches {
+            continue;
+        }
+        let r = bench
+            .get_or_insert_with(|| arena::Terrain::bare(bench_arena(ledge)))
+            .resolve(pos, vel, grounded);
         if r.wall {
             return false;
         }
@@ -335,17 +352,12 @@ fn bench_arena(ledge: Solid) -> &'static Arena {
 /// The widest gap, in centimetres to a tenth of a metre, a set of paths lands
 /// across at this rise -- or `None` if none of them lands at the smallest.
 pub fn widest(paths: &[Path], rise: Fx) -> Option<Fx> {
-    let tenth = cm(10);
-    let mut gap = tenth;
-    let mut best = None;
-    // Out to 40 m, which nothing on foot crosses.
-    while gap.raw() < m(40).raw() {
-        if paths.iter().any(|p| lands(p, gap, rise)) {
-            best = Some(gap);
-        }
-        gap = gap.add(tenth);
-    }
-    best
+    // Out to 40 m, which nothing on foot crosses; from the far end in, so the
+    // first that is landed on is the widest.
+    (1..=400)
+        .rev()
+        .map(|k| Fx::from_raw(cm(10).raw() * k))
+        .find(|&gap| paths.iter().any(|p| lands(p, gap, rise)))
 }
 
 /// **The widest ledge `rise` above the edge that a path catches**, if it
@@ -660,4 +672,79 @@ pub fn dual_blink() -> (Fx, Fx) {
         crate::dual::dodge_travel(true),
         crate::dual::dodge_travel(false),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// [`lands`] with every frame of the path resolved, touching or not: what
+    /// it leaves out must change nothing.
+    fn lands_every_frame(path: &Path, gap: Fx, rise: Fx) -> bool {
+        let lift = m(30);
+        let bench = arena::Terrain::bare(bench_arena(Solid {
+            min: V3::new(gap, Fx::ZERO, m(-50)),
+            max: V3::new(gap.add(m(50)), lift.add(rise), m(50)),
+            material: Material::Rock,
+            shape: crate::arena::Shape::Box,
+        }));
+        let (mut grounded, mut prev) = (false, V3::ZERO);
+        for (i, at) in path.iter().enumerate() {
+            let pos = V3::new(at.x, at.y.add(lift), Fx::ZERO);
+            let vel = if i == 0 {
+                V3::ZERO
+            } else {
+                pos.sub(prev).div_dt()
+            };
+            prev = pos;
+            let r = bench.resolve(pos, vel, grounded);
+            if r.wall {
+                return false;
+            }
+            if r.grounded && r.pos.y.raw() > 0 {
+                return true;
+            }
+            grounded = r.grounded;
+        }
+        false
+    }
+
+    #[test]
+    fn a_landing_is_the_same_with_the_empty_frames_left_out() {
+        assert!(arena::relief::is_flat(ArenaId::LAB));
+        let mut landed = 0;
+        for class in crate::class::MOVERS {
+            let paths = [
+                off_the_edge(class, Extra::Nothing),
+                off_the_edge(class, Extra::Airdodge(7)),
+                off_the_edge(class, Extra::Airdodge(31)),
+            ];
+            for rise in [-3000, -1200, -400, 0, 150, 300, 420, 560, 900] {
+                let mut widest_landed = None;
+                for k in 1..=400 {
+                    let gap = Fx::from_raw(cm(10).raw() * k);
+                    let mut any = false;
+                    // Every tenth of a metre for the plain jump, and every
+                    // seventh of them for the others.
+                    for (n, path) in paths.iter().enumerate() {
+                        if n == 0 || k % 7 == 0 {
+                            let whole = lands_every_frame(path, gap, cm(rise));
+                            assert_eq!(
+                                lands(path, gap, cm(rise)),
+                                whole,
+                                "{class:?} {n} gap {k} rise {rise}"
+                            );
+                            any |= n == 0 && whole;
+                        }
+                    }
+                    if any {
+                        landed += 1;
+                        widest_landed = Some(gap);
+                    }
+                }
+                assert_eq!(widest(&paths[..1], cm(rise)), widest_landed);
+            }
+        }
+        assert!(landed > 300, "only {landed} landings");
+    }
 }

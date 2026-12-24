@@ -32,10 +32,10 @@ use crate::wild::Coats;
 /// The kinds with a baked file. A kind is added here and then baked.
 ///
 /// Only what a player would see as an animal and not as its boxes: a file is
-/// about 0.7 MB for a browser to fetch. 2, 3, 5, 7, 13, 15, 16, 22, 24 and 25
+/// about 0.7 MB for a browser to fetch. 2, 3, 5, 13, 15, 16, 22 and 25
 /// pass the tests too and look much as their boxes do
 /// (`docs/world/look19/grown/`).
-pub const BAKED: &[usize] = &[4, 29, 31];
+pub const BAKED: &[usize] = &[3, 4, 7, 17, 24, 25, 29, 31];
 
 #[cfg(test)]
 /// The grids a body is grown on, across its longest side.
@@ -664,6 +664,71 @@ fn place(
 // The bake
 // ---------------------------------------------------------------------------
 
+/// Which limb a box is of, its mass at the hip with it; `None` for the trunk
+/// and all it carries.
+#[cfg(test)]
+fn chain_of(name: &str) -> Option<&str> {
+    ["fore.", "midfore.", "midhind.", "hind."]
+        .iter()
+        .any(|p| name.starts_with(p))
+        .then(|| {
+            name.strip_suffix(".root")
+                .or_else(|| name.strip_suffix(".lower"))
+                .or_else(|| name.strip_suffix(".foot"))
+                .unwrap_or(name)
+        })
+}
+
+/// How far a trunk's skin stands off its box before the rest of the way is
+/// drawn in, metres, and the share of that rest it keeps.
+#[cfg(test)]
+const PROUD: f32 = 0.01;
+#[cfg(test)]
+const PROUD_KEPT: f32 = 0.3;
+
+/// The point of a box's surface nearest a point outside it.
+#[cfg(test)]
+fn on_box(f: &Frame, p: Vec3) -> Vec3 {
+    let q = Vec3::from(f.inverse_point(p.to_array())).clamp(-Vec3::from(f.half), f.half.into());
+    Vec3::from(f.at)
+        + Vec3::from(f.turn[0]) * q.x
+        + Vec3::from(f.turn[1]) * q.y
+        + Vec3::from(f.turn[2]) * q.z
+}
+
+/// **A box inside another still has its skin.** A leg's mass at the hip is
+/// deeper than the thigh's top and the trunk is deeper than the mass, so by
+/// nearness alone the thicker box took all the skin over the thinner one,
+/// which then moved off with none. So the trunk's skin by a mass goes with
+/// the mass, and a mass's skin by its limb goes with the limb; each hands on
+/// wholly within a share of the mass's thickness and by nothing at twice it,
+/// so there is no seam.
+#[cfg(test)]
+fn hand_on(
+    held: &mut [f32; MAX_PARTS],
+    rest: &[Frame],
+    p: Vec3,
+    primary: usize,
+    trunk: &[bool; MAX_PARTS],
+    root: usize,
+    limb: usize,
+) {
+    let thick = Vec3::from(rest[root].half).min_element();
+    let (to, reach) = if primary == root {
+        (limb, thick * 0.75)
+    } else if trunk[primary] {
+        (root, thick)
+    } else {
+        return;
+    };
+    let x = ((2.0 * reach - box_distance(&rest[to], p)) / reach.max(1e-3)).clamp(0.0, 1.0);
+    let share = x * x * (3.0 - 2.0 * x);
+    for w in held.iter_mut() {
+        *w *= 1.0 - share;
+    }
+    held[to] += share;
+}
+
 #[cfg(test)]
 /// How far a point is from the surface of a part's box, negative inside.
 fn box_distance(f: &Frame, p: Vec3) -> f32 {
@@ -725,6 +790,9 @@ pub fn bake(kind: usize) -> Option<BredFile> {
         .map(|b| b.name.starts_with("look.stone."))
         .collect();
     let flesh = crate::bred::fleshed(&mut anatomy, g);
+    // The cast's brows and jaws, placed off a head box, stand out of a bred
+    // one's.
+    anatomy.build.horns = 0.0;
     // The stone is drawn as its boxes, not as flesh.
     for (p, stone) in anatomy.parts.iter_mut().zip(&stone) {
         p.shape.hollow |= stone;
@@ -763,6 +831,19 @@ pub fn bake(kind: usize) -> Option<BredFile> {
     thick.sort_by(f32::total_cmp);
     let soft = (thick[thick.len() / 2] * 0.22).max(0.02);
 
+    // Each leg's mass at the hip with the limb that hangs from it.
+    let roots: Vec<(usize, usize)> = (0..rest.len())
+        .filter_map(|r| {
+            let limb = boxes[r].name.strip_suffix(".root")?;
+            Some((r, boxes.iter().position(|b| b.name == limb)?))
+        })
+        .collect();
+    let trunk: [bool; MAX_PARTS] = std::array::from_fn(|i| {
+        boxes
+            .get(i)
+            .is_some_and(|b| ["haunch", "barrel", "shoulders", "thorax"].contains(&b.name))
+    });
+
     let school = brood::accent_of(g);
     let shapes: [brood::Shape; MAX_PARTS] =
         std::array::from_fn(|i| boxes.get(i).map_or(brood::Shape::NONE, brood::Shape::of));
@@ -775,23 +856,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
 
     let mut grids: [Grid; LODS] = Default::default();
     for (lod, out) in grids.iter_mut().enumerate() {
-        let grown = crate::grown::grow_at(&anatomy, CELLS[lod])?;
-        let Some(VertexAttributeValues::Float32x3(at)) =
-            grown.mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-        else {
-            return None;
-        };
-        let Some(VertexAttributeValues::Float32x3(normal)) =
-            grown.mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
-        else {
-            return None;
-        };
-        let Some(Indices::U32(indices)) = grown.mesh.indices() else {
-            return None;
-        };
-        out.at = at.clone();
-        out.normal = normal.clone();
-        out.indices = indices.clone();
+        // The part whose box a part is flesh of.
         let own = |i: usize| {
             if i < rest.len() {
                 i
@@ -799,16 +864,100 @@ pub fn bake(kind: usize) -> Option<BredFile> {
                 flesh.owner.get(i - rest.len()).copied().unwrap_or(0)
             }
         };
+        // **A limb's skin meets the trunk's only inside them**: the trunk
+        // and each limb are grown apart. Grown as one, two that touch at
+        // rest were one skin, and a raised limb drew a sheet after it.
+        // `None` of it all: the whole body's.
+        let across = |of: Option<Option<&str>>| {
+            let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+            for (i, f) in rest.iter().enumerate() {
+                if of.is_none_or(|c| chain_of(boxes[i].name) == c) {
+                    let r = Vec3::splat(Vec3::from(f.half).length());
+                    lo = lo.min(Vec3::from(f.at) - r);
+                    hi = hi.max(Vec3::from(f.at) + r);
+                }
+            }
+            (hi - lo).max_element()
+        };
+        let whole = across(None);
+        let mut chains: Vec<Option<&str>> = vec![None];
+        for b in &boxes {
+            let c = chain_of(b.name);
+            if !chains.contains(&c) {
+                chains.push(c);
+            }
+        }
+        let (mut at, mut normal, mut indices) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut paints, mut region, mut shade) = (Vec::new(), Vec::new(), Vec::new());
+        let mut skin_of: Vec<Option<&str>> = Vec::new();
+        for &chain in &chains {
+            let mut apart = anatomy.clone();
+            for (i, p) in apart.parts.iter_mut().enumerate() {
+                p.shape.hollow |= chain_of(boxes[own(i)].name) != chain;
+            }
+            // What is grown off the legs and the head with them, not with
+            // every part: else a paw far off is a second, larger body.
+            apart
+                .legs
+                .retain(|l| chain_of(boxes[own(l.foot)].name) == chain);
+            if chain.is_some() {
+                apart.build.horns = 0.0;
+                // The masses placed off a leg stand out of its boxes.
+                apart.build.girth = apart.build.girth.min(1.0);
+                apart.look.spikes = None;
+            }
+            // No sinew from a limb back into the trunk: it swung out with
+            // the limb.
+            if chain.is_some() {
+                let of_chain: Vec<usize> = (0..rest.len())
+                    .filter(|&i| chain_of(boxes[i].name) == chain)
+                    .map(|i| anatomy.parts[i].shape.bone)
+                    .collect();
+                for &b in &of_chain {
+                    if !of_chain.contains(&anatomy.bones[b].parent) {
+                        apart.bones[b].parent = sim::beast::NO_PARENT;
+                    }
+                }
+            }
+            let cells = (CELLS[lod] * across(Some(chain)) / whole).max(12.0);
+            let Some(grown) = crate::grown::grow_at(&apart, cells) else {
+                continue;
+            };
+            let Some(VertexAttributeValues::Float32x3(a)) =
+                grown.mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            else {
+                return None;
+            };
+            let Some(VertexAttributeValues::Float32x3(n)) =
+                grown.mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+            else {
+                return None;
+            };
+            let Some(Indices::U32(t)) = grown.mesh.indices() else {
+                return None;
+            };
+            let from = at.len() as u32;
+            indices.extend(t.iter().map(|&i| i + from));
+            at.extend_from_slice(a);
+            normal.extend_from_slice(n);
+            paints.extend_from_slice(&grown.paints);
+            region.extend_from_slice(&grown.region);
+            shade.extend_from_slice(&grown.shade);
+            skin_of.resize(at.len(), chain);
+        }
+        out.at = at.clone();
+        out.normal = normal.clone();
+        out.indices = indices;
         for (v, p) in at.iter().enumerate() {
             let mut p = Vec3::from(*p);
-            let first = grown.paints[v][0].0 as usize;
+            let first = paints[v][0].0 as usize;
             // A pad stands on the floor, flat underneath.
             let pad = flesh.pads.contains(&first);
             if pad {
                 p.y = p.y.max(floor);
                 out.at[v][1] = p.y;
             }
-            let region = grown.region[v];
+            let region = region[v];
             let hard = region[2] > 0.0;
             out.what.push(if hard {
                 -1.0
@@ -822,9 +971,10 @@ pub fn bake(kind: usize) -> Option<BredFile> {
             let mut near = [(0usize, f32::MAX); 4];
             let mut count = 0;
             let primary = if hard || pad {
-                own(grown.paints[v][0].0 as usize)
+                own(paints[v][0].0 as usize)
             } else {
-                (0..rest.len()).filter(|&i| !stone[i]).min_by(|&a, &b| {
+                let mine = |i: &usize| !stone[*i] && chain_of(boxes[*i].name) == skin_of[v];
+                (0..rest.len()).filter(mine).min_by(|&a, &b| {
                     box_distance(&rest[a], p).total_cmp(&box_distance(&rest[b], p))
                 })?
             };
@@ -834,6 +984,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
             if !hard && !pad {
                 let mut others: Vec<(usize, f32)> = (0..rest.len())
                     .filter(|&i| i != primary && !stone[i] && joined(primary, i))
+                    .filter(|&i| chain_of(boxes[i].name) == skin_of[v])
                     .map(|i| (i, (-(box_distance(&rest[i], p) - best) / soft).exp()))
                     .filter(|x| x.1 > 0.04)
                     .collect();
@@ -843,13 +994,42 @@ pub fn bake(kind: usize) -> Option<BredFile> {
                     count += 1;
                 }
             }
+            let mut held = [0.0f32; MAX_PARTS];
             let total: f32 = near[..count].iter().map(|x| x.1).sum();
+            for &(i, w) in &near[..count] {
+                held[i] += w / total;
+            }
+            if !pad {
+                for &(root, limb) in &roots {
+                    hand_on(&mut held, &rest, p, primary, &trunk, root, limb);
+                }
+            }
+            let mut most: [usize; MAX_PARTS] = std::array::from_fn(|i| i);
+            most.sort_by(|&a, &b| held[b].total_cmp(&held[a]));
+            let total: f32 = most[..4].iter().map(|&i| held[i]).sum();
             out.joints.push(std::array::from_fn(|k| {
-                if k < count { near[k].0 as u16 } else { 0 }
+                if held[most[k]] > 0.0 {
+                    most[k] as u16
+                } else {
+                    0
+                }
             }));
-            out.weights.push(std::array::from_fn(|k| {
-                if k < count { near[k].1 / total } else { 0.0 }
-            }));
+            out.weights
+                .push(std::array::from_fn(|k| held[most[k]] / total));
+            // **The trunk's skin lies on its boxes**: a swelling trunk
+            // carries what stands off it that much further off, and the
+            // faces where its pieces meet are then far from any skin.
+            if !pad && trunk[most[0]] {
+                let i = (0..rest.len()).min_by(|&a, &b| {
+                    box_distance(&rest[a], p).total_cmp(&box_distance(&rest[b], p))
+                })?;
+                let off = box_distance(&rest[i], p);
+                if trunk[i] && off > PROUD {
+                    let on = on_box(&rest[i], p);
+                    p = on + (p - on) * ((PROUD + (off - PROUD) * PROUD_KEPT) / off);
+                    out.at[v] = p.to_array();
+                }
+            }
 
             // Its colour: what the box's skin would be there
             // (`look::brood::paint`), blended across the parts it is made of.
@@ -876,7 +1056,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
             };
             let mut c = [0.0f32; 3];
             let mut sum = 0.0;
-            for &(i, w) in &grown.paints[v] {
+            for &(i, w) in &paints[v] {
                 if w <= 0.0 {
                     continue;
                 }
@@ -888,7 +1068,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
             }
             // **The school's marking is carried by shape**: stripes that
             // follow the body, edged, and never blurred into the coat.
-            let most = own(grown.paints[v][0].0 as usize);
+            let most = own(paints[v][0].0 as usize);
             let mark = marks.as_ref().and_then(|m| m[most]);
             if let (Some(school), Some(mark)) = (school, mark) {
                 let (_, local) = paint_as(most, None);
@@ -910,7 +1090,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
             }
             let sum = sum.max(1e-4);
             // The creases dark and the ridges light, as the cast's hides are.
-            let lit = 1.0 - 0.3 * grown.shade[v][2].max(0.0) + 0.12 * (-grown.shade[v][2]).max(0.0);
+            let lit = 1.0 - 0.3 * shade[v][2].max(0.0) + 0.12 * (-shade[v][2]).max(0.0);
             let lit = lit * face.map_or(1.0, |f| f.shade(p));
             out.colour
                 .push([c[0] / sum * lit, c[1] / sum * lit, c[2] / sum * lit, 1.0]);
@@ -1044,6 +1224,71 @@ mod tests {
         all
     }
 
+    /// **No sheet between a limb and what it only touched**: in every pose,
+    /// no edge of a triangle that runs from one limb's skin to another's, or
+    /// to the trunk's, is drawn much longer than it was grown. (The mass at
+    /// a limb's hip may join either.)
+    #[test]
+    fn no_skin_is_stretched_between_limbs() {
+        let mut wrong: Vec<String> = Vec::new();
+        for &kind in BAKED {
+            let file = decode(&crate::platform::read_bytes(&file_of(kind))).unwrap();
+            let g = &file.grids[0];
+            let names: Vec<&str> = rest_boxes(kind).iter().map(|b| b.name).collect();
+            let limb = |v: u32| {
+                let w = g.weights[v as usize];
+                let k = (0..4).max_by(|&a, &b| w[a].total_cmp(&w[b])).unwrap_or(0);
+                let name = names[g.joints[v as usize][k] as usize];
+                (!name.ends_with(".root")).then(|| chain_of(name))
+            };
+            for (name, live) in poses(kind) {
+                let mut boxes = [BLANK; MAX_PARTS];
+                let n = world::boxes(&live, 0, sim::V3::ZERO, &mut boxes);
+                if n != file.rest.len() {
+                    continue;
+                }
+                let joints: Vec<Joint> = boxes[..n]
+                    .iter()
+                    .zip(&file.rest)
+                    .map(|(b, r)| Frame::of(b).unwrap_or(*r).joint(r))
+                    .collect();
+                let drawn: Vec<Vec3> = (0..g.at.len())
+                    .map(|v| {
+                        (0..4).fold(Vec3::ZERO, |sum, k| {
+                            let j = g.joints[v][k] as usize;
+                            sum + Vec3::from(view::bred::carried(
+                                &joints[j],
+                                &file.rest[j],
+                                g.at[v],
+                            )) * g.weights[v][k]
+                        })
+                    })
+                    .collect();
+                let mut worst = 0.0f32;
+                for t in g.indices.chunks_exact(3) {
+                    for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                        let (Some(x), Some(y)) = (limb(a), limb(b)) else {
+                            continue;
+                        };
+                        if x == y {
+                            continue;
+                        }
+                        let was = Vec3::from(g.at[a as usize]).distance(g.at[b as usize].into());
+                        let is = drawn[a as usize].distance(drawn[b as usize]);
+                        if is > 3.0 * was + 0.05 {
+                            worst = worst.max(is);
+                        }
+                    }
+                }
+                if worst > 0.0 {
+                    wrong.push(format!("kind {kind} {name}: a sheet {worst:.2} m long"));
+                }
+            }
+        }
+        wrong.truncate(30);
+        assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+    }
+
     /// **The drawn surface against the solid**, both ways, in every pose: how
     /// far the furthest vertex stands outside every box, and how far the
     /// furthest face middle of a box is from any vertex.
@@ -1098,6 +1343,7 @@ mod tests {
                 out.sort_by(f32::total_cmp);
                 let mut bare: f32 = 0.0;
                 let mut bare_part = "";
+                let mut bare_at = 0;
                 let mut striking: f32 = 0.0;
                 let mut striking_face = (0, "", 0, 0.0);
                 for (i, f) in now.iter().enumerate() {
@@ -1134,6 +1380,7 @@ mod tests {
                             if d > bare {
                                 bare = d;
                                 bare_part = boxes[i].name;
+                                bare_at = i;
                             }
                         }
                     }
@@ -1163,10 +1410,14 @@ mod tests {
                     ("a box face with no skin by it", bare, 0.15),
                     ("a striking box face with no skin by it", striking, 0.05),
                 ] {
+                    let (part, named) = if what == "a box face with no skin by it" {
+                        (bare_at, bare_part)
+                    } else {
+                        (striking_face.0, striking_face.1)
+                    };
                     if is > share * size {
                         wrong.push(format!(
-                            "kind {kind} {name}: {what}: {is:.2} m of {size:.1} m (part {} {})",
-                            striking_face.0, striking_face.1
+                            "kind {kind} {name}: {what}: {is:.2} m of {size:.1} m (part {part} {named})"
                         ));
                     }
                 }

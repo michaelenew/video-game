@@ -100,7 +100,22 @@ pub fn going(speed: f32) -> f32 {
 /// hands are blended where they are, not the arms' angles, so the change
 /// between them never takes an arm the long way round.
 pub fn pose(input: &PoseInput) -> Pose {
+    drawn(input, false)
+}
+
+/// **The swimmer with nothing else to do**: as [`pose`], and treading it
+/// sits low, chin at the water, bobbing, and sculls wide at the surface --
+/// seen from behind, a body keeping itself up and not one standing. A
+/// swimmer who fights keeps [`pose`]'s hips, so a blow lands where it did.
+pub fn free(input: &PoseInput) -> Pose {
+    drawn(input, true)
+}
+
+fn drawn(input: &PoseInput, idle: bool) -> Pose {
+    // Where the water really is over the feet: the line the simulation holds
+    // a swimmer at, but for the moment it takes to get there.
     let float = sim::tuning::water_float().to_f32_for_render();
+    let float = input.wade.map_or(float, |w| w.sunk.clamp(0.8, float + 0.4));
     let hip = reference().bone(Joint::Root).offset[1];
     let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
     let surface = float / scale;
@@ -126,8 +141,8 @@ pub fn pose(input: &PoseInput) -> Pose {
     );
     // Treading: the legs go round in turn, knees apart. Under way: they trail
     // level behind and beat.
-    let thigh = |side: f32| mix(30.0 + 16.0 * side * s, -24.0 + 9.0 * side * kick, m);
-    let knee = |side: f32| mix(72.0 + 22.0 * side * c, 8.0 + 11.0 * (1.0 - side * kick), m);
+    let thigh = |side: f32| mix(32.0 + 17.0 * side * s, -24.0 + 9.0 * side * kick, m);
+    let knee = |side: f32| mix(74.0 + 23.0 * side * c, 8.0 + 11.0 * (1.0 - side * kick), m);
     let mut pose = Pose::rest()
         .hips(0.0, hips_y - hip, mix(0.0, -0.24, m))
         // Twist at the hips is the roll about the body's own length: the
@@ -137,11 +152,20 @@ pub fn pose(input: &PoseInput) -> Pose {
         .chest(chest, 0.0, 5.0 * roll * m)
         .neck(mix(-2.0, -28.0, m), 0.0, 0.0)
         .head(mix(-4.0, -44.0, m), 0.0, -12.0 * roll * m)
-        .hip_l(thigh(1.0), mix(20.0, 4.0, m), 0.0)
-        .hip_r(thigh(-1.0), mix(20.0, 4.0, m), 0.0)
+        .hip_l(thigh(1.0), mix(23.0 + 8.0 * c, 4.0, m), 0.0)
+        .hip_r(thigh(-1.0), mix(23.0 - 8.0 * c, 4.0, m), 0.0)
         .knee_l(knee(1.0))
         .knee_r(knee(-1.0))
         .ankles(mix(10.0, 45.0, m), 0.0, 0.0);
+
+    // Idle and treading, the head is put at the water, whatever the build's
+    // proportions: up on the push of each half of the scull, sinking between.
+    if idle {
+        let body = crate::skeleton::Skeleton::new(crate::skeleton::build_for(input.class));
+        let head = solve(&body, &pose).origin[Joint::Head.index()][1];
+        let want = float + 0.15 + 0.085 * (2.0 * scull).sin();
+        pose.channels[1] += (want - head) / scale * (1.0 - m);
+    }
 
     let skin = solve(reference(), &pose);
     for (left, upper, side) in [(true, Joint::ArmL, -1.0f32), (false, Joint::ArmR, 1.0)] {
@@ -149,8 +173,16 @@ pub fn pose(input: &PoseInput) -> Pose {
         // Treading: the hands out to the sides, just under the surface,
         // sweeping apart and together -- wide enough to be seen doing it
         // from behind.
-        let still: V3 = [0.33 + 0.11 * s, -0.13 + 0.04 * c, 0.24 - 0.09 * s];
-        let still_elbow: V3 = [0.5, -0.8, -0.4];
+        let (still, still_elbow): (V3, V3) = if idle {
+            // At the surface itself, far out, so both show past the body.
+            let y = surface - 0.01 + 0.025 * c - shoulder[1];
+            ([0.38 + 0.11 * s, y, 0.24 - 0.14 * c], [0.7, -0.7, -0.3])
+        } else {
+            (
+                [0.33 + 0.11 * s, -0.13 + 0.04 * c, 0.24 - 0.09 * s],
+                [0.5, -0.8, -0.4],
+            )
+        };
         let (go, elbow) = hand(u + if left { 0.5 } else { 0.0 });
         let at: V3 = std::array::from_fn(|i| mix(still[i], go[i], m));
         let out: V3 = std::array::from_fn(|i| mix(still_elbow[i], elbow[i], m));

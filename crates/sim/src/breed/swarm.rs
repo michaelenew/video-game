@@ -11,13 +11,15 @@
 //! The record is a body ([`super::actor::Actor`]) with a count and a spread
 //! (`Genome::mind.swarm`). Each member sits at a point of a spiral about the
 //! record's middle, turned by its heading -- **the swarm turns as one** --
-//! and wanders a little about it on a clock of its own. **It parts round
-//! solids**: eight sectors about the middle are looked along, centre and
-//! both edges ([`Place::clear`], from the middle, so the rays are the ones
-//! the sight tests use); where a solid stands in one, the members of that
-//! sector are held short of it, and where there is one anywhere each member
-//! is looked along and drawn in to the near side. Sixteen lines for the
-//! swarm in open ground, however many it is drawn as.
+//! and wanders a little about it on a clock of its own. **It keeps off
+//! solids**: each thing that stands near the middle is a half-plane its
+//! members stay this side of ([`crate::arena::Hem`]), which fades out past
+//! the thing's ends, so they close up round it. All of it is **smooth in
+//! where the swarm is**: there is no room for state, so a member's place may
+//! not turn on a yes or a no, or it jumps the frame the answer changes (it
+//! was eight sectors' rays, halved until clear: 8 m in a frame). A thing
+//! looked at from the middle costs one hem, and each member a few multiplies
+//! a hem.
 //!
 //! What it gives up, from afford.md: nothing in it can be hit alone (it is
 //! one box with one health), none can flee or fight on its own, none stands
@@ -35,15 +37,19 @@ use super::actor::{Actor, spin};
 use super::fx;
 use super::mind::MAX_SWARM;
 use super::place::Place;
+use crate::arena::Hem;
 use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::V3;
 use crate::tuning;
 
-/// How much higher than the swarm's middle a member may stand on a bank or a step.
-const STEP: Fx = fx(2, 1);
+/// How much higher than the swarm's middle a member may stand on a bank or a
+/// step; what stands higher than this it keeps off.
+const STEP: Fx = fx(1, 1);
+/// Half of it: what stands no higher is only stepped on.
+const HALF: Fx = fx(1, 2);
 
-/// How many sectors about its middle a swarm looks for a solid in.
-pub const SECTORS: usize = 8;
+/// The most solids a swarm keeps off at once.
+pub const HEMS: usize = 32;
 
 /// Where the swarm is, which way it faces, how many it is and how wide.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,11 +64,15 @@ pub struct SwarmRecord {
     /// Its members swim: in water they are at the swarm's depth. A land
     /// swarm's stand on whatever is under them, the bed of the lake too.
     pub swims: bool,
+    /// Who a herd's members give way to, and how long since it was struck
+    /// ([`super::herd::Note`]); nought for nobody, and for every other swarm.
+    pub note: i32,
+    /// Its members are animals that stand on the ground, each in its own place,
+    /// and not a cloud that wanders over it.
+    pub herd: bool,
+    /// Which way he goes, turns.
+    pub his: Fx,
 }
-
-/// How far each sector is open, as a share of the spread: `1` is clear all
-/// the way.
-pub type Parting = [Fx; SECTORS];
 
 /// The golden angle, in turns: what spreads a spiral's members so none
 /// lines up behind another.
@@ -78,6 +88,9 @@ impl SwarmRecord {
             spread: s.spread,
             count: s.count,
             swims: a.caps.swims,
+            note: 0,
+            herd: false,
+            his: Fx::ZERO,
         })
     }
 
@@ -87,58 +100,27 @@ impl SwarmRecord {
         self.at = self.at.add(by);
     }
 
-    /// **How far open each sector is**: from the middle, a hand's breadth
-    /// off the floor, along the sector's centre and along each of its two
-    /// edges, the whole spread, then half, a quarter, an eighth; the least
-    /// of the three is the sector's. Sixteen lines for the whole swarm and
-    /// four tries at most to each, however many it is drawn as.
-    pub fn parting(&self, place: &dyn Place) -> Parting {
-        let from = self.at.add(V3::new(Fx::ZERO, self.lift(), Fx::ZERO));
-        let along = |angle: Fx| {
-            let dir = V3::new(cos_turns(angle), Fx::ZERO, sin_turns(angle));
-            let mut share = Fx::ONE;
-            for _ in 0..4 {
-                if place.clear(from, from.add(dir.scale(self.spread.mul(share)))) {
-                    return share;
-                }
-                share = share.mul(fx(1, 2));
-            }
-            Fx::ZERO
-        };
-        let mut edge = [Fx::ONE; SECTORS];
-        for (k, e) in edge.iter_mut().enumerate() {
-            *e = along(fx(k as i32, SECTORS as i32));
-        }
-        let mut open = [Fx::ONE; SECTORS];
-        for (k, o) in open.iter_mut().enumerate() {
-            let centre = along(fx(2 * k as i32 + 1, 2 * SECTORS as i32));
-            *o = centre.min(edge[k]).min(edge[(k + 1) % SECTORS]);
-        }
-        open
-    }
-
-    /// How high above the floor the middle is looked out from.
+    /// How high over the floor its members hover, on the average.
     fn lift(&self) -> Fx {
         self.spread.mul(fx(1, 8))
     }
 
-    /// Which sector member `i` is nominally in: where the spiral puts it,
-    /// turned with the heading.
-    fn sector(&self, i: usize) -> usize {
-        let around = spiral(i).add(self.heading);
-        ((around.raw() & 0xFFFF) as usize * SECTORS) >> 16
-    }
-
     /// **Where member `i` is at `frame`, from the record's middle**: a point
     /// of a spiral about it, plus the wander it has on its own clock, turned
-    /// with the heading and held inside what its sector leaves open. `y` is
-    /// how far it hovers over the floor. A pure function of the record, the
-    /// frame and the index.
-    pub fn member(&self, i: usize, frame: i32, parting: &Parting) -> V3 {
+    /// with the heading. `y` is how far it hovers over the floor. A pure
+    /// function of the record, the frame and the index.
+    pub fn member(&self, i: usize, frame: i32) -> V3 {
         let n = (self.count as i32).max(1);
         // Equal areas: the radius grows as the root of the member's rank.
         let radius = self.spread.mul(fx(2 * i as i32 + 1, 2 * n).sqrt());
         let base = spiral(i);
+        if self.herd {
+            // Strung out: some close in, some well out, and a few stragglers.
+            let (out, turn) = super::herd::strung(i, radius, base);
+            let out = out.min(self.spread);
+            let turn = turn.add(self.heading);
+            return V3::new(out.mul(cos_turns(turn)), Fx::ZERO, out.mul(sin_turns(turn)));
+        }
         // Each member's own clock: a phase from its index, a rate from the
         // Oven, so they drift apart and back and do not buzz in step.
         let phase = member_hash(i);
@@ -154,12 +136,10 @@ impl SwarmRecord {
                 .mul(sin_turns(base))
                 .add(buzz.mul(cos_turns(clock.add(Fx::from_raw(phase >> 3))))),
         );
-        // Held short of what its sector leaves open: the whole record, the
-        // wander too, stays on its side of a solid.
-        let room = self.spread.mul(parting[self.sector(i)]);
+        // Never past its spread, the wander and all.
         let out = local.len();
-        if out > room && out > Fx::ZERO {
-            local = local.scale(room.div(out));
+        if out > self.spread && out > Fx::ZERO {
+            local = local.scale(self.spread.div(out));
         }
         let flat = spin(local, self.heading);
         let hover = self
@@ -169,30 +149,33 @@ impl SwarmRecord {
     }
 
     /// **The whole swarm, in the world**: every member's place, as far as
-    /// `out` is long (and the count). Parted round what the place has in it:
-    /// where a sector is blocked anywhere, every member is looked along
-    /// (a ray each) and one whose line is short is drawn in until it clears;
-    /// with all eight sectors open all the way it costs the sixteen lines
-    /// and nothing more. Each member sits on the floor under it. A solid
-    /// narrower than a sector is at its range can slip between the lines
-    /// and the swarm flows through it: a post, not a wall. Returns how many
-    /// it wrote.
+    /// `out` is long (and the count), kept off what the place has in it
+    /// ([`kept_off`]). Each member sits on the floor under it. Returns how
+    /// many it wrote.
     pub fn fill(&self, frame: i32, place: &dyn Place, out: &mut [V3]) -> usize {
-        let parting = self.parting(place);
-        let from = self.at.add(V3::new(Fx::ZERO, self.lift(), Fx::ZERO));
-        let blocked = parting.iter().any(|o| *o < Fx::ONE);
+        let mut hems = [Hem::default(); HEMS];
+        let reach = self
+            .spread
+            .mul(Fx::ONE.add(tuning::breed_swarm_buzz()))
+            .add(tuning::breed_swarm_shy())
+            .add(if self.herd {
+                tuning::herd_burst().add(tuning::herd_lane())
+            } else {
+                Fx::ONE
+            });
+        let found = place.hems(
+            self.at,
+            reach,
+            self.at.y.add(HALF),
+            self.at.y.add(STEP),
+            &mut hems,
+        );
+        let hems = &hems[..found];
+        let (shy, fan) = (tuning::breed_swarm_shy(), tuning::breed_swarm_fan());
         let n = (self.count as usize).min(MAX_SWARM).min(out.len());
         for (i, slot) in out[..n].iter_mut().enumerate() {
-            let mut m = self.member(i, frame, &parting);
-            if blocked {
-                for _ in 0..4 {
-                    let to = self.at.add(V3::new(m.x, self.lift(), m.z));
-                    if place.clear(from, to) {
-                        break;
-                    }
-                    m = V3::new(m.x.mul(fx(1, 2)), m.y, m.z.mul(fx(1, 2)));
-                }
-            }
+            let m = super::herd::gives_way(self.member(i, frame), self.note, self.his);
+            let mut m = kept_off(m, self.at.y, hems, shy, fan);
             // On whatever is there to stand on, a bank or a step as well as the
             // land, up to what the middle could step onto; and out of any solid
             // the sector's lines passed the corner of, drawn in toward the
@@ -213,8 +196,8 @@ impl SwarmRecord {
                 if !place.buried(at) {
                     break;
                 }
-                // The last is the middle's own spot: with the middle against a
-                // wall, no share of the way there is out of it.
+                // Only what no hem said (a shape its box is not): in toward the
+                // middle, whose own spot the last is.
                 let share = if tries < 3 { fx(1, 2) } else { Fx::ZERO };
                 m = V3::new(m.x.mul(share), m.y, m.z.mul(share));
             }
@@ -230,6 +213,51 @@ impl SwarmRecord {
     }
 }
 
+/// **`m`, a place about the middle, kept off every hem**: moved straight back
+/// off each it is past, by all of that within the thing's own width, and by
+/// `fan` less for each metre past its end; a thing only just too high to step
+/// onto, or only just low enough overhead to be in the way, by a share. Every
+/// step of it is smooth in `m` and in the hems, and none takes `m` further
+/// from the middle. Twice over, for what one pushes into another.
+fn kept_off(mut m: V3, at: Fx, hems: &[Hem], shy: Fx, fan: Fx) -> V3 {
+    for _ in 0..2 {
+        for h in hems {
+            // Stood on, or passed under, by shares as the middle steps up
+            // or down.
+            let share = h
+                .top
+                .sub(at.add(HALF))
+                .min(at.add(STEP).sub(h.bottom))
+                .div(HALF)
+                .clamp(Fx::ZERO, Fx::ONE);
+            if h.hole > Fx::ZERO {
+                let from = V3::new(m.x.sub(h.nx), Fx::ZERO, m.z.sub(h.nz));
+                let far = from.len();
+                let most = h.hole.sub(shy).max(Fx::ZERO);
+                if far > most {
+                    let by = far.sub(most).mul(share).div(far);
+                    m.x = m.x.sub(from.x.mul(by));
+                    m.z = m.z.sub(from.z.mul(by));
+                }
+                continue;
+            }
+            let past =
+                m.x.mul(h.nx)
+                    .add(m.z.mul(h.nz))
+                    .sub(h.off.sub(shy).max(Fx::ZERO));
+            if past <= Fx::ZERO {
+                continue;
+            }
+            let side = m.z.mul(h.nx).sub(m.x.mul(h.nz));
+            let over = h.from.sub(side).max(side.sub(h.to)).max(Fx::ZERO);
+            let by = past.sub(over.mul(fan)).max(Fx::ZERO).mul(share);
+            m.x = m.x.sub(h.nx.mul(by));
+            m.z = m.z.sub(h.nz.mul(by));
+        }
+    }
+    m
+}
+
 /// Where member `i` is round the middle in the swarm's own frame, in turns:
 /// the golden angle each, so no two line up.
 fn spiral(i: usize) -> Fx {
@@ -237,7 +265,7 @@ fn spiral(i: usize) -> Fx {
 }
 
 /// A number from an index alone: what a member's clock starts at.
-fn member_hash(i: usize) -> i32 {
+pub(super) fn member_hash(i: usize) -> i32 {
     let mut z = (i as u64).wrapping_add(0x9e37_79b9_7f4a_7c15);
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);

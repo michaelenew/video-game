@@ -276,7 +276,12 @@ pub fn collect(prev: &World, cur: &World, alpha: f32) -> Creatures {
                 let place = ground.get_or_insert_with(|| cur.terrain());
                 let n = bred::swarm_members(l, now, place, &mut members);
                 let half = bred::member_half(l.kind as usize);
-                let (flat, up) = (f(half.x).max(f(half.y)), f(half.z));
+                let (flat, up) = if bred::is_herd(l) {
+                    let long = f(sim::tuning::herd_long_each());
+                    (long * 0.5, long * 0.5)
+                } else {
+                    (f(half.x).max(f(half.y)), f(half.z))
+                };
                 for m in &members[..n] {
                     let p = v(*m);
                     round.take([p[0], p[1] + up, p[2]], flat);

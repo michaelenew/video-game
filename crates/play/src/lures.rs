@@ -138,15 +138,13 @@ impl Session {
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
         let half = sim::tuning::SCREEN_HALF_VIEW;
+        let on_screen = aim::on_screen_all(0, look, &scene);
+        let in_view = aim::in_view_all(0, look, half, &scene);
         let mut told = Vec::new();
         for i in todo {
             let (name, p) = self.lure_points[i];
             let at_lift = |l: f32| V3::new(metres(p[0]), metres(p[1] + l), metres(p[2])).sub(o);
-            if aim::on_screen(0, look, at_lift(LIFTS[0]), half, &scene)
-                && LIFTS
-                    .iter()
-                    .any(|&l| aim::in_view(0, look, at_lift(l), half, &scene))
-            {
+            if on_screen(at_lift(LIFTS[0]), half) && LIFTS.iter().any(|&l| in_view(at_lift(l))) {
                 told.push(name);
             }
         }

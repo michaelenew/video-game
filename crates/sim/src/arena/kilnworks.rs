@@ -299,6 +299,8 @@ const CAGE: Solid = Solid::cm([-5650, -1450, -2370], [-5300, 0, -2030], Wood);
 
 const DRIFTS: [Drift; 4] = [
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: CART,
         travel: V3::new(cm(-1500), Fx::ZERO, Fx::ZERO),
         wait: 120,
@@ -308,6 +310,8 @@ const DRIFTS: [Drift; 4] = [
         phase: 0,
     },
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: turned(CART),
         travel: V3::new(cm(1500), Fx::ZERO, Fx::ZERO),
         wait: 120,
@@ -317,6 +321,8 @@ const DRIFTS: [Drift; 4] = [
         phase: 0,
     },
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: CAGE,
         travel: V3::new(Fx::ZERO, cm(1450), Fx::ZERO),
         wait: 150,
@@ -326,6 +332,8 @@ const DRIFTS: [Drift; 4] = [
         phase: 0,
     },
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: turned(CAGE),
         travel: V3::new(Fx::ZERO, cm(1450), Fx::ZERO),
         wait: 150,

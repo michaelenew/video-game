@@ -22,12 +22,13 @@
 //! `docs/design/monster-design.md` asks that none cannot be answered; this
 //! counts them.
 
-use sim::breed::world::{self, Live, MAX_BALLS};
+use sim::breed::world::{self, LIVE, Live, MAX_BALLS};
 use sim::fixed::Fx;
 use sim::math::{atan2_turns, wrap_turns};
 use sim::state::{Action, Phase};
 use sim::{Class, Input, V3, World};
 
+use crate::duel::Skill;
 use crate::{Hands, Intent, QUARTER, REACTION, steer, turns_to_aim};
 
 /// Walk at it.
@@ -46,6 +47,10 @@ const MARGIN: Fx = Fx::ratio(14, 10);
 const DODGE_LEAD: i32 = 3;
 /// Frames between swings, so it does not mash.
 const SWING_GAP: u16 = 24;
+/// Nearer its body than this the parts themselves strike, metres.
+const BY_THE_BODY: Fx = Fx::ratio(1, 2);
+/// Further than anything carries a fighter in a frame, metres.
+const STOOD_UP: Fx = Fx::from_int(4);
 /// Frames of an opening kept back to leave in.
 const EXIT: i32 = 8;
 
@@ -56,17 +61,92 @@ struct Seen {
     here: bool,
 }
 
+/// The most frames behind the present anybody here sees ([`Skill::react_max`]).
+const BEHIND: usize = 45;
+
+/// **How a person falls short of the plan** ([`Skill`], the sparring bot's own
+/// five): sees later, misses some of what begins, times a dodge early or late,
+/// aims a little off, and lets openings go. It draws its own dice, so a hunt
+/// with no [`Lapse`] is what it was.
+struct Lapse {
+    skill: Skill,
+    rng: u32,
+    behind: usize,
+    /// The moves it is watching, by whose and the frame they began, and what
+    /// it made of each: whether it saw it at all, and how early or late its
+    /// dodge is.
+    met: [(usize, u32, bool, i32); LIVE],
+    next: usize,
+    saw: bool,
+    late: i32,
+}
+
+impl Lapse {
+    fn new(skill: Skill, seed: u32) -> Lapse {
+        Lapse {
+            skill,
+            rng: seed.wrapping_mul(0x9E37_79B9) ^ 0x5bd1_e995,
+            behind: skill.react_max as usize,
+            met: [(usize::MAX, 0, false, 0); LIVE],
+            next: 0,
+            saw: false,
+            late: 0,
+        }
+    }
+
+    /// One of `0..n`.
+    fn roll(&mut self, n: u32) -> u32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        self.rng % n.max(1)
+    }
+
+    fn between(&mut self, a: u16, b: u16) -> u16 {
+        a + self.roll((b - a) as u32 + 1) as u16
+    }
+
+    /// A move that began on `frame` of the world: made up its mind once.
+    fn meets(&mut self, kind: usize, frame: u32) {
+        if let Some(m) = self.met.iter().find(|m| (m.0, m.1) == (kind, frame)) {
+            (self.saw, self.late) = (m.2, m.3);
+            return;
+        }
+        self.saw = self.roll(100) < self.skill.notice;
+        self.late = self.roll(self.skill.slop as u32 * 2 + 1) as i32 - self.skill.slop;
+        self.behind = self.between(self.skill.react_min, self.skill.react_max) as usize;
+        self.met[self.next] = (kind, frame, self.saw, self.late);
+        self.next = (self.next + 1) % LIVE;
+    }
+
+    /// Off by up to its error, in the wire's turns.
+    fn off(&mut self) -> u16 {
+        let e = self.skill.aim_error.raw().max(0);
+        (self.roll(e as u32 * 2 + 1) as i32 - e) as u16
+    }
+}
+
 /// One fighter's plan against one creature of the Underfall's dozen.
 pub struct BredPlan {
     who: usize,
     kind: usize,
-    memory: [Seen; REACTION + 1],
+    memory: [[Seen; LIVE]; BEHIND + 1],
+    /// It minds whichever is nearest or about to strike, not `kind` alone.
+    pub crowd: bool,
+    /// It never dodges: it walks aside, and jumps as the blow lands.
+    pub walks: bool,
     at: usize,
     filled: usize,
     intent: Intent,
     cooldown: u16,
     dodge_left: u16,
     hands: Hands,
+    lapse: Option<Lapse>,
+    /// It knows which moves are answered by being out of their range
+    /// (`breed::strike::answer_for`), and walks out of those it has time for.
+    pub knows: bool,
+    /// Which of its moves burst round it, on the last frame they strike.
+    bursts: [bool; sim::breed::build::MAX_MOVES],
     /// What it did, for the report.
     pub dodges: u32,
     pub swings: u32,
@@ -77,43 +157,92 @@ impl BredPlan {
         BredPlan {
             who,
             kind,
-            memory: [Seen {
+            memory: [[Seen {
                 live: Live::EMPTY,
                 frame: 0,
                 here: false,
-            }; REACTION + 1],
+            }; LIVE]; BEHIND + 1],
+            crowd: false,
+            walks: false,
             at: 0,
             filled: 0,
             intent: WAIT,
             cooldown: 0,
             dodge_left: 0,
             hands: Hands::new(who, seed),
+            lapse: None,
+            knows: false,
+            bursts: bursts(kind),
             dodges: 0,
             swings: 0,
         }
     }
 
+    /// Played by somebody this good, and no better.
+    pub fn played_by(mut self, skill: Skill, seed: u32) -> BredPlan {
+        self.lapse = Some(Lapse::new(skill, seed));
+        self
+    }
+
+    fn behind(&self) -> usize {
+        self.lapse.as_ref().map_or(REACTION, |l| l.behind)
+    }
+
     pub fn watch(&mut self, w: &World) {
-        let seen = match w.bred.slot_of(self.kind) {
-            Some(s) => Seen {
-                live: w.bred.live[s],
-                frame: w.frame,
-                here: true,
-            },
-            None => Seen {
-                live: Live::EMPTY,
-                frame: w.frame,
-                here: false,
-            },
-        };
-        self.memory[self.at] = seen;
+        self.memory[self.at] = std::array::from_fn(|k| Seen {
+            live: w.bred.live[k],
+            frame: w.frame,
+            here: w.bred.live[k].alive()
+                || w.bred.slot_of(self.kind) == Some(k)
+                    && w.bred.live[k].kind as usize == self.kind,
+        });
         self.at = (self.at + 1) % self.memory.len();
         self.filled = (self.filled + 1).min(self.memory.len());
     }
 
+    /// What it saw, a reaction ago, of the one it minds.
     fn recall(&self) -> Seen {
-        let back = REACTION.min(self.filled.saturating_sub(1));
-        self.memory[(self.at + self.memory.len() - 1 - back) % self.memory.len()]
+        let back = self.behind().min(self.filled.saturating_sub(1));
+        let then = &self.memory[(self.at + self.memory.len() - 1 - back) % self.memory.len()];
+        then.iter()
+            .find(|s| s.here && s.live.kind as usize == self.kind)
+            .copied()
+            .unwrap_or(Seen {
+                live: Live::EMPTY,
+                frame: then[0].frame,
+                here: false,
+            })
+    }
+
+    /// **Which of them it minds**: of those awake within thirty metres, one
+    /// striking at it before one that is not, and then the nearest.
+    fn look_round(&mut self, w: &World) {
+        let me = w.players[self.who].pos;
+        let back = self.behind().min(self.filled.saturating_sub(1));
+        let then = self.memory[(self.at + self.memory.len() - 1 - back) % self.memory.len()];
+        let next = then
+            .iter()
+            .filter(|s| s.here && s.live.alive())
+            .map(|s| (s, s.live.pos().sub(me).flat_len()))
+            .filter(|(_, d)| *d < Fx::from_int(30))
+            .min_by_key(|(s, d)| {
+                let kind = s.live.kind as usize;
+                let near = d.sub(world::bound_at(&s.live));
+                let strikes = s.live.act == 3
+                    && world::moves_of(kind).0[s.live.index as usize].is_some_and(|m| {
+                        m.damage > 0
+                            && (s.live.act_a as i32) < m.startup + m.active
+                            && near <= m.reach.add(MARGIN)
+                    });
+                (!strikes, near.raw())
+            })
+            .map(|(s, _)| s.live.kind as usize);
+        if let Some(kind) = next
+            && kind != self.kind
+        {
+            self.kind = kind;
+            self.bursts = bursts(kind);
+        }
     }
 
     /// One frame of input.
@@ -126,6 +255,9 @@ impl BredPlan {
     fn decide(&mut self, w: &World) -> Input {
         self.cooldown = self.cooldown.saturating_sub(1);
         self.dodge_left = self.dodge_left.saturating_sub(1);
+        if self.crowd {
+            self.look_round(w);
+        }
         let me = w.players[self.who];
         if me.health <= 0 || !matches!(w.phase, Phase::Fighting) {
             return Input::default();
@@ -205,13 +337,57 @@ impl BredPlan {
             let frame = live.act_a as i32;
             let into = spec.startup - frame;
             // In the present, the view being a reaction old.
-            contact = into - REACTION as i32;
-            coming = Some(spec);
+            contact = into - self.behind() as i32;
+            // A burst lands on its last frame, unless the body itself is on
+            // her as it swells: dodged at its first, she is caught by it as
+            // the dodge ends (row 29's flash, twelve frames long).
+            if self.bursts[live.index as usize] && edge > BY_THE_BODY {
+                contact += spec.active - 1;
+            }
             recovering = frame >= spec.startup + spec.active;
+            coming = Some(spec);
+            if let Some(l) = self.lapse.as_mut() {
+                l.meets(self.kind, seen.frame.wrapping_sub(frame as u32));
+                contact += l.late;
+                if !l.saw {
+                    // It went by unseen: neither dodged nor punished.
+                    (contact, coming, recovering) = (i32::MAX, None, false);
+                }
+            }
         }
         let threatened = coming.is_some_and(|s| {
             s.damage > 0 && !recovering && edge.raw() <= s.reach.add(MARGIN).raw()
         });
+
+        // 0. Out of its range, where that is the answer and there is time.
+        if self.knows
+            && threatened
+            && contact > DODGE_LEAD
+            && coming.is_some_and(|s| {
+                let g = &sim::breed::bred::TABLE[self.kind].genome;
+                sim::breed::strike::answer_for(g, s.kind) == sim::breed::strike::Answer::BackOff
+            })
+        {
+            self.intent = EVADE;
+            return Input::aimed(steer(aim, dir.scale(Fx::ONE.neg())), wire);
+        }
+
+        // Nor does everybody dodge: aside on foot, and a jump as it lands.
+        if self.walks && threatened && contact > -coming.map_or(0, |s| s.active) {
+            self.intent = EVADE;
+            let side = V3::from_turns(live.facing().add(QUARTER));
+            let off = if side.dot(dir).raw() >= 0 {
+                side.scale(Fx::ONE.neg())
+            } else {
+                side
+            };
+            let mut keys = steer(aim, off);
+            if contact <= DODGE_LEAD && self.dodge_left == 0 {
+                self.dodge_left = sim::tuning::dodge_frames();
+                keys |= Input::SPACE;
+            }
+            return Input::aimed(keys, wire);
+        }
 
         // 1. Out of the way, at the hit.
         if threatened
@@ -240,18 +416,31 @@ impl BredPlan {
         let reach = self.hands.reach(&me);
         let open =
             !threatened || recovering || contact > (poke.startup + poke.active) as i32 + EXIT;
-        if reach_to.raw() <= reach.raw() && open && self.cooldown == 0 && me.action.actionable() {
+        let mut go =
+            reach_to.raw() <= reach.raw() && open && self.cooldown == 0 && me.action.actionable();
+        let (mut think, mut off) = (0, 0);
+        if go && let Some(l) = self.lapse.as_mut() {
+            (think, off) = (l.between(l.skill.think_min, l.skill.think_max), l.off());
+            if l.roll(100) >= l.skill.punish {
+                // It lets that one go, and looks again.
+                (go, self.cooldown) = (false, think);
+            }
+        }
+        if go {
             self.intent = STRIKE;
-            self.cooldown = SWING_GAP;
+            self.cooldown = SWING_GAP + think;
             self.swings += 1;
             let (_, _, swing_wire) = toward(aimed);
+            let swing_wire = swing_wire.wrapping_add(off);
             let pitch = sim::aim::look_onto(me.pos, swing_wire, me.aloft, me.clear, aimed);
             let input = Input::looking_at(Input::LEFT, swing_wire, pitch);
             // How long the opening has left, in the present: what a class
             // that plants something before it shoots plans by.
             let window = match coming {
                 Some(spec) if recovering => {
-                    spec.startup + spec.active + spec.recovery - live.act_a as i32 - REACTION as i32
+                    spec.startup + spec.active + spec.recovery
+                        - live.act_a as i32
+                        - self.behind() as i32
                 }
                 Some(_) if threatened => (contact - EXIT).max(0),
                 _ => 90,
@@ -283,6 +472,41 @@ impl BredPlan {
     pub fn intent(&self) -> Intent {
         self.intent
     }
+}
+
+/// Which of a kind's moves are an area that lands at the end of its strike.
+fn bursts(kind: usize) -> [bool; sim::breed::build::MAX_MOVES] {
+    use sim::breed::strike::{Delivery, motion};
+    let g = &sim::breed::bred::TABLE[kind].genome;
+    let q = sim::breed::posture::posture(g);
+    let (moves, count) = world::moves_of(kind);
+    std::array::from_fn(|i| {
+        i < count
+            && moves[i].is_some_and(|s| matches!(motion(g, &q, s.kind).delivery, Delivery::Area(_)))
+    })
+}
+
+/// Who fights, and against how many.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct How {
+    /// A Novice, in bare hands.
+    pub novice: bool,
+    /// Played as well as this person would; `None`: as well as the plan can.
+    pub by: Option<Skill>,
+    /// It backs out of what is answered by being out of its range.
+    pub knows: bool,
+    /// It never dodges.
+    pub walks: bool,
+    /// Every other kind of the place is alive too, where it lives.
+    pub crowd: bool,
+}
+
+/// **Did the fighter die this frame?** Beside a bred creature a death is never
+/// seen at nought: the Underfall stands a dead fighter up where they came in,
+/// whole, in the same frame (`World::stand_back`). So it is read off that:
+/// whole again, and somewhere else.
+pub fn stood_up(before: &sim::state::Player, after: &sim::state::Player) -> bool {
+    after.health > before.health && after.pos.sub(before.pos).flat_len() > STOOD_UP
 }
 
 /// How one fight went.
@@ -317,8 +541,17 @@ pub struct Fight {
     pub first: Option<usize>,
     pub dodges: u32,
     pub swings: u32,
+    /// Of a crowd: the others it killed, and the most awake within thirty
+    /// metres of it at once.
+    pub others: u32,
+    pub round_it: u32,
     /// Blows of the fighter's that landed on the creature.
     pub hits_dealt: u32,
+    /// Every blow of its that landed: the kit index, the damage, the part
+    /// whose box touched the fighter (the one deepest in), and how far off
+    /// the creature's middle the fighter stood, metres, and what they were
+    /// doing.
+    pub blows: Vec<(usize, i32, &'static str, Fx, &'static str)>,
 }
 
 impl Fight {
@@ -337,7 +570,35 @@ pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
 /// bare hands, one slow swing, no armour -- so the report says how a creature
 /// treats somebody who barely fights.
 pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -> Fight {
-    let mut w = World::bred_hunt([class; 2], kind, 24);
+    play_from(
+        kind,
+        class,
+        How {
+            novice,
+            ..How::default()
+        },
+        seed,
+        limit,
+        24,
+    )
+}
+
+/// [`play_as`], the fighter starting `standoff` metres from its home, and
+/// `by`: played by somebody that good (`None`: the plan itself, which misses
+/// nothing).
+pub fn play_from(
+    kind: usize,
+    class: Class,
+    how: How,
+    seed: u32,
+    limit: u32,
+    standoff: i32,
+) -> Fight {
+    let How { novice, by, .. } = how;
+    let mut w = World::bred_hunt([class; 2], kind, standoff);
+    if how.crowd {
+        w.bred.slain = 0;
+    }
     if novice {
         w.players[0].kit = sim::salvage::Carry::novice();
     }
@@ -346,6 +607,10 @@ pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -
     }
     let (moves, count) = world::moves_of(kind);
     let mut plan = BredPlan::new(0, kind, seed);
+    (plan.knows, plan.walks, plan.crowd) = (how.knows, how.walks, how.crowd);
+    if let Some(skill) = by {
+        plan = plan.played_by(skill, seed.wrapping_mul(1000).wrapping_add(standoff as u32));
+    }
     let mut fight = Fight {
         kind,
         class: if novice { "Novice" } else { class.name() },
@@ -394,9 +659,39 @@ pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -
             );
         }
         let (b, a) = (before.players[0], w.players[0]);
+        if how.crowd {
+            let near = |l: &&Live| l.alive() && l.pos().sub(a.pos).flat_len() < Fx::from_int(30);
+            fight.round_it = fight
+                .round_it
+                .max(w.bred.live.iter().filter(near).count() as u32);
+            fight.others += (0..LIVE)
+                .filter(|&k| {
+                    let (was, now) = (before.bred.live[k], w.bred.live[k]);
+                    was.alive()
+                        && was.kind == now.kind
+                        && now.health <= 0
+                        && now.kind as usize != kind
+                })
+                .count() as u32;
+        }
+        if stood_up(&b, &a) {
+            fight.died = Some(w.frame);
+            fight.fighter_health.1 = 0;
+            break;
+        }
         if a.health < b.health && open.is_some() {
             if let Some(o) = open.as_mut() {
                 o.3 = true;
+                if let Some(s) = w.bred.slot_of(kind) {
+                    let l = w.bred.live[s];
+                    fight.blows.push((
+                        l.index as usize,
+                        b.health - a.health,
+                        struck_with(&w, &l, &b),
+                        l.pos().sub(b.pos).flat_len(),
+                        doing(&b.action),
+                    ));
+                }
             }
         }
         // The creature.
@@ -462,6 +757,41 @@ pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -
     fight
 }
 
+/// The part whose blow reached the fighter: the box the deepest of the
+/// spheres that reach them was strung down.
+fn struck_with(w: &World, l: &Live, me: &sim::state::Player) -> &'static str {
+    let (now, map) = (w.frame as i32, w.map_origin());
+    let hit = {
+        let t = w.terrain();
+        world::blow_out(l, now, map, &t)
+    };
+    let mut boxes = [world::PartBox {
+        centre: V3::ZERO,
+        axes: [V3::ZERO; 3],
+        half: V3::ZERO,
+        name: "",
+    }; sim::beast::MAX_PARTS];
+    let n = world::boxes(l, now, map, &mut boxes);
+    let wide = sim::tuning::body_radius();
+    let Some(s) = hit
+        .iter()
+        .filter(|s| world::reaches(s, me.pos, me.hurt_height(), wide))
+        .min_by_key(|s| s.at.sub(me.pos).flat_len().sub(s.radius).raw())
+    else {
+        return "(not its body)";
+    };
+    boxes[..n]
+        .iter()
+        .filter(|b| (b.half.y.max(b.half.z).sub(s.radius)).abs() < Fx::ratio(1, 50))
+        .min_by_key(|b| {
+            // How far the sphere's middle is off the box's own axis.
+            let d = s.at.sub(b.centre);
+            let along = d.dot(b.axes[0]).clamp(b.half.x.neg(), b.half.x);
+            d.sub(b.axes[0].scale(along)).len().raw()
+        })
+        .map_or("(an area)", |b| b.name)
+}
+
 fn close(
     f: &mut Fight,
     i: usize,
@@ -502,5 +832,26 @@ pub fn doing(a: &Action) -> &'static str {
         Action::Active { .. } => "swinging",
         Action::Recovery { .. } => "recovering",
         _ => "other",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::duel::Level;
+
+    /// **A lost fight is a loss.** It was counted as going on: over three
+    /// thousand fights by a beginner had no death in them (2026-12-24).
+    #[test]
+    fn a_beginner_can_lose() {
+        let lost = (0..12).filter(|&seed| {
+            let how = How {
+                by: Some(Level::Beginner.skill()),
+                ..How::default()
+            };
+            let f = play_from(32, Class::Champion, how, seed, 60 * 90, 12);
+            f.died.is_some() && f.killed.is_none() && f.fighter_health.1 == 0
+        });
+        assert!(lost.count() > 0, "nobody ever dies");
     }
 }

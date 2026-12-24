@@ -266,7 +266,7 @@
       <p id="loading-note">Fetching the build. It is a few megabytes and it is cached after the first time.</p>
     </div>
 
-    <div id="hint" hidden>Click to capture the mouse · Esc for the menu: rooms, progress</div>
+    <div id="hint" hidden>Click to take the mouse · Esc for the menu</div>
     <pre id="fatal" hidden></pre>
   </div>
 
@@ -460,14 +460,17 @@ __CONTROLS__
     }
 
     loading.hidden = true;
-    hint.hidden = false;
+    // A link into a game starts in the game, and has to be told how to take
+    // the mouse. A page asked for nothing opens on the game's front screen.
+    hint.hidden = !location.search;
     canvas.focus();
   }
 
   // The game grabs the pointer itself, on a click, the same as on a desktop.
   // All this does is stop telling somebody to do the thing they have done.
   document.addEventListener('pointerlockchange', () => {
-    hint.hidden = document.pointerLockElement === canvas;
+    // Once: after that Esc brings up the game's own screen.
+    if (document.pointerLockElement === canvas) hint.hidden = true;
   });
 
   // Rooms. A short random name to recognise, and a long random secret to

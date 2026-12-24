@@ -1,5 +1,79 @@
 # Build budget
 
+## 2026-12-24: the land's height, a quarter fewer instructions
+
+`Land::work_out_with`, the same answers. The nearest point of a way's piece was
+found by the prune and again by the measure; and each cell of the index now keeps
+how low its ground can be (no embankment under that is looked for) and whether any
+rim there asks after the lowest trodden way. Instructions in the function, over
+points recorded from real runs: 25% fewer on `no_traps`'s, 22% fewer on `shelf`'s.
+
+The clock says less. Processor-seconds, old program and new in turn, twice, on a
+busy machine: `no_traps` 101.7, 100.1 before and 73.7, 88.4 after; `heights` 35.0,
+44.9 and 39.5, 33.6 (no answer); `shelf` 100.9, 100.6 and 105.7, 105.5 (no gain,
+not explained).
+
+**Tried and left out**: each cell's pieces sorted lowest first (3% fewer
+instructions, about twice the time to index the land); cells of 4 m (the index
+took about 50 ms a land, against about 8); leaving out water no higher than what
+is already there (under 1% without the sort); pruning a piece the point stands on
+(more instructions, not fewer).
+
+## 2026-12-24: what a cold build was made of
+
+The leads' cold browser check had reached 1,060 s and a cold test build 14.5 minutes.
+
+- **Every library that only runs while building was compiled at full strength**, so
+  that one build script could draw the brush strokes quickly: 972 of the 1,389 unit-seconds
+  of a cold browser check. Now only the painter is (`crates/strokes`, the same file as
+  `look::strokes`, and the picture writer). A cold browser check: 736 processor-seconds
+  before, 315 after, the drawing included; 374 s to 186 s by the clock, both with other
+  work on the machine. A warm one is unchanged (3 s after touching `view`).
+- **The strokes were drawn again at every commit**, 27 s, in each of the gate's three
+  builds: the script also stamps the commit, and cargo runs a script whole. The sheet is
+  kept in `target/strokes-<hash>.png` now, by what draws it.
+- **The simulation was compiled twice more a gate**, because that script rested on `look`,
+  which rests on `sim`.
+- **One word too many compiled half the engine twice.** A test asked for the font
+  reader with its default features, the game without; cargo takes those for two libraries,
+  and builds everything above them twice. `scripts/one-build.sh`, in the gate, fails on it.
+- **`warm.sh` judged the main checkout**, which stays at the commit a container opened
+  on, so it said `warm` to a line whose libraries had changed. It judges the checkout it is
+  run from. After merging a line that touches a Cargo.toml, run it in the worktree.
+- **Two at once is slower than two in turn**: a gate beside a helper that was building took
+  1,640 s, the next one alone 537 (with its tests already built).
+
+**What an everyday gate still is**: 740 s after a change to the simulation, 210 building and
+504 running, no better than before. A test build on its own is 517 unit-seconds: the simulation
+48 and its own tests 31, first and with everything waiting on them; the 226 programs of
+`sim/tests` 181, under a second each; the game's 57. Putting those programs together into a
+few would save some 30 s by the clock and move everybody's files.
+
+**Tried, no gain outside the noise** (three slow programs, twice each): compiling for this
+processor's own instructions (`x86-64-v3`), and `sim` in four pieces rather than sixteen.
+
+## 2026-12-24: where the tests' time goes, function by function
+
+A sampling profiler hung on the test programs (a `SIGPROF` handler that keeps
+the stack, preloaded) said what each was really doing. Processor-seconds, old
+program and new run one after the other, on a machine that was also building:
+
+| Program | Before | After | Why |
+| --- | --- | --- | --- |
+| `sim underfall_reach` | 42 | 4 | `envelope::lands` built an arena and resolved a body on every frame of a jump, touching or not, for every gap from the near end |
+| `play seen` | 86 | 48 | a whole body built to say how big a creature is; an eye found again for every point of one look |
+| `sim underfall_catch` | 54 | 25 | the Brackenmaw on its loop |
+| `sim no_pops` | 44 | 25 | the same eye, found again for every creature |
+| `sim schools`, `sim breed` | 27, 25 | 20, 18 | a part's frame worked out at every question about it |
+| `sim underfall_water` | 25 | 18 | the lake swept three times; the Brackenmaw |
+| `play intents`, `morph`, `rig_faults` | 71, 46, 54 | 64, 36, 45 | the frames two legs of a walk share are played once |
+
+**What did not pay**: a square root by multiplications (slower than the three
+divisions it saved); leaving the Brackenmaw out of `underfall_course` and
+`fall_way` (no change); and measuring fewer of the ways at each point of the
+land, which is right to the bit and has not shown a gain outside the noise in
+`no_traps`, whose time is still the land's height, two thirds of it.
+
 ## 2026-12-23: a creature nobody asked about
 
 The full run had grown to about 720 s. Two of the longest programs were paying
@@ -164,3 +238,22 @@ together went from 604 to 414 processor-seconds, and a tester's `go` thinks for
 less time by the same. `sim breed`: 58 to 25. Its two guards built every move
 of 5,000 bodies into its motion to ask whether the body fits its caps, which is
 known before; they ask `build::fits`, and build one in eight whole to check it.
+
+## The gate leaves out what passed here already (2026-12-24)
+
+A test program that is **the same file, to the byte, as one that passed on this
+machine** is not run again (`scripts/test-all.py --changed`, which
+`scripts/gate.sh` uses). The compiler makes the same program of the same source
+and everything it calls is inside it, so a second run can only say the same.
+
+- **Always run:** a program whose own source opens a file, runs a program, or
+  reads the date; one whose environment settings differ; and any program that failed or was never
+  seen to pass. Changing any data file in the repository, or the compiler, runs
+  everything.
+- **What it saves** depends on the change. Anything in `crates/sim/src` changes
+  every program that has the simulation in it, so a gate after one saves nearly
+  nothing. A gate after a mended test, or a merge of pages or notes, saves
+  nearly all of the running.
+- **`GATE_ALL=1 ./scripts/gate.sh` runs every one.** The coordinator's own
+  merge gate always does. A lead's offer says which it was; the gate's last
+  lines give the number left out.

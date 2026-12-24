@@ -36,6 +36,7 @@ mod cairns;
 mod carapace;
 mod cave;
 mod claimed;
+mod climblight;
 mod coat;
 mod contour;
 mod cover;
@@ -44,9 +45,11 @@ mod crosshair;
 mod crystal;
 mod debug;
 mod dens;
+mod empties;
 mod falls;
 mod far_waders;
 mod forms;
+mod front;
 mod fx;
 mod glint;
 mod governor;
@@ -99,6 +102,7 @@ mod stream;
 mod swing;
 mod tended;
 mod thread;
+mod tiles;
 #[allow(dead_code)]
 mod touch;
 mod town;
@@ -106,8 +110,10 @@ mod trophies;
 #[cfg(test)]
 mod trunk_gap;
 mod tutorial;
+mod typeface;
 mod valley;
 mod veil;
+mod voice;
 mod waders;
 mod warm;
 mod wash;
@@ -301,26 +307,68 @@ fn main() {
     platform::report_panics();
     platform::one_move_an_event();
     platform::fewer_pixels();
-    App::new()
-        .add_plugins(
-            DefaultPlugins
-                .set(WindowPlugin {
-                    primary_window: Some(window()),
-                    ..default()
-                })
-                .set(bevy::render::RenderPlugin {
-                    synchronous_pipeline_compilation: platform::flag("--sync-pipelines"),
-                    ..default()
-                })
-                .set(AssetPlugin {
-                    file_path: platform::asset_root(),
-                    // No settings file beside a model: asked for, it is a
-                    // request a page's host answers with a 404.
-                    meta_check: bevy::asset::AssetMetaCheck::Never,
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(window()),
+                ..default()
+            })
+            .set(bevy::render::RenderPlugin {
+                synchronous_pipeline_compilation: platform::flag("--sync-pipelines"),
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: platform::asset_root(),
+                // No settings file beside a model: asked for, it is a
+                // request a page's host answers with a 404.
+                meta_check: bevy::asset::AssetMetaCheck::Never,
+                ..default()
+            }),
+    );
+    assemble(&mut app);
+    app.run();
+}
+
+/// **The game with no window, no sound and no graphics card**: every system
+/// that decides what is drawn, and nothing that draws it. For a test that
+/// asks what the game makes as it starts (`empties`); each `update` is a frame.
+#[cfg(test)]
+pub fn headless() -> App {
+    use bevy::render::settings::{RenderCreation, WgpuSettings};
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(window()),
+                exit_condition: bevy::window::ExitCondition::DontExit,
+                ..default()
+            })
+            .set(bevy::render::RenderPlugin {
+                render_creation: RenderCreation::Automatic(WgpuSettings {
+                    backends: None,
                     ..default()
                 }),
-        )
-        .insert_resource(ClearColor(Color::srgb(0.05, 0.06, 0.08)))
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: platform::asset_root(),
+                meta_check: bevy::asset::AssetMetaCheck::Never,
+                ..default()
+            })
+            .disable::<bevy::winit::WinitPlugin>()
+            .disable::<bevy::audio::AudioPlugin>(),
+    );
+    app.init_asset::<AudioSource>();
+    assemble(&mut app);
+    app.finish();
+    app.cleanup();
+    app
+}
+
+/// Everything that is this game's own, on top of the engine.
+fn assemble(app: &mut App) {
+    app.insert_resource(ClearColor(Color::srgb(0.05, 0.06, 0.08)))
         .init_resource::<Sim>()
         .init_resource::<arenas::Drawn>()
         .init_resource::<stream::Stream>()
@@ -341,6 +389,7 @@ fn main() {
         .init_resource::<palette::UiFocus>()
         .init_resource::<hud::ShowClassButtons>()
         .init_resource::<menu::Menu>()
+        .init_resource::<front::Front>()
         .init_resource::<keep::Bag>()
         .init_resource::<keep::Melt>()
         .init_resource::<keep::Puffs>()
@@ -371,6 +420,7 @@ fn main() {
         .add_plugins(still::StillPlugin)
         .add_plugins(cave::CavePlugin)
         .add_plugins(crystal::CrystalPlugin)
+        .add_plugins(climblight::ClimbPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(lightwell::LightPlugin)
@@ -399,6 +449,7 @@ fn main() {
             PostUpdate,
             wash::follow.after(TransformSystem::TransformPropagate),
         )
+        .add_plugins(empties::EmptiesPlugin)
         .add_plugins(profile::ProfilePlugin)
         .add_systems(
             Startup,
@@ -566,7 +617,14 @@ fn main() {
                 hud::update_regions,
                 hide_empty_seats,
                 menu::show_progress,
-                (menu::notice_cairns, menu::draw, tutorial::draw).chain(),
+                (
+                    menu::notice_cairns,
+                    front::draw,
+                    front::hide_hud,
+                    menu::draw,
+                    tutorial::draw,
+                )
+                    .chain(),
                 // What you carry and your morph (`sim::keep`).
                 (
                     heel::follow,
@@ -577,7 +635,7 @@ fn main() {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
-                    (novice::place, novice::update_text, novice::update_orders),
+                    (novice::place, novice::update_text, voice::update),
                     (tended::place, tended::update_text),
                     meal::place_marks,
                 ),
@@ -602,6 +660,13 @@ fn main() {
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        // The reading face, and the voice set in it.
+        .add_plugins(typeface::TypefacePlugin)
+        .init_resource::<voice::Voice>()
+        .add_systems(Startup, voice::setup)
+        // What each button is (`tiles`), after the tick has moved.
+        .add_systems(Startup, tiles::setup)
+        .add_systems(Update, tiles::update.after(sighted::update))
         // The dying hunter on the Underfall's wake ledge.
         .init_resource::<hunter::Hunter>()
         .add_systems(Update, (hunter::spawn, hunter::pose).chain())
@@ -620,8 +685,7 @@ fn main() {
             )
                 .chain()
                 .after(palette::draw),
-        )
-        .run();
+        );
 }
 
 /// The window the arena is drawn in.
@@ -732,6 +796,14 @@ pub struct Sim {
     pub morph: Option<tend::Kept>,
     /// The last thing told about the morph, and the frame it fades on.
     pub morph_note: Option<(String, u32)>,
+    /// How many games have been opened from inside this one ([`open`]): what
+    /// draws the world and remembers something between frames asks whether
+    /// this has moved, and starts again when it has.
+    pub opened: u32,
+    /// A screen of the front door is up and nobody else is in the game: it
+    /// stands still (`front`). Not [`Sim::paused`], which is the developer's
+    /// and prints the frame.
+    pub held: bool,
 }
 
 /// A tape on its way through the game. See [`Sim::playing`].
@@ -879,8 +951,8 @@ enum Dummy {
 
 /// Which opponent a run starts with: `--bot beginner|easy|normal|hard|expert`
 /// (`?bot=hard` in a browser), or the dummy standing still.
-fn starting_dummy() -> Dummy {
-    let Some(name) = platform::value("--bot") else {
+fn starting_dummy(opts: &platform::Options) -> Dummy {
+    let Some(name) = opts.value("--bot") else {
         return Dummy::Idle;
     };
     let name = name.trim().to_lowercase();
@@ -904,11 +976,15 @@ impl Default for Sim {
     fn default() -> Self {
         // Against a person, player two is that person: alive in a hunt, and on
         // nobody's script.
-        let opts = platform::options();
+        // A run that says nothing opens on the landing screen, and behind it
+        // stands the place PLAY goes to (`front`).
+        let behind = front::behind();
+        let said = platform::options();
+        let opts = if front::lands(said) { &behind } else { said };
         let dummy = if online::wanted(opts) {
             Dummy::Human
         } else {
-            starting_dummy()
+            starting_dummy(opts)
         };
         // **The `--dev` item panel's world** (`World::dev`): set here, at the
         // run's own start, and not from a room's link -- a room's peers must
@@ -973,12 +1049,10 @@ impl Default for Sim {
                 None => regions::Ledger::new(&seed, 0, dev_mode()),
             },
             regions_said: 0,
-            camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
-                .then(|| sim::wreck::Camp::wake(&seed)),
+            camp: camp_for(opts, &seed),
             camp_note: None,
             offer_pick: None,
-            morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
-                .then(|| tend::Kept::wake(&seed, false)),
+            morph: kept_for(opts, &seed),
             morph_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
@@ -988,8 +1062,67 @@ impl Default for Sim {
             saved: None,
             record: platform::flag("--record"),
             round_saved: false,
+            opened: 0,
+            held: false,
         }
     }
+}
+
+/// The recruit's own carry (`--novice`), in a game opened with these settings.
+fn camp_for(opts: &platform::Options, w: &World) -> Option<sim::wreck::Camp> {
+    (novice::wanted(opts) && w.arena == sim::arena::ArenaId::UNDERFALL)
+        .then(|| sim::wreck::Camp::wake(w))
+}
+
+/// The cage and its parts (`--morph`), in a game opened with these settings.
+fn kept_for(opts: &platform::Options, w: &World) -> Option<tend::Kept> {
+    (tended::wanted(opts) && w.arena == sim::arena::ArenaId::UNDERFALL)
+        .then(|| tend::Kept::wake(w, false))
+}
+
+/// **Open a game from its settings, now** -- the one way into anything from
+/// inside the program (`docs/world/front-door/README.md`, piece A). The
+/// settings are the ones a command line, a link and a room's link are made
+/// of (`platform::Options`, `start_world`), so whatever a menu can open can
+/// also be typed or sent, and the two are the same game.
+///
+/// Alone: whoever was in a room has left it. The game in hand ends -- its
+/// tape with it -- and nothing of it is carried into the next. A match is
+/// not opened by this but by meeting ([`online::create`]).
+pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
+    if sim.driver.room().is_some() || sim.driver.online() {
+        online::leave(sim);
+    }
+    let dummy = starting_dummy(opts);
+    let w = start_world(opts, dummy).developer(dev_mode());
+    sim.prev = w.clone();
+    sim.clock = TickClock::new();
+    sim.paused = false;
+    sim.step_once = false;
+    sim.stop_at = None;
+    sim.dummy = dummy;
+    sim.with_dummy = false;
+    sim.history = Rewind::new(&w);
+    sim.ledger = regions::Ledger::new(&w, 0, dev_mode());
+    sim.regions_said = 0;
+    sim.camp = camp_for(opts, &w);
+    sim.camp_note = None;
+    sim.offer_pick = None;
+    sim.morph = kept_for(opts, &w);
+    sim.morph_note = None;
+    sim.rehearsing = None;
+    sim.travel = sim::input::Travel::NONE;
+    sim.tunes = palette::Moved::default();
+    sim.tape = sim::replay::Tape::begin(&w, build());
+    sim.playing = None;
+    sim.round_saved = false;
+    sim.opened = sim.opened.wrapping_add(1);
+    sim.cur = w;
+    let grabbed = look.grabbed;
+    *look = Look {
+        grabbed,
+        ..Look::opening(opts)
+    };
 }
 
 /// The unit form a fighter's part is drawn as, scaled per frame to its box
@@ -2461,7 +2594,7 @@ fn env_num(key: &str) -> Option<u32> {
 /// it moved the camera and changed nothing about the fight -- which stopped
 /// being true when abilities started landing where the crosshair is.
 #[derive(Resource)]
-struct Look {
+pub(crate) struct Look {
     yaw: f32,
     pitch: f32,
     /// Player two's yaw, for two people on one keyboard. They have no mouse, so
@@ -2496,7 +2629,19 @@ const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {
     fn default() -> Self {
-        let underfall = platform::flag("--underfall") || novice::wanted() || tended::wanted();
+        let said = platform::options();
+        if front::lands(said) {
+            Look::opening(&front::behind())
+        } else {
+            Look::opening(said)
+        }
+    }
+}
+
+impl Look {
+    /// The first look of a game opened with these settings.
+    fn opening(opts: &platform::Options) -> Look {
+        let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
         Look {
             // Player one spawns at -X looking toward +X, where player two is.
             yaw: env_f32("SHOT_YAW").unwrap_or(if underfall { UNDERFALL_YAW } else { 0.0 }),
@@ -2513,9 +2658,7 @@ impl Default for Look {
             grabbed: false,
         }
     }
-}
 
-impl Look {
     fn aim(&self) -> u16 {
         aim_from_radians(self.yaw)
     }
@@ -8489,7 +8632,10 @@ fn tick_sim(
     // round would land on somebody -- and **asked for, not done**: the next
     // tick carries it on the wire and the simulation builds the new fight, so
     // a peer builds it on the same frame. See `picker`.
-    if keys.just_pressed(KeyCode::KeyH) {
+    // **Dev mode's**, with `V` and `N` (the owner, 2026-12-23: "no more h key
+    // or the other things"): one letter beside the ones you fight with used to
+    // throw your game away. The front door's lists are the way now.
+    if dev_mode() && keys.just_pressed(KeyCode::KeyH) {
         let shifted = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         sim.travel = if shifted {
             picker::next(&sim.cur)
@@ -8498,7 +8644,7 @@ fn tick_sim(
         };
     }
     // `V`: back to the valley -- Hearth's square, with the journey kept.
-    if keys.just_pressed(KeyCode::KeyV) {
+    if dev_mode() && keys.just_pressed(KeyCode::KeyV) {
         sim.travel = sim::input::Travel::VALLEY;
     }
     // `N`: the next jump course, in order of difficulty. The same trip on the
@@ -8506,7 +8652,7 @@ fn tick_sim(
     // `Shift+N`: the next versus stage instead -- the floating duel stages,
     // then the King of the Hill maps (`sim::versus`). See
     // `picker::next_stage`.
-    if keys.just_pressed(KeyCode::KeyN) {
+    if dev_mode() && keys.just_pressed(KeyCode::KeyN) {
         let shifted = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         sim.travel = if shifted {
             picker::next_stage(&sim.cur)
@@ -8584,7 +8730,7 @@ fn tick_sim(
     .looking(look.aim_two(), 0);
 
     if !sim.driver.online() {
-        let ticks = if opening.held() {
+        let ticks = if opening.held() || sim.held {
             // Behind the opening's cover nothing happens: the first second
             // is the first the player sees.
             0
@@ -9658,9 +9804,10 @@ fn mouse_look(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut focus: ResMut<palette::UiFocus>,
-    mut menu: ResMut<menu::Menu>,
+    mut front: ResMut<front::Front>,
     mut bag: ResMut<keep::Bag>,
     mut lock_seen: Local<bool>,
+    mut held_for: Local<u8>,
     mut windows: Query<&mut Window>,
     inspect: Res<inspect::Inspect>,
 ) {
@@ -9689,7 +9836,16 @@ fn mouse_look(
 
     // While the camera is on a close look (F6) the mouse goes round the
     // fighter instead, and their aim stays where it was.
-    if look.grabbed && inspect.seat.is_none() {
+    // **The first of the motion after a capture is not the player's**: a page
+    // reports the pointer's jump to where it is held as if the mouse had been
+    // moved that far, and Play, clicked in a corner, looked at the ceiling. So
+    // nothing turns until the mouse has been held two frames.
+    *held_for = if look.grabbed && *lock_seen {
+        held_for.saturating_add(1)
+    } else {
+        0
+    };
+    if look.grabbed && *held_for > 2 && inspect.seat.is_none() {
         let sensitivity = settings.radians_per_pixel();
         let (mut dx, mut dy) = (0.0, 0.0);
         for ev in motion.read() {
@@ -9739,22 +9895,23 @@ fn mouse_look(
     }
     let lost = lost && std::mem::take(&mut *lock_seen);
     let escape = keys.just_pressed(KeyCode::Escape) || lost;
-    // **The Esc menu** (`menu.rs`): Escape out of the fight brings it up, and
-    // Escape again puts it away; taking the mouse back puts it away too.
+    // **Escape** (`front.rs`): out of the fight it stops the game and brings
+    // the menu up; on a screen it goes back one, and from the first of them
+    // into the game.
     // Escape with the bag open shuts the bag, and only the bag.
     if escape && bag.open && !look.grabbed {
         bag.open = false;
     } else if escape {
-        menu.open = look.grabbed || !menu.open;
+        front.escape();
     }
+    let taken = front.takes_mouse();
     let want = cursor_should_be_captured(
-        escape,
+        escape && !taken,
         std::mem::take(&mut focus.just_opened),
-        clicked && !focus.pointer,
+        taken || clicked && !focus.pointer && !front.up(),
         look.grabbed,
     );
     if want {
-        menu.open = false;
         bag.open = false;
     }
     if want != look.grabbed {
@@ -9994,6 +10151,39 @@ fn fx3(v: sim::V3) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
+    /// **A menu opens what a link opens** (`open`): the recruit's Underfall
+    /// from a town that was never asked for it, then a hunt with nothing of
+    /// the recruit's left over, then the recruit's again from its first frame.
+    #[test]
+    fn any_game_opens_from_inside_another() {
+        use sim::arena::ArenaId;
+        let ask = |q: &str| super::platform::Options::from_query(q);
+        let mut sim = super::Sim::default();
+        let mut look = super::Look::opening(&ask(""));
+        super::open(&mut sim, &mut look, &ask(""));
+        assert!(sim.camp.is_none() && sim.cur.valley.on);
+
+        super::open(&mut sim, &mut look, &ask("novice"));
+        assert_eq!(sim.cur.arena, ArenaId::UNDERFALL);
+        assert_eq!((sim.cur.frame, sim.prev.frame), (0, 0));
+        assert!(sim.camp.is_some(), "the recruit's carry");
+        assert_eq!(look.yaw, super::Look::opening(&ask("novice")).yaw);
+        assert_eq!(sim.tape_len(), 0, "its own replay");
+
+        sim.camp_note = Some(("a spear".into(), 600));
+        super::open(&mut sim, &mut look, &ask("hunt=mantis&p1=reaver"));
+        assert!(sim.cur.hunting());
+        assert_eq!(sim.cur.players[0].class, sim::Class::ShadowReaver);
+        assert!(sim.camp.is_none() && sim.camp_note.is_none());
+
+        super::open(&mut sim, &mut look, &ask("novice"));
+        assert!(sim.camp.is_some() && !sim.cur.hunting());
+        assert_eq!(sim.opened, 4);
+        // And it is the very game a link opens.
+        let linked = super::start_world(&ask("novice"), super::Dummy::Idle);
+        assert_eq!(sim.cur.checksum(), linked.checksum());
+    }
+
     /// Ground with no water on it, for a thrown thing to be asked about.
     fn dry() -> sim::arena::Terrain {
         sim::World::new().terrain()

@@ -43,10 +43,15 @@ side() {
 }
 
 step format target/gate-fmt.log cargo fmt --all --check || fails+=(format)
+step "one build" target/gate-one.log ./scripts/one-build.sh || fails+=("one build")
 side &
 beside=$!
-step tests target/gate-tests.log ./scripts/test-all.py --not-timed || fails+=(tests)
-tail -n 15 target/gate-tests.log | grep -E "^ |^slowest|^test-all"
+# A test program the same to the byte as one that passed on this machine is not
+# run again (scripts/test-all.py, --changed). GATE_ALL=1 runs every one.
+unchanged=(--changed)
+[ "${GATE_ALL:-0}" = 1 ] && unchanged=()
+step tests target/gate-tests.log ./scripts/test-all.py --not-timed ${unchanged[@]+"${unchanged[@]}"} || fails+=(tests)
+tail -n 16 target/gate-tests.log | grep -E "^ |^slowest|^test-all"
 wait "$beside" || fails+=("lint or browser check")
 if step "frame budgets" target/gate-timing.log ./scripts/test-all.py --timed --workspace; then
   echo "TIMING: OK"

@@ -749,8 +749,8 @@ fn no_joint_jumps_through_a_start_a_turn_and_a_stop() {
                 _ => [0.0, 0.0],
             };
             if going {
-                // A stroke in 36 frames, which is the sim's at this speed.
-                stride = (stride + 1.0 / 36.0).fract();
+                // A stroke in 62 frames, which is the sim's at this speed.
+                stride = (stride + 1.0 / 62.0).fract();
             }
             input.stride = stride;
             let pose = fade.pose(input, 1.0 / 60.0);
@@ -790,28 +790,36 @@ fn no_joint_jumps_through_a_start_a_turn_and_a_stop() {
     }
 }
 
-/// Over deep water the eye stands where a swimmer's head is on the reticle,
-/// and the body is not dimmed for it: all but the head and arms is under water.
+/// Where the look puts a swimmer's head on the reticle, the body is not
+/// dimmed for it: all but the head and arms is under water. (Over deep water
+/// that was every look, when the camera took a swimmer for a body in the air.)
 #[test]
 fn a_swimmer_is_not_dimmed_for_the_reticle() {
-    let mut w = in_the_lake(44.0, 688.0);
-    let mut rig = view::CameraRig::new(view::camera::RigConfig::default());
-    let mut framing = None;
-    for _ in 0..180 {
-        w.advance([Input::new(0), Input::new(0)]);
-        let p = view::interpolate(&w, &w, 1.0).players[0];
-        let around = view::Surroundings {
-            aloft: p.aloft,
-            clear: p.clear,
-            arena: w.terrain(),
-            ..Default::default()
-        };
-        framing = Some(rig.update_around(1.0 / 60.0, p.pos, 0.0, -0.45, around));
+    let mut met = 0;
+    for pitch in [-0.75, -0.6, -0.45, -0.3, -0.15, 0.0, 0.15, 0.3, 0.45] {
+        let mut w = in_the_lake(44.0, 688.0);
+        let mut rig = view::CameraRig::new(view::camera::RigConfig::default());
+        let mut framing = None;
+        for _ in 0..120 {
+            w.advance([Input::new(0), Input::new(0)]);
+            let p = view::interpolate(&w, &w, 1.0).players[0];
+            let around = view::Surroundings {
+                aloft: p.aloft,
+                clear: p.clear,
+                arena: w.terrain(),
+                ..Default::default()
+            };
+            framing = Some(rig.update_around(1.0 / 60.0, p.pos, 0.0, pitch, around));
+        }
+        let f = framing.unwrap();
+        println!("{pitch}: {} {} {}", f.hidden, f.hidden_of(true), f.crowding);
+        assert_eq!(f.hidden_of(false), f.hidden);
+        assert_eq!(f.hidden_of(true), f.crowding, "at {pitch}");
+        if f.hidden > 0.1 && f.crowding == 0.0 {
+            met += 1;
+        }
     }
-    let framing = framing.unwrap();
-    assert!(framing.hidden > 0.1, "{}", framing.hidden);
-    assert_eq!(framing.hidden_of(true), 0.0);
-    assert_eq!(framing.hidden_of(false), framing.hidden);
+    assert!(met > 0, "no look puts the head on the reticle");
 }
 
 /// A crawl's hands splash as they go in: once a stroke each, to their own
@@ -830,8 +838,8 @@ fn a_hand_going_in_splashes() {
     };
     assert!(count(&mut w, 0).is_empty());
     let going = count(&mut w, Input::W);
-    // A stroke is 36 frames at full pace: two entries each.
-    assert!((7..=12).contains(&going.len()), "{}", going.len());
+    // A stroke is 62 frames at full pace: two entries each.
+    assert!((4..=7).contains(&going.len()), "{}", going.len());
     let z = going
         .iter()
         .map(|(m, p)| m.at[2] - p.z.to_f32_for_render() - w.map_origin().z.to_f32_for_render());

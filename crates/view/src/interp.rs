@@ -109,6 +109,9 @@ pub struct PlayerView {
     /// `sim::tuning::water_float` under the surface, which is where the swim's
     /// pose (`play::swim`) puts the hips from.
     pub afloat: bool,
+    /// The water it stands, wades or swims in (`crate::wade`), if its feet
+    /// are under a surface.
+    pub wade: Option<crate::wade::Wade>,
     /// Which force she is carrying, for whatever is drawn in its colour. Only
     /// the Dual mage has one.
     pub force: Option<sim::class::Force>,
@@ -196,12 +199,20 @@ pub struct Hold {
     pub grip: sim::state::Grip,
     /// Frames into the grip: the climb's clip is indexed by it.
     pub clock: u8,
+    /// Frames the grip lasts where it is one with an end: a climb out of the
+    /// water (`Ledge::out_frames`), by how high the bank is. Nought otherwise.
+    pub length: u8,
     /// Frames since the catch, which the hang and the shuffle loop on.
     pub since: u8,
     /// Metres a second along the wall, positive to the character's own right.
     /// **Off the two snapshots' positions**, because a hanging body's velocity
     /// is held at zero -- the shuffle moves it by placing it.
     pub along: f32,
+    /// Frames since the catch, part frames and all.
+    pub time: f32,
+    /// The edge in her hands, where the ground was there to be asked. None
+    /// draws the clip as it is cut.
+    pub rim: Option<crate::ledge::Rim>,
 }
 
 /// How far the body is turned over this snapshot, and about where. See
@@ -374,7 +385,8 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
     // Who swims is a question of the land under them, so it is asked of the
     // terrain, once, and only where there is a map with water on it. The ground
     // is built on the stack, as the simulation's own step builds it.
-    let ground = cur.valley.on.then(|| cur.terrain());
+    let holding = cur.players.iter().any(|p| p.ledge.is_some());
+    let ground = (cur.valley.on || holding).then(|| cur.terrain());
     let mut players = [view_of(&prev.players[0], &cur.players[0], a); MAX_PLAYERS];
     for (slot, (p, c)) in players
         .iter_mut()
@@ -388,6 +400,16 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
                 && sim::water::wet(g, c.pos)
                     .is_some_and(|w| w.surface.sub(c.pos.y).to_f32_for_render() >= SUNK_TO_SWIM)
         });
+        slot.wade = ground.as_ref().and_then(|g| wade_of(p, c, g, slot));
+        if let (Some(hold), Some(g)) = (slot.ledge.as_mut(), ground.as_ref()) {
+            hold.rim = Some(crate::ledge::Rim::sample(
+                g,
+                c.ledge.edge,
+                slot.pos,
+                slot.facing,
+            ));
+            hold.time = (hold.since as f32 - 1.0 + a).max(0.0);
+        }
         if slot.afloat {
             slot.roll_yaw = dive_yaw(c.action, slot.travel);
         }
@@ -401,6 +423,47 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
             sim::state::Phase::RoundOver { left, .. } => Some(left),
             sim::state::Phase::Fighting | sim::state::Phase::Picking { .. } => None,
         },
+    }
+}
+
+/// The water a body's feet are under: on its feet, swimming, or settling the
+/// last of the way between the two. A jump is none of these.
+fn wade_of(
+    p: &sim::state::Player,
+    c: &sim::state::Player,
+    ground: &sim::arena::Terrain,
+    slot: &PlayerView,
+) -> Option<crate::wade::Wade> {
+    if c.health <= 0 || c.aboard() || c.ledge.is_some() || c.swimming() {
+        return None;
+    }
+    let now = sim::water::wet(ground, c.pos)?;
+    let surface = now.surface.to_f32_for_render();
+    let sunk = surface - slot.pos[1];
+    if sunk <= 0.02 {
+        return None;
+    }
+    let depth = now.depth.to_f32_for_render();
+    let before = sim::water::wet(ground, p.pos).map_or(depth, |w| w.depth.to_f32_for_render());
+    // Held at the surface and let go onto the bed, a body is off its feet for
+    // a few frames on the way.
+    let settling =
+        !c.grounded && depth >= 0.9 && c.vel.y.to_f32_for_render() <= 0.5 && depth - sunk <= 0.45;
+    (c.grounded || slot.afloat || settling).then(|| crate::wade::Wade {
+        depth: lerp(before, depth, a_of(p, c, slot.pos)),
+        sunk,
+    })
+}
+
+/// How far between two snapshots a drawn place is.
+fn a_of(p: &sim::state::Player, c: &sim::state::Player, pos: [f32; 3]) -> f32 {
+    let from = [fx(p.pos.x), fx(p.pos.y), fx(p.pos.z)];
+    let to = [fx(c.pos.x), fx(c.pos.y), fx(c.pos.z)];
+    let whole = dist(from, to);
+    if whole < 1e-5 {
+        1.0
+    } else {
+        (dist(from, pos) / whole).clamp(0.0, 1.0)
     }
 }
 
@@ -481,7 +544,13 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
     let pitch_of = |v: &sim::state::Player| fx(v.aim_dir().y).clamp(-1.0, 1.0).asin();
     let aim_pitch = lerp(pitch_of(p), pitch_of(c), a);
     let aloft = lerp(fx(p.aloft), fx(c.aloft), a);
-    let clear = lerp(fx(p.clear), fx(c.clear), a);
+    // Over nought it is metres and under it a swimmer's share
+    // (`sim::camera::clear_afloat`): between one and the other there is nothing.
+    let clear = if (p.clear.raw() < 0) == (c.clear.raw() < 0) {
+        lerp(fx(p.clear), fx(c.clear), a)
+    } else {
+        fx(c.clear)
+    };
     // The carried yaw, blended the **short way round**. It is kept wrapped into
     // half a turn either side, so a rider turning past the back of the animal
     // steps from just under a half to just over minus a half, and a plain lerp
@@ -523,6 +592,7 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
         floating: sim::state::floating(c),
         sunk: lerp(p.swimming() as u8 as f32, c.swimming() as u8 as f32, a),
         afloat: false,
+        wade: None,
         force: match c.mechanic {
             sim::class::Mechanic::Meter { colour, .. } => Some(colour),
             _ => None,
@@ -638,8 +708,14 @@ fn hold_of(p: &sim::state::Player, c: &sim::state::Player, facing: [f32; 3]) -> 
     Some(Hold {
         grip: c.ledge.grip,
         clock: c.ledge.clock,
+        length: match c.ledge.grip {
+            sim::state::Grip::Out => c.ledge.out_frames(),
+            _ => 0,
+        },
         since: c.ledge.since,
         along,
+        time: c.ledge.since as f32,
+        rim: None,
     })
 }
 

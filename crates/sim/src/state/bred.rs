@@ -62,6 +62,9 @@ impl World {
         // **Is a body that wide, there, on anybody's screen?** The cone of the
         // screen, opened by as much as the body reaches either side of its
         // middle.
+        // A fighter's eye is found the first time it is asked of, and once.
+        let screens: [std::cell::OnceCell<_>; MAX_PLAYERS] =
+            std::array::from_fn(|_| std::cell::OnceCell::new());
         let seen = |at: V3, wide: Fx| {
             (0..MAX_PLAYERS).filter(|&i| here_is[i]).any(|i| {
                 let away = crate::math::wide_len(at.sub(players[i].pos));
@@ -74,7 +77,7 @@ impl World {
                 } else {
                     quarter
                 });
-                aim::on_screen(i, looks[i], at, half, &scene)
+                screens[i].get_or_init(|| aim::on_screen_all(i, looks[i], &scene))(at, half)
             })
         };
         // **The place's own creatures** wake: the Underfall's rows in the
@@ -301,7 +304,7 @@ impl World {
         }
         // The coarse sphere first: a creature's balls all lie inside it, so
         // a volume that misses it misses every ball and the body is not posed.
-        let bound = world::bound_of(l.kind as usize);
+        let bound = world::bound_at(&l);
         let at = world::stands(&l);
         let reach = box_out.radius.add(bound);
         let near = if box_out.flat {
@@ -333,7 +336,7 @@ impl World {
             return false;
         }
         // The coarse sphere first (see `bred_swung_at`).
-        let bound = world::bound_of(l.kind as usize);
+        let bound = world::bound_at(&l);
         let at = world::stands(&l);
         let near = match reach {
             EffectReach::Column(a, radius) => {

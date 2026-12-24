@@ -8,6 +8,7 @@ cores, the longest first.
     scripts/test-all.py --slowest 20        # how many slow programs to print
     scripts/test-all.py --not-timed         # leave out the tests that read a clock
     scripts/test-all.py --timed             # only those, one at a time
+    scripts/test-all.py --changed           # leave out what passed here already
 
 `cargo test` runs its 300 test programs one after another, and most hold one
 long test, so three cores of four sat idle for an hour (2026-12-22). This asks
@@ -17,12 +18,26 @@ means anything different here. cargo-nextest was tried and measured against
 it: one process a test pays for the world's making once a test, not once a
 program, and it is a five-minute install in every new container.
 
+`--changed` leaves out a test program that is **the same file, to the byte, as
+one that passed on this machine** (2026-12-24): the compiler makes the same
+program of the same source, everything it calls is inside it, and these tests
+are pure, so running it again can only say the same. After a change to the
+simulation that is nearly nothing; after a mended test, a merge of drawings or
+of pages, it is nearly everything. Never left out: a program whose own source
+opens a file, runs another program, or reads the date or an environment
+variable it does not plainly name (OUTSIDE; what a named one is set to is kept
+with the pass), and the tests of a program built with the commit's name in it,
+which is another file each time. Only a pass is kept, in target/test-passed.json,
+with a digest of every data file in the repository: change one and all of it
+is run. The last line says how many were left out, and `scripts/gate.sh` takes
+GATE_ALL=1 to run every one.
+
 The tests that read a clock (TIMED) are kept out of the crowd and run after it,
 alone. A program's output is printed only if it fails. What each took is kept
 in target/test-times.json, which is what "longest first" is read from.
 Exit status: 0 only if everything built, ran and passed.
 """
-import json, os, re, resource, subprocess, sys, threading, time
+import hashlib, json, os, re, resource, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # A clock is read in these: a busy machine fails them, so they run alone. The
@@ -30,6 +45,64 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TIMED = ("a_frame_of_simulation_fits_its_budget",
          "the_worst_rollback_fits_inside_one_frame",
          "a_rendered_frame_of_view_work_fits_its_budget")
+
+
+# What a test may not do and still be left out: look at anything outside itself.
+# A stopwatch is not on the list: it times what is printed, and the tests that
+# are about time are TIMED. An environment variable asked for by name is not
+# either: what it is set to is kept with the pass (NAMED).
+OUTSIDE = re.compile(r"\bfs::|File::open|read_to_string|read_dir|std::process|Command::new"
+                     r"|env::(args|temp_dir)|env::var(_os)?\((?!\")|SystemTime|TcpStream|UdpSocket")
+NAMED = re.compile(r"env::var(?:_os)?\(\"(\w+)\"\)")
+
+
+def digest(path):
+    h = hashlib.blake2b(digest_size=16)
+    with open(path, "rb") as f:
+        while block := f.read(1 << 20):
+            h.update(block)
+    return h.hexdigest()
+
+
+def data_digest():
+    """Of every tracked file that is neither source nor prose, as it is on disk:
+    what a library may read while a test runs, and the compiler's name."""
+    h = hashlib.blake2b(digest_size=16)
+    names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                           stdout=subprocess.PIPE, check=True).stdout.split(b"\0")
+    for name in sorted(names):
+        if not name or name.endswith((b".rs", b".md")) or name.startswith(b"docs/"):
+            continue
+        if os.path.isfile(name):
+            h.update(name + b"\0" + digest(name).encode())
+    h.update(subprocess.run(["rustc", "-vV"], stdout=subprocess.PIPE).stdout)
+    return h.hexdigest()
+
+
+def settings_of(name, home, src):
+    """None if this program's own source looks at anything but itself;
+    otherwise what the environment variables it names are set to. A program of
+    a crate's own tests is asked of all that crate."""
+    settings = {}
+    files = [src]
+    if "(" in name:
+        files = [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(home, "src")) for f in fs
+                 if f.endswith(".rs")]
+    else:
+        beside = os.path.dirname(src)
+        with open(src, encoding="utf-8") as f:
+            for m in re.findall(r"^\s*(?:pub )?mod (\w+);", f.read(), re.M):
+                files += [os.path.join(beside, m + ".rs"), os.path.join(beside, m, "mod.rs")]
+    for f in files:
+        if os.path.isfile(f):
+            with open(f, encoding="utf-8") as g:
+                text = g.read()
+            if OUTSIDE.search(text):
+                return None
+            for v in NAMED.findall(text):
+                if v in os.environ:
+                    settings[v] = os.environ[v]
+    return "".join(" %s=%s" % kv for kv in sorted(settings.items()))
 
 
 def machine():
@@ -51,7 +124,7 @@ def tests_used():
 def main():
     args, only, slowest, jobs = sys.argv[1:], None, 10, os.cpu_count() or 4
     args_given = list(args)
-    crowd_too, timed_too = True, True
+    crowd_too, timed_too, changed = True, True, False
     cargo = []
     while args:
         a = args.pop(0)
@@ -66,6 +139,8 @@ def main():
             timed_too = False
         elif a == "--timed":
             crowd_too, only = False, {"budget"}
+        elif a == "--changed":
+            changed = True
         elif a == "--jobs":
             jobs = int(args.pop(0))
         else:
@@ -83,7 +158,7 @@ def main():
     t0 = time.time()
     build = [os.path.join(ROOT, "scripts", "cargo.sh"), "test", "--release", "--no-run", "--message-format=json-render-diagnostics"] + cargo
     p = subprocess.Popen(build, stdout=subprocess.PIPE, text=True)
-    programs = []
+    programs, sources = [], {}
     for line in p.stdout:
         try:
             m = json.loads(line)
@@ -95,6 +170,7 @@ def main():
             name = "%s %s" % (os.path.basename(home), m["target"]["name"] if kind == "test" else
                               "(%s %s)" % (kind, m["target"]["name"]))
             programs.append((name, m["executable"], home))
+            sources[name] = m["target"]["src_path"]
     if p.wait() != 0:
         print("test-all: FAIL: the tests do not build", file=sys.stderr)
         return 1
@@ -111,6 +187,26 @@ def main():
         times = {}
     # What has never been timed goes early: it may be long.
     programs.sort(key=lambda q: -times.get(q[0], 1000))
+
+    # What passed here already, and is the same file still.
+    passed_file = os.path.join(os.path.dirname(kept), "test-passed.json")
+    try:
+        with open(passed_file) as f:
+            passed = json.load(f)
+    except (OSError, ValueError):
+        passed = {}
+    digests, left_out = {}, []
+    if crowd_too:
+        data = data_digest()
+        if passed.get("data") != data:
+            passed = {"data": data}
+        for name, exe, home in programs:
+            settings = settings_of(name, home, sources[name])
+            if settings is not None:
+                digests[name] = digest(exe) + settings
+        if changed:
+            left_out = [q[0] for q in programs if passed.get(q[0]) == digests.get(q[0], "none")]
+    crowd_programs = [q for q in programs if q[0] not in left_out]
 
     lock, failed = threading.Lock(), []
     count = {"passed": 0, "failed": 0, "ignored": 0}
@@ -138,7 +234,7 @@ def main():
     apart = [a for t in TIMED for a in ("--skip", t)]
     t1 = time.time()
     used0, (busy0, taken0) = tests_used(), machine()
-    queue = list(programs) if crowd_too else []
+    queue = list(crowd_programs) if crowd_too else []
 
     def hand():
         while True:
@@ -157,6 +253,12 @@ def main():
     used, (busy, taken) = tests_used() - used0, machine()
     if crowd_too:
         times.update(took)
+        for q in crowd_programs:
+            passed.pop(q[0], None)
+            if q[0] not in failed and q[0] in digests:
+                passed[q[0]] = digests[q[0]]
+        with open(passed_file, "w") as f:
+            json.dump(passed, f, indent=0, sort_keys=True)
     t2 = time.time()
     for q in programs:
         if timed_too and q[0].endswith(" budget"):
@@ -177,9 +279,13 @@ def main():
         print("test-all: in those %.0f s on %d cores the tests used %.0f processor-seconds, "
               "everything else here %.0f, and the host kept back %.0f"
               % (crowd, os.cpu_count() or 0, used, max(0.0, busy - busy0 - used), taken - taken0))
+        if left_out:
+            print("test-all: %d of %d programs left out: the same to the byte as when they passed here "
+                  "(GATE_ALL=1, or no --changed, runs them)" % (len(left_out), len(programs)))
     ok = not failed and count["failed"] == 0
-    print("test-all: %s: %d passed, %d failed, %d ignored in %d programs; build %.0f s, run %.0f s, timed alone %.0f s"
-          % ("PASS" if ok else "FAIL", count["passed"], count["failed"], count["ignored"], len(programs),
+    print("test-all: %s: %d passed, %d failed, %d ignored in %d programs%s; build %.0f s, run %.0f s, timed alone %.0f s"
+          % ("PASS" if ok else "FAIL", count["passed"], count["failed"], count["ignored"],
+             len(programs) - len(left_out), " (%d unchanged, left out)" % len(left_out) if left_out else "",
              built, crowd, alone))
     for name in failed:
         print("  failed: " + name)

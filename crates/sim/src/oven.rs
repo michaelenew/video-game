@@ -1653,6 +1653,8 @@ scalars! {
     BreedDiveHurt,    "Breeding", "A swimmer with less than this share of its health is hurt: it stays deep and comes up in turns", Fixed, 0, fx(1,1);
     BreedUpEvery,     "Breeding", "A hurt or fleeing swimmer comes up once in", Frames, 60, 3600;
     BreedUpFor,       "Breeding", "and stays up (a reaction and a swing at the least: 15 and 24)", Frames, 39, 1200;
+    BreedSwarmShy,        "Breeding", "A swarm's members stay this far off the face of what is solid (m)", Fixed, 0, fx(2,1);
+    BreedSwarmFan,        "Breeding", "Past the end of it they fan back round at this many metres back a metre along (less, the wider)", Fixed, fx(1,4), fx(4,1);
     // **A shot through water** (`crate::water`, the owner: "water realism
     // less important than fun water fights. A bit of slowness but don't make
     // it painful", and "fire on water burns less, not 0"): appended.
@@ -1718,6 +1720,117 @@ scalars! {
     BredKerb,         "Bred creatures", "A creature steps over what is no higher than (m)", Fixed, 0, fx(2,1);
     BredShove,        "Bred creatures", "Rock pushes a body clear of it at most this far a frame (m)", Fixed, fx(1,20), fx(4,1);
     BredLookAhead,    "Bred creatures", "A walk looks this far ahead for rock to go round (x how far its nose is ahead of it)", Fixed, 0, fx(6,1);
+    // **Flesh** (`breed::build::flesh`, 2026-12-24, the owner: "all still just
+    // glue blocks"): how a bred body's boxes taper. Appended.
+    BredThigh,        "Bred creatures", "A leg's thigh is this many times the leg's own thickness", Fixed, fx(1,1), fx(4,1);
+    BredShin,         "Bred creatures", "A leg's shin is this many times the leg's own thickness", Fixed, fx(1,4), fx(2,1);
+    BredDrive,        "Bred creatures", "The rearmost pair's thighs and haunches are this much thicker again", Fixed, fx(1,1), fx(3,1);
+    BredRoot,         "Bred creatures", "A haunch or a shoulder is this many times its leg's thickness", Fixed, fx(1,2), fx(6,1);
+    BredRootLong,     "Bred creatures", "and runs this share of the way down the thigh", Fixed, fx(1,10), fx(1,1);
+    BredChestDeep,    "Bred creatures", "A chest is this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
+    BredBellyDeep,    "Bred creatures", "A belly is this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
+    BredHipsDeep,     "Bred creatures", "Hips are this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
+    BredChestWide,    "Bred creatures", "A chest is this many times the width of the trunk", Fixed, fx(1,2), fx(2,1);
+    BredHipsWide,     "Bred creatures", "Hips are this many times the width of the trunk", Fixed, fx(1,4), fx(2,1);
+    BredChestRound,   "Bred creatures", "A chest is at least this share as deep as the trunk is wide", Fixed, 0, fx(2,1);
+    BredFleshHang,    "Bred creatures", "The share of a trunk's added depth that hangs under it", Fixed, 0, fx(1,2);
+    BredNeckBase,     "Bred creatures", "A neck at the shoulders is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
+    BredNeckTop,      "Bred creatures", "A neck at the head is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
+    BredMuzzle,       "Bred creatures", "A muzzle goes past the skull by this share of half its length", Fixed, 0, fx(2,1);
+    BredMuzzleThick,  "Bred creatures", "A muzzle is this share of the skull's thickness", Fixed, fx(1,5), fx(1,1);
+    // How much of it each body wears, by its genome.
+    BredFlesh,        "Bred creatures", "Bred bodies wear flesh: off, they are the plan's tubes", Flag, 0, 1;
+    BredFleshSprung,  "Bred creatures", "A jumper's legs taper by this much of the rule", Fixed, 0, fx(3,1);
+    BredFleshColumn,  "Bred creatures", "A pillar of a leg tapers by this much of the rule", Fixed, 0, fx(3,1);
+    BredFleshStub,    "Bred creatures", "A squat leg tapers by this much of the rule", Fixed, 0, fx(3,1);
+    BredFleshSpade,   "Bred creatures", "A digger's arm tapers by this much of the rule", Fixed, 0, fx(3,1);
+    BredGut,          "Bred creatures", "A grazer carries this share of its chest's depth in its belly instead", Fixed, 0, fx(1,1);
+    BredTuck,         "Bred creatures", "A body built for speed is tucked at the belly by up to this share", Fixed, 0, fx(1,1);
+    BredStout,        "Bred creatures", "The heaviest body's hips and shins make up this share of what they lost", Fixed, 0, fx(1,1);
+    BredThorax,       "Bred creatures", "The front segment of a body with one is this many times its own width", Fixed, fx(1,2), fx(2,1);
+    BredRump,         "Bred creatures", "A rear segment is this many times its own length and depth", Fixed, fx(1,5), fx(1,1);
+    BredLongBase,     "Bred creatures", "A long neck at the shoulders is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
+    BredLongTop,      "Bred creatures", "A long neck at the head is this many times its own thickness", Fixed, fx(1,5), fx(2,1);
+    BredLongHead,     "Bred creatures", "The head on a long neck is this many times its own size", Fixed, fx(1,2), fx(3,1);
+    BredHeadLevel,    "Bred creatures", "A head carried on a raised neck is tipped level by this share", Fixed, 0, fx(1,1);
+    BredMuzzleGrazer, "Bred creatures", "A grazer's muzzle is this share of the skull's thickness", Fixed, fx(1,5), fx(1,1);
+    BredMuzzleTeeth,  "Bred creatures", "A muzzle full of teeth, or a beak, is this many times as long", Fixed, 0, fx(3,1);
+    BredRings,        "Bred creatures", "The last ring of a limbless or a many-legged body is this share of its thickness", Fixed, fx(1,10), fx(1,1);
+    BredRumpTailed,   "Bred creatures", "A rear segment with a tail on it is this many times its own length", Fixed, fx(1,5), fx(1,1);
+    BredChestLong,    "Bred creatures", "A chest is this share of the trunk's length", Fixed, fx(1,10), fx(3,5);
+    BredHipsLong,     "Bred creatures", "Hips are this share of the trunk's length", Fixed, fx(1,10), fx(2,5);
+    BredFrillWide,    "Bred creatures", "A frill is this share of the plan's width", Fixed, fx(1,5), fx(1,1);
+    BredFrillTall,    "Bred creatures", "A frill is this share of the plan's height", Fixed, fx(1,5), fx(1,1);
+    BredFrillCap,     "Bred creatures", "A frill is never wider or taller than this many times the trunk's width", Fixed, fx(1,5), fx(3,1);
+    BredFrillLean,    "Bred creatures", "A frill leans back over the shoulders by (turns)", Fixed, 0, fx(1,5);
+    BredShinLeast,    "Bred creatures", "No shin is thinner than this many times its leg's own thickness", Fixed, fx(1,5), fx(1,1);
+    BredBellyHang,    "Bred creatures", "The share of a belly's added depth that hangs under it", Fixed, 0, fx(1,1);
+    BredMiddle,       "Bred creatures", "A pair of legs between the first and the last has this much of their flesh", Fixed, 0, fx(1,1);
+    BredRootFlat,     "Bred creatures", "A haunch or a shoulder is this much as thick across as it is deep", Fixed, fx(1,4), fx(3,2);
+    BredRootCap,      "Bred creatures", "A haunch is no deeper than this many times the trunk at its deepest", Fixed, fx(1,2), fx(3,1);
+    BredFleshUpright, "Bred creatures", "The pillars under a body stood up taper by this much of the rule", Fixed, 0, fx(3,1);
+    // **A herd minds you** (`breed::herd`, 2026-12-24, six blind walks calling the
+    // Shelf's plain empty). Appended.
+    HerdMinds,        "Herds", "It minds a fighter this near (m)", Fixed, fx(10,1), fx(63,1);
+    HerdLane,         "Herds", "Half the lane its members leave him (m)", Fixed, 0, fx(6,1);
+    HerdWide,         "Herds", "They move aside at all this far to either side of him (m)", Fixed, fx(1,1), fx(30,1);
+    HerdLong,         "Herds", "and this far ahead of him and behind (m)", Fixed, fx(1,1), fx(40,1);
+    HerdBurst,        "Herds", "Struck, one beside the blow bursts away this far (m)", Fixed, 0, fx(12,1);
+    HerdBursts,       "Herds", "in", Frames, 1, 45;
+    HerdStays,        "Herds", "They stay scattered", Frames, 0, 60;
+    HerdGathers,      "Herds", "and come together again over", Frames, 1, 110;
+    HerdScattered,    "Herds", "A blow on a scattered herd is worth this share", Fixed, 0, fx(1,1);
+    HerdBurstReach,   "Herds", "and one this far from it not at all (m)", Fixed, fx(1,1), fx(40,1);
+    HerdMany,         "Herds", "There are this many in one", Int, 1, 57;
+    HerdSpread,       "Herds", "They stand this far about its middle (m)", Fixed, fx(2,1), fx(20,1);
+    HerdLongEach,     "Herds", "Each is this long (m)", Fixed, fx(1,2), fx(4,1);
+    HerdLeap,         "Herds", "Startled, one bounds this high (m)", Fixed, 0, fx(3,1);
+    HerdLeapLong,     "Herds", "and one bound is half this (m)", Fixed, fx(1,1), fx(8,1);
+    HerdLoose,        "Herds", "One stands off its even place by up to this share", Fixed, 0, fx(1,1);
+    HerdCore,         "Herds", "All but the stragglers keep within this share of the spread", Fixed, fx(1,10), fx(1,1);
+    HerdStragglers,   "Herds", "and one in this many is a straggler", Int, 1, 57;
+    HerdRound,         "Herds", "At the loosest one is nudged this far round the middle (turns)", Fixed, 0, fx(1,4);
+    BredRootSquare,   "Bred creatures", "A leg held out to the side has a haunch no deeper than this many times its length", Fixed, fx(1,4), fx(3,1);
+    BredRootFlier,    "Bred creatures", "A flier's haunches are this share of the rule", Fixed, fx(1,10), fx(1,1);
+    BredHeadUp,       "Bred creatures", "A head carried high looks up no steeper than this (the sine) before it is tipped level", Fixed, 0, fx(1,1);
+    BredHeadBack,     "Bred creatures", "A head carried high is tipped level in full while it leans ahead by this much (the sine), less as it is thrown back", Fixed, fx(1,100), fx(1,1);
+    BredLowTuck,      "Bred creatures", "A head hung low is drawn back up its neck by this share of its muzzle", Fixed, 0, fx(1,1);
+    BredOwnBuild,     "Bred creatures", "A light body has bare legs, a swallower and a long-necked shell an even trunk", Flag, 0, 1;
+    BredLight,        "Bred creatures", "A body lighter than this (its mass gene) has bare legs", Fixed, 0, fx(1,1);
+    BredBroadChest,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadBelly,   "Bred creatures", "A trunk broader than it is long: its middle is this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadHips,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadFront,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its width", Fixed, fx(1,4), fx(2,1);
+    BredBroadRear,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its width", Fixed, fx(1,4), fx(2,1);
+    BredBroadEnds,    "Bred creatures", "A trunk broader than it is long: its chest and its hips are each this share of its length", Fixed, fx(1,10), fx(2,5);
+    BredBroadMost,    "Bred creatures", "A trunk broader than it is long: and it is no wider than this many times its length", Fixed, fx(1,2), fx(4,1);
+    BredBackShows,    "Bred creatures", "At least this share of a sail or a ridge stands clear of the flesh under it", Fixed, 0, fx(1,1);
+    BredShellOver,    "Bred creatures", "A shell on a level back stands over the flesh by this share of the trunk's half-depth", Fixed, 0, fx(1,1);
+    BredLegRoom,      "Bred creatures", "A creature that splays its legs keeps this share of how far they stand out of rock", Fixed, 0, fx(3,2);
+    // **The climb out of the water, and the stroke** (2026-12-24, the owner:
+    // "you just appear on the land"; `state::climb_from_the_water`).
+    WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
+    WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
+    WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
+    // **A pod's glide** (`crate::glide`).
+    GlideSpeed,       "Glide", "Holding a pod, forward (m/s)", Fixed, fx(1,1), fx(30,1);
+    GlideSink,        "Glide", "Holding a pod, down (m/s)", Fixed, fx(1,2), fx(20,1);
+    GlideTurn,        "Glide", "Holding a pod, turns toward the look by (degrees a second)", Int, 5, 360;
+    GlideReach,       "Glide", "A pod is taken by hands this near it (m)", Fixed, fx(1,4), fx(4,1);
+    GlideEase,        "Glide", "Holding a pod, the frames it draws up over", Int, 1, 60;
+    GlideRegrow,      "Glide", "A pod grows back after", Frames, 1, 3600;
+    // Light catches, stone carries (`crate::catch`, the Underfall's climb).
+    // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
+    CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);
+    CatchDraw,        "Light catches", "Being drawn back takes, at the least", Frames, 30, 600;
+    CatchSpeed,       "Light catches", "Being drawn back is never faster than (m/s)", Fixed, fx(5,1), fx(80,1);
+    LiftEase,         "Light catches", "A slab takes this long to come to its speed, and to stop", Frames, 1, 120;
+    LiftBack,         "Light catches", "A slab left goes back this many times quicker", Int, 1, 6;
+    LiftOver,         "Light catches", "A jumper this high over a slab is riding it still (m)", Fixed, fx(1,1), fx(20,1);
+    // **What a landing costs, softened** (2026-12-24, `World::fall_softened`).
+    FallWater,        "Air", "Fall, into water this much of it is left (%)", Int, 0, 100;
+    FallWaterFrom,    "Air", "Fall, water from this deep takes it (m)", Fixed, fx(1,20), fx(3,2);
+    FallMost,         "Air", "Fall, in the Underfall never more than this much of a whole bar (%)", Int, 1, 100;
 }
 
 // ---------------------------------------------------------------------------
@@ -1875,6 +1988,9 @@ view_knobs! {
     // the rise by the distance it buys keeps the fighter in frame. Nought: no
     // cap (the rise alone, as it was).
     EyeRiseShare, "Eye bubble, rise at most this share of the eye's distance", Fixed, 0, fx(1,1);
+    // **Swimming, and in the air over a lake** (2026-12-24): the eye stays back
+    // and is never lower than this over the water. See `camera::clear_afloat`.
+    EyeOverWater, "Eye kept over water by (m)", Fixed, fx(1,10), fx(3,1);
 }
 
 /// Counted from the table rather than written down, the same way

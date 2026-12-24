@@ -64,6 +64,10 @@ const LEVEL_DATA: &[&str] = &[
     // units, sized against the real jumps measured by
     // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
     "course.rs",
+    // **The one-minute climb** (`underfall/seam.rs`): where its rests and
+    // slabs stand, how big and how high, in centimetres of the map -- level
+    // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.
+    "seam.rs",
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",
@@ -304,6 +308,18 @@ const EXEMPT: &[(&str, &str)] = &[
         "how deep in a rock counts as lost in it, for the way out of last resort between rock and water",
     ),
     (
+        "const AFLOAT_A_FRAME: Fx = Fx::ratio(1, 30)",
+        "How finely one camera's rule is blended into another's, in `camera`: half a second from the walker's to the swimmer's, so that neither cuts. Where the eye ends up is the Oven's `EyeOverWater`.",
+    ),
+    (
+        "pub const NEVER: u16 = u16::MAX",
+        "A mark, not a time, in `glide`: the clock of a pod that is not on the map. How long a taken one is gone is the Oven's `GlideRegrow`.",
+    ),
+    (
+        "roll(Fx::from_int(",
+        "The dice of a test in `arena` (`a_resolve_that_asks_first`), which throws bodies at the ground at random to compare two ways of resolving them. It is not compiled into the game.",
+    ),
+    (
         "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
         "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
     ),
@@ -340,8 +356,12 @@ const EXEMPT: &[(&str, &str)] = &[
         "Level data, like the homes' own coordinates in `breed::homes`: the least metres between any two of the Underfall's creatures' homes, which the three tables of points were laid out to and `tests/bred_world.rs` measures pair by pair. A different number is a different layout, not a different feel.",
     ),
     (
-        "const STEP: Fx = fx(2, 1)",
-        "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found and a wall beside it is not. Not a feel number; how far a swarm spreads is its gene.",
+        "const STEP: Fx = fx(1, 1)",
+        "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found, and what stands higher is kept off as a wall. Not a feel number; how far a swarm spreads is its gene.",
+    ),
+    (
+        "const HALF: Fx = fx(1, 2)",
+        "Half of `breed::swarm`'s own STEP above: the band over which a solid goes from stood on to kept off, so no member jumps as the middle steps up.",
     ),
     (
         "const GOLDEN: Fx = Fx::from_raw(25_033)",
@@ -1069,6 +1089,28 @@ const EXEMPT: &[(&str, &str)] = &[
         "A degeneracy guard, not a distance: straight up or down there is no horizontal \
          'sideways' for a cone to open into, and this is how near vertical counts as vertical. \
          Any small value does; nothing about the game feels different for a different one.",
+    ),
+    (
+        "const OFF: Fx = Fx::ratio(1, 16)",
+        "The dead band of a turn on the spot, in `breed::herd`: how far off the way he goes a \
+         herd's body may stand before it turns. Nobody sees that body: a herd keeps its members' \
+         places whichever way it faces, and the band only keeps the lane from swinging about.",
+    ),
+    (
+        "const ROUND: Fx = Fx::ratio(1, 64)",
+        "The other edge of the same dead band: how near the way he goes that turn ends.",
+    ),
+    (
+        "const SETTLES: i32 = 40",
+        "What is left of the eight bits a herd's clock has (`breed::herd::Note`) when its three \
+         beats, which are knobs, have had their most: the frames its lane opens again over, \
+         so that nobody jumps. A longer one does not fit the record.",
+    ),
+    (
+        "const STILL: Fx = Fx::ratio(1, 60)",
+        "A degeneracy guard, in `breed::herd`: under a metre a second a fighter is standing, and \
+         the way he goes is nothing to open a lane along. The slowest walk there is, guarding, \
+         is twice that.",
     ),
 ];
 

@@ -59,6 +59,16 @@ fn the_sky_shows_through_two_holes_and_nowhere_else() {
 /// course's stones is not asked.
 fn under_the_course(x: i32, z: i32) -> bool {
     let (px, pz) = (x * 100, z * 100);
+    // The climb's rests (`underfall::seam`) are stones hung in the hole like
+    // the rest of the course, and a stone is not a roof: left out.
+    if sim::underfall::seam::LAID
+        && sim::underfall::seam::RESTS.iter().any(|r| {
+            let reach = r.reach + 100;
+            (r.at.0 - px).abs() <= reach && (r.at.1 - pz).abs() <= reach
+        })
+    {
+        return true;
+    }
     sim::underfall::course::course().stands.iter().any(|s| {
         let r = s.radius_at(s.top - 1).max(match s.form {
             sim::underfall::course::Form::Slab { half, wide, .. } => half.max(wide),
@@ -145,7 +155,13 @@ fn every_crystal_hangs_from_the_roof() {
     let land = layout::land();
     let table = crystals::table();
     assert!(table.len() > 150);
-    for c in table {
+    // Or stands on a rest of the climb (`underfall::seam`), growing up.
+    let (stood, roof): (Vec<&crystals::Cluster>, Vec<&crystals::Cluster>) =
+        table.iter().partition(|c| c.dir.y.raw() > 0);
+    for c in stood {
+        assert!(sim::underfall::seam::lights().any(|l| l == *c), "{c:?}");
+    }
+    for c in roof {
         // The lowest rock over it, hidden boxes (the lid's) included, and off
         // the seams between boxes: a cluster is a few metres across.
         let (x, z) = (c.at.x, c.at.z);

@@ -6,6 +6,8 @@
 //! sets `ARENA_BUILD` itself; anything else asks git, and a machine without a
 //! checkout or without git says `dev`.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
@@ -46,21 +48,54 @@ fn watch(name: &str) {
     }
 }
 
-/// **The brush strokes, baked at compile time**: `look::strokes::stack`, the
+/// **The brush strokes, baked at compile time**: [`strokes::stack`], the
 /// stroke sheets stacked, written as a PNG into `OUT_DIR` for
 /// `src/paint.rs` to compile in. Drawn here rather than at start-up (a second
 /// or more, and ten in a debug build) or committed (a binary that has to be
-/// re-baked by hand when a knob moves). The sheet is a pure function of the
-/// `look` crate, so it is drawn again exactly when that crate changes.
+/// re-baked by hand when a knob moves).
+///
+/// **Drawn once, and kept in the target directory** under a hash of this file
+/// and of `strokes.rs`, which rests on nothing else. This script runs again at
+/// every commit, for the stamp, and drawing took 27 s each time in each of a
+/// gate's three builds (2026-12-24). It rests on that one file, as the
+/// `strokes` crate, and not on `look` for the same reason: `look` rests on
+/// `sim`, and as a build dependency had the whole simulation compiled a second
+/// time, for the machine doing the building, after every change to it.
 fn bake_strokes() {
-    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../look/src/strokes.rs");
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let path = out.join("strokes.png");
+    let mut hash = DefaultHasher::new();
+    include_str!("build.rs").hash(&mut hash);
+    include_str!("../look/src/strokes.rs").hash(&mut hash);
+    // The target directory is the one cargo keeps its note of the compiler in.
+    let kept = out
+        .ancestors()
+        .find(|a| a.join(".rustc_info.json").exists())
+        .map(|a| a.join(format!("strokes-{:016x}.png", hash.finish())));
+    if let Some(kept) = &kept
+        && std::fs::copy(kept, &path).is_ok()
+    {
+        return;
+    }
+    draw_strokes(&path);
+    // Whole or not at all: two builds may be drawing at once.
+    if let Some(kept) = &kept {
+        let part = kept.with_extension(format!("{}.part", std::process::id()));
+        if std::fs::copy(&path, &part).is_ok() {
+            let _ = std::fs::rename(&part, kept);
+        }
+    }
+}
+
+fn draw_strokes(path: &Path) {
     let (w, h) = (
-        look::strokes::SIZE as u32,
-        (look::strokes::SIZE * look::strokes::LAYERS) as u32,
+        strokes::SIZE as u32,
+        (strokes::SIZE * strokes::LAYERS) as u32,
     );
-    let px: Vec<u8> = look::strokes::stack().into_iter().flatten().collect();
-    let file = std::fs::File::create(&path).expect("write the strokes");
+    let px: Vec<u8> = strokes::stack().into_iter().flatten().collect();
+    let file = std::fs::File::create(path).expect("write the strokes");
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);

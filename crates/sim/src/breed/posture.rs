@@ -96,6 +96,9 @@ pub struct Posture {
     /// Its legs cannot lift it: the belly is on the floor and the legs
     /// splay out as paddles.
     pub bellied: bool,
+    /// Built without its flesh ([`super::build::flesh`]): the plan's tubes,
+    /// which are what it judges its own reach by ([`bare`]).
+    pub bare: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -903,8 +906,10 @@ impl Solver<'_> {
                     // A head that is the front of the body is lifted as
                     // the trunk is.
                     head = self.g.head != HeadKind::Merged
-                        && (matches!(part.name, "head" | "jaw" | "neck")
-                            || part.name.starts_with("horn"));
+                        && (matches!(
+                            part.name,
+                            "head" | "jaw" | "neck" | super::build::flesh::MUZZLE
+                        ) || part.name.starts_with("horn"));
                     ahead = body.centre(i).x > body.at(0).x;
                 }
             }
@@ -1371,6 +1376,15 @@ pub fn start_pitch(g: &Genome) -> Fx {
 /// How the genome stands. Deterministic: the same genome always gets the
 /// same posture.
 pub fn posture(g: &Genome) -> Posture {
+    stood(g, false)
+}
+
+/// How its plan's tubes stand, before any flesh.
+pub fn bare(g: &Genome) -> Posture {
+    stood(g, true)
+}
+
+fn stood(g: &Genome, bare: bool) -> Posture {
     let p = proportions(g);
     let mut stations = [StationPose::default(); STATIONS];
     for st in Station::ALL {
@@ -1424,6 +1438,7 @@ pub fn posture(g: &Genome) -> Posture {
             balanced: false,
             applied: Applied::default(),
             bellied: false,
+            bare,
         },
     };
     if g.stance != Stance::Limbless && g.pair_count() > 0 {

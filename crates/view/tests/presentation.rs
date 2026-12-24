@@ -748,6 +748,7 @@ fn input_at(action: Action, stride: f32, frame: u32) -> PoseInput {
         crouching: false,
         floating: false,
         swimming: false,
+        wade: None,
         crouched_for: 0,
         speed: 0.0,
         travel: [0.0, 0.0],
@@ -1546,8 +1547,11 @@ fn on_a_ledge(grip: sim::state::Grip, clock: u8, since: u8, along: f32) -> PoseI
         ledge: Some(view::interp::Hold {
             grip,
             clock,
+            length: 0,
             since,
             along,
+            time: since as f32,
+            rim: None,
         }),
         ..input_at(Action::Free, 0.0, 40)
     }

@@ -499,7 +499,119 @@ pub struct SidePush {
     pub normal: (Fx, Fx),
 }
 
+/// **A solid as a body standing beside it sees it**, flat, from a point: the
+/// half-plane that keeps off it. Every number changes smoothly as the point
+/// moves, which is what a swarm's members are placed by ([`Solid::hem`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Hem {
+    /// Unit, flat, from the point toward the solid's nearest face; for a
+    /// ring round the point, the way to its middle (metres, not unit).
+    pub nx: Fx,
+    pub nz: Fx,
+    /// How far off that face is.
+    pub off: Fx,
+    /// How far the solid reaches to either side of the way to it, along
+    /// `(-nz, nx)`, from the point.
+    pub from: Fx,
+    pub to: Fx,
+    /// Above nought: the point is in the hole of a ring this wide, and
+    /// `nx`, `nz` are where its middle is.
+    pub hole: Fx,
+    pub bottom: Fx,
+    pub top: Fx,
+}
+
 impl Solid {
+    /// **Its [`Hem`] from (x, z)**: `None` inside its footprint, or further
+    /// off than `reach`.
+    pub fn hem(&self, x: Fx, z: Fx, reach: Fx) -> Option<Hem> {
+        let (mx, mz) = self.middle();
+        let base = Hem {
+            bottom: self.min.y,
+            top: self.max.y,
+            ..Hem::default()
+        };
+        // A box of half sizes `hx`, `hz` about its middle, the point at
+        // (px, pz) from it: the way to the nearest point of it, and its
+        // corners' spread across that way.
+        let boxed = |px: Fx, pz: Fx, hx: Fx, hz: Fx| {
+            let dx = px.max(hx.neg()).min(hx).sub(px);
+            let dz = pz.max(hz.neg()).min(hz).sub(pz);
+            let v = V3::new(dx, Fx::ZERO, dz);
+            let off = crate::math::wide_flat_len(v);
+            if off <= Fx::ZERO || off >= reach {
+                return None;
+            }
+            let n = crate::math::wide_normalized(v);
+            let (mut from, mut to) = (Fx::ZERO, Fx::ZERO);
+            for (cx, cz) in [
+                (hx, hz),
+                (hx.neg(), hz),
+                (hx, hz.neg()),
+                (hx.neg(), hz.neg()),
+            ] {
+                let side = cz.sub(pz).mul(n.x).sub(cx.sub(px).mul(n.z));
+                from = from.min(side);
+                to = to.max(side);
+            }
+            Some((n.x, n.z, off, from, to))
+        };
+        let (nx, nz, off, from, to) = match self.shape {
+            Shape::Box => {
+                let hx = self.max.x.sub(mx);
+                let hz = self.max.z.sub(mz);
+                boxed(x.sub(mx), z.sub(mz), hx, hz)?
+            }
+            Shape::Turned {
+                half,
+                half_wide,
+                cos,
+                sin,
+            } => {
+                let (lx, lz) = self.local(x, z, cos, sin);
+                let (nx, nz, off, from, to) = boxed(lx, lz, half, half_wide)?;
+                (
+                    nx.mul(cos).sub(nz.mul(sin)),
+                    nx.mul(sin).add(nz.mul(cos)),
+                    off,
+                    from,
+                    to,
+                )
+            }
+            Shape::Round {
+                bottom,
+                top,
+                hollow,
+            } => {
+                let r = bottom.max(top);
+                let v = V3::new(mx.sub(x), Fx::ZERO, mz.sub(z));
+                let far = crate::math::wide_flat_len(v);
+                if far < hollow {
+                    return Some(Hem {
+                        nx: v.x,
+                        nz: v.z,
+                        hole: hollow,
+                        ..base
+                    });
+                }
+                let off = far.sub(r);
+                if off <= Fx::ZERO || off >= reach {
+                    return None;
+                }
+                let n = crate::math::wide_normalized(v);
+                (n.x, n.z, off, r.neg(), r)
+            }
+        };
+        Some(Hem {
+            nx,
+            nz,
+            off,
+            from,
+            to,
+            ..base
+        })
+    }
+
     /// **Is this box big enough to hold the camera off** (2026-10-20, from
     /// play): at least `Camera held off by a box this thick` on its thinnest
     /// side and `... this broad` on its middle one -- a wall, a crag, a
@@ -1451,6 +1563,20 @@ const CEILING_REACH: Fx = Fx::from_int(16);
 /// order.
 fn resolve_among(
     ground: &Terrain,
+    pos: V3,
+    vel: V3,
+    was_grounded: bool,
+    radius: Fx,
+    height: Fx,
+    step: Fx,
+) -> Resolved {
+    resolve_asking::<true>(ground, pos, vel, was_grounded, radius, height, step)
+}
+
+/// [`resolve_among`]; with `ASK` off, the walk through the boxes is always
+/// taken, which must come to the same (`tests::a_resolve_that_asks_first`).
+fn resolve_asking<const ASK: bool>(
+    ground: &Terrain,
     mut pos: V3,
     mut vel: V3,
     was_grounded: bool,
@@ -1490,8 +1616,26 @@ fn resolve_among(
             }
         }
 
+        // **Most frames touch nothing**, and are told so by the boxes at the
+        // body's own height alone. The walk below hands on the first box that
+        // moves the body, and until one does the body is where it was asked
+        // from -- so if none of these would, none of the rest does either, and
+        // the walk through every height is not taken.
         let reach = radius.add(RESOLVE_REACH);
-        for solid in ground.around(pos, reach) {
+        let (feet, head) = (pos.y, pos.y.add(height));
+        let touched = !ASK
+            || ground
+                .near_between(
+                    V3::new(pos.x.sub(reach), feet, pos.z.sub(reach)),
+                    V3::new(pos.x.add(reach), head, pos.z.add(reach)),
+                )
+                .any(|s| {
+                    head.raw() > s.min.y.raw()
+                        && feet.raw() < s.max.y.raw()
+                        && s.side_push(pos.x, pos.z, radius, feet, head).is_some()
+                });
+        let meets = touched.then(|| ground.around(pos, reach));
+        for solid in meets.into_iter().flatten() {
             let feet = pos.y;
             let head = pos.y.add(height);
             if head.raw() <= solid.min.y.raw() || feet.raw() >= solid.max.y.raw() {
@@ -1580,13 +1724,21 @@ fn resolve_among(
         if on_it && ground.on_land(pos.x, pos.z) && pos.y.raw() <= floor.add(SKIN).raw() {
             if let Some(down) = known.downhill(ground, pos.x, pos.z) {
                 let step = t::terrain_slide().mul(crate::DT);
-                pos.x = pos.x.add(down.x.mul(step));
-                pos.z = pos.z.add(down.z.mul(step));
-                let under = ground.relief_at(pos.x, pos.z);
-                if pos.y.raw() < under.raw() {
-                    pos.y = under;
+                let x = pos.x.add(down.x.mul(step));
+                let z = pos.z.add(down.z.mul(step));
+                // **A slide that comes back to where it began is footing**
+                // ([`slides_nowhere`]).
+                if slides_nowhere(ground, pos, down, (x, z), radius, height) {
+                    grounded = true;
+                } else {
+                    pos.x = x;
+                    pos.z = z;
+                    let under = ground.relief_at(pos.x, pos.z);
+                    if pos.y.raw() < under.raw() {
+                        pos.y = under;
+                    }
+                    grounded = false;
                 }
-                grounded = false;
             }
         }
 
@@ -1634,6 +1786,51 @@ fn resolve_among(
             wall_normal,
         }
     }
+}
+
+/// **Does a slide off steep ground come straight back?** (2026-12-24, from a
+/// Champion in the Underfall held for good, shaking, where a steep bank runs
+/// down into the face of a rock: ground too steep to stand on gives no jump,
+/// the bank slid them into the rock, and the rock put them back.) Looked at
+/// one move further on: what is solid where the slide ends puts the body out
+/// again, or the bank there slides it back. If that leaves it less than half a
+/// step from where it was, it is going nowhere, and it stands and can jump. A
+/// gutter that falls away still carries a body down it, and is no ladder; the
+/// foot of an open cliff still slides one off.
+fn slides_nowhere(
+    ground: &Terrain,
+    pos: V3,
+    down: V3,
+    (x, z): (Fx, Fx),
+    radius: Fx,
+    height: Fx,
+) -> bool {
+    let step = t::terrain_slide().mul(crate::DT);
+    let (feet, head) = (pos.y, pos.y.add(height));
+    let (mut nx, mut nz) = (x, z);
+    for solid in ground.around(V3::new(x, feet, z), radius.add(RESOLVE_REACH)) {
+        if head.raw() <= solid.min.y.raw() || feet.raw() >= solid.max.y.raw() {
+            continue;
+        }
+        if let Some(side) = solid.side_push(nx, nz, radius, feet, head) {
+            nx = nx.add(side.push.0);
+            nz = nz.add(side.push.1);
+        }
+    }
+    if (nx, nz) == (x, z) {
+        let Some(on) = ground.downhill(x, z) else {
+            return false;
+        };
+        // Told by the way it points before the ground is asked anything more:
+        // most banks go on as they began.
+        if on.x.mul(down.x).add(on.z.mul(down.z)).raw() >= 0 {
+            return false;
+        }
+        nx = x.add(on.x.mul(step));
+        nz = z.add(on.z.mul(step));
+    }
+    let got = V3::new(nx.sub(pos.x), Fx::ZERO, nz.sub(pos.z));
+    crate::math::wide_len(got).raw() < step.raw() / 2
 }
 
 /// How the ground reads at a point: [`Terrain::footing_at`].
@@ -1854,7 +2051,11 @@ fn off_the_face(vel: V3, side: SidePush) -> V3 {
 fn headroom(ground: &Terrain, at: V3, radius: Fx, height: Fx) -> bool {
     let feet = at.y.add(SKIN);
     let head = at.y.add(height);
-    !ground.around(at, radius).any(|s| {
+    let (lo, hi) = (
+        V3::new(at.x.sub(radius), feet, at.z.sub(radius)),
+        V3::new(at.x.add(radius), head, at.z.add(radius)),
+    );
+    !ground.near_between(lo, hi).any(|s| {
         s.min.y.raw() < head.raw()
             && s.max.y.raw() > feet.raw()
             && match s.shape {
@@ -1868,8 +2069,13 @@ fn supported_among(ground: &Terrain, pos: V3, radius: Fx) -> bool {
     if pos.y.sub(ground.relief_at(pos.x, pos.z)).abs().raw() <= SKIN.raw() {
         return true;
     }
+    // Only a top within a skin of the feet holds them up.
+    let (lo, hi) = (
+        V3::new(pos.x.sub(radius), pos.y.sub(SKIN), pos.z.sub(radius)),
+        V3::new(pos.x.add(radius), pos.y.add(SKIN), pos.z.add(radius)),
+    );
     ground
-        .around(pos, radius)
+        .near_between(lo, hi)
         .any(|s| s.over(pos.x, pos.z, radius) && pos.y.sub(s.max.y).abs().raw() <= SKIN.raw())
 }
 
@@ -2876,5 +3082,106 @@ impl Terrain {
             }
         }
         (pos, pos.sub(start))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **Asking first whether anything is touched changes nothing**: bodies
+    /// put in, on, under and beside boxes all over the two maps and in arenas
+    /// alone, resolved both ways, and the two queries that read only the boxes
+    /// at a body's height against reading them all.
+    #[test]
+    fn a_resolve_that_asks_first() {
+        let grounds = [
+            Terrain::placed(crate::atlas::underfall(), ArenaId::UNDERFALL.get()),
+            Terrain::placed(crate::atlas::valley(), ArenaId::HEARTH.get()),
+            Terrain::placed(crate::atlas::valley(), ArenaId::SPIRE.get()),
+            Terrain::placed(crate::atlas::valley(), ArenaId::WOOD.get()),
+            Terrain::bare(ArenaId::PROVING_GROUND.get()),
+            Terrain::bare(ArenaId::KILNWORKS.get()),
+        ];
+        let (radius, height, step) = (t::body_radius(), t::body_height(), t::step_over());
+        let mut seed = 1u64;
+        let mut roll = move |span: Fx| {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let r = (seed >> 33) as i64 % (2 * span.raw() as i64 + 1);
+            Fx::from_raw((r - span.raw() as i64) as i32)
+        };
+        let (mut moved, mut free) = (0u32, 0u32);
+        for g in &grounds {
+            let solids: Vec<Solid> = match g.atlas() {
+                Some(a) => a.solids.to_vec(),
+                None => g.arena.solids().to_vec(),
+            };
+            let tries = 60_000 / solids.len() + 1;
+            let stride = solids.len() / 60_000 + 1;
+            for s in solids.iter().step_by(stride) {
+                for k in 0..tries {
+                    let half = |a: Fx, b: Fx| Fx::from_raw((b.raw() - a.raw()) / 2);
+                    let out = Fx::ratio(1, 2);
+                    let (hx, hz) = (half(s.min.x, s.max.x), half(s.min.z, s.max.z));
+                    let at = V3::new(
+                        s.min.x.add(hx).add(roll(hx.add(out))),
+                        // Its top, its foot, or anywhere up it.
+                        match k % 3 {
+                            0 => s.max.y.add(roll(out)),
+                            1 => s.min.y.sub(height).add(roll(out)),
+                            _ => s.max.y.sub(roll(Fx::from_int(4)).abs()),
+                        },
+                        s.min.z.add(hz).add(roll(hz.add(out))),
+                    )
+                    .sub(g.origin());
+                    let vel = V3::new(
+                        roll(Fx::from_int(12)),
+                        roll(Fx::from_int(20)),
+                        roll(Fx::from_int(12)),
+                    );
+                    for was in [false, true] {
+                        let a = resolve_asking::<true>(g, at, vel, was, radius, height, step);
+                        let b = resolve_asking::<false>(g, at, vel, was, radius, height, step);
+                        assert_eq!(
+                            (a.pos, a.vel, a.grounded, a.wall, a.wall_normal),
+                            (b.pos, b.vel, b.grounded, b.wall, b.wall_normal),
+                            "{} at {at:?} going {vel:?}",
+                            g.arena.name
+                        );
+                        if a.pos == at { free += 1 } else { moved += 1 }
+                    }
+                    let holds = pos_held(g, at, radius);
+                    assert_eq!(supported_among(g, at, radius), holds, "held at {at:?}");
+                    assert_eq!(headroom(g, at, radius, height), room(g, at, radius, height));
+                }
+            }
+        }
+        assert!(
+            moved > 50_000 && free > 50_000,
+            "{moved} moved, {free} free"
+        );
+    }
+
+    /// [`supported_among`], reading every box round the body.
+    fn pos_held(g: &Terrain, pos: V3, radius: Fx) -> bool {
+        pos.y.sub(g.relief_at(pos.x, pos.z)).abs().raw() <= SKIN.raw()
+            || g.around(pos, radius).any(|s| {
+                s.over(pos.x, pos.z, radius) && pos.y.sub(s.max.y).abs().raw() <= SKIN.raw()
+            })
+    }
+
+    /// [`headroom`], reading every box round the body.
+    fn room(g: &Terrain, at: V3, radius: Fx, height: Fx) -> bool {
+        let (feet, head) = (at.y.add(SKIN), at.y.add(height));
+        !g.around(at, radius).any(|s| {
+            s.min.y.raw() < head.raw()
+                && s.max.y.raw() > feet.raw()
+                && match s.shape {
+                    Shape::Box => s.over(at.x, at.z, radius),
+                    _ => s.side_push(at.x, at.z, radius, feet, head).is_some(),
+                }
+        })
     }
 }

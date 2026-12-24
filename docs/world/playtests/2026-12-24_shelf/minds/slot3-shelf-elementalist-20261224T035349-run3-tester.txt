@@ -1,0 +1,79 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf elementalist" on a plateau beside a chasm. A many-legged crawler was 51 m off, and there was a tall pale spire and a mountain 360 m away.
+   frame 22-182: Looked around. Saw the long chasm with water and rocks far below, and open sky.
+   frame 558-838: Walked a trail of flat reddish slabs to the red crawler and a tall rock tower. I watched the crawler; it just stood.
+   frame 967: Threw a bolt (q) at it from 7 m and saw no damage.
+   frame 1030: Fire pillar (mmb) hit for 87. It started walking, and it wound up a rush at about frame 1050.
+   frame 1186-1314: Cataclysm (e) and bolt did no damage, with the crawler behind me or close under my aim.
+   frame 1764: The "fight" helper stopped with "none of these blows reaches b15" at 1.5 m.
+   frame 1893-3284: Backed off and used fire pillars until the crawler died.
+   frame 3679-5997: Walked to the rock tower and climbed it to the top (y 234.5) by its ledges.
+   frame 6021-6181: Looked all round from the top. Saw two spires, the chasm, distant creatures, orange dots and a mountain with a stair and a frame at its peak.
+   frame 6251: Jumped and pressed rmb in the air, expecting an air ball. I got an updraft that lifted me from y 234.5 to 239.4.
+   frame 6413-6725: Jumped off the tower toward the mountain, chaining updrafts. I landed hard and lost 887 hp, down to 113.
+   frame 6964-7303: A small spitting creature (1.2 m) hit me twice for 20. I dodged and killed it with fire pillars, ending at 73 hp.
+   frame 7343-9123: Travelled to the foot of the mountain.
+   frame 9123-10786: The climb helper climbed 0 m twice. I walked round until I found where the stair starts.
+   frame 11784: Climbed to y 213.5. The next step was 9.4 m up, beyond a jump or a catch.
+   frame 11904-14000: Tried updraft chains to reach it. I got to about y 220 each time and landed back on the same ledge.
+   frame 14060-14250: A forward updraft carried me off the ledge. "fell -- you wake at -21,24, whole". I was at full health in a huge cavern, beside a body and a lantern.
+   frame 14274-15103: Looked around at a lake, forest, giant tree, waterfall, a crag with a skeleton-like shape, a herd of lakestilts, a brackenmaw and a wrecked wagon. Walked to the wagon.
+   frame 16341-18417: Watched the brackenmaw creep toward the herd, stop with its head on the ground, creep again, then rush.
+   frame 18477-18608: It snapped, lost 210 hp (6790/7000, though I had done nothing to it), and the herd bolted.
+   frame 25828-26893: Walked to the crag and climbed onto it (y 82.5), past a big arched tunnel wall.
+   frame 27785-28181: The walk stopped at a drop. I leapt off toward the floating-stone column with updrafts and found myself back beside the body at -21,24, at full health. I saw no "fell" line this time.
+   frame 28229-28329: Looked at the body and its lantern from above, and tried crouch.
+   frame 29297: While walking to the herd across the water, the brackenmaw pounced on me (-60).
+   frame 29370-29662: Jumped out from under it, then fought it. It took small hits (70, 10, burn) and hit me for 78 and 60.
+   frame 30322-31054: Ran. It pounced once more (-60), then I got out of its sight in the forest (742 hp).
+   frame 31243-31445: Climbed a tree with branch ledges and updrafted on top of it.
+   frame 35510: Reached the foot of the waterfall column, which has floating stepping stones.
+   frame 40666: Climbed them, 196.7 m in 61 steps, and came out into open sky at the surface.
+   frame 40961-41183: Walked back to my starting spot, then cast cataclysm and a fire pillar by the chasm.
+
+2. The moments
+   Arrival:
+     Expected a small arena with one thing to fight. Got a wide open plateau with a chasm, a spire and a far mountain (frame 0). I turned all round and looked down over the edge before going anywhere (frames 22-142).
+     A second arrival at frame 14250 in the cavern was bigger. I expected a game-over after that fall and instead woke in a whole other world under the ground. I stopped, turned through all eight bearings and several more views, and dropped my plan for the mountain to explore it (frames 14274-15103).
+   First sight:
+     The first creature was listed as "a many-legged crawler" at frame 0, too far to make out. Up close it was a thin red thing with a raised neck (frame 598). I expected it to attack; it stood still, so I stood and watched it for 4 s (frame 838).
+   First fight:
+     Expected the bolt to hit because it was within reach; it did nothing (frame 967). The fire pillar did 87 (frame 1030). The crawler followed me, rushed now and then and never hurt me. My trouble was that it kept ending up behind or under me, so several casts missed (frames 1186-3031). It died at about frame 3280.
+   First death: did not die
+     Expected to die when I fell off the mountain at 73 hp. The game said "fell" and woke me whole in the cavern (frame 14250).
+
+3. Where I was lost, bored or stuck
+   frame 1764: The fight helper could not reach a crawler 1.5 m from me. I stepped back and used the fire pillar.
+   frames 1996-3095: The crawler kept vanishing behind me and I turned around repeatedly to find it. This was the dullest part.
+   frames 5006 and 9123-9934: "climb" said it was done or climbed 0 m although I could see steps. I changed the target or walked around.
+   frames 11784-14000: Stuck under the mountain's next step. I tried looking up from several angles and four updraft patterns. I never reached the peak.
+   frame 14693: "do goto" said there was no way on from a flat-looking ledge. Holding w got me off it.
+   frames 16871-18417: A long wait while the brackenmaw stalked. I was not bored, but each watch ended before anything happened.
+   frame 28181: Confused at being back beside the body with no message I could see saying why.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 41183: Standing by the chasm on the surface where I began, a fire pillar still burning. Something else: I decided to stop. I had passed the 10 minute and 100 command minimums and had climbed back out, which felt like a natural end.
+   What I still wanted to do next: reach the frame at the top of the mountain, look into the far "lid hole" 600 m off, see the four-legged and two-legged giants up close, and go to the giant tree. Nothing in the game stopped me except the mountain's 9.4 m step, which I had not solved; the rest was my choice.
+
+4. I wish I could ...
+   know that rmb in the air is an updraft (the button list only said "Air ball"; I was trying to learn my moves when I found it, frame 6251)
+   see how high and far an updraft chain would carry me before jumping off a tower (I was trying to glide to the mountain, frame 6413)
+   aim a spell downward or lock onto something small at my feet (I was trying to hit the crawler, frames 1186-1764)
+   see whether something was left alive or dead without turning round to look for it (I was trying to finish the crawler, frames 2089-3055)
+   heal (I was trying to carry on at 113 and then 73 hp, frames 6725-9123)
+   examine the body and the lantern (I was trying to find out who they were, frames 14414 and 28229)
+   go into the big arch in the crag (I was trying to see where it led, frames 25888-26893)
+
+5. It would be cool if ...
+   the frame at the top of the mountain could be seen into or did something when reached
+   the body by the lantern told a little about how it got there
+   the lakestilts reacted to me as someone who had watched them or driven the predator off
+   I could ride an updraft up beside the waterfall as well as climbing the stones
+
+6. Would I go on? Why, or why not?
+   Yes. The tower I could climb, the fall that turned out to lead somewhere, and watching the brackenmaw stalk the herd without it being about me all made me want to see what else was out there. The mountain peak is the thing I would go back for. Combat interested me less: my spells often missed things close to me.
+
+7. Answers at pauses
+   The game asked no question at a pause.
