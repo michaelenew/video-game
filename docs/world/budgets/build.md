@@ -228,7 +228,7 @@ machine** is not run again (`scripts/test-all.py --changed`, which
 and everything it calls is inside it, so a second run can only say the same.
 
 - **Always run:** a program whose own source opens a file, runs a program, or
-  reads the environment or a clock; and any program that failed or was never
+  reads the date; one whose environment settings differ; and any program that failed or was never
   seen to pass. Changing any data file in the repository, or the compiler, runs
   everything.
 - **What it saves** depends on the change. Anything in `crates/sim/src` changes

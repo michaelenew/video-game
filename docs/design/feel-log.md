@@ -11594,3 +11594,15 @@ rather than one: found nothing more. What is left is two gaps narrower than a
 body on the Underfall's rim, 134 and 158 m up, where nobody can be.
 
 Held by `crates/sim/tests/creases.rs`, which fails on the rule before it.
+
+### 2026-12-24 — PROPOSED, not merged: falls into water, and falls in the Underfall
+**Changed** Landing in water 0.3 m deep or more leaves a quarter of a fall to pay, and less the deeper,
+down to nothing at 1.6 m, where a body swims and it was free already. Shallower than 0.3 m it comes in evenly
+from dry ground. And no one fall in the Underfall takes more than a third of a whole bar. Knobs: `Fall, into
+water ...`, `... from this deep`, `... never more than`. The rule itself (nine metres free, then 25 a metre) stands,
+and dry falls everywhere else cost what they did.
+**Why** The owner's run of the 23rd, played back on its own build: falls were 2,351 of the damage. Two drops of
+36.7 m into 0.75 m of water took 693 and 694 of 1,000, a third of 27.7 m 468; both deaths followed one. The first
+fight began at a third of a bar. A hand's depth more and each had been free.
+**With it** the same three cost 115, 111 and 77; the 246 on to dry stone at (-9, 5, 554) stays.
+**Verdict** the owner's to give.

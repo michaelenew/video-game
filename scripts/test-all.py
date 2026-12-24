@@ -24,9 +24,10 @@ program of the same source, everything it calls is inside it, and these tests
 are pure, so running it again can only say the same. After a change to the
 simulation that is nearly nothing; after a mended test, a merge of drawings or
 of pages, it is nearly everything. Never left out: a program whose own source
-opens a file, runs another program, or reads the environment or a clock
-(OUTSIDE), and the tests of a program built with the commit's name in it, which
-is another file each time. Only a pass is kept, in target/test-passed.json,
+opens a file, runs another program, or reads the date or an environment
+variable it does not plainly name (OUTSIDE; what a named one is set to is kept
+with the pass), and the tests of a program built with the commit's name in it,
+which is another file each time. Only a pass is kept, in target/test-passed.json,
 with a digest of every data file in the repository: change one and all of it
 is run. The last line says how many were left out, and `scripts/gate.sh` takes
 GATE_ALL=1 to run every one.
@@ -47,8 +48,12 @@ TIMED = ("a_frame_of_simulation_fits_its_budget",
 
 
 # What a test may not do and still be left out: look at anything outside itself.
+# A stopwatch is not on the list: it times what is printed, and the tests that
+# are about time are TIMED. An environment variable asked for by name is not
+# either: what it is set to is kept with the pass (NAMED).
 OUTSIDE = re.compile(r"\bfs::|File::open|read_to_string|read_dir|std::process|Command::new"
-                     r"|env::(var|args|temp_dir)|SystemTime|Instant::now|TcpStream|UdpSocket")
+                     r"|env::(args|temp_dir)|env::var(_os)?\((?!\")|SystemTime|TcpStream|UdpSocket")
+NAMED = re.compile(r"env::var(?:_os)?\(\"(\w+)\"\)")
 
 
 def digest(path):
@@ -74,9 +79,11 @@ def data_digest():
     return h.hexdigest()
 
 
-def looks_outside(name, home, src):
-    """Does this program's own source look at anything but itself? A program
-    of a crate's own tests is asked of all that crate."""
+def settings_of(name, home, src):
+    """None if this program's own source looks at anything but itself;
+    otherwise what the environment variables it names are set to. A program of
+    a crate's own tests is asked of all that crate."""
+    settings = {}
     files = [src]
     if "(" in name:
         files = [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(home, "src")) for f in fs
@@ -89,9 +96,13 @@ def looks_outside(name, home, src):
     for f in files:
         if os.path.isfile(f):
             with open(f, encoding="utf-8") as g:
-                if OUTSIDE.search(g.read()):
-                    return True
-    return False
+                text = g.read()
+            if OUTSIDE.search(text):
+                return None
+            for v in NAMED.findall(text):
+                if v in os.environ:
+                    settings[v] = os.environ[v]
+    return "".join(" %s=%s" % kv for kv in sorted(settings.items()))
 
 
 def machine():
@@ -190,8 +201,9 @@ def main():
         if passed.get("data") != data:
             passed = {"data": data}
         for name, exe, home in programs:
-            if not looks_outside(name, home, sources[name]):
-                digests[name] = digest(exe)
+            settings = settings_of(name, home, sources[name])
+            if settings is not None:
+                digests[name] = digest(exe) + settings
         if changed:
             left_out = [q[0] for q in programs if passed.get(q[0]) == digests.get(q[0], "none")]
     crowd_programs = [q for q in programs if q[0] not in left_out]

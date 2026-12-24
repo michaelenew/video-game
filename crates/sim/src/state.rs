@@ -22585,12 +22585,47 @@ impl World {
     /// started with. See [`fall_rule`].
     fn land(&mut self, before: &[Player; MAX_PLAYERS]) {
         let lowest = self.terrain().lowest();
-        for (was, p) in before.iter().zip(self.players.iter_mut()) {
-            let damage = fall_rule_over(was, p, lowest);
-            if damage > 0 && p.health > 0 {
-                p.wound(damage);
+        for (i, was) in before.iter().enumerate() {
+            let damage = fall_rule_over(was, &mut self.players[i], lowest);
+            if damage > 0 && self.players[i].health > 0 {
+                let damage = self.fall_softened(&self.players[i], damage);
+                self.players[i].wound(damage);
             }
         }
+    }
+
+    /// **What is left to pay of a fall worth `damage`**, for the body as it has
+    /// landed (2026-12-24, the owner's own run: two drops of 37 m into three
+    /// quarters of a metre of water cost 693 and 694 of 1,000, and were most of
+    /// what killed them). Two rules:
+    ///
+    /// - **Water takes most of it**: `fall_water` of a hundredth is left in
+    ///   water as deep as `fall_water_from`, and less the deeper, down to
+    ///   nothing where a body would swim -- which already cost nothing, and
+    ///   a hand's depth less of water cost it all. Thinner than that it comes in
+    ///   evenly from dry ground.
+    /// - **In the Underfall no fall takes more than `fall_most`** hundredths of a
+    ///   whole bar.
+    pub fn fall_softened(&self, p: &Player, damage: i32) -> i32 {
+        let mut left = damage;
+        if self.valley.on
+            && let Some(w) = water::wet(&self.terrain(), p.pos)
+        {
+            let least = Fx::ratio(t::fall_water(), 100);
+            let (from, to) = (t::fall_water_from(), t::water_swim_from());
+            let share = if w.depth.raw() >= from.raw() {
+                let deep = w.depth.sub(from).div(to.sub(from).max(crate::arena::SKIN));
+                least.mul(Fx::ONE.sub(deep.min(Fx::ONE)))
+            } else {
+                let shallow = w.depth.div(from).max(Fx::ZERO);
+                Fx::ONE.sub(Fx::ONE.sub(least).mul(shallow))
+            };
+            left = Fx::from_int(left).mul(share).to_int();
+        }
+        if crate::underfall::is(self.arena) {
+            left = left.min(t::health_of(p.class) * t::fall_most() / 100);
+        }
+        left
     }
 
     /// **Every fire in the world this frame**: the effects that are fire
