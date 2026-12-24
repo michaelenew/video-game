@@ -84,14 +84,14 @@ pub(crate) const ON_IT: f32 = 2.5;
 /// No progress for this long is "stuck": twenty-five seconds.
 const PATIENCE: u32 = 1500;
 
-/// **How a walk is planned**, beyond where it goes. `Opts::OLD` is what `do goto` has always
-/// been; the bot's intents (`crate::bot`) ask for more.
+/// **How a walk is planned**, beyond where it goes. `Opts::walk` is what `do goto` is; the
+/// bot's intents (`crate::bot`) ask for more.
 #[derive(Clone, Copy)]
 pub(crate) struct Opts<'a> {
     /// Deep water may be swum (otherwise only from where the body already is).
     pub swim: bool,
     /// The highest top a landing is looked for above the feet, metres: the
-    /// class's own full jump for a bot, 2.0 for the old goto.
+    /// class's own full jump.
     pub rise: f32,
     /// What a frame spent wading (water over the ankles, short of a swim) adds
     /// to a leg's cost, in frames: a dry way is preferred, not required.
@@ -120,19 +120,34 @@ pub(crate) struct Opts<'a> {
 }
 
 impl Opts<'_> {
-    pub(crate) const OLD: Opts<'static> = Opts {
-        swim: false,
-        rise: 2.0,
-        wet: 0.0,
-        patience: PATIENCE,
-        top: None,
-        goal_y: None,
-        seen: None,
-        level: None,
-        under: None,
-        unhurt: false,
-        drops: false,
-    };
+    /// A plain walk to `goal` (map coordinates). To a place that stands higher than a walker
+    /// steps up, it looks for its steps as high as the class jumps: at 2 m and no more, as
+    /// every other walk looks, it could not find the way back up the Underfall's heaps, whose
+    /// treads rise 2.25 m (2026-12-24).
+    pub(crate) fn walk(w: &World, goal: V3) -> Opts<'static> {
+        const STEP: f32 = 2.0;
+        let me = &w.players[0];
+        let at = goal.sub(w.map_origin());
+        let over = V3::new(at.x, me.pos.y.add(Fx::from_int(60)), at.z);
+        let up = m(w.terrain().ground_under(over).sub(me.pos.y));
+        Opts {
+            swim: false,
+            rise: if up > STEP {
+                crate::jump::landing_rise(me.class)
+            } else {
+                STEP
+            },
+            wet: 0.0,
+            patience: PATIENCE,
+            top: None,
+            goal_y: None,
+            seen: None,
+            level: None,
+            under: None,
+            unhurt: false,
+            drops: false,
+        }
+    }
 }
 
 /// Frames a wading body makes no way before it jumps.
@@ -1284,7 +1299,7 @@ mod tests {
                 ..Path::default()
             };
             matches!(
-                path.frame(w, &gov, goal.add(w.map_origin()), 1.0, &Opts::OLD),
+                path.frame(w, &gov, goal.add(w.map_origin()), 1.0, &Opts::walk(w, goal.add(w.map_origin()))),
                 Err(Stop::Stuck(why)) if why.starts_with("no nearer the goal")
             )
         };
@@ -1373,7 +1388,7 @@ mod tests {
         assert!(!keep.is_empty(), "a creature to keep from: {me:?}");
         // Tops to land on are looked for round the fighter on rings out to 9 m,
         // so with the hunter 18 m off some of them are inside the margin.
-        let spots = candidates(&w, goal, &Opts::OLD);
+        let spots = candidates(&w, goal, &Opts::walk(&w, goal.add(w.map_origin())));
         assert!(spots.len() > 3, "tops to try");
         for (at, _) in spots {
             assert!(

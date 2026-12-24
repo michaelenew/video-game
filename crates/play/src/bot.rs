@@ -541,11 +541,12 @@ impl Session {
 
     pub(crate) fn run_bot(
         &mut self,
-        verb: Verb,
+        mut verb: Verb,
         target: Option<Target>,
         mut swim: bool,
         cap: u32,
     ) -> String {
+        let asked_verb = verb;
         let o = self.w.map_origin();
         let mut note = String::new();
         // Where the walk is planned to, if not at the target itself: a dry place and how near is there.
@@ -1046,6 +1047,19 @@ impl Session {
                     out = Out {
                         reason: "arrived",
                         why: match &target {
+                            // Come down to it is not "on top" (a walker who had dropped 16 m
+                            // off a tower was told so, 2026-12-24).
+                            Some(t)
+                                if asked_verb == Verb::Climb
+                                    && m(self.w.players[0].pos.y) < start_y - 0.5 =>
+                            {
+                                format!(
+                                    "at {} ({d:.1} m off): y {:.1} m, {:.1} m lower than you began",
+                                    t.label,
+                                    m(self.w.players[0].pos.y.add(o.y)),
+                                    start_y - m(self.w.players[0].pos.y),
+                                )
+                            }
                             Some(t) if verb == Verb::Climb => format!(
                                 "on top, at {} ({d:.1} m off): y {:.1} m, {:.1} m up in {steps} step{}",
                                 t.label,
@@ -1071,6 +1085,20 @@ impl Session {
                     break;
                 }
                 Err(Stop::Top(y)) => {
+                    // **A climb to a place on the ground, not to a landmark**, that has come to
+                    // the end of its stones short of it: the highest stone near is not the way
+                    // there, and a climb never comes down to go round. Walked to from here.
+                    if verb == Verb::Climb
+                        && let Some(t) = target.as_ref().filter(|t| t.plain && t.ent.is_none())
+                        && t.top.is_some_and(|top| {
+                            top - (m(self.w.players[0].pos.y) + m(o.y)) > crate::path::TOP_NEAR
+                        })
+                    {
+                        verb = Verb::Go;
+                        path = Path::default();
+                        mark = (self.w.frame, self.w.players[0].pos);
+                        continue;
+                    }
                     let words = self.top_words(start_y, highest.max(y), steps);
                     // A target far over the stones is not "on top": how far short, in metres.
                     // ... and a target the stones went past is asked for no more: say what it was.
@@ -1387,7 +1415,8 @@ impl Session {
             out.reason,
             "arrived" | "done" | "cannot" | "dead" | "won" | "over"
         );
-        self.did = Some((!finished).then(|| crate::strip::Held::bot(verb, target, swim, cap, ran)));
+        self.did =
+            Some((!finished).then(|| crate::strip::Held::bot(asked_verb, target, swim, cap, ran)));
         let mut reply = format!("{note}{said}{}", self.timed(ran, &all));
         if !passed_by.is_empty() {
             let more = passed_by.len().saturating_sub(6);
