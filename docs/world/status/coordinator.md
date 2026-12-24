@@ -2165,3 +2165,11 @@ Underfall round 13 goes now.
 - All seven leads parked at the hold. Wake set for 00:10Z with the
   owner's order: Underfall (trunks, climb's proof, roof), Look (swim,
   grown bodies), Creature (animals in rock), then Engine, Systems, Shelf.
+
+## 2026-12-24 00:40 UTC — Creature's pack animals fall merged
+
+- Window opened 00:05Z: Underfall, Look, Creature woken, two workers each.
+- Merged whole (fast-forward): `claude/world-creatures` b6c2b62f (code
+  6d236862). Sits on e7c430e7; gate PASS 498 s, 3396 passed, TIMING OK. A
+  killed Lakestilt topples and sinks; other pack animals roll over. Not
+  seen in the game's picture.
