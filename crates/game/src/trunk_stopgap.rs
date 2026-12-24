@@ -122,6 +122,60 @@ fn tree(offset: Vec3, bark: [f32; 3], brush: &Brush) -> Loft {
         let e = section(len);
         out.face([e[0], e[1], e[2], e[3]], bark, brush);
     }
+    // The way: the limbs leaning in underneath, the rests and the collars.
+    let limb = look::tint::mix(bark, [0.86, 0.80, 0.66], 0.35);
+    for l in root::LIMBS.iter() {
+        let len = root::limb_length(l);
+        let section = |s: i32| -> [Vec3; 4] {
+            let n = root::limb_at(l, s);
+            let (a, b) = (root::limb_at(l, s - 200), root::limb_at(l, s + 200));
+            let along = Vec3::new(m(b.x - a.x), 0.0, m(b.z - a.z)).normalize_or_zero();
+            let side = Vec3::new(-along.z, 0.0, along.x);
+            let p = Vec3::new(m(n.x), 0.0, m(n.z)) - offset;
+            let at = |w: i32, y: i32| p + side * m(w) + Vec3::Y * (m(y) - offset.y);
+            let low = n.top - root::limb_deep(n.half);
+            [
+                at(-n.half * 2 / 3, low),
+                at(-n.half, n.top),
+                at(n.half, n.top),
+                at(n.half * 2 / 3, low),
+            ]
+        };
+        let mut s = 0;
+        while s < len {
+            let next = (s + 150).min(len);
+            out.band(&section(s), &section(next), true, limb, brush);
+            s = next;
+        }
+        for e in [section(0), section(len)] {
+            out.face([e[0], e[1], e[2], e[3]], limb, brush);
+            out.face([e[3], e[2], e[1], e[0]], limb, brush);
+        }
+    }
+    let rounds = root::RESTS
+        .iter()
+        .map(root::rest_solid)
+        .chain(root::LIMBS.iter().map(root::collar));
+    for s in rounds {
+        let Shape::Round { bottom, top, .. } = s.shape else {
+            continue;
+        };
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let (x, z) = s.middle();
+        let c = Vec3::new(f(x), 0.0, f(z)) - offset;
+        let ring = |r: f32, y: f32| -> Vec<Vec3> {
+            (0..24)
+                .map(|i| {
+                    let a = -(i as f32) / 24.0 * std::f32::consts::TAU;
+                    c + Vec3::new(a.cos(), 0.0, a.sin()) * r + Vec3::Y * (y - offset.y)
+                })
+                .collect()
+        };
+        let (low, high) = (ring(f(bottom), f(s.min.y)), ring(f(top), f(s.max.y)));
+        out.band(&low, &high, true, limb, brush);
+        out.band(&high, &ring(0.0, f(s.max.y)), true, limb, brush);
+        out.band(&ring(0.0, f(s.min.y)), &low, true, limb, brush);
+    }
     out
 }
 
