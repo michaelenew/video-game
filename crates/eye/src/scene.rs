@@ -119,6 +119,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     land(&mut cv, &ground, &style, range, id);
     solids(&mut cv, &ground, &style, range, feet);
     raised(&mut cv, world, &style);
+    crate::climb::crystals(&mut cv, world, seat, range);
     if sim::underfall::is(id) {
         crate::growth::draw(&mut cv, &ground, &style.pal, range, feet);
     }
@@ -148,6 +149,11 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     } else {
         crate::spells::draw(&mut cv, world, range, &shimmer)
     };
+    let lamps = if opts.survey {
+        Vec::new()
+    } else {
+        crate::climb::lights(&mut cv, world, seat, range)
+    };
 
     let (tag, inv) = (cv.tag.clone(), cv.inv.clone());
     let (focal, eye, fwd) = (cv.focal, cv.eye, cv.fwd);
@@ -165,6 +171,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         px,
         labels,
         bright,
+        lamps,
         depth: crate::words::Depth {
             tag,
             inv,
@@ -372,7 +379,11 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
 fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, feet: V) {
     let chest = add(feet, [0.0, 1.2, 0.0]);
     let eye = V3::new(fx(cv.eye[0]), fx(cv.eye[1]), fx(cv.eye[2]));
+    let rods = sim::underfall::seam::solids();
     for s in ground.around(eye, fx(range)) {
+        if crate::climb::hidden(&s, ground.arena.id, &rods) {
+            continue;
+        }
         let c = [
             (f(s.min.x) + f(s.max.x)) * 0.5,
             (f(s.min.y) + f(s.max.y)) * 0.5,
@@ -729,7 +740,9 @@ fn bodies(
         // dims it a little under the crosshair and she still sees it; at a
         // fifth hidden it was dropped, which is every level look, and tester
         // after tester did not know which figure they were.
-        if !world.is_present(i) || (i == seat && hidden > 0.6) {
+        // Nor is one the climb's light has caught: they are light
+        // (`climb::lights`).
+        if !world.is_present(i) || (i == seat && hidden > 0.6) || p.drawn > 0 {
             continue;
         }
         let base = v3(p.pos);

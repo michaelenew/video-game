@@ -532,3 +532,88 @@ fn the_dying_hunter_is_drawn_beside_the_one_who_wakes() {
     }
     assert!(flame >= 4, "only {flame} pixels of a lit lantern");
 }
+
+/// A fighter on the Underfall's climb: feet at a map point, `lit` rests
+/// lit, looking at another map point.
+fn on_the_climb(feet: [i32; 3], at: [i32; 3], lit: u8) -> (World, eye::Options) {
+    let mut w = World::arrive(
+        [Class::Champion],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    let o = w.map_origin();
+    let cm = |v: i32| sim::Fx::ratio(v, 100);
+    w.players[0].pos = sim::V3::new(
+        cm(feet[0]).sub(o.x),
+        cm(feet[1]).sub(o.y),
+        cm(feet[2]).sub(o.z),
+    );
+    w.players[0].lit = lit;
+    let p = |v: [i32; 3]| [0, 1, 2].map(|k| v[k] as f32 / 100.0);
+    let mut opts = eye::Options::new(480, 270);
+    opts.overlay = false;
+    opts.look = Some(eye::Look::toward(p(feet), p(at)));
+    (w, opts)
+}
+
+const FIRST_STONE: [i32; 3] = [-800, 545, 55250];
+const FIRST_SLAB: [i32; 3] = [-1030, 450, 56140];
+
+/// **A slab that rises says so on the picture and in the words**, more while
+/// it rises, and not when it is not looked at.
+#[test]
+fn a_slabs_light_is_on_the_picture_and_in_the_words() {
+    let (mut w, mut opts) = on_the_climb(FIRST_STONE, FIRST_SLAB, 1);
+    let said = |w: &World, o: &eye::Options| eye::words::describe(&eye::draw_with(w, 0, o));
+    let waiting = said(&w, &opts);
+    assert!(
+        waiting
+            .iter()
+            .any(|l| l.starts_with("a pale blue glow along the edge of a slab")),
+        "{waiting:?}"
+    );
+    let before = eye::draw_with(&w, 0, &opts);
+    w.lifts[0] = 30;
+    let rising = said(&w, &opts);
+    assert!(
+        rising.iter().any(|l| l.contains("light streaming down")),
+        "{rising:?}"
+    );
+    assert!(before.px != eye::draw_with(&w, 0, &opts).px);
+    let mut away = opts.look.unwrap();
+    away.aim = away.aim.wrapping_add(0x8000);
+    opts.look = Some(away);
+    let behind = said(&w, &opts);
+    assert!(
+        !behind.iter().any(|l| l.contains("edge of a slab")),
+        "{behind:?}"
+    );
+}
+
+/// **A great crystal is dark until reached and lit after**, and the picture of
+/// either is the same every time.
+#[test]
+fn a_crystal_changes_when_it_is_lit() {
+    let (mut w, opts) = on_the_climb(FIRST_STONE, [-590, 650, 55560], 0);
+    let next = eye::draw_with(&w, 0, &opts);
+    assert_eq!(next.px, eye::draw_with(&w, 0, &opts).px);
+    w.players[0].lit = 1;
+    let lit = eye::draw_with(&w, 0, &opts);
+    assert_eq!(lit.px, eye::draw_with(&w, 0, &opts).px);
+    let differ = next.px.iter().zip(&lit.px).filter(|(a, b)| a != b).count();
+    assert!(differ > 500, "{differ} pixels");
+    let words = |i: &eye::Image| eye::words::describe(i).join("\n");
+    assert!(
+        words(&next).contains("thin shaft of light"),
+        "{}",
+        words(&next)
+    );
+    assert!(
+        words(&lit).contains("a brightly glowing blue crystal"),
+        "{}",
+        words(&lit)
+    );
+}
