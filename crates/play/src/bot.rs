@@ -332,9 +332,17 @@ impl Session {
         let mx = m(me.x.add(o.x));
         let x = mx.clamp(lm.foot[0] - lm.half, lm.foot[0] + lm.half);
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        // The great fall is gone to at its water's face, not the middle of the
+        // box it is named at: with the old foot's pillar gone, a swim from the
+        // west shore stops 46 m short of that middle.
+        let z = if lm.name == "waterfall" {
+            lm.foot[2].min(sim::underfall::rent::FALLS[0].tip as f32)
+        } else {
+            lm.foot[2]
+        };
         Ok(Target {
             label: lm.name.to_string(),
-            at: V3::new(f(x), f(lm.foot[1]), f(lm.foot[2])),
+            at: V3::new(f(x), f(lm.foot[1]), f(z)),
             arrive: if climbing {
                 ARRIVE
             } else {

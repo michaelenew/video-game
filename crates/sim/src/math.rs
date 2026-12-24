@@ -255,6 +255,25 @@ pub fn ray_hits_solid(from: V3, dir: V3, s: &crate::arena::Solid, fat: Fx) -> Op
     }
 }
 
+/// **Does this solid leave a body's lines alone?** Each of `offsets` carried
+/// from `a` to `b` -- the few straight lines that stand for a body going that
+/// way -- clear of `s`. What a catch asks of one solid after another
+/// (`crate::catch`), with its own box asked first.
+pub fn lines_miss(a: V3, b: V3, offsets: &[V3], s: &crate::arena::Solid) -> bool {
+    let d = b.sub(a);
+    let far = wide_len(d);
+    if far.raw() <= 0 {
+        return true;
+    }
+    let dir = d.scale(Fx::ONE.div(far));
+    offsets.iter().all(|&off| {
+        let from = a.add(off);
+        let (lo, hi) = segment_box(from, b.add(off), Fx::ZERO);
+        !solid_in_box(s, lo, hi)
+            || ray_hits_solid(from, dir, s, Fx::ZERO).is_none_or(|at| at.raw() >= far.raw())
+    })
+}
+
 /// **The box that holds a segment**, grown by `skin` all round: the coarse
 /// test a line makes before it asks a solid anything. A solid whose own box
 /// stands clear of it ([`solid_in_box`]) cannot be on the line, whatever its

@@ -50,6 +50,7 @@ fn the_sky_shows_through_two_holes_and_nowhere_else() {
             }
         }
     }
+    println!("{open} open, {shut} shut");
     assert!(open > 500 && shut > 50_000, "{open} open, {shut} shut");
 }
 
@@ -69,12 +70,27 @@ fn under_the_course(x: i32, z: i32) -> bool {
     {
         return true;
     }
+    // The broken slabs of the way off at the top (`underfall::summit::SPUR`)
+    // are stones of the climb too, by their own footprint and the same metre.
+    // They passed unasked while the old climb's second stone hung under one
+    // of them, at (-20, 534).
+    if under_the_spur(x, z) {
+        return true;
+    }
     sim::underfall::course::course().stands.iter().any(|s| {
         let r = s.radius_at(s.top - 1).max(match s.form {
             sim::underfall::course::Form::Slab { half, wide, .. } => half.max(wide),
             _ => 0,
         }) + 100;
         (s.at.0 - px).abs() <= r && (s.at.1 - pz).abs() <= r
+    })
+}
+
+fn under_the_spur(x: i32, z: i32) -> bool {
+    use sim::underfall::summit;
+    summit::SPUR.iter().any(|slab| {
+        let s = summit::slab_solid(slab);
+        s.covers_at(Fx::from_int(x), Fx::from_int(z), s.max.y, Fx::ONE)
     })
 }
 

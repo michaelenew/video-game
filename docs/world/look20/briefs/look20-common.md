@@ -7,3 +7,5 @@ Read /home/user/video-game/target/look15-brief.md first: it binds you, but pictu
 - Builds through /home/user/video-game/target/look-queue.sh. ONE game running at a time a worker: four at once ran the machine out of memory twice.
 - Pictures judged at the fighter's own camera first. Look at every picture yourself with Read.
 - Commit in small steps. Do not push, open a PR, or run gate.sh.
+
+QUEUE (lead, 08:10Z): the queue is for builds, tests and bakes only. Pictures and films run outside it, one game at a time a worker; never a whole round of pictures inside one hold of the queue.
