@@ -11437,7 +11437,9 @@ or big stone outcroppings."
 the land, no fewer stops); springing a clinger clear of its wall in one frame (a
 1.7 m jump on screen).
 **Not done** a swarm's members still cross rock in a rush; row 25 sinks into one
-bank; legs still go through stones (2.6% of frames, 8.9% before).
+bank; legs still go through stones (1.7% of frames, 8.9%
+before; row 26 lay with a foot in one for half of its time until its sleeping place
+was made to clear its legs too).
 **Verdict** open, not yet played.
 
 ## 2026-12-24: a quarrel on the Shelf's empty stretch
