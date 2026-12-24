@@ -98,7 +98,13 @@ fn nodes() -> Vec<Node> {
             });
         }
     }
-    for h in spray::heaps() {
+    // The hill's treads stand only with the high crag laid.
+    let heaps = if layout::CRAG_LAID {
+        spray::heaps()
+    } else {
+        Vec::new()
+    };
+    for h in heaps {
         for (i, l) in h.stands.iter().enumerate() {
             out.push(Node {
                 name: format!("{} tread {i}", h.name),

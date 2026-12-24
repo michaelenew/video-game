@@ -328,7 +328,12 @@ fn keepouts() -> Vec<Keep> {
     // The hill's ways up (`super::spray`): a tread is a place to stand, and
     // nothing solid grows on it or a metre round it; nor on the entries and
     // the summit's pads, nor round the den and the foot of its way.
-    for w in super::spray::WAYS {
+    let ways: &[super::spray::WaySpec] = if super::layout::CRAG_LAID {
+        &super::spray::WAYS
+    } else {
+        &[]
+    };
+    for w in ways {
         for t in w.treads {
             out.push(Keep::Rect(
                 t.x.0 - 100,
@@ -340,6 +345,11 @@ fn keepouts() -> Vec<Keep> {
         for p in [w.entry, w.cap] {
             out.push(Keep::Seg((p.0, p.1), (p.0, p.1), 300));
         }
+    }
+    // The builder's stones on the low hill (`super::perch`).
+    if !super::layout::CRAG_LAID {
+        let (x, z, ..) = super::perch::STANDING;
+        out.push(Keep::Seg((x, z), (x, z), 1100));
     }
     // The fall's course (`super::course`): nothing solid grows in its foot.
     let (cx0, cx1, cz0, cz1) = super::course::footprint();
@@ -962,6 +972,9 @@ pub fn lee(x: i32, z: i32) -> i32 {
 /// **How trodden**, `0..=1000`: the herd's and the hunter's ground, the way
 /// down's walking line, the carcass and the prints, and nothing else: the bank between is grass.
 pub fn trodden(x: i32, z: i32) -> i32 {
+    if lookout(x, z) {
+        return 1000;
+    }
     let gr = g();
     trodden_in(&gr.tracks, &gr.line, x, z)
 }
@@ -1043,7 +1056,28 @@ fn wander(a: (i32, i32), b: (i32, i32), hw: i32, var: i32, off: i32, x: i32, z: 
 
 /// **Bare stone**, `0..=1000`: see the module doc.
 pub fn rock(x: i32, z: i32) -> i32 {
-    look(&g().f.rock, x, z)
+    let found = look(&g().f.rock, x, z);
+    if lookout(x, z) {
+        return found.max(850);
+    }
+    found
+}
+
+/// **The builder's lookout on the low hill** (`layout::CRAG_LAID` off): the
+/// ring's floor and the brow toward the great trunk and the fall, where people
+/// stand to look. Stony and short there, so no tall grass stands before the
+/// view (the meadow is drawn from [`trodden`] and [`rock`]). Nothing of the
+/// table is laid from this.
+fn lookout(x: i32, z: i32) -> bool {
+    if super::layout::CRAG_LAID {
+        return false;
+    }
+    let within = |cx: i32, cz: i32, r: i64| {
+        let (dx, dz) = ((x - cx) as i64, (z - cz) as i64);
+        dx * dx + dz * dz <= r * r
+    };
+    let (sx, sz, ..) = super::perch::STANDING;
+    within(sx, sz, 1300) || within(-18600, 37300, 1700) || within(-14800, 32400, 1700)
 }
 
 // ----------------------------------------------------------------- habitat
@@ -1782,14 +1816,101 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
     let before = plants.len();
     let mut thinned = b.thinned;
     plants.retain(|p| {
-        let out = blocks_lens(&gr.lens, p);
+        let out = blocks_lens(&gr.lens, p) || hides_the_foot(p) || thinned_off_the_hill(p);
         if out {
             thinned[p.kind as usize] += 1;
         }
         !out
     });
     let _ = before;
+    thickets(&gr.land, &mut plants);
     (plants, thinned)
+}
+
+/// **Is this a tree that stands before the great trunk's foot as the wake
+/// ledge sees it**, with the low hill (`layout::CRAG_LAID` off)? The eye is at
+/// about map (-21, 19), 47 m up; the trees thinned are those between it and
+/// the trunk's right-hand part (the hill's side) whose head stands into the
+/// sight of the water at the trunk's foot.
+fn hides_the_foot(p: &Plant) -> bool {
+    if super::layout::CRAG_LAID || p.kind != Kind::Tree {
+        return false;
+    }
+    // And the trees round the builder's ring, which would stand before the
+    // view from the top.
+    let (sx, sz, ..) = super::perch::STANDING;
+    let (dx, dz) = ((p.x - sx) as i64, (p.z - sz) as i64);
+    if dx * dx + dz * dz < 2600 * 2600 {
+        return true;
+    }
+    let (across, along) = ((-2100 - p.x) as i64, (p.z - 1900) as i64);
+    // Between 20 and 29 degrees off `+z` toward `-x`, out to the trunk.
+    if along <= 0 || p.z > 52000 || across * 1000 < along * 364 || across * 1000 > along * 554 {
+        return false;
+    }
+    let far = along * 1100 / 1000;
+    let sight = 4700 - 4200 * far / 58100;
+    (p.y + p.h) as i64 > sight
+}
+
+/// **Where things grow on the low hill**: `(x, z, radius, bushes)`, map
+/// centimetres -- the thicket in the hollow, a smaller one on the north flank
+/// and a knot under the south-west stones. Everywhere else on the hill is
+/// turf and stone: nothing dotted evenly.
+const THICKETS: [(i32, i32, i32, u32); 4] = [
+    (-14700, 36500, 1000, 58),
+    (-13900, 37500, 700, 14),
+    (-16200, 40000, 800, 18),
+    (-18400, 33000, 600, 9),
+];
+
+/// Is this a plant of the low hill's own ground that stands outside every
+/// thicket?
+fn thinned_off_the_hill(p: &Plant) -> bool {
+    if super::layout::CRAG_LAID || matches!(p.kind, Kind::Reed | Kind::Sedge) {
+        return false;
+    }
+    let within = |x: i32, z: i32, r: i32| {
+        let (dx, dz) = ((p.x - x) as i64, (p.z - z) as i64);
+        dx * dx + dz * dz < (r as i64) * (r as i64)
+    };
+    super::layout::LOW_HILL
+        .iter()
+        .any(|&(x, z, r, h)| h > 0 && within(x, z, r * 9 / 10))
+        && !THICKETS.iter().any(|&(x, z, r, _)| within(x, z, r))
+}
+
+/// The thickets' own bushes: thickest in the middle, no two alike.
+fn thickets(land: &Land, plants: &mut Vec<Plant>) {
+    if super::layout::CRAG_LAID {
+        return;
+    }
+    for (n, &(x, z, r, count)) in THICKETS.iter().enumerate() {
+        for k in 0..count as i32 {
+            let h = hash(0x7411, n as i32, k, 3);
+            // Two draws averaged, each way: crowded toward the middle.
+            let d = |a: u32, b: u32| {
+                ((a % (2 * r as u32)) as i32 + (b % (2 * r as u32)) as i32) / 2 - r
+            };
+            let (px, pz) = (
+                x + d(h, h >> 7),
+                z + d(h >> 13, hash(0x7412, k, n as i32, 4)),
+            );
+            let size = 60 + (hash(0x7413, n as i32, k, 5) % 150) as i32;
+            plants.push(Plant {
+                kind: Kind::Bush,
+                x: px,
+                z: pz,
+                y: surface(land, px, pz),
+                r: size,
+                h: size * (70 + (h % 50) as i32) / 100,
+                yaw: (h >> 9) as u16,
+                variant: (h % 4) as u8,
+                sink: 0,
+                hard: false,
+            });
+        }
+    }
 }
 
 /// A cheap test off the coarse grids that a kind can be here at all.

@@ -1079,8 +1079,12 @@ pub fn mouth() -> ([i32; 3], [i32; 3]) {
 /// the foot's own, the other spill, and the blocks that fell beside it.
 pub fn blocks() -> Vec<Solid> {
     let mut out: Vec<Solid> = Vec::new();
-    for h in heaps() {
-        out.extend(h.boxes.iter().copied());
+    // The treads are the high crag's (`layout::CRAG_LAID`): the low hill is
+    // walked up.
+    if super::layout::CRAG_LAID {
+        for h in heaps() {
+            out.extend(h.boxes.iter().copied());
+        }
     }
     for l in foot() {
         if l.top != PORCH_TOP && l.top != SPILLS[0].2 {
