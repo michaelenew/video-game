@@ -908,6 +908,11 @@ pub fn solid_mesh(
             None => {}
         }
     }
+    // **The way back up** (`sim::underfall::debris`), square or turned:
+    // fallen blocks of the Lip's own cliff (`forms::rubble::way_back`).
+    if look.id == ArenaId::UNDERFALL && sim::underfall::debris::heap(solid).is_some() {
+        return Some((crate::forms::rubble::way_back(solid, palette), None, at));
+    }
     // **A rock of the way down** (`sim::underfall::ledge`): the landing, a
     // pillar, a shelf or an apron is drawn whole from its outline, hung from
     // the last slice of its collision, which is the one box of it in view.
