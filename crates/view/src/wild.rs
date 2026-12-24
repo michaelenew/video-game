@@ -125,15 +125,45 @@ fn eased(x: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
+type P = [f32; 3];
+
 /// A vector of the simulation's as the drawing's.
-fn three(v: sim::V3) -> [f32; 3] {
+fn three(v: sim::V3) -> P {
     let f = |x: Fx| x.raw() as f32 / 65536.0;
     [f(v.x), f(v.y), f(v.z)]
 }
 
-fn back(v: [f32; 3]) -> sim::V3 {
+fn back(v: P) -> sim::V3 {
     let x = |k: f32| Fx::from_raw((k * 65536.0) as i32);
     sim::V3::new(x(v[0]), x(v[1]), x(v[2]))
+}
+
+fn add(a: P, b: P) -> P {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn sub(a: P, b: P) -> P {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn times(a: P, k: f32) -> P {
+    [a[0] * k, a[1] * k, a[2] * k]
+}
+
+fn dot(a: P, b: P) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: P, b: P) -> P {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn unit(v: P) -> P {
+    times(v, 1.0 / dot(v, v).sqrt().max(1e-6))
 }
 
 /// The lowest and highest a box reaches.
@@ -145,6 +175,12 @@ fn ends(b: &world::PartBox) -> (f32, f32) {
     (at - reach, at + reach)
 }
 
+/// How far a box reaches up or down from its middle.
+fn reach(b: &world::PartBox) -> f32 {
+    let (lo, hi) = ends(b);
+    (hi - lo) * 0.5
+}
+
 fn span(boxes: &[world::PartBox]) -> (f32, f32) {
     boxes
         .iter()
@@ -152,144 +188,389 @@ fn span(boxes: &[world::PartBox]) -> (f32, f32) {
         .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)))
 }
 
-/// How much of its hips' height a body loses as its legs give.
-const GIVE: f32 = 0.55;
-
-/// A leg that stands: its boxes, and where its hip is.
-#[derive(Clone, Copy, Default)]
-struct Leg {
-    upper: usize,
-    lower: usize,
-    foot: Option<usize>,
-    hip: [f32; 3],
-    /// Which way its knee goes: a hind leg's forward, a fore leg's back.
-    knee: f32,
+/// A box of a limb: a leg, an arm or a claw. The mass at its hip is the
+/// trunk's to carry.
+fn limb(name: &str) -> bool {
+    let station = ["fore.", "midfore.", "midhind.", "hind."]
+        .iter()
+        .any(|p| name.starts_with(p));
+    // A long trunk's own pairs: `t0.l`, `t3.r.foot`.
+    let along = name
+        .strip_prefix('t')
+        .is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()));
+    (station || along) && !name.ends_with(".root")
 }
 
-/// **The legs give and fold**, `gone` of the way, and the body comes down
-/// on them: each standing leg's thigh swings one way about its hip and its
-/// shin the other about the knee, so the foot stays under it; the neck and
-/// head come down after (`late` of the way), and nothing goes under the
-/// floor it stood on. `along` is the way it faced.
-fn give_way(boxes: &mut [world::PartBox], along: [f32; 3], gone: f32, late: f32) {
-    let (low, high) = span(boxes);
-    let tall = (high - low).max(0.1);
-    let mut legs = [Leg::default(); 8];
-    let mut n = 0;
-    let named = |boxes: &[world::PartBox], stem: &str, end: &str| {
-        boxes
-            .iter()
-            .position(|b| b.name.strip_prefix(stem) == Some(end))
-    };
-    for (i, b) in boxes.iter().enumerate() {
-        let stem = b.name;
-        let Some(lower) = named(boxes, stem, ".lower") else {
-            continue;
-        };
-        let foot = named(boxes, stem, ".foot");
-        let tip = foot.unwrap_or(lower);
-        if ends(&boxes[tip]).0 - low > tall * 0.12 || n == legs.len() {
-            continue;
-        }
-        // The hip is the upper end of the thigh.
-        let (c, a) = (three(b.centre), three(b.axes[0]));
-        let half = three(b.half)[0];
-        let up = if a[1] >= 0.0 { half } else { -half };
-        legs[n] = Leg {
-            upper: i,
-            lower,
-            foot,
-            hip: [c[0] + a[0] * up, c[1] + a[1] * up, c[2] + a[2] * up],
-            knee: if stem.contains("hind") { 1.0 } else { -1.0 },
-        };
-        n += 1;
+/// A box of the head and what it wears.
+fn headed(name: &str) -> bool {
+    ["head", "horns", "jaw", "frill", "crest"]
+        .iter()
+        .any(|h| name.starts_with(h))
+}
+
+/// **A box of the trunk**: what a falling body is, as against what hangs from
+/// it (limbs, the masses at their roots, neck and head, tail, wings, and
+/// what it wears for show). A limbless body's `neck1` on are its trunk.
+pub fn trunk_box(name: &str) -> bool {
+    !(limb(name)
+        || headed(name)
+        || name == "neck"
+        || name.ends_with(".root")
+        || name.starts_with("tail")
+        || name.starts_with("wing")
+        || name.starts_with("look."))
+}
+
+/// **A body going down**: the line it rolls about, how far over it goes and
+/// how far along each of its parts is.
+#[derive(Clone, Copy)]
+struct Going {
+    /// A point of the line, and the two level ways along and across it.
+    on: P,
+    along: P,
+    across: P,
+    /// The angle it is at, and the one it ends at, signed.
+    now: f32,
+    last: f32,
+    /// How far the trunk is along its way down.
+    down: f32,
+    /// What brings the trunk, rolled over, to rest on the floor.
+    settle: f32,
+}
+
+impl Going {
+    /// A direction, rolled by `angle`: up goes toward the side it is knocked.
+    fn roll(&self, v: P, angle: f32) -> P {
+        let (s, c) = angle.sin_cos();
+        let (a, o, u) = (dot(v, self.along), dot(v, self.across), v[1]);
+        let (o, u) = (o * c + u * s, u * c - o * s);
+        add(
+            add(times(self.along, a), times(self.across, o)),
+            [0.0, u, 0.0],
+        )
     }
-    if n == 0 {
+
+    /// Where a point of the standing body carried by the trunk is now. Its
+    /// height goes straight from where it stood to where it will lie, so it
+    /// only ever comes down, and never ends above where it stood.
+    fn carried(&self, p: P) -> P {
+        let rel = sub(p, self.on);
+        let mut at = add(self.on, self.roll(rel, self.now));
+        let lies = self.on[1] + self.roll(rel, self.last)[1] + self.settle;
+        at[1] = p[1] + (lies.min(p[1]) - p[1]) * self.down;
+        at
+    }
+}
+
+/// `v` turned the way that takes the unit `from` to the unit `to`.
+fn swung(v: P, from: P, to: P) -> P {
+    let axis = cross(from, to);
+    let (s, c) = (dot(axis, axis).sqrt(), dot(from, to));
+    if s < 1e-5 {
+        return v;
+    }
+    let k = times(axis, 1.0 / s);
+    add(
+        add(times(v, c), times(cross(k, v), s)),
+        times(k, dot(k, v) * (1.0 - c)),
+    )
+}
+
+/// The way a limp limb would hang: it does not stick up into the air for
+/// having been rolled there.
+fn slack(way: P) -> P {
+    if way[1] <= 0.0 {
+        return way;
+    }
+    unit([way[0], way[1] * 0.15, way[2]])
+}
+
+/// A limp segment from `joint`, `length` long, that would go the way `way`:
+/// laid along the floor where it would go under it. `spare` is the way it
+/// goes where `way` is straight down.
+fn laid(joint: P, way: P, length: f32, least: f32, spare: P) -> P {
+    let lowest = ((least - joint[1]) / length.max(1e-3)).min(0.9);
+    if way[1] >= lowest {
+        return way;
+    }
+    // Toward the spare way by as much as it is lifted, so it turns there
+    // smoothly and never flips.
+    let lift = lowest - way[1];
+    let level = add(
+        [way[0], 0.0, way[2]],
+        times([spare[0], 0.0, spare[2]], lift * 0.6),
+    );
+    let level = times(unit(level), (1.0 - lowest * lowest).max(0.0).sqrt());
+    [level[0], lowest, level[2]]
+}
+
+/// Put a box of a limb where its segment went: from `was` going `old`, to
+/// `now` going `new`.
+fn moved(b: &mut world::PartBox, was: P, old: P, now: P, new: P) {
+    let c = add(now, swung(sub(three(b.centre), was), old, new));
+    b.centre = back(c);
+    for a in b.axes.iter_mut() {
+        *a = back(swung(three(*a), old, new));
+    }
+}
+
+/// How far a knee folds as a leg gives, radians.
+const FOLD: f32 = 1.1;
+
+/// **The fall on dry ground**, `t` frames in (a heavy body's frames are
+/// longer). The knees go at once and the trunk comes down on to its side,
+/// the neck and head after it; the limbs are limp, and lie along the floor
+/// where they would go under it, so that nothing holds the body up. A body
+/// too wide to go on to its side without rising lists as far as it can and
+/// lies on its belly. Nothing is squashed.
+fn lay_down(boxes: &mut [world::PartBox], t: f32, floor: f32, along: P, side: f32) {
+    let n = boxes.len().min(MAX_PARTS);
+    let (low, high) = span(boxes);
+    let whole = 16.0 + 18.0 * (high - low).max(0.1).sqrt();
+    let x = t / whole;
+    // Down faster and faster, but moving from the first frame.
+    let mut down = (0.35 * x + 0.65 * x * x).min(1.0);
+    if x > 1.0 {
+        // A short bounce as it lands.
+        let after = ((x - 1.0) * 3.0 * 1.2).max(0.0);
+        let rebound = (after * std::f32::consts::PI).sin().abs() * (-2.5 * after).exp();
+        down = 1.0 - 0.06 * rebound;
+    }
+    let head_down = 0.15 * x.min(1.0) + 0.85 * eased((x - 0.4) / 0.8);
+    let give = eased(x * 1.1 + 0.12) - eased(0.12);
+
+    let mut on = [0.0f32; 3];
+    let mut count = 0.0f32;
+    for b in boxes[..n].iter().filter(|b| trunk_box(b.name)) {
+        on = add(on, three(b.centre));
+        count += 1.0;
+    }
+    if count == 0.0 {
         return;
     }
-    let legs = &legs[..n];
-    let stood = legs.iter().map(|l| l.hip[1] - low).sum::<f32>() / n as f32;
-    let drop = stood.max(0.0) * GIVE * gone;
-    let late = stood.max(0.0) * GIVE * late;
-    // Everything but the standing legs comes down, the head last.
-    let mut held = [false; MAX_PARTS];
-    for l in legs {
-        held[l.upper] = true;
-        held[l.lower] = true;
-        if let Some(f) = l.foot {
-            held[f] = true;
+    let on = times(on, 1.0 / count);
+    let across = [-along[2], 0.0, along[0]];
+    let mut going = Going {
+        on,
+        along,
+        across,
+        now: 0.0,
+        last: 0.0,
+        down: 0.0,
+        settle: 0.0,
+    };
+    // As far on to its side as it can go with no part of the trunk ending
+    // higher than it stood.
+    for step in (0..=18).rev() {
+        let angle = side * step as f32 * std::f32::consts::FRAC_PI_2 / 18.0;
+        let mut bottom = f32::MAX;
+        for b in boxes[..n].iter().filter(|b| trunk_box(b.name)) {
+            let mut turned = *b;
+            for a in turned.axes.iter_mut() {
+                *a = back(going.roll(three(*a), angle));
+            }
+            let at = going.roll(sub(three(b.centre), on), angle)[1];
+            bottom = bottom.min(on[1] + at - reach(&turned));
+        }
+        let settle = floor - bottom;
+        let rises = boxes[..n].iter().filter(|b| trunk_box(b.name)).any(|b| {
+            let p = three(b.centre);
+            on[1] + going.roll(sub(p, on), angle)[1] + settle > p[1] + 0.01
+        });
+        going.last = angle;
+        going.settle = settle;
+        if !rises {
+            break;
         }
     }
-    for (i, b) in boxes.iter_mut().enumerate() {
-        if i < MAX_PARTS && held[i] {
+    going.down = down;
+    going.now = going.last * down;
+
+    let standing: [world::PartBox; MAX_PARTS] =
+        std::array::from_fn(|i| if i < n { boxes[i] } else { boxes[0] });
+    // The head's own drop to the floor, the same for all of it, so it stays
+    // one head.
+    let mut head_room = f32::MAX;
+    for b in standing[..n].iter().filter(|b| headed(b.name)) {
+        let p = three(b.centre);
+        let lies = on[1] + going.roll(sub(p, on), going.last)[1] + going.settle;
+        let mut turned = *b;
+        for a in turned.axes.iter_mut() {
+            *a = back(going.roll(three(*a), going.last));
+        }
+        head_room = head_room.min(lies.min(p[1]) - reach(&turned) - floor);
+    }
+    let head_room = if head_room == f32::MAX {
+        0.0
+    } else {
+        head_room.max(0.0)
+    };
+    let from_trunk = |b: &world::PartBox| {
+        let d = sub(three(b.centre), on);
+        dot(d, d)
+    };
+    // What shows on the head goes with it.
+    let worn_on_head = |b: &world::PartBox| {
+        let near = standing[..n]
+            .iter()
+            .filter(|o| !o.name.starts_with("look.") && !limb(o.name))
+            .min_by(|p, q| {
+                let d = |o: &world::PartBox| {
+                    let v = sub(three(o.centre), three(b.centre));
+                    dot(v, v)
+                };
+                d(p).total_cmp(&d(q))
+            });
+        near.is_some_and(|o| headed(o.name))
+    };
+    let necks = standing[..n].iter().filter(|b| b.name == "neck").count();
+
+    for (i, b) in boxes[..n].iter_mut().enumerate() {
+        if limb(standing[i].name) {
             continue;
         }
-        let name = b.name;
-        let by = if ["head", "horns", "jaw", "frill"]
-            .iter()
-            .any(|h| name.starts_with(h))
-            || name.ends_with("crest")
-        {
-            late
-        } else if name.starts_with("neck") {
-            (drop + late) * 0.5
-        } else {
-            drop
-        };
-        let mut c = three(b.centre);
-        let room = (ends(b).0 - low).max(0.0);
-        c[1] -= by.min(room);
-        b.centre = back(c);
-    }
-    // About the line across the body: a positive turn swings what hangs
-    // forward.
-    let turned = |v: [f32; 3], angle: f32| {
-        let (s, c) = angle.sin_cos();
-        let a = v[0] * along[0] + v[2] * along[2];
-        let (a2, u2) = (a * c - v[1] * s, a * s + v[1] * c);
-        [v[0] + along[0] * (a2 - a), u2, v[2] + along[2] * (a2 - a)]
-    };
-    let swung = |b: &mut world::PartBox, pivot: [f32; 3], to: [f32; 3], angle: f32| {
-        let c = three(b.centre);
-        let r = turned([c[0] - pivot[0], c[1] - pivot[1], c[2] - pivot[2]], angle);
-        b.centre = back([to[0] + r[0], to[1] + r[1], to[2] + r[2]]);
+        let p = three(b.centre);
+        let mut at = going.carried(p);
         for a in b.axes.iter_mut() {
-            *a = back(turned(three(*a), angle));
+            *a = back(going.roll(three(*a), going.now));
         }
+        let share = if headed(b.name) || (b.name.starts_with("look.") && worn_on_head(&standing[i]))
+        {
+            1.0
+        } else if b.name == "neck" {
+            let nearer = standing[..n]
+                .iter()
+                .filter(|o| o.name == "neck" && from_trunk(o) < from_trunk(&standing[i]))
+                .count();
+            (nearer + 1) as f32 / (necks + 1) as f32
+        } else {
+            0.0
+        };
+        at[1] -= head_room * share * head_down;
+        // The trunk never dips under as it turns: no lower than the most it
+        // will yet reach down, which only shrinks as it goes.
+        if trunk_box(b.name) {
+            let yet = (0..=6)
+                .map(|k| {
+                    let angle = going.now + (going.last - going.now) * k as f32 / 6.0;
+                    let mut turned = standing[i];
+                    for a in turned.axes.iter_mut() {
+                        *a = back(going.roll(three(*a), angle));
+                    }
+                    reach(&turned)
+                })
+                .fold(0.0, f32::max);
+            at[1] = at[1].max((floor + yet).min(p[1]));
+        }
+        b.centre = back(at);
+        // Nothing goes under the floor. The trunk is left to its own way
+        // down: it is what everything else hangs from.
+        if !trunk_box(b.name) {
+            let under = floor.min(ends(&standing[i]).0) - ends(b).0;
+            if under > 0.0 {
+                b.centre = back(add(three(b.centre), [0.0, under, 0.0]));
+            }
+        }
+    }
+
+    // The limbs: from where each hip has been carried, segment by segment,
+    // each swinging from how it stood to how it will lie.
+    let done = Going {
+        now: going.last,
+        down: 1.0,
+        ..going
     };
-    for l in legs {
-        let height = (l.hip[1] - low).max(0.05);
-        let left = ((height - drop) / height).clamp(0.3, 1.0);
-        let fold = left.acos() * l.knee;
-        // The knee: the thigh's other end.
-        let c = three(boxes[l.upper].centre);
-        let knee = [0, 1, 2].map(|k| 2.0 * c[k] - l.hip[k]);
-        let hip = [l.hip[0], l.hip[1] - drop, l.hip[2]];
-        swung(&mut boxes[l.upper], l.hip, hip, fold);
-        let r = turned([0, 1, 2].map(|k| knee[k] - l.hip[k]), fold);
-        let knee_now = [0, 1, 2].map(|k| hip[k] + r[k]);
-        // The ankle: the shin's far end from the knee.
-        let c = three(boxes[l.lower].centre);
-        let ankle = [0, 1, 2].map(|k| 2.0 * c[k] - knee[k]);
-        swung(&mut boxes[l.lower], knee, knee_now, -fold);
-        if let Some(f) = l.foot {
-            let r = turned([0, 1, 2].map(|k| ankle[k] - knee[k]), -fold);
-            let c = three(boxes[f].centre);
-            let mut to = [0, 1, 2].map(|k| c[k] + knee_now[k] + r[k] - ankle[k]);
-            to[1] = to[1].max(low + c[1] - ends(&boxes[f]).0);
-            boxes[f].centre = back(to);
+    let swing = (give / (1.0 - eased(0.12))).min(1.0);
+    let toward = |old: P, end: P| unit(add(times(old, 1.0 - swing), times(end, swing)));
+    for i in 0..n {
+        let upper = standing[i];
+        if !limb(upper.name) || upper.name.ends_with(".lower") || upper.name.ends_with(".foot") {
+            continue;
+        }
+        let part = |end: &str| {
+            standing[..n]
+                .iter()
+                .position(|o| o.name.strip_prefix(upper.name) == Some(end))
+        };
+        // Its two ends: the hip is the one nearer the trunk.
+        let tips = |b: &world::PartBox| {
+            let (c, a) = (three(b.centre), times(three(b.axes[0]), three(b.half)[0]));
+            [add(c, a), sub(c, a)]
+        };
+        let near = |to: P, [a, b]: [P; 2]| {
+            let d = |p: P| dot(sub(p, to), sub(p, to));
+            if d(a) <= d(b) { (a, b) } else { (b, a) }
+        };
+        let (hip, knee) = near(on, tips(&upper));
+        let knee_way = if upper.name.contains("hind") {
+            1.0
+        } else {
+            -1.0
+        };
+        let fold = |v: P, angle: f32| {
+            let (s, c) = angle.sin_cos();
+            let a = dot(v, along);
+            let (a2, u2) = (a * c - v[1] * s, a * s + v[1] * c);
+            add(add(v, times(along, a2 - a)), [0.0, u2 - v[1], 0.0])
+        };
+        let spare = times(along, knee_way);
+        let old = unit(sub(knee, hip));
+        let length = dot(sub(knee, hip), sub(knee, hip)).sqrt();
+        let thick = three(upper.half)[1].min(three(upper.half)[2]);
+        let least = (floor + thick).min(knee[1]);
+        let raise = (floor + thick).min(hip[1]);
+        let mut hip_now = going.carried(hip);
+        hip_now[1] = hip_now[1].max(raise);
+        let mut hip_end = done.carried(hip);
+        hip_end[1] = hip_end[1].max(raise);
+        let want = slack(going.roll(fold(old, knee_way * FOLD), going.last));
+        let end = unit(laid(hip_end, want, length, least, spare));
+        // No higher than it stood: dying lifts no leg that stands low.
+        let new = unit(laid(hip_now, toward(old, end), length, least, end));
+        moved(&mut boxes[i], hip, old, hip_now, new);
+        let Some(l) = part(".lower") else {
+            continue;
+        };
+        let (top, ankle) = near(knee, tips(&standing[l]));
+        // The shin's top rides on the thigh: their boxes need not meet end
+        // to end.
+        let upper_old = unit(sub(knee, hip));
+        let knee_now = add(hip_now, swung(sub(top, hip), upper_old, new));
+        let knee_end = add(hip_end, swung(sub(top, hip), upper_old, end));
+        let old = unit(sub(ankle, top));
+        let length = dot(sub(ankle, top), sub(ankle, top)).sqrt();
+        let thick = three(standing[l].half)[1].min(three(standing[l].half)[2]);
+        let least = (floor + thick).min(ankle[1]);
+        let want = slack(going.roll(fold(old, -knee_way * FOLD), going.last));
+        let end = unit(laid(knee_end, want, length, least, times(spare, -1.0)));
+        let new = unit(laid(knee_now, toward(old, end), length, least, end));
+        moved(&mut boxes[l], top, old, knee_now, new);
+        if let Some(f) = part(".foot") {
+            let ankle_now = add(knee_now, times(new, length));
+            moved(&mut boxes[f], ankle, old, ankle_now, new);
+            let under = floor.min(ends(&standing[f]).0) - ends(&boxes[f]).0;
+            if under > 0.0 {
+                let c = add(three(boxes[f].centre), [0.0, under, 0.0]);
+                boxes[f].centre = back(c);
+            }
+        }
+    }
+    // Nor does any of a limb.
+    for (b, stood) in boxes[..n].iter_mut().zip(&standing) {
+        let under = floor.min(ends(stood).0) - ends(b).0;
+        if limb(stood.name) && under > 0.0 {
+            b.centre = back(add(three(b.centre), [0.0, under, 0.0]));
         }
     }
 }
 
 /// **A dead creature's fall**, laid over the standing body the simulation
-/// gives (`world::boxes`). Its legs give and fold and the body comes down on
-/// them, the neck and head last; then it rolls on to its side about the line
-/// it faced along, the way it was knocked, or, a wide one, spreads where it
-/// sank. A heavy one is slower. One that held a wall or a roof drops to the
-/// floor; a swimmer rolls belly up, and floats if it is small or sinks to the
-/// bed if it is big. Nothing strikes a carcass, so the fall is the drawing's
-/// alone. A pure function of the record.
+/// gives (`world::boxes`). On dry ground its knees go at once and it comes
+/// down on to its side, the way it was knocked, the neck and head last
+/// ([`lay_down`]); a heavy one is slower. One that held a wall or a roof
+/// drops to the floor as it goes; a swimmer rolls belly up, and floats if it
+/// is small or sinks to the bed if it is big. Nothing strikes a carcass, so
+/// the fall is the drawing's alone. A pure function of the record.
 pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
     let Some(died) = l.died() else { return };
     if boxes.is_empty() {
@@ -300,128 +581,66 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
     let tall = high - low;
     let mass = f(world::genome_of(l.kind as usize).sliders.mass);
     let t = died as f32 / (0.8 + 0.5 * mass);
-    let whole = 16.0 + 18.0 * tall.max(0.1).sqrt();
     let floor = f(ground.top(l.pos().x, l.pos().z, l.pos().y));
-    let surface = ground.water(l.pos().x, l.pos().z).map(f);
-    let swims = surface.is_some_and(|s| s > low + tall * 0.5);
-    let aloft = !swims && low - floor > 0.5 && surface.is_none();
+    let water = ground
+        .water_column(l.pos().x, l.pos().z)
+        .map(|(top, bed)| (f(top), f(bed)));
     let face = f(l.facing()) * std::f32::consts::TAU;
-    if !swims && !aloft {
-        give_way(
-            boxes,
-            [face.cos(), 0.0, face.sin()],
-            eased(t / (whole * 0.6)),
-            eased((t - whole * 0.3) / (whole * 0.8)),
-        );
-    }
-    // Over once the legs have gone; a swimmer or a falling one at once.
-    let t = if swims || aloft {
-        t
-    } else {
-        (t - whole * 0.35).max(0.0)
-    };
-    let over = toppled(t, tall);
-    // Which side: the one it was knocked toward.
     let way = f(l.knocked()) * std::f32::consts::TAU;
     let along = [face.cos(), 0.0, face.sin()];
     let side = if (way - face).sin() >= 0.0 { 1.0 } else { -1.0 };
-    // A swimmer goes belly up.
-    let turns = if swims { 2.0 } else { 1.0 };
-    let (s, c) = (side * over * turns * std::f32::consts::FRAC_PI_2).sin_cos();
-    // About `along`: up goes toward the side it is knocked to.
-    let across = [-along[2], 0.0, along[0]];
-    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let roll = |v: [f32; 3]| {
-        let (a, o, u) = (dot(v, along), dot(v, across), v[1]);
-        let (o, u) = (o * c + u * s, u * c - o * s);
-        [
-            along[0] * a + across[0] * o,
-            u,
-            along[2] * a + across[2] * o,
-        ]
-    };
-    let mut foot = three(l.pos());
-    if swims {
-        // About its own middle, not its feet.
-        foot[1] = (low + high) * 0.5;
+    if let Some((surface, bed)) = water.filter(|&(s, _)| s > low + tall * 0.5) {
+        afloat(boxes, t, surface, bed.min(low), along, side);
+        return;
     }
-    // How high it would lie on its side, each box turned a quarter over: the
-    // width of it. One wider than nine tenths of its height does not go over,
-    // it would lie propped on the ends of its legs: they give way under it.
-    let wide = {
-        let ends = |b: &world::PartBox| {
-            let at = dot(three(b.centre), across);
-            let reach = (0..3)
-                .zip([b.half.x, b.half.y, b.half.z])
-                .map(|(k, h)| dot(three(b.axes[k]), across).abs() * f(h))
-                .sum::<f32>();
-            (at - reach, at + reach)
-        };
-        let (a, b) = boxes
-            .iter()
-            .map(ends)
-            .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)));
-        b - a
-    };
-    if wide > tall * 0.9 && !swims {
-        let flat = 1.0 - 0.75 * over;
-        let unit = |v: [f32; 3]| {
-            let n = dot(v, v).sqrt().max(1e-4);
-            [v[0] / n, v[1] / n, v[2] / n]
-        };
+    // Let go of a wall or a roof, it drops as it goes.
+    let aloft = low - floor > 0.5;
+    if aloft {
+        let fallen = drop_of(died as f32).min(low - floor);
         for b in boxes.iter_mut() {
-            let a = three(b.axes[0]);
-            let up = three(b.axes[2]);
-            let a = unit([a[0], a[1] * flat, a[2]]);
-            let d = dot(up, a);
-            let up = unit([up[0] - a[0] * d, up[1] - a[1] * d, up[2] - a[2] * d]);
-            // Across, on the side it was.
-            let turned = [
-                up[1] * a[2] - up[2] * a[1],
-                up[2] * a[0] - up[0] * a[2],
-                up[0] * a[1] - up[1] * a[0],
-            ];
-            let k = dot(turned, three(b.axes[1])).signum();
-            b.axes = [
-                back(a),
-                back([turned[0] * k, turned[1] * k, turned[2] * k]),
-                back(up),
-            ];
-            let reach = f(b.axes[0].y).abs() * f(b.half.x)
-                + f(b.axes[1].y).abs() * f(b.half.y)
-                + f(b.axes[2].y).abs() * f(b.half.z);
-            let mut c = three(b.centre);
-            c[1] = low + ((c[1] - low) * flat).max(reach * over);
-            b.centre = back(c);
-        }
-    } else {
-        for b in boxes.iter_mut() {
-            let p = three(b.centre);
-            let r = roll([p[0] - foot[0], p[1] - foot[1], p[2] - foot[2]]);
-            b.centre = back([r[0] + foot[0], r[1] + foot[1], r[2] + foot[2]]);
-            for a in b.axes.iter_mut() {
-                *a = back(roll(three(*a)));
-            }
+            b.centre = back(add(three(b.centre), [0.0, -fallen, 0.0]));
         }
     }
-    // On the ground: as low as it stood, or down on to what is under it.
-    let now = span(boxes);
-    let rest = if let (true, Some(surface)) = (swims, surface) {
-        // A small one floats with its back out, a big one goes down.
-        let to = if tall < 1.2 {
-            surface - (now.1 - now.0) * 0.6
-        } else {
-            floor
-        };
-        low + (to - low) * eased((t - whole * 0.5) / (60.0 + 60.0 * tall))
-    } else if aloft {
-        (low - drop_of(died as f32)).max(floor)
-    } else {
-        low
+    lay_down(boxes, t, if aloft { floor } else { low }, along, side);
+}
+
+/// A swimmer's death: belly up, then up to the surface if it is small and
+/// down to the bed if it is big.
+fn afloat(boxes: &mut [world::PartBox], t: f32, surface: f32, bed: f32, along: P, side: f32) {
+    let (low, high) = span(boxes);
+    let tall = high - low;
+    let whole = 16.0 + 18.0 * tall.max(0.1).sqrt();
+    let over = toppled(t, tall);
+    let mut on = [0.0f32; 3];
+    for b in boxes.iter() {
+        on = add(on, three(b.centre));
+    }
+    let on = times(on, 1.0 / boxes.len() as f32);
+    let going = Going {
+        on,
+        along,
+        across: [-along[2], 0.0, along[0]],
+        now: side * over * std::f32::consts::PI,
+        last: 0.0,
+        down: 0.0,
+        settle: 0.0,
     };
-    let lift = Fx::from_raw(((rest - now.0) * 65536.0) as i32);
     for b in boxes.iter_mut() {
-        b.centre.y = b.centre.y.add(lift);
+        b.centre = back(add(on, going.roll(sub(three(b.centre), on), going.now)));
+        for a in b.axes.iter_mut() {
+            *a = back(going.roll(three(*a), going.now));
+        }
+    }
+    let now = span(boxes);
+    // A small one floats with its back out.
+    let to = if tall < 1.2 {
+        surface - (now.1 - now.0) * 0.6
+    } else {
+        bed
+    };
+    let rest = low + (to - low) * eased((t - 6.0) / (whole + 60.0 * tall));
+    for b in boxes.iter_mut() {
+        b.centre = back(add(three(b.centre), [0.0, rest - now.0, 0.0]));
     }
 }
 
