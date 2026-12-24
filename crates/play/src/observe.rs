@@ -215,7 +215,13 @@ fn underfall_landmarks() -> Vec<Landmark> {
     out.push(Landmark {
         name: "course",
         foot: [cm(look.0), floor, cm(look.1)],
-        half: cm(course::FOOT_REACH) / 2.0,
+        // Named at the first rest while the one-minute climb is laid, and
+        // only as wide as it.
+        half: if sim::underfall::seam::LAID {
+            cm(sim::underfall::seam::RESTS[0].reach)
+        } else {
+            cm(course::FOOT_REACH) / 2.0
+        },
         top: cm(course::LID_TOP) - floor,
     });
     // The new hole in the lid, at the middle of its back edge.

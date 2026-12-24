@@ -2576,6 +2576,15 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     if matches!(kind, MoveKind::Guard | MoveKind::Parry) {
         weight = s.guard;
     }
+    // The one that teaches the dodge says so for a second, and it is felt.
+    let (startup, damage) = if kind == MoveKind::Conjure && super::homes::teaches(g) {
+        (
+            crate::tuning::teach_warning(),
+            crate::tuning::teach_damage(),
+        )
+    } else {
+        (startup, damage)
+    };
     MoveSpec {
         kind,
         startup,
