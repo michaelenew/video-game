@@ -2349,3 +2349,26 @@ Underfall round 13 goes now.
   29 for 8; Dual mage 145 for 79); cause under study with row 29's.
 - Rule from tonight: a change to what a blow reaches comes with the
   hunts table before and after, before it is merged.
+
+## 2026-12-24 08:20 UTC — Look's roof as rock merged (offer 22)
+
+- Merged whole (fast-forward): `claude/world-picture` 4b3974ba (offer
+  816e70f9, its pictures, and the line merged in by Look); my gate at
+  that commit: PASS 617 s, 3473 passed, TIMING OK. Broken slabs, folds
+  with overhangs, cracks that pinch and split, crystals as long blades.
+- NOT COMPLETE by the owner's rule: 129,607 to about 305,500 triangles,
+  2.3 s to build at load for 0.72; frame time not measured. Cutting it
+  is the roof's next job, before more detail.
+- Held for the hold: Engine's bc486db0 (gate's second part; one cold
+  rebuild in every container).
+
+## 2026-12-24 08:38 UTC — Creature's "fleshed animals fight as their plan" merged
+
+- Merged whole: `claude/world-creatures` 381b0af5 (offer 1925e36c plus a
+  status line); my gate on the line with it (674c28ce): PASS 616 s,
+  3474 passed, TIMING OK. A fleshed kind chooses its moves as its thin
+  plan does, a hip strikes nobody, a bite ends where the plan's did;
+  row 25 fleshed (19 rows). Worst frame 108 us: the herds are not it.
+- Waiting: the climb (Underfall, in its second gate); Engine's 73f6f15e
+  (glide, off on the map, with the gate's second part) for the hold.
+- For my ruling at the hold: the outline measure (size added; floor).
