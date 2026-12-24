@@ -66,6 +66,9 @@ pub struct EyePiece(pub usize, pub usize, pub bool);
 /// How finely a part's box is cut for its paint, at the least and the most.
 const CUT: (f32, f32) = (4.0, 12.0);
 
+/// How finely a box of one of a herd is cut.
+const HERD_CUTS: usize = 2;
+
 /// How many vertices are painted in a frame, and then the box in hand is
 /// finished: what keeps a place's painting out of any one frame.
 const VERTICES_A_FRAME: usize = 2000;
@@ -86,6 +89,10 @@ struct KindSkin {
     parts: Vec<Handle<Mesh>>,
     /// Painted last.
     member: Option<Handle<Mesh>>,
+    /// **One animal of a herd**, every box in one mesh, standing on nought and
+    /// looking along `+x`; and what of it is painted so far.
+    animal: Option<Handle<Mesh>>,
+    whole: Option<Mesh>,
     hide: usize,
     head: Option<usize>,
     eye: brood::Eye,
@@ -303,6 +310,8 @@ impl KindSkin {
             },
             parts: Vec::with_capacity(rest.len()),
             member: None,
+            animal: None,
+            whole: None,
             hide: Hide::ALL
                 .iter()
                 .position(|h| *h == g.minors.hide)
@@ -327,7 +336,8 @@ impl KindSkin {
     /// Paint the next box, and say how many vertices it took: nought once
     /// every box is painted.
     fn paint_next(&mut self, kind: usize, meshes: &mut Assets<Mesh>) -> usize {
-        let (part, centre, turn, size) = match self.rest.get(self.parts.len()) {
+        let next = self.parts.len();
+        let (part, centre, turn, size) = match self.rest.get(next) {
             Some(b) => {
                 let (turn, size) = placed(b);
                 (Part::of(b.name), v(b.centre), turn, size)
@@ -340,16 +350,53 @@ impl KindSkin {
             }
             None => return 0,
         };
-        let g = world::genome_of(kind);
         let cuts = (size.max_element() / self.length * 30.0).clamp(CUT.0, CUT.1) as usize;
+        let on = (part, centre, turn, size);
+        let (mesh, painted) = self.painted(kind, next, on, cuts);
+        if next < self.rest.len() {
+            self.parts.push(meshes.add(mesh));
+            // One of a herd is all of them in one mesh, cut coarse: there are
+            // two dozen of it.
+            if sim::breed::herd::is(kind, true) {
+                let (mut coarse, _) = self.painted(kind, next, on, HERD_CUTS);
+                coarse.transform_by(Transform {
+                    translation: centre - Vec3::Y * self.floor,
+                    rotation: turn,
+                    scale: size,
+                });
+                match self.whole.as_mut() {
+                    Some(whole) => whole.merge(&coarse).expect("boxes of one make"),
+                    None => self.whole = Some(coarse),
+                }
+            }
+        } else {
+            self.member = Some(match self.whole.take() {
+                Some(whole) => {
+                    self.animal = Some(meshes.add(whole));
+                    meshes.add(mesh)
+                }
+                None => meshes.add(mesh),
+            });
+        }
+        painted
+    }
+
+    /// Box `next` of the body, painted: the mesh, a unit box before it is placed,
+    /// and how many vertices it has.
+    fn painted(
+        &self,
+        kind: usize,
+        next: usize,
+        (part, centre, turn, size): (Part, Vec3, Quat, Vec3),
+        cuts: usize,
+    ) -> (Mesh, usize) {
+        let g = world::genome_of(kind);
         // The marking on this box; a swarm's member wears none.
-        let mark = (self.parts.len() < self.rest.len())
-            .then(|| self.marks[self.parts.len()])
-            .flatten();
+        let mark = (next < self.rest.len()).then(|| self.marks[next]).flatten();
         let (mut mesh, mut at, normal, grid) = gridded(cuts, mark);
         // A crest or a frill that is thin one way is drawn as a fan, inside
         // its box. A swarm's member has no part's name.
-        let name = self.rest.get(self.parts.len()).map_or("", |b| b.name);
+        let name = self.rest.get(next).map_or("", |b| b.name);
         if fanned(name, size) {
             for p in &mut at {
                 *p = scalloped(*p, size.x < size.z);
@@ -385,12 +432,7 @@ impl KindSkin {
             })
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
-        if self.parts.len() < self.rest.len() {
-            self.parts.push(meshes.add(mesh));
-        } else {
-            self.member = Some(meshes.add(mesh));
-        }
-        at.len()
+        (mesh, at.len())
     }
 }
 
@@ -602,9 +644,20 @@ pub fn place_mites(
             rotation: Quat::from_mat3(&Mat3::from_cols(along, Vec3::Y, side)),
             scale: sizes[kind],
         };
-        let painted = coats.skins[kind]
-            .as_ref()
-            .and_then(|s| Some((s.member.as_ref()?, s.hide)));
+        let skin = coats.skins[kind].as_ref();
+        let animal = skin.and_then(|s| s.animal.as_ref()).filter(|_| m.whole);
+        if m.whole {
+            // Whole, and over on its side when it is dead. Till it is painted, a
+            // plain box as big as its trunk.
+            let grown = f(sim::tuning::herd_long_each()) / f(world::size_of(kind).0).max(0.1);
+            let long = f(sim::tuning::herd_long_each());
+            transform.scale = match animal {
+                Some(_) => Vec3::splat(grown),
+                None => Vec3::new(long, long * 0.4, long * 0.4),
+            };
+            transform.rotation *= Quat::from_rotation_x(m.over * std::f32::consts::FRAC_PI_2);
+        }
+        let painted = skin.and_then(|s| Some((animal.or(s.member.as_ref())?, s.hide)));
         let (member, skin) = match painted {
             Some((member, hide)) => (member, &coats.alive[hide]),
             None => (&coats.cube, &coats.plain[kind]),

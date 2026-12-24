@@ -6,6 +6,7 @@ use sim::breed::actor::Actor;
 use sim::breed::archetypes::CAST;
 use sim::breed::bred::TABLE;
 use sim::breed::build::{self, Body, flesh};
+use sim::breed::posture;
 use sim::breed::strike;
 use sim::fixed::Fx;
 
@@ -89,5 +90,62 @@ fn a_tail_shows_behind_the_segment_it_comes_out_of() {
             back(tail) < back(segment),
             "row {k}: the tail's first piece ends inside its rear segment"
         );
+    }
+}
+
+/// A head carried high is tipped level (`flesh::fill`), and a neck swings
+/// through the upright in a move: the head must not flip over with it. No
+/// more than an eighth of a turn in a frame.
+#[test]
+fn a_head_tipped_level_does_not_flip() {
+    for k in worn() {
+        let a = Actor::new(&TABLE[k].genome, V3::ZERO, Fx::ZERO);
+        for (spec, m) in a.kit.iter().flatten() {
+            let looks = |frame| {
+                let b = strike::body_at(&a.genome, &a.posture, m, spec, frame);
+                let i = b.parts().iter().position(|p| p.name == "head");
+                b.axes[i.expect("a head")]
+            };
+            let mut was = looks(0);
+            for frame in 1..(spec.startup + spec.active + spec.recovery) {
+                let now = looks(frame);
+                assert!(
+                    was.dot(now) > Fx::ratio(7, 10),
+                    "row {k} {:?} frame {frame}: its head turned over",
+                    spec.kind
+                );
+                was = now;
+            }
+        }
+    }
+}
+
+/// A muzzle is ahead of the skull, and a bite is thrown that much less: what
+/// strikes goes no further than the plan's head did.
+#[test]
+fn a_blow_goes_no_further_than_the_plans() {
+    for k in worn() {
+        let a = Actor::new(&TABLE[k].genome, V3::ZERO, Fx::ZERO);
+        let bare = posture::bare(&a.genome);
+        for (spec, m) in a.kit.iter().flatten() {
+            if m.delivery != strike::Delivery::Swept || !m.strikers.contains(&"head") {
+                continue;
+            }
+            let whole = strike::kit(&a.genome, &bare).0;
+            let same = whole.iter().flatten().find(|(s, _)| s.kind == spec.kind);
+            let Some((s, plan)) = same else { continue };
+            let far = |q, m, s: &build::MoveSpec| {
+                strike::hit_at(&a.genome, q, m, s, s.startup + s.active - 1)
+                    .iter()
+                    .map(|s| s.at.x.add(s.radius))
+                    .fold(Fx::MIN, Fx::max)
+            };
+            let (mine, plans) = (far(&a.posture, m, spec), far(&bare, plan, s));
+            assert!(
+                mine <= plans.add(Fx::ratio(1, 10)),
+                "row {k} {:?}: {mine:?} m ahead, the plan's {plans:?}",
+                spec.kind
+            );
+        }
     }
 }

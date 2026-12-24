@@ -1070,6 +1070,28 @@ const EXEMPT: &[(&str, &str)] = &[
          'sideways' for a cone to open into, and this is how near vertical counts as vertical. \
          Any small value does; nothing about the game feels different for a different one.",
     ),
+    (
+        "const OFF: Fx = Fx::ratio(1, 16)",
+        "The dead band of a turn on the spot, in `breed::herd`: how far off the way he goes a \
+         herd's body may stand before it turns. Nobody sees that body: a herd keeps its members' \
+         places whichever way it faces, and the band only keeps the lane from swinging about.",
+    ),
+    (
+        "const ROUND: Fx = Fx::ratio(1, 64)",
+        "The other edge of the same dead band: how near the way he goes that turn ends.",
+    ),
+    (
+        "const SETTLES: i32 = 40",
+        "What is left of the eight bits a herd's clock has (`breed::herd::Note`) when its three \
+         beats, which are knobs, have had their most: the frames its lane opens again over, \
+         so that nobody jumps. A longer one does not fit the record.",
+    ),
+    (
+        "const STILL: Fx = Fx::ratio(1, 60)",
+        "A degeneracy guard, in `breed::herd`: under a metre a second a fighter is standing, and \
+         the way he goes is nothing to open a lane along. The slowest walk there is, guarding, \
+         is twice that.",
+    ),
 ];
 
 fn sim_sources() -> Vec<(String, String)> {

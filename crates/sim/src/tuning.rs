@@ -5390,6 +5390,71 @@ pub fn bred_flesh_upright() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredFleshUpright))
 }
 
+/// The deepest a haunch on a leg held out to the side is, of its own length.
+pub fn bred_root_square() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRootSquare))
+}
+
+/// How much of a haunch a body that flies has: what it carries, it lifts.
+pub fn bred_root_flier() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRootFlier))
+}
+
+/// How steeply a head carried high may look up before it is tipped level.
+pub fn bred_head_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadUp))
+}
+
+/// How far ahead a head carried high leans before it is tipped level in full.
+pub fn bred_head_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadBack))
+}
+
+/// How much of its muzzle a head hung low is drawn back by.
+pub fn bred_low_tuck() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLowTuck))
+}
+
+/// A broad trunk's chest, of its depth.
+pub fn bred_broad_chest() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadChest))
+}
+
+/// A broad trunk's middle, of its depth: a dome, not a stair.
+pub fn bred_broad_belly() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadBelly))
+}
+
+/// A broad trunk's hips, of its depth.
+pub fn bred_broad_hips() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadHips))
+}
+
+/// A broad trunk's chest, of its width.
+pub fn bred_broad_front() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadFront))
+}
+
+/// A broad trunk's hips, of its width.
+pub fn bred_broad_rear() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadRear))
+}
+
+/// How much of a broad trunk's length its chest is, and its hips.
+pub fn bred_broad_ends() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadEnds))
+}
+
+/// How much of a sail or a ridge stands clear of the flesh under it.
+pub fn bred_back_shows() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBackShows))
+}
+
+/// How far a shell on a level back stands over the flesh, of the trunk's half-depth.
+pub fn bred_shell_over() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredShellOver))
+}
+
 /// How deep a land creature wades, as a share of its height.
 pub fn breed_wade_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedWadeShare))
@@ -6792,4 +6857,99 @@ pub fn water_shot_fade() -> Fx {
 /// What share of its damage fire burns at over water deeper than the knee.
 pub fn water_fire_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterFireShare))
+}
+
+/// How near a fighter is for a herd to mind him, metres.
+pub fn herd_minds() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdMinds))
+}
+
+/// Half the lane a herd's members leave him, metres.
+pub fn herd_lane() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLane))
+}
+
+/// How far to either side of him they move aside at all, metres.
+pub fn herd_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdWide))
+}
+
+/// How far ahead of him and behind the lane runs, metres.
+pub fn herd_long() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLong))
+}
+
+/// How far one beside a blow bursts away from it, metres.
+pub fn herd_burst() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdBurst))
+}
+
+/// Frames a struck herd takes to burst out.
+pub fn herd_bursts() -> i32 {
+    oven::scalar(Scalar::HerdBursts)
+}
+
+/// Frames it stays scattered.
+pub fn herd_stays() -> i32 {
+    oven::scalar(Scalar::HerdStays)
+}
+
+/// Frames it takes to come together again.
+pub fn herd_gathers() -> i32 {
+    oven::scalar(Scalar::HerdGathers)
+}
+
+/// The share of a blow's damage a scattered herd takes.
+pub fn herd_scattered() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdScattered))
+}
+
+/// How far from a blow none of a herd moves at all, metres.
+pub fn herd_burst_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdBurstReach))
+}
+
+/// How many animals a herd is.
+pub fn herd_many() -> i32 {
+    oven::scalar(Scalar::HerdMany)
+}
+
+/// How far about its middle a herd stands, metres.
+pub fn herd_spread() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdSpread))
+}
+
+/// How long one animal of a herd is, metres.
+pub fn herd_long_each() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLongEach))
+}
+
+/// How high a startled one bounds, metres.
+pub fn herd_leap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLeap))
+}
+
+/// Twice what one bound covers, metres.
+pub fn herd_leap_long() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLeapLong))
+}
+
+/// How far off its even place one of a herd may stand, a share.
+pub fn herd_loose() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLoose))
+}
+
+/// The share of the spread all but the stragglers keep within.
+pub fn herd_core() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdCore))
+}
+
+/// One in this many of a herd is a straggler.
+pub fn herd_stragglers() -> i32 {
+    oven::scalar(Scalar::HerdStragglers)
+}
+
+/// How far round the middle one of a herd is nudged at the loosest (turns).
+pub fn herd_round() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdRound))
 }
