@@ -120,13 +120,13 @@ pub fn pose(input: &PoseInput) -> Pose {
     let bend = mix(0.0, 22.0, m);
     let chest = mix(0.0, 6.0, m);
     let hips_y = mix(
-        surface - 0.50 + 0.025 * s,
+        surface - 0.50 + 0.025 * s + 0.03 * (2.0 * scull).sin(),
         surface - 0.14 + 0.015 * (turn * 2.0).sin(),
         m,
     );
     // Treading: the legs go round in turn, knees apart. Under way: they trail
     // level behind and beat.
-    let thigh = |side: f32| mix(30.0 + 16.0 * side * s, -40.0 + 9.0 * side * kick, m);
+    let thigh = |side: f32| mix(30.0 + 16.0 * side * s, -24.0 + 9.0 * side * kick, m);
     let knee = |side: f32| mix(72.0 + 22.0 * side * c, 8.0 + 11.0 * (1.0 - side * kick), m);
     let mut pose = Pose::rest()
         .hips(0.0, hips_y - hip, mix(0.0, -0.24, m))
@@ -146,10 +146,11 @@ pub fn pose(input: &PoseInput) -> Pose {
     let skin = solve(reference(), &pose);
     for (left, upper, side) in [(true, Joint::ArmL, -1.0f32), (false, Joint::ArmR, 1.0)] {
         let shoulder = skin.origin[upper.index()];
-        // Treading: the hands out ahead of the chest, under the surface,
-        // sweeping apart and together.
-        let still: V3 = [0.24 + 0.14 * s, -0.20 + 0.03 * c, 0.27 - 0.06 * s];
-        let still_elbow: V3 = [0.7, -0.7, -0.3];
+        // Treading: the hands out to the sides, just under the surface,
+        // sweeping apart and together -- wide enough to be seen doing it
+        // from behind.
+        let still: V3 = [0.40 + 0.14 * s, -0.11 + 0.04 * c, 0.20 - 0.12 * s];
+        let still_elbow: V3 = [0.5, -0.8, -0.4];
         let (go, elbow) = hand(u + if left { 0.5 } else { 0.0 });
         let at: V3 = std::array::from_fn(|i| mix(still[i], go[i], m));
         let out: V3 = std::array::from_fn(|i| mix(still_elbow[i], elbow[i], m));

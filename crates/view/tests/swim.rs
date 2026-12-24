@@ -702,6 +702,12 @@ fn the_crawl_recovers_over_the_water_and_pulls_under_it() {
                 "{class:?} {u}: the trunk at {lie} degrees"
             );
             assert!(chest[1] < float + 0.15, "{class:?} {u}: riding high");
+            // The boots at the surface at most: any higher and they are seen
+            // as two things with no legs.
+            for foot in [Joint::FootL, Joint::FootR] {
+                let y = at(foot)[1] * view::skeleton::build_for(class).scale.min(1.0);
+                assert!(y < float + 0.08, "{class:?} {u}: a boot at {y}");
+            }
             let head = at(Joint::Head)[1];
             assert!(head > float + 0.02, "{class:?} {u}: head under {head}");
         }
@@ -806,4 +812,35 @@ fn a_swimmer_is_not_dimmed_for_the_reticle() {
     assert!(framing.hidden > 0.1, "{}", framing.hidden);
     assert_eq!(framing.hidden_of(true), 0.0);
     assert_eq!(framing.hidden_of(false), framing.hidden);
+}
+
+/// A crawl's hands splash as they go in: once a stroke each, to their own
+/// sides, where the drawn hand is; not treading and not going backward.
+#[test]
+fn a_hand_going_in_splashes() {
+    let mut w = in_the_lake(44.0, 688.0);
+    let count = |w: &mut World, keys: u16| {
+        let mut marks = Vec::new();
+        for _ in 0..180 {
+            let before = w.clone();
+            w.advance([Input::looking_at(keys, 0, 0), Input::new(0)]);
+            marks.extend(view::splash::hand_entry(&before, w, 0).map(|m| (m, w.players[0].pos)));
+        }
+        marks
+    };
+    assert!(count(&mut w, 0).is_empty());
+    let going = count(&mut w, Input::W);
+    // A stroke is 36 frames at full pace: two entries each.
+    assert!((7..=12).contains(&going.len()), "{}", going.len());
+    let z = going
+        .iter()
+        .map(|(m, p)| m.at[2] - p.z.to_f32_for_render() - w.map_origin().z.to_f32_for_render());
+    assert!(z.clone().any(|z| z > 0.1) && z.clone().any(|z| z < -0.1));
+    let skin = skin(crawling(Class::Champion, 0.02));
+    let hand = skin.origin[view::skeleton::Joint::HandR.index()];
+    let want = view::splash::HAND_IN;
+    let scale = view::skeleton::build_for(Class::Champion).scale;
+    assert!((hand[0] - want[0] * scale).abs() < 0.3, "{hand:?}");
+    assert!((hand[2] - want[1] * scale).abs() < 0.3, "{hand:?}");
+    assert!(count(&mut w, Input::S).len() <= 1);
 }
