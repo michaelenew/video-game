@@ -993,7 +993,7 @@ fn build(
     let light = lights.add(Light::climb());
     let mut all = Vec::new();
     let mut solid = |commands: &mut Commands, mesh: Mesh, at: Vec3, parent: Entity| {
-        let e = commands
+        commands
             .spawn((
                 Mesh3d(meshes.add(mesh)),
                 MeshMaterial3d(shard.clone()),
@@ -1002,8 +1002,7 @@ fn build(
                 NotShadowCaster,
                 ChildOf(parent),
             ))
-            .id();
-        e
+            .id()
     };
     // Slab roots first, then what hangs on them.
     let mut slab_roots = Vec::new();
@@ -1177,7 +1176,7 @@ fn draw(
         // with its root already).
         if let Some(old) = climb.built.take() {
             for e in old.all {
-                if let Some(mut c) = commands.get_entity(e).ok() {
+                if let Ok(mut c) = commands.get_entity(e) {
                     c.despawn();
                 }
             }
@@ -1413,6 +1412,9 @@ mod tests {
         ];
         all.extend(BURSTS.iter().map(|&k| burst_light(k).0));
         assert!(all.iter().all(|m| m.count_vertices() > 0));
+        // What each costs, for the report (`--nocapture`).
+        let tris = |m: &Mesh| m.indices().map_or(m.count_vertices(), |i| i.len()) / 3;
+        eprintln!("triangles: {:?}", all.iter().map(tris).collect::<Vec<_>>());
         for k in BURSTS {
             assert!(!seam::burst(k).is_empty(), "{k}");
         }
