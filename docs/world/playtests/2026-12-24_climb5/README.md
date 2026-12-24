@@ -24,8 +24,8 @@ larger model, both calling it the best part.
    still jumped at heading 85, 10 m out, into the water (`walk1_f7986_rest0.png`).
    Then from the second stone at 330 and the first at 60: into the water.
 2. **At the slab.** Walk 2 saw it (`walk2_f13794_rest0.png`), jumped at 155 with a
-   4 m run-up from (-13.7, 554.6), and went clean over it and 2 m past. **An
-   11 s mistake that cost 53 s of swimming.** The second time they named the
+   4 m run-up from (-13.7, 554.6), and went clean over it. **One
+   mistake, 53 s of swimming to get back.** The second time they named the
    place and jumped with no run: landed.
 3. **After the first lift** (B2, B3): one miss at heading 306 from (-3.8, 569.2),
    one catch by the hands at 300. The way was not in doubt, the distance was.
