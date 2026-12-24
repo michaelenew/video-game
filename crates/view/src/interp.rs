@@ -544,7 +544,13 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
     let pitch_of = |v: &sim::state::Player| fx(v.aim_dir().y).clamp(-1.0, 1.0).asin();
     let aim_pitch = lerp(pitch_of(p), pitch_of(c), a);
     let aloft = lerp(fx(p.aloft), fx(c.aloft), a);
-    let clear = lerp(fx(p.clear), fx(c.clear), a);
+    // Over nought it is metres and under it a swimmer's share
+    // (`sim::camera::clear_afloat`): between one and the other there is nothing.
+    let clear = if (p.clear.raw() < 0) == (c.clear.raw() < 0) {
+        lerp(fx(p.clear), fx(c.clear), a)
+    } else {
+        fx(c.clear)
+    };
     // The carried yaw, blended the **short way round**. It is kept wrapped into
     // half a turn either side, so a rider turning past the back of the animal
     // steps from just under a half to just over minus a half, and a plain lerp
