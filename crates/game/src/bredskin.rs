@@ -613,6 +613,7 @@ fn place(
                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
                 // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
+                crate::flash::swell_gland(w, l, &mut boxes[..n]);
                 for (i, b) in boxes[..n].iter().enumerate() {
                     let rest = kind.rest.get(i);
                     let joint = Frame::of(b)
@@ -640,7 +641,11 @@ fn place(
             if !on {
                 continue;
             }
-            let skin = coats.skin_of(kind.kind);
+            let dim = live
+                .as_ref()
+                .filter(|l| crate::flash::body_dim(w, l).is_some())
+                .and_then(|_| w.bred.slot_of(kind.kind));
+            let skin = dim.map_or_else(|| coats.skin_of(kind.kind), |slot| &coats.dim[slot]);
             if material.0 != *skin {
                 material.0 = skin.clone();
             }

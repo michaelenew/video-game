@@ -107,6 +107,8 @@ pub struct Slab(pub usize);
 
 #[derive(Resource)]
 pub struct Coats {
+    /// The skin of a body darkened round its gathering light, a slot each.
+    pub(crate) dim: [Handle<SkinMaterial>; LIVE],
     /// Every kind's colours, shared out over the roster once.
     coats: Vec<Coat>,
     /// A kind's skin, begun once its place keeps its creatures.
@@ -192,6 +194,14 @@ pub fn setup(
     let pupil = unlit(brood::PUPIL);
     let rest = magic::stone_tell(0.0, false);
     let stone = std::array::from_fn(|_| skins.add(crate::still::skin(stone_material(&rest))));
+    let dim = std::array::from_fn(|_| {
+        skins.add(crate::still::skin(StandardMaterial {
+            base_color: Color::WHITE,
+            perceptual_roughness: 0.8,
+            reflectance: 0.2,
+            ..default()
+        }))
+    });
     let stone_at_rest = skins.add(crate::still::skin(stone_material(&rest)));
     let slab = materials.add(StandardMaterial {
         base_color: srgb(magic::SLAB),
@@ -251,6 +261,7 @@ pub fn setup(
         alive,
         stone,
         stone_at_rest,
+        dim,
         irises,
         pupil,
     });
@@ -822,8 +833,23 @@ pub fn place(
         *n = live.map_or(0, |l| {
             let n = world::boxes(&l, w.frame as i32, origin, into);
             view::wild::fall(&l, &ground, &mut into[..n]);
+            crate::flash::swell_gland(w, &l, &mut into[..n]);
             n
         });
+        if let Some(l) = live
+            && let Some(dim) = crate::flash::body_dim(w, &l)
+            && let Some(slot) = w.bred.slot_of(l.kind as usize)
+        {
+            // The body darkens a little round its gathering light.
+            let want = Color::srgb(dim, dim, dim);
+            if materials
+                .get(&coats.dim[slot])
+                .is_some_and(|m| m.base.base_color != want)
+                && let Some(m) = materials.get_mut(&coats.dim[slot])
+            {
+                m.base.base_color = want;
+            }
+        }
     }
     for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Piece(body, part) = *piece;
@@ -876,7 +902,10 @@ pub fn place(
         if mesh.0 != *painted {
             mesh.0 = painted.clone();
         }
-        material.0 = if stone {
+        let dimmed = slot.filter(|_| crate::flash::body_dim(w, live).is_some());
+        material.0 = if let (Some(slot), Some(_), false) = (dimmed, own, stone) {
+            coats.dim[slot].clone()
+        } else if stone {
             slot.map_or(&coats.stone_at_rest, |s| &coats.stone[s])
                 .clone()
         } else if let Some((_, hide)) = own {
