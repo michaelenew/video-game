@@ -731,7 +731,105 @@ fn gaits() {
     }
 }
 
+/// Every baked creature's boxes at rest and through every frame of every
+/// move it has: how many (the count must be the one at rest, in the same
+/// order), how far they reach, and whether the builder ran out of room.
+///
+/// ```text
+/// kind <row> rest <boxes> x <back> <front> y <low> <high> z <half-width> overflow <bool>
+/// nearest <row> plan <row> <thousandths> built <row> <thousandths>
+/// move <row> <name> boxes <fewest> <most> x .. y .. z .. order <same|CHANGES> reach <m> damage <n>
+/// ```
+fn kit() {
+    use sim::breed::shape::{Silhouette, silhouette_distance};
+    use sim::breed::{actor::Actor, bred::TABLE, strike};
+    use sim::math::V3;
+    const NOWHERE: [Fx; 5] = [Fx::MAX, Fx::MIN, Fx::MAX, Fx::MIN, Fx::ZERO];
+    let bounds = |b: &build::Body, o: &mut [Fx; 5]| {
+        for i in 0..b.part_count {
+            if strike::decoration(b.parts[i].name) {
+                continue;
+            }
+            for c in b.corners(i) {
+                o[0] = o[0].min(c.x);
+                o[1] = o[1].max(c.x);
+                o[2] = o[2].min(c.y);
+                o[3] = o[3].max(c.y);
+                o[4] = o[4].max(c.z.abs());
+            }
+        }
+    };
+    let say = |o: &[Fx; 5]| {
+        format!(
+            "x {:.2} {:.2} y {:.2} {:.2} z {:.2}",
+            f(o[0]),
+            f(o[1]),
+            f(o[2]),
+            f(o[3]),
+            f(o[4])
+        )
+    };
+    for (row, e) in TABLE.iter().enumerate() {
+        let a = Actor::new(&e.genome, V3::ZERO, Fx::ZERO);
+        let (g, q) = (&a.genome, &a.posture);
+        let rest = build::body_in(g, q);
+        let mut o = NOWHERE;
+        bounds(&rest, &mut o);
+        println!(
+            "kind {row} rest {} {} overflow {}",
+            rest.part_count,
+            say(&o),
+            rest.overflow
+        );
+        // The kind of its place whose outline is nearest its own, by its
+        // plan alone and as it is built (`shape::MIN_SILHOUETTE`).
+        let nearest = |of: fn(&Genome) -> Silhouette| {
+            let mine = of(g);
+            TABLE
+                .iter()
+                .enumerate()
+                .filter(|(k, o)| *k != row && o.place == e.place && o.name.is_empty())
+                .map(|(k, o)| (silhouette_distance(&mine, &of(&o.genome)), k))
+                .min()
+        };
+        if let (Some((p, a)), Some((b, c))) =
+            (nearest(Silhouette::of_plan), nearest(Silhouette::of))
+        {
+            println!("nearest {row} plan {a} {p} built {c} {b}");
+        }
+        for (spec, m) in a.kit.iter().flatten() {
+            let (mut few, mut most, mut same, mut over) = (usize::MAX, 0, true, false);
+            let mut o = NOWHERE;
+            for frame in 0..(spec.startup + spec.active + spec.recovery) {
+                let b = strike::body_at(g, q, m, spec, frame);
+                few = few.min(b.part_count);
+                most = most.max(b.part_count);
+                over |= b.overflow;
+                same &= b.part_count == rest.part_count
+                    && b.parts()
+                        .iter()
+                        .zip(rest.parts())
+                        .all(|(x, y)| x.name == y.name);
+                bounds(&b, &mut o);
+            }
+            println!(
+                "move {row} {} boxes {few} {most} {} order {} reach {:.2} damage {}{}",
+                spec.kind.name().replace(' ', "_"),
+                say(&o),
+                if same { "same" } else { "CHANGES" },
+                f(spec.reach),
+                spec.damage,
+                if over { " OVERFLOW" } else { "" }
+            );
+        }
+    }
+}
+
 fn main() {
+    // `--flesh-off`: the plan's tubes (`sim::breed::build::flesh`).
+    if std::env::args().any(|a| a == "--flesh-off") {
+        sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let seed = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1u64);
     match args.first().map(String::as_str) {
@@ -760,6 +858,7 @@ fn main() {
         Some("herd") => herd(seed),
         Some("boxes") => boxes(&args[1..]),
         Some("bred") => bred(&args[1..]),
+        Some("kit") => kit(),
         Some("gaits") => gaits(),
         Some("film") => film(&args[1..]),
         Some("strides") => strides(&args[1..]),
