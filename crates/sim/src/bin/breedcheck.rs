@@ -826,6 +826,10 @@ fn kit() {
 }
 
 fn main() {
+    // `--flesh-off`: the plan's tubes (`sim::breed::build::flesh`).
+    if std::env::args().any(|a| a == "--flesh-off") {
+        sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let seed = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1u64);
     match args.first().map(String::as_str) {

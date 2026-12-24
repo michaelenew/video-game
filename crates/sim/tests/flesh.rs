@@ -1,0 +1,93 @@
+//! The flesh on a bred body (`sim::breed::build::flesh`): who wears it, and
+//! what must hold of one that does.
+
+use sim::V3;
+use sim::breed::actor::Actor;
+use sim::breed::archetypes::CAST;
+use sim::breed::bred::TABLE;
+use sim::breed::build::{self, Body, flesh};
+use sim::breed::strike;
+use sim::fixed::Fx;
+
+fn worn() -> Vec<usize> {
+    (0..TABLE.len())
+        .filter(|&k| flesh::worn_by(&TABLE[k].genome))
+        .collect()
+}
+
+fn same(a: &Body, b: &Body) -> bool {
+    a.part_count == b.part_count
+        && (0..a.part_count).all(|i| {
+            a.parts[i].name == b.parts[i].name
+                && a.parts[i].shape.min == b.parts[i].shape.min
+                && a.parts[i].shape.max == b.parts[i].shape.max
+                && a.axes[i] == b.axes[i]
+        })
+}
+
+#[test]
+fn the_cast_wears_none_and_a_bred_row_does() {
+    for (_, name, g, _) in CAST {
+        assert!(!flesh::worn_by(g), "{name}");
+        assert!(same(&build::body(g), &build::plan_body(g)), "{name}");
+    }
+    let worn = worn();
+    assert!(!worn.is_empty());
+    for k in worn {
+        let g = &TABLE[k].genome;
+        assert!(
+            !same(&build::body(g), &build::plan_body(g)),
+            "row {k} is fleshed and no different"
+        );
+        // One gene off and it is another animal.
+        let mut child = *g;
+        child.sliders.speed = child.sliders.speed.add(Fx::ratio(1, 100));
+        assert!(!flesh::worn_by(&child), "row {k}");
+    }
+}
+
+/// What is drawn is drawn from the boxes at rest, so a move has the same ones.
+#[test]
+fn a_fleshed_body_has_the_same_boxes_in_every_frame_of_every_move() {
+    for k in worn() {
+        let a = Actor::new(&TABLE[k].genome, V3::ZERO, Fx::ZERO);
+        let rest = build::body_in(&a.genome, &a.posture);
+        assert!(!rest.overflow, "row {k}");
+        for (spec, m) in a.kit.iter().flatten() {
+            for frame in 0..(spec.startup + spec.active + spec.recovery) as i32 {
+                let b = strike::body_at(&a.genome, &a.posture, m, spec, frame);
+                assert!(!b.overflow, "row {k} {:?} frame {frame}", spec.kind);
+                assert!(
+                    b.part_count == rest.part_count
+                        && b.parts()
+                            .iter()
+                            .zip(rest.parts())
+                            .all(|(x, y)| { x.name == y.name && x.shape.bone == y.shape.bone }),
+                    "row {k} {:?} frame {frame}: other boxes than at rest",
+                    spec.kind
+                );
+            }
+        }
+    }
+}
+
+/// Row 17's tail lay inside its rear segment, where nobody saw it.
+#[test]
+fn a_tail_shows_behind_the_segment_it_comes_out_of() {
+    for k in worn() {
+        let b = build::body(&TABLE[k].genome);
+        let named = |n: &str| b.parts().iter().position(|p| p.name == n);
+        let (Some(segment), Some(tail)) = (named("abdomen"), named("tail")) else {
+            continue;
+        };
+        let back = |i: usize| {
+            b.corners(i)
+                .iter()
+                .fold(Fx::from_int(1000), |m, c| m.min(c.x))
+        };
+        assert!(
+            back(tail) < back(segment),
+            "row {k}: the tail's first piece ends inside its rear segment"
+        );
+    }
+}

@@ -1736,6 +1736,37 @@ scalars! {
     BredNeckTop,      "Bred creatures", "A neck at the head is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
     BredMuzzle,       "Bred creatures", "A muzzle goes past the skull by this share of half its length", Fixed, 0, fx(2,1);
     BredMuzzleThick,  "Bred creatures", "A muzzle is this share of the skull's thickness", Fixed, fx(1,5), fx(1,1);
+    // How much of it each body wears, by its genome.
+    BredFlesh,        "Bred creatures", "Bred bodies wear flesh: off, they are the plan's tubes", Flag, 0, 1;
+    BredFleshSprung,  "Bred creatures", "A jumper's legs taper by this much of the rule", Fixed, 0, fx(3,1);
+    BredFleshColumn,  "Bred creatures", "A pillar of a leg tapers by this much of the rule", Fixed, 0, fx(3,1);
+    BredFleshStub,    "Bred creatures", "A squat leg tapers by this much of the rule", Fixed, 0, fx(3,1);
+    BredFleshSpade,   "Bred creatures", "A digger's arm tapers by this much of the rule", Fixed, 0, fx(3,1);
+    BredGut,          "Bred creatures", "A grazer carries this share of its chest's depth in its belly instead", Fixed, 0, fx(1,1);
+    BredTuck,         "Bred creatures", "A body built for speed is tucked at the belly by up to this share", Fixed, 0, fx(1,1);
+    BredStout,        "Bred creatures", "The heaviest body's hips and shins make up this share of what they lost", Fixed, 0, fx(1,1);
+    BredThorax,       "Bred creatures", "The front segment of a body with one is this many times its own width", Fixed, fx(1,2), fx(2,1);
+    BredRump,         "Bred creatures", "A rear segment is this many times its own length and depth", Fixed, fx(1,5), fx(1,1);
+    BredLongBase,     "Bred creatures", "A long neck at the shoulders is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
+    BredLongTop,      "Bred creatures", "A long neck at the head is this many times its own thickness", Fixed, fx(1,5), fx(2,1);
+    BredLongHead,     "Bred creatures", "The head on a long neck is this many times its own size", Fixed, fx(1,2), fx(3,1);
+    BredHeadLevel,    "Bred creatures", "A head carried on a raised neck is tipped level by this share", Fixed, 0, fx(1,1);
+    BredMuzzleGrazer, "Bred creatures", "A grazer's muzzle is this share of the skull's thickness", Fixed, fx(1,5), fx(1,1);
+    BredMuzzleTeeth,  "Bred creatures", "A muzzle full of teeth, or a beak, is this many times as long", Fixed, 0, fx(3,1);
+    BredRings,        "Bred creatures", "The last ring of a limbless or a many-legged body is this share of its thickness", Fixed, fx(1,10), fx(1,1);
+    BredRumpTailed,   "Bred creatures", "A rear segment with a tail on it is this many times its own length", Fixed, fx(1,5), fx(1,1);
+    BredChestLong,    "Bred creatures", "A chest is this share of the trunk's length", Fixed, fx(1,10), fx(3,5);
+    BredHipsLong,     "Bred creatures", "Hips are this share of the trunk's length", Fixed, fx(1,10), fx(2,5);
+    BredFrillWide,    "Bred creatures", "A frill is this share of the plan's width", Fixed, fx(1,5), fx(1,1);
+    BredFrillTall,    "Bred creatures", "A frill is this share of the plan's height", Fixed, fx(1,5), fx(1,1);
+    BredFrillCap,     "Bred creatures", "A frill is never wider or taller than this many times the trunk's width", Fixed, fx(1,5), fx(3,1);
+    BredFrillLean,    "Bred creatures", "A frill leans back over the shoulders by (turns)", Fixed, 0, fx(1,5);
+    BredShinLeast,    "Bred creatures", "No shin is thinner than this many times its leg's own thickness", Fixed, fx(1,5), fx(1,1);
+    BredBellyHang,    "Bred creatures", "The share of a belly's added depth that hangs under it", Fixed, 0, fx(1,1);
+    BredMiddle,       "Bred creatures", "A pair of legs between the first and the last has this much of their flesh", Fixed, 0, fx(1,1);
+    BredRootFlat,     "Bred creatures", "A haunch or a shoulder is this much as thick across as it is deep", Fixed, fx(1,4), fx(3,2);
+    BredRootCap,      "Bred creatures", "A haunch is no deeper than this many times the trunk at its deepest", Fixed, fx(1,2), fx(3,1);
+    BredFleshUpright, "Bred creatures", "The pillars under a body stood up taper by this much of the rule", Fixed, 0, fx(3,1);
 }
 
 // ---------------------------------------------------------------------------

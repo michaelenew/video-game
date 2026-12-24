@@ -5,13 +5,15 @@
     python3 scripts/bred-before-after.py . before.txt after.txt 7,24,17 out.png
 
 A row is the side view, the front three-quarter and the rear three-quarter of
-the boxes a blow is tested against, at rest. A last argument draws them flat
-black. It reads the dump `scripts/bred-sheet.py` does."""
+the boxes a blow is tested against, at rest. A last argument: `flat` draws them black,
+`at` at one scale, the size they are on a screen at 15 m, and `area` prints the
+area there is to hit from the side and from ahead. It reads the dump `scripts/bred-sheet.py` does."""
 import sys,importlib.util,numpy as np
 from PIL import Image,ImageDraw
 sys.dont_write_bytecode=True
 R=sys.argv[1]; a,b,rows,out=sys.argv[2],sys.argv[3],[int(x) for x in sys.argv[4].split(',')],sys.argv[5]
-sil=len(sys.argv)>6
+mode=sys.argv[6] if len(sys.argv)>6 else ''
+sil=mode=='flat'
 av=sys.argv; sys.argv=av[:1]
 sp=importlib.util.spec_from_file_location('bs',R+'/scripts/breed-sheet.py'); bs=importlib.util.module_from_spec(sp); sp.loader.exec_module(bs); sys.argv=av
 def load(p):
@@ -53,6 +55,30 @@ def view(boxes,yaw,tilt,W,H,scale,cx,gy):
                 z[y0:y1+1,x0:x1+1][m]=zz[m]; img[y0:y1+1,x0:x1+1][m]=c
     return Image.fromarray(img)
 A,B=load(a),load(b)
+if mode=="at":
+    # Every kind at one scale: as many pixels to a metre as a 1080-line screen
+    # has at 15 m through the game's 57 degree field, seen from a little above.
+    M=1080/2/np.tan(np.radians(28.5))/15
+    W,H=460,420
+    im=Image.new('RGB',(W*4,H*len(rows)),(244,244,244)); dr=ImageDraw.Draw(im)
+    for r,k in enumerate(rows):
+        for j,d in enumerate((A,B)):
+            for i,(yw,tl) in enumerate(((0,6),(-50,10))):
+                P=np.array([c for bx in d[k] for c in bs.corners(bx)]); mx=(P[:,0].max()+P[:,0].min())/2
+                im.paste(view(d[k],yw,tl,W,H,M,W/2-mx*np.cos(np.radians(yw))*M,H-70),((j*2+i)*W,r*H))
+        dr.text((8,r*H+8),f"kind {k}, 15 m, before",fill=(0,0,0)); dr.text((2*W+8,r*H+8),"after",fill=(0,0,0))
+    im.save(out); sys.exit()
+if mode=="area":
+    # How much of it there is to hit: the area its boxes cover, looked at
+    # straight from the side and from ahead, square metres.
+    sil=True
+    for k in rows:
+        for what,d in (("before",A),("after",B)):
+            for part in ("all","but the frill"):
+                bx=[b for b in d[k] if not(part!="all" and b[1]=="frill")]
+                ar=[(np.array(view(bx,yw,0,1400,1000,100,700,900))[:,:,0]<200).sum()/1e4 for yw in (0,-90)]
+                print(f"kind {k} {what}, {part}: side {ar[0]:.2f} m2, front {ar[1]:.2f} m2")
+    sys.exit()
 W,H=620,400;V=((0,3),(-50,18),(130,18))
 im=Image.new('RGB',(W*3,H*2*len(rows)),(244,244,244)); dr=ImageDraw.Draw(im)
 for r,k in enumerate(rows):
