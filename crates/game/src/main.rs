@@ -73,6 +73,7 @@ mod inspect;
 mod keep;
 mod land;
 mod lightwell;
+mod load;
 mod marks;
 mod meal;
 mod menu;
@@ -441,6 +442,7 @@ fn assemble(app: &mut App) {
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(opening::OpeningPlugin)
+        .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
@@ -473,8 +475,6 @@ fn assemble(app: &mut App) {
                 beast::setup_bodies,
                 beast::setup_signs,
                 critters::setup,
-                waders::setup,
-                brackenmaw::setup,
                 signs::setup,
                 hill::setup,
                 ground::setup,
@@ -4914,6 +4914,16 @@ fn place_wingspans(
 /// hidden (`InsideOwnHead`, nought to one).
 const OWN_WINGS_GO: f32 = 0.15;
 
+/// **Is this one's own weapon at rest, on a body that has been taken away?**
+/// (2026-12-24: with steep land behind him the eye is at a Champion's head, and
+/// the coil round his arm hung across a third of the picture.) A blow is still
+/// drawn: what one is throwing is what one wants to see.
+fn put_away(sim: &Sim, inside: &InsideOwnHead, owner: usize) -> bool {
+    owner == sim.local_player()
+        && inside.0 > 0.9
+        && sim.cur.players[owner].action.attack_kind().is_none()
+}
+
 /// Put each channelling fighter's aim marker where their aim currently lands.
 ///
 /// **The renderer aims nothing.** `aim_path` is already solved, every frame of
@@ -4941,12 +4951,15 @@ fn place_marks(sim: Res<Sim>, mut meshes: Query<(&MarkMesh, &mut Transform, &mut
 /// `apply_poses` already works out in the arena for whatever a hand holds.
 fn place_scythes(
     sim: Res<Sim>,
+    inside: Res<InsideOwnHead>,
     hands: Res<Hands>,
     torsos: Res<Torsos>,
     mut meshes: Query<(&ScytheMesh, &mut Transform, &mut Visibility)>,
 ) {
     for (tag, mut tf, mut vis) in meshes.iter_mut() {
-        let Some(mut scythe) = drawn_scythe(&sim, &hands, tag.owner) else {
+        let drawn =
+            drawn_scythe(&sim, &hands, tag.owner).filter(|_| !put_away(&sim, &inside, tag.owner));
+        let Some(mut scythe) = drawn else {
             *vis = Visibility::Hidden;
             continue;
         };
@@ -5031,6 +5044,7 @@ fn place_scythes(
 /// and the only things added here are where the hands and torso are drawn.
 fn place_champion_arms(
     sim: Res<Sim>,
+    inside: Res<InsideOwnHead>,
     hands: Res<Hands>,
     torsos: Res<Torsos>,
     mut meshes: Query<(&ArmsMesh, &mut Transform, &mut Visibility)>,
@@ -5038,7 +5052,8 @@ fn place_champion_arms(
     let mut placed: [Option<view::arms::Arms>; MAX_PLAYERS] = [None; MAX_PLAYERS];
     let mut pieces = [[None; view::arms::WEAPONS]; MAX_PLAYERS];
     for (owner, slot) in placed.iter_mut().enumerate() {
-        *slot = drawn_arms(&sim, &hands, &torsos, owner);
+        *slot =
+            drawn_arms(&sim, &hands, &torsos, owner).filter(|_| !put_away(&sim, &inside, owner));
         if let Some(arms) = slot.as_ref() {
             for (which, out) in pieces[owner].iter_mut().enumerate() {
                 *out = Some(view::arms::pieces(arms, which as u8));
@@ -5141,6 +5156,7 @@ fn torso_of(torsos: &Torsos, owner: usize) -> view::arms::Torso {
 /// size at a full charge, so the hold is read off the weapon as it winds.
 fn place_champion_glow(
     sim: Res<Sim>,
+    inside: Res<InsideOwnHead>,
     look: Res<ArmsLook>,
     hands: Res<Hands>,
     torsos: Res<Torsos>,
@@ -5157,7 +5173,9 @@ fn place_champion_glow(
             *vis = Visibility::Hidden;
             continue;
         };
-        let Some(arms) = drawn_arms(&sim, &hands, &torsos, tag.owner) else {
+        let drawn = drawn_arms(&sim, &hands, &torsos, tag.owner)
+            .filter(|_| !put_away(&sim, &inside, tag.owner));
+        let Some(arms) = drawn else {
             *vis = Visibility::Hidden;
             continue;
         };

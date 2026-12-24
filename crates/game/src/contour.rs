@@ -315,9 +315,9 @@ fn section(kind: Kind, t: f32, theta: f32, c: &Contour) -> f32 {
         // between them, fading toward the foot.
         Kind::Column => {
             let along = bell(t, 0.3, 0.45);
-            let front = (theta.cos()).max(0.0).powf(1.5);
-            let back = down.powf(1.5);
-            let groove = (2.0 * theta).sin().abs().powf(4.0);
+            let front = three_halves((theta.cos()).max(0.0));
+            let back = three_halves(down);
+            let groove = (2.0 * theta).sin().abs().powi(4);
             1.0 + m * along * (0.10 * front + 0.08 * back - 0.05 * groove)
         }
         // A rounder top, and below the knee a cannon flatter across than
@@ -330,9 +330,9 @@ fn section(kind: Kind, t: f32, theta: f32, c: &Contour) -> f32 {
         // flank where the fat is thin: hoops a little proud of the hide,
         // between the shoulder and the haunch.
         Kind::Barrel => {
-            let spine = 0.035 * up.max(0.0).powf(8.0);
-            let belly = 0.07 * down.powf(2.0) * (PI * t).sin();
-            let flank = side.powf(2.0) * (1.0 - up.max(0.0).powf(2.0));
+            let spine = 0.035 * up.max(0.0).powi(8);
+            let belly = 0.07 * down.powi(2) * (PI * t).sin();
+            let flank = side.powi(2) * (1.0 - up.max(0.0).powi(2));
             let ribs = lean
                 * 0.035
                 * (2.0 * PI * RIBS * t).sin().max(0.0).powf(0.7)
@@ -342,17 +342,21 @@ fn section(kind: Kind, t: f32, theta: f32, c: &Contour) -> f32 {
         }
         Kind::Whip => 1.0,
         // Deeper than wide, keeled below.
-        Kind::Keel => 1.0 + 0.3 * down.powf(2.0) - 0.08 * side,
+        Kind::Keel => 1.0 + 0.3 * down.powi(2) - 0.08 * side,
         // A flat plate with a thickened leading edge (toward `up`, which for
         // a wing laid flat is forward).
-        Kind::Wing => 1.0 + 0.6 * up.max(0.0).powf(4.0),
+        Kind::Wing => 1.0 + 0.6 * up.max(0.0).powi(4),
         // A brow over the eyes, a flatter jaw.
-        Kind::Wedge => {
-            1.0 + 0.06 * up.max(0.0).powf(3.0) * bell(t, 0.3, 0.25) - 0.05 * down.powf(2.0)
-        }
+        Kind::Wedge => 1.0 + 0.06 * up.max(0.0).powi(3) * bell(t, 0.3, 0.25) - 0.05 * down.powi(2),
         // Flattened front to back where it flares, a shield's edge.
         Kind::Stalk => 1.0 + 0.25 * side * bell(t, 0.86, 0.16),
     }
+}
+
+/// `x` to the power one and a half, by a product and a root: `powf` was the
+/// dearest thing in growing a body (`docs/world/budgets/page.md`).
+fn three_halves(x: f32) -> f32 {
+    x * x.sqrt()
 }
 
 /// How many ribs cross a barrel.
