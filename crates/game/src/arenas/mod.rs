@@ -886,17 +886,9 @@ pub fn solid_mesh(
     let max = Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)) - offset;
     let size = max - min;
     let at = (min + max) * 0.5;
-    // **The near trunk**: its shaft draws the whole of it (`forms::stem`),
-    // but the way up its side, which has a plain stopgap (`trunk_stopgap`).
-    if look.id == ArenaId::UNDERFALL {
-        let bark = look::growth::bark_at(52.0);
-        let lent = palette.bounce(0.0);
-        if let Some(mesh) = crate::trunk_stopgap::draw(solid, offset, bark, lent, brush) {
-            return mesh.map(|mesh| (mesh, None, at));
-        }
-        if crate::forms::trunk_part(solid) {
-            return None;
-        }
+    // **The near trunk**: its shaft draws the whole of it (`forms::stem`).
+    if look.id == ArenaId::UNDERFALL && crate::forms::trunk_part(solid) {
+        return None;
     }
     // Part of something the town draws whole: drawn there.
     if crate::town::whole(look.id, min, max) {

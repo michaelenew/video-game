@@ -86,12 +86,23 @@ pub const STEM_EMBED: f32 = 16.0;
 /// between two is mixed, so there is no edge.
 const BARK: [(f32, [f32; 3]); 6] = [
     (0.0, [0.12, 0.13, 0.09]),
-    (7.0, [0.24, 0.19, 0.12]),
-    (24.0, [0.46, 0.32, 0.20]),
+    (7.0, [0.33, 0.26, 0.17]),
+    (24.0, [0.50, 0.36, 0.23]),
     (52.0, [0.56, 0.43, 0.30]),
     (88.0, [0.66, 0.59, 0.48]),
     (130.0, [0.80, 0.77, 0.69]),
 ];
+
+/// Where a limb of it is broken off: the pale heart.
+pub const BARK_HEART: [f32; 3] = [0.62, 0.48, 0.30];
+
+/// A shelf of fungus on it: `ring` 0..1 from one band of growth to the next,
+/// `up` its face's normal: buff and grey above, cream gills under. Never
+/// above 1.
+pub fn shelf(ring: f32, up: f32) -> [f32; 3] {
+    let top = tint::mix([0.34, 0.27, 0.19], [0.70, 0.63, 0.48], ring);
+    tint::mix([0.78, 0.72, 0.56], top, up + 0.6)
+}
 
 /// The wet foot of it.
 pub const BARK_WET: [f32; 3] = [0.07, 0.09, 0.06];
@@ -150,6 +161,7 @@ mod tests {
             let t = k as f32 / 10.0;
             assert!(within(bark_plate(bark_at(t * 150.0 - 10.0), t, t)));
             assert!(within(bark_furrow(bark_at(t * 150.0))));
+            assert!(within(shelf(t, t * 2.0 - 1.0)));
             assert!(within(stratum(rock, t)));
             assert!(within(canopy_tone([1.0, 1.0, 1.0], t)));
         }

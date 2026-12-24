@@ -67,6 +67,7 @@ impl Probe {
     fn new() -> Probe {
         let mut solids = root::swells();
         solids.extend((0..ROOTS.len()).flat_map(root::root_solids));
+        solids.extend(root::way_solids());
         Probe { solids }
     }
 
@@ -103,9 +104,14 @@ impl Probe {
     /// **How far out along `n` what is solid ends**, from `p`: `None` if
     /// that is further than a metre and a half either way.
     fn face(&self, p: Vec3, n: Vec3) -> Option<f32> {
-        const FAR: f32 = 1.6;
-        let near = self.near(p, FAR);
+        // Out of it, a long way back is looked: the stepped solids stand far
+        // inside the smooth face about the cleft.
+        let mut near = self.near(p, 1.6);
         let in_it = Self::covered(&near, p);
+        let far = if in_it { 1.6 } else { 7.0 };
+        if !in_it && !Self::covered(&near, p - n * 1.0) {
+            near = self.near(p, far);
+        }
         let step = if in_it { 0.2 } else { -0.2 };
         let mut at = 0.0;
         loop {
@@ -123,7 +129,7 @@ impl Probe {
                 return Some((a + b) * 0.5);
             }
             at = next;
-            if at.abs() >= FAR {
+            if at.abs() >= far {
                 return None;
             }
         }
@@ -156,6 +162,9 @@ trait Skin {
     fn shear(&self) -> f32 {
         1.0
     }
+    fn kind(&self) -> u8 {
+        0
+    }
     /// Is `t` by an edge that the breaks must not move?
     fn held(&self, _t: f32) -> bool {
         false
@@ -176,6 +185,8 @@ struct Quad {
     open: f32,
     /// The plate's own number, 0 to 1.
     tone: f32,
+    /// 0 bark, 1 a shelf fungus, 2 the burl.
+    kind: u8,
     /// The break between one plate and the next up.
     broken: bool,
     /// In a hollow of a bough or a scar, 0 to 1.
@@ -342,6 +353,7 @@ fn sheet<S: Skin>(
                 let turn = if S::ACROSS_FIRST { 1.0 } else { -1.0 };
                 let n = ((q[2] - q[0]).cross(q[3] - q[1]) * turn).normalize_or(hint);
                 let what = Quad {
+                    kind: skin.kind(),
                     role: c as u8,
                     open: match c {
                         0 => ease((h[at + i] - 0.1) / 0.9),
@@ -467,15 +479,7 @@ impl Skin for Shaft {
         let d = Vec3::new(a.cos(), 0.0, a.sin());
         // Over the roof the shaft goes on as it was under it.
         let low = y.min(m(ROOF));
-        let r = webbed(low, a);
-        // A flat between two columns cuts across a swell's crease, outside
-        // it: the columns either side stand that much the further in.
-        let step = 3.0 / r;
-        let proud = [-step, step]
-            .into_iter()
-            .map(|d| (r + webbed(low, a + d)) * 0.5 - webbed(low, a + d * 0.5))
-            .fold(0.0f32, f32::max);
-        let r = r + out.min(OUT - 0.09) - proud.min(0.35);
+        let r = webbed(low, a) + out;
         (d * r + Vec3::Y * y, d)
     }
 
@@ -721,6 +725,254 @@ impl Skin for Limb {
     }
 }
 
+/// **No flat of the shaft breaks the rule where it is reached**: a flat
+/// between two columns cuts across a swell's crease or edge, outside it or
+/// deep inside, so the corners of any that does are moved.
+fn ease_shaft(kit: &mut Kit) {
+    let key = |p: [f32; 3]| p.map(|v| (v * 100.0).round() as i32);
+    let proud = |q: Vec3| q.x.hypot(q.z) - shaft_r(q.y, q.z.atan2(q.x));
+    for _ in 0..6 {
+        // By corner: how far it must go in, and how far out.
+        let mut by = std::collections::HashMap::<[i32; 3], (f32, f32)>::new();
+        for t in kit.i.chunks(3) {
+            let v = [0, 1, 2].map(|k| Vec3::from(kit.p[t[k] as usize]));
+            if v[0].y.min(v[1].y).min(v[2].y) > 67.0 {
+                continue;
+            }
+            let (mut over, mut under) = (0.0f32, 0.0f32);
+            for u in 0..=6 {
+                for w in 0..=6 - u {
+                    let q =
+                        v[0] + (v[1] - v[0]) * (u as f32 / 6.0) + (v[2] - v[0]) * (w as f32 / 6.0);
+                    let d = proud(q);
+                    over = over.max(d - (OUT - 0.04));
+                    under = under.max(-d - (IN - 0.04));
+                }
+            }
+            if over > 0.0 || under > 0.0 {
+                for p in v {
+                    let e = by.entry(key(p.to_array())).or_insert((0.0, 0.0));
+                    *e = (e.0.max(over), e.1.max(under));
+                }
+            }
+        }
+        if by.is_empty() {
+            break;
+        }
+        for p in &mut kit.p {
+            if let Some(&(over, under)) = by.get(&key(*p)) {
+                let q = Vec3::from(*p);
+                let flat = Vec3::new(q.x, 0.0, q.z).normalize_or_zero();
+                // A corner never goes past the rule itself.
+                let d = proud(q);
+                let to = (d - over + under).clamp(0.04 - IN, OUT - 0.04);
+                *p = (q + flat * (to - d)).to_array();
+            }
+        }
+    }
+}
+
+/// The points of a limb's section.
+const BRANCH: usize = 15;
+
+/// A limb of the way: a flat back to run on, round shoulders, and a narrower
+/// belly, as its solids are.
+struct Branch<'a> {
+    l: &'a root::Limb,
+    probe: &'a Probe,
+}
+
+impl Branch<'_> {
+    fn length(&self) -> f32 {
+        m(root::limb_length(self.l))
+    }
+
+    /// The section at `s`: `(aside, height)`, from under the middle round by
+    /// one side, over the back and down the other.
+    fn section(&self, s: f32) -> [Vec2; BRANCH] {
+        let n = root::limb_at(self.l, cm(s));
+        let (h, top) = (m(n.half), m(n.top));
+        let deep = m(root::limb_deep(n.half));
+        // A thin end keeps its width all the way down.
+        let (belly, under) = if h <= 2.0 { (0.96, 0.92) } else { (0.66, 0.6) };
+        let r = (0.3 * h).min(0.7);
+        let half = [
+            (0.0, -deep),
+            (under * h, -deep),
+            (belly * h, -0.62 * deep),
+            (belly.max(0.93) * h, -0.52 * deep),
+            (h, -0.32 * deep),
+            (h, -r),
+            (h - r * 0.7, -r * 0.2),
+            (h - r * 1.6, 0.0),
+        ];
+        std::array::from_fn(|k| {
+            let (x, y) = half[if k < 8 { k } else { 14 - k }];
+            let x = if k < 8 { -x } else { x };
+            Vec2::new(x, top + y)
+        })
+    }
+
+    fn line(&self, s: f32) -> (Vec3, Vec3) {
+        let n = root::limb_at(self.l, cm(s));
+        let by = m(n.half).max(1.0);
+        let (a, b) = (
+            root::limb_at(self.l, cm(s - by)),
+            root::limb_at(self.l, cm(s + by)),
+        );
+        let along = Vec3::new(m(b.x - a.x), 0.0, m(b.z - a.z)).normalize_or(Vec3::X);
+        let at = Vec3::new(m(n.x), 0.0, m(n.z)) - axis();
+        (at, Vec3::new(-along.z, 0.0, along.x))
+    }
+
+    fn smooth(&self, w: f32, s: f32) -> (Vec3, Vec3) {
+        let sec = self.section(s);
+        let total: f32 = sec.windows(2).map(|v| v[0].distance(v[1])).sum();
+        let mut left = w.rem_euclid(1.0) * total;
+        let mut k = 0;
+        while k + 2 < BRANCH && left > sec[k].distance(sec[k + 1]) {
+            left -= sec[k].distance(sec[k + 1]);
+            k += 1;
+        }
+        let f = (left / sec[k].distance(sec[k + 1]).max(1e-4)).clamp(0.0, 1.0);
+        let q = sec[k].lerp(sec[k + 1], f);
+        let d = (sec[k + 1] - sec[k]).normalize_or(Vec2::X);
+        let n = Vec2::new(-d.y, d.x);
+        let (at, side) = self.line(s);
+        (
+            at + side * q.x + Vec3::Y * q.y,
+            (side * n.x + Vec3::Y * n.y).normalize_or(Vec3::Y),
+        )
+    }
+}
+
+/// The offset off a smooth point that keeps the rule, nearest to `out`.
+fn held(probe: &Probe, p: Vec3, n: Vec3, out: f32) -> f32 {
+    match probe.face(p, n) {
+        Some(d) => out.clamp(d - IN + 0.1, d + OUT - 0.05),
+        None => out,
+    }
+}
+
+impl Skin for Branch<'_> {
+    const ROUND: bool = true;
+    const ACROSS_FIRST: bool = true;
+
+    fn shear(&self) -> f32 {
+        0.2
+    }
+
+    fn across(&self, s: f32) -> f32 {
+        let sec = self.section(s);
+        sec.windows(2).map(|v| v[0].distance(v[1])).sum()
+    }
+
+    fn at(&self, w: f32, s: f32, out: f32) -> (Vec3, Vec3) {
+        let (p, n) = self.smooth(w, s);
+        // The grain's furrows are shallow on a thing run along; the face is
+        // held to its solids here and a little way to either side.
+        let (mut low, mut high) = (f32::MIN, f32::MAX);
+        for by in [-0.35, 0.0, 0.35] {
+            let (q, m) = self.smooth(w, (s + by).clamp(0.0, self.length()));
+            if let Some(d) = self.probe.face(q, m) {
+                low = low.max(d - IN + 0.1);
+                high = high.min(d + OUT - 0.05);
+            }
+        }
+        let want = out * 0.5;
+        let out = if low <= high {
+            want.clamp(low, high)
+        } else {
+            (low + high) * 0.5
+        };
+        (p + n * out, n)
+    }
+}
+
+/// A thing turned about its own upright: a collar, the burl, a shelf.
+struct Turned<'a> {
+    at: Vec3,
+    /// `(radius, height)` from the middle underneath to the middle on top.
+    profile: [Vec2; 6],
+    /// How knobbed it is, metres.
+    knobs: f32,
+    kind: u8,
+    probe: &'a Probe,
+}
+
+impl<'a> Turned<'a> {
+    fn new(s: &Solid, kind: u8, knobs: f32, probe: &'a Probe) -> Turned<'a> {
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let sim::arena::Shape::Round { bottom, top, .. } = s.shape else {
+            panic!("round");
+        };
+        let (under, r) = (f(bottom), f(top));
+        let (low, high) = (f(s.min.y), f(s.max.y));
+        let (x, z) = s.middle();
+        let lip = (high - low) * 0.22;
+        Turned {
+            at: Vec3::new(f(x), 0.0, f(z)) - axis(),
+            profile: [
+                Vec2::new(0.05, low),
+                Vec2::new(under, low),
+                Vec2::new((under + r) * 0.5, (low + high) * 0.5),
+                Vec2::new(r, high - lip),
+                Vec2::new(r - lip.min(0.45), high),
+                Vec2::new(0.05, high),
+            ],
+            knobs,
+            kind,
+            probe,
+        }
+    }
+
+    fn length(&self) -> f32 {
+        self.profile.windows(2).map(|v| v[0].distance(v[1])).sum()
+    }
+
+    fn point(&self, t: f32) -> (Vec2, Vec2) {
+        let mut left = t.clamp(0.0, self.length());
+        let mut k = 0;
+        while k + 2 < self.profile.len() && left > self.profile[k].distance(self.profile[k + 1]) {
+            left -= self.profile[k].distance(self.profile[k + 1]);
+            k += 1;
+        }
+        let (a, b) = (self.profile[k], self.profile[k + 1]);
+        let d = (b - a).normalize_or(Vec2::X);
+        (
+            a.lerp(b, (left / a.distance(b).max(1e-4)).clamp(0.0, 1.0)),
+            Vec2::new(d.y, -d.x),
+        )
+    }
+}
+
+impl Skin for Turned<'_> {
+    const ROUND: bool = true;
+
+    fn kind(&self) -> u8 {
+        self.kind
+    }
+
+    fn shear(&self) -> f32 {
+        0.1
+    }
+
+    fn across(&self, t: f32) -> f32 {
+        TAU * self.point(t).0.x.max(0.4)
+    }
+
+    fn at(&self, w: f32, t: f32, out: f32) -> (Vec3, Vec3) {
+        let a = w * TAU;
+        let d = Vec3::new(a.cos(), 0.0, a.sin());
+        let (q, n) = self.point(t);
+        let p = self.at + d * q.x + Vec3::Y * q.y;
+        let n = (d * n.x + Vec3::Y * n.y).normalize_or(Vec3::Y);
+        let knob = vnoise(311, a.cos() * 4.0 + 9.0, a.sin() * 4.0 + t * 0.9, 312) - 0.5;
+        let want = out * 0.5 + self.knobs * knob;
+        (p + n * held(self.probe, p, n, want), n)
+    }
+}
+
 /// The trunk's pieces as meshes of one kit, in the trunk's frame at map
 /// heights. Each piece's first vertex is noted, the shaft's first.
 fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit, Vec<usize>) {
@@ -741,6 +993,7 @@ fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit,
     });
     let shaft = Shaft { leaves: leaves() };
     sheet(&mut kit, &shaft, seed, 76, &ys, colour);
+    ease_shaft(&mut kit);
     let probe = Probe::new();
     for (k, r) in ROOTS.iter().enumerate() {
         from.push(kit.len());
@@ -782,6 +1035,42 @@ fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit,
         };
         kit.poly(&face, out, [0.05, 0.06, 0.05]);
     }
+    for (k, l) in root::LIMBS.iter().enumerate() {
+        from.push(kit.len());
+        let skin = Branch { l, probe: &probe };
+        let len = skin.length();
+        let tracks = ((skin.across(0.0) / 2.8) as usize).clamp(7, 18);
+        let seed = seed ^ (k as u32 + 1) * 15_485_863;
+        let ss = rows(0.0, len, |_| 0.8);
+        sheet(&mut kit, &skin, seed, tracks, &ss, colour);
+        // The broken tip.
+        let (at, side) = skin.line(len);
+        let face: Vec<Vec3> = skin.section(len)[..BRANCH - 1]
+            .iter()
+            .map(|q| at + side * q.x + Vec3::Y * q.y)
+            .collect();
+        kit.poly(&face, at - skin.line(len - 2.0).0, growth::BARK_HEART);
+        // The swollen collar it grows from.
+        from.push(kit.len());
+        let skin = Turned::new(&root::collar(l), 0, 0.5, &probe);
+        let ts = rows(0.0, skin.length(), |_| 0.9);
+        sheet(&mut kit, &skin, seed ^ 5, 16, &ts, colour);
+    }
+    for (k, r) in root::RESTS.iter().enumerate() {
+        from.push(kit.len());
+        let burl = k == 0;
+        let (kind, knobs) = if burl { (2, 1.1) } else { (1, 0.25) };
+        let skin = Turned::new(&root::rest_solid(r), kind, knobs, &probe);
+        let ts = rows(0.0, skin.length(), |_| 0.7);
+        sheet(
+            &mut kit,
+            &skin,
+            seed ^ (k as u32 + 9) * 7717,
+            22,
+            &ts,
+            colour,
+        );
+    }
     for k in 0..BOUGHS.len() {
         from.push(kit.len());
         let ys = rows(m(BOUGHS[k].rows[0].0), end, |_| 3.0);
@@ -818,7 +1107,18 @@ fn bark_colour(seed: u32, moss: [f32; 3], at: Vec3, n: Vec3, w: f32, q: Quad) ->
         2 => col.map(|v| (v * 1.08).min(1.0)),
         _ => col,
     };
-    if q.broken {
+    if q.kind == 1 {
+        // A shelf of fungus: pale, banded ring by ring, not bark's furrows.
+        let ring = noise(at.x / 40.0, n.y * 3.0 + at.y * 2.3, 236);
+        let band = noise((at.x + at.z) * 0.9, at.y * 4.0, 237);
+        col = growth::shelf(ring, n.y);
+        col = col.map(|v| (v * (0.85 + 0.3 * band)).clamp(0.0, 1.0));
+    } else if q.kind == 2 {
+        // The burl: knotted wood, whorl in whorl.
+        let whorl = noise(at.x / 1.7 + at.y / 2.9, at.z / 1.7, 238);
+        col = look::tint::mix(col, dark, ease(1.0 - (whorl - 0.5).abs() * 9.0));
+    }
+    if q.broken && q.kind == 0 {
         col = look::tint::mix(col, dark, 0.5);
     }
     col = look::tint::mix(col, dark, 0.85 * q.dim);
@@ -859,7 +1159,7 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
     kit.recolour(0, |_, n, c| {
         let flat = Vec2::new(n.x, n.z).normalize_or(Vec2::X);
         let towards = 0.5 + 0.5 * flat.dot(lit_from);
-        let lift = 0.42 + 0.6 * towards * towards + 0.2 * n.y.max(0.0);
+        let lift = 0.56 + 0.5 * towards * towards + 0.2 * n.y.max(0.0);
         let gain = (lent.gain * lift).max(1.0);
         [
             c[0] * lent.tint[0],
@@ -1057,6 +1357,9 @@ mod tests {
         let (kit, from) = tree(7, &|_, _, _, _| [0.5; 3]);
         let probe = Probe::new();
         let boughs = from.len() - BOUGHS.len();
+        let begun = std::time::Instant::now();
+        let _ = tree(7, &|_, _, _, _| [0.5; 3]);
+        println!("piece: the tree builds in {:?}", begun.elapsed());
         let mut proud = Vec::new();
         let mut asked = 0u32;
         let mut tris = Vec::new();
@@ -1159,6 +1462,29 @@ mod tests {
             .chain(shy.iter().filter(|p| p.1 > 0.8).map(|p| (p.0, "in")));
         let mut stretches = std::collections::BTreeMap::<(usize, &str), Vec<i32>>::new();
         for (p, way) in bad {
+            let limb = root::LIMBS
+                .iter()
+                .enumerate()
+                .flat_map(|(k, l)| {
+                    let probe = &probe;
+                    let skin = Branch { l, probe };
+                    (0..=(skin.length() / 2.0) as usize).map(move |i| {
+                        let n = root::limb_at(l, i as i32 * 200);
+                        let at = Vec3::new(m(n.x), m(n.top), m(n.z)) - axis();
+                        (
+                            ROOTS.len() + k,
+                            i as i32 * 2,
+                            at.distance(p) - m(n.half) * 1.5,
+                        )
+                    })
+                })
+                .min_by(|a, b| a.2.total_cmp(&b.2));
+            if let Some((k, s, d)) = limb
+                && d < 0.0
+            {
+                stretches.entry((k, way)).or_default().push(s);
+                continue;
+            }
             let nearest = ROOTS
                 .iter()
                 .enumerate()
@@ -1180,7 +1506,9 @@ mod tests {
             let n = s.len();
             println!(
                 "  {}: {way}, {n} points, {} to {} m along (half between {} and {})",
-                ROOTS[k].name,
+                ROOTS
+                    .get(k)
+                    .map_or_else(|| root::LIMBS[k - ROOTS.len()].name, |r| r.name),
                 s[0],
                 s[n - 1],
                 s[n / 4],
