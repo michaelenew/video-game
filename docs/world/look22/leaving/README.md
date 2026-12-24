@@ -19,3 +19,12 @@ corner rays are low fans. `beacon_three_stands_before_after.jpg`: from the first
 
 Still wrong: at 40 m and more the next crystal is small and the motes are all but gone; a thin upright of motes still shows by
 rest 0 from the first stone; the pulse was not filmed.
+
+## 4 and 5. The next stones, and the way on from every rest
+
+Each stone of the burst has its rim lit, light down its side and a glow under it, whole within 9 m and breathing low by 26 m,
+nothing above its top. Every rest has its row to `seam::leaving(k)`. `next_stones_before_after.jpg`: on R1, B1, B2, C1, C2.
+
+Still wrong: at the stands shown the far stones carry nearly as much rim as the near (the low level still reads); the rows at
+rests 2 to 6 were not looked at one by one, and at rest 1 the row is small dark clumps behind the fighter's left; no film of the
+running light; the underside glow is not seen from above.
