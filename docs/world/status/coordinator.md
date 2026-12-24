@@ -2267,3 +2267,30 @@ Underfall round 13 goes now.
   outline floor.
 - Systems offer 10 (words on a black fade in Alegreya; a landing
   screen) gates next. BUILD ALERT relayed: 14.5 min cold test build.
+
+## 2026-12-24 04:15 UTC — Look's offer 19 and Creature's fuller bodies merged
+
+- Merged whole: `claude/world-picture` at its tip (gated head 5176f8ce,
+  PASS 529 s, 3443 passed, TIMING OK; later commits docs only), sitting
+  on the line 095e1348 and holding `claude/world-creatures` 5a2e9acf
+  (fuller bodies for rows 7, 17, 24). My own gate of 5a2e9acf alone was
+  stopped as redundant. Ledge-hang palms on the lip; rows 7 and 17 grown
+  on fleshed boxes (five kinds of 33 have bodies); the roof's even root
+  fringe gone; a clean page load on that head.
+- Open: Dual mage deals nothing to row 17 in 15 of 40 scripted fights
+  with the fuller body (1 of 40 before): Creature's first job next.
+- Systems withdrew offer 10 (a friend cannot join from the menu).
+- Underfall holds the trunk's way up: limbs stood 8-50 m off the trunk.
+- All leads parked for the hold. Next window ~05:05Z.
+
+## 2026-12-24 04:45 UTC — Systems' words, front door and smaller HUD merged (offer 11)
+
+- Merged whole: `claude/world-systems` 5d607d30 (tested head 3ba1dbd0;
+  later commits docs only). My gate on the line with it (ad2cb9a9):
+  PASS 714 s, 3459 passed, TIMING OK. A first run of that gate checked
+  the wrong tree (my two fetches collided and the merge never ran); it
+  was run again with a line proving the offer was in it.
+- The hunter's words on a black fade in Alegreya; a landing screen with
+  Back and Esc; a tile a click; a friend joins from the menu and by a
+  room link (the fault that withdrew offer 10).
+- Hold from 04:20Z; every lead parked. Wake set for 05:10Z.

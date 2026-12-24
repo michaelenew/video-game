@@ -105,6 +105,8 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Holding** from 2026-12-24 04:20Z. **Offer 11 made** (replaces 10): the hunter's words on a black fade in Alegreya, the front door's steps 1 to 3, the smaller HUD with a tile a click; gated at 3ba1dbd0. Next: words for the meters, the old menu window's looks, versus asking for a class twice. Still the owner's: the lost fight (three ways), the front door's five questions, the three about clicks.
+
 - **Holding** (2026-12-23, 22:30Z): no workers, no check-ins. Waits on the owner: which way a lost fight goes, the five questions of the front door, the three of the
   clicks. First build when woken: the front door's steps 1 to 3.
 - **Offer 09 sent** (2026-12-23; [offer-09](../systems/offer-09.md)): a health bar over every creature; "the ... stands" gone. Gate PASS at a7149df8 on line 1f675880. Not run: a person

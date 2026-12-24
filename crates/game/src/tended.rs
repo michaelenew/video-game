@@ -76,9 +76,10 @@ fn light(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<Stan
     })
 }
 
-/// Whether this run is the morph's: `--morph`, `?morph`.
-pub fn wanted() -> bool {
-    crate::platform::flag("--morph")
+/// Whether a game opened with these settings has the morph's cage:
+/// `--morph`, `?morph`.
+pub fn wanted(opts: &crate::platform::Options) -> bool {
+    opts.flag("--morph")
 }
 
 pub fn setup(
@@ -86,9 +87,7 @@ pub fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    if !wanted() {
-        return;
-    }
+    // Made whatever this run opened on, as the recruit's are.
     let shapes = Shapes {
         part: meshes.add(Cuboid::new(0.2, 0.2, 0.7)),
         egg: meshes.add(Sphere::new(0.3).mesh().ico(2).unwrap()),
@@ -153,10 +152,6 @@ pub fn setup(
         Snout,
     ));
     commands.insert_resource(shapes);
-    // The Novice's text tells the morph too (`lines`).
-    if crate::novice::wanted() {
-        return;
-    }
     commands.spawn((
         Text::new(""),
         TextFont {
@@ -172,6 +167,7 @@ pub fn setup(
             ..default()
         },
         LineText,
+        crate::voice::Hushed,
     ));
 }
 
@@ -242,6 +238,22 @@ pub fn place(
     >,
 ) {
     let (Some(shapes), Some(k)) = (shapes, sim.morph.as_ref()) else {
+        // Another game is open: nothing of this one is left standing in it.
+        for (_, _, mut vis, _, _) in lying.iter_mut() {
+            vis.set_if_neq(Visibility::Hidden);
+        }
+        for (_, _, mut vis, _) in beams.iter_mut() {
+            vis.set_if_neq(Visibility::Hidden);
+        }
+        if let Ok((_, mut vis)) = cage.single_mut() {
+            vis.set_if_neq(Visibility::Hidden);
+        }
+        if let Ok((_, mut vis, ..)) = body.single_mut() {
+            vis.set_if_neq(Visibility::Hidden);
+        }
+        if let Ok((_, mut vis)) = snout.single_mut() {
+            vis.set_if_neq(Visibility::Hidden);
+        }
         return;
     };
     let t = time.elapsed_secs();
@@ -388,7 +400,11 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineTex
     let Ok(mut t) = text.single_mut() else {
         return;
     };
-    if sim.morph.is_none() {
+    // The Novice's text tells the morph too (`lines`).
+    if sim.morph.is_none() || sim.camp.is_some() {
+        if !t.0.is_empty() {
+            *t = Text::new("");
+        }
         return;
     }
     let s = lines(&sim, "[X take  Z feed]").join("\n");
