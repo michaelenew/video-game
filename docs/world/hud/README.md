@@ -30,3 +30,27 @@ Also wrong everywhere: the tiles show the standing tap only, so a held button,
 a jump attack, the air and the `Q`/`E` abilities are named nowhere (but
 Rush). The Elementalist's, Reaver's, Dual mage's and Bulwark's tiles have no
 picture.
+
+## The top left (the owner, 2026-12-24)
+
+"You don't get to change classes, so the class display can stay but shouldn't
+give the vibe you can click it ... more polished." The name is a label in
+small capitals over the bar; a heart says the bar is health; the slice a hit
+took stays lit and drains (`view::bars`' own rule); under a quarter the fill
+and frame turn red; the other side of a versus match has the same piece at the
+top right, the score between in each side's colour; the class's meters hang
+under the bar with a word each. All in `topleft/`: `before-` and `after-`,
+each state (`full`, `hit`, `low`, `versus`) at 1280x760, 390x760 and 480x285,
+the whole screen and a `-crop` of the top at full size. Stopped frames.
+
+| Pictures | What is still wrong |
+| --- | --- |
+| `before-*` | a boxed name that reads as a button, a flat bar, nothing for a hit or a low state; `f150` beside it is the stopped-frame counter of that build |
+| `after-full-*` | at 390 wide the bar is short (132 px), since the two panels and the score share the width even with no other side there |
+| `after-hit-*` | the lost slice is the brightest thing on the screen for its half second |
+| `after-low-*` | red is all that changes besides the length; the heart does not |
+| `after-versus-*` | the blue and orange score is small on the sand; `Hit:` has its own word and sits apart from the two labelled meters, its first pip faint; at 390 wide the momentum bar is short beside its word |
+| [dual](topleft/after-dual-crop.jpg), [blood](topleft/after-blood-crop.jpg) | the meters are the old bars in the old colours; an empty one is a dark line |
+
+Not pictured: three or four players (the same piece, a row down), a hill
+match's line under the score, the Blood mage's grey health.

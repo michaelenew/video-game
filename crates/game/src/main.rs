@@ -114,6 +114,7 @@ mod tutorial;
 mod typeface;
 mod valley;
 mod veil;
+mod vitals;
 mod voice;
 mod waders;
 mod warm;
@@ -668,6 +669,9 @@ fn assemble(app: &mut App) {
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
         // The reading face, and the voice set in it.
         .add_plugins(typeface::TypefacePlugin)
+        // The top of the screen: names, bars, the score.
+        .add_plugins(vitals::VitalsPlugin)
+        .add_systems(Startup, vitals::score)
         .init_resource::<voice::Voice>()
         .add_systems(Startup, voice::setup)
         // What each button is (`tiles`), after the tick has moved.

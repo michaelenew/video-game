@@ -743,7 +743,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "F8",
-                "Hide or show the class pickers beside each health bar. On by default. Clicking one cycles that player's class -- against a person, only your own -- and it needs a free cursor: press Esc, or open the Oven.",
+                "--dev only. Hide or show the class names over the health bars. In dev mode clicking a name cycles that player's class -- against a person, only your own -- and it needs a free cursor: press Esc, or open the Oven. Without --dev the name is a label and nothing is pressed.",
             ),
             e(
                 "B",
