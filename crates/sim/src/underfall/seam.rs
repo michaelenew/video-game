@@ -149,20 +149,6 @@ pub const LIPS: [Stone; 5] = [
     disc((-470, 55030), 50, 300, 0),  // the second step's, over the hollow
 ];
 
-/// **The outcrop on the first rest's fall side**: a low wall of three leaning
-/// rocks grown together, two large and one small, so that whoever gets up
-/// there by the near edge faces stone and not the water. Of each: its middle,
-/// half its length and half its width, which way it runs (thousandths of a
-/// turn) and its top; it goes down the rest's own face, so that edge is
-/// closed. The slab's side is open.
-pub const OUTCROP: [((i32, i32), (i32, i32), i32, i32); 3] = [
-    ((-705, 55775), (170, 75), 405, 815),
-    ((-945, 55835), (125, 70), 470, 735),
-    ((-1105, 55800), (70, 55), 560, 655),
-];
-/// How far down the outcrop goes: the first rest's underside.
-const OUTCROP_FOOT: i32 = 405;
-
 /// Where the way out lets a fighter off: on the lid's top, west of the last
 /// slab, and half how wide that place is.
 pub const OUT: ((i32, i32), i32) = ((-2720, 55800), 120);
@@ -383,22 +369,6 @@ impl Rest {
 /// The rests' crystals. The stones are the course's (`underfall::course`).
 pub fn solids() -> Vec<Solid> {
     RESTS.iter().map(Rest::great_crystal).collect()
-}
-
-/// The outcrop's rocks ([`OUTCROP`]).
-pub fn outcrop() -> impl Iterator<Item = Solid> {
-    OUTCROP.iter().map(|&((x, z), (half, wide), yaw, top)| {
-        Solid::turned(
-            cm(x),
-            cm(z),
-            cm(OUTCROP_FOOT),
-            cm(top),
-            cm(half),
-            cm(wide),
-            Fx::ratio(yaw, 1000),
-            Material::Rock,
-        )
-    })
 }
 
 /// Slab `k` as a drift, at the bottom of its travel.

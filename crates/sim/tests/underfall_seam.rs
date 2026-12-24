@@ -1384,10 +1384,6 @@ fn nothing_to_go_to_but_the_next_step() {
         let at = |a: (i32, i32), by: f32| {
             (x - a.0 as f32 / 100.0).abs() < by && (z - a.1 as f32 / 100.0).abs() < by
         };
-        // The first rest's outcrop is part of the rest.
-        if seam::OUTCROP.iter().any(|r| at(r.0, 0.1)) {
-            return true;
-        }
         let course = sim::underfall::course::course();
         course
             .line
@@ -1609,8 +1605,7 @@ fn from_the_first_stands_nothing_else_is_ahead() {
                 at((cm_at(c.x), cm_at(c.z)), 60)
             });
             let piece = next.0 == "A2" && at(seam::STONES[2].at, 10);
-            let outcrop = seam::OUTCROP.iter().any(|r| at(r.0, 10));
-            if at(here.1, 30) || at(next.1, 30) || crystal || piece || outcrop {
+            if at(here.1, 30) || at(next.1, 30) || crystal || piece {
                 continue;
             }
             if far <= 9.5
@@ -1847,10 +1842,10 @@ fn the_first_step_is_met_from_the_shore_and_the_water() {
     assert!(bad.is_empty(), "not on it from {bad:?}");
 }
 
-/// **The outcrop holds nobody**: a Novice put anywhere on the first rest, or
-/// against the outcrop, walks to the middle of the rest.
+/// **The first rest holds nobody**: a Novice put anywhere on it walks to its
+/// middle.
 #[test]
-fn nobody_is_held_by_the_outcrop() {
+fn nobody_is_held_on_the_first_rest() {
     if !seam::LAID {
         return;
     }
@@ -1966,54 +1961,6 @@ fn a_novice_running_at_the_first_slab_lands_on_it() {
                     f(p.z),
                     f(p.y)
                 ));
-            }
-        }
-    }
-    assert!(bad.is_empty(), "{}:\n{}", bad.len(), bad.join("\n"));
-}
-
-/// **Over the near edge one faces stone**: up on the first rest where hands
-/// bring a body over its front, walking toward the fall (85 degrees from +x),
-/// the rock stops them short of the water. The outcrop can still be climbed
-/// with a jump, and a running one clears it; what a jump does is printed.
-#[test]
-fn walking_at_the_fall_from_the_first_rest_meets_rock() {
-    if !seam::LAID {
-        return;
-    }
-    let mut bad = Vec::new();
-    let from = [(-690, 55690), (-690, 55600), (-750, 55500), (-900, 55500)];
-    for (x, z) in from {
-        for deg in [85, 90] {
-            for jump in [false, true] {
-                let mut w = world(None, 1);
-                let top = seam::RESTS[0].top;
-                let at = local(&w, V3::new(cm_of(x), cm_of(top), cm_of(z)));
-                put(&mut w, 0, at);
-                idle(&mut w, 10);
-                let yaw = (deg * 65536 / 360) as u16;
-                let mut high = 0.0f32;
-                for k in 0..180 {
-                    // One press, and forward only while it lasts.
-                    let bits = match jump {
-                        false => Input::W,
-                        true if k < 40 => Input::W | Input::SPACE,
-                        true => 0,
-                    };
-                    w.advance([Input::aimed(bits, yaw), Input::new(0)]);
-                    high = high.max(f(w.players[0].pos.add(w.map_origin()).y));
-                }
-                let p = w.players[0].pos.add(w.map_origin());
-                let end = format!(
-                    "({x}, {z}) {deg} deg jump {jump}: ({:.1}, {:.1}, {:.1}) high {high:.1}",
-                    f(p.x),
-                    f(p.z),
-                    f(p.y)
-                );
-                println!("{end}");
-                if !jump && f(p.y) < 4.5 {
-                    bad.push(end);
-                }
             }
         }
     }
