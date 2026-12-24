@@ -2385,3 +2385,41 @@ Underfall round 13 goes now.
   Twenty tests of the old stones are off while it is laid. Nobody has
   played it by hand; the start faces the old pillar.
 - Cargo.toml changed: every lead runs ./scripts/warm.sh after merging.
+
+## 2026-12-24 09:10 UTC — Creature's rows 14 and 28 in flesh merged
+
+- Merged whole (fast-forward): `claude/world-creatures` (offer f0224e1f
+  plus a status line), gated at f0224e1f on the line 4a65e6fc: PASS
+  400 s, 3503 passed. 21 rows wear flesh; the 150 floor and the old
+  measure stand (the trial measure is in, asked by nothing).
+- Waiting past the hold, one gate only: Look's 5987493f (the trunk as a
+  tree, the death fall, rows 4 and 29), about 09:30Z.
+- Known faults on the line: the swimmer vanishes looking up (Engine,
+  first at 10:10Z); the climb's catch carries the eye through the stone
+  (Underfall, first at 10:10Z).
+
+## 2026-12-24 09:27 UTC — Look's offer 23 merged (the death fall, rows 4 and 29); the hold
+
+- Merged whole (fast-forward): 09700390, gated at that commit on the
+  line a8514cae: PASS 517 s, 3505 passed, TIMING OK. Not the branch's
+  head: that holds the trunk, whose solids fail six tests (a bough under
+  a roof crystal at (-161, 602), the root's tip in a water exit at
+  (-105, 636), and four that follow); Underfall mends them first.
+- The hold: all four leads stopped by 09:30Z. Wake set for 10:10Z.
+- New rule: a shape handed from one lead to another comes with its own
+  full gate.
+
+## 2026-12-24 09:50 UTC — The browser build mended (Look's offer 24)
+
+- The line's browser build crashed at load from 08:14Z (offer 22, the
+  roof as rock: 32 map blocks made as meshes with no vertices) until
+  now. Nothing was published. Found by Look's page load at 09:33Z.
+- Merged whole: b60d3ffb, one file (crystal.rs, with a test that builds
+  every block and names an empty one), gated at that commit on 09700390:
+  PASS 371 s, 3506 passed; page loaded clean. The line differed from
+  09700390 only by this log.
+- New rule: every offer that touches anything drawn comes with a page
+  load (./scripts/web-smoke.sh), and says where it was loaded. The gate
+  only type-checks the browser build. Engine, next window: a check on
+  every mesh as it is made.
+- All four leads hold. Wake at 10:10Z.

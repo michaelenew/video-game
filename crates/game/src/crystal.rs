@@ -214,6 +214,11 @@ fn make_index(l: &mut Crystals) {
     l.made = true;
     roots();
     for (i, c) in crystals::table().iter().enumerate() {
+        // One that is not drawn has no place in a block: a block of nothing
+        // else would be a mesh of no vertices, which stops a browser.
+        if great_of(c).is_none() && !shown(c) {
+            continue;
+        }
         for layer in [Layer::Near, Layer::Far, Layer::Halo] {
             let k = chunk_of(
                 layer,
@@ -1043,6 +1048,33 @@ impl Plugin for CrystalPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **No block of crystals is an empty mesh.** The desktop puts up with a
+    /// mesh of no vertices; a browser has a buffer of its own for each and
+    /// the game stops at the first one it draws.
+    #[test]
+    fn no_block_of_crystals_is_an_empty_mesh() {
+        let mut l = Crystals::default();
+        make_index(&mut l);
+        let empty: Vec<_> = l
+            .index
+            .iter()
+            .filter(|&(&(layer, ..), of)| {
+                let mut kit = Kit::new();
+                for &i in of {
+                    let c = &crystals::table()[i as usize];
+                    match layer {
+                        Layer::Near => cluster_near(&mut kit, Vec3::ZERO, c),
+                        Layer::Far => cluster_far(&mut kit, Vec3::ZERO, c),
+                        Layer::Halo => halo(&mut kit, Vec3::ZERO, c),
+                    }
+                }
+                kit.build().count_vertices() == 0
+            })
+            .map(|(k, _)| (k.1, k.2))
+            .collect();
+        assert!(empty.is_empty(), "{} empty: {empty:?}", empty.len());
+    }
 
     #[test]
     fn every_great_crystal_is_found_in_the_table_and_grows_its_own_way() {

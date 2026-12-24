@@ -5435,6 +5435,16 @@ pub fn bred_low_tuck() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredLowTuck))
 }
 
+/// Whether the builds on trial are worn (`flesh::Cut::of`).
+pub fn bred_own_build() -> bool {
+    oven::scalar(Scalar::BredOwnBuild) != 0
+}
+
+/// How light a body is before its legs are bare.
+pub fn bred_light() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLight))
+}
+
 /// A broad trunk's chest, of its depth.
 pub fn bred_broad_chest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredBroadChest))

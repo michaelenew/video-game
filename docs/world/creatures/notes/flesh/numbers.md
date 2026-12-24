@@ -129,6 +129,8 @@ for their size. Boxes only, not the game's light.
 
 ## 6. A measure that sees thickness and size: a proposal (2026-12-24, no test changed)
 
+**Tried since: see section 7, which corrects this.** Most of what it frees comes from an easier floor.
+
 **Why today's hardly sees them.** `silhouette_distance` draws a kind on 24 by 24 squares *fitted to its own
 size*, so size is gone before anything is compared. A square counts as different only when the other kind has
 nothing in it **or in a square beside it**, and a leg is about one square wide: one twice as thick stays
@@ -166,3 +168,96 @@ outline**. (5 and 8 are swarms too, but the herds on the lid are drawn whole.) T
 - **The search must keep the old measure** (`Silhouette::of_plan`), or it writes another table (section 4).
   Only `generate.rs`'s test that no two of a place are near copies would change.
 - **Nobody has looked at the eight newly allowed ones fleshed** to say whether they look better.
+
+## 7. The proposal tried on animals it was not made from (2026-12-24)
+
+`shape::figure_distance`, beside `silhouette_distance`; nothing asks it but `tests/figures.rs`:
+`./scripts/cargo.sh test --release -p sim --test figures -- --ignored --nocapture`.
+
+**It is a little better than the old one, and nearly all of that is size. Thickness adds next to nothing.
+And most of the room section 6 found comes from the floor, not the measure.**
+
+**Pairs whose answer is known.** *The same animal*: another of its kind as a herd's are varied (`vary`), a generation on
+with no major gene moved, and the same body with its legs a fifth thicker: 1,875 pairs, from the cast, both places and
+300 strangers. *Different*: every pair of the 300 strangers (one of the cast or the kinds, forty generations of
+chance on), 44,850. Some of those may truly look alike; nobody has looked.
+
+| | Same called different | Different called same |
+|---|---|---|
+| old, floor 150 (today) | 0.7% | 5.4% |
+| old, floor 100 | 1.5% | 2.4% |
+| new, floor 240 (section 6) | 0.6% | 2.6% |
+| new, floor 200 | 0.7% | 1.6% |
+| new, floor 296: as strict as today's | 0.2% | 5.0% |
+
+- **The floor the known pairs choose** (both mistakes equal): **170 for the new**, 200 for the fewest mistakes in all; **86 for the
+  old**, not 150. The mistakes there are 1.2% and 1.9%.
+- **What each part is worth**, both mistakes equal: outline alone 1.9%, with thickness 1.6%, with size 1.2%, with both 1.2%.
+- **240 does not hold in the Wood**: two pairs are under it, 61 and 63 (211), 38 and 60 (226). At 200 nothing baked is.
+- **Among the hand-written cast** the old measure at 150 calls 5 of 55 pairs the same, among them the 15 m Ridgeback and
+  a 1.3 m Gnawer. The new one calls none so.
+
+**What each would let wear flesh**, of the cavern's 31 whose outline is seen (0 and 19 are drawn as boxes), the 20
+in or waiting kept in:
+
+| Measure and floor | Cannot | Can, of 31 |
+|---|---|---|
+| old, 150 (today) | 1, 2, 5, 12, 13, 14, 18, 27, 28, 31 | 21 |
+| old, 100 | 5 | 30 |
+| new, 240 | 5, 12, 14 and one of 1 and 22 | 27 |
+| new, 200 | one of 5 and 12 | 30 |
+| new, 296 | no set holds: ten pairs of today's are under it | - |
+
+(Row 22 is left out by none but the third line; 0 is in already and is not counted.) So the old measure, asked as
+leniently as 240 asks the new, frees *more* kinds than the new does.
+
+**The pictures** (`two_measures.png`: true to size, one camera; the five nearest by the new, then the five it and the
+old disagree on most, the new at 200). My eye, on still boxes at 20 m:
+
+- *Nearest.* 61 and 63: told apart at once, one has legs and a plate for a face and the other is a slug. 38 and 60: at once, a
+  neck like a chimney. 1 and 19: no, both are specks on legs. 2 and 10: no. 38 and 43: the same build at half the size; I would
+  take one for the other's young. **So the two pairs it puts nearest are two of the easiest**: it knows nothing of a neck, a
+  face or having no legs beyond the squares they fill.
+- *Disagreements.* All five told apart, 5 and 8 only just. The new is right on all five and the old wrong.
+
+**What I would do.** Not switch for thickness: it does not earn its place. If a rule is wanted, keep the outline and add
+size alone (equal mistakes 1.2% at 114). And whatever the measure, **150 is stricter than its own known pairs ask**; that is
+the number holding ten kinds thin, and it is a choice of how unlike a place's animals should be, not a fact about
+telling them apart.
+
+## 8. The ten that today's floor holds thin (2026-12-24)
+
+`the_ten_held_thin.png`: thin beside fleshed, one camera a kind. My eye, on boxes. "Short by" is what it lacks of 150 by the
+old measure, against its neighbours as they are now.
+
+| Kind, longest side | Fleshed, does it look better? | Runs into, short by |
+|---|---|---|
+| 1, 0.6 m | a little: a head and a chest, but blocks at the hips | 19 by 36; 22 by 6; 7 by 3 |
+| 2, 0.9 m | hardly: its legs taper | 27 by 54; 12 by 25; 5 by 5 |
+| 5, 0.8 m | no better; a tangle of legs either way | 8 by 82; 12 by 30; 16 by 24; 26 by 4 |
+| 12, 0.5 m | a little: a chest, a head that points | 5 by 35; 8 by 33 |
+| 13, 0.8 m | **yes, much**: thin, its face is a tray on a post | 4 by 23 |
+| 14, 5.6 m | **yes, much**: thin, a wall stands across its neck and hides the body | 25 by 21 |
+| 18, 2.8 m | no; worse, its snout is a plank | 3 by 47 |
+| 27, 0.5 m | no; worse, its thighs meet in a roof | 16 by 6 |
+| 28, 6.0 m | **yes, much**: thin, its neck is a chimney with no head on it | 11 by 5 |
+| 31, 7.2 m | **yes, for its head**: thin, that is the cut end of its neck. Its skin already gives it legs and a belly | 24 by 5 |
+
+So four are worth fleshing: 13, 14, 28, 31. Leave 5, 18 and 27 as they are whatever the floor; 1, 2 and 12 are under a
+metre and gain little.
+
+**Builds of their own**, `three_builds_of_their_own.png`. The nearest misses are 28, 31 and 27; 27 looks worse fleshed, so 14 was
+tried instead. Three rules on genes, behind `bred_own_build`, **which is off and nobody wears**:
+
+| Kind | Rule | Nearest, all fleshed alike | With its own build |
+|---|---|---|---|
+| 28 | a light body (mass gene under 0.35) has bare legs | 11, 145 | 11, **165** |
+| 31 | a long neck out of a shell on a level back: bare legs, an even trunk | 24, 145 | 24, **157** |
+| 14 | what swallows whole (the maw) is as deep at the hips as at the chest | 25, 129 | 25, **150** |
+
+- **All three look right to me, and better than thin.** 28 is a bird on thin legs, 31 a head on a neck at last, 14 a long
+  toad with a face. 14 loses the shoulders it had fleshed, and it is exactly on the floor: any change to 25 could tip it.
+- The three hold together. **Each rule answers for one kind of the cavern's 33**, so they are rules in form and
+  fitted in fact; none touches a kind that wears flesh now. Not asked of the Wood.
+- 13 was not got through: by a rough search outside the game its best is 148, and that with a bare trunk.
+- **31 would need its skin baked again.** No fights were run; none of the three is in `FLESHED`.

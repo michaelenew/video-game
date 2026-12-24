@@ -748,6 +748,17 @@ pub fn plan_body(g: &Genome) -> Body {
     organs::attach(g, build_body(g, &q, &d))
 }
 
+/// A genome's body at rest with its [`flesh`] on, whether or not it wears any in
+/// the game: for asking what one would look like before it does.
+pub fn fleshed_body(g: &Genome) -> Body {
+    let q = super::posture::posture(g);
+    let mut r = Rig {
+        body: build_body(g, &q, &super::locomotion::rest(g)),
+    };
+    flesh::fill(g, &proportions(g), &mut r);
+    organs::attach(g, r.body)
+}
+
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let mut body = build_body(g, q, d);
     if !q.bare && flesh::worn_by(g) {
