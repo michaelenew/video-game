@@ -598,6 +598,8 @@ impl Session {
         } else {
             self.swim_out_goal(false).map(|g| (g, false))
         };
+        // Swum to the nearest dry ground, which may be a rock with water all round it.
+        let from_water = swim_out.is_some();
         if let Some((g, _)) = swim_out {
             note.push_str(&format!(
                 "note: you are in water too deep to walk; swimming {} to dry ground first ({})\n",
@@ -1070,7 +1072,7 @@ impl Session {
             }
             // **Nothing higher to take, and in the water**: not the end of the climb while
             // other seen ground with steps over it is a swim away.
-            if verb == Verb::Climb
+            if (verb == Verb::Climb || (verb == Verb::Go && from_water))
                 && onward.is_none()
                 && !swim
                 && matches!(step, Err(Stop::Top(_) | Stop::Stuck(_)))
@@ -1079,7 +1081,12 @@ impl Session {
             {
                 self.bot_spent.push(me.pos.add(o));
                 note.push_str(&format!(
-                    "note: found no step up from here; swimming {}to other ground you have seen ({})\n",
+                    "note: found no {} from here; swimming {}to other ground you have seen ({})\n",
+                    if verb == Verb::Go {
+                        "way on"
+                    } else {
+                        "step up"
+                    },
                     if self.turn_of_a_swim(g) { "round " } else { "" },
                     self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
                 ));
