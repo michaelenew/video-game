@@ -33,7 +33,7 @@ roots push along cracks too. Folds of the rock hang between, dark and bare.
 - **The way out is the brightest line on the roof.** The long seam runs from over the wake ledge to the fall's hole, with the greatest cluster
   (18 m) half way. Look up, follow the light, and you are looking at the fall.
 - 7 cracks, 5 folds (5 to 9 m low), 3 hollows, 10 great crystals in 7 places, 217 clusters in all (1,265 today, none great), 6 roots.
-- **Only one trunk counts**: the other four stand behind the pit's back wall (`roof::WALL_Z`, z 960). Being confirmed.
+- **Only one trunk counts**: the other four stand behind the pit's back wall (`roof::WALL_Z`, z 960). Confirmed: the wall stops every sight line to them.
 
 **What the builder must mind**
 1. `underfall::growth` lays the plants by the crystals' light (`crystals::table`), and `tests/underfall_table.rs` pins that table; the climbable
