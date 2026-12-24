@@ -458,41 +458,49 @@ enum Leg {
     Ride(&'static str, usize),
     Out,
 }
+/// The first stone is the old foot's west boulder (`course`), not the seam's:
+/// its middle and top.
+const A1: usize = usize::MAX;
+const A1_AT: (i32, i32, i32) = (-785, 245, 53721);
+
 /// The way up, in order: indices of `seam::STONES` and `seam::SLABS`.
 const WAY: [Leg; 24] = {
     use Leg::{Hop, Out, Ride};
     [
-        Hop("A1", 0),
-        Hop("A2", 1),
-        Hop("A3", 2),
-        Hop("R0", 4),
+        Hop("A1", A1),
+        Hop("A2", 0),
+        Hop("A3", 1),
+        Hop("R0", 3),
         Ride("S1", 0),
-        Hop("R1", 5),
-        Hop("B1", 6),
-        Hop("B2", 7),
-        Hop("B3", 8),
-        Hop("R2", 9),
+        Hop("R1", 4),
+        Hop("B1", 5),
+        Hop("B2", 6),
+        Hop("B3", 7),
+        Hop("R2", 8),
         Ride("S2", 1),
-        Hop("R3", 10),
-        Hop("C1", 12),
-        Hop("C2", 13),
-        Hop("C3", 14),
-        Hop("R4", 15),
+        Hop("R3", 9),
+        Hop("C1", 11),
+        Hop("C2", 12),
+        Hop("C3", 13),
+        Hop("R4", 14),
         Ride("S3", 2),
-        Hop("R5", 16),
-        Hop("D1", 17),
-        Hop("D2", 18),
-        Hop("D3", 19),
-        Hop("R6", 20),
+        Hop("R5", 15),
+        Hop("D1", 16),
+        Hop("D2", 17),
+        Hop("D3", 18),
+        Hop("R6", 19),
         Ride("S4", 3),
         Out,
     ]
 };
 
 fn at_stone(w: &World, k: usize) -> V3 {
-    let s = seam::STONES[k];
     let c = |v: i32| Fx::ratio(v, 100);
-    local(w, V3::new(c(s.at.0), c(s.top), c(s.at.1)))
+    let (x, y, z) = match seam::STONES.get(k) {
+        Some(s) => (s.at.0, s.top, s.at.1),
+        None => A1_AT,
+    };
+    local(w, V3::new(c(x), c(y), c(z)))
 }
 
 /// Walk at `to` and jump where the footing ends, `early` metres before its

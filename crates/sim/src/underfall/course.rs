@@ -2017,18 +2017,9 @@ fn laid(mut c: Course, footing: usize) -> Course {
         c.stands
             .push(hung(s.at, s.top, form, Tier::Line, sort, s.deep));
     }
-    let top = c.stands[c.lookout].top;
-    c.marks = [
-        (Spot::Lit, 130, 130),
-        (Spot::Dark, -130, 130),
-        (Spot::Cache, -130, -130),
-    ]
-    .iter()
-    .map(|&(spot, x, z)| Mark {
-        spot,
-        at: (CENTRE.0 + x, top, CENTRE.1 + z),
-    })
-    .collect();
+    // **Light means "this way" and nothing else**: no crystal, lit or dark,
+    // on the lookout or a ledge (`super::seam`'s are the rests').
+    c.marks = Vec::new();
     c
 }
 

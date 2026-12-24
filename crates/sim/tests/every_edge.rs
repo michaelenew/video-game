@@ -238,8 +238,12 @@ fn the_owners_failed_grabs_hold() {
         }
     }
     assert_eq!(held.len(), 7);
-    // The first three were on stones of the old line, which the one-minute
-    // climb took away; the four boulders of the foot stand.
-    let gone = if sim::underfall::seam::LAID { 3 } else { 0 };
-    assert!(held[gone..].iter().all(|h| h.1), "{held:?}");
+    // With the one-minute climb laid the first three have nothing to hold
+    // (stones of the old line), nor the last (a crystal that stood on the
+    // lookout); the three on the foot's boulders hold.
+    let gone = |i: usize| sim::underfall::seam::LAID && !(3..6).contains(&i);
+    assert!(
+        held.iter().enumerate().all(|(i, h)| gone(i) || h.1),
+        "{held:?}"
+    );
 }

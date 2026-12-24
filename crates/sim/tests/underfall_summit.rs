@@ -99,7 +99,47 @@ fn every_mover_walks_to_the_rim_point_and_on() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// The course's last hop, from its last stone to the exit, is still clear.
+/// The one-minute climb's last leg: from its last rest on to the slab,
+/// up, and off it on to the lid.
+fn ride_out(w: &mut World) {
+    use sim::underfall::seam;
+    let m = |v: i32| Fx::ratio(v, 100);
+    let rest = seam::RESTS[seam::RESTS.len() - 1].middle().sub(w.map_origin());
+    let p = &mut w.players[0];
+    p.pos = rest;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.falling_from(rest.y);
+    let k = seam::SLABS.len() - 1;
+    let slab = seam::slabs()[k];
+    let whole = slab.ride_frames();
+    let walk = |w: &mut World, to: (i32, i32)| {
+        let at = V3::new(m(to.0), Fx::ZERO, m(to.1)).sub(w.map_origin());
+        let d = at.sub(w.players[0].pos);
+        let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        let near = V3::new(d.x, Fx::ZERO, d.z).len().raw() < Fx::ONE.raw() / 2;
+        let bits = if near { 0 } else { Input::W };
+        w.advance([Input::looking_at(bits, aim, 0), Input::new(0)]);
+    };
+    for _ in 0..1500 {
+        if w.lifts[k] == whole {
+            break;
+        }
+        walk(w, seam::SLABS[k].at);
+    }
+    assert_eq!(w.lifts[k], whole, "the last slab never got to the top");
+    for _ in 0..180 {
+        walk(w, seam::OUT.0);
+    }
+    let at = w.players[0].pos.add(w.map_origin());
+    assert!(
+        w.players[0].grounded && at.y == m(19000),
+        "not out on the lid: {at:?}"
+    );
+}
+
+/// The course's last leg, from its last stone to the exit, is still clear:
+/// a hop on the old climb, a ride up on the one-minute one.
 #[test]
 fn every_mover_makes_the_last_hop() {
     let c = course::course();
@@ -108,6 +148,10 @@ fn every_mover_makes_the_last_hop() {
     let mut failed = Vec::new();
     for k in MOVERS {
         let mut w = world(k);
+        if sim::underfall::seam::LAID {
+            ride_out(&mut w);
+            continue;
+        }
         let from = pilot::local(&w, last);
         let to = pilot::local(&w, exit);
         if let Err(e) = pilot::jump(&mut w, from, to) {

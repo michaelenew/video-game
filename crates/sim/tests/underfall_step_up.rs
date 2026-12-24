@@ -195,6 +195,45 @@ fn a_tape_that_starts_at_the_stop_replays_to_the_same_world() {
     assert_eq!(back.matched(&end), Some(true));
 }
 
+/// The one-minute climb's last leg: from its last rest on to the slab,
+/// up, and off it on to the lid.
+fn ride_out(w: &mut World) {
+    use sim::underfall::seam;
+    let m = |v: i32| Fx::ratio(v, 100);
+    let rest = seam::RESTS[seam::RESTS.len() - 1].middle().sub(w.map_origin());
+    let p = &mut w.players[0];
+    p.pos = rest;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.falling_from(rest.y);
+    let k = seam::SLABS.len() - 1;
+    let slab = seam::slabs()[k];
+    let whole = slab.ride_frames();
+    let walk = |w: &mut World, to: (i32, i32)| {
+        let at = V3::new(m(to.0), Fx::ZERO, m(to.1)).sub(w.map_origin());
+        let d = at.sub(w.players[0].pos);
+        let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        let near = V3::new(d.x, Fx::ZERO, d.z).len().raw() < Fx::ONE.raw() / 2;
+        let bits = if near { 0 } else { Input::W };
+        w.advance([Input::looking_at(bits, aim, 0), Input::new(0)]);
+    };
+    for _ in 0..1500 {
+        if w.lifts[k] == whole {
+            break;
+        }
+        walk(w, seam::SLABS[k].at);
+    }
+    assert_eq!(w.lifts[k], whole, "the last slab never got to the top");
+    for _ in 0..180 {
+        walk(w, seam::OUT.0);
+    }
+    let at = w.players[0].pos.add(w.map_origin());
+    assert!(
+        w.players[0].grounded && at.y == m(19000),
+        "not out on the lid: {at:?}"
+    );
+}
+
 /// **The Novice coming off the climb walks to the rock**: the last hop on to
 /// the exit, then forward on the lid until the rock offers. On the way, and on
 /// the exit itself, it does not.
@@ -204,8 +243,12 @@ fn a_novice_walks_from_the_climbs_last_stone_to_the_offer() {
     let last = c.stands[*c.line.last().expect("a line")].solid();
     let mut w = start().world();
     w.advance(ask(Travel::NOVICE));
-    let (from, to) = (pilot::local(&w, last), pilot::local(&w, c.exit.solid()));
-    pilot::jump(&mut w, from, to).expect("the last hop");
+    if sim::underfall::seam::LAID {
+        ride_out(&mut w);
+    } else {
+        let (from, to) = (pilot::local(&w, last), pilot::local(&w, c.exit.solid()));
+        pilot::jump(&mut w, from, to).expect("the last hop");
+    }
     for _ in 0..30 {
         w.advance(idle());
     }
