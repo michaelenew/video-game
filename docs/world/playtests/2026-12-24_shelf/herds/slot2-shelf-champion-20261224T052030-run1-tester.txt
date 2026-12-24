@@ -1,0 +1,65 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf champion" at the edge of a huge chasm on a green plain, with a tall pale spire, grey rocks and a far mountain in sight. hp 1000.
+   frame 82-142: Looked back and down into the chasm and saw water, round stepping stones and a landmark called "course".
+   frame 162-210: Set off along the rim. A "lid hole" and two 6 m creatures (b28, b31) came into view.
+   frame 540-1193: Walked up to a red 1.9 m crawler (b15). It stood still while I watched.
+   frame 1243-1573: Hit it and fought it. I dodged its tail-spear and "inflate" wind-ups and killed it without being hit.
+   frame 1637-2995: Went to a tall rock tower and climbed it to a ledge beside a red-brown block.
+   frame 3912-4072: Reached the top (y 234.5) and looked four ways. I saw the mountain with a spiral stair and a gate, red creatures, a blue shape and the chasm.
+   frame 5255-7451: Climbed down and walked to the mountain.
+   frame 8942-13589: Climbed the first stair flight, up to y 213.5. Each attempt stopped with the next higher ground 9.4 m up.
+   frame 11900: From a distance, saw the whole spiral stair up to the summit gate.
+   frame 14189-15444: Walked the ledge and looked up from several spots, hunting for the link to the upper flight.
+   frame 15584-15704: Tried a jump by hand, went off the ledge and fell, -362 hp (638 left).
+   frame 16395-17136: Approached a 5 m six-legged beast (b25) and killed it with 12 blows, taking no damage.
+   frame 18336-22322: Headed for the "lid hole". A two-legged 3 m creature (b23) attacked with "crack" and "tailtrip". I took it from 689 to 281 hp, and the auto hunter then carried me away from it.
+   frame 22362-22554: Reached the edge over the lid hole, looked down on a green floor far below, and heard a growl 10 m off that I never saw the source of.
+   frame 23023-27499: Walked the long way back to the start.
+   frame 27660-30050: Climbed down the floating stones into an underground world with forest, water, waterfalls, "brackenmaw" and "lakestilt".
+   frame 30297: Fell 24.8 m going down, -388 hp (243 left).
+   frame 30457-32257: Tried crouch, hammer and q on the stone, then watched the creatures below.
+   frame 33347: Reached the water at the bottom.
+   frame 33407: Looked straight up and saw the hole and sky far above, with floating rocks.
+   frame 37047-37147: Swam, then tried dodge, jump, e, f, r and side1 in the water.
+   frame 37919-39143: Waded up to the lakestilt herd, which bolted. I tried to attack the small one (hp 120) and the herd bolted again.
+
+2. The moments
+   Arrival (frame 0): I expected a tutorial or an enemy. I got a cliff edge and a wide plain, and I spent my first turns looking down into the hole.
+   First sight (frame 0, then 30120): At the start I saw a crawler listed at 51 m, plus the spire and mountain. The sight that stopped me was at frame 30120, the whole cavern with forest, water and a stair on the far wall. I turned from descending to looking and watched for 30 s (frames 30457-32257).
+   First fight (frames 1243-1573): I expected the crawler to be harmless because it just stood there. After my first swing it wound up a tail-spear, then "inflate". I backed out of the inflate and then finished it. I was never hit.
+   First death: did not die (lowest was 243 hp, from frame 30297).
+
+3. Where I was lost, bored or stuck
+   frame 7451-8942: Could not find where the mountain stairs began. "climb mountain" moved 0 m, so I circled the base and looked from outside.
+   frame 10043-15444: Stuck at y 213.5 with a 9.4 m gap. I tried climb, look round, looking up at many angles, walking other ledges and a hand jump (which fell). I never found the way up.
+   frame 18700-19690: "go lid hole" kept stopping with "not all on ground you have seen".
+   frame 22322: The 30 s "auto" hunt moved me hundreds of metres from the fight, and I did not understand why.
+   frame 23023-27499: The walk back across flat green was the dull stretch.
+   frames 29, 55, 57 (pictures r1:29, r1:55, r1:57): The camera near walls showed only flat grey or blank sky, which told me nothing.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 39143: Standing in the shallows among the trees beside the lakestilt herd, hp 243. It was something else: I had passed the 10-minute minimum and decided to stop.
+   What I still wanted to do next: find the brackenmaw, climb the stair on the cavern wall, and find the route to the mountain summit gate. Only my decision to stop prevented the first two. The summit was also blocked by the 9.4 m gap I could not solve.
+
+4. I wish I could ...
+   see where a climbable route goes before committing (mountain stair, frames 10043-15444)
+   look at a landmark and be told why the stair breaks there (frame 15364)
+   know how far a drop is and whether water will break it before stepping off (frames 15584, 30297)
+   heal somehow after a fall (frames 30297-39143)
+   keep looking at a creature I had seen earlier by name ("no m0 to look at", frame 39059-39143)
+   walk to the "lid hole" when the game had named it as a landmark (frame 22362)
+
+5. It would be cool if ...
+   the summit gate on the mountain had something waiting, visible from the top of the tower
+   the herd did something when you stood still among them
+   the growl under the lid hole (frame 22402) let you glimpse its owner over the edge
+   the water at the bottom could be dived into to find things
+
+6. Would I go on? Why, or why not?
+   Yes. The underground level appeared late and I barely touched it: the brackenmaw, the far stair and the waterfall. The mountain gate still bothers me. I would want some way to heal first, or I expect the next fall to kill me.
+
+7. Answers at pauses
+   The game asked no question at any pause.
+
