@@ -2600,3 +2600,19 @@ Underfall round 13 goes now.
 - The owner on numbers: favourite is body + numbers + thin bar; asked
   for the arc of Ragnarok/MapleStory, tighter. Two mockups sent (a
   tight hop, a stack); waiting for their choice.
+
+## 2026-12-24 16:46 UTC — Look's offer 30 merged: the roof's pinholes closed, no poles, rocks are rocks
+
+- Merged whole: `claude/world-picture` 1b957984. My gate on the line:
+  PASS 734 s, 3,560 passed, TIMING OK. Lead's page load: built fresh,
+  "build 1b95798", clean; the tree stands with its bark (I asked: an
+  offered picture was from before the tree; the lead now captions
+  every picture with its commit).
+- The roof is cut as one sheet: 265 open sides where 51,613 were, a
+  test with a ceiling of 400. It builds in 0.91 s against 0.83: taken.
+  Columns of light fade within 25 m. Only layout::STEMS are trunks.
+- The owner on the hit sheet (docs/world/hits): all six kinds as a
+  first cut; lines follow the blade's real path, streak and fade;
+  lightning dances; rings grow, shrink or move, and fade. With Look.
+- The environment: image search and picture hosts allowed at the
+  owner's word (two Reddit hosts refused by the tool).
