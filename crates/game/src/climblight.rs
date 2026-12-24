@@ -41,6 +41,10 @@ const GLOW: f32 = 0.0;
 const MOTE: f32 = 1.0;
 const STREAM: f32 = 2.0;
 const MARK: f32 = 3.0;
+/// The caught fighter's streak: a glow that gives way close to the eye.
+const STREAK: f32 = 4.0;
+/// The shaft of light over the next rest, sized on the screen by its distance.
+const SHAFT: f32 = 5.0;
 
 fn f(v: sim::Fx) -> f32 {
     v.to_f32_for_render()
@@ -459,38 +463,84 @@ fn slab_stream(h: f32, seed: u32) -> Mesh {
     s.build()
 }
 
+/// One shard of a rest's crystal: where it is rooted, the way it grew, how
+/// long and how thick.
+type Shard = (Vec3, Vec3, f32, f32);
+
 /// The shards of a rest's crystal, about its foot on the rest's top: one tall
-/// one round the solid rod and a knot leaning out of its root. Dark glass or
-/// lit.
-fn rest_crystal(size: u8, axis: Vec3, seed: u32, lit: f32) -> Mesh {
-    let mut kit = Kit::new();
+/// one round the solid rod and a knot leaning out of its root.
+fn shards(size: u8, axis: Vec3, seed: u32) -> [Shard; 6] {
     let long = 1.0 + SHARD_PER_SIZE * size as f32;
     let side = axis.any_orthonormal_vector();
     let other = axis.cross(side);
-    for k in 0..6u32 {
+    std::array::from_fn(|k| {
+        let k = k as u32;
         let r = |n: u32| hash01(seed, k, n);
         let turn = k as f32 * std::f32::consts::TAU / 5.0 + r(1);
         let tilt = if k == 0 { 0.0 } else { 0.35 + 0.45 * r(2) };
-        let way = (axis + (side * turn.cos() + other * turn.sin()) * tilt).normalize();
-        let len = if k == 0 {
-            long
+        let out = side * turn.cos() + other * turn.sin();
+        let way = (axis + out * tilt).normalize();
+        if k == 0 {
+            // The solid rod is 2.2 m tall and 22 cm thick: inside this.
+            (-way * 0.2, way, long, 0.42)
         } else {
-            long * (0.25 + 0.3 * r(3))
-        };
-        // The solid rod is 2.2 m tall and 22 cm thick: inside the first.
-        let rad = if k == 0 { 0.42 } else { len * 0.13 };
-        let root = if k == 0 {
-            -way * 0.2
-        } else {
-            (side * turn.cos() + other * turn.sin()) * 0.3 - way * 0.15
-        };
+            let len = long * (0.25 + 0.3 * r(3));
+            (out * 0.3 - way * 0.15, way, len, len * 0.13)
+        }
+    })
+}
+
+/// A rest's crystal, `lit` of the way from dark glass to lit.
+fn rest_crystal(size: u8, axis: Vec3, seed: u32, lit: f32) -> Mesh {
+    let mut kit = Kit::new();
+    for (k, (root, way, len, rad)) in shards(size, axis, seed).into_iter().enumerate() {
+        let k = k as u32;
         if lit >= 1.0 {
-            crate::crystal::shard(&mut kit, root, way, len, rad, 0.2 * r(4), seed ^ k);
+            let pick = 0.2 * hash01(seed, k, 4);
+            crate::crystal::shard(&mut kit, root, way, len, rad, pick, seed ^ k);
         } else {
             glass_shard(&mut kit, root, way, len, rad, lit);
         }
     }
     kit.build()
+}
+
+/// **The light in a lit crystal**: a skin of light just over each shard,
+/// whitest and strongest at the root and thinning up the blade.
+fn light_in(s: &mut Sheet, size: u8, axis: Vec3, seed: u32) {
+    for (root, way, len, rad) in shards(size, axis, seed) {
+        let u = way.any_orthonormal_vector();
+        let v = way.cross(u);
+        let at = |h: f32, r: f32, k: usize| {
+            let t = std::f32::consts::TAU * k as f32 / 6.0;
+            root + way * h + (u * t.cos() + v * t.sin()) * r
+        };
+        // Along the blade: how far up, how thick, how bright.
+        let rows = [
+            (0.0, 0.92, paint::WITHIN),
+            (0.35, 1.04, paint::WITHIN * 0.6),
+            (0.72, 1.08, paint::WITHIN * 0.3),
+            (1.0, 0.0, paint::WITHIN * 0.15),
+        ];
+        for k in 0..6 {
+            for w in rows.windows(2) {
+                let ((h0, r0, a0), (h1, r1, a1)) = (w[0], w[1]);
+                quad(
+                    s,
+                    [
+                        at(h0 * len, r0 * rad, k),
+                        at(h0 * len, r0 * rad, k + 1),
+                        at(h1 * len, r1 * rad, k + 1),
+                        at(h1 * len, r1 * rad, k),
+                    ],
+                    [a0, a0, a1, a1],
+                    if h0 < 0.3 { paint::CORE } else { paint::GLOW },
+                    MARK,
+                    2.0,
+                );
+            }
+        }
+    }
 }
 
 /// A six-sided shard of dark glass, shaped as `crystal::shard`'s are, `lit`
@@ -535,7 +585,7 @@ fn glass_shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32, lit: f
 /// **A rest's light**, about its crystal's foot, each part shown in its own
 /// state (`light.wgsl`): unreached, an ember in the root; next, a beacon that
 /// breathes; lit, a halo up the crystal and a pool of its light on the rock.
-fn rest_light(size: u8, axis: Vec3) -> Mesh {
+fn rest_light(size: u8, axis: Vec3, seed: u32) -> Mesh {
     let mut s = Sheet::default();
     let long = 1.0 + SHARD_PER_SIZE * size as f32;
     let (unreached, next, lit) = (0.0, 1.0, 2.0);
@@ -547,33 +597,31 @@ fn rest_light(size: u8, axis: Vec3) -> Mesh {
     // The beacon.
     speck(&mut s, axis * (long * 0.5), long * 0.75, 14.0, paint::DEEP, paint::BEACON, MARK, next);
     speck(&mut s, axis * (long * 0.55), 0.55, 6.5, paint::CORE, paint::BEACON, MARK, next);
-    // High on the shaft, clear of what stands round the rest.
-    speck(&mut s, Vec3::Y * paint::BEACON_TALL * 0.65, 0.5, 5.0, paint::CORE, paint::BEACON, MARK, next);
-    // And a shaft of light standing over it, seen past whatever is in the way
-    // of the crystal itself.
-    for side in [Vec3::X, Vec3::Z] {
-        let w = side * 0.45;
-        let top = Vec3::Y * paint::BEACON_TALL;
-        quad(
-            &mut s,
-            [-w, w, top + w, top - w],
-            [paint::BEACON, paint::BEACON, 0.0, 0.0],
-            paint::GLOW,
-            MARK,
-            next,
-        );
-    }
+    // And a shaft of light standing over it, which the shader sizes by the
+    // eye's distance: a thin bright line from across the pit.
+    shaft(&mut s, paint::DEEP, next);
     ring(&mut s, Vec3::Y * 0.06, (0.9, 0.0), (1.6, paint::BEACON), paint::GLOW, MARK, next);
     ring(&mut s, Vec3::Y * 0.06, (1.6, paint::BEACON), (2.3, 0.0), paint::DEEP, MARK, next);
-    // Lit: light up the whole of it, a spark at the tip.
-    for (t, r) in [(0.25, 0.55), (0.55, 0.45), (0.85, 0.3)] {
-        speck(&mut s, axis * (long * t), long * r, 5.0, paint::DEEP, paint::HALO, MARK, lit);
+    // Lit: the light is in the crystal, with one soft halo round all of it.
+    light_in(&mut s, size, axis, seed);
+    for (t, r, k) in [(0.3, 0.8, 1.0), (0.6, 0.6, 0.7)] {
+        speck(&mut s, axis * (long * t), long * r, 5.0, paint::DEEP, paint::HALO * k, MARK, lit);
     }
-    speck(&mut s, axis * long, 0.45, 3.0, paint::CORE, paint::HALO * 2.0, MARK, lit);
     let floor = Vec3::Y * 0.05;
     ring(&mut s, floor, (0.0, paint::POOL), (1.3, paint::POOL * 0.7), paint::GLOW, MARK, lit);
     ring(&mut s, floor, (1.3, paint::POOL * 0.7), (4.2, 0.0), paint::DEEP, MARK, lit);
     s.build()
+}
+
+/// A shaft of light standing at the mesh's middle: four corners at its
+/// foot, which the shader stands up and widens.
+fn shaft(s: &mut Sheet, rgb: [f32; 3], state: f32) {
+    let base = s.p.len() as u32;
+    for uv in [[-1.0f32, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]] {
+        s.lit(Vec3::ZERO, Vec3::ZERO, rgb, paint::BEACON, uv, [SHAFT, state]);
+    }
+    s.i.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+    s.i.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
 }
 
 /// The small lights on the first stones and by each lifting rest
@@ -627,7 +675,7 @@ fn streak() -> Mesh {
     let mut s = Sheet::default();
     for k in 0..3 {
         let turn = std::f32::consts::PI * k as f32 / 3.0;
-        let w = Vec3::new(turn.cos(), turn.sin(), 0.0) * 0.45;
+        let w = Vec3::new(turn.cos(), turn.sin(), 0.0) * 0.22;
         for (width, rgb, a) in [
             (1.0, paint::DEEP, paint::STREAK * 0.6),
             (0.35, paint::CORE, paint::STREAK),
@@ -637,13 +685,13 @@ fn streak() -> Mesh {
                 [-w * width, w * width, Vec3::Z + w * 0.05, Vec3::Z - w * 0.05],
                 [a, a, 0.0, 0.0],
                 rgb,
-                GLOW,
+                STREAK,
                 1.0,
             );
         }
     }
-    speck(&mut s, Vec3::ZERO, 0.85, 6.0, paint::DEEP, paint::STREAK, GLOW, 1.0);
-    speck(&mut s, Vec3::ZERO, 0.32, 3.0, paint::CORE, paint::STREAK, GLOW, 1.0);
+    speck(&mut s, Vec3::ZERO, 0.6, 6.0, paint::DEEP, paint::STREAK, STREAK, 1.0);
+    speck(&mut s, Vec3::ZERO, 0.24, 3.0, paint::CORE, paint::STREAK, STREAK, 1.0);
     s.build()
 }
 
@@ -749,7 +797,7 @@ fn build(
         let crystals = [0.0, paint::NEXT, 1.0]
             .map(|b| solid(commands, rest_crystal(c.size, axis, c.seed, b), at, root));
         all.extend(crystals);
-        rest_solids.push((k, at, axis, c.size, crystals));
+        rest_solids.push((k, at, axis, c.size, c.seed, crystals));
     }
     let (small_shards, small_glow, small_at) = small_lights();
     all.push(solid(commands, small_shards, small_at, root));
@@ -783,8 +831,8 @@ fn build(
         .collect();
     let rests = rest_solids
         .into_iter()
-        .map(|(_, at, axis, size, crystals)| {
-            let l = glow(commands, rest_light(size, axis), at, root);
+        .map(|(_, at, axis, size, seed, crystals)| {
+            let l = glow(commands, rest_light(size, axis, seed), at, root);
             all.push(l);
             Rest { crystals, light: l }
         })
@@ -984,7 +1032,7 @@ fn draw(
         let middle = from.lerp(here, alpha) + Vec3::Y * 0.9;
         let vel = v3(p.vel);
         let back = -vel.normalize_or(Vec3::Y);
-        let long = (vel.length() * 0.22).clamp(1.5, 7.0) * if gathering { left } else { 1.0 };
+        let long = (vel.length() * 0.16).clamp(1.2, 4.0) * if gathering { left } else { 1.0 };
         if let Ok(mut t) = places.get_mut(tail) {
             t.translation = middle;
             t.rotation = Quat::from_rotation_arc(Vec3::Z, back);
@@ -1077,7 +1125,7 @@ mod tests {
             slab_stream(2.2, 1),
             rest_crystal(5, Vec3::Y, 1, 1.0),
             rest_crystal(5, Vec3::Y, 1, 0.0),
-            rest_light(5, Vec3::Y),
+            rest_light(5, Vec3::Y, 1),
             streak(),
             gather(),
         ];

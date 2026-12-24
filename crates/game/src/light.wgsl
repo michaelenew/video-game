@@ -63,6 +63,7 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     let world_from_local = mesh_functions::get_world_from_local(vertex.instance_index);
     let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
     var clip = position_world_to_clip(world.xyz);
+    out.world_position = world;
 #ifdef VERTEX_UVS_A
 #ifdef VERTEX_UVS_B
 #ifdef VERTEX_NORMALS
@@ -74,6 +75,20 @@ fn vertex(vertex: Vertex) -> VertexOutput {
             let life = fract(fract(vertex.uv_b.x) + t * mote_rate(vertex.uv_b.x));
             let up = world + vec4<f32>(0.0, life * vertex.uv_b.y * scale, 0.0, 0.0);
             clip = position_world_to_clip(up.xyz);
+        }
+        // The shaft over the next rest: stood up from its foot, turned to the
+        // eye, and taller, wider on the ground the further off it is seen, so
+        // that it is three pixels across from the far side of the pit.
+        if (floor(vertex.uv_b.x) == 5.0) {
+            let eye = view.world_position.xyz - world.xyz;
+            let far = length(eye);
+            let focal = view.clip_from_view[1][1] * view.viewport.w * 0.5;
+            let half = scale * max(0.3, 2.6 * far / focal);
+            let tall = scale * clamp(far * 0.16, 12.0, 80.0);
+            let side = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), eye));
+            let at = world.xyz + side * half * vertex.uv.x + vec3<f32>(0.0, tall * vertex.uv.y, 0.0);
+            clip = position_world_to_clip(at);
+            out.world_position = vec4<f32>(at, 1.0);
         }
         // A speck: the normal is (metres, least pixels, metres toward the eye).
         if (vertex.normal.x > 0.0) {
@@ -103,7 +118,6 @@ fn vertex(vertex: Vertex) -> VertexOutput {
 #endif
 #endif
     out.position = clip;
-    out.world_position = world;
 #ifdef VERTEX_UVS_A
     out.uv = vertex.uv;
 #endif
@@ -173,6 +187,22 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
             let run = 0.5 + 0.5 * sin(TAU * (uv.y * own.y - t * 1.9 + phase));
             let side = clamp(1.0 - uv.x * uv.x, 0.0, 1.0);
             a = strength * level * side * (0.2 + 0.8 * run * run * run) * (1.0 - uv.y);
+        } else if (sort == 4.0) {
+            // The streak gives way close to the eye, which rides behind it.
+            let near = distance(view.world_position.xyz, in.world_position.xyz);
+            a = strength * shape * smoothstep(0.8, 3.2, near);
+        } else if (sort == 5.0) {
+            // The shaft: a bright thread in a soft width, fading up, fuller
+            // from far off; only over the next rest.
+            if (abs(level * 2.0 - own.y) < 0.5) {
+                let near = distance(view.world_position.xyz, in.world_position.xyz);
+                let across = clamp(1.0 - abs(uv.x), 0.0, 1.0);
+                let up = 1.0 - smoothstep(0.55, 1.0, uv.y);
+                let breath = 0.85 + 0.15 * sin(t * 2.3);
+                a = strength * mix(0.4, 1.0, smoothstep(10.0, 150.0, near)) * mix(across, 1.0, smoothstep(100.0, 400.0, near) * 0.5) * up * breath;
+                let distant = smoothstep(100.0, 450.0, near);
+                tint = mix(tint, vec3<f32>(1.0), (0.3 - 0.15 * distant) * across * across) * (1.0 + 1.6 * distant);
+            }
         } else {
             // A rest's mark, shown only in its state: 0 unreached, 1 next,
             // 2 lit (the level: 0, a half, the whole).

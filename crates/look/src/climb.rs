@@ -46,9 +46,9 @@ pub const EMBER: f32 = 0.9;
 /// How far the next rest's crystal is from dark glass toward a lit one.
 pub const NEXT: f32 = 0.6;
 pub const BEACON: f32 = 0.9;
-/// How high the shaft of light over the next rest stands, metres.
-pub const BEACON_TALL: f32 = 14.0;
-pub const HALO: f32 = 0.34;
+pub const HALO: f32 = 0.22;
+/// The light inside a lit crystal, at its root.
+pub const WITHIN: f32 = 0.55;
 pub const POOL: f32 = 0.42;
 
 /// **The stones of the burst** a lit rest shows: the first one's glow, and the
