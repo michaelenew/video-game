@@ -120,7 +120,7 @@
   - look/fall-light-air: the fall's shaft as light in air (no panel, no slabs, no pale wash from the north), the glint as shimmer, no hot band; then water on a body (a swim pose from the sim's depth, the waterline at the sim's surface). Pictures in docs/world/light12/.
   - Not this round: bred creatures' skin (item 5), unless room.
 
-**05:28Z, from Underfall:** the shaft goes from 95 to 76 m radius; seven roots in one table, `sim::underfall::root`; a head of four boughs; a bare bay at 268-350 degrees; about 07:00Z. We asked for the bare shape first, from one public function. The trunk then goes ahead of the great fall.
+**05:28Z, from Underfall:** the shaft goes from 95 to 76 m radius; seven roots in one table, `sim::underfall::root`; a head of four boughs; a bare bay at 268-350 degrees; about 07:00Z. We asked for the bare shape first, from one public function. The trunk then goes ahead of the great fall. **05:35Z:** the bare shape is up at 716ecfa4 on `claude/world-underfall`; the brief is `docs/world/look20/briefs/look20-trunk-brief.md`; it starts with the first free worker. Two rough spots on the roots are Underfall's to mend.
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
