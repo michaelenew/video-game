@@ -37,6 +37,8 @@ fn apron() -> Session {
     s.stand_at(ax, y, az);
     s.run("step 2");
     look_round(&mut s);
+    // The harness's own climber: what these hold is the walk through it.
+    s.pilot(true);
     s
 }
 

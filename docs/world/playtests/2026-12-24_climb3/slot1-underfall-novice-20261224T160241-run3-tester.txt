@@ -1,0 +1,80 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started `underfall novice`; woke in splintered boards beside a hurt man in a long coat, with a huge cavern, a far waterfall and a broken wagon
+   frame 562-668: walked to the wreck; saw loot beams (maul, jerkin, spear, mail coat)
+   frame 574: took the spear and jerkin; left the maul and the mail coat
+   frame 1239-1466: collected two salve pots (2/2)
+   frame 1321: from the ledge saw the Brackenmaw with its head on the ground, facing the lakestilt herd
+   frame 1753-1921: stopped to watch it lunge, take down a young one, drag it off and scatter the herd
+   frame 3721: watched it feeding
+   frame 3980-4268: fought a small four-legged thing and killed it, taking no damage
+   frame 4308: looked at a red creature clinging to the cliff
+   frame 4348: looked up through a hole in the roof at blue sky
+   frame 4446-9227: walked to the waterfall
+   frame 7588: from among the trees, saw floating stones with blue lights going up beside the water
+   frame 9551: first jump onto a stone
+   frame 9646, 10319: fell in the water and swam back
+   frame 10992: pulled myself up from hanging by my hands (at 9992) and reached the second stone
+   frame 11229-11469: stood on a slab that turned out to be a lift and rode it to 46 m
+   frame 12413: missed a jump and found myself back by a blue crystal, unhurt
+   frame 12741-13633: more stones to 50 m
+   frame 13832-14512: second lift, to 102 m
+   frame 14876-16889: basins and slabs, with a few falls back to the 102 m crystal
+   frame 17208-17768: third lift, into a dark shaft with glowing crystals, 152 m
+   frame 18069-19042: crossed the dark stones and took the last lift
+   frame 19722-19889: came out under open sky at 190 m and jumped to solid ground
+   frame 19890: a broken rock offered a class; I became a Shadow Reaver (hp 1000 to 750; spear, armour and salves stayed behind)
+   frame 20754-20997: fought and killed a red many-legged crawler, losing 52 hp
+   frame 21023-23455: walked to a mountain with steps spiralling up it
+   frame 23455-25826: tried to climb its stairs, fell off the side, and gave up
+   frame 29450-29758: walked toward the lid hole, met a swarm and a 6 m six-legged beast, sent my shadow and a shuriken at the beast
+   frame 29782-30501: fought the beast with a 3 m two-legged thing hitting me too; killed the beast, ending at 239/750
+   frame 32824-34219: reached the lip of the hole, looked straight down at where I started, crouched and watched
+   frame 34259-34979: jumped in; woke back beside the hurt man, "whole", 750/750
+   frame 35039-36239: stood there and watched the Brackenmaw creep at the herd again
+
+2. The moments
+   Arrival:
+   I expected a training room or an arena. I got a wreck, an injured companion, the line "Recruit... you're alive. Good." and a view about 800 m deep (frame 0). I went to the wagon first because the wake text and the hunter pointed me there (frame 157).
+   First sight:
+   The waterfall and the red crag stood out at frame 0. The Brackenmaw was only a name in a list to me until frame 1321-1802, when I saw what it was doing. I stopped walking and watched it for about half a minute of game time (frames 1753-3721) before going on.
+   First fight:
+   I expected a small thing to be easy. It was (frames 3980-4268): it wound up, I dodged and stabbed, and I never got hit. I could barely see it in the grass, and at one point the big pale spear swing covered most of my character (frame 4110).
+   First death: did not die
+   I expected the 190 m jump at frame 34259 to kill me. The game said "fell -- you wake at -21,24, whole" at about frame 34823 and I was back at the start, still a Shadow Reaver.
+
+3. Where I was lost, bored or stuck
+   frame 1291: walking stopped because a jump was needed; I looked down and went another way
+   frame 7524-7650: walk stopped in the forest ("a jump from here lands nowhere nearer"); my hop fell 4 m short, then walking again worked after turning
+   frame 9646: my run-up was longer than the stone and I ran off into the water
+   frame 10319: aimed at the slab and flew past it, not yet knowing it was a lift
+   frame 12413 and 13045: two jumps where "the crosshair was on nothing"; I learned to put the crosshair on the target stone first
+   frame 15440-16298: fell to the 102 m crystal, then my copied jumps started from the wrong spot and failed three times in a row; this was the only dull stretch
+   frame 24381-25826: could not find how to get onto the mountain stairs, fell off them, gave up
+   frame 29450: a 60 s walk toward the lid hole over bare flat green, with little to see for part of it
+   frame 30140-30501: in the big fight the view was a wall of red belly and sky; I could not tell what it was about to do and relied on the text
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36239: standing at the start beside the hurt man, watching the Brackenmaw creep at the herd. It was "something else": I had passed the 10 minutes, come full circle, and decided to stop.
+   What I still wanted to do next: climb the mountain stairs, visit the tall rock tower on the surface (frame 20014), walk to the red crag with the long arms (frame 9371), poke the Brackenmaw, and try another class. Nothing in the game stopped me.
+
+4. I wish I could ...
+   help the man in the long coat, or even look him in the face (frame 0 and again at frame 34979; I did not find or try a way)
+   see the edge I was about to run off before I committed a run-up (frame 9646)
+   see a mark showing where a jump would land, so I did not have to guess run lengths (frames 12413, 15440)
+   keep seeing my enemy when it stood over me (frame 30140)
+   see my own character clearly while the shadow stands on top of him (frames 20014, 24124, where the view went dark inside it)
+   carry my salves past the class rock, since I collected two and never used them (frame 19890)
+
+5. It would be cool if ...
+   the man in the long coat said something when I came back to him after climbing out and falling in again (frame 34979)
+   the hole on the surface had a rope or a safe way down, so going back into the cavern was a choice other than jumping (frame 32989)
+   I could follow the Brackenmaw back to where it sleeps after a meal
+
+6. Would I go on? Why, or why not?
+   Yes. The climb (frames 9551-19722) was the best part: each lift showed more of the cavern below, then it turned dark, then there was open sky. Looking back down the hole at my own starting ledge (frame 32989) made the two places feel like one world. The surface felt emptier and flatter than the cavern (frames 21023-29450), so I would want the mountain or the tower to have something on top.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

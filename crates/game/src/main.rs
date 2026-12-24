@@ -115,6 +115,7 @@ mod tutorial;
 mod typeface;
 mod valley;
 mod veil;
+mod vitals;
 mod voice;
 mod waders;
 mod warm;
@@ -269,6 +270,10 @@ pub fn chosen_players(opts: &platform::Options) -> u8 {
 /// both, which is what makes the world two clients build from one link the
 /// same world.
 fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
+    // **The pick before each versus round**, unless the class was chosen on
+    // the way here (`--picked`, the front screen's Versus). A room's link
+    // does not carry it, so friends are asked.
+    let drafting = drafts() && !opts.flag("--picked");
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
     if let Some(r) = opts.value("--range").and_then(|name| {
@@ -284,16 +289,16 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
             Some(0),
             2,
         )
-        .drafting(drafts());
+        .drafting(drafting);
         return seated(w, dummy);
     }
     // Seated as the start is built, the way its tape's line rebuilds it:
     // seated after, a room for three or four started from a world no line
     // describes.
     match chosen_players(opts) {
-        n if n > 2 => picker::world(chosen_start(opts), chosen_classes(opts), drafts(), n),
+        n if n > 2 => picker::world(chosen_start(opts), chosen_classes(opts), drafting, n),
         _ => seated(
-            picker::world(chosen_start(opts), chosen_classes(opts), drafts(), 2),
+            picker::world(chosen_start(opts), chosen_classes(opts), drafting, 2),
             dummy,
         ),
     }
@@ -664,6 +669,9 @@ fn assemble(app: &mut App) {
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
         // The reading face, and the voice set in it.
         .add_plugins(typeface::TypefacePlugin)
+        // The top of the screen: names, bars, the score.
+        .add_plugins(vitals::VitalsPlugin)
+        .add_systems(Startup, vitals::score)
         .init_resource::<voice::Voice>()
         .add_systems(Startup, voice::setup)
         // What each button is (`tiles`), after the tick has moved.
@@ -8531,7 +8539,7 @@ fn tick_sim(
     if keys.just_pressed(KeyCode::F2) {
         sim.bind_pose = !sim.bind_pose;
     }
-    if keys.just_pressed(KeyCode::Tab) {
+    if keys.just_pressed(KeyCode::Tab) && may_change_class(&sim) {
         // Cycle your own class, where you stand: nobody else is touched.
         // Asked for on the wire rather than done here, like the picker below,
         // so against a person both machines recast you on the same frame --
@@ -9096,6 +9104,18 @@ fn rehearsal(since: u32, w: &World) -> SimInput {
     }
     let (yaw, tilt) = looking_at_her_feet(w);
     SimInput::new(v).looking(yaw, tilt)
+}
+
+/// **May this player take another class now?** "You don't get to change
+/// classes" (the owner, 2026-12-24): the one chosen as a game was opened is
+/// kept to its end, and one press no longer ends a recruit. Where a class *is*
+/// chosen Tab still does it: a match's pick, the halls that teach them, a room
+/// of friends, whose link says only what each came in as, and dev mode.
+fn may_change_class(sim: &Sim) -> bool {
+    dev_mode()
+        || front::company(sim)
+        || sim::tutorial::of(sim.cur.arena).is_some()
+        || matches!(sim.cur.phase, sim::state::Phase::Picking { .. })
 }
 
 /// The yaw and pitch that put the **crosshair** on the patch of floor the
@@ -10189,6 +10209,28 @@ mod tests {
         // And it is the very game a link opens.
         let linked = super::start_world(&ask("novice"), super::Dummy::Idle);
         assert_eq!(sim.cur.checksum(), linked.checksum());
+    }
+
+    /// **Alone, the class you came in with is yours to the end** (the owner,
+    /// 2026-12-24) -- but where one is chosen, Tab chooses it.
+    #[test]
+    fn a_lone_player_keeps_their_class() {
+        let ask = |q: &str| super::platform::Options::from_query(q);
+        let mut sim = super::Sim::default();
+        let mut look = super::Look::opening(&ask(""));
+        for (q, may) in [
+            ("novice", false),
+            ("hunt=mantis&p1=reaver", false),
+            ("arena=anvil&picked", false),
+            ("arena=anvil", true),
+            ("tutorial=champion", true),
+        ] {
+            super::open(&mut sim, &mut look, &ask(q));
+            // The pick opens on the round's first frame.
+            sim.cur
+                .advance([super::SimInput::default(); sim::state::MAX_PLAYERS]);
+            assert_eq!(super::may_change_class(&sim), may, "{q}");
+        }
     }
 
     /// Ground with no water on it, for a thrown thing to be asked about.

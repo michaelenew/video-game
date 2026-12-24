@@ -678,6 +678,17 @@ pub fn pose_for(input: PoseInput) -> Pose {
     // collarbones move the shoulders, and the hands are solved from where
     // they end up.
     match input.ledge {
+        // Out of the water is a haul of its own.
+        Some(crate::interp::Hold {
+            grip: sim::state::Grip::Out,
+            rim: Some(rim),
+            length,
+            time,
+            ..
+        }) if input.action == Action::Free && input.health > 0 => {
+            let stood = Clip::LedgeClimb.at(Clip::LedgeClimb.length() as u32 - 1);
+            crate::ledge::haul(stood, input.class, &rim, time / length.max(1) as f32)
+        }
         Some(crate::interp::Hold {
             rim: Some(rim),
             along,
