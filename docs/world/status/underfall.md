@@ -744,3 +744,7 @@ The hurt hunter is asked for help by three of five and never reacts again: the c
   the fall and its lights, and left for good after 23 s. Never said "tree", saw no pod. **The cleft is where it is lost, and nothing beyond it calls.**
   So: the cleft passable by a Novice who only holds forward and jumps; something seen beyond it (the burl's top, a limb, a pod's hang) from the root's
   end; the walls between roots either climbed from the water or plainly not.
+
+**The hurt hunter** (Rig, `playtests/2026-12-24_hunter`): 8 of 11 walkers wanted to talk to or help them, 7 to HELP. The two come-back lines (owner's
+word awaited) answer only the walker who comes back armed. For the owner: may a salve be given to them (Systems'), and a word for one who climbs out?
+**Tree walks**: the coordinator wants the start where a pod is in view. Give Rig a place and heading on the way up with the cleft's mend.

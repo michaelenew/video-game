@@ -120,6 +120,9 @@ pub(crate) struct Opts<'a> {
     /// A leg that misses its top but comes down whole on lower ground is a landing too: on a
     /// face of ledges the walk off one stops short of the next but one.
     pub drops: bool,
+    /// Never jump: a walking way is preferred, and a leg that jumps stops
+    /// the walk (the jumps are the tester's own).
+    pub walk_only: bool,
 }
 
 impl Opts<'_> {
@@ -134,6 +137,7 @@ impl Opts<'_> {
         let over = V3::new(at.x, me.pos.y.add(Fx::from_int(60)), at.z);
         let up = m(w.terrain().ground_under(over).sub(me.pos.y));
         Opts {
+            walk_only: false,
             swim: false,
             rise: if up > STEP {
                 crate::jump::landing_rise(me.class)
@@ -579,6 +583,8 @@ pub(crate) enum Stop {
     Unseen,
     /// A climb that goes no higher: the height it stands at (the world's).
     Top(f32),
+    /// The next leg jumps, and this walk does not.
+    Jump,
 }
 
 impl Path {
@@ -675,6 +681,9 @@ impl Path {
         if footed(w)
             && let Some(mut leg) = self.queue.pop_front()
         {
+            if o.walk_only && leg.jump {
+                return Err(Stop::Jump);
+            }
             let input = leg.step(w);
             self.leg = Some(leg);
             return Ok(input);
@@ -720,6 +729,9 @@ impl Path {
         }
         let mut legs = found.legs;
         let mut leg = legs.remove(0);
+        if o.walk_only && leg.jump {
+            return Err(Stop::Jump);
+        }
         self.queue = legs.into();
         let input = leg.step(w);
         self.leg = Some(leg);
@@ -804,7 +816,10 @@ fn cell(p: V3) -> (i32, i32, i32) {
 /// The tops a body at `at` might go to next: on rings, each with whether a
 /// void lies between, a direction at a time so the search has somewhere
 /// away from the goal to go as well as toward it.
-fn candidates(w: &World, goal: V3, o: &Opts) -> Vec<(V3, bool)> {
+///
+/// A walk is offered none over ground that has not been on the screen: `dark`
+/// is then how near the goal the nearest of those is, metres.
+fn candidates(w: &World, goal: V3, o: &Opts, dark: &mut f32) -> Vec<(V3, bool)> {
     let me = &w.players[0];
     let keep = keep_from(w, goal);
     let ground = w.terrain();
@@ -837,6 +852,10 @@ fn candidates(w: &World, goal: V3, o: &Opts) -> Vec<(V3, bool)> {
                     continue;
                 }
                 if near_any(&keep, there) && flat_gap(there, goal) > CLOSE {
+                    continue;
+                }
+                if !lit(w, me.pos, there, o) {
+                    *dark = dark.min(flat_gap(there, goal));
                     continue;
                 }
                 if spots
@@ -1035,6 +1054,17 @@ fn deep_water(ground: &sim::arena::Terrain, p: V3) -> bool {
     feet_water(ground, p) >= m(sim::tuning::water_swim_from())
 }
 
+/// Has the ground from `a` to `b` been on the screen? A climb is not asked here:
+/// what it chose is asked after ([`Path::frame`]).
+fn lit(w: &World, a: V3, b: V3, o: &Opts) -> bool {
+    let Some(seen) = o.seen.filter(|_| o.top.is_none()) else {
+        return true;
+    };
+    let mo = w.map_origin();
+    let n = (flat_gap(a, b) / 4.0).ceil().max(1.0) as i32;
+    (1..=n).all(|i| seen(a.add(b.sub(a).scale(Fx::ratio(i, n))).add(mo)))
+}
+
 /// The straight run toward the goal, as far as the ground stays level.
 fn straight(w: &World, goal: V3, o: &Opts) -> Option<V3> {
     let me = &w.players[0];
@@ -1050,6 +1080,9 @@ fn straight(w: &World, goal: V3, o: &Opts) -> Option<V3> {
     while reach < limit {
         let next = reach + 1.0;
         let p = along(me.pos, dir, next);
+        if !lit(w, p, p, o) {
+            break;
+        }
         let g = ground.ground_under(up(p, 0.6));
         let g = height_at(&ground, V3::new(p.x, g, p.z), swimming);
         if m(g.sub(last)).abs() > 0.7 {
@@ -1169,6 +1202,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
     closed.insert(cell(me.pos), 0.0);
     let mut expanded = 0;
     let mut goal_node = None;
+    let mut dark = f32::INFINITY;
     'search: while expanded < NODES && budget > 0 {
         // Lowest estimated total cost first.
         let Some(at) = (0..open.len()).min_by(|&a, &b| {
@@ -1191,7 +1225,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                 ..Leg::walk(to)
             });
         }
-        for (there, gap) in candidates(&nw, goal, o) {
+        for (there, gap) in candidates(&nw, goal, o, &mut dark) {
             if closed.contains_key(&cell(there)) {
                 continue;
             }
@@ -1210,7 +1244,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                         ng,
                         leg,
                         t,
-                        (goal, low, flat, o.wet),
+                        (goal, low, flat, o),
+                        &mut dark,
                     );
                     landed = true;
                     break;
@@ -1224,7 +1259,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                         ng,
                         leg,
                         t,
-                        (goal, low, flat, o.wet),
+                        (goal, low, flat, o),
+                        &mut dark,
                     );
                     landed = true;
                     break;
@@ -1250,7 +1286,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     ng,
                     leg,
                     t,
-                    (goal, low, flat, o.wet),
+                    (goal, low, flat, o),
+                    &mut dark,
                 );
             }
             if budget == 0 {
@@ -1268,7 +1305,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     ng,
                     leg,
                     t,
-                    (goal, low, flat, o.wet),
+                    (goal, low, flat, o),
+                    &mut dark,
                 );
             }
         }
@@ -1315,6 +1353,16 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     .filter(|&i| nodes[i].left < start - 1.0)
             })
     };
+    // **Nothing seen goes nearer, and ground nobody has looked at might**: said, and no
+    // walk sideways along the edge of what was seen. Down a drop toward the goal's height
+    // is nearer: what lies under a ledge is seen from its foot.
+    let nearer = |i: usize| nodes[i].left < start - 1.0 || nodes[i].high < nodes[0].high - 2.0;
+    if goal_node.is_none()
+        && dark.is_finite()
+        && best.is_none_or(|i| !nearer(i) && dark < nodes[i].left - 1.0)
+    {
+        return Err(Stop::Unseen);
+    }
     let Some(mut i) = best else {
         return Err(Stop::Stuck(format!(
             "no way on from here: {} landings tried from {} places, no open landing left{}",
@@ -1352,11 +1400,23 @@ fn expand(
     g: f32,
     leg: Leg,
     t: Tried,
-    (goal, low, flat, wet): (V3, f32, f32, f32),
+    (goal, low, flat, o): (V3, f32, f32, &Opts),
+    dark: &mut f32,
 ) {
     let Some((world, gov)) = t.end else { return };
-    let g = g + t.frames as f32 + t.lost as f32 * HURT + t.wet as f32 * wet;
+    let jumping = if o.walk_only && leg.jump {
+        // Any walk round is cheaper.
+        3600.0
+    } else {
+        0.0
+    };
+    let g = g + t.frames as f32 + t.lost as f32 * HURT + t.wet as f32 * o.wet + jumping;
     let pos = world.players[0].pos;
+    // It may come down past where it was sent: that ground must have been seen too.
+    if !lit(&world, nodes[parent].world.players[0].pos, pos, o) {
+        *dark = dark.min(flat_gap(pos, goal));
+        return;
+    }
     let key = cell(pos);
     if closed.get(&key).is_some_and(|&c| c <= g) {
         return;
@@ -1549,7 +1609,12 @@ mod tests {
         assert!(!keep.is_empty(), "a creature to keep from: {me:?}");
         // Tops to land on are looked for round the fighter on rings out to 9 m,
         // so with the hunter 18 m off some of them are inside the margin.
-        let spots = candidates(&w, goal, &Opts::walk(&w, goal.add(w.map_origin())));
+        let spots = candidates(
+            &w,
+            goal,
+            &Opts::walk(&w, goal.add(w.map_origin())),
+            &mut f32::INFINITY,
+        );
         assert!(spots.len() > 3, "tops to try");
         for (at, _) in spots {
             assert!(
@@ -1627,7 +1692,7 @@ mod tests {
             let mut o = Opts::walk(&w, goal.add(w.map_origin()));
             for rise in [o.rise, 4.0] {
                 o.rise = rise;
-                for (there, gap) in candidates(&w, goal, &o) {
+                for (there, gap) in candidates(&w, goal, &o, &mut f32::INFINITY) {
                     let legs = legs_to(&w, there, gap, rise > 2.0);
                     for full in [100_000, 260, 90, 35] {
                         let (mut one, mut all) = (full, full);
