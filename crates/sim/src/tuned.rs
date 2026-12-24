@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1015] = [
+pub const SCALARS: [i32; 1031] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1023,6 +1023,22 @@ pub const SCALARS: [i32; 1015] = [
               15, // shadow_reaver.sentence,_the_echo_is_at_most_this_share_of_his_full_bar_(%) = 15
            65536, // ledge.hanging,_held_out_from_the_rim_by_the_rock_under_it_at_most_(m) = 1
            52429, // ledge.caught_from_under_an_overhanging_rim,_the_body's_middle_at_most_this_far_in_(m) = 0.8
+           81920, // bred_creatures.a_leg's_thigh_is_this_many_times_the_leg's_own_thickness = 1.25
+           36045, // bred_creatures.a_leg's_shin_is_this_many_times_the_leg's_own_thickness = 0.55
+           88474, // bred_creatures.the_rearmost_pair's_thighs_and_haunches_are_this_much_thicker_again = 1.35
+          140902, // bred_creatures.a_haunch_or_a_shoulder_is_this_many_times_its_leg's_thickness = 2.15
+           39322, // bred_creatures.and_runs_this_share_of_the_way_down_the_thigh = 0.6
+          101581, // bred_creatures.a_chest_is_this_many_times_the_depth_of_the_trunk = 1.55
+           72090, // bred_creatures.a_belly_is_this_many_times_the_depth_of_the_trunk = 1.1
+           45875, // bred_creatures.hips_are_this_many_times_the_depth_of_the_trunk = 0.7
+           73400, // bred_creatures.a_chest_is_this_many_times_the_width_of_the_trunk = 1.12
+           45875, // bred_creatures.hips_are_this_many_times_the_width_of_the_trunk = 0.7
+           62259, // bred_creatures.a_chest_is_at_least_this_share_as_deep_as_the_trunk_is_wide = 0.95
+           22938, // bred_creatures.the_share_of_a_trunk's_added_depth_that_hangs_under_it = 0.35
+           88474, // bred_creatures.a_neck_at_the_shoulders_is_this_many_times_its_own_thickness = 1.35
+           62259, // bred_creatures.a_neck_at_the_head_is_this_many_times_its_own_thickness = 0.95
+           43909, // bred_creatures.a_muzzle_goes_past_the_skull_by_this_share_of_half_its_length = 0.67
+           38011, // bred_creatures.a_muzzle_is_this_share_of_the_skull's_thickness = 0.58
 ];
 
 #[rustfmt::skip]

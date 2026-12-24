@@ -1711,6 +1711,24 @@ scalars! {
     // 2026-12-23). Appended, as every knob above is.
     LedgeLean,            "Ledge",    "Hanging, held out from the rim by the rock under it at most (m)", Fixed, 0, fx(2,1);
     LedgeUnder,           "Ledge",    "Caught from under an overhanging rim, the body's middle at most this far in (m)", Fixed, 0, fx(2,1);
+    // **Flesh** (`breed::build::flesh`, 2026-12-24, the owner: "all still just
+    // glue blocks"): how a bred body's boxes taper. Appended.
+    BredThigh,        "Bred creatures", "A leg's thigh is this many times the leg's own thickness", Fixed, fx(1,1), fx(4,1);
+    BredShin,         "Bred creatures", "A leg's shin is this many times the leg's own thickness", Fixed, fx(1,4), fx(2,1);
+    BredDrive,        "Bred creatures", "The rearmost pair's thighs and haunches are this much thicker again", Fixed, fx(1,1), fx(3,1);
+    BredRoot,         "Bred creatures", "A haunch or a shoulder is this many times its leg's thickness", Fixed, fx(1,2), fx(6,1);
+    BredRootLong,     "Bred creatures", "and runs this share of the way down the thigh", Fixed, fx(1,10), fx(1,1);
+    BredChestDeep,    "Bred creatures", "A chest is this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
+    BredBellyDeep,    "Bred creatures", "A belly is this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
+    BredHipsDeep,     "Bred creatures", "Hips are this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
+    BredChestWide,    "Bred creatures", "A chest is this many times the width of the trunk", Fixed, fx(1,2), fx(2,1);
+    BredHipsWide,     "Bred creatures", "Hips are this many times the width of the trunk", Fixed, fx(1,4), fx(2,1);
+    BredChestRound,   "Bred creatures", "A chest is at least this share as deep as the trunk is wide", Fixed, 0, fx(2,1);
+    BredFleshHang,    "Bred creatures", "The share of a trunk's added depth that hangs under it", Fixed, 0, fx(1,2);
+    BredNeckBase,     "Bred creatures", "A neck at the shoulders is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
+    BredNeckTop,      "Bred creatures", "A neck at the head is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
+    BredMuzzle,       "Bred creatures", "A muzzle goes past the skull by this share of half its length", Fixed, 0, fx(2,1);
+    BredMuzzleThick,  "Bred creatures", "A muzzle is this share of the skull's thickness", Fixed, fx(1,5), fx(1,1);
 }
 
 // ---------------------------------------------------------------------------
