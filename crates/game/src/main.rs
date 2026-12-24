@@ -730,6 +730,10 @@ pub struct Sim {
     pub morph: Option<tend::Kept>,
     /// The last thing told about the morph, and the frame it fades on.
     pub morph_note: Option<(String, u32)>,
+    /// How many games have been opened from inside this one ([`open`]): what
+    /// draws the world and remembers something between frames asks whether
+    /// this has moved, and starts again when it has.
+    pub opened: u32,
 }
 
 /// A tape on its way through the game. See [`Sim::playing`].
@@ -872,8 +876,8 @@ enum Dummy {
 
 /// Which opponent a run starts with: `--bot beginner|easy|normal|hard|expert`
 /// (`?bot=hard` in a browser), or the dummy standing still.
-fn starting_dummy() -> Dummy {
-    let Some(name) = platform::value("--bot") else {
+fn starting_dummy(opts: &platform::Options) -> Dummy {
+    let Some(name) = opts.value("--bot") else {
         return Dummy::Idle;
     };
     let name = name.trim().to_lowercase();
@@ -901,7 +905,7 @@ impl Default for Sim {
         let dummy = if online::wanted(opts) {
             Dummy::Human
         } else {
-            starting_dummy()
+            starting_dummy(opts)
         };
         // **The `--dev` item panel's world** (`World::dev`): set here, at the
         // run's own start, and not from a room's link -- a room's peers must
@@ -966,12 +970,10 @@ impl Default for Sim {
                 None => regions::Ledger::new(&seed, 0, dev_mode()),
             },
             regions_said: 0,
-            camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
-                .then(|| sim::wreck::Camp::wake(&seed)),
+            camp: camp_for(opts, &seed),
             camp_note: None,
             offer_pick: None,
-            morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
-                .then(|| tend::Kept::wake(&seed, false)),
+            morph: kept_for(opts, &seed),
             morph_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
@@ -981,8 +983,66 @@ impl Default for Sim {
             saved: None,
             record: platform::flag("--record"),
             round_saved: false,
+            opened: 0,
         }
     }
+}
+
+/// The recruit's own carry (`--novice`), in a game opened with these settings.
+fn camp_for(opts: &platform::Options, w: &World) -> Option<sim::wreck::Camp> {
+    (novice::wanted(opts) && w.arena == sim::arena::ArenaId::UNDERFALL)
+        .then(|| sim::wreck::Camp::wake(w))
+}
+
+/// The cage and its parts (`--morph`), in a game opened with these settings.
+fn kept_for(opts: &platform::Options, w: &World) -> Option<tend::Kept> {
+    (tended::wanted(opts) && w.arena == sim::arena::ArenaId::UNDERFALL)
+        .then(|| tend::Kept::wake(w, false))
+}
+
+/// **Open a game from its settings, now** -- the one way into anything from
+/// inside the program (`docs/world/front-door/README.md`, piece A). The
+/// settings are the ones a command line, a link and a room's link are made
+/// of (`platform::Options`, `start_world`), so whatever a menu can open can
+/// also be typed or sent, and the two are the same game.
+///
+/// Alone: whoever was in a room has left it. The game in hand ends -- its
+/// tape with it -- and nothing of it is carried into the next. A match is
+/// not opened by this but by meeting ([`online::create`]).
+pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
+    if sim.driver.room().is_some() || sim.driver.online() {
+        online::leave(sim);
+    }
+    let dummy = starting_dummy(opts);
+    let w = start_world(opts, dummy).developer(dev_mode());
+    sim.prev = w.clone();
+    sim.clock = TickClock::new();
+    sim.paused = false;
+    sim.step_once = false;
+    sim.stop_at = None;
+    sim.dummy = dummy;
+    sim.with_dummy = false;
+    sim.history = Rewind::new(&w);
+    sim.ledger = regions::Ledger::new(&w, 0, dev_mode());
+    sim.regions_said = 0;
+    sim.camp = camp_for(opts, &w);
+    sim.camp_note = None;
+    sim.offer_pick = None;
+    sim.morph = kept_for(opts, &w);
+    sim.morph_note = None;
+    sim.rehearsing = None;
+    sim.travel = sim::input::Travel::NONE;
+    sim.tunes = palette::Moved::default();
+    sim.tape = sim::replay::Tape::begin(&w, build());
+    sim.playing = None;
+    sim.round_saved = false;
+    sim.opened = sim.opened.wrapping_add(1);
+    sim.cur = w;
+    let grabbed = look.grabbed;
+    *look = Look {
+        grabbed,
+        ..Look::opening(opts)
+    };
 }
 
 /// The unit form a fighter's part is drawn as, scaled per frame to its box
@@ -2452,7 +2512,7 @@ fn env_num(key: &str) -> Option<u32> {
 /// it moved the camera and changed nothing about the fight -- which stopped
 /// being true when abilities started landing where the crosshair is.
 #[derive(Resource)]
-struct Look {
+pub(crate) struct Look {
     yaw: f32,
     pitch: f32,
     /// Player two's yaw, for two people on one keyboard. They have no mouse, so
@@ -2487,7 +2547,14 @@ const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {
     fn default() -> Self {
-        let underfall = platform::flag("--underfall") || novice::wanted() || tended::wanted();
+        Look::opening(platform::options())
+    }
+}
+
+impl Look {
+    /// The first look of a game opened with these settings.
+    fn opening(opts: &platform::Options) -> Look {
+        let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
         Look {
             // Player one spawns at -X looking toward +X, where player two is.
             yaw: env_f32("SHOT_YAW").unwrap_or(if underfall { UNDERFALL_YAW } else { 0.0 }),
@@ -2504,9 +2571,7 @@ impl Default for Look {
             grabbed: false,
         }
     }
-}
 
-impl Look {
     fn aim(&self) -> u16 {
         aim_from_radians(self.yaw)
     }
@@ -9960,6 +10025,38 @@ fn fx3(v: sim::V3) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
+    /// **A menu opens what a link opens** (`open`): the recruit's Underfall
+    /// from a town that was never asked for it, then a hunt with nothing of
+    /// the recruit's left over, then the recruit's again from its first frame.
+    #[test]
+    fn any_game_opens_from_inside_another() {
+        use sim::arena::ArenaId;
+        let ask = |q: &str| super::platform::Options::from_query(q);
+        let mut sim = super::Sim::default();
+        let mut look = super::Look::opening(&ask(""));
+        assert!(sim.camp.is_none() && sim.cur.valley.on);
+
+        super::open(&mut sim, &mut look, &ask("novice"));
+        assert_eq!(sim.cur.arena, ArenaId::UNDERFALL);
+        assert_eq!((sim.cur.frame, sim.prev.frame), (0, 0));
+        assert!(sim.camp.is_some(), "the recruit's carry");
+        assert_eq!(look.yaw, super::Look::opening(&ask("novice")).yaw);
+        assert_eq!(sim.tape_len(), 0, "its own replay");
+
+        sim.camp_note = Some(("a spear".into(), 600));
+        super::open(&mut sim, &mut look, &ask("hunt=mantis&p1=reaver"));
+        assert!(sim.cur.hunting());
+        assert_eq!(sim.cur.players[0].class, sim::Class::ShadowReaver);
+        assert!(sim.camp.is_none() && sim.camp_note.is_none());
+
+        super::open(&mut sim, &mut look, &ask("novice"));
+        assert!(sim.camp.is_some() && !sim.cur.hunting());
+        assert_eq!(sim.opened, 3);
+        // And it is the very game a link opens.
+        let linked = super::start_world(&ask("novice"), super::Dummy::Idle);
+        assert_eq!(sim.cur.checksum(), linked.checksum());
+    }
+
     /// Ground with no water on it, for a thrown thing to be asked about.
     fn dry() -> sim::arena::Terrain {
         sim::World::new().terrain()

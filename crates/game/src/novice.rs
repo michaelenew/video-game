@@ -70,9 +70,10 @@ fn light(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<Stan
     })
 }
 
-/// Whether this run is the Novice's: `--novice`, `?novice`.
-pub fn wanted() -> bool {
-    crate::platform::flag("--novice")
+/// Whether a game opened with these settings is the Novice's: `--novice`,
+/// `?novice`.
+pub fn wanted(opts: &crate::platform::Options) -> bool {
+    opts.flag("--novice")
 }
 
 pub fn setup(
@@ -80,9 +81,8 @@ pub fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    if !wanted() {
-        return;
-    }
+    // Made whatever this run opened on: a menu may open the recruit's game
+    // later (`crate::open`), and nothing here is seen until one is.
     let shapes = Shapes {
         long: meshes.add(Cuboid::new(0.14, 0.14, 1.7)),
         slab: meshes.add(Cuboid::new(0.8, 0.3, 0.6)),
@@ -126,11 +126,7 @@ pub fn setup(
             position_type: PositionType::Absolute,
             bottom: Val::Px(140.0),
             left: Val::Px(18.0),
-            max_width: Val::Px(if crate::tended::wanted() {
-                760.0
-            } else {
-                560.0
-            }),
+            max_width: Val::Px(640.0),
             ..default()
         },
         KitText,
@@ -419,6 +415,10 @@ pub fn update_text(
         return;
     };
     let Some(c) = sim.camp.as_ref() else {
+        // Another game is open: nothing of the recruit's is left up.
+        if !t.0.is_empty() {
+            *t = Text::new("");
+        }
         return;
     };
     let kit = sim.cur.players[0].kit;
