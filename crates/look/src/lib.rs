@@ -27,6 +27,7 @@ pub mod cover;
 pub mod crystal;
 pub mod edge;
 pub mod eyeview;
+pub mod fall;
 pub mod fallen;
 pub mod flash;
 pub mod growth;
