@@ -475,7 +475,7 @@ fn baked_strokes() -> Image {
     use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
     use bevy::render::render_asset::RenderAssetUsages;
     let mut image = Image::from_buffer(
-        include_bytes!(concat!(env!("OUT_DIR"), "/strokes.png")),
+        &crate::platform::sheet(crate::platform::Sheet::Strokes),
         bevy::image::ImageType::Extension("png"),
         bevy::image::CompressedImageFormats::NONE,
         false,
