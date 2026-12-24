@@ -265,14 +265,8 @@ fn caps(size: f32) -> egui::FontId {
 fn dress(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     for (name, bytes) in [
-        (
-            "words",
-            &include_bytes!("../assets/fonts/Alegreya-Medium.ttf")[..],
-        ),
-        (
-            "caps",
-            &include_bytes!("../assets/fonts/AlegreyaSC-Medium.ttf")[..],
-        ),
+        ("words", crate::typeface::WORDS_TTF),
+        ("caps", crate::typeface::NAMES_TTF),
     ] {
         fonts
             .font_data

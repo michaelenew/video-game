@@ -17,10 +17,9 @@ pub const WORDS: Handle<Font> = weak_handle!("7b1c2a5e-3d5f-4f0b-9a43-1f7f0c9d6a
 /// Alegreya SC Medium, true small capitals: a speaker's name.
 pub const NAMES: Handle<Font> = weak_handle!("c4a9e0d2-8b16-4c7a-b2e5-5a0d3e91f7c2");
 
-#[cfg(test)]
-const WORDS_TTF: &[u8] = include_bytes!("../assets/fonts/Alegreya-Medium.ttf");
-#[cfg(test)]
-const NAMES_TTF: &[u8] = include_bytes!("../assets/fonts/AlegreyaSC-Medium.ttf");
+/// The same two files, for egui, which keeps its own fonts (`front.rs`).
+pub const WORDS_TTF: &[u8] = include_bytes!("../assets/fonts/Alegreya-Medium.ttf");
+pub const NAMES_TTF: &[u8] = include_bytes!("../assets/fonts/AlegreyaSC-Medium.ttf");
 
 /// The words' colour.
 pub const CREAM: Color = Color::srgb(0.953, 0.918, 0.847);
