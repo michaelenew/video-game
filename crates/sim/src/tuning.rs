@@ -333,8 +333,14 @@ pub fn terrain_steepest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::TerrainSteepest)).max(Fx::ratio(1, 10))
 }
 
-/// How fast a body slides off ground too steep to stand on, in metres a
-/// second.
+/// Steeper than this is a cliff: a body falls down it, touching it, and is not
+/// sliding.
+pub fn terrain_cliff() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::TerrainCliff)).max(Fx::ONE)
+}
+
+/// How fast a body slides down ground too steep to stand on, in metres a
+/// second along the ground.
 pub fn terrain_slide() -> Fx {
     let back = slope_slide_back();
     if slope_band().raw() > 0 && back.raw() > 0 {

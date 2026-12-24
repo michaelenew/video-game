@@ -1833,6 +1833,8 @@ scalars! {
     FallMost,         "Air", "Fall, in the Underfall never more than this much of a whole bar (%)", Int, 1, 100;
     // Out of the climb out of the water, by a jump (`state::climb_from_the_water`).
     WaterOutJump,     "Water", "Climbing out, a jump leaves it from this far through (%)", Int, 1, 100;
+    // Ground too steep to stand on, slid down (`arena::resolve_asking`).
+    TerrainCliff,     "Valley", "Terrain, steeper than this is a cliff and no slide (slope)", Fixed, fx(1,1), fx(12,1);
 }
 
 // ---------------------------------------------------------------------------

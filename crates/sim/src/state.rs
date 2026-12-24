@@ -8809,6 +8809,17 @@ fn step_player(
         jump_off_the_wall(p, mob.jump, input, moving);
         p.wall_press = 0;
     }
+    // **A jump off a bank she is sliding down** (2026-12-24: nothing holds a
+    // body). The wall jump's own, away down the bank, so every rule against
+    // a ladder is its rule too, and one more: only from `wall_jump_drop`
+    // below the last jump off anything, whichever way it faced. A bank is not
+    // climbed by it.
+    let wall_jump = wall_jump
+        || jump_pressed(p, input)
+            && !p.grounded
+            && !carrying
+            && p.action.actionable()
+            && jump_off_a_bank(p, mob.jump, input, scene.arena);
     let mut beat = false;
     if pressed_space
         && !wall_jump
@@ -9039,7 +9050,7 @@ fn step_player(
     let impact = p.vel.y;
     let was_grounded = p.grounded;
     let r = scene.arena.resolve(p.pos, p.vel, was_grounded);
-    let wall_normal = r.wall_normal;
+    let (wall_normal, bank) = (r.wall_normal, r.bank);
     let hit_a_wall = r.wall;
     let pushing = p.vel;
     let r = stones::resolve_against(field, scene.arena, r, was_grounded);
@@ -9062,6 +9073,11 @@ fn step_player(
         water::climb_out(p, scene.arena, dir, wall_normal);
     }
     cling_to_the_wall(p, wall_normal, scene.arena);
+    // **A slide down a bank is footing to the fall rule**, as one down a wall
+    // is: what is paid for is the drop after it.
+    if bank != V3::ZERO && !p.grounded {
+        p.fall_over = p.pos.y.sub(t::fall_free()).max(scene.arena.lowest());
+    }
     // Every creature there is, in slot order, until one of them has you --
     // unless she is slipping past them (`dual::slips_past`).
     for (slot, beast) in herd.iter().enumerate() {
@@ -9700,6 +9716,29 @@ fn may_wall_jump(p: &Player) -> bool {
     }
     let lowest = p.wall_jumped.at.y.sub(t::wall_jump_drop());
     p.pos.y.raw() <= lowest.raw()
+}
+
+/// The jump off a bank under her feet, if there is one too steep to stand on
+/// and she has come far enough down since her last. True if she jumped.
+fn jump_off_a_bank(p: &mut Player, jump: Fx, input: Input, ground: &Terrain) -> bool {
+    let lowest = p.wall_jumped.at.y.sub(t::wall_jump_drop());
+    if p.wall_jumped.is_some() && p.pos.y.raw() > lowest.raw()
+        || !ground.on_land(p.pos.x, p.pos.z)
+        || p.pos.y.sub(ground.relief_at(p.pos.x, p.pos.z)).raw() > t::step_over().raw()
+    {
+        return false;
+    }
+    let Some(down) = ground.downhill(p.pos.x, p.pos.z) else {
+        return false;
+    };
+    p.wall = Wall {
+        at: p.pos,
+        normal: down,
+    };
+    jump_off_the_wall(p, jump, input, false);
+    p.space_ago = u8::MAX;
+    p.wall_press = 0;
+    true
 }
 
 /// **Jump off the wall**: a fresh rise, never less than the body already
