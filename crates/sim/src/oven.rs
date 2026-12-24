@@ -1801,6 +1801,7 @@ scalars! {
     BredBroadFront,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its width", Fixed, fx(1,4), fx(2,1);
     BredBroadRear,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its width", Fixed, fx(1,4), fx(2,1);
     BredBroadEnds,    "Bred creatures", "A trunk broader than it is long: its chest and its hips are each this share of its length", Fixed, fx(1,10), fx(2,5);
+    BredBroadMost,    "Bred creatures", "A trunk broader than it is long: and it is no wider than this many times its length", Fixed, fx(1,2), fx(4,1);
     BredBackShows,    "Bred creatures", "At least this share of a sail or a ridge stands clear of the flesh under it", Fixed, 0, fx(1,1);
     BredShellOver,    "Bred creatures", "A shell on a level back stands over the flesh by this share of the trunk's half-depth", Fixed, 0, fx(1,1);
     // **The climb out of the water, and the stroke** (2026-12-24, the owner:

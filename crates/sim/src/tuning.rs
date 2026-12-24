@@ -5475,6 +5475,11 @@ pub fn bred_broad_ends() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredBroadEnds))
 }
 
+/// How wide a trunk that is broader than long may be, of its length.
+pub fn bred_broad_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadMost))
+}
+
 /// How much of a sail or a ridge stands clear of the flesh under it.
 pub fn bred_back_shows() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredBackShows))

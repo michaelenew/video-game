@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1114] = [
+pub const SCALARS: [i32; 1115] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1105,6 +1105,7 @@ pub const SCALARS: [i32; 1114] = [
            58982, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_width = 0.9
            51118, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_width = 0.78
            17695, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_and_its_hips_are_each_this_share_of_its_length = 0.27
+           65536, // bred_creatures.a_trunk_broader_than_it_is_long:_and_it_is_no_wider_than_this_many_times_its_length = 1
            29491, // bred_creatures.at_least_this_share_of_a_sail_or_a_ridge_stands_clear_of_the_flesh_under_it = 0.45
            19661, // bred_creatures.a_shell_on_a_level_back_stands_over_the_flesh_by_this_share_of_the_trunk's_half-depth = 0.3
                8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8

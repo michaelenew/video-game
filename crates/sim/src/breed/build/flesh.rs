@@ -128,6 +128,8 @@ struct Cut {
     ends: (Fx, Fx),
     /// Its legs are the plan's.
     bare_legs: bool,
+    /// How much of the plan's width is left it.
+    drawn_in: Fx,
 }
 
 /// `k` moved a share of the way back to one.
@@ -211,6 +213,7 @@ impl Cut {
             .then(tuning::bred_head_up),
             ends: (tuning::bred_hips_long(), tuning::bred_chest_long()),
             bare_legs: false,
+            drawn_in: one,
         };
         // **A trunk broader than it is long** -- a toad, a crab -- is a dome:
         // deepest in the middle, lower and narrower at both ends. The rule
@@ -222,6 +225,17 @@ impl Cut {
             cut.belly = (tuning::bred_broad_belly(), one);
             cut.hips = (tuning::bred_broad_hips(), tuning::bred_broad_rear());
             cut.ends = (ends, ends);
+            // And no wider than it is long by much: at nearly twice it was a
+            // wall walking sideways on, with a head in the middle of it.
+            // One with a tail has a length to be seen by, and a head that is
+            // the body's front is as broad as the body.
+            if g.segments.tail == crate::breed::Tail::None && g.head != HeadKind::Merged {
+                let most = p.torso.mul(tuning::bred_broad_most());
+                cut.drawn_in = most.div(p.half_w.add(p.half_w)).min(one);
+            }
+            for w in [&mut cut.chest.1, &mut cut.belly.1, &mut cut.hips.1] {
+                *w = w.mul(cut.drawn_in);
+            }
         }
         // **Builds of their own**, behind `bred_own_build`: kinds
         // that came out too like another when every part of them was fuller.
@@ -699,13 +713,15 @@ fn legs(g: &Genome, p: &Proportions, c: &Cut, r: &mut Rig) {
         if g.has_wings() {
             bulk = bulk.mul(tuning::bred_root_flier());
         }
+        // From a trunk drawn in, it reaches as far further in.
+        let gap = p.half_w.mul(one.sub(c.drawn_in)).mul(fx(1, 2));
         let axis = r.body.axes[leg.upper];
         r.along(
             ROOTS[st.index()][side],
             leg.hip,
-            axis.scale(long.mul(fx(3, 5))),
+            axis.scale(long.mul(fx(3, 5)).sub(gap)),
             axis,
-            v3(long, bulk, bulk.mul(tuning::bred_root_flat())),
+            v3(long.add(gap), bulk, bulk.mul(tuning::bred_root_flat())),
         );
     }
 }

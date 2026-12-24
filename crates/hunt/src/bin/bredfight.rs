@@ -247,6 +247,15 @@ fn main() {
         return;
     }
     let novice = std::env::args().any(|a| a == "--novice");
+    // `--by beginner|easy|normal|hard|expert`: played as well as that person
+    // would (`hunt::duel::Level`), not as the plan can.
+    let by = arg("--by").map(|n| {
+        hunt::duel::Level::ALL
+            .into_iter()
+            .find(|l| l.name() == n)
+            .unwrap_or_else(|| panic!("--by {n}: no such player"))
+            .skill()
+    });
     let repeats: u32 = arg("--repeats").and_then(|n| n.parse().ok()).unwrap_or(1);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
@@ -259,7 +268,7 @@ fn main() {
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
             for &standoff in &standoffs {
-                let f = bred::play_from(kind, class, novice, seed, limit, standoff);
+                let f = bred::play_from(kind, class, novice, by, seed, limit, standoff);
                 println!(" {} seed {seed} from {standoff} m:", f.class);
                 show(&f);
             }
