@@ -325,7 +325,7 @@ pub const SETTLED: [(usize, (i32, i32)); 11] = [
     // guard on the far bank, the grazer that flees. (No swarm here: the
     // islands are too narrow for one to rush on, `tests/swarm_flow.rs`.)
     (1, (56, 250)),
-    (20, (44, 278)),
+    (20, (36, 310)),
     (7, (76, 300)),
     (21, (52, 324)),
     (25, (52, 350)),
