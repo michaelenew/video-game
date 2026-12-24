@@ -3642,6 +3642,18 @@ pub fn lift_back() -> u16 {
 pub fn lift_over() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LiftOver))
 }
+pub fn catch_gate() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchGate))
+}
+pub fn catch_round() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchRound))
+}
+pub fn catch_under() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchUnder))
+}
+pub fn catch_turn() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchTurn))
+}
 
 /// A fall is free up to this many metres. See `state::Player::fall_over`.
 pub fn fall_free() -> Fx {

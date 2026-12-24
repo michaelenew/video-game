@@ -233,6 +233,15 @@ pub fn describe(img: &crate::Image) -> Vec<String> {
     {
         shown.push(top);
     }
+    // A thing that moves is seen though it is small: falling water is never
+    // crowded out by what is merely bigger or higher.
+    if let Some(f) = shapes
+        .iter()
+        .copied()
+        .find(|p| p.tag == FALLING && !shown.iter().any(|q| std::ptr::eq(*q, *p)))
+    {
+        shown.push(f);
+    }
     // The tallest real height in view, for "taller than anything else".
     let tall = |p: &Part| {
         let mean = p.depth_sum / p.blocks as f32;
@@ -359,7 +368,7 @@ pub fn describe(img: &crate::Image) -> Vec<String> {
             }
         }
     ));
-    lines.truncate(8);
+    lines.truncate(9);
     lines.extend(crate::spells::describe(&img.bright, w));
     lines
 }
