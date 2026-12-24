@@ -1576,7 +1576,7 @@ impl BoxKit<'_, '_, '_, '_> {
             // **Water running down it**, in the Underfall: from the roof's
             // underside, which is as high as the pit shows of it, to the
             // foot (`scale::streaks`, on the simulation's clock).
-            if look.id == ArenaId::UNDERFALL {
+            if look.id == ArenaId::UNDERFALL && crate::greatfall::stations(hi.x - lo.x).is_none() {
                 let roof = sim::underfall::layout::SHELF_UNDER as f32 - (lo.y + hi.y) * 0.5;
                 crate::scale::streaks(
                     self.commands,
