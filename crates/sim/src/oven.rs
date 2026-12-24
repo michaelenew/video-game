@@ -669,6 +669,9 @@ scalars! {
     TerrainSteepest,  "Valley",    "Terrain, steepest walkable (slope)",    Fixed,  fx(1,5),  fx(3,1);
     // **How fast a body slides off ground too steep to stand on**.
     TerrainSlide,     "Valley",    "Terrain, slide speed (m/s)",            Fixed,  fx(1,1),  fx(30,1);
+    SlidePace,        "Valley",    "Terrain, a fighter slides down a bank at (m/s, along the ground)", Fixed, fx(1,1), fx(20,1);
+    SlideJump,        "Valley",    "Terrain, a slide this long can be jumped off", Frames, 1, 60;
+    TerrainCliff,     "Valley",    "Terrain, steeper than this is a cliff and no slide (slope)", Fixed, fx(1,1), fx(12,1);
     // **The Elementalist on three clicks**, 2026-10-09: the Air ball, the Fire
     // carpet and the Thermal it makes, the Fire fountain, and the stone the
     // earth jump brings up. Appended for the reason above. See
@@ -1818,6 +1821,9 @@ scalars! {
     BredBackShows,    "Bred creatures", "At least this share of a sail or a ridge stands clear of the flesh under it", Fixed, 0, fx(1,1);
     BredShellOver,    "Bred creatures", "A shell on a level back stands over the flesh by this share of the trunk's half-depth", Fixed, 0, fx(1,1);
     BredLegRoom,      "Bred creatures", "A creature that splays its legs keeps this share of how far they stand out of rock", Fixed, 0, fx(3,2);
+    BredLegSlack,     "Bred creatures", "And never less than their whole stand by more than this (m)", Fixed, 0, fx(2,1);
+    TeachWarning,     "Bred creatures", "The one that teaches the dodge: its flash gathers for this many frames", Frames, 15, 180;
+    TeachDamage,      "Bred creatures", "The one that teaches the dodge: its flash deals this much", Int, 0, 1000;
     // **The climb out of the water, and the stroke** (2026-12-24, the owner:
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;

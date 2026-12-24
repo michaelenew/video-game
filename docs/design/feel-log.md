@@ -11644,3 +11644,32 @@ it. Struck off the climb, of 40, a Champion: 2 and 11 before, 5 and 17 now, 4 an
 28. Every class is within a few of that.
 
 **Verdict** open; not played by a hand.
+
+## 2026-12-24: a slide goes at its pace, and a jump leaves it
+
+**What happened.** Ground too steep to stand on slid a body at about a sixth of
+the pace it was set to: 13 cm along the flat, which left it over the ground, to
+fall from rest for five or six frames till it met it again. 82 m of the
+Underfall's outer bank took 37 seconds, with no jump all the way, and by the
+fall rule all of it was one fall, charged at the bottom.
+
+**What changed.** On the map, a fighter's slide is along the ground, feet on it, at
+`SlidePace`, 4.5 m/s (8 was the number, about 1.3 what it did): the same bank takes
+21 seconds. Off its end she goes on down as fast as she was going. **Space jumps
+off it** once she has slid a sixth of a second (`SlideJump`): the wall jump's own
+kick, away down the bank, and only from a metre (`wall_jump_drop`) under the last
+kick off anything, so no bank is climbed by it (`tests/slides.rs`: every mover,
+mashing, stick into the bank, ends lower, and is never on it for more than 14
+frames between jumps). It costs nothing at the bottom, as a slide down a wall
+does not; on the climb it still counts as a fall to the light. Steeper than 3 in
+1 (`TerrainCliff`) is a cliff: she falls down it as before, and pays. Creatures,
+stones, gliders and arenas fought on alone slide as they did.
+
+**Tried first.** The same for everything that moves: it changed herds, hunts and a
+pinned fight. A jump from the first frame of a slide: it kicked a walker back off
+every short bank he hopped at.
+
+**What it does to a way.** A steep ridge hopped at is no longer crept up. One test's
+walk went over the ridge at (-298, 120) that way; it goes round its end now.
+
+**Verdict** open; not played by a hand.

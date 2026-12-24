@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+   frame 0: woke as a Novice beside a hurt man, a broken wagon off to the right and a waterfall far ahead.
+   frame 22: looked round; saw the brackenmaw 90 m ahead, a herd of lakestilts, and walls and a roof all round.
+   frame 562: walked to the wagon; saw jerkin, spear and maul listed with coloured beams.
+   frame 598: took the jerkin and the spear.
+   frame 668-797: looked at the mail coat (left it because it slows the dodge) and walked into a dead-end green hollow.
+   frame 966-996: looked down at the wagon from a steep angle and saw green beams below the ledge.
+   frame 1292: took a salve pot.
+   frame 1494: took a second salve (2/2).
+   frame 1680-1873: stood and watched the brackenmaw lunge at the herd, take a young lakestilt (1754), drag it off (1800); the herd bolted (1873).
+   frame 1964-2429: walked toward a tree; "go" stopped me because a jump was needed and it was mine to make.
+   frame 2459-2766: hopped onto a red shelf by the trees (hop 1 made), then on down among the trunks.
+   frame 2806-3286: watched a six-legged creature 27 m off do nothing while the brackenmaw fed.
+   frame 3326-8312: walked about 530 m to the waterfall; arrived unhurt.
+   frame 8406-10266: saw floating stones with blue crystals; missed jumps into the water at 9717 and 10266.
+   frame 10406: got out onto a low square block and looked up at the falls.
+   frame 11095: reached the first floating stone again (y3.9).
+   frame 11248, 11953: fell in the water twice more; gave up on the climb.
+   frame 12007-14407: walked toward the "crag"; stopped on a grass spit facing a huge red forked structure reaching the roof.
+   frame 14507-16825: looked up at it, then swam toward its foot.
+   frame 19279-23303: tried to reach the lakestilts, then swam to the red wall; it was sheer as far as I could see (23333-23393).
+   frame 28985-29772: swam to the grey stepped peak (the crag) and found the herd at its foot.
+   frame 30042-30282: watched them, then attacked one; it wound up a kick.
+   frame 30287-30624: dodged back, the herd bolted, and I landed seven hits.
+   frame 30660: took a jab, -30.
+   frame 30695: killed it (the game called it c2; I had been aiming at c12).
+   frame 30715-30785: tried crouch; tried to use a salve (refused, not hurt enough); took two more jabs, down to 910.
+   frame 30815-30964: looked up the crag, tried to walk up it, dodged, jumped and jabbed at the air while the herd kept at me.
+   frame 33394: swam back to the waterfall.
+   frame 33434-36314: looked up at the stones going all the way to a hole of blue sky, and stood there watching.
+
+2. The moments
+   Arrival:
+     Expected: a tutorial room. Happened: a wounded man, a wrecked wagon and a waterfall under a stone roof; I looked round before moving (frame 0-22).
+   First sight:
+     Expected: the beast to come at me. Happened: it stalked the herd and ignored me; I stopped and stood watching for about six seconds of game time until it took a young one (frame 1494-1873).
+   First fight:
+     Expected: long-legged grazers would just run. Happened: they ran, but some stayed or came back and jabbed and kicked, with an amber ring on the ground as warning. I backed off once, went in again, killed one, then left (frame 30282-30964).
+   First death: did not die (hp 910/1000 at frame 36314).
+
+3. Where I was lost, bored or stuck
+   frame 743: walked at an amber beam and ended at a blank green wall; the beam was probably the mail coat behind me.
+   frame 2429-2459: "go" and "climb" would not jump; I had to learn hop.
+   frame 9406: a 15 m walk took 900 frames and I could not tell why.
+   frame 9571-11953: the floating stones. I could not judge distance or height; I tried run-ups of 1-4 m, a dodge in the air, swimming back and trying again. This was the most stuck I was.
+   frame 14407: walk stopped with "no headway" on the spit.
+   frame 16879-23303: lakestilts moved away while I swam; long stretches of nothing but water. I was a bit bored.
+   frame 24934: approach gave up, "stuck".
+   frame 33614-36314: I stood idle for 2700 frames, partly to meet the minimum play time.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36314: afloat under the waterfall, looking up at the stones. Something else: I decided to stop, having passed the minimum time (10:05 session time, 36314 frames).
+   What I still wanted to do next: get up the floating stones to the blue hole, find out what the "lid hole" landmark and the far beams are, and get onto the crag. What stopped me: my own jumping failures, and then my decision to stop.
+
+4. I wish I could ...
+   see where a jump will land before I commit (frame 9571-11248, trying to reach the second stone).
+   get the distance and height of a stone I am looking at (frame 10170, lining up the hop).
+   have the walking helper jump a short gap, or say sooner that it will not (frame 2429, going to the tree).
+   climb or stand on the big red structure (frame 23333, at its foot).
+   go back and talk to the hurt hunter, or have him say something when I succeed or fail (frame 8312, at the waterfall). I did not try going back.
+
+5. It would be cool if ...
+   the first floating stone were an easy, forgiving hop, so the climb teaches itself before it gets hard (frame 9717).
+   the brackenmaw's kill left something to look at or follow; I saw it drag the body off but never went to the spot (frame 1800).
+   the lakestilts showed annoyance before they started jabbing, or warned me off their young (frame 30282).
+   there were something to find at the foot of the red structure (frame 23303).
+
+6. Would I go on? Yes. The stones going up to a patch of blue sky (frame 33434) are a clear thing to want, and watching the brackenmaw hunt (frame 1754) made the place feel alive without me. What would put me off is repeating the same swim-back after every missed jump (frame 9717-11953) and the long swims with nothing happening (frame 16825-28985).
+
+7. Answers at pauses
+   None; the game never asked me a question.
+

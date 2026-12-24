@@ -49,7 +49,7 @@ use sim::breed::world::{self, ALL, LIVE, Live, MOST_DRAWN, PartBox};
 
 use crate::still::SkinMaterial;
 use sim::fixed::Fx;
-use view::wild::{MAX_MITES, Mite, mites};
+use view::wild::{Lain, MAX_MITES, Mite, mites};
 
 /// One box of the pool: which body (a row of the place's kinds), which part.
 #[derive(Component)]
@@ -68,6 +68,10 @@ const CUT: (f32, f32) = (4.0, 12.0);
 
 /// How finely a box of one of a herd is cut.
 const HERD_CUTS: usize = 2;
+
+/// How finely a box of a member of a swarm is cut: not at all. There are up to
+/// four hundred and thirty of them, and at this cut a box is twelve triangles.
+const SWARM_CUTS: usize = 1;
 
 /// How many vertices are painted in a frame, and then the box in hand is
 /// finished: what keeps a place's painting out of any one frame.
@@ -107,6 +111,8 @@ pub struct Slab(pub usize);
 
 #[derive(Resource)]
 pub struct Coats {
+    /// The skin of a body darkened round its gathering light, a slot each.
+    pub(crate) dim: [Handle<SkinMaterial>; LIVE],
     /// Every kind's colours, shared out over the roster once.
     coats: Vec<Coat>,
     /// A kind's skin, begun once its place keeps its creatures.
@@ -192,6 +198,14 @@ pub fn setup(
     let pupil = unlit(brood::PUPIL);
     let rest = magic::stone_tell(0.0, false);
     let stone = std::array::from_fn(|_| skins.add(crate::still::skin(stone_material(&rest))));
+    let dim = std::array::from_fn(|_| {
+        skins.add(crate::still::skin(StandardMaterial {
+            base_color: Color::WHITE,
+            perceptual_roughness: 0.8,
+            reflectance: 0.2,
+            ..default()
+        }))
+    });
     let stone_at_rest = skins.add(crate::still::skin(stone_material(&rest)));
     let slab = materials.add(StandardMaterial {
         base_color: srgb(magic::SLAB),
@@ -251,6 +265,7 @@ pub fn setup(
         alive,
         stone,
         stone_at_rest,
+        dim,
         irises,
         pupil,
     });
@@ -355,10 +370,12 @@ impl KindSkin {
         let (mesh, painted) = self.painted(kind, next, on, cuts);
         if next < self.rest.len() {
             self.parts.push(meshes.add(mesh));
-            // One of a herd is all of them in one mesh, cut coarse: there are
-            // two dozen of it.
-            if sim::breed::herd::is(kind, true) {
-                let (mut coarse, _) = self.painted(kind, next, on, HERD_CUTS);
+            // One of a herd, or a member of a swarm, is the whole animal in
+            // one mesh, cut coarse: there are dozens or hundreds of it.
+            let herd = sim::breed::herd::is(kind, true);
+            if herd || world::is_swarm(kind) {
+                let cuts = if herd { HERD_CUTS } else { SWARM_CUTS };
+                let (mut coarse, _) = self.painted(kind, next, on, cuts);
                 coarse.transform_by(Transform {
                     translation: centre - Vec3::Y * self.floor,
                     rotation: turn,
@@ -607,11 +624,15 @@ pub fn place_mites(
         &mut MeshMaterial3d<SkinMaterial>,
     )>,
     mut scratch: Local<Vec<Mite>>,
+    mut lain: Local<Lain>,
 ) {
     let w = &sim.cur;
     scratch.resize(MAX_MITES, Mite::default());
     let n = if w.bred.on {
-        mites(w, &w.terrain(), &mut scratch)
+        let ground = w.terrain();
+        let n = mites(w, &ground, &mut scratch);
+        lain.lay(w, &ground, &mut scratch[..n]);
+        n
     } else {
         0
     };
@@ -645,8 +666,23 @@ pub fn place_mites(
             scale: sizes[kind],
         };
         let skin = coats.skins[kind].as_ref();
-        let animal = skin.and_then(|s| s.animal.as_ref()).filter(|_| m.whole);
-        if m.whole {
+        let animal = skin.and_then(|s| s.animal.as_ref());
+        if !m.whole {
+            // A member of a swarm is the animal at its own size, standing on
+            // `at`; over on its back once it is struck off.
+            if animal.is_some() {
+                transform.scale = Vec3::ONE;
+                if m.over > 0.0 {
+                    let high = f(world::size_of(kind).1);
+                    let turn = Quat::from_rotation_x(m.over * std::f32::consts::FRAC_PI_2);
+                    // Rolled about its middle, not its feet.
+                    let middle = Vec3::Y * high * 0.5;
+                    let rolled = transform.rotation * turn * middle;
+                    transform.translation += middle - rolled;
+                    transform.rotation *= turn;
+                }
+            }
+        } else {
             // Whole, and over on its side when it is dead. Till it is painted, a
             // plain box as big as its trunk.
             let grown = f(sim::tuning::herd_long_each()) / f(world::size_of(kind).0).max(0.1);
@@ -822,8 +858,23 @@ pub fn place(
         *n = live.map_or(0, |l| {
             let n = world::boxes(&l, w.frame as i32, origin, into);
             view::wild::fall(&l, &ground, &mut into[..n]);
+            crate::flash::swell_gland(w, &l, &mut into[..n]);
             n
         });
+        if let Some(l) = live
+            && let Some(dim) = crate::flash::body_dim(w, &l)
+            && let Some(slot) = w.bred.slot_of(l.kind as usize)
+        {
+            // The body darkens a little round its gathering light.
+            let want = Color::srgb(dim, dim, dim);
+            if materials
+                .get(&coats.dim[slot])
+                .is_some_and(|m| m.base.base_color != want)
+                && let Some(m) = materials.get_mut(&coats.dim[slot])
+            {
+                m.base.base_color = want;
+            }
+        }
     }
     for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Piece(body, part) = *piece;
@@ -876,7 +927,10 @@ pub fn place(
         if mesh.0 != *painted {
             mesh.0 = painted.clone();
         }
-        material.0 = if stone {
+        let dimmed = slot.filter(|_| crate::flash::body_dim(w, live).is_some());
+        material.0 = if let (Some(slot), Some(_), false) = (dimmed, own, stone) {
+            coats.dim[slot].clone()
+        } else if stone {
             slot.map_or(&coats.stone_at_rest, |s| &coats.stone[s])
                 .clone()
         } else if let Some((_, hide)) = own {

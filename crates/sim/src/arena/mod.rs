@@ -1400,6 +1400,10 @@ pub struct Resolved {
     /// because this is what a wall slide clings to and a wall jump leaves
     /// (`state::cling_to_the_wall`).
     pub wall_normal: V3,
+    /// **Sliding down a bank**: the flat way down it, on ground too steep to
+    /// stand on and no steeper than a cliff (`tuning::terrain_cliff`), and zero
+    /// otherwise.
+    pub bank: V3,
 }
 
 /// How finely a clear spot is felt for, out from a face ([`Terrain::lean_out`]).
@@ -1570,11 +1574,12 @@ fn resolve_among(
     height: Fx,
     step: Fx,
 ) -> Resolved {
-    resolve_asking::<true>(ground, pos, vel, was_grounded, radius, height, step)
+    resolve_asking::<true>(ground, pos, vel, was_grounded, radius, height, step, false)
 }
 
 /// [`resolve_among`]; with `ASK` off, the walk through the boxes is always
 /// taken, which must come to the same (`tests::a_resolve_that_asks_first`).
+#[allow(clippy::too_many_arguments)] // what a resolve is of, and who for
 fn resolve_asking<const ASK: bool>(
     ground: &Terrain,
     mut pos: V3,
@@ -1583,11 +1588,13 @@ fn resolve_asking<const ASK: bool>(
     radius: Fx,
     height: Fx,
     step: Fx,
+    slides: bool,
 ) -> Resolved {
     {
         let mut grounded = false;
         let mut wall = false;
         let mut wall_normal = V3::ZERO;
+        let mut bank = V3::ZERO;
 
         // On land, ground too steep to walk up is a wall: the step that
         // would climb it is taken back, or slid along.
@@ -1723,19 +1730,43 @@ fn resolve_asking<const ASK: bool>(
         let on_it = grounded || (was_grounded && vel.y.raw() <= 0);
         if on_it && ground.on_land(pos.x, pos.z) && pos.y.raw() <= floor.add(SKIN).raw() {
             if let Some(down) = known.downhill(ground, pos.x, pos.z) {
-                let step = t::terrain_slide().mul(crate::DT);
-                let x = pos.x.add(down.x.mul(step));
-                let z = pos.z.add(down.z.mul(step));
+                // **A fighter goes down it at one pace, feet on it**
+                // (2026-12-24): `slide_pace` along the ground, however steep.
+                // It used to be `terrain_slide` along the flat, which then
+                // left the body over the ground, to fall from rest till it met
+                // it again: a sixth of the pace, for as long as half a
+                // minute. Everything but a fighter's own step on the map
+                // ([`Terrain::resolve_a_step`]) still goes that way.
+                let (pace, slope, cliff) = if slides {
+                    let pace = t::slide_pace().mul(crate::DT);
+                    let start = known.floor(ground, pos.x, pos.z);
+                    let ahead =
+                        ground.relief_at(pos.x.add(down.x.mul(pace)), pos.z.add(down.z.mul(pace)));
+                    let slope = start.sub(ahead).max(Fx::ZERO).div(pace);
+                    let cliff = slope.raw() > t::terrain_cliff().raw();
+                    let slope = slope.min(t::terrain_cliff());
+                    let along = crate::math::wide_len(V3::new(Fx::ONE, slope, Fx::ZERO));
+                    (pace.div(along), slope, cliff)
+                } else {
+                    (t::terrain_slide().mul(crate::DT), Fx::ZERO, true)
+                };
                 // **A slide that comes back to where it began is footing**
                 // ([`slides_nowhere`]).
-                if slides_nowhere(ground, pos, down, (x, z), radius, height) {
+                if slides_nowhere(ground, pos, down, pace, radius, height) {
                     grounded = true;
                 } else {
-                    pos.x = x;
-                    pos.z = z;
+                    pos.x = pos.x.add(down.x.mul(pace));
+                    pos.z = pos.z.add(down.z.mul(pace));
                     let under = ground.relief_at(pos.x, pos.z);
-                    if pos.y.raw() < under.raw() {
+                    if !cliff || pos.y.raw() < under.raw() {
                         pos.y = under;
+                    }
+                    if !cliff {
+                        bank = down;
+                    }
+                    // Off the end of it she goes on down as she was going.
+                    if slides {
+                        vel.y = vel.y.min(slope.mul(pace).div(crate::DT).neg());
                     }
                     grounded = false;
                 }
@@ -1784,6 +1815,7 @@ fn resolve_asking<const ASK: bool>(
             grounded,
             wall,
             wall_normal,
+            bank,
         }
     }
 }
@@ -1797,15 +1829,9 @@ fn resolve_asking<const ASK: bool>(
 /// step from where it was, it is going nowhere, and it stands and can jump. A
 /// gutter that falls away still carries a body down it, and is no ladder; the
 /// foot of an open cliff still slides one off.
-fn slides_nowhere(
-    ground: &Terrain,
-    pos: V3,
-    down: V3,
-    (x, z): (Fx, Fx),
-    radius: Fx,
-    height: Fx,
-) -> bool {
-    let step = t::terrain_slide().mul(crate::DT);
+fn slides_nowhere(ground: &Terrain, pos: V3, down: V3, step: Fx, radius: Fx, height: Fx) -> bool {
+    let x = pos.x.add(down.x.mul(step));
+    let z = pos.z.add(down.z.mul(step));
     let (feet, head) = (pos.y, pos.y.add(height));
     let (mut nx, mut nz) = (x, z);
     for solid in ground.around(V3::new(x, feet, z), radius.add(RESOLVE_REACH)) {
@@ -2686,6 +2712,24 @@ impl Terrain {
         )
     }
 
+    /// **A fighter's own step**: [`Terrain::resolve`], and down ground too
+    /// steep to stand on, on the map, a slide at `tuning::slide_pace` with the
+    /// feet on it ([`Resolved::bank`]). An arena fought on alone keeps what its
+    /// fights were measured on; so does everything else that asks where a
+    /// fighter's body fits.
+    pub fn resolve_a_step(&self, pos: V3, vel: V3, was_grounded: bool) -> Resolved {
+        resolve_asking::<true>(
+            self,
+            pos,
+            vel,
+            was_grounded,
+            t::body_radius(),
+            t::body_height(),
+            t::step_over(),
+            self.on_map(),
+        )
+    }
+
     /// [`Arena::resolve_sized`], against the raised solids too.
     pub fn resolve_sized(
         &self,
@@ -3142,8 +3186,10 @@ mod tests {
                         roll(Fx::from_int(12)),
                     );
                     for was in [false, true] {
-                        let a = resolve_asking::<true>(g, at, vel, was, radius, height, step);
-                        let b = resolve_asking::<false>(g, at, vel, was, radius, height, step);
+                        let a =
+                            resolve_asking::<true>(g, at, vel, was, radius, height, step, false);
+                        let b =
+                            resolve_asking::<false>(g, at, vel, was, radius, height, step, false);
                         assert_eq!(
                             (a.pos, a.vel, a.grounded, a.wall, a.wall_normal),
                             (b.pos, b.vel, b.grounded, b.wall, b.wall_normal),

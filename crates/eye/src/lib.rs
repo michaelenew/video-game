@@ -25,14 +25,17 @@
 //! `Terrain::around`, and a drift is a raised solid like any other. Creatures
 //! are their species' part boxes at the rig's pose; critters their body box; bred creatures their own (`breed::world::boxes`).
 
+mod climb;
 mod distant;
 mod ground;
 mod growth;
 mod hunter;
 mod marks;
+mod pods;
 mod raster;
 mod scene;
 mod spells;
+mod waders;
 pub mod words;
 
 pub use distant::{Distant, distant, id_of_critter};
@@ -139,6 +142,8 @@ pub struct Image {
     pub labels: Vec<Label>,
     /// The shots, fires and swings on it, widest on the screen first.
     pub bright: Vec<Bright>,
+    /// The lights standing in the place that are on it.
+    pub lamps: Vec<Bright>,
     /// What each pixel is and how far: what [`words::describe`] reads.
     pub depth: words::Depth,
 }
@@ -164,6 +169,7 @@ impl Image {
             px,
             labels: Vec::new(),
             bright: Vec::new(),
+            lamps: Vec::new(),
             depth: self.depth.clone(),
         }
     }
