@@ -25,12 +25,21 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
-**AWAKE (2026-12-24 14:22 to the hold at 19:20Z), two workers.** Order from the coordinator: 1 review of Underfall's re-pointing
-(done: three tests had been switched off for the new climb, live again; `climb course` was flown from the climb's own table,
-so the climb's three walks of 12-24 say nothing of whether the way is obvious); 2 rig/hops: the tester's own jumps, misses
-reported, the pilot taken from testers, a hands mode; 3 rig/passing: a long walk says what it passed; 4 blind walks on the line
-6ea23a28: three of the climb from waking (hands mode), three of the first hunt (`start underfall novice`), one of the giant tree
-and off it by a pod. Questions: was the way obvious, are the slabs seen as lifts, is the dodge known.
+**AWAKE (2026-12-24 14:22 to the hold at 19:20Z).** The coordinator's order, and where it stands at 16:00Z:
+1. Review of Underfall's re-pointing: done, sent (three tests had been switched off for the new climb; live again).
+2. The tester's own jumps (`hop`, `hops`, hands mode; the climb's pilot is only the harness's): merged here.
+3. Long walks say what they passed (`on the way:`, over 8 s; two or three pictures on the strip): merged here. Costs 4 to 8 %
+   of a walk's time. The Shelf's walkers have not been run again with it.
+4. Walks: first hunt, three, all valid (docs/world/playtests/2026-12-24_hunt1); the climb by hand, two valid, nobody up
+   (2026-12-24_climb2); the giant tree from its long root's low end (`start underfall_root novice`), one, running. **The
+   climb's next three wait for Underfall's head without the pool's boulders.** Questions, in order: do they take the first
+   stone unprompted; do they step on the first slab, and what do they think it does; after a fall caught by the light, do
+   they know what happened.
+
+Also mended: `go` planned over unseen ground, then refused to start (three hunt walkers); it is offered only seen ground, counts
+what it sees as it goes, and walks from the wreck to the fall. `look round` had kept one view of its eight. `climb <landmark>`
+from over 150 m off says to `go` there first. The testers' picture draws the slabs' and crystals' light, the pods, and the
+herd's legs and necks (slab rims are square in it; no thread of light when a fall is caught).
 
 **PARKED (2026-12-23), the last offer made: code at 098454c2, gate PASS in 892 s, 3169 passed. No workers. Wait to be woken.**
 Climb at skill 75 moved with the line, not with the rig: seeds 0-5 to the lookout 6/6 on 2009fcc8, 5/6 on 740d8390, and the

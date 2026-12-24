@@ -1,0 +1,73 @@
+REPORT
+
+1. What I did, in order
+   frame 2: started underfall_root novice. I was on a huge red-brown root with water on both sides, bare hands, hp 1000.
+   frame 26: looked all round. Lakestilts behind at 290 m, a roof overhead and very big walls.
+   frame 326: walked forward (w) and ended up swimming off the side of the root.
+   frame 594: swam and walked back onto the root.
+   frame 654-834: looked for the yellow thing far off (lakestilts). `goto` further up the root refused: a 5 m face lay across the way.
+   frame 1058: `climb` answered that the jumps are mine to make (`hop`).
+   frame 1148-1388: went to the edge (9 m drop beside me) and saw a waterfall and blue glows off to one side.
+   frame 1448: looked up at the fall. It pours from a hole in the roof.
+   frame 4132: `go course` swam me about 2000+ frames and gave up in open water.
+   frame 4192: saw the fall with flat stones hanging beside it, and decided to climb it.
+   frame 4771-6055: swam to the course (blocks and discs standing in the water).
+   frame 6325: jumped out of the water onto a block, then slid or walked off it.
+   frame 7115: got up onto a flat disc.
+   frame 7328-8738: hopped disc to disc (hops 1-8). "made" on hops 4, 6, 7, 8; one fall into water at 7590.
+   frame 8952: hop 9 went into the water.
+   frame 9069: looked for a way from the discs up to the hanging stones and did not find one.
+   frame 10491-11301: swam and walked to grassland. At 10551 saw a 9 m four-legged and a 6 m six-legged creature.
+   frame 14129-15285: fought a red 3 m four-legged creature (b24) with my fists and killed it.
+   frame 15486: `take` by the body found nothing in reach.
+   frame 16702-17473: watched a 6 m six-legged creature (b31) conjure again and again, then wind up a spike spray.
+   frame 18055: ran 70 m from it and found a tall stepped stone ruin.
+   frame 19130: hopped at the ruin and only hit a wall.
+   frame 21355-28555: walked toward the thin coloured beams and the Brackenmaw. Passed swarms and small creatures.
+   frame 28555: the wreck appeared, 46 m behind me. The Brackenmaw was listed 0.8 m from me.
+   frame 31039-31208: hopped up a ledge, hung by my hands on the next, pulled up.
+   frame 31278-31338: took a pot of drover's salve.
+   frame 33858: used it (730 to 1000), then tried to walk to the wreck.
+   frame 36653: climbed the same two ledges again, both "made".
+   frame 40253: walking to the wreck had put me back at the bottom (y1.1).
+   frame 40607: took a second salve and held crouch for a second (I saw no effect I could name).
+
+2. The moments
+   Arrival: (frame 2) I expected a small room or a path. I got a giant root running up into a cave with a turquoise lake round it. I turned round to see how far it went before moving.
+   First sight: (frame 4192) I expected the waterfall to be scenery. It came out of a hole with daylight in it, with slabs hanging beside it at different heights. I dropped what I was doing and spent the next few thousand frames swimming and hopping toward it. Second one: (frame 10551) creatures of 9 m and 6 m standing in the forest; I walked toward them.
+   First fight: (frame 14129) I was walking through shallows when a red thing I had barely noticed raised a slab and an amber mark appeared on the floor by my feet. I expected to get hit. I dodged left and it missed (14177). I then got greedy and went close; its rush took 76 (14354), and its "shed" took 97 twice (14592, 14830) because I dodged as soon as the wind-up began. After waiting 36 frames before dodging, I took no further damage and killed it (15285). My fists did 64 a hit against 677. Winning with bare hands felt fair. After it I looked for something to pick up and found nothing (15486).
+   First death: did not die. Lowest hp 730.
+
+3. Where I was lost, bored or stuck
+   frame 1058: `climb` and later `go` (4771, 9009, 30822) would not jump for me. Fine once I learned `hop`, but I did not expect it from `help`.
+   frame 4132: the walker swam for a long time and made no headway. Dull to sit through.
+   frame 8952-9069: I followed the discs expecting them to lead up to the fall. They stayed at water level and I never found where the climb starts.
+   frame 16288: `approach` on the six-legged creature lost sight of it and said it was stuck.
+   frame 18505, 19130: at the ruin the whole screen was flat grey wall, and I could not tell which face was a step.
+   frame 30822, 36202, 40253: trying to reach the wreck. The walker refused at a jump, then stalled, then spent 60 s and left me back below the ledges I had climbed. I never reached it.
+   frame 28555 and 28615: the Brackenmaw was listed 0.8 m behind me. When I turned round I saw only cliff and beams, and no creature. I never got a clear look at it in any picture.
+   frame 15163-15285: the reply said "sword windup" and "sword active" while also saying I held bare hands. That confused me.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 40607: standing on the sandy shore at about (-26, 77) below the cliff, hp 1000, one salve. It was something else: I decided to stop, having passed the 10 minutes and 100 commands.
+   What I still wanted to do next, and what stopped me: reach the wagon wreck (44 m away, on the ledges, where walking kept failing); find the foot of the climb up the fall; see the Brackenmaw clearly. Nothing forced me to stop.
+
+4. I wish I could ...
+   ... walk to a place and be told where the next jump is, not only that one is needed (trying to reach the wreck, 30822-40253).
+   ... see which surfaces are low enough to grab before jumping (at the ruin, 19130).
+   ... find the start of the climb up the fall from the water (9069).
+   ... search the thing I killed and get something from it (15486).
+   ... pull the camera out or through walls when it ends up against stone or inside the creature (18505, 14925).
+   ... ask what the thin green, blue and amber beams are before walking half the map (first noticed 146, only clearly tied to salves at 31208).
+
+5. It would be cool if ...
+   ... the flat discs visibly rose toward the hanging stones so the route up read from the water.
+   ... the Brackenmaw's passing left something I could see up close (it was dragging a kill at about 40253 and I only got the text).
+   ... the blue crystal platform with its shaft of light had a reachable way up; I stood under it and wanted to (7115).
+
+6. Would I go on? Why, or why not?
+   Yes. The fall with its hole to the sky, the wreck I never reached and a Brackenmaw I still have not really seen are all reasons to go back. The hopping felt good once a hop said "made", and hanging by my hands and pulling up (31148-31208) was the best single moment of movement. What would put me off is the long stretches of automatic walking that end with "cannot" or "slow".
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+
