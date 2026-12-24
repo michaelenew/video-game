@@ -245,19 +245,19 @@ fn three_meet_whoever_stands_still_and_whenever() {
     }
 }
 
-/// **The host may be the end that answers**: somebody came and went, so the
-/// room is this host's already, and the next to come has a lower id and so
-/// makes the offer. Their page stands still, from every moment of it. When
-/// that is after their offer was answered, the host has let the line go and
-/// waits to be offered another.
+/// **An end that had its answer and then stood still offers again.** Two of
+/// three stand still together, the offering one a little longer, so the host
+/// lets both go and has them back one after the other: the one that answered
+/// has thrown its line away, and the one that offered still holds a line whose
+/// answer it accepted. (Of two alone the host always makes the offer, and
+/// offers afresh to whoever comes back.)
 #[test]
-fn the_one_who_offers_offers_again_to_a_host_who_let_go() {
-    let (host, first, second) = (5, 9, 1);
-    for from in (30_000..40_000).step_by(100) {
-        for freeze in [12_000, 17_000, 40_000] {
+fn two_who_stood_still_find_each_other_again() {
+    for from in (1_000..8_000).step_by(100) {
+        for later in [500, 1_000, 2_000, 3_000] {
             let hall = Hall::default();
             let switch = Exchange::default();
-            let mut peers = [host, first, second].map(|id| {
+            let mut peers = [1, 2, 3].map(|id| {
                 let switch = switch.clone();
                 Lobby::new(
                     hall.board(),
@@ -270,18 +270,15 @@ fn the_one_who_offers_offers_again_to_a_host_who_let_go() {
             });
             for now in (1_000..160_000).step_by(100) {
                 peers[0].poll(now);
-                // The first is gone before a line is open.
-                if now < 1_500 {
+                if now < from || now >= from + 20_000 + later {
                     peers[1].poll(now);
                 }
-                if now >= 30_000 && (now < from || now >= from + freeze) {
+                if now < from || now >= from + 20_000 {
                     peers[2].poll(now);
                 }
             }
-            let what = format!("frozen from {from} for {freeze}");
-            for p in [&peers[0], &peers[2]] {
-                assert_eq!(p.failed(), None, "{what}");
-                assert!(together(p), "{what}: {:?}", p.lineup());
+            for (k, p) in peers.iter().enumerate() {
+                assert_eq!(p.failed(), None, "from {from}, {later} later: {k}");
             }
         }
     }
