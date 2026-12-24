@@ -645,16 +645,23 @@ impl Path {
             return Err(Stop::Arrived(flat));
         }
         let late = w.frame.saturating_sub(self.mark);
+        // Afloat, twice as long: a stroke makes half the way a stride does, and
+        // round a rock is as far.
+        let patience = if sim::water::afloat(me, &w.terrain()) {
+            o.patience.saturating_mul(2)
+        } else {
+            o.patience
+        };
         if d < self.best - 2.0 {
             self.best = d;
             self.mark = w.frame;
-        } else if late > o.patience
+        } else if late > patience
             // Not mid-leap: letting go there drops the body short (a blind walker, 106 hp).
-            && (footed(w) || late > o.patience + LAND_FRAMES)
+            && (footed(w) || late > patience + LAND_FRAMES)
         {
             return Err(Stop::Stuck(format!(
                 "no nearer the goal for {}s (best {:.0} m off, now {:.0} m)",
-                o.patience / 60,
+                patience / 60,
                 self.best,
                 d
             )));
