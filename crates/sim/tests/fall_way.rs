@@ -1,6 +1,6 @@
 //! **The way up beside the great fall** (`sim::underfall::spray`), rebuilt on
 //! raised land (2026-12-18, `docs/world/mound6`): a hill of the land's own
-//! (`layout::mounds`), three ways up it of treads laid on its real ground,
+//! (`layout::mounds`), two ways up it of treads laid on its real ground,
 //! every hop jumped by every mover and every hop down jumped back, the den
 //! at its east foot a place a body walks into and out of, and **what a fall
 //! off the hill lands on**.
@@ -17,7 +17,7 @@ use sim::underfall::layout;
 use sim::underfall::spray::{self, FLOOR, HILL_FLOOR, Hop, Ledge};
 use sim::{Class, Fx, Input, V3, World, valley};
 
-/// The most boxes the way up may be: three ways of 21 to 28 treads, the foot,
+/// The most boxes the way up may be: two ways of 21 to 27 treads, the foot,
 /// the den, the stones.
 const BOXES: usize = 125;
 
@@ -157,9 +157,9 @@ fn the_atlas_floor_is_the_land_on_the_real_underfall() {
 }
 
 #[test]
-fn there_are_three_ways_and_they_are_three() {
+fn there_are_two_ways_and_they_are_two() {
     let routes = spray::routes();
-    assert_eq!(routes.len(), 3);
+    assert_eq!(routes.len(), 2);
     let land = layout::land();
     for (r, w) in routes.iter().zip(spray::WAYS.iter()) {
         assert_eq!(r.hops.len(), r.stands.len() - 1, "{}", r.name);
