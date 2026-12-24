@@ -2294,3 +2294,27 @@ Underfall round 13 goes now.
   Back and Esc; a tile a click; a friend joins from the menu and by a
   room link (the fault that withdrew offer 10).
 - Hold from 04:20Z; every lead parked. Wake set for 05:10Z.
+
+## 2026-12-24 06:25 UTC — Look's roof, first half, merged (offer 20)
+
+- Window 05:05Z-10:05Z: Underfall, Look, Engine with two workers;
+  Creature woke itself over the swing bug and runs one.
+- Merged whole (fast-forward): `claude/world-picture` e84a26d0, gated at
+  that commit on the line 14ee7d50: PASS 514 s, 3460 passed, TIMING OK.
+  The roof is one surface from the sim's geology table: folds, seven
+  cracks, crystals standing in them. Its draw cost is not measured, so
+  by the owner's rule it is not complete.
+- Found by Creature, fixed by Engine (not yet offered): a level swing
+  passed over any short bred animal when no critter was about.
+- Underfall may re-point Rig's climb tests itself, no assertion weakened.
+
+## 2026-12-24 06:45 UTC — Engine's water, swing and gate fixes merged
+
+- Merged whole: `claude/world-engine` 2c8cf63a; my gate on the line with
+  it (ac527b71): PASS 642 s, 3464 passed, TIMING OK. Out of the water is
+  a timed move (Grip::Out); a swimming stroke is 4 m and the camera
+  counts a swimmer as standing; standing swings dip to small bred
+  creatures (715 to 894 of 912 clicks land); creatures' blows splash;
+  four causes of slow gates mended. BUILD ALERT relayed: 11.0 min, the
+  lead's helper built beside its gate.
+- Each lead runs ./scripts/warm.sh once after merging this.

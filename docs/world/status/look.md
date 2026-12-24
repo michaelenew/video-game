@@ -1,6 +1,10 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **HOLDING from 2026-12-24 04:14Z until woken. No worker runs, nothing is uncommitted.**
+- **RESUMED 2026-12-24 05:11Z, the line 14ee7d50 (offer 19 merged). Two workers; hold at 09:20Z; stop without retrying on a usage limit.** The coordinator's order:
+  1. The roof as one surface: no saw-tooth, folds, cracks that explain the crystals, then the crystals as blades. Running: look19/roof (`stones` worktree), due 07:45Z.
+  2. Rows 24 and 29 with flesh, and the grown bodies watched walking and fighting; then any rows Creature sends. Running: look20/flesh (`bodies` worktree), due 07:30Z.
+  3. The trunk as a tree, on Underfall's root solids when they come (brief trunk2). 4. The great fall, piece A (docs/world/look19/fall/PLAN.md). Small: the hang's stiff legs, the pull-up through the air. A page load on the last head; frame time given, or said to be not measured.
+- Was: HOLDING from 04:14Z.
   **OFFER 19, 04:13Z**: gated head 5176f8ce, PASS (3443 passed, 529 s, TIMING OK), on the line 095e1348 with Creature's 5a2e9acf in it. In it: hands on the rim in a ledge hang (docs/world/look19/hang/), the fleshed kinds 7 and 17 grown (look19/grown/), the even fringe of roots gone from the roof (look19/roof/). The page loaded clean at the wake ledge on that very head (look19/web_last_head.jpg).
   Offers 16, 17 and 18 went out before it (the swimming stroke; grown kinds 4, 29, 31; the trunk, the heap, the wheels and wading).
   **On waking: docs/world/look19/PARKED.md, in its order** (the roof; fleshed 24 and 29; the trunk's second pass; the great fall; the small list). Briefs for workers beside it.
@@ -115,6 +119,14 @@
   - look/course-stones: every round/turned stone drawn as what it is (boulder, step with a lit flat top, broken rubble, wet climbable plate, roots, floating stones, lit undersides) inside the same collision; a far form to win back vertex headroom (+4.7% of a 5% allowance); profile at the wake spot before and after. Pictures in docs/world/stones12/.
   - look/fall-light-air: the fall's shaft as light in air (no panel, no slabs, no pale wash from the north), the glint as shimmer, no hot band; then water on a body (a swim pose from the sim's depth, the waterline at the sim's surface). Pictures in docs/world/light12/.
   - Not this round: bred creatures' skin (item 5), unless room.
+
+**06:35Z:** the trunk is being drawn (worktree `summit`, look20/trunk). Rows 24 and 29 merged with four faces (offer 21 sent 06:45Z and held: fleshed, 29 hits twice as hard, so it is back on its old boxes until Creature clears it; sent again 07:19Z at 497fe023, gate PASS 3464; animals' download +0.6 of 10 MB). **Held back:** the new fall (aa7ec3f5 on look20/flesh): bodies rise and hang before they roll. NEXT SLOT, in order: mend that fall and 29's pale sheet from a raised limb; then Underfall's climb lights (docs/world/look20/briefs/look20-climb-brief.md; the coordinator told, may overrule); with the climb out of water beside it (Engine's `Grip::Out`; a stroke is now 4 m in 62 frames, three kicks a stroke suggested); then the great fall; then row 4 and Creature's new rows. The trunk is drawn to c47012d7; its limbs, burl and shelves wait for Underfall's reshaping.
+
+**06:22Z: offer 20 sent**, e84a26d0, the roof steps 1-3 (one surface, folds, cracks), gate PASS 3460. Cost not measured. The roof worker goes on: rock that reads as stone, then cost, then blades and combs, light. **Merged, the line e0cb92ad.** Coordinator: the roof is a soft cloud; hard edges, blocks, ledges, strata. **Download:** the page is about 52 MB; animals may add up to 10 MB without asking, the running total said in each offer (0 of 10 so far, counted from offer 20); past that, a plan first.
+
+**05:28Z, from Underfall:** the shaft goes from 95 to 76 m radius; seven roots in one table, `sim::underfall::root`; a head of four boughs; a bare bay at 268-350 degrees; about 07:00Z. We asked for the bare shape first, from one public function. The trunk then goes ahead of the great fall. **05:35Z:** the bare shape is up at 716ecfa4 on `claude/world-underfall`; the brief is `docs/world/look20/briefs/look20-trunk-brief.md`; it starts with the first free worker. **05:38Z:** the two rough spots are mended, and the boughs part from the trunk, at 7bd81d89, which we draw to (never that branch's head: it holds a climb Engine is still reading); it goes to the line only together with our drawing.
+
+**06:05Z, from Creature:** fifteen more fleshed bodies are in their gate (0, 3, 6, 8, 9, 10, 11, 15, 16, 20, 21, 23, 26, 30, 32); we bake 26, 32, 23, 15, 3, 6 first, after 24, 29 and then 4 (4 and 29 each go with their number in `FLESHED`). Before more than a few: what the page can afford to download. Creature draws two herds (rows 8 and 5) as whole bodies in `wild.rs` (`place_mites`, `KindSkin`). Ours after the trunk and the fall: legs that swing in a herd, then skins for 8 and 5.
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 

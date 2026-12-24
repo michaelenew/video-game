@@ -1,6 +1,12 @@
-# Fleshed bodies 24 and 29, seen moving, and a fall
+# Fleshed bodies 24 and 29, seen moving
 
-Six kinds now have grown bodies: 4, 7, 17, 24, 29, 31. Rows 7, 17, 24 and 29 wear flesh.
+**The fall below is not in this head** (aa7ec3f5 on look20/flesh; the lead, 06:35Z). Seen in its film:
+as 29's and 24's legs fold, the body RISES and hangs over the ground for most of a second with its
+forelegs tucked, before it rolls. The fold swings a shin under the floor and the last lift then raises
+the whole animal by as much. The body must only ever come down; a leg is laid along the floor instead.
+Row 4 ends as scraps.
+
+Six kinds now have grown bodies: 4, 7, 17, 24, 29, 31. Rows 7, 17 and 24 wear flesh. **29 is on its old boxes in this head**: fleshed, it hit the Reaver about twice as hard, and Creature is looking at that; the pictures of 29 below are of the fleshed one (8385dbf5).
 
 ## What was wrong, and the rules that mend it (`bredskin.rs`, the bake only)
 
@@ -39,7 +45,7 @@ one by one at real speed, then every third frame.
 | `row7_walk_and_fight.mp4`, `row7_fight.jpg` | the many-legged one | it mostly stands; the rear ball is smooth and as loud as the head; grey see-through smudges round its head at frames 120 to 145 (not traced); filmed before the colour rules |
 | `row24_walk_and_fight.mp4`, `row24_fight.jpg` | across the reeds | it sits half in the water and does not walk; small details cannot be judged |
 | `row17_walk_and_fight.mp4`, `row17_fight.jpg` | the small one | 0.8 m long: nothing but its outline can be judged |
-| `falls.mp4`, `falls.jpg` | rows 29, 24, 7, 4 held where they stand, then dead | row 4, a wide one, ends as a flat heap of pieces; the fold is a hinge, not a slump; the carcass of 29 lies with its legs out straightish |
+| (on that branch) `falls.mp4`, `falls.jpg` | rows 29, 24, 7, 4 held where they stand, then dead | row 4, a wide one, ends as a flat heap of pieces; the fold is a hinge, not a slump; the carcass of 29 lies with its legs out straightish |
 
 The row 7 film was taken before the colour change and the fall; 29's was taken after both.
 
