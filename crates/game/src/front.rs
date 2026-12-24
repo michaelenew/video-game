@@ -730,7 +730,11 @@ fn screen_of(
                 Ends::Leave => ("Leave this game?", "Yes, leave"),
             };
             heading(ui, title, 46.0 * k);
-            note(ui, "What you have done in it is not kept.", 20.0 * k);
+            note(
+                ui,
+                "This game ends. The creatures you have beaten stay on your list.",
+                20.0 * k,
+            );
             ui.add_space(8.0 * k);
             if choice(ui, yes, big, false).clicked() {
                 match ends {
