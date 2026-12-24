@@ -404,3 +404,251 @@ fn a_replay_from_the_middle_of_a_catch_and_a_ride_is_the_same() {
         std::mem::size_of::<sim::state::Player>()
     );
 }
+
+// ---------------------------------------------------------------------------
+// The whole way up, and every way off it
+// ---------------------------------------------------------------------------
+
+/// One leg of the way up: a hop to a stone, or a slab to ride.
+#[derive(Clone, Copy)]
+enum Leg {
+    Hop(&'static str, usize),
+    Ride(&'static str, usize),
+    Out,
+}
+/// The way up, in order: indices of `seam::STONES` and `seam::SLABS`.
+const WAY: [Leg; 24] = {
+    use Leg::{Hop, Out, Ride};
+    [
+        Hop("A1", 0),
+        Hop("A2", 1),
+        Hop("A3", 2),
+        Hop("R0", 4),
+        Ride("S1", 0),
+        Hop("R1", 5),
+        Hop("B1", 6),
+        Hop("B2", 7),
+        Hop("B3", 8),
+        Hop("R2", 9),
+        Ride("S2", 1),
+        Hop("R3", 10),
+        Hop("C1", 12),
+        Hop("C2", 13),
+        Hop("C3", 14),
+        Hop("R4", 15),
+        Ride("S3", 2),
+        Hop("R5", 16),
+        Hop("D1", 17),
+        Hop("D2", 18),
+        Hop("D3", 19),
+        Hop("R6", 20),
+        Ride("S4", 3),
+        Out,
+    ]
+};
+
+fn at_stone(w: &World, k: usize) -> V3 {
+    let s = seam::STONES[k];
+    let c = |v: i32| Fx::ratio(v, 100);
+    local(w, V3::new(c(s.at.0), c(s.top), c(s.at.1)))
+}
+
+/// Walk at `to` and jump where the footing ends, `early` metres before its
+/// edge, holding the jump; answers the frames until standing level with it
+/// and near enough its middle, or `None` if it fell or never came.
+fn go(w: &mut World, to: V3, near: f32, early: i32) -> Option<u32> {
+    let mut jump = 0;
+    let start = w.players[0].pos;
+    for k in 0..900u32 {
+        let p = w.players[0];
+        let d = to.sub(p.pos);
+        let level = f(p.pos.y.sub(to.y)).abs() < 0.1;
+        if p.grounded && level && f(d.flat_len()) < near {
+            return Some(k);
+        }
+        if p.drawn > 0 || p.pos.y.raw() < start.y.min(to.y).sub(Fx::from_int(3)).raw() {
+            return None;
+        }
+        let yaw = toward_of(p.pos, to);
+        let mut bits = if f(d.flat_len()) > 0.5 { Input::W } else { 0 };
+        if p.grounded && !(level && f(d.flat_len()) < near + 1.0) {
+            // Is there footing a little way ahead?
+            let step = V3::new(d.x, Fx::ZERO, d.z).normalized();
+            let ahead = p.pos.add(step.scale(Fx::ratio(50 + early * 100, 100)));
+            let under = w
+                .terrain()
+                .ground_under(V3::new(ahead.x, p.pos.y.add(Fx::ONE), ahead.z));
+            // And a step up close ahead.
+            let close = p.pos.add(step.scale(Fx::ratio(9, 10)));
+            let face =
+                w.terrain()
+                    .ground_under(V3::new(close.x, p.pos.y.add(Fx::from_int(2)), close.z));
+            if under.raw() < p.pos.y.sub(Fx::ratio(3, 10)).raw()
+                || face.raw() > p.pos.y.add(Fx::ratio(3, 10)).raw()
+            {
+                jump = 40;
+            }
+        }
+        if jump > 0 {
+            jump -= 1;
+            bits |= Input::SPACE;
+        }
+        w.advance([Input::aimed(bits, yaw), Input::new(0)]);
+    }
+    None
+}
+
+fn toward_of(from: V3, to: V3) -> u16 {
+    let (dx, dz) = (f(to.x) - f(from.x), f(to.z) - f(from.z));
+    ((dz.atan2(dx) / std::f32::consts::TAU).rem_euclid(1.0) * 65536.0) as u16
+}
+
+/// The apron, on the side the first stone is on.
+fn apron(class: Option<Class>) -> World {
+    let mut w = world(class, 1);
+    let a = sim::underfall::layout::APRON;
+    let c = |v: i32| Fx::ratio(v, 100);
+    let at = local(&w, V3::new(c(a.x), c(a.top), c(a.z)));
+    put(&mut w, 0, at);
+    idle(&mut w, 30);
+    w
+}
+
+/// Bottom to top: the frames of every leg, or the leg that failed.
+fn run_up(class: Option<Class>, early: i32) -> Result<Vec<(&'static str, u32)>, String> {
+    let mut w = apron(class);
+    let mut legs = Vec::new();
+    for leg in WAY {
+        let health = w.players[0].health;
+        let (name, frames) = match leg {
+            Leg::Hop(name, k) => {
+                let to = at_stone(&w, k);
+                (name, go(&mut w, to, 1.5, early))
+            }
+            Leg::Ride(name, k) => {
+                // Walk on to its middle (it sets off as she steps on), and
+                // ride it to the top.
+                let mut n = 0;
+                while w.lifts[k] < frames_of(k) && n < 1500 {
+                    let to = mid(&slab_box(&w, k));
+                    let p = w.players[0];
+                    let far = f(V3::new(to.x.sub(p.pos.x), Fx::ZERO, to.z.sub(p.pos.z)).len());
+                    let bits = if far > 0.6 { Input::W } else { 0 };
+                    w.advance([Input::aimed(bits, toward_of(p.pos, to)), Input::new(0)]);
+                    n += 1;
+                }
+                (name, (w.lifts[k] == frames_of(k)).then_some(n))
+            }
+            Leg::Out => {
+                let ((x, z), _) = seam::OUT;
+                let c = |v: i32| Fx::ratio(v, 100);
+                let to = local(&w, V3::new(c(x), c(19000), c(z)));
+                ("out", go(&mut w, to, 1.0, early))
+            }
+        };
+        let Some(frames) = frames else {
+            let p = w.players[0];
+            return Err(format!(
+                "{name}: not reached, at {:?} grounded {}",
+                p.pos.add(w.map_origin()),
+                p.grounded
+            ));
+        };
+        assert_eq!(w.players[0].health, health, "{name} hurt");
+        legs.push((name, frames));
+    }
+    Ok(legs)
+}
+
+/// A clean run of the whole climb by the Novice and every mover, timed; and
+/// again with every jump pressed a metre before the edge (a metre to spare).
+#[test]
+fn every_body_runs_the_climb_clean_with_a_metre_to_spare() {
+    let mut bad = Vec::new();
+    for early in [0, 1] {
+        for (name, class) in bodies() {
+            match run_up(class, early) {
+                Err(e) => bad.push(format!("{name} early {early}: {e}")),
+                Ok(legs) => {
+                    let total: u32 = legs.iter().map(|l| l.1).sum();
+                    let rides: u32 = legs
+                        .iter()
+                        .filter(|l| l.0.starts_with('S'))
+                        .map(|l| l.1)
+                        .sum();
+                    println!(
+                        "{name:12} early {early} m: {:.1} s ({:.1} s of it on the slabs)",
+                        total as f32 / 60.0,
+                        rides as f32 / 60.0
+                    );
+                    if early == 0 && name == "Novice" {
+                        for (leg, n) in &legs {
+                            println!("    {leg:4} {:5.1} s", *n as f32 / 60.0);
+                        }
+                    }
+                    assert!(total < 75 * 60, "{name}: {total} frames");
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Off every stone, rest and slab, and half way up every ride, sixteen ways,
+/// with the rest below lit: nobody is hurt and nobody waits long.
+#[test]
+fn every_way_off_the_climb_costs_seconds_and_no_health() {
+    println!("body         | from | ways | caught | own | worst s | most lost | lowest own m");
+    let mut bad = Vec::new();
+    for (name, class) in bodies() {
+        let mut lit_rest = None;
+        for (i, leg) in WAY.iter().enumerate() {
+            let (from, base) = match *leg {
+                Leg::Hop(from, k) => {
+                    let mut w = match lit_rest {
+                        Some(r) => lit(class, 1, r),
+                        None => world(class, 1),
+                    };
+                    let at = at_stone(&w, k);
+                    put(&mut w, 0, at);
+                    idle(&mut w, 2);
+                    if from.starts_with('R') {
+                        lit_rest = Some(from[1..].parse::<usize>().unwrap());
+                    }
+                    (from, w)
+                }
+                Leg::Ride(from, k) => (from, ride(class, k, frames_of(k) / 2)),
+                Leg::Out => continue,
+            };
+            let (mut caught, mut own, mut worst, mut lost, mut low) = (0, 0, 0.0f32, 0, 999.0f32);
+            for bits in [Input::W, Input::W | Input::SPACE] {
+                for d in 0..DIRS {
+                    let mut w = base.clone();
+                    let e = follow(&mut w, bits, 90, (d * 65536 / DIRS) as u16);
+                    if !e.stood || e.lost > 0 || e.seconds > 25.0 {
+                        bad.push(format!("{name} {from} dir {d}: {e:?}"));
+                    }
+                    worst = worst.max(e.seconds);
+                    lost = lost.max(e.lost);
+                    if e.caught {
+                        caught += 1;
+                    } else {
+                        own += 1;
+                        low = low.min(f(w.players[0].pos.add(w.map_origin()).y));
+                    }
+                }
+            }
+            let _ = i;
+            println!(
+                "{name:12} | {from:4} | {:4} | {caught:6} | {own:3} | {worst:7.1} | {lost:9} | {low:6.1}",
+                DIRS * 2
+            );
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{}:\n{}",
+        bad.len(),
+        bad[..bad.len().min(20)].join("\n")
+    );
+}

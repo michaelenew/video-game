@@ -1898,6 +1898,7 @@ pub fn course() -> &'static Course {
     crate::lazy::table(&COURSE, || {
         let mut stands = Vec::new();
         let (arms, lookout) = foot(&mut stands);
+        let footing = stands.len();
         loose(&mut stands);
         // The shore is the foot's alone, so it is made before what hangs over it.
         let (shore, ramps) = shore(&mut stands);
@@ -1908,6 +1909,24 @@ pub fn course() -> &'static Course {
             .min_by_key(|&i| dist(stands[i].at, CAP.0))
             .expect("the foot has a shore");
         stands[near].top = CAP.1;
+        // **The one-minute climb** takes the line's place (`super::seam`):
+        // the one place that swaps it in.
+        if super::seam::LAID {
+            return laid(
+                Course {
+                    stands,
+                    arms,
+                    lookout,
+                    shore,
+                    ramps,
+                    line: Vec::new(),
+                    exit: way_out(),
+                    branches: Vec::new(),
+                    marks: Vec::new(),
+                },
+                footing,
+            );
+        }
         let (line, exit) = main_line(&mut stands);
         let branches = branches(&mut stands, &line)
             .unwrap_or_else(|e| panic!("the branches off the line: {e}"));
@@ -1945,6 +1964,72 @@ pub fn course() -> &'static Course {
             marks,
         }
     })
+}
+
+/// Where the one-minute climb lets a fighter off, on the lid.
+fn way_out() -> Stand {
+    let ((x, z), half) = super::seam::OUT;
+    let form = Form::Slab {
+        half,
+        wide: half,
+        yaw: 0,
+    };
+    hung((x, z), LID_TOP, form, Tier::Line, Sort::Exit, 0)
+}
+
+/// **The one-minute climb** (`super::seam`, `docs/world/climb25/README.md`),
+/// on the old foot: the hung stones of the foot's arm (the first `footing`
+/// stands' floats) are taken away, the line is the seam's stones, and no
+/// branch leaves it. The slabs that carry from rest to rest are drifts.
+fn laid(mut c: Course, footing: usize) -> Course {
+    let gone: Vec<bool> = (0..c.stands.len())
+        .map(|i| i < footing && c.stands[i].sort == Sort::Float)
+        .collect();
+    // Each kept stand's new place.
+    let mut to = vec![0; c.stands.len()];
+    let mut kept = Vec::new();
+    for (i, s) in c.stands.iter().enumerate() {
+        to[i] = kept.len();
+        if !gone[i] {
+            kept.push(*s);
+        }
+    }
+    let keep =
+        |v: &[usize]| -> Vec<usize> { v.iter().filter(|&&i| !gone[i]).map(|&i| to[i]).collect() };
+    for r in c.arms.iter_mut().chain(c.ramps.iter_mut()) {
+        r.stands = keep(&r.stands);
+    }
+    c.shore = keep(&c.shore);
+    c.lookout = to[c.lookout];
+    c.stands = kept;
+    for s in &super::seam::STONES {
+        let (form, sort) = if s.wide == 0 {
+            (Form::Disc { r: s.half }, Sort::Float)
+        } else {
+            let form = Form::Slab {
+                half: s.half,
+                wide: s.wide,
+                yaw: s.yaw,
+            };
+            (form, Sort::Shelf)
+        };
+        c.line.push(c.stands.len());
+        c.stands
+            .push(hung(s.at, s.top, form, Tier::Line, sort, s.deep));
+    }
+    let top = c.stands[c.lookout].top;
+    c.marks = [
+        (Spot::Lit, 130, 130),
+        (Spot::Dark, -130, 130),
+        (Spot::Cache, -130, -130),
+    ]
+    .iter()
+    .map(|&(spot, x, z)| Mark {
+        spot,
+        at: (CENTRE.0 + x, top, CENTRE.1 + z),
+    })
+    .collect();
+    c
 }
 
 impl Course {
