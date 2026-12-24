@@ -173,7 +173,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "?p1=<class>&p2=<class>",
-                "Pick classes, the same names the flags take. Tab still cycles player one in game, except in a match against a friend.",
+                "Pick classes, the same names the flags take. What you choose is yours for that game.",
             ),
             e(
                 "?hunt or ?hunt=<creature>",
@@ -221,7 +221,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--picked, ?picked",
-                "The class was chosen already: a versus fight does not open with the twelve-second pick, nor hold one between rounds, and Tab changes class at any time. The front screen's Versus starts a match this way; a room's link never does.",
+                "The class was chosen already: a versus fight does not open with the twelve-second pick, nor hold one between rounds. The front screen's Versus starts a match this way; a room's link never does.",
             ),
             e(
                 "--front <screen>, ?front=<screen>",
@@ -739,7 +739,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Tab",
-                "Cycle your class, where you stand: nobody else's fight is touched, and against a person it changes on both games on the same frame. In a hunt, a course or the valley, any time. In versus, every round opens with fifteen seconds to choose -- move about and try your moves, nobody can be hurt -- and the classes are locked once the round starts.",
+                "Cycle your class, where classes are chosen: in the pick before a versus round, in the halls that teach them, in a room of friends, and in dev mode. Alone in any other game the class you came in with is yours to its end. In versus, every round opens with fifteen seconds to choose -- move about and try your moves, nobody can be hurt -- and the classes are locked once the round starts.",
             ),
             e(
                 "Enter",
@@ -747,7 +747,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "F8",
-                "Hide or show the class pickers beside each health bar. On by default. Clicking one cycles that player's class -- against a person, only your own -- and it needs a free cursor: press Esc, or open the Oven.",
+                "--dev only. Hide or show the class names over the health bars. In dev mode clicking a name cycles that player's class -- against a person, only your own -- and it needs a free cursor: press Esc, or open the Oven. Without --dev the name is a label and nothing is pressed.",
             ),
             e(
                 "B",
