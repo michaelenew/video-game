@@ -422,6 +422,10 @@ pub enum Grip {
     Hang,
     /// Climbing up onto the top.
     Climb,
+    /// **Climbing out of the water** (`water::climb_out`): from the surface up
+    /// the bank to its top, then forward on to it. The edge is the bank's lip
+    /// and where she ends; [`Ledge::out_frames`] is how long it takes.
+    Out,
 }
 
 impl Ledge {
@@ -440,6 +444,28 @@ impl Ledge {
 
     pub fn is_some(self) -> bool {
         self.edge.normal != V3::ZERO
+    }
+
+    /// **How long a climb out of the water takes**, all of it, in frames: what
+    /// [`Ledge::clock`] counts to under [`Grip::Out`]. By how far her feet have
+    /// to come up: `water_out_quick` for a top level with the surface she swims
+    /// at, less for a stone under it, and `water_out_slow` for the highest
+    /// bank she can climb. Of the state alone, so the renderer reads the same
+    /// number the step does.
+    pub fn out_frames(self) -> u8 {
+        let rise = self.edge.at.y.sub(self.from.y).max(Fx::ZERO);
+        let float = t::water_float().max(Fx::ratio(1, 10));
+        let quick = Fx::from_int(t::water_out_quick() as i32);
+        let slow = Fx::from_int(t::water_out_slow() as i32).max(quick);
+        let frames = if rise.raw() <= float.raw() {
+            quick.mul(rise.div(float))
+        } else {
+            let over = rise
+                .sub(float)
+                .div(t::water_climb_out().max(Fx::ratio(1, 10)));
+            quick.add(slow.sub(quick).mul(over.min(Fx::ONE)))
+        };
+        frames.to_int().clamp(2, 250) as u8
     }
 }
 
@@ -3751,8 +3777,9 @@ impl World {
                 let present = self.present();
                 for p in self.players.iter_mut().take(present) {
                     settle(p, here);
-                    advance_clocks(p);
-                    step_aloft(p, &field, here, None);
+                    let afloat = water::afloat(p, here);
+                    advance_clocks(p, afloat);
+                    step_aloft(p, &field, here, None, afloat);
                 }
                 return;
             }
@@ -4063,9 +4090,9 @@ impl World {
                 arena: here,
             };
             step_player(p, i, input, &field, &beast, &scene, carrying[i]);
-            water::buoy(p, here);
-            advance_clocks(p);
-            step_aloft(p, &field, here, Some(input));
+            let afloat = water::buoy(p, here);
+            advance_clocks(p, afloat);
+            step_aloft(p, &field, here, Some(input), afloat);
             fade_grey(p, frame);
         }
         // And a body that let go of one keeps its speed.
@@ -9314,6 +9341,9 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
     p.jump_hold = 0;
     p.air_stall = 0;
     p.facing = V3::new(n.x.neg(), Fx::ZERO, n.z.neg());
+    if p.ledge.grip == Grip::Out {
+        return climb_from_the_water(p, ground);
+    }
     let lean = lean_against(input, n);
     if lean != Lean::Into {
         p.ledge.fresh = true;
@@ -9421,6 +9451,8 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
             }
             p.pos = p.ledge.edge.hang(depth);
         }
+        // `climb_from_the_water` has it, above.
+        Grip::Out => {}
         Grip::Climb => {
             // Up the face to the top, then over it on to the top.
             let total = t::ledge_climb();
@@ -9451,6 +9483,36 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 p.air_frames = 0;
             }
         }
+    }
+    p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
+}
+
+/// **Out of the water on to a bank, one frame of it** (2026-12-24, the owner:
+/// "you just appear on the land"): straight up the bank to its top, then over
+/// it, by the clock, so there is something to see and to draw. Nothing is read
+/// from the stick: it is under half a second at its longest. A blow takes her
+/// off it, back into the water, as one does off a ledge.
+fn climb_from_the_water(p: &mut Player, ground: &Terrain) {
+    let total = p.ledge.out_frames();
+    p.ledge.clock = p.ledge.clock.saturating_add(1);
+    p.ledge.since = p.ledge.since.saturating_add(1);
+    let clock = p.ledge.clock;
+    let rising = (Fx::from_int(total as i32)
+        .mul(t::ledge_climb_rise())
+        .to_int() as u8)
+        .clamp(1, total);
+    let (from, on) = (p.ledge.from, p.ledge.edge.at);
+    let lip = V3::new(from.x, on.y, from.z);
+    p.pos = if clock <= rising {
+        toward(from, lip, clock, rising)
+    } else {
+        toward(lip, on, clock - rising, total.saturating_sub(rising).max(1))
+    };
+    if clock >= total {
+        p.pos = on;
+        p.grounded = true;
+        p.ledge = Ledge::NONE;
+        p.air_frames = 0;
     }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
 }
@@ -14049,13 +14111,19 @@ pub const PARRY_FLOURISH: u16 = 14;
 /// was actually looking at when they pressed the button -- the renderer draws
 /// frame *n-1*'s snapshot while frame *n*'s input is being made. Stepping this
 /// first would aim against a framing nobody had seen yet.
-fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input>) {
+///
+/// **`afloat` is on the ground, for this** (2026-12-24): a swimmer is held at
+/// the surface, and the height of that over the lake's bed is no height she is
+/// at. Read as one, the picture slid up and down as the bed shelved. The same
+/// for a body climbing out of the water.
+fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input>, afloat: bool) {
+    let afloat = afloat || p.ledge.is_some() && p.ledge.grip == Grip::Out;
     // How far the feet are above whatever they would land on. **Not `pos.y`**:
     // standing on a platform, on a stone or on the creature's back is
     // standing, and a framing that measured height from the world's origin
     // would swing the view around for somebody who has not left the ground.
     // `grounded` is exactly "my feet are on something", creature included.
-    let height = if p.grounded {
+    let height = if p.grounded || afloat {
         Fx::ZERO
     } else {
         p.pos.y.sub(aim::settle(p.pos, field, arena).y)
@@ -14078,7 +14146,7 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input
 /// is why they can live here without complicating anything. Being in the
 /// snapshot is the whole point: a rollback rewinds them with everything else,
 /// so a landing that gets re-simulated lands the same way twice.
-fn advance_clocks(p: &mut Player) {
+fn advance_clocks(p: &mut Player, afloat: bool) {
     if p.grounded {
         // `air_frames` deliberately keeps its value on the ground: it is how
         // long the last flight lasted, which is the only thing that can tell a
@@ -14112,7 +14180,13 @@ fn advance_clocks(p: &mut Player) {
     if p.aboard() {
         return;
     }
-    let advance = p.vel.flat_len().mul(DT).div(stride_length(p));
+    // A swimmer's cycle is a stroke of both arms, not two paces.
+    let stride = if afloat {
+        t::water_stroke()
+    } else {
+        stride_length(p)
+    };
+    let advance = p.vel.flat_len().mul(DT).div(stride);
     p.stride = p.stride.wrapping_add(advance.raw().clamp(0, 65535) as u16);
 }
 
