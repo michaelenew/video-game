@@ -12531,9 +12531,11 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
         aim::Kind::Swing => {
             // How tall the thing under the crosshair is: what a standing
             // swing dips to meet when it is short. Only asked standing, and
-            // only in a fight with small bodies in it -- everywhere else the
+            // only in a fight with small bodies in it, a pack's or a bred
+            // creature's (2026-12-24: a pack's alone was asked, and every
+            // swing went over a bred body half a metre tall) -- everywhere else the
             // answer is a fighter's height and the swing is what it was.
-            let stands = if p.grounded && scene.critters.any() {
+            let stands = if p.grounded && scene.has_small_bodies() {
                 aim::swing_stands(who, input, p.pos, p.facing, reach, scene)
             } else {
                 aim::Stand::fighter()

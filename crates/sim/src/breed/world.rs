@@ -1022,13 +1022,16 @@ pub fn size_of(kind: usize) -> (Fx, Fx) {
         let body = build::body_in(&k.actor.genome, &k.actor.posture);
         let mut top = Fx::ZERO;
         for i in 0..body.part_count {
-            let c = body.centre(i);
             let p = &body.parts[i];
             if strike::decoration(p.name) {
                 continue;
             }
-            let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
-            top = top.max(c.y.add(half.x.max(half.y).max(half.z)));
+            // Its box as it lies: a long trunk is not as tall as it is long.
+            let at = body.placed(i);
+            let up = (at.u.y.abs().mul(at.half.x))
+                .add(at.v.y.abs().mul(at.half.y))
+                .add(at.w.y.abs().mul(at.half.z));
+            top = top.max(at.centre.y.add(up));
         }
         (body.length, top)
     })

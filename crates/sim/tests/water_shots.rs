@@ -816,7 +816,18 @@ fn a_swimmers_shot_breaks_the_surface_where_it_leaves_her() {
         let at = found[0];
         assert!(f(at.y.sub(surface)).abs() < 0.05, "{class:?}: {at:?}");
         let off = at.sub(w.players[0].pos).flat_len();
-        assert!(f(off) < 4.0, "{class:?}: {} m from her", f(off));
+        println!(
+            "{class:?} {press}: splash {:?} from her",
+            [
+                f(at.x.sub(w.players[0].pos.x)),
+                f(at.z.sub(w.players[0].pos.z))
+            ]
+        );
+        // The chain comes down over her shoulder and goes in ahead of her,
+        // further off the flatter it is: 7.4 m now that her camera stands
+        // where a walker's does (2026-12-24).
+        let near = if class == Class::DualMage { 9.0 } else { 1.0 };
+        assert!(f(off) < near, "{class:?}: {} m from her", f(off));
     }
 }
 
