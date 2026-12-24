@@ -50,8 +50,10 @@ fn the_growth_table_is_the_table_it_was() {
 }
 
 const TABLE_LEN: usize = 32713;
-const TABLE_HASH: u64 = 0x7eaf59cf7ffe3873;
+const TABLE_HASH: u64 = 0x3ccfe02a3946aa93;
 const SOLIDS_HASH: u64 = 0xa2f3aeb3e29ac733;
+// Re-pinned 2026-12-24, the climb's first step (`docs/world/climb27`): two trees of the far
+// meadow moved off the line of sight from (0, 480) to it. The length and the solids are the same.
 // Re-pinned 2026-12-23, the plunge pool (`layout::PLUNGE`): nine plants of the
 // shallows fewer, where the shallows are now the pool. The solids are the same.
 // Re-pinned 2026-12-21, round 12 SIDES (`docs/world/sides12`): the builder's hill moved
