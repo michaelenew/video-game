@@ -151,8 +151,10 @@ impl SwarmRecord {
         let radius = self.spread.mul(fx(2 * i as i32 + 1, 2 * n).sqrt());
         let base = spiral(i);
         if self.herd {
-            let out = radius.min(self.spread.mul(parting[self.sector(i)]));
-            let turn = base.add(self.heading);
+            // Strung out: some close in, some well out, and a few stragglers.
+            let (out, turn) = super::herd::strung(i, radius, base);
+            let out = out.min(self.spread.mul(parting[self.sector(i)]));
+            let turn = turn.add(self.heading);
             return V3::new(out.mul(cos_turns(turn)), Fx::ZERO, out.mul(sin_turns(turn)));
         }
         // Each member's own clock: a phase from its index, a rate from the
@@ -254,7 +256,7 @@ fn spiral(i: usize) -> Fx {
 }
 
 /// A number from an index alone: what a member's clock starts at.
-fn member_hash(i: usize) -> i32 {
+pub(super) fn member_hash(i: usize) -> i32 {
     let mut z = (i as u64).wrapping_add(0x9e37_79b9_7f4a_7c15);
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);

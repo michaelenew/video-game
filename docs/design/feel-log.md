@@ -11533,3 +11533,14 @@ diving in. Not the moves of the few species that test their own hits, none of wh
 half-metre animal in 15 of 40 fights); and the owner: "a projectile into water makes a splash but a
 melee hit doesn't".
 **Verdict** open; not played. Small animals will die sooner: the hunts want measuring again.
+
+### 2026-12-24 — the plain's herds stand loose, and a blow must reach one of them
+**Changed** The two herds of the Shelf's plain stood on an even disc 10 m round and read as a
+clump. Each animal is now nudged off its even place, all but a few keep within about 11 m of the
+middle, and one in five stands off at 17 m, a straggler (`herd::strung`; "Herds" in the Oven: how
+loose, how close the most keep, one in how many). No two stand nearer than 1.6 m. A blow is now
+tested against the animals themselves, where it was against a disc that covered the ground between
+them, so a swing into a gap misses.
+**Why** A herd is known at a distance by its ragged edge. The disc would have been struck in empty
+grass once it was this wide.
+**Verdict** open; not played. A Champion chasing the nearest kills one in about 7 s.

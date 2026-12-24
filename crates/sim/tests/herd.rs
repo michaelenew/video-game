@@ -71,12 +71,18 @@ impl Walk {
         self.w.advance([self.look]);
     }
 
-    /// After the middle of it, swinging every so often, or standing.
+    /// After the nearest of them, swinging every so often, or standing.
     fn chase(&mut self, kind: usize, on: bool) {
-        let l = self.body(kind).unwrap();
-        let to = l.pos().add(self.w.map_origin());
+        let mut at = [V3::ZERO; 255];
+        let n = members(self, kind, &mut at);
+        let him = self.w.players[0].pos;
+        let near = at[..n]
+            .iter()
+            .min_by_key(|p| sim::math::wide_flat_dist(**p, him).raw());
+        let near = near.copied().unwrap_or(him);
+        let to = near.add(self.w.map_origin());
         let yaw = self.yaw_to(to.x, to.z);
-        let far = flat(l.pos(), self.w.players[0].pos) > 2.0;
+        let far = flat(near, him) > 2.0;
         let mut keys = 0;
         if on && far {
             keys |= Input::W;
@@ -285,8 +291,18 @@ fn a_struck_herd_scatters_and_comes_together_again() {
         let before = about(&k, &was[..n]);
         let full = k.body(kind).unwrap().health;
         let (mut struck, mut jump, mut round, mut left) = (None, 0.0f32, 0, usize::MAX);
+        let mut inside = false;
         for t in 0..700 {
-            k.chase(kind, struck.is_none());
+            // In among them first: a straggler struck alone has nobody round it.
+            let mid = k.body(kind).unwrap().pos();
+            inside |= flat(mid, k.w.players[0].pos) < 4.0;
+            if inside {
+                k.chase(kind, struck.is_none());
+            } else {
+                let to = mid.add(k.w.map_origin());
+                let yaw = k.yaw_to(to.x, to.z);
+                k.step(Input::W, yaw);
+            }
             members(&k, kind, &mut at);
             jump = (0..n).fold(jump, |j, i| j.max(flat(at[i], was[i])));
             let him = k.w.players[0].pos;
@@ -366,4 +382,26 @@ fn beside(kind: usize) -> Walk {
 fn a_walker_has_the_herds() {
     assert_eq!(measure(herd::CLIMB_OUT, WAYS[1]), MOMENTS);
     assert_eq!(measure(herd::MOUNTAIN, WAYS[2]), MOMENTS);
+}
+
+/// **A herd stands loose**: no two in one another, and some well outside the rest.
+#[test]
+fn a_herd_stands_loose_with_stragglers() {
+    for kind in HERDS {
+        let k = beside(kind);
+        let mut at = [V3::ZERO; 255];
+        let n = members(&k, kind, &mut at);
+        let mid = k.body(kind).unwrap().pos();
+        let mut close = f32::MAX;
+        for i in 0..n {
+            for j in 0..i {
+                close = close.min(flat(at[i], at[j]));
+            }
+        }
+        let mut far: Vec<f32> = at[..n].iter().map(|p| flat(*p, mid)).collect();
+        far.sort_by(f32::total_cmp);
+        println!("{kind}: nearest two {close:.1} m; out from the middle {far:.0?}");
+        assert!(close > 1.6, "two stand in one another: {close}");
+        assert!(far[n - 3] > 1.6 * far[n / 2], "no stragglers: {far:?}");
+    }
 }

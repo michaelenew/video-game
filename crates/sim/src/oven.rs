@@ -1784,6 +1784,10 @@ scalars! {
     HerdLongEach,     "Herds", "Each is this long (m)", Fixed, fx(1,2), fx(4,1);
     HerdLeap,         "Herds", "Startled, one bounds this high (m)", Fixed, 0, fx(3,1);
     HerdLeapLong,     "Herds", "and one bound is half this (m)", Fixed, fx(1,1), fx(8,1);
+    HerdLoose,        "Herds", "One stands off its even place by up to this share", Fixed, 0, fx(1,1);
+    HerdCore,         "Herds", "All but the stragglers keep within this share of the spread", Fixed, fx(1,10), fx(1,1);
+    HerdStragglers,   "Herds", "and one in this many is a straggler", Int, 1, 57;
+    HerdRound,         "Herds", "At the loosest one is nudged this far round the middle (turns)", Fixed, 0, fx(1,4);
     BredRootSquare,   "Bred creatures", "A leg held out to the side has a haunch no deeper than this many times its length", Fixed, fx(1,4), fx(3,1);
     BredRootFlier,    "Bred creatures", "A flier's haunches are this share of the rule", Fixed, fx(1,10), fx(1,1);
     BredHeadUp,       "Bred creatures", "A head carried high looks up no steeper than this (the sine) before it is tipped level", Fixed, 0, fx(1,1);

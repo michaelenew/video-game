@@ -268,3 +268,24 @@ pub fn startled(at: V3, middle: V3, bits: i32) -> Option<(Fx, Fx)> {
     let much = out(n.clock);
     (much > Fx::ZERO).then(|| (crate::math::atan2_turns(from.z, from.x), much))
 }
+
+/// **Where one of a herd stands about its middle**, how far and which way, from
+/// its even place (`far`, `turn`): nudged off it by its number, so they stand in
+/// knots with gaps between, and one in so many well outside, a straggler.
+pub(super) fn strung(i: usize, far: Fx, turn: Fx) -> (Fx, Fx) {
+    let h = super::swarm::member_hash(i);
+    // Its two bytes, nought to one each.
+    let (a, b) = (Fx::from_raw((h & 0xFF) << 8), Fx::from_raw(h & 0xFF00));
+    let loose = tuning::herd_loose();
+    // From `1 - loose` to `1 + loose` of the way out, and up to `herd_round`
+    // of that round.
+    let nudge = |v: Fx| v.add(v).sub(Fx::ONE).mul(loose);
+    let out = far.mul(Fx::ONE.add(nudge(a)));
+    let every = tuning::herd_stragglers().max(1) as usize;
+    let out = if i % every == every - 1 {
+        tuning::herd_spread()
+    } else {
+        out.mul(tuning::herd_core())
+    };
+    (out, turn.add(nudge(b).mul(tuning::herd_round())))
+}

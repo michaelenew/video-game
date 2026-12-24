@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1095] = [
+pub const SCALARS: [i32; 1099] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1084,10 +1084,14 @@ pub const SCALARS: [i32; 1095] = [
            22938, // herds.a_blow_on_a_scattered_herd_is_worth_this_share = 0.35
          1376256, // herds.and_one_this_far_from_it_not_at_all_(m) = 21
               24, // herds.there_are_this_many_in_one = 24
-          655360, // herds.they_stand_this_far_about_its_middle_(m) = 10
+         1114112, // herds.they_stand_this_far_about_its_middle_(m) = 17
           117964, // herds.each_is_this_long_(m) = 1.8
            78643, // herds.startled,_one_bounds_this_high_(m) = 1.2
           262144, // herds.and_one_bound_is_half_this_(m) = 4
+           19661, // herds.one_stands_off_its_even_place_by_up_to_this_share = 0.3
+           44564, // herds.all_but_the_stragglers_keep_within_this_share_of_the_spread = 0.68
+               5, // herds.and_one_in_this_many_is_a_straggler = 5
+            4096, // herds.at_the_loosest_one_is_nudged_this_far_round_the_middle_(turns) = 0.063
            65536, // bred_creatures.a_leg_held_out_to_the_side_has_a_haunch_no_deeper_than_this_many_times_its_length = 1
            39322, // bred_creatures.a_flier's_haunches_are_this_share_of_the_rule = 0.6
            32768, // bred_creatures.a_head_carried_high_looks_up_no_steeper_than_this_(the_sine)_before_it_is_tipped_level = 0.5

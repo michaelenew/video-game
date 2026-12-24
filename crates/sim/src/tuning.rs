@@ -6928,3 +6928,23 @@ pub fn herd_leap() -> Fx {
 pub fn herd_leap_long() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HerdLeapLong))
 }
+
+/// How far off its even place one of a herd may stand, a share.
+pub fn herd_loose() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLoose))
+}
+
+/// The share of the spread all but the stragglers keep within.
+pub fn herd_core() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdCore))
+}
+
+/// One in this many of a herd is a straggler.
+pub fn herd_stragglers() -> i32 {
+    oven::scalar(Scalar::HerdStragglers)
+}
+
+/// How far round the middle one of a herd is nudged at the loosest (turns).
+pub fn herd_round() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdRound))
+}

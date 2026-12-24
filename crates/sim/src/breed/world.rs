@@ -533,7 +533,7 @@ impl Pool {
 
     /// Find a carcass somewhere to lie: whether there was anywhere.
     fn lay(&mut self, b: Laid, map_origin: V3, fighters: &[Subject], seen: Seen) -> bool {
-        let on = |l: Live| seen(l.pos(), girth_of(l.kind as usize));
+        let on = |l: Live| seen(l.pos(), girth_of(&l));
         let away = |l: Live| {
             fighters
                 .iter()
@@ -664,7 +664,7 @@ impl Pool {
         seen: Seen,
     ) -> bool {
         let l = &self.live[slot];
-        let wide = girth_of(l.kind as usize);
+        let wide = girth_of(l);
         if !l.alive() {
             return !seen(l.pos(), wide);
         }
@@ -988,6 +988,19 @@ fn is_warm_rows(rows: std::ops::Range<usize>) -> bool {
 /// pose.
 pub fn bound_of(kind: usize) -> Fx {
     with_kind(kind, |k| k.bound)
+}
+
+/// The same for the one that `l` is: a herd's holds every animal of it, burst
+/// out or moved off the lane.
+pub fn bound_at(l: &Live) -> Fx {
+    if !super::herd::is(l.kind as usize, up(l)) {
+        return bound_of(l.kind as usize);
+    }
+    tuning::herd_spread()
+        .add(tuning::herd_burst().max(Fx::ZERO))
+        .add(tuning::herd_lane())
+        .add(tuning::herd_leap())
+        .add(tuning::herd_long_each())
 }
 
 /// A creature's health at full.
@@ -1342,8 +1355,8 @@ fn ambled(
 
 /// How far from its position anything a kind is drawn as reaches: its body, or
 /// the disc its swarm is spread on.
-fn girth_of(kind: usize) -> Fx {
-    bound_of(kind).max(TABLE[kind].genome.mind.swarm.spread)
+fn girth_of(l: &Live) -> Fx {
+    bound_at(l).max(TABLE[l.kind as usize].genome.mind.swarm.spread)
 }
 
 /// How much of its health a creature has lost, in the quarters a rest keeps.
@@ -2386,6 +2399,21 @@ pub fn stands(l: &Live) -> V3 {
 /// its middle, which is not drawn: a walker stood among them, bitten, and
 /// nothing they did landed (2026-12-23).
 fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
+    // A herd's are its animals, a ball each: there is ground between them.
+    if r.herd {
+        let girth = tuning::herd_long_each().mul(fx(1, 2));
+        let open = [Fx::ONE; super::swarm::SECTORS];
+        let n = (r.count as usize).min(MAX_BALLS);
+        for (i, ball) in out[..n].iter_mut().enumerate() {
+            let at = super::herd::gives_way(r.member(i, 0, &open), r.note, r.his);
+            *ball = (
+                r.at.add(at)
+                    .add(V3::new(Fx::ZERO, girth.mul(fx(1, 2)), Fx::ZERO)),
+                girth,
+            );
+        }
+        return n;
+    }
     let girth = r.spread.mul(fx(1, 4));
     let mut n = 0;
     for (ring, count) in [(0, 1), (1, 6), (2, 12)] {
@@ -2393,8 +2421,6 @@ fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usiz
         for i in 0..count {
             let t = r.heading.add(fx(i, count));
             let at = V3::new(cos_turns(t).mul(far), Fx::ZERO, sin_turns(t).mul(far));
-            // A herd's go where its members have gone.
-            let at = super::herd::gives_way(at, r.note, r.his);
             out[n] = (r.at.add(at), girth);
             n += 1;
         }
