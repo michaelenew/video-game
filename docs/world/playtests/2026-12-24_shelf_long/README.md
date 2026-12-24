@@ -1,4 +1,40 @@
-# The Shelf crossing again, and what it led to: one blind walk, 2026-12-24
+# The Shelf crossing again: two blind walks, 2026-12-24
+
+**Is the crossing dull, or only untold? It is dull.** The first walk (below) was
+spoiled for the question by the tool. The second, `start shelf champion`,
+Sonnet, at 1ed4f4ec, valid, was told all it passed, and still said: "Long walks
+over flat green with 'nothing near on the screen'. This was the dullest
+stretch."
+
+The tool's own count of time with nothing within 60 m on the screen, and
+where the longest empty stretch ended:
+
+| Walk of | Time | Longest empty stretch | At |
+| --- | --- | --- | --- |
+| the mountain's side to the hole | 68 s | 21 s | (-92, 254) |
+| the hole back to the start | 77 s | 17 s | (-56, 451) |
+| the mountain to the river | 37 s | 14 s | (-222, 471) |
+| the ribcage to the hole's edge | 40 s | 12 s | (-164, 565) |
+
+There ARE creatures and a herd on the way, and the tester stopped for the herd.
+What is empty is the ground between: no thing of the land is named in any of
+the four but one "long low mass".
+
+Also from the second walk:
+
+- **The hole.** Seen from its rim ("forests and water far below"), it "made it
+  worth the trip"; the view after falling was "the best thing I saw". They
+  jumped "hoping", and want to go down on purpose. Both walkers ask for a
+  moment on landing.
+- **The mountain's stair stops them again**, at y 213.5, with the next ledge 9.4 m
+  up and the upper stair in sight. They fell off trying: 330 health.
+- **The tower's red block** is still taken for a prize, and is why they climbed it.
+- **Health**: down to 87, nothing on the lid gives any back.
+- **The tool**: `do auto` stood in six rushes for 312 health and landed nothing;
+  the state line said the tower's stone was "sliding sideways" when nothing was
+  seen to move.
+
+# The first walk, and what it led to
 
 `start shelf reaver`, helpers on, Sonnet, at a53ccfc3. Valid. Asked: is the
 crossing still dull, now that a long walk says what it passed?
