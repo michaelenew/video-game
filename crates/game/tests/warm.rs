@@ -79,16 +79,12 @@ fn every_material_is_warmed() {
 /// `RenderLayers::layer(0)` back instead.
 #[test]
 fn no_camera_has_its_layers_taken_off() {
-    let src = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
-    for entry in std::fs::read_dir(src).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().is_some_and(|e| e == "rs") {
-            let text = std::fs::read_to_string(&path).unwrap();
-            assert!(
-                !text.contains("remove::<RenderLayers>"),
-                "{}: put layer 0 back instead",
-                path.display()
-            );
-        }
+    let sources = game_sources();
+    assert!(sources.iter().any(|(name, _)| name.ends_with("opening.rs")));
+    for (name, text) in sources {
+        assert!(
+            !text.contains("remove::<RenderLayers>"),
+            "{name}: put layer 0 back instead"
+        );
     }
 }
