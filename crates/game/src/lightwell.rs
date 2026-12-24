@@ -12,7 +12,7 @@
 //! after they are made.
 
 use bevy::asset::weak_handle;
-use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
+use bevy::pbr::{MaterialPipeline, MaterialPipelineKey, NotShadowCaster};
 use bevy::prelude::*;
 use bevy::render::mesh::{
     Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexAttributeValues,
@@ -119,15 +119,28 @@ impl Plugin for LightPlugin {
 #[derive(Component)]
 pub struct Shimmer;
 
+/// **A mesh's tag, sent to the card.** Bevy 0.16 does not ask after a
+/// changed `MeshTag` when it gathers what to upload
+/// (`extract_meshes_for_gpu_building`), so a tag written alone stays on the
+/// machine and nothing moves by it: the entity is marked by a component it
+/// does ask after. No allocation: a flag set on a component that is there.
+pub fn send(tag: &mut Mut<MeshTag>, mark: &mut Mut<NotShadowCaster>, want: u32) {
+    if tag.0 != want {
+        tag.0 = want;
+        mark.set_changed();
+    }
+}
+
 /// **The shimmer's clock**: the simulation's frame, written to the mesh's tag
 /// when it changes. A paused world holds still, and a rollback that rewinds the
 /// frame rewinds the glints with it (`light.wgsl` reads the tag).
-pub fn clock(sim: Res<crate::Sim>, mut tags: Query<&mut MeshTag, With<Shimmer>>) {
+pub fn clock(
+    sim: Res<crate::Sim>,
+    mut tags: Query<(&mut MeshTag, &mut NotShadowCaster), With<Shimmer>>,
+) {
     let frame = sim.cur.frame;
-    for mut tag in &mut tags {
-        if tag.0 != frame {
-            tag.0 = frame;
-        }
+    for (mut tag, mut mark) in &mut tags {
+        send(&mut tag, &mut mark, frame);
     }
 }
 
@@ -507,7 +520,7 @@ pub fn spawn(
             Mesh3d(ground),
             MeshMaterial3d(pool_light.clone()),
             local,
-            bevy::pbr::NotShadowCaster,
+            NotShadowCaster,
             ChildOf(parent),
         ));
         commands.spawn((
@@ -516,7 +529,7 @@ pub fn spawn(
             local,
             MeshTag(0),
             Shimmer,
-            bevy::pbr::NotShadowCaster,
+            NotShadowCaster,
             ChildOf(parent),
         ));
         // **The spot light down the hole**, for what moves (the pool and the
@@ -563,7 +576,7 @@ pub fn spawn(
             Transform::default(),
             MeshTag(0),
             Shimmer,
-            bevy::pbr::NotShadowCaster,
+            NotShadowCaster,
             ChildOf(parent),
         ));
     }
