@@ -284,6 +284,10 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const SIDES: i32 = 16",
+        "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",
+    ),
+    (
         "const WAYS: i32 = 16",
         "how finely a bred creature looks round itself for a way past a rock: a sampling count, budgeted",
     ),

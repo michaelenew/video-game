@@ -83,3 +83,31 @@ drawing's.
 
 No reel of the catch was made: the capture by render frame was too slow on this renderer. A tape of one fall can be made with the play
 tool (`climb course`, walk off rest 1, `save`).
+
+## The way back goes round (2026-12-24, later)
+
+The light no longer draws a faller in a straight line through the stone. `sim::catch::way_back(origin, from, spot, k, which)`
+is the whole way and `sim::catch::choose_way(ground, origin, from, spot, k)` picks it; both are public.
+
+**Shape.** At most four straight legs: to a first point, up to the point **beside** rest `k` (its reach and `CatchRound` out on
+one of sixteen sides, at the height of the gate), in to the **gate** (`CatchGate` over the spot), and straight down on to the
+spot. The first point is either under the rest's stone (`CatchUnder` below its top, and a body) or at the body's own height,
+both at the foot of that side; or there is none. A straight way is gate and spot.
+
+**State.** One byte, `Player::drawn_way`: 0 straight, 1 to 16 the side, a bit for first under, one for first level, one for
+"chosen a second time". No position. It is chosen when the draw begins: straight if a body has room; else the shortest with
+room by eight sides a body's width clear, then the other eight, then all sixteen only just clear, asking the ground about at
+most thirty legs. Each frame after works out the next point from where the body is and the byte, and casts one ray along the
+next metre; if that is stopped the way is chosen once more, never twice. The body steers at a point `CatchTurn` further along,
+never over `CatchSpeed`, its speed changing by no more than an eighth of that a frame.
+
+**The camera.** `state.rs` holds a drawn body's `clear` at nought, so a look upward does not let the eye out under her, where
+there is stone.
+
+**Measured** (`tests/underfall_seam.rs`, `view/tests/carried_eye.rs`): 1,864 caught falls, no frame with the body in a
+stone, none with the eye in one on a look upward; median 2.0 s, longest 3.2 s. A faller from 10 m under a rest (where the
+light usually takes one) takes 2.3 s, from 22 m under 3.0 s: the way round at 25 m/s. The catch's own time with two drawn:
+3 µs on an ordinary frame (worst 14), 94 to 104 µs on the worst first frame on a quiet machine and up to 182 on a loaded
+one (the yardstick then read 293%). Engine's `drawn_back_as_light_the_eye_is_in_no_rock`: 85,776 frames, the eye in rock on
+32 (rest 6, the shaft's wall; it was 10,030), the body on none (it was 8,880). **That test still fails on those 32.**
+Looks down on her can still have the eye in stone for a moment in the sim's own `eye_under` (worst 92 frames running, rest 6).
