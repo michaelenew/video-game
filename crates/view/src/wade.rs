@@ -32,8 +32,11 @@ pub struct Wade {
 }
 
 /// Metres of depth past `water_swim_from` over which standing becomes
-/// swimming.
-pub const EASE: f32 = 1.0;
+/// swimming. **Small**: from that depth the simulation holds her at the
+/// surface, walking nowhere. It was a metre, and in the Underfall's two
+/// metres of lake a swimmer was drawn half walking, upright with her legs
+/// striding.
+pub const EASE: f32 = 0.2;
 
 fn smooth(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
