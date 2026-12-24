@@ -1,65 +1,65 @@
-//! **The near trunk's head is rock where it is drawn**
-//! (`sim::underfall::layout::heads`): at the heights of the table in
-//! `docs/world/trunks23/README.md` the widest solid on each trunk's axis is
-//! within a metre or so of the drawing's surface between its ribs, the head
-//! leaves the shaft without a lip, and none of its pieces is drawn.
+//! **The near trunk's head is rock where its table says**
+//! (`sim::underfall::root`, `docs/world/trunk25`): all round, the trunk's
+//! solids stand within 3 m, measured out from the axis, of the outline the
+//! drawing reads (`root::trunk_radius`), and each bough begins inside the
+//! shaft. (A bough's section stands 1.4 m off the smooth line at its foot and
+//! top; where a ray from the axis grazes it, that is twice as much.)
 
-use sim::arena::Shape;
-use sim::underfall::layout::{HEAD_Y, STEMS};
+use sim::underfall::root::{self, BOUGHS};
 use sim::{Fx, atlas};
 
-/// The drawing between ribs, metres of radius, at [`AT`], of `STEMS[0]`.
-const DRAWN: [i32; 6] = [68, 71, 74, 77, 81, 84];
-const AT: [i32; 6] = [75, 95, 105, 115, 125, 135];
+fn cm(v: i32) -> Fx {
+    sim::arena::cm(v)
+}
 
-/// The widest round rock on a trunk's axis at a height, in centimetres.
-fn radius_cm(x: i32, z: i32, y: i32) -> i64 {
-    let (x, z, y) = (Fx::from_int(x), Fx::from_int(z), Fx::from_int(y));
-    atlas::underfall()
+/// The furthest from the axis along a bearing that is in any solid, cm.
+fn solid_radius(y: i32, turn: u16) -> i32 {
+    let d = sim::V3::from_turns(Fx::from_raw(turn as i32));
+    let near: Vec<_> = atlas::underfall()
         .solids
         .iter()
-        .filter(|s| s.middle() == (x, z) && y >= s.min.y && y <= s.max.y)
-        .filter_map(|s| match s.shape {
-            Shape::Round { bottom, top, .. } => {
-                let t = y.sub(s.min.y).raw() as i64;
-                let span = s.max.y.sub(s.min.y).raw() as i64;
-                let r = bottom.raw() as i64 + (top.raw() - bottom.raw()) as i64 * t / span;
-                Some((r * 100) >> 16)
-            }
-            _ => None,
-        })
-        .max()
-        .unwrap_or(0)
-}
-
-#[test]
-fn the_head_is_solid_where_it_is_drawn() {
-    let (x, z, ..) = STEMS[0];
-    for (y, r) in AT.into_iter().zip(DRAWN) {
-        let got = radius_cm(x, z, y);
-        assert!(
-            (got - r as i64 * 100).abs() <= 125,
-            "at y {y}: solid {got} cm, drawn {r} m"
-        );
+        .filter(|s| s.min.y <= cm(y) && s.max.y >= cm(y))
+        .collect();
+    let mut r = 14_000;
+    while r > 0 {
+        let x = cm(root::AXIS.0).add(cm(r).mul(d.x));
+        let z = cm(root::AXIS.1).add(cm(r).mul(d.z));
+        if near.iter().any(|s| s.covers_at(x, z, cm(y), Fx::ZERO)) {
+            break;
+        }
+        r -= 10;
     }
+    r
 }
 
 #[test]
-fn the_head_leaves_its_shaft_without_a_lip_and_is_not_drawn() {
-    let a = atlas::underfall();
-    let heads = sim::underfall::layout::heads();
-    assert_eq!(heads.len(), HEAD_Y.len() - 1);
-    for (i, s) in a.solids.iter().enumerate() {
-        if heads.contains(s) {
-            assert!(a.hidden[i], "a head's piece would be drawn as a trunk");
+fn the_head_is_solid_where_the_table_says() {
+    let mut worst = (0, 0, 0);
+    for y in (7000..13500).step_by(250) {
+        for turn in (0..65536u32).step_by(512) {
+            let turn = turn as u16;
+            let gap = solid_radius(y, turn) - root::trunk_radius(y, turn);
+            if gap.abs() > worst.0 {
+                worst = (gap.abs(), y, turn);
+            }
         }
     }
-    // The shaft runs -5 to 135: half way up it is at y 65.
-    let (x, z, r, flare) = STEMS[0];
-    let shaft = (r + r * flare / 100) as i64 * 50;
-    let got = radius_cm(x, z, HEAD_Y[0]);
-    assert!(
-        (got - shaft).abs() <= 2,
-        "{got} cm where the shaft is {shaft}"
-    );
+    println!("worst gap {} cm at y {} turn {}", worst.0, worst.1, worst.2);
+    assert!(worst.0 <= 300, "{worst:?}");
+}
+
+#[test]
+fn every_bough_begins_inside_the_shaft_and_grows_without_a_step() {
+    for b in BOUGHS.iter() {
+        let (y, x, z, r) = b.rows[0];
+        let d = ((x as i64 * x as i64 + z as i64 * z as i64) as u64).isqrt() as i32;
+        let turn = sim::math::atan2_turns(cm(z), cm(x)).raw() as u16;
+        assert!(d + r <= root::shaft_radius(y, turn) - 100, "{}", b.name);
+        for w in b.rows.windows(2) {
+            let shift = (((w[1].1 - w[0].1) as i64).pow(2) + ((w[1].2 - w[0].2) as i64).pow(2))
+                .unsigned_abs()
+                .isqrt();
+            assert!(shift <= 320, "{}: a shift of {shift} cm", b.name);
+        }
+    }
 }
