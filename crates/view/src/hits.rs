@@ -118,6 +118,8 @@ pub struct Blow {
     pub share: f32,
     /// Nobody, for what has no striker: a burn, another creature.
     pub by: Option<By>,
+    /// It took the last of the creature's health.
+    pub killed: bool,
 }
 
 /// What is remembered of one creature.
@@ -138,6 +140,7 @@ struct Track {
     amount: i32,
     share: f32,
     by: Option<By>,
+    killed: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -257,7 +260,9 @@ impl Hits {
         let by = self.striker(w);
         for (slot, c) in creatures.iter().enumerate() {
             let t = &mut self.tracks[slot];
-            let lost = match c {
+            // **The one rule of a kill**: this blow leaves it no health --
+            // seen on the body at nothing, or on the body gone dead.
+            let (lost, killed) = match c {
                 Some(c) => {
                     if t.key != c.key || now.saturating_sub(t.seen) > REWIND {
                         *t = Track {
@@ -278,10 +283,12 @@ impl Hits {
                         t.low = c.health;
                         t.low_frame = now;
                     }
-                    lost
+                    (lost, c.health <= 0)
                 }
-                None if t.key != 0 && t.low > 0 && dead(w, slot) => std::mem::take(&mut t.low),
-                None => 0,
+                None if t.key != 0 && t.low > 0 && dead(w, slot) => {
+                    (std::mem::take(&mut t.low), true)
+                }
+                None => (0, false),
             };
             if lost <= 0 {
                 continue;
@@ -292,7 +299,7 @@ impl Hits {
             };
             t.last = Some(now);
             self.heaviest = self.heaviest.max(lost);
-            (t.amount, t.by) = (lost, by);
+            (t.amount, t.by, t.killed) = (lost, by, killed);
             t.share = lost as f32 / self.heaviest as f32;
             self.numbers[self.next] = Some(Number {
                 at: t.at,
@@ -370,6 +377,7 @@ impl Hits {
             amount: t.amount,
             share: t.share,
             by: t.by,
+            killed: t.killed,
         })
     }
 
