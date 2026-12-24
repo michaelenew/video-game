@@ -41,6 +41,8 @@ pub fn heaviest(class: sim::Class) -> i32 {
 
 const CREAM: [u8; 3] = [252, 224, 160];
 const HEAVY: [u8; 3] = [255, 146, 40];
+/// The blow that kills.
+const KILL: [u8; 3] = [255, 70, 46];
 /// The running total.
 const YELLOW: [u8; 3] = [255, 210, 30];
 /// The dark edge round a number: how far it stands out, as a share of the
@@ -142,7 +144,7 @@ pub fn draw(
         ];
     }
     // A number at pixels on this screen, `tall` pixels at 760.
-    let write = |x: f32, y: f32, amount: i32, tall: f32, c: [u8; 3], fade: f32| {
+    let write = |x: f32, y: f32, amount: i32, tall: f32, c: [u8; 3], fade: f32, held: bool| {
         if tall < 2.0 {
             return;
         }
@@ -153,7 +155,12 @@ pub fn draw(
         let half = [text.len() as f32 * px * 0.27, px * 0.45];
         // On the screen, whatever part of the body is.
         let x = x.clamp(half[0], size.x - half[0]);
-        let [x, y] = view::hits::keep_off([x, y.max(half[1])], half, floor, &taken);
+        // A total is where its bar puts it: the bar has already kept clear.
+        let [x, y] = if held {
+            view::hits::keep_off([x, y.max(half[1])], half, floor, &taken)
+        } else {
+            [x, y]
+        };
         stamp(
             &painter,
             egui::pos2(x, y),
@@ -180,31 +187,26 @@ pub fn draw(
                     n.size,
                     ink(n.heavy),
                     n.alpha,
+                    true,
                 );
             }
         }
     } else {
         // The totals first: a blow's own number passes over them.
         for t in coach.hits.totals() {
-            let tall = view::hits::TOTAL_SIZE;
-            let half = tall * 0.5 * k;
-            // Over the creature's bar, never on it; under it when the bar is
-            // too near the top of the screen to have room over.
-            let place = match bars.laid(t.slot) {
-                Some(bar) => {
-                    let over = bar.y - 4.0 * k - half;
-                    let y = if over - half < 2.0 {
-                        bar.y + bar.h + 8.0 * k + half
-                    } else {
-                        over
-                    };
-                    Some((bar.x + bar.w * 0.5, y))
-                }
-                None => see(Vec3::from_array(t.crown)).map(|p| (p.x, p.y - 24.0 * k - half)),
+            let crown = Vec3::from_array(t.crown);
+            let (Some(p), Some(q)) = (see(crown), see(crown + Vec3::Y)) else {
+                continue;
             };
-            if let Some((x, y)) = place {
-                write(x, y, t.amount, tall, YELLOW, t.alpha);
-            }
+            // As big as its body allows, as a number is.
+            let tall = t.size(p.distance(q) / k);
+            // Over the creature's bar, always: the bars leave the room
+            // (`bars::draw`), and nothing else moves it.
+            let [x, y] = match bars.laid(t.slot) {
+                Some(bar) => view::bars::over(&bar, tall * k, k),
+                None => [p.x, p.y - (24.0 + tall * 0.5) * k],
+            };
+            write(x, y, t.amount, tall, YELLOW, t.alpha, false);
         }
         for n in coach.hits.numbers(alpha) {
             let from = Vec3::from_array(n.at);
@@ -216,13 +218,17 @@ pub fn draw(
             // **Room for the whole hop**: a body taller than the screen starts
             // its numbers lower, not all flattened along the top edge.
             let low = p.y.max((n.rise(metre) + 70.0) * k);
+            // The stream is never left of its creature\'s bar, over whose
+            // middle the total stands.
+            let base = bars.laid(n.slot).map_or(p.x, |b| p.x.max(b.x + b.w * 0.5));
             write(
-                p.x + dx * k,
+                base + dx * k,
                 low + dy * k,
                 n.amount,
                 n.size(metre),
-                ink(n.heavy),
+                if n.killed { KILL } else { ink(n.heavy) },
                 n.alpha,
+                true,
             );
         }
     }

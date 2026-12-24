@@ -69,30 +69,43 @@ pub const GRAVITY: f32 = 0.0032;
 pub const LIFE: u32 = 52;
 /// A heavy blow's hangs this long at the top, and is up so much longer.
 pub const HANG: u32 = 14;
-/// **Every one goes to the camera's right** (the owner's mockup: the left and
-/// the body are where the blow itself is drawn). How far it has drifted when
-/// it goes, in rises; and so that fast hits do not lie on one another, three
-/// in turn start a little apart (pixels) and drift a different share of that.
-/// With these, nine blows 6 to 12 frames apart never cover more than about a
-/// quarter of one another once they have settled (`tests/hits.rs`).
-pub const DRIFT: f32 = 1.2;
-/// Where three in turn start, pixels right of the middle for a number
-/// `START_AT` high (further for a bigger one), and their shares of the drift.
-const START: [f32; 3] = [40.0, -30.0, 0.0];
-const START_AT: f32 = 44.0;
-const REACH: [f32; 3] = [1.0, 1.5, 0.5];
-/// A rise is the body's height on the screen, held between these.
-pub const RISE_LEAST: f32 = 110.0;
-pub const RISE_MOST: f32 = 170.0;
-/// **How big a number begins**: this share of the struck body's height on the
-/// screen, held between `SIZE` so that a gnawer's reads and a Ridgeback's
-/// does not fill the screen; a heavy blow's more and a light one's less, by
-/// `WEIGHT`. It holds that for `SETTLE` frames and then shrinks to `END` of it,
-/// fading out as it goes, so that none is left a speck.
+/// **One stream, whatever the body**: every number starts at one place and
+/// follows one path, to the camera's right (the owner: on a big body the
+/// numbers scattered and read as chaos). The hop is `HOP` metres at the
+/// struck body, the same for a gnawer and a Ridgeback, so it shrinks with
+/// distance and not with anything else; held in pixels between `RISE`.
+pub const HOP: f32 = 1.25;
+pub const RISE: [f32; 2] = [31.0, 150.0];
+/// How far to the right it has drifted when it goes, in hops.
+pub const DRIFT: f32 = 1.1;
+/// It starts its body's half-width right of where the blow met it, so the
+/// blow's own drawing stays clear, and never more than this (pixels).
+pub const START_MOST: f32 = 70.0;
+/// And never less than this many of its body's number-heights from the
+/// middle, where the total stands over the bar.
+pub const CLEAR: f32 = 1.6;
+/// Where the stream starts follows the blows this much of the way at each, so
+/// that a string is one stream though the blows land about the body.
+pub const FOLLOW: f32 = 0.25;
+/// **How big a number is**: `OF_BODY` of the struck body's height as it is
+/// seen, never more than `MOST_METRES` of it, and held in pixels between
+/// `SIZE` -- the floor the least that reads. So far off it is the same share
+/// of its body as near, and never a bigger one but at the floor.
 pub const OF_BODY: f32 = 0.33;
-pub const SIZE: [f32; 2] = [40.0, 68.0];
-pub const WEIGHT: [f32; 2] = [0.9, 1.35];
-pub const SETTLE: f32 = 6.0;
+pub const MOST_METRES: f32 = 0.5;
+pub const SIZE: [f32; 2] = [13.0, 64.0];
+/// A light blow's share of that, to a heavy one's whole.
+pub const WEIGHT: [f32; 2] = [0.8, 1.0];
+/// **The blow that kills**: its number this much bigger than any other's (the
+/// one that goes past what the body allows), red, hanging twice as long, and
+/// the total jumps once, this much, over these frames.
+pub const KILL: f32 = 1.45;
+pub const JUMP: f32 = 0.6;
+pub const JUMPS: u32 = 12;
+/// It holds its size for `SETTLE` frames and then shrinks to `END` of it,
+/// soonest first, so the older in a stream are the smaller; fading out, so
+/// that none is left a speck.
+pub const SETTLE: f32 = 4.0;
 pub const END: f32 = 0.5;
 /// The sizes of the straight rise it replaces (`--hits rise`).
 const RISING_SIZE: [f32; 2] = [21.0, 42.0];
@@ -102,7 +115,6 @@ pub const HEAVY: f32 = 0.6;
 /// last one and fades over the end of it.
 pub const TOTAL_STAND: u32 = 48;
 pub const TOTAL_FADE: u32 = 12;
-pub const TOTAL_SIZE: f32 = 46.0;
 /// The crosshair's tick for a hit, and its opening for a miss.
 pub const TICK: u32 = 9;
 pub const MISS: u32 = 14;
@@ -125,45 +137,60 @@ struct Number {
     column: u32,
     /// The struck body's height, metres.
     tall: f32,
+    /// Where the stream started when it was born, and how far right of that
+    /// it begins, metres.
+    stream: [f32; 3],
+    half: f32,
+    killed: bool,
+    slot: usize,
 }
 
-/// One number to paint: from a point in the world, moved `hop` rises to the
+/// One number to paint: from a point in the world, moved `hop` hops to the
 /// right and up ([`Drawn::off`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Drawn {
     pub at: [f32; 3],
     pub hop: [f32; 2],
-    /// Where it starts to the right of the point, pixels at 760 tall.
+    /// Where it starts right of the point, metres.
     pub from: f32,
-    /// The struck body's height, metres: what a rise is.
+    /// The struck body's height, metres.
     pub tall: f32,
     pub amount: i32,
-    /// Its share of the usual size, and how far it has shrunk: 1 down to `END`.
+    /// Its share of the size its body allows, and how far it has shrunk.
     pub weight: f32,
     pub shrink: f32,
     pub alpha: f32,
     pub heavy: bool,
+    pub killed: bool,
+    /// The creature's slot (`bars`'), whose total the stream passes.
+    pub slot: usize,
+}
+
+/// What a body `tall` metres high allows a number, pixels at 760 tall, when a
+/// metre there is `metre` such pixels.
+fn allowed(tall: f32, metre: f32) -> f32 {
+    ((tall * OF_BODY).min(MOST_METRES) * metre).clamp(SIZE[0], SIZE[1])
 }
 
 impl Drawn {
-    /// Its height in pixels at 760 tall, when a metre at its point is `metre`
-    /// such pixels.
+    /// Its height in pixels at 760 tall.
     pub fn size(&self, metre: f32) -> f32 {
-        (self.tall * metre * OF_BODY).clamp(SIZE[0], SIZE[1]) * self.weight * self.shrink
+        allowed(self.tall, metre) * self.weight * self.shrink
     }
 
-    /// The height of its hop, pixels on a screen 760 tall, when a metre at
-    /// its point is `metre` such pixels.
+    /// The height of its hop, the same for every body at that distance.
     pub fn rise(&self, metre: f32) -> f32 {
-        (self.tall * metre).clamp(RISE_LEAST, RISE_MOST)
+        (HOP * metre).clamp(RISE[0], RISE[1])
     }
 
-    /// Where it is from its point, pixels right and down on a screen 760
-    /// tall, when a metre at that point is `metre` such pixels.
+    /// Where it is from its point, pixels right and down at 760 tall.
     pub fn off(&self, metre: f32) -> [f32; 2] {
         let rise = self.rise(metre);
-        let apart = self.size(metre) / self.shrink.max(END) / START_AT;
-        [self.from * apart + self.hop[0] * rise, -self.hop[1] * rise]
+        // Never so near the middle that it would cross the total.
+        let start = (self.from * metre)
+            .min(START_MOST)
+            .max(allowed(self.tall, metre) * CLEAR);
+        [start + self.hop[0] * rise, -self.hop[1] * rise]
     }
 }
 
@@ -188,6 +215,27 @@ pub struct Total {
     pub crown: [f32; 3],
     pub amount: i32,
     pub alpha: f32,
+    /// The body's height, and the one jump of a kill: 1, or more for a moment.
+    pub tall: f32,
+    pub jump: f32,
+}
+
+/// The most a total is, pixels at 760 tall, before a kill's jump: what keeps
+/// the room left for it over every bar small.
+pub const TOTAL_MOST: f32 = 40.0;
+/// The gap between a bar and its total.
+pub const TOTAL_GAP: f32 = 4.0;
+/// **The room left over every bar while the numbers are on**, whether or not
+/// a total is showing, so that a bar does not move when one comes: the biggest
+/// there is, at the top of its jump.
+pub const TOTAL_ROOM: f32 = TOTAL_MOST * (1.0 + JUMP) + TOTAL_GAP + 2.0;
+
+impl Total {
+    /// Its height in pixels at 760 tall, held against its body as the numbers
+    /// are.
+    pub fn size(&self, metre: f32) -> f32 {
+        allowed(self.tall, metre).min(TOTAL_MOST) * self.jump
+    }
 }
 
 /// Who struck a blow, and with what.
@@ -239,6 +287,8 @@ struct Track {
     count: u32,
     crown: [f32; 3],
     tall: f32,
+    /// The stream's start, from the middle of the body.
+    lean: [f32; 3],
 }
 
 #[derive(Clone, Debug)]
@@ -400,6 +450,15 @@ impl Hits {
             if t.last.is_none_or(|last| now - last >= TOTAL_STAND) {
                 (t.total, t.count) = (0, 0);
             }
+            // **Where the stream starts**: where this blow met the body
+            // (`place`, what is drawn there), followed a part of the way from
+            // where the string has had it; today's place when it has none.
+            let middle = t.at;
+            let met = place(w, slot, by).map_or(middle, |p| p.at);
+            let follow = if t.count == 0 { 1.0 } else { FOLLOW };
+            for k in 0..3 {
+                t.lean[k] += (met[k] - middle[k] - t.lean[k]) * follow;
+            }
             t.total += lost;
             t.count += 1;
             t.last = Some(now);
@@ -414,6 +473,10 @@ impl Hits {
                 share: t.share,
                 column: t.column,
                 tall: t.tall,
+                stream: [0, 1, 2].map(|k| middle[k] + t.lean[k]),
+                half: t.beside,
+                killed,
+                slot,
             });
             self.next = (self.next + 1) % NUMBERS;
             self.hit = Some(now);
@@ -456,7 +519,11 @@ impl Hits {
         self.ring().filter_map(move |n| {
             let age = self.frame.saturating_sub(n.born);
             let heavy = n.share >= HEAVY;
-            let hang = if heavy { HANG } else { 0 };
+            let hang = match (n.killed, heavy) {
+                (true, _) => 2 * HANG,
+                (_, true) => HANG,
+                _ => 0,
+            };
             if age >= LIFE + hang {
                 return None;
             }
@@ -470,18 +537,23 @@ impl Hits {
                 (age - hang as f32).max(top)
             };
             let up = THROW * t - 0.5 * GRAVITY * t * t;
-            let turn = n.column as usize % REACH.len();
-            let gone = ((age - SETTLE) / (LIFE as f32 - SETTLE)).clamp(0.0, 1.0);
+            let gone = ((t - SETTLE) / (LIFE as f32 - SETTLE)).clamp(0.0, 1.0);
             Some(Drawn {
-                at: n.at,
-                hop: [DRIFT * REACH[turn] * t / LIFE as f32, up],
-                from: START[turn],
+                at: n.stream,
+                hop: [DRIFT * t / LIFE as f32, up],
+                from: n.half,
                 tall: n.tall,
                 amount: n.amount,
-                weight: WEIGHT[0] + (WEIGHT[1] - WEIGHT[0]) * n.share,
-                shrink: 1.0 - (1.0 - END) * gone,
+                weight: if n.killed {
+                    KILL
+                } else {
+                    WEIGHT[0] + (WEIGHT[1] - WEIGHT[0]) * n.share
+                },
+                shrink: 1.0 - (1.0 - END) * gone.powf(0.6),
                 alpha: ((1.0 - gone) * 2.5).min(1.0),
                 heavy,
+                killed: n.killed,
+                slot: n.slot,
             })
         })
     }
@@ -523,6 +595,12 @@ impl Hits {
                 crown: t.crown,
                 amount: t.total,
                 alpha: ((TOTAL_STAND - ago) as f32 / TOTAL_FADE as f32).min(1.0),
+                tall: t.tall,
+                jump: if t.killed && ago < JUMPS {
+                    1.0 + JUMP * (1.0 - ago as f32 / JUMPS as f32)
+                } else {
+                    1.0
+                },
             })
         })
     }

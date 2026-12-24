@@ -37,6 +37,8 @@ pub struct Bars {
     memory: bars::Memory,
     sight: [Sight; SLOTS],
     drawn: u32,
+    /// What keeps a bar lifted off the fighter from flickering.
+    steady: bars::Steady,
 }
 
 impl Default for Bars {
@@ -46,6 +48,7 @@ impl Default for Bars {
             memory: bars::Memory::default(),
             sight: [Sight::default(); SLOTS],
             drawn: 0,
+            steady: bars::Steady::default(),
         }
     }
 }
@@ -87,6 +90,44 @@ fn project(camera: &Camera, at: &GlobalTransform, c: &Creature, size: Vec2) -> P
         hi: hi.to_array(),
         away: crown.distance(at.translation()),
     }
+}
+
+/// The box the player's own fighter fills on the screen: none when they are
+/// down or off it.
+fn own_box(
+    sim: &crate::Sim,
+    camera: &Camera,
+    at: &GlobalTransform,
+    size: Vec2,
+) -> Option<bars::Own> {
+    let slot = sim.local_player();
+    let (now, was) = (&sim.cur.players[slot], &sim.prev.players[slot]);
+    if !sim.cur.is_present(slot) || now.health <= 0 {
+        return None;
+    }
+    let fx = |p: sim::V3| {
+        Vec3::new(
+            p.x.to_f32_for_render(),
+            p.y.to_f32_for_render(),
+            p.z.to_f32_for_render(),
+        )
+    };
+    let feet = fx(was.pos).lerp(fx(now.pos), sim.clock.alpha());
+    let tall = sim::tuning::body_height().to_f32_for_render();
+    let wide = sim::tuning::body_radius().to_f32_for_render();
+    let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+    for (side, up) in [(-1.0, 0.0), (1.0, 0.0), (-1.0, tall), (1.0, tall)] {
+        let p = feet + at.right() * (side * wide) + Vec3::Y * up;
+        if at.forward().dot(p - at.translation()) <= 0.2 {
+            return None;
+        }
+        let p = camera.world_to_viewport(at, p).ok()?;
+        (lo, hi) = (lo.min(p), hi.max(p));
+    }
+    (hi.x >= 0.0 && lo.x <= size.x && hi.y >= 0.0 && lo.y <= size.y).then(|| bars::Own {
+        lo: lo.to_array(),
+        hi: hi.to_array(),
+    })
 }
 
 impl Bars {
@@ -160,7 +201,20 @@ pub fn draw(
 
     let slim = trial.0.numbers();
     let sizes = if slim { bars::SLIM } else { bars::SIZES };
-    let laid = bars::layout_of(sizes, size.to_array(), &creatures, &fills, &seen);
+    // Room for a total over every bar while the numbers are on, and no bar
+    // on the player's own fighter.
+    let room = if slim { view::hits::TOTAL_ROOM } else { 0.0 };
+    let laid = bars::layout_clear(
+        room,
+        sizes,
+        size.to_array(),
+        &creatures,
+        &fills,
+        &seen,
+        own_box(&sim, camera, &at, size),
+        &mut memory.steady,
+        sim.cur.frame,
+    );
     memory.laid = Some(laid);
     if laid.iter().all(Option::is_none) {
         return;

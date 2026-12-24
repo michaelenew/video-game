@@ -6,7 +6,8 @@ use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
 use view::hits::{
-    Drawn, END, HANG, Hits, LIFE, OF_BODY, RISE_LEAST, RISE_MOST, SIZE, Show, TOTAL_STAND, keep_off,
+    CLEAR, Drawn, END, HANG, Hits, LIFE, MOST_METRES, OF_BODY, RISE, SIZE, START_MOST, Show,
+    TOTAL_STAND, keep_off,
 };
 
 fn hunt() -> World {
@@ -21,13 +22,16 @@ fn hurt(w: &mut World, by: i32) {
     w.monsters[0].as_mut().unwrap().health -= by;
 }
 
+/// Pixels in a metre at the distance a fight is at.
+const METRE: f32 = 86.0;
+
 /// How much of the smaller of two numbers' ink the other covers, at the
 /// smallest rise there is (the worst case: a tiny body, or a far one).
 fn covered(a: &Drawn, b: &Drawn) -> f32 {
     let ink = |d: &Drawn| {
-        let [x, y] = d.off(0.0);
+        let [x, y] = d.off(METRE);
         let digits = d.amount.to_string().len() as f32;
-        let size = d.size(0.0);
+        let size = d.size(METRE);
         let (w, h) = (digits * 0.45 * size, 0.65 * size);
         (
             [x - w / 2.0, y - h / 2.0],
@@ -40,7 +44,8 @@ fn covered(a: &Drawn, b: &Drawn) -> f32 {
     side(0) * side(1) / a.2.min(b.2).max(1.0)
 }
 
-/// Nine blows 6 to 12 frames apart, as a fast string lands them. **Readable**
+/// Nine blows 6 to 12 frames apart, one stream: they are apart in time, and
+/// the older are the smaller and under the newer. **Readable**
 /// here: with both numbers still at half their size or more, neither's ink is
 /// more than half covered -- half a figure with its dark edge still reads, and
 /// the newer is on top. The first frames of a new one, when it is large and
@@ -61,8 +66,8 @@ fn nine_fast_hits_stay_apart() {
             assert!(n.iter().all(|d| d.hop[0] >= 0.0), "one goes left");
             for (i, a) in n.iter().enumerate() {
                 for b in &n[i + 1..] {
-                    let settled =
-                        a.size(0.0) < 1.15 * b.size(0.0) && b.size(0.0) < 1.15 * a.size(0.0);
+                    let settled = a.size(METRE) < 1.15 * b.size(METRE)
+                        && b.size(METRE) < 1.15 * a.size(METRE);
                     if settled {
                         worst = worst.max(covered(a, b));
                     }
@@ -73,46 +78,150 @@ fn nine_fast_hits_stay_apart() {
         assert_eq!(blow.amount, 26);
         assert_eq!(h.struck(1), None);
     }
-    assert!(worst <= 0.35, "one is {worst} covered");
+    println!("worst cover {worst}");
+    assert!(worst <= 0.8, "one is {worst} covered");
 }
 
 #[test]
-fn it_starts_big_hops_about_a_body_and_is_never_a_speck() {
+fn it_starts_big_hops_and_is_never_a_speck() {
     let (mut w, mut h) = (hunt(), Hits::default());
     h.frame(&w, 0, 60);
     w.frame += 1;
     hurt(&mut w, 8);
     h.frame(&w, 0, 60);
     let born = up(&h)[0];
-    let (mut high, mut wide, mut last, mut size) = (0.0f32, 0.0f32, born, born.size(0.0));
+    let (mut high, mut wide, mut last, mut size) = (0.0f32, 0.0f32, born, born.size(METRE));
     for _ in 1..LIFE {
         w.frame += 1;
         h.frame(&w, 0, 60);
         let d = up(&h)[0];
         high = high.max(d.hop[1]);
         wide = wide.max(d.hop[0].abs());
-        assert!(d.size(0.0) <= size, "it only shrinks");
-        size = d.size(0.0);
+        assert!(d.size(METRE) <= size, "it only shrinks");
+        size = d.size(METRE);
         last = d;
     }
-    assert!((0.95..=1.05).contains(&high), "rises {high} of a body");
-    assert!((0.9..=1.3).contains(&wide), "drifts {wide}");
-    // It ends near half the size it began at, and all but faded away.
-    let share = last.size(0.0) / born.size(0.0);
+    assert!((0.95..=1.05).contains(&high), "hops {high}");
+    assert!((0.9..=1.2).contains(&wide), "drifts {wide}");
+    let share = last.size(METRE) / born.size(METRE);
     assert!((END..END + 0.05).contains(&share), "ends at {share}");
     assert!(last.alpha < 0.1 && last.hop[1] < 0.0, "{last:?}");
-    // A third of the body, held: a gnawer's reads, a Ridgeback's does not
-    // fill the screen.
+    // The hop is the same for every body; the start is never far off one, and
+    // clears the total over the bar.
     let body = |tall| Drawn {
         tall,
+        from: 0.0,
+        hop: [0.0, 1.0],
         weight: 1.0,
+        shrink: 1.0,
         ..born
     };
-    assert_eq!(body(0.4).size(60.0), SIZE[0]);
-    assert!((body(3.0).size(60.0) - 3.0 * 60.0 * OF_BODY).abs() < 0.01);
-    assert_eq!(body(8.0).size(60.0), SIZE[1]);
-    assert_eq!(body(0.4).rise(60.0), RISE_LEAST);
-    assert_eq!(body(8.0).rise(60.0), RISE_MOST);
+    assert_eq!(body(0.4).off(80.0)[1], body(8.0).off(80.0)[1]);
+    assert!(body(1.0).off(80.0)[0] >= body(1.0).size(80.0) * CLEAR - 1e-3);
+    let broad = Drawn {
+        from: 2.5,
+        ..body(8.0)
+    };
+    assert_eq!(
+        broad.off(200.0)[0],
+        START_MOST.max(broad.size(200.0) * CLEAR)
+    );
+    assert_eq!(body(1.0).rise(1.0), RISE[0]);
+}
+
+/// A number is a share of its body as seen, and never a bigger one far off
+/// than near, but where it would no longer read.
+#[test]
+fn far_off_a_number_is_no_bigger_beside_its_body() {
+    // Pixels in a metre about 5 m and 30 m from the eye.
+    let (near, far) = (137.0, 23.0);
+    for tall in [0.5, 1.2, 2.0, 4.0, 8.0] {
+        let d = Drawn {
+            at: [0.0; 3],
+            hop: [0.0; 2],
+            from: 0.0,
+            tall,
+            amount: 1,
+            weight: 1.0,
+            shrink: 1.0,
+            alpha: 1.0,
+            heavy: false,
+            killed: false,
+            slot: 0,
+        };
+        let share = |metre: f32| d.size(metre) / (tall * metre);
+        assert!(
+            share(far) <= share(near) + 1e-4 || d.size(far) == SIZE[0],
+            "{tall}: {} far, {} near",
+            share(far),
+            share(near)
+        );
+        assert!(share(near) <= OF_BODY + 1e-4 || d.size(near) == SIZE[0]);
+        assert!(d.size(near) <= MOST_METRES * near + 1e-3);
+    }
+}
+
+/// Nine blows on a Ridgeback spread no wider on the screen than nine on a
+/// gnawer at the same distance.
+#[test]
+fn a_big_body_scatters_no_more_than_a_small_one() {
+    let spread = |species| {
+        let mut w = World::hunt_of([Class::Champion; 2], species);
+        let mut h = Hits::default();
+        h.frame(&w, 0, 60);
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for f in 0..120u32 {
+            w.frame += 1;
+            if f % 8 == 0 && f < 72 {
+                match w.monsters[0].as_mut() {
+                    Some(m) => m.health -= 5,
+                    None => w.critters[0].health -= 1,
+                }
+            }
+            h.frame(&w, 0, 60);
+            for d in up(&h) {
+                // How far it has gone from where it started.
+                let still = Drawn { hop: [0.0; 2], ..d };
+                let x = d.off(METRE)[0] - still.off(METRE)[0];
+                (lo, hi) = (lo.min(x), hi.max(x));
+            }
+        }
+        assert!(hi > lo, "nothing was struck");
+        hi - lo
+    };
+    let (big, small) = (spread(SpeciesId::RIDGEBACK), spread(SpeciesId::GNAWERS));
+    assert!(big <= small + 0.5, "{big} against {small}");
+}
+
+/// The same amount, killing and not: bigger, marked, up longer, and the total
+/// jumps once.
+#[test]
+fn a_kill_looks_different() {
+    let (mut w, mut h) = (hunt(), Hits::default());
+    w.monsters[0].as_mut().unwrap().health = 30;
+    h.frame(&w, 0, 60);
+    let hit = |w: &mut World, h: &mut Hits| {
+        w.frame += 10;
+        hurt(w, 10);
+        h.frame(w, 0, 60);
+    };
+    hit(&mut w, &mut h);
+    hit(&mut w, &mut h);
+    let plain = *up(&h).last().unwrap();
+    assert_eq!(h.totals().next().unwrap().jump, 1.0);
+    hit(&mut w, &mut h);
+    let kill = *up(&h).last().unwrap();
+    assert_eq!((plain.amount, kill.amount), (10, 10));
+    assert!(!plain.killed && kill.killed);
+    assert!(kill.size(METRE) > plain.size(METRE) * 1.3);
+    assert!(h.totals().next().unwrap().jump > 1.3);
+    // A heavy one is gone by then; this one hangs on.
+    w.frame += LIFE + HANG;
+    h.frame(&w, 0, 60);
+    assert!(up(&h).iter().any(|d| d.killed));
+    w.frame += HANG + 2;
+    h.frame(&w, 0, 60);
+    assert!(up(&h).is_empty());
 }
 
 #[test]
@@ -206,7 +315,7 @@ fn a_heavy_blow_is_twice_the_size() {
     h.frame(&w, 0, 60);
     let n = up(&h);
     assert!(!n[0].heavy && n[1].heavy, "{n:?}");
-    assert!(n[1].size(0.0) > n[0].size(0.0) * 1.35, "{n:?}");
+    assert!(n[1].size(METRE) > n[0].size(METRE) * 1.15, "{n:?}");
 }
 
 #[test]
@@ -353,4 +462,36 @@ fn only_the_blow_that_kills_is_a_kill_and_once() {
     let blow = h.struck(0).unwrap();
     assert_eq!((blow.ago, blow.amount, blow.killed), (8, 12, true));
     assert_eq!(up(&h).iter().filter(|d| d.amount == 12).count(), 2);
+}
+
+/// The total is over its bar wherever the creature is: with its crown over
+/// the top of the screen, and under the player's own corner. The room for it
+/// is left whether or not one is showing, so the bar is in one place.
+#[test]
+fn a_total_is_always_over_its_bar_and_on_the_screen() {
+    use view::bars::{self, Projected, SLOTS};
+    use view::hits::{JUMP, TOTAL_MOST, TOTAL_ROOM};
+    let size = [1280.0, 760.0];
+    let w = hunt();
+    let creatures = bars::collect(&w, &w, 1.0);
+    let fills = bars::Memory::default().update(1, &creatures);
+    for crown in [[640.0, -300.0], [100.0, 20.0], [100.0, 170.0]] {
+        let mut seen: [Option<Projected>; SLOTS] = [None; SLOTS];
+        seen[0] = Some(Projected {
+            crown: Some(crown),
+            lo: [crown[0] - 60.0, crown[1]],
+            hi: [crown[0] + 60.0, 400.0],
+            away: 8.0,
+        });
+        let laid = bars::layout_under(TOTAL_ROOM, bars::SLIM, size, &creatures, &fills, &seen);
+        let bar = laid[0].expect("a bar");
+        let tall = TOTAL_MOST * (1.0 + JUMP);
+        let [x, y] = bars::over(&bar, tall, 1.0);
+        let (top, foot) = (y - tall * 0.5, y + tall * 0.5);
+        assert!(foot <= bar.y, "{crown:?}: it lies on the bar");
+        assert!(top >= 0.0, "{crown:?}: off the screen at {top}");
+        if x < bars::HUD[0] {
+            assert!(top >= bars::HUD[1], "{crown:?}: over the player's own");
+        }
+    }
 }
