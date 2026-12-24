@@ -78,17 +78,21 @@ fn hang(
     });
     let wood = materials.add(StandardMaterial {
         base_color: Color::srgb(0.36, 0.27, 0.17),
+        emissive: LinearRgba::rgb(0.05, 0.035, 0.02),
         perceptual_roughness: 0.9,
         ..default()
     });
-    let (body, stalk) = (meshes.add(pear()), meshes.add(Cylinder::new(0.09, 1.0)));
+    let (body, stalk) = (meshes.add(pear()), meshes.add(Cylinder::new(0.07, 1.0)));
     for k in 0..PODS.len() {
         let pod = place(k, sim::V3::ZERO);
         let tip = LIMBS[HANGS_FROM[k]].nodes[LIMBS[HANGS_FROM[k]].nodes.len() - 1];
         let tip = Vec3::new(tip.x as f32, tip.top as f32, tip.z as f32) * 0.01;
-        // Up from the pear to a knee over the way, and down to the limb's end.
+        // Up from the pear, out to one side of the way a body jumps, and down
+        // to the limb's end: nothing across the jump.
         let top = Vec3::Y * PEAR[PEAR.len() - 1].1;
-        let knee = tip.lerp(pod, 0.5) + Vec3::Y * 4.5 - pod;
+        let flat = Vec3::new(pod.x - tip.x, 0.0, pod.z - tip.z).normalize_or(Vec3::X);
+        let aside = Vec3::new(-flat.z, 0.0, flat.x);
+        let knee = tip.lerp(pod, 0.5) + aside * 3.0 + Vec3::Y * 5.0 - pod;
         commands
             .spawn((
                 Pod(k),
