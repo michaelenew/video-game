@@ -895,6 +895,10 @@ pub fn solid_mesh(
     if crate::town::whole(look.id, min, max) {
         return None;
     }
+    // A rest's crystal is drawn dark or lit by `climblight`, round its solid.
+    if look.id == ArenaId::UNDERFALL && crate::climblight::is_rest_crystal(solid) {
+        return None;
+    }
     // **The old kill on the Underfall's plain** (`sim::underfall::layout::
     // carcass`): a spine six metres long and six ribs standing off it, all
     // Sand boxes, drawn as bleached bone built inside the boxes.

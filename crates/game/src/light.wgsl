@@ -15,7 +15,15 @@
 //   it flashes (a narrow peak of a sine) and goes out, so the lake shimmers and
 //   there is never a ray.
 //
-// **Both run on the simulation's frame**: the mesh's tag (`MeshTag`, `lightwell::clock`).
+// - **The climb's lights** (`climblight.rs`, `look.x` 2): each vertex says which
+//   of five it is in the whole part of `uv_b.x` (its own phase is the rest): a
+//   glow on a surface, a mote rising, light streaming down, or a rest's mark.
+//   A vertex with a size in its normal is a speck: its four corners are one
+//   point, pushed apart on the screen, never smaller than its least pixels, so
+//   a light far off can still be counted. The tag carries a level with the
+//   frame (the top byte): how awake a slab is, or which state a rest is in.
+//
+// **All run on the simulation's frame**: the mesh's tag (`MeshTag`, `lightwell::clock`).
 // A rollback that rewinds the frame rewinds the shimmer.
 
 #import bevy_pbr::{
@@ -30,7 +38,7 @@
 #import bevy_pbr::prepass_utils
 #endif
 
-// x: 0 a beam, 1 a glint. y: the facing exponent. z: the share left between beams.
+// x: 0 a beam, 1 a glint, 2 the climb's. y: the facing exponent. z: the share left between beams.
 // w: a beam's gain.
 @group(2) @binding(0) var<uniform> look: vec4<f32>;
 // A beam: how many of each of its three waves fit round its outline. A glint:
@@ -57,6 +65,25 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     var clip = position_world_to_clip(world.xyz);
 #ifdef VERTEX_UVS_A
 #ifdef VERTEX_UVS_B
+#ifdef VERTEX_NORMALS
+    if (look.x > 1.5) {
+        let scale = length(world_from_local[0].xyz);
+        let t = f32(mesh_functions::get_tag(vertex.instance_index) & 0xffffffu) / 60.0;
+        // A mote rises from where it was laid and starts again.
+        if (floor(vertex.uv_b.x) == 1.0) {
+            let life = fract(fract(vertex.uv_b.x) + t * mote_rate(vertex.uv_b.x));
+            let up = world + vec4<f32>(0.0, life * vertex.uv_b.y * scale, 0.0, 0.0);
+            clip = position_world_to_clip(up.xyz);
+        }
+        // A speck: the normal is (metres, least pixels, 0).
+        if (vertex.normal.x > 0.0) {
+            let focal = view.clip_from_view[1][1] * view.viewport.w * 0.5;
+            let size = scale * max(vertex.normal.x * focal / max(clip.w, 0.1), vertex.normal.y);
+            let ndc = vec2<f32>(2.0 / view.viewport.z, 2.0 / view.viewport.w);
+            clip = vec4<f32>(clip.xy + vertex.uv * size * ndc * clip.w, clip.zw);
+        }
+    } else
+#endif
     if (look.x > 0.5) {
         // Sized by the mesh's own scale too, so a primer (a speck at the
         // origin, `warm`) is a speck and not a flash of every fleck at once.
@@ -89,6 +116,11 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     return out;
 }
 
+// Lives a second of a mote, each its own.
+fn mote_rate(own: f32) -> f32 {
+    return 0.20 + 0.10 * fract(fract(own) * 13.7);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> FragmentOutput {
     var tint = vec3<f32>(1.0);
@@ -106,10 +138,42 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     own = in.uv_b;
 #endif
     // Seconds of the simulation, not of the renderer.
-    let t = f32(mesh_functions::get_tag(in.instance_index) & 0xffffffu) / 60.0;
+    let tag = mesh_functions::get_tag(in.instance_index);
+    let t = f32(tag & 0xffffffu) / 60.0;
+    let level = f32(tag >> 24u) / 255.0;
 
     var a = 0.0;
-    if (look.x < 0.5) {
+    if (look.x > 1.5) {
+        let sort = floor(own.x);
+        let phase = fract(own.x);
+        // A speck's soft round shape. A surface's corners carry nought, so it
+        // is one all over (the streaming ribbons, sort 2, have their own).
+        let shape = pow(clamp(1.0 - dot(uv, uv), 0.0, 1.0), 1.5);
+        if (sort == 0.0) {
+            // A glow: its own share of it while idle, the whole when awake,
+            // and a slow breath.
+            let breath = 0.86 + 0.14 * sin(t * 2.1 + phase * TAU);
+            a = strength * shape * mix(own.y, 1.0, level) * mix(breath, 1.0, level);
+        } else if (sort == 1.0) {
+            let life = fract(phase + t * mote_rate(own.x));
+            a = strength * shape * pow(clamp(sin(life * 3.14159265), 0.0, 1.0), 0.6) * (0.75 + 0.25 * level);
+        } else if (sort == 2.0) {
+            // Light streaming down: dashes that run from the slab to their end.
+            let run = 0.5 + 0.5 * sin(TAU * (uv.y * own.y - t * 1.9 + phase));
+            let side = clamp(1.0 - uv.x * uv.x, 0.0, 1.0);
+            a = strength * level * side * (0.2 + 0.8 * run * run * run) * (1.0 - uv.y);
+        } else {
+            // A rest's mark, shown only in its state: 0 unreached, 1 next,
+            // 2 lit (the level: 0, a half, the whole).
+            if (abs(level * 2.0 - own.y) < 0.5) {
+                a = strength * shape;
+                if (own.y == 1.0) {
+                    a *= 0.62 + 0.38 * sin(t * 2.3);
+                }
+            }
+        }
+        a *= look.w;
+    } else if (look.x < 0.5) {
         let n = normalize(in.world_normal);
         let eye = normalize(view.world_position.xyz - in.world_position.xyz);
         let face = pow(clamp(dot(n, eye), 0.0, 1.0), look.y);
