@@ -14,3 +14,15 @@ are mockups, not the game.
 
 Built by Look (the body, a table in `crates/look`) and Systems (numbers,
 bar, switch). Off by default until the owner has played it.
+
+## The owner's rules of motion (2026-12-24, on 9_moves)
+
+"I like these proposals as a first pass. Most will need to alter in the
+future, but as a first cut this is good. As a rule, I think, lines need to
+streak then fade following the actual blade path, and lightning needs to
+dance. Rings should grow or shrink or move and fade depending on what makes
+sense."
+
+1. A line follows the path the blade really took, streaks in, then fades.
+2. Lightning dances: redrawn while it lives, never one frozen fork.
+3. A ring is never still: it grows, shrinks or travels, and fades.
