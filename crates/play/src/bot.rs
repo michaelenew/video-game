@@ -84,6 +84,8 @@ const WAIST_OUT: f32 = 0.5;
 const SWIM_OUT_FRAMES: u32 = 900;
 /// A swim out that has come no nearer for this long (frames) is given up.
 const SWIM_STALL: u32 = 240;
+/// A run that ends this far (metres, flat) from where it began has walked.
+const WALKED: f32 = 3.0;
 /// Ground this near (metres) a spot a climb was given up from is that spot.
 const SPENT: f32 = 4.0;
 /// Frames between looks at what is on the screen for a landmark not seen before.
@@ -1007,9 +1009,12 @@ impl Session {
                         .filter(|_| via.is_some())
                         .map_or(d, |t| flat_gap(self.w.players[0].pos.add(o), t.at));
                     // **Never arrived at without a step**: standing on the nearest dry ground to a
-                    // place in the water is not having gone there.
+                    // place in the water is not having gone there. Asked again after a walk there
+                    // that something coming into view cut short on its last step, it is.
+                    let here = self.w.players[0].pos.add(o);
                     if let (Some(t), Verb::Go, 0, true) = (&target, verb, ran, via.is_some())
                         && d > crate::path::ON_IT
+                        && !(self.held.as_ref()).is_some_and(|h| h.walked_here(t, here))
                     {
                         out = Out {
                             reason: "done",
@@ -1415,8 +1420,16 @@ impl Session {
             out.reason,
             "arrived" | "done" | "cannot" | "dead" | "won" | "over"
         );
-        self.did =
-            Some((!finished).then(|| crate::strip::Held::bot(asked_verb, target, swim, cap, ran)));
+        // Where it has walked to: this time, or the last time it was asked and has stood since.
+        let here = self.w.players[0].pos.add(self.w.map_origin());
+        let stood = target.as_ref().is_some_and(|t| {
+            (self.held.as_ref()).is_some_and(|h| h.walked_here(t, me0.pos.add(o)))
+        });
+        let walked = (stood || flat_gap(me0.pos.add(o), here) > WALKED).then_some(here);
+        self.did = Some(
+            (!finished)
+                .then(|| crate::strip::Held::bot(asked_verb, target, swim, cap, ran, walked)),
+        );
         let mut reply = format!("{note}{said}{}", self.timed(ran, &all));
         if !passed_by.is_empty() {
             let more = passed_by.len().saturating_sub(6);
