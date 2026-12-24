@@ -1364,7 +1364,7 @@ pub fn setup_bodies(
 /// its place is thrown away as soon as it lands.
 #[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are what it reads
 pub fn grow_stand_ins(
-    loading: Res<crate::load::Loading>,
+    mut loading: ResMut<crate::load::Loading>,
     server: Res<AssetServer>,
     arriving: Res<Arriving>,
     mut bodies: ResMut<Bodies>,
@@ -1391,6 +1391,12 @@ pub fn grow_stand_ins(
                 continue;
             }
         }
+        if crate::grown::model_of(sp.id).is_some() {
+            crate::platform::log(&format!(
+                "load: {}'s model has not come; its body is grown",
+                sp.name
+            ));
+        }
         let Some(grown) = crate::grown::grow(&crate::grown::Anatomy::of_species(sp)) else {
             failed.push(sp.id);
             continue;
@@ -1411,6 +1417,7 @@ pub fn grow_stand_ins(
             &mut binds,
             &mut skins,
         ));
+        loading.grew = true;
         return false;
     }
     all
@@ -1433,11 +1440,9 @@ pub fn install_models(
     if arriving.0.is_empty() {
         return;
     }
-    // One a frame: making one ready is a good part of a second on a page.
     let mut still = Vec::new();
-    let mut placed = false;
     for (id, hide, material) in std::mem::take(&mut arriving.0) {
-        let (false, Some(h), Some(m)) = (placed, meshes.get(&hide), standard.get(&material)) else {
+        let (Some(h), Some(m)) = (meshes.get(&hide), standard.get(&material)) else {
             still.push((id, hide, material));
             continue;
         };
@@ -1451,7 +1456,6 @@ pub fn install_models(
             );
             continue;
         };
-        placed = true;
         // Its textures go the way the cast's do: into the GPU's own
         // compressed formats once they have arrived.
         if let Some(sq) = squeeze.as_mut() {

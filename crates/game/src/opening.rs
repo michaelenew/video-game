@@ -28,6 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use bevy::prelude::*;
 use bevy::render::render_resource::PipelineCache;
+use bevy::render::view::RenderLayers;
 use bevy::render::{Render, RenderApp, RenderSet};
 use sim::state::MAX_PLAYERS;
 use view::opening::{lifts, settle};
@@ -40,6 +41,8 @@ pub struct Hold {
     pub camera_driven: bool,
     /// The cover is up: nothing is simulated behind it.
     held: bool,
+    /// The camera looks at [`UNSEEN`] and nothing of the world.
+    blank: bool,
     /// How long the first view took to build, in milliseconds.
     pub built_ms: f32,
     frames: u32,
@@ -56,6 +59,11 @@ impl Hold {
         self.held
     }
 
+    /// Whether the world is not being drawn at all.
+    pub fn blank(&self) -> bool {
+        self.blank
+    }
+
     /// Another map is about to be built: the cover goes up again, and the
     /// camera has yet to be put where that one starts.
     pub(crate) fn again(&mut self) {
@@ -67,6 +75,11 @@ impl Hold {
         self.lifted
     }
 }
+
+/// The layer the camera looks at while the world is being built behind the
+/// cover: only the warm-up's primers are on it (`crate::warm`), so nothing
+/// else is drawn, nor any shadow, on frames nobody can see.
+pub const UNSEEN: usize = 29;
 
 #[derive(Resource, Clone)]
 struct PipelinesIdle(Arc<AtomicBool>);
@@ -88,7 +101,11 @@ impl Plugin for OpeningPlugin {
             .add_systems(Startup, spawn_cover)
             // Before the interface is laid out, so the cover is up in the same
             // picture the new map is first missing from.
-            .add_systems(PostUpdate, hold.before(bevy::ui::UiSystem::Layout));
+            .add_systems(
+                PostUpdate,
+                hold.before(bevy::ui::UiSystem::Layout)
+                    .before(bevy::render::view::VisibilitySystems::CheckVisibility),
+            );
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             render
                 .insert_resource(PipelinesIdle(idle))
@@ -145,6 +162,8 @@ fn hold(
     real: Res<Time<Real>>,
     mut hold: ResMut<Hold>,
     mut cover: Query<&mut Node, With<Cover>>,
+    eye: Query<Entity, With<crate::MainCamera>>,
+    mut commands: Commands,
 ) {
     let wanted = sim.cur.valley.on && !hold.lifted;
     let mut held = wanted;
@@ -203,6 +222,20 @@ fn hold(
         hold.began = None;
     }
     hold.held = held;
+    // The world is drawn again once all of it is there, so that the settled
+    // frames before the cover lifts draw it, shadows and all.
+    let blank = held && !(st.is_opened() && loading.done());
+    if blank != hold.blank {
+        hold.blank = blank;
+        for eye in &eye {
+            if blank {
+                commands.entity(eye).insert(RenderLayers::layer(UNSEEN));
+            } else {
+                commands.entity(eye).remove::<RenderLayers>();
+                crate::platform::log("opening: the world is built, and drawn");
+            }
+        }
+    }
     for mut node in &mut cover {
         node.display = if held { Display::Flex } else { Display::None };
     }

@@ -1,9 +1,9 @@
-//! **The load, a piece a frame, under the opening's cover.**
+//! **The load, a few pieces a frame, under the opening's cover.**
 //!
 //! What a start builds used to be built in its first frame, which a browser
 //! draws nothing during: the page stood still for the better part of a minute
-//! and offered to be closed. So the dear things are built one to a frame while
-//! the cover is up (`crate::opening`), which says how far along it is, and the
+//! and offered to be closed. So the dear things are built a few to a frame
+//! ([`FRAME_MS`]) while the cover is up (`crate::opening`), which says how far along it is, and the
 //! first view of the land is streamed the same way (`crate::stream`, after the
 //! bodies here). With no cover to hide behind -- an arena fought on alone --
 //! everything is built in the first frame, as it was.
@@ -20,6 +20,11 @@
 use bevy::ecs::system::IntoSystem;
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
+
+/// How long a frame under the cover goes on building, in milliseconds: few
+/// frames, each still short enough that a browser does not call the page
+/// unresponsive. A piece is never cut, so a frame may run one piece over.
+const FRAME_MS: f32 = 400.0;
 
 /// How long a creature's file is waited for, once nothing else is left to
 /// build, before its stand-in is grown, in seconds.
@@ -45,6 +50,8 @@ pub struct Loading {
     waiting: Option<Instant>,
     /// Nothing is covering the build: wait for nothing.
     at_once: bool,
+    /// The last call for stand-ins grew one, and may have more to grow.
+    pub grew: bool,
 }
 
 impl Loading {
@@ -93,7 +100,8 @@ fn step(world: &mut World) {
         loading.covered = true;
         return;
     }
-    next(world);
+    let began = Instant::now();
+    while next(world) && began.elapsed().as_secs_f32() * 1000.0 < FRAME_MS {}
 }
 
 /// Whether the stage's system says it has no more to do.
@@ -106,7 +114,8 @@ fn run<M>(world: &mut World, system: impl IntoSystem<(), bool, M> + 'static) -> 
     })
 }
 
-fn next(world: &mut World) {
+/// Build the next piece; false when there is none to build this frame.
+fn next(world: &mut World) -> bool {
     let (stage, at_once) = {
         let l = world.resource::<Loading>();
         (l.stage, l.at_once)
@@ -117,20 +126,27 @@ fn next(world: &mut World) {
         Stage::Creatures => {
             if !at_once {
                 if !world.resource::<crate::stream::Stream>().is_opened() {
-                    return;
+                    return false;
                 }
                 world
                     .resource_mut::<Loading>()
                     .waiting
                     .get_or_insert_with(Instant::now);
             }
-            (run(world, crate::beast::grow_stand_ins), Stage::Done)
+            let done = run(world, crate::beast::grow_stand_ins);
+            if !done && !world.resource::<Loading>().grew {
+                // Waiting for a file: nothing more this frame.
+                return false;
+            }
+            (done, Stage::Done)
         }
-        Stage::Done => return,
+        Stage::Done => return false,
     };
     let mut loading = world.resource_mut::<Loading>();
     loading.pieces += 1;
+    loading.grew = false;
     if done {
         loading.stage = then;
     }
+    !loading.done()
 }
