@@ -342,25 +342,25 @@ mod tests {
     fn the_teachers_flash_tells_of_the_dodge() {
         for dodges in [false, true] {
             let mut w = World::bred_hunt([Class::Champion; 2], 30, 6);
+            w.players[1].health = 0;
             let mut coach = Coach::default();
-            let (mut told, mut full) = (0, w.players[0].health);
-            let mut hurt = false;
-            for f in 0..1_500 {
+            let (mut told, mut landed) = (0, 0);
+            for f in 0..3_000 {
                 let before = w.clone();
-                let bits = if dodges && (10..14).contains(&f) {
-                    Input::SHIFT | Input::A
-                } else {
-                    0
+                // Out to one side and back into its reach.
+                let bits = match f {
+                    10..14 if dodges => Input::SHIFT | Input::A,
+                    80..84 if dodges => Input::SHIFT | Input::D,
+                    _ => 0,
                 };
                 let mut all = [Input::default(); MAX_PLAYERS];
                 all[0] = Input::aimed(bits, 0);
                 w.advance(all);
-                hurt |= w.players[0].health < full;
-                full = w.players[0].health;
+                landed += u32::from(sim::breed::world::flash_landed(&before, &w, 0));
                 observe(&mut coach, &before, &w, 0);
                 told += u32::from(coach.dodge.said(w.frame, false));
             }
-            assert!(hurt, "the flash never reached them");
+            assert!(landed > 0, "the flash never reached them");
             assert_eq!(
                 told > 0,
                 !dodges,
