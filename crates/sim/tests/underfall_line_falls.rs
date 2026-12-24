@@ -20,6 +20,8 @@ fn novice() -> World {
         1,
     );
     w.players[0].kit = sim::salvage::Carry::novice();
+    // The Brackenmaw on its loop is no part of the question.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
     w
 }
 

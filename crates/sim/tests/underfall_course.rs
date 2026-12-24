@@ -24,13 +24,17 @@ use sim::underfall::course::{self, Form, Sort, Stand, Tier};
 use sim::{Class, Fx, Input, V3, World, valley};
 
 fn world(class: Class) -> World {
-    World::arrive(
+    let mut w = World::arrive(
         [class, class],
         valley::Journey::default(),
         ArenaId::UNDERFALL,
         None,
         1,
-    )
+    );
+    // Nobody else in it: the Brackenmaw on its loop is a third of a frame and
+    // no part of the question.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    w
 }
 
 fn cm(v: Fx) -> i32 {
@@ -1097,9 +1101,6 @@ fn a_fall_from_anywhere_the_novice_can_stand_is_survived() {
     let (mut runs, mut worst, mut worst_at) = (0u32, 1000, String::new());
     for class in MOVERS {
         let mut w = world(class);
-        // Nobody else in it: the Brackenmaw on its loop is a third of a frame
-        // and no part of the question.
-        w.monsters = [None; sim::monster::MAX_MONSTERS];
         for (i, s) in c.stands.iter().enumerate() {
             if !matches!(s.tier, Tier::Foot | Tier::Line) || s.sort == Sort::Pillar {
                 continue;

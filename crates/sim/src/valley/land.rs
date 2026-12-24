@@ -214,9 +214,103 @@ struct Seg {
     half: i64,
     floor_lo: Fx,
     floor_hi: Fx,
+    /// Which way it runs, a unit vector in 2^30ths, and how long it is, rounded
+    /// up: what its distance is bounded from below by ([`Seg::at_least`]).
+    dir: (i64, i64),
+    len: i64,
+    /// 2^79 over its length squared, rounded down: what [`Seg::nearest`]
+    /// multiplies by rather than divide. Nought where that is not used.
+    inverse: u64,
+}
+
+/// Which way a piece runs, a unit vector in 2^30ths, and how long it is in
+/// raw units, rounded up. Nought each for a piece of no length.
+fn run_of(a: (i64, i64), b: (i64, i64)) -> ((i64, i64), i64) {
+    let (vx, vz) = ((b.0 - a.0) as i128, (b.1 - a.1) as i128);
+    // The length in 2^20ths of a raw unit, so the direction is as good as its
+    // own 2^30ths.
+    let fine = isqrt(((vx * vx + vz * vz) as u128) << 40) as i128;
+    if fine == 0 {
+        return ((0, 0), 0);
+    }
+    let along = |v: i128| ((v << 50) / fine) as i64;
+    ((along(vx), along(vz)), (fine >> 20) as i64 + 1)
+}
+
+/// [`Seg::inverse`]: for a piece whose length squared leaves [`Seg::nearest`]'s
+/// products inside 64 bits, and long enough (a two hundred and fifty-sixth of a metre) that
+/// this does.
+fn inverse_of(a: (i64, i64), b: (i64, i64)) -> u64 {
+    let (vx, vz) = ((b.0 - a.0) as i128, (b.1 - a.1) as i128);
+    let len2 = (vx * vx + vz * vz) as u128;
+    if len2 <= 1 << 16 || len2 >= 1 << 46 {
+        return 0;
+    }
+    ((1u128 << 79) / len2) as u64
 }
 
 impl Seg {
+    /// **No nearer than this**: a bound from below on the distance
+    /// [`Seg::nearest`] measures, in raw units, with no division and no root
+    /// in it. How far off the piece's line the point is, or past its end --
+    /// and where it is both, a chord under the circle through the two. Beside
+    /// the piece, where most points are, it is the distance itself less a few
+    /// raw units: `nearest` rounds where on the piece it measures from, and
+    /// the direction is rounded here.
+    #[inline]
+    fn at_least(&self, px: i64, pz: i64) -> i64 {
+        let (wx, wz) = (px - self.a.0, pz - self.a.1);
+        // Farther than the products hold (sixteen kilometres): the box's own
+        // bound is what there is.
+        if wx.abs() >= 1 << 30 || wz.abs() >= 1 << 30 {
+            return 0;
+        }
+        let along = (wx * self.dir.0 + wz * self.dir.1) >> 30;
+        let off = ((wx * self.dir.1 - wz * self.dir.0) >> 30).abs();
+        let past = (-along).max(along - self.len).max(0);
+        let (long, short) = (off.max(past), off.min(past));
+        long.max((long * 245 + short * 71) >> 8) - 8
+    }
+
+    /// [`Seg::nearest`], with the distance squared, where 64 bits hold it all.
+    #[inline]
+    fn nearest_squared(&self, px: i64, pz: i64) -> Option<(Fx, u64)> {
+        let (vx, vz) = (self.b.0 - self.a.0, self.b.1 - self.a.1);
+        let (wx, wz) = (px - self.a.0, pz - self.a.1);
+        const ONE: i64 = Fx::ONE.raw() as i64;
+        let small =
+            vx.abs() < 1 << 24 && vz.abs() < 1 << 24 && wx.abs() < 1 << 30 && wz.abs() < 1 << 30;
+        let len2 = vx * vx + vz * vz;
+        if !small || len2 >= 1 << 47 {
+            return None;
+        }
+        let dot = (wx * vx + wz * vz).clamp(0, len2);
+        let t = if len2 == 0 {
+            0
+        } else if self.inverse != 0 {
+            // The quotient by the inverse is it or one under it, and one
+            // product says which: no division, and the same number.
+            let t = ((dot as u128 * self.inverse as u128) >> 63) as i64;
+            (t + ((t + 1) * len2 <= dot * ONE) as i64) as i32
+        } else {
+            (dot * ONE / len2) as i32
+        };
+        let cx = self.a.0 + vx * t as i64 / ONE;
+        let cz = self.a.1 + vz * t as i64 / ONE;
+        let (dx, dz) = (px - cx, pz - cz);
+        Some((Fx::from_raw(t), (dx * dx + dz * dz) as u64))
+    }
+
+    /// How high its floor is and how wide it runs, `t` of the way along.
+    #[inline]
+    fn across(&self, t: Fx) -> (Fx, Fx) {
+        let ease = t.mul(t).mul(Fx::from_int(3).sub(t.add(t)));
+        (
+            crate::math::lerp(self.ya, self.yb, ease),
+            crate::math::lerp(self.ha, self.hb, t),
+        )
+    }
+
     /// **How far along the piece (0..1) the nearest point to a map point
     /// is, and how far off it** -- the distance rounded down. Worked in
     /// 64 bits where the numbers fit (a piece of a hundred metres or so, a
@@ -224,25 +318,12 @@ impl Seg {
     /// and in 128 where they might not: the same integers either way.
     #[inline]
     fn nearest(&self, px: i64, pz: i64) -> (Fx, Fx) {
+        if let Some((t, square)) = self.nearest_squared(px, pz) {
+            let d = crate::fixed::floor_sqrt(square).min(i32::MAX as u64) as i32;
+            return (t, Fx::from_raw(d));
+        }
         let (vx, vz) = (self.b.0 - self.a.0, self.b.1 - self.a.1);
         let (wx, wz) = (px - self.a.0, pz - self.a.1);
-        const ONE: i64 = Fx::ONE.raw() as i64;
-        let small =
-            vx.abs() < 1 << 24 && vz.abs() < 1 << 24 && wx.abs() < 1 << 30 && wz.abs() < 1 << 30;
-        if small && vx * vx + vz * vz < 1 << 47 {
-            let len2 = vx * vx + vz * vz;
-            let dot = wx * vx + wz * vz;
-            let t = if len2 == 0 {
-                0
-            } else {
-                (dot.clamp(0, len2) * ONE / len2) as i32
-            };
-            let cx = self.a.0 + vx * t as i64 / ONE;
-            let cz = self.a.1 + vz * t as i64 / ONE;
-            let (dx, dz) = (px - cx, pz - cz);
-            let d = isqrt((dx * dx + dz * dz) as u128).min(i32::MAX as u128) as i32;
-            return (Fx::from_raw(t), Fx::from_raw(d));
-        }
         let (vx, vz) = (vx as i128, vz as i128);
         let (wx, wz) = (wx as i128, wz as i128);
         let len2 = vx * vx + vz * vz;
@@ -539,6 +620,7 @@ impl Land {
             for pair in way.points.windows(2) {
                 let (p, q) = (pair[0], pair[1]);
                 let raw = |v: i32| cm(v).raw() as i64;
+                let (dir, len) = run_of((raw(p.x), raw(p.z)), (raw(q.x), raw(q.z)));
                 segs.push(Seg {
                     a: (raw(p.x), raw(p.z)),
                     b: (raw(q.x), raw(q.z)),
@@ -555,6 +637,9 @@ impl Land {
                     half: cm(p.half).max(cm(q.half)).raw() as i64,
                     floor_lo: cm(p.y).min(cm(q.y)),
                     floor_hi: cm(p.y).max(cm(q.y)),
+                    dir,
+                    len,
+                    inverse: inverse_of((raw(p.x), raw(p.z)), (raw(q.x), raw(q.z))),
                 });
             }
         }
@@ -591,7 +676,7 @@ impl Land {
     /// exactly the one measuring it would give.
     ///
     /// The distance from the box bounds the distance to the piece from
-    /// below, [`rise`] never falls as it goes further, and a floor is
+    /// below, and [`Seg::at_least`] bounds it closer; [`rise`] never falls as it goes further, and a floor is
     /// between its ends.
     #[allow(clippy::too_many_arguments)]
     fn cannot_matter(
@@ -602,37 +687,65 @@ impl Land {
         trail: Fx,
         path: Fx,
         fill: Fx,
+        water: Option<Fx>,
     ) -> bool {
         let dx = (s.lo.0 - px).max(px - s.hi.0).max(0);
         let dz = (s.lo.1 - pz).max(pz - s.hi.1).max(0);
         // A raw unit less, for the rounding of where on the piece it measures.
         let near = dx.max(dz) - 1;
+        let so_far = (best, trail, path, fill, water);
+        let range = (s.floor_lo, s.floor_hi);
+        if self.no_effect(s, near, range, s.half, so_far) {
+            return true;
+        }
+        let near = s.at_least(px, pz);
+        if self.no_effect(s, near, range, s.half, so_far) {
+            return true;
+        }
+        // And with its floor and its width at the very place: all but the
+        // distance, whose root is most of what measuring a piece costs.
+        s.nearest_squared(px, pz).is_some_and(|(t, _)| {
+            let (floor, half) = s.across(t);
+            self.no_effect(s, near, (floor, floor), half.raw() as i64, so_far)
+        })
+    }
+
+    /// [`Land::cannot_matter`], of a piece known to be `near` off at the least,
+    /// with its floor between two heights and no wider than `half`.
+    #[inline]
+    fn no_effect(
+        &self,
+        s: &Seg,
+        near: i64,
+        (floor_lo, floor_hi): (Fx, Fx),
+        half: i64,
+        (best, trail, path, fill, water): (Fx, Fx, Fx, Fx, Option<Fx>),
+    ) -> bool {
         // How far off its edge, at the least.
-        let off = near - s.half;
+        let off = near - half;
         if off <= 0 || off > i32::MAX as i64 {
             return false;
         }
-        let low = s
-            .floor_lo
-            .add(self.rises[((off >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)]);
+        // The table is never over the rise it stands for.
+        let up = self.rises[((off >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)];
+        let low = floor_lo.add(up);
         if low.raw() < best.raw() {
             return false;
         }
         if s.path && s.water.is_none() {
-            let up = self.rises[((off >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)];
-            if flooded(up, s.flood.sub(s.floor_lo)) {
+            // Water let into it no higher than there is here already is none.
+            if water.is_none_or(|w| s.flood.raw() > w.raw())
+                && flooded(up, s.flood.sub(floor_lo))
+            {
                 return false;
             }
             let off = Fx::from_raw(off as i32);
             return low.raw() >= trail.raw()
                 && near >= path.raw() as i64
-                && s.floor_hi.sub(off.mul(BANK)).raw() <= fill.raw();
+                && floor_hi.sub(off.mul(BANK)).raw() <= fill.raw();
         }
-        // Water reaches up its bank as far as `wet_rise`. The table is
-        // never over the rise it stands for.
-        s.water.is_none()
-            || self.rises[((off >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)].raw()
-                >= s.wet_rise.raw()
+        // Water reaches up its bank as far as `wet_rise`.
+        s.water.is_none() || up.raw() >= s.wet_rise.raw()
     }
 
     /// Each feature's reach, as a box of land cells.
@@ -907,26 +1020,34 @@ impl Land {
 
     /// [`Land::sample`], worked out.
     fn work_out(&self, x: Fx, z: Fx) -> Sample {
-        self.work_out_with(x, z, true, true)
+        self.work_out_with::<true>(x, z, true, true)
     }
 
     /// **The ground the Sleeper lies on** (`super::dragon`): the range carved
     /// round it, without its body -- for setting its horns' stone on. Not
     /// remembered: it is asked a handful of times, as the map is laid out.
     pub fn bare_height(&self, x: Fx, z: Fx) -> Fx {
-        self.work_out_with(x, z, true, false).height
+        self.work_out_with::<true>(x, z, true, false).height
     }
 
     /// [`Land::sample`] with no Sleeper on it at all, neither carved nor
     /// lifted: for a tool that lays it out (`look`'s `sleeper` example). Not
     /// remembered.
     pub fn bare_sample(&self, x: Fx, z: Fx) -> Sample {
-        self.work_out_with(x, z, false, false)
+        self.work_out_with::<true>(x, z, false, false)
     }
 
     /// [`Land::sample`], worked out: with the range carved round the
     /// Sleeper or not, and with its body or not.
-    fn work_out_with(&self, x: Fx, z: Fx, carved: bool, body: bool) -> Sample {
+    /// `PRUNE` off, every piece near by is measured whether it can matter or
+    /// not, which must come to the same (`tests`).
+    fn work_out_with<const PRUNE: bool>(
+        &self,
+        x: Fx,
+        z: Fx,
+        carved: bool,
+        body: bool,
+    ) -> Sample {
         let (px, pz) = (x.raw() as i64, z.raw() as i64);
         let mut best = SKY_HIGH;
         let mut best_rise = SKY_HIGH;
@@ -954,29 +1075,47 @@ impl Land {
                 raised = raised.add(self.heaps[k - beyond].raise(px, pz));
             } else if k < self.segs.len() {
                 let s = &self.segs[k];
-                if self.cannot_matter(s, (px, pz), best, trail, path, fill) {
+                if PRUNE && self.cannot_matter(s, (px, pz), best, trail, path, fill, water) {
                     continue;
                 }
                 let (t, d) = s.nearest(px, pz);
-                let ease = t.mul(t).mul(Fx::from_int(3).sub(t.add(t)));
-                let floor = crate::math::lerp(s.ya, s.yb, ease);
-                let half = crate::math::lerp(s.ha, s.hb, t);
-                let r = rise(d.sub(half));
+                let (floor, half) = s.across(t);
+                let dry = s.path && s.water.is_none();
+                if dry && d.raw() < path.raw() {
+                    path = d;
+                }
+                if dry {
+                    let off = d.sub(half).max(Fx::ZERO);
+                    fill = fill.max(floor.sub(off.mul(BANK)));
+                }
+                // How far it has risen is two divisions, and the table says
+                // nearly as much for nothing: it is never over the rise. So
+                // where even the table's is no lower than the ground so far,
+                // and above whatever water the piece has, the rest is as it
+                // was.
+                let edge = d.sub(half);
+                if PRUNE && edge.raw() > 0 {
+                    let up = self.rises[((edge.raw() >> RISE_SHIFT) as usize).min(RISE_STEPS - 1)];
+                    let low = floor.add(up);
+                    let lowest =
+                        low.raw() < best.raw() || (dry && low.raw() < trail.raw());
+                    let wets = s.water.is_some() && up.raw() < s.wet_rise.raw();
+                    let floods = s.flood.raw() > DRY.raw()
+                        && water.is_none_or(|w| s.flood.raw() > w.raw())
+                        && flooded(up, s.flood.sub(floor));
+                    if !(lowest || wets || floods) {
+                        continue;
+                    }
+                }
+                let r = rise(edge);
                 let h = floor.add(r);
                 if h.raw() < best.raw() {
                     best = h;
                     best_rise = r;
                     by_pad = None;
                 }
-                if s.path && s.water.is_none() && h.raw() < trail.raw() {
+                if dry && h.raw() < trail.raw() {
                     trail = h;
-                }
-                if s.path && s.water.is_none() && d.raw() < path.raw() {
-                    path = d;
-                }
-                if s.path && s.water.is_none() {
-                    let off = d.sub(half).max(Fx::ZERO);
-                    fill = fill.max(floor.sub(off.mul(BANK)));
                 }
                 if s.flood.raw() > DRY.raw()
                     && flooded(r, s.flood.sub(floor))
@@ -1148,5 +1287,70 @@ impl Land {
                 s.water.is_some(),
             )
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **A piece passed over is a piece that changes nothing**: the land at
+    /// points all over both maps, and close about every way, worked out with
+    /// the pieces that cannot matter left out and with every one measured.
+    #[test]
+    fn leaving_out_what_cannot_matter_changes_nothing() {
+        let mut seed = 7u64;
+        let mut roll = move |span: i64| {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 20) as i64 % span
+        };
+        for atlas in [crate::atlas::underfall(), crate::atlas::valley()] {
+            let land = atlas.land.as_ref().expect("a map with land");
+            let mut asked = 0u32;
+            let mut same = |px: i64, pz: i64| {
+                let on = |v: i64| i32::try_from(v).ok().map(Fx::from_raw);
+                let (Some(x), Some(z)) = (on(px), on(pz)) else {
+                    return;
+                };
+                let (a, b) = (
+                    land.work_out_with::<true>(x, z, true, true),
+                    land.work_out_with::<false>(x, z, true, true),
+                );
+                assert_eq!(
+                    (a.height, a.rise, a.path, a.water, a.channel),
+                    (b.height, b.rise, b.path, b.water, b.channel),
+                    "at {x:?}, {z:?}"
+                );
+                for &k in land.near(x, z) {
+                    if let Some(s) = land.segs.get(k as usize) {
+                        let d = s.nearest(px, pz).1.raw() as i64;
+                        assert!(s.at_least(px, pz) <= d, "nearer than it is at {x:?}, {z:?}");
+                    }
+                }
+                asked += 1;
+            };
+            let (lo, hi) = ((atlas.lo.0, atlas.lo.1), (atlas.hi.0, atlas.hi.1));
+            let wide = |a: Fx, b: Fx| b.raw() as i64 - a.raw() as i64;
+            for _ in 0..200_000 {
+                same(
+                    lo.0.raw() as i64 + roll(wide(lo.0, hi.0)),
+                    lo.1.raw() as i64 + roll(wide(lo.1, hi.1)),
+                );
+            }
+            for s in &land.segs {
+                for k in 0..200i64 {
+                    let t = roll(1 << 16);
+                    let round = [1i64 << 16, 1 << 19, 1 << 22][(k % 3) as usize];
+                    let on = |a: i64, b: i64| a + ((b - a) * t >> 16);
+                    same(
+                        on(s.a.0, s.b.0) + roll(2 * round) - round,
+                        on(s.a.1, s.b.1) + roll(2 * round) - round,
+                    );
+                }
+            }
+            assert!(asked > 200_000, "{asked} points");
+        }
     }
 }

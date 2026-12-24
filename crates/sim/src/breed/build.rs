@@ -2827,3 +2827,47 @@ pub fn moves(g: &Genome) -> MoveSet {
     }
     d.set
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame remembered is the frame worked out, asked again, and asked
+    /// after thousands of others have been through the same places.
+    #[test]
+    fn a_frame_remembered_is_the_frame_worked_out() {
+        let axes: Vec<V3> = (0..60_000u32)
+            .map(|k| {
+                let turn = |k: u32| Fx::from_raw((k.wrapping_mul(0x9E37_79B1) >> 16) as i32);
+                let (yaw, pitch) = (turn(k), turn(k ^ 0x5555));
+                v3(
+                    cos_turns(pitch).mul(cos_turns(yaw)),
+                    sin_turns(pitch),
+                    cos_turns(pitch).mul(sin_turns(yaw)),
+                )
+            })
+            .chain([
+                V3::ZERO,
+                v3(Fx::ONE, Fx::ZERO, Fx::ZERO),
+                v3(Fx::ZERO, Fx::ONE, Fx::ZERO),
+                v3(Fx::ZERO, Fx::ONE.neg(), Fx::ZERO),
+            ])
+            .collect();
+        for _ in 0..2 {
+            for pair in axes.windows(2) {
+                for a in [pair[0], pair[1], pair[0]] {
+                    let worked = if a == v3(Fx::ONE, Fx::ZERO, Fx::ZERO) {
+                        // Laid out by hand, as it always was.
+                        (
+                            v3(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()),
+                            v3(Fx::ZERO, Fx::ONE, Fx::ZERO),
+                        )
+                    } else {
+                        frame_worked_out(a)
+                    };
+                    assert_eq!(frame(a), worked, "{a:?}");
+                }
+            }
+        }
+    }
+}

@@ -1451,6 +1451,20 @@ const CEILING_REACH: Fx = Fx::from_int(16);
 /// order.
 fn resolve_among(
     ground: &Terrain,
+    pos: V3,
+    vel: V3,
+    was_grounded: bool,
+    radius: Fx,
+    height: Fx,
+    step: Fx,
+) -> Resolved {
+    resolve_asking::<true>(ground, pos, vel, was_grounded, radius, height, step)
+}
+
+/// [`resolve_among`]; with `ASK` off, the walk through the boxes is always
+/// taken, which must come to the same (`tests::a_resolve_that_asks_first`).
+fn resolve_asking<const ASK: bool>(
+    ground: &Terrain,
     mut pos: V3,
     mut vel: V3,
     was_grounded: bool,
@@ -1497,7 +1511,7 @@ fn resolve_among(
         // the walk through every height is not taken.
         let reach = radius.add(RESOLVE_REACH);
         let (feet, head) = (pos.y, pos.y.add(height));
-        let touched = ground
+        let touched = !ASK || ground
             .near_between(
                 V3::new(pos.x.sub(reach), feet, pos.z.sub(reach)),
                 V3::new(pos.x.add(reach), head, pos.z.add(reach)),
@@ -2902,5 +2916,103 @@ impl Terrain {
             }
         }
         (pos, pos.sub(start))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **Asking first whether anything is touched changes nothing**: bodies
+    /// put in, on, under and beside boxes all over the two maps and in arenas
+    /// alone, resolved both ways, and the two queries that read only the boxes
+    /// at a body's height against reading them all.
+    #[test]
+    fn a_resolve_that_asks_first() {
+        let grounds = [
+            Terrain::placed(crate::atlas::underfall(), ArenaId::UNDERFALL.get()),
+            Terrain::placed(crate::atlas::valley(), ArenaId::HEARTH.get()),
+            Terrain::placed(crate::atlas::valley(), ArenaId::SPIRE.get()),
+            Terrain::placed(crate::atlas::valley(), ArenaId::WOOD.get()),
+            Terrain::bare(ArenaId::PROVING_GROUND.get()),
+            Terrain::bare(ArenaId::KILNWORKS.get()),
+        ];
+        let (radius, height, step) = (t::body_radius(), t::body_height(), t::step_over());
+        let mut seed = 1u64;
+        let mut roll = move |span: Fx| {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let r = (seed >> 33) as i64 % (2 * span.raw() as i64 + 1);
+            Fx::from_raw((r - span.raw() as i64) as i32)
+        };
+        let (mut moved, mut free) = (0u32, 0u32);
+        for g in &grounds {
+            let solids: Vec<Solid> = match g.atlas() {
+                Some(a) => a.solids.to_vec(),
+                None => g.arena.solids().to_vec(),
+            };
+            let tries = 60_000 / solids.len() + 1;
+            let stride = solids.len() / 60_000 + 1;
+            for s in solids.iter().step_by(stride) {
+                for k in 0..tries {
+                    let half = |a: Fx, b: Fx| Fx::from_raw((b.raw() - a.raw()) / 2);
+                    let out = Fx::ratio(1, 2);
+                    let (hx, hz) = (half(s.min.x, s.max.x), half(s.min.z, s.max.z));
+                    let at = V3::new(
+                        s.min.x.add(hx).add(roll(hx.add(out))),
+                        // Its top, its foot, or anywhere up it.
+                        match k % 3 {
+                            0 => s.max.y.add(roll(out)),
+                            1 => s.min.y.sub(height).add(roll(out)),
+                            _ => s.max.y.sub(roll(Fx::from_int(4)).abs()),
+                        },
+                        s.min.z.add(hz).add(roll(hz.add(out))),
+                    )
+                    .sub(g.origin());
+                    let vel = V3::new(
+                        roll(Fx::from_int(12)),
+                        roll(Fx::from_int(20)),
+                        roll(Fx::from_int(12)),
+                    );
+                    for was in [false, true] {
+                        let a = resolve_asking::<true>(g, at, vel, was, radius, height, step);
+                        let b = resolve_asking::<false>(g, at, vel, was, radius, height, step);
+                        assert_eq!(
+                            (a.pos, a.vel, a.grounded, a.wall, a.wall_normal),
+                            (b.pos, b.vel, b.grounded, b.wall, b.wall_normal),
+                            "{} at {at:?} going {vel:?}",
+                            g.arena.name
+                        );
+                        if a.pos == at { free += 1 } else { moved += 1 }
+                    }
+                    let holds = pos_held(g, at, radius);
+                    assert_eq!(supported_among(g, at, radius), holds, "held at {at:?}");
+                    assert_eq!(headroom(g, at, radius, height), room(g, at, radius, height));
+                }
+            }
+        }
+        assert!(moved > 50_000 && free > 50_000, "{moved} moved, {free} free");
+    }
+
+    /// [`supported_among`], reading every box round the body.
+    fn pos_held(g: &Terrain, pos: V3, radius: Fx) -> bool {
+        pos.y.sub(g.relief_at(pos.x, pos.z)).abs().raw() <= SKIN.raw()
+            || g.around(pos, radius).any(|s| {
+                s.over(pos.x, pos.z, radius) && pos.y.sub(s.max.y).abs().raw() <= SKIN.raw()
+            })
+    }
+
+    /// [`headroom`], reading every box round the body.
+    fn room(g: &Terrain, at: V3, radius: Fx, height: Fx) -> bool {
+        let (feet, head) = (at.y.add(SKIN), at.y.add(height));
+        !g.around(at, radius).any(|s| {
+            s.min.y.raw() < head.raw()
+                && s.max.y.raw() > feet.raw()
+                && match s.shape {
+                    Shape::Box => s.over(at.x, at.z, radius),
+                    _ => s.side_push(at.x, at.z, radius, feet, head).is_some(),
+                }
+        })
     }
 }
