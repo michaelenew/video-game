@@ -494,7 +494,7 @@ enum Leg {
     Out,
 }
 /// The way up, in order: indices of `seam::STONES` and `seam::SLABS`.
-const WAY: [Leg; 23] = {
+const WAY: [Leg; 24] = {
     use Leg::{Hop, Out, Ride};
     [
         Hop("A1", 0),
@@ -505,19 +505,20 @@ const WAY: [Leg; 23] = {
         Hop("B1", 5),
         Hop("B2", 6),
         Hop("B3", 7),
-        Hop("R2", 8),
+        Hop("B4", 8),
+        Hop("R2", 9),
         Ride("S2", 1),
-        Hop("R3", 9),
-        Hop("C1", 11),
-        Hop("C2", 12),
-        Hop("C3", 13),
-        Hop("R4", 14),
+        Hop("R3", 10),
+        Hop("C1", 12),
+        Hop("C2", 13),
+        Hop("C3", 14),
+        Hop("R4", 15),
         Ride("S3", 2),
-        Hop("R5", 15),
-        Hop("D1", 16),
-        Hop("D2", 17),
-        Hop("D3", 18),
-        Hop("R6", 19),
+        Hop("R5", 16),
+        Hop("D1", 17),
+        Hop("D2", 18),
+        Hop("D3", 19),
+        Hop("R6", 20),
         Ride("S4", 3),
         Out,
     ]
@@ -1444,4 +1445,384 @@ fn nothing_to_go_to_but_the_next_step() {
         }
     }
     assert!(bad.is_empty(), "{}:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// The heading from one point of the map to another, degrees: nought at `+z`
+/// (the fall), growing to the right of somebody facing it (`-x`).
+fn heading(a: (i32, i32), b: (i32, i32)) -> f32 {
+    (-(b.0 - a.0) as f32).atan2((b.1 - a.1) as f32).to_degrees()
+}
+
+/// From a heading to another, the short way round, degrees.
+fn turn(from: f32, to: f32) -> f32 {
+    (to - from + 180.0).rem_euclid(360.0) - 180.0
+}
+
+/// Where a player arrives, facing the fall.
+const ARRIVE: (i32, i32) = (300, 54000);
+
+/// The way from the grass to rest 4, stand by stand: its name, its middle,
+/// its top, and the most the way may turn there, degrees.
+fn row() -> Vec<(&'static str, (i32, i32), i32, f32)> {
+    let st = |name, k: usize, most| (name, seam::STONES[k].at, seam::STONES[k].top, most);
+    vec![
+        ("grass", ARRIVE, 125, 0.0),
+        st("A1", 0, 25.0),
+        st("A2", 1, 25.0),
+        st("R0", 3, 25.0),
+        ("lift 1's top", seam::SLABS[0].at, 4600, 56.0),
+        st("R1", 4, 56.0),
+        st("B1", 5, 56.0),
+        st("B2", 6, 56.0),
+        st("B3", 7, 56.0),
+        st("B4", 8, 56.0),
+        st("R2", 9, 56.0),
+        ("lift 2's foot", seam::SLABS[1].at, 5060, 50.0),
+        st("R3", 10, 46.0),
+        st("C1", 12, 46.0),
+        st("C2", 13, 46.0),
+        st("C3", 14, 46.0),
+        st("R4", 15, 46.0),
+    ]
+}
+
+/// **No corner in the way**: at every stand from the grass to rest 4 the way
+/// goes on within the turn [`row`] allows of the way it came, so the climb
+/// curves and never doubles back at one stone.
+#[test]
+fn the_way_turns_evenly() {
+    if !seam::LAID {
+        return;
+    }
+    let row = row();
+    let first = turn(0.0, heading(row[0].1, row[1].1));
+    assert!(first.abs() <= 21.0, "the first step is {first:.0} deg off");
+    let mut bad = Vec::new();
+    for w in row.windows(3) {
+        let t = turn(heading(w[0].1, w[1].1), heading(w[1].1, w[2].1));
+        println!("{}: {t:+.0}", w[1].0);
+        if t.abs() > w[1].3 {
+            bad.push(format!("{} turns {t:+.0}", w[1].0));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// **The next stand is in the picture** from the middle of the one before,
+/// facing the way one came: at a level look and at one fifteen degrees down,
+/// its top. Not asked at the foot of a lift's climb, where the next is forty
+/// metres overhead and the slab takes her there.
+#[test]
+fn the_next_stand_is_in_the_picture() {
+    if !seam::LAID {
+        return;
+    }
+    let w = world(None, 1);
+    let ground = w.terrain();
+    // Half a 58 degree picture, 1280 by 760: tangents up and across.
+    let (up, across) = (0.554f32, 0.934f32);
+    let row = row();
+    let at = |p: (i32, i32), y: i32| local(&w, V3::new(cm_of(p.0), cm_of(y), cm_of(p.1)));
+    let mut bad = Vec::new();
+    for s in row.windows(3) {
+        let (came, here, next) = (s[0], s[1], s[2]);
+        if next.2 - here.2 > 1000 {
+            continue;
+        }
+        let way = heading(came.1, here.1);
+        // `aim` is in turns from `+x`; a heading is from `+z` toward `-x`.
+        let yaw = ((90.0 + way).rem_euclid(360.0) / 360.0 * 65536.0) as u16;
+        for down in [0.0f32, 15.0] {
+            let pitch = (-down / 360.0 * 65536.0) as i16;
+            let look = Input::looking_at(0, yaw, pitch);
+            let feet = at(here.1, here.2);
+            let eye = sim::camera::eye_under(feet, look, Fx::ZERO, Fx::ZERO, &ground);
+            let d = at(next.1, next.2).sub(eye);
+            let (dx, dy, dz) = (f(d.x), f(d.y), f(d.z));
+            let (yr, pr) = ((90.0 + way).to_radians(), (-down).to_radians());
+            let flat = dx * yr.cos() + dz * yr.sin();
+            let side = -dx * yr.sin() + dz * yr.cos();
+            let fwd = flat * pr.cos() + dy * pr.sin();
+            let vert = -flat * pr.sin() + dy * pr.cos();
+            if !(fwd > 0.0 && (side / fwd).abs() < across && (vert / fwd).abs() < up) {
+                bad.push(format!(
+                    "from {} at {down} down, {} is out of the picture ({:.2} across, {:.2} up)",
+                    here.0,
+                    next.0,
+                    side / fwd,
+                    vert / fwd
+                ));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// **Nothing but the next** from the grass, A1, A2 and rest 0: within 30
+/// degrees of the way to it, and within a jump and a half (9.5 m), no solid
+/// knee high to a jump high stands that is not the climb's next.
+#[test]
+fn from_the_first_stands_nothing_else_is_ahead() {
+    if !seam::LAID {
+        return;
+    }
+    let w = world(None, 1);
+    let ground = w.terrain();
+    let o = w.map_origin();
+    let row = row();
+    let cm_at = |v: Fx| (f(v) * 100.0).round() as i32;
+    let mut bad = Vec::new();
+    for s in row.windows(2).take(4) {
+        let (here, next) = (s[0], s[1]);
+        let feet = local(&w, V3::new(cm_of(here.1.0), cm_of(here.2), cm_of(here.1.1)));
+        let way = heading(here.1, next.1);
+        for thing in ground.around(feet, Fx::from_int(10)) {
+            let (mx, mz) = thing.middle();
+            let m = (cm_at(mx.add(o.x)), cm_at(mz.add(o.z)));
+            let far = ((m.0 - here.1.0) as f32).hypot((m.1 - here.1.1) as f32) / 100.0;
+            let top = f(thing.max.y);
+            let stands = here.2 as f32 / 100.0;
+            // Its own stone, the next with its second piece, and the
+            // crystals, apart.
+            let at = |a: (i32, i32), by: i32| (m.0 - a.0).abs() <= by && (m.1 - a.1).abs() <= by;
+            let crystal = (0..RESTS.len()).any(|k| {
+                let c = seam::crystal_at(k);
+                at((cm_at(c.x), cm_at(c.z)), 60)
+            });
+            let piece = next.0 == "A2" && at(seam::STONES[2].at, 10);
+            if at(here.1, 30) || at(next.1, 30) || crystal || piece {
+                continue;
+            }
+            if far <= 9.5
+                && top > stands + 0.5
+                && top < stands + 4.0
+                && turn(way, heading(here.1, m)).abs() < 30.0
+            {
+                bad.push(format!("from {}: a top of {top:.1} at {m:?}", here.0));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Falls from open air well under rest `k` and answers where it is set down,
+/// if the light takes it.
+fn fall_under(w: &mut World, k: usize) -> Option<V3> {
+    let top = rest(w, k);
+    let p = &mut w.players[0];
+    p.pos = top.add(V3::new(Fx::ZERO, Fx::from_int(-12), Fx::from_int(-14)));
+    p.vel = V3::ZERO;
+    p.grounded = false;
+    p.falling_from(top.y);
+    let mut drawn = false;
+    for _ in 0..900 {
+        idle(w, 1);
+        let p = w.players[0];
+        drawn |= p.drawn > 0;
+        if drawn && p.drawn == 0 {
+            return Some(p.pos);
+        }
+    }
+    None
+}
+
+/// **A slab ridden to its top has lit the rest it goes to**: ride each, fall,
+/// and be drawn back to the upper rest, never the one the slab left. A body
+/// only on it as it passes counts, jumping on near the top and off again; one
+/// the light is drawing back past it does not.
+#[test]
+fn riding_to_the_top_lights_the_rest() {
+    if !seam::LAID {
+        return;
+    }
+    for (name, class) in bodies() {
+        // (The last slab goes out on to the lid, to no rest.)
+        for k in 0..SLABS.len() - 1 {
+            let lit = 2 * k as u8 + 2;
+            let mut w = ride(class, k, frames_of(k));
+            assert_eq!(w.players[0].lit, lit, "{name} at slab {k}'s top");
+            let top = rest(&w, 2 * k + 1);
+            let at = fall_under(&mut w, 2 * k + 1).expect("caught");
+            assert!(
+                at.sub(top).flat_len() < Fx::from_int(5) && at.y == top.y,
+                "{name}: from slab {k}'s top, ended {at:?} for {top:?}"
+            );
+
+            // On and off again: down on to it with the rest below still lit.
+            let mut w = ride(class, k, frames_of(k));
+            let slab = mid(&slab_box(&w, k));
+            let p = &mut w.players[0];
+            p.lit = lit - 1;
+            p.pos = slab.add(V3::new(Fx::ZERO, Fx::ratio(1, 5), Fx::ZERO));
+            p.vel = V3::ZERO;
+            p.grounded = false;
+            p.falling_from(p.pos.y);
+            for _ in 0..30 {
+                w.advance([Input::new(0), Input::new(0)]);
+                if w.players[0].grounded {
+                    break;
+                }
+            }
+            w.advance([Input::new(Input::SPACE), Input::new(0)]);
+            w.advance([Input::new(Input::SPACE), Input::new(0)]);
+            assert_eq!(w.players[0].lit, lit, "{name}: passing on slab {k}");
+
+            // Drawn back as light over the slab at its top: nothing is lit.
+            let mut w = ride(class, k, frames_of(k));
+            let slab = mid(&slab_box(&w, k));
+            let p = &mut w.players[0];
+            p.lit = lit - 1;
+            p.pos = slab;
+            p.grounded = true;
+            (p.drawn, p.drawn_of, p.drawn_way) = (60, 120, 0);
+            idle(&mut w, 1);
+            assert!(w.players[0].drawn > 0, "{name}: drawn past slab {k}");
+            assert_eq!(
+                w.players[0].lit,
+                lit - 1,
+                "{name}: lit as light at slab {k}"
+            );
+        }
+    }
+}
+
+/// `seam::leaving` puts a point on every rest's rim and faces it at what
+/// comes next.
+#[test]
+fn every_rest_says_where_one_goes_on() {
+    for k in 0..RESTS.len() {
+        let ((x, y, z), yaw) = seam::leaving(k);
+        let r = &RESTS[k];
+        assert_eq!(y, r.top, "rest {k}");
+        let next = if k % 2 == 0 {
+            SLABS[k / 2].at
+        } else {
+            seam::STONES[seam::burst(k).start].at
+        };
+        let way = (yaw as f32 * 0.36).to_radians();
+        let want = ((next.1 - r.at.1) as f32).atan2((next.0 - r.at.0) as f32);
+        let off = (way - want).to_degrees();
+        assert!(
+            ((off + 180.0).rem_euclid(360.0) - 180.0).abs() < 10.0,
+            "rest {k}: {off:.0} deg off the next"
+        );
+        // On the rim: a hand's breadth and a half inside is stone, as far
+        // outside is air.
+        let pieces = |px: f32, pz: f32| {
+            seam::STONES.iter().filter(|s| s.top == r.top).any(|s| {
+                let (dx, dz) = (px - s.at.0 as f32, pz - s.at.1 as f32);
+                if s.wide == 0 {
+                    return dx.hypot(dz) <= s.half as f32;
+                }
+                let t = (s.yaw as f32 * 0.36).to_radians();
+                (dx * t.cos() + dz * t.sin()).abs() <= s.half as f32
+                    && (dz * t.cos() - dx * t.sin()).abs() <= s.wide as f32
+            })
+        };
+        let at = |by: f32| pieces(x as f32 + by * want.cos(), z as f32 + by * want.sin());
+        assert!(at(-30.0), "rest {k}: ({x}, {z}) is out over the air");
+        assert!(!at(30.0), "rest {k}: ({x}, {z}) is in from the rim");
+    }
+}
+
+/// Walks a Novice from `(x, z)` at the first step's middle, jumping once
+/// `short` metres short of the shore's lip (nought: never); answers whether it
+/// ends on the first step, its top or one of its lips.
+fn comes_on(x: f32, z: f32, short: f32) -> bool {
+    let first = &seam::STONES[0];
+    let mut w = world(None, 1);
+    let at = local(
+        &w,
+        V3::new(
+            cm_of((x * 100.0) as i32),
+            Fx::from_int(3),
+            cm_of((z * 100.0) as i32),
+        ),
+    );
+    put(&mut w, 0, at);
+    w.players[0].grounded = false;
+    idle(&mut w, 90);
+    let on = |w: &World, t: &seam::Stone| {
+        let at = w.players[0].pos.add(w.map_origin());
+        (f(at.y) - t.top as f32 / 100.0).abs() < 0.1
+            && (f(at.x) - t.at.0 as f32 / 100.0).hypot(f(at.z) - t.at.1 as f32 / 100.0)
+                < t.half as f32 / 100.0 + 0.3
+    };
+    let mut held = 0;
+    let mut jumped = false;
+    for _ in 0..900 {
+        let p = w.players[0].pos.add(w.map_origin());
+        // Short of the nearest of them.
+        let gap = seam::LIPS
+            .iter()
+            .map(|l| {
+                (f(p.x) - l.at.0 as f32 / 100.0).hypot(f(p.z) - l.at.1 as f32 / 100.0)
+                    - l.half as f32 / 100.0
+            })
+            .fold(f32::MAX, f32::min);
+        if short > 0.0 && !jumped && gap <= short && w.players[0].grounded {
+            (jumped, held) = (true, 25);
+        }
+        let mut bits = Input::W;
+        if held > 0 {
+            held -= 1;
+            bits |= Input::SPACE;
+        }
+        let yaw = toward_of(p, V3::new(cm_of(first.at.0), p.y, cm_of(first.at.1)));
+        w.advance([Input::aimed(bits, yaw), Input::new(0)]);
+        if w.players[0].grounded && (on(&w, first) || seam::LIPS.iter().any(|l| on(&w, l))) {
+            return true;
+        }
+    }
+    false
+}
+
+/// **The first step cannot be missed**: from ten places along the shore
+/// between (-5, 541) and (7.5, 547) and six in the water about it, a Novice
+/// holding toward its middle ends on it, its top or a lip, with one jump from
+/// about a metre short (and often with none). No reeds stand within 6 m.
+#[test]
+fn the_first_step_is_met_from_the_shore_and_the_water() {
+    if !seam::LAID {
+        return;
+    }
+    let first = &seam::STONES[0];
+    for p in sim::underfall::growth::table() {
+        let far = ((p.x - first.at.0) as f32).hypot((p.z - first.at.1) as f32) / 100.0;
+        assert!(
+            p.kind != sim::underfall::growth::Kind::Reed || far > 6.0,
+            "reeds at ({}, {})",
+            p.x,
+            p.z
+        );
+    }
+    let shore: [(f32, f32); 10] = [
+        (-5.0, 541.0),
+        (-3.5, 541.0),
+        (-2.0, 540.5),
+        (-0.5, 540.0),
+        (1.0, 540.0),
+        (3.0, 540.0),
+        (4.5, 541.0),
+        (5.5, 542.5),
+        (6.5, 544.5),
+        (7.5, 547.0),
+    ];
+    let water: [(f32, f32); 6] = [
+        (-10.8, 539.6),
+        (-10.0, 543.0),
+        (-8.6, 550.0),
+        (3.9, 554.5),
+        (3.9, 552.0),
+        (2.2, 551.0),
+    ];
+    let mut bad = Vec::new();
+    for (x, z) in shore.into_iter().chain(water) {
+        let got: Vec<bool> = [0.0f32, 1.0].map(|s| comes_on(x, z, s)).into();
+        println!("from ({x}, {z}): walking {}, one jump {}", got[0], got[1]);
+        if !got[1] {
+            bad.push((x, z));
+        }
+    }
+    assert!(bad.is_empty(), "not on it from {bad:?}");
 }

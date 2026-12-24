@@ -284,7 +284,7 @@ class WalkStatusTest(unittest.TestCase):
 
     def test_a_death_on_the_underfall_is_not_an_ending(self):
         dead = "    ev +1 dead you died\n    woke: dead t=700\n"
-        for scn in ("underfall", "underfall_walk", "underfall_lake", "underfall_hill", "shelf"):
+        for scn in ("underfall", "underfall_walk", "underfall_lake", "underfall_hill", "underfall_root", "shelf"):
             self.assertEqual(self.run_world(scn, dead).returncode, 1, scn)
         self.assertEqual(self.run_world("gnawers", dead).returncode, 0)
 
@@ -305,6 +305,15 @@ class PinTest(unittest.TestCase):
             self.assertNotIn("echo: start", r)
             self.assertIn("scenario: underfall", s.call("list"))
             self.assertIn("echo: start underfall elementalist", s.call("start underfall elementalist"))
+            self.assertIn("pinned", s.call("start underfall top novice"))
+            with open(pin, "w") as f:
+                f.write("underfall novice\n")
+            for other in ("start underfall top novice", "start underfall champion",
+                          "obs; start underfall top novice"):
+                r = s.call(other)
+                self.assertIn("error pinned: this slot plays only `start underfall novice`.", r)
+                self.assertNotIn("echo", r)
+            self.assertIn("echo: start underfall novice", s.call("start underfall novice"))
             os.remove(pin)  # a runner clears it, no restart
             self.assertIn("echo: start underfall_walk x", s.call("start underfall_walk x"))
             s.close()

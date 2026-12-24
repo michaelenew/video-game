@@ -89,7 +89,13 @@ fn walk_out(w: &mut World, at: (f32, f32), top: i32, dir: (f32, f32), jump: bool
         w.advance([Input::looking_at(keys, aim, 0), Input::new(0)]);
         let p = &w.players[0];
         let y = p.pos.y.to_f32_for_render();
-        if !p.grounded {
+        if p.banked > 0 {
+            // Feet on a bank too steep to stand on: a slide, which costs
+            // nothing and is no fall. What it cost is asked all the same.
+            out.hp = out.hp.max(health - p.health);
+            off = None;
+            last_y = y;
+        } else if !p.grounded {
             off.get_or_insert(last_y);
         } else {
             if let Some(q) = off.take() {

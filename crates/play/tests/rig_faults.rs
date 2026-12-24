@@ -271,15 +271,12 @@ fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
 /// the line. Where it runs out it says so, and says no more than that.
 #[test]
 fn a_climb_goes_on_past_its_landmarks_height_to_the_top_of_the_steps() {
-    // The old climb's: stepping stones past the landmark's height. The
-    // one-minute climb has slabs there, which `climb waterfall` does not
-    // ride; `climb course` does (`tests/climb_seam.rs`). For Rig to rule.
-    if sim::underfall::seam::LAID {
-        return;
-    }
     let c = sim::underfall::course::course();
     // The first stone of the line over the waterfall's top (the 65th, y 142, until round 12's
     // line was eased: it has more, lower stones; the stone is found, not numbered).
+    // On the one-minute climb it is the rest the third slab stops at, and the line goes on from
+    // it by stones to the last rest, where only a slab goes higher (`climb` rides none).
+    let laid = sim::underfall::seam::LAID;
     let first_over = *c
         .line
         .iter()
@@ -303,7 +300,12 @@ fn a_climb_goes_on_past_its_landmarks_height_to_the_top_of_the_steps() {
         }
     }
     let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
-    assert!(y > 180.0, "the line goes on from over the fall: y {y}");
+    let end = if laid {
+        sim::underfall::seam::RESTS[6].top as f32 / 100.0 - 0.5
+    } else {
+        180.0
+    };
+    assert!(y > end, "the line goes on from over the fall: y {y}");
     assert_eq!(reason(&r), "done", "{r}");
     let w = why(&r);
     assert!(w.contains("past the top of waterfall (y 135 m)"), "{w}");
@@ -376,4 +378,20 @@ fn a_bot_on_a_shelf_over_its_waist_swims_out_too() {
         "{r}"
     );
     assert!(ran(&r) > 0, "{r}");
+}
+
+/// From where one wakes, half a kilometre from the fall, `climb waterfall` is a walk first: it
+/// went up the stones nearest, to the ledge one woke on (four times over, two walkers).
+#[test]
+fn a_climb_to_a_far_landmark_says_to_go_there_first() {
+    let mut s = underfall();
+    s.run("step 10");
+    look_round(&mut s);
+    let r = s.run("climb waterfall 60s");
+    assert_eq!(reason(&r), "cannot", "{r}");
+    assert!(
+        why(&r).contains(" m off: `go waterfall` first, then `climb waterfall`"),
+        "{r}"
+    );
+    assert_eq!(ran(&r), 0);
 }

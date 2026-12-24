@@ -2600,3 +2600,77 @@ Underfall round 13 goes now.
 - The owner on numbers: favourite is body + numbers + thin bar; asked
   for the arc of Ragnarok/MapleStory, tighter. Two mockups sent (a
   tight hop, a stack); waiting for their choice.
+
+## 2026-12-24 16:46 UTC — Look's offer 30 merged: the roof's pinholes closed, no poles, rocks are rocks
+
+- Merged whole: `claude/world-picture` 1b957984. My gate on the line:
+  PASS 734 s, 3,560 passed, TIMING OK. Lead's page load: built fresh,
+  "build 1b95798", clean; the tree stands with its bark (I asked: an
+  offered picture was from before the tree; the lead now captions
+  every picture with its commit).
+- The roof is cut as one sheet: 265 open sides where 51,613 were, a
+  test with a ceiling of 400. It builds in 0.91 s against 0.83: taken.
+  Columns of light fade within 25 m. Only layout::STEMS are trunks.
+- The owner on the hit sheet (docs/world/hits): all six kinds as a
+  first cut; lines follow the blade's real path, streak and fade;
+  lightning dances; rings grow, shrink or move, and fade. With Look.
+- The environment: image search and picture hosts allowed at the
+  owner's word (two Reddit hosts refused by the tool).
+
+## 2026-12-24 17:00 UTC — The owner on characters; offers waiting
+
+- The owner: "The game will become that you build your character then
+  fight with that character. People will have multiple characters
+  though. Fast class switching remains a dev feature for now". So no
+  class change in play outside dev mode; versus does not offer one
+  between rounds. No character screen yet.
+- Waiting for my gate, in order: Rig's a53ccfc3 (running; carries
+  Underfall's 5127570a, the climb's new start), Systems' offer 13
+  (14807b27, the HUD with the top left), Engine's 0652dcc9 (the slide;
+  waits on its page load).
+- Rig's walks: all five who climbed by hand ask where a jump lands or
+  which stone is next; 7 of 11 from waking wanted to help the hunter.
+
+## 2026-12-24 17:03 UTC — Rig's offer merged, with the climb's new start
+
+- Merged whole: `claude/world-rig` a53ccfc3, which holds Underfall's
+  5127570a (the climb without its dead-end boulders; Underfall stands
+  behind it). My gate on the line 93e59c3c: PASS 889 s, 3,586 passed,
+  TIMING OK. No page load of it (it draws the line less some boulders).
+- Testers make their own jumps (`hop`), a long walk says what it
+  passed, `go` no longer plans over unseen ground.
+- Known in the climb: two sharp turns lose people; grey blocks ahead
+  of the second stone read as steps. Underfall's next head mends them.
+
+## 2026-12-24 17:22 UTC — Systems' offer 13 merged: the HUD with the owner's top left
+
+- Merged whole: `claude/world-systems` 15f3c1dd (tested head 14807b27).
+  My gate on the line 5d201c9e: PASS 751 s, 3,595 passed, TIMING OK.
+  Lead's page: built from 14807b27, every step, exit 0.
+- The class is a gold label over a framed bar with a heart; red under
+  a quarter. One face, the taller fade, a drawn mouse on the tiles,
+  versus asks once, small screens, Tab changes no class in a lone game.
+- Still wrong: the slice a hit took is very bright; the bar short at
+  phone width; no person has played it.
+- Trials seen, not offered: Systems' numbers (Ragnarok's hop, a yellow
+  total, thin bar), Look's cut (streak, shards, rings; a miss shows
+  nothing). Rig: the Shelf crossing is dull in itself (21 s of 68 with
+  nothing within 60 m).
+
+## 2026-12-24 17:38 UTC — Engine's slide merged; the owner on the numbers
+
+- Merged, fast-forward: `claude/world-engine` 02ad2852, which sat on
+  the line 0bf6885a. Lead's gate there: PASS 1,068 s, 3,598 passed.
+  Page: every step at 0652dcc9, before the line was merged in.
+- A slope too steep to walk carries you down at 4.5 m/s and can be
+  jumped off; the herd is out of the tree's root; the page is 12.6 MB
+  (was 21.6); the link's ten seconds start when the answer comes.
+- I stopped my own gate of Creature's 22be4830 (it was on the old
+  line) and start it again on this one.
+- The owner on the hit numbers: "Killing blows look different. The
+  waterfall is about right, but on the ridgeback the numbers scatter a
+  lot ... it makes it read chaotic. I also need to make sure distant
+  hits don't produce numbers that are large relative to the body" and
+  "the total switches from above to below the bar at one point. Should
+  be consistent". With Systems: one start, one path, size by distance,
+  the total always above.

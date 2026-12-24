@@ -16,6 +16,7 @@
 //! whichever of a wreck piece or a part is nearer (`novice::take_either`).
 
 use bevy::prelude::*;
+use look::beacon;
 use sim::keep::Item;
 use tend::{Kept, hunger_word, item_name, species_name};
 
@@ -54,7 +55,7 @@ pub struct Shapes {
     pink: Handle<StandardMaterial>,
     grown: Handle<StandardMaterial>,
     bars: Handle<StandardMaterial>,
-    beams: [Handle<StandardMaterial>; 3],
+    beams: [[Handle<StandardMaterial>; beacon::STEPS]; 3],
 }
 
 fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
@@ -66,9 +67,21 @@ fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<Stan
     })
 }
 
-fn light(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
+/// A column of light in each of its strengths (`look::beacon`).
+fn light(
+    materials: &mut Assets<StandardMaterial>,
+    rgb: [f32; 3],
+) -> [Handle<StandardMaterial>; beacon::STEPS] {
+    std::array::from_fn(|step| beam(materials, rgb, beacon::alpha(step)))
+}
+
+fn beam(
+    materials: &mut Assets<StandardMaterial>,
+    rgb: [f32; 3],
+    alpha: f32,
+) -> Handle<StandardMaterial> {
     materials.add(StandardMaterial {
-        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], 0.3),
+        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], alpha),
         emissive: LinearRgba::rgb(rgb[0] * 2.0, rgb[1] * 2.0, rgb[2] * 2.0),
         alpha_mode: AlphaMode::Blend,
         unlit: true,
@@ -122,7 +135,7 @@ pub fn setup(
         ));
         commands.spawn((
             Mesh3d(shapes.beam.clone()),
-            MeshMaterial3d(shapes.beams[0].clone()),
+            MeshMaterial3d(shapes.beams[0][0].clone()),
             Transform::default(),
             Visibility::Hidden,
             bevy::pbr::NotShadowCaster,
@@ -154,10 +167,7 @@ pub fn setup(
     commands.insert_resource(shapes);
     commands.spawn((
         Text::new(""),
-        TextFont {
-            font_size: 16.0,
-            ..default()
-        },
+        crate::typeface::reading(crate::typeface::SMALL),
         TextColor(Color::srgba(0.97, 0.95, 0.88, 0.95)),
         Node {
             position_type: PositionType::Absolute,
@@ -166,6 +176,7 @@ pub fn setup(
             max_width: Val::Px(620.0),
             ..default()
         },
+        crate::typeface::SHADOW,
         LineText,
         crate::voice::Hushed,
     ));
@@ -291,11 +302,16 @@ pub fn place(
             *vis = Visibility::Hidden;
             continue;
         };
-        let want = &shapes.beams[kind_of(item).1];
+        let from = fx3(sim.cur.players[sim.local_player()].pos) - fx3(at);
+        let Some(column) = beacon::column(Vec2::new(from.x, from.z).length()) else {
+            *vis = Visibility::Hidden;
+            continue;
+        };
+        let want = &shapes.beams[kind_of(item).1][column.step];
         *tr = Transform {
             translation: fx3(at) + Vec3::new(0.0, BEAM * 0.5, 0.0),
             rotation: Quat::IDENTITY,
-            scale: Vec3::new(1.0, BEAM, 1.0),
+            scale: Vec3::new(column.width, BEAM, column.width),
         };
         *vis = Visibility::Inherited;
         if mat.0 != *want {
@@ -407,7 +423,7 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineTex
         }
         return;
     }
-    let s = lines(&sim, "[X take  Z feed]").join("\n");
+    let s = crate::typeface::set(&lines(&sim, "[X take  Z feed]").join("\n"));
     if t.0 != s {
         *t = Text::new(s);
     }

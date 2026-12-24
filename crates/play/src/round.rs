@@ -286,6 +286,11 @@ impl Session {
                     break;
                 }
             }
+            // Each bearing has been on the screen, not only the last: `go` told walkers to look
+            // round, and they did, and it had kept one view in eight (2026-12-24).
+            if !stopped {
+                self.remember_screen();
+            }
         }
         let (reason, ev) = self.stop_reason(&evs, false);
         self.settle(reason, ran, ev, None);
