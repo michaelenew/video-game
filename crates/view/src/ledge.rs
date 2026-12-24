@@ -348,6 +348,92 @@ fn move_shoulders(pose: &mut Pose, skeleton: &Skeleton, to: V3) {
     }
 }
 
+/// The haul's shape at its turns: how far through it, the shoulders over the
+/// lip and past it (metres; below nought is the water's side), how far the
+/// trunk leans, how far the right knee has come over, and how far the left
+/// still kicks.
+#[rustfmt::skip]
+const HAUL: [(f32, [f32; 5]); 5] = [
+    // The hands slap on to the bank, the body still low in the water.
+    (0.00, [-0.16, -0.30, 14.0, 0.0, 1.0]),
+    // The pull: elbows out and bent, the chin over the lip.
+    (0.25, [ 0.02, -0.25, 24.0, 0.0, 0.8]),
+    // The press: the arms straight under her, the chest up over the bank.
+    (0.55, [ 0.44, -0.06, 34.0, 0.15, 0.0]),
+    // A knee over, the weight going forward on to it.
+    (0.74, [ 0.46,  0.14, 50.0, 1.0, 0.0]),
+    // Pushing up off it: the stand is blended in from here.
+    (1.00, [ 0.80,  0.30, 30.0, 0.6, 0.0]),
+];
+
+/// The share of the haul over which she comes up on to her feet, and over
+/// which her hands leave the bank.
+const STANDING: (f32, f32) = (0.72, 1.0);
+const LETTING_GO: (f32, f32) = (0.74, 0.90);
+
+fn eased(t: f32, (from, to): (f32, f32)) -> f32 {
+    let k = ((t - from) / (to - from)).clamp(0.0, 1.0);
+    k * k * (3.0 - 2.0 * k)
+}
+
+fn haul_at(t: f32) -> [f32; 5] {
+    let i = HAUL.iter().rposition(|k| k.0 <= t).unwrap_or(0);
+    let (a, b) = (HAUL[i], HAUL[(i + 1).min(HAUL.len() - 1)]);
+    let k = eased(t, (a.0, b.0.max(a.0 + 1e-3)));
+    std::array::from_fn(|c| a.1[c] + (b.1[c] - a.1[c]) * k)
+}
+
+/// **Out of the water on to a bank** (`sim::state::Grip::Out`): a haul, not
+/// the ledge's climb. The hands on the lip, the chest up over them, a knee
+/// over, and up to stand in `stood`. `t` is how far through the simulation's
+/// own climb she is, nought to one.
+///
+/// The simulation lifts her feet straight up the face and then carries them
+/// in over the top, so the lip comes down to her and goes back under her:
+/// everything here is placed against the lip as it is now, and the legs hang
+/// below it wherever that leaves them.
+pub fn haul(stood: Pose, class: sim::Class, rim: &Rim, t: f32) -> Pose {
+    let t = t.clamp(0.0, 1.0);
+    let skeleton = skeleton_for(class);
+    let lip = rim.at(0.0);
+    let [over, past, lean, knee, kick] = haul_at(t);
+    // The left leg beats once or twice as it is dragged up.
+    let beat = (t * 22.0).sin() * kick;
+    let thigh = |to: f32| lean * 0.8 + (to - lean * 0.8) * knee;
+    let mut pose = Pose::rest()
+        .root(lean * 0.6, 0.0, -7.0 * knee)
+        .spine(lean * 0.4, 0.0, 4.0 * knee)
+        .chest(0.0, 0.0, 4.0 * knee)
+        .head(-lean * 0.75, 0.0, 0.0)
+        .hip_l(lean * 0.8 + 14.0 * beat, 6.0, 0.0)
+        .knee_l(22.0 + 20.0 * beat.abs() + 14.0 * knee)
+        .hip_r(thigh(104.0) - 14.0 * beat, 6.0 + 34.0 * knee, 0.0)
+        .knee_r(26.0 + 98.0 * knee + 16.0 * beat.abs())
+        .ankles(30.0, 0.0, 0.0);
+    move_shoulders(&mut pose, &skeleton, [lip[0], lip[1] + over, lip[2] + past]);
+    let pose = pose.clamped(&skeleton);
+    let pose = pose.blend(&crate::play::same_reading(stood, &pose), eased(t, STANDING));
+
+    let hands = 1.0 - eased(t, LETTING_GO);
+    if hands <= 0.0 {
+        return pose;
+    }
+    let skin = solve(&skeleton, &pose);
+    let half =
+        (skin.origin[Joint::ArmL.index()][0] - skin.origin[Joint::ArmR.index()][0]).abs() * 0.5;
+    let mut held = pose;
+    for left in [true, false] {
+        let [upper, _, _] = arm_of(left);
+        let side = skin.origin[upper.index()][0].signum();
+        let x = side * (half + 0.08);
+        let inward = rim.inward(x);
+        let palm = math::add(rim.palm(x, 0.0), math::scale(inward, 0.06));
+        let fingers = math::normalize_or([inward[0], -0.1, inward[2]], [0.0, 0.0, 1.0]);
+        lay_hand(&mut held, &skeleton, left, side, palm, fingers);
+    }
+    pose.blend(&crate::play::same_reading(held, &pose), hands)
+}
+
 /// **`base` with its hands on `rim`** and its body hung from them.
 ///
 /// `along` is how fast she is going across the edge (to her `+x`), and `time`

@@ -22,3 +22,17 @@ Every other place's mist is built as it was.
 Still wrong: at rest 0 what is left is the sheet itself, a flat pale wall with a ruled foot and ruled rows, and the streaks on it
 are soft bars; the fighter is not drawn in this shot (the camera is inside the rest's pose). From the ledge the foot's mist is a
 little dimmer than it was. Frame cost not measured (25 more draws at most, in the Underfall).
+
+## The climb out of the water (WORK IN PROGRESS: never seen in the game)
+
+`view::ledge::haul`: hands on the lip, chest up, a knee over, stand, over the simulation's own `Ledge::out_frames`. The stroke:
+three kicks, a long glide and a quick pull, so the pulling hand stays where it is in the water (`view::swim`). Tests pass
+(`view` swim 23, ledge 3); no picture or film was taken, so nothing here is judged by eye.
+
+Still wrong or missing: the films; water running off; the climb lasts only 8 to 26 frames (0.13 to 0.43 s; `water_out_quick`,
+`water_out_slow` in the simulation's Oven), which may be too short to read however it is drawn.
+
+## Kit's columns of light (WORK IN PROGRESS: never seen in the game)
+
+`look::beacon`: none within 25 m, whole by 40, thin far off, in `novice.rs` and `tended.rs`. No picture was taken. The valley's
+loose eggs and trophies (`keep.rs`) still have their own columns, unchanged.

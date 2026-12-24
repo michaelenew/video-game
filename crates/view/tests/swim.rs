@@ -870,3 +870,21 @@ fn a_body_only_just_in_is_not_yet_drawn_swimming() {
     w.players[0].pos.y = up(0.3);
     assert!(view::interpolate(&w, &w, 1.0).players[0].afloat);
 }
+
+/// From the catch to the push the hand stays where it is in the water while
+/// the body goes on past it: a stroke is `water_stroke` of way.
+#[test]
+fn the_pulling_hand_holds_the_water() {
+    let stroke = sim::tuning::water_stroke().to_f32_for_render();
+    for class in [Class::Champion, Class::ShadowReaver, Class::DualMage] {
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for i in 0..=20 {
+            let u = 0.22 + 0.01 * i as f32;
+            let body = skin(crawling(class, u));
+            let z = body.origin[view::Joint::HandR.index()][2] + stroke * u;
+            (lo, hi) = (lo.min(z), hi.max(z));
+        }
+        // The pull is 0.8 m of way; under a third of it slips.
+        assert!(hi - lo < 0.26, "{class:?}: the hand slips {:.2} m", hi - lo);
+    }
+}
