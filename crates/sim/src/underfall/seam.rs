@@ -139,15 +139,13 @@ pub const STONES: [Stone; 21] = [
 /// cannot be missed. The first, against it on the shore side and half on the
 /// bank, a body coming along the shore from either way meets as a step up from
 /// the turf. The others stand a hand's breadth under a swimmer's climb
-/// (`water_climb_out`) round its water sides and the second step's west and
-/// north, so that whoever wades or swims at them is lifted on; the last of
-/// them fills the hollow west of the second step, where a wader stopped.
-pub const LIPS: [Stone; 5] = [
+/// (`water_climb_out`) round its water sides and under the second step, so that
+/// whoever wades or swims at them is lifted on.
+pub const LIPS: [Stone; 4] = [
     disc((270, 54375), 130, 320, 100), // the shore's
     disc((-90, 55020), 50, 230, 0),    // west
     disc((240, 55060), 50, 270, 0),    // north
     disc((620, 54880), 50, 210, 0),    // east
-    disc((-470, 55030), 50, 300, 0),   // the second step's, over the hollow
 ];
 
 /// Where the way out lets a fighter off: on the lid's top, west of the last
