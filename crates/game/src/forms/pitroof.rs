@@ -21,10 +21,21 @@ pub(super) const FLAT: f32 = SHELF_UNDER as f32 - 0.3;
 pub(super) const UP: f32 = 7.0;
 /// The most it hangs below them, metres (the table's folds, and no more).
 pub(super) const DOWN: f32 = 14.5;
-/// The grid is laid in squares this wide, metres, each cut its own way: fine
-/// over the pit's middle, coarser toward the mountains, coarsest behind the
-/// walls, where only the lid's underside runs on.
+/// The grid is laid in squares this wide, metres, each cut its own way: as
+/// coarse as holds the rock's shape ([`cell`]).
 const BIG: f32 = 32.0;
+/// How far the drawn rock may stand off the shape it is drawn from, metres:
+/// over the pit's middle, and toward the mountains.
+const TRUE_NEAR: f32 = 1.0;
+const TRUE_FAR: f32 = 2.0;
+/// The roof over the pit that somebody can see: beyond the end wall
+/// (`sim::underfall::roof::WALL_Z` and its depth) and past where its ends run
+/// into the mountains, it is one flat sheet.
+const SEEN_Z: f32 = 992.0;
+const SEEN_X: f32 = 800.0;
+/// Past this either side the rock is seen edge on from a long way off: it has
+/// its folds' strata and no jointing.
+const PLAIN_X: f32 = 600.0;
 /// How much of the cave's noise is left on the rock as grain.
 const GRAIN: f32 = 0.3;
 
@@ -38,17 +49,87 @@ fn slope(x: f32, z: f32, d: f32) -> f32 {
     dx.hypot(dz) / (2.0 * d)
 }
 
-/// How wide the cells of a big square are, by which square it is.
-fn cell(i: i32, k: i32) -> f32 {
-    let (x, z) = ((i as f32 + 0.5) * BIG, (k as f32 + 0.5) * BIG);
-    let pit = (-224.0..992.0).contains(&z);
-    if pit && (-288.0..448.0).contains(&x) {
-        8.0
-    } else if pit && x.abs() < 640.0 {
-        16.0
-    } else {
-        BIG
+/// Which way the diagonal of the cell at `(x, z)` runs: it turns from cell to
+/// cell, so that no line runs on.
+fn turned(x: f32, z: f32) -> bool {
+    hash01(0x700f, (x / 8.0) as i32 as u32, (z / 8.0) as i32 as u32) < 0.5
+}
+
+/// How far the rock of the big square `(i, k)`, drawn in cells `w` wide,
+/// stands off its shape at the most, metres.
+fn off_by(i: i32, k: i32, w: f32) -> f32 {
+    let (x0, z0) = (i as f32 * BIG, k as f32 * BIG);
+    let many = (BIG / KEPT) as i32;
+    let mut worst = 0.0f32;
+    for n in 0..(many + 1) * (many + 1) {
+        let (x, z) = (
+            x0 + (n % (many + 1)) as f32 * KEPT,
+            z0 + (n / (many + 1)) as f32 * KEPT,
+        );
+        let cx = ((x - x0) / w).floor().min(BIG / w - 1.0) * w + x0;
+        let cz = ((z - z0) / w).floor().min(BIG / w - 1.0) * w + z0;
+        let (s, t) = ((x - cx) / w, (z - cz) / w);
+        let (a, b) = (raw(cx, cz), raw(cx + w, cz));
+        let (c, d) = (raw(cx + w, cz + w), raw(cx, cz + w));
+        let drawn = if turned(cx, cz) {
+            if s + t <= 1.0 {
+                a + (b - a) * s + (d - a) * t
+            } else {
+                c + (d - c) * (1.0 - s) + (b - c) * (1.0 - t)
+            }
+        } else if s >= t {
+            a + (b - a) * s + (c - b) * t
+        } else {
+            a + (c - d) * s + (d - a) * t
+        };
+        worst = worst.max((raw(x, z) - drawn).abs());
     }
+    worst
+}
+
+/// The big squares the grid is chosen over: from `(FIRST.0, FIRST.1)`, this
+/// many.
+const SQUARES: (i32, i32) = (96, 82);
+const FIRST: (i32, i32) = (-48, -8);
+
+/// **How wide the cells of a big square are**: a flat stone needs its outline
+/// only, so the widest that holds the rock's shape, and fine where a fold
+/// tears it. Chosen once a square.
+fn cell(i: i32, k: i32) -> f32 {
+    static CELLS: Table = Table::new();
+    let (a, b) = (i - FIRST.0, k - FIRST.1);
+    if !(0..SQUARES.0).contains(&a) || !(0..SQUARES.1).contains(&b) {
+        return BIG;
+    }
+    let of = || {
+        let (x, z) = ((i as f32 + 0.5) * BIG, (k as f32 + 0.5) * BIG);
+        let pit = (-224.0..SEEN_Z).contains(&z);
+        let (finest, within) = if pit && (-288.0..448.0).contains(&x) {
+            (8.0, TRUE_NEAR)
+        } else if pit && x.abs() < 640.0 {
+            (16.0, TRUE_FAR)
+        } else {
+            return BIG;
+        };
+        let mut w = BIG;
+        while w > finest && off_by(i, k, w) > within {
+            w *= 0.5;
+        }
+        w
+    };
+    let all = CELLS.get_or_init(|| {
+        (0..SQUARES.0 * SQUARES.1)
+            .map(|_| std::sync::atomic::AtomicU32::new(u32::MAX))
+            .collect()
+    });
+    let slot = &all[(b * SQUARES.0 + a) as usize];
+    let bits = slot.load(std::sync::atomic::Ordering::Relaxed);
+    if bits != u32::MAX {
+        return f32::from_bits(bits);
+    }
+    let w = of();
+    slot.store(w.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    w
 }
 
 /// The lattice the surface's slow parts are kept on, metres, and its
@@ -175,9 +256,7 @@ fn faces(i: i32, k: i32, x: f32, z: f32) -> [Face; 2] {
     let w = cell(i, k);
     let v = |x: f32, z: f32| Vec3::new(x, corner(i, k, x, z), z);
     let q = [v(x, z), v(x + w, z), v(x + w, z + w), v(x, z + w)];
-    // The diagonal turns from cell to cell, so that no line runs on.
-    let turn = hash01(0x700f, (x / 8.0) as i32 as u32, (z / 8.0) as i32 as u32) < 0.5;
-    if turn {
+    if turned(x, z) {
         [Face([q[0], q[1], q[3]]), Face([q[1], q[2], q[3]])]
     } else {
         [Face([q[0], q[1], q[2]]), Face([q[0], q[2], q[3]])]
@@ -319,7 +398,15 @@ fn across_beds(x: f32, z: f32) -> f32 {
 }
 
 /// Lay one plate's piece of a face, its bedding line cut into it.
-fn bedded(kit: &mut Kit, p: &Palette, origin: Vec3, face: &Face, poly: &[[f32; 2]], plate: Plate) {
+fn bedded(
+    kit: &mut Kit,
+    seen: &mut Shaded,
+    p: &Palette,
+    origin: Vec3,
+    face: &Face,
+    poly: &[[f32; 2]],
+    plate: Plate,
+) {
     if poly.len() < 3 {
         return;
     }
@@ -333,14 +420,14 @@ fn bedded(kit: &mut Kit, p: &Palette, origin: Vec3, face: &Face, poly: &[[f32; 2
     // Not every bed has parted, nor all the way along.
     let parted = vnoise(0xbed6, mid.x / 52.0, line * 3.7, 2) > 0.55;
     if !parted {
-        strata(kit, p, origin, face, poly, plate);
+        strata(kit, seen, p, origin, face, poly, plate);
         return;
     }
     // `across >= line` is `gx x + gz z >= from`.
     let from = line * BEDDING - c + gx * mid.x + gz * mid.y;
     let (mut part, mut rest) = (Vec::new(), Vec::new());
     clip(poly, (-gx, -gz, -from), &mut part);
-    strata(kit, p, origin, face, &part, plate);
+    strata(kit, seen, p, origin, face, &part, plate);
     clip(poly, (gx, gz, from), &mut rest);
     let mut line_part = Vec::new();
     for (lo, hi, tone) in [(0.0, PARTING, 0.56), (PARTING, PARTING + 1.2, 1.22)] {
@@ -348,16 +435,18 @@ fn bedded(kit: &mut Kit, p: &Palette, origin: Vec3, face: &Face, poly: &[[f32; 2
         clip(&part, (-gx, -gz, -(from + hi)), &mut line_part);
         let mut shaded = plate;
         shaded.tone *= tone;
-        strata(kit, p, origin, face, &line_part, shaded);
+        strata(kit, seen, p, origin, face, &line_part, shaded);
     }
     clip(&rest, (gx, gz, from + PARTING + 1.2), &mut part);
-    strata(kit, p, origin, face, &part, plate);
+    strata(kit, seen, p, origin, face, &part, plate);
 }
 
 /// **A part of a face, cut into its plates**, each joint a shadowed break or
 /// a pale edge.
+#[allow(clippy::too_many_arguments)]
 fn jointed(
     kit: &mut Kit,
+    seen: &mut Shaded,
     p: &Palette,
     origin: Vec3,
     face: &Face,
@@ -375,7 +464,7 @@ fn jointed(
         .fold(0.0, f32::max);
     near_plates(mid, reach, near);
     if near.is_empty() {
-        strata(kit, p, origin, face, poly, PLAIN);
+        strata(kit, seen, p, origin, face, poly, PLAIN);
         return;
     }
     let (mut piece, mut next, mut strip) = (Vec::new(), Vec::new(), Vec::new());
@@ -415,17 +504,17 @@ fn jointed(
             }
             let mut edge = own;
             edge.tone *= 0.45;
-            strata(kit, p, origin, face, &strip, edge);
+            strata(kit, seen, p, origin, face, &strip, edge);
             clip(&piece, (n.x, n.y, c + wide), &mut next);
             std::mem::swap(&mut piece, &mut next);
             clip(&piece, (-n.x, -n.y, -(c + wide + 1.4)), &mut strip);
             let mut edge = own;
             edge.tone *= 1.3;
-            strata(kit, p, origin, face, &strip, edge);
+            strata(kit, seen, p, origin, face, &strip, edge);
             clip(&piece, (n.x, n.y, c + wide + 1.4), &mut next);
             std::mem::swap(&mut piece, &mut next);
         }
-        bedded(kit, p, origin, face, &piece, own);
+        bedded(kit, seen, p, origin, face, &piece, own);
     }
 }
 
@@ -498,13 +587,39 @@ pub(super) fn lay(
     (z0, z1): (f32, f32),
     keep: &[Keep],
 ) {
+    let (mut poly, mut next, mut near) = (Vec::new(), Vec::new(), Vec::new());
+    let mut seen = Shaded::default();
+    // **What nobody can see is one flat sheet**: behind the end wall, and in
+    // the mountains its ends run into.
+    let mut flat = |(ax, bx): (f32, f32), (az, bz): (f32, f32)| {
+        if bx - ax < 1e-3 || bz - az < 1e-3 {
+            return;
+        }
+        let mut sheet = vec![[ax, az], [bx, az], [bx, bz], [ax, bz]];
+        let mut cut = Vec::new();
+        for &side in keep {
+            clip(&sheet, side, &mut cut);
+            std::mem::swap(&mut sheet, &mut cut);
+        }
+        for n in 1..sheet.len().saturating_sub(1) {
+            let v = [sheet[0], sheet[n], sheet[n + 1]].map(|[x, z]| Vec3::new(x, 0.0, z));
+            emit(kit, &mut seen, p, origin, v, 0, PLAIN);
+        }
+    };
+    flat((x0, x1), (z0.max(SEEN_Z), z1));
+    flat((x0, x1.min(-SEEN_X)), (z0, z1.min(SEEN_Z)));
+    flat((x0.max(SEEN_X), x1), (z0, z1.min(SEEN_Z)));
+    let (x0, x1) = (x0.max(-SEEN_X), x1.min(SEEN_X));
+    let z1 = z1.min(SEEN_Z);
+    if x1 - x0 < 1e-3 || z1 - z0 < 1e-3 {
+        return;
+    }
     let bounds = [
         (1.0, 0.0, x0),
         (-1.0, 0.0, -x1),
         (0.0, 1.0, z0),
         (0.0, -1.0, -z1),
     ];
-    let (mut poly, mut next, mut near) = (Vec::new(), Vec::new(), Vec::new());
     let big = |v: f32| (v / BIG).floor() as i32;
     for k in big(z0)..=big(z1) {
         for i in big(x0)..=big(x1) {
@@ -530,7 +645,7 @@ pub(super) fn lay(
                         for t in [[0, 1, 2], [0, 2, 3]] {
                             let v = t.map(|n| Vec3::new(pts[n][0], 0.0, pts[n][1]));
                             let v = v.map(|v| Vec3::new(v.x, height(v.x, v.z), v.z));
-                            emit(kit, p, origin, v, 0, PLAIN);
+                            emit(kit, &mut seen, p, origin, v, 0, PLAIN);
                         }
                     }
                     continue;
@@ -542,7 +657,11 @@ pub(super) fn lay(
                         clip(&poly, side, &mut next);
                         std::mem::swap(&mut poly, &mut next);
                     }
-                    jointed(kit, p, origin, &face, &poly, &mut near);
+                    if cx.abs() < PLAIN_X {
+                        jointed(kit, &mut seen, p, origin, &face, &poly, &mut near);
+                    } else {
+                        strata(kit, &mut seen, p, origin, &face, &poly, PLAIN);
+                    }
                 }
             }
         }
@@ -552,7 +671,15 @@ pub(super) fn lay(
 /// **A part of a face, cut where a fold's strata cross it**: each band is
 /// its own colour, and the lines between run along the beds, sharp however
 /// coarse the grid.
-fn strata(kit: &mut Kit, p: &Palette, origin: Vec3, face: &Face, poly: &[[f32; 2]], plate: Plate) {
+fn strata(
+    kit: &mut Kit,
+    seen: &mut Shaded,
+    p: &Palette,
+    origin: Vec3,
+    face: &Face,
+    poly: &[[f32; 2]],
+    plate: Plate,
+) {
     if poly.len() < 3 {
         return;
     }
@@ -568,7 +695,7 @@ fn strata(kit: &mut Kit, p: &Palette, origin: Vec3, face: &Face, poly: &[[f32; 2
             Vec3::new(x, face.at(x, z), z)
         };
         for n in 1..part.len().saturating_sub(1) {
-            emit(kit, p, origin, [v(0), v(n), v(n + 1)], bed, plate);
+            emit(kit, seen, p, origin, [v(0), v(n), v(n + 1)], bed, plate);
         }
     };
     // Only rock that hangs has strata to show.
@@ -596,20 +723,52 @@ fn strata(kit: &mut Kit, p: &Palette, origin: Vec3, face: &Face, poly: &[[f32; 2
     }
 }
 
+/// **The corners already shaded**: the rock's noise is worked out once a
+/// corner, not once a triangle. By the place, the stratum and the plate.
+#[derive(Default)]
+struct Shaded(std::collections::HashMap<[u32; 5], ([f32; 4], [f32; 3])>);
+
+impl Shaded {
+    fn of(&mut self, p: &Palette, v: Vec3, bed: i32, plate: Plate) -> ([f32; 4], [f32; 3]) {
+        let key = [
+            (v.x * 64.0).round() as i32 as u32,
+            (v.z * 64.0).round() as i32 as u32,
+            bed as u32,
+            plate.tone.to_bits(),
+            plate.at.x.to_bits(),
+        ];
+        *self.0.entry(key).or_insert_with(|| {
+            let ((rgb, gain), lit) = shade(p, v, bed, plate);
+            let l = look::tint::linear(rgb);
+            (
+                [l[0], l[1], l[2], gain.max(1.0)],
+                lit.normalize_or(Vec3::Y).to_array(),
+            )
+        })
+    }
+}
+
 /// One triangle of the surface into the mesh, wound to face down.
-fn emit(kit: &mut Kit, p: &Palette, origin: Vec3, v: [Vec3; 3], bed: i32, plate: Plate) {
+fn emit(
+    kit: &mut Kit,
+    seen: &mut Shaded,
+    p: &Palette,
+    origin: Vec3,
+    v: [Vec3; 3],
+    bed: i32,
+    plate: Plate,
+) {
     let raw = (v[1] - v[0]).cross(v[2] - v[0]);
     if raw.length_squared() < 1e-9 {
         return;
     }
     let base = kit.p.len() as u32;
     for v in v {
-        let ((rgb, gain), lit) = shade(p, v, bed, plate);
-        let l = look::tint::linear(rgb);
+        let (c, lit) = seen.of(p, v, bed, plate);
         kit.p
             .push((Vec3::new(v.x, FLAT + v.y, v.z) - origin).to_array());
-        kit.n.push(lit.normalize_or(Vec3::Y).to_array());
-        kit.c.push([l[0], l[1], l[2], gain.max(1.0)]);
+        kit.n.push(lit);
+        kit.c.push(c);
     }
     if raw.y > 0.0 {
         kit.i.extend_from_slice(&[base, base + 2, base + 1]);
@@ -621,6 +780,53 @@ fn emit(kit: &mut Kit, p: &Palette, origin: Vec3, v: [Vec3; 3], bed: i32, plate:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **No roof mesh is empty, and the roof is inside its budget.** A mesh
+    /// with no vertices stops the browser. Every slab of the roof, the lid's
+    /// meshes, and its cracks and lips; the lid's top apart, the whole is at
+    /// most 160 000 triangles and 450 000 vertices.
+    #[test]
+    fn no_roof_mesh_is_empty_and_the_roof_is_in_its_budget() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let at = |v: sim::V3| Vec3::new(f(v.x), f(v.y), f(v.z));
+        let (mut tris, mut verts) = (0, 0);
+        let mut count = |m: &Mesh, what: &str| {
+            let (v, t) = (m.count_vertices(), m.indices().map_or(0, |i| i.len() / 3));
+            assert!(v > 0 && t > 0, "{what} is empty");
+            verts += v;
+            tris += t;
+        };
+        let mut slabs = sim::underfall::roof::near();
+        slabs.extend(sim::underfall::roof::infill());
+        for s in &slabs {
+            let mesh = super::super::cavern::roof(at(s.min), at(s.max), &p, true);
+            count(&mesh, "a slab of the roof");
+        }
+        let carrier = sim::underfall::layout::lid()
+            .into_iter()
+            .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
+            .expect("the box the lid is built in");
+        let size = at(carrier.max) - at(carrier.min);
+        let (body, growth, above) =
+            build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
+        count(&body, "the lid");
+        count(&growth.expect("what grows"), "the lid's growth");
+        assert!(above.expect("the lid's top").count_vertices() > 0);
+        assert!(
+            tris <= 160_000 && verts <= 450_000,
+            "{tris} triangles, {verts} vertices"
+        );
+        let o = super::super::lid::origin(size);
+        for strip in [super::super::pitcrack::cracks, super::super::pitcrack::lips] {
+            let mut kit = Kit::new();
+            strip(&mut kit, &p, o);
+            assert!(
+                !kit.build().indices().is_none_or(|i| i.is_empty()),
+                "no crack"
+            );
+        }
+    }
 
     /// **No step and no gap**: the surface is one height at every point, so
     /// two points a hand apart are a hand apart in height at the most, over

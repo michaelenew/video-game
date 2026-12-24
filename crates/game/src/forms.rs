@@ -429,6 +429,43 @@ impl Kit {
         self.p.is_empty()
     }
 
+    /// **One vertex where many stand**: every vertex from `from` on that
+    /// has the place (to a sixty-fourth of a metre), the way and the colour
+    /// (to the last bit of a byte or so) of one before it is that one.
+    pub(super) fn weld(&mut self, from: usize) {
+        let mut first = std::collections::HashMap::new();
+        let mut to: Vec<u32> = (0..from as u32).collect();
+        let mut kept = from;
+        for v in from..self.p.len() {
+            let (p, n, c) = (self.p[v], self.n[v], self.c[v]);
+            let q = |v: f32, by: f32| (v * by).round() as i32;
+            let key = [
+                q(p[0], 64.0),
+                q(p[1], 64.0),
+                q(p[2], 64.0),
+                q(n[0], 127.0),
+                q(n[1], 127.0),
+                q(n[2], 127.0),
+                q(c[0], 1024.0),
+                q(c[1], 1024.0),
+                q(c[2], 1024.0),
+                q(c[3], 64.0),
+            ];
+            let at = *first.entry(key).or_insert_with(|| {
+                (self.p[kept], self.n[kept], self.c[kept]) = (p, n, c);
+                kept += 1;
+                kept as u32 - 1
+            });
+            to.push(at);
+        }
+        self.p.truncate(kept);
+        self.n.truncate(kept);
+        self.c.truncate(kept);
+        for i in &mut self.i {
+            *i = to[*i as usize];
+        }
+    }
+
     pub fn build(self) -> Mesh {
         Mesh::new(
             PrimitiveTopology::TriangleList,

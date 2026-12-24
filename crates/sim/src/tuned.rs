@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1116] = [
+pub const SCALARS: [i32; 1119] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1124,6 +1124,9 @@ pub const SCALARS: [i32; 1116] = [
               30, // light_catches.a_slab_takes_this_long_to_come_to_its_speed,_and_to_stop = 30
                2, // light_catches.a_slab_left_goes_back_this_many_times_quicker = 2
           393216, // light_catches.a_jumper_this_high_over_a_slab_is_riding_it_still_(m) = 6
+              25, // air.fall,_into_water_this_much_of_it_is_left_(%) = 25
+           19661, // air.fall,_water_from_this_deep_takes_it_(m) = 0.3
+              33, // air.fall,_in_the_underfall_never_more_than_this_much_of_a_whole_bar_(%) = 33
 ];
 
 #[rustfmt::skip]

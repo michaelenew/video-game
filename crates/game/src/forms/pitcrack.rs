@@ -174,7 +174,7 @@ fn section(p: &Palette, a: &At, kind: Kind) -> [(Vec3, ([f32; 3], f32)); 12] {
     let ir = at(isle, UNDER + 0.2 * isle.min(2.0));
     let on_isle = |v: Vec3| if isle > 0.05 { rock(v) } else { deep };
     let mid = isle + (w - isle) * 0.3;
-    [
+    let mut all = [
         (out0, rock(out0)),
         (at(-base, UNDER), pale(5, at(-base, UNDER))),
         (cl, if open > 0.0 { pale(6, cl) } else { wall }),
@@ -187,7 +187,15 @@ fn section(p: &Palette, a: &At, kind: Kind) -> [(Vec3, ([f32; 3], f32)); 12] {
         (cr, if open > 0.0 { pale(7, cr) } else { wall }),
         (at(base, UNDER), rock(at(base, UNDER))),
         (out1, rock(out1)),
-    ]
+    ];
+    // Unsplit, its floor is one straight line from wall to wall: the points
+    // along it are drawn on its ends, and their triangles are nothing.
+    if isle <= 0.05 {
+        for n in [5, 6, 7] {
+            all[n] = all[8];
+        }
+    }
+    all
 }
 
 /// **What came down with the water**, or the earth with a root: a patch
