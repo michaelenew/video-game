@@ -167,10 +167,24 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     a *= smoothstep(0.0, 0.1, side) * smoothstep(0.12, 0.30, side + 1.2 * ragged + 0.5 * (strand - 0.5));
     // The ropes' last metres are spray: small torn puffs thrown up and out that
     // fall back.
-    if (rope > 0.5 && height < 30.0) {
-        let spray = puffs(vec2<f32>(uv.x, height), now, fine.x) * smoothstep(0.0, 0.3, side);
-        rgb = mix(rgb, mix(n.white.rgb, n.day.rgb, day), clamp(spray * 3.0, 0.0, 1.0));
-        a = max(a, spray);
+    if (rope > 0.5 && height < 20.0) {
+        let spray = puffs(vec2<f32>(uv.x, height), now, fine.x);
+        let cover = spray.x * smoothstep(0.0, 0.3, side);
+        // Blue in the shade, white only where the day strikes its upper side.
+        let white = mix(n.body.rgb, mix(n.white.rgb, n.day.rgb, day), spray.y);
+        rgb = mix(rgb, white, clamp(cover * 3.0, 0.0, 1.0));
+        a = max(a, cover);
+    }
+    // Far off the thrown drops are too small to see: what is left of them is
+    // the white of water striking water, a churning bank low over the foot.
+    let off = distance(view.world_position.xyz, in.world_position.xyz);
+    if (rope > 0.5 && height < 28.0 && off > 60.0) {
+        let churn = 0.6 * noise(vec2<f32>(uv.x / 6.0 + 1.3 * now, height / 5.0 - 1.7 * now))
+            + 0.4 * noise(vec2<f32>(uv.x / 2.5 - 2.1 * now, height / 2.5 - 3.0 * now));
+        let bank = (1.0 - smoothstep(2.0, 24.0, height + 22.0 * (churn - 0.5)))
+            * smoothstep(60.0, 220.0, off) * smoothstep(0.0, 0.5, side);
+        rgb = mix(rgb, mix(n.white.rgb, n.day.rgb, day), clamp(bank * 2.0, 0.0, 1.0));
+        a = max(a, 0.85 * bank);
     }
     // **Near the eye it is threads**, narrow and broken, with the world behind
     // in its own colours between them, and nothing at all on the eye itself:
@@ -188,37 +202,44 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     return lit(in, rgb, a);
 }
 
-// Spray thrown from the foot: in each five metres along the lip two puffs, each
-// thrown again and again, up and aside, falling back as it came. None more than
-// four metres across. `at` is along the lip and above the water, metres.
-fn puffs(at: vec2<f32>, now: f32, fine: f32) -> f32 {
-    let column = i32(floor(at.x / 5.0));
-    var most = 0.0;
-    for (var k = 0; k < 6; k = k + 1) {
-        let id = vec2<i32>(column + k / 2 - 1, 4001 + k % 2);
+// Spray thrown up where the strands break: in each two metres along the lip
+// three small puffs, each living about a second and thrown again, up and aside,
+// and falling back. `at` is along the lip and above the water, metres. How much
+// of it covers this point, and how much the day lights that.
+fn puffs(at: vec2<f32>, now: f32, fine: f32) -> vec2<f32> {
+    let column = i32(floor(at.x / 2.0));
+    var most = vec2<f32>(0.0);
+    for (var k = 0; k < 9; k = k + 1) {
+        let id = vec2<i32>(column + k / 3 - 1, 4001 + k % 3);
         let r = vec3<f32>(hash(id), hash(id + vec2<i32>(131, 7)), hash(id + vec2<i32>(17, 911)));
-        let up = 7.0 + 12.0 * r.x * r.x + 3.0 * r.y;
-        let life = up / 4.9;
+        let life = 0.8 + 0.8 * r.x;
         let turns = now / life + r.z;
         let age = fract(turns);
         let t = age * life;
         // Each throw its own place and its own way.
-        let again = vec2<i32>(i32(floor(turns)), id.x * 2 + id.y);
-        let born = (f32(id.x) + hash(again)) * 5.0;
-        let centre = vec2<f32>(born + 2.4 * (hash(again + vec2<i32>(5, 3)) - 0.5) * t, up * t - 4.9 * t * t);
-        let size = 0.5 + 1.1 * r.y * (0.4 + age);
+        let again = vec2<i32>(i32(floor(turns)), id.x * 3 + id.y);
+        let luck = vec3<f32>(hash(again), hash(again + vec2<i32>(5, 3)), hash(again + vec2<i32>(41, 19)));
+        let up = 4.0 + 6.0 * luck.z;
+        let aside = 2.0 * (luck.y - 0.5);
+        let centre = vec2<f32>((f32(id.x) + luck.x) * 2.0 + aside * t, 13.0 * r.y * r.y + up * t - 4.9 * t * t);
         // Drawn out along its flight.
-        let drawn = vec2<f32>(1.0, 1.0 + 0.08 * abs(up - 9.8 * t));
-        let off = (at - centre) / (size * drawn);
+        let flight = vec2<f32>(aside, up - 9.8 * t);
+        let way = flight / max(length(flight), 0.01);
+        let away = at - centre;
+        let size = 0.16 + 0.28 * luck.y;
+        let long = 1.6 + 0.3 * length(flight);
+        let off = vec2<f32>(dot(away, vec2<f32>(-way.y, way.x)), dot(away, way) / long) / size;
         let far = dot(off, off);
         if (far < 1.0) {
-            // Torn: eaten into by grain that goes with it.
-            let grain = noise(off * vec2<f32>(3.6, 4.5) + vec2<f32>(r.z * 90.0, r.x * 90.0 + age * 2.0));
-            let torn = smoothstep(0.0, 0.9, (1.0 - far) - 1.7 * (grain - 0.35));
-            most = max(most, torn * (0.8 - 0.5 * age) * smoothstep(0.0, 0.08, age));
+            let grain = noise(off * vec2<f32>(2.6, 3.4) + vec2<f32>(r.z * 90.0, r.x * 90.0 + age * 3.0));
+            let torn = smoothstep(0.0, 0.8, (1.0 - far) - 1.5 * (grain - 0.4));
+            let cover = torn * (0.62 - 0.4 * age) * smoothstep(0.0, 0.12, age);
+            if (cover > most.x) {
+                most = vec2<f32>(cover, smoothstep(-0.7, 0.7, away.y / size + luck.x - 0.5));
+            }
         }
     }
-    return most * clamp(1.6 - 1.4 * fine, 0.25, 1.0);
+    return vec2<f32>(most.x * clamp(1.5 - fine, 0.3, 1.0), most.y);
 }
 
 // One size of tear. A cell `size` (metres of the lip, seconds of falling) may
