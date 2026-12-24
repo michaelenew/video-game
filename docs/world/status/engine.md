@@ -182,3 +182,5 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 ## 2026-12-23, 23:19Z: HOLDING
 - Offered: every edge is a hold, the owner's seven failed grabs as a test, a swing's splash. Gate PASS in 821 s at 4b11add3 (3366 passed, 0 failed, 49 ignored; TIMING OK) on line f6c13543.
 - Next, in the coordinator's order: climbing out of the water as a motion (Look's four asks); a short bred creature that no swing stoops for (unchecked); the cost of the climb's light catch and rising slabs (cost only, the owner has not said yes); a start inside the Brackenmaw's leash (Creature names the place); creatures' blows splashing.
+- 12-24 02:00Z, unconfirmed, for the next window: two classes gain height in open air (Underfall's search; replays and moves in `docs/world/trunks23` on claude/world-underfall, build e251e70). Dual mage 25 m from one takeoff touching nothing (jumps in the air rising at up to 48 m/s); Blood mage's last launch about 27 m at 40 m/s. Not looked at by me, not tried by hand.
+- Underfall's own ledge sweep passes on the new rule, still and bobbing stones.
