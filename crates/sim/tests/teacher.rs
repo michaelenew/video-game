@@ -103,3 +103,36 @@ fn its_flash_is_told_for_a_second() {
     assert_eq!(flash.startup, tuning::teach_warning());
     assert_eq!(flash.damage, tuning::teach_damage());
 }
+
+/// **Dull after its flash and after nothing else**: its gland is spent through
+/// the rest that follows a flash, never while one gathers, and a rest after a
+/// bite leaves it bright.
+#[test]
+fn its_gland_is_dull_only_after_the_flash() {
+    let mut w = World::bred_hunt([Class::Champion; 2], TEACHER, 3);
+    w.players[1].health = 0;
+    let (moves, n) = world::moves_of(TEACHER);
+    let (mut dull, mut bright) = (0, 0);
+    for _ in 0..6000 {
+        w.players[0].health = w.players[0].health.max(500);
+        w.advance([Input::default(); 2]);
+        let Some(s) = w.bred.slot_of(TEACHER) else {
+            continue;
+        };
+        let (l, g) = (w.bred.live[s], w.terrain());
+        let spent = world::light_spent(&l);
+        if let Some(c) = world::light_cue(&l, w.frame as i32, w.map_origin(), &g) {
+            assert!(!spent || c.spent, "dull while it gathers");
+        }
+        if l.act == 3 || l.brain.rest == 0 {
+            continue;
+        }
+        let last = moves[..n].get(l.brain.last as usize).copied().flatten();
+        let flash = last.is_some_and(|m| m.kind == MoveKind::Conjure);
+        assert_eq!(spent, flash);
+        dull += flash as i32;
+        bright += !flash as i32;
+    }
+    println!("dull for {dull} frames of rest, bright for {bright}");
+    assert!(dull > 0 && bright > 0, "both rests were not seen");
+}
