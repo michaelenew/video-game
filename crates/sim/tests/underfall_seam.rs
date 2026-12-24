@@ -737,3 +737,114 @@ fn every_way_off_the_climb_costs_seconds_and_no_health() {
         bad[..bad.len().min(20)].join("\n")
     );
 }
+
+fn riders(name: &str, class: Option<Class>, step: Fx) -> Vec<String> {
+    let mut bad = Vec::new();
+    for k in 0..SLABS.len() {
+        let n = frames_of(k);
+        let base = lit(class, 1, 2 * k);
+        let s = slab_box(&base, k);
+        let middle = mid(&s);
+        // Past the edge by under a body's radius the feet still hold.
+        let out = cm_of(SLABS[k].half).add(Fx::ratio(1, 4));
+        let mut places = 0;
+        let mut x = out.neg();
+        while x <= out {
+            let mut z = out.neg();
+            while z <= out {
+                // Every place near a rim, and one in four of the
+                // middle's, where nothing can reach.
+                let edge = out.sub(Fx::ratio(3, 4));
+                let inner = x.abs() < edge && z.abs() < edge;
+                if inner && (x.raw() % Fx::ONE.raw() != 0 || z.raw() % Fx::ONE.raw() != 0) {
+                    z = z.add(step);
+                    continue;
+                }
+                let mut w = base.clone();
+                let from = middle.add(V3::new(x, Fx::ZERO, z));
+                put(&mut w, 0, from);
+                idle(&mut w, 2);
+                // Only where one can stand with the slab at the bottom:
+                // over the gap a rest holds her instead.
+                let p = w.players[0];
+                if p.grounded
+                    && (f(p.pos.y) - f(s.max.y)).abs() < 0.1
+                    && f(p.pos.sub(from).flat_len()) < 0.01
+                {
+                    places += 1;
+                    let mut off = 0.0f32;
+                    for _ in 0..n as usize + 60 {
+                        idle(&mut w, 1);
+                        let p = w.players[0];
+                        off = off.max(f(p.pos.sub(from).flat_len()));
+                        if !p.grounded || p.drawn > 0 {
+                            off = 99.0;
+                            break;
+                        }
+                    }
+                    if off > 0.01 || w.lifts[k] != n {
+                        bad.push(format!(
+                            "{name} S{} at ({:.2},{:.2}): moved {off:.2}, lift {} of {n}",
+                            k + 1,
+                            f(x),
+                            f(z),
+                            w.lifts[k]
+                        ));
+                    }
+                }
+                z = z.add(step);
+            }
+            x = x.add(step);
+        }
+        assert!(places > 100, "{name} S{}: only {places} places", k + 1);
+        // One step to the side, half way.
+        for yaw in [0u16, 16384, 32768, 49152] {
+            let mut w = base.clone();
+            put(&mut w, 0, middle);
+            climb(&mut w, k, n / 2);
+            for _ in 0..8 {
+                w.advance([Input::aimed(Input::W, yaw), Input::new(0)]);
+            }
+            idle(&mut w, n as usize + 60);
+            let p = w.players[0];
+            if !(p.grounded && p.drawn == 0 && w.lifts[k] == n) {
+                bad.push(format!(
+                    "{name} S{} stepped {yaw}: lift {}",
+                    k + 1,
+                    w.lifts[k]
+                ));
+            }
+        }
+    }
+    bad
+}
+
+/// **A rider who gets on anywhere and does nothing arrives** (a blind walker,
+/// 2026-12-24, was knocked off a slab by the rest's rim as it passed): every
+/// place a body can stand on each slab, out to where the feet still hold past
+/// its edge, on to the top and a second after; and again with one step taken
+/// to the side half way. Never off it, never pushed, never caught.
+#[test]
+fn a_rider_standing_anywhere_on_a_slab_arrives() {
+    let step = Fx::ratio(1, 4);
+    // A thread a body: it is the slowest question here.
+    let bad: Vec<String> = std::thread::scope(|scope| {
+        let runs: Vec<_> = bodies()
+            .into_iter()
+            .map(|(name, class)| scope.spawn(move || riders(&name, class, step)))
+            .collect();
+        runs.into_iter()
+            .flat_map(|r| r.join().expect("a rider"))
+            .collect()
+    });
+    assert!(
+        bad.is_empty(),
+        "{}:\n{}",
+        bad.len(),
+        bad[..bad.len().min(30)].join("\n")
+    );
+}
+
+fn cm_of(v: i32) -> Fx {
+    Fx::ratio(v, 100)
+}

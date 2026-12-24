@@ -1978,6 +1978,10 @@ fn build(laid_out: bool) -> Course {
 /// go when the one-minute climb is laid.
 const WEST_OF: i32 = -500;
 const NORTH_OF: i32 = 54500;
+/// **All but this one**, which stays as it was: without it the shallows west of
+/// the pillar are a pocket a swimmer stands wading in (`water_exits`), and a
+/// lower one is no hold (`every_edge`) or turns a walk's swim (`play`).
+const KEPT_AT: (i32, i32) = (-813, 54739);
 
 /// Where the one-minute climb lets a fighter off, on the lid.
 fn way_out() -> Stand {
@@ -1998,11 +2002,14 @@ fn laid(mut c: Course, footing: usize) -> Course {
     let gone: Vec<bool> = (0..c.stands.len())
         .map(|i| {
             let s = &c.stands[i];
-            // And the three boulders west of the lookout, which look like
-            // steps beside the first one and now lead nowhere.
+            // And the boulders west of the lookout but one, which look like
+            // steps beside the first one and lead nowhere.
             i < footing
                 && (s.sort == Sort::Float
-                    || (s.sort == Sort::Boulder && s.at.0 < WEST_OF && s.at.1 > NORTH_OF))
+                    || (s.sort == Sort::Boulder
+                        && s.at != KEPT_AT
+                        && s.at.0 < WEST_OF
+                        && s.at.1 > NORTH_OF))
         })
         .collect();
     // Each kept stand's new place.
