@@ -38,11 +38,11 @@ fn fx(n: i32, d: i32) -> Fx {
 
 /// The rows of the baked table that wear it. **A row with a skin**
 /// (`game::bredskin`) goes in with that skin baked on the new boxes, in one
-/// commit; one with none is drawn as its boxes and needs nothing. **Rows 4 and
-/// 29 are made for it and wait for theirs.** The set stays apart in outline
+/// commit; one with none is drawn as its boxes and needs nothing. **Rows 4, 29
+/// and 31 are made for it and wait for theirs.** The set stays apart in outline
 /// with them in and with them out (`tests/generate.rs`).
 const FLESHED: &[usize] = &[
-    0, 3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 25, 26, 30, 32,
+    0, 3, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 20, 21, 23, 24, 25, 26, 28, 30, 32,
 ];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds
@@ -223,7 +223,7 @@ impl Cut {
             cut.hips = (tuning::bred_broad_hips(), tuning::bred_broad_rear());
             cut.ends = (ends, ends);
         }
-        // **Builds of their own**, on trial and off (`bred_own_build`): kinds
+        // **Builds of their own**, behind `bred_own_build`: kinds
         // that came out too like another when every part of them was fuller.
         // The lightest have a bird's legs. What swallows whole is one mass from
         // its mouth to its rump. One with a long neck out of a shell has its
