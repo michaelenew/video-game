@@ -2600,3 +2600,33 @@ Underfall round 13 goes now.
 - The owner on numbers: favourite is body + numbers + thin bar; asked
   for the arc of Ragnarok/MapleStory, tighter. Two mockups sent (a
   tight hop, a stack); waiting for their choice.
+
+## 2026-12-24 16:46 UTC — Look's offer 30 merged: the roof's pinholes closed, no poles, rocks are rocks
+
+- Merged whole: `claude/world-picture` 1b957984. My gate on the line:
+  PASS 734 s, 3,560 passed, TIMING OK. Lead's page load: built fresh,
+  "build 1b95798", clean; the tree stands with its bark (I asked: an
+  offered picture was from before the tree; the lead now captions
+  every picture with its commit).
+- The roof is cut as one sheet: 265 open sides where 51,613 were, a
+  test with a ceiling of 400. It builds in 0.91 s against 0.83: taken.
+  Columns of light fade within 25 m. Only layout::STEMS are trunks.
+- The owner on the hit sheet (docs/world/hits): all six kinds as a
+  first cut; lines follow the blade's real path, streak and fade;
+  lightning dances; rings grow, shrink or move, and fade. With Look.
+- The environment: image search and picture hosts allowed at the
+  owner's word (two Reddit hosts refused by the tool).
+
+## 2026-12-24 17:00 UTC — The owner on characters; offers waiting
+
+- The owner: "The game will become that you build your character then
+  fight with that character. People will have multiple characters
+  though. Fast class switching remains a dev feature for now". So no
+  class change in play outside dev mode; versus does not offer one
+  between rounds. No character screen yet.
+- Waiting for my gate, in order: Rig's a53ccfc3 (running; carries
+  Underfall's 5127570a, the climb's new start), Systems' offer 13
+  (14807b27, the HUD with the top left), Engine's 0652dcc9 (the slide;
+  waits on its page load).
+- Rig's walks: all five who climbed by hand ask where a jump lands or
+  which stone is next; 7 of 11 from waking wanted to help the hunter.
