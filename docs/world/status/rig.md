@@ -63,6 +63,9 @@ docs/world/open20/turned_heap.patch.txt on claude/world-underfall. Two jobs, bot
 (-39.9, 41.8) ran out its time at y 36: why a turned tread is not taken. Pass: walk_back_up, morph and take_piece on that layout,
 and `climb course` run for run as before. The morph test's walk wakes on `loot` as it passes another part and its loop does not ask
 again: the test's, to change with Systems' agreement. take_piece's place Underfall will suit.
+**2026-12-24 13:50, for Underfall's trunk:** a `go` cut short by a `new` on the step that got it there says `arrived` when asked again
+(a7e4ad26; play and eye 213/213 on their 38842e7d; no gate). Theirs, agreed: `go waterfall` to the water's face, `course` at rest 0,
+falling water always in the words. To tidy: `eye/src/words.rs` adds a second falling piece when the first is listed already.
 Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
 is read as a thing in pictures.
 
