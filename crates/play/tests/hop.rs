@@ -270,3 +270,24 @@ fn stand_at_slab(s: &mut Session, slab: sim::underfall::seam::Slab) {
         slab.at.1 as f32 / 100.0,
     );
 }
+
+/// A run-up longer than the stone jumps at its edge, as a player would, and says so.
+#[test]
+fn a_run_up_longer_than_the_stone_jumps_at_its_edge() {
+    if !sim::underfall::seam::LAID {
+        return;
+    }
+    let cm = |v: i32| v as f32 / 100.0;
+    for (i, look) in [(1, 0), (1, 90), (1, 210), (5, 45), (5, 180)] {
+        let one = &sim::underfall::seam::STONES[i];
+        let mut s = novice();
+        stand(&mut s, cm(one.at.0), cm(one.top), cm(one.at.1));
+        s.run(&format!("look {look} -20; step 30"));
+        let said = s.run("hop run 9m");
+        assert!(
+            said.contains("you jumped at the edge"),
+            "{i} {look}: {said}"
+        );
+        assert!(!said.contains("you ran off the edge"), "{i} {look}: {said}");
+    }
+}
