@@ -202,8 +202,9 @@ struct Row {
 const LIP_BEND: f32 = 4.0;
 /// A row every this many metres below the bend.
 const ROW: f32 = 9.0;
-/// Columns across the body and across the ropes.
-const COLUMNS: [usize; 2] = [10, 7];
+/// Columns across the body and across the ropes: the great one's, and the small
+/// one's.
+const COLUMNS: [[usize; 2]; 2] = [[10, 7], [5, 4]];
 /// The sheet is wider than its stations say, so that the torn edge has room.
 const ROOM: f32 = 1.3;
 /// How far ahead of the body the ropes fall.
@@ -320,7 +321,8 @@ fn sheets(stations: &[Station], centre: Vec3) -> Mesh {
             }
         }
     }
-    for (sheet, &columns) in COLUMNS.iter().enumerate() {
+    let narrow = usize::from(rows[0].wide < 20.0);
+    for (sheet, &columns) in COLUMNS[narrow].iter().enumerate() {
         let base = p.len() as u32;
         for r in &rows {
             for k in 0..=columns {
