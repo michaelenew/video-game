@@ -8,5 +8,6 @@ On by default; `--hits off` (`?hits=off`) is the game as it was. The numbers are
 | [both_kill_string](both_kill_string.gif), [sheet](both_kill_string_sheet.jpg) | the Champion's sword on one of the Underfall's animals, on dry ground, to the kill (red, larger, the total jumps) | the Underfall is dark there; filmed every sixth frame, so a hit's first instant falls between two pictures. Taken before the figures were cut once: in some pictures the bar and numbers are missing, which is the fault that was mended |
 | [both_recruit](both_recruit.gif), [sheet](both_recruit_sheet.jpg) | the recruit's spear, in the shallows | an earlier version of the numbers, and of the splash, now smaller |
 | [before](before.gif), [sheet](before_sheet.jpg) | the Ridgeback blows as the game was | |
+| [page_hit](page_hit.jpg), [page_pack](page_pack.jpg) | the browser, nothing asked for: a hit on a gnawer; a pack round the fighter | in the second, bars stack in the air away from their animals |
 
 The rules are at the top of `crates/view/src/hits.rs`: half the body's size as seen, no more, far off as near, and never under 13 px; one start and one path whatever the body.
