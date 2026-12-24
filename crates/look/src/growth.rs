@@ -105,6 +105,24 @@ pub fn stem_groove(rgb: [f32; 3], rib: f32) -> [f32; 3] {
     rgb.map(|v| (v * k).clamp(0.0, 1.0))
 }
 
+/// **The bark of the giant that is stood against** (`game::forms::stem`):
+/// a plate of it, `tone` 0..1 from one plate to the next, from a grey-brown
+/// to a warm red one. Pale, because nothing but the ambient lights it. Never
+/// above 1.
+pub fn stem_plate(rock: [f32; 3], tone: f32) -> [f32; 3] {
+    let t = tone.clamp(0.0, 1.0);
+    let grey = tint::mix(rock, [0.74, 0.68, 0.58], 0.7);
+    let red = tint::mix(rock, [0.80, 0.44, 0.24], 0.6);
+    let c = tint::mix(red, grey, t);
+    c.map(|v| (v * (0.82 + 0.3 * t)).clamp(0.0, 1.0))
+}
+
+/// **The floor of a furrow** in it, from the plate beside it: dark and warm,
+/// so that a furrow is a line the eye can size from across the lake.
+pub fn stem_furrow(plate: [f32; 3]) -> [f32; 3] {
+    [plate[0] * 0.36, plate[1] * 0.27, plate[2] * 0.22]
+}
+
 /// A fine root or a rootlet: the root colour darkened a little, `tone`
 /// 0..1, so that hundreds of them are not one tint. Never above 1.
 pub fn rootlet(root: [f32; 3], tone: f32) -> [f32; 3] {
@@ -127,6 +145,8 @@ mod tests {
             let t = k as f32 / 10.0;
             assert!(within(stem_bed(rock, t, t)));
             assert!(within(stem_groove(rock, t)));
+            assert!(within(stem_plate(rock, t)));
+            assert!(within(stem_furrow(stem_plate(rock, t))));
             assert!(within(stratum(rock, t)));
             assert!(within(canopy_tone([1.0, 1.0, 1.0], t)));
         }

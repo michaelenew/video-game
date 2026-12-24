@@ -28,6 +28,7 @@ use sim::arena::{ArenaId, Material, Solid};
 
 use crate::shapes::hash01;
 
+mod bark;
 mod bluff;
 pub mod cavern;
 pub mod climb;
@@ -43,6 +44,8 @@ pub mod stone;
 pub mod summit;
 pub mod throat;
 pub mod trail;
+
+pub use bark::stem;
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
 /// into one list of triangles.
@@ -685,115 +688,6 @@ pub fn round(radii: (f32, f32), hollow: f32, height: f32, material: Material, p:
         } else {
             let ring: Vec<Vec3> = (0..sides).map(|k| at(k, y, outer(y))).collect();
             kit.poly(&ring, face, rgb);
-        }
-    }
-    kit.build()
-}
-
-/// **A stem of the Underfall's lid** (`sim::underfall::layout::extras`): a
-/// pillar of rock from the lake's floor to the lid's underside, a hundred
-/// and more metres of it overhead, which is how far the lid is -- the eye
-/// measures the lid by these, so they have to be seen to run up into it.
-///
-/// Built in the box's own coordinates (about its middle), as
-/// [`round`] is, but not as a cone on a flat top:
-///
-/// - **beds** of rock, three to nine metres each, a tone apart and
-///   standing a little proud or cut back, finer toward the top;
-/// - **fluting** and, up the head, **ribs** that stand out of it like the
-///   buttress roots of a tree, twisting as they rise;
-/// - a **head** that flares to more than twice the shaft's width, darker
-///   (the lid shuts the sky out of it), and carried on past the box, into
-///   the lid, so no flat top is ever seen and a lifted underside never
-///   leaves a gap.
-///
-/// Smooth-shaded, forty-eight round, a bed every 1.5-4 m: a few tens of
-/// thousands of faces for the tallest pillar, and there are five.
-pub fn stem(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
-    use look::growth::{STEM_EMBED, STEM_FLARE, STEM_HEAD, STEM_RIB, stem_bed, stem_groove};
-    let (bottom, top) = radii;
-    let rock = p.stem_rock();
-    let moss = p.moss();
-    let warm = look::tint::mix(rock, p.soil(), 0.7);
-    let (y0, y_top) = (-height * 0.5, height * 0.5);
-    let y_end = y_top + STEM_EMBED;
-    let sides = 48usize;
-    let tau = std::f32::consts::TAU;
-    let ribs = 6 + (seed % 4) as usize;
-    let phase = hash01(seed, 1, 201) * tau;
-    let head_of = |y: f32| ((y - (y_top - STEM_HEAD)) / STEM_HEAD).clamp(0.0, 1.25);
-    // The beds' heights, bottom to top: thin ones (a metre and a half to four),
-    // so that a stem seen from across the basin is one rising shaft with a
-    // grain, not a stack of slabs.
-    let mut ys = vec![y0];
-    while *ys.last().unwrap_or(&y_end) < y_end {
-        let y = *ys.last().unwrap_or(&y0);
-        let thick = (1.5 + 2.5 * hash01(seed, ys.len() as u32, 202)) * (1.0 - 0.5 * head_of(y));
-        ys.push((y + thick).min(y_end));
-    }
-    // How far out of the cone a ring stands, at an angle: 0..1 is how far
-    // out its rib is, for the colour as well.
-    let rib_at = |a: f32, y: f32| {
-        let h = head_of(y).min(1.0);
-        let c = 0.5 + 0.5 * (ribs as f32 * a + phase + 1.1 * h).cos();
-        c.powf(2.4)
-    };
-    let radius = |a: f32, y: f32, bed: f32| -> f32 {
-        let t = ((y - y0) / height).clamp(0.0, 1.0);
-        let cone = bottom + (top - bottom) * t;
-        let h = head_of(y);
-        let flare = 1.0 + STEM_FLARE * h.powf(2.0);
-        let foot = 1.0 + 0.14 * (-(y - y0) / 14.0).exp();
-        let rib = (0.05 + STEM_RIB * h.min(1.0).powf(1.5)) * rib_at(a, y);
-        let flute = vnoise(seed, a.cos() * 2.5 + y / 13.0, a.sin() * 2.5, 203) - 0.5;
-        (cone * foot * flare * (1.0 + rib) * (1.0 + 0.07 * flute) * (1.0 + 0.03 * (bed - 0.5)))
-            .max(0.5)
-    };
-    let mut kit = Kit::new();
-    let rings = ys.len();
-    let beds: Vec<f32> = (0..rings).map(|j| hash01(seed, j as u32, 204)).collect();
-    let pt = |j: usize, k: usize| {
-        let a = (k % sides) as f32 / sides as f32 * tau;
-        let r = radius(a, ys[j], beds[j]);
-        Vec3::new(a.cos() * r, ys[j], a.sin() * r)
-    };
-    // **A colour at each vertex**, so the shaft is shaded across a bed and
-    // from one to the next, not a flat tone a facet: the bed's tone (a slow
-    // noise up the height, a little of each bed's own), the iron stain, the
-    // groove between ribs, moss at the foot, and the gradient down the
-    // height (`Palette::down_the_height`), the head too (where the gradient is already at its top).
-    let shaft = (height - STEM_HEAD).max(1.0);
-    let colour_at = |j: usize, k: usize| {
-        let y = ys[j];
-        let a = (k % sides) as f32 / sides as f32 * tau;
-        let head = head_of(y).min(1.0);
-        let tone = (0.5 * beds[j] + 0.5 * vnoise(seed, y * 0.11, 0.5, 205)).clamp(0.0, 1.0);
-        let stain = vnoise(seed, y * 0.045, 1.5, 206);
-        let ground = look::tint::mix(rock, warm, (stain * 1.6 - 0.3).clamp(0.0, 1.0));
-        let bed = stem_bed(ground, tone, head);
-        let mut col = stem_groove(bed, rib_at(a, y));
-        col = p.down_the_height(col, (y - y0) / shaft);
-        let low = (1.0 - (y - y0) / 22.0).clamp(0.0, 1.0);
-        if low > 0.0 {
-            col = look::tint::mix(col, moss, 0.5 * low).map(|v| v.clamp(0.0, 1.0));
-        }
-        col
-    };
-    let out = |k: usize| {
-        let a = (k % sides) as f32 / sides as f32 * tau;
-        Vec3::new(a.cos(), 0.0, a.sin())
-    };
-    for j in 0..rings - 1 {
-        for k in 0..sides {
-            let q = [pt(j, k), pt(j, k + 1), pt(j + 1, k + 1), pt(j + 1, k)];
-            let n = [out(k), out(k + 1), out(k + 1), out(k)];
-            let c = [
-                colour_at(j, k),
-                colour_at(j, k + 1),
-                colour_at(j + 1, k + 1),
-                colour_at(j + 1, k),
-            ];
-            kit.smooth_poly(&q, &n, &c);
         }
     }
     kit.build()
