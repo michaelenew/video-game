@@ -11,8 +11,8 @@ use crate::bars::{self, BRED_AT};
 use crate::hits::By;
 use sim::World;
 use sim::beast::MAX_PARTS;
-use sim::effects::EffectKind;
 use sim::breed::world::{self, PartBox};
+use sim::effects::EffectKind;
 
 /// A blow's meeting with a body, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]

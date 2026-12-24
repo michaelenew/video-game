@@ -189,8 +189,12 @@ pub fn struck_look(base: &mut StandardMaterial, light: bool, hard: bool) {
     if light {
         let k = 0.75 + 0.25 * hard;
         let c = base.base_color.to_linear();
-        base.base_color =
-            Color::linear_rgba(c.red, c.green * (1.0 - 0.55 * k), c.blue * (1.0 - 0.8 * k), c.alpha);
+        base.base_color = Color::linear_rgba(
+            c.red,
+            c.green * (1.0 - 0.55 * k),
+            c.blue * (1.0 - 0.8 * k),
+            c.alpha,
+        );
         base.emissive = LinearRgba::rgb(0.12 * k, 0.02 * k, 0.0);
     } else {
         let by = 0.3 + 0.8 * hard;
