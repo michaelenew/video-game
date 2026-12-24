@@ -5658,6 +5658,22 @@ pub fn breed_swarm_fan() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwarmFan))
 }
 
+/// The share of its spread a swarm draws in to before it rushes.
+pub fn breed_swarm_gather() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmGather))
+}
+
+/// How far a gathered swarm bunches toward where it will go, as a share of
+/// what spread it has left.
+pub fn breed_swarm_lean() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmLean))
+}
+
+/// How high a gathered swarm rises, metres.
+pub fn breed_swarm_rise() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmRise))
+}
+
 /// How far a swarm's members wander, as a share of its spread.
 pub fn breed_swarm_buzz() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwarmBuzz))
