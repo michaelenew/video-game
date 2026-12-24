@@ -225,6 +225,8 @@ fn a_step_leaves_it_in_hand_and_a_finished_intent_is_not() {
 #[test]
 fn a_cut_do_intent_is_in_hand_with_its_words() {
     let mut s = started();
+    // Whatever walks into view is not what is tested.
+    s.run("wake -new");
     let r = s.run("do wait near 2s");
     assert!(r.contains("woke:"), "{r}");
     let r = s.run("fork 1");

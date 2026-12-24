@@ -1,0 +1,235 @@
+diff --git a/crates/sim/tests/zz_slide_scratch.rs b/crates/sim/tests/zz_slide_scratch.rs
+new file mode 100644
+index 00000000..e4b4a973
+--- /dev/null
++++ b/crates/sim/tests/zz_slide_scratch.rs
+@@ -0,0 +1,137 @@
++//! Scratch, never committed.
++use sim::arena::ArenaId;
++use sim::class::MOVERS;
++use sim::{Class, Fx, Input, V3, World, valley};
++
++fn fx(v: f32) -> Fx {
++    Fx::from_raw((v * 65536.0) as i32)
++}
++fn f(v: Fx) -> f32 {
++    v.to_f32_for_render()
++}
++fn alone(class: Class) -> World {
++    let mut w = World::arrive([class; 2], valley::Journey::default(), ArenaId::UNDERFALL, None, 1);
++    w.monsters = [None; sim::monster::MAX_MONSTERS];
++    w.bred.on = false;
++    w
++}
++/// (metres down, ground gone, frames, pace, frames off the land's own face, end x, z)
++fn slide(base: &World, x: f32, z: f32) -> Option<(f32, f32, u32, f32, u32, f32, f32)> {
++    let mut w = base.clone();
++    let o = w.map_origin();
++    let (lx, lz) = (fx(x).sub(o.x), fx(z).sub(o.z));
++    w.terrain().downhill(lx, lz)?;
++    let y = w.terrain().relief_at(lx, lz).add(Fx::ONE);
++    let p = &mut w.players[0];
++    p.pos = V3::new(lx, y, lz);
++    p.vel = V3::ZERO;
++    p.grounded = false;
++    p.falling_from(y);
++    for _ in 0..30 {
++        w.advance([Input::default(); 2]);
++    }
++    if w.players[0].grounded {
++        return None;
++    }
++    let (from, mut went, mut frames, mut off) = (w.players[0].pos, 0.0, 0u32, 0u32);
++    while !w.players[0].grounded && frames < 2400 {
++        let was = w.players[0].pos;
++        w.advance([Input::default(); 2]);
++        went += f(w.players[0].pos.sub(was).len());
++        frames += 1;
++        let p = w.players[0].pos;
++        if f(p.y.sub(w.terrain().relief_at(p.x, p.z))) > 0.3 {
++            off += 1;
++        }
++    }
++    let end = w.players[0].pos.add(o);
++    Some((f(from.y.sub(w.players[0].pos.y)), went, frames, went * 60.0 / frames.max(1) as f32, off, f(end.x), f(end.z)))
++}
++
++#[test]
++fn find() {
++    let w = alone(Class::Champion);
++    let mut out = Vec::new();
++    let mut z = -20.0f32;
++    while z <= 900.0 {
++        let mut x = -380.0f32;
++        while x <= 380.0 {
++            if (x.abs() > 170.0) && !(z > 280.0 && z < 450.0 && x < 0.0) {
++                if let Some(s) = slide(&w, x, z) {
++                    if s.0 >= 42.0 && s.4 <= 6 && s.2 < 2400 {
++                        out.push((x, z, s));
++                    }
++                }
++            }
++            x += 10.0;
++        }
++        z += 10.0;
++    }
++    println!("{} starts of 42 m and more", out.len());
++    // Five metres to each side asks the same.
++    let mut good = Vec::new();
++    for &(x, z, s) in &out {
++        let w2 = alone(Class::Champion);
++        let o = w2.map_origin();
++        let Some(d) = w2.terrain().downhill(fx(x).sub(o.x), fx(z).sub(o.z)) else {
++            continue;
++        };
++        let (dx, dz) = (f(d.x), f(d.z));
++        let n = dx.hypot(dz);
++        let (sx, sz) = (-dz / n * 5.0, dx / n * 5.0);
++        let a = slide(&w, x + sx, z + sz);
++        let b = slide(&w, x - sx, z - sz);
++        if let (Some(a), Some(b)) = (a, b) {
++            if a.0 >= 40.0 && b.0 >= 40.0 && a.4 <= 6 && b.4 <= 6 {
++                good.push((s.4 + a.4 + b.4, x, z, s, a.0, b.0));
++            }
++        }
++    }
++    good.sort_by(|a, b| (a.0, (b.3.0 as i32)).cmp(&(b.0, a.3.0 as i32)));
++    for g in good.iter().take(14) {
++        let s = g.3;
++        println!("({}, {}): down {:.0} m, ground {:.0} m, {} f, {:.2} m/s, off-face {} f, ends ({:.0},{:.0}); 5 m to the sides {:.0} and {:.0} m", g.1, g.2, s.0, s.1, s.2, s.3, s.4, s.5, s.6, g.4, g.5);
++    }
++    println!("{} good", good.len());
++    for &(x, z) in &[(good.first().map_or(0.0, |g| g.1), good.first().map_or(0.0, |g| g.2))] {
++        let _ = (x, z);
++    }
++    let _ = MOVERS;
++}
++
++#[test]
++fn notch() {
++    let w = alone(Class::Champion);
++    let o = w.map_origin();
++    let t = w.terrain();
++    for z in [350.0f32, 354.0, 358.0, 362.0, 366.0] {
++        let row: Vec<String> = [-235.0f32, -227.0, -220.0, -213.0, -206.0, -199.0]
++            .iter()
++            .map(|&x| {
++                let (lx, lz) = (fx(x).sub(o.x), fx(z).sub(o.z));
++                format!("{:.1}{}", f(t.relief_at(lx, lz)), if t.downhill(lx, lz).is_some() { "s" } else { "" })
++            })
++            .collect();
++        println!("z {z}: {row:?}");
++    }
++    for s in sim::underfall::plan().extras.iter() {
++        let (cx, cz) = (f(s.min.x.add(s.max.x)) / 2.0, f(s.min.z.add(s.max.z)) / 2.0);
++        if (-232.0..-206.0).contains(&cx) && (346.0..370.0).contains(&cz) {
++            println!("solid ({cx:.1},{cz:.1}) y {:.1}..{:.1} {:?}", f(s.min.y), f(s.max.y), s.material);
++        }
++    }
++    // From a body's eye there, is the standing stone's head, or the crystal, in sight by land?
++    let land = sim::underfall::layout::land();
++    let h = |x: f32, z: f32| f(land.height(fx(x), fx(z)));
++    for (x, z) in [(-227.0f32, 358.0f32), (-220.0, 358.0), (-213.0, 358.0), (-227.0, 354.0), (-213.0, 362.0)] {
++        for (what, ty) in [("stone head", 55.0f32), ("set stones", 41.0)] {
++            let (tx, tz) = (-193.0f32, 360.0f32);
++            let eye = h(x, z) + 1.6;
++            let seen = (1..100).all(|i| {
++                let k = i as f32 / 100.0;
++                h(x + (tx - x) * k, z + (tz - z) * k) < eye + (ty - eye) * k
++            });
++            println!("from ({x},{z}) eye {eye:.1}: {what} {}", if seen { "seen" } else { "hidden" });
++        }
++    }
++}
+diff --git a/docs/world/hill27/README.md b/docs/world/hill27/README.md
+index 82d1481d..7de0ec3a 100644
+--- a/docs/world/hill27/README.md
++++ b/docs/world/hill27/README.md
+@@ -22,23 +22,25 @@ its view rock and their tests are as they were.
+ 
+ ## The rim, Elementalist first
+ 
+-A beam search over every button (not exhaustive), from the ring (low) and from
+-the crag's tops (today). Highest she stands or hangs, and how far west, metres:
++A beam search over every button (not exhaustive), with the slide on the line
++(9b7103d3), from the ring (low), the crag's tops (switch on) and the west
++wall's bare foot. The highest she **stands** and how far west she stands,
++metres; before the slide in brackets.
+ 
+-| body | low hill | today | the wall's bare foot, no hill |
++| body | low hill | the crag | wall's bare foot |
+ | --- | --- | --- | --- |
+-| **Elementalist** | **129, -331** | 90, -164 | 54, -230 |
+-| Dual mage | 107, -321 | 135, -346 | 107, -321 |
+-| Champion | 85, -319 | 84, -168 | 67, -309 |
+-| Blood mage | 86, -245 | 86, -164 | 88, -217 |
+-| Shadow Reaver | 58, -232 | 84, -168 | 55, -228 |
+-| recruit | 61, -237 | 84, -166 | not run |
+-
+-Nobody gets higher than some body does today; the Elementalist gets much higher
+-than her own today and the Champion much further west. The wall can be climbed
+-with no hill at all. Whether anything up there leads out was not looked for.
+-Measured before the ring moved 3 m and before the shoulder and stones, and
+-before the slide the Engine is bringing: to be run again with it.
++| **Elementalist** | **66, -241** (129, -331) | 90, -164 (90) | 34, -198 (54) |
++| Champion | 85, -318 (85, -319) | 84, -166 (84) | 58, -235 (67) |
++| Dual mage | 107, -321 (107) | 135, -347 (135) | 71, -247 (107) |
++| Blood mage | 86, -243 (86) | 86, -164 (86) | 61, -226 (88) |
++| Shadow Reaver | 56, -229 (58) | 84, -168 (84) | 55, -238 (55) |
++| recruit | 61, -238 (61) | 84, -166 (84) | not run |
++
++The low hill lets nobody higher than the crag does. It does let the Champion,
++Blood mage and Elementalist get further west than from the crag, and the
++Champion higher up the wall than from its bare foot. Whether anything up there
++leads out was not looked for. "Before" was also before the ring's last 3 m and
++the wall's stones.
+ 
+ ## Measured on the final shape
+ 
+diff --git a/docs/world/trunk25/README.md b/docs/world/trunk25/README.md
+index 57bd7c43..a6ce01d9 100644
+--- a/docs/world/trunk25/README.md
++++ b/docs/world/trunk25/README.md
+@@ -7,8 +7,8 @@ Table: `crates/sim/src/underfall/root.rs`. Tests: `underfall_root`, `underfall_t
+ 
+ ## Biggest faults
+ 
+-1. **Letting go of pod A at the wrong moment over the trunk's side kills** (below: The two pods). (The pictures at the foot of this
+-   page are of the old stopgap drawing; the bark is on `docs/world/trunk26`.)
++1. **Letting go of pod A at the wrong moment over the trunk's side costs a third of a bar** (below: The two pods; it killed before the
++   falls rule). (The pictures at the foot of this page are of the old stopgap drawing; the bark is on `docs/world/trunk26`.)
+ 2. **The limbs are swung toward the shore.** To keep every fall under 400 they lie on bearings 322 to 345, clear of the long root,
+    so from the shore they come partly toward the eye and their sag reads less than it does level side-on.
+ 3. **One walk off costs 440**: from the burl toward the bark goes up the long root above the way and off its flank. The root is as
+@@ -136,20 +136,19 @@ That took two lines in `glide::fly` (Engine agreed): a wall is no longer an end,
+ `tests/glide.rs` holds a body into the trunk from all round and into every root's corner: down every second, her middle never in the
+ wood (0 of 73,061 frames; her head neither).
+ 
+-**Letting go** (**measured before the falls rule** that is on the line now: in the Underfall no fall takes more than a third of a whole bar,
+-and water takes most of one; so the deaths, the 973 of 1,000 and the half-way figures below are out of date once merged, and were not
+-measured again) costs what a fall costs. The share of the flight's time at which it would kill, released every 10 frames (Novice / Dual
+-mage, of 1000 health; the plain look is straight off the limb's end):
++**Letting go**, measured again with the falls rule (2026-12-24, late: no fall takes more than a third of a whole bar, water takes
++most of one): **nobody dies, 0 of about 2,600 releases**, and staying on to the end costs nothing on every look. Released by a jump every
++10 frames of each flight; health of 1,000 lost, the worst moment and the moment half way, Novice / Dual mage; "off the end" is the
++limb's own bearing.
+ 
+-| pod | plain | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 |
+-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+-| A | 0 | 0 | 0 | 7 / 6% | 11 / 16% | 0 | 0 | 0 | 0 |
+-| B | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
++| pod | | off the end | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 |
++| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
++| A | worst | 330 / 0 | 0 / 0 | 330 / 330 | 330 / 330 | 330 / 330 | 0 / 0 | 129 / 139 | 330 / 330 | 330 / 330 |
++| A | half way | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 107 / 125 | 0 / 0 | 114 / 117 | 98 / 330 | 330 / 330 |
++| B | worst | 26 / 47 | 25 / 17 | 0 / 0 | 166 / 193 | 0 / 0 | 90 / 96 | 73 / 79 | 330 / 330 | 58 / 79 |
++| B | half way | 0 / 0 | 0 / 0 | 0 / 0 | 153 / 166 | 0 / 0 | 61 / 63 | 62 / 61 | 324 / 330 | 0 / 0 |
+ 
+-**Straight off pod A, the worst moment to let go takes 973 of 1,000**: it does not kill, and leaves 27.
+-
+-**Half way, the Novice**: nothing on most looks; pod A at 90, 135, 225 takes 621, 637, 649; pod B at 90, 180, 225 takes 110, 347, 345.
+-Every landing left the body free to walk or swim off.
++Pod A flown at 180 and pod B at 135 come straight back to a limb within a second or so.
+ 
+ **Neither the climb nor the roof is reached** (worked out from the glide's two speeds and every stand's top, not flown): within a glide of
+ pod A lie the climb's foot stones (to 5.9 m) and the old lookout at 24 m, which is not on the climb; the climb's next stand is at 46 m and
