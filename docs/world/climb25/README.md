@@ -53,7 +53,7 @@ Off (each says why; they run with `LAID` false):
   (`climb waterfall` does not ride slabs), one of `water_stuck` (the fork: no spot of the new foot asks its question; the cleft was re-pointed).
 
 Changed: `every_edge` (fewer rims; three of the owner's seven grabs still have their rock), `underfall_summit` (62% of the fall seen from
-the rim point, not 75: the way you came stands in the view; ruled by the coordinator, 2026-12-24), `underfall_step_up` and the summit's
+the rim point, not 75: the way you came stands in the view; ruled by the Underfall lead, 2026-12-24), `underfall_step_up` and the summit's
 last leg (a ride, not a hop), `roof` and `crystals` (the rests' lights stand), `play/tests/placed` (the stones start is low now), `view/tests/ledge` (36 hangs, asks 32).
 
 ## For the drawing lead
@@ -72,17 +72,19 @@ waits and a fall is drawn back.
 
 ## Since the blind walks
 
-Three of three reached the top (the coordinator's word; the logs were not read here). Fixed: a slab's path now has about 0.8 m of air
+Three of three reached the top (`playtests/2026-12-24_climb`). Fixed: a slab's path now has about 0.8 m of air
 to every stone, so a rider is not knocked off; a small light on the first two stones and by each lifting rest; one old boulder west of
 the pillar stays at its own height, because without it, or lower, a swimmer is left wading, a rim is no hold or a walk's swim fails.
 
 **Still wrong: arriving at (3, 540) facing +z the first stone is not in view** (`shots/30_arrive_3_540.png`): it is about 105 degrees to
 the right, and the pillar fills the screen. From (0, 520) its light shows right of the pillar. Turned to it, it reads at once
-(`shots/32_toward_first.png`). The pillar is the coordinator's to decide. Both walkers who stood on slab 1 did not know it lifts:
+(`shots/32_toward_first.png`). The pillar comes out next window. Both walkers who stood on slab 1 did not know it lifts:
 drawing's.
 
-No reel of the catch was made: the capture by render frame was too slow on this renderer. A tape of one fall can be made with the play
-tool (`climb course`, walk off rest 1, `save`).
+**The catch, filmed** (`catch.gif`, real speed, six pictures a second; `catch_sheet.jpg`; how: `catch.sh.txt`): a step off rest 2, caught about
+11 m down, standing again. **A fault no test asked about**: the way back is a straight line to the rest's middle, so it goes up through the stone,
+and about frame 210 the camera is inside the rock and the screen is brown. Mended since (below); this
+reel is of the old way back.
 
 ## The way back goes round (2026-12-24, later)
 

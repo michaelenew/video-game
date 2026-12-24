@@ -32,7 +32,7 @@
 //!
 //! **What this file adds to it, and all of it**:
 //!
-//! - **The ways up** ([`WAYS`], [`routes`]): three, from the foot of the hill
+//! - **The ways up** ([`WAYS`], [`routes`]): two, from the foot of the hill
 //!   to its summit, each a line of [`Tread`]s -- a box a body can stand on,
 //!   the part of its top that stands over the land -- laid down the hill by
 //!   a tool that walked the real land (`shots/tools/treads.rs`) and **baked
@@ -42,9 +42,7 @@
 //!   way that rises that little a hop is a spiral round the hill, 80 to 100
 //!   m of it: the **front way** climbs the east side from the dome's
 //!   south and crosses the back; the **east way** goes up the east foot,
-//!   round the north and down the west flank; the **north way** starts in
-//!   the north-west shallows and rises round the west and the south. They
-//!   share no tread.
+//!   round the north and down the west flank. They share no tread.
 //! - **The den** ([`den`]): the porch, the mouth and the 18 m tunnel, a
 //!   roofed block of boxes at the hill's east foot (the land over a tunnel
 //!   cannot be a ceiling: a heightfield has no under), `x` -53 to -29.
@@ -546,207 +544,12 @@ const EAST: [Tread; 27] = [
         ((-15762, -15112), (38508, 38858)),
     ),
 ];
-const NORTH: [Tread; 28] = [
-    tread(
-        (-17710, -17090),
-        (43250, 43870),
-        413,
-        71,
-        ((-17710, -17335), (43551, 43851)),
-    ),
-    tread(
-        (-18040, -17330),
-        (42740, 43450),
-        688,
-        130,
-        ((-18036, -17586), (43120, 43445)),
-    ),
-    tread(
-        (-18320, -17610),
-        (42280, 42990),
-        963,
-        363,
-        ((-18315, -17940), (42610, 42985)),
-    ),
-    tread(
-        (-18505, -17820),
-        (41880, 42570),
-        1237,
-        637,
-        ((-18505, -18080), (42255, 42555)),
-    ),
-    tread(
-        (-18783, -18060),
-        (41430, 42160),
-        1521,
-        921,
-        ((-18783, -18333), (41835, 42135)),
-    ),
-    tread(
-        (-18990, -18290),
-        (41090, 41780),
-        1793,
-        1193,
-        ((-18986, -18561), (41466, 41766)),
-    ),
-    tread(
-        (-19231, -18570),
-        (40680, 41340),
-        2077,
-        1477,
-        ((-19231, -18906), (40979, 41329)),
-    ),
-    tread(
-        (-19450, -18750),
-        (40250, 40940),
-        2349,
-        1749,
-        ((-19446, -19096), (40574, 40924)),
-    ),
-    tread(
-        (-19502, -18880),
-        (39920, 40540),
-        2630,
-        2030,
-        ((-19502, -19177), (40193, 40518)),
-    ),
-    tread(
-        (-19600, -18920),
-        (39430, 40110),
-        2902,
-        2302,
-        ((-19599, -19249), (39732, 40107)),
-    ),
-    tread(
-        (-19520, -18870),
-        (39030, 39680),
-        3189,
-        2589,
-        ((-19518, -19193), (39260, 39660)),
-    ),
-    tread(
-        (-19370, -18650),
-        (38490, 39210),
-        3435,
-        2835,
-        ((-19368, -19043), (38491, 39191)),
-    ),
-    tread(
-        (-19010, -18380),
-        (38200, 38830),
-        3724,
-        3124,
-        ((-19005, -18705), (38204, 38604)),
-    ),
-    tread(
-        (-18674, -17960),
-        (37890, 38600),
-        4009,
-        3409,
-        ((-18674, -18374), (37893, 38368)),
-    ),
-    tread(
-        (-18200, -17500),
-        (37630, 38330),
-        4288,
-        3688,
-        ((-18197, -17822), (37634, 37984)),
-    ),
-    tread(
-        (-17770, -17140),
-        (37530, 38170),
-        4578,
-        3978,
-        ((-17766, -17416), (37534, 37859)),
-    ),
-    tread(
-        (-17260, -16620),
-        (37359, 38000),
-        4858,
-        4258,
-        ((-17260, -16885), (37359, 37684)),
-    ),
-    tread(
-        (-16810, -16090),
-        (37217, 37930),
-        5143,
-        4543,
-        ((-16806, -16331), (37217, 37542)),
-    ),
-    tread(
-        (-16265, -15560),
-        (37158, 37860),
-        5428,
-        4828,
-        ((-16265, -15840), (37158, 37508)),
-    ),
-    tread(
-        (-15810, -15120),
-        (37247, 37940),
-        5706,
-        5106,
-        ((-15807, -15357), (37247, 37597)),
-    ),
-    tread(
-        (-15330, -14590),
-        (37426, 38160),
-        5968,
-        5368,
-        ((-15328, -14978), (37426, 37751)),
-    ),
-    tread(
-        (-14940, -14200),
-        (37740, 38480),
-        6248,
-        5648,
-        ((-14765, -14215), (37741, 38041)),
-    ),
-    tread(
-        (-14710, -14010),
-        (38070, 38780),
-        6520,
-        5920,
-        ((-14437, -14012), (38074, 38399)),
-    ),
-    tread(
-        (-14530, -13900),
-        (38460, 39090),
-        6793,
-        6193,
-        ((-14233, -13908), (38461, 38786)),
-    ),
-    tread(
-        (-14500, -13770),
-        (38820, 39550),
-        7068,
-        6468,
-        ((-14128, -13778), (38824, 39274)),
-    ),
-    tread(
-        (-14470, -13820),
-        (39320, 39980),
-        7357,
-        6757,
-        ((-14170, -13820), (39323, 39623)),
-    ),
-    tread(
-        (-14680, -13940),
-        (39668, 40400),
-        7643,
-        7043,
-        ((-14278, -13953), (39668, 40393)),
-    ),
-    tread(
-        (-15030, -14310),
-        (39900, 40620),
-        7918,
-        7318,
-        ((-14627, -14327), (40122, 40597)),
-    ),
-];
 
-/// **The three ways up.**
-pub const WAYS: [WaySpec; 3] = [
+/// **The two ways up.** There was a third, from the north-west shallows round
+/// the west and the south; it crossed the face seen from the ledge where a
+/// player wakes, and read as a stair wound round the great tree behind the
+/// hill (2026-12-24).
+pub const WAYS: [WaySpec; 2] = [
     WaySpec {
         name: "the front way",
         entry: (-14800, 35600, 2148),
@@ -759,12 +562,6 @@ pub const WAYS: [WaySpec; 3] = [
         cap: (-15300, 39200, 8146),
         treads: &EAST,
     },
-    WaySpec {
-        name: "the north way",
-        entry: (-17300, 43700, 304),
-        cap: (-14900, 40000, 8202),
-        treads: &NORTH,
-    },
 ];
 
 /// **The builder's den**, metres (`x`, `z`): where the den's own way meets
@@ -776,8 +573,7 @@ pub const BUILDER_DEN: (i32, i32) = (-97, 350);
 /// **How far the builder's work reaches from a point**, whole metres: the way
 /// whose entry is nearest the point, and how far its farthest tread is from
 /// it, at the tread's far corner (a body stands anywhere on it). The den's own
-/// way is the east way; the front way is within it too and the north way,
-/// which starts on the far side of the hill, is not.
+/// way is the east way; the front way is within it too.
 pub fn work_reach(from: (i32, i32)) -> i32 {
     let dist = |x: i32, z: i32| -> i64 {
         let (dx, dz) = (
@@ -962,7 +758,7 @@ pub fn den_way() -> Route {
     }
 }
 
-/// **The three routes**, each a way from the ground to the summit's.
+/// **The routes**, each a way from the ground to the summit's.
 pub fn routes() -> Vec<Route> {
     heaps()
         .into_iter()
