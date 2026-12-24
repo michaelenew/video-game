@@ -580,11 +580,12 @@ impl World {
             return false;
         }
         // **A slide down the shaft's wall is a fall**, though a wall is
-        // footing: without this the light waited for the whole slide. Only in
-        // the shaft, and only well under the rest last lit.
+        // footing: without this the light waited for the whole slide, down the
+        // shaft or down the cliff behind the fall. Only well over the lake,
+        // and only well under the rest last lit.
         let rest = &seam::RESTS[(p.lit as usize).clamp(1, seam::RESTS.len()) - 1];
         let slid = p.sliding
-            && here.y.raw() > cm(seam::SHAFT_FOOT).raw()
+            && here.y.raw() > cm(seam::SLIDE_FOOT).raw()
             && here.y.raw() < cm(rest.top).sub(t::catch_drop()).raw();
         slid || ahead.raw() < footing.sub(t::catch_drop()).raw()
     }
