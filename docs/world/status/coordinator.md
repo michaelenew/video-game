@@ -2489,3 +2489,14 @@ Underfall round 13 goes now.
   hunt tool sees a death, plays as a person, a crowd, no dodge.
 - For the owner: company makes the cavern hard, not any one animal; the
   dodge is worth almost nothing there.
+
+## 2026-12-24 13:53 UTC — Look's mist and opening cover merged (offer 27)
+
+- Merged whole (fast-forward): d7d3312f, gated at that commit on the
+  line 2b217c25: PASS 700 s, 3524 passed, TIMING OK. Drawing only. The
+  grey wash at rest 0 and over the lake was the mist's cards round the
+  eye (not Engine's window): each fades as the eye comes near. The
+  opening cover waits for the character models.
+- OPEN: the page check's two-tabs-by-link step fails 3 of 5 today
+  (Creature); Creature is testing the line without its work, Systems
+  has both steps. A friend joining in the browser is not known to work.
