@@ -238,11 +238,6 @@ fn main() {
     if arg("--flesh").as_deref() == Some("off") {
         sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
     }
-    if let Ok(v) = std::env::var("JOG") {
-        // JOGGLE
-        let k = sim::oven::Scalar::BredFlinchScale;
-        sim::oven::set_scalar(k, sim::oven::scalar(k) + 2 * v.parse::<i32>().unwrap());
-    }
     if std::env::args().any(|a| a == "--reach") {
         reach(&kinds);
         return;
