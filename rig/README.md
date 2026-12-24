@@ -73,7 +73,8 @@ A runner pins the slot: write the scenario name to `rig/slot-start/<N>` (e.g. `e
 `rm` it to unpin), or set `PLAY_START` in the server's `.mcp.json` env for a fixed pin. `play-mcp` reads the file
 (then the variable) at every call, so a runner changes it between runs without restarting servers; the file wins.
 While pinned, `start <other> ...` is refused (`error pinned`, the game never sees it) and `list` shows only the pinned
-scenario and the classes. Any class is allowed. Set it before each tester's first `start`.
+scenario and the classes. A pin that names the class too (`underfall novice`, what `walks.py ready` writes) is kept word for
+word; a pin that is only a scenario takes any one class. Set it before each tester's first `start`.
 
 **Placed starts for water**: `underfall_lake <class>` floats the tester in the lake with the Brackenmaw 11 m
 off and after them, `underfall_range <class>` the same from 26 m off; `underfall_shore <class>` it comes at them on dry land from 26 m; `underfall_plain <class>` stands them by the homes of three bred land creatures; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;

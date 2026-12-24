@@ -79,17 +79,20 @@ def kept_reply(line):
     return None
 
 
+def pin_words(pin):
+    return pin if len(pin.split()) > 1 else pin + " <class>"
+
+
 def pin_reply(pin, line, play):
     """What a pinned slot says to `list`, or to a `start` of another scenario; None = pass on."""
     words = line.split()
     if words and words[0] in ("list", "ls"):
         rep, bad = play.send(line)
         classes = [l for l in rep.split("\n") if l.startswith("classes:")]
-        return "\n".join(["scenario: %s (this slot plays only this one: `start %s <class>`)" % (pin, pin)]
+        return "\n".join(["scenario: %s (this slot plays only this one: `start %s`)" % (pin.split()[0], pin_words(pin))]
                           + classes), bad
     if pin_refuses(pin, line):
-        return ("error pinned: this slot plays only `%s`, not `%s`. Send `start %s <class>`."
-                % (pin, words[1], pin)), True
+        return ("error pinned: this slot plays only `start %s`." % pin_words(pin)), True
     return None
 
 
@@ -333,9 +336,18 @@ def pin_binary(binpath):
 
 
 def pin_refuses(pin, line):
-    """A `start` of another scenario than the slot's pin (refused, not run)."""
-    words = line.split()
-    return bool(pin and words and words[0] == "start" and len(words) > 1 and words[1] != pin)
+    """Is this a `start` of anything but the pin? A pin that names the class as well
+    (`underfall novice`) is kept word for word: `start underfall top novice` is another
+    walk (a climb's walker went to the roof that way, 2026-12-24). A pin that is only a
+    scenario takes any one class."""
+    want = (pin or "").split()
+    for part in line.split(";") if want else []:
+        words = part.split()
+        if len(words) > 1 and words[0] == "start":
+            said = words[1:]
+            if said != want if len(want) > 1 else (said[0] != want[0] or len(said) > 2):
+                return True
+    return False
 
 
 SELF = os.path.abspath(__file__)

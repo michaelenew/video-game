@@ -495,9 +495,9 @@ def ready(args, root, force, stale_ok, hands=False):
         print("not ready: " + why)
         return 1
     os.makedirs(os.path.join(root, "rig", "slot-start"), exist_ok=True)
-    for slot in SLOTS:
+    for slot, cls in zip(SLOTS, classes):
         with open(pin_path(root, slot), "w", encoding="utf-8") as f:
-            f.write(scenario + "\n")
+            f.write("%s %s\n" % (scenario, cls))
         if hands:
             with open(hands_path(root, slot), "w", encoding="utf-8") as f:
                 f.write("on\n")
