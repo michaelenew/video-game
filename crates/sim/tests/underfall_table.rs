@@ -57,7 +57,7 @@ const TABLE_LEN: usize = if CRAG { 32713 } else { 31529 };
 const TABLE_HASH: u64 = if CRAG {
     0x521418b05d393f0d
 } else {
-    0x350967de437b6d83
+    0x200228378198cd1
 };
 const SOLIDS_HASH: u64 = if CRAG {
     0xa2f3aeb3e29ac733
