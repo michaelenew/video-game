@@ -1113,16 +1113,15 @@ mod tests {
                             // a tail or a limb drawn short of its box hits
                             // where nothing is seen.
                             let name = boxes[i].name;
-                            if ["head", "horns"].contains(&name)
-                                || name.starts_with("tail")
-                                || ["fore.", "midfore.", "midhind.", "hind."]
-                                    .iter()
-                                    .any(|p| name.starts_with(p))
+                            if d > striking
+                                && (["head", "horns"].contains(&name)
+                                    || name.starts_with("tail")
+                                    || ["fore.", "midfore.", "midhind.", "hind."]
+                                        .iter()
+                                        .any(|p| name.starts_with(p)))
                             {
-                                if d > striking {
-                                    striking = d;
-                                    striking_face = (i, name, axis, sign);
-                                }
+                                striking = d;
+                                striking_face = (i, name, axis, sign);
                             }
                             if d > bare {
                                 bare = d;
