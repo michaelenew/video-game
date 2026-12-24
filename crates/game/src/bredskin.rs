@@ -451,12 +451,23 @@ fn load(
         let reach = (hi - lo).length() + 1.0;
         let cull = Aabb::from_min_max(Vec3::splat(-reach), Vec3::splat(reach));
         let skin = coats.skin_of(kind).clone();
-        // Its skin struck: the same, with pale light added to it, never so
-        // much that it is a white shape.
-        let pale = [0.35f32, 1.4].map(|by| {
+        // Its skin struck. A dark coat takes pale light, never so much that
+        // it is a white shape; a light one, which whitening cannot be seen
+        // on, is turned warm instead.
+        let light = look::brood::coats()
+            .get(kind)
+            .is_some_and(|c| 0.21 * c.flank[0] + 0.72 * c.flank[1] + 0.07 * c.flank[2] > 0.3);
+        let pale = [0.0f32, 1.0].map(|hard| {
             let mut struck = skins.get(&skin).cloned()?;
-            struck.base.emissive = LinearRgba::rgb(by, by * 0.95, by * 0.84);
-            struck.base.emissive_texture = None;
+            if light {
+                let k = 0.75 + 0.25 * hard;
+                struck.base.base_color = Color::linear_rgb(1.0, 1.0 - 0.55 * k, 1.0 - 0.8 * k);
+                struck.base.emissive = LinearRgba::rgb(0.12 * k, 0.02 * k, 0.0);
+            } else {
+                let by = 0.3 + 0.8 * hard;
+                struck.base.emissive = LinearRgba::rgb(by, by * 0.95, by * 0.84);
+                struck.base.emissive_texture = None;
+            }
             Some(skins.add(struck))
         });
         let pale = pale.map(|h| h.unwrap_or_else(|| skin.clone()));

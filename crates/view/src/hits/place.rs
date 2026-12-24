@@ -29,6 +29,8 @@ const BLANK: PartBox = PartBox {
     name: "",
 };
 
+/// How far behind the striker the line to the body is begun, metres.
+const BACK: f32 = 6.0;
 /// How high a fighter's blow leaves the ground from, metres.
 const CHEST: f32 = 1.2;
 
@@ -129,6 +131,9 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
         .or_else(|| level(sub(middle, chest)))
         .unwrap_or([1.0, 0.0, 0.0]);
     let way = unit(sub(middle, from)).unwrap_or(dir);
+    // The line is begun well behind the striker: one standing within a part's
+    // box still meets its near face, and not the middle of himself.
+    let from = [0, 1, 2].map(|k| from[k] - way[k] * BACK);
     let met = parts[..n]
         .iter()
         .filter_map(|b| enters(from, way, b))

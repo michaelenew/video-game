@@ -33,10 +33,12 @@ use view::bars::{BRED_AT, SLOTS};
 const BURSTS: usize = 4;
 /// How long the longest part of a burst lasts, frames: half a second.
 const LIFE: f32 = 30.0;
-/// How long a struck body rocks, frames, and by how much: the least and what
-/// the heaviest blow adds, radians.
-const ROCK: f32 = 10.0;
-const ROCKS: [f32; 2] = [0.07, 0.11];
+/// **The recoil**: out in this many frames and back over the rest, about its
+/// feet; the least turn, radians, and what a blow of a third of its health or
+/// more adds.
+const OUT: f32 = 2.0;
+const ROCK: f32 = 14.0;
+const ROCKS: [f32; 2] = [0.09, 0.2];
 
 #[derive(Clone, Copy, Default)]
 struct Burst {
@@ -113,8 +115,9 @@ struct Pool {
     next: usize,
     /// The frame of the last blow shown on each creature.
     shown: [u32; SLOTS],
-    /// The way it went and how heavy, for the body's own answer.
-    blows: [(Vec3, f32); SLOTS],
+    /// The way it went, how heavy, and its share of the struck one's health,
+    /// for the body's own answer.
+    blows: [(Vec3, f32, f32); SLOTS],
 }
 
 #[derive(Component, Clone, Copy)]
@@ -204,13 +207,13 @@ fn diamond(edge: f32) -> Mesh {
     plane(&tris)
 }
 
-/// The line's strip: two ribbons side by side, the white and the hot one,
+/// The line's strip: a hot ribbon and a white core over it,
 /// each corner's place written every picture.
 fn ribbon(white: [f32; 3], hot: [f32; 3]) -> Mesh {
     let mut at = Vec::with_capacity(COLUMNS * 4);
     let mut shade = Vec::with_capacity(COLUMNS * 4);
     for _ in 0..COLUMNS {
-        for c in [white, white, hot, hot] {
+        for c in [hot, hot, white, white] {
             at.push([0.0f32; 3]);
             let c = Color::linear_rgb(c[0], c[1], c[2]).to_linear();
             shade.push([c.red, c.green, c.blue, 1.0]);
@@ -263,19 +266,19 @@ fn spawn(
     let inked = meshes.add(diamond(0.3));
     let line = meshes.add(diamond(0.0));
     // A ring thins as it opens: one mesh for each thickness.
-    let hoops = [0.11, 0.075, 0.045, 0.022].map(|w| meshes.add(hoop(w)));
+    let hoops = [0.072, 0.05, 0.032, 0.02].map(|w| meshes.add(hoop(w)));
     let thick = hoops[0].clone();
     let thin = hoops[3].clone();
     let white = materials.add(flat([1.0; 3], 1.0));
     let lines: [Handle<Mesh>; BURSTS] =
         std::array::from_fn(|_| meshes.add(ribbon(row.streak, row.core)));
     let ring = materials.add(flat(row.ring, 1.0));
-    let halo = materials.add(flat(row.halo, 0.45));
+    let halo = materials.add(flat(row.halo, 0.3));
     let wind = materials.add(flat(row.wind_colour, 0.75));
     let shards = row.shards.map(|c| materials.add(flat(c, 1.0)));
-    for b in 0..BURSTS {
+    for (b, strip) in lines.iter().enumerate() {
         let parts = [
-            (Part::Line(b), lines[b].clone(), white.clone()),
+            (Part::Line(b), strip.clone(), white.clone()),
             (Part::Ring(b), thick.clone(), ring.clone()),
             (Part::Halo(b), thin.clone(), halo.clone()),
         ]
@@ -304,7 +307,7 @@ fn spawn(
         bursts: [Burst::default(); BURSTS],
         next: 0,
         shown: [0; SLOTS],
-        blows: [(Vec3::X, 0.0); SLOTS],
+        blows: [(Vec3::X, 0.0, 0.0); SLOTS],
     });
 }
 
@@ -361,7 +364,11 @@ fn watch(
                     points: 0,
                 };
                 pool.next = (next + 1) % BURSTS;
-                pool.blows[slot] = (dir, heavy);
+                let full = slot
+                    .checked_sub(BRED_AT)
+                    .and_then(|i| w.bred.live.get(i))
+                    .map_or(1, |l| sim::breed::world::health_of(l.kind as usize).max(1));
+                pool.blows[slot] = (dir, heavy, blow.amount as f32 / full as f32);
             }
         }
         // The body's own answer, for a bred animal.
@@ -376,13 +383,20 @@ fn watch(
         if pool.shown[slot] == 0 {
             continue;
         }
-        let (dir, heavy) = pool.blows[slot];
+        let (dir, heavy, share) = pool.blows[slot];
         let ago = now.saturating_sub(pool.shown[slot]) as f32 + sim.clock.alpha();
         if ago < 3.0 + 3.0 * heavy {
             stricken.pale[kind] = if heavy >= 0.45 { 2 } else { 1 };
         }
         if ago < ROCK {
-            let angle = (ROCKS[0] + ROCKS[1] * heavy) * (std::f32::consts::PI * ago / ROCK).sin();
+            // It starts on the frame of the hit: fast out, slow back.
+            let gone = if ago < OUT {
+                (ago + 1.0) / (OUT + 1.0)
+            } else {
+                let back = 1.0 - (ago - OUT) / (ROCK - OUT);
+                back * back
+            };
+            let angle = (ROCKS[0] + ROCKS[1] * (share * 3.0).min(1.0)) * gone;
             let axis = Vec3::Y.cross(dir).normalize_or(Vec3::X);
             stricken.rock[kind] = Quat::from_axis_angle(axis, angle);
         }
@@ -482,26 +496,28 @@ fn draw(
         };
         match *part {
             Part::Line(n) => {
-                // It streaks in over three frames and then fades from its
-                // beginning, along the same path.
-                let head = ((age + 1.0) / 3.0).min(1.0);
+                // It streaks on over three frames the way the blade went, and
+                // then fades from its tail.
+                let head = ((age + 2.0) / 3.0).min(1.0);
                 let gone = ((age - 3.0) / (row.streak_frames - 3.0)).clamp(0.0, 1.0);
+                // As long as the inner ring is wide.
+                let long = 2.0 * s * row.hoop.map_or(1.0, |h| h[0]);
                 // A blow with no drawn blade: a curved cut through where it
                 // met, in the picture's plane.
                 let x = ray(row.tilt);
                 let y = to_eye.cross(x).normalize_or(up);
                 let arc: [Vec3; 7] = std::array::from_fn(|k| {
                     let t = k as f32 / 6.0 - 0.5;
-                    at + x * t * s * row.long - y * side * (0.25 - t * t) * s * 1.2
+                    b.at + x * t * long - y * side * (0.25 - t * t) * s
                 });
                 let path: &[Vec3] = if b.points >= 3 {
                     &b.path[..b.points]
                 } else {
                     &arc
                 };
-                let long: f32 = path.windows(2).map(|v| v[0].distance(v[1])).sum();
-                let point = |share: f32| {
-                    let mut left = share * long;
+                let whole: f32 = path.windows(2).map(|v| v[0].distance(v[1])).sum();
+                let point = |along: f32| {
+                    let mut left = along.clamp(0.0, whole);
                     for v in path.windows(2) {
                         let d = v[0].distance(v[1]);
                         if left <= d {
@@ -511,6 +527,25 @@ fn draw(
                     }
                     path[path.len() - 1]
                 };
+                // **The blade's own path, through where it met**: the stretch
+                // of it nearest there, moved on to the meeting point. Where
+                // the path is short, it runs on straight from its ends.
+                let near = (0..=24)
+                    .map(|k| k as f32 / 24.0 * whole)
+                    .min_by(|a, c| {
+                        point(*a)
+                            .distance_squared(b.at)
+                            .total_cmp(&point(*c).distance_squared(b.at))
+                    })
+                    .unwrap_or(0.0);
+                let moved = at - point(near);
+                let here = |share: f32| {
+                    let along = near + (share - 0.5) * long;
+                    let run = (point(whole) - point(whole - 0.2)).normalize_or(x);
+                    let lead = (point(0.2) - point(0.0)).normalize_or(x);
+                    let beyond = run * (along - whole).max(0.0) + lead * along.min(0.0);
+                    point(along) + beyond + moved
+                };
                 let wide = s * row.thick;
                 if let Some(mesh) = meshes.get_mut(&pool.lines[n])
                     && let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(ps)) =
@@ -519,17 +554,17 @@ fn draw(
                     for i in 0..COLUMNS {
                         let f = i as f32 / (COLUMNS - 1) as f32;
                         let share = gone + (head - gone).max(0.0) * f;
-                        let here = point(share);
-                        let along = point((share + 0.03).min(1.0)) - point((share - 0.03).max(0.0));
-                        let towards = (eye.translation - here).normalize_or(to_eye);
+                        let p = here(share);
+                        let along = here(share + 0.03) - here(share - 0.03);
+                        let towards = (eye.translation - p).normalize_or(to_eye);
                         let across = along.cross(towards).normalize_or(up);
                         // Pointed at both ends.
-                        let w = wide * (std::f32::consts::PI * (0.04 + 0.92 * f)).sin();
-                        let near = here + towards * 0.3;
-                        ps[i * 4] = (near + across * w * 0.5).to_array();
-                        ps[i * 4 + 1] = (near - across * w * 0.5).to_array();
-                        ps[i * 4 + 2] = (near - across * w * 0.65).to_array();
-                        ps[i * 4 + 3] = (near - across * w * 1.05).to_array();
+                        let w = wide * (std::f32::consts::PI * (0.02 + 0.96 * f)).sin();
+                        ps[i * 4] = (p + across * w * 0.5).to_array();
+                        ps[i * 4 + 1] = (p - across * w * 0.5).to_array();
+                        let core = p + towards * 0.03;
+                        ps[i * 4 + 2] = (core + across * w * 0.27).to_array();
+                        ps[i * 4 + 3] = (core - across * w * 0.27).to_array();
                     }
                 }
             }
@@ -557,30 +592,39 @@ fn draw(
                 lay(ray(row.tilt), at, r * 0.78, r, lift);
             }
             Part::Wind(_, k) => {
-                let turn = [0.30, 0.02, -0.26, 0.5][k];
-                let off = [1.25, 1.45, 1.2, 1.0][k] + age * 0.04;
+                // Thin lines of wind among the shards, the way the blow went:
+                // longer the harder it was, streaking out and fading from the
+                // tail.
+                let turn = [0.24, -0.04, -0.3, 0.45][k];
+                let way = ray(turn * 0.7);
+                let long = b.size.max(0.9) * (0.6 + 1.3 * w) * [1.0, 0.8, 0.65, 0.5][k];
+                let from = b.size.max(0.9) * [0.8, 1.25, 0.95, 1.1][k];
+                let head = ((age + 1.0) / 4.0).min(1.0);
+                let tail = ((age - 2.0) / (row.streak_frames - 2.0)).clamp(0.0, 0.98);
+                let start = from + long * tail;
+                let shown = long * (head - tail).max(0.02);
                 lay(
-                    ray(turn * 0.6),
-                    at + ray(turn) * s * off,
-                    s * 0.55,
-                    s * 0.022,
+                    way,
+                    at + ray(turn) * from + way * (start - from + shown * 0.5),
+                    shown,
+                    s * 0.03,
                     2.0,
                 );
             }
             Part::Shard(_, k) => {
                 let seed = b.born.wrapping_mul(31) ^ n as u32;
                 let (u, v, q) = (hash(seed, k), hash(seed, k + 57), hash(seed, k + 131));
-                // **A fan to the side the blow went**, crowded and large
-                // where it leaves the body, smaller and sparser further out.
+                // **A narrow fan thrown away from the blade**, to the side the
+                // blow went: strung out from just off it to well past the
+                // outer ring, smaller the further.
                 let turn = (u - 0.5) * row.fan + row.drift;
-                let far = v * v;
-                let speed = 0.35 + 0.65 * v;
-                let gone = 1.0 - (-age / 7.0).exp();
-                let out = s * (0.3 + 1.6 * far + 1.2 * speed * gone * (0.3 + far));
+                let far = (k as f32 + v) / row.count[1] as f32;
+                let gone = 1.0 - (-(age + 1.0) / 6.0).exp();
+                let out = b.size.max(0.9) * (0.25 + (0.3 + 1.7 * far) * (0.5 + 0.8 * gone));
                 let fall = up * (-0.0016 * age * age * s);
                 let long = s
                     * row.shard
-                    * (1.25 - 0.85 * far)
+                    * (1.3 - 0.95 * far)
                     * (0.7 + 0.6 * q)
                     * (1.0 - (age / by(row.shard_frames)).powi(3)).max(0.1);
                 lay(
