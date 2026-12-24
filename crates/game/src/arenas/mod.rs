@@ -858,11 +858,7 @@ pub fn draw_solid(
                 Transform::default(),
                 Visibility::Hidden,
                 bevy::pbr::NotShadowCaster,
-                if falls {
-                    crate::window::Ghost::over_a_fall(lo, hi)
-                } else {
-                    crate::window::Ghost::over(lo, hi)
-                },
+                crate::window::Ghost::over(lo, hi),
                 ChildOf(e),
             ))
             .id();

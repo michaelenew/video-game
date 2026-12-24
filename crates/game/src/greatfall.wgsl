@@ -159,14 +159,27 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     if (rope > 0.5 && height < 34.0) {
         let lean = 2.0 * noise(vec2<f32>(uv.x / 6.0, now * 0.7));
         let tall = fwidth(height);
-        let puff = 0.6 * water(vec2<f32>(uv.x + lean, height - 8.0 * now), vec2<f32>(4.5, 4.0), vec2<f32>(fine.x, tall))
-            + 0.4 * water(vec2<f32>(uv.x - lean, height - 14.0 * now), vec2<f32>(1.4, 1.6), vec2<f32>(fine.x, tall));
+        let puff = 0.6 * water(vec2<f32>(uv.x + lean, height - 8.0 * now), vec2<f32>(2.2, 2.6), vec2<f32>(fine.x, tall))
+            + 0.4 * water(vec2<f32>(uv.x - lean, height - 14.0 * now), vec2<f32>(0.7, 0.9), vec2<f32>(fine.x, tall));
         let top = 1.0 - smoothstep(5.0, 30.0, height);
-        let spray = smoothstep(0.36, 0.64, puff + 0.3 * top - 0.1)
+        let spray = smoothstep(0.46, 0.66, puff + 0.22 * top - 0.08)
             * top * smoothstep(0.3, 4.0 + 5.0 * puff, height)
             * smoothstep(0.0, 0.45, side);
         rgb = mix(rgb, n.white.rgb, clamp(spray * 2.0, 0.0, 1.0));
         a = max(a, 0.95 * spray);
+    }
+    // **Near the eye it is threads**, narrow and broken, with the world behind
+    // in its own colours between them, and nothing at all on the eye itself:
+    // never a wall, never a grey wash.
+    let away = distance(view.world_position.xyz, in.world_position.xyz);
+    let near = 1.0 - smoothstep(10.0, 30.0, away);
+    if (near > 0.0) {
+        let line = water(at + vec2<f32>(7.0, 11.0), vec2<f32>(0.55, 0.22), fine);
+        let run = water(at + vec2<f32>(29.0, 5.0), vec2<f32>(2.0, 0.55), fine);
+        let threads = smoothstep(0.60, 0.72, line) * smoothstep(0.38, 0.60, run);
+        a *= mix(1.0, threads, smoothstep(0.0, 0.85, near));
+        rgb = mix(rgb, n.white.rgb, near * 0.8);
+        a *= smoothstep(1.0, 3.5, away);
     }
     return lit(in, rgb, a);
 }
