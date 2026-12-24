@@ -206,7 +206,15 @@ impl Actor {
             kit_len,
             velocity: V3::ZERO,
             caps: super::plan::assess(genome).caps,
-            girth: super::girth::Girth::of(&build::body_in(genome, &q)),
+            girth: {
+                let girth = super::girth::Girth::of(&build::body_in(genome, &q));
+                // Legs splayed to the sides are what go into a face walked by.
+                if genome.stance == super::Stance::Lowslung {
+                    girth
+                } else {
+                    girth.upright_legs()
+                }
+            },
             settling: false,
             surface: Surface::Floor,
             in_water: false,

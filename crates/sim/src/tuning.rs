@@ -5831,6 +5831,12 @@ pub fn bred_girth() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredGirth))
 }
 
+/// How much of its legs' stance a bred creature keeps out of rock, where it
+/// has legs (`breed::girth`): nought and only its trunk is kept out.
+pub fn bred_leg_room() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLegRoom))
+}
+
 /// What a bred creature steps over, metres.
 pub fn bred_kerb() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredKerb))
