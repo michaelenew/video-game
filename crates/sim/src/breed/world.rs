@@ -1437,6 +1437,9 @@ impl Place for Lid<'_> {
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
         self.under.wall(at, normal, height)
     }
+    fn hems(&self, at: V3, reach: Fx, over: Fx, under: Fx, out: &mut [crate::arena::Hem]) -> usize {
+        self.under.hems(at, reach, over, under, out)
+    }
     fn clear(&self, from: V3, to: V3) -> bool {
         self.under.clear(from, to)
     }
@@ -2315,15 +2318,28 @@ pub fn is_swarm(kind: usize) -> bool {
 /// further than what is solid lets it, drawn back toward where it set off.
 pub fn swarm_in(l: &Live, place: &dyn Place) -> Option<super::swarm::SwarmRecord> {
     let mut r = swarm_of(l)?;
+    // A move's turn is told to the record only when it ends, and a cloud
+    // turned all at once throws its rim across metres in a frame: it comes
+    // round over the move instead.
+    if l.act == 3 && l.here() && !r.herd {
+        r.heading = with_kind(l.kind as usize, |k| {
+            load(k, l, 0, l.pos());
+            k.actor.swung()
+        });
+    }
     let from = l.pos();
     let up = V3::new(Fx::ZERO, fx(1, 2), Fx::ZERO);
-    for _ in 0..4 {
-        // Clear to the very face of a wall is a middle in the wall's skin.
-        let to = r.at.add(up);
-        if r.at == from || (place.clear(from.add(up), to) && !place.buried(to)) {
+    let to = r.at;
+    // Where its body stands has been kept out of rock every frame of the way
+    // there, round whatever it went round. The straight line back to where the
+    // move began is not that way, and that point may itself be in the rock.
+    let mut share = Fx::ONE;
+    while share > Fx::ZERO {
+        r.at = from.add(to.sub(from).scale(share));
+        if r.at == from || !place.buried(r.at.add(up)) {
             return Some(r);
         }
-        r.at = from.add(r.at.sub(from).scale(fx(1, 2)));
+        share = share.sub(fx(1, 16));
     }
     r.at = from;
     Some(r)
@@ -2402,10 +2418,9 @@ fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usiz
     // A herd's are its animals, a ball each: there is ground between them.
     if r.herd {
         let girth = tuning::herd_long_each().mul(fx(1, 2));
-        let open = [Fx::ONE; super::swarm::SECTORS];
         let n = (r.count as usize).min(MAX_BALLS);
         for (i, ball) in out[..n].iter_mut().enumerate() {
-            let at = super::herd::gives_way(r.member(i, 0, &open), r.note, r.his);
+            let at = super::herd::gives_way(r.member(i, 0), r.note, r.his);
             *ball = (
                 r.at.add(at)
                     .add(V3::new(Fx::ZERO, girth.mul(fx(1, 2)), Fx::ZERO)),

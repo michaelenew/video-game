@@ -11,7 +11,7 @@
 //! Every answer is in the place's coordinates, metres.
 
 use super::girth::{Disc, Out};
-use crate::arena::{Solid, Terrain};
+use crate::arena::{Hem, Solid, Terrain};
 use crate::fixed::Fx;
 use crate::math::V3;
 
@@ -35,6 +35,14 @@ pub trait Place {
     /// sector's three lines pass either side of a corner.
     fn buried(&self, _at: V3) -> bool {
         false
+    }
+
+    /// **What is solid within `reach` of `at`**, each as its [`Hem`] from
+    /// there, those that stand above `over` and begin below `under`: as many
+    /// as `out` holds. What a swarm's members keep off. A place with nothing
+    /// in it has none, the default.
+    fn hems(&self, _at: V3, _reach: Fx, _over: Fx, _under: Fx, _out: &mut [Hem]) -> usize {
+        0
     }
 
     /// The depth of the water over the floor there, or `None` where it is
@@ -143,6 +151,23 @@ impl Place for Terrain {
 
     fn top(&self, x: Fx, z: Fx, ceiling: Fx) -> Fx {
         self.floor_below(V3::new(x, ceiling, z))
+    }
+
+    fn hems(&self, at: V3, reach: Fx, over: Fx, under: Fx, out: &mut [Hem]) -> usize {
+        let mut n = 0;
+        for s in self.around(at, reach) {
+            if n == out.len() {
+                break;
+            }
+            if s.max.y <= over || s.min.y >= under || self.hangs(&s) {
+                continue;
+            }
+            if let Some(hem) = s.hem(at.x, at.z, reach) {
+                out[n] = hem;
+                n += 1;
+            }
+        }
+        n
     }
 
     fn buried(&self, at: V3) -> bool {

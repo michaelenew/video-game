@@ -241,6 +241,9 @@ impl super::place::Place for Lit<'_> {
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
         self.place.wall(at, normal, height)
     }
+    fn hems(&self, at: V3, reach: Fx, over: Fx, under: Fx, out: &mut [crate::arena::Hem]) -> usize {
+        self.place.hems(at, reach, over, under, out)
+    }
     fn clear(&self, from: V3, to: V3) -> bool {
         self.place.clear(from, to)
     }

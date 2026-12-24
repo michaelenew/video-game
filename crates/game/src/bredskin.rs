@@ -35,7 +35,7 @@ use crate::wild::Coats;
 /// about 0.7 MB for a browser to fetch. 2, 3, 5, 13, 15, 16, 22 and 25
 /// pass the tests too and look much as their boxes do
 /// (`docs/world/look19/grown/`).
-pub const BAKED: &[usize] = &[4, 7, 17, 24, 29, 31];
+pub const BAKED: &[usize] = &[3, 4, 7, 17, 24, 25, 29, 31];
 
 #[cfg(test)]
 /// The grids a body is grown on, across its longest side.

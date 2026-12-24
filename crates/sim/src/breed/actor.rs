@@ -206,7 +206,15 @@ impl Actor {
             kit_len,
             velocity: V3::ZERO,
             caps: super::plan::assess(genome).caps,
-            girth: super::girth::Girth::of(&build::body_in(genome, &q)),
+            girth: {
+                let girth = super::girth::Girth::of(&build::body_in(genome, &q));
+                // Legs splayed to the sides are what go into a face walked by.
+                if genome.stance == super::Stance::Lowslung {
+                    girth
+                } else {
+                    girth.upright_legs()
+                }
+            },
             settling: false,
             surface: Surface::Floor,
             in_water: false,
@@ -579,6 +587,20 @@ impl Actor {
         // What somebody glancing at it sees move: its root, which a move
         // carries before it is committed.
         self.velocity = self.root().sub(before);
+    }
+
+    /// **Which way it has come round by now**: its facing, and as much of the
+    /// turn the move in hand will leave it with as of the move has gone. It
+    /// reaches the new facing on the frame the move hands it over, and goes
+    /// there evenly: what a swarm's cloud turns by.
+    pub(super) fn swung(&self) -> Fx {
+        match self.striking() {
+            Some((spec, frame, motion)) => {
+                let share = Fx::ratio(frame, strike::frames(&spec).max(1)).min(Fx::ONE);
+                wrap_half(self.facing.add(motion.struck.yaw.mul(share)))
+            }
+            None => self.facing,
+        }
     }
 
     /// Where its root is over the floor, in the world, counting a move's
