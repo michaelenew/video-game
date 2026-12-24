@@ -62,7 +62,7 @@ const click = async (p, [x, y]) => {
   await p.waitForTimeout(1_200);
 };
 // Where Everything else is on the stopped screen, at this window's size.
-const ELSE = [110, 360];
+const ELSE = [100, 250];
 const menu = async (p) => {
   await p.locator('canvas').focus({ timeout: 180_000 });
   await p.keyboard.press('Escape');
