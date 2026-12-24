@@ -662,6 +662,7 @@ fn assemble(app: &mut App) {
         .add_systems(Update, bars::draw.after(drive_camera).after(inspect::steer))
         .add_systems(Update, hits::draw.after(bars::draw))
         .add_systems(Startup, hits::begin)
+        .add_systems(Update, hits::warm)
         .add_systems(Update, shot_bare.after(crosshair::update))
         // The close look's orbit, read after the fight's look has been and
         // before the camera is placed from it.

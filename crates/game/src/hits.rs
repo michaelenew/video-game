@@ -51,27 +51,60 @@ const EDGE: f32 = 0.085;
 const ROUND: usize = 16;
 const DARK: [u8; 3] = [34, 18, 8];
 
+/// **The figures are cut at two sizes and scaled to any other.** A figure at a
+/// size not yet seen changes egui's picture of its letters, and for the one
+/// frame until the new picture is on the graphics card *everything* egui
+/// draws is missing: the bars, the numbers, the tick. A number that shrinks
+/// asked for a new size nearly every frame, and it all flickered (2026-12-24).
+const CUTS: [f32; 2] = [26.0, 68.0];
+
+/// Cut them, behind the opening, so that the first blow is not the first use.
+pub fn warm(trial: Res<Trial>, front: Res<crate::front::Front>, mut contexts: EguiContexts) {
+    if !trial.0.numbers() || !front.dressed() {
+        return;
+    }
+    if let Some(ctx) = contexts.try_ctx_mut() {
+        ctx.fonts(|f| {
+            for cut in CUTS {
+                let face = crate::front::words(cut);
+                f.layout_no_wrap("0123456789".into(), face, egui::Color32::WHITE);
+            }
+        });
+    }
+}
+
 /// **A number with its heavy dark edge**, its middle at `at`: egui has no
 /// outline, so the figures are laid out once and stamped round about.
 fn stamp(
     painter: &egui::Painter,
     at: egui::Pos2,
     text: String,
-    face: egui::FontId,
+    px: f32,
     colour: [u8; 3],
     fade: f32,
 ) {
-    let e = face.size * EDGE;
+    let e = px * EDGE;
     let ink = |c: [u8; 3], a: f32| {
         egui::Color32::from_rgba_unmultiplied(c[0], c[1], c[2], (a * 255.0) as u8)
     };
-    let galley = painter.layout_no_wrap(text, face, egui::Color32::PLACEHOLDER);
-    let corner = at - galley.size() * 0.5;
+    let cut = CUTS[usize::from(px > CUTS[0] * 1.3)];
+    let galley = painter.layout_no_wrap(text, crate::front::words(cut), egui::Color32::PLACEHOLDER);
+    let scale = px / cut;
+    let corner = at - galley.size() * scale * 0.5;
+    // Scaled once, and the copies share it.
+    let mut shape = egui::Shape::galley(egui::Pos2::ZERO, galley, egui::Color32::PLACEHOLDER);
+    shape.transform(egui::emath::TSTransform::from_scaling(scale));
+    let egui::Shape::Text(shape) = shape else {
+        return;
+    };
     // Faster out than the face, or the copies under it show through as one
     // dark blot while it goes.
     let dark = ink(DARK, fade * fade * 0.92);
     let put = |by: egui::Vec2, colour| {
-        painter.galley_with_override_text_color(corner + by, galley.clone(), colour);
+        let mut copy = shape.clone();
+        copy.pos = corner + by;
+        copy.override_text_color = Some(colour);
+        painter.add(copy);
     };
     put(egui::vec2(e * 0.6, e * 1.5), dark);
     for i in 0..ROUND {
@@ -149,9 +182,7 @@ pub fn draw(
             return;
         }
         let text = amount.to_string();
-        // To the even pixel: a shrinking number is not a new set of figures in
-        // the atlas every picture.
-        let px = (tall * k / 2.0).round() * 2.0;
+        let px = tall * k;
         let half = [text.len() as f32 * px * 0.27, px * 0.45];
         // On the screen, whatever part of the body is.
         let x = x.clamp(half[0], size.x - half[0]);
@@ -161,14 +192,7 @@ pub fn draw(
         } else {
             [x, y]
         };
-        stamp(
-            &painter,
-            egui::pos2(x, y),
-            text,
-            crate::front::words(px),
-            c,
-            fade,
-        );
+        stamp(&painter, egui::pos2(x, y), text, px, c, fade);
     };
     let see = |from: Vec3| {
         (at.forward().dot(from - at.translation()) >= 0.2)
