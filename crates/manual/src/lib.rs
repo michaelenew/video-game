@@ -1313,6 +1313,10 @@ pub const SECTIONS: &[Section] = &[
                 "Make the first awake stone creature that has that attack begin it toward player one on simulation frame from (default 40) and every 300 frames after, aimed as the brain aims one (a stamp up close, the others at the end of its reach): a picture of a stone attack's tell. Stand a fighter by the creature's home with SHOT_AT (it wakes when somebody is near) and land partway into the windup with SHOT_FRAME: SHOT_AT=-58,110,15 SHOT_YAW=3.1416 SHOT_STONE=stamp,40 SHOT_FRAME=70 DEMO=0 --underfall --novice. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
             ),
             e(
+                "SHOT_BRED_FREE=<frame>",
+                "With SHOT_BRED, stop holding the creatures from that frame on, so that a blow struck on one stays struck: for filming a fight with them. They stay where they were put and begin nothing.",
+            ),
+            e(
                 "SHOT_BRED=metres,apart,row,...",
                 "Stand up to four bred creatures, named by their row of the breeder's table, in a rank that many metres ahead of player one and apart from each other, turned three quarters to them, and hold them there; every other kind counts as slain. A sheet of them from the fighter's own camera: SHOT_BRED=9,3.8,4,5,6,7 SHOT_AT=-24,134,20 SHOT_FACE=90 SHOT_YAW=1.5708 DEMO=0 --underfall --novice. A capture hook only, as SHOT_STONE is; nothing in the simulation reads it.",
             ),

@@ -2330,6 +2330,14 @@ fn shot_bred(w: &mut World) {
         .split(',')
         .filter_map(|v| v.trim().parse().ok())
         .collect();
+    // `SHOT_BRED_FREE=frame`: held until then, and let alone after, so that a
+    // blow on one stays.
+    if platform::env("SHOT_BRED_FREE")
+        .and_then(|f| f.trim().parse::<u32>().ok())
+        .is_some_and(|from| w.frame >= from)
+    {
+        return;
+    }
     if !w.bred.on || v.len() < 3 {
         return;
     }

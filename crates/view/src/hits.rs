@@ -73,18 +73,26 @@ pub const HANG: u32 = 14;
 /// With these, nine blows 6 to 12 frames apart never cover more than about a
 /// quarter of one another once they have settled (`tests/hits.rs`).
 pub const DRIFT: f32 = 1.2;
-const START: [f32; 3] = [8.0, 36.0, -20.0];
+/// Where three in turn start, pixels right of the middle for a number
+/// `START_AT` high (further for a bigger one), and their shares of the drift.
+const START: [f32; 3] = [40.0, -30.0, 0.0];
+const START_AT: f32 = 44.0;
 const REACH: [f32; 3] = [1.0, 1.5, 0.5];
 /// A rise is the body's height on the screen, held between these.
-pub const RISE_LEAST: f32 = 90.0;
-pub const RISE_MOST: f32 = 150.0;
-/// The lightest blow's number and the heaviest's.
-pub const SIZE: [f32; 2] = [25.0, 48.0];
-/// It starts this many times its size, and has settled this many frames on.
-pub const BIG: f32 = 1.8;
-pub const SETTLE: f32 = 7.0;
-/// On the way down it shrinks to nothing: the higher this, the later.
-pub const SHRINK: f32 = 1.6;
+pub const RISE_LEAST: f32 = 110.0;
+pub const RISE_MOST: f32 = 170.0;
+/// **How big a number begins**: this share of the struck body's height on the
+/// screen, held between `SIZE` so that a gnawer's reads and a Ridgeback's
+/// does not fill the screen; a heavy blow's more and a light one's less, by
+/// `WEIGHT`. It holds that for `SETTLE` frames and then shrinks to `END` of it,
+/// fading out as it goes, so that none is left a speck.
+pub const OF_BODY: f32 = 0.33;
+pub const SIZE: [f32; 2] = [40.0, 68.0];
+pub const WEIGHT: [f32; 2] = [0.9, 1.35];
+pub const SETTLE: f32 = 6.0;
+pub const END: f32 = 0.5;
+/// The sizes of the straight rise it replaces (`--hits rise`).
+const RISING_SIZE: [f32; 2] = [21.0, 42.0];
 /// From this share of the heaviest blow it is a heavy one, and coloured so.
 pub const HEAVY: f32 = 0.6;
 /// The running total: shown from the second hit, stands this long after the
@@ -127,12 +135,20 @@ pub struct Drawn {
     /// The struck body's height, metres: what a rise is.
     pub tall: f32,
     pub amount: i32,
-    pub size: f32,
+    /// Its share of the usual size, and how far it has shrunk: 1 down to `END`.
+    pub weight: f32,
+    pub shrink: f32,
     pub alpha: f32,
     pub heavy: bool,
 }
 
 impl Drawn {
+    /// Its height in pixels at 760 tall, when a metre at its point is `metre`
+    /// such pixels.
+    pub fn size(&self, metre: f32) -> f32 {
+        (self.tall * metre * OF_BODY).clamp(SIZE[0], SIZE[1]) * self.weight * self.shrink
+    }
+
     /// The height of its hop, pixels on a screen 760 tall, when a metre at
     /// its point is `metre` such pixels.
     pub fn rise(&self, metre: f32) -> f32 {
@@ -143,7 +159,8 @@ impl Drawn {
     /// tall, when a metre at that point is `metre` such pixels.
     pub fn off(&self, metre: f32) -> [f32; 2] {
         let rise = self.rise(metre);
-        [self.from + self.hop[0] * rise, -self.hop[1] * rise]
+        let apart = self.size(metre) / self.shrink.max(END) / START_AT;
+        [self.from * apart + self.hop[0] * rise, -self.hop[1] * rise]
     }
 }
 
@@ -444,17 +461,16 @@ impl Hits {
             };
             let up = THROW * t - 0.5 * GRAVITY * t * t;
             let turn = n.column as usize % REACH.len();
-            let fallen = ((t - top) / (LIFE as f32 - top)).clamp(0.0, 1.0);
-            let big = 1.0 + (BIG - 1.0) * (1.0 - age / SETTLE).max(0.0);
-            let size = (SIZE[0] + (SIZE[1] - SIZE[0]) * n.share) * big;
+            let gone = ((age - SETTLE) / (LIFE as f32 - SETTLE)).clamp(0.0, 1.0);
             Some(Drawn {
                 at: n.at,
                 hop: [DRIFT * REACH[turn] * t / LIFE as f32, up],
                 from: START[turn],
                 tall: n.tall,
                 amount: n.amount,
-                size: size * (1.0 - fallen.powf(SHRINK)),
-                alpha: ((1.0 - fallen) * 3.0).min(1.0),
+                weight: WEIGHT[0] + (WEIGHT[1] - WEIGHT[0]) * n.share,
+                shrink: 1.0 - (1.0 - END) * gone,
+                alpha: ((1.0 - gone) * 2.5).min(1.0),
                 heavy,
             })
         })
@@ -476,7 +492,7 @@ impl Hits {
                 beside: n.beside,
                 off: [ASIDE[n.column as usize % ASIDE.len()], -UP_A_FRAME * age],
                 amount: n.amount,
-                size: (SIZE[0] + (SIZE[1] - SIZE[0]) * n.share) * pop,
+                size: (RISING_SIZE[0] + (RISING_SIZE[1] - RISING_SIZE[0]) * n.share) * pop,
                 alpha: (left * 3.0).min(1.0),
                 heavy: n.share >= HEAVY,
             })
@@ -523,6 +539,19 @@ impl Hits {
     pub fn miss(&self) -> f32 {
         fading(self.missed, self.frame, MISS)
     }
+}
+
+/// **Where a number of `half` width and height may be**, at `at`, on a screen
+/// whose bottom edge for it is `floor`: held above that, and put under any of
+/// the `taken` rectangles (left, top, right, bottom) it would lie on. Pixels.
+pub fn keep_off(at: [f32; 2], half: [f32; 2], floor: f32, taken: &[[f32; 4]]) -> [f32; 2] {
+    let [x, mut y] = at;
+    for &[left, top, right, bottom] in taken {
+        if x + half[0] > left && x - half[0] < right && y + half[1] > top && y - half[1] < bottom {
+            y = bottom + half[1];
+        }
+    }
+    [x, y.min(floor - half[1])]
 }
 
 fn fading(at: Option<u32>, now: u32, over: u32) -> f32 {

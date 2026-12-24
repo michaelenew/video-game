@@ -39,12 +39,45 @@ pub fn heaviest(class: sim::Class) -> i32 {
         .unwrap_or(1)
 }
 
-const CREAM: [u8; 3] = [250, 240, 216];
+const CREAM: [u8; 3] = [252, 224, 160];
 const HEAVY: [u8; 3] = [255, 146, 40];
 /// The running total.
 const YELLOW: [u8; 3] = [255, 210, 30];
-/// How far the edge round a number stands out, pixels at 760 tall.
-const EDGE: f32 = 1.6;
+/// The dark edge round a number: how far it stands out, as a share of the
+/// number's height, and how many copies make it (and one more, dropped).
+const EDGE: f32 = 0.085;
+const ROUND: usize = 16;
+const DARK: [u8; 3] = [34, 18, 8];
+
+/// **A number with its heavy dark edge**, its middle at `at`: egui has no
+/// outline, so the figures are laid out once and stamped round about.
+fn stamp(
+    painter: &egui::Painter,
+    at: egui::Pos2,
+    text: String,
+    face: egui::FontId,
+    colour: [u8; 3],
+    fade: f32,
+) {
+    let e = face.size * EDGE;
+    let ink = |c: [u8; 3], a: f32| {
+        egui::Color32::from_rgba_unmultiplied(c[0], c[1], c[2], (a * 255.0) as u8)
+    };
+    let galley = painter.layout_no_wrap(text, face, egui::Color32::PLACEHOLDER);
+    let corner = at - galley.size() * 0.5;
+    // Faster out than the face, or the copies under it show through as one
+    // dark blot while it goes.
+    let dark = ink(DARK, fade * fade * 0.92);
+    let put = |by: egui::Vec2, colour| {
+        painter.galley_with_override_text_color(corner + by, galley.clone(), colour);
+    };
+    put(egui::vec2(e * 0.6, e * 1.5), dark);
+    for i in 0..ROUND {
+        let a = i as f32 / ROUND as f32 * std::f32::consts::TAU;
+        put(egui::vec2(a.cos(), a.sin()) * e, dark);
+    }
+    put(egui::Vec2::ZERO, ink(colour, fade));
+}
 
 #[allow(clippy::too_many_arguments)] // a Bevy system
 pub fn draw(
@@ -57,6 +90,10 @@ pub fn draw(
     opening: Res<crate::opening::Hold>,
     front: Res<crate::front::Front>,
     bars: Res<crate::bars::Bars>,
+    panels: Query<
+        (&ComputedNode, &GlobalTransform, &InheritedVisibility),
+        With<crate::vitals::Panel>,
+    >,
 ) {
     if !trial.0.numbers() || hub.open || opening.held() || front.bare() || sim.held {
         return;
@@ -88,35 +125,42 @@ pub fn draw(
         egui::Id::new("hits"),
     ));
     let k = (size.y / 760.0).clamp(0.6, 2.5);
-    // A number with its dark edge, at pixels on this screen.
+    // What a number keeps off: the tiles and their line at the bottom, and
+    // the fighters' own pieces at the top.
+    let floor = size.y - crate::tiles::clear(size.x, size.y);
+    let mut taken = [[0.0f32; 4]; 4];
+    let shown = panels.iter().filter(|p| p.2.get());
+    for (slot, (node, place, _)) in taken.iter_mut().zip(shown) {
+        let scale = node.inverse_scale_factor();
+        let mid = place.translation().truncate() * scale;
+        let half = node.size() * scale * 0.5;
+        *slot = [
+            mid.x - half.x,
+            mid.y - half.y,
+            mid.x + half.x,
+            mid.y + half.y,
+        ];
+    }
+    // A number at pixels on this screen, `tall` pixels at 760.
     let write = |x: f32, y: f32, amount: i32, tall: f32, c: [u8; 3], fade: f32| {
-        // On the screen, whatever part of the body is.
-        let x = x.clamp(30.0 * k, size.x - 30.0 * k);
-        let y = y.clamp(20.0 * k, size.y - 90.0 * k);
         if tall < 2.0 {
             return;
         }
-        let alpha = |a: f32| (a * fade * 255.0) as u8;
         let text = amount.to_string();
-        let face = crate::front::words((tall * k).round());
-        let put = |dx: f32, dy: f32, colour| {
-            painter.text(
-                egui::pos2(x + dx, y + dy),
-                egui::Align2::CENTER_CENTER,
-                &text,
-                face.clone(),
-                colour,
-            );
-        };
-        let e = EDGE * k * (tall / 30.0).max(0.8);
-        let dark = egui::Color32::from_rgba_unmultiplied(18, 10, 6, alpha(0.85));
-        for (dx, dy) in [(-e, 0.0), (e, 0.0), (0.0, -e), (0.0, e), (e, e), (-e, e)] {
-            put(dx, dy, dark);
-        }
-        put(
-            0.0,
-            0.0,
-            egui::Color32::from_rgba_unmultiplied(c[0], c[1], c[2], alpha(1.0)),
+        // To the even pixel: a shrinking number is not a new set of figures in
+        // the atlas every picture.
+        let px = (tall * k / 2.0).round() * 2.0;
+        let half = [text.len() as f32 * px * 0.27, px * 0.45];
+        // On the screen, whatever part of the body is.
+        let x = x.clamp(half[0], size.x - half[0]);
+        let [x, y] = view::hits::keep_off([x, y.max(half[1])], half, floor, &taken);
+        stamp(
+            &painter,
+            egui::pos2(x, y),
+            text,
+            crate::front::words(px),
+            c,
+            fade,
         );
     };
     let see = |from: Vec3| {
@@ -176,7 +220,7 @@ pub fn draw(
                 p.x + dx * k,
                 low + dy * k,
                 n.amount,
-                n.size,
+                n.size(metre),
                 ink(n.heavy),
                 n.alpha,
             );
@@ -198,8 +242,70 @@ pub fn draw(
         strokes(6.5, 14.0, 4.0, dark);
         strokes(7.0, 13.5, 2.2, lit);
     } else if miss > 0.0 {
-        let grey = egui::Color32::from_rgba_unmultiplied(170, 176, 186, (miss * 130.0) as u8);
+        // Seen on pale sand by its dark edge, and always less than the tick:
+        // thinner, shorter, never as bright, and going outward.
+        let a = (miss * 1.6).min(1.0);
+        let dark = egui::Color32::from_rgba_unmultiplied(18, 10, 6, (a * 140.0) as u8);
+        let pale = egui::Color32::from_rgba_unmultiplied(222, 230, 244, (a * 220.0) as u8);
         let out = 12.0 + (1.0 - miss) * 9.0;
-        strokes(out, out + 3.5, 1.4, grey);
+        strokes(out - 0.5, out + 6.5, 3.6, dark);
+        strokes(out, out + 6.0, 1.8, pale);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **What thirty-two numbers cost**: the most there can be up at once,
+    /// laid, stamped and turned into triangles. Printed, and held to a small
+    /// part of a frame.
+    #[test]
+    fn thirty_two_numbers_are_cheap() {
+        let ctx = egui::Context::default();
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280.0, 760.0),
+            )),
+            ..Default::default()
+        };
+        let mut spent = std::time::Duration::ZERO;
+        let mut vertices = 0;
+        const PICTURES: u32 = 50;
+        for picture in 0..PICTURES + 5 {
+            let began = std::time::Instant::now();
+            let out = ctx.run(input(), |ctx| {
+                let painter = ctx.layer_painter(egui::LayerId::background());
+                for i in 0..view::hits::NUMBERS as u32 {
+                    let at = egui::pos2(100.0 + 30.0 * i as f32, 300.0);
+                    let px = 40.0 + 2.0 * (i % 12) as f32;
+                    stamp(
+                        &painter,
+                        at,
+                        format!("{}", 100 + i),
+                        egui::FontId::proportional(px),
+                        CREAM,
+                        1.0,
+                    );
+                }
+            });
+            let shapes = ctx.tessellate(out.shapes, out.pixels_per_point);
+            // The first few make the figures.
+            if picture >= 5 {
+                spent += began.elapsed();
+                vertices = shapes
+                    .iter()
+                    .map(|s| match &s.primitive {
+                        egui::epaint::Primitive::Mesh(m) => m.vertices.len(),
+                        _ => 0,
+                    })
+                    .sum::<usize>();
+            }
+        }
+        let each = spent / PICTURES;
+        println!("32 numbers: {vertices} vertices, {each:?} a picture");
+        assert!(vertices < 12_000, "{vertices}");
+        assert!(each.as_millis() < 8, "{each:?}");
     }
 }

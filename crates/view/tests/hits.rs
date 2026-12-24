@@ -5,7 +5,9 @@
 use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
-use view::hits::{Drawn, HANG, Hits, LIFE, RISE_LEAST, RISE_MOST, SETTLE, Show, TOTAL_STAND};
+use view::hits::{
+    Drawn, END, HANG, Hits, LIFE, OF_BODY, RISE_LEAST, RISE_MOST, SIZE, Show, TOTAL_STAND, keep_off,
+};
 
 fn hunt() -> World {
     World::hunt_of([Class::Champion; 2], SpeciesId::RIDGEBACK)
@@ -25,7 +27,8 @@ fn covered(a: &Drawn, b: &Drawn) -> f32 {
     let ink = |d: &Drawn| {
         let [x, y] = d.off(0.0);
         let digits = d.amount.to_string().len() as f32;
-        let (w, h) = (digits * 0.45 * d.size, 0.65 * d.size);
+        let size = d.size(0.0);
+        let (w, h) = (digits * 0.45 * size, 0.65 * size);
         (
             [x - w / 2.0, y - h / 2.0],
             [x + w / 2.0, y + h / 2.0],
@@ -58,8 +61,9 @@ fn nine_fast_hits_stay_apart() {
             assert!(n.iter().all(|d| d.hop[0] >= 0.0), "one goes left");
             for (i, a) in n.iter().enumerate() {
                 for b in &n[i + 1..] {
-                    let settled = a.size < 1.15 * b.size && b.size < 1.15 * a.size;
-                    if settled && a.size >= 16.0 {
+                    let settled =
+                        a.size(0.0) < 1.15 * b.size(0.0) && b.size(0.0) < 1.15 * a.size(0.0);
+                    if settled {
                         worst = worst.max(covered(a, b));
                     }
                 }
@@ -73,39 +77,42 @@ fn nine_fast_hits_stay_apart() {
 }
 
 #[test]
-fn it_starts_big_hops_about_a_body_and_ends_at_nothing() {
+fn it_starts_big_hops_about_a_body_and_is_never_a_speck() {
     let (mut w, mut h) = (hunt(), Hits::default());
     h.frame(&w, 0, 60);
     w.frame += 1;
     hurt(&mut w, 8);
     h.frame(&w, 0, 60);
     let born = up(&h)[0];
-    let (mut high, mut wide, mut last, mut settled) = (0.0f32, 0.0f32, born, 0.0);
-    for f in 1..LIFE {
+    let (mut high, mut wide, mut last, mut size) = (0.0f32, 0.0f32, born, born.size(0.0));
+    for _ in 1..LIFE {
         w.frame += 1;
         h.frame(&w, 0, 60);
         let d = up(&h)[0];
         high = high.max(d.hop[1]);
         wide = wide.max(d.hop[0].abs());
-        if f == SETTLE as u32 {
-            settled = d.size;
-        }
+        assert!(d.size(0.0) <= size, "it only shrinks");
+        size = d.size(0.0);
         last = d;
     }
-    assert!(born.size > settled * 1.5, "{born:?}");
     assert!((0.95..=1.05).contains(&high), "rises {high} of a body");
     assert!((0.9..=1.3).contains(&wide), "drifts {wide}");
-    assert!(last.size < 3.0 && last.hop[1] < 0.0, "{last:?}");
-    // A gnawer's hop is not nothing, nor a Brackenmaw's the screen.
-    let small = Drawn {
-        tall: 0.4,
-        hop: [0.0, 1.0],
-        from: 0.0,
+    // It ends near half the size it began at, and all but faded away.
+    let share = last.size(0.0) / born.size(0.0);
+    assert!((END..END + 0.05).contains(&share), "ends at {share}");
+    assert!(last.alpha < 0.1 && last.hop[1] < 0.0, "{last:?}");
+    // A third of the body, held: a gnawer's reads, a Ridgeback's does not
+    // fill the screen.
+    let body = |tall| Drawn {
+        tall,
+        weight: 1.0,
         ..born
     };
-    let huge = Drawn { tall: 8.0, ..small };
-    assert_eq!(small.off(60.0), [0.0, -RISE_LEAST]);
-    assert_eq!(huge.off(60.0), [0.0, -RISE_MOST]);
+    assert_eq!(body(0.4).size(60.0), SIZE[0]);
+    assert!((body(3.0).size(60.0) - 3.0 * 60.0 * OF_BODY).abs() < 0.01);
+    assert_eq!(body(8.0).size(60.0), SIZE[1]);
+    assert_eq!(body(0.4).rise(60.0), RISE_LEAST);
+    assert_eq!(body(8.0).rise(60.0), RISE_MOST);
 }
 
 #[test]
@@ -199,7 +206,7 @@ fn a_heavy_blow_is_twice_the_size() {
     h.frame(&w, 0, 60);
     let n = up(&h);
     assert!(!n[0].heavy && n[1].heavy, "{n:?}");
-    assert!(n[1].size > n[0].size * 1.8, "{n:?}");
+    assert!(n[1].size(0.0) > n[0].size(0.0) * 1.35, "{n:?}");
 }
 
 #[test]
@@ -294,4 +301,28 @@ fn a_thrown_blade_that_lands_is_its_throwers() {
         }
     }
     assert!(landed > 0, "no blade landed at any turn");
+}
+
+/// A number never lies on the button tiles or on a fighter's bars.
+#[test]
+fn a_number_keeps_off_the_tiles_and_the_bars() {
+    let corner = [[0.0, 0.0, 380.0, 130.0]];
+    let half = [20.0, 12.0];
+    assert_eq!(
+        keep_off([600.0, 300.0], half, 640.0, &corner),
+        [600.0, 300.0]
+    );
+    assert_eq!(
+        keep_off([600.0, 700.0], half, 640.0, &corner),
+        [600.0, 628.0]
+    );
+    assert_eq!(
+        keep_off([200.0, 60.0], half, 640.0, &corner),
+        [200.0, 142.0]
+    );
+    assert_eq!(
+        keep_off([390.0, 20.0], half, 640.0, &corner),
+        [390.0, 142.0]
+    );
+    assert_eq!(keep_off([401.0, 20.0], half, 640.0, &corner), [401.0, 20.0]);
 }
