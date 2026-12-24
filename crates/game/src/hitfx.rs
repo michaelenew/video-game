@@ -420,6 +420,10 @@ fn jolt(
 #[derive(Resource)]
 pub struct Pool {
     hoops: [Handle<Mesh>; 4],
+    /// A weight's ring, thicker.
+    fat: [Handle<Mesh>; 4],
+    /// A kill's wide ring, thinner as it runs out.
+    wisps: [Handle<Mesh>; 4],
     lines: [[Handle<Mesh>; LINES]; BURSTS],
     /// Shards by shape: diamond, chunk, spark.
     shapes: [Handle<Mesh>; 3],
@@ -429,7 +433,7 @@ pub struct Pool {
     /// The frame of the last blow shown on each creature.
     shown: [u32; SLOTS],
     /// The way it went and how heavy, for the body's own answer.
-    blows: [(Vec3, f32, bool, bool); SLOTS],
+    blows: [(Vec3, f32, bool, bool, f32); SLOTS],
 }
 
 /// A row's materials.
@@ -617,6 +621,8 @@ fn spawn(
     let wind_mesh = shapes[2].clone();
     // A ring thins as it opens: one mesh for each thickness.
     let hoops = [0.072, 0.05, 0.032, 0.02].map(|w| meshes.add(hoop(w)));
+    let fat = [0.3, 0.23, 0.15, 0.08].map(|w| meshes.add(hoop(w)));
+    let wisps = [0.02, 0.013, 0.008, 0.004].map(|w| meshes.add(hoop(w)));
     let thick = hoops[0].clone();
     let thin = hoops[3].clone();
     let white = materials.add(flat([1.0; 3], 1.0));
@@ -665,13 +671,15 @@ fn spawn(
     }
     commands.insert_resource(Pool {
         hoops,
+        fat,
+        wisps,
         lines,
         shapes,
         sets,
         bursts: [Burst::default(); BURSTS],
         next: 0,
         shown: [0; SLOTS],
-        blows: [(Vec3::X, 0.0, false, false); SLOTS],
+        blows: [(Vec3::X, 0.0, false, false, 1.0); SLOTS],
     });
 }
 
@@ -744,7 +752,8 @@ fn watch(
                         points: 0,
                     };
                     pool.next = (next + 1) % BURSTS;
-                    pool.blows[slot] = (level, heavy, blow.by.is_none(), blow.killed);
+                    let push = look::hit::ROWS[row].push;
+                    pool.blows[slot] = (level, heavy, blow.by.is_none(), blow.killed, push);
                 }
             }
         }
@@ -753,7 +762,7 @@ fn watch(
             continue;
         }
         let ago = now.saturating_sub(pool.shown[slot]) as f32 + sim.clock.alpha();
-        let (dir, heavy, ground, killed) = pool.blows[slot];
+        let (dir, heavy, ground, killed, push) = pool.blows[slot];
         // A kill's shove stays with the body as it falls: it never snaps back.
         let falling = killed && dead(w, slot);
         if ago >= ROCK && !falling {
@@ -786,7 +795,7 @@ fn watch(
             },
             light,
             rock: Quat::from_axis_angle(axis, (ROCKS[0] + ROCKS[1] * heavy) * gone),
-            shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * pushed,
+            shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * pushed * push,
             about,
             stamp: ((now as f32 + sim.clock.alpha()) * 64.0) as u32 | 1,
         };
@@ -1166,11 +1175,21 @@ fn draw(
                     s * r * (0.7 + 0.3 * over * out)
                 };
                 if matches!(part, Part::Third(_)) && row.rings != Rings::Ground {
-                    size = s * r * over * (0.9 + 1.1 * out);
+                    // It never stands: out fast and then on, thinning to
+                    // nothing.
+                    size = s * r * over * (0.9 + 0.7 * out + 0.9 * t);
                 }
                 let lift = if thick { 1.0 } else { 0.0 };
-                if thick {
-                    let step = &pool.hoops[((t * 4.0) as usize).min(3)];
+                let third = matches!(part, Part::Third(_)) && row.rings != Rings::Ground;
+                if thick || third {
+                    let steps = if third {
+                        &pool.wisps
+                    } else if matches!(row.rings, Rings::Squashed | Rings::Travel) {
+                        &pool.fat
+                    } else {
+                        &pool.hoops
+                    };
+                    let step = &steps[((t * 4.0) as usize).min(3)];
                     if mesh.0 != *step {
                         mesh.0 = step.clone();
                     }
@@ -1181,13 +1200,23 @@ fn draw(
                     Rings::Open => {
                         v.lay(&mut tf, v.ray(row.tilt), at, size * 0.78, size, lift);
                     }
+                    // Out from the struck point, fast.
                     Rings::Squashed => {
-                        let low = at - v.up * s * 0.25;
-                        v.lay(&mut tf, v.right, low, size * 1.35, size * 0.6, lift);
+                        let size = if third {
+                            size
+                        } else {
+                            s * r
+                                * if thick {
+                                    0.2 + 0.85 * out
+                                } else {
+                                    0.35 + 1.0 * out
+                                }
+                        };
+                        v.lay(&mut tf, v.right, at, size * 1.15, size * 0.8, lift);
                     }
                     Rings::Travel => {
                         let along = at + through * b.size * (-0.6 + 2.4 * t);
-                        let small = s * 0.55 * (1.0 - 0.4 * t);
+                        let small = s * 0.95 * (1.0 - 0.3 * t);
                         v.lay(&mut tf, through, along, small * 0.45, small, 3.0);
                     }
                     Rings::Ground => {
@@ -1280,12 +1309,15 @@ fn draw(
                 };
                 let mut way = v.ray(turn);
                 match row.lines {
-                    // Low, all round, and they drop.
+                    // Along the blow, short, and they drop: every third is
+                    // dust, which is broad and goes no distance.
                     Lines::Star => {
-                        let round = u * std::f32::consts::TAU;
-                        way = v.right * round.cos() + v.up * round.sin() * 0.55;
-                        out = body * (0.5 + 0.8 * far) * (0.5 + 0.8 * gone);
-                        fall *= 2.5;
+                        out = body * (0.3 + 1.3 * far) * (0.5 + 0.8 * gone);
+                        fall *= 3.0;
+                        if k % 3 == 2 {
+                            out *= 0.6;
+                            fall = -v.up * body * 0.35;
+                        }
                     }
                     // Out of the far end of the line.
                     Lines::Through if !b.ground => {
@@ -1310,6 +1342,11 @@ fn draw(
                     * (1.3 - 0.95 * far)
                     * (0.7 + 0.6 * q)
                     * (1.0 - (age / by(row.shard_frames)).powi(3)).max(0.1);
+                let long = if row.shape == Shard::Chunk && k % 3 == 2 {
+                    long * 1.9
+                } else {
+                    long
+                };
                 let lie = if row.shape == Shard::Chunk {
                     v.ray(q * std::f32::consts::TAU + age * 0.2)
                 } else {
