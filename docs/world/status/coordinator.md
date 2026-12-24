@@ -2243,3 +2243,27 @@ Underfall round 13 goes now.
   reachable trunk's head solid from y 65; a Novice climbs back to the
   hunter. Look still to draw: cracks, folds, roots, crystal shapes; the
   even fringe of hanging roots is still there.
+
+## 2026-12-24 03:42 UTC — Creature's "lies down clear of stone" merged
+
+- My gate on the line with Underfall's a641af92: PASS 899 s (a full
+  gate over ten minutes: reported to the owner), 3431 passed.
+- Merged whole: `claude/world-creatures` e0e2bac1; my gate on the line
+  with it (fa1553d7): PASS 727 s, 3431 passed, TIMING OK. Row 26's legs
+  in stone 48% to 7.4% of frames; all kinds 2.64% to 1.66%.
+- Underfall holds the trunk's way up (69 m in 43-44 s, falls free) to
+  next window: it reads as a concrete flyover until Look draws it.
+
+## 2026-12-24 03:57 UTC — Look's trunk, heap, wheels and wading merged (offer 18)
+
+- Merged whole: `claude/world-picture` 082078ea; my gate on the line
+  with it (45967ecb): PASS 639 s, 3438 passed, TIMING OK. The great
+  trunk's drawn face within 0.10 m outside / 0.47 m inside its solid;
+  the four unreachable trunks not drawn; the way back's heap as broken
+  rock; cart wheels as wheels; wading in and out. Fault sent back: the
+  trunk reads as a wooden tub from the lake.
+- Creature's fuller bodies: ruled (c) flesh the kinds that stay apart
+  now, (a) flesh as a gene as a page for the owner; never lower the
+  outline floor.
+- Systems offer 10 (words on a black fade in Alegreya; a landing
+  screen) gates next. BUILD ALERT relayed: 14.5 min cold test build.
