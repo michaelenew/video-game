@@ -102,8 +102,8 @@ card would not queue like that.
 | # | Win | Saves | Effort, risk |
 | --- | --- | --- | --- |
 | 1 | **Done.** Painted-look pictures fetched only by a link that asks | 9.0 MB gzipped (42%): 7 s at 10 Mbit/s | small, low |
-| 2 | Let the page repaint during the start: grow creature meshes and build the first view a few a frame, under the cover | no time, but no 40 s freeze (part of it) | medium; touches `setup` and `stream` |
-| 3 | `contour.rs`: whole and half powers as products (`x*x*x*x`, `x*x.sqrt()`) | `powf` under `grown::Lump::distance` was 3.0 of about 25 s of processor in the profile | small, low; not done: needs a names-kept build to prove, and meshes move by a rounding |
+| 2 | **Done** (below). Let the page repaint during the start | the long freeze, and the creature bodies that were thrown away | |
+| 3 | **Done** (below). `contour.rs`: whole and half powers as products | part of the 3.0 s of `powf` in the profile | |
 | 4 | `wasm-opt` with only rustc's features | not measured, see below | small; the old failure was `--all-features` |
 | 5 | Stop `bevy_egui` pulling every image codec (patch or upgrade it) | about 1.1 MB code, roughly 0.3 MB gzipped | medium: a patched dependency |
 | 6 | Drop egui's built-in fonts, set our own | 1.4 MB, roughly 0.7 gzipped | medium: emoji and monospace glyphs would be lost |
@@ -117,6 +117,50 @@ the link has `look` or `pretty`; `build-game.sh` copies them into `assets/`.
 The desktop carries them as before. The picture is the same bytes.
 `WEB_ROOM=0 ./scripts/web-smoke.sh` passes (the game showed after 67 s);
 `cargo check -p game` and the `one_platform` and `complete` tests pass.
+
+## The load spread over frames (2026-12-24, later)
+
+- **Three creature bodies were grown and thrown away.** The only species
+  `beast` grows are the three with a formed body on disk, whose file replaces
+  the stand-in. The stand-in is now grown only for a file that has not come
+  once everything else is built (and 8 s more), or has failed.
+- **One piece a frame under the cover** (`crates/game/src/load.rs`): each grid
+  of the Brackenmaw and the waders, then the first view in passes of 400 ms
+  (`stream::OPENING_MS`), then one formed body. The map is not drawn and its
+  shadow map not started until it is whole. The cover says how far along it
+  is. An arena with no cover builds everything in its first frame, as before.
+- Whole and half powers in `contour.rs` are products and roots. Vertex counts
+  of all six grown bodies are unchanged; the furthest a vertex moved is 8
+  micrometres.
+
+Desktop, no graphics card (`headless`), processor seconds are the whole
+process's:
+
+| Opening on | longest frame before | after | processor to the built view, before | after |
+| --- | --- | --- | --- | --- |
+| the Underfall | 6.0 to 6.9 s | 1.3 to 1.5 s | 11.5 s | 9.4 s |
+| the valley | 6.0 to 7.4 s | 0.7 s | 10.3 s | 5.5 s |
+
+**The page**, `?underfall`, software graphics, the same script for both
+(a gap in a 50 ms timer is the main thread not yielding); "before" is a page
+of `next` built at 16:06 that day:
+
+| | stalls, longest first | main thread's processor | cover lifts |
+| --- | --- | --- | --- |
+| Before, two runs | 70.5 and 14.6 s; 56.4 and 13.3 s | 23 s | 85 s; 70 s |
+| After, three runs | 39.2, 15.0, 12.6 s; 40.3, 21.6, 9.0 s; 40.7, 27.3, 10.7 s | 24 to 26 s | 99 to 110 s |
+
+The longest stall is shorter, the cover now shows its words between them,
+**and the whole load is longer**: on software graphics each frame under the
+cover costs a second or more of drawing, and there are now twenty or so of
+them where there were two. The stalls are wall time, mostly that drawing and
+shader building; on a real graphics card they should be far shorter, which is
+not measured. Fewer, fuller frames (running load jobs up to the same 400 ms
+rather than one each) is the next thing to try.
+
+**Still long:** the Underfall's roof is one box and one mesh
+(`forms::pitroof`), 0.9 s on the desktop: no pass can be shorter. `main`
+before the first frame (`sim`'s land, growth and breed rigs) is unchanged.
 
 ## Found on the way
 
