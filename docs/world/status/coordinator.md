@@ -2318,3 +2318,46 @@ Underfall round 13 goes now.
   four causes of slow gates mended. BUILD ALERT relayed: 11.0 min, the
   lead's helper built beside its gate.
 - Each lead runs ./scripts/warm.sh once after merging this.
+
+## 2026-12-24 07:22 UTC — Look's offer 21 merged (row 24's skin, faces)
+
+- Merged whole (fast-forward): `claude/world-picture` 497fe023, gated at
+  that commit on the line 6f449130: PASS 433 s, 3464 passed, TIMING OK.
+  Row 24's first grown skin; four faces by genes; school colour as a cap.
+  Its first form (dc9f2f01) was held: row 29 fleshed hits the Reaver
+  twice as hard; 29 stays on its old boxes.
+- ON THE LINE AND WRONG since 6f449130: the Reaver's main cut passes
+  short animals when it dips (528 to 452 wins). Engine mends it first.
+- Creature's c6a3cdf3 (fifteen bodies, two herds) conflicted with the
+  line in tuned.rs and the feel log; sent back.
+
+## 2026-12-24 07:40 UTC — Engine's mend of the Reaver's cut merged
+
+- Merged whole: `claude/world-engine` ebfac678; my gate on the line with
+  it (438a4026): PASS 631 s, 3466 passed, TIMING OK. The Reaver's cut
+  keeps its strip from her body when it dips; short_bodies.rs holds
+  every class's standing swings (642 cases) and fails on the old code.
+  The fault was on the line from 6f449130 to this merge, about an hour.
+
+## 2026-12-24 07:57 UTC — Creature's fifteen fuller bodies and two herds merged
+
+- Merged whole: `claude/world-creatures` e20e6037 (it holds the line
+  16755517); my gate at that commit: PASS 642 s, 3472 passed, TIMING OK.
+  Eighteen kinds fleshed; two loose herds of 24 on the Shelf (rows 8
+  and 5). The Reaver with Engine's mend: 528 of 528, 14.6 s, as before.
+- Left in knowingly: rows 20 and 32 fleshed hit harder (Champion takes
+  29 for 8; Dual mage 145 for 79); cause under study with row 29's.
+- Rule from tonight: a change to what a blow reaches comes with the
+  hunts table before and after, before it is merged.
+
+## 2026-12-24 08:20 UTC — Look's roof as rock merged (offer 22)
+
+- Merged whole (fast-forward): `claude/world-picture` 4b3974ba (offer
+  816e70f9, its pictures, and the line merged in by Look); my gate at
+  that commit: PASS 617 s, 3473 passed, TIMING OK. Broken slabs, folds
+  with overhangs, cracks that pinch and split, crystals as long blades.
+- NOT COMPLETE by the owner's rule: 129,607 to about 305,500 triangles,
+  2.3 s to build at load for 0.72; frame time not measured. Cutting it
+  is the roof's next job, before more detail.
+- Held for the hold: Engine's bc486db0 (gate's second part; one cold
+  rebuild in every container).

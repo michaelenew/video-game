@@ -727,7 +727,9 @@ pub fn marks(boxes: &[Shape]) -> [Option<Mark>; MAX_PARTS] {
     // Each box's visible pixels, binned along the direction each band reads.
     let kinds: [([f32; 3], f32); 3] = [
         ([0.0, 1.0, 0.0], -0.35),
-        ([0.0, 1.0, 0.0], -0.55),
+        // A head's: its crown only, so that the face stays the animal's and
+        // the head is not one ball of the school's colour.
+        ([0.0, 1.0, 0.0], 0.35),
         ([0.0, -1.0, 0.0], -1.2),
     ];
     let way: [[(usize, f32); 2]; MAX_PARTS] = std::array::from_fn(|i| {
@@ -866,6 +868,27 @@ pub fn marks(boxes: &[Shape]) -> [Option<Mark>; MAX_PARTS] {
     out
 }
 
+/// How a head is marked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    Mask,
+    Brow,
+    Muzzle,
+    Blaze,
+}
+
+impl Face {
+    /// By the animal's genes, so that neighbours do not all wear one face.
+    pub fn of(g: &Genome) -> Face {
+        let s = &g.sliders;
+        let mixed = (s.size.raw() as u32)
+            .wrapping_mul(0x9e37_79b1)
+            .wrapping_add((s.mass.raw() as u32).wrapping_mul(0x85eb_ca6b))
+            .wrapping_add(s.speed.raw() as u32);
+        [Face::Mask, Face::Brow, Face::Muzzle, Face::Blaze][(mixed >> 7) as usize % 4]
+    }
+}
+
 /// The colour at a point of a part, sRGB.
 pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
     let [u, v, w] = p.local;
@@ -925,13 +948,31 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
             // The back worn pale along the spine.
             c = mix(c, coat.pale, back * smooth(0.6, 0.75, grain) * 0.3);
         }
-        Part::Head => {
+        Part::Head => match Face::of(g) {
             // A dark mask along the side of the face, where the eyes are.
-            let mask = smooth(0.55, 0.85, w.abs()) * smooth(0.45, 0.1, (v - 0.3).abs());
-            c = mix(c, coat.crease, mask * 0.8);
-            // The muzzle.
-            c = mix(c, coat.crease, smooth(0.72, 0.95, u) * 0.6);
-        }
+            Face::Mask => {
+                let mask = smooth(0.55, 0.85, w.abs()) * smooth(0.45, 0.1, (v - 0.3).abs());
+                c = mix(c, coat.crease, mask * 0.8);
+                c = mix(c, coat.crease, smooth(0.72, 0.95, u) * 0.6);
+            }
+            // A dark brow over the crown, and a dark nose.
+            Face::Brow => {
+                c = mix(c, coat.crease, smooth(0.35, 0.8, v) * 0.7);
+                c = mix(c, coat.crease, smooth(0.82, 0.98, u) * 0.7);
+            }
+            // A pale muzzle.
+            Face::Muzzle => {
+                c = mix(c, coat.pale, smooth(0.35, 0.8, u) * 0.85);
+                c = mix(c, coat.crease, smooth(0.9, 1.0, u) * 0.6);
+            }
+            // A pale blaze down the middle of the face, dark beside it.
+            Face::Blaze => {
+                let blaze = smooth(0.42, 0.14, w.abs()) * smooth(-0.3, 0.3, v);
+                let beside = smooth(0.42, 0.7, w.abs()) * smooth(-0.4, 0.2, v);
+                c = mix(c, coat.crease, beside * 0.45);
+                c = mix(c, coat.pale, blaze * 0.85);
+            }
+        },
         Part::Jaw => {
             c = mix(coat.flank, coat.belly, 0.5);
             // The mouth, dark along its top; its teeth, or a beak's horn.
@@ -1018,7 +1059,9 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
             } else {
                 let rib = smooth(0.2, 0.06, fract((w + 1.0) * 1.5 + u * 0.5));
                 c = mix(own, shade, rib * 0.7);
-                c = mix(c, coat.flank, smooth(-0.75, -1.0, v) * 0.5);
+                // Its lower half darkening into the animal: a solid ball of
+                // one colour was louder than the face under it.
+                c = mix(c, coat.crease, smooth(0.35, -0.8, v) * 0.75);
             }
         }
     }

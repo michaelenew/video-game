@@ -996,6 +996,10 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
         let foot = v3(l.pos());
         let awake = world.bred.slot_of(kind).is_some();
         if wild::is_swarm(l.kind as usize) {
+            if wild::is_herd(l) {
+                herd(cv, world, l, awake, col);
+                continue;
+            }
             let h = v3(wild::member_half(l.kind as usize));
             let n = if l.alive() {
                 wild::swarm_members(l, now, &ground, &mut members)
@@ -1034,6 +1038,46 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
             top = top.max(c[1] + hx[1].abs() + hy[1].abs() + hz[1].abs());
         }
         mark(cv, foot, (top - foot[1]).max(0.3), col);
+    }
+}
+
+/// **A herd**: every animal of it whole (`world::herd_animal`), where and as the
+/// game draws it (`view::wild::mites`).
+fn herd(cv: &mut Canvas, world: &World, l: &sim::breed::world::Live, awake: bool, col: [f32; 3]) {
+    use sim::breed::world as wild;
+    let blank = wild::PartBox {
+        centre: V3::ZERO,
+        axes: [V3::ZERO; 3],
+        half: V3::ZERO,
+        name: "",
+    };
+    let mut boxes = [blank; sim::beast::MAX_PARTS];
+    let n = wild::herd_animal(l.kind as usize, &mut boxes);
+    let mut mites = vec![view::wild::Mite::default(); view::wild::MAX_MITES];
+    let many = view::wild::mites(world, &world.terrain(), &mut mites);
+    for m in mites[..many].iter().filter(|m| m.whole && m.kind == l.kind) {
+        let turns = m.yaw * std::f32::consts::TAU;
+        let (s, c) = turns.sin_cos();
+        let (os, oc) = (m.over * std::f32::consts::FRAC_PI_2).sin_cos();
+        // Over about the line it looks along, and then round to its way.
+        let put = |p: V| {
+            let (x, y, z) = (p[0], p[1] * oc - p[2] * os, p[1] * os + p[2] * oc);
+            [x * c - z * s, y, x * s + z * c]
+        };
+        let mut top = 0.0f32;
+        for b in &boxes[..n] {
+            let side = |k: usize, half: Fx| put(scale(v3(b.axes[k]), f(half)));
+            let (hx, hy, hz) = (side(0, b.half.x), side(2, b.half.z), side(1, b.half.y));
+            let at = add(m.at, put(v3(b.centre)));
+            obox(cv, at, hx, hy, hz, col);
+            top = top.max(at[1] - m.at[1]);
+        }
+        if awake {
+            mark(cv, m.at, top.max(0.3), col);
+        }
+    }
+    if !awake {
+        mark(cv, v3(l.pos()), 1.0, col);
     }
 }
 

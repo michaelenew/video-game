@@ -19,17 +19,23 @@ const STEP: f32 = 3.0;
 const UNDER: f32 = 0.35;
 
 /// A sample of a crack: its middle on the plan, the way across it, half its
-/// open width, how deep its lips stand, and how far along it is.
+/// open width, half the width of a rock left standing in the middle of it,
+/// how deep its lips stand, and how far along it is.
 #[derive(Clone, Copy)]
 struct At {
     mid: Vec2,
     across: Vec2,
     half: f32,
+    isle: f32,
     lip: f32,
     along: f32,
 }
 
-/// The samples of crack `k`: the table's jagged line, jagged again finely.
+/// Half the width below which a crack is shut: a dark hair and nothing else.
+const SHUT: f32 = 0.45;
+
+/// The samples of crack `k`: the table's jagged line, pinching shut, opening
+/// round a rock left in it, and stepping aside as it goes.
 fn samples(k: usize) -> Vec<At> {
     let line = geology::line(k);
     let m = |v: i32| v as f32 / 100.0;
@@ -59,19 +65,59 @@ fn samples(k: usize) -> Vec<At> {
             let way = (pts[(i + 1).min(pts.len() - 1)].0 - pts[i.saturating_sub(1)].0)
                 .normalize_or(Vec2::Y);
             let across = Vec2::new(-way.y, way.x);
-            let jag = 3.0 * (vnoise(0xc4ac, along / 9.0, 0.5, salt) - 0.5)
-                + 2.0 * (hash01(0xc4ac, i as u32, salt) - 0.5);
-            // It gapes and closes as it goes.
-            let gape = 0.45 + 1.1 * vnoise(0xc4ac, along / 13.0, 7.5, salt);
+            // It goes a way and steps sideways.
+            const LEG: f32 = 47.0;
+            let leg = (along / LEG).floor();
+            let side = |leg: f32| 7.0 * (hash01(0xc4b3, leg as u32, salt) - 0.5);
+            let turn = smooth((along - leg * LEG) / 5.0);
+            let step = side(leg - 1.0) + (side(leg) - side(leg - 1.0)) * turn;
+            let jag = step + 2.2 * (hash01(0xc4ac, i as u32, salt) - 0.5);
+            // Where the great crystals are it stands open.
+            let great = geology::GREAT
+                .iter()
+                .map(|g| at.distance(Vec2::new(g.at.0 as f32, g.at.1 as f32)))
+                .fold(f32::MAX, f32::min);
+            let held = 1.0 - smooth((great - 14.0) / 22.0);
+            let shut = smooth((vnoise(0xc4ac, along / 34.0, 7.5, salt) - 0.34) / 0.22);
+            let swell = 0.35 + 1.3 * vnoise(0xc4ac, along / 13.0, 2.5, salt);
+            let gape = (shut * swell).max(held * 1.1);
+            let mut half = (0.5 * width * gape).max(SHUT * (width / 3.0).min(1.0));
+            // Sometimes it splits round a block that stayed.
+            let split = smooth((vnoise(0xc4ac, along / 23.0, 11.5, salt) - 0.66) / 0.14);
+            let isle = if half > 2.0 {
+                half * 0.62 * split * (1.0 - held)
+            } else {
+                0.0
+            };
+            half += 0.7 * isle;
             At {
                 mid: at + across * jag,
                 across,
-                half: 0.5 * width * gape,
-                lip: (0.6 + 2.2 * hash01(0xc4ad, i as u32, salt)) * (width / 7.0).clamp(0.2, 1.3),
+                half,
+                isle,
+                lip: (0.5 + 2.4 * hash01(0xc4ad, i as u32, salt)) * (half / 3.5).clamp(0.0, 1.3),
                 along,
             }
         })
         .collect()
+}
+
+/// Every crack's samples, made once, as the roof is.
+fn all() -> &'static [Vec<At>] {
+    static ALL: std::sync::OnceLock<Vec<Vec<At>>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| (0..CRACKS.len()).map(samples).collect())
+}
+
+/// **How wide the crack at a point gapes**, half its width, metres: nothing
+/// where no crack is near.
+pub(super) fn open_at(v: Vec2) -> f32 {
+    all()
+        .iter()
+        .flatten()
+        .map(|a| (a.mid.distance(v), a.half))
+        .filter(|(d, _)| *d < 6.0)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(0.0, |(_, half)| half)
 }
 
 /// Is there rock over this point of the plan to crack?
@@ -82,64 +128,107 @@ fn rock_over(v: Vec2) -> bool {
         && v.distance(Vec2::new(tx as f32, tz as f32)) > tr as f32
 }
 
-/// The corners of one cross section, from one edge of the stain to the other:
-/// where on the plan, how far under the surface, the colour and the gain.
-fn section(p: &Palette, a: &At, kind: Kind) -> [(Vec3, ([f32; 3], f32)); 8] {
+/// The corners of one cross section, from one side of the crack to the
+/// other: where on the plan, how far under the surface, the colour and the
+/// gain.
+fn section(p: &Palette, a: &At, kind: Kind) -> [(Vec3, ([f32; 3], f32)); 12] {
     use look::cave;
     let w = a.half;
-    // The stain is ragged: each side runs out as far as the water did.
-    let ragged = |salt: u32| {
-        let slow = vnoise(0xc4b1, a.along / 21.0, 0.5, salt);
-        (1.2 + 1.8 * w) * (0.25 + 2.2 * slow * slow)
-    };
-    let (stain_left, stain_right) = (ragged(1), ragged(2));
     let seam = kind == Kind::Seam;
-    let patch = vnoise(0xc4ae, a.along / 6.0, w, 1);
     let at = |off: f32, down: f32| {
         let v = a.mid + a.across * off;
         Vec3::new(v.x, super::pitroof::height(v.x, v.y) - down, v.y)
     };
-    // The outer edge is the rock's own colour, so that the stain has no rim.
-    let rock = |v: Vec3| super::pitroof::shade(p, v, 0).0;
-    let beside = |v: Vec3, k: f32| {
+    // The rock's own colour, so that nothing has a rim where it meets it.
+    let rock = |v: Vec3| {
+        let plate = super::pitroof::plate_at(v.x, v.z);
+        super::pitroof::shade(p, v, 0, plate).0
+    };
+    // **A lip is pale only here and there**, each side its own way, and not
+    // at all where the crack is shut.
+    let pale = |salt: u32, v: Vec3| {
+        let k = smooth((vnoise(0xc4b4, a.along / 13.0, 0.5, salt) - 0.4) / 0.25)
+            * smooth((w - 0.8) / 1.5);
         let (own, gain) = rock(v);
         let (to, catch) = if seam {
-            let damp = look::tint::mix(
-                cave::SEAM_DAMP,
-                cave::SEAM_MINERAL,
-                smooth((patch - 0.35) * 3.0),
-            );
-            (damp, 1.0 + (cave::SEAM_CATCH - 1.0) * patch)
+            (cave::SEAM_LIP, cave::SEAM_CATCH)
+        } else {
+            (cave::ROOT_LIP, 1.0)
+        };
+        let k = 0.12 + 0.88 * k;
+        (look::tint::mix(own, to, k), gain + (catch - gain) * k)
+    };
+    let deep = (cave::CRACK_DEEP, 1.0);
+    let wall = (cave::CRACK_WALL, 1.0);
+    // The lips are broken, each its own way.
+    let chip = |salt: u32| 0.5 * w * (vnoise(0xc4b2, a.along / 2.9, 1.5, salt) - 0.5);
+    let (el, er) = (w + chip(3), w + chip(4));
+    let open = smooth((w - SHUT) / 1.0);
+    let base = 0.4 + 1.25 * w;
+    let out0 = at(-base - 0.8, UNDER * 0.5);
+    let out1 = at(base + 0.8, UNDER * 0.5);
+    let cl = at(-el, UNDER + a.lip);
+    let cr = at(er, UNDER + a.lip * 0.55);
+    let isle = a.isle;
+    let il = at(-isle, UNDER + 0.35 * isle.min(2.0));
+    let ir = at(isle, UNDER + 0.2 * isle.min(2.0));
+    let on_isle = |v: Vec3| if isle > 0.05 { rock(v) } else { deep };
+    let mid = isle + (w - isle) * 0.3;
+    [
+        (out0, rock(out0)),
+        (at(-base, UNDER), pale(5, at(-base, UNDER))),
+        (cl, if open > 0.0 { pale(6, cl) } else { wall }),
+        (at(-0.72 * w, UNDER), wall),
+        (at(-mid.min(0.72 * w), UNDER), deep),
+        (il, on_isle(il)),
+        (ir, on_isle(ir)),
+        (at(mid.min(0.72 * w), UNDER), deep),
+        (at(0.72 * w, UNDER), deep),
+        (cr, if open > 0.0 { pale(7, cr) } else { wall }),
+        (at(base, UNDER), rock(at(base, UNDER))),
+        (out1, rock(out1)),
+    ]
+}
+
+/// **What came down with the water**, or the earth with a root: a patch
+/// beside the crack of its own size and shape, some with a long drip off it.
+fn patch(kit: &mut Kit, p: &Palette, origin: Vec3, a: &At, kind: Kind, seed: u32) {
+    use look::cave;
+    let h = |n: u32| hash01(0xc4b5, seed, n);
+    let side = if h(0) < 0.5 { -1.0 } else { 1.0 };
+    let out = a.across * side;
+    let way = Vec2::new(a.across.y, -a.across.x);
+    let (long, wide) = (1.5 + 7.0 * h(1) * h(1), 1.0 + 3.5 * h(2) * h(2));
+    let centre = a.mid + out * (a.half + wide * 0.7) + way * (h(3) - 0.5) * 3.0;
+    let depth = 0.16 + 0.12 * h(4);
+    let drip = if h(5) < 0.3 { 4.0 + 12.0 * h(6) } else { 0.0 };
+    let corner = |v: Vec2, k: f32| {
+        let q = Vec3::new(v.x, super::pitroof::height(v.x, v.y) - depth, v.y);
+        let plate = super::pitroof::plate_at(v.x, v.y);
+        let (own, gain) = super::pitroof::shade(p, q, 0, plate).0;
+        let (to, catch) = if kind == Kind::Seam {
+            let to = look::tint::mix(cave::SEAM_DAMP, cave::SEAM_MINERAL, h(7));
+            (to, 1.0 + (cave::SEAM_CATCH - 1.0) * h(7))
         } else {
             (cave::ROOT_EARTH, 1.0)
         };
-        (look::tint::mix(own, to, k), gain * catch)
+        (q, (look::tint::mix(own, to, k), gain + (catch - gain) * k))
     };
-    let lip_colour = if seam { cave::SEAM_LIP } else { cave::ROOT_LIP };
-    let catch = if seam { cave::SEAM_CATCH } else { 1.0 };
-    let crest = (lip_colour, catch);
-    let deep = (cave::CRACK_DEEP, 1.0);
-    let wall = (cave::CRACK_WALL, 1.0);
-    let base = w + 0.5 + 0.35 * w;
-    // One lip stands lower than the other.
-    let (left, right) = (a.lip, a.lip * (0.35 + 0.5 * patch));
-    // The lips are broken, each its own way.
-    let chip = |salt: u32| 0.45 * (w + 1.0) * (vnoise(0xc4b2, a.along / 2.9, 1.5, salt) - 0.5);
-    let (el, er) = (w + chip(3), w + chip(4));
-    let out0 = at(-(base + stain_left), UNDER * 0.6);
-    let out1 = at(base + stain_right, UNDER * 0.6);
-    let l = at(-base, UNDER);
-    let r = at(base, UNDER);
-    [
-        (out0, rock(out0)),
-        (l, beside(l, 0.85)),
-        (at(-el, UNDER + left), crest),
-        (at(-0.6 * w, UNDER), wall),
-        (at(0.6 * w, UNDER), deep),
-        (at(er, UNDER + right), crest),
-        (r, beside(r, 0.85)),
-        (out1, rock(out1)),
-    ]
+    const ROUND: usize = 9;
+    let rim: [(Vec3, ([f32; 3], f32)); ROUND] = std::array::from_fn(|n| {
+        let t = std::f32::consts::TAU * n as f32 / ROUND as f32;
+        let r = 0.55 + 0.9 * h(10 + n as u32);
+        let mut v = centre + way * t.cos() * long * r + out * t.sin() * wide * r;
+        // One corner draws out into the drip.
+        if n == 2 {
+            v = centre + out * (wide + drip) + way * (h(8) - 0.5) * drip * 0.6;
+        }
+        corner(v, 0.34)
+    });
+    let heart = corner(centre, 0.85);
+    for n in 0..ROUND {
+        tri(kit, origin, [heart, rim[n], rim[(n + 1) % ROUND]]);
+    }
 }
 
 /// One triangle facing down into the pit.
@@ -181,7 +270,7 @@ fn craze(kit: &mut Kit, p: &Palette, origin: Vec3, a: &At, seed: u32) {
         };
         let edge = point(-half - 1.2, UNDER * 0.5);
         let far = point(half + 0.8, UNDER * 0.5);
-        let own = |v: Vec3| super::pitroof::shade(p, v, 0).0;
+        let own = |v: Vec3| super::pitroof::shade(p, v, 0, super::pitroof::plate_at(v.x, v.z)).0;
         [
             (edge, own(edge)),
             (
@@ -212,7 +301,7 @@ fn craze(kit: &mut Kit, p: &Palette, origin: Vec3, a: &At, seed: u32) {
 pub(super) fn cracks(kit: &mut Kit, p: &Palette, origin: Vec3) {
     let hair_colour = look::growth::root(p.soil());
     for (k, c) in CRACKS.iter().enumerate() {
-        let at = samples(k);
+        let at = &all()[k];
         for (i, w) in at.windows(2).enumerate() {
             let (a, b) = (&w[0], &w[1]);
             if !rock_over(a.mid) || !rock_over(b.mid) || a.half + b.half < 0.3 {
@@ -222,6 +311,12 @@ pub(super) fn cracks(kit: &mut Kit, p: &Palette, origin: Vec3) {
             strip(kit, origin, &sa, &sb);
             let seed = (k * 4096 + i) as u32;
             let h = |n: u32| hash01(0xc4b0, seed, n);
+            // The water left its mineral in places, with long stretches of
+            // none.
+            let wet = vnoise(0xc4b6, a.along / 41.0, 0.5, k as u32) > 0.56;
+            if wet && i % 2 == 0 && a.half > 1.0 && h(20) < 0.75 {
+                patch(kit, p, origin, a, c.kind, seed);
+            }
             if h(0) < 0.09 && a.half > 0.8 {
                 craze(kit, p, origin, a, seed);
             }
@@ -244,6 +339,98 @@ pub(super) fn cracks(kit: &mut Kit, p: &Palette, origin: Vec3) {
                     }
                 }
             }
+        }
+    }
+}
+
+/// **The broken lips of the folds** (`geology::FOLDS`): along each one's
+/// lowest line a slab of the bed stands out below the roof, on the side of
+/// its steep face a ragged wall in shadow, and behind it its own underside,
+/// lit, with its beds across it: an overhang, at a hard edge.
+pub(super) fn lips(kit: &mut Kit, p: &Palette, origin: Vec3) {
+    use look::cave;
+    const EVERY: f32 = 5.0;
+    for (k, f) in geology::FOLDS.iter().enumerate() {
+        // The way to the steep side of a segment going `d`.
+        let steep = |d: Vec2| {
+            if f.left < f.right {
+                Vec2::new(d.y, -d.x)
+            } else {
+                Vec2::new(-d.y, d.x)
+            }
+        };
+        let mut pts: Vec<(Vec2, f32, Vec2)> = Vec::new();
+        for w in f.points.windows(2) {
+            let a = Vec2::new(w[0].0 as f32, w[0].1 as f32);
+            let b = Vec2::new(w[1].0 as f32, w[1].1 as f32);
+            let n = (a.distance(b) / EVERY).ceil().max(1.0) as usize;
+            let out = steep((b - a).normalize_or(Vec2::Y));
+            for j in 0..n {
+                let t = j as f32 / n as f32;
+                let hang = (w[0].2 as f32 + (w[1].2 - w[0].2) as f32 * t) / 100.0;
+                pts.push((a.lerp(b, t), hang, out));
+            }
+        }
+        let salt = k as u32;
+        // The cross section at a sample: from the wall's root out to the lip
+        // and back under to the roof. `None` where the bed has not broken.
+        let section = |i: usize| -> [Vec3; 8] {
+            let (at, hang, _) = pts[i];
+            let out = (pts[i.saturating_sub(1)].2 + pts[i].2 + pts[(i + 1).min(pts.len() - 1)].2)
+                .normalize_or(pts[i].2);
+            let h = |n: u32| hash01(0xf01d ^ salt, i as u32, n);
+            let along = i as f32 * EVERY;
+            let grown = smooth((hang - 2.0) / 6.0)
+                * smooth((vnoise(0xf01e, along / 26.0, 0.5, salt) - 0.22) / 0.25);
+            // Blocks of it: the edge steps in and out and up and down.
+            let block = |n: u32, long: f32| hash01(0xf01f ^ salt, (along / long) as u32, n);
+            let drop = grown * (2.0 + 3.5 * block(1, 17.0) + 2.0 * h(2));
+            let lip = at + out * (2.0 + 5.0 * block(3, 11.0) + 1.5 * h(4));
+            let back = (9.0 + 13.0 * block(5, 23.0)) * grown;
+            let low = super::pitroof::height(at.x, at.y);
+            let on =
+                |v: Vec2, below: f32| Vec3::new(v.x, super::pitroof::height(v.x, v.y) - below, v.y);
+            let edge = Vec3::new(lip.x, low - drop, lip.y);
+            let root = on(lip + out * 1.0, 0.25 * grown);
+            let under = |t: f32| {
+                let v = lip - out * back * t;
+                let y = super::pitroof::height(v.x, v.y) - 0.4;
+                Vec3::new(v.x, edge.y + (y - edge.y) * t * t, v.y)
+            };
+            [
+                root,
+                root.lerp(edge, 0.4),
+                root.lerp(edge, 0.7),
+                edge,
+                under(0.28),
+                under(0.52),
+                under(0.76),
+                under(1.0),
+            ]
+        };
+        let mut last = section(0);
+        for i in 1..pts.len() {
+            let next = section(i);
+            let v = Vec2::new(next[3].x, next[3].z);
+            // Shut where nothing has broken off.
+            if rock_over(v) && (last[0].y - last[3].y).max(next[0].y - next[3].y) > 0.8 {
+                for j in 0..7 {
+                    let colour = |q: Vec3| {
+                        if j < 3 {
+                            (cave::LIP_WALL[j], 1.0)
+                        } else if j < 6 {
+                            (cave::LIP_UNDER[j - 3], cave::LIP_CATCH)
+                        } else {
+                            let plate = super::pitroof::plate_at(q.x, q.z);
+                            super::pitroof::shade(p, q, 0, plate).0
+                        }
+                    };
+                    let c = |q: Vec3| (q, colour(q));
+                    tri(kit, origin, [c(last[j]), c(last[j + 1]), c(next[j + 1])]);
+                    tri(kit, origin, [c(last[j]), c(next[j + 1]), c(next[j])]);
+                }
+            }
+            last = next;
         }
     }
 }
