@@ -344,6 +344,8 @@ fn sheet<S: Skin>(
             skin.at(skin.gather(u, t), t, skin.bound(out, t))
         };
         let mut low: [(Vec3, Vec3); COLS + 1] = std::array::from_fn(|c| corner(c, 0));
+        // `j` numbers the rows of the heights and of the furrows alike.
+        #[allow(clippy::needless_range_loop)]
         for j in 0..rows - 1 {
             let up: [(Vec3, Vec3); COLS + 1] = std::array::from_fn(|c| corner(c, j + 1));
             let at = j * (tracks + 1);
@@ -746,7 +748,7 @@ fn ease_shaft(kit: &mut Kit) {
                         v[0] + (v[1] - v[0]) * (u as f32 / 6.0) + (v[2] - v[0]) * (w as f32 / 6.0);
                     let d = proud(q);
                     over = over.max(d - (OUT - 0.07));
-                    under = under.max(-d - (IN - 0.015));
+                    under = under.max(-d - (IN - 0.012));
                 }
             }
             if over > 0.0 || under > 0.0 {
@@ -765,8 +767,85 @@ fn ease_shaft(kit: &mut Kit) {
                 let flat = Vec3::new(q.x, 0.0, q.z).normalize_or_zero();
                 // A corner never goes past the rule itself.
                 let d = proud(q);
-                let to = (d - over + under).clamp(0.015 - IN, OUT - 0.08);
+                let to = (d - over + under).clamp(0.018 - IN, OUT - 0.09);
                 *p = (q + flat * (to - d)).to_array();
+            }
+        }
+    }
+}
+
+/// What [`ease_shaft`] could not move without breaking the rule the other
+/// way is cut: every side of a flat that still breaks it gets a corner in its
+/// middle, held to the rule, and the flats that share that side are cut with
+/// it, so that there is no crack. The kit holds the shaft alone here.
+fn split_shaft(kit: &mut Kit) {
+    type Key = ([i32; 3], [i32; 3]);
+    let key = |p: [f32; 3]| p.map(|v| (v * 100.0).round() as i32);
+    let edge = |a: [f32; 3], b: [f32; 3]| -> Key {
+        let (a, b) = (key(a), key(b));
+        if a < b { (a, b) } else { (b, a) }
+    };
+    let proud = |q: Vec3| q.x.hypot(q.z) - shaft_r(q.y, q.z.atan2(q.x));
+    for _ in 0..7 {
+        let mut marked = std::collections::HashSet::<Key>::new();
+        for t in kit.i.chunks(3) {
+            let v = [0, 1, 2].map(|k| Vec3::from(kit.p[t[k] as usize]));
+            if v[0].y.min(v[1].y).min(v[2].y) > 67.0 {
+                continue;
+            }
+            let bad = (0..=6).any(|u| {
+                (0..=6 - u).any(|w| {
+                    let q =
+                        v[0] + (v[1] - v[0]) * (u as f32 / 6.0) + (v[2] - v[0]) * (w as f32 / 6.0);
+                    let d = proud(q);
+                    d > OUT - 0.01 || d < 0.01 - IN
+                })
+            });
+            if bad {
+                for k in 0..3 {
+                    marked.insert(edge(v[k].to_array(), v[(k + 1) % 3].to_array()));
+                }
+            }
+        }
+        if marked.is_empty() {
+            return;
+        }
+        let old = std::mem::take(&mut kit.i);
+        for t in old.chunks(3) {
+            let v = [t[0], t[1], t[2]];
+            let mid: [Option<u32>; 3] = std::array::from_fn(|k| {
+                let (a, b) = (v[k] as usize, v[(k + 1) % 3] as usize);
+                marked.contains(&edge(kit.p[a], kit.p[b])).then(|| {
+                    let q = (Vec3::from(kit.p[a]) + Vec3::from(kit.p[b])) * 0.5;
+                    let flat = Vec3::new(q.x, 0.0, q.z).normalize_or_zero();
+                    let d = proud(q);
+                    let q = q + flat * (d.clamp(0.06 - IN, OUT - 0.08) - d);
+                    let n = (Vec3::from(kit.n[a]) + Vec3::from(kit.n[b])).normalize_or(flat);
+                    let c = std::array::from_fn(|i| (kit.c[a][i] + kit.c[b][i]) * 0.5);
+                    kit.p.push(q.to_array());
+                    kit.n.push(n.to_array());
+                    kit.c.push(c);
+                    kit.p.len() as u32 - 1
+                })
+            });
+            // Turned so that the cut sides come first.
+            let cut = mid.iter().flatten().count();
+            let first = (0..3)
+                .find(|&k| match cut {
+                    1 => mid[k].is_some(),
+                    2 => mid[(k + 2) % 3].is_none(),
+                    _ => true,
+                })
+                .unwrap_or(0);
+            let [a, b, c] = std::array::from_fn(|k| v[(first + k) % 3]);
+            let [ab, bc, ca] = std::array::from_fn(|k| mid[(first + k) % 3]);
+            match (ab, bc, ca) {
+                (Some(x), Some(y), Some(z)) => {
+                    kit.i.extend([a, x, z, x, b, y, z, y, c, x, y, z]);
+                }
+                (Some(x), Some(y), None) => kit.i.extend([a, x, c, x, b, y, x, y, c]),
+                (Some(x), None, None) => kit.i.extend([a, x, c, x, b, c]),
+                _ => kit.i.extend([a, b, c]),
             }
         }
     }
@@ -994,6 +1073,7 @@ fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit,
     let shaft = Shaft { leaves: leaves() };
     sheet(&mut kit, &shaft, seed, 76, &ys, colour);
     ease_shaft(&mut kit);
+    split_shaft(&mut kit);
     let probe = Probe::new();
     for (k, r) in ROOTS.iter().enumerate() {
         from.push(kit.len());
@@ -1015,7 +1095,7 @@ fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit,
         sheet(
             &mut kit,
             &skin,
-            seed ^ (k as u32 + 1) * 7919,
+            seed ^ ((k as u32 + 1) * 7919),
             tracks,
             &ss,
             colour,
@@ -1040,7 +1120,7 @@ fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit,
         let skin = Branch { l, probe: &probe };
         let len = skin.length();
         let tracks = ((skin.across(0.0) / 2.8) as usize).clamp(7, 18);
-        let seed = seed ^ (k as u32 + 1) * 15_485_863;
+        let seed = seed ^ ((k as u32 + 1) * 15_485_863);
         let ss = rows(0.0, len, |_| 0.8);
         sheet(&mut kit, &skin, seed, tracks, &ss, colour);
         // The broken tip.
@@ -1065,16 +1145,16 @@ fn tree(seed: u32, colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3]) -> (Kit,
         sheet(
             &mut kit,
             &skin,
-            seed ^ (k as u32 + 9) * 7717,
+            seed ^ ((k as u32 + 9) * 7717),
             22,
             &ts,
             colour,
         );
     }
-    for k in 0..BOUGHS.len() {
+    for (k, bough) in BOUGHS.iter().enumerate() {
         from.push(kit.len());
-        let ys = rows(m(BOUGHS[k].rows[0].0), end, |_| 3.0);
-        let seed = seed ^ (k as u32 + 1) * 104_729;
+        let ys = rows(m(bough.rows[0].0), end, |_| 3.0);
+        let seed = seed ^ ((k as u32 + 1) * 104_729);
         sheet(&mut kit, &Limb::new(k), seed, 40, &ys, colour);
     }
     (kit, from)
