@@ -731,7 +731,7 @@ impl Skin for Limb {
 fn ease_shaft(kit: &mut Kit) {
     let key = |p: [f32; 3]| p.map(|v| (v * 100.0).round() as i32);
     let proud = |q: Vec3| q.x.hypot(q.z) - shaft_r(q.y, q.z.atan2(q.x));
-    for _ in 0..6 {
+    for _ in 0..12 {
         // By corner: how far it must go in, and how far out.
         let mut by = std::collections::HashMap::<[i32; 3], (f32, f32)>::new();
         for t in kit.i.chunks(3) {
@@ -745,8 +745,8 @@ fn ease_shaft(kit: &mut Kit) {
                     let q =
                         v[0] + (v[1] - v[0]) * (u as f32 / 6.0) + (v[2] - v[0]) * (w as f32 / 6.0);
                     let d = proud(q);
-                    over = over.max(d - (OUT - 0.04));
-                    under = under.max(-d - (IN - 0.04));
+                    over = over.max(d - (OUT - 0.07));
+                    under = under.max(-d - (IN - 0.015));
                 }
             }
             if over > 0.0 || under > 0.0 {
@@ -765,7 +765,7 @@ fn ease_shaft(kit: &mut Kit) {
                 let flat = Vec3::new(q.x, 0.0, q.z).normalize_or_zero();
                 // A corner never goes past the rule itself.
                 let d = proud(q);
-                let to = (d - over + under).clamp(0.04 - IN, OUT - 0.04);
+                let to = (d - over + under).clamp(0.015 - IN, OUT - 0.08);
                 *p = (q + flat * (to - d)).to_array();
             }
         }
