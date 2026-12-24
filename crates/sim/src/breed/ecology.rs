@@ -1105,7 +1105,7 @@ impl Model {
             .map(|&i| {
                 (
                     Shape::of(&self.members[i].genome),
-                    Silhouette::of(&self.members[i].genome),
+                    Silhouette::of_plan(&self.members[i].genome),
                 )
             })
             .collect();
@@ -1164,7 +1164,7 @@ impl Model {
                 gates.cheap += 1;
                 continue;
             }
-            let (sh, sil) = (Shape::of(&g), Silhouette::of(&g));
+            let (sh, sil) = (Shape::of(&g), Silhouette::of_plan(&g));
             if kept.iter().any(|(k, ks)| {
                 shape::distance(&sh, k) < MIN_APART
                     || shape::silhouette_distance(&sil, ks) < MIN_SILHOUETTE

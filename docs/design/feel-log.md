@@ -11455,3 +11455,15 @@ two minutes a time.
 **Not done** at 80 m the small one is a speck. The ways from the climb-out and the
 mountain's foot each lost the animal beside them. Neither minds a walker they pass.
 **Verdict** open, not yet played.
+
+## 2026-12-24: bodies with flesh
+
+**Changed** three bred kinds (7, 17 and 24) have thighs thicker than their shins,
+haunches, a chest deeper than their hips, a narrowing neck and a muzzle. What is drawn is
+what is hit, so row 7 is met by a swing from its side half a metre further out; the
+Champion beats it in 9.2 seconds, from 10.9. No reach or damage of theirs moved.
+**Why** the owner: "all still just glue blocks". The skin can only lie on the boxes, and
+those were tubes.
+**Tried** the same recipe on all 33: they came to look alike, 19 of them under the floor
+that holds two kinds apart.
+**Verdict** open, not yet played.

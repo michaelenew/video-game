@@ -337,7 +337,19 @@ pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
 /// bare hands, one slow swing, no armour -- so the report says how a creature
 /// treats somebody who barely fights.
 pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -> Fight {
-    let mut w = World::bred_hunt([class; 2], kind, 24);
+    play_from(kind, class, novice, seed, limit, 24)
+}
+
+/// [`play_as`], the fighter starting `standoff` metres from its home.
+pub fn play_from(
+    kind: usize,
+    class: Class,
+    novice: bool,
+    seed: u32,
+    limit: u32,
+    standoff: i32,
+) -> Fight {
+    let mut w = World::bred_hunt([class; 2], kind, standoff);
     if novice {
         w.players[0].kit = sim::salvage::Carry::novice();
     }

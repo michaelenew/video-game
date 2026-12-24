@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1019] = [
+pub const SCALARS: [i32; 1065] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1027,6 +1027,52 @@ pub const SCALARS: [i32; 1019] = [
            19661, // bred_creatures.a_creature_steps_over_what_is_no_higher_than_(m) = 0.3
            32768, // bred_creatures.rock_pushes_a_body_clear_of_it_at_most_this_far_a_frame_(m) = 0.5
            98304, // bred_creatures.a_walk_looks_this_far_ahead_for_rock_to_go_round_(x_how_far_its_nose_is_ahead_of_it) = 1.5
+           91750, // bred_creatures.a_leg's_thigh_is_this_many_times_the_leg's_own_thickness = 1.4
+           36700, // bred_creatures.a_leg's_shin_is_this_many_times_the_leg's_own_thickness = 0.56
+           88474, // bred_creatures.the_rearmost_pair's_thighs_and_haunches_are_this_much_thicker_again = 1.35
+          257556, // bred_creatures.a_haunch_or_a_shoulder_is_this_many_times_its_leg's_thickness = 3.93
+           32113, // bred_creatures.and_runs_this_share_of_the_way_down_the_thigh = 0.49
+           98304, // bred_creatures.a_chest_is_this_many_times_the_depth_of_the_trunk = 1.5
+           85197, // bred_creatures.a_belly_is_this_many_times_the_depth_of_the_trunk = 1.3
+           55706, // bred_creatures.hips_are_this_many_times_the_depth_of_the_trunk = 0.85
+           74056, // bred_creatures.a_chest_is_this_many_times_the_width_of_the_trunk = 1.13
+           38011, // bred_creatures.hips_are_this_many_times_the_width_of_the_trunk = 0.58
+           43254, // bred_creatures.a_chest_is_at_least_this_share_as_deep_as_the_trunk_is_wide = 0.66
+           28180, // bred_creatures.the_share_of_a_trunk's_added_depth_that_hangs_under_it = 0.43
+           77332, // bred_creatures.a_neck_at_the_shoulders_is_this_many_times_its_own_thickness = 1.18
+           62259, // bred_creatures.a_neck_at_the_head_is_this_many_times_its_own_thickness = 0.95
+           66847, // bred_creatures.a_muzzle_goes_past_the_skull_by_this_share_of_half_its_length = 1.02
+           38011, // bred_creatures.a_muzzle_is_this_share_of_the_skull's_thickness = 0.58
+               1, // bred_creatures.bred_bodies_wear_flesh:_off,_they_are_the_plan's_tubes = on
+           48497, // bred_creatures.a_jumper's_legs_taper_by_this_much_of_the_rule = 0.74
+           22282, // bred_creatures.a_pillar_of_a_leg_tapers_by_this_much_of_the_rule = 0.34
+           26214, // bred_creatures.a_squat_leg_tapers_by_this_much_of_the_rule = 0.4
+           52429, // bred_creatures.a_digger's_arm_tapers_by_this_much_of_the_rule = 0.8
+           22938, // bred_creatures.a_grazer_carries_this_share_of_its_chest's_depth_in_its_belly_instead = 0.35
+           26214, // bred_creatures.a_body_built_for_speed_is_tucked_at_the_belly_by_up_to_this_share = 0.4
+           28180, // bred_creatures.the_heaviest_body's_hips_and_shins_make_up_this_share_of_what_they_lost = 0.43
+           72090, // bred_creatures.the_front_segment_of_a_body_with_one_is_this_many_times_its_own_width = 1.1
+           52429, // bred_creatures.a_rear_segment_is_this_many_times_its_own_length_and_depth = 0.8
+           85197, // bred_creatures.a_long_neck_at_the_shoulders_is_this_many_times_its_own_thickness = 1.3
+           36045, // bred_creatures.a_long_neck_at_the_head_is_this_many_times_its_own_thickness = 0.55
+           81920, // bred_creatures.the_head_on_a_long_neck_is_this_many_times_its_own_size = 1.25
+           49152, // bred_creatures.a_head_carried_on_a_raised_neck_is_tipped_level_by_this_share = 0.75
+           47186, // bred_creatures.a_grazer's_muzzle_is_this_share_of_the_skull's_thickness = 0.72
+           91750, // bred_creatures.a_muzzle_full_of_teeth,_or_a_beak,_is_this_many_times_as_long = 1.4
+           29491, // bred_creatures.the_last_ring_of_a_limbless_or_a_many-legged_body_is_this_share_of_its_thickness = 0.45
+           32768, // bred_creatures.a_rear_segment_with_a_tail_on_it_is_this_many_times_its_own_length = 0.5
+           30147, // bred_creatures.a_chest_is_this_share_of_the_trunk's_length = 0.46
+           14418, // bred_creatures.hips_are_this_share_of_the_trunk's_length = 0.22
+           52429, // bred_creatures.a_frill_is_this_share_of_the_plan's_width = 0.8
+           54395, // bred_creatures.a_frill_is_this_share_of_the_plan's_height = 0.83
+          174326, // bred_creatures.a_frill_is_never_wider_or_taller_than_this_many_times_the_trunk's_width = 2.66
+            2621, // bred_creatures.a_frill_leans_back_over_the_shoulders_by_(turns) = 0.04
+           36045, // bred_creatures.no_shin_is_thinner_than_this_many_times_its_leg's_own_thickness = 0.55
+           58982, // bred_creatures.the_share_of_a_belly's_added_depth_that_hangs_under_it = 0.9
+           52429, // bred_creatures.a_pair_of_legs_between_the_first_and_the_last_has_this_much_of_their_flesh = 0.8
+           47841, // bred_creatures.a_haunch_or_a_shoulder_is_this_much_as_thick_across_as_it_is_deep = 0.73
+           65536, // bred_creatures.a_haunch_is_no_deeper_than_this_many_times_the_trunk_at_its_deepest = 1
+           65536, // bred_creatures.the_pillars_under_a_body_stood_up_taper_by_this_much_of_the_rule = 1
 ];
 
 #[rustfmt::skip]
