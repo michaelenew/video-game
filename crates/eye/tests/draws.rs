@@ -629,3 +629,58 @@ fn a_seed_pod_is_drawn_while_it_is_ripe() {
     let differ = ripe.px.iter().zip(&gone.px).filter(|(a, b)| a != b).count();
     assert!(differ > 40, "{differ} pixels");
 }
+
+/// **A wading animal near by stands on legs**: its picture has a body over
+/// thinner things, not one block to the ground.
+#[test]
+fn a_wader_is_drawn_with_its_legs() {
+    let mut w = World::arrive(
+        [Class::Champion],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    sim::underfall::stock_whole(&mut w);
+    assert_eq!(w.critters.species, SpeciesId::LAKESTILTS);
+    let (n, at) = w
+        .critters
+        .iter()
+        .enumerate()
+        .find(|(_, c)| c.present() && c.kind != sim::species::lakestilts::YOUNG)
+        .map(|(n, c)| (n, c.pos))
+        .expect("an adult");
+    let f = |p: sim::V3| [p.x, p.y, p.z].map(|v| v.to_f32_for_render());
+    w.players[0].pos = at.add(sim::V3::new(
+        sim::Fx::from_int(6),
+        sim::Fx::ZERO,
+        sim::Fx::ZERO,
+    ));
+    let mut opts = eye::Options::new(480, 270);
+    opts.overlay = false;
+    let to = f(at);
+    opts.look = Some(eye::Look::toward(
+        f(w.players[0].pos),
+        [to[0], to[1] + 1.5, to[2]],
+    ));
+    let with = eye::draw_with(&w, 0, &opts);
+    let mut without = w.clone();
+    without.critters[n] = sim::critter::Critter::default();
+    let gone = eye::draw_with(&without, 0, &opts);
+    let differ: Vec<usize> = (0..with.px.len())
+        .filter(|&i| with.depth.inv[i] != gone.depth.inv[i])
+        .collect();
+    assert!(differ.len() > 100, "{} pixels", differ.len());
+    // Its box, filled well under whole: there is air between its parts.
+    let span = |it: &mut dyn Iterator<Item = usize>| {
+        let v: Vec<usize> = it.collect();
+        v.iter().max().unwrap() - v.iter().min().unwrap() + 1
+    };
+    let wide = span(&mut differ.iter().map(|i| i % 480));
+    let tall = span(&mut differ.iter().map(|i| i / 480));
+    assert!(
+        differ.len() * 2 < wide * tall,
+        "{} of {wide} by {tall}",
+        differ.len()
+    );
+}

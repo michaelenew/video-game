@@ -35,6 +35,7 @@ mod pods;
 mod raster;
 mod scene;
 mod spells;
+mod waders;
 pub mod words;
 
 pub use distant::{Distant, distant, id_of_critter};
