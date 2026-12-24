@@ -1359,7 +1359,7 @@ pub const BODY_TELL: Fx = fx(1, 16);
 /// **A school's indicator** (`organ::indicators`): a part that shows what a
 /// body is and weighs nothing, stands on nothing and is never what strikes, so
 /// no measure of the body's mass, clearance or kit counts it.
-pub(super) fn decoration(name: &str) -> bool {
+pub fn decoration(name: &str) -> bool {
     name.starts_with("look.")
 }
 
