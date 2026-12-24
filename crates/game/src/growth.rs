@@ -277,8 +277,9 @@ pub fn update(
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {
         let opening = pace.tiles == usize::MAX;
-        if !opening
-            && (n >= PER_FRAME || (n > 0 && started.elapsed().as_secs_f32() * 1000.0 > budget_ms))
+        let budget_ms = if opening { pace.ms } else { budget_ms };
+        if (!opening && n >= PER_FRAME)
+            || (n > 0 && started.elapsed().as_secs_f32() * 1000.0 > budget_ms)
         {
             behind = true;
             break;

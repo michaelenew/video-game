@@ -1268,22 +1268,23 @@ pub struct Bodies {
 #[derive(Component)]
 pub struct Body;
 
-/// Grow every species that has a body, and give every slot the entities to
-/// draw one.
+/// Ask for every formed body, and give every slot the entities to draw one.
+/// The species' own bodies come from their files ([`install_models`]), or are
+/// grown if those do not ([`grow_stand_ins`]).
 pub fn setup_bodies(
     mut commands: Commands,
     server: Res<AssetServer>,
-    mut meshes: ResMut<Assets<Mesh>>,
     mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
-    mut binds: ResMut<Assets<bevy::render::mesh::skinning::SkinnedMeshInverseBindposes>>,
     mut brushes: ResMut<Assets<crate::brushwork::Brushwork>>,
 ) {
-    let mut species: Vec<Option<Species>> = (0..kinds::COUNT).map(|_| None).collect();
+    let species: Vec<Option<Species>> = (0..kinds::COUNT).map(|_| None).collect();
     let mut arriving = Arriving::default();
+    let mut any = false;
     for sp in kinds::all() {
         if !crate::grown::grows(sp.id) {
             continue;
         }
+        any = true;
         if let Some(file) = crate::grown::model_of(sp.id) {
             let mesh = server.load(
                 bevy::gltf::GltfAssetLabel::Primitive {
@@ -1301,28 +1302,9 @@ pub fn setup_bodies(
             );
             arriving.0.push((sp.id, mesh, material));
         }
-        let Some(grown) = crate::grown::grow(&crate::grown::Anatomy::of_species(sp)) else {
-            continue;
-        };
-        // The sinews join every part along the skeleton, so nothing should
-        // ever be cut off; a species that loses cells here has a gap worth
-        // looking at (`docs/design/exploration/0027_contours.md`).
-        if grown.dropped > 0 {
-            eprintln!(
-                "{}: {} cells of body not joined to the rest were dropped",
-                sp.name, grown.dropped
-            );
-        }
-        species[sp.id.0 as usize] = Some(Species::made(
-            sp,
-            grown,
-            &mut meshes,
-            &mut binds,
-            &mut skins,
-        ));
     }
     commands.insert_resource(arriving);
-    if species.iter().all(Option::is_none) {
+    if !any {
         commands.insert_resource(Bodies {
             species,
             slots: Vec::new(),
@@ -1374,6 +1356,71 @@ pub fn setup_bodies(
         });
     }
     commands.insert_resource(Bodies { species, slots });
+}
+
+/// **Grow a body for a species whose formed one has not come**, one a call
+/// (`crate::load`); true once every species that has a body has one. A file
+/// still on its way is waited for while there is patience: what is grown in
+/// its place is thrown away as soon as it lands.
+#[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are what it reads
+pub fn grow_stand_ins(
+    mut loading: ResMut<crate::load::Loading>,
+    server: Res<AssetServer>,
+    arriving: Res<Arriving>,
+    mut bodies: ResMut<Bodies>,
+    standard: Res<Assets<StandardMaterial>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
+    mut binds: ResMut<Assets<bevy::render::mesh::skinning::SkinnedMeshInverseBindposes>>,
+    mut failed: Local<Vec<SpeciesId>>,
+) -> bool {
+    let mut all = true;
+    for sp in kinds::all() {
+        if !crate::grown::grows(sp.id)
+            || bodies.species[sp.id.0 as usize].is_some()
+            || failed.contains(&sp.id)
+        {
+            continue;
+        }
+        if let Some((_, hide, material)) = arriving.0.iter().find(|a| a.0 == sp.id) {
+            // Arrived and not yet put in place, or worth waiting for.
+            if (meshes.contains(hide) && standard.contains(material))
+                || !(loading.out_of_patience() || server.load_state(hide).is_failed())
+            {
+                all = false;
+                continue;
+            }
+        }
+        if crate::grown::model_of(sp.id).is_some() {
+            crate::platform::log(&format!(
+                "load: {}'s model has not come; its body is grown",
+                sp.name
+            ));
+        }
+        let Some(grown) = crate::grown::grow(&crate::grown::Anatomy::of_species(sp)) else {
+            failed.push(sp.id);
+            continue;
+        };
+        // The sinews join every part along the skeleton, so nothing should
+        // ever be cut off; a species that loses cells here has a gap worth
+        // looking at (`docs/design/exploration/0027_contours.md`).
+        if grown.dropped > 0 {
+            eprintln!(
+                "{}: {} cells of body not joined to the rest were dropped",
+                sp.name, grown.dropped
+            );
+        }
+        bodies.species[sp.id.0 as usize] = Some(Species::made(
+            sp,
+            grown,
+            &mut meshes,
+            &mut binds,
+            &mut skins,
+        ));
+        loading.grew = true;
+        return false;
+    }
+    all
 }
 
 /// **Put a formed body in place once its file has arrived**: the species'
