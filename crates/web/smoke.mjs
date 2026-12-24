@@ -66,7 +66,9 @@ await page.goto(url + (url.includes('?') ? '&dev' : '?dev'), { waitUntil: 'load'
 // So wait for the game to say it is showing, up to four minutes, and say how
 // long that was.
 const began = Date.now();
-while (!shown && Date.now() - began < 240_000) await page.waitForTimeout(1_000);
+// A panic is the end of it: nothing more is coming, so say so at once.
+const dead = () => errors.some((e) => e.includes('panicked'));
+while (!shown && !dead() && Date.now() - began < 240_000) await page.waitForTimeout(1_000);
 if (!shown) errors.push('the game did not show its first view in four minutes');
 await page.waitForTimeout(8_000);
 console.log(`showing after ${Math.round((Date.now() - began) / 1000)} s`);
