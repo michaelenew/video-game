@@ -1221,8 +1221,15 @@ fn bark_colour(seed: u32, moss: [f32; 3], at: Vec3, n: Vec3, w: f32, q: Quad) ->
     look::tint::mix(col, growth::BARK_WET, 0.8 * wet)
 }
 
-/// **The great trunk**, about its shaft's middle.
+/// **The great trunk**, about its shaft's middle. **Built once and kept**:
+/// it takes over a second, and the streaming draws a solid again each time a
+/// player comes back to it. The place has one such trunk and one palette.
 pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
+    static BUILT: OnceLock<Mesh> = OnceLock::new();
+    BUILT.get_or_init(|| build(s, seed, p)).clone()
+}
+
+fn build(s: &Solid, seed: u32, p: &Palette) -> Mesh {
     let f = |v: sim::Fx| v.to_f32_for_render();
     let middle = (f(s.min.y) + f(s.max.y)) * 0.5;
     // The great fall is the light on this side of the basin: its bearing.
@@ -1248,6 +1255,15 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
             gain,
         ]
     });
+    // **No holes**: every face is seen from behind too, so that where the
+    // sheet folds or two flats part by a hair the eye meets bark, never the
+    // sky. The indices alone are doubled.
+    let back: Vec<u32> = kit
+        .i
+        .chunks(3)
+        .flat_map(|t| [t[0], t[2], t[1]])
+        .collect();
+    kit.i.extend(back);
     let mut mesh = kit.build();
     if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(ps)) =
         mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
