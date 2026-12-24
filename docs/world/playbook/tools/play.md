@@ -191,6 +191,10 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 
 ## `goto`: taking the way a player would
 
+`do goto` to a place that stands over the walker looks for its steps as high as the class jumps (2 m until 2026-12-24,
+which missed the Underfall's 2.25 m treads); `climb <x> <z>`, when the stones end short of the place, walks on to it as `go`
+does. `climb <landmark>` is as it was.
+
 `do goto <x> <z>` (and `do approach <id>` while the target is over 25 m off) plays the level the
 way a skilled player does, in `crates/play/src/path.rs`: straight on while the ground stays level;
 at an edge, the next top that is nearer the goal (looked for on rings round the body with

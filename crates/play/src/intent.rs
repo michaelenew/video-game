@@ -417,7 +417,13 @@ impl Session {
                     };
                     let o = self.w.map_origin();
                     let place = format!("{:.1},{:.1}", m(at.x.add(o.x)), m(at.z.add(o.z)));
-                    return match path.frame(&self.w, &self.gov[0], at, ARRIVE, &Opts::OLD) {
+                    return match path.frame(
+                        &self.w,
+                        &self.gov[0],
+                        at,
+                        ARRIVE,
+                        &Opts::walk(&self.w, at),
+                    ) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
                             idle,
@@ -450,7 +456,13 @@ impl Session {
                     || walks_off(&self.w, &self.gov[0], straight)
                 {
                     let arrive = reach * 0.8;
-                    return match path.frame(&self.w, &self.gov[0], v.point, arrive, &Opts::OLD) {
+                    return match path.frame(
+                        &self.w,
+                        &self.gov[0],
+                        v.point,
+                        arrive,
+                        &Opts::walk(&self.w, v.point),
+                    ) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
                             facing(self, &v, 0),
@@ -464,7 +476,13 @@ impl Session {
                 (straight, None)
             }
             What::Goto(goal, path) => {
-                match path.frame(&self.w, &self.gov[0], *goal, ARRIVE, &Opts::OLD) {
+                match path.frame(
+                    &self.w,
+                    &self.gov[0],
+                    *goal,
+                    ARRIVE,
+                    &Opts::walk(&self.w, *goal),
+                ) {
                     Ok(input) => (input, None),
                     Err(Stop::Arrived(d)) => {
                         let at = *goal;
@@ -533,8 +551,13 @@ impl Session {
                 // The walk to it goes the planner's way where the straight
                 // one is off a drop.
                 if bits == Input::W && walks_off(&self.w, &self.gov[0], plan) {
-                    return match path.frame(&self.w, &self.gov[0], v.point, reach * 0.8, &Opts::OLD)
-                    {
+                    return match path.frame(
+                        &self.w,
+                        &self.gov[0],
+                        v.point,
+                        reach * 0.8,
+                        &Opts::walk(&self.w, v.point),
+                    ) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (idle, None),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),

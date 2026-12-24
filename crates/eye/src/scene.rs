@@ -124,6 +124,10 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     }
     cv.cur = crate::words::BODY;
 
+    if sim::underfall::is(id) {
+        crate::hunter::draw(&mut cv, world);
+    }
+
     let mut shimmer = Vec::new();
     let mut labels = Vec::new();
     bodies(

@@ -127,6 +127,19 @@ pub struct Framing {
     /// disappears exactly when the eye is close enough that there was nothing
     /// to see anyway.
     pub hidden: f32,
+    /// The second of those two reasons alone: the eye close to the body. What
+    /// a body that is mostly under water is taken away by (`game`): the dim
+    /// for the crosshair is for seeing past a body stood over the reticle,
+    /// and a swimmer is a head and two arms.
+    pub crowding: f32,
+}
+
+impl Framing {
+    /// How much of the followed body to take away, given whether it is
+    /// swimming: [`Framing::hidden`], but a swimmer only for [`Framing::crowding`].
+    pub fn hidden_of(&self, afloat: bool) -> f32 {
+        if afloat { self.crowding } else { self.hidden }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -582,6 +595,7 @@ impl CameraRig {
             ],
             first_person: sky,
             hidden: crowding.max(covering),
+            crowding,
         }
     }
 }

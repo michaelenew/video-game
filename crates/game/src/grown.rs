@@ -113,6 +113,10 @@ pub struct Anatomy {
     /// own end's radius, rather than flat: a bred body's limb segments meet
     /// joint to joint, and flat ends there read as pipes.
     pub capsules: bool,
+    /// A sinew is never fatter than the part it holds, so a thin limb is
+    /// drawn as thin as it is hit. The baked bred bodies only
+    /// ([`crate::bred::fleshed`]).
+    pub slim: bool,
     pub build: crate::species::Build,
     pub look: Look,
 }
@@ -135,6 +139,7 @@ impl Anatomy {
             roles: vec![None; parts.len()],
             shapes: vec![None; parts.len()],
             capsules: false,
+            slim: false,
             parts,
             rest,
             frames,
@@ -887,6 +892,18 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             .map(|(_, l)| l.half.min_element() * 2.0)
             .fold(f32::MAX, f32::min)
     };
+    // **A sinew is never fatter than the part it holds**, on a `slim` body:
+    // at least `blend` of the whole body swelled a thin
+    // limb to three times the box it is hit as. The floor is what the grid
+    // can still hold.
+    let grid = (hi - lo).max_element() / cells;
+    let least = |half: f32| {
+        if sp.slim {
+            blend.min(half.max(grid * 0.75))
+        } else {
+            blend
+        }
+    };
     let mut sinew = |a: Vec3, b: Vec3, radius: f32| {
         let r = Vec3::splat(radius + blend * 1.5);
         sinews.push(Sinew {
@@ -911,7 +928,7 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             } else {
                 thin_parent
             }) * SINEW;
-            sinew(joint, parent, radius.max(blend));
+            sinew(joint, parent, radius.max(least(thin * 0.5)));
         }
         for (_, l) in lumps.iter().filter(|(_, l)| l.bone == b) {
             // The part's middle in its own frame -- which for a species is
@@ -920,7 +937,7 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             sinew(
                 joint,
                 middle,
-                (l.half.min_element() * 2.0 * SINEW).max(blend),
+                (l.half.min_element() * 2.0 * SINEW).max(least(l.half.min_element())),
             );
         }
     }
@@ -1114,7 +1131,10 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
         lo = lo.min(c.lo);
         hi = hi.max(c.hi);
     }
-    let margin = Vec3::splat(blend * 2.0 + build.armour * 3.0 + 0.3);
+    // A slim body's grid is not mostly empty room: a small one's thin parts
+    // need the cells.
+    let room = if sp.slim { 0.08 } else { 0.3 };
+    let margin = Vec3::splat(blend * 2.0 + build.armour * 3.0 + room);
     let (lo, hi) = (lo - margin, hi + margin);
     let cell = (hi - lo).max_element() / cells;
     let n = ((hi - lo) / cell).ceil().as_uvec3() + UVec3::ONE;
@@ -1155,6 +1175,9 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             (h / wsum, g / wsum, o / wsum)
         }
     };
+    // How far what the boxes do not say joins the rest: metres, for a body
+    // of the cast's size, and no more than the parts' own on a slim one.
+    let joined = if sp.slim { blend.min(0.15) } else { 0.15 };
     let field = |p: Vec3| {
         let mut d = f32::MAX;
         let mut near: [(f32, usize); 8] = [(f32::MAX, 0); 8];
@@ -1181,7 +1204,7 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
         for s in extras.iter().chain(&crests) {
             if s.near(p) {
                 let e = s.distance(p);
-                d = if d == f32::MAX { e } else { smin(d, e, 0.15) };
+                d = if d == f32::MAX { e } else { smin(d, e, joined) };
             }
         }
         for s in &digits {
@@ -1203,8 +1226,8 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
         let join = |d: Option<f32>, e: f32, k: f32| Some(d.map_or(e, |d| smin(d, e, k)));
         let joins = [
             (&sinews, blend),
-            (&extras, 0.15),
-            (&crests, 0.15),
+            (&extras, joined),
+            (&crests, joined),
             (&digits, 0.05),
         ];
         let mut least: Option<f32> = None;
