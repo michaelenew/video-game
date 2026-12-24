@@ -1970,3 +1970,38 @@ fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
         assert!(near > 60.0, "{} comes within {near:.0} m", h.name);
     }
 }
+
+/// **What walks its ring walks**: with nobody near, none of the wanderers stops
+/// and sets off again every few frames, its legs starting over each time (a blind
+/// walk of 2026-12-24 saw the near grazer do it every other frame).
+#[test]
+fn a_wanderer_keeps_walking_its_ring() {
+    let mut wrong = Vec::new();
+    for h in sim::shelf::open::fauna::HOMES {
+        let mut w = world(Class::Champion);
+        // Near enough to wake it, too far to stop it walking.
+        let off = h.beat + 25;
+        let at = V3::new(m(h.x + off), m(underfall::layout::SHELF_TOP), m(h.z));
+        let (mut stops, mut walked, mut awake, mut was) = (0, 0, 0, 0u8);
+        for f in 0..1500 {
+            w.players[0].pos = at;
+            w.players[0].health = 1000;
+            w.advance([Input::default(), Input::default()]);
+            let Some(s) = w.bred.slot_of(h.kind) else {
+                continue;
+            };
+            let act = w.bred.live[s].act;
+            if f > 300 {
+                awake += 1;
+                walked += (act == 1) as u32;
+                stops += (was == 1 && act == 0) as u32;
+            }
+            was = act;
+        }
+        println!("{}: awake {awake}, walking {walked}, stops {stops}", h.name);
+        if stops > 12 {
+            wrong.push((h.name, stops));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

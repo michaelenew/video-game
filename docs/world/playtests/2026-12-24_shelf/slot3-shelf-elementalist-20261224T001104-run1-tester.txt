@@ -1,0 +1,80 @@
+REPORT
+
+I played `start shelf elementalist` to frame 36174 (session time 10:02), well over a hundred commands. I did not die. The game never asked me a question at a pause.
+
+1. What I did, in order
+frame 0: started on a sandy lip beside a black drop, with a mountain 360 m off, a crawler at 50 m and a big six-legged creature at 310 m.
+frame 22: looked all round and read the kit (Air ball, Fire pillar, Bolt, Cataclysm).
+frame 70: fired Bolt and Air ball at nothing to see them.
+frame 454: walked up to the small red crawler (b15) by the brown slab path.
+frame 509: Fire pillar hit it for 87.
+frame 564-802: it wound up a rush. I dodged one, and a later one hit me for 52.
+frame 881-1661: most of my blows missed it, partly because it stood right under me (the game said "none of these blows reaches"). I gave up.
+frame 1791: saw a tall stone tower with ledges, steps at its foot and a brown block high up.
+frame 2895-3554: walked to the tower and could not find the way up.
+frame 3618-3919: saw a cloud of orange dots and walked to it. It was a swarm over a ring of stones with sticks and white pegs.
+frame 4295: Fire pillar into the swarm, 87 damage (313 to 226). It read 83 by frame 4439.
+frame 4607: saw it had wound up a rush at me just before this (it now showed "recovering rush").
+frame 6571-8620: found the steps and jumped up them by hand and with the climb bot, falling off several times (y190 to y200.9).
+frame 9335-10403: got to y217.7, looked out at the path, the mountain and a ribbed shape, and took hard landings of 54, 38 and 35.
+frame 10443-10493: jumped and fired Air ball straight down. It became "updraft" and threw me from y195 to y204.8.
+frame 11083-11400: a small creature in a clump of plants (b17) spat at me repeatedly for 20 each. My bolts did nothing to it and I walked away.
+frame 13147-13527: walked to two huge red animals and watched them.
+frame 13907-14416: fought the 9 m one. Its health stayed 1542/1542, its spew took 79 and its rear slam took 290.
+frame 15010: ran away at 352 hp.
+frame 15160: peered for a small black hole with a lid and left it alone.
+frame 16493: saw the mountain with a stair of slabs and a frame on top.
+frame 19146: climbed 20.8 m up the slabs.
+frame 19343-19787: tried updraft to reach the next ledge, three times without success.
+frame 19941-20011: updraft, then held jump, caught the edge by my hands and pulled up to y222.9.
+frame 20186: climbed on to y234.0.
+frame 20311-20328: missed a jump to a floating slab and fired Air ball in the air. It became "gale".
+frame 20593: "fell -- you wake at -21,24, whole", now down in a huge cavern at y45 with full health.
+frame 20722: saw a lake, a forest, a waterfall, a pillar, a ribcage shape and a wreck from the ledge.
+frame 21042-27734: walked down and swam to the waterfall.
+frame 27818: looked up at the fall with rocks hanging in front of it.
+frame 32758: the climb bot took me 198 m up the fall, back into daylight on top of a stone.
+frame 32939: Fire pillar, then Air ball, from the top of the stone. I could not see any effect on the fire.
+frame 33124: jumped off with updraft, landed inside my own fire pillar (screen went orange) and lost no health.
+frame 33645: tried the old crawler again. It was 1.5 m from me and nothing reached it.
+frame 34414-36174: walked out into the open, watched, and finished looking back at the tower.
+
+2. The moments
+Arrival:
+Expected: a flat starting patch. Happened: a black drop all along one side and the game warning "a very long way down" (frames 0-42). I turned and went inland.
+First sight:
+Expected: nothing much. Happened: the grey masses and the mountain (frame 0), but what actually pulled me was the tower (frame 1791). I spent about the next 8,000 frames getting up it.
+First fight:
+Expected: the crawler to chase me and my spells to hit what the crosshair was on. Happened: Fire pillar landed once (frame 509), then it mostly stood there while I missed. It hit me once (frame 802). The fight petered out rather than ending.
+First death: did not die.
+The nearest thing was frame 20593. I expected to die or be badly hurt when I fell from y234. Instead I woke whole in a cavern I had not seen, and it was the best thing in the session. I don't know whether that was a death the game forgave or a hole I fell through. The last reading before it was y191 in mid-air (frame 20473).
+
+3. Where I was lost, bored or stuck
+- frames 881-1661 and 33645: blows not reaching a crawler underfoot. I dodged back, used Air ball, and re-aimed level and low. Nothing told me why they missed.
+- frames 2895-8342: could not find the way up the tower. I walked round it, often with the camera pressed against rock so the picture was one grey face. The climb bot twice reported "arrived, on top" while I was on the ground (frames 3554, 6964).
+- frames 11083-11400: the spitter in the plants. I could hardly see it and bolts went nowhere.
+- frames 14042-14416: the big animal's health never moved. I could not tell whether I was missing, or it was armoured, or there was a spot to hit. Dealt-damage messages were off for part of this.
+- frames 19343-19787: the next ledge was about 9 m up and I could not see which face it was on.
+- frames 34444-35644: a little bored. I stood watching and got a long log of a distant crawler flickering between walking and standing.
+
+3b. Where I was when I stopped, and why I stopped
+frame 36174: standing in open ground, looking back at the tower, with the swarm 89 m off. Something else: I decided to stop because I had passed the ten minutes and the hundred commands I was asked for. I was not dead and the game had not ended.
+I still wanted to go back down to the cavern and reach the ribcage, see the Brackenmaw properly (I only got its name and distance, from frame 20617), reach the arch on top of the mountain, and reach the brown block on the tower. Nothing in the game stopped me.
+
+4. I wish I could ...
+- tell whether a blow missed, was blocked or did nothing (hitting the big animal, frames 14042-14416).
+- hit something standing right at my feet (frames 1460, 33645).
+- see where an updraft would put me before using it (finding the mountain ledges, frames 19343-19787).
+- keep the camera from jamming into the rock when I stand against it (finding the tower steps, frames 2935-3278).
+- mark a ledge and ask how high it is above me (frames 10628 and 19635).
+- heal, or know whether I could (after the rear slam, frame 14416).
+
+5. It would be cool if ...
+- Air ball or Cataclysm pushed or spread my Fire pillar. Around frames 4354-4424 the pillar seemed farther off each time, but I could not confirm it, and my later test (frame 32939) showed nothing.
+- wind did something to the swarm, such as scattering it.
+- the arch on the mountain and the brown block on the tower had something to find. I never reached either, so I don't know that they don't.
+- a creature reacted when I climbed above it.
+
+6. Would I go on?
+Yes. The updraft was a discovery I made by trying something odd (frame 10493), and it opened up a ledge I could not otherwise reach (frame 20011). Then a fall I thought would end me showed me there was a whole world underneath (frame 20722), and I swam toward the waterfall because of it. I would go on to climb and explore more than to fight. The fights I had were the weak part: I was often unsure whether what I was doing had any effect.
+
