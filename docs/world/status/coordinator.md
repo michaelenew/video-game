@@ -2131,3 +2131,37 @@ Underfall round 13 goes now.
   falls and lies where it fell, in its own colour; two carcasses kept.
   Bred pool 496 -> 512 B, its ceiling. The lead saw bred_world's
   no-allocation test fail once and pass 36 times: not seen in my gate.
+
+## 2026-12-23 23:13 UTC — Engine's "every edge is a hold" merged
+
+- Merged whole: `claude/world-engine` da365470. My gate on the line with
+  it (b86858f5): PASS 709 s, 3365 passed, TIMING OK. The owner's rule: a
+  ledge is grabbed because it is a ledge. The hanging body's room is no
+  longer a condition (the half of 6063edac, 2026-10-16, that was kept),
+  and a rounding fault on turned slabs is gone. On the climb, 1128 of
+  1964 rims caught before; now none falls past (1642 caught, 306 land
+  beside). The owner's replay's seven failed grabs hold
+  (every_edge.rs). Also exploration 0045 (rooms) and a net::group fix.
+
+## 2026-12-23 23:25 UTC — Look's offer 15 merged, and Creature's pop-in with it
+
+- Merged whole: `claude/world-picture` 049e579b (code 5f2b17c8), which
+  holds Creature's f9dee27d (nothing pops in) and the line's code as it
+  stood; gate PASS 730 s, 3394 passed, TIMING OK. The merged tree's code
+  is the gated tree exactly (checked by diff). Creature's f9dee27d alone
+  conflicted with Engine's ledges in tests/knobs.rs; Look kept both.
+- In it: the dying hunter drawn on the wake ledge; the first grown body
+  in the game (kind 29), others still boxes; the blood trail; the
+  swimmer's back dodge, hit and stagger; quieter splashes.
+- Owed by Look: a look at the grown animal asleep and dead in the game.
+
+## 2026-12-23 23:42 UTC — Engine's melee splash merged; the window's hold
+
+- Merged whole: `claude/world-engine` 9a00a04f. My gate on the line with
+  it (6a7f0815): PASS 707 s, 3395 passed, TIMING OK. A fighter's swing
+  splashes where its volume meets the water. Creatures' blows do not yet.
+- Look's documents after offer 15 (the grown animal asleep and dead,
+  seen in the game) merged; docs only.
+- All seven leads parked at the hold. Wake set for 00:10Z with the
+  owner's order: Underfall (trunks, climb's proof, roof), Look (swim,
+  grown bodies), Creature (animals in rock), then Engine, Systems, Shelf.

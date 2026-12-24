@@ -11365,3 +11365,16 @@ up the jump course's own ledges; its test asks about ways that are not the cours
 of the rim by up to a metre (Look's).
 
 **Verdict** open; asked for from play, not yet played.
+
+## 2026-12-23: a swing splashes too
+
+**Changed** a fighter's swing that meets the water marks a splash where it does,
+once a swing, the same splash and sound a shot makes (`World::splashes`). It is
+the blade that has to meet it, half the thickness a blow is given to land in. The
+Champion's slash ends by his ankle, so in knee-deep water it splashes; aimed up,
+it does not.
+**Why** the owner: "A projectile into water makes a splash but a melee hit
+doesn't. Feel unnatural. I like the splash, make melee hits splash too."
+**Not done** creatures' blows; a heavier blow's splash is no bigger, as a shot's
+is not.
+**Verdict** open, not yet played.
