@@ -2317,13 +2317,17 @@ pub fn swarm_in(l: &Live, place: &dyn Place) -> Option<super::swarm::SwarmRecord
     let mut r = swarm_of(l)?;
     let from = l.pos();
     let up = V3::new(Fx::ZERO, fx(1, 2), Fx::ZERO);
-    for _ in 0..4 {
-        // Clear to the very face of a wall is a middle in the wall's skin.
-        let to = r.at.add(up);
-        if r.at == from || (place.clear(from.add(up), to) && !place.buried(to)) {
+    let to = r.at;
+    // Where its body stands has been kept out of rock every frame of the way
+    // there, round whatever it went round. The straight line back to where the
+    // move began is not that way, and that point may itself be in the rock.
+    let mut share = Fx::ONE;
+    while share > Fx::ZERO {
+        r.at = from.add(to.sub(from).scale(share));
+        if r.at == from || !place.buried(r.at.add(up)) {
             return Some(r);
         }
-        r.at = from.add(r.at.sub(from).scale(fx(1, 2)));
+        share = share.sub(fx(1, 16));
     }
     r.at = from;
     Some(r)

@@ -8,8 +8,8 @@
 //! the land. Here a body has a [`Girth`]: at most [`MAX_DISCS`] upright
 //! cylinders in a row from its rump to its nose, each as wide as the trunk,
 //! neck, head or tail is there, and with the underside and the top it has
-//! there. The limbs are left out: they stand on the ground, swing over a kerb,
-//! and would make a spider as wide as a road.
+//! there. The limbs are left out of the discs' own widths: they stand on the ground
+//! and swing over a kerb.
 //!
 //! Two rules, both asked of the [`Place`](super::place::Place) and of nothing
 //! else:
@@ -19,7 +19,10 @@
 //!   a face, a rush stops where its nose meets one, and a tail turning beside
 //!   a rock pushes the whole body clear rather than swinging through it. A
 //!   place with no room for it anywhere near is one it does not go into: it stays
-//!   where, and turned as, it was.
+//!   where, and turned as, it was. **Its legs are given room too**
+//!   (`BredLegRoom`): a body that splays its legs to the sides
+//!   (`Stance::Lowslung`) is, where it has legs, as wide as they stand, so it
+//!   walks by a face with its feet out of it.
 //! - **It goes round** ([`Actor::way_round`]): a walk whose next few metres are
 //!   not wide enough for it takes the nearest way, off the one it wants, that
 //!   is, and keeps to the side it took ([`Round`]) till it is past.
@@ -91,8 +94,10 @@ impl Out {
 pub struct Girth {
     discs: [Disc; MAX_DISCS],
     len: usize,
-    /// How far to a side its legs stand.
+    /// How far to a side its legs stand, and which discs have legs beside
+    /// them, a bit each.
     stance: Fx,
+    legged: u8,
 }
 
 /// What stops a way.
@@ -181,6 +186,8 @@ impl Girth {
         let mut parts = [(V3::ZERO, V3::ZERO); MAX_PARTS];
         let mut n = 0;
         let mut stance = Fx::ZERO;
+        // From the rearmost foot to the foremost.
+        let (mut legs_from, mut legs_to) = (Fx::MAX, Fx::MAX.neg());
         for i in 0..body.part_count {
             let name = body.parts[i].name;
             if strike::decoration(name) {
@@ -196,6 +203,9 @@ impl Girth {
             if limb(name) {
                 if !name.starts_with("wing") {
                     stance = stance.max(p.centre.z.abs().add(along(p.u.z, p.v.z, p.w.z)));
+                    let x = along(p.u.x, p.v.x, p.w.x);
+                    legs_from = legs_from.min(p.centre.x.sub(x));
+                    legs_to = legs_to.max(p.centre.x.add(x));
                 }
                 continue;
             }
@@ -257,7 +267,32 @@ impl Girth {
                 bank: Fx::ZERO,
             };
         }
-        Girth { discs, len, stance }
+        let legged = (0..len).fold(0u8, |bits, k| {
+            let (x, r) = (discs[k].at.x, discs[k].radius);
+            bits | ((x.add(r) > legs_from && x.sub(r) < legs_to) as u8) << k
+        });
+        Girth {
+            discs,
+            len,
+            stance,
+            legged,
+        }
+    }
+
+    /// The girth of a body that does not splay its legs: only its trunk is
+    /// kept out.
+    pub(super) fn upright_legs(mut self) -> Girth {
+        self.legged = 0;
+        self
+    }
+
+    /// **How far out its legs are kept from rock**, to each side: the Oven's
+    /// share of how far they stand. Nought with no legs.
+    fn leg_room(&self) -> Fx {
+        if self.legged == 0 {
+            return Fx::ZERO;
+        }
+        self.stance.mul(tuning::bred_leg_room())
     }
 
     /// The discs of a body standing at `at` and turned to `facing`, `share`
@@ -273,7 +308,8 @@ impl Girth {
         let kerb = tuning::bred_kerb();
         let mut out = self.discs;
         let front = at;
-        for d in out.iter_mut().take(self.len) {
+        let legs = self.leg_room();
+        for (k, d) in out.iter_mut().enumerate().take(self.len) {
             let at = if d.at.x < Fx::ZERO {
                 V3::new(front.x, front.y.max(rear), front.z)
             } else {
@@ -286,6 +322,10 @@ impl Girth {
             d.at = V3::new(p.x, at.y.add(low), p.z);
             d.top = at.y.add(d.top).max(d.at.y.add(fx(1, 10)));
             d.radius = d.radius.mul(share);
+            // As wide as its legs, where it has legs.
+            if self.legged >> k & 1 != 0 {
+                d.radius = d.radius.max(legs);
+            }
         }
         (out, self.len)
     }
@@ -370,7 +410,14 @@ impl Actor {
         d.surge = Fx::ZERO;
         d.yaw = Fx::ZERO;
         let body = super::build::body_driven(&self.genome, &self.posture, &d);
-        Some(Girth::of(&body))
+        // Its legs as they stand at rest: a leg flung out in a move does not
+        // shove the body about.
+        let mut now = Girth::of(&body);
+        now.stance = self.girth.stance;
+        if self.girth.legged == 0 {
+            now = now.upright_legs();
+        }
+        Some(now)
     }
 
     /// **Out of what is solid**: the push [`Place::out_of`] gives its discs as
@@ -682,7 +729,9 @@ impl Actor {
         const LOOKS: usize = 4;
         let share = tuning::bred_girth();
         let (nose, wide) = self.girth.ahead();
-        let r = wide.mul(share);
+        // Wide enough for its legs too, or it walks up to what it is then
+        // pushed back from.
+        let r = wide.mul(share).max(self.girth.leg_room());
         let kerb = tuning::bred_kerb();
         let dir = spin(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO), heading);
         let from = nose.sub(wide).max(Fx::ZERO);
