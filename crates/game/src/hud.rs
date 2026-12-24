@@ -241,10 +241,7 @@ pub fn setup(mut commands: Commands) {
                     spawn_health(top, 0, P1);
                     top.spawn((
                         Text::new("0 - 0"),
-                        TextFont {
-                            font_size: 26.0,
-                            ..default()
-                        },
+                        crate::typeface::reading(30.0),
                         TextColor(INK),
                         RoundText,
                     ));
@@ -278,10 +275,7 @@ pub fn setup(mut commands: Commands) {
                 .with_children(|row| {
                     row.spawn((
                         Text::new(""),
-                        TextFont {
-                            font_size: 20.0,
-                            ..default()
-                        },
+                        crate::typeface::reading(22.0),
                         TextColor(INK),
                         HillText,
                     ));
@@ -399,10 +393,7 @@ pub fn setup(mut commands: Commands) {
             .with_children(|row| {
                 row.spawn((
                     Text::new(""),
-                    TextFont {
-                        font_size: 15.0,
-                        ..default()
-                    },
+                    crate::typeface::reading(17.0),
                     TextColor(STEP),
                     OnlineText,
                 ));
@@ -482,22 +473,45 @@ pub struct PickerText;
 /// Spawned beside the HUD rather than inside its column, so it can sit at the
 /// right edge under the health bars without moving anything else.
 pub fn setup_picker(mut commands: Commands) {
-    commands.spawn((
-        Text::new(""),
-        TextFont {
-            font_size: 13.0,
-            ..default()
-        },
-        TextColor(DIM),
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(150.0),
-            right: Val::Px(18.0),
-            ..default()
-        },
-        PickerText,
-    ));
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: Val::Px(150.0),
+                right: Val::Px(18.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexEnd,
+                ..default()
+            },
+            PickerText,
+        ))
+        .with_children(|list| {
+            let part = |i: usize, side: JustifyText| {
+                (
+                    Text::new(""),
+                    crate::typeface::reading(15.0),
+                    TextColor(DIM),
+                    TextLayout::new_with_justify(side),
+                    PickerPart(i),
+                )
+            };
+            list.spawn(part(0, JustifyText::Right));
+            list.spawn(Node {
+                column_gap: Val::Px(14.0),
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn(part(1, JustifyText::Right));
+                row.spawn(part(2, JustifyText::Left));
+                row.spawn(part(3, JustifyText::Left));
+            });
+        });
 }
+
+/// One block of the list: the words above the table (0), or one of its three
+/// columns (`picker::columns`).
+#[derive(Component)]
+pub struct PickerPart(usize);
 
 /// What the picker's list last said: the hunt, its temper, the trophies, and
 /// a jump course's run packed into one number.
@@ -508,7 +522,7 @@ type Shown = (Option<sim::species::SpeciesId>, u8, u32, u64);
 pub fn update_picker(
     sim: Res<crate::Sim>,
     trophies: Res<crate::trophies::Trophies>,
-    mut text: Query<&mut Text, With<PickerText>>,
+    mut parts: Query<(&PickerPart, &mut Text)>,
     mut shown: Local<Option<Shown>>,
 ) {
     // In a jump course the panel is the run: it changes with the arena, the
@@ -530,7 +544,7 @@ pub fn update_picker(
     // A tutorial hall has its own panel where the list would be: the hall
     // this machine's fighter is in, wherever the others are.
     if sim.cur.hall_of(sim.local_player()).is_some() {
-        if let Ok(mut t) = text.single_mut() {
+        for (_, mut t) in &mut parts {
             *t = Text::new("");
         }
         *shown = None;
@@ -539,12 +553,10 @@ pub fn update_picker(
     if shown.as_ref() == Some(&now) {
         return;
     }
-    if let Ok(mut t) = text.single_mut() {
-        *t = Text::new(crate::picker::listing(
-            &sim.cur,
-            &trophies,
-            crate::any_temper(),
-        ));
+    let listing = crate::picker::listing(&sim.cur, &trophies, crate::any_temper());
+    let blocks = crate::picker::columns(&listing);
+    for (part, mut t) in &mut parts {
+        *t = Text::new(crate::typeface::set(&blocks[part.0]));
     }
     *shown = Some(now);
 }
@@ -661,10 +673,7 @@ fn spawn_class_button(parent: &mut ChildSpawnerCommands, who: usize, colour: Col
         ClassButton(who),
         children![(
             Text::new("—"),
-            TextFont {
-                font_size: 14.0,
-                ..default()
-            },
+            crate::typeface::reading(16.0),
             TextColor(colour),
             ClassLabel(who),
         )],
@@ -915,11 +924,12 @@ fn spawn_tempo(parent: &mut ChildSpawnerCommands, who: usize, width: f32) {
         .with_children(|line| {
             line.spawn((
                 Text::new("Hit:"),
-                TextFont {
-                    font_size: 13.0,
+                crate::typeface::reading(15.0),
+                TextColor(INK),
+                Node {
+                    margin: UiRect::right(Val::Px(5.0)),
                     ..default()
                 },
-                TextColor(INK),
             ));
             for hit in 0..3u8 {
                 line.spawn((
@@ -1480,7 +1490,7 @@ pub fn update_rival(
 }
 
 type SeatRowQuery<'w, 's> =
-    Query<'w, 's, &'static mut Visibility, (With<SeatRow>, Without<MeterRow>)>;
+    Query<'w, 's, (&'static mut Node, &'static mut Visibility), (With<SeatRow>, Without<MeterRow>)>;
 
 /// One seat past the first two, in the [`SeatRow`]: shown while it is played.
 #[derive(Component)]
@@ -1510,9 +1520,19 @@ pub fn update_seats(sim: Res<crate::Sim>, mut rows: SeatRowQuery, mut columns: S
     } else {
         Visibility::Hidden
     };
-    for mut seen in rows.iter_mut() {
+    for (mut node, mut seen) in rows.iter_mut() {
         if *seen != want {
             *seen = want;
+        }
+        // Out of the layout too: unseen, it still pushed the meters down onto
+        // the button tiles on a small screen.
+        let laid = if want == Visibility::Hidden {
+            Display::None
+        } else {
+            Display::Flex
+        };
+        if node.display != laid {
+            node.display = laid;
         }
     }
 }

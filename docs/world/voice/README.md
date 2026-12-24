@@ -9,11 +9,9 @@ software renderer; `SHOT_FRAME` chooses the line.
 | --- | --- |
 | [before-first](before-first.jpg) | the old box, monospace; the frame is stopped, so the paused readout (bottom right, `f90`) shows too |
 | [before-longest](before-longest.jpg) | the old box over two lines, with the kit line, the readout and the place's name all talking round it |
-| [after-first](after-first.jpg) | the class's two empty meters and `Hit:` pips stay in mid-screen, in monospace: they are a fight's, so they are not hushed |
-| [after-longest](after-longest.jpg) | the fade darkens the hunter's own legs and lantern a little |
-| [after-480x285](after-480x285.jpg) | the name is 12 px and only just reads |
-| [after-390x760](after-390x760.jpg) | the last word, "out.", sits alone on a third line; the fade covers the hunter |
-| [after-between](after-between.jpg) | taken before the kit line and the place's name were given a soft shadow; the bottom-left readout is still monospace (it is a readout); the frame is stopped, so the paused readout shows |
+| [after-longest](after-longest.jpg) | the fade is a third of the screen and darkens the hunter's own legs and lantern |
+| [after-480x285](after-480x285.jpg) | the name, 14 px, is still the smallest thing on the screen; the fade takes most of the lower half |
+| [after-390x760](after-390x760.jpg) | three lines, the last two words only; the fade covers the hunter |
 
 Not pictured: the rock's offer at the top of the climb and the round banner in
 Alegreya, and the line in the browser page.
