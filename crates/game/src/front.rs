@@ -280,7 +280,7 @@ fn clicks_at_any_pace(ctx: &egui::Context) {
 }
 
 /// The two faces, given to egui once.
-fn dress(ctx: &egui::Context) {
+pub fn dress(ctx: &egui::Context) {
     clicks_at_any_pace(ctx);
     let mut fonts = egui::FontDefinitions::default();
     for (name, bytes) in [

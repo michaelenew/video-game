@@ -11673,3 +11673,26 @@ every short bank he hopped at.
 walk went over the ridge at (-298, 120) that way; it goes round its end now.
 
 **Verdict** open; not played by a hand.
+
+## 2026-12-24: with their back to steep land the camera comes in
+
+**What happened.** The drawn eye rode over the land nine metres behind however high
+it was: twenty metres over a fighter sliding down a bank, a hundred over one
+under the valley's cliffs, with the fighter off the picture's lower edge. Found
+by filming a slide; it was so for anybody standing there.
+
+**What changed.** On the map, land behind that is steeper than can be walked up is a
+wall to the camera (`view::camera::room_under_steep`): the arm comes in, the more
+the further the land is over the steepest walk, eased both ways over a tenth of
+a second or so. Close under a cliff or sliding with the look down the bank, that
+is all the way: the eye is at the head, the body is taken away as it is with
+one's back to any wall, and now a weapon at rest with it (a blow is still
+drawn). Hillsides that can be walked keep the camera they had, and so do arenas
+fought on alone. Held by `view/tests/back_to_a_bank.rs`: at most 15 m over the
+feet anywhere (it was 102), and no move over a metre in a frame through a slide
+and a whole turn on it (0.67).
+
+**What is given up.** Looking out from a steep bank, one does not see oneself. There
+is no place behind and level that is not inside the hill.
+
+**Verdict** open; not played by a hand.

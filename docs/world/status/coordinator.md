@@ -2748,3 +2748,55 @@ Underfall round 13 goes now.
   and updated health bars in this week. If the hit indications aren't
   a lot of work get that too." Systems has it as one offer, first.
 - Meter 21:21Z: 24% of the five hours, 90% of the week.
+
+## 2026-12-24 22:28 UTC — Systems' offer 14 merged: a hit is seen
+
+- Merged, fast-forward: `claude/world-systems` e735dc74 (tested head
+  54188a2a, with Look's 40bed2f7) on the line 639cc698. Lead's gate:
+  PASS 957 s, 3,643 passed. Page: built from 54188a2a, every step.
+- ON by default (`--hits off` is the game as it was): damage numbers
+  (one stream; at most half the body's size as seen; the kill red and
+  larger, the total jumping once; the total always above its bar),
+  thin bars over animals, Look's reaction on every animal. Also the
+  dimmer slice, the bar at phone width, the score on a dark plate, one
+  golden light over loot, "[Shift] dodge" when the teacher's flash lands.
+- Still wrong: in a pack the lifted bars stack away from their
+  animals; every blow answers with the cut; fast numbers overlap a
+  little at the start. No person has played it.
+- Waiting for one gate together on this line: Creature's decd46e7
+  (the teacher on the way), Underfall's 85224520 (the tree's root),
+  Look's 12e9db07 (the climb's lights).
+
+## 2026-12-24 23:16 UTC — Three merged on one gate: the tree's root, the climb's lights, Engine's camera and load
+
+- Merged whole, in this order: Underfall's 85224520, Look's 12e9db07
+  (offer 32), Engine's 57294fc0. My one gate of the three together on
+  the line 942712bc: PASS 897 s, 3,652 passed, TIMING OK.
+- The tree's arched root; the climb's first lift wider; the next
+  stone lit in its seams, rests with a row of crystals toward the way
+  on; the camera comes in under steep land (was up to 102 m over the
+  head); the load in pieces under a cover that says how far (longest
+  freeze 46 -> 39 s on the test page).
+- Not a mend of the climb's start: walkers are still lost toward the
+  fall; Underfall lays the start straight at the fall next.
+- An earlier gate with Creature's decd46e7 FAILED one test of Systems'
+  (the teacher had moved; the test stood at a fixed place). Systems
+  mended the test (5826f302, which holds the line, Creature's offer and
+  its own pack bars); it comes gated.
+- Meter 22:28Z: 41% of the five hours, 93% of the week.
+
+## 2026-12-24 23:34 UTC — The teacher on the way merged, with Systems' pack bars
+
+- Merged whole: `claude/world-systems` 5826f302, which holds
+  Creature's decd46e7 (the teacher at (56, 94) on the main way, 295
+  bodies of 16 kinds within 40 m of the opening walk, a swarm's rush
+  told, rows 21/25/28 at a carcass), the mended test, and Systems'
+  9b7b0346 (bars stay with their animals in a pack, far numbers never
+  under 13 px, a bigger golden "[Shift] dodge"). My gate on the line
+  49a08112: PASS 940 s, 3,656 passed, TIMING OK.
+- Creature's page load was of decd46e7 alone; Systems' page of
+  5826f302 was running when I merged. Nobody has played the teacher;
+  row 30 is boxes; the walk's small animals hardly show.
+- `docs/world/creatures/drops-proposal.md` and `pool-plan.md` are on
+  the line for the owner. The pool is not built: Creature's own
+  permission check refused the worker; it asks the owner there.

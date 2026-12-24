@@ -228,8 +228,8 @@ pub const SECTIONS: &[Section] = &[
                 "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
-                "--hits both, ?hits=both",
-                "On trial: how a hit is shown. stream puts a number beside whatever you strike and thins the creatures' bars, body has the struck body show it, both does both, off is the game as it is.",
+                "--hits <how>, ?hits=<how>",
+                "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair ticks for a hit and opens for a miss. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
             ),
             e(
                 "Click / Esc",
@@ -782,7 +782,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "--novice, ?novice",
-                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
+                "Start the Underfall as the Novice. Whatever can be taken stands under a golden column of light; the line over the tiles says what it is when you are beside it. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
             ),
             e(
                 "X",
@@ -801,7 +801,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "--morph, ?morph",
-                "Start the Underfall with a cage at the hulk. Parts stand under columns of light: blue for a hide, amber for a weapon of the body, pale for an egg. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
+                "Start the Underfall with a cage at the hulk. Parts stand under golden columns of light. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
             ),
             e(
                 "X",
@@ -1245,6 +1245,10 @@ pub const SECTIONS: &[Section] = &[
                 "With SHOT_FRAME, draw the stopped frame a (0 to 1) of the way on from the one before it, the way a picture between two frames is drawn in play. Without it the share is wherever the clock stopped, usually 0.",
             ),
             e(
+                "SHOT_FILM=<from>,<to>,<step>",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
                 "SHOT_SLOW=<n>[,<from>]",
                 "Run one frame every n pictures, each picture a 1/n share further between frames, from frame from on (from the start without it). A slow renderer then still draws every moment between frames, and what the renderer remembers between pictures, like the arc behind the Champion's blade, comes out as it would on a fast machine.",
             ),
@@ -1311,6 +1315,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_STONE=stamp|crack|hurl[,from]",
                 "Make the first awake stone creature that has that attack begin it toward player one on simulation frame from (default 40) and every 300 frames after, aimed as the brain aims one (a stamp up close, the others at the end of its reach): a picture of a stone attack's tell. Stand a fighter by the creature's home with SHOT_AT (it wakes when somebody is near) and land partway into the windup with SHOT_FRAME: SHOT_AT=-58,110,15 SHOT_YAW=3.1416 SHOT_STONE=stamp,40 SHOT_FRAME=70 DEMO=0 --underfall --novice. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_BRED_FREE=<frame>",
+                "With SHOT_BRED, stop holding the creatures from that frame on, so that a blow struck on one stays struck: for filming a fight with them. They stay where they were put and begin nothing.",
             ),
             e(
                 "SHOT_BRED=metres,apart,row,...",

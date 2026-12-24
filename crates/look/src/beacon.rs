@@ -3,6 +3,13 @@
 //! the time you are near enough to see the thing itself. From near by five of
 //! them read as poles.
 
+/// **One colour for everything that can be taken**: a warm gold. There were
+/// three, for a weapon, armour and a salve, and nobody who played learned
+/// them; and one was blue, which in the Underfall says *this way out* (the
+/// crystals of the climb were taken for loot, 2026-12-24). What a thing is, is
+/// said when it is in reach.
+pub const TAKE: [f32; 3] = [1.0, 0.72, 0.28];
+
 /// Nothing of a column is drawn this near, in metres along the ground.
 pub const GONE: f32 = 25.0;
 /// And all of it from here.

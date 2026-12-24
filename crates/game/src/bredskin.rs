@@ -664,13 +664,16 @@ pub(crate) fn place(
             if !on {
                 continue;
             }
+            // Struck, it pales for a moment, whatever else it is doing; the
+            // teacher's body dims while its flash gathers.
             let dim = live
                 .as_ref()
                 .filter(|l| crate::flash::body_dim(w, l).is_some())
                 .and_then(|_| w.bred.slot_of(kind.kind));
-            let skin = match stricken.bred(w, kind.kind).pale {
-                0 => dim.map_or_else(|| coats.skin_of(kind.kind), |slot| &coats.dim[slot]),
-                n => &kind.pale[usize::from(n.min(2)) - 1],
+            let skin = match (stricken.bred(w, kind.kind).pale, dim) {
+                (0, None) => coats.skin_of(kind.kind),
+                (0, Some(slot)) => &coats.dim[slot],
+                (n, _) => &kind.pale[usize::from(n.min(2)) - 1],
             };
             if material.0 != *skin {
                 material.0 = skin.clone();

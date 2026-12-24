@@ -27,14 +27,10 @@ const SMOKE: Skin = ("a grey cloud", [0.55, 0.55, 0.58]);
 const SLICK: Skin = ("a dark patch on the floor", [0.22, 0.16, 0.26]);
 const HELD: Skin = ("a dark red patch on the floor", [0.55, 0.04, 0.08]);
 const SHADOW: Skin = ("a shadowy figure, see-through grey", [0.20, 0.21, 0.30]);
-const BLUE_BEAM: Skin = ("a thin blue beam standing on the ground", [0.55, 0.70, 1.0]);
-const AMBER_BEAM: Skin = (
-    "a thin amber beam standing on the ground",
-    [1.0, 0.70, 0.25],
-);
-const GREEN_BEAM: Skin = (
-    "a thin green beam standing on the ground",
-    [0.40, 1.0, 0.45],
+/// Over whatever can be taken, in the game's own colour (`look::beacon`).
+const TAKE_BEAM: Skin = (
+    "a thin golden beam standing on the ground",
+    look::beacon::TAKE,
 );
 
 const CURSE: Skin = (
@@ -204,17 +200,18 @@ pub(crate) fn draw(b: &mut Brush, world: &World) {
     }
 
     // The wreck's pieces, each under its beam.
-    for (piece, at) in sim::wreck::ground(world) {
-        let skin = match piece {
-            sim::salvage::Piece::Weapon(_) => BLUE_BEAM,
-            sim::salvage::Piece::Armour(_) => AMBER_BEAM,
-            sim::salvage::Piece::Salve => GREEN_BEAM,
-        };
-        b.column(at, Fx::ratio(3, 20), Fx::ZERO, Fx::from_int(BEAM), skin);
+    for (_, at) in sim::wreck::ground(world) {
+        b.column(
+            at,
+            Fx::ratio(3, 20),
+            Fx::ZERO,
+            Fx::from_int(BEAM),
+            TAKE_BEAM,
+        );
         b.ball(
             at.add(V3::new(Fx::ZERO, Fx::ratio(1, 5), Fx::ZERO)),
             Fx::ratio(3, 10),
-            skin,
+            TAKE_BEAM,
         );
     }
 }
