@@ -115,6 +115,9 @@ const WAYS: i32 = 16;
 const SHORE: i32 = 3;
 /// How many places along a way the water is asked.
 const WADES: i32 = 3;
+/// How far to either side of the way it wants a way for its legs is looked
+/// for, in sixteenths of a turn.
+const AHEAD: i32 = 2;
 
 /// **Which way round it is going**, kept for a few seconds after the last rock
 /// it went round, so that at the next one it goes on the same way. Four bits
@@ -428,15 +431,49 @@ impl Actor {
     /// Where there is no room for it, it goes no further, and a walk does not
     /// turn there either. Whether it was moved.
     pub(super) fn keep_out_of_rock(&mut self, place: &dyn Place, from: V3, was: Fx) -> bool {
-        let share = tuning::bred_girth();
-        if share <= Fx::ZERO || self.surface != Surface::Floor || self.settling {
+        if tuning::bred_girth() <= Fx::ZERO || self.surface != Surface::Floor || self.settling {
             return false;
         }
-        let (root, yaw) = self.posed();
+        let (root, _) = self.posed();
         let girth = match self.girth_now(place, root) {
             Some(g) => g,
             None => return false,
         };
+        let (at, facing, velocity) = (self.at, self.facing, self.velocity);
+        let kept = self.kept_by(place, from, was, &girth);
+        // **Room for its legs never holds it**: a walk that they turn back,
+        // or keep from turning, is asked again of its trunk alone, and goes
+        // as its trunk says if that takes it further on.
+        if girth.leg_room() <= Fx::ZERO || !matches!(self.act, Act::Go { .. }) {
+            return kept;
+        }
+        let meant = V3::new(root.x.sub(from.x), Fx::ZERO, root.z.sub(from.z));
+        let gain = |a: &Actor| {
+            let now = a.posed().0;
+            now.x
+                .sub(from.x)
+                .mul(meant.x)
+                .add(now.z.sub(from.z).mul(meant.z))
+        };
+        let legged = gain(self);
+        if self.facing == facing && legged >= Fx::ZERO {
+            return kept;
+        }
+        let held = (self.at, self.facing, self.velocity);
+        (self.at, self.facing, self.velocity) = (at, facing, velocity);
+        let thin = self.kept_by(place, from, was, &girth.upright_legs());
+        let trunk = gain(self);
+        if trunk > legged && trunk > Fx::ZERO {
+            return thin;
+        }
+        (self.at, self.facing, self.velocity) = held;
+        kept
+    }
+
+    /// [`Actor::keep_out_of_rock`] for a body of this girth.
+    fn kept_by(&mut self, place: &dyn Place, from: V3, was: Fx, girth: &Girth) -> bool {
+        let share = tuning::bred_girth();
+        let (root, yaw) = self.posed();
         let moved = V3::new(root.x.sub(from.x), Fx::ZERO, root.z.sub(from.z));
         let thin = girth.discs[..girth.len]
             .iter()
@@ -566,7 +603,7 @@ impl Actor {
             // Told straight on, deeper in, it goes up a bank and stops at a
             // rock: what steers it will turn it.
             if walks && !turn_told {
-                if self.gets_over(place, to, root.y, &girth, yaw) {
+                if self.gets_over(place, to, root.y, girth, yaw) {
                     at = to;
                     continue;
                 }
@@ -725,13 +762,24 @@ impl Actor {
     }
 
     /// What is on the way `reach` metres past its nose along `heading`.
-    fn way(&self, place: &dyn Place, heading: Fx, reach: Fx, water: &Option<(Fx, Fx)>) -> Way {
+    fn way(
+        &self,
+        place: &dyn Place,
+        heading: Fx,
+        reach: Fx,
+        water: &Option<(Fx, Fx)>,
+        legs: bool,
+    ) -> Way {
         const LOOKS: usize = 4;
         let share = tuning::bred_girth();
         let (nose, wide) = self.girth.ahead();
         // Wide enough for its legs too, or it walks up to what it is then
         // pushed back from.
-        let r = wide.mul(share).max(self.girth.leg_room());
+        let r = if legs {
+            wide.mul(share).max(self.girth.leg_room())
+        } else {
+            wide.mul(share)
+        };
         let kerb = tuning::bred_kerb();
         let dir = spin(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO), heading);
         let from = nose.sub(wide).max(Fx::ZERO);
@@ -833,11 +881,20 @@ impl Actor {
         }
         let water = self.waters(place, self.at);
         let off = wrap_half(wish.sub(self.facing));
-        let on = self.way(place, wish, reach, &water);
+        // **Wide enough for its legs where there is such a way near the one it
+        // wants, and for its trunk where there is not**: room for legs never
+        // holds it, or sends it off round.
+        let legs = self.girth.leg_room() > Fx::ZERO && {
+            (-AHEAD..=AHEAD).any(|n| {
+                let heading = wrap_half(wish.add(fx(n, WAYS)));
+                self.way(place, heading, reach, &water, true) == Way::Open
+            })
+        };
+        let on = self.way(place, wish, reach, &water, legs);
         let ahead = if off.abs() < fx(1, 64) {
             on
         } else {
-            self.way(place, self.facing, reach, &water)
+            self.way(place, self.facing, reach, &water, legs)
         };
         let (walk, creep) = (fx(2, 5), fx(1, 10));
         // In the water, what is a way for it is the water's own rule.
@@ -864,7 +921,7 @@ impl Actor {
             for n in 1..=most {
                 for side in sides.into_iter().filter(|s| *s != 0) {
                     let heading = wrap_half(wish.add(fx(side * n, WAYS)));
-                    if self.way(place, heading, reach, &water) != Way::Open {
+                    if self.way(place, heading, reach, &water, legs) != Way::Open {
                         continue;
                     }
                     if !shore {

@@ -170,9 +170,12 @@ fn run(kind: usize, lid: Option<(i32, i32)>, ring: i32, by_rock: bool) -> Tally 
     out
 }
 
+/// A swarm to run: its name, its kind, and its home on the lid if it is there.
+type Case = (String, usize, Option<(i32, i32)>);
+
 #[test]
 fn no_member_of_a_swarm_jumps() {
-    let mut cases: Vec<(String, usize, Option<(i32, i32)>)> = [0usize, 8, 19]
+    let mut cases: Vec<Case> = [0usize, 8, 19]
         .iter()
         .map(|&k| (format!("kind {k}"), k, None))
         .collect();
