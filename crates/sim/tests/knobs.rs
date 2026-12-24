@@ -90,6 +90,9 @@ const LEVEL_DATA: &[&str] = &[
     "hole.rs",
     "marks.rs",
     "nest.rs",
+    // The run (`open/run.rs`): the scores of its three animals, times and
+    // points on the lid; judged by `tests/shelf_run.rs`.
+    "run.rs",
     "seep.rs",
     "thicket.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as

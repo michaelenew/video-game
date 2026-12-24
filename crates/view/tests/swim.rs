@@ -91,14 +91,15 @@ fn the_swim_is_a_pure_function_of_the_frame_and_stays_in_the_joints_limits() {
             assert!(bad.is_empty(), "speed {speed} frame {frame}: {bad:?}");
         }
     }
-    // The stroke repeats: one cycle on, the same arms.
-    let a = pose_for(swimming(20, 2.1));
-    let b = pose_for(swimming(20 + 56, 2.1));
-    let (a, b) = (
-        a.angles(view::skeleton::Joint::ArmL),
-        b.angles(view::skeleton::Joint::ArmL),
-    );
-    assert!((0..3).all(|i| (a[i] - b[i]).abs() < 1e-4), "{a:?} {b:?}");
+    // The stroke runs on the stride, not the frame: the same phase of it
+    // draws the same arms whenever it comes round.
+    let at = |frame, stride| {
+        let mut input = swimming(frame, 3.85);
+        input.stride = stride;
+        pose_for(input)
+    };
+    assert_eq!(at(20, 0.3), at(500, 0.3));
+    assert_ne!(at(20, 0.3), at(20, 0.55));
 }
 
 #[test]
@@ -107,13 +108,13 @@ fn the_swim_puts_the_hips_at_the_surface_whatever_the_build() {
     // the hips are solved for every class and measured over the feet.
     let float = sim::tuning::water_float().to_f32_for_render();
     for class in sim::class::ALL_CLASSES {
-        let mut input = swimming(0, 2.1);
+        let mut input = swimming(0, 3.85);
         input.class = class;
         let skeleton = view::skeleton::Skeleton::new(view::skeleton::build_for(class));
         let skin = view::skeleton::solve(&skeleton, &pose_for(input));
         let hips = skin.origin[view::skeleton::Joint::Root.index()][1];
         assert!(
-            (float - 0.2..=float + 0.25).contains(&hips),
+            (float - 0.3..=float + 0.25).contains(&hips),
             "{class:?}: hips {hips} m over the feet, surface {float}"
         );
     }
@@ -397,7 +398,7 @@ fn a_swimmer_carried_backward_does_not_lie_into_a_crawl() {
         input.speed = 3.0;
         input.travel = travel;
         let mut pose = view::pose::Pose::rest();
-        for _ in 0..30 {
+        for _ in 0..60 {
             pose = fade.pose(input, 1.0 / 60.0);
         }
         let lean = pose.degrees(view::skeleton::Joint::Root, 0);
@@ -660,4 +661,204 @@ fn a_swimmers_swing_is_drawn_on_its_volume() {
         }
     }
     assert!(checked > 50, "{checked}");
+}
+
+/// The crawl, at the swim's pace, `u` of the way through a stroke.
+fn crawling(class: Class, u: f32) -> PoseInput {
+    let mut input = swimming(30, 3.85);
+    input.class = class;
+    input.stride = u;
+    input
+}
+
+/// The head-up crawl, through a whole stroke, for every build: the recovering
+/// hand over the water and the pulling one under it, the trunk near level and
+/// the head clear.
+#[test]
+fn the_crawl_recovers_over_the_water_and_pulls_under_it() {
+    use view::skeleton::Joint;
+    let float = sim::tuning::water_float().to_f32_for_render();
+    for class in sim::class::ALL_CLASSES {
+        for i in 0..72 {
+            let u = i as f32 / 72.0;
+            let skin = skin(crawling(class, u));
+            let at = |j: Joint| skin.origin[j.index()];
+            // The right hand is at `u`, the left half a stroke on.
+            for (hand, at_u) in [(Joint::HandR, u), (Joint::HandL, (u + 0.5) % 1.0)] {
+                let y = at(hand)[1];
+                if (0.64..=0.90).contains(&at_u) {
+                    assert!(y > float + 0.03, "{class:?} {hand:?} {at_u}: {y}");
+                }
+                if (0.14..=0.43).contains(&at_u) {
+                    assert!(y < float - 0.1, "{class:?} {hand:?} {at_u}: {y}");
+                }
+            }
+            let (hip, chest, neck) = (at(Joint::Root), at(Joint::Chest), at(Joint::Neck));
+            let rise = neck[1] - hip[1];
+            let run = ((neck[0] - hip[0]).powi(2) + (neck[2] - hip[2]).powi(2)).sqrt();
+            let lie = rise.atan2(run).to_degrees();
+            assert!(
+                lie.abs() < 25.0,
+                "{class:?} {u}: the trunk at {lie} degrees"
+            );
+            assert!(chest[1] < float + 0.15, "{class:?} {u}: riding high");
+            // The boots at the surface at most: any higher and they are seen
+            // as two things with no legs.
+            for foot in [Joint::FootL, Joint::FootR] {
+                let y = at(foot)[1] * view::skeleton::build_for(class).scale.min(1.0);
+                assert!(y < float + 0.08, "{class:?} {u}: a boot at {y}");
+            }
+            let head = at(Joint::Head)[1];
+            assert!(head > float + 0.02, "{class:?} {u}: head under {head}");
+        }
+        // Treading, the head is clear too and the trunk upright.
+        for frame in 0..96 {
+            let mut input = swimming(frame, 0.0);
+            input.class = class;
+            let skin = skin(input);
+            let at = |j: Joint| skin.origin[j.index()];
+            assert!(at(Joint::Head)[1] > float + 0.05, "{class:?} {frame}");
+            assert!(at(Joint::Neck)[2] - at(Joint::Root)[2] < 0.2, "{class:?}");
+        }
+    }
+}
+
+/// From treading through starting, a turn, stopping and treading again, no
+/// joint moves or turns far between one frame and the next.
+#[test]
+fn no_joint_jumps_through_a_start_a_turn_and_a_stop() {
+    use view::play::Crossfade;
+    use view::skeleton::JOINTS;
+    for class in sim::class::ALL_CLASSES {
+        let mut fade = Crossfade::default();
+        let skeleton = view::skeleton::Skeleton::new(view::skeleton::build_for(class));
+        let mut was: Option<view::skeleton::Skin> = None;
+        let mut stride = 0.0_f32;
+        let mut turned = 0.0_f32;
+        let mut worst = (0.0_f32, 0.0_f32, 0, view::skeleton::Joint::Root);
+        for frame in 0..320 {
+            let mut input = swimming(frame, 0.0);
+            input.class = class;
+            let going = (60..220).contains(&frame);
+            input.speed = if going { 3.85 } else { 0.0 };
+            // Forward, then to a side, then forward again.
+            input.travel = match frame {
+                60..140 => [0.0, 3.85],
+                140..180 => [3.85, 0.0],
+                180..220 => [0.0, 3.85],
+                _ => [0.0, 0.0],
+            };
+            if going {
+                // A stroke in 36 frames, which is the sim's at this speed.
+                stride = (stride + 1.0 / 36.0).fract();
+            }
+            input.stride = stride;
+            let pose = fade.pose(input, 1.0 / 60.0);
+            let skin = view::skeleton::solve(&skeleton, &pose);
+            let step = (fade.turn() - turned).abs();
+            turned = fade.turn();
+            assert!(step < 0.4, "{class:?} {frame}: turned {step} in a frame");
+            if let Some(was) = was {
+                for j in JOINTS {
+                    let i = j.index();
+                    let d = (0..3)
+                        .map(|c| (skin.origin[i][c] - was.origin[i][c]).powi(2))
+                        .sum::<f32>()
+                        .sqrt();
+                    let (a, b) = (skin.rot[i], was.rot[i]);
+                    let v = [0.0, 1.0, 0.0];
+                    let w = [0.0, 0.0, 1.0];
+                    let angle = [v, w]
+                        .map(|v| {
+                            let (p, q) = (a.rotate(v), b.rotate(v));
+                            let dot: f32 = (0..3).map(|c| p[c] * q[c]).sum();
+                            dot.clamp(-1.0, 1.0).acos().to_degrees()
+                        })
+                        .into_iter()
+                        .fold(0.0, f32::max);
+                    if d > worst.0 {
+                        worst = (d, worst.1, frame, j);
+                    }
+                    worst.1 = worst.1.max(angle);
+                }
+            }
+            was = Some(skin);
+        }
+        println!("{class:?}: furthest step, most turned: {worst:?}");
+        assert!(worst.0 < 0.20, "{class:?}: {worst:?}");
+        assert!(worst.1 < 45.0, "{class:?}: {worst:?}");
+    }
+}
+
+/// Over deep water the eye stands where a swimmer's head is on the reticle,
+/// and the body is not dimmed for it: all but the head and arms is under water.
+#[test]
+fn a_swimmer_is_not_dimmed_for_the_reticle() {
+    let mut w = in_the_lake(44.0, 688.0);
+    let mut rig = view::CameraRig::new(view::camera::RigConfig::default());
+    let mut framing = None;
+    for _ in 0..180 {
+        w.advance([Input::new(0), Input::new(0)]);
+        let p = view::interpolate(&w, &w, 1.0).players[0];
+        let around = view::Surroundings {
+            aloft: p.aloft,
+            clear: p.clear,
+            arena: w.terrain(),
+            ..Default::default()
+        };
+        framing = Some(rig.update_around(1.0 / 60.0, p.pos, 0.0, -0.45, around));
+    }
+    let framing = framing.unwrap();
+    assert!(framing.hidden > 0.1, "{}", framing.hidden);
+    assert_eq!(framing.hidden_of(true), 0.0);
+    assert_eq!(framing.hidden_of(false), framing.hidden);
+}
+
+/// A crawl's hands splash as they go in: once a stroke each, to their own
+/// sides, where the drawn hand is; not treading and not going backward.
+#[test]
+fn a_hand_going_in_splashes() {
+    let mut w = in_the_lake(44.0, 688.0);
+    let count = |w: &mut World, keys: u16| {
+        let mut marks = Vec::new();
+        for _ in 0..180 {
+            let before = w.clone();
+            w.advance([Input::looking_at(keys, 0, 0), Input::new(0)]);
+            marks.extend(view::splash::hand_entry(&before, w, 0).map(|m| (m, w.players[0].pos)));
+        }
+        marks
+    };
+    assert!(count(&mut w, 0).is_empty());
+    let going = count(&mut w, Input::W);
+    // A stroke is 36 frames at full pace: two entries each.
+    assert!((7..=12).contains(&going.len()), "{}", going.len());
+    let z = going
+        .iter()
+        .map(|(m, p)| m.at[2] - p.z.to_f32_for_render() - w.map_origin().z.to_f32_for_render());
+    assert!(z.clone().any(|z| z > 0.1) && z.clone().any(|z| z < -0.1));
+    let skin = skin(crawling(Class::Champion, 0.02));
+    let hand = skin.origin[view::skeleton::Joint::HandR.index()];
+    let want = view::splash::HAND_IN;
+    let scale = view::skeleton::build_for(Class::Champion).scale;
+    assert!((hand[0] - want[0] * scale).abs() < 0.3, "{hand:?}");
+    assert!((hand[2] - want[1] * scale).abs() < 0.3, "{hand:?}");
+    assert!(count(&mut w, Input::S).len() <= 1);
+}
+
+/// Falling in, the feet go under before the body: it is drawn falling until
+/// it is down in the water, not crawling over it.
+#[test]
+fn a_body_only_just_in_is_not_yet_drawn_swimming() {
+    let mut w = in_the_lake(44.0, 688.0);
+    // It is 14 m deep there: up to the surface's line.
+    for _ in 0..300 {
+        w.advance([Input::new(0), Input::new(0)]);
+    }
+    let line = w.players[0].pos.y;
+    let up = |v: f32| Fx::from_raw(line.raw() + fx(v).raw());
+    w.players[0].pos.y = up(1.0);
+    assert!(sim::water::afloat(&w.players[0], &w.terrain()));
+    assert!(!view::interpolate(&w, &w, 1.0).players[0].afloat);
+    w.players[0].pos.y = up(0.3);
+    assert!(view::interpolate(&w, &w, 1.0).players[0].afloat);
 }

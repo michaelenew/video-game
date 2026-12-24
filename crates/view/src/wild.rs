@@ -53,7 +53,7 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     let origin = w.map_origin();
     let high = world::on_the_lid(w);
     for kind in world::drawn_in(w.arena).filter(|&k| world::is_swarm(k)) {
-        let Some(l) = w.bred.body_of(kind, origin, ground, high) else {
+        let Some(l) = w.bred.body_of(kind, now, origin, ground, high) else {
             continue;
         };
         // One at rest out of sight of everybody costs nothing.

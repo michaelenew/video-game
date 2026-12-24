@@ -131,6 +131,8 @@ pub struct Brain {
     /// scavenger's restraint, an ambush not sprung -- no longer does. Until it
     /// loses who did it or gives up on them.
     roused: bool,
+    /// **It starts no fight** ([`Brain::mild`]): struck, it fights back.
+    mild: bool,
     /// Aggression a guard at home, or a creature in the dark, is given.
     fury: Fx,
     /// **How its chase ends** ([`crate::pursuit`]): the same rule the
@@ -170,6 +172,7 @@ impl Brain {
             sprung: false,
             struck: false,
             roused: false,
+            mild: false,
             fury: Fx::ZERO,
             pursuit: Pursuit::NONE,
             anchor: None,
@@ -184,6 +187,13 @@ impl Brain {
             rest_until: 0,
             thrown: [0; build::MAX_MOVES],
         }
+    }
+
+    /// Whether it lets whoever comes be until it is struck
+    /// (`crate::shelf::open::fauna::MILD`): said each frame from where it is,
+    /// and in no snapshot.
+    pub fn mild(&mut self, mild: bool) {
+        self.mild = mild;
     }
 
     /// Take a glance, if one is due.
@@ -259,6 +269,15 @@ impl Brain {
         }
         if let Some((_, sample, look)) = best {
             self.glance_of(now, sample.at, sample.velocity, look);
+        }
+    }
+
+    /// **It cannot miss this one**, whatever its senses are: a glance at a
+    /// fighter who is right by an animal in the middle of something
+    /// (`crate::shelf::open::run`), if it has not just had one.
+    pub fn minds(&mut self, now: i32, s: &Subject) {
+        if now - self.last_glance >= self.gap() {
+            self.glance_of(now, s.at, s.velocity, Look::of(s));
         }
     }
 
@@ -797,6 +816,11 @@ impl Brain {
             }
         }
 
+        // Mild: a fighter is nothing to it until one strikes it.
+        if self.mild && !self.roused {
+            return Some(Choice::Stand);
+        }
+
         // B3, prey: what is larger than it is, it does not fight.
         if m.fear != Fear::Fight
             && let Some((at, look)) = seen.filter(|(_, l)| !l.fallen)
@@ -1202,6 +1226,24 @@ impl Brain {
         self.anchor = Some(origin);
         self.home = home;
         self.thrown = [0; build::MAX_MOVES];
+    }
+
+    /// **Its chases are measured from here** and it goes back here, whatever
+    /// point its glances are kept against ([`Brain::resume`]): an animal of a
+    /// scene has no fixed home (`crate::shelf::open::run`).
+    pub fn anchor_at(&mut self, at: V3) {
+        self.anchor = Some(at);
+    }
+
+    /// **Something has it**: it has been struck and has not calmed, or it is
+    /// in a chase.
+    pub fn engaged(&self) -> bool {
+        self.struck || self.roused || self.pursuit.chasing()
+    }
+
+    /// Whether it has given a chase up and is not to take another yet.
+    pub fn cooling(&self) -> bool {
+        self.pursuit.cooling()
     }
 }
 

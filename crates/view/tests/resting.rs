@@ -75,7 +75,7 @@ fn picture(arena: ArenaId, checkpoint: Option<u8>) {
         let ground = w.terrain();
         *bodies = kinds
             .clone()
-            .filter_map(|k| w.bred.body_of(k, origin, &ground, false))
+            .filter_map(|k| w.bred.body_of(k, w.frame as i32, origin, &ground, false))
             .count();
     };
     standing(&mut bodies);
@@ -88,7 +88,7 @@ fn picture(arena: ArenaId, checkpoint: Option<u8>) {
         let ground = w.terrain();
         parts = kinds
             .clone()
-            .filter_map(|k| w.bred.body_of(k, origin, &ground, false))
+            .filter_map(|k| w.bred.body_of(k, w.frame as i32, origin, &ground, false))
             .map(|l| world::boxes(&l, w.frame as i32, origin, &mut boxes))
             .sum();
     });

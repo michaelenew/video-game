@@ -47,6 +47,7 @@ fn base(young: bool) -> Cue {
         head: 1.0,
         flinch: 0.0,
         down: 0.0,
+        sunk: 0.0,
         sentinel: false,
         slot: 0,
         defence: Defence::NONE,
@@ -533,6 +534,54 @@ fn a_dead_young_one_lies_low() {
                 lying <= 0.6,
                 "{mood:?} head {head}: dead it still reaches {lying:.2} m"
             );
+        }
+    }
+}
+
+/// **A killed one falls**: over from as it stood, never in one frame, and down
+/// for good; one fed on and left lying does not get up and fall again; and at
+/// the end of its time it is in the ground before it stops being drawn.
+#[test]
+fn a_killed_one_goes_over_and_does_not_get_up() {
+    use sim::critter::{Critter, CritterField, is, stat};
+    let sp = &sim::species::lakestilts::SPECIES;
+    for kind in [0u8, sim::species::lakestilts::YOUNG] {
+        let mut c = Critter::new(sp, kind, V3::ZERO, 0);
+        let standing = top(&waders::cue(&c, sp, Mood::Calm, 0.0, 0));
+        c.state = is::DEAD;
+        c.health = 0;
+        c.timer = stat(sp, kind, CritterField::Corpse) as u16;
+        let lies = c.timer;
+        let (mut last, mut step, mut half) = (standing, 0.0f32, None);
+        for n in 0..180 {
+            let now = top(&waders::cue(&c, sp, Mood::Calm, 0.0, 0));
+            step = step.max((now - last).abs());
+            last = now;
+            if now < standing * 0.5 && half.is_none() {
+                half = Some(n);
+            }
+            c.timer -= 1;
+        }
+        let half = half.expect("it goes down");
+        println!(
+            "kind {kind}: {standing:.2} m, half down at {half}, most a frame {step:.2}, lies {last:.2}"
+        );
+        assert!((8..120).contains(&half), "half down at frame {half}");
+        assert!(step < standing * 0.12, "{step} m in a frame");
+        // Gone into the ground by the frame it goes.
+        c.timer = 1;
+        let end = waders::cue(&c, sp, Mood::Calm, 0.0, 0);
+        assert!(end.sunk > 0.99);
+        assert!(top(&end) < last, "sunk");
+        // Left lying past its own time: down on every frame of it.
+        sim::critter::leave_lying(&mut c, lies + 100);
+        while c.timer > 1 {
+            assert!(
+                waders::cue(&c, sp, Mood::Calm, 0.0, 0).down > 0.9,
+                "up at {}",
+                c.timer
+            );
+            c.timer -= 1;
         }
     }
 }
