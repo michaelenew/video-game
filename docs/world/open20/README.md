@@ -20,3 +20,6 @@ the one line of words is about a wheel creaking; the beams of light over the gea
 `line1.jpg`, `line2.jpg`: the first line and the longest, 1280x760, the Novice's own camera, on waking. Clear of the
 crosshair, the fall and the kit's lines. Wrong: the box of `line2` touches the feet (made wider since, to be two lines);
 there is no figure yet, so a voice comes from nowhere; the light posts over the gear still draw the eye to the right.
+
+**Moving the hunter, tried and not taken (2026-12-24)**, `hunter_moved.jpg`: above where they lie now, below at (-2450, 4500, 2450). Further
+right and back the arm is no clearer, the legs run off the ledge's edge into the wagon, and the figure loses the pale rock behind it.
