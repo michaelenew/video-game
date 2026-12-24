@@ -53,6 +53,9 @@ const fn node(x: i32, z: i32, crest: i32, half: i32, foot: i32) -> Node {
 pub struct Root {
     pub name: &'static str,
     pub nodes: &'static [Node],
+    /// A cleft across it that is jumped: from and to how far along it (from
+    /// the bark's end) and the height of its floor. All nought for none.
+    pub cleft: (i32, i32, i32),
 }
 
 /// A bough of the head: rows of `(height, x, z, radius)`, `x` and `z` from
@@ -69,14 +72,20 @@ pub const ROOTS: [Root; 8] = [
     Root {
         name: "the long root",
         nodes: &[
-            node(-19897, 63733, 5600, 320, 700),
-            node(-18318, 63533, 4000, 460, 1200),
-            node(-17543, 63348, 2400, 420, 1050),
-            node(-15897, 62721, 1700, 480, 1150),
-            node(-14116, 63430, 1000, 400, 950),
-            node(-12482, 64218, 400, 440, 980),
-            node(-10962, 63510, -150, 220, 400),
+            node(-19807, 63728, 5600, 320, 700),
+            node(-18815, 63568, 4000, 460, 1200),
+            node(-18022, 63451, 2380, 460, 1100),
+            node(-16726, 63349, 2115, 440, 1080),
+            node(-14565, 63439, 1340, 480, 1150),
+            node(-14415, 63445, 1340, 480, 1150),
+            node(-14270, 63485, 1340, 480, 1150),
+            node(-12689, 63920, 680, 440, 1000),
+            node(-12400, 64000, 680, 440, 1000),
+            node(-12106, 63941, 680, 440, 1000),
+            node(-11202, 63759, 300, 380, 860),
+            node(-10009, 63477, -150, 220, 400),
         ],
+        cleft: (6300, 6700, 560),
     },
     Root {
         name: "the far great root",
@@ -88,6 +97,7 @@ pub const ROOTS: [Root; 8] = [
             node(-26347, 51185, 900, 240, 900),
             node(-28198, 48956, 100, 140, 400),
         ],
+        cleft: (0, 0, 0),
     },
     Root {
         name: "the forked root",
@@ -97,6 +107,7 @@ pub const ROOTS: [Root; 8] = [
             node(-14952, 66136, 800, 260, 800),
             node(-12350, 67627, -50, 100, 300),
         ],
+        cleft: (0, 0, 0),
     },
     Root {
         name: "its fork",
@@ -105,6 +116,7 @@ pub const ROOTS: [Root; 8] = [
             node(-14736, 69230, 400, 140, 380),
             node(-13950, 70380, -50, 80, 200),
         ],
+        cleft: (0, 0, 0),
     },
     Root {
         name: "the west root",
@@ -114,6 +126,7 @@ pub const ROOTS: [Root; 8] = [
             node(-30078, 55549, 700, 180, 550),
             node(-31464, 54417, -50, 100, 300),
         ],
+        cleft: (0, 0, 0),
     },
     Root {
         name: "a small root, north",
@@ -122,6 +135,7 @@ pub const ROOTS: [Root; 8] = [
             node(-18872, 69518, 600, 140, 450),
             node(-17152, 70132, -50, 80, 200),
         ],
+        cleft: (0, 0, 0),
     },
     Root {
         name: "a small root, west",
@@ -130,6 +144,7 @@ pub const ROOTS: [Root; 8] = [
             node(-31315, 60054, 600, 130, 400),
             node(-32012, 59090, -50, 80, 200),
         ],
+        cleft: (0, 0, 0),
     },
     Root {
         name: "a small root, behind",
@@ -138,6 +153,7 @@ pub const ROOTS: [Root; 8] = [
             node(-31783, 67916, 500, 130, 450),
             node(-32850, 69098, -50, 80, 200),
         ],
+        cleft: (0, 0, 0),
     },
 ];
 
@@ -208,10 +224,102 @@ pub const SWELLS: [(i32, i32, i32, i32, i32); 4] = [
     (851, 4826, 7000, 3000, 645),
 ];
 
+/// A point of a limb of the way: where, its top, half its width.
+#[derive(Clone, Copy, Debug)]
+pub struct Joint {
+    pub x: i32,
+    pub z: i32,
+    pub top: i32,
+    pub half: i32,
+}
+
+const fn joint(x: i32, z: i32, top: i32, half: i32) -> Joint {
+    Joint { x, z, top, half }
+}
+
+/// A limb of the way, its joints in the order it is run: the low limb and the
+/// crown limb from the bark out, the leaning one from its far end back in.
+#[derive(Clone, Copy, Debug)]
+pub struct Limb {
+    pub name: &'static str,
+    pub nodes: &'static [Joint],
+}
+
+/// A broad round thing to stand on, against the bark: its middle, its top,
+/// its radius at the top and underneath, and how thick.
+#[derive(Clone, Copy, Debug)]
+pub struct Rest {
+    pub name: &'static str,
+    pub x: i32,
+    pub z: i32,
+    pub top: i32,
+    pub radius: i32,
+    pub under: i32,
+    pub deep: i32,
+}
+
+const fn rest(name: &'static str, at: (i32, i32), top: i32, r: (i32, i32), deep: i32) -> Rest {
+    Rest {
+        name,
+        x: at.0,
+        z: at.1,
+        top,
+        radius: r.0,
+        under: r.1,
+        deep,
+    }
+}
+
+/// **The way up's limbs**, in the order they are run: each starts inside the
+/// bark and leaves it once; only its far end is in the air.
+pub const LIMBS: [Limb; 3] = [
+    Limb {
+        name: "the low limb",
+        nodes: &[
+            joint(-20832, 59684, 3400, 530),
+            joint(-19415, 58700, 3480, 460),
+            joint(-17906, 57833, 3640, 390),
+            joint(-16295, 57440, 3840, 320),
+            joint(-14628, 57768, 3920, 250),
+        ],
+    },
+    Limb {
+        name: "the leaning limb",
+        nodes: &[
+            joint(-14041, 58416, 4140, 240),
+            joint(-15134, 59607, 4340, 290),
+            joint(-16377, 60516, 4620, 360),
+            joint(-17768, 61078, 4920, 430),
+            joint(-19336, 61478, 5000, 520),
+        ],
+    },
+    Limb {
+        name: "the crown limb",
+        nodes: &[
+            joint(-21051, 60317, 5560, 620),
+            joint(-19484, 59372, 5600, 550),
+            joint(-17493, 58343, 5700, 480),
+            joint(-15961, 56415, 5760, 390),
+            joint(-15452, 53761, 5720, 310),
+            joint(-15434, 52187, 5620, 240),
+        ],
+    },
+];
+
+/// The burl, three shelves of fungus and the knot, in the order climbed,
+/// each against the bark.
+pub const RESTS: [Rest; 5] = [
+    rest("the burl", (-17429, 63338), 2120, (800, 600), 360),
+    rest("the first shelf", (-17965, 62049), 2460, (500, 340), 160),
+    rest("the second shelf", (-18475, 60957), 2820, (460, 280), 140),
+    rest("the third shelf", (-19102, 59870), 3160, (500, 320), 160),
+    rest("the knot", (-19488, 60556), 5300, (460, 300), 240),
+];
+
 /// The most a crest slab steps where nobody is meant to walk, and where the
 /// way runs.
 const STEP: i32 = 65;
-const WALKED: i32 = 20;
+const WALKED: i32 = 15;
 /// The longest slab of a crest, and how far one runs on under the next.
 const SLAB: i32 = 450;
 const LAP: i32 = 150;
@@ -232,8 +340,17 @@ pub fn root_length(r: &Root) -> i32 {
         .sum()
 }
 
-/// **A root `s` along its centre line** from the bark's end.
+/// **A root `s` along its centre line** from the bark's end, its cleft cut.
 pub fn root_at(r: &Root, s: i32) -> Node {
+    let mut n = root_whole(r, s);
+    let (from, to, floor) = r.cleft;
+    if s > from && s < to {
+        n.crest = n.crest.min(floor);
+    }
+    n
+}
+
+fn root_whole(r: &Root, s: i32) -> Node {
     let mut left = s.max(0) as i64;
     let last = r.nodes.len() - 1;
     for (i, w) in r.nodes.windows(2).enumerate() {
@@ -358,7 +475,14 @@ pub fn bough_solids() -> Vec<Solid> {
 
 /// Is this stretch of a root part of the way up, run on foot?
 fn walked(k: usize, crest: i32) -> bool {
-    k == 0 && crest <= 2500
+    k == 0 && crest <= 2600
+}
+
+/// The lowest a root's crest comes between two places along it.
+fn lowest(r: &Root, from: i32, to: i32) -> i32 {
+    (0..=(to - from).max(0) / 50)
+        .map(|i| root_at(r, from + i * 50).crest)
+        .fold(root_at(r, to).crest, i32::min)
 }
 
 /// **A root's solids.** Its flanks are round tapers set along it, each from
@@ -376,10 +500,16 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
         let mut low = n.crest;
         for _ in 0..3 {
             let out = root_half(&n, low);
-            low = low.min(root_at(r, s + out).crest - 20);
+            low = low.min(lowest(r, s - out, s + out) - 20);
         }
         if low > -150 && !buried(n.x, n.z, n.foot, low) {
-            out.push(round(n.x, n.z, (BED, low), (n.foot, root_half(&n, low))));
+            // No wider at its top than the slabs over it: a rim left showing
+            // under them is a ledge a body drops to and cannot leave.
+            let mut rim = root_half(&n, low);
+            if n.crest - low > 350 {
+                rim = rim.min(root_half(&n, n.crest - 60));
+            }
+            out.push(round(n.x, n.z, (BED, low), (n.foot, rim)));
         }
         if s >= len {
             break;
@@ -390,13 +520,15 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
     }
     // The outer corner of each bend, which no slab's square end fills.
     let mut s = 0;
-    for w in r.nodes.windows(2).take(r.nodes.len() - 2) {
+    for (i, w) in r.nodes.windows(2).take(r.nodes.len() - 2).enumerate() {
         s += hypot((w[1].x - w[0].x) as i64, (w[1].z - w[0].z) as i64) as i32;
         let n = w[1];
         // As the tapers: under the crest as far down the root as it runs.
+        // How far it may stand over the root below: less where feet run.
+        let proud = if walked(k, n.crest) { 15 } else { 60 };
         let mut top = n.crest;
         for _ in 0..3 {
-            top = top.min(root_at(r, s + root_half(&n, top)).crest + 60);
+            top = top.min(root_at(r, s + root_half(&n, top)).crest + proud);
         }
         if !buried(n.x, n.z, n.half, top) {
             out.push(round(
@@ -409,9 +541,9 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
         // A short slab across the corner at the crest's own height, lying
         // halfway between the two headings.
         let (a, b) = (root_at(r, s - 300), root_at(r, s + 300));
-        // Short enough to stand no more than 0.6 m over the root below.
+        // Short enough to stand no more than that over the root below.
         let drop = (n.crest - root_at(r, s + 300).crest).max(1);
-        let long = (60 * 300 / drop).clamp(30, 120);
+        let long = (proud * 300 / drop).clamp(30, 120);
         if !buried(n.x, n.z, n.half, n.crest) {
             out.push(Solid::turned(
                 c(n.x),
@@ -427,46 +559,200 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
     }
     // The crest, from the tip in: a slab ends where the crest has risen a
     // step, or at the longest a slab may be.
-    let mut far = len;
-    while far > 0 {
-        let low = root_at(r, far).crest;
-        let step = if walked(k, low) { WALKED } else { STEP };
-        let mut near = far;
-        while near > 0 && far - near < SLAB && root_at(r, near - 10).crest - low <= step {
-            near -= 10;
+    let (from, to, floor) = r.cleft;
+    let runs = [(if to > 0 { to } else { 0 }, len), (0, from)];
+    for (start, end) in runs {
+        let mut far = end;
+        while far > start {
+            let low = root_at(r, far).crest;
+            let step = if walked(k, low) { WALKED } else { STEP };
+            let mut near = far;
+            while near > start && far - near < SLAB && root_at(r, near - 10).crest - low <= step {
+                near -= 10;
+            }
+            let near = near.min(far - 10).max(start);
+            let up = root_at(r, near).crest - low;
+            // The face runs from `low` to `low + up`: the slab's top stands no
+            // more than half a metre over it and never under it by a step.
+            let top = low + if walked(k, low) { up } else { up.min(50) };
+            let (a, b) = ((near - (far - near).min(LAP)).max(start), far);
+            let (pa, pb) = (root_at(r, a), root_at(r, b));
+            // About the middle of the chord, so that at a bend neither end runs
+            // on past the line.
+            // As wide as the face is a little way down it.
+            let half = root_half(&root_at(r, (a + b) / 2), low - 60);
+            let mid = node((pa.x + pb.x) / 2, (pa.z + pb.z) / 2, 0, half, 0);
+            let (dx, dz) = (pb.x - pa.x, pb.z - pa.z);
+            let half_long = hypot(dx as i64, dz as i64) as i32 / 2;
+            // Down into the taper under it.
+            let under = root_at(r, far + mid.half).crest.min(low) - 150;
+            // Near the lake it is filled to the bed: nothing to swim under.
+            let under = if under < 100 { BED } else { under };
+            if !buried(mid.x, mid.z, half_long + mid.half, under) {
+                out.push(Solid::turned(
+                    c(mid.x),
+                    c(mid.z),
+                    c(under),
+                    c(top),
+                    c(half_long.max(10)),
+                    c(mid.half),
+                    crate::math::atan2_turns(c(dz), c(dx)),
+                    Material::Wood,
+                ));
+            }
+            far = near;
         }
-        let near = near.min(far - 10).max(0);
-        let up = root_at(r, near).crest - low;
-        // The face runs from `low` to `low + up`: the slab's top stands no
-        // more than half a metre over it and never under it by a step.
-        let top = low + if walked(k, low) { up } else { up.min(50) };
-        let (a, b) = ((near - (far - near).min(LAP)).max(0), far);
-        let (pa, pb) = (root_at(r, a), root_at(r, b));
-        // About the middle of the chord, so that at a bend neither end runs
-        // on past the line.
-        // As wide as the face is a little way down it.
-        let half = root_half(&root_at(r, (a + b) / 2), low - 60);
-        let mid = node((pa.x + pb.x) / 2, (pa.z + pb.z) / 2, 0, half, 0);
-        let (dx, dz) = (pb.x - pa.x, pb.z - pa.z);
-        let half_long = hypot(dx as i64, dz as i64) as i32 / 2;
-        // Down into the taper under it.
-        let under = root_at(r, far + mid.half).crest.min(low) - 150;
-        // Near the lake it is filled to the bed: nothing to swim under.
-        let under = if under < 100 { BED } else { under };
-        if !buried(mid.x, mid.z, half_long + mid.half, under) {
+    }
+    // The floor of the cleft.
+    if to > 0 {
+        let (a, b) = (root_at(r, from), root_at(r, to));
+        let n = root_at(r, (from + to) / 2);
+        let (dx, dz) = (b.x - a.x, b.z - a.z);
+        out.push(Solid::turned(
+            c((a.x + b.x) / 2),
+            c((a.z + b.z) / 2),
+            c(BED),
+            c(floor),
+            c(hypot(dx as i64, dz as i64) as i32 / 2),
+            c(root_half(&n, floor)),
+            crate::math::atan2_turns(c(dz), c(dx)),
+            Material::Wood,
+        ));
+    }
+    out
+}
+
+/// How long a limb is, over the flat.
+pub fn limb_length(l: &Limb) -> i32 {
+    l.nodes
+        .windows(2)
+        .map(|w| hypot((w[1].x - w[0].x) as i64, (w[1].z - w[0].z) as i64) as i32)
+        .sum()
+}
+
+/// **A limb `s` along it** from the first of its joints.
+pub fn limb_at(l: &Limb, s: i32) -> Joint {
+    let mut left = s.max(0) as i64;
+    let last = l.nodes.len() - 1;
+    for (i, w) in l.nodes.windows(2).enumerate() {
+        let (a, b) = (w[0], w[1]);
+        let len = hypot((b.x - a.x) as i64, (b.z - a.z) as i64);
+        if left <= len || i + 1 == last {
+            let t = left.min(len);
+            return joint(
+                lerp(a.x, b.x, t, len),
+                lerp(a.z, b.z, t, len),
+                lerp(a.top, b.top, t, len),
+                lerp(a.half, b.half, t, len),
+            );
+        }
+        left -= len;
+    }
+    l.nodes[last]
+}
+
+/// How thick a limb is where it is this broad.
+pub fn limb_deep(half: i32) -> i32 {
+    (half * 9 / 10).clamp(180, 480)
+}
+
+/// Where a limb comes out of the bark.
+pub fn limb_bark(l: &Limb) -> Joint {
+    let out = |n: Joint| {
+        let (dx, dz) = (n.x - AXIS.0, n.z - AXIS.1);
+        let turn = crate::math::atan2_turns(c(dz), c(dx)).raw() as u16;
+        hypot(dx as i64, dz as i64) as i32 - shaft_radius(n.top, turn)
+    };
+    let len = limb_length(l);
+    // From whichever end is the deeper in the wood.
+    let up = out(l.nodes[0]) < out(l.nodes[l.nodes.len() - 1]);
+    (0..=len / 50)
+        .map(|i| limb_at(l, if up { i * 50 } else { len - i * 50 }))
+        .find(|&n| out(n) >= 0)
+        .unwrap_or(l.nodes[0])
+}
+
+/// **The collar a limb grows from**: a swelling of the bark as thick as the
+/// limb, under its top.
+pub fn collar(l: &Limb) -> Solid {
+    let n = limb_bark(l);
+    let deep = limb_deep(n.half) * 3 / 2;
+    round(
+        n.x,
+        n.z,
+        (n.top - 30 - deep, n.top - 30),
+        (n.half, n.half + 180),
+    )
+}
+
+/// The most a limb's slab is long, and the most one steps to the next.
+const LIMB_SLAB: i32 = 350;
+const LIMB_STEP: i32 = 10;
+
+/// **A limb's solids**: slabs no more than a walked step apart, a disc at
+/// each joint and at its far end, and its collar.
+pub fn limb_solids(l: &Limb) -> Vec<Solid> {
+    let mut out = vec![collar(l)];
+    for w in l.nodes.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let (dx, dz) = (b.x - a.x, b.z - a.z);
+        let len = hypot(dx as i64, dz as i64) as i32;
+        let rise = (b.top - a.top).abs();
+        let n = ((len + LIMB_SLAB - 1) / LIMB_SLAB)
+            .max((rise + LIMB_STEP - 1) / LIMB_STEP)
+            .max(1);
+        let yaw = crate::math::atan2_turns(c(dz), c(dx));
+        for i in 0..n {
+            let at = |k: i32| {
+                joint(
+                    a.x + dx * k / (2 * n),
+                    a.z + dz * k / (2 * n),
+                    a.top + (b.top - a.top) * k / (2 * n),
+                    a.half + (b.half - a.half) * k / (2 * n),
+                )
+            };
+            let m = at(2 * i + 1);
+            let top = m.top + 5;
             out.push(Solid::turned(
-                c(mid.x),
-                c(mid.z),
-                c(under),
+                c(m.x),
+                c(m.z),
+                c(top - limb_deep(m.half)),
                 c(top),
-                c(half_long.max(10)),
-                c(mid.half),
-                crate::math::atan2_turns(c(dz), c(dx)),
+                c(len / (2 * n) + 30),
+                c(m.half),
+                yaw,
                 Material::Wood,
             ));
         }
-        far = near;
     }
+    let mut s = 0;
+    for (i, w) in l.nodes.windows(2).enumerate() {
+        s += hypot((w[1].x - w[0].x) as i64, (w[1].z - w[0].z) as i64) as i32;
+        let n = w[1];
+        // Under the limb either side of the joint, the last under its end.
+        let mut top = n.top.min(limb_at(l, s - n.half).top + 10);
+        if i + 2 < l.nodes.len() {
+            top = top.min(limb_at(l, s + n.half).top + 10);
+        }
+        out.push(round(
+            n.x,
+            n.z,
+            (top - limb_deep(n.half), top),
+            (n.half * 2 / 3, n.half),
+        ));
+    }
+    out
+}
+
+/// A rest as a solid: round, narrower underneath.
+pub fn rest_solid(r: &Rest) -> Solid {
+    round(r.x, r.z, (r.top - r.deep, r.top), (r.under, r.radius))
+}
+
+/// **The way's solids** but the long root: its limbs, then its rests.
+pub fn way_solids() -> Vec<Solid> {
+    let mut out: Vec<Solid> = LIMBS.iter().flat_map(limb_solids).collect();
+    out.extend(RESTS.iter().map(rest_solid));
     out
 }
 
@@ -475,6 +761,7 @@ pub fn solids() -> Vec<Solid> {
     let mut out = swells();
     out.extend(bough_solids());
     out.extend((0..ROOTS.len()).flat_map(root_solids));
+    out.extend(way_solids());
     out
 }
 
