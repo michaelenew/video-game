@@ -254,12 +254,20 @@ impl Session {
 
     /// Keep a picture of the reply that just ended time. Returns its number.
     pub(crate) fn record_picture(&mut self, kind: String, reason: String) -> u32 {
-        if self.strip.runs.is_empty() {
-            return 0;
-        }
         let snap = Box::new(self.snapshot());
-        let frame = self.w.frame;
-        let run = &mut self.strip.runs[self.strip.cur];
+        self.keep_picture(self.w.frame, kind, reason, snap)
+            .unwrap_or(0)
+    }
+
+    /// Put a snapshot on the strip as the next picture of the run being played.
+    pub(crate) fn keep_picture(
+        &mut self,
+        frame: u32,
+        kind: String,
+        reason: String,
+        snap: Box<Snap>,
+    ) -> Option<u32> {
+        let run = self.strip.runs.get_mut(self.strip.cur)?;
         run.next += 1;
         let n = run.next;
         run.entries.push(Entry {
@@ -273,7 +281,7 @@ impl Session {
         if run.entries.len() > KEEP {
             run.entries.remove(0);
         }
-        n
+        Some(n)
     }
 
     /// A fresh first run, for a `start`.

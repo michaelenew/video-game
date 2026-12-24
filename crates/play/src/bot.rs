@@ -732,6 +732,8 @@ impl Session {
         let mut last_to: Option<[f32; 3]> = None;
         let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
+        // What is passed on the way (`passing.rs`): watched, never steered.
+        let mut walk = self.passing.then(|| crate::passing::Walk::new(self));
         // **The Underfall's climb** is walked from its own table: its slabs
         // rise when stood on, which no step planner knows (`crate::seam`).
         let climbing = sim::underfall::seam::LAID
@@ -744,6 +746,9 @@ impl Session {
             if ran >= cap && (crate::path::footed(&self.w) || ran >= cap + crate::path::LAND_FRAMES)
             {
                 break;
+            }
+            if let Some(w) = walk.as_mut() {
+                w.watch(self, ran);
             }
             // ---- what the bot does this frame
             let me = self.w.players[0];
@@ -1472,6 +1477,20 @@ impl Session {
                 .then(|| crate::strip::Held::bot(asked_verb, target, swim, cap, ran, walked)),
         );
         let mut reply = format!("{note}{said}{}", self.timed(ran, &all));
+        let held = self.did.clone().flatten();
+        if let Some(passage) = walk.and_then(|w| w.finish(self, ran, held)) {
+            // Not twice: what the passage names is not listed again.
+            passed_by.retain(|t| {
+                let label = t.split_whitespace().next().unwrap_or("");
+                let named = passage.split(['(', ')', ' ']).any(|w| w == label);
+                let lm = t.starts_with("a ")
+                    && t.split(',')
+                        .next()
+                        .is_some_and(|n| passage.contains(n.trim_start_matches("a ")));
+                !(Ent::parse(label).is_some() && named || lm)
+            });
+            reply.push_str(&passage);
+        }
         if !passed_by.is_empty() {
             let more = passed_by.len().saturating_sub(6);
             passed_by.truncate(6);

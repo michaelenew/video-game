@@ -25,6 +25,7 @@ mod morph;
 #[doc(hidden)]
 pub use lures::set_test_cues;
 mod observe;
+mod passing;
 mod path;
 mod reach;
 mod round;
@@ -352,6 +353,8 @@ pub struct Session {
     pub(crate) picture: bool,
     /// Silent replay of a log: no pictures are written.
     replaying: bool,
+    /// A long walk's reply says what was passed on the way (`passing.rs`).
+    passing: bool,
     /// `--sight scene`: obs says what fills the view, in neutral words
     /// (`eye::words`), and the cost of the last one, in milliseconds.
     scene_words: bool,
@@ -535,6 +538,7 @@ impl Session {
             picture: false,
             replaying: false,
             scene_words: false,
+            passing: true,
             scene_ms: 0.0,
             fall_log: Vec::new(),
             chain: Chain::default(),
@@ -1701,6 +1705,12 @@ impl Session {
         self.picture = on;
     }
 
+    /// Long walks say what was passed on the way (`passing.rs`): on unless
+    /// turned off. The walking is the same either way.
+    pub fn set_passing(&mut self, on: bool) {
+        self.passing = on;
+    }
+
     /// `--sight scene`: obs, and the reply to `start`, say what fills the view.
     pub fn set_scene_words(&mut self, on: bool) {
         self.scene_words = on;
@@ -2370,9 +2380,14 @@ impl Session {
         let mut why: Option<String> = Some(format!("{}s", cap / 60));
         let mut hit_ev: Option<Ev> = None;
         let mut ran = 0;
+        // A `do goto` is a walk: what it passes is told, as a `go` tells it.
+        let mut walk = (self.passing && doing.name == "goto").then(|| passing::Walk::new(self));
         loop {
             if ran >= cap {
                 break;
+            }
+            if let Some(w) = walk.as_mut() {
+                w.watch(self, ran);
             }
             let (input, done) = self.intent_frame();
             if let Some(d) = done {
@@ -2422,7 +2437,9 @@ impl Session {
                 "arrived" | "done" | "stuck" | "dead" | "won" | "over"
             );
         self.did = Some((!finished).then(|| strip::Held::doing(doing, cap, ran)));
-        self.timed(ran, &all)
+        let held = self.did.clone().flatten();
+        let passage = walk.and_then(|w| w.finish(self, ran, held));
+        self.timed(ran, &all) + passage.as_deref().unwrap_or("")
     }
 }
 
