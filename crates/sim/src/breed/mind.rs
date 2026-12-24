@@ -167,6 +167,13 @@ impl Mind {
         self.fear == Fear::Fight && !self.scavenger
     }
 
+    /// **A scavenging swarm** (B5 with B7): it finds the dead all round
+    /// it, goes to them ahead of everything its light or its fear would have
+    /// it do, draws in over them, and goes home when there are none.
+    pub fn flocks_to_the_dead(&self) -> bool {
+        self.scavenger && self.swarm.count > 0
+    }
+
     /// The cast: every gene off.
     pub const NONE: Mind = Mind {
         senses: Senses::NONE,
