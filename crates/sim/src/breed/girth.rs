@@ -292,7 +292,11 @@ impl Girth {
         if self.legged == 0 {
             return Fx::ZERO;
         }
-        self.stance.mul(tuning::bred_leg_room())
+        // A share of it, and of a wide stance no more than a hand's breadth
+        // less than the whole: a fifth of a big one's is a leg in the rock.
+        self.stance
+            .mul(tuning::bred_leg_room())
+            .max(self.stance.sub(tuning::bred_leg_slack()))
     }
 
     /// The discs of a body standing at `at` and turned to `facing`, `share`

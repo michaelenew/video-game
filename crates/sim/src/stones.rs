@@ -1121,6 +1121,7 @@ pub fn resolve_body(
         grounded,
         wall: false,
         wall_normal: V3::ZERO,
+        bank: V3::ZERO,
     }
 }
 

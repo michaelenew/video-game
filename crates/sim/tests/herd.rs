@@ -25,7 +25,16 @@ const WAYS: [(&str, &[(i32, i32)]); 3] = [
     ("from the climb-out", &[(-38, 572), (-50, 450), (-82, 32)]),
     (
         "down the west side",
-        &[(-330, 480), (-310, 300), (-310, 110), (-280, 30), (-90, 26)],
+        // Round the end of the ridge at (-298, 120), not over it: its near side
+        // is six metres too steep to stand on.
+        &[
+            (-330, 480),
+            (-310, 300),
+            (-286, 130),
+            (-286, 98),
+            (-280, 30),
+            (-90, 26),
+        ],
     ),
 ];
 const MOMENTS: i32 = 4;
