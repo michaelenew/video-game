@@ -247,6 +247,9 @@ impl super::place::Place for Lit<'_> {
     fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
         self.place.room(from, dir, reach)
     }
+    fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
+        self.place.out_of(body)
+    }
     fn light(&self, x: Fx, z: Fx) -> Fx {
         let mut light = self.place.light(x, z);
         for l in self.lamps.iter().filter(|l| !l.drinks) {
