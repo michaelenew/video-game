@@ -11486,3 +11486,17 @@ three more walks, and nobody saw a herd in it.
 once it had fought it stood on top of the walker. Letting the burst follow the
 walker: whoever he walked over was thrown to the other side.
 **Verdict** open.
+
+## 2026-12-24: fifteen more bodies with flesh
+
+**Changed** bred kinds 0, 3, 6, 8, 9, 10, 11, 15, 16, 20, 21, 23, 26, 30 and 32 have the
+taper too. A splayed leg's haunch is no deeper than it is long, a trunk broader than it is
+long is a dome and not a stair, a head carried high looks ahead, a shell or a sail
+stands clear of the fuller back.
+**Why** the owner: "all still just glue blocks".
+**What moved in a fight** (scripted, 16 to 40 starts): 32 is easier for the Blood mage (11.5 to
+7.9 s) and hurts the Dual mage more (79 to 145); 21 hurts the Reaver less (188 to 67); 20
+hurts the Champion more (8 to 29). None was lost, before or after.
+**Held back** 25: the Blood mage won 26 of 40 against it, then 15. **Little changed** 10 and 30;
+on 0 and 8, swarms, it does not show.
+**Verdict** open, not yet played.

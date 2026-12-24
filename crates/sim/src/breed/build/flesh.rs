@@ -29,17 +29,23 @@
 use super::{Fx, LIMB_NAMES, Part, Proportions, Rig, V3, v3};
 use crate::beast::MAX_PARTS;
 use crate::breed::bred::TABLE;
-use crate::breed::{Build, Diet, Genome, Jaw, Stance, Station};
+use crate::breed::{Build, Diet, Genome, HeadKind, Jaw, Stance, Station};
 use crate::tuning;
 
 fn fx(n: i32, d: i32) -> Fx {
     Fx::ratio(n, d)
 }
 
-/// The rows of the baked table that wear it. Row 29 is made for it too, and
-/// waits for its skin (`game::bredskin`) to be baked on the new boxes: put it
-/// in here with that skin, not before.
-const FLESHED: &[usize] = &[7, 17, 24];
+/// The rows of the baked table that wear it. **Rows 4 and 29 are made for it
+/// too, and wait for their skins** (`game::bredskin`) to be baked on the new
+/// boxes: put each in here with its skin, not before. The set stays apart in
+/// outline with them in and with them out (`tests/generate.rs`).
+///
+/// Row 25 is held back: fleshed, the Blood mage runs after it and swings just short
+/// (26 of 40 won, then 15), and its longer head is in a slope 8.6% of the time, from 3.0%.
+const FLESHED: &[usize] = &[
+    0, 3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 26, 30, 32,
+];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds
 /// and the search's candidates too, and those are what they were: a genome is
@@ -113,6 +119,10 @@ struct Cut {
     muzzle: (Fx, Fx),
     /// The head is tipped level on its neck.
     level: bool,
+    /// How steeply a head carried high may look up.
+    up: Option<Fx>,
+    /// How much of the trunk's length its hips and its chest are.
+    ends: (Fx, Fx),
 }
 
 /// `k` moved a share of the way back to one.
@@ -159,7 +169,7 @@ impl Cut {
 
         let grazes = g.minors.jaw == Jaw::Grinder;
         let past = tuning::bred_muzzle();
-        Cut {
+        let mut cut = Cut {
             chest: (chest.mul(round), wide),
             belly: (
                 belly.mul(round),
@@ -189,8 +199,25 @@ impl Cut {
                     tuning::bred_muzzle_thick()
                 },
             ),
-            level: long || g.stance == Stance::Upright,
+            level: g.stance == Stance::Upright,
+            // One held out level looks ahead already.
+            up: (g.stance != Stance::Upright
+                && (long || matches!(g.head, HeadKind::Raised | HeadKind::Merged)))
+            .then(tuning::bred_head_up),
+            ends: (tuning::bred_hips_long(), tuning::bred_chest_long()),
+        };
+        // **A trunk broader than it is long** -- a toad, a crab -- is a dome:
+        // deepest in the middle, lower and narrower at both ends. The rule
+        // for the rest makes a stair of slabs of it, the tallest in front of
+        // everything behind the head.
+        if p.half_w.add(p.half_w) > p.torso {
+            let ends = tuning::bred_broad_ends();
+            cut.chest = (tuning::bred_broad_chest(), tuning::bred_broad_front());
+            cut.belly = (tuning::bred_broad_belly(), one);
+            cut.hips = (tuning::bred_broad_hips(), tuning::bred_broad_rear());
+            cut.ends = (ends, ends);
         }
+        cut
     }
 }
 
@@ -237,11 +264,8 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     let third = p.torso.mul(fx(1, 3));
     let front_end = third.mul(fx(1, 2));
     let rear_end = front_end.neg();
-    let waist = rear_end.add(p.torso.mul(tuning::bred_hips_long()));
-    let ribs = third
-        .add(third)
-        .add(front_end)
-        .sub(p.torso.mul(tuning::bred_chest_long()));
+    let waist = rear_end.add(p.torso.mul(c.ends.0));
+    let ribs = third.add(third).add(front_end).sub(p.torso.mul(c.ends.1));
     let (mut necks, mut ring) = (0, 0);
     let mut head = None;
     let mut jaw = None;
@@ -293,12 +317,16 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
 
     if !ringed {
         root_the_tail(p, r, rear);
+        backs(g, p, r);
     }
     legs(g, p, &c, r);
 
     let Some(i) = head else { return };
     if c.level {
         level(r, i);
+    }
+    if let Some(up) = c.up {
+        look_ahead(r, i, up);
     }
     if let Some(k) = plate {
         frill(p, r, i, k);
@@ -477,6 +505,75 @@ fn level(r: &mut Rig, head: usize) {
     }
 }
 
+/// **A head carried high looks where it is going**, and not at the sky: what
+/// it looks up past `up` (the sine) is cut to what `level` keeps, so one that
+/// is thrown up in a move goes on moving. Less as it is thrown back to the
+/// upright, and not at all past it, or it would flip over in a frame.
+fn look_ahead(r: &mut Rig, head: usize, up: Fx) {
+    let bone = r.body.parts[head].shape.bone;
+    let keep = Fx::ONE.sub(tuning::bred_head_level());
+    let ahead = r
+        .body
+        .parts()
+        .iter()
+        .position(|q| q.name == "shoulders")
+        .map_or(v3(Fx::ONE, Fx::ZERO, Fx::ZERO), |i| r.body.axes[i]);
+    let ahead = super::unit(v3(ahead.x, Fx::ZERO, ahead.z));
+    for i in 0..r.body.part_count {
+        let a = r.body.axes[i];
+        if r.body.parts[i].shape.bone != bone || a.y <= up {
+            continue;
+        }
+        let flat = v3(a.x, Fx::ZERO, a.z);
+        let forward = super::dot(flat, ahead)
+            .div(tuning::bred_head_back())
+            .clamp(Fx::ZERO, Fx::ONE);
+        let cut = a.y.sub(up).mul(Fx::ONE.sub(keep)).mul(forward);
+        let y = a.y.sub(cut);
+        if cut <= Fx::ZERO {
+            continue;
+        }
+        let out = Fx::ONE.sub(y.mul(y)).max(Fx::ZERO).sqrt();
+        r.body.axes[i] = super::unit(super::unit(flat).scale(out).add(v3(Fx::ZERO, y, Fx::ZERO)));
+    }
+}
+
+/// **What a back carries stands on its flesh**: a deeper trunk swallowed the
+/// sail and the ridge the plan had stood on a thin one, and came out through
+/// a shell. They lie along the trunk, on its bone, so their frames are one.
+fn backs(g: &Genome, p: &Proportions, r: &mut Rig) {
+    let trunk = |q: &&Part| matches!(q.name, "haunch" | "barrel" | "shoulders");
+    let far = |of: fn(&Part) -> Fx| {
+        r.body
+            .parts()
+            .iter()
+            .filter(trunk)
+            .map(of)
+            .fold(Fx::ZERO, Fx::max)
+    };
+    let (top, wide) = (far(|q| q.shape.max.z), far(|q| q.shape.max.y));
+    for part in r.body.parts[..r.body.part_count].iter_mut() {
+        match part.name {
+            "sail" | "ridge" => {
+                let tall = part.shape.max.z.sub(part.shape.min.z);
+                let least = top.add(tall.mul(tuning::bred_back_shows()));
+                let lift = least.sub(part.shape.max.z).max(Fx::ZERO);
+                part.shape.min.z = part.shape.min.z.add(lift);
+                part.shape.max.z = part.shape.max.z.add(lift);
+            }
+            // One stood up wears its shell behind it, as a pack.
+            "shell" if g.stance != Stance::Upright => {
+                let over = p.half_h.mul(tuning::bred_shell_over());
+                let s = &mut part.shape;
+                s.max.z = s.max.z.max(top.add(over));
+                s.max.y = s.max.y.max(wide.add(over));
+                s.min.y = s.min.y.min(wide.add(over).neg());
+            }
+            _ => {}
+        }
+    }
+}
+
 /// The legs. A walking wing's arm is a wing's, and a leg of one piece has no
 /// thigh.
 fn legs(g: &Genome, p: &Proportions, c: &Cut, r: &mut Rig) {
@@ -491,6 +588,20 @@ fn legs(g: &Genome, p: &Proportions, c: &Cut, r: &mut Rig) {
     for l in 0..r.body.leg_count {
         let leg = r.body.legs[l];
         if leg.upper == leg.foot {
+            continue;
+        }
+        // A many-legged trunk's are all one pair, a segment each: thigh and
+        // shin, and nothing where they meet a ring no wider than they are.
+        if g.form.trunk > 0 {
+            let build = super::trunk::template(g).and_then(|k| g.limbs[k]);
+            let share = build.map_or(one, |b| taper(g, b.build));
+            for (part, k) in [
+                (leg.upper, tuning::bred_thigh()),
+                (leg.foot, tuning::bred_shin()),
+            ] {
+                let k = by(k, share);
+                cut(&mut r.body.parts[part], v3(one, k, k), V3::ZERO);
+            }
             continue;
         }
         let name = r.body.parts[leg.upper].name;
@@ -532,12 +643,23 @@ fn legs(g: &Genome, p: &Proportions, c: &Cut, r: &mut Rig) {
         }
         // The haunch, or the shoulder: down the top of the thigh from the
         // hip, and no bigger than suits the trunk it sits on.
-        let bulk = was.y.mul(by(tuning::bred_root(), share).mul(more)).min(
+        let mut bulk = was.y.mul(by(tuning::bred_root(), share).mul(more)).min(
             p.half_h
                 .mul(c.chest.0.max(c.belly.0))
                 .mul(tuning::bred_root_cap()),
         );
         let long = was.x.mul(tuning::bred_root_long());
+        // One held out to the side is seen from under and from ahead: deeper
+        // than it is long, it is a block hung beside the body.
+        let out = g.stance == Stance::Lowslung
+            || matches!(pair.build, Build::Spindle | Build::Stub | Build::Spade);
+        if out {
+            bulk = bulk.min(long.mul(tuning::bred_root_square()));
+        }
+        // What flies carries its legs light.
+        if g.has_wings() {
+            bulk = bulk.mul(tuning::bred_root_flier());
+        }
         let axis = r.body.axes[leg.upper];
         r.along(
             ROOTS[st.index()][side],

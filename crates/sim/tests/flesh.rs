@@ -91,3 +91,30 @@ fn a_tail_shows_behind_the_segment_it_comes_out_of() {
         );
     }
 }
+
+/// A head carried high is tipped level (`flesh::fill`), and a neck swings
+/// through the upright in a move: the head must not flip over with it. No
+/// more than an eighth of a turn in a frame.
+#[test]
+fn a_head_tipped_level_does_not_flip() {
+    for k in worn() {
+        let a = Actor::new(&TABLE[k].genome, V3::ZERO, Fx::ZERO);
+        for (spec, m) in a.kit.iter().flatten() {
+            let looks = |frame| {
+                let b = strike::body_at(&a.genome, &a.posture, m, spec, frame);
+                let i = b.parts().iter().position(|p| p.name == "head");
+                b.axes[i.expect("a head")]
+            };
+            let mut was = looks(0);
+            for frame in 1..(spec.startup + spec.active + spec.recovery) {
+                let now = looks(frame);
+                assert!(
+                    was.dot(now) > Fx::ratio(7, 10),
+                    "row {k} {:?} frame {frame}: its head turned over",
+                    spec.kind
+                );
+                was = now;
+            }
+        }
+    }
+}

@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1080] = [
+pub const SCALARS: [i32; 1092] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1088,6 +1088,18 @@ pub const SCALARS: [i32; 1080] = [
           117964, // herds.each_is_this_long_(m) = 1.8
            78643, // herds.startled,_one_bounds_this_high_(m) = 1.2
           262144, // herds.and_one_bound_is_half_this_(m) = 4
+           65536, // bred_creatures.a_leg_held_out_to_the_side_has_a_haunch_no_deeper_than_this_many_times_its_length = 1
+           39322, // bred_creatures.a_flier's_haunches_are_this_share_of_the_rule = 0.6
+           32768, // bred_creatures.a_head_carried_high_looks_up_no_steeper_than_this_(the_sine)_before_it_is_tipped_level = 0.5
+           11796, // bred_creatures.a_head_carried_high_is_tipped_level_in_full_while_it_leans_ahead_by_this_much_(the_sine),_less_as_it_is_thrown_back = 0.18
+           72090, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_depth = 1.1
+           85197, // bred_creatures.a_trunk_broader_than_it_is_long:_its_middle_is_this_many_times_its_depth = 1.3
+           61604, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_depth = 0.94
+           58982, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_width = 0.9
+           51118, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_width = 0.78
+           17695, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_and_its_hips_are_each_this_share_of_its_length = 0.27
+           29491, // bred_creatures.at_least_this_share_of_a_sail_or_a_ridge_stands_clear_of_the_flesh_under_it = 0.45
+           19661, // bred_creatures.a_shell_on_a_level_back_stands_over_the_flesh_by_this_share_of_the_trunk's_half-depth = 0.3
 ];
 
 #[rustfmt::skip]

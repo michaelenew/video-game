@@ -694,6 +694,10 @@ fn report() {
     if std::env::var("ROCK_OFF").is_ok() {
         sim::oven::set_scalar(sim::oven::Scalar::BredGirth, 0);
     }
+    // The plan's tubes, to set the flesh against (`breed::build::flesh`).
+    if std::env::var("ROCK_TUBES").is_ok() {
+        sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
+    }
     if let Some(v) = std::env::var("ROCK_GIRTH")
         .ok()
         .and_then(|v| v.parse::<f64>().ok())
