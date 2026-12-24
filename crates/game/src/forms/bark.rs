@@ -1554,7 +1554,6 @@ mod tests {
         assert!(!is_trunk(&stone) && !is_stem(&stone));
         let look = crate::arenas::PlaceLook::of(
             sim::arena::all()
-                .iter()
                 .find(|a| a.id == ArenaId::UNDERFALL)
                 .expect("the pit"),
         );
