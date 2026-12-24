@@ -2583,3 +2583,20 @@ Underfall round 13 goes now.
   off by default until played.
 - The low hill: ruled to go on; the ring unlit in the first view; the
   dome's even shape sent back.
+
+## 2026-12-24 16:20 UTC — Look's offer 29 merged: a swim that is a swim, the climb out of water drawn
+
+- Merged whole: `claude/world-picture` c6a785bc on the line 02fd853c
+  (with Engine's longer climb out). My gate: PASS 927 s, 3,557 passed,
+  TIMING OK. crates/view only. Lead's page load on its own base: built
+  fresh, "build c6a785b", clean.
+- A swimmer in 1.8 m or more lies flat and crawls (the lake is 2 m deep
+  and she was drawn half wading). Out of the water: hands, up, a step.
+  Still wrong: hands short of the rim, no water off her, half
+  see-through from behind.
+- Underfall: a blind walker climbed out for the first time (172 s, 42
+  jumps of their own), on a head not yet offered. On top: "emptier and
+  flatter than the cavern", no way found on to the stairs.
+- The owner on numbers: favourite is body + numbers + thin bar; asked
+  for the arc of Ragnarok/MapleStory, tighter. Two mockups sent (a
+  tight hop, a stack); waiting for their choice.
