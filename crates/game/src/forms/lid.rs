@@ -593,4 +593,6 @@ pub(super) fn lid(
     summit::scatter(above, &ground, o, p);
     summit::backing(kit, &ground, o, p);
     super::fallwall::wall(kit, p, o);
+    kit.weld(0);
+    growth.weld(0);
 }
