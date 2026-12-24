@@ -103,6 +103,8 @@ mod thread;
 mod touch;
 mod town;
 mod trophies;
+#[cfg(test)]
+mod trunk_gap;
 mod tutorial;
 mod valley;
 mod veil;

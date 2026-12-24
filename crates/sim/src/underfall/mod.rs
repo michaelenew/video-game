@@ -165,6 +165,10 @@ pub fn plan() -> Plan {
     perch::put(&mut plan);
     crate::shelf::put(&mut plan);
     scramble::put(&mut plan, &land);
+    // The near trunk's head is rock that is drawn with its shaft.
+    let at = plan.extras.len();
+    plan.extras.extend(layout::heads());
+    plan.hidden.push(at..plan.extras.len());
     plan.land = Some(land);
     plan
 }
