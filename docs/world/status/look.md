@@ -6,7 +6,9 @@
   - **NEXT WINDOW, in order:** (1) the roof's cost (briefs/look20-roof2-brief.md, targets in it) and, beside it, the climb: slabs that read as things that rise, rests dark until reached, the light catch, the climb out of water (briefs/look20-climb-brief.md, look20-fall2-brief.md part C); (2) the trunk on Underfall's new hash; (3) the great fall, piece A (briefs/look20-fall-brief.md); (4) skins, order below, then a herd's legs.
   - **Small, asked by the coordinator:** columns of light over kit read as poles near by (`novice.rs`): fade within 25 m. The "spiral on the trunk" is the lookout hill's treads in front of it (`underfall::spray::WAYS`): draw them as the hill's own ledges, and ask Underfall to move the way seen from the ledge.
   - **Open, reported to Engine through the coordinator:** swimming and looking up, the fighter is not drawn, and at (-20, 590) a pale sheet with a hard upper edge covers half the screen. Cause not found.
-  - Not done this window: a page load on any head, frame time of anything, a swimmer seen dying.
+  - **The browser was broken from offer 22 (08:14Z) until b60d3ffb**: 32 blocks of undrawn crystals were meshes with no vertices, which only WebGL refuses. Mended, with a test; page loaded clean at `?underfall&novice` (that place alone). Gate PASS at b60d3ffb (3506). **RULE: a page load with every offer that touches a mesh.** Worth having: a check at the place meshes are made that names an empty one.
+  - Offer 23 is on the line (e3aa09e1).
+  - Not done this window: frame time of anything, a page load of any other place, a swimmer seen dying.
 - Was: **RESUMED 2026-12-24 05:11Z, the line 14ee7d50 (offer 19 merged). Two workers; hold at 09:20Z; stop without retrying on a usage limit.** The coordinator's order:
   1. The roof as one surface: no saw-tooth, folds, cracks that explain the crystals, then the crystals as blades. Running: look19/roof (`stones` worktree), due 07:45Z.
   2. Rows 24 and 29 with flesh, and the grown bodies watched walking and fighting; then any rows Creature sends. Running: look20/flesh (`bodies` worktree), due 07:30Z.
