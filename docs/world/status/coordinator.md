@@ -2630,3 +2630,14 @@ Underfall round 13 goes now.
   waits on its page load).
 - Rig's walks: all five who climbed by hand ask where a jump lands or
   which stone is next; 7 of 11 from waking wanted to help the hunter.
+
+## 2026-12-24 17:03 UTC — Rig's offer merged, with the climb's new start
+
+- Merged whole: `claude/world-rig` a53ccfc3, which holds Underfall's
+  5127570a (the climb without its dead-end boulders; Underfall stands
+  behind it). My gate on the line 93e59c3c: PASS 889 s, 3,586 passed,
+  TIMING OK. No page load of it (it draws the line less some boulders).
+- Testers make their own jumps (`hop`), a long walk says what it
+  passed, `go` no longer plans over unseen ground.
+- Known in the climb: two sharp turns lose people; grey blocks ahead
+  of the second stone read as steps. Underfall's next head mends them.
