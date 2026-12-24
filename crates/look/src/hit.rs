@@ -69,6 +69,8 @@ pub struct Row {
     pub lines: Lines,
     pub rings: Rings,
     pub shape: Shard,
+    /// How far the body is shoved, of a cut's shove.
+    pub push: f32,
     pub streak: [f32; 3],
     /// The hot line beside it.
     pub core: [f32; 3],
@@ -108,6 +110,7 @@ pub const CUT: Row = Row {
     lines: Lines::Path,
     rings: Rings::Open,
     shape: Shard::Diamond,
+    push: 1.0,
     streak: [1.0, 0.98, 0.94],
     core: [1.0, 0.28, 0.02],
     ring: [0.92, 0.94, 0.96],
@@ -130,29 +133,33 @@ pub const CUT: Row = Row {
     shard_frames: [18.0, 30.0],
 };
 
-/// A weight: no streak, a star, two squashed rings and stone chunks.
+/// A weight: no line, a thick short ring bursting out, squat chunks and dust
+/// along the blow, and the body thrown furthest.
 pub const BLUNT: Row = Row {
     lines: Lines::Star,
     rings: Rings::Squashed,
     shape: Shard::Chunk,
-    core: [1.0, 0.55, 0.03],
-    ring: [1.0, 0.66, 0.10],
-    halo: [0.90, 0.80, 0.55],
-    wind_colour: [1.0, 0.90, 0.62],
-    shards: [[0.62, 0.36, 0.08], [0.20, 0.10, 0.03], [0.85, 0.68, 0.36]],
-    count: [8, 18],
-    shard: 0.3,
-    slim: 0.75,
-    wind: 8,
+    ring: [1.0, 0.72, 0.16],
+    halo: [0.93, 0.84, 0.62],
+    // Stone, its shadow side, and dust.
+    shards: [[0.52, 0.29, 0.07], [0.17, 0.09, 0.03], [0.80, 0.67, 0.45]],
+    count: [9, 21],
+    fan: 1.5,
+    drift: -0.1,
+    shard: 0.27,
+    slim: 0.8,
+    wind: 0,
     streak_frames: 7.0,
-    ring_frames: 8.0,
+    ring_frames: 9.0,
     shard_frames: [14.0, 24.0],
+    push: 1.8,
     ..CUT
 };
 
 /// A point: a line clean through, a small ring along it, a narrow spray out
 /// the far side.
 pub const PIERCE: Row = Row {
+    push: 0.8,
     lines: Lines::Through,
     rings: Rings::Travel,
     core: [1.0, 0.72, 0.18],
@@ -169,6 +176,7 @@ pub const PIERCE: Row = Row {
 
 /// From below: rings on the ground and everything going up.
 pub const BELOW: Row = Row {
+    push: 0.6,
     lines: Lines::None,
     rings: Rings::Ground,
     ring: [0.86, 0.90, 0.94],
@@ -185,6 +193,7 @@ pub const BELOW: Row = Row {
 
 /// Lightning: forks that dance, short hard sparks, no ring.
 pub const LIGHTNING: Row = Row {
+    push: 0.6,
     lines: Lines::Forks,
     rings: Rings::None,
     shape: Shard::Spark,
@@ -206,6 +215,7 @@ const fn finisher(colour: [f32; 3], dark: [f32; 3]) -> Row {
     Row {
         lines: Lines::Cross,
         rings: Rings::Gather,
+        push: 1.5,
         core: colour,
         halo: colour,
         shards: [colour, dark, [0.92, 0.90, 0.96]],
@@ -270,7 +280,7 @@ pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
 }
 
 /// The kinds that are drawn as themselves yet; the rest as a cut.
-const DRAWN: [Kind; 1] = [Kind::Cut];
+const DRAWN: [Kind; 2] = [Kind::Cut, Kind::Blunt];
 
 /// Which of [`ROWS`] a blow is drawn by; of what nobody threw, the cut's.
 pub fn row_of(by: Option<(Class, u8, bool)>) -> usize {
@@ -306,6 +316,11 @@ mod tests {
             let last = r.shard_frames[1].max(r.ring_frames).max(r.streak_frames);
             assert!(last <= 30.0, "all gone within half a second");
         }
+    }
+
+    #[test]
+    fn a_weight_throws_the_body_furthest() {
+        assert!(ROWS.iter().all(|r| r.push <= BLUNT.push));
     }
 
     #[test]
