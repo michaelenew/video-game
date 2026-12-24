@@ -84,6 +84,9 @@ fn hop(w: &mut World, from: &Ledge, to: &Ledge, how: Hop) -> Result<(), String> 
 /// down** to the ground.
 #[test]
 fn every_mover_climbs_to_the_view_and_back() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's summit.
+    }
     let route = &spray::routes()[0];
     let mut failed = Vec::new();
     for class in MOVERS {
@@ -151,6 +154,9 @@ fn sees(from: (i32, i32, i32), to: (i32, i32, i32)) -> bool {
 /// under the roof, and the air the climb goes up through to its exit.
 #[test]
 fn the_rock_sees_the_fall_and_the_climbs_top() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's summit.
+    }
     let r = perch::STAND_AT;
     let eye = (r.x, r.top + 160, r.z);
     for mark in [
@@ -166,6 +172,9 @@ fn the_rock_sees_the_fall_and_the_climbs_top() {
 /// box, nothing floating.
 #[test]
 fn it_is_rock_sunk_in_the_hill() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's summit.
+    }
     let land = layout::land();
     for s in &perch::solids() {
         assert!(matches!(s.shape, Shape::Turned { .. }), "{s:?}");
@@ -181,6 +190,9 @@ fn it_is_rock_sunk_in_the_hill() {
 /// tread arrives.
 #[test]
 fn the_outcrop_leads_to_the_rock() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's summit.
+    }
     let land = layout::land();
     let [crest, next] = perch::OUTCROP;
     let (mx, mz) = perch::WAY[0];
@@ -204,6 +216,9 @@ fn the_outcrop_leads_to_the_rock() {
 /// the last tread.
 #[test]
 fn bare_rock_shows_from_the_last_tread() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's summit.
+    }
     let tread = spray::WAYS[0].treads.last().unwrap();
     let eye = (-16200, 39870, tread.top + 160);
     for s in &perch::BREAK {

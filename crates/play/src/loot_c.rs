@@ -184,6 +184,15 @@ impl Session {
             unreachable!("there was one above");
         };
         if !self.w.players[0].kit.is_novice() {
+            // The kit is given on the first frame: asked for before any time has passed, it
+            // was told of a death nobody had (2026-12-24).
+            if self.w.frame <= 2 {
+                return err(
+                    "not_yet",
+                    "nothing has moved since you woke",
+                    "`step 1`, then `take`",
+                );
+            }
             return err(
                 "no_kit",
                 "you hold no kit since you woke, and the world takes nothing from the ground for you",
@@ -276,7 +285,7 @@ impl Session {
             } else {
                 sim::Input::W
             };
-            let (mut evs, n) = self.raw(bits, 1, false);
+            let (mut evs, n) = self.raw(bits, 1, false, None);
             ran += n;
             evs.iter_mut().for_each(|e| e.at = ran);
             hit = evs.iter().any(|e| matches!(e.kind, Kind::Hit | Kind::Dead));
@@ -304,7 +313,7 @@ impl Session {
     /// is the take. Says so, and what it set down, if anything.
     fn take_stepped(&mut self, slot: usize, piece: Piece, set_down: Option<Piece>) -> String {
         let was = self.w.loose[slot];
-        let (evs, ran) = self.raw(0, 1, false);
+        let (evs, ran) = self.raw(0, 1, false, None);
         if self.w.loose[slot] == was {
             return err(
                 "not_taken",
@@ -355,7 +364,7 @@ impl Session {
                 "`take` lists what it does",
             );
         }
-        let (evs, ran) = self.raw(0, 1, false);
+        let (evs, ran) = self.raw(0, 1, false, None);
         if evs.is_empty() {
             return err("not_taken", "nothing happened", "`take` again");
         }

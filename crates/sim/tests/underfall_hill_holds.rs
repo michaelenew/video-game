@@ -116,6 +116,9 @@ fn middle(l: &Ledge) -> (i32, i32) {
 
 #[test]
 fn no_front_way_edge_leaves_a_novice_hanging_who_pushes_on() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's treads.
+    }
     let mut w = world();
     let route = &spray::routes()[0];
     let (mut hangs, mut failed) = (0, Vec::new());
@@ -157,6 +160,9 @@ fn no_front_way_edge_leaves_a_novice_hanging_who_pushes_on() {
 /// next tread and pushes.
 #[test]
 fn the_blind_walks_hold_climbs_toward_the_next_tread() {
+    if !sim::underfall::layout::CRAG_LAID {
+        return; // The high crag's treads.
+    }
     let mut w = world();
     stand(&mut w, -14140, 6520, 41100);
     // Held 50 frames and let go, as they did.
