@@ -58,7 +58,7 @@ pub const VEIL_GONE: f32 = 15.0;
 pub const VEIL_FULL: f32 = 50.0;
 /// Its colour is this share of the day's white, so that it lies on the water
 /// behind it without outshining it.
-pub const VEIL_SHADE: f32 = 0.6;
+pub const VEIL_SHADE: f32 = 0.92;
 
 /// How much of a card of mist is drawn with the eye `near` metres from it.
 pub fn veil(near: f32) -> f32 {
@@ -72,7 +72,7 @@ pub fn veil(near: f32) -> f32 {
 pub const MIST_GAIN: f32 = 0.42;
 /// The roofed Underfall's, lower, so the fall shows through it. It was 0.24
 /// before the fall's daylight came back (`docs/world/fallgoal`).
-pub const MIST_GAIN_CAVE: f32 = 0.34;
+pub const MIST_GAIN_CAVE: f32 = 0.2;
 /// The spray at a fall's foot under the roof is lit by the daylight down its
 /// hole: its puffs are pulled this far toward [`MIST_DAYLIGHT`].
 pub const MIST_DAYLIGHT_SHARE: f32 = 0.5;

@@ -15,11 +15,14 @@ pub const ROPE_SPEED: f32 = 31.0;
 /// Metres a second a second.
 pub const GRAVITY: f32 = 9.8;
 
-/// The dark water at the lip, the body's blue-grey, and its white. Unlit and
-/// fogged: the fall is lit by its own hole, the brightest thing in the pit.
-pub const DEEP: [f32; 3] = [0.20, 0.31, 0.43];
-pub const BODY: [f32; 3] = [0.55, 0.68, 0.80];
-pub const WHITE: [f32; 3] = [0.96, 0.98, 1.0];
+/// The thin sheet's blue-green, seen through; the blue of its shaded folds;
+/// the white of broken water; and that white where the day down the hole
+/// strikes it, near the top. Unlit and fogged: the fall is lit by its own
+/// hole, the brightest thing in the pit after the great crystal.
+pub const DEEP: [f32; 3] = [0.16, 0.45, 0.52];
+pub const BODY: [f32; 3] = [0.52, 0.70, 0.86];
+pub const WHITE: [f32; 3] = [0.90, 0.95, 1.0];
+pub const DAY: [f32; 3] = [1.0, 0.99, 0.94];
 
 /// **How fast water is going**, `t` seconds after leaving the lip, when the air
 /// lets it near `terminal`: `terminal * tanh(g t / terminal + a)`.

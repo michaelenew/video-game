@@ -118,8 +118,14 @@ pub fn mist(
     // Its height is the fall's width, though never more than a sixth of its
     // height: as it was when the puffs were solid.
     let m = size.x.min(size.y * 0.15);
-    let puffs = if size.x > 20.0 { 18u32 } else { 7 };
     let cave = palette.height_tone > 0.0;
+    let puffs = match (size.x > 20.0, cave) {
+        // Under the roof the spray is `greatfall`'s own; this is what stands
+        // low over it, and no more.
+        (true, true) => 10u32,
+        (true, false) => 18,
+        (false, _) => 7,
+    };
     let gain = if cave { MIST_GAIN_CAVE } else { MIST_GAIN };
     let mut soft = Soft::default();
     for d in 0..puffs {
@@ -128,14 +134,14 @@ pub fn mist(
         // The roofed Underfall's mist is smaller, lower and weaker so the
         // fall shows; every other place's falls keep the mist they had.
         let reach = if cave {
-            wide * (0.9 + 1.4 * (1.0 - fy))
+            wide * (0.6 + 0.7 * (1.0 - fy))
         } else {
             wide * (1.2 + 2.0 * (1.0 - fy))
         };
         let radius = if cave {
             (
-                wide * (0.7 + 0.6 * hash01(s, d, 42)),
-                m * (0.35 + 0.4 * hash01(s, d, 43)),
+                wide * (0.3 + 0.3 * hash01(s, d, 42)),
+                m * (0.12 + 0.16 * hash01(s, d, 43)),
             )
         } else {
             (
@@ -144,7 +150,7 @@ pub fn mist(
             )
         };
         let rise = if cave {
-            -half + m * 0.12 + m * 1.0 * fy.powf(1.6)
+            -half + m * 0.05 + m * 0.3 * fy.powf(1.6)
         } else {
             -half + m * 0.25 + m * 2.4 * fy.powf(1.3)
         };

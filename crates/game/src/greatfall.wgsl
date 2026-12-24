@@ -21,6 +21,7 @@ struct Numbers {
     deep: vec4<f32>,
     body: vec4<f32>,
     white: vec4<f32>,
+    day: vec4<f32>,
 }
 
 @group(2) @binding(0) var<uniform> n: Numbers;
@@ -96,6 +97,13 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
 #endif
     let tag = mesh_functions::get_tag(in.instance_index);
     let now = f32(tag & 0xffffffu) / 60.0;
+    var reach = 1.0;
+#ifdef VERTEX_COLORS
+    reach = in.color.g;
+#endif
+    if (own.y > 1.5) {
+        return lit(in, n.white.rgb, rings(uv, own.x, reach, now));
+    }
     let rope = step(0.5, own.y);
     let d = uv.y;
     let q = now - time_to_fall(d, mix(n.water.y, n.water.z, rope));
@@ -104,30 +112,109 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let fine = vec2<f32>(fwidth(uv.x), fwidth(q));
     // It does not fall in straight lines: pushed sideways by what left with it.
     let u = along.x
-        + 3.2 * (noise(vec2<f32>(along.x / 9.0, along.y / 1.3)) - 0.5)
-        + 0.9 * (noise(vec2<f32>(along.x / 2.3 + 31.0, along.y / 0.35)) - 0.5);
+        + 2.4 * (noise(vec2<f32>(along.x / 9.0, along.y / 1.3)) - 0.5)
+        + 0.7 * (noise(vec2<f32>(along.x / 2.3 + 31.0, along.y / 0.35)) - 0.5);
     let at = vec2<f32>(u, along.y);
     // Gouts, ropes and threads, each longer the further it has fallen.
-    let gout = water(at, vec2<f32>(5.5, 0.75), fine);
-    let strand = water(at + vec2<f32>(17.0, 3.1), vec2<f32>(1.7, 0.27), fine);
-    let thread = water(at + vec2<f32>(53.0, 9.7), vec2<f32>(0.5, 0.09), fine);
-    let dense = 0.45 * gout + 0.35 * strand + 0.20 * thread;
-    // Whole at the lip, torn into ropes and gaps as it falls.
-    let torn = smoothstep(8.0, 100.0, d);
-    let thresh = mix(mix(0.17, 0.43, torn), mix(0.50, 0.57, torn), rope);
-    var a = smoothstep(thresh - 0.07, thresh + 0.09, dense);
-    a *= mix(1.0, 0.92, torn);
-    // Its sides: torn by what is falling there, so the outline runs.
+    let gout = water(at, vec2<f32>(5.0, 0.85), fine);
+    let strand = water(at + vec2<f32>(17.0, 3.1), vec2<f32>(1.3, 0.36), fine);
+    let thread = water(at + vec2<f32>(53.0, 9.7), vec2<f32>(0.45, 0.14), fine);
     let side = 1.0 - abs(own.x);
-    let ragged = water(at + vec2<f32>(5.0, 41.0), vec2<f32>(2.6, 0.33), fine) - 0.5;
+    let height = all - d;
+    // Torn along its fall: long pointed slits of three sizes, nearly none
+    // under the lip, more of them low down and at the sides.
+    let torn = smoothstep(22.0, 110.0, d) * (0.75 + 0.25 * smoothstep(100.0, 180.0, d))
+        + 0.55 * smoothstep(0.55, 0.15, side) * smoothstep(8.0, 40.0, d);
+    // A ragged edge to every one of them.
+    let rag = vec2<f32>(0.9 * (noise(vec2<f32>(along.x / 0.7, along.y / 0.11)) - 0.5), 0.0);
+    let cut = at + rag * 0.6;
+    var hole = slits(cut, vec2<f32>(4.6, 1.3), 0.55 * torn, fine, 0u);
+    hole = max(hole, slits(cut + vec2<f32>(1.9, 0.37), vec2<f32>(2.3, 0.62), 0.75 * torn, fine, 1u));
+    hole = max(hole, slits(cut + vec2<f32>(0.6, 0.11), vec2<f32>(1.0, 0.31), 0.85 * torn, fine, 2u));
+    // Broken water is white: more of it the further it has fallen.
+    let broken = smoothstep(5.0, 34.0, d);
+    let lumps = 0.40 * gout + 0.38 * strand + 0.22 * thread;
+    let white = smoothstep(0.54 - 0.11 * broken, 0.66 - 0.08 * broken, lumps + 0.18 * (1.0 - broken) * (thread - 0.5));
+    // The sheet behind the white: blue-green, seen through, blue in its folds.
+    let fold = smoothstep(0.38, 0.62, 0.6 * gout + 0.4 * strand);
+    var rgb = mix(n.deep.rgb, n.body.rgb, fold * broken);
+    let day = smoothstep(12.0, 30.0, d) * (1.0 - smoothstep(55.0, 120.0, d));
+    rgb = mix(rgb, mix(n.white.rgb, n.day.rgb, day), white);
+    let sheet = mix(0.88, 0.50 + 0.22 * fold, broken);
+    var a = mix(sheet, 0.97, white);
+    if (rope > 0.5) {
+        // The ropes: only the white, sparser.
+        rgb = mix(n.white.rgb, n.day.rgb, day);
+        a = 0.9 * smoothstep(0.54, 0.68, lumps) * smoothstep(3.0, 30.0, d);
+    }
+    a *= 1.0 - 0.96 * hole;
+    // Near the water it breaks up: gone at a height of its own all along it,
+    // so that it stands on nothing and there is no line.
+    let low = height + 11.0 * (noise(vec2<f32>(along.x / 3.5, along.y / 0.18)) - 0.5);
+    a *= smoothstep(5.0, 22.0, low + 14.0 * (lumps - 0.5));
+    // Its sides: torn by what is falling there, so the outline runs.
+    let ragged = water(at + vec2<f32>(5.0, 41.0), vec2<f32>(2.6, 0.45), fine) - 0.5;
     a *= smoothstep(0.0, 0.1, side) * smoothstep(0.12, 0.30, side + 1.2 * ragged + 0.5 * (strand - 0.5));
-    // Dark and smooth where it leaves, whitening as it breaks.
-    let broken = smoothstep(2.0, 45.0, d);
-    let foam = smoothstep(0.45, 0.68, 0.3 * gout + 0.45 * strand + 0.25 * thread);
-    var rgb = mix(n.deep.rgb, n.body.rgb, clamp(broken + 0.5 * foam, 0.0, 1.0));
-    rgb = mix(rgb, n.white.rgb, foam * mix(0.35, 1.0, broken));
-    rgb = mix(rgb, n.white.rgb, rope * 0.45);
+    // The ropes' last metres are spray thrown back up, clump after clump.
+    if (rope > 0.5 && height < 34.0) {
+        let lean = 2.0 * noise(vec2<f32>(uv.x / 6.0, now * 0.7));
+        let tall = fwidth(height);
+        let puff = 0.6 * water(vec2<f32>(uv.x + lean, height - 8.0 * now), vec2<f32>(4.5, 4.0), vec2<f32>(fine.x, tall))
+            + 0.4 * water(vec2<f32>(uv.x - lean, height - 14.0 * now), vec2<f32>(1.4, 1.6), vec2<f32>(fine.x, tall));
+        let top = 1.0 - smoothstep(5.0, 30.0, height);
+        let spray = smoothstep(0.36, 0.64, puff + 0.3 * top - 0.1)
+            * top * smoothstep(0.3, 4.0 + 5.0 * puff, height)
+            * smoothstep(0.0, 0.45, side);
+        rgb = mix(rgb, n.white.rgb, clamp(spray * 2.0, 0.0, 1.0));
+        a = max(a, 0.95 * spray);
+    }
+    return lit(in, rgb, a);
+}
 
+// One size of tear. A cell `size` (metres of the lip, seconds of falling) may
+// hold one slit, pointed at both ends and bowed, wholly inside it; each column
+// of cells is slid its own way along. 1 inside a slit.
+fn slits(at: vec2<f32>, size: vec2<f32>, many: f32, fine: vec2<f32>, seed: u32) -> f32 {
+    let x = at.x / size.x;
+    let column = i32(floor(x));
+    let y = at.y / size.y + hash(vec2<i32>(column, 977 + i32(seed)));
+    let cell = vec2<i32>(column + i32(seed) * 1013, i32(floor(y)));
+    if (hash(cell) > many) {
+        return 0.0;
+    }
+    let r = vec2<f32>(hash(cell + vec2<i32>(311, 17)), hash(cell + vec2<i32>(71, 523)));
+    let p = vec2<f32>(fract(x), fract(y)) - 0.5;
+    let long = 0.30 + 0.19 * r.x;
+    let t = (p.y - (r.y - 0.5) * (0.98 - 2.0 * long)) / long;
+    let end = max(1.0 - t * t, 0.0);
+    let wide = (0.11 + 0.17 * r.y) * end * sqrt(end);
+    let off = abs(p.x - (r.x - 0.5) * 0.3 - (r.y - 0.5) * 0.25 * t * t);
+    let soft = max(fine.x / size.x, 0.02);
+    // Too small for the picture to hold: a thinning, and no sparkle.
+    let keep = clamp(1.6 - 2.5 * soft, 0.0, 1.0);
+    return keep * (1.0 - smoothstep(wide - soft, wide + soft, off)) * step(0.001, end);
+}
+
+// The water round the foot: a boil where it lands, and rings going out from it.
+fn rings(at: vec2<f32>, half: f32, reach: f32, now: f32) -> f32 {
+    let fine = fwidth(at);
+    let off = vec2<f32>(max(abs(at.x) - 0.7 * half, 0.0), at.y - 2.0);
+    let r = length(off);
+    // Round the foot, and out from it.
+    let round = atan2(at.x, at.y + half) * (half + 8.0);
+    let out = r - 5.0 * now;
+    let wave = 0.65 * water(vec2<f32>(round, out), vec2<f32>(8.0, 2.4), fine)
+        + 0.35 * water(vec2<f32>(round + 19.0, out), vec2<f32>(2.5, 1.0), fine);
+    let ring = smoothstep(0.55, 0.70, wave) * (1.0 - smoothstep(0.35 * reach, reach, r));
+    let churn = 0.5 * water(at + vec2<f32>(2.0 * now, -3.1 * now), vec2<f32>(3.2, 3.2), fine)
+        + 0.5 * water(at + vec2<f32>(-2.7 * now, -1.3 * now), vec2<f32>(1.5, 1.5), fine);
+    let boil = smoothstep(0.34, 0.66, churn) * (1.0 - smoothstep(4.0, 15.0, r + 9.0 * (churn - 0.5)));
+    // Nothing at the mesh's own edges.
+    let edge = 1.0 - smoothstep(0.8, 1.0, abs(at.x) / (half + reach));
+    return max(0.6 * ring, 0.95 * boil) * edge * smoothstep(-4.0, 0.0, at.y);
+}
+
+fn lit(in: VertexOutput, rgb: vec3<f32>, a: f32) -> FragmentOutput {
     var pbr_input = pbr_input_new();
     pbr_input.material.flags = STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND | STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;
     pbr_input.world_position = in.world_position;

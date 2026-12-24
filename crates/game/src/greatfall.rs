@@ -14,7 +14,7 @@ use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::render_resource::{
     AsBindGroup, RenderPipelineDescriptor, ShaderRef, ShaderType, SpecializedMeshPipelineError,
 };
-use look::fall::{BODY, BODY_SPEED, DEEP, GRAVITY, LIP_SPEED, ROPE_SPEED, WHITE};
+use look::fall::{BODY, BODY_SPEED, DAY, DEEP, GRAVITY, LIP_SPEED, ROPE_SPEED, WHITE};
 use sim::underfall::rent::{GREAT, Station};
 
 use crate::lightwell::Shimmer;
@@ -31,6 +31,7 @@ pub struct Numbers {
     pub deep: Vec4,
     pub body: Vec4,
     pub white: Vec4,
+    pub day: Vec4,
 }
 
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
@@ -51,6 +52,7 @@ impl Falling {
                 deep: c(DEEP),
                 body: c(BODY),
                 white: c(WHITE),
+                day: c(DAY),
             },
         }
     }
@@ -154,6 +156,27 @@ const ROOM: f32 = 1.3;
 /// How far ahead of the body the ropes fall.
 const AHEAD: f32 = 1.6;
 
+/// How high above the water the spray is thrown, and how far out.
+const SPRAY: f32 = 36.0;
+const SPRAY_OUT: f32 = 8.0;
+/// Quads of the water round the foot, across and out; how far behind the face
+/// they begin, and how high they lie.
+const RINGS: [usize; 2] = [8, 5];
+const BEHIND: f32 = 4.0;
+const ON_WATER: f32 = 0.2;
+
+/// Under the roof the water stands at the box's face, clear of the climb; up in
+/// its hole the rock reaches as far out as the notch, so there it is thrown out
+/// past it, or nobody sees it leave the lip.
+const PROUD: f32 = 4.5;
+const PROUD_FROM: f32 = 105.0;
+const PROUD_BY: f32 = 137.0;
+
+fn proud(y: f32) -> f32 {
+    let t = ((y - PROUD_FROM) / (PROUD_BY - PROUD_FROM)).clamp(0.0, 1.0);
+    PROUD * t * t * (3.0 - 2.0 * t)
+}
+
 /// The rows from the lip to the foot: the water leaves the rim level, a
 /// [`LIP_BEND`] behind the face, and bends over to fall.
 fn rows(stations: &[Station]) -> Vec<Row> {
@@ -207,26 +230,58 @@ fn rows(stations: &[Station]) -> Vec<Row> {
     out
 }
 
-/// The two sheets of a fall, about `centre`. `uv`: metres along the lip from
+/// The rings and the two sheets of a fall, about `centre`. `uv`: metres along the lip from
 /// its middle, metres fallen; `uv_b`: -1 to 1 across the sheet, and which sheet;
 /// the colour's red: how far the whole fall is.
 fn sheets(stations: &[Station], centre: Vec3) -> Mesh {
     let rows = rows(stations);
     let all = rows[rows.len() - 1].d;
     let lip = rows[0].wide * 0.5 * ROOM;
+    let foot = rows[rows.len() - 1].y;
     let (mut p, mut uv, mut uv_b, mut c, mut i) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    // The body first, so that within the one mesh the ropes are laid over it.
+    // The water it lands on first, then the body, then the ropes, so that
+    // within the one mesh each is laid over the last.
+    {
+        let f = &rows[rows.len() - 1];
+        let half = f.wide * 0.5;
+        let reach = f.wide * 0.9 + 12.0;
+        let base = p.len() as u32;
+        for k in 0..=RINGS[1] {
+            // From the fall's face out toward the pit, and a little behind.
+            let out = -BEHIND + (reach + BEHIND) * k as f32 / RINGS[1] as f32;
+            for j in 0..=RINGS[0] {
+                let x = (j as f32 / RINGS[0] as f32 * 2.0 - 1.0) * (half + reach);
+                let at = Vec3::new(f.x + x, f.y + ON_WATER, f.front - out);
+                p.push((at - centre).to_array());
+                uv.push([x, out]);
+                uv_b.push([half, 2.0]);
+                c.push([all, reach, 0.0, 1.0]);
+            }
+        }
+        let n = RINGS[0] as u32 + 1;
+        for k in 0..RINGS[1] as u32 {
+            for j in 0..RINGS[0] as u32 {
+                let a = base + k * n + j;
+                i.extend_from_slice(&[a, a + 1, a + n + 1, a, a + n + 1, a + n]);
+            }
+        }
+    }
     for (sheet, &columns) in COLUMNS.iter().enumerate() {
         let base = p.len() as u32;
         for r in &rows {
             for k in 0..=columns {
                 let v = k as f32 / columns as f32 * 2.0 - 1.0;
                 // Bellied out in the middle: the sides hang back.
+                // Near the water the ropes are thrown out as spray.
+                let flare = (1.0 - (r.y - foot) / SPRAY).clamp(0.0, 1.0).powi(2) * sheet as f32;
                 let at = Vec3::new(
-                    r.x + v * r.wide * 0.5 * ROOM,
+                    r.x + v * r.wide * 0.5 * ROOM * (1.0 + 0.3 * flare),
                     r.y,
-                    r.front + 0.5 * r.thick * v * v - AHEAD * sheet as f32,
+                    r.front + 0.5 * r.thick * v * v * (1.0 - flare)
+                        - proud(r.y)
+                        - AHEAD * sheet as f32
+                        - SPRAY_OUT * flare,
                 );
                 p.push((at - centre).to_array());
                 uv.push([v * lip, r.d]);
