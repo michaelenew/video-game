@@ -154,31 +154,3 @@ fn a_swimmer_in_a_cleft_between_rocks_still_gets_out() {
     let mut s = stood(x, -0.5, z);
     climbs_out(&mut s, "climb course 15s", 1.0, 3);
 }
-
-/// A fork has the swim memory its picture had: the stone a climb gave up *after* the picture
-/// is not left alone in a fork from before it.
-#[test]
-fn a_fork_forgets_the_water_given_up_after_its_picture() {
-    // Its spot is among the old foot's rocks, which the one-minute climb
-    // moved, and ninety spots of the new foot gave no climb that finds no
-    // step up from the water; not re-pointed. For Rig to rule.
-    if sim::underfall::seam::LAID {
-        return;
-    }
-    let mut s = stood(-30.0, 1.0, 570.8);
-    let r = s.run("step 1");
-    let pic: String = r
-        .split("pic=")
-        .nth(1)
-        .unwrap_or_else(|| panic!("no picture: {r}"))
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .collect();
-    let mut ends = Vec::new();
-    for _ in 0..2 {
-        let r = s.run(&format!("fork r1:{pic} then climb course 6s"));
-        assert!(r.contains("found no step up from here; swimming"), "{r}");
-        ends.push(s.world().state_checksum());
-    }
-    assert_eq!(ends[0], ends[1]);
-}

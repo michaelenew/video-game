@@ -24,7 +24,7 @@ pictures. There is no slot-less `play` server and no `blind-playtester` agent an
 | `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call from a pinned copy of the binary (`slotN-play.bin`, picked up again only at `start` or `restart`) (with `--sight $PLAY_SIGHT` when set), logs every call; each run log opens with a `SIGHT` record naming the mode |
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
-| `rig/walk-report.py` | one walk's evidence (sight mode, time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
+| `rig/walk-report.py` | one walk's evidence (sight mode, time played, where it went, wants, lures, stalls, deaths, and what was passed on long walks: lines told and the longest stretch with nothing) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
 | `rig/walk-status.py` | did the run meet the 10:00 minimum (36000 frames from its `start`, or the walk ended: death and kill end it only off the Underfall maps)? if not, the exact message to resume the tester with |
 | `rig/test_*.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
 
@@ -73,11 +73,12 @@ A runner pins the slot: write the scenario name to `rig/slot-start/<N>` (e.g. `e
 `rm` it to unpin), or set `PLAY_START` in the server's `.mcp.json` env for a fixed pin. `play-mcp` reads the file
 (then the variable) at every call, so a runner changes it between runs without restarting servers; the file wins.
 While pinned, `start <other> ...` is refused (`error pinned`, the game never sees it) and `list` shows only the pinned
-scenario and the classes. Any class is allowed. Set it before each tester's first `start`.
+scenario and the classes. A pin that names the class too (`underfall novice`, what `walks.py ready` writes) is kept word for
+word; a pin that is only a scenario takes any one class. Set it before each tester's first `start`.
 
 **Placed starts for water**: `underfall_lake <class>` floats the tester in the lake with the Brackenmaw 11 m
 off and after them, `underfall_range <class>` the same from 26 m off; `underfall_shore <class>` it comes at them on dry land from 26 m; `underfall_plain <class>` stands them by the homes of three bred land creatures; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
-`underfall_stones novice` stands them on a stone by the fall, over the plunge pool; `underfall_climb <class>` stands
+`underfall_stones novice` stands them on a stone by the fall, over the plunge pool; `underfall_root novice` stands them at the low end of the giant trunk's long root; `underfall_climb <class>` stands
 them on the dry land at the fall's foot, facing the way somebody arrives. The game's
 `help` does not name them. For two scenarios in one round, `ready` one and rewrite the other slot's pin file.
 
@@ -86,6 +87,10 @@ them on the dry land at the fall's foot, facing the way somebody arrives. The ga
 1. `python3 rig/walks.py ready <scenario> [class [class class]]` (class `champion` unless given; names from
    the game's `list`). It refuses if a slot is busy or the `play` binary is missing or older than its sources,
    pins the scenario on all three slots and prints three Agent calls.
+   **`--hands`** for a round meant to judge hops: the testers make every jump themselves (`hop`), `climb` is
+   off and `go` only walks. The report then says so, and has a Hops section (count, misses with where,
+   repeats from one place). A marker file beside the pin, `rig/slot-start/N.hands`, which `play-mcp.py`
+   turns into the game's `--hands`.
 2. Send the three calls in **one** message (`subagent_type="blind-playtester-N"`, prompt
    `start <scenario> <class>`). Nothing else: no hints, and nothing to do while they play.
 3. When testers return, `python3 rig/walks.py status`. It finds each slot's transcript itself (the newest

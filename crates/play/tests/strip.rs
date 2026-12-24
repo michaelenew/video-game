@@ -155,7 +155,7 @@ fn the_strip_is_bounded_and_old_pictures_say_so() {
     assert!(kept.contains("fork: run r1.1 from r1:6"), "{kept}");
 }
 
-/// A walk toward the waterfall that a wake cut short, so it is in hand, and
+/// A walk toward the waterfall that a wake or its own time cut short, so it is in hand, and
 /// the picture it ended on.
 fn cut_short() -> (Session, String) {
     let mut s = started();
@@ -165,7 +165,7 @@ fn cut_short() -> (Session, String) {
     s.run("obs");
     let r = s.run("go waterfall 3s");
     assert!(
-        r.contains("woke: new ") && !r.contains("ran=0f"),
+        (r.contains("woke: new ") || r.contains("woke: time ")) && !r.contains("ran=0f"),
         "cut short: {r}"
     );
     let pic = pic_of(&r);

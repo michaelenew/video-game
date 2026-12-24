@@ -40,7 +40,7 @@ const WORLD: u32 = 0x5ea1;
 /// How near a hole's outline a slab's face must be to be its throat.
 const THROAT_AT: f32 = 8.0;
 /// A throat's cell, metres along and up.
-const THROAT_CELL: [f32; 2] = [5.0, 7.0];
+const THROAT_CELL: [f32; 2] = [7.0, 9.0];
 /// How far along a face from where it ends, or from where a neighbour stands
 /// against it, the cut is brought back to the face's plane, metres.
 const THROAT_RAMP: f32 = 4.0;
@@ -222,7 +222,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
     let floor = min.y;
     // ---- The underside ----------------------------------------------------
     // This box's part of the one surface (`forms::pitroof`).
-    super::pitroof::lay(&mut kit, p, centre, (min.x, max.x), (min.z, max.z), &[]);
+    super::pitroof::lay_slab(&mut kit, p, centre, (min.x, max.x), (min.z, max.z));
     // The dark cap above the relief: a hairline between slabs shows rock.
     let cap = look::cave::rock(0.0, 0.0, 0.0).map(|v| v * 0.6);
     let y = floor + RELIEF + 0.5;
