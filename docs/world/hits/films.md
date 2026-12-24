@@ -14,11 +14,10 @@ player's own fighter. The knobs are at the top of `crates/view/src/hits.rs`.
 | Picture | What |
 | --- | --- |
 | [both_kill_string](both_kill_string.gif) | the Champion's sword on a bred animal on dry ground, to the kill |
+| [both_ridgeback_nine](both_ridgeback_nine.gif) | fire blows of 14 on the Ridgeback, Look's marks in: one stream, clear of their ring at the foot |
 | [both_near_far](both_near_far.jpg) | one 65 at 5 m and at 30 m |
 
 Faults seen: on so low a body the numbers and total are at the 13 px floor and
 small on the dark grass; at 30 m the number is larger beside the body than at
 5 m (the floor); other creatures' bars hurt at once stack at the screen's edge.
-Not filmed since Look's place() mend: the Ridgeback.
-
 The other films here are of earlier versions.
