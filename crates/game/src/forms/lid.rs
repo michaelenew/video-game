@@ -121,8 +121,6 @@ struct Vert {
     at: P2,
     /// Was over the rent, and moved onto its outline.
     cut: bool,
-    /// How far from the rent's edge or the near rim, in metres.
-    edge: f32,
 }
 
 /// A face of the edge: two vertices of the grid, and the way out of the lid
@@ -138,6 +136,28 @@ struct Side {
 fn unit(v: P2) -> P2 {
     let l = v[0].hypot(v[1]).max(1e-6);
     [v[0] / l, v[1] / l]
+}
+
+/// **The lid's boxes' share of the roof's one surface.** The columns along
+/// the near rim are cut to the rim's own shaken line, where the torn face
+/// stands, and not to their square ends.
+fn underside(kit: &mut Kit, p: &Palette, o: Vec3, s: u32) {
+    // The mesh's own origin on the map.
+    let origin = Vec3::new(o.x, o.y, o.z);
+    for b in sim::underfall::layout::lid() {
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let (x0, x1) = (f(b.min.x), f(b.max.x));
+        let (mut z0, z1) = (f(b.min.z), f(b.max.z));
+        let mut keep = Vec::new();
+        if z1 <= rent::Z_NEAR as f32 + 0.1 {
+            let (a, c) = (front(s, x0), front(s, x1));
+            z0 = a.min(c);
+            // z - a - (c - a) (x - x0) / (x1 - x0) >= 0
+            let slope = (c - a) / (x1 - x0).max(0.01);
+            keep.push((-slope, 1.0, a - slope * x0));
+        }
+        super::pitroof::lay(kit, p, origin, (x0, x1), (z0, z1), &keep);
+    }
 }
 
 pub(super) fn lid(
@@ -175,15 +195,14 @@ pub(super) fn lid(
         for &x in &xs {
             let mut at = [x, zj.max(front(s, x))];
             let mut cut = false;
-            let (in_box, mut depth) = if at[0] > rx[0] - 1.0
+            let in_box = if at[0] > rx[0] - 1.0
                 && at[0] < rx[1] + 1.0
                 && at[1] > rz[0] - 1.0
                 && at[1] < rz[1] + 1.0
             {
-                let d = depth_in(&outline, at[0], at[1]);
-                (d > 0.0, d)
+                depth_in(&outline, at[0], at[1]) > 0.0
             } else {
-                (false, f32::MIN)
+                false
             };
             if in_box {
                 // Onto the nearest point of the outline.
@@ -196,27 +215,8 @@ pub(super) fn lid(
                 }
                 at = best.1;
                 cut = true;
-                depth = 0.0;
             }
-            // How far it is from the rent's edge (the outline's, on the
-            // ground) and from the lid's near rim.
-            let to_rent = if depth == f32::MIN {
-                // Far from the box of the rent: the box's own distance is
-                // a good enough underestimate there.
-                let dx = (rx[0] - at[0]).max(at[0] - rx[1]).max(0.0);
-                let dz = (rz[0] - at[1]).max(at[1] - rz[1]).max(0.0);
-                dx.hypot(dz)
-            } else if cut {
-                0.0
-            } else {
-                -depth
-            };
-            let to_front = (at[1] - front(s, at[0])).max(0.0);
-            grid.push(Vert {
-                at,
-                cut,
-                edge: to_rent.min(to_front),
-            });
+            grid.push(Vert { at, cut });
         }
     }
     let vert = |i: usize, j: usize| grid[j * nx + i];
@@ -310,70 +310,18 @@ pub(super) fn lid(
     // ---- Heights ------------------------------------------------------------
     // Where the top is solid: the ground is drawn there and nowhere else.
     let ground = summit::Top::new();
-    // The underside's relief: flat along the edge, up to nine metres of rock
-    // standing proud of the ceiling further in.
-    let lift = |x: f32, z: f32, edge: f32| {
-        let n = 0.6 * vnoise(s, x / 70.0, z / 70.0, 11) + 0.4 * vnoise(s, x / 22.0, z / 22.0, 12);
-        smooth(edge / 16.0) * 9.0 * ((n - 0.3).max(0.0) / 0.7)
+    // The underside is the pit's one surface (`forms::pitroof`), and the
+    // face's foot stands a hair above it.
+    let foot = |x: f32, z: f32| {
+        (super::pitroof::FLAT + super::pitroof::height(x, z) + 0.1) - (SHELF_UNDER as f32 + h)
     };
-    let under = |k: usize| {
-        let v = grid[k];
-        -h + lift(v.at[0], v.at[1], v.edge)
-    };
+    let under = |k: usize| foot(grid[k].at[0], grid[k].at[1]);
     let top_y = |x: f32, z: f32| h - 3.0 * vnoise(s, x / 9.0, z / 9.0, 31);
     let turf_lip = p.rent_turf();
-    let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
     let eye = Vec3::from(look::lightwell::EYE);
 
     // ---- The underside ------------------------------------------------------
-    for j in 0..nz - 1 {
-        for i in 0..nx - 1 {
-            if !is_drawn[j * (nx - 1) + i] {
-                continue;
-            }
-            let ks = [
-                j * nx + i,
-                j * nx + i + 1,
-                (j + 1) * nx + i + 1,
-                (j + 1) * nx + i,
-            ];
-            let quad = ks.map(|k| {
-                let a = grid[k].at;
-                local(a[0], under(k), a[1])
-            });
-            let mid = (quad[0] + quad[2]) * 0.5;
-            let edge = ks.iter().map(|&k| grid[k].edge).sum::<f32>() * 0.25;
-            let col = vary(
-                p.rent_bounce(1.0 - (edge / 220.0).clamp(0.0, 1.0)),
-                // Stains in patches tens of metres across, a little broken
-                // up by cell: not a chessboard.
-                0.7 * vnoise(s, (o.x + mid.x) / 38.0, (o.z + mid.z) / 38.0, 16)
-                    + 0.3 * hash01(s, (i * 131 + j) as u32, 13),
-                0.22,
-            );
-            // Far parts of it take the horizon's colour, dimmed: what is lit
-            // from below is not lit by the sky.
-            let far = look::lightwell::haze((o + mid - eye).length());
-            let col = p.hazed(col, horizon.map(|v| v * look::growth::UNDERSIDE_HAZE), far);
-            // Lit from below by the meadow: it takes the light a top does.
-            // Cut back from the great fall's hole, as the roof's slabs are.
-            let at = ks.map(|k| grid[k].at);
-            let up = Vec3::new(0.0, 1.0, 0.0);
-            let Some(cells) = super::fallwall::cut_back(at) else {
-                kit.poly_lit(&quad, -Vec3::Y, up, ceil1(col));
-                continue;
-            };
-            for cell in cells {
-                let part = cell.map(|[u, v]| {
-                    let [x, z] = super::fallwall::between(at, u, v);
-                    let y = quad[0].y + (quad[1].y - quad[0].y) * u;
-                    let far = quad[3].y + (quad[2].y - quad[3].y) * u;
-                    local(x, y + (far - y) * v, z)
-                });
-                kit.poly_lit(&part, -Vec3::Y, up, ceil1(col));
-            }
-        }
-    }
+    underside(kit, p, o, s);
     let under_end = kit.len();
     // ---- The torn face ------------------------------------------------------
     let fr = face_bands(s, (SHELF_TOP - SHELF_UNDER) as f32);
@@ -578,10 +526,8 @@ pub(super) fn lid(
             // its cracks (`sim::underfall::geology`).
             let ceiling = |w: f32| {
                 let (cx, cz) = (x - out[0] * w, z - out[1] * w);
-                (on_lid(cx, cz) && super::throat::from_a_hole(cx, cz) < BY_A_HOLE).then(|| {
-                    let e = (-depth_in(&outline, cx, cz)).max(0.0);
-                    (cx, cz, -h + lift(cx, cz, e) + 0.5)
-                })
+                (on_lid(cx, cz) && super::throat::from_a_hole(cx, cz) < BY_A_HOLE)
+                    .then(|| (cx, cz, foot(cx, cz) + 0.4))
             };
             if k(17) < 0.3 {
                 if let Some((cx, cz, y)) = ceiling(0.5 + 6.0 * k(18)) {
@@ -617,7 +563,7 @@ pub(super) fn lid(
     // The air between the first look and what it sees of the lid: its face
     // and what hangs under it. What stands on top is seen from the top, and
     // takes only the scene's own fog.
-    let horizon = look::tint::linear(horizon);
+    let horizon = look::tint::linear(look::skies::of(ArenaId::UNDERFALL).resolved().horizon);
     growth.lift_normals(0, 0.4);
     above.lift_normals(0, 0.4);
     for (k, from, take) in [
@@ -639,6 +585,9 @@ pub(super) fn lid(
             ]
         });
     }
+    // The cracks the crystals stand in, over the whole pit's roof: in the
+    // lid's mesh, which is always drawn.
+    super::pitcrack::cracks(growth, p, o);
     summit::ground(above, kit, &ground, o, p);
     summit::scatter(above, &ground, o, p);
     summit::backing(kit, &ground, o, p);
