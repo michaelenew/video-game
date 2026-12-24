@@ -205,6 +205,11 @@ pub struct Hold {
     /// **Off the two snapshots' positions**, because a hanging body's velocity
     /// is held at zero -- the shuffle moves it by placing it.
     pub along: f32,
+    /// Frames since the catch, part frames and all.
+    pub time: f32,
+    /// The edge in her hands, where the ground was there to be asked. None
+    /// draws the clip as it is cut.
+    pub rim: Option<crate::ledge::Rim>,
 }
 
 /// How far the body is turned over this snapshot, and about where. See
@@ -377,7 +382,8 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
     // Who swims is a question of the land under them, so it is asked of the
     // terrain, once, and only where there is a map with water on it. The ground
     // is built on the stack, as the simulation's own step builds it.
-    let ground = cur.valley.on.then(|| cur.terrain());
+    let holding = cur.players.iter().any(|p| p.ledge.is_some());
+    let ground = (cur.valley.on || holding).then(|| cur.terrain());
     let mut players = [view_of(&prev.players[0], &cur.players[0], a); MAX_PLAYERS];
     for (slot, (p, c)) in players
         .iter_mut()
@@ -392,6 +398,15 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
                     .is_some_and(|w| w.surface.sub(c.pos.y).to_f32_for_render() >= SUNK_TO_SWIM)
         });
         slot.wade = ground.as_ref().and_then(|g| wade_of(p, c, g, slot));
+        if let (Some(hold), Some(g)) = (slot.ledge.as_mut(), ground.as_ref()) {
+            hold.rim = Some(crate::ledge::Rim::sample(
+                g,
+                c.ledge.edge,
+                slot.pos,
+                slot.facing,
+            ));
+            hold.time = (hold.since as f32 - 1.0 + a).max(0.0);
+        }
         if slot.afloat {
             slot.roll_yaw = dive_yaw(c.action, slot.travel);
         }
@@ -686,6 +701,8 @@ fn hold_of(p: &sim::state::Player, c: &sim::state::Player, facing: [f32; 3]) -> 
         clock: c.ledge.clock,
         since: c.ledge.since,
         along,
+        time: c.ledge.since as f32,
+        rim: None,
     })
 }
 

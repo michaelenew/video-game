@@ -393,6 +393,14 @@ const FADE: f32 = 6.0;
 /// dying: nothing braces a body in the water, so it goes at once.
 const BLOW_FADE: f32 = 2.0;
 
+/// How fast a catch is drawn: a grab should feel caught.
+const CAUGHT_FADE: f32 = 3.0;
+
+/// Is `shape` one of the ledge's (`shape_of`)?
+fn on_a_ledge(shape: Shape) -> bool {
+    (212..=215).contains(&shape)
+}
+
 /// How fast the drawn body turns side-on to a wall, and back: the share of
 /// what is left closed each second, as a rate. About a tenth of a second to
 /// most of the way.
@@ -458,7 +466,13 @@ impl Crossfade {
         // Not on the first picture, and not the same blow crossing the surface.
         let fresh = changed && blow && self.shape != dry && self.shape != Shape::MAX;
         if changed {
-            self.length = if fresh { BLOW_FADE } else { FADE };
+            self.length = if fresh {
+                BLOW_FADE
+            } else if on_a_ledge(shape) && !on_a_ledge(self.shape) {
+                CAUGHT_FADE
+            } else {
+                FADE
+            };
         }
         if fresh {
             // Start a frame in, so the first picture of the blow already has
@@ -498,6 +512,11 @@ impl Crossfade {
         // once, so the blow is drawn where it lands.
         let [strafe, forward] = input.travel;
         let free = matches!(input.action, Action::Free);
+        // On a ledge she faces it square, at once: her hands are on it.
+        if input.ledge.is_some() {
+            self.turn = 0.0;
+            return;
+        }
         let target = match input.wall {
             Some(wall) if !input.bind_pose => wall.turn,
             _ if input.swimming
@@ -654,7 +673,21 @@ pub fn pose_for(input: PoseInput) -> Pose {
         reel_over(&mut pose, input.reel, input.reel_age);
     }
     // Neck, collarbones and toes, which no clip is asked to write.
-    crate::pose::secondary_over(pose, !input.swimming)
+    let pose = crate::pose::secondary_over(pose, !input.swimming);
+    // **A hanging body's hands go on the edge last** (`crate::ledge`): the
+    // collarbones move the shoulders, and the hands are solved from where
+    // they end up.
+    match input.ledge {
+        Some(crate::interp::Hold {
+            rim: Some(rim),
+            along,
+            time,
+            ..
+        }) if input.action == Action::Free && input.health > 0 => {
+            crate::ledge::hold(pose, input.class, &rim, along, time)
+        }
+        _ => pose,
+    }
 }
 
 /// **The reel** (2026-12-16, the art pass A6, from play: "stagger the attacker
@@ -1326,7 +1359,7 @@ fn swim_shove(hips: f32, kick: f32) -> Pose {
 /// How fast along the wall a hanging body has to be going before its hands
 /// go over one another, in metres a second. Under the shuffle's own speed
 /// (`tuning::ledge_shuffle`), over the wobble of a body settling on its edge.
-const SHUFFLING: f32 = 0.3;
+pub(crate) const SHUFFLING: f32 = 0.3;
 
 /// What a body on a ledge is doing, in the terms the clips are cut in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1352,13 +1385,14 @@ fn on_the_ledge(hold: crate::interp::Hold) -> Holding {
 /// The catch -- the frames the simulation spends settling the body from its
 /// fall into the hang -- is the hang itself: the shape changes from the fall's
 /// to the hang's on the frame of the catch, and the cross-fade is the settle.
-/// The shuffle is one clip moving to her right, and played backwards it moves
+/// The hands are then laid on the edge as it is and the body hung from them
+/// (`crate::ledge`). The shuffle is one clip moving to her right, and played backwards it moves
 /// to her left: a planted hand slides one way across the body, and time run
 /// the other way slides it the other. The climb is indexed by the
 /// simulation's own clock, because the body is carried along the climb's path
 /// by it, frame by frame.
 fn ledge(hold: crate::interp::Hold) -> Pose {
-    match on_the_ledge(hold) {
+    let cut = match on_the_ledge(hold) {
         Holding::Hang => Clip::LedgeHang.at(hold.since as u32),
         Holding::Shuffle { right } => {
             let len = Clip::LedgeShuffle.length() as u32;
@@ -1366,7 +1400,8 @@ fn ledge(hold: crate::interp::Hold) -> Pose {
             Clip::LedgeShuffle.at(if right { at } else { (len - at) % len })
         }
         Holding::Climb => Clip::LedgeClimb.at(hold.clock.saturating_sub(1) as u32),
-    }
+    };
+    cut
 }
 
 /// How far off the face the kick runs, in metres: the kick clip is indexed

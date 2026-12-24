@@ -1549,6 +1549,8 @@ fn on_a_ledge(grip: sim::state::Grip, clock: u8, since: u8, along: f32) -> PoseI
             clock,
             since,
             along,
+            time: since as f32,
+            rim: None,
         }),
         ..input_at(Action::Free, 0.0, 40)
     }
