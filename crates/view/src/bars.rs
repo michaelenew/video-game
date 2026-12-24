@@ -36,6 +36,29 @@ pub const BODY: [f32; 2] = [68.0, 8.0];
 /// Unhurt and not fighting: thin, and dim.
 pub const THIN: [f32; 2] = [40.0, 3.0];
 pub const THIN_ALPHA: f32 = 0.65;
+
+/// A bar's width and height by what it is over: a monster, any other body,
+/// one unhurt and not fighting.
+#[derive(Clone, Copy, Debug)]
+pub struct Sizes {
+    pub wide: [f32; 2],
+    pub body: [f32; 2],
+    pub thin: [f32; 2],
+}
+
+pub const SIZES: Sizes = Sizes {
+    wide: WIDE,
+    body: BODY,
+    thin: THIN,
+};
+/// **On trial, with the numbers** (`crate::hits`; the owner, 2026-12-24:
+/// "just wide enough it's easily discernible but doesn't grab attention").
+pub const SLIM: Sizes = Sizes {
+    wide: [100.0, 4.5],
+    body: [46.0, 4.0],
+    thin: [30.0, 2.5],
+};
+
 /// The thin second line, for a creature that can be knocked down.
 pub const POISE_HIGH: f32 = 3.0;
 /// The bar's bottom edge, this far over the crown on the screen.
@@ -470,6 +493,15 @@ fn ceiling(x: f32, k: f32) -> f32 {
         .fold(MARGIN * k, |y, corner| y.max(corner[1] * k))
 }
 
+/// **The middle of a total `size` pixels high over this bar**, on a screen
+/// whose scale is `k`: always over it, never under.
+pub fn over(bar: &Bar, size: f32, k: f32) -> [f32; 2] {
+    [
+        bar.x + bar.w * 0.5,
+        bar.y - crate::hits::TOTAL_GAP * k - size * 0.5,
+    ]
+}
+
 /// Put the bars on a screen `size` pixels wide and tall. Those struck or
 /// hurt are placed first, then the nearest; a thin bar that would lie on one
 /// already placed is left out, and a full one is stacked above it.
@@ -479,7 +511,112 @@ pub fn layout(
     fills: &[Option<Fill>; SLOTS],
     seen: &[Option<Projected>; SLOTS],
 ) -> [Option<Bar>; SLOTS] {
+    layout_of(SIZES, size, creatures, fills, seen)
+}
+
+/// The player's own fighter on the screen, pixels: what no bar lies on.
+#[derive(Clone, Copy, Debug)]
+pub struct Own {
+    pub lo: [f32; 2],
+    pub hi: [f32; 2],
+}
+
+/// How long, in simulation frames, a bar stays lifted off the fighter after
+/// the two have come apart.
+pub const HOLD: u32 = 24;
+/// The air kept between a lifted bar and the fighter's head, and how much
+/// further apart a lifted one has to come before it counts as apart. Pixels
+/// at 760 tall.
+const NEAR: f32 = 8.0;
+
+/// **What keeps a lifted bar from flickering**: the frame each slot is held
+/// lifted until.
+#[derive(Clone, Copy, Debug)]
+pub struct Steady {
+    until: [u32; SLOTS],
+}
+
+impl Default for Steady {
+    fn default() -> Steady {
+        Steady { until: [0; SLOTS] }
+    }
+}
+
+impl Steady {
+    /// Where `bar` (with `room` over it) goes: itself, or over the head of
+    /// `own` while it would lie on them and for [`HOLD`] frames after.
+    fn lift(&mut self, slot: usize, bar: &Bar, room: f32, own: Own, frame: u32, k: f32) -> f32 {
+        let until = self.until[slot];
+        // A clock that has gone back holds nothing.
+        let held = until > frame && until - frame <= HOLD;
+        let grow = if held { 2.0 * NEAR * k } else { 0.0 };
+        let on = bar.x < own.hi[0] + grow
+            && bar.x + bar.w > own.lo[0] - grow
+            && bar.y - room < own.hi[1] + grow
+            && bar.y + bar.h > own.lo[1] - grow;
+        if on {
+            self.until[slot] = frame + HOLD;
+        }
+        if on || held {
+            bar.y.min(own.lo[1] - NEAR * k - bar.h)
+        } else {
+            bar.y
+        }
+    }
+}
+
+/// The same, with bars of these sizes.
+pub fn layout_of(
+    sizes: Sizes,
+    size: [f32; 2],
+    creatures: &Creatures,
+    fills: &[Option<Fill>; SLOTS],
+    seen: &[Option<Projected>; SLOTS],
+) -> [Option<Bar>; SLOTS] {
+    layout_under(0.0, sizes, size, creatures, fills, seen)
+}
+
+/// The same, leaving `room` pixels (at 760 tall) clear over every bar for
+/// what stands there: a running total (`crate::hits`). A bar against the top
+/// of the screen, or under the player's own, comes down by as much.
+pub fn layout_under(
+    room: f32,
+    sizes: Sizes,
+    size: [f32; 2],
+    creatures: &Creatures,
+    fills: &[Option<Fill>; SLOTS],
+    seen: &[Option<Projected>; SLOTS],
+) -> [Option<Bar>; SLOTS] {
+    let mut steady = Steady::default();
+    layout_clear(
+        room,
+        sizes,
+        size,
+        creatures,
+        fills,
+        seen,
+        None,
+        &mut steady,
+        0,
+    )
+}
+
+/// The same, and **no bar lies on the player's own fighter**: `own` is their
+/// box on the screen (none when they are off it) and `frame` the simulation's.
+#[allow(clippy::too_many_arguments)]
+pub fn layout_clear(
+    room: f32,
+    sizes: Sizes,
+    size: [f32; 2],
+    creatures: &Creatures,
+    fills: &[Option<Fill>; SLOTS],
+    seen: &[Option<Projected>; SLOTS],
+    own: Option<Own>,
+    steady: &mut Steady,
+    frame: u32,
+) -> [Option<Bar>; SLOTS] {
     let k = (size[1] / 760.0).clamp(0.6, 2.5);
+    let room = room * k;
     let mut order = [(0u8, 0.0f32, 0usize); SLOTS];
     let mut n = 0;
     for i in 0..SLOTS {
@@ -513,9 +650,9 @@ pub fn layout(
         };
         let full = rank < 3;
         let [w, h] = match (full, c.big) {
-            (false, _) => THIN,
-            (true, true) => WIDE,
-            (true, false) => BODY,
+            (false, _) => sizes.thin,
+            (true, true) => sizes.wide,
+            (true, false) => sizes.body,
         };
         let (w, h) = (w * k, h * k);
         let (cx, cy) = match p.crown {
@@ -528,7 +665,6 @@ pub fn layout(
         let mut y = cy - h;
         let held = p.crown.is_none() || y < margin || (cx - w * 0.5 - x).abs() > 0.5;
         y = y.clamp(margin, (size[1] - margin - h).max(margin));
-        y = y.max(ceiling(x, k));
         let mut bar = Bar {
             x,
             y,
@@ -539,11 +675,22 @@ pub fn layout(
             poise: c.poise.filter(|_| full),
             held,
         };
+        // Off the player's own fighter first, then held on the screen.
+        if let Some(own) = own {
+            bar.y = steady.lift(i, &bar, room, own, frame, k);
+        }
+        // The corner is the player's own, for what stands over the bar too.
+        bar.y = bar.y.max(ceiling(bar.x, k) + room);
         // Stacked upward, and downward once there is no room above.
         let (mut clear, mut down) = (false, false);
-        let step = bar.h + POISE_HIGH + 3.0;
+        let step = bar.h + POISE_HIGH + 3.0 + room;
         for _ in 0..8 {
-            let Some(under) = out.iter().flatten().find(|o| bar.overlaps(o)) else {
+            let tall = |b: &Bar| Bar {
+                y: b.y - room,
+                h: b.h + room,
+                ..*b
+            };
+            let Some(under) = out.iter().flatten().find(|o| tall(&bar).overlaps(&tall(o))) else {
                 clear = true;
                 break;
             };
@@ -551,9 +698,9 @@ pub fn layout(
                 break;
             }
             let up = under.y - step;
-            down |= up < ceiling(bar.x, k);
+            down |= up < ceiling(bar.x, k) + room;
             bar.y = if down {
-                under.y + under.h + POISE_HIGH + 3.0
+                under.y + under.h + POISE_HIGH + 3.0 + room
             } else {
                 up
             };

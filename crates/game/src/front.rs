@@ -175,6 +175,11 @@ impl Front {
         self.stack.last().copied()
     }
 
+    /// The two faces are egui's to draw with.
+    pub fn dressed(&self) -> bool {
+        self.dressed
+    }
+
     /// Is any screen up?
     pub fn up(&self) -> bool {
         !self.stack.is_empty()
@@ -255,7 +260,7 @@ const CREAM: egui::Color32 = egui::Color32::from_rgb(243, 234, 216);
 const DIM: egui::Color32 = egui::Color32::from_rgb(168, 160, 146);
 const GOLD: egui::Color32 = egui::Color32::from_rgb(222, 184, 116);
 
-fn words(size: f32) -> egui::FontId {
+pub fn words(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("words".into()))
 }
 
