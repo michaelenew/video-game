@@ -219,15 +219,23 @@ fn hands_mode_refuses_the_climb_and_never_jumps() {
     let r = s.run("climb course 30s");
     assert!(r.contains("the jumps are your own"), "{r}");
     assert_eq!(t, s.world().frame);
-    let mut jumped = false;
-    // The first rest, a stone no walk reaches.
-    let (x, z) = sim::underfall::seam::RESTS[0].at;
-    s.run(&format!("look at {} {}; step 30", x / 100, z / 100));
-    for _ in 0..4 {
-        let r = s.run(&format!("go {} {} 30s", x / 100, z / 100));
-        jumped |= r.contains("a jump from here on is yours");
-    }
-    assert!(jumped, "`go` never came to a jump on the climb");
+    // Between two stones 47 m up there is a jump, or a fall no walk takes: it stays put.
+    let (one, next) = (
+        &sim::underfall::seam::STONES[5],
+        &sim::underfall::seam::STONES[6],
+    );
+    let cm = |v: i32| v as f32 / 100.0;
+    stand(&mut s, cm(one.at.0), cm(one.top), cm(one.at.1));
+    s.run("wake -new; look round");
+    let y = s.world().players[0].pos.y;
+    let r = s.run(&format!("go {} {} 30s", cm(next.at.0), cm(next.at.1)));
+    assert!(r.contains("woke: cannot"), "{r}");
+    assert_eq!(y, s.world().players[0].pos.y, "{r}");
+    // By the wreck a hop is on the way, and is the tester's.
+    let mut s = novice();
+    s.set_hands(true);
+    let r = s.run("do goto -34 34 30s");
+    assert!(r.contains("a jump from here on is yours"), "{r}");
     let help = s.help();
     assert!(help.contains("every jump is your own"), "{help}");
     assert!(!help.contains("climb <target>"), "{help}");

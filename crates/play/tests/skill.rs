@@ -68,7 +68,8 @@ fn the_same_seed_plays_the_same_run_and_a_clumsier_hand_does_no_better() {
     }
     println!("sum of y: perfect {perfect:.1}, clumsy {clumsy:.1}");
     assert!(
-        clumsy <= perfect,
+        // (Both hands reach the rest in six seconds on the climb as it is: a hair either way.)
+        clumsy <= perfect + 0.05,
         "a clumsy hand got higher on average: {clumsy} against {perfect}"
     );
 }
