@@ -409,13 +409,14 @@ pub fn aloft_step(now: Fx, target: Fx) -> Fx {
 /// on screen and this does not argue with them; it only declines to follow one
 /// upward for a while.
 pub fn ball(pitch: Fx, aloft: Fx, clear: Fx) -> Ball {
-    ball_and_lift(pitch, aloft, clear).0
+    ball_and_lift(pitch, aloft, clear, t::water_float()).0
 }
 
 /// [`ball`], and how far the eye is **raised** rather than brought in where
 /// the floor is close (`Eye bubble, may rise this far`): the second thing
-/// the eye is placed with.
-fn ball_and_lift(pitch: Fx, aloft: Fx, clear: Fx) -> (Ball, Fx) {
+/// the eye is placed with. `water` is how far over the feet the water's
+/// surface is, for a swimmer; nobody else's is read.
+fn ball_and_lift(pitch: Fx, aloft: Fx, clear: Fx, water: Fx) -> (Ball, Fx) {
     let (down, up) = limits();
     let pitch = pitch.clamp(down.neg(), up);
     let z = edges()
@@ -431,7 +432,7 @@ fn ball_and_lift(pitch: Fx, aloft: Fx, clear: Fx) -> (Ball, Fx) {
     // The rise is a thing of the ground: in the air the eye is on the head
     // and the crosshair on the fighter, as it always was.
     let ground = Fx::ONE.sub(aloft.clamp(Fx::ZERO, Fx::ONE));
-    let (radius, lift) = let_out_lifted(&held, pitch, clear, ground);
+    let (radius, lift) = let_out_lifted(&held, pitch, clear, ground, water);
     (Ball { radius, ..held }, lift)
 }
 
@@ -483,7 +484,12 @@ fn opened(room: Fx) -> Fx {
     } else {
         Fx::ZERO
     };
-    // `u * u * (3 - 2u)`: flat at both ends.
+    eased_share(u)
+}
+
+/// `u * u * (3 - 2u)`: nought to one, flat at both ends.
+fn eased_share(u: Fx) -> Fx {
+    let u = u.clamp(Fx::ZERO, Fx::ONE);
     u.mul(u).mul(Fx::from_int(3).sub(u.mul(Fx::from_int(2))))
 }
 
@@ -518,8 +524,24 @@ fn opened(room: Fx) -> Fx {
 /// What it does not see is anything but the floor: a wall or a ledge behind
 /// the fighter is the drawn camera's to pull in from, as it always was in
 /// third person (`view::camera`).
-fn let_out_lifted(ball: &Ball, pitch: Fx, clear: Fx, ground: Fx) -> (Fx, Fx) {
+///
+/// **A swimmer's is another rule** (2026-12-24, `clear` below nought: see
+/// [`clear_afloat`]): the whole sphere at every look, and the eye **raised** to
+/// just over the water where the sphere would have it lower. As a body with no
+/// room under it, a swimmer looking up had the eye brought into the head and
+/// was not drawn; as a body in the air, the eye went under the lake.
+fn let_out_lifted(ball: &Ball, pitch: Fx, clear: Fx, ground: Fx, water: Fx) -> (Fx, Fx) {
     let sphere = metres(V::Sphere);
+    if clear.raw() < 0 {
+        let share = eased_share(clear.neg());
+        let radius = ball
+            .radius
+            .add(sphere.sub(ball.radius).max(Fx::ZERO).mul(share));
+        let (_, sin_e) = elevation(ball, pitch);
+        let stands = ball.centre.add(radius.mul(sin_e));
+        let least = water.add(eye_over_water());
+        return (radius, least.sub(stands).max(Fx::ZERO).mul(share));
+    }
     if ball.radius.raw() >= sphere.raw() {
         return (ball.radius, Fx::ZERO);
     }
@@ -617,10 +639,57 @@ pub fn room_behind(pos: V3, look: Option<Input>, arena: &crate::arena::Terrain) 
 /// floor late would already be in it. Up by at most `Eye bubble, most it opens
 /// a frame`, because stepping off a ledge puts the floor metres away in one
 /// frame, and the camera would follow it out in that frame.
+///
+/// Out of the water, what was let out over it ([`clear_afloat`]) comes in a
+/// frame at a time; or, thrown so high that no floor is near the eye, is
+/// carried over as the room that lets out as much.
 pub fn clear_step(now: Fx, height: Fx) -> Fx {
     let height = height.max(Fx::ZERO);
+    if now.raw() < 0 {
+        let as_room = metres(V::EyeBubbleSoft).mul(now.neg());
+        if height.raw() >= metres(V::Sphere).raw() {
+            return as_room;
+        }
+        return now.add(AFLOAT_A_FRAME).min(Fx::ZERO);
+    }
     let rate = metres(V::EyeBubbleRate).max(Fx::ZERO);
     height.min(now.add(rate))
+}
+
+/// How much of the way between the ground's camera and a swimmer's a frame
+/// goes, either way: half a second for all of it.
+const AFLOAT_A_FRAME: Fx = Fx::ratio(1, 30);
+
+/// How far over the water the eye is kept.
+pub fn eye_over_water() -> Fx {
+    metres(V::EyeOverWater)
+}
+
+/// **[`clear_step`] for a swimmer**: below nought, and by how much of the
+/// swimmer's camera is in effect, down to one below. The surface is where a
+/// swimmer's feet say it is (`tuning::water_float` over them), so a share is
+/// all there is to keep. One let out of the head in the air already
+/// ([`let_out_share`], at this look) goes on from there, and does not come
+/// into it on the way.
+pub fn clear_afloat(now: Fx, look: Option<Input>, aloft: Fx) -> Fx {
+    let share = if now.raw() > 0 {
+        let pitch = look.map_or(Fx::ZERO, |l| l.pitch_turns());
+        let out = let_out_share(pitch, aloft, now);
+        // Which share eases to that: halved down to it.
+        let (mut lo, mut hi) = (Fx::ZERO, Fx::ONE);
+        for _ in 0..10 {
+            let mid = Fx::from_raw((lo.raw() + hi.raw()) / 2);
+            if eased_share(mid).raw() < out.raw() {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        hi
+    } else {
+        now.neg()
+    };
+    share.add(AFLOAT_A_FRAME).min(Fx::ONE).neg()
 }
 
 /// Where the eye is, for a fighter at `pos` looking this way.
@@ -635,9 +704,15 @@ pub fn clear_step(now: Fx, height: Fx) -> Fx {
 /// may know it -- `state::Player::clear`, nought standing -- which is how far
 /// the bubble lets the eye back out of the head looking up: see [`let_out`].
 pub fn eye(pos: V3, look: Input, aloft: Fx, clear: Fx) -> V3 {
+    // A swimmer's feet hang this far under the surface.
+    eye_with(pos, look, aloft, clear, t::water_float())
+}
+
+/// [`eye`], told how far over the feet a swimmer's water is.
+fn eye_with(pos: V3, look: Input, aloft: Fx, clear: Fx, water: Fx) -> V3 {
     let (down, up) = limits();
     let pitch = look.pitch_turns().clamp(down.neg(), up);
-    let (ball, lift) = ball_and_lift(pitch, aloft, clear);
+    let (ball, lift) = ball_and_lift(pitch, aloft, clear, water);
     let (cos_e, sin_e) = elevation(&ball, pitch);
 
     let along = V3::from_turns(look.aim_turns());
@@ -663,8 +738,23 @@ pub fn eye(pos: V3, look: Input, aloft: Fx, clear: Fx) -> V3 {
 /// The drawn camera starts from this one too (`view::camera`), so the
 /// crosshair and the eye stay the same line under a vault.
 pub fn eye_under(pos: V3, look: Input, aloft: Fx, clear: Fx, arena: &crate::arena::Terrain) -> V3 {
-    let mut at = eye(pos, look, aloft, clear);
+    // Where the ground says the surface is, which a swimmer still coming to
+    // her line, or just out on a bank, is not yet at.
+    let water = (clear.raw() < 0)
+        .then(|| arena.water_surface_at(pos.x, pos.z))
+        .flatten()
+        .map_or(t::water_float(), |s| s.sub(pos.y));
+    let mut at = eye_with(pos, look, aloft, clear, water);
     let head = pos.y.add(t::body_height());
+    // **Nor under water**: in the air over a lake the floor the sphere is let
+    // out over is the bed. (A swimmer's is over it already, and this holds it
+    // there as she comes to her line.) Not asked standing, where the bubble
+    // holds.
+    if clear.raw() != 0
+        && let Some(surface) = arena.water_surface_at(at.x, at.z)
+    {
+        at.y = at.y.max(surface.add(eye_over_water()));
+    }
     // Sloped rather than a footprint test, so the eye moves continuously as
     // it or the body passes an edge: see `Terrain::ceiling_near`.
     let slope = t::eye_ceiling_slope();
