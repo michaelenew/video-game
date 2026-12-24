@@ -222,12 +222,16 @@ pub fn slung(p: &Player, chest: V3, hips: V3, facing: V3) -> Option<Scythe> {
     let haft = crate::fx(sim::tuning::body_height()) * STANDS;
     let butt = math::add(
         math::add(hips, math::scale(back, BEHIND)),
-        math::scale(along, -0.3),
+        math::scale(along, -SLUNG_LOW),
     );
     let neck = math::add(butt, math::scale(along, haft));
     let tip = math::add(neck, math::scale(side, haft * HEAD));
     Some(set(butt, chest, neck, tip, along, resting.width, BREADTH))
 }
+
+/// How far below the hips a slung scythe's butt hangs, along the trunk: far
+/// enough that its blade is at the back of the head, not a mast past it.
+const SLUNG_LOW: f32 = 0.85;
 
 /// How far off the spine a slung scythe lies, in metres.
 const BEHIND: f32 = 0.19;
