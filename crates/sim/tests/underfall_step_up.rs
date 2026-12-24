@@ -200,7 +200,9 @@ fn a_tape_that_starts_at_the_stop_replays_to_the_same_world() {
 fn ride_out(w: &mut World) {
     use sim::underfall::seam;
     let m = |v: i32| Fx::ratio(v, 100);
-    let rest = seam::RESTS[seam::RESTS.len() - 1].middle().sub(w.map_origin());
+    let rest = seam::RESTS[seam::RESTS.len() - 1]
+        .middle()
+        .sub(w.map_origin());
     let p = &mut w.players[0];
     p.pos = rest;
     p.vel = V3::ZERO;

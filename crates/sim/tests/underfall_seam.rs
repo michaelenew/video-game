@@ -111,6 +111,27 @@ fn climb(w: &mut World, k: usize, n: u16) {
     panic!("slab {k} stopped at {} of {n}", w.lifts[k]);
 }
 
+/// `seam::burst` names the stones between a rest and the next, in order.
+#[test]
+fn the_bursts_are_the_stones_between_the_rests() {
+    for k in 0..RESTS.len() {
+        let b = seam::burst(k);
+        if k % 2 == 0 {
+            assert!(b.is_empty());
+            continue;
+        }
+        let next = &RESTS[k + 1];
+        assert!(b.len() >= 4, "{k}: {b:?}");
+        let mut under = RESTS[k].top;
+        for i in b.clone() {
+            let top = seam::STONES[i].top;
+            assert!(top >= under && top <= next.top, "{k}: stone {i}");
+            under = top;
+        }
+        assert_eq!(seam::STONES[b.end - 1].top, next.top);
+    }
+}
+
 /// What became of a body that left the ground.
 #[derive(Debug)]
 struct End {

@@ -6,6 +6,7 @@
 //!
 //! Level data, no state: integers, centimetres of the map.
 
+use super::crystals::Cluster;
 use crate::arena::{Material, Solid, cm};
 use crate::drift::{Drift, Kind};
 use crate::fixed::Fx;
@@ -136,7 +137,68 @@ pub const OUT: ((i32, i32), i32) = ((-2720, 55800), 120);
 pub const SLAB_THICK: i32 = 60;
 /// A crystal: how far into the stone it starts, how tall, how thick at the
 /// foot and at the tip.
-const CRYSTAL: (i32, i32, i32, i32) = (30, 320, 45, 15);
+const CRYSTAL: (i32, i32, i32, i32) = (30, 220, 22, 8);
+/// Where the crystal of rest `k` stands: on its top, map metres.
+pub fn crystal_at(k: usize) -> V3 {
+    let r = &RESTS[k];
+    V3::new(
+        cm(r.at.0 + r.crystal.0),
+        cm(r.top),
+        cm(r.at.1 + r.crystal.1),
+    )
+}
+
+/// **The burst after rest `k`**: the stones of [`STONES`], in order, hopped
+/// from it on the way to the slab of the next rest -- the next rest's own
+/// stone or stones last. Empty where a slab leaves rest `k` (the even ones).
+pub fn burst(k: usize) -> core::ops::Range<usize> {
+    let first = |rest: usize| {
+        let r = &RESTS[rest];
+        STONES.iter().position(|s| s.at == r.at && s.top == r.top)
+    };
+    let end = |rest: usize| {
+        let r = &RESTS[rest];
+        STONES.iter().rposition(|s| s.top == r.top)
+    };
+    match k {
+        // A slab leaves rests 0, 2, 4 and 6.
+        _ if k % 2 == 0 => 0..0,
+        _ => match (end(k), end(k + 1), first(k + 1)) {
+            (Some(a), Some(b), Some(_)) => a + 1..b + 1,
+            _ => 0..0,
+        },
+    }
+}
+
+/// The great light drawn about each rest's crystal
+/// (`super::crystals::table`): its size (metres to the longest shard), the
+/// last one's, and its lean, hundredths of a metre in every metre up.
+const LIGHT: (u8, u8, i32) = (6, 8, 8);
+
+/// **The seven lights that climb beside the fall**: one cluster standing on
+/// each rest, growing up where its solid crystal is. Lit from the start until
+/// the drawing has a dark one.
+pub fn lights() -> impl Iterator<Item = Cluster> {
+    let n = if LAID { RESTS.len() } else { 0 };
+    (0..n).map(|k| {
+        let r = &RESTS[k];
+        let size = if k + 1 == RESTS.len() {
+            LIGHT.1
+        } else {
+            LIGHT.0
+        };
+        // Each leans its own way, a little: away from the stone's middle.
+        let lean = |v: i32| Fx::ratio(if v < 0 { -LIGHT.2 } else { LIGHT.2 }, 100);
+        Cluster {
+            at: crystal_at(k),
+            dir: V3::new(lean(r.crystal.0), Fx::ONE, lean(r.crystal.1)).normalized(),
+            size,
+            seed: (k as u32).wrapping_mul(0x9E37_79B9),
+            over_water: true,
+        }
+    })
+}
+
 /// The climb's own ground, where a fall is caught: `(x0, x1, z0, z1)`.
 pub const GROUND: (i32, i32, i32, i32) = (-4500, 4000, 51000, 60000);
 
