@@ -1053,7 +1053,10 @@ pub fn solid_mesh(
                 );
                 return Some((mesh, None, at));
             }
-            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock && size.y < 12.0 {
+            if look.id == ArenaId::UNDERFALL
+                && solid.material == Material::Rock
+                && !crate::forms::is_trunk(solid)
+            {
                 // **A layer of a shore boulder** (`sim::underfall::cover`),
                 // not a stem: lumpy, worn, its lumps those of its height.
                 let mesh = crate::forms::shore::boulder(
@@ -1069,7 +1072,7 @@ pub fn solid_mesh(
                 // **A stem that stands wholly behind the wall that ends the
                 // pit is drawn by nobody**: no sight line reaches it
                 // (docs/world/look19/solid/README.md).
-                if fx(solid.min.z) > sim::underfall::roof::WALL_Z as f32 {
+                if !crate::forms::is_stem(solid) {
                     return None;
                 }
                 let mesh = crate::forms::stem(solid, palette);

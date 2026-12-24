@@ -60,10 +60,12 @@ pub(super) fn origin(size: Vec3) -> Vec3 {
     )
 }
 
-/// Where the lid's near rim is at `x`: the data's, a little shaken.
-fn front(s: u32, x: f32) -> f32 {
+/// Where the lid's near rim is at `x`: the data's, a little shaken. The shake
+/// is its own and not the mesh's seed's: the rock under the roof is laid for
+/// every box at once (`pitroof`), whoever asks first.
+fn front(x: f32) -> f32 {
     let xi = x.round() as i32;
-    rent::front_z(xi) as f32 + 2.0 * (vnoise(s, x / 9.0, 0.5, 41) - 0.5)
+    rent::front_z(xi) as f32 + 2.0 * (vnoise(7919, x / 9.0, 0.5, 41) - 0.5)
 }
 
 /// The outline, sampled every few metres and shaken: where the lid ends over
@@ -138,26 +140,31 @@ fn unit(v: P2) -> P2 {
     [v[0] / l, v[1] / l]
 }
 
-/// **The lid's boxes' share of the roof's one surface.** The columns along
-/// the near rim are cut to the rim's own shaken line, where the torn face
+/// **The lid's boxes, as the roof's one surface lies over each**: the columns
+/// along the near rim cut to the rim's own shaken line, where the torn face
 /// stands, and not to their square ends.
-fn underside(kit: &mut Kit, p: &Palette, o: Vec3, s: u32) {
-    // The mesh's own origin on the map.
-    let origin = Vec3::new(o.x, o.y, o.z);
-    for b in sim::underfall::layout::lid() {
-        let f = |v: sim::Fx| v.to_f32_for_render();
-        let (x0, x1) = (f(b.min.x), f(b.max.x));
-        let (mut z0, z1) = (f(b.min.z), f(b.max.z));
-        let mut keep = Vec::new();
-        if z1 <= rent::Z_NEAR as f32 + 0.1 {
-            let (a, c) = (front(s, x0), front(s, x1));
-            z0 = a.min(c);
-            // z - a - (c - a) (x - x0) / (x1 - x0) >= 0
-            let slope = (c - a) / (x1 - x0).max(0.01);
-            keep.push((-slope, 1.0, a - slope * x0));
-        }
-        super::pitroof::lay(kit, p, origin, (x0, x1), (z0, z1), &keep);
-    }
+pub(super) fn under() -> Vec<super::pitroof::Over> {
+    sim::underfall::layout::lid()
+        .iter()
+        .map(|b| {
+            let f = |v: sim::Fx| v.to_f32_for_render();
+            let (x0, x1) = (f(b.min.x), f(b.max.x));
+            let (mut z0, z1) = (f(b.min.z), f(b.max.z));
+            let mut keep = Vec::new();
+            if z1 <= rent::Z_NEAR as f32 + 0.1 {
+                let (a, c) = (front(x0), front(x1));
+                z0 = a.min(c);
+                // z - a - (c - a) (x - x0) / (x1 - x0) >= 0
+                let slope = (c - a) / (x1 - x0).max(0.01);
+                keep.push((-slope, 1.0, a - slope * x0));
+            }
+            super::pitroof::Over {
+                x: (x0, x1),
+                z: (z0, z1),
+                keep,
+            }
+        })
+        .collect()
 }
 
 pub(super) fn lid(
@@ -193,7 +200,7 @@ pub(super) fn lid(
     let mut grid: Vec<Vert> = Vec::with_capacity(nx * nz);
     for &zj in &zs {
         for &x in &xs {
-            let mut at = [x, zj.max(front(s, x))];
+            let mut at = [x, zj.max(front(x))];
             let mut cut = false;
             let in_box = if at[0] > rx[0] - 1.0
                 && at[0] < rx[1] + 1.0
@@ -321,7 +328,7 @@ pub(super) fn lid(
     let eye = Vec3::from(look::lightwell::EYE);
 
     // ---- The underside ------------------------------------------------------
-    underside(kit, p, o, s);
+    super::pitroof::lay_lid(kit, p, o);
     let under_end = kit.len();
     // ---- The torn face ------------------------------------------------------
     let fr = face_bands(s, (SHELF_TOP - SHELF_UNDER) as f32);
