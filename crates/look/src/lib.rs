@@ -29,6 +29,7 @@ pub mod edge;
 pub mod eyeview;
 pub mod fall;
 pub mod fallen;
+pub mod flash;
 pub mod growth;
 pub mod hide;
 pub mod hunter;

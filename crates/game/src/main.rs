@@ -48,6 +48,7 @@ mod dens;
 mod empties;
 mod falls;
 mod far_waders;
+mod flash;
 mod forms;
 mod front;
 mod fx;
@@ -596,6 +597,8 @@ fn assemble(app: &mut App) {
         .add_systems(Update, wild::place.after(sighted::update))
         .add_systems(Update, wild::place_mites.after(wild::place))
         .add_systems(Update, wild::place_slabs.after(wild::place))
+        .add_systems(Startup, flash::setup)
+        .add_systems(Update, flash::draw.after(wild::place))
         .add_systems(Update, brackenmaw::place.after(sighted::update))
         // The Meadow's far herds, one shape each (`far_waders`).
         .add_systems(Startup, far_waders::setup)
