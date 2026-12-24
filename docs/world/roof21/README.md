@@ -32,7 +32,7 @@ a run of small ones here and there, long dark stretches between. **The greatest,
 fall.** The one trunk a player ever sees pushes its roots along the cracks.
 
 - The forest did not move: plants and stops read the old scatter (`crystals::lattice`), which is no longer drawn; `underfall_table` passes.
-- The first plan put a third of the roof's life inside the mountains, which come up through the roof on both sides; refitted.
+- The first plan put a quarter of the clusters inside the mountains, which come up through the roof on both sides; refitted.
 - Look's answers are in: folds steep on one side, one plainly greatest, two middling, runs and not beads.
 
 **Still to come, all Look's drawing**: the cracks and folds themselves (today only the crystals show them), the roots from the table, and the
