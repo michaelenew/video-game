@@ -7072,3 +7072,8 @@ pub fn teach_warning() -> i32 {
 pub fn teach_damage() -> i32 {
     oven::scalar(Scalar::TeachDamage)
 }
+
+/// How far short of its whole stand a wide-legged body's room may be, metres.
+pub fn bred_leg_slack() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLegSlack))
+}

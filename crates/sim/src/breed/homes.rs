@@ -305,11 +305,12 @@ pub fn home(kind: usize) -> (i32, i32) {
 }
 
 /// **The lairs that are put somewhere by hand**, over the ecology's choice:
-/// the teacher's, and the two small ones that lay by it (a swarm of crawlers
-/// and a spitter of stones), gone to the ground west of the wreck where the
-/// teacher's own was, off the way.
+/// the teacher's, and the two small ones that lay by it. The swarm of crawlers
+/// went east, as far as the teacher's wake lets it lie and still in sight of
+/// the way, which was bare without it; the spitter of stones to the ground
+/// west of the wreck, by where the teacher's own lair was.
 pub const SETTLED: [(usize, (i32, i32)); 3] =
-    [(TEACHER, TEACHER_HOME), (19, (-66, 126)), (27, (-72, 110))];
+    [(TEACHER, TEACHER_HOME), (19, (98, 120)), (27, (-72, 110))];
 
 /// **The one that teaches the dodge** (the owner, 2026-12-24: they had never
 /// used it): the squat plated one, whose flash of light a walker is caught by
