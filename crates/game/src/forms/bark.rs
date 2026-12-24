@@ -1258,11 +1258,7 @@ fn build(s: &Solid, seed: u32, p: &Palette) -> Mesh {
     // **No holes**: every face is seen from behind too, so that where the
     // sheet folds or two flats part by a hair the eye meets bark, never the
     // sky. The indices alone are doubled.
-    let back: Vec<u32> = kit
-        .i
-        .chunks(3)
-        .flat_map(|t| [t[0], t[2], t[1]])
-        .collect();
+    let back: Vec<u32> = kit.i.chunks(3).flat_map(|t| [t[0], t[2], t[1]]).collect();
     kit.i.extend(back);
     let mut mesh = kit.build();
     if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(ps)) =

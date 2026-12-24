@@ -12,9 +12,10 @@ The stopgap (`trunk_stopgap.rs`) and the old drum head are gone. Nothing in
 | `lake.jpg` | -20,590,8 / 2.93 / 0.22 | In the fog it is one pale tan: the dark foot and the colour by height hardly read. The fighter covers the foot, the head is cut off by the frame. The great root at the left is a black lump. |
 | `shore.jpg` | -140,440,12 / 2.07 / 0.20 | Furrows are alike in weight over the middle of the shaft. The limbs are thin sticks at this range. Trees hide the roots' feet; the bare bay cannot be judged. |
 | `wake.jpg` | -21,24,100 / 1.93 / 0.02 | Small: it reads as a tree but the bark does not. The hill hides the lower half. The two heads still meet the roof nearly flat. |
-| `foot.jpg` | -147,617,8 / 2.92 / 0.38 | The left root's flank is nearly black with green smears, and a flat mass. Moss is a soft wash, not clumps. |
+| `foot.jpg` | -147,617,8 / 2.92 / 0.38 | Taken after the merge of `claude/world-picture`. The left root's flank is nearly black with green smears, and a flat mass; moss is a soft wash. **The fighter is not in the picture**: it was before the merge, and is missing with the trunk single-sided too, so it is not the second winding; not looked into (the merge changed how swimming is drawn). |
 | `root.jpg` | -175.4,633.5,30 / 3.05 / 0.12 | The worst picture. Large flat brown panels, no grain at a body's scale, moss a flat green carpet on the walked face. Nothing says wood up close. |
 | `boughs.jpg` | -193,558,10 / 2.18 / 0.80 | The best of them. The small cracks are few; the ribbed head is faceted like rock. |
+| the other pictures | | taken before the second winding was added, so the odd sliver of sky can show in them |
 | `grey.jpg`, `grey_wake.jpg` | the shape alone, first pass | kept as the record of the shape step |
 | `before_lake`, `before_shore`, `before_wake`, `before_foot` | the same spots at 7cd828cf, the tub this replaces (its solids are the old ones) | |
 
@@ -54,7 +55,13 @@ shaft filled, both from 68 m up, out of reach. Their solids already stand up to
 
 - Triangles: 87,760 before (the tub, look19/solid) to 198,384, one mesh, one
   draw.
-- Building the mesh: 1.4 to 1.9 s on one core in release tests on a busy machine,
-  once, when the trunk streams in. **That is a hitch** and wants cutting (most
-  of it is asking the solids where their faces are).
+- Building the mesh: 1.4 to 1.9 s on one core in release tests on a busy
+  machine. It is built **once and kept** (`bark::stem`), so walking away and
+  back costs only a copy. It is built when the streaming first draws the
+  trunk: from the wake ledge start that is in the first view, behind the
+  opening cover. It is not part of a loading step of its own, so a way into
+  the place that first sees it in play would freeze once.
+- Every face is drawn with both windings so that no sky shows through: 396,768
+  triangles are sent, half of them culled. A patch over the holes, not a
+  mend of the folds that made them.
 - Frame time: not measured.
