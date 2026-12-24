@@ -224,3 +224,40 @@ old disagree on most, the new at 200). My eye, on still boxes at 20 m:
 size alone (equal mistakes 1.2% at 114). And whatever the measure, **150 is stricter than its own known pairs ask**; that is
 the number holding ten kinds thin, and it is a choice of how unlike a place's animals should be, not a fact about
 telling them apart.
+
+## 8. The ten that today's floor holds thin (2026-12-24)
+
+`the_ten_held_thin.png`: thin beside fleshed, one camera a kind. My eye, on boxes. "Short by" is what it lacks of 150 by the
+old measure, against its neighbours as they are now.
+
+| Kind, longest side | Fleshed, does it look better? | Runs into, short by |
+|---|---|---|
+| 1, 0.6 m | a little: a head and a chest, but blocks at the hips | 19 by 36; 22 by 6; 7 by 3 |
+| 2, 0.9 m | hardly: its legs taper | 27 by 54; 12 by 25; 5 by 5 |
+| 5, 0.8 m | no better; a tangle of legs either way | 8 by 82; 12 by 30; 16 by 24; 26 by 4 |
+| 12, 0.5 m | a little: a chest, a head that points | 5 by 35; 8 by 33 |
+| 13, 0.8 m | **yes, much**: thin, its face is a tray on a post | 4 by 23 |
+| 14, 5.6 m | **yes, much**: thin, a wall stands across its neck and hides the body | 25 by 21 |
+| 18, 2.8 m | no; worse, its snout is a plank | 3 by 47 |
+| 27, 0.5 m | no; worse, its thighs meet in a roof | 16 by 6 |
+| 28, 6.0 m | **yes, much**: thin, its neck is a chimney with no head on it | 11 by 5 |
+| 31, 7.2 m | **yes, for its head**: thin, that is the cut end of its neck. Its skin already gives it legs and a belly | 24 by 5 |
+
+So four are worth fleshing: 13, 14, 28, 31. Leave 5, 18 and 27 as they are whatever the floor; 1, 2 and 12 are under a
+metre and gain little.
+
+**Builds of their own**, `three_builds_of_their_own.png`. The nearest misses are 28, 31 and 27; 27 looks worse fleshed, so 14 was
+tried instead. Three rules on genes, behind `bred_own_build`, **which is off and nobody wears**:
+
+| Kind | Rule | Nearest, all fleshed alike | With its own build |
+|---|---|---|---|
+| 28 | a light body (mass gene under 0.35) has bare legs | 11, 145 | 11, **165** |
+| 31 | a long neck out of a shell on a level back: bare legs, an even trunk | 24, 145 | 24, **157** |
+| 14 | what swallows whole (the maw) is as deep at the hips as at the chest | 25, 129 | 25, **150** |
+
+- **All three look right to me, and better than thin.** 28 is a bird on thin legs, 31 a head on a neck at last, 14 a long
+  toad with a face. 14 loses the shoulders it had fleshed, and it is exactly on the floor: any change to 25 could tip it.
+- The three hold together. **Each rule answers for one kind of the cavern's 33**, so they are rules in form and
+  fitted in fact; none touches a kind that wears flesh now. Not asked of the Wood.
+- 13 was not got through: by a rough search outside the game its best is 148, and that with a bare trunk.
+- **31 would need its skin baked again.** No fights were run; none of the three is in `FLESHED`.
