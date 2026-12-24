@@ -298,7 +298,36 @@ pub fn haunt_in(place: usize, g: &Genome) -> Haunt {
 /// `tests/bred_world.rs` forbids by counting. For the Wood's rows the point
 /// is in the valley map's own metres.
 pub fn home(kind: usize) -> (i32, i32) {
-    super::ecology_baked::PLACED[kind].home
+    match SETTLED.iter().find(|s| s.0 == kind) {
+        Some(s) => s.1,
+        None => super::ecology_baked::PLACED[kind].home,
+    }
+}
+
+/// **The lairs that are put somewhere by hand**, over the ecology's choice:
+/// the teacher's, and the two small ones that lay by it, gone to the ground
+/// west of the wreck where the teacher's own was. (The swarm of crawlers
+/// would do better in sight of the way. East of the teacher, at (98, 120), it
+/// lay against the foot of the wall and leapt about on it.)
+pub const SETTLED: [(usize, (i32, i32)); 3] =
+    [(TEACHER, TEACHER_HOME), (19, (-66, 126)), (27, (-72, 110))];
+
+/// **The one that teaches the dodge** (the owner, 2026-12-24: they had never
+/// used it): the squat plated one, whose flash of light a walker is caught by
+/// twice as often as one who dodges
+/// (`docs/world/creatures/dodge-teacher-proposal.md`).
+pub const TEACHER: usize = 30;
+
+/// Where it is met: on the open ground off the terraces, before the lake and
+/// the first hunt, beside the caravan's trail and off the straight from one
+/// piece of it to the next, and further than a creature wakes from
+/// (`bred_near`) from every other lair of the cavern (`tests/teacher.rs`).
+pub const TEACHER_HOME: (i32, i32) = (69, 82);
+
+/// Whether this is the teacher's body and no other's.
+pub fn teaches(g: &super::Genome) -> bool {
+    let t = &super::bred::TABLE[TEACHER].genome;
+    t.sliders.size == g.sliders.size && t == g
 }
 
 /// **The lattice's own choice**, before the ecology run: the next free point

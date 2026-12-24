@@ -279,7 +279,18 @@ impl Brain {
             if s.fallen && !self.mind.scavenger {
                 continue;
             }
-            let Some(sample) = senses::sample(me, eye, s, around) else {
+            let sample = senses::sample(me, eye, s, around).or_else(|| {
+                // **A scavenging swarm has eyes and noses all round**: it
+                // finds the dead as far off as anything smells them.
+                (s.fallen
+                    && self.mind.flocks_to_the_dead()
+                    && crate::math::wide_flat_dist(me.at, s.at) <= tuning::breed_carrion())
+                .then_some(senses::Sample {
+                    at: s.at,
+                    velocity: V3::ZERO,
+                })
+            });
+            let Some(sample) = sample else {
                 continue;
             };
             let d = crate::math::wide_flat_dist(me.at, sample.at);
@@ -846,6 +857,36 @@ impl Brain {
                 });
             }
             self.fury = self.fury.add(tuning::breed_den_fury());
+        }
+
+        // **A scavenging swarm** (`Mind::flocks_to_the_dead`): the dead come
+        // before a light it has never seen and before its fear, and with none
+        // it makes its way home. A fighter it would shrink from is left to
+        // the rules below.
+        if m.flocks_to_the_dead() {
+            match seen {
+                Some((at, look)) if look.fallen => {
+                    let d = crate::math::wide_flat_dist(me.at, at);
+                    return Some(if d <= tuning::breed_eat().mul(fx(1, 2)) {
+                        Choice::Stand
+                    } else {
+                        let share = self.pace_to(d);
+                        self.toward(me, at, share)
+                    });
+                }
+                _ if !self.roused
+                    && seen.is_none_or(|(at, _)| {
+                        crate::math::wide_flat_dist(me.at, at) >= self.wary()
+                    }) =>
+                {
+                    if let Some(home) = self.home
+                        && crate::math::wide_flat_dist(me.at, home) > tuning::breed_home_reach()
+                    {
+                        return Some(self.toward(me, home, Fx::ONE));
+                    }
+                }
+                _ => {}
+            }
         }
 
         // C1, curious: it goes to a light, as a moth does, and stops near

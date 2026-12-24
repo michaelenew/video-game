@@ -166,3 +166,52 @@ fn drawing_a_swarm_allocates_nothing() {
     let n = ALLOCATIONS.with(Cell::get) - before;
     println!("{n} allocations in 300 pictures, terrain included");
 }
+
+/// **A swarm thins as it is hit**: as many stay up as its health asks, one
+/// that is down stays down, and it lies where it was however the swarm goes on.
+#[test]
+fn a_swarm_thins_as_it_loses_health_and_its_fallen_lie_still() {
+    use sim::breed::mind::MAX_SWARM;
+    use view::wild::{Lain, struck_off};
+    let kind = swarms()[0];
+    let count = sim::breed::world::genome_of(kind).mind.swarm.count as usize;
+    let full = sim::breed::world::health_of(kind);
+    let mut before = [false; MAX_SWARM];
+    for health in (0..=full).rev() {
+        let mut down = [false; MAX_SWARM];
+        struck_off(kind, health, &mut down);
+        let up = count - down.iter().filter(|d| **d).count();
+        assert_eq!(up, (count * health as usize).div_ceil(full as usize));
+        for i in 0..count {
+            assert!(!before[i] || down[i], "{i} got up at {health}");
+        }
+        before = down;
+    }
+
+    let mut w = awake(&[kind]);
+    let slot = w.bred.slot_of(kind).expect("awake");
+    w.bred.live[slot].health /= 2;
+    let mut lain = Lain::default();
+    let mut out = vec![Mite::default(); MAX_MITES];
+    let mut fallen: Vec<(u8, [f32; 3])> = Vec::new();
+    for frame in 0..60 {
+        w.advance([Input::default(); 2]);
+        let ground = w.terrain();
+        let n = mites(&w, &ground, &mut out);
+        lain.lay(&w, &ground, &mut out[..n]);
+        let down = out[..n]
+            .iter()
+            .filter(|m| m.kind as usize == kind && m.down);
+        if frame == 10 {
+            fallen = down.map(|m| (m.member, m.at)).collect();
+            assert!(!fallen.is_empty());
+        } else if frame > 10 {
+            for m in down {
+                if let Some((_, at)) = fallen.iter().find(|f| f.0 == m.member) {
+                    assert_eq!(m.at, *at, "a fallen one moved");
+                    assert_eq!(m.over, 2.0);
+                }
+            }
+        }
+    }
+}
