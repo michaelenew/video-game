@@ -722,6 +722,12 @@ impl Session {
         let mut last_to: Option<[f32; 3]> = None;
         let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
+        // **The Underfall's climb** is walked from its own table: its slabs
+        // rise when stood on, which no step planner knows (`crate::seam`).
+        let climbing = sim::underfall::seam::LAID
+            && verb == Verb::Climb
+            && target.as_ref().is_some_and(|t| t.label == "course");
+        let mut climber: Option<crate::seam::Pilot> = None;
         loop {
             // **Never let go in the air**: the stick and the jump let go mid-leap drop the
             // body short, so a run out of time comes down first.
@@ -731,6 +737,10 @@ impl Session {
             }
             // ---- what the bot does this frame
             let me = self.w.players[0];
+            // Taken up as soon as the body is on it, or by its foot.
+            if climbing && climber.is_none() {
+                climber = crate::seam::Pilot::new(&self.w);
+            }
             let goal = match (&target, verb) {
                 (Some(t), Verb::Go | Verb::Climb) => via.map_or(t.at, |(p, _)| p),
                 (_, Verb::Away) => {
@@ -889,7 +899,30 @@ impl Session {
                     .map(|y| if onward.is_some() { NO_TOP } else { y - m(o.y) }),
                 _ => None,
             };
-            let step = {
+            let led = match climber.as_mut() {
+                Some(c) => match c.step(&self.w) {
+                    crate::seam::Step::Walk(input) => Some(input),
+                    crate::seam::Step::Done => {
+                        out = Out {
+                            reason: "arrived",
+                            why: format!(
+                                "out on the lid at the top of the course, y {:.1} m, in {} steps",
+                                m(me.pos.y.add(o.y)),
+                                c.steps
+                            ),
+                        };
+                        break;
+                    }
+                },
+                None => None,
+            };
+            let step = if let Some(input) = led {
+                // A slab on its way up is headway, though the feet are still.
+                if climber.as_ref().is_some_and(crate::seam::Pilot::riding) {
+                    mark = (self.w.frame, me.pos);
+                }
+                Ok(input)
+            } else {
                 let seen_fn = |p: V3| self.mem.ground(m(p.x), m(p.z));
                 let opts = Opts {
                     swim,

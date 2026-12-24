@@ -643,3 +643,16 @@ Novice gets back up to the hunter; `course_ledges` passing under Engine's rule; 
 - **The trunks** (`trunks23`): only (-250, 640) is a player's. The coordinator said yes to the way up without pods: running on `wt/root24`.
 - **The great fall's box** can go when Look's drawing no longer reads it.
 - **Asked of the owner**: light catch, right in feel? A rock column or stone to stone? The hunter's come-back lines? The trunk's pods?
+
+## HOLDING (12-24, 03:47Z). a641af92 is on the line (eeb0c3c6). Nothing offered since.
+
+- **The way up the trunk** (`root24`): walked in 44 s by all six bodies, not offered: the limbs hang off the trunk. Patch and ruling on its page.
+
+**Next window, in order**
+1. **The trunk's shape with Look**: great roots uneven, in `underfall/root.rs`, one table both read; the head in three to five unequal lobes, in
+   line with `geology::ROOTS`; then the way up, laid out again from the trunk outward (the page's four rules).
+2. **The climb**, if the owner says yes to light and stone: Engine makes a ridden slab give a leaver no speed; we test `lift` for last frame's
+   place and boarding and leaving under ggrs_synctest. Then the column or stone to stone.
+3. **The heap by the wagon turned**, once Rig has mended the walker (first on Rig's list).
+4. The fall's box out when Look's water reads `rent::GREAT`. The hunter's come-back lines when the owner has chosen.
+5. Measure the climb again under the new ledge rule (the proof's seeds without the catch: best 121.7 m at skill 50).

@@ -1813,6 +1813,14 @@ scalars! {
     GlideReach,       "Glide", "A pod is taken by hands this near it (m)", Fixed, fx(1,4), fx(4,1);
     GlideEase,        "Glide", "Holding a pod, the frames it draws up over", Int, 1, 60;
     GlideRegrow,      "Glide", "A pod grows back after", Frames, 1, 3600;
+    // Light catches, stone carries (`crate::catch`, the Underfall's climb).
+    // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
+    CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);
+    CatchDraw,        "Light catches", "Being drawn back takes, at the least", Frames, 30, 600;
+    CatchSpeed,       "Light catches", "Being drawn back is never faster than (m/s)", Fixed, fx(5,1), fx(80,1);
+    LiftEase,         "Light catches", "A slab takes this long to come to its speed, and to stop", Frames, 1, 120;
+    LiftBack,         "Light catches", "A slab left goes back this many times quicker", Int, 1, 6;
+    LiftOver,         "Light catches", "A jumper this high over a slab is riding it still (m)", Fixed, fx(1,1), fx(20,1);
 }
 
 // ---------------------------------------------------------------------------

@@ -366,3 +366,91 @@ fn ggrs_synctest_finds_no_desync_across_a_sentence_a_full_hold_and_its_break() {
         }
     });
 }
+
+/// **Light catches and stone carries, under rollback** (`sim::catch`): on the
+/// Underfall's climb, a fighter stands on the first rest, steps on to the
+/// slab beside it, rides it, walks off its side on the way up and is drawn
+/// back as light -- the slab's clock and the draw re-run again and again. The
+/// script is made on a bare world first, then played through SyncTest.
+#[test]
+fn ggrs_synctest_finds_no_desync_boarding_a_slab_leaving_it_and_being_caught() {
+    use sim::underfall::seam;
+    use sim::{Fx, V3};
+    let start = || {
+        let mut w = World::arrive(
+            [Class::Champion, Class::DualMage],
+            Default::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        let o = w.map_origin();
+        let at = seam::RESTS[0].middle().sub(o);
+        for (i, p) in w.players.iter_mut().take(2).enumerate() {
+            // A little over it, so that the rest lights (`lit` changes) some
+            // frames in, where SyncTest's rollbacks reach.
+            p.pos = at.add(V3::new(
+                Fx::from_int(-2 * i as i32),
+                Fx::from_int(3),
+                Fx::ZERO,
+            ));
+            p.grounded = false;
+            p.falling_from(p.pos.y);
+        }
+        w
+    };
+    // Toward the slab from the rest, in 65536ths of a turn.
+    let (r, s) = (seam::RESTS[0].at, seam::SLABS[0].at);
+    let turn = ((s.1 - r.1) as f64).atan2((s.0 - r.0) as f64) / std::f64::consts::TAU;
+    let yaw = (turn.rem_euclid(1.0) * 65536.0) as u16;
+    let slab = |w: &World| w.drift_box(&seam::slabs()[0].moved(V3::ZERO.sub(w.map_origin())));
+    let mut w = start();
+    let mut script = Vec::new();
+    let (mut rode, mut caught) = (false, false);
+    // The frames `lit` changes and the draw begins. SyncTest rolls every
+    // frame back seven, so both are landed on once past the seventh.
+    let (mut lit_at, mut drawn_at) = (None, None);
+    for frame in 0..600u32 {
+        let p = w.players[0];
+        let on = slab(&w).over(p.pos.x, p.pos.z, Fx::ZERO);
+        // Walk to the slab; stand on it; a second up, walk off its side.
+        let bits = if p.lit == 0 {
+            0
+        } else if w.lifts[0] > 60 || rode {
+            rode = true;
+            if frame < 600 && !caught { Input::W } else { 0 }
+        } else if on {
+            0
+        } else {
+            Input::W
+        };
+        let way = if rode { yaw.wrapping_add(16384) } else { yaw };
+        script.push((bits, way));
+        w.advance([Input::aimed(bits, way), Input::new(0)]);
+        caught |= w.players[0].drawn > 0;
+        if w.players[0].lit > 0 {
+            lit_at.get_or_insert(frame);
+        }
+        if w.players[0].drawn > 0 {
+            drawn_at.get_or_insert(frame);
+        }
+    }
+    assert!(
+        lit_at > Some(8) && drawn_at > Some(8),
+        "{lit_at:?} {drawn_at:?}"
+    );
+    assert!(rode && caught, "rode {rode}, caught {caught}");
+    let mut call = 0u32;
+    let play = move |frame: u32, roll: &mut dyn FnMut() -> u64| {
+        let seat = call % 2;
+        call += 1;
+        let (bits, way) = script[frame as usize % script.len()];
+        if seat == 0 {
+            Input::aimed(bits, way)
+        } else {
+            Input::aimed(roll() as u16 & (Input::LEFT | Input::RIGHT), roll() as u16)
+        }
+    };
+    let end = synctest_with(start(), "the climb's slab and catch", 600, play);
+    assert!(end.players[0].lit == 1, "never lit the rest");
+}

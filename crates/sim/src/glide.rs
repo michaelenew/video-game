@@ -131,6 +131,7 @@ impl World {
                     && !p.ledge.is_some()
                     && !p.swimming()
                     && p.haul == 0
+                    && p.drawn == 0
                     && touches(p, pod)
             });
             if let Some(p) = taker {
