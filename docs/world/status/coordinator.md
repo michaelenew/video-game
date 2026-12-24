@@ -2687,3 +2687,29 @@ Underfall round 13 goes now.
   the novice's walk 103 -> 9); the teacher is 16 m off the trail and
   can be walked past; it is still boxes and its flash is not drawn; no
   person or blind walker has met it.
+
+## 2026-12-24 18:40 UTC — HOLD at 94%; the owner on animals, drops and gear
+
+- The owner's meter read 94% at about 18:00Z, two hours before the
+  window ends. Every lead was told to stop and push; I overshot (six
+  leads, two or three workers each). Next window: about four leads,
+  a reading asked at two hours.
+- Not to be merged as they stand: `claude/world-picture` (head joined
+  by hand, not compiled); `claude/world-underfall` (Engine's
+  `tests/slides.rs` is red there: its bank stood where the low hill is).
+- The owner, for the next window:
+  - Animals are reused in a place, like kinds clustered where social.
+    "Closer to RO": "there's a pool of animals and they don't stay
+    dead", not quite phasing in from nothing. Some "non hostile or
+    friendly by default". (Today: one home a kind, one slain bit a
+    kind, the dead stay dead.)
+  - What a kill gives is for "armor and weapons" with enchantments
+    ("double jump, faster movement, damage, magic effects, resistance"),
+    the hunters' guild, and feeding the morph. No plants or stones yet.
+  - The drop direction is approved ("let's do it"): a generated body
+    drops its own most telling part; the part's magic is the animal's,
+    so a place's gear says what lives there. A proposal first: what a
+    body drops, the first three enchantments, what it costs.
+  - Killing blows look different; one stream of numbers from one
+    start; a number's size held against the body as seen; the total
+    always above the bar.
