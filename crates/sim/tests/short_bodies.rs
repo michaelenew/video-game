@@ -125,3 +125,92 @@ fn a_standing_click_lands_on_every_creature_shorter_than_a_fighter() {
     assert!(landed * 100 >= tries * 95, "{landed} of {tries}");
     assert!(never.len() <= 3, "no plain click lands: {never:?}");
 }
+
+/// **A swing that dips reaches everything at arm's length the level one did**
+/// (2026-12-24, Creature's report): the Reave's cut is a strip from her body
+/// to its far end, and dipping it had become the far end alone, so on top of a
+/// short animal it passed over and only her shadow's copy landed, for a tenth.
+/// Every swung move of every class, as thrown standing with a level look, at
+/// a body half a metre to a metre and a half ahead: where the level swing's
+/// volume meets a fighter on some frame, the dipped one meets a body of a
+/// quarter, a half and three quarters the height standing there.
+#[test]
+fn a_swing_that_dips_still_reaches_what_is_at_arms_length() {
+    use sim::aim::{self, Stand};
+    use sim::class::ALL_CLASSES;
+    use sim::state::{Action, Player, hitbox};
+    let r = sim::tuning::body_radius();
+    let tall = sim::tuning::body_height();
+    let meets = |class: Class, kind: u8, ahead: Fx, height: Fx| {
+        let m = sim::moves::get(class, kind);
+        let mut p = Player {
+            class,
+            grounded: true,
+            facing: V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
+            ..Player::default()
+        };
+        let body = V3::new(ahead, Fx::ZERO, Fx::ZERO);
+        let stands = Stand {
+            height,
+            at: Some(body),
+        };
+        let look = Input::looking_at(0, 0, 0);
+        p.aim_path = aim::swing_path(p.pos, p.facing, look, true, m.reach, m.hand, stands, V3::Y);
+        p.stoop = aim::stoop(look, true, stands);
+        assert_eq!(p.stoop < Fx::ZERO, height < tall, "it dips to a short body");
+        (0..m.active).any(|left| {
+            p.action = Action::Active { kind, left };
+            hitbox(&p).is_some_and(|h| {
+                if h.flat {
+                    let near = h.flat_nearest(body);
+                    return sim::math::wide_flat_dist(near, body) <= h.radius.add(r);
+                }
+                let (low, high) = (r.min(height.mul(Fx::ratio(1, 2))), height.sub(r));
+                let a = V3::new(body.x, low, body.z);
+                let b = V3::new(body.x, high.max(low), body.z);
+                sim::math::segment_gap(h.from, h.to, a, b) <= h.radius.add(r)
+            })
+        })
+    };
+    let (mut asked, mut holes) = (0, Vec::new());
+    for class in ALL_CLASSES {
+        for kind in 0..sim::moves::slots(class) as u8 {
+            let m = sim::moves::get(class, kind);
+            if m.aim() != aim::Kind::Swing || !m.strikes() {
+                continue;
+            }
+            for d in [5, 10, 15] {
+                let ahead = Fx::ratio(d, 10);
+                if !meets(class, kind, ahead, tall) {
+                    continue;
+                }
+                for quarter in 1..4 {
+                    asked += 1;
+                    if !meets(class, kind, ahead, tall.mul(Fx::ratio(quarter, 4))) {
+                        holes.push((class, m.name, d, quarter));
+                    }
+                }
+            }
+        }
+    }
+    println!("{asked} asked");
+    assert!(asked > 100, "only {asked}");
+    assert!(holes.is_empty(), "dipped past it: {holes:?}");
+}
+
+/// **And lands whole**: the Reaver's plain click on a short animal under her
+/// blade is worth her cut, not her shadow's copy of it.
+#[test]
+fn the_reavers_cut_lands_whole_on_a_short_animal() {
+    let whole = sim::moves::get(Class::ShadowReaver, sim::moves::reaver::REAVE).damage;
+    for kind in [12, 13, 17] {
+        let w = world_of(Class::ShadowReaver, kind).expect("awake");
+        for d in [4, 8, 12, 16] {
+            for aimed in [false, true] {
+                let dealt = click(&w, kind, d, aimed);
+                println!("row {kind}, {d} dm, aimed {aimed}: {dealt} of {whole}");
+                assert!(dealt * 2 > whole, "row {kind} at {d} dm: {dealt}");
+            }
+        }
+    }
+}

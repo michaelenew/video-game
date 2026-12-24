@@ -5829,6 +5829,20 @@ pub fn hitbox(p: &Player) -> Option<Hitbox> {
             sweet: false,
         });
     }
+    // Which way a swung disc goes out: along the line the swing came out on --
+    // the facing's yaw, the camera's pitch. A flat disc has no top and no
+    // bottom, so a stoop to meet something short (`aim::stoop`) has nothing to
+    // bring down -- it would only pull the disc in toward her. Pointed at a
+    // short body, it goes out level along the facing, at its whole reach.
+    //
+    // **A direction and not a case of its own below**: as one, it came before
+    // the Reave's and took her cut's near part away whenever it dipped
+    // (2026-12-24).
+    let flat_out = if p.stoop.raw() < 0 {
+        p.facing
+    } else {
+        p.aim_dir()
+    };
     let (from, to, flat) = match m.aim() {
         // A line from her hand to the point the crosshair was on, ending
         // wherever the shot actually stopped.
@@ -5868,16 +5882,6 @@ pub fn hitbox(p: &Player) -> Option<Hitbox> {
         // body.
         aim::Kind::Swing => match m.shape {
             moves::Shape::None => return None,
-            // The original: a disc at arm's length, along the line the
-            // swing came out on -- the facing's yaw, the camera's pitch.
-            //
-            // A flat disc has no top and no bottom, so a stoop to meet
-            // something short (`aim::stoop`) has nothing to bring down -- it
-            // would only pull the disc in toward her. Pointed at a short body,
-            // it goes out level along the facing, at its whole reach.
-            moves::Shape::Cylinder if p.stoop.raw() < 0 => {
-                return Some(disc(p.pos.add(p.facing.scale(m.reach))));
-            }
             // **The Reave's cut reaches back to her** (2026-10-21, from
             // play): its dash is a fixed 2.5 m, so thrown from on top of
             // somebody it ran her onto them and the disc landed past them --
@@ -5890,10 +5894,10 @@ pub fn hitbox(p: &Player) -> Option<Hitbox> {
             {
                 return Some(Hitbox {
                     from: p.pos,
-                    ..disc(p.pos.add(p.aim_dir().scale(m.reach)))
+                    ..disc(p.pos.add(flat_out.scale(m.reach)))
                 });
             }
-            moves::Shape::Cylinder => return Some(disc(p.pos.add(p.aim_dir().scale(m.reach)))),
+            moves::Shape::Cylinder => return Some(disc(p.pos.add(flat_out.scale(m.reach)))),
             moves::Shape::Swing(plane) => {
                 // The hand stays near the body and the head of the weapon
                 // travels the long arc -- which is how a real swing works, and
