@@ -81,5 +81,7 @@ the right, and the pillar fills the screen. From (0, 520) its light shows right 
 (`shots/32_toward_first.png`). The pillar comes out next window. Both walkers who stood on slab 1 did not know it lifts:
 drawing's.
 
-No reel of the catch was made: the capture by render frame was too slow on this renderer. A tape of one fall can be made with the play
-tool (`climb course`, walk off rest 1, `save`).
+**The catch, filmed** (`catch.gif`, real speed, six pictures a second; `catch_sheet.jpg`; how: `catch.sh.txt`): a step off rest 2, caught about
+11 m down, standing again. **A fault no test asked about**: the way back is a straight line to the rest's middle, so it goes up through the stone,
+and about frame 210 the camera is inside the rock and the screen is brown. To mend first: the way back rises beside the rest, clear of its rim, and
+comes down on it from over it, with the eye outside every stone the whole way (a test: no frame of a draw has the eye or the body in a solid).

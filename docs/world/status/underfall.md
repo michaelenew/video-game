@@ -673,3 +673,10 @@ Final; Look draws shaft, roots and boughs now, the limbs last. Not offered witho
    `.chain(super::seam::lights())` out of `crystals.rs`.
 4. The trunk offered with its bark. Then the pods (Engine), and maybe a fall from the lid one can steer.
 5. The rubble by the wagon turned, when Rig has mended the walker. The hunter's come-back lines (owner). The fall's box out (Look).
+
+**08:51Z: THE CLIMB IS ON THE LINE** (4a65e6fc, through Engine's e6224393, 3502 passed). Look gates the trunk with its bark tonight.
+**First next window**, before the rest of the list: the light's way back goes round the rest and not up through it (`climb25/catch.gif`, about frame
+210); then the pillar out, and the start turned to face the first stone.
+Engine has built a glide: see it before planning the pods.
+
+## HOLDING (12-24, 08:58Z).
