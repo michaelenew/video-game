@@ -778,7 +778,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "--novice, ?novice",
-                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
+                "Start the Underfall as the Novice. Whatever can be taken stands under a golden column of light; the line over the tiles says what it is when you are beside it. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
             ),
             e(
                 "X",
@@ -797,7 +797,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "--morph, ?morph",
-                "Start the Underfall with a cage at the hulk. Parts stand under columns of light: blue for a hide, amber for a weapon of the body, pale for an egg. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
+                "Start the Underfall with a cage at the hulk. Parts stand under golden columns of light. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
             ),
             e(
                 "X",
