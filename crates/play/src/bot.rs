@@ -633,7 +633,9 @@ impl Session {
             let under = self.w.terrain().ground_under(at);
             let me = self.w.players[0].pos;
             let above = m(at.y.sub(me.y));
-            if m(at.y.sub(under)) > OVERHEAD
+            // (The hole always: from some places a ledge of the roof stands under its nearest
+            // point, and a walker was led 400 m to it and up a hill, 2026-12-24.)
+            if (t.label == "lid hole" || m(at.y.sub(under)) > OVERHEAD)
                 && above.abs() > LANDMARK_LEVEL
                 && (verb == Verb::Go || above > LANDMARK_LEVEL)
             {

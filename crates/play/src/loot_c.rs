@@ -184,6 +184,15 @@ impl Session {
             unreachable!("there was one above");
         };
         if !self.w.players[0].kit.is_novice() {
+            // The kit is given on the first frame: asked for before any time has passed, it
+            // was told of a death nobody had (2026-12-24).
+            if self.w.frame <= 2 {
+                return err(
+                    "not_yet",
+                    "nothing has moved since you woke",
+                    "`step 1`, then `take`",
+                );
+            }
             return err(
                 "no_kit",
                 "you hold no kit since you woke, and the world takes nothing from the ground for you",

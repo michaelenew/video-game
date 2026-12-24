@@ -240,7 +240,13 @@ fn every_verb_refuses_a_hole_in_the_roof_before_a_step() {
 /// it is said at once, and no step is taken.
 #[test]
 fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
-    for (x, z, from) in [(-34.0, 34.0, 60.0), (0.0, 200.0, 20.0), (3.0, 537.0, 3.0)] {
+    for (x, z, from) in [
+        (-34.0, 34.0, 60.0),
+        (0.0, 200.0, 20.0),
+        (3.0, 537.0, 3.0),
+        (7.4, 544.1, 3.0),
+        (-159.6, 359.9, 30.0),
+    ] {
         let mut s = underfall();
         let o = s.world().map_origin();
         let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
