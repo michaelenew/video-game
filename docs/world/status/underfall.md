@@ -761,3 +761,6 @@ roots with the picture lead's list; one gate for all, a page load, the offer; th
 Said to nobody yet: the low hill's west shoulder leads nowhere ("a notch with no way higher"): lead the eye from it to the ring.
 
 **The climb's start to be laid out again (12-24, 21:40Z, not offered):** the leaning rocks on the first rest are out (85224520): two blind walkers, neither reached the lift, one jumped from the rocks at the fall (`climb28/README.md`). Full gate and a fresh page load running on 85224520 (tree's roots, wider first slab, stand-in lights, bark budget). On branch wt/climb29, on paper first: the first rest and lift go between the second stone and the fall, the lift makes the turn. Clean run by script 52.9 to 56.0 s by class. Blind walks again after 26 Dec 01:00Z, the tree's pair first.
+
+**OFFERED (12-24, 23:37Z): 0af43a2a**, the climb's start straight at the fall (`docs/world/offer30/README.md`). Gate PASS 3,657, page PASS. The tree's root
+and Look's climb lights are on the line (49a08112). Next: the blind walks after 26 Dec 01:00Z (the tree's pair, then the climb, both on the line's head).
