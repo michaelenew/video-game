@@ -2331,7 +2331,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     let s = TABLE[l.kind as usize].genome.mind.swarm;
     // A herd keeps its places whichever way it turns.
     let herd = super::herd::is(l.kind as usize, up(l));
-    (s.count > 0).then_some(super::swarm::SwarmRecord {
+    let mut r = (s.count > 0).then(|| super::swarm::SwarmRecord {
         at: stands(l),
         heading: if herd { Fx::ZERO } else { l.facing() },
         spread: if herd {
@@ -2348,7 +2348,44 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         note: if herd { l.dist } else { 0 },
         herd,
         his: l.facing(),
-    })
+    })?;
+    if !herd {
+        gather(l, &mut r);
+    }
+    Some(r)
+}
+
+/// How far ahead of its body a gathered cloud bunches, toward where it goes.
+fn leans(from: V3, to: V3, spread: Fx, g: Fx) -> V3 {
+    let go = V3::new(to.x.sub(from.x), Fx::ZERO, to.z.sub(from.z));
+    crate::math::wide_normalized(go).scale(tuning::breed_swarm_lean().mul(spread).mul(g))
+}
+
+/// **A rush is told by the cloud** (`docs/design/monster-design.md` M1): in
+/// its windup it draws in, bunches toward where it will go and rises, and it
+/// stays so until it has arrived ([`super::swarm::gathered`]). Done to the
+/// record, so what a blow strikes ([`balls`]) is what is drawn.
+fn gather(l: &Live, r: &mut super::swarm::SwarmRecord) {
+    if l.act != 3 || !l.here() {
+        return;
+    }
+    let Some(spec) = moves_of(l.kind as usize).0[l.index as usize] else {
+        return;
+    };
+    if spec.kind != super::build::MoveKind::Rush {
+        return;
+    }
+    let g = super::swarm::gathered(l.act_a as i32, spec.startup, spec.active, spec.recovery);
+    let keep = Fx::ONE.sub(tuning::breed_swarm_gather());
+    r.spread = r.spread.mul(Fx::ONE.sub(keep.mul(g)));
+    r.note = tuning::breed_swarm_rise().mul(g).raw();
+    let way = with_kind(l.kind as usize, |k| {
+        load(k, l, 0, l.pos());
+        k.actor.carries()
+    });
+    if let Some((from, to, _)) = way {
+        r.at = r.at.add(leans(from, to, r.spread, g));
+    }
 }
 
 /// **A dead swarm's members where they stopped**, for the drawing: each at the
@@ -2421,11 +2458,25 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
             load(k, l, 0, l.pos());
             k.actor.carries()
         })
-        .map(|(from, to, share)| super::swarm::Carried { from, to, share })
     } else {
         None
     };
-    swarm_in(l, place).map_or(0, |r| r.fill_carried(now, place, carried, out))
+    swarm_in(l, place).map_or(0, |r| {
+        // Its way is its middle's, which is ahead of its body by as much as
+        // it has bunched.
+        let carried = carried.map(|(from, to, share)| {
+            let full = TABLE[l.kind as usize].genome.mind.swarm.spread;
+            let g = Fx::ONE.sub(r.spread.div(full)).max(Fx::ZERO);
+            let g = g.div(Fx::ONE.sub(tuning::breed_swarm_gather()).max(fx(1, 100)));
+            let by = leans(from, to, r.spread, g.min(Fx::ONE));
+            super::swarm::Carried {
+                from: from.add(by),
+                to: to.add(by),
+                share,
+            }
+        });
+        r.fill_carried(now, place, carried, out)
+    })
 }
 
 /// Half the extents (along, across, up), metres, of the one box a member of
@@ -2506,7 +2557,12 @@ fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usiz
         for i in 0..count {
             let t = r.heading.add(fx(i, count));
             let at = V3::new(cos_turns(t).mul(far), Fx::ZERO, sin_turns(t).mul(far));
-            out[n] = (r.at.add(at), girth);
+            // As high as it has risen.
+            out[n] = (
+                r.at.add(at)
+                    .add(V3::new(Fx::ZERO, Fx::from_raw(r.note), Fx::ZERO)),
+                girth,
+            );
             n += 1;
         }
     }

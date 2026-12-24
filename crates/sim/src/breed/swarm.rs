@@ -39,7 +39,7 @@ use super::mind::MAX_SWARM;
 use super::place::Place;
 use crate::arena::Hem;
 use crate::fixed::{Fx, cos_turns, sin_turns};
-use crate::math::V3;
+use crate::math::{V3, smoothstep};
 use crate::tuning;
 
 /// How much higher than the swarm's middle a member may stand on a bank or a
@@ -65,13 +65,30 @@ pub struct SwarmRecord {
     /// swarm's stand on whatever is under them, the bed of the lake too.
     pub swims: bool,
     /// Who a herd's members give way to, and how long since it was struck
-    /// ([`super::herd::Note`]); nought for nobody, and for every other swarm.
+    /// ([`super::herd::Note`]); nought for nobody. **Of every other swarm,
+    /// how high it has risen** off where it hovers, raw metres: it gathers
+    /// before a rush ([`gathered`]).
     pub note: i32,
     /// Its members are animals that stand on the ground, each in its own place,
     /// and not a cloud that wanders over it.
     pub herd: bool,
     /// Which way he goes, turns.
     pub his: Fx,
+}
+
+/// **How far gathered a swarm is `frame` frames into a rush**, nought to one:
+/// drawn in over the first two thirds of the windup, held through the rest of
+/// it and all the while it goes, and let out again over the recovery. **The
+/// rush's tell**: nought only before and after, so it is never struck from
+/// full width.
+pub fn gathered(frame: i32, startup: i32, active: i32, recovery: i32) -> Fx {
+    let drawn = (startup - startup / 3).max(1);
+    let share = if frame <= startup + active {
+        Fx::ratio(frame, drawn)
+    } else {
+        Fx::ratio(startup + active + recovery - frame, recovery.max(1))
+    };
+    smoothstep(share.min(Fx::ONE).max(Fx::ZERO))
 }
 
 /// The most hems a move's whole way is kept off.
@@ -215,10 +232,16 @@ impl SwarmRecord {
                 );
             }
         }
+        let met = one_of_each(&mut along[..met]);
         let along = &along[..met];
         let n = (self.count as usize).min(MAX_SWARM).min(out.len());
         for (i, slot) in out[..n].iter_mut().enumerate() {
-            let m = super::herd::gives_way(self.member(i, frame), self.note, self.his);
+            let mut m = self.member(i, frame);
+            if self.herd {
+                m = super::herd::gives_way(m, self.note, self.his);
+            } else {
+                m.y = m.y.add(Fx::from_raw(self.note));
+            }
             let mut kept = kept_off(m, self.at.y, hems, shy, fan);
             if let Some(c) = carried {
                 let whole = kept_off(m, self.at.y, along, shy, fan);
@@ -270,6 +293,7 @@ impl SwarmRecord {
 /// from the middle. Twice over, for what one pushes into another.
 fn kept_off(mut m: V3, at: Fx, hems: &[Hem], shy: Fx, fan: Fx) -> V3 {
     for _ in 0..2 {
+        let before = m;
         for h in hems {
             // Stood on, or passed under, by shares as the middle steps up
             // or down.
@@ -303,8 +327,47 @@ fn kept_off(mut m: V3, at: Fx, hems: &[Hem], shy: Fx, fan: Fx) -> V3 {
             m.x = m.x.sub(h.nx.mul(by));
             m.z = m.z.sub(h.nz.mul(by));
         }
+        // Nothing moved it: a second round would not either.
+        if m == before {
+            break;
+        }
     }
     m
+}
+
+/// How near two faces' ways must be to be one face.
+const SAME_WAY: Fx = fx(1, 64);
+
+/// **One face of a rock met at several places along a way is one hem**: the
+/// nearest of it, as wide as all of them. So what a member is kept off along
+/// a rush is what stands there, and not that over again for every step of it
+/// (the most of what four swarms cost to draw). Returns how many are left, at
+/// the front of `hems`.
+fn one_of_each(hems: &mut [Hem]) -> usize {
+    let mut n = 0;
+    for i in 0..hems.len() {
+        let h = hems[i];
+        let same = hems[..n].iter_mut().find(|k| {
+            h.hole == Fx::ZERO
+                && k.hole == Fx::ZERO
+                && k.top == h.top
+                && k.bottom == h.bottom
+                && k.nx.sub(h.nx).abs() <= SAME_WAY
+                && k.nz.sub(h.nz).abs() <= SAME_WAY
+        });
+        match same {
+            Some(k) => {
+                k.off = k.off.min(h.off);
+                k.from = k.from.min(h.from);
+                k.to = k.to.max(h.to);
+            }
+            None => {
+                hems[n] = h;
+                n += 1;
+            }
+        }
+    }
+    n
 }
 
 /// Where member `i` is round the middle in the swarm's own frame, in turns:
