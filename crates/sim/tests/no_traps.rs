@@ -60,13 +60,17 @@ const MAX_NODES: usize = 900_000;
 const SAME_FOOTING: Fx = Fx::ratio(7, 20);
 
 fn world(class: Class) -> World {
-    World::arrive(
+    let mut w = World::arrive(
         [class, class],
         valley::Journey::default(),
         ArenaId::UNDERFALL,
         None,
         1,
-    )
+    );
+    // Nobody else in it: the Brackenmaw on its loop is a third of a frame and
+    // no part of the question.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    w
 }
 
 fn m(v: i32) -> Fx {

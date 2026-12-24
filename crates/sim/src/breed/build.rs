@@ -144,6 +144,35 @@ pub fn frame(axis: V3) -> (V3, V3) {
     if axis == x {
         return (V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()), up);
     }
+    // **Remembered**, as the land's samples are (`valley::land::Land::sample`):
+    // a part's frame is asked for where it is laid, where it is stood, for its
+    // lowest point and for its corners, in every pose of every move, and the
+    // limbs that are not moving have the axes they had. It is a function of
+    // the axis alone, so what is kept is what working it out gives.
+    const KEPT: usize = 256;
+    type Kept = Option<(V3, (V3, V3))>;
+    thread_local! {
+        static FRAMES: std::cell::RefCell<[Kept; KEPT]> =
+            const { std::cell::RefCell::new([None; KEPT]) };
+    }
+    let h = (axis.x.raw() as u32).wrapping_mul(0x9E37_79B1)
+        ^ (axis.y.raw() as u32).wrapping_mul(0x85EB_CA77)
+        ^ (axis.z.raw() as u32).wrapping_mul(0xC2B2_AE35);
+    let slot = ((h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> (32 - KEPT.trailing_zeros())) as usize;
+    if let Some((of, frame)) = FRAMES.with_borrow(|kept| kept[slot])
+        && of == axis
+    {
+        return frame;
+    }
+    let frame = frame_worked_out(axis);
+    FRAMES.with_borrow_mut(|kept| kept[slot] = Some((axis, frame)));
+    frame
+}
+
+/// [`frame`], worked out.
+fn frame_worked_out(axis: V3) -> (V3, V3) {
+    let up = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
+    let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
     let u = unit(axis);
     let mut w = up.sub(u.scale(dot(u, up)));
     let mut l = vlen(w);
@@ -717,6 +746,17 @@ pub fn plan_body(g: &Genome) -> Body {
     let q = super::posture::posture(g);
     let d = super::locomotion::rest(g);
     organs::attach(g, build_body(g, &q, &d))
+}
+
+/// A genome's body at rest with its [`flesh`] on, whether or not it wears any in
+/// the game: for asking what one would look like before it does.
+pub fn fleshed_body(g: &Genome) -> Body {
+    let q = super::posture::posture(g);
+    let mut r = Rig {
+        body: build_body(g, &q, &super::locomotion::rest(g)),
+    };
+    flesh::fill(g, &proportions(g), &mut r);
+    organs::attach(g, r.body)
 }
 
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
@@ -2797,4 +2837,48 @@ pub fn moves(g: &Genome) -> MoveSet {
         d.add(MoveKind::Guard, Fx::ZERO);
     }
     d.set
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame remembered is the frame worked out, asked again, and asked
+    /// after thousands of others have been through the same places.
+    #[test]
+    fn a_frame_remembered_is_the_frame_worked_out() {
+        let axes: Vec<V3> = (0..60_000u32)
+            .map(|k| {
+                let turn = |k: u32| Fx::from_raw((k.wrapping_mul(0x9E37_79B1) >> 16) as i32);
+                let (yaw, pitch) = (turn(k), turn(k ^ 0x5555));
+                v3(
+                    cos_turns(pitch).mul(cos_turns(yaw)),
+                    sin_turns(pitch),
+                    cos_turns(pitch).mul(sin_turns(yaw)),
+                )
+            })
+            .chain([
+                V3::ZERO,
+                v3(Fx::ONE, Fx::ZERO, Fx::ZERO),
+                v3(Fx::ZERO, Fx::ONE, Fx::ZERO),
+                v3(Fx::ZERO, Fx::ONE.neg(), Fx::ZERO),
+            ])
+            .collect();
+        for _ in 0..2 {
+            for pair in axes.windows(2) {
+                for a in [pair[0], pair[1], pair[0]] {
+                    let worked = if a == v3(Fx::ONE, Fx::ZERO, Fx::ZERO) {
+                        // Laid out by hand, as it always was.
+                        (
+                            v3(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()),
+                            v3(Fx::ZERO, Fx::ONE, Fx::ZERO),
+                        )
+                    } else {
+                        frame_worked_out(a)
+                    };
+                    assert_eq!(frame(a), worked, "{a:?}");
+                }
+            }
+        }
+    }
 }

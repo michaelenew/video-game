@@ -30,7 +30,7 @@
 use sim::arena::{self, cm};
 use sim::class::{Class, MOVERS};
 use sim::envelope::{self as e, Extra, Path};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use sim::{Fx, Input, V3};
 
@@ -155,25 +155,38 @@ fn air_buttons(extra: Extra, after: u32) -> u16 {
 /// path is played once per (body, run-up, tool).
 fn paths(class: Class, novice: bool, run_up: i32, spring: bool) -> Vec<Path> {
     type Key = (Class, bool, i32, bool);
-    static KEPT: Mutex<Vec<(Key, Vec<Path>)>> = Mutex::new(Vec::new());
+    // Whoever asks while it is being played waits for it: the tests run side
+    // by side, and each played the same jumps for itself.
+    type Played = Arc<OnceLock<Vec<Path>>>;
+    static KEPT: Mutex<Vec<(Key, Played)>> = Mutex::new(Vec::new());
     let key = (class, novice, run_up, spring);
-    if let Some((_, v)) = KEPT.lock().unwrap().iter().find(|(k, _)| *k == key) {
-        return v.clone();
-    }
-    let mut v: Vec<Path> = (1..60u32)
-        .step_by(3)
-        .map(|k| jump_from(class, novice, run_up, Extra::Airdodge(k)))
-        .collect();
-    v.push(jump_from(class, novice, run_up, Extra::Nothing));
-    if spring {
-        v.extend(
-            (19..64u32)
-                .step_by(3)
-                .map(|k| jump_from(class, novice, run_up, Extra::SecondJump(k))),
-        );
-    }
-    KEPT.lock().unwrap().push((key, v.clone()));
-    v
+    let mine = {
+        let mut kept = KEPT.lock().unwrap();
+        match kept.iter().find(|(k, _)| *k == key) {
+            Some((_, v)) => v.clone(),
+            None => {
+                let v = Played::default();
+                kept.push((key, v.clone()));
+                v
+            }
+        }
+    };
+    mine.get_or_init(|| {
+        let mut v: Vec<Path> = (1..60u32)
+            .step_by(3)
+            .map(|k| jump_from(class, novice, run_up, Extra::Airdodge(k)))
+            .collect();
+        v.push(jump_from(class, novice, run_up, Extra::Nothing));
+        if spring {
+            v.extend(
+                (19..64u32)
+                    .step_by(3)
+                    .map(|k| jump_from(class, novice, run_up, Extra::SecondJump(k))),
+            );
+        }
+        v
+    })
+    .clone()
 }
 
 /// The widest run (cm) a body clears at `rise` (cm): landed on the top, or

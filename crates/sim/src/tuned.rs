@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1100] = [
+pub const SCALARS: [i32; 1114] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1097,6 +1097,8 @@ pub const SCALARS: [i32; 1100] = [
            32768, // bred_creatures.a_head_carried_high_looks_up_no_steeper_than_this_(the_sine)_before_it_is_tipped_level = 0.5
            11796, // bred_creatures.a_head_carried_high_is_tipped_level_in_full_while_it_leans_ahead_by_this_much_(the_sine),_less_as_it_is_thrown_back = 0.18
            65536, // bred_creatures.a_head_hung_low_is_drawn_back_up_its_neck_by_this_share_of_its_muzzle = 1
+               1, // bred_creatures.a_light_body_has_bare_legs,_a_swallower_and_a_long-necked_shell_an_even_trunk = on
+           22938, // bred_creatures.a_body_lighter_than_this_(its_mass_gene)_has_bare_legs = 0.35
            72090, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_depth = 1.1
            85197, // bred_creatures.a_trunk_broader_than_it_is_long:_its_middle_is_this_many_times_its_depth = 1.3
            61604, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_depth = 0.94
@@ -1108,6 +1110,18 @@ pub const SCALARS: [i32; 1100] = [
                8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
               26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
           262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4
+          917504, // glide.holding_a_pod,_forward_(m/s) = 14
+          262144, // glide.holding_a_pod,_down_(m/s) = 4
+              60, // glide.holding_a_pod,_turns_toward_the_look_by_(degrees_a_second) = 60
+           58982, // glide.a_pod_is_taken_by_hands_this_near_it_(m) = 0.9
+              15, // glide.holding_a_pod,_the_frames_it_draws_up_over = 15
+             600, // glide.a_pod_grows_back_after = 600
+          589824, // light_catches.caught_this_far_under_the_last_footing_(m) = 9
+             120, // light_catches.being_drawn_back_takes,_at_the_least = 120
+         1638400, // light_catches.being_drawn_back_is_never_faster_than_(m/s) = 25
+              30, // light_catches.a_slab_takes_this_long_to_come_to_its_speed,_and_to_stop = 30
+               2, // light_catches.a_slab_left_goes_back_this_many_times_quicker = 2
+          393216, // light_catches.a_jumper_this_high_over_a_slab_is_riding_it_still_(m) = 6
 ];
 
 #[rustfmt::skip]

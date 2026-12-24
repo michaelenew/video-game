@@ -22,6 +22,8 @@ fn novice() -> World {
         1,
     );
     w.players[0].kit = sim::salvage::Carry::novice();
+    // The Brackenmaw on its loop is no part of the question.
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
     w
 }
 
@@ -146,6 +148,12 @@ fn sweep(ground: &Terrain, o: V3, x0: i32, z0: i32, x1: i32, z1: i32) -> Grid {
         }
     }
     g
+}
+
+/// The lake, swept once for the tests here that ask it: the same ground.
+fn the_lake(ground: &Terrain, o: V3) -> &'static Grid {
+    static LAKE: std::sync::OnceLock<Grid> = std::sync::OnceLock::new();
+    LAKE.get_or_init(|| sweep(ground, o, -220, 100, 220, 620))
 }
 
 /// Cells of a way, one metre apart along its lines, as grid indices.
@@ -592,17 +600,17 @@ fn cell_of(g: &Grid, k: usize) -> (i32, i32) {
 fn nothing_strands_a_swimmer() {
     let mut w = novice();
     let (ground, o) = (w.terrain(), w.map_origin());
-    let g = sweep(&ground, o, -220, 100, 220, 620);
-    let seeds = ways_seeds(&g);
+    let g = the_lake(&ground, o);
+    let seeds = ways_seeds(g);
     let mut banned = Banned::new();
-    let home = way_back(&g, &banned, &seeds);
-    let swim = swim_back(&g, &banned, &home);
+    let home = way_back(g, &banned, &seeds);
+    let swim = swim_back(g, &banned, &home);
     let (mut deep, mut stranded, mut far) = (0, Vec::new(), 0);
     for k in 0..g.kind.len() {
         if g.kind[k] == Cell::Deep {
             deep += 1;
             match swim[k] {
-                None => stranded.push(cell_of(&g, k)),
+                None => stranded.push(cell_of(g, k)),
                 Some(n) => far = far.max(n),
             }
         }
@@ -647,7 +655,7 @@ fn nothing_strands_a_swimmer() {
         if g.kind[k] != Cell::Deep {
             continue;
         }
-        let (x, z) = cell_of(&g, k);
+        let (x, z) = cell_of(g, k);
         // The pilot steers by the grid, which has no way from these: the
         // body found it above, to a cell it does steer from.
         if given_up.contains(&(x, z)) {
@@ -661,7 +669,7 @@ fn nothing_strands_a_swimmer() {
             covered += 1;
         }
         tried += 1;
-        if let Err(e) = swims_home(&mut w, &g, &seeds, &mut banned, (x, z), 9000) {
+        if let Err(e) = swims_home(&mut w, g, &seeds, &mut banned, (x, z), 9000) {
             failures.push(format!(
                 "from ({x}, {z}){}: {e}",
                 if under { " under cover" } else { "" }
@@ -675,7 +683,7 @@ fn nothing_strands_a_swimmer() {
     );
     let mut bad: Vec<_> = banned
         .iter()
-        .map(|&(a, b)| (cell_of(&g, a), cell_of(&g, b)))
+        .map(|&(a, b)| (cell_of(g, a), cell_of(g, b)))
         .collect();
     bad.sort();
     for (a, b) in bad.iter().take(40) {
@@ -699,11 +707,11 @@ fn nothing_strands_a_swimmer() {
 fn a_swimmer_climbs_onto_the_apron() {
     let mut w = novice();
     let (ground, o) = (w.terrain(), w.map_origin());
-    let g = sweep(&ground, o, -220, 100, 220, 620);
+    let g = the_lake(&ground, o);
     let (cx, cz, r) = (layout::APRON.x, layout::APRON.z, layout::APRON.radius);
     let disc: Vec<usize> = (0..g.kind.len())
         .filter(|&k| {
-            let (x, z) = cell_of(&g, k);
+            let (x, z) = cell_of(g, k);
             g.kind[k] == Cell::Land && flat((x * 100, 0, z * 100), (cx, cz)) <= r
         })
         .collect();
@@ -713,7 +721,7 @@ fn a_swimmer_climbs_onto_the_apron() {
         if g.kind[k] != Cell::Deep {
             continue;
         }
-        let (x, z) = cell_of(&g, k);
+        let (x, z) = cell_of(g, k);
         let (dx, dz) = (x * 100 - cx, z * 100 - cz);
         let far = flat((x * 100, 0, z * 100), (cx, cz)) - r;
         let a = (dz as f32).atan2(dx as f32);
@@ -728,7 +736,7 @@ fn a_swimmer_climbs_onto_the_apron() {
             far >= 300,
             "deep water {far} cm off the rim, sector {sector}"
         );
-        let got = swims_home(&mut w, &g, &disc, &mut banned, (x, z), 9000);
+        let got = swims_home(&mut w, g, &disc, &mut banned, (x, z), 9000);
         println!(
             "sector {sector}: deep water {} m off the rim at ({x}, {z}): {got:?}",
             far / 100
@@ -743,16 +751,16 @@ fn a_swimmer_climbs_onto_the_apron() {
 fn every_edge_of_the_ways_can_be_climbed_onto() {
     let mut w = novice();
     let (ground, o) = (w.terrain(), w.map_origin());
-    let g = sweep(&ground, o, -220, 100, 220, 620);
-    let seeds = ways_seeds(&g);
-    let pts: Vec<(i32, i32)> = seeds.iter().map(|&k| cell_of(&g, k)).collect();
+    let g = the_lake(&ground, o);
+    let seeds = ways_seeds(g);
+    let pts: Vec<(i32, i32)> = seeds.iter().map(|&k| cell_of(g, k)).collect();
     let mut banned = Banned::new();
     let (mut tried, mut failed) = (0, Vec::new());
     for k in 0..g.kind.len() {
         if g.kind[k] != Cell::Deep {
             continue;
         }
-        let (x, z) = cell_of(&g, k);
+        let (x, z) = cell_of(g, k);
         if pts
             .iter()
             .all(|p| (p.0 - x).pow(2) + (p.1 - z).pow(2) > 12 * 12)
@@ -760,7 +768,7 @@ fn every_edge_of_the_ways_can_be_climbed_onto() {
             continue;
         }
         tried += 1;
-        if let Err(e) = swims_home(&mut w, &g, &seeds, &mut banned, (x, z), 6000) {
+        if let Err(e) = swims_home(&mut w, g, &seeds, &mut banned, (x, z), 6000) {
             failed.push(format!("({x}, {z}): {e}"));
         }
     }

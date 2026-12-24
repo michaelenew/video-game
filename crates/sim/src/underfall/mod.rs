@@ -42,6 +42,7 @@ pub mod perch;
 pub mod rent;
 pub mod roof;
 pub mod scramble;
+pub mod seam;
 pub mod signs;
 pub mod spray;
 pub mod step_up;

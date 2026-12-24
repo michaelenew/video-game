@@ -1793,6 +1793,8 @@ scalars! {
     BredHeadUp,       "Bred creatures", "A head carried high looks up no steeper than this (the sine) before it is tipped level", Fixed, 0, fx(1,1);
     BredHeadBack,     "Bred creatures", "A head carried high is tipped level in full while it leans ahead by this much (the sine), less as it is thrown back", Fixed, fx(1,100), fx(1,1);
     BredLowTuck,      "Bred creatures", "A head hung low is drawn back up its neck by this share of its muzzle", Fixed, 0, fx(1,1);
+    BredOwnBuild,     "Bred creatures", "A light body has bare legs, a swallower and a long-necked shell an even trunk", Flag, 0, 1;
+    BredLight,        "Bred creatures", "A body lighter than this (its mass gene) has bare legs", Fixed, 0, fx(1,1);
     BredBroadChest,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its depth", Fixed, fx(1,2), fx(3,1);
     BredBroadBelly,   "Bred creatures", "A trunk broader than it is long: its middle is this many times its depth", Fixed, fx(1,2), fx(3,1);
     BredBroadHips,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its depth", Fixed, fx(1,2), fx(3,1);
@@ -1806,6 +1808,21 @@ scalars! {
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
     WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
     WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
+    // **A pod's glide** (`crate::glide`).
+    GlideSpeed,       "Glide", "Holding a pod, forward (m/s)", Fixed, fx(1,1), fx(30,1);
+    GlideSink,        "Glide", "Holding a pod, down (m/s)", Fixed, fx(1,2), fx(20,1);
+    GlideTurn,        "Glide", "Holding a pod, turns toward the look by (degrees a second)", Int, 5, 360;
+    GlideReach,       "Glide", "A pod is taken by hands this near it (m)", Fixed, fx(1,4), fx(4,1);
+    GlideEase,        "Glide", "Holding a pod, the frames it draws up over", Int, 1, 60;
+    GlideRegrow,      "Glide", "A pod grows back after", Frames, 1, 3600;
+    // Light catches, stone carries (`crate::catch`, the Underfall's climb).
+    // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
+    CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);
+    CatchDraw,        "Light catches", "Being drawn back takes, at the least", Frames, 30, 600;
+    CatchSpeed,       "Light catches", "Being drawn back is never faster than (m/s)", Fixed, fx(5,1), fx(80,1);
+    LiftEase,         "Light catches", "A slab takes this long to come to its speed, and to stop", Frames, 1, 120;
+    LiftBack,         "Light catches", "A slab left goes back this many times quicker", Int, 1, 6;
+    LiftOver,         "Light catches", "A jumper this high over a slab is riding it still (m)", Fixed, fx(1,1), fx(20,1);
 }
 
 // ---------------------------------------------------------------------------

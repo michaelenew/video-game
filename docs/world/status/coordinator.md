@@ -2349,3 +2349,51 @@ Underfall round 13 goes now.
   29 for 8; Dual mage 145 for 79); cause under study with row 29's.
 - Rule from tonight: a change to what a blow reaches comes with the
   hunts table before and after, before it is merged.
+
+## 2026-12-24 08:20 UTC — Look's roof as rock merged (offer 22)
+
+- Merged whole (fast-forward): `claude/world-picture` 4b3974ba (offer
+  816e70f9, its pictures, and the line merged in by Look); my gate at
+  that commit: PASS 617 s, 3473 passed, TIMING OK. Broken slabs, folds
+  with overhangs, cracks that pinch and split, crystals as long blades.
+- NOT COMPLETE by the owner's rule: 129,607 to about 305,500 triangles,
+  2.3 s to build at load for 0.72; frame time not measured. Cutting it
+  is the roof's next job, before more detail.
+- Held for the hold: Engine's bc486db0 (gate's second part; one cold
+  rebuild in every container).
+
+## 2026-12-24 08:38 UTC — Creature's "fleshed animals fight as their plan" merged
+
+- Merged whole: `claude/world-creatures` 381b0af5 (offer 1925e36c plus a
+  status line); my gate on the line with it (674c28ce): PASS 616 s,
+  3474 passed, TIMING OK. A fleshed kind chooses its moves as its thin
+  plan does, a hip strikes nobody, a bite ends where the plan's did;
+  row 25 fleshed (19 rows). Worst frame 108 us: the herds are not it.
+- Waiting: the climb (Underfall, in its second gate); Engine's 73f6f15e
+  (glide, off on the map, with the gate's second part) for the hold.
+- For my ruling at the hold: the outline measure (size added; floor).
+
+## 2026-12-24 08:50 UTC — The one-minute climb, the glide and the gate's second part merged
+
+- Merged whole (fast-forward): `claude/world-engine` e6224393, gated at
+  that commit on the line 91e4fbcf: PASS 715 s, 3502 passed, TIMING OK.
+  It holds the whole of Underfall's climb 5d4b491e (which alone did not
+  merge with the line: tuned.rs), Engine's glide (off on the map,
+  glide::LAID) and the gate's second part. World 25,888 B of 26,624.
+- THE CLIMB: 16 hops, four rising slabs, seven lit rests, a fall drawn
+  back as light; scripted clean run 54.8-58.0 s. Old climb: seam::LAID.
+  Twenty tests of the old stones are off while it is laid. Nobody has
+  played it by hand; the start faces the old pillar.
+- Cargo.toml changed: every lead runs ./scripts/warm.sh after merging.
+
+## 2026-12-24 09:10 UTC — Creature's rows 14 and 28 in flesh merged
+
+- Merged whole (fast-forward): `claude/world-creatures` (offer f0224e1f
+  plus a status line), gated at f0224e1f on the line 4a65e6fc: PASS
+  400 s, 3503 passed. 21 rows wear flesh; the 150 floor and the old
+  measure stand (the trial measure is in, asked by nothing).
+- Waiting past the hold, one gate only: Look's 5987493f (the trunk as a
+  tree, the death fall, rows 4 and 29), about 09:30Z.
+- Known faults on the line: the swimmer vanishes looking up (Engine,
+  first at 10:10Z); the climb's catch carries the eye through the stone
+  (Underfall, first at 10:10Z).

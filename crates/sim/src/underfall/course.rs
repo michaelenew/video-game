@@ -535,6 +535,8 @@ impl Stand {
     pub fn drift(&self) -> Option<Drift> {
         let bob = self.bob?;
         Some(Drift {
+            kind: crate::drift::Kind::Clock,
+            hands_speed: true,
             solid: self.solid(),
             travel: V3::new(Fx::ZERO, crate::arena::cm(BOB_TRAVEL), Fx::ZERO),
             wait: BOB_WAIT,
@@ -1893,56 +1895,159 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
 /// **The course**, made once.
 pub fn course() -> &'static Course {
     static COURSE: std::sync::OnceLock<Course> = std::sync::OnceLock::new();
-    crate::lazy::table(&COURSE, || {
-        let mut stands = Vec::new();
-        let (arms, lookout) = foot(&mut stands);
-        loose(&mut stands);
-        // The shore is the foot's alone, so it is made before what hangs over it.
-        let (shore, ramps) = shore(&mut stands);
-        // The plate at the cap's place stands higher.
-        let near = shore
-            .iter()
-            .copied()
-            .min_by_key(|&i| dist(stands[i].at, CAP.0))
-            .expect("the foot has a shore");
-        stands[near].top = CAP.1;
-        let (line, exit) = main_line(&mut stands);
-        let branches = branches(&mut stands, &line)
-            .unwrap_or_else(|e| panic!("the branches off the line: {e}"));
-        let mut marks = Vec::new();
-        let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
+    crate::lazy::table(&COURSE, || build(super::seam::LAID))
+}
+
+/// **The climb as it was before the one-minute one**, built afresh: what one
+/// revert, or `seam::LAID` false, brings back. For its own test.
+pub fn old() -> Course {
+    build(false)
+}
+
+fn build(laid_out: bool) -> Course {
+    let mut stands = Vec::new();
+    let (arms, lookout) = foot(&mut stands);
+    let footing = stands.len();
+    loose(&mut stands);
+    // The shore is the foot's alone, so it is made before what hangs over it.
+    let (shore, ramps) = shore(&mut stands);
+    // The plate at the cap's place stands higher.
+    let near = shore
+        .iter()
+        .copied()
+        .min_by_key(|&i| dist(stands[i].at, CAP.0))
+        .expect("the foot has a shore");
+    stands[near].top = CAP.1;
+    // **The one-minute climb** takes the line's place (`super::seam`):
+    // the one place that swaps it in.
+    if laid_out {
+        return laid(
+            Course {
+                stands,
+                arms,
+                lookout,
+                shore,
+                ramps,
+                line: Vec::new(),
+                exit: way_out(),
+                branches: Vec::new(),
+                marks: Vec::new(),
+            },
+            footing,
+        );
+    }
+    let (line, exit) = main_line(&mut stands);
+    let branches =
+        branches(&mut stands, &line).unwrap_or_else(|e| panic!("the branches off the line: {e}"));
+    let mut marks = Vec::new();
+    let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
+        marks.push(Mark {
+            spot: Spot::Lit,
+            at: (at.0 + 130, top, at.1 + 130),
+        });
+        marks.push(Mark {
+            spot: Spot::Dark,
+            at: (at.0 - 130, top, at.1 + 130),
+        });
+        if cache {
             marks.push(Mark {
-                spot: Spot::Lit,
-                at: (at.0 + 130, top, at.1 + 130),
+                spot: Spot::Cache,
+                at: (at.0 - 130, top, at.1 - 130),
             });
-            marks.push(Mark {
-                spot: Spot::Dark,
-                at: (at.0 - 130, top, at.1 + 130),
-            });
-            if cache {
-                marks.push(Mark {
-                    spot: Spot::Cache,
-                    at: (at.0 - 130, top, at.1 - 130),
-                });
-            }
+        }
+    };
+    ledge(CENTRE, stands[lookout].top, true);
+    for (k, b) in branches.iter().enumerate() {
+        let top = stands[b.levels.last().unwrap()[0]];
+        ledge(top.at, top.top, k != 2);
+    }
+    Course {
+        stands,
+        arms,
+        lookout,
+        shore,
+        ramps,
+        line,
+        exit,
+        branches,
+        marks,
+    }
+}
+
+/// West of this and north of that, map centimetres, the old foot's boulders
+/// go when the one-minute climb is laid.
+const WEST_OF: i32 = -500;
+const NORTH_OF: i32 = 54500;
+/// **All but this one**, which stays as it was: without it the shallows west of
+/// the pillar are a pocket a swimmer stands wading in (`water_exits`), and a
+/// lower one is no hold (`every_edge`) or turns a walk's swim (`play`).
+const KEPT_AT: (i32, i32) = (-813, 54739);
+
+/// Where the one-minute climb lets a fighter off, on the lid.
+fn way_out() -> Stand {
+    let ((x, z), half) = super::seam::OUT;
+    let form = Form::Slab {
+        half,
+        wide: half,
+        yaw: 0,
+    };
+    hung((x, z), LID_TOP, form, Tier::Line, Sort::Exit, 0)
+}
+
+/// **The one-minute climb** (`super::seam`, `docs/world/climb25/README.md`),
+/// on the old foot: the hung stones of the foot's arm (the first `footing`
+/// stands' floats) are taken away, the line is the seam's stones, and no
+/// branch leaves it. The slabs that carry from rest to rest are drifts.
+fn laid(mut c: Course, footing: usize) -> Course {
+    let gone: Vec<bool> = (0..c.stands.len())
+        .map(|i| {
+            let s = &c.stands[i];
+            // And the boulders west of the lookout but one, which look like
+            // steps beside the first one and lead nowhere.
+            i < footing
+                && (s.sort == Sort::Float
+                    || (s.sort == Sort::Boulder
+                        && s.at != KEPT_AT
+                        && s.at.0 < WEST_OF
+                        && s.at.1 > NORTH_OF))
+        })
+        .collect();
+    // Each kept stand's new place.
+    let mut to = vec![0; c.stands.len()];
+    let mut kept = Vec::new();
+    for (i, s) in c.stands.iter().enumerate() {
+        to[i] = kept.len();
+        if !gone[i] {
+            kept.push(*s);
+        }
+    }
+    let keep =
+        |v: &[usize]| -> Vec<usize> { v.iter().filter(|&&i| !gone[i]).map(|&i| to[i]).collect() };
+    for r in c.arms.iter_mut().chain(c.ramps.iter_mut()) {
+        r.stands = keep(&r.stands);
+    }
+    c.shore = keep(&c.shore);
+    c.lookout = to[c.lookout];
+    c.stands = kept;
+    for s in &super::seam::STONES {
+        let (form, sort) = if s.wide == 0 {
+            (Form::Disc { r: s.half }, Sort::Float)
+        } else {
+            let form = Form::Slab {
+                half: s.half,
+                wide: s.wide,
+                yaw: s.yaw,
+            };
+            (form, Sort::Shelf)
         };
-        ledge(CENTRE, stands[lookout].top, true);
-        for (k, b) in branches.iter().enumerate() {
-            let top = stands[b.levels.last().unwrap()[0]];
-            ledge(top.at, top.top, k != 2);
-        }
-        Course {
-            stands,
-            arms,
-            lookout,
-            shore,
-            ramps,
-            line,
-            exit,
-            branches,
-            marks,
-        }
-    })
+        c.line.push(c.stands.len());
+        c.stands
+            .push(hung(s.at, s.top, form, Tier::Line, sort, s.deep));
+    }
+    // **Light means "this way" and nothing else**: no crystal, lit or dark,
+    // on the lookout or a ledge (`super::seam`'s are the rests').
+    c.marks = Vec::new();
+    c
 }
 
 impl Course {
@@ -2161,6 +2266,11 @@ pub fn drifts() -> Vec<Drift> {
 pub fn put(plan: &mut crate::atlas::Plan) {
     plan.extras.extend(solids());
     plan.drifts.extend(drifts());
+    // The one-minute climb's rests, crystals and slabs (`super::seam`).
+    if super::seam::LAID {
+        plan.extras.extend(super::seam::solids());
+        plan.drifts.extend(super::seam::slabs());
+    }
 }
 
 #[cfg(test)]
