@@ -149,14 +149,16 @@ pub const LIPS: [Stone; 5] = [
     disc((-470, 55030), 50, 300, 0),  // the second step's, over the hollow
 ];
 
-/// **The outcrop on the first rest's fall side**: three rocks grown together,
-/// two large and one small, so that whoever gets up there by the near edge
-/// faces stone and not the water. Its middle, its radius and its top; it goes
-/// down the rest's own face, so that edge is closed. The slab's side is open.
-pub const OUTCROP: [((i32, i32), i32, i32); 3] = [
-    ((-665, 55800), 115, 785),
-    ((-890, 55820), 120, 765),
-    ((-1095, 55780), 70, 690),
+/// **The outcrop on the first rest's fall side**: a low wall of three leaning
+/// rocks grown together, two large and one small, so that whoever gets up
+/// there by the near edge faces stone and not the water. Of each: its middle,
+/// half its length and half its width, which way it runs (thousandths of a
+/// turn) and its top; it goes down the rest's own face, so that edge is
+/// closed. The slab's side is open.
+pub const OUTCROP: [((i32, i32), (i32, i32), i32, i32); 3] = [
+    ((-705, 55775), (170, 75), 405, 815),
+    ((-945, 55835), (125, 70), 470, 735),
+    ((-1105, 55800), (70, 55), 560, 655),
 ];
 /// How far down the outcrop goes: the first rest's underside.
 const OUTCROP_FOOT: i32 = 405;
@@ -385,14 +387,15 @@ pub fn solids() -> Vec<Solid> {
 
 /// The outcrop's rocks ([`OUTCROP`]).
 pub fn outcrop() -> impl Iterator<Item = Solid> {
-    OUTCROP.iter().map(|&((x, z), r, top)| {
-        Solid::round(
+    OUTCROP.iter().map(|&((x, z), (half, wide), yaw, top)| {
+        Solid::turned(
             cm(x),
             cm(z),
             cm(OUTCROP_FOOT),
             cm(top),
-            cm(r),
-            cm(r * 7 / 10),
+            cm(half),
+            cm(wide),
+            Fx::ratio(yaw, 1000),
             Material::Rock,
         )
     })
