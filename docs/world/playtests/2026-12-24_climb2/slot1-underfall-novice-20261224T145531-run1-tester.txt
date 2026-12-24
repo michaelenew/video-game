@@ -1,0 +1,78 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `underfall novice`. I came to among splintered boards, with a hurt person in a long coat beside me and a "Senior hunter" line. There was a huge cavern, a waterfall far ahead and a wreck 17 m off.
+   frame 22: Looked all round. Walls rise out of view, there is a roof overhead, a herd of lakestilts, and a "brackenmaw" at 90 m with 7000 hp.
+   frame 185-716: Walked toward the wagon. The walk stopped at ledges and said a jump was mine to make.
+   frame 800-812: Dropped down to the wreck and took the boiled jerkin and the guard's spear (I left the maul and mail coat).
+   frame 1066-1526: Followed green beams to the salve pots and ended with 2/2.
+   frame 2970: Tried to walk back up to the start and the hurt person. I ended up back below and never got to them.
+   frame 3564-4116: Walked to a small four-legged animal (b1), poked it, and kept going until I killed it. It never fought back.
+   frame 4230: Walked into an orange swarm and nothing happened.
+   frame 4440-4448: A red six-legged beast (b29) wound up and hit me for 71.
+   frame 4722-4909: Watched the brackenmaw lunge at a young lakestilt and take it down. The herd bolted.
+   frame 5025-6295: Dodged b29's rush, hit it with the spear and killed it. I dropped to 752 hp.
+   frame 6409: Used a salve (752 to 1000).
+   frame 6569-6989: Crouch-walked toward the feeding brackenmaw to get a close look.
+   frame 7396-7652: A small red crawler (b2) rushed me.
+   frame 7784-7885: The auto intent took me to 1.7 m from the brackenmaw. It snapped (-59), and I hit it once for 120.
+   frame 8785-9662: Ran. It followed to 3.9 m at frame 8869, so I ran again. A six-legged beast pounced on the way.
+   frame 9702-13314: Walked toward the "crag" and ended up stuck on a slope with a great view back over the valley.
+   frame 13553: Tried a hop there and missed.
+   frame 15689-18286: Walked and swam to the waterfall. Saw a pillar with floating stones leading up to a hole with blue sky (frame 15753).
+   frame 18490-19842: Played on a course of stones in the water. Hops went made, made, water, missed, missed, made, then hanging by my hands, and I pulled up to a high pillar.
+   frame 19906: Looked up and saw the sky through the roof again.
+   frame 20155: Jumped for a disc with a pole on it and fell in the water.
+   frame 24641-26363: Long swim and walk back to land.
+   frame 27924-28174: Walked up to a long-necked six-legged giant (b31). It did a "shed" move, and the sky hole showed behind it.
+   frame 28414-28661: Attacked it (1148 to 778). It mostly just stood or walked, so I left it alone.
+   frame 30969-31538: Climbed rock steps and collected a third salve (2/2).
+   frame 31824-32244: Several hop tries, then hands, then up onto a ledge at height 14.4.
+   frame 32400-32434: A spear swing carried me off the ledge. The hard landing took 81.
+   frame 33123-33258: Went to the herd, which bolted from me. The swarm hit me twice and I used a salve.
+   frame 34196-35606: Watched and walked up to a 6 m two-legged creature. A four-legged one hit me from behind.
+   frame 36282-36454: A 5 m red crawler hit me. I dodged its bellyflop and landed two hits.
+   frame 37180: Got away into the trees and stopped.
+
+2. The moments
+   Arrival:
+   I expected a small starting room. I got a vast roofed valley with water, forest, a falling band of water and someone hurt at my side (frame 0). The line about the wagon sent me to the loot first.
+   First sight:
+   The brackenmaw was listed at frame 0, but I could not pick it out. The first creature that struck me as a creature was the red six-legged b29 at frame 4230-4440, and I turned to watch it. When I finally saw the brackenmaw close (frame 6989, with a larger picture) I expected something enormous from 7000 hp and saw a hunched red animal about my size or a bit more. I still crept up to it rather than walking.
+   First fight:
+   I started it: b1 at frame 3836, expecting it to fight back, and it didn't (killed at 4116). The first real one was b29 (frames 4448-6295). I expected to lose. Side-dodging the rush worked (frame 5025), my three-swing string took big chunks, and it died at frame 6295.
+   First death: did not die (lowest was 752 hp at frame 5738).
+
+3. Where I was lost, bored or stuck
+   frame 716: The walk would not go on because a jump was needed, and I didn't yet know that a drop of 9 m was free. I used `do goto` and got down.
+   frame 4722-5223 and 5948-6233: `do auto` and `do attack` used a few seconds and b29 lost no hp. I switched to swinging by hand.
+   frame 5807-5883: b29 had 26 hp and was listed 2.3 m ahead, but my swings missed.
+   frame 13314: Stuck against a curved rock slope. I looked round, hopped and gave up on that way.
+   frame 15689, 18286, 24641: The walking bot gave up as "slow". The long swim around 20155-24641 was the dullest stretch.
+   frame 31274: `take salve` said nothing was within reach, although the list showed a pot 3 m away. Walking to it and taking it again worked.
+   frame 31438-31824: Jumping into walls with only rock filling the screen. I looked for lower steps to the side.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37180: Standing among trees at 879 hp with one salve and 21 spear blows, having just got away from the big crawler. It was something else: I had passed the 10 minutes and decided to stop.
+   I still wanted to climb the floating stones to the sky hole, get back up to the hurt person, and find what the lid hole was. Nothing forbade any of these. The climbing takes careful jumps and I chose not to continue.
+
+4. I wish I could ...
+   see how far a jump will land before I make it (trying to hop between course stones, frames 18999 and 20155)
+   see which way leads up (trying to get back to the hurt person, frames 2970 and 31438)
+   speak to or help the person lying beside me (frame 0, and again around frame 31000)
+   tell from a creature whether it is harmless before hitting it (b1 at frame 3836, b31 at frame 28414)
+   find where the floating-stone climb begins (frames 15753 and 19906)
+   see what the big beast's "shed" left behind (frame 28174)
+
+5. It would be cool if ...
+   the creatures you leave alone did visible things, like grazing or drinking, when you stand and watch (at frames 34196-35396 I watched for 20 seconds and they stood still)
+   the lakestilts read as animals up close (at frame 33193 they looked like flat coloured posts to me)
+   the sky hole could be seen from more places, with a hint of the first step up (frame 28174 was a lovely view of it)
+   the hurt person reacted when you came back with gear
+
+6. Would I go on? Why, or why not?
+   Yes. The sky hole and the floating stones are the thing I most want to reach, and the stone course was the most fun part (hops 3 and 4 landing, frames 18818-18893, and hanging then pulling up, 19752-19842). Watching the brackenmaw take a young one (frame 4790) made the valley feel like it goes on without me. I would be less keen on more long walks across empty water.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

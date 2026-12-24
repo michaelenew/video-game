@@ -6,7 +6,7 @@
 //! `Terrain::ledge_near` stopped asking for a hanging body's room, 1128 of
 //! these 1964 rims were caught and 974 climbed.
 
-use sim::arena::Edge;
+use sim::arena::{Edge, Shape, Solid};
 use sim::state::Grip;
 use sim::underfall::course::{Sort, course};
 use sim::{Class, Fx, Input, V3, World, tuning as t, valley};
@@ -212,6 +212,61 @@ fn every_edge_of_the_climb_is_a_hold() {
     );
 }
 
+/// **The stone three of the owner's grabs are asked of, with the one-minute
+/// climb laid** (`docs/world/climb27/README.md`): the boulders they were made
+/// on are gone (they were a finished stair to a dead end), so they are asked
+/// of a flared stone that still stands, up on the lid at map (-98, 550): 3.8 m
+/// across the top and 4.8 at its foot, where theirs were 3.97 and 6.51, and
+/// 3.79 and 5.02. Each body is put at the same gap off the rim, the same
+/// depth under the top and on the same bearing, with its own speed and
+/// presses. With the rule before 2026-12-23 (no hanging out from rock that
+/// comes out under a rim) none of the three holds on it.
+const STAND_IN: (i32, i32, i32) = (-9800, 55000, 20030);
+
+/// The old stone each of those grabs was made on: grab, and where it stood.
+const THEIRS: [(usize, (i32, i32)); 3] = [(3, (-83, 56313)), (4, (-83, 56313)), (5, (1801, 56490))];
+
+/// Where grab `i`, made at `at` (map), is made now: the place, and the top a
+/// hand must close on there. `None` where its own stone still stands, or it
+/// has none to be asked of.
+fn moved(base: &World, i: usize, at: V3) -> Option<(V3, Fx)> {
+    if !sim::underfall::seam::LAID {
+        return None;
+    }
+    let was = THEIRS.iter().find(|t| t.0 == i)?.1;
+    let old = sim::underfall::course::old();
+    let theirs = old
+        .stands
+        .iter()
+        .find(|s| s.at == was)
+        .expect("their stone");
+    let theirs = theirs.solid();
+    let o = base.map_origin();
+    let (x, z) = (cm(STAND_IN.0).sub(o.x), cm(STAND_IN.1).sub(o.z));
+    let now = base
+        .terrain()
+        .solids()
+        .find(|s| {
+            let (mx, mz) = s.middle();
+            f(mx.sub(x)).abs() < 0.1
+                && f(mz.sub(z)).abs() < 0.1
+                && f(s.max.y.sub(cm(STAND_IN.2))).abs() < 0.1
+        })
+        .expect("the stand-in stands where it did");
+    let rim = |s: &Solid| match s.shape {
+        Shape::Round { top, .. } => top,
+        _ => panic!("a round stone"),
+    };
+    let (mx, mz) = theirs.middle();
+    let from = V3::new(at.x.sub(mx), Fx::ZERO, at.z.sub(mz));
+    let far = from.flat_len();
+    let out = from.scale(rim(&now).add(far.sub(rim(&theirs))).div(far));
+    let (nx, nz) = now.middle();
+    let under = theirs.max.y.sub(at.y);
+    let place = V3::new(nx.add(out.x), now.max.y.sub(under), nz.add(out.z)).add(o);
+    Some((place, now.max.y))
+}
+
 /// **The owner's own seven grabs that failed** (their replay of 2026-12-23):
 /// where they were, how fast, and what they pressed. Three were refused for
 /// being a hair inside the rim, four because the boulder held them 22 to 42 cm
@@ -222,14 +277,21 @@ fn the_owners_failed_grabs_hold() {
     let raw = |v: &str| Fx::from_raw(v.parse().expect("a number"));
     let mut held = Vec::new();
     let mut w = base.clone();
+    // The top a hand must close on, where the grab has been moved.
+    let mut on = None;
     for line in include_str!("data/owner_ledges.txt").lines() {
         let v: Vec<&str> = line.split(' ').collect();
         match v[0] {
             "#" => {}
             "at" => {
                 w = base.clone();
+                let mut at = V3::new(raw(v[2]), raw(v[3]), raw(v[4]));
+                on = None;
+                if let Some((place, top)) = moved(&base, held.len(), at) {
+                    (at, on) = (place, Some(top));
+                }
                 let p = &mut w.players[0];
-                p.pos = V3::new(raw(v[2]), raw(v[3]), raw(v[4])).sub(base.map_origin());
+                p.pos = at.sub(base.map_origin());
                 p.vel = V3::new(raw(v[5]), raw(v[6]), raw(v[7]));
                 p.grounded = false;
                 p.fall_over = p.pos.y;
@@ -239,14 +301,17 @@ fn the_owners_failed_grabs_hold() {
                 let n = |k: usize| v[k].parse::<i32>().expect("a press");
                 let press = Input::looking_at(n(0) as u16, n(1) as u16, n(2) as i16);
                 w.advance([press, Input::default()]);
-                held.last_mut().expect("a start").1 |= w.players[0].ledge.is_some();
+                let l = w.players[0].ledge;
+                held.last_mut().expect("a start").1 |=
+                    l.is_some() && on.is_none_or(|top: Fx| f(l.edge.at.y.sub(top)).abs() < 0.1);
             }
         }
     }
     assert_eq!(held.len(), 7);
     // With the one-minute climb laid the first three have nothing to hold
     // (stones of the old line), nor the last (a crystal that stood on the
-    // lookout); the three on the foot's boulders hold.
+    // lookout); the three made on the foot's boulders are asked of
+    // [`STAND_IN`].
     let gone = |i: usize| sim::underfall::seam::LAID && !(3..6).contains(&i);
     assert!(
         held.iter().enumerate().all(|(i, h)| gone(i) || h.1),

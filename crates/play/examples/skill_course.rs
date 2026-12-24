@@ -60,6 +60,7 @@ fn run(skill: u8, seed: u32, minutes: u32, lid: bool) -> Out {
     let (ax, az) = (ax as f32 / 100.0, az as f32 / 100.0 - 3.0);
     let mut s = Session::new();
     s.run("start underfall novice");
+    s.pilot(true);
     s.world_mut().bred.on = false;
     let o = s.world().map_origin();
     let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);

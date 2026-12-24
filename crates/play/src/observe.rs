@@ -864,6 +864,10 @@ impl Session {
             deg(self.aim as f32),
             self.pitch as f32 * 360.0 / 65536.0,
         );
+        if let Some(line) = self.riding.line() {
+            out.push('\n');
+            out.push_str(&line);
+        }
         if !self.is_novice() {
             out.push_str(&format!("\nmeters: {}", meters_text(&me)));
         }
@@ -1226,7 +1230,7 @@ impl Session {
     /// flat picture it is a thin line, and three walkers of three went down
     /// the hole in the roof (2026-12-23). Only drops that hurt, and only where
     /// the edge itself is on the screen.
-    fn edge_text(&self) -> String {
+    pub(crate) fn edge_text(&self) -> String {
         let me = &self.w.players[0];
         if !me.grounded {
             return String::new();

@@ -35,7 +35,43 @@ REPORT = """REPORT
 """
 
 
+HOPS = """2026-12-12T10:00:00.000Z HANDS
+    on
+2026-12-12T10:00:00.000Z SERVER START
+    bin=x
+2026-12-12T10:00:01.000Z CALL
+    hop run 2m
+2026-12-12T10:00:01.100Z REPLY
+    hop 1: missed -- from @10.0,20.0 y5.0 to @13.0,20.0 y1.0
+      rose 3.9 m; came down 4.0 m lower than take-off, 3.0 m from it
+2026-12-12T10:00:02.000Z CALL
+    hop
+2026-12-12T10:00:02.100Z REPLY
+    hop 2: hands -- from @10.5,20.0 y5.0 to @13.0,20.0 y6.0
+2026-12-12T10:00:03.000Z CALL
+    hop at 13 20
+2026-12-12T10:00:03.100Z REPLY
+    hop 3: made -- from @10.0,20.0 y5.0 to @13.0,20.0 y5.0
+2026-12-12T10:00:04.000Z CALL
+    hops
+2026-12-12T10:00:04.100Z REPLY
+    hops: 3
+"""
+
+
 class WalkReport(unittest.TestCase):
+    def test_hops(self):
+        d = tempfile.mkdtemp()
+        lp = os.path.join(d, "slot1-h.log")
+        with open(lp, "w") as f:
+            f.write(HOPS)
+        out = subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp],
+                             capture_output=True, text=True).stdout
+        self.assertIn("**Hands mode**", out)
+        self.assertIn("**Hops**: 3 (made 1, landed 0, missed 1, by the hands 1, in the water 0)", out)
+        self.assertIn("missed: from @10,20 y5 to @13,20 y1", out)
+        self.assertIn("missed again from the same place: 2 from @10,20 y5", out)
+
     def test_report(self):
         d = tempfile.mkdtemp()
         lp, rp = os.path.join(d, "slot1-x.log"), os.path.join(d, "r.txt")
@@ -108,6 +144,16 @@ class WalkReport(unittest.TestCase):
         self.assertIn("@100", out)
         out = self.run_report(LOG.replace("champion hp", "dual mage hp"))
         self.assertIn("Farthest from the start**: 100 m", out)
+
+    def test_what_was_passed(self):
+        d = tempfile.mkdtemp()
+        lp = os.path.join(d, "slot1-y.log")
+        open(lp, "w").write(LOG.replace(
+            "    ev f3000 cue A1 nest\n",
+            "    passed walk=60s lines=6 empty=25s at=@40,0 ahead=100/120\n"))
+        out = subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertIn("1 long walks (60 s), 6 lines; longest stretch with nothing: 25 s at @40,0", out)
 
 
 if __name__ == "__main__":

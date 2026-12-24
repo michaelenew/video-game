@@ -66,3 +66,31 @@ fn without_the_flag_only_the_opening_is_plain() {
     let r = s.run("look round");
     assert!(r.contains("round (bearings"), "{r}");
 }
+
+/// What `look round` turned through is ground that has been on the screen: of the places round
+/// one, some are refused as unseen before it, and none after.
+#[test]
+fn a_look_round_is_remembered_all_the_way_round() {
+    let unseen = |first: &str| -> usize {
+        (0..8)
+            .filter(|k| {
+                let mut s = Session::new();
+                s.run("start underfall champion; wake -new -seen");
+                s.world_mut().bred.on = false;
+                s.stand_at(-96.4, 1.0, 214.4);
+                s.run("step 2");
+                s.run(first);
+                let a = std::f32::consts::FRAC_PI_4 * *k as f32;
+                let (x, z) = (-96.4 + 60.0 * a.cos(), 214.4 + 60.0 * a.sin());
+                let r = s.run(&format!("go {x:.1} {z:.1} 1s"));
+                r.contains("unseen") || r.contains("has not been on your screen")
+            })
+            .count()
+    };
+    let (before, after) = (unseen("step 1"), unseen("look round"));
+    assert!(
+        before >= 1,
+        "the place chosen shows all of it without a look round"
+    );
+    assert_eq!(after, 0, "of 8, still unseen after a look round");
+}
