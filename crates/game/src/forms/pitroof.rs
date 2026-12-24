@@ -80,10 +80,7 @@ fn kept(table: &'static Table, x: f32, z: f32, f: fn(f32, f32) -> f32) -> f32 {
     if bits != u32::MAX {
         return f32::from_bits(bits);
     }
-    let v = f(
-        (i + FROM_X) as f32 * KEPT,
-        (k + FROM_Z) as f32 * KEPT,
-    );
+    let v = f((i + FROM_X) as f32 * KEPT, (k + FROM_Z) as f32 * KEPT);
     slot.store(v.to_bits(), Relaxed);
     v
 }

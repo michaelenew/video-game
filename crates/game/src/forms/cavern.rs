@@ -9,8 +9,8 @@
 //!
 //! - **The underside** ([`roof`]) is a surface lifted into the slab, never
 //!   below it (the box's underside is where a body's head stops): broad
-//!   domes and hollows with pendants hung at the low points, a few fins
-//!   hanging along crease lines, a few separate stalactites; the lift is a
+//!   domes and hollows with pendants hung at the low points, fins
+//!   hanging along crease lines, the lift is a
 //!   function of the *world* point so that two slabs that meet agree along the
 //!   edge, and it fades to nothing at the lid's own underside and at a hole,
 //!   where the roof meets something drawn another way. Above the lifted
@@ -29,8 +29,7 @@
 use super::*;
 use sim::underfall::layout::SHELF_UNDER;
 
-/// The roof's relief and the lattice it is sampled on, metres.
-const CELL: f32 = 8.0;
+/// The most the grain goes up into a slab, metres.
 const RELIEF: f32 = 7.0;
 /// How far from a hole the rock's grain is brought back to the box's plane,
 /// metres.
@@ -217,15 +216,12 @@ pub(super) fn under_colour(p: &Palette, rock: [f32; 3], x: f32, z: f32) -> ([f32
 /// the rock, its faces on a hole drawn as throat.
 pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
     let centre = (min + max) * 0.5;
-    let cell = CELL;
     let mut kit = Kit::new();
     let bone = p.lip_rock();
     let local = |x: f32, y: f32, z: f32| Vec3::new(x - centre.x, y - centre.y, z - centre.z);
     let floor = min.y;
     // ---- The underside ----------------------------------------------------
     // This box's part of the one surface (`forms::pitroof`).
-    let xs = lattice(min.x, max.x, cell);
-    let zs = lattice(min.z, max.z, cell);
     super::pitroof::lay(&mut kit, p, centre, (min.x, max.x), (min.z, max.z), &[]);
     // The dark cap above the relief: a hairline between slabs shows rock.
     let cap = look::cave::rock(0.0, 0.0, 0.0).map(|v| v * 0.6);
@@ -244,53 +240,6 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
         });
         for t in [[0, 1, 2], [0, 2, 3]] {
             kit.glow_tri(t.map(|i| k[i]), Vec3::NEG_Y, Vec3::Y, [(cap, 1.0); 3]);
-        }
-    }
-    // ---- A few stalactites of their own -------------------------------------
-    for j in 0..zs.len() - 1 {
-        for i in 0..xs.len() - 1 {
-            let (x0, x1, z0, z1) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
-            let key = (x0 * 0.5) as i32 as u32;
-            let kz = (z0 * 0.5) as i32 as u32;
-            let seed = hash01(WORLD, key, kz);
-            if seed > 0.22 {
-                continue;
-            }
-            let s1 = seed / 0.22;
-            let r = 1.1 + 1.6 * hash01(WORLD ^ 7, key, kz);
-            let (cx, cz) = (
-                x0 + (x1 - x0) * (0.3 + 0.4 * hash01(WORLD ^ 8, key, kz)),
-                z0 + (z1 - z0) * (0.3 + 0.4 * hash01(WORLD ^ 9, key, kz)),
-            );
-            if cx - r < min.x || cx + r > max.x || cz - r < min.z || cz + r > max.z {
-                continue;
-            }
-            let u = lift(cx, cz);
-            if u < 2.0 {
-                continue;
-            }
-            let long = u * (0.55 + 0.4 * s1) * 0.6;
-            let base_y = floor + super::pitroof::height(cx, cz) + 0.3;
-            let tip = local(cx, base_y - long - 0.3, cz);
-            let ring: Vec<Vec3> = (0..6)
-                .map(|k| {
-                    let a = std::f32::consts::TAU * (k as f32 + 0.5 * s1) / 6.0;
-                    local(cx + r * a.cos(), base_y, cz + r * a.sin())
-                })
-                .collect();
-            let (k0, _) = opening(cx, cz);
-            for k in 0..6 {
-                let (a, b) = (ring[k], ring[(k + 1) % 6]);
-                let out = (a + b) * 0.5 - local(cx, base_y, cz);
-                let tone = 0.55 + 0.25 * hash01(WORLD, k as u32, (cx * 5.0) as i32 as u32);
-                let rock = look::cave::rock(tone, 0.2, 0.2);
-                let lit = Vec3::new(out.x, 0.0, out.z).normalize_or(Vec3::X) * 0.9 + Vec3::Y * 0.5;
-                let c = (
-                    look::tint::mix(rock, bone, k0 * 0.8),
-                    1.0 + (look::cave::THROAT_UNDER_GAIN - 1.0) * k0,
-                );
-                kit.glow_tri([a, b, tip], out + Vec3::NEG_Y * 0.3, lit, [c, c, c]);
-            }
         }
     }
     // ---- The throats --------------------------------------------------------
