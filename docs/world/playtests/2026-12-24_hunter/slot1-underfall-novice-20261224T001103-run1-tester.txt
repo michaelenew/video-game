@@ -1,0 +1,76 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `underfall novice`. I woke among boards with a hurt person beside me, a broken wagon to one side, a waterfall far ahead and a brackenmaw 90 m out.
+   frame 22: Looked round. Cliffs behind and a stone roof overhead, so I was underground.
+   frame 42-480: Went down to the wreck. Picked up the boiled jerkin, walked to the mail coat and kept the jerkin because the mail slows the dodge.
+   frame 571: Holding the guard's spear instead of the maul, for reach.
+   frame 960-1243: Took two pots of salve.
+   frame 1314-1383: Stood and watched the brackenmaw lunge at the herd and bring down a young lakestilt.
+   frame 1502-5152: Watched it drag the kill off and feed. The herd bolted, then came back and stood "head-low-over-the-fallen".
+   frame 5259-5604: Walked into the shallows towards them.
+   frame 5820-5840: "look round" said the brackenmaw was 12 m behind me. I turned and there it was.
+   frame 5919-5965: It wound up a pounce. I dodged out of the amber shape.
+   frame 5993-6582: Fought it with the spear, took it from 7000 to about 5588, and filled its topple bar to the 90s without toppling it.
+   frame 6619-7863: Ran. It was still 1.5 m from me at 7661, then dropped behind.
+   frame 11463: Arrived among huge stone pillars under the waterfall.
+   frame 11705-18132: Climbed the floating stones, 46 m, then 110 m, then 175 m, then out at 197 m under open sky.
+   frame 18280: Used one salve (704 to 1000).
+   frame 18828-18889: Found the broken rock, took Elementalist.
+   frame 18945-19137: Pressed buttons to see what they did. lmb raised stone pillars.
+   frame 19287: Tried to walk to the tower and was told a 6 m fall of water was in the way.
+   frame 21687-23747: Went to the twisted mountain and climbed 23 m of ledges until the next one was 9.4 m up.
+   frame 23827-24067: Raised a pillar on the ledge, tried to use it as a step, jumped clean past and fell (-362).
+   frame 25405-26181: Fought a 5 m many-legged crawler with spells. It stayed at full health and I lost 188.
+   frame 26709: Ran from it.
+   frame 27482-28333: Went to the tower and climbed to a ledge at y 206.
+   frame 28750: Asked to climb toward another point and ended up back on the ground.
+   frame 30162-31092: Walked up to a 6 m two-legged giant and watched it stand for 15 seconds.
+   frame 31198-31679: Attacked it. Stone, then fire pillar, then others took it from 1115 to 833. I went from 450 to 324.
+   frame 32201: Ran.
+   frame 33184-35134: Went back to the rim and looked down into the cavern.
+   frame 36154: Stopped and checked the score.
+
+2. The moments
+   Arrival:
+     Expected a menu or a tutorial arena. Got a wreck, a hurt person who spoke to me, and a whole cavern (frame 0). The later line "That's an order" (during frame 960-1119) pushed me onward. I never went back to check on the hunter.
+   First sight:
+     At frame 0 the brackenmaw was only a name in a list. I first paid attention at frames 1314-1383, expecting it to come for me. It took a young lakestilt instead, and I stood still and kept watching until it had fed and the herd came back (frame 5152). Then I walked out to them. This was the best part.
+   First fight:
+     Expected to die quickly. At frame 5919 the pounce shape appeared and I dodged it. It was open at frame 5965, so I poked it and saw 120 damage (5993). I stayed in far longer than I meant to because the topple bar kept filling (27% at 6045, 95% at 6443). I ran at frame 6619 with 704 hp and 33 spear blows left.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 42-361: `take` failed at 4 m from a piece; I had to walk within 3 m.
+   frame 5172-5484: `do approach c9` (the dead young one) answered "nothing in view or remembered", though obs listed it. I walked there by coordinates and raw keys.
+   frame 7661: The bot gave up running ("no nearer for 10s") with the brackenmaw beside me.
+   frame 11463-18132: The long climb was the bot's work. I mostly sent "go on" and looked at the views.
+   frame 19287 and 22397-23747: Refused by the water fall, then by ledges too high to jump.
+   frame 26045: My crawler still had 876/876 after several spells. I did not understand which spell needed what.
+   frame 28750: The climb command walked me 16.5 m down off the tower and called it "on top".
+   frame 32201: Open flat ground with nothing near; this was the dullest stretch.
+   frame 36154: The score lists my Novice play as "Champion". It also shows every Elementalist spell as "landed 0", although the game had told me I hit the giant (frames 31198-31504) and its health fell to 833.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36154: Standing on the rim of the great hole at y 190, 324 hp. Something else: I decided to stop, having passed 10 minutes and tried the things on my list (pillar as a step, crouch and air ball, looking back down the hole).
+   What I still wanted to do: climb the tower to the reddish slab near the top, find the "lid hole" landmark, climb the crag with the bone-like shape and stone stairs I saw below, and go back down to the herd with my new spells. Nothing in the game ruled these out; I just stopped. The tower and mountain climbs had resisted me.
+
+4. I wish I could ...
+   ... go back to the hurt hunter and talk to him, or help him (I left him at the start).
+   ... have a way to heal as Elementalist; the salves stayed at the rock (frame 26181, at 450 hp).
+   ... be told in the game what each spell needs before it does damage (fighting the crawler, frames 25405-26181).
+   ... stand on my own stone and ride it up (mountain ledge, frame 23827).
+   ... target a body on the ground so I could walk up and look (frame 5172).
+   ... try a class for a moment before committing (frame 18828).
+
+5. It would be cool if ...
+   ... the herd remembered that I stood by, or that I hurt the thing that killed their young.
+   ... the hunter reacted when I came out at the top.
+   ... a raised stone could be launched or climbed on purpose.
+   ... the giant did something of its own while I watched it (frames 30192-31092 it stood still).
+
+6. Would I go on? Why, or why not?
+   Yes. Watching the kill and the herd coming back (frames 1314-5152), and coming out of the cavern into sky (frame 18132), made me want to see what else is there. I would go on mainly to explore and to climb the tower. The fights with spells felt like guesswork, so I would want to learn those before picking another one.
+
+7. Answers at pauses
+   The game asked no pause questions.

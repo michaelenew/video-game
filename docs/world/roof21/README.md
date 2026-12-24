@@ -19,3 +19,23 @@ crystals with a brownian noise generator."
 - First: the table and a top-down picture of it to Look, before anything is drawn. Look has the grown animals first.
 - Before and after from four places, for the owner's eye: the wake ledge, the shore by the wreck, the apron, the hill.
 - Nothing in the simulation reads the crystals, so sight in the rules does not change.
+
+## Built: the crystals and the table (2026-12-24)
+
+`underfall/geology.rs`: 7 cracks (jagged, with width, depth and kind), 7 great crystals, 4 folds, 3 hollows, 6 roots, and `lift(x, z)`.
+`underfall/crystals.rs` now hangs its clusters from it: **190, seven of them great, for 1,265**. `plan_below.png` is drawn from the game's own
+table (`plan.py`). In the game: `seen/before_after.jpg` (left before, right after: the wake ledge, the shore, the hill).
+
+**The story it tells.** Water widened a leak in the roof: the fall's hole. The rock is cracked round it and round the hole the recruit fell
+through, and one long crack joins the two. Mineral comes down the cracks, so crystals stand on cracks and nowhere else: most where cracks meet,
+a run of small ones here and there, long dark stretches between. **The greatest, 18 m, hangs on that long crack, straight over the way to the
+fall.** The one trunk a player ever sees pushes its roots along the cracks.
+
+- The forest did not move: plants and stops read the old scatter (`crystals::lattice`), which is no longer drawn; `underfall_table` passes.
+- The first plan put a third of the roof's life inside the mountains, which come up through the roof on both sides; refitted.
+- Look's answers are in: folds steep on one side, one plainly greatest, two middling, runs and not beads.
+
+**Still to come, all Look's drawing**: the cracks and folds themselves (today only the crystals show them), the roots from the table, and the
+even fringe of hanging roots along the old rent's rim, which is still there and still too even. The light has pooled: the shore and the wake
+ledge still read; the apron and the way there are for Look to check.
+Not judged: how it looks moving, on a real graphics card, or from the climb.

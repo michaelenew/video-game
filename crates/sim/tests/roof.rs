@@ -156,8 +156,11 @@ fn every_crystal_hangs_from_the_roof() {
             .map(|s| s.min.y)
             .min_by_key(|y| y.raw())
             .unwrap_or_else(|| panic!("nothing over ({}, {})", x.raw() >> 16, z.raw() >> 16));
+        // The rock is drawn lower where a fold hangs and higher in a hollow.
+        let (mx, mz) = (x.raw() >> 16, z.raw() >> 16);
+        let lift = Fx::ratio(sim::underfall::geology::lift(mx * 100, mz * 100), 100);
         assert_eq!(
-            ceil.raw(),
+            ceil.add(lift).raw(),
             c.at.y.raw(),
             "at ({}, {})",
             x.raw() >> 16,
