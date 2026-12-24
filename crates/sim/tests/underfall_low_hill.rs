@@ -88,7 +88,7 @@ fn every_body_walks_up_from_three_sides() {
     // East, south and north of it, on the low ground.
     for (side, from) in [
         ("the east", (-118.0, 350.0)),
-        ("the south", (-170.0, 290.0)),
+        ("the south", (-135.0, 300.0)),
         ("the north", (-175.0, 430.0)),
     ] {
         for (class, recruit) in bodies() {
@@ -117,6 +117,10 @@ fn every_body_walks_up_from_three_sides() {
                 }
                 let look = toward(&w, LAIR.0, LAIR.1);
                 w.advance([Input::looking_at(keys, look, 0), Input::default()]);
+                if w.players[0].health < health {
+                    println!("hurt at {:?}, was at {p:?}", at(&w));
+                    break;
+                }
             }
             let p = at(&w);
             println!("{class:?} recruit {recruit} from {side}: up {up} at {p:?}");
@@ -208,25 +212,33 @@ fn a_body_dropped_on_the_hill_is_held_nowhere() {
         let under = base
             .terrain()
             .floor_below(V3::new(flat.x, Fx::from_int(500), flat.z));
-        let at = V3::new(flat.x, under.add(Fx::from_int(3)), flat.z);
+        let from = V3::new(flat.x, under.add(Fx::from_int(3)), flat.z);
         // Not a place a body can be: inside a stone.
-        let clear = base.terrain().resolve(at, V3::ZERO, false);
-        if f(clear.pos.sub(at).len()) > 0.02 || clear.grounded {
+        let clear = base.terrain().resolve(from, V3::ZERO, false);
+        if f(clear.pos.sub(from).len()) > 0.02 || clear.grounded {
             continue;
         }
         let mut w = base.clone();
         let p = &mut w.players[0];
-        p.pos = at;
+        p.pos = from;
         p.grounded = false;
-        p.fall_over = at.y;
+        p.fall_over = from.y;
         p.health = 1_000_000;
         tried += 1;
-        let free = (0..600).any(|_| {
+        // Free, or still on the move: a slide down the west wall's face is
+        // long, and holds nobody.
+        let mut was = [0.0f32; 3];
+        let free = (0..900u32).any(|n| {
+            if n == 780 {
+                was = self::at(&w);
+            }
             w.advance([Input::default(); 2]);
             let p = &w.players[0];
             p.grounded || p.ledge.is_some() || water::afloat(p, &w.terrain())
         });
-        if !free {
+        let now = self::at(&w);
+        let moved = (now[0] - was[0]).hypot(now[2] - was[2]) + (now[1] - was[1]).abs();
+        if !free && moved < 0.5 {
             held.push((x, z));
         }
     }

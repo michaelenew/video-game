@@ -1914,7 +1914,7 @@ fn thickets(land: &Land, plants: &mut Vec<Plant>) {
                 z + d(h >> 13, hash(0x7412, k, n as i32, 4)),
             );
             let size = 60 + (hash(0x7413, n as i32, k, 5) % 150) as i32;
-            plants.push(Plant {
+            let bush = Plant {
                 kind: Kind::Bush,
                 x: px,
                 z: pz,
@@ -1925,9 +1925,52 @@ fn thickets(land: &Land, plants: &mut Vec<Plant>) {
                 variant: (h % 4) as u8,
                 sink: 0,
                 hard: false,
-            });
+            };
+            if !like_a_neighbour(plants, &bush) {
+                plants.push(bush);
+            }
         }
     }
+}
+
+/// Would this bush be alike in size with one within seven metres, or stand it
+/// or a neighbour in a row of three (`tests/growth.rs`)? Such a one is left out.
+fn like_a_neighbour(plants: &[Plant], new: &Plant) -> bool {
+    let d2 = |a: &Plant, b: &Plant| {
+        let (dx, dz) = ((a.x - b.x) as i64, (a.z - b.z) as i64);
+        dx * dx + dz * dz
+    };
+    let near: Vec<&Plant> = plants
+        .iter()
+        .filter(|p| p.kind == new.kind && d2(p, new) < 700 * 700)
+        .collect();
+    let alike = |a: &Plant, b: &Plant| {
+        (a.r - b.r).abs() * 20 <= a.r.max(b.r) && (a.h - b.h).abs() * 20 <= a.h.max(b.h)
+    };
+    if near.iter().any(|p| alike(p, new)) {
+        return true;
+    }
+    // A middle one and its two nearest, on a line through it, spaced alike.
+    let in_a_row = |mid: &Plant| {
+        let mut by: Vec<&Plant> = plants
+            .iter()
+            .chain([new])
+            .filter(|p| {
+                p.kind == mid.kind && d2(p, mid) < 700 * 700 && (p.x, p.z) != (mid.x, mid.z)
+            })
+            .collect();
+        by.sort_by_key(|p| d2(p, mid));
+        let [a, c, ..] = by[..] else {
+            return false;
+        };
+        let (ax, az) = ((a.x - mid.x) as i64, (a.z - mid.z) as i64);
+        let (cx, cz) = ((c.x - mid.x) as i64, (c.z - mid.z) as i64);
+        let (la, lc) = (d2(a, mid).isqrt(), d2(c, mid).isqrt());
+        let dot = ax * cx + az * cz;
+        // The cosine under -0.99, with a little to spare.
+        dot < 0 && -dot * 100 >= 98 * la * lc && (la - lc).abs() * 9 <= la.max(lc)
+    };
+    in_a_row(new) || near.iter().any(|p| in_a_row(p))
 }
 
 /// A cheap test off the coarse grids that a kind can be here at all.

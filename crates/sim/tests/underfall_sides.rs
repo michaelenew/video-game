@@ -175,8 +175,11 @@ fn every_stone_a_novice_reaches_has_a_way_down_that_costs_nothing() {
         }
     }
     let reached_count = reached.iter().filter(|r| **r).count();
+    // The hill's treads are most of the stones, and stand only with the high
+    // crag laid; the low hill is walked, and the course's own are left.
+    let least = if layout::CRAG_LAID { 20 } else { 3 };
     assert!(
-        reached_count > 20,
+        reached_count > least,
         "only {reached_count} stones reached: the graph is wrong"
     );
     // Down: a stone has a way down if a stone no higher than it, reached too, is a drop of at most the free
