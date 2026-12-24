@@ -718,7 +718,7 @@ fn strata(
 /// **The corners already shaded**: the rock's noise is worked out once a
 /// corner, not once a triangle. By the place, the stratum and the plate.
 #[derive(Default)]
-struct Shaded(std::collections::HashMap<[u32; 5], ([f32; 4], [f32; 3])>);
+struct Shaded(Fast<[u32; 5], ([f32; 4], [f32; 3])>);
 
 impl Shaded {
     fn of(&mut self, p: &Palette, v: Vec3, bed: i32, plate: Plate) -> ([f32; 4], [f32; 3]) {
@@ -739,6 +739,36 @@ impl Shaded {
         })
     }
 }
+
+/// **A quick hash for keys of a few small numbers**: the roof's tables are
+/// asked millions of times, at load, with keys nobody outside chooses.
+#[derive(Default, Clone, Copy)]
+pub(super) struct Quick(u64);
+
+impl std::hash::Hasher for Quick {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 29)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64(u64::from(b));
+        }
+    }
+    fn write_u64(&mut self, v: u64) {
+        self.0 = (self.0.rotate_left(5) ^ v).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+    fn write_u32(&mut self, v: u32) {
+        self.write_u64(u64::from(v));
+    }
+    fn write_i32(&mut self, v: i32) {
+        self.write_u64(v as u32 as u64);
+    }
+    fn write_usize(&mut self, v: usize) {
+        self.write_u64(v as u64);
+    }
+}
+
+pub(super) type Fast<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<Quick>>;
 
 /// How many steps of the map's lattice a metre is: every corner of the rock
 /// is on it, so that two pieces' corners are one or are not.
@@ -781,27 +811,67 @@ fn whole(t: &Tri) -> bool {
 }
 
 /// The corners of the lattice by squares a metre and a half across.
-struct Corners(std::collections::HashMap<(i32, i32), Vec<[i32; 2]>>);
+struct Corners {
+    squares: Fast<(i32, i32), Vec<[i32; 2]>>,
+    /// Every corner kept, by its place on the lattice: asked by looking up
+    /// each place near, not by comparing with each corner near.
+    all: std::collections::HashSet<[i32; 2], std::hash::BuildHasherDefault<Quick>>,
+}
+
+/// The places of the lattice within [`SAME`] of one, the nearest first.
+const NEARBY: [[i32; 2]; 29] = [
+    [0, 0],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+    [2, 0],
+    [-2, 0],
+    [0, 2],
+    [0, -2],
+    [2, 1],
+    [2, -1],
+    [-2, 1],
+    [-2, -1],
+    [1, 2],
+    [-1, 2],
+    [1, -2],
+    [-1, -2],
+    [2, 2],
+    [2, -2],
+    [-2, 2],
+    [-2, -2],
+    [3, 0],
+    [-3, 0],
+    [0, 3],
+    [0, -3],
+];
+
+/// The sides already searched, and the corner found on each.
+type Found = Fast<([i32; 2], [i32; 2]), Option<[i32; 2]>>;
 
 /// A square's side, in steps.
 const BY: i32 = 96;
 
 impl Corners {
-    /// The first corner kept that is the same as `at`.
+    /// The corner kept that is the same as `at`, the nearest.
     fn kept(&self, at: [i32; 2]) -> Option<[i32; 2]> {
-        let reach = SAME.ceil() as i32;
-        let square = |v: i32| v.div_euclid(BY);
-        for i in square(at[0] - reach)..=square(at[0] + reach) {
-            for k in square(at[1] - reach)..=square(at[1] + reach) {
-                for &q in self.0.get(&(i, k)).map_or(&[][..], |l| l) {
-                    let d = f64::from(q[0] - at[0]).hypot(f64::from(q[1] - at[1]));
-                    if d <= SAME {
-                        return Some(q);
-                    }
-                }
-            }
-        }
-        None
+        NEARBY
+            .iter()
+            .map(|d| [at[0] + d[0], at[1] + d[1]])
+            .find(|q| self.all.contains(q))
+    }
+
+    fn keep(&mut self, at: [i32; 2]) {
+        self.all.insert(at);
+        self.squares
+            .entry((at[0].div_euclid(BY), at[1].div_euclid(BY)))
+            .or_default()
+            .push(at);
     }
 
     /// The corner that lies on the side from `a` to `b`, the nearest to it
@@ -827,7 +897,7 @@ impl Corners {
                 (z0, z1)
             };
             for k in square(lo.max(z0))..=square(hi.min(z1)) {
-                for &q in self.0.get(&(i, k)).map_or(&[][..], |l| l) {
+                for &q in self.squares.get(&(i, k)).map_or(&[][..], |l| l) {
                     let (px, pz) = (f64::from(q[0]) - ax, f64::from(q[1]) - az);
                     let along = px * dx + pz * dz;
                     let off = (px * dz - pz * dx).abs() / long.sqrt();
@@ -853,11 +923,13 @@ impl Corners {
     /// side is halved at a corner on it, and each half again. Which corner is
     /// asked the same way round whoever asks, so both pieces of a side are cut
     /// at the same places.
-    fn along(&self, a: [i32; 2], b: [i32; 2], out: &mut Vec<[i32; 2]>) {
-        if let Some(q) = self.on(a.min(b), a.max(b)) {
-            self.along(a, q, out);
+    fn along(&self, a: [i32; 2], b: [i32; 2], found: &mut Found, out: &mut Vec<[i32; 2]>) {
+        let side = (a.min(b), a.max(b));
+        let on = *found.entry(side).or_insert_with(|| self.on(side.0, side.1));
+        if let Some(q) = on {
+            self.along(a, q, found, out);
             out.push(q);
-            self.along(q, b, out);
+            self.along(q, b, found, out);
         }
     }
 }
@@ -866,20 +938,20 @@ impl Corners {
 /// corner on a neighbour's side made a corner of that side too, lit as the
 /// side was there, so that it looks as it did and no side stands open.
 fn closed(boxes: &mut [Vec<Tri>]) {
-    let mut corners = Corners(Default::default());
+    let mut corners = Corners {
+        squares: Default::default(),
+        all: Default::default(),
+    };
     for t in boxes.iter_mut().flatten() {
         for q in t {
             match corners.kept(q.at) {
                 Some(at) => q.at = at,
-                None => corners
-                    .0
-                    .entry((q.at[0].div_euclid(BY), q.at[1].div_euclid(BY)))
-                    .or_default()
-                    .push(q.at),
+                None => corners.keep(q.at),
             }
         }
     }
     let (mut between, mut ring) = (Vec::new(), Vec::new());
+    let mut found = Found::default();
     for tris in boxes {
         for t in std::mem::take(tris) {
             if !whole(&t) {
@@ -890,7 +962,7 @@ fn closed(boxes: &mut [Vec<Tri>]) {
                 let (a, b) = (t[k], t[(k + 1) % 3]);
                 ring.push(a);
                 between.clear();
-                corners.along(a.at, b.at, &mut between);
+                corners.along(a.at, b.at, &mut found, &mut between);
                 let d = [b.at[0] - a.at[0], b.at[1] - a.at[1]].map(|v| v as f32);
                 for &at in &between {
                     let p = [at[0] - a.at[0], at[1] - a.at[1]].map(|v| v as f32);
@@ -1060,6 +1132,8 @@ fn sheet(p: &Palette) -> &'static Sheet {
 /// the map, wound to face down; `up` how high each corner stands over
 /// [`FLAT`].
 fn put(kit: &mut Kit, origin: Vec3, tris: &[Tri], up: fn(f32, f32) -> f32) {
+    // A corner's height is worked out once, however many triangles meet there.
+    let mut heights = Fast::<[i32; 2], f32>::default();
     for t in tris {
         if area(t) == 0 {
             continue;
@@ -1067,8 +1141,8 @@ fn put(kit: &mut Kit, origin: Vec3, tris: &[Tri], up: fn(f32, f32) -> f32) {
         let base = kit.p.len() as u32;
         for q in t {
             let (x, z) = (q.at[0] as f32 / FINE, q.at[1] as f32 / FINE);
-            kit.p
-                .push((Vec3::new(x, FLAT + up(x, z), z) - origin).to_array());
+            let y = *heights.entry(q.at).or_insert_with(|| up(x, z));
+            kit.p.push((Vec3::new(x, FLAT + y, z) - origin).to_array());
             kit.n
                 .push(Vec3::from(q.normal).normalize_or(Vec3::Y).to_array());
             kit.c.push(q.colour);
@@ -1292,8 +1366,14 @@ mod tests {
             }
         }
         println!("{open} sides open of {} triangles", tris.len());
-        // What is left where many cuts crowd together has the dark back of
-        // the rock behind it (`put_back`), never the sky.
+        // **The ceiling is 400, and it may only go down.** It is not nought
+        // because where many cuts crowd into a few centimetres a corner can
+        // still stand just off a side it should be on (280 sides when this
+        // was written, against 51 613 before the pieces were made one
+        // sheet). Behind every one is the dark back of the rock (`put_back`,
+        // and the slabs' caps), so what shows there is shadow and never the
+        // sky. A change that opens more is a fault to mend, not a number to
+        // raise.
         assert!(
             open <= 400,
             "{open} sides stand open with rock beyond, {long:.0} m of them, of {} triangles: {first:?}",
