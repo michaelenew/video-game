@@ -2173,3 +2173,12 @@ Underfall round 13 goes now.
   6d236862). Sits on e7c430e7; gate PASS 498 s, 3396 passed, TIMING OK. A
   killed Lakestilt topples and sinks; other pack animals roll over. Not
   seen in the game's picture.
+
+## 2026-12-24 01:15 UTC — Creature's run on the plain merged
+
+- Merged whole (fast-forward): `claude/world-creatures` 8aac1b0b, gated
+  at that commit on 436db7fe: PASS 582 s, 3412 passed, TIMING OK. Every
+  80 s a hunter rushes two grazers on the Shelf's crossing; no pops on
+  the roof's ways; no carcass removed in sight; the roof's first grazer
+  leaves you be until struck. Not seen in the game's renderer; no blind
+  walk.
