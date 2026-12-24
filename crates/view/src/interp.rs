@@ -199,6 +199,9 @@ pub struct Hold {
     pub grip: sim::state::Grip,
     /// Frames into the grip: the climb's clip is indexed by it.
     pub clock: u8,
+    /// Frames the grip lasts where it is one with an end: a climb out of the
+    /// water (`Ledge::out_frames`), by how high the bank is. Nought otherwise.
+    pub length: u8,
     /// Frames since the catch, which the hang and the shuffle loop on.
     pub since: u8,
     /// Metres a second along the wall, positive to the character's own right.
@@ -699,6 +702,10 @@ fn hold_of(p: &sim::state::Player, c: &sim::state::Player, facing: [f32; 3]) -> 
     Some(Hold {
         grip: c.ledge.grip,
         clock: c.ledge.clock,
+        length: match c.ledge.grip {
+            sim::state::Grip::Out => c.ledge.out_frames(),
+            _ => 0,
+        },
         since: c.ledge.since,
         along,
         time: c.ledge.since as f32,
