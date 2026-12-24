@@ -23,7 +23,7 @@ crystals with a brownian noise generator."
 ## Built: the crystals and the table (2026-12-24)
 
 `underfall/geology.rs`: 7 cracks (jagged, with width, depth and kind), 7 great crystals, 4 folds, 3 hollows, 6 roots, and `lift(x, z)`.
-`underfall/crystals.rs` now hangs its clusters from it: **190, seven of them great, for 1,265**. `plan_below.png` is drawn from the game's own
+`underfall/crystals.rs` now hangs its clusters from it: **321, seven of them great, for 1,265**. `plan_below.png` is drawn from the game's own
 table (`plan.py`). In the game: `seen/before_after.jpg` (left before, right after: the wake ledge, the shore, the hill).
 
 **The story it tells.** Water widened a leak in the roof: the fall's hole. The rock is cracked round it and round the hole the recruit fell
@@ -35,7 +35,23 @@ fall.** The one trunk a player ever sees pushes its roots along the cracks.
 - The first plan put a quarter of the clusters inside the mountains, which come up through the roof on both sides; refitted.
 - Look's answers are in: folds steep on one side, one plainly greatest, two middling, runs and not beads.
 
+- **Second pass, the coordinator's eye (190 clusters read as lone blobs)**: small ones are strung along each crack, thick by a great one and
+  thinning, and all the way down the long seam, so a line can be followed from the wake ledge to the fall. The great ones grew differently: two
+  bursts, two combs along a crack, two single spars, one curtain along the lip of the east fold.
+
+**Is it darker? The ground hardly, the roof yes.** Brightness of a patch of ground clear of words, before and after (0 to 255): wake 46.3, 46.1;
+shore 32.9, 33.9; apron 33.5, 31.8; hill 47.4, 42.0. The light the crystals give the ground, as a share of the most, by the game's own formula:
+
+| | before | after |
+| --- | --- | --- |
+| the wreck | .80 | .67 |
+| the lake's shore; the Brackenmaw's fight | .79; .78 | .85; .97 |
+| the middle of the lake; the climb's foot | .95; .88 | 1.00; .98 |
+| trees of 9 m and over (106): the darkest tenth, the middle | .60, .96 | .80, .97 |
+| the empty plain behind the fall | .92 | .30 |
+
+So the way, the fight and the canopies are lit as well or better; the plain behind the fall is the one place gone dark.
+
 **Still to come, all Look's drawing**: the cracks and folds themselves (today only the crystals show them), the roots from the table, and the
-even fringe of hanging roots along the old rent's rim, which is still there and still too even. The light has pooled: the shore and the wake
-ledge still read; the apron and the way there are for Look to check.
+even fringe of hanging roots along the old rent's rim, which is still there and still too even.
 Not judged: how it looks moving, on a real graphics card, or from the climb.
