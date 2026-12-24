@@ -768,7 +768,7 @@ pub const TABLE: &[Bred] = &[
         fit: 48921, plausible: 53134, reads: 60824, total: 54140,
         description: "large, sees in the dark, sees only what moves, follows scent, six-legged, leans back, front high, long tail, hooves, light magic, lies in wait",
     },
-    // Underfall | medium/browse/ambush | medium, sharp-eyed, sees only what moves, hears you move, follows scent, broad, rolls into a ball, armoured, light magic, lies in wait | fit 0.833 plausible 0.754 reads 0.894 total 0.835
+    // Underfall | medium/browse/ambush | medium, sharp-eyed, sees only what moves, hears you move, follows scent, broad, rolls into a ball, armoured, light magic, lies in wait | fit 0.833 plausible 0.754 reads 0.954 total 0.856
     Bred {
         place: 0,
         name: "",
@@ -790,7 +790,7 @@ pub const TABLE: &[Bred] = &[
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: true, hearing: true, vibration: false, smell: true }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::Light, schools: Schools::new(super::School::Light, super::School::None, 0, 0).with_second(4) },
             },
-        fit: 54602, plausible: 49433, reads: 58615, total: 54714,
+        fit: 54602, plausible: 49433, reads: 62547, total: 56090,
         description: "medium, sharp-eyed, sees only what moves, hears you move, follows scent, broad, rolls into a ball, armoured, light magic, lies in wait",
     },
     // Underfall | huge/browse/ranged | huge, sees in the dark, feels the floor, hears you move, six-legged, head high on a long neck, club tail, hooves, armoured, fire magic, lies in wait | fit 0.836 plausible 0.731 reads 0.979 total 0.860
