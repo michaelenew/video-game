@@ -35,6 +35,8 @@ use crate::shapes::hash01;
 const SHARD_PER_SIZE: f32 = 0.62;
 /// The stones that have a burst after them.
 const BURSTS: [usize; 3] = [1, 3, 5];
+/// The rests whose rim shows the way on.
+const WAYS: [usize; 1] = [0];
 
 /// What a mesh here is, said by the sort of each vertex (`light.wgsl`).
 const GLOW: f32 = 0.0;
@@ -722,6 +724,139 @@ fn shaft(s: &mut Sheet, rgb: [f32; 3], state: f32) {
     s.i.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
 }
 
+/// Is a point of the map (centimetres) on top of this stone?
+fn on(st: &seam::Stone, x: f32, z: f32) -> bool {
+    let (dx, dz) = (x - st.at.0 as f32, z - st.at.1 as f32);
+    if st.wide == 0 {
+        return dx * dx + dz * dz <= (st.half as f32).powi(2);
+    }
+    // A slab's yaw, thousandths of a turn, nought toward `+x`.
+    let (sin, cos) = (std::f32::consts::TAU * st.yaw as f32 / 1000.0).sin_cos();
+    (dx * cos + dz * sin).abs() <= st.half as f32 && (dz * cos - dx * sin).abs() <= st.wide as f32
+}
+
+/// **The way on, along the rim of rest `k`**: from the side one comes on to
+/// it round to where one goes on (`seam::leaving`), map metres, a point every
+/// `apart` metres or near it, `inside` metres in from the edge. All of it read
+/// off the tables, so a stone moved or grown moves it.
+fn way_on(k: usize, apart: f32, inside: f32) -> Vec<Vec3> {
+    let r = &seam::RESTS[k];
+    let angle = |x: i32, z: i32| ((z - r.at.1) as f32).atan2((x - r.at.0) as f32);
+    // What one came by: the slab, or the stone before this one.
+    let from = if k % 2 == 1 {
+        let slab = &seam::SLABS[k / 2];
+        angle(slab.at.0, slab.at.1)
+    } else {
+        seam::STONES
+            .iter()
+            .position(|s| s.at == r.at && s.top == r.top)
+            .and_then(|i| i.checked_sub(1))
+            .map_or(0.0, |i| angle(seam::STONES[i].at.0, seam::STONES[i].at.1))
+    };
+    let (leave, _) = seam::leaving(k);
+    let to = angle(leave.0, leave.2);
+    let turn =
+        (to - from + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    // How far out the rest's stone goes at an angle.
+    let reach = |a: f32| {
+        let (sin, cos) = a.sin_cos();
+        (0..300)
+            .map(|i| i as f32 * 5.0)
+            .filter(|far| {
+                let (x, z) = (r.at.0 as f32 + cos * far, r.at.1 as f32 + sin * far);
+                seam::STONES.iter().any(|s| s.top == r.top && on(s, x, z))
+            })
+            .fold(0.0, f32::max)
+    };
+    let long = turn.abs() * reach(from + turn * 0.5) / 100.0;
+    let n = (long / apart).round().max(2.0) as usize;
+    (0..=n)
+        .map(|i| {
+            let a = from + turn * i as f32 / n as f32;
+            let far = (reach(a) / 100.0 - inside).max(0.0);
+            Vec3::new(
+                r.at.0 as f32 / 100.0 + a.cos() * far,
+                m(r.top),
+                r.at.1 as f32 / 100.0 + a.sin() * far,
+            )
+        })
+        .collect()
+}
+
+/// **A line of small low crystals round a rest's rim**, each brighter and
+/// taller than the last toward where one goes on, and light running along the
+/// floor between them that way. The crystals, the light, and where both are.
+fn way_line(k: usize) -> (Mesh, Mesh, Vec3) {
+    let points = way_on(k, 0.85, 0.35);
+    let origin = points[0];
+    let mut kit = Kit::new();
+    let mut s = Sheet::default();
+    let last = (points.len() - 1) as f32;
+    for (i, &p) in points.iter().enumerate() {
+        let f = i as f32 / last;
+        let at = p - origin;
+        // Leaning the way on.
+        let next = points[(i + 1).min(points.len() - 1)] - points[i.saturating_sub(1)];
+        let way = (Vec3::Y * 1.6 + next.normalize_or_zero()).normalize();
+        // Little and dark at the start, tall and lit at the end: a line
+        // that only reads one way.
+        let rise = f * f.sqrt();
+        let len = 0.18 + 0.7 * rise;
+        glass_shard(
+            &mut kit,
+            at - way * 0.05,
+            way,
+            len,
+            len * 0.2,
+            0.05 + 0.95 * rise,
+        );
+        speck(
+            &mut s,
+            at + way * len,
+            0.12 + 0.55 * rise,
+            1.5 + 4.5 * rise,
+            paint::GLOW,
+            0.15 + 0.85 * rise,
+            GLOW,
+            1.0,
+        );
+    }
+    // The light running along: dashes toward the end of the line, on the
+    // floor, a metre and a half from one to the next.
+    let mut gone = 0.0;
+    let whole: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
+    for (i, w) in points.windows(2).enumerate() {
+        let (a, b) = (
+            w[0] - origin + Vec3::Y * 0.07,
+            w[1] - origin + Vec3::Y * 0.07,
+        );
+        let step = a.distance(b);
+        let side = (b - a).cross(Vec3::Y).normalize_or_zero() * 0.17;
+        let bright = |d: f32| 0.35 + 0.65 * d / whole.max(0.1);
+        let base = s.p.len() as u32;
+        for (at, across, d) in [
+            (a - side, -1.0, gone),
+            (a + side, 1.0, gone),
+            (b + side, 1.0, gone + step),
+            (b - side, -1.0, gone + step),
+        ] {
+            // The shader runs `uv.y * own` cycles toward a greater `uv.y`,
+            // and fades by `uv.y`, which is kept small here.
+            s.lit(
+                at,
+                Vec3::ZERO,
+                if i % 2 == 0 { paint::CORE } else { paint::GLOW },
+                bright(d),
+                [across, d / whole.max(0.1) * 0.25],
+                [STREAM, whole / 1.5 * 4.0],
+            );
+        }
+        s.i.extend([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2].map(|i| base + i));
+        gone += step;
+    }
+    (kit.build(), s.build(), origin)
+}
+
 /// The small lights on the first stones and by each lifting rest
 /// (`seam::lights`, after the seven): a little knot of shards and its glow,
 /// always lit.
@@ -943,6 +1078,8 @@ struct Built {
     slabs: Vec<Slab>,
     rests: Vec<Rest>,
     bursts: Vec<(usize, Entity)>,
+    /// The way on round a rest's rim: the rest, its crystals, its light.
+    ways: Vec<(usize, Entity, Entity)>,
     streaks: [(Entity, Entity); MAX_PLAYERS],
     trails: [[Entity; LENGTHS]; MAX_PLAYERS],
     lamp: Entity,
@@ -1036,6 +1173,15 @@ fn build(
     }
     let (small_shards, small_glow, small_at) = small_lights();
     all.push(solid(commands, small_shards, small_at, root));
+    let way_lines: Vec<(usize, Entity, Mesh, Vec3)> = WAYS
+        .iter()
+        .map(|&k| {
+            let (crystals, light, at) = way_line(k);
+            let e = solid(commands, crystals, at, root);
+            all.push(e);
+            (k, e, light, at)
+        })
+        .collect();
 
     let mut glow = |commands: &mut Commands, mesh: Mesh, at: Vec3, parent: Entity| {
         commands
@@ -1070,6 +1216,14 @@ fn build(
             let l = glow(commands, rest_light(size, axis, seed), at, root);
             all.push(l);
             Rest { crystals, light: l }
+        })
+        .collect();
+    let ways = way_lines
+        .into_iter()
+        .map(|(k, crystals, light, at)| {
+            let e = glow(commands, light, at, root);
+            all.push(e);
+            (k, crystals, e)
         })
         .collect();
     let bursts = BURSTS
@@ -1128,6 +1282,7 @@ fn build(
         slabs,
         rests,
         bursts,
+        ways,
         streaks,
         trails,
         lamp,
@@ -1246,6 +1401,13 @@ fn draw(
         let now = lit == k + 1;
         show(&mut seen, e, now);
         tell(&mut tags, e, frame, 1.0);
+    }
+    // The way on, at the rest last lit.
+    for &(k, crystals, light) in &built.ways {
+        let now = lit == k + 1;
+        show(&mut seen, crystals, now);
+        show(&mut seen, light, now);
+        tell(&mut tags, light, frame, 1.0);
     }
     // The one lamp: at the last rest lit, for the bodies standing by it.
     let at = (lit > 0)
@@ -1411,6 +1573,15 @@ mod tests {
             gather(),
         ];
         all.extend(BURSTS.iter().map(|&k| burst_light(k).0));
+        for k in 0..seam::RESTS.len() {
+            let (a, b, _) = way_line(k);
+            all.extend([a, b]);
+            // From the side one comes on to where one goes on.
+            let (leave, _) = seam::leaving(k);
+            let end = *way_on(k, 0.85, 0.0).last().unwrap();
+            let off = Vec2::new(end.x - m(leave.0), end.z - m(leave.2)).length();
+            assert!(off < 1.0, "rest {k}: the line ends {off} m from the way on");
+        }
         assert!(all.iter().all(|m| m.count_vertices() > 0));
         // What each costs, for the report (`--nocapture`).
         let tris = |m: &Mesh| m.indices().map_or(m.count_vertices(), |i| i.len()) / 3;
