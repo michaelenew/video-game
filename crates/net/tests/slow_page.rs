@@ -124,6 +124,48 @@ fn a_friend_whose_page_stands_still_is_waited_for() {
     }
 }
 
+/// Three in a room, and each of them in turn stands still, at every moment of
+/// the meeting: whoever was part way to whom, nobody is told it failed.
+#[test]
+fn three_meet_whoever_stands_still_and_whenever() {
+    for frozen in 0..3 {
+        for from in (1_000..9_000).step_by(300) {
+            for freeze in [4_000, 12_000, 40_000] {
+                let hall = Hall::default();
+                let switch = Switchboard::default();
+                let mut peers: Vec<Peer> = (1..=3)
+                    .map(|id| {
+                        let switch = switch.clone();
+                        Lobby::new(
+                            hall.board(),
+                            move || Box::new(Browsers(switch.line(), None)) as Box<dyn Line>,
+                            id,
+                            "t",
+                            3,
+                            Class::Champion,
+                        )
+                    })
+                    .collect();
+                for now in (1_000..200_000).step_by(100) {
+                    for (k, p) in peers.iter_mut().enumerate() {
+                        if k != frozen || now < from || now >= from + freeze {
+                            p.poll(now);
+                        }
+                    }
+                }
+                let what = format!("{frozen} frozen from {from} for {freeze}");
+                // The two awake may have started without the third, who is
+                // then a newcomer to a running match (`drop_in.rs`).
+                for (k, p) in peers.iter().enumerate() {
+                    assert_eq!(p.failed(), None, "{what}: {}", k + 1);
+                    let started = p.lineup().is_some_and(|l| l.go && l.has(k as u64 + 1));
+                    assert!(started || k == frozen, "{what}: {} waits", k + 1);
+                }
+            }
+        }
+    }
+}
+
 /// A friend who really went is given up on by the one who would connect to
 /// them -- and it is not put down to the network.
 #[test]

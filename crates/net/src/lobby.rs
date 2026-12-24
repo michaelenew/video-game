@@ -741,6 +741,10 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                             self.full = false;
                             self.take_lineup(lineup);
                         } else if !self.running {
+                            // It went on without me while I stood still: the
+                            // lines I had begun lead nowhere, and I come in
+                            // as anybody new does.
+                            self.links.clear();
                             self.lineup = Some(lineup);
                         }
                     }
