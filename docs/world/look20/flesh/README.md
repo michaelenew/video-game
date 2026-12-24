@@ -6,7 +6,7 @@ forelegs tucked, before it rolls. The fold swings a shin under the floor and the
 the whole animal by as much. The body must only ever come down; a leg is laid along the floor instead.
 Row 4 ends as scraps.
 
-Six kinds now have grown bodies: 4, 7, 17, 24, 29, 31. Rows 7, 17, 24 and 29 wear flesh.
+Six kinds now have grown bodies: 4, 7, 17, 24, 29, 31. Rows 7, 17 and 24 wear flesh. **29 is on its old boxes in this head**: fleshed, it hit the Reaver about twice as hard, and Creature is looking at that; the pictures of 29 below are of the fleshed one (8385dbf5).
 
 ## What was wrong, and the rules that mend it (`bredskin.rs`, the bake only)
 
