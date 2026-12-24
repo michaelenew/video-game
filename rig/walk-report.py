@@ -134,6 +134,25 @@ def hop_lines(steps):
     return out
 
 
+PASSED = re.compile(r"^passed walk=(\d+)s lines=(\d+) empty=(\d+)s(?: at=@(-?\d+),(-?\d+))?")
+
+
+def passed(steps):
+    """'What was passed', from the side lines a long walk leaves in its reply's log
+    record: the walks, their lines, and the longest stretch with nothing in it."""
+    walks = [(m, s["frame"]) for s in steps for l in s["reply"].splitlines()
+             for m in [PASSED.match(l)] if m]
+    if not walks:
+        return "no long walk"
+    worst, frame = max(walks, key=lambda w: int(w[0].group(3)))
+    text = "%d long walks (%d s), %d lines" % (
+        len(walks), sum(int(m.group(1)) for m, _ in walks), sum(int(m.group(2)) for m, _ in walks))
+    if int(worst.group(3)) == 0:
+        return text + "; no stretch with nothing in it"
+    return text + "; longest stretch with nothing: %s s at @%s,%s (walk ending f%d)" % (
+        worst.group(3), worst.group(4), worst.group(5), frame)
+
+
 def section_report(text):
     """Pick the tester's wants and stopping words out of its report."""
     wants, stop, in3b, in4 = [], [], False, False
@@ -270,6 +289,8 @@ def main(argv):
                 seen.setdefault(name, s["frame"])
     P("- **Lures reached** (marker `%s`): %s" % (opt["--marker"], "; ".join(
         "f%d `%s`" % (f, n[:80]) for n, f in sorted(seen.items(), key=lambda kv: kv[1])) or "none"))
+
+    P("- **What was passed**: " + passed(steps))
 
     # stuck / stalls
     stuck = []

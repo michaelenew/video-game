@@ -1230,7 +1230,7 @@ impl Session {
     /// flat picture it is a thin line, and three walkers of three went down
     /// the hole in the roof (2026-12-23). Only drops that hurt, and only where
     /// the edge itself is on the screen.
-    fn edge_text(&self) -> String {
+    pub(crate) fn edge_text(&self) -> String {
         let me = &self.w.players[0];
         if !me.grounded {
             return String::new();

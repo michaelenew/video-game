@@ -205,30 +205,20 @@ fn go_to_a_seen_landmark_arrives_dry() {
 /// where the unseen ground is or how far, which would say that a way is there.
 #[test]
 fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
-    // A landmark has been on the screen (the start reply shows it) but not all the way there.
+    // Straight on past everything new, so the look never turns to what is off the way.
     let mut s = underfall();
-    let (mut walked, mut said) = (0u32, None);
-    for _ in 0..40 {
-        let r = s.run("go waterfall 30s");
-        plain(&r);
-        let ran = woke(&r)
-            .split("ran=")
-            .nth(1)
-            .and_then(|t| t.split('f').next())
-            .and_then(|n| n.parse::<u32>().ok())
-            .expect("frames run");
-        walked += ran;
-        println!("{} {ran} {}", reason(&r), why(&r));
-        if reason(&r) == "unseen" {
-            said = Some(why(&r));
-            break;
-        }
-    }
-    assert!(walked > 0, "it walks as far as the seen ground goes");
+    s.run("wake -new; look round");
+    let r = s.run("go waterfall 90s");
+    plain(&r);
+    assert_eq!(reason(&r), "unseen", "{r}");
     assert_eq!(
-        said.as_deref(),
-        Some("the way there is not all on ground you have seen; look round first"),
+        why(&r),
+        "the way there is not all on ground you have seen; look round first",
         "no bearing, no distance, nothing else"
+    );
+    assert!(
+        !woke(&r).contains("ran=0f"),
+        "it walks as far as the seen ground goes: {r}"
     );
     // A place by its numbers that has never been on the screen: behind us.
     let r = s.run("go -60 -40 30s");

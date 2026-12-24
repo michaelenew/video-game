@@ -145,6 +145,16 @@ class WalkReport(unittest.TestCase):
         out = self.run_report(LOG.replace("champion hp", "dual mage hp"))
         self.assertIn("Farthest from the start**: 100 m", out)
 
+    def test_what_was_passed(self):
+        d = tempfile.mkdtemp()
+        lp = os.path.join(d, "slot1-y.log")
+        open(lp, "w").write(LOG.replace(
+            "    ev f3000 cue A1 nest\n",
+            "    passed walk=60s lines=6 empty=25s at=@40,0 ahead=100/120\n"))
+        out = subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertIn("1 long walks (60 s), 6 lines; longest stretch with nothing: 25 s at @40,0", out)
+
 
 if __name__ == "__main__":
     unittest.main()
