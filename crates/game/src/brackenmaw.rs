@@ -529,25 +529,27 @@ pub fn setup(
     mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
     mut standard: ResMut<Assets<StandardMaterial>>,
     mut binds: ResMut<Assets<SkinnedMeshInverseBindposes>>,
-) {
+    mut grids: Local<Vec<Handle<Mesh>>>,
+) -> bool {
     if !draws() {
-        return;
+        return true;
     }
+    // A grid a call (`crate::load`).
     let a = anatomy();
-    let mut handles = Vec::new();
-    let mut inverse: Vec<Mat4> = Vec::new();
-    for cells in CELLS {
-        let Some(mut g) = grown::grow_at(&a, cells) else {
-            return;
-        };
-        adorn(&mut g, &a);
-        let c = colours(&g, &a);
-        g.mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, c);
-        inverse = g.rest.iter().map(|m| m.inverse()).collect();
-        handles.push(meshes.add(g.mesh));
+    let Some(mut g) = grown::grow_at(&a, CELLS[grids.len()]) else {
+        return true;
+    };
+    adorn(&mut g, &a);
+    let c = colours(&g, &a);
+    g.mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, c);
+    // Every grid is over the same skeleton: one set of bind poses.
+    let inverse: Vec<Mat4> = g.rest.iter().map(|m| m.inverse()).collect();
+    grids.push(meshes.add(g.mesh));
+    if grids.len() < LODS {
+        return false;
     }
-    let Ok(mesh) = <[Handle<Mesh>; LODS]>::try_from(handles) else {
-        return;
+    let Ok(mesh) = <[Handle<Mesh>; LODS]>::try_from(std::mem::take(&mut *grids)) else {
+        return true;
     };
     let binds = binds.add(inverse);
     // The hide is dark, so it is given a fill of its own colour
@@ -631,6 +633,7 @@ pub fn setup(
         far_entities,
         far_poses,
     });
+    true
 }
 
 fn beyond(was: bool, d: f32, at: f32) -> bool {
