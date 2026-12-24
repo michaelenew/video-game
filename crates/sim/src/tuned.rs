@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1105] = [
+pub const SCALARS: [i32; 1106] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1096,6 +1096,7 @@ pub const SCALARS: [i32; 1105] = [
            39322, // bred_creatures.a_flier's_haunches_are_this_share_of_the_rule = 0.6
            32768, // bred_creatures.a_head_carried_high_looks_up_no_steeper_than_this_(the_sine)_before_it_is_tipped_level = 0.5
            11796, // bred_creatures.a_head_carried_high_is_tipped_level_in_full_while_it_leans_ahead_by_this_much_(the_sine),_less_as_it_is_thrown_back = 0.18
+           65536, // bred_creatures.a_head_hung_low_is_drawn_back_up_its_neck_by_this_share_of_its_muzzle = 1
            72090, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_depth = 1.1
            85197, // bred_creatures.a_trunk_broader_than_it_is_long:_its_middle_is_this_many_times_its_depth = 1.3
            61604, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_depth = 0.94

@@ -126,3 +126,43 @@ round look like twins to it. Size does not count at all: rows 14 (9 m) and
 `owner_legs.png`: kinds 4, 7, 23, 24, 25, 28, 29 and 31, tubes above, legs twice as thick below, one
 scale. My reading: clear on 29 and 31, modest on 4, 23, 24 and 28, hard to see on 7 and 25, whose legs are thin
 for their size. Boxes only, not the game's light.
+
+## 6. A measure that sees thickness and size: a proposal (2026-12-24, no test changed)
+
+**Why today's hardly sees them.** `silhouette_distance` draws a kind on 24 by 24 squares *fitted to its own
+size*, so size is gone before anything is compared. A square counts as different only when the other kind has
+nothing in it **or in a square beside it**, and a leg is about one square wide: one twice as thick stays
+inside that one-square grace. Doubling a kind's legs moves it from itself by 0 (median of 33; at most 27).
+
+**The proposal: keep that number and add two.** Distance = outline + build + 50 for each doubling in size
+(three at most).
+
+- *Build* asks what share of an outline is thinner than each of twelve widths, from a hundredth of the animal
+  to two thirds, from the side and from ahead, on squares a quarter the size. It is the mean difference
+  between two animals' answers, in thousandths. Where on the body the thin part is does not enter: outline has that.
+- Doubling an animal's legs moves it 40 from itself (median), and doubling its size 50. Neither is a new animal,
+  and neither should be; together with some difference in outline they are.
+
+**How today's 33 come out**, the floor at 240 where 150 is now. Median distance between two kinds: outline
+445, build 115, size 1.5 doublings.
+
+| Bodies | Today's measure, pairs under 150 | Proposed, pairs under 240 | Least | Median nearest |
+|---|---|---|---|---|
+| all as tubes | 0 | 0 | 243 (1 and 19) | 304 |
+| as made now, 4, 25 and 29 in | 0 | 0 | 243 (1 and 19) | 298 |
+| tubes, all legs twice as thick | 14 | 9 | 161 (5 and 22) | 277 |
+| **all 33 fleshed, by today's rules** | **20** | **6** | 140 (8 and 19) | 290 |
+
+Of those six, two have 19 in them, and **a member of swarms 0 and 19 is drawn as one box: nobody sees their
+outline**. (5 and 8 are swarms too, but the herds on the lid are drawn whole.) The four left are 1 with 22 (231), 5 with 12 (160),
+5 with 16 (209) and 14 with 25 (235).
+
+**So with this measure, and 0 and 19 left out of it, 29 of the 33 could wear flesh**: all but 5, 12, 14 and one of 1 and
+22. That is the most there can be with those already in kept in. No genome changes. Under today's measure it is 21.
+
+- **240 was set from these same 33**: it is the floor they already clear, as 150 was. It has not been tried on the Wood.
+- **Worked out outside the game**, from `breedcheck bred`'s boxes, in floating point; its outline number agrees with
+  the simulation's to within 10 on the pairs compared. The real one must be fixed point, in `breed/shape.rs`.
+- **The search must keep the old measure** (`Silhouette::of_plan`), or it writes another table (section 4).
+  Only `generate.rs`'s test that no two of a place are near copies would change.
+- **Nobody has looked at the eight newly allowed ones fleshed** to say whether they look better.
