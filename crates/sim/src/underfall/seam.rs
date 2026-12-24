@@ -202,6 +202,9 @@ pub fn lights() -> impl Iterator<Item = Cluster> {
     })
 }
 
+/// Where the hole's shaft begins, its walls over the roof's underside.
+pub const SHAFT_FOOT: i32 = 13500;
+
 /// The climb's own ground, where a fall is caught: `(x0, x1, z0, z1)`.
 pub const GROUND: (i32, i32, i32, i32) = (-4500, 4000, 51000, 60000);
 

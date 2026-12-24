@@ -11,7 +11,7 @@
 //! The state is `World::lifts`, `Player::lit`, `Player::drawn` and
 //! `Player::drawn_of`; none is a position.
 
-use crate::arena::Terrain;
+use crate::arena::{Terrain, cm};
 use crate::drift::{Drift, Hold, Kind, attached, lifted};
 use crate::fixed::Fx;
 use crate::input::Input;
@@ -221,7 +221,18 @@ impl World {
         let footing = p.fall_over.add(t::fall_free());
         let tick = p.vel.y.div(Fx::from_int(crate::TICK_HZ as i32));
         let ahead = p.pos.y.add(tick).add(tick);
-        seam::over(p.pos.add(self.map_origin())) && ahead.raw() < footing.sub(t::catch_drop()).raw()
+        let here = p.pos.add(self.map_origin());
+        if !seam::over(here) {
+            return false;
+        }
+        // **A slide down the shaft's wall is a fall**, though a wall is
+        // footing: without this the light waited for the whole slide. Only in
+        // the shaft, and only well under the rest last lit.
+        let rest = &seam::RESTS[(p.lit as usize).clamp(1, seam::RESTS.len()) - 1];
+        let slid = p.sliding
+            && here.y.raw() > cm(seam::SHAFT_FOOT).raw()
+            && here.y.raw() < cm(rest.top).sub(t::catch_drop()).raw();
+        slid || ahead.raw() < footing.sub(t::catch_drop()).raw()
     }
 
     /// **Light catches**: lights a rest for whoever stands on it, takes up a
