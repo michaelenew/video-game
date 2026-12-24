@@ -1,7 +1,7 @@
 //! **The climb in one minute: stone to stone, caught by light**
 //! (`docs/world/climb22/README.md`, built in `docs/world/climb25/README.md`).
-//! The climb's own table: the **rests**, broad stones each with a great
-//! crystal, where a fighter is set down again, and the **slabs** that rise
+//! The climb's own table: every stone; the **rests**, broad ones each with a
+//! great crystal, where a fighter is set down again, and the **slabs** that rise
 //! when they are stood on. What they do is `crate::catch`.
 //!
 //! Level data, no state: integers, centimetres of the map.
@@ -27,13 +27,13 @@ pub struct Rest {
 
 /// The rests, from the bottom up.
 pub const RESTS: [Rest; 7] = [
-    rest((-1600, 53050), 640, 560, (-360, 250)),
-    rest((-2460, 52100), 4600, 580, (-380, 200)),
-    rest((280, 50260), 5200, 600, (-150, -420)),
-    rest((2190, 50400), 10200, 600, (320, -300)),
-    rest((-140, 52130), 10800, 600, (-330, 300)),
-    rest((-980, 51200), 15200, 540, (-360, 100)),
-    rest((-2120, 51000), 15800, 520, (340, -150)),
+    rest((-2410, 53710), 615, 520, (-344, -119)),  // R0
+    rest((-2300, 55220), 4600, 680, (-347, 175)),  // R1
+    rest((820, 54540), 5060, 580, (-58, 402)),     // R2
+    rest((2340, 55370), 10200, 550, (460, -154)),  // R3
+    rest((-240, 56690), 10680, 680, (-315, 273)),  // R4
+    rest((-1100, 55500), 15200, 500, (-299, 181)), // R5
+    rest((-2150, 55030), 15710, 470, (327, 37)),   // R6
 ];
 
 const fn rest(at: (i32, i32), top: i32, reach: i32, crystal: (i32, i32)) -> Rest {
@@ -59,10 +59,10 @@ pub struct Slab {
 /// The slabs, from the bottom up: two throws, the long ride for the view, and
 /// the way out. Each waits level with one rest and stops level with the next.
 pub const SLABS: [Slab; 4] = [
-    slab((-1600, 52240), 220, 640, 3960, 1600),
-    slab((1200, 50330), 300, 5200, 5000, 600),
-    slab((-140, 51270), 240, 10800, 4400, 1600),
-    slab((-2250, 51780), 240, 15800, 3200, 500),
+    slab((-2290, 54480), 220, 615, 3985, 1600),  // S1
+    slab((1730, 54620), 300, 5060, 5140, 600),   // S2
+    slab((-370, 55970), 240, 10680, 4520, 1600), // S3
+    slab((-2320, 55770), 240, 15710, 3290, 500), // S4
 ];
 
 const fn slab(at: (i32, i32), half: i32, top: i32, rise: i32, speed: u16) -> Slab {
@@ -75,15 +75,71 @@ const fn slab(at: (i32, i32), half: i32, top: i32, rise: i32, speed: u16) -> Sla
     }
 }
 
-/// How thick a slab is, and how deep a rest's stone and how much narrower
-/// under than over.
+/// A stone of the climb as it is laid: its middle, its top, its outline and how
+/// thick. `underfall::course` makes its stands of these, and draws them so.
+#[derive(Clone, Copy, Debug)]
+pub struct Stone {
+    pub at: (i32, i32),
+    pub top: i32,
+    /// A disc's radius or a slab's half length; a slab's half width (0 for a
+    /// disc) and its yaw, thousandths of a turn.
+    pub half: i32,
+    pub wide: i32,
+    pub yaw: i32,
+    pub deep: i32,
+}
+
+const fn disc(at: (i32, i32), top: i32, r: i32, deep: i32) -> Stone {
+    long(at, top, (r, 0, 0), deep)
+}
+const fn long(at: (i32, i32), top: i32, shape: (i32, i32, i32), deep: i32) -> Stone {
+    Stone {
+        at,
+        top,
+        half: shape.0,
+        wide: shape.1,
+        yaw: shape.2,
+        deep,
+    }
+}
+
+/// Every stone, in the order of the way up (the rests among them; the slabs
+/// are [`SLABS`]).
+pub const STONES: [Stone; 21] = [
+    disc((150, 52850), 275, 300, 110),                // A1
+    long((-820, 52700), 325, (440, 280, 40), 90),     // A2
+    disc((-1680, 53030), 485, 280, 160),              // A3
+    disc((-1450, 53180), 485, 190, 160),              // A3 (its second piece)
+    disc((-2410, 53710), 615, 520, 140),              // R0
+    long((-2300, 55220), 4600, (680, 380, 60), 140),  // R1
+    disc((-1260, 55970), 4730, 340, 240),             // B1
+    long((-600, 55250), 4780, (290, 450, 30), 80),    // B2
+    disc((-180, 54340), 4940, 280, 180),              // B3
+    disc((820, 54540), 5060, 580, 140),               // R2
+    long((2340, 55370), 10200, (550, 420, 0), 140),   // R3
+    long((2090, 55730), 10200, (300, 260, 0), 140),   // R3 (its second piece)
+    disc((2300, 56520), 10360, 380, 130),             // C1
+    disc((1710, 57190), 10500, 280, 260),             // C2
+    long((1020, 57110), 10560, (430, 280, 220), 100), // C3
+    long((-240, 56690), 10680, (680, 400, 20), 140),  // R4
+    disc((-1100, 55500), 15200, 500, 140),            // R5
+    disc((-1190, 54510), 15260, 320, 150),            // D1
+    long((-1300, 53630), 15420, (420, 280, 280), 90), // D2
+    disc((-2150, 54120), 15550, 280, 220),            // D3
+    disc((-2150, 55030), 15710, 470, 140),            // R6
+];
+
+/// Where the way out lets a fighter off: on the lid's top, west of the last
+/// slab, and half how wide that place is.
+pub const OUT: ((i32, i32), i32) = ((-2720, 55800), 120);
+
+/// How thick a slab is.
 pub const SLAB_THICK: i32 = 60;
-const REST_DEEP: i32 = 140;
 /// A crystal: how far into the stone it starts, how tall, how thick at the
 /// foot and at the tip.
-const CRYSTAL: (i32, i32, i32, i32) = (30, 220, 35, 15);
+const CRYSTAL: (i32, i32, i32, i32) = (30, 320, 45, 15);
 /// The climb's own ground, where a fall is caught: `(x0, x1, z0, z1)`.
-pub const GROUND: (i32, i32, i32, i32) = (-4500, 4000, 47500, 60000);
+pub const GROUND: (i32, i32, i32, i32) = (-4500, 4000, 51000, 60000);
 
 /// **Is this point (map metres) over the climb's own ground**?
 pub fn over(p: V3) -> bool {
@@ -106,18 +162,6 @@ impl Rest {
         level && feet.sub(self.middle()).flat_len().raw() <= cm(self.reach).raw()
     }
 
-    fn stone(&self) -> Solid {
-        Solid::round(
-            cm(self.at.0),
-            cm(self.at.1),
-            cm(self.top - REST_DEEP),
-            cm(self.top),
-            cm(self.reach * 3 / 4),
-            cm(self.reach),
-            Material::Rock,
-        )
-    }
-
     fn great_crystal(&self) -> Solid {
         let (x, z) = (self.at.0 + self.crystal.0, self.at.1 + self.crystal.1);
         Solid::round(
@@ -132,12 +176,9 @@ impl Rest {
     }
 }
 
-/// The rests' stones and their crystals.
+/// The rests' crystals. The stones are the course's (`underfall::course`).
 pub fn solids() -> Vec<Solid> {
-    RESTS
-        .iter()
-        .flat_map(|r| [r.stone(), r.great_crystal()])
-        .collect()
+    RESTS.iter().map(Rest::great_crystal).collect()
 }
 
 /// The slabs as drifts, each at the bottom of its travel.

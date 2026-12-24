@@ -16,7 +16,7 @@ use crate::drift::{Drift, Hold, Kind, attached, lifted};
 use crate::fixed::Fx;
 use crate::input::Input;
 use crate::math::{V3, smoothstep};
-use crate::state::{Action, Ledge, MAX_PLAYERS, Player, World};
+use crate::state::{Action, Ledge, MAX_PLAYERS, Phase, Player, World};
 use crate::tuning as t;
 use crate::underfall::seam;
 
@@ -77,19 +77,37 @@ pub fn draw_frames(far: Fx) -> u16 {
     (at_speed + 2).max(t::catch_draw() as i32) as u16
 }
 
-/// **A frame of the way back**: eased at both ends, and worked out from where
-/// the body is, so nothing about where it began is kept.
-fn draw_back(p: &mut Player, spot: V3, lowest: Fx) {
-    let whole = p.drawn_of.max(p.drawn) as i32;
-    let done = whole - p.drawn as i32;
+/// The share of what is left of its way that a draw covers in the frame with
+/// `drawn` frames to go, out of `whole`: eased at both ends.
+fn draw_share(whole: i32, drawn: i32) -> Fx {
+    let done = whole - drawn;
     let now = smoothstep(Fx::ratio(done, whole));
     let next = smoothstep(Fx::ratio(done + 1, whole));
     let left = Fx::ONE.sub(now);
-    let share = if p.drawn <= 1 || left.raw() <= 0 {
+    if drawn <= 1 || left.raw() <= 0 {
         Fx::ONE
     } else {
         next.sub(now).div(left)
-    };
+    }
+}
+
+/// Where a body being drawn is going, read off its last step: nothing else
+/// keeps it.
+fn heading_for(p: &Player) -> V3 {
+    let share = draw_share(p.drawn_of.max(p.drawn) as i32, p.drawn as i32 + 1);
+    if share.raw() <= 0 {
+        return p.pos;
+    }
+    let step = p
+        .vel
+        .scale(Fx::ONE.div(Fx::from_int(crate::TICK_HZ as i32)));
+    p.pos.add(step.scale(Fx::ONE.sub(share).div(share)))
+}
+
+/// **A frame of the way back**: eased at both ends, and worked out from where
+/// the body is, so nothing about where it began is kept.
+fn draw_back(p: &mut Player, spot: V3, lowest: Fx) {
+    let share = draw_share(p.drawn_of.max(p.drawn) as i32, p.drawn as i32);
     let step = spot.sub(p.pos).scale(share);
     p.pos = if p.drawn <= 1 { spot } else { p.pos.add(step) };
     p.vel = step.scale(Fx::from_int(crate::TICK_HZ as i32));
@@ -125,14 +143,17 @@ impl World {
     /// they were, which is where the slabs were.
     pub(crate) fn tend_the_slabs(&mut self) -> Lifts {
         let before = self.lifts;
-        if !self.valley.on {
+        // Only while the fight is on: a round that is over returns before
+        // anybody is carried, and a slab must not leave its rider behind.
+        if !self.valley.on || !matches!(self.phase, Phase::Fighting) {
             return before;
         }
         let o = self.map_origin();
         let r = t::body_radius();
         // A quarter of a metre: what is under the top is under the slab.
         let hair = Fx::from_raw(Fx::ONE.raw() >> 2);
-        let seats = self.present();
+        // The same seats `carry_riders` moves.
+        let seats = self.drift_seats();
         for d in &crate::atlas::of(self.arena).drifts {
             let Kind::Ridden { slot, .. } = d.kind else {
                 continue;
@@ -141,7 +162,7 @@ impl World {
             let d = d.moved(V3::ZERO.sub(o));
             let was = lifted(&d, d.ridden_offset(&before));
             let up = before[slot];
-            let riding = self.players.iter().take(seats).any(|p| {
+            let riding = self.players[seats.clone()].iter().any(|p| {
                 if p.health <= 0 || p.drawn > 0 || p.aboard() {
                     return false;
                 }
@@ -163,7 +184,7 @@ impl World {
                 let mut next = self.lifts;
                 next[slot] = up.saturating_sub(t::lift_back());
                 let low = d.ridden_offset(&next).y.add(d.solid.min.y);
-                let under = self.players.iter().take(seats).any(|p| {
+                let under = self.players[seats.clone()].iter().any(|p| {
                     p.health > 0
                         && p.drawn == 0
                         && was.over(p.pos.x, p.pos.z, r)
@@ -244,20 +265,33 @@ impl World {
             inputs[i].bits = 0;
             let lit = (self.players[i].lit as usize).clamp(1, seam::RESTS.len());
             let middle = seam::RESTS[lit - 1].middle().sub(origin);
-            // Set down where nobody stands.
-            let spot = ASIDE
-                .iter()
-                .map(|&(x, z)| {
-                    let aside = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
-                    middle.add(aside.scale(width).add(aside.scale(width)))
-                })
-                .find(|at| {
-                    (0..seats).all(|j| {
-                        let q = &self.players[j];
-                        j == i || q.drawn > 0 || q.pos.sub(*at).len().raw() > width.raw()
+            let spots = ASIDE.map(|(x, z)| {
+                let aside = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
+                middle.add(aside.scale(width).add(aside.scale(width)))
+            });
+            let p = self.players[i];
+            // Set down where nobody stands -- chosen only while there is way
+            // left to ease a change into. Late in the draw it keeps to the
+            // spot it is already heading for, so no last step jumps.
+            let spot = if taken || p.drawn > p.drawn_of / 3 {
+                spots
+                    .iter()
+                    .copied()
+                    .find(|at| {
+                        (0..seats).all(|j| {
+                            let q = &self.players[j];
+                            j == i || q.drawn > 0 || q.pos.sub(*at).len().raw() > width.raw()
+                        })
                     })
-                })
-                .unwrap_or(middle);
+                    .unwrap_or(middle)
+            } else {
+                let end = heading_for(&p);
+                spots
+                    .iter()
+                    .copied()
+                    .min_by_key(|at| at.sub(end).flat_len().raw())
+                    .unwrap_or(middle)
+            };
             if taken {
                 let p = &mut self.players[i];
                 p.drawn_of = draw_frames(spot.sub(p.pos).len());

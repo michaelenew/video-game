@@ -349,9 +349,15 @@ fn ggrs_synctest_finds_no_desync_boarding_a_slab_leaving_it_and_being_caught() {
         let o = w.map_origin();
         let at = seam::RESTS[0].middle().sub(o);
         for (i, p) in w.players.iter_mut().take(2).enumerate() {
-            p.pos = at.add(V3::new(Fx::from_int(-2 * i as i32), Fx::ZERO, Fx::ZERO));
-            p.grounded = true;
-            p.falling_from(at.y);
+            // A little over it, so that the rest lights (`lit` changes) some
+            // frames in, where SyncTest's rollbacks reach.
+            p.pos = at.add(V3::new(
+                Fx::from_int(-2 * i as i32),
+                Fx::from_int(3),
+                Fx::ZERO,
+            ));
+            p.grounded = false;
+            p.falling_from(p.pos.y);
         }
         w
     };
@@ -363,11 +369,16 @@ fn ggrs_synctest_finds_no_desync_boarding_a_slab_leaving_it_and_being_caught() {
     let mut w = start();
     let mut script = Vec::new();
     let (mut rode, mut caught) = (false, false);
+    // The frames `lit` changes and the draw begins. SyncTest rolls every
+    // frame back seven, so both are landed on once past the seventh.
+    let (mut lit_at, mut drawn_at) = (None, None);
     for frame in 0..600u32 {
         let p = w.players[0];
         let on = slab(&w).over(p.pos.x, p.pos.z, Fx::ZERO);
         // Walk to the slab; stand on it; a second up, walk off its side.
-        let bits = if w.lifts[0] > 60 || rode {
+        let bits = if p.lit == 0 {
+            0
+        } else if w.lifts[0] > 60 || rode {
             rode = true;
             if frame < 600 && !caught { Input::W } else { 0 }
         } else if on {
@@ -379,7 +390,17 @@ fn ggrs_synctest_finds_no_desync_boarding_a_slab_leaving_it_and_being_caught() {
         script.push((bits, way));
         w.advance([Input::aimed(bits, way), Input::new(0)]);
         caught |= w.players[0].drawn > 0;
+        if w.players[0].lit > 0 {
+            lit_at.get_or_insert(frame);
+        }
+        if w.players[0].drawn > 0 {
+            drawn_at.get_or_insert(frame);
+        }
     }
+    assert!(
+        lit_at > Some(8) && drawn_at > Some(8),
+        "{lit_at:?} {drawn_at:?}"
+    );
     assert!(rode && caught, "rode {rode}, caught {caught}");
     let mut call = 0u32;
     let play = move |frame: u32, roll: &mut dyn FnMut() -> u64| {
