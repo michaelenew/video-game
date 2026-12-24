@@ -2438,3 +2438,14 @@ Underfall round 13 goes now.
   minutes. Engine proposes the fall rule; put to the owner.
 - Ruling: my merge gate always runs everything (GATE_ALL=1) once
   Engine's skip-what-passed change is in.
+
+## 2026-12-24 12:18 UTC — Look's roof at half its cost merged (offer 25)
+
+- Merged whole (fast-forward): 66b62dd0, gated at that commit on the
+  line 4588f11a: PASS 744 s, 3514 passed, TIMING OK. Page loaded on the
+  same roof code before the line was merged in.
+- Triangles 290,151 -> 157,700 (target 160,000); native build 1.66 ->
+  0.70 s (0.8); browser load 46.6 s against 46.8 before the rock.
+  Frame time: no rise seen, 3% not provable on this machine.
+- The roof is performant; its look is still open (flat plates, pale
+  bands, dotted far strata, roots across it).
