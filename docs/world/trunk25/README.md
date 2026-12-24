@@ -7,8 +7,8 @@ Table: `crates/sim/src/underfall/root.rs`. Tests: `underfall_root`, `underfall_t
 
 ## Biggest faults
 
-1. **Staying on a pod to its end is not free where the flight meets the trunk** (below: The two pods). (The pictures at the foot of
-   this page are of the old stopgap drawing; the bark is on `docs/world/trunk26`.)
+1. **Letting go of pod A at the wrong moment over the trunk's side kills** (below: The two pods). (The pictures at the foot of this
+   page are of the old stopgap drawing; the bark is on `docs/world/trunk26`.)
 2. **The limbs are swung toward the shore.** To keep every fall under 400 they lie on bearings 322 to 345, clear of the long root,
    so from the shore they come partly toward the eye and their sag reads less than it does level side-on.
 3. **One walk off costs 440**: from the burl toward the bark goes up the long root above the way and off its flank. The root is as
@@ -71,6 +71,11 @@ The trunk passed its own tests and failed the full check with the line. Every nu
 | its fork's end | `(-13950, 70380)`, crest -50, half 80 | `(-14160, 70073)`, crest 70, half 200: 3.7 m shorter |
 | crystals | 334 | 331: three of size 2, at (-147, 597), (-152, 599), (-161, 602), where a bough hung under them |
 
+**For the drawing lead, one new stone** (49e9e536, `root::KNEE`): round, straight sided, middle (-299.2, 589.2), from the bed to 22 m,
+radius 5 m, in the crotch of the west root and the shaft, level with the root's crest. It is not drawn yet. Without it the root's
+flaring flank and the shaft held a falling body in the air for good (31 of 2337 drops); `tests/underfall_drops.rs` drops bodies all
+round the trunk and none is held.
+
 **A root that ends in deep water ends in a nose** (`root::NOSE`): from where its crest has come down to 0.85 m, one straight box to
 the last node and a round end of the same half width, top 0.7 m, standing on the bed. No tapers or thin slabs there: a swimmer is held
 off a flaring face and a stair of slabs can be climbed from one side only. Draw the end blunt and round, not diving.
@@ -120,29 +125,29 @@ Run up 0.8 of a half width off the middle, pod B is taken from one side only: th
 | 0 | 194 m, 16 s, swim | 135 m, 11 s, swim |
 | 45 | 211 m, 16 s, swim | 144 m, 11 s, land |
 | 90 | 220 m, 16 s, land | 156 m, 12 s, wade |
-| 135 | 120 m, 9 s, **meets the trunk: 399** (to 707) | 9 m, back on to the limb |
-| 180 | 12 m, back on to the fork | 134 m, 10 s, wall then wade |
+| 135 | 215 m, 16 s, land | 9 m, back on to the limb |
+| 180 | 12 m, back on to the fork | 136 m, 12 s, wade |
 | 225 | 213 m, 16 s, land | 154 m, 12 s, wade |
-| 270 | 167 m, 15 s, wall then land (2 for one body) | 110 m, 11 s, wall then land |
+| 270 | 165 m, 14 s, land | 110 m, 10 s, land |
 | 315 | 210 m, 16 s, swim | 129 m, 11 s, swim |
 
-**One rule does not hold yet: staying on to the end is not free where the flight meets a wall** (pod A at the trunk). No place for a pod
-mends it. Asked of Engine: `glide::fly` not to let go at a wall. Tried and reverted: all 96 whole flights then cost nothing.
+**Staying on to the end costs nothing**: 96 whole flights (six bodies, two pods, eight looks), every one free and none ending stuck.
+That took two lines in `glide::fly` (Engine agreed): a wall is no longer an end, and a glide is never raised by what it scrapes.
+`tests/glide.rs` holds a body into the trunk from all round and into every root's corner: down every second, her middle never in the
+wood (0 of 73,061 frames; her head neither).
 
 **Letting go** costs what a fall costs. The share of the flight's time at which it would kill, released every 10 frames (Novice / Dual
 mage, of 1000 health; the plain look is straight off the limb's end):
 
 | pod | plain | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | 0 | 0 | 0 | 7 / 6% | 23 / 34% | 0 | 0 | 0 | 0 |
+| A | 0 | 0 | 0 | 7 / 6% | 11 / 16% | 0 | 0 | 0 | 0 |
 | B | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 **Straight off pod A, the worst moment to let go takes 973 of 1,000**: it does not kill, and leaves 27.
 
-**Half way, the Novice**: nothing on most looks; pod A at 90, 135, 225 takes 621, 974, 649; pod B at 90, 180, 225 takes 110, 399, 345.
-Every landing left the body free to walk or swim off. Let go half way at the trunk, a body can end hanging on the forked root's edge
-with 332 health; dropping from there leaves 8. Two ways of pushing on from that hang ended back at the Lip's start, which reads as a
-death; not confirmed.
+**Half way, the Novice**: nothing on most looks; pod A at 90, 135, 225 takes 621, 637, 649; pod B at 90, 180, 225 takes 110, 347, 345.
+Every landing left the body free to walk or swim off.
 
 **Neither the climb nor the roof is reached** (worked out from the glide's two speeds and every stand's top, not flown): within a glide of
 pod A lie the climb's foot stones (to 5.9 m) and the old lookout at 24 m, which is not on the climb; the climb's next stand is at 46 m and
