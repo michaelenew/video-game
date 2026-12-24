@@ -101,8 +101,8 @@ impl World {
     /// `water::crossing`; and, thrown by a swimmer, where it broke the surface
     /// over the hand it left. And a fighter's swing, where it meets the water.
     /// A query on two snapshots; nothing is kept and
-    /// nothing in the simulation reads it. Creatures' sprays, quills and
-    /// thrown stones are not in it.
+    /// nothing in the simulation reads it. A creature's blow is
+    /// [`World::blows_in_water`]; its quills and thrown stones are in neither.
     pub fn splashes(&self, before: &World, mut found: impl FnMut(V3)) {
         if !self.valley.on || before.map_origin() != self.map_origin() {
             return;
@@ -200,6 +200,56 @@ impl World {
         }
     }
 
+    /// **Where a creature's blow broke the water this frame**, and how wide the
+    /// blow is there, metres (2026-12-24, the owner: "a projectile into water
+    /// makes a splash but a melee hit doesn't"): the volume its hit is tested
+    /// with, on the frame it first meets the surface. The great ones' and the
+    /// bred kinds'. Not a move whose species tests its own hit
+    /// (`MoveDecl::own_hit`). A query on two snapshots, as
+    /// [`World::splashes`] is.
+    pub fn blows_in_water(&self, before: &World, mut found: impl FnMut(V3, Fx)) {
+        if !self.valley.on || before.map_origin() != self.map_origin() {
+            return;
+        }
+        let ground = self.terrain();
+        for (was, now) in before.monsters.iter().zip(self.monsters.iter()) {
+            let out = |m: &Option<Monster>| {
+                let (at, wide, low, high) = m.as_ref().filter(|m| m.alive())?.hit_volume()?;
+                Some((column_in_water(at, wide, low, high, &ground)?, wide))
+            };
+            if let Some((at, wide)) = out(now)
+                && out(was).is_none()
+            {
+                found(at, wide);
+            }
+        }
+        if !self.bred_here() {
+            return;
+        }
+        for (was, now) in before.bred.live.iter().zip(self.bred.live.iter()) {
+            let out = |l: &crate::breed::world::Live, w: &World| {
+                let hit = crate::breed::world::blow_out(l, w.frame as i32, w.map_origin(), &ground);
+                hit.spheres[..hit.count]
+                    .iter()
+                    .filter_map(|s| {
+                        // As a fighter's blade: half as thick as the room a
+                        // blow is given to land in.
+                        let half = s.radius.mul(HALF);
+                        let (low, high) = (s.at.y.sub(half), s.at.y.add(s.height).add(half));
+                        let surface = ground.water_surface_at(s.at.x, s.at.z)?;
+                        (low <= surface && surface <= high)
+                            .then_some((V3::new(s.at.x, surface, s.at.z), s.radius))
+                    })
+                    .max_by_key(|(_, r)| r.raw())
+            };
+            if let Some((at, wide)) = out(now, self)
+                && (was.kind != now.kind || out(was, before).is_none())
+            {
+                found(at, wide);
+            }
+        }
+    }
+
     /// **Where shots ran out under the water this frame**, for the picture and
     /// the sound to mark: a shot that ends in open water with nothing there
     /// looks like one that failed. Bolts, gusts, shards and thrown effects at
@@ -279,6 +329,18 @@ impl World {
             }
         }
     }
+}
+
+/// Where a standing column of a creature's blow meets the water's surface: at
+/// its middle, or, that over land, at the first of eight points most of the
+/// way out that is not.
+fn column_in_water(at: V3, wide: Fx, low: Fx, high: Fx, ground: &Terrain) -> Option<V3> {
+    let out = wide.mul(Fx::ratio(7, 10));
+    let round = (0..8).map(|i| at.add(V3::from_turns(Fx::ratio(i, 8)).scale(out)));
+    std::iter::once(at).chain(round).find_map(|p| {
+        let surface = ground.water_surface_at(p.x, p.z)?;
+        (low <= surface && surface <= high).then_some(V3::new(p.x, surface, p.z))
+    })
 }
 
 /// Where a fighter's swing breaks the water this frame, if it does: the point

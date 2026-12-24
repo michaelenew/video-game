@@ -11485,3 +11485,18 @@ the lake, so she slid up and down the picture as the bed shelved.
 **Why** The owner: "you just appear on the land. Needs to be one", and that the swimmer left the
 frame. Their rule for water holds: "a bit of slowness but don't make it painful".
 **Verdict** open; not played. The climb out is drawn with the ledge's climb until it has its own.
+
+### 2026-12-24 — a standing swing meets a short creature, and a creature's blow splashes
+**Changed** A swing thrown standing already dipped to meet something shorter than a fighter, but
+only looked for it in a fight with a pack in it, so it went over the Underfall's own small
+creatures. It looks for them too now (`Scene::has_small_bodies`). A long creature was also taken to
+be as tall as it is long (`size_of`), so one lying low was not stooped to. Every plain click of
+the four classes that swing, against every one of the 38 kinds shorter than a fighter, from 0.8 to
+1.6 m, looking level and looking at it: 715 of 912 landed, now 894. The Dual mage could not touch 20
+of them and now misses one, taller than her chest, from inside its legs.
+A creature's blow that meets the water splashes, as a fighter's does; a wide one as a body
+diving in. Not the moves of the few species that test their own hits, none of which is by water.
+**Why** Reported by the Shelf (the flitter) and by Creature (the Dual mage dealt nothing to a
+half-metre animal in 15 of 40 fights); and the owner: "a projectile into water makes a splash but a
+melee hit doesn't".
+**Verdict** open; not played. Small animals will die sooner: the hunts want measuring again.

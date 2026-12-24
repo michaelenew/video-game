@@ -781,6 +781,9 @@ struct Kind {
     /// Half the extents of the biggest of its parts at rest, along, across
     /// and up: what one member of a swarm is drawn as ([`member_half`]).
     member: V3,
+    /// Its length and how tall it stands at rest, metres ([`size_of`]): kept,
+    /// because every standing swing near it asks.
+    size: (Fx, Fx),
     edits: u32,
     /// Its walk in the run, if it has a part in it: shared by every thread's
     /// copy.
@@ -849,6 +852,7 @@ impl Kind {
             }
             best
         };
+        let size = size_at_rest(&build::body_in(&actor.genome, &actor.posture));
         let mut k = Kind {
             actor,
             brain,
@@ -856,6 +860,7 @@ impl Kind {
             health,
             bound,
             member,
+            size,
             edits,
             track: None,
             posed: None,
@@ -1018,23 +1023,23 @@ pub fn moves_of(kind: usize) -> ([Option<MoveSpec>; build::MAX_MOVES], usize) {
 
 /// Its length and how tall it stands at rest, metres.
 pub fn size_of(kind: usize) -> (Fx, Fx) {
-    with_kind(kind, |k| {
-        let body = build::body_in(&k.actor.genome, &k.actor.posture);
-        let mut top = Fx::ZERO;
-        for i in 0..body.part_count {
-            let p = &body.parts[i];
-            if strike::decoration(p.name) {
-                continue;
-            }
-            // Its box as it lies: a long trunk is not as tall as it is long.
-            let at = body.placed(i);
-            let up = (at.u.y.abs().mul(at.half.x))
-                .add(at.v.y.abs().mul(at.half.y))
-                .add(at.w.y.abs().mul(at.half.z));
-            top = top.max(at.centre.y.add(up));
+    with_kind(kind, |k| k.size)
+}
+
+fn size_at_rest(body: &build::Body) -> (Fx, Fx) {
+    let mut top = Fx::ZERO;
+    for i in 0..body.part_count {
+        if strike::decoration(body.parts[i].name) {
+            continue;
         }
-        (body.length, top)
-    })
+        // Its box as it lies: a long trunk is not as tall as it is long.
+        let at = body.placed(i);
+        let up = (at.u.y.abs().mul(at.half.x))
+            .add(at.v.y.abs().mul(at.half.y))
+            .add(at.w.y.abs().mul(at.half.z));
+        top = top.max(at.centre.y.add(up));
+    }
+    (body.length, top)
 }
 
 /// The height of the highest of its weak parts (the ones the body builder
@@ -2384,6 +2389,20 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
             balls: *out,
         });
         n
+    })
+}
+
+/// **What a creature has out as the frame ended**, as the step worked it out
+/// ([`Blow::hit`]): for what asks a snapshot rather than the step (a blow
+/// breaking the water, `World::blows_in_water`). Empty for one not striking.
+pub fn blow_out(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Hit {
+    if !l.alive() || l.act != 3 {
+        return Hit::EMPTY;
+    }
+    let origin = origin_of(l, map_origin);
+    with_kind(l.kind as usize, |k| {
+        load(k, l, now, origin);
+        k.actor.hit_in(place)
     })
 }
 
