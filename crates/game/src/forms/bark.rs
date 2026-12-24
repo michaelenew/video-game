@@ -656,6 +656,11 @@ const SECTION: usize = 14;
 const ROUNDED: f32 = 1.3;
 
 impl Buttress<'_> {
+    /// Is it one of the toes at the water (`root::ROOTS`, the last four)?
+    fn toe(&self) -> bool {
+        ROOTS.iter().skip(8).any(|t| std::ptr::eq(t, self.r))
+    }
+
     /// The section at `s` metres along: `(aside, height)` points with the
     /// corners rounded inward.
     fn section(&self, s: f32) -> [Vec2; SECTION] {
@@ -765,7 +770,20 @@ impl Skin for Buttress<'_> {
     }
 
     fn at(&self, w: f32, s: f32, out: f32) -> (Vec3, Vec3) {
-        let (p, n) = self.smooth(w, s);
+        let (mut p, mut n) = self.smooth(w, s);
+        // **A toe is a root awash, not a slab** (its solids are one straight
+        // box): its ends are drawn in to a round, its back sags and humps,
+        // and its corners are turned over -- all inside what may be cut
+        // from a solid.
+        if self.toe() {
+            let (at, _) = self.line(s);
+            let end = 1.0 - ease(s.min(self.length() - s) / 2.6);
+            let lump = vnoise(0x70e, s / 1.7, w * 5.0, 61);
+            let pull = 0.45 * end + 0.3 * lump;
+            let inward = Vec3::new(at.x - p.x, 0.0, at.z - p.z).normalize_or_zero();
+            p += inward * pull - Vec3::Y * (0.3 * end + 0.18 * (1.0 - lump));
+            n = (n - inward * (1.2 * end)).normalize_or(n);
+        }
         // **Held to the rule**: where the stepped solids stand off the
         // smooth face the drawing goes with them, here and half a row to
         // either side, so that no flat of the mesh cuts a step's corner.
@@ -1225,6 +1243,53 @@ fn plain(kind: u8) -> Quad {
     }
 }
 
+/// **A splinter**: sides of unequal height, each running up to its own
+/// tooth, inside its round solid. Pale heartwood streaked along the grain,
+/// bark on the third of it that was the outside.
+fn splinter(
+    kit: &mut Kit,
+    seed: u32,
+    at: Vec3,
+    (from, top): (f32, f32),
+    (foot, point): (f32, f32),
+    colour: &impl Fn(Vec3, Vec3, f32, Quad) -> [f32; 3],
+) {
+    const SIDES: usize = 9;
+    let tall = top - from;
+    let ring = |k: usize, up: f32| {
+        let k = k % SIDES;
+        let a = std::f32::consts::TAU * k as f32 / SIDES as f32;
+        let r = foot + (point - foot) * up;
+        let ragged = 0.75 + 0.3 * hash01(seed, k as u32, 1);
+        at + Vec3::new(a.cos(), 0.0, a.sin()) * r * ragged + Vec3::Y * (from + tall * up)
+    };
+    for k in 0..SIDES {
+        let high = 0.45 + 0.4 * hash01(seed, k as u32, 2);
+        let tooth = (ring(k, high) + ring(k + 1, high)) * 0.5
+            + Vec3::Y * tall * (0.15 + 0.4 * hash01(seed, k as u32, 3)).min(1.0 - high);
+        let (a, b, c, d) = (
+            ring(k, 0.0),
+            ring(k + 1, 0.0),
+            ring(k + 1, high),
+            ring(k, high),
+        );
+        let out = ((a + b) * 0.5 - at).with_y(0.0).normalize_or(Vec3::X);
+        let pale = look::tint::mix(
+            growth::BARK_HEART,
+            growth::SPLINTER_PALE,
+            hash01(seed, k as u32, 4),
+        );
+        let (low, high_rgb) = if k < SIDES / 3 {
+            let bark = colour((a + c) * 0.5, out, 0.3, plain(0));
+            (bark, bark)
+        } else {
+            (look::tint::mix(pale, growth::BARK_HEART, 0.7), pale)
+        };
+        kit.poly(&[a, b, c, d], out, low);
+        kit.poly(&[d, c, tooth], out, high_rgb);
+    }
+}
+
 /// Both ends of a turned thing, closed.
 fn closed(
     kit: &mut Kit,
@@ -1301,7 +1366,14 @@ fn tree(
                 } else {
                     out
                 };
-                cap(kit, ring, out, [0.05, 0.06, 0.05]);
+                // A toe's end is out in the open: bark, not the dark of a
+                // hole.
+                let rgb = if skin.toe() {
+                    colour(here + Vec3::Y * 0.5, out, 0.5, plain(0))
+                } else {
+                    [0.05, 0.06, 0.05]
+                };
+                cap(kit, ring, out, rgb);
             }
         }));
     }
@@ -1341,6 +1413,21 @@ fn tree(
             closed(kit, &ends, kind, colour);
         }));
     }
+    // The splinters standing behind the broken stair: torn wood, pale
+    // inside, with a strip of bark still on one side.
+    pieces.push(Box::new(move |kit, _| {
+        for (k, &(x, z, from, top, foot, point)) in root::SPLINTERS.iter().enumerate() {
+            let at = Vec3::new(m(x), 0.0, m(z)) - axis();
+            splinter(
+                kit,
+                seed ^ (0x51 + k as u32),
+                at,
+                (m(from), m(top)),
+                (m(foot), m(point)),
+                colour,
+            );
+        }
+    }));
     // The knee in the west root's crotch: a burl, flat on top, where a body
     // stands.
     pieces.push(Box::new(move |kit, _| {
@@ -1465,6 +1552,8 @@ fn bark_colour(seed: u32, moss: [f32; 3], at: Vec3, n: Vec3, w: f32, q: Quad) ->
     let green = moss.map(|v| (v * (0.45 + 0.9 * clump)).clamp(0.0, 1.0));
     col = look::tint::mix(col, green, 0.85 * grown);
     let wet = 1.0 - ease((at.y - 0.4 - 0.8 * patch) / 0.9);
+    // A back just clear of the water dries: soaked dark it was a flat slab.
+    let wet = wet * (1.0 - 0.75 * ease((n.y - 0.5) * 3.0));
     look::tint::mix(col, growth::BARK_WET, 0.8 * wet)
 }
 
@@ -1519,7 +1608,78 @@ fn build(seed: u32, p: &Palette) -> Mesh {
             gain,
         ]
     });
+    worn(&mut kit);
     kit.build()
+}
+
+/// **Two places the eye has to be told about.** The broken face of the forked
+/// root is pale torn wood, not bark's dark planks; and the arched root's first
+/// metres, which lie in the shade of the face where the eye should go on, are
+/// worn pale on their back and catch the light off the water. All found from
+/// the tables.
+fn worn(kit: &mut Kit) {
+    let linear = |c: [f32; 3]| look::tint::linear(c);
+    let heart = linear(growth::BARK_HEART);
+    let pale = linear(growth::SPLINTER_PALE);
+    let mix = |a: [f32; 4], b: [f32; 3], t: f32| {
+        [
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t,
+            a[2] + (b[2] - a[2]) * t,
+            a[3],
+        ]
+    };
+    // The lips of the forked root's cleft, each with the way along the root.
+    let broken: Vec<(Vec3, Vec3, f32)> = ROOTS
+        .iter()
+        .filter(|r| r.name == "the forked root" && r.cleft.1 > 0)
+        .flat_map(|r| {
+            [r.cleft.0, r.cleft.1].map(|s| {
+                let (n, on) = (root::root_at(r, s), root::root_at(r, s + 100));
+                let at = Vec3::new(m(n.x), 0.0, m(n.z)) - axis();
+                let along = Vec3::new(m(on.x - n.x), 0.0, m(on.z - n.z)).normalize_or(Vec3::X);
+                (at, along, m(n.crest))
+            })
+        })
+        .collect();
+    let arch: Vec<Vec3> = root::LIMBS
+        .iter()
+        .filter(|l| l.name == root::ARCH)
+        .flat_map(|l| l.nodes.windows(2))
+        .flat_map(|w| {
+            let at = |j: &root::Joint| Vec3::new(m(j.x), m(j.top), m(j.z)) - axis();
+            let (a, b) = (at(&w[0]), at(&w[1]));
+            (0..4).map(move |k| a.lerp(b, k as f32 / 4.0))
+        })
+        .collect();
+    // The arch's far end is the burl's; its start is where one comes on to
+    // it from the forked root: the tables write it from the burl down.
+    let start = arch.last().copied().unwrap_or(Vec3::ZERO);
+    kit.recolour(0, |p, n, c| {
+        let mut c = c;
+        for &(at, along, crest) in &broken {
+            let off = Vec2::new(p.x - at.x, p.z - at.z).length();
+            let facing = Vec2::new(n.x, n.z).dot(Vec2::new(along.x, along.z)).abs();
+            if off < 6.5 && p.y < crest + 0.4 && p.y > 1.0 && facing > 0.45 {
+                let grain = vnoise(0x9a1, p.x * 2.3 + p.z * 2.3, p.y * 0.25, 62);
+                let torn = vnoise(0x9a2, p.x * 0.9, p.y * 1.4 + p.z * 0.9, 63);
+                let wood = [0, 1, 2].map(|i| heart[i] + (pale[i] - heart[i]) * grain);
+                c = mix(c, wood, ease((torn - 0.12) * 4.0));
+                c[3] *= 1.35;
+            }
+        }
+        let near = arch
+            .iter()
+            .map(|a| a.distance_squared(p))
+            .fold(f32::MAX, f32::min)
+            .sqrt();
+        let lit = (1.0 - ease((near - 3.5) / 3.0)) * (1.0 - ease((p.distance(start) - 9.0) / 9.0));
+        if lit > 0.0 {
+            c = mix(c, heart, 0.55 * lit * ease((n.y - 0.3) * 2.0));
+            c[3] *= 1.0 + 1.1 * lit;
+        }
+        c
+    });
 }
 
 #[cfg(test)]
