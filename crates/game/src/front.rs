@@ -389,7 +389,7 @@ pub fn draw(
     {
         front.carried_off();
     }
-    sim.held = front.stops() && !online;
+    sim.held = front.stops() && !company(&sim);
     menu.open = front.screen() == Some(Screen::Everything);
     let Some(ctx) = contexts.try_ctx_mut() else {
         return;
@@ -434,7 +434,7 @@ pub fn draw(
         if asked.back {
             front.back();
         }
-        sim.held = front.stops() && !online;
+        sim.held = front.stops() && !company(&sim);
         menu.open = front.screen() == Some(Screen::Everything);
         return;
     }
@@ -502,7 +502,7 @@ pub fn draw(
         front.opened = Some(opts);
         front.leave();
     }
-    sim.held = front.stops() && !sim.driver.online();
+    sim.held = front.stops() && !company(&sim);
     menu.open = front.screen() == Some(Screen::Everything);
 }
 
@@ -793,15 +793,24 @@ fn sliders(ui: &mut egui::Ui, settings: &mut crate::settings::Settings, k: f32) 
     }
 }
 
+/// **Somebody is in the game, or on the way to it.** A room waiting for its
+/// friends meets them by the world's own frames, so a world stood still
+/// behind the menu the room was made in would never meet anybody.
+fn company(sim: &crate::Sim) -> bool {
+    sim.driver.online() || sim.driver.room().is_some()
+}
+
 /// **No HUD behind the landing**: every root of the interface is put away
-/// while there is no game to read it for, and put back as it was.
+/// while there is no game to read it for, or the one there is stands still
+/// behind a screen whose words it would run into, and put back as it was.
 #[allow(clippy::type_complexity)] // a Bevy query
 pub fn hide_hud(
     front: Res<Front>,
+    sim: Res<crate::Sim>,
     mut hidden: Local<Vec<(Entity, Display)>>,
     mut roots: Query<(Entity, &mut Node), (Without<ChildOf>, Without<crate::opening::Cover>)>,
 ) {
-    if front.bare() {
+    if front.bare() || sim.held {
         for (e, mut node) in roots.iter_mut() {
             if node.display != Display::None {
                 hidden.push((e, node.display));

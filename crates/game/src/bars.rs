@@ -99,7 +99,12 @@ pub fn draw(
     memory.drawn = memory.drawn.wrapping_add(1);
     let creatures = bars::collect(&sim.prev, &sim.cur, sim.clock.alpha());
     let fills = memory.memory.update(sim.cur.frame, &creatures);
-    if hub.open || opening.held() || front.bare() || crate::platform::env("SHOT_BARE").is_some() {
+    if hub.open
+        || opening.held()
+        || front.bare()
+        || sim.held
+        || crate::platform::env("SHOT_BARE").is_some()
+    {
         return;
     }
     let Ok((camera, transform)) = camera.single() else {
