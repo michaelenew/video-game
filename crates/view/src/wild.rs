@@ -342,27 +342,36 @@ fn moved(b: &mut world::PartBox, was: P, old: P, now: P, new: P) {
 /// How far a knee folds as a leg gives, radians.
 const FOLD: f32 = 1.1;
 
+/// How long a fall takes, frames, for a body `tall` metres high.
+fn fall_of(tall: f32) -> f32 {
+    (16.0 + 18.0 * tall.max(0.1).sqrt()) * 2.0 / 3.0
+}
+
+/// How much of the way the trunk is gone, the head with it, by the end of the
+/// blow itself: the knees give at once, and then the weight goes.
+const BUCKLE: f32 = 0.24;
+
 /// **The fall on dry ground**, `t` frames in (a heavy body's frames are
 /// longer). The knees go at once and the trunk comes down on to its side,
 /// the neck and head after it; the limbs are limp, and lie along the floor
 /// where they would go under it, so that nothing holds the body up. A body
 /// too wide to go on to its side without rising lists as far as it can and
 /// lies on its belly. Nothing is squashed.
-fn lay_down(boxes: &mut [world::PartBox], t: f32, floor: f32, along: P, side: f32) {
+fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, along: P, side: f32) {
     let n = boxes.len().min(MAX_PARTS);
     let (low, high) = span(boxes);
-    let whole = 16.0 + 18.0 * (high - low).max(0.1).sqrt();
+    let whole = fall_of(high - low);
     let x = t / whole;
     // Down faster and faster, but moving from the first frame.
-    let mut down = (0.35 * x + 0.65 * x * x).min(1.0);
+    let mut down = BUCKLE * buckled + (1.0 - BUCKLE) * (0.35 * x + 0.65 * x * x).min(1.0);
     if x > 1.0 {
         // A short bounce as it lands.
         let after = ((x - 1.0) * 3.0 * 1.2).max(0.0);
         let rebound = (after * std::f32::consts::PI).sin().abs() * (-2.5 * after).exp();
         down = 1.0 - 0.06 * rebound;
     }
-    let head_down = 0.15 * x.min(1.0) + 0.85 * eased((x - 0.4) / 0.8);
-    let give = eased(x * 1.1 + 0.12) - eased(0.12);
+    let head_down = 0.5 * buckled + 0.5 * eased((x - 0.4) / 0.8);
+    let give = 0.5 * buckled + 0.5 * eased(x);
 
     let mut on = [0.0f32; 3];
     let mut count = 0.0f32;
@@ -505,8 +514,14 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, floor: f32, along: P, side: f3
         down: 1.0,
         ..going
     };
-    let swing = (give / (1.0 - eased(0.12))).min(1.0);
-    let toward = |old: P, end: P| unit(add(times(old, 1.0 - swing), times(end, swing)));
+    let swing = give;
+    // No limb swings more than a quarter turn: past that the straight way
+    // between the two passes through nothing, and it snapped across.
+    let toward = |old: P, end: P| {
+        let back = dot(old, end).min(0.0);
+        let end = unit(sub(end, times(old, back)));
+        unit(add(times(old, 1.0 - swing), times(end, swing)))
+    };
     for i in 0..n {
         let upper = standing[i];
         if !limb(upper.name) || upper.name.ends_with(".lower") || upper.name.ends_with(".foot") {
@@ -551,7 +566,8 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, floor: f32, along: P, side: f3
         let want = slack(going.roll(fold(old, knee_way * FOLD), going.last));
         let end = unit(laid(hip_end, want, length, least, spare));
         // No higher than it stood: dying lifts no leg that stands low.
-        let new = unit(laid(hip_now, toward(old, end), length, least, end));
+        // Swung there; what would be under the floor is raised below.
+        let new = toward(old, end);
         moved(&mut boxes[i], hip, old, hip_now, new);
         let Some(l) = part(".lower") else {
             continue;
@@ -568,7 +584,7 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, floor: f32, along: P, side: f3
         let least = (floor + thick).min(ankle[1]);
         let want = slack(going.roll(fold(old, -knee_way * FOLD), going.last));
         let end = unit(laid(knee_end, want, length, least, times(spare, -1.0)));
-        let new = unit(laid(knee_now, toward(old, end), length, least, end));
+        let new = toward(old, end);
         moved(&mut boxes[l], top, old, knee_now, new);
         if let Some(f) = part(".foot") {
             let ankle_now = add(knee_now, times(new, length));
@@ -626,7 +642,17 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
             b.centre = back(add(three(b.centre), [0.0, -fallen, 0.0]));
         }
     }
-    lay_down(boxes, t, if aloft { floor } else { low }, along, side);
+    // Sharp: over in an eighth of a second.
+    let left = 1.0 - (died as f32 / 8.0).min(1.0);
+    let buckled = eased(1.0 - left);
+    lay_down(
+        boxes,
+        t,
+        buckled,
+        if aloft { floor } else { low },
+        along,
+        side,
+    );
 }
 
 /// A swimmer's death: belly up, then up to the surface if it is small and
@@ -634,8 +660,8 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
 fn afloat(boxes: &mut [world::PartBox], t: f32, surface: f32, bed: f32, along: P, side: f32) {
     let (low, high) = span(boxes);
     let tall = high - low;
-    let whole = 16.0 + 18.0 * tall.max(0.1).sqrt();
-    let over = toppled(t, tall);
+    let whole = fall_of(tall);
+    let over = toppled(t * 1.5, tall);
     let mut on = [0.0f32; 3];
     for b in boxes.iter() {
         on = add(on, three(b.centre));

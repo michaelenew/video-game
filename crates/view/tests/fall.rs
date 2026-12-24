@@ -94,12 +94,16 @@ fn every_kind_falls_on_to_its_side_and_lies_on_the_ground() {
     assert!(lower >= 24, "{lower} lie lower than they stood");
 }
 
+/// How much of its height over the floor the trunk, and the head, must have
+/// come down by the eighth frame after the blow, to be seen at eleven metres.
+const TRUNK_BY_8: f32 = 0.1;
+
 /// The kinds with a grown body (`game::bredskin::BAKED`).
 const BAKED: [usize; 6] = [4, 7, 17, 24, 29, 31];
 
 /// **A dying body only ever comes down.** No box of the trunk rises from one
 /// frame to the next, but for the short bounce as it lands; the trunk ends on
-/// the floor, the head with it; something moves within four frames; and no
+/// the floor, the head with it; the buckle is seen by the eighth frame; and no
 /// box changes its size.
 #[test]
 fn a_dying_body_only_comes_down() {
@@ -122,7 +126,7 @@ fn a_dying_body_only_comes_down() {
         let mut was = [0.0f32; MAX_PARTS];
         // How far each has come down in all, and risen since it was lowest.
         let mut lowest = [f32::MAX; MAX_PARTS];
-        let mut moved = 0.0f32;
+        let (mut moved, mut of, mut nod, mut head_of) = (0.0f32, 0.0, 0.0, 0.0);
         let (mut floor, mut n, mut swims) = (0.0, 0, false);
         for frame in 0..400 {
             let ground = w.terrain();
@@ -145,8 +149,13 @@ fn a_dying_body_only_comes_down() {
                     "kind {kind}: a box squashed"
                 );
                 let y = f(boxes[i].centre.y);
-                if frame == 4 {
-                    moved = moved.max((y - f(standing[i].centre.y)).abs());
+                if l.died() == Some(8) && trunk_box(boxes[i].name) {
+                    moved += f(standing[i].centre.y) - y;
+                    of += f(standing[i].centre.y) - floor;
+                }
+                if l.died() == Some(8) && boxes[i].name == "head" {
+                    nod = f(standing[i].centre.y) - y;
+                    head_of = f(standing[i].centre.y) - floor;
                 }
                 if !swims && trunk_box(boxes[i].name) {
                     let fallen = f(standing[i].centre.y) - lowest[i].min(y);
@@ -171,14 +180,18 @@ fn a_dying_body_only_comes_down() {
             .filter(|&i| boxes[i].name.starts_with("head"))
             .map(|i| span(&boxes[i..=i]).0)
             .fold(f32::MAX, f32::min);
+        let (sunk, nodded) = (moved / of.max(0.01), nod / head_of.max(0.01));
         println!(
-            "U{kind:02}: swims {swims}, trunk {:.2} and head {:.2} over the floor, moved {moved:.3} by frame 4",
+            "U{kind:02}: by frame 8 the trunk is down {sunk:.2} of its height, the head {nodded:.2}"
+        );
+        println!(
+            "U{kind:02}: swims {swims}, trunk {:.2} and head {:.2} over the floor,  sunk {sunk:.2} by frame 8",
             trunk_low - floor,
             head_low - floor
         );
-        if moved < 0.01 {
+        if !swims && (sunk < TRUNK_BY_8 || nodded < TRUNK_BY_8) {
             wrong.push(format!(
-                "kind {kind}: nothing moved by frame 4 ({moved:.3} m)"
+                "kind {kind}: by frame 8 the trunk is down {sunk:.2} of its height and the head {nodded:.2}"
             ));
         }
         if !swims && (trunk_low - floor).abs() > 0.06 {
