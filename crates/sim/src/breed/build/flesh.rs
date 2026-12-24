@@ -36,13 +36,15 @@ fn fx(n: i32, d: i32) -> Fx {
     Fx::ratio(n, d)
 }
 
-/// The rows of the baked table that wear it. **Rows 4 and 29 are made for it
-/// too, and wait for their skins** (`game::bredskin`) to be baked on the new
-/// boxes: put each in here with its skin, not before. The set stays apart in
-/// outline with them in and with them out (`tests/generate.rs`).
+/// The rows of the baked table that wear it. **A row with a skin**
+/// (`game::bredskin`) goes in with that skin baked on the new boxes, in one
+/// commit; one with none is drawn as its boxes and needs nothing. The set stays
+/// apart in outline with them in and with them out (`tests/generate.rs`).
 ///
-/// Row 25 is held back: fleshed, the Blood mage runs after it and swings just short
-/// (26 of 40 won, then 15), and its longer head is in a slope 8.6% of the time, from 3.0%.
+/// Three are made for it and wait. Row 4, for its skin. Row 29: fleshed, it
+/// hits the Reaver about twice as hard. Row 25: fleshed, the Blood mage runs
+/// after it and swings just short (26 of 40 won, then 15), and its longer head
+/// is in a slope 8.6% of the time, from 3.0%.
 const FLESHED: &[usize] = &[
     0, 3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 26, 30, 32,
 ];
