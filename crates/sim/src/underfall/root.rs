@@ -80,7 +80,7 @@ pub struct Bough {
 
 /// **The buttress roots**, bunched and uneven, a wide bare bay between the
 /// long root and the far great one, toward the wake ledge.
-pub const ROOTS: [Root; 11] = [
+pub const ROOTS: [Root; 12] = [
     Root {
         name: "the long root",
         nodes: &[
@@ -177,13 +177,12 @@ pub const ROOTS: [Root; 11] = [
         cleft: (0, 0, 0),
     },
     // **The toes**: low spurs a swimmer climbs out on where the walls
-    // between the roots are too high for a hand. Keep them last; the one in
-    // the hollow walks up to the fork, the others are walked back off.
+    // between the roots are too high for a hand. A flat one is walked back
+    // off; the one in the hollow walks up to the fork. Keep them last.
     Root {
         name: "the toe under the long root",
         nodes: &[
-            node(-17300, 62900, 250, 200, 350),
-            node(-16990, 61969, 80, 250, 260),
+            node(-17300, 62900, NOSE, 250, 260),
             node(-16800, 61400, NOSE, 250, 250),
         ],
         cleft: (0, 0, 0),
@@ -191,19 +190,24 @@ pub const ROOTS: [Root; 11] = [
     Root {
         name: "the toe between the roots",
         nodes: &[
-            node(-15500, 64200, 250, 200, 350),
-            node(-14914, 64815, 80, 280, 290),
-            node(-14500, 65250, NOSE, 280, 280),
+            node(-15200, 64300, NOSE, 250, 260),
+            node(-14900, 65500, NOSE, 250, 250),
+        ],
+        cleft: (0, 0, 0),
+    },
+    Root {
+        name: "its arm toward the lake",
+        nodes: &[
+            node(-14900, 65500, NOSE, 280, 290),
+            node(-13400, 65700, NOSE, 280, 280),
         ],
         cleft: (0, 0, 0),
     },
     Root {
         name: "the toe in the hollow",
         nodes: &[
-            node(-14830, 67200, 620, 200, 450),
-            node(-15200, 67800, 500, 200, 450),
-            node(-16400, 68300, 300, 200, 450),
-            node(-17400, 68331, 80, 250, 260),
+            node(-14830, 67200, 620, 220, 450),
+            node(-17436, 68145, 80, 250, 260),
             node(-18000, 68350, NOSE, 250, 250),
         ],
         cleft: (0, 0, 0),

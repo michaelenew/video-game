@@ -239,7 +239,7 @@ fn runs() -> Vec<Run> {
         arch_run(),
         fork_run(),
         // The toe in the hollow, up out of the water to the fork.
-        toe_run(10),
+        toe_run(11),
     ]
 }
 
@@ -1002,7 +1002,9 @@ fn from_each_low_toe_the_end_of_a_way_is_in_view() {
         })
     };
     let mut bad = Vec::new();
-    for r in ROOTS.iter().skip(8).take(2) {
+    // The flat toes: under the long root, and the far end of the arm
+    // between the roots.
+    for r in [&ROOTS[8], &ROOTS[10]] {
         let n = r.nodes[r.nodes.len() - 1];
         let eye = (n.x, n.crest + 200, n.z);
         let seen = [0, 2].iter().any(|&k| {
