@@ -589,6 +589,20 @@ impl Actor {
         self.velocity = self.root().sub(before);
     }
 
+    /// **Which way it has come round by now**: its facing, and as much of the
+    /// turn the move in hand will leave it with as of the move has gone. It
+    /// reaches the new facing on the frame the move hands it over, and goes
+    /// there evenly: what a swarm's cloud turns by.
+    pub(super) fn swung(&self) -> Fx {
+        match self.striking() {
+            Some((spec, frame, motion)) => {
+                let share = Fx::ratio(frame, strike::frames(&spec).max(1)).min(Fx::ONE);
+                wrap_half(self.facing.add(motion.struck.yaw.mul(share)))
+            }
+            None => self.facing,
+        }
+    }
+
     /// Where its root is over the floor, in the world, counting a move's
     /// travel so far.
     pub fn root(&self) -> V3 {

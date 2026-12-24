@@ -2330,8 +2330,17 @@ fn a_swarm_is_one_record_drawn_as_many_that_turns_as_one_and_parts_round_solids(
         fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
             Fx::ZERO
         }
-        fn clear(&self, a: V3, b: V3) -> bool {
-            a.x < m(3) && b.x < m(3)
+        fn hems(&self, at: V3, _: Fx, _: Fx, _: Fx, out: &mut [sim::arena::Hem]) -> usize {
+            out[0] = sim::arena::Hem {
+                nx: Fx::ONE,
+                off: m(3).sub(at.x),
+                from: m(-40),
+                to: m(40),
+                bottom: Fx::ZERO,
+                top: m(5),
+                ..Default::default()
+            };
+            1
         }
     }
     let mut parted = [V3::ZERO; MAX_SWARM];
