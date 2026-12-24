@@ -38,6 +38,12 @@ fn the_solids_stand_where_the_face_says() {
         let len = root::root_length(r);
         let mut s = 100;
         while s < len - 100 {
+            // A cleft's two faces are walls on purpose.
+            let (from, to, _) = r.cleft;
+            if to > 0 && s > from - 500 && s < to + 500 {
+                s += 100;
+                continue;
+            }
             let n = root::root_at(r, s);
             let (a, b) = (root::root_at(r, s - 50), root::root_at(r, s + 50));
             let d = V3::new(cm(b.x - a.x), Fx::ZERO, cm(b.z - a.z));
