@@ -346,7 +346,7 @@ fn wake() -> Mesh {
 /// Where a kind sits in [`Looks::shapes`].
 fn of_kind(kind: Kind) -> usize {
     match kind {
-        Kind::Shot => 0,
+        Kind::Shot | Kind::Hand => 0,
         Kind::Spent => 1,
         Kind::Dive => 2,
     }
@@ -472,7 +472,7 @@ fn draw(
             let flat = |r: f32, high: f32| at(top, Vec3::new(r * big, high * big, r * big));
             let (spray, foam) = (shape.spray_cover, shape.ring_cover);
             let (tf, cover, set) = match (part.role, mark.kind) {
-                (0, Kind::Shot | Kind::Dive) if shape.crown_height > 0.0 => {
+                (0, Kind::Shot | Kind::Dive | Kind::Hand) if shape.crown_height > 0.0 => {
                     let (r, h) = (shape.crown_radius * big, shape.crown_height * big);
                     (at(top, Vec3::new(r, h, r)), spray, &looks.spray)
                 }
@@ -485,7 +485,7 @@ fn draw(
                     let faint = spray * 0.5;
                     (at(pos, Vec3::new(wide, tall, wide)), faint, &looks.spray)
                 }
-                (1, Kind::Shot) if shape.drops_height > 0.0 => {
+                (1, Kind::Shot | Kind::Hand) if shape.drops_height > 0.0 => {
                     let (r, h) = (shape.drops_radius * big, shape.drops_height * big);
                     (at(top, Vec3::new(r, h, r)), spray, &looks.spray)
                 }
