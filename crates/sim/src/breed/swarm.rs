@@ -58,6 +58,11 @@ pub struct SwarmRecord {
     /// Its members swim: in water they are at the swarm's depth. A land
     /// swarm's stand on whatever is under them, the bed of the lake too.
     pub swims: bool,
+    /// Who a herd's members give way to, and how long since it was struck
+    /// ([`super::herd::Note`]); nought for nobody, and for every other swarm.
+    pub note: i32,
+    /// Which way he goes, turns.
+    pub his: Fx,
 }
 
 /// How far each sector is open, as a share of the spread: `1` is clear all
@@ -78,6 +83,8 @@ impl SwarmRecord {
             spread: s.spread,
             count: s.count,
             swims: a.caps.swims,
+            note: 0,
+            his: Fx::ZERO,
         })
     }
 
@@ -183,7 +190,8 @@ impl SwarmRecord {
         let blocked = parting.iter().any(|o| *o < Fx::ONE);
         let n = (self.count as usize).min(MAX_SWARM).min(out.len());
         for (i, slot) in out[..n].iter_mut().enumerate() {
-            let mut m = self.member(i, frame, &parting);
+            let mut m =
+                super::herd::gives_way(self.member(i, frame, &parting), self.note, self.his);
             if blocked {
                 for _ in 0..4 {
                     let to = self.at.add(V3::new(m.x, self.lift(), m.z));

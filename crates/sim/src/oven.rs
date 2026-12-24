@@ -1767,6 +1767,18 @@ scalars! {
     BredRootFlat,     "Bred creatures", "A haunch or a shoulder is this much as thick across as it is deep", Fixed, fx(1,4), fx(3,2);
     BredRootCap,      "Bred creatures", "A haunch is no deeper than this many times the trunk at its deepest", Fixed, fx(1,2), fx(3,1);
     BredFleshUpright, "Bred creatures", "The pillars under a body stood up taper by this much of the rule", Fixed, 0, fx(3,1);
+    // **A herd minds you** (`breed::herd`, 2026-12-24, six blind walks calling the
+    // Shelf's plain empty). Appended.
+    HerdMinds,        "Herds", "It minds a fighter this near (m)", Fixed, fx(10,1), fx(63,1);
+    HerdLane,         "Herds", "Half the lane its members leave him (m)", Fixed, 0, fx(6,1);
+    HerdWide,         "Herds", "They move aside at all this far to either side of him (m)", Fixed, fx(1,1), fx(30,1);
+    HerdLong,         "Herds", "and this far ahead of him and behind (m)", Fixed, fx(1,1), fx(40,1);
+    HerdBurst,        "Herds", "Struck, one beside the blow bursts away this far (m)", Fixed, 0, fx(12,1);
+    HerdBursts,       "Herds", "in", Frames, 1, 45;
+    HerdStays,        "Herds", "They stay scattered", Frames, 0, 60;
+    HerdGathers,      "Herds", "and come together again over", Frames, 1, 110;
+    HerdScattered,    "Herds", "A blow on a scattered herd is worth this share", Fixed, 0, fx(1,1);
+    HerdBurstReach,   "Herds", "and one this far from it not at all (m)", Fixed, fx(1,1), fx(40,1);
 }
 
 // ---------------------------------------------------------------------------

@@ -1698,6 +1698,12 @@ impl Pool {
                 load(k, l, now, origin);
                 k.brain
                     .mild(lid.is_some() && kind == crate::shelf::open::fauna::MILD);
+                let herd = super::herd::is(kind, lid.is_some());
+                let minds = if herd && !stunned {
+                    super::herd::does(&mut k.brain, &k.actor, l.dist, fighters, place)
+                } else {
+                    None
+                };
                 if let Some(p) = part {
                     k.brain.anchor_at(run_flat(p, hour, map_origin));
                 }
@@ -1716,7 +1722,9 @@ impl Pool {
                 let alone =
                     part.is_some() && !k.brain.engaged() && !k.brain.cooling() && by_it.is_none();
                 let mut called = false;
-                let own = if stunned || alone {
+                let own = if let Some(does) = minds {
+                    does
+                } else if stunned || alone {
                     Choice::Stand
                 } else {
                     let choice = k.brain.think_in(&k.actor, now, &around);
@@ -1746,6 +1754,7 @@ impl Pool {
                         if !stunned
                             && lid.is_some()
                             && k.actor.idle()
+                            && minds.is_none()
                             && homeward[slot].is_none() =>
                     {
                         ambled(
@@ -1791,7 +1800,11 @@ impl Pool {
                 if blow.is_some() {
                     k.brain.landed();
                 }
+                let note = l.dist;
                 store(k, l, share, now, origin);
+                if herd {
+                    l.dist = super::herd::noted(note, l.pos(), fighters);
+                }
                 // The blow knows which move: stored just above.
                 blow.map(|b| Blow {
                     index: l.index,
@@ -1822,6 +1835,11 @@ impl Pool {
                     .unwrap_or(at);
                 let way = crate::math::atan2_turns(at.z.sub(from.z), at.x.sub(from.x));
                 l.act_b = crate::math::wrap_turns(way).raw().clamp(-32768, 32767) as i16;
+                // Where they had scattered to goes where nothing is read of one
+                // lying on a floor.
+                if super::herd::is(l.kind as usize, up(l)) {
+                    (l.share, l.wall) = (l.dist as u16, (l.dist >> 16) as u16);
+                }
                 l.dist = now;
             }
             l.act_a = (l.act_a + 1).min(LAIN as i16);
@@ -1992,6 +2010,11 @@ impl Pool {
         if !l.alive() {
             return 0;
         }
+        let damage = if super::herd::is(l.kind as usize, up(l)) {
+            super::herd::worth(l.dist, damage)
+        } else {
+            damage
+        };
         let dealt = damage.clamp(0, l.health as i32);
         l.health -= dealt as i16;
         if l.health <= 0 {
@@ -2013,6 +2036,9 @@ impl Pool {
         } else {
             if dealt > 0 {
                 l.brain.strike();
+                if super::herd::is(l.kind as usize, up(l)) {
+                    l.dist = super::herd::struck(l.dist);
+                }
             }
             self.flinch(slot, dealt);
         }
@@ -2222,12 +2248,16 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         return None;
     }
     let s = TABLE[l.kind as usize].genome.mind.swarm;
+    // A herd keeps its places whichever way it turns.
+    let herd = super::herd::is(l.kind as usize, up(l));
     (s.count > 0).then_some(super::swarm::SwarmRecord {
         at: stands(l),
-        heading: l.facing(),
+        heading: if herd { Fx::ZERO } else { l.facing() },
         spread: s.spread,
         count: s.count,
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
+        note: if herd { l.dist } else { 0 },
+        his: l.facing(),
     })
 }
 
@@ -2237,6 +2267,8 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
 pub fn swarm_fallen(l: &Live, place: &dyn Place, out: &mut [V3]) -> usize {
     let mut was = *l;
     was.health = 1;
+    // Where a herd had scattered to ([`Pool::lie`]).
+    was.dist = l.share as i32 | (l.wall as i32) << 16;
     let lid = lid_of(l, place);
     let place: &dyn Place = match &lid {
         Some(lid) => lid,
@@ -2324,6 +2356,8 @@ fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usiz
         for i in 0..count {
             let t = r.heading.add(fx(i, count));
             let at = V3::new(cos_turns(t).mul(far), Fx::ZERO, sin_turns(t).mul(far));
+            // A herd's go where its members have gone.
+            let at = super::herd::gives_way(at, r.note, r.his);
             out[n] = (r.at.add(at), girth);
             n += 1;
         }

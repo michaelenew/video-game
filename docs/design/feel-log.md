@@ -11467,3 +11467,19 @@ those were tubes.
 **Tried** the same recipe on all 33: they came to look alike, 19 of them under the floor
 that holds two kinds apart.
 **Verdict** open, not yet played.
+
+## 2026-12-24: two herds on the Shelf that mind you
+
+**Changed** two of the cavern's swarms have a second home on the plain, 57 to a herd: U08
+on the way from the climb-out, U05 at the mountain's foot. Run through one and its members
+move aside, three metres to either hand, and close up behind you. Strike it and those
+round you burst away; it stays apart three quarters of a second and comes together over
+a second and a half. A blow on a scattered herd is worth a third of one on a herd that is
+together, so it takes a Champion some eight seconds of chasing. It never fights.
+**Why** six blind walks calling the plain empty with two scenes in it that ignore the
+walker. A first herd drew two of two walkers off their way, and one killed it in six
+blows.
+**Tried and dropped** a hunter that kept alongside at forty metres: nobody named it, and
+once it had fought it stood on top of the walker. Letting the burst follow the
+walker: whoever he walked over was thrown to the other side.
+**Verdict** open.

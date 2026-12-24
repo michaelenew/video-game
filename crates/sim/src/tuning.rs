@@ -6776,3 +6776,53 @@ pub fn water_shot_fade() -> Fx {
 pub fn water_fire_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterFireShare))
 }
+
+/// How near a fighter is for a herd to mind him, metres.
+pub fn herd_minds() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdMinds))
+}
+
+/// Half the lane a herd's members leave him, metres.
+pub fn herd_lane() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLane))
+}
+
+/// How far to either side of him they move aside at all, metres.
+pub fn herd_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdWide))
+}
+
+/// How far ahead of him and behind the lane runs, metres.
+pub fn herd_long() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLong))
+}
+
+/// How far one beside a blow bursts away from it, metres.
+pub fn herd_burst() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdBurst))
+}
+
+/// Frames a struck herd takes to burst out.
+pub fn herd_bursts() -> i32 {
+    oven::scalar(Scalar::HerdBursts)
+}
+
+/// Frames it stays scattered.
+pub fn herd_stays() -> i32 {
+    oven::scalar(Scalar::HerdStays)
+}
+
+/// Frames it takes to come together again.
+pub fn herd_gathers() -> i32 {
+    oven::scalar(Scalar::HerdGathers)
+}
+
+/// The share of a blow's damage a scattered herd takes.
+pub fn herd_scattered() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdScattered))
+}
+
+/// How far from a blow none of a herd moves at all, metres.
+pub fn herd_burst_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdBurstReach))
+}

@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1065] = [
+pub const SCALARS: [i32; 1075] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1073,6 +1073,16 @@ pub const SCALARS: [i32; 1065] = [
            47841, // bred_creatures.a_haunch_or_a_shoulder_is_this_much_as_thick_across_as_it_is_deep = 0.73
            65536, // bred_creatures.a_haunch_is_no_deeper_than_this_many_times_the_trunk_at_its_deepest = 1
            65536, // bred_creatures.the_pillars_under_a_body_stood_up_taper_by_this_much_of_the_rule = 1
+         2949120, // herds.it_minds_a_fighter_this_near_(m) = 45
+          196608, // herds.half_the_lane_its_members_leave_him_(m) = 3
+          589824, // herds.they_move_aside_at_all_this_far_to_either_side_of_him_(m) = 9
+          720896, // herds.and_this_far_ahead_of_him_and_behind_(m) = 11
+          458752, // herds.struck,_one_beside_the_blow_bursts_away_this_far_(m) = 7
+              30, // herds.in = 30
+              45, // herds.they_stay_scattered = 45
+             100, // herds.and_come_together_again_over = 100
+           22938, // herds.a_blow_on_a_scattered_herd_is_worth_this_share = 0.35
+         1376256, // herds.and_one_this_far_from_it_not_at_all_(m) = 21
 ];
 
 #[rustfmt::skip]
