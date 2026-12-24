@@ -65,3 +65,10 @@ The first cut of the jointed rock took 62 s to make; the surface's slow
 parts are now kept on a four-metre lattice. Frame time: not measured.
 Crystal roots are worked out once at load and only read each frame.
 The light along the way was not measured.
+
+## The head that was offered (816e70f9): `5_ledge.jpg`, `5_up.jpg`
+
+Taken by the lead after the last commit (the specks are gone). Still wrong,
+beyond the list above: far strata at the left break into fine dotted lines,
+which will probably crawl when the camera moves (not watched in motion); the
+fold's lit edge is one even pale band. Roots across the roof are the old ones.
