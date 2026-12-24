@@ -291,7 +291,14 @@ pub struct CameraRig {
     /// How much of the arm geometry is letting through, eased on the way
     /// out: see [`ARM_OUT`].
     clear: f32,
+    /// What steep land behind has done to it ([`room_under_steep`]), eased both
+    /// ways: see [`LAND_IN`].
+    steep: (f32, f32),
 }
+
+/// How fast the arm comes in for steep land behind, and goes out again, per tick:
+/// half the way in a tenth of a second.
+const LAND_IN: f32 = 0.1;
 
 /// How fast the arm lets go again, per tick, once geometry that pulled it in
 /// is out of the way. The pull-in itself is immediate -- anything slower puts
@@ -340,6 +347,7 @@ impl CameraRig {
             focus: [0.0, 0.0, 0.0],
             initialised: false,
             clear: 1.0,
+            steep: (1.0, 0.0),
         }
     }
 
@@ -490,7 +498,18 @@ impl CameraRig {
         // lifted twenty metres over the fighter by the bank nine metres
         // behind; standing under the valley's cliffs, a hundred). The arm comes
         // in for it, as it does for any wall.
+        // Eased both ways: the eye rides over the land wherever it is on the way
+        // in, so there is nothing for it to be inside meanwhile, and a turn
+        // across a bank would else throw it metres in a frame.
         let (steep, walled) = room_under_steep(self.focus, feet, offset, &around.arena);
+        let ease = if fresh {
+            1.0
+        } else {
+            smoothing_for(LAND_IN, dt)
+        };
+        self.steep.0 += (steep - self.steep.0) * ease;
+        self.steep.1 += (walled - self.steep.1) * ease;
+        let (steep, walled) = self.steep;
         let ground = around.arena.floor_below(over).to_f32_for_render();
         let underfoot = beasts.iter().flatten().fold(ground, |floor, b| {
             b.top_under(over, ceiling)
@@ -539,7 +558,7 @@ impl CameraRig {
             }
         }
         let want = lerp(
-            unobstructed_fraction(self.focus, offset, &blockers, &around.arena).min(steep),
+            unobstructed_fraction(self.focus, offset, &blockers, &around.arena),
             1.0,
             sky,
         );
@@ -548,14 +567,14 @@ impl CameraRig {
         } else {
             self.clear += (want - self.clear) * smoothing_for(ARM_OUT, dt);
         }
-        let clear = self.clear;
+        let clear = self.clear.min(lerp(steep, 1.0, sky));
         // The arm as it was asked for, where land took it in: what rode over
         // the land nine metres back is not carried to where the eye is now.
         offset[1] = lerp(offset[1], asked, walled);
         for axis in offset.iter_mut() {
             *axis *= clear;
         }
-        if walled > 0.0 {
+        if walled > 1e-3 {
             let at = |v: f32| fx_of(v);
             let under = around
                 .arena

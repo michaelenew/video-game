@@ -138,14 +138,65 @@ fn under_steep_land_the_eye_is_not_lifted_over_it() {
     }
 }
 
+/// **The longest bank there is to slide down now** (as `sim/tests/slides.rs`
+/// finds it), found and not named: the
+/// land is moved by whoever builds on it, and a test of the slide is not a claim
+/// on any of it. From every fourteen metres of a map, down the way the land
+/// falls until it can be stood on, clear of anything solid. (The 37 seconds were
+/// 82 m from (-260, 340) in the Underfall.)
+fn longest_bank(w: &World) -> (f32, f32) {
+    let (g, o) = (w.terrain(), w.map_origin());
+    let mut best = (0.0f32, (0.0f32, 0.0f32));
+    for iz in -30..60 {
+        for ix in -30..30 {
+            let (mx, mz) = (Fx::from_int(ix * 14), Fx::from_int(iz * 14));
+            let (mut x, mut z) = (mx.sub(o.x), mz.sub(o.z));
+            if !g.on_land(x, z) {
+                continue;
+            }
+            let from = g.relief_at(x, z);
+            let mut low = from;
+            for _ in 0..200 {
+                let Some(down) = g.downhill(x, z) else { break };
+                let next = (x.add(down.x), z.add(down.z));
+                let y = g.relief_at(next.0, next.1);
+                let feet = V3::new(next.0, y, next.1);
+                let fell = low.sub(y);
+                // A step to and fro, a cliff, a thing in the way or the edge.
+                let clear = g.on_land(next.0, next.1)
+                    && fell > Fx::ZERO
+                    && fell < sim::tuning::terrain_cliff()
+                    && g.ground_under(feet.add(V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO))) == y;
+                if !clear {
+                    break;
+                }
+                (x, z, low) = (next.0, next.1, y);
+            }
+            let drop = f(from.sub(low));
+            if g.downhill(x, z).is_none() && drop > best.0 {
+                best = (drop, (f(mx), f(mz)));
+            }
+        }
+    }
+    println!("the longest bank: {:.0} m down, from {:?}", best.0, best.1);
+    assert!(best.0 > 25.0, "no bank worth sliding down: {best:?}");
+    best.1
+}
+
 /// Down a bank, looking out from it and then all the way round: the eye stays
 /// by them, and never jumps.
 #[test]
 fn through_a_slide_the_eye_stays_by_them_and_does_not_jump() {
     let mut w = world();
-    put(&mut w, -240.0, 40.0, 353.0);
-    for _ in 0..60 {
-        w.advance([look(0.65, -0.05), Input::new(0)]);
+    let (x, z) = longest_bank(&w);
+    let o = w.map_origin();
+    let (lx, lz) = (fx(x).sub(o.x), fx(z).sub(o.z));
+    let ground = w.terrain();
+    let out = ground.downhill(lx, lz).expect("a bank");
+    let out = f(out.z).atan2(f(out.x));
+    put(&mut w, x, f(ground.relief_at(lx, lz).add(o.y)) + 1.0, z);
+    for _ in 0..90 {
+        w.advance([look(out, -0.05), Input::new(0)]);
     }
     assert!(w.players[0].banked > 0, "on the bank");
     let mut watch = Watch::new(&w);
@@ -153,7 +204,7 @@ fn through_a_slide_the_eye_stays_by_them_and_does_not_jump() {
     let (mut jump, mut up) = (0.0f32, 0.0f32);
     for k in 0..300 {
         // A turn all the way round in three seconds, from the second.
-        let yaw = 0.65 + (k as f32 - 60.0).clamp(0.0, 180.0) / 180.0 * std::f32::consts::TAU;
+        let yaw = out + (k as f32 - 60.0).clamp(0.0, 180.0) / 180.0 * std::f32::consts::TAU;
         w.advance([look(yaw, -0.05), Input::new(0)]);
         let s = watch.frame(&w, yaw, -0.05);
         let e = s.framing.eye;
@@ -174,6 +225,6 @@ fn through_a_slide_the_eye_stays_by_them_and_does_not_jump() {
         }
     }
     println!("at most {up:.2} m over the feet; the largest move in a frame {jump:.2} m");
-    assert!(up < 11.0, "{up}");
-    assert!(jump < 1.3, "{jump}");
+    assert!(up < 13.0, "{up}");
+    assert!(jump < 1.0, "{jump}");
 }
