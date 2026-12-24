@@ -1430,3 +1430,65 @@ fn the_dead_lie_where_they_fell_and_their_clock_runs() {
     );
     assert!(std::mem::size_of::<Pool>() <= 512);
 }
+
+/// **The mites eat what you kill** (row 0, a scavenging swarm): a carcass
+/// 12 m or 28 m off is under them in good time, they draw in over it, a
+/// fighter standing there is not hurt, and when it is gone they go home.
+#[test]
+fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
+    const MITES: usize = 0;
+    const OTHER: usize = 1;
+    assert!(world::genome_of(MITES).mind.flocks_to_the_dead());
+    let flat = |a: V3, b: V3| sim::math::wide_flat_dist(a, b);
+    for (metres, seconds) in [(12, 20), (28, 40)] {
+        let mut w = World::bred_hunt([Class::Champion; 2], MITES, 30);
+        w.bred.slain &= !(1u64 << OTHER);
+        w.players[1].health = 0;
+        let step = |w: &mut World, frames: u32| {
+            for _ in 0..frames {
+                w.advance([Input::default(); 2]);
+            }
+        };
+        step(&mut w, 30);
+        let mites = w.bred.slot_of(MITES).expect("the mites are awake");
+        let other = w.bred.slot_of(OTHER).expect("its neighbour is awake");
+        let home = w.bred.live[mites].pos();
+        let whole = world::swarm_of(&w.bred.live[mites]).unwrap().spread;
+        // The neighbour, dead `metres` from the mites toward the plain.
+        let origin = w.map_origin();
+        let middle = V3::new(origin.x.neg(), home.y, Fx::from_int(96).sub(origin.z));
+        let way = V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
+        let mut at = home.add(way.scale(Fx::from_int(metres)));
+        at.y = w
+            .terrain()
+            .floor_below(V3::new(at.x, Fx::from_int(1000), at.z));
+        let l = &mut w.bred.live[other];
+        (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+        let health = i32::from(l.health);
+        w.bred.hurt(other, health);
+        let fighter = w.players[0].health;
+        step(&mut w, seconds * 60);
+        let l = w.bred.live[mites];
+        assert!(
+            flat(l.pos(), at) < Fx::from_int(2),
+            "{metres} m: not on it after {seconds} s, {} raw off",
+            flat(l.pos(), at).raw()
+        );
+        let spread = world::swarm_of(&l).unwrap().spread;
+        assert!(spread < Fx::from_int(2), "not drawn in: {}", spread.raw());
+        // Standing in them costs nothing.
+        w.players[0].pos = at;
+        step(&mut w, 600);
+        assert_eq!(w.players[0].health, fighter, "bitten over the carcass");
+        // The carcass is gone: home, and spread out again.
+        w.players[0].pos = home.add(way.scale(Fx::from_int(45)));
+        w.bred.live[other] = world::Live::EMPTY;
+        step(&mut w, (seconds + 10) * 60);
+        let l = w.bred.live[w.bred.slot_of(MITES).expect("still awake")];
+        assert!(
+            flat(l.pos(), home) <= Fx::from_int(2),
+            "{metres} m: not home"
+        );
+        assert_eq!(world::swarm_of(&l).unwrap().spread, whole);
+    }
+}
