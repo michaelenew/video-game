@@ -1,0 +1,136 @@
+//! **The load, a piece a frame, under the opening's cover.**
+//!
+//! What a start builds used to be built in its first frame, which a browser
+//! draws nothing during: the page stood still for the better part of a minute
+//! and offered to be closed. So the dear things are built one to a frame while
+//! the cover is up (`crate::opening`), which says how far along it is, and the
+//! first view of the land is streamed the same way (`crate::stream`, after the
+//! bodies here). With no cover to hide behind -- an arena fought on alone --
+//! everything is built in the first frame, as it was.
+//!
+//! In order:
+//! 1. The bodies grown from a species' table, a grid a frame
+//!    (`crate::brackenmaw`, `crate::waders`).
+//! 2. The first view of the land.
+//! 3. The bodies of the creatures that have a formed one on disk
+//!    (`crate::grown::model_of`): the file is what is drawn, so the grown
+//!    stand-in is made only for one whose file has not come by the time it is
+//!    all that is left ([`WAIT`]).
+
+use bevy::ecs::system::IntoSystem;
+use bevy::platform::time::Instant;
+use bevy::prelude::*;
+
+/// How long a creature's file is waited for, once nothing else is left to
+/// build, before its stand-in is grown, in seconds.
+const WAIT: f32 = 8.0;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Stage {
+    #[default]
+    Brackenmaw,
+    Waders,
+    Creatures,
+    Done,
+}
+
+#[derive(Resource, Default)]
+pub struct Loading {
+    stage: Stage,
+    /// The first frame builds nothing: it is the one that puts the cover up.
+    covered: bool,
+    /// How many pieces are built.
+    pub pieces: u32,
+    /// Since when the creatures' files are all that may still be coming.
+    waiting: Option<Instant>,
+    /// Nothing is covering the build: wait for nothing.
+    at_once: bool,
+}
+
+impl Loading {
+    pub fn done(&self) -> bool {
+        self.stage == Stage::Done
+    }
+
+    /// Whether the land may be streamed: the grown bodies are in.
+    pub fn bodies_grown(&self) -> bool {
+        matches!(self.stage, Stage::Creatures | Stage::Done)
+    }
+
+    /// Whether a file still on its way is to be waited for no longer.
+    pub fn out_of_patience(&self) -> bool {
+        self.at_once
+            || self
+                .waiting
+                .is_some_and(|t| t.elapsed().as_secs_f32() > WAIT)
+    }
+}
+
+pub struct LoadPlugin;
+
+impl Plugin for LoadPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Loading>().add_systems(PreUpdate, step);
+    }
+}
+
+/// Build the next piece, or with no cover up, all that is left.
+fn step(world: &mut World) {
+    if world.resource::<Loading>().done() {
+        return;
+    }
+    let covered =
+        world.resource::<crate::Sim>().cur.valley.on && !world.resource::<crate::opening::Hold>().lifted();
+    if !covered {
+        world.resource_mut::<Loading>().at_once = true;
+        while !world.resource::<Loading>().done() {
+            next(world);
+        }
+        return;
+    }
+    let mut loading = world.resource_mut::<Loading>();
+    if !loading.covered {
+        loading.covered = true;
+        return;
+    }
+    next(world);
+}
+
+/// Whether the stage's system says it has no more to do.
+fn run<M>(world: &mut World, system: impl IntoSystem<(), bool, M> + 'static) -> bool {
+    // A system of ours that cannot run is a bug, and skipping it would leave
+    // the cover up for ever: take the stage as done, and say so.
+    world.run_system_cached(system).unwrap_or_else(|e| {
+        crate::platform::log(&format!("load: a stage could not run: {e}"));
+        true
+    })
+}
+
+fn next(world: &mut World) {
+    let (stage, at_once) = {
+        let l = world.resource::<Loading>();
+        (l.stage, l.at_once)
+    };
+    let (done, then) = match stage {
+        Stage::Brackenmaw => (run(world, crate::brackenmaw::setup), Stage::Waders),
+        Stage::Waders => (run(world, crate::waders::setup), Stage::Creatures),
+        Stage::Creatures => {
+            if !at_once {
+                if !world.resource::<crate::stream::Stream>().is_opened() {
+                    return;
+                }
+                world
+                    .resource_mut::<Loading>()
+                    .waiting
+                    .get_or_insert_with(Instant::now);
+            }
+            (run(world, crate::beast::grow_stand_ins), Stage::Done)
+        }
+        Stage::Done => return,
+    };
+    let mut loading = world.resource_mut::<Loading>();
+    loading.pieces += 1;
+    if done {
+        loading.stage = then;
+    }
+}

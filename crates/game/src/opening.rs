@@ -7,10 +7,11 @@
 //! lake, then the far wall, over a hundred and fifty frames (twenty seconds
 //! on a software rasteriser).
 //!
-//! So the opening is a **hold**: a plain dark cover over the picture while
+//! So the opening is a **hold**: a plain dark cover over the picture, saying
+//! how far along it is, while the grown bodies are made (`crate::load`) and
 //! the first view is built whole (`stream::Pace::OPENING`: the same pass with
-//! none of its caps, everything within reach of the camera the fighter really
-//! looks from), then while the pipelines that view asked for compile
+//! no caps on how much, everything within reach of the camera the fighter
+//! really looks from, over as many frames as it takes), then while the pipelines that view asked for compile
 //! (`crate::warm`'s primers and every new kind of box) and the character
 //! models that view draws arrive (the seats' own and the lying hunter: in a
 //! browser they come over the network), and only then does the cover lift
@@ -73,6 +74,10 @@ struct PipelinesIdle(Arc<AtomicBool>);
 #[derive(Component)]
 pub struct Cover;
 
+/// What the cover says: how far along the build is.
+#[derive(Component)]
+pub struct Words;
+
 pub struct OpeningPlugin;
 
 impl Plugin for OpeningPlugin {
@@ -100,20 +105,29 @@ fn note_pipelines(cache: Res<PipelineCache>, idle: Res<PipelinesIdle>) {
 }
 
 fn spawn_cover(mut commands: Commands) {
-    commands.spawn((
-        Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(0.0),
-            top: Val::Px(0.0),
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            ..default()
-        },
-        BackgroundColor(Color::srgb(0.05, 0.06, 0.08)),
-        GlobalZIndex(i32::MAX - 1),
-        Cover,
-        Name::new("the opening's cover"),
-    ));
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                top: Val::Px(0.0),
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgb(0.05, 0.06, 0.08)),
+            GlobalZIndex(i32::MAX - 1),
+            Cover,
+            Name::new("the opening's cover"),
+        ))
+        .with_child((
+            Text::default(),
+            TextFont::from_font_size(18.0),
+            TextColor(Color::srgb(0.62, 0.66, 0.72)),
+            Words,
+        ));
 }
 
 /// Raise the cover while the valley's first view is not built and warm;
@@ -123,6 +137,8 @@ fn hold(
     st: Res<Stream>,
     maps: Res<crate::still::Maps>,
     idle: Res<PipelinesIdle>,
+    loading: Res<crate::load::Loading>,
+    mut words: Query<&mut Text, With<Words>>,
     rigs: Res<crate::models::Rigs>,
     hunter: Res<crate::hunter::Hunter>,
     real: Res<Time<Real>>,
@@ -134,7 +150,23 @@ fn hold(
     if wanted && hold.began.is_none() {
         hold.began = Some(real.elapsed_secs());
     }
-    if wanted && st.is_opened() {
+    if wanted {
+        let (places, boxes, tiles) = st.loaded();
+        let pieces = loading.pieces as usize + places + boxes + tiles;
+        let said = if !loading.bodies_grown() {
+            format!("Growing the creatures: {pieces} built")
+        } else if !st.is_opened() {
+            format!("Building the valley: {pieces} pieces")
+        } else {
+            format!("Almost there: {pieces} pieces built")
+        };
+        for mut text in &mut words {
+            if text.0 != said {
+                text.0.clone_from(&said);
+            }
+        }
+    }
+    if wanted && st.is_opened() && loading.done() {
         hold.frames += 1;
         hold.waited += real.delta_secs();
         let w = &sim.cur;

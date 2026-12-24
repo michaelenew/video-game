@@ -67,6 +67,7 @@ mod impact;
 mod ink;
 mod inspect;
 mod keep;
+mod load;
 mod land;
 mod lightwell;
 mod marks;
@@ -429,6 +430,7 @@ fn assemble(app: &mut App) {
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(opening::OpeningPlugin)
+        .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
@@ -461,8 +463,6 @@ fn assemble(app: &mut App) {
                 beast::setup_bodies,
                 beast::setup_signs,
                 critters::setup,
-                waders::setup,
-                brackenmaw::setup,
                 signs::setup,
                 hill::setup,
                 ground::setup,

@@ -73,9 +73,14 @@ const BOXES_PER_FRAME: usize = 48;
 /// dropped frame every few steps.
 const BUILD_BUDGET_MS: f32 = 3.0;
 
+/// **How long a pass of the first view may build for**, behind the cover:
+/// long enough that the passes' own work is a small share, short enough that
+/// a browser does not call the page unresponsive.
+const OPENING_MS: f32 = 400.0;
+
 /// **How much one pass may build.** The caps above in the one place they are
-/// read; [`Pace::OPENING`] is the same pass with none of them -- the first
-/// view of a world, built whole behind the opening hold
+/// read; [`Pace::OPENING`] is the same pass with no caps on how many and a
+/// long budget -- the first view of a world, built whole behind the opening hold
 /// (`crate::opening`) rather than assembled in front of the player over a
 /// hundred and fifty frames.
 #[derive(Clone, Copy)]
@@ -89,6 +94,11 @@ pub(crate) struct Pace {
 }
 
 impl Pace {
+    /// Whether a pass begun at `started` has had its time.
+    fn over(&self, started: &Instant) -> bool {
+        started.elapsed().as_secs_f32() * 1000.0 > self.ms
+    }
+
     const PLAY: Pace = Pace {
         places: PLACES_PER_FRAME,
         boxes: BOXES_PER_FRAME,
@@ -100,7 +110,7 @@ impl Pace {
         places: usize::MAX,
         boxes: usize::MAX,
         tiles: usize::MAX,
-        ms: f32::INFINITY,
+        ms: OPENING_MS,
         giants: true,
     };
 }
@@ -434,6 +444,7 @@ pub fn stream(
     mut gates: Query<&mut Visibility>,
     mut moving: Query<&mut Transform, Without<crate::MainCamera>>,
     mut hold: ResMut<crate::opening::Hold>,
+    loading: Res<crate::load::Loading>,
 ) {
     let _timed = cost::start();
     let mut materials = Materials {
@@ -466,10 +477,12 @@ pub fn stream(
     let root = match st.root {
         Some(root) => root,
         None => {
+            // Not drawn until the first view is whole: what is built over
+            // the passes behind the cover need not be drawn over them too.
             let root = commands
                 .spawn((
                     Transform::default(),
-                    Visibility::default(),
+                    Visibility::Hidden,
                     Name::new("the map"),
                 ))
                 .id();
@@ -605,7 +618,7 @@ pub fn stream(
     // The first view waits for the camera to have been put where the
     // fighter looks from (`drive_camera` runs after this): a pass at the
     // camera's placeholder would build the wrong place whole.
-    if !st.opened && !hold.camera_driven {
+    if !st.opened && !(hold.camera_driven && loading.bodies_grown()) {
         return;
     }
     let pace = if st.opened { Pace::PLAY } else { Pace::OPENING };
@@ -645,7 +658,11 @@ pub fn stream(
     }
     wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut behind = wanted.len() > pace.places;
-    for &(_, k) in wanted.iter().take(pace.places) {
+    for (n, &(_, k)) in wanted.iter().take(pace.places).enumerate() {
+        if n > 0 && pace.over(&started) {
+            behind = true;
+            break;
+        }
         let p = &atlas.places[k];
         let arena = p.get();
         let look = st
@@ -756,6 +773,7 @@ pub fn stream(
         reach,
         &see,
         pace,
+        &started,
     );
     // The land: every tile within reach, drawn as finely as its distance
     // asks, nearest first.
@@ -851,6 +869,7 @@ pub fn stream(
         cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
         if !st.opened {
             st.opened = true;
+            commands.entity(root).insert(Visibility::Inherited);
             let ms = st
                 .opening_began
                 .map_or(0.0, |t| t.elapsed().as_secs_f32() * 1000.0);
@@ -895,6 +914,7 @@ fn groves(
     reach: f32,
     see: &(Handle<Paint>, Handle<Paint>),
     pace: Pace,
+    started: &Instant,
 ) -> bool {
     let (white, ghost) = see;
     let mut built = false;
@@ -949,7 +969,7 @@ fn groves(
             continue;
         }
         if !st.grown.contains_key(&(k, want)) {
-            if built && !pace.giants {
+            if built && (!pace.giants || pace.over(started)) {
                 behind = true;
                 continue;
             }

@@ -263,32 +263,34 @@ pub fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
     mut binds: ResMut<Assets<SkinnedMeshInverseBindposes>>,
-) {
+    mut grids: Local<Vec<Handle<Mesh>>>,
+    mut kinds: Local<Vec<Kind>>,
+) -> bool {
     if grown::off() {
-        return;
+        return true;
     }
-    let mut kinds = Vec::new();
-    for young in [false, true] {
-        let mut handles = Vec::new();
-        let mut inverse: Vec<Mat4> = Vec::new();
-        for cells in CELLS {
-            let Some(mut g) = grown::grow_at(&anatomy(young), cells) else {
-                return;
-            };
-            let colours = plumage(&g, young);
-            g.mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
-            // Every grid is over the same skeleton: one set of bind poses.
-            inverse = g.rest.iter().map(|m| m.inverse()).collect();
-            handles.push(meshes.add(g.mesh));
-        }
-        let Ok(mesh) = <[Handle<Mesh>; LODS]>::try_from(handles) else {
-            return;
+    // A grid a call (`crate::load`): the grown's and then the young's.
+    if kinds.len() < 2 {
+        let young = kinds.len() == 1;
+        let Some(mut g) = grown::grow_at(&anatomy(young), CELLS[grids.len()]) else {
+            return true;
         };
-        kinds.push(Kind {
-            mesh,
-            binds: binds.add(inverse),
-        });
+        let colours = plumage(&g, young);
+        g.mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+        grids.push(meshes.add(g.mesh));
+        if grids.len() == LODS
+            && let Ok(mesh) = <[Handle<Mesh>; LODS]>::try_from(std::mem::take(&mut *grids))
+        {
+            // Every grid is over the same skeleton: one set of bind poses.
+            let inverse: Vec<Mat4> = g.rest.iter().map(|m| m.inverse()).collect();
+            kinds.push(Kind {
+                mesh,
+                binds: binds.add(inverse),
+            });
+        }
+        return false;
     }
+    let kinds = std::mem::take(&mut *kinds);
     let hide = skins.add(crate::still::skin(StandardMaterial {
         base_color: Color::WHITE,
         perceptual_roughness: 0.85,
@@ -339,6 +341,7 @@ pub fn setup(
         });
     }
     commands.insert_resource(Waders { slots });
+    true
 }
 
 /// A critter between the last two snapshots, as `crate::critters` has it.
