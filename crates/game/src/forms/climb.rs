@@ -143,6 +143,7 @@ pub fn draw(piece: Piece, s: &Solid, p: &Palette) -> Option<Mesh> {
                 foot: foot - mid.y,
                 ragged: if grounded { 0.0 } else { 0.45 },
                 taper: 0.0,
+                rough: 1.0,
             };
             let mut mesh = if tower {
                 broken(&shape, seed, |t| look::summit::stem(p, t))
@@ -162,6 +163,7 @@ pub fn draw(piece: Piece, s: &Solid, p: &Palette) -> Option<Mesh> {
                 foot: -tall * 0.5,
                 ragged: if grounded { 0.0 } else { 0.6 },
                 taper: 0.0,
+                rough: 1.0,
             };
             let mut mesh = broken(&shape, seed, rock);
             super::turn(&mut mesh, cos, sin);
@@ -182,6 +184,9 @@ pub struct Broken {
     pub ragged: f32,
     /// How much further in each bed below the second is, metres.
     pub taper: f32,
+    /// How deep its faces and knocked corners are cut, as a share of a
+    /// climb's: under 1 for a block that has to stay nearer its solid.
+    pub rough: f32,
 }
 
 /// **A broken block**: flat on top at the solid's top but for its edge, which
@@ -191,7 +196,8 @@ pub fn broken(b: &Broken, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
     let (hx, hz) = (b.hx, b.hz);
     let k = |a: usize, c: u32| hash01(seed, a as u32, 400 + c);
     // The plan: round the rectangle, each corner knocked off by its own.
-    let cut: [f32; 4] = std::array::from_fn(|i| (0.18 + 0.3 * k(i, 0)).min(hx.min(hz) * 0.4));
+    let cut: [f32; 4] =
+        std::array::from_fn(|i| (0.18 + 0.3 * k(i, 0)).min(hx.min(hz) * 0.4) * b.rough);
     let pts = [
         [-hx + cut[0], -hz],
         [hx - cut[1], -hz],
@@ -246,6 +252,7 @@ pub fn broken(b: &Broken, seed: u32, rock: impl Fn(f32) -> [f32; 3]) -> Mesh {
         } else {
             0.17 * k(j * 31 + i, 10) * k(j * 31 + i, 10) + 0.07 * k(i / 3, 11)
         };
+        inset *= b.rough;
         inset += b.taper * j.saturating_sub(2) as f32;
         if j > beds && b.ragged > 0.0 {
             inset += 0.15 + 0.3 * k(i, 12);
@@ -380,6 +387,7 @@ fn root(s: &Solid, p: &Palette) -> Mesh {
             foot: -tall * 0.5,
             ragged: 0.7,
             taper: 0.2,
+            rough: 1.0,
         },
         seed,
         // Furrowed: the same faces, their tones drawn apart.
@@ -524,10 +532,10 @@ pub fn way(kit: &mut Kit, o: Vec3, p: &Palette) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
-    fn triangles(mesh: &Mesh) -> Vec<[Vec3; 3]> {
+    pub fn triangles(mesh: &Mesh) -> Vec<[Vec3; 3]> {
         let ps: Vec<Vec3> = mesh
             .attribute(Mesh::ATTRIBUTE_POSITION)
             .and_then(|a| a.as_float3())
@@ -539,7 +547,7 @@ mod tests {
         idx.chunks(3).map(|t| [0, 1, 2].map(|k| ps[t[k]])).collect()
     }
 
-    fn first(tris: &[[Vec3; 3]], o: Vec3, d: Vec3) -> Option<f32> {
+    pub fn first(tris: &[[Vec3; 3]], o: Vec3, d: Vec3) -> Option<f32> {
         tris.iter()
             .filter_map(|t| {
                 let (e1, e2) = (t[1] - t[0], t[2] - t[0]);
