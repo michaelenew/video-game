@@ -38,6 +38,11 @@ pub struct Mite {
     pub yaw: f32,
     /// Which kind's swarm it belongs to (its colour, its size).
     pub kind: u8,
+    /// It is an animal of a herd (`sim::breed::herd`): drawn whole
+    /// (`world::herd_animal`), standing on the ground at `at`.
+    pub whole: bool,
+    /// How far over on its side a dead one of a herd is, nought to one.
+    pub over: f32,
 }
 
 /// Every member of every swarm in `w`, awake or resting, written into `out`: as many as
@@ -73,6 +78,11 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
         };
         let dropped = l.died().map(|d| drop_of(d as f32));
         let heading = l.facing().raw() as f32 / 65536.0;
+        let herd = world::is_herd(&l);
+        let over = match l.died() {
+            Some(d) if herd => toppled(d as f32, 1.0),
+            _ => 0.0,
+        };
         for (i, p) in at[..count].iter().enumerate() {
             let Some(m) = out.get_mut(n) else {
                 return n;
@@ -84,14 +94,29 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
             }
             // A twist of up to an eighth of a turn either way, from the index.
             let twist = ((i as u32).wrapping_mul(2_654_435_761) >> 20) as f32 / 4096.0 - 0.5;
+            let mut yaw = heading + twist * 0.25;
+            let mut step = 0.0;
+            if herd && l.alive() {
+                if let Some((away, much)) = sim::breed::herd::startled(p, l.pos(), l.dist) {
+                    let turns = |v: Fx| v.raw() as f32 / 65536.0;
+                    let round = turns(away) - yaw;
+                    yaw += (round - round.round()) * turns(much);
+                } else if l.act == 1 {
+                    // It walks: a rise and fall at the legs' own beat.
+                    let beat = l.act_a as u16 as f32 / 65536.0 + twist;
+                    step = 0.06 * (1.0 - (beat * 2.0 * std::f32::consts::TAU).cos());
+                }
+            }
             *m = Mite {
                 at: [
                     p.x.raw() as f32 / 65536.0,
-                    p.y.raw() as f32 / 65536.0,
+                    p.y.raw() as f32 / 65536.0 + step,
                     p.z.raw() as f32 / 65536.0,
                 ],
-                yaw: heading + twist * 0.25,
+                yaw,
                 kind: kind as u8,
+                whole: herd,
+                over,
             };
             n += 1;
         }

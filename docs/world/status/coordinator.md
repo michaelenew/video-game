@@ -2330,3 +2330,22 @@ Underfall round 13 goes now.
   short animals when it dips (528 to 452 wins). Engine mends it first.
 - Creature's c6a3cdf3 (fifteen bodies, two herds) conflicted with the
   line in tuned.rs and the feel log; sent back.
+
+## 2026-12-24 07:40 UTC — Engine's mend of the Reaver's cut merged
+
+- Merged whole: `claude/world-engine` ebfac678; my gate on the line with
+  it (438a4026): PASS 631 s, 3466 passed, TIMING OK. The Reaver's cut
+  keeps its strip from her body when it dips; short_bodies.rs holds
+  every class's standing swings (642 cases) and fails on the old code.
+  The fault was on the line from 6f449130 to this merge, about an hour.
+
+## 2026-12-24 07:57 UTC — Creature's fifteen fuller bodies and two herds merged
+
+- Merged whole: `claude/world-creatures` e20e6037 (it holds the line
+  16755517); my gate at that commit: PASS 642 s, 3472 passed, TIMING OK.
+  Eighteen kinds fleshed; two loose herds of 24 on the Shelf (rows 8
+  and 5). The Reaver with Engine's mend: 528 of 528, 14.6 s, as before.
+- Left in knowingly: rows 20 and 32 fleshed hit harder (Champion takes
+  29 for 8; Dual mage 145 for 79); cause under study with row 29's.
+- Rule from tonight: a change to what a blow reaches comes with the
+  hunts table before and after, before it is merged.

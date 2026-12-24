@@ -170,12 +170,19 @@ fn named(body: &Body, name: &str) -> Option<usize> {
     (0..body.part_count).find(|&i| body.parts[i].name == name)
 }
 
-/// The spine part nearest body-frame `x`.
-fn spine_at(body: &Body, x: Fx) -> Option<usize> {
+/// The spine part nearest body-frame `x`. On a body that wears flesh, `x` is
+/// measured along its trunk and not over the floor: the pieces of one stood up
+/// are over one another, and a lean in a move changed which was nearest, so
+/// what is cut from it jumped from the one to the other.
+fn spine_at(body: &Body, g: &Genome, x: Fx) -> Option<usize> {
     let root = body.at(0);
+    let along = flesh::worn_by(g)
+        .then(|| named(body, "barrel"))
+        .flatten()
+        .map_or(v3(Fx::ONE, Fx::ZERO, Fx::ZERO), |i| body.axes[i]);
     (0..body.part_count)
         .filter(|&i| is_spine(body.parts[i].name))
-        .min_by_key(|&i| body.centre(i).x.sub(root.x).sub(x).abs().raw())
+        .min_by_key(|&i| dot(body.centre(i).sub(root), along).sub(x).abs().raw())
 }
 
 /// The part of the body an indicator is cut from.
@@ -210,7 +217,7 @@ fn find_target(body: &Body, g: &Genome, t: Target, torso: Fx) -> Option<usize> {
             .iter()
             .find_map(|n| named(body, n))
             .or_else(|| pair_where(&|p| p.tip == crate::breed::Tip::Fin).and_then(foot)),
-        Target::Back => spine_at(body, Fx::ZERO),
-        Target::Shoulders => spine_at(body, torso.mul(fx(1, 4))),
+        Target::Back => spine_at(body, g, Fx::ZERO),
+        Target::Shoulders => spine_at(body, g, torso.mul(fx(1, 4))),
     }
 }

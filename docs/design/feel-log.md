@@ -11468,6 +11468,39 @@ those were tubes.
 that holds two kinds apart.
 **Verdict** open, not yet played.
 
+## 2026-12-24: two herds on the Shelf that mind you
+
+**Changed** two of the cavern's kinds have a second home on the plain, two dozen to a herd,
+each a whole animal 1.8 m long, leaping when they scatter: U08
+on the way from the climb-out, U05 at the mountain's foot. Run through one and its members
+move aside, three metres to either hand, and close up behind you. Strike it and those
+round you burst away; it stays apart three quarters of a second and comes together over
+a second and a half. A blow on a scattered herd is worth a third of one on a herd that is
+together, so it takes a Champion some eight seconds of chasing. It never fights.
+**Why** six blind walks calling the plain empty with two scenes in it that ignore the
+walker. A first herd drew two of two walkers off their way, and one killed it in six
+blows.
+**Tried first** the swarms as the cavern draws them, 57 to a herd and a member one small box:
+three more walks, and nobody saw a herd in it.
+**Tried and dropped** a hunter that kept alongside at forty metres: nobody named it, and
+once it had fought it stood on top of the walker. Letting the burst follow the
+walker: whoever he walked over was thrown to the other side.
+**Verdict** open.
+
+## 2026-12-24: fifteen more bodies with flesh
+
+**Changed** bred kinds 0, 3, 6, 8, 9, 10, 11, 15, 16, 20, 21, 23, 26, 30 and 32 have the
+taper too. A splayed leg's haunch is no deeper than it is long, a trunk broader than it is
+long is a dome and not a stair, a head carried high looks ahead, a shell or a sail
+stands clear of the fuller back.
+**Why** the owner: "all still just glue blocks".
+**What moved in a fight** (scripted, 16 to 40 starts): 32 is easier for the Blood mage (11.5 to
+7.9 s) and hurts the Dual mage more (79 to 145); 21 hurts the Reaver less (188 to 67); 20
+hurts the Champion more (8 to 29). None was lost, before or after.
+**Held back** 25: the Blood mage won 26 of 40 against it, then 15. **Little changed** 10 and 30;
+on 0 and 8, swarms, it does not show.
+**Verdict** open, not yet played.
+
 ### 2026-12-24 — climbing out of the water is a move, and the swim's stroke and camera
 **Changed** A swimmer (or a wader past the waist) pressed against a bank she can reach was put
 on its top in one frame. She is now carried there: straight up from where she was stopped, then
@@ -11508,3 +11541,14 @@ the entry above had every swing dip to the bred kinds, that was every small anim
 **Why** Creature's hunts: 528 wins to 452, 14.6 s to 37.5. With the strip kept, their same run gave
 528 wins and 14.6 s again.
 **Verdict** a mend. Every standing swing of every class is now tested at arm's length, dipped.
+
+### 2026-12-24 — the plain's herds stand loose, and a blow must reach one of them
+**Changed** The two herds of the Shelf's plain stood on an even disc 10 m round and read as a
+clump. Each animal is now nudged off its even place, all but a few keep within about 11 m of the
+middle, and one in five stands off at 17 m, a straggler (`herd::strung`; "Herds" in the Oven: how
+loose, how close the most keep, one in how many). No two stand nearer than 1.6 m. A blow is now
+tested against the animals themselves, where it was against a disc that covered the ground between
+them, so a swing into a gap misses.
+**Why** A herd is known at a distance by its ragged edge. The disc would have been struck in empty
+grass once it was this wide.
+**Verdict** open; not played. A Champion chasing the nearest kills one in about 7 s.

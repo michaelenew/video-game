@@ -58,6 +58,14 @@ pub struct SwarmRecord {
     /// Its members swim: in water they are at the swarm's depth. A land
     /// swarm's stand on whatever is under them, the bed of the lake too.
     pub swims: bool,
+    /// Who a herd's members give way to, and how long since it was struck
+    /// ([`super::herd::Note`]); nought for nobody, and for every other swarm.
+    pub note: i32,
+    /// Its members are animals that stand on the ground, each in its own place,
+    /// and not a cloud that wanders over it.
+    pub herd: bool,
+    /// Which way he goes, turns.
+    pub his: Fx,
 }
 
 /// How far each sector is open, as a share of the spread: `1` is clear all
@@ -78,6 +86,9 @@ impl SwarmRecord {
             spread: s.spread,
             count: s.count,
             swims: a.caps.swims,
+            note: 0,
+            herd: false,
+            his: Fx::ZERO,
         })
     }
 
@@ -139,6 +150,13 @@ impl SwarmRecord {
         // Equal areas: the radius grows as the root of the member's rank.
         let radius = self.spread.mul(fx(2 * i as i32 + 1, 2 * n).sqrt());
         let base = spiral(i);
+        if self.herd {
+            // Strung out: some close in, some well out, and a few stragglers.
+            let (out, turn) = super::herd::strung(i, radius, base);
+            let out = out.min(self.spread.mul(parting[self.sector(i)]));
+            let turn = turn.add(self.heading);
+            return V3::new(out.mul(cos_turns(turn)), Fx::ZERO, out.mul(sin_turns(turn)));
+        }
         // Each member's own clock: a phase from its index, a rate from the
         // Oven, so they drift apart and back and do not buzz in step.
         let phase = member_hash(i);
@@ -183,7 +201,8 @@ impl SwarmRecord {
         let blocked = parting.iter().any(|o| *o < Fx::ONE);
         let n = (self.count as usize).min(MAX_SWARM).min(out.len());
         for (i, slot) in out[..n].iter_mut().enumerate() {
-            let mut m = self.member(i, frame, &parting);
+            let mut m =
+                super::herd::gives_way(self.member(i, frame, &parting), self.note, self.his);
             if blocked {
                 for _ in 0..4 {
                     let to = self.at.add(V3::new(m.x, self.lift(), m.z));
@@ -237,7 +256,7 @@ fn spiral(i: usize) -> Fx {
 }
 
 /// A number from an index alone: what a member's clock starts at.
-fn member_hash(i: usize) -> i32 {
+pub(super) fn member_hash(i: usize) -> i32 {
     let mut z = (i as u64).wrapping_add(0x9e37_79b9_7f4a_7c15);
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);

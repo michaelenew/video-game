@@ -7,6 +7,8 @@
 //! and its one record is at whichever of the two a fighter is near. A row
 //! deleted takes it off the lid.
 
+use crate::breed::herd;
+
 /// One animal's home on the lid: the cue's name, its row of
 /// `breed::bred::TABLE`, the point (whole metres on the map), the ring it
 /// walks round the point while nobody is near -- its radius (m) and how long
@@ -54,7 +56,7 @@ pub const REACH: i32 = 14;
 pub const CALM: i32 = 18;
 pub const AMBLE: i32 = 35;
 
-pub const HOMES: [Home; 7] = [
+pub const HOMES: [Home; 9] = [
     // By the climb-out: tall enough to hit, and [`MILD`].
     at("the near grazer", 15, (-75, 580), (5, 1500), FAR),
     // The great grazer, six metres tall.
@@ -68,6 +70,10 @@ pub const HOMES: [Home; 7] = [
     // (Rows 23 and 31, the southern hunter and the great walker, walked rings
     // at (-56, 182) and (-236, 348): they are the quarrel now, `run::QUARREL`.)
     at("the carpet", 0, (-192, 246), (6, 1800), FAR),
+    // They part for whoever comes through and scatter from a blow
+    // (`breed::herd`): on the way from the climb-out, and at the mountain's foot.
+    at("the herd", herd::CLIMB_OUT, (-62, 400), (6, 1800), FAR),
+    at("the west herd", herd::MOUNTAIN, (-305, 380), (6, 1800), FAR),
     // Lying by the bones at the far end.
     at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),
 ];
