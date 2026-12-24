@@ -1,0 +1,80 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf champion". I was on a high roof at y190, a dark drop behind me, rocks and a jagged mountain ahead, one many-legged crawler 51 m off.
+   frame 22: Looked all round. "Falling water" behind, a roof 40 m up.
+   frame 142: Looked down over the edge and saw blue shapes and round stones far below.
+   frame 758: Walked past red-brown plates on the ground and saw a tall rock tower with something red partway up.
+   frame 989: Walked up to the small crawler (479 hp). It just stood there, and I watched it for 4 s (frame 1229).
+   frame 1233-1326: Hit it (64). It answered with a "tailspear" (-52).
+   frame 1553: Killed it, dodging its "inflate" windup on the way.
+   frame 1961-3922: Walked to the tower and climbed it by its stairs and ledges to the top (y234.5).
+   frame 4042-4582: Looked round from the top: a mountain with stairs and a gallows-like thing on it, a ring of ribs, red creatures, a big black hole marked "lid hole".
+   frame 5762: Climbed down with "go down".
+   frame 6126-9577: Walked to the mountain and climbed the first flight to y208.8.
+   frame 9697: The climb bot said the steps ended, though I could see more ahead. I went on by hand, jumping (frame 9767-9887).
+   frame 10662: Pressed jump with rmb while looking up. It threw me about 8 m higher and left me hanging by my hands.
+   frame 10802-11060: Could not pull up. At 11180 and 11300 I ended up back down on lower ledges.
+   frame 11615-12329: Went back up, rushed again, pulled up, and chained two of these to a floating step at y234.
+   frame 12539-12659: Rushed at the next step, missed, and fell 44 m. 875 damage, left on 73 hp.
+   frame 13859: Waited 20 s to see whether health came back. It did not.
+   frame 14243-22127: Walked a long way to the lid hole.
+   frame 22187-22287: Looked down the hole and saw a whole country below: trees, water, a herd of "lakestilts" and a "brackenmaw" with 7000 hp.
+   frame 23487: Watched the herd from the rim for 20 s.
+   frame 23997-24270: Fought a four-legged creature on 73 hp, dodged its rush, and killed it.
+   frame 25073: Looked at a clump of bushes and small grey blocks.
+   frame 26412-30392: Walked back to the mountain, passing a swarm in the distance.
+   frame 31342-32816: Climbed to the same floating step at y234, faster this time.
+   frame 33476: Stood on it for 10 s looking down at the ribs, tower, spires and creatures.
+   frame 33658: Tried a plain held jump to the next step, missed, and fell.
+   frame 33838: "fell -- you wake at -21,24, whole". I woke inside the country under the lid.
+   frame 33922: Saw the lake, the forest, a wooden wreck, and what looked like a body with a lantern beside me.
+   frame 34509: Walked down towards the water. A huge stone column holds up the roof.
+   frame 35345-35908: Watched the brackenmaw climb and prowl while the lakestilts put their heads "low over the fallen" (a dead young one).
+   frame 36690: Walked in among them. One wound up a kick, and at 36796 I backed away.
+   frame 37136: Pressed q, e, f, r and mmb in turn. My weapon became a hammer, something was "shot", and a swarm took a hit.
+   frame 37258: Killed the swarm.
+   frame 37318: Looked straight up and saw blue sky through the hole.
+   frame 37618: Looked at the brackenmaw, 21 m off, and stopped.
+
+2. The moments
+   Arrival:
+   expected a small arena and a hunt. Got an open landscape on a roof with a drop behind me and nothing attacking (frame 0).
+   First sight:
+   the first creature was a crawler 51 m off (frame 0). I expected it to charge. It stood still even with me 1.3 m away (frame 1229). The sight that changed what I did was the stairs on the mountain from the tower top (frame 4582): I climbed down and went there.
+   The bigger one was the lid hole (frame 22187-22287). I expected a pit, and there was a forest, a lake and a herd inside it. I stayed, leaned further out and watched for 20 s (frame 23487).
+   First fight:
+   expected a peaceful animal to take a few hits and die. It took 64 a hit, speared me for 52 and then "inflated", and I dodged back (frame 1357-1553).
+   First death: the game never said "dead". The fall at frame 33658 should have killed me (73 hp, 44 m). I expected the run to end or restart at the roof. Instead I woke whole, down in the world I had only looked into (frame 33838). That was the best surprise of the session.
+
+3. Where I was lost, bored or stuck
+   - frame 2514-2728: partway up the tower I saw only grey wall and jumped at it for nothing. Asking to climb to another point got me up (frame 3146, 3922).
+   - frame 8153: at the mountain's foot the climb bot climbed 0 steps. I had to walk round to where the flight begins (frame 8590).
+   - frame 9577-9697: the climb bot said nothing higher was in reach while I could see steps ahead. Jumping by hand worked.
+   - frame 10802-11060: hanging, with jump, w and rmb doing nothing visible. A short w+jump with the look level worked later (frame 12020).
+   - frame 10222-10512, 12389: looking up gave a screen of flat grey or plain sky, so I aimed the rush jumps half blind.
+   - frame 14243-22127: the walk to the hole was long and featureless, grey ground with almost nothing on it. This was the dullest part.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37618: standing in shallow water under the lid, full health, the brackenmaw 21 m off. It was something else: I had passed the 10 minutes (frame 36069) and tried three more things, and decided to stop. I am not dead, the game had not ended, and there was plenty left.
+   What I still wanted to do next: find the way back up, fight or follow the brackenmaw, go to the waterfall and the great column, and examine the body and the wreck. Nothing in the game stopped me.
+
+4. I wish I could ...
+   - get to the top of the mountain: I was on the floating steps trying to reach the gallows (frames 12539, 33658).
+   - know how far my rush jump would carry me before committing, when climbing over a 44 m drop (frame 12389).
+   - pull up from a hang with one obvious button (frame 10802).
+   - get some health back after a fall, so I could keep climbing (frame 13859).
+   - know which of q, e, f, r and mmb gave me which weapon (frame 37136).
+   - examine the body and the lantern: nothing listed them when I stood by them (frame 34162).
+
+5. It would be cool if ...
+   - there were something at the gallows on the summit worth the climb (frame 4582).
+   - there were things to find on the long walk to the hole (frame 19643).
+   - the herd showed more of what happens to its dead young (frame 35768).
+   - there were a deliberate way down through the lid, by rope or glide, besides falling (frame 22287).
+
+6. Would I go on? Yes. The world under the lid (frames 33922, 34509) is a whole new place that I have barely walked, and the mountain summit is still unreached. I would be less keen to repeat the long flat walks.
+
+7. Answers at pauses
+   The game never asked a question at a pause.
+

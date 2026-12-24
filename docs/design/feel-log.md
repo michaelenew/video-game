@@ -11437,5 +11437,21 @@ or big stone outcroppings."
 the land, no fewer stops); springing a clinger clear of its wall in one frame (a
 1.7 m jump on screen).
 **Not done** a swarm's members still cross rock in a rush; row 25 sinks into one
-bank; legs still go through stones (2.6% of frames, 8.9% before).
+bank; legs still go through stones (1.7% of frames, 8.9%
+before; row 26 lay with a foot in one for half of its time until its sleeping place
+was made to clear its legs too).
+**Verdict** open, not yet played.
+
+## 2026-12-24: a quarrel on the Shelf's empty stretch
+
+**Changed** the southern hunter (U23) and the great walker (U31) leave their rings and
+share a scene on the way to the lid hole, every 80 seconds: the small one drives
+the giant 110 m north, the giant wheels round and drives it back.
+**Why** a blind walk with the run in it still called this stretch empty. Down its
+middle, from 20 moments of the round, every walker sees it and 18 have three seconds
+of it unbroken; 11 have both animals within 50 m for two seconds.
+**Tried** not carrying the run south: its hunter would be gone from the north end for
+two minutes a time.
+**Not done** at 80 m the small one is a speck. The ways from the climb-out and the
+mountain's foot each lost the animal beside them. Neither minds a walker they pass.
 **Verdict** open, not yet played.

@@ -2225,3 +2225,31 @@ Underfall round 13 goes now.
   packing). Worse and open: row 26's legs in stone 48% of frames.
 - Mid-window: four leads working (Systems on the owner's text ask); no
   meter reading, Engine stays parked.
+
+## 2026-12-24 02:55 UTC — Creature's quarrel on the southern stretch merged
+
+- Merged whole: `claude/world-creatures` 543678e6, gated at that commit
+  (PASS 687 s, 3424 passed, TIMING OK); it holds 7595ebb9 and the line
+  moved in docs only. The southern hunter and the great walker drive
+  each other over the crossing's empty 300 m: seen by 20 of 20 runs down
+  the middle, both within 50 m for 11. The ways from the climb-out and
+  the mountain's foot each lost their animal to it. No blind walk yet.
+
+## 2026-12-24 03:25 UTC — Underfall's roof merged
+
+- Merged whole: `claude/world-underfall` a641af92. My gate on the line
+  with it (50ea99a2): result below. The roof's geology as a table; 321
+  crystal clusters on its cracks (seven great) for 1,265 scattered; the
+  reachable trunk's head solid from y 65; a Novice climbs back to the
+  hunter. Look still to draw: cracks, folds, roots, crystal shapes; the
+  even fringe of hanging roots is still there.
+
+## 2026-12-24 03:42 UTC — Creature's "lies down clear of stone" merged
+
+- My gate on the line with Underfall's a641af92: PASS 899 s (a full
+  gate over ten minutes: reported to the owner), 3431 passed.
+- Merged whole: `claude/world-creatures` e0e2bac1; my gate on the line
+  with it (fa1553d7): PASS 727 s, 3431 passed, TIMING OK. Row 26's legs
+  in stone 48% to 7.4% of frames; all kinds 2.64% to 1.66%.
+- Underfall holds the trunk's way up (69 m in 43-44 s, falls free) to
+  next window: it reads as a concrete flyover until Look draws it.

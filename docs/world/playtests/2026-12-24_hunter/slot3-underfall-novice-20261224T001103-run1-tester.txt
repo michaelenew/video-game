@@ -1,0 +1,73 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "underfall novice". I woke beside a hurt Senior hunter, with a broken wagon 17 m away and a waterfall far ahead.
+   frame 22: Looked all round. A huge brackenmaw was 90 m out and lakestilts stood beyond it. There were walls on every side and a roof overhead.
+   frame 179: On the way to the wagon the hunter said the stones beside the waterfall are the only way out.
+   frame 291-477: Took the maul, then swapped the jerkin for a mail coat. I learned the coloured beams mark things lying on the ground.
+   frame 599: Hunter said to arm myself first, from the wagon.
+   frame 989: Hunter said "Go. That's an order." I took the first salve pot.
+   frame 2667: Tried to walk back to the hunter and ended up below the ledge, looking at a wall.
+   frame 2747-3433: Tried climbing and a held jump to get back up. It did not work, so I gave up on him.
+   frame 3710: Took the second salve pot (by frame 3731) with the brackenmaw 58 m ahead, facing the herd.
+   frame 3761-4242: Stood and watched it. It crept, rushed at frame 4170, wound up, and killed a young lakestilt at frame 4242.
+   frame 4262: Saw the crag with a winding stair on it and went there instead of the waterfall.
+   frame 13175: Reached the crag, high up, and saw the stones rising beside the waterfall into a hole in the roof.
+   frame 13719-13899: Jumped by hand, caught a ledge (hanging by the hands at 13839) and pulled myself up.
+   frame 14272: Climbed to y 84, the best view I had of the cave.
+   frame 18009: The walk to the waterfall made no headway at the water's edge. I allowed swimming.
+   frame 20472: Arrived at the waterfall among stone discs.
+   frame 26466: The climb command took me up 79 steps and out to open sky, with a stone tower and a jagged mountain.
+   frame about 26730: A many-legged crawler wound up a rush at me on the way to the tower. It did not hit.
+   frame 27868: Looked down on ring-shaped ruins and a ribcage-like shape far off.
+   frame 28115-28634: Fought a swarm and killed it. It hit me twice for 16.
+   frame 29234-30172: Got partway up the tower stairs (y 200.9).
+   frame 30312-30402: Tried jumping and climbing higher on the tower and failed.
+   frame 32554-32594: Reached the mountain. Its stairs spiral overhead and I found no way onto them.
+   frame 34544-35379: Walked up to a six-legged red giant, fought it with the maul and killed it. I ended at 891 hp.
+   frame 35409: Looked at its body lying on the grass.
+   frame 35414-35644: Tried a salve (refused, not hurt enough), dodge, crouch-walk and jump.
+   frame 39108: Went to the "lid hole" and found the edge of an enormous chasm.
+   frame 39168-39468: Looked down through it into the cave, with my wagon marked 51 m away, and stood watching.
+
+2. The moments
+   Arrival:
+     Expected: a tutorial room. Happened: I came to in wreckage with a wounded man pointing across a whole underground valley. Frame 0.
+   First sight:
+     Expected: the waterfall to be the main thing. Happened: the roofed cave, the monster and the lakestilts took my attention. The crag's winding stair (frame 4262) pulled me off the hunter's route.
+   First fight:
+     Expected: a swarm of tiny red things to be trivial. Happened: it wound up inflate and rush moves and soaked several maul blows before dying. The mail halved what it did to me. Frames 28115-28634.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 2667-3433: Stuck below the ledge after trying to return to the hunter. I tried the climb command and a held jump.
+   frame 13230: The view was almost all blank wall at the crag. I turned to other headings.
+   frame 18009: Stopped at deep water. I told the game to swim.
+   frame 30172-30402: Stuck on the tower. The view was all wall or all sky, and I tried other angles, a jump and new climb targets.
+   frame 32594: The mountain's stairs were visible but I could not get onto them. I looked west and walked off.
+   frame 30402-34544: A bit dull crossing flat green ground with little on it.
+   frame 39468 (checked with "score"): the maul table said 13 thrown and 1 landed, but I had counted many more hits in play, and it lost 17 blows of wear. I did not understand it.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 39468: Standing at the chasm edge looking down into the Underfall. Something else: I had passed the minimum length and chose to stop at a good place.
+   What I still wanted to do next: find where the mountain stair starts, get to the top of the tower, see the ribcage shape up close, and go back to the hunter. Height on the tower and mountain stopped me at frames 30402 and 32594. The rest was my decision to stop.
+
+4. I wish I could ...
+   - talk to the hunter or carry him out (trying to get back up to him, frame 2747)
+   - see where a climbable route starts (trying to get up the mountain, frame 32594)
+   - keep the camera from burying itself in walls (trying to find the next ledge, frames 30312-30372)
+   - take something from the creature I killed (looking at its body, frame 35409)
+   - drink a salve early when I wanted to try it (frame 35414)
+   - climb down the chasm back into the cave (looking over the edge, frame 39168)
+
+5. It would be cool if ...
+   - the hunter noticed when I reached the surface and reacted
+   - the lakestilt herd reacted to my help or my presence near the brackenmaw
+   - the tower had something at the top visible from below, to make the climb a clear goal
+   - looking down the chasm showed the brackenmaw moving far below
+
+6. Would I go on? Yes. Coming out of the cave into open sky (frame 26466) and then looking back down into it from above (frame 39168) were the best parts, and the surface still has places I have not reached. What would make me hesitate is that much of my travel was one command followed by a long wait, and the climbing failures on the tower and mountain did not show me what to try.
+
+7. Answers at pauses
+   The game did not ask any questions.
+

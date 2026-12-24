@@ -105,6 +105,8 @@ mod tiles;
 mod touch;
 mod town;
 mod trophies;
+#[cfg(test)]
+mod trunk_gap;
 mod tutorial;
 mod typeface;
 mod valley;

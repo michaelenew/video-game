@@ -2,7 +2,8 @@
 //! a hunter and its two quarry on the lid, on a score the frame number reads.
 //! Its score keeps off what it must, its animals are really stepped to it,
 //! asleep they go round in the very stride they would awake, and a rollback
-//! agrees. That none of it ever pops is `tests/no_pops_roof.rs`.
+//! agrees. And the quarrel, the other scene of the same make, south of
+//! it. That none of it ever pops is `tests/no_pops.rs`.
 
 use sim::arena::ArenaId;
 use sim::breed::world as bw;
@@ -53,14 +54,15 @@ fn is_at(w: &World, kind: usize) -> Option<V3> {
     Some(l.pos().add(w.map_origin()))
 }
 
-/// An animal of it asleep on a frame, with the hunter alive or long dead: on
-/// the map.
+/// An animal of it asleep on a frame, with the one it is about alive or long
+/// dead: on the map.
 fn asleep(kind: usize, frame: i32, hunted: bool) -> bw::Live {
     let mut pool = bw::Pool::NONE;
     pool.on = true;
     if !hunted {
-        pool.slain = 1 << run::HUNTER;
-        pool.wounds[0] = 1 << (2 * run::HUNTER);
+        let foe = run::part(kind).unwrap().foe;
+        pool.slain = 1 << foe;
+        pool.wounds[0] = 1 << (2 * foe);
     }
     let open = sim::breed::senses::Surroundings::OPEN.place;
     pool.resting(kind, frame, V3::ZERO, open, true).unwrap()
@@ -102,7 +104,8 @@ fn off_line(line: &[(i32, i32)], x: f32, z: f32) -> f32 {
 
 /// The rest of the ground the scene keeps off, at a point of the map: what
 /// it breaks. `half` is half the body's length.
-fn breaks(x: f32, z: f32, half: f32) -> Option<&'static str> {
+/// `run`: one of the run's, which stops at the reeds.
+fn breaks(x: f32, z: f32, half: f32, run: bool) -> Option<&'static str> {
     if x > -36.0 - half {
         return Some("the climb-out's");
     }
@@ -123,7 +126,7 @@ fn breaks(x: f32, z: f32, half: f32) -> Option<&'static str> {
         let (s, c) = (k as f32 * std::f32::consts::TAU / 12.0).sin_cos();
         underfall::rent::open_to_sky((x + c * half) as i32, (z + s * half) as i32)
     });
-    if open || (z < 500.0 && x > -118.0) {
+    if open || (run && z < 500.0 && x > -118.0) {
         return Some("the rent");
     }
     if (x + 212.0).hypot(z - 540.0) < 25.0 {
@@ -144,7 +147,9 @@ fn the_score_keeps_off_everything_and_within_their_legs() {
     let solids: Vec<_> = shelf::parts()
         .into_iter()
         .flat_map(|(_, p)| p.solids)
-        .filter(|s| f(s.max.y) > 190.2)
+        // And whatever else stands up out of the lid.
+        .chain(world((-141, 268), 0).terrain().solids().collect::<Vec<_>>())
+        .filter(|s| f(s.max.y) > 190.2 && f(s.min.y) < 196.0)
         .collect();
     for p in &run::CAST {
         let half = half_of(p.kind);
@@ -175,7 +180,7 @@ fn the_score_keeps_off_everything_and_within_their_legs() {
                 let walked = asleep(p.kind, frame, hunted).pos();
                 for (x, z) in [meant, (walked.x, walked.z)] {
                     let (x, z) = (f(x), f(z));
-                    if let Some(why) = breaks(x, z, half) {
+                    if let Some(why) = breaks(x, z, half, p.spot == run::SPOT) {
                         panic!("{} at frame {frame} ({x:.1}, {z:.1}): {why}", p.name);
                     }
                     for s in &solids {
@@ -209,14 +214,15 @@ fn the_score_keeps_off_everything_and_within_their_legs() {
 fn asleep_they_walk_as_they_would_awake() {
     let two =
         |frame: i32, hunted: bool| KINDS.map(|k| asleep(k, frame, hunted || k == run::HUNTER));
-    let mut nearest = [f32::MAX; 3];
+    let pairs = [(0, 1), (0, 2), (1, 2), (3, 4)];
+    let mut nearest = [f32::MAX; 4];
     for hunted in [true, false] {
         let mut was = two(run::CYCLE - 1, true);
-        let mut strode = [0; 3];
+        let mut strode = [0; 5];
         let seam = two(0, hunted);
         println!(
             "the seam: {:?}",
-            [0, 1, 2].map(|i| flat(was[i].pos(), seam[i].pos()))
+            [0, 1, 2, 3, 4].map(|i| flat(was[i].pos(), seam[i].pos()))
         );
         for frame in 0..run::CYCLE {
             let is = two(frame, hunted);
@@ -244,8 +250,8 @@ fn asleep_they_walk_as_they_would_awake() {
                     KINDS[i]
                 );
             }
-            for (n, (i, j)) in [(0, 1), (0, 2), (1, 2)].into_iter().enumerate() {
-                if hunted || KINDS[j] != run::HUNTER {
+            for (n, (i, j)) in pairs.into_iter().enumerate() {
+                if hunted || (KINDS[j] != run::HUNTER && j != 4) {
                     nearest[n] = nearest[n].min(flat(is[i].pos(), is[j].pos()));
                 }
             }
@@ -253,14 +259,22 @@ fn asleep_they_walk_as_they_would_awake() {
         }
         println!("hunted {hunted}: frames on their legs {strode:?}");
     }
-    println!("nearest runner-humpback, runner-hunter, humpback-hunter: {nearest:.1?}");
-    for (n, (i, j)) in [(0, 1), (0, 2), (1, 2)].into_iter().enumerate() {
+    println!(
+        "nearest runner-humpback, runner-hunter, humpback-hunter, charger-giant: {nearest:.1?}"
+    );
+    for (n, (i, j)) in pairs.into_iter().enumerate() {
         let both = half_of(KINDS[i]) + half_of(KINDS[j]);
         assert!(nearest[n] > both, "{:.1} of {both:.1}", nearest[n]);
     }
 }
 
-const KINDS: [usize; 3] = [run::RUNNER, run::HUMPBACK, run::HUNTER];
+const KINDS: [usize; 5] = [
+    run::RUNNER,
+    run::HUMPBACK,
+    run::HUNTER,
+    run::CHARGER,
+    run::GIANT,
+];
 
 /// The reeds: where the runner's score takes it.
 fn reeds() -> V3 {
@@ -280,7 +294,7 @@ fn from_the_way_the_cast_is_there_and_awake_is_as_asleep() {
     for at in way.chain(round) {
         let mut w = world(at, 0);
         let here = V3::new(m(at.0), m(underfall::layout::SHELF_TOP), m(at.1));
-        let (mut awake, mut together, mut near) = ([0; 3], 0, f32::MAX);
+        let (mut awake, mut together, mut near) = ([0; 5], 0, f32::MAX);
         for frame in 1..2 * run::CYCLE {
             watch(&mut w, at);
             for (i, k) in KINDS.into_iter().enumerate() {
@@ -304,7 +318,7 @@ fn from_the_way_the_cast_is_there_and_awake_is_as_asleep() {
                     "{at:?}: U{k} at {frame}"
                 );
             }
-            together += KINDS.iter().all(|&k| w.bred.slot_of(k).is_some()) as i32;
+            together += KINDS[..3].iter().all(|&k| w.bred.slot_of(k).is_some()) as i32;
         }
         println!("{at:?}: frames awake {awake:?}, all three {together}, nearest {near:.1} m");
         assert!(near > f(m(fauna::CALM)), "{at:?}: the scene comes to him");
@@ -505,6 +519,34 @@ fn killed_mid_rush_the_others_finish_the_round_and_then_graze() {
     assert!(east[0] > -121.0 && east[1] < -215.0);
 }
 
+/// **One of the quarrel killed in the middle of a drive, the other does not
+/// jump**: it finishes its round and then keeps to the north or south end of
+/// the ground, driving nobody.
+#[test]
+fn one_of_the_quarrel_dead_the_other_goes_quiet() {
+    for (dead, left) in [(run::CHARGER, run::GIANT), (run::GIANT, run::CHARGER)] {
+        let at = (-60, 260);
+        let from = 200 * 6;
+        let mut w = world(at, from);
+        watch(&mut w, at);
+        w.bred.slain |= 1 << dead;
+        let mut was = shown(&w, left).unwrap();
+        let first = point(left, 0);
+        let mut far = 0f32;
+        for frame in from + 2..3 * run::CYCLE {
+            watch(&mut w, at);
+            let p = shown(&w, left).unwrap();
+            assert!(flat(p, was) < 0.12, "U{left} jumped at {frame}");
+            was = p;
+            if frame > run::CYCLE {
+                far = far.max(flat(p, first));
+            }
+        }
+        println!("U{left} alone goes {far:.0} m from where it stood");
+        assert!(far < 60.0);
+    }
+}
+
 /// Nothing of the scene is in the snapshot: the pool is the four records and
 /// the bits and the two carcasses it was before there was one, at its ceiling.
 #[test]
@@ -575,9 +617,186 @@ fn a_walker_on_the_way_passes_a_rush() {
     );
 }
 
+/// **The ways over the plain to the sinkhole**, map centimetres, and at how
+/// many of twenty moments of the round each shows three seconds of a drive:
+/// from the mountain's thicket down the middle, and held to either side; from
+/// the climb-out; and from the mountain's foot.
+type Over = (&'static str, [(i32, i32); 5], i32);
+const SOUTH: [Over; 5] = [
+    (
+        "the middle",
+        [
+            (-19000, 60000),
+            (-15500, 45000),
+            (-13000, 28000),
+            (-10800, 11000),
+            (-9200, 5000),
+        ],
+        18,
+    ),
+    (
+        "the west side",
+        [
+            (-19000, 60000),
+            (-16000, 45000),
+            (-16000, 28000),
+            (-12500, 11000),
+            (-9200, 5000),
+        ],
+        17,
+    ),
+    (
+        "the east side",
+        [
+            (-19000, 60000),
+            (-9500, 45000),
+            (-9000, 28000),
+            (-9000, 11000),
+            (-9000, 7000),
+        ],
+        16,
+    ),
+    (
+        "from the climb-out",
+        [
+            (-3820, 57220),
+            (-5000, 45000),
+            (-5200, 30000),
+            (-5600, 19500),
+            (-9000, 7000),
+        ],
+        4,
+    ),
+    (
+        "from the mountain's foot",
+        [
+            (-30000, 57000),
+            (-24500, 42000),
+            (-22000, 34000),
+            (-17500, 20000),
+            (-9200, 5000),
+        ],
+        3,
+    ),
+];
+
+/// What one crossing shows of the quarrel, in frames.
+#[derive(Debug, Default, Clone, Copy)]
+struct Shown {
+    /// The whole walk.
+    all: i32,
+    /// Both of them on his screen, looking where he goes, the nearer within
+    /// 80 m, in the open, one driving the other.
+    drive: i32,
+    /// The longest of those without a break.
+    run: i32,
+    /// The same with them standing at bay.
+    bay: i32,
+    nearest: f32,
+    /// Both on his screen in a drive and neither nearer than 30 m.
+    clear: i32,
+    /// A drive with both of them within 50 m, where the small one still reads
+    /// in the testers' picture.
+    plain: i32,
+    hurt: i32,
+}
+
+fn cross(line: &[(i32, i32)], frame: i32) -> Shown {
+    let mut w = world((line[0].0 / 100, line[0].1 / 100), frame);
+    let mut out = Shown {
+        nearest: f32::MAX,
+        ..Default::default()
+    };
+    let mut unbroken = 0;
+    for &(x, z) in &line[1..] {
+        for held in 1..3000 {
+            let at = w.players[0].pos.add(w.map_origin());
+            let to = V3::new(Fx::ratio(x, 100), at.y, Fx::ratio(z, 100)).sub(at);
+            if f(sim::math::wide_flat_len(to)) < 2.0 {
+                break;
+            }
+            assert!(held < 2999, "stuck at {at:?}");
+            let yaw = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+            let hop = if held % 90 > 80 { Input::SPACE } else { 0 };
+            out.hurt += 1000 - w.players[0].health;
+            w.players[0].health = 1000;
+            let look = Input::looking_at(Input::W | hop, yaw, 0);
+            w.advance([look, Input::default()]);
+            out.all += 1;
+            let ground = w.terrain();
+            let scene = sim::aim::Scene {
+                stones: &[None; sim::stones::MAX_STONES],
+                players: &w.players,
+                effects: &w.effects,
+                quarry: &w.monsters,
+                critters: &w.critters,
+                bred: sim::aim::BredView::NONE,
+                arena: &ground,
+            };
+            let up = V3::new(Fx::ZERO, m(2), Fx::ZERO);
+            let both = [run::CHARGER, run::GIANT].map(|k| shown(&w, k).unwrap());
+            let on = both.iter().all(|p| {
+                let p = p.sub(w.map_origin()).add(up);
+                sim::aim::in_view(0, look, p, sim::tuning::SCREEN_HALF_VIEW, &scene)
+            });
+            let near = both.iter().map(|p| flat(*p, at)).fold(f32::MAX, f32::min);
+            let t = (w.frame as i32).rem_euclid(run::CYCLE) / 6;
+            // At it, and not drawn off by him.
+            let at_it = |(p, k): (&V3, usize)| flat(*p, point(k, w.frame as i32)) < 3.0;
+            let drive = both.iter().zip([run::CHARGER, run::GIANT]).all(at_it)
+                && run::DRIVES
+                    .iter()
+                    .any(|&(from, long)| (from..from + long).contains(&t));
+            if on && near <= 80.0 {
+                out.nearest = out.nearest.min(near);
+                if drive {
+                    out.drive += 1;
+                    out.clear += (near >= 30.0) as i32;
+                    out.plain += both.iter().all(|p| flat(*p, at) <= 50.0) as i32;
+                } else {
+                    out.bay += 1;
+                }
+            }
+            unbroken = if on && near <= 80.0 && drive {
+                unbroken + 1
+            } else {
+                0
+            };
+            out.run = out.run.max(unbroken);
+        }
+    }
+    out
+}
+
+/// **Whoever crosses the plain sees one animal drive another**: to the
+/// sinkhole at a run, at any of twenty moments of the round. Down the middle
+/// both of them are on his screen within eighty metres at every one.
+#[test]
+fn whoever_crosses_to_the_sinkhole_sees_the_quarrel() {
+    const STARTS: i32 = 20;
+    for (name, line, least) in &SOUTH {
+        let (mut good, mut any, mut plain) = (0, 0, 0);
+        for k in 0..STARTS {
+            let s = cross(line, k * run::CYCLE / STARTS);
+            println!("line {name}, {k}/{STARTS}: {s:?}");
+            good += (s.run >= 180) as i32;
+            any += (s.drive > 0) as i32;
+            plain += (s.plain >= 120) as i32;
+            if *name == "the middle" {
+                assert!(s.run >= 90 && s.drive + s.bay >= 180, "{k}: {s:?}");
+            }
+        }
+        println!(
+            "{name}: {good} of {STARTS} see three seconds of a drive, {any} any of one, \
+             {plain} two seconds with both within 50 m"
+        );
+        assert!(good >= *least, "{name}: only {good} of {STARTS}");
+    }
+}
+
 /// What it costs: `cargo test --release -p sim --test shelf_run -- --ignored
 /// --nocapture`. A frame with a watcher on the way, the scene awake, against
-/// the same with its three slain (what the lid had there before it).
+/// the same with its five slain (what the lid had there before it).
 #[test]
 #[ignore = "a measurement"]
 fn what_it_costs() {

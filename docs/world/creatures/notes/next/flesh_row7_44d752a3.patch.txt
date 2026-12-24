@@ -1,0 +1,757 @@
+diff --git a/crates/sim/src/bin/breedcheck.rs b/crates/sim/src/bin/breedcheck.rs
+index 65f3cb50..4ac975bd 100644
+--- a/crates/sim/src/bin/breedcheck.rs
++++ b/crates/sim/src/bin/breedcheck.rs
+@@ -731,6 +731,100 @@ fn gaits() {
+     }
+ }
+ 
++/// Every baked creature's boxes at rest and through every frame of every
++/// move it has: how many (the count must be the one at rest, in the same
++/// order), how far they reach, and whether the builder ran out of room.
++///
++/// ```text
++/// kind <row> rest <boxes> x <back> <front> y <low> <high> z <half-width> overflow <bool>
++/// nearest <row> plan <row> <thousandths> built <row> <thousandths>
++/// move <row> <name> boxes <fewest> <most> x .. y .. z .. order <same|CHANGES> reach <m> damage <n>
++/// ```
++fn kit() {
++    use sim::breed::shape::{Silhouette, silhouette_distance};
++    use sim::breed::{actor::Actor, bred::TABLE, strike};
++    use sim::math::V3;
++    const NOWHERE: [Fx; 5] = [Fx::MAX, Fx::MIN, Fx::MAX, Fx::MIN, Fx::ZERO];
++    let bounds = |b: &build::Body, o: &mut [Fx; 5]| {
++        for i in 0..b.part_count {
++            if strike::decoration(b.parts[i].name) {
++                continue;
++            }
++            for c in b.corners(i) {
++                o[0] = o[0].min(c.x);
++                o[1] = o[1].max(c.x);
++                o[2] = o[2].min(c.y);
++                o[3] = o[3].max(c.y);
++                o[4] = o[4].max(c.z.abs());
++            }
++        }
++    };
++    let say = |o: &[Fx; 5]| {
++        format!(
++            "x {:.2} {:.2} y {:.2} {:.2} z {:.2}",
++            f(o[0]),
++            f(o[1]),
++            f(o[2]),
++            f(o[3]),
++            f(o[4])
++        )
++    };
++    for (row, e) in TABLE.iter().enumerate() {
++        let a = Actor::new(&e.genome, V3::ZERO, Fx::ZERO);
++        let (g, q) = (&a.genome, &a.posture);
++        let rest = build::body_in(g, q);
++        let mut o = NOWHERE;
++        bounds(&rest, &mut o);
++        println!(
++            "kind {row} rest {} {} overflow {}",
++            rest.part_count,
++            say(&o),
++            rest.overflow
++        );
++        // The kind of its place whose outline is nearest its own, by its
++        // plan alone and as it is built (`shape::MIN_SILHOUETTE`).
++        let nearest = |of: fn(&Genome) -> Silhouette| {
++            let mine = of(g);
++            TABLE
++                .iter()
++                .enumerate()
++                .filter(|(k, o)| *k != row && o.place == e.place && o.name.is_empty())
++                .map(|(k, o)| (silhouette_distance(&mine, &of(&o.genome)), k))
++                .min()
++        };
++        if let (Some((p, a)), Some((b, c))) =
++            (nearest(Silhouette::of_plan), nearest(Silhouette::of))
++        {
++            println!("nearest {row} plan {a} {p} built {c} {b}");
++        }
++        for (spec, m) in a.kit.iter().flatten() {
++            let (mut few, mut most, mut same, mut over) = (usize::MAX, 0, true, false);
++            let mut o = NOWHERE;
++            for frame in 0..(spec.startup + spec.active + spec.recovery) as i32 {
++                let b = strike::body_at(g, q, m, spec, frame);
++                few = few.min(b.part_count);
++                most = most.max(b.part_count);
++                over |= b.overflow;
++                same &= b.part_count == rest.part_count
++                    && b.parts()
++                        .iter()
++                        .zip(rest.parts())
++                        .all(|(x, y)| x.name == y.name);
++                bounds(&b, &mut o);
++            }
++            println!(
++                "move {row} {} boxes {few} {most} {} order {} reach {:.2} damage {}{}",
++                spec.kind.name().replace(' ', "_"),
++                say(&o),
++                if same { "same" } else { "CHANGES" },
++                f(spec.reach),
++                spec.damage,
++                if over { " OVERFLOW" } else { "" }
++            );
++        }
++    }
++}
++
+ fn main() {
+     let args: Vec<String> = std::env::args().skip(1).collect();
+     let seed = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1u64);
+@@ -760,6 +854,7 @@ fn main() {
+         Some("herd") => herd(seed),
+         Some("boxes") => boxes(&args[1..]),
+         Some("bred") => bred(&args[1..]),
++        Some("kit") => kit(),
+         Some("gaits") => gaits(),
+         Some("film") => film(&args[1..]),
+         Some("strides") => strides(&args[1..]),
+diff --git a/crates/sim/src/breed/build.rs b/crates/sim/src/breed/build.rs
+index 92fb7db9..987b7f04 100644
+--- a/crates/sim/src/breed/build.rs
++++ b/crates/sim/src/breed/build.rs
+@@ -14,6 +14,7 @@
+ //! sliders -- heavier and bigger is slower and harder, a quick tempo trims
+ //! the startup -- and its appetite off the disposition.
+ 
++pub mod flesh;
+ pub mod organs;
+ pub mod trunk;
+ 
+@@ -709,8 +710,22 @@ impl WingLook {
+     }
+ }
+ 
++/// A genome's body as its plan alone lays it out, standing at rest, before
++/// any [`flesh`]: what the search tells two plans apart by. It is choosing
++/// between plans, and a row it has already baked is one of them.
++pub fn plan_body(g: &Genome) -> Body {
++    let q = super::posture::posture(g);
++    let d = super::locomotion::rest(g);
++    organs::attach(g, build_body(g, &q, &d))
++}
++
+ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
+-    let body = build_body(g, q, d);
++    let mut body = build_body(g, q, d);
++    if flesh::worn_by(g) {
++        let mut r = Rig { body };
++        flesh::fill(g, &proportions(g), &mut r);
++        body = r.body;
++    }
+     organs::attach(g, body)
+ }
+ 
+diff --git a/crates/sim/src/breed/build/flesh.rs b/crates/sim/src/breed/build/flesh.rs
+new file mode 100644
+index 00000000..39519179
+--- /dev/null
++++ b/crates/sim/src/breed/build/flesh.rs
+@@ -0,0 +1,213 @@
++//! **Flesh**: the taper a built body wears, on the boxes it is hit by.
++//!
++//! `build_body` lays a body out in tubes of one thickness -- a leg the same at
++//! the hip and the shin, a trunk the same at the chest and the hips -- and a
++//! skin can only follow the boxes under it (the owner, 2026-12-23: "all still
++//! just glue blocks"). This pass reshapes those boxes by five rules, each true
++//! of every plan, all read off the box it is given:
++//!
++//! 1. a leg is a thick thigh and a thin shin, and the pair that drives a body
++//!    -- its rearmost -- is thicker still;
++//! 2. a leg meets the trunk in a mass of its own, a haunch or a shoulder;
++//! 3. the trunk is deepest at the chest, less at the belly, least at the hips;
++//! 4. the neck narrows from the shoulders to the head;
++//! 5. the head has a muzzle ahead of the skull, and the jaw runs its length.
++//!
++//! **It moves no bone and no measurement** ([`super::Proportions`] is not
++//! touched), so what a body weighs, how it balances and where its feet go are
++//! what they were. What changes is what is hit and what hits: the box drawn
++//! is the box struck. Every rule is a multiple of the box it reshapes, so a
++//! body has the same boxes in the same order in every pose, and one that
++//! swells or curls swells its flesh with it.
++
++use super::{Fx, LIMB_NAMES, Part, Proportions, Rig, V3, v3};
++use crate::breed::bred::TABLE;
++use crate::breed::{Genome, Station};
++use crate::tuning;
++
++fn fx(n: i32, d: i32) -> Fx {
++    Fx::ratio(n, d)
++}
++
++/// The rows of the baked table that wear it.
++const FLESHED: &[usize] = &[7];
++
++/// **The seam.** The builder makes the hand-written cast, their crossbreeds
++/// and the search's candidates too, and those are what they were: a genome is
++/// fleshed when it is one of the generator's own rows, whole. A body bred on
++/// from one is no longer that row.
++pub fn worn_by(g: &Genome) -> bool {
++    FLESHED
++        .iter()
++        .any(|&k| TABLE[k].genome.sliders.size == g.sliders.size && TABLE[k].genome == *g)
++}
++
++/// The mass where a leg meets the trunk, by station and side.
++const ROOTS: [[&str; 2]; super::super::STATIONS] = [
++    ["fore.l.root", "fore.r.root"],
++    ["midfore.l.root", "midfore.r.root"],
++    ["midhind.l.root", "midhind.r.root"],
++    ["hind.l.root", "hind.r.root"],
++];
++
++/// The muzzle. A name that starts with "head", so what strikes with its head
++/// strikes with this.
++pub const MUZZLE: &str = "head, muzzle";
++
++/// A box's half-extents, along its axis, across it and up.
++fn half(p: &Part) -> V3 {
++    p.shape.max.sub(p.shape.min).scale(fx(1, 2))
++}
++
++/// Multiply a box about its middle, then slide it `by` in its own frame.
++fn cut(p: &mut Part, k: V3, by: V3) {
++    let c = p.shape.min.add(p.shape.max).scale(fx(1, 2)).add(by);
++    let h = half(p);
++    let h = v3(h.x.mul(k.x), h.y.mul(k.y), h.z.mul(k.z));
++    p.shape.min = c.sub(h);
++    p.shape.max = c.add(h);
++}
++
++/// Make a trunk box deeper and wider. Of the depth it gains, a share hangs
++/// under it, but never more than `room`: what hangs must clear the floor.
++fn trunk(p: &mut Part, deep: Fx, wide: Fx, room: Fx) {
++    let gained = half(p).z.mul(deep.sub(Fx::ONE)).max(Fx::ZERO);
++    let gained = gained.add(gained);
++    let under = gained.mul(tuning::bred_flesh_hang()).min(room);
++    let up = gained.mul(fx(1, 2)).sub(under);
++    cut(p, v3(Fx::ONE, wide, deep), v3(Fx::ZERO, Fx::ZERO, up));
++}
++
++/// Reshape a built body.
++pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
++    let one = Fx::ONE;
++    // A chest is round enough to be one however flat the plan drew the
++    // trunk, and the rest of the trunk keeps its proportion to it.
++    let deep = tuning::bred_chest_deep();
++    let round = p
++        .half_w
++        .mul(tuning::bred_chest_round())
++        .div(p.half_h.mul(deep).max(fx(1, 1000)))
++        .max(one);
++    let chest = (deep.mul(round), tuning::bred_chest_wide());
++    let hips = (
++        tuning::bred_hips_deep().mul(round),
++        tuning::bred_hips_wide(),
++    );
++    let belly = (
++        tuning::bred_belly_deep().mul(round),
++        chest.1.add(hips.1).mul(fx(1, 2)),
++    );
++    // What the standing body has between its belly and the floor, a third of
++    // it for flesh: read off the posture, so it is the same in every pose.
++    let room = r.body.hips.sub(p.half_h).max(Fx::ZERO).mul(fx(1, 3));
++    let mut necks = 0;
++    let mut head = None;
++    let mut jaw = None;
++    for i in 0..r.body.part_count {
++        let part = &mut r.body.parts[i];
++        match part.name {
++            "haunch" => trunk(part, hips.0, hips.1, room),
++            "barrel" => trunk(part, belly.0, belly.1, room),
++            "shoulders" => trunk(part, chest.0, chest.1, room),
++            "neck" => {
++                let k = if necks == 0 {
++                    tuning::bred_neck_base()
++                } else {
++                    tuning::bred_neck_top()
++                };
++                necks += 1;
++                cut(part, v3(one, k, k), V3::ZERO);
++            }
++            "head" => head = Some(i),
++            "jaw" => jaw = Some(i),
++            _ => {}
++        }
++    }
++
++    // The legs. A trunk with no waist to speak of (`build::trunk`) has its
++    // own legs, and a walking wing's arm is a wing's.
++    let rearmost = Station::ALL
++        .iter()
++        .rev()
++        .find(|s| g.pair(**s).is_some_and(|l| l.role.grounded()))
++        .map(|s| s.index());
++    let foremost = Station::ALL
++        .iter()
++        .find(|s| g.pair(**s).is_some_and(|l| l.role.grounded()))
++        .map(|s| s.index());
++    for l in 0..r.body.leg_count {
++        let leg = r.body.legs[l];
++        if leg.upper == leg.foot {
++            continue;
++        }
++        let name = r.body.parts[leg.upper].name;
++        let Some((st, side)) = (0..super::super::STATIONS)
++            .flat_map(|s| [(s, 0), (s, 1)])
++            .find(|&(s, k)| LIMB_NAMES[s][k][0] == name)
++        else {
++            continue;
++        };
++        let was = half(&r.body.parts[leg.upper]);
++        let girth = was.y;
++        let drives = Some(st) == rearmost;
++        let more = if drives { tuning::bred_drive() } else { one };
++        let thigh = tuning::bred_thigh().mul(more);
++        cut(
++            &mut r.body.parts[leg.upper],
++            v3(one, thigh, thigh),
++            V3::ZERO,
++        );
++        let shin = tuning::bred_shin();
++        cut(&mut r.body.parts[leg.foot], v3(one, shin, shin), V3::ZERO);
++        if !drives && Some(st) != foremost {
++            continue;
++        }
++        // The haunch, or the shoulder: down the top of the thigh from the
++        // hip, and never bigger than the trunk it sits on.
++        let bulk = girth
++            .mul(tuning::bred_root().mul(more))
++            .min(p.half_h.mul(chest.0));
++        let long = was.x.mul(tuning::bred_root_long());
++        let axis = r.body.axes[leg.upper];
++        r.along(
++            ROOTS[st][side],
++            leg.hip,
++            axis.scale(long.mul(fx(3, 5))),
++            axis,
++            v3(long, bulk, bulk.mul(fx(4, 5))),
++        );
++    }
++
++    // The head.
++    if let Some(i) = head {
++        let skull = r.body.parts[i];
++        let h = half(&skull);
++        let c = skull.shape.min.add(skull.shape.max).scale(fx(1, 2));
++        // How far it goes past the skull, and how far back into it, so the
++        // two are one head.
++        let past = h.x.mul(tuning::bred_muzzle());
++        let into = h.x.mul(fx(2, 5));
++        let thick = tuning::bred_muzzle_thick();
++        let long = past.add(into).mul(fx(1, 2));
++        let m = v3(long, h.y.mul(thick), h.z.mul(thick));
++        let at = v3(
++            c.x.add(h.x).add(past).sub(long),
++            c.y,
++            c.z.sub(h.z.mul(fx(1, 5))),
++        );
++        let n = r.part(MUZZLE, skull.shape.bone, at.sub(m), at.add(m));
++        r.body.axes[n] = r.body.axes[i];
++        if let Some(j) = jaw {
++            let part = &mut r.body.parts[j];
++            // From its hinge to the muzzle's end.
++            let long = half(part).x;
++            let k = one.add(past.div(long.add(long).max(fx(1, 1000))));
++            cut(
++                part,
++                v3(k, thick.mul(fx(5, 4)).min(one), one),
++                v3(past.mul(fx(1, 2)), Fx::ZERO, Fx::ZERO),
++            );
++        }
++    }
++}
+diff --git a/crates/sim/src/breed/ecology.rs b/crates/sim/src/breed/ecology.rs
+index 22d72d91..8b834d6b 100644
+--- a/crates/sim/src/breed/ecology.rs
++++ b/crates/sim/src/breed/ecology.rs
+@@ -1105,7 +1105,7 @@ impl Model {
+             .map(|&i| {
+                 (
+                     Shape::of(&self.members[i].genome),
+-                    Silhouette::of(&self.members[i].genome),
++                    Silhouette::of_plan(&self.members[i].genome),
+                 )
+             })
+             .collect();
+@@ -1164,7 +1164,7 @@ impl Model {
+                 gates.cheap += 1;
+                 continue;
+             }
+-            let (sh, sil) = (Shape::of(&g), Silhouette::of(&g));
++            let (sh, sil) = (Shape::of(&g), Silhouette::of_plan(&g));
+             if kept.iter().any(|(k, ks)| {
+                 shape::distance(&sh, k) < MIN_APART
+                     || shape::silhouette_distance(&sil, ks) < MIN_SILHOUETTE
+diff --git a/crates/sim/src/breed/posture.rs b/crates/sim/src/breed/posture.rs
+index 3e001a0d..4ef82c7a 100644
+--- a/crates/sim/src/breed/posture.rs
++++ b/crates/sim/src/breed/posture.rs
+@@ -903,8 +903,10 @@ impl Solver<'_> {
+                     // A head that is the front of the body is lifted as
+                     // the trunk is.
+                     head = self.g.head != HeadKind::Merged
+-                        && (matches!(part.name, "head" | "jaw" | "neck")
+-                            || part.name.starts_with("horn"));
++                        && (matches!(
++                            part.name,
++                            "head" | "jaw" | "neck" | super::build::flesh::MUZZLE
++                        ) || part.name.starts_with("horn"));
+                     ahead = body.centre(i).x > body.at(0).x;
+                 }
+             }
+diff --git a/crates/sim/src/breed/search.rs b/crates/sim/src/breed/search.rs
+index 719aec4d..eb33987b 100644
+--- a/crates/sim/src/breed/search.rs
++++ b/crates/sim/src/breed/search.rs
+@@ -935,7 +935,7 @@ impl Breeding<'_> {
+             {
+                 continue;
+             }
+-            let (sh, sil) = (Shape::of(&g), Silhouette::of(&g));
++            let (sh, sil) = (Shape::of(&g), Silhouette::of_plan(&g));
+             if kept.iter().any(|(k, ks)| {
+                 shape::distance(&sh, k) < MIN_APART
+                     || shape::silhouette_distance(&sil, ks) < MIN_SILHOUETTE
+@@ -1004,12 +1004,12 @@ fn replacement(
+     let cells_used: Vec<Cell> = held.iter().map(|h| h.cell).collect();
+     let kept: Vec<(Shape, Silhouette)> = held
+         .iter()
+-        .map(|h| (Shape::of(&h.genome), Silhouette::of(&h.genome)))
++        .map(|h| (Shape::of(&h.genome), Silhouette::of_plan(&h.genome)))
+         .collect();
+     let sils = |slots: &[Option<Held>]| -> Vec<Option<Silhouette>> {
+         slots
+             .iter()
+-            .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
++            .map(|h| h.as_ref().map(|h| Silhouette::of_plan(&h.genome)))
+             .collect()
+     };
+     let st = Picks {
+@@ -1248,7 +1248,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
+     // What each candidate looks like, built once: a body each.
+     let silhouettes = |held: &[Option<Held>]| -> Vec<Option<Silhouette>> {
+         held.iter()
+-            .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
++            .map(|h| h.as_ref().map(|h| Silhouette::of_plan(&h.genome)))
+             .collect()
+     };
+     let want_sil = silhouettes(&a.wants);
+@@ -1295,7 +1295,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
+         }
+         let Some((i, _, _, h)) = pick else { break };
+         chosen[i] = Some(h);
+-        kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
++        kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
+         held.push(h);
+     }
+     let mut out: Vec<Entry> = Vec::new();
+@@ -1319,7 +1319,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
+         };
+         out.push(entry(place, h, ""));
+         cells_used.push(h.cell);
+-        kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
++        kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
+         held.push(h);
+     }
+     out.into_iter().zip(held).collect()
+@@ -1378,14 +1378,14 @@ fn with_magic<'a>(
+         if !gone.contains(&i) {
+             out.push(e.clone());
+             cells_used.push(h.cell);
+-            kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
++            kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
+             held.push(h);
+         }
+     }
+     let magic_sil: Vec<Option<Silhouette>> = a
+         .magic
+         .iter()
+-        .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
++        .map(|h| h.as_ref().map(|h| Silhouette::of_plan(&h.genome)))
+         .collect();
+     let each = |n: usize, set: super::habitat::SchoolSet| n.div_ceil(set.schools().count().max(1));
+     let mut chosen_magic = Magical {
+@@ -1502,7 +1502,7 @@ impl<'a> Magical<'a> {
+             };
+             out.push(entry(self.place, h, ""));
+             cells_used.push(h.cell);
+-            kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
++            kept.push((Shape::of(&h.genome), Silhouette::of_plan(&h.genome)));
+             held.push(h);
+             taken += 1;
+         }
+diff --git a/crates/sim/src/breed/shape.rs b/crates/sim/src/breed/shape.rs
+index 91421e75..99b2caea 100644
+--- a/crates/sim/src/breed/shape.rs
++++ b/crates/sim/src/breed/shape.rs
+@@ -366,9 +366,20 @@ fn covered(boxes: &[([V3; 3], V3, V3)], free: usize, at: [Fx; 3]) -> bool {
+ }
+ 
+ impl Silhouette {
+-    /// The silhouette of the body a genome builds, standing at rest.
++    /// The silhouette of the body a genome builds, standing at rest: what a
++    /// player sees.
+     pub fn of(g: &Genome) -> Silhouette {
+-        let body = super::build::body(g);
++        Silhouette::of_body(&super::build::body(g))
++    }
++
++    /// The silhouette of its plan alone ([`super::build::plan_body`]): what
++    /// the search and the ecology keep creatures apart by, so that fleshing
++    /// a baked row never changes which rows are baked.
++    pub fn of_plan(g: &Genome) -> Silhouette {
++        Silhouette::of_body(&super::build::plan_body(g))
++    }
++
++    fn of_body(body: &super::build::Body) -> Silhouette {
+         let mut boxes: Vec<([V3; 3], V3, V3)> = Vec::new();
+         let (mut lo, mut hi) = (
+             V3::new(Fx::from_int(1000), Fx::from_int(1000), Fx::from_int(1000)),
+diff --git a/crates/sim/src/breed/strike.rs b/crates/sim/src/breed/strike.rs
+index 07e21d83..84dd6f4f 100644
+--- a/crates/sim/src/breed/strike.rs
++++ b/crates/sim/src/breed/strike.rs
+@@ -1359,7 +1359,7 @@ pub const BODY_TELL: Fx = fx(1, 16);
+ /// **A school's indicator** (`organ::indicators`): a part that shows what a
+ /// body is and weighs nothing, stands on nothing and is never what strikes, so
+ /// no measure of the body's mass, clearance or kit counts it.
+-pub(super) fn decoration(name: &str) -> bool {
++pub fn decoration(name: &str) -> bool {
+     name.starts_with("look.")
+ }
+ 
+diff --git a/crates/sim/src/oven.rs b/crates/sim/src/oven.rs
+index f8aa0065..438a3a47 100644
+--- a/crates/sim/src/oven.rs
++++ b/crates/sim/src/oven.rs
+@@ -1711,6 +1711,24 @@ scalars! {
+     // 2026-12-23). Appended, as every knob above is.
+     LedgeLean,            "Ledge",    "Hanging, held out from the rim by the rock under it at most (m)", Fixed, 0, fx(2,1);
+     LedgeUnder,           "Ledge",    "Caught from under an overhanging rim, the body's middle at most this far in (m)", Fixed, 0, fx(2,1);
++    // **Flesh** (`breed::build::flesh`, 2026-12-24, the owner: "all still just
++    // glue blocks"): how a bred body's boxes taper. Appended.
++    BredThigh,        "Bred creatures", "A leg's thigh is this many times the leg's own thickness", Fixed, fx(1,1), fx(4,1);
++    BredShin,         "Bred creatures", "A leg's shin is this many times the leg's own thickness", Fixed, fx(1,4), fx(2,1);
++    BredDrive,        "Bred creatures", "The rearmost pair's thighs and haunches are this much thicker again", Fixed, fx(1,1), fx(3,1);
++    BredRoot,         "Bred creatures", "A haunch or a shoulder is this many times its leg's thickness", Fixed, fx(1,2), fx(6,1);
++    BredRootLong,     "Bred creatures", "and runs this share of the way down the thigh", Fixed, fx(1,10), fx(1,1);
++    BredChestDeep,    "Bred creatures", "A chest is this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
++    BredBellyDeep,    "Bred creatures", "A belly is this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
++    BredHipsDeep,     "Bred creatures", "Hips are this many times the depth of the trunk", Fixed, fx(1,2), fx(3,1);
++    BredChestWide,    "Bred creatures", "A chest is this many times the width of the trunk", Fixed, fx(1,2), fx(2,1);
++    BredHipsWide,     "Bred creatures", "Hips are this many times the width of the trunk", Fixed, fx(1,4), fx(2,1);
++    BredChestRound,   "Bred creatures", "A chest is at least this share as deep as the trunk is wide", Fixed, 0, fx(2,1);
++    BredFleshHang,    "Bred creatures", "The share of a trunk's added depth that hangs under it", Fixed, 0, fx(1,2);
++    BredNeckBase,     "Bred creatures", "A neck at the shoulders is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
++    BredNeckTop,      "Bred creatures", "A neck at the head is this many times its own thickness", Fixed, fx(1,2), fx(3,1);
++    BredMuzzle,       "Bred creatures", "A muzzle goes past the skull by this share of half its length", Fixed, 0, fx(2,1);
++    BredMuzzleThick,  "Bred creatures", "A muzzle is this share of the skull's thickness", Fixed, fx(1,5), fx(1,1);
+ }
+ 
+ // ---------------------------------------------------------------------------
+diff --git a/crates/sim/src/tuned.rs b/crates/sim/src/tuned.rs
+index e0f33851..fb8586dc 100644
+--- a/crates/sim/src/tuned.rs
++++ b/crates/sim/src/tuned.rs
+@@ -7,7 +7,7 @@
+ //! frame counts are frames. See `oven::Unit`.
+ 
+ #[rustfmt::skip]
+-pub const SCALARS: [i32; 1015] = [
++pub const SCALARS: [i32; 1031] = [
+           458752, // movement.walk_speed = 7
+           131072, // movement.walk_speed,_guarding = 2
+           196608, // movement.walk_speed,_crouching = 3
+@@ -1023,6 +1023,22 @@ pub const SCALARS: [i32; 1015] = [
+               15, // shadow_reaver.sentence,_the_echo_is_at_most_this_share_of_his_full_bar_(%) = 15
+            65536, // ledge.hanging,_held_out_from_the_rim_by_the_rock_under_it_at_most_(m) = 1
+            52429, // ledge.caught_from_under_an_overhanging_rim,_the_body's_middle_at_most_this_far_in_(m) = 0.8
++           81920, // bred_creatures.a_leg's_thigh_is_this_many_times_the_leg's_own_thickness = 1.25
++           36045, // bred_creatures.a_leg's_shin_is_this_many_times_the_leg's_own_thickness = 0.55
++           88474, // bred_creatures.the_rearmost_pair's_thighs_and_haunches_are_this_much_thicker_again = 1.35
++          140902, // bred_creatures.a_haunch_or_a_shoulder_is_this_many_times_its_leg's_thickness = 2.15
++           39322, // bred_creatures.and_runs_this_share_of_the_way_down_the_thigh = 0.6
++          101581, // bred_creatures.a_chest_is_this_many_times_the_depth_of_the_trunk = 1.55
++           72090, // bred_creatures.a_belly_is_this_many_times_the_depth_of_the_trunk = 1.1
++           45875, // bred_creatures.hips_are_this_many_times_the_depth_of_the_trunk = 0.7
++           73400, // bred_creatures.a_chest_is_this_many_times_the_width_of_the_trunk = 1.12
++           45875, // bred_creatures.hips_are_this_many_times_the_width_of_the_trunk = 0.7
++           62259, // bred_creatures.a_chest_is_at_least_this_share_as_deep_as_the_trunk_is_wide = 0.95
++           22938, // bred_creatures.the_share_of_a_trunk's_added_depth_that_hangs_under_it = 0.35
++           88474, // bred_creatures.a_neck_at_the_shoulders_is_this_many_times_its_own_thickness = 1.35
++           62259, // bred_creatures.a_neck_at_the_head_is_this_many_times_its_own_thickness = 0.95
++           43909, // bred_creatures.a_muzzle_goes_past_the_skull_by_this_share_of_half_its_length = 0.67
++           38011, // bred_creatures.a_muzzle_is_this_share_of_the_skull's_thickness = 0.58
+ ];
+ 
+ #[rustfmt::skip]
+diff --git a/crates/sim/src/tuning.rs b/crates/sim/src/tuning.rs
+index 67b49647..858331ef 100644
+--- a/crates/sim/src/tuning.rs
++++ b/crates/sim/src/tuning.rs
+@@ -5160,6 +5160,86 @@ pub fn breed_swim_speed() -> Fx {
+     Fx::from_raw(oven::scalar(Scalar::BreedSwimSpeed))
+ }
+ 
++/// How thick a thigh is, of its leg's own thickness.
++pub fn bred_thigh() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredThigh))
++}
++
++/// How thick a shin is, of its leg's own thickness.
++pub fn bred_shin() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredShin))
++}
++
++/// How much more of a leg the pair that drives a body has.
++pub fn bred_drive() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredDrive))
++}
++
++/// How thick the mass where a leg meets the trunk is, of the leg's own thickness.
++pub fn bred_root() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredRoot))
++}
++
++/// How far down the thigh that mass runs, as a share of it.
++pub fn bred_root_long() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredRootLong))
++}
++
++/// How deep the chest is, of the trunk's own depth.
++pub fn bred_chest_deep() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredChestDeep))
++}
++
++/// How deep the belly is, of the trunk's own depth.
++pub fn bred_belly_deep() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredBellyDeep))
++}
++
++/// How deep the hips are, of the trunk's own depth.
++pub fn bred_hips_deep() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredHipsDeep))
++}
++
++/// How wide the chest is, of the trunk's own width.
++pub fn bred_chest_wide() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredChestWide))
++}
++
++/// How wide the hips are, of the trunk's own width.
++pub fn bred_hips_wide() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredHipsWide))
++}
++
++/// How deep a chest is at the least, of the trunk's width.
++pub fn bred_chest_round() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredChestRound))
++}
++
++/// How much of the depth a trunk gains is under it, not over its back.
++pub fn bred_flesh_hang() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredFleshHang))
++}
++
++/// How thick a neck is where it leaves the shoulders.
++pub fn bred_neck_base() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredNeckBase))
++}
++
++/// How thick a neck is where it meets the head.
++pub fn bred_neck_top() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredNeckTop))
++}
++
++/// How far a muzzle goes past the skull, of half the skull's length.
++pub fn bred_muzzle() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredMuzzle))
++}
++
++/// How thick a muzzle is, of the skull it comes out of.
++pub fn bred_muzzle_thick() -> Fx {
++    Fx::from_raw(oven::scalar(Scalar::BredMuzzleThick))
++}
++
+ /// How deep a land creature wades, as a share of its height.
+ pub fn breed_wade_share() -> Fx {
+     Fx::from_raw(oven::scalar(Scalar::BreedWadeShare))
+diff --git a/scripts/bred-before-after.py b/scripts/bred-before-after.py
+new file mode 100644
+index 00000000..b6e741f3
+--- /dev/null
++++ b/scripts/bred-before-after.py
+@@ -0,0 +1,67 @@
++"""Draw kinds before and after a change to the builder, one scale a kind.
++
++    ./target/release/breedcheck bred all > before.txt      (the old build)
++    ./target/release/breedcheck bred all > after.txt       (the new one)
++    python3 scripts/bred-before-after.py . before.txt after.txt 7,24,17 out.png
++
++A row is the side view, the front three-quarter and the rear three-quarter of
++the boxes a blow is tested against, at rest. A last argument draws them flat
++black. It reads the dump `scripts/bred-sheet.py` does."""
++import sys,importlib.util,numpy as np
++from PIL import Image,ImageDraw
++sys.dont_write_bytecode=True
++R=sys.argv[1]; a,b,rows,out=sys.argv[2],sys.argv[3],[int(x) for x in sys.argv[4].split(',')],sys.argv[5]
++sil=len(sys.argv)>6
++av=sys.argv; sys.argv=av[:1]
++sp=importlib.util.spec_from_file_location('bs',R+'/scripts/breed-sheet.py'); bs=importlib.util.module_from_spec(sp); sp.loader.exec_module(bs); sys.argv=av
++def load(p):
++    d={};cur=None
++    for l in open(p):
++        if l.startswith('creature'): cur=int(l.split()[2]); d[cur]=[]
++        elif l.startswith('obox') and cur is not None:
++            t=l.split(); n=len(t)-9
++            d[cur].append((t[1],' '.join(t[2:n]),*map(float,t[n:])))
++    return d
++FACES=[(0,1,3,2),(4,5,7,6),(0,1,5,4),(2,3,7,6),(0,2,6,4),(1,3,7,5)]
++def view(boxes,yaw,tilt,W,H,scale,cx,gy):
++    img=np.full((H,W,3),244,np.uint8); z=np.full((H,W),-1e9)
++    ca,sa=np.cos(np.radians(yaw)),np.sin(np.radians(yaw)); ct,st=np.cos(np.radians(tilt)),np.sin(np.radians(tilt))
++    for b in boxes:
++        P=np.array(bs.corners(b)); x,y,w=P[:,0],P[:,1],P[:,2]
++        X=x*ca+w*sa; D=-x*sa+w*ca; Y=y*ct-D*st*1.0; Dp=D*ct+y*st
++        S=np.stack([cx+X*scale,gy-Y*scale,Dp],1)
++        nm=b[1]
++        col=np.array((205,95,70) if nm.startswith(('head','jaw')) else (120,160,170) if nm in('frill','sail','shell','ridge') else (150,140,120) if '.' in nm else (185,165,130))
++        cen=P.mean(0)
++        for f in FACES:
++            q=P[list(f)]; n=q.mean(0)-cen; n=n/(np.linalg.norm(n)+1e-9)
++            k=0.62+0.38*max(0,n[1])+0.12*n[0]+0.12*n[2]
++            if sil:k=.35;c=(30,30,40)
++            else:c=np.clip(col*k,0,255)
++            s=S[list(f)]
++            for t in((0,1,2),(0,2,3)):
++                A,B,C=s[t[0]],s[t[1]],s[t[2]]
++                x0,x1=int(max(0,min(A[0],B[0],C[0]))),int(min(W-1,max(A[0],B[0],C[0])+1))
++                y0,y1=int(max(0,min(A[1],B[1],C[1]))),int(min(H-1,max(A[1],B[1],C[1])+1))
++                if x1<x0 or y1<y0: continue
++                xx,yy=np.meshgrid(np.arange(x0,x1+1),np.arange(y0,y1+1))
++                d=(B[0]-A[0])*(C[1]-A[1])-(C[0]-A[0])*(B[1]-A[1])
++                if abs(d)<1e-9: continue
++                u=((xx-A[0])*(C[1]-A[1])-(C[0]-A[0])*(yy-A[1]))/d; v=((B[0]-A[0])*(yy-A[1])-(xx-A[0])*(B[1]-A[1]))/d
++                zz=A[2]+u*(B[2]-A[2])+v*(C[2]-A[2])
++                m=(u>=0)&(v>=0)&(u+v<=1)&(zz>z[y0:y1+1,x0:x1+1])
++                z[y0:y1+1,x0:x1+1][m]=zz[m]; img[y0:y1+1,x0:x1+1][m]=c
++    return Image.fromarray(img)
++A,B=load(a),load(b)
++W,H=620,400;V=((0,3),(-50,18),(130,18))
++im=Image.new('RGB',(W*3,H*2*len(rows)),(244,244,244)); dr=ImageDraw.Draw(im)
++for r,k in enumerate(rows):
++    allp=np.array([c for bx in A[k]+B[k] for c in bs.corners(bx)]); ext=max(allp[:,0].max()-allp[:,0].min(),(allp[:,1].max())*1.5,1e-3)
++    sc=W*.86/ext; mx=(allp[:,0].max()+allp[:,0].min())/2
++    for j,d in enumerate((A,B)):
++        for i,(yw,tl) in enumerate(V):
++            c=np.cos(np.radians(yw)); 
++            v=view(d[k],yw,tl,W,H,sc*(1 if i==0 else .9),W/2-mx*c*sc,H-(40 if i==0 else 120))
++            im.paste(v,(i*W,(2*r+j)*H))
++        dr.text((8,(2*r+j)*H+8),f"kind {k} {'BEFORE' if j==0 else 'AFTER'} ({len(d[k])} boxes)",fill=(0,0,0))
++im.save(out)

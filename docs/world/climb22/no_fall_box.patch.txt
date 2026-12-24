@@ -1,0 +1,21 @@
+diff --git a/crates/sim/src/underfall/layout.rs b/crates/sim/src/underfall/layout.rs
+index eb8f3d88..790f3485 100644
+--- a/crates/sim/src/underfall/layout.rs
++++ b/crates/sim/src/underfall/layout.rs
+@@ -983,16 +983,6 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
+             },
+         });
+     }
+-    // The great fall and the small one: a column of water off the tip of
+-    // each notch in the rent (a stand-in: the renderer draws a falling
+-    // river), a couple of metres past it.
+-    for (f, depth) in super::rent::FALLS.iter().zip([12, 6]) {
+-        out.push(boxm(
+-            [f.x[0], 0, f.tip + 2],
+-            [f.x[1], SHELF_TOP, f.tip + 2 + depth],
+-            Material::Water,
+-        ));
+-    }
+     // **The spill**: the channel a small fall will run down, 6 m wide, cut
+     // in the Lip's own face at the foot of the way (x 44..50), 45 m into the
+     // plain: a rib of wet rock for now, an outline that leans back as it rises

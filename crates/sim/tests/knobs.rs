@@ -90,7 +90,7 @@ const LEVEL_DATA: &[&str] = &[
     "hole.rs",
     "marks.rs",
     "nest.rs",
-    // The run (`open/run.rs`): the scores of its three animals, times and
+    // The run (`open/run.rs`): the scores of its two scenes, times and
     // points on the lid; judged by `tests/shelf_run.rs`.
     "run.rs",
     "seep.rs",
@@ -229,6 +229,10 @@ const LEVEL_DATA: &[&str] = &[
     // level data and reading time, not a feel number; judged by
     // `tests/underfall_orders.rs`.
     "orders.rs",
+    // The roof's geology (`underfall/geology.rs`): where its cracks, folds,
+    // roots and great crystals are; level data, drawn only, judged from
+    // pictures and by its own tests.
+    "geology.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
