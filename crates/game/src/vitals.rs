@@ -60,6 +60,8 @@ pub struct Panel;
 #[derive(Component)]
 pub struct Name;
 #[derive(Component)]
+pub struct Plate;
+#[derive(Component)]
 pub struct Heart;
 #[derive(Component)]
 pub struct Track(usize);
@@ -388,33 +390,34 @@ pub fn score(mut commands: Commands) {
         .with_children(|row| {
             let font = typeface::reading(look::SCORE.0);
             row.spawn((
-                Text::new(""),
-                font.clone(),
-                typeface::SHADOW,
                 Node {
                     padding: UiRect::axes(Val::Px(12.0), Val::Px(1.0)),
                     ..default()
                 },
                 BackgroundColor(Color::NONE),
                 BorderRadius::all(Val::Px(8.0)),
-                ScoreRoot,
+                Plate,
             ))
-            .with_children(|text| {
-                for i in 0..sim::state::MAX_PLAYERS {
-                    text.spawn((
-                        TextSpan::new(""),
-                        font.clone(),
-                        TextColor(Color::NONE),
-                        Score(i),
-                    ));
-                }
+            .with_children(|plate| {
+                plate
+                    .spawn((Text::new(""), font.clone(), typeface::SHADOW, ScoreRoot))
+                    .with_children(|text| {
+                        for i in 0..sim::state::MAX_PLAYERS {
+                            text.spawn((
+                                TextSpan::new(""),
+                                font.clone(),
+                                TextColor(Color::NONE),
+                                Score(i),
+                            ));
+                        }
+                    });
             });
         });
 }
 
 /// The dark the score stands on, where there is a score: its two colours are
 /// near those of sand and sky.
-pub fn plate(sim: Res<crate::Sim>, mut score: Query<&mut BackgroundColor, With<ScoreRoot>>) {
+pub fn plate(sim: Res<crate::Sim>, mut score: Query<&mut BackgroundColor, With<Plate>>) {
     let dark = if hud::versus(&sim.cur) {
         look::PLATE
     } else {

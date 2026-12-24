@@ -64,13 +64,17 @@ pub fn warm(trial: Res<Trial>, front: Res<crate::front::Front>, mut contexts: Eg
         return;
     }
     if let Some(ctx) = contexts.try_ctx_mut() {
-        ctx.fonts(|f| {
-            for cut in CUTS {
-                let face = crate::front::words(cut);
-                f.layout_no_wrap("0123456789".into(), face, egui::Color32::WHITE);
-            }
-        });
+        cut(ctx);
     }
+}
+
+fn cut(ctx: &egui::Context) {
+    ctx.fonts(|f| {
+        for size in CUTS {
+            let face = crate::front::words(size);
+            f.layout_no_wrap("0123456789".into(), face, egui::Color32::WHITE);
+        }
+    });
 }
 
 /// **A number with its heavy dark edge**, its middle at `at`: egui has no
@@ -287,12 +291,40 @@ pub fn draw(
 mod tests {
     use super::*;
 
+    /// **Nothing vanishes while a number shrinks**: the figures once cut, no
+    /// size asks egui for a new picture of its letters, the frame after which
+    /// everything egui draws would be missing.
+    #[test]
+    fn a_shrinking_number_needs_no_new_figures() {
+        let ctx = egui::Context::default();
+        crate::front::dress(&ctx);
+        for picture in 0..80u32 {
+            let input = egui::RawInput::default();
+            let out = ctx.run(input, |ctx| {
+                if picture > 0 {
+                    cut(ctx);
+                }
+                if picture > 1 {
+                    let painter = ctx.layer_painter(egui::LayerId::background());
+                    let px = 90.0 - picture as f32;
+                    let at = egui::pos2(100.0, 100.0);
+                    stamp(&painter, at, format!("{}", 1234567890u32), px, CREAM, 1.0);
+                }
+            });
+            assert!(
+                picture < 2 || out.textures_delta.set.is_empty(),
+                "picture {picture}"
+            );
+        }
+    }
+
     /// **What thirty-two numbers cost**: the most there can be up at once,
     /// laid, stamped and turned into triangles. Printed, and held to a small
     /// part of a frame.
     #[test]
     fn thirty_two_numbers_are_cheap() {
         let ctx = egui::Context::default();
+        crate::front::dress(&ctx);
         let input = || egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -310,14 +342,7 @@ mod tests {
                 for i in 0..view::hits::NUMBERS as u32 {
                     let at = egui::pos2(100.0 + 30.0 * i as f32, 300.0);
                     let px = 40.0 + 2.0 * (i % 12) as f32;
-                    stamp(
-                        &painter,
-                        at,
-                        format!("{}", 100 + i),
-                        egui::FontId::proportional(px),
-                        CREAM,
-                        1.0,
-                    );
+                    stamp(&painter, at, format!("{}", 100 + i), px, CREAM, 1.0);
                 }
             });
             let shapes = ctx.tessellate(out.shapes, out.pixels_per_point);
