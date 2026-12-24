@@ -5635,6 +5635,17 @@ pub fn breed_swarm_rate() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwarmRate))
 }
 
+/// How far off a solid's face a swarm's members stay, metres.
+pub fn breed_swarm_shy() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmShy))
+}
+
+/// How steeply a swarm's members fan back round the end of a solid: metres
+/// less held back for each metre past it.
+pub fn breed_swarm_fan() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmFan))
+}
+
 /// How far a swarm's members wander, as a share of its spread.
 pub fn breed_swarm_buzz() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwarmBuzz))

@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1119] = [
+pub const SCALARS: [i32; 1121] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -988,6 +988,8 @@ pub const SCALARS: [i32; 1119] = [
            32768, // breeding.a_swimmer_with_less_than_this_share_of_its_health_is_hurt:_it_stays_deep_and_comes_up_in_turns = 0.5
              360, // breeding.a_hurt_or_fleeing_swimmer_comes_up_once_in = 360
               90, // breeding.and_stays_up_(a_reaction_and_a_swing_at_the_least:_15_and_24) = 90
+           16384, // breeding.a_swarm's_members_stay_this_far_off_the_face_of_what_is_solid_(m) = 0.25
+           65536, // breeding.past_the_end_of_it_they_fan_back_round_at_this_many_metres_back_a_metre_along_(less,_the_wider) = 1
            49152, // water.a_shot_under_water_travels_at_(x_speed) = 0.75
            39322, // water.a_shot's_damage_fades_under_water_to_no_less_than_(x_damage) = 0.6
           655360, // water.a_shot's_damage_is_at_its_least_after_this_much_water_along_its_path_(m) = 10
