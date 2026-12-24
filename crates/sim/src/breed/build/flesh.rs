@@ -36,9 +36,10 @@ fn fx(n: i32, d: i32) -> Fx {
     Fx::ratio(n, d)
 }
 
-/// The rows of the baked table that wear it. Row 29 is made for it too, and
-/// waits for its skin (`game::bredskin`) to be baked on the new boxes: put it
-/// in here with that skin, not before.
+/// The rows of the baked table that wear it. A row goes in with its skin
+/// (`game::bredskin`) baked on the new boxes, in one commit.
+/// Row 29 is made for it, and waits for the Creature lead: fleshed, it hit
+/// about twice as hard.
 const FLESHED: &[usize] = &[7, 17, 24];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds

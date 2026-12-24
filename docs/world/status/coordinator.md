@@ -2318,3 +2318,15 @@ Underfall round 13 goes now.
   four causes of slow gates mended. BUILD ALERT relayed: 11.0 min, the
   lead's helper built beside its gate.
 - Each lead runs ./scripts/warm.sh once after merging this.
+
+## 2026-12-24 07:22 UTC — Look's offer 21 merged (row 24's skin, faces)
+
+- Merged whole (fast-forward): `claude/world-picture` 497fe023, gated at
+  that commit on the line 6f449130: PASS 433 s, 3464 passed, TIMING OK.
+  Row 24's first grown skin; four faces by genes; school colour as a cap.
+  Its first form (dc9f2f01) was held: row 29 fleshed hits the Reaver
+  twice as hard; 29 stays on its old boxes.
+- ON THE LINE AND WRONG since 6f449130: the Reaver's main cut passes
+  short animals when it dips (528 to 452 wins). Engine mends it first.
+- Creature's c6a3cdf3 (fifteen bodies, two herds) conflicted with the
+  line in tuned.rs and the feel log; sent back.
