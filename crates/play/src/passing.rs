@@ -215,8 +215,14 @@ fn sound_word(name: &str) -> Option<String> {
         "gust" => "a gust".into(),
         "scrape" => format!("something scraping on {}", w.next().unwrap_or("the ground")),
         "roar" => "a roar".into(),
+        "shot" => "something shooting".into(),
         "flesh" | "hide" | "plate" | "shield" => "a blow landing".into(),
-        other => format!("a knock on {other}"),
+        "rumble" => "a rumble".into(),
+        "crackle" => "crackling".into(),
+        "wet" => "a wet sound".into(),
+        m @ ("stone" | "rock" | "earth" | "grass" | "sand" | "snow" | "ash" | "peat" | "water"
+        | "wood") => format!("a knock on {m}"),
+        _ => "a sound".into(),
     })
 }
 
