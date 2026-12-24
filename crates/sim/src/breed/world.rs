@@ -2743,13 +2743,17 @@ pub fn flash_landed(prev: &crate::World, cur: &crate::World, seat: usize) -> boo
     };
     let ground = cur.terrain();
     let l = &cur.bred.live[slot];
-    let Some(cue) = light_cue(l, cur.frame as i32, cur.map_origin(), &ground) else {
+    let (now, origin) = (cur.frame as i32, cur.map_origin());
+    if light_cue(l, now, origin, &ground).is_none() {
         return false;
-    };
-    let (at, wide) = cue.burst;
-    cue.live
-        && crate::math::wide_flat_dist(at, was.pos)
-            <= wide.add(crate::tuning::body_radius()).add(Fx::ONE)
+    }
+    // What is out of it this frame: the burst, or for one who touches the
+    // gland the gland itself, a frame or two before.
+    let hit = blow_out(l, now, origin, &ground);
+    hit.iter().any(|s| {
+        crate::math::wide_flat_dist(s.at, was.pos)
+            <= s.radius.add(crate::tuning::body_radius()).add(Fx::ONE)
+    })
 }
 
 /// Whether one of a creature's blow spheres reaches a fighter's column.

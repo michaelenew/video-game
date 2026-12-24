@@ -651,6 +651,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("WindFireBurn", 40), // elementalist.wind_on_fire,_air_ball_burns_per_tick = 40
     ("HoldMobility", 10), // champion.hold,_walk_speed_while_holding_(%) = 10
     ("CastGravity", 1835008), // blood_mage.cast,_the_head_falls_at_(m/s2) = 28
+    ("TeachFrom", 524288), // bred_creatures.the_one_that_teaches_the_dodge:_it_opens_with_its_flash_at_anybody_this_near_(m) = 8
     ("ShadowRefusedShow", 18), // reaver.send_shadow,_refusal_shown_(frames) = 18
     ("ShrikeSpeed", 327680), // blood_mage.shrike,_knocked_into_a_plant_this_fast_impales_(m/s) = 5
     ("CreatureWorthElementalist", 55), // creature_worth.elementalist,_damage_on_a_creature_(%) = 55

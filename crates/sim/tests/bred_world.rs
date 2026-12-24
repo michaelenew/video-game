@@ -207,7 +207,7 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
     // east bank, 2026-12-23, and at x 0 exactly four were left in reach. West
     // of the wreck since 2026-12-24: two lairs left the east for it,
     // `homes::SETTLED`.)
-    let (ax, az) = (Fx::from_int(-60), Fx::from_int(105));
+    let (ax, az) = (Fx::from_int(-72), Fx::from_int(130));
     stand(&mut w, ax, az);
     let here = w.players[0].pos;
     let in_reach = homes
@@ -1437,12 +1437,13 @@ fn the_dead_lie_where_they_fell_and_their_clock_runs() {
 #[test]
 fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
     const MITES: usize = 0;
-    const OTHER: usize = 1;
+    const OTHER: usize = 15;
     assert!(world::genome_of(MITES).mind.flocks_to_the_dead());
     let flat = |a: V3, b: V3| sim::math::wide_flat_dist(a, b);
     for (metres, seconds) in [(12, 20), (28, 40)] {
         let mut w = World::bred_hunt([Class::Champion; 2], MITES, 30);
         w.bred.slain &= !(1u64 << OTHER);
+        w.bred.slain |= 1u64 << homes::TEACHER;
         w.players[1].health = 0;
         let step = |w: &mut World, frames: u32| {
             for _ in 0..frames {
@@ -1454,9 +1455,14 @@ fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
         let other = w.bred.slot_of(OTHER).expect("its neighbour is awake");
         let home = w.bred.live[mites].pos();
         let whole = world::swarm_of(&w.bred.live[mites]).unwrap().spread;
-        // The neighbour, dead `metres` from the mites toward the plain.
+        // The neighbour, dead `metres` from the mites on the dry side, by the
+        // foot of the terraces.
         let origin = w.map_origin();
-        let middle = V3::new(origin.x.neg(), home.y, Fx::from_int(96).sub(origin.z));
+        let middle = V3::new(
+            Fx::from_int(60).sub(origin.x),
+            home.y,
+            Fx::from_int(84).sub(origin.z),
+        );
         let way = V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
         let mut at = home.add(way.scale(Fx::from_int(metres)));
         at.y = w

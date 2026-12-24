@@ -7089,6 +7089,11 @@ pub fn teach_warning() -> i32 {
     oven::scalar(Scalar::TeachWarning)
 }
 
+/// How near somebody is when the teacher begins its flash, metres.
+pub fn teach_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::TeachFrom))
+}
+
 /// What the teacher's flash deals.
 pub fn teach_damage() -> i32 {
     oven::scalar(Scalar::TeachDamage)

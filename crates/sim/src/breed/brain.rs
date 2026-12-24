@@ -626,6 +626,17 @@ impl Brain {
                 return self.commit(me, k, rel, bearing, now);
             }
         }
+        // **The teacher opens with its flash, and comes back to it** (the
+        // owner, 2026-12-24: "teach the dodge"): begun when they are far
+        // enough off that they walk into it as it goes off, so the first
+        // thing anybody meets in the cavern is the one that asks for a dodge.
+        if super::homes::teaches(&me.genome)
+            && let Some(k) = me.kind_at(MoveKind::Conjure)
+            && self.last != Some(k)
+            && dist <= tuning::teach_from()
+        {
+            return self.commit(me, k, rel, bearing, now);
+        }
         // How far its stone reaches, if it is a stone creature with a stone
         // that hurts: past it, it walks in rather than rushing.
         let stone_far = (me.genome.organ.magic == super::Magic::Stone)
@@ -982,6 +993,13 @@ impl Brain {
                 self.outside(me.to_own(at))
             };
             let spring = self.reach.mul(tuning::breed_ambush_reach());
+            // The teacher lies still until its flash is what to begin with:
+            // its rush reaches further, and would come first.
+            let spring = if super::homes::teaches(&me.genome) {
+                tuning::teach_from()
+            } else {
+                spring
+            };
             if dist <= spring || self.roused {
                 self.sprung = true;
             } else if self.sprung && dist > spring.mul(tuning::breed_ambush_give_up()) {
