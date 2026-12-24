@@ -764,3 +764,8 @@ Said to nobody yet: the low hill's west shoulder leads nowhere ("a notch with no
 
 **OFFERED (12-24, 23:37Z): 0af43a2a**, the climb's start straight at the fall (`docs/world/offer30/README.md`). Gate PASS 3,657, page PASS. The tree's root
 and Look's climb lights are on the line (49a08112). Next: the blind walks after 26 Dec 01:00Z (the tree's pair, then the climb, both on the line's head).
+
+## HOLDING (12-24, 23:39Z, on the coordinator's word: the week's meter)
+
+No worker running, nothing unpushed. 0af43a2a is in the coordinator's gate. **First next**, when called: that gate's result; the blind walks (after 26 Dec
+01:00Z); then the low hill's west shoulder and rest 6's shoulder. Waiting on the owner: low hill or tall; the hunter's two lines and the salve.
