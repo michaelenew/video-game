@@ -200,30 +200,35 @@ fn go_to_a_seen_landmark_arrives_dry() {
     );
 }
 
-/// **Blindness kept**: a way over ground that has not been on the screen is
-/// not found for the tester, who is told to look round -- and never where the
-/// unseen ground is or how far, which would say that a way is there.
+/// **Blindness kept**: a way over ground that has not been on the screen is not found for the
+/// tester. The walk goes as far as what was seen goes, then says to look round -- and never
+/// where the unseen ground is or how far, which would say that a way is there.
 #[test]
 fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
-    // A landmark has been on the screen (the start reply shows it) but the way
-    // there has not.
+    // A landmark has been on the screen (the start reply shows it) but not all the way there.
     let mut s = underfall();
-    let r = s.run("go waterfall 30s");
-    plain(&r);
-    assert_eq!(reason(&r), "unseen", "{r}");
-    let w = why(&r);
-    println!("{w}");
-    assert_eq!(
-        w, "the way there is not all on ground you have seen; look round first",
-        "no bearing, no distance, nothing else"
-    );
-    assert_eq!(
-        woke(&r)
+    let (mut walked, mut said) = (0u32, None);
+    for _ in 0..40 {
+        let r = s.run("go waterfall 30s");
+        plain(&r);
+        let ran = woke(&r)
             .split("ran=")
             .nth(1)
-            .and_then(|t| t.split('f').next()),
-        Some("0"),
-        "no time spent before it says so"
+            .and_then(|t| t.split('f').next())
+            .and_then(|n| n.parse::<u32>().ok())
+            .expect("frames run");
+        walked += ran;
+        println!("{} {ran} {}", reason(&r), why(&r));
+        if reason(&r) == "unseen" {
+            said = Some(why(&r));
+            break;
+        }
+    }
+    assert!(walked > 0, "it walks as far as the seen ground goes");
+    assert_eq!(
+        said.as_deref(),
+        Some("the way there is not all on ground you have seen; look round first"),
+        "no bearing, no distance, nothing else"
     );
     // A place by its numbers that has never been on the screen: behind us.
     let r = s.run("go -60 -40 30s");

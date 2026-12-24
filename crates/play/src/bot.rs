@@ -84,6 +84,8 @@ const WAIST_OUT: f32 = 0.5;
 const SWIM_OUT_FRAMES: u32 = 900;
 /// A swim out that has come no nearer for this long (frames) is given up.
 const SWIM_STALL: u32 = 240;
+/// A landmark is climbed to from within this, metres (flat); from further it is walked to first.
+const CLIMB_FROM: f32 = 150.0;
 /// A run that ends this far (metres, flat) from where it began has walked.
 const WALKED: f32 = 3.0;
 /// Ground this near (metres) a spot a climb was given up from is that spot.
@@ -625,6 +627,27 @@ impl Session {
                         t.label,
                         (above.abs() / 5.0).round() * 5.0,
                         if above < 0.0 { "below" } else { "above" }
+                    ),
+                );
+            }
+        }
+        // **A climb to a landmark far off is a walk first**: it took the stones nearest the
+        // walker, whatever they led to, and two walkers who woke 560 m from the fall were
+        // brought back up to the ledge they woke on, over and over (2026-12-24).
+        if let (Verb::Climb, Some(t)) = (
+            verb,
+            target.as_ref().filter(|t| !t.plain && t.ent.is_none()),
+        ) {
+            let gap = flat_gap(self.w.players[0].pos.add(self.w.map_origin()), t.at);
+            if gap > CLIMB_FROM {
+                return self.refuse(
+                    "cannot",
+                    format!(
+                        "{} is {:.0} m off: `go {}` first, then `climb {}`",
+                        t.label,
+                        (gap / 10.0).round() * 10.0,
+                        t.label,
+                        t.label
                     ),
                 );
             }

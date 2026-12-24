@@ -379,3 +379,19 @@ fn a_bot_on_a_shelf_over_its_waist_swims_out_too() {
     );
     assert!(ran(&r) > 0, "{r}");
 }
+
+/// From where one wakes, half a kilometre from the fall, `climb waterfall` is a walk first: it
+/// went up the stones nearest, to the ledge one woke on (four times over, two walkers).
+#[test]
+fn a_climb_to_a_far_landmark_says_to_go_there_first() {
+    let mut s = underfall();
+    s.run("step 10");
+    look_round(&mut s);
+    let r = s.run("climb waterfall 60s");
+    assert_eq!(reason(&r), "cannot", "{r}");
+    assert!(
+        why(&r).contains(" m off: `go waterfall` first, then `climb waterfall`"),
+        "{r}"
+    );
+    assert_eq!(ran(&r), 0);
+}
