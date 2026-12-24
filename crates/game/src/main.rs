@@ -107,6 +107,7 @@ mod town;
 mod trophies;
 #[cfg(test)]
 mod trunk_gap;
+mod trunk_stopgap;
 mod tutorial;
 mod typeface;
 mod valley;
