@@ -1399,6 +1399,10 @@ mod tests {
                 );
             }
             for s in &land.segs {
+                // The ends and the middle themselves, where pieces tie.
+                for (x, z) in [s.a, s.b, ((s.a.0 + s.b.0) / 2, (s.a.1 + s.b.1) / 2)] {
+                    same(x, z);
+                }
                 for k in 0..200i64 {
                     let t = roll(1 << 16);
                     let round = [1i64 << 16, 1 << 19, 1 << 22][(k % 3) as usize];
@@ -1406,6 +1410,16 @@ mod tests {
                     same(
                         on(s.a.0, s.b.0) + roll(2 * round) - round,
                         on(s.a.1, s.b.1) + roll(2 * round) - round,
+                    );
+                }
+            }
+            // About every door, where a rim asks after the trail.
+            for p in &land.pads {
+                for _ in 0..2_000 {
+                    let round = 24i64 << 16;
+                    same(
+                        p.door.0.raw() as i64 + roll(2 * round) - round,
+                        p.door.1.raw() as i64 + roll(2 * round) - round,
                     );
                 }
             }
