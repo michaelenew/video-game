@@ -151,7 +151,11 @@ pub fn mist(
         // Under the roof a card stands on the water and never through it:
         // its own soft rim is its foot, where a card cut by the water ends
         // in a ruled line.
-        let rise = if cave { rise.max(radius.1 - half) } else { rise };
+        let rise = if cave {
+            rise.max(radius.1 - half)
+        } else {
+            rise
+        };
         let at = Vec3::new(u * reach, rise, -size.z * 0.5 - m * 0.5 * hash01(s, d, 45));
         // Thinner as it climbs: the foot is where the spray is.
         let strength = gain * (1.0 - 0.6 * fy) * (0.7 + 0.3 * hash01(s, d, 47));
