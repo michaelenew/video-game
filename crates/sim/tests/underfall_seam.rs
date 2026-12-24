@@ -364,6 +364,48 @@ fn two_players_share_a_slab_and_a_rest() {
     assert!(apart > 0.7, "set down on a neighbour");
 }
 
+/// A second body comes on to the rest's middle just as the first arrives: no
+/// frame moves the faller further than the eased way does.
+#[test]
+fn a_body_stepping_on_to_the_middle_late_does_not_jerk_the_faller() {
+    for when in [1, 5, 20, 39, 41, 60, 100] {
+        let mut w = lit(None, 2, 1);
+        let at = rest(&w, 1);
+        let aside = at.add(V3::new(Fx::from_int(-4), Fx::ZERO, Fx::ZERO));
+        put(&mut w, 1, aside);
+        let p = &mut w.players[0];
+        p.pos = at.add(V3::new(Fx::from_int(-12), Fx::from_int(3), Fx::ZERO));
+        p.grounded = false;
+        p.falling_from(p.pos.y);
+        let (mut frames, mut last, mut worst, mut change) = (0, 0.0f32, 0.0f32, 0.0f32);
+        for _ in 0..600 {
+            let was = w.players[0];
+            if was.drawn == when {
+                put(&mut w, 1, at);
+            }
+            idle(&mut w, 1);
+            let p = w.players[0];
+            if was.drawn > 0 {
+                let step = f(p.pos.sub(was.pos).len());
+                if frames > 0 {
+                    change = change.max((step - last).abs());
+                }
+                (last, worst) = (step, worst.max(step));
+                frames += 1;
+            }
+        }
+        println!(
+            "stepped on with {when:3} to go: longest step {worst:.3} m, sharpest change {change:.3} m, last {last:.3} m"
+        );
+        assert!(worst < PEAK / 60.0, "{when}: {worst} m in a frame");
+        assert!(
+            change < 0.15 && last < 0.1,
+            "{when}: change {change}, last {last}"
+        );
+        assert!(w.players[0].grounded && w.players[0].drawn == 0);
+    }
+}
+
 #[test]
 fn a_replay_from_the_middle_of_a_catch_and_a_ride_is_the_same() {
     let mut w = lit(None, 2, 1);

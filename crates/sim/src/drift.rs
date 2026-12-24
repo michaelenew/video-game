@@ -292,7 +292,7 @@ impl World {
     }
 
     /// The seats that are played, by index.
-    fn drift_seats(&self) -> core::ops::Range<usize> {
+    pub(crate) fn drift_seats(&self) -> core::ops::Range<usize> {
         0..(self.seats as usize).clamp(1, MAX_PLAYERS)
     }
 
