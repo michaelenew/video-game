@@ -200,32 +200,35 @@ fn go_to_a_seen_landmark_arrives_dry() {
     );
 }
 
-/// **Blindness kept**: a way over ground that has not been on the screen is
-/// not found for the tester, who is told to look round -- and never where the
-/// unseen ground is or how far, which would say that a way is there.
+/// **Blindness kept**: a way over ground that has not been on the screen is not found for the
+/// tester. The walk goes as far as what was seen goes, then says to look round -- and never
+/// where the unseen ground is or how far, which would say that a way is there.
 #[test]
 fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
-    // A landmark has been on the screen (the start reply shows it) but the way
-    // there has not.
-    let mut s = underfall();
-    let r = s.run("go waterfall 30s");
-    plain(&r);
-    assert_eq!(reason(&r), "unseen", "{r}");
-    let w = why(&r);
-    println!("{w}");
-    assert_eq!(
-        w, "the way there is not all on ground you have seen; look round first",
-        "no bearing, no distance, nothing else"
-    );
-    assert_eq!(
-        woke(&r)
-            .split("ran=")
-            .nth(1)
-            .and_then(|t| t.split('f').next()),
-        Some("0"),
-        "no time spent before it says so"
-    );
+    // From the ledge they wake on, whose foot cannot be seen from its top: it goes down and on.
+    let mut s = Session::new();
+    s.run("start underfall novice; wake -new");
+    s.run("look round");
+    for ask in 0..4 {
+        let r = s.run("go waterfall 90s");
+        plain(&r);
+        assert!(ask > 0 || !woke(&r).contains("ran=0f"), "a first step: {r}");
+        match reason(&r) {
+            "arrived" => break,
+            "unseen" => {
+                assert_eq!(
+                    why(&r),
+                    "the way there is not all on ground you have seen; look round first",
+                    "no bearing, no distance, nothing else"
+                );
+                s.run("look round");
+            }
+            _ => {}
+        }
+        assert!(ask < 3, "not at the fall in four asks: {r}");
+    }
     // A place by its numbers that has never been on the screen: behind us.
+    let mut s = underfall();
     let r = s.run("go -60 -40 30s");
     plain(&r);
     assert_eq!(reason(&r), "unseen", "{r}");
@@ -261,7 +264,10 @@ fn climb_from_the_apron_gets_the_novice_up_the_course() {
     }
     let (_, y1, _) = feet(&s);
     println!("from y {y0:.2} to y {y1:.2}");
-    assert!(y1 - y0 >= 5.0, "only {:.1} m up", y1 - y0);
+    // The first rest: past it the way goes on by a slab that rises under whoever stands on
+    // it, which this climber does not know (`climb_seam.rs` flies that with the pilot).
+    let rest = sim::underfall::seam::RESTS[0].top as f32 / 100.0;
+    assert!(y1 > rest - 0.1, "at y {y1:.1}, the first rest is {rest:.1}");
     // The reply counts the steps and says where it ended.
     let w = why(&r);
     assert!(w.contains("step"), "{w}");
@@ -285,12 +291,6 @@ fn climb_from_the_apron_gets_the_novice_up_the_course() {
 /// pit, and at the end a size, not a verdict on the place.
 #[test]
 fn a_climb_that_ends_says_how_high_the_next_ground_is() {
-    // The old climb's: stepping stones past the landmark's height. The
-    // one-minute climb has slabs there, which `climb waterfall` does not
-    // ride; `climb course` does (`tests/climb_seam.rs`). For Rig to rule.
-    if sim::underfall::seam::LAID {
-        return;
-    }
     let (ax, az) = apron();
     let mut s = underfall();
     stand(&mut s, ax, az - 3.0);
@@ -311,6 +311,16 @@ fn a_climb_that_ends_says_how_high_the_next_ground_is() {
     println!("climbed from y {y0:.2} to y {y1:.2}");
     assert_eq!(reason(&r), "done", "{r}");
     let w = why(&r);
+    if sim::underfall::seam::LAID {
+        // The one-minute climb's stones go to its first rest, and a slab on from there, which
+        // `climb` does not ride: it ends so, with how much higher the target is.
+        assert!(
+            w.contains("the target is ") && w.contains(" m higher"),
+            "{w}"
+        );
+        assert!(y1 > 5.0, "only to y {y1:.1}, under the first rest");
+        return;
+    }
     // Past the fall's own height the climb goes on to the top of the line, and says how it
     // ended without a word of ground it has not seen.
     assert!(w.contains("past the top of waterfall"), "{w}");

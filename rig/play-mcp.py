@@ -64,6 +64,12 @@ def pinned():
     return (os.environ.get("PLAY_START") or "").strip() or None
 
 
+def hands():
+    """Is this slot's walk in hands mode? (rig/slot-start/<PLAY_SLOT>.hands, written by
+    `walks.py ready --hands`.) The game is then run with `--hands`."""
+    return bool(_slot) and os.path.isfile(os.path.join(ROOT, "rig", "slot-start", _slot + ".hands"))
+
+
 def kept_reply(line):
     """`save` from a tester: the rig keeps every walk itself, and a path a tester
     makes up is only somewhere on the machine it should not be writing."""
@@ -73,17 +79,20 @@ def kept_reply(line):
     return None
 
 
+def pin_words(pin):
+    return pin if len(pin.split()) > 1 else pin + " <class>"
+
+
 def pin_reply(pin, line, play):
     """What a pinned slot says to `list`, or to a `start` of another scenario; None = pass on."""
     words = line.split()
     if words and words[0] in ("list", "ls"):
         rep, bad = play.send(line)
         classes = [l for l in rep.split("\n") if l.startswith("classes:")]
-        return "\n".join(["scenario: %s (this slot plays only this one: `start %s <class>`)" % (pin, pin)]
+        return "\n".join(["scenario: %s (this slot plays only this one: `start %s`)" % (pin.split()[0], pin_words(pin))]
                           + classes), bad
     if pin_refuses(pin, line):
-        return ("error pinned: this slot plays only `%s`, not `%s`. Send `start %s <class>`."
-                % (pin, words[1], pin)), True
+        return ("error pinned: this slot plays only `start %s`." % pin_words(pin)), True
     return None
 
 
@@ -150,6 +159,8 @@ def log(kind, text):
             _logf = open(LOGPATH, "a", encoding="utf-8")
             # the first line of every run log names the sight mode (walk-report.py reads it)
             _logf.write("%s SIGHT\n    %s\n" % (now(), SIGHT or "text"))
+            if hands():
+                _logf.write("%s HANDS\n    on\n" % now())
         _logf.write("%s %s\n" % (now(), kind))
         for l in str(text).splitlines() or [""]:
             _logf.write("    " + l + "\n")
@@ -325,9 +336,18 @@ def pin_binary(binpath):
 
 
 def pin_refuses(pin, line):
-    """A `start` of another scenario than the slot's pin (refused, not run)."""
-    words = line.split()
-    return bool(pin and words and words[0] == "start" and len(words) > 1 and words[1] != pin)
+    """Is this a `start` of anything but the pin? A pin that names the class as well
+    (`underfall novice`) is kept word for word: `start underfall top novice` is another
+    walk (a climb's walker went to the roof that way, 2026-12-24). A pin that is only a
+    scenario takes any one class."""
+    want = (pin or "").split()
+    for part in line.split(";") if want else []:
+        words = part.split()
+        if len(words) > 1 and words[0] == "start":
+            said = words[1:]
+            if said != want if len(want) > 1 else (said[0] != want[0] or len(said) > 2):
+                return True
+    return False
 
 
 SELF = os.path.abspath(__file__)
@@ -412,6 +432,7 @@ def main():
             pass
     play = None
     launched = None
+    launched_hands = False
     base = None   # the frame of this run's `start` reply
     played = 0     # frames played since it, summed forward
     last = None   # the latest frame seen
@@ -493,7 +514,8 @@ def main():
                 # progress never does. A `start` the pin refuses is no new walk.
                 newer = stamp(binpath)
                 newer = newer is not None and newer != launched
-                if play is not None and (restart or (is_start and newer)) \
+                switched = hands() != launched_hands
+                if play is not None and (restart or (is_start and (newer or switched))) \
                         and not pin_refuses(pinned(), line):
                     if build_running():
                         berr = wait_rebuild(binpath)
@@ -519,7 +541,9 @@ def main():
                             "isError": berr != STILL_BUILDING}})
                         continue
                     exe, launched = pin_binary(binpath)
-                    play = Play([exe] + (["--sight", SIGHT] if SIGHT else []) + argv)
+                    launched_hands = hands()
+                    play = Play([exe] + (["--sight", SIGHT] if SIGHT else [])
+                                + (["--hands"] if launched_hands else []) + argv)
                     if restart:
                         log("CALL", line)
                         play.greeting, bad = play.reply()

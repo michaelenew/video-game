@@ -1,0 +1,66 @@
+REPORT
+
+1. What I did, in order
+frame 0: started `underfall novice`. Senior hunter spoke; a Brackenmaw (m0, 7000 hp) was about 90 m off; bare hands, no armour.
+frame 60: turned toward the wagon (look +64). Several creatures 120-180 m off; an edge a few metres ahead.
+frame 329: `goto` to the wreck at -34,34. Loot lines listed a boiled jerkin, wheelwright's maul, guard's spear, mail coat.
+frame 345: took the boiled jerkin (`step 2; gear` confirmed).
+frame 366: took the guard's spear (about 45 blows, reach 3.4 m).
+frame 438: took the mail coat (it sets the jerkin down); 600 damage to turn.
+frame 462-1062: `look round`, then watched 600 frames. Senior said "Arm yourself first... Go. That's an order."
+frame 1062-1300: `go waterfall` refused repeatedly ("way not all on ground you have seen"). Walked by hand with `raw w` and `look`; reached a ledge with edges on three sides.
+frame 1470-1929: `climb waterfall` took me up the ledge path to y45, then stopped: "steps end here, a drop of 21 m beside it".
+frame 1969-3769: Brackenmaw "creeping" at a lakestilt herd about 94 m off, for about 1800 frames. It never attacked.
+frame 4185-5362: repeated `climb waterfall`. Each time it returned me to the same y48 ledge over the lake.
+frame 4369, 5460: two hard landings (-38 hp each) when a route or fight bot walked me off a ledge.
+frame 6560: Brackenmaw fed on a dead lakestilt at 73 m. `get away from m0`.
+frame 8307-8368: `go waterfall swim` put me on dry ground in a grass valley. Found a pot of drover's salve (`take salve`; gear shows salves 1/2).
+frame 8448-8808: Brackenmaw came down to 17.8 m, prowling. `get away from m0` at frame 8949.
+frame 8971-9228: fought b11 (small four-legged, quill-fling, rush) with the spear; killed it at frame 9228. Took -13 hp.
+frame 9465-10065: swarm (b19, many 0.1 m bodies) standing about 41 m off. Watched it; did not approach.
+frame 10191-10910: `go course`, `go waterfall`. Fought b23 (two-legged; crack, tailtrip, rush) from 10515 to 10910. Dodged a ground crack with `dodge l` at 10543. Killed it at frame 10910.
+frame 10970-11078: Brackenmaw came back to 58 m. `get away from m0`.
+frame 11145-12188: `climb waterfall` moved me far up a stone path to y4.3, then stopped at another edge.
+frame 12945-13434: `go waterfall` in stages, with `wake new=off`.
+frame 15685: "arrived" at the waterfall base (30.9 m off).
+frame 15910-17013: `climb waterfall` stopped at the base each time: water up to 3 m deep around the next stones; target 128 m higher.
+frame 16079: `go waterfall swim` got me into the pool at the base.
+frame 16658: `hop run 3m` missed; ran off the edge and fell 7 m into water.
+frame 18929: `hop run 0.5s hold 0.6s air forward` also missed; dropped into water.
+frame 19332: `go lid hole` refused ("lid hole is up in the roof, about 130 m above your feet").
+frame 19332-36456: `watch` in long blocks (7200, 7200, 2700 frames). Lakestilt herd walked nearby; Brackenmaw stayed far.
+frame 26556: `use` refused at 856/1000 ("you are not hurt enough... it keeps"). `look round` on the same frame.
+frame 36476-36504: `look 153 -60` (pitch up), then `dodge f`, which carried me off the ledge into the air and then into water.
+Session time reached 10:08 at frame 36504.
+
+2. The moments
+Arrival: frame 0 (wreck, senior hunter, Brackenmaw and herd in view).
+First sight: frame 0 (Brackenmaw m0 at 89.9 m, prowling). Waterfall first sighted at frame 60.
+First fight: frame 8971 (b11 rush; spear hits of 60 dmg). Killed at frame 9228.
+First death: did not die. Lowest hp was 856/1000 (falls and small hits).
+
+3. Where I was lost, bored or stuck
+- frame 1062-1300: `go waterfall` refused with "unseen"; I had to walk by hand, then `climb`. About 250 frames lost.
+- frame 1929-5362: `climb waterfall` returned to the same y45-48 lake ledge four times. Stuck; I could not find the way up.
+- frame 1969-3769: Brackenmaw creeping at the herd for about 1800 frames. Bored, and unsure whether it was safe to pass.
+- frame 15910-19332: at the waterfall base, the next stones are behind 3 m of deep water. Two hops missed and dropped me in water. Stuck.
+- Beams: thin coloured beams (amber, blue, green) stood on the ground across the level. I took them for loot markers; the green one at frame 8365 was the drover's salve. I never worked out the others.
+
+3b. Where I was when I stopped, and why
+frame 36504: standing on the edge near the waterfall base (about 20 m from it, around y5), just after a dodge forward into the water. Reason: I reached the 10-minute game time and the 100-command minimum. Not dead; the game did not end.
+Still wanted: get up the waterfall. The stones past the 3 m of water were not found. Also wanted the lid hole in the roof (about 130 m up), and to check the swarm and the steel-grey object I saw near the dead b23 at frame 10910. Nothing stopped me except the time limit.
+
+4. I wish I could ...
+- ...see on a map where the stepping stones up the waterfall are, when I was at the base (frame 15910-16578).
+- ...have `climb` cross the 3 m deep water without a separate swim (frame 15910).
+- ...know what the coloured beams are (frame 8365, frame 10910).
+- ...`look at` the lid hole to aim at the roof opening (frame 19332).
+
+5. It would be cool if ...
+- the beams had names in the obs list.
+- `go` said which unseen ground it needed, as a direction to look.
+- the herd and the Brackenmaw could be watched from a safe place with a short summary, not 1800 frames of "creeping".
+
+6. Would I go on? Yes, with a better route to the top. Combat is readable (windups, rush, quillfling, crack lines), the loot is useful, and the Brackenmaw is a real threat I kept away from. The climb was the frustrating part.
+
+7. Answers at pauses: none (the game did not ask a question at a pause).
