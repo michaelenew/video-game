@@ -717,12 +717,6 @@ pub fn bake(kind: usize) -> Option<BredFile> {
         .map(|b| b.name.starts_with("look.stone."))
         .collect();
     let flesh = crate::bred::fleshed(&mut anatomy, g);
-    for (i, p) in anatomy.parts.iter().enumerate() {
-        eprintln!(
-            "DBG {i} {} weak {} hollow {} {:?}..{:?} claws {}",
-            p.name, p.weak, p.shape.hollow, p.shape.min, p.shape.max, anatomy.build.claws
-        );
-    }
     // The stone is drawn as its boxes, not as flesh.
     for (p, stone) in anatomy.parts.iter_mut().zip(&stone) {
         p.shape.hollow |= stone;
@@ -1155,36 +1149,6 @@ mod tests {
                     if striking_face.3 > 0.0 { "far" } else { "near" },
                     ["length", "height", "width"][striking_face.2]
                 );
-                if std::env::var_os("BRED_FACES").is_some() && name.starts_with("Inflate 12") {
-                    for (i, (a, r)) in now.iter().zip(&file.rest).enumerate() {
-                        eprintln!(
-                            "  {i} {} at {:?} half {:?} rest at {:?} half {:?}",
-                            boxes[i].name, a.at, a.half, r.at, r.half
-                        );
-                    }
-                    let (i, _, axis, sign) = striking_face;
-                    let f = &now[i];
-                    let p = Vec3::from(f.at) + Vec3::from(f.turn[axis]) * f.half[axis] * sign;
-                    let (v, d) = drawn
-                        .iter()
-                        .enumerate()
-                        .map(|(v, q)| (v, q.distance(p)))
-                        .min_by(|a, b| a.1.total_cmp(&b.1))
-                        .unwrap();
-                    for j in [21u16, 22] {
-                        let mine: Vec<Vec3> = (0..g.at.len())
-                            .filter(|&v| g.joints[v][0] == j)
-                            .map(|v| Vec3::from(g.at[v]))
-                            .collect();
-                        let lo = mine.iter().fold(Vec3::splat(f32::MAX), |a, b| a.min(*b));
-                        let hi = mine.iter().fold(Vec3::splat(f32::MIN), |a, b| a.max(*b));
-                        eprintln!("  part {j}: {} vertices, {lo:?}..{hi:?}", mine.len());
-                    }
-                    eprintln!(
-                        "  face {p:?} nearest skin {:?} {d} joints {:?} weights {:?}",
-                        drawn[v], g.joints[v], g.weights[v]
-                    );
-                }
                 // Shares of the body's own length (5.4 m for kind 29).
                 for (what, is, share) in [
                     ("99 in 100 of the skin outside its boxes", mid, 0.07),
