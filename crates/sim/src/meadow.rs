@@ -215,7 +215,9 @@ static UNDERFALL: [Herd; 3] = [
     },
     Herd {
         species: SpeciesId::LAKESTILTS,
-        home: (-243, 545),
+        // Clear of the giant tree's west root, which came down through (-262, 530)
+        // where the herd stood until 2026-12-24.
+        home: (-227, 545),
         facing: (1, 0),
         spacing: 300,
         sway: 1800,

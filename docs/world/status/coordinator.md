@@ -2656,3 +2656,21 @@ Underfall round 13 goes now.
   total, thin bar), Look's cut (streak, shards, rings; a miss shows
   nothing). Rig: the Shelf crossing is dull in itself (21 s of 68 with
   nothing within 60 m).
+
+## 2026-12-24 17:38 UTC — Engine's slide merged; the owner on the numbers
+
+- Merged, fast-forward: `claude/world-engine` 02ad2852, which sat on
+  the line 0bf6885a. Lead's gate there: PASS 1,068 s, 3,598 passed.
+  Page: every step at 0652dcc9, before the line was merged in.
+- A slope too steep to walk carries you down at 4.5 m/s and can be
+  jumped off; the herd is out of the tree's root; the page is 12.6 MB
+  (was 21.6); the link's ten seconds start when the answer comes.
+- I stopped my own gate of Creature's 22be4830 (it was on the old
+  line) and start it again on this one.
+- The owner on the hit numbers: "Killing blows look different. The
+  waterfall is about right, but on the ridgeback the numbers scatter a
+  lot ... it makes it read chaotic. I also need to make sure distant
+  hits don't produce numbers that are large relative to the body" and
+  "the total switches from above to below the bar at one point. Should
+  be consistent". With Systems: one start, one path, size by distance,
+  the total always above.
