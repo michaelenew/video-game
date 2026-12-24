@@ -73,8 +73,15 @@ fn best_way(w: &World) -> Fx {
     for keys in [Input::W, Input::W | Input::SHIFT] {
         for k in 0..8u16 {
             let mut now = w.clone();
-            for _ in 0..30 {
+            // Half a second of her own feet: a climb out of the water is not
+            // being held, and is not counted (`Grip::Out`).
+            let mut moved = 0;
+            for _ in 0..90 {
                 now.advance([Input::looking_at(keys, k * 0x2000, 0), Input::default()]);
+                moved += u32::from(!now.players[0].ledge.is_some());
+                if moved == 30 {
+                    break;
+                }
             }
             let p = now.players[0].pos.sub(from);
             most = most.max(p.flat_len());

@@ -25,7 +25,7 @@ use crate::skeleton::{Joint, solve};
 const TREAD_FRAMES: u32 = 96;
 
 /// Beats of the legs to one stroke of the arms.
-const KICKS: f32 = 2.0;
+const KICKS: f32 = 3.0;
 
 /// The speeds, in metres a second, between which treading turns into the
 /// crawl. Wide, so that a swimmer starting and stopping eases over the whole
@@ -37,15 +37,21 @@ const GOING: (f32, f32) = (0.3, 3.5);
 type Key = (f32, V3, V3);
 
 /// The right hand's path over one stroke. Nought is the hand going in, ahead.
-const STROKE: [Key; 8] = [
+///
+/// **The hand holds the water while the body passes it**: from the catch to
+/// the push it goes back as far as the swimmer goes on
+/// (`tuning::water_stroke` a stroke), so a long glide and a quick pull.
+const STROKE: [Key; 9] = [
     // In, and reaching.
-    (0.00, [0.04, -0.02, 0.50], [0.8, 0.5, 0.0]),
+    (0.00, [0.04, -0.02, 0.48], [0.8, 0.5, 0.0]),
+    // Long ahead while the other arm comes over: the glide.
+    (0.12, [0.02, -0.21, 0.51], [0.9, 0.4, 0.0]),
     // The catch: down, the elbow staying high.
-    (0.14, [0.02, -0.20, 0.44], [1.0, 0.2, 0.0]),
+    (0.22, [0.02, -0.25, 0.45], [1.0, 0.2, 0.0]),
     // The pull, under the chest.
-    (0.29, [-0.04, -0.40, 0.14], [1.0, -0.1, -0.1]),
+    (0.32, [-0.04, -0.41, 0.08], [1.0, -0.1, -0.1]),
     // The push, past the hip.
-    (0.43, [0.08, -0.30, -0.26], [0.7, 0.1, -0.7]),
+    (0.42, [0.08, -0.31, -0.30], [0.7, 0.1, -0.7]),
     // Out of the water, elbow first.
     (0.54, [0.24, -0.02, -0.30], [0.5, 0.7, -0.6]),
     // Over the water, out to the side, the hand under the elbow.
@@ -141,8 +147,8 @@ fn drawn(input: &PoseInput, idle: bool) -> Pose {
     );
     // Treading: the legs go round in turn, knees apart. Under way: they trail
     // level behind and beat.
-    let thigh = |side: f32| mix(32.0 + 17.0 * side * s, -24.0 + 9.0 * side * kick, m);
-    let knee = |side: f32| mix(74.0 + 23.0 * side * c, 8.0 + 11.0 * (1.0 - side * kick), m);
+    let thigh = |side: f32| mix(32.0 + 17.0 * side * s, -24.0 + 5.0 * side * kick, m);
+    let knee = |side: f32| mix(74.0 + 23.0 * side * c, 8.0 + 7.0 * (1.0 - side * kick), m);
     let mut pose = Pose::rest()
         .hips(0.0, hips_y - hip, mix(0.0, -0.24, m))
         // Twist at the hips is the roll about the body's own length: the
