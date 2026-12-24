@@ -157,6 +157,35 @@ impl Stricken {
     }
 }
 
+/// How near a blow its splash is, metres along the water, and how many frames
+/// before and after it the water may be broken.
+const SPLASH_NEAR: f32 = 3.5;
+const SPLASH_BEFORE: u32 = 12;
+const SPLASH_AFTER: u32 = 6;
+
+impl Pool {
+    /// **Water broken by a blow that landed on a body** (`at` in the world,
+    /// on frame `born`): for how many frames its splash may show, which is as
+    /// long as the blow's shards. `None` for water struck alone.
+    pub fn over_water(&self, at: Vec3, born: u32) -> Option<f32> {
+        let row = &look::hit::GENERAL;
+        self.bursts
+            .iter()
+            .filter(|b| {
+                let off = b.at - at;
+                b.born > 0
+                    && born + SPLASH_BEFORE >= b.born
+                    && born <= b.born + SPLASH_AFTER
+                    && off.x * off.x + off.z * off.z < SPLASH_NEAR * SPLASH_NEAR
+            })
+            .map(|b| {
+                let [least, most] = row.shard_frames;
+                (least + (most - least) * b.weight) * (0.65 + 0.35 * b.weight)
+            })
+            .next()
+    }
+}
+
 /// A part of a body that its renderer's own components do not name: which
 /// creature it belongs to, and the material it wore before it was struck.
 #[derive(Component)]
@@ -366,8 +395,9 @@ fn jolt(
     }
 }
 
+/// The bursts that are out. There is none with the switch off.
 #[derive(Resource)]
-struct Pool {
+pub struct Pool {
     hoops: [Handle<Mesh>; 4],
     lines: [Handle<Mesh>; BURSTS],
     bursts: [Burst; BURSTS],
@@ -758,7 +788,7 @@ fn draw(
         let by = |pair: [f32; 2]| pair[0] + (pair[1] - pair[0]) * w;
         let mut count = (row.count[0] as f32 + (row.count[1] - row.count[0]) as f32 * w) as usize;
         if b.ground {
-            count = row.count[0] / 2;
+            count = row.count[0] / 4;
         }
         let shown = b.live
             && match *part {
