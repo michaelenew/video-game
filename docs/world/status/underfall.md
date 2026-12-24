@@ -680,3 +680,12 @@ Final; Look draws shaft, roots and boughs now, the limbs last. Not offered witho
 Engine has built a glide: see it before planning the pods.
 
 ## HOLDING (12-24, 08:58Z).
+
+**09:16Z, from Look: the trunk FAILED its gate** at 5987493f (on claude/world-picture: the line 4a65e6fc, our trunk to c6e43518, their drawing).
+Never tested before together with the line. Ours to mend before the trunk is offered:
+1. `roof::every_crystal_hangs_from_the_roof`: at (-161, 602) a bough's solid is the lowest rock (125 m) under a crystal at 135. Crystals keep off
+   the boughs (`geology::TRUNK` still says a round 90 m; ask `root::bough_at`).
+2. `water_exits`: stones #4123 to #4126, (-104.4, 635.8) to (-105.5, 636.1), tops 0.12 to 0.56 m, half 0.4 by 3.3 to 3.5: the crest slabs at the long
+   root's tip cannot be climbed out on from most sides.
+Not traced (ours, or the fleshed animals'; Look runs a gate without the trunk and tells us): `meadow` (the_pop_at_promotion, a_hand_over_moves...: 2.89 m),
+`tend_walk` (hunted_it_hides: no cover found), play `session` (scene_words_describe_the_view_without_names).
