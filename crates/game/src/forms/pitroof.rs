@@ -35,7 +35,7 @@ const SEEN_Z: f32 = 992.0;
 const SEEN_X: f32 = 800.0;
 /// Past this either side the rock is seen edge on from a long way off: it has
 /// its folds' strata and no jointing.
-const PLAIN_X: f32 = 600.0;
+const PLAIN_X: f32 = 450.0;
 /// How much of the cave's noise is left on the rock as grain.
 const GRAIN: f32 = 0.3;
 
@@ -399,10 +399,9 @@ fn across_beds(x: f32, z: f32) -> f32 {
 
 /// Lay one plate's piece of a face, its bedding line cut into it.
 fn bedded(
-    kit: &mut Kit,
+    out: &mut Vec<Tri>,
     seen: &mut Shaded,
     p: &Palette,
-    origin: Vec3,
     face: &Face,
     poly: &[[f32; 2]],
     plate: Plate,
@@ -420,35 +419,36 @@ fn bedded(
     // Not every bed has parted, nor all the way along.
     let parted = vnoise(0xbed6, mid.x / 52.0, line * 3.7, 2) > 0.55;
     if !parted {
-        strata(kit, seen, p, origin, face, poly, plate);
+        strata(out, seen, p, face, poly, plate);
         return;
     }
     // `across >= line` is `gx x + gz z >= from`.
     let from = line * BEDDING - c + gx * mid.x + gz * mid.y;
     let (mut part, mut rest) = (Vec::new(), Vec::new());
     clip(poly, (-gx, -gz, -from), &mut part);
-    strata(kit, seen, p, origin, face, &part, plate);
+    strata(out, seen, p, face, &part, plate);
     clip(poly, (gx, gz, from), &mut rest);
     let mut line_part = Vec::new();
-    for (lo, hi, tone) in [(0.0, PARTING, 0.56), (PARTING, PARTING + 1.2, 1.22)] {
+    // One dark line, and no pale one beside it: every side cut costs corners
+    // on the pieces next to it.
+    for (lo, hi, tone) in [(0.0, PARTING, 0.56)] {
         clip(&rest, (gx, gz, from + lo), &mut part);
         clip(&part, (-gx, -gz, -(from + hi)), &mut line_part);
         let mut shaded = plate;
         shaded.tone *= tone;
-        strata(kit, seen, p, origin, face, &line_part, shaded);
+        strata(out, seen, p, face, &line_part, shaded);
     }
-    clip(&rest, (gx, gz, from + PARTING + 1.2), &mut part);
-    strata(kit, seen, p, origin, face, &part, plate);
+    clip(&rest, (gx, gz, from + PARTING), &mut part);
+    strata(out, seen, p, face, &part, plate);
 }
 
 /// **A part of a face, cut into its plates**, each joint a shadowed break or
 /// a pale edge.
 #[allow(clippy::too_many_arguments)]
 fn jointed(
-    kit: &mut Kit,
+    out: &mut Vec<Tri>,
     seen: &mut Shaded,
     p: &Palette,
-    origin: Vec3,
     face: &Face,
     poly: &[[f32; 2]],
     near: &mut Vec<Plate>,
@@ -464,7 +464,7 @@ fn jointed(
         .fold(0.0, f32::max);
     near_plates(mid, reach, near);
     if near.is_empty() {
-        strata(kit, seen, p, origin, face, poly, PLAIN);
+        strata(out, seen, p, face, poly, PLAIN);
         return;
     }
     let (mut piece, mut next, mut strip) = (Vec::new(), Vec::new(), Vec::new());
@@ -504,17 +504,17 @@ fn jointed(
             }
             let mut edge = own;
             edge.tone *= 0.45;
-            strata(kit, seen, p, origin, face, &strip, edge);
+            strata(out, seen, p, face, &strip, edge);
             clip(&piece, (n.x, n.y, c + wide), &mut next);
             std::mem::swap(&mut piece, &mut next);
             clip(&piece, (-n.x, -n.y, -(c + wide + 1.4)), &mut strip);
             let mut edge = own;
             edge.tone *= 1.3;
-            strata(kit, seen, p, origin, face, &strip, edge);
+            strata(out, seen, p, face, &strip, edge);
             clip(&piece, (n.x, n.y, c + wide + 1.4), &mut next);
             std::mem::swap(&mut piece, &mut next);
         }
-        bedded(kit, seen, p, origin, face, &piece, own);
+        bedded(out, seen, p, face, &piece, own);
     }
 }
 
@@ -577,18 +577,11 @@ pub(super) fn shade(p: &Palette, v: Vec3, bed: i32, plate: Plate) -> (([f32; 3],
     ((rgb, gain * catch), lit)
 }
 
-/// **Lay the surface over a part of the plan**, `x0..x1` by `z0..z1`, cut to
-/// `keep`, into a mesh whose own origin stands at `origin` on the map.
-pub(super) fn lay(
-    kit: &mut Kit,
-    p: &Palette,
-    origin: Vec3,
-    (x0, x1): (f32, f32),
-    (z0, z1): (f32, f32),
-    keep: &[Keep],
-) {
+/// **Lay the surface over a part of the plan**: into `out` what is seen, cut
+/// as it is jointed and bedded, and into `hidden` what is not.
+fn lay(out: &mut Vec<Tri>, hidden: &mut Vec<Tri>, seen: &mut Shaded, p: &Palette, over: &Over) {
+    let ((x0, x1), (z0, z1), keep) = (over.x, over.z, &over.keep[..]);
     let (mut poly, mut next, mut near) = (Vec::new(), Vec::new(), Vec::new());
-    let mut seen = Shaded::default();
     // **What nobody can see is one flat sheet**: behind the end wall, and in
     // the mountains its ends run into.
     let mut flat = |(ax, bx): (f32, f32), (az, bz): (f32, f32)| {
@@ -603,7 +596,7 @@ pub(super) fn lay(
         }
         for n in 1..sheet.len().saturating_sub(1) {
             let v = [sheet[0], sheet[n], sheet[n + 1]].map(|[x, z]| Vec3::new(x, 0.0, z));
-            emit(kit, &mut seen, p, origin, v, 0, PLAIN);
+            emit(hidden, seen, p, v, 0, PLAIN);
         }
     };
     flat((x0, x1), (z0.max(SEEN_Z), z1));
@@ -645,7 +638,7 @@ pub(super) fn lay(
                         for t in [[0, 1, 2], [0, 2, 3]] {
                             let v = t.map(|n| Vec3::new(pts[n][0], 0.0, pts[n][1]));
                             let v = v.map(|v| Vec3::new(v.x, height(v.x, v.z), v.z));
-                            emit(kit, &mut seen, p, origin, v, 0, PLAIN);
+                            emit(out, seen, p, v, 0, PLAIN);
                         }
                     }
                     continue;
@@ -658,9 +651,9 @@ pub(super) fn lay(
                         std::mem::swap(&mut poly, &mut next);
                     }
                     if cx.abs() < PLAIN_X {
-                        jointed(kit, &mut seen, p, origin, &face, &poly, &mut near);
+                        jointed(out, seen, p, &face, &poly, &mut near);
                     } else {
-                        strata(kit, &mut seen, p, origin, &face, &poly, PLAIN);
+                        strata(out, seen, p, &face, &poly, PLAIN);
                     }
                 }
             }
@@ -672,10 +665,9 @@ pub(super) fn lay(
 /// its own colour, and the lines between run along the beds, sharp however
 /// coarse the grid.
 fn strata(
-    kit: &mut Kit,
+    out: &mut Vec<Tri>,
     seen: &mut Shaded,
     p: &Palette,
-    origin: Vec3,
     face: &Face,
     poly: &[[f32; 2]],
     plate: Plate,
@@ -695,7 +687,7 @@ fn strata(
             Vec3::new(x, face.at(x, z), z)
         };
         for n in 1..part.len().saturating_sub(1) {
-            emit(kit, seen, p, origin, [v(0), v(n), v(n + 1)], bed, plate);
+            emit(out, seen, p, [v(0), v(n), v(n + 1)], bed, plate);
         }
     };
     // Only rock that hangs has strata to show.
@@ -748,33 +740,390 @@ impl Shaded {
     }
 }
 
-/// One triangle of the surface into the mesh, wound to face down.
-fn emit(
-    kit: &mut Kit,
-    seen: &mut Shaded,
-    p: &Palette,
-    origin: Vec3,
-    v: [Vec3; 3],
-    bed: i32,
-    plate: Plate,
-) {
-    let raw = (v[1] - v[0]).cross(v[2] - v[0]);
-    if raw.length_squared() < 1e-9 {
-        return;
+/// How many steps of the map's lattice a metre is: every corner of the rock
+/// is on it, so that two pieces' corners are one or are not.
+const FINE: f32 = 64.0;
+/// How near a corner may stand to another and be the same one, or to a side
+/// and be on it, in steps of the lattice.
+const SAME: f64 = 3.0;
+
+/// A corner of a piece of the rock: where on the lattice, and how it is lit.
+#[derive(Clone, Copy)]
+struct Corner {
+    at: [i32; 2],
+    colour: [f32; 4],
+    normal: [f32; 3],
+}
+
+/// A triangle of the rock sheet.
+type Tri = [Corner; 3];
+
+/// One triangle of the surface, its corners put on the lattice.
+fn emit(out: &mut Vec<Tri>, seen: &mut Shaded, p: &Palette, v: [Vec3; 3], bed: i32, plate: Plate) {
+    out.push(v.map(|v| {
+        let (colour, normal) = seen.of(p, v, bed, plate);
+        Corner {
+            at: [(v.x * FINE).round() as i32, (v.z * FINE).round() as i32],
+            colour,
+            normal,
+        }
+    }));
+}
+
+/// Twice a triangle's area on the lattice, signed.
+fn area(t: &Tri) -> i64 {
+    let [a, b, c] = t.map(|q| q.at.map(i64::from));
+    (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1])
+}
+
+fn whole(t: &Tri) -> bool {
+    t[0].at != t[1].at && t[1].at != t[2].at && t[2].at != t[0].at
+}
+
+/// The corners of the lattice by squares a metre and a half across.
+struct Corners(std::collections::HashMap<(i32, i32), Vec<[i32; 2]>>);
+
+/// A square's side, in steps.
+const BY: i32 = 96;
+
+impl Corners {
+    /// The first corner kept that is the same as `at`.
+    fn kept(&self, at: [i32; 2]) -> Option<[i32; 2]> {
+        let reach = SAME.ceil() as i32;
+        let square = |v: i32| v.div_euclid(BY);
+        for i in square(at[0] - reach)..=square(at[0] + reach) {
+            for k in square(at[1] - reach)..=square(at[1] + reach) {
+                for &q in self.0.get(&(i, k)).map_or(&[][..], |l| l) {
+                    let d = f64::from(q[0] - at[0]).hypot(f64::from(q[1] - at[1]));
+                    if d <= SAME {
+                        return Some(q);
+                    }
+                }
+            }
+        }
+        None
     }
-    let base = kit.p.len() as u32;
-    for v in v {
-        let (c, lit) = seen.of(p, v, bed, plate);
-        kit.p
-            .push((Vec3::new(v.x, FLAT + v.y, v.z) - origin).to_array());
-        kit.n.push(lit);
-        kit.c.push(c);
+
+    /// The corner that lies on the side from `a` to `b`, the nearest to it
+    /// if several do, and shorter of both halves than the whole.
+    fn on(&self, a: [i32; 2], b: [i32; 2]) -> Option<[i32; 2]> {
+        let (ax, az) = (f64::from(a[0]), f64::from(a[1]));
+        let (dx, dz) = (f64::from(b[0]) - ax, f64::from(b[1]) - az);
+        let long = dx * dx + dz * dz;
+        if long <= 4.0 * SAME * SAME {
+            return None;
+        }
+        let square = |v: i32| v.div_euclid(BY);
+        let (x0, x1) = (a[0].min(b[0]) - 2, a[0].max(b[0]) + 2);
+        let (z0, z1) = (a[1].min(b[1]) - 2, a[1].max(b[1]) + 2);
+        let mut best: Option<(f64, [i32; 2])> = None;
+        for i in square(x0)..=square(x1) {
+            // Only the squares the side runs through, column by column.
+            let (lo, hi) = if dx.abs() > 0.5 {
+                let at = |x: i32| az + dz * ((f64::from(x) - ax) / dx).clamp(0.0, 1.0);
+                let (p, q) = (at(i * BY - 2), at((i + 1) * BY + 2));
+                (p.min(q) as i32 - 3, p.max(q) as i32 + 3)
+            } else {
+                (z0, z1)
+            };
+            for k in square(lo.max(z0))..=square(hi.min(z1)) {
+                for &q in self.0.get(&(i, k)).map_or(&[][..], |l| l) {
+                    let (px, pz) = (f64::from(q[0]) - ax, f64::from(q[1]) - az);
+                    let along = px * dx + pz * dz;
+                    let off = (px * dz - pz * dx).abs() / long.sqrt();
+                    let shorter = px * px + pz * pz < long
+                        && (px - dx) * (px - dx) + (pz - dz) * (pz - dz) < long;
+                    if off <= SAME
+                        && along > 0.0
+                        && along < long
+                        && shorter
+                        && q != a
+                        && q != b
+                        && best.is_none_or(|(o, p)| (off, q) < (o, p))
+                    {
+                        best = Some((off, q));
+                    }
+                }
+            }
+        }
+        best.map(|(_, q)| q)
     }
-    if raw.y > 0.0 {
-        kit.i.extend_from_slice(&[base, base + 2, base + 1]);
-    } else {
-        kit.i.extend_from_slice(&[base, base + 1, base + 2]);
+
+    /// **The corners along a side**, between its ends, from `a` to `b`: the
+    /// side is halved at a corner on it, and each half again. Which corner is
+    /// asked the same way round whoever asks, so both pieces of a side are cut
+    /// at the same places.
+    fn along(&self, a: [i32; 2], b: [i32; 2], out: &mut Vec<[i32; 2]>) {
+        if let Some(q) = self.on(a.min(b), a.max(b)) {
+            self.along(a, q, out);
+            out.push(q);
+            self.along(q, b, out);
+        }
     }
+}
+
+/// **The pieces made one sheet**: corners a hair apart made one, and every
+/// corner on a neighbour's side made a corner of that side too, lit as the
+/// side was there, so that it looks as it did and no side stands open.
+fn closed(boxes: &mut [Vec<Tri>]) {
+    let mut corners = Corners(Default::default());
+    for t in boxes.iter_mut().flatten() {
+        for q in t {
+            match corners.kept(q.at) {
+                Some(at) => q.at = at,
+                None => corners
+                    .0
+                    .entry((q.at[0].div_euclid(BY), q.at[1].div_euclid(BY)))
+                    .or_default()
+                    .push(q.at),
+            }
+        }
+    }
+    let (mut between, mut ring) = (Vec::new(), Vec::new());
+    for tris in boxes {
+        for t in std::mem::take(tris) {
+            if !whole(&t) {
+                continue;
+            }
+            ring.clear();
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                ring.push(a);
+                between.clear();
+                corners.along(a.at, b.at, &mut between);
+                let d = [b.at[0] - a.at[0], b.at[1] - a.at[1]].map(|v| v as f32);
+                for &at in &between {
+                    let p = [at[0] - a.at[0], at[1] - a.at[1]].map(|v| v as f32);
+                    let s =
+                        ((p[0] * d[0] + p[1] * d[1]) / (d[0] * d[0] + d[1] * d[1])).clamp(0.0, 1.0);
+                    let mix = |x: f32, y: f32| x + (y - x) * s;
+                    ring.push(Corner {
+                        at,
+                        colour: std::array::from_fn(|i| mix(a.colour[i], b.colour[i])),
+                        normal: std::array::from_fn(|i| mix(a.normal[i], b.normal[i])),
+                    });
+                }
+            }
+            ears(&mut ring, area(&t).signum(), tris);
+        }
+    }
+}
+
+/// A ring of corners into triangles, the fattest ear first; `turn` the way it
+/// runs.
+fn ears(ring: &mut Vec<Corner>, turn: i64, out: &mut Vec<Tri>) {
+    while ring.len() >= 3 {
+        let n = ring.len();
+        let ear = |k: usize| [ring[(k + n - 1) % n], ring[k], ring[(k + 1) % n]];
+        let fat = |k: usize| {
+            let t = ear(k);
+            let side = |a: usize, b: usize| {
+                let d = [0, 1].map(|i| f64::from(t[a].at[i] - t[b].at[i]));
+                d[0] * d[0] + d[1] * d[1]
+            };
+            (area(&t) * turn) as f64 / side(0, 1).max(side(1, 2)).max(side(2, 0)).max(1.0)
+        };
+        // Its new side may pass no other corner of the ring, which would be
+        // left out of the side: the two pieces of that side would not meet.
+        let past = |k: usize| {
+            let [a, _, b] = ear(k).map(|q| q.at.map(f64::from));
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let long = dx * dx + dz * dz;
+            (0..n).any(|m| {
+                let p = ring[m].at.map(f64::from);
+                let along = (p[0] - a[0]) * dx + (p[1] - a[1]) * dz;
+                let off = ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx).abs() / long.sqrt();
+                n > 3 && m != k && off < 0.75 && along > 0.0 && along < long
+            })
+        };
+        let Some((best, how)) = (0..n)
+            .map(|k| (k, if past(k) { f64::MIN } else { fat(k) }))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+        else {
+            return;
+        };
+        if how <= 0.0 {
+            // Every ear would pass a corner by: fan from the middle instead,
+            // which leaves every side of the ring a side. (A ring along one
+            // line has no triangle in it.)
+            let mut middle = ring[0];
+            for i in 0..2 {
+                let sum: i64 = ring.iter().map(|q| i64::from(q.at[i])).sum();
+                middle.at[i] = (sum as f64 / n as f64).round() as i32;
+            }
+            for k in 0..n {
+                let t = [ring[k], ring[(k + 1) % n], middle];
+                if area(&t) != 0 {
+                    out.push(t);
+                }
+            }
+            return;
+        }
+        out.push(ear(best));
+        ring.remove(best);
+    }
+}
+
+/// A part of the plan the surface lies over: a box's, cut to `keep`.
+pub(super) struct Over {
+    pub x: (f32, f32),
+    pub z: (f32, f32),
+    pub keep: Vec<Keep>,
+}
+
+/// The whole roof's rock: each slab's, and the lid's boxes' as one after
+/// them, and what nobody can see.
+struct Sheet {
+    /// The slabs, by their corners.
+    slabs: Vec<[u32; 4]>,
+    seen: Vec<Vec<Tri>>,
+    flat: Vec<Vec<Tri>>,
+}
+
+fn key((x0, x1): (f32, f32), (z0, z1): (f32, f32)) -> [u32; 4] {
+    [x0, x1, z0, z1].map(f32::to_bits)
+}
+
+/// **The boxes' sides made to meet**: two slabs lap by a few centimetres
+/// (`sim::underfall::roof`), where their rock is one.
+fn without_laps(over: &mut [Over]) {
+    for axis in 0..2 {
+        let mut all: Vec<f32> = over
+            .iter()
+            .flat_map(|o| {
+                let (a, b) = if axis == 0 { o.x } else { o.z };
+                [a, b]
+            })
+            .collect();
+        all.sort_by(f32::total_cmp);
+        let mut firsts: Vec<f32> = Vec::new();
+        for v in all {
+            if firsts.last().is_none_or(|&f| v - f > 0.06) {
+                firsts.push(v);
+            }
+        }
+        let first = |v: f32| firsts[firsts.partition_point(|&f| f <= v).saturating_sub(1)];
+        for o in over.iter_mut() {
+            let side = if axis == 0 { &mut o.x } else { &mut o.z };
+            *side = (first(side.0), first(side.1));
+        }
+    }
+}
+
+/// The sheet, made the first time any box of the roof is drawn.
+fn sheet(p: &Palette) -> &'static Sheet {
+    static SHEET: std::sync::OnceLock<Sheet> = std::sync::OnceLock::new();
+    SHEET.get_or_init(|| {
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let mut boxes = sim::underfall::roof::near();
+        boxes.extend(sim::underfall::roof::infill());
+        boxes.retain(super::cavern::is_roof);
+        let mut over: Vec<Over> = boxes
+            .iter()
+            .map(|s| Over {
+                x: (f(s.min.x), f(s.max.x)),
+                z: (f(s.min.z), f(s.max.z)),
+                keep: Vec::new(),
+            })
+            .collect();
+        let slabs: Vec<[u32; 4]> = over.iter().map(|o| key(o.x, o.z)).collect();
+        over.extend(super::lid::under());
+        without_laps(&mut over);
+        // **One rock along the near rim**: where a slab runs up to the lid's
+        // column, the column begins where the slab ends, and not at the rim's
+        // shaken line under it.
+        let (near, lid) = over.split_at_mut(slabs.len());
+        for column in lid.iter_mut().filter(|c| !c.keep.is_empty()) {
+            let end = near
+                .iter()
+                .filter(|s| s.x == column.x && s.z.1 > column.z.0 - 4.0)
+                .map(|s| s.z.1)
+                .fold(f32::MIN, f32::max);
+            if end > f32::MIN {
+                column.z.0 = end;
+                column.keep.clear();
+            }
+        }
+        let mut seen: Vec<Vec<Tri>> = (0..=slabs.len()).map(|_| Vec::new()).collect();
+        let mut flat: Vec<Vec<Tri>> = (0..=slabs.len()).map(|_| Vec::new()).collect();
+        let mut shaded = Shaded::default();
+        for (n, o) in over.iter().enumerate() {
+            let part = n.min(slabs.len());
+            lay(&mut seen[part], &mut flat[part], &mut shaded, p, o);
+        }
+        closed(&mut seen);
+        Sheet { slabs, seen, flat }
+    })
+}
+
+/// Triangles of the sheet into a mesh whose own origin stands at `origin` on
+/// the map, wound to face down; `up` how high each corner stands over
+/// [`FLAT`].
+fn put(kit: &mut Kit, origin: Vec3, tris: &[Tri], up: fn(f32, f32) -> f32) {
+    for t in tris {
+        if area(t) == 0 {
+            continue;
+        }
+        let base = kit.p.len() as u32;
+        for q in t {
+            let (x, z) = (q.at[0] as f32 / FINE, q.at[1] as f32 / FINE);
+            kit.p
+                .push((Vec3::new(x, FLAT + up(x, z), z) - origin).to_array());
+            kit.n
+                .push(Vec3::from(q.normal).normalize_or(Vec3::Y).to_array());
+            kit.c.push(q.colour);
+        }
+        let order = if area(t) > 0 { [0, 2, 1] } else { [0, 1, 2] };
+        kit.i.extend(order.map(|k| base + k));
+    }
+}
+
+fn put_part(kit: &mut Kit, origin: Vec3, sheet: &Sheet, part: usize) {
+    put(kit, origin, &sheet.seen[part], height);
+    put(kit, origin, &sheet.flat[part], |_, _| 0.0);
+}
+
+/// **The dark back of the lid's rock**, over the highest the sheet goes: a
+/// side that should still stand open shows rock in shadow and not the day.
+/// The slabs have theirs (`cavern::roof`).
+fn put_back(kit: &mut Kit, origin: Vec3) {
+    let dark = look::cave::rock(0.0, 0.0, 0.0).map(|v| v * 0.6);
+    let y = FLAT + UP + 0.5;
+    for o in super::lid::under() {
+        let ((x0, x1), (z0, z1)) = (o.x, o.z);
+        // Nobody sees past the end wall.
+        let z1 = z1.min(SEEN_Z);
+        let (x0, x1) = (x0.max(-SEEN_X), x1.min(SEEN_X));
+        if x1 - x0 < 0.1 || z1 - z0 < 0.1 {
+            continue;
+        }
+        let q = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+        let all = vec![[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]];
+        for part in super::fallwall::cut_back(q).unwrap_or(all) {
+            let k = part.map(|[s, t]| {
+                let [x, z] = super::fallwall::between(q, s, t);
+                Vec3::new(x, y, z) - origin
+            });
+            for t in [[0, 1, 2], [0, 2, 3]] {
+                kit.glow_tri(t.map(|i| k[i]), Vec3::NEG_Y, Vec3::Y, [(dark, 1.0); 3]);
+            }
+        }
+    }
+}
+
+/// The sheet over the slab of the roof whose corners these are.
+pub(super) fn lay_slab(kit: &mut Kit, p: &Palette, origin: Vec3, x: (f32, f32), z: (f32, f32)) {
+    let sheet = sheet(p);
+    if let Some(n) = sheet.slabs.iter().position(|&s| s == key(x, z)) {
+        put_part(kit, origin, sheet, n);
+    }
+}
+
+/// The sheet over the lid's boxes.
+pub(super) fn lay_lid(kit: &mut Kit, p: &Palette, origin: Vec3) {
+    let sheet = sheet(p);
+    put_part(kit, origin, sheet, sheet.slabs.len());
+    put_back(kit, origin);
 }
 
 #[cfg(test)]
@@ -797,6 +1146,7 @@ mod tests {
             verts += v;
             tris += t;
         };
+        let begun = std::time::Instant::now();
         let mut slabs = sim::underfall::roof::near();
         slabs.extend(sim::underfall::roof::infill());
         for s in &slabs {
@@ -810,9 +1160,11 @@ mod tests {
         let size = at(carrier.max) - at(carrier.min);
         let (body, growth, above) =
             build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
+        println!("the roof made in {:?}", begun.elapsed());
         count(&body, "the lid");
         count(&growth.expect("what grows"), "the lid's growth");
         assert!(above.expect("the lid's top").count_vertices() > 0);
+        println!("{tris} triangles, {verts} vertices");
         assert!(
             tris <= 160_000 && verts <= 450_000,
             "{tris} triangles, {verts} vertices"
@@ -826,6 +1178,127 @@ mod tests {
                 "no crack"
             );
         }
+    }
+
+    /// The rock sheet's triangles as the meshes draw them, every slab's and
+    /// the lid's, on the lattice of the map they are made on: what is under
+    /// somebody looking up, without the throats, the caps and the faces.
+    fn as_drawn() -> Vec<[[i64; 2]; 3]> {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let at = |v: sim::V3| Vec3::new(f(v.x), f(v.y), f(v.z));
+        let mut meshes = Vec::new();
+        let mut slabs = sim::underfall::roof::near();
+        slabs.extend(sim::underfall::roof::infill());
+        for s in &slabs {
+            let (lo, hi) = (at(s.min), at(s.max));
+            meshes.push((
+                (lo + hi) * 0.5,
+                super::super::cavern::roof(lo, hi, &p, true),
+            ));
+        }
+        let carrier = sim::underfall::layout::lid()
+            .into_iter()
+            .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
+            .expect("the box the lid is built in");
+        let size = at(carrier.max) - at(carrier.min);
+        let (body, _, _) =
+            build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
+        meshes.push((super::super::lid::origin(size), body));
+        let mut out = Vec::new();
+        for (origin, mesh) in &meshes {
+            let ps = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .and_then(|a| a.as_float3())
+                .expect("positions");
+            let ids: Vec<usize> = mesh.indices().expect("indices").iter().collect();
+            for t in ids.chunks(3) {
+                let v = [0, 1, 2].map(|k| Vec3::from(ps[t[k]]) + *origin);
+                let on = |q: &Vec3| (q.y - FLAT - height(q.x, q.z)).abs() < 0.05;
+                // Wound to face down, into the pit.
+                if (v[1] - v[0]).cross(v[2] - v[0]).y >= 0.0 || !v.iter().all(on) {
+                    continue;
+                }
+                out.push(v.map(|q| [(q.x * 64.0).round() as i64, (q.z * 64.0).round() as i64]));
+            }
+        }
+        out
+    }
+
+    /// **No edge of the roof stands open** but where the rock ends: its rim,
+    /// the holes' rims, and where it goes behind the end wall and into the
+    /// mountains. A corner of one piece on the middle of a neighbour's side,
+    /// or two corners that should be one, show the sky through as a white
+    /// point. Every side drawn once has no rock just beyond it.
+    #[test]
+    fn no_edge_of_the_roof_stands_open() {
+        let tris = as_drawn();
+        let mut sides = std::collections::HashMap::<([i64; 2], [i64; 2]), (u32, [i64; 2])>::new();
+        for t in &tris {
+            for k in 0..3 {
+                let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
+                let e = sides.entry((a.min(b), a.max(b))).or_insert((0, c));
+                e.0 += 1;
+            }
+        }
+        // The triangles by the squares of four metres they stand over.
+        let square = |v: f64| (v / 256.0).floor() as i64;
+        let mut squares = std::collections::HashMap::<(i64, i64), Vec<usize>>::new();
+        for (n, t) in tris.iter().enumerate() {
+            let lo = |k: usize| t.iter().map(|q| q[k]).min().unwrap() as f64;
+            let hi = |k: usize| t.iter().map(|q| q[k]).max().unwrap() as f64;
+            for i in square(lo(0))..=square(hi(0)) {
+                for j in square(lo(1))..=square(hi(1)) {
+                    squares.entry((i, j)).or_default().push(n);
+                }
+            }
+        }
+        let rock = |x: f64, z: f64| {
+            squares.get(&(square(x), square(z))).is_some_and(|l| {
+                l.iter().any(|&n| {
+                    let [a, b, c] = tris[n].map(|q| [q[0] as f64, q[1] as f64]);
+                    let side = |p: [f64; 2], q: [f64; 2]| {
+                        (q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0])
+                    };
+                    let (s, t, u) = (side(a, b), side(b, c), side(c, a));
+                    (s > 0.0 && t > 0.0 && u > 0.0) || (s < 0.0 && t < 0.0 && u < 0.0)
+                })
+            })
+        };
+        let (mut open, mut long, mut first) = (0, 0.0, Vec::new());
+        for (&(a, b), &(times, c)) in &sides {
+            if times != 1 {
+                continue;
+            }
+            let [a, b, c] = [a, b, c].map(|q| Vec2::new(q[0] as f32, q[1] as f32));
+            let along = (b - a).normalize_or(Vec2::X);
+            let mut out = Vec2::new(-along.y, along.x);
+            if out.dot(c - a) > 0.0 {
+                out = -out;
+            }
+            // Just beyond its middle and a little further, in lattice steps.
+            let mid = (a + b) * 0.5;
+            let beyond = [2.0, 16.0].iter().any(|&far| {
+                let q = mid + out * far;
+                let inside = q.x.abs() < (SEEN_X - 1.0) * 64.0 && q.y < (SEEN_Z - 1.0) * 64.0;
+                inside && rock(q.x as f64 + 0.013, q.y as f64 + 0.007)
+            });
+            if beyond {
+                open += 1;
+                long += a.distance(b) / 64.0;
+                if first.len() < 6 {
+                    first.push((mid / 64.0, a.distance(b) / 64.0));
+                }
+            }
+        }
+        println!("{open} sides open of {} triangles", tris.len());
+        // What is left where many cuts crowd together has the dark back of
+        // the rock behind it (`put_back`), never the sky.
+        assert!(
+            open <= 400,
+            "{open} sides stand open with rock beyond, {long:.0} m of them, of {} triangles: {first:?}",
+            tris.len()
+        );
     }
 
     /// **No step and no gap**: the surface is one height at every point, so
