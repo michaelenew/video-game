@@ -2519,3 +2519,23 @@ Underfall round 13 goes now.
 - The hold. Still to come, in this order: Look's offer 28 (my gate),
   then Underfall's one head with the climb, the trunk and the pods
   (their gate on that line; the only thing running past the hold).
+
+## 2026-12-24 14:37 UTC — Underfall's climb mends, the giant tree and two pods merged; the hold lifted
+
+- Merged whole (fast-forward): `claude/world-underfall` 17b3f059, gated
+  at that commit on the line 89fb4fe3: PASS 1,017 s, 3,546 passed. The
+  catch goes round the stone; the start faces the first stone; the tree
+  with its solids mended and Look's bark; two pods that fly. Its fresh
+  page load was still running when merged (an earlier build of the
+  climb and trunk, 38842e7, loaded clean).
+- Merged: Engine's e8f52519, two shell files: the page check builds the
+  page when it is not the source as it stands and prints the hash.
+- THE OWNER'S METER, 14:20Z: 59% with 50 minutes left. The hold was
+  lifted; six leads now work (Systems and Rig woken), two workers each,
+  three for Look, Engine and Underfall; later holds are short.
+- Systems: the link join fails when a page stands still loading past
+  30 s of wall clock (a real fault; their mend, Engine reads it). Rig:
+  the climb's three blind walks were flown by a pilot that knew the
+  course; they do not show that the way is obvious.
+- Rulings: the hill before the tree — B, a low broad hill, judged on
+  its picture, the owner may overrule.
