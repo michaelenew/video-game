@@ -82,6 +82,7 @@ mod paint;
 mod palette;
 mod picker;
 mod platform;
+mod pod_stopgap;
 mod pretty;
 mod profile;
 mod scale;
@@ -422,6 +423,7 @@ fn assemble(app: &mut App) {
         .add_plugins(cave::CavePlugin)
         .add_plugins(crystal::CrystalPlugin)
         .add_plugins(climblight::ClimbPlugin)
+        .add_plugins(pod_stopgap::PodPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(lightwell::LightPlugin)
@@ -1028,6 +1030,11 @@ impl Default for Sim {
                 }
             }
         });
+        // The great trunk takes long enough to build that it is built here,
+        // where a run in the pit is loading, and by no frame.
+        if w.arena == sim::arena::ArenaId::UNDERFALL {
+            forms::load_trunk(&look::palette::of(w.arena));
+        }
         let seed = w.clone();
         let driver = online::start(opts, &w, w.players[0].class);
         Sim {

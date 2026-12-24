@@ -43,6 +43,8 @@ pub(crate) struct Held {
     /// The frames it had left.
     cap: u32,
     what: Resume,
+    /// Where on the map it had walked to when it was cut short; none if it had not walked.
+    walked: Option<V3>,
 }
 
 #[derive(Clone)]
@@ -70,8 +72,16 @@ fn left(cap: u32, ran: u32) -> u32 {
 }
 
 impl Held {
-    pub(crate) fn bot(verb: Verb, target: Option<Target>, swim: bool, cap: u32, ran: u32) -> Held {
+    pub(crate) fn bot(
+        verb: Verb,
+        target: Option<Target>,
+        swim: bool,
+        cap: u32,
+        ran: u32,
+        walked: Option<V3>,
+    ) -> Held {
         Held {
+            walked,
             cap: left(cap, ran),
             what: Resume::Bot {
                 verb,
@@ -83,9 +93,17 @@ impl Held {
 
     pub(crate) fn doing(what: Doing, cap: u32, ran: u32) -> Held {
         Held {
+            walked: None,
             cap: left(cap, ran),
             what: Resume::Do(what),
         }
+    }
+
+    /// Was this a `go` to `target`, cut short when it had walked to `here` (map coordinates)?
+    pub(crate) fn walked_here(&self, target: &Target, here: V3) -> bool {
+        let same = matches!(&self.what, Resume::Bot { verb: Verb::Go, target: Some(t), .. }
+            if t.words() == target.words());
+        same && self.walked.is_some_and(|p| crate::flat_gap(p, here) < 1.0)
     }
 
     /// The command it was, in the tester's own words.

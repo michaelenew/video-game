@@ -842,6 +842,10 @@ pub fn draw_solid(
             Transform::from_translation(at + offset),
         ),
     );
+    // The great trunk: no side of its bark is culled.
+    if look.id == ArenaId::UNDERFALL && crate::forms::is_stem(solid) {
+        commands.entity(e).insert(crate::paint::BothSides);
+    }
     if let Some(over) = standing {
         commands
             .entity(e)
@@ -907,6 +911,10 @@ pub fn solid_mesh(
     let max = Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)) - offset;
     let size = max - min;
     let at = (min + max) * 0.5;
+    // **The near trunk**: its shaft draws the whole of it (`forms::stem`).
+    if look.id == ArenaId::UNDERFALL && crate::forms::trunk_part(solid) {
+        return None;
+    }
     // Part of something the town draws whole: drawn there.
     if crate::town::whole(look.id, min, max) {
         return None;
@@ -1080,8 +1088,7 @@ pub fn solid_mesh(
                 if fx(solid.min.z) > sim::underfall::roof::WALL_Z as f32 {
                     return None;
                 }
-                let seed = crate::forms::seed_of(at, size);
-                let mesh = crate::forms::stem(solid, seed, palette);
+                let mesh = crate::forms::stem(solid, palette);
                 return Some((mesh, None, at));
             }
             let mesh = crate::forms::round(

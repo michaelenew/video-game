@@ -1,0 +1,6 @@
+# One fall and the catch at real speed: a picture every ten frames, each its own run stopped on that frame.
+S=/tmp/claude-0/s/225845967264/scratchpad/reel; cd /home/user/video-game
+one(){ d=$1; f=$2; Xvfb :$d -screen 0 1280x760x24 >/dev/null 2>&1 & X=$!; sleep 1; DISPLAY=:$d WGPU_BACKEND=vulkan DEMO=1 SHOT_AT=5.8,546.2,50.7 SHOT_PRESS=_:20,A:70,_:900 SHOT_LOOK=-900 SHOT_FRAME=$f target/game-bin --underfall --novice > $S/$f.log 2>&1 & G=$!; sleep 90; DISPLAY=:$d import -window root $S/f$(printf %03d $f).png; kill $G $X; wait 2>/dev/null; }
+set -- 60 80 90 100 120 130 140 155 170 190 200 210 220 230 240 255
+while [ $# -gt 0 ]; do for d in 91 92 93 94; do [ -n "${1:-}" ] && one $d $1 & shift 2>/dev/null; done; wait; done
+convert -delay 17 -loop 0 $(ls $S/f*.png | sort) -resize 800x -layers optimize $S/catch.gif; echo done

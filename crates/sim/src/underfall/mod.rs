@@ -41,6 +41,7 @@ pub mod orders;
 pub mod perch;
 pub mod rent;
 pub mod roof;
+pub mod root;
 pub mod scramble;
 pub mod seam;
 pub mod signs;
@@ -167,10 +168,7 @@ pub fn plan() -> Plan {
     perch::put(&mut plan);
     crate::shelf::put(&mut plan);
     scramble::put(&mut plan, &land);
-    // The near trunk's head is rock that is drawn with its shaft.
-    let at = plan.extras.len();
-    plan.extras.extend(layout::heads());
-    plan.hidden.push(at..plan.extras.len());
+    root::put(&mut plan);
     plan.land = Some(land);
     plan
 }
