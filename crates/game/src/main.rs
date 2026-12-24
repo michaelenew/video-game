@@ -457,7 +457,7 @@ fn assemble(app: &mut App) {
         .add_plugins(outline::OutlinePlugin.only_if(platform::draws_outlines()))
         // The watercolour's paper half, round the line (`wash`, `look::wash`).
         .add_plugins(wash::WashPlugin {
-            outlines: platform::draws_outlines(),
+            depth: platform::draws_outlines(),
         })
         .add_systems(
             PostUpdate,
