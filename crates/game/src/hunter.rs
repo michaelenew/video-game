@@ -41,6 +41,13 @@ pub struct Hunter {
     lantern_light: Option<Entity>,
 }
 
+impl Hunter {
+    /// Whether the figure is there to be seen, where one is wanted.
+    pub fn arrived(&self, w: &sim::World) -> bool {
+        !wanted(w) || self.joints.is_some()
+    }
+}
+
 #[derive(Component)]
 pub struct Body;
 
