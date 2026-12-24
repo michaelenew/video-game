@@ -908,6 +908,17 @@ pub fn solid_mesh(
             None => {}
         }
     }
+    // **A wheel fallen off the cart** (`sim::underfall::cart_trail`): a
+    // thin upright box of timber, which as a log is a squashed one.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Wood
+        && matches!(solid.shape, sim::arena::Shape::Box)
+        && size.x.min(size.z) <= 0.25
+        && (1.3..=1.6).contains(&size.x.max(size.z))
+        && (1.3..=1.7).contains(&size.y)
+    {
+        return Some((crate::forms::wheel(size, palette), None, at));
+    }
     // **The way back up** (`sim::underfall::debris`), square or turned:
     // fallen blocks of the Lip's own cliff (`forms::rubble::way_back`).
     if look.id == ArenaId::UNDERFALL && sim::underfall::debris::heap(solid).is_some() {

@@ -1178,10 +1178,79 @@ fn cordwood(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     }
 }
 
-/// **A fallen trunk**: a log along the box's length -- as round as the box
-/// lets it be, squashed to fit -- with its sawn or broken ends, a root plate
-/// at one of them, and a few branch stubs.
+/// **How many round things lie across** a section `long` by `short`, so that
+/// each one's is about as wide as it is deep: never worse than 1.5 to 1
+/// (`tests::a_round_form_keeps_a_round_section`).
+pub(crate) fn logs_across(long: f32, short: f32) -> usize {
+    let r = long / short.max(1e-3);
+    if r <= 1.5 {
+        1
+    } else {
+        (r.round() as usize).clamp(2, 40)
+    }
+}
+
+/// Is a log's box so broad and flat that it is a deck of split logs?
+fn is_split(size: Vec3) -> bool {
+    size.x.min(size.z) > 1.5 * size.y
+}
+
+/// **Where a fallen log's box is drawn as logs**: the middle of each and its
+/// size. One, where the box's section is near square; a row of split logs,
+/// each flat on top and half round under, where it is broad and flat (so its
+/// top is the box's, all over); a stack where it is tall and thin.
+fn log_places(size: Vec3) -> Vec<(Vec3, Vec3)> {
+    let along_x = size.x >= size.z;
+    let thick = if along_x { size.z } else { size.x };
+    let across = if along_x { Vec3::Z } else { Vec3::X };
+    let (axis, step, n) = if thick >= size.y {
+        // A split log is half as deep as it is wide.
+        let n = if is_split(size) {
+            ((thick / (2.0 * size.y)).round() as usize).clamp(1, 40)
+        } else {
+            1
+        };
+        (across, thick, n)
+    } else {
+        (Vec3::Y, size.y, logs_across(size.y, thick))
+    };
+    let each = step / n as f32;
+    (0..n)
+        .map(|i| {
+            let at = axis * (each * (i as f32 + 0.5) - step * 0.5);
+            let mut own = size;
+            if axis.y > 0.5 {
+                own.y = each;
+            } else if along_x {
+                own.z = each;
+            } else {
+                own.x = each;
+            }
+            (at, own)
+        })
+        .collect()
+}
+
 fn log(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    for (i, (at, own)) in log_places(size).into_iter().enumerate() {
+        let from = kit.len();
+        let seed = seed.wrapping_add(i as u32 * 7919);
+        if is_split(size) {
+            split_log(kit, own, seed, p);
+        } else {
+            // Stacked, none has room over it for a branch or a root.
+            one_log(kit, own, seed, p, own.y >= size.y);
+        }
+        for v in &mut kit.p[from..] {
+            *v = (Vec3::from(*v) + at).to_array();
+        }
+    }
+}
+
+/// **A fallen trunk**: a log along the box's length, its section fitted to a
+/// size [`log_places`] keeps near round, with its sawn or broken ends, a root plate
+/// at one of them, and a few branch stubs.
+fn one_log(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette, stubs: bool) {
     let half = size * 0.5;
     let bark = p.bark();
     let wood = p.of(Material::Wood);
@@ -1228,6 +1297,9 @@ fn log(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     }
     // A root plate at the near end: stubs of root reaching out, inside the
     // box.
+    if !stubs {
+        return;
+    }
     for k in 0..6u32 {
         let a = std::f32::consts::TAU * k as f32 / 6.0 + hash01(seed, k, 3);
         let from = dir * (-length * 0.5 + 0.2);
@@ -1242,6 +1314,86 @@ fn log(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         let to = from + across * side * rw * 0.3 + Vec3::Y * rh * 0.35;
         kit.tube(from, to, 0.08, 0.05, 5, bark, Some(wood));
     }
+}
+
+/// **A log split down its middle and laid flat side up**: its top the box's
+/// top, its belly half round, sawn at both ends.
+fn split_log(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    let half = size * 0.5;
+    let bark = p.bark();
+    let wood = p.of(Material::Wood);
+    let along_x = size.x >= size.z;
+    let (length, thick) = if along_x {
+        (size.x, size.z)
+    } else {
+        (size.z, size.x)
+    };
+    let dir = if along_x { Vec3::X } else { Vec3::Z };
+    let across = if along_x { Vec3::Z } else { Vec3::X };
+    const SIDES: usize = 6;
+    let rings = ((length / 2.0).ceil() as usize).clamp(1, 24);
+    let at = |t: f32, k: usize| {
+        let a = std::f32::consts::PI * k as f32 / SIDES as f32;
+        // Full width at the top, where it is walked; lumpy under.
+        let lump = if k == 0 || k == SIDES {
+            1.0
+        } else {
+            1.0 - 0.08 * hash01(seed, (t * 50.0) as u32, k as u32)
+        };
+        dir * (-length * 0.5 + length * t)
+            + across * a.cos() * thick * 0.49 * lump
+            + Vec3::Y * (half.y - a.sin() * size.y * lump)
+    };
+    for j in 0..rings {
+        let (t0, t1) = (j as f32 / rings as f32, (j + 1) as f32 / rings as f32);
+        for k in 0..SIDES {
+            let quad = [at(t0, k), at(t0, k + 1), at(t1, k + 1), at(t1, k)];
+            let mid = (quad[0] + quad[1] + quad[2] + quad[3]) * 0.25;
+            let out = mid - dir * mid.dot(dir) - Vec3::Y * half.y;
+            kit.poly(
+                &quad,
+                out,
+                vary(bark, hash01(seed, j as u32, k as u32), 0.16),
+            );
+        }
+        let top = [at(t0, 0), at(t0, SIDES), at(t1, SIDES), at(t1, 0)];
+        let worn = vary(wood, hash01(seed, j as u32, 91), 0.12);
+        kit.poly(&top, Vec3::Y, worn);
+    }
+    for (t, out) in [(0.0f32, -dir), (1.0, dir)] {
+        let pts: Vec<Vec3> = (0..=SIDES).map(|k| at(t, k)).collect();
+        kit.poly(&pts, out, vary(wood, 0.8, 0.15));
+    }
+}
+
+/// **A cart's wheel stood on its rim** (`sim::underfall::cart_trail`), inside
+/// its thin box: an iron-dark rim of eight lengths, its spokes and its hub.
+pub fn wheel(size: Vec3, p: &Palette) -> Mesh {
+    let mut kit = Kit::new();
+    let across_x = size.x >= size.z;
+    let (broad, thin) = if across_x {
+        (size.x, size.z)
+    } else {
+        (size.z, size.x)
+    };
+    let dir = if across_x { Vec3::X } else { Vec3::Z };
+    let r = thin * 0.5;
+    let (a, b) = (broad * 0.5 - r, size.y * 0.5 - r);
+    let at = |k: usize| {
+        let t = std::f32::consts::TAU * k as f32 / 10.0;
+        dir * a * t.cos() + Vec3::Y * b * t.sin()
+    };
+    let rim = vary(p.bark(), 0.7, 0.3);
+    let wood = p.of(Material::Wood);
+    for k in 0..10 {
+        kit.tube(at(k), at(k + 1), r, r, 6, rim, Some(rim));
+        if k % 2 == 0 {
+            kit.tube(Vec3::ZERO, at(k), r * 0.55, r * 0.45, 5, wood, None);
+        }
+    }
+    let side = if across_x { Vec3::Z } else { Vec3::X };
+    kit.tube(-side * r, side * r, r * 2.2, r * 2.2, 8, rim, Some(wood));
+    kit.build()
 }
 
 /// **A dead trunk**, broken off: tapering, its foot flared into roots, its
@@ -2371,6 +2523,40 @@ fn clip(ring: &[Vec2], axis: usize, at: f32, keep_above: bool) -> Vec<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **A round thing keeps a round section** (the owner: "a log that is
+    /// clearly squished"): whatever box a log or a root is drawn in, no one
+    /// of the round things in it is broader than one and a half times its
+    /// depth, or deeper by as much, and together they fill the box they
+    /// stand for.
+    #[test]
+    fn a_round_form_keeps_a_round_section() {
+        for wide in 1..=80 {
+            for deep in 1..=40 {
+                let size = Vec3::new(9.0, deep as f32 * 0.1, wide as f32 * 0.1);
+                let ratio = size.y.max(size.z) / size.y.min(size.z);
+                if ratio > 10.0 {
+                    continue;
+                }
+                for size in [size, Vec3::new(size.z, size.y, size.x)] {
+                    let places = log_places(size);
+                    let mut filled = 0.0;
+                    for (at, own) in places {
+                        let thick = own.x.min(own.z);
+                        // A split log's section is half a round one's.
+                        let deep = if is_split(size) { own.y * 2.0 } else { own.y };
+                        let r = deep.max(thick) / deep.min(thick);
+                        assert!(r <= 1.5 + 1e-3, "{size:?}: a section of {r} to 1");
+                        filled += own.x * own.y * own.z;
+                        let out = at.abs() + own * 0.5 - size * 0.5;
+                        assert!(out.max_element() < 1e-4, "{size:?}: out of its box");
+                    }
+                    let whole = size.x * size.y * size.z;
+                    assert!((filled - whole).abs() < whole * 1e-3, "{size:?}: {filled}");
+                }
+            }
+        }
+    }
 
     /// **A thin box never panics a form** (the Underfall lead's report,
     /// 2026-12-16: `stream` panicked, clamp min > max, on any box thinner than
