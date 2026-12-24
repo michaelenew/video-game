@@ -676,6 +676,7 @@ impl Pool {
         let as_it_lay = l.act == r.act
             && (l.act == 0 || (l.act == 1 && (step as i32).abs() <= AS_IT_LAY.1.raw() * 8))
             && l.surface == r.surface
+            && (!flocks(l.kind as usize) || l.wall == r.wall)
             && gap(l.pos(), r.pos())
                 <= if l.act == 0 {
                     AS_IT_LAY.0
@@ -1540,7 +1541,9 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
         },
         _ => Act::Stand,
     };
-    let den = (a.genome.mind.den > Fx::ZERO).then_some(origin);
+    // A guard holds its home, and a scavenging swarm goes back to it.
+    let den =
+        (a.genome.mind.den > Fx::ZERO || a.genome.mind.flocks_to_the_dead()).then_some(origin);
     k.brain.resume(&l.brain, now, origin, den);
     // What it is about, from what is kept, for how deep it swims.
     let full = k.health.max(1);
@@ -1612,6 +1615,34 @@ pub struct Blow {
 /// Its fighters and what it has to eat, as it senses them: at most eight
 /// fighters and a body for each slot.
 const SUBJECTS: usize = crate::state::MAX_PLAYERS + LIVE;
+
+/// Is this kind a scavenging swarm ([`super::Mind::flocks_to_the_dead`])?
+fn flocks(kind: usize) -> bool {
+    TABLE[kind].genome.mind.flocks_to_the_dead()
+}
+
+/// **A scavenging swarm draws in over what it is on**, and spreads out again
+/// off it, a member's edge no faster than the swarm itself walks. How far in
+/// it is drawn is kept in millimetres in [`Live::wall`], which a swarm on the
+/// floor has no other use for, so it is no byte of the snapshot
+/// ([`swarm_of`] reads it).
+fn draw_in(k: &Kind, l: &mut Live, subjects: &[Subject]) {
+    if l.surface & 3 != 0 {
+        return;
+    }
+    let mm = |m: Fx| ((m.raw() as i64 * 1000) >> 16).clamp(0, u16::MAX as i64) as u16;
+    let on = subjects
+        .iter()
+        .any(|s| s.fallen && gap(s.at, l.pos()) <= tuning::breed_eat());
+    let speed = super::locomotion::at(&k.actor.genome, &k.actor.posture, Fx::ONE).speed;
+    let step = mm(speed.mul(crate::DT)).max(1);
+    l.wall = if on {
+        let most = mm(k.actor.genome.mind.swarm.spread.sub(tuning::breed_eat()));
+        l.wall.saturating_add(step).min(most)
+    } else {
+        l.wall.saturating_sub(step)
+    };
+}
 
 /// **A stamp's shivering ground**: where, and how wide. A fighter who moves
 /// on it is staggered (`breed::stone`).
@@ -1689,6 +1720,13 @@ impl Pool {
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
         }
+        // The carcasses with no record left: a scavenging swarm is still on
+        // them ([`Pool::lying`]).
+        let lying = self
+            .live
+            .iter()
+            .any(|l| l.alive() && flocks(l.kind as usize))
+            .then(|| self.lying(map_origin));
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
             if !l.alive() {
@@ -1703,6 +1741,22 @@ impl Pool {
                 None => place,
             };
             let around = Surroundings { place, mates: &[] };
+            // What this one has to sense: a scavenging swarm also the nearest
+            // of the carcasses that have no record.
+            let mut mine = [Subject::standing(V3::ZERO, V3::ZERO); SUBJECTS + 1];
+            mine[..n].copy_from_slice(&subjects[..n]);
+            let mut n = n;
+            if flocks(kind)
+                && let Some(c) = lying
+                    .iter()
+                    .flatten()
+                    .flatten()
+                    .min_by_key(|c| gap(c.pos(), l.pos()).raw())
+            {
+                mine[n] = Subject::carcass(c.pos(), size_of(c.kind as usize).0);
+                n += 1;
+            }
+            let subjects = &mine[..n];
             let stunned = l.stun > 0;
             if stunned {
                 // A flinch: the windup in hand is lost, and it stands.
@@ -1731,7 +1785,7 @@ impl Pool {
                 if let Some(p) = part {
                     k.brain.anchor_at(run_flat(p, hour, map_origin));
                 }
-                k.brain.notice(now, &k.actor, &subjects[..n], &around);
+                k.brain.notice(now, &k.actor, subjects, &around);
                 let by_it = fighters
                     .iter()
                     .filter(|f| gap(f.at, k.actor.at) <= run::by_it())
@@ -1826,6 +1880,9 @@ impl Pool {
                 }
                 let note = l.dist;
                 store(k, l, share, now, origin);
+                if k.actor.genome.mind.flocks_to_the_dead() {
+                    draw_in(k, l, subjects);
+                }
                 if herd {
                     l.dist = super::herd::noted(note, l.pos(), fighters);
                 }
@@ -2279,6 +2336,10 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         heading: if herd { Fx::ZERO } else { l.facing() },
         spread: if herd {
             tuning::herd_spread()
+        } else if flocks(l.kind as usize) && l.surface & 3 == 0 {
+            // Drawn in over a carcass ([`draw_in`]).
+            s.spread
+                .sub(Fx::from_raw(((l.wall as i64 * 65536) / 1000) as i32))
         } else {
             s.spread
         },
@@ -2286,6 +2347,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
         note: if herd { l.dist } else { 0 },
         herd,
+        flies: super::swarm::winged(&TABLE[l.kind as usize].genome),
         his: l.facing(),
     })
 }
@@ -2355,7 +2417,16 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
         Some(lid) => lid,
         None => place,
     };
-    swarm_in(l, place).map_or(0, |r| r.fill(now, place, out))
+    let carried = if l.act == 3 && l.here() && !is_herd(l) {
+        with_kind(l.kind as usize, |k| {
+            load(k, l, 0, l.pos());
+            k.actor.carries()
+        })
+        .map(|(from, to, share)| super::swarm::Carried { from, to, share })
+    } else {
+        None
+    };
+    swarm_in(l, place).map_or(0, |r| r.fill_carried(now, place, carried, out))
 }
 
 /// Half the extents (along, across, up), metres, of the one box a member of
@@ -2525,6 +2596,89 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
         load(k, l, now, origin);
         k.actor.stone(place)
     })
+}
+
+/// **What a light gland shows while its flash gathers and goes off**, for the
+/// picture and for whoever is told of the dodge.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct LightCue {
+    /// Nought to one through the windup; one from the strike on.
+    pub progress: Fx,
+    /// The frame it goes off: the flash strikes now.
+    pub live: bool,
+    /// It has gone off, or is still striking: nothing more gathers.
+    pub spent: bool,
+    /// Which of the creature's boxes ([`boxes`]) is the gland.
+    pub gland: Option<usize>,
+    /// Where the flash comes from, and how far it reaches.
+    pub burst: (V3, Fx),
+}
+
+/// The flash a creature of light is playing, if it is playing one. The burst
+/// is the one that strikes ([`blow_out`] on the frame it goes off), told from
+/// the first frame of the windup.
+pub fn light_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Option<LightCue> {
+    if !l.alive() || l.act != 3 {
+        return None;
+    }
+    let origin = origin_of(l, map_origin);
+    with_kind(l.kind as usize, |k| {
+        if k.actor.genome.organ.magic != super::Magic::Light {
+            return None;
+        }
+        load(k, l, now, origin);
+        let (spec, frame, _) = k.actor.striking()?;
+        if spec.kind != super::build::MoveKind::Conjure {
+            return None;
+        }
+        let last = spec.startup + spec.active - 1;
+        // Its burst, on the frame it goes off.
+        let mut then = *l;
+        then.act_a = last as i16;
+        load(k, &then, now, origin);
+        let hit = k.actor.hit_in(place);
+        let burst = hit
+            .iter()
+            .map(|s| (s.at, s.radius))
+            .max_by_key(|s| s.1.raw())?;
+        load(k, l, now, origin);
+        let body = k.actor.body();
+        Some(LightCue {
+            progress: Fx::ratio(frame, spec.startup.max(1)).min(Fx::ONE),
+            live: frame == last,
+            spent: frame > last,
+            gland: body
+                .parts()
+                .iter()
+                .position(|p| p.name.starts_with("gland")),
+            burst,
+        })
+    })
+}
+
+/// **Whether the teacher's flash has just landed on the fighter in `seat`**:
+/// true on the one frame it does, read off two snapshots a frame apart, for
+/// whoever tells them of the dodge.
+pub fn flash_landed(prev: &crate::World, cur: &crate::World, seat: usize) -> bool {
+    let (was, me) = (&prev.players[seat], &cur.players[seat]);
+    // Hurt, or stood up again whole somewhere else for having died of it.
+    let hurt = me.health < was.health;
+    let died = me.health > was.health && me.pos.sub(was.pos).flat_len() > Fx::ONE;
+    if !hurt && !died {
+        return false;
+    }
+    let Some(slot) = cur.bred.slot_of(homes::TEACHER) else {
+        return false;
+    };
+    let ground = cur.terrain();
+    let l = &cur.bred.live[slot];
+    let Some(cue) = light_cue(l, cur.frame as i32, cur.map_origin(), &ground) else {
+        return false;
+    };
+    let (at, wide) = cue.burst;
+    cue.live
+        && crate::math::wide_flat_dist(at, was.pos)
+            <= wide.add(crate::tuning::body_radius()).add(Fx::ONE)
 }
 
 /// Whether one of a creature's blow spheres reaches a fighter's column.

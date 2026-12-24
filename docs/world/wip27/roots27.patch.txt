@@ -1,0 +1,772 @@
+diff --git a/crates/sim/src/underfall/root.rs b/crates/sim/src/underfall/root.rs
+index 15680217..906b0d83 100644
+--- a/crates/sim/src/underfall/root.rs
++++ b/crates/sim/src/underfall/root.rs
+@@ -80,7 +80,7 @@ pub struct Bough {
+ 
+ /// **The buttress roots**, bunched and uneven, a wide bare bay between the
+ /// long root and the far great one, toward the wake ledge.
+-pub const ROOTS: [Root; 8] = [
++pub const ROOTS: [Root; 12] = [
+     Root {
+         name: "the long root",
+         nodes: &[
+@@ -98,7 +98,7 @@ pub const ROOTS: [Root; 8] = [
+             node(-10600, 63617, 75, 350, 400),
+             node(-10009, 63477, NOSE, 350, 350),
+         ],
+-        cleft: (6300, 6700, 560),
++        cleft: (6300, 6700, 780),
+     },
+     Root {
+         name: "the far great root",
+@@ -117,15 +117,23 @@ pub const ROOTS: [Root; 8] = [
+         nodes: &[
+             node(-20510, 65288, 3800, 280, 800),
+             node(-17494, 66439, 1700, 220, 750),
++            // The old stair past the bend ends in broken wood over it.
++            node(-15300, 66178, 1600, 250, 790),
+             node(-14952, 66136, 800, 260, 800),
++            // A flat landing where the stair, its fork and the arch meet: two
++            // stairs crossing put lips side by side, which stop a walker.
++            node(-14518, 66385, 800, 260, 800),
++            // Low for its last stretch: a nose long enough to stand on.
++            node(-12847, 67342, 80, 250, 260),
+             node(-12717, 67417, NOSE, 250, 250),
+         ],
+-        cleft: (0, 0, 0),
++        cleft: (5440, 5790, 800),
+     },
+     Root {
+         name: "its fork",
+         nodes: &[
+             node(-14952, 66136, 800, 180, 500),
++            node(-14917, 66635, 800, 180, 500),
+             node(-14736, 69230, 400, 140, 380),
+             node(-14160, 70073, NOSE, 200, 200),
+         ],
+@@ -168,6 +176,42 @@ pub const ROOTS: [Root; 8] = [
+         ],
+         cleft: (0, 0, 0),
+     },
++    // **The toes**: low spurs a swimmer climbs out on where the walls
++    // between the roots are too high for a hand. A flat one is walked back
++    // off; the one in the hollow walks up to the fork. Keep them last.
++    Root {
++        name: "the toe under the long root",
++        nodes: &[
++            node(-17300, 62900, NOSE, 250, 260),
++            node(-16800, 61400, NOSE, 250, 250),
++        ],
++        cleft: (0, 0, 0),
++    },
++    Root {
++        name: "the toe between the roots",
++        nodes: &[
++            node(-15200, 64300, NOSE, 250, 260),
++            node(-14900, 65500, NOSE, 250, 250),
++        ],
++        cleft: (0, 0, 0),
++    },
++    Root {
++        name: "its arm toward the lake",
++        nodes: &[
++            node(-14900, 65500, NOSE, 280, 290),
++            node(-13400, 65700, NOSE, 280, 280),
++        ],
++        cleft: (0, 0, 0),
++    },
++    Root {
++        name: "the toe in the hollow",
++        nodes: &[
++            node(-14830, 67200, 620, 220, 450),
++            node(-17436, 68145, 80, 250, 260),
++            node(-18000, 68350, NOSE, 250, 250),
++        ],
++        cleft: (0, 0, 0),
++    },
+ ];
+ 
+ /// **The head's four boughs**: `(height, x, z, radius)` of each section,
+@@ -286,7 +330,7 @@ const fn rest(name: &'static str, at: (i32, i32), top: i32, r: (i32, i32), deep:
+ /// which crosses over it and hangs its end down to it, run in along; and its
+ /// fork toward the lake and the fall, run out to its end. Joints from the
+ /// bark (the fork: from the crown limb) to the tip; thinner all the way.
+-pub const LIMBS: [Limb; 3] = [
++pub const LIMBS: [Limb; 4] = [
+     Limb {
+         name: "the low limb",
+         nodes: &[
+@@ -321,20 +365,49 @@ pub const LIMBS: [Limb; 3] = [
+             joint(-12100, 59850, 5980, 90),
+         ],
+     },
++    // **The arched root**: the forked root's stair carried straight on into
++    // the burl. From inside the burl down over the bend and into the forked
++    // root's back, so that both its ends are buried. Keep it last.
++    Limb {
++        name: ARCH,
++        nodes: &[
++            joint(-17200, 63590, 2245, 330),
++            joint(-17000, 63826, 2195, 310),
++            joint(-16180, 64740, 1580, 280),
++            joint(-15540, 65470, 1090, 260),
++            joint(-15150, 65912, 800, 250),
++            joint(-14952, 66136, 800, 240),
++            joint(-14750, 66360, 799, 190),
++        ],
++    },
+ ];
+ 
+-/// The burl and two shelves of fungus, in the order climbed, each against
+-/// the bark. From the second the low limb is jumped on to.
+-pub const RESTS: [Rest; 3] = [
++/// The arched root's name: it grows from no bark and has no collar.
++pub const ARCH: &str = "the arched root";
++
++/// **The splinters of the broken stair**, behind its face: `(x, z, from, top,
++/// radius at the foot, radius at the point)`.
++pub const SPLINTERS: [(i32, i32, i32, i32, i32, i32); 2] = [
++    (-15395, 66115, 1500, 1870, 75, 15),
++    (-15465, 66300, 1500, 1730, 55, 12),
++];
++
++/// The burl and three shelves of fungus, in the order climbed, each against
++/// the bark, none the others' size. From the third the low limb is jumped on
++/// to.
++pub const RESTS: [Rest; 4] = [
+     rest("the burl", (-17429, 63338), 2120, (800, 600), 360),
+-    rest("the first shelf", (-17900, 62320), 2460, (500, 340), 160),
+-    rest("the second shelf", (-18200, 61540), 2820, (460, 280), 140),
++    rest("the first shelf", (-18115, 62590), 2450, (440, 310), 150),
++    rest("the second shelf", (-18620, 61950), 2780, (360, 230), 120),
++    rest("the third shelf", (-18585, 61250), 3110, (420, 260), 140),
+ ];
+ 
+ /// The most a crest slab steps where nobody is meant to walk, and where the
+ /// way runs.
+ const STEP: i32 = 65;
+ const WALKED: i32 = 15;
++/// The most one steps on the forked root's stair and its fork.
++const TREAD: i32 = 25;
+ /// The longest slab of a crest, and how far one runs on under the next.
+ const SLAB: i32 = 450;
+ const LAP: i32 = 150;
+@@ -511,9 +584,15 @@ pub fn bough_solids() -> Vec<Solid> {
+         .collect()
+ }
+ 
+-/// Is this stretch of a root part of the way up, run on foot?
+-fn walked(k: usize, crest: i32) -> bool {
+-    k == 0 && crest <= 2600
++/// Is this stretch of a root part of a way up, run on foot? The most its
++/// crest steps there.
++fn walked(k: usize, crest: i32) -> Option<i32> {
++    match k {
++        0 if crest <= 2600 => Some(WALKED),
++        2 | 3 if crest <= 800 => Some(TREAD),
++        8.. => Some(TREAD),
++        _ => None,
++    }
+ }
+ 
+ /// The lowest a root's crest comes between two places along it.
+@@ -567,9 +646,15 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
+         if nosed && n.crest < PAST_NOSE {
+             continue;
+         }
++        // Nor the head of a broken face: its disc would stand out past the
++        // face, a lip at its foot.
++        let (from, to, floor) = r.cleft;
++        if to > 0 && s > from - 50 && s < from + 50 && n.crest > floor {
++            continue;
++        }
+         // As the tapers: under the crest as far down the root as it runs.
+         // How far it may stand over the root below: less where feet run.
+-        let proud = if walked(k, n.crest) { 15 } else { 60 };
++        let proud = if walked(k, n.crest).is_some() { 15 } else { 60 };
+         let mut top = n.crest;
+         for _ in 0..3 {
+             top = top.min(root_at(r, s + root_half(&n, top)).crest + proud);
+@@ -613,7 +698,7 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
+         let mut far = end;
+         while far > start {
+             let low = root_at(r, far).crest;
+-            let step = if walked(k, low) { WALKED } else { STEP };
++            let step = walked(k, low).unwrap_or(STEP);
+             let mut near = far;
+             while near > start && far - near < SLAB && root_at(r, near - 10).crest - low <= step {
+                 near -= 10;
+@@ -622,7 +707,12 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
+             let up = root_at(r, near).crest - low;
+             // The face runs from `low` to `low + up`: the slab's top stands no
+             // more than half a metre over it and never under it by a step.
+-            let top = low + if walked(k, low) { up } else { up.min(50) };
++            let top = low
++                + if walked(k, low).is_some() {
++                    up
++                } else {
++                    up.min(50)
++                };
+             let (a, b) = ((near - (far - near).min(LAP)).max(start), far);
+             let (pa, pb) = (root_at(r, a), root_at(r, b));
+             // About the middle of the chord, so that at a bend neither end runs
+@@ -759,6 +849,8 @@ const LIMB_SLAB: i32 = 350;
+ const LIMB_STEP: i32 = 10;
+ /// The most its belly steps: over this a drawn underside cannot lie on it.
+ const BELLY_STEP: i32 = 30;
++/// The arched root's steps, both: coarser, it being only walked.
++const ARCH_STEP: i32 = 25;
+ /// How far down a limb its full width goes, and where its narrower belly
+ /// begins under that, hundredths of its depth.
+ const BACK: i32 = 55;
+@@ -772,15 +864,21 @@ const THIN: i32 = 200;
+ /// and its collar. A thin end keeps its width all the way down: a body
+ /// jumping up beside a lip that hung out would hit its head.
+ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
+-    let mut out = vec![collar(l)];
++    let arch = l.name == ARCH;
++    let mut out = if arch { vec![] } else { vec![collar(l)] };
++    let (walk_step, under_step) = if arch {
++        (ARCH_STEP, ARCH_STEP + 5)
++    } else {
++        (LIMB_STEP, BELLY_STEP)
++    };
+     for w in l.nodes.windows(2) {
+         let (a, b) = (w[0], w[1]);
+         let (dx, dz) = (b.x - a.x, b.z - a.z);
+         let len = hypot(dx as i64, dz as i64) as i32;
+         let rise = (b.top - a.top).abs();
+         let long = ((len + LIMB_SLAB - 1) / LIMB_SLAB).max(1);
+-        let fine = long.max((rise + LIMB_STEP - 1) / LIMB_STEP);
+-        let belly = long.max((rise + BELLY_STEP - 1) / BELLY_STEP);
++        let fine = long.max((rise + walk_step - 1) / walk_step);
++        let belly = long.max((rise + under_step - 1) / under_step);
+         let yaw = crate::math::atan2_turns(c(dz), c(dx));
+         // `n` slabs over the stretch, each from and to a share of its depth.
+         let mut layer = |n: i32, from: i32, to: i32, wide: i32| {
+@@ -794,7 +892,7 @@ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
+                     )
+                 };
+                 let m = at(2 * i + 1);
+-                let top = m.top + 5;
++                let top = m.top + if arch { 0 } else { 5 };
+                 let deep = limb_deep(m.half);
+                 let wide = if m.half <= THIN { 100 } else { wide };
+                 out.push(Solid::turned(
+@@ -857,6 +955,11 @@ pub fn solids() -> Vec<Solid> {
+     let (x, z, top, half) = KNEE;
+     out.push(round(x, z, (BED, top), (half, half)));
+     out.extend(bough_solids());
++    out.extend(
++        SPLINTERS
++            .iter()
++            .map(|&(x, z, from, top, r0, r1)| round(x, z, (from, top), (r0, r1))),
++    );
+     out.extend((0..ROOTS.len()).flat_map(root_solids));
+     out.extend(way_solids());
+     out
+diff --git a/crates/sim/tests/underfall_way.rs b/crates/sim/tests/underfall_way.rs
+index 4fb93033..721bb118 100644
+--- a/crates/sim/tests/underfall_way.rs
++++ b/crates/sim/tests/underfall_way.rs
+@@ -6,7 +6,7 @@
+ 
+ use sim::arena::Solid;
+ use sim::class::MOVERS;
+-use sim::underfall::root::{self, LIMBS, RESTS, ROOTS};
++use sim::underfall::root::{self, LIMBS, RESTS, ROOTS, Root};
+ use sim::{Class, Fx, Input, V3, World, valley};
+ 
+ /// Who climbs: the Novice, and every mover.
+@@ -143,6 +143,72 @@ fn limb_run(k: usize, from: i32, to: i32) -> Run {
+     Run { name: l.name, at }
+ }
+ 
++/// How far along a root its place nearest a point is.
++fn along(r: &Root, near: (i32, i32)) -> i32 {
++    (0..=root::root_length(r))
++        .step_by(10)
++        .min_by_key(|&s| {
++            let n = root::root_at(r, s);
++            gap((n.x, n.z), near)
++        })
++        .unwrap_or(0)
++}
++
++/// Where the arched root comes down on to the forked root.
++fn bend() -> (i32, i32) {
++    let n = ROOTS[2].nodes[3];
++    (n.x, n.z)
++}
++
++fn root_stretch(name: &'static str, r: &Root, from: i32, to: i32) -> Run {
++    let at = (to..=from)
++        .rev()
++        .step_by(50)
++        .map(|s| {
++            let n = root::root_at(r, s);
++            (n.x, n.z, n.crest, n.half)
++        })
++        .collect();
++    Run { name, at }
++}
++
++/// The forked root from where it is dry to its bend.
++fn stair_run() -> Run {
++    let r = &ROOTS[2];
++    let len = root::root_length(r);
++    root_stretch("forked root", r, len - 300, along(r, bend()))
++}
++
++/// Its fork from where it is dry to the same place.
++fn fork_run() -> Run {
++    let r = &ROOTS[3];
++    let len = root::root_length(r);
++    root_stretch("its fork", r, len - 300, 0)
++}
++
++/// A toe from where it is dry up to the root it grows from, short of the
++/// last metres, which are inside that root.
++fn toe_run(k: usize) -> Run {
++    let r = &ROOTS[k];
++    root_stretch("a toe", r, root::root_length(r) - 100, 250)
++}
++
++/// The arched root, from the bend up into the burl.
++fn arch_run() -> Run {
++    let burl = &RESTS[0];
++    let from = nearest(3, bend());
++    // To a little inside the burl's rim.
++    let to = (0..=from)
++        .rev()
++        .step_by(50)
++        .find(|&s| {
++            let n = root::limb_at(&LIMBS[3], s);
++            gap((n.x, n.z), (burl.x, burl.z)) < burl.radius as i64 - 100
++        })
++        .unwrap_or(0);
++    limb_run(3, from, to)
++}
++
+ /// Where the crown limb lies across the low one: how far along each.
+ fn crossing() -> (i32, i32) {
+     let c = &LIMBS[1];
+@@ -153,18 +219,27 @@ fn crossing() -> (i32, i32) {
+ /// The five runs in the order they are climbed: two of the long root, the low
+ /// limb out to where the crown limb lies across it, the crown limb in and up,
+ /// and its fork out to its end.
++/// Where the jump off the last shelf comes down on the low limb.
++const LANDS: (i32, i32) = (-18030, 60550);
++
+ fn runs() -> Vec<Run> {
+     let [a, b] = root_runs();
+-    let second = &RESTS[2];
+     let (low, crown) = crossing();
+     let fork = &LIMBS[2];
+     vec![
+         a,
+         b,
+         // To where the crown limb, coming down across it, is in the way.
+-        limb_run(0, nearest(0, (second.x, second.z)), low - 600),
++        limb_run(0, nearest(0, LANDS), low - 600),
+         limb_run(1, crown, nearest(1, (fork.nodes[0].x, fork.nodes[0].z))),
+         limb_run(2, 0, root::limb_length(fork)),
++        // The other way on to the burl, from the forked root's end: its
++        // stair, the arched root straight on, and its fork from the north.
++        stair_run(),
++        arch_run(),
++        fork_run(),
++        // The toe in the hollow, up out of the water to the fork.
++        toe_run(11),
+     ]
+ }
+ 
+@@ -370,7 +445,7 @@ fn way() -> Vec<((i32, i32), i32)> {
+     let rest = |i: usize| ((RESTS[i].x, RESTS[i].z), RESTS[i].top);
+     along(&runs[0], &mut out);
+     along(&runs[1], &mut out);
+-    out.extend((0..3).map(rest));
++    out.extend((0..RESTS.len()).map(rest));
+     along(&runs[2], &mut out);
+     along(&runs[3], &mut out);
+     along(&runs[4], &mut out);
+@@ -381,9 +456,63 @@ fn way() -> Vec<((i32, i32), i32)> {
+ /// scripted pair of hands: walk at the next point, and jump where the floor
+ /// ahead falls away; a rim caught is climbed. The frames it took.
+ fn climb(who: (Class, bool)) -> Result<u32, String> {
++    drive(who, off_the_foot(), way(), false)
++}
++
++/// Where a swimmer is let go off the end of a root: along its last stretch,
++/// five metres out.
++fn off_the_end(k: usize) -> (i32, i32) {
++    let r = &ROOTS[k];
++    let tip = r.nodes[r.nodes.len() - 1];
++    let n = root::root_at(r, root::root_length(r) - 500);
++    (tip.x + (tip.x - n.x), tip.z + (tip.z - n.z))
++}
++
++/// The steering points from a root's end to pod B: on to the burl (`from` 0
++/// the long root, 1 the forked root, 2 its fork), the shelves, the low limb,
++/// over the crown limb's hanging end, and out to the low limb's tip.
++fn way_to_pod(from: usize) -> Vec<((i32, i32), i32)> {
++    let runs = runs();
++    let mut out = Vec::new();
++    let along = |r: &Run, out: &mut Vec<((i32, i32), i32)>| {
++        for p in r.at.iter().skip(2).step_by(6) {
++            out.push(((p.0, p.1), p.2));
++        }
++        let p = r.at[r.at.len() - 3];
++        out.push(((p.0, p.1), p.2));
++    };
++    match from {
++        0 => {
++            along(&runs[0], &mut out);
++            along(&runs[1], &mut out);
++        }
++        k => {
++            along(&runs[if k == 1 { 5 } else { 7 }], &mut out);
++            along(&runs[6], &mut out);
++        }
++    }
++    out.extend(RESTS.iter().map(|r| ((r.x, r.z), r.top)));
++    along(&runs[2], &mut out);
++    let (low, crown) = crossing();
++    let on = root::limb_at(&LIMBS[1], crown);
++    out.push(((on.x, on.z), on.top));
++    let len = root::limb_length(&LIMBS[0]);
++    for s in [low + 500, len - 300] {
++        let n = root::limb_at(&LIMBS[0], s);
++        out.push(((n.x, n.z), n.top));
++    }
++    out
++}
++
++/// The worst health lost, and the frames to have pod B in the hands.
++fn drive(
++    who: (Class, bool),
++    from: (i32, i32),
++    way: Vec<((i32, i32), i32)>,
++    pod: bool,
++) -> Result<u32, String> {
+     let mut w = world(who);
+-    let way = way();
+-    let start = wp(&w, off_the_foot(), -130);
++    let start = wp(&w, from, -130);
+     stand(&mut w, start);
+     w.players[0].grounded = false;
+     for _ in 0..30 {
+@@ -401,6 +530,9 @@ fn climb(who: (Class, bool)) -> Result<u32, String> {
+         {
+             next += 1;
+             jumping = 0;
++            if next == way.len() && pod {
++                return take_the_pod(&mut w, who, frame).map_err(|e| format!("at the pod: {e}"));
++            }
+             if next == way.len() {
+                 return Ok(frame);
+             }
+@@ -471,6 +603,104 @@ fn climb(who: (Class, bool)) -> Result<u32, String> {
+     ))
+ }
+ 
++/// Run on at pod B and jump with space held till it is in the hands.
++fn take_the_pod(w: &mut World, who: (Class, bool), since: u32) -> Result<u32, String> {
++    let (x, y, z) = sim::glide::PODS[1];
++    let pod = wp(w, (x, z), y);
++    for frame in 0..180 {
++        let here = w.players[0].pos;
++        let aim = yaw(here, pod);
++        // Jumped from where every body takes it: 4.5 m short of the pod is
++        // inside each one's stretch of the limb (`docs/world/trunk25`).
++        // The Dual mage's stretch is further back.
++        let from_here = if who.0 == Class::DualMage { 800 } else { 450 };
++        let near = flat(here, pod).raw() <= cm(from_here).raw();
++        let jump = if near { Input::SPACE } else { 0 };
++        step(w, Input::W | jump, aim);
++        if w.players[0].glide > 0 {
++            return Ok(since + frame);
++        }
++    }
++    let at = w.players[0].pos.add(w.map_origin());
++    Err(format!(
++        "missed, at ({:.1}, {:.1}, {:.1})",
++        f(at.x),
++        f(at.y),
++        f(at.z)
++    ))
++}
++
++#[test]
++fn every_body_gets_from_either_roots_end_to_a_pod() {
++    let mut bad = Vec::new();
++    for who in bodies() {
++        for (from, k) in [(0, 0), (1, 2), (2, 3)] {
++            match drive(who, off_the_end(k), way_to_pod(from), true) {
++                Ok(frames) => println!(
++                    "{} from {}: {:.1} s",
++                    name(who),
++                    ROOTS[k].name,
++                    frames as f32 / 60.0
++                ),
++                Err(e) => bad.push(format!("{} from {}: {e}", name(who), ROOTS[k].name)),
++            }
++        }
++    }
++    assert!(bad.is_empty(), "{}", bad.join("\n"));
++}
++
++/// **No turn on the way over 55 degrees, and the next stand in front**: the
++/// places stood on from each root's end to pod B.
++#[test]
++fn no_turn_on_the_way_to_a_pod_is_sharp() {
++    let rest = |r: &sim::underfall::root::Rest| (r.x, r.z);
++    let node = |k: usize, i: usize| (ROOTS[k].nodes[i].x, ROOTS[k].nodes[i].z);
++    let limb = |k: usize, s: i32| {
++        let n = root::limb_at(&LIMBS[k], s);
++        (n.x, n.z)
++    };
++    let burl = rest(&RESTS[0]);
++    // On to the low limb at the run's start, out along it, and to the pod.
++    let (low, _) = crossing();
++    let lands = nearest(0, LANDS);
++    let mut rest_of_way: Vec<(i32, i32)> = RESTS[1..].iter().map(rest).collect();
++    rest_of_way.extend([lands, lands + 500, lands + 1500, lands + 2500, low].map(|s| limb(0, s)));
++    rest_of_way.push(limb(0, root::limb_length(&LIMBS[0])));
++    let (x, _, z) = sim::glide::PODS[1];
++    rest_of_way.push((x, z));
++    let ways = [
++        vec![node(0, 12), node(0, 10), node(0, 7), node(0, 4), burl],
++        vec![node(2, 4), bend(), limb(3, nearest(3, bend()) - 1500), burl],
++        vec![
++            node(3, 2),
++            node(3, 1),
++            bend(),
++            limb(3, nearest(3, bend()) - 1500),
++            burl,
++        ],
++    ];
++    let mut bad = Vec::new();
++    for mut way in ways {
++        way.extend(rest_of_way.iter().copied());
++        let heading: Vec<f32> = way
++            .windows(2)
++            .map(|p| {
++                ((p[1].1 - p[0].1) as f32)
++                    .atan2((p[1].0 - p[0].0) as f32)
++                    .to_degrees()
++            })
++            .collect();
++        for (i, p) in heading.windows(2).enumerate() {
++            let turn = ((p[1] - p[0] + 540.0) % 360.0 - 180.0).abs();
++            println!("at {:?}: {turn:.0} degrees", way[i + 1]);
++            if turn > 55.0 {
++                bad.push(format!("at {:?}: {turn:.0} degrees", way[i + 1]));
++            }
++        }
++    }
++    assert!(bad.is_empty(), "{}", bad.join("\n"));
++}
++
+ #[test]
+ fn every_body_climbs_from_the_water_to_the_end_of_the_fork() {
+     let mut bad = Vec::new();
+@@ -620,12 +850,7 @@ fn a_walk_off_any_side_or_end_kills_nobody_and_hangs_nobody() {
+             walks += 1;
+             match walk_off(&mut w, who, from, to) {
+                 Ok(cost) => {
+-                    // The one walk over 400: from the burl toward the bark
+-                    // goes up the long root above the way and off its flank.
+-                    // The root is as it was.
+-                    let root_head = what == "the burl toward (-1, 1)" && cost <= 450;
+-                    let cost = if root_head { 400 } else { cost };
+-                    if cost > 400 {
++                    if cost > 250 {
+                         println!("  {} {what}: {cost}", name(who));
+                     }
+                     free += (cost < 10) as i32;
+@@ -671,7 +896,8 @@ fn a_walk_off_any_side_or_end_kills_nobody_and_hangs_nobody() {
+         }
+     }
+     println!("{walks} walks off: {free} free, the worst {most} health");
+-    assert!(most <= 400, "a walk off costs {most}");
++    // No single fall here takes more than a third of a bar.
++    assert!(most <= 334, "a walk off costs {most}");
+     assert!(
+         bad.is_empty(),
+         "{} of {walks}:\n{}",
+@@ -684,6 +910,118 @@ fn a_walk_off_any_side_or_end_kills_nobody_and_hangs_nobody() {
+     );
+ }
+ 
++/// **Where the walkers failed** (2026-12-24, Rig's blind walks): swum from
++/// each place toward the tree with one jump a second, the Novice stands on a
++/// root inside twenty seconds.
++#[test]
++fn a_swimmer_from_where_the_walkers_failed_stands_on_a_root() {
++    let who = (Class::Champion, true);
++    let tries: [(i32, i32); 6] = [
++        (-10900, 60000),
++        (-14300, 61900),
++        (-13800, 65000),
++        (-10200, 66900),
++        (-18000, 68200),
++        (-17200, 68900),
++    ];
++    let mut bad = Vec::new();
++    for from in tries {
++        let mut w = world(who);
++        let at = wp(&w, from, -130);
++        stand(&mut w, at);
++        w.players[0].grounded = false;
++        let tree = wp(&w, root::AXIS, 0);
++        let up = wp(&w, (0, 0), 40).y;
++        let mut got = None;
++        let mut path = String::new();
++        for frame in 0..60 * 20 {
++            let p = &w.players[0];
++            let (bits, aim) = if p.ledge.is_some() {
++                let n = p.ledge.edge.normal;
++                (
++                    Input::W,
++                    sim::math::atan2_turns(n.z.neg(), n.x.neg()).raw() as u16,
++                )
++            } else {
++                let jump = if frame % 60 < 30 { Input::SPACE } else { 0 };
++                (Input::W | jump, yaw(p.pos, tree))
++            };
++            step(&mut w, bits, aim);
++            let p = &w.players[0];
++            if frame % 60 == 0 {
++                let q = p.pos.add(w.map_origin());
++                path += &format!(" ({:.0},{:.1},{:.0})", f(q.x), f(q.y), f(q.z));
++            }
++            // On a root, not on some stone of the lake.
++            let q = p.pos.add(w.map_origin());
++            let on_a_root = (0..ROOTS.len()).flat_map(root::root_solids).any(|s| {
++                s.covers_at(q.x, q.z, q.y.sub(cm(5)), cm(45))
++                    && sim::Fx::from_raw((s.max.y.raw() - q.y.raw()).abs()).raw() < cm(10).raw()
++            });
++            if p.grounded && p.pos.y.raw() >= up.raw() && on_a_root {
++                got = Some((frame, p.pos.add(w.map_origin())));
++                break;
++            }
++        }
++        println!("from {from:?} went{path}");
++        let p = w.players[0].pos.add(w.map_origin());
++        match got {
++            Some((frame, q)) => println!(
++                "from {from:?}: up in {:.1} s at ({:.1}, {:.1}, {:.1})",
++                frame as f32 / 60.0,
++                f(q.x),
++                f(q.y),
++                f(q.z)
++            ),
++            None => bad.push(format!(
++                "from {from:?}: ended at ({:.1}, {:.1}, {:.1})",
++                f(p.x),
++                f(p.y),
++                f(p.z)
++            )),
++        }
++    }
++    assert!(bad.is_empty(), "{}", bad.join("\n"));
++}
++
++/// **Whoever stands on a low toe sees where to go**: a clear line from over
++/// its nose to the back of the long root or the forked root within fifteen
++/// metres of its end. The toe in the hollow walks up to the fork instead.
++#[test]
++fn from_each_low_toe_the_end_of_a_way_is_in_view() {
++    let all = root::solids();
++    let solid = |x: i32, y: i32, z: i32| {
++        all.iter().any(|s| {
++            s.min.y <= cm(y) && s.max.y >= cm(y) && s.covers_at(cm(x), cm(z), cm(y), Fx::ZERO)
++        })
++    };
++    let clear = |a: (i32, i32, i32), b: (i32, i32, i32)| {
++        (1..200).all(|i| {
++            let at = |p: i32, q: i32| p + (q - p) * i / 200;
++            !solid(at(a.0, b.0), at(a.1, b.1), at(a.2, b.2))
++        })
++    };
++    let mut bad = Vec::new();
++    // The flat toes: under the long root, and the far end of the arm
++    // between the roots.
++    for r in [&ROOTS[8], &ROOTS[10]] {
++        let n = r.nodes[r.nodes.len() - 1];
++        let eye = (n.x, n.crest + 200, n.z);
++        let seen = [0, 2].iter().any(|&k| {
++            let way = &ROOTS[k];
++            let len = root::root_length(way);
++            (0..=1500).step_by(100).any(|short| {
++                let m = root::root_at(way, len - short);
++                clear(eye, (m.x, m.crest + 20, m.z))
++            })
++        });
++        if !seen {
++            bad.push(r.name);
++        }
++    }
++    assert!(bad.is_empty(), "no way in view from {bad:?}");
++}
++
+ // --------------------------------------------------------- what it is beside
+ 
+ #[test]
+diff --git a/docs/world/trunk25/README.md b/docs/world/trunk25/README.md
+index 57bd7c43..7305226d 100644
+--- a/docs/world/trunk25/README.md
++++ b/docs/world/trunk25/README.md
+@@ -99,6 +99,50 @@ stops. All the faces still over 0.8 m are there:
+ 
+ Round each drawn end by its own half width and they lie on it.
+ 
++## The ways up after the walkers (12-24, evening)
++
++Blind walkers were called by the tree and none got up it. The forked root read as a stair and turned away under them; the long root's
++cleft read as a stop; the walls could not be climbed out on. Changed in 1faec0c0 (this section's numbers replace those above where
++they differ):
++
++- **Both roots' ends are ways, and meet at the burl.** The forked root's stair is carried straight on by **the arched root** (a fourth
++  limb), up to the long root's crest at 22.4 m, with no jump. Its fork walks to the same place.
++- **The old stair past the bend ends in broken wood**: an 8 m face and two splinters.
++- **The cleft's floor is 2.2 m higher.**
++- **Three shelves**, each jump 3.3 m, so that no turn on the way passes 55 degrees.
++- **The finish is pod B.** Pod A is a side way: the crown limb and fork switch back twice.
++
++Measured (`underfall_way`), from the water off a root's end to pod B in the hands, no health lost: the Novice 33.5 s by the long root,
++29.9 by the forked root, 31.6 by its fork; the movers 29.0 to 33.6. Not walked by a person.
++
++**A walker's trap found, for Engine:** two lips within a body's radius, the lower met first, stop a walk (the step up finds the higher
++one in its headroom and the body is pushed back). It stopped walkers where the forked root and its fork cross; a flat landing mends it
++here.
++
++**For Rig**: a pod in clear view on the way from the top of the crown limb's hanging end, (-138, 558.5), 45.9 m, heading 322 (pod B,
++20 m), and from the fork, (-150, 599.6), 60.6 m, heading 358 (pod A, 37 m). Worked out from the shapes, not looked at in the game.
++
++### For the drawing lead (1faec0c0)
++
++Centimetres. All of it is in `root.rs`.
++
++| what | was | is |
++| --- | --- | --- |
++| `ROOTS[0].cleft` | (6300, 6700, 560) | (6300, 6700, 780) |
++| forked root, new node before (-14952, 66136) | | (-15300, 66178), crest 1600, half 250, foot 790 |
++| forked root, `cleft` (the broken face) | none | (5440, 5790, 800) |
++| forked root, two new nodes after (-14952, 66136) | | (-14518, 66385) 800/260/800; (-12847, 67342) 80/250/260 |
++| its fork, new node after its first | | (-14917, 66635) 800/180/500 |
++| `LIMBS[3]`, the arched root (`root::ARCH`), appended last: (x, z, top, half) | | (-17200, 63590, 2245, 330), (-17000, 63826, 2195, 310), (-16180, 64740, 1580, 280), (-15540, 65470, 1090, 260), (-15150, 65912, 800, 250), (-14952, 66136, 800, 240), (-14750, 66360, 799, 190) |
++| `SPLINTERS`, new: (x, z, from, top, foot r, point r) | | (-15395, 66115, 1500, 1870, 75, 15), (-15465, 66300, 1500, 1730, 55, 12) |
++| `RESTS[1]` | (-17900, 62320), 2460, (500, 340), 160 | (-18115, 62590), 2450, (440, 310), 150 |
++| `RESTS[2]` | (-18200, 61540), 2820, (460, 280), 140 | (-18620, 61950), 2780, (360, 230), 120 |
++| `RESTS[3]`, new | | (-18585, 61250), 3110, (420, 260), 140 |
++
++- **The arch has no collar**, solid or drawn: it grows from no bark. Both its ends are buried. Its steepest is 30 degrees.
++- **The broken face** at (-153, 662) wants a broken look; no corner disc stands at its head.
++- The climbing ledges (toes) are not in this hash and are not final.
++
+ ## The two pods
+ 
+ Hung (`glide::LAID`): **A** off the end of the fork at (-118.1, 598.5), hands at 66.2 m; **B** off the end of the low limb at

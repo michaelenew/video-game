@@ -1,0 +1,71 @@
+REPORT
+
+1. What I did, in order
+frame 0: start underfall novice. Novice with bare hands, no armour. Brackenmaw (7000 hp) prowling 89.9 m away, lakestilts far off. Wreck heard 17 m to the right.
+frame 60: look +64, then look at -34 34. Wreck came into view at @-34,34 with loot beams.
+frame 245: go to the wreck (do goto -34 34). Arrived, loot listed: boiled jerkin, wheelwright's maul, guard's spear, mail coat.
+frame 246-248: took boiled jerkin, then wheelwright's maul.
+frame 321-334: walked to mail coat at -45,29 and took it (it set the jerkin down).
+frame 364-367: took guard's spear (set the maul down). Now holding spear and mail coat.
+frame 391: look round; no salves in view.
+frame 444-504: tried to reach the wagon at -34,34. Stuck at its wall ("a jump from here on is yours"). hop refused as unseen; walked into the wall. Gave up on the wagon.
+frame 464-1002: go waterfall. Passed a Brackenmaw feeding at about 40-50 m with lakestilts running. Brackenmaw did not notice me.
+frame 1021: found pot of drover's salve at -32,65 and took it (1/2).
+frame 1137: second pot of drover's salve at -24,77 (2/2).
+frame 1134-1308: go waterfall. Brackenmaw lunged at a lakestilt (ev f1154, f1223). A swarm and small creatures came into view.
+frame 1938-2154: a 2 m four-legged creature (b30) rushed me. Watched its windup.
+frame 2191: fight b30: first hit taken (-33, hp 967).
+frame 2191-2567: fought b30 with the spear. Landed about 10 blows; killed it at frame 2567.
+frame 2676-3367: a 0.5 m four-legged creature (b9) rushed; took -16. Killed it at frame 3367 (landed about 7 blows).
+frame 3675-4550: a 0.4 m two-legged creature (b12) fought and killed at frame 4550.
+frame 4860-7104: go waterfall / go on: long walk through forest and water. Stopped by a lakestilt pack and water.
+frame 8778: arrived at the waterfall pool (2:26 game time).
+frame 8803-9583: tried hops at the waterfall pool to reach the floating stones (hop 1-5). Each hop took off from water or ran off a ledge into water; all landed in water. Swam back and forth.
+frame 9713: look round. Landmark "lid hole" found: a hole in the roof about 135 m above.
+frame 10343: go lid hole refused ("up in the roof"). A slow-wake message said a held jump clears 4.0 m and the hands catch an edge up to 6.2 m.
+frame 10343-12565: go course / go crag. Wandered; the bot got slow among trees and water.
+frame 14776: reached the foot of the crag (stepped top visible). Walked the wall corners; no ledge I could reach.
+frame 16306-16539: hop straight at the crag wall: rose 4.0 m, did not catch; "scrape rock".
+frame 16539-17837: go course; wandered by lake.
+frame 18063-21937: walked toward the blue beams across the lake. Brackenmaw "prowl" seen 300 m then 200 m ahead; I turned back.
+frame 21937-22087: moved away from Brackenmaw; b24 (3 m four-legged, 677 hp) stood 48 m away.
+frame 22087-23887: watch 30 s: creatures stood, Brackenmaw not in view.
+frame 23917-26167: walked to the blue beam loot near the waterfall. Blue glowing crystal sits on a floating slab about 25-30 m from shore; floating slabs are in the air at 3-6 m above water.
+frame 26398: use (salve) refused: "you are not hurt enough (hp 951/1000)".
+frame 26406: dodge (raw dodge 8): dodging 19f. crouch also used (raw crouch 60).
+frame 26466-36066: watch 60 s / 40 s cycles. Lakestilts walked far off, the Brackenmaw not seen again. I stopped at 36066 (10:01).
+Also tried "start underfall top novice" at frame 14744: refused ("this slot plays only start underfall novice").
+
+2. The moments
+Arrival: frame 0. Brackenmaw (m0, 7000 hp) at 89.9 m, prowling; I was bare-handed.
+First sight: frame 0 (wreck and loot not visible at start; wagon first seen at frame 60 after look).
+First fight: frame 2191 (b30, a 2 m four-legged creature rushed me, -33 hp). Won at frame 2567.
+First death: did not die. Lowest hp was 951/1000.
+
+3. Where I was lost, bored or stuck
+frame 444-504: wagon at -34,34 was a wall; could not get behind it. Tried hop, walked into it, gave up.
+frame 8803-9583: waterfall climb. I could not get from the water onto the floating stones. Every hop ended in water (hop 1-5 reports: "you ran off the edge", "you are in the water"). Did not find a working jump line. The `go` bot does not climb here ("a jump from here on is yours").
+frame 10343-16539: crag and lid hole. Bot route through trees and water was slow ("slow" wakes at 10343, 12565, 13375, 14170). The crag face is sheer where I tried to hop.
+frame 21937-23887: the Brackenmaw was ahead on my route; I backed off and then watched in idle cycles because nothing else reachable was safe.
+
+3b. Where I was when I stopped, and why I stopped
+frame 36066: standing (free swimming) in shallow water at @5.0,553.1, by the waterfall pool, facing reeds and floating slabs. Reason: nothing left I wanted to do: the time limit (10 min) was reached and the climb stones were not reachable with the hop tool from water. This is the "nothing left I wanted to do" / decided-to-stop case, not a death or game end.
+What I still wanted to do next: reach the blue-crystal loot on the floating slab and find a route up the stones or crag to the lid hole in the roof. Stopped by: no working climb route found; hops from water fail; the bot does not climb in this session; I did not want to walk into the Brackenmaw's range (it was about 200 m ahead at frame 21937).
+
+4. I wish I could ...
+- climb the stones beside the waterfall (frame 8803-9583): a way to see which ledges are reachable and their heights before hopping.
+- hop from the water onto a floating slab (frame 9001-9583): the hop tool always lands in water after a run-up.
+- go to the lid hole or a place in the roof (frame 9713-10343): `go` refused it; I need a route description.
+- pick up the blue-crystal loot on the slab (frame 26167): `go` to a loot line with no coordinates.
+- use the salve when hurt (frame 26398): the rule (half of 350 missing) is only in the error text.
+
+5. It would be cool if ...
+- `obs` listed the ledge heights and reachable stones, not only "wall" lines.
+- `go` could take a loot name or a landmark it has seen (lid hole, crag) and keep a route on dry land.
+- the wagon wall could be walked around.
+- the Brackenmaw's distance were in the watch log with a warning when it came within 100 m.
+
+6. Would I go on? Yes. The waterfall climb and the lid hole are the obvious goal, and the blue crystal loot is close. I would first find a dry-ground route to the stones (the crag's stepped top looked reachable from its west side) and practise short hops from the grass edge with `hop` (no run-up) so they do not drop into water.
+
+7. Answers at pauses (only if the game asked at a pause)
+The game did not ask a question at a pause.

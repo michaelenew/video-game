@@ -1,0 +1,75 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Read help and started `underfall novice`. I woke beside a hurt senior hunter, with a huge cavern ahead, a waterfall far off and a wagon wreck to my right.
+   frame 66-562: Walked to the wreck. The hunter said the stones beside the waterfall are the only way out.
+   frame 574-909: Took the guard's spear and boiled jerkin, then swapped the jerkin for the mail coat.
+   frame 1597-2397: Took two pots of salve, picking them out by their green beams.
+   frame 2753-2827: Watched the brackenmaw lunge at a herd of lakestilts and kill a young one.
+   frame 3116-4447: First fight, against a 0.9 m many-legged crawler. I got it down to 96/331, lost track of it and gave up.
+   frame 4869-5109: Walked among big creatures. A four-legged one next to me began attacking.
+   frame 5175-5582: Dodged it and killed it with the spear (6 blows). I took no damage.
+   frame 5769-10131: Walked to the waterfall past creatures several metres tall.
+   frame 10448-12441: Tried the stones at the water and fell in once (10908). I looked straight up and saw a hole in the roof with blue sky and stones going up to it (12441).
+   frame 13476-13744: Jumped onto the first stones, caught an edge by my hands and pulled up to a glowing crystal.
+   frame 13941-16974: Overshot the square sparkling platform into the water, swam back the long way and climbed up again.
+   frame 17076-17646: Landed on the platform and it lifted me from y7 to y46.
+   frame 17772-18979: Climbed a run of floating bowls. I fell once (18359) and was back on the last crystal.
+   frame 19285-20220: Missed the second lift once, then rode it to y102.
+   frame 20415-21140: Crossed ledges and bowls to another crystal slab at y107.
+   frame 21300-21940: Rode the third lift to y152, into a dark shaft with glowing stones.
+   frame 22164-23209: Climbed the dark section. I fell once (22711) and was put back on the crystal.
+   frame 23361-24301: Rode the fourth lift to y190 and saw open sky and a tall spire.
+   frame 24461-24558: Stepped onto the surface and found the broken rock "by the way out".
+   frame 24619: The rock offered five classes and I took Elementalist.
+   frame 24685-24823: Tried my buttons: a fire pillar, and something that laid a brown circle at my feet.
+   frame 25023-26631: Fought another small crawler. It hit me once (-52, frame 26113) and then it was gone from view. I saw no kill message.
+   frame 27000-29107: Walked to the "mountain", a great rock with stair-like slabs, and looked up at it.
+   frame 29891-31809: Attacked a 5 m six-legged creature (905 to 792 hp). A herd of two dozen crawlers was around us by the end.
+   frame 32075-34770: Ran away and walked back to the hole I had climbed out of.
+   frame 35086-36146: Walked forward near the edge, fell the whole 190 m, saw the climb from above on the way down and splashed into the water unhurt (hp 948).
+
+2. The moments
+   Arrival:
+     Expected: a tutorial room.
+     Happened: a wrecked expedition, a hurt man pointing at a waterfall, and a very large cave with a warm-coloured formation far off. I turned all round before moving (frame 0-22).
+   First sight:
+     Expected: a few enemies nearby.
+     Happened: the brackenmaw and a herd of long-legged lakestilts about 90 m off, not interested in me (frame 0-66). Later I stood still and watched the brackenmaw creep with its head low and then rush (frame 2457-2827). It is why I stayed along the wall and did not go near it.
+   First fight:
+     Expected: a few spear pokes would do it.
+     Happened: the crawler kept winding up a rush, and I dodged, swung and often lost it in the grass. My health never moved and it did not die (frame 3116-4447). The fight at frame 5175-5582 felt much better: a clear windup, a dodge, hits that registered and a kill.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 3641-4447: Lost the small crawler. It was hard to see and often behind me. I tried `fight`, manual swings and turning to it, then left it.
+   frame 10131-10672: At the waterfall I did not know where the climb began. I looked up, round and back until I found the low rounded stones.
+   frame 12381 and 14557: `go` said "cannot" from a lily-pad stone, and I had to swim by hand.
+   frame 14977: I typed `look -18` meaning a compass direction. It is a relative turn, so I swam 400 frames the wrong way.
+   frame 10908, 13941, 18359, 19285, 22711: Missed jumps. Aiming meant guessing a direction from a picture, and run-up length changed the distance a lot.
+   frame 24823: `approach` said stuck with no landings, so I walked with `raw w`.
+   frame 29171-29891 and 32075-34770: The surface is very wide and flat, and the walks across it were the dullest part.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36146: Swimming at the bottom of the Underfall after falling from the surface. It was something else: I had passed the ten minutes asked for and decided to stop. I was not dead and the game had not ended.
+   What I still wanted to do next: go up the mountain's stairs, visit the tower, try another class, work out how to raise stones, and see where the brackenmaw goes after feeding. I also never went back to the senior hunter. Only my decision to stop prevented these.
+
+4. I wish I could ...
+   - see where a jump would land before making it (lining up jumps between floating stones, frame 13941).
+   - ask which direction the next stone is (picking yaws from pictures, frame 20250).
+   - mark or track a small creature (the crawler in the grass, frame 4447).
+   - be told what f, r and lmb do as an Elementalist. `kit` did not list them and `structures` changed without my knowing why (frame 24823-25023).
+   - carry or speak to the hurt hunter (frame 0, he said "Go. That's an order" at 990).
+   - tell from the reply whether a creature died or just left my view (frame 26631).
+
+5. It would be cool if ...
+   - the surface had something close to the exit that drew me on, as the glowing crystals did in the shaft.
+   - a fall from the very top made the game say something (frame 35086-36146).
+   - the hunter's words changed once you reached the sky.
+   - `gear`/`kit` after a class change showed every button in one place.
+
+6. Would I go on? Yes. The climb was the best part: each crystal let me fail cheaply, the lifts were a surprise and coming out under open sky (frame 24301) paid off the hole I had seen from below. I would go on to try the classes properly and to go up the mountain. The fighting held me less, because I could not always tell what had happened.
+
+7. Answers at pauses
+   The game never asked a question.
+
