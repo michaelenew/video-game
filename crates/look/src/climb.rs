@@ -51,9 +51,10 @@ pub const HALO: f32 = 0.22;
 pub const WITHIN: f32 = 0.55;
 pub const POOL: f32 = 0.42;
 
-/// **The stones of the burst** a lit rest shows: the first one's glow, and the
-/// share of it each further one keeps.
+/// **The stones of the burst** a lit rest shows: how strong their light is.
 pub const STONE: f32 = 0.55;
+/// What the eye's words (`eye::climb`) count each further stone of a burst as
+/// keeping.
 pub const STONE_FADE: f32 = 0.78;
 
 /// **The light a faller is**: the streak's strength.
