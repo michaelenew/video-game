@@ -6,7 +6,14 @@
 //! (`look`, `game::growth`). **Nothing here is drawn, nothing is in the
 //! snapshot, and nothing in the simulation reads it.**
 //!
-//! **The rule** is a hashed lattice, integers only, no floats, no state:
+//! **They stand on the roof's cracks and nowhere else** (2026-12-24, the
+//! owner: "it reads like someone added crystals with a brownian noise
+//! generator"): seven great ones where cracks meet, lesser ones close round
+//! each, a few short runs along a crack, and long dark stretches
+//! ([`super::geology`]).
+//!
+//! **What they were until then** ([`lattice`]) still says where the pit's
+//! plants grow, and is a hashed lattice, integers only, no floats, no state:
 //!
 //! 1. Walk the pit's floor in cells of [`CELL`] metres. Each cell has one
 //!    candidate, put anywhere in it by the hash (so no grid shows).
@@ -22,16 +29,19 @@
 //!    (the mountain, where it comes down), or off the pit.
 //!
 //! **A cluster** ([`Cluster`]): `at` the ceiling (metres, on the roof's
-//! underside: [`ceiling_cm`]), `dir` the way it grows (down, leaned by up to
+//! flat underside, [`ceiling_cm`]: a drawing that draws the folds adds
+//! `geology::lift` there), `dir` the way it grows (down, leaned by up to
 //! [`LEAN`] of a metre of every metre: the roof is not level to it), `size`
-//! 1 to 5 (the crystals in it, and how long: `size` metres to the longest),
+//! 1 to 18 (the crystals in it, and how long: `size` metres to the longest),
 //! `seed` so no two look alike, and `over_water` -- the floor under it is
 //! the lake's (its light on the water, which is not the light on a bank).
 
+use super::geology;
 use super::layout::{self, SHELF_UNDER};
 use super::rent;
 use crate::fixed::Fx;
 use crate::math::V3;
+use crate::valley::land::Land;
 use std::sync::OnceLock;
 
 /// Metres between candidates.
@@ -70,7 +80,8 @@ pub struct Cluster {
     pub at: V3,
     /// Which way it grows: unit, down, leaned.
     pub dir: V3,
-    /// 1 (a few small ones) to 5 (a great knot).
+    /// How long its longest shard is, metres: 1 (a few small ones) to 18 (the
+    /// greatest).
     pub size: u8,
     /// So that no two are alike: the Look lead's variant and phase.
     pub seed: u32,
@@ -165,7 +176,28 @@ fn within_outline(x: i32, z: i32, r: i32, poly: &[(i32, i32)]) -> bool {
     })
 }
 
-fn build() -> Vec<Cluster> {
+/// **May a cluster hang here** (whole metres), and if so from what height of
+/// the flat roof, and is the floor under it water: not in or by a hole, not
+/// where two sorts of roof meet, not low over the mountain.
+fn may_hang(land: &Land, x: i32, z: i32) -> Option<(Fx, bool)> {
+    if near_a_hole(x, z, HOLE_CLEAR) || within_outline(x, z, FALL_CLEAR, rent::FALL_HOLE) {
+        return None;
+    }
+    // Where two sorts of roof meet (the lid's rock and the roof's) the
+    // underside is not one height: leave the seam bare.
+    let here = ceiling_cm(x, z);
+    let uneven = [(3, 0), (-3, 0), (0, 3), (0, -3), (3, 3), (-3, -3)]
+        .iter()
+        .any(|&(dx, dz)| ceiling_cm(x + dx, z + dz) != here);
+    if uneven {
+        return None;
+    }
+    let floor = land.height(Fx::from_int(x), Fx::from_int(z));
+    let ceiling = Fx::ratio(here, 100);
+    (ceiling.sub(floor).raw() >= Fx::from_int(MIN_HEAD).raw()).then_some((ceiling, floor.raw() < 0))
+}
+
+fn build_lattice() -> Vec<Cluster> {
     let land = layout::land();
     let mut out = Vec::new();
     let (z0, z1) = PIT_Z;
@@ -188,26 +220,9 @@ fn build() -> Vec<Cluster> {
             if hash(x, z, 11) % 100 >= pct {
                 continue;
             }
-            if near_a_hole(x, z, HOLE_CLEAR) {
+            let Some((ceiling, over_water)) = may_hang(&land, x, z) else {
                 continue;
-            }
-            if within_outline(x, z, FALL_CLEAR, rent::FALL_HOLE) {
-                continue;
-            }
-            // Where two sorts of roof meet (the lid's rock and the roof's)
-            // the underside is not one height: leave the seam bare.
-            let here = ceiling_cm(x, z);
-            if [(3, 0), (-3, 0), (0, 3), (0, -3), (3, 3), (-3, -3)]
-                .iter()
-                .any(|&(dx, dz)| ceiling_cm(x + dx, z + dz) != here)
-            {
-                continue;
-            }
-            let floor = land.height(Fx::from_int(x), Fx::from_int(z));
-            let ceiling = Fx::ratio(ceiling_cm(x, z), 100);
-            if ceiling.sub(floor).raw() < Fx::from_int(MIN_HEAD).raw() {
-                continue;
-            }
+            };
             // Knots grow larger where the roof is rich.
             let size = 1
                 + (hash(x, z, 12) % 3) as u8
@@ -223,7 +238,7 @@ fn build() -> Vec<Cluster> {
                 dir,
                 size,
                 seed: hash(x, z, 16),
-                over_water: floor.raw() < 0,
+                over_water,
             });
         }
         cz += 1;
@@ -231,7 +246,41 @@ fn build() -> Vec<Cluster> {
     out
 }
 
-/// **The table**, built once: every cluster on the roof, in `z` then `x`.
+/// **The old roof's scatter**, a hashed lattice of 1,265 clusters: no longer
+/// drawn (2026-12-24), and **kept for what was laid out by its light**, the
+/// plants of the pit's floor ([`super::growth`]) and the stops
+/// ([`super::stops`]). The forest does not move because the roof was mended.
+pub fn lattice() -> &'static [Cluster] {
+    static LATTICE: OnceLock<Vec<Cluster>> = OnceLock::new();
+    crate::lazy::table(&LATTICE, build_lattice)
+}
+
+fn build() -> Vec<Cluster> {
+    let land = layout::land();
+    geology::crystals()
+        .into_iter()
+        .filter_map(|((x, z), size, lean)| {
+            // On a whole metre, as every cluster is.
+            let (x, z) = (x.div_euclid(100), z.div_euclid(100));
+            let (ceiling, over_water) = may_hang(&land, x, z)?;
+            Some(Cluster {
+                at: V3::new(Fx::from_int(x), ceiling, Fx::from_int(z)),
+                dir: V3::new(
+                    Fx::ratio(lean.0, 100),
+                    Fx::ONE.neg(),
+                    Fx::ratio(lean.1, 100),
+                )
+                .normalized(),
+                size,
+                seed: hash(x, z, 16),
+                over_water,
+            })
+        })
+        .collect()
+}
+
+/// **The table**, built once: every cluster on the roof, on its cracks
+/// ([`super::geology`]), the great ones first.
 pub fn table() -> &'static [Cluster] {
     static TABLE: OnceLock<Vec<Cluster>> = OnceLock::new();
     crate::lazy::table(&TABLE, build)
@@ -246,6 +295,7 @@ mod tests {
         let t = table();
         assert!(t.len() > 150, "{} clusters", t.len());
         assert_eq!(t, build().as_slice());
+        assert!(t.len() < 350, "{} clusters", t.len());
         for c in t {
             let (x, z) = (c.at.x.raw() >> 16, c.at.z.raw() >> 16);
             assert!(!near_a_hole(x, z, HOLE_CLEAR), "({x}, {z}) is at a hole");

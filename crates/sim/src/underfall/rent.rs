@@ -128,6 +128,53 @@ pub const FALLS: [Fall; 2] = [
     },
 ];
 
+/// **A fall's shape at one height**, centimetres on the map: the height, the
+/// middle's `x`, the `z` of the face toward the pit, how wide and how thick
+/// the water is there. Between two stations it runs straight.
+#[derive(Clone, Copy, Debug)]
+pub struct Station {
+    pub y: i32,
+    pub x: i32,
+    pub front: i32,
+    pub wide: i32,
+    pub thick: i32,
+}
+
+const fn at(y: i32, x: i32, front: i32, wide: i32, thick: i32) -> Station {
+    Station {
+        y,
+        x,
+        front,
+        wide,
+        thick,
+    }
+}
+
+/// **The shape of the great fall**, from the rim to the lake
+/// (`docs/world/climb22/fall_stations.md`): what the Look lead draws the water
+/// from, and what the pit will know of it once the fall is no longer a box.
+/// The face stands at the box's own plane all the way down, clear of today's
+/// climb; it leans out when the climb is laid anew.
+pub const GREAT: [Station; 8] = [
+    at(19000, 0, 58600, 3400, 150),
+    at(17500, 0, 58600, 3300, 250),
+    at(13500, 50, 58600, 3100, 400),
+    at(10000, 100, 58600, 3000, 600),
+    at(7000, 150, 58600, 3100, 700),
+    at(4000, 200, 58600, 3300, 900),
+    at(1500, 200, 58600, 3600, 1100),
+    at(0, 200, 58600, 4000, 1400),
+];
+
+/// **The shape of the small one**: a ribbon that frays as it comes down.
+pub const SMALL: [Station; 5] = [
+    at(19000, 6000, 57400, 700, 100),
+    at(13500, 6000, 57400, 600, 150),
+    at(8000, 5970, 57400, 650, 250),
+    at(3000, 5950, 57400, 800, 400),
+    at(0, 5950, 57400, 1100, 600),
+];
+
 /// The least and greatest `z` of the outline, and the least and greatest `x`.
 pub const Z_NEAR: i32 = 110;
 pub const Z_FAR: i32 = 584;
@@ -539,6 +586,21 @@ mod tests {
         assert_eq!(pick(i32::max, i32::MIN, 1), Z_FAR);
         assert_eq!(pick(i32::min, i32::MAX, 0), X_WEST);
         assert_eq!(pick(i32::max, i32::MIN, 0), X_EAST);
+    }
+
+    /// The water comes from the rim to the lake, a station lower each time, and
+    /// starts inside its own notch.
+    #[test]
+    fn each_fall_comes_down_from_its_notch() {
+        for (f, down) in FALLS.iter().zip([&GREAT[..], &SMALL[..]]) {
+            let (top, foot) = (down[0], down[down.len() - 1]);
+            assert_eq!(top.y, super::super::layout::SHELF_TOP * 100);
+            assert_eq!(foot.y, 0);
+            assert!(down.windows(2).all(|w| w[1].y < w[0].y));
+            assert!(top.x - top.wide / 2 >= f.x[0] * 100);
+            assert!(top.x + top.wide / 2 <= f.x[1] * 100);
+            assert!(top.front > f.tip * 100);
+        }
     }
 
     #[test]

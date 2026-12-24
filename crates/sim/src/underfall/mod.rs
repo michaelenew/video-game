@@ -31,6 +31,7 @@ pub mod crag;
 pub mod crossing;
 pub mod crystals;
 pub mod debris;
+pub mod geology;
 pub mod growth;
 pub mod layout;
 pub mod ledge;
@@ -165,6 +166,10 @@ pub fn plan() -> Plan {
     perch::put(&mut plan);
     crate::shelf::put(&mut plan);
     scramble::put(&mut plan, &land);
+    // The near trunk's head is rock that is drawn with its shaft.
+    let at = plan.extras.len();
+    plan.extras.extend(layout::heads());
+    plan.hidden.push(at..plan.extras.len());
     plan.land = Some(land);
     plan
 }
