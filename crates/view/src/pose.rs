@@ -682,7 +682,14 @@ pub fn part_size(skeleton: &Skeleton, j: Joint) -> [f32; 3] {
 ///
 /// Angles are build-agnostic, so this works on the reference skeleton and is
 /// true of every class. No allocation: a handful of rotations a frame.
-pub fn secondary(mut pose: Pose) -> Pose {
+pub fn secondary(pose: Pose) -> Pose {
+    secondary_over(pose, true)
+}
+
+/// [`secondary`], for a body with no floor at its feet unless `floored`: a
+/// swimmer's feet pass the height of its own origin in open water, and a toe
+/// held off a floor there snaps.
+pub fn secondary_over(mut pose: Pose, floored: bool) -> Pose {
     let skeleton = reference();
     // The neck.
     let head = pose.angles(Joint::Head);
@@ -727,7 +734,10 @@ pub fn secondary(mut pose: Pose) -> Pose {
         pose.set_angles(clavicle, c);
     }
 
-    // The toes.
+    // The toes, kept out of a floor where there is one under them.
+    if !floored {
+        return pose;
+    }
     let skin = crate::skeleton::solve(skeleton, &pose);
     for toe in [Joint::ToeL, Joint::ToeR] {
         let foot = toe.parent().expect("a toe hangs off a foot");
