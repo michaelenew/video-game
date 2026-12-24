@@ -131,6 +131,8 @@ pub struct Brain {
     /// scavenger's restraint, an ambush not sprung -- no longer does. Until it
     /// loses who did it or gives up on them.
     roused: bool,
+    /// **It starts no fight** ([`Brain::mild`]): struck, it fights back.
+    mild: bool,
     /// Aggression a guard at home, or a creature in the dark, is given.
     fury: Fx,
     /// **How its chase ends** ([`crate::pursuit`]): the same rule the
@@ -170,6 +172,7 @@ impl Brain {
             sprung: false,
             struck: false,
             roused: false,
+            mild: false,
             fury: Fx::ZERO,
             pursuit: Pursuit::NONE,
             anchor: None,
@@ -184,6 +187,13 @@ impl Brain {
             rest_until: 0,
             thrown: [0; build::MAX_MOVES],
         }
+    }
+
+    /// Whether it lets whoever comes be until it is struck
+    /// (`crate::shelf::open::fauna::MILD`): said each frame from where it is,
+    /// and in no snapshot.
+    pub fn mild(&mut self, mild: bool) {
+        self.mild = mild;
     }
 
     /// Take a glance, if one is due.
@@ -804,6 +814,11 @@ impl Brain {
                 _ if !m.hunts() => return Some(Choice::Stand),
                 _ => {}
             }
+        }
+
+        // Mild: a fighter is nothing to it until one strikes it.
+        if self.mild && !self.roused {
+            return Some(Choice::Stand);
         }
 
         // B3, prey: what is larger than it is, it does not fight.

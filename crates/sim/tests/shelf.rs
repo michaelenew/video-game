@@ -1926,8 +1926,8 @@ fn every_left_click_hits_the_near_grazer() {
 }
 
 /// **What is met first does no harm, and what bites is away from the
-/// climb-out**: a fighter standing by the near grazer for twenty seconds
-/// loses nothing, and every other animal's ring keeps over sixty metres from
+/// climb-out**: a fighter standing by the near grazer for twenty seconds, or
+/// walking and running round it close by, loses nothing and is not gone at; and every other animal's ring keeps over sixty metres from
 /// where a walker comes out. All of them keep west of x -40 and off the holes.
 #[test]
 fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
@@ -1943,6 +1943,23 @@ fn the_first_animal_met_leaves_you_be_and_the_rest_keep_their_distance() {
         w.players[0].health,
         world(Class::Champion).players[0].health
     );
+    // Its eyes see what moves, so moving is what it would answer.
+    for keys in [Input::W, Input::W | Input::SHIFT] {
+        let mut w = world(Class::Champion);
+        w.players[0].pos = V3::new(m(h.x + 12), m(underfall::layout::SHELF_TOP), m(h.z));
+        let full = w.players[0].health;
+        let mut rushed = 0;
+        for f in 0..1800u32 {
+            let yaw = (f * 65536 / 600) as u16;
+            w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+            if let Some(s) = w.bred.slot_of(h.kind) {
+                rushed += (w.bred.live[s].act == 3) as u32;
+            }
+        }
+        assert!(w.bred.slot_of(h.kind).is_some(), "it was awake");
+        assert_eq!(w.players[0].health, full, "hurt by it, keys {keys}");
+        assert_eq!(rushed, 0, "it wound up {rushed} frames, keys {keys}");
+    }
     for h in &HOMES {
         assert!(h.x + h.beat <= -40, "{} comes east of x -40", h.name);
         assert!(!underfall::rent::open_to_sky(h.x, h.z), "{}", h.name);

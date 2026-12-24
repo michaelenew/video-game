@@ -1648,6 +1648,8 @@ impl Pool {
             }
             out.blows[slot] = with_kind(kind, |k| {
                 load(k, l, now, origin);
+                k.brain
+                    .mild(lid.is_some() && kind == crate::shelf::open::fauna::MILD);
                 if let Some(p) = part {
                     k.brain.anchor_at(run_flat(p, hour, map_origin));
                 }

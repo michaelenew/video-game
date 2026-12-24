@@ -55,10 +55,7 @@ pub const CALM: i32 = 18;
 pub const AMBLE: i32 = 35;
 
 pub const HOMES: [Home; 9] = [
-    // By the climb-out: tall enough to hit. A filter feeder, but it rushes
-    // whoever moves near it (three walkers of three, 2026-12-23): its fear is
-    // `Fight`, and what a kind eats is nothing its mind is told, so to it a
-    // fighter is something to go at. True of every feeder that does not flee.
+    // By the climb-out: tall enough to hit, and [`MILD`].
     at("the near grazer", 15, (-75, 580), (5, 1500), FAR),
     // The great grazer, six metres tall.
     at("the tall grazer", 28, (-92, 522), (9, 3600), FAR),
@@ -76,6 +73,14 @@ pub const HOMES: [Home; 9] = [
     // Lying by the bones at the far end.
     at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),
 ];
+
+/// **The kind that starts no fight**, the first animal met: it stands until it
+/// is struck, and then fights back. It is a filter feeder, but its fear gene is
+/// `Fight` and what a kind eats is nothing its mind is told, so it rushed
+/// whoever moved near it (three walkers of three, 2026-12-23). The one
+/// of its kind on the basin's floor still does, and so do the other feeders
+/// with that gene; two of them are the plain's own hunters.
+pub const MILD: usize = HOMES[0].kind;
 
 /// The row of the kind of this number, if it sleeps on the lid.
 pub fn row(kind: usize) -> Option<&'static Home> {
