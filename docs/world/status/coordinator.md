@@ -2641,3 +2641,18 @@ Underfall round 13 goes now.
   passed, `go` no longer plans over unseen ground.
 - Known in the climb: two sharp turns lose people; grey blocks ahead
   of the second stone read as steps. Underfall's next head mends them.
+
+## 2026-12-24 17:22 UTC — Systems' offer 13 merged: the HUD with the owner's top left
+
+- Merged whole: `claude/world-systems` 15f3c1dd (tested head 14807b27).
+  My gate on the line 5d201c9e: PASS 751 s, 3,595 passed, TIMING OK.
+  Lead's page: built from 14807b27, every step, exit 0.
+- The class is a gold label over a framed bar with a heart; red under
+  a quarter. One face, the taller fade, a drawn mouse on the tiles,
+  versus asks once, small screens, Tab changes no class in a lone game.
+- Still wrong: the slice a hit took is very bright; the bar short at
+  phone width; no person has played it.
+- Trials seen, not offered: Systems' numbers (Ragnarok's hop, a yellow
+  total, thin bar), Look's cut (streak, shards, rings; a miss shows
+  nothing). Rig: the Shelf crossing is dull in itself (21 s of 68 with
+  nothing within 60 m).

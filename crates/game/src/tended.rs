@@ -167,10 +167,7 @@ pub fn setup(
     commands.insert_resource(shapes);
     commands.spawn((
         Text::new(""),
-        TextFont {
-            font_size: 16.0,
-            ..default()
-        },
+        crate::typeface::reading(crate::typeface::SMALL),
         TextColor(Color::srgba(0.97, 0.95, 0.88, 0.95)),
         Node {
             position_type: PositionType::Absolute,
@@ -179,6 +176,7 @@ pub fn setup(
             max_width: Val::Px(620.0),
             ..default()
         },
+        crate::typeface::SHADOW,
         LineText,
         crate::voice::Hushed,
     ));
@@ -425,7 +423,7 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineTex
         }
         return;
     }
-    let s = lines(&sim, "[X take  Z feed]").join("\n");
+    let s = crate::typeface::set(&lines(&sim, "[X take  Z feed]").join("\n"));
     if t.0 != s {
         *t = Text::new(s);
     }
