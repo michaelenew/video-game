@@ -216,7 +216,7 @@ fn make_index(l: &mut Crystals) {
     for (i, c) in crystals::table().iter().enumerate() {
         // One that is not drawn has no place in a block: a block of nothing
         // else would be a mesh of no vertices, which stops a browser.
-        if great_of(c).is_none() && !shown(c) {
+        if climbs(c) || (great_of(c).is_none() && !shown(c)) {
             continue;
         }
         for layer in [Layer::Near, Layer::Far, Layer::Halo] {
@@ -230,6 +230,13 @@ fn make_index(l: &mut Crystals) {
     }
 }
 
+/// **One of the climb's own lights** (`sim::underfall::seam::lights`): they
+/// grow up, where every cluster of the roof grows down. They are dark until
+/// reached, so `climblight` draws them and not this.
+fn climbs(c: &Cluster) -> bool {
+    c.dir.y.raw() > 0
+}
+
 /// Which way a facet faces the light the shards are shaded by: from the
 /// side and below, as the pit's own glow reaches a hanging thing.
 const FACET_LIGHT: Vec3 = Vec3::new(0.35, -0.55, 0.45);
@@ -238,7 +245,15 @@ const FACET_LIGHT: Vec3 = Vec3::new(0.35, -0.55, 0.45);
 /// long and `rad` across, with a pointed tip: a band of faces up to the
 /// shoulder and six facets to the point. Each face a flat colour, a step
 /// lighter toward the tip.
-fn shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32, pick: f32, seed: u32) {
+pub(crate) fn shard(
+    kit: &mut Kit,
+    root: Vec3,
+    axis: Vec3,
+    len: f32,
+    rad: f32,
+    pick: f32,
+    seed: u32,
+) {
     let a = axis.normalize();
     let u = a.any_orthonormal_vector();
     let v = a.cross(u);
@@ -972,6 +987,9 @@ fn lights(
     let mut best = [f32::MAX; POOL];
     let mut who = [u32::MAX; POOL];
     for (i, c) in table.iter().enumerate() {
+        if climbs(c) {
+            continue;
+        }
         let p = at_of(c) + dir_of(c) * (0.6 * c.size as f32);
         let d = p.distance_squared(eye);
         if d > POOL_FROM * POOL_FROM || d >= best[POOL - 1] {
@@ -1040,7 +1058,14 @@ impl Plugin for CrystalPlugin {
             .init_resource::<Baked>()
             .add_systems(
                 Update,
-                (tell, lights, crate::scale::run, crate::scale::drift).after(crate::stream::stream),
+                (
+                    tell,
+                    lights,
+                    crate::scale::run,
+                    crate::scale::drift,
+                    crate::scale::near_the_eye,
+                )
+                    .after(crate::stream::stream),
             );
     }
 }

@@ -49,10 +49,41 @@ them was a long drop and then several animals together, and nothing here measure
 
 The reader is `tape_fights.rs.txt` beside the replay: put it in `crates/hunt/examples/` on a checkout of the replay's build.
 
+## In company, and without a dodge
+
+The replay said both, so both were measured (`bredfight --crowd`, `--walks`): 33 kinds, 12 fights a class and kind, begun 8 to 38 m off, 396 a class.
+**In company**: every other kind of the cavern is alive where it lives, at most four awake at once (the game's own limit), and the
+player turns to whichever is striking or nearest. Lost, of 396, and damage taken of 1000:
+
+| Regular player | Champion | Reaver | Elementalist | Dual mage | Blood mage | Novice, bare hands |
+|---|---|---|---|---|---|---|
+| alone with it | 0, 74 | 0, 56 | 0, 33 | 8, 165 | 0, 13 | 0, 120 |
+| alone, never dodges | 0, 84 | 0, 76 | 0, 39 | 13, 181 | 0, 7 | 6, 162 |
+| **in company** | **13, 222** | **27, 179** | 0, 93 | **54, 347** | 0, 22 | **36, 314** |
+| in company, never dodges | 16, 251 | 30, 199 | 0, 100 | 71, 374 | 0, 20 | 49, 369 |
+
+| Beginner | Champion | Reaver | Elementalist | Dual mage | Blood mage | Novice |
+|---|---|---|---|---|---|---|
+| alone with it | 59, 331 | 85, 338 | 0, 101 | 90, 395 | 43, 267 | 63, 347 |
+| alone, never dodges | 60, 333 | 82, 335 | 0, 103 | 88, 400 | 46, 276 | 61, 354 |
+| **in company** | **143, 623** | **221, 574** | 8, 203 | **155, 559** | **109, 521** | **138, 638** |
+| in company, never dodges | 150, 635 | 227, 574 | 11, 210 | 156, 567 | 114, 541 | 156, 649 |
+
+- **Company is what makes the cavern hard.** It triples what a regular Champion takes, and more than doubles a beginner's losses.
+- **The dodge is worth next to nothing here.** Walking aside and jumping as the blow lands does as well: a regular Champion takes 84 instead of 74. So
+  the owner loses little by never using it, and nothing in the cavern teaches it. Whether it should is a design question.
+- **Which places are dangerous is not which animal is**: a regular who goes for row 18, 12, 16, 10 or 21, each harmless or nearly so alone, loses
+  11 to 22 fights of 72 there, to their neighbours. Rows 26 (20) and 28 (8) are the big ones that turn deadly in company.
+- **Still nobody but a Dual mage loses to one animal**: the great ones, alone, beat a regular in 8 fights of 2,376.
+
+**Read with care.** About one fight in six in company ended by the clock (two minutes) with the chosen animal alive, the player busy with the others; it is
+counted as neither won nor lost. The player in company goes for the nearest and never leaves, which a person would. The herd, the Brackenmaw and the
+falls are not in it. Measured on the bodies of 402c5935.
+
 ## How to find out more without the owner
 
-1. **Measure a crowd**: the same players against two and three animals that live near each other, and beside the Brackenmaw. The
-   cheapest next step, and the one the replay points at. Also a player who never dodges.
+1. **The first hunt itself**: the Brackenmaw with rows 4 and 5 beside it, begun at 306 health and at 1000, to say how much of the
+   owner's two deaths was the fall.
 2. **Blind walkers fight three animals of three sizes**: `start underfall_plain <class>`. Time stops while they think, so they say whether they
    saw it coming and wanted to go on, not whether it is hard.
 3. **More replays, of anybody**: the Esc menu saves one. One recorded hour of fights would say which player they are.
