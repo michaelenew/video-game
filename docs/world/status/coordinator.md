@@ -2234,3 +2234,12 @@ Underfall round 13 goes now.
   each other over the crossing's empty 300 m: seen by 20 of 20 runs down
   the middle, both within 50 m for 11. The ways from the climb-out and
   the mountain's foot each lost their animal to it. No blind walk yet.
+
+## 2026-12-24 03:25 UTC — Underfall's roof merged
+
+- Merged whole: `claude/world-underfall` a641af92. My gate on the line
+  with it (50ea99a2): result below. The roof's geology as a table; 321
+  crystal clusters on its cracks (seven great) for 1,265 scattered; the
+  reachable trunk's head solid from y 65; a Novice climbs back to the
+  hunter. Look still to draw: cracks, folds, roots, crystal shapes; the
+  even fringe of hanging roots is still there.
