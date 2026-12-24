@@ -311,7 +311,7 @@ pub fn home(kind: usize) -> (i32, i32) {
 /// empty ground to the fall (2026-12-24). They are the kinds that run, watch
 /// or hardly hurt (`harmless-eight-proposal.md`), in the order they are met,
 /// so what is seen is a full country and not a gauntlet.
-pub const SETTLED: [(usize, (i32, i32)); 9] = [
+pub const SETTLED: [(usize, (i32, i32)); 11] = [
     (TEACHER, TEACHER_HOME),
     // The mites, in sight of the teacher and near enough to eat it.
     (0, (36, 106)),
@@ -320,10 +320,13 @@ pub const SETTLED: [(usize, (i32, i32)); 9] = [
     (27, (-72, 110)),
     // The glowing swarm, in the shallows west of the way.
     (5, (44, 200)),
-    // On the islands of the lake: what runs from you, small and then large,
-    // and a small picker between them. (No swarm here: the islands are too
-    // narrow for one to rush on, `tests/swarm_flow.rs`.)
+    // On the islands of the lake: what runs from you, then what can be seen
+    // from the path at the size of a horse and more -- a picker, the big den
+    // guard on the far bank, the grazer that flees. (No swarm here: the
+    // islands are too narrow for one to rush on, `tests/swarm_flow.rs`.)
     (1, (56, 250)),
+    (20, (44, 278)),
+    (7, (76, 300)),
     (21, (52, 324)),
     (25, (52, 350)),
     // The armoured roller, in the last shallows before the fall.
