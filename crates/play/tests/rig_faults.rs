@@ -271,6 +271,12 @@ fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
 /// the line. Where it runs out it says so, and says no more than that.
 #[test]
 fn a_climb_goes_on_past_its_landmarks_height_to_the_top_of_the_steps() {
+    // The old climb's: stepping stones past the landmark's height. The
+    // one-minute climb has slabs there, which `climb waterfall` does not
+    // ride; `climb course` does (`tests/climb_seam.rs`). For Rig to rule.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = sim::underfall::course::course();
     // The first stone of the line over the waterfall's top (the 65th, y 142, until round 12's
     // line was eased: it has more, lower stones; the stone is found, not numbered).

@@ -52,8 +52,9 @@ const WAY: [Leg; 24] = {
 
 /// The first step's middle and top, map centimetres.
 const FIRST: (i32, i32, i32) = (-785, 245, 53721);
-/// Further than this from the first step, metres, walk to the apron first.
-const FAR: i32 = 14;
+/// Within this of the first step, metres, and dry, the climb is taken up
+/// from the ground; from further off the planner walks, as for any place.
+const NEAR: i32 = 14;
 
 fn cm(v: i32) -> Fx {
     Fx::ratio(v, 100)
@@ -97,6 +98,8 @@ fn level(a: V3, b: V3) -> bool {
 pub(crate) struct Pilot {
     leg: usize,
     jump: u8,
+    /// Steps taken on to a stone, for the reply.
+    pub(crate) steps: u32,
 }
 
 /// What the pilot would do this frame.
@@ -107,8 +110,9 @@ pub(crate) enum Step {
 }
 
 impl Pilot {
-    /// Take the climb up from where the body stands.
-    pub(crate) fn new(w: &World) -> Pilot {
+    /// Take the climb up from where the body stands, if it stands on it or
+    /// on dry ground by its foot.
+    pub(crate) fn new(w: &World) -> Option<Pilot> {
         let p = w.players[0];
         let on = |leg: Leg| {
             let to = target(w, leg);
@@ -126,7 +130,7 @@ impl Pilot {
                 .position(|l| matches!(l, Leg::Ride(k) if *k == r / 2))?;
             Some(if r % 2 == 0 { ride } else { ride + 1 })
         });
-        let leg = (0..WAY.len())
+        let found = (0..WAY.len())
             .rev()
             .find(|&i| on(WAY[i]))
             .map(|i| match WAY[i] {
@@ -134,17 +138,16 @@ impl Pilot {
                 Leg::Ride(k) if w.lifts[k] < whole(k) => i,
                 _ => i + 1,
             })
-            .or(after_rest)
-            .unwrap_or(0);
-        Pilot { leg, jump: 0 }
-    }
-
-    /// Where to walk first, if the body is too far from the climb to start.
-    pub(crate) fn fetch(&self, w: &World) -> Option<V3> {
-        let far = self.leg == 0
-            && flat(w.players[0].pos, target(w, Leg::First)).raw() > Fx::from_int(FAR).raw();
-        let a = sim::underfall::layout::APRON;
-        far.then(|| at(w, a.x, a.top, a.z))
+            .or(after_rest);
+        // Else from the dry land by the first step.
+        let dry = p.grounded && p.pos.y.add(w.map_origin().y) > Fx::ratio(9, 10);
+        let by = flat(p.pos, target(w, Leg::First)).raw() <= Fx::from_int(NEAR).raw();
+        let leg = found.or((dry && by).then_some(0))?;
+        Some(Pilot {
+            leg,
+            jump: 0,
+            steps: 0,
+        })
     }
 
     /// Is it on its way to a slab, or waiting on one?
@@ -169,6 +172,7 @@ impl Pilot {
             }
             self.leg += 1;
             self.jump = 0;
+            self.steps += 1;
         }
         let leg = WAY[self.leg];
         let to = target(w, leg);
