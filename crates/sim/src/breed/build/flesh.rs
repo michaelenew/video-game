@@ -40,8 +40,11 @@ fn fx(n: i32, d: i32) -> Fx {
 /// too, and wait for their skins** (`game::bredskin`) to be baked on the new
 /// boxes: put each in here with its skin, not before. The set stays apart in
 /// outline with them in and with them out (`tests/generate.rs`).
+///
+/// Row 25 is held back: fleshed, the Blood mage runs after it and swings just short
+/// (26 of 40 won, then 15), and its longer head is in a slope 8.6% of the time, from 3.0%.
 const FLESHED: &[usize] = &[
-    0, 3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 25, 26, 30, 32,
+    0, 3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 26, 30, 32,
 ];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds
