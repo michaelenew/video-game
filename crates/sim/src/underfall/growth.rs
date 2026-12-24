@@ -1828,8 +1828,8 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
     // taken, so that the table keeps its length and its order.
     if super::seam::LAID {
         for p in &mut plants {
-            for (at, to) in FIRST_SIGHT {
-                if p.kind == Kind::Tree && (p.x, p.z) == at {
+            for (kind, at, to) in FIRST_SIGHT {
+                if p.kind == kind && (p.x, p.z) == at {
                     p.x = to;
                     p.y = surface(&gr.land, p.x, p.z);
                 }
@@ -1840,9 +1840,15 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
     (plants, thinned)
 }
 
-/// The trees of the table on the line of sight from (0, 480) to the climb's
-/// first step, by where they would stand, and the `x` each stands at instead.
-const FIRST_SIGHT: [((i32, i32), i32); 2] = [((17, 51071), 1620), ((-520, 50793), -1920)];
+/// What stands in the way of the climb's first step (`super::seam`): the two
+/// trees of the table on the line of sight to it from (0, 480) and the reeds
+/// between it and the shore, by where each would stand, and the `x` it stands
+/// at instead.
+const FIRST_SIGHT: [(Kind, (i32, i32), i32); 3] = [
+    (Kind::Tree, (17, 51071), 1620),
+    (Kind::Tree, (-520, 50793), -1920),
+    (Kind::Reed, (175, 54746), 1250),
+];
 
 /// **Is this a tree that stands before the great trunk's foot as the wake
 /// ledge sees it**, with the low hill (`layout::CRAG_LAID` off)? The eye is at
