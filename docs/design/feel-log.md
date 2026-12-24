@@ -11595,7 +11595,7 @@ body on the Underfall's rim, 134 and 158 m up, where nobody can be.
 
 Held by `crates/sim/tests/creases.rs`, which fails on the rule before it.
 
-### 2026-12-24 — PROPOSED, not merged: falls into water, and falls in the Underfall
+### 2026-12-24 — falls into water, and falls in the Underfall (merged by the coordinator; the owner may overrule)
 **Changed** Landing in water 0.3 m deep or more leaves a quarter of a fall to pay, and less the deeper,
 down to nothing at 1.6 m, where a body swims and it was free already. Shallower than 0.3 m it comes in evenly
 from dry ground. And no one fall in the Underfall takes more than a third of a whole bar. Knobs: `Fall, into
@@ -11630,6 +11630,7 @@ it. Struck off the climb, of 40, a Champion: 2 and 11 before, 5 and 17 now, 4 an
 28. Every class is within a few of that.
 
 **Verdict** open; not played by a hand.
+
 ### 2026-12-24 — the pods hung
 **Changed** The two pods hang off the great trunk's limbs (`glide::LAID`), each 2 m out from the limb's end and 6.4 m over it, so a held
 jump toward one takes it and running off the end does not.
@@ -11650,8 +11651,8 @@ out, two slopes that lean together (the shaft and its north-west swell) carried 
 **What happened.** Ground too steep to stand on slid a body at about a sixth of
 the pace it was set to: 13 cm along the flat, which left it over the ground, to
 fall from rest for five or six frames till it met it again. 82 m of the
-Underfall's outer bank took 37 seconds, with no jump all the way, and the whole
-82 m were charged as a fall at the bottom.
+Underfall's outer bank took 37 seconds, with no jump all the way, and by the
+fall rule all of it was one fall, charged at the bottom.
 
 **What changed.** The slide is along the ground, feet on it, at `TerrainSlide`: now
 4.5 m/s (8 was the number, about 1.3 what it did). The same bank takes 21
