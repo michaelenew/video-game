@@ -1767,6 +1767,14 @@ scalars! {
     BredRootFlat,     "Bred creatures", "A haunch or a shoulder is this much as thick across as it is deep", Fixed, fx(1,4), fx(3,2);
     BredRootCap,      "Bred creatures", "A haunch is no deeper than this many times the trunk at its deepest", Fixed, fx(1,2), fx(3,1);
     BredFleshUpright, "Bred creatures", "The pillars under a body stood up taper by this much of the rule", Fixed, 0, fx(3,1);
+    // Light catches, stone carries (`crate::catch`, the Underfall's climb).
+    // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
+    CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);
+    CatchDraw,        "Light catches", "Being drawn back takes, at the least", Frames, 30, 600;
+    CatchSpeed,       "Light catches", "Being drawn back is never faster than (m/s)", Fixed, fx(5,1), fx(80,1);
+    LiftEase,         "Light catches", "A slab takes this long to come to its speed, and to stop", Frames, 1, 120;
+    LiftBack,         "Light catches", "A slab left goes back this many times quicker", Int, 1, 6;
+    LiftOver,         "Light catches", "A jumper this high over a slab is riding it still (m)", Fixed, fx(1,1), fx(20,1);
 }
 
 // ---------------------------------------------------------------------------

@@ -535,6 +535,8 @@ impl Stand {
     pub fn drift(&self) -> Option<Drift> {
         let bob = self.bob?;
         Some(Drift {
+            kind: crate::drift::Kind::Clock,
+            hands_speed: true,
             solid: self.solid(),
             travel: V3::new(Fx::ZERO, crate::arena::cm(BOB_TRAVEL), Fx::ZERO),
             wait: BOB_WAIT,
@@ -2161,6 +2163,11 @@ pub fn drifts() -> Vec<Drift> {
 pub fn put(plan: &mut crate::atlas::Plan) {
     plan.extras.extend(solids());
     plan.drifts.extend(drifts());
+    // The one-minute climb's rests, crystals and slabs (`super::seam`).
+    if super::seam::LAID {
+        plan.extras.extend(super::seam::solids());
+        plan.drifts.extend(super::seam::slabs());
+    }
 }
 
 #[cfg(test)]

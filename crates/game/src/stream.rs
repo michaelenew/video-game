@@ -593,7 +593,8 @@ pub fn stream(
     }
     let alpha = sim.clock.alpha();
     for (d, &(e, mid)) in atlas.drifts.iter().zip(&st.drifts) {
-        let (a, b) = (v3(d.offset(sim.prev.frame)), v3(d.offset(w.frame)));
+        // A ridden slab is where its world says (`sim::catch`).
+        let (a, b) = (v3(sim.prev.drift_offset(d)), v3(w.drift_offset(d)));
         if let Ok(mut t) = moving.get_mut(e) {
             t.translation = mid + a.lerp(b, alpha);
         }

@@ -3623,6 +3623,26 @@ pub fn judgement_field_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::JudgementFieldSpeed))
 }
 
+/// Light catches a fighter this far under their last footing (`crate::catch`).
+pub fn catch_drop() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchDrop))
+}
+pub fn catch_draw() -> u16 {
+    oven::scalar(Scalar::CatchDraw) as u16
+}
+pub fn catch_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CatchSpeed))
+}
+pub fn lift_ease() -> u16 {
+    oven::scalar(Scalar::LiftEase) as u16
+}
+pub fn lift_back() -> u16 {
+    oven::scalar(Scalar::LiftBack) as u16
+}
+pub fn lift_over() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LiftOver))
+}
+
 /// A fall is free up to this many metres. See `state::Player::fall_over`.
 pub fn fall_free() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FallFree))
