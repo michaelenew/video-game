@@ -29,6 +29,9 @@
 //! a `World` and advance it, and a plan's list of candidates is a `Vec`. The
 //! live frames allocate nothing here. See `docs/world/playbook/tools/play.md`.
 
+use std::collections::VecDeque;
+use std::rc::Rc;
+
 use hunt::hand::Governor;
 use sim::fixed::Fx;
 use sim::{Input, V3, World};
@@ -354,55 +357,203 @@ impl Tried {
     }
 }
 
-/// Play `leg` on a clone of the world, through a clone of the hand.
-fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32, wets: bool) -> Tried {
-    let mut w = Box::new(w.clone());
-    let mut gov = *gov;
-    let mut leg = leg;
-    let mut frames = 0;
-    let mut wet = 0;
-    let hp = w.players[0].health;
-    loop {
-        if *budget == 0 {
-            return Tried {
-                ok: false,
-                lost: 0,
-                frames,
-                wet,
-                end: None,
-            };
-        }
-        *budget -= 1;
-        frames += 1;
-        let want = leg.step(&w);
-        let sent = gov.step(&w.players[0], want);
-        let was = w.players[0].pos;
-        w.advance([sent, Input::default()]);
-        let me = &w.players[0];
-        let lost = hp - me.health;
-        // Put back (dead and stood up again) is a long step in one frame.
-        if me.health > hp || flat_gap(me.pos, was) > 8.0 {
-            return Tried {
-                ok: false,
-                lost: 1000,
-                frames,
-                wet,
-                end: None,
-            };
-        }
-        if wets && wading(&w) {
-            wet += 1;
-        }
-        if let Some(ok) = leg.status(&w) {
-            return Tried {
-                ok,
-                lost,
-                frames,
-                wet,
-                end: (ok || footed(&w)).then_some((w, gov)),
-            };
+/// A leg whose turn has not come, as far as it has been played beside the ones
+/// before it: `frames` of it, to the world at `at`, and how it ended if those
+/// were all of it.
+struct Waiting {
+    /// As it was asked for: what is walked, if it is chosen.
+    asked: Leg,
+    leg: Leg,
+    gov: Governor,
+    frames: u32,
+    wet: u32,
+    at: Rc<Box<World>>,
+    ended: Option<Ended>,
+}
+
+/// How a rehearsed leg ended: on its last frame it is, or is not, there; or it
+/// was put back.
+#[derive(Clone, Copy)]
+enum Ended {
+    There(bool),
+    PutBack,
+}
+
+/// **The legs to one top, rehearsed from one place, one after another**, each
+/// on a clone of the world through a clone of the hand.
+///
+/// They begin alike: a hop that brakes over the top and one that does not are
+/// the same presses until they are over it, and so the same frames. A frame is
+/// a function of the world and the presses, so it is played once: while a leg
+/// is rehearsed, the ones still to come are asked what they would press, and
+/// each is set aside, with the world as it stands, at the first frame it would
+/// press something else. Its own turn carries on from there. How each goes, and
+/// what it costs the budget, are what playing it from the start gives
+/// (`tests::legs_rehearsed_together_go_as_they_go_alone`).
+struct Rehearsals {
+    legs: VecDeque<Waiting>,
+    hp: i32,
+    wets: bool,
+}
+
+impl Rehearsals {
+    fn new(w: &World, gov: &Governor, legs: Vec<Leg>, wets: bool) -> Rehearsals {
+        let at = Rc::new(Box::new(w.clone()));
+        let waiting = |leg| Waiting {
+            asked: leg,
+            leg,
+            gov: *gov,
+            frames: 0,
+            wet: 0,
+            at: at.clone(),
+            ended: None,
+        };
+        Rehearsals {
+            legs: legs.into_iter().map(waiting).collect(),
+            hp: w.players[0].health,
+            wets,
         }
     }
+
+    /// The next leg and how it went; none when there is no other.
+    fn next(&mut self, budget: &mut u32) -> Option<(Leg, Tried)> {
+        let Waiting {
+            asked,
+            mut leg,
+            mut gov,
+            mut frames,
+            mut wet,
+            at,
+            ended,
+        } = self.legs.pop_front()?;
+        // The frames it shared are its own as much as anybody's.
+        if *budget < frames {
+            frames = std::mem::take(budget);
+            return Some((asked, Tried::unfinished(frames, wet)));
+        }
+        *budget -= frames;
+        // The legs still to come that stand where this one does.
+        let mut beside: Vec<(usize, Leg, Governor)> = (self.legs.iter().enumerate())
+            .filter(|(_, l)| l.ended.is_none() && Rc::ptr_eq(&l.at, &at))
+            .map(|(i, l)| (i, l.leg, l.gov))
+            .collect();
+        let mut w = Rc::try_unwrap(at).unwrap_or_else(|at| (*at).clone());
+        let hp = self.hp;
+        if let Some(how) = ended {
+            return Some((asked, Tried::ended(how, hp, frames, wet, w, gov)));
+        }
+        loop {
+            if *budget == 0 {
+                return Some((asked, Tried::unfinished(frames, wet)));
+            }
+            *budget -= 1;
+            let want = leg.step(&w);
+            let sent = gov.step(&w.players[0], want);
+            // Where the world stands, for whoever is set aside there.
+            let mut here: Option<Rc<Box<World>>> = None;
+            beside.retain_mut(|(i, leg, gov)| {
+                let (mut next, mut hand) = (*leg, *gov);
+                let want = next.step(&w);
+                if hand.step(&w.players[0], want) == sent {
+                    (*leg, *gov) = (next, hand);
+                    return true;
+                }
+                let at = here.get_or_insert_with(|| Rc::new(w.clone())).clone();
+                self.legs[*i].part(*leg, *gov, frames, wet, at, None);
+                false
+            });
+            frames += 1;
+            let was = w.players[0].pos;
+            w.advance([sent, Input::default()]);
+            let me = &w.players[0];
+            // Put back (dead and stood up again) is a long step in one frame.
+            let put_back = me.health > hp || flat_gap(me.pos, was) > 8.0;
+            if !put_back && self.wets && wading(&w) {
+                wet += 1;
+            }
+            let how = |leg: &Leg| {
+                if put_back {
+                    Some(Ended::PutBack)
+                } else {
+                    leg.status(&w).map(Ended::There)
+                }
+            };
+            let mine = how(&leg);
+            let mut here: Option<Rc<Box<World>>> = None;
+            beside.retain_mut(|(i, leg, gov)| {
+                let theirs = how(leg);
+                if theirs.is_none() && mine.is_none() {
+                    return true;
+                }
+                let at = here.get_or_insert_with(|| Rc::new(w.clone())).clone();
+                self.legs[*i].part(*leg, *gov, frames, wet, at, theirs);
+                false
+            });
+            if let Some(how) = mine {
+                return Some((asked, Tried::ended(how, hp, frames, wet, w, gov)));
+            }
+        }
+    }
+}
+
+impl Waiting {
+    /// Set aside from the leg it was played beside.
+    fn part(
+        &mut self,
+        leg: Leg,
+        gov: Governor,
+        frames: u32,
+        wet: u32,
+        at: Rc<Box<World>>,
+        ended: Option<Ended>,
+    ) {
+        *self = Waiting {
+            asked: self.asked,
+            leg,
+            gov,
+            frames,
+            wet,
+            at,
+            ended,
+        };
+    }
+}
+
+impl Tried {
+    /// The budget ran out on it.
+    fn unfinished(frames: u32, wet: u32) -> Tried {
+        Tried {
+            ok: false,
+            lost: 0,
+            frames,
+            wet,
+            end: None,
+        }
+    }
+
+    /// It ended, in this world.
+    fn ended(how: Ended, hp: i32, frames: u32, wet: u32, w: Box<World>, gov: Governor) -> Tried {
+        let (ok, lost, end) = match how {
+            Ended::PutBack => (false, 1000, None),
+            Ended::There(ok) => {
+                let lost = hp - w.players[0].health;
+                (ok, lost, (ok || footed(&w)).then_some((w, gov)))
+            }
+        };
+        Tried {
+            ok,
+            lost,
+            frames,
+            wet,
+            end,
+        }
+    }
+}
+
+/// Play one leg on a clone of the world, through a clone of the hand.
+fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32, wets: bool) -> Tried {
+    let mut one = Rehearsals::new(w, gov, vec![leg], wets);
+    one.next(budget).expect("the one leg").1
 }
 
 /// A walk's state across frames: the leg in hand and how the goal is going.
@@ -410,7 +561,7 @@ fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32, wets: bool) -
 pub(crate) struct Path {
     leg: Option<Leg>,
     /// The rest of the planned way, in the order it is walked.
-    queue: std::collections::VecDeque<Leg>,
+    queue: VecDeque<Leg>,
     best: f32,
     mark: u32,
     started: bool,
@@ -1038,8 +1189,9 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
             // One landing a top: the cheapest variant that comes down whole.
             let mut hurt: Option<(i32, Tried, Leg)> = None;
             let mut landed = false;
-            for leg in legs_to(&nw, there, gap, o.rise > 2.0) {
-                let t = rehearse(&nw, &ngov, leg, &mut budget, o.wet > 0.0);
+            let legs = legs_to(&nw, there, gap, o.rise > 2.0);
+            let mut rehearsals = Rehearsals::new(&nw, &ngov, legs, o.wet > 0.0);
+            while let Some((leg, t)) = rehearsals.next(&mut budget) {
                 if t.ok && t.lost == 0 {
                     expand(
                         &mut nodes,
@@ -1396,5 +1548,103 @@ mod tests {
                 "a landing at {at:?} is inside the margin"
             );
         }
+    }
+
+    /// One leg played from the start on its own, with nothing shared: what
+    /// [`Rehearsals`] must give.
+    fn alone(w: &World, gov: &Governor, leg: Leg, budget: &mut u32, wets: bool) -> Tried {
+        let mut w = Box::new(w.clone());
+        let (mut gov, mut leg) = (*gov, leg);
+        let (mut frames, mut wet) = (0, 0);
+        let hp = w.players[0].health;
+        loop {
+            if *budget == 0 {
+                return Tried::unfinished(frames, wet);
+            }
+            *budget -= 1;
+            frames += 1;
+            let want = leg.step(&w);
+            let sent = gov.step(&w.players[0], want);
+            let was = w.players[0].pos;
+            w.advance([sent, Input::default()]);
+            let me = &w.players[0];
+            let lost = hp - me.health;
+            if me.health > hp || flat_gap(me.pos, was) > 8.0 {
+                return Tried {
+                    lost: 1000,
+                    ..Tried::unfinished(frames, wet)
+                };
+            }
+            if wets && wading(&w) {
+                wet += 1;
+            }
+            if let Some(ok) = leg.status(&w) {
+                return Tried {
+                    ok,
+                    lost,
+                    frames,
+                    wet,
+                    end: (ok || footed(&w)).then_some((w, gov)),
+                };
+            }
+        }
+    }
+
+    /// **Playing the frames two legs share once changes nothing**: every leg
+    /// to every top round four places goes, costs and ends as it does played
+    /// from the start on its own -- and so it does where the budget runs out
+    /// part of the way.
+    #[test]
+    fn legs_rehearsed_together_go_as_they_go_alone() {
+        let (mut legs_seen, mut landed, mut cut) = (0, 0, 0);
+        for (start, walked) in [
+            ("start underfall novice", 0),
+            ("start underfall reaver", 90),
+            ("start valley dual", 40),
+            ("start valley champion", 0),
+        ] {
+            let mut s = crate::Session::new();
+            s.run(start);
+            s.run("step 60");
+            for _ in 0..walked {
+                let look = Input::looking_at(Input::W, Leg::yaw(s.world().players[0].facing), 0);
+                s.world_mut().advance([look, Input::default()]);
+            }
+            s.run("step 60");
+            let (w, gov) = (Box::new(s.world().clone()), Governor::new());
+            let goal = w.players[0].pos.add(V3::from_turns(Fx::ZERO).scale(Fx::from_int(40)));
+            let mut o = Opts::walk(&w, goal.add(w.map_origin()));
+            for rise in [o.rise, 4.0] {
+                o.rise = rise;
+                for (there, gap) in candidates(&w, goal, &o) {
+                    let legs = legs_to(&w, there, gap, rise > 2.0);
+                    for full in [100_000, 260, 90, 35] {
+                        let (mut one, mut all) = (full, full);
+                        let mut together = Rehearsals::new(&w, &gov, legs.clone(), true);
+                        for &leg in &legs {
+                            let a = alone(&w, &gov, leg, &mut one, true);
+                            let (asked, b) = together.next(&mut all).expect("a leg each");
+                            assert_eq!(format!("{asked:?}"), format!("{leg:?}"));
+                            assert_eq!((a.ok, a.lost, one), (b.ok, b.lost, all), "{leg:?}");
+                            assert_eq!((a.frames, a.end.is_some()), (b.frames, b.end.is_some()));
+                            if let (Some((aw, ag)), Some((bw, bg))) = (&a.end, &b.end) {
+                                assert_eq!(a.wet, b.wet);
+                                assert!(aw == bw && ag == bg, "{leg:?}");
+                                landed += 1;
+                            }
+                            legs_seen += 1;
+                            if one == 0 {
+                                cut += 1;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            legs_seen > 200 && landed > 100 && cut > 5,
+            "{legs_seen} legs, {landed} landed, {cut} cut short"
+        );
     }
 }
