@@ -61,10 +61,17 @@ const click = async (p, [x, y]) => {
   await p.mouse.up();
   await p.waitForTimeout(1_200);
 };
+// Where Everything else is on the stopped screen, at this window's size.
+const ELSE = [100, 250];
 const menu = async (p) => {
   await p.locator('canvas').focus({ timeout: 180_000 });
   await p.keyboard.press('Escape');
   await p.waitForTimeout(3_000);
+  // Esc stops the game and shows its own few words (`front.rs`); the window
+  // with the rooms in it is behind the fourth, Everything else.
+  await p.screenshot({ path: `${prefix}-stopped.png` });
+  await click(p, await at(p, ELSE[0], ELSE[1]));
+  await p.waitForTimeout(2_000);
 };
 
 const first = await page('first');

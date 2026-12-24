@@ -1,12 +1,14 @@
 use bevy::prelude::*;
 use bevy::render::mesh::VertexAttributeValues;
 use look::Palette;
-use sim::arena::Solid;
+use sim::arena::{Shape, Solid};
 use sim::underfall::{debris, spray};
 
-use super::Kit;
+use super::climb::{Broken, broken};
 use super::growth::lift;
 use super::growth::shapes::lump;
+use super::ledge::{Hues, face_stone};
+use super::{Kit, vnoise};
 use crate::shapes::hash01;
 
 /// The most a lump's vertices reach past its radii (`shapes::lump`'s jitter).
@@ -61,6 +63,162 @@ pub fn lift_mesh(mesh: &mut Mesh, dy: f32) {
             v[1] += dy;
         }
     }
+}
+
+/// **A block of the way back up** (`sim::underfall::debris`): the Lip's own
+/// cliff, come down. A broken block ([`broken`]) as the climbs on the lid
+/// are, square or turned as its solid is, about the solid's middle: its
+/// faces the cliff's strata (`ledge::face_stone`, lent the same light), a
+/// little paler where the break is fresh, and on its tread turf that came
+/// down with it, the pale rock showing through, dust in the hollows and a
+/// few chips.
+pub fn way_back(s: &Solid, p: &Palette) -> Mesh {
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    let mid = Vec3::new(
+        (f(s.min.x) + f(s.max.x)) * 0.5,
+        (f(s.min.y) + f(s.max.y)) * 0.5,
+        (f(s.min.z) + f(s.max.z)) * 0.5,
+    );
+    let (hx, hz, cos, sin) = match s.shape {
+        Shape::Turned {
+            half,
+            half_wide,
+            cos,
+            sin,
+        } => (f(half), f(half_wide), f(cos), f(sin)),
+        _ => (
+            (f(s.max.x) - f(s.min.x)) * 0.5,
+            (f(s.max.z) - f(s.min.z)) * 0.5,
+            1.0,
+            0.0,
+        ),
+    };
+    let tall = f(s.max.y) - f(s.min.y);
+    let seed = super::seed_of(mid, Vec3::new(0.0, tall, 0.0));
+    let shape = Broken {
+        hx,
+        hz,
+        top: tall * 0.5,
+        foot: -tall * 0.5,
+        ragged: 0.0,
+        taper: 0.0,
+        rough: 0.8,
+    };
+    // Its tone only: the colours are laid on by where each corner is.
+    let mut block = broken(&shape, seed, |t| {
+        let v = (0.82 + 0.25 * t).clamp(0.0, 1.0);
+        [v, v, v]
+    });
+    super::turn(&mut block, cos, sin);
+    let mut kit = Kit::new();
+    kit.keep(&block, Transform::IDENTITY);
+
+    // ---- The tread's ground: a sheet just over the top, inside its
+    // chipped edge, so that turf and dust lie in patches.
+    let top = tall * 0.5;
+    let (nx, nz) = (
+        ((hx * 2.0 / 0.45).ceil() as usize).max(2),
+        ((hz * 2.0 / 0.45).ceil() as usize).max(2),
+    );
+    let at = |u: f32, v: f32| Vec3::new(u * cos - v * sin, top + 0.006, u * sin + v * cos);
+    let (ix, iz) = ((hx - 0.28).max(0.05), (hz - 0.28).max(0.05));
+    let ground = kit.len();
+    for i in 0..nx {
+        for k in 0..nz {
+            let u = |i: usize| -ix + 2.0 * ix * i as f32 / nx as f32;
+            let v = |k: usize| -iz + 2.0 * iz * k as f32 / nz as f32;
+            let c = [1.0, 1.0, 1.0];
+            kit.poly(
+                &[
+                    at(u(i), v(k)),
+                    at(u(i + 1), v(k)),
+                    at(u(i + 1), v(k + 1)),
+                    at(u(i), v(k + 1)),
+                ],
+                Vec3::Y,
+                c,
+            );
+        }
+    }
+    // Chips of the same stone, under the breadth of a boot's sole.
+    let chips = kit.len();
+    for i in 0..(hx * hz * 0.9) as u32 + 3 {
+        let k = |q: u32| hash01(seed, i, 600 + q);
+        let c = at((k(0) * 2.0 - 1.0) * ix, (k(1) * 2.0 - 1.0) * iz);
+        let w = 0.1 + 0.22 * k(2) * k(2);
+        kit.nugget(
+            c + Vec3::Y * 0.01,
+            Vec3::new(w, 0.07, w * (0.6 + 0.5 * k(3))),
+            seed ^ (i * 131),
+            [0.9, 0.9, 0.9],
+        );
+    }
+    let loose = kit.len();
+
+    // ---- The colours, the cliff's.
+    let hues = Hues::of(p);
+    let rock = p.lip_rock();
+    let turf = p.lip_turf();
+    let dust = look::tint::mix(p.lip_soil(), rock, 0.45);
+    let lip = sim::underfall::layout::LIP_Y as f32;
+    let own = hash01(seed, 1, 601);
+    let (face_lift, top_lift) = (p.bounce(0.0), p.bounce(1.0));
+    let lin = |c: [f32; 3]| look::tint::linear(c.map(|v| v.clamp(0.0, 1.0)));
+    for i in 0..kit.len() {
+        let local = Vec3::from(kit.p[i]);
+        let n = Vec3::from(kit.n[i]);
+        let w = local + mid;
+        let tone = if i >= ground && i < chips {
+            1.0
+        } else {
+            kit.c[i][0]
+        };
+        let lying = n.y > 0.55;
+        let col = if lying {
+            let slow = vnoise(seed, w.x / 1.7, w.z / 1.7, 602);
+            let grain = vnoise(seed, w.x / 0.45, w.z / 0.45, 603);
+            let bare = look::tint::mix(rock, dust, (grain * 1.8 - 0.4).clamp(0.0, 1.0));
+            let grown = ((slow + 0.3 * (grain - 0.5) - 0.46) * 6.0).clamp(0.0, 1.0);
+            // A chip is the rock it broke from.
+            let grown = if i >= chips && i < loose { 0.0 } else { grown };
+            let c = look::tint::mix(bare, turf, grown);
+            c.map(|v| v * (0.78 + 0.34 * grain))
+        } else {
+            let along = w.x * n.z - w.z * n.x;
+            let d = 3.0 + 14.0 * own + (mid.y + top - w.y);
+            // Where it lay before it fell is not how it lies now: each
+            // block's beds its own.
+            let c = face_stone(
+                p,
+                &hues,
+                seed,
+                w.y + d,
+                along + 40.0 * own,
+                d,
+                Vec2::new(n.x, n.z).normalize_or(Vec2::Y),
+            );
+            // A fresh break here and there, and the whole a touch paler
+            // than the face it left, so it reads as lying before it.
+            let fresh = ((vnoise(seed, along / 1.3, w.y / 0.8, 604) - 0.55) * 4.0).clamp(0.0, 0.7);
+            // Half toward the cliff's own middle tone: the beds sampled at a
+            // block's few corners speckle otherwise.
+            let tone = look::tint::mix(c, rock.map(|v| v * 0.62), 0.45);
+            look::tint::mix(tone, rock, 0.08 + 0.3 * fresh)
+        };
+        // The lower a block lies under the Lip, the more of the cliff's
+        // damp it has.
+        let low = ((lip - w.y) / 45.0).clamp(0.0, 1.0);
+        let col = col.map(|v| v * (1.0 - 0.12 * low));
+        let lent = if lying { top_lift } else { face_lift };
+        let c = lin(col);
+        kit.c[i] = [
+            c[0] * tone * lent.tint[0],
+            c[1] * tone * lent.tint[1],
+            c[2] * tone * lent.tint[2],
+            lent.gain,
+        ];
+    }
+    kit.build()
 }
 
 /// **A heap of broken rock**, in the box's own coordinates about its middle.
@@ -270,6 +428,75 @@ mod tests {
         let neg = d1 < -eps || d2 < -eps || d3 < -eps;
         let pos = d1 > eps || d2 > eps || d3 > eps;
         !(neg && pos)
+    }
+
+    /// **The way back is drawn where it is stood on**, square or turned:
+    /// each tread flat at its solid's top up to a chip's breadth of the
+    /// edge, and its faces no further in than a hand or two nor out.
+    #[test]
+    fn the_way_back_is_drawn_where_it_is_solid() {
+        use super::super::climb::tests::{first, triangles};
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let mut all = debris::solids();
+        assert!(all.len() > 40);
+        // And turned, as the place may lay them.
+        all.push(Solid::turned(
+            sim::arena::cm(-2100),
+            sim::arena::cm(3000),
+            sim::arena::cm(900),
+            sim::arena::cm(1125),
+            sim::arena::cm(340),
+            sim::arena::cm(130),
+            sim::Fx::ratio(37, 1000),
+            sim::arena::Material::Rock,
+        ));
+        let (mut worst_top, mut worst_side) = (0.0f32, 0.0f32);
+        for s in &all {
+            let tris = triangles(&way_back(s, &p));
+            let f = |v: sim::Fx| v.to_f32_for_render();
+            let (hx, hz, cos, sin) = match s.shape {
+                Shape::Turned {
+                    half,
+                    half_wide,
+                    cos,
+                    sin,
+                } => (f(half), f(half_wide), f(cos), f(sin)),
+                _ => (
+                    (f(s.max.x) - f(s.min.x)) * 0.5,
+                    (f(s.max.z) - f(s.min.z)) * 0.5,
+                    1.0,
+                    0.0,
+                ),
+            };
+            let top = (f(s.max.y) - f(s.min.y)) * 0.5;
+            let way = |x: f32, z: f32| Vec3::new(x * cos - z * sin, 0.0, x * sin + z * cos);
+            for i in 0..=8 {
+                for j in 0..=8 {
+                    let (u, v) = (i as f32 / 4.0 - 1.0, j as f32 / 4.0 - 1.0);
+                    let o = way(u * (hx - 0.45), v * (hz - 0.45)) + Vec3::Y * (top + 0.3);
+                    let at = first(&tris, o, -Vec3::Y).expect("a top");
+                    worst_top = worst_top.max((at - 0.3).abs());
+                }
+            }
+            for i in 0..=8 {
+                let u = (i as f32 / 4.0 - 1.0) * 0.7;
+                for (from, dir) in [
+                    (way(u * hx, hz + 1.0), way(0.0, -1.0)),
+                    (way(u * hx, -hz - 1.0), way(0.0, 1.0)),
+                    (way(hx + 1.0, u * hz), way(-1.0, 0.0)),
+                    (way(-hx - 1.0, u * hz), way(1.0, 0.0)),
+                ] {
+                    for down in [0.15f32, 0.45, 0.7] {
+                        let y = top - down.min(top * 0.8);
+                        let at = first(&tris, from + Vec3::Y * y, dir).expect("a face");
+                        worst_side = worst_side.max((at - 1.0).abs());
+                    }
+                }
+            }
+        }
+        println!("top {worst_top:.3} m, side {worst_side:.3} m");
+        assert!(worst_top < 0.13, "a tread is {worst_top} m off");
+        assert!(worst_side < 0.3, "a face is {worst_side} m off");
     }
 
     /// The buried part of a spray stand is left out: a stand's foot is the

@@ -54,6 +54,9 @@ impl Soundscape {
             if let Some(entry) = view::splash::hand_entry(before, after, seat) {
                 self.marks.add(entry);
             }
+            if let Some(ring) = view::splash::stirred(before, after, seat) {
+                self.marks.add(ring);
+            }
         }
         sound::cues(before, after, &mut self.scratch);
         for cue in self.scratch.iter() {

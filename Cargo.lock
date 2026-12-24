@@ -2908,6 +2908,7 @@ dependencies = [
  "sound",
  "tend",
  "texpresso",
+ "ttf-parser 0.21.1",
  "view",
  "wasm-bindgen",
  "web-sys",

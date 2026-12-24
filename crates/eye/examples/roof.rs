@@ -38,7 +38,7 @@ fn main() {
         w.players[0].fall_over = up;
         w.advance([Input::looking_at(0, look.aim, 0)]);
     }
-    for k in [run::RUNNER, run::HUMPBACK, run::HUNTER] {
+    for k in run::CAST.map(|p| p.kind) {
         let l = w
             .bred
             .body_of(k, w.frame as i32, w.map_origin(), &w.terrain(), true)

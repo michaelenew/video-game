@@ -5160,6 +5160,236 @@ pub fn breed_swim_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwimSpeed))
 }
 
+/// How thick a thigh is, of its leg's own thickness.
+pub fn bred_thigh() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThigh))
+}
+
+/// How thick a shin is, of its leg's own thickness.
+pub fn bred_shin() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredShin))
+}
+
+/// How much more of a leg the pair that drives a body has.
+pub fn bred_drive() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredDrive))
+}
+
+/// How thick the mass where a leg meets the trunk is, of the leg's own thickness.
+pub fn bred_root() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRoot))
+}
+
+/// How far down the thigh that mass runs, as a share of it.
+pub fn bred_root_long() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRootLong))
+}
+
+/// How deep the chest is, of the trunk's own depth.
+pub fn bred_chest_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredChestDeep))
+}
+
+/// How deep the belly is, of the trunk's own depth.
+pub fn bred_belly_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBellyDeep))
+}
+
+/// How deep the hips are, of the trunk's own depth.
+pub fn bred_hips_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHipsDeep))
+}
+
+/// How wide the chest is, of the trunk's own width.
+pub fn bred_chest_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredChestWide))
+}
+
+/// How wide the hips are, of the trunk's own width.
+pub fn bred_hips_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHipsWide))
+}
+
+/// How deep a chest is at the least, of the trunk's width.
+pub fn bred_chest_round() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredChestRound))
+}
+
+/// How much of the depth a trunk gains is under it, not over its back.
+pub fn bred_flesh_hang() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFleshHang))
+}
+
+/// How thick a neck is where it leaves the shoulders.
+pub fn bred_neck_base() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredNeckBase))
+}
+
+/// How thick a neck is where it meets the head.
+pub fn bred_neck_top() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredNeckTop))
+}
+
+/// How far a muzzle goes past the skull, of half the skull's length.
+pub fn bred_muzzle() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredMuzzle))
+}
+
+/// How thick a muzzle is, of the skull it comes out of.
+pub fn bred_muzzle_thick() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredMuzzleThick))
+}
+
+/// Whether a bred body wears flesh at all.
+pub fn bred_flesh() -> bool {
+    oven::scalar(Scalar::BredFlesh) != 0
+}
+
+/// How much of the legs' taper a sprung leg has.
+pub fn bred_flesh_sprung() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFleshSprung))
+}
+
+/// How much of the legs' taper a column has.
+pub fn bred_flesh_column() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFleshColumn))
+}
+
+/// How much of the legs' taper a stub has.
+pub fn bred_flesh_stub() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFleshStub))
+}
+
+/// How much of the legs' taper a digger's arm has.
+pub fn bred_flesh_spade() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFleshSpade))
+}
+
+/// How much of a grazer's chest is in its belly.
+pub fn bred_gut() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredGut))
+}
+
+/// How far the belly of the fastest body is tucked up.
+pub fn bred_tuck() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredTuck))
+}
+
+/// How much of their taper the heaviest body's hips and shins are spared.
+pub fn bred_stout() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredStout))
+}
+
+/// How wide the front segment of a body that has one is.
+pub fn bred_thorax() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThorax))
+}
+
+/// How much of its own length and depth a body's rear segment keeps.
+pub fn bred_rump() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRump))
+}
+
+/// How thick a long neck is where it leaves the shoulders.
+pub fn bred_long_base() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLongBase))
+}
+
+/// How thick a long neck is where it meets the head.
+pub fn bred_long_top() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLongTop))
+}
+
+/// How big the head on a long neck is, of its own size.
+pub fn bred_long_head() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLongHead))
+}
+
+/// How far a head on a raised neck is tipped back to level.
+pub fn bred_head_level() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadLevel))
+}
+
+/// How thick a grazer's muzzle is, of the skull it comes out of.
+pub fn bred_muzzle_grazer() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredMuzzleGrazer))
+}
+
+/// How much longer a toothed or beaked muzzle is.
+pub fn bred_muzzle_teeth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredMuzzleTeeth))
+}
+
+/// How thick the last ring of a ringed body is, of its own thickness.
+pub fn bred_rings() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRings))
+}
+
+/// How much of its own length a rear segment with a tail on it keeps.
+pub fn bred_rump_tailed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRumpTailed))
+}
+
+/// How much of the trunk's length is chest.
+pub fn bred_chest_long() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredChestLong))
+}
+
+/// How much of the trunk's length is hips.
+pub fn bred_hips_long() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHipsLong))
+}
+
+/// How wide a frill is, of the plan's.
+pub fn bred_frill_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFrillWide))
+}
+
+/// How tall a frill is, of the plan's.
+pub fn bred_frill_tall() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFrillTall))
+}
+
+/// The most a frill is across or up, of the trunk's width.
+pub fn bred_frill_cap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFrillCap))
+}
+
+/// How far back a frill leans, in turns.
+pub fn bred_frill_lean() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFrillLean))
+}
+
+/// The thinnest a shin is, of its leg's own thickness.
+pub fn bred_shin_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredShinLeast))
+}
+
+/// How much of the depth a belly gains hangs under it.
+pub fn bred_belly_hang() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBellyHang))
+}
+
+/// How much of the end pairs' flesh a pair of legs between them has.
+pub fn bred_middle() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredMiddle))
+}
+
+/// How thick a haunch is across, of how deep it is.
+pub fn bred_root_flat() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRootFlat))
+}
+
+/// The deepest a haunch is, of the trunk at its deepest.
+pub fn bred_root_cap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRootCap))
+}
+
+/// How much of the legs' taper a column under an upright body has.
+pub fn bred_flesh_upright() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFleshUpright))
+}
+
 /// How deep a land creature wades, as a share of its height.
 pub fn breed_wade_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedWadeShare))

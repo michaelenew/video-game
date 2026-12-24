@@ -908,6 +908,22 @@ pub fn solid_mesh(
             None => {}
         }
     }
+    // **A wheel fallen off the cart** (`sim::underfall::cart_trail`): a
+    // thin upright box of timber, which as a log is a squashed one.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Wood
+        && matches!(solid.shape, sim::arena::Shape::Box)
+        && size.x.min(size.z) <= 0.25
+        && (1.3..=1.6).contains(&size.x.max(size.z))
+        && (1.3..=1.7).contains(&size.y)
+    {
+        return Some((crate::forms::wheel(size, palette), None, at));
+    }
+    // **The way back up** (`sim::underfall::debris`), square or turned:
+    // fallen blocks of the Lip's own cliff (`forms::rubble::way_back`).
+    if look.id == ArenaId::UNDERFALL && sim::underfall::debris::heap(solid).is_some() {
+        return Some((crate::forms::rubble::way_back(solid, palette), None, at));
+    }
     // **A rock of the way down** (`sim::underfall::ledge`): the landing, a
     // pillar, a shelf or an apron is drawn whole from its outline, hung from
     // the last slice of its collision, which is the one box of it in view.
@@ -1024,8 +1040,14 @@ pub fn solid_mesh(
                 return Some((mesh, None, at));
             }
             if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock {
+                // **A stem that stands wholly behind the wall that ends the
+                // pit is drawn by nobody**: no sight line reaches it
+                // (docs/world/look19/solid/README.md).
+                if fx(solid.min.z) > sim::underfall::roof::WALL_Z as f32 {
+                    return None;
+                }
                 let seed = crate::forms::seed_of(at, size);
-                let mesh = crate::forms::stem((fx(bottom), fx(top)), size.y, seed, palette);
+                let mesh = crate::forms::stem(solid, seed, palette);
                 return Some((mesh, None, at));
             }
             let mesh = crate::forms::round(

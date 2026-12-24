@@ -95,7 +95,13 @@ pub fn follow(
     keeping: Res<crate::bag::Keeping>,
     time: Res<Time>,
     mut heels: ResMut<Heels>,
+    mut opened: Local<u32>,
 ) {
+    // Another game was opened (`crate::open`): its morph starts beside its
+    // own player, not wherever the last one stood.
+    if std::mem::replace(&mut *opened, sim.opened) != sim.opened {
+        *heels = Heels::default();
+    }
     let w = &sim.cur;
     let Heels {
         seat,

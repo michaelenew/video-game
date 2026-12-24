@@ -32,10 +32,10 @@ use crate::wild::Coats;
 /// The kinds with a baked file. A kind is added here and then baked.
 ///
 /// Only what a player would see as an animal and not as its boxes: a file is
-/// about 0.7 MB for a browser to fetch. 2, 3, 5, 7, 13, 15, 16, 22, 24 and 25
+/// about 0.7 MB for a browser to fetch. 2, 3, 5, 13, 15, 16, 22 and 25
 /// pass the tests too and look much as their boxes do
 /// (`docs/world/look19/grown/`).
-pub const BAKED: &[usize] = &[4, 29, 31];
+pub const BAKED: &[usize] = &[4, 7, 17, 29, 31];
 
 #[cfg(test)]
 /// The grids a body is grown on, across its longest side.

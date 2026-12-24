@@ -399,10 +399,7 @@ pub struct ValleyText;
 pub fn setup_text(mut commands: Commands) {
     commands.spawn((
         Text::new(""),
-        TextFont {
-            font_size: 15.0,
-            ..default()
-        },
+        crate::typeface::reading(crate::typeface::PLACE),
         TextColor(Color::srgba(0.95, 0.95, 0.92, 0.92)),
         Node {
             position_type: PositionType::Absolute,
@@ -413,7 +410,9 @@ pub fn setup_text(mut commands: Commands) {
             ..default()
         },
         TextLayout::new_with_justify(JustifyText::Center),
+        crate::typeface::SHADOW,
         ValleyText,
+        crate::voice::Hushed,
     ));
 }
 
@@ -439,7 +438,7 @@ pub fn update_text(
         return;
     }
     if let Ok(mut t) = text.single_mut() {
-        *t = Text::new(now.clone());
+        *t = Text::new(crate::typeface::set(&now));
     }
     *shown = now;
 }

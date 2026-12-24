@@ -54,7 +54,7 @@ pub const REACH: i32 = 14;
 pub const CALM: i32 = 18;
 pub const AMBLE: i32 = 35;
 
-pub const HOMES: [Home; 9] = [
+pub const HOMES: [Home; 7] = [
     // By the climb-out: tall enough to hit, and [`MILD`].
     at("the near grazer", 15, (-75, 580), (5, 1500), FAR),
     // The great grazer, six metres tall.
@@ -65,10 +65,8 @@ pub const HOMES: [Home; 9] = [
     at("the thing in the reeds", 17, (-190, 604), (4, 1500), CLOSE),
     // A swarm on the ring of rock by the tower.
     at("the nest's swarm", 19, (-152, 640), (3, 900), FAR),
-    // The line from the climb-out to the hole, west of x -40.
-    at("the southern hunter", 23, (-56, 182), (8, 2400), FAR),
-    // The line from the mountain to the hole.
-    at("the great walker", 31, (-236, 348), (12, 4800), FAR),
+    // (Rows 23 and 31, the southern hunter and the great walker, walked rings
+    // at (-56, 182) and (-236, 348): they are the quarrel now, `run::QUARREL`.)
     at("the carpet", 0, (-192, 246), (6, 1800), FAR),
     // Lying by the bones at the far end.
     at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),

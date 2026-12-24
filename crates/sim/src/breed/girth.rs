@@ -91,6 +91,8 @@ impl Out {
 pub struct Girth {
     discs: [Disc; MAX_DISCS],
     len: usize,
+    /// How far to a side its legs stand.
+    stance: Fx,
 }
 
 /// What stops a way.
@@ -178,8 +180,10 @@ impl Girth {
         // Each part's box about the body's own axes: its middle and halves.
         let mut parts = [(V3::ZERO, V3::ZERO); MAX_PARTS];
         let mut n = 0;
+        let mut stance = Fx::ZERO;
         for i in 0..body.part_count {
-            if strike::decoration(body.parts[i].name) || limb(body.parts[i].name) {
+            let name = body.parts[i].name;
+            if strike::decoration(name) {
                 continue;
             }
             let p = body.placed(i);
@@ -189,6 +193,12 @@ impl Girth {
                     .add(b.abs().mul(p.half.y))
                     .add(c.abs().mul(p.half.z))
             };
+            if limb(name) {
+                if !name.starts_with("wing") {
+                    stance = stance.max(p.centre.z.abs().add(along(p.u.z, p.v.z, p.w.z)));
+                }
+                continue;
+            }
             parts[n] = (
                 p.centre,
                 V3::new(
@@ -247,7 +257,7 @@ impl Girth {
                 bank: Fx::ZERO,
             };
         }
-        Girth { discs, len }
+        Girth { discs, len, stance }
     }
 
     /// The discs of a body standing at `at` and turned to `facing`, `share`
@@ -281,23 +291,37 @@ impl Girth {
     }
 
     /// **Put down at `at`**, and moved out of whatever is solid there: pushed
-    /// until it is clear, for one push may leave it touching.
+    /// until it is clear, for one push may leave it touching. With its legs
+    /// out of it too, as far as there is room for them no further off than
+    /// they stand wide; where there is none, its trunk alone.
     fn put_down(&self, at: V3, facing: Fx, place: &dyn Place) -> V3 {
         const PUSHES: usize = 4;
         let share = tuning::bred_girth();
-        let mut at = at;
         if share <= Fx::ZERO {
             return at;
         }
-        for _ in 0..PUSHES {
-            let (discs, n) = self.stood(at, facing, share);
-            let out = place.out_of(&discs[..n]);
-            if out == Out::CLEAR {
-                break;
+        let pushed = |wide: Fx| {
+            let mut to = at;
+            for _ in 0..PUSHES {
+                let (mut discs, n) = self.stood(to, facing, share);
+                for d in &mut discs[..n] {
+                    d.radius = d.radius.max(wide);
+                }
+                let out = place.out_of(&discs[..n]);
+                if out == Out::CLEAR {
+                    return (to, true);
+                }
+                to = to.add(out.push);
             }
-            at = at.add(out.push);
+            (to, false)
+        };
+        for eighths in [8, 7, 6, 5, 4] {
+            let (to, clear) = pushed(self.stance.mul(fx(eighths, 8)));
+            if clear && crate::math::wide_flat_dist(to, at) <= self.stance {
+                return to;
+            }
         }
-        at
+        pushed(Fx::ZERO).0
     }
 
     /// How far ahead its nose is, and how wide it is at its widest.
