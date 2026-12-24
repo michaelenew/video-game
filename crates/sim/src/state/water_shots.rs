@@ -332,10 +332,10 @@ impl World {
 }
 
 /// Where a standing column of a creature's blow meets the water's surface: at
-/// its middle, or, that over land, at the first of eight points most of the
+/// its middle, or, that over land, at the first of eight points half of the
 /// way out that is not.
 fn column_in_water(at: V3, wide: Fx, low: Fx, high: Fx, ground: &Terrain) -> Option<V3> {
-    let out = wide.mul(Fx::ratio(7, 10));
+    let out = wide.mul(HALF);
     let round = (0..8).map(|i| at.add(V3::from_turns(Fx::ratio(i, 8)).scale(out)));
     std::iter::once(at).chain(round).find_map(|p| {
         let surface = ground.water_surface_at(p.x, p.z)?;

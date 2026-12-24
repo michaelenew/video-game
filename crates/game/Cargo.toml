@@ -71,7 +71,6 @@ js-sys = "0.3"
 # The build script bakes the brush strokes (`look::strokes`) into a PNG the
 # game compiles in: the one place a dependency on an image encoder is paid.
 [build-dependencies]
-look = { path = "../look" }
 png = "0.18"
 
 # The shader checks (`still.rs`): naga is what wgpu compiles WGSL with, at
