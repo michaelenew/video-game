@@ -11,8 +11,8 @@ use crate::bars::{self, BRED_AT};
 use crate::hits::By;
 use sim::World;
 use sim::beast::MAX_PARTS;
-use sim::effects::EffectKind;
 use sim::breed::world::{self, PartBox};
+use sim::effects::EffectKind;
 
 /// A blow's meeting with a body, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,6 +45,8 @@ const AHEAD: f32 = 0.5;
 const BLADE: f32 = 1.2;
 const LOW: f32 = 0.5;
 const HIGH: f32 = 2.3;
+/// How far to the side of a body's middle a fire is still under it, metres.
+const UNDER: f32 = 6.0;
 /// The size a swarm is taken for.
 const SWARM_SIZE: f32 = 0.6;
 /// How high a fighter's blow leaves the ground from, metres.
@@ -227,13 +229,53 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
     } else {
         ((hi[1] - lo[1]) * 0.5).max((hi[0] - lo[0]).max(hi[2] - lo[2]) * 0.33)
     };
-    let Some(by) = by else {
-        return Some(Place {
-            at: [middle[0], hi[1], middle[2]],
-            dir: [0.0, 1.0, 0.0],
-            ground: false,
+    let level = |a: V| unit([a[0], 0.0, a[2]]);
+    // **From the ground**: where the thing's area meets the body, which is its
+    // part lowest and nearest to where the thing stands.
+    let from_ground = |foot: V| {
+        let low = |b: &Bx| {
+            let p = b.closest(foot);
+            let off = sub(p, foot);
+            dot(off, off)
+        };
+        let mut at = parts
+            .iter()
+            .min_by(|a, b| low(a).total_cmp(&low(b)))
+            .map_or([middle[0], lo[1], middle[2]], |b| b.closest(foot));
+        at[1] = at[1].min(middle[1]);
+        let away = level(sub(at, foot)).unwrap_or([0.0; 3]);
+        let dir = unit([away[0] * 0.5, 1.0, away[2] * 0.5]).unwrap_or([0.0, 1.0, 0.0]);
+        Place {
+            at,
+            dir,
+            ground: true,
             size,
-        });
+        }
+    };
+    let Some(by) = by else {
+        // Nobody is named for the later ticks of a fire: it is whatever burns
+        // nearest under the body.
+        let near = |foot: &V| {
+            let off = sub(*foot, middle);
+            off[0] * off[0] + off[2] * off[2]
+        };
+        let burning = w
+            .effects
+            .iter()
+            .flatten()
+            .filter(|e| on_the_ground(e.kind))
+            .map(|e| v3(e.pos))
+            .filter(|p| near(p) < UNDER * UNDER)
+            .min_by(|a, b| near(a).total_cmp(&near(b)));
+        return Some(burning.map_or(
+            Place {
+                at: [middle[0], hi[1], middle[2]],
+                dir: [0.0, 1.0, 0.0],
+                ground: false,
+                size,
+            },
+            from_ground,
+        ));
     };
     let striker = w.players.get(by.seat as usize)?;
     let chest = {
@@ -247,29 +289,8 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
         let p = v3(e.pos);
         [p[0], p[1].max(chest[1] - 0.4), p[2]]
     });
-    let level = |a: V| unit([a[0], 0.0, a[2]]);
-    // **From the ground**: where the thing's area meets the body, which is its
-    // part lowest and nearest to where the thing stands.
     if let Some(e) = thrown.filter(|e| on_the_ground(e.kind)) {
-        let foot = v3(e.pos);
-        let low = |b: &Bx| {
-            let p = b.closest(foot);
-            let off = sub(p, foot);
-            dot(off, off)
-        };
-        let mut at = parts
-            .iter()
-            .min_by(|a, b| low(a).total_cmp(&low(b)))
-            .map_or([middle[0], lo[1], middle[2]], |b| b.closest(foot));
-        at[1] = at[1].min(middle[1]);
-        let away = level(sub(at, foot)).unwrap_or([0.0; 3]);
-        let dir = unit([away[0] * 0.5, 1.0, away[2] * 0.5]).unwrap_or([0.0, 1.0, 0.0]);
-        return Some(Place {
-            at,
-            dir,
-            ground: true,
-            size,
-        });
+        return Some(from_ground(v3(e.pos)));
     }
     let dir = level(sub(middle, from))
         .or_else(|| level(sub(middle, chest)))

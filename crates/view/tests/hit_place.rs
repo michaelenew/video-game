@@ -36,7 +36,9 @@ fn a_ground_effect_under_a_tall_body_meets_it_below_its_middle() {
         effect: Some(0),
     };
     let p = place(&w, 0, Some(by)).unwrap();
+    let fire = w.effects[0].take();
     let crown = place(&w, 0, None).unwrap().at[1];
+    w.effects[0] = fire;
     let feet = under.y.to_f32_for_render();
     assert!(p.ground, "{p:?}");
     assert!(p.at[1] - feet < (crown - feet) * 0.5, "{p:?} under {crown}");
@@ -55,4 +57,20 @@ fn a_standing_swing_meets_it_no_higher_than_half_a_metre_over_the_head() {
     let feet = w.players[0].pos.y.to_f32_for_render();
     assert!(!p.ground, "{p:?}");
     assert!((0.4..=2.3).contains(&(p.at[1] - feet)), "{p:?}");
+}
+
+#[test]
+fn a_tick_nobody_is_named_for_is_met_over_the_fire_under_it() {
+    let mut w = beside_a_ridgeback();
+    let under = w.monsters[0].as_ref().unwrap().pos;
+    w.effects[0] = Some(Effect::cast(
+        EffectKind::FirePillar,
+        0,
+        Class::Elementalist,
+        0,
+        under,
+        V3::ZERO,
+        Fx::ONE,
+    ));
+    assert!(place(&w, 0, None).unwrap().ground);
 }
