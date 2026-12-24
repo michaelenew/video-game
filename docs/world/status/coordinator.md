@@ -2225,3 +2225,12 @@ Underfall round 13 goes now.
   packing). Worse and open: row 26's legs in stone 48% of frames.
 - Mid-window: four leads working (Systems on the owner's text ask); no
   meter reading, Engine stays parked.
+
+## 2026-12-24 02:55 UTC — Creature's quarrel on the southern stretch merged
+
+- Merged whole: `claude/world-creatures` 543678e6, gated at that commit
+  (PASS 687 s, 3424 passed, TIMING OK); it holds 7595ebb9 and the line
+  moved in docs only. The southern hunter and the great walker drive
+  each other over the crossing's empty 300 m: seen by 20 of 20 runs down
+  the middle, both within 50 m for 11. The ways from the climb-out and
+  the mountain's foot each lost their animal to it. No blind walk yet.
