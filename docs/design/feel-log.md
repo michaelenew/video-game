@@ -11467,3 +11467,36 @@ those were tubes.
 **Tried** the same recipe on all 33: they came to look alike, 19 of them under the floor
 that holds two kinds apart.
 **Verdict** open, not yet played.
+
+### 2026-12-24 — climbing out of the water is a move, and the swim's stroke and camera
+**Changed** A swimmer (or a wader past the waist) pressed against a bank she can reach was put
+on its top in one frame. She is now carried there: straight up from where she was stopped, then
+forward over the top, facing the bank (`state::Grip::Out`, in the ledge's own state, so no new
+bytes in the snapshot). How long is by how far her feet come up: 8 frames for a top level with the
+surface (`WaterOutQuick`), about 14 at 0.3 m over it, 26 at the highest she can climb, 0.8 m
+(`WaterOutSlow`), and less than 8 on to a stone still under the surface. **What she can do in it:
+nothing.** It is under half a second at its longest. A blow knocks her off, back into the water,
+as one does off a ledge. It starts only with her hands free: a dodge that meets a bank ends in the
+water and the climb follows it.
+One stroke of both arms now carries her 4 m (`WaterStroke`), where it was a run's stride and went
+round about 1.7 times a second: at the swim's 3.85 m/s that is a stroke a second.
+The camera counts a swimmer as standing on the ground. It was counting her height over the bed of
+the lake, so she slid up and down the picture as the bed shelved.
+**Why** The owner: "you just appear on the land. Needs to be one", and that the swimmer left the
+frame. Their rule for water holds: "a bit of slowness but don't make it painful".
+**Verdict** open; not played. The climb out is drawn with the ledge's climb until it has its own.
+
+### 2026-12-24 — a standing swing meets a short creature, and a creature's blow splashes
+**Changed** A swing thrown standing already dipped to meet something shorter than a fighter, but
+only looked for it in a fight with a pack in it, so it went over the Underfall's own small
+creatures. It looks for them too now (`Scene::has_small_bodies`). A long creature was also taken to
+be as tall as it is long (`size_of`), so one lying low was not stooped to. Every plain click of
+the four classes that swing, against every one of the 38 kinds shorter than a fighter, from 0.8 to
+1.6 m, looking level and looking at it: 715 of 912 landed, now 894. The Dual mage could not touch 20
+of them and now misses one, taller than her chest, from inside its legs.
+A creature's blow that meets the water splashes, as a fighter's does; a wide one as a body
+diving in. Not the moves of the few species that test their own hits, none of which is by water.
+**Why** Reported by the Shelf (the flitter) and by Creature (the Dual mage dealt nothing to a
+half-metre animal in 15 of 40 fights); and the owner: "a projectile into water makes a splash but a
+melee hit doesn't".
+**Verdict** open; not played. Small animals will die sooner: the hunts want measuring again.

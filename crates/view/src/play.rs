@@ -1372,7 +1372,7 @@ enum Holding {
 fn on_the_ledge(hold: crate::interp::Hold) -> Holding {
     use sim::state::Grip;
     match hold.grip {
-        Grip::Climb => Holding::Climb,
+        Grip::Climb | Grip::Out => Holding::Climb,
         _ if hold.along.abs() > SHUFFLING => Holding::Shuffle {
             right: hold.along > 0.0,
         },
@@ -1398,6 +1398,12 @@ fn ledge(hold: crate::interp::Hold) -> Pose {
             let len = Clip::LedgeShuffle.length() as u32;
             let at = hold.since as u32 % len;
             Clip::LedgeShuffle.at(if right { at } else { (len - at) % len })
+        }
+        // Out of the water it is the same climb, played over however long the
+        // bank takes.
+        Holding::Climb if hold.length > 0 => {
+            let last = Clip::LedgeClimb.length() as u32 - 1;
+            Clip::LedgeClimb.at(last * hold.clock as u32 / hold.length as u32)
         }
         Holding::Climb => Clip::LedgeClimb.at(hold.clock.saturating_sub(1) as u32),
     }
