@@ -231,7 +231,11 @@ fn hold(
             if blank {
                 commands.entity(eye).insert(RenderLayers::layer(UNSEEN));
             } else {
-                commands.entity(eye).remove::<RenderLayers>();
+                // Put on the world's own layer, never the component taken off:
+                // the renderer keeps the last one it was given for a camera
+                // that has none, and with it every light was on another layer
+                // than the picture (the town had no sun, 2026-12-24).
+                commands.entity(eye).insert(RenderLayers::layer(0));
                 crate::platform::log("opening: the world is built, and drawn");
             }
         }
