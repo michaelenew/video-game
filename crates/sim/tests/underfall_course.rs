@@ -1474,6 +1474,13 @@ fn nearest_step(p: (i32, i32)) -> (i32, usize) {
 /// Novice-tier steps onto the arms.
 #[test]
 fn no_side_of_the_foot_is_a_wall_to_somebody_arriving() {
+    // The old climb's: it asks a way from the water on to the foot's arms, and
+    // the one-minute climb has none (`docs/world/climb27/README.md`). That a
+    // swimmer gets out everywhere is `water_exits`'. Runs with `seam::LAID`
+    // false.
+    if sim::underfall::seam::LAID {
+        return;
+    }
     let c = course::course();
     let w = novice();
     let terrain = w.terrain();

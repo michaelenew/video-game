@@ -67,7 +67,9 @@ const status = (page) => page.evaluate(() => document.getElementById('online-sta
 // One, then the other once the first is up and waiting: the order is the
 // thing being checked.
 const first = await open('first');
-const deadline = Date.now() + 150_000;
+// Long, for two pages drawing in software on a machine doing other work: one
+// that took 150 s came together just after (2026-12-24).
+const deadline = Date.now() + 300_000;
 let alone = '';
 while (Date.now() < deadline && !(alone = await status(first)).includes('Waiting')) {
   await first.waitForTimeout(1_000);

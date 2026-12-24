@@ -47,12 +47,24 @@ pub fn part(solid: &Solid) -> bool {
 
 /// **Is this solid the one the whole trunk is drawn at** ([`stem`])?
 pub fn is_stem(solid: &Solid) -> bool {
-    let f = |v: sim::Fx| v.to_f32_for_render();
-    matches!(solid.shape, sim::arena::Shape::Round { .. })
-        && solid.material == Material::Rock
-        && f(solid.max.y) - f(solid.min.y) >= 12.0
-        && crate::forms::stone::kind_of(solid).is_none()
-        && f(solid.min.z) <= sim::underfall::roof::WALL_Z as f32
+    // A stem that stands wholly behind the wall that ends the pit is drawn by
+    // nobody.
+    is_trunk(solid) && solid.min.z.to_f32_for_render() <= sim::underfall::roof::WALL_Z as f32
+}
+
+/// **Is this solid one of the great trunks?** The trunks' own table says
+/// (`sim::underfall::layout::STEMS`), by where it stands and how wide: a round
+/// rock that is merely tall is a rock.
+pub fn is_trunk(solid: &Solid) -> bool {
+    let sim::arena::Shape::Round { bottom, .. } = solid.shape else {
+        return false;
+    };
+    let (x, z) = solid.middle();
+    let is = |v: sim::Fx, metres: i32| (v.to_f32_for_render() - metres as f32).abs() < 0.05;
+    solid.material == Material::Rock
+        && STEMS
+            .iter()
+            .any(|&(sx, sz, r, _)| is(x, sx) && is(z, sz) && is(bottom, r))
 }
 
 // ---- What is solid, asked by the drawing.
@@ -1511,6 +1523,44 @@ fn build(seed: u32, p: &Palette) -> Mesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **Every trunk of the table is drawn as a trunk, and nothing else
+    /// is**: an 18 m round rock on a hill was drawn as a second giant tree.
+    #[test]
+    fn only_the_tables_stems_are_trunks() {
+        let round = |x: i32, z: i32, r: i32, (low, high): (i32, i32)| {
+            let f = sim::Fx::from_int;
+            Solid {
+                min: sim::V3::new(f(x - r), f(low), f(z - r)),
+                max: sim::V3::new(f(x + r), f(high), f(z + r)),
+                material: Material::Rock,
+                shape: sim::arena::Shape::Round {
+                    bottom: f(r),
+                    top: f(r / 2),
+                    hollow: sim::Fx::ZERO,
+                },
+            }
+        };
+        let roof = sim::underfall::layout::SHELF_UNDER;
+        for (x, z, r, _) in STEMS {
+            assert!(
+                is_trunk(&round(x, z, r, (-5, roof))),
+                "the stem at {x}, {z}"
+            );
+        }
+        let (x, z, r, _) = STEMS[0];
+        assert!(is_stem(&round(x, z, r, (-5, roof))));
+        let stone = round(-100, 300, 6, (2, 20));
+        assert!(!is_trunk(&stone) && !is_stem(&stone));
+        let look = crate::arenas::PlaceLook::of(
+            sim::arena::all()
+                .find(|a| a.id == ArenaId::UNDERFALL)
+                .expect("the pit"),
+        );
+        let (mesh, _, _) = crate::arenas::solid_mesh(&stone, Vec3::ZERO, false, &look, true)
+            .expect("a tall rock is drawn");
+        assert!(mesh.count_vertices() < 20_000, "drawn as the trunk");
+    }
 
     /// **The trunk is inside its budget, drawn once**: at most 200 000
     /// triangles sent, and no empty mesh, which stops the browser.

@@ -81,6 +81,13 @@ class Walks(unittest.TestCase):
     def pinned(self):
         return os.path.exists(os.path.join(self.d, "rig", "slot-start", "1"))
 
+    def test_ready_hands_marks_each_slot_and_plain_ready_unmarks(self):
+        self.walks("ready", "underfall", "--hands", "--stale-ok")
+        marked = [os.path.join(self.d, "rig", "slot-start", "%d.hands" % n) for n in (1, 2, 3)]
+        self.assertTrue(all(os.path.isfile(p) for p in marked))
+        self.walks("ready", "underfall", "--force", "--stale-ok")
+        self.assertFalse(any(os.path.isfile(p) for p in marked))
+
     def test_startup_logs_do_not_make_a_slot_busy(self):
         for n in (1, 2, 3):
             with open(os.path.join(self.d, "slot%d-20261212T100000-run1.log" % n), "w") as f:

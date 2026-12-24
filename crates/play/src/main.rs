@@ -12,10 +12,10 @@
 use std::io::{BufRead, Write};
 
 /// Commands that change the game: the ones a log keeps.
-const MUTATING: [&str; 26] = [
+const MUTATING: [&str; 27] = [
     "start", "step", "s", "wait", "raw", "hold", "r", "look", "do", "d", "wake", "watch", "obs",
     "o", "look?", "take", "use", "mend", "feed", "go", "climb", "get", "flee", "fight", "fork",
-    "note",
+    "note", "hop",
 ];
 
 fn mutating(line: &str) -> bool {
@@ -64,6 +64,10 @@ fn main() {
         args.remove(i);
     }
     let mut session = play::Session::new();
+    if let Some(i) = args.iter().position(|a| a == "--hands") {
+        session.set_hands(true);
+        args.remove(i);
+    }
     if let Some(i) = args.iter().position(|a| a == "--sight") {
         match args.get(i + 1).map(String::as_str) {
             Some("text") => {}
@@ -104,7 +108,7 @@ fn main() {
         session.take_side();
         let line = args.join(" ");
         if line.is_empty() {
-            println!("{}", play::help_for(None));
+            println!("{}", session.help());
             return;
         }
         let reply = session.run(&line);

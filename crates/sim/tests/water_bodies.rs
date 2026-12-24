@@ -91,22 +91,31 @@ fn deep_spot(t: &Terrain) -> (Fx, Fx) {
     panic!("no deep open water under the fall")
 }
 
-/// A point of the lake with a stone standing higher out of it than anything
-/// can climb.
+/// A point of the lake with rock standing higher out of it than anything can
+/// climb, and water 1.6 m deep or more six metres west of it: a stone, or
+/// (with the one-minute climb laid there is no tall stone left in the lake) a
+/// wall of one of the giant tree's roots.
 fn tall_stone(t: &Terrain) -> (Fx, Fx) {
-    for z in 420..660 {
-        for x in -90..90 {
-            let tall = |x: i32, z: i32| {
-                water::column(t, m(x), m(z))
-                    .is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()))
-            };
-            let open = water::column(t, m(x - 6), m(z)).is_some_and(|(s, b)| b < s.sub(Fx::ONE));
-            if tall(x, z) && open {
-                return (m(x), m(z));
-            }
-        }
-    }
-    panic!("no tall stone in the lake")
+    let found = |x: i32, z: i32| {
+        let tall =
+            water::column(t, m(x), m(z)).is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()));
+        let open =
+            water::column(t, m(x - 6), m(z)).is_some_and(|(s, b)| b <= s.sub(Fx::ratio(16, 10)));
+        tall && open
+    };
+    let lake = (420..660).flat_map(|z| (-90..90).map(move |x| (x, z)));
+    let roots = sim::underfall::root::ROOTS
+        .iter()
+        .flat_map(|r| r.nodes)
+        .flat_map(|n| {
+            let (cx, cz) = (n.x / 100, n.z / 100);
+            (cz - 8..=cz + 8).flat_map(move |z| (cx - 8..=cx + 8).map(move |x| (x, z)))
+        });
+    let (x, z) = lake
+        .chain(roots)
+        .find(|&(x, z)| found(x, z))
+        .expect("no tall stone or root wall in the lake");
+    (m(x), m(z))
 }
 
 /// Somewhere to start a drive: each home in the shallows, eight ways off it.

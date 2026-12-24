@@ -777,6 +777,40 @@ pub fn draws_splats() -> bool {
     !cfg!(target_arch = "wasm32")
 }
 
+/// **A picture only the painted looks read**: the baked brush sheets
+/// (`strokes.png`, 8.6 MB) and the paper scan (`paper.jpg`). The desktop
+/// carries them in the program. A page does not (2026-12-24: they were 40% of
+/// its gzipped download, and the default page is plain): `index.html` fetches
+/// them before the game starts, only when the link asks for `look` or
+/// `pretty`, and leaves them on `window.arenaSheets`.
+pub fn sheet(sheet: Sheet) -> std::borrow::Cow<'static, [u8]> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::borrow::Cow::Borrowed(match sheet {
+        Sheet::Strokes => include_bytes!(concat!(env!("OUT_DIR"), "/strokes.png")),
+        Sheet::Paper => include_bytes!("paper.jpg"),
+    });
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = match sheet {
+            Sheet::Strokes => "strokes.png",
+            Sheet::Paper => "paper.jpg",
+        };
+        let get = |of: &wasm_bindgen::JsValue, key: &str| {
+            js_sys::Reflect::get(of, &key.into()).unwrap_or_default()
+        };
+        let bytes = get(&get(&js_sys::global(), "arenaSheets"), name);
+        assert!(!bytes.is_undefined(), "the page did not fetch {name}");
+        std::borrow::Cow::Owned(js_sys::Uint8Array::new(&bytes).to_vec())
+    }
+}
+
+/// Which of [`sheet`]'s pictures.
+#[derive(Clone, Copy)]
+pub enum Sheet {
+    Strokes,
+    Paper,
+}
+
 /// Whether this build draws the still world's shadow once (`crate::still`)
 /// rather than into Bevy's cascades every frame.
 ///
