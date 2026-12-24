@@ -132,6 +132,7 @@ fn spawn_cover(mut commands: Commands) {
 
 /// Raise the cover while the valley's first view is not built and warm;
 /// lower it for good once it is.
+#[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 fn hold(
     sim: Res<crate::Sim>,
     st: Res<Stream>,
