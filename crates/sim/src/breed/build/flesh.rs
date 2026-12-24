@@ -36,10 +36,9 @@ fn fx(n: i32, d: i32) -> Fx {
     Fx::ratio(n, d)
 }
 
-/// The rows of the baked table that wear it. Row 29 is made for it too, and
-/// waits for its skin (`game::bredskin`) to be baked on the new boxes: put it
-/// in here with that skin, not before.
-const FLESHED: &[usize] = &[7, 17, 24];
+/// The rows of the baked table that wear it. A row goes in with its skin
+/// (`game::bredskin`) baked on the new boxes, in one commit.
+const FLESHED: &[usize] = &[7, 17, 24, 29];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds
 /// and the search's candidates too, and those are what they were: a genome is
