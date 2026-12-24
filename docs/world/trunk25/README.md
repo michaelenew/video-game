@@ -7,7 +7,8 @@ Table: `crates/sim/src/underfall/root.rs`. Tests: `underfall_root`, `underfall_t
 
 ## Biggest faults
 
-1. **It is drawn flat**: one tone, hard edges at every bend, no bark. The shelves read as dishes. (The drawing lead's to replace.)
+1. **Letting go of pod A at the wrong moment over the trunk's side kills** (below: The two pods). (The pictures at the foot of this
+   page are of the old stopgap drawing; the bark is on `docs/world/trunk26`.)
 2. **The limbs are swung toward the shore.** To keep every fall under 400 they lie on bearings 322 to 345, clear of the long root,
    so from the shore they come partly toward the eye and their sag reads less than it does level side-on.
 3. **One walk off costs 440**: from the burl toward the bark goes up the long root above the way and off its flank. The root is as
@@ -56,10 +57,111 @@ outside its flank. They fall short of the face by up to 1.1 m, at the tips by th
 way. So in those places a face drawn to the function stands further outside the solid than the 0.15 m asked. A bough's solids stand up
 to 2.5 m off its smooth line, all above 66 m, out of reach. The limbs' solids were not measured against `limb_at`.
 
-The stopgap is `crates/game/src/trunk_stopgap.rs` and one call in `arenas::solid_mesh`: throw both away. `look::growth::STEM_SOLID_HEAD`
-still holds the old drum head.
+The bark is drawn now (`docs/world/look20/trunk`, `docs/world/trunk26`); the stopgap is gone.
+
+## Mended against the line (12-24), and what moved for the drawing
+
+The trunk passed its own tests and failed the full check with the line. Every number of the outline that changed (centimetres, map):
+
+| what | was | is |
+| --- | --- | --- |
+| the north swell `(945, -4092)`, radius at the bed | 4000 | 3400 (the west herd swayed into its foot) |
+| the long root, after the node at x -112 | one node `(-10009, 63477)`, crest -150, half 220, foot 400 | `(-10600, 63617)` crest 75, half 350, foot 400; `(-10009, 63477)` crest 70, half 350, foot 350. Same length |
+| the forked root's end | `(-12350, 67627)`, crest -50, half 100 | `(-12717, 67417)`, crest 70, half 250: 4.2 m shorter |
+| its fork's end | `(-13950, 70380)`, crest -50, half 80 | `(-14160, 70073)`, crest 70, half 200: 3.7 m shorter |
+| crystals | 334 | 331: three of size 2, at (-147, 597), (-152, 599), (-161, 602), where a bough hung under them |
+
+**For the drawing lead, one new stone** (49e9e536, `root::KNEE`): round, straight sided, middle (-299.2, 589.2), from the bed to 22 m,
+radius 5 m, in the crotch of the west root and the shaft, level with the root's crest. It is not drawn yet. Without it the root's
+flaring flank and the shaft held a falling body in the air for good (31 of 2337 drops); `tests/underfall_drops.rs` drops bodies all
+round the trunk and none is held.
+
+**A root that ends in deep water ends in a nose** (`root::NOSE`): from where its crest has come down to 0.85 m, one straight box to
+the last node and a round end of the same half width, top 0.7 m, standing on the bed. No tapers or thin slabs there: a swimmer is held
+off a flaring face and a stair of slabs can be climbed from one side only. Draw the end blunt and round, not diving.
+
+Swum at from 16 bearings by the Novice, holding forward: every bearing that has 1.6 m of water to start in gets up on to the 0.7 m top
+(long root 13 of 13 in 1.4 to 1.8 s from 6 m off; forked root 7 of 7; its fork 2 of 2). The other bearings are the root's own side or
+water shallow enough to wade, and were not measured.
+
+**The walked limbs step smaller** (55b984b2): the belly steps 30 cm at most, and a joint's disc no longer hangs under a sloping
+underside. No node moved. Solid faces more than 0.8 m proud of the drawn section (`bark::Branch::section`, re-worked in a scratch
+measure): low limb 1258 to 144, crown limb 2112 to 211, the fork 21.
+
+**For the drawing lead: what is left proud is the disc at each limb's far end**, which stands a half width past where the drawn limb
+stops. All the faces still over 0.8 m are there:
+
+| limb | disc past the end | proud at most |
+| --- | --- | --- |
+| low | 1.25 m | 1.31 m |
+| crown | 1.45 m | 1.46 m |
+| fork | 0.90 m | 0.96 m |
+
+Round each drawn end by its own half width and they lie on it.
+
+## The two pods
+
+Hung (`glide::LAID`): **A** off the end of the fork at (-118.1, 598.5), hands at 66.2 m; **B** off the end of the low limb at
+(-126.4, 549), hands at 45.9 m. Each is 2 m out from the wood and 6.4 m over it. Drawn by a stopgap pear on a stalk
+(`game/src/pod_stopgap.rs`).
+
+**Nobody takes one by accident**: running on off the end without jumping passes far under it, for every body, and so does a tapped
+jump. Both hang past where the way up goes (A past the view, B past where the way leaves the low limb).
+
+**Taken** by a held jump toward it, begun this far short of the wood's end (measured at 0.25 m steps):
+
+| body | pod A | pod B |
+| --- | --- | --- |
+| Novice, Champion, Blood mage | 0 to 3.25 m | 0 to 4.5 m |
+| Shadow Reaver, Elementalist | 0 to 4.75 m | 0 to 5.5 m |
+| Dual mage | 0 to 1.5, 3.25 to 6 m | 0 to 1.5, 3.75 to 6 m |
+
+Run up 0.8 of a half width off the middle, pod B is taken from one side only: the crown limb's hanging end is over the other.
+
+**Flown** with the look held, the Novice (the movers within a few metres but where noted). Bearing 0 is +x, 90 is +z:
+
+| look | pod A | pod B |
+| --- | --- | --- |
+| 0 | 194 m, 16 s, swim | 135 m, 11 s, swim |
+| 45 | 211 m, 16 s, swim | 144 m, 11 s, land |
+| 90 | 220 m, 16 s, land | 156 m, 12 s, wade |
+| 135 | 215 m, 16 s, land | 9 m, back on to the limb |
+| 180 | 12 m, back on to the fork | 136 m, 12 s, wade |
+| 225 | 213 m, 16 s, land | 154 m, 12 s, wade |
+| 270 | 165 m, 14 s, land | 110 m, 10 s, land |
+| 315 | 210 m, 16 s, swim | 129 m, 11 s, swim |
+
+**Staying on to the end costs nothing**: 96 whole flights (six bodies, two pods, eight looks), every one free and none ending stuck.
+That took two lines in `glide::fly` (Engine agreed): a wall is no longer an end, and a glide is never raised by what it scrapes.
+`tests/glide.rs` holds a body into the trunk from all round and into every root's corner: down every second, her middle never in the
+wood (0 of 73,061 frames; her head neither).
+
+**Letting go** costs what a fall costs. The share of the flight's time at which it would kill, released every 10 frames (Novice / Dual
+mage, of 1000 health; the plain look is straight off the limb's end):
+
+| pod | plain | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 0 | 0 | 0 | 7 / 6% | 11 / 16% | 0 | 0 | 0 | 0 |
+| B | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+**Straight off pod A, the worst moment to let go takes 973 of 1,000**: it does not kill, and leaves 27.
+
+**Half way, the Novice**: nothing on most looks; pod A at 90, 135, 225 takes 621, 637, 649; pod B at 90, 180, 225 takes 110, 347, 345.
+Every landing left the body free to walk or swim off.
+
+**Neither the climb nor the roof is reached** (worked out from the glide's two speeds and every stand's top, not flown): within a glide of
+pod A lie the climb's foot stones (to 5.9 m) and the old lookout at 24 m, which is not on the climb; the climb's next stand is at 46 m and
+pod A is 9 m short of it. Pod B reaches nothing over 7.4 m. The glide only goes down, so never the roof at 135. Not checked: what a
+class's air moves can add after letting go.
+
+![From the fork's end](pod_fork.jpg)
+
+![From the low limb](pod_low.jpg)
+
+![Hanging, over the lake](pod_flight.jpg)
 
 ## The way up: two limbs and a fork
+
 
 Up the long root from the water and over its **cleft** (jump 1), the **burl** at 21 m, **two shelves** (jumps 2 and 3: 24.6, 28.2 m),
 on to **the low limb** (jump 4), out along it, up on to the hanging end of **the crown limb** (jump 5), in and up it, and out **its
