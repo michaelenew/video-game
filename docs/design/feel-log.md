@@ -11534,6 +11534,14 @@ half-metre animal in 15 of 40 fights); and the owner: "a projectile into water m
 melee hit doesn't".
 **Verdict** open; not played. Small animals will die sooner: the hunts want measuring again.
 
+### 2026-12-24 — the Reave keeps its near part when it dips
+**Changed** The Reaver's cut is a strip from her body to its far end. Dipping to a short animal made
+it the far end alone, so close up it passed over and only her shadow's copy landed, 8 for 70. Since
+the entry above had every swing dip to the bred kinds, that was every small animal. The strip stays.
+**Why** Creature's hunts: 528 wins to 452, 14.6 s to 37.5. With the strip kept, their same run gave
+528 wins and 14.6 s again.
+**Verdict** a mend. Every standing swing of every class is now tested at arm's length, dipped.
+
 ### 2026-12-24 — the plain's herds stand loose, and a blow must reach one of them
 **Changed** The two herds of the Shelf's plain stood on an even disc 10 m round and read as a
 clump. Each animal is now nudged off its even place, all but a few keep within about 11 m of the
