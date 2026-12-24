@@ -48,6 +48,13 @@ pub struct Voice {
     level: f32,
 }
 
+impl Voice {
+    /// Somebody is being heard, or their words are still fading.
+    pub fn speaking(&self) -> bool {
+        self.level > 0.0
+    }
+}
+
 /// **The fade's shape**: how black it is `t` of the way up it, `t` from 0 at
 /// the bottom edge to 1 at its top. Flat at both ends, so neither shows as a
 /// line, and held dark low down, where the words are.

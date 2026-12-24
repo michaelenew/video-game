@@ -185,6 +185,8 @@ pub fn setup(mut commands: Commands) {
 #[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn update(
     sim: Res<crate::Sim>,
+    mut coach: ResMut<crate::tutorial::Coach>,
+    voice: Res<crate::voice::Voice>,
     screen: Query<&Window, With<PrimaryWindow>>,
     mut line: Query<(&mut Text, &mut TextFont), (With<Line>, Without<Word>)>,
     mut banner: Query<&mut TextFont, (With<Banner>, Without<Line>, Without<Word>)>,
@@ -221,7 +223,12 @@ pub fn update(
     }
     let me = sim.local_player();
     let tiles = view::hud::tiles(&sim.cur, me);
-    let said = typeface::set(&view::hud::line(&sim.cur, me, crate::hud::versus(&sim.cur)));
+    let mut said = typeface::set(&view::hud::line(&sim.cur, me, crate::hud::versus(&sim.cur)));
+    coach.in_game(sim.opened);
+    // What saves them is said alone.
+    if coach.dodge.said(sim.cur.frame, voice.speaking()) {
+        said = view::hud::DodgeLesson::WORDS.into();
+    }
     if text.0 != said {
         text.0 = said;
     }

@@ -110,8 +110,6 @@ pub fn line(w: &World, seat: usize, versus: bool) -> String {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DodgeLesson {
     dodged: bool,
-    /// The flash was on them when last looked at: one hit is one beginning.
-    on: bool,
     /// A hit still to be answered, while somebody else is speaking.
     due: bool,
     told: u8,
@@ -125,21 +123,23 @@ impl DodgeLesson {
     const UP: u32 = 240;
     const TIMES: u8 = 2;
 
-    /// Look at the frame just drawn: whether they are dodging, whether the
-    /// flash is on them, whether the line is hushed. True while it is said.
-    pub fn look(&mut self, frame: u32, dodging: bool, flash: bool, hushed: bool) -> bool {
-        let passed = frame.saturating_sub(self.frame);
-        self.frame = frame;
-        self.left = self.left.saturating_sub(passed);
+    /// One simulated frame: whether they are dodging in it, and whether the
+    /// flash landed on them in it. Every frame, or a hit is missed.
+    pub fn frame(&mut self, dodging: bool, landed: bool) {
         self.dodged |= dodging;
-        let hit = flash && !self.on;
-        self.on = flash;
         if self.dodged {
             self.due = false;
             self.left = 0;
-        } else if hit && self.left == 0 && self.told < Self::TIMES {
+        } else if landed && self.left == 0 && self.told < Self::TIMES {
             self.due = true;
         }
+    }
+
+    /// One picture, of this frame: is it said in it? Not while the line is
+    /// hushed, and a hit taken then is answered after.
+    pub fn said(&mut self, frame: u32, hushed: bool) -> bool {
+        self.left = self.left.saturating_sub(frame.saturating_sub(self.frame));
+        self.frame = frame;
         if self.due && !hushed {
             self.due = false;
             self.told += 1;
@@ -153,29 +153,28 @@ impl DodgeLesson {
 mod tests {
     use super::*;
 
-    /// How many pictures of `frames` say it, a flash on for twenty frames at
-    /// each of `hits` and a dodge at `dodge`, one picture in `step` frames.
-    fn told(step: usize, hits: &[u32], dodge: Option<u32>, hush: std::ops::Range<u32>) -> Vec<u32> {
+    /// The pictures that say it, one in `step` frames, with the flash landing
+    /// at each of `hits`, a dodge at `dodge` and the line hushed for `hush`.
+    fn told(step: u32, hits: &[u32], dodge: Option<u32>, hush: std::ops::Range<u32>) -> Vec<u32> {
         let mut lesson = DodgeLesson::default();
-        (0..3_000)
-            .step_by(step)
-            .filter(|&f| {
-                let flash = hits.iter().any(|&h| (h..h + 20).contains(&f));
-                lesson.look(f, dodge == Some(f), flash, hush.contains(&f))
-            })
-            .collect()
+        let mut said = Vec::new();
+        for f in 0..3_000 {
+            lesson.frame(dodge == Some(f), hits.contains(&f));
+            if f % step == 0 && lesson.said(f, hush.contains(&f)) {
+                said.push(f);
+            }
+        }
+        said
     }
 
     #[test]
     fn the_dodge_is_told_at_two_hits_and_never_again() {
+        // The hits fall between pictures on a slow machine.
         for step in [1, 6] {
-            let at = told(step, &[300, 900, 1_500], None, 0..0);
-            assert_eq!(at.first(), Some(&300));
-            assert!(
-                at.iter()
-                    .all(|f| (300..540).contains(f) || (900..1_140).contains(f))
-            );
-            assert_eq!(at.len(), 480 / step);
+            let at = told(step, &[295, 895, 1_500], None, 0..0);
+            let up = |f: &u32| (295..545).contains(f) || (895..1_145).contains(f);
+            assert!(at.iter().all(up), "{at:?}");
+            assert_eq!(at.len() as u32, 480 / step);
         }
     }
 
