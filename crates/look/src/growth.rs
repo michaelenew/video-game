@@ -82,11 +82,12 @@ pub const GROWTH_HAZE: f32 = 0.45;
 pub const STEM_EMBED: f32 = 16.0;
 
 /// The colour of its bark by height in metres over the lake: near black and
-/// wet at the water, brown, then greyer and paler to the head. Everything
+/// wet at the water, brown by two metres over it (a root's crest, where a
+/// body walks, is not dark), then greyer and paler to the head. Everything
 /// between two is mixed, so there is no edge.
 const BARK: [(f32, [f32; 3]); 6] = [
     (0.0, [0.12, 0.13, 0.09]),
-    (7.0, [0.33, 0.26, 0.17]),
+    (2.0, [0.40, 0.30, 0.19]),
     (24.0, [0.50, 0.36, 0.23]),
     (52.0, [0.56, 0.43, 0.30]),
     (88.0, [0.66, 0.59, 0.48]),

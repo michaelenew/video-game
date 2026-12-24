@@ -411,7 +411,39 @@ impl Plugin for PaintPlugin {
         app.world_mut()
             .resource_mut::<Assets<Image>>()
             .insert(GLOW.id(), crate::crystal::glow_image());
-        app.add_plugins(MaterialPlugin::<Paint>::default());
+        app.add_plugins(MaterialPlugin::<Paint>::default())
+            .add_systems(PostUpdate, both_sides);
+    }
+}
+
+/// **Drawn from both sides**: a mesh whose thin folds are looked into, the
+/// great trunk's (`forms::stem`). Each of its faces is sent once, and neither
+/// side of it is culled.
+#[derive(Component)]
+pub struct BothSides;
+
+/// Give what was spawned [`BothSides`] its paint's two-sided twin, made once
+/// for each paint.
+fn both_sides(
+    mut paints: ResMut<Assets<Paint>>,
+    mut made: Local<Option<(AssetId<Paint>, Handle<Paint>)>>,
+    mut added: Query<&mut MeshMaterial3d<Paint>, Added<BothSides>>,
+) {
+    for mut material in &mut added {
+        let from = material.0.id();
+        if made.as_ref().is_none_or(|(of, _)| *of != from) {
+            let Some(paint) = paints.get(from) else {
+                continue;
+            };
+            let twin = Paint {
+                two_sided: true,
+                ..paint.clone()
+            };
+            *made = Some((from, paints.add(twin)));
+        }
+        if let Some((_, twin)) = made.as_ref() {
+            material.0 = twin.clone();
+        }
     }
 }
 
