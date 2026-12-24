@@ -658,6 +658,21 @@ fn every_body_runs_the_climb_clean_with_a_metre_to_spare() {
                         total as f32 / 60.0,
                         rides as f32 / 60.0
                     );
+                    // Riding alone; walking on to each slab; the first
+                    // hop off each rest, its run across included.
+                    let sum = |of: &[&str]| -> u32 {
+                        legs.iter().filter(|l| of.contains(&l.0)).map(|l| l.1).sum()
+                    };
+                    let riding: u32 = (0..SLABS.len()).map(|k| frames_of(k) as u32).sum();
+                    let off = sum(&["B1", "C1", "D1", "out"]);
+                    let s = |n: u32| n as f32 / 60.0;
+                    println!(
+                        "    riding {:.1}, on to the slabs {:.1}, off a rest {:.1}, stones {:.1}",
+                        s(riding),
+                        s(rides - riding),
+                        s(off),
+                        s(total - rides - off)
+                    );
                     if early == 0 && name == "Novice" {
                         for (leg, n) in &legs {
                             println!("    {leg:4} {:5.1} s", *n as f32 / 60.0);
@@ -1369,6 +1384,10 @@ fn nothing_to_go_to_but_the_next_step() {
         let at = |a: (i32, i32), by: f32| {
             (x - a.0 as f32 / 100.0).abs() < by && (z - a.1 as f32 / 100.0).abs() < by
         };
+        // The first rest's outcrop is part of the rest.
+        if seam::OUTCROP.iter().any(|r| at(r.0, 0.1)) {
+            return true;
+        }
         let course = sim::underfall::course::course();
         course
             .line
@@ -1590,7 +1609,8 @@ fn from_the_first_stands_nothing_else_is_ahead() {
                 at((cm_at(c.x), cm_at(c.z)), 60)
             });
             let piece = next.0 == "A2" && at(seam::STONES[2].at, 10);
-            if at(here.1, 30) || at(next.1, 30) || crystal || piece {
+            let outcrop = seam::OUTCROP.iter().any(|r| at(r.0, 10));
+            if at(here.1, 30) || at(next.1, 30) || crystal || piece || outcrop {
                 continue;
             }
             if far <= 9.5
@@ -1825,4 +1845,177 @@ fn the_first_step_is_met_from_the_shore_and_the_water() {
         }
     }
     assert!(bad.is_empty(), "not on it from {bad:?}");
+}
+
+/// **The outcrop holds nobody**: a Novice put anywhere on the first rest, or
+/// against the outcrop, walks to the middle of the rest.
+#[test]
+fn nobody_is_held_by_the_outcrop() {
+    if !seam::LAID {
+        return;
+    }
+    let middle = seam::RESTS[0].at;
+    let mut bad = Vec::new();
+    for turn in 0..64 {
+        for out in [200, 300, 380, 440] {
+            let way = (turn as f32 / 64.0) * std::f32::consts::TAU;
+            let at = (
+                middle.0 + (out as f32 * way.cos()) as i32,
+                middle.1 + (out as f32 * way.sin()) as i32,
+            );
+            let mut w = world(None, 1);
+            let feet = local(
+                &w,
+                V3::new(cm_of(at.0), cm_of(seam::RESTS[0].top), cm_of(at.1)),
+            );
+            if body_inside(&w, feet) {
+                continue;
+            }
+            put(&mut w, 0, feet);
+            idle(&mut w, 10);
+            let to = rest(&w, 0);
+            // Round the crystal if it is in the way: straight, then a side.
+            let got = [0u16, 8192, 57344].into_iter().any(|aside| {
+                let mut v = w.clone();
+                for k in 0..240 {
+                    let p = v.players[0];
+                    let turn = if k < 40 { aside } else { 0 };
+                    let yaw = toward_of(p.pos, to).wrapping_add(turn);
+                    v.advance([Input::aimed(Input::W, yaw), Input::new(0)]);
+                    let p = v.players[0];
+                    if p.grounded && p.pos.y == to.y && p.pos.sub(to).flat_len() < Fx::ONE {
+                        return true;
+                    }
+                }
+                false
+            });
+            if !got {
+                bad.push(at);
+            }
+        }
+    }
+    assert!(bad.is_empty(), "held at {bad:?}");
+}
+
+/// Is the body standing on the first slab, wherever it has got to?
+fn on_first_slab(w: &World) -> bool {
+    let (s, p) = (slab_box(w, 0), w.players[0].pos);
+    let by = Fx::ratio(1, 2);
+    p.x > s.min.x.sub(by)
+        && p.x < s.max.x.add(by)
+        && p.z > s.min.z.sub(by)
+        && p.z < s.max.z.add(by)
+        && w.players[0].grounded
+        && f(p.y.sub(s.max.y)).abs() < 0.1
+}
+
+/// **The first slab cannot be missed**: a Novice leaving the first rest
+/// toward it, from six places, running up nought to four metres, holding
+/// forward and jumping once, comes down on it.
+#[test]
+fn a_novice_running_at_the_first_slab_lands_on_it() {
+    if !seam::LAID {
+        return;
+    }
+    // Where the jump is made, map centimetres, and the yaw, degrees from +x.
+    const FROM: [(i32, i32, i32); 6] = [
+        (-1370, 55460, 155),
+        (-1290, 55580, 155),
+        (-1200, 55650, 163),
+        (-1320, 55360, 145),
+        (-1100, 55560, 160),
+        (-1250, 55440, 155),
+    ];
+    let mut bad = Vec::new();
+    for (x, z, deg) in FROM {
+        let yaw = (deg * 65536 / 360) as u16;
+        let way = (deg as f32).to_radians();
+        for run in 0..=4 {
+            let back = |v: i32, by: f32| v - (by * (run * 100) as f32) as i32;
+            let start = (back(x, way.cos()), back(z, way.sin()));
+            let mut w = world(None, 1);
+            let top = seam::RESTS[0].top;
+            let at = local(&w, V3::new(cm_of(start.0), cm_of(top), cm_of(start.1)));
+            put(&mut w, 0, at);
+            idle(&mut w, 3);
+            let jump = local(&w, V3::new(cm_of(x), cm_of(top), cm_of(z)));
+            let mut frames = 0;
+            while run > 0 && f(w.players[0].pos.sub(at).flat_len()) < f(jump.sub(at).flat_len()) {
+                w.advance([Input::aimed(Input::W, yaw), Input::new(0)]);
+                frames += 1;
+                assert!(frames < 200, "never ran up to ({x}, {z}) from {run} m");
+            }
+            let mut on = false;
+            for k in 0..120 {
+                let bits = if k < 40 {
+                    Input::W | Input::SPACE
+                } else {
+                    Input::W
+                };
+                w.advance([Input::aimed(bits, yaw), Input::new(0)]);
+                if k > 10 && on_first_slab(&w) {
+                    on = true;
+                    break;
+                }
+            }
+            if !on {
+                let p = w.players[0].pos.add(w.map_origin());
+                bad.push(format!(
+                    "({x}, {z}) {deg} deg, {run} m: ended ({:.1}, {:.1}, {:.1})",
+                    f(p.x),
+                    f(p.z),
+                    f(p.y)
+                ));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// **Over the near edge one faces stone**: up on the first rest where hands
+/// bring a body over its front, walking toward the fall (85 degrees from +x),
+/// the rock stops them short of the water. The outcrop can still be climbed
+/// with a jump, and a running one clears it; what a jump does is printed.
+#[test]
+fn walking_at_the_fall_from_the_first_rest_meets_rock() {
+    if !seam::LAID {
+        return;
+    }
+    let mut bad = Vec::new();
+    let from = [(-690, 55690), (-690, 55600), (-750, 55500), (-900, 55500)];
+    for (x, z) in from {
+        for deg in [85, 90] {
+            for jump in [false, true] {
+                let mut w = world(None, 1);
+                let top = seam::RESTS[0].top;
+                let at = local(&w, V3::new(cm_of(x), cm_of(top), cm_of(z)));
+                put(&mut w, 0, at);
+                idle(&mut w, 10);
+                let yaw = (deg * 65536 / 360) as u16;
+                let mut high = 0.0f32;
+                for k in 0..180 {
+                    // One press, and forward only while it lasts.
+                    let bits = match jump {
+                        false => Input::W,
+                        true if k < 40 => Input::W | Input::SPACE,
+                        true => 0,
+                    };
+                    w.advance([Input::aimed(bits, yaw), Input::new(0)]);
+                    high = high.max(f(w.players[0].pos.add(w.map_origin()).y));
+                }
+                let p = w.players[0].pos.add(w.map_origin());
+                let end = format!(
+                    "({x}, {z}) {deg} deg jump {jump}: ({:.1}, {:.1}, {:.1}) high {high:.1}",
+                    f(p.x),
+                    f(p.z),
+                    f(p.y)
+                );
+                println!("{end}");
+                if !jump && f(p.y) < 4.5 {
+                    bad.push(end);
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}:\n{}", bad.len(), bad.join("\n"));
 }
