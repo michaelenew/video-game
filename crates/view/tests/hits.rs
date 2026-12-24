@@ -217,3 +217,31 @@ fn which_presses() {
         }
     }
 }
+
+/// The blow that takes the last health says so: not one of the same weight
+/// that leaves some, and a rollback that lands it again is not a second.
+#[test]
+fn only_the_blow_that_kills_is_a_kill_and_once() {
+    let (mut w, mut h) = (hunt(), Hits::default());
+    w.monsters[0].as_mut().unwrap().health = 24;
+    h.frame(&w, 0, 60);
+    w.frame += 20;
+    hurt(&mut w, 12);
+    h.frame(&w, 0, 60);
+    assert!(!h.struck(0).unwrap().killed);
+    w.frame += 20;
+    let before = w.clone();
+    hurt(&mut w, 12);
+    h.frame(&w, 0, 60);
+    assert!(h.struck(0).unwrap().killed);
+    // Taken back, and landed again eight frames on.
+    let mut w = before;
+    w.frame -= 4;
+    h.frame(&w, 0, 60);
+    w.frame += 12;
+    hurt(&mut w, 12);
+    h.frame(&w, 0, 60);
+    let blow = h.struck(0).unwrap();
+    assert_eq!((blow.ago, blow.amount, blow.killed), (8, 12, true));
+    assert_eq!(up(&h).iter().filter(|d| d.amount == 12).count(), 2);
+}

@@ -2,18 +2,73 @@
 //! where a blow meets a body (`game::hitfx`), from the one the owner chose
 //! (`docs/world/hits/3_spray.jpg`, "the cut"): one hard streak with a hot line
 //! beside it, two rings, a fan of inked shards to the side the blow went and a
-//! few lines of wind. One general row, looked up by class and move, so that a
-//! class or a move can have its own later with no code.
+//! few lines of wind. **Six kinds of blow** on that one grammar (the owner,
+//! of the sheet of six: "I like these proposals as a first pass"), each a
+//! row; which kind a move is, is [`kind_of`].
 //!
 //! A still in the first four frames must be a strong picture by itself: few
 //! shapes, big, hard edged, one clear direction. Ink and flat colour; no glow.
 
 use sim::Class;
 
+/// The six kinds of blow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Cut,
+    Blunt,
+    Pierce,
+    Below,
+    Lightning,
+    Finisher,
+}
+
+/// What lines a kind draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lines {
+    /// One, along the path the blade took.
+    Path,
+    /// Two, crossed.
+    Cross,
+    /// One straight through and out the far side, moving.
+    Through,
+    /// No line: short rays bursting out all round.
+    Star,
+    /// Forks, drawn anew every few frames.
+    Forks,
+    None,
+}
+
+/// How a kind's rings move: a ring is never still (the owner).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rings {
+    /// Square to the blow: opens and thins, the faint one ahead. A cut pushes.
+    Open,
+    /// Squashed and low, bursting out fastest: a weight coming down.
+    Squashed,
+    /// Small, travelling along the line and out the far side.
+    Travel,
+    /// Flat on the ground, opening, and one that climbs with what goes up.
+    Ground,
+    /// The outer one shrinks in on the struck part, then both burst out.
+    Gather,
+    None,
+}
+
+/// A shard's shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shard {
+    Diamond,
+    Chunk,
+    Spark,
+}
+
 /// Pairs are the lightest blow's and the heaviest's. **Lengths are of the
 /// struck body's half size**, times are simulated frames, angles radians.
 #[derive(Clone, Copy, Debug)]
 pub struct Row {
+    pub lines: Lines,
+    pub rings: Rings,
+    pub shape: Shard,
     pub streak: [f32; 3],
     /// The hot line beside it.
     pub core: [f32; 3],
@@ -46,10 +101,13 @@ pub struct Row {
 
 /// The most shards and wind lines any row may ask for.
 pub const SHARDS: usize = 42;
-pub const WIND: usize = 4;
+pub const WIND: usize = 8;
 
-/// The one reaction: the cut.
-pub const GENERAL: Row = Row {
+/// A cut: the picture the owner chose.
+pub const CUT: Row = Row {
+    lines: Lines::Path,
+    rings: Rings::Open,
+    shape: Shard::Diamond,
     streak: [1.0, 0.98, 0.94],
     core: [1.0, 0.28, 0.02],
     ring: [0.92, 0.94, 0.96],
@@ -72,9 +130,165 @@ pub const GENERAL: Row = Row {
     shard_frames: [18.0, 30.0],
 };
 
-/// The row of a class's move; of what nobody threw, the general one.
-pub fn row(_by: Option<(Class, u8)>) -> &'static Row {
-    &GENERAL
+/// A weight: no streak, a star, two squashed rings and stone chunks.
+pub const BLUNT: Row = Row {
+    lines: Lines::Star,
+    rings: Rings::Squashed,
+    shape: Shard::Chunk,
+    core: [1.0, 0.55, 0.03],
+    ring: [1.0, 0.66, 0.10],
+    halo: [0.90, 0.80, 0.55],
+    wind_colour: [1.0, 0.90, 0.62],
+    shards: [[0.62, 0.36, 0.08], [0.20, 0.10, 0.03], [0.85, 0.68, 0.36]],
+    count: [8, 18],
+    shard: 0.3,
+    slim: 0.75,
+    wind: 8,
+    streak_frames: 7.0,
+    ring_frames: 8.0,
+    shard_frames: [14.0, 24.0],
+    ..CUT
+};
+
+/// A point: a line clean through, a small ring along it, a narrow spray out
+/// the far side.
+pub const PIERCE: Row = Row {
+    lines: Lines::Through,
+    rings: Rings::Travel,
+    core: [1.0, 0.72, 0.18],
+    shards: [[0.95, 0.66, 0.16], [0.60, 0.34, 0.05], [0.96, 0.90, 0.66]],
+    count: [6, 16],
+    fan: 0.32,
+    drift: 0.0,
+    shard: 0.4,
+    slim: 0.14,
+    wind: 2,
+    streak_frames: 10.0,
+    ..CUT
+};
+
+/// From below: rings on the ground and everything going up.
+pub const BELOW: Row = Row {
+    lines: Lines::None,
+    rings: Rings::Ground,
+    ring: [0.86, 0.90, 0.94],
+    halo: [0.66, 0.74, 0.82],
+    shards: [[0.34, 0.40, 0.48], [0.12, 0.15, 0.20], [0.70, 0.76, 0.84]],
+    count: [10, 28],
+    fan: 0.8,
+    drift: 0.0,
+    shard: 0.6,
+    wind: 0,
+    ring_frames: 16.0,
+    ..CUT
+};
+
+/// Lightning: forks that dance, short hard sparks, no ring.
+pub const LIGHTNING: Row = Row {
+    lines: Lines::Forks,
+    rings: Rings::None,
+    shape: Shard::Spark,
+    streak: [1.0, 1.0, 1.0],
+    core: [0.12, 0.50, 1.0],
+    shards: [[1.0, 1.0, 1.0], [0.35, 0.68, 1.0], [0.75, 0.90, 1.0]],
+    hoop: None,
+    count: [10, 22],
+    shard: 0.32,
+    slim: 0.1,
+    wind: 0,
+    streak_frames: 14.0,
+    shard_frames: [10.0, 16.0],
+    ..CUT
+};
+
+/// The heaviest blow of a kit: the parts doubled, in the class's colour.
+const fn finisher(colour: [f32; 3], dark: [f32; 3]) -> Row {
+    Row {
+        lines: Lines::Cross,
+        rings: Rings::Gather,
+        core: colour,
+        halo: colour,
+        shards: [colour, dark, [0.92, 0.90, 0.96]],
+        count: [28, 42],
+        fan: 1.1,
+        wind: 4,
+        streak_frames: 12.0,
+        ring_frames: 18.0,
+        shard_frames: [24.0, 30.0],
+        ..CUT
+    }
+}
+
+/// Every row: the five kinds that look the same for everybody, then each
+/// class's finisher, in the classes' order.
+pub const ROWS: [Row; 11] = [
+    CUT,
+    BLUNT,
+    PIERCE,
+    BELOW,
+    LIGHTNING,
+    // Bulwark, Champion, Reaver, Elementalist, Blood mage, Dual mage.
+    finisher([0.20, 0.45, 0.85], [0.03, 0.09, 0.28]),
+    finisher([1.0, 0.45, 0.03], [0.40, 0.10, 0.01]),
+    finisher([0.42, 0.10, 0.85], [0.10, 0.02, 0.28]),
+    finisher([0.95, 0.22, 0.02], [0.35, 0.03, 0.01]),
+    finisher([0.80, 0.02, 0.10], [0.22, 0.0, 0.03]),
+    finisher([0.62, 0.55, 1.0], [0.14, 0.08, 0.42]),
+];
+
+/// **Which kind each class's moves are**, in the order of its move table:
+/// C cut, B blunt, P pierce, U from below, L lightning, F finisher.
+const KINDS: [&[u8]; 6] = [
+    // Bulwark.
+    b"BBBBBFB",
+    // Champion.
+    b"CBPCUPCUCCBPCCPCBPBCUBFFF",
+    // Reaver.
+    b"CCFCFPCFCCP",
+    // Elementalist.
+    b"PUUFPBBPUBUUBUUU",
+    // Blood mage.
+    b"PCCUCFCUCBCCCP",
+    // Dual mage.
+    b"PLFFPFBBLBFUBCLLPC",
+];
+
+/// The kind of move `kind` of `class`. `bare`: a Novice's empty hands, which
+/// send the Champion's sword and hit like a fist.
+pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
+    if bare {
+        return Kind::Blunt;
+    }
+    match KINDS[class as usize].get(usize::from(kind)) {
+        Some(b'B') => Kind::Blunt,
+        Some(b'P') => Kind::Pierce,
+        Some(b'U') => Kind::Below,
+        Some(b'L') => Kind::Lightning,
+        Some(b'F') => Kind::Finisher,
+        _ => Kind::Cut,
+    }
+}
+
+/// The kinds that are drawn as themselves yet; the rest as a cut.
+const DRAWN: [Kind; 1] = [Kind::Cut];
+
+/// Which of [`ROWS`] a blow is drawn by; of what nobody threw, the cut's.
+pub fn row_of(by: Option<(Class, u8, bool)>) -> usize {
+    let Some((class, kind, bare)) = by else {
+        return 0;
+    };
+    let kind = kind_of(class, kind, bare);
+    if !DRAWN.contains(&kind) {
+        return 0;
+    }
+    match kind {
+        Kind::Cut => 0,
+        Kind::Blunt => 1,
+        Kind::Pierce => 2,
+        Kind::Below => 3,
+        Kind::Lightning => 4,
+        Kind::Finisher => 5 + class as usize,
+    }
 }
 
 #[cfg(test)]
@@ -83,13 +297,22 @@ mod tests {
 
     #[test]
     fn no_row_is_brighter_than_white_or_asks_for_more_than_there_is() {
-        let r = row(None);
-        let colours = [r.streak, r.core, r.ring, r.halo, r.wind_colour];
-        for c in colours.iter().chain(&r.shards) {
-            assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
+        for r in &ROWS {
+            let colours = [r.streak, r.core, r.ring, r.halo, r.wind_colour];
+            for c in colours.iter().chain(&r.shards) {
+                assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
+            }
+            assert!(r.count[0] <= r.count[1] && r.count[1] <= SHARDS && r.wind <= WIND);
+            let last = r.shard_frames[1].max(r.ring_frames).max(r.streak_frames);
+            assert!(last <= 30.0, "all gone within half a second");
         }
-        assert!(r.count[0] <= r.count[1] && r.count[1] <= SHARDS && r.wind <= WIND);
-        let last = r.shard_frames[1].max(r.ring_frames).max(r.streak_frames);
-        assert!(last <= 30.0, "all gone within half a second");
+    }
+
+    #[test]
+    fn every_move_of_every_class_has_a_kind() {
+        for class in sim::class::ALL_CLASSES {
+            let moves = sim::moves::table(class).len();
+            assert_eq!(KINDS[class as usize].len(), moves, "{class:?}");
+        }
     }
 }
