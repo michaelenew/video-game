@@ -25,7 +25,7 @@ use crate::skeleton::{Joint, solve};
 const TREAD_FRAMES: u32 = 96;
 
 /// Beats of the legs to one stroke of the arms.
-const KICKS: f32 = 3.0;
+const KICKS: f32 = 2.0;
 
 /// The speeds, in metres a second, between which treading turns into the
 /// crawl. Wide, so that a swimmer starting and stopping eases over the whole
@@ -126,8 +126,8 @@ pub fn pose(input: &PoseInput) -> Pose {
     );
     // Treading: the legs go round in turn, knees apart. Under way: they trail
     // level behind and beat.
-    let thigh = |side: f32| mix(30.0 + 16.0 * side * s, -40.0 + 12.0 * side * kick, m);
-    let knee = |side: f32| mix(72.0 + 22.0 * side * c, 8.0 + 15.0 * (1.0 - side * kick), m);
+    let thigh = |side: f32| mix(30.0 + 16.0 * side * s, -40.0 + 9.0 * side * kick, m);
+    let knee = |side: f32| mix(72.0 + 22.0 * side * c, 8.0 + 11.0 * (1.0 - side * kick), m);
     let mut pose = Pose::rest()
         .hips(0.0, hips_y - hip, mix(0.0, -0.24, m))
         // Twist at the hips is the roll about the body's own length: the

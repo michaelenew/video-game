@@ -9843,7 +9843,10 @@ fn drive_camera(
             arena: sim.cur.terrain(),
         },
     );
-    inside.0 = framing.hidden;
+    // A swimmer is not dimmed for being at the reticle: with all but the head
+    // and arms under water there is nothing to see past, and at four tenths of
+    // its colour it could not be seen at all (the owner: the swimming).
+    inside.0 = framing.hidden_of(frame.players[me].afloat);
     let feet = frame.players[me].pos;
     *boom = beast::Boom {
         eye: Vec3::from_array(framing.eye),

@@ -648,7 +648,7 @@ pub fn pose_for(input: PoseInput) -> Pose {
         reel_over(&mut pose, input.reel, input.reel_age);
     }
     // Neck, collarbones and toes, which no clip is asked to write.
-    crate::pose::secondary(pose)
+    crate::pose::secondary_over(pose, !input.swimming)
 }
 
 /// **The reel** (2026-12-16, the art pass A6, from play: "stagger the attacker

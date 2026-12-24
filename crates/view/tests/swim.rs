@@ -779,7 +779,31 @@ fn no_joint_jumps_through_a_start_a_turn_and_a_stop() {
             was = Some(skin);
         }
         println!("{class:?}: furthest step, most turned: {worst:?}");
-        assert!(worst.0 < 0.22, "{class:?}: {worst:?}");
+        assert!(worst.0 < 0.20, "{class:?}: {worst:?}");
         assert!(worst.1 < 45.0, "{class:?}: {worst:?}");
     }
+}
+
+/// Over deep water the eye stands where a swimmer's head is on the reticle,
+/// and the body is not dimmed for it: all but the head and arms is under water.
+#[test]
+fn a_swimmer_is_not_dimmed_for_the_reticle() {
+    let mut w = in_the_lake(44.0, 688.0);
+    let mut rig = view::CameraRig::new(view::camera::RigConfig::default());
+    let mut framing = None;
+    for _ in 0..180 {
+        w.advance([Input::new(0), Input::new(0)]);
+        let p = view::interpolate(&w, &w, 1.0).players[0];
+        let around = view::Surroundings {
+            aloft: p.aloft,
+            clear: p.clear,
+            arena: w.terrain(),
+            ..Default::default()
+        };
+        framing = Some(rig.update_around(1.0 / 60.0, p.pos, 0.0, -0.45, around));
+    }
+    let framing = framing.unwrap();
+    assert!(framing.hidden > 0.1, "{}", framing.hidden);
+    assert_eq!(framing.hidden_of(true), 0.0);
+    assert_eq!(framing.hidden_of(false), framing.hidden);
 }
