@@ -185,3 +185,10 @@ Until then, the screen shows today's rooms as they are, sizes and all.
 - How long 52 MB takes a person to download, and what they see meanwhile. Not measured on a real connection.
 - How much of the versus flow people want at all; nobody but us has used it.
 - The sizes are from reading. The last two jobs came in near their guesses; that is all the basis there is.
+
+## 5 · Later: characters (the owner, 2026-12-24)
+
+> "The game will become that you build your character then fight with that character. People will have multiple characters though. Fast class switching remains a dev feature for now"
+
+- **True today:** a class is chosen as a game is opened and kept to its end. Changing it in play is dev mode's, but for the halls, a match's pick and a room of friends. Versus against the bot does not offer a new class between rounds, and that stands.
+- **Not to be built yet:** one day the landing screen lists a person's characters, and Play is played with the one they pick. Until then, whatever is added to the landing should leave room for that list, and "which class" should stay a choice made before a game, not in it.
