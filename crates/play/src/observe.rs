@@ -1086,9 +1086,9 @@ impl Session {
             let lifts = [1.0, lm.top * 0.5, lm.top];
             let across = [-lm.half, 0.0, lm.half];
             let on = across.iter().any(|&dx| {
-                lifts.iter().any(|&lift| {
-                    on_view(foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO)))
-                })
+                lifts
+                    .iter()
+                    .any(|&lift| on_view(foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO))))
             });
             if on {
                 seen.push((gap, self.off_look(foot.sub(me)), lm.clone()));

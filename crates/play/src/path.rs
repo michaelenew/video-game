@@ -1612,7 +1612,9 @@ mod tests {
             }
             s.run("step 60");
             let (w, gov) = (Box::new(s.world().clone()), Governor::new());
-            let goal = w.players[0].pos.add(V3::from_turns(Fx::ZERO).scale(Fx::from_int(40)));
+            let goal = w.players[0]
+                .pos
+                .add(V3::from_turns(Fx::ZERO).scale(Fx::from_int(40)));
             let mut o = Opts::walk(&w, goal.add(w.map_origin()));
             for rise in [o.rise, 4.0] {
                 o.rise = rise;

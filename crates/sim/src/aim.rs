@@ -2043,14 +2043,14 @@ pub fn in_view_all<'a>(
     half_angle: Fx,
     scene: &'a Scene,
 ) -> impl Fn(V3) -> bool + 'a {
-    let p = &scene.players[who];
-    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
+    let on_screen = on_screen_all(who, look, scene);
     // And nothing hides it **from the character's own chest**: the camera
     // the renderer draws is pulled in off any wall behind the fighter, so
     // what stands between the character and the point is what can hide it.
     // From the eye this function places, a fighter with their back to a
     // wall had the wall between the camera and everything in front of them.
-    move |at| in_cone(eye, look, at, half_angle) && sight_clear(origin(p.pos), at, scene)
+    let chest = origin(scene.players[who].pos);
+    move |at| on_screen(at, half_angle) && sight_clear(chest, at, scene)
 }
 
 /// **Is that point inside this fighter's screen at all**: [`in_view`]'s
@@ -2059,19 +2059,23 @@ pub fn in_view_all<'a>(
 /// lane on the plateau is on the screen of a fighter on a ledge above it,
 /// with the ledge between them.
 pub fn on_screen(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -> bool {
-    let p = &scene.players[who];
-    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
-    in_cone(eye, look, at, half_angle)
+    on_screen_all(who, look, scene)(at, half_angle)
 }
 
-/// Is a point inside a cone of `half_angle` round a look from `eye`?
-fn in_cone(eye: V3, look: Input, at: V3, half_angle: Fx) -> bool {
-    let to = at.sub(eye);
-    if crate::math::wide_len(to).raw() <= 0 {
-        return true;
+/// [`on_screen`], to be asked of every point of one look, each with its own
+/// half angle: the eye is found once.
+pub fn on_screen_all(who: usize, look: Input, scene: &Scene) -> impl Fn(V3, Fx) -> bool + use<> {
+    let p = &scene.players[who];
+    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
+    let along = look.look_dir();
+    move |at, half_angle| {
+        let to = at.sub(eye);
+        if crate::math::wide_len(to).raw() <= 0 {
+            return true;
+        }
+        let dir = crate::math::wide_normalized(to);
+        dir.dot(along).raw() >= cos_turns(half_angle).raw()
     }
-    let dir = crate::math::wide_normalized(to);
-    dir.dot(look.look_dir()).raw() >= cos_turns(half_angle).raw()
 }
 
 /// **[`in_view`] as a creature remembers it**: a fighter who stood at `pos`

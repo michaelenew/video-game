@@ -781,6 +781,11 @@ fn climbers() -> Vec<(String, World)> {
     let mut novice = world(Class::Champion);
     novice.players[0].kit = sim::salvage::Carry::novice();
     out.push(("Novice".into(), novice));
+    // The Brackenmaw works its loop in the pit, two hundred metres under all of
+    // this, and was a sixth of every frame.
+    for (_, w) in &mut out {
+        w.monsters = [None; sim::monster::MAX_MONSTERS];
+    }
     out
 }
 

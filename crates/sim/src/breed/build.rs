@@ -144,6 +144,35 @@ pub fn frame(axis: V3) -> (V3, V3) {
     if axis == x {
         return (V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()), up);
     }
+    // **Remembered**, as the land's samples are (`valley::land::Land::sample`):
+    // a part's frame is asked for where it is laid, where it is stood, for its
+    // lowest point and for its corners, in every pose of every move, and the
+    // limbs that are not moving have the axes they had. It is a function of
+    // the axis alone, so what is kept is what working it out gives.
+    const KEPT: usize = 256;
+    type Kept = Option<(V3, (V3, V3))>;
+    thread_local! {
+        static FRAMES: std::cell::RefCell<[Kept; KEPT]> =
+            const { std::cell::RefCell::new([None; KEPT]) };
+    }
+    let h = (axis.x.raw() as u32).wrapping_mul(0x9E37_79B1)
+        ^ (axis.y.raw() as u32).wrapping_mul(0x85EB_CA77)
+        ^ (axis.z.raw() as u32).wrapping_mul(0xC2B2_AE35);
+    let slot = ((h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> (32 - KEPT.trailing_zeros())) as usize;
+    if let Some((of, frame)) = FRAMES.with_borrow(|kept| kept[slot])
+        && of == axis
+    {
+        return frame;
+    }
+    let frame = frame_worked_out(axis);
+    FRAMES.with_borrow_mut(|kept| kept[slot] = Some((axis, frame)));
+    frame
+}
+
+/// [`frame`], worked out.
+fn frame_worked_out(axis: V3) -> (V3, V3) {
+    let up = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
+    let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
     let u = unit(axis);
     let mut w = up.sub(u.scale(dot(u, up)));
     let mut l = vlen(w);
