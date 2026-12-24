@@ -11508,3 +11508,13 @@ the entry above had every swing dip to the bred kinds, that was every small anim
 **Why** Creature's hunts: 528 wins to 452, 14.6 s to 37.5. With the strip kept, their same run gave
 528 wins and 14.6 s again.
 **Verdict** a mend. Every standing swing of every class is now tested at arm's length, dipped.
+
+### 2026-12-24 — a pod's glide, built and not laid
+**Changed** The Underfall lead's proposal (`docs/world/trunks23/README.md`, part 3), as a state in the
+simulation (`sim::glide`): jump into a pod and it carries you toward your look, along the floor only, at
+14 m/s forward and 4 down, turning 60 degrees a second and drawing up over a quarter of a second or so;
+a jump lets go and keeps the speed; ground, water, a wall, falling water or a blow ends it; the landing is free;
+it grows back in ten seconds. No moves while holding. Six knobs, family `Glide`.
+**Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
+**Not on the map** (`glide::LAID`): the limbs they hang from are not built and nothing draws one.
+**Verdict** open; nobody has flown it.

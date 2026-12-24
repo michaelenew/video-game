@@ -30,6 +30,7 @@ fn the_snapshot_by_field() {
         pack,
         lore,
         trail,
+        pods,
         course,
         paused,
         seats,
