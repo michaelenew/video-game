@@ -53,7 +53,7 @@ Off (each says why; they run with `LAID` false):
   (`climb waterfall` does not ride slabs), one of `water_stuck` (the fork: no spot of the new foot asks its question; the cleft was re-pointed).
 
 Changed: `every_edge` (fewer rims; three of the owner's seven grabs still have their rock), `underfall_summit` (62% of the fall seen from
-the rim point, not 75: the way you came stands in the view; ruled by the coordinator, 2026-12-24), `underfall_step_up` and the summit's
+the rim point, not 75: the way you came stands in the view; ruled by the Underfall lead, 2026-12-24), `underfall_step_up` and the summit's
 last leg (a ride, not a hop), `roof` and `crystals` (the rests' lights stand), `play/tests/placed` (the stones start is low now), `view/tests/ledge` (36 hangs, asks 32).
 
 ## For the drawing lead
@@ -72,14 +72,71 @@ waits and a fall is drawn back.
 
 ## Since the blind walks
 
-Three of three reached the top (the coordinator's word; the logs were not read here). Fixed: a slab's path now has about 0.8 m of air
+Three of three reached the top (`playtests/2026-12-24_climb`). Fixed: a slab's path now has about 0.8 m of air
 to every stone, so a rider is not knocked off; a small light on the first two stones and by each lifting rest; one old boulder west of
 the pillar stays at its own height, because without it, or lower, a swimmer is left wading, a rim is no hold or a walk's swim fails.
 
 **Still wrong: arriving at (3, 540) facing +z the first stone is not in view** (`shots/30_arrive_3_540.png`): it is about 105 degrees to
 the right, and the pillar fills the screen. From (0, 520) its light shows right of the pillar. Turned to it, it reads at once
-(`shots/32_toward_first.png`). The pillar is the coordinator's to decide. Both walkers who stood on slab 1 did not know it lifts:
+(`shots/32_toward_first.png`). The pillar comes out next window. Both walkers who stood on slab 1 did not know it lifts:
 drawing's.
 
-No reel of the catch was made: the capture by render frame was too slow on this renderer. A tape of one fall can be made with the play
-tool (`climb course`, walk off rest 1, `save`).
+**The catch, filmed** (`catch.gif`, real speed, six pictures a second; `catch_sheet.jpg`; how: `catch.sh.txt`): a step off rest 2, caught about
+11 m down, standing again. **A fault no test asked about**: the way back is a straight line to the rest's middle, so it goes up through the stone,
+and about frame 210 the camera is inside the rock and the screen is brown. Mended since (below); this
+reel is of the old way back.
+
+## The way back goes round (2026-12-24, later)
+
+The light no longer draws a faller in a straight line through the stone. `sim::catch::way_back(origin, from, spot, k, which)`
+is the whole way and `sim::catch::choose_way(ground, origin, from, spot, k)` picks it; both are public.
+
+**Shape.** At most four straight legs: to a first point, up to the point **beside** rest `k` (its reach and `CatchRound` out on
+one of sixteen sides, at the height of the gate), in to the **gate** (`CatchGate` over the spot), and straight down on to the
+spot. The first point is either under the rest's stone (`CatchUnder` below its top, and a body) or at the body's own height,
+both at the foot of that side; or there is none. A straight way is gate and spot.
+
+**State.** One byte, `Player::drawn_way`: 0 straight, 1 to 16 the side, a bit for first under, one for first level, one for
+"chosen a second time". No position. It is chosen when the draw begins: straight if a body has room; else the shortest with
+room by eight sides a body's width clear, then the other eight, then all sixteen only just clear, asking the ground about at
+most thirty legs. Each frame after works out the next point from where the body is and the byte, and casts one ray along the
+next metre; if that is stopped the way is chosen once more, never twice. The body steers at a point `CatchTurn` further along,
+never over `CatchSpeed`, its speed changing by no more than an eighth of that a frame.
+
+**The camera.** `state.rs` holds a drawn body's `clear` at nought, so a look upward does not let the eye out under her, where
+there is stone.
+
+**Measured** (`tests/underfall_seam.rs`, `view/tests/carried_eye.rs`): 1,864 caught falls, no frame with the body in a
+stone, none with the eye in one on a look upward; median 2.0 s, longest 3.2 s. A faller from 10 m under a rest (where the
+light usually takes one) takes 2.3 s, from 22 m under 3.0 s: the way round at 25 m/s. The catch's own time with two drawn:
+3 µs on an ordinary frame (worst 14), 94 to 104 µs on the worst first frame on a quiet machine and up to 182 on a loaded
+one (the yardstick then read 293%). Engine's `drawn_back_as_light_the_eye_is_in_no_rock`: 85,776 frames, the eye in rock on
+32 (rest 6, the shaft's wall; it was 10,030), the body on none (it was 8,880). **That test still fails on those 32.**
+Looks down on her can still have the eye in stone for a moment in the sim's own `eye_under` (worst 92 frames running, rest 6).
+
+## The start faces whoever arrives (2026-12-24, later)
+
+**Moved.** With the climb laid the pillar, the lookout, the spires and the west boulders but one are gone. The first steps were
+west of the pillar, 105 degrees to the right of somebody arriving at (3, 540) facing +z; now they stand ahead: **A1** (1.5, 547),
+top 2.45; **A2** (-2.6, 550.4) with a second piece locked into it, top 3.95; **rest 0** (-9.9, 553.7), top 5.45, its crystal at
+(-5.9, 555.6). The first slab is at (-10.3, 561.4) and rises 40.55 m. The two boulders north of the start stay (the owner's grabs
+are of them), and one west boulder (without it a swimmer is left wading). The old foot is unchanged with `seam::LAID` false.
+
+**Angles from straight ahead (+z), to the right** (worked out from the table):
+
+| from | first stone | its small light | crystal of rest 0 | rest 0's middle |
+| --- | --- | --- | --- | --- |
+| (3, 540) | 12 | 10 | 30 | 43 |
+| (0, 520) | -3 | -3 | 9 | 16 |
+| (0, 480) | -1 | -1 | 5 | 8 |
+
+**Rises** 1.2 m (off the apron), 1.5, 1.5; **gaps** 1.4 and 1.6 m. **Time to the top**, scripted: 54.8 to 58.0 s, about 26 s of
+it on slabs. **Falls**: every way off every stone, rest and slab, no health lost.
+
+**Followers.** For Rig: the play landmark "course" is now named at rest 0 and only as wide as it (`play/src/observe.rs`), and
+`go waterfall` aims at the water's face, its name and distance as they were (`play/src/bot.rs`). For the burst budget: "the course's foot" stands on rest 0. The roof test leaves out three columns
+through the summit's spur slabs, which the old second stone had hidden.
+
+**The pillar's rock** went a commit after its stand did (`course::solids` added it regardless);
+`underfall_seam::nothing_stands_between_an_arrival_and_the_first_step` asks the terrain for the sight lines now.
+**Not looked at by the builder:** the pictures from the shore and the start.

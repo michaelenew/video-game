@@ -493,18 +493,12 @@ enum Leg {
     Ride(&'static str, usize),
     Out,
 }
-/// The first stone is the old foot's west boulder (`course`), not the seam's:
-/// its middle and top.
-const A1: usize = usize::MAX;
-const A1_AT: (i32, i32, i32) = (-785, 245, 53721);
-
 /// The way up, in order: indices of `seam::STONES` and `seam::SLABS`.
-const WAY: [Leg; 24] = {
+const WAY: [Leg; 23] = {
     use Leg::{Hop, Out, Ride};
     [
-        Hop("A1", A1),
-        Hop("A2", 0),
-        Hop("A3", 1),
+        Hop("A1", 0),
+        Hop("A2", 1),
         Hop("R0", 3),
         Ride("S1", 0),
         Hop("R1", 4),
@@ -531,11 +525,8 @@ const WAY: [Leg; 24] = {
 
 fn at_stone(w: &World, k: usize) -> V3 {
     let c = |v: i32| Fx::ratio(v, 100);
-    let (x, y, z) = match seam::STONES.get(k) {
-        Some(s) => (s.at.0, s.top, s.at.1),
-        None => A1_AT,
-    };
-    local(w, V3::new(c(x), c(y), c(z)))
+    let s = &seam::STONES[k];
+    local(w, V3::new(c(s.at.0), c(s.top), c(s.at.1)))
 }
 
 /// Walk at `to` and jump where the footing ends, `early` metres before its
@@ -847,4 +838,359 @@ fn a_rider_standing_anywhere_on_a_slab_arrives() {
 
 fn cm_of(v: i32) -> Fx {
     Fx::ratio(v, 100)
+}
+
+/// Is this point inside any stone, slab or wall of the place, as it stands?
+fn inside(w: &World, p: V3) -> bool {
+    let near = Fx::ONE;
+    let by = V3::new(near, near, near);
+    let holds = |s: &Solid| {
+        p.y > s.min.y
+            && p.y < s.max.y
+            && sim::math::ray_hits_solid(p, V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO), s, Fx::ZERO)
+                == Some(Fx::ZERO)
+    };
+    w.terrain().near(p.sub(by), p.add(by)).any(|s| holds(&s))
+        || (0..SLABS.len()).any(|k| holds(&slab_box(w, k)))
+}
+
+/// The body's own points: its axis from shin to head, and its sides.
+fn body_inside(w: &World, at: V3) -> bool {
+    let r = Fx::from_raw(sim::Fx::ONE.raw() / 3);
+    let z = Fx::ZERO;
+    [
+        (z, 3, z),
+        (z, 9, z),
+        (z, 17, z),
+        (r, 9, z),
+        (r.neg(), 9, z),
+        (z, 9, r),
+        (z, 9, r.neg()),
+    ]
+    .iter()
+    .any(|&(x, y, zz)| inside(w, at.add(V3::new(x, Fx::ratio(y, 10), zz))))
+}
+
+/// Eight looks: the four ways, a little down and a little up.
+fn looks() -> [Input; 8] {
+    std::array::from_fn(|i| {
+        let pitch = if i < 4 { -0.1f32 } else { 0.1 };
+        Input::looking_at(0, (i as u16 % 4) * 16384, (pitch * 65536.0) as i16)
+    })
+}
+
+/// The most frames any of these falls may spend as light: four seconds.
+const ENDS: u32 = 240;
+
+/// **The way back goes round**: falls from 32 ways about every rest, near and
+/// far, above, level and well below. No frame of any draw has the body inside
+/// a stone, none moves further than the speed allows, everybody arrives
+/// standing. The eye's frames inside stone are counted and printed.
+#[test]
+fn the_way_back_goes_round_every_stone() {
+    println!("rest | caught | frames | body in | long s | eye in by look (frames) | worst run");
+    let mut bad = Vec::new();
+    for k in 0..RESTS.len() {
+        let stood = lit(None, 1, k);
+        let (mut caught, mut frames, mut through, mut longest) = (0, 0, 0, 0);
+        let mut eye = [0u32; 8];
+        let mut run = 0u32;
+        for d in 0..32 {
+            for out in [1, 9] {
+                for up in [-22, -10, -1, 6, 30] {
+                    let mut w = stood.clone();
+                    let way = V3::from_turns(Fx::ratio(d, 32));
+                    let far = Fx::from_raw((RESTS[k].reach + out * 100) * 65536 / 100);
+                    let at = rest(&w, k).add(way.scale(far)).add(V3::new(
+                        Fx::ZERO,
+                        Fx::from_int(up),
+                        Fx::ZERO,
+                    ));
+                    if at.y < Fx::ONE || body_inside(&w, at) {
+                        continue;
+                    }
+                    let p = &mut w.players[0];
+                    p.pos = at;
+                    p.vel = V3::ZERO;
+                    p.grounded = false;
+                    p.falling_from(at.y);
+                    let (mut n, mut runs) = (0, [0u32; 8]);
+                    let mut drawn = false;
+                    for _ in 0..1500 {
+                        let was = w.players[0];
+                        idle(&mut w, 1);
+                        let p = w.players[0];
+                        if p.drawn == 0 && was.drawn == 0 {
+                            if p.grounded || p.ledge.is_some() || p.pos.y < Fx::ZERO {
+                                break;
+                            }
+                            continue;
+                        }
+                        drawn = true;
+                        n += 1;
+                        let step = f(p.pos.sub(was.pos).len());
+                        if was.drawn > 0 && step > PEAK / 60.0 {
+                            bad.push(format!("rest {k} {d} {out} {up}: {step} m in a frame"));
+                        }
+                        if body_inside(&w, p.pos) {
+                            through += 1;
+                            if through < 4 {
+                                let o = w.map_origin();
+                                let q = p.pos.add(o);
+                                bad.push(format!(
+                                    "rest {k} {d} {out} {up}: in stone at {} {} {}",
+                                    f(q.x),
+                                    f(q.y),
+                                    f(q.z)
+                                ));
+                            }
+                        }
+                        for (i, look) in looks().into_iter().enumerate() {
+                            let e =
+                                sim::camera::eye_under(p.pos, look, p.aloft, p.clear, &w.terrain());
+                            if inside(&w, e) {
+                                eye[i] += 1;
+                                runs[i] += 1;
+                                run = run.max(runs[i]);
+                            } else {
+                                runs[i] = 0;
+                            }
+                        }
+                        if p.drawn == 0 {
+                            break;
+                        }
+                    }
+                    if w.players[0].drawn > 0 || n > ENDS {
+                        bad.push(format!("rest {k} {d} {out} {up}: {n} frames as light"));
+                    }
+                    if !drawn {
+                        continue;
+                    }
+                    caught += 1;
+                    frames += n;
+                    longest = longest.max(n);
+                    let (p, r) = (w.players[0], rest(&w, k));
+                    if !(p.grounded && p.pos.y == r.y && p.pos.sub(r).flat_len() < Fx::from_int(5))
+                    {
+                        bad.push(format!("rest {k} {d} {out} {up}: not set down"));
+                    }
+                }
+            }
+        }
+        // A look upward is never in stone; a look down on her can be, for a
+        // moment, beside the shaft's wall or under a higher stone.
+        if eye[4..].iter().any(|&n| n > 0) || run > 100 {
+            bad.push(format!(
+                "rest {k}: eye in stone {eye:?}, {run} frames running"
+            ));
+        }
+        println!(
+            "{k:4} | {caught:6} | {frames:6} | {through:7} | {:6.1} | {eye:?} | {run}",
+            longest as f32 / 60.0
+        );
+    }
+    assert!(
+        bad.is_empty(),
+        "{} faults: {:#?}",
+        bad.len(),
+        &bad[..bad.len().min(30)]
+    );
+}
+
+#[path = "clock/frame_clock.rs"]
+mod frame_clock;
+
+/// The catch's own thread time in microseconds on the frame this world is
+/// about to play: the best of nine, from the same state.
+fn catch_us(w: &World) -> u32 {
+    let mut best = u128::MAX;
+    for _ in 0..9 {
+        let mut c = w.clone();
+        let from = frame_clock::now();
+        c.catch_alone();
+        best = best.min(from.elapsed_ns());
+        std::hint::black_box(c.players[0].pos);
+    }
+    (best / 1000) as u32
+}
+
+/// How slow this machine is beside the one the ceilings were set on, percent,
+/// never under a hundred: a fixed piece of work, as `tests/budget.rs` has it.
+fn slowness() -> u32 {
+    let from = frame_clock::now();
+    let mut table = [1u64; 4096];
+    for i in 0..1_000_000usize {
+        let k = (table[i & 4095] as usize ^ i.wrapping_mul(0x9E37)) & 4095;
+        table[k] = table[k].wrapping_mul(0x2545_f491_4f6c_dd1d) / 7 + i as u64;
+    }
+    std::hint::black_box(&table);
+    (from.elapsed_ns() / 10_000).max(100) as u32
+}
+
+/// **What the way back costs, with two drawn at once**: the catch's own time
+/// is at most 30 us on an ordinary drawn frame and 130 us on one a draw
+/// begins, or chooses its way again: on a slower machine, as much more.
+#[test]
+fn the_way_back_costs_little_with_two_drawn() {
+    let (mut begin, mut ordinary, mut n, mut sum) = (0, 0, 0u64, 0u64);
+    let mut rechosen = 0;
+    for k in 0..RESTS.len() {
+        let mut stood = lit(None, 2, k);
+        let at = rest(&stood, k);
+        put(&mut stood, 1, at);
+        idle(&mut stood, 5);
+        for d in 0..16 {
+            for up in [-22, -1, 30] {
+                let mut w = stood.clone();
+                for i in 0..2 {
+                    let way = V3::from_turns(Fx::ratio(d + 8 * i as i32, 16));
+                    let far = Fx::from_raw((RESTS[k].reach + 100) * 65536 / 100);
+                    let at = rest(&w, k).add(way.scale(far)).add(V3::new(
+                        Fx::ZERO,
+                        Fx::from_int(up),
+                        Fx::ZERO,
+                    ));
+                    let at = if at.y < Fx::ONE {
+                        rest(&w, k).add(way.scale(far))
+                    } else {
+                        at
+                    };
+                    let p = &mut w.players[i];
+                    p.pos = at;
+                    p.vel = V3::ZERO;
+                    p.grounded = false;
+                    p.falling_from(at.y);
+                }
+                for _ in 0..900 {
+                    let was = [w.players[0].drawn, w.players[1].drawn];
+                    let ways = [w.players[0].drawn_way, w.players[1].drawn_way];
+                    let chosen = [w.players[0].drawn_of, w.players[1].drawn_of];
+                    let mut cost = catch_us(&w);
+                    // A dear frame is timed again, spread out: a busy machine
+                    // only ever reads slow.
+                    for _ in 0..8 {
+                        if cost <= 30 {
+                            break;
+                        }
+                        std::thread::yield_now();
+                        cost = cost.min(catch_us(&w));
+                    }
+                    idle(&mut w, 1);
+                    let now = [w.players[0].drawn, w.players[1].drawn];
+                    let again = (0..2).any(|i| {
+                        w.players[i].drawn_way & 0x20 != ways[i] & 0x20 && now[i] > 0 && was[i] > 0
+                    });
+                    let turns = (0..2)
+                        .filter(|&i| chosen[i] == 0 && w.players[i].drawn_of > 0)
+                        .count();
+                    assert!(turns <= 1, "two ways chosen in one frame");
+                    if again {
+                        rechosen += 1;
+                    }
+                    // A frame a way is chosen on, or a body is taken.
+                    if (0..2).any(|i| was[i] == 0 && now[i] > 0) || turns > 0 || again {
+                        begin = begin.max(cost);
+                    } else if was[0] > 0 || was[1] > 0 {
+                        ordinary = ordinary.max(cost);
+                        sum += cost as u64;
+                        n += 1;
+                    }
+                    if now == [0, 0]
+                        && (was != [0, 0] || w.players.iter().take(2).all(|p| p.grounded))
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let mean = sum / n.max(1);
+    let slow = slowness();
+    println!("this machine: the yardstick reads {slow}% of the one the ceilings are for");
+    println!(
+        "the catch with two drawn, us: ordinary mean {mean} worst {ordinary}, a draw's first frame worst {begin} ({n} frames), a way chosen again {rechosen} times"
+    );
+    assert!(n > 10_000);
+    assert!(
+        ordinary * 100 <= 30 * slow,
+        "an ordinary drawn frame: {ordinary} us"
+    );
+    assert!(
+        begin * 100 <= 130 * slow,
+        "the frame a draw begins: {begin} us"
+    );
+}
+
+/// **The first step is the first thing seen**: asked of the ground itself, not
+/// of the list of stands (the pillar's rock once stood on there after its
+/// stand was gone). From the shore side of the water and from where a walker
+/// arrives, an eye sees the first step's top and rest 0's crystal; and nothing
+/// three metres high stands about the old pillar's place but the climb's own.
+#[test]
+fn nothing_stands_between_an_arrival_and_the_first_step() {
+    if !seam::LAID {
+        return;
+    }
+    let w = world(None, 1);
+    let ground = w.terrain();
+    let p = |x: f32, y: f32, z: f32| {
+        let c = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        local(&w, V3::new(c(x), c(y), c(z)))
+    };
+    let first = &seam::STONES[0];
+    let crystal = seam::crystal_at(0);
+    let targets = [
+        (
+            "the first step",
+            p(first.at.0 as f32 / 100.0, 0.0, first.at.1 as f32 / 100.0).add(V3::new(
+                Fx::ZERO,
+                cm_of(first.top + 10),
+                Fx::ZERO,
+            )),
+        ),
+        (
+            "rest 0's crystal",
+            local(
+                &w,
+                crystal.add(V3::new(Fx::ZERO, Fx::from_int(1), Fx::ZERO)),
+            ),
+        ),
+    ];
+    for (from, eye) in [
+        ("the water", p(0.0, 1.7, 480.0)),
+        ("the apron", p(3.0, 2.95, 540.0)),
+    ] {
+        for (to, at) in targets {
+            let d = at.sub(eye);
+            let far = sim::math::wide_len(d);
+            // Short of the thing looked at, which is solid itself.
+            let ask = far.sub(Fx::ratio(1, 2));
+            let room = sim::aim::room_along(eye, d.scale(Fx::ONE.div(far)), ask, &ground);
+            assert!(
+                room >= ask,
+                "from {from}, {to} is hidden {} m along of {}",
+                f(room),
+                f(far)
+            );
+        }
+    }
+    let centre = sim::underfall::course::CENTRE;
+    let (x, z) = (cm_of(centre.0), cm_of(centre.1));
+    let at = local(&w, V3::new(x, Fx::from_int(3), z));
+    let pad = Fx::from_int(6);
+    let own = |s: &Solid| {
+        let (mx, mz) = s.middle();
+        let o = w.map_origin();
+        seam::STONES.iter().any(|t| {
+            f(mx.add(o.x).sub(cm_of(t.at.0))).abs() < 0.1
+                && f(mz.add(o.z).sub(cm_of(t.at.1))).abs() < 0.1
+        })
+    };
+    let tall: Vec<_> = ground
+        .around(at, Fx::from_int(20))
+        .filter(|s| s.max.y >= at.y && s.covers_at(at.x, at.z, at.y, pad) && !own(s))
+        .filter(|s| s.min.y < Fx::from_int(30))
+        .map(|s| (f(s.middle().0), f(s.middle().1), f(s.max.y)))
+        .collect();
+    assert!(tall.is_empty(), "about the old pillar: {tall:?}");
 }
