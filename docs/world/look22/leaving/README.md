@@ -28,3 +28,14 @@ nothing above its top. Every rest has its row to `seam::leaving(k)`. `next_stone
 Still wrong: at the stands shown the far stones carry nearly as much rim as the near (the low level still reads); the rows at
 rests 2 to 6 were not looked at one by one, and at rest 1 the row is small dark clumps behind the fighter's left; no film of the
 running light; the underside glow is not seen from above.
+
+## The stones' light tuned: seams, not an outline
+
+The stone stood on has none, the next one the whole, each further one half of the one before. Along the rim the light is in
+cracks and corners, thin or gone between. The glow under each stone is as it was. `seams_and_rests_2_to_6.jpg`: on R1, B1 and C1,
+then each of rests 2 to 6 looking the way on.
+
+Still wrong: the seams are quiet against the daylight, and by the second stone on they hardly tell. The rows on rests 2 to 6 are
+small: they are dark little studs for most of their length and read mainly where they end at the next slab; at rest 3, a stone
+grown of two pieces, the row runs out to the side and barely shows. Where the great rest crystal stands near the camera it
+fills the corner of the picture. The rests' stands are the middle of each rest, not where one arrives.

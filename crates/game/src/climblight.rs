@@ -916,9 +916,9 @@ fn small_lights() -> (Mesh, Mesh, Vec3) {
 /// it goes, metres.
 fn outline(st: &seam::Stone) -> Vec<Vec3> {
     if st.wide == 0 {
-        return (0..28)
+        return (0..40)
             .map(|k| {
-                let (sin, cos) = (std::f32::consts::TAU * k as f32 / 28.0).sin_cos();
+                let (sin, cos) = (std::f32::consts::TAU * k as f32 / 40.0).sin_cos();
                 Vec3::new(cos, 0.0, sin) * m(st.half)
             })
             .collect();
@@ -940,46 +940,74 @@ fn outline(st: &seam::Stone) -> Vec<Vec3> {
         .collect()
 }
 
-/// **A stone of the burst**, about the middle of its top: its rim lit, light
-/// down its side, and a glow under it, so it is seen from below and from
-/// beside; nothing stands above its top. Dim and breathing far off, whole for
-/// one near (its level says how near).
-fn stone_light(i: usize) -> (Mesh, Vec3) {
+/// **The seams of a stone of the burst**, about the middle of its top: light
+/// in the cracks and corners of its rim and a little way down its side, thin or
+/// gone between, so that it is light in rock and no outline drawn round it.
+/// Nothing stands above its top.
+fn stone_seams(i: usize) -> (Mesh, Vec3) {
     let st = &seam::STONES[i];
     let at = Vec3::new(m(st.at.0), m(st.top), m(st.at.1));
     let mut s = Sheet::default();
     let rim = outline(st);
+    let n = rim.len();
     let up = Vec3::Y * 0.05;
-    let idle = STONE_IDLE;
-    for k in 0..rim.len() {
-        let (a, b) = (rim[k], rim[(k + 1) % rim.len()]);
-        let (ia, ib) = (
-            a - a.normalize_or_zero() * 0.35,
-            b - b.normalize_or_zero() * 0.35,
-        );
-        let strong = paint::STONE * 1.6;
+    // How strong the seam is at a corner of the outline: nought over much of
+    // it, and a slab's own corners always lit.
+    let strong = |k: usize| {
+        let k = k % n;
+        let crack =
+            ((vnoise(0x5ea ^ i as u32, k as f32 * 0.55, 0.5, 90) - 0.44) * 4.0).clamp(0.0, 1.0);
+        let corner = if st.wide > 0 && k % (n / 4) == 0 {
+            0.8
+        } else {
+            0.0
+        };
+        paint::STONE * 2.3 * crack.max(corner)
+    };
+    for k in 0..n {
+        let (a, b) = (rim[k], rim[(k + 1) % n]);
+        let (sa, sb) = (strong(k), strong(k + 1));
+        if sa <= 0.0 && sb <= 0.0 {
+            continue;
+        }
+        // Wider where it is stronger, so a seam thins to its end.
+        let inward = |p: Vec3, how: f32| p - p.normalize_or_zero() * (0.12 + 0.6 * how);
+        let share = 1.0 / (paint::STONE * 2.3);
         quad(
             &mut s,
-            [ia + up, ib + up, b + up, a + up],
-            [0.0, 0.0, strong, strong],
+            [
+                inward(a, sa * share) + up,
+                inward(b, sb * share) + up,
+                b + up,
+                a + up,
+            ],
+            [0.0, 0.0, sb, sa],
             paint::GLOW,
             GLOW,
-            idle,
+            0.0,
         );
         quad(
             &mut s,
             [
                 a * 1.02,
                 b * 1.02,
-                b * 0.9 - Vec3::Y * 0.9,
-                a * 0.9 - Vec3::Y * 0.9,
+                b * 0.93 - Vec3::Y * (0.15 + 0.9 * sb),
+                a * 0.93 - Vec3::Y * (0.15 + 0.9 * sa),
             ],
-            [strong, strong, 0.0, 0.0],
+            [sa, sb, 0.0, 0.0],
             paint::DEEP,
             GLOW,
-            idle,
+            0.0,
         );
     }
+    (s.build(), at)
+}
+
+/// **The glow under a stone of the burst**: dim and breathing far off, whole
+/// near.
+fn stone_under(i: usize) -> Mesh {
+    let st = &seam::STONES[i];
+    let mut s = Sheet::default();
     let r = m(if st.wide > 0 { st.wide } else { st.half });
     speck(
         &mut s,
@@ -989,9 +1017,9 @@ fn stone_light(i: usize) -> (Mesh, Vec3) {
         paint::DEEP,
         paint::STONE,
         GLOW,
-        idle,
+        STONE_IDLE,
     );
-    (s.build(), at)
+    s.build()
 }
 
 /// **The streak a caught fighter is**: a head, and three thin blades behind it
@@ -1120,8 +1148,9 @@ struct Built {
     root: Entity,
     slabs: Vec<Slab>,
     rests: Vec<Rest>,
-    /// The stones of each burst: the rest, the stone's top, its light.
-    bursts: Vec<(usize, Vec3, Entity)>,
+    /// The stones of each burst, in order: the rest, how many along, the
+    /// stone's top, how far out it goes, its seams and the glow under it.
+    bursts: Vec<(usize, usize, Vec3, f32, Entity, Entity)>,
     /// The way on round a rest's rim: the rest, its crystals, its light.
     ways: Vec<(usize, Entity, Entity)>,
     streaks: [(Entity, Entity); MAX_PLAYERS],
@@ -1278,12 +1307,18 @@ fn build(
         .collect();
     let bursts = BURSTS
         .iter()
-        .flat_map(|&k| seam::burst(k).map(move |i| (k, i)))
-        .map(|(k, i)| {
-            let (mesh, at) = stone_light(i);
-            let e = glow(commands, mesh, at, root);
-            all.push(e);
-            (k, at, e)
+        .flat_map(|&k| seam::burst(k).enumerate().map(move |(n, i)| (k, n, i)))
+        .map(|(k, n, i)| {
+            let (mesh, at) = stone_seams(i);
+            let seams = glow(commands, mesh, at, root);
+            let under = glow(commands, stone_under(i), at, root);
+            all.extend([seams, under]);
+            // How far out the stone goes: a body over it is that near its
+            // middle.
+            let reach = outline(&seam::STONES[i])
+                .iter()
+                .fold(0.0f32, |far, p| far.max(p.length()));
+            (k, n, at, reach, seams, under)
         })
         .collect();
     let streaks = std::array::from_fn(|_| {
@@ -1450,15 +1485,33 @@ fn draw(
         show(&mut seen, rest.motes, which == 1);
         tell(&mut tags, rest.motes, frame, 1.0);
     }
-    // The next stones: the nearer, the more.
+    // The next stones: none on the one stood on, the next whole, each further
+    // one half of the one before.
     let here = v3(me.pos) + v3(w.map_origin());
-    for &(k, at, e) in &built.bursts {
-        let now = lit == k + 1;
-        show(&mut seen, e, now);
-        let (near, far) = STONE_NEAR;
-        let level = ((far - here.distance(at)) / (far - near)).clamp(0.0, 1.0);
-        tell(&mut tags, e, frame, level);
+    // How far along the burst the body is: the stone of it that it is over,
+    // or nought if it is over none yet.
+    let mut along = 0;
+    for &(k, n, at, reach, _, _) in &built.bursts {
+        let off = Vec2::new(here.x - at.x, here.z - at.z).length();
+        if lit == k + 1 && off < reach && here.y > at.y - 0.8 && here.y < at.y + 4.0 {
+            along = n + 1;
+        }
     }
+    for &(k, n, at, _, seams, under) in &built.bursts {
+        let now = lit == k + 1;
+        show(&mut seen, seams, now);
+        show(&mut seen, under, now);
+        let level = if n < along {
+            0.0
+        } else {
+            0.5f32.powi((n - along) as i32)
+        };
+        tell(&mut tags, seams, frame, level);
+        let (near, far) = STONE_NEAR;
+        let close = ((far - here.distance(at)) / (far - near)).clamp(0.0, 1.0);
+        tell(&mut tags, under, frame, close);
+    }
+
     // The way on, at the rest last lit.
     for &(k, crystals, light) in &built.ways {
         let now = lit == k + 1;
@@ -1634,7 +1687,7 @@ mod tests {
             BURSTS
                 .iter()
                 .flat_map(|&k| seam::burst(k))
-                .map(|i| stone_light(i).0),
+                .flat_map(|i| [stone_seams(i).0, stone_under(i)]),
         );
         for k in 0..seam::RESTS.len() {
             let (a, b, _) = way_line(k);
