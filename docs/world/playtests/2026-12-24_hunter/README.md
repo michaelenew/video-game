@@ -13,12 +13,14 @@ expedition" in their own words; nobody was asked.
 **What all three wanted: the hunter.** "Talk to the hunter or carry him out"; "go to the hurt hunter and do something for him"; "go back to the
 hurt hunter and talk to him, or help him". All three also wished the hunter would react when they came out at the top.
 
-**Two of the three tried to go back and could not.** The hunter lies at y 45; the wagon stands at y 36, one 9 m drop below, and a step past the
-gear is another. There is no way back up for a Novice. The tool's walker circled for 25 s; the other tried to climb and jump, "so I gave up on
-him". The orders send you down at once, so nearly everyone finds this out too late.
+**Two of the three tried to go back and gave up, because of the tool.** The hunter lies at y 45, the wagon stands at y 36. There is a way back
+for a Novice, and it is in plain view behind the wagon: the heap of fallen rock (`underfall::debris`, x -21) that ends under the hunter, in
+rises of 2.25 m, all inside a held jump. The testers' walker only takes steps of 2 m, so it circled, or stopped half way and said "the climb
+stops here". Reported to Rig. (The first version of this page said there was no way back. That was wrong.)
+What is true of the heap: it looks like stacked dark boxes and not like fallen rock (`docs/world/open20/way_back.jpg`).
 
 Also: watching the Brackenmaw hunt the herd was a best part for two; all three were stopped by the Shelf's mountain stair or tower
 ("the steps end here"); the climb tool walked one off the tower and called it the top (Rig).
 
-**Proposed, not built:** two or three fallen blocks of the ledge between the wagon and the hunter, a jump apart, so the way back is there; and
-one thing the hunter says if you come back to them, and one from below when you reach the top. The words are the owner's story, so asked first.
+**Ready, not applied** (`docs/world/open20/come_back_lines.patch.txt`, tested): one word from the hunter if you come back unarmed ("No. Down
+there. Arm yourself.") and one armed ("Good. Now the fall. Go."), once each. Drafts: the words are the owner's.
