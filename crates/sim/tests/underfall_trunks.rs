@@ -24,7 +24,7 @@ fn radius_cm(x: i32, z: i32, y: i32) -> i64 {
                 let t = y.sub(s.min.y).raw() as i64;
                 let span = s.max.y.sub(s.min.y).raw() as i64;
                 let r = bottom.raw() as i64 + (top.raw() - bottom.raw()) as i64 * t / span;
-                Some(r * 100 >> 16)
+                Some((r * 100) >> 16)
             }
             _ => None,
         })

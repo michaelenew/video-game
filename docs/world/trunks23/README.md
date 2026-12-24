@@ -105,7 +105,7 @@ the first being the shaft's own radius (no lip). Within 1.25 m of the table's "d
 Look's**: the trunk is still drawn once, from its shaft.
 
 What else reads those boxes: bodies, shots and the camera (they are large, so the camera holds off them): meant. `game::stream` draws nothing
-for a hidden box. The lid's roof boxes only overlap them. The rent is nowhere within them. 31 `underfall*` test programs, `atlas`,
+for a hidden box. The lid's roof boxes only overlap them. The rent is nowhere within them. 27 `underfall*` test programs, `atlas`,
 `determinism`, `ledges`, `every_edge`, `knobs` and `no_floats` passed with a first version (heads on all five, one column 0.6 m different);
 `underfall_trunks`, `underfall` and `atlas` were run again on what is committed.
 
@@ -179,3 +179,19 @@ and `fall_rule` starts a fall afresh from a push up) for the flight; the ledge h
 for the taking and leaving. A drift (`sim::drift`) is **not** it: a drift is a function of the frame number, a glide starts when a person
 takes it. The glide must also reset `fall_over` every frame, or letting go at the end is billed from the pod's height. Look: the pod, its
 stalk, and the body's pose under it.
+
+## For the Engine lead: the open-air flights
+
+A fighter gaining height with nothing under or beside them, from the Lip's spawn (y 45), found by random search and then cut down (every
+frame and key that could go, went; not proven shortest). Game replay format, **build e251e70**; both reproduce bit for bit:
+
+    cargo run -p hunt --bin replay -- docs/world/trunks23/open-air_<class>_e251e70.replay --motion 1..440
+
+- `open-air_dualmage_e251e70.replay`: 313 frames, **25 m up from one takeoff** without touching anything. A jump, Lance, Flurry dash four
+  times, an air dodge, and jumps pressed in the air that rise at up to 48 m/s.
+- `open-air_bloodmage_e251e70.replay`: 439 frames, **18 m over the spawn**. It returns to the floor between its set-ups (Black spike, jumps,
+  air dodges, a drop off the Lip to a floor 9 m below); the last launch, a press of jump at frame 400 rising at 40 m/s, carries about 27 m
+  from there.
+
+`open-air_<class>_moves.txt` lists the keys as they are first pressed and the moves as they start, with height over the spawn. Not tried by
+hand in the game, and not diagnosed.
