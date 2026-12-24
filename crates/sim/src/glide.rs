@@ -69,7 +69,7 @@ pub(crate) fn fly(p: &mut Player, input: Input, jumped: bool, ground: &Terrain) 
 
     // Into its two speeds over the first frames: taken from a fall, it
     // draws up rather than stops dead.
-    let share = Fx::ratio(1, t::glide_ease().max(1) as i32);
+    let share = Fx::ONE.div(Fx::from_int(t::glide_ease().max(1) as i32));
     let want = V3::new(
         p.facing.x.mul(t::glide_speed()),
         t::glide_sink().neg(),
