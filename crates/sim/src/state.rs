@@ -14260,6 +14260,25 @@ pub fn parry_window() -> u16 {
 // it.
 
 impl World {
+    /// **Would seat `who`'s move `kind` come out if its button were pressed
+    /// now**, as far as what is *held back* goes: its lockout, what it needs
+    /// of the class mechanic. Not whether the body is free this frame. For the
+    /// button tiles, which dim by it.
+    pub fn move_ready(&self, who: usize, kind: u8) -> bool {
+        let stones = stones::gather(&self.players);
+        let scene = aim::Scene {
+            stones: &stones,
+            players: &self.players,
+            effects: &self.effects,
+            quarry: &self.monsters,
+            critters: &self.critters,
+            bred: self.bred_view(),
+            arena: &self.terrain(),
+        };
+        let p = &self.players[who];
+        p.can_throw(kind, &p.abilities_out(who, &scene))
+    }
+
     /// Send the shadow to the crosshair, from wherever it is -- and take the
     /// blades with it.
     ///
@@ -22936,5 +22955,57 @@ mod knockback_tests {
         q.vel = V3::new(shove(), Fx::ZERO, Fx::ZERO);
         steer_while_stunned(&mut q, V3::new(Fx::ONE.neg(), Fx::ZERO, Fx::ZERO), air);
         assert!(V3::new(q.vel.x, Fx::ZERO, q.vel.z).flat_len().raw() >= before.raw() - 64);
+    }
+}
+
+#[cfg(test)]
+mod tile_tests {
+    use super::*;
+
+    /// The tiles' table (`moves::clicks`) against what the buttons throw.
+    #[test]
+    fn a_tile_names_what_its_button_throws() {
+        let mut w = World::new();
+        w.players[0].grounded = true;
+        for class in crate::class::ALL_CLASSES {
+            w.players[0].class = class;
+            w.players[0].mechanic = class.starting_mechanic();
+            let p = w.players[0];
+            let tiles = moves::clicks(class);
+            let bits = [Input::LEFT, Input::MIDDLE, Input::RIGHT];
+            for (i, (tile, bit)) in tiles.iter().zip(bits).enumerate() {
+                assert!(!tile.name.is_empty());
+                assert!(tile.does.split(' ').count() <= 2, "{}", tile.does);
+                let press = Input {
+                    bits: bit,
+                    ..Input::default()
+                };
+                let thrown = match class {
+                    // His weapon is the order the buttons were pressed in.
+                    Class::Champion => {
+                        let mut p = p;
+                        if let Mechanic::Forms { ref mut fury, .. } = p.mechanic {
+                            fury.fresh = 1 << i;
+                        }
+                        champion_move(&p, press)
+                    }
+                    // Right click is her shadow and his guard: neither is a
+                    // click's move.
+                    Class::ShadowReaver if bit == Input::RIGHT => Some(SLOT_MECHANIC),
+                    Class::Bulwark if bit == Input::RIGHT => None,
+                    // Held is another move; with that one locked, the tap.
+                    Class::DualMage => {
+                        let mut p = p;
+                        for hold in [moves::dual::STORM, moves::dual::LANCE] {
+                            p.repeat_lock[hold as usize] = 1;
+                        }
+                        p.repeat_lock[moves::dual::FLURRY_DASH as usize] = 1;
+                        clicked_move(&p, press, false)
+                    }
+                    _ => clicked_move(&p, press, false),
+                };
+                assert_eq!(thrown, tile.kind, "{class:?} {}", tile.name);
+            }
+        }
     }
 }

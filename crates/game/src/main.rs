@@ -100,6 +100,7 @@ mod stream;
 mod swing;
 mod tended;
 mod thread;
+mod tiles;
 #[allow(dead_code)]
 mod touch;
 mod town;
@@ -615,6 +616,9 @@ fn main() {
         .add_plugins(typeface::TypefacePlugin)
         .init_resource::<voice::Voice>()
         .add_systems(Startup, voice::setup)
+        // What each button is (`tiles`), after the tick has moved.
+        .add_systems(Startup, tiles::setup)
+        .add_systems(Update, tiles::update.after(sighted::update))
         // The dying hunter on the Underfall's wake ledge.
         .init_resource::<hunter::Hunter>()
         .add_systems(Update, (hunter::spawn, hunter::pose).chain())
