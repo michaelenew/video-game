@@ -20,6 +20,7 @@
 //! drawn as many ([`sim::breed::world::swarm_of`]).
 
 use sim::Fx;
+use sim::beast::MAX_PARTS;
 use sim::breed::place::Place;
 use sim::breed::world::{self, SWARM_TOTAL};
 use sim::state::World;
@@ -118,44 +119,219 @@ pub fn toppled(died: f32, tall: f32) -> f32 {
     1.0 - 0.07 * (after * std::f32::consts::PI).sin().abs() * (-2.5 * after).exp()
 }
 
+/// Nought to one, eased at both ends.
+fn eased(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+/// A vector of the simulation's as the drawing's.
+fn three(v: sim::V3) -> [f32; 3] {
+    let f = |x: Fx| x.raw() as f32 / 65536.0;
+    [f(v.x), f(v.y), f(v.z)]
+}
+
+fn back(v: [f32; 3]) -> sim::V3 {
+    let x = |k: f32| Fx::from_raw((k * 65536.0) as i32);
+    sim::V3::new(x(v[0]), x(v[1]), x(v[2]))
+}
+
+/// The lowest and highest a box reaches.
+fn ends(b: &world::PartBox) -> (f32, f32) {
+    let (x, y, z) = (three(b.axes[0]), three(b.axes[1]), three(b.axes[2]));
+    let half = three(b.half);
+    let reach = x[1].abs() * half[0] + y[1].abs() * half[1] + z[1].abs() * half[2];
+    let at = three(b.centre)[1];
+    (at - reach, at + reach)
+}
+
+fn span(boxes: &[world::PartBox]) -> (f32, f32) {
+    boxes
+        .iter()
+        .map(ends)
+        .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)))
+}
+
+/// How much of its hips' height a body loses as its legs give.
+const GIVE: f32 = 0.55;
+
+/// A leg that stands: its boxes, and where its hip is.
+#[derive(Clone, Copy, Default)]
+struct Leg {
+    upper: usize,
+    lower: usize,
+    foot: Option<usize>,
+    hip: [f32; 3],
+    /// Which way its knee goes: a hind leg's forward, a fore leg's back.
+    knee: f32,
+}
+
+/// **The legs give and fold**, `gone` of the way, and the body comes down
+/// on them: each standing leg's thigh swings one way about its hip and its
+/// shin the other about the knee, so the foot stays under it; the neck and
+/// head come down after (`late` of the way), and nothing goes under the
+/// floor it stood on. `along` is the way it faced.
+fn give_way(boxes: &mut [world::PartBox], along: [f32; 3], gone: f32, late: f32) {
+    let (low, high) = span(boxes);
+    let tall = (high - low).max(0.1);
+    let mut legs = [Leg::default(); 8];
+    let mut n = 0;
+    let named = |boxes: &[world::PartBox], stem: &str, end: &str| {
+        boxes
+            .iter()
+            .position(|b| b.name.strip_prefix(stem) == Some(end))
+    };
+    for (i, b) in boxes.iter().enumerate() {
+        let stem = b.name;
+        let Some(lower) = named(boxes, stem, ".lower") else {
+            continue;
+        };
+        let foot = named(boxes, stem, ".foot");
+        let tip = foot.unwrap_or(lower);
+        if ends(&boxes[tip]).0 - low > tall * 0.12 || n == legs.len() {
+            continue;
+        }
+        // The hip is the upper end of the thigh.
+        let (c, a) = (three(b.centre), three(b.axes[0]));
+        let half = three(b.half)[0];
+        let up = if a[1] >= 0.0 { half } else { -half };
+        legs[n] = Leg {
+            upper: i,
+            lower,
+            foot,
+            hip: [c[0] + a[0] * up, c[1] + a[1] * up, c[2] + a[2] * up],
+            knee: if stem.contains("hind") { 1.0 } else { -1.0 },
+        };
+        n += 1;
+    }
+    if n == 0 {
+        return;
+    }
+    let legs = &legs[..n];
+    let stood = legs.iter().map(|l| l.hip[1] - low).sum::<f32>() / n as f32;
+    let drop = stood.max(0.0) * GIVE * gone;
+    let late = stood.max(0.0) * GIVE * late;
+    // Everything but the standing legs comes down, the head last.
+    let mut held = [false; MAX_PARTS];
+    for l in legs {
+        held[l.upper] = true;
+        held[l.lower] = true;
+        if let Some(f) = l.foot {
+            held[f] = true;
+        }
+    }
+    for (i, b) in boxes.iter_mut().enumerate() {
+        if i < MAX_PARTS && held[i] {
+            continue;
+        }
+        let name = b.name;
+        let by = if ["head", "horns", "jaw", "frill"]
+            .iter()
+            .any(|h| name.starts_with(h))
+            || name.ends_with("crest")
+        {
+            late
+        } else if name.starts_with("neck") {
+            (drop + late) * 0.5
+        } else {
+            drop
+        };
+        let mut c = three(b.centre);
+        let room = (ends(b).0 - low).max(0.0);
+        c[1] -= by.min(room);
+        b.centre = back(c);
+    }
+    // About the line across the body: a positive turn swings what hangs
+    // forward.
+    let turned = |v: [f32; 3], angle: f32| {
+        let (s, c) = angle.sin_cos();
+        let a = v[0] * along[0] + v[2] * along[2];
+        let (a2, u2) = (a * c - v[1] * s, a * s + v[1] * c);
+        [
+            v[0] + along[0] * (a2 - a),
+            u2,
+            v[2] + along[2] * (a2 - a),
+        ]
+    };
+    let swung = |b: &mut world::PartBox, pivot: [f32; 3], to: [f32; 3], angle: f32| {
+        let c = three(b.centre);
+        let r = turned([c[0] - pivot[0], c[1] - pivot[1], c[2] - pivot[2]], angle);
+        b.centre = back([to[0] + r[0], to[1] + r[1], to[2] + r[2]]);
+        for a in b.axes.iter_mut() {
+            *a = back(turned(three(*a), angle));
+        }
+    };
+    for l in legs {
+        let height = (l.hip[1] - low).max(0.05);
+        let left = ((height - drop) / height).clamp(0.3, 1.0);
+        let fold = left.acos() * l.knee;
+        // The knee: the thigh's other end.
+        let c = three(boxes[l.upper].centre);
+        let knee = [0, 1, 2].map(|k| 2.0 * c[k] - l.hip[k]);
+        let hip = [l.hip[0], l.hip[1] - drop, l.hip[2]];
+        swung(&mut boxes[l.upper], l.hip, hip, fold);
+        let r = turned([0, 1, 2].map(|k| knee[k] - l.hip[k]), fold);
+        let knee_now = [0, 1, 2].map(|k| hip[k] + r[k]);
+        // The ankle: the shin's far end from the knee.
+        let c = three(boxes[l.lower].centre);
+        let ankle = [0, 1, 2].map(|k| 2.0 * c[k] - knee[k]);
+        swung(&mut boxes[l.lower], knee, knee_now, -fold);
+        if let Some(f) = l.foot {
+            let r = turned([0, 1, 2].map(|k| ankle[k] - knee[k]), -fold);
+            let c = three(boxes[f].centre);
+            let mut to = [0, 1, 2].map(|k| c[k] + knee_now[k] + r[k] - ankle[k]);
+            to[1] = to[1].max(low + c[1] - ends(&boxes[f]).0);
+            boxes[f].centre = back(to);
+        }
+    }
+}
+
 /// **A dead creature's fall**, laid over the standing body the simulation
-/// gives (`world::boxes`): it rolls on to its side about the line it faced
-/// along, the way it was knocked, or, a wide one, its legs give way under it; and
-/// it lies on the ground; one that held a wall or
-/// a roof drops to the floor as it goes. Nothing strikes a carcass, so the
-/// fall is the drawing's alone. A pure function of the record.
+/// gives (`world::boxes`). Its legs give and fold and the body comes down on
+/// them, the neck and head last; then it rolls on to its side about the line
+/// it faced along, the way it was knocked, or, a wide one, spreads where it
+/// sank. A heavy one is slower. One that held a wall or a roof drops to the
+/// floor; a swimmer rolls belly up, and floats if it is small or sinks to the
+/// bed if it is big. Nothing strikes a carcass, so the fall is the drawing's
+/// alone. A pure function of the record.
 pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
     let Some(died) = l.died() else { return };
     if boxes.is_empty() {
         return;
     }
     let f = |x: Fx| x.raw() as f32 / 65536.0;
-    let three = |v: sim::V3| [f(v.x), f(v.y), f(v.z)];
-    let back = |v: [f32; 3]| {
-        let x = |k: f32| Fx::from_raw((k * 65536.0) as i32);
-        sim::V3::new(x(v[0]), x(v[1]), x(v[2]))
-    };
-    // The lowest and highest any box reaches.
-    let ends = |b: &world::PartBox| {
-        let reach = f(b.axes[0].y).abs() * f(b.half.x)
-            + f(b.axes[1].y).abs() * f(b.half.y)
-            + f(b.axes[2].y).abs() * f(b.half.z);
-        (f(b.centre.y) - reach, f(b.centre.y) + reach)
-    };
-    let span = |boxes: &[world::PartBox]| {
-        boxes
-            .iter()
-            .map(ends)
-            .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)))
-    };
     let (low, high) = span(boxes);
-    let over = toppled(died as f32, high - low);
+    let tall = high - low;
+    let mass = f(world::genome_of(l.kind as usize).sliders.mass);
+    let t = died as f32 / (0.8 + 0.5 * mass);
+    let whole = 16.0 + 18.0 * tall.max(0.1).sqrt();
+    let floor = f(ground.top(l.pos().x, l.pos().z, l.pos().y));
+    let surface = ground.water(l.pos().x, l.pos().z).map(f);
+    let swims = surface.is_some_and(|s| s > low + tall * 0.5);
+    let aloft = !swims && low - floor > 0.5 && surface.is_none();
+    let face = f(l.facing()) * std::f32::consts::TAU;
+    if !swims && !aloft {
+        give_way(
+            boxes,
+            [face.cos(), 0.0, face.sin()],
+            eased(t / (whole * 0.6)),
+            eased((t - whole * 0.3) / (whole * 0.8)),
+        );
+    }
+    // Over once the legs have gone; a swimmer or a falling one at once.
+    let t = if swims || aloft {
+        t
+    } else {
+        (t - whole * 0.35).max(0.0)
+    };
+    let over = toppled(t, tall);
     // Which side: the one it was knocked toward.
-    let turn = |t: Fx| f(t) * std::f32::consts::TAU;
-    let (face, way) = (turn(l.facing()), turn(l.knocked()));
+    let way = f(l.knocked()) * std::f32::consts::TAU;
     let along = [face.cos(), 0.0, face.sin()];
     let side = if (way - face).sin() >= 0.0 { 1.0 } else { -1.0 };
-    let (s, c) = (side * over * std::f32::consts::FRAC_PI_2).sin_cos();
+    // A swimmer goes belly up.
+    let turns = if swims { 2.0 } else { 1.0 };
+    let (s, c) = (side * over * turns * std::f32::consts::FRAC_PI_2).sin_cos();
     // About `along`: up goes toward the side it is knocked to.
     let across = [-along[2], 0.0, along[0]];
     let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -168,7 +344,11 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
             along[2] * a + across[2] * o,
         ]
     };
-    let foot = three(l.pos());
+    let mut foot = three(l.pos());
+    if swims {
+        // About its own middle, not its feet.
+        foot[1] = (low + high) * 0.5;
+    }
     // How high it would lie on its side, each box turned a quarter over: the
     // width of it. One wider than nine tenths of its height does not go over,
     // it would lie propped on the ends of its legs: they give way under it.
@@ -187,7 +367,7 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
             .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)));
         b - a
     };
-    if wide > (high - low) * 0.9 {
+    if wide > tall * 0.9 && !swims {
         let flat = 1.0 - 0.75 * over;
         let unit = |v: [f32; 3]| {
             let n = dot(v, v).sqrt().max(1e-4);
@@ -229,13 +409,21 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
         }
     }
     // On the ground: as low as it stood, or down on to what is under it.
-    let floor = f(ground.top(l.pos().x, l.pos().z, l.pos().y));
-    let rest = if low - floor > 0.5 && ground.water(l.pos().x, l.pos().z).is_none() {
+    let now = span(boxes);
+    let rest = if let (true, Some(surface)) = (swims, surface) {
+        // A small one floats with its back out, a big one goes down.
+        let to = if tall < 1.2 {
+            surface - (now.1 - now.0) * 0.6
+        } else {
+            floor
+        };
+        low + (to - low) * eased((t - whole * 0.5) / (60.0 + 60.0 * tall))
+    } else if aloft {
         (low - drop_of(died as f32)).max(floor)
     } else {
         low
     };
-    let lift = Fx::from_raw(((rest - span(boxes).0) * 65536.0) as i32);
+    let lift = Fx::from_raw(((rest - now.0) * 65536.0) as i32);
     for b in boxes.iter_mut() {
         b.centre.y = b.centre.y.add(lift);
     }
