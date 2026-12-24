@@ -408,6 +408,54 @@ impl Brain {
         }
     }
 
+    /// **Going back to where it rests, and standing as it lay** (`home`,
+    /// `heading`): what a creature that is wanted back at rest does with
+    /// nobody to fight ([`super::world`]). `None` while it is after somebody,
+    /// or knows of one -- unless every fighter has `left` it far behind -- or
+    /// is off the floor. Slower as it comes near, then round on the spot.
+    pub fn lie_down(
+        &self,
+        me: &Actor,
+        now: i32,
+        home: V3,
+        heading: Fx,
+        left: bool,
+    ) -> Option<Choice> {
+        let calm = left || self.pursuit.cooling() || self.believed(now).is_none();
+        if !calm || self.pursuit.chasing() || !me.idle() || me.on_roof() || me.on_wall() {
+            return None;
+        }
+        // As much of its turn rate as brings it round by `off` and no more.
+        let round = |off: Fx| off.div(me.turn_rate().max(fx(1, 1000)));
+        let away = crate::math::wide_flat_dist(me.at, home);
+        if away > self.len.max(Fx::ONE) {
+            return Some(self.toward(me, home, self.pace_to(away)));
+        }
+        if away > fx(1, 10) {
+            // The last of it straight at the spot, turned to it first where it
+            // stands: a large one curving in would circle it for ever.
+            let rel = me.to_own(home);
+            let off = atan2_turns(rel.z, rel.x);
+            let share = if off.abs() > fx(1, 32) {
+                Fx::ZERO
+            } else {
+                fx(1, 10)
+            };
+            return Some(Choice::Go {
+                share,
+                turn: round(off),
+            });
+        }
+        let off = wrap_half(heading.sub(me.facing));
+        if off.abs() <= fx(1, 256) {
+            return Some(Choice::Stand);
+        }
+        Some(Choice::Go {
+            share: Fx::ZERO,
+            turn: round(off),
+        })
+    }
+
     /// A blow of its landed: the one thing that gives a chase more time.
     pub fn landed(&mut self) {
         self.pursuit.landed();
@@ -861,6 +909,12 @@ impl Brain {
     fn toward(&self, me: &Actor, p: V3, share: Fx) -> Choice {
         let rel = me.to_own(p);
         self.steer(atan2_turns(rel.z, rel.x), share)
+    }
+
+    /// **Walk toward a point of the world, unhurried**: what a creature of
+    /// the lid does with nobody about (`crate::shelf::open`).
+    pub fn amble(&self, me: &Actor, to: V3, share: Fx) -> Choice {
+        self.toward(me, to, share)
     }
 
     /// **Run from a point**: the way directly away, and with a flock a

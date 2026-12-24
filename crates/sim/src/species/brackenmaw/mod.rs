@@ -226,6 +226,11 @@ crate::species_knobs! {
     PounceShort,  "leap",  "Its pounce pulls up this far short of its mark (its middle to the mark's)", Fixed, 0, fx(9,1);
     RestNear,     "thread", "Resting, a fighter this near wakes it even when it has just given a chase up", Fixed, 0, fx(20,1);
     HurtUnder,    "thread", "It is hurt, and limps home rather than back to its loop, under this much of its health (%)", Percent, 0, 100;
+    BadlyUnder,   "worn", "Under this much of its health (%) it is badly hurt", Percent, 0, 100;
+    WornStagger,  "worn", "The blow that wears it down a stage staggers it for", Frames, 0, 240;
+    WornSink,     "worn", "Each stage, its body dips this far on the bad foreleg's step", Fixed, 0, fx(1,2);
+    WornBreath,   "worn", "Each stage, its neck heaves this much more at rest (turns)", Fixed, 0, fx(1,10);
+    WornBlood,    "worn", "Hurt, on its feet, it leaves blood every", Fixed, fx(1,1), fx(40,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -486,6 +491,17 @@ pub fn frame(w: &mut World) {
                     trail.clear();
                     take::go_home(m);
                     continue;
+                }
+            }
+            // Hurt, it bleeds where it goes.
+            if on_shore && worn(m) >= Worn::Hurt && m.speed.raw() > 0 {
+                let every = knob_fx(m, Knob::WornBlood);
+                if trail
+                    .last()
+                    .is_none_or(|l| crate::math::wide_flat_dist(l, m.pos).raw() >= every.raw())
+                {
+                    let size = knob_fx(m, Knob::MarkSize);
+                    trail.lay(crate::underfall::trail::Kind::Blood, m.pos, m.yaw, size);
                 }
             }
             // **A chase ends** (`crate::pursuit`): too far from its den, too
@@ -755,6 +771,14 @@ fn pounce_stops(m: &Monster, kind: u8) -> Option<Fx> {
 /// with no stumble (a plate is not a leg); anything else is the shared
 /// ladder's.
 fn struck(m: &mut Monster, part: usize, dealt: i32) -> bool {
+    // **The blow that wears it down a stage staggers it** ([`worn`]): so the
+    // fighter sees that 7000 is being spent. Not off a topple, which is more.
+    if worn_at(m, m.health) != worn_at(m, m.health + dealt)
+        && !matches!(m.doing, Doing::Toppled { .. })
+    {
+        m.stumble_for(knob(m, Knob::WornStagger).clamp(0, u16::MAX as i32) as u16);
+        return true;
+    }
     if part != p::PLATE_NECK {
         return false;
     }
@@ -762,6 +786,49 @@ fn struck(m: &mut Monster, part: usize, dealt: i32) -> bool {
         m.breaks[slot] = (m.breaks[slot] - dealt).max(0);
     }
     true
+}
+
+/// **How worn down it is**, from its health alone, so it costs the snapshot
+/// nothing. What the pose, the blood it leaves, the play tool and whatever
+/// draws or tells it read: three of five blind walkers left the fight because
+/// its health "did not seem to move" (2026-12-23).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Worn {
+    Fresh,
+    /// Under [`Knob::HurtUnder`]: it bleeds, and goes down on a foreleg as it walks.
+    Hurt,
+    /// Under [`Knob::BadlyUnder`]: it sags.
+    Badly,
+    /// At [`Knob::BreakOff`], where on the shore it goes home.
+    Beaten,
+}
+
+fn worn_at(m: &Monster, health: i32) -> Worn {
+    let share = |k: Knob| m.sp().health() * knob(m, k);
+    let now = health * 100;
+    if now <= share(Knob::BreakOff) {
+        Worn::Beaten
+    } else if now < share(Knob::BadlyUnder) {
+        Worn::Badly
+    } else if now < share(Knob::HurtUnder) {
+        Worn::Hurt
+    } else {
+        Worn::Fresh
+    }
+}
+
+pub fn worn(m: &Monster) -> Worn {
+    worn_at(m, m.health)
+}
+
+/// The same, in the words of the screen: nothing for a fresh one.
+pub fn wounds(m: &Monster) -> Option<&'static str> {
+    match worn(m) {
+        Worn::Fresh => None,
+        Worn::Hurt => Some("bleeding, favouring a foreleg"),
+        Worn::Badly => Some("badly hurt, sagging"),
+        Worn::Beaten => Some("nearly done, dragging itself"),
+    }
 }
 
 /// Is the neck plate gone?
@@ -910,6 +977,11 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                 None if at_its_loop(m) => Fx::ONE,
                 None => crate::math::half(Fx::ONE),
             };
+            // Worn down, its body sags and heaves. Not its head: hung lower it
+            // came between the flank and a pair of fists, and the bare-handed
+            // Novice lost a third of the hunts they had won.
+            let stage = Fx::from_int(worn(m) as i32);
+            let sag = stage.mul(knob_fx(m, Knob::WornSink));
             let depth = take::crouch(m);
             let gather = take::gather(m);
             if m.speed.abs().raw() <= 0 {
@@ -923,11 +995,26 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                         .add(turns(swing).mul(crate::fixed::sin_turns(Fx::from_raw(
                             (m.beat as i32).wrapping_mul(rate),
                         ))));
+                // And worn down, it heaves with it, and stands half sagged.
+                stand.hips.y = stand.hips.y.sub(crate::math::half(sag));
+                stand.bone[b::NECK1].x =
+                    stand.bone[b::NECK1]
+                        .x
+                        .add(
+                            stage
+                                .mul(knob_fx(m, Knob::WornBreath))
+                                .mul(crate::fixed::sin_turns(Fx::from_raw(
+                                    (m.beat as i32).wrapping_mul(2),
+                                ))),
+                        );
                 return Some(lower(m, stand, depth, gather));
             }
             let mut walk = hound::walk(&CUT, Fx::from_raw(m.stride as i32));
             walk.bone[b::NECK1].x = walk.bone[b::NECK1].x.add(turns(-60).mul(low));
             walk.bone[b::NECK2].x = walk.bone[b::NECK2].x.add(turns(-90).mul(low));
+            // Worn down, it goes down on the bad foreleg once in a stride.
+            let step = crate::fixed::sin_turns(Fx::from_raw(m.stride as i32)).max(Fx::ZERO);
+            walk.hips.y = walk.hips.y.sub(sag.mul(step));
             Some(lower(m, walk, depth, gather))
         }
         Doing::Startup { kind, left }
@@ -1182,8 +1269,18 @@ pub fn said(before: &Monster, after: &Monster) -> Option<&'static str> {
     if before.alive() && !after.alive() {
         return Some("the brackenmaw falls");
     }
-    (after.alive() && take::phase(before) != take::HOME && take::phase(after) == take::HOME)
-        .then_some("the brackenmaw limps away to its den")
+    if after.alive() && take::phase(before) != take::HOME && take::phase(after) == take::HOME {
+        return Some("the brackenmaw limps away to its den");
+    }
+    if worn(after) <= worn(before) {
+        return None;
+    }
+    match worn(after) {
+        Worn::Fresh => None,
+        Worn::Hurt => Some("the brackenmaw staggers: it is bleeding now"),
+        Worn::Badly => Some("the brackenmaw staggers: it is badly hurt, sagging as it stands"),
+        Worn::Beaten => Some("the brackenmaw staggers: it is nearly done"),
+    }
 }
 
 /// Where it is in the take, for whatever draws or tells it.

@@ -145,7 +145,7 @@ pub(crate) struct Snap {
     pub lure_seen: Vec<&'static str>,
     pub lure_points: Vec<(&'static str, [f32; 3])>,
     pub progress: Progress,
-    pub wake: u16,
+    pub wake: u32,
     pub windup_within: f32,
     pub bolted: bool,
     pub stopped_kinds: Vec<String>,

@@ -919,11 +919,27 @@ impl Monster {
     }
 }
 
+/// Where the death clock stops, frames: long after the longest fall.
+pub const LAIN: u16 = 600;
+
 // ---------------------------------------------------------------------------
 // The pose
 // ---------------------------------------------------------------------------
 
 impl Monster {
+    /// It dies, now: its death clock starts ([`Monster::died`]).
+    fn die(&mut self) {
+        self.doing = Doing::Dead;
+        self.brain.think_left = 0;
+    }
+
+    /// **How many frames ago it died**, up to [`LAIN`], where the clock stops;
+    /// `None` for a living one. Kept in the brain's pause between moves, which
+    /// a dead creature has no use for, so the snapshot is no bigger.
+    pub fn died(&self) -> Option<u16> {
+        (self.doing == Doing::Dead).then_some(self.brain.think_left)
+    }
+
     /// What the creature looks like this frame.
     ///
     /// A baked clip, chosen by what it is doing and read at the phase it is at,
@@ -972,7 +988,21 @@ impl Monster {
         }
         let stock = sp.stock;
         match self.doing {
-            Doing::Dead => beast::sample(sp, stock.dead, Fx::ONE),
+            // Down over as long as a stumble takes, slowly and then all at
+            // once, and it lies there.
+            Doing::Dead => {
+                let span = Fx::from_int(sp.stumble_frames().max(1) as i32);
+                let gone = Fx::from_int(self.died().unwrap_or(LAIN) as i32)
+                    .div(span)
+                    .min(Fx::ONE);
+                let dead = beast::sample(sp, stock.dead, Fx::ONE);
+                if gone >= Fx::ONE {
+                    dead
+                } else {
+                    beast::sample(sp, stock.idle, Fx::from_raw(self.beat as i32))
+                        .blend(&dead, gone.mul(gone))
+                }
+            }
             Doing::Toppled { left } => {
                 beast::sample(sp, stock.topple, through(left, sp.topple_frames()))
             }
@@ -2081,7 +2111,7 @@ impl Monster {
         }
 
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            self.die();
             return dealt;
         }
 
@@ -2170,7 +2200,7 @@ impl Monster {
         let dealt = damage.min(self.health);
         self.health -= dealt;
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            self.die();
         }
         dealt
     }
@@ -3034,7 +3064,12 @@ impl Monster {
         lore: &crate::lore::Lore,
     ) {
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            if self.doing == Doing::Dead {
+                // The death clock, which stops (`Monster::died`).
+                self.brain.think_left = (self.brain.think_left + 1).min(LAIN);
+            } else {
+                self.die();
+            }
             self.speed = Fx::ZERO;
             self.yaw_rate = Fx::ZERO;
             return;
@@ -3632,7 +3667,7 @@ impl Monster {
         self.health -= dealt;
         self.strain += dealt;
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            self.die();
         }
         dealt
     }

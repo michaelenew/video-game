@@ -1,6 +1,13 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **NOW, 21:30Z. The coordinator's new order (the owner, playing: the bred animals are "all still just glue blocks" and die by freezing):**
+- **HOLDING from 23:32Z until woken. No worker runs, nothing is uncommitted.**
+  **OFFER 15, 23:20Z**: gated head 5f2b17c8, PASS (3394 passed, 730 s, TIMING OK), holding f6c13543, da365470, f9dee27d and cff5654a. In it: the dying hunter, the first grown animal (kind 29; seen asleep and dead after the joins), the blood trail, the swimmer's dodge, hits, stagger and splashes.
+  Parked as patches with what each needs: docs/world/look18/PARKED.md.
+  **On waking, in this order:**
+  1. The grown bodies: mend the failing test, then kinds 4 and 29, then the rest by the sheet; the fall made better than a roll (clingers drop, swimmers float or sink); 33 bodies in sight, cheap past 60 m.
+  2. The swimming stroke: FIRST why the body leaves the frame from behind; then the wade-out. Asked of Engine: a 4 m swimming stride, a climb-out with a clock.
+  3. The five great trunks' feet, the waterfall (plan first), the squashed logs, the roof with Underfall's `geology` table, the pines' table. Details below.
+- Was: **21:30Z. The coordinator's new order (the owner, playing: the bred animals are "all still just glue blocks" and die by freezing):**
   1. The dying senior hunter's first figure: running, look18/hunter (`bodies` worktree), due 22:35Z.
   2. The grown body in the game for the Underfall's bred kinds: plan in docs/world/look18/grown/PLAN.md; the first kind running, look18/grown (`stones` worktree), due 23:00Z. The death states asked of Creature 21:22Z. After it: the other kinds in batches, the fall and carcass, dormant kinds, swarms.
   3. Merged here, not yet gated or offered (one gate with the hunter, about 22:35Z): the blood trail (docs/world/look17/trail/; faint past 6 m in grass, the grass loop's cost not measured) and the swimmer's back dodge, hit, stagger and quieter splashes (docs/world/look18/swim/; the dodge still hard to read from the fighter's camera).

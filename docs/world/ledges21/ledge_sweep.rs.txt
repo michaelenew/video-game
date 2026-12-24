@@ -1,0 +1,523 @@
+//! Every edge of the Underfall climb, flown at by several approaches, and why
+//! each refusal happens: the first condition of the real catch (re-asked here
+//! frame by frame, in its own order) that was not met.
+//! `ledge_sweep box` | `ledge_sweep stones [filter]` | `ledge_sweep movers`
+use sim::arena::{ArenaId, Shape, Solid, Terrain};
+use sim::class::MOVERS;
+use sim::input::{Destination, Travel};
+use sim::replay::Start;
+use sim::state::{Action, Lean, MAX_PLAYERS, Player, World, lean_against};
+use sim::underfall::course::{self, Sort};
+use sim::{Class, Fx, Input, V3, tuning as t};
+
+const SKIN: f32 = 1.0 / 32.0;
+static SHORT_MOST: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static SHORT_LEAST: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(i32::MAX);
+fn m(x: Fx) -> f32 { x.to_f32_for_render() }
+fn f(v: f32) -> Fx { Fx::from_raw((v * 65536.0) as i32) }
+fn v3(x: f32, y: f32, z: f32) -> V3 { V3::new(f(x), f(y), f(z)) }
+
+/// A thing to take hold of: its solids in the world's frame (top ones first).
+struct Target {
+    name: String,
+    kind: &'static str,
+    solids: Vec<Solid>,
+    cx: f32,
+    cz: f32,
+    top: f32,
+    /// A bobbing stone's frame at which the approach starts.
+    frame: Option<u32>,
+}
+
+struct Names(Vec<(Solid, String)>);
+impl Names {
+    fn of(&self, s: &Solid, own: &str) -> String {
+        let near = |a: V3, b: V3| (m(a.x) - m(b.x)).abs() < 0.03 && (m(a.z) - m(b.z)).abs() < 0.03 && (m(a.y) - m(b.y)).abs() < 0.03;
+        for (q, n) in &self.0 {
+            // A bobbing stone is matched by its plan: its height changes.
+            let bob = n.contains('@') && (m(q.min.x) - m(s.min.x)).abs() < 0.03 && (m(q.min.z) - m(s.min.z)).abs() < 0.03 && (m(q.max.x) - m(s.max.x)).abs() < 0.03;
+            if bob || (near(q.min, s.min) && near(q.max, s.max)) {
+                return match n.strip_prefix(own).and_then(|r| r.strip_prefix(' ')) {
+                    Some(r) => format!("own {r}"),
+                    None => n.clone(),
+                };
+            }
+        }
+        format!("unnamed solid x {:.1}..{:.1} y {:.1}..{:.1} z {:.1}..{:.1}", m(s.min.x), m(s.max.x), m(s.min.y), m(s.max.y), m(s.min.z), m(s.max.z))
+    }
+}
+
+fn start(class: Class, arena: ArenaId, novice: bool) -> World {
+    let mut w = Start { classes: [class; MAX_PLAYERS], hunt: None, arena: Some(arena), temper: 0, seats: 1, draft: false, dev: false }.tidied().world();
+    if novice {
+        assert_eq!(Travel::NOVICE.destination(), Some(Destination::Novice));
+        w.advance([Input::default().travelling(Travel::NOVICE), Input::default()]);
+        assert!(w.players[0].kit.is_novice());
+    }
+    w.monsters = [None; sim::monster::MAX_MONSTERS];
+    w.bred.on = false;
+    w
+}
+
+/// A class's full running jump, from the sim: (run speed, apex height over
+/// takeoff, and after the apex per frame (forward distance, height lost)).
+struct Jump { speed: f32, apex: f32, after: Vec<(f32, f32)> }
+
+fn jump_of(class: Class, novice: bool) -> Jump {
+    let mut w = start(class, ArenaId::PROVING_GROUND, novice);
+    for _ in 0..30 { w.advance([Input::default(), Input::default()]); }
+    let run = |bits| [Input::looking_at(bits, 16384, 0), Input::default()];
+    for _ in 0..12 { w.advance(run(Input::W)); }
+    let base = w.players[0].pos;
+    let mut track = vec![];
+    for k in 0..120 {
+        w.advance(run(Input::W | Input::SPACE));
+        let p = &w.players[0];
+        track.push((p.pos, p.vel));
+        if k > 5 && p.grounded { break; }
+    }
+    let top = (0..track.len()).max_by(|&a, &b| m(track[a].0.y).partial_cmp(&m(track[b].0.y)).unwrap()).unwrap();
+    let (at, vel) = track[top];
+    let flat = |a: V3, b: V3| ((m(a.x) - m(b.x)).powi(2) + (m(a.z) - m(b.z)).powi(2)).sqrt();
+    let after = track[top..].iter().map(|(p, _)| (flat(*p, at), m(at.y) - m(p.y))).collect();
+    Jump { speed: (m(vel.x).powi(2) + m(vel.z).powi(2)).sqrt(), apex: m(at.y) - m(base.y), after }
+}
+
+const APPROACHES: [&str; 11] = ["short", "jump0.5", "jump1.0", "jump1.5", "high0.5", "high1.0", "high1.5", "rising", "fast12", "fast18", "along"];
+
+/// Where a flight begins: distance out from the rim (the body's middle, less
+/// its radius), feet over the top, inward and tangent speeds, upward speed.
+#[derive(Clone, Copy)]
+struct Shot { gap: f32, dy: f32, vin: f32, vtan: f32, vy: f32 }
+
+fn shots(a: &str, j: &Jump) -> Vec<Shot> {
+    let s = |gap, dy, vin, vtan, vy| Shot { gap, dy, vin, vtan, vy };
+    let jumped = |short: f32| {
+        // Takeoff one metre under the top: the feet come down to the top's
+        // height `short` metres before the body would be over it.
+        let over = j.apex - 1.0;
+        let d = j.after.iter().find(|(_, lost)| *lost >= over).map_or(2.0, |(d, _)| *d);
+        s(short + d, over, j.speed, 0.0, 0.0)
+    };
+    match a {
+        "short" => vec![s(0.3, -0.2, 6.0, 0.0, 0.0), s(0.3, -0.9, 6.0, 0.0, 0.0), s(0.5, -0.6, 7.0, 0.0, 0.0)],
+        "jump0.5" => vec![jumped(0.5)],
+        "jump1.0" => vec![jumped(1.0)],
+        "jump1.5" => vec![jumped(1.5)],
+        // A full-speed jump whose apex is that far under the top, run at it
+        // from a metre and a half out.
+        "high0.5" | "high1.0" | "high1.5" => {
+            let under: f32 = a[4..].parse().unwrap();
+            vec![s(1.5, -under - 1.0, j.speed, 0.0, (2.0 * m(t::gravity()).abs()).sqrt())]
+        }
+        // Up from three metres under: apex half a metre under, and half over.
+        "rising" => {
+            let g = m(t::gravity()).abs();
+            vec![s(0.1, -3.0, 1.0, 0.0, (2.0 * g * 2.5).sqrt()), s(0.1, -3.0, 1.0, 0.0, (2.0 * g * 3.5).sqrt())]
+        }
+        "fast12" => vec![s(0.1, 0.5, 1.0, 0.0, -12.0)],
+        "fast18" => vec![s(0.1, 0.5, 1.0, 0.0, -18.0)],
+        _ => vec![s(0.1, -1.3, 0.5, 3.0, 0.0), s(0.1, -0.7, 0.5, 3.0, 0.0)],
+    }
+}
+
+/// The nearest point of the target's tops, flat, and how far it is.
+fn nearest(tg: &Target, x: f32, z: f32) -> (f32, f32, f32) {
+    let mut best = (f32::MAX, x, z);
+    for s in tg.solids.iter().filter(|s| m(s.max.y) >= tg.top - 0.15) {
+        let (ex, ez) = s.nearest_on_top(f(x), f(z));
+        let d = ((x - m(ex)).powi(2) + (z - m(ez)).powi(2)).sqrt();
+        if d < best.0 { best = (d, m(ex), m(ez)); }
+    }
+    best
+}
+
+/// Coming in on a bearing, the first place `out` from the outline: the place,
+/// and the outline's own way out there.
+fn place(tg: &Target, dx: f32, dz: f32, out: f32) -> (f32, f32, f32, f32) {
+    let mut r = 14.0f32;
+    loop {
+        let (x, z) = (tg.cx + dx * r, tg.cz + dz * r);
+        let (d, ex, ez) = nearest(tg, x, z);
+        if d <= out || r <= 0.0 { return (x, z, (x - ex) / d.max(0.001), (z - ez) / d.max(0.001)); }
+        r -= 0.02;
+    }
+}
+
+fn pushes(s: &Solid, x: Fx, z: Fx, radius: Fx, lo: Fx, hi: Fx) -> bool {
+    s.min.y.raw() < hi.raw() && s.max.y.raw() > lo.raw() && match s.shape {
+        Shape::Box => s.over(x, z, radius),
+        _ => s.side_push(x, z, radius, lo, hi).is_some(),
+    }
+}
+
+fn in_the_way(g: &Terrain, at: V3, names: &Names, own: &str) -> Vec<String> {
+    let (r, h) = (t::body_radius(), t::body_height());
+    let (lo, hi) = (at.y.add(f(SKIN)), at.y.add(h));
+    let mut v: Vec<String> = g.around(at, r).filter(|s| pushes(s, at.x, at.z, r, lo, hi)).map(|s| names.of(&s, own)).collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+#[derive(Clone)]
+struct Why { rank: u32, key: f32, reason: String, solid: String }
+
+/// The catch's own conditions, in its order, on the body as the frame left it.
+/// Returns how far it got and what stopped it; rank 99 = all met.
+fn ask(p: &Player, input: Input, g: &Terrain, tg: &Target, top: f32, names: &Names, fighting: bool) -> Why {
+    let w = |rank, reason: &str, solid: String| Why { rank, key: 0.0, reason: reason.into(), solid };
+    let none = String::new();
+    if fighting { return w(0, "in the water", none); }
+    if p.grounded { return w(1, "on a footing", none); }
+    if p.ledge_regrab > 0 { return w(2, "just let go", none); }
+    if !(p.action.actionable() || matches!(p.action, Action::Recovery { .. })) { return w(3, "not free to act", none); }
+    if m(p.vel.y) > 0.0 { return w(4, "still rising", none); }
+    let (radius, reach) = (t::body_radius(), t::ledge_reach());
+    let own = tg.name.as_str();
+    let mut best: Option<Why> = None;
+    for s in tg.solids.iter() {
+        let now = g.around(p.pos, radius.add(reach).add(Fx::ONE)).find(|q| (m(q.min.x) - m(s.min.x)).abs() < 0.03 && (m(q.min.z) - m(s.min.z)).abs() < 0.03 && (m(q.max.x) - m(s.max.x)).abs() < 0.03);
+        let s = now.unwrap_or(*s);
+        if (m(s.max.y) - top).abs() > 0.15 { continue; }
+        let rel = s.max.y.sub(p.pos.y);
+        if rel.raw() < t::ledge_reach_low().raw() || rel.raw() > t::ledge_reach_high().raw() { continue; }
+        let (ex, ez) = s.nearest_on_top(p.pos.x, p.pos.z);
+        // The code's own fixed-point sums, to the last bit.
+        let gap = V3::new(p.pos.x.sub(ex), Fx::ZERO, p.pos.z.sub(ez));
+        let dfx = sim::math::wide_flat_len(gap);
+        let d = m(dfx);
+        let got = if dfx.raw() < radius.raw() {
+            // How far inside: the code wants the middle a whole radius out.
+            let short = m(radius) - d;
+            let (lo, hi) = (p.pos.y.add(f(SKIN)), p.pos.y.add(t::body_height()));
+            let pad = radius.add(f(0.04));
+            let mut hold: Vec<String> = g.around(p.pos, pad).filter(|q| pushes(q, p.pos.x, p.pos.z, pad, lo, hi)).map(|q| names.of(&q, own)).collect();
+            hold.sort();
+            hold.dedup();
+            if short <= 0.001 {
+                let raw = radius.raw() - dfx.raw();
+                SHORT_MOST.fetch_max(raw, std::sync::atomic::Ordering::Relaxed);
+                SHORT_LEAST.fetch_min(raw, std::sync::atomic::Ordering::Relaxed);
+            }
+            let reason = if short <= 0.001 {
+                "inside the radius by under 1 mm (rounding at the face)"
+            } else if short <= 0.1 {
+                "inside the radius by 1 mm to 10 cm (against a side that stands back under the rim)"
+            } else if hold.is_empty() {
+                "body over the top, clear of rock"
+            } else {
+                "body over the top by more than 10 cm, touching rock"
+            };
+            Why { rank: 10, key: short, reason: reason.into(), solid: hold.join(" + ") }
+        } else if dfx.raw() > radius.add(reach).raw() {
+            let (lo, hi) = (p.pos.y.add(f(SKIN)), p.pos.y.add(t::body_height()));
+            let pad = radius.add(f(0.04));
+            let mut hold: Vec<String> = g.around(p.pos, pad).filter(|q| pushes(q, p.pos.x, p.pos.z, pad, lo, hi)).map(|q| names.of(&q, own)).collect();
+            hold.sort();
+            hold.dedup();
+            let reason = if hold.is_empty() { "further out than the reach (nothing holding)" } else { "further out than the reach (held out by rock)" };
+            Why { rank: 10, key: d - m(radius) - m(reach), reason: reason.into(), solid: hold.join(" + ") }
+        } else {
+            let normal = V3::new(gap.x.div(dfx), Fx::ZERO, gap.z.div(dfx));
+            let edge = sim::arena::Edge { at: V3::new(ex, s.max.y, ez), normal };
+            let (gx, gz) = (m(normal.x) * d, m(normal.z) * d);
+            let hang = edge.hang(t::ledge_depth());
+            let blocks = in_the_way(g, hang, names, own);
+            if !blocks.is_empty() {
+                Why { rank: 11, key: 0.0, reason: "no headroom beside the edge".into(), solid: blocks.join(" + ") }
+            } else if m(g.floor_below(hang)) >= m(hang.y) {
+                let under: Vec<String> = g.around(hang, Fx::ZERO).filter(|q| q.over(hang.x, hang.z, Fx::ZERO) && m(q.max.y) >= m(hang.y) && m(q.max.y) <= m(hang.y) + SKIN).map(|q| names.of(&q, own)).collect();
+                let under = if under.is_empty() { "the land or bed".into() } else { under.join(" + ") };
+                Why { rank: 12, key: 0.0, reason: "something under the hanging feet".into(), solid: under }
+            } else if lean_against(input, edge.normal) == Lean::Away {
+                w(13, "stick away", none.clone())
+            } else if m(p.vel.x) * gx / d + m(p.vel.z) * gz / d > m(t::ledge_away()) {
+                w(14, "moving away", none.clone())
+            } else {
+                w(99, "all met", none.clone())
+            }
+        };
+        if best.as_ref().is_none_or(|b| got.rank > b.rank || (got.rank == b.rank && got.key < b.key)) { best = Some(got); }
+    }
+    best.unwrap_or_else(|| w(9, "top not in the hands' window", none))
+}
+
+struct Out { held: bool, climbed: bool, reached: bool, why: Why }
+
+fn fly(base: &World, tg: &Target, a: f32, shot: Shot, stick: bool, names: &Names, mismatch: &mut u32) -> Out {
+    let (bx, bz) = (a.cos(), a.sin());
+    let mut w = base.clone();
+    if let Some(fr) = tg.frame { w.frame = fr; }
+    let top = tg.top;
+    let rad = m(t::body_radius());
+    let mut gap = shot.gap;
+    let y = top + shot.dy;
+    // A start inside rock is moved out until it is clear.
+    {
+        let g = w.terrain();
+        for _ in 0..80 {
+            let (x, z, _, _) = place(tg, bx, bz, rad + gap);
+            if in_the_way(&g, v3(x, y, z), names, &tg.name).is_empty() { break; }
+            gap += 0.1;
+        }
+    }
+    // Square to the outline where it starts: `dx, dz` is its way out there.
+    let (x, z, dx, dz) = place(tg, bx, bz, rad + gap);
+    let (tx, tz) = (-dz, dx);
+    let p = &mut w.players[0];
+    p.pos = v3(x, y, z);
+    p.vel = v3(-dx * shot.vin + tx * shot.vtan, shot.vy, -dz * shot.vin + tz * shot.vtan);
+    p.grounded = false;
+    p.fall_over = p.pos.y;
+    p.health = 1000;
+    // The stick: into the wall, or for `along` along it and a little in.
+    let (wx, wz) = if shot.vtan != 0.0 { (tx - dx * 0.35, tz - dz * 0.35) } else { (-dx, -dz) };
+    let yaw = |x: f32, z: f32| (z.atan2(x).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * 65536.0) as u32 as u16;
+    let input = if stick { Input::looking_at(Input::W, yaw(wx, wz), 0) } else { Input::looking_at(0, yaw(wx, wz), 0) };
+    let mut why = Why { rank: 0, key: 0.0, reason: "never came to the window".into(), solid: String::new() };
+    let mut asked = false;
+    let mut reached = false;
+    let mut last_rel = top - y;
+    for k in 0..240 {
+        w.advance([input, Input::default()]);
+        let p = w.players[0];
+        let y = m(p.pos.y);
+        let top_now = if let Some(_) = tg.frame {
+            w.terrain().around(v3(tg.cx, top, tg.cz), Fx::ONE).filter(|s| (m(s.min.x) - m(tg.solids[0].min.x)).abs() < 0.03 && (m(s.min.z) - m(tg.solids[0].min.z)).abs() < 0.03).map(|s| m(s.max.y)).next().unwrap_or(top)
+        } else { top };
+        let rel = top_now - y;
+        if p.ledge.is_some() {
+            let e = p.ledge.edge.at;
+            let mine = (m(e.y) - top_now).abs() < 0.16 && tg.solids.iter().any(|s| { let (x, z) = s.nearest_on_top(e.x, e.z); (m(x) - m(e.x)).abs() < 0.08 && (m(z) - m(e.z)).abs() < 0.08 });
+            if !mine {
+                let g = w.terrain();
+                let which = g.around(e, Fx::ONE).find(|s| (m(s.max.y) - m(e.y)).abs() < 0.05 && { let (x, z) = s.nearest_on_top(e.x, e.z); (m(x) - m(e.x)).abs() < 0.08 && (m(z) - m(e.z)).abs() < 0.08 }).map(|s| names.of(&s, &tg.name)).unwrap_or_default();
+                return Out { held: false, climbed: false, reached: true, why: Why { rank: 50, key: 0.0, reason: "took hold of another edge instead".into(), solid: which } };
+            }
+            // Climb: press into the face that is held.
+            let n = p.ledge.edge.normal;
+            let up = Input::looking_at(Input::W, yaw(-m(n.x), -m(n.z)), 0);
+            let mut lost = false;
+            for _ in 0..200 {
+                w.advance([up, Input::default()]);
+                let p = &w.players[0];
+                if !p.ledge.is_some() {
+                    // The climb ends on its feet; a hold let go does not.
+                    if p.grounded { return Out { held: true, climbed: true, reached: true, why: Why { rank: 100, key: 0.0, reason: "-".into(), solid: String::new() } }; }
+                    lost = true;
+                    break;
+                }
+            }
+            let g = w.terrain();
+            let edge = if lost { p.ledge.edge } else { w.players[0].ledge.edge };
+            let b = in_the_way(&g, edge.stand(), names, &tg.name);
+            let (reason, solid) = if !g.room_on_top(edge) {
+                if b.is_empty() { ("held; no top under the stand point", String::new()) } else { ("held; no room on top", b.join(" + ")) }
+            } else if lost {
+                ("held; the hold was lost before the climb", String::new())
+            } else {
+                ("held; room on top but did not climb", String::new())
+            };
+            return Out { held: true, climbed: false, reached: true, why: Why { rank: 90, key: 0.0, reason: reason.into(), solid } };
+        }
+        let g = if rel > 0.0 && rel < 2.9 { Some(w.terrain()) } else { None };
+        // Did the body come to the edge at all: in the hands' window, over
+        // the rim's reach or against the stone itself.
+        if rel >= 1.5 && rel <= 2.3 {
+            let pad = t::body_radius().add(f(0.05));
+            let (lo, hi) = (p.pos.y.add(f(SKIN)), p.pos.y.add(t::body_height()));
+            let close = nearest(tg, m(p.pos.x), m(p.pos.z)).0 <= rad + m(t::ledge_reach()) + 0.01;
+            if close || tg.solids.iter().any(|s| pushes(s, p.pos.x, p.pos.z, pad, lo, hi)) { reached = true; }
+        }
+        if rel >= m(t::ledge_reach_low()) && rel <= m(t::ledge_reach_high()) {
+            let g = g.as_ref().unwrap();
+            let fighting = sim::water::fighting(&p, g);
+            let got = ask(&p, input, g, tg, top_now, names, fighting);
+            if got.rank == 99 {
+                *mismatch += 1;
+                if *mismatch < 0 + 1 {
+                    let near = g.ledge_near(p.pos, t::ledge_reach_low(), t::ledge_reach_high(), t::ledge_reach(), t::ledge_depth());
+                    eprintln!("MIS {} k {k} pos {:.3},{:.3},{:.3} vel {:.2},{:.2},{:.2} action {:?} hp {} slam {:.1} top {top_now:.3} near {:?}", tg.name, m(p.pos.x), m(p.pos.y), m(p.pos.z), m(p.vel.x), m(p.vel.y), m(p.vel.z), p.action, p.health, m(p.slam), near.map(|e| (m(e.at.x), m(e.at.y), m(e.at.z))));
+                }
+            }
+            if !asked || got.rank > why.rank || (got.rank == why.rank && got.key < why.key) { why = got; }
+            asked = true;
+        } else if !asked && last_rel < m(t::ledge_reach_low()) && rel > m(t::ledge_reach_high()) {
+            why = Why { rank: 8, key: 0.0, reason: "passed the window in one step".into(), solid: String::new() };
+            reached = true;
+        }
+        last_rel = rel;
+        if p.grounded && k > 0 {
+            if !asked {
+                let under: Vec<String> = w.terrain().around(p.pos, t::body_radius()).filter(|s| s.over(p.pos.x, p.pos.z, t::body_radius()) && (m(s.max.y) - y).abs() < 0.1).map(|s| names.of(&s, &tg.name)).collect();
+                let on_top = (y - top_now).abs() < 0.2;
+                why = Why { rank: 1, key: 0.0, reason: if on_top { "landed on top" } else { "came down on a footing under it" }.into(), solid: under.join(" + ") };
+            }
+            break;
+        }
+        if sim::water::afloat(&p, &w.terrain()) {
+            if !asked || why.rank < 10 { why = Why { rank: 7, key: 0.0, reason: "in the water".into(), solid: String::new() }; }
+            break;
+        }
+        if m(p.vel.y) <= 0.0 && rel > m(t::ledge_reach_high()) + 0.4 { break; }
+    }
+    Out { held: false, climbed: false, reached, why }
+}
+
+use std::collections::BTreeMap;
+type Rows = BTreeMap<(String, &'static str, &'static str, &'static str, bool, bool, bool, bool, String, String, String), Vec<usize>>;
+
+fn sweep(base: &World, tg: &Target, class: &'static str, j: &Jump, names: &Names, rows: &mut Rows, mismatch: &mut u32) {
+    for ap in APPROACHES {
+        for stick in [true, false] {
+            for b in 0..16 {
+                let a = b as f32 * std::f32::consts::TAU / 16.0;
+                let mut best: Option<Out> = None;
+                for s in shots(ap, j) {
+                    let o = fly(base, tg, a, s, stick, names, mismatch);
+                    let score = |o: &Out| (o.held as u32 * 2 + o.climbed as u32, o.why.rank);
+                    if best.as_ref().is_none_or(|x| score(&o) > score(x)) { best = Some(o); }
+                }
+                let o = best.unwrap();
+                let by = if o.why.rank == 10 { format!("{:.1}", o.why.key) } else { String::new() };
+                rows.entry((tg.name.clone(), tg.kind, class, ap, stick, o.held, o.climbed, o.reached, o.why.reason, o.why.solid, by)).or_default().push(b);
+            }
+        }
+    }
+}
+
+fn print(rows: &Rows, tg: &[Target]) {
+    for ((name, kind, class, ap, stick, held, climbed, reached, reason, solid, by), bs) in rows {
+        let top = tg.iter().find(|t| &t.name == name).map_or(0.0, |t| t.top);
+        let _ = top;
+        let bs: Vec<String> = bs.iter().map(|b| b.to_string()).collect();
+        println!("{name}\t{kind}\t{class}\t{ap}\t{}\t{}\t{}\t{}\t{reason}\t{solid}\t{by}\t{}", if *stick { "in" } else { "none" }, *held as u8, *climbed as u8, *reached as u8, bs.join(","));
+    }
+}
+
+/// The climb's stones, in the world's frame; bobbing ones at three phases.
+fn stones(w0: &World) -> (Vec<Target>, Names) {
+    let o = w0.map_origin();
+    let c = course::course();
+    let sh = |s: Solid| Solid { min: s.min.sub(o), max: s.max.sub(o), ..s };
+    let mut names = Names(vec![]);
+    let mut out: Vec<Target> = vec![];
+    let mut all: Vec<(String, &course::Stand, &'static str)> = vec![];
+    for (i, s) in c.stands.iter().enumerate() {
+        let branch = c.branches.iter().position(|b| b.levels.iter().any(|l| l.contains(&i)));
+        let label = if let Some(k) = c.line.iter().position(|&k| k == i) { format!("L{k}") } else if let Some(k) = branch { format!("B{k}.{i}") } else { format!("F{i}") };
+        let top = s.top as f32 / 100.0;
+        let kind = match s.sort {
+            Sort::Boulder => "boulder",
+            Sort::Float => if c.line.contains(&i) { "line round" } else if top < 1.0 { "shore plate" } else if branch.is_none() { "foot hung round" } else { "branch round" },
+            Sort::Rest => "rest slab",
+            Sort::Shelf => "shelf slab",
+            Sort::Lookout => "lookout",
+            Sort::Spire => "spire",
+            Sort::Pillar => "pillar",
+            Sort::Root => "root",
+            _ => "other",
+        };
+        let kind = if s.bob.is_some() { "bobbing" } else { kind };
+        all.push((label, s, kind));
+    }
+    all.push(("EXIT".into(), &c.exit, "exit"));
+    for (label, s, _) in &all {
+        for (k, q) in s.solids().into_iter().enumerate() {
+            let part = if k == 0 { "body/flare" } else if k == 1 && s.flank.2 > 0 { "second rock" } else { "lump under" };
+            names.0.push((sh(q), format!("{label} {part}")));
+        }
+    }
+    for (label, s, kind) in all {
+        if kind == "pillar" { continue; }
+        eprintln!("STONE\t{label}\t{kind}\t{:.1}\t{:.1}\t{:.1}", s.at.0 as f32 / 100.0, s.top as f32 / 100.0, s.at.1 as f32 / 100.0);
+        let solids: Vec<Solid> = s.solids().into_iter().map(sh).collect();
+        let (cx, cz) = (s.at.0 as f32 / 100.0 - m(o.x), s.at.1 as f32 / 100.0 - m(o.z));
+        if let Some(d) = s.drift() {
+            let p = d.period();
+            for (ph, k) in [("low", d.wait as u32 / 2), ("rising", d.wait as u32 + d.go as u32 / 2), ("sinking", d.wait as u32 + d.go as u32 + d.stay as u32 + d.go as u32 / 2)] {
+                // The approach starts 20 frames before the named moment.
+                let start = (k + p * 4 - d.phase as u32 - 20) % p + p;
+                let q = sh(d.at(start + 20));
+                let name = format!("{label}@{ph}");
+                let top = m(q.max.y);
+                for e in 0..1 { let _ = e; names.0.push((q, format!("{name} body/flare"))); }
+                out.push(Target { name, kind, solids: vec![q], cx, cz, top, frame: Some(start) });
+            }
+        } else {
+            let top = m(solids[0].max.y);
+            out.push(Target { name: label, kind, solids, cx, cz, top, frame: None });
+        }
+    }
+    (out, names)
+}
+
+/// A plain box somewhere with nothing near it, to check the sweep itself.
+fn plain_box() -> (ArenaId, Solid) {
+    for id in 0..30u8 {
+        let w = start(Class::Champion, ArenaId(id), false);
+        let a = ArenaId(id).get();
+        for s in a.solids.iter() {
+            let (hx, hz) = (m(s.max.x) - m(s.min.x), m(s.max.z) - m(s.min.z));
+            if s.shape != Shape::Box || hx < 3.0 || hz < 3.0 || hx > 12.0 || hz > 12.0 || m(s.max.y) < 3.5 { continue; }
+            let clear = a.solids.iter().filter(|q| *q != s).all(|q| {
+                m(q.min.x) > m(s.max.x) + 6.0 || m(q.max.x) < m(s.min.x) - 6.0 || m(q.min.z) > m(s.max.z) + 6.0 || m(q.max.z) < m(s.min.z) - 6.0
+            });
+            if clear { return (ArenaId(id), *s); }
+        }
+    }
+    panic!("no plain box");
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let what = args.get(1).map_or("box", |s| s.as_str());
+    let mut rows = Rows::new();
+    let mut mismatch = 0;
+    let mut targets = vec![];
+    if what == "box" {
+        let (arena, s) = plain_box();
+        let base = start(Class::Champion, arena, true);
+        let cx = (m(s.min.x) + m(s.max.x)) / 2.0;
+        let cz = (m(s.min.z) + m(s.max.z)) / 2.0;
+        eprintln!("plain box: arena {} at {cx:.1},{cz:.1} size {:.1} x {:.1}, top {:.2}", arena.0, m(s.max.x) - m(s.min.x), m(s.max.z) - m(s.min.z), m(s.max.y));
+        let tg = Target { name: "BOX".into(), kind: "plain box", solids: vec![s], cx, cz, top: m(s.max.y), frame: None };
+        let names = Names(vec![(s, "BOX body/flare".into())]);
+        let j = jump_of(Class::Champion, true);
+        eprintln!("jump: speed {:.2} apex {:.2}", j.speed, j.apex);
+        sweep(&base, &tg, "novice", &j, &names, &mut rows, &mut mismatch);
+        targets.push(tg);
+    } else {
+        let base = start(Class::Champion, ArenaId::UNDERFALL, true);
+        let (all, names) = stones(&base);
+        if what == "movers" {
+            let n = all.len();
+            let pick: Vec<usize> = (0..20).map(|k| k * n / 20 + 2).filter(|&i| i < n).collect();
+            for class in MOVERS {
+                let base = start(class, ArenaId::UNDERFALL, false);
+                let j = jump_of(class, false);
+                let cname: &'static str = Box::leak(format!("{class:?}").into_boxed_str());
+                eprintln!("{cname}: jump speed {:.2} apex {:.2}", j.speed, j.apex);
+                for &i in &pick { sweep(&base, &all[i], cname, &j, &names, &mut rows, &mut mismatch); }
+            }
+        } else {
+            let filter = args.get(2).map_or("", |s| s.as_str());
+            let j = jump_of(Class::Champion, true);
+            for (i, tg) in all.iter().enumerate() {
+                let want = match filter {
+                    "line" => tg.name.starts_with('L') && !tg.name.contains('@'),
+                    "rest" => !(tg.name.starts_with('L') && !tg.name.contains('@')),
+                    _ => true,
+                };
+                if !want { continue; }
+                sweep(&base, tg, "novice", &j, &names, &mut rows, &mut mismatch);
+                eprintln!("done {i} {}", tg.name);
+            }
+        }
+        targets = all;
+    }
+    print(&rows, &targets);
+    eprintln!("inside the radius by rounding, raw units of 1/65536 m: {} to {}", SHORT_LEAST.load(std::sync::atomic::Ordering::Relaxed), SHORT_MOST.load(std::sync::atomic::Ordering::Relaxed));
+    eprintln!("frames where every condition was met and no catch followed: {mismatch}");
+}

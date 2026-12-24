@@ -1,0 +1,52 @@
+import json,sys,math
+import opt, chain
+from common import *
+st=json.load(open('final.json'))
+def c(v): return int(round(float(v)*100))
+SHOULDER={('NE',1),('NE',4),('SE',0),('SE',5)}
+up={'NE':79.18,'SE':73.57}
+roots={}
+for tag in ('NE','SE'):
+    out=[]
+    for i,s in enumerate(st[tag]):
+        r=list(opt.root(s))
+        if (tag,i) in SHOULDER:
+            above=st[tag][i-1]['top'] if i else up[tag]
+            top=min(s['top']+1.8, above-6.7)
+            (ux,uz)=chain.fallline(s['x'],s['z'])[0]
+            back=s['wide']+0.6
+            x=s['x']-ux*back; z=s['z']-uz*back
+            r=[c(x),c(z),c(min(s['top']-5.0,h(x+ux*2.4,z+uz*2.4)-1.0)),c(max(top,s['top']+0.6)),c(2.8),c(1.0)]
+        out.append(r)
+    roots[tag]=out
+def rows(tag):
+    return ''.join("    shelf(%d, %d, %d, %d, %d, %d, %d),\n"%(c(s['x']),c(s['z']),c(s['foot']),c(s['top']),c(s['half']),c(s['wide']),int(round(s['yaw']*1000))%1000) for s in st[tag])
+t="// BEGIN TABLE\n"
+for tag,name,doc in (('NE','NORTH_EAST','north-east'),('SE','SOUTH_EAST','south-east')):
+    t+="/// The chain toward the %s, highest first.\npub const %s: [Slab; %d] = [\n"%(doc,name,len(st[tag]))+rows(tag)+"];\n\n"
+allr=roots['NE']+roots['SE']
+t+="/// **The rock under and behind each shelf**, in the same order: a few stand\n/// up behind their shelf, the hill's bones showing.\npub const ROOTS: [Boulder; %d] = [\n"%len(allr)
+t+=''.join("    root(%d, %d, %d, %d, %d, %d),\n"%tuple(r) for r in allr)+"];\n"
+p='/home/user/wt-view16/crates/sim/src/underfall/hill_down.rs'
+s=open(p).read()
+a=s.index('// BEGIN TABLE'); b=s.index('// END TABLE')
+s=s[:a]+t+s[b:]
+if 'const fn root(' not in s:
+    s=s.replace("// BEGIN TABLE","""const fn root(x: i32, z: i32, foot: i32, top: i32, low: i32, high: i32) -> Boulder {
+    Boulder {
+        x,
+        z,
+        foot,
+        top,
+        low,
+        high,
+    }
+}
+
+// BEGIN TABLE""")
+    s=s.replace("use super::summit::{Slab, slab_solid};","use super::summit::{Boulder, Slab, boulder_solid, slab_solid};")
+    s=s.replace("""        .map(slab_solid)
+        .collect()""","""        .map(slab_solid)
+        .chain(ROOTS.iter().map(boulder_solid))
+        .collect()""")
+open(p,'w').write(s)

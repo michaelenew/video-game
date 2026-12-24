@@ -1,0 +1,70 @@
+REPORT
+
+Scenario `start shelf novice`. I stopped at frame 42946 (session 11:55), after well over 100 commands. I did not die. Lines marked "eye" come from the pictures.
+
+1. What I did, in order
+   frame 0: Started on the roof by the climb-out. A dark drop behind me, grey rock shapes and green ground ahead.
+   frame 46-86: Looked round. Saw thin green, blue and amber beams far off, and a great drop with cyan ground, trees, stone discs and red ramps below.
+   frame 387: Walking to "a broken rock by the way out", I saw my first creature, a 6 m two-legged red one (b28).
+   frame 417: The rock offered five classes. I left it and stayed a Novice.
+   frame 1398-1777: Went to the tall stone tower, climbed one step (3.6 m), and found no way higher.
+   frame 2176-2548: A swarm wound up a rush and hit me for 32. I punched it five times and killed it with bare hands.
+   frame 2938-3987: Saw a mountain with a stair winding up it and a gate-like frame on the summit, and went there.
+   frame 5461-7480: Climbed to y 213.5 (from 190). The steps ended with the next ground 8.2 m up, more than my jump and catch.
+   frame 7534: From that ledge I saw the whole plain: the tower, two spires and a trail of red stones.
+   frame 7670-7852: Came down and took two hard landings (-90, -47).
+   frame 10584: Watched the red two-legged creature from about 41 m. It mostly stood.
+   frame 13040-13071: Went back to the rock and took Elementalist, hoping "raise stones" would get me up the mountain.
+   frame 13157-13270: Found that lmb raises a stone pillar and mmb puts a fire pillar on it.
+   frame 13552-14107: Jumped onto my own stones and then onto rocks.
+   frame 18442-19684: Back on the mountain ledge. A stone rose under me and lifted me, which was a great moment. I jumped for the upper ledge and fell.
+   frame 19804: Landed for -362 (hp 469).
+   frame 21328-23831: Walked toward "lid hole". Saw a red six-legged creature far off.
+   frame 24461-26294: A red four-legged creature, about 2 m, came at me (first blow -66). I killed it with fire pillars and finished with hp 211.
+   frame 27098: Stood on the rim of the lid hole and looked down into an underground country of forest, water and pale stone, with a swarm moving in it.
+   frame 28298: Watched it for 20 s.
+   frame 28963-29388: Raised a stone and hit it with the air ball (rmb). It flew. Further hits did not visibly put it into the hole.
+   frame 34818-35918: Walked back to the climb-out, to the "course".
+   frame 35948-36288: Jumped off the roof toward the course, expecting to die. Saw creatures called lakestilts while falling.
+   frame 36888-36942: Landed in water, hp unchanged at 211. Cliffs, forest, a rock roof 130 m up.
+   frame 37572-40332: Swam to the forest shore.
+   frame 40816: Saw the lake, the forest and a waterfall.
+   frame 41746-42946: Walked up to a herd of ten lakestilts with a LEADER and watched them. They only dipped and raised their heads.
+
+2. The moments
+   Arrival: I expected a flat starting spot. I got a ledge over a huge drop (frame 0-86). I did not go down then, and walked along the rim side with the camera pitched to look (frame 66-86).
+   First sight: I expected scenery. The mountain with the stair and the summit frame (frame 2938, again at 3987) became my goal, and I walked about 200 m and climbed because of it. The first creature was the red two-legged one (frame 387), and I kept my distance.
+   First fight: I expected to lose with bare hands to the swarm. It hit for only 32, was "open" after each attack, and died in five hits (frame 2176-2548). It felt easy.
+   First death: did not die. The nearest to it was the fall (frame 19804, -362) and the four-legged creature (frame 26184, hp 211). The final jump of about 190 m cost nothing because it ended in water (frame 36888).
+
+3. Where I was lost, bored or stuck
+   frame 1566-1777: Could not see how to get higher on the tower. I looked up and gave up.
+   frame 5792-7480: The mountain steps "ended" 8.2 m short. I looked in several directions, tried wall jumps and `climb` again, and left to get a class.
+   frame 11825-11849: `go` said "cannot" near the spires. I backed up by hand and followed the red trail.
+   frame 18787-19684: As Elementalist the tool said the catch now reached 7.3 m, with ground 6.4 m up. I could not tell which direction that ledge was, and fell trying.
+   frame 21328-23801: `go lid hole` stopped four times for unseen ground. I had to look round and reissue it each time, over long flat green with little to see. This was the dullest stretch.
+   frame 29388-34818: A 90 s walk back over flat ground.
+   frame 40332-40386: On the shore the camera showed almost nothing but rock surface.
+
+3b. Where I was when I stopped, and why
+   frame 42946: Standing in shallow water about 27 m from the lakestilts, watching. It was something else: I had passed the minimum time and command count and decided to stop on a good moment.
+   What I still wanted: walk to the waterfall and the crag, see what the LEADER does, find a way back up, try the coloured beams, and reach the summit frame on the mountain. Nothing in the game stopped me from the first three. The summit beat me earlier.
+
+4. I wish I could ...
+   see which ledge the climb message meant ("6.4 m up within 9 m") while trying to get higher on the mountain (frame 19241).
+   heal somehow; I carried "salves 0/2" all game while trying to recover from the fall (frame 19804).
+   know that lmb raises a stone; `kit` did not list it and I found it by guessing (frame 13071-13157).
+   tell whether my Cataclysm (e) was hitting; I saw no hit line for it during the fight (frame 25026-26238).
+   know what the coloured beams are when I was walking toward the lid hole (frame 25771-27098).
+   know what "sword active" meant on my bare-handed Novice after the swarm died (frame 2548).
+
+5. It would be cool if ...
+   raised stones could be stacked into a stair to the summit frame.
+   there were something at the gate on the summit that you could see by getting there.
+   the stone I knocked with air could drop into the lid hole and be heard or seen landing.
+   the lakestilts reacted to someone walking right up to them.
+
+6. Would I go on? Yes. The underground country appeared just as I was stopping (frame 36288-40816), and it is the most interesting place I saw. I would head for the waterfall and then look for a way back up. I would be less keen on more long flat walks up top.
+
+7. Answers at pauses: the game asked nothing at a pause.
+

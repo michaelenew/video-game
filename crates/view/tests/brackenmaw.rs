@@ -86,6 +86,9 @@ fn a_dead_body_lies_lower_than_a_standing_one() {
     let stand = top(&monster());
     let mut dead = monster();
     dead.doing = Doing::Dead;
+    // On the frame it dies it still stands, and it goes over from there.
+    assert!(top(&dead) > stand * 0.95, "it was down at once");
+    dead.brain.think_left = sim::monster::LAIN;
     assert!(
         top(&dead) < stand * 0.5,
         "dead {} standing {stand}",

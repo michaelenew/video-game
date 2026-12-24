@@ -1,0 +1,76 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf novice`. I was on a sandy rim with a black drop behind me, rock stacks ahead, a tall tower to the left and a far spiky mountain.
+   frame 82: Looked down the drop and saw water, boulders and stones far below.
+   frame 197: Walked to the broken rock. It offered five classes. I walked away to stay a Novice for now.
+   frame 744: Followed the reddish patches. The walk bot said "stuck: no way on".
+   frame 1514: Climbed the stairs at the foot of the tower to y 196, then to y 206.3 (frame 1915). There was a red block higher up.
+   frame 2219: Tried to go higher and fell (-48). Fell again at frame 3506 (-75).
+   frame 4581: On the way to the mountain, `go` and `do goto` would not move me at all. Holding W worked (frame 4701).
+   frame 5951: Saw clearly that a staircase runs up the mountain to a frame at the top.
+   frame 7699: Climbed it to y 213.5, where the next step was 8.2 m up and out of my jump.
+   frame 9551: Looked from the north side. The first flight just ends, and I could not find a way on to the upper part.
+   frame 13856: Walked toward the coloured beams and heard the caravan wagon creaking.
+   frame 15691: Looked into the lid hole and saw a forest and water far below.
+   frame 16647 to 16887: Jumped in on purpose.
+   frame 17087: Landed at y 45 with no damage, and my hp read 1000 (it had been 866).
+   frame 17127: Saw the wagon from above, with beams over its loot.
+   frame 17472 to 17661: Took the guard's spear and the boiled jerkin.
+   frame 18258 to 18321: Watched the brackenmaw lunge at the lakestilt herd and take down a young one.
+   frame 18546: First blow taken, -20 from a small four-legged thing.
+   frame 18645 to 19102: Stabbed it from 275 hp down to 95. The brackenmaw pounced me (-45) and I ran.
+   frame 19582 to 20664: Chased across the water, with a swarm, a crawler and a big red six-legged thing nearby.
+   frame 21236: Reached the salve pot and picked it up.
+   frame 21284: Dodged a pounce cleanly.
+   frame 21336: Stabbed the brackenmaw in its recovery, 7000 to 6960.
+   frame 21390: It snapped me (-59). I used the salve and went from 768 to 1000.
+   frame 22813: In the woods, a six-legged giant was winding up to throw a slab with the brackenmaw beside it. I dodged and ran.
+   frame 23251: Got out of the brackenmaw's sight. The lakestilts were "head-low-over-the-fallen".
+   frame 23802 to 23938: Walked up to the herd. It bolted and a swarm stung me (-24). Up close the lakestilts looked like tall coloured blocks.
+   frame 24861: The game said the brackenmaw limped away to its den.
+   frame 29103: Swam and walked to the waterfall, and saw stones up the sides of it.
+   frame 35238: One `climb` command took me 194.6 m up in 79 steps, back onto the surface beside the tower.
+   frame 35581: Went back to the broken rock and became an Elementalist.
+   frame 35675 to 35993: Raised stone pillars, knocked one away with the bolt, and used the fire pillar and Cataclysm.
+   frame 36097: Used the air ball and crouch.
+   frame 37140: Looked up at the tower's red block once more.
+
+2. The moments (for each: what I expected, what happened, the frame)
+   Arrival: I expected a flat test arena. I got a cliff edge with a huge hole behind me and landmarks in several directions, so I turned round and looked down before going anywhere (frames 0 to 82).
+   First sight: The first creatures I saw were the brackenmaw and the lakestilts, about 100 m off (frame 17127). I expected something to come at me. Instead the brackenmaw was hunting the herd, and I stopped to watch until it made its kill (frame 18321).
+   First fight: I expected a small four-legged thing to be an easy first spear target. It hit me, and before I finished it the brackenmaw joined in, so I dropped the fight and ran (frames 18546 to 19582). I never finished the small one.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck (frame, and what I tried)
+   frame 744: The walk bot was stuck among the rocks. I turned round and picked another target.
+   frames 1915 to 3506: Could not get up the tower to the red block. Tried climbing from several sides and fell twice.
+   frame 4581: `go` and `do goto` moved me 0 frames on open green ground, with a message about jumps and water. Holding W walked fine.
+   frames 5641 and 5951: `climb mountain` did nothing until I had walked right to the foot of the stairs (frame 6633).
+   frames 7699 to 8179: Stuck at the end of the first flight, looking at blank rock from several angles.
+   frames 9591 to 13856: The long walk over flat green with nothing happening was the dullest part.
+   frames 13896 to 16195: Could hear the wagon but could not reach it on foot. I circled the hole until I decided to jump.
+   frame 17422: The spear was listed at 2 m and marked "(take)", but `take spear` said nothing was in reach. It worked after I stood right on it.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37140: At the foot of the tower as an Elementalist, hp 931, looking up at the red block. It was something else: I had passed the time and length asked for, and I decided to stop.
+   What I still wanted to do next, and what stopped me from doing it: Find out what the red block is, reach the frame on top of the mountain, try raised stones as steps to get there, fight with the class, and go to the far beams. Nothing in the game forced me to stop.
+
+4. I wish I could ...
+   I wish I could tell what the red block on the tower was (frame 2647, trying to climb to it).
+   I wish I could see where a staircase continues after it ends (frame 7699, trying to summit the mountain).
+   I wish I could see an edge coming before the climb bot dropped me off the tower (frame 2219).
+   I wish I could get a short line on what a new class's buttons do, including how to raise a stone. `kit` did not list it, and I found it was left click by guessing (frame 35675).
+   I wish I could see the climb up the waterfall instead of getting only its end (frame 35238, about 100 s of the best-looking place in one reply).
+
+5. It would be cool if ...
+   It would be cool if the mountain's top frame were something you could stand under and look through.
+   It would be cool if raised stones could bridge the 8.2 m gap on the mountain stairs.
+   It would be cool if the lakestilts had more shape up close; they read as coloured blocks (frames 23871 and 23938).
+   It would be cool if the game said why I was at full hp after a fall of about 145 m (frame 17087).
+
+6. Would I go on? Why, or why not?
+   Yes. The hole that turns into a whole underground country was the high point, and climbing the waterfall to come out beside the tower I had started near tied the two together (frame 35238). The brackenmaw hunting on its own, then chasing me, then limping home made the place feel like it carried on without me (frames 18321 to 24861). I now have a class I have only swung at empty air, and two high places I failed to reach.
+
+7. Answers at pauses (only if the game asked at a pause)
+   The game did not ask me any question.

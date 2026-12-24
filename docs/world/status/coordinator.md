@@ -2069,3 +2069,99 @@ Underfall round 13 goes now.
   deliberate, not the damage); a finisher's press does not hold the tally
   on a creature; Gallows aims low at a swimmer (read, not tried); two
   explorations numbered 0039.
+
+## 2026-12-23 21:40 UTC — Systems' kit fix merged; the owner is playing
+
+- Merged whole (fast-forward): `claude/world-systems` afb34a3e (code
+  4ef8cbc5). Sits on the line (ba882a21); gate PASS 601 s, 3335 passed;
+  docs and pictures since. A Novice who wins the hunt, or falls on a jump
+  course, keeps the kit. Plans: docs/world/lost-fight, front-door.
+- The owner, playing the Underfall, asked for (and who has it): a health
+  bar over every creature, the "stands" card gone (Systems); dying
+  animation, pop-in, the teleporting swarm, bodies through rock
+  (Creature); the grown body in the game not boxes, the swim stroke, a
+  wade-out, squashed logs (Look); melee splashes, and EVERY LEDGE
+  GRABBABLE — "a ledge can be grabbed because it's a ledge", no room-for-
+  a-body condition — and a climb-out of water with a clock (Engine); the
+  roof's crystals and roots by a geology (Underfall, next window).
+
+## 2026-12-23 22:00 UTC — Creature's swarm and wear merged
+
+- Merged whole: `claude/world-creatures` 8a5519c9. My gate on the line
+  with it (6b551187): PASS 874 s, 3337 passed, TIMING OK. A rushing bred
+  creature is drawn and struck where it is (the teleporting swarm); a
+  swarm is struck where its members are; the Brackenmaw staggers once at
+  75, 50 and 35% and shows it.
+- The owner on the climb: one minute for a clean run, not three; the top
+  must be readable and every class's; stone and light, not spray. Plan:
+  docs/world/climb22 on Underfall's branch (not yet on the line).
+
+## 2026-12-23 22:10 UTC — Shelf's open plain (round 4) merged
+
+- Merged whole (fast-forward): `claude/world-shelf` 8f9ec11a (code
+  3957eb77). First offer e0ad5432 conflicted with Creature's 8a5519c9 in
+  breed/world.rs and view/wild.rs; sent back, merged by Shelf with both
+  behaviours kept. Sits on 00d3501b; gate PASS 557 s, 3344 passed, TIMING
+  OK; status file only since. Nine animals on the plain that walkers went
+  to; the crossing to the sinkhole is still called empty (5 of 5).
+- Not tested: a swarm rushing on the roof; no blind walk since the merge.
+
+## 2026-12-23 22:30 UTC — Systems' health bars merged
+
+- Merged whole (fast-forward): `claude/world-systems` 05beb4af (code
+  a7149df8). Sits on 1f675880; gate PASS 588 s, 3354 passed; docs since.
+  A bar over every creature that can be hurt, moving with it; the fixed
+  bar and "the ... stands" gone. Faults: a struck herd is a pile of bars;
+  in a crowd an unhurt animal under another's bar shows none.
+
+## 2026-12-23 22:45 UTC — Underfall's hunter's orders merged
+
+- Merged whole: `claude/world-underfall` cff5654a. My gate on the line
+  with it (5c269fce): PASS 702 s, 3360 passed, TIMING OK. The dying
+  senior hunter's four lines on the wake ledge; "Recruit" on screen; the
+  ledge sweep, the owner's replay explained, the one-minute climb plan
+  (docs/world/climb22), an ignored test for Engine's ledge rule.
+- BUILD ALERT relayed to the owner: a warm browser type-check of 1060 s
+  (Underfall), after Systems' 12.2 min cold one. For Engine next window.
+
+## 2026-12-23 23:00 UTC — Creature's dying merged
+
+- Merged whole: `claude/world-creatures` 38ac4f8c. My gate on the line
+  with it (1b184612): PASS 716 s, 3362 passed, TIMING OK. A dead creature
+  falls and lies where it fell, in its own colour; two carcasses kept.
+  Bred pool 496 -> 512 B, its ceiling. The lead saw bred_world's
+  no-allocation test fail once and pass 36 times: not seen in my gate.
+
+## 2026-12-23 23:13 UTC — Engine's "every edge is a hold" merged
+
+- Merged whole: `claude/world-engine` da365470. My gate on the line with
+  it (b86858f5): PASS 709 s, 3365 passed, TIMING OK. The owner's rule: a
+  ledge is grabbed because it is a ledge. The hanging body's room is no
+  longer a condition (the half of 6063edac, 2026-10-16, that was kept),
+  and a rounding fault on turned slabs is gone. On the climb, 1128 of
+  1964 rims caught before; now none falls past (1642 caught, 306 land
+  beside). The owner's replay's seven failed grabs hold
+  (every_edge.rs). Also exploration 0045 (rooms) and a net::group fix.
+
+## 2026-12-23 23:25 UTC — Look's offer 15 merged, and Creature's pop-in with it
+
+- Merged whole: `claude/world-picture` 049e579b (code 5f2b17c8), which
+  holds Creature's f9dee27d (nothing pops in) and the line's code as it
+  stood; gate PASS 730 s, 3394 passed, TIMING OK. The merged tree's code
+  is the gated tree exactly (checked by diff). Creature's f9dee27d alone
+  conflicted with Engine's ledges in tests/knobs.rs; Look kept both.
+- In it: the dying hunter drawn on the wake ledge; the first grown body
+  in the game (kind 29), others still boxes; the blood trail; the
+  swimmer's back dodge, hit and stagger; quieter splashes.
+- Owed by Look: a look at the grown animal asleep and dead in the game.
+
+## 2026-12-23 23:42 UTC — Engine's melee splash merged; the window's hold
+
+- Merged whole: `claude/world-engine` 9a00a04f. My gate on the line with
+  it (6a7f0815): PASS 707 s, 3395 passed, TIMING OK. A fighter's swing
+  splashes where its volume meets the water. Creatures' blows do not yet.
+- Look's documents after offer 15 (the grown animal asleep and dead,
+  seen in the game) merged; docs only.
+- All seven leads parked at the hold. Wake set for 00:10Z with the
+  owner's order: Underfall (trunks, climb's proof, roof), Look (swim,
+  grown bodies), Creature (animals in rock), then Engine, Systems, Shelf.

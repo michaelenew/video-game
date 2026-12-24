@@ -15,6 +15,7 @@
 //! | the worn way | [`way`] | trodden earth from the exit to both feet, and what lies by it |
 //! | S2 tussock mat | [`mat`] | the dense ground by the exit, as ground cover |
 //! | S3 the peg | [`peg`] | a stem-stump with a spiral of ledges |
+//! | open ground | [`open`] | round 4's lures on the flat, one a file |
 //!
 //! A natural shape is an outline written once, as data, and the rock follows
 //! it by a rule ([`kit::fill`]) with knobs; a thing that moves is a
@@ -22,6 +23,7 @@
 
 pub mod kit;
 pub mod mat;
+pub mod open;
 pub mod peak;
 pub mod peg;
 pub mod tumble;
@@ -47,6 +49,7 @@ pub fn parts() -> Vec<(&'static str, Part)> {
         ("S2 tussock mat", mat::part()),
         ("S3 peg", peg::part()),
         ("worn way", way::part()),
+        ("open ground", open::part()),
     ]
 }
 

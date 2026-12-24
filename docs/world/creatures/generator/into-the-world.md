@@ -435,3 +435,24 @@ lamp; a scavenger keeps out of fights; nobody is under the perch). Now `Lean::st
 
 `tests/struck.rs`: all 52 kinds that fight strike back, all 12 that fear leave. A fighter who
 strikes nobody meets them as before.
+
+## A sleeper is drawn, and nobody sees one put back (2026-12-23)
+
+A creature that was not one of the four awake was not drawn at all, so every wake was an animal appearing 45 m off, and
+every rest one vanishing or snapping home. What replaces that, and replaces "facing the fighter" and "every fighter
+beyond `bred_far` puts it back" above:
+
+- **A resting creature is a body** (`Pool::resting`, `Pool::body_of`): its row of the table, stood at its home and looking
+  toward the way in (`homes::WAY_IN`), settled to its depth or its perch, with its wounds. A function of the table, the pool and the ground:
+  no byte of the snapshot. The game, the swarms (`view::wild::mites`), the testers' picture and the play tool draw and
+  list it as they do an awake one, out to `world::SEEN_FROM` (600 m: past the length of the Underfall, and in the
+  valley's fog). The Wood's are drawn from the rest of the valley too (`world::drawn_in`).
+- **A wake changes nothing to see**: it wakes as it lay, and its own brain turns it.
+- **It is put back only unseen** (`Pool::may_rest`): standing as its resting body stands, or with neither it nor its home
+  on anybody's screen (`aim::on_screen`, opened by the body's width). Wanted back and seen, it keeps its slot and, with
+  nobody to fight, walks home and lies as it lay (`Brain::lie_down`).
+- **The slots stay four.** A newcomer takes the slot of the farthest awake one that may go; with none, it stays the
+  resting body it is until one may. A carcass in sight goes last of all, but goes: the dead never keep a sleeper asleep.
+
+`tests/no_pops.rs` walks the three ways and the Wood looking ahead, to both sides and back, and counts every body that
+appears, vanishes or jumps on the screen: none.

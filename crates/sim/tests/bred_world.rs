@@ -577,8 +577,8 @@ fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
         world::swarm_members(&w.bred.live[slot], w.frame as i32, &ground, &mut mites),
         0
     );
-    // And a swarm's body for a blow to meet is the creature's one body, a few
-    // balls to the part, whatever the count of its members.
+    // And what a blow meets is the ground they are spread on, in a few balls
+    // whatever the count of its members: hardly a member drawn is out of one.
     let w = World::bred_hunt([Class::Champion; 2], kind, 12);
     let mut w = w;
     for _ in 0..90 {
@@ -593,6 +593,23 @@ fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
     );
     assert!(n > 0 && n <= world::MAX_BALLS);
     assert!(n < TABLE[kind].genome.mind.swarm.count as usize);
+    let l = &w.bred.live[w.bred.slot_of(kind).unwrap()];
+    let ground = w.terrain();
+    let count = world::swarm_members(l, w.frame as i32, &ground, &mut mites);
+    let missed = mites[..count]
+        .iter()
+        .filter(|m| {
+            balls[..n].iter().all(|(c, r)| {
+                let d = V3::new(m.x.sub(c.x), Fx::ZERO, m.z.sub(c.z));
+                d.flat_len() > r.add(Fx::ratio(1, 4))
+            })
+        })
+        .count();
+    println!("{missed} of {count} members are in no ball");
+    assert!(
+        count > 0 && missed * 10 <= count,
+        "{missed} of {count} missed"
+    );
 }
 
 #[test]
@@ -1329,4 +1346,85 @@ fn a_wound_outlasts_a_rest() {
     let mut c = w.clone();
     c.bred.wounds = [0; 2];
     assert_ne!(c.checksum(), w.checksum());
+}
+
+/// **A creature is struck where it is in the middle of a rush**, not only near
+/// where it set off: every ball of it lies inside the coarse sphere round
+/// where it stands, whatever it is doing, and a swarm's members go with it.
+#[test]
+fn a_rushing_creature_is_struck_where_it_is() {
+    let (mut furthest, mut strikes) = (Fx::ZERO, 0);
+    for kind in 0..KINDS {
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+        for _ in 0..900 {
+            w.players[0].health = 1000;
+            w.advance([Input::default(); 2]);
+            let Some(slot) = w.bred.slot_of(kind) else {
+                continue;
+            };
+            let l = w.bred.live[slot];
+            if l.act != 3 || !l.alive() {
+                continue;
+            }
+            strikes += 1;
+            let at = world::stands(&l);
+            furthest = furthest.max(at.sub(l.pos()).flat_len());
+            let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+            let n = world::balls(&l, w.frame as i32, w.map_origin(), &mut balls);
+            let bound = world::bound_of(kind);
+            for (c, r) in &balls[..n] {
+                let out = c.sub(at).len();
+                assert!(out <= bound.add(*r), "kind {kind}: {out:?} of {bound:?}");
+            }
+        }
+    }
+    println!("{strikes} frames of a move, {furthest:?} m from where one began");
+    assert!(furthest > Fx::from_int(6), "nothing rushed: {furthest:?}");
+}
+
+/// **Death has a clock**: from the frame it dies a creature lies where it was,
+/// its clock counting, knocked away from the fighter; and when its record is
+/// wanted for the living it lies on in the same place.
+#[test]
+fn the_dead_lie_where_they_fell_and_their_clock_runs() {
+    let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let slot = w.bred.slot_of(HUNTER).expect("awake");
+    let was = world::stands(&w.bred.live[slot]);
+    w.bred.hurt(slot, 100_000);
+    assert_eq!(w.bred.live[slot].died(), Some(0));
+    assert_eq!(w.bred.live[slot].pos(), was, "it dies where it stood");
+    let from = w.players[0].pos;
+    for f in 1..=700u16 {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+        let l = w.bred.live[slot];
+        assert_eq!(l.died(), Some(f.min(world::LAIN)));
+        assert_eq!(l.pos(), was);
+    }
+    let l = w.bred.live[slot];
+    let way = V3::from_turns(l.knocked());
+    let out = was.sub(from);
+    assert!(
+        way.x.mul(out.x).add(way.z.mul(out.z)) > Fx::ZERO,
+        "toward them"
+    );
+    // Everybody leaves: the record goes, and the body does not.
+    for p in w.players.iter_mut() {
+        p.pos.x = p.pos.x.add(Fx::from_int(150));
+        p.fall_over = p.pos.y;
+    }
+    w.advance([Input::default(); 2]);
+    assert!(w.bred.slot_of(HUNTER).is_none(), "its record is free");
+    let lies = w.bred.lying(w.map_origin())[0].expect("a carcass");
+    assert_eq!(lies.kind as usize, HUNTER);
+    assert_eq!(lies.died(), Some(world::LAIN));
+    assert!(
+        lies.pos().sub(was).len() < Fx::ratio(1, 5),
+        "{:?}",
+        lies.pos()
+    );
+    assert!(std::mem::size_of::<Pool>() <= 512);
 }

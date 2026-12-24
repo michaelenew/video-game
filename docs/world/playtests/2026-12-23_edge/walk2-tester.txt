@@ -1,0 +1,67 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `shelf novice`. I was on a ledge above a drop, with a tall pale spire on my left, grey stone lumps ahead and a huge ragged column far off.
+   frame 22-142: Looked round, turned about and looked down. Behind me was a deep chasm with water, stones and orange planks ("course").
+   frame 484: Walked to the broken rock. It offered a first class. I stayed a Novice for the time being.
+   frame 571-1835: Followed a trail of red-brown slabs west across the flat green.
+   frame 1994: Saw dark striped patches on the ground that I could not make sense of.
+   frame 2114-3276: Saw a leaning spiral mountain with a small frame-like thing on its tip, and set out for it.
+   frame 7083-7791: Got to its foot and found a stair and floating stones going up.
+   frame 8993: Climbed 23.5 m (12 steps), to y213.5. The next ground seen was 8.2 m up.
+   frame 9797: From up there saw the column, two needles and the trail I had walked.
+   frame 10158-10352: Came down and took two hard landings (hp 863).
+   frame 16131: From the south side saw the whole spiral of stones going up to the top.
+   frame 18115-22339: Climbed again, partly by hand with w+jump, and ended on the same ledge. I never found the way up to the next stone.
+   frame 19309-22863: More hard landings while going back and forth (hp 589).
+   frame 22863-27715: Walked toward "lid hole", stopping several times because the ground ahead had not been on my screen.
+   frame 27955-28868: Saw an enormous black sinkhole and looked down into it. Trees and rock were far below.
+   frame 28748-30298: Heard "the caravan's wagon, a wheel creaking" and tried to reach it. A drop of 154-189 m lay in the way. At 30178 three thin coloured beams showed down in the hole.
+   frame 30358-30742: Tried lmb, rmb, dodge, jump, crouch and the other keys as a Novice.
+   frame 34863-34983: First creatures (lakestilts, far off). Looked down the waterfall course with its stepping stones.
+   frame 35424-35485: Went back to the broken rock and took Champion.
+   frame 35631-35717: Swung the sword, spear and hammer at the air.
+   frame 36551-38131: Went to where the lakestilts had been. Nothing was there.
+   frame 41288-43398: Saw a LEADER (hp600) and tried to approach it. I lost sight of it.
+   frame 46642-46996: Went back to look down the course.
+   frame 47866-48055: Went down it. I came out among floating stones in a dark shaft, and saw a brackenmaw and trees listed far below.
+   frame 48733: Fell 149 m into water with no damage that I saw.
+   frame 49000-51517: Tried to approach a lakestilt and walked out of the water into a forest under a stone roof.
+   frame 51697: Looked toward the brackenmaw (425 m, hp7000, not visible in the trees) and stopped.
+
+2. The moments
+   Arrival: I expected a tutorial or a fight. I got a quiet, very large view and a drop beside me (frame 0). I turned right round to look before walking anywhere (frame 22-142).
+   First sight: The spiral mountain with something on its tip (frame 2114-3276). I expected to walk over and climb it. The climb stopped 60-67 m short of the target (frame 8993, again at 18115). I spent a long stretch of the session trying to finish it, because the stones were plainly visible from the south (frame 16131).
+   First fight: None. I never hit anything or got hit by anything. The nearest I came was the approach on the LEADER (frame 41408-43398), which ended with "lost sight".
+   First death: Did not die. All damage was from landings, 1000 down to 582 (frame 10158 to 47866). I expected the big drop to kill me, and it did not (frame 48733).
+
+3. Where I was lost, bored or stuck
+   frame 8993-22339: Stuck on the mountain ledge. I tried climbing from two approaches, looking up and down from the ledge, hand jumps, a vantage point to the south, and climbing again.
+   frame 22863-27715: Bored. Long walk over featureless green toward the hole. `go` stopped with "not all on ground you have seen" again and again, and I had to re-aim each time.
+   frame 28748-30298: Stuck wanting the wagon, with no way down from that side that I could find.
+   frame 36551-38131 and 43398-43878: Walked a long way to where creatures had been and found only flat green.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 51697: Standing in the underground forest as a Champion, hp 582, looking toward the brackenmaw. Which of these: something else. I had decided to stop, having passed the 10 minutes and 100 commands asked of me and ending on a new place.
+   What I still wanted to do next, and what stopped me from doing it: Find the brackenmaw and fight something, go to the three beams, and finish the mountain. Only my decision to stop, apart from the mountain, where I never found the next step.
+
+4. I wish I could ...
+   - see where the climbing route goes next when the stair seems to end (mountain, frame 8993-22339)
+   - walk toward a far place without stopping to look at the ground first (lid hole, frame 22863-27715)
+   - tell how far a drop is safe before I step off (hard landings, frame 10158-22863)
+   - tell that water below would catch me (before frame 48055)
+   - follow a creature I had seen after it left the screen (LEADER, frame 43398)
+   - get to the wagon I could hear (frame 28748-30298)
+
+5. It would be cool if ...
+   - the thing on top of the spiral mountain were visible as a reward from partway up
+   - the flat green between landmarks had tracks, animals or ruins to stop for
+   - the wagon's sound led to a way down, such as a rope or ledges
+   - the class offer let me try a swing before I chose
+
+6. Would I go on? Why, or why not?
+   Yes, mostly because of the underground. The floating stones in the dark shaft (frame 47866) and the forest under a stone roof (frame 51517) made me keep going past where I might have stopped, and I want to find the brackenmaw. I would not want to repeat the long flat walks (frame 22863-27715), and after about 14 minutes of session time I still had not had a fight.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

@@ -1,0 +1,39 @@
+diff --git a/crates/sim/src/underfall/course.rs b/crates/sim/src/underfall/course.rs
+index 4d9f073b..4695d92b 100644
+--- a/crates/sim/src/underfall/course.rs
++++ b/crates/sim/src/underfall/course.rs
+@@ -189,12 +189,12 @@ pub const EAST_PAD: (i32, i32) = (730, 54320);
+ /// would wind them south over the apron, where a slip from 13 to 18 m comes
+ /// down on dry ground; here it comes down in the lake.
+ pub const UPPER: [(usize, i32, i32, i32, i32); 6] = [
+-    (4, 1480, 55550, 1190, 300),
++    (4, 1480, 55550, 1255, 300),
+     (5, 1850, 56350, 1400, 300),
+     (6, 1420, 56860, 1600, 300),
+     (7, 740, 56780, 1810, 290),
+     (8, 1100, 56240, 2000, 260),
+-    (9, 710, 55830, 2200, 260),
++    (9, 710, 55830, 2215, 260),
+ ];
+ /// The arm's hops with no bypass beside them: the upper ones, over the lake.
+ const UPPER_PAIRS: std::ops::Range<usize> = 3..9;
+@@ -1044,7 +1044,7 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
+         form: Form::Slab {
+             half: LOOKOUT / 2,
+             wide: LOOKOUT / 2,
+-            yaw: 80,
++            yaw: 196,
+         },
+         tier: Tier::Foot,
+         sort: Sort::Lookout,
+@@ -1381,8 +1381,8 @@ fn hung(at: (i32, i32), top: i32, form: Form, tier: Tier, sort: Sort, depth: i32
+ #[allow(clippy::type_complexity)]
+ const FALLEN: &[(i32, i32, i32, i32, i32, i32, i32, i32, (i32, i32, i32), bool)] = &[
+     //FALLEN
+-    (-747, 55696, 2550, 282, 214, 555, 71, 0, (0, 0, 0), false),
+-    (-1560, 56180, 2700, 270, 0, 0, 123, 237, (200, 130, 120), false),
++    (-650, 55620, 2455, 420, 280, 555, 71, 0, (0, 0, 0), false),
++    (-1560, 56180, 2620, 270, 0, 0, 123, 150, (200, 130, 120), false),
+     (-1681, 57045, 2851, 186, 0, 0, 101, 242, (0, 0, 0), false),
+     (-2219, 57531, 3001, 223, 0, 0, 157, 268, (0, 0, 0), false),
+     (-2830, 57258, 3151, 231, 0, 0, 71, 0, (0, 0, 0), false),

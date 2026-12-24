@@ -24,11 +24,13 @@ mod ascend;
 mod arenas;
 mod bag;
 mod bake;
+mod bars;
 mod beast;
 mod blades;
 mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
+mod bredskin;
 mod brushwork;
 mod cairns;
 mod carapace;
@@ -57,6 +59,7 @@ mod hill;
 mod horns;
 mod hub;
 mod hud;
+mod hunter;
 mod impact;
 mod ink;
 mod inspect;
@@ -358,6 +361,7 @@ fn main() {
         .init_resource::<inspect::Inspect>()
         .init_resource::<beast::Boom>()
         .init_resource::<sighted::Sighted>()
+        .init_resource::<bars::Bars>()
         .init_resource::<Scripted>()
         .init_resource::<Sparring>()
         .add_plugins(MaterialPlugin::<beast::MarkMaterial>::default())
@@ -524,6 +528,7 @@ fn main() {
         // one above is full.
         .add_systems(Update, waders::place.after(sighted::update))
         // The Underfall's bred creatures, a box a part (`wild`).
+        .add_plugins(bredskin::BredSkinPlugin)
         .add_systems(Startup, wild::setup)
         .add_systems(Startup, sound::prepare_roar)
         .add_systems(Update, wild::place.after(sighted::update))
@@ -570,7 +575,7 @@ fn main() {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
-                    (novice::place, novice::update_text),
+                    (novice::place, novice::update_text, novice::update_orders),
                     (tended::place, tended::update_text),
                     meal::place_marks,
                 ),
@@ -582,6 +587,8 @@ fn main() {
         // The window through what the camera passes through, on to where
         // the camera has just been put.
         .add_systems(Update, window::follow.after(drive_camera))
+        // Every creature's health bar, over where the camera has just been put.
+        .add_systems(Update, bars::draw.after(drive_camera).after(inspect::steer))
         .add_systems(Update, shot_bare.after(crosshair::update))
         // The close look's orbit, read after the fight's look has been and
         // before the camera is placed from it.
@@ -593,6 +600,11 @@ fn main() {
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        // The dying hunter on the Underfall's wake ledge.
+        .init_resource::<hunter::Hunter>()
+        .add_systems(Update, (hunter::spawn, hunter::pose).chain())
+        .add_systems(Update, hunter::shot.after(drive_camera))
+        .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
@@ -916,6 +928,7 @@ impl Default for Sim {
         shot_reap(&mut w);
         shot_tally(&mut w);
         shot_chase(&mut w);
+        shot_hurt(&mut w);
         // `--replay <file>`: the fight is the tape's, from its own start.
         let playing = platform::value("--replay").and_then(|path| {
             let text = platform::load_replay(path)?;
@@ -2198,8 +2211,70 @@ fn shot_bred(w: &mut World) {
         l.facing = turns.raw() as i16;
         l.age = 60;
         l.brain.rest = u16::MAX;
+        // `SHOT_BRED_MOVE=Gore,18`: held that many frames into that move,
+        // if it has one, to see a windup or a strike.
+        if let Some((name, frame)) = platform::env("SHOT_BRED_MOVE")
+            .as_deref()
+            .and_then(|s| s.split_once(','))
+        {
+            // `dead,0`: as its carcass is drawn.
+            if name == "dead" {
+                l.health = 0;
+            }
+            let (moves, n) = bred::moves_of(kind);
+            if let Some((index, m)) = moves[..n].iter().enumerate().find_map(|(i, m)| {
+                m.filter(|m| format!("{:?}", m.kind) == name)
+                    .map(|m| (i, m))
+            }) {
+                (l.act, l.index, l.dist) = (3, index as u8, m.reach.raw());
+                l.act_a = frame.parse().unwrap_or(0);
+            }
+        }
     }
     w.bred.live = posed;
+}
+
+/// `SHOT_HURT=frame,percent[,frame,percent...]` takes each creature alive
+/// down to `percent` less than its full health from that simulation frame on
+/// (and a monster that far toward being knocked down):
+/// a picture of the health bars just struck (`SHOT_FRAME` two frames later,
+/// while the pale slice and the flash are up) or nearly dead. **A picture's
+/// hook only**, as `SHOT_AT` is.
+fn shot_hurt(w: &mut World) {
+    let Some(spec) = platform::env("SHOT_HURT") else {
+        return;
+    };
+    let v: Vec<u32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    let Some(off) = v
+        .chunks_exact(2)
+        .filter(|c| w.frame >= c[0])
+        .map(|c| c[1].min(99) as i32)
+        .max()
+    else {
+        return;
+    };
+    let cap = |full: i32| (full as i64 * (100 - off) as i64 / 100) as i32;
+    for m in w.monsters.iter_mut().flatten() {
+        m.health = m.health.min(cap(m.sp().health()));
+        // And that far toward being knocked down, for the second line.
+        m.poise = m
+            .poise
+            .max((m.sp().poise_max() as i64 * off as i64 / 100) as i32);
+    }
+    if w.pack.is_some() {
+        let sp = w.critters.sp();
+        for c in w.critters.iter_mut().filter(|c| c.alive()) {
+            let full = sim::critter::stat(sp, c.kind, sim::critter::CritterField::Health);
+            c.health = (c.health as i32).min(cap(full)) as i16;
+        }
+    }
+    for l in w.bred.live.iter_mut().filter(|l| l.alive()) {
+        let full = sim::breed::world::health_of(l.kind as usize);
+        l.health = (l.health as i32).min(cap(full)) as i16;
+    }
 }
 
 /// One fighter of [`shot_at`].
@@ -8642,6 +8717,7 @@ fn tick_sim(
             } = &mut *sim;
             shot_stone(cur);
             shot_bred(cur);
+            shot_hurt(cur);
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);
@@ -8691,7 +8767,8 @@ fn tick_sim(
                     camp_note,
                     ..
                 } = &mut *sim;
-                if let Some(c) = camp.as_ref() {
+                if let Some(c) = camp.as_mut() {
+                    c.hear(cur);
                     let hp = prev.players[0].health;
                     if let Some(n) = c.after(prev, cur, hp).into_iter().next_back() {
                         *camp_note = Some((novice::say(n), frame + 60 * 6));
