@@ -8,9 +8,13 @@ Pictures: `--underfall --novice`, `SHOT_AT=x,z,y` / `SHOT_YAW` / `SHOT_PITCH`.
 | picture | spot | what is still wrong |
 | --- | --- | --- |
 | `shore.jpg` | -140,440,12 / 2.07 / 0.20 | Trees hide the roots' feet, so where the way up begins is not seen from here. |
-| `lake.jpg` | -20,590,8 / 2.93 / 0.22 | The fall's mist is a flat brown sheet over the middle of the picture with a hard level top edge. The swimmer is not drawn when looking up. |
+| `lake.jpg` | -20,590,8 / 2.93 / 0.22 | The fall's mist is a flat brown sheet over the middle of the picture with a hard level top edge. |
 | `wake.jpg` | the start / 1.57 | The hill, with its treads, stands before the trunk's foot and reads as a stair round it. |
 | `nose.jpg` | -108,635.5,3 / 3.11 / 0.05 | Standing on the long root by the new nose: the near root is almost black, and up close no grain says wood. |
+
+The first set was taken before the character models had loaded, and showed no
+fighter; these wait 90 frames more. Looking up, the eye is in the fighter's
+head and they are not drawn (shore, lake).
 
 Also wrong: the trunk's mesh takes 1.4 to 1.9 s to build, not in a loading
 step; every bark face is drawn twice; bark and solid differ by more than the
