@@ -5,14 +5,14 @@
 use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
-use view::hits::{Drawn, Hits, Style, UP};
+use view::hits::{Drawn, Hits, Show, UP};
 
 fn hunt() -> World {
     World::hunt_of([Class::Champion; 2], SpeciesId::RIDGEBACK)
 }
 
 fn up(h: &Hits) -> Vec<Drawn> {
-    h.numbers(Style::Stream, 0.0).collect()
+    h.numbers(0.0).collect()
 }
 
 fn hurt(w: &mut World, by: i32) {
@@ -43,8 +43,20 @@ fn nine_fast_hits_are_nine_numbers_in_a_column() {
         );
         assert!(dx > 10.0 && dy > 10.0, "{pair:?}");
     }
-    assert_eq!(h.total(Style::Small, 0), Some((72, 1.0)));
-    assert_eq!(h.numbers(Style::Off, 0.0).count(), 0);
+    let blow = h.struck(0).unwrap();
+    assert_eq!((blow.ago, blow.amount, blow.by), (0, 8, None));
+    assert_eq!(h.struck(1), None);
+}
+
+#[test]
+fn the_switch_turns_on_what_it_says() {
+    let on = |w| (Show::parse(w).body(), Show::parse(w).numbers());
+    assert_eq!(on("both"), (true, true));
+    assert_eq!(on("body"), (true, false));
+    assert_eq!(on("stream"), (false, true));
+    for word in ["off", "", "nonsense"] {
+        assert_eq!(on(word), (false, false));
+    }
 }
 
 #[test]
@@ -118,6 +130,40 @@ fn a_swing_at_nothing_is_a_miss_and_one_that_lands_is_not() {
             h.frame(&w, 0, 60);
             missed |= h.miss() > 0.0;
         }
+        let by = h.struck(0).and_then(|b| b.by);
+        assert_eq!(by.map(|b| (b.seat, b.effect)), near.then_some((0, None)));
         assert_eq!(missed, !near, "near {near}: {:?}", up(&h));
     }
+}
+
+/// Something thrown is known for whose it is, and which it was. The fan's two
+/// blades go out to either side, so she is tried at every turn of the look.
+#[test]
+fn a_thrown_blade_that_lands_is_its_throwers() {
+    let mut landed = 0;
+    for turn in -6..=6 {
+        let mut w = World::hunt_of([Class::ShadowReaver; 2], SpeciesId::RIDGEBACK);
+        let mut h = Hits::default();
+        let m = w.monsters[0].unwrap().pos;
+        w.players[0].pos = sim::V3::new(m.x.sub(sim::Fx::from_int(7)), w.players[0].pos.y, m.z);
+        let full = w.monsters[0].unwrap().health;
+        for f in 0..60 {
+            let bits = if (4..8).contains(&f) {
+                Input::MIDDLE
+            } else {
+                0
+            };
+            let mut all = [Input::default(); MAX_PLAYERS];
+            all[0] = Input::aimed(bits, (turn * 1_000i32) as u16);
+            w.advance(all);
+            h.frame(&w, 0, 60);
+        }
+        assert_eq!(h.struck(0).is_some(), w.monsters[0].unwrap().health < full);
+        if let Some(blow) = h.struck(0) {
+            let by = blow.by.expect("somebody threw it");
+            assert!(by.seat == 0 && by.effect.is_some(), "{by:?}");
+            landed += 1;
+        }
+    }
+    assert!(landed > 0, "no blade landed at any turn");
 }
