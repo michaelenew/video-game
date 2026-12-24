@@ -61,6 +61,9 @@ pub struct SwarmRecord {
     /// Who a herd's members give way to, and how long since it was struck
     /// ([`super::herd::Note`]); nought for nobody, and for every other swarm.
     pub note: i32,
+    /// Its members are animals that stand on the ground, each in its own place,
+    /// and not a cloud that wanders over it.
+    pub herd: bool,
     /// Which way he goes, turns.
     pub his: Fx,
 }
@@ -84,6 +87,7 @@ impl SwarmRecord {
             count: s.count,
             swims: a.caps.swims,
             note: 0,
+            herd: false,
             his: Fx::ZERO,
         })
     }
@@ -146,6 +150,11 @@ impl SwarmRecord {
         // Equal areas: the radius grows as the root of the member's rank.
         let radius = self.spread.mul(fx(2 * i as i32 + 1, 2 * n).sqrt());
         let base = spiral(i);
+        if self.herd {
+            let out = radius.min(self.spread.mul(parting[self.sector(i)]));
+            let turn = base.add(self.heading);
+            return V3::new(out.mul(cos_turns(turn)), Fx::ZERO, out.mul(sin_turns(turn)));
+        }
         // Each member's own clock: a phase from its index, a rate from the
         // Oven, so they drift apart and back and do not buzz in step.
         let phase = member_hash(i);

@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1075] = [
+pub const SCALARS: [i32; 1080] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1083,6 +1083,11 @@ pub const SCALARS: [i32; 1075] = [
              100, // herds.and_come_together_again_over = 100
            22938, // herds.a_blow_on_a_scattered_herd_is_worth_this_share = 0.35
          1376256, // herds.and_one_this_far_from_it_not_at_all_(m) = 21
+              24, // herds.there_are_this_many_in_one = 24
+          655360, // herds.they_stand_this_far_about_its_middle_(m) = 10
+          117964, // herds.each_is_this_long_(m) = 1.8
+           78643, // herds.startled,_one_bounds_this_high_(m) = 1.2
+          262144, // herds.and_one_bound_is_half_this_(m) = 4
 ];
 
 #[rustfmt::skip]

@@ -6826,3 +6826,28 @@ pub fn herd_scattered() -> Fx {
 pub fn herd_burst_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HerdBurstReach))
 }
+
+/// How many animals a herd is.
+pub fn herd_many() -> i32 {
+    oven::scalar(Scalar::HerdMany)
+}
+
+/// How far about its middle a herd stands, metres.
+pub fn herd_spread() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdSpread))
+}
+
+/// How long one animal of a herd is, metres.
+pub fn herd_long_each() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLongEach))
+}
+
+/// How high a startled one bounds, metres.
+pub fn herd_leap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLeap))
+}
+
+/// Twice what one bound covers, metres.
+pub fn herd_leap_long() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdLeapLong))
+}

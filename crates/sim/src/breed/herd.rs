@@ -27,6 +27,11 @@ pub fn is(kind: usize, lid: bool) -> bool {
     lid && (kind == CLIMB_OUT || kind == MOUNTAIN)
 }
 
+/// How many a herd is, how wide it stands (m).
+pub fn many() -> u8 {
+    tuning::herd_many().clamp(1, crate::breed::mind::MAX_SWARM as i32) as u8
+}
+
 /// Slower than this he is standing (m a frame).
 const STILL: Fx = Fx::ratio(1, 60);
 /// How far off the way he goes it stands before it turns to it, and how near
@@ -241,7 +246,25 @@ pub(super) fn gives_way(m: V3, bits: i32, facing: Fx) -> V3 {
         if d > Fx::ZERO && d < far {
             let by = burst.mul(Fx::ONE.sub(d.div(far))).mul(out(n.clock));
             to = to.add(from.scale(by.div(d)));
+            // In bounds, highest half way, and down at both ends.
+            let p = out(n.clock);
+            let arc = p.mul(Fx::ONE.sub(p));
+            let bound = crate::fixed::sin_turns(by.div(tuning::herd_leap_long().max(Fx::ONE)))
+                .abs()
+                .mul(arc.add(arc));
+            to.y = to.y.add(tuning::herd_leap().mul(bound));
         }
     }
     to
+}
+
+/// **Which way one at `at` looks away to**, and how much of the way round it has
+/// turned (nought to one): out from the blow as it runs, and back to the way
+/// the herd faces as it settles. `middle` is the herd's.
+pub fn startled(at: V3, middle: V3, bits: i32) -> Option<(Fx, Fx)> {
+    let n = Note::of(bits);
+    let him = n.him.filter(|_| n.clock > 0)?;
+    let from = at.sub(middle.add(him));
+    let much = out(n.clock);
+    (much > Fx::ZERO).then(|| (crate::math::atan2_turns(from.z, from.x), much))
 }

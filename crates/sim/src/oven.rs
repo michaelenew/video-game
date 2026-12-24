@@ -1779,6 +1779,11 @@ scalars! {
     HerdGathers,      "Herds", "and come together again over", Frames, 1, 110;
     HerdScattered,    "Herds", "A blow on a scattered herd is worth this share", Fixed, 0, fx(1,1);
     HerdBurstReach,   "Herds", "and one this far from it not at all (m)", Fixed, fx(1,1), fx(40,1);
+    HerdMany,         "Herds", "There are this many in one", Int, 1, 57;
+    HerdSpread,       "Herds", "They stand this far about its middle (m)", Fixed, fx(2,1), fx(20,1);
+    HerdLongEach,     "Herds", "Each is this long (m)", Fixed, fx(1,2), fx(4,1);
+    HerdLeap,         "Herds", "Startled, one bounds this high (m)", Fixed, 0, fx(3,1);
+    HerdLeapLong,     "Herds", "and one bound is half this (m)", Fixed, fx(1,1), fx(8,1);
 }
 
 // ---------------------------------------------------------------------------

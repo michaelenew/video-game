@@ -2253,10 +2253,15 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     (s.count > 0).then_some(super::swarm::SwarmRecord {
         at: stands(l),
         heading: if herd { Fx::ZERO } else { l.facing() },
-        spread: s.spread,
-        count: s.count,
+        spread: if herd {
+            tuning::herd_spread()
+        } else {
+            s.spread
+        },
+        count: if herd { super::herd::many() } else { s.count },
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
         note: if herd { l.dist } else { 0 },
+        herd,
         his: l.facing(),
     })
 }
@@ -2322,6 +2327,30 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
 /// of all its boxes.
 pub fn member_half(kind: usize) -> V3 {
     with_kind(kind, |k| k.member)
+}
+
+/// Is this one of the herds of the lid, whose members are whole animals
+/// ([`super::herd`])?
+pub fn is_herd(l: &Live) -> bool {
+    super::herd::is(l.kind as usize, up(l))
+}
+
+/// **One animal of a herd**: the kind's own body at rest, every box of it, on the
+/// floor at the origin looking along `+x`, as big as a herd's are. Returns how many
+/// boxes.
+pub fn herd_animal(kind: usize, out: &mut [PartBox; MAX_PARTS]) -> usize {
+    let l = Live {
+        kind: kind as u8,
+        health: 1,
+        ..Live::EMPTY
+    };
+    let n = boxes(&l, 0, V3::ZERO, out);
+    let grown = tuning::herd_long_each().div(size_of(kind).0.max(fx(1, 10)));
+    for b in &mut out[..n] {
+        b.centre = b.centre.scale(grown);
+        b.half = b.half.scale(grown);
+    }
+    n
 }
 
 /// How many balls a creature is struck by, at most: a few down each part.

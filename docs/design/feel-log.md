@@ -11470,7 +11470,8 @@ that holds two kinds apart.
 
 ## 2026-12-24: two herds on the Shelf that mind you
 
-**Changed** two of the cavern's swarms have a second home on the plain, 57 to a herd: U08
+**Changed** two of the cavern's kinds have a second home on the plain, two dozen to a herd,
+each a whole animal 1.8 m long, leaping when they scatter: U08
 on the way from the climb-out, U05 at the mountain's foot. Run through one and its members
 move aside, three metres to either hand, and close up behind you. Strike it and those
 round you burst away; it stays apart three quarters of a second and comes together over
@@ -11479,6 +11480,8 @@ together, so it takes a Champion some eight seconds of chasing. It never fights.
 **Why** six blind walks calling the plain empty with two scenes in it that ignore the
 walker. A first herd drew two of two walkers off their way, and one killed it in six
 blows.
+**Tried first** the swarms as the cavern draws them, 57 to a herd and a member one small box:
+three more walks, and nobody saw a herd in it.
 **Tried and dropped** a hunter that kept alongside at forty metres: nobody named it, and
 once it had fought it stood on top of the walker. Letting the burst follow the
 walker: whoever he walked over was thrown to the other side.
