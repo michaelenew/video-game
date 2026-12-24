@@ -1767,6 +1767,18 @@ scalars! {
     BredRootFlat,     "Bred creatures", "A haunch or a shoulder is this much as thick across as it is deep", Fixed, fx(1,4), fx(3,2);
     BredRootCap,      "Bred creatures", "A haunch is no deeper than this many times the trunk at its deepest", Fixed, fx(1,2), fx(3,1);
     BredFleshUpright, "Bred creatures", "The pillars under a body stood up taper by this much of the rule", Fixed, 0, fx(3,1);
+    BredRootSquare,   "Bred creatures", "A leg held out to the side has a haunch no deeper than this many times its length", Fixed, fx(1,4), fx(3,1);
+    BredRootFlier,    "Bred creatures", "A flier's haunches are this share of the rule", Fixed, fx(1,10), fx(1,1);
+    BredHeadUp,       "Bred creatures", "A head carried high looks up no steeper than this (the sine) before it is tipped level", Fixed, 0, fx(1,1);
+    BredHeadBack,     "Bred creatures", "A head carried high is tipped level in full while it leans ahead by this much (the sine), less as it is thrown back", Fixed, fx(1,100), fx(1,1);
+    BredBroadChest,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadBelly,   "Bred creatures", "A trunk broader than it is long: its middle is this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadHips,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its depth", Fixed, fx(1,2), fx(3,1);
+    BredBroadFront,   "Bred creatures", "A trunk broader than it is long: its chest is this many times its width", Fixed, fx(1,4), fx(2,1);
+    BredBroadRear,    "Bred creatures", "A trunk broader than it is long: its hips are this many times its width", Fixed, fx(1,4), fx(2,1);
+    BredBroadEnds,    "Bred creatures", "A trunk broader than it is long: its chest and its hips are each this share of its length", Fixed, fx(1,10), fx(2,5);
+    BredBackShows,    "Bred creatures", "At least this share of a sail or a ridge stands clear of the flesh under it", Fixed, 0, fx(1,1);
+    BredShellOver,    "Bred creatures", "A shell on a level back stands over the flesh by this share of the trunk's half-depth", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

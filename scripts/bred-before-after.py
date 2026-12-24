@@ -7,7 +7,8 @@
 A row is the side view, the front three-quarter and the rear three-quarter of
 the boxes a blow is tested against, at rest. A last argument: `flat` draws them black,
 `at` at one scale, the size they are on a screen at 15 m (`at-flat` the same in black), and `area` prints the
-area there is to hit from the side and from ahead. It reads the dump `scripts/bred-sheet.py` does."""
+area there is to hit from the side and from ahead, `sheet` puts every kind on one page, each at its
+own scale, before over after. It reads the dump `scripts/bred-sheet.py` does."""
 import sys,importlib.util,numpy as np
 from PIL import Image,ImageDraw
 sys.dont_write_bytecode=True
@@ -79,6 +80,21 @@ if mode=="area":
                 ar=[(np.array(view(bx,yw,0,1400,1000,100,700,900))[:,:,0]<200).sum()/1e4 for yw in (0,-90)]
                 print(f"kind {k} {what}, {part}: side {ar[0]:.2f} m2, front {ar[1]:.2f} m2")
     sys.exit()
+if mode=="sheet":
+    # One page: from ahead and to one side, before over after, four kinds a row.
+    W,H,N=480,330,4
+    im=Image.new('RGB',(W*N,2*H*((len(rows)+N-1)//N)),(244,244,244)); dr=ImageDraw.Draw(im)
+    for r,k in enumerate(rows):
+        x,y=r%N*W,r//N*2*H
+        flat=lambda d:np.array([(c[0]*np.cos(np.radians(-40))+c[2]*np.sin(np.radians(-40)),c[1]) for bx in d[k] for c in bs.corners(bx)])
+        P=np.concatenate((flat(A),flat(B))); lo,hi=P.min(0),P.max(0)
+        sc=min(W*.86/(hi[0]-lo[0]),H*.66/(hi[1]-lo[1])); mx=(lo[0]+hi[0])/2
+        Q=np.array([c for bx in B[k] for c in bs.corners(bx)]); long=Q[:,0].max()-Q[:,0].min()
+        for j,d in enumerate((A,B)):
+            im.paste(view(d[k],-40,14,W,H,sc,W/2-mx*sc,H-50),(x,y+j*H))
+        dr.text((x+8,y+6),f"kind {k}, {long:.1f} m long: before",fill=(0,0,0)); dr.text((x+8,y+H+6),"after",fill=(0,0,0))
+        dr.line((x,y,x,y+2*H),fill=(170,170,170)); dr.line((x,y,x+W,y),fill=(90,90,90),width=2)
+    im.save(out); sys.exit()
 W,H=620,400;V=((0,3),(-50,18),(130,18))
 im=Image.new('RGB',(W*3,H*2*len(rows)),(244,244,244)); dr=ImageDraw.Draw(im)
 for r,k in enumerate(rows):

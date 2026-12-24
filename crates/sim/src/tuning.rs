@@ -5390,6 +5390,66 @@ pub fn bred_flesh_upright() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredFleshUpright))
 }
 
+/// The deepest a haunch on a leg held out to the side is, of its own length.
+pub fn bred_root_square() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRootSquare))
+}
+
+/// How much of a haunch a body that flies has: what it carries, it lifts.
+pub fn bred_root_flier() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredRootFlier))
+}
+
+/// How steeply a head carried high may look up before it is tipped level.
+pub fn bred_head_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadUp))
+}
+
+/// How far ahead a head carried high leans before it is tipped level in full.
+pub fn bred_head_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadBack))
+}
+
+/// A broad trunk's chest, of its depth.
+pub fn bred_broad_chest() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadChest))
+}
+
+/// A broad trunk's middle, of its depth: a dome, not a stair.
+pub fn bred_broad_belly() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadBelly))
+}
+
+/// A broad trunk's hips, of its depth.
+pub fn bred_broad_hips() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadHips))
+}
+
+/// A broad trunk's chest, of its width.
+pub fn bred_broad_front() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadFront))
+}
+
+/// A broad trunk's hips, of its width.
+pub fn bred_broad_rear() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadRear))
+}
+
+/// How much of a broad trunk's length its chest is, and its hips.
+pub fn bred_broad_ends() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBroadEnds))
+}
+
+/// How much of a sail or a ridge stands clear of the flesh under it.
+pub fn bred_back_shows() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredBackShows))
+}
+
+/// How far a shell on a level back stands over the flesh, of the trunk's half-depth.
+pub fn bred_shell_over() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredShellOver))
+}
+
 /// How deep a land creature wades, as a share of its height.
 pub fn breed_wade_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedWadeShare))

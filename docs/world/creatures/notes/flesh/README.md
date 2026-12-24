@@ -38,3 +38,46 @@ shows 0.77 m to a shot from the side, from 1.13. **Answered,
 05:25Z**: not the flesh. A level swing passes over any short bred body when there are no critters about
 (`state.rs`, the `Swing` arm); with that condition gone she wins 40 of 40, fleshed or thin. The
 Engine lead has it (`notes/next/README.md`).
+
+# Sixteen more (2026-12-24)
+
+In now: 0, 3, 6, 8, 9, 10, 11, 15, 16, 20, 21, 23, 25, 26, 30, 32, beside 7, 17 and 24, whose boxes
+are what they were to the last digit. **Waiting for a skin: 4 and 29.** `sixteen_more.png`, before over
+after, each at its own scale; `sixteen_more_15m.png`, the six largest at their size on screen at 15 m.
+Every pair is still 150 apart in outline or more, with 4 and 29 in and with them out; the least is 152 (7 and 14).
+
+**On the first settings five looked worse or no better** (6, 8, 21, 30, 32), and most of the splayed
+ones had blocks hung at the hip. Six rules were added, each for every kind built so:
+
+- a leg held out to the side has a haunch no deeper than it is long; a flier's are lighter;
+- a trunk broader than it is long is a dome, not a stair with its tallest step behind the head;
+- a head carried high looks ahead and not at the sky, less as the neck is thrown back;
+- a sail or a ridge stands clear of the deeper back, and a shell on a level back covers it;
+- a many-legged trunk's legs have thighs and shins;
+- a magic marking on the back keeps to one piece of the trunk through a move (row 21's jumped).
+
+**What each reads as.** Better, plainly: 3, 6, 9, 15, 20, 21, 23, 26. Better: 11, 16, 25 (its abdomen is
+untouched), 32. Little changed: 10, and 30, which is still a box on four stubs with a muzzle.
+**0 and 8 are swarms: the game draws each member as one small box, so nothing of this is seen on them**, and
+their fights are the same but for a blow or two. 9, 10, 11 and 16 are half a metre long.
+
+**Fights**: the scripted hunter, 16 starts from 5 to 44 m, tubes against flesh, **with the short-body swing
+mended in both** (`next/swing_over_short.patch.txt`, not in the game when this was written). No fight was lost.
+Where 40 starts moved past chance:
+
+| Kind | Class | Won | Mean time, s | Damage taken |
+|---|---|---|---|---|
+| 25 | Blood mage | 26 -> 15 of 40 | 53 -> 90 | 0 -> 0 |
+| 32 | Blood mage | all | 11.5 -> 7.9 | 53 -> 9 |
+| 32 | Dual mage | all | 49.8 -> 53.7 | 79 -> 145 |
+| 21 | Reaver | all | 87 -> 92 | 188 -> 67 |
+| 20 | Champion | all | 8.0 -> 8.6 | 8 -> 29 |
+| 6 | Dual mage | all | 23 -> 27 | 9 -> 11 |
+| 29 (waiting) | Reaver | all | 16.2 -> 19.3 | 102 -> 203 |
+| 29 (waiting) | Champion | all | 11.0 -> 10.3 | 105 -> 146 |
+
+Row 25 runs away; the scripted Blood mage follows it swinging just short, and is short more often now.
+**The Reaver does badly against the smallest with either body**: 3 to 25 of 40 against 9, 10, 11 and 16, on the clock.
+
+**In the land**: row 25 has its head in a slope for 8.6% of the frames, from 3.0 (up to 1.15 m, its head hangs
+low and is longer now); row 15 for 4.1%, from 2.0. None of the ten larger ones went into rock for more than 0.4%.
