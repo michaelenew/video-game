@@ -479,6 +479,12 @@ pub fn head_near(x: i32, z: i32, air: i32) -> bool {
 /// The height from which a bough's sections are up among what hangs.
 const HIGH: i32 = 10_500;
 
+/// **The knee in the crotch of the west root and the shaft**: its middle, its
+/// top and its half width. Without it the root's flaring flank and the shaft
+/// make a crease a falling body hangs in for good; with it there is a floor
+/// there, level with the root's crest, to stand on and walk off.
+pub const KNEE: (i32, i32, i32, i32) = (-29920, 58920, 2200, 500);
+
 /// The shaft's swells, as solids.
 pub fn swells() -> Vec<Solid> {
     SWELLS
@@ -848,6 +854,8 @@ pub fn way_solids() -> Vec<Solid> {
 /// **Every solid of the shape** but the shaft itself (`super::layout`).
 pub fn solids() -> Vec<Solid> {
     let mut out = swells();
+    let (x, z, top, half) = KNEE;
+    out.push(round(x, z, (BED, top), (half, half)));
     out.extend(bough_solids());
     out.extend((0..ROOTS.len()).flat_map(root_solids));
     out.extend(way_solids());
