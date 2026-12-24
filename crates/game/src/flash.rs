@@ -29,17 +29,6 @@ pub enum Phase {
     Dull,
 }
 
-/// **Whether it has flashed and cannot yet again.** Creature's
-/// `world::light_spent` will say this; until it is merged, here by the same
-/// name.
-fn light_spent(l: &Live) -> bool {
-    let (moves, n) = world::moves_of(l.kind as usize);
-    let last = l.brain.last as usize;
-    l.brain.rest > 0
-        && last < n
-        && moves[last].is_some_and(|m| m.kind == sim::breed::build::MoveKind::Conjure)
-}
-
 /// What the creature in this record is doing with its light, if it has one.
 pub fn phase(w: &sim::World, l: &Live) -> Option<Phase> {
     if !l.alive() || l.kind == world::NONE {
@@ -51,7 +40,7 @@ pub fn phase(w: &sim::World, l: &Live) -> Option<Phase> {
     let ground = w.terrain();
     let cue = |l: &Live| world::light_cue(l, w.frame as i32, w.map_origin(), &ground);
     let Some(now) = cue(l) else {
-        return light_spent(l).then_some(Phase::Dull);
+        return world::light_spent(l).then_some(Phase::Dull);
     };
     if now.live || now.spent {
         // How long since it went off: ask what it was doing just before.
