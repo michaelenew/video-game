@@ -2766,3 +2766,21 @@ Underfall round 13 goes now.
 - Waiting for one gate together on this line: Creature's decd46e7
   (the teacher on the way), Underfall's 85224520 (the tree's root),
   Look's 12e9db07 (the climb's lights).
+
+## 2026-12-24 23:16 UTC — Three merged on one gate: the tree's root, the climb's lights, Engine's camera and load
+
+- Merged whole, in this order: Underfall's 85224520, Look's 12e9db07
+  (offer 32), Engine's 57294fc0. My one gate of the three together on
+  the line 942712bc: PASS 897 s, 3,652 passed, TIMING OK.
+- The tree's arched root; the climb's first lift wider; the next
+  stone lit in its seams, rests with a row of crystals toward the way
+  on; the camera comes in under steep land (was up to 102 m over the
+  head); the load in pieces under a cover that says how far (longest
+  freeze 46 -> 39 s on the test page).
+- Not a mend of the climb's start: walkers are still lost toward the
+  fall; Underfall lays the start straight at the fall next.
+- An earlier gate with Creature's decd46e7 FAILED one test of Systems'
+  (the teacher had moved; the test stood at a fixed place). Systems
+  mended the test (5826f302, which holds the line, Creature's offer and
+  its own pack bars); it comes gated.
+- Meter 22:28Z: 41% of the five hours, 93% of the week.
