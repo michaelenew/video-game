@@ -30,6 +30,7 @@ mod blades;
 mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
+mod bredskin;
 mod brushwork;
 mod cairns;
 mod carapace;
@@ -58,6 +59,7 @@ mod hill;
 mod horns;
 mod hub;
 mod hud;
+mod hunter;
 mod impact;
 mod ink;
 mod inspect;
@@ -96,6 +98,7 @@ mod still;
 mod stream;
 mod swing;
 mod tended;
+mod thread;
 #[allow(dead_code)]
 mod touch;
 mod town;
@@ -379,6 +382,7 @@ fn main() {
         .add_plugins(ascend::AscendPlugin)
         .add_plugins(splash::SplashPlugin)
         .add_plugins(marks::MarksPlugin)
+        .add_plugins(thread::ThreadPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail
@@ -524,6 +528,7 @@ fn main() {
         // one above is full.
         .add_systems(Update, waders::place.after(sighted::update))
         // The Underfall's bred creatures, a box a part (`wild`).
+        .add_plugins(bredskin::BredSkinPlugin)
         .add_systems(Startup, wild::setup)
         .add_systems(Startup, sound::prepare_roar)
         .add_systems(Update, wild::place.after(sighted::update))
@@ -595,6 +600,11 @@ fn main() {
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
         .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        // The dying hunter on the Underfall's wake ledge.
+        .init_resource::<hunter::Hunter>()
+        .add_systems(Update, (hunter::spawn, hunter::pose).chain())
+        .add_systems(Update, hunter::shot.after(drive_camera))
+        .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
@@ -2196,6 +2206,25 @@ fn shot_bred(w: &mut World) {
         l.facing = turns.raw() as i16;
         l.age = 60;
         l.brain.rest = u16::MAX;
+        // `SHOT_BRED_MOVE=Gore,18`: held that many frames into that move,
+        // if it has one, to see a windup or a strike.
+        if let Some((name, frame)) = platform::env("SHOT_BRED_MOVE")
+            .as_deref()
+            .and_then(|s| s.split_once(','))
+        {
+            // `dead,0`: as its carcass is drawn.
+            if name == "dead" {
+                l.health = 0;
+            }
+            let (moves, n) = bred::moves_of(kind);
+            if let Some((index, m)) = moves[..n].iter().enumerate().find_map(|(i, m)| {
+                m.filter(|m| format!("{:?}", m.kind) == name)
+                    .map(|m| (i, m))
+            }) {
+                (l.act, l.index, l.dist) = (3, index as u8, m.reach.raw());
+                l.act_a = frame.parse().unwrap_or(0);
+            }
+        }
     }
     w.bred.live = posed;
 }

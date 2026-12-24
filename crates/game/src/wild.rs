@@ -250,9 +250,19 @@ pub fn setup(
 }
 
 /// The colour of a point, linear, as a vertex carries it.
-fn linear(c: brood::Rgb) -> [f32; 4] {
+pub(crate) fn linear(c: brood::Rgb) -> [f32; 4] {
     let l = LinearRgba::from(srgb(c));
     [l.red, l.green, l.blue, 1.0]
+}
+
+impl Coats {
+    /// The skin a body of `kind` wears, alive or dead: the grown body's
+    /// ([`crate::bredskin`]) as the boxes'.
+    pub(crate) fn skin_of(&self, kind: usize) -> &Handle<SkinMaterial> {
+        let hide = world::genome_of(kind).minors.hide;
+        let at = Hide::ALL.iter().position(|h| *h == hide).unwrap_or(0);
+        &self.alive[at]
+    }
 }
 
 impl KindSkin {
@@ -530,7 +540,7 @@ fn scalloped(p: Vec3, along_thin: bool) -> Vec3 {
 
 /// How a part's box is turned and how big it is: its unit box's `x` along its
 /// axis, `y` up and `z` across. `IDENTITY` and nothing for a box with no axis.
-fn placed(b: &PartBox) -> (Quat, Vec3) {
+pub(crate) fn placed(b: &PartBox) -> (Quat, Vec3) {
     let along = v(b.axes[0]).normalize_or_zero();
     let up = (v(b.axes[2]) - along * v(b.axes[2]).dot(along)).normalize_or_zero();
     if along == Vec3::ZERO || up == Vec3::ZERO {
@@ -628,8 +638,10 @@ const BLANK: PartBox = PartBox {
 };
 
 /// Put every box of every creature where its record says, awake or resting.
+#[allow(clippy::too_many_arguments)]
 pub fn place(
     sim: Res<crate::Sim>,
+    herd: Res<crate::bredskin::Herd>,
     mut coats: ResMut<Coats>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkinMaterial>>,
@@ -741,7 +753,10 @@ pub fn place(
             let painted = coats.skins[(l.kind as usize).min(ALL - 1)]
                 .as_ref()
                 .map_or(0, |s| s.parts.len());
-            (l, origin, painted)
+            // A grown body arriving for the kind hides its boxes, resting
+            // or not.
+            let grown = herd.draws(l.kind as usize) as usize * 2 * MAX_PARTS;
+            (l, origin, painted + grown)
         });
         if posed[body] == now {
             continue;
@@ -779,6 +794,12 @@ pub fn place(
             continue;
         }
         let kind = (live.kind as usize).min(ALL - 1);
+        // A grown body stands in for every box but the stone's
+        // (`crate::bredskin`).
+        if herd.draws(kind) && !b.name.starts_with("look.stone.") {
+            *visible = Visibility::Hidden;
+            continue;
+        }
         let skin = coats.skins[kind].as_ref();
         // A stone look is the stone's, and swells through a stone windup.
         let stone = live.alive() && b.name.starts_with("look.stone.");
@@ -816,6 +837,7 @@ pub fn place(
         if !moved[body] {
             continue;
         }
+        let kind = shown[body].map_or(0, |l| (l.kind as usize).min(ALL - 1));
         let seen = shown[body]
             .filter(|l| l.alive() && world::swarm_of(l).is_none())
             .and_then(|l| coats.skins[(l.kind as usize).min(ALL - 1)].as_ref())
@@ -829,7 +851,8 @@ pub fn place(
         let out = if side == 0 { -1.0 } else { 1.0 };
         let r = (size.y.min(size.z) * 0.5 * skin.eye.size).clamp(0.035, 0.24);
         // Forward and high on the side of the head, standing a little proud.
-        let mut at = Vec3::new(0.24, 0.14, 0.47 * out) * size;
+        let wide = herd.eye_out(kind);
+        let mut at = Vec3::new(0.24, 0.14, wide.unwrap_or(0.47) * out) * size;
         if pupil {
             at += Vec3::new(r * 0.25, 0.0, r * 0.62 * out);
         }

@@ -379,6 +379,13 @@ pub struct Crossfade {
     lean: crate::lean::Lean,
 }
 
+/// Frames a change of animation fades over.
+const FADE: f32 = 6.0;
+/// Frames for the change into a swimmer's hit or stagger. Six of them left the
+/// tread on screen for two frames after the blow, with the throw already
+/// dying: nothing braces a body in the water, so it goes at once.
+const BLOW_FADE: f32 = 2.0;
+
 /// How fast the drawn body turns side-on to a wall, and back: the share of
 /// what is left closed each second, as a rate. About a tenth of a second to
 /// most of the way.
@@ -391,7 +398,7 @@ impl Default for Crossfade {
             drawn: Pose::rest(),
             shape: Shape::MAX,
             left: 0.0,
-            length: 6.0,
+            length: FADE,
             speed: 0.0,
             travel: [0.0, 1.0],
             turn: 0.0,
@@ -423,6 +430,31 @@ impl Crossfade {
         // fade at the moment it happens; only the blending is eased.
         let shape = shape_of(input);
         let target = pose_for(input);
+        // **A blow on a swimmer shows at once** (`BLOW_FADE`): every other
+        // change takes the usual fade, a struck body falling back into the
+        // water among them.
+        let dry = shape_of(PoseInput {
+            swimming: false,
+            ..input
+        });
+        let blow = input.swimming
+            && matches!(
+                input.action,
+                Action::HitStun { .. } | Action::Stagger { .. }
+            );
+        let changed = shape != self.shape;
+        // Not on the first picture, and not the same blow crossing the surface.
+        let fresh = changed && blow && self.shape != dry && self.shape != Shape::MAX;
+        if changed {
+            self.length = if fresh { BLOW_FADE } else { FADE };
+        }
+        if fresh {
+            // Start a frame in, so the first picture of the blow already has
+            // half of it.
+            self.from = self.drawn;
+            self.shape = shape;
+            self.left = self.length - 1.0;
+        }
         let pose = self.blend_into(target, shape, dt);
         // Only a body on its feet doing nothing but moving leans into it:
         // an attack, a dodge or a flight carries its own weight.
@@ -466,13 +498,17 @@ impl Crossfade {
         // should look like one; stopping is momentum running out, and blending
         // a sprint into an idle in five frames looks like the character was
         // switched off rather than slowed down.
-        let rate = if input.speed > self.speed {
-            0.20
+        // A swimmer carried backward is not stroking: its eased speed goes
+        // toward nought, so it sculls upright and the dodge backward does not
+        // end lying forward into a crawl.
+        let speed = if input.swimming && crate::interp::swims_backward(input.travel) {
+            0.0
         } else {
-            0.075
+            input.speed
         };
+        let rate = if speed > self.speed { 0.20 } else { 0.075 };
         let k = (dt * 60.0 * rate).clamp(0.0, 1.0);
-        self.speed += (input.speed - self.speed) * k;
+        self.speed += (speed - self.speed) * k;
         input.eased_speed = self.speed;
         input.eased_travel = self.smooth_travel(input.travel, dt);
         input
@@ -1178,20 +1214,47 @@ fn swim_hit(input: PoseInput, left: u16) -> Pose {
     knocked(out, input, KNOCKED[usize::from(heavy)], amount)
 }
 
-/// Frames to one roll of a staggered swimmer.
-const REEL_FRAMES: u32 = 40;
+/// Frames to one roll of a staggered swimmer, and to one beat of its legs.
+const REEL_FRAMES: u16 = 24;
+const FLAIL_KICK_FRAMES: u16 = 14;
 
-/// Staggered in the water: the stagger's upper body, the whole of it
-/// floundering from side to side and tipped back.
+/// Staggered in the water: **floundering**. Tipped back and rolling, one arm
+/// thrown up as the other drops, the elbows bent, the legs kicking out of step
+/// to stay up. Never both arms out level, which read as balancing. Counted
+/// from the frame the stagger began, so every one starts the same way.
 fn swim_stagger(input: PoseInput, clip: Pose) -> Pose {
     if !input.swimming {
         return clip;
     }
-    let phase = (input.sim_frame % REEL_FRAMES) as f32 / REEL_FRAMES as f32;
-    let reel = (phase * std::f32::consts::TAU).sin();
-    let out = over_the_tread(input, clip);
-    let out = knocked(out, input, [0.0, 22.0, 0.0, 0.0, 0.0], reel);
-    knocked(out, input, [20.0, 0.0, 10.0, 40.0, 0.08], 1.0)
+    let tau = std::f32::consts::TAU;
+    let since = match input.action {
+        Action::Stagger { left } => input.stun_total.saturating_sub(left),
+        _ => 0,
+    };
+    let beat = |frames: u16| ((since % frames) as f32 / frames as f32 * tau).sin();
+    let reel = ((since % REEL_FRAMES) as f32 / REEL_FRAMES as f32 * tau).cos();
+    let kick = beat(FLAIL_KICK_FRAMES);
+    let mut out = over_the_tread(input, clip);
+    let mut arm = |upper: Joint, fore: Joint, up: f32| {
+        // `up` from one (flung over the head) to nought (down by the side).
+        out.set_degrees(upper, 0, 20.0 + 110.0 * up);
+        out.set_degrees(upper, 1, 16.0 + 10.0 * up);
+        out.set_degrees(upper, 2, 0.0);
+        out.set_degrees(fore, 0, 85.0 - 35.0 * up);
+    };
+    arm(Joint::ArmL, Joint::ForearmL, 0.5 + 0.5 * reel);
+    arm(Joint::ArmR, Joint::ForearmR, 0.5 - 0.5 * reel);
+    let mut leg = |thigh: Joint, shin: Joint, k: f32| {
+        // Knees apart and the swing kept short of a stride: from the side a
+        // wider one read as running.
+        out.set_degrees(thigh, 0, 18.0 + 22.0 * k);
+        out.set_degrees(thigh, 1, 16.0);
+        out.set_degrees(shin, 0, 58.0 - 26.0 * k);
+    };
+    leg(Joint::ThighL, Joint::ShinL, kick);
+    leg(Joint::ThighR, Joint::ShinR, -kick);
+    let out = knocked(out, input, [0.0, 22.0, 0.0, 0.0, 0.0], beat(REEL_FRAMES));
+    knocked(out, input, [20.0, 0.0, 10.0, 0.0, 0.08], 1.0)
 }
 
 /// Frames to one beat of a dodging swimmer's kick.
@@ -1199,12 +1262,16 @@ const KICK_FRAMES: u16 = 10;
 
 /// **A dodge in the water**: a burst along the surface, the body flat and
 /// streamlined, arms out ahead, kicking hard. Turned to the way it goes by the
-/// whole-body yaw (`interp`), so this is only ever drawn head first.
+/// whole-body yaw (`interp`), so it is only ever drawn head first. Backward,
+/// which is not turned to, it is [`swim_shove`].
 fn swim_dodge(input: PoseInput, left: u16) -> Pose {
     let float = sim::tuning::water_float().to_f32_for_render();
     let hip = crate::pose::reference().bone(Joint::Root).offset[1];
     let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
     let kick = ((left % KICK_FRAMES) as f32 / KICK_FRAMES as f32 * std::f32::consts::TAU).sin();
+    if crate::interp::swims_backward(input.travel) {
+        return swim_shove((float - 0.22) / scale - hip, kick);
+    }
     // The hips and the spine share the lie: neither bends far enough alone.
     Pose::rest()
         .hips(0.0, (float - 0.05) / scale - hip, 0.0)
@@ -1221,6 +1288,28 @@ fn swim_dodge(input: PoseInput, left: u16) -> Pose {
         .knee_l(8.0 + 24.0 * (1.0 - kick))
         .knee_r(8.0 + 24.0 * (1.0 + kick))
         .ankles(40.0, 0.0, 0.0)
+        .clamped(crate::pose::reference())
+}
+
+/// **The dodge backward**: a shove off, facing where it faced. The body leans
+/// back on the water, the legs come up and kick out in front, the arms stay
+/// reaching ahead, a little apart so they show past the trunk from behind, and
+/// the chin tucks to keep the eyes forward.
+fn swim_shove(hips: f32, kick: f32) -> Pose {
+    Pose::rest()
+        .hips(0.0, hips, 0.0)
+        .root(-34.0, 0.0, 0.0)
+        .spine(-6.0, 0.0, 0.0)
+        .neck(12.0, 0.0, 0.0)
+        .head(20.0, 0.0, 0.0)
+        .shoulder_l(62.0, 22.0, 0.0)
+        .shoulder_r(62.0, 22.0, 0.0)
+        .elbows(14.0)
+        .hip_l(44.0 + 20.0 * kick, 5.0, 0.0)
+        .hip_r(44.0 - 20.0 * kick, 5.0, 0.0)
+        .knee_l(10.0 + 22.0 * (1.0 - kick))
+        .knee_r(10.0 + 22.0 * (1.0 + kick))
+        .ankles(35.0, 0.0, 0.0)
         .clamped(crate::pose::reference())
 }
 

@@ -300,6 +300,33 @@ mod host {
         }
     }
 
+    /// A file's bytes, or none.
+    #[cfg(test)]
+    pub fn read_bytes(p: &std::path::Path) -> Vec<u8> {
+        std::fs::read(p).unwrap_or_default()
+    }
+
+    /// The names of the files in a folder.
+    #[cfg(test)]
+    pub fn files_in(p: &std::path::Path) -> Vec<String> {
+        std::fs::read_dir(p)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned()))
+            .collect()
+    }
+
+    /// [`write_to`] for a file that is not text: a baked body.
+    #[cfg(test)]
+    pub fn write_bytes(p: &std::path::Path, bytes: &[u8], what: &str) {
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Err(e) = std::fs::write(p, bytes) {
+            eprintln!("could not save {what} to {}: {e}", p.display());
+        }
+    }
+
     pub fn load_settings() -> Option<String> {
         read_from(&path("settings.conf", "ARENA_SETTINGS")?)
     }
@@ -686,6 +713,9 @@ pub use host::{
 /// A sheet a test draws, written where a person can look at it.
 #[cfg(test)]
 pub use host::write_to;
+/// A baked body, written and checked by its tests.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub use host::{files_in, read_bytes, write_bytes};
 
 // ---------------------------------------------------------------------------
 

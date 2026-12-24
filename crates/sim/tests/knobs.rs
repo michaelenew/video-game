@@ -273,6 +273,10 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
+        "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
+    ),
+    (
         "pub const SEEN_FROM: Fx = Fx::from_int(600)",
         "What the pictures draw, in `breed::world`: how far off a bred creature is drawn and so counts as seen when one is put back to rest. Past the length of the Underfall and into the valley's fog; a smaller number is a creature that pops, not a different feel (`tests/no_pops.rs`).",
     ),

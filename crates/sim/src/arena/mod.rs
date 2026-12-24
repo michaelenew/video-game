@@ -664,6 +664,71 @@ impl Solid {
         }
     }
 
+    /// A round stone narrower at its foot than at its top.
+    fn narrows_down(&self) -> bool {
+        matches!(self.shape, Shape::Round { bottom, top, .. } if bottom.raw() < top.raw())
+    }
+
+    /// **Its rim as somebody at (x, z) meets it**: the nearest point of the
+    /// top's outline, the way out of it there, and how far out of it (x, z)
+    /// is -- less than nought under the top. `None` from a ring's hole and
+    /// from the very middle of a disc, which have no nearest rim.
+    fn rim_from(&self, x: Fx, z: Fx) -> Option<((Fx, Fx), V3, Fx)> {
+        let (ex, ez) = self.nearest_on_top(x, z);
+        let gap = V3::new(x.sub(ex), Fx::ZERO, z.sub(ez));
+        let d = crate::math::wide_flat_len(gap);
+        if d.raw() > 0 {
+            let out = V3::new(gap.x.div(d), Fx::ZERO, gap.z.div(d));
+            return Some(((ex, ez), out, d));
+        }
+        // Over (or under) the top: out by the nearest side.
+        let side = |x: Fx, z: Fx, half: Fx, wide: Fx| {
+            let sign = |v: Fx| if v.raw() < 0 { Fx::ONE.neg() } else { Fx::ONE };
+            let (dx, dz) = (half.sub(x.abs()), wide.sub(z.abs()));
+            if dx.raw() <= dz.raw() {
+                (sign(x), Fx::ZERO, dx)
+            } else {
+                (Fx::ZERO, sign(z), dz)
+            }
+        };
+        let (mx, mz) = self.middle();
+        let (nx, nz, deep) = match self.shape {
+            Shape::Box => {
+                let half = self.max.x.sub(mx);
+                side(x.sub(mx), z.sub(mz), half, self.max.z.sub(mz))
+            }
+            Shape::Round {
+                bottom,
+                top,
+                hollow,
+            } => {
+                let (dx, dz) = (x.sub(mx), z.sub(mz));
+                let from = crate::math::wide_flat_len(V3::new(dx, Fx::ZERO, dz));
+                if hollow.raw() > 0 || from.raw() <= SKIN.raw() {
+                    return None;
+                }
+                let rim = self.radius_at(bottom, top, self.max.y);
+                (dx.div(from), dz.div(from), rim.sub(from))
+            }
+            Shape::Turned {
+                half,
+                half_wide,
+                cos,
+                sin,
+            } => {
+                let (lx, lz) = self.local(x, z, cos, sin);
+                let (nx, nz, deep) = side(lx, lz, half, half_wide);
+                (
+                    nx.mul(cos).sub(nz.mul(sin)),
+                    nx.mul(sin).add(nz.mul(cos)),
+                    deep,
+                )
+            }
+        };
+        let at = (x.add(nx.mul(deep)), z.add(nz.mul(deep)));
+        Some((at, V3::new(nx, Fx::ZERO, nz), deep.neg()))
+    }
+
     /// How far (x, z) is outside its footprint at height `y`, flat: zero
     /// inside. For a box, the larger of the two flat distances, as the
     /// ceilings always measured it.
@@ -1225,6 +1290,9 @@ pub struct Resolved {
     pub wall_normal: V3,
 }
 
+/// How finely a clear spot is felt for, out from a face ([`Terrain::lean_out`]).
+const FEEL_ALONG: Fx = Fx::ratio(1, 10);
+
 /// **An edge a body can hang from** (2026-10-16, `state::catch_a_ledge`):
 /// where the hands close -- on the rim of a solid's top, at its height -- and
 /// which way the face under it looks, level and out of the solid, a unit
@@ -1233,13 +1301,17 @@ pub struct Resolved {
 pub struct Edge {
     pub at: V3,
     pub normal: V3,
+    /// How much further out than a sheer face would hold it the body hangs,
+    /// where the rock under the rim comes out past it.
+    pub out: Fx,
 }
 
 impl Edge {
     /// Where a body hanging from it stands in the air: a body's radius and
-    /// two skins out from the face, its feet `depth` under the top.
+    /// two skins out from the face (and [`Edge::out`]), its feet `depth`
+    /// under the top.
     pub fn hang(self, depth: Fx) -> V3 {
-        let out = t::body_radius().add(SKIN).add(SKIN);
+        let out = t::body_radius().add(SKIN).add(SKIN).add(self.out);
         V3::new(
             self.at.x.add(self.normal.x.mul(out)),
             self.at.y.sub(depth),
@@ -2567,50 +2639,175 @@ impl Terrain {
 
     /// **The edge a fighter at `pos` could take hold of** (2026-10-16,
     /// `state::catch_a_ledge`): the rim of a solid's top whose height above
-    /// the feet is between `lo` and `hi`, with the body fully off it -- its
-    /// middle at least its radius from the rim, flat -- and no further than
-    /// its radius and `reach`. The nearest such rim
-    /// wins, the first in order among equals.
+    /// the feet is between `lo` and `hi`, no further from the body than its
+    /// radius and `reach`. The nearest such rim wins, the first in order among
+    /// equals.
     ///
-    /// **Only an edge a body fits beside.** A body hanging from it `depth`
-    /// under the top has nothing solid in it and no ground above its feet --
-    /// which is also what tells a real edge from a seam between two boxes
-    /// laid side by side. Nothing is asked about the top: an edge with no room
-    /// over it is still one to hang from and go along hand over hand, and
-    /// whether it can be climbed is [`Terrain::room_on_top`]'s question, asked
-    /// when the climb is. Only a solid's top is a ledge: land too steep to
-    /// climb is a slope, as it is to the wall slide.
+    /// **An edge is a hold because it is an edge** (2026-12-23, the owner: "a
+    /// ledge can be grabbed because it's a ledge"): a top with a face under it.
+    /// Whether the hanging body has room beside the rock is not asked. Until
+    /// then it was, and a stone that widened downward, had a second rock
+    /// locked into it or a lump under its rim refused in silence. So:
+    ///
+    /// - **Where the rock comes out under the rim, she hangs out from it**, as
+    ///   far as `tuning::ledge_lean` and no further than she must
+    ///   ([`Edge::out`]). Where not even that is clear she hangs all the same,
+    ///   her body against the rock and into it: a hold is never refused.
+    /// - **Held off by the rock, she reaches in as far** as she would hang out.
+    /// - **Under an overhang** the rim is over or behind her: it is taken from
+    ///   up to `tuning::ledge_under` inside it.
+    ///
+    /// The last two are holds for the top they lead to, so only where there is
+    /// room to stand on it ([`Terrain::room_on_top`]). A sheer edge a body fits
+    /// beside is one whatever is over it, to go along hand over hand.
+    ///
+    /// What is not an edge: a seam between two tops within a step of each
+    /// other; and one with somewhere to stand less than a hang below it, which
+    /// is a step down.
+    /// Only a solid's top is a ledge: land too steep to climb is a slope, as
+    /// it is to the wall slide.
     pub fn ledge_near(&self, pos: V3, lo: Fx, hi: Fx, reach: Fx, depth: Fx) -> Option<Edge> {
         let radius = t::body_radius();
         let height = t::body_height();
-        let out = radius.add(reach);
+        let near = radius.add(reach);
+        let far = near.add(t::ledge_lean());
         let mut best: Option<(Fx, Edge)> = None;
-        for s in self.around(pos, out) {
+        for s in self.around(pos, far) {
             let top = s.max.y;
             let rel = top.sub(pos.y);
             if rel.raw() < lo.raw() || rel.raw() > hi.raw() {
                 continue;
             }
-            let (ex, ez) = s.nearest_on_top(pos.x, pos.z);
-            let gap = V3::new(pos.x.sub(ex), Fx::ZERO, pos.z.sub(ez));
-            let d = crate::math::wide_flat_len(gap);
-            // Fully off it: no part of the body over the top.
-            if d.raw() < radius.raw() || d.raw() > out.raw() {
+            let Some(((ex, ez), normal, d)) = s.rim_from(pos.x, pos.z) else {
                 continue;
-            }
-            if best.is_some_and(|(b, _)| b.raw() <= d.raw()) {
-                continue;
-            }
-            let edge = Edge {
-                at: V3::new(ex, top, ez),
-                normal: V3::new(gap.x.div(d), Fx::ZERO, gap.z.div(d)),
             };
-            let hang = edge.hang(depth);
-            if headroom(self, hang, radius, height) && self.floor_below(hang).raw() < hang.y.raw() {
-                best = Some((d, edge));
+            if d.raw() > far.raw() || d.raw() < t::ledge_under().neg().raw() {
+                continue;
             }
+            // Inside the rim only where it is the stone itself that goes in
+            // under it: a slab she is under is a ceiling.
+            // (A body pressed against a turned slab is left a hair inside a
+            // radius of it by the rounding: that is beside it. Read as over
+            // the top, holding into a ledge was what refused it.)
+            let inside = d.raw() < radius.sub(SKIN).raw();
+            if inside && !s.narrows_down() {
+                continue;
+            }
+            // How far from where she would hang.
+            let off = d.sub(radius).abs();
+            if best.is_some_and(|(b, _)| b.raw() <= off.raw()) {
+                continue;
+            }
+            let mut edge = Edge {
+                at: V3::new(ex, top, ez),
+                normal,
+                out: Fx::ZERO,
+            };
+            // **A face under it**: a body's radius out from the rim the
+            // ground is more than a step down. Two boxes side by side are one
+            // floor.
+            let beyond = edge
+                .at
+                .add(normal.scale(radius))
+                .sub(V3::new(Fx::ZERO, SKIN, Fx::ZERO));
+            if self.ground_under(beyond).raw() > top.sub(t::step_over()).raw() {
+                continue;
+            }
+            // **Somewhere to stand right there is a step down**, not a hang.
+            let hang = edge.hang(depth);
+            if self.stands_under(hang) {
+                continue;
+            }
+            let fits = headroom(self, hang, radius, height);
+            // Further than an arm's reach only for a body the rock holds off:
+            // one that could come no nearer.
+            if d.raw() > near.raw()
+                && (fits || headroom(self, pos.sub(normal.scale(FEEL_ALONG)), radius, height))
+            {
+                continue;
+            }
+            // Beside the rock, or in under the rim, it is a hold for the top
+            // it leads to: a strip with no room to stand on is none. (A sheer
+            // edge with no room over it is hung from and gone along.)
+            if (!fits || inside) && !self.room_on_top(edge) {
+                continue;
+            }
+            if !fits {
+                edge.out = self.lean_out(edge, depth);
+                if self.stands_under(edge.hang(depth)) {
+                    continue;
+                }
+            }
+            best = Some((off, edge));
         }
         best.map(|(_, e)| e)
+    }
+
+    /// Is there a floor at or over the feet of a body hanging at `hang`, with
+    /// room to stand on it?
+    fn stands_under(&self, hang: V3) -> bool {
+        let floor = self.floor_below(hang);
+        floor.raw() >= hang.y.raw()
+            && headroom(
+                self,
+                V3::new(hang.x, floor, hang.z),
+                t::body_radius(),
+                t::body_height(),
+            )
+    }
+
+    /// Has a body hanging from `edge` clear air to hang in?
+    pub fn hangs_clear(&self, edge: Edge, depth: Fx) -> bool {
+        headroom(self, edge.hang(depth), t::body_radius(), t::body_height())
+    }
+
+    /// How far out from a sheer face's hang a body has to be to hang from
+    /// `edge` clear of the rock, up to `tuning::ledge_lean`; nought, against the
+    /// face, where that is not enough.
+    fn lean_out(&self, edge: Edge, depth: Fx) -> Fx {
+        let radius = t::body_radius();
+        let height = t::body_height();
+        let mut out = FEEL_ALONG;
+        while out.raw() <= t::ledge_lean().raw() {
+            if headroom(self, Edge { out, ..edge }.hang(depth), radius, height) {
+                return out;
+            }
+            out = out.add(FEEL_ALONG);
+        }
+        Fx::ZERO
+    }
+
+    /// **Where a body that lets go of `edge` starts to fall**: where it hung,
+    /// or, if there was rock there, the first clear spot out from the face --
+    /// so nothing has to push it out of a stone.
+    pub fn let_go_at(&self, edge: Edge, depth: Fx) -> V3 {
+        let hang = edge.hang(depth);
+        let radius = t::body_radius();
+        (0..30)
+            .map(|k| hang.add(edge.normal.scale(FEEL_ALONG.mul(Fx::from_int(k)))))
+            .find(|at| headroom(self, *at, radius, t::body_height()))
+            .unwrap_or(hang)
+    }
+
+    /// **Where a body that climbs `edge` ends up standing**: on its top, or on
+    /// one no more than a step over it that covers the same spot (a stone's
+    /// second rock a hand under the first), if there is room to stand there.
+    pub fn foothold(&self, edge: Edge) -> Option<V3> {
+        let radius = t::body_radius();
+        let mut stand = edge.stand();
+        let most = stand.y.add(t::step_over());
+        if !supported_among(self, stand, radius) {
+            return None;
+        }
+        for s in self.around(stand, radius) {
+            if s.max.y.raw() > stand.y.raw()
+                && s.max.y.raw() <= most.raw()
+                && s.over(stand.x, stand.z, radius)
+            {
+                stand.y = s.max.y;
+            }
+        }
+        headroom(self, stand, radius, t::body_height()).then_some(stand)
     }
 
     /// **Can a body climb up on to this edge's top**: is there a top under
@@ -2619,9 +2816,7 @@ impl Terrain {
     /// shelf under a roof, a lip in a wall -- is hung from and gone along,
     /// never climbed.
     pub fn room_on_top(&self, edge: Edge) -> bool {
-        let stand = edge.stand();
-        let radius = t::body_radius();
-        supported_among(self, stand, radius) && headroom(self, stand, radius, t::body_height())
+        self.foothold(edge).is_some()
     }
 
     /// **Is something hung over where a body would stand** on this edge's
@@ -2653,6 +2848,9 @@ impl Terrain {
                 // Over the top, not standing up through it: a wall beside a
                 // rim runs down past it.
                 && s.min.y.raw() >= stand.y.sub(SKIN).raw()
+                // And over the hands: a rock standing back from the rim is a
+                // wall on a strip, with the sky over it.
+                && s.outside_at(edge.at.x, edge.at.z, head.min(s.max.y)).raw() <= SKIN.raw()
         })
     }
 

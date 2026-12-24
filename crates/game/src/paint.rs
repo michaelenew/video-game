@@ -81,6 +81,36 @@ impl Sway {
     }
 }
 
+pub use press::{PRESSED, Press};
+
+/// Its own module for the allowance: what `ShaderType` derives defines a
+/// check it never calls.
+mod press {
+    #![allow(dead_code)]
+    use bevy::prelude::*;
+    use bevy::render::render_resource::ShaderType;
+
+    /// The most places the grass is pressed at once.
+    pub const PRESSED: usize = 32;
+
+    /// Places the grass is pressed: `x`, `z` (the place's metres), radius and
+    /// strength each, the box round them all, and how many there are.
+    #[derive(ShaderType, Reflect, Debug, Clone, Copy, PartialEq)]
+    pub struct Press {
+        pub bounds: Vec4,
+        pub count: UVec4,
+        pub at: [Vec4; PRESSED],
+    }
+
+    impl Press {
+        pub const NONE: Press = Press {
+            bounds: Vec4::ZERO,
+            count: UVec4::ZERO,
+            at: [Vec4::ZERO; PRESSED],
+        };
+    }
+}
+
 /// A flat-lit material: its colour times the vertex colour, lit by the
 /// scene's lights and nothing else.
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
@@ -129,6 +159,10 @@ pub struct Paint {
     #[texture(7)]
     #[sampler(8)]
     pub glow_map: Handle<Image>,
+    /// **Where the grass is pressed down** (`crate::thread`), read by the
+    /// ground cover's vertex stage alone (`cover.wgsl`).
+    #[uniform(0)]
+    pub press: Press,
     /// Which [`Paint::shade`] this was last told (`still::Maps`).
     pub stamp: u32,
     /// Drawn from both sides: the land's tiles, whose skirts face out
@@ -171,6 +205,7 @@ impl Paint {
             windowed: false,
             ghost: false,
             sway: Sway::None,
+            press: Press::NONE,
         }
     }
 
@@ -225,6 +260,7 @@ impl Paint {
             windowed: false,
             ghost: false,
             sway: Sway::None,
+            press: Press::NONE,
         }
     }
 }
