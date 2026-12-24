@@ -228,6 +228,10 @@ pub const SECTIONS: &[Section] = &[
                 "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
+                "--hits both, ?hits=both",
+                "On trial: how a hit is shown. stream puts a number beside whatever you strike and thins the creatures' bars, body has the struck body show it, both does both, off is the game as it is.",
+            ),
+            e(
                 "Click / Esc",
                 "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Settings, Everything else, Leave. With somebody else in the game it goes on behind the menu.",
             ),

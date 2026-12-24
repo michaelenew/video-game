@@ -167,3 +167,38 @@ fn a_thrown_blade_that_lands_is_its_throwers() {
     }
     assert!(landed > 0, "no blade landed at any turn");
 }
+
+#[test]
+#[ignore = "which presses to film"]
+fn which_presses() {
+    let classes = [Class::Champion];
+    for class in classes {
+        for (n, bits) in [("L", Input::LEFT), ("M", Input::MIDDLE), ("R", Input::RIGHT)] {
+            for walk in [150, 160, 170, 180, 190, 200, 220] {
+                let mut w = World::hunt_of([class; 2], SpeciesId::RIDGEBACK);
+                let mut h = Hits::default();
+                let (mut said, mut n9, mut miss) = (String::new(), 0, 0);
+                for f in 0..500 {
+                    let mut all = [Input::default(); MAX_PLAYERS];
+                    let aim = {
+                        let (m, p) = (w.monsters[0].map(|m| m.pos), w.players[0].pos);
+                        let _ = (m, p);
+                        0
+                    };
+                    let keys = if f < walk { Input::W } else if f % 8 < 4 { bits } else { 0 };
+                    all[0] = Input::aimed(keys, aim);
+                    w.advance(all);
+                    h.frame(&w, 0, 60);
+                    if h.miss() == 1.0 { miss += 1; }
+                    for s in 0..view::bars::SLOTS {
+                        if let Some(b) = h.struck(s).filter(|b| b.ago == 0) {
+                            said += &format!("{}@{f} ", b.amount);
+                            n9 += 1;
+                        }
+                    }
+                }
+                println!("{class:?} {n} walk {walk}: {n9} hits {miss} misses: {}", &said[..said.len().min(170)]);
+            }
+        }
+    }
+}
