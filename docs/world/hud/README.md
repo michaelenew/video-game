@@ -18,12 +18,13 @@ words are the simulation's (`moves::clicks`, `Carry::click_words`).
 | [before-recruit](before-recruit.jpg) | the before: two empty meters, pips, a score, the kit sentence, the readout; no button named |
 | [recruit-bare](recruit-bare.jpg) | stood 110 m from the wake ledge so that nobody is speaking; the wagon's cue is alone at the left, far from the tiles |
 | [recruit-bare-480](recruit-bare-480.jpg) | the place's name and the wagon's cue crowd the middle of a small screen |
-| [recruit-spear](recruit-spear.jpg) | from before the drawn mouse (letters on the tiles); the spear taken |
-| [recruit-take](recruit-take.jpg) | from before the drawn mouse; the light posts over the gear are louder than the line |
-| [champion](champion.jpg) | the meters and `Hit:` pips are far from the tiles and unlabelled; `Hit:` crowds its first pip |
-| [champion-480](champion-480.jpg) | **not fixed**: the `Hit:` pips still run into the first tile |
-| [blood-mage](blood-mage.jpg) | from before the drawn mouse; its heart meter is a bare line at the left with no word |
-| [blood-mage-480](blood-mage-480.jpg) | **not fixed**: the heart meter still crosses the first tile |
+| [recruit-spear](recruit-spear.jpg) | the spear taken: nothing but the tile says so |
+| [recruit-take](recruit-take.jpg) | beside the gear (the jerkin is the nearest piece); the light posts over the gear are louder than the line |
+| [champion](champion.jpg) | the meters and `Hit:` pips are far from the tiles and unlabelled |
+| [champion-480](champion-480.jpg) | clear of the tiles now; the meters stand beside the crosshair's left, mid-screen |
+| [blood-mage](blood-mage.jpg) | its heart meter is a bare line at the left with no word |
+| [blood-mage-480](blood-mage-480.jpg) | the same bare line, clear of the tiles |
+| [creature-list](creature-list.jpg) | the list in columns beside "Everything else", taken with the HUD forced on: **a player alone never sees it**, since the stopped game now hides the whole HUD; it is dim over the pale sky; the menu window is egui's own face |
 
 Also wrong everywhere: the tiles show the standing tap only, so a held button,
 a jump attack, the air and the `Q`/`E` abilities are named nowhere (but

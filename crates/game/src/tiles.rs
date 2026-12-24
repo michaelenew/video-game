@@ -182,7 +182,7 @@ pub fn setup(mut commands: Commands) {
         });
 }
 
-#[allow(clippy::type_complexity)] // a Bevy system
+#[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn update(
     sim: Res<crate::Sim>,
     screen: Query<&Window, With<PrimaryWindow>>,
