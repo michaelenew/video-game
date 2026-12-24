@@ -68,7 +68,7 @@ class WalkReport(unittest.TestCase):
         out = subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp],
                              capture_output=True, text=True).stdout
         self.assertIn("**Hands mode**", out)
-        self.assertIn("**Hops**: 3 (made 1, missed 1, by the hands 1, in the water 0)", out)
+        self.assertIn("**Hops**: 3 (made 1, landed 0, missed 1, by the hands 1, in the water 0)", out)
         self.assertIn("missed: from @10,20 y5 to @13,20 y1", out)
         self.assertIn("missed again from the same place: 2 from @10,20 y5", out)
 

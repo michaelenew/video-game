@@ -114,8 +114,8 @@ def hop_lines(steps):
     if not hops:
         return []
     count = lambda w: sum(1 for h in hops if h[0] == w)
-    out = ["- **Hops**: %d (made %d, missed %d, by the hands %d, in the water %d)" % (
-        len(hops), count("made"), count("missed"), count("hands"), count("water"))]
+    out = ["- **Hops**: %d (made %d, landed %d, missed %d, by the hands %d, in the water %d)" % (
+        len(hops), count("made"), count("landed"), count("missed"), count("hands"), count("water"))]
     misses = [h for h in hops if h[0] in ("missed", "hands", "water")]
     for word, a, b in misses[:12]:
         out.append("  - %s: from @%.0f,%.0f y%.0f to @%.0f,%.0f y%.0f" % (

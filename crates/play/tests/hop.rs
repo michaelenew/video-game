@@ -110,11 +110,11 @@ fn a_hop_is_told_against_what_was_aimed_at() {
     assert!(r.contains("you are on it"), "{r}");
     let mut short = floor();
     let r = short.run(&format!("hop at {:.2} {z0:.2} run 1m hold 0.4s", x1 + 3.0));
-    assert!(first_line(&r).starts_with("hop 1: missed"), "{r}");
+    assert!(first_line(&r).starts_with("hop 1: landed"), "{r}");
     assert!(r.contains("short by"), "{r}");
     let tally = short.run("hops");
-    assert!(tally.contains("made 0, missed 1"), "{tally}");
-    assert!(made.run("hops").contains("made 1, missed 0"));
+    assert!(tally.contains("made 0, landed 1, missed 0"), "{tally}");
+    assert!(made.run("hops").contains("made 1, landed 0, missed 0"));
     // Same commands, same world.
     let (a, one) = again(x1);
     let (b, two) = again(x1);
