@@ -19,7 +19,8 @@
 #   environment   SHOT_* DEMO DEBUG_OVERLAY OVEN OVEN_SEARCH BIND_POSE
 #                 BRED_* GROWN_* ARENA_SETTINGS ARENA_TROPHIES ARENA_CHECKOUT
 #   files         a --replay file; ~/.config/arena/
-# Everything else needs one: Rust, every .wgsl shader, paper.jpg, tuned.rs (a
+# Everything else needs one: Rust, every .wgsl shader, paper.jpg, the fonts
+# (assets/fonts/), tuned.rs (a
 # tuning number changed by hand), and the simulation's data files.
 #
 # The commit the binary calls itself (ARENA_BUILD, used to match two players
@@ -51,7 +52,8 @@ key() {
           p = d[i] "/"
           if (index($0, p) == 1) {
             r = substr($0, length(p) + 1)
-            if (r ~ /^(tests|examples|benches)\// || (d[i] == "crates/game" && r ~ /^assets\//)) next
+            # The fonts are compiled in; the other assets are read as it runs.
+            if (r ~ /^(tests|examples|benches)\// || (d[i] == "crates/game" && r ~ /^assets\// && r !~ /^assets\/fonts\//)) next
           }
         }
         print }' |

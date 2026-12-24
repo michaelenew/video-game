@@ -16,6 +16,7 @@ pub mod camcheck;
 pub mod camera;
 pub mod clips;
 pub mod dodge;
+pub mod hud;
 pub mod hunter;
 pub mod ik;
 pub mod interp;
