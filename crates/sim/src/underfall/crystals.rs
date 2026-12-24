@@ -276,11 +276,15 @@ fn build() -> Vec<Cluster> {
                 over_water,
             })
         })
+        // The climb's rests' lights, growing up: delete this line to take
+        // them out.
+        .chain(super::seam::lights())
         .collect()
 }
 
 /// **The table**, built once: every cluster on the roof, on its cracks
-/// ([`super::geology`]), the great ones first.
+/// ([`super::geology`]), the great ones first; and after them the lights of
+/// the climb's rests ([`super::seam::lights`]), which grow up.
 pub fn table() -> &'static [Cluster] {
     static TABLE: OnceLock<Vec<Cluster>> = OnceLock::new();
     crate::lazy::table(&TABLE, build)
@@ -296,14 +300,14 @@ mod tests {
         assert!(t.len() > 150, "{} clusters", t.len());
         assert_eq!(t, build().as_slice());
         assert!(t.len() < 350, "{} clusters", t.len());
-        for c in t {
+        // The rests' lights stand in the hole, on stone, and grow up.
+        for c in t.iter().filter(|c| c.dir.y.raw() < 0) {
             let (x, z) = (c.at.x.raw() >> 16, c.at.z.raw() >> 16);
             assert!(!near_a_hole(x, z, HOLE_CLEAR), "({x}, {z}) is at a hole");
             assert!(
                 !within_outline(x, z, FALL_CLEAR, rent::FALL_HOLE),
                 "({x}, {z}) is within {FALL_CLEAR} m of the fall's hole"
             );
-            assert!(c.dir.y.raw() < 0, "grows up");
         }
     }
 }

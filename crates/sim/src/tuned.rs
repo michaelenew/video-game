@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 1071] = [
+pub const SCALARS: [i32; 1074] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -1073,6 +1073,9 @@ pub const SCALARS: [i32; 1071] = [
            47841, // bred_creatures.a_haunch_or_a_shoulder_is_this_much_as_thick_across_as_it_is_deep = 0.73
            65536, // bred_creatures.a_haunch_is_no_deeper_than_this_many_times_the_trunk_at_its_deepest = 1
            65536, // bred_creatures.the_pillars_under_a_body_stood_up_taper_by_this_much_of_the_rule = 1
+               8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
+              26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
+          262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4
           589824, // light_catches.caught_this_far_under_the_last_footing_(m) = 9
              120, // light_catches.being_drawn_back_takes,_at_the_least = 120
          1638400, // light_catches.being_drawn_back_is_never_faster_than_(m/s) = 25

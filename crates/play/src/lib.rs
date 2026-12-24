@@ -28,6 +28,7 @@ mod observe;
 mod path;
 mod reach;
 mod round;
+mod seam;
 mod seen;
 mod strip;
 pub use strip::KEEP as STRIP_KEEP;

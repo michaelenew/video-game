@@ -454,12 +454,19 @@ fn swimming_is_said_before_it_is_done() {
     look_round(&mut s);
     let r = s.run("go 8 575 40s");
     plain(&r);
+    let mut end = r.clone();
+    // Something new in sight stops a walk to say so, and is no part of this.
+    for _ in 0..3 {
+        if reason(&end) == "new" {
+            end = s.run("go 8 575 40s");
+        }
+    }
     let first = r.lines().next().unwrap_or("");
     assert!(
         first.starts_with("note: the only way to 8,575 is through deep water"),
         "the reply opens by saying so: {r}"
     );
-    assert_eq!(reason(&r), "arrived", "{r}");
+    assert_eq!(reason(&end), "arrived", "{r}{end}");
     // And with it said, no note: the tester knew.
     stand(&mut s, ax, az - 3.0);
     let r = s.run("go 8 575 swim 40s");

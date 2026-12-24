@@ -43,6 +43,7 @@ side() {
 }
 
 step format target/gate-fmt.log cargo fmt --all --check || fails+=(format)
+step "one build" target/gate-one.log ./scripts/one-build.sh || fails+=("one build")
 side &
 beside=$!
 step tests target/gate-tests.log ./scripts/test-all.py --not-timed || fails+=(tests)

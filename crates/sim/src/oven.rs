@@ -1767,6 +1767,11 @@ scalars! {
     BredRootFlat,     "Bred creatures", "A haunch or a shoulder is this much as thick across as it is deep", Fixed, fx(1,4), fx(3,2);
     BredRootCap,      "Bred creatures", "A haunch is no deeper than this many times the trunk at its deepest", Fixed, fx(1,2), fx(3,1);
     BredFleshUpright, "Bred creatures", "The pillars under a body stood up taper by this much of the rule", Fixed, 0, fx(3,1);
+    // **The climb out of the water, and the stroke** (2026-12-24, the owner:
+    // "you just appear on the land"; `state::climb_from_the_water`).
+    WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
+    WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
+    WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
     // Light catches, stone carries (`crate::catch`, the Underfall's climb).
     // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
     CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);

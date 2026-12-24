@@ -1966,6 +1966,11 @@ pub fn course() -> &'static Course {
     })
 }
 
+/// West of this and north of that, map centimetres, the old foot's boulders
+/// go when the one-minute climb is laid.
+const WEST_OF: i32 = -500;
+const NORTH_OF: i32 = 54500;
+
 /// Where the one-minute climb lets a fighter off, on the lid.
 fn way_out() -> Stand {
     let ((x, z), half) = super::seam::OUT;
@@ -1983,7 +1988,14 @@ fn way_out() -> Stand {
 /// branch leaves it. The slabs that carry from rest to rest are drifts.
 fn laid(mut c: Course, footing: usize) -> Course {
     let gone: Vec<bool> = (0..c.stands.len())
-        .map(|i| i < footing && c.stands[i].sort == Sort::Float)
+        .map(|i| {
+            let s = &c.stands[i];
+            // And the three boulders west of the lookout, which look like
+            // steps beside the first one and now lead nowhere.
+            i < footing
+                && (s.sort == Sort::Float
+                    || (s.sort == Sort::Boulder && s.at.0 < WEST_OF && s.at.1 > NORTH_OF))
+        })
         .collect();
     // Each kept stand's new place.
     let mut to = vec![0; c.stands.len()];
@@ -2017,18 +2029,9 @@ fn laid(mut c: Course, footing: usize) -> Course {
         c.stands
             .push(hung(s.at, s.top, form, Tier::Line, sort, s.deep));
     }
-    let top = c.stands[c.lookout].top;
-    c.marks = [
-        (Spot::Lit, 130, 130),
-        (Spot::Dark, -130, 130),
-        (Spot::Cache, -130, -130),
-    ]
-    .iter()
-    .map(|&(spot, x, z)| Mark {
-        spot,
-        at: (CENTRE.0 + x, top, CENTRE.1 + z),
-    })
-    .collect();
+    // **Light means "this way" and nothing else**: no crystal, lit or dark,
+    // on the lookout or a ledge (`super::seam`'s are the rests').
+    c.marks = Vec::new();
     c
 }
 

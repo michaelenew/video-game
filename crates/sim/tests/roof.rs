@@ -155,7 +155,13 @@ fn every_crystal_hangs_from_the_roof() {
     let land = layout::land();
     let table = crystals::table();
     assert!(table.len() > 150);
-    for c in table {
+    // Or stands on a rest of the climb (`underfall::seam`), growing up.
+    let (stood, roof): (Vec<&crystals::Cluster>, Vec<&crystals::Cluster>) =
+        table.iter().partition(|c| c.dir.y.raw() > 0);
+    for c in stood {
+        assert!(sim::underfall::seam::lights().any(|l| l == *c), "{c:?}");
+    }
+    for c in roof {
         // The lowest rock over it, hidden boxes (the lid's) included, and off
         // the seams between boxes: a cluster is a few metres across.
         let (x, z) = (c.at.x, c.at.z);
