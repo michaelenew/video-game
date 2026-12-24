@@ -2784,3 +2784,19 @@ Underfall round 13 goes now.
   mended the test (5826f302, which holds the line, Creature's offer and
   its own pack bars); it comes gated.
 - Meter 22:28Z: 41% of the five hours, 93% of the week.
+
+## 2026-12-24 23:34 UTC — The teacher on the way merged, with Systems' pack bars
+
+- Merged whole: `claude/world-systems` 5826f302, which holds
+  Creature's decd46e7 (the teacher at (56, 94) on the main way, 295
+  bodies of 16 kinds within 40 m of the opening walk, a swarm's rush
+  told, rows 21/25/28 at a carcass), the mended test, and Systems'
+  9b7b0346 (bars stay with their animals in a pack, far numbers never
+  under 13 px, a bigger golden "[Shift] dodge"). My gate on the line
+  49a08112: PASS 940 s, 3,656 passed, TIMING OK.
+- Creature's page load was of decd46e7 alone; Systems' page of
+  5826f302 was running when I merged. Nobody has played the teacher;
+  row 30 is boxes; the walk's small animals hardly show.
+- `docs/world/creatures/drops-proposal.md` and `pool-plan.md` are on
+  the line for the owner. The pool is not built: Creature's own
+  permission check refused the worker; it asks the owner there.
