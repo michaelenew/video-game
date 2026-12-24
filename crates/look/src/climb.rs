@@ -27,7 +27,7 @@ pub fn glass(t: f32, facet: f32) -> [f32; 3] {
 /// **A slab's rim**: the share of its glow it keeps while nobody is on it, and
 /// the strength of the glow, of the thin rays at its corners, of the motes that
 /// rise from it and of the light that streams down while it rises.
-pub const SLAB_IDLE: f32 = 0.50;
+pub const SLAB_IDLE: f32 = 0.34;
 pub const SLAB_RIM: f32 = 0.95;
 pub const SLAB_RAY: f32 = 0.55;
 pub const SLAB_MOTE: f32 = 1.0;
@@ -42,8 +42,12 @@ pub const WAKE_FRAMES: f32 = 24.0;
 
 /// **A rest**: the ember in an unreached crystal's root, the beacon of the one
 /// to reach next, and a lit one's halo and its pool on the rock.
-pub const EMBER: f32 = 0.75;
-pub const BEACON: f32 = 0.55;
+pub const EMBER: f32 = 0.9;
+/// How far the next rest's crystal is from dark glass toward a lit one.
+pub const NEXT: f32 = 0.6;
+pub const BEACON: f32 = 0.9;
+/// How high the shaft of light over the next rest stands, metres.
+pub const BEACON_TALL: f32 = 14.0;
 pub const HALO: f32 = 0.34;
 pub const POOL: f32 = 0.42;
 

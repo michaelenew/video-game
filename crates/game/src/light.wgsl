@@ -75,8 +75,14 @@ fn vertex(vertex: Vertex) -> VertexOutput {
             let up = world + vec4<f32>(0.0, life * vertex.uv_b.y * scale, 0.0, 0.0);
             clip = position_world_to_clip(up.xyz);
         }
-        // A speck: the normal is (metres, least pixels, 0).
+        // A speck: the normal is (metres, least pixels, metres toward the eye).
         if (vertex.normal.x > 0.0) {
+            if (vertex.normal.z > 0.0) {
+                // Further off, further: past the stones beside it.
+                let eye = view.world_position.xyz - world.xyz;
+                let toward = max(vertex.normal.z, length(eye) * 0.035 - 2.0);
+                clip = position_world_to_clip(world.xyz + normalize(eye) * toward);
+            }
             let focal = view.clip_from_view[1][1] * view.viewport.w * 0.5;
             let size = scale * max(vertex.normal.x * focal / max(clip.w, 0.1), vertex.normal.y);
             let ndc = vec2<f32>(2.0 / view.viewport.z, 2.0 / view.viewport.w);
@@ -144,19 +150,24 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
 
     var a = 0.0;
     if (look.x > 1.5) {
-        let sort = floor(own.x);
-        let phase = fract(own.x);
+        // A whole number interpolated can come out a hair under itself, so it
+        // is read with room to spare (a phase is under 0.98).
+        let sort = floor(own.x + 0.01);
+        let phase = max(own.x - sort, 0.0);
         // A speck's soft round shape. A surface's corners carry nought, so it
         // is one all over (the streaming ribbons, sort 2, have their own).
         let shape = pow(clamp(1.0 - dot(uv, uv), 0.0, 1.0), 1.5);
         if (sort == 0.0) {
-            // A glow: its own share of it while idle, the whole when awake,
-            // and a slow breath.
-            let breath = 0.86 + 0.14 * sin(t * 2.1 + phase * TAU);
-            a = strength * shape * mix(own.y, 1.0, level) * mix(breath, 1.0, level);
+            // A glow: its own share of it while it waits, breathing slowly;
+            // the whole when awake.
+            let breath = 0.75 + 0.35 * sin(t * 1.4 + phase * TAU);
+            a = strength * shape * mix(own.y * breath, 1.0, level);
         } else if (sort == 1.0) {
             let life = fract(phase + t * mote_rate(own.x));
-            a = strength * shape * pow(clamp(sin(life * 3.14159265), 0.0, 1.0), 0.6) * (0.75 + 0.25 * level);
+            // Motes are a near thing: from far they would be white squares
+            // brighter than any rest.
+            let far = 1.0 - smoothstep(45.0, 110.0, distance(view.world_position.xyz, in.world_position.xyz));
+            a = strength * far * shape * pow(clamp(sin(life * 3.14159265), 0.0, 1.0), 0.6) * (0.75 + 0.25 * level);
         } else if (sort == 2.0) {
             // Light streaming down: dashes that run from the slab to their end.
             let run = 0.5 + 0.5 * sin(TAU * (uv.y * own.y - t * 1.9 + phase));

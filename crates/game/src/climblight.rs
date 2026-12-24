@@ -18,6 +18,7 @@
 //! strengths are `look::climb`. Built once when the place is first drawn,
 //! and nothing is allocated after.
 
+use bevy::pbr::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::render::mesh::MeshTag;
 use look::climb as paint;
@@ -25,7 +26,7 @@ use sim::underfall::seam;
 use sim::V3;
 use sim::state::MAX_PLAYERS;
 
-use crate::forms::Kit;
+use crate::forms::{Kit, vnoise};
 use crate::lightwell::{Light, Sheet};
 use crate::shapes::hash01;
 
@@ -92,11 +93,13 @@ fn speck(
     sort: f32,
     param: f32,
 ) {
+    // A rest's mark stands in its crystal: drawn that far toward the eye.
+    let pull = if sort.floor() == MARK { 1.2 } else { 0.0 };
     let base = s.p.len() as u32;
     for uv in [[-1.0f32, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
         s.lit(
             at,
-            Vec3::new(size, least, 0.0),
+            Vec3::new(size, least, pull),
             rgb,
             strength,
             uv,
@@ -134,72 +137,172 @@ fn ring(
     }
 }
 
-/// A point on a square's outline of half side `h`, `t` of the way round.
-fn round_square(h: f32, t: f32) -> (Vec3, Vec3) {
-    let side = (t.fract() * 4.0).floor();
-    let along = (t.fract() * 4.0 - side) * 2.0 - 1.0;
-    let (p, out) = match side as u32 {
-        0 => (Vec3::new(along * h, 0.0, -h), Vec3::NEG_Z),
-        1 => (Vec3::new(h, 0.0, along * h), Vec3::X),
-        2 => (Vec3::new(-along * h, 0.0, h), Vec3::Z),
-        _ => (Vec3::new(-h, 0.0, -along * h), Vec3::NEG_X),
-    };
-    (p, out)
+/// Which slab of the climb this box is, if it is one.
+pub fn slab_of(solid: &sim::arena::Solid) -> Option<usize> {
+    (seam::LAID && solid.material == sim::arena::Material::Rock)
+        .then(|| {
+            seam::slabs().iter().position(|d| {
+                d.solid.min == solid.min && d.solid.max == solid.max
+            })
+        })
+        .flatten()
 }
 
-/// **A slab's crystal**, solid to the eye: a band set into the top's edge, a
-/// lip down its sides, teeth standing at the corners and the middles of the
-/// sides, and shards hanging under it. About the middle of its top.
+/// Slab `k`'s own number: its rock's outline and its seam come of it.
+pub fn slab_seed(k: usize) -> u32 {
+    k as u32 * 97 + 5
+}
+
+/// The thickest the seam of crystal in a slab's edge is, metres.
+const SEAM_WIDE: f32 = 0.46;
+
+/// **A slab's ragged edge and the seam in it**: the rock's own outline
+/// (`forms::stone::slab`'s), and at each point of it how wide the crystal
+/// stands there -- thick in three places, thin between, gone in some.
+struct Edge {
+    at: Vec<Vec3>,
+    wide: Vec<f32>,
+    /// The points where it is thickest: the crystals lean out there, and the
+    /// veins run in from there.
+    knots: [usize; 3],
+}
+
+impl Edge {
+    fn of(h: f32, seed: u32) -> Edge {
+        let rim = crate::forms::stone::broken_square(h, h, seed, true);
+        // Finer than the rock's own corners, so that the seam can end.
+        let mut at = Vec::new();
+        for i in 0..rim.len() {
+            let (a, b) = (rim[i], rim[(i + 1) % rim.len()]);
+            let n = ((a.distance(b) / 0.3) as usize).max(1);
+            for j in 0..n {
+                let p = a.lerp(b, j as f32 / n as f32);
+                at.push(Vec3::new(p.x, 0.0, p.y));
+            }
+        }
+        let n = at.len();
+        let knots: [usize; 3] = std::array::from_fn(|k| {
+            let r = hash01(seed, k as u32, 41);
+            ((k as f32 + 0.15 + 0.7 * r) / 3.0 * n as f32) as usize % n
+        });
+        let wide = (0..n)
+            .map(|i| {
+                let knot = knots
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &c)| {
+                        let d = i.abs_diff(c).min(n - i.abs_diff(c)) as f32 / n as f32;
+                        (1.0 - 0.22 * k as f32) * (-(d / 0.075).powi(2)).exp()
+                    })
+                    .fold(0.0, f32::max);
+                let thin = vnoise(seed, i as f32 / 5.0, 0.0, 9);
+                let bed = if thin > 0.34 { 0.05 + 0.08 * thin } else { 0.0 };
+                (SEAM_WIDE * knot).max(bed)
+            })
+            .collect();
+        Edge { at, wide, knots }
+    }
+
+    fn len(&self) -> usize {
+        self.at.len()
+    }
+
+    /// Point `i` drawn in toward the middle by `by` metres.
+    fn inward(&self, i: usize, by: f32) -> Vec3 {
+        let p = self.at[i % self.len()];
+        p * (1.0 - by / p.length().max(0.5))
+    }
+
+    fn out(&self, i: usize) -> Vec3 {
+        self.at[i % self.len()].normalize_or(Vec3::X)
+    }
+
+    /// A vein from knot `k` in across the top: its points and widths.
+    fn vein(&self, k: usize, seed: u32) -> [(Vec3, f32); 4] {
+        let from = self.inward(self.knots[k], 0.2);
+        let long = from.length() * (0.45 + 0.3 * hash01(seed, k as u32, 51));
+        let way = -from.normalize_or(Vec3::X);
+        let side = way.cross(Vec3::Y);
+        std::array::from_fn(|j| {
+            let t = j as f32 / 3.0;
+            let kink = if j == 0 || j == 3 {
+                0.0
+            } else {
+                0.5 * (hash01(seed, (k * 4 + j) as u32, 53) - 0.5)
+            };
+            (from + way * long * t + side * kink, 0.13 * (1.0 - t) + 0.015)
+        })
+    }
+}
+
+/// **A slab's crystal**: the seam in its rock's edge, a few unequal points
+/// leaning out where it is thick, a vein or two running in, and shards
+/// hanging under it. About the middle of its top.
 fn slab_crystal(h: f32, seed: u32) -> Mesh {
+    let edge = Edge::of(h, seed);
     let mut kit = Kit::new();
-    let up = Vec3::Y * 0.02;
-    for k in 0..4u32 {
-        let (a, out) = round_square(h, k as f32 / 4.0);
-        let (b, _) = round_square(h, (k as f32 + 0.999) / 4.0);
-        let b = b + (b - a) * 0.001;
-        let inward = |p: Vec3, by: f32| p * ((h - by) / h);
+    let up = Vec3::Y * 0.015;
+    for i in 0..edge.len() {
+        let (a, b) = (edge.wide[i], edge.wide[(i + 1) % edge.len()]);
+        if a + b <= 0.0 {
+            continue;
+        }
+        let tone = 0.42 + 0.2 * hash01(seed, i as u32, 61);
         kit.poly(
             &[
-                inward(a, 0.02) + up,
-                inward(b, 0.02) + up,
-                inward(b, 0.34) + up,
-                inward(a, 0.34) + up,
+                edge.inward(i, 0.02) + up,
+                edge.inward(i + 1, 0.02) + up,
+                edge.inward(i + 1, 0.02 + b) + up,
+                edge.inward(i, 0.02 + a) + up,
             ],
             Vec3::Y,
-            look::crystal::shard(0.1, 0.72, 0.8),
+            look::crystal::shard(0.1, tone, 0.8),
         );
+        let drop = |w: f32| Vec3::Y * (0.05 + 0.4 * w);
+        let (p, q) = (edge.inward(i, -0.01), edge.inward(i + 1, -0.01));
         kit.poly(
-            &[
-                a + out * 0.015,
-                b + out * 0.015,
-                b + out * 0.015 - Vec3::Y * 0.16,
-                a + out * 0.015 - Vec3::Y * 0.16,
-            ],
-            out,
-            look::crystal::shard(0.1, 0.55, 0.7),
+            &[p + up, q + up, q - drop(b), p - drop(a)],
+            edge.out(i),
+            look::crystal::shard(0.1, tone - 0.1, 0.6),
         );
     }
-    for k in 0..8u32 {
-        let (p, out) = round_square(h - 0.14, k as f32 / 8.0);
-        let out = if k % 2 == 0 {
-            (Vec3::new(p.x, 0.0, p.z)).normalize_or(out)
-        } else {
-            out
-        };
-        let len = if k % 2 == 0 { 0.55 } else { 0.32 } * (0.85 + 0.3 * hash01(seed, k, 1));
-        crate::crystal::shard(
-            &mut kit,
-            p,
-            (Vec3::Y + out * 0.55).normalize(),
-            len,
-            len * 0.2,
-            0.15,
-            seed ^ k,
-        );
+    for (k, &c) in edge.knots.iter().enumerate() {
+        for j in 0..3u32 {
+            let r = |n: u32| hash01(seed, k as u32 * 3 + j, n);
+            let i = (c + edge.len() + j as usize * 2 - 2) % edge.len();
+            let len = [0.85, 0.5, 0.32][(j as usize + k) % 3] * (0.75 + 0.4 * r(1));
+            crate::crystal::shard(
+                &mut kit,
+                edge.inward(i, 0.16),
+                (Vec3::Y * (0.6 + 0.6 * r(2)) + edge.out(i) * (0.5 + 0.4 * r(3))).normalize(),
+                len,
+                len * 0.17,
+                0.15,
+                seed ^ (k as u32 * 7 + j),
+            );
+        }
+    }
+    for k in 0..2 {
+        let vein = edge.vein(k, seed);
+        for w in vein.windows(2) {
+            let ((a, wa), (b, wb)) = (w[0], w[1]);
+            let side = (b - a).cross(Vec3::Y).normalize_or(Vec3::X);
+            kit.poly(
+                &[
+                    a - side * wa + up,
+                    b - side * wb + up,
+                    b + side * wb + up,
+                    a + side * wa + up,
+                ],
+                Vec3::Y,
+                look::crystal::shard(0.1, 0.45, 0.8),
+            );
+        }
     }
     for k in 0..11u32 {
         let r = |n: u32| hash01(seed, k, n);
-        let (p, _) = round_square(h * (0.35 + 0.55 * r(2)), k as f32 / 11.0 + 0.05 * r(3));
+        let i = ((k as f32 + 0.5 * r(3)) / 11.0 * edge.len() as f32) as usize;
+        let p = edge.at[i % edge.len()] * (0.35 + 0.45 * r(2));
         let len = 0.6 + 1.1 * r(4) * r(4);
         crate::crystal::shard(
             &mut kit,
@@ -214,42 +317,68 @@ fn slab_crystal(h: f32, seed: u32) -> Mesh {
     kit.build()
 }
 
-/// **A slab's light**: the glow along its top edge and sides, a thin ray up
-/// from each corner, and the motes that rise from the rim. All of it waits
-/// at its idle share and comes up whole under the feet.
+/// **A slab's light**: the glow along its seam and veins, a thin ray up from
+/// each knot of it, and the motes that rise from the edge. It waits dim and
+/// breathing, and comes up whole under the feet.
 fn slab_glow(h: f32, seed: u32) -> Mesh {
+    let edge = Edge::of(h, seed);
     let mut s = Sheet::default();
     let idle = paint::SLAB_IDLE;
-    let a = paint::SLAB_RIM;
-    for k in 0..4 {
-        let (p, out) = round_square(h, k as f32 / 4.0);
-        let (q, _) = round_square(h, (k as f32 + 0.999) / 4.0);
-        let grow = |v: Vec3, by: f32| v * ((h + by) / h) + Vec3::Y * 0.04;
-        // The top edge: from nothing in toward the middle to full at the rim
-        // and nothing again a little outside it.
-        for (from, to, a0, a1) in [(-1.1, -0.1, 0.0, a), (-0.1, 0.55, a, 0.0)] {
+    let up = Vec3::Y * 0.04;
+    // Never gone all round: the edge is read from far by this.
+    let share = |i: usize| paint::SLAB_RIM * (0.45 + 0.55 * edge.wide[i % edge.len()] / SEAM_WIDE);
+    for i in 0..edge.len() {
+        let j = i + 1;
+        let (a, b) = (share(i), share(j));
+        for (from, to, inner, outer) in [(1.0, 0.1, 0.0, 1.0), (0.1, -0.5, 1.0, 0.0)] {
             quad(
                 &mut s,
-                [grow(p, from), grow(q, from), grow(q, to), grow(p, to)],
-                [a0, a0, a1, a1],
+                [
+                    edge.inward(i, from) + up,
+                    edge.inward(j, from) + up,
+                    edge.inward(j, to) + up,
+                    edge.inward(i, to) + up,
+                ],
+                [a * inner, b * inner, b * outer, a * outer],
                 paint::GLOW,
                 GLOW,
                 idle,
             );
         }
-        // And down its sides.
-        let o = out * 0.03;
+        let (p, q) = (edge.inward(i, -0.04), edge.inward(j, -0.04));
         quad(
             &mut s,
-            [p + o, q + o, q + o - Vec3::Y * 0.6, p + o - Vec3::Y * 0.6],
-            [a * 0.8, a * 0.8, 0.0, 0.0],
+            [p, q, q - Vec3::Y * 0.6, p - Vec3::Y * 0.6],
+            [a * 0.8, b * 0.8, 0.0, 0.0],
             paint::DEEP,
             GLOW,
             idle,
         );
-        // The ray up from the corner: two blades crossed.
-        let foot = p * ((h - 0.1) / h);
-        let tall = Vec3::Y * paint::MOTE_RISE * 0.75;
+    }
+    for k in 0..2 {
+        for w in edge.vein(k, seed).windows(2) {
+            let ((a, wa), (b, wb)) = (w[0], w[1]);
+            let side = (b - a).cross(Vec3::Y).normalize_or(Vec3::X);
+            quad(
+                &mut s,
+                [
+                    a - side * wa * 1.8 + up,
+                    b - side * wb * 1.8 + up,
+                    b + side * wb * 1.8 + up,
+                    a + side * wa * 1.8 + up,
+                ],
+                [0.6; 4],
+                paint::GLOW,
+                GLOW,
+                idle,
+            );
+        }
+    }
+    // The rays: from the three knots, and from across the widest gap.
+    let across = (edge.knots[0] + edge.len() / 2) % edge.len();
+    for (k, &i) in edge.knots.iter().chain([&across]).enumerate() {
+        let foot = edge.inward(i, 0.15);
+        let tall = Vec3::Y * paint::MOTE_RISE * [0.95, 0.75, 0.6, 0.8][k];
         for side in [Vec3::X, Vec3::Z] {
             let w = side * 0.11;
             let r = paint::SLAB_RAY;
@@ -266,12 +395,12 @@ fn slab_glow(h: f32, seed: u32) -> Mesh {
     let motes = (h * 18.0) as u32;
     for k in 0..motes {
         let r = |n: u32| hash01(seed ^ 0x51, k, n);
-        let (p, _) = round_square(h - 0.05 - 0.2 * r(1), (k as f32 + r(2)) / motes as f32);
+        let i = ((k as f32 + r(2)) / motes as f32 * edge.len() as f32) as usize;
         // Their beats spread evenly, so the column is never empty.
-        let phase = (k as f32 * 0.618).fract().min(0.999);
+        let phase = (k as f32 * 0.618).fract().min(0.98);
         speck(
             &mut s,
-            p + Vec3::Y * 0.1,
+            edge.inward(i, 0.05 + 0.25 * r(1)) + Vec3::Y * 0.1,
             0.08 + 0.05 * r(3),
             2.8,
             if r(4) > 0.7 { paint::CORE } else { paint::GLOW },
@@ -281,6 +410,18 @@ fn slab_glow(h: f32, seed: u32) -> Mesh {
         );
     }
     s.build()
+}
+
+/// A point on a square's outline of half side `h`, `t` of the way round.
+fn round_square(h: f32, t: f32) -> (Vec3, Vec3) {
+    let side = (t.fract() * 4.0).floor();
+    let along = (t.fract() * 4.0 - side) * 2.0 - 1.0;
+    match side as u32 {
+        0 => (Vec3::new(along * h, 0.0, -h), Vec3::NEG_Z),
+        1 => (Vec3::new(h, 0.0, along * h), Vec3::X),
+        2 => (Vec3::new(-along * h, 0.0, h), Vec3::Z),
+        _ => (Vec3::new(-h, 0.0, -along * h), Vec3::NEG_X),
+    }
 }
 
 /// **The light that streams down from a slab while it rises**: thin ribbons
@@ -309,7 +450,7 @@ fn slab_stream(h: f32, seed: u32) -> Mesh {
                 paint::GLOW,
                 paint::SLAB_STREAM,
                 uv,
-                [STREAM + (r(5)).min(0.999), long / 2.2],
+                [STREAM + r(5).min(0.98), long / 2.2],
             );
         }
         s.i.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
@@ -321,7 +462,7 @@ fn slab_stream(h: f32, seed: u32) -> Mesh {
 /// The shards of a rest's crystal, about its foot on the rest's top: one tall
 /// one round the solid rod and a knot leaning out of its root. Dark glass or
 /// lit.
-fn rest_crystal(size: u8, axis: Vec3, seed: u32, lit: bool) -> Mesh {
+fn rest_crystal(size: u8, axis: Vec3, seed: u32, lit: f32) -> Mesh {
     let mut kit = Kit::new();
     let long = 1.0 + SHARD_PER_SIZE * size as f32;
     let side = axis.any_orthonormal_vector();
@@ -343,17 +484,25 @@ fn rest_crystal(size: u8, axis: Vec3, seed: u32, lit: bool) -> Mesh {
         } else {
             (side * turn.cos() + other * turn.sin()) * 0.3 - way * 0.15
         };
-        if lit {
+        if lit >= 1.0 {
             crate::crystal::shard(&mut kit, root, way, len, rad, 0.2 * r(4), seed ^ k);
         } else {
-            glass_shard(&mut kit, root, way, len, rad);
+            glass_shard(&mut kit, root, way, len, rad, lit);
         }
     }
     kit.build()
 }
 
-/// A six-sided shard of dark glass, shaped as `crystal::shard`'s are.
-fn glass_shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32) {
+/// A six-sided shard of dark glass, shaped as `crystal::shard`'s are, `lit`
+/// of the way to one of those.
+fn glass_shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32, lit: f32) {
+    let colour = |t: f32, facet: f32| {
+        look::tint::mix(
+            paint::glass(t, facet),
+            look::crystal::shard(0.15, t, facet),
+            lit,
+        )
+    };
     let u = axis.any_orthonormal_vector();
     let v = axis.cross(u);
     let light = Vec3::new(0.35, 0.55, 0.45).normalize();
@@ -373,12 +522,12 @@ fn glass_shard(kit: &mut Kit, root: Vec3, axis: Vec3, len: f32, rad: f32) {
                 at(shoulder, rad, k),
             ],
             out,
-            paint::glass(0.35, facet),
+            colour(0.35, facet),
         );
         kit.poly(
             &[at(shoulder, rad, k), at(shoulder, rad, k + 1), root + axis * len],
             out + axis * (rad * 2.5),
-            paint::glass(0.85, facet * 1.1),
+            colour(0.85, facet * 1.1),
         );
     }
 }
@@ -391,12 +540,31 @@ fn rest_light(size: u8, axis: Vec3) -> Mesh {
     let long = 1.0 + SHARD_PER_SIZE * size as f32;
     let (unreached, next, lit) = (0.0, 1.0, 2.0);
     let heart = axis * 0.5;
-    // The ember: small, and never under a few pixels, so seven can be counted.
-    speck(&mut s, heart + Vec3::Y * 0.1, 0.55, 3.0, paint::DEEP, paint::EMBER, MARK, unreached);
-    speck(&mut s, heart + Vec3::Y * 0.1, 0.18, 1.6, paint::GLOW, paint::EMBER, MARK, unreached);
+    // The ember: small, and never under a few pixels, so seven can be counted
+    // from the ground.
+    speck(&mut s, heart + Vec3::Y * 0.1, 0.55, 5.0, paint::DEEP, paint::EMBER, MARK, unreached);
+    speck(&mut s, heart + Vec3::Y * 0.1, 0.18, 2.4, paint::CORE, paint::EMBER, MARK, unreached);
     // The beacon.
-    speck(&mut s, axis * (long * 0.5), long * 0.75, 7.0, paint::DEEP, paint::BEACON, MARK, next);
-    speck(&mut s, axis * (long * 0.55), 0.4, 2.5, paint::CORE, paint::BEACON, MARK, next);
+    speck(&mut s, axis * (long * 0.5), long * 0.75, 14.0, paint::DEEP, paint::BEACON, MARK, next);
+    speck(&mut s, axis * (long * 0.55), 0.55, 6.5, paint::CORE, paint::BEACON, MARK, next);
+    // High on the shaft, clear of what stands round the rest.
+    speck(&mut s, Vec3::Y * paint::BEACON_TALL * 0.65, 0.5, 5.0, paint::CORE, paint::BEACON, MARK, next);
+    // And a shaft of light standing over it, seen past whatever is in the way
+    // of the crystal itself.
+    for side in [Vec3::X, Vec3::Z] {
+        let w = side * 0.45;
+        let top = Vec3::Y * paint::BEACON_TALL;
+        quad(
+            &mut s,
+            [-w, w, top + w, top - w],
+            [paint::BEACON, paint::BEACON, 0.0, 0.0],
+            paint::GLOW,
+            MARK,
+            next,
+        );
+    }
+    ring(&mut s, Vec3::Y * 0.06, (0.9, 0.0), (1.6, paint::BEACON), paint::GLOW, MARK, next);
+    ring(&mut s, Vec3::Y * 0.06, (1.6, paint::BEACON), (2.3, 0.0), paint::DEEP, MARK, next);
     // Lit: light up the whole of it, a spark at the tip.
     for (t, r) in [(0.25, 0.55), (0.55, 0.45), (0.85, 0.3)] {
         speck(&mut s, axis * (long * t), long * r, 5.0, paint::DEEP, paint::HALO, MARK, lit);
@@ -510,8 +678,8 @@ struct Slab {
 }
 
 struct Rest {
-    dark: Entity,
-    lit: Entity,
+    /// Unreached, next, lit.
+    crystals: [Entity; 3],
     light: Entity,
 }
 
@@ -552,7 +720,7 @@ fn build(
                 MeshMaterial3d(shard.clone()),
                 Transform::from_translation(at),
                 Visibility::default(),
-                bevy::pbr::NotShadowCaster,
+                NotShadowCaster,
                 ChildOf(parent),
             ))
             .id();
@@ -571,17 +739,17 @@ fn build(
                 Name::new("a slab's light"),
             ))
             .id();
-        solid(commands, slab_crystal(m(s.half), k as u32 * 97 + 5), Vec3::ZERO, e);
-        slab_roots.push((drift, at, e, m(s.half), k as u32 * 97 + 5));
+        solid(commands, slab_crystal(m(s.half), slab_seed(k)), Vec3::ZERO, e);
+        slab_roots.push((drift, at, e, m(s.half), slab_seed(k)));
     }
     let mut rest_solids = Vec::new();
     for (k, c) in seam::lights().take(seam::RESTS.len()).enumerate() {
         let at = v3(c.at);
         let axis = v3(c.dir).normalize();
-        let dark = solid(commands, rest_crystal(c.size, axis, c.seed, false), at, root);
-        let lit = solid(commands, rest_crystal(c.size, axis, c.seed, true), at, root);
-        all.extend([dark, lit]);
-        rest_solids.push((k, at, axis, c.size, dark, lit));
+        let crystals = [0.0, paint::NEXT, 1.0]
+            .map(|b| solid(commands, rest_crystal(c.size, axis, c.seed, b), at, root));
+        all.extend(crystals);
+        rest_solids.push((k, at, axis, c.size, crystals));
     }
     let (small_shards, small_glow, small_at) = small_lights();
     all.push(solid(commands, small_shards, small_at, root));
@@ -594,7 +762,7 @@ fn build(
                 Transform::from_translation(at),
                 Visibility::default(),
                 MeshTag(0),
-                bevy::pbr::NotShadowCaster,
+                NotShadowCaster,
                 ChildOf(parent),
             ))
             .id()
@@ -615,10 +783,10 @@ fn build(
         .collect();
     let rests = rest_solids
         .into_iter()
-        .map(|(_, at, axis, size, dark, lit)| {
+        .map(|(_, at, axis, size, crystals)| {
             let l = glow(commands, rest_light(size, axis), at, root);
             all.push(l);
-            Rest { dark, lit, light: l }
+            Rest { crystals, light: l }
         })
         .collect();
     let bursts = BURSTS
@@ -675,11 +843,17 @@ fn show(seen: &mut Query<&mut Visibility>, e: Entity, on: bool) {
 }
 
 /// The mesh's tag: the simulation's frame, with a level in the top byte.
-fn tell(tags: &mut Query<&mut MeshTag>, e: Entity, frame: u32, level: f32) {
-    if let Ok(mut tag) = tags.get_mut(e) {
+type Tags<'w, 's> = Query<'w, 's, (&'static mut MeshTag, &'static mut NotShadowCaster)>;
+
+/// **Bevy 0.16 does not send a changed `MeshTag` to the card by itself**
+/// (`extract_meshes_for_gpu_building` does not ask for it), so the entity is
+/// marked by a component it does ask for.
+fn tell(tags: &mut Tags, e: Entity, frame: u32, level: f32) {
+    if let Ok((mut tag, mut mark)) = tags.get_mut(e) {
         let want = (frame & 0x00ff_ffff) | (((level.clamp(0.0, 1.0) * 255.0).round() as u32) << 24);
         if tag.0 != want {
             tag.0 = want;
+            mark.set_changed();
         }
     }
 }
@@ -694,7 +868,7 @@ fn draw(
     stream: Res<crate::stream::Stream>,
     mut climb: ResMut<Climb>,
     mut seen: Query<&mut Visibility>,
-    mut tags: Query<&mut MeshTag>,
+    mut tags: Tags,
     mut places: Query<&mut Transform>,
     mut lamps: Query<&mut PointLight>,
 ) {
@@ -758,8 +932,16 @@ fn draw(
         } else {
             0.0
         };
-        show(&mut seen, rest.lit, k < lit);
-        show(&mut seen, rest.dark, k >= lit);
+        let which = if k < lit {
+            2
+        } else if k == lit {
+            1
+        } else {
+            0
+        };
+        for (i, &e) in rest.crystals.iter().enumerate() {
+            show(&mut seen, e, i == which);
+        }
         tell(&mut tags, rest.light, frame, state);
     }
     for &(k, e) in &built.bursts {
@@ -893,8 +1075,8 @@ mod tests {
             slab_crystal(2.2, 1),
             slab_glow(2.2, 1),
             slab_stream(2.2, 1),
-            rest_crystal(5, Vec3::Y, 1, true),
-            rest_crystal(5, Vec3::Y, 1, false),
+            rest_crystal(5, Vec3::Y, 1, 1.0),
+            rest_crystal(5, Vec3::Y, 1, 0.0),
             rest_light(5, Vec3::Y),
             streak(),
             gather(),

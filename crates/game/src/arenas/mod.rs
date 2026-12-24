@@ -895,6 +895,15 @@ pub fn solid_mesh(
     if crate::town::whole(look.id, min, max) {
         return None;
     }
+    // **A slab of the climb is a stone like the others**, its edge the one
+    // `climblight` sets its seam of crystal in.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(k) = crate::climblight::slab_of(solid)
+    {
+        let seed = crate::climblight::slab_seed(k);
+        let mesh = crate::forms::stone::slab(size, seed, palette, true, false);
+        return Some((mesh, None, at));
+    }
     // A rest's crystal is drawn dark or lit by `climblight`, round its solid.
     if look.id == ArenaId::UNDERFALL && crate::climblight::is_rest_crystal(solid) {
         return None;
