@@ -49,11 +49,23 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 32713;
-const TABLE_HASH: u64 = 0x3ccfe02a3946aa93;
-const SOLIDS_HASH: u64 = 0xa2f3aeb3e29ac733;
+// **Two tables, by `layout::CRAG_LAID`** (2026-12-24, `docs/world/hill27`): the
+// low hill thins the trees before the great trunk's foot and round its ring,
+// grows its plants in four thickets only, and lays big stones.
+const CRAG: bool = sim::underfall::layout::CRAG_LAID;
+const TABLE_LEN: usize = if CRAG { 32713 } else { 31529 };
+const TABLE_HASH: u64 = if CRAG {
+    0x521418b05d393f0d
+} else {
+    0x200228378198cd1
+};
+const SOLIDS_HASH: u64 = if CRAG {
+    0xa2f3aeb3e29ac733
+} else {
+    0xc1efc80b017f4745
+};
 // Re-pinned 2026-12-24, the climb's first step (`docs/world/climb27`): two trees of the far
-// meadow moved off the line of sight from (0, 480) to it. The length and the solids are the same.
+// meadow and a reed by the first step moved off the line of sight from (0, 480) to it. The length and the solids are the same.
 // Re-pinned 2026-12-23, the plunge pool (`layout::PLUNGE`): nine plants of the
 // shallows fewer, where the shallows are now the pool. The solids are the same.
 // Re-pinned 2026-12-21, round 12 SIDES (`docs/world/sides12`): the builder's hill moved

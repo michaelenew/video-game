@@ -1,0 +1,70 @@
+REPORT
+
+1. What I did, in order
+   frame 0: start underfall novice. Woke at the wreck, held bare hands, no armour. Senior hunter said "Recruit... you're alive." A Brackenmaw (m0, 7000 hp) was prowling 89.9 m away. Obs also listed lakestilts and a crawler.
+   frame 0: `take spear` failed with no_kit ("you hold no kit since you woke"), a rule the game says is for after a death. I had not died, so this was confusing.
+   frame 90: walked forward (raw w 90). Loot visible: wheelwright's maul, boiled jerkin, guard's spear, mail coat.
+   frame 210: took the wheelwright's maul (`take maul` walks, then takes).
+   frame 462: took the boiled jerkin (goto -34 30 then take).
+   frame 609: took the guard's spear. It set the maul down where I stood.
+   frame 797: took the mail coat (50 percent turn, ~600 damage). It set the jerkin down.
+   frame 1187: look round. Creatures at 110 to 200 m. Nothing close.
+   frame 1487: `go waterfall`. Brackenmaw at 76 m, head down, feeding on lakestilts. I went round it.
+   frame 1664: took a pot of drover's salve (salves 1/2).
+   frame 1980: brackenmaw recovering after a lunge, 46 m. I used `get away from m0`.
+   frame 2136: took a second salve (2/2).
+   frames 2229 to 3720: repeated `go waterfall`. Brackenmaw shown at 35 m dragging a kill (frame 2349). I used `get away` again. Walk was long.
+   frame 7410: arrived at the waterfall base (`woke: arrived`).
+   frames 7470 to 8567: found the floating stone steps beside the fall. Learned: `raw d 1s` or `raw a 1s` pulls you up when hanging by the hands. `hop run 3m` often lands in water. I swam out with `go ... swim`.
+   frame 8814 to 9046: hops onto stones; one hop missed into water, then I climbed out with a `go ... swim`.
+   frame 10064: reached grass on a higher level.
+   frame 13311: `go lid hole` (landmark said 135 m above my feet, "cannot" when I asked to go there directly). Walked toward it, about 3200 frames.
+   frame 15229: `go crag` arrived on a steep grass slope, 17 m above the foot of the crag.
+   frames 18889 to 24203: `go lid hole` again. Bot stopped with "slow" at frame 24203 (no nearer for 10 s), because no route up was known.
+   frames 24461 to 28653: many manual hops (hop run 2m or 3m, hold 1.0s, air forward, looks at pitch 20 to 35) against a steep wall. Got up to y49.2 once, then fell back. Several hops missed. Some hops ended in a notch with no way higher.
+   frame 28653: a raw a 2s and hop dropped me to y40.9.
+   frame 32030: `go lid hole` again. "slow" stop at 32030, among pillars at y38.3.
+   frame 32275 to 32820: hopped between pillars. Got onto a block at y42.7 (frame 32586). A next hop missed (frame 32820, hard landing -6 hp, armour turned 5 of 11 blows).
+   frame 32820 to 36780: `watch 60s every 20s` and `watch 5s`. Brackenmaw kept creeping and head-down near the herd, 117 m to 245 m from me. It did not come for me.
+   frame 36420: passed 10:00 (watch ended at 10:07).
+   frame 36420: `use` refused: "you are not hurt enough (hp 994/1000) for a salve that mends 350; it keeps".
+   frame 36420: `score` printed a replay summary: 36420 frames, jumps 22, damage taken 6, dodges 0, blows taken 0.
+   frame 36480: `look at lid hole` (the lid hole was 360 m ahead, a visible hole in the roof).
+   frame 36780: `watch` again. Brackenmaw 158 m away, still creeping at the herd.
+   Total: about 105 commands, game time about 10:13 (36780 frames).
+
+2. The moments (for each: what I expected, what happened, the frame)
+   Arrival: frame 0. Expected a wreck with kit to pick up. Got a wreck with loot (maul, jerkin, spear, mail), but the first `take` failed with a "no_kit ... after a death" message.
+   First sight: frame 0. The Brackenmaw at 89.9 m, prowling. Expected it to be the main danger. The obs also showed lakestilts and a many-legged crawler.
+   First fight: did not fight. The only contact was getting away from the Brackenmaw (frames 1980, 2016, 2382) and walking round its feeding area (frame 1487). No blows were thrown by me.
+   First death: did not die. (Frame 36420: damage taken 6 in the whole session, hp 994/1000.)
+
+3. Where I was lost, bored or stuck
+   frame 0: take with no kit. The message did not match my situation (I was alive). I did not find out why.
+   frames 1487 to 3720: `go waterfall` was slow (the bot routed round the herd, and took about 2300 frames to walk about 500 m). It was not lost, but long.
+   frames 7470 to 9046: the stone climb at the waterfall was hard to read. `obs` shows no "wall:" or climb hints near me, so I guessed hop directions. Several hops fell into water.
+   frames 24203 and 32030: `go lid hole` stopped twice with "slow ... no nearer for 10 s". The bot did not know the way up.
+   frames 24461 to 28653: I tried many manual hops against a steep wall (pitch 20 to 35, hold 1.0s, air forward). I got up to y49.2 once, then slid back. Stuck in a cul-de-sac.
+   frames 32586 to 32820: got onto a block at y42.7, then a hop sent me down to y33.2.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36780: standing at y33.2 among pillars, near the Brackenmaw's herd (158 m). I was watching the Brackenmaw creep. Reason: "something else". I had reached the 10-minute minimum and the lid hole (360 m ahead, roof hole) is still not reached. I had no reliable route up.
+   What I still wanted to do next: climb to the lid hole, and see the level above. What stopped me: I could not find a route up; hops into the steep wall kept missing or sliding back, and the `go` bot would not climb.
+
+4. I wish I could ...
+   - I wish I could see climbable edges. I was trying to find the way up the wall toward the lid hole (frames 24461 to 28653), and `obs` gave no "climb" hint until a "slow" wake.
+   - I wish `take` told me why an item was out of reach, not "nothing_near". I was trying to take the jerkin (frame 342 area) and it just said "nothing within reach" when I was 3.7 m off.
+   - I wish `goto` existed as a plain command. I was trying to walk to a loot piece; `goto` gave "unknown command" (the real one is `do goto`).
+   - I wish the `hop` result said where the edge was. I was trying to climb stones at the waterfall (frames 8814 to 9046); it said "missed" with no stone position.
+
+5. It would be cool if ...
+   - the loot and salve pots that were out of reach were visible by a glowing mark, so I could walk to them without guessing.
+   - the stones up the fall were marked on the screen when I looked at them, with a hint like "a stone 3 m up, ahead-left".
+   - `use` said how many more hits were needed before a salve would be worth using (it said only "not hurt enough").
+   - the Brackenmaw showed a clear warning before it turned toward me.
+
+6. Would I go on? Why, or why not?
+   Yes, for the lid hole and the level above. The world is large and has a lot of different terrain: water, forest, cliffs, a roof 95 m up, pillars. The herd and the Brackenmaw make the place feel dangerous in a way I could read. The climb is the real puzzle, and I have not solved it. I would also like to know what the Senior hunter meant by the stones "all the way up". I would not go on in the same way, though. Walking with `go` cost a lot of game time and the climbing was mostly guesswork.
+
+7. Answers at pauses (only if the game asked at a pause)
+   The game did not ask a question at a pause.

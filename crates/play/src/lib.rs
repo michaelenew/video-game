@@ -98,7 +98,7 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         are listed in the reply.
 HOP     hop [at <x> <z>] [run 3m|0.5s] [hold 0.6s] [left|right|back] [air <dir> [after 0.3s]] [dodge [0.3s]]
         you make one jump yourself, toward the look (`at`: the look goes to a place on your screen first).
-        Left out: no run-up, the jump held all the way, the same key held in the air, no dodge. `air`
+        A run-up that comes to an edge jumps there. Left out: no run-up, the jump held all the way, the same key held in the air, no dodge. `air`
         takes forward back left right none. The look stays yours. It ends when you land, hang by your
         hands or are afloat, and says how it went against what the crosshair was on at take-off.
         hops: the jumps you have made and how each went.
@@ -106,7 +106,7 @@ BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [
         You say what; a bot plays the stick. target: a creature id (c3), a name from the `landmarks:`
         line, `down` (the last lower place you stood), or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
         class can hop, and goes only over ground that has been on your screen (a picture, `obs`): where
-        the way would cross ground you have not looked at, it stops and says where (look there first).
+        the way would cross ground you have not looked at, it stops and says so (look round first).
         `climb` takes the stones and steps up toward the target as far as they go. `get away` runs from
         the nearest creature (or `from <id>`), keeping to ground you have seen, out of its sight where it can.
         It swims only if told (`swim`) or when water is the only way, and then it says so first. It stops
@@ -535,6 +535,9 @@ const PLAIN_AT: (f32, f32) = (-46.0, 181.0);
 /// Where `start underfall_hill` stands them: the last step of the builder's
 /// hill's front way (`spray::WAYS`), facing the hilltop.
 const HILL_AT: (f32, f32) = (-162.3, 398.7);
+/// The same with the low hill (`layout::CRAG_LAID` off): the last and highest
+/// of the builder's set stones (`perch::SET`), facing the standing stone.
+const LOW_HILL_AT: (f32, f32) = (-193.0, 352.0);
 /// Where `start underfall_root` stands them: the low end of the great trunk's long root,
 /// clear of the water, facing the trunk (`sim::underfall::root::ROOTS`).
 const ROOT_AT: (f32, f32) = (-112.0, 637.6);
@@ -1080,8 +1083,10 @@ impl Session {
             let at = stone_over_the_pool(&self.w);
             self.stand_facing_in(at, 23.5, [0, 65536]);
         }
-        if hill {
+        if hill && sim::underfall::layout::CRAG_LAID {
             self.stand_facing_in(HILL_AT, 82.0, [65536, 0]);
+        } else if hill {
+            self.stand_facing_in(LOW_HILL_AT, 46.0, [0, 65536]);
         }
         if root {
             self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
@@ -1134,7 +1139,7 @@ impl Session {
         // 2026-12-22); one frame of standing there cures it, and wakes the
         // Novice.
         if scn == "hall" || top || stones || hill || root {
-            self.raw(0, 2, false);
+            self.raw(0, 2, false, None);
             self.ran = 0;
             self.heard.clear();
         }
@@ -1537,7 +1542,13 @@ impl Session {
     }
 
     /// Hold `bits` for `frames`, with the crosshair wanted where it is.
-    fn raw(&mut self, bits: u16, frames: u32, wakeable: bool) -> (Vec<Ev>, u32) {
+    fn raw(
+        &mut self,
+        bits: u16,
+        frames: u32,
+        wakeable: bool,
+        mut walk: Option<&mut passing::Walk>,
+    ) -> (Vec<Ev>, u32) {
         let mut all = Vec::new();
         let mut ran = 0;
         self.ran = 0;
@@ -1550,6 +1561,9 @@ impl Session {
         let turning = bits & ATTACKS != 0;
         let mut left = frames;
         while left > 0 {
+            if let Some(w) = walk.as_mut() {
+                w.watch(self, ran);
+            }
             let arrived = !turning || (self.aim, self.pitch) == self.want || ran >= TURN_FIRST;
             let held = if arrived { bits } else { bits & !ATTACKS };
             left -= u32::from(arrived);
@@ -1871,7 +1885,7 @@ impl Session {
                     },
                 };
                 let wakeable = args.contains(&"wake");
-                let (evs, ran) = self.raw(0, n, wakeable);
+                let (evs, ran) = self.raw(0, n, wakeable, None);
                 let (reason, ev) = self.stop_reason(&evs, wakeable);
                 self.settle(reason, ran, ev, None);
                 self.timed(ran, &evs)
@@ -1892,10 +1906,14 @@ impl Session {
                     Err(e) => return e,
                 };
                 let wakeable = args.contains(&"wake");
-                let (evs, ran) = self.raw(bits, n, wakeable);
+                // A long way walked on the keys is told like one the walker is sent on.
+                let going = bits & (Input::W | Input::A | Input::S | Input::D) != 0;
+                let mut walk = (self.passing && going).then(|| passing::Walk::new(self));
+                let (evs, ran) = self.raw(bits, n, wakeable, walk.as_mut());
                 let (reason, ev) = self.stop_reason(&evs, wakeable);
                 self.settle(reason, ran, ev, None);
-                self.timed(ran, &evs)
+                let passage = walk.and_then(|w| w.finish(self, ran, None));
+                self.timed(ran, &evs) + passage.as_deref().unwrap_or("")
             }
             "do" | "d" => self.asked(|s| s.do_intent(args)),
             "fight" => self.asked(|s| s.do_intent(&bot::fight_args(args))),

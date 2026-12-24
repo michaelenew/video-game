@@ -2713,3 +2713,21 @@ Underfall round 13 goes now.
   - Killing blows look different; one stream of numbers from one
     start; a number's size held against the body as seen; the total
     always above the bar.
+
+## 2026-12-24 20:47 UTC — Underfall's 4b459f8f merged; the meter; the pool
+
+- Merged, fast-forward: `claude/world-underfall` 4b459f8f on the line
+  f78fe150. Lead's gate: PASS 942 s, 3,615 passed. Page: the plain
+  page starts clean; replay and the Underfall's load were still
+  running; rooms and menu not run.
+- In it: the climb's first stones in one line and an even curve, a
+  first step one cannot miss, the low hill (crag behind
+  `layout::CRAG_LAID`), Rig's f72a684d, Engine's slides.rs.
+- Still wrong: rest 0 faces the fall; clean run not timed on the new
+  places (54.8 to 58.0 s before); the hill's west shoulder leads nowhere.
+- The meter: I read it from this session's `rate_limit_event` records
+  (list_events). The owner: stop at 90% of the five hours or 98% of
+  the week. 20:33Z: 13% and 89%.
+- The pool is agreed (lairs, 14 kinds, six awake, 720 B, the dead come
+  back arriving) but NOT started: Creature's permission check refused
+  the worker and it asks the owner in its own session.

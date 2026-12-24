@@ -146,11 +146,14 @@ fn the_hill_start_stands_on_the_last_step() {
     assert!(said.contains("started place underfall_hill"), "{said}");
     s.run("step 2s");
     let (x, y, z) = feet(&s);
-    assert!(
-        (x + 162.3).abs() < 0.3 && (z - 398.7).abs() < 0.3,
-        "{x} {z}"
-    );
-    assert!((79.0..79.6).contains(&y), "standing at {y}");
+    // The last step of the crag's front way, or of the low hill's ring.
+    let (at, high) = if sim::underfall::layout::CRAG_LAID {
+        ((-162.3, 398.7), 79.0..79.6)
+    } else {
+        ((-193.0, 352.0), 43.0..43.6)
+    };
+    assert!((x - at.0).abs() < 0.3 && (z - at.1).abs() < 0.3, "{x} {z}");
+    assert!(high.contains(&y), "standing at {y}");
     assert!(s.world().players[0].grounded);
 }
 
