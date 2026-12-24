@@ -17,11 +17,12 @@ with `SHOT_SLOW=1 SHOT_RENDER`, from the fighter's own camera.
 | --- | --- |
 | `slab_from_rest0_9m.jpg` | Against the fall's white the rays are nearly lost; the motes and the rim carry it. The rock is squarish: the solid is. |
 | `slab_from_a_stone_18m.jpg` | The seam is thin from here; the motes do most of the saying. |
-| `slab_riding.jpg` | Taken before the seam was broken and before tags reached the card: the rim is the old square frame. Superseded by the film. |
+| `slab_riding.jpg` | The motes near the eye are large soft balls; the white fall behind washes the rays out. |
 | `slab_rising_from_outside.jpg` | A camera no player has. The crystals under the slab are large. |
 | `rest_lit_and_next_from_rest1.jpg` | The great lit crystal fills much of the view when the camera stands behind it; its shards are not solid. |
-| `rests_next_and_beyond_from_below.jpg` | A camera no player has. Against the fall the next rest's shaft is faint. Taken before the shaft was widened with distance. |
+| `rests_next_and_beyond_from_below.jpg` | A camera no player has. Against the fall the next rest's shaft is faint. Taken before the shaft was widened with distance and before the light went into the lit crystal. |
 | `rests_from_the_wake_ledge.jpg` | The shaft reads beside the fall, but looks a little like a third thread of water. Seven rests cannot be counted: rests 5 and 6 are inside the shaft above the roof, rest 0's ember is lost in the fall's foot. |
+| `web_page_load.jpg` | The browser build (ab4ec1c, `underfall&novice`), loading clean; the debug panels on it are the dev page's. |
 | `rests_from_the_shore.jpg` | Trees hide the foot of the climb; the shaft is short of the treetops by little. |
 | `catch_streak.jpg` | Seen from behind, the streak is mostly a round light; only the thread says where it came from. |
 | `catch_gathering.jpg` | The motes are square-edged against the stone at this size. |
