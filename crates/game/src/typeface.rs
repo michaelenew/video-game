@@ -66,6 +66,15 @@ pub fn set(words: &str) -> String {
         .replace('\'', "\u{2019}")
 }
 
+/// **No word alone on a last line**: the last two are tied with a space that
+/// does not break.
+pub fn tie(words: &str) -> String {
+    match words.rsplit_once(' ') {
+        Some((head, last)) if head.contains(' ') => format!("{head}\u{a0}{last}"),
+        _ => words.to_string(),
+    }
+}
+
 /// Puts the two faces into the app, before anything is drawn.
 pub struct TypefacePlugin;
 
@@ -116,6 +125,25 @@ mod tests {
                 assert!(face.glyph_index(c).is_some(), "no glyph for {c:?}");
             }
         }
+    }
+
+    #[test]
+    fn the_last_two_words_are_tied() {
+        assert_eq!(tie("the only way out."), "the only way\u{a0}out.");
+        assert_eq!(tie("Good. Go."), "Good. Go.");
+        let face = ttf_parser::Face::parse(WORDS_TTF, 0).expect("a TrueType file");
+        assert!(face.glyph_index('\u{a0}').is_some());
+    }
+
+    /// Lining figures of one width, so that a changing number moves nothing
+    /// (the cut was made with the face's `.tf` digits for its digits).
+    #[test]
+    fn every_figure_is_the_same_width() {
+        let face = ttf_parser::Face::parse(WORDS_TTF, 0).expect("a TrueType file");
+        let wide: Vec<_> = ('0'..='9')
+            .map(|c| face.glyph_hor_advance(face.glyph_index(c).expect("a figure")))
+            .collect();
+        assert!(wide.iter().all(|w| *w == wide[0]), "{wide:?}");
     }
 
     #[test]

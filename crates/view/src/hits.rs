@@ -1,0 +1,388 @@
+//! **What a hit looks like in numbers**, the pure half, for trying (the owner,
+//! 2026-12-24: "fighting well and missing every shot feel mostly the same
+//! until the thing dies", then "I like the animation the 'the body shows it' a
+//! lot ... I actually like the numbers too. Show me a mockup with both").
+//! Behind one switch, `--hits` ([`Show`]), and off without it: every hit
+//! throws its number up beside the body it struck, a bigger blow a bigger
+//! number, so nine fast hits are a column. The crosshair answers too: a tick
+//! for a hit, a small opening for a swing that met nothing. The body's own
+//! reaction is Look's, and the creatures' bars go slim (`bars::SLIM`).
+//!
+//! A hit is a creature's health going below the least it has lately been, the
+//! rule `bars::Memory` has, so a rollback that lands a hit again shows it
+//! once. Fed every simulated frame, so two hits in one picture are two
+//! numbers. Nothing here is in the `World` and nothing allocates.
+
+use crate::bars::{self, CRITTERS_AT, Creature, REWIND, SLOTS};
+use sim::World;
+use sim::effects::{MAX_EFFECTS, Struck};
+use sim::state::{Action, MAX_PLAYERS};
+
+/// What `--hits` asked for: the one place the word is read.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Show {
+    #[default]
+    Off,
+    /// The body's reaction alone.
+    Body,
+    /// The numbers and the slim bars alone.
+    Stream,
+    Both,
+}
+
+impl Show {
+    pub fn parse(word: &str) -> Show {
+        match word {
+            "body" => Show::Body,
+            "stream" => Show::Stream,
+            "both" => Show::Both,
+            _ => Show::Off,
+        }
+    }
+
+    /// The struck body shows it.
+    pub fn body(self) -> bool {
+        matches!(self, Show::Body | Show::Both)
+    }
+
+    /// Numbers, the crosshair's answer and the slim bars.
+    pub fn numbers(self) -> bool {
+        matches!(self, Show::Stream | Show::Both)
+    }
+}
+
+// --- Every number of the look, in one place: pixels on a screen 760 tall, --
+// --- and simulated frames. --------------------------------------------------
+
+/// Numbers in the air at once; the oldest goes first.
+pub const NUMBERS: usize = 32;
+/// How long one is up, and how far it rises a frame.
+pub const UP: u32 = 55;
+pub const RISE: f32 = 2.6;
+/// The lightest blow's number and the heaviest's.
+pub const SIZE: [f32; 2] = [21.0, 42.0];
+/// From this share of the heaviest blow it is a heavy one, and coloured so.
+pub const HEAVY: f32 = 0.6;
+/// The most a number stands from its body's middle, metres.
+const FARTHEST: f32 = 2.5;
+/// Where a column's numbers stand to either side, one after another.
+const ASIDE: [f32; 6] = [0.0, 24.0, -20.0, 12.0, -30.0, 32.0];
+/// The crosshair's tick for a hit, and its opening for a miss.
+pub const TICK: u32 = 9;
+pub const MISS: u32 = 14;
+
+#[derive(Clone, Copy, Debug)]
+struct Number {
+    at: [f32; 3],
+    beside: f32,
+    born: u32,
+    amount: i32,
+    share: f32,
+    aside: f32,
+}
+
+/// One number to paint: at a point in the world, `beside` metres to the
+/// camera's right of it, moved from there by `off` pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drawn {
+    pub at: [f32; 3],
+    pub beside: f32,
+    pub off: [f32; 2],
+    pub amount: i32,
+    pub size: f32,
+    pub alpha: f32,
+    pub heavy: bool,
+}
+
+/// Who struck a blow, and with what.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct By {
+    pub seat: u8,
+    /// The move, in that fighter's class's table.
+    pub kind: u8,
+    /// Its slot in `World::effects`, when it was something thrown or left on
+    /// the ground rather than the fighter's own arm.
+    pub effect: Option<u16>,
+}
+
+/// The last blow a creature took.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blow {
+    /// Simulated frames ago.
+    pub ago: u32,
+    pub amount: i32,
+    /// Its share of the heaviest blow: 0 to 1.
+    pub share: f32,
+    /// Nobody, for what has no striker: a burn, another creature.
+    pub by: Option<By>,
+}
+
+/// What is remembered of one creature.
+#[derive(Clone, Copy, Debug, Default)]
+struct Track {
+    key: u32,
+    low: i32,
+    low_frame: u32,
+    seen: u32,
+    /// Where on it a number starts, when last seen alive.
+    at: [f32; 3],
+    /// And how far from its middle is clear of it.
+    beside: f32,
+    /// Hits in the column now going up, for standing them aside.
+    column: u32,
+    last: Option<u32>,
+    /// The last blow, but for how long ago it was.
+    amount: i32,
+    share: f32,
+    by: Option<By>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Hits {
+    tracks: [Track; SLOTS],
+    numbers: [Option<Number>; NUMBERS],
+    next: usize,
+    frame: u32,
+    /// The heaviest blow yet, which the others are measured against.
+    heaviest: i32,
+    hit: Option<u32>,
+    missed: Option<u32>,
+    /// A swing is out, begun at this frame.
+    swing: Option<u32>,
+    /// Whose blow had met something, and what each effect had struck, a frame
+    /// ago: what has changed is what struck now.
+    met: [bool; MAX_PLAYERS],
+    caught: [(u16, Struck); MAX_EFFECTS],
+}
+
+impl Default for Hits {
+    fn default() -> Hits {
+        Hits {
+            tracks: [Track::default(); SLOTS],
+            numbers: [None; NUMBERS],
+            next: 0,
+            frame: 0,
+            heaviest: 1,
+            hit: None,
+            missed: None,
+            swing: None,
+            met: [false; MAX_PLAYERS],
+            caught: [(0, Struck::EMPTY); MAX_EFFECTS],
+        }
+    }
+}
+
+/// The body in this slot has died and still lies there: the blow that killed
+/// it took all it had left.
+fn dead(w: &World, slot: usize) -> bool {
+    if slot < CRITTERS_AT {
+        w.monsters[slot].is_some_and(|m| !m.alive())
+    } else if slot < bars::BRED_AT {
+        let c = &w.critters[slot - CRITTERS_AT];
+        w.pack.is_some() && c.present() && !c.alive()
+    } else {
+        let l = &w.bred.live[slot - bars::BRED_AT];
+        w.bred.on && l.here() && !l.alive()
+    }
+}
+
+/// Where a body's numbers start: two thirds up it, and how far from its
+/// middle is beside it, never far from a very large one.
+fn start(c: &Creature) -> ([f32; 3], f32) {
+    let at = [
+        (c.lo[0] + c.hi[0]) * 0.5,
+        c.lo[1] + (c.hi[1] - c.lo[1]) * 0.66,
+        (c.lo[2] + c.hi[2]) * 0.5,
+    ];
+    let half = ((c.hi[0] - c.lo[0]) + (c.hi[2] - c.lo[2])) * 0.25;
+    (at, half.min(FARTHEST))
+}
+
+impl Hits {
+    /// Whose blow landed this frame: an arm that has just met something, or
+    /// something thrown that has just caught somebody; failing both, a
+    /// fighter whose move is out.
+    fn striker(&mut self, w: &World) -> Option<By> {
+        let (mut arm, mut thrown, mut out) = (None, None, None);
+        for (seat, p) in w.players.iter().enumerate() {
+            let kind = p.action.attack_kind();
+            if let Some(kind) = kind {
+                let by = By {
+                    seat: seat as u8,
+                    kind,
+                    effect: None,
+                };
+                if p.hit_used && !self.met[seat] {
+                    arm = arm.or(Some(by));
+                }
+                if matches!(p.action, Action::Active { .. }) {
+                    out = out.or(Some(by));
+                }
+            }
+            self.met[seat] = p.hit_used && kind.is_some();
+        }
+        for (slot, e) in w.effects.iter().enumerate() {
+            let was = self.caught[slot];
+            self.caught[slot] = e.as_ref().map_or((0, Struck::EMPTY), |e| (e.age, e.struck));
+            let Some(e) = e else {
+                continue;
+            };
+            // A younger one is another in the same slot: it had struck nobody.
+            let had = if e.age > was.0 { was.1 } else { Struck::EMPTY };
+            if (e.struck.0.iter().zip(had.0)).any(|(now, had)| now & !had != 0) {
+                thrown = thrown.or(Some(By {
+                    seat: e.owner,
+                    kind: e.slot,
+                    effect: Some(slot as u16),
+                }));
+            }
+        }
+        arm.or(thrown).or(out)
+    }
+
+    /// One simulated frame. `heaviest` is the hardest blow the fighter in
+    /// `seat` has, so a light one looks light before a heavy one has landed.
+    pub fn frame(&mut self, w: &World, seat: usize, heaviest: i32) {
+        // Far back is a new fight, not a rollback.
+        if w.frame + REWIND < self.frame {
+            *self = Hits::default();
+        }
+        self.frame = self.frame.max(w.frame);
+        self.heaviest = self.heaviest.max(heaviest);
+        let now = self.frame;
+        let creatures = bars::collect(w, w, 1.0);
+        let by = self.striker(w);
+        for (slot, c) in creatures.iter().enumerate() {
+            let t = &mut self.tracks[slot];
+            let lost = match c {
+                Some(c) => {
+                    if t.key != c.key || now.saturating_sub(t.seen) > REWIND {
+                        *t = Track {
+                            key: c.key,
+                            low: c.health,
+                            low_frame: now,
+                            ..Track::default()
+                        };
+                    }
+                    t.seen = now;
+                    (t.at, t.beside) = start(c);
+                    let lost = t.low - c.health;
+                    if lost >= 0 {
+                        t.low = c.health;
+                        t.low_frame = now;
+                    } else if now - t.low_frame > REWIND {
+                        // Up again for longer than any rollback: healed.
+                        t.low = c.health;
+                        t.low_frame = now;
+                    }
+                    lost
+                }
+                None if t.key != 0 && t.low > 0 && dead(w, slot) => std::mem::take(&mut t.low),
+                None => 0,
+            };
+            if lost <= 0 {
+                continue;
+            }
+            t.column = match t.last {
+                Some(last) if now - last < UP => t.column + 1,
+                _ => 0,
+            };
+            t.last = Some(now);
+            self.heaviest = self.heaviest.max(lost);
+            (t.amount, t.by) = (lost, by);
+            t.share = lost as f32 / self.heaviest as f32;
+            self.numbers[self.next] = Some(Number {
+                at: t.at,
+                beside: t.beside,
+                born: now,
+                amount: lost,
+                share: t.share,
+                aside: ASIDE[t.column as usize % ASIDE.len()],
+            });
+            self.next = (self.next + 1) % NUMBERS;
+            self.hit = Some(now);
+        }
+        self.swung(w, seat, now);
+    }
+
+    /// Whether the fighter's swing has just ended with nothing met. A move
+    /// that threw something is not judged: it may still land.
+    fn swung(&mut self, w: &World, seat: usize, now: u32) {
+        let p = &w.players[seat];
+        match p.action {
+            Action::Active { .. } => {
+                self.swing.get_or_insert(now);
+                if p.hit_used {
+                    self.hit = self.hit.max(self.swing);
+                }
+            }
+            _ => {
+                let Some(began) = self.swing.take() else {
+                    return;
+                };
+                let thrown = w
+                    .effects
+                    .iter()
+                    .flatten()
+                    .any(|e| e.owner as usize == seat && u32::from(e.age) <= now - began + 1);
+                let met = p.hit_used || self.hit.is_some_and(|h| h >= began);
+                let done = matches!(p.action, Action::Recovery { .. } | Action::Free);
+                if done && !met && !thrown {
+                    self.missed = Some(now);
+                }
+            }
+        }
+    }
+
+    /// The numbers in the air, `alpha` of a frame on.
+    pub fn numbers(&self, alpha: f32) -> impl Iterator<Item = Drawn> + '_ {
+        self.numbers.iter().flatten().filter_map(move |n| {
+            let age = self.frame.saturating_sub(n.born);
+            if age >= UP {
+                return None;
+            }
+            let age = age as f32 + alpha;
+            let left = 1.0 - age / UP as f32;
+            // It lands large and settles in five frames.
+            let pop = 1.0 + 0.35 * (1.0 - age / 5.0).max(0.0);
+            Some(Drawn {
+                at: n.at,
+                beside: n.beside,
+                off: [n.aside, -RISE * age],
+                amount: n.amount,
+                size: (SIZE[0] + (SIZE[1] - SIZE[0]) * n.share) * pop,
+                alpha: (left * 3.0).min(1.0),
+                heavy: n.share >= HEAVY,
+            })
+        })
+    }
+
+    /// The last blow on the creature in this slot (`bars`' slots). What the
+    /// body's own reaction starts from, so that it and the number are one
+    /// event. Two in one frame are one blow of both their weights.
+    pub fn struck(&self, slot: usize) -> Option<Blow> {
+        let t = self.tracks.get(slot)?;
+        Some(Blow {
+            ago: self.frame.saturating_sub(t.last?),
+            amount: t.amount,
+            share: t.share,
+            by: t.by,
+        })
+    }
+
+    /// The crosshair's tick for a hit, one as it lands and falling to nought.
+    pub fn tick(&self) -> f32 {
+        fading(self.hit, self.frame, TICK)
+    }
+
+    /// Its opening for a swing that met nothing.
+    pub fn miss(&self) -> f32 {
+        fading(self.missed, self.frame, MISS)
+    }
+}
+
+fn fading(at: Option<u32>, now: u32, over: u32) -> f32 {
+    at.map_or(0.0, |at| {
+        1.0 - now.saturating_sub(at).min(over) as f32 / over as f32
+    })
+}

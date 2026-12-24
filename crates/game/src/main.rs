@@ -268,6 +268,10 @@ pub fn chosen_players(opts: &platform::Options) -> u8 {
 /// both, which is what makes the world two clients build from one link the
 /// same world.
 fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
+    // **The pick before each versus round**, unless the class was chosen on
+    // the way here (`--picked`, the front screen's Versus). A room's link
+    // does not carry it, so friends are asked.
+    let drafting = drafts() && !opts.flag("--picked");
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
     if let Some(r) = opts.value("--range").and_then(|name| {
@@ -283,16 +287,16 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
             Some(0),
             2,
         )
-        .drafting(drafts());
+        .drafting(drafting);
         return seated(w, dummy);
     }
     // Seated as the start is built, the way its tape's line rebuilds it:
     // seated after, a room for three or four started from a world no line
     // describes.
     match chosen_players(opts) {
-        n if n > 2 => picker::world(chosen_start(opts), chosen_classes(opts), drafts(), n),
+        n if n > 2 => picker::world(chosen_start(opts), chosen_classes(opts), drafting, n),
         _ => seated(
-            picker::world(chosen_start(opts), chosen_classes(opts), drafts(), 2),
+            picker::world(chosen_start(opts), chosen_classes(opts), drafting, 2),
             dummy,
         ),
     }
