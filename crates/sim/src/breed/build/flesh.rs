@@ -38,11 +38,10 @@ fn fx(n: i32, d: i32) -> Fx {
 
 /// The rows of the baked table that wear it. **A row with a skin**
 /// (`game::bredskin`) goes in with that skin baked on the new boxes, in one
-/// commit; one with none is drawn as its boxes and needs nothing. **Row 31
-/// is made for it and waits for its own.** The set stays apart in outline
-/// with them in and with them out (`tests/generate.rs`).
+/// commit; one with none is drawn as its boxes and needs nothing. The set
+/// stays apart in outline (`tests/generate.rs`).
 const FLESHED: &[usize] = &[
-    0, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 20, 21, 23, 24, 25, 26, 28, 29, 30, 32,
+    0, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 20, 21, 23, 24, 25, 26, 28, 29, 30, 31, 32,
 ];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds
@@ -537,7 +536,8 @@ fn root_the_tail(p: &Proportions, r: &mut Rig, rear: Option<(usize, Fx)>) {
         let bone = r.body.parts[first].shape.bone;
         let b = &mut r.body.bones[bone];
         b.rest = b.rest.add(axis.scale(back.max(Fx::ZERO)));
-    } else {
+    } else if !p.shell {
+        // (Out of a shell, the tail comes from the shell.)
         let gap = joint.add(p.rear_attach).max(Fx::ZERO).add(p.tail_th);
         let part = &mut r.body.parts[first];
         part.shape.min.x = part.shape.min.x.sub(gap);

@@ -47,6 +47,8 @@ const MARGIN: Fx = Fx::ratio(14, 10);
 const DODGE_LEAD: i32 = 3;
 /// Frames between swings, so it does not mash.
 const SWING_GAP: u16 = 24;
+/// Nearer its body than this the parts themselves strike, metres.
+const BY_THE_BODY: Fx = Fx::ratio(1, 2);
 /// Further than anything carries a fighter in a frame, metres.
 const STOOD_UP: Fx = Fx::from_int(4);
 /// Frames of an opening kept back to leave in.
@@ -131,6 +133,11 @@ pub struct BredPlan {
     dodge_left: u16,
     hands: Hands,
     lapse: Option<Lapse>,
+    /// It knows which moves are answered by being out of their range
+    /// (`breed::strike::answer_for`), and walks out of those it has time for.
+    pub knows: bool,
+    /// Which of its moves burst round it, on the last frame they strike.
+    bursts: [bool; sim::breed::build::MAX_MOVES],
     /// What it did, for the report.
     pub dodges: u32,
     pub swings: u32,
@@ -153,6 +160,8 @@ impl BredPlan {
             dodge_left: 0,
             hands: Hands::new(who, seed),
             lapse: None,
+            knows: false,
+            bursts: bursts(kind),
             dodges: 0,
             swings: 0,
         }
@@ -281,6 +290,12 @@ impl BredPlan {
             let into = spec.startup - frame;
             // In the present, the view being a reaction old.
             contact = into - self.behind() as i32;
+            // A burst lands on its last frame, unless the body itself is on
+            // her as it swells: dodged at its first, she is caught by it as
+            // the dodge ends (row 29's flash, twelve frames long).
+            if self.bursts[live.index as usize] && edge > BY_THE_BODY {
+                contact += spec.active - 1;
+            }
             recovering = frame >= spec.startup + spec.active;
             coming = Some(spec);
             if let Some(l) = self.lapse.as_mut() {
@@ -295,6 +310,19 @@ impl BredPlan {
         let threatened = coming.is_some_and(|s| {
             s.damage > 0 && !recovering && edge.raw() <= s.reach.add(MARGIN).raw()
         });
+
+        // 0. Out of its range, where that is the answer and there is time.
+        if self.knows
+            && threatened
+            && contact > DODGE_LEAD
+            && coming.is_some_and(|s| {
+                let g = &sim::breed::bred::TABLE[self.kind].genome;
+                sim::breed::strike::answer_for(g, s.kind) == sim::breed::strike::Answer::BackOff
+            })
+        {
+            self.intent = EVADE;
+            return Input::aimed(steer(aim, dir.scale(Fx::ONE.neg())), wire);
+        }
 
         // 1. Out of the way, at the hit.
         if threatened
@@ -381,6 +409,18 @@ impl BredPlan {
     }
 }
 
+/// Which of a kind's moves are an area that lands at the end of its strike.
+fn bursts(kind: usize) -> [bool; sim::breed::build::MAX_MOVES] {
+    use sim::breed::strike::{Delivery, motion};
+    let g = &sim::breed::bred::TABLE[kind].genome;
+    let q = sim::breed::posture::posture(g);
+    let (moves, count) = world::moves_of(kind);
+    std::array::from_fn(|i| {
+        i < count
+            && moves[i].is_some_and(|s| matches!(motion(g, &q, s.kind).delivery, Delivery::Area(_)))
+    })
+}
+
 /// How one fight went.
 #[derive(Clone, Debug, Default)]
 pub struct Fight {
@@ -438,7 +478,7 @@ pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
 /// bare hands, one slow swing, no armour -- so the report says how a creature
 /// treats somebody who barely fights.
 pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -> Fight {
-    play_from(kind, class, novice, None, seed, limit, 24)
+    play_from(kind, class, novice, None, false, seed, limit, 24)
 }
 
 /// [`play_as`], the fighter starting `standoff` metres from its home, and
@@ -449,6 +489,7 @@ pub fn play_from(
     class: Class,
     novice: bool,
     by: Option<Skill>,
+    knows: bool,
     seed: u32,
     limit: u32,
     standoff: i32,
@@ -462,6 +503,7 @@ pub fn play_from(
     }
     let (moves, count) = world::moves_of(kind);
     let mut plan = BredPlan::new(0, kind, seed);
+    plan.knows = knows;
     if let Some(skill) = by {
         plan = plan.played_by(skill, seed.wrapping_mul(1000).wrapping_add(standoff as u32));
     }
@@ -692,7 +734,7 @@ mod tests {
     fn a_beginner_can_lose() {
         let lost = (0..12).filter(|&seed| {
             let by = Some(Level::Beginner.skill());
-            let f = play_from(32, Class::Champion, false, by, seed, 60 * 90, 12);
+            let f = play_from(32, Class::Champion, false, by, false, seed, 60 * 90, 12);
             f.died.is_some() && f.killed.is_none() && f.fighter_health.1 == 0
         });
         assert!(lost.count() > 0, "nobody ever dies");

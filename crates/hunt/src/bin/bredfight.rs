@@ -7,6 +7,9 @@
 //!
 //! `--from 18,24,30` starts the fighter that many metres off, a fight each;
 //! `--flesh off` fights the plan's tubes (`sim::breed::build::flesh`);
+//! `--by beginner|easy|normal|hard|expert` plays as well as that person would
+//! (`hunt::duel::Level`), not as well as the plan can; `--knows` backs out of
+//! what is answered by being out of its range, where the plan dodges it;
 //! `--reach` prints what a level swing and a level shot meet of each, no fight.
 //!
 //! `--kind` is a row of `sim::breed::bred::TABLE` (0 to `world::KINDS - 1`, 28
@@ -256,6 +259,8 @@ fn main() {
             .unwrap_or_else(|| panic!("--by {n}: no such player"))
             .skill()
     });
+    // `--knows`: backs out of what is answered by being out of range.
+    let knows = std::env::args().any(|a| a == "--knows");
     let repeats: u32 = arg("--repeats").and_then(|n| n.parse().ok()).unwrap_or(1);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
@@ -268,7 +273,7 @@ fn main() {
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
             for &standoff in &standoffs {
-                let f = bred::play_from(kind, class, novice, by, seed, limit, standoff);
+                let f = bred::play_from(kind, class, novice, by, knows, seed, limit, standoff);
                 println!(" {} seed {seed} from {standoff} m:", f.class);
                 show(&f);
             }
