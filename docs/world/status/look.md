@@ -1,7 +1,7 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
 - **RESUMED 2026-12-24 00:11Z, the line e7c430e7 (offer 15 merged). Two workers; hold at 04:20Z; stop without retrying on a usage limit.**
-  1. The swimming stroke, first why the swimmer leaves the frame; then the wade-out. Running: look18/stroke (`summit` worktree), due 02:00Z.
+  1. **OFFER 16, 01:38Z: the swimming stroke.** Head 1b4ae566, gate PASS (3400 passed, 536 s, TIMING OK). docs/world/look19/stroke/. Asked of Engine: a 4 m swimming stride; a swimmer counted as height nought in `step_aloft` (the camera takes it for a body in the air). Next: the wade-out, and the tread.
   2. The grown bodies: the failing test, kinds 4 and 29 seen walking and fighting, more kinds by batches; then the fall and a sleeper that lies down. Running: look18/grown (`stones` worktree), due 01:50Z.
   3. Small, together, at the first free worker: the way back's heap behind the wagon (`underfall::debris`, forms/rubble.rs) in the cliff's rock with broken faces and turf on the treads (asked by Underfall 00:48Z; docs/world/open20/way_back.jpg there; they may turn the solids), with the squashed logs and the trunks.
   The great fall's plan: docs/world/look19/fall/PLAN.md; Underfall's stations are in it.
