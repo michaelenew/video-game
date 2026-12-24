@@ -509,7 +509,8 @@ fn draw(
         maps.drawing = None;
         maps.finished += 1;
     }
-    if maps.drawing.is_none() {
+    // Nor of a first view still being built, behind the cover.
+    if maps.drawing.is_none() && (!sim.cur.valley.on || stream.is_opened()) {
         let wanted = match maps.read {
             None => true,
             Some(r) => {

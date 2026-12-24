@@ -46,7 +46,7 @@ pub struct Shapes {
     steel: Handle<StandardMaterial>,
     leather: Handle<StandardMaterial>,
     clay: Handle<StandardMaterial>,
-    beams: [[Handle<StandardMaterial>; beacon::STEPS]; 3],
+    beams: [Handle<StandardMaterial>; beacon::STEPS],
 }
 
 fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
@@ -101,11 +101,7 @@ pub fn setup(
         steel: solid(&mut materials, [0.62, 0.66, 0.72]),
         leather: solid(&mut materials, [0.55, 0.36, 0.18]),
         clay: solid(&mut materials, [0.55, 0.78, 0.45]),
-        beams: [
-            light(&mut materials, [0.55, 0.7, 1.0]),
-            light(&mut materials, [1.0, 0.7, 0.25]),
-            light(&mut materials, [0.4, 1.0, 0.45]),
-        ],
+        beams: light(&mut materials, beacon::TAKE),
     };
     for slot in 0..SLOTS {
         commands.spawn((
@@ -117,7 +113,7 @@ pub fn setup(
         ));
         commands.spawn((
             Mesh3d(shapes.beam.clone()),
-            MeshMaterial3d(shapes.beams[0][0].clone()),
+            MeshMaterial3d(shapes.beams[0].clone()),
             Transform::default(),
             Visibility::Hidden,
             bevy::pbr::NotShadowCaster,
@@ -261,7 +257,7 @@ pub fn place(
         }
     }
     for (slot, mut tr, mut vis, mut mat) in beams.iter_mut() {
-        let Some(&(piece, at)) = ground.get(slot.0) else {
+        let Some(&(_, at)) = ground.get(slot.0) else {
             *vis = Visibility::Hidden;
             continue;
         };
@@ -270,11 +266,7 @@ pub fn place(
             *vis = Visibility::Hidden;
             continue;
         };
-        let want = &shapes.beams[match piece {
-            Piece::Weapon(_) => 0,
-            Piece::Armour(_) => 1,
-            Piece::Salve => 2,
-        }][column.step];
+        let want = &shapes.beams[column.step];
         *tr = Transform {
             translation: fx3(at) + Vec3::new(0.0, BEAM * 0.5, 0.0),
             rotation: Quat::IDENTITY,

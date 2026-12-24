@@ -57,7 +57,7 @@ pub struct Piece(pub usize, pub usize);
 
 /// One member of a swarm of the pool.
 #[derive(Component)]
-pub struct MitePiece(pub usize);
+pub struct MitePiece(pub usize, pub u8);
 
 /// Part of an eye: which body, which side, and whether the pupil.
 #[derive(Component)]
@@ -111,6 +111,8 @@ pub struct Slab(pub usize);
 
 #[derive(Resource)]
 pub struct Coats {
+    /// The skin of a body darkened round its gathering light, a slot each.
+    pub(crate) dim: [Handle<SkinMaterial>; LIVE],
     /// Every kind's colours, shared out over the roster once.
     coats: Vec<Coat>,
     /// A kind's skin, begun once its place keeps its creatures.
@@ -196,6 +198,14 @@ pub fn setup(
     let pupil = unlit(brood::PUPIL);
     let rest = magic::stone_tell(0.0, false);
     let stone = std::array::from_fn(|_| skins.add(crate::still::skin(stone_material(&rest))));
+    let dim = std::array::from_fn(|_| {
+        skins.add(crate::still::skin(StandardMaterial {
+            base_color: Color::WHITE,
+            perceptual_roughness: 0.8,
+            reflectance: 0.2,
+            ..default()
+        }))
+    });
     let stone_at_rest = skins.add(crate::still::skin(stone_material(&rest)));
     let slab = materials.add(StandardMaterial {
         base_color: srgb(magic::SLAB),
@@ -244,7 +254,7 @@ pub fn setup(
             MeshMaterial3d(dead.clone()),
             Transform::default(),
             Visibility::Hidden,
-            MitePiece(i),
+            MitePiece(i, 0),
         ));
     }
     commands.insert_resource(Coats {
@@ -255,6 +265,7 @@ pub fn setup(
         alive,
         stone,
         stone_at_rest,
+        dim,
         irises,
         pupil,
     });
@@ -606,7 +617,7 @@ pub fn place_mites(
     sim: Res<crate::Sim>,
     coats: Res<Coats>,
     mut pieces: Query<(
-        &MitePiece,
+        &mut MitePiece,
         &mut Transform,
         &mut Visibility,
         &mut Mesh3d,
@@ -638,7 +649,7 @@ pub fn place_mites(
         let h = world::member_half(kind);
         sizes[kind] = Vec3::new(f(h.x) * 2.0, f(h.z) * 2.0, f(h.y) * 2.0);
     }
-    for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
+    for (mut piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Some(m) = scratch[..n].get(piece.0) else {
             if *visible != Visibility::Hidden {
                 *visible = Visibility::Hidden;
@@ -646,6 +657,7 @@ pub fn place_mites(
             continue;
         };
         let kind = (m.kind as usize).min(ALL - 1);
+        piece.1 = kind as u8;
         let turns = m.yaw * std::f32::consts::TAU;
         let along = Vec3::new(turns.cos(), 0.0, turns.sin());
         let side = along.cross(Vec3::Y);
@@ -698,7 +710,7 @@ pub fn place_mites(
 /// What a body of the pool was last put to: the record and the map's origin it
 /// was posed from, and how many of its boxes were painted. The same again is
 /// the same picture, so nothing of it is touched.
-type Posed = (Live, sim::V3, usize);
+type Posed = (Live, sim::V3, usize, u32);
 
 /// What [`place`] keeps from one frame to the next: each body's last posing,
 /// and room to pose into.
@@ -720,6 +732,7 @@ const BLANK: PartBox = PartBox {
 pub fn place(
     sim: Res<crate::Sim>,
     herd: Res<crate::bredskin::Herd>,
+    stricken: Res<crate::hitfx::Stricken>,
     mut coats: ResMut<Coats>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkinMaterial>>,
@@ -836,7 +849,12 @@ pub fn place(
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
             let grown = herd.draws(l.kind as usize) as usize * 2 * MAX_PARTS;
-            (l, origin, painted + grown)
+            (
+                l,
+                origin,
+                painted + grown,
+                stricken.bred(w, l.kind as usize).stamp,
+            )
         });
         if posed[body] == now {
             continue;
@@ -847,8 +865,23 @@ pub fn place(
         *n = live.map_or(0, |l| {
             let n = world::boxes(&l, w.frame as i32, origin, into);
             view::wild::fall(&l, &ground, &mut into[..n]);
+            crate::flash::swell_gland(w, &l, &mut into[..n]);
             n
         });
+        if let Some(l) = live
+            && let Some(dim) = crate::flash::body_dim(w, &l)
+            && let Some(slot) = w.bred.slot_of(l.kind as usize)
+        {
+            // The body darkens a little round its gathering light.
+            let want = Color::srgb(dim, dim, dim);
+            if materials
+                .get(&coats.dim[slot])
+                .is_some_and(|m| m.base.base_color != want)
+                && let Some(m) = materials.get_mut(&coats.dim[slot])
+            {
+                m.base.base_color = want;
+            }
+        }
     }
     for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Piece(body, part) = *piece;
@@ -901,7 +934,10 @@ pub fn place(
         if mesh.0 != *painted {
             mesh.0 = painted.clone();
         }
-        material.0 = if stone {
+        let dimmed = slot.filter(|_| crate::flash::body_dim(w, live).is_some());
+        material.0 = if let (Some(slot), Some(_), false) = (dimmed, own, stone) {
+            coats.dim[slot].clone()
+        } else if stone {
             slot.map_or(&coats.stone_at_rest, |s| &coats.stone[s])
                 .clone()
         } else if let Some((_, hide)) = own {

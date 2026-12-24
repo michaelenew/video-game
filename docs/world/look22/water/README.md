@@ -31,3 +31,11 @@ recruit, the fighter's own camera turned where "from the side" says. The climb w
   `climb_low_from_behind`; the high bank is only filmed stopping.
 - The crawl's legs hardly show under the water; from behind it can read as upright, because the body is seen end on.
 - `climb_high_from_behind` was filmed before the wade mend: its approach is the old half-walk.
+
+## Kit's columns of light
+
+`look::beacon`: none within 25 m, whole by 40, thinned to a thread far off, in `novice.rs`, `tended.rs` and `keep.rs` (whose
+gold columns over loose gear were the yellow poles by the wagon). `first_view_columns.jpg` is the first view.
+
+Still wrong: a short pale green upright remains by the hunter; it is there unchanged with and without this, too short and wide
+for a column of light, and not identified. No column was looked at from 30 to 60 m, where it comes in.

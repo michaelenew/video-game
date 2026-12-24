@@ -211,6 +211,11 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
             a = strength * level * side * (0.2 + 0.8 * run * run * run) * (1.0 - uv.y);
         } else if (sort == 4.0) {
             a = strength * shape;
+        } else if (sort == 7.0) {
+            // A row's light: bright in its turn, along the row, a whole run
+            // every second and a half.
+            let turn = 0.5 + 0.5 * cos(TAU * (t / 1.5 - phase));
+            a = strength * shape * (0.12 + 0.88 * pow(turn, 6.0));
         } else if (sort == 6.0) {
             // The way come: fading with its age, which is its level.
             a = strength * level * clamp(1.0 - abs(uv.x), 0.0, 1.0);
