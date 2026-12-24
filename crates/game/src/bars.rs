@@ -93,12 +93,13 @@ pub fn draw(
     camera: Query<(&Camera, &Transform), With<crate::MainCamera>>,
     hub: Res<crate::hub::Hub>,
     opening: Res<crate::opening::Hold>,
+    front: Res<crate::front::Front>,
 ) {
     let memory = &mut *memory;
     memory.drawn = memory.drawn.wrapping_add(1);
     let creatures = bars::collect(&sim.prev, &sim.cur, sim.clock.alpha());
     let fills = memory.memory.update(sim.cur.frame, &creatures);
-    if hub.open || opening.held() || crate::platform::env("SHOT_BARE").is_some() {
+    if hub.open || opening.held() || front.bare() || crate::platform::env("SHOT_BARE").is_some() {
         return;
     }
     let Ok((camera, transform)) = camera.single() else {

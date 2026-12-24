@@ -211,8 +211,17 @@ pub fn sample_focus(
     menu: Res<crate::menu::Menu>,
     // And the bag, whose items take clicks.
     bag: Res<crate::keep::Bag>,
+    // And the front door's screens, which are the whole window: no click is
+    // the game's while one is up, nor, with the game stopped, any key.
+    front: Res<crate::front::Front>,
+    sim: Res<crate::Sim>,
     mut focus: ResMut<UiFocus>,
 ) {
+    if front.up() {
+        focus.pointer = true;
+        focus.keyboard = sim.held || front.bare() || contexts.ctx_mut().wants_keyboard_input();
+        return;
+    }
     if !palette.open && !hub.open && !menu.open && !bag.open {
         *focus = UiFocus::default();
         return;

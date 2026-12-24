@@ -47,6 +47,7 @@ mod dens;
 mod falls;
 mod far_waders;
 mod forms;
+mod front;
 mod fx;
 mod glint;
 mod governor;
@@ -339,6 +340,7 @@ fn main() {
         .init_resource::<palette::UiFocus>()
         .init_resource::<hud::ShowClassButtons>()
         .init_resource::<menu::Menu>()
+        .init_resource::<front::Front>()
         .init_resource::<keep::Bag>()
         .init_resource::<keep::Melt>()
         .init_resource::<keep::Puffs>()
@@ -564,7 +566,14 @@ fn main() {
                 hud::update_regions,
                 hide_empty_seats,
                 menu::show_progress,
-                (menu::notice_cairns, menu::draw, tutorial::draw).chain(),
+                (
+                    menu::notice_cairns,
+                    front::draw,
+                    front::hide_hud,
+                    menu::draw,
+                    tutorial::draw,
+                )
+                    .chain(),
                 // What you carry and your morph (`sim::keep`).
                 (
                     heel::follow,
@@ -734,6 +743,10 @@ pub struct Sim {
     /// draws the world and remembers something between frames asks whether
     /// this has moved, and starts again when it has.
     pub opened: u32,
+    /// A screen of the front door is up and nobody else is in the game: it
+    /// stands still (`front`). Not [`Sim::paused`], which is the developer's
+    /// and prints the frame.
+    pub held: bool,
 }
 
 /// A tape on its way through the game. See [`Sim::playing`].
@@ -901,7 +914,11 @@ impl Default for Sim {
     fn default() -> Self {
         // Against a person, player two is that person: alive in a hunt, and on
         // nobody's script.
-        let opts = platform::options();
+        // A run that says nothing opens on the landing screen, and behind it
+        // stands the place PLAY goes to (`front`).
+        let behind = front::behind();
+        let said = platform::options();
+        let opts = if front::lands(said) { &behind } else { said };
         let dummy = if online::wanted(opts) {
             Dummy::Human
         } else {
@@ -984,6 +1001,7 @@ impl Default for Sim {
             record: platform::flag("--record"),
             round_saved: false,
             opened: 0,
+            held: false,
         }
     }
 }
@@ -2547,7 +2565,12 @@ const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {
     fn default() -> Self {
-        Look::opening(platform::options())
+        let said = platform::options();
+        if front::lands(said) {
+            Look::opening(&front::behind())
+        } else {
+            Look::opening(said)
+        }
     }
 }
 
@@ -8524,7 +8547,10 @@ fn tick_sim(
     // round would land on somebody -- and **asked for, not done**: the next
     // tick carries it on the wire and the simulation builds the new fight, so
     // a peer builds it on the same frame. See `picker`.
-    if keys.just_pressed(KeyCode::KeyH) {
+    // **Dev mode's**, with `V` and `N` (the owner, 2026-12-23: "no more h key
+    // or the other things"): one letter beside the ones you fight with used to
+    // throw your game away. The front door's lists are the way now.
+    if dev_mode() && keys.just_pressed(KeyCode::KeyH) {
         let shifted = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         sim.travel = if shifted {
             picker::next(&sim.cur)
@@ -8533,7 +8559,7 @@ fn tick_sim(
         };
     }
     // `V`: back to the valley -- Hearth's square, with the journey kept.
-    if keys.just_pressed(KeyCode::KeyV) {
+    if dev_mode() && keys.just_pressed(KeyCode::KeyV) {
         sim.travel = sim::input::Travel::VALLEY;
     }
     // `N`: the next jump course, in order of difficulty. The same trip on the
@@ -8541,7 +8567,7 @@ fn tick_sim(
     // `Shift+N`: the next versus stage instead -- the floating duel stages,
     // then the King of the Hill maps (`sim::versus`). See
     // `picker::next_stage`.
-    if keys.just_pressed(KeyCode::KeyN) {
+    if dev_mode() && keys.just_pressed(KeyCode::KeyN) {
         let shifted = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         sim.travel = if shifted {
             picker::next_stage(&sim.cur)
@@ -8619,7 +8645,7 @@ fn tick_sim(
     .looking(look.aim_two(), 0);
 
     if !sim.driver.online() {
-        let ticks = if opening.held() {
+        let ticks = if opening.held() || sim.held {
             // Behind the opening's cover nothing happens: the first second
             // is the first the player sees.
             0
@@ -9692,7 +9718,7 @@ fn mouse_look(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut focus: ResMut<palette::UiFocus>,
-    mut menu: ResMut<menu::Menu>,
+    mut front: ResMut<front::Front>,
     mut bag: ResMut<keep::Bag>,
     mut lock_seen: Local<bool>,
     mut windows: Query<&mut Window>,
@@ -9773,22 +9799,23 @@ fn mouse_look(
     }
     let lost = lost && std::mem::take(&mut *lock_seen);
     let escape = keys.just_pressed(KeyCode::Escape) || lost;
-    // **The Esc menu** (`menu.rs`): Escape out of the fight brings it up, and
-    // Escape again puts it away; taking the mouse back puts it away too.
+    // **Escape** (`front.rs`): out of the fight it stops the game and brings
+    // the menu up; on a screen it goes back one, and from the first of them
+    // into the game.
     // Escape with the bag open shuts the bag, and only the bag.
     if escape && bag.open && !look.grabbed {
         bag.open = false;
     } else if escape {
-        menu.open = look.grabbed || !menu.open;
+        front.escape();
     }
+    let taken = front.takes_mouse();
     let want = cursor_should_be_captured(
-        escape,
+        escape && !taken,
         std::mem::take(&mut focus.just_opened),
-        clicked && !focus.pointer,
+        taken || clicked && !focus.pointer && !front.up(),
         look.grabbed,
     );
     if want {
-        menu.open = false;
         bag.open = false;
     }
     if want != look.grabbed {
@@ -10034,6 +10061,7 @@ mod tests {
         let ask = |q: &str| super::platform::Options::from_query(q);
         let mut sim = super::Sim::default();
         let mut look = super::Look::opening(&ask(""));
+        super::open(&mut sim, &mut look, &ask(""));
         assert!(sim.camp.is_none() && sim.cur.valley.on);
 
         super::open(&mut sim, &mut look, &ask("novice"));
@@ -10051,7 +10079,7 @@ mod tests {
 
         super::open(&mut sim, &mut look, &ask("novice"));
         assert!(sim.camp.is_some() && !sim.cur.hunting());
-        assert_eq!(sim.opened, 3);
+        assert_eq!(sim.opened, 4);
         // And it is the very game a link opens.
         let linked = super::start_world(&ask("novice"), super::Dummy::Idle);
         assert_eq!(sim.cur.checksum(), linked.checksum());
