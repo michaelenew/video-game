@@ -1,0 +1,152 @@
+diff --git a/crates/sim/src/underfall/seam.rs b/crates/sim/src/underfall/seam.rs
+index 86457f80..bcb86310 100644
+--- a/crates/sim/src/underfall/seam.rs
++++ b/crates/sim/src/underfall/seam.rs
+@@ -29,7 +29,7 @@ pub struct Rest {
+ /// The rests, from the bottom up.
+ pub const RESTS: [Rest; 7] = [
+     rest((-990, 55370), 545, 460, (-280, -160)),   // R0
+-    rest((-1810, 56500), 4600, 450, (-158, 249)),  // R1
++    rest((-1860, 56500), 4600, 380, (-158, 249)),  // R1
+     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
+     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
+     rest((-220, 56690), 10680, 680, (-307, 274)),  // R4
+@@ -60,7 +60,7 @@ pub struct Slab {
+ /// The slabs, from the bottom up: two throws, the long ride for the view, and
+ /// the way out. Each waits level with one rest and stops level with the next.
+ pub const SLABS: [Slab; 4] = [
+-    slab((-1660, 55697), 220, 545, 4055, 1600),  // S1
++    slab((-1750, 55750), 290, 545, 4055, 1600),  // S1
+     slab((1530, 54540), 300, 5060, 5140, 600),   // S2
+     slab((-500, 55895), 240, 10680, 4520, 1600), // S3
+     slab((-2320, 55810), 240, 15710, 3290, 500), // S4
+@@ -115,7 +115,7 @@ pub const STONES: [Stone; 21] = [
+     disc((-265, 55155), 395, 150, 90),  // A2 (its second piece)
+     disc((-990, 55370), 545, 460, 140), // R0
+     // Off the lift an arc, no turn over 55 degrees, round to the second rest.
+-    disc((-1810, 56500), 4600, 450, 140),             // R1
++    disc((-1860, 56500), 4600, 380, 140),             // R1
+     disc((-1240, 57070), 4690, 260, 240),             // B1
+     disc((-620, 56960), 4780, 270, 110),              // B2
+     disc((-290, 56260), 4870, 250, 190),              // B3
+@@ -149,6 +149,18 @@ pub const LIPS: [Stone; 5] = [
+     disc((-470, 55030), 50, 300, 0),  // the second step's, over the hollow
+ ];
+ 
++/// **The outcrop on the first rest's fall side**: three rocks grown together,
++/// two large and one small, so that whoever gets up there by the near edge
++/// faces stone and not the water. Its middle, its radius and its top; it goes
++/// down the rest's own face, so that edge is closed. The slab's side is open.
++pub const OUTCROP: [((i32, i32), i32, i32); 3] = [
++    ((-790, 55720), 110, 785),
++    ((-976, 55770), 130, 765),
++    ((-1140, 55740), 70, 690),
++];
++/// How far down the outcrop goes: the first rest's underside.
++const OUTCROP_FOOT: i32 = 405;
++
+ /// Where the way out lets a fighter off: on the lid's top, west of the last
+ /// slab, and half how wide that place is.
+ pub const OUT: ((i32, i32), i32) = ((-2720, 55800), 120);
+@@ -344,9 +356,20 @@ impl Rest {
+     }
+ }
+ 
+-/// The rests' crystals. The stones are the course's (`underfall::course`).
++/// The rests' crystals and the outcrop. The stones are the course's (`underfall::course`).
+ pub fn solids() -> Vec<Solid> {
+-    RESTS.iter().map(Rest::great_crystal).collect()
++    let rocks = OUTCROP.iter().map(|&((x, z), r, top)| {
++        Solid::round(
++            cm(x),
++            cm(z),
++            cm(OUTCROP_FOOT),
++            cm(top),
++            cm(r),
++            cm(r * 7 / 10),
++            Material::Rock,
++        )
++    });
++    RESTS.iter().map(Rest::great_crystal).chain(rocks).collect()
+ }
+ 
+ /// Slab `k` as a drift, at the bottom of its travel.
+diff --git a/crates/sim/tests/underfall_seam.rs b/crates/sim/tests/underfall_seam.rs
+index 7bf9db13..a351d761 100644
+--- a/crates/sim/tests/underfall_seam.rs
++++ b/crates/sim/tests/underfall_seam.rs
+@@ -1369,6 +1369,10 @@ fn nothing_to_go_to_but_the_next_step() {
+         let at = |a: (i32, i32), by: f32| {
+             (x - a.0 as f32 / 100.0).abs() < by && (z - a.1 as f32 / 100.0).abs() < by
+         };
++        // The first rest's outcrop is part of the rest.
++        if seam::OUTCROP.iter().any(|r| at(r.0, 0.1)) {
++            return true;
++        }
+         let course = sim::underfall::course::course();
+         course
+             .line
+@@ -1590,7 +1594,8 @@ fn from_the_first_stands_nothing_else_is_ahead() {
+                 at((cm_at(c.x), cm_at(c.z)), 60)
+             });
+             let piece = next.0 == "A2" && at(seam::STONES[2].at, 10);
+-            if at(here.1, 30) || at(next.1, 30) || crystal || piece {
++            let outcrop = seam::OUTCROP.iter().any(|r| at(r.0, 10));
++            if at(here.1, 30) || at(next.1, 30) || crystal || piece || outcrop {
+                 continue;
+             }
+             if far <= 9.5
+@@ -1826,3 +1831,53 @@ fn the_first_step_is_met_from_the_shore_and_the_water() {
+     }
+     assert!(bad.is_empty(), "not on it from {bad:?}");
+ }
++
++/// **The outcrop holds nobody**: a Novice put anywhere on the first rest, or
++/// against the outcrop, walks to the middle of the rest.
++#[test]
++fn nobody_is_held_by_the_outcrop() {
++    if !seam::LAID {
++        return;
++    }
++    let middle = seam::RESTS[0].at;
++    let mut bad = Vec::new();
++    for turn in 0..64 {
++        for out in [200, 300, 380, 440] {
++            let way = (turn as f32 / 64.0) * std::f32::consts::TAU;
++            let at = (
++                middle.0 + (out as f32 * way.cos()) as i32,
++                middle.1 + (out as f32 * way.sin()) as i32,
++            );
++            let mut w = world(None, 1);
++            let feet = local(
++                &w,
++                V3::new(cm_of(at.0), cm_of(seam::RESTS[0].top), cm_of(at.1)),
++            );
++            if body_inside(&w, feet) {
++                continue;
++            }
++            put(&mut w, 0, feet);
++            idle(&mut w, 10);
++            let to = rest(&w, 0);
++            // Round the crystal if it is in the way: straight, then a side.
++            let got = [0u16, 8192, 57344].into_iter().any(|aside| {
++                let mut v = w.clone();
++                for k in 0..240 {
++                    let p = v.players[0];
++                    let turn = if k < 40 { aside } else { 0 };
++                    let yaw = toward_of(p.pos, to).wrapping_add(turn);
++                    v.advance([Input::aimed(Input::W, yaw), Input::new(0)]);
++                    let p = v.players[0];
++                    if p.grounded && p.pos.y == to.y && p.pos.sub(to).flat_len() < Fx::ONE {
++                        return true;
++                    }
++                }
++                false
++            });
++            if !got {
++                bad.push(at);
++            }
++        }
++    }
++    assert!(bad.is_empty(), "held at {bad:?}");
++}
