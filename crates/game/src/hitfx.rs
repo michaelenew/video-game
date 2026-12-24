@@ -54,6 +54,9 @@ struct Burst {
     size: f32,
     weight: f32,
     born: u32,
+    /// From a thing on the ground, which goes on burning: a small ring and a
+    /// few shards going up, and no line, till it has a kind of its own.
+    ground: bool,
     live: bool,
     /// Whose trail the line is drawn along, and the path copied from it: the
     /// last of them when it has stopped growing.
@@ -368,7 +371,7 @@ struct Pool {
     /// The frame of the last blow shown on each creature.
     shown: [u32; SLOTS],
     /// The way it went and how heavy, for the body's own answer.
-    blows: [(Vec3, f32); SLOTS],
+    blows: [(Vec3, f32, bool); SLOTS],
 }
 
 #[derive(Component, Clone, Copy)]
@@ -535,7 +538,7 @@ fn spawn(
         std::array::from_fn(|_| meshes.add(ribbon(row.streak, row.core)));
     let ring = materials.add(flat(row.ring, 1.0));
     let halo = materials.add(flat(row.halo, 0.3));
-    let wind = materials.add(flat(row.wind_colour, 0.75));
+    let wind = materials.add(flat(row.wind_colour, 0.9));
     let shards = row.shards.map(|c| materials.add(flat(c, 1.0)));
     for (b, strip) in lines.iter().enumerate() {
         let parts = [
@@ -568,7 +571,7 @@ fn spawn(
         bursts: [Burst::default(); BURSTS],
         next: 0,
         shown: [0; SLOTS],
-        blows: [(Vec3::X, 0.0); SLOTS],
+        blows: [(Vec3::X, 0.0, false); SLOTS],
     });
 }
 
@@ -613,19 +616,21 @@ fn watch(
             if let Some(place) = view::hits::place(w, slot, blow.by) {
                 let dir = Vec3::from(place.dir);
                 let next = pool.next;
+                let level = Vec3::new(dir.x, 0.0, dir.z).normalize_or_zero();
                 pool.bursts[next] = Burst {
                     at: Vec3::from(place.at),
                     dir,
                     size: place.size.clamp(0.5, 2.2),
                     weight: heavy,
                     born,
+                    ground: place.ground,
                     live: true,
                     keys: trails(blow.by),
                     path: [Vec3::ZERO; view::trail::TRAIL],
                     points: 0,
                 };
                 pool.next = (next + 1) % BURSTS;
-                pool.blows[slot] = (dir, heavy);
+                pool.blows[slot] = (level, heavy, place.ground);
             }
         }
         // The body's own answer.
@@ -639,7 +644,7 @@ fn watch(
         let Some((about, light)) = body_of(w, slot) else {
             continue;
         };
-        let (dir, heavy) = pool.blows[slot];
+        let (dir, heavy, ground) = pool.blows[slot];
         // It starts on the frame of the hit: fast out, slow back.
         let gone = if ago < OUT {
             (ago + 1.0) / (OUT + 1.0)
@@ -649,7 +654,7 @@ fn watch(
         };
         let axis = Vec3::Y.cross(dir).normalize_or(Vec3::X);
         stricken.slots[slot] = Jolt {
-            pale: if ago >= 3.0 + 3.0 * heavy {
+            pale: if ground || ago >= 3.0 + 3.0 * heavy {
                 0
             } else if heavy >= 0.45 {
                 2
@@ -742,16 +747,20 @@ fn draw(
             | Part::Shard(n, _) => n,
         };
         let b = pool.bursts[n];
-        let age = now.saturating_sub(b.born) as f32 + alpha;
         let w = b.weight;
+        // A light blow's is over sooner, so that quick ones do not pile up.
+        let age = (now.saturating_sub(b.born) as f32 + alpha) / (0.65 + 0.35 * w);
         let by = |pair: [f32; 2]| pair[0] + (pair[1] - pair[0]) * w;
-        let count = (row.count[0] as f32 + (row.count[1] - row.count[0]) as f32 * w) as usize;
+        let mut count = (row.count[0] as f32 + (row.count[1] - row.count[0]) as f32 * w) as usize;
+        if b.ground {
+            count = row.count[0] / 2;
+        }
         let shown = b.live
             && match *part {
-                Part::Line(_) => age < row.streak_frames,
+                Part::Line(_) => !b.ground && age < row.streak_frames,
                 Part::Ring(_) => row.hoop.is_some() && age < row.ring_frames,
-                Part::Halo(_) => row.hoop.is_some() && age < row.ring_frames * 0.8,
-                Part::Wind(_, k) => k < row.wind && age < row.streak_frames,
+                Part::Halo(_) => !b.ground && row.hoop.is_some() && age < row.ring_frames * 0.8,
+                Part::Wind(_, k) => !b.ground && k < row.wind && age < row.streak_frames,
                 Part::Shard(_, k) => k < count && age < by(row.shard_frames),
             };
         let want = if shown {
@@ -775,7 +784,7 @@ fn draw(
         // went.
         let ray = |turn: f32| right * (side * turn.cos()) + up * turn.sin();
         // Everything is measured against the body, a light blow's smaller.
-        let s = b.size * by(row.reach);
+        let s = b.size * by(row.reach) * if b.ground { 0.5 } else { 1.0 };
         let at = b.at + to_eye * (b.size * 0.7 + 0.2);
         // Laid along `x`, `long` by `wide`, `lift` layers nearer the eye.
         let mut lay = |x: Vec3, centre: Vec3, long: f32, wide: f32, lift: f32| {
@@ -887,7 +896,7 @@ fn draw(
                 // Thin lines of wind among the shards, the way the blow went:
                 // longer the harder it was, streaking out and fading from the
                 // tail.
-                let turn = [0.24, -0.04, -0.3, 0.45][k];
+                let turn = [0.36, -0.5, 0.52, -0.66][k];
                 let way = ray(turn * 0.7);
                 let long = b.size.max(0.9) * (0.6 + 1.3 * w) * [1.0, 0.8, 0.65, 0.5][k];
                 let from = b.size.max(0.9) * [0.8, 1.25, 0.95, 1.1][k];
@@ -899,7 +908,7 @@ fn draw(
                     way,
                     at + ray(turn) * from + way * (start - from + shown * 0.5),
                     shown,
-                    s * 0.03,
+                    s * 0.055,
                     2.0,
                 );
             }
@@ -909,7 +918,11 @@ fn draw(
                 // **A narrow fan thrown away from the blade**, to the side the
                 // blow went: strung out from just off it to well past the
                 // outer ring, smaller the further.
-                let turn = (u - 0.5) * row.fan + row.drift;
+                let turn = if b.ground {
+                    std::f32::consts::FRAC_PI_2 + (u - 0.5) * row.fan * 1.4
+                } else {
+                    (u - 0.5) * row.fan + row.drift
+                };
                 let far = (k as f32 + v) / row.count[1] as f32;
                 let gone = 1.0 - (-(age + 1.0) / 6.0).exp();
                 let out = b.size.max(0.9) * (0.25 + (0.3 + 1.7 * far) * (0.5 + 0.8 * gone));
