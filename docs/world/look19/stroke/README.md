@@ -1,7 +1,7 @@
 # The swimming stroke
 
 A head-up crawl under way, treading when still (`view/src/swim.rs`). The phase
-is `Player::stride`, one stroke of both arms a cycle. Champion, the
+is `Player::stride`, one stroke of both arms a cycle. Champion unless said, the
 Underfall's lake, every second simulation frame at 30 pictures a second (so
 real speed).
 
@@ -52,6 +52,15 @@ Two faults and a misreading, none of them the reel's clock or a rock.
   move little, the legs' egg-beater is hardly seen, the head barely bobs: from
   behind it is near to a person standing in clear water.
 
+- `blood-mage.jpg` (behind, then side): the scythe slung on her back. Wrong --
+  from behind the haft lies over her head and back and its blade stands on the
+  reticle; under water the robe flares in stiff points and reads as fins. In
+  deep water the robed classes are very dark (the Elementalist was watched
+  there and not filed).
+- `waterfall-before-after.jpg`: the valley's water with the new sort. Wrong --
+  the two builds also differ by the day's other merges (health bar, a HUD
+  offset, the creature's pose); the water itself has no changed pixel.
+
 ## Not done, and still wrong
 
 - The wade-out and walking in are not begun.
@@ -59,7 +68,8 @@ Two faults and a misreading, none of them the reel's clock or a rock.
   stride of about 4 m (Engine) would make it 62 frames, a natural rate, with no
   change to the pose but three kicks a cycle again. No sheet of it was made:
   the simulation owns the stride.
-- The dodge and two attacks were watched from a Champion (no pop); being hit
-  was not watched, only tested.
+- The dodge and attacks were watched from a Champion and a Blood mage, forward
+  and sideways from a Novice; no pop. Being hit was not watched, only tested.
+  The Reaver, Dual mage and Bulwark were not watched.
 - A swimmer's pose costs about 50 us of CPU (two arm solves) where a run
   costs 1 us.
