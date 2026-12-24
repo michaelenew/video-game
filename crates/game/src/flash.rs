@@ -1,8 +1,9 @@
 //! **The flash that is seen coming** (`look::flash`, told by
-//! `world::light_cue`): the gland of an animal of light swells and whitens
-//! with a halo round it, a ring runs out on the ground to the flash's true
-//! reach, the burst is three frames of a thin shell, and the gland is dull
-//! while it rests. All of it from the snapshot; a fixed pool, no allocation.
+//! `world::light_cue`): the gland of an animal of light goes dark, swells and
+//! whitens with a halo round it, a ring runs out on the ground to the flash's
+//! true reach and stands there, the flash is light at its full size at once
+//! and fades where it is, and the gland is dull until it can flash again. All
+//! of it from the snapshot; a fixed pool, no allocation.
 
 use bevy::pbr::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
@@ -16,6 +17,8 @@ use crate::lightwell::{Light, Sheet};
 
 /// Pieces of the ring on the ground, a creature.
 const DASHES: usize = 48;
+/// How far in height a piece may differ from its ends and neighbours, metres.
+const STEP: f32 = 0.4;
 
 /// What a creature's flash is doing this frame.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -24,6 +27,17 @@ pub enum Phase {
     /// The burst, so many frames old.
     Burst(usize),
     Dull,
+}
+
+/// **Whether it has flashed and cannot yet again.** Creature's
+/// `world::light_spent` will say this; until it is merged, here by the same
+/// name.
+fn light_spent(l: &Live) -> bool {
+    let (moves, n) = world::moves_of(l.kind as usize);
+    let last = l.brain.last as usize;
+    l.brain.rest > 0
+        && last < n
+        && moves[last].is_some_and(|m| m.kind == sim::breed::build::MoveKind::Conjure)
 }
 
 /// What the creature in this record is doing with its light, if it has one.
@@ -37,7 +51,7 @@ pub fn phase(w: &sim::World, l: &Live) -> Option<Phase> {
     let ground = w.terrain();
     let cue = |l: &Live| world::light_cue(l, w.frame as i32, w.map_origin(), &ground);
     let Some(now) = cue(l) else {
-        return (l.brain.rest > 0).then_some(Phase::Dull);
+        return light_spent(l).then_some(Phase::Dull);
     };
     if now.live || now.spent {
         // How long since it went off: ask what it was doing just before.
@@ -89,18 +103,94 @@ pub fn body_dim(w: &sim::World, l: &Live) -> Option<f32> {
 pub enum Part {
     Gland(usize),
     Halo(usize),
-    Shell(usize),
+    Ball(usize),
+    Streaks(usize),
     Dash(usize, usize),
 }
 
 #[derive(Resource)]
 pub struct Paints {
     gland: [Handle<StandardMaterial>; LIVE],
-    shell: [Handle<StandardMaterial>; LIVE],
+    /// The burst on each of its frames, for a reach of one metre.
+    ball: [Handle<Mesh>; flash::BURST.len()],
+    streaks: [Handle<Mesh>; flash::BURST.len()],
 }
 
 fn rgb(c: [f32; 3]) -> Color {
     Color::srgb(c[0], c[1], c[2])
+}
+
+/// Rings of the soft ball, out from its middle: how far, and how much is left.
+const RINGS: [(f32, f32); 5] = [
+    (0.0, 1.0),
+    (0.3, 0.82),
+    (0.55, 0.5),
+    (0.8, 0.18),
+    (1.0, 0.0),
+];
+/// Segments round it.
+const SEGS: u32 = 24;
+
+/// **The soft ball `age` frames old**, a metre to its rim: a disc to be turned
+/// to the eye, nothing at its rim, so there is no edge to see.
+fn ball_mesh(age: usize) -> Mesh {
+    let ball = flash::BURST[age].0;
+    let mut disc = Sheet::default();
+    for (r, left) in RINGS {
+        for n in 0..SEGS {
+            let a = std::f32::consts::TAU * n as f32 / SEGS as f32;
+            let at = Vec3::new(a.cos() * r, a.sin() * r, 0.0);
+            disc.lit(
+                at,
+                Vec3::ZERO,
+                flash::RING,
+                ball * left,
+                [0.0; 2],
+                [4.0, 0.0],
+            );
+        }
+    }
+    for k in 0..RINGS.len() as u32 - 1 {
+        for n in 0..SEGS {
+            let (a, b) = (k * SEGS + n, k * SEGS + (n + 1) % SEGS);
+            // Both ways round: the material culls the backs.
+            disc.i.extend([a, a + SEGS, b + SEGS, a, b + SEGS, b]);
+            disc.i.extend([a, b + SEGS, a + SEGS, a, b, b + SEGS]);
+        }
+    }
+    disc.build()
+}
+
+/// **The streaks `age` frames old**, of a metre's reach: from the middle to
+/// the reach on every frame, two crossed blades each, tapered, thinner and
+/// fainter as they age.
+fn streak_mesh(age: usize) -> Mesh {
+    let (_, strong, wide) = flash::BURST[age];
+    // The width is metres: taken off the reach the mesh is scaled by.
+    let wide = wide / 3.2;
+    let mut s = Sheet::default();
+    for k in 0..flash::STREAKS {
+        // Round about, some low and some high, none two alike.
+        let a = std::f32::consts::TAU * (k as f32 + 0.37 * (k % 3) as f32) / flash::STREAKS as f32;
+        let up = [0.05, 0.45, 0.2, 0.75][k % 4];
+        let out = Vec3::new(a.cos(), up, a.sin()).normalize();
+        let side = out.cross(Vec3::Y).normalize_or(Vec3::X);
+        let long = 1.0 - 0.14 * (k % 3) as f32;
+        for across in [side, side.cross(out)] {
+            let base = s.p.len() as u32;
+            let (near, far) = (out * 0.06, out * long);
+            for (at, a) in [
+                (near - across * wide, strong),
+                (near + across * wide, strong),
+                (far + across * wide * 0.1, strong * 0.3),
+                (far - across * wide * 0.1, strong * 0.3),
+            ] {
+                s.lit(at, Vec3::ZERO, flash::WHITE, a, [0.0; 2], [4.0, 0.0]);
+            }
+            s.i.extend([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2].map(|i| base + i));
+        }
+    }
+    s.build()
 }
 
 pub fn setup(
@@ -109,7 +199,7 @@ pub fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut lights: ResMut<Assets<Light>>,
 ) {
-    let ball = meshes.add(Sphere::new(0.5).mesh().ico(3).unwrap());
+    let orb = meshes.add(Sphere::new(0.5).mesh().ico(3).unwrap());
     // The halo: one soft speck a metre to its rim, drawn a little toward the
     // eye so the body does not cut it in half.
     let mut halo = Sheet::default();
@@ -126,22 +216,18 @@ pub fn setup(
     }
     dash.i.extend([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]);
     let (halo, dash) = (meshes.add(halo.build()), meshes.add(dash.build()));
+    let paints = Paints {
+        gland: std::array::from_fn(|_| {
+            materials.add(StandardMaterial {
+                base_color: rgb(flash::YELLOW),
+                unlit: true,
+                ..default()
+            })
+        }),
+        ball: std::array::from_fn(|age| meshes.add(ball_mesh(age))),
+        streaks: std::array::from_fn(|age| meshes.add(streak_mesh(age))),
+    };
     let light = lights.add(Light::climb());
-    let gland = std::array::from_fn(|_| {
-        materials.add(StandardMaterial {
-            base_color: rgb(flash::YELLOW),
-            unlit: true,
-            ..default()
-        })
-    });
-    let shell = std::array::from_fn(|_| {
-        materials.add(StandardMaterial {
-            base_color: rgb(flash::WHITE).with_alpha(0.1),
-            unlit: true,
-            alpha_mode: AlphaMode::Add,
-            ..default()
-        })
-    });
     for slot in 0..LIVE {
         let mut drawn = |part: Part, mesh: &Handle<Mesh>| {
             commands
@@ -156,25 +242,21 @@ pub fn setup(
                 ))
                 .id()
         };
-        let g = drawn(Part::Gland(slot), &ball);
-        let s = drawn(Part::Shell(slot), &ball);
-        let h = drawn(Part::Halo(slot), &halo);
-        let dashes: [Entity; DASHES] = std::array::from_fn(|k| drawn(Part::Dash(slot, k), &dash));
+        let gland = drawn(Part::Gland(slot), &orb);
+        let lights: [Entity; 3 + DASHES] = std::array::from_fn(|k| match k {
+            0 => drawn(Part::Halo(slot), &halo),
+            1 => drawn(Part::Ball(slot), &paints.ball[0]),
+            2 => drawn(Part::Streaks(slot), &paints.streaks[0]),
+            _ => drawn(Part::Dash(slot, k - 3), &dash),
+        });
         commands
-            .entity(g)
-            .insert(MeshMaterial3d(gland_of(&gland, slot)));
-        commands
-            .entity(s)
-            .insert(MeshMaterial3d(gland_of(&shell, slot)));
-        for e in dashes.into_iter().chain([h]) {
+            .entity(gland)
+            .insert(MeshMaterial3d(paints.gland[slot].clone()));
+        for e in lights {
             commands.entity(e).insert(MeshMaterial3d(light.clone()));
         }
     }
-    commands.insert_resource(Paints { gland, shell });
-}
-
-fn gland_of(of: &[Handle<StandardMaterial>; LIVE], slot: usize) -> Handle<StandardMaterial> {
-    of[slot].clone()
+    commands.insert_resource(paints);
 }
 
 #[derive(Clone, Copy)]
@@ -190,7 +272,8 @@ pub fn draw(
     sim: Res<crate::Sim>,
     paints: Option<Res<Paints>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut parts: Query<(&Part, &mut Transform, &mut Visibility)>,
+    mut parts: Query<(&Part, &mut Mesh3d, &mut Transform, &mut Visibility)>,
+    camera: Query<&Transform, (With<crate::MainCamera>, Without<Part>)>,
 ) {
     let Some(paints) = paints else {
         return;
@@ -246,15 +329,13 @@ pub fn draw(
         {
             m.base_color = want;
         }
-        if let Phase::Burst(age) = d.phase
-            && let Some(m) = materials.get_mut(&paints.shell[slot])
-        {
-            m.base_color = rgb(flash::RING).with_alpha(flash::BURST[age].1);
-        }
     }
-    for (part, mut at, mut seen) in &mut parts {
-        let (Part::Gland(slot) | Part::Halo(slot) | Part::Shell(slot) | Part::Dash(slot, _)) =
-            *part;
+    let eye = camera.single().map_or(Vec3::ZERO, |c| c.translation);
+    for (part, mut mesh, mut at, mut seen) in &mut parts {
+        let slot = match *part {
+            Part::Gland(s) | Part::Halo(s) | Part::Ball(s) | Part::Streaks(s) => s,
+            Part::Dash(s, _) => s,
+        };
         let place = drawn[slot].and_then(|d| {
             let (centre, turn, size) = d.gland;
             let grown = size * swell(d.phase);
@@ -268,19 +349,40 @@ pub fn draw(
                 }),
                 Part::Halo(_) => {
                     let r = match d.phase {
-                        Phase::Gathering(p) => flash::halo(p, across),
-                        Phase::Burst(age) => flash::halo(1.0, across) * (1.5 - 0.25 * age as f32),
+                        Phase::Gathering(p) => flash::halo(p, across)?,
+                        Phase::Burst(age) => flash::halo(1.0, across)? * (1.0 - 0.1 * age as f32),
                         Phase::Dull => return None,
                     };
                     Some(Transform::from_translation(centre).with_scale(Vec3::splat(r)))
                 }
-                Part::Shell(_) => match d.phase {
-                    Phase::Burst(age) => Some(
-                        Transform::from_translation(d.burst.0)
-                            .with_scale(Vec3::splat(2.0 * d.burst.1 * flash::BURST[age].0)),
-                    ),
-                    _ => None,
-                },
+                Part::Ball(_) => {
+                    let Phase::Burst(age) = d.phase else {
+                        return None;
+                    };
+                    if mesh.0 != paints.ball[age] {
+                        mesh.0 = paints.ball[age].clone();
+                    }
+                    // Turned to the eye, and drawn toward it so that the
+                    // ground does not cut it with a line: smaller by as much,
+                    // to look the same size.
+                    let to = eye - centre;
+                    let off = to.length().max(0.1);
+                    let near = (off - 1.5).clamp(0.0, 2.6);
+                    Some(
+                        Transform::from_translation(centre + to / off * near)
+                            .looking_to(-to / off, Vec3::Y)
+                            .with_scale(Vec3::splat(d.burst.1 * (off - near) / off)),
+                    )
+                }
+                Part::Streaks(_) => {
+                    let Phase::Burst(age) = d.phase else {
+                        return None;
+                    };
+                    if mesh.0 != paints.streaks[age] {
+                        mesh.0 = paints.streaks[age].clone();
+                    }
+                    Some(Transform::from_translation(centre).with_scale(Vec3::splat(d.burst.1)))
+                }
                 Part::Dash(_, k) => {
                     let share = match d.phase {
                         Phase::Gathering(p) => flash::ring(p)?,
@@ -288,16 +390,30 @@ pub fn draw(
                         Phase::Dull => return None,
                     };
                     let r = d.burst.1 * share;
-                    let a = std::f32::consts::TAU * k as f32 / DASHES as f32;
-                    let (x, z) = (d.burst.0.x + a.cos() * r, d.burst.0.z + a.sin() * r);
+                    let step = std::f32::consts::TAU / DASHES as f32;
+                    let a = step * k as f32;
                     let fx = |f: f32| sim::Fx::from_raw((f * 65536.0) as i32);
+                    let on = |a: f32| (d.burst.0.x + a.cos() * r, d.burst.0.z + a.sin() * r);
                     // On whatever is there: the ground, a stone, the water.
-                    let above = sim::V3::new(fx(x), fx(d.burst.0.y + 1.0), fx(z));
-                    let mut y = ground.ground_under(above).to_f32_for_render();
-                    if let Some(water) = ground.water_surface_at(above.x, above.z) {
-                        y = y.max(water.to_f32_for_render());
+                    let height = |a: f32| {
+                        let (x, z) = on(a);
+                        let above = sim::V3::new(fx(x), fx(d.burst.0.y + 1.0), fx(z));
+                        let y = ground.ground_under(above).to_f32_for_render();
+                        ground
+                            .water_surface_at(above.x, above.z)
+                            .map_or(y, |w| y.max(w.to_f32_for_render()))
+                    };
+                    let ((x, z), y) = (on(a), height(a));
+                    // **The ring breaks at a stone**: no piece of it where its
+                    // ends or its neighbours stand much higher or lower, or it
+                    // hangs in the air as a loose bar.
+                    if [-1.0f32, -0.45, 0.45, 1.0]
+                        .iter()
+                        .any(|&o| (height(a + o * step) - y).abs() > STEP)
+                    {
+                        return None;
                     }
-                    let long = std::f32::consts::TAU * r / DASHES as f32 * 0.85;
+                    let long = step * r * 0.85;
                     Some(Transform {
                         translation: Vec3::new(x, y + 0.06, z),
                         rotation: Quat::from_rotation_y(-a + std::f32::consts::FRAC_PI_2),
