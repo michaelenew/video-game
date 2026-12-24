@@ -206,8 +206,9 @@ fn go_to_a_seen_landmark_arrives_dry() {
 #[test]
 fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
     // Straight on past everything new, so the look never turns to what is off the way.
-    let mut s = underfall();
-    s.run("wake -new; look round");
+    let mut s = Session::new();
+    s.run("start underfall novice; wake -new");
+    s.run("look round");
     let r = s.run("go waterfall 90s");
     plain(&r);
     assert_eq!(reason(&r), "unseen", "{r}");
