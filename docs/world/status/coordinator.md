@@ -2282,3 +2282,15 @@ Underfall round 13 goes now.
 - Systems withdrew offer 10 (a friend cannot join from the menu).
 - Underfall holds the trunk's way up: limbs stood 8-50 m off the trunk.
 - All leads parked for the hold. Next window ~05:05Z.
+
+## 2026-12-24 04:45 UTC — Systems' words, front door and smaller HUD merged (offer 11)
+
+- Merged whole: `claude/world-systems` 5d607d30 (tested head 3ba1dbd0;
+  later commits docs only). My gate on the line with it (ad2cb9a9):
+  PASS 714 s, 3459 passed, TIMING OK. A first run of that gate checked
+  the wrong tree (my two fetches collided and the merge never ran); it
+  was run again with a line proving the offer was in it.
+- The hunter's words on a black fade in Alegreya; a landing screen with
+  Back and Esc; a tile a click; a friend joins from the menu and by a
+  room link (the fault that withdrew offer 10).
+- Hold from 04:20Z; every lead parked. Wake set for 05:10Z.
