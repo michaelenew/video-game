@@ -141,7 +141,29 @@ Centimetres. All of it is in `root.rs`.
 
 - **The arch has no collar**, solid or drawn: it grows from no bark. Both its ends are buried. Its steepest is 30 degrees.
 - **The broken face** at (-153, 662) wants a broken look; no corner disc stands at its head.
-- The climbing ledges (toes) are not in this hash and are not final.
+- The toes at the water came after it: the next section.
+
+### The toes (48b6f2d4)
+
+Four low spurs at the water, ways out of the lake, with no promise of a way up. `ROOTS[8]` to `ROOTS[11]`, appended last: (x, z, crest,
+half, foot), centimetres. None has a cleft. They are solid and, like any root, made by `root_solids` from the nodes.
+
+| root | nodes |
+| --- | --- |
+| `ROOTS[8]`, under the long root | (-17300, 62900, 70, 250, 260), (-16800, 61400, 70, 250, 250) |
+| `ROOTS[9]`, between the roots | (-15200, 64300, 70, 250, 260), (-14900, 65500, 70, 250, 250) |
+| `ROOTS[10]`, its arm toward the lake | (-14900, 65500, 70, 280, 290), (-13400, 65700, 70, 280, 280) |
+| `ROOTS[11]`, in the hollow | (-14830, 67200, 620, 220, 450), (-17436, 68145, 80, 250, 260), (-18900, 68300, 70, 250, 250) |
+
+- The flat ones are blunt logs awash, 0.7 m over the water.
+- The hollow's toe walks up to the fork. It ends **against the shaft**: draw it running into the bark. Short of that a swimmer went
+  round its end into a bare corner and stayed there.
+- From the nose of `ROOTS[8]` and of `ROOTS[10]` the long root or the forked root is in view near its end. From the arm it is the forked
+  root's own flank that is seen, about 4 m short of its end.
+
+Measured (`underfall_way`): the Novice, swimming toward the tree with a jump a second from the six places where walkers failed, stands on
+a root in 0 to 14.9 s; none stays closed. A step standing or walking by the roots costs 9.9 us on average, 9.6 before (nine places, the
+quickest of 7 passes); the worst place, the long root's cleft, 11.3 (99th of its frames in a hundred 19.9, 19.2 before).
 
 ## The two pods
 
