@@ -165,6 +165,10 @@ struct Out {
     why: String,
 }
 
+/// Where a walk stops when the jumps are the tester's own.
+pub(crate) const YOURS: &str =
+    "a jump from here on is yours (`hop`); in this session `go` only walks";
+
 impl Session {
     /// `go`, `climb`, `get away`: `args` are what follow the verb.
     pub(crate) fn bot_command(&mut self, verb: Verb, args: &[&str]) -> String {
@@ -557,6 +561,12 @@ impl Session {
         cap: u32,
     ) -> String {
         let asked_verb = verb;
+        if self.hands && verb == Verb::Climb {
+            return self.refuse(
+                "cannot",
+                "in this session the jumps are your own: `hop` (see `help`)".into(),
+            );
+        }
         let o = self.w.map_origin();
         let mut note = String::new();
         // Where the walk is planned to, if not at the target itself: a dry place and how near is there.
@@ -734,7 +744,8 @@ impl Session {
         self.ran = 0;
         // **The Underfall's climb** is walked from its own table: its slabs
         // rise when stood on, which no step planner knows (`crate::seam`).
-        let climbing = sim::underfall::seam::LAID
+        let climbing = self.pilot
+            && sim::underfall::seam::LAID
             && verb == Verb::Climb
             && target.as_ref().is_some_and(|t| t.label == "course");
         let mut climber: Option<crate::seam::Pilot> = None;
@@ -838,11 +849,15 @@ impl Session {
                     let to = g.sub(me.pos);
                     let yaw = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
                     // Held by a low step on the way out: jumped, not walked into.
-                    let jump = if wade.hop(&self.w, yaw) {
-                        Input::SPACE
-                    } else {
-                        0
-                    };
+                    let hop = wade.hop(&self.w, yaw);
+                    if hop && self.hands {
+                        out = Out {
+                            reason: "cannot",
+                            why: YOURS.into(),
+                        };
+                        break;
+                    }
+                    let jump = if hop { Input::SPACE } else { 0 };
                     let input = self.novice_buttons(Input::looking_at(Input::W | jump, yaw, 0));
                     let evs = self.frame(input);
                     ran += 1;
@@ -960,6 +975,7 @@ impl Session {
                         .filter(|_| down)
                         .map(|t| m(t.at.y) - m(o.y) + UNDER),
                     unhurt: way.as_ref().is_some_and(|wy| wy.unhurt),
+                    walk_only: self.hands,
                     drops: down || way.is_some(),
                 };
                 let opts = match along {
@@ -977,6 +993,7 @@ impl Session {
             // sought again from here; given up, the goal is planned to as it always was.
             if along.is_some() {
                 match &step {
+                    Err(Stop::Jump) => {}
                     Err(Stop::Arrived(_)) => {
                         // Getting on: a stretch that fails later has its own tries.
                         ways_sought = 1;
@@ -1185,6 +1202,13 @@ impl Session {
                     };
                     break;
                 }
+                Err(Stop::Jump) => {
+                    out = Out {
+                        reason: "cannot",
+                        why: YOURS.into(),
+                    };
+                    break;
+                }
                 Err(Stop::Unseen) => {
                     // Never where the unseen ground is, nor how far: that would tell the
                     // tester a way is there, and where (the coordinator, 2026-12-22).
@@ -1238,6 +1262,13 @@ impl Session {
             }
             let mut input = input;
             if input.bits & Input::W != 0 && wade.hop(&self.w, input.aim) {
+                if self.hands {
+                    out = Out {
+                        reason: "cannot",
+                        why: YOURS.into(),
+                    };
+                    break;
+                }
                 input.bits |= Input::SPACE;
             }
             let input = self.novice_buttons(input);

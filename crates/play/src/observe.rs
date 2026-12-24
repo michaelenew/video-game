@@ -864,6 +864,10 @@ impl Session {
             deg(self.aim as f32),
             self.pitch as f32 * 360.0 / 65536.0,
         );
+        if let Some(line) = self.riding.line() {
+            out.push('\n');
+            out.push_str(&line);
+        }
         if !self.is_novice() {
             out.push_str(&format!("\nmeters: {}", meters_text(&me)));
         }
