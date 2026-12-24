@@ -100,6 +100,14 @@ fn scale(w: f32, h: f32) -> f32 {
     (w / 1280.0).min(h / 760.0).min(1.5)
 }
 
+/// **How far up from the bottom of a `w` by `h` screen the tiles and the line
+/// over them reach**: what else is painted on the screen keeps above it.
+pub fn clear(w: f32, h: f32) -> f32 {
+    let k = scale(w, h);
+    // The row's own margin, a tile, the gap, a line of words, and air.
+    12.0 + (TALL * k).max(LOW) + 6.0 + (typeface::SMALL * k).max(12.0) * 1.2 + 8.0
+}
+
 pub fn setup(mut commands: Commands) {
     commands
         .spawn((

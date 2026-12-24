@@ -276,3 +276,50 @@ fn the_bars_cost_little_and_allocate_nothing() {
         assert!(each < budget, "{each} ns");
     }
 }
+
+/// No bar lies on the player's own fighter, and one that was lifted off them
+/// stays lifted for a moment.
+#[test]
+fn a_bar_clears_the_players_own_fighter_and_does_not_flicker() {
+    let size = [1280.0, 760.0];
+    let c = hurt(6000);
+    let fills = Memory::default().update(1, &c);
+    let own = bars::Own {
+        lo: [610.0, 400.0],
+        hi: [670.0, 600.0],
+    };
+    let at = |x: f32, y: f32, own: bars::Own, steady: &mut bars::Steady, frame: u32| {
+        bars::layout_clear(
+            0.0,
+            bars::SIZES,
+            size,
+            &c,
+            &fills,
+            &ahead(1, x, y),
+            Some(own),
+            steady,
+            frame,
+        )[0]
+        .unwrap()
+    };
+    let usual = |x: f32, y: f32| bars::layout(size, &c, &fills, &ahead(1, x, y))[0].unwrap();
+    // Right behind them: over their head.
+    let mut steady = bars::Steady::default();
+    let bar = at(640.0, 500.0, own, &mut steady, 100);
+    assert!(bar.y + bar.h < own.lo[1], "on the fighter: {bar:?}");
+    // Beside them: where it was.
+    let beside = at(900.0, 500.0, own, &mut bars::Steady::default(), 100);
+    assert_eq!(beside.y, usual(900.0, 500.0).y);
+    // Come apart, it stays up for a moment, and then goes home.
+    let held = at(900.0, 500.0, own, &mut steady, 101);
+    assert!(held.y + held.h < own.lo[1], "dropped at once: {held:?}");
+    let after = at(900.0, 500.0, own, &mut steady, 100 + bars::HOLD);
+    assert_eq!(after.y, usual(900.0, 500.0).y);
+    // The fighter high on the screen: it stays on it, under the top.
+    let high = bars::Own {
+        lo: [610.0, 5.0],
+        hi: [670.0, 300.0],
+    };
+    let top = at(640.0, 200.0, high, &mut bars::Steady::default(), 100);
+    assert!(top.y >= bars::MARGIN, "off the screen: {top:?}");
+}

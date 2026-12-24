@@ -61,6 +61,8 @@ mod grown;
 mod growth;
 mod heel;
 mod hill;
+mod hitfx;
+mod hits;
 mod horns;
 mod hub;
 mod hud;
@@ -421,6 +423,8 @@ fn assemble(app: &mut App) {
         .init_resource::<beast::Boom>()
         .init_resource::<sighted::Sighted>()
         .init_resource::<bars::Bars>()
+        .init_resource::<hits::Trial>()
+        .add_plugins(hitfx::HitFxPlugin)
         .init_resource::<Scripted>()
         .init_resource::<Sparring>()
         .add_plugins(MaterialPlugin::<beast::MarkMaterial>::default())
@@ -661,6 +665,9 @@ fn assemble(app: &mut App) {
         .add_systems(Update, window::follow.after(drive_camera))
         // Every creature's health bar, over where the camera has just been put.
         .add_systems(Update, bars::draw.after(drive_camera).after(inspect::steer))
+        .add_systems(Update, hits::draw.after(bars::draw))
+        .add_systems(Startup, hits::begin)
+        .add_systems(Update, hits::warm)
         .add_systems(Update, shot_bare.after(crosshair::update))
         // The close look's orbit, read after the fight's look has been and
         // before the camera is placed from it.
@@ -2331,6 +2338,14 @@ fn shot_bred(w: &mut World) {
         .split(',')
         .filter_map(|v| v.trim().parse().ok())
         .collect();
+    // `SHOT_BRED_FREE=frame`: held until then, and let alone after, so that a
+    // blow on one stays.
+    if platform::env("SHOT_BRED_FREE")
+        .and_then(|f| f.trim().parse::<u32>().ok())
+        .is_some_and(|from| w.frame >= from)
+    {
+        return;
+    }
     if !w.bred.on || v.len() < 3 {
         return;
     }
