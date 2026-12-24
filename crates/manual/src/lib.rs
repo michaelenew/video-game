@@ -228,8 +228,8 @@ pub const SECTIONS: &[Section] = &[
                 "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
-                "--hits both, ?hits=both",
-                "On trial: how a hit is shown. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair ticks for a hit and opens for a miss. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is the game as it is.",
+                "--hits <how>, ?hits=<how>",
+                "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair ticks for a hit and opens for a miss. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
             ),
             e(
                 "Click / Esc",

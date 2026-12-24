@@ -254,7 +254,7 @@ const LEFT: [u8; 3] = [230, 62, 44];
 const GHOST: [u8; 3] = [255, 236, 176];
 const POISE: [u8; 3] = [250, 199, 89];
 
-/// **On trial** (`--hits`): a dark rounded back, what is left, and the pale
+/// With the numbers of a hit (`--hits`): a dark rounded back, what is left, and the pale
 /// slice just lost. No frame and no flash: the numbers and the body say that.
 fn paint_slim(painter: &egui::Painter, bar: &Bar, k: f32) {
     let colour = |c: [u8; 3], a: f32| {

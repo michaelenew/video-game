@@ -15,7 +15,7 @@ pub struct Trial(pub Show, pub bool);
 
 impl Default for Trial {
     fn default() -> Trial {
-        let word = crate::platform::value("--hits").unwrap_or_default();
+        let word = crate::platform::value("--hits").unwrap_or("both");
         let rise = word == "rise";
         let show = if rise {
             Show::Stream

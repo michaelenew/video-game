@@ -28,7 +28,8 @@ mod look {
     pub const NAME: (f32, f32) = (20.0, 14.0);
     pub const BAR: (f32, f32) = (18.0, 12.0);
     pub const WORD: (f32, f32) = (14.0, 11.0);
-    pub const SCORE: (f32, f32) = (30.0, 20.0);
+    pub const SCORE: (f32, f32) = (32.0, 22.0);
+    pub const PLATE: Color = Color::srgba(0.03, 0.04, 0.06, 0.62);
     /// The frame, the dark inside it, and a black line round the whole, which
     /// is what carries it on pale sand.
     pub const EDGE: Color = Color::srgb(0.66, 0.55, 0.35);
@@ -158,7 +159,8 @@ impl Plugin for VitalsPlugin {
         let mut images = app.world_mut().resource_mut::<Assets<Image>>();
         images.insert(HEART.id(), heart());
         images.insert(SHADE.id(), shade());
-        app.init_resource::<Memory>().add_systems(Update, update);
+        app.init_resource::<Memory>()
+            .add_systems(Update, (update, plate));
     }
 }
 
@@ -385,18 +387,42 @@ pub fn score(mut commands: Commands) {
         })
         .with_children(|row| {
             let font = typeface::reading(look::SCORE.0);
-            row.spawn((Text::new(""), font.clone(), typeface::SHADOW, ScoreRoot))
-                .with_children(|text| {
-                    for i in 0..sim::state::MAX_PLAYERS {
-                        text.spawn((
-                            TextSpan::new(""),
-                            font.clone(),
-                            TextColor(Color::NONE),
-                            Score(i),
-                        ));
-                    }
-                });
+            row.spawn((
+                Text::new(""),
+                font.clone(),
+                typeface::SHADOW,
+                Node {
+                    padding: UiRect::axes(Val::Px(12.0), Val::Px(1.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::NONE),
+                BorderRadius::all(Val::Px(8.0)),
+                ScoreRoot,
+            ))
+            .with_children(|text| {
+                for i in 0..sim::state::MAX_PLAYERS {
+                    text.spawn((
+                        TextSpan::new(""),
+                        font.clone(),
+                        TextColor(Color::NONE),
+                        Score(i),
+                    ));
+                }
+            });
         });
+}
+
+/// The dark the score stands on, where there is a score: its two colours are
+/// near those of sand and sky.
+pub fn plate(sim: Res<crate::Sim>, mut score: Query<&mut BackgroundColor, With<ScoreRoot>>) {
+    let dark = if hud::versus(&sim.cur) {
+        look::PLATE
+    } else {
+        Color::NONE
+    };
+    for mut ground in &mut score {
+        ground.set_if_neq(BackgroundColor(dark));
+    }
 }
 
 /// A number scaled for the screen, never under its floor.
@@ -412,7 +438,7 @@ pub fn update(
     screen: Query<&Window, With<PrimaryWindow>>,
     mut memory: ResMut<Memory>,
     mut nodes: ParamSet<(
-        Query<&mut Node, With<Panel>>,
+        Query<(&mut Node, Has<hud::RivalRow>), With<Panel>>,
         Query<&mut Node, With<Heart>>,
         Query<(&Track, &mut Node, &mut BorderColor)>,
         Query<(&Lost, &mut Node)>,
@@ -442,14 +468,24 @@ pub fn update(
     };
     let (w, h) = (window.width(), window.height());
     let k = (h / 760.0).clamp(look::SCALE.0, look::SCALE.1);
-    let wide = Val::Px(
-        (look::WIDE * k)
-            .min((w - 36.0 - look::MIDDLE) / 2.0)
-            .round(),
-    );
-    for mut node in &mut nodes.p0() {
-        if node.width != wide {
+    // Half a narrow screen, less the score, only when somebody has the other.
+    let rival = hud::versus(&sim.cur);
+    let room = if rival {
+        (w - 36.0 - look::MIDDLE) / 2.0
+    } else {
+        w - 36.0
+    };
+    let wide = Val::Px((look::WIDE * k).min(room).round());
+    for (mut node, theirs) in &mut nodes.p0() {
+        // Unseen is not enough: it would still have its half of the row.
+        let display = if theirs && !rival {
+            Display::None
+        } else {
+            Display::Flex
+        };
+        if node.width != wide || node.display != display {
             node.width = wide;
+            node.display = display;
         }
     }
     let bar = at(look::BAR, k);

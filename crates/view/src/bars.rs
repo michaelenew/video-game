@@ -51,7 +51,7 @@ pub const SIZES: Sizes = Sizes {
     body: BODY,
     thin: THIN,
 };
-/// **On trial, with the numbers** (`crate::hits`; the owner, 2026-12-24:
+/// **With the numbers** (`crate::hits`; the owner, 2026-12-24:
 /// "just wide enough it's easily discernible but doesn't grab attention").
 pub const SLIM: Sizes = Sizes {
     wide: [100.0, 4.5],

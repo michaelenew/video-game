@@ -1,23 +1,12 @@
-# The numbers in the game (`--hits both`)
+# How a hit is shown, in the game (2026-12-24)
 
-The mockup the motion follows is `7_ro_hop.jpg`
-([beside the game](beside_the_mockup.jpg)).
+On by default; `--hits off` (`?hits=off`) is the game as it was. The numbers are the Systems lead's (`view::hits`, `game::hits`), the line, rings, shards, tint and shove are Look's (`game::hitfx`).
 
-**Now.** One stream whatever the body's size, from where the blow met it, to
-the camera's right. A number is a third of its body's height as seen, never
-under 13 px at 760 tall as it begins, and shrinks to half as it goes; a heavy
-one is orange; **the one that kills is red, 1.45 times bigger, hangs twice as
-long, and the total jumps once**. The yellow total is always above its bar,
-and the bar leaves the room for it. A creature's bar is lifted off the
-player's own fighter. The knobs are at the top of `crates/view/src/hits.rs`.
+| Film | What | What is wrong |
+| --- | --- | --- |
+| [both_ridgeback_nine](both_ridgeback_nine.gif), [sheet](both_ridgeback_sheet.jpg) | light blows of 14 in quick order on the largest body: one stream, the total always above the bar | at their closest the 14s lie partly on one another |
+| [both_kill_string](both_kill_string.gif), [sheet](both_kill_string_sheet.jpg) | the Champion's sword on one of the Underfall's animals, on dry ground, to the kill (red, larger, the total jumps) | the Underfall is dark there; filmed every sixth frame, so a hit's first instant falls between two pictures. Taken before the figures were cut once: in some pictures the bar and numbers are missing, which is the fault that was mended |
+| [both_recruit](both_recruit.gif), [sheet](both_recruit_sheet.jpg) | the recruit's spear, in the shallows | an earlier version of the numbers, and of the splash, now smaller |
+| [before](before.gif), [sheet](before_sheet.jpg) | the Ridgeback blows as the game was | |
 
-| Picture | What |
-| --- | --- |
-| [both_kill_string](both_kill_string.gif) | the Champion's sword on a bred animal on dry ground, to the kill |
-| [both_ridgeback_nine](both_ridgeback_nine.gif) | fire blows of 14 on the Ridgeback, Look's marks in: one stream, clear of their ring at the foot |
-| [both_near_far](both_near_far.jpg) | one 65 at 5 m and at 30 m |
-
-Faults seen: on so low a body the numbers and total are at the 13 px floor and
-small on the dark grass; at 30 m the number is larger beside the body than at
-5 m (the floor); other creatures' bars hurt at once stack at the screen's edge.
-The other films here are of earlier versions.
+The rules are at the top of `crates/view/src/hits.rs`: half the body's size as seen, no more, far off as near, and never under 13 px; one start and one path whatever the body.
