@@ -120,6 +120,8 @@
   - look/fall-light-air: the fall's shaft as light in air (no panel, no slabs, no pale wash from the north), the glint as shimmer, no hot band; then water on a body (a swim pose from the sim's depth, the waterline at the sim's surface). Pictures in docs/world/light12/.
   - Not this round: bred creatures' skin (item 5), unless room.
 
+**06:22Z: offer 20 sent**, e84a26d0, the roof steps 1-3 (one surface, folds, cracks), gate PASS 3460. Cost not measured. The roof worker goes on: rock that reads as stone, then blades and combs, light, cost.
+
 **05:28Z, from Underfall:** the shaft goes from 95 to 76 m radius; seven roots in one table, `sim::underfall::root`; a head of four boughs; a bare bay at 268-350 degrees; about 07:00Z. We asked for the bare shape first, from one public function. The trunk then goes ahead of the great fall. **05:35Z:** the bare shape is up at 716ecfa4 on `claude/world-underfall`; the brief is `docs/world/look20/briefs/look20-trunk-brief.md`; it starts with the first free worker. **05:38Z:** the two rough spots are mended, and the boughs part from the trunk, at 7bd81d89, which we draw to (never that branch's head: it holds a climb Engine is still reading); it goes to the line only together with our drawing.
 
 **06:05Z, from Creature:** fifteen more fleshed bodies are in their gate (0, 3, 6, 8, 9, 10, 11, 15, 16, 20, 21, 23, 26, 30, 32); we bake 26, 32, 23, 15, 3, 6 first, after 24, 29 and then 4 (4 and 29 each go with their number in `FLESHED`). Before more than a few: what the page can afford to download. Creature draws two herds (rows 8 and 5) as whole bodies in `wild.rs` (`place_mites`, `KindSkin`). Ours after the trunk and the fall: legs that swing in a herd, then skins for 8 and 5.
