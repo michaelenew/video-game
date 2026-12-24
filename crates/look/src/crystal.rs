@@ -227,12 +227,43 @@ pub fn shard(pick: f32, t: f32, facet: f32) -> [f32; 3] {
     c.map(|v| (v * k).clamp(0.0, 1.0))
 }
 
+/// Where round a blade's section a corner is: one of its two sharp edges,
+/// the middle of a broad face, or the face between.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Part {
+    Edge,
+    Face,
+    Heart,
+}
+
+/// **A blade of a great crystal**: [`shard`]'s colour, deeper on the faces so
+/// that the edges read bright, and lit at the heart. `t` is 0 at the root and
+/// 1 at the point.
+pub fn blade(pick: f32, t: f32, facet: f32, part: Part) -> [f32; 3] {
+    let skin = shard(pick, t, facet);
+    let c = match part {
+        Part::Edge => crate::tint::mix(skin, BLADE_EDGE, 0.45 + 0.55 * t),
+        Part::Face => crate::tint::mix(skin, BLADE_DEEP, 0.45),
+        Part::Heart => crate::tint::mix(skin, BLADE_HEART, 0.55 * (1.0 - (t - 0.55).abs())),
+    };
+    c.map(|v| v.clamp(0.0, 1.0))
+}
+pub const BLADE_EDGE: [f32; 3] = [0.90, 1.0, 1.0];
+pub const BLADE_DEEP: [f32; 3] = [0.03, 0.20, 0.46];
+pub const BLADE_HEART: [f32; 3] = [0.55, 0.96, 1.0];
+
 /// **A cluster's halo**: a soft disc of its own colour laid over the dark
 /// round it, in light added to the picture, so that from a long way off a
 /// cluster is a lamp and not a fleck of ice. Its colour, its radius in
 /// metres by the cluster's size (1 to 5), and how much of the colour is there
 /// at the middle (alpha, 0..1; the rim is nothing).
 pub const HALO: [f32; 3] = [0.16, 0.62, 0.95];
+/// How much narrower a halo is across a cluster's axis than along it.
+pub const HALO_NARROW: f32 = 0.6;
+/// A great crystal's halo is laid blade by blade: the colour at the middle of
+/// one blade's, and of the long one along the crack at their roots.
+pub const HALO_BLADE: f32 = 0.20;
+pub const HALO_ROOT: f32 = 0.30;
 pub fn halo_radius(size: u8) -> f32 {
     3.0 + 1.6 * size as f32
 }
@@ -289,6 +320,10 @@ mod tests {
             for t in [0.0, 0.5, 1.0] {
                 for f in [0.0, 1.0] {
                     assert!(shard(pick, t, f).iter().all(|v| (0.0..=1.0).contains(v)));
+                    for part in [Part::Edge, Part::Face, Part::Heart] {
+                        let c = blade(pick, t, f, part);
+                        assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
+                    }
                 }
             }
         }

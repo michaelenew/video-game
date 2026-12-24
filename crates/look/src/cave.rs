@@ -143,10 +143,10 @@ pub fn rock(tone: f32, stain: f32, damp: f32) -> [f32; 3] {
 /// to the crystals and is paler. Strata run along both, strongest on the
 /// face; the lowest edge is a pale lip. The colour is a multiple of the
 /// rock's, the gain one on the ambient term (the light it catches).
-pub const FOLD_SHADOW: [f32; 3] = [0.56, 0.52, 0.58];
+pub const FOLD_SHADOW: [f32; 3] = [0.86, 0.82, 0.86];
 pub const FOLD_LIT: [f32; 3] = [1.14, 1.20, 1.22];
 pub const FOLD_LIP: [f32; 3] = [1.36, 1.38, 1.30];
-pub const FOLD_BEDS: [f32; 5] = [1.40, 0.68, 1.08, 0.60, 1.22];
+pub const FOLD_BEDS: [f32; 5] = [1.45, 0.74, 1.14, 0.70, 1.28];
 /// How much more of the ambient the long side and the lip take.
 pub const FOLD_CATCH: f32 = 1.3;
 
@@ -180,6 +180,18 @@ pub const ROOT_EARTH: [f32; 3] = [0.15, 0.095, 0.07];
 /// The gain on the ambient term of a seam's pale rock: it catches what
 /// light there is.
 pub const SEAM_CATCH: f32 = 1.5;
+
+/// **The broken lip of a fold**, an overhang: its wall in shadow with the
+/// beds showing in it, and the underside behind it lit from below, bedded
+/// too. Multiplied by nothing: judged in the cave's light.
+pub const LIP_WALL: [[f32; 3]; 3] = [[0.17, 0.20, 0.28], [0.34, 0.38, 0.48], [0.12, 0.14, 0.21]];
+pub const LIP_UNDER: [[f32; 3]; 4] = [
+    [0.90, 0.95, 0.98],
+    [0.50, 0.56, 0.68],
+    [0.76, 0.81, 0.88],
+    [0.40, 0.45, 0.57],
+];
+pub const LIP_CATCH: f32 = 1.9;
 
 /// **The wall of the pit at height `y`** (metres over the lake): beds of hard
 /// and soft stone, a few metres to a few tens thick, so a face of it reads as
