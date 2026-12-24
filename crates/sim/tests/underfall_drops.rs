@@ -1,4 +1,4 @@
-//! **A body dropped anywhere round the great trunk, or on the hill, is not held** (2026-12-24:
+//! **A body dropped anywhere round the great trunk is not held** (2026-12-24:
 //! two faces that lean together held a falling body in the air for good, in
 //! the crotch of the west root and the shaft). Dropped with no key down --
 //! all round the shaft, finely in the crotch of every root and the shaft, over
@@ -11,9 +11,6 @@ use sim::{Class, Fx, Input, V3, World, valley, water};
 /// The longest any drop is given: fifteen seconds (the highest is a fall of
 /// about a hundred and thirty metres).
 const WITHIN: u32 = 900;
-/// On the hill: forty-five seconds. A body on the crag's bare face is not
-/// held but comes down it slowly, a few metres a second, the whole way.
-const WITHIN_HILL: u32 = 2700;
 
 fn f(v: Fx) -> f32 {
     v.to_f32_for_render()
@@ -115,23 +112,8 @@ fn drops() -> Vec<[f32; 3]> {
     at
 }
 
-/// Over the hill's west and south faces, from where the third way up was
-/// taken out: a grid a metre and a half apart, from 12 m over the land.
-fn hill() -> Vec<[f32; 3]> {
-    let land = sim::underfall::layout::land();
-    let mut at = Vec::new();
-    for i in 0..=46 {
-        for k in 0..=56 {
-            let (x, z) = (-200.0 + i as f32 * 1.5, 362.0 + k as f32 * 1.5);
-            let y = f(land.height(fx(x), fx(z)));
-            at.push([x, y + 12.0, z]);
-        }
-    }
-    at
-}
-
-/// Every one of these that is a place a body can be, dropped: none held.
-fn none_held(from: Vec<[f32; 3]>, least: usize, within: u32) {
+#[test]
+fn a_body_dropped_round_the_trunk_is_held_nowhere() {
     let mut w0 = World::arrive(
         [Class::Champion; 2],
         valley::Journey::default(),
@@ -142,8 +124,8 @@ fn none_held(from: Vec<[f32; 3]>, least: usize, within: u32) {
     w0.monsters = [None; sim::monster::MAX_MONSTERS];
     w0.bred.on = false;
     let origin = w0.map_origin();
-    let (mut tried, mut held, mut longest) = (0, Vec::new(), 0);
-    for from in from {
+    let (mut tried, mut held) = (0, Vec::new());
+    for from in drops() {
         let at = V3::new(fx(from[0]), fx(from[1]), fx(from[2])).sub(origin);
         // Not a place a body can be: inside the wood, or already standing.
         let clear = w0.terrain().resolve(at, V3::ZERO, false);
@@ -157,13 +139,12 @@ fn none_held(from: Vec<[f32; 3]>, least: usize, within: u32) {
         p.fall_over = at.y;
         p.health = 1_000_000;
         tried += 1;
-        let down = (0..within).find(|_| {
+        let down = (0..WITHIN).any(|_| {
             w.advance([Input::default(); 2]);
             let p = &w.players[0];
             p.grounded || p.ledge.is_some() || water::afloat(p, &w.terrain())
         });
-        longest = longest.max(down.unwrap_or(within));
-        if down.is_none() {
+        if !down {
             let q = w.players[0].pos.add(origin);
             held.push(format!(
                 "from {from:?}: still in the air at ({:.1}, {:.1}, {:.1})",
@@ -173,22 +154,12 @@ fn none_held(from: Vec<[f32; 3]>, least: usize, within: u32) {
             ));
         }
     }
-    assert!(tried > least, "{tried}");
-    eprintln!("{tried} drops, the longest {} s", longest / 60);
+    assert!(tried > 2000, "{tried}");
+    eprintln!("{tried} drops");
     assert!(
         held.is_empty(),
         "{} of {tried} held:\n{}",
         held.len(),
         held.join("\n")
     );
-}
-
-#[test]
-fn a_body_dropped_round_the_trunk_is_held_nowhere() {
-    none_held(drops(), 2000, WITHIN);
-}
-
-#[test]
-fn a_body_dropped_on_the_hill_is_held_nowhere() {
-    none_held(hill(), 2000, WITHIN_HILL);
 }

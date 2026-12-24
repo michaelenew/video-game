@@ -95,8 +95,7 @@ fn its_home_is_the_den_by_the_spiral_and_the_spiral_is_within_its_leash() {
     }
     // The leash is not the whole hill: the north way's far foot is out of it,
     // so the maker does not own every stone on the mound.
-    // The foot of the north way, taken out on 2026-12-24.
-    let north = (-17300, 43700);
+    let north = spray::WAYS[2].entry;
     let far = (((north.0 / 100 - hx).pow(2) + (north.1 / 100 - hz).pow(2)) as f64).sqrt();
     assert!(
         far as i32 > leash.to_int(),
