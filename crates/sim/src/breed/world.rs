@@ -1541,9 +1541,10 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
         },
         _ => Act::Stand,
     };
-    // A guard holds its home, and a scavenging swarm goes back to it.
-    let den =
-        (a.genome.mind.den > Fx::ZERO || a.genome.mind.flocks_to_the_dead()).then_some(origin);
+    // A guard holds its home, and what goes out to eat goes back to it.
+    let mind = a.genome.mind;
+    let den = (mind.den > Fx::ZERO || mind.flocks_to_the_dead() || mind.leaves_off_to_eat())
+        .then_some(origin);
     k.brain.resume(&l.brain, now, origin, den);
     // What it is about, from what is kept, for how deep it swims.
     let full = k.health.max(1);
@@ -1615,6 +1616,12 @@ pub struct Blow {
 /// Its fighters and what it has to eat, as it senses them: at most eight
 /// fighters and a body for each slot.
 const SUBJECTS: usize = crate::state::MAX_PLAYERS + LIVE;
+
+/// Does this kind stay on a carcass that has lost its record?
+fn seeks_lying(kind: usize) -> bool {
+    let mind = TABLE[kind].genome.mind;
+    mind.flocks_to_the_dead() || mind.leaves_off_to_eat()
+}
 
 /// Is this kind a scavenging swarm ([`super::Mind::flocks_to_the_dead`])?
 fn flocks(kind: usize) -> bool {
@@ -1720,12 +1727,12 @@ impl Pool {
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
         }
-        // The carcasses with no record left: a scavenging swarm is still on
-        // them ([`Pool::lying`]).
+        // The carcasses with no record left: what goes to the dead is still
+        // on them ([`Pool::lying`]).
         let lying = self
             .live
             .iter()
-            .any(|l| l.alive() && flocks(l.kind as usize))
+            .any(|l| l.alive() && seeks_lying(l.kind as usize))
             .then(|| self.lying(map_origin));
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
@@ -1741,12 +1748,12 @@ impl Pool {
                 None => place,
             };
             let around = Surroundings { place, mates: &[] };
-            // What this one has to sense: a scavenging swarm also the nearest
-            // of the carcasses that have no record.
+            // What this one has to sense: what goes to the dead, also the
+            // nearest of the carcasses that have no record.
             let mut mine = [Subject::standing(V3::ZERO, V3::ZERO); SUBJECTS + 1];
             mine[..n].copy_from_slice(&subjects[..n]);
             let mut n = n;
-            if flocks(kind)
+            if seeks_lying(kind)
                 && let Some(c) = lying
                     .iter()
                     .flatten()
