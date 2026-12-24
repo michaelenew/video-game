@@ -2564,3 +2564,39 @@ Underfall round 13 goes now.
   Engine has not yet read the last version.
 - The owner: the HUD's top left redone; the class is a label, not a
   button. With Systems, in the HUD offer.
+
+## 2026-12-24 16:00 UTC — Engine's climb out of the water and the bake merged; the hit job
+
+- Merged whole (fast-forward): `claude/world-engine` 85173ef6, gated on
+  the line 44056103: PASS 875 s, 3,554 passed, frame worst 160 of 347.
+  The climb out of water is 24 to 40 frames with a jump from half-way
+  (Champion struck off it 5 and 17 of 40 with the Brackenmaw at 5 and
+  9 m, was 2 and 11; 4 and 11 if they jump). tuned.rs is one line a
+  knob read by name: two branches adding knobs merge clean. EVERY LEAD
+  ONCE: take the line's tuned.rs whole, add your knob's line, bake.
+- Not in it: the slide (broke eight tests; mended apart). No page load
+  for it yet.
+- The owner on hits: "fighting well and missing every shot feel mostly
+  the same until the thing dies". Mockups sent; the owner chose the
+  body's own reaction AND a stream of numbers, with a thinner bar.
+  Look builds the body, Systems the numbers and the bar, one switch,
+  off by default until played.
+- The low hill: ruled to go on; the ring unlit in the first view; the
+  dome's even shape sent back.
+
+## 2026-12-24 16:20 UTC — Look's offer 29 merged: a swim that is a swim, the climb out of water drawn
+
+- Merged whole: `claude/world-picture` c6a785bc on the line 02fd853c
+  (with Engine's longer climb out). My gate: PASS 927 s, 3,557 passed,
+  TIMING OK. crates/view only. Lead's page load on its own base: built
+  fresh, "build c6a785b", clean.
+- A swimmer in 1.8 m or more lies flat and crawls (the lake is 2 m deep
+  and she was drawn half wading). Out of the water: hands, up, a step.
+  Still wrong: hands short of the rim, no water off her, half
+  see-through from behind.
+- Underfall: a blind walker climbed out for the first time (172 s, 42
+  jumps of their own), on a head not yet offered. On top: "emptier and
+  flatter than the cavern", no way found on to the stairs.
+- The owner on numbers: favourite is body + numbers + thin bar; asked
+  for the arc of Ragnarok/MapleStory, tighter. Two mockups sent (a
+  tight hop, a stack); waiting for their choice.
