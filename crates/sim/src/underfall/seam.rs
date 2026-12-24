@@ -114,7 +114,7 @@ pub const STONES: [Stone; 21] = [
     disc((255, 55110), 395, 210, 120), // A2
     disc((360, 55180), 395, 170, 90),  // A2 (its second piece)
     disc((220, 55810), 545, 380, 140), // R0
-    // Off the lift an arc, no turn over 55 degrees, away from the fall and
+    // Off the lift an arc, 63 degrees at rest 1 and then under 55, away and
     // round over the start to the second rest.
     disc((-465, 57400), 4600, 350, 140),              // R1
     disc((-1310, 57170), 4690, 350, 240),             // B1
