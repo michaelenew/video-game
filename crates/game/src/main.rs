@@ -53,6 +53,7 @@ mod front;
 mod fx;
 mod glint;
 mod governor;
+mod greatfall;
 mod ground;
 mod grove;
 mod grown;
@@ -431,6 +432,7 @@ fn assemble(app: &mut App) {
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(lightwell::LightPlugin)
+        .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(opening::OpeningPlugin)
