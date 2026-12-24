@@ -21,6 +21,6 @@ play tool should say who is chasing whom.
 **The near grazer** stood until struck in the two walks that met it, then fought back.
 **The world under the lid** was the best thing in all three. The Blood mage saw the
 Brackenmaw lunge at a lakestilt, and the Champion the herd with its dead young.
-**Asked for again**: a way to heal (three of three were stuck low or waited for it), and what
+**Asked for again**: a way to heal (the Reaver at 176 health, the Champion at 73, both waited for it), and what
 each ability does (three of three).
 **A body with a lantern** where a fall wakes you: all three wanted to look at it and could not.
