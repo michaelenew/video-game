@@ -2,18 +2,18 @@
 //! body can reach (`sim::underfall::layout::extras`, a round solid from the
 //! lake's floor to the lid's underside), drawn as a giant's bark.
 //!
-//! **The rule** ([`OUT`], [`IN`]): wherever a body or the camera can reach,
-//! up to [`HELD_TO`], the drawn face stands at most [`OUT`] metres out past
-//! the solid's cone and at most [`IN`] inside it, so what is seen is what is
-//! walked into. Everything that says "tree" is inside those: furrows two to
-//! four metres wide that run up it, wander, part and close; long plates
-//! between them that split, and end in a small ledge; the colour. Above
-//! [`HELD_TO`] it is the head as it was drawn before, flaring into the lid,
-//! eased in so that there is no step where the two meet.
+//! **The rule** ([`OUT`], [`IN`]): from the lake's bed to the lid, the drawn
+//! face stands at most [`OUT`] metres out past the solid ([`solid_radius`]:
+//! the cone, and the flare at its head) and at most [`IN`] inside it, so
+//! what is seen is what is walked into. Everything that says "tree" is inside
+//! those: furrows two to four metres wide that run up it, wander, part and
+//! close; long plates between them that split, and end in a small ledge; the
+//! colour. The buttress ribs and beds of the head are told by colour alone,
+//! eased in above [`BARK_TO`].
 
 use super::*;
 use look::growth::{
-    STEM_EMBED, STEM_FLARE, STEM_HEAD, STEM_RIB, stem_bed, stem_furrow, stem_groove, stem_plate,
+    STEM_EMBED, STEM_HEAD, STEM_SOLID_HEAD, stem_bed, stem_furrow, stem_groove, stem_plate,
 };
 use std::f32::consts::TAU;
 
@@ -21,9 +21,10 @@ use std::f32::consts::TAU;
 const OUT: f32 = 0.15;
 /// How far inside it, metres.
 const IN: f32 = 0.5;
-/// How high the two are held, in the place's own heights: a climb may come.
-const HELD_TO: f32 = 75.0;
-/// Over how many metres above that the head is eased in.
+/// Up to here, in the place's own heights, the rings are close enough to be
+/// stood against and the bark is the bark's own colour.
+const BARK_TO: f32 = 75.0;
+/// Over how many metres above that the head's colour is eased in.
 const EASE: f32 = 25.0;
 /// Furrows round it.
 const FURROWS: usize = 80;
@@ -122,8 +123,22 @@ fn plate(seed: u32, i: usize, y: f32) -> (u32, f32) {
     (u.floor().max(0.0) as u32, u - u.floor())
 }
 
+/// **The radius of what is solid** at height `y`, where the shaft's cone has
+/// radius `cone`: the cone, or the flare round its head where that is wider.
+fn solid_radius(y: f32, cone: f32) -> f32 {
+    let mut head = 0.0;
+    for w in STEM_SOLID_HEAD.windows(2) {
+        let ((y0, r0), (y1, r1)) = (w[0], w[1]);
+        if y >= y0 {
+            // The last taper runs on into the lid.
+            head = r0 + (r1 - r0) * (y - y0) / (y1 - y0);
+        }
+    }
+    cone.max(head)
+}
+
 /// The heights the rings are at, place metres: close where it is stood
-/// against, and one at [`HELD_TO`] exactly.
+/// against, one at [`BARK_TO`] exactly and one where each taper begins.
 fn heights(foot: f32, end: f32) -> Vec<f32> {
     let mut ys = vec![foot];
     loop {
@@ -135,17 +150,18 @@ fn heights(foot: f32, end: f32) -> Vec<f32> {
             1.0
         } else if y < 30.0 {
             1.5
-        } else if y < HELD_TO {
+        } else if y < BARK_TO {
             2.0
         } else {
             3.5
         };
-        let next = if y < HELD_TO {
-            (y + step).min(HELD_TO)
-        } else {
-            y + step
-        };
-        ys.push(next.min(end));
+        let next = STEM_SOLID_HEAD
+            .iter()
+            .map(|&(at, _)| at)
+            .chain([BARK_TO, end])
+            .filter(|&at| at > y)
+            .fold(y + step, f32::min);
+        ys.push(next);
     }
 }
 
@@ -168,8 +184,7 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
         z.atan2(x)
     };
 
-    // ---- The head, as it was: ribs like buttress roots, flaring into the
-    // lid.
+    // ---- The head's ribs, like buttress roots: colour only.
     let ribs = 6 + (seed % 4) as usize;
     let phase = hash01(seed, 1, 201) * TAU;
     let head_of = |y: f32| ((y - (roof - STEM_HEAD)) / STEM_HEAD).clamp(0.0, 1.25);
@@ -177,24 +192,22 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
         let h = head_of(y).min(1.0);
         (0.5 + 0.5 * (ribs as f32 * a + phase + 1.1 * h).cos()).powf(2.4)
     };
-    let head_out = |a: f32, y: f32| {
-        let h = head_of(y);
-        let flare = 1.0 + STEM_FLARE * h * h;
-        let rib = (0.05 + STEM_RIB * h.min(1.0).powf(1.5)) * rib_at(a, y);
-        let flute = vnoise(seed, a.cos() * 2.5 + y / 13.0, a.sin() * 2.5, 203) - 0.5;
-        cone(y) * (flare * (1.0 + rib) * (1.0 + 0.07 * flute) - 1.0)
-    };
 
     // ---- The rings.
     let ys = heights(foot, roof + STEM_EMBED);
-    let held = ys.iter().position(|&y| y >= HELD_TO).unwrap_or(ys.len() - 1);
-    let cols: Vec<Vec<At>> = ys.iter().map(|&y| ring(seed, y, cone(y))).collect();
+    let held = ys
+        .iter()
+        .position(|&y| y >= BARK_TO)
+        .unwrap_or(ys.len() - 1);
+    let cols: Vec<Vec<At>> = ys
+        .iter()
+        .map(|&y| ring(seed, y, solid_radius(y, cone(y))))
+        .collect();
     let pt = |j: usize, k: usize| {
         let y = ys[j];
         let c = cols[j][k % (FURROWS * COLS)];
-        let up = ease((y - HELD_TO) / EASE);
         let own = c.out.clamp(0.02 - IN, OUT - 0.05);
-        let r = cone(y) + own * (1.0 - up) + if up > 0.0 { up * head_out(c.a, y) } else { 0.0 };
+        let r = solid_radius(y, cone(y)) + own;
         Vec3::new(c.a.cos() * r, y - middle, c.a.sin() * r)
     };
 
@@ -213,7 +226,11 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
         let (a, open) = (here.a, here.open.max(there.open));
         // A furrow belongs to the plate on either side; its lips to the one
         // before it.
-        let of = if c < 2 { (i + FURROWS - 1) % FURROWS } else { i };
+        let of = if c < 2 {
+            (i + FURROWS - 1) % FURROWS
+        } else {
+            i
+        };
         let (seg, _) = plate(seed, of, y);
         let own = hash01(seed ^ seg.wrapping_mul(977), of as u32, 216);
         // Long streaks up the grain, and a broad wash of warmer and greyer
@@ -241,8 +258,8 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
         // Moss low down and up the side the spray comes to, in ragged
         // patches; the foot damp.
         let side = 0.5 + 0.5 * (a - lit_from - 0.5).cos();
-        let patch = vnoise(seed, a * 23.0, y / 5.0, 219) * 0.6
-            + vnoise(seed, a * 71.0, y / 1.7, 220) * 0.4;
+        let patch =
+            vnoise(seed, a * 23.0, y / 5.0, 219) * 0.6 + vnoise(seed, a * 71.0, y / 1.7, 220) * 0.4;
         let reach = 4.0 + 24.0 * side * side;
         let grown = ease((patch - 0.6 + 0.24 * (1.0 - y / reach).clamp(-1.0, 1.0)) * 6.0)
             * ease((reach - y) / 8.0 + 0.3);
@@ -251,8 +268,8 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
         let wet = 1.0 - ease((y - 0.5) / (1.5 + 4.0 * patch));
         col = look::tint::mix(col, damp, 0.5 * wet);
         col = look::tint::mix(col, p.down_the_height(col, (y - foot) / shaft), 0.4);
-        // The head's own colour, eased in as its shape is.
-        let up = ease((y - HELD_TO) / EASE);
+        // The head's own colour, ribbed and bedded, eased in.
+        let up = ease((y - BARK_TO) / EASE);
         if up > 0.0 {
             let head = head_of(y).min(1.0);
             let tone = vnoise(seed, y * 0.11, 0.5, 205);
@@ -296,8 +313,8 @@ pub fn stem(s: &Solid, seed: u32, p: &Palette) -> Mesh {
         let towards = 0.5 + 0.5 * (at.z.atan2(at.x) - lit_from).cos();
         let y = at.y + middle;
         let gain = (lent.gain * (0.22 + 0.75 * towards * towards)).max(1.0);
-        let gain = gain + (1.0 - gain) * ease((y - HELD_TO) / EASE);
-        let t = ease((y - HELD_TO) / EASE);
+        let gain = gain + (1.0 - gain) * ease((y - BARK_TO) / EASE);
+        let t = ease((y - BARK_TO) / EASE);
         let tint = lent.tint.map(|v| v + (1.0 - v) * t);
         [c[0] * tint[0], c[1] * tint[1], c[2] * tint[2], gain]
     });
@@ -324,8 +341,8 @@ mod tests {
         near[0]
     }
 
-    /// **The drawn face of the great trunk is where the solid is**, up to
-    /// [`HELD_TO`]: never more than [`OUT`] outside its cone nor [`IN`]
+    /// **The drawn face of the great trunk is where the solid is**, from the
+    /// lake's bed to the lid: never more than [`OUT`] outside it nor [`IN`]
     /// inside, asked at points all over every face, not only at its corners;
     /// and every bearing at every height has a face.
     #[test]
@@ -345,9 +362,9 @@ mod tests {
             .map(|&v| Vec3::from(v))
             .collect();
         let idx: Vec<usize> = mesh.indices().expect("indices").iter().collect();
-        let (mut out, mut inside, mut above) = (0.0f32, 0.0f32, 0.0f32);
+        let (mut out, mut inside) = (0.0f32, 0.0f32);
         const BEARINGS: usize = 360;
-        let rows = (HELD_TO - foot) as usize;
+        let rows = (roof - foot) as usize;
         let mut covered = vec![false; BEARINGS * rows];
         for t in idx.chunks(3) {
             let [a, b, c] = [ps[t[0]], ps[t[1]], ps[t[2]]];
@@ -357,13 +374,11 @@ mod tests {
                     let (u, v) = (u as f32 / N as f32, v as f32 / N as f32);
                     let q = a + (b - a) * u + (c - a) * v;
                     let y = q.y + (foot + roof) * 0.5;
-                    let r = f(bottom) + (f(top) - f(bottom)) * (y - foot) / (roof - foot);
-                    let d = q.x.hypot(q.z) - r;
-                    if y <= HELD_TO + 1e-3 {
+                    let cone = f(bottom) + (f(top) - f(bottom)) * (y - foot) / (roof - foot);
+                    let d = q.x.hypot(q.z) - solid_radius(y, cone);
+                    if y <= roof + 1e-3 {
                         out = out.max(d);
                         inside = inside.max(-d);
-                    } else if y <= HELD_TO + 1.0 {
-                        above = above.max(d.abs());
                     }
                 }
             }
@@ -385,12 +400,11 @@ mod tests {
             }
         }
         println!(
-            "out {out:.3} m, inside {inside:.3} m, at the join {above:.3} m, {} triangles",
+            "out {out:.3} m, inside {inside:.3} m, {} triangles",
             idx.len() / 3
         );
         assert!(out <= OUT, "drawn {out} m outside the solid");
         assert!(inside <= IN, "drawn {inside} m inside the solid");
-        assert!(above < 1.0, "a step of {above} m where the head begins");
         assert!(covered.iter().all(|&c| c), "a hole in the bark");
     }
 }
