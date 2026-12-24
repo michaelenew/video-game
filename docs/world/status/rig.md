@@ -30,6 +30,8 @@ The one pair allowed is walked: docs/world/playtests/2026-12-24_climb6 (nobody u
 Then, in order: (1) `docs/world/parked/rig-kills.patch` (a kill told as dead, the mites over it; not compiled), before the teacher's
 walks; (2) `help` to say that a short hold makes a short hop; (3) two walks of the giant tree, Underfall's 60c4ce09 or later, begun from the fall's
 foot if they turn to it by themselves, else in the water at (-120, 675); a pod is in view from (-138, 558.5) y 45.9 heading 322;
+(3b) two walks of the climb on the line's head once Underfall's 0af43a2a is on it (never 2f7b82fb); one new question: at the
+first lift's top, facing the fall, do they see the next rest at the right, or jump at the fall again?
 (4) two recruits from waking past the dodge teacher, on Creature's word; (5) a full gate and an offer.
 
 **AWAKE (2026-12-24 14:22 to the hold at 19:20Z). OFFERED at a53ccfc3, gate PASS in 418 s** (276 of 393 test programs left out as
