@@ -111,6 +111,20 @@ fn climb(w: &mut World, k: usize, n: u16) {
     panic!("slab {k} stopped at {} of {n}", w.lifts[k]);
 }
 
+/// **The old-climb switch's own test**: with `seam::LAID` false the course is
+/// the one before, whole -- its line, its branches, its way out -- and it is
+/// built here whichever way the switch stands.
+#[test]
+fn the_old_climb_is_still_there_to_switch_back_to() {
+    use sim::underfall::course;
+    let old = course::old();
+    assert_eq!(old.line.len(), course::LINE_STONES);
+    assert_eq!(old.branches.len(), 3);
+    assert_eq!(old.exit.at, course::EXIT_AT);
+    assert!(old.paper_faults().is_empty(), "{:?}", old.paper_faults());
+    assert!(!old.marks.is_empty());
+}
+
 /// `seam::burst` names the stones between a rest and the next, in order.
 #[test]
 fn the_bursts_are_the_stones_between_the_rests() {

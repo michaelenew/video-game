@@ -1895,75 +1895,83 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
 /// **The course**, made once.
 pub fn course() -> &'static Course {
     static COURSE: std::sync::OnceLock<Course> = std::sync::OnceLock::new();
-    crate::lazy::table(&COURSE, || {
-        let mut stands = Vec::new();
-        let (arms, lookout) = foot(&mut stands);
-        let footing = stands.len();
-        loose(&mut stands);
-        // The shore is the foot's alone, so it is made before what hangs over it.
-        let (shore, ramps) = shore(&mut stands);
-        // The plate at the cap's place stands higher.
-        let near = shore
-            .iter()
-            .copied()
-            .min_by_key(|&i| dist(stands[i].at, CAP.0))
-            .expect("the foot has a shore");
-        stands[near].top = CAP.1;
-        // **The one-minute climb** takes the line's place (`super::seam`):
-        // the one place that swaps it in.
-        if super::seam::LAID {
-            return laid(
-                Course {
-                    stands,
-                    arms,
-                    lookout,
-                    shore,
-                    ramps,
-                    line: Vec::new(),
-                    exit: way_out(),
-                    branches: Vec::new(),
-                    marks: Vec::new(),
-                },
-                footing,
-            );
-        }
-        let (line, exit) = main_line(&mut stands);
-        let branches = branches(&mut stands, &line)
-            .unwrap_or_else(|e| panic!("the branches off the line: {e}"));
-        let mut marks = Vec::new();
-        let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
+    crate::lazy::table(&COURSE, || build(super::seam::LAID))
+}
+
+/// **The climb as it was before the one-minute one**, built afresh: what one
+/// revert, or `seam::LAID` false, brings back. For its own test.
+pub fn old() -> Course {
+    build(false)
+}
+
+fn build(laid_out: bool) -> Course {
+    let mut stands = Vec::new();
+    let (arms, lookout) = foot(&mut stands);
+    let footing = stands.len();
+    loose(&mut stands);
+    // The shore is the foot's alone, so it is made before what hangs over it.
+    let (shore, ramps) = shore(&mut stands);
+    // The plate at the cap's place stands higher.
+    let near = shore
+        .iter()
+        .copied()
+        .min_by_key(|&i| dist(stands[i].at, CAP.0))
+        .expect("the foot has a shore");
+    stands[near].top = CAP.1;
+    // **The one-minute climb** takes the line's place (`super::seam`):
+    // the one place that swaps it in.
+    if laid_out {
+        return laid(
+            Course {
+                stands,
+                arms,
+                lookout,
+                shore,
+                ramps,
+                line: Vec::new(),
+                exit: way_out(),
+                branches: Vec::new(),
+                marks: Vec::new(),
+            },
+            footing,
+        );
+    }
+    let (line, exit) = main_line(&mut stands);
+    let branches =
+        branches(&mut stands, &line).unwrap_or_else(|e| panic!("the branches off the line: {e}"));
+    let mut marks = Vec::new();
+    let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
+        marks.push(Mark {
+            spot: Spot::Lit,
+            at: (at.0 + 130, top, at.1 + 130),
+        });
+        marks.push(Mark {
+            spot: Spot::Dark,
+            at: (at.0 - 130, top, at.1 + 130),
+        });
+        if cache {
             marks.push(Mark {
-                spot: Spot::Lit,
-                at: (at.0 + 130, top, at.1 + 130),
+                spot: Spot::Cache,
+                at: (at.0 - 130, top, at.1 - 130),
             });
-            marks.push(Mark {
-                spot: Spot::Dark,
-                at: (at.0 - 130, top, at.1 + 130),
-            });
-            if cache {
-                marks.push(Mark {
-                    spot: Spot::Cache,
-                    at: (at.0 - 130, top, at.1 - 130),
-                });
-            }
-        };
-        ledge(CENTRE, stands[lookout].top, true);
-        for (k, b) in branches.iter().enumerate() {
-            let top = stands[b.levels.last().unwrap()[0]];
-            ledge(top.at, top.top, k != 2);
         }
-        Course {
-            stands,
-            arms,
-            lookout,
-            shore,
-            ramps,
-            line,
-            exit,
-            branches,
-            marks,
-        }
-    })
+    };
+    ledge(CENTRE, stands[lookout].top, true);
+    for (k, b) in branches.iter().enumerate() {
+        let top = stands[b.levels.last().unwrap()[0]];
+        ledge(top.at, top.top, k != 2);
+    }
+    Course {
+        stands,
+        arms,
+        lookout,
+        shore,
+        ramps,
+        line,
+        exit,
+        branches,
+        marks,
+    }
 }
 
 /// West of this and north of that, map centimetres, the old foot's boulders
