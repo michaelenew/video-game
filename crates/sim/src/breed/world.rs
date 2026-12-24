@@ -2347,6 +2347,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
         note: if herd { l.dist } else { 0 },
         herd,
+        flies: super::swarm::winged(&TABLE[l.kind as usize].genome),
         his: l.facing(),
     })
 }
@@ -2416,7 +2417,16 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
         Some(lid) => lid,
         None => place,
     };
-    swarm_in(l, place).map_or(0, |r| r.fill(now, place, out))
+    let carried = if l.act == 3 && l.here() && !is_herd(l) {
+        with_kind(l.kind as usize, |k| {
+            load(k, l, 0, l.pos());
+            k.actor.carries()
+        })
+        .map(|(from, to, share)| super::swarm::Carried { from, to, share })
+    } else {
+        None
+    };
+    swarm_in(l, place).map_or(0, |r| r.fill_carried(now, place, carried, out))
 }
 
 /// Half the extents (along, across, up), metres, of the one box a member of

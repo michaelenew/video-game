@@ -14,15 +14,19 @@
 //! the pool's most, with all four of the Underfall's swarms awake at once
 //! (430 members), is a small share of the eighth of a frame `view` is given.
 //!
-//! **A swarm is hit anywhere it is, with one health.** The members are drawn;
-//! a blow is tested against balls over the whole of the ground they are spread
-//! on ([`sim::breed::world::balls`]), so a member is never killed alone and a swarm that dies stops being
-//! drawn as many ([`sim::breed::world::swarm_of`]).
+//! **A swarm is hit anywhere it is, with one health**, and thins as it loses
+//! it: a blow is tested against balls over the whole of the ground its members
+//! are spread on ([`sim::breed::world::balls`]), and as many members as the
+//! health lost asks are drawn lying where they were ([`struck_off`],
+//! [`Lain`]). A swarm that dies lies, all of it. A herd of the Shelf is not
+//! thinned.
 
 use sim::Fx;
 use sim::beast::MAX_PARTS;
+use sim::breed::Fear;
+use sim::breed::mind::MAX_SWARM;
 use sim::breed::place::Place;
-use sim::breed::world::{self, SWARM_TOTAL};
+use sim::breed::world::{self, ALL, SWARM_TOTAL};
 use sim::state::World;
 
 /// The most members drawn at once: every swarm of a place, awake or resting.
@@ -42,8 +46,115 @@ pub struct Mite {
     /// It is an animal of a herd (`sim::breed::herd`): drawn whole
     /// (`world::herd_animal`), standing on the ground at `at`.
     pub whole: bool,
-    /// How far over on its side a dead one of a herd is, nought to one.
+    /// How far over on its side a dead one of a herd is, nought to one; a
+    /// struck-off member of a swarm goes to two, onto its back ([`Lain`]).
     pub over: f32,
+    /// Which member of its swarm it is.
+    pub member: u8,
+    /// It has been struck off: the swarm's health no longer counts it
+    /// ([`struck_off`]).
+    pub down: bool,
+}
+
+/// How long a struck-off member takes to be down and on its back, frames.
+const DOWN_IN: f32 = 8.0;
+
+/// **Which members of a swarm of `kind` are struck off at this health**: a
+/// function of the kind and the health alone, so every machine and every
+/// replayed frame agrees, and one already down stays down as it falls further.
+/// As many stay up as its share of health asks, rounded up. They go from the
+/// side it shows whoever struck it -- its front if it stands and fights, its
+/// back if it runs -- with a ragged edge.
+pub fn struck_off(kind: usize, health: i32, down: &mut [bool; MAX_SWARM]) {
+    let g = world::genome_of(kind);
+    let count = (g.mind.swarm.count as usize).min(MAX_SWARM);
+    let full = world::health_of(kind).max(1);
+    let up = (count * health.clamp(0, full) as usize).div_ceil(full as usize);
+    let side = if g.mind.fear == Fear::Fight {
+        1.0
+    } else {
+        -1.0
+    };
+    let mut order = [(0.0f32, 0u8); MAX_SWARM];
+    for (i, o) in order[..count].iter_mut().enumerate() {
+        // The member's own place in the spiral (`SwarmRecord::member`):
+        // the golden angle round, and out as the root of its rank.
+        let turns = (i as f32 * 0.381_966).fract();
+        let out = ((2 * i + 1) as f32 / (2 * count) as f32).sqrt();
+        let ragged = ((i as u32).wrapping_mul(2_246_822_519) >> 20) as f32 / 4096.0 - 0.5;
+        let ahead = out * (turns * std::f32::consts::TAU).cos();
+        *o = (side * ahead + 0.35 * ragged, i as u8);
+    }
+    order[..count].sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    *down = [false; MAX_SWARM];
+    for &(_, i) in &order[..count - up] {
+        down[i as usize] = true;
+    }
+}
+
+/// Where one struck-off member lies: in the valley map's metres, so a change
+/// of frame does not move it.
+#[derive(Clone, Copy)]
+struct Spot {
+    x: f32,
+    z: f32,
+    /// How high it was as it was struck, and the floor under it.
+    from: f32,
+    floor: f32,
+    yaw: f32,
+    /// The frame it was first seen down.
+    since: u32,
+}
+
+/// **Where the struck-off members of the swarms lie.** Which are down is the
+/// record's to say ([`struck_off`]); *where* each was as it went is not in the
+/// snapshot, which has no byte for it, so the picture keeps it. Nothing strikes
+/// or reads it. Somebody who comes upon a wounded swarm sees them down where
+/// it stands then.
+pub struct Lain(Vec<Option<Spot>>);
+
+impl Default for Lain {
+    fn default() -> Lain {
+        Lain(vec![None; ALL * MAX_SWARM])
+    }
+}
+
+impl Lain {
+    /// Put each of `mites` that is down where it lies, and forget those that
+    /// are up again (a new world, a frame taken back).
+    pub fn lay(&mut self, w: &World, ground: &dyn Place, mites: &mut [Mite]) {
+        let origin = three(w.map_origin());
+        for m in mites.iter_mut() {
+            let key = m.kind as usize * MAX_SWARM + m.member as usize;
+            let Some(spot) = self.0.get_mut(key) else {
+                continue;
+            };
+            if !m.down {
+                *spot = None;
+                continue;
+            }
+            let s = spot.get_or_insert_with(|| {
+                let at = back(m.at);
+                Spot {
+                    x: m.at[0] + origin[0],
+                    z: m.at[2] + origin[2],
+                    from: m.at[1] + origin[1],
+                    floor: ground.top(at.x, at.z, at.y).raw() as f32 / 65536.0 + origin[1],
+                    yaw: m.yaw,
+                    since: w.frame,
+                }
+            });
+            s.since = s.since.min(w.frame);
+            let t = ((w.frame - s.since) as f32 / DOWN_IN).min(1.0);
+            m.at = [
+                s.x - origin[0],
+                s.from + (s.floor - s.from) * t * t - origin[1],
+                s.z - origin[2],
+            ];
+            m.yaw = s.yaw;
+            m.over = 2.0 * t;
+        }
+    }
 }
 
 /// Every member of every swarm in `w`, awake or resting, written into `out`: as many as
@@ -84,6 +195,12 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
             Some(d) if herd => toppled(d as f32, 1.0),
             _ => 0.0,
         };
+        let mut down = [false; MAX_SWARM];
+        if !herd {
+            // A sleeper stands with the wounds it went to rest with, which
+            // its record was born with.
+            struck_off(kind, l.health as i32, &mut down);
+        }
         for (i, p) in at[..count].iter().enumerate() {
             let Some(m) = out.get_mut(n) else {
                 return n;
@@ -118,6 +235,8 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
                 kind: kind as u8,
                 whole: herd,
                 over,
+                member: i as u8,
+                down: down[i],
             };
             n += 1;
         }

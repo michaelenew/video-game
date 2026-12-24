@@ -6880,6 +6880,11 @@ pub fn water_out_slow() -> u8 {
     oven::scalar(Scalar::WaterOutSlow).clamp(1, 90) as u8
 }
 
+/// Climbing out of the water, the share of it (%) after which a jump leaves it.
+pub fn water_out_jump() -> u8 {
+    oven::scalar(Scalar::WaterOutJump).clamp(1, 100) as u8
+}
+
 /// Swimming, how far one stroke of both arms carries her: the length of a
 /// swimmer's `Player::stride`.
 pub fn water_stroke() -> Fx {
@@ -7071,4 +7076,9 @@ pub fn teach_warning() -> i32 {
 /// What the teacher's flash deals.
 pub fn teach_damage() -> i32 {
     oven::scalar(Scalar::TeachDamage)
+}
+
+/// How far short of its whole stand a wide-legged body's room may be, metres.
+pub fn bred_leg_slack() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredLegSlack))
 }

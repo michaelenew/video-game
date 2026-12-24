@@ -9418,7 +9418,7 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
     p.air_stall = 0;
     p.facing = V3::new(n.x.neg(), Fx::ZERO, n.z.neg());
     if p.ledge.grip == Grip::Out {
-        return climb_from_the_water(p, ground);
+        return climb_from_the_water(p, input, ground);
     }
     let lean = lean_against(input, n);
     if lean != Lean::Into {
@@ -9565,13 +9565,39 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
 
 /// **Out of the water on to a bank, one frame of it** (2026-12-24, the owner:
 /// "you just appear on the land"): straight up the bank to its top, then over
-/// it, by the clock, so there is something to see and to draw. Nothing is read
-/// from the stick: it is under half a second at its longest. A blow takes her
+/// it, by the clock, so there is something to see and to draw. A blow takes her
 /// off it, back into the water, as one does off a ledge.
-fn climb_from_the_water(p: &mut Player, ground: &Terrain) {
+///
+/// **A jump leaves it** from `water_out_jump` of the way through (2026-12-24:
+/// nothing holds a body it does not have to): an ordinary jump, at a walk the
+/// way the stick points. Space pressed any earlier in the climb is kept for
+/// that frame ([`Ledge::fresh`]), so it is never a press that did nothing. Under
+/// a rock that leans out over the water the jump waits till she is over its
+/// lip, with nothing above her.
+fn climb_from_the_water(p: &mut Player, input: Input, ground: &Terrain) {
     let total = p.ledge.out_frames();
     p.ledge.clock = p.ledge.clock.saturating_add(1);
     p.ledge.since = p.ledge.since.saturating_add(1);
+    p.ledge.fresh |= jump_pressed(p, input);
+    let far = p.ledge.clock as u32 * 100 >= total as u32 * t::water_out_jump() as u32;
+    if p.ledge.fresh && far && p.ledge.clock < total {
+        // From over the water, or it would take her back (`water::buoy`).
+        let mut from = p.pos;
+        if let Some(w) = water::wet(ground, from) {
+            from.y = from.y.max(w.surface.add(crate::arena::SKIN));
+        }
+        let up = V3::new(
+            Fx::ZERO,
+            t::jump_speed().mul(p.class.mobility().jump),
+            Fx::ZERO,
+        );
+        let next = from.add(up.scale(DT));
+        let r = ground.resolve(next, up, false);
+        let over = p.pos.y.raw() >= p.ledge.edge.at.y.raw();
+        if over || r.pos == next {
+            return jump_from_the_climb(p, input, from, up, ground);
+        }
+    }
     let clock = p.ledge.clock;
     let rising = (Fx::from_int(total as i32)
         .mul(t::ledge_climb_rise())
@@ -9590,6 +9616,19 @@ fn climb_from_the_water(p: &mut Player, ground: &Terrain) {
         p.ledge = Ledge::NONE;
         p.air_frames = 0;
     }
+    p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
+}
+
+/// The jump out of [`climb_from_the_water`], from `from`: `up`, and a walk the
+/// way the stick points.
+fn jump_from_the_climb(p: &mut Player, input: Input, from: V3, up: V3, ground: &Terrain) {
+    let (ax, az) = input.move_axis();
+    let walk = move_dir(input.aim_turns(), ax, az).scale(t::move_speed());
+    p.pos = from;
+    p.vel = walk.add(up);
+    p.jump_hold = t::jump_hold_frames();
+    p.space_ago = u8::MAX;
+    p.ledge = Ledge::NONE;
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
 }
 

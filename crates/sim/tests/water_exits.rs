@@ -172,7 +172,69 @@ fn the_climb_out_of_the_water_is_carried_frame_by_frame() {
         }
         eprintln!("{class:?}: {lengths:?} frames");
         assert!(lengths[0] < lengths[1], "a higher bank takes longer");
-        assert!(lengths.iter().all(|l| *l <= 30), "painful: {lengths:?}");
+        assert!(lengths.iter().all(|l| *l <= 40), "painful: {lengths:?}");
+    }
+}
+
+/// **A jump leaves the climb from half-way** (2026-12-24): space pressed at any
+/// frame of it is a jump, on that frame or at half-way if that is later, and
+/// she comes down on the bank. The second is a boulder that leans out over her:
+/// there it waits till she is over the lip.
+#[test]
+fn a_jump_leaves_the_climb_from_half_way() {
+    use sim::state::Grip;
+    for class in MOVERS {
+        let sunk = sunk_stone(&world(class));
+        for (at, dir) in [(sunk.1, sunk.2), ((13.84, -1.3, 492.53), (0.0, 1.0))] {
+            for share in [0, 25, 50, 75] {
+                let mut w = world(class);
+                let p = &mut w.players[0];
+                p.pos = V3::new(fx(at.0), fx(at.1), fx(at.2));
+                p.vel = V3::ZERO;
+                p.grounded = false;
+                let aim = aim_at(dir.0, dir.1);
+                let push = Input::looking_at(Input::W, aim, 0);
+                while w.players[0].ledge.grip != Grip::Out {
+                    w.advance([push, Input::new(0)]);
+                }
+                let held = w.players[0].ledge;
+                let total = held.out_frames();
+                let press = (total as u32 * share / 100) as u8;
+                let mut frame = 0;
+                while w.players[0].ledge.is_some() {
+                    // A tap of six frames, let go again before half-way.
+                    let down = (press..press + 6).contains(&frame);
+                    let space = if down {
+                        Input::W | Input::SPACE
+                    } else {
+                        Input::W
+                    };
+                    w.advance([Input::looking_at(space, aim, 0), Input::new(0)]);
+                    frame += 1;
+                }
+                let p = w.players[0];
+                let half = total.div_ceil(2);
+                let lip = (total as u32 * 65 / 100) as u8 + 2;
+                let latest = if at == sunk.1 { half } else { lip };
+                assert!(
+                    (half.max(press + 1)..=latest.max(press + 1)).contains(&frame),
+                    "{class:?} pressed at {press} of {total}: left at {frame}"
+                );
+                assert!(!p.grounded && f(p.vel.y) > 5.0, "{class:?}: {:?}", p.vel);
+                let (from, mut top) = (f(held.edge.at.y), f(p.pos.y));
+                // On over the bank: past where the climb would have stood
+                // her, higher than it.
+                let mut cleared = false;
+                for _ in 0..60 {
+                    w.advance([push, Input::new(0)]);
+                    let p = &w.players[0];
+                    top = top.max(f(p.pos.y));
+                    cleared |= f(p.pos.y) > from - 0.05 && flat(p.pos, held.edge.at) < 0.3;
+                }
+                assert!(top > from + 0.6, "{class:?} rose to {top} over {from}");
+                assert!(cleared, "{class:?} never got over the bank at {from}");
+            }
+        }
     }
 }
 

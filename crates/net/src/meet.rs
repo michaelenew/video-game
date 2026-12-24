@@ -90,9 +90,27 @@ pub(crate) const OFFER_EVERY_MS: u64 = 2_000;
 /// two frames a second.
 pub(crate) const PARTNER_SILENT_MS: u64 = 15_000;
 
-/// From finding a partner to an open line. Past this the line is not going to
-/// open: one of the two networks will not take a direct connection.
+/// How long two networks are given to open a line. Past this it is not going
+/// to: one of the two will not take a direct connection.
+///
+/// **Counted only while both ends are awake** ([`awake`], [`FRIEND_QUIET_MS`]).
+/// A page stands still while it loads -- half a minute of shaders on a slow
+/// machine -- and gives the networks nothing meanwhile. Counted by the clock
+/// on the wall, that time was gone before the page's third step, at both ends,
+/// and each blamed the network (2026-12-24).
 pub(crate) const NEGOTIATE_MS: u64 = 30_000;
+
+/// The most one step may use up of a time that is counted awake.
+const AWAKE_MS: u64 = 1_000;
+
+/// A friend not heard from for this long is standing still. They say hello
+/// every second they are awake, and a slow page draws a picture in three.
+pub(crate) const FRIEND_QUIET_MS: u64 = 5_000;
+
+/// How much of the time between two polls this end was awake for.
+pub(crate) fn awake(before: u64, now: u64) -> u64 {
+    now.saturating_sub(before).min(AWAKE_MS)
+}
 
 // ---------------------------------------------------------------------------
 // The board
@@ -856,6 +874,14 @@ impl<B: Board, L: Line> Room<B, L> {
 impl<B: Board, L: Line + 'static> Rendezvous for Room<B, L> {
     fn poll(&mut self, now: u64) -> Progress {
         let joined = *self.joined.get_or_insert(now);
+        // Time either end stood still is not the networks'.
+        let step = now.saturating_sub(self.now);
+        let quiet = self
+            .partners
+            .iter()
+            .any(|p| now.saturating_sub(p.last_heard) > FRIEND_QUIET_MS);
+        let spent = if quiet { 0 } else { awake(self.now, now) };
+        self.since = (self.since + step - spent).min(now);
         self.now = now;
         let waited = now.saturating_sub(joined);
         let reach = self.board.reach(now);
