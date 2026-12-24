@@ -29,6 +29,7 @@ pub mod splash;
 pub mod swim;
 pub mod thread;
 pub mod trail;
+pub mod wade;
 pub mod waders;
 pub mod wild;
 pub mod wings;
