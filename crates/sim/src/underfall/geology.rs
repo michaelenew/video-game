@@ -548,7 +548,7 @@ pub fn crystals() -> Vec<((i32, i32), u8, (i32, i32))> {
         }
     }
     // None in the trunk, whose head fills the roof there.
-    out.retain(|c| dist(c.0.0 - TRUNK.0 * 100, c.0.1 - TRUNK.1 * 100) > TRUNK.2 * 100);
+    out.retain(|&((x, z), ..)| dist(x - TRUNK.0 * 100, z - TRUNK.1 * 100) > TRUNK.2 * 100);
     out
 }
 
