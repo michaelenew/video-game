@@ -2203,3 +2203,12 @@ Underfall round 13 goes now.
   width, and a better font. Systems woken with one worker for it.
 - Creature starts fuller bodies in breed::build this window (Look: skins
   lie on tubes; 3 of 13 grown kinds look like animals).
+
+## 2026-12-24 02:20 UTC — Look's three grown animals merged (offer 17)
+
+- Merged whole: `claude/world-picture` 9fa84cb1. My gate on the line with
+  it (d77fa7c3): result below. Kinds 29, 4 and 31 are grown bodies with
+  feet, heads and striped markings; ten more pass the tests but look like
+  their boxes (the hit boxes are thin tubes) and were left out.
+- Underfall may build the great trunk's root-run, shelves and limbs (no
+  pods) after its 03:00Z offer.
