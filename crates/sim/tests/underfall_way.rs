@@ -6,7 +6,7 @@
 
 use sim::arena::Solid;
 use sim::class::MOVERS;
-use sim::underfall::root::{self, LIMBS, RESTS, ROOTS};
+use sim::underfall::root::{self, LIMBS, RESTS, ROOTS, Root};
 use sim::{Class, Fx, Input, V3, World, valley};
 
 /// Who climbs: the Novice, and every mover.
@@ -143,6 +143,65 @@ fn limb_run(k: usize, from: i32, to: i32) -> Run {
     Run { name: l.name, at }
 }
 
+/// How far along a root its place nearest a point is.
+fn along(r: &Root, near: (i32, i32)) -> i32 {
+    (0..=root::root_length(r))
+        .step_by(10)
+        .min_by_key(|&s| {
+            let n = root::root_at(r, s);
+            gap((n.x, n.z), near)
+        })
+        .unwrap_or(0)
+}
+
+/// Where the arched root comes down on to the forked root.
+fn bend() -> (i32, i32) {
+    let n = ROOTS[2].nodes[3];
+    (n.x, n.z)
+}
+
+fn root_stretch(name: &'static str, r: &Root, from: i32, to: i32) -> Run {
+    let at = (to..=from)
+        .rev()
+        .step_by(50)
+        .map(|s| {
+            let n = root::root_at(r, s);
+            (n.x, n.z, n.crest, n.half)
+        })
+        .collect();
+    Run { name, at }
+}
+
+/// The forked root from where it is dry to its bend.
+fn stair_run() -> Run {
+    let r = &ROOTS[2];
+    let len = root::root_length(r);
+    root_stretch("forked root", r, len - 300, along(r, bend()))
+}
+
+/// Its fork from where it is dry to the same place.
+fn fork_run() -> Run {
+    let r = &ROOTS[3];
+    let len = root::root_length(r);
+    root_stretch("its fork", r, len - 300, 0)
+}
+
+/// The arched root, from the bend up into the burl.
+fn arch_run() -> Run {
+    let burl = &RESTS[0];
+    let from = nearest(3, bend());
+    // To a little inside the burl's rim.
+    let to = (0..=from)
+        .rev()
+        .step_by(50)
+        .find(|&s| {
+            let n = root::limb_at(&LIMBS[3], s);
+            gap((n.x, n.z), (burl.x, burl.z)) < burl.radius as i64 - 100
+        })
+        .unwrap_or(0);
+    limb_run(3, from, to)
+}
+
 /// Where the crown limb lies across the low one: how far along each.
 fn crossing() -> (i32, i32) {
     let c = &LIMBS[1];
@@ -153,18 +212,25 @@ fn crossing() -> (i32, i32) {
 /// The five runs in the order they are climbed: two of the long root, the low
 /// limb out to where the crown limb lies across it, the crown limb in and up,
 /// and its fork out to its end.
+/// Where the jump off the last shelf comes down on the low limb.
+const LANDS: (i32, i32) = (-18030, 60550);
+
 fn runs() -> Vec<Run> {
     let [a, b] = root_runs();
-    let second = &RESTS[2];
     let (low, crown) = crossing();
     let fork = &LIMBS[2];
     vec![
         a,
         b,
         // To where the crown limb, coming down across it, is in the way.
-        limb_run(0, nearest(0, (second.x, second.z)), low - 600),
+        limb_run(0, nearest(0, LANDS), low - 600),
         limb_run(1, crown, nearest(1, (fork.nodes[0].x, fork.nodes[0].z))),
         limb_run(2, 0, root::limb_length(fork)),
+        // The other way on to the burl, from the forked root's end: its
+        // stair, the arched root straight on, and its fork from the north.
+        stair_run(),
+        arch_run(),
+        fork_run(),
     ]
 }
 
@@ -370,7 +436,7 @@ fn way() -> Vec<((i32, i32), i32)> {
     let rest = |i: usize| ((RESTS[i].x, RESTS[i].z), RESTS[i].top);
     along(&runs[0], &mut out);
     along(&runs[1], &mut out);
-    out.extend((0..3).map(rest));
+    out.extend((0..RESTS.len()).map(rest));
     along(&runs[2], &mut out);
     along(&runs[3], &mut out);
     along(&runs[4], &mut out);
@@ -381,9 +447,63 @@ fn way() -> Vec<((i32, i32), i32)> {
 /// scripted pair of hands: walk at the next point, and jump where the floor
 /// ahead falls away; a rim caught is climbed. The frames it took.
 fn climb(who: (Class, bool)) -> Result<u32, String> {
+    drive(who, off_the_foot(), way(), false)
+}
+
+/// Where a swimmer is let go off the end of a root: along its last stretch,
+/// five metres out.
+fn off_the_end(k: usize) -> (i32, i32) {
+    let r = &ROOTS[k];
+    let tip = r.nodes[r.nodes.len() - 1];
+    let n = root::root_at(r, root::root_length(r) - 500);
+    (tip.x + (tip.x - n.x), tip.z + (tip.z - n.z))
+}
+
+/// The steering points from a root's end to pod B: on to the burl (`from` 0
+/// the long root, 1 the forked root, 2 its fork), the shelves, the low limb,
+/// over the crown limb's hanging end, and out to the low limb's tip.
+fn way_to_pod(from: usize) -> Vec<((i32, i32), i32)> {
+    let runs = runs();
+    let mut out = Vec::new();
+    let along = |r: &Run, out: &mut Vec<((i32, i32), i32)>| {
+        for p in r.at.iter().skip(2).step_by(6) {
+            out.push(((p.0, p.1), p.2));
+        }
+        let p = r.at[r.at.len() - 3];
+        out.push(((p.0, p.1), p.2));
+    };
+    match from {
+        0 => {
+            along(&runs[0], &mut out);
+            along(&runs[1], &mut out);
+        }
+        k => {
+            along(&runs[if k == 1 { 5 } else { 7 }], &mut out);
+            along(&runs[6], &mut out);
+        }
+    }
+    out.extend(RESTS.iter().map(|r| ((r.x, r.z), r.top)));
+    along(&runs[2], &mut out);
+    let (low, crown) = crossing();
+    let on = root::limb_at(&LIMBS[1], crown);
+    out.push(((on.x, on.z), on.top));
+    let len = root::limb_length(&LIMBS[0]);
+    for s in [low + 500, len - 300] {
+        let n = root::limb_at(&LIMBS[0], s);
+        out.push(((n.x, n.z), n.top));
+    }
+    out
+}
+
+/// The worst health lost, and the frames to have pod B in the hands.
+fn drive(
+    who: (Class, bool),
+    from: (i32, i32),
+    way: Vec<((i32, i32), i32)>,
+    pod: bool,
+) -> Result<u32, String> {
     let mut w = world(who);
-    let way = way();
-    let start = wp(&w, off_the_foot(), -130);
+    let start = wp(&w, from, -130);
     stand(&mut w, start);
     w.players[0].grounded = false;
     for _ in 0..30 {
@@ -401,6 +521,9 @@ fn climb(who: (Class, bool)) -> Result<u32, String> {
         {
             next += 1;
             jumping = 0;
+            if next == way.len() && pod {
+                return take_the_pod(&mut w, who, frame).map_err(|e| format!("at the pod: {e}"));
+            }
             if next == way.len() {
                 return Ok(frame);
             }
@@ -469,6 +592,104 @@ fn climb(who: (Class, bool)) -> Result<u32, String> {
         f(at.y),
         f(at.z)
     ))
+}
+
+/// Run on at pod B and jump with space held till it is in the hands.
+fn take_the_pod(w: &mut World, who: (Class, bool), since: u32) -> Result<u32, String> {
+    let (x, y, z) = sim::glide::PODS[1];
+    let pod = wp(w, (x, z), y);
+    for frame in 0..180 {
+        let here = w.players[0].pos;
+        let aim = yaw(here, pod);
+        // Jumped from where every body takes it: 4.5 m short of the pod is
+        // inside each one's stretch of the limb (`docs/world/trunk25`).
+        // The Dual mage's stretch is further back.
+        let from_here = if who.0 == Class::DualMage { 800 } else { 450 };
+        let near = flat(here, pod).raw() <= cm(from_here).raw();
+        let jump = if near { Input::SPACE } else { 0 };
+        step(w, Input::W | jump, aim);
+        if w.players[0].glide > 0 {
+            return Ok(since + frame);
+        }
+    }
+    let at = w.players[0].pos.add(w.map_origin());
+    Err(format!(
+        "missed, at ({:.1}, {:.1}, {:.1})",
+        f(at.x),
+        f(at.y),
+        f(at.z)
+    ))
+}
+
+#[test]
+fn every_body_gets_from_either_roots_end_to_a_pod() {
+    let mut bad = Vec::new();
+    for who in bodies() {
+        for (from, k) in [(0, 0), (1, 2), (2, 3)] {
+            match drive(who, off_the_end(k), way_to_pod(from), true) {
+                Ok(frames) => println!(
+                    "{} from {}: {:.1} s",
+                    name(who),
+                    ROOTS[k].name,
+                    frames as f32 / 60.0
+                ),
+                Err(e) => bad.push(format!("{} from {}: {e}", name(who), ROOTS[k].name)),
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// **No turn on the way over 55 degrees, and the next stand in front**: the
+/// places stood on from each root's end to pod B.
+#[test]
+fn no_turn_on_the_way_to_a_pod_is_sharp() {
+    let rest = |r: &sim::underfall::root::Rest| (r.x, r.z);
+    let node = |k: usize, i: usize| (ROOTS[k].nodes[i].x, ROOTS[k].nodes[i].z);
+    let limb = |k: usize, s: i32| {
+        let n = root::limb_at(&LIMBS[k], s);
+        (n.x, n.z)
+    };
+    let burl = rest(&RESTS[0]);
+    // On to the low limb at the run's start, out along it, and to the pod.
+    let (low, _) = crossing();
+    let lands = nearest(0, LANDS);
+    let mut rest_of_way: Vec<(i32, i32)> = RESTS[1..].iter().map(rest).collect();
+    rest_of_way.extend([lands, lands + 500, lands + 1500, lands + 2500, low].map(|s| limb(0, s)));
+    rest_of_way.push(limb(0, root::limb_length(&LIMBS[0])));
+    let (x, _, z) = sim::glide::PODS[1];
+    rest_of_way.push((x, z));
+    let ways = [
+        vec![node(0, 12), node(0, 10), node(0, 7), node(0, 4), burl],
+        vec![node(2, 4), bend(), limb(3, nearest(3, bend()) - 1500), burl],
+        vec![
+            node(3, 2),
+            node(3, 1),
+            bend(),
+            limb(3, nearest(3, bend()) - 1500),
+            burl,
+        ],
+    ];
+    let mut bad = Vec::new();
+    for mut way in ways {
+        way.extend(rest_of_way.iter().copied());
+        let heading: Vec<f32> = way
+            .windows(2)
+            .map(|p| {
+                ((p[1].1 - p[0].1) as f32)
+                    .atan2((p[1].0 - p[0].0) as f32)
+                    .to_degrees()
+            })
+            .collect();
+        for (i, p) in heading.windows(2).enumerate() {
+            let turn = ((p[1] - p[0] + 540.0) % 360.0 - 180.0).abs();
+            println!("at {:?}: {turn:.0} degrees", way[i + 1]);
+            if turn > 55.0 {
+                bad.push(format!("at {:?}: {turn:.0} degrees", way[i + 1]));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 #[test]

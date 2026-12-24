@@ -98,7 +98,7 @@ pub const ROOTS: [Root; 8] = [
             node(-10600, 63617, 75, 350, 400),
             node(-10009, 63477, NOSE, 350, 350),
         ],
-        cleft: (6300, 6700, 560),
+        cleft: (6300, 6700, 780),
     },
     Root {
         name: "the far great root",
@@ -117,15 +117,23 @@ pub const ROOTS: [Root; 8] = [
         nodes: &[
             node(-20510, 65288, 3800, 280, 800),
             node(-17494, 66439, 1700, 220, 750),
+            // The old stair past the bend ends in broken wood over it.
+            node(-15300, 66178, 1600, 250, 790),
             node(-14952, 66136, 800, 260, 800),
+            // A flat landing where the stair, its fork and the arch meet: two
+            // stairs crossing put lips side by side, which stop a walker.
+            node(-14518, 66385, 800, 260, 800),
+            // Low for its last stretch: a nose long enough to stand on.
+            node(-12847, 67342, 80, 250, 260),
             node(-12717, 67417, NOSE, 250, 250),
         ],
-        cleft: (0, 0, 0),
+        cleft: (5440, 5790, 800),
     },
     Root {
         name: "its fork",
         nodes: &[
             node(-14952, 66136, 800, 180, 500),
+            node(-14917, 66635, 800, 180, 500),
             node(-14736, 69230, 400, 140, 380),
             node(-14160, 70073, NOSE, 200, 200),
         ],
@@ -286,7 +294,7 @@ const fn rest(name: &'static str, at: (i32, i32), top: i32, r: (i32, i32), deep:
 /// which crosses over it and hangs its end down to it, run in along; and its
 /// fork toward the lake and the fall, run out to its end. Joints from the
 /// bark (the fork: from the crown limb) to the tip; thinner all the way.
-pub const LIMBS: [Limb; 3] = [
+pub const LIMBS: [Limb; 4] = [
     Limb {
         name: "the low limb",
         nodes: &[
@@ -321,20 +329,49 @@ pub const LIMBS: [Limb; 3] = [
             joint(-12100, 59850, 5980, 90),
         ],
     },
+    // **The arched root**: the forked root's stair carried straight on into
+    // the burl. From inside the burl down over the bend and into the forked
+    // root's back, so that both its ends are buried. Keep it last.
+    Limb {
+        name: ARCH,
+        nodes: &[
+            joint(-17200, 63590, 2245, 330),
+            joint(-17000, 63826, 2195, 310),
+            joint(-16180, 64740, 1580, 280),
+            joint(-15540, 65470, 1090, 260),
+            joint(-15150, 65912, 800, 250),
+            joint(-14952, 66136, 800, 240),
+            joint(-14750, 66360, 799, 190),
+        ],
+    },
 ];
 
-/// The burl and two shelves of fungus, in the order climbed, each against
-/// the bark. From the second the low limb is jumped on to.
-pub const RESTS: [Rest; 3] = [
+/// The arched root's name: it grows from no bark and has no collar.
+pub const ARCH: &str = "the arched root";
+
+/// **The splinters of the broken stair**, behind its face: `(x, z, from, top,
+/// radius at the foot, radius at the point)`.
+pub const SPLINTERS: [(i32, i32, i32, i32, i32, i32); 2] = [
+    (-15395, 66115, 1500, 1870, 75, 15),
+    (-15465, 66300, 1500, 1730, 55, 12),
+];
+
+/// The burl and three shelves of fungus, in the order climbed, each against
+/// the bark, none the others' size. From the third the low limb is jumped on
+/// to.
+pub const RESTS: [Rest; 4] = [
     rest("the burl", (-17429, 63338), 2120, (800, 600), 360),
-    rest("the first shelf", (-17900, 62320), 2460, (500, 340), 160),
-    rest("the second shelf", (-18200, 61540), 2820, (460, 280), 140),
+    rest("the first shelf", (-18115, 62590), 2450, (440, 310), 150),
+    rest("the second shelf", (-18620, 61950), 2780, (360, 230), 120),
+    rest("the third shelf", (-18585, 61250), 3110, (420, 260), 140),
 ];
 
 /// The most a crest slab steps where nobody is meant to walk, and where the
 /// way runs.
 const STEP: i32 = 65;
 const WALKED: i32 = 15;
+/// The most one steps on the forked root's stair and its fork.
+const TREAD: i32 = 25;
 /// The longest slab of a crest, and how far one runs on under the next.
 const SLAB: i32 = 450;
 const LAP: i32 = 150;
@@ -511,9 +548,14 @@ pub fn bough_solids() -> Vec<Solid> {
         .collect()
 }
 
-/// Is this stretch of a root part of the way up, run on foot?
-fn walked(k: usize, crest: i32) -> bool {
-    k == 0 && crest <= 2600
+/// Is this stretch of a root part of a way up, run on foot? The most its
+/// crest steps there.
+fn walked(k: usize, crest: i32) -> Option<i32> {
+    match k {
+        0 if crest <= 2600 => Some(WALKED),
+        2 | 3 if crest <= 800 => Some(TREAD),
+        _ => None,
+    }
 }
 
 /// The lowest a root's crest comes between two places along it.
@@ -567,9 +609,15 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
         if nosed && n.crest < PAST_NOSE {
             continue;
         }
+        // Nor the head of a broken face: its disc would stand out past the
+        // face, a lip at its foot.
+        let (from, to, floor) = r.cleft;
+        if to > 0 && s > from - 50 && s < from + 50 && n.crest > floor {
+            continue;
+        }
         // As the tapers: under the crest as far down the root as it runs.
         // How far it may stand over the root below: less where feet run.
-        let proud = if walked(k, n.crest) { 15 } else { 60 };
+        let proud = if walked(k, n.crest).is_some() { 15 } else { 60 };
         let mut top = n.crest;
         for _ in 0..3 {
             top = top.min(root_at(r, s + root_half(&n, top)).crest + proud);
@@ -613,7 +661,7 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
         let mut far = end;
         while far > start {
             let low = root_at(r, far).crest;
-            let step = if walked(k, low) { WALKED } else { STEP };
+            let step = walked(k, low).unwrap_or(STEP);
             let mut near = far;
             while near > start && far - near < SLAB && root_at(r, near - 10).crest - low <= step {
                 near -= 10;
@@ -622,7 +670,12 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
             let up = root_at(r, near).crest - low;
             // The face runs from `low` to `low + up`: the slab's top stands no
             // more than half a metre over it and never under it by a step.
-            let top = low + if walked(k, low) { up } else { up.min(50) };
+            let top = low
+                + if walked(k, low).is_some() {
+                    up
+                } else {
+                    up.min(50)
+                };
             let (a, b) = ((near - (far - near).min(LAP)).max(start), far);
             let (pa, pb) = (root_at(r, a), root_at(r, b));
             // About the middle of the chord, so that at a bend neither end runs
@@ -759,6 +812,8 @@ const LIMB_SLAB: i32 = 350;
 const LIMB_STEP: i32 = 10;
 /// The most its belly steps: over this a drawn underside cannot lie on it.
 const BELLY_STEP: i32 = 30;
+/// The arched root's steps, both: coarser, it being only walked.
+const ARCH_STEP: i32 = 25;
 /// How far down a limb its full width goes, and where its narrower belly
 /// begins under that, hundredths of its depth.
 const BACK: i32 = 55;
@@ -772,15 +827,21 @@ const THIN: i32 = 200;
 /// and its collar. A thin end keeps its width all the way down: a body
 /// jumping up beside a lip that hung out would hit its head.
 pub fn limb_solids(l: &Limb) -> Vec<Solid> {
-    let mut out = vec![collar(l)];
+    let arch = l.name == ARCH;
+    let mut out = if arch { vec![] } else { vec![collar(l)] };
+    let (walk_step, under_step) = if arch {
+        (ARCH_STEP, ARCH_STEP + 5)
+    } else {
+        (LIMB_STEP, BELLY_STEP)
+    };
     for w in l.nodes.windows(2) {
         let (a, b) = (w[0], w[1]);
         let (dx, dz) = (b.x - a.x, b.z - a.z);
         let len = hypot(dx as i64, dz as i64) as i32;
         let rise = (b.top - a.top).abs();
         let long = ((len + LIMB_SLAB - 1) / LIMB_SLAB).max(1);
-        let fine = long.max((rise + LIMB_STEP - 1) / LIMB_STEP);
-        let belly = long.max((rise + BELLY_STEP - 1) / BELLY_STEP);
+        let fine = long.max((rise + walk_step - 1) / walk_step);
+        let belly = long.max((rise + under_step - 1) / under_step);
         let yaw = crate::math::atan2_turns(c(dz), c(dx));
         // `n` slabs over the stretch, each from and to a share of its depth.
         let mut layer = |n: i32, from: i32, to: i32, wide: i32| {
@@ -794,7 +855,7 @@ pub fn limb_solids(l: &Limb) -> Vec<Solid> {
                     )
                 };
                 let m = at(2 * i + 1);
-                let top = m.top + 5;
+                let top = m.top + if arch { 0 } else { 5 };
                 let deep = limb_deep(m.half);
                 let wide = if m.half <= THIN { 100 } else { wide };
                 out.push(Solid::turned(
@@ -857,6 +918,11 @@ pub fn solids() -> Vec<Solid> {
     let (x, z, top, half) = KNEE;
     out.push(round(x, z, (BED, top), (half, half)));
     out.extend(bough_solids());
+    out.extend(
+        SPLINTERS
+            .iter()
+            .map(|&(x, z, from, top, r0, r1)| round(x, z, (from, top), (r0, r1))),
+    );
     out.extend((0..ROOTS.len()).flat_map(root_solids));
     out.extend(way_solids());
     out
