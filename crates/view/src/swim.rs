@@ -152,8 +152,8 @@ fn drawn(input: &PoseInput, idle: bool) -> Pose {
         .chest(chest, 0.0, 5.0 * roll * m)
         .neck(mix(-2.0, -28.0, m), 0.0, 0.0)
         .head(mix(-4.0, -44.0, m), 0.0, -12.0 * roll * m)
-        .hip_l(thigh(1.0), mix(28.0 + 8.0 * c, 4.0, m), 0.0)
-        .hip_r(thigh(-1.0), mix(28.0 - 8.0 * c, 4.0, m), 0.0)
+        .hip_l(thigh(1.0), mix(23.0 + 8.0 * c, 4.0, m), 0.0)
+        .hip_r(thigh(-1.0), mix(23.0 - 8.0 * c, 4.0, m), 0.0)
         .knee_l(knee(1.0))
         .knee_r(knee(-1.0))
         .ankles(mix(10.0, 45.0, m), 0.0, 0.0);
@@ -176,7 +176,7 @@ fn drawn(input: &PoseInput, idle: bool) -> Pose {
         let (still, still_elbow): (V3, V3) = if idle {
             // At the surface itself, far out, so both show past the body.
             let y = surface - 0.01 + 0.025 * c - shoulder[1];
-            ([0.47 + 0.11 * s, y, 0.16 - 0.17 * c], [0.3, -0.9, -0.3])
+            ([0.38 + 0.11 * s, y, 0.24 - 0.14 * c], [0.7, -0.7, -0.3])
         } else {
             (
                 [0.33 + 0.11 * s, -0.13 + 0.04 * c, 0.24 - 0.09 * s],
