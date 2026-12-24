@@ -965,13 +965,7 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     // to the lid (percent of the foot's radius at the top), or in how they
     // are spaced; one stands much nearer than the rest, out on the lake's
     // shoulder, so the others are seen to be far.
-    for (x, z, r, flare) in [
-        (-250, 640, 95, 42),
-        (-780, 1040, 38, 85),
-        (690, 1180, 82, 55),
-        (230, 1300, 46, 70),
-        (-340, 1210, 64, 48),
-    ] {
+    for (x, z, r, flare) in STEMS {
         out.push(Solid {
             min: V3::new(m(x - r), m(-5), m(z - r)),
             max: V3::new(m(x + r), m(SHELF_UNDER), m(z + r)),
@@ -1016,6 +1010,50 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
         ));
     }
     (out, unseen)
+}
+
+/// **The five great trunks**: (x, z), the radius at the foot, and the radius
+/// at the roof as a percent of it. The shaft of each is one tapering column
+/// from the lake's bed to the roof's underside; [`heads`] widens the first's
+/// top.
+pub const STEMS: [(i32, i32, i32, i32); 5] = [
+    (-250, 640, 95, 42),
+    (-780, 1040, 38, 85),
+    (690, 1180, 82, 55),
+    (230, 1300, 46, 70),
+    (-340, 1210, 64, 48),
+];
+
+/// Where the pieces of the near trunk's head join, metres: the first starts
+/// on the shaft, the last ends at the roof's underside.
+pub const HEAD_Y: [i32; 4] = [65, 85, 110, SHELF_UNDER];
+
+/// The head's radius at each of [`HEAD_Y`], in centimetres: the drawing's
+/// surface between its ribs (`docs/world/trunks23/README.md`), the first
+/// the shaft's own radius.
+const HEAD_CM: [i32; 4] = [6700, 6950, 7550, 8400];
+
+/// **The near trunk's flaring head**, so that the rock a body, a shot and the
+/// camera meet is where the head is drawn: three tapers round its shaft,
+/// widening to the roof. Only [`STEMS`]' first: the other four stand behind
+/// the roof's back wall (`super::roof::wall`), where nobody goes. Not drawn
+/// (the plan hides them): a trunk's drawing is hung from its shaft alone.
+pub fn heads() -> Vec<Solid> {
+    let cm = |v: i32| Fx::ratio(v, 100);
+    let (x, z, ..) = STEMS[0];
+    (0..3)
+        .map(|k| {
+            Solid::round(
+                m(x),
+                m(z),
+                m(HEAD_Y[k]),
+                m(HEAD_Y[k + 1]),
+                cm(HEAD_CM[k]),
+                cm(HEAD_CM[k + 1]),
+                Material::Rock,
+            )
+        })
+        .collect()
 }
 
 /// A row of the lid: `z` from and to, and `x` spans, in cm.

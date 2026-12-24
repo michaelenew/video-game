@@ -10,8 +10,8 @@
 //! one the recruit fell through, and one long crack joins the two
 //! ([`CRACKS`]`[0]`). Water brings mineral down the cracks, most where two
 //! meet: there the great crystals are ([`GREAT`]), a run of small ones here
-//! and there along a crack ([`Crack::runs`]), and long dark stretches
-//! between. The one great trunk's roots push along cracks too ([`ROOTS`]).
+//! and there along a crack ([`Crack::runs`]), others strung out from the great
+//! ones and thinning, and long dark stretches between. The one great trunk's roots push along cracks too ([`ROOTS`]).
 //! The beds of the rock have slipped in places and hang ([`FOLDS`]): bare and
 //! dark, steep on one side and long on the other.
 //!
@@ -156,18 +156,60 @@ pub const CRACKS: [Crack; 7] = [
     },
 ];
 
-/// **The great crystals**: `(x, z)` metres, how long the longest shard is in
-/// metres, and how many lesser clusters stand round it. One is plainly the
-/// greatest, two are middling, the rest small.
-pub const GREAT: [((i32, i32), u8, u32); 7] = [
-    ((12, 300), 18, 36),
-    ((-112, 585), 11, 22),
-    ((-206, 352), 10, 19),
-    ((-14, 466), 7, 14),
-    ((152, 150), 6, 10),
-    ((140, 470), 5, 9),
-    ((-86, 552), 5, 8),
+/// **How a great crystal and what stands by it grew.**
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Habit {
+    /// Out of one root, leaning every way: where cracks meet.
+    Burst,
+    /// One huge spar and a few splinters at its root.
+    Spar,
+    /// A comb: a row down the crack, longest in the middle.
+    Comb,
+    /// A curtain along the lip of a fold, where the water that came down the
+    /// crack ran to the lowest edge and dripped: many, near one length. The
+    /// way it hangs along.
+    Curtain(i32, i32),
+}
+
+/// **A great crystal**: `(x, z)` metres, how long the longest shard is in
+/// metres, how many lesser clusters stand by it, and how they grew.
+#[derive(Clone, Copy, Debug)]
+pub struct Great {
+    pub at: (i32, i32),
+    pub size: u8,
+    pub round: u32,
+    pub habit: Habit,
+}
+
+const fn great(at: (i32, i32), size: u8, round: u32, habit: Habit) -> Great {
+    Great {
+        at,
+        size,
+        round,
+        habit,
+    }
+}
+
+/// **The great crystals.** One is plainly the greatest, two are middling, the
+/// rest small, and no two that are seen together grew alike.
+pub const GREAT: [Great; 7] = [
+    great((12, 300), 18, 34, Habit::Burst),
+    great((-112, 585), 11, 26, Habit::Comb),
+    great((-206, 352), 13, 7, Habit::Spar),
+    great((-14, 466), 7, 14, Habit::Comb),
+    great((152, 150), 8, 6, Habit::Spar),
+    great((140, 470), 5, 9, Habit::Burst),
+    great((284, 489), 6, 22, Habit::Curtain(8, 14)),
 ];
+
+/// How far along a crack from a great crystal small ones are strung, metres:
+/// this and so much for each metre of its size.
+const STRUNG: (i32, i32) = (34, 5);
+/// The steps between them, metres: by the great one, and where they give out.
+const STRING: (i32, i32) = (4, 15);
+/// The most a step is on the long seam, which is never let go dark: it is the
+/// way out.
+const LONG_SEAM: i32 = 9;
 
 /// **A fold of the rock that hangs**: a line of points `(x, z, hang)`, metres
 /// and centimetres, and how far it reaches to the left and to the right of
@@ -235,6 +277,10 @@ pub const HOLLOWS: [((i32, i32), i32, i32); 3] = [
     ((-316, 446), 50, 500),
     ((-66, 150), 42, 400),
 ];
+
+/// **The one trunk a player sees**, where it meets the roof: its middle and
+/// how far out it is drawn there, metres.
+pub const TRUNK: (i32, i32, i32) = (-250, 640, 90);
 
 /// **A root of the great trunk**, along the roof: `(x, z, thickness)`, metres
 /// and centimetres, from the trunk to where it dies.
@@ -407,36 +453,77 @@ pub fn lift(x: i32, z: i32) -> i32 {
 /// each metre, `x` and `z`): away from the great one it stands by.
 pub fn crystals() -> Vec<((i32, i32), u8, (i32, i32))> {
     let mut out = Vec::new();
-    for (g, &((x, z), size, round)) in GREAT.iter().enumerate() {
+    for (g, great) in GREAT.iter().enumerate() {
+        let ((x, z), size) = (great.at, great.size);
         let (x, z) = (x * 100, z * 100);
         out.push(((x, z), size, (0, 0)));
-        let (wx, wz) = way_at(x, z);
+        let (wx, wz) = match great.habit {
+            Habit::Curtain(x, z) => (x, z),
+            _ => way_at(x, z),
+        };
         let len = dist(wx, wz).max(1) as i64;
-        // Most stand close in; the spread is longer along the crack.
-        let spread = 700 + 130 * size as i64;
-        for i in 0..round as i32 {
+        let many = great.round as i32;
+        for i in 0..many {
             let h = |salt: u32| hash(g as i32, i, salt);
-            let d = V3::from_turns(Fx::ratio((h(2) % 1000) as i32, 1000));
             let far = (h(3) % 1000) as i64;
-            let r = 180 + spread * far * far / 1_000_000;
-            let (a, b) = (
-                (r * d.x.raw() as i64 * 16 / 10) >> 16,
-                (r * d.z.raw() as i64 * 7 / 10) >> 16,
-            );
+            let some = (h(4) % 50) as i64;
+            // How far along the way and across it, centimetres; and how long.
+            let (a, b, long) = match great.habit {
+                Habit::Burst | Habit::Spar => {
+                    // Most stand close in; the spread is longer along the
+                    // crack. A spar's splinters keep to its root.
+                    let spar = great.habit == Habit::Spar;
+                    let spread = if spar { 350 } else { 700 + 130 * size as i64 };
+                    let d = V3::from_turns(Fx::ratio((h(2) % 1000) as i32, 1000));
+                    let r = 180 + spread * far * far / 1_000_000;
+                    let less = if spar {
+                        240
+                    } else {
+                        620 - 520 * far * far / 1_000_000
+                    };
+                    (
+                        (r * d.x.raw() as i64 * 16 / 10) >> 16,
+                        (r * d.z.raw() as i64 * 7 / 10) >> 16,
+                        size as i64 * less * (70 + some),
+                    )
+                }
+                Habit::Comb | Habit::Curtain(..) => {
+                    let comb = great.habit == Habit::Comb;
+                    let half = if comb { 500 + 150 * size as i64 } else { 2600 };
+                    let step = 2 * half / many as i64;
+                    let a = -half + i as i64 * step + (h(2) % step as u32) as i64;
+                    let less = if comb {
+                        760 - 620 * a.abs() / half
+                    } else {
+                        760 - 260 * a.abs() / half
+                    };
+                    (
+                        a,
+                        (h(6) % 241) as i64 - 120,
+                        size as i64 * less * (75 + some),
+                    )
+                }
+            };
             let (dx, dz) = (
                 (a * wx as i64 - b * wz as i64) / len,
                 (a * wz as i64 + b * wx as i64) / len,
             );
-            let less = 620 - 520 * far * far / 1_000_000;
-            let long = size as i64 * less * (70 + (h(4) % 50) as i64) / 100_000;
-            let lean = |v: i64| (v * 34 / r.max(1)) as i32;
+            let r = dist(dx as i32, dz as i32).max(200) as i64;
+            // A curtain hangs straight; the others lean away from the root.
+            let most = match great.habit {
+                Habit::Curtain(..) => 6,
+                Habit::Comb => 18,
+                _ => 34,
+            };
+            let lean = |v: i64| (v * most / r) as i32;
             out.push((
                 (x + dx as i32, z + dz as i32),
-                long.clamp(1, 9) as u8,
+                (long / 100_000).clamp(1, 9) as u8,
                 (lean(dx), lean(dz)),
             ));
         }
     }
+    string(&mut out);
     for (k, c) in CRACKS.iter().enumerate() {
         let line = line(k);
         for (n, &(from, over, many)) in c.runs.iter().enumerate() {
@@ -460,7 +547,66 @@ pub fn crystals() -> Vec<((i32, i32), u8, (i32, i32))> {
             }
         }
     }
+    // None in the trunk, whose head fills the roof there.
+    out.retain(|&((x, z), ..)| dist(x - TRUNK.0 * 100, z - TRUNK.1 * 100) > TRUNK.2 * 100);
     out
+}
+
+/// **Small ones strung along the cracks**, thick by a great crystal and
+/// thinning away from it, so that the eye can go down a crack from one light to
+/// the next; and all the way down the long seam.
+fn string(out: &mut Vec<((i32, i32), u8, (i32, i32))>) {
+    for k in 0..CRACKS.len() {
+        let line = line(k);
+        // Where along it the great ones stand.
+        let mut great = Vec::new();
+        let mut gone = 0;
+        for w in line.windows(2) {
+            let len = dist(w[1].0 - w[0].0, w[1].1 - w[0].1);
+            for g in &GREAT {
+                let at = (g.at.0 * 100, g.at.1 * 100);
+                let (off, t, _) = to_segment(at, (w[0].0, w[0].1), (w[1].0, w[1].1));
+                if off < 300 {
+                    let reach = 100 * (STRUNG.0 + STRUNG.1 * g.size as i32);
+                    great.push((gone + len * t / 1000, reach));
+                }
+            }
+            gone += len;
+        }
+        let mut s = 300;
+        let mut i = 0;
+        while s < gone {
+            i += 1;
+            // How far out from the nearest great one, in thousandths of its
+            // reach.
+            let out_of = great
+                .iter()
+                .map(|&(at, reach)| ((s - at).abs() as i64 * 1000 / reach as i64) as i32)
+                .min()
+                .unwrap_or(i32::MAX);
+            let long_seam = k == 0;
+            if out_of > 1000 && !long_seam {
+                s += 400;
+                continue;
+            }
+            let near = 1000 - out_of.min(1000);
+            let mut step = STRING.1 - (STRING.1 - STRING.0) * near / 1000;
+            if long_seam {
+                step = step.min(LONG_SEAM);
+            }
+            let h = |salt: u32| hash(1000 + k as i32, i, salt);
+            if let Some(((x, z), _)) = along(&line, s) {
+                let j = |salt: u32| (h(salt) % 201) as i32 - 100;
+                let size = 1 + (near * 2 + (h(8) % 1000) as i32) / 1000;
+                out.push((
+                    (x + j(6), z + j(7)),
+                    size.clamp(1, 3) as u8,
+                    (j(9) / 6, j(10) / 6),
+                ));
+            }
+            s += step * 60 + (h(5) % (step as u32 * 80)) as i32;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -501,14 +647,14 @@ mod tests {
             100,
             rent::FALL_HOLE
         ));
-        let most = GREAT.iter().max_by_key(|g| g.1).expect("one").0;
+        let most = GREAT.iter().max_by_key(|g| g.size).expect("one").at;
         assert!(CRACKS[0].points.iter().any(|p| (p.0, p.1) == most));
     }
 
     /// A great crystal stands on a crack.
     #[test]
     fn great_ones_stand_on_cracks() {
-        for &((x, z), ..) in &GREAT {
+        for (x, z) in GREAT.map(|g| g.at) {
             let near = CRACKS
                 .iter()
                 .flat_map(|c| c.points.windows(2))
