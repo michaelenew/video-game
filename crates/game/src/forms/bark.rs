@@ -1258,7 +1258,8 @@ fn tree(
             } else if y < 66.0 {
                 1.9
             } else {
-                3.6
+                // Out of everybody's reach: longer rows.
+                4.8
             }
         });
         let shaft = Shaft { leaves: leaves() };
@@ -1350,7 +1351,8 @@ fn tree(
     }));
     for (k, bough) in BOUGHS.iter().enumerate() {
         pieces.push(Box::new(move |kit, _| {
-            let ys = rows(m(bough.rows[0].0), end, |_| 3.3);
+            // All of a bough is out of reach: long rows.
+            let ys = rows(m(bough.rows[0].0), end, |_| 4.6);
             let seed = seed ^ ((k as u32 + 1) * 104_729);
             let ends = sheet(kit, &Limb::new(k), seed, 38, &ys, colour);
             // Where it leaves the shaft its foot stands out of it: closed, from
