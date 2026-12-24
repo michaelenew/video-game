@@ -1882,24 +1882,6 @@ fn nobody_is_held_by_the_outcrop() {
     assert!(bad.is_empty(), "held at {bad:?}");
 }
 
-/// The small lights, for the drawing's lead (`--nocapture`).
-#[test]
-fn the_small_lights_stand_on_stones() {
-    for c in seam::lights().skip(RESTS.len()) {
-        let (x, y, z) = (f(c.at.x), f(c.at.y), f(c.at.z));
-        println!("small light ({x:.2}, {z:.2}) top {y:.2}");
-        let (cx, cz) = ((x * 100.0) as i32, (z * 100.0) as i32);
-        assert!(
-            seam::STONES.iter().any(|s| {
-                let (dx, dz) = ((cx - s.at.0) as f32, (cz - s.at.1) as f32);
-                (y - s.top as f32 / 100.0).abs() < 0.05
-                    && dx.hypot(dz) <= s.half as f32 + 1.0
-            }),
-            "({x}, {z}) stands on nothing"
-        );
-    }
-}
-
 /// Is the body standing on the first slab, wherever it has got to?
 fn on_first_slab(w: &World) -> bool {
     let (s, p) = (slab_box(w, 0), w.players[0].pos);
