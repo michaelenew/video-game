@@ -2462,3 +2462,17 @@ Underfall round 13 goes now.
 - Waiting: Creature's 402c5935 (my gate running; its page load FAILED
   at the rooms step, being re-run); Engine's falls f01e4b0f (my gate
   next; put to the owner, my call is yes).
+
+## 2026-12-24 13:12 UTC — Engine's falls rule and the eye-in-rock mend merged
+
+- Merged whole: f01e4b0f; my gate of the line 73c48722 with it
+  (36190563): PASS 782 s, 3520 passed, TIMING OK, everything run.
+- FALLS (the owner's replay: 2,351 of their damage; 694 of 1000 for
+  36.8 m into 0.76 m of water): water from 0.3 m deep takes three
+  quarters off a fall; no one fall in the Underfall takes more than a
+  third of health. Three knobs (FallWater, FallWaterFrom, FallMost). My
+  call, told to the owner beforehand; theirs to overrule.
+- BUILD ALERT relayed: my gate of Creature's 402c5935 took 1,374 s (849
+  building: mergecheck's first cold build since Cargo.toml changed).
+- Systems woken for one job: joining a room from the menu fails in the
+  page check (found by Creature; not shown to be the line's or theirs).
