@@ -11562,3 +11562,13 @@ it grows back in ten seconds. No moves while holding. Six knobs, family `Glide`.
 **Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
 **Not on the map** (`glide::LAID`): the limbs they hang from are not built and nothing draws one.
 **Verdict** open; nobody has flown it.
+
+### 2026-12-24 — the swimmer's camera looks up
+**Changed** A swimmer's eye keeps its whole distance at every look and is never lower than 0.6 m over
+the water (`EyeOverWater`); it is raised where it would have gone under. Going in and out of the water
+the change is eased over half a second. In the air over a lake the eye is kept out of the water too.
+The Underfall's falls open round the line to the fighter as the camera comes within 24 m of them.
+**Why** The change this morning, counting a swimmer as on the ground, brought the eye into the head
+at any look upward, and he was not drawn. Before that it went up to 2.9 m under the lake.
+Beside the great fall, half the screen was one flat pale sheet: the fall, two metres off.
+**Verdict** open; not played. Looking up steeply the swimmer is off the bottom of the picture.

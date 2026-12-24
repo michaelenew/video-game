@@ -26,12 +26,34 @@ altogether, dodges early or late, aims a little off and lets openings go. The fi
 **What this cannot say.** These players are guesses at a person, made for a sparring bot, and nobody has set them against a real one. They never panic,
 never run away, never meet two animals at once, know every button from the first frame, and always want the fight.
 
-## How to find out without the owner
+## What the owner's own replay shows
 
-1. **Blind walkers fight three animals of three sizes**: `start underfall_plain <class>` stands them by three. Time stops while they think, so they
-   are quicker than a person and blinder: they answer "did you see it coming, did you want to go on, why did you
-   leave", not "is it too hard". Three walks, one night. A start beside a chosen row would be better (Rig's: about a line in `play`).
-2. **Set the five players against real tapes.** The game records a match's inputs; `hunt`'s replay tool reads a fighter's reactions and
-   hits off a tape. One recorded hour of anybody playing says which of the five they are, and the table above then says what they would lose to.
-   This is the only one of the three that measures a person.
-3. **Then tune to a chosen line**, which is the owner's: for example, "a regular loses one in five to the great ones and none to the small".
+`docs/world/playtests/2026-12-23_owner/ledge-grabs_champion_945483d.replay`, 18 minutes as a Champion, played back on its own build (945483d) with
+the end checksum matching. Most of it is climbing; about three minutes are fighting. **Thin: one person, one class, one evening, four
+fights. It cannot set a number.** What it does show:
+
+- **They never dodged.** The dodge button was not pressed once in 18 minutes, in or out of a fight. The scripted players all dodge, a beginner too. Either
+  they had not found it or they did not want it; ask before anything else.
+- **So a reaction time cannot be read off it.** With no dodge there is no answer to time.
+- **Falls did most of their damage: 2,260 of 3,217.** They dropped from the edge above into the shallows by the first hunt and lost 694 of 1000 on landing, twice
+  running, then 468 on a third drop. (18 m/s, into about half a metre of water.) No blow did as much: the worst was 180.
+- **So both deaths, in the first 70 seconds, were of somebody who began the fight with 306 health**, among the Brackenmaw, row 4 and row 5 at once. They
+  still took the Brackenmaw from 7000 to 3370.
+- **Alone against one cavern animal they are no beginner.** Of 20 blows begun with them in the way while they were playing, 4 landed
+  (row 4: 3 of 11, row 15: 0 of 5, row 24: 1 of 4), by walking and jumping out of it. The beginner takes 17% from row 4 and 67% from row 15; the regular 15%
+  and 38%. (Row 5 rushed at them 55 times for 10 hits, nearly all while they stood idle for minutes; not counted.)
+- They killed rows 4, 15 and 24.
+
+**What follows.** For one animal at a time the *regular* row of the table is nearer to them than the beginner's, and it says they win every one. What killed
+them was a long drop and then several animals together, and nothing here measures a crowd: the tables are one animal, nobody else about.
+
+The reader is `tape_fights.rs.txt` beside the replay: put it in `crates/hunt/examples/` on a checkout of the replay's build.
+
+## How to find out more without the owner
+
+1. **Measure a crowd**: the same players against two and three animals that live near each other, and beside the Brackenmaw. The
+   cheapest next step, and the one the replay points at. Also a player who never dodges.
+2. **Blind walkers fight three animals of three sizes**: `start underfall_plain <class>`. Time stops while they think, so they say whether they
+   saw it coming and wanted to go on, not whether it is hard.
+3. **More replays, of anybody**: the Esc menu saves one. One recorded hour of fights would say which player they are.
+4. **Then tune to a chosen line**, which is the owner's: for example, "a regular loses one in five to the great ones and none to the small".

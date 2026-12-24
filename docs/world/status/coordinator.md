@@ -2423,3 +2423,18 @@ Underfall round 13 goes now.
   only type-checks the browser build. Engine, next window: a check on
   every mesh as it is made.
 - All four leads hold. Wake at 10:10Z.
+
+## 2026-12-24 12:02 UTC — Engine's swimmer's camera, carried-eye test and empty-mesh guard merged
+
+- Merged whole (fast-forward): `claude/world-engine` 1f6c762f; gated at
+  61c267d9 on the line 79a05b82: PASS 734 s, 3513 passed, TIMING OK;
+  the one commit after it is the page check's script and a picture.
+  Page loaded on that build at the Underfall.
+- The eye stays nine metres back and 0.6 m over the water; the great
+  fall opens round the camera within 24 m (it was the "pale sheet");
+  every mesh is checked as made and the gate starts the game headless.
+- Found in the owner's replay by Creature: falls did 2,260 of 3,217
+  damage (694 of 1000 into the shallows, twice); no dodge pressed in 18
+  minutes. Engine proposes the fall rule; put to the owner.
+- Ruling: my merge gate always runs everything (GATE_ALL=1) once
+  Engine's skip-what-passed change is in.

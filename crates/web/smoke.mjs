@@ -49,13 +49,27 @@ await page.addInitScript(() => {
   };
 });
 
+// The game says on the console when its first view is built and shown
+// (`opening.rs`): that is the page started, and what the check waits for.
+let shown = false;
+page.on('console', (m) => {
+  if (m.text().startsWith('opening: cover lifts')) shown = true;
+});
+
 // `?dev` is `--dev`: the Oven and the overlay open, which exercises more of
 // the page than the plain load does.
 // A URL that already asks for something (`?hunt=gnawers`) gets `&dev`.
 await page.goto(url + (url.includes('?') ? '&dev' : '?dev'), { waitUntil: 'load', timeout: 120_000 });
-// The module is twenty-odd megabytes and compiles on load; give it time to
-// start and draw.
-await page.waitForTimeout(25_000);
+// The module is fifty megabytes and compiles on load, and here everything is
+// drawn in software: on a slow day the first picture comes after fifty seconds,
+// and a check that waited twenty-five called a good page broken (2026-12-24).
+// So wait for the game to say it is showing, up to four minutes, and say how
+// long that was.
+const began = Date.now();
+while (!shown && Date.now() - began < 240_000) await page.waitForTimeout(1_000);
+if (!shown) errors.push('the game did not show its first view in four minutes');
+await page.waitForTimeout(8_000);
+console.log(`showing after ${Math.round((Date.now() - began) / 1000)} s`);
 
 const canvas = await page.evaluate(() => {
   const c = document.querySelector('canvas');
@@ -69,7 +83,7 @@ const missing = expected.filter((k) => !text.includes(k));
 if (!canvas) errors.push('no canvas on the page');
 if (missing.length) errors.push(`controls panel is missing: ${missing.join(', ')}`);
 
-if (shot) await page.screenshot({ path: shot });
+if (shot) await page.screenshot({ path: shot, timeout: 120_000 });
 // A browser keeps a page silent until somebody clicks. The page has to start
 // its sound on that click: it did not until 2026-12-23, and nothing said so.
 await page.mouse.click(500, 300);

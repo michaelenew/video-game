@@ -1107,10 +1107,10 @@ pub const SCALARS: [i32; 1118] = [
            58982, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_width = 0.9
            51118, // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_width = 0.78
            17695, // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_and_its_hips_are_each_this_share_of_its_length = 0.27
-           65536, // bred_creatures.a_trunk_broader_than_it_is_long:_and_it_is_no_wider_than_this_many_times_its_length = 1
+           58982, // bred_creatures.a_trunk_broader_than_it_is_long:_and_it_is_no_wider_than_this_many_times_its_length = 0.9
            29491, // bred_creatures.at_least_this_share_of_a_sail_or_a_ridge_stands_clear_of_the_flesh_under_it = 0.45
            19661, // bred_creatures.a_shell_on_a_level_back_stands_over_the_flesh_by_this_share_of_the_trunk's_half-depth = 0.3
-           65536, // bred_creatures.a_creature_that_splays_its_legs_keeps_this_share_of_how_far_they_stand_out_of_rock = 1
+           52429, // bred_creatures.a_creature_that_splays_its_legs_keeps_this_share_of_how_far_they_stand_out_of_rock = 0.8
                8, // water.climbing_out,_frames_for_a_bank_level_with_the_surface = 8
               26, // water.climbing_out,_frames_for_the_highest_bank_she_can_climb = 26
           262144, // water.swimming:_one_stroke_of_both_arms_carries_her_this_far_(m) = 4
@@ -3891,7 +3891,7 @@ pub const MOVES: [i32; 2730] = [
 ];
 
 #[rustfmt::skip]
-pub const VIEW: [i32; 34] = [
+pub const VIEW: [i32; 35] = [
           602931, // camera.sphere_radius_(m) = 9.2
            13107, // camera.sphere,_at_the_head_(m) = 0.2
               85, // camera.look_down_limit = 85
@@ -3926,4 +3926,5 @@ pub const VIEW: [i32; 34] = [
           393216, // camera.eye_bubble,_floor_read_this_far_behind_on_land_(m) = 6
           196608, // camera.eye_bubble,_may_rise_this_far_instead_of_coming_in_(m) = 3
             9830, // camera.eye_bubble,_rise_at_most_this_share_of_the_eye's_distance = 0.15
+           39322, // camera.eye_kept_over_water_by_(m) = 0.6
 ];
