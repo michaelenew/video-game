@@ -94,10 +94,9 @@ pub fn titled(name: &str) -> String {
         .join(" ")
 }
 
+/// Spawned in every game and hidden until somebody speaks: the recruit's can be
+/// opened from inside any other (`crate::open`).
 pub fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
-    if !crate::novice::wanted() {
-        return;
-    }
     commands.spawn((
         ImageNode {
             image: images.add(shade_image()),
