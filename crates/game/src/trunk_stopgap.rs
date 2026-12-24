@@ -67,7 +67,7 @@ fn m(v: i32) -> f32 {
 fn way(offset: Vec3, bark: [f32; 3], brush: &Brush) -> Loft {
     let mut out = Loft::default();
     // The way: the limbs leaning in underneath, the rests and the collars.
-    let limb = look::tint::mix(bark, [0.86, 0.80, 0.66], 0.35);
+    let limb = bark;
     for l in root::LIMBS.iter() {
         let len = root::limb_length(l);
         let section = |s: i32| -> [Vec3; 4] {
@@ -125,7 +125,13 @@ fn way(offset: Vec3, bark: [f32; 3], brush: &Brush) -> Loft {
 
 /// What a solid of the way is drawn as: all of it for the first limb's
 /// collar, nothing for the rest, and `None` for any other solid.
-pub fn draw(solid: &Solid, offset: Vec3, bark: [f32; 3], brush: &Brush) -> Option<Option<Mesh>> {
+pub fn draw(
+    solid: &Solid,
+    offset: Vec3,
+    bark: [f32; 3],
+    lent: look::palette::Bounce,
+    brush: &Brush,
+) -> Option<Option<Mesh>> {
     static PARTS: std::sync::OnceLock<Vec<Solid>> = std::sync::OnceLock::new();
     let parts = PARTS.get_or_init(root::way_solids);
     if !parts.contains(solid) {
@@ -139,5 +145,12 @@ pub fn draw(solid: &Solid, offset: Vec3, bark: [f32; 3], brush: &Brush) -> Optio
         + Vec3::new(f(solid.max.x), f(solid.max.y), f(solid.max.z)))
         * 0.5
         - offset;
-    Some(Some(way(offset, bark, brush).mesh(middle)))
+    let mut way = way(offset, bark, brush);
+    // Lit as the trunk's own shaded side is, or it glows in the fog.
+    for c in &mut way.colour {
+        let t = lent.tint;
+        let gain = (lent.gain * 0.5).max(1.0);
+        *c = [c[0] * t[0], c[1] * t[1], c[2] * t[2], gain];
+    }
+    Some(Some(way.mesh(middle)))
 }

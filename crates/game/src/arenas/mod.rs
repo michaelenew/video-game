@@ -889,8 +889,9 @@ pub fn solid_mesh(
     // **The near trunk**: its shaft draws the whole of it (`forms::stem`),
     // but the way up its side, which has a plain stopgap (`trunk_stopgap`).
     if look.id == ArenaId::UNDERFALL {
-        let bark = look::growth::bark_at(95.0);
-        if let Some(mesh) = crate::trunk_stopgap::draw(solid, offset, bark, brush) {
+        let bark = look::growth::bark_at(52.0);
+        let lent = palette.bounce(0.0);
+        if let Some(mesh) = crate::trunk_stopgap::draw(solid, offset, bark, lent, brush) {
             return mesh.map(|mesh| (mesh, None, at));
         }
         if crate::forms::trunk_part(solid) {
