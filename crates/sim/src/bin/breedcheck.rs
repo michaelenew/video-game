@@ -10,6 +10,7 @@
 //! cargo run -p sim --bin breedcheck -- moves [name]      # every move measured against the contract
 //! cargo run -p sim --bin breedcheck -- film <name>[+spades] [move|all] # every move's frames and hits, for a sheet
 //! cargo run -p sim --bin breedcheck -- strides <name>     # every gait's cycle and footfalls, for a sheet
+//! cargo run -p sim --bin breedcheck -- blows             # how far every baked creature's blows go
 //! cargo run -p sim --bin breedcheck -- gaits             # every creature's gaits by speed
 //! cargo run -p sim --bin breedcheck -- boxes <egg> <donor|none> <trophy|none> <every> <seed> <gens> [phase [fly]]
 //!                                            # every generation's body as side-view boxes, for a sheet
@@ -825,6 +826,78 @@ fn kit() {
     }
 }
 
+/// How far every move's blow goes, over its strike frames, in the body's own
+/// frame: furthest ahead, behind and to either side, and how high and how low.
+/// Set beside `--flesh-off`, it says which blows the flesh lengthened.
+///
+/// ```text
+/// extent <row> nose <m> rump <m> half <m> top <m>
+/// read <row> <move> <lane> near <m> beyond <m>
+/// blow <row> <move> ahead <m> by <part> back <m> side <m> top <m> low <m> damage <n>
+/// ```
+fn blows() {
+    use sim::breed::{actor::Actor, bred::TABLE, strike, verdict};
+    use sim::math::V3;
+    for (row, e) in TABLE.iter().enumerate() {
+        let a = Actor::new(&e.genome, V3::ZERO, Fx::ZERO);
+        let rest = build::body_in(&a.genome, &a.posture);
+        let e = verdict::extent(&rest, a.genome.stance == sim::breed::Stance::Limbless);
+        println!(
+            "extent {row} nose {:.2} rump {:.2} half {:.2} top {:.2}",
+            f(e.nose),
+            f(e.rump),
+            f(e.half),
+            f(e.top)
+        );
+        for (spec, m) in a.kit.iter().flatten() {
+            let r = verdict::read(&a.genome, &a.posture, &rest, spec, m);
+            println!(
+                "read {row} {} {:?} near {:.2} beyond {:.2}",
+                spec.kind.name().replace(' ', "_"),
+                r.lane,
+                f(r.near),
+                f(r.beyond)
+            );
+            let mut o = [Fx::MIN, Fx::MIN, Fx::ZERO, Fx::MIN, Fx::MAX];
+            let mut by = "-";
+            for frame in 0..(spec.startup + spec.active + spec.recovery) {
+                let hit = strike::hit_at(&a.genome, &a.posture, m, spec, frame);
+                let body = strike::body_at(&a.genome, &a.posture, m, spec, frame);
+                for s in hit.iter() {
+                    if s.at.x.add(s.radius) > o[0] {
+                        o[0] = s.at.x.add(s.radius);
+                        by = body
+                            .parts()
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, p)| strike::struck_by(p.name, &m.strikers))
+                            .min_by_key(|(i, _)| body.centre(*i).sub(s.at).len().raw())
+                            .map_or("-", |(_, p)| p.name);
+                    }
+                    o[1] = o[1].max(s.radius.sub(s.at.x));
+                    o[2] = o[2].max(s.at.z.abs().add(s.radius));
+                    o[3] = o[3].max(s.top());
+                    o[4] = o[4].min(s.bottom());
+                }
+            }
+            if by == "-" {
+                continue;
+            }
+            println!(
+                "blow {row} {} ahead {:.2} by {} back {:.2} side {:.2} top {:.2} low {:.2} damage {}",
+                spec.kind.name().replace(' ', "_"),
+                f(o[0]),
+                by.replace(' ', "_"),
+                f(o[1]),
+                f(o[2]),
+                f(o[3]),
+                f(o[4]),
+                spec.damage
+            );
+        }
+    }
+}
+
 fn main() {
     // `--flesh-off`: the plan's tubes (`sim::breed::build::flesh`).
     if std::env::args().any(|a| a == "--flesh-off") {
@@ -859,6 +932,7 @@ fn main() {
         Some("boxes") => boxes(&args[1..]),
         Some("bred") => bred(&args[1..]),
         Some("kit") => kit(),
+        Some("blows") => blows(),
         Some("gaits") => gaits(),
         Some("film") => film(&args[1..]),
         Some("strides") => strides(&args[1..]),

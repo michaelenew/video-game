@@ -166,6 +166,28 @@ impl Brain {
                 readings[k] = Some(verdict::read(g, q, &rest, spec, m));
             }
         }
+        let mut extent = verdict::extent(&rest, g.stance == super::Stance::Limbless);
+        // **It fights as its plan does.** How far each of its moves goes past
+        // its body, and which side it covers, are measured to a few
+        // centimetres, and a haunch or a deeper belly moved them across a
+        // line: a kick that touched nobody covered both flanks by the width
+        // of a hip and took the place of what it threw there, a swelling no
+        // longer went all round. Flesh is what is struck and what strikes,
+        // not what it chooses.
+        if build::flesh::worn_by(g) {
+            let q = &super::posture::bare(g);
+            let rest = build::body_in(g, q);
+            let (kit, _) = super::strike::kit(g, q);
+            for (reading, entry) in readings.iter_mut().zip(&me.kit[..me.kit_len]) {
+                let same = |(spec, _): &&(build::MoveSpec, super::strike::Motion)| {
+                    entry.is_some_and(|(own, _)| own.kind == spec.kind)
+                };
+                if let Some((spec, m)) = kit.iter().flatten().find(same) {
+                    *reading = Some(verdict::read(g, q, &rest, spec, m));
+                }
+            }
+            extent = verdict::extent(&rest, g.stance == super::Stance::Limbless);
+        }
         let len = proportions(g).len;
         let reach = readings
             .iter()
@@ -195,7 +217,7 @@ impl Brain {
             last_glance: i32::MIN / 2,
             rng: Rng::new(seed ^ g.fingerprint()),
             readings,
-            extent: verdict::extent(&rest, g.stance == super::Stance::Limbless),
+            extent,
             last: None,
             rest_until: 0,
             thrown: [0; build::MAX_MOVES],

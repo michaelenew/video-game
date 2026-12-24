@@ -38,15 +38,11 @@ fn fx(n: i32, d: i32) -> Fx {
 
 /// The rows of the baked table that wear it. **A row with a skin**
 /// (`game::bredskin`) goes in with that skin baked on the new boxes, in one
-/// commit; one with none is drawn as its boxes and needs nothing. The set stays
-/// apart in outline with them in and with them out (`tests/generate.rs`).
-///
-/// Three are made for it and wait. Row 4, for its skin. Row 29: fleshed, it
-/// hits the Reaver about twice as hard. Row 25: fleshed, the Blood mage runs
-/// after it and swings just short (26 of 40 won, then 15), and its longer head
-/// is in a slope 8.6% of the time, from 3.0%.
+/// commit; one with none is drawn as its boxes and needs nothing. **Rows 4 and
+/// 29 are made for it and wait for theirs.** The set stays apart in outline
+/// with them in and with them out (`tests/generate.rs`).
 const FLESHED: &[usize] = &[
-    0, 3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 26, 30, 32,
+    0, 3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 25, 26, 30, 32,
 ];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds
@@ -67,6 +63,11 @@ const ROOTS: [[&str; 2]; super::super::STATIONS] = [
     ["midhind.l.root", "midhind.r.root"],
     ["hind.l.root", "hind.r.root"],
 ];
+
+/// Whether a part is one of those masses.
+pub fn is_root(name: &str) -> bool {
+    name.ends_with(".root")
+}
 
 /// Boxes kept back from the hips: a muzzle, a frill's root, a lamp, a gland and
 /// three looks.
@@ -362,6 +363,25 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
             v3(k, thick.mul(fx(5, 4)).min(one), one),
             v3(past.mul(fx(1, 2)), Fx::ZERO, Fx::ZERO),
         );
+    }
+    // **A grazer's head hung low keeps its nose where the plan had it**, up
+    // its neck by its muzzle: it feeds at the floor, and one longer went into
+    // every slope it stood facing.
+    if g.head == HeadKind::Low && g.minors.jaw == Jaw::Grinder {
+        let back = past.mul(tuning::bred_low_tuck());
+        let bone = r.body.parts[i].shape.bone;
+        for part in r.body.parts[..r.body.part_count].iter_mut() {
+            if part.shape.bone == bone && !part.name.starts_with("neck") {
+                part.shape.min.x = part.shape.min.x.sub(back);
+                part.shape.max.x = part.shape.max.x.sub(back);
+            }
+        }
+        // And the neck's end with it, or it stands out of the face.
+        let last = r.body.parts().iter().rposition(|q| q.name == "neck");
+        if let Some(k) = last {
+            let s = &mut r.body.parts[k].shape;
+            s.max.x = s.max.x.sub(back).max(s.min.x.add(back.mul(fx(1, 4))));
+        }
     }
 }
 

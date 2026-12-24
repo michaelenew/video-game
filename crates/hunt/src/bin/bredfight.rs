@@ -54,6 +54,14 @@ fn show(f: &Fight) {
         f.swings, f.hits_dealt, f.dodges
     );
     let (moves, n) = sim::breed::world::moves_of(f.kind);
+    for (k, hurt, part, off, doing) in &f.blows {
+        println!(
+            "  struck by {:?} for {hurt}: {}, {:.2} m off, {doing}",
+            moves[*k].map_or(sim::breed::build::MoveKind::Bite, |m| m.kind),
+            part.replace(' ', "_"),
+            off.raw() as f32 / 65536.0
+        );
+    }
     match f.first.and_then(|k| moves[k]) {
         Some(m) => println!("  opened with: {:?}", m.kind),
         None => println!("  opened with: nothing"),
