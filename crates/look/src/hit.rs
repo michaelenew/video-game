@@ -164,11 +164,11 @@ pub const PIERCE: Row = Row {
     rings: Rings::Travel,
     core: [1.0, 0.72, 0.18],
     shards: [[0.95, 0.66, 0.16], [0.60, 0.34, 0.05], [0.96, 0.90, 0.66]],
-    count: [6, 16],
+    count: [9, 22],
     fan: 0.32,
     drift: 0.0,
-    shard: 0.4,
-    slim: 0.14,
+    shard: 0.55,
+    slim: 0.15,
     wind: 2,
     streak_frames: 10.0,
     ..CUT
@@ -280,7 +280,7 @@ pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
 }
 
 /// The kinds that are drawn as themselves yet; the rest as a cut.
-const DRAWN: [Kind; 2] = [Kind::Cut, Kind::Blunt];
+const DRAWN: [Kind; 3] = [Kind::Cut, Kind::Blunt, Kind::Pierce];
 
 /// Which of [`ROWS`] a blow is drawn by; of what nobody threw, the cut's.
 pub fn row_of(by: Option<(Class, u8, bool)>) -> usize {

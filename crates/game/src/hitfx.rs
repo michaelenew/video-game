@@ -1184,7 +1184,7 @@ fn draw(
                 if thick || third {
                     let steps = if third {
                         &pool.wisps
-                    } else if row.rings == Rings::Squashed {
+                    } else if matches!(row.rings, Rings::Squashed | Rings::Travel) {
                         &pool.fat
                     } else {
                         &pool.hoops
@@ -1216,7 +1216,7 @@ fn draw(
                     }
                     Rings::Travel => {
                         let along = at + through * b.size * (-0.6 + 2.4 * t);
-                        let small = s * 0.55 * (1.0 - 0.4 * t);
+                        let small = s * 0.95 * (1.0 - 0.3 * t);
                         v.lay(&mut tf, through, along, small * 0.45, small, 3.0);
                     }
                     Rings::Ground => {

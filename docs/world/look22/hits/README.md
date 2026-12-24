@@ -1,8 +1,8 @@
 # Hits: which move is which kind
 
 For the owner to correct. The letters are in `crates/look/src/hit.rs`
-(`KINDS`); a change there is the whole change. Drawn as themselves so far: cut
-and blunt; the others are drawn as a cut until their step lands. A
+(`KINDS`); a change there is the whole change. Drawn as themselves so far: cut,
+blunt and pierce; the others are drawn as a cut until their step lands. A
 Novice's bare hands are blunt; its spear is the Champion's Spear and its maul
 the Hammer.
 
