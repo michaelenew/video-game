@@ -476,14 +476,15 @@ pub fn tiles(
 }
 
 /// **The wind's clock**: the simulation's frame, written to every cover
-/// mesh's tag when it changes. A paused world holds still; a rollback that
-/// rewinds the frame rewinds the wind.
-pub fn sway(sim: Res<crate::Sim>, mut tags: Query<&mut MeshTag, With<Swaying>>) {
+/// mesh's tag when it changes, and sent ([`crate::lightwell::send`]). A paused
+/// world holds still; a rollback that rewinds the frame rewinds the wind.
+pub fn sway(
+    sim: Res<crate::Sim>,
+    mut tags: Query<(&mut MeshTag, &mut bevy::pbr::NotShadowCaster), With<Swaying>>,
+) {
     let frame = sim.cur.frame;
-    for mut tag in &mut tags {
-        if tag.0 != frame {
-            tag.0 = frame;
-        }
+    for (mut tag, mut mark) in &mut tags {
+        crate::lightwell::send(&mut tag, &mut mark, frame);
     }
 }
 
