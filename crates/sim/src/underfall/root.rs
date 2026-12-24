@@ -503,7 +503,13 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
             low = low.min(lowest(r, s - out, s + out) - 20);
         }
         if low > -150 && !buried(n.x, n.z, n.foot, low) {
-            out.push(round(n.x, n.z, (BED, low), (n.foot, root_half(&n, low))));
+            // No wider at its top than the slabs over it: a rim left showing
+            // under them is a ledge a body drops to and cannot leave.
+            let mut rim = root_half(&n, low);
+            if n.crest - low > 350 {
+                rim = rim.min(root_half(&n, n.crest - 60));
+            }
+            out.push(round(n.x, n.z, (BED, low), (n.foot, rim)));
         }
         if s >= len {
             break;

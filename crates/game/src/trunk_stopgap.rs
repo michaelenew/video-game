@@ -174,6 +174,7 @@ fn tree(offset: Vec3, bark: [f32; 3], brush: &Brush) -> Loft {
         let (low, high) = (ring(f(bottom), f(s.min.y)), ring(f(top), f(s.max.y)));
         out.band(&low, &high, true, limb, brush);
         out.band(&high, &ring(0.0, f(s.max.y)), true, limb, brush);
+        out.band(&ring(0.0, f(s.min.y)), &low, true, limb, brush);
     }
     out
 }
