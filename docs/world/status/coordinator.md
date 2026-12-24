@@ -2349,3 +2349,15 @@ Underfall round 13 goes now.
   29 for 8; Dual mage 145 for 79); cause under study with row 29's.
 - Rule from tonight: a change to what a blow reaches comes with the
   hunts table before and after, before it is merged.
+
+## 2026-12-24 08:20 UTC — Look's roof as rock merged (offer 22)
+
+- Merged whole (fast-forward): `claude/world-picture` 4b3974ba (offer
+  816e70f9, its pictures, and the line merged in by Look); my gate at
+  that commit: PASS 617 s, 3473 passed, TIMING OK. Broken slabs, folds
+  with overhangs, cracks that pinch and split, crystals as long blades.
+- NOT COMPLETE by the owner's rule: 129,607 to about 305,500 triangles,
+  2.3 s to build at load for 0.72; frame time not measured. Cutting it
+  is the roof's next job, before more detail.
+- Held for the hold: Engine's bc486db0 (gate's second part; one cold
+  rebuild in every container).
