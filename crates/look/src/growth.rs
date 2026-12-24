@@ -75,52 +75,69 @@ pub fn canopy_tone(rgb: [f32; 3], tone: f32) -> [f32; 3] {
 /// still green. The full haze turned every tree to the horizon's blue-teal.
 pub const GROWTH_HAZE: f32 = 0.45;
 
-/// **A stem of the lid** (`sim::underfall::layout::extras`'s rock
-/// pillars), from the floor up into the underside: how many metres of its top
-/// are the head, darker and ribbed by colour, and how far it is drawn into
-/// the lid (past its box, hidden by the lid's own mesh, so it never stops
-/// short of an underside that is lifted).
-pub const STEM_HEAD: f32 = 80.0;
+/// **The great trunk of the Underfall** (`game::forms::stem`), from the
+/// floor up into the underside of the lid: how far it is drawn into the lid
+/// (hidden by the lid's own mesh, so it never stops short of an underside
+/// that is lifted).
 pub const STEM_EMBED: f32 = 16.0;
-/// **The great trunk's solid flare**, `(y, radius)` in metres: the Underfall
-/// lead's `layout::heads()` on `claude/world-underfall` (e251e706), three
-/// tapers round the shaft, not on this branch yet. The drawing is held to
-/// it; when it merges, these go and `heads()` is read.
-pub const STEM_SOLID_HEAD: [(f32, f32); 4] =
-    [(65.0, 67.0), (85.0, 69.5), (110.0, 75.5), (135.0, 84.0)];
 
-/// One bed of a stem, `tone` 0..1 from the rock's own colour, `head` 0..1
-/// how far into the flare it is. Beds a step apart so the column reads as
-/// laid rock from far off; the head darker, because the lid shuts the sky
-/// out of it. Never above 1.
-pub fn stem_bed(rock: [f32; 3], tone: f32, head: f32) -> [f32; 3] {
-    let k = (0.5 + 0.8 * tone.clamp(0.0, 1.0)) * (1.0 - 0.42 * head.clamp(0.0, 1.0));
-    rock.map(|v| (v * k).clamp(0.0, 1.0))
-}
+/// The colour of its bark by height in metres over the lake: near black and
+/// wet at the water, brown by two metres over it (a root's crest, where a
+/// body walks, is not dark), then greyer and paler to the head. Everything
+/// between two is mixed, so there is no edge.
+const BARK: [(f32, [f32; 3]); 6] = [
+    (0.0, [0.12, 0.13, 0.09]),
+    (2.0, [0.40, 0.30, 0.19]),
+    (24.0, [0.50, 0.36, 0.23]),
+    (52.0, [0.56, 0.43, 0.30]),
+    (88.0, [0.66, 0.59, 0.48]),
+    (130.0, [0.80, 0.77, 0.69]),
+];
 
-/// The face of a rib or a flute against the groove between two: `rib`
-/// 0..1 is how far out it stands. Never above 1.
-pub fn stem_groove(rgb: [f32; 3], rib: f32) -> [f32; 3] {
-    let k = 0.48 + 0.52 * rib.clamp(0.0, 1.0);
-    rgb.map(|v| (v * k).clamp(0.0, 1.0))
-}
+/// Where a limb of it is broken off: the pale heart.
+pub const BARK_HEART: [f32; 3] = [0.62, 0.48, 0.30];
 
-/// **The bark of the giant that is stood against** (`game::forms::stem`):
-/// a plate of it, `tone` 0..1 from one plate to the next, from a grey-brown
-/// to a warm red one. Pale, because nothing but the ambient lights it. Never
+/// A shelf of fungus on it: `ring` 0..1 from one band of growth to the next,
+/// `up` its face's normal: buff and grey above, cream gills under. Never
 /// above 1.
-pub fn stem_plate(rock: [f32; 3], tone: f32) -> [f32; 3] {
-    let t = tone.clamp(0.0, 1.0);
-    let grey = tint::mix(rock, [0.74, 0.68, 0.58], 0.7);
-    let red = tint::mix(rock, [0.80, 0.44, 0.24], 0.6);
-    let c = tint::mix(red, grey, t);
-    c.map(|v| (v * (0.82 + 0.3 * t)).clamp(0.0, 1.0))
+pub fn shelf(ring: f32, up: f32) -> [f32; 3] {
+    let top = tint::mix([0.34, 0.27, 0.19], [0.70, 0.63, 0.48], ring);
+    tint::mix([0.78, 0.72, 0.56], top, up + 0.6)
 }
 
-/// **The floor of a furrow** in it, from the plate beside it: dark and warm,
-/// so that a furrow is a line the eye can size from across the lake.
-pub fn stem_furrow(plate: [f32; 3]) -> [f32; 3] {
-    [plate[0] * 0.36, plate[1] * 0.27, plate[2] * 0.22]
+/// The wet foot of it.
+pub const BARK_WET: [f32; 3] = [0.07, 0.09, 0.06];
+
+pub fn bark_at(y: f32) -> [f32; 3] {
+    let k = BARK.partition_point(|&(at, _)| at <= y);
+    if k == 0 {
+        return BARK[0].1;
+    }
+    let Some(&(y1, hi)) = BARK.get(k) else {
+        return BARK[k - 1].1;
+    };
+    let (y0, lo) = BARK[k - 1];
+    tint::mix(lo, hi, (y - y0) / (y1 - y0))
+}
+
+/// One plate of bark: `tone` 0..1 from one plate and streak to the next,
+/// `warm` 0..1 from a greyer patch to a redder one. Never above 1.
+pub fn bark_plate(base: [f32; 3], tone: f32, warm: f32) -> [f32; 3] {
+    let t = tone.clamp(0.0, 1.0);
+    let w = warm.clamp(0.0, 1.0) - 0.5;
+    let cast = [1.0 + 0.14 * w, 1.0, 1.0 - 0.14 * w];
+    let k = 0.7 + 0.6 * t;
+    [
+        (base[0] * k * cast[0]).clamp(0.0, 1.0),
+        (base[1] * k * cast[1]).clamp(0.0, 1.0),
+        (base[2] * k * cast[2]).clamp(0.0, 1.0),
+    ]
+}
+
+/// The floor of a furrow in it: dark and warm, so that a furrow is a line
+/// the eye can size from across the lake.
+pub fn bark_furrow(base: [f32; 3]) -> [f32; 3] {
+    [base[0] * 0.34, base[1] * 0.29, base[2] * 0.26]
 }
 
 /// A fine root or a rootlet: the root colour darkened a little, `tone`
@@ -143,19 +160,20 @@ mod tests {
         let rock = [0.95, 0.9, 0.85];
         for k in 0..=10 {
             let t = k as f32 / 10.0;
-            assert!(within(stem_bed(rock, t, t)));
-            assert!(within(stem_groove(rock, t)));
-            assert!(within(stem_plate(rock, t)));
-            assert!(within(stem_furrow(stem_plate(rock, t))));
+            assert!(within(bark_plate(bark_at(t * 150.0 - 10.0), t, t)));
+            assert!(within(bark_furrow(bark_at(t * 150.0))));
+            assert!(within(shelf(t, t * 2.0 - 1.0)));
             assert!(within(stratum(rock, t)));
             assert!(within(canopy_tone([1.0, 1.0, 1.0], t)));
         }
     }
 
     #[test]
-    fn a_stems_head_is_darker_than_its_shaft() {
-        let rock = [0.6, 0.55, 0.5];
-        let (shaft, head) = (stem_bed(rock, 0.5, 0.0), stem_bed(rock, 0.5, 1.0));
-        assert!(head.iter().sum::<f32>() < shaft.iter().sum::<f32>() * 0.7);
+    fn a_trunks_bark_is_dark_at_the_water_and_pale_high_up() {
+        let light = |y| bark_at(y).iter().sum::<f32>();
+        for k in 0..30 {
+            assert!(light(k as f32 * 5.0 + 5.0) >= light(k as f32 * 5.0));
+        }
+        assert!(light(130.0) > 4.0 * light(0.0));
     }
 }

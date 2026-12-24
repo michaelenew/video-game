@@ -28,7 +28,7 @@ pub struct Rest {
 
 /// The rests, from the bottom up.
 pub const RESTS: [Rest; 7] = [
-    rest((-3000, 55150), 585, 520, (-362, -37)),   // R0
+    rest((-990, 55370), 545, 460, (400, 190)),     // R0
     rest((-1970, 56560), 4600, 680, (-158, 249)),  // R1
     rest((580, 54620), 5060, 580, (-171, -368)),   // R2
     rest((2360, 55340), 10200, 550, (460, -196)),  // R3
@@ -60,7 +60,7 @@ pub struct Slab {
 /// The slabs, from the bottom up: two throws, the long ride for the view, and
 /// the way out. Each waits level with one rest and stops level with the next.
 pub const SLABS: [Slab; 4] = [
-    slab((-2860, 55970), 220, 585, 4015, 1600),  // S1
+    slab((-1030, 56140), 220, 545, 4055, 1600),  // S1
     slab((1530, 54540), 300, 5060, 5140, 600),   // S2
     slab((-500, 55895), 240, 10680, 4520, 1600), // S3
     slab((-2320, 55810), 240, 15710, 3290, 500), // S4
@@ -107,10 +107,12 @@ const fn long(at: (i32, i32), top: i32, shape: (i32, i32, i32), deep: i32) -> St
 /// Every stone, in the order of the way up (the rests among them; the slabs
 /// are [`SLABS`]).
 pub const STONES: [Stone; 20] = [
-    long((-1830, 53760), 295, (440, 280, 40), 40),    // A2
-    disc((-2550, 54260), 455, 280, 160),              // A3
-    disc((-2320, 54410), 455, 190, 160),              // A3 (its second piece)
-    disc((-3000, 55150), 585, 520, 140),              // R0
+    // Ahead of whoever arrives on the fall's apron, looking the way they
+    // came: two steps and the first rest, its crystal behind them.
+    disc((150, 54700), 245, 210, 300),                // A1
+    disc((-260, 55040), 395, 180, 120),               // A2
+    disc((-140, 55150), 395, 150, 90),                // A2 (its second piece)
+    disc((-990, 55370), 545, 460, 140),               // R0
     long((-1970, 56560), 4600, (680, 380, 60), 140),  // R1
     disc((-860, 57120), 4730, 340, 240),              // B1
     long((-350, 56320), 4780, (290, 450, 30), 80),    // B2
@@ -175,10 +177,10 @@ pub fn burst(k: usize) -> core::ops::Range<usize> {
 /// ones above the third, the last one's, and its lean, hundredths of a metre in every metre up.
 const LIGHT: (u8, u8, u8, i32) = (5, 6, 8, 8);
 
-/// **Two small lights on the first two stones**, at their north edges, off
+/// **Two small lights on the first two stones**, at their far edges, off
 /// the line walked: `(x, z, top)`. What glows at eye height from the way in,
 /// with the first rest's great one behind it.
-const FIRST_LIGHTS: [(i32, i32, i32); 2] = [(-785, 53960, 245), (-1830, 53960, 295)];
+const FIRST_LIGHTS: [(i32, i32, i32); 2] = [(150, 54860, 245), (-280, 55180, 395)];
 const SMALL_LIGHT: u8 = 2;
 /// A slab rest's small light: how far in from the reach toward the slab, and
 /// how far to the side of the way, centimetres.
