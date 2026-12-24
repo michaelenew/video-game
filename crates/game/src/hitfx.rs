@@ -727,6 +727,13 @@ fn watch(
                 if let Some(place) = view::hits::place(w, slot, blow.by) {
                     let dir = Vec3::from(place.dir);
                     let next = pool.next;
+                    // A tick nobody is named for takes its colour from what lies
+                    // under it.
+                    let row = if blow.by.is_none() && place.ground {
+                        under(w, Vec3::from(place.at))
+                    } else {
+                        row
+                    };
                     let level = Vec3::new(dir.x, 0.0, dir.z).normalize_or_zero();
                     // **A swing's is drawn into the body** from where it met: the
                     // near flank is right behind the fighter, seen from behind.
@@ -800,6 +807,34 @@ fn watch(
             stamp: ((now as f32 + sim.clock.alpha()) * 64.0) as u32 | 1,
         };
     }
+}
+
+/// The row of the ground thing nearest a point.
+fn under(w: &sim::World, at: Vec3) -> usize {
+    use sim::effects::EffectKind as K;
+    let off = |p: sim::V3| {
+        let (x, z) = (
+            p.x.to_f32_for_render() - at.x,
+            p.z.to_f32_for_render() - at.z,
+        );
+        x * x + z * z
+    };
+    w.effects
+        .iter()
+        .flatten()
+        .filter_map(|e| {
+            let row = match e.kind {
+                K::FirePillar | K::FireTornado | K::FireRing | K::Fountain | K::JudgementField => {
+                    look::hit::FIRE
+                }
+                K::BlackSpike | K::Pool => look::hit::BLOOD,
+                K::Quake | K::Rough => 3,
+                _ => return None,
+            };
+            Some((off(e.pos), row))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(0, |(_, row)| row)
 }
 
 /// Is the creature in a bar's slot dead and still lying there?
@@ -884,6 +919,8 @@ impl View {
     /// Write a ribbon along `here` (0 to 1), from share `from` to share `to`,
     /// `wide` at its middle and pointed at both ends: a hot line `core` wide
     /// of it over `hot`.
+    /// With `joints`, `here` is that many straight pieces: a column is put on
+    /// every corner, so that each is sharp, and it keeps its width.
     #[allow(clippy::too_many_arguments)]
     fn ribbon(
         &self,
@@ -894,6 +931,7 @@ impl View {
         wide: f32,
         white: [f32; 3],
         hot: [f32; 3],
+        joints: usize,
     ) {
         use bevy::render::mesh::VertexAttributeValues::{Float32x3, Float32x4};
         if let Some(Float32x4(cs)) = mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR) {
@@ -907,12 +945,25 @@ impl View {
         };
         for i in 0..COLUMNS {
             let f = i as f32 / (COLUMNS - 1) as f32;
-            let share = from + (to - from).max(0.0) * f;
+            let mut share = from + (to - from).max(0.0) * f;
+            let mut step = 0.03;
+            if joints > 0 {
+                let x = share * joints as f32;
+                if (x - x.round()).abs() <= 0.5 * joints as f32 / (COLUMNS - 1) as f32 {
+                    share = x.round() / joints as f32;
+                }
+                step = 0.004;
+            }
             let p = here(share);
-            let along = here(share + 0.03) - here(share - 0.03);
+            let along = here(share + step) - here(share - step);
             let towards = (self.eye - p).normalize_or(self.to_eye);
             let across = along.cross(towards).normalize_or(self.up);
-            let w = wide * (std::f32::consts::PI * (0.02 + 0.96 * f)).sin();
+            let w = wide
+                * if joints > 0 {
+                    1.0 - 0.85 * (2.0 * f - 1.0).abs().powi(4)
+                } else {
+                    (std::f32::consts::PI * (0.02 + 0.96 * f)).sin()
+                };
             ps[i * 4] = (p + across * w * 0.5).to_array();
             ps[i * 4 + 1] = (p - across * w * 0.5).to_array();
             let core = p + towards * 0.03;
@@ -983,7 +1034,7 @@ fn draw(
         }
         // A later tick of a fire: one small ring and a few shards going up.
         if b.ground {
-            count = row.count[0] / 4;
+            count = 3;
         }
         let strong = if b.killed { 1.5 } else { 1.0 };
         let rings = row.hoop.is_some() && row.rings != Rings::None;
@@ -1084,7 +1135,7 @@ fn draw(
                         let long = b.size * 1.5 * strong;
                         let slide = through * b.size * 0.8 * (age / row.streak_frames);
                         let here = |share: f32| at + through * long * (share * 2.0 - 1.0) + slide;
-                        v.ribbon(mesh, here, gone, head, wide * 0.8, row.streak, row.core);
+                        v.ribbon(mesh, here, gone, head, wide * 0.8, row.streak, row.core, 0);
                     }
                     Lines::Forks => {
                         // **It dances**: a new zigzag every few frames.
@@ -1095,13 +1146,19 @@ fn draw(
                             at + v.ray(0.1) * s * 2.2,
                             at + v.ray(2.6) * s * 1.6,
                         ][k];
+                        // Its free end jumps with each new path.
+                        let jump = |i: usize| (hash(seed, i + 20 + k) - 0.5) * s * 1.6;
+                        let from = from + v.right * jump(0) + v.up * jump(7);
                         let across = (at - from).cross(to_eye).normalize_or(v.right);
                         let joint = |i: usize| {
                             let f = i as f32 / 6.0;
                             let kick = if i == 0 || i == 6 {
                                 0.0
                             } else {
-                                (hash(seed, i) - 0.5) * s * 0.9
+                                // To one side and then the other: corners, not
+                                // curves.
+                                let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+                                side * (0.2 + 0.45 * hash(seed, i)) * s
                             };
                             from.lerp(at, f) + across * kick
                         };
@@ -1110,8 +1167,8 @@ fn draw(
                             let i = (x as usize).min(5);
                             joint(i).lerp(joint(i + 1), x - i as f32)
                         };
-                        let thin = wide * [1.3, 0.8, 0.65][k] * (1.0 - 0.6 * gone);
-                        v.ribbon(mesh, here, 0.0, 1.0, thin, row.streak, row.core);
+                        let thin = wide * [0.7, 0.45, 0.35][k] * (1.0 - 0.6 * gone);
+                        v.ribbon(mesh, here, 0.0, 1.0, thin, row.streak, row.core, 6);
                     }
                     _ => {
                         // As long as the inner ring is wide.
@@ -1162,7 +1219,7 @@ fn draw(
                             let beyond = run * (along - whole).max(0.0) + lead * along.min(0.0);
                             point(along) + beyond + moved
                         };
-                        v.ribbon(mesh, here, gone, head, wide, row.streak, row.core);
+                        v.ribbon(mesh, here, gone, head, wide, row.streak, row.core, 0);
                     }
                 }
             }
@@ -1232,6 +1289,7 @@ fn draw(
                             Part::Halo(_) => (0.04, b.size * (0.8 + 1.1 * out)),
                             _ => (0.06, b.size * (0.6 + 0.8 * out)),
                         };
+                        let wide = if b.ground { wide * 0.45 } else { wide };
                         tf.translation = b.foot + Vec3::Y * high;
                         tf.rotation = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
                         tf.scale = Vec3::new(wide * strong, wide * strong, 1.0);

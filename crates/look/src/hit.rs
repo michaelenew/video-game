@@ -232,7 +232,7 @@ const fn finisher(colour: [f32; 3], dark: [f32; 3]) -> Row {
 
 /// Every row: the five kinds that look the same for everybody, then each
 /// class's finisher, in the classes' order.
-pub const ROWS: [Row; 11] = [
+pub const ROWS: [Row; 13] = [
     CUT,
     BLUNT,
     PIERCE,
@@ -245,7 +245,29 @@ pub const ROWS: [Row; 11] = [
     finisher([0.95, 0.22, 0.02], [0.35, 0.03, 0.01]),
     finisher([0.80, 0.02, 0.10], [0.22, 0.0, 0.03]),
     finisher([0.62, 0.55, 1.0], [0.14, 0.08, 0.42]),
+    FIRE_BELOW,
+    BLOOD_BELOW,
 ];
+
+/// From below, when what came up is fire: orange, ember red, pale yellow.
+pub const FIRE_BELOW: Row = Row {
+    ring: [1.0, 0.72, 0.18],
+    halo: [0.95, 0.34, 0.03],
+    shards: [[1.0, 0.40, 0.01], [0.55, 0.04, 0.01], [1.0, 0.86, 0.38]],
+    ..BELOW
+};
+
+/// And when it is the Blood mage's.
+pub const BLOOD_BELOW: Row = Row {
+    ring: [0.72, 0.02, 0.07],
+    halo: [0.40, 0.0, 0.03],
+    shards: [[0.62, 0.0, 0.04], [0.20, 0.0, 0.02], [0.92, 0.32, 0.34]],
+    ..BELOW
+};
+
+/// Where [`FIRE_BELOW`] and [`BLOOD_BELOW`] are in [`ROWS`].
+pub const FIRE: usize = 11;
+pub const BLOOD: usize = 12;
 
 /// **Which kind each class's moves are**, in the order of its move table:
 /// C cut, B blunt, P pierce, U from below, L lightning, F finisher.
@@ -295,15 +317,20 @@ pub fn row_of(by: Option<(Class, u8, bool)>) -> usize {
     let Some((class, kind, bare)) = by else {
         return 0;
     };
-    let kind = kind_of(class, kind, bare);
-    if !DRAWN.contains(&kind) {
+    let blow = kind_of(class, kind, bare);
+    if !DRAWN.contains(&blow) {
         return 0;
     }
-    match kind {
+    match blow {
         Kind::Cut => 0,
         Kind::Blunt => 1,
         Kind::Pierce => 2,
-        Kind::Below => 3,
+        // Its colour is what came up: fire, blood, or else stone.
+        Kind::Below => match (class, kind) {
+            (Class::Elementalist, 2 | 13 | 14) => FIRE,
+            (Class::BloodMage, _) => BLOOD,
+            _ => 3,
+        },
         Kind::Lightning => 4,
         Kind::Finisher => 5 + class as usize,
     }
