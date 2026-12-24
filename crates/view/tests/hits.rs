@@ -5,7 +5,7 @@
 use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
-use view::hits::{Drawn, Hits, Show, UP};
+use view::hits::{Drawn, HANG, Hits, LIFE, RISE_LEAST, RISE_MOST, SETTLE, Show, TOTAL_STAND};
 
 fn hunt() -> World {
     World::hunt_of([Class::Champion; 2], SpeciesId::RIDGEBACK)
@@ -19,33 +19,160 @@ fn hurt(w: &mut World, by: i32) {
     w.monsters[0].as_mut().unwrap().health -= by;
 }
 
+/// How much of the smaller of two numbers' ink the other covers, at the
+/// smallest rise there is (the worst case: a tiny body, or a far one).
+fn covered(a: &Drawn, b: &Drawn) -> f32 {
+    let ink = |d: &Drawn| {
+        let [x, y] = d.off(0.0);
+        let digits = d.amount.to_string().len() as f32;
+        let (w, h) = (digits * 0.45 * d.size, 0.65 * d.size);
+        (
+            [x - w / 2.0, y - h / 2.0],
+            [x + w / 2.0, y + h / 2.0],
+            w * h,
+        )
+    };
+    let (a, b) = (ink(a), ink(b));
+    let side = |i: usize| (a.1[i].min(b.1[i]) - a.0[i].max(b.0[i])).max(0.0);
+    side(0) * side(1) / a.2.min(b.2).max(1.0)
+}
+
+/// Nine blows 6 to 12 frames apart, as a fast string lands them. **Readable**
+/// here: with both numbers still at half their size or more, neither's ink is
+/// more than half covered -- half a figure with its dark edge still reads, and
+/// the newer is on top. The first frames of a new one, when it is large and
+/// still on the body, are the one exception: that is its arriving.
 #[test]
-fn nine_fast_hits_are_nine_numbers_in_a_column() {
+fn nine_fast_hits_stay_apart() {
+    let mut worst = 0.0f32;
+    for gap in [6, 8, 10, 12] {
+        let (mut w, mut h) = (hunt(), Hits::default());
+        h.frame(&w, 0, 60);
+        for f in 0..170u32 {
+            w.frame += 1;
+            if f % gap == 0 && f < 9 * gap {
+                hurt(&mut w, 26);
+            }
+            h.frame(&w, 0, 60);
+            let n = up(&h);
+            assert!(n.iter().all(|d| d.hop[0] >= 0.0), "one goes left");
+            for (i, a) in n.iter().enumerate() {
+                for b in &n[i + 1..] {
+                    let settled = a.size < 1.15 * b.size && b.size < 1.15 * a.size;
+                    if settled && a.size >= 16.0 {
+                        worst = worst.max(covered(a, b));
+                    }
+                }
+            }
+        }
+        let blow = h.struck(0).unwrap();
+        assert_eq!(blow.amount, 26);
+        assert_eq!(h.struck(1), None);
+    }
+    assert!(worst <= 0.35, "one is {worst} covered");
+}
+
+#[test]
+fn it_starts_big_hops_about_a_body_and_ends_at_nothing() {
     let (mut w, mut h) = (hunt(), Hits::default());
     h.frame(&w, 0, 60);
-    for _ in 0..9 {
-        for _ in 0..5 {
-            w.frame += 1;
-            h.frame(&w, 0, 60);
-        }
+    w.frame += 1;
+    hurt(&mut w, 8);
+    h.frame(&w, 0, 60);
+    let born = up(&h)[0];
+    let (mut high, mut wide, mut last, mut settled) = (0.0f32, 0.0f32, born, 0.0);
+    for f in 1..LIFE {
         w.frame += 1;
-        hurt(&mut w, 8);
         h.frame(&w, 0, 60);
+        let d = up(&h)[0];
+        high = high.max(d.hop[1]);
+        wide = wide.max(d.hop[0].abs());
+        if f == SETTLE as u32 {
+            settled = d.size;
+        }
+        last = d;
     }
-    let n = up(&h);
-    assert_eq!(n.len(), 9);
-    assert!(n.iter().all(|d| d.amount == 8 && !d.heavy), "{n:?}");
-    // Each is clear of the last: over it, or beside it.
-    for pair in n.windows(2) {
-        let (dx, dy) = (
-            (pair[0].off[0] - pair[1].off[0]).abs(),
-            (pair[0].off[1] - pair[1].off[1]).abs(),
-        );
-        assert!(dx > 10.0 && dy > 10.0, "{pair:?}");
+    assert!(born.size > settled * 1.5, "{born:?}");
+    assert!((0.95..=1.05).contains(&high), "rises {high} of a body");
+    assert!((0.9..=1.3).contains(&wide), "drifts {wide}");
+    assert!(last.size < 3.0 && last.hop[1] < 0.0, "{last:?}");
+    // A gnawer's hop is not nothing, nor a Brackenmaw's the screen.
+    let small = Drawn {
+        tall: 0.4,
+        hop: [0.0, 1.0],
+        from: 0.0,
+        ..born
+    };
+    let huge = Drawn { tall: 8.0, ..small };
+    assert_eq!(small.off(60.0), [0.0, -RISE_LEAST]);
+    assert_eq!(huge.off(60.0), [0.0, -RISE_MOST]);
+}
+
+#[test]
+fn the_total_counts_stands_and_goes() {
+    let (mut w, mut h) = (hunt(), Hits::default());
+    h.frame(&w, 0, 60);
+    let hit = |w: &mut World, h: &mut Hits, gap: u32| {
+        for _ in 0..gap {
+            w.frame += 1;
+            h.frame(w, 0, 60);
+        }
+        hurt(w, 10);
+        h.frame(w, 0, 60);
+    };
+    hit(&mut w, &mut h, 1);
+    assert_eq!(h.totals().count(), 0, "one hit alone has no total");
+    hit(&mut w, &mut h, 10);
+    hit(&mut w, &mut h, 10);
+    assert_eq!(
+        h.totals().map(|t| (t.slot, t.amount)).collect::<Vec<_>>(),
+        [(0, 30)]
+    );
+    for _ in 0..TOTAL_STAND - 1 {
+        w.frame += 1;
+        h.frame(&w, 0, 60);
+        assert_eq!(h.totals().next().unwrap().amount, 30);
     }
-    let blow = h.struck(0).unwrap();
-    assert_eq!((blow.ago, blow.amount, blow.by), (0, 8, None));
-    assert_eq!(h.struck(1), None);
+    w.frame += 1;
+    h.frame(&w, 0, 60);
+    assert_eq!(h.totals().count(), 0);
+    // The next flurry starts from nought.
+    hit(&mut w, &mut h, 30);
+    hit(&mut w, &mut h, 5);
+    assert_eq!(h.totals().next().unwrap().amount, 20);
+}
+
+/// The counting allocator: a frame of this is drawn sixty times a second.
+struct Counting;
+thread_local!(static ALLOCATED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+unsafe impl std::alloc::GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        ALLOCATED.with(|n| n.set(n.get() + 1));
+        unsafe { std::alloc::System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        unsafe { std::alloc::System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+#[test]
+fn a_frame_of_hits_allocates_nothing() {
+    let (mut w, mut h) = (hunt(), Hits::default());
+    h.frame(&w, 0, 60);
+    let mut n = 0;
+    for _ in 0..40 {
+        w.frame += 1;
+        hurt(&mut w, 5);
+        let before = ALLOCATED.with(|a| a.get());
+        h.frame(&w, 0, 60);
+        n += h.numbers(0.5).count() + h.totals().count();
+        assert_eq!(ALLOCATED.with(|a| a.get()), before);
+    }
+    assert!(n > 0);
 }
 
 #[test]
@@ -104,7 +231,8 @@ fn a_hit_made_again_is_one_number() {
     hurt(&mut w, 30);
     h.frame(&w, 0, 60);
     assert_eq!(up(&h).len(), 1);
-    w.frame += UP + 5;
+    assert_eq!(h.totals().count(), 0, "one blow twice over is one blow");
+    w.frame += LIFE + HANG + 5;
     h.frame(&w, 0, 60);
     assert_eq!(up(&h).len(), 0);
 }
@@ -166,39 +294,4 @@ fn a_thrown_blade_that_lands_is_its_throwers() {
         }
     }
     assert!(landed > 0, "no blade landed at any turn");
-}
-
-#[test]
-#[ignore = "which presses to film"]
-fn which_presses() {
-    let classes = [Class::Champion];
-    for class in classes {
-        for (n, bits) in [("L", Input::LEFT), ("M", Input::MIDDLE), ("R", Input::RIGHT)] {
-            for walk in [150, 160, 170, 180, 190, 200, 220] {
-                let mut w = World::hunt_of([class; 2], SpeciesId::RIDGEBACK);
-                let mut h = Hits::default();
-                let (mut said, mut n9, mut miss) = (String::new(), 0, 0);
-                for f in 0..500 {
-                    let mut all = [Input::default(); MAX_PLAYERS];
-                    let aim = {
-                        let (m, p) = (w.monsters[0].map(|m| m.pos), w.players[0].pos);
-                        let _ = (m, p);
-                        0
-                    };
-                    let keys = if f < walk { Input::W } else if f % 8 < 4 { bits } else { 0 };
-                    all[0] = Input::aimed(keys, aim);
-                    w.advance(all);
-                    h.frame(&w, 0, 60);
-                    if h.miss() == 1.0 { miss += 1; }
-                    for s in 0..view::bars::SLOTS {
-                        if let Some(b) = h.struck(s).filter(|b| b.ago == 0) {
-                            said += &format!("{}@{f} ", b.amount);
-                            n9 += 1;
-                        }
-                    }
-                }
-                println!("{class:?} {n} walk {walk}: {n9} hits {miss} misses: {}", &said[..said.len().min(170)]);
-            }
-        }
-    }
 }

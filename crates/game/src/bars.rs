@@ -31,6 +31,9 @@ struct Sight {
 
 #[derive(Resource)]
 pub struct Bars {
+    /// Where each was painted this picture, by slot: what a running total
+    /// stands over (`crate::hits`).
+    laid: Option<[Option<Bar>; SLOTS]>,
     memory: bars::Memory,
     sight: [Sight; SLOTS],
     drawn: u32,
@@ -39,6 +42,7 @@ pub struct Bars {
 impl Default for Bars {
     fn default() -> Bars {
         Bars {
+            laid: None,
             memory: bars::Memory::default(),
             sight: [Sight::default(); SLOTS],
             drawn: 0,
@@ -85,6 +89,13 @@ fn project(camera: &Camera, at: &GlobalTransform, c: &Creature, size: Vec2) -> P
     }
 }
 
+impl Bars {
+    /// The bar painted for this slot in this picture, if one was.
+    pub fn laid(&self, slot: usize) -> Option<Bar> {
+        self.laid.as_ref()?.get(slot).copied().flatten()
+    }
+}
+
 /// Place and paint every bar, after the camera has been put.
 pub fn draw(
     sim: Res<crate::Sim>,
@@ -98,6 +109,7 @@ pub fn draw(
 ) {
     let memory = &mut *memory;
     memory.drawn = memory.drawn.wrapping_add(1);
+    memory.laid = None;
     let creatures = bars::collect(&sim.prev, &sim.cur, sim.clock.alpha());
     let fills = memory.memory.update(sim.cur.frame, &creatures);
     if hub.open
@@ -149,6 +161,7 @@ pub fn draw(
     let slim = trial.0.numbers();
     let sizes = if slim { bars::SLIM } else { bars::SIZES };
     let laid = bars::layout_of(sizes, size.to_array(), &creatures, &fills, &seen);
+    memory.laid = Some(laid);
     if laid.iter().all(Option::is_none) {
         return;
     }

@@ -52,24 +52,56 @@ impl Show {
 }
 
 // --- Every number of the look, in one place: pixels on a screen 760 tall, --
-// --- and simulated frames. --------------------------------------------------
+// --- simulated frames, and "rises": the height a number hops, which is ------
+// --- about the struck body's own. ------------------------------------------
 
 /// Numbers in the air at once; the oldest goes first.
 pub const NUMBERS: usize = 32;
-/// How long one is up, and how far it rises a frame.
-pub const UP: u32 = 55;
-pub const RISE: f32 = 2.6;
+/// **The hop** (Ragnarok Online's): thrown up at `THROW` rises a frame and
+/// pulled down by `GRAVITY` rises a frame a frame, so it tops out one rise up
+/// (`THROW² / 2 GRAVITY`) after `THROW / GRAVITY` frames.
+pub const THROW: f32 = 0.08;
+pub const GRAVITY: f32 = 0.0032;
+/// How long one is up.
+pub const LIFE: u32 = 52;
+/// A heavy blow's hangs this long at the top, and is up so much longer.
+pub const HANG: u32 = 14;
+/// **Every one goes to the camera's right** (the owner's mockup: the left and
+/// the body are where the blow itself is drawn). How far it has drifted when
+/// it goes, in rises; and so that fast hits do not lie on one another, three
+/// in turn start a little apart (pixels) and drift a different share of that.
+/// With these, nine blows 6 to 12 frames apart never cover more than about a
+/// quarter of one another once they have settled (`tests/hits.rs`).
+pub const DRIFT: f32 = 1.2;
+const START: [f32; 3] = [8.0, 36.0, -20.0];
+const REACH: [f32; 3] = [1.0, 1.5, 0.5];
+/// A rise is the body's height on the screen, held between these.
+pub const RISE_LEAST: f32 = 90.0;
+pub const RISE_MOST: f32 = 150.0;
 /// The lightest blow's number and the heaviest's.
-pub const SIZE: [f32; 2] = [21.0, 42.0];
+pub const SIZE: [f32; 2] = [25.0, 48.0];
+/// It starts this many times its size, and has settled this many frames on.
+pub const BIG: f32 = 1.8;
+pub const SETTLE: f32 = 7.0;
+/// On the way down it shrinks to nothing: the higher this, the later.
+pub const SHRINK: f32 = 1.6;
 /// From this share of the heaviest blow it is a heavy one, and coloured so.
 pub const HEAVY: f32 = 0.6;
-/// The most a number stands from its body's middle, metres.
-const FARTHEST: f32 = 2.5;
-/// Where a column's numbers stand to either side, one after another.
-const ASIDE: [f32; 6] = [0.0, 24.0, -20.0, 12.0, -30.0, 32.0];
+/// The running total: shown from the second hit, stands this long after the
+/// last one and fades over the end of it.
+pub const TOTAL_STAND: u32 = 48;
+pub const TOTAL_FADE: u32 = 12;
+pub const TOTAL_SIZE: f32 = 46.0;
 /// The crosshair's tick for a hit, and its opening for a miss.
 pub const TICK: u32 = 9;
 pub const MISS: u32 = 14;
+
+// The straight rise it replaces, kept to be compared (`--hits rise`).
+/// How long one is up, and how far it rises a frame.
+pub const UP: u32 = 55;
+pub const UP_A_FRAME: f32 = 2.6;
+const FARTHEST: f32 = 2.5;
+const ASIDE: [f32; 6] = [0.0, 24.0, -20.0, 12.0, -30.0, 32.0];
 
 #[derive(Clone, Copy, Debug)]
 struct Number {
@@ -78,13 +110,47 @@ struct Number {
     born: u32,
     amount: i32,
     share: f32,
-    aside: f32,
+    /// Its place in the column going up, from nought.
+    column: u32,
+    /// The struck body's height, metres.
+    tall: f32,
 }
 
-/// One number to paint: at a point in the world, `beside` metres to the
-/// camera's right of it, moved from there by `off` pixels.
+/// One number to paint: from a point in the world, moved `hop` rises to the
+/// right and up ([`Drawn::off`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Drawn {
+    pub at: [f32; 3],
+    pub hop: [f32; 2],
+    /// Where it starts to the right of the point, pixels at 760 tall.
+    pub from: f32,
+    /// The struck body's height, metres: what a rise is.
+    pub tall: f32,
+    pub amount: i32,
+    pub size: f32,
+    pub alpha: f32,
+    pub heavy: bool,
+}
+
+impl Drawn {
+    /// The height of its hop, pixels on a screen 760 tall, when a metre at
+    /// its point is `metre` such pixels.
+    pub fn rise(&self, metre: f32) -> f32 {
+        (self.tall * metre).clamp(RISE_LEAST, RISE_MOST)
+    }
+
+    /// Where it is from its point, pixels right and down on a screen 760
+    /// tall, when a metre at that point is `metre` such pixels.
+    pub fn off(&self, metre: f32) -> [f32; 2] {
+        let rise = self.rise(metre);
+        [self.from + self.hop[0] * rise, -self.hop[1] * rise]
+    }
+}
+
+/// The old straight rise (`--hits rise`): at a point in the world, `beside`
+/// metres to the camera's right of it, moved from there by `off` pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rising {
     pub at: [f32; 3],
     pub beside: f32,
     pub off: [f32; 2],
@@ -92,6 +158,16 @@ pub struct Drawn {
     pub size: f32,
     pub alpha: f32,
     pub heavy: bool,
+}
+
+/// What the blows of one flurry add up to, to stand over the creature.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Total {
+    /// The creature's slot (`bars`'), to stand it over that bar.
+    pub slot: usize,
+    pub crown: [f32; 3],
+    pub amount: i32,
+    pub alpha: f32,
 }
 
 /// Who struck a blow, and with what.
@@ -135,6 +211,11 @@ struct Track {
     amount: i32,
     share: f32,
     by: Option<By>,
+    /// The flurry: its sum, how many blows, and the creature's crown.
+    total: i32,
+    count: u32,
+    crown: [f32; 3],
+    tall: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -266,6 +347,8 @@ impl Hits {
                     }
                     t.seen = now;
                     (t.at, t.beside) = start(c);
+                    t.crown = c.crown;
+                    t.tall = c.hi[1] - c.lo[1];
                     let lost = t.low - c.health;
                     if lost >= 0 {
                         t.low = c.health;
@@ -284,9 +367,14 @@ impl Hits {
                 continue;
             }
             t.column = match t.last {
-                Some(last) if now - last < UP => t.column + 1,
+                Some(last) if now - last < LIFE => t.column + 1,
                 _ => 0,
             };
+            if t.last.is_none_or(|last| now - last >= TOTAL_STAND) {
+                (t.total, t.count) = (0, 0);
+            }
+            t.total += lost;
+            t.count += 1;
             t.last = Some(now);
             self.heaviest = self.heaviest.max(lost);
             (t.amount, t.by) = (lost, by);
@@ -297,7 +385,8 @@ impl Hits {
                 born: now,
                 amount: lost,
                 share: t.share,
-                aside: ASIDE[t.column as usize % ASIDE.len()],
+                column: t.column,
+                tall: t.tall,
             });
             self.next = (self.next + 1) % NUMBERS;
             self.hit = Some(now);
@@ -334,9 +423,46 @@ impl Hits {
         }
     }
 
-    /// The numbers in the air, `alpha` of a frame on.
+    /// The numbers in the air, `alpha` of a frame on, oldest first so that
+    /// the newest is painted over the others.
     pub fn numbers(&self, alpha: f32) -> impl Iterator<Item = Drawn> + '_ {
-        self.numbers.iter().flatten().filter_map(move |n| {
+        self.ring().filter_map(move |n| {
+            let age = self.frame.saturating_sub(n.born);
+            let heavy = n.share >= HEAVY;
+            let hang = if heavy { HANG } else { 0 };
+            if age >= LIFE + hang {
+                return None;
+            }
+            let age = age as f32 + alpha;
+            // The time it has been in motion: the hang stops the clock at the
+            // top.
+            let top = THROW / GRAVITY;
+            let t = if age < top {
+                age
+            } else {
+                (age - hang as f32).max(top)
+            };
+            let up = THROW * t - 0.5 * GRAVITY * t * t;
+            let turn = n.column as usize % REACH.len();
+            let fallen = ((t - top) / (LIFE as f32 - top)).clamp(0.0, 1.0);
+            let big = 1.0 + (BIG - 1.0) * (1.0 - age / SETTLE).max(0.0);
+            let size = (SIZE[0] + (SIZE[1] - SIZE[0]) * n.share) * big;
+            Some(Drawn {
+                at: n.at,
+                hop: [DRIFT * REACH[turn] * t / LIFE as f32, up],
+                from: START[turn],
+                tall: n.tall,
+                amount: n.amount,
+                size: size * (1.0 - fallen.powf(SHRINK)),
+                alpha: ((1.0 - fallen) * 3.0).min(1.0),
+                heavy,
+            })
+        })
+    }
+
+    /// The straight rise, for comparison.
+    pub fn rising(&self, alpha: f32) -> impl Iterator<Item = Rising> + '_ {
+        self.ring().filter_map(move |n| {
             let age = self.frame.saturating_sub(n.born);
             if age >= UP {
                 return None;
@@ -345,14 +471,32 @@ impl Hits {
             let left = 1.0 - age / UP as f32;
             // It lands large and settles in five frames.
             let pop = 1.0 + 0.35 * (1.0 - age / 5.0).max(0.0);
-            Some(Drawn {
+            Some(Rising {
                 at: n.at,
                 beside: n.beside,
-                off: [n.aside, -RISE * age],
+                off: [ASIDE[n.column as usize % ASIDE.len()], -UP_A_FRAME * age],
                 amount: n.amount,
                 size: (SIZE[0] + (SIZE[1] - SIZE[0]) * n.share) * pop,
                 alpha: (left * 3.0).min(1.0),
                 heavy: n.share >= HEAVY,
+            })
+        })
+    }
+
+    fn ring(&self) -> impl Iterator<Item = &Number> + '_ {
+        let (new, old) = self.numbers.split_at(self.next);
+        old.iter().chain(new).flatten()
+    }
+
+    /// The running totals: a creature struck twice or more, lately.
+    pub fn totals(&self) -> impl Iterator<Item = Total> + '_ {
+        self.tracks.iter().enumerate().filter_map(|(slot, t)| {
+            let ago = self.frame.saturating_sub(t.last?);
+            (t.count >= 2 && ago < TOTAL_STAND).then(|| Total {
+                slot,
+                crown: t.crown,
+                amount: t.total,
+                alpha: ((TOTAL_STAND - ago) as f32 / TOTAL_FADE as f32).min(1.0),
             })
         })
     }

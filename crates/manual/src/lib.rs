@@ -229,7 +229,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--hits both, ?hits=both",
-                "On trial: how a hit is shown. stream puts a number beside whatever you strike and thins the creatures' bars, body has the struck body show it, both does both, off is the game as it is.",
+                "On trial: how a hit is shown. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, fast hits starting a little apart, a heavy one orange and hanging at the top -- keeps a yellow running total over the creature while hits keep landing, and thins the creatures' bars; the crosshair ticks for a hit and opens for a miss. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is the game as it is.",
             ),
             e(
                 "Click / Esc",
@@ -1243,6 +1243,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_ALPHA=<a>",
                 "With SHOT_FRAME, draw the stopped frame a (0 to 1) of the way on from the one before it, the way a picture between two frames is drawn in play. Without it the share is wherever the clock stopped, usually 0.",
+            ),
+            e(
+                "SHOT_FILM=<from>,<to>,<step>",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
             ),
             e(
                 "SHOT_SLOW=<n>[,<from>]",
