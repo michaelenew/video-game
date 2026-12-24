@@ -184,12 +184,9 @@ fn underfall_landmarks() -> Vec<Landmark> {
     // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
     // the lid's hole it pours out of.
     let fall = rent::FALLS[0].x;
-    let fall_face = rent::FALLS[0].tip;
     let mut out = vec![Landmark {
         name: "waterfall",
-        // At the water's face, not the middle of its box: with the old foot's
-        // pillar gone nobody can stand as near as that.
-        foot: [cm(spray::FOOT_AT.0), floor, fall_face as f32],
+        foot: [cm(spray::FOOT_AT.0), floor, cm(spray::FOOT_AT.1)],
         half: (fall[1] - fall[0]) as f32 / 2.0,
         top: layout::SHELF_UNDER as f32 - floor,
     }];

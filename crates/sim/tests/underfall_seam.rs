@@ -1120,3 +1120,77 @@ fn the_way_back_costs_little_with_two_drawn() {
         "the frame a draw begins: {begin} us"
     );
 }
+
+/// **The first step is the first thing seen**: asked of the ground itself, not
+/// of the list of stands (the pillar's rock once stood on there after its
+/// stand was gone). From the shore side of the water and from where a walker
+/// arrives, an eye sees the first step's top and rest 0's crystal; and nothing
+/// three metres high stands about the old pillar's place but the climb's own.
+#[test]
+fn nothing_stands_between_an_arrival_and_the_first_step() {
+    if !seam::LAID {
+        return;
+    }
+    let w = world(None, 1);
+    let ground = w.terrain();
+    let p = |x: f32, y: f32, z: f32| {
+        let c = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        local(&w, V3::new(c(x), c(y), c(z)))
+    };
+    let first = &seam::STONES[0];
+    let crystal = seam::crystal_at(0);
+    let targets = [
+        (
+            "the first step",
+            p(first.at.0 as f32 / 100.0, 0.0, first.at.1 as f32 / 100.0).add(V3::new(
+                Fx::ZERO,
+                cm_of(first.top + 10),
+                Fx::ZERO,
+            )),
+        ),
+        (
+            "rest 0's crystal",
+            local(
+                &w,
+                crystal.add(V3::new(Fx::ZERO, Fx::from_int(1), Fx::ZERO)),
+            ),
+        ),
+    ];
+    for (from, eye) in [
+        ("the water", p(0.0, 1.7, 480.0)),
+        ("the apron", p(3.0, 2.95, 540.0)),
+    ] {
+        for (to, at) in targets {
+            let d = at.sub(eye);
+            let far = sim::math::wide_len(d);
+            // Short of the thing looked at, which is solid itself.
+            let ask = far.sub(Fx::ratio(1, 2));
+            let room = sim::aim::room_along(eye, d.scale(Fx::ONE.div(far)), ask, &ground);
+            assert!(
+                room >= ask,
+                "from {from}, {to} is hidden {} m along of {}",
+                f(room),
+                f(far)
+            );
+        }
+    }
+    let centre = sim::underfall::course::CENTRE;
+    let (x, z) = (cm_of(centre.0), cm_of(centre.1));
+    let at = local(&w, V3::new(x, Fx::from_int(3), z));
+    let pad = Fx::from_int(6);
+    let own = |s: &Solid| {
+        let (mx, mz) = s.middle();
+        let o = w.map_origin();
+        seam::STONES.iter().any(|t| {
+            f(mx.add(o.x).sub(cm_of(t.at.0))).abs() < 0.1
+                && f(mz.add(o.z).sub(cm_of(t.at.1))).abs() < 0.1
+        })
+    };
+    let tall: Vec<_> = ground
+        .around(at, Fx::from_int(20))
+        .filter(|s| s.max.y >= at.y && s.covers_at(at.x, at.z, at.y, pad) && !own(s))
+        .filter(|s| s.min.y < Fx::from_int(30))
+        .map(|s| (f(s.middle().0), f(s.middle().1), f(s.max.y)))
+        .collect();
+    assert!(tall.is_empty(), "about the old pillar: {tall:?}");
+}

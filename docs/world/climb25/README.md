@@ -111,3 +111,30 @@ light usually takes one) takes 2.3 s, from 22 m under 3.0 s: the way round at 25
 one (the yardstick then read 293%). Engine's `drawn_back_as_light_the_eye_is_in_no_rock`: 85,776 frames, the eye in rock on
 32 (rest 6, the shaft's wall; it was 10,030), the body on none (it was 8,880). **That test still fails on those 32.**
 Looks down on her can still have the eye in stone for a moment in the sim's own `eye_under` (worst 92 frames running, rest 6).
+
+## The start faces whoever arrives (2026-12-24, later)
+
+**Moved.** With the climb laid the pillar, the lookout, the spires and the west boulders but one are gone. The first steps were
+west of the pillar, 105 degrees to the right of somebody arriving at (3, 540) facing +z; now they stand ahead: **A1** (1.5, 547),
+top 2.45; **A2** (-2.6, 550.4) with a second piece locked into it, top 3.95; **rest 0** (-9.9, 553.7), top 5.45, its crystal at
+(-5.9, 555.6). The first slab is at (-10.3, 561.4) and rises 40.55 m. The two boulders north of the start stay (the owner's grabs
+are of them), and one west boulder (without it a swimmer is left wading). The old foot is unchanged with `seam::LAID` false.
+
+**Angles from straight ahead (+z), to the right** (worked out from the table):
+
+| from | first stone | its small light | crystal of rest 0 | rest 0's middle |
+| --- | --- | --- | --- | --- |
+| (3, 540) | 12 | 10 | 30 | 43 |
+| (0, 520) | -3 | -3 | 9 | 16 |
+| (0, 480) | -1 | -1 | 5 | 8 |
+
+**Rises** 1.2 m (off the apron), 1.5, 1.5; **gaps** 1.4 and 1.6 m. **Time to the top**, scripted: 54.8 to 58.0 s, about 26 s of
+it on slabs. **Falls**: every way off every stone, rest and slab, no health lost.
+
+**Followers.** For Rig: the play landmark "course" is now named at rest 0 and only as wide as it (`play/src/observe.rs`), and
+`go waterfall` aims at the water's face, its name and distance as they were (`play/src/bot.rs`). For the burst budget: "the course's foot" stands on rest 0. The roof test leaves out three columns
+through the summit's spur slabs, which the old second stone had hidden.
+
+**The pillar's rock** went a commit after its stand did (`course::solids` added it regardless);
+`underfall_seam::nothing_stands_between_an_arrival_and_the_first_step` asks the terrain for the sight lines now.
+**Not looked at by the builder:** the pictures from the shore and the start.

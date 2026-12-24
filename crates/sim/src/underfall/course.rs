@@ -2227,7 +2227,10 @@ pub fn solids() -> Vec<Solid> {
         .filter(|s| s.bob.is_none() && s.sort != Sort::Pillar)
         .flat_map(|s| s.solids())
         .collect();
-    out.extend(pillar());
+    // With the one-minute climb laid the pillar is gone, rock and all.
+    if !super::seam::LAID {
+        out.extend(pillar());
+    }
     let c = |v: i32| crate::arena::cm(v);
     for m in &course.marks {
         let material = match m.spot {
