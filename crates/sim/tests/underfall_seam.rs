@@ -661,10 +661,7 @@ fn every_body_runs_the_climb_clean_with_a_metre_to_spare() {
                     // Riding alone; walking on to each slab; the first
                     // hop off each rest, its run across included.
                     let sum = |of: &[&str]| -> u32 {
-                        legs.iter()
-                            .filter(|l| of.contains(&l.0))
-                            .map(|l| l.1)
-                            .sum()
+                        legs.iter().filter(|l| of.contains(&l.0)).map(|l| l.1).sum()
                     };
                     let riding: u32 = (0..SLABS.len()).map(|k| frames_of(k) as u32).sum();
                     let off = sum(&["B1", "C1", "D1", "out"]);
