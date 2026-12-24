@@ -79,6 +79,7 @@ mod paint;
 mod palette;
 mod picker;
 mod platform;
+mod pod_stopgap;
 mod pretty;
 mod profile;
 mod scale;
@@ -376,6 +377,7 @@ fn main() {
         .add_plugins(still::StillPlugin)
         .add_plugins(cave::CavePlugin)
         .add_plugins(crystal::CrystalPlugin)
+        .add_plugins(pod_stopgap::PodPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(lightwell::LightPlugin)

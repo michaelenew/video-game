@@ -11562,3 +11562,10 @@ it grows back in ten seconds. No moves while holding. Six knobs, family `Glide`.
 **Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
 **Not on the map** (`glide::LAID`): the limbs they hang from are not built and nothing draws one.
 **Verdict** open; nobody has flown it.
+
+### 2026-12-24 — the pods hung
+**Changed** The two pods hang off the great trunk's limbs (`glide::LAID`), each 2 m out from the limb's end and 6.4 m over it, so a held
+jump toward one takes it and running off the end does not.
+**Why** The owner's third point on the trunks: "offer no way to move quickly once scaled".
+**Verdict** open; flown by scripted hands only.
+
