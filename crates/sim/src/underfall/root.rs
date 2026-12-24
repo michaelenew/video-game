@@ -554,7 +554,7 @@ pub fn root_solids(k: usize) -> Vec<Solid> {
     }
     // The outer corner of each bend, which no slab's square end fills.
     let mut s = 0;
-    for (i, w) in r.nodes.windows(2).take(r.nodes.len() - 2).enumerate() {
+    for w in r.nodes.windows(2).take(r.nodes.len() - 2) {
         s += hypot((w[1].x - w[0].x) as i64, (w[1].z - w[0].z) as i64) as i32;
         let n = w[1];
         // The nose has no corner: it is straight.
