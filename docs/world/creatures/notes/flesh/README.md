@@ -122,3 +122,18 @@ free to dodge on time. The answer to a flash is to back off, and the script neve
 a second ago, so she is short for as long as it runs, fleshed or not. As tubes she won when it ran into the rock eight metres
 from its home and stood there; fleshed, it often got past. Now she wins 30 of 40, from 26 as
 tubes.
+
+## 14 and 28 in, on builds of their own (2026-12-24)
+
+Under today's outline and its floor of 150 (`numbers.md` section 8): 28 has bare legs under a full body, 14 a trunk of
+even depth. 31's passes too and waits for its skin. 14 is on the floor exactly: a change to it or to 25 may tip it.
+160 fights a cell from 20 starts (the dice changed nothing here, so read it as 20). Won; seconds; damage taken, thin -> fleshed:
+
+| | Champion | Reaver | Elementalist | Dual | Blood |
+|---|---|---|---|---|---|
+| 14 | all; 13 -> 14; 93 -> 136 | all; 24 -> 25; 59 -> 62 | all; 11 -> 10; 8 -> 40 | all; 77 -> 78; 393 -> 44 | all; 11 -> 11; 47 -> 41 |
+| 28 | all; 12 -> 14; 87 -> 103 | all; 23 -> 23; 204 -> 179 | all; 7 -> 8; 50 -> 12 | 20 -> 19 of 20; 52 -> 55; 331 -> 363 | all; 16 -> 16; 2 -> 20 |
+
+14 on the Dual mage: its swallow caught her in 640 of 1192 where she stands to cast, 8.5 to 8.9 m off; it now ends at
+8.4 m and catches her in 8 of 1160. 14 on the Champion: its swelling lands more (128 of 248, then 264 of 328).
+The one 28 did not finish against the Dual mage ran out of time; nobody lost.

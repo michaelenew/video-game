@@ -38,11 +38,11 @@ fn fx(n: i32, d: i32) -> Fx {
 
 /// The rows of the baked table that wear it. **A row with a skin**
 /// (`game::bredskin`) goes in with that skin baked on the new boxes, in one
-/// commit; one with none is drawn as its boxes and needs nothing. The set
-/// stays apart in outline
+/// commit; one with none is drawn as its boxes and needs nothing. **Row 31
+/// is made for it and waits for its own.** The set stays apart in outline
 /// with them in and with them out (`tests/generate.rs`).
 const FLESHED: &[usize] = &[
-    0, 3, 4, 6, 7, 8, 9, 10, 11, 15, 16, 17, 20, 21, 23, 24, 25, 26, 29, 30, 32,
+    0, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 20, 21, 23, 24, 25, 26, 28, 29, 30, 32,
 ];
 
 /// **The seam.** The builder makes the hand-written cast, their crossbreeds
@@ -126,6 +126,8 @@ struct Cut {
     up: Option<Fx>,
     /// How much of the trunk's length its hips and its chest are.
     ends: (Fx, Fx),
+    /// Its legs are the plan's.
+    bare_legs: bool,
 }
 
 /// `k` moved a share of the way back to one.
@@ -208,6 +210,7 @@ impl Cut {
                 && (long || matches!(g.head, HeadKind::Raised | HeadKind::Merged)))
             .then(tuning::bred_head_up),
             ends: (tuning::bred_hips_long(), tuning::bred_chest_long()),
+            bare_legs: false,
         };
         // **A trunk broader than it is long** -- a toad, a crab -- is a dome:
         // deepest in the middle, lower and narrower at both ends. The rule
@@ -219,6 +222,18 @@ impl Cut {
             cut.belly = (tuning::bred_broad_belly(), one);
             cut.hips = (tuning::bred_broad_hips(), tuning::bred_broad_rear());
             cut.ends = (ends, ends);
+        }
+        // **Builds of their own**, behind `bred_own_build`: kinds
+        // that came out too like another when every part of them was fuller.
+        // The lightest have a bird's legs. What swallows whole is one mass from
+        // its mouth to its rump. One with a long neck out of a shell has its
+        // bulk in the shell, and stands on bare legs.
+        if tuning::bred_own_build() {
+            let howdah = p.shell && long && g.stance == Stance::Level;
+            cut.bare_legs = s.mass < tuning::bred_light() || howdah;
+            if howdah || g.minors.jaw == Jaw::Maw {
+                (cut.chest.0, cut.belly.0, cut.hips.0) = (one, one, one);
+            }
         }
         cut
     }
@@ -322,7 +337,9 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
         root_the_tail(p, r, rear);
         backs(g, p, r);
     }
-    legs(g, p, &c, r);
+    if !c.bare_legs {
+        legs(g, p, &c, r);
+    }
 
     let Some(i) = head else { return };
     if c.level {
