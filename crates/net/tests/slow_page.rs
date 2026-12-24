@@ -1,0 +1,224 @@
+//! **A page that stands still while it loads can still be joined.**
+//!
+//! A browser prepares its graphics on the page's own thread, and on a slow
+//! machine that is half a minute in which the page reads no note and answers
+//! nobody. The room gives two networks thirty seconds to open a line, and
+//! used to count them by the clock on the wall: they were gone before the page
+//! took its third step, at both ends (2026-12-24). Here two rooms are driven
+//! by a clock of the test's own, and one of them is not polled for a while.
+
+use net::lobby::{Gathering, Lobby};
+use net::loopback::{Hall, MemoryBoard, Switchboard, SwitchedLine};
+use net::meet::{Line, LineState};
+use sim::Class;
+
+type Peer = Lobby<MemoryBoard, Box<dyn Line>>;
+
+const HOST: u64 = 1;
+const FRIEND: u64 = 2;
+
+fn peer(hall: &Hall, id: u64, line: impl Fn() -> Box<dyn Line> + Send + Sync + 'static) -> Peer {
+    Lobby::new(hall.board(), line, id, "t", 2, Class::Champion)
+}
+
+/// A line that takes a moment to describe itself, as a browser's does while it
+/// asks how it can be reached: so nothing is settled in the poll that began it.
+struct Browsers(SwitchedLine, Option<u64>);
+
+impl Line for Browsers {
+    fn offer(&mut self) {
+        self.0.offer();
+    }
+    fn answer(&mut self, offer: &str) {
+        self.0.answer(offer);
+    }
+    fn accept(&mut self, answer: &str) {
+        self.0.accept(answer);
+    }
+    fn description(&mut self, now: u64) -> Option<String> {
+        let asked = *self.1.get_or_insert(now);
+        (now >= asked + 1_500)
+            .then(|| self.0.description(now))
+            .flatten()
+    }
+    fn state(&mut self) -> LineState {
+        self.0.state()
+    }
+    fn send(&mut self, packet: &[u8]) {
+        self.0.send(packet);
+    }
+    fn recv(&mut self) -> Option<Vec<u8>> {
+        self.0.recv()
+    }
+}
+
+fn pair() -> [Peer; 2] {
+    let hall = Hall::default();
+    let switch = Switchboard::default();
+    [HOST, FRIEND].map(|id| {
+        let switch = switch.clone();
+        peer(&hall, id, move || Box::new(Browsers(switch.line(), None)))
+    })
+}
+
+fn together(p: &Peer) -> bool {
+    p.lineup().is_some_and(|l| l.go && l.members.len() == 2)
+}
+
+/// Poll both every `step` until `until`, the `frozen` one not at all for
+/// `freeze` once it has first been told who sits where -- the moment its
+/// thirty seconds used to begin. Returns when each failed, and the other's
+/// words half way through the freeze.
+fn play(
+    peers: &mut [Peer; 2],
+    step: u64,
+    frozen: usize,
+    freeze: u64,
+    until: u64,
+) -> ([Option<(u64, String)>; 2], &'static str) {
+    let mut failed = [None, None];
+    let mut asleep_from: Option<u64> = None;
+    let mut said = "";
+    let mut now = 1_000;
+    while now < until {
+        for (k, p) in peers.iter_mut().enumerate() {
+            let asleep = asleep_from.is_some_and(|t| now > t && now - t < freeze);
+            if k == frozen && asleep {
+                continue;
+            }
+            p.poll(now);
+            if failed[k].is_none() {
+                failed[k] = p.failed().map(|why| (now, why));
+            }
+            if k == frozen && asleep_from.is_none() && p.lineup().is_some() {
+                asleep_from = Some(now);
+            }
+        }
+        if asleep_from.is_some_and(|t| now - t == freeze / 2 / step * step) {
+            said = peers[1 - frozen].status();
+        }
+        now += step;
+    }
+    (failed, said)
+}
+
+/// Either of them may be the one that is loading, for forty seconds or for a
+/// minute and a half, on a quick machine and on one that draws a picture
+/// every three seconds.
+#[test]
+fn a_friend_whose_page_stands_still_is_waited_for() {
+    for step in [100, 3_000] {
+        for frozen in [0, 1] {
+            for freeze in [10_000, 40_000, 90_000] {
+                let mut peers = pair();
+                let (failed, said) = play(&mut peers, step, frozen, freeze, 200_000);
+                let what = format!("step {step}, {frozen} frozen for {freeze}");
+                assert_eq!(failed, [None, None], "{what}");
+                assert!(peers.iter().all(together), "{what}: not together");
+                assert!(!said.is_empty(), "{what}: never froze");
+                if freeze > 10_000 {
+                    assert!(said.contains("loading"), "{what}: it said {said:?}");
+                }
+            }
+        }
+    }
+}
+
+/// Three in a room, and each of them in turn stands still, at every moment of
+/// the meeting: whoever was part way to whom, nobody is told it failed.
+#[test]
+fn three_meet_whoever_stands_still_and_whenever() {
+    for frozen in 0..3 {
+        for from in (1_000..9_000).step_by(300) {
+            for freeze in [4_000, 12_000, 40_000] {
+                let hall = Hall::default();
+                let switch = Switchboard::default();
+                let mut peers: Vec<Peer> = (1..=3)
+                    .map(|id| {
+                        let switch = switch.clone();
+                        Lobby::new(
+                            hall.board(),
+                            move || Box::new(Browsers(switch.line(), None)) as Box<dyn Line>,
+                            id,
+                            "t",
+                            3,
+                            Class::Champion,
+                        )
+                    })
+                    .collect();
+                for now in (1_000..200_000).step_by(100) {
+                    for (k, p) in peers.iter_mut().enumerate() {
+                        if k != frozen || now < from || now >= from + freeze {
+                            p.poll(now);
+                        }
+                    }
+                }
+                let what = format!("{frozen} frozen from {from} for {freeze}");
+                // The two awake may have started without the third, who is
+                // then a newcomer to a running match (`drop_in.rs`).
+                for (k, p) in peers.iter().enumerate() {
+                    assert_eq!(p.failed(), None, "{what}: {}", k + 1);
+                    let started = p.lineup().is_some_and(|l| l.go && l.has(k as u64 + 1));
+                    assert!(started || k == frozen, "{what}: {} waits", k + 1);
+                }
+            }
+        }
+    }
+}
+
+/// A friend who really went is given up on by the one who would connect to
+/// them -- and it is not put down to the network.
+#[test]
+fn a_host_who_never_comes_back_is_given_up_on() {
+    let mut peers = pair();
+    let ([_, friend], _) = play(&mut peers, 100, 0, u64::MAX, 300_000);
+    let (at, why) = friend.expect("the friend gives up");
+    assert!((100_000..150_000).contains(&at), "at {at} ms");
+    assert!(why.contains("stopped answering"), "{why}");
+}
+
+/// The host goes on waiting, and says for whom.
+#[test]
+fn a_host_whose_friend_goes_keeps_the_room_open() {
+    let mut peers = pair();
+    let ([host, _], _) = play(&mut peers, 100, 1, u64::MAX, 300_000);
+    assert_eq!(host, None);
+    assert!(
+        peers[0].status().contains("gone quiet"),
+        "{}",
+        peers[0].status()
+    );
+}
+
+/// A line between two networks that will not take one.
+struct Refused;
+
+impl Line for Refused {
+    fn offer(&mut self) {}
+    fn answer(&mut self, _: &str) {}
+    fn accept(&mut self, _: &str) {}
+    fn description(&mut self, _: u64) -> Option<String> {
+        Some("x".into())
+    }
+    fn state(&mut self) -> LineState {
+        LineState::Negotiating
+    }
+    fn send(&mut self, _: &[u8]) {}
+    fn recv(&mut self) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+/// Two pages wide awake whose networks will not have it are still told so, in
+/// the thirty seconds they always were.
+#[test]
+fn a_network_that_refuses_is_still_said_so() {
+    let hall = Hall::default();
+    let mut peers = [HOST, FRIEND].map(|id| peer(&hall, id, || Box::new(Refused)));
+    let (failed, _) = play(&mut peers, 100, 0, 0, 60_000);
+    for f in failed {
+        let (at, why) = f.expect("it gives up");
+        assert!((30_000..36_000).contains(&at), "at {at} ms");
+        assert!(why.contains("networks would not open"), "{why}");
+    }
+}

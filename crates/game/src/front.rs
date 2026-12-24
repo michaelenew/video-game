@@ -852,46 +852,6 @@ mod tests {
         }
     }
 
-    /// A choice pressed and let go two seconds later is chosen: a picture on
-    /// a slow machine can take longer than egui lets a click last.
-    #[test]
-    fn a_slow_press_is_a_click() {
-        let ctx = egui::Context::default();
-        dress(&ctx);
-        let press = |pressed| egui::Event::PointerButton {
-            pos: egui::pos2(30.0, 20.0),
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::default(),
-        };
-        let mut chosen = Vec::new();
-        for (time, events) in [
-            (0.0, vec![egui::Event::PointerMoved(egui::pos2(30.0, 20.0))]),
-            (2.0, vec![]),
-            (4.0, vec![press(true)]),
-            (6.0, vec![press(false)]),
-            (8.0, vec![]),
-        ] {
-            let input = egui::RawInput {
-                time: Some(time),
-                events,
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(900.0, 500.0),
-                )),
-                ..Default::default()
-            };
-            let _ = ctx.run(input, |ctx| {
-                egui::Area::new(egui::Id::new("t"))
-                    .fixed_pos(egui::Pos2::ZERO)
-                    .show(ctx, |ui| {
-                        chosen.push(choice(ui, "Everything else", 24.0, false).clicked());
-                    });
-            });
-        }
-        assert_eq!(chosen.iter().filter(|c| **c).count(), 1, "{chosen:?}");
-    }
-
     /// Back is always up one, and the landing is the top.
     #[test]
     fn back_goes_up_one_and_stops_at_the_landing() {

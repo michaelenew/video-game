@@ -1975,12 +1975,13 @@ fn build(laid_out: bool) -> Course {
 }
 
 /// West of this and north of that, map centimetres, the old foot's boulders
-/// go when the one-minute climb is laid.
+/// go when the one-minute climb is laid: they look like steps beside the first
+/// ones and lead nowhere. The two north of the start stay: the owner's own
+/// grabs are of them (`every_edge`).
 const WEST_OF: i32 = -500;
 const NORTH_OF: i32 = 54500;
-/// **All but this one**, which stays as it was: without it the shallows west of
-/// the pillar are a pocket a swimmer stands wading in (`water_exits`), and a
-/// lower one is no hold (`every_edge`) or turns a walk's swim (`play`).
+/// **All but this one**: without it the shallows where the pillar was are a
+/// pocket a swimmer stands wading in (`water_exits`).
 const KEPT_AT: (i32, i32) = (-813, 54739);
 
 /// Where the one-minute climb lets a fighter off, on the lid.
@@ -1995,21 +1996,21 @@ fn way_out() -> Stand {
 }
 
 /// **The one-minute climb** (`super::seam`, `docs/world/climb25/README.md`),
-/// on the old foot: the hung stones of the foot's arm (the first `footing`
-/// stands' floats) are taken away, the line is the seam's stones, and no
+/// on the old foot: the pillar, the lookout on it, the spires, the hung stones
+/// of the foot's arm (the first `footing` stands' floats) and the boulders
+/// where the new steps are taken away, the line is the seam's stones, and no
 /// branch leaves it. The slabs that carry from rest to rest are drifts.
 fn laid(mut c: Course, footing: usize) -> Course {
     let gone: Vec<bool> = (0..c.stands.len())
         .map(|i| {
             let s = &c.stands[i];
-            // And the boulders west of the lookout but one, which look like
-            // steps beside the first one and lead nowhere.
-            i < footing
-                && (s.sort == Sort::Float
-                    || (s.sort == Sort::Boulder
-                        && s.at != KEPT_AT
-                        && s.at.0 < WEST_OF
-                        && s.at.1 > NORTH_OF))
+            matches!(s.sort, Sort::Pillar | Sort::Lookout | Sort::Spire)
+                || i < footing
+                    && (s.sort == Sort::Float
+                        || (s.sort == Sort::Boulder
+                            && s.at != KEPT_AT
+                            && s.at.0 < WEST_OF
+                            && s.at.1 > NORTH_OF))
         })
         .collect();
     // Each kept stand's new place.
@@ -2027,8 +2028,9 @@ fn laid(mut c: Course, footing: usize) -> Course {
         r.stands = keep(&r.stands);
     }
     c.shore = keep(&c.shore);
-    c.lookout = to[c.lookout];
     c.stands = kept;
+    // With no lookout, what asks for the foot's top is given the first rest.
+    let first_rest = &super::seam::RESTS[0];
     for s in &super::seam::STONES {
         let (form, sort) = if s.wide == 0 {
             (Form::Disc { r: s.half }, Sort::Float)
@@ -2040,6 +2042,9 @@ fn laid(mut c: Course, footing: usize) -> Course {
             };
             (form, Sort::Shelf)
         };
+        if s.at == first_rest.at && s.top == first_rest.top {
+            c.lookout = c.stands.len();
+        }
         c.line.push(c.stands.len());
         c.stands
             .push(hung(s.at, s.top, form, Tier::Line, sort, s.deep));
@@ -2222,7 +2227,10 @@ pub fn solids() -> Vec<Solid> {
         .filter(|s| s.bob.is_none() && s.sort != Sort::Pillar)
         .flat_map(|s| s.solids())
         .collect();
-    out.extend(pillar());
+    // With the one-minute climb laid the pillar is gone, rock and all.
+    if !super::seam::LAID {
+        out.extend(pillar());
+    }
     let c = |v: i32| crate::arena::cm(v);
     for m in &course.marks {
         let material = match m.spot {

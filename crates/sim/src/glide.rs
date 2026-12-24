@@ -7,14 +7,15 @@
 //! - **Flown** toward where the player looks, along the floor only, turning a
 //!   little a frame, at one speed forward and one down. No moves while holding.
 //! - **Left** by a jump, which keeps the speed along the floor; by touching the ground, the
-//!   water, a wall or falling water; by a blow. It starts the fall afresh, so
+//!   water or falling water; by a blow. **A wall is not an end**: a body held
+//!   into one scrapes on down it, never raised by what she scrapes, so that
+//!   staying on is free whatever the look (2026-12-24). It starts the fall afresh, so
 //!   letting go is billed from where she let go, and a landing from it is free.
 //! - It grows back.
 //!
 //! The state is [`Player::glide`], frames held, and [`World::pods`], frames
-//! until each is back; neither is a position. **Not laid yet**: a world starts
-//! with every pod [`NEVER`], until the limbs they hang from are built and there
-//! is one to see ([`LAID`]).
+//! until each is back; neither is a position. They hang off the great trunk's
+//! limbs ([`LAID`]; false, and a world starts with every pod [`NEVER`]).
 
 use crate::arena::{Terrain, cm};
 use crate::fixed::Fx;
@@ -24,15 +25,16 @@ use crate::state::{Player, World};
 use crate::tuning as t;
 use crate::{DT, water};
 
-/// Where the hands take each pod, centimetres of the map: A at the end of the crown
-/// limb, B under the low one.
-pub const PODS: [(i32, i32, i32); 2] = [(-14800, 6800, 56000), (-16600, 4700, 59200)];
+/// Where the hands take each pod, centimetres of the map `(x, height, z)`: A
+/// off the end of the crown limb's fork (`underfall::root::LIMBS`), the view;
+/// B off the end of the low limb, past where the way up leaves it.
+pub const PODS: [(i32, i32, i32); 2] = [(-11810, 6620, 59850), (-12644, 4590, 54900)];
 /// Frames until each pod is back: nought is ripe.
 pub type Pods = [u16; PODS.len()];
 /// The clock of a pod that is not there and does not grow.
 pub const NEVER: u16 = u16::MAX;
 /// **Are the pods on the map**: the one place that hangs them.
-pub const LAID: bool = false;
+pub const LAID: bool = true;
 
 /// What a world of the Underfall starts with.
 pub const fn hung() -> Pods {
@@ -87,15 +89,16 @@ pub(crate) fn fly(p: &mut Player, input: Input, jumped: bool, ground: &Terrain) 
     p.air_stall = 0;
 
     p.pos = p.pos.add(p.vel.scale(DT));
+    let was = p.pos.y;
     let r = ground.resolve(p.pos, p.vel, false);
     (p.pos, p.vel, p.grounded) = (r.pos, r.vel, r.grounded);
+    // Never raised by what it scrapes: two slopes that lean together would
+    // carry her up between them and hold her there for good.
+    if !p.grounded {
+        p.pos.y = p.pos.y.min(was);
+    }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
-    if jumped
-        || r.wall
-        || r.grounded
-        || water::afloat(p, ground)
-        || crate::valley::sheet_on(ground, p.pos)
-    {
+    if jumped || r.grounded || water::afloat(p, ground) || crate::valley::sheet_on(ground, p.pos) {
         p.glide = 0;
         // The fall starts here, and is drawn from here.
         p.air_frames = 0;

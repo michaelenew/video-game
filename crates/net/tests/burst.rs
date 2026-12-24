@@ -163,17 +163,14 @@ fn cases() -> Vec<Case> {
             }
             w
         }),
+        // On the climb's first rest: with the one-minute climb laid there is
+        // no lookout. Readings from before are of another place.
         ("the course's foot", 2, || {
-            let course = sim::underfall::course::course();
-            let s = course
-                .stands
-                .iter()
-                .find(|s| s.sort == sim::underfall::course::Sort::Lookout)
-                .unwrap();
+            let rest = &sim::underfall::seam::RESTS[0];
             let mut w = arrive(two(), ArenaId::UNDERFALL);
-            put(&mut w, 0, s.at.0, s.at.1);
+            put(&mut w, 0, rest.at.0, rest.at.1);
             let o = w.map_origin();
-            w.players[0].pos.y = sim::arena::cm(s.top + 100).sub(o.y);
+            w.players[0].pos.y = sim::arena::cm(rest.top + 100).sub(o.y);
             w
         }),
         ("the Siegeshell", 2, || {

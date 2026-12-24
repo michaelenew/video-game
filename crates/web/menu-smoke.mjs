@@ -40,16 +40,19 @@ const page = async (name) => {
   const p = await context.newPage();
   p.on('console', (m) => m.type() === 'error' && errors.push(`${name} console: ${m.text()}`));
   p.on('pageerror', (e) => errors.push(`${name} page: ${e.message}`));
-  // Showing, as `smoke.mjs` hears it: clicks before that go to nobody.
+  // The game says when its first view is built and shown (`opening.rs`), and
+  // hears nothing before it. How long that takes is this machine's business,
+  // and with another tab already playing it is much longer: a flat 25 seconds
+  // pressed Escape at a page still loading (2026-12-24).
   let shown = false;
   p.on('console', (m) => {
     if (m.text().startsWith('opening: cover lifts')) shown = true;
   });
-  await p.goto(`${url}${url.includes('?') ? '&' : '?'}board=tabs`, { waitUntil: 'load', timeout: 120_000 });
   const began = Date.now();
-  while (!shown && Date.now() - began < 240_000) await p.waitForTimeout(1_000);
-  if (!shown) errors.push(`the ${name} tab did not show its first view in four minutes`);
-  await p.waitForTimeout(8_000);
+  await p.goto(`${url}${url.includes('?') ? '&' : '?'}board=tabs`, { waitUntil: 'load', timeout: 120_000 });
+  while (!shown && Date.now() - began < 300_000) await p.waitForTimeout(1_000);
+  if (!shown) errors.push(`${name}: the game did not show its first view in five minutes`);
+  await frames(p, 5);
   console.log(`${name} tab showing after ${Math.round((Date.now() - began) / 1000)} s`);
   return p;
 };
