@@ -21,7 +21,7 @@ use sim::{Class, Fx, V3, World};
 
 use super::{
     ArmsMesh, BeamMesh, BoltMesh, DiscMesh, Fighter, MainCamera, ScytheMesh, Sim, SpellMesh,
-    aim_from_radians, platform,
+    WingSpanMesh, aim_from_radians, platform,
 };
 
 const FPS: f32 = 30.0;
@@ -704,7 +704,7 @@ fn plan(seat: usize, t: f32) -> Plan {
             bits |= SimInput::SPACE;
         }
     }
-    if t >= BOARD[seat] && t < BOARD[seat] + 0.25 {
+    if seat == RECRUIT && t >= BOARD[seat] && t < BOARD[seat] + 0.25 {
         bits |= SimInput::SPACE;
     }
     for &(who, at, bit) in &MOVES {
@@ -1075,16 +1075,8 @@ fn regard(play: &Play, t: f32) -> f32 {
     let r = play.past.last().map_or(Vec3::ZERO, |f| f[RECRUIT].at);
     let at_plate = (p.z - r.z).atan2(p.x - r.x + 6.0).clamp(-1.25, -0.1);
     let fight = ramp(t, 1.6, 3.0) * (1.0 - ramp(t, 9.0, 10.6));
-    let [round] = keys(
-        t,
-        &[
-            (22.5, [0.0]),
-            (24.3, [-1.57]),
-            (26.8, [-3.14]),
-            (29.4, [-4.6]),
-            (31.2, [-std::f32::consts::TAU]),
-        ],
-    );
+    let x = ((t - 22.3) / 9.0).clamp(0.0, 1.0);
+    let round = -std::f32::consts::TAU * (0.7 * x + 0.3 * x * x * (3.0 - 2.0 * x));
     let ride = ramp(t, 10.6, 12.0) * (1.0 - ramp(t, 21.0, 22.5));
     let tail = tail_point(t - 0.25, 0.85);
     let at_tail = ((tail.z - r.z).atan2(tail.x - r.x) * 0.9).clamp(-0.6, 0.6);
@@ -1159,7 +1151,7 @@ fn view(play: &Play, t: f32) -> Transform {
             (25.0, [0.08, 3.8, 1.2]),
             (26.4, [-0.17, 4.6, 1.8]),
             (28.6, [-0.08, 4.2, 1.5]),
-            (30.2, [0.5, 4.0, 1.2]),
+            (30.2, [0.24, 4.0, 1.2]),
             (31.8, [-0.20, 4.4, 1.7]),
             (35.0, [-0.60, 4.6, 1.9]),
         ],
@@ -1184,7 +1176,10 @@ fn view(play: &Play, t: f32) -> Transform {
     let head = self_.turn * Vec3::Y * 1.65;
     let held =
         self_.at + Vec3::Y * 1.65 + (head - Vec3::Y * 1.65) * 0.4 + Vec3::new(-2.5, 0.9, 0.45);
-    eye = eye.lerp(held, tied);
+    let flat = Vec3::new(yaw.cos(), 0.0, yaw.sin());
+    let at_head = self_.at + Vec3::Y * 1.65 + (head - Vec3::Y * 1.65) * 0.4 - flat * 0.75 + Vec3::Y * 0.95;
+    let turning = ramp(t, 21.6, 23.4) * (1.0 - ramp(t, 30.4, 31.6));
+    eye = eye.lerp(held.lerp(at_head, turning), tied);
     let turn = if proof {
         Quat::IDENTITY
     } else {
@@ -1425,17 +1420,19 @@ fn cast_looks(
     sim: Res<Sim>,
     play: NonSend<Play>,
     mut arms: Query<(&ArmsMesh, &mut Transform, &mut Visibility), Without<Fighter>>,
-    mut scythes: Query<(&ScytheMesh, &mut Transform), (Without<Fighter>, Without<ArmsMesh>)>,
+    mut scythes: Query<(&ScytheMesh, &mut Transform, &mut Visibility), (Without<Fighter>, Without<ArmsMesh>)>,
     mut spells: Query<
         &mut Visibility,
         (
             Or<(
+                With<WingSpanMesh>,
                 With<SpellMesh>,
                 With<DiscMesh>,
                 With<BeamMesh>,
                 With<BoltMesh>,
             )>,
             Without<ArmsMesh>,
+            Without<ScytheMesh>,
         ),
     >,
     mut bodies: Query<(&Fighter, &mut Transform)>,
@@ -1455,12 +1452,15 @@ fn cast_looks(
     };
     let eye = view(&play, t).translation;
     for (a, mut tr, mut seen) in &mut arms {
-        if a.owner == RECRUIT || (moved[a.owner].1.distance(eye) < 5.0 && t < 10.0) {
+        if a.owner == RECRUIT || (moved[a.owner].1.distance(eye) < 5.0 && t < 10.0) || t > LASH[a.owner] - 1.0 {
             *seen = Visibility::Hidden;
         }
         shift(&mut tr, moved[a.owner]);
     }
-    for (a, mut tr) in &mut scythes {
+    for (a, mut tr, mut seen) in &mut scythes {
+        if t > LASH[a.owner] - 1.0 {
+            *seen = Visibility::Hidden;
+        }
         shift(&mut tr, moved[a.owner]);
     }
     for (f, mut tr) in &mut bodies {
