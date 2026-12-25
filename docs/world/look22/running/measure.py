@@ -71,6 +71,7 @@ def measure(path):
     d = np.zeros_like(v); good = np.where(speed > 0.6)[0]
     if len(good) == 0: return None
     for i in range(len(v)): j = good[np.argmin(abs(good - i))]; d[i] = v[j] / speed[j]
+    if path.endswith(".run"): d[:] = [0, 0, 1]  # Ours runs straight, and sways back as it stops.
     right = np.cross(d, up)
     out = dict(dt=dt, speed=speed, P=P, d=d, right=right, hip=hip)
     out["acc"] = smooth(np.gradient(speed, dt)[:, None], 25)[:, 0]

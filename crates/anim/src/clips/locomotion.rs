@@ -439,25 +439,50 @@ fn run(clip: Clip, travel: Travel) -> Recipe {
     // other foot lands. The shoulders turn half as far as they did, the
     // pelvis hardly at all, and the face stays level.
     let (contact, absorb, drive, flight) = if ahead {
-        let torso = |twist: f32, side: f32, nod: f32| {
+        // Seen from behind and above, each in degrees and in the world: how
+        // far the pelvis tips up on the left, turns its left side ahead, and
+        // the shoulders lean left and turn their left side ahead. The waist
+        // is what is between the two: a pelvis that drops under a level
+        // chest, and turns against it, is what a run looks like from the
+        // back, and a trunk that goes about in one piece is what stiff is.
+        let torso = |[tip, turn]: [f32; 2], [lean_left, shoulders]: [f32; 2], nod: f32| {
+            let (side, twist) = (lean_left + tip, shoulders - turn);
             Pose::rest()
                 .hips(0.0, 0.0, 0.02)
-                .root(0.0, -side * 0.6, twist * 0.4)
-                .spine(lean, side, -twist * 0.5)
-                .chest(lean * 0.25, side * 0.5, -twist)
-                .head(-lean * 1.25 + nod, -side * 0.7, twist * 0.5)
+                .root(0.0, -tip, turn)
+                .spine(lean, side * 0.6, twist * 0.4)
+                .chest(lean * 0.25, side * 0.4, twist * 0.6)
+                .head(-lean * 1.25 + nod, -lean_left * 0.6, -shoulders * 0.85)
         };
-        let arms = |p: Pose, l: [f32; 2], r: [f32; 2]| {
-            p.shoulder_l(l[0], 7.0, 0.0)
-                .elbow_l(l[1])
-                .shoulder_r(r[0], 7.0, 0.0)
-                .elbow_r(r[1])
+        // The upper arm forward, the elbow off the ribs, the forearm turned
+        // in across the body, the elbow's bend.
+        let arms = |p: Pose, l: [f32; 4], r: [f32; 4]| {
+            p.shoulder_l(l[0], l[1], l[2])
+                .elbow_l(l[3])
+                .shoulder_r(r[0], r[1], r[2])
+                .elbow_r(r[3])
         };
         (
-            arms(torso(7.0, 2.0, 1.0), [-46.0, 88.0], [10.0, 106.0]),
-            arms(torso(5.0, 3.0, 2.0), [-36.0, 90.0], [-2.0, 100.0]),
-            arms(torso(-3.0, 1.0, 0.0), [6.0, 106.0], [-36.0, 90.0]),
-            arms(torso(-7.0, -0.5, -1.0), [18.0, 114.0], [-48.0, 90.0]),
+            arms(
+                torso([-3.0, -3.0], [0.5, -9.0], 1.0),
+                [-46.0, 3.0, 0.0, 84.0],
+                [-2.0, 16.0, -12.0, 100.0],
+            ),
+            arms(
+                torso([5.0, -4.5], [3.0, -6.0], 2.0),
+                [-36.0, 7.0, 0.0, 86.0],
+                [-12.0, 12.0, -8.0, 94.0],
+            ),
+            arms(
+                torso([7.0, -1.0], [3.5, 4.0], 0.0),
+                [-3.0, 13.0, -8.0, 98.0],
+                [-38.0, 4.0, 0.0, 84.0],
+            ),
+            arms(
+                torso([6.0, 2.5], [1.5, 10.0], -1.0),
+                [6.0, 18.0, -12.0, 104.0],
+                [-48.0, 0.0, 0.0, 82.0],
+            ),
         )
     } else {
         (contact, absorb, drive, flight)
@@ -590,6 +615,21 @@ const RUN_SWING: [(f32, f32, f32); 8] = [
     (0.70, 57.0, 78.0),
     (0.85, 51.0, 44.0),
     (1.0, 38.0, 36.0),
+];
+
+/// **How far out from the middle that foot is**, `(how far through the swing,
+/// metres)`. People run along nearly one line, not two: the foot lands under
+/// the middle of the body, whips out as it folds behind and comes back in to
+/// land. Two feet each in its own lane, as ours were until 2026-12-25, is a
+/// run on rails to anybody looking from behind.
+const RUN_LINE: [(f32, f32); 7] = [
+    (0.0, 0.008),
+    (0.1, 0.05),
+    (0.23, 0.092),
+    (0.42, 0.104),
+    (0.65, 0.08),
+    (0.85, 0.042),
+    (1.0, 0.008),
 ];
 
 /// The reference leg (`view::pose::reference`): hip joint 0.93 m up at rest,
@@ -729,9 +769,16 @@ impl Step {
         }
         let (thigh, shin) = (hip.to_radians(), (hip - knee).to_radians());
         let hips = HIP_HEIGHT + self.hip_height(s, self.cycle * 0.5, 0.0);
-        let base = if left { L } else { R };
+        let side = if left { L } else { R }.signum();
+        let mut out = RUN_LINE[0].1;
+        for w in RUN_LINE.windows(2) {
+            if u >= w[0].0 {
+                let t = ((u - w[0].0) / (w[1].0 - w[0].0)).clamp(0.0, 1.0);
+                out = w[0].1 + (w[1].1 - w[0].1) * t;
+            }
+        }
         let mut at = [
-            base,
+            side * out,
             hips - THIGH * thigh.cos() - SHIN * shin.cos(),
             THIGH * thigh.sin() + SHIN * shin.sin(),
         ];
@@ -746,7 +793,7 @@ impl Step {
             1.0 - ease(u / 0.22),
             ease((u - 1.0 + self.run_in) / self.run_in),
         );
-        for i in 0..3 {
+        for i in 1..3 {
             at[i] += (off[i] - at[i]) * from;
             at[i] += (on[i] - at[i]) * to;
         }
@@ -757,6 +804,11 @@ impl Step {
     fn planted(&self, s: f32, left: bool, height: f32) -> [f32; 3] {
         let (dx, dz) = self.travel.drift();
         let base = if left { L } else { R };
+        let base = if self.swing.is_some() {
+            base.signum() * RUN_LINE[0].1
+        } else {
+            base
+        };
         // Half the ground the foot covers while planted, so the stance is
         // centred under the body rather than all in front of it.
         let lead = self.stride * self.stance * self.ahead;
