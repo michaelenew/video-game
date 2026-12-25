@@ -131,8 +131,11 @@
   #hint {
     position: absolute;
     left: 50%;
-    bottom: 14px;
+    /* Over the band somebody speaks in, the bottom 34% of the picture
+       (`SHARE` in crates/game/src/voice.rs), and under the crosshair. */
+    bottom: 37%;
     transform: translateX(-50%);
+    white-space: nowrap;
     padding: 6px 14px;
     border-radius: 999px;
     background: rgba(10, 13, 18, 0.9);
