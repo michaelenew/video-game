@@ -252,15 +252,18 @@ struct BrushLabel;
 #[derive(Debug, Hash, PartialEq, Eq, Clone, RenderLabel)]
 struct PaperLabel;
 
-/// The two passes, placed round the line if there is one.
+/// The two passes, placed round the line.
 pub struct WashPlugin {
-    /// Whether the outline pass is in the graph to be placed round.
-    pub outlines: bool,
+    /// Whether this build can sample depth (`platform::draws_outlines`). Both
+    /// passes read it, so where it cannot they are not built at all: a pipeline
+    /// is compiled when it is made, asked for or not, and `wash.wgsl` does not
+    /// compile in WebGL2, which took the whole page down (2026-12-24).
+    pub depth: bool,
 }
 
 impl Plugin for WashPlugin {
     fn build(&self, app: &mut App) {
-        if !painted() {
+        if !painted() || !self.depth {
             return;
         }
         app.world_mut().resource_mut::<Assets<Shader>>().insert(
@@ -284,8 +287,8 @@ impl Plugin for WashPlugin {
         if paper {
             render_app.add_render_graph_node::<ViewNodeRunner<WashNode<true>>>(Core3d, PaperLabel);
         }
-        match (self.outlines, paper) {
-            (true, true) => render_app.add_render_graph_edges(
+        if paper {
+            render_app.add_render_graph_edges(
                 Core3d,
                 (
                     Node3d::Tonemapping,
@@ -294,8 +297,9 @@ impl Plugin for WashPlugin {
                     PaperLabel,
                     Node3d::Fxaa,
                 ),
-            ),
-            (true, false) => render_app.add_render_graph_edges(
+            );
+        } else {
+            render_app.add_render_graph_edges(
                 Core3d,
                 (
                     Node3d::Tonemapping,
@@ -303,18 +307,12 @@ impl Plugin for WashPlugin {
                     crate::outline::OutlineLabel,
                     Node3d::Fxaa,
                 ),
-            ),
-            (false, true) => render_app.add_render_graph_edges(
-                Core3d,
-                (Node3d::Tonemapping, BrushLabel, PaperLabel, Node3d::Fxaa),
-            ),
-            (false, false) => render_app
-                .add_render_graph_edges(Core3d, (Node3d::Tonemapping, BrushLabel, Node3d::Fxaa)),
-        };
+            );
+        }
     }
 
     fn finish(&self, app: &mut App) {
-        if !painted() {
+        if !painted() || !self.depth {
             return;
         }
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
