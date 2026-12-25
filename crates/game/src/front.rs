@@ -491,7 +491,10 @@ pub fn draw(
         return;
     }
     let Some(screen) = front.screen() else {
-        front.said.clear();
+        if !front.said.is_empty() {
+            front.said.clear();
+            platform::log("menu: closed");
+        }
         return;
     };
     if opening.held() {
@@ -643,7 +646,7 @@ fn screen_of(
     let online = sim.driver.online();
     match screen {
         Screen::Landing => {
-            ui.add_space(40.0 * k);
+            ui.add_space(8.0 * k);
             plain(
                 ui,
                 egui::RichText::new(TITLE).font(caps(92.0 * k)).color(CREAM),
@@ -676,14 +679,16 @@ fn screen_of(
                     asked.go = Some(to);
                 }
                 note(ui, what, small);
+                ui.add_space(6.0 * k);
             }
-            ui.add_space(8.0 * k);
-            if choice(ui, "Settings", 26.0 * k, false).clicked() {
-                asked.go = Some(Screen::Settings);
-            }
-            if platform::QUITS && choice(ui, "Quit", 26.0 * k, false).clicked() {
-                asked.quit = true;
-            }
+            ui.horizontal(|ui| {
+                if choice(ui, "Settings", 26.0 * k, false).clicked() {
+                    asked.go = Some(Screen::Settings);
+                }
+                if platform::QUITS && choice(ui, "Quit", 26.0 * k, false).clicked() {
+                    asked.quit = true;
+                }
+            });
             return;
         }
         Screen::Hunts => {
