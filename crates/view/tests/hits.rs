@@ -1,5 +1,5 @@
 //! Every hit is one number, a killing blow's too, a hit made again by a
-//! rollback is not two, and a swing that met nothing is known for one
+//! rollback is not two, and a swing that met nothing says nothing
 //! (`view::hits`).
 
 use sim::species::SpeciesId;
@@ -358,14 +358,14 @@ fn a_hit_made_again_is_one_number() {
 
 /// The Champion's sword at the empty air, by the simulation's own swing.
 #[test]
-fn a_swing_at_nothing_is_a_miss_and_one_that_lands_is_not() {
+fn a_swing_that_lands_warms_the_crosshair_and_a_miss_does_nothing() {
     for near in [false, true] {
         let (mut w, mut h) = (hunt(), Hits::default());
         let m = w.monsters[0].unwrap().pos;
         let p = &mut w.players[0];
         let away = if near { 3 } else { 14 };
         p.pos = sim::V3::new(m.x.sub(sim::Fx::from_int(away)), p.pos.y, m.z);
-        let mut missed = false;
+        let mut warm = false;
         for f in 0..90 {
             let mut input = Input::aimed(0, 0);
             if (4..8).contains(&f) {
@@ -375,11 +375,36 @@ fn a_swing_at_nothing_is_a_miss_and_one_that_lands_is_not() {
             all[0] = input;
             w.advance(all);
             h.frame(&w, 0, 60);
-            missed |= h.miss() > 0.0;
+            warm |= h.tick() > 0.0;
         }
         let by = h.struck(0).and_then(|b| b.by);
         assert_eq!(by.map(|b| (b.seat, b.effect)), near.then_some((0, None)));
-        assert_eq!(missed, !near, "near {near}: {:?}", up(&h));
+        assert_eq!(warm, near, "near {near}: {:?}", up(&h));
+    }
+}
+
+/// And the same against another fighter, whose health it is told by.
+#[test]
+fn a_swing_that_lands_on_a_fighter_warms_the_crosshair() {
+    for near in [false, true] {
+        let mut h = Hits::default();
+        let mut w = World::new();
+        let at = w.players[0].pos;
+        let apart = sim::Fx::from_int(if near { 2 } else { 12 });
+        w.players[1].pos = sim::V3::new(at.x.add(apart), at.y, at.z);
+        let (mut warm, full) = (false, w.players[1].health);
+        for f in 0..90 {
+            let mut all = [Input::default(); MAX_PLAYERS];
+            all[0] = Input::aimed(0, 0);
+            if (4..8).contains(&f) {
+                all[0].bits |= Input::LEFT;
+            }
+            w.advance(all);
+            h.frame(&w, 0, 60);
+            warm |= h.tick() > 0.0;
+        }
+        assert_eq!(w.players[1].health < full, near, "the staging");
+        assert_eq!(warm, near);
     }
 }
 
