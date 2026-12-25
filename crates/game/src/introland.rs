@@ -302,9 +302,9 @@ impl Tris {
                 top(b),
                 low(b),
                 low(a),
-                if i % 2 == 0 { DIRT } else { EARTH },
+                if i % 2 == 0 { DIRT } else { [0.33, 0.23, 0.15] },
             );
-            self.tri(-Vec3::Y * 0.9, low(a), low(b), EARTH);
+            self.tri(-Vec3::Y * 0.9, low(a), low(b), [0.36, 0.25, 0.16]);
         }
     }
 
@@ -935,6 +935,8 @@ struct Land {
     hump: Handle<Mesh>,
     block: Handle<Mesh>,
     crack: Handle<Mesh>,
+    /// From the middle out one metre, one across: a piece of a hole's dark.
+    wedge: Handle<Mesh>,
     /// Pieces put out again each picture.
     pool: Vec<Entity>,
 }
@@ -1079,6 +1081,9 @@ pub fn setup(
         [0.07, 0.04, 0.04],
     );
     let crack = add(flat);
+    let mut wedge = Tris::default();
+    wedge.tri(Vec3::ZERO, Vec3::new(1.05, 0.0, 0.5), Vec3::new(1.05, 0.0, -0.5), [0.05, 0.03, 0.03]);
+    let wedge = add(wedge);
     let mut bank = Tris::default();
     bank.prism(
         Vec3::new(0.0, 0.0, -0.5),
@@ -1086,7 +1091,7 @@ pub fn setup(
         0.5,
         0.42,
         5,
-        DIRT,
+        [0.32, 0.23, 0.15],
     );
     let block = add(bank);
     commands.insert_resource(Land {
@@ -1100,6 +1105,7 @@ pub fn setup(
         hump,
         block,
         crack,
+        wedge,
         pool: Vec::new(),
     });
 }
@@ -1205,58 +1211,63 @@ impl Land {
         // The hole: dark, a raised lip of earth, slabs tipped up and left.
         let open = smooth(when, when + 0.45, t);
         if open > 0.0 {
-            let sides = 11u32;
+            let sides = 13u32;
+            // Long along the way, deep on the far side, held short of the
+            // cart's rut on the near one.
             let ring = |i: u32| {
                 let w = std::f32::consts::TAU * i as f32 / sides as f32;
-                at + Vec2::from_angle(w) * (3.5 + 0.8 * hash(i % sides, 83)) * (0.35 + 0.65 * open)
+                let d = Vec2::from_angle(w);
+                let k = (0.82 + 0.36 * hash(i % sides, 83)) * (0.35 + 0.65 * open);
+                at + Vec2::new(d.x * 6.5, d.y * if d.y > 0.0 { 3.6 } else { 6.5 }) * k
             };
-            for k in 0..3 {
-                let turn = Quat::from_rotation_y(k as f32 * 1.047);
+            // The dark of it: wedges from the middle to the lip.
+            for i in 0..sides {
+                let (a, b) = (ring(i), ring(i + 1));
+                let mid = (a + b) * 0.5;
+                let d = mid - at;
                 out.0.push((
-                    self.crack.clone(),
+                    self.wedge.clone(),
                     Transform {
-                        translation: Vec3::new(at.x, 0.06 + 0.002 * k as f32, at.y),
-                        rotation: turn,
-                        scale: Vec3::new(7.4 * open, 1.0, 4.4 * open),
+                        translation: Vec3::new(at.x, 0.09, at.y),
+                        rotation: Quat::from_rotation_y(-d.y.atan2(d.x)),
+                        scale: Vec3::new(d.length(), 1.0, a.distance(b) * 1.15),
                     },
                 ));
             }
             for i in 0..sides {
                 let (a, b) = (ring(i), ring(i + 1));
-                self.bank(out, a, b, 2.0, 0.7 * open + 0.3 * hash(i, 84));
                 let mid = (a + b) * 0.5;
                 let dir = (mid - at).normalize();
-                if i % 4 != 3 {
+                let near = dir.y > 0.45;
+                let lip = if near { 0.7 } else { 1.7 };
+                self.bank(out, a, b, if near { 1.4 } else { 2.6 }, lip * open * (0.7 + 0.6 * hash(i, 84)));
+                if i % 5 != 4 {
                     // Thrown up hard, then settling where it stays.
                     let k = smooth(when, when + 0.3, t);
                     let fall = smooth(when + 0.3, when + 0.9, t);
-                    let up = k * (1.0 - 0.45 * fall) * (0.7 + 0.5 * hash(i, 85));
-                    // Smaller on the side the cart goes by.
-                    let near = if dir.y > 0.45 { 0.45 } else { 1.0 };
-                    let size = Vec3::new((3.4 + 2.6 * hash(i, 86)) * near, 0.55, 3.0 + 1.6 * hash(i, 87));
-                    self.slab(
-                        out,
-                        i,
-                        Vec3::new(mid.x, 0.2, mid.y) + Vec3::new(dir.x, 0.0, dir.y) * 0.4,
-                        dir,
-                        size,
-                        up,
-                    );
+                    let up = k * (1.3 - 0.45 * fall) * (0.7 + 0.45 * hash(i, 85)) * if near { 0.5 } else { 1.0 };
+                    let size = if near {
+                        Vec3::new(1.8, 0.6, 3.0)
+                    } else {
+                        Vec3::new(4.5 + 3.5 * hash(i, 86), 1.3, 3.8 + 1.8 * hash(i, 87))
+                    };
+                    let foot = Vec3::new(mid.x, 0.3, mid.y) + Vec3::new(dir.x, 0.0, dir.y) * 0.5;
+                    self.slab(out, i, foot, dir, size, up);
                 }
                 // Sheets that came down flat further off.
                 if i % 3 == 0 && dir.y < 0.3 {
-                    let far = at + dir * (10.0 + 4.0 * hash(i, 88));
+                    let far = at + dir * (12.0 + 5.0 * hash(i, 88));
                     let k = ((t - when - 0.05) / (0.8 + 0.3 * hash(i, 89))).clamp(0.0, 1.0);
                     let p = mid.lerp(far, k);
-                    let y = 4.0 * k * (1.0 - k) * (5.0 + 5.0 * hash(i, 90)) + 0.15;
+                    let y = 4.0 * k * (1.0 - k) * (5.0 + 5.0 * hash(i, 90)) + 0.35;
                     let turn = Quat::from_rotation_y(hash(i, 91) * 6.0)
-                        * Quat::from_rotation_x((1.0 - k) * 4.0 + 0.08);
+                        * Quat::from_rotation_x((1.0 - k) * 4.0 + 0.12);
                     out.0.push((
                         self.sheets[i as usize % 4].clone(),
                         Transform {
                             translation: Vec3::new(p.x, y, p.y),
                             rotation: turn,
-                            scale: Vec3::new(3.4, 0.4, 2.8),
+                            scale: Vec3::new(5.0, 0.9, 4.0),
                         },
                     ));
                 }
