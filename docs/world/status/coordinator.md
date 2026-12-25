@@ -2887,3 +2887,21 @@ Underfall round 13 goes now.
   of hits and of the great fall; (5) the Shelf.
 - NOT checked on this head: a page load (the last of mine was of
   6120ef59; the leads' were of their own heads).
+
+## 2026-12-25 14:22 UTC — More crystals on the Underfall's roof
+
+- Merged whole: Look's offer 37 901a6fcf, which sat on the line
+  0290df06. My gate: PASS 1,142 s, 3,667 passed, TIMING OK.
+- Asked for by the owner ("Roof is pretty sparse of crystals ... more
+  crystals along the faults and scattered around ... some variation in
+  size"): 1,069 more clusters by a rule with knobs
+  (`crates/look/src/strew.rs`), 0.8 to 14 m, 56 % by a fault. Drawing
+  only.
+- COST, NOT MEASURED AS FRAME TIME: near form 8,310 -> 51,258
+  triangles, up to about 200 more draw calls with the whole roof in
+  view. First thing to measure after the reset; not complete until it
+  is.
+- Known: they shine but light nothing under them; the smallest read
+  as specks from the lake; the far half of the roof is still thin from
+  the opening camera.
+- Meter 13:14Z: 95 % of the week.
