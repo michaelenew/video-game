@@ -213,6 +213,16 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-25: the run and the walk are recordings
+
+The owner, of the run measured from people: *"Looks better from the side, but
+from the back is still stiff"*, and *"why not just use its animation?"* From
+behind, our feet had each kept its own lane and the hips had hardly tipped. The
+forward run and walk are now one stride each of a real person on our skeleton
+(`clips::recorded`, `docs/world/look22/running`). A wader holds its hands 6 cm
+higher, to stay clear of the new walk's own. The entry below is what it
+replaced; its start and stop stand.
+
 ### 2026-12-25: the run, its start and its stop, measured from people
 
 The owner: *"Pull references for real people running and match that for

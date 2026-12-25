@@ -43,6 +43,7 @@ fn main() {
     let names: Vec<&str> = JOINTS.iter().map(|(n, _)| *n).collect();
     writeln!(out, "{}", names.join(" ")).unwrap();
     let start = w.players[0].pos;
+    let mut gone = 0.0;
     // The other fighter out of the way of a straight run down the middle.
     w.players[1].pos.z = sim::Fx::from_raw(w.players[1].pos.z.raw() + (6 << 16));
     for i in 0..(30 + running + 90) {
@@ -57,9 +58,13 @@ fn main() {
         let input = PoseInput::of(&frame.players[0], class, &frame);
         let pose = fade.pose(input, 1.0 / 60.0);
         let skin = solve(view::pose::reference(), &pose);
+        // Put back where it began each frame, as on a treadmill: the room is
+        // eight metres long and a run is not.
         let p = w.players[0].pos;
         let far = |a: sim::Fx, b: sim::Fx| a.to_f32_for_render() - b.to_f32_for_render();
-        let gone = far(p.x, start.x).hypot(far(p.z, start.z));
+        gone += far(p.x, start.x).hypot(far(p.z, start.z));
+        w.players[0].pos.x = start.x;
+        w.players[0].pos.z = start.z;
         let row: Vec<String> = JOINTS
             .iter()
             .map(|(_, j)| {

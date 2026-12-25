@@ -10,9 +10,13 @@ BODY = ["trunk", "head", "pelvis_turn", "shoulder_turn", "hipy"]
 def cycles(path, least):
     m = measure(path); out = []
     if m is None: return out
+    # Ours: only once the start is behind it.
+    first = 1.1 if path.endswith(".run") else 0
     for s, o in (("Left", "Right"), ("Right", "Left")):
         for a, b in zip(m[s + "down"], m[s + "down"][1:]):
-            b0, b1 = a[0], b[0]; sp = m["speed"][b0:b1]
+            b0, b1 = a[0], b[0]
+            if b0 * m["dt"] < first: continue
+            sp = m["speed"][b0:b1]
             if b1 - b0 < 40 or sp.mean() < least or sp.max() - sp.min() > 0.25 * sp.mean(): continue
             row = {}
             grid = np.linspace(b0, b1, 21)

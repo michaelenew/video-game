@@ -164,7 +164,8 @@ fn a_wader_lifts_its_knees_at_the_knee_and_holds_its_arms_up_at_the_waist() {
     assert!(highest(knee, Joint::FootL) > highest(dry, Joint::FootL) + 0.12);
     assert!(highest(knee, Joint::FootL) > 0.4);
     assert!(highest(waist, Joint::FootL) < highest(dry, Joint::FootL));
-    assert!(highest(waist, Joint::HandR) > highest(dry, Joint::HandR) + 0.2);
+    let hands = (highest(waist, Joint::HandR), highest(dry, Joint::HandR));
+    assert!(hands.0 > hands.1 + 0.2, "{hands:?}");
 }
 
 #[test]
