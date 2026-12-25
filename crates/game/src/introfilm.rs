@@ -632,8 +632,9 @@ enum Tone {
     FarPlate,
     FarGrey,
     BearRim,
+    Murk,
 }
-const TONES: usize = 23;
+const TONES: usize = 24;
 const COLOURS: [[f32; 4]; TONES] = [
     [0.34, 0.43, 0.21, 1.0],
     [0.40, 0.46, 0.22, 1.0],
@@ -658,6 +659,7 @@ const COLOURS: [[f32; 4]; TONES] = [
     [0.28, 0.21, 0.33, 1.0],
     [0.27, 0.26, 0.31, 1.0],
     [0.15, 0.45, 1.0, 0.18],
+    [0.02, 0.01, 0.06, 0.55],
 ];
 
 #[derive(Resource)]
@@ -838,6 +840,7 @@ fn draw(
     moves(&mut s, t);
     irons(&mut s, t);
     the_back(&mut s, t);
+    dark(&mut s, t);
     for (i, (form, tone, at)) in s.0.iter().enumerate() {
         let mesh = kit.forms[*form as usize].clone();
         let paint = kit.tones[*tone as usize].clone();
@@ -862,21 +865,40 @@ fn draw(
     }
 }
 
+/// The dark under the broken ground, coming up round the falling cart.
+fn dark(s: &mut Scene, t: f32) {
+    if t < 51.2 {
+        return;
+    }
+    let cart = cart_at(t).translation.y;
+    let top = -34.0 + (cart - 1.0 + 34.0) * ramp(t, 51.2, 54.2);
+    for n in 0..5u32 {
+        let y = top - 2.4 * n as f32 + 0.6 * (t * 2.0 + n as f32).sin();
+        s.boxed(Tone::Murk, Vec3::new(26.0, y, 0.0), Vec3::new(62.0, 0.1, 60.0), Quat::IDENTITY);
+    }
+}
+
 /// The plain, the trail, what grows on it, and what the running throws up.
 fn land(s: &mut Scene, t: f32) {
     let gone = run(t);
     let span = 320.0;
     let wrap = |x: f32| (x - gone + 120.0).rem_euclid(span) - 120.0;
-    // Ground that falls in at the end.
+    // Ground that falls in at the end: the tiles over the hole give place to
+    // a few big slabs, which tip in from its edges.
     let broken = |x: f32, z: f32| x > 5.0 && x < 48.0 && z.abs() < 24.0;
-    let fallen = |x: f32, z: f32, n: u32| -> (f32, Quat) {
-        let when = 50.2 + (x - 5.0).abs() * 0.012 + z.abs() * 0.02 + hash(n, 3) * 0.5;
-        let d = (t - when).max(0.0);
-        (
-            -5.0 * d * d,
-            Quat::from_rotation_z((hash(n, 4) - 0.5) * d * 1.4) * Quat::from_rotation_x((hash(n, 5) - 0.5) * d * 1.4),
-        )
-    };
+    if t > 50.2 {
+        for n in 0..6u32 {
+            let side = if n < 3 { -1.0f32 } else { 1.0 };
+            let x = 12.0 + 14.0 * (n % 3) as f32;
+            let when = 50.3 + 0.3 * hash(n, 3) + 0.25 * (n % 3) as f32;
+            let d = (t - when).max(0.0);
+            let turn = Quat::from_rotation_x(side * (0.45 * d * d).min(1.35)) * Quat::from_rotation_y((hash(n, 5) - 0.5) * 0.12 * d);
+            let edge = Vec3::new(x, -0.9 * d * d, side * 24.0);
+            let at = edge + turn * Vec3::new(0.0, -1.0, -side * 12.0);
+            s.boxed(Tone::Grass, at, Vec3::new(13.6, 2.0, 23.6), turn);
+            s.boxed(Tone::Earth, at - turn * Vec3::Y * 2.2, Vec3::new(12.0, 2.6, 21.0), turn);
+        }
+    }
     let tile = 8.0;
     for i in 0..40u32 {
         for j in 0..28u32 {
@@ -884,8 +906,10 @@ fn land(s: &mut Scene, t: f32) {
             let z = j as f32 * tile - 108.0;
             let n = i * 97 + j;
             let tone = if hash(i / 2, j / 2) > 0.5 { Tone::Grass } else { Tone::Grass2 };
-            let (drop, turn) = if broken(x, z) { fallen(x, z, n) } else { (0.0, Quat::IDENTITY) };
-            s.boxed(tone, Vec3::new(x, -1.0 + drop + hash(n, 1) * 0.02, z), Vec3::new(tile + 0.05, 2.0, tile + 0.05), turn);
+            if broken(x, z) && t > 50.2 {
+                continue;
+            }
+            s.boxed(tone, Vec3::new(x, -1.0 + hash(n, 1) * 0.02, z), Vec3::new(tile + 0.05, 2.0, tile + 0.05), Quat::IDENTITY);
         }
     }
     // The dark under it.
@@ -1173,12 +1197,12 @@ fn tail(s: &mut Scene, t: f32) {
         // Where it hits.
         let hit = (t - 50.3) / 1.8;
         if (0.0..1.0).contains(&hit) {
-            for n in 0..10u32 {
+            for n in 0..4u32 {
                 let side = if n % 2 == 0 { 1.0 } else { -1.0 };
                 let at = Vec3::new(
                     24.0 + side * (2.0 + 9.0 * hit) + (hash(n, 80) - 0.5) * 4.0,
                     4.0 * hit * (1.0 - hit) * (5.0 + 6.0 * hash(n, 82)) + 0.5,
-                    (n as f32 - 4.5) * 4.0,
+                    (n as f32 - 1.5) * 9.0,
                 );
                 let turn = Quat::from_rotation_z(-side * (0.4 + 2.0 * hit)) * Quat::from_rotation_y(hash(n, 83) - 0.5);
                 s.boxed(Tone::Turf, at, Vec3::new(4.5, 0.4, 3.8), turn);
