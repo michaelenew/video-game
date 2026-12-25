@@ -323,7 +323,7 @@ fn mark(seat: usize, t: f32) -> Mark {
             m.bits |= press(t, 13.3, SimInput::RIGHT);
         }
         BLOOD => {
-            visit(18.6, 19.4, 20.8, foot + Vec3::new(-2.0, 0.0, 5.0), false, 0.0);
+            visit(18.6, 19.4, 20.8, foot + Vec3::new(3.0, 0.0, -7.0), false, 0.0);
             m.bits |= press(t, 19.4, SimInput::RIGHT);
         }
         MAREN => {
@@ -500,6 +500,7 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
     };
     let jolt = |from: f32, to: f32, a: f32| a * ramp(t, from, from + 0.2) * (1.0 - ramp(t, to - 0.4, to));
     let amp = jolt(0.3, 3.5, 0.10)
+        + 0.22 * thud(t)
         + jolt(16.0, 16.9, 0.12)
         + jolt(25.3, 26.4, 0.10)
         + 0.06 * speed(t) / 16.0
@@ -1028,6 +1029,9 @@ fn land(s: &mut Scene, t: f32) {
     }
 }
 
+/// When each of the five blows lands.
+const BLOWS: [f32; 5] = [14.3, 16.15, 17.75, 19.9, 22.35];
+
 /// The tail's four points at `t`: from the root in the ground to the tip.
 fn tail_keys(t: f32) -> [Vec3; 4] {
     let pt = |i: usize| -> Vec3 {
@@ -1069,6 +1073,16 @@ fn tail_keys(t: f32) -> [Vec3; 4] {
         // Whipping from side to side across the way, as it runs.
         let run = ramp(t, 27.0, 29.0) * (1.0 - ramp(t, 39.0, 43.0));
         at.z += run * [2.0, 9.0, 8.0, 4.0][i] * whip(t - i as f32 * 0.12);
+        // Pinned between the columns: it strains, bucks, and jerks at each
+        // of the five blows. The tip and the root most, the plate least.
+        let held = ramp(t, 13.8, 14.6) * (1.0 - ramp(t, 24.6, 26.0));
+        let jerk: f32 = BLOWS
+            .iter()
+            .filter(|&&b| t >= b)
+            .map(|&b| (-(t - b) * 4.0).exp() * ((t - b) * 17.0).sin())
+            .sum();
+        at.y += held * [0.5, 2.2, 0.5, 4.0][i] * ((t * 3.3 + i as f32 * 1.9).sin() * 0.55 + jerk);
+        at.z += held * [0.3, 1.2, 0.3, 3.5][i] * ((t * 2.1 + i as f32).sin() * 0.6 + jerk * 0.7);
         // Sweeping and writhing.
         let live = 1.0 - ramp(t, 10.0, 12.0);
         at.z += live * i as f32 * 1.3 * (t * 2.6 - i as f32 * 1.4).sin();
@@ -1154,6 +1168,18 @@ fn tail(s: &mut Scene, t: f32) {
     }
 }
 
+/// When each heavy part of the opening arrives, and how hard.
+const LANDINGS: [(f32, f32); 6] = [(8.7, 1.0), (9.15, 1.0), (10.2, 0.7), (11.2, 0.6), (12.3, 0.5), (13.0, 0.25)];
+
+/// What is left of the shake of the landings.
+fn thud(t: f32) -> f32 {
+    LANDINGS
+        .iter()
+        .filter(|&&(at, _)| t >= at)
+        .map(|&(at, hard)| hard * (-(t - at) * 8.0).exp())
+        .sum()
+}
+
 /// The cart, travelling and then opened out.
 fn cart(s: &mut Scene, t: f32) {
     let fall = cart_at(t);
@@ -1181,8 +1207,13 @@ fn cart(s: &mut Scene, t: f32) {
         c.boxed(Tone::Wood, Vec3::new(-4.5, 2.45, side), Vec3::new(3.2, 0.14, 0.14), level);
     }
     // The outriggers: stowed upright against the sides, swung out and dropped.
-    let out = ramp(t, 7.4, 9.0);
     for side in [-1.0f32, 1.0] {
+        // Slow to start, falling at the last, and a bounce.
+        let lands = if side < 0.0 { 8.7 } else { 9.15 };
+        let fallen = ((t - (lands - 1.3)) / 1.3).clamp(0.0, 1.0);
+        let since = (t - lands).max(0.0);
+        let bounce = (-since * 5.0).exp() * (since * 11.0).sin().abs();
+        let out = fallen * fallen * fallen - 0.09 * bounce;
         let hinge = Vec3::new(0.0, 1.1, side * 2.55);
         for x in [-4.0f32, 3.0] {
             let h = hinge + Vec3::X * x;
@@ -1193,7 +1224,7 @@ fn cart(s: &mut Scene, t: f32) {
         }
         let up = hinge + Vec3::new(-0.5, 2.3, side * 0.3);
         let down = Vec3::new(-0.5, 0.2, side * 5.8);
-        let at = up.lerp(down, out) + Vec3::Y * (std::f32::consts::PI * out).sin() * 1.2;
+        let at = up.lerp(down, out) + Vec3::Y * (std::f32::consts::PI * out.clamp(0.0, 1.0)).sin() * 1.2;
         c.boxed(Tone::DarkWood, at, Vec3::new(10.0, 0.4, 0.7), level);
         c.bar(Form::Rod, Tone::DarkWood, at + Vec3::X * 4.9, at + Vec3::new(6.2, 0.8, 0.0), 0.5);
     }
@@ -1241,8 +1272,20 @@ fn cart(s: &mut Scene, t: f32) {
             c.boxed(Tone::Iron, at + Vec3::new(0.0, 0.0, k * 1.15), Vec3::new(1.3, 0.16, 0.1), spin);
         }
     }
-    for (form, tone, at) in own.0 {
+    let dip = Vec3::Y * -0.22 * thud(t) * (t * 26.0).cos();
+    for (form, tone, mut at) in own.0 {
+        at.translation += dip;
         s.put(form, tone, fall * at);
+    }
+    for (lands, side) in [(8.7f32, -1.0f32), (9.15, 1.0)] {
+        let k = (t - lands) / 0.7;
+        if (0.0..1.0).contains(&k) {
+            for n in 0..6u32 {
+                let x = -4.5 + 1.8 * n as f32;
+                let at = Vec3::new(x, 0.2 + 2.4 * k * (1.0 - k) * (1.0 + hash(n, 140)), side * (6.2 + 2.0 * k));
+                s.boxed(Tone::Dirt, at, Vec3::splat(0.45 * (1.0 - k)), Quat::from_rotation_x(k * 6.0 + n as f32));
+            }
+        }
     }
 }
 
@@ -1260,7 +1303,8 @@ fn moves(s: &mut Scene, t: f32) {
     if t < 26.8 {
         let burst = ramp(t, 26.2, 26.8);
         for k in [-1.0f32, 1.0] {
-            let foot = (plate + across * k * 3.7 - along * 1.2 * k).with_y(0.0);
+            // The columns stand where they came up, whatever the tail does.
+            let foot = (plate_at(13.0) + across * k * 3.9 - along * 1.2 * k).with_y(0.0);
             let top = foot + Vec3::Y * (-6.0 + 11.0 * rise) * (1.0 - 0.6 * burst);
             let lean = -across * k * 1.1 * rise + across * k * 4.0 * burst;
             s.bar(Form::Taper, Tone::Stone, foot - Vec3::Y * 1.0, top + lean, 2.1);
