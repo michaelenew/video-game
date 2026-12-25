@@ -249,11 +249,13 @@ pub const ROWS: [Row; 13] = [
     BLOOD_BELOW,
 ];
 
-/// From below, when what came up is fire: orange, ember red, pale yellow.
+/// From below, when what came up is fire: **the rings and the body's warmth,
+/// and nothing thrown** (the owner, 2026-12-25: the shards "look bad, and
+/// they're distracting", and the numbers carry it).
 pub const FIRE_BELOW: Row = Row {
+    count: [0, 0],
     ring: [1.0, 0.72, 0.18],
     halo: [0.95, 0.34, 0.03],
-    shards: [[1.0, 0.40, 0.01], [0.55, 0.04, 0.01], [1.0, 0.86, 0.38]],
     ..BELOW
 };
 
@@ -351,6 +353,14 @@ mod tests {
             let last = r.shard_frames[1].max(r.ring_frames).max(r.streak_frames);
             assert!(last <= 30.0, "all gone within half a second");
         }
+    }
+
+    #[test]
+    fn a_fire_throws_nothing() {
+        assert_eq!(ROWS[FIRE].count, [0, 0]);
+        assert_eq!(ROWS[FIRE].wind, 0);
+        assert_eq!(ROWS[FIRE].lines, Lines::None);
+        assert!(ROWS[BLOOD].count[0] > 0 && BELOW.count[0] > 0);
     }
 
     #[test]
