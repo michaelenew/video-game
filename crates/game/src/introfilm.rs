@@ -946,6 +946,7 @@ fn setup(
             })
         })
         .collect();
+    super::introland::setup(&mut commands, &mut meshes, &mut materials, run(LENGTH)); // introland
     commands.insert_resource(Kit {
         forms,
         tones,
@@ -1055,12 +1056,12 @@ fn draw(
         land(&mut s, 0.0);
         cart(&mut s, 0.0, 14.0);
     } else {
-        land(&mut s, t);
+        commands.queue(super::introland::show(super::introland::Show { t, gone: run(t), origin: ORIGIN, burst: (1.8, Vec2::new(18.0, 0.0)), slams: super::introland::SLAMS, furrow_from: (t > 10.1).then(|| run(10.0)), cave: warp(t) - 50.2, body: super::introland::body_asked(tail_point(t, 0.0) + Vec3::X * run(t)) })); // introland
         tail(&mut s, t);
         cart(&mut s, t, e);
         moves(&mut s, t, warp_moves(t), &at);
         irons(&mut s, t, e, &at);
-        the_back(&mut s, t + 18.6);
+        the_back(&mut s, if platform::env("INTRO_OLDBACK").is_some() { t + 18.6 } else { 0.0 }); // introland
         dark(&mut s, t, e);
     }
     for (_, _, piece) in &mut s.0 {
@@ -1104,7 +1105,7 @@ fn dark(s: &mut Scene, t: f32, e: f32) {
 }
 
 /// The plain, the trail, what grows on it, and what the running throws up.
-fn land(s: &mut Scene, t: f32) {
+fn land(s: &mut Scene, t: f32) { // introland: now only the running proof's ground
     let gone = run(t);
     let e = warp(t);
     let span = 320.0;
