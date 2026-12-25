@@ -47,24 +47,31 @@ const CREW: [Class; MAX_PLAYERS] = [
 ];
 const DECK: f32 = 1.5;
 
+#[path = "introcut.rs"]
+mod introcut;
+
 pub struct IntroPlugin;
 
 impl Plugin for IntroPlugin {
     fn build(&self, app: &mut App) {
         let number = |k: &str| platform::env_parsed::<f32>(k);
-        let times: Vec<f32> = match platform::env("INTRO_STILLS") {
+        let whole = if introcut::on() { introcut::length() } else { LENGTH };
+        let sheet = introcut::on() && platform::env("INTRO_SHEET").is_some();
+        let times: Vec<f32> = match platform::env("INTRO_STILLS").or_else(|| sheet.then(|| {
+            introcut::middles().iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")
+        })) {
             Some(list) => list
                 .split(',')
                 .filter_map(|s| s.trim().parse().ok())
                 .collect(),
             None => {
                 let from = number("INTRO_FROM").unwrap_or(0.0);
-                let to = number("INTRO_TO").unwrap_or(LENGTH);
+                let to = number("INTRO_TO").unwrap_or(whole);
                 let (a, b) = ((from * FPS).round() as u32, (to * FPS).round() as u32);
                 (a..b).map(|i| i as f32 / FPS).collect()
             }
         };
-        let stills = platform::env("INTRO_STILLS").is_some();
+        let stills = platform::env("INTRO_STILLS").is_some() || sheet;
         app.insert_resource(Film {
             first: if stills {
                 0
@@ -78,6 +85,7 @@ impl Plugin for IntroPlugin {
             waited: 0,
             frame: 0,
             t: 0.0,
+            shot: None,
         })
         .insert_resource(TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_secs_f32(1.0 / FPS),
@@ -94,8 +102,7 @@ impl Plugin for IntroPlugin {
         .add_systems(
             PostUpdate,
             (
-                camera,
-                (cast_looks, limbs).chain(),
+                (camera, cast_looks, limbs, introcut::eye).chain(),
                 hide_arena,
                 own_words,
                 lantern,
@@ -116,8 +123,10 @@ pub struct Film {
     waited: u32,
     /// Simulation frames stepped so far.
     frame: u32,
-    /// The time being drawn.
+    /// The action's time being drawn.
     t: f32,
+    /// Which shot of the cut is on, and how far through it.
+    shot: Option<(usize, f32)>,
 }
 
 /// Is the ordinary tick to run? Not while the film drives the world.
@@ -617,9 +626,7 @@ const ROUTES: [Route; MAX_PLAYERS] = [
     // The Elementalist.
     &[
         (0.0, 14.0, 5.0),
-        (1.8, 8.0, 8.6),
-        (3.4, 13.0, 7.0),
-        (5.2, 8.0, -4.0),
+        (1.8, 5.0, 7.5), (5.4, 8.0, -4.0),
         (6.6, 13.0, 4.0),
         (8.0, 1.0, 7.8),
         (9.0, 0.0, 1.6),
@@ -673,9 +680,9 @@ const ROUTES: [Route; MAX_PLAYERS] = [
         (1.8, 6.0, 12.5),
         (3.6, 15.0, 8.0),
         (5.8, 13.0, 3.5),
-        (7.6, 6.0, 5.0),
-        (8.4, -2.0, 7.8),
-        (9.2, -4.8, 1.7),
+        (8.6, 6.0, 5.0),
+        (9.3, -2.0, 7.8),
+        (9.9, -4.8, 1.7),
         (12.6, -2.6, 1.9),
         (15.0, -5.0, 1.5),
         (18.2, -2.0, 1.8),
@@ -747,7 +754,7 @@ const STARTS: [(f32, f32); MAX_PLAYERS] = [
 /// The mast's foot on the deck (the cart's frame).
 const MAST: Vec3 = Vec3::new(-1.5, DECK, 0.0);
 /// When each has the rope hauled tight: Maren first, the recruit last.
-const LASH: [f32; MAX_PLAYERS] = [12.4, 12.0, 11.4, 12.2, 11.2, 10.9, 11.5, 11.1];
+const LASH: [f32; MAX_PLAYERS] = [12.4, 12.0, 11.4, 12.2, 11.9, 10.9, 11.5, 11.1];
 /// Where round the mast each stands, in degrees from ahead toward +z.
 const RING: [f32; MAX_PLAYERS] = [125.0, -40.0, 80.0, -85.0, -130.0, 35.0, 0.0, -175.0];
 /// The two still hauling while the others brace.
@@ -827,8 +834,17 @@ fn leaning(lean: Vec2) -> Quat {
     Quat::from_rotation_x(lean.y) * Quat::from_rotation_z(-lean.x)
 }
 
+/// The two casters stand to their work: (from, to).
+fn casting(seat: usize, t: f32) -> bool {
+    match seat {
+        ELEM => (3.3..5.4).contains(&t),
+        BLOOD => (6.45..8.6).contains(&t),
+        _ => false,
+    }
+}
+
 /// When each leaves the ground for the deck.
-const BOARD: [f32; MAX_PLAYERS] = [9.55, 9.1, 9.0, 9.5, 9.1, 9.65, 9.2, 9.35];
+const BOARD: [f32; MAX_PLAYERS] = [9.55, 9.1, 9.0, 9.5, 9.9, 9.65, 9.2, 9.35];
 
 /// When each jumps: (seat, at, frames held).
 const JUMPS: [(usize, f32, f32); 6] = [
@@ -841,11 +857,11 @@ const JUMPS: [(usize, f32, f32); 6] = [
 ];
 
 /// The moves thrown: (seat, at, button).
-const MOVES: [(usize, f32, u16); 30] = [
-    (ELEM, 4.35, SimInput::RIGHT),
+const MOVES: [(usize, f32, u16); 28] = [
+    
     (DACE, 5.35, SimInput::LEFT),
     (REAVER, 6.3, SimInput::LEFT),
-    (BLOOD, 6.8, SimInput::RIGHT),
+    
     (MAREN, 7.9, SimInput::LEFT),
     (AXE_A, 4.8, SimInput::LEFT),
     (AXE_B, 6.5, SimInput::LEFT),
@@ -977,6 +993,16 @@ struct Play {
     lean: [Vec2; MAX_PLAYERS + 1],
     rate: [Vec2; MAX_PLAYERS + 1],
     mast: Vec<Vec2>,
+    /// The world after every frame, and how many of them are being shown.
+    history: Vec<World>,
+    frame: usize,
+}
+
+impl Play {
+    /// The people as they are on the frame being shown.
+    fn now(&self) -> Option<&[Shown; MAX_PLAYERS]> {
+        self.past.get(self.frame.checked_sub(1)?)
+    }
 }
 
 fn fx(x: f32) -> Fx {
@@ -1023,6 +1049,13 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
             play.running[i] = false;
             return SimInput::new(0).looking(aim_from_radians(play.yaw[i]), 0);
         }
+        if !proof && casting(i, t) {
+            let look = plan.face - here;
+            let off = (look.y.atan2(look.x) - play.yaw[i] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            play.yaw[i] += off.clamp(-0.1, 0.1);
+            play.running[i] = false;
+            return SimInput::new(0).looking(aim_from_radians(play.yaw[i]), 0);
+        }
         // Set off when the goal is a stride away, and pull up on it.
         let was = play.running[i];
         play.running[i] = if play.running[i] {
@@ -1059,9 +1092,9 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
             // Short steps first, and short steps to arrive: the key is down
             // on the frames that are drawn and only some between.
             let since = frame.saturating_sub(play.set_off[i]);
-            let share = if since < 24 || (t >= BOARD[i] + 0.6 && d.length() < 1.6) {
+            let share = if since < 24 || ((t >= BOARD[i] + 0.6 || casting(i, t + 0.7)) && d.length() < 1.6) {
                 2
-            } else if since < 48 || (t >= BOARD[i] + 0.6 && d.length() < 3.2) {
+            } else if since < 48 || ((t >= BOARD[i] + 0.6 || casting(i, t + 0.7)) && d.length() < 3.2) {
                 1
             } else {
                 0
@@ -1531,6 +1564,10 @@ fn report(play: &Play, fov: f32) {
         }
     }
     eprintln!("CHECK lines: {}", run_at.join(", "));
+    for (seat, t) in [(ELEM, 4.0f32), (BLOOD, 7.2)] {
+        let p = play.past[(t * 60.0) as usize][seat].at;
+        eprintln!("CHECK stands: seat {seat} at {t} s, country ({:.1}, {:.1}), moving {:.3}", p.x + run(t), p.z, play.past[(t * 60.0) as usize][seat].went);
+    }
     // 2. Is everybody in the picture doing something.
     let tall = (fov * 0.5).tan();
     let wide = tall * 16.0 / 9.0;
@@ -1611,17 +1648,27 @@ fn drive(
         film.times.clear();
         exit.write(AppExit::Success);
     }
-    let t = film.times.get(film.next).copied().unwrap_or(LENGTH);
+    let mut t = film.times.get(film.next).copied().unwrap_or(LENGTH);
+    film.shot = None;
+    if introcut::on() {
+        let (n, k, action) = introcut::at(t);
+        t = action;
+        film.shot = Some((n, k));
+    }
     film.t = t;
-    // The world is stepped forward to the time being drawn. A still earlier
-    // than the one before is not asked for.
-    let want = ((t * 60.0).round() as u32).max(1);
-    while film.frame < want {
-        sim.prev = sim.cur.clone();
+    // The world is stepped as far as the time being drawn, and every frame is
+    // kept: a cut may go back over a moment from another side.
+    let want = ((t * 60.0).round() as usize).max(1);
+    while play.history.len() < want {
+        let mut next = play.history.last().cloned().unwrap_or_else(|| sim.cur.clone());
         let f = film.frame;
-        step(&mut sim.cur, &mut play, f);
+        step(&mut next, &mut play, f);
+        play.history.push(next);
         film.frame += 1;
     }
+    play.frame = want;
+    sim.cur = play.history[want - 1].clone();
+    sim.prev = play.history[want.saturating_sub(2)].clone();
     sim.clock.hold(1.0);
 }
 
@@ -1693,7 +1740,7 @@ fn cast_looks(
         *seen = Visibility::Hidden;
     }
     let t = film.t;
-    let Some(now) = play.past.last() else {
+    let Some(now) = play.now() else {
         return;
     };
     let moved: [(Vec3, Vec3, Quat); MAX_PLAYERS] =
@@ -2058,8 +2105,7 @@ fn draw(
     let mut s = Scene::default();
     let e = warp(t);
     let at = play
-        .past
-        .last()
+        .now()
         .map_or([Vec3::ZERO; MAX_PLAYERS], |f| f.map(|p| p.at));
     let proof = platform::env("INTRO_PROOF").is_some();
     if proof {
@@ -2078,7 +2124,7 @@ fn draw(
                 .or_else(|| reveal(t)),
         })); // introland
         tail(&mut s, t);
-        let n = play.mast.len();
+        let n = play.frame;
         let lean = |back: usize| {
             play.mast
                 .get(n.saturating_sub(back))
@@ -2086,11 +2132,14 @@ fn draw(
                 .unwrap_or(Vec2::ZERO)
         };
         cart(&mut s, t, e, [lean(1), lean(13)]);
-        if let Some(people) = play.past.last() {
+        if let Some(people) = play.now() {
             ropes(&mut s, t, people);
         }
         moves(&mut s, t, warp_moves(t), &at);
         irons(&mut s, t, e, &at);
+        if film.shot.is_some_and(|(n, _)| introcut::SHOTS[n].name == "plate cracks") {
+            s.0.retain(|p| !matches!(p.1, Tone::Bear | Tone::BearRim));
+        }
         under(&mut s, t);
     }
     for (_, _, piece) in &mut s.0 {
@@ -2622,7 +2671,7 @@ fn thud(t: f32) -> f32 {
 }
 
 /// When the first line parts.
-const SNAP: f32 = 46.9;
+const SNAP: f32 = 49.66;
 
 /// How far the other line has bent its engine.
 fn bend(t: f32) -> f32 {
@@ -2965,6 +3014,104 @@ fn ropes(s: &mut Scene, t: f32, people: &[Shown; MAX_PLAYERS]) {
     }
 }
 
+/// The body below the waist and above it, set for a cast: the hips down by
+/// `low`, the trunk bent `bend` forward, the head `up`; feet where `feet` says
+/// from where they were.
+fn stand(bones: &mut Query<&mut Transform, Without<Fighter>>, rig: [Entity; view::skeleton::JOINT_COUNT], low: f32, bend: f32, up: f32, feet: [Vec3; 2], w: f32) {
+    use view::skeleton::Joint;
+    let get = |bones: &Query<&mut Transform, Without<Fighter>>, j: Joint| bones.get(rig[j as usize]).map_or(Vec3::ZERO, |x| x.translation);
+    let was = [get(bones, Joint::FootL), get(bones, Joint::FootR)];
+    for (k, &e) in rig.iter().enumerate() {
+        let is_foot = [Joint::FootL, Joint::ToeL, Joint::FootR, Joint::ToeR].iter().any(|&j| j as usize == k);
+        if !is_foot && let Ok(mut x) = bones.get_mut(e) {
+            x.translation.y -= low * w;
+        }
+    }
+    for (n, leg) in [[Joint::ThighL, Joint::ShinL, Joint::FootL], [Joint::ThighR, Joint::ShinR, Joint::FootR]].into_iter().enumerate() {
+        let goal = was[n].lerp(feet[n], w);
+        let moved = goal - was[n];
+        // A foot set well back takes its knee to the ground.
+        let pole = if feet[n].z < -0.3 { Vec3::new(0.0, -1.0, 0.4) } else { Vec3::Z };
+        reach(bones, leg.map(|j| rig[j as usize]), goal, pole);
+        if let Ok(mut x) = bones.get_mut(rig[if n == 0 { Joint::ToeL } else { Joint::ToeR } as usize]) {
+            x.translation += moved;
+        }
+    }
+    let waist = get(bones, Joint::Spine);
+    let lean = Quat::from_rotation_x(bend * w);
+    for j in [Joint::Chest, Joint::Neck, Joint::Head, Joint::ClavicleL, Joint::ArmL, Joint::ForearmL, Joint::HandL, Joint::ClavicleR, Joint::ArmR, Joint::ForearmR, Joint::HandR] {
+        if let Ok(mut x) = bones.get_mut(rig[j as usize]) {
+            x.translation = waist + lean * (x.translation - waist);
+            x.rotation = lean * x.rotation;
+        }
+    }
+    let neck = get(bones, Joint::Neck);
+    let tip = Quat::from_rotation_x(-(up + bend * 0.7) * w);
+    for j in [Joint::Neck, Joint::Head] {
+        if let Ok(mut x) = bones.get_mut(rig[j as usize]) {
+            x.translation = neck + tip * (x.translation - neck);
+            x.rotation = tip * x.rotation;
+        }
+    }
+}
+
+/// The Elementalist hauling stone out of the ground.
+fn raising(bones: &mut Query<&mut Transform, Without<Fighter>>, rig: [Entity; view::skeleton::JOINT_COUNT], t: f32) {
+    use view::skeleton::Joint;
+    let w = ramp(t, 3.25, 3.55) * (1.0 - ramp(t, 5.3, 5.55));
+    if w <= 0.0 {
+        return;
+    }
+    let drag = ramp(t, 3.7, 4.3);
+    let shut = ramp(t, 4.3, 4.55);
+    let strain = ((t * 37.0).sin() * 0.012 + (t * 23.0).sin() * 0.008) * ramp(t, 3.8, 4.2);
+    let low = 0.34 - 0.2 * drag;
+    let bend = 0.55 * (1.0 - drag) - 0.14 * drag;
+    let side = |x: f32| Vec3::new(x, 0.09, 0.0);
+    let get = |bones: &Query<&mut Transform, Without<Fighter>>, j: Joint| bones.get(rig[j as usize]).map_or(Vec3::ZERO, |x| x.translation);
+    let l_is = (get(bones, Joint::ThighL).x - get(bones, Joint::ThighR).x).signum();
+    stand(bones, rig, low, bend, 0.3 * drag, [side(0.36 * l_is) + Vec3::Z * 0.16, side(-0.36 * l_is) - Vec3::Z * 0.14], w);
+    for arm in [[Joint::ArmL, Joint::ForearmL, Joint::HandL], [Joint::ArmR, Joint::ForearmR, Joint::HandR]] {
+        let (shoulder, hand) = (get(bones, arm[0]), get(bones, arm[2]));
+        let out = shoulder.x.signum();
+        let open = Vec3::new(out * 0.42, 0.55, 0.45);
+        let high = Vec3::new(out * 0.36, 1.32, 0.5);
+        let fist = Vec3::new(out * 0.07, 1.22, 0.36);
+        let goal = open.lerp(high, drag).lerp(fist, shut) + Vec3::Y * strain;
+        reach(bones, arm.map(|j| rig[j as usize]), hand.lerp(goal, w), Vec3::new(out, -0.6, -0.3));
+    }
+}
+
+/// The Blood mage: the hand out, the fist, the wrist turned and driven down,
+/// held there on one knee.
+fn bleeding(bones: &mut Query<&mut Transform, Without<Fighter>>, rig: [Entity; view::skeleton::JOINT_COUNT], t: f32) {
+    use view::skeleton::Joint;
+    let w = ramp(t, 6.45, 6.7) * (1.0 - ramp(t, 8.3, 8.65));
+    if w <= 0.0 {
+        return;
+    }
+    let drive = ramp(t, 7.25, 7.38);
+    let knee = ramp(t, 7.35, 7.85);
+    let shake = ((t * 41.0).sin() * 0.016 + (t * 29.0).cos() * 0.01) * drive;
+    let get = |bones: &Query<&mut Transform, Without<Fighter>>, j: Joint| bones.get(rig[j as usize]).map_or(Vec3::ZERO, |x| x.translation);
+    let l_is = (get(bones, Joint::ThighL).x - get(bones, Joint::ThighR).x).signum();
+    let front = Vec3::new(0.16 * l_is, 0.09, 0.14 + 0.16 * knee);
+    let back = Vec3::new(-0.18 * l_is, 0.09 + 0.05 * knee, -0.12 - 0.42 * knee);
+    stand(bones, rig, 0.06 + 0.42 * knee, 0.32 * drive, 0.05, [front, back], w);
+    for (n, arm) in [[Joint::ArmL, Joint::ForearmL, Joint::HandL], [Joint::ArmR, Joint::ForearmR, Joint::HandR]].into_iter().enumerate() {
+        let (shoulder, hand) = (get(bones, arm[0]), get(bones, arm[2]));
+        let out = shoulder.x.signum();
+        let goal = if n == 1 {
+            let held = shoulder + Vec3::new(0.0, -0.04, 0.54);
+            let down = Vec3::new(out * 0.12, 0.55 - 0.15 * knee, 0.52);
+            held.lerp(down, drive) + Vec3::new(shake, shake, 0.0)
+        } else {
+            shoulder + Vec3::new(out * 0.14, -0.52, -0.02)
+        };
+        reach(bones, arm.map(|j| rig[j as usize]), hand.lerp(goal, w), Vec3::new(out, -0.5, -0.4));
+    }
+}
+
 /// Two bones brought so that the hand (or foot) is at `goal`, the joint
 /// between them bent toward `pole`. All in the body's own space.
 fn reach(
@@ -3008,13 +3155,21 @@ fn limbs(
 ) {
     use view::skeleton::Joint;
     let t = film.t;
-    let Some(now) = play.past.last() else {
+    let Some(now) = play.now() else {
         return;
     };
     let cart = cart_at(t);
     for (f, root) in &bodies {
         let i = f.0;
         let tied = ramp(t, LASH[i] - 1.0, LASH[i] - 0.3);
+        if let Some(rig) = rigs.her(i, sim.cur.players[i].class) {
+            if i == ELEM {
+                raising(&mut bones, rig, t);
+            }
+            if i == BLOOD {
+                bleeding(&mut bones, rig, t);
+            }
+        }
         if tied <= 0.0 {
             continue;
         }
@@ -3392,8 +3547,12 @@ fn irons(s: &mut Scene, now: f32, t: f32, _people: &[Vec3; MAX_PLAYERS]) {
                     0.36,
                 );
             }
-            if age < 0.3 {
-                s.ball(Tone::Light, from, Vec3::splat(3.0 * (1.0 - age / 0.3)));
+            if introcut::on() && now > 30.55 && now < 31.2 {
+                let swing = ramp(now, 30.6, 30.9);
+                let grip = fall.transform_point(Vec3::new(5.6, DECK + 1.6, -2.3));
+                let head = (grip + Vec3::new(0.5, 1.3, 0.3)).lerp(from + dir * 0.8, swing);
+                s.bar(Form::Rod, Tone::Wood, grip, head, 0.1);
+                s.boxed(Tone::Iron, head, Vec3::new(0.12, 0.45, 0.5), Quat::from_rotation_x(0.6));
             }
             // What is left on the iron drops away.
             let k = ramp(age, 0.0, 0.8);
