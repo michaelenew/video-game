@@ -1195,23 +1195,7 @@ impl Land {
                         up,
                     );
                 }
-                // Sheets that came down flat further off.
-                if i % 3 == 0 {
-                    let far = at + dir * (10.0 + 4.0 * hash(i, 88));
-                    let k = ((t - when - 0.05) / (0.8 + 0.3 * hash(i, 89))).clamp(0.0, 1.0);
-                    let p = mid.lerp(far, k);
-                    let y = 4.0 * k * (1.0 - k) * (5.0 + 5.0 * hash(i, 90)) + 0.15;
-                    let turn = Quat::from_rotation_y(hash(i, 91) * 6.0)
-                        * Quat::from_rotation_x((1.0 - k) * 4.0 + 0.08);
-                    out.0.push((
-                        self.sheets[i as usize % 4].clone(),
-                        Transform {
-                            translation: Vec3::new(p.x, y, p.y),
-                            rotation: turn,
-                            scale: Vec3::new(3.4, 0.7, 2.8),
-                        },
-                    ));
-                }
+
             }
         }
         for (n, m) in s.slams.iter().enumerate() {
