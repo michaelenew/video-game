@@ -2151,11 +2151,8 @@ fn draw(
             ropes(&mut s, t, people);
         }
         moves(&mut s, t, warp_moves(t), &at);
-        let stood = play
-            .past
-            .get((4.35 * 60.0) as usize)
-            .or(play.past.last())
-            .map_or(at[ELEM], |f| f[ELEM].at); // introcast
+        // The Elementalist stands at her spot (country metres) as she casts.
+        let stood = Vec3::new(14.9 - run(3.4), 0.0, 7.3); // introcast
         commands.queue(super::introcast::show(
             std::mem::take(&mut s.1),
             ORIGIN,
