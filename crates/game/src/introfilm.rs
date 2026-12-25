@@ -92,7 +92,7 @@ impl Plugin for IntroPlugin {
         )
         .add_systems(
             PostUpdate,
-            (camera, cast_looks, hide_arena).before(bevy::transform::TransformSystem::TransformPropagate),
+            (camera, cast_looks, hide_arena, own_words).before(bevy::transform::TransformSystem::TransformPropagate),
         )
         .add_systems(Last, shoot);
     }
@@ -768,28 +768,29 @@ fn setup(
 
 fn caption(
     film: Res<Film>,
-    mut words: Query<(&mut Text, &ChildOf), With<Words>>,
+    mut words: Query<&mut Text, With<Words>>,
     mut black: Query<&mut BackgroundColor, With<Black>>,
-    mut seen: Query<&mut Visibility>,
 ) {
     let t = film.t;
     let line = [
-        (2.0, 6.8, "MAREN: There she is. Stations. Recruit, on the cart and hold on to something."),
-        (24.4, 26.4, "MAREN: Irons!"),
-        (30.0, 34.0, "DACE: First notch, Recruit! Hold on to it!"),
-        (44.6, 48.0, "MAREN: Cut the lines. Cut them! Axes, cut us loose!"),
+        (2.0, 5.5, "There she is. Stations."),
+        (24.4, 26.6, "Irons!"),
+        (44.8, 47.8, "Cut the lines. Cut them!"),
     ]
     .iter()
     .find(|(a, b, _)| t >= *a && t < *b)
     .map_or("", |(_, _, s)| s);
-    for (mut text, up) in &mut words {
+    for mut text in &mut words {
         **text = line.to_string();
-        if let Ok(mut s) = seen.get_mut(up.parent()) {
-            *s = Visibility::Visible;
-        }
     }
     for mut b in &mut black {
         b.0 = Color::srgba(0.0, 0.0, 0.0, ramp(t, 53.6, 54.9));
+    }
+}
+
+fn own_words(mut mine: Query<&mut Visibility, Or<(With<Black>, With<Caption>)>>) {
+    for mut seen in &mut mine {
+        *seen = Visibility::Visible;
     }
 }
 
