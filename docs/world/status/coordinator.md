@@ -2816,3 +2816,23 @@ Underfall round 13 goes now.
   first line on the page: Systems', next week.
 - Next in the gate: Look's offer 33 (e276d3ad), the kill and six
   kinds of hit.
+
+## 2026-12-25 00:18 UTC — Look's offer 33 merged: the kill and six kinds of hit
+
+- Merged whole: e276d3ad. My gate on the line a414212f: PASS 763 s,
+  3,663 passed, TIMING OK.
+- The kill is drawn its own way; cut, blunt, pierce, from below,
+  lightning and finisher each have their own burst. Which move is
+  which kind: `docs/world/look22/hits/README.md`, for the owner to
+  correct. The tree's roots repainted.
+- With this the owner's ask for the week is on the line: the HUD,
+  damage numbers, thin bars, hit reactions.
+- NOT done: the burst starts a frame or two after the number; on the
+  page only a cut and a hammer were seen; frame time in a crowd of
+  hits is not measured; no person has played any of it; no page load
+  of this merged head.
+- The fleet is stopped for the week. Open for the reset (26 Dec
+  01:00Z): blind walks of the new climb start, the teacher and the
+  tree; the pool (waits on the owner in Creature's session);
+  "Click to take the mouse" over the hunter's first line; the great
+  fall's frame cost; the Shelf.
