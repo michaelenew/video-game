@@ -93,7 +93,7 @@ impl Plugin for IntroPlugin {
         )
         .add_systems(
             PostUpdate,
-            (camera, cast_looks, hide_arena, own_words, lantern)
+            (camera, (cast_looks, limbs).chain(), hide_arena, own_words, lantern)
                 .before(bevy::transform::TransformSystem::TransformPropagate),
         )
         .add_systems(Last, shoot);
@@ -544,9 +544,11 @@ const STARTS: [(f32, f32); MAX_PLAYERS] = [
 /// The mast's foot on the deck (the cart's frame).
 const MAST: Vec3 = Vec3::new(-1.5, DECK, 0.0);
 /// When each has the rope hauled tight: Maren first, the recruit last.
-const LASH: [f32; MAX_PLAYERS] = [12.3, 11.6, 11.4, 11.9, 11.2, 10.9, 11.7, 11.1];
+const LASH: [f32; MAX_PLAYERS] = [12.4, 12.0, 11.4, 12.2, 11.2, 10.9, 11.5, 11.1];
 /// Where round the mast each stands, in degrees from ahead toward +z.
-const RING: [f32; MAX_PLAYERS] = [145.0, -40.0, 95.0, -85.0, -130.0, 45.0, 0.0, -175.0];
+const RING: [f32; MAX_PLAYERS] = [125.0, -40.0, 80.0, -85.0, -130.0, 35.0, 0.0, -175.0];
+/// The two still hauling while the others brace.
+const HAULERS: [usize; 2] = [ELEM, REAVER];
 
 /// A person's place against the mast, on the deck.
 fn spot(seat: usize) -> Vec2 {
@@ -576,13 +578,14 @@ fn swing(lean: &mut Vec2, rate: &mut Vec2, t: f32, own: u32, stiff: f32) {
     for (n, &(at, hard)) in KNOCKS.iter().enumerate() {
         if ((t - at) * 60.0).floor() == 0.0 {
             let side = if (n as u32 + own / 3) % 2 == 0 { 1.0 } else { -1.0 };
-            *rate += Vec2::new(0.55, 0.45 * side) * hard * (0.8 + 0.4 * hash(own, 131));
+            *rate += Vec2::new(0.7, 0.6 * side) * hard * (0.5 + 1.0 * hash(own, 131));
         }
     }
     let w = std::f32::consts::TAU / 1.2 * stiff;
-    let pull = (pushed(t) - *lean) * w * w - *rate * 2.0 * 0.2 * w;
+    let gain = 0.9 + 0.9 * hash(own, 134);
+    let pull = (pushed(t) * gain - *lean) * w * w - *rate * 2.0 * 0.2 * w;
     *rate += pull * dt;
-    *lean = (*lean + *rate * dt).clamp(Vec2::splat(-0.32), Vec2::splat(0.32));
+    *lean = (*lean + *rate * dt).clamp(Vec2::splat(-0.44), Vec2::splat(0.44));
 }
 
 /// The dip of the knees at a slam.
@@ -715,6 +718,9 @@ struct Shown {
     air: bool,
     /// How far the knees have given.
     dip: f32,
+    /// The way they face, and their lean on the spring.
+    yaw: f32,
+    lean: Vec2,
 }
 
 /// The film's own running of the people.
@@ -884,9 +890,12 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
             let held = spot(i);
             local = local.lerp(Vec3::new(held.x, local.y, held.y), ramp(t, LASH[i] - 0.5, LASH[i] + 0.1));
         }
-        let lag = 0.05 + 0.15 * hash(i as u32, 132);
-        swing(&mut play.lean[i], &mut play.rate[i], t - lag, i as u32 + 1, 0.9 + 0.2 * hash(i as u32, 133));
+        let lag = 0.05 + 0.22 * hash(i as u32, 132);
+        swing(&mut play.lean[i], &mut play.rate[i], t - lag, i as u32 + 1, 0.75 + 0.5 * hash(i as u32, 133));
         let tied = if proof { 0.0 } else { ramp(t, LASH[i] - 0.2, LASH[i] + 0.4) };
+        let haul = if !proof && HAULERS.contains(&i) { ramp(t, LASH[i] - 1.0, LASH[i] - 0.6) * (1.0 - ramp(t, LASH[i], LASH[i] + 0.3)) } else { 0.0 };
+        let tug = Vec3::new(-(t * 8.0).sin().abs() * 0.16, 0.0, 0.0);
+        play.lean[i] += Vec2::new(tug.x, 0.0) * haul * 0.12;
         let carried = cart.transform_point(local);
         let mut at = local.lerp(carried, w_on);
         at.y += if proof {
@@ -898,6 +907,8 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
             at,
             turn: Quat::IDENTITY.slerp(cart.rotation, w_on) * Quat::IDENTITY.slerp(leaning(play.lean[i]), tied),
             dip: dip(t - lag) * tied,
+            yaw: play.yaw[i],
+            lean: play.lean[i] * tied,
             went: step,
             busy: attacking || !p.grounded,
             air: !p.grounded,
@@ -1064,7 +1075,7 @@ fn view(play: &Play, t: f32) -> Transform {
             (25.0, [0.08, 3.8, 1.2]),
             (26.4, [-0.17, 4.6, 1.8]),
             (28.6, [-0.08, 4.2, 1.5]),
-            (30.2, [0.18, 4.0, 1.2]),
+            (30.2, [0.5, 4.0, 1.2]),
             (31.8, [-0.20, 4.4, 1.7]),
             (35.0, [-0.60, 4.6, 1.9]),
         ],
@@ -1087,7 +1098,7 @@ fn view(play: &Play, t: f32) -> Transform {
     let frame = ((t * 60.0).round() as usize).clamp(1, play.past.len()) - 1;
     let self_ = play.past[frame][RECRUIT];
     let head = self_.turn * Vec3::Y * 1.65;
-    let held = self_.at + Vec3::Y * 1.65 + (head - Vec3::Y * 1.65) * 0.4 + Vec3::new(-2.3, 0.85, 1.6);
+    let held = self_.at + Vec3::Y * 1.65 + (head - Vec3::Y * 1.65) * 0.4 + Vec3::new(-2.5, 0.9, 0.45);
     eye = eye.lerp(held, tied);
     let turn = if proof {
         Quat::IDENTITY
@@ -1352,8 +1363,6 @@ fn cast_looks(
     }
     for (f, mut tr) in &mut bodies {
         shift(&mut tr, moved[f.0]);
-        let d = now[f.0].dip;
-        tr.scale = Vec3::new(1.0 + 0.05 * d, 1.0 - 0.1 * d, 1.0 + 0.05 * d);
     }
 }
 
@@ -1427,8 +1436,9 @@ enum Tone {
     FarGrey,
     BearRim,
     Murk,
+    Hemp,
 }
-const TONES: usize = 24;
+const TONES: usize = 25;
 const COLOURS: [[f32; 4]; TONES] = [
     [0.34, 0.43, 0.21, 1.0],
     [0.40, 0.46, 0.22, 1.0],
@@ -1454,6 +1464,7 @@ const COLOURS: [[f32; 4]; TONES] = [
     [0.27, 0.26, 0.31, 1.0],
     [0.15, 0.45, 1.0, 0.18],
     [0.02, 0.01, 0.06, 0.55],
+    [0.17, 0.11, 0.06, 1.0],
 ];
 
 #[derive(Resource)]
@@ -2468,28 +2479,177 @@ fn cart(s: &mut Scene, now: f32, t: f32, lean: [Vec2; 2]) {
 fn hoop(s: &mut Scene, at: Vec3, turn: Quat, wide: f32) {
     let p = |i: u32| at + turn * (Quat::from_rotation_y(i as f32 / 8.0 * std::f32::consts::TAU) * Vec3::X * wide);
     for i in 0..8 {
-        s.bar(Form::Rod, Tone::Line, p(i), p(i + 1), 0.05);
+        s.bar(Form::Rod, Tone::Hemp, p(i), p(i + 1), 0.045);
     }
 }
 
-/// Each throws a turn of rope round the mast and hauls it tight.
+/// Where a body's rope goes: the waist, its side and front, and the mast end.
+fn roped(p: &Shown, cart: &Transform, seat: usize) -> (Vec3, Vec3, Vec3, Vec3) {
+    let waist = p.at + p.turn * Vec3::Y * (1.02 - 0.16 * p.dip);
+    let side = p.turn * Vec3::new(-p.yaw.sin(), 0.0, p.yaw.cos());
+    let front = p.turn * Vec3::new(p.yaw.cos(), 0.0, p.yaw.sin());
+    let toward = (spot(seat) - Vec2::new(MAST.x, MAST.z)).normalize_or(Vec2::X);
+    let on = cart.transform_point(MAST + Vec3::new(toward.x * 0.32, 1.15, toward.y * 0.32));
+    (waist, side, front, on)
+}
+
+/// Two turns of tarred hemp hard round each waist, a knot, and lines to the
+/// timber that go taut as the body swings away and sag as it comes back.
 fn ropes(s: &mut Scene, t: f32, people: &[Shown; MAX_PLAYERS]) {
     let cart = cart_at(t);
     for (i, p) in people.iter().enumerate() {
-        let thrown = ramp(t, LASH[i] - 0.7, LASH[i]);
+        let thrown = ramp(t, LASH[i] - 0.8, LASH[i]);
         if thrown <= 0.0 {
             continue;
         }
-        let waist = p.at + p.turn * Vec3::Y * (1.02 - 0.1 * p.dip);
-        let toward = (spot(i) - Vec2::new(MAST.x, MAST.z)).normalize_or(Vec2::X);
-        let on = cart.transform_point(MAST + Vec3::new(toward.x * 0.32, 1.15, toward.y * 0.32));
-        // Out round the far side first, then home.
-        let out = Vec3::new(-toward.y, 0.0, toward.x) * 1.1 * (std::f32::consts::PI * thrown).sin();
-        let end = waist.lerp(on, thrown) + out;
-        s.bar(Form::Rod, Tone::Line, waist, end, 0.055);
-        hoop(s, waist, p.turn, 0.34);
+        let (waist, side, front, on) = roped(p, &cart, i);
+        for up in [-0.025f32, 0.03] {
+            let at = |k: u32| {
+                let a = k as f32 / 10.0 * std::f32::consts::TAU;
+                waist + Vec3::Y * up + side * a.cos() * 0.195 + front * a.sin() * 0.155
+            };
+            for k in 0..10 {
+                s.bar(Form::Rod, Tone::Hemp, at(k), at(k + 1), 0.035);
+            }
+        }
+        let near = if (on - waist).dot(side) > 0.0 { 1.0 } else { -1.0 };
+        let knot = waist + side * near * 0.21;
+        s.ball(Tone::Hemp, knot, Vec3::splat(0.1));
+        let lean = Vec3::new(p.lean.x, 0.0, p.lean.y);
+        for edge in [-1.0f32, 1.0] {
+            let from = waist + side * edge * 0.19 - front * 0.07;
+            // Out round the far side first, then home.
+            let toward = (spot(i) - Vec2::new(MAST.x, MAST.z)).normalize_or(Vec2::X);
+            let out = Vec3::new(-toward.y, 0.0, toward.x) * edge * 0.9 * (std::f32::consts::PI * thrown).sin();
+            let end = from.lerp(on + side * edge * 0.12, thrown) + out;
+            let slack = (0.1 + lean.dot(side * edge) * 0.8).clamp(0.0, 0.3) * thrown;
+            let mid = from.lerp(end, 0.5) - Vec3::Y * slack;
+            s.bar(Form::Rod, Tone::Hemp, from, mid, 0.035);
+            s.bar(Form::Rod, Tone::Hemp, mid, end, 0.035);
+        }
         if thrown >= 1.0 {
-            hoop(s, cart.transform_point(MAST + Vec3::Y * (0.9 + 0.07 * i as f32)), cart.rotation, 0.37);
+            hoop(s, cart.transform_point(MAST + Vec3::Y * (0.92 + 0.055 * i as f32)), cart.rotation, 0.33);
+        }
+    }
+}
+
+/// Two bones brought so that the hand (or foot) is at `goal`, the joint
+/// between them bent toward `pole`. All in the body's own space.
+fn reach(bones: &mut Query<&mut Transform, Without<Fighter>>, chain: [Entity; 3], goal: Vec3, pole: Vec3) {
+    let Ok([mut a, mut b, mut c]) = bones.get_many_mut(chain) else {
+        return;
+    };
+    let (root, mid, end) = (a.translation, b.translation, c.translation);
+    let (one, two) = ((mid - root).length(), (end - mid).length());
+    let to = goal - root;
+    let far = to.length().clamp((one - two).abs() + 0.01, one + two - 0.005);
+    let n = to.normalize_or(Vec3::NEG_Y);
+    let along = (one * one - two * two + far * far) / (2.0 * far);
+    let off = (pole - n * pole.dot(n)).normalize_or(Vec3::X);
+    let joint = root + n * along + off * (one * one - along * along).max(0.0).sqrt();
+    let tip = root + n * far;
+    let first = Quat::from_rotation_arc((mid - root).normalize(), (joint - root).normalize());
+    let second = Quat::from_rotation_arc((end - mid).normalize(), (tip - joint).normalize());
+    a.rotation = first * a.rotation;
+    b.translation = joint;
+    b.rotation = second * b.rotation;
+    c.translation = tip;
+    c.rotation = second * c.rotation;
+}
+
+/// The lashed bodies' limbs: knees giving under level heads, a hand on the
+/// line, two hauling, and Maren's one order.
+fn limbs(
+    film: Res<Film>,
+    sim: Res<Sim>,
+    play: NonSend<Play>,
+    rigs: Res<crate::models::Rigs>,
+    bodies: Query<(&Fighter, &Transform)>,
+    mut bones: Query<&mut Transform, Without<Fighter>>,
+) {
+    use view::skeleton::Joint;
+    let t = film.t;
+    let Some(now) = play.past.last() else {
+        return;
+    };
+    let cart = cart_at(t);
+    for (f, root) in &bodies {
+        let i = f.0;
+        let tied = ramp(t, LASH[i] - 1.0, LASH[i] - 0.3);
+        if tied <= 0.0 {
+            continue;
+        }
+        let Some(rig) = rigs.her(i, sim.cur.players[i].class) else {
+            continue;
+        };
+        let bone = |j: Joint| rig[j as usize];
+        let at = |bones: &Query<&mut Transform, Without<Fighter>>, j: Joint| bones.get(rig[j as usize]).map_or(Vec3::ZERO, |x| x.translation);
+        let p = now[i];
+        let back = root.rotation.inverse();
+        let local = |w: Vec3| back * (w - root.translation);
+        // Knees: everything above the feet comes down, the feet stay, wide.
+        let feet = [at(&bones, Joint::FootL), at(&bones, Joint::FootR)];
+        let toes = at(&bones, Joint::ToeL) - feet[0];
+        let ahead = toes.with_y(0.0).normalize_or(Vec3::Z);
+        let across = (at(&bones, Joint::ThighR) - at(&bones, Joint::ThighL)).with_y(0.0).normalize_or(Vec3::X);
+        let low = tied * (0.07 + 0.2 * p.dip);
+        for (k, &e) in rig.iter().enumerate() {
+            let is_foot = [Joint::FootL, Joint::ToeL, Joint::FootR, Joint::ToeR].iter().any(|&j| j as usize == k);
+            if !is_foot && let Ok(mut x) = bones.get_mut(e) {
+                x.translation.y -= low;
+            }
+        }
+        for (n, leg) in [[Joint::ThighL, Joint::ShinL, Joint::FootL], [Joint::ThighR, Joint::ShinR, Joint::FootR]].into_iter().enumerate() {
+            let goal = feet[n] + across * (if n == 0 { -0.14 } else { 0.14 }) * tied;
+            reach(&mut bones, leg.map(bone), goal, ahead);
+            let toe = bone(if n == 0 { Joint::ToeL } else { Joint::ToeR });
+            if let Ok(mut x) = bones.get_mut(toe) {
+                x.translation += across * (if n == 0 { -0.14 } else { 0.14 }) * tied;
+            }
+        }
+        // The head stays nearly level while the chest goes.
+        let yaw = p.turn.inverse() * root.rotation;
+        let lean = leaning(p.lean);
+        let level = Quat::IDENTITY.slerp(yaw.inverse() * lean.inverse() * yaw, 0.8);
+        let neck = at(&bones, Joint::Neck);
+        for j in [Joint::Neck, Joint::Head] {
+            if let Ok(mut x) = bones.get_mut(bone(j)) {
+                x.translation = neck + level * (x.translation - neck);
+                x.rotation = level * x.rotation;
+            }
+        }
+        // Hands: on the line by the hip that is nearer the mast.
+        let (waist, side, front, on) = roped(&p, &cart, i);
+        let near = if (on - waist).dot(side) > 0.0 { 1.0 } else { -1.0 };
+        let held = local((waist + side * near * 0.2 - front * 0.07).lerp(on, 0.18) - Vec3::Y * 0.03);
+        let arms = [[Joint::ArmL, Joint::ForearmL, Joint::HandL], [Joint::ArmR, Joint::ForearmR, Joint::HandR]];
+        let hook = usize::from((at(&bones, Joint::ArmR) - held).length() < (at(&bones, Joint::ArmL) - held).length());
+        let free = 1 - hook;
+        let hauling = HAULERS.contains(&i) && t < LASH[i];
+        for n in 0..2 {
+            let shoulder = at(&bones, arms[n][0]);
+            let hand = at(&bones, arms[n][2]);
+            let out = across * if n == 0 { -1.0 } else { 1.0 };
+            let goal = if hauling {
+                // Hand over hand, the whole back in it.
+                let pull = (t * 8.0 + n as f32 * 2.6).sin();
+                local(waist + front * (0.4 + 0.22 * pull) + side * (n as f32 - 0.5) * 0.12 + Vec3::Y * 0.12)
+            } else if n == hook {
+                held
+            } else {
+                // The other on the turns at the belly.
+                local(waist + front * 0.2 + Vec3::Y * 0.04)
+            };
+            reach(&mut bones, arms[n].map(bone), hand.lerp(goal, tied), out - ahead * 0.6);
+            // Maren's one order: out toward the tail.
+            let order = ramp(t, 14.5, 14.9) * (1.0 - ramp(t, 16.3, 16.8));
+            if i == MAREN && n == free && order > 0.0 {
+                let tail = ORIGIN + tail_point(t, 0.85);
+                let to = local(tail) - shoulder;
+                let goal = shoulder + to.normalize_or(ahead) * 0.9;
+                let from = at(&bones, arms[n][2]);
+                reach(&mut bones, arms[n].map(bone), from.lerp(goal, order), Vec3::NEG_Y);
+            }
         }
     }
 }
