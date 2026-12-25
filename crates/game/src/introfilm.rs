@@ -1376,6 +1376,9 @@ fn view(play: &Play, t: f32) -> Transform {
     let at_head = cart_at(t).transform_point(MAST + Vec3::new(0.25, 2.75, -1.35));
     let turning = ramp(t, 21.0, 22.7) * (1.0 - ramp(t, 30.4, 31.6));
     eye = eye.lerp(held.lerp(at_head, turning), tied);
+    // Coming back round, a step further off the mast.
+    let off = (eye - cart_at(t).transform_point(MAST)).with_y(0.0).normalize_or(-Vec3::X);
+    eye += off * ramp(t, 29.6, 30.6) * (1.0 - ramp(t, 31.8, 32.6)) * if proof { 0.0 } else { 1.0 };
     let turn = if proof {
         Quat::IDENTITY
     } else {
@@ -1414,7 +1417,9 @@ fn view(play: &Play, t: f32) -> Transform {
     if going > 0.0 && !proof {
         let cart = cart_at(t);
         let from = cart.transform_point(Vec3::new(-8.6, DECK + 4.6, 2.3));
-        let to = cart.transform_point(Vec3::new(4.0, DECK + 0.2, 0.0));
+        // Once, up to the ragged hole they came through.
+        let up_there = ramp(t, 34.1, 34.6) * (1.0 - ramp(t, 35.1, 35.55));
+        let to = cart.transform_point(Vec3::new(4.0, DECK + 0.2, 0.0)).lerp(Vec3::new(2.0, 0.0, 6.0), up_there);
         let end = Transform::from_translation(ORIGIN + from + shake).looking_at(ORIGIN + to + shake, cart.rotation * Vec3::Y);
         tr.translation = tr.translation.lerp(end.translation, going);
         tr.rotation = tr.rotation.slerp(end.rotation, going);
@@ -1636,7 +1641,10 @@ fn cast_looks(
     sim: Res<Sim>,
     play: NonSend<Play>,
     mut arms: Query<(&ArmsMesh, &mut Transform, &mut Visibility), Without<Fighter>>,
-    mut scythes: Query<(&ScytheMesh, &mut Transform, &mut Visibility), (Without<Fighter>, Without<ArmsMesh>)>,
+    mut scythes: Query<
+        (&ScytheMesh, &mut Transform, &mut Visibility),
+        (Without<Fighter>, Without<ArmsMesh>),
+    >,
     mut spells: Query<
         &mut Visibility,
         (
@@ -1668,7 +1676,10 @@ fn cast_looks(
     };
     let eye = view(&play, t).translation;
     for (a, mut tr, mut seen) in &mut arms {
-        if a.owner == RECRUIT || (moved[a.owner].1.distance(eye) < 5.0 && t < 10.0) || t > LASH[a.owner] - 1.0 {
+        if a.owner == RECRUIT
+            || (moved[a.owner].1.distance(eye) < 5.0 && t < 10.0)
+            || t > LASH[a.owner] - 1.0
+        {
             *seen = Visibility::Hidden;
         }
         shift(&mut tr, moved[a.owner]);

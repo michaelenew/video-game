@@ -13,10 +13,14 @@ SHOW = [("pelvis_tip", "hip on the standing side up, degrees"), ("pelvis_turn", 
 def cycles(path, least):
     m = measure(path); out = []
     if m is None: return out
+    # Ours: only once the start is behind it.
+    first = 1.1 if path.endswith(".run") else 0
     P = m["P"]; up = np.array([0, 1.0, 0])
     for s, o in (("Left", "Right"), ("Right", "Left")):
         for a, b in zip(m[s + "down"], m[s + "down"][1:]):
-            i, j = a[0], b[0]; sp = m["speed"][i:j]
+            i, j = a[0], b[0]
+            if i * m["dt"] < first: continue
+            sp = m["speed"][i:j]
             if j - i < 50 or sp.mean() < least or sp.max() - sp.min() > 0.25 * sp.mean(): continue
             d = m["hip"][j] - m["hip"][i]; d[1] = 0; d /= np.linalg.norm(d); left = np.cross(up, d) * (1 if s == "Left" else -1)
             g = np.linspace(i, j, 21); at = lambda k: np.stack([np.interp(g, np.arange(len(P[k])), P[k][:, c]) for c in range(3)], -1)

@@ -39,11 +39,11 @@ const R: f32 = 0.115;
 pub fn clips() -> Vec<Recipe> {
     vec![
         idle(),
-        walk(Clip::WalkForward, Travel::Forward),
+        recorded(Clip::WalkForward, &super::recorded::WALK),
         walk(Clip::WalkBack, Travel::Back),
         walk(Clip::WalkLeft, Travel::Left),
         walk(Clip::WalkRight, Travel::Right),
-        run(Clip::RunForward, Travel::Forward),
+        recorded(Clip::RunForward, &super::recorded::RUN),
         run(Clip::RunBack, Travel::Back),
         run(Clip::RunLeft, Travel::Left),
         run(Clip::RunRight, Travel::Right),
@@ -219,7 +219,6 @@ fn walk(clip: Clip, travel: Travel) -> Recipe {
         alternate: !matches!(travel, Travel::Left | Travel::Right),
         ahead: 0.38,
         knee: &WALK_KNEE,
-        swing: None,
         flight: None,
         sway: 0.022,
         kick: 0.0,
@@ -330,7 +329,6 @@ fn walk(clip: Clip, travel: Travel) -> Recipe {
 fn run(clip: Clip, travel: Travel) -> Recipe {
     let cycle = clip.length() as f32;
     let half = (cycle * 0.5).round();
-    let ahead = matches!(travel, Travel::Forward);
     let step = Step {
         travel,
         cycle,
@@ -357,8 +355,7 @@ fn run(clip: Clip, travel: Travel) -> Recipe {
         run_in: 0.16,
         alternate: !matches!(travel, Travel::Left | Travel::Right),
         ahead: 0.36,
-        knee: if ahead { &RUN_KNEE_AHEAD } else { &RUN_KNEE },
-        swing: ahead.then_some(&RUN_SWING[..]),
+        knee: &RUN_KNEE,
         flight: Some(RUN_STRIDE / RUN_AT),
         sway: 0.01,
         kick: 1.0,
@@ -372,9 +369,7 @@ fn run(clip: Clip, travel: Travel) -> Recipe {
     // A runner leans a little from the ankles, not from the waist: five to
     // ten degrees at this speed.
     let lean = match travel {
-        // With the four degrees `view::lean` carries at speed, the eight or
-        // nine people run at.
-        Travel::Forward => 4.0,
+        Travel::Forward => 7.0,
         Travel::Back => -6.0,
         _ => 3.0,
     };
@@ -432,62 +427,6 @@ fn run(clip: Clip, travel: Travel) -> Recipe {
         .shoulder_r(-46.0, 10.0, 0.0)
         .elbow_r(95.0);
 
-    // **Forward, the upper body is people's** (2026-12-25), measured from
-    // recordings (`docs/world/look22/running`): the arms work mostly behind
-    // the body, the elbow closing as the hand comes through; they turn round
-    // well before the feet do, so an arm is already on its way back when the
-    // other foot lands. The shoulders turn half as far as they did, the
-    // pelvis hardly at all, and the face stays level.
-    let (contact, absorb, drive, flight) = if ahead {
-        // Seen from behind and above, each in degrees and in the world: how
-        // far the pelvis tips up on the left, turns its left side ahead, and
-        // the shoulders lean left and turn their left side ahead. The waist
-        // is what is between the two: a pelvis that drops under a level
-        // chest, and turns against it, is what a run looks like from the
-        // back, and a trunk that goes about in one piece is what stiff is.
-        let torso = |[tip, turn]: [f32; 2], [lean_left, shoulders]: [f32; 2], nod: f32| {
-            let (side, twist) = (lean_left + tip, shoulders - turn);
-            Pose::rest()
-                .hips(0.0, 0.0, 0.02)
-                .root(0.0, -tip, turn)
-                .spine(lean, side * 0.6, twist * 0.4)
-                .chest(lean * 0.25, side * 0.4, twist * 0.6)
-                .head(-lean * 1.25 + nod, -lean_left * 0.6, -shoulders * 0.85)
-        };
-        // The upper arm forward, the elbow off the ribs, the forearm turned
-        // in across the body, the elbow's bend.
-        let arms = |p: Pose, l: [f32; 4], r: [f32; 4]| {
-            p.shoulder_l(l[0], l[1], l[2])
-                .elbow_l(l[3])
-                .shoulder_r(r[0], r[1], r[2])
-                .elbow_r(r[3])
-        };
-        (
-            arms(
-                torso([-3.0, -3.0], [0.5, -9.0], 1.0),
-                [-46.0, 3.0, 0.0, 84.0],
-                [-2.0, 16.0, -12.0, 100.0],
-            ),
-            arms(
-                torso([5.0, -4.5], [3.0, -6.0], 2.0),
-                [-36.0, 7.0, 0.0, 86.0],
-                [-12.0, 12.0, -8.0, 94.0],
-            ),
-            arms(
-                torso([7.0, -1.0], [3.5, 4.0], 0.0),
-                [-3.0, 13.0, -8.0, 98.0],
-                [-38.0, 4.0, 0.0, 84.0],
-            ),
-            arms(
-                torso([6.0, 2.5], [1.5, 10.0], -1.0),
-                [6.0, 18.0, -12.0, 104.0],
-                [-48.0, 0.0, 0.0, 82.0],
-            ),
-        )
-    } else {
-        (contact, absorb, drive, flight)
-    };
-
     let shapes = [
         (0.0, contact),
         (f_absorb, absorb),
@@ -497,17 +436,7 @@ fn run(clip: Clip, travel: Travel) -> Recipe {
 
     Recipe {
         clip,
-        // The measured one has a body's own lateness in it already.
-        looseness: if ahead {
-            Looseness {
-                root: Feel::new(0.5, 1.0),
-                legs: Feel::new(0.5, 1.0),
-                arms: Feel::new(1.2, 0.8),
-                ..Looseness::STRIDE
-            }
-        } else {
-            Looseness::STRIDE
-        },
+        looseness: Looseness::STRIDE,
         notes: format!(
             "A committed sprint {}. The shape that matters is flight: both feet \
              off the ground, hips at their highest. The stance shapes are close \
@@ -516,6 +445,62 @@ fn run(clip: Clip, travel: Travel) -> Recipe {
             travel.name()
         ),
         keys: step.keys(&shapes, half, cycle),
+    }
+}
+
+/// **A clip out of a person's own stride** ([`super::recorded`]), a key a
+/// frame: the body as it was, the feet where the ground our stride covers
+/// needs them.
+fn recorded(clip: Clip, rows: &[[f32; 33]]) -> Recipe {
+    let keys = rows
+        .iter()
+        .enumerate()
+        .map(|(f, r)| {
+            let arm = |a: &[f32]| (a[0], a[1], a[2], a[3]);
+            let ((ls, lp, lt, le), (rs, rp, rt, re)) = (arm(&r[15..19]), arm(&r[19..23]));
+            let mut pose = Pose::rest()
+                .hips(r[0], r[1], r[2])
+                .root(r[3], r[4], r[5])
+                .spine(r[6], r[7], r[8])
+                .chest(r[9], r[10], r[11])
+                .neck(r[12] * 0.35, r[13] * 0.35, r[14] * 0.35)
+                .head(r[12] * 0.65, r[13] * 0.65, r[14] * 0.65)
+                .shoulder_l(ls, lp, lt)
+                .elbow_l(le)
+                .shoulder_r(rs, rp, rt)
+                .elbow_r(re)
+                .plant_l([r[23], r[24], r[25]])
+                .plant_r([r[28], r[29], r[30]]);
+            for (left, foot) in [(true, &r[23..28]), (false, &r[28..33])] {
+                let (height, point, down) = (foot[1] - GROUND, foot[3], foot[4] > 0.5);
+                pose = match (left, down) {
+                    // Flat while the heel is down, up on the toe after.
+                    (true, true) if height < 0.012 => pose.level_l(),
+                    (false, true) if height < 0.012 => pose.level_r(),
+                    (true, true) => pose.toe_floor_l(),
+                    (false, true) => pose.toe_floor_r(),
+                    (true, false) => pose.ankle_l(point, 0.0, 0.0),
+                    (false, false) => pose.ankle_r(point, 0.0, 0.0),
+                };
+            }
+            Key::eased(f as u16, pose, Ease::LINEAR)
+        })
+        .collect();
+    // A person's lateness is in the recording already: hardly any of ours.
+    let near = Feel::new(0.4, 1.0);
+    let looseness = Looseness {
+        root: near,
+        spine: near,
+        chest: near,
+        head: near,
+        arms: near,
+        legs: near,
+    };
+    Recipe {
+        clip,
+        keys,
+        looseness,
+        notes: "A person's own stride, from motion capture, fitted to this body.".into(),
     }
 }
 
@@ -558,9 +543,6 @@ struct Step {
     /// The standing knee's bend through stance, `(fraction of stance,
     /// degrees)`: what decides how high the hips ride (`hip_height`).
     knee: &'static [(f32, f32)],
-    /// The swinging leg as joint angles, `(how far through the swing, hip
-    /// forward, knee bent)`, instead of the arc `foot` works out.
-    swing: Option<&'static [(f32, f32, f32)]>,
     /// Seconds a cycle takes at the speed the clip is played at full weight,
     /// if the gait has a flight: the hips follow gravity while no foot is
     /// down.
@@ -587,50 +569,6 @@ const WALK_KNEE: [(f32, f32); 6] = [
 /// And a run's: landing at about twenty degrees, sinking to forty-odd at
 /// mid-stance -- the spring of the stride -- and opening again to drive off.
 const RUN_KNEE: [(f32, f32); 4] = [(0.0, 20.0), (0.45, 45.0), (0.85, 24.0), (1.0, 16.0)];
-
-/// **The standing knee people run on** (2026-12-25): it lands bent, gives to
-/// fifty-odd degrees as the weight comes on, and pushes off without ever
-/// straightening. Measured (`docs/world/look22/running/README.md`); the one
-/// above lands near straight, and a body that does not sink on its legs is
-/// what made the run look like a toy's.
-const RUN_KNEE_AHEAD: [(f32, f32); 5] = [
-    (0.0, 36.0),
-    (0.2, 48.0),
-    (0.45, 54.0),
-    (0.8, 38.0),
-    (1.0, 28.0),
-];
-
-/// **And the leg that swings**: trailing while the knee folds, the heel up
-/// behind, and only then the thigh coming through, its highest at seven
-/// tenths of the way and falling back before the foot lands. The shape is the
-/// recordings', at three and a half to four and a half metres a second; the
-/// thigh and the fold are opened to what people reach at seven.
-const RUN_SWING: [(f32, f32, f32); 8] = [
-    (0.0, -26.0, 24.0),
-    (0.12, -25.0, 46.0),
-    (0.28, -8.0, 90.0),
-    (0.42, 20.0, 114.0),
-    (0.56, 46.0, 106.0),
-    (0.70, 57.0, 78.0),
-    (0.85, 51.0, 44.0),
-    (1.0, 38.0, 36.0),
-];
-
-/// **How far out from the middle that foot is**, `(how far through the swing,
-/// metres)`. People run along nearly one line, not two: the foot lands under
-/// the middle of the body, whips out as it folds behind and comes back in to
-/// land. Two feet each in its own lane, as ours were until 2026-12-25, is a
-/// run on rails to anybody looking from behind.
-const RUN_LINE: [(f32, f32); 7] = [
-    (0.0, 0.008),
-    (0.1, 0.05),
-    (0.23, 0.092),
-    (0.42, 0.104),
-    (0.65, 0.08),
-    (0.85, 0.042),
-    (1.0, 0.008),
-];
 
 /// The reference leg (`view::pose::reference`): hip joint 0.93 m up at rest,
 /// thigh and shin.
@@ -711,9 +649,6 @@ impl Step {
         }
 
         let u = ((s - lift) / (land - lift)).clamp(0.0, 1.0);
-        if let Some(swing) = self.swing {
-            return self.swung(swing, s, u, left);
-        }
         // The arc peaks early rather than halfway. A foot clears the ground
         // hard in the first few frames after toe-off and then reaches; a
         // symmetric arc leaves the toe scraping along exactly where the body is
@@ -755,60 +690,9 @@ impl Step {
         [x, height, z]
     }
 
-    /// The ankle of a leg swung by its joints' angles, let go of where the
-    /// stance left it and set down where the next begins.
-    fn swung(&self, swing: &[(f32, f32, f32)], s: f32, u: f32, left: bool) -> [f32; 3] {
-        let (mut hip, mut knee) = (swing[0].1, swing[0].2);
-        for w in swing.windows(2) {
-            let ((a, ha, ka), (b, hb, kb)) = (w[0], w[1]);
-            if u >= a {
-                let t = ((u - a) / (b - a)).clamp(0.0, 1.0);
-                let t = 0.5 * t + 0.5 * t * t * (3.0 - 2.0 * t);
-                (hip, knee) = (ha + (hb - ha) * t, ka + (kb - ka) * t);
-            }
-        }
-        let (thigh, shin) = (hip.to_radians(), (hip - knee).to_radians());
-        let hips = HIP_HEIGHT + self.hip_height(s, self.cycle * 0.5, 0.0);
-        let side = if left { L } else { R }.signum();
-        let mut out = RUN_LINE[0].1;
-        for w in RUN_LINE.windows(2) {
-            if u >= w[0].0 {
-                let t = ((u - w[0].0) / (w[1].0 - w[0].0)).clamp(0.0, 1.0);
-                out = w[0].1 + (w[1].1 - w[0].1) * t;
-            }
-        }
-        let mut at = [
-            side * out,
-            hips - THIGH * thigh.cos() - SHIN * shin.cos(),
-            THIGH * thigh.sin() + SHIN * shin.sin(),
-        ];
-        let lift = (self.cycle * self.stance).round();
-        let ease = |k: f32| {
-            let k = k.clamp(0.0, 1.0);
-            k * k * (3.0 - 2.0 * k)
-        };
-        let off = self.planted(lift, left, GROUND + self.toe_rise);
-        let on = self.planted(s - self.cycle, left, self.contact_height);
-        let (from, to) = (
-            1.0 - ease(u / 0.22),
-            ease((u - 1.0 + self.run_in) / self.run_in),
-        );
-        for i in 1..3 {
-            at[i] += (off[i] - at[i]) * from;
-            at[i] += (on[i] - at[i]) * to;
-        }
-        at[1] = at[1].max(self.contact_height);
-        at
-    }
-
     fn planted(&self, s: f32, left: bool, height: f32) -> [f32; 3] {
         let (dx, dz) = self.travel.drift();
         let base = if left { L } else { R };
-        let base = if self.swing.is_some() {
-            base.signum() * RUN_LINE[0].1
-        } else {
-            base
-        };
         // Half the ground the foot covers while planted, so the stance is
         // centred under the body rather than all in front of it.
         let lead = self.stride * self.stance * self.ahead;
@@ -838,14 +722,7 @@ impl Step {
         if s > lift {
             // Swinging: toes up, so the foot clears rather than drags.
             let u = (s - lift) / (land - lift);
-            let dorsi = if self.swing.is_some() {
-                // The toe left pointing by the push, then drawn up.
-                16.0 - 22.0 * (u / 0.6).min(1.0)
-            } else if u > 0.8 {
-                -4.0
-            } else {
-                -12.0
-            };
+            let dorsi = if u > 0.8 { -4.0 } else { -12.0 };
             return if left {
                 pose.toe_l(dorsi)
             } else {
