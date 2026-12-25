@@ -304,7 +304,7 @@ impl Tris {
                 low(a),
                 if i % 2 == 0 { DIRT } else { EARTH },
             );
-            self.tri(-Vec3::Y * 1.4, low(a), low(b), EARTH);
+            self.tri(-Vec3::Y * 0.9, low(a), low(b), EARTH);
         }
     }
 
@@ -584,6 +584,52 @@ fn growth_mesh(end: f32) -> Tris {
             false,
             hash(n, 44),
         );
+    }
+    // The track the column walks: trodden bare, two old wheel ruts in it.
+    let mut strip = |from: Vec2, to: Vec2, wide: f32, y: f32, colour: [f32; 3], seed: u32| {
+        let n = (from.distance(to) / 3.0).ceil().max(1.0) as u32;
+        let side = (to - from).normalize().perp();
+        let edge = |k: u32, s: f32| {
+            let along = from.lerp(to, k as f32 / n as f32) + side * (noise(Vec2::new(k as f32 / 4.0, 0.3), seed) - 0.5) * 1.6;
+            let ragged = 0.65 + 0.7 * hash(k * 2 + u32::from(s > 0.0), seed);
+            let p = along + side * s * wide * 0.5 * ragged;
+            Vec3::new(p.x, ground(p.x, p.y) + y, p.y)
+        };
+        for k in 0..n {
+            out.quad(edge(k, -1.0), edge(k, 1.0), edge(k + 1, 1.0), edge(k + 1, -1.0), colour);
+        }
+    };
+    strip(Vec2::new(-90.0, 7.0), Vec2::new(46.0, 5.0), 6.5, 0.015, [0.41, 0.38, 0.21], 120);
+    for (z, seed) in [(5.2, 121), (8.4, 122)] {
+        strip(Vec2::new(-90.0, z), Vec2::new(42.0, z - 1.0), 0.55, 0.03, [0.35, 0.28, 0.17], seed);
+    }
+    // The creature's trail from an earlier passing: a torn band healing
+    // over, its lips thrown up and grown green again.
+    let old = [Vec2::new(-90.0, 34.0), Vec2::new(-35.0, 21.0), Vec2::new(5.0, 17.0), Vec2::new(45.0, 22.0), Vec2::new(90.0, 36.0)];
+    for (k, w) in old.windows(2).enumerate() {
+        strip(w[0], w[1], 4.6, 0.022, [0.37, 0.30, 0.18], 123 + k as u32);
+        strip(w[0], w[1], 1.8, 0.035, [0.27, 0.20, 0.13], 130 + k as u32);
+    }
+    for n in 0..90u32 {
+        let k = ((hash(n, 140) * 4.0) as usize).min(3);
+        let (a, b) = (old[k], old[k + 1]);
+        let side = if n % 2 == 0 { 1.0 } else { -1.0 };
+        let p = a.lerp(b, hash(n, 141)) + (b - a).normalize().perp() * side * (2.4 + hash(n, 142));
+        let foot = Vec3::new(p.x, ground(p.x, p.y), p.y);
+        // A clod or a tipped old sod.
+        let h = 0.25 + 0.5 * hash(n, 143);
+        out.prism(foot - Vec3::Y * 0.1, foot + Vec3::new((hash(n, 144) - 0.5) * 0.8, h, side * 0.4), 0.55 + 0.5 * hash(n, 145), 0.2, 5, if n % 3 == 0 { DIRT } else { TURF });
+    }
+    // Tussocks by the track: clumps of blades.
+    for n in 0..110u32 {
+        let side = if n % 2 == 0 { 1.0 } else { -1.0 };
+        let p = Vec2::new(-50.0 + 110.0 * hash(n, 150), 6.5 + side * (3.6 + 5.0 * hash(n, 151)));
+        let foot = Vec3::new(p.x, ground(p.x, p.y), p.y);
+        for k in 0..4u32 {
+            let lean = Vec3::new(hash(n * 4 + k, 152) - 0.5, 0.0, hash(n * 4 + k, 153) - 0.5);
+            let h = 0.3 + 0.3 * hash(n * 4 + k, 154);
+            out.prism(foot + lean * 0.3, foot + lean * 0.8 + Vec3::Y * h, 0.09, 0.0, 3, if n % 3 == 0 { [0.55, 0.52, 0.27] } else { TURF });
+        }
     }
     // Tufts and small stones near the way: what goes by closest.
     for n in 0..700u32 {
@@ -1162,7 +1208,7 @@ impl Land {
             let sides = 11u32;
             let ring = |i: u32| {
                 let w = std::f32::consts::TAU * i as f32 / sides as f32;
-                at + Vec2::from_angle(w) * (5.0 + 1.4 * hash(i % sides, 83)) * (0.35 + 0.65 * open)
+                at + Vec2::from_angle(w) * (3.5 + 0.8 * hash(i % sides, 83)) * (0.35 + 0.65 * open)
             };
             for k in 0..3 {
                 let turn = Quat::from_rotation_y(k as f32 * 1.047);
@@ -1171,21 +1217,23 @@ impl Land {
                     Transform {
                         translation: Vec3::new(at.x, 0.06 + 0.002 * k as f32, at.y),
                         rotation: turn,
-                        scale: Vec3::new(10.0 * open, 1.0, 6.0 * open),
+                        scale: Vec3::new(7.4 * open, 1.0, 4.4 * open),
                     },
                 ));
             }
             for i in 0..sides {
                 let (a, b) = (ring(i), ring(i + 1));
-                self.bank(out, a, b, 2.6, 1.0 * open + 0.35 * hash(i, 84));
+                self.bank(out, a, b, 2.0, 0.7 * open + 0.3 * hash(i, 84));
                 let mid = (a + b) * 0.5;
                 let dir = (mid - at).normalize();
                 if i % 4 != 3 {
                     // Thrown up hard, then settling where it stays.
                     let k = smooth(when, when + 0.3, t);
                     let fall = smooth(when + 0.3, when + 0.9, t);
-                    let up = k * (1.25 - 0.55 * fall) * (0.7 + 0.5 * hash(i, 85));
-                    let size = Vec3::new(3.8 + 3.2 * hash(i, 86), 0.8, 3.6 + 2.0 * hash(i, 87));
+                    let up = k * (1.0 - 0.45 * fall) * (0.7 + 0.5 * hash(i, 85));
+                    // Smaller on the side the cart goes by.
+                    let near = if dir.y > 0.45 { 0.45 } else { 1.0 };
+                    let size = Vec3::new((3.4 + 2.6 * hash(i, 86)) * near, 0.55, 3.0 + 1.6 * hash(i, 87));
                     self.slab(
                         out,
                         i,
@@ -1196,7 +1244,7 @@ impl Land {
                     );
                 }
                 // Sheets that came down flat further off.
-                if i % 3 == 0 {
+                if i % 3 == 0 && dir.y < 0.3 {
                     let far = at + dir * (10.0 + 4.0 * hash(i, 88));
                     let k = ((t - when - 0.05) / (0.8 + 0.3 * hash(i, 89))).clamp(0.0, 1.0);
                     let p = mid.lerp(far, k);
@@ -1208,7 +1256,7 @@ impl Land {
                         Transform {
                             translation: Vec3::new(p.x, y, p.y),
                             rotation: turn,
-                            scale: Vec3::new(3.4, 0.7, 2.8),
+                            scale: Vec3::new(3.4, 0.4, 2.8),
                         },
                     ));
                 }
@@ -1222,28 +1270,23 @@ impl Land {
             let mid = Vec2::new(m.x, m.z);
             let dir = Vec2::from_angle(m.yaw);
             let (a, b) = (mid - dir * m.long * 0.5, mid + dir * m.long * 0.5);
-            self.flat(out, a, b, 3.0, 0.07);
+            self.flat(out, a, b, 2.4, 0.07);
             self.flat(out, a - dir * 2.0, b + dir * 2.0, 1.2, 0.065);
             let k = smooth(m.at, m.at + 0.25, t);
             let fall = smooth(m.at + 0.25, m.at + 0.8, t);
-            let pieces = (m.long / 4.0).ceil() as u32;
+            let pieces = (m.long / 3.5).ceil() as u32;
             for i in 0..pieces {
                 let p = a.lerp(b, (i as f32 + 0.5) / pieces as f32);
                 for side in [-1.0f32, 1.0] {
                     let seed = n * 61 + i * 2 + u32::from(side > 0.0);
                     let off = dir.perp() * side;
-                    let e = p + off * 2.1;
-                    self.bank(
-                        out,
-                        e - dir * 2.0,
-                        e + dir * 2.0,
-                        1.6,
-                        0.5 * k + 0.25 * hash(seed, 92),
-                    );
-                    let up = k * (1.0 - 0.45 * fall) * (0.6 + 0.5 * hash(seed, 93));
-                    let size =
-                        Vec3::new(2.4 + 2.0 * hash(seed, 94), 0.5, 3.6 + 1.2 * hash(seed, 95));
-                    self.slab(out, seed, Vec3::new(e.x, 0.15, e.y), off, size, up);
+                    let e = p + off * (1.5 + 0.6 * hash(seed, 91));
+                    self.bank(out, e - dir * 1.8, e + dir * (0.6 + 1.2 * hash(seed, 89)), 1.1, 0.35 * k + 0.2 * hash(seed, 92));
+                    if hash(seed, 88) > 0.3 {
+                        let up = k * (1.0 - 0.45 * fall) * (0.45 + 0.45 * hash(seed, 93));
+                        let size = Vec3::new(1.6 + 1.4 * hash(seed, 94), 0.4, 2.4 + 1.4 * hash(seed, 95));
+                        self.slab(out, seed, Vec3::new(e.x, 0.12, e.y), off, size, up);
+                    }
                 }
             }
         }
