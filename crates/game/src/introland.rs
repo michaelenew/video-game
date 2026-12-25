@@ -768,7 +768,7 @@ impl Cave {
 // ---------------------------------------------------------------------------
 
 #[derive(Default)]
-struct Tris {
+pub(crate) struct Tris {
     points: Vec<[f32; 3]>,
     colours: Vec<[f32; 4]>,
 }
@@ -791,13 +791,13 @@ const BELLY: [f32; 3] = [0.66, 0.48, 0.40];
 const BARK: [f32; 3] = [0.30, 0.20, 0.13];
 
 impl Tris {
-    fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, colour: [f32; 3]) {
+    pub(crate) fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, colour: [f32; 3]) {
         self.points
             .extend([a.to_array(), b.to_array(), c.to_array()]);
         self.colours.extend([linear(colour); 3]);
     }
 
-    fn quad(&mut self, a: Vec3, b: Vec3, c: Vec3, d: Vec3, colour: [f32; 3]) {
+    pub(crate) fn quad(&mut self, a: Vec3, b: Vec3, c: Vec3, d: Vec3, colour: [f32; 3]) {
         self.tri(a, b, c, colour);
         self.tri(a, c, d, colour);
     }
@@ -1029,7 +1029,7 @@ impl Tris {
     }
 
     /// A ball of mist: three soft rounds through one another.
-    fn puff(&mut self, at: Vec3, r: f32, colour: [f32; 3], solid: f32) {
+    pub(crate) fn puff(&mut self, at: Vec3, r: f32, colour: [f32; 3], solid: f32) {
         for (u, v) in [(Vec3::X, Vec3::Y), (Vec3::Z, Vec3::Y), (Vec3::X, Vec3::Z)] {
             let rim = |i: u32| {
                 let w = std::f32::consts::TAU * i as f32 / 9.0;
@@ -1044,7 +1044,7 @@ impl Tris {
         }
     }
 
-    fn mesh(self) -> Mesh {
+    pub(crate) fn mesh(self) -> Mesh {
         let uvs = vec![[0.0f32, 0.0]; self.points.len()];
         Mesh::new(
             PrimitiveTopology::TriangleList,
