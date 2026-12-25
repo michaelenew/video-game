@@ -40,6 +40,23 @@ Role names are what the game shows; given names are suggestions.
 - **The cage.** A small covered cage lashed to the cart. Something in it
   shifts once. This is the morph, found in the wreckage later.
 
+## The place above
+
+The owner, 2026-12-25: "this location should be in a bit of a bowl the size
+of the underfall, because it is hollow underneath, and there needs to be a
+river somewhere to feed the waterfall. Walls or natural ridges will make
+the landscape feel big and plausible without your creating an infinite
+expanse of plane". And: "the tail doesn't disturb the ground despite
+literally erupting from it."
+
+So the whole scene happens in a shallow bowl the size of the pit below it,
+rimmed by natural ridges. A river crosses the bowl and goes down a hole in
+its floor: that hole is the top of the waterfall, seen from above before
+you ever see it from below. The trail of torn ground comes in over the rim.
+Wherever the creature breaks the surface, the ground is thrown up, split
+and left changed. This is also the place the player climbs out into at the
+end, so it is built once for both.
+
 ## Scene 1: the column (about 45 seconds, watched)
 
 **Where.** The surface, late afternoon. A line of hunters following a
@@ -157,12 +174,15 @@ best thing you have ever seen.*
 > First notch, Recruit! Hold on to it!
 
 **Beat 5. The rest of it.** *The cart slows. The lines are still taut but
-they are pointing down now, not ahead. The ground on both sides of the
-furrow begins to rise, a long way out to either side, further than makes
-sense. The clerk is the first to look behind them. The tail they have
-irons in is the small end of something. The back comes up under the whole
-country: a ridge of plates to the horizon each way, turf and whole trees
-sliding off it.*
+they are pointing down now, not ahead. At the base of the tail, where it
+goes into the ground, the earth starts to lift, and the lift travels: it
+snakes away from the tail's root across the bowl in one long unbroken
+line, turf splitting along it and whole trees sliding off, a body coming
+up behind its own tail, further and further, until it has curved most of
+the way round the bowl and the head end is still under the far ridge. It
+must be plain that this is one creature and that the tail they have irons
+in is its small end. The clerk is the first to turn and follow it with his
+eyes.*
 
 *Maren looks at it for exactly as long as it takes to understand it.*
 
