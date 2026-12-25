@@ -1032,9 +1032,10 @@ fn draw(
         if b.killed {
             count = (count * 2).min(look::hit::SHARDS);
         }
-        // A later tick of a fire: one small ring and a few shards going up.
+        // A later tick of a thing on the ground: one small ring, and at most a
+        // few shards going up (a fire throws none).
         if b.ground {
-            count = 3;
+            count = row.count[0].min(3);
         }
         let strong = if b.killed { 1.5 } else { 1.0 };
         let rings = row.hoop.is_some() && row.rings != Rings::None;
