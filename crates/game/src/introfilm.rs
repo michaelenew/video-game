@@ -91,7 +91,8 @@ impl Plugin for IntroPlugin {
             std::time::Duration::from_secs_f32(1.0 / FPS),
         ))
         .init_non_send_resource::<Play>()
-        .add_systems(Startup, (setup, frame_window))
+        .add_systems(Startup, (setup, frame_window, introcut::lights))
+        .add_systems(Update, introcut::tint)
         .add_systems(
             Update,
             (drive, draw, caption)
@@ -838,6 +839,7 @@ fn leaning(lean: Vec2) -> Quat {
 fn casting(seat: usize, t: f32) -> bool {
     match seat {
         ELEM => (3.3..5.4).contains(&t),
+        MAREN => (2.2..3.4).contains(&t) || (7.3..8.45).contains(&t),
         BLOOD => (6.45..8.6).contains(&t),
         _ => false,
     }
@@ -930,6 +932,10 @@ fn plan(seat: usize, t: f32) -> Plan {
         if seat == REAVER && (19.0..21.5).contains(&t) {
             face = goal + Vec2::new(-10.0, -2.0);
         }
+    }
+    if introcut::on() && seat == DACE && (9.2..10.45).contains(&t) {
+        goal = Vec2::new(-2.4, 2.1);
+        face = Vec2::new(-2.4, 12.0);
     }
     Plan { goal, face, bits }
 }
@@ -1197,6 +1203,10 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
                 Vec3::new(held.x, local.y, held.y),
                 ramp(t, LASH[i] - 0.5, LASH[i] + 0.1),
             );
+        }
+        if introcut::on() && i == AXE_A && t > 30.2 {
+            local = Vec3::new(3.6, local.y, -2.15);
+            play.yaw[i] = std::f32::consts::FRAC_PI_2;
         }
         let lag = 0.05 + 0.22 * hash(i as u32, 132);
         swing(
@@ -2153,6 +2163,43 @@ fn draw(
             BLOOD,
         )); // introcast
         irons(&mut s, t, e, &at);
+        let shot = film.shot.map_or("", |(n, _)| introcut::SHOTS[n].name);
+        if shot == "dace runs" {
+            // The stone he runs up.
+            let foot = at[DACE] - Vec3::Y * 0.35;
+            let back = (foot - plate_at(t)).with_y(0.0).normalize_or(-Vec3::X);
+            let base = Vec3::new(foot.x, -0.6, foot.z) + back * 2.2;
+            s.bar(Form::Taper, Tone::Stone, base, foot, 1.5);
+            s.ball(Tone::Stone, foot, Vec3::new(1.4, 0.6, 1.4));
+        }
+        if shot == "plate cracks" {
+            // The weapon's head coming down.
+            let down = ramp(t, 5.45, 5.68).powi(2);
+            let head = plate_at(t) + Vec3::new(-0.3, 2.3 - 1.8 * down, 0.2);
+            s.boxed(Tone::Iron, head, Vec3::new(1.1, 0.75, 0.75), Quat::from_rotation_z(-0.3));
+            s.bar(Form::Rod, Tone::Wood, head, head + Vec3::new(-1.9, 1.3, 0.3), 0.16);
+        }
+        if shot == "reaver" {
+            // Her shadow on the tail under her.
+            let p = Vec3::new(at[REAVER].x, plate_at(t).y + 0.12, at[REAVER].z);
+            s.ball(Tone::Dark, p, Vec3::new(1.8, 0.07, 1.8));
+        }
+        if shot == "axes" {
+            let (grip, head) = axe(t);
+            s.bar(Form::Rod, Tone::Wood, grip - (head - grip) * 0.2, head, 0.09);
+            s.boxed(Tone::Stone, head, Vec3::new(0.1, 0.34, 0.5), cart_at(t).rotation);
+        }
+        if shot == "maren" {
+            // The lance forming over her shoulder.
+            let grown = ramp(t, 7.45, 8.15);
+            let at = at[MAREN] + Vec3::new(0.0, 2.15, 0.0);
+            s.ball(Tone::Light, at, Vec3::splat(0.12 + 0.3 * grown));
+            for n in 0..6u32 {
+                let a = n as f32 * 1.05 + t * 9.0;
+                let out = Vec3::new(a.cos(), a.sin(), (a * 0.7).sin() * 0.4);
+                s.bar(Form::Spike, Tone::Dark, at + out * (0.9 - 0.5 * grown), at + out * 0.2, 0.09);
+            }
+        }
         if film.shot.is_some_and(|(n, _)| introcut::SHOTS[n].name == "plate cracks") {
             s.0.retain(|p| !matches!(p.1, Tone::Bear | Tone::BearRim));
         }
@@ -2686,6 +2733,17 @@ fn thud(t: f32) -> f32 {
         .sum()
 }
 
+/// The axe hand's swing at `t`: where his grip is and where the head, in the
+/// picture.
+fn axe(t: f32) -> (Vec3, Vec3) {
+    let cart = cart_at(t);
+    let down = ramp(t, 30.62, 30.9).powi(2);
+    let grip = Vec3::new(3.6, DECK + 1.95, -2.2).lerp(Vec3::new(3.6, DECK + 1.3, -1.75), down);
+    let angle = -0.7 + 2.45 * down;
+    let head = grip + Vec3::new(0.0, angle.cos(), angle.sin()) * 0.75;
+    (cart.transform_point(grip), cart.transform_point(head))
+}
+
 /// When the first line parts.
 const SNAP: f32 = 49.66;
 
@@ -2983,6 +3041,9 @@ fn roped(p: &Shown, cart: &Transform, seat: usize) -> (Vec3, Vec3, Vec3, Vec3) {
 fn ropes(s: &mut Scene, t: f32, people: &[Shown; MAX_PLAYERS]) {
     let cart = cart_at(t);
     for (i, p) in people.iter().enumerate() {
+        if introcut::on() && i == AXE_A && t > 30.2 {
+            continue;
+        }
         let thrown = ramp(t, LASH[i] - 0.8, LASH[i]);
         if thrown <= 0.0 {
             continue;
@@ -3179,12 +3240,67 @@ fn limbs(
         let i = f.0;
         let tied = ramp(t, LASH[i] - 1.0, LASH[i] - 0.3);
         if let Some(rig) = rigs.her(i, sim.cur.players[i].class) {
+            if i == MAREN {
+                // The order: her arm out toward the tail.
+                let order = ramp(t, 2.2, 2.45) * (1.0 - ramp(t, 3.25, 3.5));
+                if order > 0.0 {
+                    let arm = [Joint::ArmR, Joint::ForearmR, Joint::HandR].map(|j| rig[j as usize]);
+                    if let Ok([a, _, c]) = bones.get_many(arm) {
+                        let (shoulder, hand) = (a.translation, c.translation);
+                        let to = root.rotation.inverse() * (ORIGIN + tail_point(t, 0.8) - root.translation) - shoulder;
+                        reach(&mut bones, arm, hand.lerp(shoulder + to.normalize_or(Vec3::Z) * 0.9, order), Vec3::NEG_Y);
+                    }
+                }
+                // The lance gathered: both hands up over the right shoulder.
+                let gather = ramp(t, 7.4, 7.8) * (1.0 - ramp(t, 8.35, 8.55));
+                if gather > 0.0 {
+                    for (n, arm) in [[Joint::ArmL, Joint::ForearmL, Joint::HandL], [Joint::ArmR, Joint::ForearmR, Joint::HandR]].into_iter().enumerate() {
+                        let arm = arm.map(|j| rig[j as usize]);
+                        if let Ok([a, _, c]) = bones.get_many(arm) {
+                            let (shoulder, hand) = (a.translation, c.translation);
+                            let over = bones.get(rig[Joint::ArmR as usize]).map_or(shoulder, |x| x.translation);
+                            let goal = over + Vec3::new(if n == 0 { 0.12 } else { -0.12 }, 0.34, 0.12);
+                            reach(&mut bones, arm, hand.lerp(goal, gather), Vec3::new(shoulder.x.signum(), -0.5, 0.0));
+                        }
+                    }
+                }
+            }
+            // 20: Dace's hand down, the recruit's up.
+            let pull = ramp(t, 9.45, 9.75) * (1.0 - ramp(t, 10.35, 10.6));
+            if pull > 0.0 && (i == DACE || i == RECRUIT) {
+                let other = if i == DACE { RECRUIT } else { DACE };
+                let mine = now[i].at + Vec3::Y * 1.45;
+                let theirs = now[other].at + Vec3::Y * 1.45;
+                let meet = mine.lerp(theirs, 0.5) + Vec3::Y * if i == DACE { -0.1 } else { 0.1 };
+                let arm = [Joint::ArmR, Joint::ForearmR, Joint::HandR].map(|j| rig[j as usize]);
+                if let Ok([a, _, c]) = bones.get_many(arm) {
+                    let (shoulder, hand) = (a.translation, c.translation);
+                    let goal = root.rotation.inverse() * (ORIGIN + meet - root.translation);
+                    let goal = shoulder + (goal - shoulder).clamp_length_max(0.66);
+                    reach(&mut bones, arm, hand.lerp(goal, pull), Vec3::NEG_Y);
+                }
+            }
             if i == ELEM {
                 raising(&mut bones, rig, t);
             }
             if i == BLOOD {
                 bleeding(&mut bones, rig, t);
             }
+        }
+        if introcut::on() && i == AXE_A && t > 30.2 {
+            if let Some(rig) = rigs.her(i, sim.cur.players[i].class) {
+                let back = root.rotation.inverse();
+                for (n, arm) in [[Joint::ArmL, Joint::ForearmL, Joint::HandL], [Joint::ArmR, Joint::ForearmR, Joint::HandR]].into_iter().enumerate() {
+                    let arm = arm.map(|j| rig[j as usize]);
+                    if let Ok([a, _, c]) = bones.get_many(arm) {
+                        let (shoulder, hand) = (a.translation, c.translation);
+                        let grip = back * (ORIGIN + axe(t).0 - root.translation) + Vec3::X * (n as f32 - 0.5) * 0.1;
+                        let goal = shoulder + (grip - shoulder).clamp_length_max(0.66);
+                        reach(&mut bones, arm, hand.lerp(goal, 1.0), Vec3::new(shoulder.x.signum(), -0.6, 0.0));
+                    }
+                }
+            }
+            continue;
         }
         if tied <= 0.0 {
             continue;
@@ -3437,7 +3553,8 @@ fn moves(s: &mut Scene, now: f32, t: f32, people: &[Vec3; MAX_PLAYERS]) {
             let k = n as f32 / 16.0 * reach;
             let a = n as f32 * 1.1 - t * 14.0;
             let p = from.lerp(plate, k) + Vec3::new(0.0, a.cos(), a.sin()) * thick;
-            s.ball(Tone::Dark, p, Vec3::splat(0.55 * thick));
+            let dir = (plate - from).normalize_or(Vec3::X);
+            s.bar(Form::Spike, Tone::Dark, p - dir * 2.6, p + dir * 0.3, 0.3 * thick);
         }
         if reach >= 1.0 {
             s.ball(Tone::Light, plate, Vec3::splat(2.6 * thick));
@@ -3449,7 +3566,7 @@ fn moves(s: &mut Scene, now: f32, t: f32, people: &[Vec3; MAX_PLAYERS]) {
 fn the_bear(s: &mut Scene, at: Vec3, toward: Vec3, size: f32, swing: f32) {
     let f = toward.with_y(0.0).normalize_or(Vec3::X);
     let r = Vec3::new(-f.z, 0.0, f.x);
-    let k = size * 1.25;
+    let k = size * 0.9;
     let first = s.0.len();
     let p = |x: f32, y: f32, z: f32| at - f * 1.2 + (r * x + Vec3::Y * y + f * z) * k;
     s.ball(Tone::Bear, p(0.0, 2.6, 0.0), Vec3::new(2.8, 3.4, 2.4) * k);
@@ -3519,13 +3636,7 @@ fn irons(s: &mut Scene, now: f32, t: f32, _people: &[Vec3; MAX_PLAYERS]) {
         let drum = fall.transform_point(Vec3::new(1.6, DECK + 1.25, side * 1.08));
         s.bar(Form::Rod, Tone::Line, drum, from, 0.22);
         if n == 0 {
-            if introcut::on() && now > 30.55 && now < 31.2 {
-                let swing = ramp(now, 30.6, 30.9);
-                let grip = fall.transform_point(Vec3::new(5.6, DECK + 1.6, -2.3));
-                let head = (grip + Vec3::new(0.5, 1.3, 0.3)).lerp(from + dir * 0.8, swing);
-                s.bar(Form::Rod, Tone::Wood, grip, head, 0.18);
-                s.boxed(Tone::Stone, head, Vec3::new(0.2, 0.75, 0.85), Quat::from_rotation_x(0.6));
-            }
+            
         }
         // The first of the two parts under the axes, and whips back over the
         // deck; the other holds, and bends its engine.
