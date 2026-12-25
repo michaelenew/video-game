@@ -1411,17 +1411,29 @@ impl Land {
                     let up = lift * (0.48 + 0.4 * hash(seed, 162)) * (0.65 + 0.35 * thin);
                     let size =
                         Vec3::new(wide, 0.7, along.length() * (0.95 + 0.4 * hash(seed, 163)));
-                    self.slab(out, seed, Vec3::new(mid.x, 0.0, mid.y), out_dir, size, up);
+                    // The torn edge stands up along the crack, its earth showing.
+                    let edge = |way: Vec2, far: f32| {
+                        let f = mid + way * far;
+                        Vec3::new(f.x, 0.0, f.y)
+                    };
+                    self.slab(out, seed, edge(out_dir, wide * 0.95), -out_dir, size, up);
                     if hash(seed, 164) > 0.5 {
                         self.slab(
                             out,
                             seed + 1,
-                            Vec3::new(mid.x, 0.0, mid.y),
-                            -out_dir,
+                            edge(-out_dir, wide * 0.7),
+                            out_dir,
                             size * Vec3::new(0.7, 1.0, 0.8),
                             up * 0.7,
                         );
                     }
+                    self.bank(
+                        out,
+                        a,
+                        b,
+                        0.7 + 1.0 * thin,
+                        lift * (0.2 + 0.35 * hash(seed, 165)),
+                    );
                 }
             }
         }
