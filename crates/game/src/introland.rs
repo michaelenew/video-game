@@ -202,7 +202,7 @@ impl Cave {
                 );
                 if i > 0 && i < nx && j > 0 && j < nz {
                     let k = (i * 31 + j) as u32;
-                    p += Vec2::new(hash(k, 190) - 0.5, hash(k, 191) - 0.5) * 2.8;
+                    p += Vec2::new(hash(k, 190) - 0.5, hash(k, 191) - 0.5) * 3.3;
                 }
                 corners.push(p);
             }
@@ -324,7 +324,10 @@ impl Cave {
         let pivot = Vec3::new(hinge.x, self.sag(hinge, cave) - 0.5, hinge.y);
         let axis = Vec3::new(-dir.y, 0.0, dir.x);
         let angle = (1.1 * d * d).min(1.0 + 0.5 * hash(seed, 194));
-        let turn = Quat::from_axis_angle(axis, angle)
+        let skew =
+            Vec3::new(hash(seed, 232) - 0.5, 0.0, hash(seed, 233) - 0.5).normalize_or(Vec3::X);
+        let turn = Quat::from_axis_angle(skew, 0.7 * (d - 0.3).clamp(0.0, 1.2))
+            * Quat::from_axis_angle(axis, angle)
             * Quat::from_rotation_y((hash(seed, 195) - 0.5) * 0.25 * d);
         let gone = (d - if rho > 0.3 { 0.65 } else { 0.1 }).max(0.0);
         let drop = (8.0 * gone * gone).min(78.0);
@@ -448,7 +451,7 @@ impl Cave {
         let mut t = Tris::default();
         const DEEP: [(f32, f32, [f32; 3]); 7] = [
             (0.0, 1.0, [0.48, 0.34, 0.22]),
-            (4.0, 1.0, [0.56, 0.52, 0.50]),
+            (4.0, 1.0, [0.42, 0.37, 0.36]),
             (13.0, 1.07, [0.42, 0.42, 0.50]),
             (26.0, 1.2, [0.27, 0.30, 0.45]),
             (42.0, 1.34, [0.17, 0.23, 0.40]),
@@ -615,7 +618,7 @@ impl Cave {
             .min_by(|a, b| a.distance(lip).total_cmp(&b.distance(lip)))
             .unwrap_or(lip);
         let blue = [[0.36, 0.66, 0.85], [0.52, 0.78, 0.92], [0.88, 0.95, 1.0]];
-        let across = Vec2::X * 3.6;
+        let across = Vec2::X * 2.8;
         let pieces = 8;
         for n in 0..pieces {
             let k = |n: i32| (n as f32 / pieces as f32).min(come);
@@ -651,7 +654,12 @@ impl Cave {
             for c in 0..5u32 {
                 let (a, b) = (c as f32 * 0.4 - 1.0, c as f32 * 0.4 - 0.6);
                 // Streaks running down it.
-                let tone = (hash(c, (n as f32 - t * 22.0).floor() as i32 as u32) * 2.99) as usize;
+                let streak = hash(c, ((n as f32 - t * 14.0) / 3.0).floor() as i32 as u32);
+                let tone = if streak > 0.86 {
+                    2
+                } else {
+                    usize::from(streak > 0.4)
+                };
                 out.quad(
                     at(d(n), a),
                     at(d(n), b),
@@ -1910,7 +1918,7 @@ impl Land {
             1.0 - (1.0 - k) * (1.0 - k)
         };
         if spread > 0.0 {
-            for (c, &(x, z)) in [(25.0f32, 9.0f32), (28.0, 17.5), (41.0, 21.0)]
+            for (c, &(x, z)) in [(25.0f32, 11.0f32), (26.0, 19.5), (34.0, 24.0)]
                 .iter()
                 .enumerate()
             {
@@ -1934,19 +1942,19 @@ impl Land {
                     let (a, b) = (point(n), point(n).lerp(point(n + 1), k));
                     let thin = 1.0 - n as f32 / pieces as f32;
                     let y = 0.11 + 0.002 * c as f32;
-                    self.flat(out, a, b, 0.7 + 2.0 * thin, y + 0.03);
+                    self.flat(out, a, b, 2.2 + 1.2 * thin, y + 0.03);
                     let along = b - a;
                     let out_dir = along.normalize_or(Vec2::X).perp();
                     let mid = (a + b) * 0.5;
                     let passed = ((spread * pieces as f32 - n as f32) / 3.0).clamp(0.0, 1.0);
                     let lift = smooth(0.0, 0.4, passed) * (1.0 - 0.25 * smooth(0.5, 1.0, passed));
-                    let half = 0.35 + thin;
+                    let half = 1.0 + 0.6 * thin;
                     for way in [-1.0f32, 1.0] {
                         let seed = c * 74 + n * 2 + u32::from(way > 0.0);
                         // A narrow lip, its torn edge lifted over the dark.
                         let back = mid + out_dir * way * (half + 0.9);
-                        let size = Vec3::new(1.0, 0.25, along.length() * 1.05);
-                        let up = lift * (0.22 + 0.3 * hash(seed, 162));
+                        let size = Vec3::new(1.5, 0.35, along.length() * 1.05);
+                        let up = lift * (0.4 + 0.3 * hash(seed, 162));
                         self.slab(
                             out,
                             seed,
@@ -2088,7 +2096,7 @@ impl Land {
         // Whole pieces of the land come up on its back: they lie on the ground
         // until it lifts them, then tilt and slide off its side.
         for (k, &(where_, long, wide, side)) in [
-            (0.035f32, 20.0f32, 14.0f32, 1.0f32),
+            (0.075f32, 20.0f32, 14.0f32, 1.0f32),
             (0.12, 27.0, 20.0, -1.0),
             (0.24, 30.0, 24.0, 1.0),
             (0.40, 30.0, 26.0, -1.0),
