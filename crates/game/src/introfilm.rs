@@ -1025,14 +1025,19 @@ fn land(s: &mut Scene, t: f32) {
                 continue;
             }
             let wave = if side > 0.0 { Form::WaveRight } else { Form::WaveLeft };
-            for (tone, lag, big) in [(Tone::Dirt, 0.0, 1.0), (Tone::Earth, 1.9, 0.62)] {
-                let beat = 1.0 + 0.12 * (t * 9.0 + lag + side).sin();
+            let crest = 1.0 + 0.55 * knock(t).min(1.6);
+            for n in 0..6u32 {
+                // One roll's life: up off the fluke, back past the cart, down.
+                let k = (t * 1.7 + n as f32 / 6.0 + if side > 0.0 { 0.07 } else { 0.0 }).fract();
+                let tall = (std::f32::consts::PI * (0.12 + 0.88 * k)).sin().max(0.0);
                 let at = Transform {
-                    translation: Vec3::new(5.0 - lag * 1.4, 0.0, side * 5.2),
-                    rotation: Quat::from_rotation_y(side * (0.12 + 0.03 * (t * 6.0 + lag).sin())),
-                    scale: Vec3::new(14.0 * big, 3.0 * big * beat * fast, 3.4 * big * beat),
+                    translation: Vec3::new(6.5 - 17.0 * k, -0.9 * k * k, side * (5.0 + 2.6 * k)),
+                    rotation: Quat::from_rotation_y(side * (0.1 + 0.2 * k)) * Quat::from_rotation_x(side * 0.5 * k * k),
+                    scale: Vec3::new(5.5 + 2.0 * k, 3.4 * tall * fast * crest * (0.85 + 0.3 * hash(n, 72)), 2.4 + 2.2 * k),
                 };
-                s.put(wave, tone, swing.with_translation(flat.rotation * Vec3::ZERO) * at);
+                let tone = if n % 2 == 0 { Tone::Dirt } else { Tone::Earth };
+                let carried = if k < 0.3 { swing } else { flat };
+                s.put(wave, tone, carried * at);
             }
             for n in 0..5u32 {
                 let k = (t * (1.3 + hash(n, 72)) + hash(n, 73) + side).fract();
