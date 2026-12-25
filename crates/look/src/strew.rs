@@ -16,8 +16,8 @@
 //!   small and few large ([`LAW`]), so that no size is the usual one.
 //!
 //! None hangs where the table may not hang one (`crystals::may_hang`): the
-//! holes are the daylight's. They are drawn and nothing more: no halo and no
-//! part in the baked light, which stay the table's.
+//! holes are the daylight's. They are drawn and nothing more: no part in the
+//! baked light, which stays the table's.
 
 use sim::underfall::{crystals, geology, layout};
 
@@ -32,16 +32,17 @@ pub const SPREAD: [f32; 2] = [4.0, 13.0];
 pub const ACROSS: f32 = 0.32;
 /// A scattered family's cell, metres; how many cells in a hundred hold one;
 /// how many are in it; how far apart, metres.
-pub const CELL: i32 = 34;
-pub const HOLDS: u32 = 30;
-pub const FAMILY: [u32; 2] = [1, 5];
-pub const APART: f32 = 5.0;
+pub const CELL: i32 = 52;
+pub const HOLDS: u32 = 32;
+pub const FAMILY: [u32; 2] = [3, 8];
+pub const APART: f32 = 6.5;
 /// The shortest and longest, metres; the higher the law, the fewer are long.
 pub const LEAST: f32 = 0.8;
-pub const MOST: f32 = 12.0;
-pub const LAW: f32 = 1.7;
-/// A scattered one is at most this share of [`MOST`].
-pub const LONE: f32 = 0.5;
+pub const MOST: f32 = 14.0;
+pub const LAW: f32 = 1.3;
+/// A family's eldest is at least and at most these shares of the way from
+/// the shortest to the longest: a lone speck reads as litter.
+pub const ELDEST: [f32; 2] = [0.45, 0.85];
 
 /// One cluster: where on the map, metres; its longest shard; which way it
 /// leans off straight down, metres a metre; how many shards.
@@ -152,7 +153,11 @@ pub fn strew() -> Vec<Strewn> {
             for i in 0..count(FAMILY, u(key, 0, 23)) {
                 let r = if i == 0 { 0.0 } else { APART * u(key, i, 24) };
                 let (s, c) = (u(key, i, 25) * std::f32::consts::TAU).sin_cos();
-                let own = long(u(key, i, 26) * if i == 0 { 1.0 } else { 0.7 }).min(MOST * LONE);
+                let own = if i == 0 {
+                    long(between(ELDEST, u(key, 0, 26)))
+                } else {
+                    long(u(key, i, 26) * 0.55)
+                };
                 hang(
                     x + c * r,
                     z + s * r,
@@ -183,8 +188,8 @@ mod tests {
         );
         assert!(shares.iter().all(|&s| s >= 4), "{shares:?}");
         assert!(shares[0] > shares[2] && shares[2] > shares[3], "{shares:?}");
-        assert!(shares[0] < 65, "{shares:?}");
-        assert!((400..1600).contains(&all.len()), "{}", all.len());
+        assert!(shares[0] < 60, "{shares:?}");
+        assert!((400..1200).contains(&all.len()), "{}", all.len());
     }
 
     #[test]
