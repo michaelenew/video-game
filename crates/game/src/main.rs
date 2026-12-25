@@ -2364,7 +2364,12 @@ fn shot_bred(w: &mut World) {
     let at = w.players[0].pos;
     let ahead = w.players[0].facing;
     let side = sim::V3::new(ahead.z.neg(), sim::Fx::ZERO, ahead.x);
-    w.bred.slain = kinds.iter().fold(u64::MAX, |m, &k| m & !(1 << k));
+    // One a fighter has since killed stays dead, to fall as it would.
+    let killed = w.bred.slain;
+    let holds = platform::env("SHOT_BRED_MOVE").is_none() && w.frame > 1;
+    w.bred.slain = kinds.iter().fold(u64::MAX, |m, &k| {
+        m & !(1 << k) | if holds { killed & (1 << k) } else { 0 }
+    });
     let ground = w.terrain();
     let mut posed = w.bred.live;
     for (i, l) in posed.iter_mut().enumerate() {
@@ -2372,6 +2377,9 @@ fn shot_bred(w: &mut World) {
             *l = bred::Live::EMPTY;
             continue;
         };
+        if holds && (killed & (1 << kind) != 0 || (usize::from(l.kind) == kind && !l.alive())) {
+            continue;
+        }
         let across = (i as f32 - (kinds.len() - 1) as f32 * 0.5) * apart;
         let mut p = at.add(ahead.scale(fx(metres))).add(side.scale(fx(across)));
         p.y = ground.floor_below(sim::V3::new(p.x, at.y.add(fx(4.0)), p.z));
