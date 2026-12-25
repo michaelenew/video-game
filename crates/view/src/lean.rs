@@ -56,7 +56,7 @@ const AT_THE_ANKLES: f32 = 0.6;
 const PELVIS: f32 = 0.35;
 /// The share of the lean the head takes back, so the eyes stay on where the
 /// body is going rather than the floor.
-const HEAD_UP: f32 = 0.5;
+const HEAD_UP: f32 = 0.85;
 
 /// The lean's own memory: the eased velocity and the lean on screen.
 #[derive(Clone, Copy, Debug, Default)]
