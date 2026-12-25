@@ -61,7 +61,8 @@ fn its_home_is_the_den_by_the_spiral_and_the_spiral_is_within_its_leash() {
         off <= 12.0,
         "home ({hx},{hz}) is {off} m from the den's foot"
     );
-    // The home is footing: dry, within three metres of the lake.
+    // The home is footing: dry, and on the floor of the basin or, with the low
+    // hill, up on its shelf by the ring.
     let w = World::arrive(
         [Class::Champion; 2],
         sim::valley::Journey::default(),
@@ -72,7 +73,22 @@ fn its_home_is_the_den_by_the_spiral_and_the_spiral_is_within_its_leash() {
     let t = w.terrain();
     let (fx, fz) = (Fx::from_int(hx), Fx::from_int(hz));
     assert!(Place::water(&t, fx, fz).is_none(), "its home is wet");
-    assert!(Place::floor(&t, fx, fz).abs() < Fx::from_int(3));
+    let floor = Place::floor(&t, fx, fz);
+    if sim::underfall::layout::CRAG_LAID {
+        assert!(floor.abs() < Fx::from_int(3));
+    } else {
+        let foot = sim::underfall::perch::SET.iter().map(|s| s.foot).max();
+        let off = floor.sub(Fx::ratio(foot.unwrap(), 100)).abs();
+        assert!(
+            off < Fx::from_int(4),
+            "{} m off the ring's ground",
+            off.to_int()
+        );
+        // At home beside it: a few of its own lengths from the ring's middle.
+        let (cx, cz) = (-193, 360);
+        let d = (((cx - hx).pow(2) + (cz - hz).pow(2)) as f64).sqrt();
+        assert!(d < 20.0, "{d} m from the ring's middle");
+    }
     // Its leash, in metres, reaches the farthest tread of the way beside the
     // den, and the front way too.
     let leash = length_m(g.sliders.size).mul(g.mind.den);
@@ -110,21 +126,19 @@ fn its_home_is_the_den_by_the_spiral_and_the_spiral_is_within_its_leash() {
             );
         }
     }
-    // The leash is not the whole hill: the north way's far foot is out of it,
-    // so the maker does not own every stone on the mound.
-    // On the low hill the far foot is where its flank meets the west wall,
-    // at map (-260, 434): the outer edge of its mounds on low ground, the
-    // farthest of it from the home (183 m).
-    let north = if sim::underfall::layout::CRAG_LAID {
-        spray::WAYS[2].entry
+    // The leash is not the whole hill: with the crag, the north way's far foot
+    // is out of it, so the maker does not own every stone on the mound. On the
+    // low hill it keeps to its ring and no further.
+    if sim::underfall::layout::CRAG_LAID {
+        let north = spray::WAYS[2].entry;
+        let far = (((north.0 / 100 - hx).pow(2) + (north.1 / 100 - hz).pow(2)) as f64).sqrt();
+        assert!(
+            far as i32 > leash.to_int(),
+            "the leash covers the whole hill"
+        );
     } else {
-        (-26000, 43400, 0)
-    };
-    let far = (((north.0 / 100 - hx).pow(2) + (north.1 / 100 - hz).pow(2)) as f64).sqrt();
-    assert!(
-        far as i32 > leash.to_int(),
-        "the leash covers the whole hill"
-    );
+        assert!(leash.to_int() < 40, "{} m of leash", leash.to_int());
+    }
 }
 
 fn arrive() -> World {
@@ -173,12 +187,21 @@ fn it_keeps_to_its_den_for_a_passer_by_and_defends_it_up_close() {
     };
     // A passer-by thirty metres off, walking across: inside the wake, outside
     // what it feels (twenty). It wakes, and does nothing about it.
-    stand(&mut w, off(0, -34));
+    // On the low hill that is the far side of its ring: the shelf falls away on
+    // the others.
+    let past = |side: i32| {
+        if sim::underfall::layout::CRAG_LAID {
+            off(side, -34)
+        } else {
+            off(32, side)
+        }
+    };
+    stand(&mut w, past(0));
     let idle = [Input::default(); 2];
     let mut woke = false;
     let mut nearest = i64::MAX;
     for f in 0..240 {
-        let side = off(if (f / 60) % 2 == 0 { 14 } else { -14 }, -34);
+        let side = past(if (f / 60) % 2 == 0 { 9 } else { -9 });
         let mut a = idle;
         a[0] = toward(&w, side);
         w.advance(a);
@@ -196,7 +219,11 @@ fn it_keeps_to_its_den_for_a_passer_by_and_defends_it_up_close() {
     }
     assert!(woke, "it never woke for somebody thirty metres off");
     assert!(nearest > Fx::from_int(25).raw() as i64);
-    // Somebody who walks up to it is met.
+    // Somebody who walks up to it is met. (On the low hill, along the shelf and
+    // not through the ring's stones.)
+    if !sim::underfall::layout::CRAG_LAID {
+        stand(&mut w, off(2, 11));
+    }
     let mut met = false;
     for _ in 0..600 {
         let mut a = idle;
