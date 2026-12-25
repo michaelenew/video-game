@@ -19,7 +19,7 @@ use sim::input::Input as SimInput;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Fx, V3, World};
 
-use super::{BodyBall, BodyPart, MainCamera, Sim, aim_from_radians, platform};
+use super::{ArmsMesh, Fighter, MainCamera, Sim, aim_from_radians, platform};
 
 const FPS: f32 = 15.0;
 const LENGTH: f32 = 55.0;
@@ -33,7 +33,7 @@ const MAREN: usize = 5;
 const AXE_A: usize = 6;
 const AXE_B: usize = 7;
 const CREW: [Class; MAX_PLAYERS] = [
-    Class::Elementalist,
+    Class::Champion,
     Class::Elementalist,
     Class::Champion,
     Class::ShadowReaver,
@@ -174,6 +174,52 @@ fn run(t: f32) -> f32 {
     s
 }
 
+/// Which way the cart is swung after the tail.
+fn heading(t: f32) -> f32 {
+    let on = ramp(t, 28.0, 30.0) * (1.0 - ramp(t, 38.5, 41.0));
+    0.24 * whip(t - 0.35) * on
+}
+
+/// The tail's whipping, -1 to 1.
+fn whip(t: f32) -> f32 {
+    (t * 1.55).sin() * 0.85 + (t * 0.7 + 1.0).sin() * 0.15
+}
+
+/// The knocks the deck takes: how much is left of the latest.
+fn knock(t: f32) -> f32 {
+    [28.3f32, 29.6, 30.4, 31.9, 33.7, 35.2, 36.1, 37.7, 38.6]
+        .iter()
+        .filter(|&&at| t >= at)
+        .map(|&at| (-(t - at) * 7.0).exp() * if at == 33.7 { 2.6 } else { 1.0 })
+        .sum::<f32>()
+}
+
+/// The running deck: two slow swells, the knocks, one lurch, and the swing.
+fn motion(t: f32) -> Transform {
+    let go = speed(t) / 16.0;
+    // One outrigger leaves the ground and slams down.
+    let up = ramp(t, 32.7, 33.4) * (1.0 - ramp(t, 33.55, 33.72));
+    let k = knock(t) * go;
+    let roll = go * (0.055 * (t * 1.9).sin() + 0.025 * (t * 3.1).sin()) + 0.17 * up + 0.022 * k * (t * 40.0).sin();
+    let pitch = go * 0.04 * (t * 1.25 + 1.0).sin() - 0.03 * k;
+    let turn = Quat::from_rotation_y(heading(t)) * Quat::from_rotation_x(roll) * Quat::from_rotation_z(pitch);
+    let pivot = Vec3::new(0.0, 0.5, 0.0);
+    let mut tr = Transform::from_translation(pivot - turn * pivot);
+    tr.translation.y += go * 0.05 * ((t * 23.0).sin() + (t * 37.0).sin()) + 0.16 * k + 0.5 * up;
+    tr.rotation = turn;
+    tr
+}
+
+/// Where the whole cart is.
+fn cart_at(t: f32) -> Transform {
+    cart_fall(t) * motion(t)
+}
+
+/// When a seat is up on the deck.
+fn aboard_at(seat: usize) -> f32 {
+    [25.2, 25.6, 26.0, 26.2, 26.4, 25.8, 26.0, 26.0][seat]
+}
+
 /// The cart's going over: how it is moved, at `t`.
 fn cart_fall(t: f32) -> Transform {
     let k = ramp(t, 50.6, 54.5);
@@ -183,9 +229,6 @@ fn cart_fall(t: f32) -> Transform {
     let mut tr = Transform::from_translation(pivot - turn * pivot);
     tr.rotation = turn;
     tr.translation += Vec3::new(3.0 * k, -1.8 * drop * drop, 0.0);
-    // The running deck is never quite level.
-    let shake = speed(t) / 16.0;
-    tr.translation.y += shake * 0.07 * ((t * 23.0).sin() + (t * 37.0).sin());
     tr
 }
 
@@ -219,7 +262,7 @@ fn mark(seat: usize, t: f32) -> Mark {
     let tail = tail_point(t, 0.6);
     // Where each waits through beats 1 to 3, and where aboard.
     let (station, aboard, leaves): (Vec3, Vec3, f32) = match seat {
-        RECRUIT => (Vec3::new(7.0, 0.0, 9.5), Vec3::new(-2.6, DECK, 0.9), 25.0),
+        RECRUIT => (Vec3::new(7.0, 0.0, 9.5), Vec3::new(-2.6, DECK, 0.9), 25.2),
         ELEM => (Vec3::new(10.0, 0.0, 6.5), Vec3::new(0.0, DECK, -2.0), 25.6),
         DACE => (Vec3::new(13.0, 0.0, 7.5), Vec3::new(2.6, DECK, 2.0), 26.0),
         REAVER => (Vec3::new(11.0, 0.0, -7.0), Vec3::new(-4.5, DECK, -2.0), 26.2),
@@ -250,6 +293,7 @@ fn mark(seat: usize, t: f32) -> Mark {
         }
     }
     // Beat 3: in, the one big move, and out.
+    let mut walking: Option<Vec3> = None;
     let mut visit = |from: f32, hit: f32, until: f32, spot: Vec3, air: bool, lift: f32| {
         let inn = ramp(t, from, hit);
         let out = ramp(t, until, until + 1.2);
@@ -259,6 +303,9 @@ fn mark(seat: usize, t: f32) -> Mark {
             // Up and over rather than through.
             m.at.y += lift * (std::f32::consts::PI * k).sin();
             m.air = air || (lift > 0.0 && k < 0.98);
+            if !air && lift == 0.0 && k > 0.03 && k < 0.97 {
+                walking = Some(if out > 0.0 { station } else { spot });
+            }
         }
     };
     match seat {
@@ -283,8 +330,12 @@ fn mark(seat: usize, t: f32) -> Mark {
             visit(20.4, 21.4, 24.2, foot + Vec3::new(-6.5, 0.0, 4.0), false, 0.0);
             m.bits |= press(t, 21.8, SimInput::LEFT) | press(t, 22.6, SimInput::RIGHT);
         }
+        RECRUIT => {
+            visit(12.2, 13.6, 23.4, Vec3::new(11.8, 0.0, 6.2), false, 0.0);
+        }
         _ => {}
     }
+    moving = moving.or(walking);
     if (13.0..25.0).contains(&t) {
         m.to = plate;
     }
@@ -317,9 +368,13 @@ fn mark(seat: usize, t: f32) -> Mark {
             m.bits |= SimInput::W;
         }
     }
-    // Carried with the cart when it goes over.
-    if t >= leaves {
-        let f = cart_fall(t);
+    // One or two are put on a knee by the lurch.
+    if (seat == ELEM || seat == AXE_A) && (33.7..35.0).contains(&t) {
+        m.bits |= SimInput::CROUCH;
+    }
+    // Carried with the cart.
+    if t >= leaves + 1.4 {
+        let f = cart_at(t);
         m.at = f.transform_point(m.at);
         m.air |= t > 50.8;
     }
@@ -354,6 +409,7 @@ fn step(w: &mut World, frame: u32) {
 fn drive(mut film: ResMut<Film>, mut sim: ResMut<Sim>) {
     if film.frame == 0 && sim.cur.frame == 0 {
         sim.cur = World::with_classes(CREW);
+        sim.cur.players[RECRUIT].kit = sim::salvage::Carry::novice();
         sim.prev = sim.cur.clone();
     }
     let t = film.times.get(film.next).copied().unwrap_or(LENGTH);
@@ -400,7 +456,16 @@ fn shoot(
 
 fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
     let t = film.t;
-    let me = mark(RECRUIT, t);
+    // **On the ground until the cut**, watching the recruit jump up; then
+    // behind them on the deck, moving as it moves.
+    let cut = 26.7;
+    let ride = motion(t);
+    let me = if t < cut {
+        mark(RECRUIT, t.min(25.2)).at
+    } else {
+        let rest = Vec3::new(-2.6, DECK, 0.9);
+        cart_fall(t).transform_point(rest)
+    };
     // Look yaw (turns from +x), pitch, distance back, height over the head.
     let [yaw, pitch, back, up] = keys(
         t,
@@ -410,8 +475,8 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
             (8.0, [-1.90, 0.00, 6.5, 1.6]),
             (12.0, [-1.90, 0.00, 6.5, 1.6]),
             (13.6, [-0.66, 0.05, 4.4, 1.0]),
-            (25.0, [-0.66, 0.05, 4.4, 1.0]),
-            (27.0, [-0.05, -0.16, 5.2, 1.9]),
+            (26.69, [-0.66, 0.08, 4.4, 1.0]),
+            (26.7, [-0.05, -0.16, 5.2, 1.9]),
             (38.8, [-0.05, -0.16, 5.2, 1.9]),
             (40.4, [-0.05, -0.20, 5.2, 1.9]),
             (42.0, [2.90, -0.06, 5.0, 1.8]),
@@ -426,13 +491,19 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
     );
     let ahead = Vec3::new(yaw.cos() * pitch.cos(), pitch.sin(), yaw.sin() * pitch.cos());
     let right = Vec3::new(-yaw.sin(), 0.0, yaw.cos());
-    let head = me.at + Vec3::Y * 1.6;
+    let head = me + Vec3::Y * 1.6;
     let eye = head - ahead * back + Vec3::Y * up + right * 0.7;
+    let (eye, turn) = if t < cut {
+        (eye, Quat::IDENTITY)
+    } else {
+        (ride.transform_point(eye), ride.rotation)
+    };
     let jolt = |from: f32, to: f32, a: f32| a * ramp(t, from, from + 0.2) * (1.0 - ramp(t, to - 0.4, to));
     let amp = jolt(0.3, 3.5, 0.10)
         + jolt(16.0, 16.9, 0.12)
         + jolt(25.3, 26.4, 0.10)
-        + 0.09 * speed(t) / 16.0
+        + 0.06 * speed(t) / 16.0
+        + 0.1 * knock(t) * speed(t) / 16.0
         + jolt(39.5, 45.0, 0.07)
         + jolt(49.6, 55.0, 0.35);
     let shake = Vec3::new(
@@ -442,32 +513,36 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
     ) * amp
         * 0.5;
     for mut tr in &mut cam {
-        let mut to = Transform::from_translation(eye + shake).looking_to(ahead, Vec3::Y);
+        let mut to = Transform::from_translation(eye + shake).looking_to(turn * ahead, turn * Vec3::Y);
         to.rotate_local_z(-0.45 * ramp(t, 50.8, 54.0));
         *tr = to;
     }
 }
 
-/// The recruit is the plain mannequin with nothing in their hands.
+/// The recruit carries nothing: the Novice's body is the game's, without the
+/// Champion's weapon. And everybody on the cart is tipped with it.
+#[allow(clippy::type_complexity)]
 fn cast_looks(
-    mut models: Query<(&crate::models::Model, &mut Visibility)>,
-    mut parts: Query<(&BodyPart, &mut Visibility), Without<crate::models::Model>>,
-    mut balls: Query<(&BodyBall, &mut Visibility), (Without<crate::models::Model>, Without<BodyPart>)>,
+    film: Res<Film>,
+    mut arms: Query<(&ArmsMesh, &mut Visibility)>,
+    mut bodies: Query<(&Fighter, &mut Transform)>,
 ) {
-    for (m, mut seen) in &mut models {
-        if m.owner == RECRUIT {
+    for (a, mut seen) in &mut arms {
+        if a.owner == RECRUIT {
             *seen = Visibility::Hidden;
         }
     }
-    for (p, mut seen) in &mut parts {
-        if p.owner == RECRUIT {
-            *seen = Visibility::Inherited;
+    let t = film.t;
+    let turning = (heading(t + 0.2) - heading(t - 0.2)) / 0.4;
+    let thrown = ramp(t, 33.55, 33.75) * (1.0 - ramp(t, 34.6, 35.3));
+    for (f, mut tr) in &mut bodies {
+        if t < aboard_at(f.0) + 1.4 {
+            continue;
         }
-    }
-    for (b, mut seen) in &mut balls {
-        if b.owner == RECRUIT {
-            *seen = Visibility::Inherited;
-        }
+        let mine = 0.7 + 0.6 * hash(f.0 as u32, 130);
+        let lean = Quat::from_rotation_x((turning * 1.3 * mine + 0.3 * thrown * (mine - 0.6)).clamp(-0.35, 0.35))
+            * Quat::from_rotation_z(-0.12 * speed(t) / 16.0 * mine - 0.3 * thrown);
+        tr.rotation = cart_at(t).rotation * lean * tr.rotation;
     }
 }
 
@@ -510,6 +585,9 @@ enum Form {
     Spike,
     Taper,
     Ball,
+    Shell,
+    WaveLeft,
+    WaveRight,
 }
 
 #[derive(Clone, Copy)]
@@ -536,8 +614,10 @@ enum Tone {
     Far,
     FarTurf,
     FarPlate,
+    FarGrey,
+    BearRim,
 }
-const TONES: usize = 21;
+const TONES: usize = 23;
 const COLOURS: [[f32; 4]; TONES] = [
     [0.34, 0.43, 0.21, 1.0],
     [0.40, 0.46, 0.22, 1.0],
@@ -555,16 +635,18 @@ const COLOURS: [[f32; 4]; TONES] = [
     [1.0, 0.94, 0.66, 1.0],
     [0.12, 0.04, 0.22, 1.0],
     [0.82, 0.70, 0.46, 1.0],
-    [0.82, 0.92, 1.0, 0.55],
+    [0.62, 0.84, 1.0, 0.66],
     [0.28, 0.38, 0.17, 1.0],
     [0.36, 0.27, 0.20, 1.0],
     [0.34, 0.44, 0.24, 1.0],
-    [0.46, 0.37, 0.52, 1.0],
+    [0.34, 0.24, 0.42, 1.0],
+    [0.34, 0.33, 0.41, 1.0],
+    [0.15, 0.45, 1.0, 0.18],
 ];
 
 #[derive(Resource)]
 struct Kit {
-    forms: [Handle<Mesh>; 5],
+    forms: [Handle<Mesh>; 8],
     tones: Vec<Handle<StandardMaterial>>,
     pool: Vec<Entity>,
 }
@@ -594,6 +676,9 @@ fn setup(
             height: 1.0,
         }.mesh().resolution(9)),
         meshes.add(Sphere::new(0.5).mesh().uv(14, 9)),
+        meshes.add(shell()),
+        meshes.add(wave(-1.0)),
+        meshes.add(wave(1.0)),
     ];
     let tones = COLOURS
         .iter()
@@ -601,10 +686,10 @@ fn setup(
         .map(|(i, c)| {
             let glow = if i == Tone::Light as usize || i == Tone::Violet as usize || i == Tone::Red as usize {
                 0.6
-            } else if i == Tone::Bear as usize {
-                0.5
-            } else if i >= Tone::Far as usize {
-                0.22
+            } else if i == Tone::Bear as usize || i == Tone::BearRim as usize {
+                1.1
+            } else if (Tone::Far as usize..=Tone::FarGrey as usize).contains(&i) {
+                0.14
             } else {
                 0.0
             };
@@ -614,6 +699,9 @@ fn setup(
                 base_color: base,
                 emissive: LinearRgba::rgb(lin.red * glow, lin.green * glow, lin.blue * glow),
                 perceptual_roughness: 0.95,
+                // The waves of earth are sheets, seen from both sides.
+                double_sided: true,
+                cull_mode: None,
                 reflectance: 0.15,
                 alpha_mode: if c[3] < 1.0 { AlphaMode::Blend } else { AlphaMode::Opaque },
                 ..default()
@@ -866,54 +954,75 @@ fn land(s: &mut Scene, t: f32) {
             },
         );
     }
-    // The torn ground the tail comes out of.
+    // The torn ground the tail comes out of: slabs of turf heaved up round it.
     let heave = ramp(t, 0.0, 1.4);
     if t < 28.0 {
-        let root = tail_point(t, 0.0);
-        for n in 0..46u32 {
-            let a = hash(n, 60) * std::f32::consts::TAU;
-            let r = 2.5 + 4.0 * hash(n, 61);
-            let at = Vec3::new(root.x + a.cos() * r, heave * (0.2 + 0.9 * hash(n, 62)) - 0.6, root.z + a.sin() * r);
-            let z = 0.6 + 2.0 * hash(n, 63);
-            s.boxed(if n % 2 == 0 { Tone::Earth } else { Tone::Dirt }, at, Vec3::new(z, z * 0.6, z), Quat::from_euler(EulerRot::XYZ, a, a * 2.0, 0.4));
+        let root = tail_point(t, 0.0).with_y(0.0);
+        for n in 0..9u32 {
+            let a = n as f32 / 9.0 * std::f32::consts::TAU + hash(n, 60);
+            let out = Vec3::new(a.cos(), 0.0, a.sin());
+            let long = 3.5 + 2.5 * hash(n, 61);
+            let tip = heave * (0.35 + 0.5 * hash(n, 62));
+            let turn = Quat::from_rotation_arc(Vec3::X, out) * Quat::from_rotation_z(tip);
+            let at = root + out * 3.2 + turn * Vec3::X * long * 0.5 - Vec3::Y * 0.4;
+            s.boxed(Tone::Earth, at, Vec3::new(long, 0.8, 3.4), turn);
+            s.boxed(Tone::Turf, at + turn * Vec3::Y * 0.5, Vec3::new(long, 0.25, 3.4), turn);
         }
-        // Thrown up as it breaks out.
-        for n in 0..50u32 {
-            let k = (t - 0.3 - hash(n, 64) * 2.0) / 1.6;
+        for n in 0..3u32 {
+            let k = (t - 0.3 - n as f32 * 0.25) / 2.0;
+            if (0.0..1.0).contains(&k) {
+                let a = n as f32 * 2.3 + 0.7;
+                let out = Vec3::new(a.cos(), 0.0, a.sin());
+                let at = root + out * 11.0 * k + Vec3::Y * 4.0 * k * (1.0 - k) * (6.0 + 2.0 * n as f32);
+                let turn = Quat::from_rotation_arc(Vec3::X, out) * Quat::from_rotation_z(k * 4.0);
+                s.boxed(Tone::Turf, at, Vec3::new(3.6, 0.35, 2.8), turn);
+                s.boxed(Tone::Earth, at - turn * Vec3::Y * 0.35, Vec3::new(3.3, 0.4, 2.5), turn);
+            }
+        }
+        for n in 0..6u32 {
+            let k = (t - 0.4 - hash(n, 64)) / 1.4;
             if (0.0..1.0).contains(&k) {
                 let a = hash(n, 65) * std::f32::consts::TAU;
-                let at = root.with_y(0.0) + Vec3::new(a.cos() * 9.0 * k, 4.0 * k * (1.0 - k) * (4.0 + 6.0 * hash(n, 66)), a.sin() * 9.0 * k);
-                s.boxed(Tone::Earth, at, Vec3::splat(0.3 + 0.7 * hash(n, 67)), Quat::from_rotation_x(k * 7.0 + a));
+                let at = root + Vec3::new(a.cos() * 8.0 * k, 4.0 * k * (1.0 - k) * (3.0 + 5.0 * hash(n, 66)), a.sin() * 8.0 * k);
+                s.boxed(Tone::Earth, at, Vec3::splat(0.35), Quat::from_rotation_x(k * 7.0 + a));
             }
         }
     }
-    // The furrows the flukes cut, and the earth off them.
+    // The furrows the flukes cut, and the earth curling off them.
     if t > 27.0 {
         let long = gone.min(110.0);
+        let swing = cart_at(t);
+        let flat = Transform::from_rotation(Quat::from_rotation_y(heading(t)));
         for side in [-1.0f32, 1.0] {
             let z = side * 5.6;
-            s.boxed(Tone::Earth, Vec3::new(-4.0 - long * 0.5, 0.05, z), Vec3::new(long + 0.5, 0.1, 1.5), Quat::IDENTITY);
-            for n in 0..40u32 {
-                let x = -4.0 - (hash(n, 70) * 90.0 + gone).rem_euclid(90.0);
-                if -4.0 - x < long {
-                    let lip = z + if n % 2 == 0 { 1.0 } else { -1.0 };
-                    s.boxed(Tone::Dirt, Vec3::new(x, 0.2, lip), Vec3::new(1.4, 0.5, 0.6), Quat::from_euler(EulerRot::XYZ, 0.5, hash(n, 71), 0.3));
-                }
-            }
+            s.put(Form::Box, Tone::Earth, flat * Transform {
+                translation: Vec3::new(-4.0 - long * 0.5, 0.05, z),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::new(long + 0.5, 0.1, 1.6),
+            });
+            s.put(Form::Box, Tone::Dirt, flat * Transform {
+                translation: Vec3::new(-4.0 - long * 0.5, 0.2, z + side * 1.2),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::new(long + 0.5, 0.45, 0.8),
+            });
             let fast = speed(t) / 16.0;
-            for n in 0..90u32 {
-                if fast < 0.05 {
-                    break;
-                }
-                let k = (t * (1.4 + hash(n, 72)) + hash(n, 73)).fract();
-                let at = Vec3::new(
-                    1.0 - 11.0 * k + 2.0 * hash(n, 74),
-                    0.3 + 4.0 * k * (1.0 - k) * (1.5 + 3.0 * hash(n, 75)) * fast,
-                    z + side * k * (0.5 + 3.5 * hash(n, 76)),
-                );
-                let size = (0.1 + 0.28 * hash(n, 77)) * fast;
-                let at = cart_fall(t).transform_point(at);
-                s.boxed(if n % 3 == 0 { Tone::Earth } else { Tone::Dirt }, at, Vec3::splat(size), Quat::from_euler(EulerRot::XYZ, k * 9.0, n as f32, k * 5.0));
+            if fast < 0.05 {
+                continue;
+            }
+            let wave = if side > 0.0 { Form::WaveRight } else { Form::WaveLeft };
+            for (tone, lag, big) in [(Tone::Dirt, 0.0, 1.0), (Tone::Earth, 1.9, 0.62)] {
+                let beat = 1.0 + 0.12 * (t * 9.0 + lag + side).sin();
+                let at = Transform {
+                    translation: Vec3::new(5.0 - lag * 1.4, 0.0, side * 5.2),
+                    rotation: Quat::from_rotation_y(side * (0.12 + 0.03 * (t * 6.0 + lag).sin())),
+                    scale: Vec3::new(14.0 * big, 3.0 * big * beat * fast, 3.4 * big * beat),
+                };
+                s.put(wave, tone, swing.with_translation(flat.rotation * Vec3::ZERO) * at);
+            }
+            for n in 0..5u32 {
+                let k = (t * (1.3 + hash(n, 72)) + hash(n, 73) + side).fract();
+                let at = Vec3::new(-2.0 - 10.0 * k, 0.3 + 3.5 * k * (1.0 - k) * (2.0 + 2.0 * hash(n, 75)), z + side * (1.0 + 4.0 * k));
+                s.boxed(Tone::Earth, flat * at, Vec3::splat(0.28), Quat::from_euler(EulerRot::XYZ, k * 9.0, n as f32, k * 5.0));
             }
         }
     }
@@ -932,10 +1041,10 @@ fn tail_keys(t: f32) -> [Vec3; 4] {
         .map(|key| key[i]);
         // Running ahead, the tip trailing at the irons.
         let ahead: [[f32; 3]; 4] = [
-            [78.0, -6.0, 0.0],
-            [58.0, 9.0, 0.0],
-            [38.0, 4.5, 0.0],
-            [19.0, 3.4, 0.0],
+            [52.0, -5.0, 0.0],
+            [40.0, 9.0, 0.0],
+            [28.0, 5.0, 0.0],
+            [17.0, 3.2, 0.0],
         ];
         let sunk: [[f32; 3]; 4] = [
             [52.0, -10.0, 0.0],
@@ -957,8 +1066,11 @@ fn tail_keys(t: f32) -> [Vec3; 4] {
                 (43.0, sunk[i]),
             ],
         ));
+        // Whipping from side to side across the way, as it runs.
+        let run = ramp(t, 27.0, 29.0) * (1.0 - ramp(t, 39.0, 43.0));
+        at.z += run * [2.0, 9.0, 8.0, 4.0][i] * whip(t - i as f32 * 0.12);
         // Sweeping and writhing.
-        let live = (1.0 - ramp(t, 10.0, 12.0)) + ramp(t, 26.0, 28.0) * (1.0 - ramp(t, 39.0, 43.0)) * 0.6;
+        let live = 1.0 - ramp(t, 10.0, 12.0);
         at.z += live * i as f32 * 1.3 * (t * 2.6 - i as f32 * 1.4).sin();
         at.y += live * i as f32 * 0.4 * (t * 3.7 - i as f32).sin();
         at
@@ -1012,7 +1124,7 @@ fn chain(s: &mut Scene, p: [Vec3; 4], fat: f32) {
 
 fn tail(s: &mut Scene, t: f32) {
     if t < 48.0 {
-        chain(s, tail_keys(t), 1.0);
+        chain(s, tail_keys(t), 1.0 + 0.3 * ramp(t, 27.0, 29.0) * (1.0 - ramp(t, 39.0, 43.0)));
     } else {
         // Up out of the ground to one side, and down across the way.
         let k = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| v(keys(t, &[(48.0, a), (49.2, b), (50.3, c)]));
@@ -1025,15 +1137,18 @@ fn tail(s: &mut Scene, t: f32) {
         let sink = -(t - 51.0).max(0.0).powi(2) * 2.0;
         chain(s, p.map(|x| x + Vec3::Y * sink), 1.15);
         // Where it hits.
-        let hit = (t - 50.3) / 1.6;
+        let hit = (t - 50.3) / 1.8;
         if (0.0..1.0).contains(&hit) {
-            for n in 0..110u32 {
+            for n in 0..10u32 {
+                let side = if n % 2 == 0 { 1.0 } else { -1.0 };
                 let at = Vec3::new(
-                    25.0 + (hash(n, 80) - 0.5) * 8.0 - 14.0 * hit * hash(n, 81),
-                    4.0 * hit * (1.0 - hit) * (3.0 + 9.0 * hash(n, 82)),
-                    (hash(n, 83) - 0.5) * 36.0,
+                    24.0 + side * (2.0 + 9.0 * hit) + (hash(n, 80) - 0.5) * 4.0,
+                    4.0 * hit * (1.0 - hit) * (5.0 + 6.0 * hash(n, 82)) + 0.5,
+                    (n as f32 - 4.5) * 4.0,
                 );
-                s.boxed(if n % 2 == 0 { Tone::Earth } else { Tone::Dirt }, at, Vec3::splat(0.4 + 1.6 * hash(n, 84)), Quat::from_rotation_x(n as f32 + hit * 6.0));
+                let turn = Quat::from_rotation_z(-side * (0.4 + 2.0 * hit)) * Quat::from_rotation_y(hash(n, 83) - 0.5);
+                s.boxed(Tone::Turf, at, Vec3::new(4.5, 0.4, 3.8), turn);
+                s.boxed(Tone::Earth, at - turn * Vec3::Y * 0.5, Vec3::new(4.0, 0.7, 3.4), turn);
             }
         }
     }
@@ -1041,7 +1156,7 @@ fn tail(s: &mut Scene, t: f32) {
 
 /// The cart, travelling and then opened out.
 fn cart(s: &mut Scene, t: f32) {
-    let fall = cart_fall(t);
+    let fall = cart_at(t);
     let mut own = Scene::default();
     let c = &mut own;
     let level = Quat::IDENTITY;
@@ -1215,6 +1330,7 @@ fn the_bear(s: &mut Scene, at: Vec3, toward: Vec3, size: f32, swing: f32) {
     let f = toward.with_y(0.0).normalize_or(Vec3::X);
     let r = Vec3::new(-f.z, 0.0, f.x);
     let k = size * 1.25;
+    let first = s.0.len();
     let p = |x: f32, y: f32, z: f32| at - f * 1.2 + (r * x + Vec3::Y * y + f * z) * k;
     s.ball(Tone::Bear, p(0.0, 2.6, 0.0), Vec3::new(2.8, 3.4, 2.4) * k);
     s.ball(Tone::Bear, p(0.0, 4.8, 0.5), Vec3::splat(1.6) * k);
@@ -1226,6 +1342,12 @@ fn the_bear(s: &mut Scene, at: Vec3, toward: Vec3, size: f32, swing: f32) {
         s.bar(Form::Taper, Tone::Bear, shoulder, paw, 0.9 * k);
         s.ball(Tone::Bear, paw, Vec3::splat(1.2) * k);
         s.bar(Form::Taper, Tone::Bear, p(side * 0.8, 1.6, 0.0), p(side * 1.0, -0.2, 0.3), 1.0 * k);
+    }
+    // Its blue edge: the same shapes a little larger.
+    for i in first..s.0.len() {
+        let (form, _, mut at) = s.0[i];
+        at.scale *= 1.16;
+        s.put(form, Tone::BearRim, at);
     }
 }
 
@@ -1242,7 +1364,7 @@ fn irons(s: &mut Scene, t: f32) {
     if t < 25.4 {
         return;
     }
-    let fall = cart_fall(t);
+    let fall = cart_at(t);
     for (n, (side, spot)) in [(-1.3f32, 0.72), (1.3, 0.84)].into_iter().enumerate() {
         let muzzle = Vec3::new(6.4, DECK + 1.75, side);
         let socket = tail_point(t, spot) + Vec3::new(0.0, tail_radius(spot) * 0.6, side * 0.7);
@@ -1268,52 +1390,129 @@ fn irons(s: &mut Scene, t: f32) {
     }
 }
 
-/// The rest of it: the back, to the horizon each way, and the ground going up.
+/// The rest of it: the back, the same beast as the tail, along one long
+/// curved ridge, and the ground going up on both sides.
 fn the_back(s: &mut Scene, t: f32) {
     let up = ramp(t, 39.6, 46.0);
     if up <= 0.0 {
         return;
     }
-    // Behind: a ridge of plates from edge to edge of the sight.
-    for n in 0..44u32 {
-        let z = (n as f32 - 21.5) * 9.0;
-        let hill = 1.0 - (z / 260.0).powi(2);
-        let x = -88.0 - 0.0012 * z * z + 6.0 * hash(n, 100);
-        let h = (34.0 + 24.0 * hash(n, 101)) * hill;
-        let y = -h + h * 1.7 * up + 1.5 * (t * 3.0 + n as f32).sin() * (1.0 - up);
-        let at = Vec3::new(x, y - h * 0.4, z);
-        let turn = Quat::from_euler(EulerRot::XYZ, (hash(n, 102) - 0.5) * 0.4, (hash(n, 103) - 0.5) * 0.3, -0.45);
-        let tone = if n % 2 == 0 { Tone::FarPlate } else { Tone::FarPlate };
-        s.boxed(tone, at, Vec3::new(14.0, h * 1.6, 9.6), turn);
-        s.boxed(Tone::Stone, at + turn * Vec3::Y * h * 0.82, Vec3::new(10.0, h * 0.2, 7.0), turn);
-        s.bar(Form::Spike, Tone::FarPlate, at + turn * Vec3::Y * h * 0.8, at + turn * Vec3::new(4.0, h * 1.5, 0.0), 4.0);
-        // Turf and trees sliding off it.
-        let slide = ramp(t, 41.0 + 3.0 * hash(n, 104), 47.0);
-        let turf = at + turn * Vec3::new(7.5, h * (0.75 - 1.1 * slide), 0.0);
-        s.boxed(Tone::FarTurf, turf, Vec3::new(1.5, 6.0, 7.5), turn);
+    // The ridge: few and huge plates, each lapped over the next.
+    let spot = |u: f32| Vec3::new(-92.0 - 55.0 * u * u, 0.0, 190.0 * u);
+    for n in 0..11u32 {
+        let u = (n as f32 - 5.0) / 5.2;
+        let h = 46.0 * (1.0 - 0.72 * u * u);
+        let along = (spot(u + 0.05) - spot(u - 0.05)).normalize();
+        let turn = Quat::from_rotation_arc(Vec3::Z, along) * Quat::from_rotation_x(-0.17);
+        let breathe = 1.2 * (t * 2.2 + n as f32 * 0.7).sin() * (1.0 - up);
+        let at = spot(u) + Vec3::Y * (-h - 4.0 + (h + 2.0) * up + breathe);
+        let tone = if n % 2 == 0 { Tone::FarPlate } else { Tone::FarGrey };
+        // The plate's dark edge, the hide under it, and the plate.
+        s.put(Form::Shell, Tone::Dark, Transform { translation: at + turn * Vec3::new(0.0, -0.5, -2.2), rotation: turn, scale: Vec3::new(39.0, h, 46.0) });
+        s.put(Form::Shell, Tone::Far, Transform { translation: at - Vec3::Y * 4.0, rotation: turn, scale: Vec3::new(30.0, h * 0.9, 50.0) });
+        s.put(Form::Shell, tone, Transform { translation: at, rotation: turn, scale: Vec3::new(38.0, h, 46.0) });
+        // A lower row on the near flank, lapping the upper one.
+        s.put(Form::Shell, if n % 2 == 0 { Tone::FarGrey } else { Tone::FarPlate }, Transform {
+            translation: at + turn * Vec3::new(12.0, -h * 0.1, 16.0),
+            rotation: turn * Quat::from_rotation_z(-0.3),
+            scale: Vec3::new(22.0, h * 0.62, 34.0),
+        });
+        let crest = at + turn * Vec3::new(0.0, h * 0.92, -4.0);
+        s.bar(Form::Spike, Tone::Far, crest, crest + turn * Vec3::new(0.0, h * 0.24, -9.0), 7.0);
+        // Turf torn and hanging at its foot, trees with it.
+        let slide = ramp(t, 41.0 + 3.0 * hash(n, 104), 47.5);
         for k in 0..2u32 {
-            let foot = turf + Vec3::new(1.0, 2.0 - 3.0 * k as f32, (k as f32 - 0.5) * 5.0);
-            let tip = foot + Vec3::new(2.0 + 5.0 * slide, 5.0 - 4.0 * slide, hash(n, 105 + k) * 3.0);
-            s.bar(Form::Rod, Tone::DarkWood, foot, tip, 0.8);
-            s.ball(Tone::Grass, tip, Vec3::splat(2.6));
+            let z = (k as f32 - 0.5) * 18.0 + 6.0 * (hash(n, 105 + k) - 0.5);
+            let foot = at + turn * Vec3::new(21.0 + 5.0 * slide, 0.0, z);
+            let high = foot + Vec3::Y * (h * (0.34 - 0.2 * slide) * hash(n, 107 + k).max(0.4));
+            let tip = turn * Quat::from_rotation_z(0.35 + 0.5 * slide + (hash(n, 108 + k) - 0.5) * 0.5);
+            s.boxed(Tone::FarTurf, high, Vec3::new(1.2, 8.0, 11.0), tip);
+            s.boxed(Tone::Far, high - tip * Vec3::X * 1.2, Vec3::new(1.4, 7.0, 9.5), tip);
+            let root = high + tip * Vec3::new(1.0, 1.0, 0.0);
+            let top = root + tip * Vec3::new(5.0, 3.0, 1.0);
+            s.bar(Form::Rod, Tone::DarkWood, root, top, 0.7);
+            s.ball(Tone::FarTurf, top, Vec3::splat(3.2));
         }
     }
-    // Both sides of the furrow, a long way out, rising.
+    // Both sides of the furrow, a long way out: the country swelling up.
     for side in [-1.0f32, 1.0] {
-        for n in 0..34u32 {
-            let x = -130.0 + n as f32 * 10.0;
-            let z = side * (58.0 + 9.0 * hash(n, 110));
-            let h = 24.0 + 20.0 * hash(n, 111);
+        for n in 0..11u32 {
+            let x = -80.0 + n as f32 * 22.0;
+            let z = side * (70.0 + 12.0 * hash(n, 110));
+            let h = 16.0 + 14.0 * hash(n, 111);
             let late = ramp(t, 39.8 + 2.0 * hash(n, 112), 46.5);
-            let at = Vec3::new(x, -h * 0.6 + h * 1.0 * late, z);
-            let turn = Quat::from_euler(EulerRot::XYZ, -side * 0.5 * late, hash(n, 113) * 0.5, (hash(n, 114) - 0.5) * 0.3);
-            s.boxed(Tone::Far, at, Vec3::new(11.0, h, 13.0), turn);
-            s.boxed(Tone::FarTurf, at + turn * Vec3::Y * h * 0.52, Vec3::new(11.2, 1.2, 13.2), turn);
-            let top = at + turn * Vec3::Y * h * 0.6;
-            s.bar(Form::Rod, Tone::DarkWood, top, top + turn * Vec3::Y * 5.0, 0.7);
-            if n % 3 == 0 {
-                s.boxed(Tone::FarPlate, at + Vec3::new(0.0, h * 0.2, side * 9.0), Vec3::new(12.0, h * 1.5, 8.0), turn);
+            let turn = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2 + (hash(n, 113) - 0.5) * 0.4);
+            let at = Vec3::new(x, -h - 1.0 + h * late, z);
+            s.put(Form::Shell, if n % 3 == 1 { Tone::Far } else { Tone::FarTurf }, Transform { translation: at, rotation: turn, scale: Vec3::new(46.0, h, 34.0) });
+            if n % 4 == 2 {
+                // Plate showing through where the turf has split.
+                s.put(Form::Shell, Tone::FarPlate, Transform { translation: at + Vec3::Y * h * 0.14, rotation: turn, scale: Vec3::new(20.0, h, 22.0) });
+            }
+            let top = at + Vec3::new(0.0, h * 0.9, -side * 6.0);
+            s.bar(Form::Rod, Tone::DarkWood, top, top + Vec3::new(3.0 * (hash(n, 114) - 0.5), 7.0, -side * 3.0), 0.8);
+        }
+    }
+}
+
+/// A plate of the back, or a swell of ground: an arch over `z` from -0.5 to
+/// 0.5, one across and one high, narrower at its far end so that it laps under
+/// the next, in flat facets.
+fn shell() -> Mesh {
+    let across = 8;
+    let at = |i: usize, j: usize| {
+        let a = std::f32::consts::PI * i as f32 / across as f32;
+        let (z, k) = [(-0.5, 0.78), (-0.2, 0.95), (0.2, 1.0), (0.5, 0.72)][j];
+        Vec3::new(0.5 * a.cos() * k, a.sin() * k, z)
+    };
+    let mut points = Vec::new();
+    for i in 0..across {
+        for j in 0..3 {
+            let (a, b, c, d) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+            points.extend([a, b, c, a, c, d]);
+        }
+    }
+    // Both ends closed.
+    for (j, flip) in [(0, false), (3, true)] {
+        let z = if flip { 0.5 } else { -0.5 };
+        let mid = Vec3::new(0.0, 0.0, z);
+        for i in 0..across {
+            let (a, b) = (at(i, j), at(i + 1, j));
+            points.extend(if flip { [mid, a, b] } else { [mid, b, a] });
+        }
+    }
+    faceted(points)
+}
+
+/// The bow wave of earth off a fluke, `side` -1 or 1: from `x` 0 back to -1,
+/// rising off the ground, going out and curling over.
+fn wave(side: f32) -> Mesh {
+    let long = [(0.0, 0.25, 0.3), (-0.12, 0.9, 0.7), (-0.35, 1.0, 1.0), (-0.65, 0.7, 1.15), (-1.0, 0.08, 1.25)];
+    let curl = [(0.0, 0.0), (0.28, 0.55), (0.55, 0.95), (0.85, 1.0), (1.05, 0.72), (1.0, 0.45)];
+    let at = |i: usize, j: usize| {
+        let (x, tall, wide) = long[i];
+        let (z, y): (f32, f32) = curl[j];
+        Vec3::new(x, y * tall, side * z * wide)
+    };
+    let mut points = Vec::new();
+    for i in 0..long.len() - 1 {
+        for j in 0..curl.len() - 1 {
+            let (a, b, c, d) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+            if side > 0.0 {
+                points.extend([a, b, c, a, c, d]);
+            } else {
+                points.extend([a, c, b, a, d, c]);
             }
         }
     }
+    faceted(points)
+}
+
+fn faceted(points: Vec<Vec3>) -> Mesh {
+    use bevy::render::mesh::PrimitiveTopology;
+    use bevy::render::render_asset::RenderAssetUsages;
+    let uvs = vec![[0.0f32, 0.0]; points.len()];
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+        .with_computed_flat_normals()
 }

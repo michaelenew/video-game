@@ -578,7 +578,7 @@ fn assemble(app: &mut App) {
                 )
                     .chain(),
                 drive_camera,
-                (colour_by_side, fade_own_body).chain(),
+                (colour_by_side, fade_own_body.run_if(introfilm::off)).chain(),
                 hud::toggle_class_buttons,
                 hud::class_buttons,
                 (hud::update, hud::update_heart),
