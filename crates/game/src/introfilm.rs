@@ -1385,6 +1385,9 @@ fn view(play: &Play, t: f32) -> Transform {
     let at_head = cart_at(t).transform_point(MAST + Vec3::new(0.25, 2.75, -1.35));
     let turning = ramp(t, 21.0, 22.7) * (1.0 - ramp(t, 30.4, 31.6));
     eye = eye.lerp(held.lerp(at_head, turning), tied);
+    // Coming back round, a step further off the mast.
+    let off = (eye - cart_at(t).transform_point(MAST)).with_y(0.0).normalize_or(-Vec3::X);
+    eye += off * ramp(t, 29.6, 30.6) * (1.0 - ramp(t, 31.8, 32.6)) * if proof { 0.0 } else { 1.0 };
     let turn = if proof {
         Quat::IDENTITY
     } else {
@@ -1423,9 +1426,10 @@ fn view(play: &Play, t: f32) -> Transform {
     if going > 0.0 && !proof {
         let cart = cart_at(t);
         let from = cart.transform_point(Vec3::new(-8.6, DECK + 4.6, 2.3));
-        let to = cart.transform_point(Vec3::new(4.0, DECK + 0.2, 0.0));
-        let end = Transform::from_translation(ORIGIN + from + shake)
-            .looking_at(ORIGIN + to + shake, cart.rotation * Vec3::Y);
+        // Once, up to the ragged hole they came through.
+        let up_there = ramp(t, 34.1, 34.6) * (1.0 - ramp(t, 35.1, 35.55));
+        let to = cart.transform_point(Vec3::new(4.0, DECK + 0.2, 0.0)).lerp(Vec3::new(2.0, 0.0, 6.0), up_there);
+        let end = Transform::from_translation(ORIGIN + from + shake).looking_at(ORIGIN + to + shake, cart.rotation * Vec3::Y);
         tr.translation = tr.translation.lerp(end.translation, going);
         tr.rotation = tr.rotation.slerp(end.rotation, going);
     }
@@ -2131,29 +2135,6 @@ fn under(s: &mut Scene, t: f32) {
         let high = 3.0 + 9.0 * hash(n, 163).powi(2);
         let lean = Vec3::new(hash(n, 164) - 0.5, 1.0, hash(n, 165) - 0.5).normalize() * high;
         s.bar(Form::Spike, Tone::Glow, at, at + lean, high * 0.22);
-    }
-    // The fall, beside them, falling with them.
-    let cart = cart_at(t).translation;
-    for n in 0..5u32 {
-        let x = 9.0 + 2.2 * n as f32 + cart.x;
-        let z = 11.0 + 1.3 * (n % 2) as f32;
-        s.bar(
-            Form::Rod,
-            Tone::Water,
-            Vec3::new(x, 0.0, z),
-            Vec3::new(x + 4.0, -90.0, z + 2.0),
-            1.0 + hash(n, 166),
-        );
-    }
-    for n in 0..60u32 {
-        let k = (t * 0.8 + hash(n, 167)).fract();
-        let y = cart.y * 0.5 - 4.0 - 55.0 * k + 25.0 * hash(n, 168);
-        let at = Vec3::new(
-            cart.x + 8.0 + 12.0 * hash(n, 169),
-            y.min(-1.0),
-            9.5 + 4.0 * hash(n, 170),
-        );
-        s.bar(Form::Rod, Tone::Water, at, at - Vec3::Y * 3.0, 0.22);
     }
 }
 
