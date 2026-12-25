@@ -1731,6 +1731,12 @@ impl Land {
     /// A torn sheet of turf standing up from its near edge at `foot`, leaning
     /// away along `out_dir`, `up` radians from flat.
     fn slab(&self, out: &mut Out, seed: u32, foot: Vec3, out_dir: Vec2, size: Vec3, up: f32) {
+        // Nothing stands in a running line.
+        let reach = |p: Vec2| super::introfilm::RUN_LINES.iter().any(|&(x, z)| p.distance(Vec2::new(x, z)) < 2.0);
+        let mid = Vec2::new(foot.x, foot.z);
+        if [0.0, 0.5, 1.0].iter().any(|&k| reach(mid + out_dir * size.x * 0.85 * k)) {
+            return;
+        }
         let d = Vec3::new(out_dir.x, 0.0, out_dir.y);
         let turn = Quat::from_rotation_arc(Vec3::X, d) * Quat::from_rotation_z(up);
         let at = foot + turn * Vec3::X * size.x * 0.42;
@@ -1746,6 +1752,13 @@ impl Land {
 
     /// A raised bank of thrown earth from `a` to `b`.
     fn bank(&self, out: &mut Out, a: Vec2, b: Vec2, wide: f32, high: f32) {
+        let trodden = super::introfilm::RUN_LINES.iter().any(|&(x, z)| {
+            let p = Vec2::new(x, z);
+            let d = b - a;
+            let k = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+            p.distance(a + d * k) < 2.0 + wide * 0.5
+        });
+        let high = if trodden { high.min(0.08) } else { high };
         let d = b - a;
         let at = (a + b) * 0.5;
         out.0.push((

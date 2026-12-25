@@ -25,7 +25,7 @@ use super::{
 };
 
 const FPS: f32 = 30.0;
-const LENGTH: f32 = 37.0;
+const LENGTH: f32 = 36.2;
 /// Seats: the recruit, then the crew.
 const RECRUIT: usize = 0;
 const ELEM: usize = 1;
@@ -306,6 +306,185 @@ fn reveal(t: f32) -> Option<super::introland::Reveal> {
 /// The tail's root in the country, from the burst until it tears free.
 pub const ROOT: (f32, f32) = (54.0, -10.0);
 
+/// Where people run before they board, in the country's metres: nothing torn
+/// up by the tail stands within two metres of it.
+pub const RUN_LINES: [(f32, f32); 174] = [
+    (-12.0, 8.0),
+    (-6.0, 8.0),
+    (-3.0, 8.2),
+    (-8.0, -5.5),
+    (-10.0, 5.0),
+    (-5.0, -5.0),
+    (-14.0, 7.0),
+    (-14.0, -6.0),
+    (-10.2, 8.1),
+    (-4.3, 7.7),
+    (-1.3, 7.9),
+    (-6.2, -5.5),
+    (-8.2, 5.0),
+    (-3.2, -5.0),
+    (-12.2, 6.8),
+    (-12.2, -5.9),
+    (-8.5, 8.1),
+    (0.5, 7.6),
+    (-6.5, 5.0),
+    (-1.5, -5.0),
+    (-10.5, 6.7),
+    (-10.5, -5.8),
+    (2.2, 7.4),
+    (-4.7, 5.0),
+    (0.3, -5.0),
+    (-8.7, 6.7),
+    (3.9, 7.2),
+    (-3.0, 5.0),
+    (2.0, -5.0),
+    (-7.0, 6.6),
+    (5.7, 7.0),
+    (-1.2, 5.0),
+    (3.8, -5.0),
+    (-5.3, 6.5),
+    (7.4, 6.8),
+    (0.5, 5.0),
+    (5.5, -5.0),
+    (-3.5, 6.5),
+    (9.2, 6.6),
+    (2.3, 5.0),
+    (7.3, -5.0),
+    (-1.7, 6.4),
+    (10.9, 6.9),
+    (3.9, 5.6),
+    (9.0, -5.0),
+    (-0.2, -6.2),
+    (3.8, 8.4),
+    (12.7, 7.2),
+    (10.8, -5.0),
+    (1.3, -7.2),
+    (5.5, 8.7),
+    (14.4, 7.4),
+    (9.5, -6.1),
+    (12.6, -5.0),
+    (2.8, 9.1),
+    (2.8, -8.1),
+    (7.2, 9.2),
+    (16.2, 7.7),
+    (11.3, -6.4),
+    (14.4, -5.0),
+    (4.3, 10.0),
+    (4.3, -9.0),
+    (8.9, 9.6),
+    (17.9, 8.0),
+    (13.0, -6.7),
+    (10.5, 8.1),
+    (16.1, -5.0),
+    (5.8, 10.9),
+    (5.8, -9.9),
+    (10.6, 10.0),
+    (19.6, 8.1),
+    (14.7, -6.9),
+    (12.2, 8.6),
+    (17.9, -5.0),
+    (7.3, 11.8),
+    (7.3, -10.8),
+    (12.4, 10.3),
+    (21.4, 7.9),
+    (16.4, -7.2),
+    (13.9, 9.0),
+    (19.5, -4.7),
+    (8.8, 12.7),
+    (8.8, -11.7),
+    (14.1, 10.6),
+    (23.1, 7.7),
+    (18.2, -7.4),
+    (15.6, 9.0),
+    (20.5, -3.3),
+    (15.8, 10.5),
+    (24.8, 7.4),
+    (19.9, -7.6),
+    (21.6, -1.8),
+    (10.4, 12.8),
+    (10.4, -11.5),
+    (17.6, 10.3),
+    (26.6, 7.2),
+    (21.7, -7.8),
+    (22.6, -0.4),
+    (12.1, 12.8),
+    (12.1, -11.2),
+    (19.3, 10.2),
+    (28.3, 6.9),
+    (23.4, -8.0),
+    (23.6, 1.0),
+    (13.9, 12.9),
+    (13.8, -11.0),
+    (20.7, 10.7),
+    (25.1, -8.2),
+    (15.6, 12.9),
+    (15.6, -10.8),
+    (21.8, 12.1),
+    (29.0, 4.7),
+    (26.9, -8.4),
+    (17.6, 13.0),
+    (17.3, -10.5),
+    (23.5, 12.3),
+    (28.7, 3.0),
+    (28.6, -8.5),
+    (25.9, 8.8),
+    (18.9, 13.0),
+    (19.0, -10.3),
+    (25.2, 11.9),
+    (25.6, 5.0),
+    (28.9, 0.9),
+    (30.3, -7.9),
+    (27.5, 8.3),
+    (20.8, -10.1),
+    (26.9, 11.6),
+    (24.8, 3.4),
+    (29.2, -1.3),
+    (31.9, -7.4),
+    (28.6, 11.3),
+    (23.5, 2.3),
+    (30.1, -2.6),
+    (33.6, -6.9),
+    (25.5, 1.7),
+    (29.9, 11.1),
+    (31.8, -2.7),
+    (35.3, -6.3),
+    (27.0, 5.1),
+    (26.1, 3.3),
+    (29.9, 9.7),
+    (32.4, -4.2),
+    (35.1, -2.2),
+    (31.0, -5.1),
+    (34.9, -0.2),
+    (24.0, -2.5),
+    (29.6, -5.8),
+    (34.5, 1.2),
+    (24.6, -0.9),
+    (33.3, 1.9),
+    (32.1, 1.2),
+    (28.4, -4.2),
+    (31.2, -0.3),
+    (27.0, 2.1),
+    (27.3, 3.4),
+    (26.8, -4.7),
+    (25.1, -5.3),
+    (21.5, 6.6),
+    (20.2, -6.3),
+    (22.9, 6.0),
+    (23.5, -5.9),
+    (28.7, -2.8),
+    (22.4, 3.8),
+    (21.8, -6.1),
+    (21.4, 5.0),
+    (27.0, -3.3),
+    (20.8, 2.0),
+    (19.7, 5.0),
+    (25.4, -3.8),
+    (19.2, 2.8),
+    (22.5, -5.0),
+    (23.7, -4.3),
+    (24.1, 4.9),
+];
+
 /// Which way the cart is swung after the tail.
 fn heading(t: f32) -> f32 {
     let on = ramp(t, 11.0, 13.0) * (1.0 - ramp(t, 21.0, 24.0));
@@ -356,18 +535,21 @@ fn motion(t: f32) -> Transform {
 
 /// Where the whole cart is.
 fn cart_at(t: f32) -> Transform {
-    cart_fall(warp(t)) * motion(t)
+    cart_fall(t) * motion(t)
 }
 
 /// The cart's going over: how it is moved, at the first pass's time `e`.
-fn cart_fall(e: f32) -> Transform {
-    let k = ramp(e, 50.6, 54.5);
-    let drop = (e - 50.8).max(0.0);
-    let pivot = Vec3::new(7.0, 0.0, 0.0);
-    let turn = Quat::from_rotation_z(-1.15 * k) * Quat::from_rotation_x(0.35 * k);
+fn cart_fall(t: f32) -> Transform {
+    // It drops a metre and catches; then it goes, nose first.
+    let caught = ramp(t, 32.55, 32.75);
+    let rebound = if t > 32.75 { 0.18 * (-(t - 32.75) * 7.0).exp() * ((t - 32.75) * 22.0).sin() } else { 0.0 };
+    let tip = ramp(t, 33.2, 34.7);
+    let gone = (t - 33.5).max(0.0);
+    let pivot = Vec3::new(-2.0, DECK, 0.0);
+    let turn = Quat::from_rotation_z(-0.97 * tip) * Quat::from_rotation_x(0.14 * tip + 0.05 * tip * (t * 3.0).sin());
     let mut tr = Transform::from_translation(pivot - turn * pivot);
     tr.rotation = turn;
-    tr.translation += Vec3::new(3.0 * k, -1.8 * drop * drop, 14.0 * k);
+    tr.translation += Vec3::new(2.5 * tip, -caught + rebound - 4.2 * gone * gone, 5.0 * tip);
     tr
 }
 
@@ -572,7 +754,7 @@ fn spot(seat: usize) -> Vec2 {
 }
 
 /// The deck's knocks: when, and how hard.
-const KNOCKS: [(f32, f32); 13] = [
+const KNOCKS: [(f32, f32); 16] = [(31.65, 1.6), (32.65, 3.0), (33.3, 1.5),
     (10.2, 2.0),
     (11.3, 0.7),
     (12.4, 0.8),
@@ -720,6 +902,12 @@ fn plan(seat: usize, t: f32) -> Plan {
         } else {
             goal + (goal - Vec2::new(MAST.x, MAST.z)) * 10.0
         };
+        // Two near follow it round with head and body.
+        if (seat == REAVER || seat == ELEM) && (22.6..30.5).contains(&t) {
+            let x = ((t - 22.7 - 0.25 * seat as f32 / 3.0) / 9.0).clamp(0.0, 1.0);
+            let a = -std::f32::consts::TAU * (0.7 * x + 0.3 * x * x * (3.0 - 2.0 * x));
+            face = goal + Vec2::from_angle(a) * 20.0;
+        }
         // One looks back.
         if seat == REAVER && (19.0..21.5).contains(&t) {
             face = goal + Vec2::new(-10.0, -2.0);
@@ -973,16 +1161,23 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
         };
         let tug = Vec3::new(-(t * 8.0).sin().abs() * 0.16, 0.0, 0.0);
         play.lean[i] += Vec2::new(tug.x, 0.0) * haul * 0.12;
-        let carried = cart.transform_point(local);
-        let mut at = local.lerp(carried, w_on);
-        at.y += if proof {
-            PROOF_DECK * w_on
-        } else {
-            DECK * w_on + lift(i, t)
-        };
+        // Aboard, every place is the deck's: nothing is measured from the
+        // ground once they are on it.
+        let height = if proof { PROOF_DECK } else { DECK };
+        let carried = cart.transform_point(local + Vec3::Y * height);
+        let mut at = (local + Vec3::Y * height * w_on).lerp(carried, w_on);
+        // Hung on the rope as it tips: swung about the waist.
+        let hang = ramp(t, 33.3, 34.6) * (0.4 + 0.3 * hash(i as u32, 140)) + 0.07 * ramp(t, 33.3, 34.0) * (t * 5.0 + i as f32).sin();
+        let swung = Quat::from_rotation_z(hang);
+        if !proof {
+            let waist = Vec3::Y * 1.02;
+            at += cart.rotation * (waist - swung * waist) * w_on;
+            at.y += lift(i, t);
+        }
         *shown = Shown {
             at,
             turn: Quat::IDENTITY.slerp(cart.rotation, w_on)
+                * swung
                 * Quat::IDENTITY.slerp(leaning(play.lean[i]), tied),
             dip: dip(t - lag) * tied,
             yaw: play.yaw[i],
@@ -1176,10 +1371,10 @@ fn view(play: &Play, t: f32) -> Transform {
     let head = self_.turn * Vec3::Y * 1.65;
     let held =
         self_.at + Vec3::Y * 1.65 + (head - Vec3::Y * 1.65) * 0.4 + Vec3::new(-2.5, 0.9, 0.45);
-    let flat = Vec3::new(yaw.cos(), 0.0, yaw.sin());
-    let at_head =
-        self_.at + Vec3::Y * 1.65 + (head - Vec3::Y * 1.65) * 0.4 - flat * 0.75 + Vec3::Y * 0.95;
-    let turning = ramp(t, 21.6, 23.4) * (1.0 - ramp(t, 30.4, 31.6));
+    // Out past the mast's other side while it turns, so that the timber is not
+    // across the join of tail and body.
+    let at_head = cart_at(t).transform_point(MAST + Vec3::new(0.25, 2.75, -1.35));
+    let turning = ramp(t, 21.0, 22.7) * (1.0 - ramp(t, 30.4, 31.6));
     eye = eye.lerp(held.lerp(at_head, turning), tied);
     let turn = if proof {
         Quat::IDENTITY
@@ -1196,13 +1391,15 @@ fn view(play: &Play, t: f32) -> Transform {
             + jolt(5.55, 6.1, 0.12)
             + jolt(9.95, 11.0, 0.16)
             + jolt(1.8, 2.3, 0.14)
+            + jolt(31.6, 32.3, 0.3)
+            + jolt(32.6, 33.1, 0.45)
             + jolt(4.6, 4.95, 0.16)
             + jolt(6.0, 6.4, 0.14)
             + jolt(8.85, 9.3, 0.14)
             + 0.22 * thud(e)
             + 0.06 * speed(t) / 20.6 * ramp(t, 10.0, 11.0)
             + 0.1 * knock(t)
-            + jolt(30.0, 37.0, 0.3)
+            + jolt(33.2, 36.0, 0.12)
     };
     let shake = Vec3::new(
         (t * 31.0).sin() + (t * 17.3).sin(),
@@ -1213,7 +1410,15 @@ fn view(play: &Play, t: f32) -> Transform {
         * (1.0 - 0.75 * tied);
     let mut tr =
         Transform::from_translation(ORIGIN + eye + shake).looking_to(turn * ahead, turn * Vec3::Y);
-    tr.rotate_local_z(-0.45 * ramp(e, 50.8, 54.0));
+    let going = ramp(t, 31.7, 32.6);
+    if going > 0.0 && !proof {
+        let cart = cart_at(t);
+        let from = cart.transform_point(Vec3::new(-8.6, DECK + 4.6, 2.3));
+        let to = cart.transform_point(Vec3::new(4.0, DECK + 0.2, 0.0));
+        let end = Transform::from_translation(ORIGIN + from + shake).looking_at(ORIGIN + to + shake, cart.rotation * Vec3::Y);
+        tr.translation = tr.translation.lerp(end.translation, going);
+        tr.rotation = tr.rotation.slerp(end.rotation, going);
+    }
     tr
 }
 
@@ -1283,6 +1488,16 @@ fn report(play: &Play, fov: f32) {
         run(3.0),
         run(31.6)
     );
+    let mut run_at = Vec::new();
+    for f in (0..(10 * 60)).step_by(15) {
+        for i in 0..MAX_PLAYERS {
+            if (f as f32) / 60.0 < BOARD[i] {
+                let p = play.past[f][i].at;
+                run_at.push(format!("({:.1}, {:.1})", p.x + run(f as f32 / 60.0), p.z));
+            }
+        }
+    }
+    eprintln!("CHECK lines: {}", run_at.join(", "));
     // 2. Is everybody in the picture doing something.
     let tall = (fov * 0.5).tan();
     let wide = tall * 16.0 / 9.0;
@@ -1421,10 +1636,7 @@ fn cast_looks(
     sim: Res<Sim>,
     play: NonSend<Play>,
     mut arms: Query<(&ArmsMesh, &mut Transform, &mut Visibility), Without<Fighter>>,
-    mut scythes: Query<
-        (&ScytheMesh, &mut Transform, &mut Visibility),
-        (Without<Fighter>, Without<ArmsMesh>),
-    >,
+    mut scythes: Query<(&ScytheMesh, &mut Transform, &mut Visibility), (Without<Fighter>, Without<ArmsMesh>)>,
     mut spells: Query<
         &mut Visibility,
         (
@@ -1456,10 +1668,7 @@ fn cast_looks(
     };
     let eye = view(&play, t).translation;
     for (a, mut tr, mut seen) in &mut arms {
-        if a.owner == RECRUIT
-            || (moved[a.owner].1.distance(eye) < 5.0 && t < 10.0)
-            || t > LASH[a.owner] - 1.0
-        {
+        if a.owner == RECRUIT || (moved[a.owner].1.distance(eye) < 5.0 && t < 10.0) || t > LASH[a.owner] - 1.0 {
             *seen = Visibility::Hidden;
         }
         shift(&mut tr, moved[a.owner]);
@@ -1546,8 +1755,10 @@ enum Tone {
     BearRim,
     Murk,
     Hemp,
+    Glow,
+    Water,
 }
-const TONES: usize = 25;
+const TONES: usize = 27;
 const COLOURS: [[f32; 4]; TONES] = [
     [0.34, 0.43, 0.21, 1.0],
     [0.40, 0.46, 0.22, 1.0],
@@ -1574,6 +1785,8 @@ const COLOURS: [[f32; 4]; TONES] = [
     [0.15, 0.45, 1.0, 0.18],
     [0.02, 0.01, 0.06, 0.55],
     [0.17, 0.11, 0.06, 1.0],
+    [0.35, 0.85, 1.0, 1.0],
+    [0.78, 0.9, 1.0, 0.6],
 ];
 
 #[derive(Resource)]
@@ -1628,6 +1841,10 @@ fn setup(
                 || i == Tone::Red as usize
             {
                 0.6
+            } else if i == Tone::Glow as usize {
+                3.0
+            } else if i == Tone::Water as usize {
+                1.2
             } else if i == Tone::Bear as usize || i == Tone::BearRim as usize {
                 1.1
             } else if (Tone::Far as usize..=Tone::FarGrey as usize).contains(&i) {
@@ -1711,19 +1928,19 @@ fn caption(
     mut words: Query<&mut Text, With<Words>>,
     mut black: Query<&mut BackgroundColor, With<Black>>,
 ) {
-    let t = warp(film.t);
+    let t = film.t;
     for mut text in &mut words {
         **text = String::new();
     }
     for mut b in &mut black {
-        b.0 = Color::srgba(0.0, 0.0, 0.0, ramp(t, 53.6, 54.9));
+        b.0 = Color::srgba(0.0, 0.0, 0.0, ramp(t, 35.7, 36.0));
     }
 }
 
 fn lantern(film: Res<Film>, mut light: Query<(&mut PointLight, &mut Transform), With<Lantern>>) {
     let t = film.t;
     for (mut l, mut tr) in &mut light {
-        l.intensity = 9_000_000.0 * ramp(warp(t), 50.3, 51.2);
+        l.intensity = 2_500_000.0 * ramp(t, 31.8, 32.8);
         tr.translation = ORIGIN + cart_at(t).transform_point(Vec3::new(-3.0, 7.0, 2.0));
     }
 }
@@ -1817,7 +2034,7 @@ fn draw(
             burst: (1.8, ROOT.into()),
             slams: &FURROWS,
             furrow_from: (t > 10.1).then(|| run(10.0)),
-            cave: warp(t) - 50.2,
+            cave: t - 32.2,
             body: super::introland::body_asked(tail_point(t, 0.0) + Vec3::X * run(t))
                 .or_else(|| reveal(t)),
         })); // introland
@@ -1835,6 +2052,7 @@ fn draw(
         }
         moves(&mut s, t, warp_moves(t), &at);
         irons(&mut s, t, e, &at);
+        under(&mut s, t);
     }
     for (_, _, piece) in &mut s.0 {
         piece.translation += ORIGIN;
@@ -1866,6 +2084,42 @@ fn draw(
         if let Ok((_, _, _, mut seen)) = pieces.get_mut(e) {
             *seen = Visibility::Hidden;
         }
+    }
+}
+
+/// Under the ground: the Underfall's crystals far below, and the river going
+/// down beside them.
+fn under(s: &mut Scene, t: f32) {
+    if t < 32.4 {
+        return;
+    }
+    // The dark of the cavern, open only where the ground gave way.
+    let rock = |s: &mut Scene, at: Vec3, size: Vec3| s.boxed(Tone::Dark, at, size, Quat::IDENTITY);
+    rock(s, Vec3::new(10.0, -112.0, 2.0), Vec3::new(130.0, 1.0, 100.0));
+    for x in [-30.0f32, 62.0] {
+        rock(s, Vec3::new(x, -59.0, 2.0), Vec3::new(1.0, 108.0, 76.0));
+    }
+    for z in [-33.0f32, 39.0] {
+        rock(s, Vec3::new(16.0, -59.0, z), Vec3::new(92.0, 108.0, 1.0));
+    }
+    for n in 0..150u32 {
+        let at = Vec3::new(-24.0 + 80.0 * hash(n, 160), -75.0 - 30.0 * hash(n, 161), 2.0 + (hash(n, 162) - 0.5) * 66.0);
+        let high = 3.0 + 9.0 * hash(n, 163).powi(2);
+        let lean = Vec3::new(hash(n, 164) - 0.5, 1.0, hash(n, 165) - 0.5).normalize() * high;
+        s.bar(Form::Spike, Tone::Glow, at, at + lean, high * 0.22);
+    }
+    // The fall, beside them, falling with them.
+    let cart = cart_at(t).translation;
+    for n in 0..5u32 {
+        let x = 9.0 + 2.2 * n as f32 + cart.x;
+        let z = 11.0 + 1.3 * (n % 2) as f32;
+        s.bar(Form::Rod, Tone::Water, Vec3::new(x, 0.0, z), Vec3::new(x + 4.0, -90.0, z + 2.0), 1.0 + hash(n, 166));
+    }
+    for n in 0..60u32 {
+        let k = (t * 0.8 + hash(n, 167)).fract();
+        let y = cart.y * 0.5 - 4.0 - 55.0 * k + 25.0 * hash(n, 168);
+        let at = Vec3::new(cart.x + 8.0 + 12.0 * hash(n, 169), y.min(-1.0), 9.5 + 4.0 * hash(n, 170));
+        s.bar(Form::Rod, Tone::Water, at, at - Vec3::Y * 3.0, 0.22);
     }
 }
 
