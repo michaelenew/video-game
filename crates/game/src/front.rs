@@ -895,8 +895,10 @@ fn screen_of(
             if !company(sim) && choice(ui, "Start again", big, false).clicked() {
                 asked.go = Some(Screen::Sure(Ends::Again));
             }
+            // Not out of the Underfall: getting out of it is the story.
+            let travels = sim.cur.valley.on && sim.cur.arena != sim::arena::ArenaId::UNDERFALL;
             for (name, to, shown) in [
-                ("Travel", Screen::Travel, sim.cur.valley.on),
+                ("Travel", Screen::Travel, travels),
                 ("Friends", Screen::Friends, true),
                 ("Settings", Screen::Settings, true),
                 ("Everything else", Screen::Everything, crate::dev_mode()),

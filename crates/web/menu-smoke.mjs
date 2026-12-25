@@ -59,6 +59,24 @@ while (Date.now() < deadline) {
   await first.waitForTimeout(1_000);
 }
 await two.shot(`${prefix}-joined.png`);
+// Out of a room of friends to the main menu, and a room for a fight chosen
+// there, and out of that.
+const out = async () => {
+  await two.press('Back');
+  await two.press('Main menu');
+  await two.shot(`${prefix}-leaving.png`);
+  await two.press('Yes, to the main menu');
+  await two.sees('Story');
+  const left = await second.evaluate(() => location.href);
+  if (left.includes('room=')) errors.push(`still in a room at the main menu: ${left}`);
+};
+await out();
+await two.press('Versus');
+await two.press('With friends');
+await two.sees('Copy the link');
+await two.shot(`${prefix}-versus-room.png`);
+await out();
+await two.shot(`${prefix}-out.png`);
 await browser.close();
 console.log(`first tab:  ${a}`);
 console.log(`second tab: ${b}`);
