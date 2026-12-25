@@ -875,7 +875,7 @@ fn dark(s: &mut Scene, t: f32) {
     let top = -34.0 + (cart - 1.0 + 34.0) * ramp(t, 51.2, 54.2);
     for n in 0..5u32 {
         let y = top - 2.4 * n as f32 + 0.6 * (t * 2.0 + n as f32).sin();
-        s.boxed(Tone::Murk, Vec3::new(26.0, y, 0.0), Vec3::new(62.0, 0.1, 60.0), Quat::IDENTITY);
+        s.boxed(Tone::Murk, Vec3::new(14.0, y, 0.0), Vec3::new(76.0, 0.1, 60.0), Quat::IDENTITY);
     }
 }
 
@@ -886,12 +886,12 @@ fn land(s: &mut Scene, t: f32) {
     let wrap = |x: f32| (x - gone + 120.0).rem_euclid(span) - 120.0;
     // Ground that falls in at the end: the tiles over the hole give place to
     // a few big slabs, which tip in from its edges.
-    let broken = |x: f32, z: f32| x > 5.0 && x < 48.0 && z.abs() < 24.0;
+    let broken = |x: f32, z: f32| x > -20.0 && x < 48.0 && z.abs() < 24.0;
     if t > 50.2 {
-        for n in 0..6u32 {
-            let side = if n < 3 { -1.0f32 } else { 1.0 };
-            let x = 12.0 + 14.0 * (n % 3) as f32;
-            let when = 50.3 + 0.3 * hash(n, 3) + 0.25 * (n % 3) as f32;
+        for n in 0..10u32 {
+            let side = if n < 5 { -1.0f32 } else { 1.0 };
+            let x = -13.0 + 13.8 * (n % 5) as f32;
+            let when = 50.3 + 0.3 * hash(n, 3) + 0.15 * (4 - n % 5) as f32;
             let d = (t - when).max(0.0);
             let turn = Quat::from_rotation_x(side * (0.45 * d * d).min(1.35)) * Quat::from_rotation_y((hash(n, 5) - 0.5) * 0.12 * d);
             let edge = Vec3::new(x, -0.9 * d * d, side * 24.0);
@@ -915,9 +915,9 @@ fn land(s: &mut Scene, t: f32) {
     }
     // The dark under it.
     if t > 50.0 {
-        s.boxed(Tone::Dark, Vec3::new(26.0, -40.0, 0.0), Vec3::new(50.0, 1.0, 56.0), Quat::IDENTITY);
+        s.boxed(Tone::Dark, Vec3::new(14.0, -40.0, 0.0), Vec3::new(76.0, 1.0, 56.0), Quat::IDENTITY);
         for side in [-25.0, 25.0] {
-            s.boxed(Tone::Earth, Vec3::new(26.0, -21.0, side), Vec3::new(46.0, 38.0, 1.0), Quat::IDENTITY);
+            s.boxed(Tone::Earth, Vec3::new(14.0, -21.0, side), Vec3::new(72.0, 38.0, 1.0), Quat::IDENTITY);
         }
         s.boxed(Tone::Earth, Vec3::new(49.0, -21.0, 0.0), Vec3::new(1.0, 38.0, 50.0), Quat::IDENTITY);
         for n in 0..90u32 {
@@ -1059,7 +1059,7 @@ fn land(s: &mut Scene, t: f32) {
                 let at = Transform {
                     translation: Vec3::new(6.5 - 17.0 * k, -0.9 * k * k, side * (5.0 + 2.6 * k)),
                     rotation: Quat::from_rotation_y(side * (0.1 + 0.2 * k)) * Quat::from_rotation_x(side * 0.5 * k * k),
-                    scale: Vec3::new(5.5 + 2.0 * k, 3.4 * tall * fast * crest * (0.85 + 0.3 * hash(n, 72)), 2.4 + 2.2 * k),
+                    scale: Vec3::new(8.5 + 3.0 * k, 3.4 * tall * fast * crest * (0.85 + 0.3 * hash(n, 72)), 1.7 + 1.6 * k),
                 };
                 let tone = if n % 2 == 0 { Tone::Dirt } else { Tone::Earth };
                 let carried = if k < 0.3 { swing } else { flat };
