@@ -2856,3 +2856,16 @@ Underfall round 13 goes now.
 - Next gate: Look's offer 35 (4ac5b298, the crosshair warms to amber)
   with Systems' offer 15 (e81095c3, the mouse note off the hunter's
   line; burst and number on one frame).
+
+## 2026-12-25 01:16 UTC — The crosshair warms on a hit; the mouse note off the hunter's line
+
+- Merged whole, on one gate of the two together on the line 45922109
+  (PASS 628 s, 3,663 passed, TIMING OK; they met in hitfx.rs without a
+  conflict): Look's offer 35 4ac5b298 (asked for by the owner in
+  Look's chat: the crosshair's own marks turn amber for 16 frames, in
+  place of the four-stroke flash) and Systems' offer 15 e81095c3 (the
+  page's "Click to take the mouse" stands above the speech band; the
+  burst, the number and the total's jump start on one frame).
+- Coming: Look's offer 36 (no corners on a miss; amber only when
+  health is really lost, a creature's or a fighter's).
+- Meter 00:55Z: 57% of the five hours, 95% of the week.
