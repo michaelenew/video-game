@@ -1208,6 +1208,12 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
             local = Vec3::new(3.6, local.y, -2.15);
             play.yaw[i] = std::f32::consts::FRAC_PI_2;
         }
+        let hauled = introcut::on() && (9.75..10.65).contains(&t) && (i == DACE || i == RECRUIT);
+        if hauled {
+            let near = if i == DACE { 1.55 } else { 2.75 };
+            local = Vec3::new(-2.6, local.y, near);
+            play.yaw[i] = if i == DACE { std::f32::consts::FRAC_PI_2 } else { -std::f32::consts::FRAC_PI_2 };
+        }
         let lag = 0.05 + 0.22 * hash(i as u32, 132);
         swing(
             &mut play.lean[i],
@@ -1242,6 +1248,13 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
             let waist = Vec3::Y * 1.02;
             at += cart.rotation * (waist - swung * waist) * w_on;
             at.y += lift(i, t);
+        }
+        if hauled {
+            // Up over the edge.
+            at = cart.transform_point(local + Vec3::Y * DECK);
+            if i == RECRUIT {
+                at.y -= 0.9 * (1.0 - ramp(t, 9.85, 10.55));
+            }
         }
         *shown = Shown {
             at,
