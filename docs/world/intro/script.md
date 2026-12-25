@@ -14,12 +14,13 @@ overheard line that carries it.
 | The player should come away knowing | What carries it |
 | --- | --- |
 | You are the lowest person on a monster hunt | You carry the pack and lead the mule. You have no weapon. Everyone calls you "Recruit" and nobody uses your name. |
-| It is a paid, official hunt | A clerk in clean clothes rides the wagon with a sealed writ and a ledger, and counts heads. |
-| A kingdom sent it | The seal on the writ and on the wagon's side is the same crowned mark. The clerk says "the Crown" once, about money. |
+| It is a paid, official hunt | A clerk in clean clothes rides the cart with a sealed writ and a ledger, and counts heads. |
+| A kingdom sent it | The seal on the writ and on the cart's side is the same crowned mark. The clerk says "the Crown" once, about money. |
 | Hunters are a trade with ranks | The hunters wear a guild token; the senior hunter's has more notches. One line about the recruit "earning a notch". |
-| The quarry is enormous and lives underground | They are following sinkholes and dead ground, not footprints. The hunters argue about how far ahead it is. |
+| The quarry is enormous and lives underground | They follow a furrow of heaved earth and broken trees, not footprints. |
+| How such a thing is hunted | The cart: a hull on skids with a harpoon engine and line. They crack a plate, put an iron in it, and the cart is dragged. |
 | The world is bigger than this | One line each: a place name for where they set out, another hunt that did not come back, something in a cage that is not theirs to open. |
-| What a hunter can become | Six hunters each land one great move on it before the ground goes. |
+| What a hunter can become | Five hunters each land one great move on it before the ground goes. |
 | The thing is still down here | In the pit: the ground moves again, twice, the second time in the open. |
 
 ## Who is in it
@@ -32,22 +33,24 @@ Role names are what the game shows; given names are suggestions.
   voice here must match those four lines: short, no speeches.
 - **The veteran** (suggested: Dace). Second in line; a Champion. Teases the recruit, and
   is the first to notice something is wrong.
-- **The Crown's clerk** (suggested: Pell). Not a hunter. Rides the wagon,
+- **The Crown's clerk** (suggested: Pell). Not a hunter. Rides the cart,
   holds the writ and the pay ledger. Nervous and precise.
 - **Four to six other hunters,** no lines beyond shouts. They exist so the
   wreck has bodies and gear in it.
-- **The cage.** A small covered cage lashed to the wagon. Something in it
+- **The cage.** A small covered cage lashed to the cart. Something in it
   shifts once. This is the morph, found in the wreckage later.
 
 ## Scene 1: the column (about 45 seconds, watched)
 
-**Where.** The surface, late afternoon. A line of hunters crossing a wide
-shallow dip of grey, dead grass in otherwise green country. A wagon with the
-crowned seal on its side, pulled by one animal. Behind them, a trail of round
-sinkholes going back to the horizon, each one older and more grown-over than
-the last. Ahead, the grass is freshly dead.
+**Where.** The surface, late afternoon. A line of hunters following a
+trail of torn country: a furrow of heaved earth, snapped and leaning trees,
+boulders rolled out of their beds, going back to the horizon, the oldest
+stretches already greening over. In the middle of the column, the cart: an
+iron-shod hull on two great skids, a harpoon engine on its deck, coils of
+line as thick as an arm, the crowned seal on its side, hauled by a team.
+Ahead, the earth is fresh and the broken trees still have their leaves.
 
-**The camera** starts wide on the line of sinkholes, then comes down behind
+**The camera** starts wide on the furrow of torn ground, then comes down behind
 the last figure in the column, who is carrying far too much. That is you.
 From here on the camera sits where the game's camera sits, so the cut into
 play is seamless.
@@ -55,7 +58,7 @@ play is seamless.
 > **DACE** (over his shoulder, not unkindly)
 > Keep up, Recruit. The mule's making you look slow.
 >
-> **PELL** (on the wagon, counting with a pencil)
+> **PELL** (on the cart, counting with a pencil)
 > Nine. Nine, and the recruit. The writ says a party of twelve.
 >
 > **MAREN**
@@ -71,7 +74,8 @@ walking. It goes on a moment too long.*
 > **PELL** (pencil already moving)
 > Twelve. As written.
 
-*They pass a sinkhole. It is fresh: the edges are still wet earth. One hunter
+*They pass a place where the furrow is fresh: wet earth, a tree down across
+it with its leaves still green. One hunter
 crouches, puts a hand flat on the ground, and looks at Maren. She nods and
 keeps walking.*
 
@@ -82,10 +86,10 @@ keeps walking.*
 > Or it's stopped running.
 >
 > **DACE** (to the recruit, cheerful again)
-> Hear that? Stay behind the wagon when it starts. You carry, you watch,
+> Hear that? Stay behind the cart when it starts. You carry, you watch,
 > you live. That's how you earn the first notch.
 
-*The cage on the wagon shifts. Something inside presses against the cloth.
+*The cage on the cart shifts. Something inside presses against the cloth.
 Pell moves his foot away from it.*
 
 > **PELL**
@@ -102,9 +106,9 @@ own feet. The mule plants its legs and will not go on.*
 
 ## Scene 2: the stand (about 40 seconds, watched, then yours)
 
-*The whole dip of dead grass lifts, slowly, like a breath being taken. The
-column is standing on the top of something. Hunters stagger. The wagon rolls
-backward.*
+*The whole stretch of torn ground lifts, slowly, like a breath being taken. The
+column is standing on the top of something. Hunters stagger. The cart
+slews on its skids.*
 
 > **MAREN** (flat, fast, the first time she raises her voice)
 > Off the rise! Spread! Hit it as it comes up!
@@ -113,15 +117,15 @@ backward.*
 it: a ridge of plated back as long as the column comes up through the turf
 and keeps going, the way a whale's back keeps going.*
 
-**This is the showpiece: six hunters, six kinds of power, one big move each,
-in quick succession, seen from where the recruit stands behind the wagon.**
+**This is the showpiece: five hunters, five kinds of power, one big move each,
+in quick succession, seen from where the recruit stands behind the cart.**
 Each is a move the player can have later, drawn large. None of them is
 explained. The order builds from the body outward to the sky.
 
-1. **The Bulwark** plants a shield the height of a door in front of the
-   wagon as a slab of turf comes down on it. The slab breaks on the shield.
-   The recruit is behind it. (The only reason you are alive, and nobody
-   says so.)
+1. **The cart.** A slab of turf the size of a house comes down on the
+   column. The cart is in its way: an iron-shod hull on two great skids,
+   built to be hit and dragged. The slab breaks on its side. The recruit is
+   behind it. (The only reason you are alive, and nobody says so.)
 2. **The Champion** (Dace) runs up the rising slope and swings two-handed.
    Over him, a bear made of pale light, four times his height, rears and
    swings with him, the same swing, a half-beat behind. The blow lands on
@@ -139,14 +143,24 @@ explained. The order builds from the body outward to the sky.
    dark, and a lance of the two wound round each other comes down out of
    the sky onto the same plate.
 
-*It is the best the column has, all on one spot, and it is magnificent. The
-plate is broken. Under it is another plate.*
+*The plate cracks open. This is what they came to do.*
+
+> **MAREN**
+> Iron! Now!
+
+*The harpoon engine on the cart's deck fires. A barbed iron as long as a man
+goes into the crack to its socket. The line, thick as an arm, runs out
+smoking, then comes taut, and the whole cart lurches and starts to slide on
+its skids, ploughing two furrows, hunters throwing themselves onto it to
+add their weight. For a moment it is working: this is how these things are
+killed. You hold on to it and let it run until it tires.*
 
 *The creature has not attacked anyone. It finishes turning over. That is
-all it does. The ground under the wagon goes, then the ground under
-everything. The bear of light is the last thing seen from the surface,
-going out as Dace falls through it; then the hole's edge, the sky getting
-small, and the wagon falling beside you with the cage's cloth torn off.*
+all it does. The ground between the cart and the creature goes, then the
+ground under everything. The line, still fast, pulls the cart in after it.
+The bear of light is the last thing seen from the surface, going out as
+Dace falls through it; then the hole's edge, the sky getting small, and the
+cart falling beside you with the cage's cloth torn off.*
 
 *Black. Water. The sound of the waterfall.*
 
@@ -166,12 +180,12 @@ token is in it. Nothing prompts you to take it; it is simply there to take.
 From here on nobody tells you anything.*
 
 **Why this shape.** The hunt thought it was chasing the thing. It was walking
-on it. Six experts spend everything they have on one plate and find another
-plate under it. That tells the player the scale of the world's monsters, and
+on it. Five experts crack one plate and get a harpoon into it, and it does not
+matter. That tells the player the scale of the world's monsters, and
 shows them what a hunter can become, without a line of explanation. You did
 nothing. You were behind a shield, and then you were lucky.
 
-**What this asks of the classes.** Each of the six moves should be the real
+**What this asks of the classes.** Each of the five moves should be the real
 move from that class's kit where one exists, played at cutscene scale, and a
 first attempt at one where it does not. The Champion's spectral animal is
 new and is the one to get right.
@@ -291,9 +305,6 @@ you the first piece of kit without ceremony.*
 
 *Behind you, a long way down, the ground moves once more.*
 
-**The Bulwark** is left out of the five on purpose: it is the least
-developed class and should not be anyone's first.
-
 **Why you lived** is deliberately not answered. You were behind a shield and
 then you were lucky. Nobody at the top suggests otherwise.
 
@@ -301,11 +312,11 @@ then you were lucky. Nobody at the top suggests otherwise.
 
 1. **The rising ground and the back coming through it.** This is the whole
    hook. If only one thing is good, it is this.
-1. **The six moves,** above all the Champion's bear of light swinging with
+1. **The five moves,** above all the Champion's bear of light swinging with
    him.
-2. **The trail of sinkholes to the horizon.** One wide picture that says
+2. **The cart and its harpoon,** and the trail of torn ground to the horizon. One wide picture that says
    what is being hunted and how big it is.
-3. **The crowned seal,** on the wagon, the writ and later the relief
+3. **The crowned seal,** on the cart, the writ and later the relief
    party's rope crates. The kingdom, with no line of dialogue needed.
 4. **The recruit's load and empty hands.** Rank, shown.
 5. **The cage.** A promise, paid off in the wreck.
@@ -323,7 +334,7 @@ then you were lucky. Nobody at the top suggests otherwise.
   world does not have yet.
 - **The recruit's one line.** It is the only time the player's character
   speaks. A nod to "All of them?" would do the same job silently.
-- **The six moves** want to be real kit moves. Which move each class shows
+- **The five moves** want to be real kit moves. Which move each class shows
   is a first guess and each class's owner should pick.
 - **Length.** About eighty-five seconds before the player has control. A skip
   must exist from the second time on.
