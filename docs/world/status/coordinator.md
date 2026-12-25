@@ -2955,3 +2955,9 @@ My plan, to be told to the leads at the reset (26 Dec about 01:00Z):
   second person in a versus room; no phone-sized page; nobody played.
 - Also on the line: `docs/world/intro/script.md`, my first script for
   the intro, for the owner.
+
+## 2026-12-25 21:10 UTC — The run from motion capture merged; the intro film is in rounds
+
+- **Look offer 38 (4a9ff457) merged**: the forward run, its start and stop, measured from people. My gate on the line: PASS, 804 s, 3,668 passed. Nothing in sim, play or net. `view/tests/lean.rs` now holds a start's lean to 20-28 degrees (was 10-20) on the owner's word that the run match people. Not done: sideways, backward and the walk; seen on the Champion only; no person has played it; no page load of the merged line by me.
+- **The intro film** (`crates/game/src/introfilm.rs`, `--introfilm`, on claude/world-picture, not offered): first pass seen by the owner ("the right vein, but boy does it read goofy ... It looks turn based"); round two is flow only. Owner's notes folded into `docs/world/intro/script.md`: the hunters attack a tail they can take, the cart opens at go time, a mast everybody ropes on to, the body rises from the tail's root in one line, the place is a bowl the size of the pit with a river down the hole that is the waterfall.
+- **The owner lifted the stop at 98%** of the week ("free to use all remaining budget, just save work frequently"). Every step is pushed as it works.
