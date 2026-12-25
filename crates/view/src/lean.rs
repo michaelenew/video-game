@@ -31,7 +31,7 @@ use crate::skeleton::{Joint, solve};
 /// Longer than the simulation's three frames and shorter than a person's:
 /// recordings (`docs/world/look22/running`) hold the lean of a start for
 /// four steps and a stop's for a second. Two steps of ours.
-const EASE_VELOCITY: f32 = 0.28;
+const EASE_VELOCITY: f32 = 0.25;
 /// How long the lean itself takes to arrive, in seconds, so the first frame
 /// of a start is not a pop.
 const EASE_LEAN: f32 = 0.07;
@@ -48,7 +48,7 @@ const MOST_FORWARD: f32 = 27.0;
 const MOST_BACK: f32 = 9.0;
 /// Back, for a body going forward that stops, which is not the same as one
 /// stepping backward.
-const MOST_BRAKED: f32 = 30.0;
+const MOST_BRAKED: f32 = 26.0;
 /// How far the hips come down on the legs at the hardest of a start and of a
 /// stop, in metres: a runner's first steps are taken a tenth of a leg lower
 /// than the rest, and a quick stop sits down into bent knees.
