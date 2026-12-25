@@ -420,7 +420,8 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
             (48.0, [0.00, -0.10, 5.4, 2.0]),
             (49.2, [0.05, 0.22, 5.4, 1.8]),
             (50.8, [0.00, -0.05, 5.4, 2.0]),
-            (53.5, [0.00, -0.45, 5.8, 2.4]),
+            (51.0, [0.00, -0.25, 5.4, 2.2]),
+            (53.5, [0.00, -0.95, 5.0, 2.0]),
         ],
     );
     let ahead = Vec3::new(yaw.cos() * pitch.cos(), pitch.sin(), yaw.sin() * pitch.cos());
@@ -442,7 +443,7 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
         * 0.5;
     for mut tr in &mut cam {
         let mut to = Transform::from_translation(eye + shake).looking_to(ahead, Vec3::Y);
-        to.rotate_local_z(-0.12 * ramp(t, 50.8, 54.0));
+        to.rotate_local_z(-0.45 * ramp(t, 50.8, 54.0));
         *tr = to;
     }
 }
@@ -470,19 +471,31 @@ fn cast_looks(
     }
 }
 
-/// The arena the world stands in is not part of the picture.
+/// The arena the world stands in is not part of the picture, nor the game's
+/// screen furniture. Everything standing still is drawn in the one paint
+/// (`crate::paint`), which nothing of the film's or the fighters' is.
+#[allow(clippy::type_complexity)]
 fn hide_arena(
     mut scenery: Query<
         &mut Visibility,
         (
-            With<crate::arenas::Scenery>,
-            With<Mesh3d>,
+            Or<(
+                With<MeshMaterial3d<crate::paint::Paint>>,
+                (With<crate::arenas::Scenery>, With<Mesh3d>),
+            )>,
             Without<crate::sky::Dome>,
         ),
+    >,
+    mut screen: Query<
+        &mut Node,
+        (Without<ChildOf>, Without<Black>, Without<Caption>),
     >,
 ) {
     for mut seen in &mut scenery {
         *seen = Visibility::Hidden;
+    }
+    for mut node in &mut screen {
+        node.display = Display::None;
     }
 }
 
@@ -539,7 +552,7 @@ const COLOURS: [[f32; 4]; TONES] = [
     [1.0, 0.94, 0.66, 1.0],
     [0.12, 0.04, 0.22, 1.0],
     [0.82, 0.70, 0.46, 1.0],
-    [0.80, 0.90, 1.0, 0.34],
+    [0.82, 0.92, 1.0, 0.55],
     [0.28, 0.38, 0.17, 1.0],
 ];
 
@@ -557,6 +570,8 @@ struct Piece;
 struct Words;
 #[derive(Component)]
 struct Black;
+#[derive(Component)]
+struct Caption;
 
 fn setup(
     mut commands: Commands,
@@ -623,6 +638,7 @@ fn setup(
                 ..default()
             },
             GlobalZIndex(91),
+            Caption,
         ))
         .with_child((
             Text::new(""),
@@ -767,6 +783,20 @@ fn land(s: &mut Scene, t: f32) {
             s.boxed(Tone::Earth, Vec3::new(26.0, -21.0, side), Vec3::new(46.0, 38.0, 1.0), Quat::IDENTITY);
         }
         s.boxed(Tone::Earth, Vec3::new(49.0, -21.0, 0.0), Vec3::new(1.0, 38.0, 50.0), Quat::IDENTITY);
+        for n in 0..90u32 {
+            let y = -3.0 - 34.0 * hash(n, 123);
+            let z = if n % 2 == 0 { 24.0 } else { -24.0 };
+            let at = Vec3::new(6.0 + 42.0 * hash(n, 124), y, z);
+            s.boxed(Tone::Dirt, at, Vec3::new(3.0 + 6.0 * hash(n, 125), 0.8, 2.0), Quat::from_rotation_z(hash(n, 126) - 0.5));
+        }
+    }
+    // A far line of broken wood, so that the plain has an edge.
+    for n in 0..260u32 {
+        let a = hash(n, 120) * std::f32::consts::TAU;
+        let r = 125.0 + 45.0 * hash(n, 121);
+        let at = Vec3::new(a.cos() * r, 0.0, a.sin() * r);
+        let h = 4.0 + 9.0 * hash(n, 122);
+        s.bar(Form::Spike, if n % 3 == 0 { Tone::DarkWood } else { Tone::Turf }, at, at + Vec3::Y * h, 5.0);
     }
     // The torn trail the column followed, and what lies about.
     for n in 0..170u32 {
@@ -873,7 +903,7 @@ fn land(s: &mut Scene, t: f32) {
                     0.3 + 4.0 * k * (1.0 - k) * (1.5 + 3.0 * hash(n, 75)) * fast,
                     z + side * k * (0.5 + 3.5 * hash(n, 76)),
                 );
-                let size = (0.15 + 0.4 * hash(n, 77)) * fast;
+                let size = (0.1 + 0.28 * hash(n, 77)) * fast;
                 let at = cart_fall(t).transform_point(at);
                 s.boxed(if n % 3 == 0 { Tone::Earth } else { Tone::Dirt }, at, Vec3::splat(size), Quat::from_euler(EulerRot::XYZ, k * 9.0, n as f32, k * 5.0));
             }
@@ -1158,16 +1188,16 @@ fn moves(s: &mut Scene, t: f32) {
         let from = mark(MAREN, t).at + Vec3::Y * 2.6;
         let reach = ramp(t, 22.0, 22.35);
         let end = from.lerp(plate + Vec3::Y * 0.3, reach);
-        let thick = 0.55 * (1.0 - ramp(t, 23.2, 23.6));
+        let thick = 1.0 * (1.0 - ramp(t, 23.2, 23.6));
         s.bar(Form::Rod, Tone::Light, from, end, thick);
         for n in 0..16u32 {
             let k = n as f32 / 16.0 * reach;
             let a = n as f32 * 1.1 - t * 14.0;
             let p = from.lerp(plate, k) + Vec3::new(0.0, a.cos(), a.sin()) * thick;
-            s.ball(Tone::Dark, p, Vec3::splat(0.4 * thick / 0.55));
+            s.ball(Tone::Dark, p, Vec3::splat(0.55 * thick));
         }
         if reach >= 1.0 {
-            s.ball(Tone::Light, plate, Vec3::splat(2.2 * thick / 0.55));
+            s.ball(Tone::Light, plate, Vec3::splat(2.6 * thick));
         }
     }
 }
@@ -1240,8 +1270,8 @@ fn the_back(s: &mut Scene, t: f32) {
     for n in 0..44u32 {
         let z = (n as f32 - 21.5) * 9.0;
         let hill = 1.0 - (z / 260.0).powi(2);
-        let x = -105.0 - 0.0016 * z * z + 6.0 * hash(n, 100);
-        let h = (16.0 + 16.0 * hash(n, 101)) * hill;
+        let x = -88.0 - 0.0012 * z * z + 6.0 * hash(n, 100);
+        let h = (34.0 + 24.0 * hash(n, 101)) * hill;
         let y = -h + h * 1.7 * up + 1.5 * (t * 3.0 + n as f32).sin() * (1.0 - up);
         let at = Vec3::new(x, y - h * 0.4, z);
         let turn = Quat::from_euler(EulerRot::XYZ, (hash(n, 102) - 0.5) * 0.4, (hash(n, 103) - 0.5) * 0.3, -0.45);
@@ -1264,10 +1294,10 @@ fn the_back(s: &mut Scene, t: f32) {
     for side in [-1.0f32, 1.0] {
         for n in 0..34u32 {
             let x = -130.0 + n as f32 * 10.0;
-            let z = side * (62.0 + 9.0 * hash(n, 110));
-            let h = 12.0 + 12.0 * hash(n, 111);
+            let z = side * (58.0 + 9.0 * hash(n, 110));
+            let h = 24.0 + 20.0 * hash(n, 111);
             let late = ramp(t, 39.8 + 2.0 * hash(n, 112), 46.5);
-            let at = Vec3::new(x, -h * 0.6 + h * 0.95 * late, z);
+            let at = Vec3::new(x, -h * 0.6 + h * 1.0 * late, z);
             let turn = Quat::from_euler(EulerRot::XYZ, -side * 0.5 * late, hash(n, 113) * 0.5, (hash(n, 114) - 0.5) * 0.3);
             s.boxed(Tone::Earth, at, Vec3::new(11.0, h, 13.0), turn);
             s.boxed(Tone::Turf, at + turn * Vec3::Y * h * 0.52, Vec3::new(11.2, 1.2, 13.2), turn);
