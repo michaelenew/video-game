@@ -245,7 +245,8 @@ fn strewn_one(kit: &mut Kit, origin: Vec3, (at, s): &(Vec3, Strewn), layer: Laye
             knot(kit, *at - origin, dir, s.long, s.shards, s.seed);
         }
         Layer::Far => spikes(kit, *at - origin, dir, s.long * 0.8, s.seed),
-        Layer::Halo => soft(kit, *at - origin, dir, s.long as u8),
+        // Tight round it, so that its shards are seen and not a blur.
+        Layer::Halo => soft(kit, *at - origin, dir, (s.long * 0.5) as u8),
     }
 }
 
