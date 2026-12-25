@@ -1,6 +1,6 @@
 # The intro: script and key elements
 
-Second draft, 2026-12-25, after the owner's notes on the first. Nothing here is built.
+Fourth draft, 2026-12-25, after the owner's notes. The storyboard beside it is of the third draft and is out of date for scene 2. Nothing here is built.
 It covers the three missing pieces: the cutscene and attack, the thing moving
 under the Underfall, and the class choice at the top of the waterfall. It keeps
 the four lines the senior hunter already says in the pit
@@ -104,91 +104,96 @@ own feet. The mule plants its legs and will not go on.*
 > **DACE** (quietly)
 > Maren. The ground's warm.
 
-## Scene 2: the stand (about 40 seconds, watched, then yours)
+## Scene 2: the tail, the ride, and the rest of it (about 60 seconds, watched, then yours)
 
-*The whole stretch of torn ground lifts, slowly, like a breath being taken. The
-column is standing on the top of something. Hunters stagger. The cart
-slews on its skids.*
+Fourth draft, after the owner's notes: experienced hunters would not attack
+something plainly beyond them, and a cart that size could not hold it. So
+what they attack is a quarry they can take. They are right about everything
+they can see.
 
-> **MAREN** (flat, fast, the first time she raises her voice)
-> Off the rise! Spread! Hit it as it comes up!
-
-*The ground splits along the line of the column. We never see the whole of
-it: a ridge of plated back as long as the column comes up through the turf
-and keeps going, the way a whale's back keeps going.*
-
-**This is the showpiece: five hunters, five kinds of power, one big move each,
-in quick succession, seen from where the recruit stands behind the cart.**
-Each is a move the player can have later, drawn large. None of them is
-explained. The order builds from the body outward to the sky.
-
-1. **The cart.** A slab of turf the size of a house comes down on the
-   column. The cart is in its way: an iron-shod hull on two great skids,
-   built to be hit and dragged. The slab breaks on its side. The recruit is
-   behind it. (The only reason you are alive, and nobody says so.)
-2. **The Champion** (Dace) runs up the rising slope and swings two-handed.
-   Over him, a bear made of pale light, four times his height, rears and
-   swings with him, the same swing, a half-beat behind. The blow lands on
-   the plates and the sound is a bell. One plate cracks.
-3. **The Shadow Reaver** throws her shadow onto the creature's back and is
-   suddenly where it was, cutting at the crack the bear opened, then gone
-   again as the back rolls.
-4. **The Elementalist** drops to one knee, both hands on the ground, and a
-   line of stone columns comes up under the creature's flank, one after
-   another, trying to hold it. They hold for one breath. Then they snap in
-   order, like teeth.
-5. **The Blood mage** opens her own palm with a knife; red spikes the size
-   of trees come up out of the cracked plate from inside it.
-6. **The Dual mage** (Maren) brings both hands together, one bright, one
-   dark, and a lance of the two wound round each other comes down out of
-   the sky onto the same plate.
-
-*The plate cracks open. This is what they came to do.*
+**Beat 1. The tail.** *The torn ground ahead heaves and a tail comes up out
+of it: plated, thick as the cart is wide, three or four cart-lengths of it
+showing, sweeping and digging. It is big. It is the size of thing this
+column was sent for. Nobody is surprised. Everybody moves at once, like a
+crew.*
 
 > **MAREN**
-> Iron! Now!
+> There she is. Stations. Recruit, on the cart and hold on to something.
 
-*The harpoon engine on the cart's deck fires. A barbed iron as long as a man
-goes into the crack to its socket. The line, thick as an arm, runs out
-smoking, then comes taut, and the whole cart lurches and starts to slide on
-its skids, ploughing two furrows, hunters throwing themselves onto it to
-add their weight. For a moment it is working: this is how these things are
-killed. You hold on to it and let it run until it tires.*
+**Beat 2. Go time: the cart opens.** *This is what the cart is. Two outrigger
+skids swing out and drop, doubling its width. Iron flukes, like plough
+blades, fold down from under the hull, ready to bite. The harpoon engine
+rises on its mount and a second one unfolds beside it. Drums of line as
+thick as an arm unlock. The team that hauled it is cut loose and sent
+clear. It goes from a wagon to a machine in a few seconds, and it looks
+like it could hold a tail.*
 
-*The creature has not attacked anyone. It finishes turning over. That is
-all it does. The ground between the cart and the creature goes, then the
-ground under everything. The line, still fast, pulls the cart in after it.
-The bear of light is the last thing seen from the surface, going out as
-Dace falls through it; then the hole's edge, the sky getting small, and the
-cart falling beside you with the cage's cloth torn off.*
+**Beat 3. Five moves, to open a plate.** *Each of the five lands one big
+move on the tail, quickly, as a drill they have done before:*
+
+1. **Elementalist:** stone columns come up either side of the tail and pin
+   it for a breath.
+2. **Champion** (Dace): runs up a column and swings; the bear of pale light
+   rears over him and swings with him. A plate cracks.
+3. **Shadow Reaver:** onto the tail by her shadow, blade into the crack,
+   levering it wider, gone again.
+4. **Blood mage:** red spikes drive up through the crack from inside and
+   hold it open.
+5. **Dual mage** (Maren): the lance of light and dark, into the opening.
+   The plate comes off.
+
+> **MAREN**
+> Irons!
+
+**Beat 4. The ride.** *Both engines fire. Two barbed irons go in to their
+sockets. The lines come taut. The tail tears free of the stone columns and
+runs, and the cart goes with it: outriggers down, flukes ploughing two
+great furrows, earth flying, hunters riding it and paying out and taking
+in line. You are on the deck, holding on. It is fast and loud and it is
+working. Dace is laughing. This is the job, and for ten seconds it is the
+best thing you have ever seen.*
+
+> **DACE** (shouting over it)
+> First notch, Recruit! Hold on to it!
+
+**Beat 5. The rest of it.** *The cart slows. The lines are still taut but
+they are pointing down now, not ahead. The ground on both sides of the
+furrow begins to rise, a long way out to either side, further than makes
+sense. The clerk is the first to look behind them. The tail they have
+irons in is the small end of something. The back comes up under the whole
+country: a ridge of plates to the horizon each way, turf and whole trees
+sliding off it.*
+
+*Maren looks at it for exactly as long as it takes to understand it.*
+
+> **MAREN**
+> Cut the lines. Cut them! Axes, cut us loose!
+
+*Hunters hack at line as thick as an arm. One parts. The other does not.*
+
+**Beat 6. It notices.** *It is not indifferent. Something has put iron in
+it. The back rolls toward the pain and the tail comes round and down, once,
+across the cart's line of travel. It does not hit the cart. It hits the
+ground in front of it, and the ground, hollow underneath from the thing's
+own tunnels, breaks. The remaining line, still fast, pulls the cart in
+after it. The bear of light, thrown up by Dace in the last second against
+the falling tail, is the last thing seen from the surface.*
 
 *Black. Water. The sound of the waterfall.*
 
-*The camera opens on the pit from where you lie, exactly the first frame of
-play today. Control is yours. Maren is beside you, and it is plain she will
-not get up. She gives one order and it is the last thing she does:*
+*The pit, exactly the first frame of play today. Maren beside you, plainly
+dying. One order, the game's existing four lines, and her hand comes down
+with the notched token in it.*
 
-> **SENIOR HUNTER**
-> Recruit... you're alive. Good.
-> See the waterfall? The stones beside it go all the way up. It's the only
-> way out.
-> But what hit us is still down here. Arm yourself first. The wagon, there.
-> Go. That's an order.
+**Why this shape.** They were good at their job and right about what they
+could see. The player gets to feel a hunt working, from the deck, before it
+goes wrong: that is the promise of the game. Then the scale of the world
+arrives as a correction to experts, not as a monster ignoring ants. And the
+thing that attacked you had a reason.
 
-*Her hand, which was pointing at the waterfall, comes down. Her notched
-token is in it. Nothing prompts you to take it; it is simply there to take.
-From here on nobody tells you anything.*
-
-**Why this shape.** The hunt thought it was chasing the thing. It was walking
-on it. Five experts crack one plate and get a harpoon into it, and it does not
-matter. That tells the player the scale of the world's monsters, and
-shows them what a hunter can become, without a line of explanation. You did
-nothing. You were behind a shield, and then you were lucky.
-
-**What this asks of the classes.** Each of the five moves should be the real
-move from that class's kit where one exists, played at cutscene scale, and a
-first attempt at one where it does not. The Champion's spectral animal is
-new and is the one to get right.
+**What the cart needs.** Travelling form and fighting form, visibly
+different: outriggers, flukes, two engines, line drums. The change from one
+to the other is a beat of its own.
 
 ## Scene 3: the thing moves below (in play, twice)
 
