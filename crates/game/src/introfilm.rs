@@ -1436,7 +1436,9 @@ fn view(play: &Play, t: f32) -> Transform {
     let turning = ramp(t, 21.0, 22.7) * (1.0 - ramp(t, 30.4, 31.6));
     eye = eye.lerp(held.lerp(at_head, turning), tied);
     // Coming back round, a step further off the mast.
-    let off = (eye - cart_at(t).transform_point(MAST)).with_y(0.0).normalize_or(-Vec3::X);
+    let off = (eye - cart_at(t).transform_point(MAST))
+        .with_y(0.0)
+        .normalize_or(-Vec3::X);
     eye += off * ramp(t, 29.6, 30.6) * (1.0 - ramp(t, 31.8, 32.6)) * if proof { 0.0 } else { 1.0 };
     let turn = if proof {
         Quat::IDENTITY
@@ -1480,8 +1482,11 @@ fn view(play: &Play, t: f32) -> Transform {
         let from = cart.transform_point(Vec3::new(-8.6, DECK + 4.6, 2.3));
         // Once, up to the ragged hole they came through.
         let up_there = ramp(t, 34.1, 34.6) * (1.0 - ramp(t, 35.1, 35.55));
-        let to = cart.transform_point(Vec3::new(4.0, DECK + 0.2, 0.0)).lerp(Vec3::new(2.0, 0.0, 6.0), up_there);
-        let end = Transform::from_translation(ORIGIN + from + shake).looking_at(ORIGIN + to + shake, cart.rotation * Vec3::Y);
+        let to = cart
+            .transform_point(Vec3::new(4.0, DECK + 0.2, 0.0))
+            .lerp(Vec3::new(2.0, 0.0, 6.0), up_there);
+        let end = Transform::from_translation(ORIGIN + from + shake)
+            .looking_at(ORIGIN + to + shake, cart.rotation * Vec3::Y);
         tr.translation = tr.translation.lerp(end.translation, going);
         tr.rotation = tr.rotation.slerp(end.rotation, going);
     }
@@ -2039,7 +2044,7 @@ fn own_words(mut mine: Query<&mut Visibility, Or<(With<Black>, With<Caption>)>>)
 
 /// The pieces of one picture.
 #[derive(Default)]
-struct Scene(Vec<(Form, Tone, Transform)>);
+struct Scene(Vec<(Form, Tone, Transform)>, Vec<super::introcast::Cast>); // introcast
 
 impl Scene {
     fn put(&mut self, form: Form, tone: Tone, at: Transform) {
@@ -2136,6 +2141,17 @@ fn draw(
             ropes(&mut s, t, people);
         }
         moves(&mut s, t, warp_moves(t), &at);
+        let stood = play
+            .past
+            .get((4.35 * 60.0) as usize)
+            .or(play.past.last())
+            .map_or(at[ELEM], |f| f[ELEM].at); // introcast
+        commands.queue(super::introcast::show(
+            std::mem::take(&mut s.1),
+            ORIGIN,
+            stood,
+            BLOOD,
+        )); // introcast
         irons(&mut s, t, e, &at);
         if film.shot.is_some_and(|(n, _)| introcut::SHOTS[n].name == "plate cracks") {
             s.0.retain(|p| !matches!(p.1, Tone::Bear | Tone::BearRim));
@@ -3330,6 +3346,13 @@ fn limbs(
 
 /// The five moves' own shapes, and the plate they open.
 fn moves(s: &mut Scene, now: f32, t: f32, people: &[Vec3; MAX_PLAYERS]) {
+    s.1.push(super::introcast::Cast::Stone {
+        t: now,
+        tail: plate_at(4.8),
+        along: (tail_point(4.8, 0.65) - tail_point(4.8, 0.55))
+            .with_y(0.0)
+            .normalize_or(Vec3::Z),
+    }); // introcast
     if !(13.0..27.0).contains(&t) {
         return;
     }
@@ -3339,25 +3362,6 @@ fn moves(s: &mut Scene, now: f32, t: f32, people: &[Vec3; MAX_PLAYERS]) {
         .normalize_or(Vec3::Z);
     let across = Vec3::new(along.z, 0.0, -along.x);
     let face = Quat::from_mat3(&Mat3::from_cols(Vec3::Y.cross(along), Vec3::Y, along));
-    // The columns, up either side and pinning it; gone when it tears free.
-    let rise = ramp(t, 13.4, 14.3);
-    if t < 26.8 {
-        let burst = ramp(t, 26.2, 26.8);
-        for k in [-1.0f32, 1.0] {
-            // The columns stand where they came up, whatever the tail does.
-            let foot = (plate_at(4.8) + across * k * 3.9 - along * 1.2 * k).with_y(0.0);
-            let top = foot + Vec3::Y * (-6.0 + 11.0 * rise) * (1.0 - 0.6 * burst);
-            let lean = -across * k * 1.1 * rise + across * k * 4.0 * burst;
-            s.bar(
-                Form::Taper,
-                Tone::Stone,
-                foot - Vec3::Y * 1.0,
-                top + lean,
-                2.1,
-            );
-            s.ball(Tone::Stone, top + lean, Vec3::new(2.0, 1.1, 2.0));
-        }
-    }
     // The plate: cracked, levered, held, off.
     let lift = ramp(t, 18.2, 18.9) * 0.3 + ramp(t, 20.0, 20.7) * 0.5;
     let off = ramp(t, 23.2, 24.8);
@@ -3416,22 +3420,12 @@ fn moves(s: &mut Scene, now: f32, t: f32, people: &[Vec3; MAX_PLAYERS]) {
             0.3,
         );
     }
-    // Red spikes up through the crack.
-    let spikes = ramp(t, 19.6, 20.2) * (1.0 - ramp(t, 23.6, 24.4));
-    if spikes > 0.0 {
-        for n in 0..9u32 {
-            let base =
-                plate + along * (hash(n, 91) - 0.5) * 2.8 + across * (hash(n, 92) - 0.5) * 2.0
-                    - Vec3::Y * 0.6;
-            let tip = base
-                + Vec3::new(
-                    hash(n, 93) - 0.5,
-                    1.4 + 1.6 * hash(n, 94),
-                    hash(n, 95) - 0.5,
-                ) * spikes;
-            s.bar(Form::Spike, Tone::Red, base, tip, 0.45);
-        }
-    }
+    s.1.push(super::introcast::Cast::Blood {
+        t: now,
+        caster: people[BLOOD],
+        plate: at,
+        along,
+    }); // introcast
     // The lance of light and dark, from behind her, into the opening.
     if (22.0..23.6).contains(&t) {
         let from = people[MAREN] + Vec3::Y * 2.6;
