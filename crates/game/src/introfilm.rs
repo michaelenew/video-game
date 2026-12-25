@@ -2190,14 +2190,14 @@ fn draw(
             // The lance forming over her shoulder.
             let grown = ramp(t, 7.45, 8.15);
             let at = at[MAREN] + Vec3::new(0.0, 2.15, 0.0);
-            s.ball(Tone::Light, at, Vec3::splat(0.12 + 0.3 * grown));
+            s.ball(Tone::Light, at, Vec3::splat(0.08 + 0.16 * grown));
             for n in 0..6u32 {
                 let a = n as f32 * 1.05 + t * 9.0;
                 let out = Vec3::new(a.cos(), a.sin(), (a * 0.7).sin() * 0.4);
                 s.bar(Form::Spike, Tone::Dark, at + out * (0.9 - 0.5 * grown), at + out * 0.2, 0.09);
             }
         }
-        if film.shot.is_some_and(|(n, _)| introcut::SHOTS[n].name == "plate cracks") {
+        if film.shot.is_some_and(|(n, _)| matches!(introcut::SHOTS[n].name, "plate cracks" | "dace runs")) {
             s.0.retain(|p| !matches!(p.1, Tone::Bear | Tone::BearRim));
         }
         under(&mut s, t);

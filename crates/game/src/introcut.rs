@@ -115,14 +115,17 @@ pub const SHOTS: [Shot; 34] = [
         let eye = l.at(25.0, 0.7, 11.0);
         (slow_push(eye, root, k, 0.07), root.lerp(l.at(34.0, 2.0, -6.0), 0.4), 58.0)
     } },
-    Shot { name: "order", from: 2.3, rate: 1.0, seconds: 1.0, eye: |l, _, k| {
+    Shot { name: "order", from: 2.3, rate: 1.0, seconds: 1.0, eye: |l, t, k| {
+        // From the far side of her, where the cart is not in the way.
+        let head = l.body[MAREN].head;
+        let to = (l.tail(t, 0.8) - head).with_y(0.0).normalize_or(Vec3::X);
+        let side = if head.z < ORIGIN.z { -Vec3::Z } else { Vec3::Z };
         let at = l.body[MAREN].chest + Vec3::Y * 0.15;
-        (slow_push(l.before(MAREN, 3.6, 0.9, -0.2), at, k, 0.08), at, 30.0)
+        (slow_push(head + to * 2.6 + side * 2.6 - Vec3::Y * 0.2, at, k, 0.08), at, 30.0)
     } },
     Shot { name: "cart opens", from: 3.0, rate: 1.0, seconds: 1.6, eye: |l, t, k| {
-        // Along the skid from its end, nobody between.
-        let at = l.cart(t, 2.6, 0.5, 5.6);
-        (slow_push(l.cart(t, 8.3, 1.1, 7.0), at, k, 0.08), at, 40.0)
+        let at = l.cart(t, 2.2, 0.5, 5.8);
+        (slow_push(l.cart(t, 6.8, 2.6, 9.0), at, k, 0.08), at, 40.0)
     } },
     Shot { name: "elementalist", from: 3.4, rate: 0.7, seconds: 1.5, eye: |l, _, k| {
         let at = l.body[ELEM].chest - Vec3::Y * 0.15;
@@ -137,8 +140,8 @@ pub const SHOTS: [Shot; 34] = [
         (eye, her + to * 7.0 + right * 1.3 + Vec3::Y * 0.2, 50.0)
     } },
     Shot { name: "it is held", from: 4.7, rate: 1.0, seconds: 0.9, eye: |l, t, k| {
-        let at = l.plate(t) - Vec3::Y * 0.8;
-        (slow_push(at + Vec3::new(-5.0, 4.0, 9.0), at, k, 0.08), at, 40.0)
+        let at = l.plate(t) - Vec3::Y * 1.0;
+        (slow_push(at + Vec3::new(-6.0, 9.0, 8.0), at, k, 0.08), at, 42.0)
     } },
     Shot { name: "dace runs", from: 4.75, rate: 0.8, seconds: 1.4, eye: |l, t, k| {
         let b = l.body[DACE];
@@ -149,17 +152,17 @@ pub const SHOTS: [Shot; 34] = [
     } },
     Shot { name: "dace strikes", from: 5.2, rate: 0.45, seconds: 1.8, eye: |l, _, k| {
         let dace = l.body[DACE].chest;
-        let at = dace + Vec3::new(0.3, 0.3, 0.0);
-        (slow_push(Vec3::new(dace.x - 4.0, 1.1, dace.z + 12.5), at, k, 0.05), at, 50.0)
+        let at = dace + Vec3::new(0.2, 0.7, 0.0);
+        (slow_push(Vec3::new(dace.x - 2.5, 1.6, dace.z + 9.0), at, k, 0.05), at, 52.0)
     } },
     Shot { name: "plate cracks", from: 5.6, rate: 0.5, seconds: 0.7, eye: |l, t, k| {
         let at = l.plate(t) + Vec3::Y * 0.3;
-        (slow_push(at + Vec3::new(-1.4, 1.9, 2.4), at, k, 0.1), at, 46.0)
+        (slow_push(at + Vec3::new(-0.5, 3.6, 1.2), at, k, 0.1), at, 50.0)
     } },
-    Shot { name: "reaver", from: 6.05, rate: 0.7, seconds: 1.4, eye: |l, t, k| {
+    Shot { name: "reaver", from: 5.7, rate: 0.7, seconds: 1.4, eye: |l, _, k| {
         let b = l.body[REAVER].chest;
-        let at = b.lerp(Vec3::new(b.x, l.plate(t).y, b.z), 0.5);
-        (slow_push(at + Vec3::new(-3.6, 2.0, 4.4), at, k, 0.08), at, 40.0)
+        let at = b - Vec3::Y * 0.4;
+        (slow_push(b + Vec3::new(-2.8, 1.3, 3.8), at, k, 0.08), at, 40.0)
     } },
     Shot { name: "reaver levers", from: 6.4, rate: 0.6, seconds: 1.3, eye: |l, _, k| {
         let b = l.body[REAVER];
@@ -172,12 +175,13 @@ pub const SHOTS: [Shot; 34] = [
         (slow_push(l.before(BLOOD, 2.6, 0.5, -0.15), at, k, 0.1), at, 25.0)
     } },
     Shot { name: "thorns", from: 7.1, rate: 0.5, seconds: 1.7, eye: |l, t, k| {
-        let at = l.plate(t) + Vec3::Y * 0.7;
-        (slow_push(at + Vec3::new(-3.8, 1.5, 3.4), at, k, 0.1), at, 46.0)
+        let at = l.plate(t) + Vec3::Y * 0.3;
+        let her = (l.body[BLOOD].head - at).with_y(0.0).normalize_or(-Vec3::X);
+        (slow_push(at + her * 2.2 + Vec3::new(0.0, 9.0, 0.6), at, k, 0.08), at, 46.0)
     } },
     Shot { name: "maren", from: 7.5, rate: 0.6, seconds: 1.6, eye: |l, _, k| {
         let at = l.body[MAREN].head;
-        (slow_push(l.before(MAREN, 3.0, 0.7, -0.75), at, k, 0.09), at - Vec3::Y * 0.05, 32.0)
+        (slow_push(l.before(MAREN, 2.4, 0.7, -0.6), at, k, 0.09), at + Vec3::Y * 0.05, 34.0)
     } },
     Shot { name: "the lance", from: 8.2, rate: 0.5, seconds: 1.7, eye: |l, t, k| {
         let from = l.body[MAREN].head + Vec3::Y * 0.8;
@@ -192,13 +196,17 @@ pub const SHOTS: [Shot; 34] = [
         let whip = ramp(k, 0.55, 0.9);
         (l.cart(t, 2.0, DECK + 2.6, 5.6), engine.lerp(iron, whip), 46.0)
     } },
-    Shot { name: "climb on", from: 9.2, rate: 1.0, seconds: 1.6, eye: |l, _, k| {
-        // Over Dace's shoulder, the recruit coming up to the hand.
+    Shot { name: "climb on", from: 9.95, rate: 0.5, seconds: 1.6, eye: |l, _, k| {
+        // Side on to the two arms.
         let (dace, recruit) = (l.body[DACE], l.body[RECRUIT]);
+        let mid = dace.chest.lerp(recruit.chest, 0.5);
         let to = (recruit.chest - dace.chest).with_y(0.0).normalize_or(Vec3::Z);
-        let right = to.cross(Vec3::Y);
-        let eye = dace.head - to * (1.5 - 0.2 * k) + right * 0.95 + Vec3::Y * 0.35;
-        (eye, dace.chest.lerp(recruit.chest, 0.6), 44.0)
+        let mut side = to.cross(Vec3::Y);
+        if side.x > 0.0 {
+            side = -side;
+        }
+        let far = 2.6 + dace.chest.distance(recruit.chest) * 0.7;
+        (slow_push(mid + side * far + Vec3::Y * 0.5, mid, k, 0.08), mid, 40.0)
     } },
     Shot { name: "ropes", from: 10.4, rate: 1.0, seconds: 1.5, eye: |l, _, k| {
         let at = l.body[MAREN].hips + Vec3::Y * 0.15;
@@ -245,8 +253,8 @@ pub const SHOTS: [Shot; 34] = [
         (slow_push(l.before(MAREN, 2.4, 0.4, -0.1), at, k, 0.1), at - Vec3::Y * 0.1, 26.0)
     } },
     Shot { name: "axes", from: 30.45, rate: 1.0, seconds: 1.0, eye: |l, t, k| {
-        let at = l.cart(t, 3.6, DECK + 1.45, -1.8);
-        (slow_push(l.cart(t, 6.0, DECK + 1.9, 0.5), at, k, 0.08), at, 46.0)
+        let at = l.cart(t, 3.6, DECK + 1.3, -1.9);
+        (slow_push(l.cart(t, 4.8, DECK + 3.0, 1.0), at, k, 0.08), at, 46.0)
     } },
     Shot { name: "it comes down", from: 30.4, rate: 0.6, seconds: 1.4, eye: |l, t, _| {
         let fall = ramp(t, 30.8, 31.6);
