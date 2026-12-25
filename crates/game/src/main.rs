@@ -69,6 +69,7 @@ mod hud;
 mod hunter;
 mod impact;
 mod ink;
+mod introfilm;
 mod inspect;
 mod keep;
 mod land;
@@ -338,6 +339,9 @@ fn main() {
             }),
     );
     assemble(&mut app);
+    if platform::flag("--introfilm") {
+        app.add_plugins(introfilm::IntroPlugin);
+    }
     app.run();
 }
 
@@ -505,7 +509,7 @@ fn assemble(app: &mut App) {
                 // longer than that, so a dome left at the origin is a sphere
                 // the player can walk out of.
                 (
-                    tick_sim,
+                    tick_sim.run_if(introfilm::off),
                     same_frame,
                     arenas::dress,
                     arenas::move_drifts,

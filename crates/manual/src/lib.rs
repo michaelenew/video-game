@@ -121,6 +121,10 @@ pub const SECTIONS: &[Section] = &[
                 "Paints the picture in one of the looks built in docs/design/painting.md. They are opt-in: the game is plain by default until a painted look is cheap enough to carry. brushed is Guild Wars 2's broad strokes (crisp near, painted far, strokes that follow paths and slopes, colour that follows the land's contours); the others are painted (soft painted tones, violet shade, coloured haze, cut stones), depths (the same in one blue hue, in layers), wash (watercolour on paper). On the web it is ?look=brushed; there only the surface half of a look is drawn, since the rest reads a depth buffer the browser build cannot. The brush's strokes are placed once per tile of land and drawn as splats, a pass of their own, which is what keeps the brush the same size on the screen for the cost of a particle pass; --exact <m> instead works the brush out at every pixel within so many metres and reads baked sheets beyond, --exact 999 at every pixel everywhere (the reference the splats are measured against), and --exact 0 the sheets everywhere. The look's brush is worked out at a share of the screen's resolution that the game lowers whenever a frame runs over a sixtieth of a second and raises again when it has room, so a slow machine paints with a coarser brush rather than dropping frames; --smear <share> fixes the share (1 the whole resolution, 0.5 half).",
             ),
             e(
+                "cargo run -p game --release -- --introfilm",
+                "A developer's flag: draws the intro cutscene's first pass (docs/world/intro/script.md, Scene 2) as numbered pictures at 15 a second, then exits. INTRO_FROM and INTRO_TO film a stretch in seconds, INTRO_STILLS takes a list of moments instead, INTRO_OUT names the files. SHOT_BARE=1 hides the screen furniture.",
+            ),
+            e(
                 "cargo run -p game --release -- --painted-cast",
                 "The Shadow Reaver, the Champion and the Blood mage painted over: brushstrokes riding their clothes, each one a point on the skin carried by the skeleton and drawn square to the eye, so the brushwork moves with the body and never slides or squashes as they turn. Clothes only for now, and at a hem or a cuff a stroke frays past the edge like a cloak turning to flame. The other classes are drawn as without it. The reasoning and what was tried is docs/design/exploration/0025_painted_in_motion.md.",
             ),
@@ -225,7 +229,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--front <screen>, ?front=<screen>",
-                "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+                "Open on a screen of it: hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
                 "--hits <how>, ?hits=<how>",
@@ -233,11 +237,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Click / Esc",
-                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Settings, Everything else, Leave. With somebody else in the game it goes on behind the menu.",
+                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Friends, Settings, Main menu, and in the valley Travel, to any cairn you have touched. Main menu ends the game you are in and goes back to the first screen, from anywhere. With somebody else in the game it goes on behind the menu.",
             ),
             e(
                 "Esc menu",
-                "Esc, then Everything else (With a friend, on the front screen, is the same window). In it: Create a room, which makes a link for the fight you are practising, and a box to paste a friend's link and Join; while a room is active, its name, how meeting is going, the link with a Copy link button, and Leave. Save replay writes the fight so far -- every frame of it, from its start -- to a file (a download, in a browser) that cargo run -p hunt --bin replay judges. The creature list with your trophies and tempers is on the right, and only there while the menu is up.",
+                "Esc, then Friends: Make a room, which makes a link for the game you are in, and a box to paste a friend's link and Join; while a room is active, how meeting is going, its link with Copy the link, Ready to start, and Leave the room. Versus and Hunt on the front screen make a room for the fight chosen there: With friends. In dev mode there is also Everything else: replays, the training dummy, every stage and size, connection details.",
             ),
             e(
                 "Y",
@@ -665,7 +669,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "N",
-                "Dev mode only (Esc, Everything else has them for everybody). The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
+                "Dev mode only. The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
             ),
             e(
                 "--arena stair, ?arena=stair",
@@ -735,7 +739,7 @@ pub const SECTIONS: &[Section] = &[
             e("4", "Dummy is a second player on the keys above."),
             e(
                 "5 6 7",
-                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are in the Esc menu's Training dummy section.",
+                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are on the Versus screen.",
             ),
             e(
                 "Tab",
