@@ -2905,3 +2905,37 @@ Underfall round 13 goes now.
   as specks from the lake; the far half of the roof is still thin from
   the opening camera.
 - Meter 13:14Z: 95 % of the week.
+
+## 2026-12-25 15:20 UTC — The owner's goal after the reset: finish the intro
+
+The owner's words:
+- "The goal for after the reset is to finish the intro. Things still
+  missing: The intro cutscene and attack."
+- "The 'moving hills' and shaking ground caused by the thing that
+  attacked you moving below the surface. This also helps to give the
+  underfall more life. The surface bows then splits, revealing the back
+  of something enormous. Trigger would probably a shortish timer, and
+  it should leave a permanent change to the landscape."
+- "Then the class choice when you meet the relief party at the top of
+  the waterfall"
+- "I need to know how compelling this is as a hook, how well the world
+  comes across, etc. The intro cutscene should make what's happening
+  clear in a way without just straight up telling the user ... you are
+  a recruit on a monster hunt, maybe that there's a kingdom that
+  commissioned it, and anything that hints at the broader world"
+
+My plan, to be told to the leads at the reset (26 Dec about 01:00Z):
+1. Cutscene and attack: Systems owns the staging and the words, Look
+   the picture, Creature the attacker's body. Three drafts of the
+   dialogue, each read cold by testers who are then asked what they
+   understood; the owner picks.
+2. The thing under the ground: Engine owns the moving land (a drift
+   of the land, a function of the frame, so nothing new in the
+   snapshot but the one permanent change), Underfall the place it
+   breaks, Creature the back, Look and sound the shake.
+3. Class choice at the top of the fall: Systems, with the relief
+   party; ties to "you build your character".
+4. The measure: blind walks from the cutscene to the class choice,
+   asked: who are you, what attacked, who sent you, would you go on.
+5. Behind it in the queue: combat drawn the same on a struck fighter;
+   the pool; frame cost of the roof, the fall and a crowd of hits.
