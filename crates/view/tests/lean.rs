@@ -33,15 +33,18 @@ fn a_body_leans_into_a_start_carries_a_lean_and_sits_back_into_a_stop() {
     let carried = leans[80][0];
     let stop = leans[83..120].iter().map(|l| l[0]).fold(0.0, f32::min);
     assert!(leans[19][0].abs() < 0.01, "standing still is upright");
+    // Twenty-two to twenty-eight degrees in the recordings of people setting
+    // off (docs/world/look22/running), where it was ten to twenty by eye.
     assert!(
-        most > 10.0 && most < 20.0,
+        most > 20.0 && most < 28.0,
         "a start leans well forward: {most}"
     );
     assert!(
         carried > 2.0 && carried < 6.0,
         "a run is carried a little forward: {carried}"
     );
-    assert!(stop < -5.0, "a stop sits back: {stop}");
+    // And twelve to eighteen back, stopping.
+    assert!(stop < -10.0 && stop > -20.0, "a stop sits back: {stop}");
     assert!(
         leans[149][0].abs() < 0.5,
         "and it settles: {}",

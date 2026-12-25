@@ -490,8 +490,8 @@ impl Crossfade {
             && input.ledge.is_none()
             && input.wall.is_none()
             && matches!(input.action, Action::Free);
-        let [forward, right] = self.lean.step(input.travel, free, dt);
-        crate::lean::lean_over(pose, forward, right)
+        self.lean.step(input.travel, free, dt);
+        self.lean.over(pose)
     }
 
     /// How far the drawn body is turned off its facing this frame, in
