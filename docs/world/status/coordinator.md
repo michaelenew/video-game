@@ -2836,3 +2836,23 @@ Underfall round 13 goes now.
   tree; the pool (waits on the owner in Creature's session);
   "Click to take the mouse" over the hunter's first line; the great
   fall's frame cost; the Shelf.
+
+## 2026-12-25 01:02 UTC — No debris on a hit; the builder by its ring
+
+- Merged whole, on one gate of the two together on the line 6120ef59
+  (PASS 851 s, 3,663 passed, TIMING OK): Look's offer 34 f2031d96 and
+  Creature's c75e67dc.
+- The owner: "The parallelograms read bad everywhere. Over the top
+  and ugly. Just remove them." Nothing is thrown by any hit now; the
+  streak, the rings, the warm body and its shove, the lightning's path
+  stay. The Reaver's older ink spray stays (the owner, to Look: generic
+  hit signs are kept simple so specific animations can live with them).
+- The owner: "Combat looks the same both ways"; "versus is not
+  changed" is a soft guideline that does not cover engine or look
+  changes. A struck fighter shown as a creature is: first job after the
+  reset, Look and Systems.
+- A page load of the line 6120ef59, mine: exit 0, every step; 1,730 s
+  (a cold browser build here; over the ten-minute line, once).
+- Next gate: Look's offer 35 (4ac5b298, the crosshair warms to amber)
+  with Systems' offer 15 (e81095c3, the mouse note off the hunter's
+  line; burst and number on one frame).
