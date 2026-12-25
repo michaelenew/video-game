@@ -48,7 +48,7 @@ const MOST_FORWARD: f32 = 30.0;
 const MOST_BACK: f32 = 9.0;
 /// Back, for a body going forward that stops, which is not the same as one
 /// stepping backward.
-const MOST_BRAKED: f32 = 26.0;
+const MOST_BRAKED: f32 = 25.0;
 /// How far the hips come down on the legs at the hardest of a start and of a
 /// stop, in metres: a runner's first steps are taken a tenth of a leg lower
 /// than the rest, and a quick stop sits down into bent knees.
