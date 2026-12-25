@@ -1732,9 +1732,16 @@ impl Land {
     /// away along `out_dir`, `up` radians from flat.
     fn slab(&self, out: &mut Out, seed: u32, foot: Vec3, out_dir: Vec2, size: Vec3, up: f32) {
         // Nothing stands in a running line.
-        let reach = |p: Vec2| super::introfilm::RUN_LINES.iter().any(|&(x, z)| p.distance(Vec2::new(x, z)) < 2.0);
+        let reach = |p: Vec2| {
+            super::introfilm::RUN_LINES
+                .iter()
+                .any(|&(x, z)| p.distance(Vec2::new(x, z)) < 2.0)
+        };
         let mid = Vec2::new(foot.x, foot.z);
-        if [0.0, 0.5, 1.0].iter().any(|&k| reach(mid + out_dir * size.x * 0.85 * k)) {
+        if [0.0, 0.5, 1.0]
+            .iter()
+            .any(|&k| reach(mid + out_dir * size.x * 0.85 * k))
+        {
             return;
         }
         let d = Vec3::new(out_dir.x, 0.0, out_dir.y);
