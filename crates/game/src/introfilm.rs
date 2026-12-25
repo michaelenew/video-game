@@ -626,7 +626,7 @@ const ROUTES: [Route; MAX_PLAYERS] = [
     // The Elementalist.
     &[
         (0.0, 14.0, 5.0),
-        (1.8, 5.0, 7.5), (5.4, 8.0, -4.0),
+        (1.8, 5.0, 7.5), (5.4, 14.0, 4.5),
         (6.6, 13.0, 4.0),
         (8.0, 1.0, 7.8),
         (9.0, 0.0, 1.6),
@@ -3518,6 +3518,15 @@ fn irons(s: &mut Scene, now: f32, t: f32, _people: &[Vec3; MAX_PLAYERS]) {
         let from = fall.transform_point(muzzle);
         let drum = fall.transform_point(Vec3::new(1.6, DECK + 1.25, side * 1.08));
         s.bar(Form::Rod, Tone::Line, drum, from, 0.22);
+        if n == 0 {
+            if introcut::on() && now > 30.55 && now < 31.2 {
+                let swing = ramp(now, 30.6, 30.9);
+                let grip = fall.transform_point(Vec3::new(5.6, DECK + 1.6, -2.3));
+                let head = (grip + Vec3::new(0.5, 1.3, 0.3)).lerp(from + dir * 0.8, swing);
+                s.bar(Form::Rod, Tone::Wood, grip, head, 0.18);
+                s.boxed(Tone::Stone, head, Vec3::new(0.2, 0.75, 0.85), Quat::from_rotation_x(0.6));
+            }
+        }
         // The first of the two parts under the axes, and whips back over the
         // deck; the other holds, and bends its engine.
         if n == 0 && t >= SNAP {
@@ -3541,13 +3550,7 @@ fn irons(s: &mut Scene, now: f32, t: f32, _people: &[Vec3; MAX_PLAYERS]) {
                     0.36,
                 );
             }
-            if introcut::on() && now > 30.55 && now < 31.2 {
-                let swing = ramp(now, 30.6, 30.9);
-                let grip = fall.transform_point(Vec3::new(5.6, DECK + 1.6, -2.3));
-                let head = (grip + Vec3::new(0.5, 1.3, 0.3)).lerp(from + dir * 0.8, swing);
-                s.bar(Form::Rod, Tone::Wood, grip, head, 0.1);
-                s.boxed(Tone::Iron, head, Vec3::new(0.12, 0.45, 0.5), Quat::from_rotation_x(0.6));
-            }
+            
             // What is left on the iron drops away.
             let k = ramp(age, 0.0, 0.8);
             s.bar(

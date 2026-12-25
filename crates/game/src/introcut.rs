@@ -17,7 +17,6 @@ pub struct Body {
     pub chest: Vec3,
     pub hips: Vec3,
     pub hand: Vec3,
-    pub feet: Vec3,
     /// The way the chest faces, level.
     pub facing: Vec3,
 }
@@ -114,12 +113,12 @@ pub const SHOTS: [Shot; 34] = [
         (slow_push(l.before(MAREN, 3.2, 0.45, -0.3), at, k, 0.08), at, 27.0)
     } },
     Shot { name: "cart opens", from: 2.4, rate: 1.0, seconds: 1.6, eye: |l, t, k| {
-        let at = l.cart(t, 1.5, 0.8, 5.0);
-        (slow_push(l.cart(t, 7.6, 0.6, 9.0), at, k, 0.1), at, 46.0)
+        let at = l.cart(t, 1.0, 0.8, 5.2);
+        (slow_push(l.cart(t, 4.6, 0.45, 7.8), at, k, 0.1), at, 52.0)
     } },
     Shot { name: "elementalist", from: 3.4, rate: 0.7, seconds: 1.5, eye: |l, _, k| {
         let at = l.body[ELEM].chest - Vec3::Y * 0.15;
-        let eye = l.before(ELEM, 3.6, 0.5, -1.0);
+        let eye = l.before(ELEM, 3.4, 0.45, -0.35);
         (slow_push(eye, at, k, 0.08), at, 34.0)
     } },
     Shot { name: "the pin", from: 3.9, rate: 0.6, seconds: 2.0, eye: |l, t, k| {
@@ -128,7 +127,7 @@ pub const SHOTS: [Shot; 34] = [
         let to = (plate - her).with_y(0.0).normalize_or(Vec3::X);
         let side = Vec3::new(-to.z, 0.0, to.x);
         let side = if side.z < 0.0 { -side } else { side };
-        (her - to * (2.3 - 0.4 * k) + side * 0.9 + Vec3::Y * 0.6, plate.lerp(her, 0.3) - Vec3::Y * 0.6, 50.0)
+        (her - to * (1.7 - 0.3 * k) + side * 0.7 + Vec3::Y * 0.45, plate.lerp(her, 0.4) - Vec3::Y * 0.5, 50.0)
     } },
     Shot { name: "it is held", from: 4.7, rate: 1.0, seconds: 0.9, eye: |l, t, k| {
         let at = l.plate(t) - Vec3::Y * 0.8;
@@ -138,23 +137,22 @@ pub const SHOTS: [Shot; 34] = [
         let at = l.body[DACE].chest + Vec3::Y * 0.2;
         (at + Vec3::new(1.2, -0.1, 4.6), at, 38.0)
     } },
-    Shot { name: "dace strikes", from: 5.2, rate: 0.45, seconds: 1.8, eye: |l, t, k| {
-        let at = l.plate(t) + Vec3::new(-0.6, 2.8, 0.0);
-        let eye = l.at(plate_at(t).x - 3.0, 2.4, plate_at(t).z + 9.5);
-        (slow_push(eye, at, k, 0.07), at, 58.0)
+    Shot { name: "dace strikes", from: 5.2, rate: 0.45, seconds: 1.8, eye: |l, _, k| {
+        let at = l.body[DACE].chest + Vec3::Y * 0.5;
+        (slow_push(at + Vec3::new(4.2, -0.6, 5.0), at, k, 0.07), at, 52.0)
     } },
     Shot { name: "plate cracks", from: 5.6, rate: 0.5, seconds: 0.7, eye: |l, t, k| {
         let at = l.plate(t) + Vec3::Y * 0.3;
         (slow_push(at + Vec3::new(-1.4, 1.9, 2.4), at, k, 0.1), at, 46.0)
     } },
-    Shot { name: "reaver", from: 5.9, rate: 0.8, seconds: 1.4, eye: |l, _, _| {
+    Shot { name: "reaver", from: 5.9, rate: 0.8, seconds: 1.4, eye: |l, _, k| {
         let at = l.body[REAVER].chest;
-        (at + Vec3::new(-2.4, 0.3, 2.9), at, 44.0)
+        (slow_push(l.before(REAVER, 3.2, 0.7, 0.0), at, k, 0.08), at, 38.0)
     } },
     Shot { name: "reaver levers", from: 6.4, rate: 0.6, seconds: 1.3, eye: |l, _, k| {
         let b = l.body[REAVER];
         let at = b.head.lerp(b.hand, 0.5);
-        (slow_push(l.before(REAVER, 2.7, 0.7, 0.35), at, k, 0.08), at, 36.0)
+        (slow_push(l.before(REAVER, 2.2, 0.45, 0.8), at, k, 0.08), at, 36.0)
     } },
     Shot { name: "blood mage", from: 6.7, rate: 0.7, seconds: 1.6, eye: |l, _, k| {
         let b = l.body[BLOOD];
@@ -162,15 +160,12 @@ pub const SHOTS: [Shot; 34] = [
         (slow_push(l.before(BLOOD, 2.6, 0.5, -0.15), at, k, 0.1), at, 25.0)
     } },
     Shot { name: "thorns", from: 7.1, rate: 0.5, seconds: 1.7, eye: |l, t, k| {
-        let plate = l.plate(t);
-        let her = l.body[BLOOD].head;
-        let back = (plate - her).with_y(0.0).normalize_or(Vec3::X);
-        let eye = plate + back * 2.6 + Vec3::new(0.0, 3.2, 2.6);
-        (slow_push(eye, plate, k, 0.08), plate.lerp(her, 0.2), 48.0)
+        let at = l.plate(t) + Vec3::Y * 0.7;
+        (slow_push(at + Vec3::new(-3.8, 1.5, 3.4), at, k, 0.1), at, 46.0)
     } },
     Shot { name: "maren", from: 7.5, rate: 0.6, seconds: 1.6, eye: |l, _, k| {
         let at = l.body[MAREN].head;
-        (slow_push(l.before(MAREN, 3.0, 0.55, -0.9), at, k, 0.09), at - Vec3::Y * 0.2, 32.0)
+        (slow_push(l.before(MAREN, 2.8, 0.5, -0.6), at, k, 0.09), at - Vec3::Y * 0.2, 32.0)
     } },
     Shot { name: "the lance", from: 8.2, rate: 0.5, seconds: 1.7, eye: |l, t, k| {
         let from = l.body[MAREN].head + Vec3::Y * 0.8;
@@ -204,7 +199,7 @@ pub const SHOTS: [Shot; 34] = [
     Shot { name: "slam", from: 15.4, rate: 0.8, seconds: 1.6, eye: |l, t, k| {
         let tip = l.tail(t, 0.8);
         let at = tip.lerp(l.cart(t, 3.0, 2.5, 0.0), 0.3);
-        (slow_push(tip + Vec3::new(7.0, -0.5, 11.0), at, k, 0.05), at, 56.0)
+        (slow_push(tip + Vec3::new(9.0, 5.0, 13.0), at, k, 0.05), at, 52.0)
     } },
     Shot { name: "the ride", from: 17.0, rate: 1.0, seconds: 4.0, eye: |l, t, _| l.own_view(t) },
     Shot { name: "clerk", from: 21.2, rate: 1.0, seconds: 1.0, eye: |l, _, k| {
@@ -234,13 +229,13 @@ pub const SHOTS: [Shot; 34] = [
         (slow_push(l.before(MAREN, 2.4, 0.4, -0.1), at, k, 0.1), at - Vec3::Y * 0.1, 26.0)
     } },
     Shot { name: "axes", from: 30.6, rate: 1.0, seconds: 1.0, eye: |l, t, k| {
-        let at = l.cart(t, 6.2, DECK + 1.7, -1.3);
-        (slow_push(l.cart(t, 3.4, DECK + 2.9, 1.8), at, k, 0.08), at, 46.0)
+        let at = l.cart(t, 5.8, DECK + 1.7, -1.8);
+        (slow_push(l.cart(t, 4.2, DECK + 2.4, -4.4), at, k, 0.08), at, 44.0)
     } },
     Shot { name: "it comes down", from: 30.4, rate: 0.6, seconds: 1.4, eye: |l, t, _| {
         let fall = ramp(t, 30.8, 31.6);
         let at = l.at(22.0, 16.0, -10.0).lerp(l.at(24.0, 3.0, 4.0), fall);
-        (l.cart(t, -5.0, DECK + 0.9, 2.6), at, 66.0)
+        (l.cart(t, -3.2, DECK + 2.3, 3.8), at, 66.0)
     } },
     Shot { name: "the ground goes", from: 31.8, rate: 0.8, seconds: 2.0, eye: |l, _, k| {
         let at = l.at(2.0, 0.0, 6.0);
@@ -317,13 +312,12 @@ pub fn eye(
         };
         let world = |p: Vec3| root.translation + root.rotation * (p * root.scale);
         let across = root.rotation * (joint(Joint::ArmR) - joint(Joint::ArmL));
-        let facing = Vec3::Y.cross(across).with_y(0.0).normalize_or(Vec3::Z);
+        let facing = across.cross(Vec3::Y).with_y(0.0).normalize_or(Vec3::Z);
         body[i] = Body {
             head: world(joint(Joint::Head)) + Vec3::Y * 0.08,
             chest: world(joint(Joint::Chest)),
             hips: world(joint(Joint::Root)),
             hand: world(joint(Joint::HandR)),
-            feet: world(joint(Joint::FootL).lerp(joint(Joint::FootR), 0.5)),
             facing,
         };
     }
