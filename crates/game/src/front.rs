@@ -272,6 +272,8 @@ impl Front {
         self.opened = None;
         self.playing = true;
         self.stack = vec![Screen::Paused, Screen::Friends];
+        // The game was just opened, and wants it; the screen up needs it more.
+        self.take_mouse = false;
     }
 
     /// The old window sent the game somewhere, or a match began: the screens
@@ -533,6 +535,8 @@ pub fn draw(
         return;
     }
     egui::Area::new(egui::Id::new("front"))
+        // At once: on a slow machine the words took seconds to come up.
+        .fade_in(false)
         .order(egui::Order::Background)
         .fixed_pos(all.min)
         .show(ctx, |ui| {
@@ -972,12 +976,16 @@ fn friends(ui: &mut egui::Ui, front: &mut Front, sim: &crate::Sim, k: f32, asked
             note(ui, line, 22.0 * k);
         }
         note(ui, "Send them this link. It opens this game.", small);
-        plain(
-            ui,
-            egui::RichText::new(&room.link)
-                .font(words(small))
-                .color(CREAM),
-        );
+        ui.horizontal_top(|ui| {
+            ui.add_space(INSET);
+            ui.vertical(|ui| {
+                ui.label(
+                    egui::RichText::new(&room.link)
+                        .font(words(small))
+                        .color(CREAM),
+                );
+            });
+        });
         let copy = if front.copied > 0.0 {
             "Copied"
         } else {
@@ -1100,8 +1108,8 @@ pub fn company(sim: &crate::Sim) -> bool {
 }
 
 /// **No HUD behind the landing**: every root of the interface is put away
-/// while there is no game to read it for, or the one there is stands still
-/// behind a screen whose words it would run into, and put back as it was.
+/// while there is no game to read it for, or a screen is up whose words it
+/// would run into, and put back as it was.
 #[allow(clippy::type_complexity)] // a Bevy query
 pub fn hide_hud(
     front: Res<Front>,
@@ -1109,7 +1117,7 @@ pub fn hide_hud(
     mut hidden: Local<Vec<(Entity, Display)>>,
     mut roots: Query<(Entity, &mut Node), (Without<ChildOf>, Without<crate::opening::Cover>)>,
 ) {
-    if front.bare() || sim.held {
+    if front.up() && front.screen() != Some(Screen::Everything) || sim.held {
         for (e, mut node) in roots.iter_mut() {
             if node.display != Display::None {
                 hidden.push((e, node.display));
@@ -1170,8 +1178,9 @@ mod tests {
     #[test]
     fn a_room_is_over_its_game() {
         let mut f = front(&[Screen::Landing, Screen::Versus], false);
+        f.enter(Options::default());
         f.host();
-        assert!(!f.bare());
+        assert!(!f.bare() && !f.takes_mouse(), "the mouse is the menu's");
         f.escape();
         assert_eq!(f.screen(), Some(Screen::Paused));
         f.leave();
