@@ -3,7 +3,7 @@
 //! When one of the Reaver's own blows connects -- the Reave, the
 //! Executioner, the Plunge, Gallows -- a quarter of a second at the point of
 //! her blade: a flash of her violet, a ring thrown out square to the blow,
-//! and, between fighters, a spray of ink shards flung on along it. The sound of
+//! and a spray of ink shards flung on along it and falling away. The sound of
 //! a blow is its weight (`crates/sound`); this is its picture, and it is what
 //! sells a finisher's strength more than any number.
 //!
@@ -316,16 +316,12 @@ fn draw(
         }
     }
 
-    // **Nothing is thrown off a creature** (`look::hit`): the spray is for a
-    // fight between fighters only.
-    let spray = crate::hud::versus(&sim.cur);
     for (part, mut tf, mut seen) in parts.iter_mut() {
         let owner = match *part {
             Part::Flash(o) | Part::Ring(o) | Part::Shard(o, _) => o,
         };
         let b = bursts.all[owner];
-        let shown = b.live && (spray || !matches!(part, Part::Shard(..)));
-        let want = if shown {
+        let want = if b.live {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -333,7 +329,7 @@ fn draw(
         if *seen != want {
             *seen = want;
         }
-        if !shown {
+        if !b.live {
             continue;
         }
         let t = (b.age / LIFE).clamp(0.0, 1.0);
