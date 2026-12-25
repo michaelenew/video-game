@@ -571,7 +571,7 @@ fn growth_mesh(end: f32) -> Tris {
         }
     }
     // Trees along the crest: they give the walls their size.
-    for n in 0..420u32 {
+    for n in 0..300u32 {
         let a = hash(n / 6, 40) * std::f32::consts::TAU + (hash(n, 41) - 0.5) * 0.16;
         let r = 0.99 + 0.07 * hash(n, 42);
         let p = BOWL + Vec2::from_angle(a) * r * HALF;
@@ -584,6 +584,16 @@ fn growth_mesh(end: f32) -> Tris {
             false,
             hash(n, 44),
         );
+    }
+    // Tufts and small stones near the way: what goes by closest.
+    for n in 0..700u32 {
+        let p = Vec2::new(-90.0 + 510.0 * hash(n, 45), (hash(n, 46) - 0.5) * 110.0);
+        if to_river(p) < 9.0 || p.distance(HOLE) < HOLE_RADIUS + 2.0 || (p.x > lo.x - 1.0 && p.x < hi.x + 1.0 && p.y.abs() < hi.y + 1.0) {
+            continue;
+        }
+        let foot = Vec3::new(p.x, ground(p.x, p.y), p.y);
+        let h = 0.18 + 0.3 * hash(n, 47);
+        out.prism(foot, foot + Vec3::new(hash(n, 48) - 0.5, 1.0, 0.0) * h, 0.22, 0.0, 3, if n % 5 == 0 { ROCK } else if n % 2 == 0 { TURF } else { GRASS2 });
     }
     // Fallen rock under the walls, and stones by the river.
     for n in 0..260u32 {
