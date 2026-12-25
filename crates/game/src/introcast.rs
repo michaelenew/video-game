@@ -5,7 +5,9 @@
 
 use bevy::pbr::NotShadowCaster;
 use bevy::prelude::*;
-use look::introcast::{DEEP_SOIL, DUST, RED_LIGHT, SOD, SOIL};
+use look::introcast::{
+    BLOOD, BLOOD_BLACK, BLOOD_GLINT, BLOOD_WET, DEEP_SOIL, DUST, RED_LIGHT, SOD, SOIL,
+};
 use std::f32::consts::{PI, TAU};
 
 use crate::introland::Tris;
@@ -150,6 +152,74 @@ fn tube(t: &mut Tris, path: &[Vec3], sides: usize, thick: impl Fn(f32) -> f32) {
     }
 }
 
+/// A strand of blood along `path`: flattened to `flat`, twisting as it goes,
+/// `thick(n)` its half width at the n'th point. Dark, black where it is thick,
+/// with the wet light along one edge and a glint here and there.
+fn wet(t: &mut Tris, path: &[Vec3], flat: f32, seed: u32, thick: impl Fn(usize) -> f32) {
+    if path.len() < 2 {
+        return;
+    }
+    let last = path.len() - 1;
+    let mut prev: [Vec3; 7] = [Vec3::ZERO; 7];
+    let mut up = Vec3::Y;
+    let mut long = hash(seed, 300) * TAU;
+    for (n, &p) in path.iter().enumerate() {
+        let d = (path[(n + 1).min(last)] - path[n.saturating_sub(1)]).normalize_or(Vec3::Y);
+        let side = d.cross(up).normalize_or(d.any_orthonormal_vector());
+        up = side.cross(d);
+        if n > 0 {
+            long += p.distance(path[n - 1]) * 7.0;
+        }
+        let r = thick(n);
+        let (sin, cos) = long.sin_cos();
+        let (a, b) = (side * cos + up * sin, up * cos - side * sin);
+        let ring: [Vec3; 7] = std::array::from_fn(|i| {
+            // One narrow face of the seven is the edge the light lies on.
+            let w = [0.0f32, 0.42, 1.45, 2.6, 3.7, 4.7, 5.7][i];
+            p + (a * w.cos() + b * w.sin() * flat) * r
+        });
+        if n > 0 {
+            let deep = smooth(0.016, 0.055, r);
+            let body: [f32; 3] =
+                std::array::from_fn(|k| BLOOD[k] + (BLOOD_BLACK[k] - BLOOD[k]) * deep);
+            let glint = hash(seed * 97 + n as u32, 301) > 0.86;
+            for i in 0..7 {
+                let j = (i + 1) % 7;
+                let colour = match i {
+                    0 if glint => BLOOD_GLINT,
+                    0 => BLOOD_WET,
+                    3 | 4 => BLOOD_BLACK,
+                    _ => body,
+                };
+                t.quad(prev[i], prev[j], ring[j], ring[i], colour);
+            }
+        }
+        prev = ring;
+    }
+}
+
+/// A drop falling: a point drawn out above a round foot.
+fn drop(t: &mut Tris, at: Vec3, r: f32, long: f32) {
+    let rim = |i: usize| {
+        let w = TAU * i as f32 / 5.0;
+        at + Vec3::new(w.cos() * r, 0.0, w.sin() * r)
+    };
+    for i in 0..5 {
+        t.tri(
+            at + Vec3::Y * long,
+            rim(i),
+            rim(i + 1),
+            if i == 0 { BLOOD_WET } else { BLOOD },
+        );
+        t.tri(
+            at - Vec3::Y * r,
+            rim(i + 1),
+            rim(i),
+            if i == 1 { BLOOD_GLINT } else { BLOOD_BLACK },
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // What is kept
 // ---------------------------------------------------------------------------
@@ -158,22 +228,20 @@ fn tube(t: &mut Tris, path: &[Vec3], sides: usize, thick: impl Fn(f32) -> f32) {
 struct Casts {
     columns: [Handle<Mesh>; 4],
     sods: [Handle<Mesh>; 3],
-    /// Rebuilt each picture: the blood, the thorns, the soft dust and glow.
+    /// Rebuilt each picture: the blood (thorns and all), the soft dust and glow.
     blood: Handle<Mesh>,
-    thorns: Handle<Mesh>,
     soft: Handle<Mesh>,
     paint: Handle<StandardMaterial>,
     mist: Handle<StandardMaterial>,
-    /// Her stone, her blood and its set stalk: the game's own.
+    /// Her stone, as the game draws it, and her blood.
     stone: Handle<StandardMaterial>,
     red: Handle<StandardMaterial>,
-    stalk: Handle<StandardMaterial>,
     pool: Vec<Entity>,
 }
 
 fn made(world: &mut World) -> Option<Casts> {
     let look = world.get_resource::<crate::EffectLook>()?;
-    let (stone, red, stalk) = (look.stone.clone(), look.blood.clone(), look.plant.clone());
+    let stone = look.stone.clone();
     let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
     let paint = materials.add(StandardMaterial {
         base_color: Color::WHITE,
@@ -191,6 +259,14 @@ fn made(world: &mut World) -> Option<Casts> {
         cull_mode: None,
         ..default()
     });
+    // Unlit: its darks and its wet edge are exactly the colours painted.
+    let red = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        double_sided: true,
+        cull_mode: None,
+        ..default()
+    });
     let mut meshes = world.resource_mut::<Assets<Mesh>>();
     let nothing = || {
         let mut t = Tris::default();
@@ -201,13 +277,11 @@ fn made(world: &mut World) -> Option<Casts> {
         columns: std::array::from_fn(|i| meshes.add(column(3 + i as u32))),
         sods: std::array::from_fn(|i| meshes.add(sod(11 + i as u32))),
         blood: meshes.add(nothing()),
-        thorns: meshes.add(nothing()),
         soft: meshes.add(nothing()),
         paint,
         mist,
         stone,
         red,
-        stalk,
         pool: Vec::new(),
     })
 }
@@ -216,7 +290,6 @@ fn made(world: &mut World) -> Option<Casts> {
 struct Picture {
     pieces: Vec<(Handle<Mesh>, Handle<StandardMaterial>, Transform)>,
     blood: Tris,
-    thorns: Tris,
     soft: Tris,
     light: f32,
     light_at: Vec3,
@@ -255,26 +328,27 @@ impl Casts {
         let way = (tail - caster).normalize_or(Vec3::X);
         let side = Vec3::new(-way.z, 0.0, way.x);
         let across = Vec3::new(along.z, 0.0, -along.x);
-        // The turf round her lifts in a ring, hangs, and falls.
-        for n in 0..9u32 {
-            let w = TAU * n as f32 / 9.0 + 0.45 * hash(n, 1);
-            let r = 1.15 + 1.2 * hash(n, 2);
+        // The turf round her lifts in a ring, great pieces and small, hangs,
+        // and drops all together as her hands close.
+        for n in 0..24u32 {
+            let w = TAU * n as f32 / 24.0 + 0.5 * hash(n, 1);
+            let size = 0.22 + 1.1 * hash(n, 10).powi(2);
+            let r = 1.1 + 1.6 * hash(n, 2) + size * 0.3;
             let up = smooth(
-                PLANTS + 0.12 * hash(n, 3),
-                PLANTS + 0.75 + 0.2 * hash(n, 4),
+                PLANTS + 0.25 * hash(n, 3),
+                PLANTS + 0.7 + 0.3 * hash(n, 4),
                 t,
             );
-            let fall = (t - 4.75 - 0.15 * hash(n, 5)).max(0.0);
+            let fall = (t - 4.75).max(0.0);
             let bob = 0.06 * (t * 4.0 + n as f32).sin() * up;
-            let y = ((0.45 + 0.9 * hash(n, 6)) * up + bob - 6.0 * fall * fall).max(-0.04);
+            let y = ((0.35 + 1.3 * hash(n, 6)) * up + bob - 9.0 * fall * fall).max(-0.04);
             let at = caster + Vec3::new(w.cos() * r, y + 0.04, w.sin() * r);
             let tip = Quat::from_euler(
                 EulerRot::XYZ,
-                (hash(n, 7) - 0.5) * 1.1 * up,
+                (hash(n, 7) - 0.5) * 1.3 * up,
                 w + t * 0.4 * (hash(n, 8) - 0.5),
-                (hash(n, 9) - 0.5) * 1.1 * up,
+                (hash(n, 9) - 0.5) * 1.3 * up,
             );
-            let size = 0.7 + 0.55 * hash(n, 10);
             p.pieces.push((
                 self.sods[n as usize % 3].clone(),
                 self.paint.clone(),
@@ -286,10 +360,13 @@ impl Casts {
             ));
         }
         let gone = smooth(10.05, 10.6, t);
-        // The ridge: each block out of the last, quicker and quicker.
-        let blocks = 15u32;
-        let from = caster + way * 2.6;
-        let to = tail - way * 3.4;
+        // Where the Blood mage will stand, from the spot.
+        let stood_by = caster + Vec3::new(12.4, 0.0, -2.4);
+        // The ridge from her front foot: each block out of the last, quicker
+        // and quicker, knee high there and over her head at the tail.
+        let blocks = 17u32;
+        let from = caster + way * 0.45; // her front foot
+        let to = tail - way * 3.6;
         let when = |n: u32| PLANTS + 0.4 + 0.85 * (n as f32 / blocks as f32).powf(0.55);
         for n in 0..blocks {
             let k = (n as f32 + 0.5) / blocks as f32;
@@ -298,88 +375,105 @@ impl Casts {
                 continue;
             }
             let up = thrust((t - start) / 0.2);
-            for (m, off) in [(0u32, 0.0f32), (1, 0.85), (2, -0.8)] {
-                if m == 1 && n % 2 == 1 || m == 2 && n % 2 == 0 {
-                    continue;
-                }
+            for (m, off) in [(0u32, 0.0f32), (1, 0.8), (2, -0.75)] {
                 let seed = 100 + n * 3 + m;
-                let small = if m == 0 { 1.0 } else { 0.55 };
-                let high = (0.55 + 1.9 * k + 0.6 * hash(seed, 1)) * small * up * (1.0 - gone);
-                let foot = from.lerp(to, k) + side * (off + (hash(seed, 2) - 0.5) * 0.7);
+                let small = if m == 0 { 1.0 } else { 0.6 };
+                let high = (0.45 + 0.4 * k + 2.3 * k * k + 0.25 * hash(seed, 1))
+                    * small
+                    * up
+                    * (1.0 - gone);
+                let bow = if (stood_by - from).dot(side) > 0.0 {
+                    -3.6
+                } else {
+                    3.6
+                };
+                let foot = from.lerp(to, k)
+                    + side
+                        * (bow * (PI * k).sin()
+                            + off * (0.4 + 0.9 * k)
+                            + (hash(seed, 2) - 0.5) * 0.4);
                 let lean = Vec3::Y
-                    + way * (0.55 + 0.3 * hash(seed, 4))
-                    + side * (off * 0.5 + (hash(seed, 5) - 0.5) * 0.4);
+                    + way * (0.4 + 0.3 * hash(seed, 4))
+                    + side * (off * 0.45 + (hash(seed, 5) - 0.5) * 0.4);
                 self.stone(
                     p,
                     seed,
                     foot,
                     lean,
                     high,
-                    (0.55 + 0.7 * k) * small.sqrt() + 0.1,
+                    (0.3 + 1.0 * k) * small.sqrt() + 0.1,
                 );
-                if t - start < 0.5 {
+                if m == 0 && t - start < 0.5 {
                     let k = (t - start) / 0.5;
                     let at = foot + side * (hash(seed, 6) - 0.5) * 2.0 + Vec3::Y * (0.25 + 0.5 * k);
                     p.soft.puff(at, 0.4 + 1.1 * k, DUST, 0.20 * (1.0 - k));
                 }
             }
         }
-        // At the tail it splits and rears up either side, closing like fingers.
+        // At the tail it splits and rears up either side, packed shoulder to
+        // shoulder, and closes over it like a hand.
+        let far = if way.dot(along) >= 0.0 { 1.0 } else { -1.0 };
         for row in [-1.0f32, 1.0] {
             for n in 0..6u32 {
                 let seed = 200 + n * 2 + u32::from(row > 0.0);
-                let start = PLANTS + 1.12 + 0.045 * n as f32 + 0.05 * hash(seed, 1);
+                let start = PLANTS + 1.12 + 0.045 * n as f32 + 0.04 * hash(seed, 1);
                 if t < start {
                     continue;
                 }
                 let up = thrust((t - start) / 0.24);
-                let off = (n as f32 - 2.5) * 1.15 + (hash(seed, 2) - 0.5) * 0.5;
-                let foot = tail + across * row * (3.0 + 0.5 * hash(seed, 3)) + along * off;
-                // Two of each row are the long ones that close over it.
-                let holds = n == 1 || n == 4;
-                let high = if holds {
-                    6.6 + 1.2 * hash(seed, 4)
+                let off = far * (n as f32 - 2.5) * 1.65;
+                let foot = tail + across * row * (3.5 + 0.3 * hash(seed, 3)) + along * off;
+                // Two meet above it; over the crack itself they stand back.
+                let meets = n == 1 || n == 5;
+                let high = 8.8 + 2.4 * n as f32 / 5.0 + 0.8 * hash(seed, 4);
+                // On the Blood mage's side, over the crack, two stand short:
+                // she has to see into it, and so does the eye.
+                let hers = (stood_by - tail).dot(across) * row > 0.0;
+                let high = if hers && (n == 2 || n == 3) {
+                    high * 0.24
                 } else {
-                    3.4 + 2.8 * hash(seed, 4)
+                    high
                 };
                 let close = smooth(start + 0.2, start + 0.62, t);
-                let strain = 0.018 * (t * 33.0 + seed as f32).sin() * smooth(5.0, 5.3, t);
-                let inward = 0.10
-                    + close
-                        * if holds {
-                            0.52
-                        } else {
-                            0.16 + 0.14 * hash(seed, 5)
-                        }
-                    + strain;
-                let lean = Vec3::Y - across * row * inward
-                    + along * (hash(seed, 6) - 0.5) * 0.16
-                    + across * row * 1.6 * gone;
+                let strain = 0.012 * (t * 33.0 + seed as f32).sin() * smooth(5.0, 5.3, t);
+                let most = if meets {
+                    0.40
+                } else if n == 2 || n == 3 {
+                    0.12
+                } else {
+                    0.24
+                };
+                let inward = 0.06 + close * most + strain;
+                let lean = Vec3::Y - across * row * inward + across * row * 1.6 * gone;
+                let wide = 1.75 + 0.6 * hash(seed, 7);
+                self.stone(p, seed, foot, lean, high * up * (1.0 - 0.8 * gone), wide);
+                // A lower one in every gap, and broken stone at the feet.
+                let between = foot + along * 0.85 * far + across * row * 0.85;
                 self.stone(
                     p,
-                    seed,
-                    foot,
-                    lean,
-                    high * up * (1.0 - 0.8 * gone),
-                    1.0 + 0.55 * hash(seed, 7) + if holds { 0.2 } else { 0.0 },
+                    seed + 40,
+                    between,
+                    Vec3::Y - across * row * (0.05 + close * 0.15),
+                    high * 0.62 * up * (1.0 - gone),
+                    1.6,
                 );
-                // Broken stone round each foot, and its dust.
                 for m in 0..2u32 {
                     let s = seed * 5 + m;
-                    let at = foot + Vec3::new(hash(s, 8) - 0.5, 0.0, hash(s, 9) - 0.5) * 2.6;
+                    let at =
+                        foot + across * row * (0.9 + hash(s, 8)) + along * (hash(s, 9) - 0.5) * 2.0;
                     self.stone(
                         p,
                         s,
                         at,
                         Vec3::new(hash(s, 10) - 0.5, 0.7, hash(s, 11) - 0.5),
-                        (0.4 + 0.6 * hash(s, 12)) * up.min(1.0) * (1.0 - gone),
-                        0.5 + 0.4 * hash(s, 13),
+                        (0.5 + 0.9 * hash(s, 12)) * up.min(1.0) * (1.0 - gone),
+                        0.6 + 0.5 * hash(s, 13),
                     );
                 }
                 if t - start < 0.9 {
                     let k = (t - start) / 0.9;
-                    let at = foot + across * row * (0.4 + 1.6 * k) + Vec3::Y * (0.3 + 0.5 * k);
-                    p.soft.puff(at, 0.7 + 1.5 * k, DUST, 0.22 * (1.0 - k));
+                    let at = foot + across * row * (0.8 + 1.8 * k) + Vec3::Y * (0.3 + 0.5 * k);
+                    p.soft.puff(at, 0.7 + 1.5 * k, DUST, 0.20 * (1.0 - k));
                 }
             }
         }
@@ -416,83 +510,111 @@ impl Casts {
                 + across * near * (0.9 + 0.5 * hash(n, 20))
                 + Vec3::Y * (0.1 + 0.15 * hash(n, 21))
         };
+        // Her forearm, from the hand back to the elbow, and two ways across it.
+        let arm = elbow - hand;
+        let d = arm.normalize_or(-Vec3::Y);
+        let u = d.any_orthonormal_vector();
+        let v = d.cross(u);
         // Everything stops for a beat at the fist.
         let flow = t.min(7.36);
         // Drawn out, then all taken back at once.
         let back = smooth(7.56, 7.74, t);
-        for n in 0..15u32 {
+        for n in 0..16u32 {
             let start = 6.6 + 0.3 * hash(n, 22);
-            let head = smooth(start, start + 0.55, flow) * (1.0 - back);
+            let head = smooth(start, start + 0.6, flow) * (1.0 - back);
             if head <= 0.01 {
                 continue;
             }
             let a = lip(n);
-            let lift = a + Vec3::Y * (1.5 + 2.2 * hash(n, 23)) + along * (hash(n, 24) - 0.5) * 2.0;
-            let high = hand
-                + Vec3::Y * (0.5 + 1.2 * hash(n, 25))
-                + (a - hand) * 0.3
-                + along * (hash(n, 26) - 0.5) * 1.6;
-            let pieces = 22;
-            let path: Vec<Vec3> = (0..=pieces)
+            // Where on the forearm it takes hold: no two at one place.
+            let grip = 0.05 + 0.9 * (n as f32 * 0.381).fract();
+            let turn = hash(n, 29) * TAU;
+            let hold = hand + arm * grip + (u * turn.cos() + v * turn.sin()) * 0.085;
+            let lift = a + Vec3::Y * (0.8 + 3.2 * hash(n, 23)) + along * (hash(n, 24) - 0.5) * 4.5;
+            let come = hold
+                + Vec3::Y * (hash(n, 25) * 1.8 - 0.5)
+                + (a - hold) * 0.22
+                + along * (hash(n, 26) - 0.5) * 1.8;
+            // In pairs they twist round one another.
+            let pair = (n / 2) as f32;
+            let half = (n % 2) as f32 * PI;
+            let flight = 30;
+            let mut path: Vec<Vec3> = (0..=flight)
                 .map(|i| {
-                    let s = head * i as f32 / pieces as f32;
-                    let u = 1.0 - s;
-                    let q = a * u * u * u
-                        + lift * 3.0 * u * u * s
-                        + high * 3.0 * u * s * s
-                        + hand * s * s * s;
-                    let wave = (s * (9.0 + 5.0 * hash(n, 27)) - flow * 9.0 + n as f32).sin()
-                        * 0.16
-                        * (PI * s).sin();
-                    q + (along * wave + Vec3::Y * wave * 0.6)
+                    let s = i as f32 / flight as f32;
+                    let q = 1.0 - s;
+                    let mid = a * q * q * q
+                        + lift * 3.0 * q * q * s
+                        + come * 3.0 * q * s * s
+                        + hold * s * s * s;
+                    let free = (PI * s).sin();
+                    let w = s * 17.0 - flow * 6.0 + half + pair;
+                    let wave = (s * (8.0 + 6.0 * hash(n, 27)) - flow * 8.0 + n as f32).sin() * 0.09;
+                    mid + (along * w.cos() + Vec3::Y * w.sin()) * 0.17 * free + across * wave * free
                 })
                 .collect();
-            let fat = smooth(6.8, 7.35, flow);
-            tube(&mut p.blood, &path, 5, |k| {
-                let s = k * head;
-                let drop = 1.0
-                    + 0.45
-                        * ((s * 16.0 - flow * 11.0 + n as f32 * 2.0).sin())
-                            .max(0.0)
-                            .powi(3);
-                (0.012 + (0.012 + 0.035 * fat) * s) * drop * (1.0 - 0.6 * smooth(0.9, 1.0, k))
+            // Then in coils up the arm, to a thread.
+            let coils = 1.1 + 1.2 * hash(n, 30);
+            for i in 1..=18 {
+                let s = i as f32 / 18.0;
+                let w = turn + s * coils * TAU * if n % 3 == 0 { -1.0 } else { 1.0 };
+                let at = grip + s * (1.25 - grip);
+                path.push(
+                    hand + arm * at
+                        + (u * w.cos() + v * w.sin())
+                            * (0.085 - 0.02 * s + 0.012 * (s * 23.0 + n as f32).sin()),
+                );
+            }
+            let shown = (((path.len() - 1) as f32 * head) as usize + 1).min(path.len());
+            let fat = 0.55 + 0.9 * hash(n, 31);
+            let total = path.len() as f32 - 1.0;
+            wet(&mut p.blood, &path[..shown.max(2)], 0.34, n, |i| {
+                let s = i as f32 / total;
+                // Uneven: swells and necks that run along it.
+                let swell = 1.0
+                    + 0.65
+                        * (i as f32 * 0.9 - flow * 13.0 + n as f32 * 2.0).sin()
+                        * (i as f32 * 0.37 + n as f32).sin();
+                let thin = if s < 0.6 {
+                    1.0
+                } else {
+                    1.0 - 0.85 * (s - 0.6) / 0.4
+                };
+                (0.006 + 0.022 * fat * (PI * (s * 1.1).min(1.0)).sin().max(0.15))
+                    * swell.max(0.25)
+                    * thin
             });
-        }
-        // Wound round her arm.
-        let wound = smooth(6.95, 7.36, flow) * (1.0 - back);
-        if wound > 0.0 {
-            let arm = elbow - hand;
-            let d = arm.normalize_or(-Vec3::Y);
-            let u = d.any_orthonormal_vector();
-            let v = d.cross(u);
-            for r in 0..3u32 {
-                let path: Vec<Vec3> = (0..=40)
-                    .map(|i| {
-                        let s = wound * i as f32 / 40.0;
-                        let w = s * TAU * 2.6 + r as f32 * TAU / 3.0 - flow * 5.0;
-                        hand + arm * s * 1.15
-                            + (u * w.cos() + v * w.sin())
-                                * (0.085 + 0.03 * s + 0.02 * (s * 20.0).sin())
-                    })
-                    .collect();
-                tube(&mut p.blood, &path, 5, |k| {
-                    0.028 * (1.0 - k).powf(0.4) + 0.006
-                });
+            // The odd drop falling off it.
+            for m in 0..2u32 {
+                let seed = n * 3 + m;
+                let age = (flow * (0.9 + 0.5 * hash(seed, 32)) + hash(seed, 33)).fract();
+                let from = ((0.2 + 0.7 * hash(seed, 34)) * (shown - 1) as f32) as usize;
+                if head > 0.3 && hash(seed, 35) > 0.45 {
+                    let at = path[from] - Vec3::Y * (0.03 + 3.2 * age * age * 0.7);
+                    drop(
+                        &mut p.blood,
+                        at,
+                        0.016 + 0.014 * hash(seed, 36),
+                        0.04 + 0.1 * age,
+                    );
+                }
             }
         }
-        // Back into the crack: a rush of it from her hand.
+        // Back into the crack: a rush of it from her arm.
         let rush = ((t - 7.56) / 0.2).clamp(0.0, 1.0);
         if rush > 0.0 && rush < 1.0 {
-            for n in 0..15u32 {
+            for n in 0..16u32 {
                 let a = lip(n);
-                let mid = a.lerp(hand, 0.5) + Vec3::Y * (0.6 + 1.0 * hash(n, 23));
+                let mid = a.lerp(hand, 0.5)
+                    + Vec3::Y * (0.6 + 1.2 * hash(n, 23))
+                    + along * (hash(n, 24) - 0.5) * 1.5;
                 let at = |s: f32| hand.lerp(mid, s).lerp(mid.lerp(a, s), s);
-                let lead = (rush * 1.25 + 0.05 * hash(n, 28)).min(1.0);
-                let path: Vec<Vec3> = (0..=8)
-                    .map(|i| at((lead - 0.4 + 0.4 * i as f32 / 8.0).max(0.0)))
+                let lead = (rush * 1.3 - 0.2 * hash(n, 28)).clamp(0.0, 1.0);
+                let path: Vec<Vec3> = (0..=10)
+                    .map(|i| at((lead - 0.45 + 0.45 * i as f32 / 10.0).max(0.0)))
                     .collect();
-                tube(&mut p.blood, &path, 4, |k| {
-                    0.015 + 0.06 * k * (1.0 - k) * 3.0
+                wet(&mut p.blood, &path, 0.4, n, |i| {
+                    0.006 + 0.04 * (i as f32 / 10.0).powi(2)
                 });
             }
         }
@@ -510,64 +632,57 @@ impl Casts {
                 plate + along * ((n as f32 / 8.0 - 0.5) * 2.8) + across * (hash(n, 31) - 0.5) * 0.9
                     - Vec3::Y * 0.7;
             let out = across * side * (0.5 + 0.7 * hash(n, 32)) + along * (hash(n, 33) - 0.5) * 1.1;
-            let long = (1.9 + 1.7 * hash(n, 34)) * grown;
+            let long = (2.0 + 1.9 * hash(n, 34)) * grown;
             // Up, out, and curling back over.
             let curl = |k: f32| {
-                base + Vec3::Y * long * (1.25 * k - 0.55 * k * k)
-                    + out * long * (0.25 * k + 0.55 * k * k * k)
-                    + along * (k * 5.0 + n as f32).sin() * 0.12 * k
+                let hook = (k * k * 4.2).sin() * 0.22 * long;
+                base + Vec3::Y * long * (1.3 * k - 0.6 * k * k * k)
+                    + out * long * (0.2 * k + 0.45 * k * k)
+                    + out.normalize_or(Vec3::X) * hook * k
+                    + along * (k * 5.0 + n as f32).sin() * 0.14 * k
             };
-            let path: Vec<Vec3> = (0..=14).map(|i| curl(i as f32 / 14.0)).collect();
+            let path: Vec<Vec3> = (0..=18).map(|i| curl(i as f32 / 18.0)).collect();
             let thick = 0.17 + 0.09 * hash(n, 35);
-            tube(&mut p.thorns, &path, 6, |k| {
-                thick * (1.0 - k).powf(0.75) * (1.0 + 0.16 * (k * 23.0).sin()) + 0.004
+            wet(&mut p.blood, &path, 0.85, n + 40, |i| {
+                let k = i as f32 / 18.0;
+                thick * (1.0 - k).powf(0.75) * (1.0 + 0.2 * (k * 23.0 + n as f32).sin()) + 0.004
             });
-            // Forks, and barbs along it.
             for m in 0..5u32 {
                 let at = 0.2 + 0.15 * m as f32;
                 let from = curl(at);
                 let w = hash(n * 7 + m, 36) * TAU;
-                let dir = Vec3::new(w.cos(), 0.5, w.sin()).normalize();
-                let size = if m < 2 { 0.95 } else { 0.28 } * grown.min(1.0) * (1.0 - at * 0.4);
-                let path: Vec<Vec3> = (0..=6)
+                let dir = Vec3::new(w.cos(), 0.45, w.sin()).normalize();
+                let size = if m < 2 { 1.0 } else { 0.32 } * grown.min(1.0) * (1.0 - at * 0.4);
+                let path: Vec<Vec3> = (0..=8)
                     .map(|i| {
-                        let k = i as f32 / 6.0;
-                        from + dir * size * k + Vec3::Y * size * 0.5 * k * k
-                            - out.normalize_or(Vec3::X) * size * 0.3 * k * k
+                        let k = i as f32 / 8.0;
+                        from + dir * size * k + Vec3::Y * size * 0.7 * k * k
+                            - out.normalize_or(Vec3::X) * size * 0.45 * k * k * k
                     })
                     .collect();
                 let root = thick * (1.0 - at) * if m < 2 { 0.75 } else { 0.55 };
-                tube(&mut p.thorns, &path, 5, |k| root * (1.0 - k) + 0.003);
+                wet(&mut p.blood, &path, 0.8, n * 7 + m, |i| {
+                    root * (1.0 - i as f32 / 8.0) + 0.003
+                });
             }
-            // Her blood running up it, alight.
-            let vein: Vec<Vec3> = (0..=14)
-                .map(|i| {
-                    let k = i as f32 / 14.0 * 0.85;
-                    let w = k * 11.0 + n as f32;
-                    curl(k)
-                        + (along * w.cos() + across * w.sin()) * thick * (1.0 - k).powf(0.75) * 1.05
-                })
-                .collect();
-            tube(&mut p.blood, &vein, 4, |k| 0.035 * (1.0 - k) + 0.006);
         }
-        // The crack weeps; light comes out from under the plate.
+        // The crack weeps; the only glow is deep down in it.
         let glow = smooth(7.7, 8.0, t) * (1.0 - off);
         let weep = smooth(6.6, 6.9, t) * (1.0 - back);
         for n in 0..10u32 {
             let at = plate
-                + along * (hash(n, 40) - 0.5) * 2.8
-                + across * near * (hash(n, 41) - 0.2) * 0.7;
-            p.soft
-                .puff(at, 0.22 + 0.2 * hash(n, 42), RED_LIGHT, 0.20 * weep);
+                + along * (hash(n, 40) - 0.5) * 2.6
+                + across * near * (hash(n, 41) - 0.3) * 0.4
+                - Vec3::Y * 0.3;
             p.soft.puff(
                 at,
-                0.5 + 0.7 * hash(n, 43),
+                0.18 + 0.16 * hash(n, 42),
                 RED_LIGHT,
-                0.17 * glow * (0.8 + 0.2 * (t * 17.0 + n as f32).sin()),
+                0.14 * weep + 0.22 * glow,
             );
         }
-        p.light = glow * 900_000.0 + weep * 120_000.0;
-        p.light_at = plate + Vec3::Y * 0.6 + across * near * 0.5;
+        p.light = glow * 250_000.0 + weep * 40_000.0;
+        p.light_at = plate + Vec3::Y * 0.1;
     }
 }
 
@@ -631,17 +746,10 @@ pub fn show(casts: Vec<Cast>, origin: Vec3, stood: Vec3, seat: usize) -> impl Co
             }
         }
         let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mut blood = p.blood.mesh();
-        crate::fx::wrap_uv(&mut blood);
-        meshes.insert(&kept.blood, blood);
-        let mut thorns = p.thorns.mesh();
-        crate::fx::wrap_uv(&mut thorns);
-        meshes.insert(&kept.thorns, thorns);
+        meshes.insert(&kept.blood, p.blood.mesh());
         meshes.insert(&kept.soft, p.soft.mesh());
         p.pieces
             .push((kept.blood.clone(), kept.red.clone(), Transform::IDENTITY));
-        p.pieces
-            .push((kept.thorns.clone(), kept.stalk.clone(), Transform::IDENTITY));
         p.pieces
             .push((kept.soft.clone(), kept.mist.clone(), Transform::IDENTITY));
         for (i, (mesh, paint, mut at)) in p.pieces.iter().cloned().enumerate() {
