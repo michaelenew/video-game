@@ -41,9 +41,15 @@ pub enum Screen {
     Landing,
     Hunts,
     Versus,
+    /// The valley, and the halls that teach a class.
     More,
     Settings,
-    /// The old Esc window: rooms, replays, halls, stages, the dummy.
+    /// A room of friends: make one, join one, or the one you are in.
+    Friends,
+    /// In the valley: to any cairn touched.
+    Travel,
+    /// The old Esc window, which is dev mode's: replays, the dummy, every
+    /// stage and size.
     Everything,
     /// In a game: Escape.
     Paused,
@@ -136,7 +142,18 @@ pub struct Front {
     dressed: bool,
     /// The turn of the look behind the landing, in seconds.
     drift: f32,
+    /// How many the next room is for.
+    seats: u8,
+    /// The box a friend's link is pasted in, and why the last was refused.
+    link: String,
+    refused: Option<String>,
+    copied: f32,
+    /// Where each choice was last said to be ([`say`]).
+    said: Vec<Spot>,
 }
+
+/// A choice on the screen: its words and its middle.
+type Spot = (String, [i32; 2]);
 
 impl Default for Front {
     fn default() -> Front {
@@ -149,6 +166,7 @@ impl Default for Front {
                     Some("versus") => vec![Screen::Landing, Screen::Versus],
                     Some("more") => vec![Screen::Landing, Screen::More],
                     Some("settings") => vec![Screen::Landing, Screen::Settings],
+                    Some("friends") => vec![Screen::Landing, Screen::Friends],
                     Some("paused") => vec![Screen::Paused],
                     _ => vec![Screen::Landing],
                 }
@@ -166,6 +184,11 @@ impl Default for Front {
             take_mouse: false,
             dressed: false,
             drift: 0.0,
+            seats: 2,
+            link: String::new(),
+            refused: None,
+            copied: 0.0,
+            said: Vec::new(),
         }
     }
 }
@@ -241,6 +264,14 @@ impl Front {
         self.playing = true;
         self.stack.clear();
         self.take_mouse = true;
+    }
+
+    /// Into a room just made or joined: over the game it is for, with the
+    /// room's own screen up and its link to send.
+    fn host(&mut self) {
+        self.opened = None;
+        self.playing = true;
+        self.stack = vec![Screen::Paused, Screen::Friends];
     }
 
     /// The old window sent the game somewhere, or a match began: the screens
@@ -346,7 +377,39 @@ fn choice(ui: &mut egui::Ui, text: &str, size: f32, chosen: bool) -> egui::Respo
     if r.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
+    spot(ui, text, rect);
     r
+}
+
+fn spots() -> egui::Id {
+    egui::Id::new("front spots")
+}
+
+/// A choice is here this frame.
+fn spot(ui: &egui::Ui, text: &str, rect: egui::Rect) {
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let at = rect.center().round();
+    let one: Spot = (text.into(), [at.x as i32, at.y as i32]);
+    ui.ctx()
+        .data_mut(|d| d.get_temp_mut_or_default::<Vec<Spot>>(spots()).push(one));
+}
+
+/// **What can be pressed, and where**, said on the console each time it
+/// changes: the menu is drawn in a canvas, so whatever walks it from outside
+/// (`crates/web/front-smoke.mjs`) has nothing else to find a button by.
+fn say(ctx: &egui::Context, said: &mut Vec<Spot>) {
+    let now: Vec<Spot> =
+        ctx.data_mut(|d| std::mem::take(d.get_temp_mut_or_default::<Vec<Spot>>(spots())));
+    if now != *said {
+        let line: Vec<String> = now
+            .iter()
+            .map(|(text, [x, y])| format!("{text}@{x},{y}"))
+            .collect();
+        platform::log(&format!("menu: {}", line.join(" | ")));
+        *said = now;
+    }
 }
 
 /// Words that are not a choice begin where a choice's words do.
@@ -367,7 +430,7 @@ fn note(ui: &mut egui::Ui, text: &str, size: f32) {
 }
 
 fn classes(ui: &mut egui::Ui, class: &mut Class, k: f32) {
-    note(ui, "As", 17.0 * k);
+    note(ui, "Fight as", 17.0 * k);
     ui.horizontal_wrapped(|ui| {
         for c in sim::class::ROTATION {
             if choice(ui, c.name(), 20.0 * k, *class == c).clicked() {
@@ -385,6 +448,13 @@ struct Asked {
     back: bool,
     again: bool,
     leave: bool,
+    /// Make a room, for the game asked for or the one in hand; join one; go
+    /// out of it; say ready; go to a cairn.
+    room: bool,
+    join: bool,
+    part: bool,
+    ready: bool,
+    travel: Option<u8>,
     quit: bool,
     dev: bool,
 }
@@ -401,6 +471,7 @@ pub fn draw(
     mut show: ResMut<crate::debug::ShowDebug>,
     time: Res<Time<Real>>,
     opening: Res<crate::opening::Hold>,
+    cairns: Res<crate::cairns::Cairns>,
     mut quit: EventWriter<AppExit>,
 ) {
     let online = sim.driver.online();
@@ -420,6 +491,7 @@ pub fn draw(
         return;
     }
     let Some(screen) = front.screen() else {
+        front.said.clear();
         return;
     };
     if opening.held() {
@@ -483,11 +555,14 @@ pub fn draw(
                     &mut front,
                     &mut settings,
                     &trophies,
-                    online,
+                    &sim,
+                    &cairns,
                     &mut asked,
                 );
             });
         });
+    say(ctx, &mut front.said);
+    front.copied = (front.copied - time.delta_secs()).max(0.0);
 
     if asked.dev {
         crate::toggle_dev_mode(&mut show);
@@ -515,6 +590,32 @@ pub fn draw(
         crate::open(&mut sim, &mut look, &opts);
         front.enter(opts);
     }
+    if asked.room {
+        crate::online::create(&mut sim, front.seats);
+        front.host();
+    }
+    if asked.join {
+        let link = front.link.clone();
+        match crate::online::join(&mut sim, &link) {
+            Ok(()) => {
+                front.link.clear();
+                front.refused = None;
+                front.host();
+            }
+            Err(why) => front.refused = Some(why),
+        }
+    }
+    if asked.part {
+        crate::online::leave(&mut sim);
+    }
+    if asked.ready {
+        sim.travel = sim::input::Travel::START;
+    }
+    if let Some(cairn) = asked.travel {
+        sim.travel = sim::input::Travel::cairn(cairn);
+        front.stack.clear();
+        front.take_mouse = true;
+    }
     if asked.leave {
         let opts = behind();
         crate::open(&mut sim, &mut look, &opts);
@@ -533,42 +634,61 @@ fn screen_of(
     front: &mut Front,
     settings: &mut crate::settings::Settings,
     trophies: &crate::trophies::Trophies,
-    online: bool,
+    sim: &crate::Sim,
+    cairns: &crate::cairns::Cairns,
     asked: &mut Asked,
 ) {
     let big = 32.0 * k;
     let small = 17.0 * k;
+    let online = sim.driver.online();
     match screen {
         Screen::Landing => {
-            ui.add_space(70.0 * k);
+            ui.add_space(40.0 * k);
             plain(
                 ui,
                 egui::RichText::new(TITLE).font(caps(92.0 * k)).color(CREAM),
             );
-            ui.add_space(26.0 * k);
-            if choice(ui, "Play", 44.0 * k, false).clicked() {
+            ui.add_space(14.0 * k);
+            if choice(ui, "Story", 48.0 * k, false).clicked() {
                 asked.open = Some(Pick::Play);
             }
-            ui.add_space(6.0 * k);
-            for (name, to) in [
-                ("Hunts", Screen::Hunts),
-                ("Versus", Screen::Versus),
-                ("With a friend", Screen::Everything),
-                ("More", Screen::More),
-                ("Settings", Screen::Settings),
+            note(
+                ui,
+                "You wake at the bottom of the Underfall. Get out.",
+                small,
+            );
+            ui.add_space(8.0 * k);
+            for (name, what, to) in [
+                ("Hunt", "Pick a creature and fight it.", Screen::Hunts),
+                ("Versus", "Fight a friend, or the computer.", Screen::Versus),
+                (
+                    "Join a friend",
+                    "Paste the link they sent you.",
+                    Screen::Friends,
+                ),
+                (
+                    "Explore",
+                    "The valley, and a lesson for each class.",
+                    Screen::More,
+                ),
             ] {
                 if choice(ui, name, big, false).clicked() {
                     asked.go = Some(to);
                 }
+                note(ui, what, small);
             }
-            if platform::QUITS && choice(ui, "Quit", big, false).clicked() {
+            ui.add_space(8.0 * k);
+            if choice(ui, "Settings", 26.0 * k, false).clicked() {
+                asked.go = Some(Screen::Settings);
+            }
+            if platform::QUITS && choice(ui, "Quit", 26.0 * k, false).clicked() {
                 asked.quit = true;
             }
             return;
         }
         Screen::Hunts => {
-            heading(ui, "Hunts", 46.0 * k);
-            let room = (ui.available_height() - 215.0 * k).max(80.0);
+            heading(ui, "Hunt", 46.0 * k);
+            let room = (ui.available_height() - 255.0 * k).max(80.0);
             egui::ScrollArea::vertical()
                 .max_height(room)
                 .auto_shrink([false, true])
@@ -591,7 +711,7 @@ fn screen_of(
                 &match beaten {
                     0 => "You have not beaten it.".to_string(),
                     1 => "Beaten once. It can be fought angrier.".to_string(),
-                    n => format!("Beaten at {n} tempers."),
+                    n => format!("Beaten {n} times, angrier each time."),
                 },
                 small,
             );
@@ -600,7 +720,7 @@ fn screen_of(
                 .collect();
             if offered.len() > 1 {
                 ui.horizontal(|ui| {
-                    note(ui, "Temper", small);
+                    note(ui, "How angry", small);
                     for t in offered {
                         if choice(ui, &t.to_string(), 20.0 * k, front.temper == t).clicked() {
                             front.temper = t;
@@ -611,6 +731,10 @@ fn screen_of(
             classes(ui, &mut front.class, k);
             if choice(ui, &format!("Hunt the {}", id.get().name), big, false).clicked() {
                 asked.open = Some(Pick::Hunt(id, front.temper, front.class));
+            }
+            if with_friends(ui, front, k) {
+                asked.open = Some(Pick::Hunt(id, front.temper, front.class));
+                asked.room = true;
             }
         }
         Screen::Versus => {
@@ -654,21 +778,25 @@ fn screen_of(
             if let Some(s) = sim::versus::of(front.stage) {
                 note(ui, s.theme, small);
             }
+            classes(ui, &mut front.class, k);
             ui.horizontal_wrapped(|ui| {
-                note(ui, "Against a bot:", small);
+                note(ui, "The computer plays", small);
                 for l in hunt::Level::ALL {
                     if choice(ui, l.name(), 20.0 * k, front.level == l).clicked() {
                         front.level = l;
                     }
                 }
             });
-            classes(ui, &mut front.class, k);
-            if choice(ui, "Fight", big, false).clicked() {
+            if choice(ui, "Fight the computer", big, false).clicked() {
                 asked.open = Some(Pick::Stage(front.stage, front.class, front.level));
+            }
+            if with_friends(ui, front, k) {
+                asked.open = Some(Pick::Stage(front.stage, front.class, front.level));
+                asked.room = true;
             }
         }
         Screen::More => {
-            heading(ui, "More", 46.0 * k);
+            heading(ui, "Explore", 46.0 * k);
             if choice(ui, "The valley", big, false).clicked() {
                 asked.open = Some(Pick::Valley);
             }
@@ -682,15 +810,48 @@ fn screen_of(
                     }
                 }
             });
-            ui.add_space(10.0 * k);
-            if choice(ui, "Everything else", big, false).clicked() {
-                asked.go = Some(Screen::Everything);
+            if crate::dev_mode() {
+                ui.add_space(10.0 * k);
+                if choice(ui, "Everything else", big, false).clicked() {
+                    asked.go = Some(Screen::Everything);
+                }
+                note(
+                    ui,
+                    "Dev mode: replays, the dummy, every stage and size.",
+                    small,
+                );
             }
-            note(
-                ui,
-                "Rooms, replays, the dummy, every stage and size.",
-                small,
-            );
+        }
+        Screen::Friends => friends(ui, front, sim, k, asked),
+        Screen::Travel => {
+            heading(ui, "Travel", 46.0 * k);
+            let offered = cairns.offered(crate::dev_mode());
+            let free = sim.cur.peaceful();
+            if offered.is_empty() {
+                note(
+                    ui,
+                    "Touch a cairn, a snow-topped stone, and you can come back to it from here.",
+                    small,
+                );
+            } else if !free {
+                note(ui, "Not in a fight.", small);
+            }
+            let room = (ui.available_height() - 60.0 * k).max(80.0);
+            egui::ScrollArea::vertical()
+                .max_height(room)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for place in offered.chunk_by(|a, b| a.place == b.place) {
+                        ui.horizontal_wrapped(|ui| {
+                            note(ui, place[0].place, 20.0 * k);
+                            for o in place {
+                                if choice(ui, &o.label, 20.0 * k, false).clicked() && free {
+                                    asked.travel = Some(o.k);
+                                }
+                            }
+                        });
+                    }
+                });
         }
         Screen::Settings => {
             heading(ui, "Settings", 46.0 * k);
@@ -726,18 +887,20 @@ fn screen_of(
             if choice(ui, "Back to the game", 36.0 * k, false).clicked() {
                 asked.back = true;
             }
-            if !online && choice(ui, "Start again", big, false).clicked() {
+            if !company(sim) && choice(ui, "Start again", big, false).clicked() {
                 asked.go = Some(Screen::Sure(Ends::Again));
             }
-            for (name, to) in [
-                ("Settings", Screen::Settings),
-                ("Everything else", Screen::Everything),
+            for (name, to, shown) in [
+                ("Travel", Screen::Travel, sim.cur.valley.on),
+                ("Friends", Screen::Friends, true),
+                ("Settings", Screen::Settings, true),
+                ("Everything else", Screen::Everything, crate::dev_mode()),
             ] {
-                if choice(ui, name, big, false).clicked() {
+                if shown && choice(ui, name, big, false).clicked() {
                     asked.go = Some(to);
                 }
             }
-            if choice(ui, "Leave", big, false).clicked() {
+            if choice(ui, "Main menu", big, false).clicked() {
                 asked.go = Some(Screen::Sure(Ends::Leave));
             }
             return;
@@ -746,12 +909,16 @@ fn screen_of(
             ui.add_space(70.0 * k);
             let (title, yes) = match ends {
                 Ends::Again => ("Start again?", "Yes, from the beginning"),
-                Ends::Leave => ("Leave this game?", "Yes, leave"),
+                Ends::Leave => ("To the main menu?", "Yes, to the main menu"),
             };
             heading(ui, title, 46.0 * k);
             note(
                 ui,
-                "This game ends. The creatures you have beaten stay on your list.",
+                if company(sim) {
+                    "You leave your friends' game. They can play on."
+                } else {
+                    "This game ends. The creatures you have beaten stay on your list."
+                },
                 20.0 * k,
             );
             ui.add_space(8.0 * k);
@@ -766,6 +933,102 @@ fn screen_of(
     ui.add_space(10.0 * k);
     if choice(ui, "Back", 24.0 * k, false).clicked() {
         asked.back = true;
+    }
+}
+
+/// *With friends*, and how many: a room for the game chosen on this screen.
+fn with_friends(ui: &mut egui::Ui, front: &mut Front, k: f32) -> bool {
+    let mut made = false;
+    ui.horizontal_wrapped(|ui| {
+        made = choice(ui, "With friends", 32.0 * k, false).clicked();
+        seats(ui, front, k);
+    });
+    made
+}
+
+fn seats(ui: &mut egui::Ui, front: &mut Front, k: f32) {
+    for n in 2..=sim::state::MAX_PLAYERS as u8 {
+        if choice(ui, &n.to_string(), 20.0 * k, front.seats == n).clicked() {
+            front.seats = n;
+        }
+    }
+    note(ui, "players", 17.0 * k);
+}
+
+/// The room you are in, or the ways into one.
+fn friends(ui: &mut egui::Ui, front: &mut Front, sim: &crate::Sim, k: f32, asked: &mut Asked) {
+    let (big, small) = (32.0 * k, 17.0 * k);
+    heading(ui, "Friends", 46.0 * k);
+    let status = sim.driver.status();
+    if let Some(room) = sim.driver.room() {
+        if let Some(line) = status {
+            note(ui, line, 22.0 * k);
+        }
+        note(ui, "Send them this link. It opens this game.", small);
+        plain(
+            ui,
+            egui::RichText::new(&room.link)
+                .font(words(small))
+                .color(CREAM),
+        );
+        let copy = if front.copied > 0.0 {
+            "Copied"
+        } else {
+            "Copy the link"
+        };
+        if choice(ui, copy, big, false).clicked() {
+            ui.ctx().copy_text(room.link.clone());
+            front.copied = 1.5;
+        }
+        if sim.driver.online() {
+            let (mine, ready, here) = crate::menu::ready(sim);
+            let name = if mine { "Not ready" } else { "Ready to start" };
+            if choice(ui, name, big, false).clicked() {
+                asked.ready = true;
+            }
+            note(ui, &format!("{ready} of {here} are ready."), small);
+        }
+        if choice(ui, "Leave the room", big, false).clicked() {
+            asked.part = true;
+        }
+        return;
+    }
+    if let Some(why) = status {
+        note(ui, why, small);
+    }
+    note(ui, "Paste the link a friend sent you:", 22.0 * k);
+    ui.horizontal_wrapped(|ui| {
+        ui.add_space(INSET);
+        let field = ui.add(
+            egui::TextEdit::singleline(&mut front.link)
+                .font(words(20.0 * k))
+                .desired_width(300.0 * k),
+        );
+        spot(ui, "link box", field.rect);
+        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        asked.join = choice(ui, "Join", 26.0 * k, false).clicked() || enter;
+    });
+    if let Some(why) = &front.refused {
+        note(ui, why, small);
+    }
+    ui.add_space(12.0 * k);
+    if front.playing {
+        note(ui, "Or ask friends into the game you are in:", 22.0 * k);
+        ui.horizontal_wrapped(|ui| {
+            asked.room = choice(ui, "Make a room", big, false).clicked();
+            seats(ui, front, k);
+        });
+    } else {
+        note(
+            ui,
+            "Or choose what to play, and then With friends:",
+            22.0 * k,
+        );
+        for (name, to) in [("Versus", Screen::Versus), ("Hunt", Screen::Hunts)] {
+            if choice(ui, name, big, false).clicked() {
+                asked.go = Some(to);
+            }
+        }
     }
 }
 
@@ -806,6 +1069,16 @@ fn sliders(ui: &mut egui::Ui, settings: &mut crate::settings::Settings, k: f32) 
         egui::Slider::new(&mut settings.volume, 0.0..=1.0)
             .step_by(0.1)
             .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+    );
+    // With friends: your presses wait this long, so that they reach the
+    // others in time. A match takes it as it starts.
+    row(
+        "Delay online",
+        egui::Slider::new(
+            &mut settings.input_delay,
+            0..=crate::settings::MAX_INPUT_DELAY,
+        )
+        .custom_formatter(|v, _| format!("{v:.0} frames")),
     );
     if *settings != was {
         settings.save();
@@ -883,6 +1156,20 @@ mod tests {
         assert_eq!(f.screen(), Some(Screen::Paused), "asked, and not left");
         f.escape();
         assert!(!f.up() && f.takes_mouse() && !f.takes_mouse());
+    }
+
+    /// A room made from a menu is waited in over its game: back is the
+    /// stopped game's screen, and from there the main menu.
+    #[test]
+    fn a_room_is_over_its_game() {
+        let mut f = front(&[Screen::Landing, Screen::Versus], false);
+        f.host();
+        assert!(!f.bare());
+        f.escape();
+        assert_eq!(f.screen(), Some(Screen::Paused));
+        f.leave();
+        assert_eq!(f.screen(), Some(Screen::Landing));
+        assert!(f.bare() && !f.stops());
     }
 
     /// Every choice on every screen is the game it says it is, by the same

@@ -1,18 +1,15 @@
-// A page asked for nothing opens on the front screen, and Play plays.
+// A page asked for nothing opens on the main menu, and every way of playing
+// comes back to it.
 //
 //   ./scripts/web-smoke.sh            # runs this after replay-smoke
 //   node crates/web/front-smoke.mjs http://127.0.0.1:8080/ target/front-smoke
 //
-// The bare address, as somebody is sent it. The screen is pictured, Play is
-// clicked, and the first line the dying hunter says is pictured after it, then
-// Escape's own screen. What is drawn is in a canvas, so the pictures are the
-// proof and a person looks at them; what this fails on is an error, or a page
-// that shows the same picture after Play as before it.
-import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
-
-const root = execSync('npm root -g').toString().trim();
-const { chromium } = createRequire(root + '/')('playwright');
+// The bare address, as somebody is sent it: story, a hunt, a fight with the
+// computer, each left by Escape and Main menu, and a hunt again after. Each
+// screen is pictured. What is drawn is in a canvas, so the buttons are found
+// by where the game says they are (`menu:` lines, `front.rs`, `say`), and a
+// button that never comes is the failure.
+import { menuOf, launch } from './menu-hand.mjs';
 
 const [url, prefix = 'target/front-smoke', size = '1000x700'] = process.argv.slice(2);
 if (!url) {
@@ -20,56 +17,46 @@ if (!url) {
   process.exit(2);
 }
 const [width, height] = size.split('x').map(Number);
-// The whole of it has a limit: a page that stops drawing takes no key and
-// answers nothing, and a press waits for it for ever (2026-12-24).
-let step = 'starting the browser';
-const LIMIT = 8;
-setTimeout(() => {
-  console.error(`gave up after ${LIMIT} minutes, while: ${step}`);
-  process.exit(1);
-}, LIMIT * 60_000).unref();
-const browser = await chromium.launch({
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
+const { browser, step, errors, finish } = await launch(18);
 const page = await browser.newPage({ viewport: { width, height } });
-const errors = [];
-const logs = [];
-page.on('console', (m) => (m.type() === 'error' ? errors.push(`console: ${m.text()}`) : logs.push(m.text())));
-page.on('pageerror', (e) => errors.push(`page: ${e.message}`));
-step = 'loading the page';
-await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
-const until = async (said, ms) => {
-  const end = Date.now() + ms;
-  while (Date.now() < end && !logs.some((l) => l.includes(said))) await page.waitForTimeout(1_000);
+const hand = menuOf(page, 'page', errors, step);
+await hand.open(url);
+const shot = async (name) => { await hand.frames(3); await hand.shot(`${prefix}-${name}.png`); };
+await hand.sees('Story');
+await shot('1-main');
+const leave = async (n, name) => {
+  // Into the game: no menu, and it has drawn a while.
+  await hand.closed();
+  await page.waitForTimeout(6_000);
+  await shot(`${n}-${name}`);
+  await hand.escape();
+  await hand.sees('Main menu');
+  await shot(`${n}-${name}-esc`);
+  await hand.press('Main menu');
+  await hand.sees('Yes, to the main menu');
+  if (n === 2) await shot(`${n}-${name}-sure`);
+  await hand.press('Yes, to the main menu');
+  await hand.sees('Story');
 };
-step = 'waiting for the first view';
-await until('cover lifts', 180_000);
-await page.locator('canvas').focus({ timeout: 180_000 });
-await page.waitForTimeout(5_000);
-const box = await page.locator('canvas').boundingBox();
-const shot = (name) => page.screenshot({ path: `${prefix}-${name}.png`, clip: box, timeout: 120_000 });
-step = 'the landing picture';
-const landing = await shot('landing');
-// Play is at 105,303 of a 760-high canvas and everything is set by the height
-// (`front.rs`), but for the ends of the scale.
-const k = Math.min(1.8, Math.max(0.45, box.height / 760));
-step = 'Play';
-await page.mouse.move(box.x + 90 * k, box.y + 303 * k);
-await page.waitForTimeout(3_000);
-await page.mouse.down();
-await page.waitForTimeout(300);
-await page.mouse.up();
-await page.waitForTimeout(8_000);
-const playing = await shot('play');
-if (landing.equals(playing)) errors.push('Play changed nothing');
-step = 'Escape, after Play';
-await page.keyboard.press('Escape');
-await page.waitForTimeout(4_000);
-await shot('stopped');
+await hand.press('Story');
+await leave(2, 'story');
+await shot('2-main-again');
+await hand.press('Hunt');
+await hand.sees('Hunt the Ridgeback');
+await shot('3-hunt-pick');
+await hand.press('Hunt the Ridgeback');
+await leave(4, 'hunt');
+await hand.press('Versus');
+await hand.sees('Fight the computer');
+await shot('5-versus-pick');
+await hand.press('Fight the computer');
+await leave(6, 'versus');
+await hand.press('Explore');
+await hand.sees('The valley');
+await shot('7-explore');
+await hand.press('The valley');
+await leave(8, 'valley');
+await shot('9-main-last');
 await browser.close();
-console.log(`screenshots: ${prefix}-landing.png ${prefix}-play.png ${prefix}-stopped.png`);
-if (errors.length) {
-  console.error(`${errors.length} problem(s):`);
-  for (const e of errors.slice(0, 10)) console.error(`  ${e}`);
-  process.exit(1);
-}
+console.log(`screenshots: ${prefix}-*.png`);
+finish('every way in came back to the main menu');
