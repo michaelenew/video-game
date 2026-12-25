@@ -17,7 +17,7 @@ from measure import measure
 
 LEG, GROUND = 0.87, 0.06
 # name, recording, foot, frames, our stride in metres, share of it on the ground
-CLIPS = [("RUN", "016/16_46", "Right", 22, 3.90, 0.225), ("WALK", "008/08_08", "Left", 34, 1.50, 0.60)]
+CLIPS = [("RUN", "016/16_46", "Right", 22, 3.90, 0.205), ("WALK", "008/08_08", "Left", 34, 1.50, 0.60)]
 
 
 def frame(x, y):
@@ -77,7 +77,9 @@ def stride(base, name, rec, foot, n, ground, down):
         low = ankle[(phase > 0.2 * down) & (phase < 0.6 * down), 1].mean(); y = np.maximum(ankle[:, 1] - low, 0) + GROUND
         on = phase <= down + 1e-6; order = np.argsort(phase); z = ankle[:, 2].copy(); mid = ground * down / 2
         # Where it lands and leaves in the recording, and where ours must: the swing is stretched between them.
-        z0, z1 = np.interp([0.0, down], phase[order], z[order]); lead = z0 / (z0 - z1); n0, n1 = ground * down * lead, ground * down * (lead - 1)
+        z0, z1 = np.interp([0.0, down], phase[order], z[order]); lead = z0 / (z0 - z1)
+        if name == "RUN": lead = max(lead, 0.38)  # At seven metres a second the leg behind has no more reach to give.
+        n0, n1 = ground * down * lead, ground * down * (lead - 1)
         z = np.where(on, n0 - ground * phase, np.where(z < z1, n1 + (z - z1), np.where(z > z0, n0 + (z - z0), n1 + (z - z1) * (n0 - n1) / (z0 - z1)))); x = ankle[:, 0].copy(); mean = x[on].mean(); keep = np.clip(np.minimum((phase - down) / 0.12, (1 - phase) / 0.12), 0, 1); x = mean + (x - mean) * np.where(on, 0, keep)
         feet[s] = np.stack([x, y, z, point, on.astype(float)], -1)
     stand = 1.045 * LEG; low = hip[:, 1] - stand

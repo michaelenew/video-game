@@ -542,11 +542,16 @@ fn cart_at(t: f32) -> Transform {
 fn cart_fall(t: f32) -> Transform {
     // It drops a metre and catches; then it goes, nose first.
     let caught = ramp(t, 32.55, 32.75);
-    let rebound = if t > 32.75 { 0.18 * (-(t - 32.75) * 7.0).exp() * ((t - 32.75) * 22.0).sin() } else { 0.0 };
+    let rebound = if t > 32.75 {
+        0.18 * (-(t - 32.75) * 7.0).exp() * ((t - 32.75) * 22.0).sin()
+    } else {
+        0.0
+    };
     let tip = ramp(t, 33.2, 34.7);
     let gone = (t - 33.5).max(0.0);
     let pivot = Vec3::new(-2.0, DECK, 0.0);
-    let turn = Quat::from_rotation_z(-0.97 * tip) * Quat::from_rotation_x(0.14 * tip + 0.05 * tip * (t * 3.0).sin());
+    let turn = Quat::from_rotation_z(-0.97 * tip)
+        * Quat::from_rotation_x(0.14 * tip + 0.05 * tip * (t * 3.0).sin());
     let mut tr = Transform::from_translation(pivot - turn * pivot);
     tr.rotation = turn;
     tr.translation += Vec3::new(2.5 * tip, -caught + rebound - 4.2 * gone * gone, 5.0 * tip);
@@ -754,7 +759,10 @@ fn spot(seat: usize) -> Vec2 {
 }
 
 /// The deck's knocks: when, and how hard.
-const KNOCKS: [(f32, f32); 16] = [(31.65, 1.6), (32.65, 3.0), (33.3, 1.5),
+const KNOCKS: [(f32, f32); 16] = [
+    (31.65, 1.6),
+    (32.65, 3.0),
+    (33.3, 1.5),
     (10.2, 2.0),
     (11.3, 0.7),
     (12.4, 0.8),
@@ -1167,7 +1175,8 @@ fn step(w: &mut World, play: &mut Play, frame: u32) {
         let carried = cart.transform_point(local + Vec3::Y * height);
         let mut at = (local + Vec3::Y * height * w_on).lerp(carried, w_on);
         // Hung on the rope as it tips: swung about the waist.
-        let hang = ramp(t, 33.3, 34.6) * (0.4 + 0.3 * hash(i as u32, 140)) + 0.07 * ramp(t, 33.3, 34.0) * (t * 5.0 + i as f32).sin();
+        let hang = ramp(t, 33.3, 34.6) * (0.4 + 0.3 * hash(i as u32, 140))
+            + 0.07 * ramp(t, 33.3, 34.0) * (t * 5.0 + i as f32).sin();
         let swung = Quat::from_rotation_z(hang);
         if !proof {
             let waist = Vec3::Y * 1.02;
@@ -2106,7 +2115,11 @@ fn under(s: &mut Scene, t: f32) {
     }
     // The dark of the cavern, open only where the ground gave way.
     let rock = |s: &mut Scene, at: Vec3, size: Vec3| s.boxed(Tone::Dark, at, size, Quat::IDENTITY);
-    rock(s, Vec3::new(10.0, -112.0, 2.0), Vec3::new(130.0, 1.0, 100.0));
+    rock(
+        s,
+        Vec3::new(10.0, -112.0, 2.0),
+        Vec3::new(130.0, 1.0, 100.0),
+    );
     for x in [-30.0f32, 62.0] {
         rock(s, Vec3::new(x, -59.0, 2.0), Vec3::new(1.0, 108.0, 76.0));
     }
@@ -2114,23 +2127,14 @@ fn under(s: &mut Scene, t: f32) {
         rock(s, Vec3::new(16.0, -59.0, z), Vec3::new(92.0, 108.0, 1.0));
     }
     for n in 0..150u32 {
-        let at = Vec3::new(-24.0 + 80.0 * hash(n, 160), -75.0 - 30.0 * hash(n, 161), 2.0 + (hash(n, 162) - 0.5) * 66.0);
+        let at = Vec3::new(
+            -24.0 + 80.0 * hash(n, 160),
+            -75.0 - 30.0 * hash(n, 161),
+            2.0 + (hash(n, 162) - 0.5) * 66.0,
+        );
         let high = 3.0 + 9.0 * hash(n, 163).powi(2);
         let lean = Vec3::new(hash(n, 164) - 0.5, 1.0, hash(n, 165) - 0.5).normalize() * high;
         s.bar(Form::Spike, Tone::Glow, at, at + lean, high * 0.22);
-    }
-    // The fall, beside them, falling with them.
-    let cart = cart_at(t).translation;
-    for n in 0..5u32 {
-        let x = 9.0 + 2.2 * n as f32 + cart.x;
-        let z = 11.0 + 1.3 * (n % 2) as f32;
-        s.bar(Form::Rod, Tone::Water, Vec3::new(x, 0.0, z), Vec3::new(x + 4.0, -90.0, z + 2.0), 1.0 + hash(n, 166));
-    }
-    for n in 0..60u32 {
-        let k = (t * 0.8 + hash(n, 167)).fract();
-        let y = cart.y * 0.5 - 4.0 - 55.0 * k + 25.0 * hash(n, 168);
-        let at = Vec3::new(cart.x + 8.0 + 12.0 * hash(n, 169), y.min(-1.0), 9.5 + 4.0 * hash(n, 170));
-        s.bar(Form::Rod, Tone::Water, at, at - Vec3::Y * 3.0, 0.22);
     }
 }
 
