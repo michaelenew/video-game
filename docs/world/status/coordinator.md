@@ -2869,3 +2869,21 @@ Underfall round 13 goes now.
 - Coming: Look's offer 36 (no corners on a miss; amber only when
   health is really lost, a creature's or a fighter's).
 - Meter 00:55Z: 57% of the five hours, 95% of the week.
+
+## 2026-12-25 01:36 UTC — No mark on a miss; the week's work ends here
+
+- Merged whole: Look's offer 36 f3035d60. My gate on the line
+  fc228e70: PASS 1,058 s, 3,664 passed, TIMING OK.
+- A miss leaves nothing at the crosshair (the owner: "Yes, no color
+  change on miss"); the amber comes only when health is really lost.
+- No lead has anything running. The fleet is stopped until the week
+  resets, 26 Dec about 01:00Z.
+- FIRST AFTER THE RESET, in this order: (1) a struck fighter shown
+  as a creature is, one path (Look and Systems; films of versus before
+  and after); (2) blind walks: the climb's new start, the teacher, the
+  tree, the hit feedback played by someone; (3) the pool, when the
+  owner has answered Creature; (4) films of pierce, from below,
+  lightning and finisher without debris; the frame's cost in a crowd
+  of hits and of the great fall; (5) the Shelf.
+- NOT checked on this head: a page load (the last of mine was of
+  6120ef59; the leads' were of their own heads).
