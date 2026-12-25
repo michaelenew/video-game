@@ -69,9 +69,9 @@ mod hud;
 mod hunter;
 mod impact;
 mod ink;
+mod inspect;
 mod introfilm;
 mod introland; // introland
-mod inspect;
 mod keep;
 mod land;
 mod lightwell;
