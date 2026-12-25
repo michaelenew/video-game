@@ -464,7 +464,10 @@ impl Plugin for HitFxPlugin {
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
+                // **After the step**, so that a blow's burst and its number are
+                // in the same picture.
                 watch
+                    .after(crate::tick_sim)
                     .before(crate::bredskin::place)
                     .before(crate::wild::place),
             )
@@ -476,7 +479,8 @@ impl Plugin for HitFxPlugin {
             // After the camera has settled: it is drawn facing it.
             .add_systems(
                 PostUpdate,
-                draw.before(bevy::transform::TransformSystem::TransformPropagate),
+                draw.before(bevy::transform::TransformSystem::TransformPropagate)
+                    .before(bevy::render::view::VisibilitySystems::VisibilityPropagate),
             );
     }
 }
