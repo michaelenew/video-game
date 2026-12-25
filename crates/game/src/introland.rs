@@ -594,7 +594,9 @@ impl Cave {
         t
     }
 
-    /// The river finding the hole: over the grass to the far edge, then down.
+    /// The river finding the hole: over the grass to the far edge, then down
+    /// in many strands, breaking apart as they fall. All of it see-through,
+    /// with nothing flat-faced and no hard edge.
     fn water(&self, t: f32, cave: f32) -> Tris {
         let mut out = Tris::default();
         let come = smooth(0.4, 2.0, cave);
@@ -617,71 +619,144 @@ impl Cave {
             })
             .min_by(|a, b| a.distance(lip).total_cmp(&b.distance(lip)))
             .unwrap_or(lip);
-        let blue = [[0.36, 0.66, 0.85], [0.52, 0.78, 0.92], [0.88, 0.95, 1.0]];
-        let across = Vec2::X * 2.8;
-        let pieces = 8;
-        for n in 0..pieces {
-            let k = |n: i32| (n as f32 / pieces as f32).min(come);
-            if k(n + 1) <= k(n) {
-                break;
-            }
-            let at = |k: f32, s: f32| {
-                let p = from.lerp(lip, k) + across * s * (1.0 + 0.2 * (k * 9.0).sin());
-                Vec3::new(p.x, 0.13, p.y)
+        let across = Vec2::X;
+        const PALE: [f32; 3] = [0.66, 0.84, 0.95];
+        const WHITE: [f32; 3] = [0.93, 0.97, 1.0];
+        const BLUE: [f32; 3] = [0.36, 0.64, 0.82];
+        // Over the grass: threads of water that wander, thin at their sides.
+        for r in 0..9u32 {
+            let off = (r as f32 / 8.0 - 0.5) * 5.2;
+            let wide = 0.35 + 0.55 * hash(r, 240);
+            let at = |k: f32| {
+                let w = off * (1.0 - 0.3 * k)
+                    + 0.7 * (k * (11.0 + 7.0 * hash(r, 241)) + hash(r, 242) * 6.0).sin();
+                let p = from.lerp(lip, k) + across * w;
+                Vec3::new(p.x, 0.13 + 0.003 * r as f32, p.y)
             };
-            out.quad(
-                at(k(n), -1.0),
-                at(k(n), 1.0),
-                at(k(n + 1), 1.0),
-                at(k(n + 1), -1.0),
-                blue[0],
-            );
+            let pieces = 16;
+            for n in 0..pieces {
+                let (k0, k1) = (n as f32 / pieces as f32, (n + 1) as f32 / pieces as f32);
+                if k0 >= come {
+                    break;
+                }
+                let glint = |k: f32| {
+                    (((k * 9.0 - t * (1.4 + hash(r, 243))) * 3.0).sin() * 0.5 + 0.5).powi(3)
+                };
+                let colour = |k: f32| {
+                    let g = glint(k);
+                    [
+                        BLUE[0] + (WHITE[0] - BLUE[0]) * g,
+                        BLUE[1] + (WHITE[1] - BLUE[1]) * g,
+                        BLUE[2] + (WHITE[2] - BLUE[2]) * g,
+                    ]
+                };
+                out.ribbon(
+                    at(k0),
+                    at(k1.min(come)),
+                    Vec3::X * wide,
+                    Vec3::X * wide,
+                    (colour(k0), 0.62),
+                    (colour(k1), 0.62),
+                );
+            }
         }
-        let fallen = (cave - 2.0).max(cave - 1.4).max(0.0);
+        let fallen = (cave - 1.4).max(0.0);
         if fallen <= 0.0 {
             return out;
         }
         let into = (self.mid - lip).normalize();
         let into = Vec2::new(into.x * 0.3, into.y).normalize();
         let reach = (16.0 * fallen * fallen).min(74.0);
-        let at = |drop: f32, s: f32| {
-            let p = lip + into * (1.1 * drop.sqrt()) + across * s * (1.0 + drop / 90.0);
-            Vec3::new(p.x, 0.12 - drop, p.y)
-        };
-        let rows = 16;
-        for n in 0..rows {
-            let d = |n: i32| reach * (n as f32 / rows as f32).powi(2);
-            for c in 0..5u32 {
-                let (a, b) = (c as f32 * 0.4 - 1.0, c as f32 * 0.4 - 0.6);
-                // Streaks running down it.
-                let streak = hash(c, ((n as f32 - t * 14.0) / 3.0).floor() as i32 as u32);
-                let tone = if streak > 0.86 {
-                    2
-                } else {
-                    usize::from(streak > 0.4)
-                };
-                out.quad(
-                    at(d(n), a),
-                    at(d(n), b),
-                    at(d(n + 1), b),
-                    at(d(n + 1), a),
-                    blue[tone],
+        // Each strand: where on the lip, how far it leaps, its own speed.
+        for r in 0..46u32 {
+            let off = (hash(r, 250) - 0.5) * 6.4;
+            let leap = 0.7 + 0.8 * hash(r, 251);
+            let speed = 11.0 + 13.0 * hash(r, 252);
+            let wide = 0.07 + 0.30 * hash(r, 253).powi(2);
+            let white = hash(r, 254) > 0.62;
+            let colour = if white {
+                WHITE
+            } else if r % 3 == 0 {
+                BLUE
+            } else {
+                PALE
+            };
+            let strength = if white { 0.75 } else { 0.42 };
+            // Whole near the lip; below this, in separate lengths.
+            let whole = 7.0 + 17.0 * hash(r, 255);
+            let at = |drop: f32| {
+                let sway = (drop * 0.21 + hash(r, 256) * 6.0 - t * 2.3).sin() * drop * 0.022;
+                let p = lip
+                    + into * (leap * drop.sqrt() + 0.4 * (hash(r, 257) - 0.5))
+                    + across * (off * (1.0 + drop / 70.0) + sway);
+                Vec3::new(p.x, 0.12 - drop, p.y)
+            };
+            let mut piece = |out: &mut Tris, d0: f32, d1: f32, a0: f32, a1: f32| {
+                let thin = |d: f32| wide * (1.0 + d / 45.0);
+                out.ribbon(
+                    at(d0),
+                    at(d1),
+                    Vec3::X * thin(d0),
+                    Vec3::X * thin(d1),
+                    (colour, a0),
+                    (colour, a1),
                 );
+            };
+            // The unbroken head, with knots of white water running down it.
+            let mut d = 0.0;
+            while d < whole.min(reach) {
+                let next = (d + 1.3).min(whole.min(reach));
+                let knot =
+                    |d: f32| 0.55 + 0.45 * ((d - t * speed) * 0.9 + hash(r, 258) * 6.0).sin();
+                let fade = |d: f32| 1.0 - smooth(whole * 0.6, whole, d);
+                piece(
+                    &mut out,
+                    d,
+                    next,
+                    strength * knot(d) * fade(d),
+                    strength * knot(next) * fade(next),
+                );
+                d = next;
+            }
+            // And the lengths that have come off it, each falling on its own.
+            let period = 9.0 + 11.0 * hash(r, 259);
+            let mut head = (t * speed + hash(r, 260) * period) % period + whole * 0.55;
+            while head < reach {
+                let long =
+                    (2.0 + 4.5 * hash(r + (head / period) as u32 * 7, 261)) * (1.0 - head / 140.0);
+                let (a, b, c) = (head, head + long * 0.7, head + long);
+                if c < reach {
+                    let k = strength * (1.0 - 0.45 * head / 74.0);
+                    piece(&mut out, a, b, 0.0, k);
+                    piece(&mut out, b, c, k, 0.0);
+                }
+                head += period;
             }
         }
-        if reach >= 70.0 {
-            for n in 0..14u32 {
+        // Mist: round the lip where it breaks over, and where it lands.
+        for n in 0..34u32 {
+            let k = (t * (0.5 + 0.5 * hash(n, 262)) + hash(n, 263)).fract();
+            let p = lip + across * (hash(n, 264) - 0.5) * 7.0 + into * (0.2 + 2.2 * k);
+            let at = Vec3::new(p.x, 0.6 + 1.1 * k - 2.6 * k * k, p.y);
+            out.puff(
+                at,
+                0.5 + 1.3 * k,
+                WHITE,
+                0.34 * (1.0 - k) * come.min(fallen * 2.0),
+            );
+        }
+        if reach >= 68.0 {
+            for n in 0..46u32 {
                 let w = hash(n, 210) * std::f32::consts::TAU;
-                let r = 2.0 + 6.0 * ((t * 0.9 + hash(n, 211)).fract());
-                let foot = at(74.0, 0.0) + Vec3::new(w.cos() * r, 0.3, w.sin() * r);
-                out.prism(
-                    foot,
-                    foot + Vec3::Y * (2.5 - r * 0.25),
-                    1.0,
-                    0.0,
-                    4,
-                    blue[2],
-                );
+                let k = (t * (0.45 + 0.3 * hash(n, 265)) + hash(n, 211)).fract();
+                let foot = Vec3::new(lip.x, -73.0, lip.y) + Vec3::new(into.x, 0.0, into.y) * 10.0;
+                let at = foot
+                    + Vec3::new(
+                        w.cos() * 11.0 * k,
+                        7.0 * k * (1.0 - k) * (1.0 + hash(n, 266)),
+                        w.sin() * 11.0 * k,
+                    );
+                out.puff(at, 1.2 + 3.5 * k, PALE, 0.3 * (1.0 - k));
             }
         }
         out
@@ -790,6 +865,62 @@ impl Tris {
     /// A torn slab of ground in a unit box: the top an uneven patchwork like
     /// the ground it came from, a broken brown rim showing round it, and a
     /// thick underside of crumbling earth.
+    /// The same, to be seen from under: brighter earth, the turf hanging
+    /// over its edge and roots trailing out of it.
+    fn uprooted(&mut self, seed: u32) {
+        let first = self.points.len();
+        self.slab_of_ground(seed);
+        // Whatever faces down or out is bare earth, and light enough to
+        // read as earth in its own shadow.
+        for i in (first..self.points.len()).step_by(3) {
+            let [a, b, c] = [0, 1, 2].map(|k| Vec3::from_array(self.points[i + k]));
+            if a.y.min(b.y).min(c.y) < 0.0 {
+                let tone = [[0.66, 0.47, 0.30], [0.75, 0.56, 0.36], [0.58, 0.41, 0.27]]
+                    [(i / 3 * 7 + seed as usize) % 3];
+                for k in 0..3 {
+                    self.colours[i + k] = linear(tone);
+                }
+            }
+        }
+        for n in 0..28u32 {
+            let w = std::f32::consts::TAU * n as f32 / 28.0;
+            let q = Vec2::from_angle(w);
+            let q = q / q.x.abs().max(q.y.abs()).max(0.8) * 0.47;
+            let q2 = Vec2::from_angle(w + std::f32::consts::TAU / 28.0);
+            let q2 = q2 / q2.x.abs().max(q2.y.abs()).max(0.8) * 0.47;
+            let at = |p: Vec2, y: f32| Vec3::new(p.x, y, p.y);
+            let hang = -0.12 - 0.4 * hash(seed * 40 + n, 270);
+            self.tri(
+                at(q, 0.34),
+                at(q2, 0.34),
+                at((q + q2) * 0.52, hang),
+                if n % 2 == 0 { GRASS } else { GRASS2 },
+            );
+        }
+        for n in 0..16u32 {
+            let k = seed * 50 + n;
+            let p = Vec3::new(hash(k, 271) - 0.5, -0.3, hash(k, 272) - 0.5)
+                * Vec3::new(0.72, 1.0, 0.72);
+            let tip = p + Vec3::new(
+                (hash(k, 273) - 0.5) * 0.16,
+                -0.5 - 1.1 * hash(k, 274),
+                (hash(k, 275) - 0.5) * 0.16,
+            );
+            self.prism(
+                p,
+                tip,
+                0.012,
+                0.0,
+                3,
+                if n % 2 == 0 {
+                    [0.83, 0.68, 0.47]
+                } else {
+                    [0.55, 0.38, 0.24]
+                },
+            );
+        }
+    }
+
     fn slab_of_ground(&mut self, seed: u32) {
         let (nx, nz) = (3usize, 3usize);
         // A jittered grid: its edge is the break.
@@ -867,6 +998,49 @@ impl Tris {
             self.tri(lip(n + 1), under(k, l), mid, [0.37, 0.26, 0.17]);
             self.tri(under(k, l), under(i, j), mid, [0.30, 0.21, 0.14]);
             self.tri(under(i, j), lip(n), mid, dark);
+        }
+    }
+
+    /// A triangle with a colour and how solid it is at each corner.
+    fn soft(&mut self, p: [Vec3; 3], c: [([f32; 3], f32); 3]) {
+        self.points.extend(p.map(|p| p.to_array()));
+        self.colours.extend(c.map(|(c, a)| {
+            let mut c = linear(c);
+            c[3] = a;
+            c
+        }));
+    }
+
+    /// A strand from `a` to `b`: full along its middle, nothing at its sides.
+    fn ribbon(
+        &mut self,
+        a: Vec3,
+        b: Vec3,
+        wa: Vec3,
+        wb: Vec3,
+        ca: ([f32; 3], f32),
+        cb: ([f32; 3], f32),
+    ) {
+        for side in [-1.0f32, 1.0] {
+            let (ea, eb) = (a + wa * side, b + wb * side);
+            self.soft([a, b, eb], [ca, cb, (cb.0, 0.0)]);
+            self.soft([a, eb, ea], [ca, (cb.0, 0.0), (ca.0, 0.0)]);
+        }
+    }
+
+    /// A ball of mist: three soft rounds through one another.
+    fn puff(&mut self, at: Vec3, r: f32, colour: [f32; 3], solid: f32) {
+        for (u, v) in [(Vec3::X, Vec3::Y), (Vec3::Z, Vec3::Y), (Vec3::X, Vec3::Z)] {
+            let rim = |i: u32| {
+                let w = std::f32::consts::TAU * i as f32 / 9.0;
+                at + (u * w.cos() + v * w.sin()) * r
+            };
+            for i in 0..9 {
+                self.soft(
+                    [at, rim(i), rim(i + 1)],
+                    [(colour, solid), (colour, 0.0), (colour, 0.0)],
+                );
+            }
         }
     }
 
@@ -1534,6 +1708,9 @@ struct Land {
     pit: Entity,
     segments: [Handle<Mesh>; 4],
     sheets: Vec<Handle<Mesh>>,
+    /// Sheets seen from beneath, and a crack's lit lip.
+    roots: Vec<Handle<Mesh>>,
+    lip: Handle<Mesh>,
     trees: Handle<Mesh>,
     hump: Handle<Mesh>,
     block: Handle<Mesh>,
@@ -1626,7 +1803,17 @@ pub fn setup(
     let slabs = moving(commands, cave.slabs(-1.0), &paint);
     let mut none = Tris::default();
     none.tri(Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, GRASS);
-    let water = moving(commands, none, &glow);
+    let wet = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        fog_enabled: false,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        double_sided: true,
+        ..default()
+    });
+    let water = moving(commands, none, &wet);
+    commands.entity(water.0).insert(NotShadowCaster);
 
     let mut add = |t: Tris| meshes.add(t.mesh());
     let segments = [
@@ -1642,6 +1829,23 @@ pub fn setup(
             add(t)
         })
         .collect();
+    let roots = (0..3)
+        .map(|n| {
+            let mut t = Tris::default();
+            t.uprooted(300 + n);
+            add(t)
+        })
+        .collect();
+    let mut pale = Tris::default();
+    pale.prism(
+        Vec3::new(0.0, 0.0, -0.5),
+        Vec3::new(0.0, 0.0, 0.5),
+        0.5,
+        0.36,
+        4,
+        [0.80, 0.63, 0.41],
+    );
+    let lip = add(pale);
     let mut tree = Tris::default();
     tree.tree(Vec3::ZERO, 8.0, false, 0.5);
     let trees = add(tree);
@@ -1709,6 +1913,9 @@ pub fn setup(
         pit,
         segments,
         sheets,
+        roots,
+        lip,
+
         trees,
         hump,
         block,
@@ -1881,8 +2088,8 @@ impl Land {
             let thrown = smooth(when, when + 0.3, t);
             let fall = smooth(when + 0.3, when + 1.0, t);
             let heaved: [(f32, f32, f32, f32, f32, f32); 3] = [
-                (183.0, 9.5, 1.9, 9.0, 1.35, 1.08),
-                (232.0, 12.0, 1.5, 8.0, 0.95, 0.62),
+                (183.0, 9.5, 1.5, 9.0, 1.05, 0.72),
+                (232.0, 12.0, 1.3, 8.0, 0.85, 0.55),
                 (284.0, 8.0, 1.2, 10.5, 0.75, 0.38),
             ];
             for (n, &(deg, long, thick, wide, high, rest)) in heaved.iter().enumerate() {
@@ -1891,17 +2098,20 @@ impl Land {
                 let up = thrown * (high - (high - rest) * fall);
                 let size = Vec3::new(long * open, thick, wide * open);
                 self.slab(out, n as u32, Vec3::new(foot.x, 0.4, foot.y), dir, size, up);
+                let last = out.0.len() - 1;
+                out.0[last].0 = self.roots[n].clone();
                 // One still has its tree.
-                if n == 1 {
+                if n < 2 {
                     let (_, sheet) = out.0[out.0.len() - 1];
                     let at = sheet.translation
-                        + sheet.rotation * Vec3::new(long * 0.12, thick * 0.4, -1.0);
+                        + sheet.rotation
+                            * Vec3::new(long * 0.3, thick * 0.4, if n == 0 { 1.0 } else { -1.0 });
                     out.0.push((
                         self.trees.clone(),
                         Transform {
                             translation: at,
                             rotation: sheet.rotation,
-                            scale: Vec3::splat(0.9 * open),
+                            scale: Vec3::splat((1.0 - 0.15 * n as f32) * open),
                         },
                     ));
                 }
@@ -1962,13 +2172,33 @@ impl Land {
                     let (a, b) = (point(n), point(n).lerp(point(n + 1), k));
                     let thin = 1.0 - n as f32 / pieces as f32;
                     let y = 0.11 + 0.002 * c as f32;
-                    self.flat(out, a, b, 2.2 + 1.2 * thin, y + 0.03);
+                    self.flat(out, a, b, 0.25 + 3.8 * thin, y + 0.03);
                     let along = b - a;
                     let out_dir = along.normalize_or(Vec2::X).perp();
                     let mid = (a + b) * 0.5;
                     let passed = ((spread * pieces as f32 - n as f32) / 3.0).clamp(0.0, 1.0);
                     let lift = smooth(0.0, 0.4, passed) * (1.0 - 0.25 * smooth(0.5, 1.0, passed));
-                    let half = 1.0 + 0.6 * thin;
+                    let half = 0.15 + 1.9 * thin;
+                    let high = lift * (0.2 + 1.0 * thin);
+                    for way in [-1.0f32, 1.0] {
+                        let by = out_dir * way * half;
+                        let jut = 0.8 + 0.5 * hash(c * 90 + n * 2 + u32::from(way > 0.0), 166);
+                        let (p, q) = (a + by, b + by * 0.85);
+                        let d = q - p;
+                        let m = (p + q) * 0.5;
+                        out.0.push((
+                            self.lip.clone(),
+                            Transform {
+                                translation: Vec3::new(m.x, 0.02, m.y),
+                                rotation: Quat::from_rotation_y(d.x.atan2(d.y)),
+                                scale: Vec3::new(
+                                    0.3 + 0.5 * thin,
+                                    high * jut * 2.0,
+                                    d.length() * 1.12,
+                                ),
+                            },
+                        ));
+                    }
                     for way in [-1.0f32, 1.0] {
                         let seed = c * 74 + n * 2 + u32::from(way > 0.0);
                         // A narrow lip, its torn edge lifted over the dark.
