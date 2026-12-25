@@ -270,38 +270,86 @@ impl Tris {
         }
     }
 
-    /// A big torn sheet of turf in a unit box: turf on top, a thick brown
-    /// wedge of earth under it, broken off along a few straight edges.
-    fn sheet(&mut self, seed: u32) {
-        let n = 5 + (seed % 2) as usize;
-        let rim = |i: usize| {
-            let i = i % n;
-            let w = std::f32::consts::TAU * (i as f32 + 0.6 * (hash(seed + 7, i as u32) - 0.5))
-                / n as f32
-                + 0.6;
-            Vec2::from_angle(w) * (0.50 + 0.18 * hash(seed, i as u32))
+    /// A torn slab of ground in a unit box: the top an uneven patchwork like
+    /// the ground it came from, a broken brown rim showing round it, and a
+    /// thick underside of crumbling earth.
+    fn slab_of_ground(&mut self, seed: u32) {
+        let (nx, nz) = (3usize, 3usize);
+        // A jittered grid: its edge is the break.
+        let at = |i: usize, j: usize| {
+            let k = seed * 100 + (i * 7 + j) as u32;
+            let edge = i == 0 || i == nx || j == 0 || j == nz;
+            let jit = if edge { 0.17 } else { 0.20 };
+            Vec2::new(
+                i as f32 / nx as f32 - 0.5 + (hash(k, 170) - 0.5) * jit,
+                j as f32 / nz as f32 - 0.5 + (hash(k, 171) - 0.5) * jit,
+            ) * 0.90
         };
-        let top = |p: Vec2| Vec3::new(p.x, 0.5, p.y);
-        let low = |p: Vec2| Vec3::new(p.x * 0.84, -0.5, p.y * 0.84);
-        for i in 0..n {
-            let (a, b) = (rim(i), rim(i + 1));
-            self.tri(
-                Vec3::Y * 0.5,
-                top(b),
-                top(a),
-                if i % 3 == 0 { TURF } else { GRASS },
-            );
-            // A thin sod, then the earth.
-            let mid = |p: Vec2| top(p).lerp(low(p), 0.22);
-            self.quad(top(a), top(b), mid(b), mid(a), TURF);
-            self.quad(
-                mid(a),
-                mid(b),
-                low(b),
-                low(a),
-                if i % 2 == 0 { DIRT } else { [0.34, 0.24, 0.16] },
-            );
-            self.tri(-Vec3::Y * 0.8, low(a), low(b), [0.40, 0.29, 0.19]);
+        let top = |i: usize, j: usize| {
+            let p = at(i, j);
+            Vec3::new(
+                p.x,
+                0.32 + 0.36 * hash(seed * 100 + (i * 7 + j) as u32, 172),
+                p.y,
+            )
+        };
+        let under = |i: usize, j: usize| {
+            let p = at(i, j) * 0.72;
+            let edge = i == 0 || i == nx || j == 0 || j == nz;
+            let deep = if edge { 0.25 } else { 0.55 };
+            Vec3::new(
+                p.x,
+                -deep - 0.5 * hash(seed * 100 + (i * 7 + j) as u32, 173),
+                p.y,
+            )
+        };
+        for i in 0..nx {
+            for j in 0..nz {
+                let k = seed * 31 + (i * 5 + j) as u32;
+                let green =
+                    |n: u32| [GRASS, GRASS2, TURF, GRASS][(hash(k * 2 + n, 174) * 3.99) as usize];
+                let (a, b, c, d) = (top(i, j), top(i + 1, j), top(i + 1, j + 1), top(i, j + 1));
+                if (i + j) % 2 == 0 {
+                    self.tri(a, c, b, green(0));
+                    self.tri(a, d, c, green(1));
+                } else {
+                    self.tri(a, d, b, green(0));
+                    self.tri(b, d, c, green(1));
+                }
+                let earth = if k % 2 == 0 {
+                    [0.34, 0.24, 0.16]
+                } else {
+                    [0.40, 0.29, 0.19]
+                };
+                self.quad(
+                    under(i, j),
+                    under(i + 1, j),
+                    under(i + 1, j + 1),
+                    under(i, j + 1),
+                    earth,
+                );
+            }
+        }
+        // Round the outside: the brown lip, then the crumbling face.
+        let mut round: Vec<(usize, usize)> = (0..nx).map(|i| (i, 0)).collect();
+        round.extend((0..nz).map(|j| (nx, j)));
+        round.extend((0..nx).map(|i| (nx - i, nz)));
+        round.extend((0..nz).map(|j| (0, nz - j)));
+        let lip = |n: usize| {
+            let (i, j) = round[n % round.len()];
+            let p = at(i, j) * (1.10 + 0.14 * hash(seed + n as u32 % round.len() as u32, 175));
+            Vec3::new(p.x, top(i, j).y - 0.14, p.y)
+        };
+        for n in 0..round.len() {
+            let ((i, j), (k, l)) = (round[n], round[(n + 1) % round.len()]);
+            self.quad(top(i, j), top(k, l), lip(n + 1), lip(n), DIRT);
+            let mid = (lip(n).lerp(under(i, j), 0.5) + lip(n + 1).lerp(under(k, l), 0.5)) * 0.5
+                + Vec3::new(0.0, (hash(seed * 9 + n as u32, 176) - 0.7) * 0.3, 0.0);
+            let dark = if n % 2 == 0 { [0.33, 0.23, 0.15] } else { DIRT };
+            self.tri(lip(n), lip(n + 1), mid, dark);
+            self.tri(lip(n + 1), under(k, l), mid, [0.37, 0.26, 0.17]);
+            self.tri(under(k, l), under(i, j), mid, [0.30, 0.21, 0.14]);
+            self.tri(under(i, j), lip(n), mid, dark);
         }
     }
 
@@ -870,41 +918,46 @@ fn segment(spine: bool, alt: bool) -> Tris {
             BELLY,
         );
     }
-    // Plates: the back and the two flanks, flaring toward the head end.
-    for (from, to) in [(-1.5f32, 1.5f32), (1.56, 3.7), (-3.7, -1.56)] {
+    // Roof tiles: a row along the back and one down each flank, each plate a
+    // third longer than the spacing and tipped a little up at its tail edge.
+    for (from, to, shift, out) in [
+        (-1.25f32, 1.25f32, 0.0f32, 0.02f32),
+        (1.05, 2.5, 0.42, 0.0),
+        (-2.5, -1.05, 0.42, 0.0),
+    ] {
         let n = 3;
         for i in 0..n {
             let a = from + (to - from) * i as f32 / n as f32;
             let b = from + (to - from) * (i + 1) as f32 / n as f32;
-            let p = |w: f32, z: f32, r: f32| Vec3::new(w.sin() * r, w.cos() * r, z);
-            let (lo, hi) = (-0.62, 0.62);
+            let p = |w: f32, z: f32, r: f32| Vec3::new(w.sin() * r, w.cos() * r, z + shift);
+            let (lo, hi) = (-0.74, 0.74);
+            let (rl, rh) = (1.13 + out, 0.95 + out);
             t.quad(
-                p(a, lo, 1.26),
-                p(a, hi, 0.93),
-                p(b, hi, 0.93),
-                p(b, lo, 1.26),
+                p(a, lo, rl),
+                p(a, hi, rh),
+                p(b, hi, rh),
+                p(b, lo, rl),
                 plate,
             );
-            // The plate's edge.
             t.quad(
                 p(a, lo, 0.9),
-                p(a, lo, 1.26),
-                p(b, lo, 1.26),
+                p(a, lo, rl),
+                p(b, lo, rl),
                 p(b, lo, 0.9),
-                [0.24, 0.17, 0.29],
+                [0.27, 0.19, 0.32],
             );
         }
     }
-    if spine {
-        t.prism(
-            Vec3::new(0.0, 0.95, 0.1),
-            Vec3::new(0.0, 1.8, -0.75),
-            0.34,
-            0.0,
-            4,
-            ROCK,
-        );
-    }
+    // The ridge of spines.
+    let tall = if spine { 1.75 } else { 1.5 };
+    t.prism(
+        Vec3::new(0.0, 0.95, 0.25),
+        Vec3::new(0.0, tall, -0.6),
+        0.28,
+        0.0,
+        4,
+        ROCK,
+    );
     t
 }
 
@@ -1096,7 +1149,7 @@ pub fn setup(
     let sheets = (0..4)
         .map(|n| {
             let mut t = Tris::default();
-            t.sheet(300 + n);
+            t.slab_of_ground(300 + n);
             add(t)
         })
         .collect();
@@ -1464,9 +1517,9 @@ impl Land {
                         0.35 * k + 0.2 * hash(seed, 92),
                     );
                     if hash(seed, 88) > 0.3 {
-                        let up = k * (1.0 - 0.45 * fall) * (0.45 + 0.45 * hash(seed, 93));
+                        let up = k * (0.85 - 0.35 * fall + 0.4 * hash(seed, 93));
                         let size =
-                            Vec3::new(1.6 + 1.4 * hash(seed, 94), 0.4, 2.4 + 1.4 * hash(seed, 95));
+                            Vec3::new(1.4 + 1.2 * hash(seed, 94), 0.7, 3.4 + 2.0 * hash(seed, 95));
                         self.slab(out, seed, Vec3::new(e.x, 0.12, e.y), off, size, up);
                     }
                 }
@@ -1499,11 +1552,8 @@ impl Land {
                         );
                     }
                     if hash(seed, 98) > 0.45 {
-                        let size = Vec3::new(
-                            2.0 + 2.2 * hash(seed, 99),
-                            0.55,
-                            3.0 + 2.0 * hash(seed, 104),
-                        );
+                        let size =
+                            Vec3::new(1.5 + 1.4 * hash(seed, 99), 0.8, 5.0 + 3.0 * hash(seed, 104));
                         let foot = Vec3::new(x + 2.0, 0.15, za + side * 1.9);
                         self.slab(
                             out,
@@ -1511,7 +1561,7 @@ impl Land {
                             foot,
                             Vec2::new(-0.25, side).normalize(),
                             size,
-                            0.3 + 0.55 * hash(seed, 100),
+                            0.42 + 0.5 * hash(seed, 100),
                         );
                     }
                 }
@@ -1530,7 +1580,8 @@ impl Land {
         let all = line[line.len() - 1].1;
         // The wave starts slowly and gathers; past the end so that the far
         // part finishes rising.
-        let front = smooth(0.0, 1.0, r.u).mul_add(0.35, r.u * 0.65) * (all + 170.0);
+        // Slow at first: the length by the root comes up before the eye.
+        let front = r.u.powf(1.7) * (all + 170.0);
         let mut s = 0.0;
         let mut n = 0u32;
         while s < all {
@@ -1548,11 +1599,7 @@ impl Land {
                     Transform {
                         translation: at,
                         rotation: turn,
-                        scale: Vec3::new(
-                            rad * [1.0, 0.9, 1.07, 0.93, 0.98][(n % 5) as usize],
-                            rad * [1.0, 0.9, 1.07, 0.93, 0.98][(n % 5) as usize],
-                            step * 0.9,
-                        ),
+                        scale: Vec3::new(rad, rad, step),
                     },
                 ));
                 // The ground it has torn: turf heaved up along both flanks.
@@ -1565,39 +1612,61 @@ impl Land {
                     let lift = risen.min(1.0) * (0.45 + 0.4 * hash(n, 101));
                     self.slab(out, n, Vec3::new(foot.x, y, foot.y), side * dir, size, lift);
                 }
-                // Trees and sheets coming off its back as it rises.
-                if n % 3 != 0 && s > 25.0 && risen > 0.05 {
-                    let slide = ((front - s) / (60.0 + rad * 4.0)).clamp(0.0, 1.0);
-                    let lean = dir * (0.25 + 1.25 * slide * slide);
-                    let on =
-                        turn * Vec3::new(lean.sin() * rad * 1.15, lean.cos() * rad * 1.15, 0.0);
-                    let p = at + on;
-                    let y = p.y.max(ground(p.x, p.z));
-                    let tip = Quat::from_axis_angle(d, -lean);
-                    let p = Vec3::new(p.x, y, p.z);
-                    if n % 2 == 0 {
-                        out.0.push((
-                            self.trees.clone(),
-                            Transform {
-                                translation: p,
-                                rotation: tip,
-                                scale: Vec3::ONE,
-                            },
-                        ));
-                    } else {
-                        out.0.push((
-                            self.sheets[n as usize % 4].clone(),
-                            Transform {
-                                translation: p,
-                                rotation: tip * turn,
-                                scale: Vec3::new(rad * 0.6, 0.7, rad * 0.7),
-                            },
-                        ));
-                    }
-                }
             }
             s += step;
             n += 1;
+        }
+        // Whole pieces of the land come up on its back: they lie on the ground
+        // until it lifts them, then tilt and slide off its side.
+        for (k, &(where_, long, wide, side)) in [
+            (0.035f32, 20.0f32, 14.0f32, 1.0f32),
+            (0.12, 27.0, 20.0, -1.0),
+            (0.24, 30.0, 24.0, 1.0),
+            (0.40, 30.0, 26.0, -1.0),
+            (0.60, 30.0, 26.0, 1.0),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let s = where_ * all;
+            let (at, rad, _) = spine_at(&line, s, front.max(s), t);
+            let (p, dir) = along(&line, s);
+            let d = Vec3::new(dir.x, 0.0, dir.y);
+            // How long since the wave went under it.
+            let since = ((front - s) / (110.0 + rad * 5.0)).clamp(0.0, 1.0);
+            let lifted = smooth(0.0, 0.3, since);
+            let lean = side * (0.12 + 1.0 * smooth(0.1, 1.0, since)) * lifted;
+            let tip = Quat::from_axis_angle(d, -lean);
+            let low = Vec3::new(p.x, ground(p.x, p.y) + 0.6, p.y);
+            let on = at + tip * Vec3::Y * (rad * 1.18 + 1.5);
+            let on = Vec3::new(on.x, on.y.max(ground(on.x, on.z) + 2.0), on.z);
+            let place = low.lerp(on, lifted);
+            let turn = tip * Quat::from_rotation_y(-dir.y.atan2(dir.x));
+            let thick = 1.5 + 3.0 * lifted;
+            out.0.push((
+                self.sheets[k % 4].clone(),
+                Transform {
+                    translation: place,
+                    rotation: turn,
+                    scale: Vec3::new(long, thick, wide),
+                },
+            ));
+            for n in 0..14u32 {
+                let seed = k as u32 * 31 + n;
+                let spot = Vec3::new(
+                    (hash(seed, 180) - 0.5) * long * 0.7,
+                    thick * 0.35,
+                    (hash(seed, 181) - 0.5) * wide * 0.7,
+                );
+                out.0.push((
+                    self.trees.clone(),
+                    Transform {
+                        translation: place + turn * spot,
+                        rotation: turn,
+                        scale: Vec3::splat(0.9 + 0.7 * hash(seed, 182)),
+                    },
+                ));
+            }
         }
         // The ground humping in front of the wave.
         if front < all {
