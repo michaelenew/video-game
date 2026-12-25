@@ -2836,3 +2836,54 @@ Underfall round 13 goes now.
   tree; the pool (waits on the owner in Creature's session);
   "Click to take the mouse" over the hunter's first line; the great
   fall's frame cost; the Shelf.
+
+## 2026-12-25 01:02 UTC — No debris on a hit; the builder by its ring
+
+- Merged whole, on one gate of the two together on the line 6120ef59
+  (PASS 851 s, 3,663 passed, TIMING OK): Look's offer 34 f2031d96 and
+  Creature's c75e67dc.
+- The owner: "The parallelograms read bad everywhere. Over the top
+  and ugly. Just remove them." Nothing is thrown by any hit now; the
+  streak, the rings, the warm body and its shove, the lightning's path
+  stay. The Reaver's older ink spray stays (the owner, to Look: generic
+  hit signs are kept simple so specific animations can live with them).
+- The owner: "Combat looks the same both ways"; "versus is not
+  changed" is a soft guideline that does not cover engine or look
+  changes. A struck fighter shown as a creature is: first job after the
+  reset, Look and Systems.
+- A page load of the line 6120ef59, mine: exit 0, every step; 1,730 s
+  (a cold browser build here; over the ten-minute line, once).
+- Next gate: Look's offer 35 (4ac5b298, the crosshair warms to amber)
+  with Systems' offer 15 (e81095c3, the mouse note off the hunter's
+  line; burst and number on one frame).
+
+## 2026-12-25 01:16 UTC — The crosshair warms on a hit; the mouse note off the hunter's line
+
+- Merged whole, on one gate of the two together on the line 45922109
+  (PASS 628 s, 3,663 passed, TIMING OK; they met in hitfx.rs without a
+  conflict): Look's offer 35 4ac5b298 (asked for by the owner in
+  Look's chat: the crosshair's own marks turn amber for 16 frames, in
+  place of the four-stroke flash) and Systems' offer 15 e81095c3 (the
+  page's "Click to take the mouse" stands above the speech band; the
+  burst, the number and the total's jump start on one frame).
+- Coming: Look's offer 36 (no corners on a miss; amber only when
+  health is really lost, a creature's or a fighter's).
+- Meter 00:55Z: 57% of the five hours, 95% of the week.
+
+## 2026-12-25 01:36 UTC — No mark on a miss; the week's work ends here
+
+- Merged whole: Look's offer 36 f3035d60. My gate on the line
+  fc228e70: PASS 1,058 s, 3,664 passed, TIMING OK.
+- A miss leaves nothing at the crosshair (the owner: "Yes, no color
+  change on miss"); the amber comes only when health is really lost.
+- No lead has anything running. The fleet is stopped until the week
+  resets, 26 Dec about 01:00Z.
+- FIRST AFTER THE RESET, in this order: (1) a struck fighter shown
+  as a creature is, one path (Look and Systems; films of versus before
+  and after); (2) blind walks: the climb's new start, the teacher, the
+  tree, the hit feedback played by someone; (3) the pool, when the
+  owner has answered Creature; (4) films of pierce, from below,
+  lightning and finisher without debris; the frame's cost in a crowd
+  of hits and of the great fall; (5) the Shelf.
+- NOT checked on this head: a page load (the last of mine was of
+  6120ef59; the leads' were of their own heads).

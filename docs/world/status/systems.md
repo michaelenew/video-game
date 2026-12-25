@@ -105,7 +105,7 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- **Offer 14 made** (2026-12-24 22:25Z): a hit is seen (numbers, Look's reaction, thin bars, on by default), the rest of the HUD, "[Shift] dodge", one golden light; gated at 54188a2a, page exit 0. **Next:** bars that stack in the air when a pack crowds the fighter; Look's other kinds of blow and its answer to a kill; the view thrown up at mouse capture in a headless browser.
+- **Offer 14 made** (2026-12-24 22:25Z): a hit is seen (numbers, Look's reaction, thin bars, on by default), the rest of the HUD, "[Shift] dodge", one golden light; gated at 54188a2a, page exit 0. Then, at 5826f302 (gate PASS, page exit 0, merged): a pack's bars stay with their animals, far numbers readable, a bigger dodge hint. **Next:** Look's other kinds of blow and its answer to a kill; the view thrown up at mouse capture in a headless browser.
 
 - **Offer 13 made** (2026-12-24 16:50Z): the HUD, with the owner's top left; gated at 14807b27, page exit 0. The owner on classes, the same day: you build a character and fight with it, people will have several, fast switching stays dev mode's (`docs/world/front-door/README.md`, section 5); no character screen yet. Offer 12 (a friend still loading is waited for) is on the line. **Now, the owner's first priority:** how a hit is shown, Ragnarok's way (`claude/world-systems-hits`, with Look's body reaction, `--hits both`). **Waiting:** the line "[Shift] dodge" needs Creature's teaching animal on the line, then `let landed = false` in `game/src/tutorial.rs` becomes `flash_landed(before, after, me)`.
 
