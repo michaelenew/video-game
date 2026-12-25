@@ -214,6 +214,9 @@ fn dir_of(c: &Cluster) -> Vec3 {
 
 /// The least of the strewn ones (`look::strew`) worth drawing far off, metres.
 const FAR_LEAST: f32 = 1.3;
+/// From this long one keeps its shards far off, and has a halo.
+const FAR_WHOLE: f32 = 3.5;
+const HALOED: f32 = 6.0;
 
 /// **The lesser ones**, strewn along the faults and between them by
 /// `look::strew`, each with where its root is drawn. In the index they come
@@ -238,8 +241,11 @@ fn strewn_one(kit: &mut Kit, origin: Vec3, (at, s): &(Vec3, Strewn), layer: Laye
     let dir = Vec3::new(s.lean[0], -1.0, s.lean[1]).normalize();
     match layer {
         Layer::Near => knot(kit, *at - origin, dir, s.long, s.shards, s.seed),
+        Layer::Far if s.long >= FAR_WHOLE => {
+            knot(kit, *at - origin, dir, s.long, s.shards, s.seed);
+        }
         Layer::Far => spikes(kit, *at - origin, dir, s.long * 0.8, s.seed),
-        Layer::Halo => {}
+        Layer::Halo => soft(kit, *at - origin, dir, s.long as u8),
     }
 }
 
@@ -248,8 +254,12 @@ fn make_index(l: &mut Crystals) {
     roots();
     let first = crystals::table().len();
     for (i, (at, s)) in strewn().iter().enumerate() {
-        for layer in [Layer::Near, Layer::Far] {
-            if layer == Layer::Near || s.long >= FAR_LEAST {
+        for (layer, least) in [
+            (Layer::Near, 0.0),
+            (Layer::Far, FAR_LEAST),
+            (Layer::Halo, HALOED),
+        ] {
+            if s.long >= least {
                 let k = chunk_of(layer, at.x, at.z);
                 let of = l.index.entry((layer, k.0, k.1)).or_default();
                 of.push((first + i) as u32);
@@ -718,8 +728,11 @@ fn halo(kit: &mut Kit, origin: Vec3, c: &Cluster) {
     if !shown(c) {
         return;
     }
-    let (at, dir) = (at_of(c) - origin, dir_of(c));
-    let size = c.size;
+    soft(kit, at_of(c) - origin, dir_of(c), c.size);
+}
+
+/// The three discs of one `size` metres long.
+fn soft(kit: &mut Kit, at: Vec3, dir: Vec3, size: u8) {
     let centre = at + dir * (0.55 * size as f32);
     let r = look::crystal::halo_radius(size);
     let lin = look::tint::linear(look::crystal::HALO);
@@ -1156,6 +1169,7 @@ mod tests {
     fn the_strewn_crystals_are_cheap() {
         let mut l = Crystals::default();
         make_index(&mut l);
+        let tris = |kit: Kit| kit.build().indices().map_or(0, |i| i.len() / 3);
         let table = crystals::table();
         let mut sum = [[0usize; 4]; 3];
         for (&(layer, ..), of) in &l.index {
@@ -1173,13 +1187,13 @@ mod tests {
                         Layer::Far => cluster_far(&mut other, Vec3::ZERO, c),
                         Layer::Halo => halo(&mut other, Vec3::ZERO, c),
                     }
-                    sum[layer as usize][1] += other.i.len() / 3;
+                    sum[layer as usize][1] += tris(other);
                 }
             }
             let s = &mut sum[layer as usize];
             s[0] += (own > 0) as usize;
             s[2] += 1;
-            s[3] += kit.i.len() / 3;
+            s[3] += tris(kit);
         }
         for (name, [b0, t0, b1, t]) in ["near", "far", "halo"].iter().zip(sum) {
             println!(
