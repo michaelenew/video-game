@@ -31,7 +31,7 @@ use crate::skeleton::{Joint, solve};
 /// Longer than the simulation's three frames and shorter than a person's:
 /// recordings (`docs/world/look22/running`) hold the lean of a start for
 /// four steps and a stop's for a second. Two steps of ours.
-const EASE_VELOCITY: f32 = 0.25;
+const EASE_VELOCITY: f32 = 0.2;
 /// How long the lean itself takes to arrive, in seconds, so the first frame
 /// of a start is not a pop.
 const EASE_LEAN: f32 = 0.07;
@@ -44,7 +44,7 @@ const EASE_GATE: f32 = 0.1;
 ///
 /// People set off at twenty-two to twenty-eight degrees and stop leaning
 /// twelve to eighteen back (measured, as above); the carried lean is on top.
-const MOST_FORWARD: f32 = 27.0;
+const MOST_FORWARD: f32 = 30.0;
 const MOST_BACK: f32 = 9.0;
 /// Back, for a body going forward that stops, which is not the same as one
 /// stepping backward.
