@@ -510,6 +510,7 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
         + 0.06 * speed(t) / 16.0
         + 0.1 * knock(t) * speed(t) / 16.0
         + jolt(39.5, 45.0, 0.07)
+        + 0.3 * ramp(t, SNAP - 0.02, SNAP) * (1.0 - ramp(t, SNAP, SNAP + 0.6))
         + jolt(49.6, 55.0, 0.35);
     let shake = Vec3::new(
         (t * 31.0).sin() + (t * 17.3).sin(),
@@ -1199,6 +1200,24 @@ fn thud(t: f32) -> f32 {
         .sum()
 }
 
+/// When the first line parts.
+const SNAP: f32 = 46.9;
+
+/// How far the other line has bent its engine.
+fn bend(t: f32) -> f32 {
+    ramp(t, SNAP, SNAP + 0.5) + 0.06 * ramp(t, SNAP, SNAP + 0.3) * (t * 31.0).sin()
+}
+
+/// The turn of the bent engine about its foot.
+fn bent(t: f32) -> Transform {
+    let foot = Vec3::new(4.6, DECK, 1.3);
+    let k = bend(t);
+    let turn = Quat::from_rotation_z(-0.55 * k) * Quat::from_rotation_x(0.45 * k);
+    let mut tr = Transform::from_translation(foot - turn * foot);
+    tr.rotation = turn;
+    tr
+}
+
 /// The cart, travelling and then opened out.
 fn cart(s: &mut Scene, t: f32) {
     let fall = cart_at(t);
@@ -1261,6 +1280,7 @@ fn cart(s: &mut Scene, t: f32) {
         (-1.3f32, ramp(t, 10.0, 11.2), 1.0),
         (1.3, ramp(t, 11.2, 12.2), ramp(t, 11.2, 12.4)),
     ] {
+        let first = c.0.len();
         let base = Vec3::new(4.6, DECK, side * fold);
         let pivot = base + Vec3::Y * (0.35 + 1.15 * up);
         c.bar(Form::Taper, Tone::Iron, base, pivot, 0.8);
@@ -1277,6 +1297,11 @@ fn cart(s: &mut Scene, t: f32) {
         if t < 25.4 {
             c.bar(Form::Rod, Tone::Stone, nose - fwd * 1.0, nose + fwd * 1.1, 0.14);
             c.bar(Form::Spike, Tone::Iron, nose + fwd * 1.1, nose + fwd * 1.8, 0.42);
+        }
+        if side > 0.0 && t > SNAP {
+            for piece in &mut c.0[first..] {
+                piece.2 = bent(t) * piece.2;
+            }
         }
     }
     // The line drums.
@@ -1430,6 +1455,7 @@ fn irons(s: &mut Scene, t: f32) {
     let fall = cart_at(t);
     for (n, (side, spot)) in [(-1.3f32, 0.72), (1.3, 0.84)].into_iter().enumerate() {
         let muzzle = Vec3::new(6.4, DECK + 1.75, side);
+        let muzzle = if side > 0.0 && t > SNAP { bent(t).transform_point(muzzle) } else { muzzle };
         let socket = tail_point(t, spot) + Vec3::new(0.0, tail_radius(spot) * 0.6, side * 0.7);
         let fly = ramp(t, 25.4 + n as f32 * 0.25, 26.1 + n as f32 * 0.25);
         let head = fall.transform_point(muzzle).lerp(socket, fly) + Vec3::Y * 2.0 * (std::f32::consts::PI * fly).sin();
@@ -1441,14 +1467,31 @@ fn irons(s: &mut Scene, t: f32) {
         let from = fall.transform_point(muzzle);
         let drum = fall.transform_point(Vec3::new(1.6, DECK + 1.25, side * 1.08));
         s.bar(Form::Rod, Tone::Line, drum, from, 0.22);
-        // The first of the two parts under the axes.
-        if n == 0 || t < 47.4 {
-            s.bar(Form::Rod, Tone::Line, from, head - dir * 1.8, 0.26);
+        // The first of the two parts under the axes, and whips back over the
+        // deck; the other holds, and bends its engine.
+        if n == 0 && t >= SNAP {
+            let age = t - SNAP;
+            let long = 13.0 * (age / 0.35).min(1.0);
+            let fallen = ramp(age, 0.45, 1.5);
+            let point = |k: f32| {
+                let back = long * k;
+                let high = (std::f32::consts::PI * k).sin() * 4.2 * (1.0 - fallen) + (k * 11.0 - age * 22.0).sin() * 0.9 * k * (1.0 - fallen);
+                let y = (DECK + 1.75) * (1.0 - fallen) + (DECK + 0.25) * fallen + high;
+                let z = -1.3 - 3.2 * k + (k * 8.0 - age * 18.0).cos() * 1.1 * k * (1.0 - fallen);
+                fall.transform_point(Vec3::new(6.4 - back, y, z))
+            };
+            for i in 0..18 {
+                s.bar(Form::Rod, Tone::Line, point(i as f32 / 18.0), point((i + 1) as f32 / 18.0), 0.36);
+            }
+            if age < 0.3 {
+                s.ball(Tone::Light, from, Vec3::splat(3.0 * (1.0 - age / 0.3)));
+            }
+            // What is left on the iron drops away.
+            let k = ramp(age, 0.0, 0.8);
+            s.bar(Form::Rod, Tone::Line, head - dir * 1.8, (head - dir * (1.8 + 9.0 * (1.0 - k))).with_y(0.2 + head.y * (1.0 - k)), 0.26);
         } else {
-            let k = ramp(t, 47.4, 48.2);
-            let end = from + Vec3::new(5.0 - 3.0 * k, -2.4 * k, 1.5 * k);
-            s.bar(Form::Rod, Tone::Line, from, end, 0.26);
-            s.bar(Form::Rod, Tone::Line, head - dir * 1.8, (head - dir * (1.8 + 12.0 * (1.0 - k))).with_y(0.2 + head.y * (1.0 - k)), 0.26);
+            let strain = if t > SNAP { 0.48 } else { 0.26 };
+            s.bar(Form::Rod, Tone::Line, from, head - dir * 1.8, strain);
         }
     }
 }
