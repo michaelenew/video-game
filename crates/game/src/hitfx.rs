@@ -4,10 +4,9 @@
 //!
 //! For every blow that takes health off a creature, whoever threw it: the
 //! struck body goes pale and rocks away from the blow, and where it was met
-//! there is drawn, in ink and flat colour, one hard streak along the blow,
-//! two rings round the struck part, a fan of shards flung on to the side the
-//! blow went and a few lines of wind; all gone within half a second. A miss
-//! shows none of it.
+//! there is drawn, in flat colour, one hard streak along the blow and two
+//! rings round the struck part, all gone within a third of a second; nothing
+//! is thrown (`look::hit`). A miss shows none of it.
 //!
 //! It is laid in a plane facing the eye, as the picture it was chosen from is
 //! drawn: from behind the striker a blow runs straight away and would be a
@@ -34,8 +33,8 @@ use crate::still::SkinMaterial;
 
 /// Bursts at once; the oldest goes first.
 const BURSTS: usize = 4;
-/// How long the longest part of a burst lasts, frames: half a second.
-const LIFE: f32 = 30.0;
+/// How long the longest part of a burst lasts, frames: a third of a second.
+const LIFE: f32 = 18.0;
 /// **The recoil**: out in this many frames and back over the rest, about its
 /// feet; the least turn, radians, and what a blow of a third of its health or
 /// more adds.
@@ -62,8 +61,8 @@ struct Burst {
     killed: bool,
     /// Where the struck creature stands.
     foot: Vec3,
-    /// From a thing on the ground, which goes on burning: a small ring and a
-    /// few shards going up, and no line, till it has a kind of its own.
+    /// From a thing on the ground, which goes on burning: a small ring
+    /// and no line.
     ground: bool,
     live: bool,
     /// Whose trail the line is drawn along, and the path copied from it: the
@@ -187,7 +186,7 @@ const SPLASH_AFTER: u32 = 6;
 impl Pool {
     /// **Water broken by a blow that landed on a body** (`at` in the world,
     /// on frame `born`): for how many frames its splash may show, which is as
-    /// long as the blow's shards. `None` for water struck alone.
+    /// long as the blow's rings. `None` for water struck alone.
     pub fn over_water(&self, at: Vec3, born: u32) -> Option<f32> {
         let row = &look::hit::CUT;
         self.bursts
@@ -199,10 +198,7 @@ impl Pool {
                     && born <= b.born + SPLASH_AFTER
                     && off.x * off.x + off.z * off.z < SPLASH_NEAR * SPLASH_NEAR
             })
-            .map(|b| {
-                let [least, most] = row.shard_frames;
-                (least + (most - least) * b.weight) * (0.65 + 0.35 * b.weight)
-            })
+            .map(|b| row.ring_frames * (0.65 + 0.35 * b.weight))
             .next()
     }
 }
@@ -425,8 +421,6 @@ pub struct Pool {
     /// A kill's wide ring, thinner as it runs out.
     wisps: [Handle<Mesh>; 4],
     lines: [[Handle<Mesh>; LINES]; BURSTS],
-    /// Shards by shape: diamond, chunk, spark.
-    shapes: [Handle<Mesh>; 3],
     sets: [Set; look::hit::ROWS.len()],
     bursts: [Burst; BURSTS],
     next: usize,
@@ -441,8 +435,6 @@ pub struct Pool {
 struct Set {
     ring: Handle<StandardMaterial>,
     halo: Handle<StandardMaterial>,
-    wind: Handle<StandardMaterial>,
-    shards: [Handle<StandardMaterial>; 3],
 }
 
 #[derive(Component, Clone, Copy)]
@@ -452,8 +444,6 @@ enum Part {
     Third(usize),
     Ring(usize),
     Halo(usize),
-    Wind(usize, usize),
-    Shard(usize, usize),
 }
 
 pub struct HitFxPlugin;
@@ -525,50 +515,6 @@ fn plane(tris: &[([Vec2; 3], f32)]) -> Mesh {
     .with_inserted_indices(Indices::U32(ids))
 }
 
-/// A long diamond a unit long along `x` and a unit wide, widest a third of the
-/// way from its tail, with an ink edge `edge` of its half width, if any.
-fn diamond(edge: f32) -> Mesh {
-    let rim = [
-        Vec2::new(-0.5, 0.0),
-        Vec2::new(-0.15, -0.5),
-        Vec2::new(0.5, 0.0),
-        Vec2::new(-0.15, 0.5),
-    ];
-    let middle = Vec2::new(-0.08, 0.0);
-    let inner = rim.map(|q| middle + (q - middle) * (1.0 - edge));
-    let mut tris = Vec::new();
-    for i in 0..4 {
-        let j = (i + 1) % 4;
-        tris.push(([middle, inner[i], inner[j]], 1.0));
-        if edge > 0.0 {
-            tris.push(([inner[i], rim[i], rim[j]], 0.04));
-            tris.push(([inner[i], rim[j], inner[j]], 0.04));
-        }
-    }
-    plane(&tris)
-}
-
-/// A broken stone a unit across, with an ink edge.
-fn chunk() -> Mesh {
-    let rim = [
-        Vec2::new(0.5, 0.06),
-        Vec2::new(0.12, 0.5),
-        Vec2::new(-0.42, 0.34),
-        Vec2::new(-0.5, -0.24),
-        Vec2::new(0.16, -0.5),
-    ];
-    let inner = rim.map(|q| q * 0.74);
-    let mut tris = Vec::new();
-    for i in 0..rim.len() {
-        let j = (i + 1) % rim.len();
-        let shade = if i < 2 { 1.0 } else { 0.7 };
-        tris.push(([Vec2::ZERO, inner[i], inner[j]], shade));
-        tris.push(([inner[i], rim[i], rim[j]], 0.04));
-        tris.push(([inner[i], rim[j], inner[j]], 0.04));
-    }
-    plane(&tris)
-}
-
 /// The line's strip: a hot ribbon and a white core over it,
 /// each corner's place written every picture.
 fn ribbon() -> Mesh {
@@ -617,12 +563,6 @@ fn spawn(
     if !trial.0.body() {
         return;
     }
-    let shapes = [
-        meshes.add(diamond(0.3)),
-        meshes.add(chunk()),
-        meshes.add(diamond(0.0)),
-    ];
-    let wind_mesh = shapes[2].clone();
     // A ring thins as it opens: one mesh for each thickness.
     let hoops = [0.072, 0.05, 0.032, 0.02].map(|w| meshes.add(hoop(w)));
     let fat = [0.3, 0.23, 0.15, 0.08].map(|w| meshes.add(hoop(w)));
@@ -637,8 +577,6 @@ fn spawn(
         Set {
             ring: materials.add(flat(row.ring, 1.0)),
             halo: materials.add(flat(row.halo, 0.45)),
-            wind: materials.add(flat(row.wind_colour, 0.9)),
-            shards: row.shards.map(|c| materials.add(flat(c, 1.0))),
         }
     });
     for (b, strips) in lines.iter().enumerate() {
@@ -649,17 +587,7 @@ fn spawn(
             (Part::Third(b), thin.clone(), set.ring.clone()),
         ]
         .into_iter()
-        .chain((0..LINES).map(|k| (Part::Line(b, k), strips[k].clone(), white.clone())))
-        .chain(
-            (0..look::hit::WIND).map(|k| (Part::Wind(b, k), wind_mesh.clone(), set.wind.clone())),
-        )
-        .chain((0..look::hit::SHARDS).map(|k| {
-            (
-                Part::Shard(b, k),
-                shapes[0].clone(),
-                set.shards[k % 3].clone(),
-            )
-        }));
+        .chain((0..LINES).map(|k| (Part::Line(b, k), strips[k].clone(), white.clone())));
         for (part, mesh, material) in parts {
             commands.spawn((
                 part,
@@ -678,7 +606,6 @@ fn spawn(
         fat,
         wisps,
         lines,
-        shapes,
         sets,
         bursts: [Burst::default(); BURSTS],
         next: 0,
@@ -886,7 +813,7 @@ fn body_of(w: &sim::World, slot: usize) -> Option<(Vec3, bool)> {
     }
 }
 
-/// A number from 0 to 1 for shard `k` of a blow, the same every time.
+/// A number from 0 to 1 for joint `k` of a fork, the same every time.
 fn hash(seed: u32, k: usize) -> f32 {
     let mut x = seed.wrapping_mul(0x9E37_79B9) ^ (k as u32).wrapping_mul(0x85EB_CA6B);
     x ^= x >> 15;
@@ -992,7 +919,7 @@ fn draw(
         &mut MeshMaterial3d<StandardMaterial>,
     )>,
 ) {
-    use look::hit::{Lines, Rings, Shard};
+    use look::hit::{Lines, Rings};
     let (Some(mut pool), Ok(eye)) = (pool, camera.single()) else {
         return;
     };
@@ -1017,12 +944,7 @@ fn draw(
     }
     for (part, mut tf, mut seen, mut mesh, mut material) in &mut parts {
         let n = match *part {
-            Part::Line(n, _)
-            | Part::Ring(n)
-            | Part::Halo(n)
-            | Part::Third(n)
-            | Part::Wind(n, _)
-            | Part::Shard(n, _) => n,
+            Part::Line(n, _) | Part::Ring(n) | Part::Halo(n) | Part::Third(n) => n,
         };
         let b = pool.bursts[n];
         let row = &look::hit::ROWS[b.row];
@@ -1032,21 +954,13 @@ fn draw(
         let real = now.saturating_sub(b.born) as f32 + alpha;
         let age = real / (0.65 + 0.35 * w);
         let by = |pair: [f32; 2]| pair[0] + (pair[1] - pair[0]) * w;
-        let mut count = (row.count[0] as f32 + (row.count[1] - row.count[0]) as f32 * w) as usize;
-        if b.killed {
-            count = (count * 2).min(look::hit::SHARDS);
-        }
-        // A later tick of a fire: one small ring and a few shards going up.
-        if b.ground {
-            count = 3;
-        }
         let strong = if b.killed { 1.5 } else { 1.0 };
         let rings = row.hoop.is_some() && row.rings != Rings::None;
         let lines = match row.lines {
             Lines::Path | Lines::Through => 1,
             Lines::Cross => 2,
             Lines::Forks => 3,
-            Lines::Star | Lines::None => 0,
+            Lines::None => 0,
         };
         let shown = b.live
             && match *part {
@@ -1065,8 +979,6 @@ fn draw(
                         && (b.killed || row.rings == Rings::Ground)
                         && age < row.ring_frames
                 }
-                Part::Wind(_, k) => !b.ground && k < row.wind && age < row.streak_frames,
-                Part::Shard(_, k) => k < count && age < by(row.shard_frames),
             };
         let want = if shown {
             Visibility::Inherited
@@ -1084,8 +996,6 @@ fn draw(
             Part::Line(..) => None,
             Part::Ring(_) | Part::Third(_) => Some(&set.ring),
             Part::Halo(_) => Some(&set.halo),
-            Part::Wind(..) => Some(&set.wind),
-            Part::Shard(_, k) => Some(&set.shards[k % 3]),
         };
         if let Some(wear) = wear
             && material.0 != *wear
@@ -1322,111 +1232,6 @@ fn draw(
                     }
                     Rings::None => {}
                 }
-            }
-            Part::Wind(_, k) => {
-                let head = ((age + 1.0) / 4.0).min(1.0);
-                let tail = ((age - 2.0) / (row.streak_frames - 2.0)).clamp(0.0, 0.98);
-                if row.lines == Lines::Star {
-                    // A flat star bursting out all round, wider than tall.
-                    let turn = (k as f32 + 0.5) / row.wind as f32 * std::f32::consts::TAU;
-                    let way = (v.right * turn.cos() + v.up * turn.sin() * 0.65).normalize();
-                    let from = s * (0.3 + 1.0 * head);
-                    let long = s * (0.95 - 0.8 * tail) * if k % 2 == 0 { 1.0 } else { 0.7 };
-                    let centre = at + way * (from + long * 0.5);
-                    v.lay(&mut tf, way, centre, long, s * 0.16 * (1.0 - tail), 4.0);
-                    continue;
-                }
-                // Thin lines of wind among the shards, the way the blow went:
-                // longer the harder it was, streaking out and fading from the
-                // tail.
-                let turn = [0.36, -0.5, 0.52, -0.66][k % 4];
-                let way = v.ray(turn * 0.7);
-                let long = b.size.max(0.9) * (0.6 + 1.3 * w) * [1.0, 0.8, 0.65, 0.5][k % 4];
-                let from = b.size.max(0.9) * [0.8, 1.25, 0.95, 1.1][k % 4];
-                let start = from + long * tail;
-                let shown = long * (head - tail).max(0.02);
-                let centre = at + v.ray(turn) * from + way * (start - from + shown * 0.5);
-                v.lay(&mut tf, way, centre, shown, s * 0.055, 2.0);
-            }
-            Part::Shard(_, k) => {
-                let shape = &pool.shapes[match row.shape {
-                    Shard::Diamond => 0,
-                    Shard::Chunk => 1,
-                    Shard::Spark => 2,
-                }];
-                if mesh.0 != *shape {
-                    mesh.0 = shape.clone();
-                }
-                let mut seed = b.born.wrapping_mul(31) ^ n as u32;
-                if row.shape == Shard::Spark {
-                    seed ^= ((real / DANCE) as u32) << 8;
-                }
-                let (u, x, q) = (hash(seed, k), hash(seed, k + 57), hash(seed, k + 131));
-                let far = (k as f32 + x) / row.count[1] as f32;
-                let gone = 1.0 - (-(age + 1.0) / 6.0).exp();
-                let body = b.size.max(0.9);
-                let mut fall = v.up * (-0.0016 * age * age * s);
-                let mut from = at;
-                let mut out = body * (0.25 + (0.3 + 1.7 * far) * (0.5 + 0.8 * gone));
-                // Which way each goes, on the screen.
-                let turn = if b.ground || row.rings == Rings::Ground {
-                    std::f32::consts::FRAC_PI_2 + (u - 0.5) * row.fan
-                } else {
-                    (u - 0.5) * row.fan + row.drift
-                };
-                let mut way = v.ray(turn);
-                match row.lines {
-                    // Along the blow, short, and they drop: every third is
-                    // dust, which is broad and goes no distance.
-                    Lines::Star => {
-                        out = body * (0.3 + 1.3 * far) * (0.5 + 0.8 * gone);
-                        fall *= 3.0;
-                        if k % 3 == 2 {
-                            out *= 0.6;
-                            fall = -v.up * body * 0.35;
-                        }
-                    }
-                    // Out of the far end of the line.
-                    Lines::Through if !b.ground => {
-                        way = v.ray(0.22 + turn);
-                        from = at + through * body * 0.6;
-                    }
-                    // Short and hard, all round.
-                    Lines::Forks => {
-                        let round = u * std::f32::consts::TAU;
-                        way = v.right * round.cos() + v.up * round.sin();
-                        out = body * (0.4 + far);
-                        fall = Vec3::ZERO;
-                    }
-                    Lines::None if !b.ground => {
-                        from = b.foot + to_eye * (b.size * 0.7 + 0.2) + v.right * (x - 0.5) * body;
-                        out = body * (0.2 + 1.9 * far) * (0.4 + 0.9 * gone);
-                    }
-                    _ => {}
-                }
-                let long = s
-                    * row.shard
-                    * (1.3 - 0.95 * far)
-                    * (0.7 + 0.6 * q)
-                    * (1.0 - (age / by(row.shard_frames)).powi(3)).max(0.1);
-                let long = if row.shape == Shard::Chunk && k % 3 == 2 {
-                    long * 1.9
-                } else {
-                    long
-                };
-                let lie = if row.shape == Shard::Chunk {
-                    v.ray(q * std::f32::consts::TAU + age * 0.2)
-                } else {
-                    (way + v.up * (q - 0.5) * 0.2).normalize_or(way)
-                };
-                v.lay(
-                    &mut tf,
-                    lie,
-                    from + way * out + fall,
-                    long,
-                    long * row.slim,
-                    5.0 + k as f32 * 0.05,
-                );
             }
         }
     }

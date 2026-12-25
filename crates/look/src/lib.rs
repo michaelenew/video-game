@@ -43,6 +43,7 @@ pub mod sheet;
 pub mod skies;
 pub mod sky;
 pub mod stone;
+pub mod strew;
 pub mod strokes;
 pub mod summit;
 pub mod swatch;

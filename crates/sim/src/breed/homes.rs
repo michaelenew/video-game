@@ -311,7 +311,7 @@ pub fn home(kind: usize) -> (i32, i32) {
 /// empty ground to the fall (2026-12-24). They are the kinds that run, watch
 /// or hardly hurt (`harmless-eight-proposal.md`), in the order they are met,
 /// so what is seen is a full country and not a gauntlet.
-pub const SETTLED: [(usize, (i32, i32)); 11] = [
+pub const SETTLED: [(usize, (i32, i32)); 12] = [
     (TEACHER, TEACHER_HOME),
     // The mites, in sight of the teacher and near enough to eat it.
     (0, (36, 106)),
@@ -331,7 +331,18 @@ pub const SETTLED: [(usize, (i32, i32)); 11] = [
     (25, (52, 350)),
     // The armoured roller, in the last shallows before the fall.
     (22, (24, 434)),
+    // The builder, beside its ring on the hill.
+    (24, BUILDER_HOME),
 ];
+
+/// Where the builder lies: the ecology's own choice by the foot of the high
+/// crag's way, or at its den on the low hill (`underfall::spray::BUILDER_DEN`),
+/// which is up off the basin the ecology looks at.
+const BUILDER_HOME: (i32, i32) = if crate::underfall::layout::CRAG_LAID {
+    super::ecology_baked::PLACED[24].home
+} else {
+    crate::underfall::spray::BUILDER_DEN
+};
 
 /// **The one that teaches the dodge** (the owner, 2026-12-24: they had never
 /// used it): the squat plated one, whose flash of light a walker is caught by

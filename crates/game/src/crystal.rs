@@ -31,6 +31,8 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use sim::underfall::crystals::{self, Cluster};
 use sim::underfall::geology::{self, Habit};
 
+use look::strew::Strewn;
+
 use crate::forms::Kit;
 use crate::forms::vnoise;
 use crate::paint::Paint;
@@ -210,9 +212,61 @@ fn dir_of(c: &Cluster) -> Vec3 {
     .normalize_or(Vec3::NEG_Y)
 }
 
+/// The least of the strewn ones (`look::strew`) worth drawing far off, metres.
+const FAR_LEAST: f32 = 1.3;
+/// From this long one keeps its shards far off, and has a halo.
+const FAR_WHOLE: f32 = 3.5;
+const HALOED: f32 = 6.0;
+
+/// **The lesser ones**, strewn along the faults and between them by
+/// `look::strew`, each with where its root is drawn. In the index they come
+/// after the table's own.
+fn strewn() -> &'static [(Vec3, Strewn)] {
+    static ALL: OnceLock<Vec<(Vec3, Strewn)>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        look::strew::strew()
+            .into_iter()
+            .map(|s| {
+                let [x, z] = s.at;
+                let flat = crystals::ceiling_cm(x.round() as i32, z.round() as i32) as f32 / 100.0;
+                let y = flat + crate::forms::pitroof::height(x, z);
+                (Vec3::new(x, y, z), s)
+            })
+            .collect()
+    })
+}
+
+/// One of them, near or far.
+fn strewn_one(kit: &mut Kit, origin: Vec3, (at, s): &(Vec3, Strewn), layer: Layer) {
+    let dir = Vec3::new(s.lean[0], -1.0, s.lean[1]).normalize();
+    match layer {
+        Layer::Near => knot(kit, *at - origin, dir, s.long, s.shards, s.seed),
+        Layer::Far if s.long >= FAR_WHOLE => {
+            knot(kit, *at - origin, dir, s.long, s.shards, s.seed);
+        }
+        Layer::Far => spikes(kit, *at - origin, dir, s.long * 0.8, s.seed),
+        // Tight round it, so that its shards are seen and not a blur.
+        Layer::Halo => soft(kit, *at - origin, dir, (s.long * 0.5) as u8),
+    }
+}
+
 fn make_index(l: &mut Crystals) {
     l.made = true;
     roots();
+    let first = crystals::table().len();
+    for (i, (at, s)) in strewn().iter().enumerate() {
+        for (layer, least) in [
+            (Layer::Near, 0.0),
+            (Layer::Far, FAR_LEAST),
+            (Layer::Halo, HALOED),
+        ] {
+            if s.long >= least {
+                let k = chunk_of(layer, at.x, at.z);
+                let of = l.index.entry((layer, k.0, k.1)).or_default();
+                of.push((first + i) as u32);
+            }
+        }
+    }
     for (i, c) in crystals::table().iter().enumerate() {
         // One that is not drawn has no place in a block: a block of nothing
         // else would be a mesh of no vertices, which stops a browser.
@@ -575,33 +629,36 @@ fn cluster_near(kit: &mut Kit, origin: Vec3, c: &Cluster) {
     if !shown(c) {
         return;
     }
-    let (at, dir) = (at_of(c) - origin, dir_of(c));
-    let size = lesser_size(c);
-    let pick = hash01(c.seed, 1, 5);
     // A knot of a few, unequal.
     let n = if c.size <= 3 {
         2 + (c.seed >> 7) % 3
     } else {
         1 + c.size as u32 / 3 + (c.seed >> 7) % 2
     };
+    knot(kit, at_of(c) - origin, dir_of(c), lesser_size(c), n, c.seed);
+}
+
+/// `n` shards leaning out of one root, the longest `size` metres.
+fn knot(kit: &mut Kit, at: Vec3, dir: Vec3, size: f32, n: u32, seed: u32) {
+    let pick = hash01(seed, 1, 5);
     let side = dir.any_orthonormal_vector();
     let other = dir.cross(side);
     for k in 0..n {
         let tilt = if k == 0 {
             0.08
         } else {
-            0.25 + 0.55 * hash01(c.seed, k, 11)
+            0.25 + 0.55 * hash01(seed, k, 11)
         };
-        let a = hash01(c.seed, k, 12) * std::f32::consts::TAU;
+        let a = hash01(seed, k, 12) * std::f32::consts::TAU;
         let axis = (dir + (side * a.cos() + other * a.sin()) * tilt).normalize();
         let len = if k == 0 {
-            size * (0.9 + 0.2 * hash01(c.seed, k, 13))
+            size * (0.9 + 0.2 * hash01(seed, k, 13))
         } else {
-            size * (0.30 + 0.55 * hash01(c.seed, k, 13))
+            size * (0.30 + 0.55 * hash01(seed, k, 13))
         };
         let spread = 0.18 * size;
         let root = at
-            + (side * (hash01(c.seed, k, 14) - 0.5) + other * (hash01(c.seed, k, 15) - 0.5))
+            + (side * (hash01(seed, k, 14) - 0.5) + other * (hash01(seed, k, 15) - 0.5))
                 * 2.0
                 * spread
                 * (k > 0) as u32 as f32;
@@ -610,9 +667,9 @@ fn cluster_near(kit: &mut Kit, origin: Vec3, c: &Cluster) {
             root,
             axis,
             len,
-            len * (0.11 + 0.05 * hash01(c.seed, k, 16)),
+            len * (0.11 + 0.05 * hash01(seed, k, 16)),
             pick,
-            c.seed ^ k,
+            seed ^ k,
         );
     }
 }
@@ -627,13 +684,16 @@ fn cluster_far(kit: &mut Kit, origin: Vec3, c: &Cluster) {
     if !shown(c) {
         return;
     }
-    let (at, dir) = (at_of(c) - origin, dir_of(c));
-    let size = lesser_size(c);
-    let pick = hash01(c.seed, 1, 5);
+    spikes(kit, at_of(c) - origin, dir_of(c), lesser_size(c), c.seed);
+}
+
+/// Two spikes out of one root.
+fn spikes(kit: &mut Kit, at: Vec3, dir: Vec3, size: f32, seed: u32) {
+    let pick = hash01(seed, 1, 5);
     let side = dir.any_orthonormal_vector();
     let other = dir.cross(side);
     for k in 0..2u32 {
-        let a = hash01(c.seed, k, 12) * std::f32::consts::TAU;
+        let a = hash01(seed, k, 12) * std::f32::consts::TAU;
         let axis = (dir + (side * a.cos() + other * a.sin()) * (0.1 + 0.4 * k as f32)).normalize();
         let len = size * (1.4 - 0.6 * k as f32);
         let rad = len * 0.2;
@@ -646,7 +706,7 @@ fn cluster_far(kit: &mut Kit, origin: Vec3, c: &Cluster) {
         };
         for i in 0..3 {
             let out = (ring(i) + ring(i + 1)) * 0.5 - at;
-            let facet = 0.35 + 0.5 * hash01(c.seed, k * 3 + i as u32, 17);
+            let facet = 0.35 + 0.5 * hash01(seed, k * 3 + i as u32, 17);
             kit.poly(
                 &[ring(i), ring(i + 1), tip],
                 out + axis * rad,
@@ -669,8 +729,11 @@ fn halo(kit: &mut Kit, origin: Vec3, c: &Cluster) {
     if !shown(c) {
         return;
     }
-    let (at, dir) = (at_of(c) - origin, dir_of(c));
-    let size = c.size;
+    soft(kit, at_of(c) - origin, dir_of(c), c.size);
+}
+
+/// The three discs of one `size` metres long.
+fn soft(kit: &mut Kit, at: Vec3, dir: Vec3, size: u8) {
     let centre = at + dir * (0.55 * size as f32);
     let r = look::crystal::halo_radius(size);
     let lin = look::tint::linear(look::crystal::HALO);
@@ -799,7 +862,10 @@ pub fn update(
         let origin = Vec3::new(cx as f32 * s, 0.0, cz as f32 * s);
         let mut kit = Kit::new();
         for &i in &l.index[&key] {
-            let c = &table[i as usize];
+            let Some(c) = table.get(i as usize) else {
+                strewn_one(&mut kit, origin, &strewn()[i as usize - table.len()], layer);
+                continue;
+            };
             match layer {
                 Layer::Near => cluster_near(&mut kit, origin, c),
                 Layer::Far => cluster_far(&mut kit, origin, c),
@@ -1078,7 +1144,12 @@ mod tests {
             .filter(|&(&(layer, ..), of)| {
                 let mut kit = Kit::new();
                 for &i in of {
-                    let c = &crystals::table()[i as usize];
+                    let table = crystals::table();
+                    let Some(c) = table.get(i as usize) else {
+                        let s = &strewn()[i as usize - table.len()];
+                        strewn_one(&mut kit, Vec3::ZERO, s, layer);
+                        continue;
+                    };
                     match layer {
                         Layer::Near => cluster_near(&mut kit, Vec3::ZERO, c),
                         Layer::Far => cluster_far(&mut kit, Vec3::ZERO, c),
@@ -1090,6 +1161,49 @@ mod tests {
             .map(|(k, _)| (k.1, k.2))
             .collect();
         assert!(empty.is_empty(), "{} empty: {empty:?}", empty.len());
+    }
+
+    /// **What the roof's crystals cost**, printed: blocks (a draw call each
+    /// when in the picture) and triangles, the table's alone and with the
+    /// strewn ones.
+    #[test]
+    fn the_strewn_crystals_are_cheap() {
+        let mut l = Crystals::default();
+        make_index(&mut l);
+        let tris = |kit: Kit| kit.build().indices().map_or(0, |i| i.len() / 3);
+        let table = crystals::table();
+        let mut sum = [[0usize; 4]; 3];
+        for (&(layer, ..), of) in &l.index {
+            let mut kit = Kit::new();
+            let own = of.iter().filter(|&&i| (i as usize) < table.len());
+            let own = own.count();
+            for &i in of {
+                if let Some(s) = (i as usize).checked_sub(table.len()) {
+                    strewn_one(&mut kit, Vec3::ZERO, &strewn()[s], layer);
+                } else {
+                    let c = &table[i as usize];
+                    let mut other = Kit::new();
+                    match layer {
+                        Layer::Near => cluster_near(&mut other, Vec3::ZERO, c),
+                        Layer::Far => cluster_far(&mut other, Vec3::ZERO, c),
+                        Layer::Halo => halo(&mut other, Vec3::ZERO, c),
+                    }
+                    sum[layer as usize][1] += tris(other);
+                }
+            }
+            let s = &mut sum[layer as usize];
+            s[0] += (own > 0) as usize;
+            s[2] += 1;
+            s[3] += tris(kit);
+        }
+        for (name, [b0, t0, b1, t]) in ["near", "far", "halo"].iter().zip(sum) {
+            println!(
+                "{name}: {b0} blocks {t0} triangles before, {b1} and {} now",
+                t0 + t
+            );
+        }
+        assert!(sum[1][3] < 20_000, "far: {}", sum[1][3]);
+        assert!(sum[0][3] < 90_000, "near: {}", sum[0][3]);
     }
 
     #[test]
