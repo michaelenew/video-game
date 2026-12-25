@@ -163,12 +163,20 @@ move on the tail, quickly, as a drill they have done before:*
 > Irons!
 
 **Beat 4. The ride.** *Both engines fire. Two barbed irons go in to their
-sockets. The lines come taut. The tail tears free of the stone columns and
-runs, and the cart goes with it: outriggers down, flukes ploughing two
-great furrows, earth flying, hunters riding it and paying out and taking
-in line. You are on the deck, holding on. It is fast and loud and it is
+sockets. The lines come taut. Amidships on the cart stands a short iron
+mast, and this is what it is for: as the tail tears free of the stone
+columns and the cart lurches after it, every hunter gets to the mast and
+ropes on, a turn round the waist and a turn round the iron, done without
+looking. Somebody does yours for you. Then the cart is running: outriggers
+down, flukes ploughing two great furrows, earth flying, and nine people
+lashed to a mast, swaying together with the deck like a crew in a swell,
+paying out and taking in line. It is fast and loud, and it is calm. It is
 working. Dace is laughing. This is the job, and for ten seconds it is the
 best thing you have ever seen.*
+
+*(The owner, 2026-12-25: the ride calmer, a mast, everybody lashed to it,
+swaying. Being tied on is also why, in the next beat, all they can do is
+watch it come up, and why cutting loose takes too long.)*
 
 > **DACE** (shouting over it)
 > First notch, Recruit! Hold on to it!
