@@ -1940,7 +1940,7 @@ fn caption(
 fn lantern(film: Res<Film>, mut light: Query<(&mut PointLight, &mut Transform), With<Lantern>>) {
     let t = film.t;
     for (mut l, mut tr) in &mut light {
-        l.intensity = 14_000_000.0 * ramp(t, 31.8, 32.8);
+        l.intensity = 2_500_000.0 * ramp(t, 31.8, 32.8);
         tr.translation = ORIGIN + cart_at(t).transform_point(Vec3::new(-3.0, 7.0, 2.0));
     }
 }
@@ -2093,8 +2093,17 @@ fn under(s: &mut Scene, t: f32) {
     if t < 32.4 {
         return;
     }
+    // The dark of the cavern, open only where the ground gave way.
+    let rock = |s: &mut Scene, at: Vec3, size: Vec3| s.boxed(Tone::Dark, at, size, Quat::IDENTITY);
+    rock(s, Vec3::new(10.0, -112.0, 2.0), Vec3::new(130.0, 1.0, 100.0));
+    for x in [-30.0f32, 62.0] {
+        rock(s, Vec3::new(x, -59.0, 2.0), Vec3::new(1.0, 108.0, 76.0));
+    }
+    for z in [-33.0f32, 39.0] {
+        rock(s, Vec3::new(16.0, -59.0, z), Vec3::new(92.0, 108.0, 1.0));
+    }
     for n in 0..150u32 {
-        let at = Vec3::new(-20.0 + 120.0 * hash(n, 160), -75.0 - 30.0 * hash(n, 161), (hash(n, 162) - 0.5) * 100.0);
+        let at = Vec3::new(-24.0 + 80.0 * hash(n, 160), -75.0 - 30.0 * hash(n, 161), 2.0 + (hash(n, 162) - 0.5) * 66.0);
         let high = 3.0 + 9.0 * hash(n, 163).powi(2);
         let lean = Vec3::new(hash(n, 164) - 0.5, 1.0, hash(n, 165) - 0.5).normalize() * high;
         s.bar(Form::Spike, Tone::Glow, at, at + lean, high * 0.22);
