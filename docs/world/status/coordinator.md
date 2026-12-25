@@ -2939,3 +2939,19 @@ My plan, to be told to the leads at the reset (26 Dec about 01:00Z):
    asked: who are you, what attacked, who sent you, would you go on.
 5. Behind it in the queue: combat drawn the same on a struck fighter;
    the pool; frame cost of the roof, the fall and a crowd of hits.
+
+## 2026-12-25 17:20 UTC — The menu merged
+
+- Merged whole: Systems' offer 16, `claude/world-systems` b256ff06
+  (tested head be45bda5). My gate on the line 9f7b0b7a: PASS 979 s,
+  3,668 passed, TIMING OK.
+- Asked for by the owner: one main menu (Story first, the recruit in
+  the Underfall; Hunt; Versus; Join a friend; Explore; Settings),
+  "Main menu" under Esc in every mode, plain words. Walked on the page
+  and the desktop by the lead; the page's check now walks it.
+- Still wrong: the story is not saved, so Main menu ends it; Versus
+  asks five things on one screen; small grey words; the mouse hint
+  over the menu on a page opened by a link; the title is "Arena". No
+  second person in a versus room; no phone-sized page; nobody played.
+- Also on the line: `docs/world/intro/script.md`, my first script for
+  the intro, for the owner.
