@@ -1,6 +1,6 @@
 # The intro: script and key elements
 
-First draft, written 2026-12-25 for the owner to cut up. Nothing here is built.
+Second draft, 2026-12-25, after the owner's notes on the first. Nothing here is built.
 It covers the three missing pieces: the cutscene and attack, the thing moving
 under the Underfall, and the class choice at the top of the waterfall. It keeps
 the four lines the senior hunter already says in the pit
@@ -19,6 +19,7 @@ overheard line that carries it.
 | Hunters are a trade with ranks | The hunters wear a guild token; the senior hunter's has more notches. One line about the recruit "earning a notch". |
 | The quarry is enormous and lives underground | They are following sinkholes and dead ground, not footprints. The hunters argue about how far ahead it is. |
 | The world is bigger than this | One line each: a place name for where they set out, another hunt that did not come back, something in a cage that is not theirs to open. |
+| What a hunter can become | Six hunters each land one great move on it before the ground goes. |
 | The thing is still down here | In the pit: the ground moves again, twice, the second time in the open. |
 
 ## Who is in it
@@ -26,10 +27,10 @@ overheard line that carries it.
 Role names are what the game shows; given names are suggestions.
 
 - **The Recruit.** You. Never speaks in the cutscene.
-- **Senior hunter** (suggested: Maren Holt). Leads the column. Dry, tired,
-  fair. She is the one who gives you orders in the pit, so her voice here
-  must match those four lines: short, no speeches.
-- **The veteran** (suggested: Dace). Second in line. Teases the recruit, and
+- **Senior hunter** (suggested: Maren Holt). Leads the column; a Dual mage.
+  Dry, tired, fair. She gives you one order in the pit and dies, so her
+  voice here must match those four lines: short, no speeches.
+- **The veteran** (suggested: Dace). Second in line; a Champion. Teases the recruit, and
   is the first to notice something is wrong.
 - **The Crown's clerk** (suggested: Pell). Not a hunter. Rides the wagon,
   holds the writ and the pay ledger. Nervous and precise.
@@ -62,10 +63,13 @@ play is seamless.
 > Nine's what came.
 >
 > **PELL**
-> The Crown pays on twelve.
->
-> **MAREN**
-> Then the Crown saves three purses. Write that down, it'll cheer them.
+> The Crown pays on twelve. I shall have to amend the
+
+*Maren turns her head and looks at him. She says nothing. She does not stop
+walking. It goes on a moment too long.*
+
+> **PELL** (pencil already moving)
+> Twelve. As written.
 
 *They pass a sinkhole. It is fresh: the edges are still wet earth. One hunter
 crouches, puts a hand flat on the ground, and looks at Maren. She nods and
@@ -96,28 +100,59 @@ own feet. The mule plants its legs and will not go on.*
 > **DACE** (quietly)
 > Maren. The ground's warm.
 
-## Scene 2: the attack (about 25 seconds, watched, then yours)
+## Scene 2: the stand (about 40 seconds, watched, then yours)
 
 *The whole dip of dead grass lifts, slowly, like a breath being taken. The
 column is standing on the top of something. Hunters stagger. The wagon rolls
 backward.*
 
 > **MAREN** (flat, fast, the first time she raises her voice)
-> Off the rise! Spread! Do not bunch!
+> Off the rise! Spread! Hit it as it comes up!
 
 *The ground splits along the line of the column. We never see the whole of
 it: a ridge of plated back as long as the column comes up through the turf
-and keeps going, the way a whale's back keeps going. Hunters strike at it
-and it does not notice. It is not attacking them. It is turning over.*
+and keeps going, the way a whale's back keeps going.*
 
-*The ground under the wagon goes. Then the ground under everything goes. The
-last thing seen from the surface is the hole's edge, the sky getting small,
-and the wagon falling beside you with the cage's cloth torn off.*
+**This is the showpiece: six hunters, six kinds of power, one big move each,
+in quick succession, seen from where the recruit stands behind the wagon.**
+Each is a move the player can have later, drawn large. None of them is
+explained. The order builds from the body outward to the sky.
+
+1. **The Bulwark** plants a shield the height of a door in front of the
+   wagon as a slab of turf comes down on it. The slab breaks on the shield.
+   The recruit is behind it. (The only reason you are alive, and nobody
+   says so.)
+2. **The Champion** (Dace) runs up the rising slope and swings two-handed.
+   Over him, a bear made of pale light, four times his height, rears and
+   swings with him, the same swing, a half-beat behind. The blow lands on
+   the plates and the sound is a bell. One plate cracks.
+3. **The Shadow Reaver** throws her shadow onto the creature's back and is
+   suddenly where it was, cutting at the crack the bear opened, then gone
+   again as the back rolls.
+4. **The Elementalist** drops to one knee, both hands on the ground, and a
+   line of stone columns comes up under the creature's flank, one after
+   another, trying to hold it. They hold for one breath. Then they snap in
+   order, like teeth.
+5. **The Blood mage** opens her own palm with a knife; red spikes the size
+   of trees come up out of the cracked plate from inside it.
+6. **The Dual mage** (Maren) brings both hands together, one bright, one
+   dark, and a lance of the two wound round each other comes down out of
+   the sky onto the same plate.
+
+*It is the best the column has, all on one spot, and it is magnificent. The
+plate is broken. Under it is another plate.*
+
+*The creature has not attacked anyone. It finishes turning over. That is
+all it does. The ground under the wagon goes, then the ground under
+everything. The bear of light is the last thing seen from the surface,
+going out as Dace falls through it; then the hole's edge, the sky getting
+small, and the wagon falling beside you with the cage's cloth torn off.*
 
 *Black. Water. The sound of the waterfall.*
 
 *The camera opens on the pit from where you lie, exactly the first frame of
-play today. Control is yours. Then, as now:*
+play today. Control is yours. Maren is beside you, and it is plain she will
+not get up. She gives one order and it is the last thing she does:*
 
 > **SENIOR HUNTER**
 > Recruit... you're alive. Good.
@@ -126,16 +161,25 @@ play today. Control is yours. Then, as now:*
 > But what hit us is still down here. Arm yourself first. The wagon, there.
 > Go. That's an order.
 
+*Her hand, which was pointing at the waterfall, comes down. Her notched
+token is in it. Nothing prompts you to take it; it is simply there to take.
+From here on nobody tells you anything.*
+
 **Why this shape.** The hunt thought it was chasing the thing. It was walking
-on it. That is the hook in one picture, and it tells the player the scale of
-the world's monsters without a line of explanation. Nobody is told what the
-creature is, because nobody in the column knows.
+on it. Six experts spend everything they have on one plate and find another
+plate under it. That tells the player the scale of the world's monsters, and
+shows them what a hunter can become, without a line of explanation. You did
+nothing. You were behind a shield, and then you were lucky.
+
+**What this asks of the classes.** Each of the six moves should be the real
+move from that class's kit where one exists, played at cutscene scale, and a
+first attempt at one where it does not. The Champion's spectral animal is
+new and is the one to get right.
 
 ## Scene 3: the thing moves below (in play, twice)
 
-This is the "moving hills". It needs no words to work; the lines below are
-optional and belong to the senior hunter only if the player is still near
-her.
+This is the "moving hills". It has no words: the senior hunter is dead and
+there is nobody left to explain it.
 
 **First time, about two minutes in, wherever the player is.** A low sound
 first, felt more than heard. Loose stones on the ground jump. The lake's
@@ -143,9 +187,6 @@ surface shivers into rings. Every animal in view stops and faces the same
 way. Then a swell travels across the pit floor under the grass, like
 something passing under a rug: trees lean as it goes by and settle back. It
 passes. The animals go back to what they were doing, a beat too slowly.
-
-> **SENIOR HUNTER** (if within earshot)
-> That's it. It hasn't gone. Don't stand still, Recruit.
 
 **Second time, on a short timer after the first (suggested four to six
 minutes), in the open ground between the start and the waterfall.** The same
@@ -173,89 +214,118 @@ the seam is a good reason to go and look.
 ## Scene 4: the top of the waterfall (the class choice)
 
 **Where.** The lip of the hole, daylight for the first time. A rope line and
-a small camp: the relief party. Five hunters, one of each kind the player
-can become, each plainly different at a glance in how they stand and what
-they carry. Behind them, a road, and a long way off, the towers of a town.
+a small working camp: the relief party. A captain and five hunters, one of
+each kind the player can become, each plainly different at a glance in what
+they carry. They are busy. Behind them, a road, and a long way off, the
+towers of a town.
 
-*You come over the edge soaked and unarmed, or carrying whatever you found.
-They have been lowering a rope into the wrong hole. They turn.*
+**The tone.** Nobody is impressed. They came for nine hunters and a clerk and
+got one recruit. They are short-handed, the thing is still down there, and
+an unarmed body is a liability. What they give you, they give because it is
+practical and because the guild's rules say you have earned it.
+
+*You come over the edge soaked. They have been lowering a rope into the
+wrong hole. One of them sees you and calls the captain over.*
 
 > **RELIEF CAPTAIN**
-> One. Out of nine and a clerk. (beat) Sit down before you fall down.
->
+> Where's the rest of your column?
+
+*The recruit's only line in the whole intro:*
+
+> **RECRUIT**
+> Dead. All of them.
+
 > **RELIEF CAPTAIN**
 > Holt?
 
-*The game does not make you answer. Whatever the senior hunter gave you in
-the pit, a token or her notched badge, is in your hand. The captain takes it
-and looks at the notches for a while.*
+*If you took her token, you hold it out. If you did not, you shake your
+head. The captain takes it, or doesn't, and that is all the mourning there
+is time for.*
+
+> **RELIEF CAPTAIN** (to the others, already turning)
+> Strike the rope. Nobody's coming up.
+>
+> **RELIEF CAPTAIN** (back to you)
+> You saw it?
+
+*A nod.*
 
 > **RELIEF CAPTAIN**
-> Then she sent the right one up.
+> Then you've seen more than I have. Nobody comes out of that a recruit.
+> First notch. It's yours, I'll have it entered at Harrowgate.
 >
 > **RELIEF CAPTAIN**
-> You went down a recruit. Nobody comes out of that a recruit. The guild
-> will want to know what you are. So do I.
+> And I'm not walking two days with that thing under the road and you
+> empty-handed. Pick someone. They'll kit you out and show you which end
+> to hold.
 
-*The five step forward, one at a time, as the camera passes them. Each says
-one line that is an offer and a character at once. These five lines are the
-class descriptions; they replace a menu's text.*
+*The five are at their own work around the camp. The player walks up to
+one. Each says one plain line: what they do, in their own words, and no
+more. These five lines are the class descriptions; they replace a menu's
+text.*
 
-> **CHAMPION** (handing you a weapon haft-first)
-> You stood up in front of it. Do that with steel in your hand.
+> **CHAMPION** (sharpening)
+> Sword, hammer, spear. I get close and I hit it. You'd start with the
+> sword.
 >
-> **SHADOW REAVER** (not looking at you)
-> You got out. Most don't. I can teach you to be where it isn't.
+> **SHADOW REAVER** (packing)
+> I don't get hit. Takes a while to learn. Hurts until you do.
 >
-> **ELEMENTALIST** (crouched, a hand on the ground, as the hunter in scene 1 did)
-> You felt it move before it moved. The ground talks. Learn to answer.
+> **ELEMENTALIST** (drawing in the dirt)
+> Stone, fire, air. You raise the ground and you fight from it. Slow to
+> start.
 >
-> **BLOOD MAGE** (binding a cut on your arm, keeping what she wipes away)
-> It cost you something to climb out. That's worth more than you think.
+> **BLOOD MAGE** (rebandaging her own arm)
+> It runs on your own blood. You spend it to hurt things and you take it
+> back from them. Not for everyone.
 >
-> **DUAL MAGE** (two small lights turning round one hand, one bright, one dark)
-> You came through the dark toward the light. There's a craft in holding both.
+> **DUAL MAGE** (reading)
+> Light and dark, both hands. Far away is where I like them. It's a lot to
+> hold at once.
 
-*The player walks up to one of them. That is the choice. A short prompt
-names the class and asks once to confirm.*
+*A short prompt names the class and asks once to confirm. The hunter hands
+you the first piece of kit without ceremony.*
 
 > **RELIEF CAPTAIN** (after the choice)
-> Good. Harrowgate's two days. The Crown will want its account, and the
-> guild will want its hunter. On your feet.
+> Good. We move before dark.
 
 *Behind you, a long way down, the ground moves once more.*
 
 **The Bulwark** is left out of the five on purpose: it is the least
 developed class and should not be anyone's first.
 
+**Why you lived** is deliberately not answered. You were behind a shield and
+then you were lucky. Nobody at the top suggests otherwise.
+
 ## Key elements to build, in order of how much they carry
 
 1. **The rising ground and the back coming through it.** This is the whole
    hook. If only one thing is good, it is this.
+1. **The six moves,** above all the Champion's bear of light swinging with
+   him.
 2. **The trail of sinkholes to the horizon.** One wide picture that says
    what is being hunted and how big it is.
 3. **The crowned seal,** on the wagon, the writ and later the relief
    party's rope crates. The kingdom, with no line of dialogue needed.
 4. **The recruit's load and empty hands.** Rank, shown.
 5. **The cage.** A promise, paid off in the wreck.
-6. **The notched token,** passed from the senior hunter to you and from you
-   to the captain. The guild, shown, and a reason to care what happened to
-   her.
+6. **The notched token,** in the dead senior hunter's hand, and at the top
+   your own first notch. The guild, shown.
 7. **The animals stopping together** before the ground moves.
 8. **The new ridge that stays.**
 9. **Five figures at the top who look like what they do.**
 
 ## What I am least sure of
 
-- **Whether Maren should die.** The script leaves her alive in the pit when
-  you go. The token works either way. Alive, she is a reason to come back.
 - **The clerk's lines** carry the kingdom and the money. They may be one
   exchange too long for an opening.
 - **"Harrowgate", "the Crown", the notches** are placeholders for names the
   world does not have yet.
-- **The five offers** each try to tie a class to something the player just
-  did. They have to stay true if the pit changes.
-- **Length.** About seventy seconds before the player has control. A skip
+- **The recruit's one line.** It is the only time the player's character
+  speaks. A nod to "All of them?" would do the same job silently.
+- **The six moves** want to be real kit moves. Which move each class shows
+  is a first guess and each class's owner should pick.
+- **Length.** About eighty-five seconds before the player has control. A skip
   must exist from the second time on.
 
 ## How to find out if it works
