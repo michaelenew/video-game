@@ -71,3 +71,20 @@ fn every_material_is_warmed() {
          combination is seen compiles a pipeline in the middle of play: {missing:?}"
     );
 }
+
+/// **A camera's layers are changed, never taken off it** (2026-12-24: the town
+/// had no sun). The renderer copies a camera's `RenderLayers` across only when
+/// there is one, so a camera that has lost its own goes on being lit by the
+/// layer it last had, and the picture is in the shade for good. Put
+/// `RenderLayers::layer(0)` back instead.
+#[test]
+fn no_camera_has_its_layers_taken_off() {
+    let sources = game_sources();
+    assert!(sources.iter().any(|(name, _)| name.ends_with("opening.rs")));
+    for (name, text) in sources {
+        assert!(
+            !text.contains("remove::<RenderLayers>"),
+            "{name}: put layer 0 back instead"
+        );
+    }
+}

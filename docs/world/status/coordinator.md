@@ -2766,3 +2766,73 @@ Underfall round 13 goes now.
 - Waiting for one gate together on this line: Creature's decd46e7
   (the teacher on the way), Underfall's 85224520 (the tree's root),
   Look's 12e9db07 (the climb's lights).
+
+## 2026-12-24 23:16 UTC — Three merged on one gate: the tree's root, the climb's lights, Engine's camera and load
+
+- Merged whole, in this order: Underfall's 85224520, Look's 12e9db07
+  (offer 32), Engine's 57294fc0. My one gate of the three together on
+  the line 942712bc: PASS 897 s, 3,652 passed, TIMING OK.
+- The tree's arched root; the climb's first lift wider; the next
+  stone lit in its seams, rests with a row of crystals toward the way
+  on; the camera comes in under steep land (was up to 102 m over the
+  head); the load in pieces under a cover that says how far (longest
+  freeze 46 -> 39 s on the test page).
+- Not a mend of the climb's start: walkers are still lost toward the
+  fall; Underfall lays the start straight at the fall next.
+- An earlier gate with Creature's decd46e7 FAILED one test of Systems'
+  (the teacher had moved; the test stood at a fixed place). Systems
+  mended the test (5826f302, which holds the line, Creature's offer and
+  its own pack bars); it comes gated.
+- Meter 22:28Z: 41% of the five hours, 93% of the week.
+
+## 2026-12-24 23:34 UTC — The teacher on the way merged, with Systems' pack bars
+
+- Merged whole: `claude/world-systems` 5826f302, which holds
+  Creature's decd46e7 (the teacher at (56, 94) on the main way, 295
+  bodies of 16 kinds within 40 m of the opening walk, a swarm's rush
+  told, rows 21/25/28 at a carcass), the mended test, and Systems'
+  9b7b0346 (bars stay with their animals in a pack, far numbers never
+  under 13 px, a bigger golden "[Shift] dodge"). My gate on the line
+  49a08112: PASS 940 s, 3,656 passed, TIMING OK.
+- Creature's page load was of decd46e7 alone; Systems' page of
+  5826f302 was running when I merged. Nobody has played the teacher;
+  row 30 is boxes; the walk's small animals hardly show.
+- `docs/world/creatures/drops-proposal.md` and `pool-plan.md` are on
+  the line for the owner. The pool is not built: Creature's own
+  permission check refused the worker; it asks the owner there.
+
+## 2026-12-25 00:02 UTC — Underfall's new start of the climb merged
+
+- Merged whole: 0af43a2a. My gate on the line 2fe80267: PASS 1,235 s
+  (build 557 s), 3,661 passed, TIMING OK.
+- The climb starts straight at the fall: grass, two steps, the first
+  rest and an 8 m lift in one line. A slide down a wall over 20 m up
+  counts as a fall (a wrong jump at the fall costs 3 to 6 s, was 12).
+  Clean climb 53.3 to 56.3 s.
+- Not walked blind (held to the week's reset). Known: a mossy stone
+  by the bank reads as a step; the fall is still straight ahead at the
+  lift's top; a 63 degree turn at the second rest; the Dual mage a
+  metre left can miss. "Click to take the mouse" covers the hunter's
+  first line on the page: Systems', next week.
+- Next in the gate: Look's offer 33 (e276d3ad), the kill and six
+  kinds of hit.
+
+## 2026-12-25 00:18 UTC — Look's offer 33 merged: the kill and six kinds of hit
+
+- Merged whole: e276d3ad. My gate on the line a414212f: PASS 763 s,
+  3,663 passed, TIMING OK.
+- The kill is drawn its own way; cut, blunt, pierce, from below,
+  lightning and finisher each have their own burst. Which move is
+  which kind: `docs/world/look22/hits/README.md`, for the owner to
+  correct. The tree's roots repainted.
+- With this the owner's ask for the week is on the line: the HUD,
+  damage numbers, thin bars, hit reactions.
+- NOT done: the burst starts a frame or two after the number; on the
+  page only a cut and a hammer were seen; frame time in a crowd of
+  hits is not measured; no person has played any of it; no page load
+  of this merged head.
+- The fleet is stopped for the week. Open for the reset (26 Dec
+  01:00Z): blind walks of the new climb start, the teacher and the
+  tree; the pool (waits on the owner in Creature's session);
+  "Click to take the mouse" over the hunter's first line; the great
+  fall's frame cost; the Shelf.
