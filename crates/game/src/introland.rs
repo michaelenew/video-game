@@ -590,22 +590,49 @@ fn growth_mesh(end: f32) -> Tris {
         let n = (from.distance(to) / 3.0).ceil().max(1.0) as u32;
         let side = (to - from).normalize().perp();
         let edge = |k: u32, s: f32| {
-            let along = from.lerp(to, k as f32 / n as f32) + side * (noise(Vec2::new(k as f32 / 4.0, 0.3), seed) - 0.5) * 1.6;
+            let along = from.lerp(to, k as f32 / n as f32)
+                + side * (noise(Vec2::new(k as f32 / 4.0, 0.3), seed) - 0.5) * 1.6;
             let ragged = 0.65 + 0.7 * hash(k * 2 + u32::from(s > 0.0), seed);
             let p = along + side * s * wide * 0.5 * ragged;
             Vec3::new(p.x, ground(p.x, p.y) + y, p.y)
         };
         for k in 0..n {
-            out.quad(edge(k, -1.0), edge(k, 1.0), edge(k + 1, 1.0), edge(k + 1, -1.0), colour);
+            out.quad(
+                edge(k, -1.0),
+                edge(k, 1.0),
+                edge(k + 1, 1.0),
+                edge(k + 1, -1.0),
+                colour,
+            );
         }
     };
-    strip(Vec2::new(-90.0, 7.0), Vec2::new(46.0, 5.0), 6.5, 0.015, [0.41, 0.38, 0.21], 120);
+    strip(
+        Vec2::new(-90.0, 7.0),
+        Vec2::new(46.0, 5.0),
+        6.5,
+        0.015,
+        [0.41, 0.38, 0.21],
+        120,
+    );
     for (z, seed) in [(5.2, 121), (8.4, 122)] {
-        strip(Vec2::new(-90.0, z), Vec2::new(42.0, z - 1.0), 0.55, 0.03, [0.35, 0.28, 0.17], seed);
+        strip(
+            Vec2::new(-90.0, z),
+            Vec2::new(42.0, z - 1.0),
+            0.55,
+            0.03,
+            [0.35, 0.28, 0.17],
+            seed,
+        );
     }
     // The creature's trail from an earlier passing: a torn band healing
     // over, its lips thrown up and grown green again.
-    let old = [Vec2::new(-90.0, 34.0), Vec2::new(-35.0, 21.0), Vec2::new(5.0, 17.0), Vec2::new(45.0, 22.0), Vec2::new(90.0, 36.0)];
+    let old = [
+        Vec2::new(-90.0, 34.0),
+        Vec2::new(-35.0, 21.0),
+        Vec2::new(5.0, 17.0),
+        Vec2::new(45.0, 22.0),
+        Vec2::new(90.0, 36.0),
+    ];
     for (k, w) in old.windows(2).enumerate() {
         strip(w[0], w[1], 4.6, 0.022, [0.37, 0.30, 0.18], 123 + k as u32);
         strip(w[0], w[1], 1.8, 0.035, [0.27, 0.20, 0.13], 130 + k as u32);
@@ -618,28 +645,61 @@ fn growth_mesh(end: f32) -> Tris {
         let foot = Vec3::new(p.x, ground(p.x, p.y), p.y);
         // A clod or a tipped old sod.
         let h = 0.25 + 0.5 * hash(n, 143);
-        out.prism(foot - Vec3::Y * 0.1, foot + Vec3::new((hash(n, 144) - 0.5) * 0.8, h, side * 0.4), 0.55 + 0.5 * hash(n, 145), 0.2, 5, if n % 3 == 0 { DIRT } else { TURF });
+        out.prism(
+            foot - Vec3::Y * 0.1,
+            foot + Vec3::new((hash(n, 144) - 0.5) * 0.8, h, side * 0.4),
+            0.55 + 0.5 * hash(n, 145),
+            0.2,
+            5,
+            if n % 3 == 0 { DIRT } else { TURF },
+        );
     }
     // Tussocks by the track: clumps of blades.
     for n in 0..110u32 {
         let side = if n % 2 == 0 { 1.0 } else { -1.0 };
-        let p = Vec2::new(-50.0 + 110.0 * hash(n, 150), 6.5 + side * (3.6 + 5.0 * hash(n, 151)));
+        let p = Vec2::new(
+            -50.0 + 110.0 * hash(n, 150),
+            6.5 + side * (3.6 + 5.0 * hash(n, 151)),
+        );
         let foot = Vec3::new(p.x, ground(p.x, p.y), p.y);
         for k in 0..4u32 {
             let lean = Vec3::new(hash(n * 4 + k, 152) - 0.5, 0.0, hash(n * 4 + k, 153) - 0.5);
             let h = 0.3 + 0.3 * hash(n * 4 + k, 154);
-            out.prism(foot + lean * 0.3, foot + lean * 0.8 + Vec3::Y * h, 0.09, 0.0, 3, if n % 3 == 0 { [0.55, 0.52, 0.27] } else { TURF });
+            out.prism(
+                foot + lean * 0.3,
+                foot + lean * 0.8 + Vec3::Y * h,
+                0.09,
+                0.0,
+                3,
+                if n % 3 == 0 { [0.55, 0.52, 0.27] } else { TURF },
+            );
         }
     }
     // Tufts and small stones near the way: what goes by closest.
     for n in 0..700u32 {
         let p = Vec2::new(-90.0 + 510.0 * hash(n, 45), (hash(n, 46) - 0.5) * 110.0);
-        if to_river(p) < 9.0 || p.distance(HOLE) < HOLE_RADIUS + 2.0 || (p.x > lo.x - 1.0 && p.x < hi.x + 1.0 && p.y.abs() < hi.y + 1.0) {
+        if to_river(p) < 9.0
+            || p.distance(HOLE) < HOLE_RADIUS + 2.0
+            || (p.x > lo.x - 1.0 && p.x < hi.x + 1.0 && p.y.abs() < hi.y + 1.0)
+        {
             continue;
         }
         let foot = Vec3::new(p.x, ground(p.x, p.y), p.y);
         let h = 0.18 + 0.3 * hash(n, 47);
-        out.prism(foot, foot + Vec3::new(hash(n, 48) - 0.5, 1.0, 0.0) * h, 0.22, 0.0, 3, if n % 5 == 0 { ROCK } else if n % 2 == 0 { TURF } else { GRASS2 });
+        out.prism(
+            foot,
+            foot + Vec3::new(hash(n, 48) - 0.5, 1.0, 0.0) * h,
+            0.22,
+            0.0,
+            3,
+            if n % 5 == 0 {
+                ROCK
+            } else if n % 2 == 0 {
+                TURF
+            } else {
+                GRASS2
+            },
+        );
     }
     // Fallen rock under the walls, and stones by the river.
     for n in 0..260u32 {
@@ -1082,7 +1142,12 @@ pub fn setup(
     );
     let crack = add(flat);
     let mut wedge = Tris::default();
-    wedge.tri(Vec3::ZERO, Vec3::new(1.05, 0.0, 0.5), Vec3::new(1.05, 0.0, -0.5), [0.05, 0.03, 0.03]);
+    wedge.tri(
+        Vec3::ZERO,
+        Vec3::new(1.05, 0.0, 0.5),
+        Vec3::new(1.05, 0.0, -0.5),
+        [0.05, 0.03, 0.03],
+    );
     let wedge = add(wedge);
     let mut bank = Tris::default();
     bank.prism(
@@ -1240,12 +1305,21 @@ impl Land {
                 let dir = (mid - at).normalize();
                 let near = dir.y > 0.45;
                 let lip = if near { 0.7 } else { 1.7 };
-                self.bank(out, a, b, if near { 1.4 } else { 2.6 }, lip * open * (0.7 + 0.6 * hash(i, 84)));
+                self.bank(
+                    out,
+                    a,
+                    b,
+                    if near { 1.4 } else { 2.6 },
+                    lip * open * (0.7 + 0.6 * hash(i, 84)),
+                );
                 if i % 5 != 4 {
                     // Thrown up hard, then settling where it stays.
                     let k = smooth(when, when + 0.3, t);
                     let fall = smooth(when + 0.3, when + 0.9, t);
-                    let up = k * (1.3 - 0.45 * fall) * (0.7 + 0.45 * hash(i, 85)) * if near { 0.5 } else { 1.0 };
+                    let up = k
+                        * (1.3 - 0.45 * fall)
+                        * (0.7 + 0.45 * hash(i, 85))
+                        * if near { 0.5 } else { 1.0 };
                     let size = if near {
                         Vec3::new(1.8, 0.6, 3.0)
                     } else {
@@ -1292,10 +1366,17 @@ impl Land {
                     let seed = n * 61 + i * 2 + u32::from(side > 0.0);
                     let off = dir.perp() * side;
                     let e = p + off * (1.5 + 0.6 * hash(seed, 91));
-                    self.bank(out, e - dir * 1.8, e + dir * (0.6 + 1.2 * hash(seed, 89)), 1.1, 0.35 * k + 0.2 * hash(seed, 92));
+                    self.bank(
+                        out,
+                        e - dir * 1.8,
+                        e + dir * (0.6 + 1.2 * hash(seed, 89)),
+                        1.1,
+                        0.35 * k + 0.2 * hash(seed, 92),
+                    );
                     if hash(seed, 88) > 0.3 {
                         let up = k * (1.0 - 0.45 * fall) * (0.45 + 0.45 * hash(seed, 93));
-                        let size = Vec3::new(1.6 + 1.4 * hash(seed, 94), 0.4, 2.4 + 1.4 * hash(seed, 95));
+                        let size =
+                            Vec3::new(1.6 + 1.4 * hash(seed, 94), 0.4, 2.4 + 1.4 * hash(seed, 95));
                         self.slab(out, seed, Vec3::new(e.x, 0.12, e.y), off, size, up);
                     }
                 }

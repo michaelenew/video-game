@@ -742,7 +742,10 @@ impl Step {
         };
         let off = self.planted(lift, left, GROUND + self.toe_rise);
         let on = self.planted(s - self.cycle, left, self.contact_height);
-        let (from, to) = (1.0 - ease(u / 0.22), ease((u - 1.0 + self.run_in) / self.run_in));
+        let (from, to) = (
+            1.0 - ease(u / 0.22),
+            ease((u - 1.0 + self.run_in) / self.run_in),
+        );
         for i in 0..3 {
             at[i] += (off[i] - at[i]) * from;
             at[i] += (on[i] - at[i]) * to;

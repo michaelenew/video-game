@@ -46,7 +46,11 @@ fn main() {
     // The other fighter out of the way of a straight run down the middle.
     w.players[1].pos.z = sim::Fx::from_raw(w.players[1].pos.z.raw() + (6 << 16));
     for i in 0..(30 + running + 90) {
-        let keys = if (30..30 + running).contains(&i) { Input::W } else { 0 };
+        let keys = if (30..30 + running).contains(&i) {
+            Input::W
+        } else {
+            0
+        };
         let before = w.clone();
         w.advance([Input::looking_at(keys, 0, 0), Input::new(0)]);
         let frame = view::interpolate(&before, &w, 1.0);
