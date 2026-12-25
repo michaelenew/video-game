@@ -24,7 +24,8 @@
 //! it** for a quarter of a second, in place: no new mark, nothing brighter (the
 //! owner, 2026-12-25: the strokes it had told of damage while looking away, but
 //! pulled the eye off the animal while looking at it. "Players that know what
-//! to look for have the information but it's not distracting").
+//! to look for have the information but it's not distracting"). **A miss
+//! changes nothing** (the same day).
 
 use bevy::prelude::*;
 use view::interpolate;
