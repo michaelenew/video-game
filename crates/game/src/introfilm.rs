@@ -533,8 +533,11 @@ enum Tone {
     Line,
     Bear,
     Turf,
+    Far,
+    FarTurf,
+    FarPlate,
 }
-const TONES: usize = 18;
+const TONES: usize = 21;
 const COLOURS: [[f32; 4]; TONES] = [
     [0.34, 0.43, 0.21, 1.0],
     [0.40, 0.46, 0.22, 1.0],
@@ -554,6 +557,9 @@ const COLOURS: [[f32; 4]; TONES] = [
     [0.82, 0.70, 0.46, 1.0],
     [0.82, 0.92, 1.0, 0.55],
     [0.28, 0.38, 0.17, 1.0],
+    [0.36, 0.27, 0.20, 1.0],
+    [0.34, 0.44, 0.24, 1.0],
+    [0.46, 0.37, 0.52, 1.0],
 ];
 
 #[derive(Resource)]
@@ -597,6 +603,8 @@ fn setup(
                 0.6
             } else if i == Tone::Bear as usize {
                 0.5
+            } else if i >= Tone::Far as usize {
+                0.22
             } else {
                 0.0
             };
@@ -1275,14 +1283,14 @@ fn the_back(s: &mut Scene, t: f32) {
         let y = -h + h * 1.7 * up + 1.5 * (t * 3.0 + n as f32).sin() * (1.0 - up);
         let at = Vec3::new(x, y - h * 0.4, z);
         let turn = Quat::from_euler(EulerRot::XYZ, (hash(n, 102) - 0.5) * 0.4, (hash(n, 103) - 0.5) * 0.3, -0.45);
-        let tone = if n % 2 == 0 { Tone::Plate } else { Tone::Plate2 };
+        let tone = if n % 2 == 0 { Tone::FarPlate } else { Tone::FarPlate };
         s.boxed(tone, at, Vec3::new(14.0, h * 1.6, 9.6), turn);
         s.boxed(Tone::Stone, at + turn * Vec3::Y * h * 0.82, Vec3::new(10.0, h * 0.2, 7.0), turn);
-        s.bar(Form::Spike, Tone::Plate, at + turn * Vec3::Y * h * 0.8, at + turn * Vec3::new(4.0, h * 1.5, 0.0), 4.0);
+        s.bar(Form::Spike, Tone::FarPlate, at + turn * Vec3::Y * h * 0.8, at + turn * Vec3::new(4.0, h * 1.5, 0.0), 4.0);
         // Turf and trees sliding off it.
         let slide = ramp(t, 41.0 + 3.0 * hash(n, 104), 47.0);
         let turf = at + turn * Vec3::new(7.5, h * (0.75 - 1.1 * slide), 0.0);
-        s.boxed(Tone::Turf, turf, Vec3::new(1.5, 6.0, 7.5), turn);
+        s.boxed(Tone::FarTurf, turf, Vec3::new(1.5, 6.0, 7.5), turn);
         for k in 0..2u32 {
             let foot = turf + Vec3::new(1.0, 2.0 - 3.0 * k as f32, (k as f32 - 0.5) * 5.0);
             let tip = foot + Vec3::new(2.0 + 5.0 * slide, 5.0 - 4.0 * slide, hash(n, 105 + k) * 3.0);
@@ -1299,12 +1307,12 @@ fn the_back(s: &mut Scene, t: f32) {
             let late = ramp(t, 39.8 + 2.0 * hash(n, 112), 46.5);
             let at = Vec3::new(x, -h * 0.6 + h * 1.0 * late, z);
             let turn = Quat::from_euler(EulerRot::XYZ, -side * 0.5 * late, hash(n, 113) * 0.5, (hash(n, 114) - 0.5) * 0.3);
-            s.boxed(Tone::Earth, at, Vec3::new(11.0, h, 13.0), turn);
-            s.boxed(Tone::Turf, at + turn * Vec3::Y * h * 0.52, Vec3::new(11.2, 1.2, 13.2), turn);
+            s.boxed(Tone::Far, at, Vec3::new(11.0, h, 13.0), turn);
+            s.boxed(Tone::FarTurf, at + turn * Vec3::Y * h * 0.52, Vec3::new(11.2, 1.2, 13.2), turn);
             let top = at + turn * Vec3::Y * h * 0.6;
             s.bar(Form::Rod, Tone::DarkWood, top, top + turn * Vec3::Y * 5.0, 0.7);
             if n % 3 == 0 {
-                s.boxed(Tone::Plate, at + Vec3::new(0.0, h * 0.2, side * 9.0), Vec3::new(12.0, h * 1.5, 8.0), turn);
+                s.boxed(Tone::FarPlate, at + Vec3::new(0.0, h * 0.2, side * 9.0), Vec3::new(12.0, h * 1.5, 8.0), turn);
             }
         }
     }
