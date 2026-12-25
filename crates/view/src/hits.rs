@@ -4,7 +4,7 @@
 //! lot ... I actually like the numbers too. Show me a mockup with both").
 //! Behind one switch, `--hits` ([`Show`]), and off without it: every hit
 //! throws its number up beside the body it struck, a bigger blow a bigger
-//! number, so nine fast hits are a column. The crosshair answers too: a tick
+//! number, so nine fast hits are a column. The crosshair answers too: it warms
 //! for a hit, a small opening for a swing that met nothing. The body's own
 //! reaction is Look's, and the creatures' bars go slim (`bars::SLIM`).
 //!
@@ -119,8 +119,8 @@ pub const HEAVY: f32 = 0.6;
 /// last one and fades over the end of it.
 pub const TOTAL_STAND: u32 = 48;
 pub const TOTAL_FADE: u32 = 12;
-/// The crosshair's tick for a hit, and its opening for a miss.
-pub const TICK: u32 = 9;
+/// How long the crosshair is warm after a hit, and its opening for a miss.
+pub const TICK: u32 = 16;
 pub const MISS: u32 = 14;
 
 // The straight rise it replaces, kept to be compared (`--hits rise`).
@@ -625,7 +625,8 @@ impl Hits {
         })
     }
 
-    /// The crosshair's tick for a hit, one as it lands and falling to nought.
+    /// How warm the crosshair is for a hit, one as it lands and falling to
+    /// nought.
     pub fn tick(&self) -> f32 {
         fading(self.hit, self.frame, TICK)
     }
