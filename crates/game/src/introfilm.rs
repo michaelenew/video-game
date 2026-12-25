@@ -19,7 +19,10 @@ use sim::input::Input as SimInput;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Fx, V3, World};
 
-use super::{ArmsMesh, Fighter, MainCamera, Sim, aim_from_radians, platform};
+use super::{
+    ArmsMesh, BeamMesh, BoltMesh, DiscMesh, Fighter, MainCamera, Sim, SpellMesh,
+    aim_from_radians, platform,
+};
 
 const FPS: f32 = 15.0;
 const LENGTH: f32 = 55.0;
@@ -479,9 +482,10 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
             (26.7, [-0.05, -0.16, 5.2, 1.9]),
             (38.8, [-0.05, -0.16, 5.2, 1.9]),
             (40.4, [-0.05, -0.20, 5.2, 1.9]),
-            (42.0, [2.90, -0.06, 5.0, 1.8]),
-            (43.8, [3.05, 0.02, 5.0, 1.8]),
-            (45.4, [0.00, -0.20, 5.4, 2.2]),
+            (42.0, [2.90, 0.08, 5.0, 1.8]),
+            (43.8, [3.05, 0.16, 5.0, 1.6]),
+            (45.6, [3.12, 0.20, 5.0, 1.6]),
+            (46.5, [0.00, -0.22, 6.0, 2.6]),
             (48.0, [0.00, -0.10, 5.4, 2.0]),
             (49.2, [0.05, 0.22, 5.4, 1.8]),
             (50.8, [0.00, -0.05, 5.4, 2.0]),
@@ -526,12 +530,22 @@ fn camera(film: Res<Film>, mut cam: Query<&mut Transform, With<MainCamera>>) {
 fn cast_looks(
     film: Res<Film>,
     mut arms: Query<(&ArmsMesh, &mut Visibility)>,
+    mut spells: Query<
+        &mut Visibility,
+        (
+            Or<(With<SpellMesh>, With<DiscMesh>, With<BeamMesh>, With<BoltMesh>)>,
+            Without<ArmsMesh>,
+        ),
+    >,
     mut bodies: Query<(&Fighter, &mut Transform)>,
 ) {
     for (a, mut seen) in &mut arms {
         if a.owner == RECRUIT {
             *seen = Visibility::Hidden;
         }
+    }
+    for mut seen in &mut spells {
+        *seen = Visibility::Hidden;
     }
     let t = film.t;
     let turning = (heading(t + 0.2) - heading(t - 0.2)) / 0.4;
@@ -640,8 +654,8 @@ const COLOURS: [[f32; 4]; TONES] = [
     [0.28, 0.38, 0.17, 1.0],
     [0.36, 0.27, 0.20, 1.0],
     [0.34, 0.44, 0.24, 1.0],
-    [0.34, 0.24, 0.42, 1.0],
-    [0.34, 0.33, 0.41, 1.0],
+    [0.28, 0.21, 0.33, 1.0],
+    [0.27, 0.26, 0.31, 1.0],
     [0.15, 0.45, 1.0, 0.18],
 ];
 
@@ -690,7 +704,7 @@ fn setup(
             } else if i == Tone::Bear as usize || i == Tone::BearRim as usize {
                 1.1
             } else if (Tone::Far as usize..=Tone::FarGrey as usize).contains(&i) {
-                0.14
+                0.09
             } else {
                 0.0
             };
@@ -1437,63 +1451,76 @@ fn irons(s: &mut Scene, t: f32) {
 /// The rest of it: the back, the same beast as the tail, along one long
 /// curved ridge, and the ground going up on both sides.
 fn the_back(s: &mut Scene, t: f32) {
-    let up = ramp(t, 39.6, 46.0);
-    if up <= 0.0 {
+    if t <= 39.6 {
         return;
     }
-    // The ridge: few and huge plates, each lapped over the next.
-    let spot = |u: f32| Vec3::new(-92.0 - 55.0 * u * u, 0.0, 190.0 * u);
+    let rise = 0.12 + 0.88 * ((t - 39.6) / 8.4).clamp(0.0, 1.0);
+    let spot = |u: f32| Vec3::new(-150.0 + 14.0 * u * u, 0.0, 165.0 * u);
     for n in 0..11u32 {
-        let u = (n as f32 - 5.0) / 5.2;
-        let h = 46.0 * (1.0 - 0.72 * u * u);
+        let u = (n as f32 - 5.0) / 5.3;
+        let h = 108.0 * (1.0 - 0.68 * u * u);
         let along = (spot(u + 0.05) - spot(u - 0.05)).normalize();
-        let turn = Quat::from_rotation_arc(Vec3::Z, along) * Quat::from_rotation_x(-0.17);
-        let breathe = 1.2 * (t * 2.2 + n as f32 * 0.7).sin() * (1.0 - up);
-        let at = spot(u) + Vec3::Y * (-h - 4.0 + (h + 2.0) * up + breathe);
+        let turn = Quat::from_rotation_arc(Vec3::Z, along) * Quat::from_rotation_x(-0.2);
+        // Each slides against its neighbours and heaves.
+        let slide = along * 5.0 * (t * 0.9 + n as f32 * 2.3).sin();
+        let heave = 3.0 * (t * 1.7 + n as f32 * 1.3).sin();
+        let at = spot(u) + slide + Vec3::Y * (-h - 6.0 + (h + 6.0) * rise + heave);
         let tone = if n % 2 == 0 { Tone::FarPlate } else { Tone::FarGrey };
-        // The plate's dark edge, the hide under it, and the plate.
-        s.put(Form::Shell, Tone::Dark, Transform { translation: at + turn * Vec3::new(0.0, -0.5, -2.2), rotation: turn, scale: Vec3::new(39.0, h, 46.0) });
-        s.put(Form::Shell, Tone::Far, Transform { translation: at - Vec3::Y * 4.0, rotation: turn, scale: Vec3::new(30.0, h * 0.9, 50.0) });
-        s.put(Form::Shell, tone, Transform { translation: at, rotation: turn, scale: Vec3::new(38.0, h, 46.0) });
-        // A lower row on the near flank, lapping the upper one.
-        s.put(Form::Shell, if n % 2 == 0 { Tone::FarGrey } else { Tone::FarPlate }, Transform {
-            translation: at + turn * Vec3::new(12.0, -h * 0.1, 16.0),
-            rotation: turn * Quat::from_rotation_z(-0.3),
-            scale: Vec3::new(22.0, h * 0.62, 34.0),
-        });
-        let crest = at + turn * Vec3::new(0.0, h * 0.92, -4.0);
-        s.bar(Form::Spike, Tone::Far, crest, crest + turn * Vec3::new(0.0, h * 0.24, -9.0), 7.0);
-        // Turf torn and hanging at its foot, trees with it.
-        let slide = ramp(t, 41.0 + 3.0 * hash(n, 104), 47.5);
-        for k in 0..2u32 {
-            let z = (k as f32 - 0.5) * 18.0 + 6.0 * (hash(n, 105 + k) - 0.5);
-            let foot = at + turn * Vec3::new(21.0 + 5.0 * slide, 0.0, z);
-            let high = foot + Vec3::Y * (h * (0.34 - 0.2 * slide) * hash(n, 107 + k).max(0.4));
-            let tip = turn * Quat::from_rotation_z(0.35 + 0.5 * slide + (hash(n, 108 + k) - 0.5) * 0.5);
-            s.boxed(Tone::FarTurf, high, Vec3::new(1.2, 8.0, 11.0), tip);
-            s.boxed(Tone::Far, high - tip * Vec3::X * 1.2, Vec3::new(1.4, 7.0, 9.5), tip);
-            let root = high + tip * Vec3::new(1.0, 1.0, 0.0);
-            let top = root + tip * Vec3::new(5.0, 3.0, 1.0);
-            s.bar(Form::Rod, Tone::DarkWood, root, top, 0.7);
-            s.ball(Tone::FarTurf, top, Vec3::splat(3.2));
+        s.put(Form::Shell, Tone::Dark, Transform { translation: at + turn * Vec3::new(0.0, -1.0, -3.0), rotation: turn, scale: Vec3::new(46.0, h, 46.0) });
+        s.put(Form::Shell, tone, Transform { translation: at, rotation: turn, scale: Vec3::new(44.0, h, 46.0) });
+        // Rows lower on the near flank, lapping like roof tiles.
+        for (row, high) in [(1.0f32, 0.66f32), (2.0, 0.36)] {
+            let other = if (n + row as u32) % 2 == 0 { Tone::FarPlate } else { Tone::FarGrey };
+            let low = at + turn * Vec3::new(10.0 * row, 0.0, 14.0 * row) - slide * 0.6;
+            let tilt = turn * Quat::from_rotation_z(-0.1 * row);
+            s.put(Form::Shell, Tone::Dark, Transform { translation: low + tilt * Vec3::new(0.0, -0.8, -2.5), rotation: tilt, scale: Vec3::new(33.0, h * high, 34.0) });
+            s.put(Form::Shell, other, Transform { translation: low, rotation: tilt, scale: Vec3::new(31.0, h * high, 34.0) });
+        }
+        let crest = at + turn * Vec3::new(0.0, h * 0.95, -6.0);
+        s.bar(Form::Spike, Tone::Far, crest, crest + turn * Vec3::new(0.0, h * 0.09, -8.0), 6.0);
+        // Turf in sheets and whole trees coming off it, small beside it.
+        for k in 0..5u32 {
+            let seed = n * 5 + k;
+            let fall = ((t - 40.0) * (0.16 + 0.1 * hash(seed, 150)) + hash(seed, 151)).fract();
+            let z = (hash(seed, 152) - 0.5) * 34.0;
+            let high = (h * rise - 6.0).max(4.0);
+            let from = Vec3::new(spot(u).x + 30.0 + 18.0 * fall, high * (0.35 + 0.55 * hash(seed, 153)) * (1.0 - fall * fall), spot(u).z + z);
+            let turn = Quat::from_euler(EulerRot::XYZ, fall * 2.0 * (hash(seed, 154) - 0.5), hash(seed, 155) * 6.0, fall * 2.5);
+            if k < 2 {
+                s.boxed(Tone::FarTurf, from, Vec3::new(9.0, 1.0, 7.0), turn);
+                s.boxed(Tone::Far, from - turn * Vec3::Y, Vec3::new(8.0, 1.0, 6.0), turn);
+            } else {
+                let top = from + turn * Vec3::Y * 5.0;
+                s.bar(Form::Rod, Tone::DarkWood, from, top, 0.8);
+                s.ball(Tone::FarTurf, top, Vec3::splat(3.4));
+            }
         }
     }
-    // Both sides of the furrow, a long way out: the country swelling up.
+    // Both sides of the furrow: more of it breaking up through torn turf.
     for side in [-1.0f32, 1.0] {
-        for n in 0..11u32 {
-            let x = -80.0 + n as f32 * 22.0;
-            let z = side * (70.0 + 12.0 * hash(n, 110));
-            let h = 16.0 + 14.0 * hash(n, 111);
-            let late = ramp(t, 39.8 + 2.0 * hash(n, 112), 46.5);
-            let turn = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2 + (hash(n, 113) - 0.5) * 0.4);
-            let at = Vec3::new(x, -h - 1.0 + h * late, z);
-            s.put(Form::Shell, if n % 3 == 1 { Tone::Far } else { Tone::FarTurf }, Transform { translation: at, rotation: turn, scale: Vec3::new(46.0, h, 34.0) });
-            if n % 4 == 2 {
-                // Plate showing through where the turf has split.
-                s.put(Form::Shell, Tone::FarPlate, Transform { translation: at + Vec3::Y * h * 0.14, rotation: turn, scale: Vec3::new(20.0, h, 22.0) });
+        for n in 0..12u32 {
+            let x = -100.0 + n as f32 * 20.0;
+            let z = side * (72.0 + 10.0 * hash(n, 110));
+            let h = 22.0 + 18.0 * hash(n, 111);
+            let late = ramp(t, 39.8 + 2.0 * hash(n, 112), 48.0);
+            let turn = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_x(-0.16 + 0.1 * (hash(n, 113) - 0.5));
+            let at = Vec3::new(x, -h - 2.0 + (h + 1.0) * late, z);
+            let tone = if n % 2 == 0 { Tone::FarPlate } else { Tone::FarGrey };
+            s.put(Form::Shell, Tone::Dark, Transform { translation: at + turn * Vec3::new(0.0, -0.6, -2.0), rotation: turn, scale: Vec3::new(38.0, h, 27.0) });
+            s.put(Form::Shell, tone, Transform { translation: at, rotation: turn, scale: Vec3::new(36.0, h, 27.0) });
+            // The turf torn: sheets still lying on the near flank and the foot.
+            for k in 0..3u32 {
+                let a = 0.25 + 0.5 * k as f32 * hash(n, 160 + k);
+                let slid = ramp(t, 43.0 + 2.0 * hash(n, 165 + k), 49.0) * 0.2;
+                let a = (a - slid).max(0.08);
+                let inward = -side;
+                let p = Vec3::new(x + (hash(n, 170 + k) - 0.5) * 16.0, at.y + h * a.sin() * 1.02, z + inward * 18.5 * a.cos());
+                let lie = Quat::from_rotation_x(side * (1.35 - a)) * Quat::from_rotation_y(hash(n, 175 + k) - 0.5);
+                s.boxed(Tone::FarTurf, p, Vec3::new(8.0, 0.8, 6.0), lie);
+                if k == 0 {
+                    s.bar(Form::Rod, Tone::DarkWood, p, p + lie * Vec3::Y * 5.0, 0.7);
+                }
             }
-            let top = at + Vec3::new(0.0, h * 0.9, -side * 6.0);
-            s.bar(Form::Rod, Tone::DarkWood, top, top + Vec3::new(3.0 * (hash(n, 114) - 0.5), 7.0, -side * 3.0), 0.8);
         }
     }
 }
