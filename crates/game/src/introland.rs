@@ -1836,16 +1836,6 @@ pub fn setup(
             add(t)
         })
         .collect();
-    let mut pale = Tris::default();
-    pale.prism(
-        Vec3::new(0.0, 0.0, -0.5),
-        Vec3::new(0.0, 0.0, 0.5),
-        0.5,
-        0.36,
-        4,
-        [0.80, 0.63, 0.41],
-    );
-    let lip = add(pale);
     let mut tree = Tris::default();
     tree.tree(Vec3::ZERO, 8.0, false, 0.5);
     let trees = add(tree);
@@ -1894,16 +1884,51 @@ pub fn setup(
         [0.05, 0.03, 0.03],
     );
     let wedge = add(wedge);
+    // A lip of torn earth a metre across and long: its crest ragged, its
+    // faces broken, clods fallen off it.
     let mut bank = Tris::default();
-    bank.prism(
-        Vec3::new(0.0, 0.0, -0.5),
-        Vec3::new(0.0, 0.0, 0.5),
-        0.5,
-        0.42,
-        5,
-        [0.32, 0.23, 0.15],
-    );
+    let across = |k: u32| {
+        let z = k as f32 / 8.0 - 0.5
+            + if k == 0 || k == 8 {
+                0.0
+            } else {
+                (hash(k, 280) - 0.5) * 0.09
+            };
+        let high = 0.16 + 0.42 * hash(k, 281) * if k % 2 == 0 { 1.0 } else { 0.55 };
+        [
+            Vec3::new(-0.42 - 0.3 * hash(k, 282), -0.05, z),
+            Vec3::new(-0.12 - 0.2 * hash(k, 283), high * 0.7, z),
+            Vec3::new((hash(k, 284) - 0.5) * 0.3, high, z),
+            Vec3::new(0.28 + 0.24 * hash(k, 285), -0.05, z),
+        ]
+    };
+    let tones = [
+        [0.36, 0.25, 0.15],
+        [0.27, 0.18, 0.11],
+        [0.42, 0.30, 0.18],
+        [0.20, 0.14, 0.09],
+    ];
+    for k in 0..8u32 {
+        let (a, b) = (across(k), across(k + 1));
+        for i in 0..3 {
+            let tone = |n: u32| tones[(hash(k * 6 + i as u32 * 2 + n, 286) * 3.99) as usize];
+            bank.tri(a[i], b[i + 1], b[i], tone(0));
+            bank.tri(a[i], a[i + 1], b[i + 1], tone(1));
+        }
+        if k % 2 == 0 {
+            let at = Vec3::new(if k % 4 == 0 { -0.75 } else { 0.62 }, 0.0, a[0].z);
+            bank.prism(
+                at - Vec3::Y * 0.05,
+                at + Vec3::new(0.05, 0.14 + 0.1 * hash(k, 287), 0.02),
+                0.13,
+                0.05,
+                4,
+                tones[(k % 3) as usize],
+            );
+        }
+    }
     let block = add(bank);
+    let lip = block.clone();
     commands.insert_resource(Land {
         root,
         paint,
