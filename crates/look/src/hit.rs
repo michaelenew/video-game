@@ -15,6 +15,16 @@
 
 use sim::Class;
 
+/// **A fighter struck pales less than a creature** (the lead, 2026-12-26):
+/// he stays readable, his own colours and folds seen, only lifted. How far
+/// toward pale, a light blow's and a hard one's.
+pub const FIGHTER_PALE: [f32; 2] = [0.4, 0.6];
+/// What he is lifted with, at the whole of the way: his lit colours this much
+/// brighter again, and as much of his own colours given out by themselves, so
+/// that the side away from the sun lifts too and keeps its hue.
+pub const FIGHTER_TINT: f32 = 1.0;
+pub const FIGHTER_GLOW: f32 = 5.0;
+
 /// The six kinds of blow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

@@ -291,7 +291,10 @@ fn ready(
             base.reflectance = 0.12;
             let skin = skins.add(still::skin(base));
             rigs.looks[owner].push(skin.clone());
-            swap.insert(MeshMaterial3d(skin));
+            swap.insert((
+                MeshMaterial3d(skin),
+                crate::hitfx::Of::new(crate::hitfx::Who::Fighter(owner)),
+            ));
         } else {
             let made = inks.add(ink::ink(base, Ink::shadow()));
             if let Body::Copy(c) = body {
