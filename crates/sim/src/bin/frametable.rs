@@ -143,8 +143,7 @@ fn main() {
                 .filter(|(slot, m)| sim::moves::reaver::cashes(*slot as u8) && m.damage > 0)
                 .map(|(_, m)| {
                     let whole = Fx::from_int(m.damage).mul(full).to_int();
-                    let pop =
-                        sim::pops::Pop::new(0, 1, m.damage, whole, t::mark_cap(), 0, Fx::ONE);
+                    let pop = sim::pops::Pop::new(0, 1, m.damage, whole, t::mark_cap(), 0, Fx::ONE);
                     let dealt = pop.map_or(whole, |p| m.damage + i32::from(p.total));
                     format!("{} {dealt}", m.name)
                 })
