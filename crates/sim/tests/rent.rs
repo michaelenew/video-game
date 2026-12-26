@@ -3,7 +3,7 @@
 //! metres, and the water of each fall stands at its notch.
 
 use sim::arena::Material;
-use sim::underfall::layout::{self, SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
+use sim::underfall::layout::{self, ROOF_TOP, SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_UNDER};
 use sim::underfall::rent;
 
 /// The lid's boxes, in whole metres: `[x0, x1, z0, z1]`.
@@ -15,7 +15,7 @@ fn lid() -> Vec<[i32; 4]> {
             s.material == Material::Rock
                 && matches!(s.shape, sim::arena::Shape::Box)
                 && m(s.min.y) == SHELF_UNDER
-                && m(s.max.y) == SHELF_TOP
+                && m(s.max.y) == ROOF_TOP
         })
         .map(|s| [m(s.min.x), m(s.max.x), m(s.min.z), m(s.max.z)])
         .collect()

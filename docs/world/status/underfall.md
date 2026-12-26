@@ -769,3 +769,11 @@ and Look's climb lights are on the line (49a08112). Next: the blind walks after 
 
 No worker running, nothing unpushed. 0af43a2a is in the coordinator's gate. **First next**, when called: that gate's result; the blind walks (after 26 Dec
 01:00Z); then the low hill's west shoulder and rest 6's shoulder. Waiting on the owner: low hill or tall; the hunter's two lines and the salve.
+
+## THE BOWL IS ON THE MAP (12-26, 03:05Z) -- NOT PASSING, NOT OFFERED
+
+One map: the bowl (`underfall/bowl.rs`) is `Plan::upper`, the roof tops out at `layout::ROOF_TOP` (180), both holes are open. Climb out, walk the bowl, fall in at
+either hole and live: tested. **18 sim tests fail** (2,537 pass, at 65396418): 3 on `arena::ground_among` (Engine: from inside the pit it returns the top of what stands
+on the bowl), 15 that ask for the pit's floor from y 500 or 1000 (Creature's: ask from 130). **For a green base use eb6d314a or the line.** Costs: a step on the
+bowl 30 to 39 us (22 to 25 before), in the pit unchanged; map 16.4 MB (9.8). Waiting for: Engine's mend, the long mound, falling water; Look's open day (their
+`forms` find the lid by `SHELF_TOP`: now `ROOF_TOP`). Next here: the shaping (`docs/world/bowl30/README.md`, "Wrong, the land's"), near third first.

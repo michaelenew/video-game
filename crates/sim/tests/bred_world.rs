@@ -183,7 +183,7 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
     let near = sim::tuning::bred_near();
     let idle = [Input::default(); 2];
     let stand = |w: &mut World, x: Fx, z: Fx| {
-        let at = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+        let at = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(130), z)), z);
         w.players[0].pos = at;
         w.players[1].pos = at;
     };
@@ -328,7 +328,7 @@ fn nobody_wakes_at_the_start_and_a_fighter_coming_wakes_the_nearest_and_leaving_
     let t = w.terrain();
     let home = world::home_in(HUNTER, w.map_origin(), &t);
     let (x, z) = (home.x, home.z.sub(Fx::from_int(3)));
-    w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+    w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(130), z)), z);
     w.advance(idle);
     assert_eq!(
         w.bred.slot_of(HUNTER).map(|s| w.bred.live[s].kind),
@@ -345,7 +345,7 @@ fn nobody_wakes_at_the_start_and_a_fighter_coming_wakes_the_nearest_and_leaving_
     w.advance(idle);
     assert!(w.bred.live.iter().all(|l| !l.here()), "they did not rest");
     // Back it comes, whole.
-    w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+    w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(130), z)), z);
     w.advance(idle);
     assert!(w.bred.slot_of(HUNTER).is_some());
 
@@ -355,7 +355,7 @@ fn nobody_wakes_at_the_start_and_a_fighter_coming_wakes_the_nearest_and_leaving_
     assert!(w.bred.slain >> HUNTER & 1 == 1);
     w.players[0].pos = V3::new(Fx::from_int(0), Fx::from_int(45), Fx::from_int(-20));
     w.advance(idle);
-    w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+    w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(130), z)), z);
     w.advance(idle);
     assert!(w.bred.slot_of(HUNTER).is_none(), "the dead woke again");
 }
@@ -517,7 +517,7 @@ fn an_awake_swarm_is_its_count_of_members_the_same_every_time_and_never_in_a_sol
             }
         }
         for (x, z) in spots {
-            let y = ground.floor_below(V3::new(x, Fx::from_int(500), z));
+            let y = ground.floor_below(V3::new(x, Fx::from_int(130), z));
             let mut at = l;
             at.x = x.raw();
             at.y = y.raw();
@@ -654,7 +654,7 @@ fn a_frame_in_the_wood_with_creatures_awake_allocates_nothing() {
     let (x, z) = homes::home(k);
     let t = w.terrain();
     let (px, pz) = (Fx::from_int(x), Fx::from_int(z - 6));
-    w.players[0].pos = V3::new(px, t.floor_below(V3::new(px, Fx::from_int(500), pz)), pz);
+    w.players[0].pos = V3::new(px, t.floor_below(V3::new(px, Fx::from_int(130), pz)), pz);
     for f in 0..60 {
         w.advance(script(f));
     }
@@ -1155,7 +1155,7 @@ fn a_clinger_wakes_on_the_face_and_drops_on_a_fighter_walking_beneath() {
         w.players[1].health = 0;
         let t = w.terrain();
         let o = w.map_origin();
-        let floor_at = |x: Fx, z: Fx| t.floor_below(V3::new(x, Fx::from_int(500), z));
+        let floor_at = |x: Fx, z: Fx| t.floor_below(V3::new(x, Fx::from_int(130), z));
         // A fighter on the floor below the face, a step out from it, who
         // walks along its foot from one side to beneath the creature and
         // stays there.
@@ -1270,7 +1270,7 @@ fn a_wound_outlasts_a_rest() {
     let origin = w.map_origin();
     let idle = [Input::default(); 2];
     let stand = |w: &mut World, x: Fx, z: Fx| {
-        let at = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+        let at = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(130), z)), z);
         w.players[0].pos = at;
         w.players[1].pos = at;
     };
@@ -1474,7 +1474,7 @@ fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
         let mut at = home.add(way.scale(Fx::from_int(metres)));
         at.y = w
             .terrain()
-            .floor_below(V3::new(at.x, Fx::from_int(1000), at.z));
+            .floor_below(V3::new(at.x, Fx::from_int(130), at.z));
         let l = &mut w.bred.live[other];
         (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
         let health = i32::from(l.health);
@@ -1530,7 +1530,7 @@ fn a_curious_scavenger_eats_goes_home_and_still_fights() {
         let mut at = home.add(way.scale(Fx::from_int(20)));
         at.y = w
             .terrain()
-            .floor_below(V3::new(at.x, Fx::from_int(1000), at.z));
+            .floor_below(V3::new(at.x, Fx::from_int(130), at.z));
         // The fighter well behind it, so that nobody is by either.
         let far = home.sub(way.scale(Fx::from_int(30)));
         w.players[0].pos = far;

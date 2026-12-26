@@ -1,0 +1,187 @@
+//! Play the scripted hunter against the quarry's tail, and say how it goes.
+//!
+//!     cargo run --release -p hunt --bin quarryfight
+//!     cargo run --release -p hunt --bin quarryfight -- --class champion --fights 4
+//!
+//! A row is a class played one way: `beginner` and `normal`
+//! (`hunt::duel::Level`), `plan` (as well as the plan can), and `heedless`
+//! (the plan, which never dodges, jumps or steps aside). Each fight is a seed
+//! and a starting distance, up to `--limit` frames (180 s).
+//!
+//! `--crew` sends all five that move at it at once, friendly fire off, and
+//! says who did what and who fell. `--times 3` gives the tail three times its
+//! health and each plate three times its worth, to ask what a crew's animal
+//! would need; it changes nothing that is committed.
+
+use hunt::duel::Level;
+use hunt::quarry::{self, CrewFight, Fight, How};
+use sim::oven::Scalar;
+
+const STANDOFFS: [i32; 4] = [14, 20, 28, 36];
+
+fn arg(flag: &str) -> Option<String> {
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == flag {
+            return args.next();
+        }
+    }
+    None
+}
+
+fn main() {
+    if let Some(times) = arg("--times").and_then(|n| n.parse::<i32>().ok()) {
+        for knob in [Scalar::QuarryHealth, Scalar::QuarryPlateTakes] {
+            let raw = sim::oven::scalar(knob);
+            sim::oven::set_scalar(knob, raw * times);
+        }
+    }
+    let fights: u32 = arg("--fights").and_then(|n| n.parse().ok()).unwrap_or(20);
+    let limit: u32 = arg("--limit")
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(60 * 180);
+    let only = arg("--class").map(|n| n.to_lowercase());
+    let players: [(&str, How); 4] = [
+        (
+            "beginner",
+            How {
+                by: Some(Level::Beginner.skill()),
+                heedless: false,
+            },
+        ),
+        (
+            "normal",
+            How {
+                by: Some(Level::Normal.skill()),
+                heedless: false,
+            },
+        ),
+        ("plan", How::default()),
+        (
+            "heedless",
+            How {
+                by: None,
+                heedless: true,
+            },
+        ),
+    ];
+    if std::env::args().any(|a| a == "--crew") {
+        crews(&players, fights, limit);
+        return;
+    }
+    println!(
+        "| class | player | won | lost | unfinished | s (all fights) | taken | dealt | plates off | cracked, still on | swings | hits | dodges / jumps | hurt by: burst, slam body, shake, sweep |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    for class in sim::class::MOVERS {
+        if only
+            .as_ref()
+            .is_some_and(|n| !class.name().to_lowercase().contains(n))
+        {
+            continue;
+        }
+        for (name, how) in players {
+            let all: Vec<Fight> = (0..fights)
+                .map(|k| {
+                    let at = STANDOFFS[k as usize % STANDOFFS.len()];
+                    quarry::play(class, how, k / STANDOFFS.len() as u32, at, limit)
+                })
+                .collect();
+            let n = all.len().max(1) as f32;
+            let mean = |f: fn(&Fight) -> f32| all.iter().map(f).sum::<f32>() / n;
+            let won = all.iter().filter(|f| f.won).count();
+            let lost = all.iter().filter(|f| f.lost).count();
+            let total: i32 = all.iter().map(|f| f.taken).sum();
+            let share = |i: usize| 100 * all.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
+            println!(
+                "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {}%, {}%, {}%, {}% |",
+                class.name(),
+                all.len() - won - lost,
+                mean(|f| f.frames as f32 / 60.0),
+                mean(|f| f.taken as f32),
+                mean(|f| f.dealt as f32),
+                mean(|f| f.broken as f32),
+                mean(|f| f.cracked as f32),
+                mean(|f| f.swings as f32),
+                mean(|f| f.landed as f32),
+                mean(|f| f.dodges as f32),
+                mean(|f| f.jumps as f32),
+                share(0),
+                share(1),
+                share(2),
+                share(3),
+            );
+        }
+    }
+}
+
+/// The crew's hunts, a table of fights and one of who did what in them.
+fn crews(players: &[(&str, How)], fights: u32, limit: u32) {
+    let all: Vec<(&str, Vec<CrewFight>)> = players
+        .iter()
+        .map(|&(name, how)| {
+            let played = (0..fights)
+                .map(|k| {
+                    let at = STANDOFFS[k as usize % STANDOFFS.len()];
+                    quarry::play_crew(how, k / STANDOFFS.len() as u32, at, limit)
+                })
+                .collect();
+            (name, played)
+        })
+        .collect();
+    println!(
+        "| crew | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|---|");
+    let mean = |v: &mut dyn Iterator<Item = f32>| {
+        let (mut sum, mut n) = (0.0, 0);
+        for x in v {
+            (sum, n) = (sum + x, n + 1);
+        }
+        sum / n.max(1) as f32
+    };
+    let down = |f: &CrewFight| f.fell.iter().flatten().count() as f32;
+    for (name, played) in &all {
+        let won = played.iter().filter(|f| f.won).count();
+        let lost = played.iter().filter(|f| f.lost).count();
+        println!(
+            "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} |",
+            played.len() - won - lost,
+            mean(&mut played.iter().map(|f| f.frames as f32 / 60.0)),
+            mean(
+                &mut played
+                    .iter()
+                    .filter(|f| f.won)
+                    .map(|f| f.frames as f32 / 60.0)
+            ),
+            mean(&mut played.iter().map(|f| f.broken as f32)),
+            mean(&mut played.iter().map(|f| f.dealt as f32)),
+            mean(&mut played.iter().filter(|f| f.won).map(down)),
+            played.iter().map(|f| f.running).max().unwrap_or(0),
+        );
+    }
+    println!();
+    println!(
+        "| crew | class | share of the damage | fell, of the fights | at (s, mean) | share of the blows aimed |"
+    );
+    println!("|---|---|---|---|---|---|");
+    for (name, played) in &all {
+        let dealt: u32 = played.iter().flat_map(|f| f.by).sum();
+        let aimed: u32 = played.iter().flat_map(|f| f.at).sum();
+        for (i, class) in quarry::CREW.iter().enumerate() {
+            println!(
+                "| {name} | {} | {}% | {} | {:.0} | {}% |",
+                class.name(),
+                100 * played.iter().map(|f| f.by[i]).sum::<u32>() / dealt.max(1),
+                played.iter().filter(|f| f.fell[i].is_some()).count(),
+                mean(
+                    &mut played
+                        .iter()
+                        .filter_map(|f| f.fell[i])
+                        .map(|f| f as f32 / 60.0)
+                ),
+                100 * played.iter().map(|f| f.at[i]).sum::<u32>() / aimed.max(1),
+            );
+        }
+    }
+}

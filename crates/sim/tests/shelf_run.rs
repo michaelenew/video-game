@@ -57,6 +57,22 @@ fn is_at(w: &World, kind: usize) -> Option<V3> {
 /// An animal of it asleep on a frame, with the one it is about alive or long
 /// dead: on the map.
 fn asleep(kind: usize, frame: i32, hunted: bool) -> bw::Live {
+    asleep_on(
+        sim::breed::senses::Surroundings::OPEN.place,
+        kind,
+        frame,
+        hunted,
+    )
+}
+
+/// The same, standing on a given ground: the world's own, where it is to be
+/// told from one awake there (the bowl's ground is not the lid's flat top).
+fn asleep_on(
+    place: &dyn sim::breed::place::Place,
+    kind: usize,
+    frame: i32,
+    hunted: bool,
+) -> bw::Live {
     let mut pool = bw::Pool::NONE;
     pool.on = true;
     if !hunted {
@@ -64,8 +80,7 @@ fn asleep(kind: usize, frame: i32, hunted: bool) -> bw::Live {
         pool.slain = 1 << foe;
         pool.wounds[0] = 1 << (2 * foe);
     }
-    let open = sim::breed::senses::Surroundings::OPEN.place;
-    pool.resting(kind, frame, V3::ZERO, open, true).unwrap()
+    pool.resting(kind, frame, V3::ZERO, place, true).unwrap()
 }
 
 /// Where it is asleep on a frame: its walk along the score.
@@ -106,7 +121,9 @@ fn off_line(line: &[(i32, i32)], x: f32, z: f32) -> f32 {
 /// it breaks. `half` is half the body's length.
 /// `run`: one of the run's, which stops at the reeds.
 fn breaks(x: f32, z: f32, half: f32, run: bool) -> Option<&'static str> {
-    if x > -36.0 - half {
+    // North of the camp's ground; the quarrel is south of it, on the bowl's
+    // open middle.
+    if x > -36.0 - half && z > 420.0 {
         return Some("the climb-out's");
     }
     if x < -325.0 {
@@ -301,11 +318,12 @@ fn from_the_way_the_cast_is_there_and_awake_is_as_asleep() {
                 let p = shown(&w, k).unwrap();
                 near = near.min(flat(p, here));
                 let Some(slot) = w.bred.slot_of(k) else {
-                    assert_eq!(p, point(k, frame));
+                    assert_eq!(p, asleep_on(&w.terrain(), k, frame, true).pos());
                     continue;
                 };
                 awake[i] += 1;
-                let (l, r) = (w.bred.live[slot], asleep(k, frame, true));
+                let l = w.bred.live[slot];
+                let r = asleep_on(&w.terrain(), k, frame, true);
                 if frame >= run::CYCLE {
                     let far = flat(p, r.pos());
                     assert!(far < 0.25, "{at:?}: U{k} {far} m off at {frame}");
@@ -627,9 +645,9 @@ const SOUTH: [Over; 5] = [
         "the middle",
         [
             (-19000, 60000),
-            (-15500, 45000),
-            (-13000, 28000),
-            (-10800, 11000),
+            (-8000, 42000),
+            (-5500, 25000),
+            (-6000, 13000),
             (-9200, 5000),
         ],
         18,
@@ -638,9 +656,9 @@ const SOUTH: [Over; 5] = [
         "the west side",
         [
             (-19000, 60000),
-            (-16000, 45000),
-            (-16000, 28000),
-            (-12500, 11000),
+            (-8500, 42000),
+            (-8500, 25000),
+            (-6500, 12000),
             (-9200, 5000),
         ],
         17,
@@ -649,34 +667,34 @@ const SOUTH: [Over; 5] = [
         "the east side",
         [
             (-19000, 60000),
-            (-9500, 45000),
-            (-9000, 28000),
-            (-9000, 11000),
-            (-9000, 7000),
+            (-3000, 42000),
+            (-1500, 25000),
+            (-2000, 13000),
+            (-3000, 9500),
         ],
-        16,
+        14,
     ),
     (
         "from the climb-out",
         [
-            (-3820, 57220),
-            (-5000, 45000),
-            (-5200, 30000),
-            (-5600, 19500),
+            (-3800, 57200),
+            (-4500, 45000),
+            (-4000, 30000),
+            (-4500, 19500),
             (-9000, 7000),
         ],
-        4,
+        18,
     ),
     (
         "from the mountain's foot",
         [
-            (-30000, 57000),
-            (-24500, 42000),
-            (-22000, 34000),
-            (-17500, 20000),
+            (-28000, 56000),
+            (-21500, 42000),
+            (-16400, 31000),
+            (-10000, 17000),
             (-9200, 5000),
         ],
-        3,
+        2,
     ),
 ];
 
