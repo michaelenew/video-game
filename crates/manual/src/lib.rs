@@ -1325,6 +1325,10 @@ pub const SECTIONS: &[Section] = &[
                 "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
             ),
             e(
+                "SHOT_CART_GUNNER=1",
+                "With --cart, the cart starts open with player one between its engines. A capture hook only.",
+            ),
+            e(
                 "SHOT_AIM_PLATE=<n>",
                 "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
             ),

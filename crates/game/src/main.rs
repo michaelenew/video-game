@@ -337,17 +337,8 @@ fn cart_at_the_quarry(w: &mut World) {
     let root = w.bred.live[0].pos();
     let at = w.players[0].pos;
     w.put_cart(at, sim::Fx::ratio(1, 4));
-    w.cart.opening = true;
-    w.cart.open = sim::tuning::cart_open_frames() as u16;
-    let engine = sim::cart_shape::ENGINES[0];
-    // Between the two engines, where the camera behind has room.
-    let stand = w.cart.at(sim::V3::new(
-        engine.x.sub(sim::Fx::ratio(14, 10)),
-        engine.y,
-        sim::Fx::ZERO,
-    ));
-    w.players[0].pos = stand;
-    let d = root.sub(stand);
+    man_the_engines(w);
+    let d = root.sub(w.players[0].pos);
     w.players[0].facing = sim::V3::new(d.x, sim::Fx::ZERO, d.z).normalized();
     // `SHOT_STRIP=0,1,2`: those plates are off already.
     if let Some(plates) = platform::env("SHOT_STRIP") {
@@ -385,7 +376,27 @@ fn cart_world(opts: &platform::Options, dummy: Dummy) -> World {
             w.cart.lashed |= 1 << (i % MAX_PLAYERS as u8);
         }
     }
+    // `SHOT_CART_GUNNER=1`: the cart starts open with player one at its
+    // engines. A screenshot hook only.
+    if platform::env("SHOT_CART_GUNNER").is_some() {
+        man_the_engines(&mut w);
+    }
     if w.seats > 2 { w } else { seated(w, dummy) }
+}
+
+/// Open the cart and stand player one between its engines, looking ahead.
+fn man_the_engines(w: &mut World) {
+    w.cart.opening = true;
+    w.cart.open = sim::tuning::cart_open_frames() as u16;
+    let engine = sim::cart_shape::ENGINES[0];
+    // Between the two engines, where the camera behind has room.
+    let stand = w.cart.at(sim::V3::new(
+        engine.x.sub(sim::Fx::ratio(14, 10)),
+        engine.y,
+        sim::Fx::ZERO,
+    ));
+    w.players[0].pos = stand;
+    w.players[0].facing = w.cart.axes().0;
 }
 
 fn main() {
@@ -8549,6 +8560,19 @@ struct MainThread;
 // A Bevy system's parameter list *is* its dependency declaration: every entry
 // is something the scheduler has to know this system touches. Splitting one to
 // get under a count would split the system, which is the opposite of the point.
+/// `SHOT_CART_TOW=x,z`: an iron that bites the ground is towed at that many
+/// metres a second, for a picture of the cart dragged before the quarry runs.
+/// A screenshot hook only.
+fn tow_for_a_picture(sim: &mut Sim) {
+    if let Some(v) = platform::env("SHOT_CART_TOW") {
+        let mut it = v.split(',').filter_map(|v| v.trim().parse::<i32>().ok());
+        if let (Some(x), Some(z)) = (it.next(), it.next()) {
+            let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z));
+            sim.cur.tow_irons(sim::V3::new(x, sim::Fx::ZERO, z));
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn tick_sim(
     keys: Res<ButtonInput<KeyCode>>,
@@ -8574,6 +8598,7 @@ fn tick_sim(
     mut coach: ResMut<tutorial::Coach>,
     opening: Res<opening::Hold>,
 ) {
+    tow_for_a_picture(&mut sim);
     // A hall follows the class you are playing (`tutorial::steer`).
     tutorial::steer(&mut sim, &mut coach);
     // A won hunt is the player's trophy (world W1), whoever's machine it was
@@ -9142,16 +9167,6 @@ fn tick_sim(
                 .tuning(sim.tunes.next());
             let was = sim.cur.frame;
             online::step(&mut sim, local, &mut scape, &mut keeping, &mut coach);
-            // `SHOT_CART_TOW=x,z`: an iron that bites the ground is towed at
-            // that many metres a second, for a picture of the cart dragged
-            // before the quarry runs. A screenshot hook only.
-            if let Some(v) = platform::env("SHOT_CART_TOW") {
-                let mut it = v.split(',').filter_map(|v| v.trim().parse::<i32>().ok());
-                if let (Some(x), Some(z)) = (it.next(), it.next()) {
-                    let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z));
-                    sim.cur.tow_irons(sim::V3::new(x, sim::Fx::ZERO, z));
-                }
-            }
             // A knob asked for goes off the queue once a frame was made with
             // it; a tick the line held back carries it again.
             if sim.cur.frame != was {
