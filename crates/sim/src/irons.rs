@@ -347,6 +347,50 @@ impl World {
         )
     }
 
+    /// **Which socket of the quarry's an iron from engine `k` would reach**,
+    /// laid by `seat` looking `look`, as things stand: what a gunner sees down
+    /// the engine before letting go. Changes nothing.
+    pub(crate) fn iron_would_bite(&self, k: usize, seat: usize, look: Input) -> Option<usize> {
+        let ground = self.terrain();
+        let path = self.iron_aim(k, seat, look, &ground);
+        let field = stones::gather(&self.players);
+        let scene = Scene {
+            stones: &field,
+            players: &self.players,
+            effects: &self.effects,
+            quarry: &self.monsters,
+            critters: &self.critters,
+            bred: self.bred_view(),
+            arena: &ground,
+        };
+        // Flown leg by leg as it will be, since where the iron stands when it
+        // strikes is what says which plate it has struck.
+        let (mut at, way, mut flown) = (path.from, path.dir(), Fx::ZERO);
+        while flown.raw() < t::cart_iron_range().raw() {
+            let step = t::cart_iron_speed()
+                .mul(DT)
+                .min(t::cart_iron_range().sub(flown));
+            if step.raw() <= 0 {
+                break;
+            }
+            let leg = aim::Path {
+                from: at,
+                to: at.add(way.scale(step)),
+            };
+            if let Some(met) = aim::iron_meets(leg, t::cart_iron_girth(), seat as u8, &scene) {
+                let Contact::Bred { slot, .. } = met else {
+                    return None;
+                };
+                let l = &self.bred.live[slot];
+                let n = quarry::is(l)
+                    .then(|| quarry::piece_at(l, leg.from.add(way.scale(met.dist()))))?;
+                return quarry::socket(l, n).map(|_| n);
+            }
+            (at, flown) = (leg.to, flown.add(step));
+        }
+        None
+    }
+
     fn turn_engine(&mut self, k: usize, inputs: &[Input; MAX_PLAYERS], ground: &Terrain) {
         if self.cart.openness().raw() < Fx::ONE.raw() {
             return;

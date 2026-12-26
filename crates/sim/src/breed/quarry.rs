@@ -301,6 +301,12 @@ impl Tail {
         self.now.frame
     }
 
+    /// **Which way it is laying itself**, turns, and how far off: what its
+    /// wind-up shows.
+    pub fn aimed_at(&self) -> (Fx, Fx) {
+        (self.now.aim, self.now.far)
+    }
+
     /// The seat it is after.
     pub fn after(&self) -> usize {
         self.after as usize
@@ -990,6 +996,16 @@ pub fn laid_over(l: &Live, lift: Fx) -> Live {
 /// been lifted.
 pub fn lies_at(l: &Live) -> Fx {
     l.pos().y.add(Tail::of(l).risen()[1])
+}
+
+/// **It as its wind-up says it will be `frames` from now**, going on with what
+/// it is doing: what somebody who has read it expects.
+pub fn foreseen(l: &Live, frames: i32) -> Live {
+    let mut tail = Tail::of(l);
+    tail.now.frame += frames;
+    let mut l = *l;
+    tail.keep(&mut l);
+    l
 }
 
 /// **The socket under plate `n`**, once it is off: where an iron holds.

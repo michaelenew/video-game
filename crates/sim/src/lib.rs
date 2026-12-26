@@ -62,6 +62,7 @@ pub mod reachcheck;
 pub mod region;
 pub mod replay;
 pub mod salvage;
+pub mod scene;
 pub mod search;
 pub mod shadow;
 pub mod shelf;
