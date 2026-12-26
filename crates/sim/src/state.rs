@@ -2290,16 +2290,8 @@ impl World {
         self.heave = crate::heave::Heave::begin(crate::heave::RANGE_LINE, self.frame);
         let here = self.terrain();
         let origin = self.map_origin();
-        let (at, way) = crate::heave::along(crate::heave::RANGE_LINE, Fx::from_int(50));
-        let across = V3::new(way.z.neg(), Fx::ZERO, way.x);
         for (i, p) in self.players.iter_mut().enumerate() {
-            // Six metres to one side of the line and then the other, each
-            // pair further along it.
-            let side = Fx::from_int(6 * (i as i32 % 2 * 2 - 1));
-            let spot = at
-                .sub(origin)
-                .add(across.scale(side))
-                .add(way.scale(Fx::from_int(4 * (i as i32 / 2))));
+            let spot = crate::heave::range_spot(i).sub(origin);
             let up = here.over_the_lower(spot.x, spot.z);
             p.pos = V3::new(spot.x, here.floor_below(up), spot.z);
             p.vel = V3::ZERO;

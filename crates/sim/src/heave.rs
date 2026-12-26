@@ -133,6 +133,27 @@ static RANGE_CROSSINGS: [Crossing; 3] = [
     },
 ];
 
+/// Where the seats stand on the trial line: centimetres along it, and to one
+/// side or the other of it.
+static RANGE_SPOTS: [(i32, i32); MAX_PLAYERS] = [
+    (5000, -600),
+    (5000, 600),
+    (5400, -600),
+    (5400, 600),
+    (5800, -600),
+    (5800, 600),
+    (6200, -600),
+    (6200, 600),
+];
+
+/// Where seat `seat` stands to try the trial line, on the map.
+pub(crate) fn range_spot(seat: usize) -> V3 {
+    let (s, off) = RANGE_SPOTS[seat];
+    let (at, way) = along(RANGE_LINE, Fx::ratio(s, 100));
+    let across = V3::new(way.z.neg(), Fx::ZERO, way.x);
+    at.add(across.scale(Fx::ratio(off, 100)))
+}
+
 /// The lines there are. [`Heave::line`] is one more than the index.
 static LINES: [Line; 1] = [Line {
     points: &RANGE_POINTS,
@@ -376,13 +397,13 @@ fn holds(r: i64, size: i64, at: &Off, bends: i64) -> bool {
     most <= bends * 2
 }
 
-fn plate_of(laid: &Laid, id0: (i64, i64), c0: (i64, i64), bends: i64) -> Plate {
-    let (id1, c1) = nearest(c0.0, c0.1, 1);
-    let (id2, c2) = nearest(c1.0, c1.1, 2);
-    let (id3, c3) = nearest(c2.0, c2.1, 3);
+fn plate_of(laid: &Laid, here: (i64, i64), at_here: (i64, i64), bends: i64) -> Plate {
+    let (second, at_second) = nearest(at_here.0, at_here.1, 1);
+    let (third, at_third) = nearest(at_second.0, at_second.1, 2);
+    let (fourth, at_fourth) = nearest(at_third.0, at_third.1, 3);
     let small = Plate {
-        c: c0,
-        id: hash(id0.0, id0.1, 100),
+        c: at_here,
+        id: hash(here.0, here.1, 100),
         stands: None,
     };
     // The biggest that holds. **A piece waits for the whole it is a piece of**:
@@ -390,7 +411,11 @@ fn plate_of(laid: &Laid, id0: (i64, i64), c0: (i64, i64), bends: i64) -> Plate {
     // whether it holds, so nothing of it moves, and what breaks off it starts
     // no sooner than that.
     let mut from = 0;
-    for (id, c, level) in [(id3, c3, 3), (id2, c2, 2), (id1, c1, 1)] {
+    for (id, c, level) in [
+        (fourth, at_fourth, 3),
+        (third, at_third, 2),
+        (second, at_second, 1),
+    ] {
         // A bow narrower than a plate never lifts it whole.
         if SIZES[level] > laid.widest {
             continue;
@@ -411,7 +436,7 @@ fn plate_of(laid: &Laid, id0: (i64, i64), c0: (i64, i64), bends: i64) -> Plate {
         }
     }
     let stands = laid
-        .off(c0.0, c0.1, laid.widest)
+        .off(at_here.0, at_here.1, laid.widest)
         .filter(|at| at.d < at.wide)
         .map(|at| Stand {
             at,
@@ -441,21 +466,21 @@ pub fn remember(on: bool) {
 
 /// The plate at a map point near the line `line`.
 fn plate_under(line: u8, laid: &Laid, x: i64, z: i64) -> Plate {
-    let (id0, c0) = nearest(x, z, 0);
+    let (square, middle) = nearest(x, z, 0);
     let bends = t::heave_bend().raw();
-    let slot = (hash(id0.0, id0.1, 55) >> (32 - KEPT.trailing_zeros())) as usize;
+    let slot = (hash(square.0, square.1, 55) >> (32 - KEPT.trailing_zeros())) as usize;
     let remember = REMEMBER.get();
     if remember {
         let kept = MEMORY.with_borrow(|m| m[slot]);
         if let Some((l, b, ix, iz, plate)) = kept
-            && (l, b, ix, iz) == (line, bends, id0.0, id0.1)
+            && (l, b, ix, iz) == (line, bends, square.0, square.1)
         {
             return plate;
         }
     }
-    let plate = plate_of(laid, id0, c0, bends as i64);
+    let plate = plate_of(laid, square, middle, bends as i64);
     if remember {
-        MEMORY.with_borrow_mut(|m| m[slot] = Some((line, bends, id0.0, id0.1, plate)));
+        MEMORY.with_borrow_mut(|m| m[slot] = Some((line, bends, square.0, square.1, plate)));
     }
     plate
 }
