@@ -1109,3 +1109,28 @@ fn a_rollback_over_a_grab_a_throw_and_a_stone_lands_where_it_did() {
     run(&mut w, 30);
     assert_eq!(climb(&mut saved.clone()), first);
 }
+
+/// A round begins on the line, as the first did, and not at the plane's marks.
+#[test]
+fn a_new_round_begins_as_the_first_did() {
+    let first = range(MOVERS[0]);
+    let mut w = first.clone();
+    run(&mut w, 900);
+    w.players[1].health = 0;
+    let frames = (0..2000).find(|_| {
+        w.advance(idle());
+        w.players[0].rounds_won == 1 && w.players[1].health > 0
+    });
+    assert!(frames.is_some(), "no new round");
+    for seat in 0..2 {
+        assert_eq!(w.players[seat].pos, first.players[seat].pos, "seat {seat}");
+        assert_eq!(w.players[seat].facing, first.players[seat].facing, "seat {seat}");
+    }
+    assert_eq!(w.heave.line, RANGE_LINE);
+    assert_eq!(w.heave.head(), first.heave.head());
+    // And it sets out again.
+    run(&mut w, 300);
+    let mut again = first.clone();
+    run(&mut again, 300);
+    assert_eq!(w.heave.head(), again.heave.head());
+}

@@ -3574,6 +3574,11 @@ impl World {
                 }
             }
         }
+        // Trying broken ground, a round begins as the first did: the fighters
+        // beside the line and the burrower setting out.
+        if self.heave.line != 0 {
+            self.set_the_heave_range();
+        }
     }
 
     /// Advance exactly one tick. This is the whole simulation.
