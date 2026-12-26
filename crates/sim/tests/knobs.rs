@@ -64,6 +64,12 @@ const LEVEL_DATA: &[&str] = &[
     // units, sized against the real jumps measured by
     // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
     "course.rs",
+    // **The challenge courses** (`targetcourses.rs`): where each target
+    // stands, how big, what breaks it and in which wave -- level data, run by
+    // `tests/targets.rs` and `hunt`'s players.
+    "targetcourses.rs",
+    // The yard they are run in is an arena table like any other.
+    "yard.rs",
     // **The one-minute climb** (`underfall/seam.rs`): where its rests and
     // slabs stand, how big and how high, in centimetres of the map -- level
     // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.

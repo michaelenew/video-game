@@ -300,6 +300,9 @@ pub fn place(id: ArenaId) -> Option<&'static Place> {
     if let Some(p) = crate::underfall::place(id) {
         return Some(p);
     }
+    if crate::harrow::is(id) {
+        return Some(&crate::harrow::PLACE);
+    }
     Some(match id {
         ArenaId::HEARTH => &arena::hearth::PLACE,
         ArenaId::RING => &arena::ring::PLACE,
@@ -331,7 +334,7 @@ pub fn place(id: ArenaId) -> Option<&'static Place> {
 /// their own ([`crate::underfall`]) and not here.
 pub fn all() -> impl Iterator<Item = &'static Place> {
     (0..crate::arena::COUNT as u8)
-        .filter(|&i| !crate::underfall::is(ArenaId(i)))
+        .filter(|&i| !crate::underfall::is(ArenaId(i)) && !crate::harrow::is(ArenaId(i)))
         .filter_map(|i| place(ArenaId(i)))
 }
 

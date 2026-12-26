@@ -132,6 +132,61 @@ fn begun(a: Action) -> bool {
 }
 
 /// Everything that sounded between `before` and `after`.
+/// **The challenge courses' targets** (`sim::targets`): a wrong blow is a
+/// dull knock of wood, a counted one a bright strike and a note, the one that
+/// breaks it higher and harder; and the last of a course rings three notes up.
+/// A restart, which makes everything whole, says nothing.
+fn targets(before: &World, after: &World, out: &mut Cues) {
+    let Some(now) = after.standing_course() else {
+        return;
+    };
+    for (was, c) in before.critters.all.iter().zip(after.critters.all.iter()) {
+        if !c.has(sim::critter::flag::TARGET) {
+            continue;
+        }
+        if sim::targets::shaking(c) > sim::targets::shaking(was) {
+            out.push(
+                Patch::Strike(Strike {
+                    weight: 0.55,
+                    sharp: 0.0,
+                    material: Material::Wood,
+                    size: 2.4,
+                }),
+                c.pos,
+            );
+        }
+        if was.health > 0 && c.health < was.health {
+            let broke = c.health <= 0;
+            out.push(
+                Patch::Strike(Strike {
+                    weight: if broke { 0.75 } else { 0.4 },
+                    sharp: 0.9,
+                    material: if broke {
+                        Material::Stone
+                    } else {
+                        Material::Shield
+                    },
+                    size: 0.6,
+                }),
+                c.pos,
+            );
+            out.push(
+                Patch::Ring(Ring {
+                    pitch: if broke { 1046.0 } else { 660.0 },
+                }),
+                c.pos,
+            );
+        }
+    }
+    let was = before.standing_course().and_then(|s| s.time);
+    if was.is_none() && now.time.is_some() {
+        let at = after.players[now.runner].pos;
+        for pitch in [523.0, 784.0, 1568.0] {
+            out.push(Patch::Ring(Ring { pitch }), at);
+        }
+    }
+}
+
 pub fn cues(before: &World, after: &World, out: &mut Cues) {
     out.clear();
     let here = after.arena.get();
@@ -488,7 +543,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     // Small bodies.
     let sp = after.critters.species.get();
     for (was, now) in before.critters.all.iter().zip(after.critters.all.iter()) {
-        if was.health <= 0 || now.health >= was.health {
+        if was.health <= 0 || now.health >= was.health || now.has(sim::critter::flag::TARGET) {
             continue;
         }
         let height = now.body(sp).height.to_f32_for_render().max(0.3);
@@ -502,6 +557,8 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             now.pos,
         );
     }
+
+    targets(before, after, out);
 
     // Things left in the world.
     for (was, now) in before.effects.iter().zip(after.effects.iter()) {
@@ -774,6 +831,14 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 rising: false,
                 weight: 0.9,
             }),
+            // The Reaver's Lever: her shadow going out, a quick rising rush.
+            // The blade and the wrench sound on their own frames, below.
+            EffectKind::Lever => Patch::Whoosh(Whoosh {
+                frames: 10,
+                size: FIGHTER,
+                rising: true,
+                weight: 0.6,
+            }),
             // Anything a later build adds speaks until it is given a voice.
             #[allow(unreachable_patterns)]
             _ => Patch::Gust(Gust {
@@ -782,6 +847,50 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             }),
         };
         out.push(patch, e.pos);
+    }
+
+    // **The Lever's blade going in, and the wrench**: on the frames they are
+    // struck (`sim::effects::LeverPhase`).
+    for (was, now) in before.effects.iter().zip(after.effects.iter()) {
+        let (Some(w), Some(e)) = (was, now) else {
+            continue;
+        };
+        if e.kind != EffectKind::Lever || w.kind != e.kind {
+            continue;
+        }
+        let at = e.home.add(e.dir);
+        let crossed = |age: u16| w.age < age && e.age >= age;
+        if crossed(sim::effects::LeverPhase::arrives()) {
+            out.push(
+                Patch::Strike(Strike {
+                    weight: 0.7,
+                    sharp: 0.9,
+                    material: Material::Plate,
+                    size: FIGHTER,
+                }),
+                at,
+            );
+        }
+        if crossed(sim::effects::LeverPhase::wrenches()) {
+            out.push(
+                Patch::Scrape(Scrape {
+                    speed: 5.0,
+                    material: Material::Plate,
+                    frames: 16,
+                    seed: 1,
+                }),
+                at,
+            );
+            out.push(
+                Patch::Strike(Strike {
+                    weight: 1.0,
+                    sharp: 0.4,
+                    material: Material::Plate,
+                    size: 3.0,
+                }),
+                at,
+            );
+        }
     }
 }
 

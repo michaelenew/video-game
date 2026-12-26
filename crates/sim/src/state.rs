@@ -23,7 +23,9 @@ use crate::class::{self, Class, Force, Form, Ghost, Mechanic, Met};
 use crate::critter::{self, Critters};
 use crate::debris::{self, MAX_DEBRIS, Shrapnel};
 use crate::dual;
-use crate::effects::{Effect, EffectKind, GRASP_ARMS, LOTUS_BLADES, MAX_EFFECTS, quarry_victim};
+use crate::effects::{
+    Effect, EffectKind, GRASP_ARMS, LOTUS_BLADES, LeverPhase, MAX_EFFECTS, quarry_victim,
+};
 use crate::fixed::Fx;
 use crate::gust::{self, Gale, MAX_GUSTS};
 use crate::hazard::{self, Floor};
@@ -1469,7 +1471,7 @@ impl Player {
     /// hit asks before it lands -- `Action::invulnerable` is only the dodge's
     /// half of it.
     pub fn untouchable(&self) -> bool {
-        self.action.invulnerable() || dual::veiled(self) || self.drawn > 0
+        self.action.invulnerable() || dual::veiled(self) || self.drawn > 0 || crossing(self)
     }
 
     /// Grey just opened: it holds for `tuning::grey_grace` before it fades.
@@ -2174,6 +2176,11 @@ impl World {
             }
         }
         w.reset_positions();
+        // **The yard of targets** is stood up with its first course, whoever
+        // built the world and however.
+        if crate::targets::is_yard(w.arena) {
+            w.stand_course(0, 0);
+        }
         // **A place of the valley that is not a creature's room is the
         // valley**: Hearth, the Ring, a reach. A room is only the valley when
         // a seam leads into it (`World::arrive`), so `--hunt` and a room's
@@ -2592,7 +2599,7 @@ impl World {
     /// still, and under the middle of the place's floor, where nothing reaches
     /// it and nothing draws it in view. What the valley has always done with
     /// a fighter nobody plays, done for every fight now there are four seats.
-    fn park_absent(&mut self) {
+    pub(crate) fn park_absent(&mut self) {
         let present = self.present();
         if present >= MAX_PLAYERS && !self.away.any() {
             return;
@@ -2648,7 +2655,11 @@ impl World {
     /// the first slot nobody holds.
     pub fn hunted(&self) -> [Option<SpeciesId>; MAX_MONSTERS] {
         let mut herd = self.monsters.map(|m| m.map(|m| m.species));
-        if let Some(pack) = self.pack.filter(|p| p.owner == pack::NONE) {
+        // The yard's targets are filed under a pack and are nobody's quarry.
+        if let Some(pack) = self
+            .pack
+            .filter(|p| p.owner == pack::NONE && !crate::targets::is_yard(self.arena))
+        {
             if let Some(free) = herd.iter_mut().find(|s| s.is_none()) {
                 *free = Some(pack.species);
             }
@@ -2747,7 +2758,8 @@ impl World {
             | Destination::Feed(_)
             | Destination::SetDown(_)
             | Destination::Grant(_)
-            | Destination::Cairn(_) => return None,
+            | Destination::Cairn(_)
+            | Destination::Course(_) => return None,
             Destination::Valley => World {
                 morphs: self.morphs,
                 ..World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
@@ -2800,7 +2812,8 @@ impl World {
     /// were none -- and always while a versus round has the classes locked
     /// ([`World::classes_locked`]): the request is not heard at all.
     fn recast(&self, wire: &[Input; MAX_PLAYERS]) -> Option<[Class; MAX_PLAYERS]> {
-        if self.classes_locked() {
+        // A course is its class's (`crate::targets`).
+        if self.classes_locked() || crate::targets::is_yard(self.arena) {
             return None;
         }
         let mut classes = self.players.map(|p| p.class);
@@ -3208,7 +3221,9 @@ impl World {
     /// hunt won, trophies, eggs, the den, the cairn's rest and travel
     /// ([`World::peaceful`]) and the class pick read.
     pub fn hunting(&self) -> bool {
-        self.creatures_here() && !self.resident() || self.quarry_here()
+        (self.creatures_here() && !self.resident() || self.quarry_here())
+            // Targets are not a fight to be won.
+            && !crate::targets::is_yard(self.arena)
     }
 
     /// **Is this a peaceful place of the valley**: the town, a reach, a room
@@ -3235,7 +3250,10 @@ impl World {
     /// false in a hunt, a peaceful place or a pick. Whether a pair may is
     /// [`World::foes`]; a hall's dummy may be struck wherever the frame is.
     fn fights(&self) -> bool {
-        !self.hunting() && !self.peaceful() && !matches!(self.phase, Phase::Picking { .. })
+        !self.hunting()
+            && !self.peaceful()
+            && !crate::targets::is_yard(self.arena)
+            && !matches!(self.phase, Phase::Picking { .. })
     }
 
     /// **The world, drafting or not** ([`World::draft`]): the game's play
@@ -3268,6 +3286,7 @@ impl World {
             && !self.valley.on
             && crate::course::of(self.arena).is_none()
             && crate::tutorial::of(self.arena).is_none()
+            && !crate::targets::is_yard(self.arena)
     }
 
     /// **Are the classes locked?** For a versus round, from the moment its
@@ -3851,6 +3870,11 @@ impl World {
             }
         }
 
+        // The yard of targets' own words (`crate::targets`): again, next,
+        // before. Taken off the wire here, so that a restart there is the
+        // course again and not a world rebuilt.
+        self.hear_the_yard(&mut wire);
+
         // The picker. A request from either side is a fresh fight, and the
         // frame it arrives on is spent building it: player one's request wins
         // if both send one on the same frame, which both machines agree on
@@ -4114,7 +4138,10 @@ impl World {
         // critter standing on one is carried by a pose that is final for this
         // frame. It sees the fighters' bodies and nothing of their buttons --
         // see `pack::Seen`.
-        if let Some(mut brain) = self.pack {
+        // The yard's targets have a pack and no mind: nothing steps them.
+        if let Some(mut brain) = self.pack
+            && !crate::targets::is_yard(self.arena)
+        {
             let seen = self.players;
             let beasts = self.monsters;
             let effects = self.effects;
@@ -5315,7 +5342,9 @@ impl World {
         // The pack's referee, with everything where it ends the frame: which
         // windups began off whose screen, and who has stood under a marker
         // how long (`pack::watch`).
-        if let Some(mut brain) = self.pack {
+        if let Some(mut brain) = self.pack
+            && !crate::targets::is_yard(self.arena)
+        {
             let field = stones::gather(&self.players);
             let ground = self.terrain();
             let signs = self.signs();
@@ -5338,6 +5367,10 @@ impl World {
         self.step_course();
         // The bowl's edge: nobody leaves it over the ridges.
         crate::underfall::bowl::hold_the_edge(self);
+        crate::harrow::hold_the_edge(self);
+        // The yard of targets, likewise: what broke this frame is counted on
+        // it.
+        self.step_the_yard(&inputs);
 
         // The valley: a death in a peaceful place is a cairn, a cairn rests
         // you, and a seam everybody is in -- or somebody has held -- takes
@@ -5421,6 +5454,7 @@ impl World {
         if matches!(self.phase, Phase::Fighting)
             && !self.peaceful()
             && crate::tutorial::of(self.arena).is_none()
+            && !crate::targets::is_yard(self.arena)
         {
             // **Last one standing.** Two fighters is the duel it always was;
             // with three or four it is everybody against everybody, and the
@@ -5573,7 +5607,7 @@ impl World {
             for &w in self.away.words() {
                 h.write_u32(w);
             }
-            if crate::course::of(self.arena).is_some() {
+            if crate::course::of(self.arena).is_some() || crate::targets::is_yard(self.arena) {
                 for r in &self.course {
                     h.write_u32(r.reached as u32 | (r.falls as u32) << 8);
                     h.write_u32(r.started);
@@ -5834,7 +5868,7 @@ impl World {
         }
         // A course's runs, only in a course: every other fight hashes exactly
         // as it did before there were any.
-        if crate::course::of(self.arena).is_some() {
+        if crate::course::of(self.arena).is_some() || crate::targets::is_yard(self.arena) {
             for r in &self.course {
                 h.write_u32(r.reached as u32 | (r.falls as u32) << 8);
                 h.write_u32(r.started);
@@ -7150,6 +7184,203 @@ impl World {
                 spawn_effect(&mut self.effects, born);
             }
             _ => {}
+        }
+    }
+
+    /// **The Lever thrown** (the Reaver's ability), on the move's first
+    /// active frame: where it goes is `aim::lever_to`'s, and everything after
+    /// is the effect's (`run_the_lever`).
+    fn throw_the_lever(&mut self, who: usize) {
+        let p = self.players[who];
+        let m = moves::get(p.class, moves::reaver::LEVER);
+        let to = {
+            let stones = stones::gather(&self.players);
+            let scene = aim::Scene {
+                stones: &stones,
+                players: &self.players,
+                effects: &self.effects,
+                quarry: &self.monsters,
+                critters: &self.critters,
+                bred: self.bred_view(),
+                arena: &self.terrain(),
+            };
+            aim::lever_to(who, p.aim_path, self.pvp(), &scene)
+        };
+        let mut born = Effect::cast(
+            EffectKind::Lever,
+            who as u8,
+            p.class,
+            moves::reaver::LEVER,
+            p.pos,
+            to.blade.sub(to.perch),
+            m.reach,
+        );
+        born.home = to.perch;
+        born.banked = to.hold.code();
+        // Off whatever she was riding: the shadow takes her.
+        self.players[who].mount = monster::NO_MOUNT;
+        spawn_effect(&mut self.effects, born);
+    }
+
+    /// **The Lever on this frame**: she is where its age puts her -- going by
+    /// her shadow, up on the body and holding to it, or going back off it --
+    /// and its two blows land on their frames. Anything that takes her out of
+    /// the move ends it where she is.
+    fn run_the_lever(&mut self, effect: &mut Effect) {
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let p = self.players[owner];
+        let age = effect.age;
+        let over = LeverPhase::over();
+        if age > over {
+            return;
+        }
+        let in_it = matches!(
+            p.action,
+            Action::Active { kind, .. } | Action::Recovery { kind, .. }
+                if kind == effect.slot
+        );
+        if !in_it || p.health <= 0 {
+            effect.age = effect.life;
+            return;
+        }
+        let arrives = LeverPhase::arrives();
+        let leaves = LeverPhase::leaves();
+        // Where the blade is: from her feet on the body.
+        if age < leaves {
+            let hold = aim::LeverHold::from_code(effect.banked);
+            let found = {
+                let stones = stones::gather(&self.players);
+                let scene = aim::Scene {
+                    stones: &stones,
+                    players: &self.players,
+                    effects: &self.effects,
+                    quarry: &self.monsters,
+                    critters: &self.critters,
+                    bred: self.bred_view(),
+                    arena: &self.terrain(),
+                };
+                match hold {
+                    aim::LeverHold::Ground | aim::LeverHold::Nobody => None,
+                    aim::LeverHold::Fighter(i) => {
+                        let i = i.min(MAX_PLAYERS - 1);
+                        (self.players[i].health > 0)
+                            .then(|| aim::lever_on_fighter(effect.pos, i, &scene))
+                            .filter(|(to, _)| aim::lever_follows(effect.home, *to, &scene))
+                    }
+                    aim::LeverHold::Plate(n) => aim::lever_on_plate(effect.pos, n, &scene),
+                }
+            };
+            if let Some((perch, blade)) = found {
+                effect.home = perch;
+                effect.dir = blade.sub(perch);
+            }
+        }
+        if age == leaves {
+            let to = {
+                let stones = stones::gather(&self.players);
+                let scene = aim::Scene {
+                    stones: &stones,
+                    players: &self.players,
+                    effects: &self.effects,
+                    quarry: &self.monsters,
+                    critters: &self.critters,
+                    bred: self.bred_view(),
+                    arena: &self.terrain(),
+                };
+                aim::lever_off(effect.pos, effect.home, &scene)
+            };
+            effect.pos = effect.home;
+            effect.home = to;
+        }
+        let at = if age < leaves {
+            let gone = Fx::ratio(age.min(arrives) as i32, arrives as i32);
+            crate::math::lerp3(effect.pos, effect.home, gone)
+        } else {
+            let back = t::lever_back().max(1);
+            let gone = Fx::ratio((age - leaves).min(back) as i32, back as i32);
+            crate::math::lerp3(effect.pos, effect.home, gone)
+        };
+        let toward = if age < leaves {
+            effect.dir
+        } else {
+            effect.pos.add(effect.dir).sub(effect.home)
+        };
+        {
+            let q = &mut self.players[owner];
+            q.pos = at;
+            q.vel = V3::ZERO;
+            q.grounded = false;
+            let toward = V3::new(toward.x, Fx::ZERO, toward.z);
+            if toward.flat_len().raw() > 0 {
+                q.facing = toward.normalized();
+            }
+        }
+        if age == arrives || age == LeverPhase::wrenches() {
+            self.lever_blow(effect);
+        }
+    }
+
+    /// **One of the Lever's two blows**, the blade going in or the wrench:
+    /// every body at the blade's point takes the effect's damage for this
+    /// frame, and the wrench levers a cracked plate of the quarry's open.
+    fn lever_blow(&mut self, effect: &mut Effect) {
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let wrench = effect.age >= LeverPhase::wrenches();
+        let part = usize::from(wrench);
+        let blade = effect.home.add(effect.dir);
+        let radius = effect.field_radius();
+        let hold = if wrench {
+            t::lever_freeze()
+        } else {
+            effect.source().hitstop
+        };
+        let from = self.players[owner].pos;
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(part, i)
+                || !self.on_the_line(i, blade, blade, radius)
+            {
+                continue;
+            }
+            effect.take_hit(part, i);
+            let q = self.players[i];
+            let (guarding, parried) = guard_against(&q, from, effect.source().unblockable);
+            let dealt = self.cut(i, effect, from, effect.damage());
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        for slot in 0..MAX_MONSTERS {
+            if self.gore_for_a_share(slot, effect, part, blade, radius, Fx::ONE) > 0 {
+                effect.take_hit(part, quarry_victim(slot));
+                if let Some(beast) = self.monsters[slot].as_mut() {
+                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                }
+                landed = true;
+            }
+        }
+        // The blade's own point, so the tail's plate it is in takes it.
+        let reach = EffectReach::Line(blade, blade, radius);
+        if self.gore_critters_by(effect, reach, Fx::ONE) > 0 {
+            landed = true;
+        }
+        if wrench
+            && matches!(
+                aim::LeverHold::from_code(effect.banked),
+                aim::LeverHold::Plate(_)
+            )
+        {
+            for slot in 0..crate::breed::world::LIVE {
+                self.bred.pry(slot, blade, t::lever_opens());
+            }
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
         }
     }
 
@@ -12715,6 +12946,24 @@ fn follow_the_shadow(p: &mut Player, input: Input) {
     }
 }
 
+/// Is she in the Lever, from its first frame to its last?
+pub fn levering(p: &Player) -> bool {
+    p.class == Class::ShadowReaver && p.action.attack_kind() == Some(moves::reaver::LEVER)
+}
+
+/// **Is she crossing by her shadow**, out or back, in the Lever? Nothing
+/// touches her then. Read off the move's own frames.
+pub fn crossing(p: &Player) -> bool {
+    let Action::Active { kind, left } = p.action else {
+        return false;
+    };
+    if p.class != Class::ShadowReaver || kind != moves::reaver::LEVER {
+        return false;
+    }
+    let age = moves::get(p.class, kind).active.saturating_sub(left) + 1;
+    age < LeverPhase::arrives() || (age >= LeverPhase::leaves() && age < LeverPhase::over())
+}
+
 /// The ability this frame's word asks this fighter for, if their class has
 /// one. A Novice has bare hands and no class's ability.
 fn asked_ability(p: &Player, input: Input) -> Option<u8> {
@@ -15377,6 +15626,7 @@ impl World {
         let p = self.players[who];
         let m = moves::get(p.class, kind);
         match kind {
+            r::LEVER => self.throw_the_lever(who),
             r::WHIRL | r::RISING_WHIRL => {
                 let was_out = shadow::of(&p).is_some_and(|s| s.is_out());
                 // **The crosshair's point is the whirl's middle**, as it is
@@ -16029,9 +16279,11 @@ impl World {
                 continue;
             }
             // The Bear swings with him: held in an impact freeze, so is it.
-            // The Twin lance is in her hands, the same.
-            if matches!(effect.kind, EffectKind::Bear | EffectKind::TwinLance)
-                && effect.age > 0
+            // The Twin lance is in her hands, the same, and the Lever is her.
+            if matches!(
+                effect.kind,
+                EffectKind::Bear | EffectKind::TwinLance | EffectKind::Lever
+            ) && effect.age > 0
                 && self
                     .players
                     .get(effect.owner as usize)
@@ -16432,6 +16684,7 @@ impl World {
             EffectKind::TwinLance => self.run_the_twin_lance(effect),
             EffectKind::Vise => self.run_the_vise(effect),
             EffectKind::Thorns => self.run_the_thorns(effect),
+            EffectKind::Lever => self.run_the_lever(effect),
             // **The Champion's full charges** (exploration 0015, C5).
             //
             // The crescent: one wide blade on its line, each body once.
@@ -18214,8 +18467,7 @@ impl World {
             raw,
             away,
             Fx::ZERO,
-            Fx::ZERO,
-        );
+            Fx::ZERO, pack::By::of(effect.owner, effect.class, effect.slot));
         if dealt > 0 && effect.spills_nothing() {
             self.credit(effect.owner, dealt);
         }
@@ -21300,8 +21552,7 @@ impl World {
             x,
             away,
             Fx::ZERO,
-            Fx::ZERO,
-        );
+            Fx::ZERO, pack::By::of(th.owner, th.class, th.slot));
         if dealt > 0 {
             self.spill(
                 th.owner,
@@ -22378,8 +22629,7 @@ impl World {
                     damage,
                     V3::ZERO,
                     Fx::ZERO,
-                    Fx::ZERO,
-                );
+                    Fx::ZERO, pack::By::of(owner, self.players[owner as usize % MAX_PLAYERS].class, SLOT_SPECIAL));
             }
         }
     }
@@ -22678,8 +22928,7 @@ impl World {
                         damage,
                         along,
                         t::shield_knockback(),
-                        Fx::ZERO,
-                    );
+                        Fx::ZERO, pack::By::of(owner as u8, thrower.class, SLOT_MECHANIC));
                     // Loaded, it knocks a small body down as it would a
                     // fighter, for the frames a fighter would lie there --
                     // **if the blow knocked it out of what it was doing at
@@ -22991,16 +23240,16 @@ impl World {
                 };
                 let dir = V3::new(dir.x, Fx::ZERO, dir.z).normalized();
                 let before = body.health as i32;
-                pack::struck(
+                let counted = pack::struck(
                     &mut brain,
                     &mut self.critters,
                     c,
                     worth,
                     dir,
                     m.knockback.abs(),
-                    m.launch.max(Fx::ZERO),
-                );
-                let dealt = before.min(worth).max(0);
+                    m.launch.max(Fx::ZERO), pack::By::of(i as u8, attacker.class, kind));
+                // A target that did not take the blow lost nothing to it.
+                let dealt = if counted { before.min(worth).max(0) } else { 0 };
                 // A link that lands on a critter -- the Hornback's bull, a
                 // gnawer -- is a landed link like any other: it confirms the
                 // string and feeds his momentum (exploration 0015).
@@ -23504,8 +23753,7 @@ impl World {
                         u.hurt_over(ground, c.pos),
                         V3::ZERO,
                         Fx::ZERO,
-                        Fx::ZERO,
-                    );
+                        Fx::ZERO, pack::By::NOBODY);
                 }
             }
         }

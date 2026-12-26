@@ -1,4 +1,4 @@
-//! The Shadow Reaver's eleven moves, and the two poses her shadow has of its own.
+//! The Shadow Reaver's twelve moves, and the two poses her shadow has of its own.
 //!
 //! ## What the class fights like
 //!
@@ -115,6 +115,7 @@ pub fn clips() -> Vec<Recipe> {
         tumble(),
         rising_whirl(),
         shuriken(),
+        lever(),
         dash(),
         ready_stance(),
     ]
@@ -1987,6 +1988,173 @@ fn rising_whirl() -> Recipe {
 
 /// Five frames of startup, three active, twelve of recovery, on foot.
 ///
+/// **The Lever**, her ability: down low into her shadow, up out of it on the
+/// body with both blades driven in, the whole weight on them, a hang, then the
+/// haul that levers the wound open -- and off it.
+///
+/// Its frames are the effect's (`sim::effects::LeverPhase`), counted from the
+/// first active frame, so the blade is in on the frame the blow lands and the
+/// haul is on the frame it wrenches.
+fn lever() -> Recipe {
+    use sim::effects::LeverPhase;
+    let clip = Clip::ReaverLever;
+    let (_, contact, _) = phases(clip);
+    let last = clip.length() - 1;
+    let at = |age: u16| (contact + age - 1).min(last - 1);
+    let arrive = at(LeverPhase::arrives());
+    let wrench = at(LeverPhase::wrenches());
+    let leave = at(LeverPhase::leaves());
+    let back = at(LeverPhase::over());
+
+    // Sinking: folded low over the lead knee, both blades drawn back along the
+    // thighs, chin down -- going into her own shadow.
+    let sunk = footing(
+        stance()
+            .hips(0.0, -0.36, -0.02)
+            .root(30.0, 0.0, 6.0)
+            .spine(22.0, 0.0, 6.0)
+            .chest(12.0, 0.0, 6.0)
+            .head(-30.0, 0.0, -10.0)
+            .shoulder_r(-34.0, 22.0, 0.0)
+            .elbow_r(56.0)
+            .wrist_r(-20.0, 0.0, 0.0)
+            .shoulder_l(-30.0, 22.0, 0.0)
+            .elbow_l(60.0)
+            .wrist_l(-20.0, 0.0, 0.0),
+        0.0,
+        34.0,
+    );
+
+    // Gathered before she goes down into it: still standing, both blades
+    // cocked wide at her hips and the chest turned. The frame before the drop, so that the two read as
+    // two.
+    let coiled = footing(
+        stance()
+            .hips(0.0, 0.0, -0.06)
+            .root(16.0, 0.0, 14.0)
+            .spine(10.0, 0.0, 10.0)
+            .chest(4.0, 0.0, 10.0)
+            .head(-6.0, 0.0, -18.0)
+            .shoulder_r(-8.0, 50.0, 0.0)
+            .elbow_r(76.0)
+            .shoulder_l(-8.0, 50.0, 0.0)
+            .elbow_l(76.0),
+        0.0,
+        30.0,
+    );
+
+    // In: both arms driven straight down and ahead, the hips dropped, the
+    // chest over the hands -- her whole weight on the hilt. `sink` is how far
+    // into it she has leaned.
+    let weighed = |sink: f32| {
+        lunge_feet(
+            Pose::rest()
+                .hips(0.06, -0.30 - 0.08 * sink, 0.20 + 0.08 * sink)
+                .root(37.0 + 7.0 * sink, 10.0, 0.0)
+                .spine(24.0 + 6.0 * sink, 4.0, 0.0)
+                .chest(14.0 + 4.0 * sink, 0.0, 0.0)
+                .head(-34.0 - 6.0 * sink, -8.0, 0.0)
+                // Elbows out wide, the hands on top of one another on the
+                // hilt: the shape of somebody bearing down.
+                .shoulder_r(96.0 + 6.0 * sink, 34.0, 0.0)
+                .elbow_r(62.0 - 20.0 * sink)
+                .wrist_r(16.0, 0.0, 0.0)
+                .clavicle_r(14.0, 10.0)
+                .shoulder_l(96.0 + 6.0 * sink, 34.0, 0.0)
+                .elbow_l(62.0 - 20.0 * sink)
+                .wrist_l(16.0, 0.0, 0.0)
+                .clavicle_l(14.0, 10.0),
+            0.30,
+            52.0,
+        )
+    };
+
+    // The haul: feet braced wide, the hips thrown back and down, the back
+    // arched away, both arms dragging the hilt back past her hip -- the body
+    // is the lever's long end.
+    let hauled = |over: f32| {
+        lunge_feet(
+            Pose::rest()
+                .hips(0.0, -0.30, -0.20 - 0.04 * over)
+                .root(-18.0 - 6.0 * over, 0.0, 22.0)
+                .spine(-12.0 - 4.0 * over, -4.0, 14.0)
+                .chest(-8.0, 0.0, 10.0)
+                .head(14.0, 0.0, -24.0)
+                .shoulder_r(30.0 - 8.0 * over, 26.0, 0.0)
+                .elbow_r(86.0)
+                .wrist_r(-18.0, 0.0, 0.0)
+                .clavicle_r(-10.0, 8.0)
+                .shoulder_l(56.0 - 8.0 * over, 2.0, 0.0)
+                .elbow_l(62.0)
+                .wrist_l(-12.0, 0.0, 0.0),
+            0.46,
+            6.0,
+        )
+    };
+
+    // Off it: thrown back, arched, the blades trailing out to either side.
+    let sprung = footing(
+        stance()
+            .hips(0.0, -0.06, -0.14)
+            .root(-22.0, 0.0, 0.0)
+            .spine(-12.0, 0.0, 0.0)
+            .chest(-10.0, 0.0, 0.0)
+            .head(20.0, 0.0, 0.0)
+            .shoulder_r(30.0, 62.0, 0.0)
+            .elbow_r(30.0)
+            .shoulder_l(30.0, 62.0, 0.0)
+            .elbow_l(30.0),
+        30.0,
+        30.0,
+    );
+
+    let caught = footing(
+        stance()
+            .hips(0.0, -0.24, -0.04)
+            .root(14.0, 0.0, 0.0)
+            .spine(10.0, 0.0, 0.0)
+            .chest(6.0, 0.0, 0.0)
+            .head(-12.0, 0.0, 0.0)
+            .shoulder_r(36.0, 30.0, 0.0)
+            .elbow_r(60.0)
+            .shoulder_l(20.0, 30.0, 0.0)
+            .elbow_l(60.0),
+        0.0,
+        26.0,
+    );
+
+    let mut keys = vec![
+        Key::eased(0, ready(), Ease::SMOOTH),
+        Key::eased(contact / 2, ready().blend(&coiled, 0.6), Ease::SMOOTH),
+        Key::eased(contact.saturating_sub(1).max(1), coiled, Ease::LINEAR),
+        Key::eased(contact, sunk, Ease::LINEAR),
+        Key::eased(contact + 1, sunk, Ease::LINEAR),
+        // In on the frame the blow lands.
+        Key::eased(arrive, weighed(0.0), Ease::OUT),
+        // Settling her weight on to it, until just short of the haul.
+        Key::eased(wrench - 10, weighed(1.0), Ease::SMOOTH),
+        Key::eased(wrench - 6, weighed(1.2), Ease::LINEAR),
+        // The haul arrives on the frame the wound wrenches, and holds.
+        Key::eased(wrench, hauled(0.0), Ease::OUT),
+        Key::eased(leave - 2, hauled(1.0), Ease::SMOOTH),
+        Key::eased(leave + 2, sprung, Ease::OUT),
+        Key::eased(back + 2, caught, Ease::SMOOTH),
+        Key::eased(last, ready(), Ease::SMOOTH),
+    ];
+    keys.dedup_by_key(|k| k.frame);
+
+    Recipe {
+        clip,
+        looseness: Looseness::CRISP,
+        notes: "Her ability. Gathered, then down into her shadow, up out of it with both driven straight down with the \
+                chest over the hands and the weight on the hilt; then the \
+                haul, hips thrown back and the back arched, dragging the hilt \
+                past her hip on the frame the wound wrenches, held, and off."
+            .into(),
+        keys,
+    }
+}
+
 /// One blade, thrown to the crosshair, flat and hard -- and the shadow throws
 /// one too from wherever it stands. An overhand dart throw: the blade drawn
 /// back behind the right ear, the left arm out straight down the line as the

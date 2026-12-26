@@ -44,6 +44,8 @@ pub fn of(id: ArenaId) -> Sky {
             ..Sky::over([0.80, 0.83, 0.86])
         },
         ArenaId::BENCH => Sky::over([0.80, 0.86, 0.92]),
+        // The yard of targets: a clear morning, so that the marks read.
+        ArenaId::YARD => Sky::over([0.76, 0.86, 0.96]),
 
         // --- the creature arenas ------------------------------------------
         //

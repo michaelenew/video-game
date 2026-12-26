@@ -2173,6 +2173,17 @@ pub fn bear_rests() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BearRests))
 }
 
+/// **A target takes another blow after** this long, so that one blow is one
+/// blow however many of its parts touch (`crate::targets`).
+pub fn target_blow_gap() -> u8 {
+    oven::scalar(Scalar::TargetBlowGap).clamp(1, 60) as u8
+}
+
+/// A wrong blow shakes a target, and shows its mark, for this long.
+pub fn target_shake() -> i16 {
+    oven::scalar(Scalar::TargetShake).clamp(1, 120) as i16
+}
+
 /// Shockwave, ring out to (m).
 pub fn shockwave_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::ShockwaveReach))
@@ -7915,4 +7926,69 @@ pub fn quarry_roll() -> i32 {
 /// More health and plate worth for the second hunter.
 pub fn quarry_second() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarrySecond))
+}
+
+/// Lever, crosses to the body in (frames).
+pub fn lever_go() -> u16 {
+    oven::scalar(Scalar::LeverGo).max(0) as u16
+}
+
+/// Lever, the wrench after the blade is in (frames).
+pub fn lever_pry() -> u16 {
+    oven::scalar(Scalar::LeverPry).max(0) as u16
+}
+
+/// Lever, holds on it after the wrench (frames).
+pub fn lever_hold() -> u16 {
+    oven::scalar(Scalar::LeverHold).max(0) as u16
+}
+
+/// Lever, goes back off it in (frames).
+pub fn lever_back() -> u16 {
+    oven::scalar(Scalar::LeverBack).max(0) as u16
+}
+
+/// Lever, the shadow fades over (frames).
+pub fn lever_linger() -> u16 {
+    oven::scalar(Scalar::LeverLinger).max(0) as u16
+}
+
+/// Lever, the wrench's damage.
+pub fn lever_wrench_damage() -> i32 {
+    oven::scalar(Scalar::LeverWrenchDamage)
+}
+
+/// Lever, the wrench's impact freeze (frames).
+pub fn lever_freeze() -> u16 {
+    oven::scalar(Scalar::LeverFreeze).max(0) as u16
+}
+
+/// Lever, stands this close to what she is on (m).
+pub fn lever_close() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverClose))
+}
+
+/// Lever, crosses this far with nobody there (m).
+pub fn lever_bare() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverBare))
+}
+
+/// Lever, steps back off it this far (m).
+pub fn lever_off() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverOff))
+}
+
+/// Lever, the wrench levers a cracked plate open by (share).
+pub fn lever_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverOpens))
+}
+
+/// Lever, the blade goes in this high up a body (share).
+pub fn lever_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverHigh))
+}
+
+/// Lever, goes to a cracked plate within (m) of the one met.
+pub fn lever_seek() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverSeek))
 }

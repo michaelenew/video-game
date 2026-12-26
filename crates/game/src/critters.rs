@@ -460,6 +460,11 @@ pub fn place(
         };
         let sp = cur.sp();
         let c = &cur[slot];
+        // A course's targets are boards, not animals (`crate::targets`).
+        if c.has(sim::critter::flag::TARGET) {
+            *visible = Visibility::Hidden;
+            continue;
+        }
         // The herd of waders is drawn as animals (`crate::waders`), and the
         // Meadow's far herds as one shape each (`crate::far_waders`).
         if (pool == 0 && waders.is_some() && crate::waders::draws(cur.species))

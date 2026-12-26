@@ -2128,38 +2128,11 @@ pub const RING: [(i32, i32, i32, i32); 28] = [
 /// A box well inside [`RING`], `(x0, z0, x1, z1)`: nothing in it is asked
 /// any further.
 pub const WELL_INSIDE: (i32, i32, i32, i32) = (-25000, -10000, 25000, 70000);
-/// How far over the landing point's ground its footing is looked for from.
-const DROP_IN: Fx = Fx::from_int(2);
 
 /// Is the map point past [`RING`]? Then where to set it down: the landing
-/// point, map metres, of the stretch nearest it. Whole centimetres, no roots.
+/// point of the nearest stretch ([`crate::edge::past`]).
 pub fn past_the_edge(at: V3) -> Option<(Fx, Fx)> {
-    let whole = |v: Fx| (i64::from(v.raw()) * 100) >> 16;
-    let (x, z) = (whole(at.x), whole(at.z));
-    let (x0, z0, x1, z1) = WELL_INSIDE;
-    if x > i64::from(x0) && x < i64::from(x1) && z > i64::from(z0) && z < i64::from(z1) {
-        return None;
-    }
-    let (mut inside, mut nearest, mut stretch) = (false, i64::MAX, 0);
-    for (i, a) in RING.iter().enumerate() {
-        let b = RING[(i + 1) % RING.len()];
-        let (ax, az) = (i64::from(a.0), i64::from(a.1));
-        let (dx, dz) = (i64::from(b.0) - ax, i64::from(b.1) - az);
-        let (px, pz) = (x - ax, z - az);
-        // The crossing count: does the stretch pass the point's line of `z`
-        // to the east of it?
-        if (pz < 0) != (pz < dz) && (px * dz < pz * dx) == (dz > 0) {
-            inside = !inside;
-        }
-        let length = dx * dx + dz * dz;
-        let along = (px * dx + pz * dz).clamp(0, length);
-        let (ox, oz) = (px - dx * along / length, pz - dz * along / length);
-        if ox * ox + oz * oz < nearest {
-            (nearest, stretch) = (ox * ox + oz * oz, i);
-        }
-    }
-    let (_, _, lx, lz) = RING[stretch];
-    (!inside).then(|| (cm(lx), cm(lz)))
+    crate::edge::past(&RING, WELL_INSIDE, at)
 }
 
 /// **Nobody leaves the bowl over its ridges**, whatever moves they have: a
@@ -2170,27 +2143,7 @@ pub(crate) fn hold_the_edge(w: &mut World) {
     if !super::is(w.arena) {
         return;
     }
-    let origin = w.map_origin();
-    for i in 0..w.present() {
-        let was = w.players[i];
-        // The place first: nearly every frame it says no, and the ground is
-        // not asked for at all.
-        let Some((x, z)) = past_the_edge(was.pos.add(origin)) else {
-            continue;
-        };
-        let ground = w.terrain();
-        if was.health <= 0 || !ground.on_upper(was.pos) {
-            continue;
-        }
-        let mut stand = V3::new(x.sub(origin.x), was.pos.y, z.sub(origin.z));
-        // Asked from the body's own height, so the upper land answers.
-        stand.y = ground.relief_at(stand);
-        stand.y = ground.floor_below(V3::new(stand.x, stand.y.add(DROP_IN), stand.z));
-        w.stand_afresh(i, stand, was.facing);
-        let p = &mut w.players[i];
-        p.falling_from(stand.y);
-        (p.health, p.grey, p.kit) = (was.health, was.grey, was.kit);
-    }
+    crate::edge::hold(w, past_the_edge, |ground, at| ground.on_upper(at));
 }
 
 // ---- on the map -----------------------------------------------------------

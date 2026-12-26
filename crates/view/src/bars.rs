@@ -256,7 +256,8 @@ pub fn collect(prev: &World, cur: &World, alpha: f32) -> Creatures {
         let sp = cur.critters.sp();
         for slot in 0..MAX_CRITTERS {
             let c = &cur.critters[slot];
-            if !c.alive() {
+            // A course's target says what is left on its own face.
+            if !c.alive() || c.has(sim::critter::flag::TARGET) {
                 continue;
             }
             let body = c.body(sp);

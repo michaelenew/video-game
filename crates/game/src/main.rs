@@ -84,6 +84,7 @@ mod introfilm;
 mod introland; // introland
 mod keep;
 mod land;
+mod lever;
 mod lightwell;
 mod load;
 mod marks;
@@ -122,6 +123,9 @@ mod still;
 mod storey;
 mod stream;
 mod swing;
+mod course_hud;
+mod records;
+mod targets;
 mod tended;
 mod thorns;
 mod thread;
@@ -330,6 +334,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         w.players[1].health = 0;
         // Nor lying beside player one in the picture.
         w.players[1].pos.x = sim::Fx::from_int(300);
+        // `SHOT_CRACK=9`: that plate is cracked already, for a picture of the
+        // Lever going into it.
+        if let Some(n) = platform::env_parsed::<usize>("SHOT_CRACK") {
+            w.crack_quarry(n);
+        }
         // `--cart` as well: the cart where player one stood, facing the
         // tail, open, its engines manned by player one.
         if opts.flag("--cart") {
@@ -370,6 +379,19 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         )
         .drafting(drafting);
         return seated(w, dummy);
+    }
+    // `--course <name>` (`?course=sword`): a challenge course
+    // (`sim::targets`), as its class, in the yard.
+    if opts.flag("--course") {
+        let number = opts
+            .value("--course")
+            .and_then(sim::targets::named)
+            .unwrap_or(0);
+        let w = World::yard(chosen_classes(opts), number);
+        return match chosen_players(opts) {
+            n if n > 2 => w.seated(n),
+            _ => seated(w, dummy),
+        };
     }
     // Seated as the start is built, the way its tape's line rebuilds it:
     // seated after, a room for three or four started from a world no line
@@ -589,10 +611,13 @@ fn assemble(app: &mut App) {
         .add_plugins(twinlance::TwinLancePlugin)
         .add_plugins(vise::VisePlugin)
         .add_plugins(thorns::ThornsPlugin)
+        .add_plugins(lever::LeverPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(river::RiverPlugin)
         .add_plugins(warm::WarmPlugin)
+        .add_plugins(targets::TargetsPlugin)
+        .add_plugins(course_hud::CourseHudPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
         .add_plugins(earth::EarthPlugin)
@@ -4401,7 +4426,13 @@ fn fade_own_body(
     let me = sim.local_player();
     // The rig has already worked out how much of the body to take away and
     // why -- coming up on the crosshair, or the eye simply being close to it.
-    let alpha = (1.0 - inside.0).clamp(0.0, 1.0);
+    // **Solid through the Lever**: it stands her on the crosshair on purpose,
+    // and her weight on the blade is what there is to see.
+    let alpha = if sim::state::levering(&sim.cur.players[me]) {
+        1.0
+    } else {
+        (1.0 - inside.0).clamp(0.0, 1.0)
+    };
     let mine = parts
         .iter()
         .filter(|(part, _)| part.owner == me)
@@ -8952,6 +8983,32 @@ fn tick_sim(
     // the replay records.
     if keys.just_pressed(KeyCode::Backspace) {
         sim.travel = sim::input::Travel::RESTART;
+    }
+    // **A challenge course's keys** (`sim::targets`): `Z` again from the
+    // start mark, `X` the next course, `Shift+X` the one before. All three
+    // are free of every class. The look turns down the course with it.
+    if let Some(course) = sim.cur.standing_course() {
+        use sim::input::{CourseWord, Travel};
+        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+        let word = if keys.just_pressed(KeyCode::KeyZ) {
+            Some(CourseWord::Again)
+        } else if keys.just_pressed(KeyCode::KeyX) {
+            Some(if shift {
+                CourseWord::Previous
+            } else {
+                CourseWord::Next
+            })
+        } else {
+            None
+        };
+        if let Some(word) = word {
+            sim.travel = Travel::course(word);
+        }
+        if word.is_some() || keys.just_pressed(KeyCode::Backspace) {
+            let ahead = fx3(course.course.facing());
+            look.yaw = ahead.z.atan2(ahead.x);
+            look.pitch = view::camera::Zones::tuned().start_pitch();
+        }
     }
     // The picker. `H` swaps between hunting the Ridgeback and fighting each
     // other; `Shift+H` steps to the next creature there is, in its own arena.
