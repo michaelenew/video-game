@@ -34,7 +34,7 @@ pub fn lure() -> Lure {
                 continue;
             }
             let p = polar(at, turn, r + jit(0x71 + ring, k, 1, 35));
-            let top = 55 + noise(0x71 + ring, k, 2) * 50 / 1000;
+            let top = 30 + noise(0x71 + ring, k, 2) * 18 / 1000;
             solids.push(lump(
                 p.0,
                 p.1,
