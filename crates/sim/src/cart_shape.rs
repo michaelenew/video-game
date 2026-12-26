@@ -46,6 +46,11 @@ pub const ENGINE_WIDE: Fx = dm(10);
 pub const ENGINE_SHUT: Fx = dm(7);
 pub const ENGINE_OPEN: Fx = dm(16);
 
+/// The two drums of line: where they stand, how wide, how high.
+pub const DRUMS: [V3; 2] = [p(16, 15, -14), p(16, 15, 14)];
+pub const DRUM_WIDE: Fx = dm(11);
+pub const DRUM_HIGH: Fx = dm(14);
+
 /// The ends of the deck asked about when the way is blocked: ahead and
 /// astern, across the cart.
 pub const PROW: [V3; 3] = [p(82, 0, 0), p(65, 0, -25), p(65, 0, 25)];

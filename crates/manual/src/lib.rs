@@ -606,6 +606,14 @@ pub const SECTIONS: &[Section] = &[
                 "Start in the proving ground fighting each other, the way a run started before there was a valley. --arena and --hunt start where they say, as they always have.",
             ),
             e(
+                "--cart, ?cart",
+                "Start with a shut cart a few metres ahead of player one, on the lab's long open floor (with --arena or --valley, ahead of you wherever those start). It is a war sledge: walk on to it from a jump, take up its hauling line from ahead of its nose and walk, open it from beside its mast and lash yourself there. With --dev the words are keys, below.",
+            ),
+            e(
+                "Home, End and Delete",
+                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you.",
+            ),
+            e(
                 "--open, ?open",
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),

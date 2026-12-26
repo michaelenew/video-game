@@ -2276,6 +2276,22 @@ impl World {
     /// same arena, the same temper. What a reset or a class change starts.
     /// As many classes as are named; a seat past them takes the first.
     pub fn restarted<const N: usize>(&self, classes: [Class; N]) -> World {
+        let mut w = self.restarted_without_the_cart(classes);
+        if self.cart.there && !self.valley.on {
+            // A cart put down by a developer is put back, shut, where it got
+            // to, and the fighters beside it.
+            w.put_cart(self.cart.pos, self.cart.heading);
+            let cart = w.cart;
+            for (i, p) in w.players.iter_mut().enumerate() {
+                let along = Fx::from_int(2 * i as i32);
+                p.pos = cart.at(V3::new(along, Fx::ZERO, Fx::from_int(-9)));
+                p.vel = V3::ZERO;
+            }
+        }
+        w
+    }
+
+    fn restarted_without_the_cart<const N: usize>(&self, classes: [Class; N]) -> World {
         let classes = World::seats_of(classes);
         if self.valley.on {
             // In the valley a restart is this place again, from the seam you

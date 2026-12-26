@@ -13,7 +13,7 @@
 //! the ground carries the deck itself ([`Cart::deck`],
 //! `arena::Terrain::set_deck`): a turned rectangle whose top is its own
 //! sloping plane, solid from its sides. Only what is small enough that
-//! squareness does not show -- the mast, the two engines -- is a box.
+//! squareness does not show -- the mast, the two engines, the two drums -- is a box.
 //!
 //! **A line has the cart at one end** and at the other a seat, a creature or
 //! a point of the ground. Longer than what is paid out, it pulls
@@ -197,8 +197,8 @@ impl Cart {
         }
     }
 
-    /// The boxes: the mast and the two engines.
-    fn boxes(&self) -> [Solid; 3] {
+    /// The boxes: the mast, the two engines and the two drums of line.
+    fn boxes(&self) -> [Solid; 5] {
         let post = |local: V3, wide: Fx, high: Fx| {
             let at = self.at(local);
             let h = crate::math::half(wide);
@@ -214,6 +214,8 @@ impl Cart {
             post(shape::MAST, shape::MAST_WIDE, shape::MAST_HIGH),
             post(shape::ENGINES[0], shape::ENGINE_WIDE, high),
             post(shape::ENGINES[1], shape::ENGINE_WIDE, high),
+            post(shape::DRUMS[0], shape::DRUM_WIDE, shape::DRUM_HIGH),
+            post(shape::DRUMS[1], shape::DRUM_WIDE, shape::DRUM_HIGH),
         ]
     }
 

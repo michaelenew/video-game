@@ -224,7 +224,7 @@ fn hauled_it_follows_at_a_walk_and_turns_with_a_rider_in_place() {
     for deg in [0, 45] {
         let mut w = with_cart(deg);
         w.seats = 2;
-        let on = V3::new(metres(3), shape::DECK, Fx::ratio(3, 2));
+        let on = V3::new(metres(3), shape::DECK, Fx::ratio(1, 4));
         stand(&mut w, 0, on);
         take_up(&mut w, 1, 0);
         // Hauled straight, then round a quarter turn to the right.
@@ -457,7 +457,7 @@ fn it_stays_on_the_land() {
     }
     let (from, turn, rise) = found.expect("no open slope near the town");
     w.put_cart(from, turn);
-    let on = V3::new(metres(2), shape::DECK, metres(1));
+    let on = V3::new(metres(-3), shape::DECK, metres(1));
     stand(&mut w, 0, on);
     take_up(&mut w, 1, 0);
     let aim = (turn.raw() as u32 & 0xFFFF) as u16;
