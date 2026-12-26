@@ -22,6 +22,10 @@ fn every_course_holds_the_bars() {
     for (n, c) in COURSES.iter().enumerate() {
         let name = format!("{} {}", class_slug(c.class), c.slug);
         let row = Row::of(n, RUNS / 6);
+        // Gold, silver and bronze stand in that order.
+        if row.clean.is_some() && row.medals_out_of_order() {
+            wrong.push(format!("{name}: medals {:?}", row.medals()));
+        }
         for (bar, ok) in row.bars().into_iter().enumerate() {
             let known = KNOWN.iter().any(|&(k, b, _)| k == name && b == bar + 1);
             if ok == known {

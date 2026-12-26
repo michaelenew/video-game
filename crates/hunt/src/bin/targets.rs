@@ -5,12 +5,13 @@
 //!     cargo run --release -p hunt --bin targets -- champion
 //!     cargo run --release -p hunt --bin targets -- --quick
 //!     cargo run --release -p hunt --bin targets -- --trace 1
+//!     cargo run --release -p hunt --bin targets -- --tapes /some/dir
 //!
 //! A word narrows it to the courses whose class or name holds it; `--quick`
 //! runs a sixth of the shaky runs.
 
 use hunt::course::{Skill, run};
-use hunt::course_report::{RUNS, Row, STRENGTHS};
+use hunt::course_report::{PERSON_GUESS, RUNS, Row, STRENGTHS};
 use sim::replay::class_slug;
 use sim::targetcourses::COURSES;
 
@@ -67,6 +68,19 @@ fn main() {
         trace(n, args.iter().any(|a| a == "--new"));
         return;
     }
+    // `--tapes <dir>`: the good runner's run of each course, to be played
+    // back in the game (`--replay`).
+    if let Some(i) = args.iter().position(|a| a == "--tapes") {
+        let dir = std::path::PathBuf::from(args.get(i + 1).map_or(".", |s| s.as_str()));
+        for (n, c) in COURSES.iter().enumerate() {
+            let ran = run(n, Skill::Good, 60 * 90);
+            let name = format!("{}-{}.tape", class_slug(c.class), c.slug);
+            if let Err(why) = std::fs::write(dir.join(&name), ran.tape.to_text()) {
+                println!("{name}: {why}");
+            }
+        }
+        return;
+    }
     let runs = if args.iter().any(|a| a == "--quick") {
         RUNS / 6
     } else {
@@ -89,8 +103,13 @@ fn main() {
     );
     println!("Each shaky cell: finished, middle time, fastest-slowest.");
     println!(
-        "{:28} {:>6} {:>6}  {:>26} {:>26} {:>26}  medals gold/silver/bronze   bars 1234",
-        "course", "clean", "hunter", "light", "middle", "beginner"
+        "person? is a GUESS at a first clear: clean times {}.{:02}.",
+        PERSON_GUESS / 100,
+        PERSON_GUESS % 100
+    );
+    println!(
+        "{:28} {:>6} {:>6} {:>7}  {:>26} {:>26} {:>26}  medals gold/silver/bronze   bars 1234",
+        "course", "clean", "hunter", "person?", "light", "middle", "beginner"
     );
     for (n, c) in COURSES.iter().enumerate() {
         let name = format!("{} {}", class_slug(c.class), c.slug);
@@ -119,9 +138,10 @@ fn main() {
             .map(|&ok| if ok { '.' } else { 'X' })
             .collect();
         println!(
-            "{name:28} {:>6} {:>6}  {:>26} {:>26} {:>26}  {medals:26}  {bars} {}",
+            "{name:28} {:>6} {:>6} {:>7}  {:>26} {:>26} {:>26}  {medals:26}  {bars} {}",
             show(row.clean),
             seconds(c.hunter()),
+            show(row.clean.map(|t| t * PERSON_GUESS / 100)),
             shaky[0],
             shaky[1],
             shaky[2],
@@ -143,19 +163,28 @@ fn main() {
             })
             .collect();
         println!("{:28} refusing: {}", "", refused.join(", "));
+        if c.class == sim::Class::DualMage {
+            println!(
+                "{:28} her burn on a beginner's first clear: {} of {} health",
+                "",
+                row.burn,
+                sim::tuning::health_of(c.class)
+            );
+        }
         if row.medals_out_of_order() {
             println!(
                 "{:28} MEDALS OUT OF ORDER: the clean runner is not the fastest",
                 ""
             );
         }
-        // The measurement the table's hunter's time comes from.
-        if row.clean.is_some_and(|t| t != c.measured) {
+        // The one good run the table's hunter's time comes from.
+        let once = run(n, Skill::Good, 60 * 90).time;
+        if once.is_some_and(|t| t != c.measured) {
             println!(
-                "{:28} the table says {} frames and it takes {}",
+                "{:28} the table says {} frames and one good run takes {}",
                 "",
                 c.measured,
-                row.clean.unwrap_or(0)
+                once.unwrap_or(0)
             );
         }
     }

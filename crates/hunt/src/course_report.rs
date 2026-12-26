@@ -15,6 +15,10 @@ use sim::targets::{self, Course};
 use crate::course::{Hands, Runner, Skill, Way};
 use crate::duel::Level;
 
+/// **A guess** at how many times the clean run a person takes to clear a
+/// course the first time, in hundredths. The first evening of people says.
+pub const PERSON_GUESS: u32 = 250;
+
 /// Runs a strength of shaking.
 pub const RUNS: u32 = 30;
 /// Runs of each way of refusing the lesson.
@@ -63,6 +67,39 @@ pub fn time(
     None
 }
 
+/// What her two bars being out of level would have burned off her over one
+/// run, by the Oven's own rule (`sim::dual`).
+fn burned(number: usize, hands: Hands, seed: u32) -> i32 {
+    let course = targets::course(number);
+    if course.class != sim::Class::DualMage {
+        return 0;
+    }
+    let mut w = sim::World::yard([course.class], number);
+    let mut runner = Runner::new(0, Skill::Good).seeded(seed);
+    runner.hands = hands;
+    let mut burned = sim::Fx::ZERO;
+    for _ in 0..LIMIT {
+        let input = runner.input(&w);
+        w.advance([input]);
+        if let sim::class::Mechanic::Meter { dark, light, .. } = w.players[0].mechanic {
+            let excess = dark
+                .sub(light)
+                .abs()
+                .sub(sim::Fx::from_int(sim::tuning::meter_band()));
+            if excess.raw() > 0 {
+                let rate = sim::tuning::burn_gain()
+                    .mul(excess)
+                    .min(sim::tuning::burn_cap());
+                burned = burned.add(rate.div(sim::Fx::from_int(sim::TICK_HZ as i32)));
+            }
+        }
+        if w.standing_course().is_some_and(|s| s.time.is_some()) {
+            break;
+        }
+    }
+    burned.to_int()
+}
+
 /// `n` runs, on every core there is, in the order of their seeds.
 fn many(
     number: usize,
@@ -84,6 +121,32 @@ fn many(
         });
     }
     out
+}
+
+/// The fastest of `n` practised runs: `slop` frames of difference, and
+/// targets taken in other orders.
+fn practised(number: usize, slop: u16, n: u32) -> Option<u32> {
+    let hands = Hands {
+        slop,
+        ..Hands::default()
+    };
+    (1..=n)
+        .filter_map(|seed| {
+            let course = targets::course(number);
+            let mut w = sim::World::yard([course.class], number);
+            let mut runner = Runner::new(0, Skill::Good).seeded(seed * 31 + slop as u32);
+            runner.hands = hands;
+            runner.roam = 80;
+            for _ in 0..LIMIT {
+                let input = runner.input(&w);
+                w.advance([input]);
+                if let Some(t) = w.standing_course().and_then(|s| s.time) {
+                    return Some(t);
+                }
+            }
+            None
+        })
+        .min()
 }
 
 /// What a crowd of runs came to.
@@ -135,6 +198,10 @@ pub struct Row {
     pub clean: Option<u32>,
     pub shaky: [Spread; 3],
     pub refusals: Vec<Refusal>,
+    /// Health the Dual mage's burn would cost on a beginner's first clear,
+    /// the middle run: nought for anybody else. The yard puts her health
+    /// back, so she never pays it there.
+    pub burn: i32,
 }
 
 /// The ways of not doing what `course` asks.
@@ -167,7 +234,17 @@ impl Row {
     /// The course judged, with `runs` of each shaking strength.
     pub fn of(number: usize, runs: u32) -> Row {
         let course = &COURSES[number];
-        let clean = time(number, Skill::Good, Hands::default(), Way::Right, 0, LIMIT);
+        // **The best that can be done**: the good runner's one run, or the
+        // fastest of many more with a practised hand's few frames of
+        // difference and other orders through the field, which one greedy
+        // run does not find.
+        let once = time(number, Skill::Good, Hands::default(), Way::Right, 0, LIMIT);
+        let clean = once.map(|t| {
+            [1, 2, 4]
+                .into_iter()
+                .filter_map(|slop| practised(number, slop, runs.max(10)))
+                .fold(t, u32::min)
+        });
         let shaky = STRENGTHS.map(|(_, level, wrong)| {
             Spread::of(many(
                 number,
@@ -194,8 +271,15 @@ impl Row {
                 )),
             })
             .collect();
+        let beginner = hands(STRENGTHS[2].1, STRENGTHS[2].2);
+        let mut burns: Vec<i32> = (1..=runs)
+            .map(|seed| burned(number, beginner, seed))
+            .collect();
+        burns.sort_unstable();
+        let burn = burns.get(burns.len() / 2).copied().unwrap_or(0);
         Row {
             course,
+            burn,
             clean,
             shaky,
             refusals,

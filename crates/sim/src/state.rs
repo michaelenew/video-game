@@ -18462,6 +18462,19 @@ impl World {
         total
     }
 
+    /// **A blow that reaches a target fills a Dual mage's bar**, asked for or
+    /// not, as one that lands on a fighter or a creature does: her lance and
+    /// storm are paid for out of bars built by landing, a course has nothing
+    /// else to land on, and one that asks for the lance alone must still let
+    /// her earn another. Targets only -- a pack's bodies fill nothing, as
+    /// before.
+    fn a_target_fills_her_bar(&mut self, who: usize, c: usize, kind: u8) {
+        if self.critters[c].has(critter::flag::TARGET) && self.players[who].class == Class::DualMage
+        {
+            landed_by_the_mage(&mut self.players[who], kind);
+        }
+    }
+
     /// One critter taking `raw` of an effect's blow from `from`: what it
     /// lost, and the drink and the stain that go with it.
     fn hurt_a_critter(&mut self, effect: &mut Effect, c: usize, raw: i32, from: V3) -> i32 {
@@ -18478,6 +18491,7 @@ impl World {
             Fx::ZERO,
             pack::By::of(effect.owner, effect.class, effect.slot | set_alight(effect)),
         );
+        self.a_target_fills_her_bar(effect.owner as usize, c, effect.slot);
         if dealt > 0 && effect.spills_nothing() {
             self.credit(effect.owner, dealt);
         }
@@ -23301,6 +23315,7 @@ impl World {
                 // gnawer -- is a landed link like any other: it confirms the
                 // string and feeds his momentum (exploration 0015).
                 confirm_chain(&mut self.players[i], dealt <= 0);
+                self.a_target_fills_her_bar(i, c, kind);
                 if dealt > 0 {
                     feed_the_momentum(&mut self.players[i], Some(kind));
                     // A Novice's weapon wears by the blows that land.

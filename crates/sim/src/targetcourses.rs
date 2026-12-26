@@ -2,6 +2,12 @@
 //! stands, how big, what breaks it and in which wave. Level data, in
 //! centimetres, in the yard (`arena::yard`).
 
+mod blood;
+mod dual;
+mod elementalist;
+mod kit;
+mod reaver;
+
 use crate::class::Class;
 use crate::targets::{Click, Course, Mark, Target, Use};
 
@@ -65,7 +71,7 @@ const fn mending(x: i32, z: i32) -> Target {
 /// Frames a mending one waits for the next blow.
 const MEND: u16 = 80;
 
-pub static COURSES: [Course; 4] = [
+pub static COURSES: [Course; 20] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -140,4 +146,20 @@ pub static COURSES: [Course; 4] = [
         ],
         measured: 402,
     },
+    reaver::REAVE,
+    reaver::TUMBLE,
+    reaver::SHADOW,
+    reaver::TOGETHER,
+    elementalist::STONE,
+    elementalist::FIRE,
+    elementalist::WIND,
+    elementalist::TOGETHER,
+    blood::HAND,
+    blood::SPIKE,
+    blood::SCYTHE,
+    blood::TOGETHER,
+    dual::DARK,
+    dual::LIGHT,
+    dual::CHAIN,
+    dual::TOGETHER,
 ];

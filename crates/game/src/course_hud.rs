@@ -117,15 +117,16 @@ fn update(
     let watching = s.runner != me;
     for (line, mut text, mut node, mut colour) in &mut lines {
         let (words, ink) = match line {
-            Line::Name => (
-                format!(
-                    "{}   {} of {}",
-                    s.course.name,
-                    s.number + 1,
-                    sim::targetcourses::COURSES.len()
-                ),
-                SOFT,
-            ),
+            Line::Name => {
+                // Which of its class's courses this is.
+                let own = |c: &&sim::targets::Course| c.class == s.course.class;
+                let all = sim::targetcourses::COURSES.iter().filter(own).count();
+                let at = sim::targetcourses::COURSES[..s.number]
+                    .iter()
+                    .filter(own)
+                    .count();
+                (format!("{}   {} of {all}", s.course.name, at + 1), SOFT)
+            }
             Line::Clock => (clock(s.clock), if s.time.is_some() { WON } else { INK }),
             Line::Verdict => (
                 match (finish, s.time) {

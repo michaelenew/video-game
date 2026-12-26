@@ -256,7 +256,8 @@ fn the_clock_and_the_restart() {
     assert_eq!(word(&mut w, Travel::RESTART), 0);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Next)), 1);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 0);
-    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 3);
+    let last = sim::targetcourses::COURSES.len() - 1;
+    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), last);
 }
 
 /// A second person is a watcher: their blows do not count, nobody is hurt,

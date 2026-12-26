@@ -32,6 +32,7 @@
 pub mod bred;
 pub mod class;
 pub mod course;
+pub mod course_plans;
 pub mod course_report;
 pub mod duel;
 pub mod hand;

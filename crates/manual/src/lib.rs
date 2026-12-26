@@ -716,11 +716,11 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "Challenge courses",
         in_browser: true,
-        blurb: "Break the targets against a clock, in the training yard. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
+        blurb: "Break the targets against a clock, in the training yard. Four for each class but the Bulwark: one for each of its clicks, then one that puts them together. In the Elementalist's last, wind has to be on fire: light a fire and blow through it. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
         entries: &[
             e(
                 "--course sword, ?course=sword",
-                "Start a course by name: sword, hammer, spear or together, as its class. The front screen's Courses lists them all. The clock starts on your first step, jump or attack and stops on the last target.",
+                "Start a course by name, as its class: sword, hammer, spear, together (Champion); reave, tumble, shadow, mark_and_cut (Shadow Reaver); stone, fire, wind, wildfire (Elementalist); claw, spike, scythe, bleed_and_spike (Blood mage); dark, light, chain, both_hands (Dual mage). The front screen's Courses lists them all. The clock starts on your first step, jump or attack and stops on the last target.",
             ),
             e(
                 "Courses, on the front screen",
@@ -731,6 +731,10 @@ pub const SECTIONS: &[Section] = &[
                 "Again, at once, from anywhere: back on the start mark, fresh, every target whole, the clock at nought. Backspace does the same. A second person online is a watcher whose blows do not count, and takes a turn with Z when no run is under way.",
             ),
             e("X, Shift+X", "The next course, and the one before."),
+            e(
+                "cargo run --release -p hunt --bin targets",
+                "The tuning report: each course by the clean runner, by shaking hands at three strengths and by runners that refuse the lesson, with the medals and the pass or fail. A word narrows it (-- dualmage); --quick is a sixth of the runs; --tapes <dir> writes the good runner's replays.",
+            ),
             e(
                 "Best times",
                 "Kept for each class and course: a file beside the settings on a desktop, the browser's own store on the page.",
