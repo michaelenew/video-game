@@ -201,6 +201,10 @@ pub fn draw(piece: &Piece, s: &Solid, p: &Palette) -> Option<Mesh> {
 // Parts
 // ---------------------------------------------------------------------------
 
+/// The lift of the ambient on a bone (`Kit::vert`'s alpha): its shaded side
+/// stays clearly paler than the grey rock's.
+const LIFT: f32 = 1.7;
+
 /// **A skin over a grid**: `rows` rings of `round` points, closed round,
 /// each with a colour; smooth normals from its neighbours.
 fn skin(kit: &mut Kit, round: usize, at: &[Vec3], rgb: &[[f32; 3]]) {
@@ -218,7 +222,7 @@ fn skin(kit: &mut Kit, round: usize, at: &[Vec3], rgb: &[[f32; 3]]) {
             let n = along.cross(across);
             let n = if n.dot(out) < 0.0 { -n } else { n };
             let n = if n.length_squared() < 1e-10 { out } else { n };
-            ids.push(kit.vert(v(r, i), n, rgb[r * round + i], 1.0));
+            ids.push(kit.vert(v(r, i), n, rgb[r * round + i], LIFT));
         }
     }
     for r in 0..rows - 1 {
@@ -340,11 +344,11 @@ fn rib(kit: &mut Kit, through: &[Solid], small: bool, mid: Vec3, seed: u32, p: &
             at.push(v - mid);
             // Streaks along the bone, a groove down each broad face, a few
             // cracks round it.
-            let mut tone = 0.62
-                + 0.5 * (vnoise(seed, i as f32 * 0.9, t * 3.0, 702) - 0.5)
+            let mut tone = 0.76
+                + 0.4 * (vnoise(seed, i as f32 * 0.9, t * 3.0, 702) - 0.5)
                 + 0.2 * (vnoise(seed, i as f32 * 2.3, t * 19.0, 703) - 0.5);
             if i == 0 || i == round / 2 {
-                tone -= 0.22;
+                tone -= 0.18;
             }
             if vnoise(seed, t * 23.0, 0.7, 704) > 0.78 {
                 tone -= 0.2;
