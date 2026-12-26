@@ -69,7 +69,7 @@ const SWORD_BEAT: Mark = Mark::of(Click::Left, Use::Beat);
 const SPEAR_BEAT: Mark = Mark::of(Click::Right, Use::Beat);
 
 /// A post that takes its marks in turn, a blow each, in wave `wave`.
-const fn post(marks: &'static [Mark], x: i32, z: i32, wave: u8) -> Target {
+const fn in_turn(marks: &'static [Mark], x: i32, z: i32, wave: u8) -> Target {
     Target {
         at: [x, 40, z],
         size: [110, 150],
@@ -88,7 +88,65 @@ const fn of_wave(mark: &'static [Mark], x: i32, y: i32, z: i32, wave: u8) -> Tar
     }
 }
 
-pub static COURSES: [Course; 5] = [
+const BLADE: Mark = Mark::of(Click::Left, Use::Any);
+const DIVE: Mark = Mark::of(Click::Left, Use::Air);
+const DRIVE: Mark = Mark::of(Click::Left, Use::Takeoff);
+const THROWN: Mark = Mark::of(Click::Middle, Use::Any);
+const THROWN_AIR: Mark = Mark::of(Click::Middle, Use::Air);
+const TUMBLED: Mark = Mark::of(Click::Middle, Use::Takeoff);
+const WHIRLED: Mark = Mark::of(Click::Right, Use::Air);
+
+/// A tall one: seen over a wall.
+const fn post(marks: &'static [Mark], x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 40, z],
+        size: [90, 250],
+        marks,
+        blows: 1,
+        mend: 0,
+        wave: 0,
+    }
+}
+
+/// One blade, one blade, the cut.
+const fn marked(x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks: &[THROWN, THROWN, BLADE],
+        blows: 3,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+const DARK: Mark = Mark::of(Click::Left, Use::Any);
+const CHAINED: Mark = Mark::of(Click::Middle, Use::Tap);
+const RIDDEN: Mark = Mark::of(Click::Middle, Use::Held);
+const LIGHT: Mark = Mark::of(Click::Right, Use::Tap);
+const LANCED: Mark = Mark::of(Click::Right, Use::Held);
+
+/// One strike of each, in the order given.
+const fn both(marks: &'static [Mark], x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks,
+        blows: 2,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+const STONE: Mark = Mark::of(Click::Left, Use::Any);
+const RACED: Mark = Mark::of(Click::Left, Use::Held);
+const FLAME: Mark = Mark::of(Click::Middle, Use::Any);
+const CARPET: Mark = Mark::of(Click::Middle, Use::Air);
+const WIND: Mark = Mark::of(Click::Right, Use::Any);
+const GALE: Mark = Mark::of(Click::Right, Use::Air);
+const BURNING: Mark = Mark::of(Click::Right, Use::Lit);
+
+pub static COURSES: [Course; 17] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -173,6 +231,220 @@ pub static COURSES: [Course; 5] = [
         sections: &[],
         measured: 402,
     },
+    Course {
+        slug: "reave",
+        name: "The cut",
+        class: Class::ShadowReaver,
+        line: "Left click: a cut that carries you. Jump first to dive; Space with it to drive up.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[BLADE], -1700, 40, -150),
+            one(&[BLADE], -1250, 40, 250),
+            one(&[BLADE], -800, 40, -200),
+            one(&[DIVE], -350, 0, 200),
+            one(&[DRIVE], 100, 320, -150),
+            one(&[BLADE], 600, 40, 100),
+        ],
+        sections: &[],
+        measured: 293,
+    },
+    Course {
+        slug: "tumble",
+        name: "The blades",
+        class: Class::ShadowReaver,
+        line: "Middle click throws. Space and middle click tumbles: up to the high ones.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[THROWN], -1500, 40, -250),
+            one(&[THROWN], -1400, 40, 250),
+            one(&[TUMBLED], -950, 250, -100),
+            one(&[TUMBLED], -500, 350, 250),
+            one(&[THROWN_AIR], -100, 40, -200),
+        ],
+        sections: &[],
+        measured: 256,
+    },
+    Course {
+        slug: "shadow",
+        name: "The shadow",
+        class: Class::ShadowReaver,
+        line: "Right click sends your shadow: it cuts when you cut. Jump and right click: it whirls.",
+        start: (-1700, -200),
+        face: (0, -300),
+        targets: &[
+            one(&[WHIRLED], -1100, 40, -200),
+            one(&[WHIRLED], -850, 40, 200),
+            // Behind the wall: the shadow's to reach.
+            post(&[BLADE], -340, -600),
+            post(&[BLADE], -340, -850),
+            one(&[WHIRLED], 0, 40, -400),
+        ],
+        sections: &[],
+        measured: 228,
+    },
+    Course {
+        slug: "mark_and_cut",
+        name: "Mark, then cut",
+        class: Class::ShadowReaver,
+        line: "Two blades (middle click), then the cut (left click). Do not stop.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            marked(-1600, -200),
+            marked(-900, 300),
+            marked(-200, -150),
+            one(&[THROWN], 700, 40, 200),
+        ],
+        sections: &[],
+        measured: 375,
+    },
+    Course {
+        slug: "dark",
+        name: "Dark",
+        class: Class::DualMage,
+        line: "Left click: dark. It hops you the way you are walking: do not stop.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[DARK], -1700, 40, -150),
+            one(&[DARK], -1250, 40, 250),
+            one(&[DARK], -800, 40, -200),
+            one(&[DARK], -350, 40, 200),
+            one(&[DARK], 100, 260, -100),
+            one(&[DARK], 600, 40, 100),
+        ],
+        sections: &[],
+        measured: 300,
+    },
+    Course {
+        slug: "light",
+        name: "Light",
+        class: Class::DualMage,
+        line: "Right click: light. Two that land fill the bar; then hold it for the lance.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[LIGHT], -1600, 40, 350),
+            one(&[LIGHT], -1000, 40, -400),
+            Target {
+                wave: 1,
+                ..one(&[LANCED], -300, 40, 100)
+            },
+            Target {
+                wave: 1,
+                ..one(&[LANCED], -50, 40, 100)
+            },
+            Target {
+                wave: 1,
+                ..one(&[LANCED], 200, 40, 100)
+            },
+        ],
+        sections: &[],
+        measured: 168,
+    },
+    Course {
+        slug: "chain",
+        name: "The chain",
+        class: Class::DualMage,
+        line: "Middle click: the chain. Hold it, and ride it to the far one.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[CHAINED], -1500, 40, 0),
+            one(&[CHAINED], -1000, 40, 300),
+            one(&[RIDDEN], -100, 40, -200),
+            one(&[CHAINED], 200, 250, 200),
+            one(&[RIDDEN], 1100, 40, 100),
+        ],
+        sections: &[],
+        measured: 300,
+    },
+    Course {
+        slug: "both_hands",
+        name: "Both hands",
+        class: Class::DualMage,
+        line: "Left, then right, by turns: her two bars stay level by themselves.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            both(&[DARK, LIGHT], -1700, -150),
+            both(&[LIGHT, DARK], -1100, 250),
+            both(&[DARK, LIGHT], -500, -200),
+            both(&[LIGHT, DARK], 100, 150),
+        ],
+        sections: &[],
+        measured: 318,
+    },
+    Course {
+        slug: "stone",
+        name: "Stone",
+        class: Class::Elementalist,
+        line: "Left click the floor under it. Hold, and the stone races where you look.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[STONE], -1700, 40, -200),
+            one(&[STONE], -1300, 40, 250),
+            one(&[RACED], -700, 40, 0),
+            one(&[RACED], -500, 40, 0),
+            one(&[RACED], -300, 40, 0),
+            one(&[STONE], 300, 40, 150),
+        ],
+        sections: &[],
+        measured: 299,
+    },
+    Course {
+        slug: "fire",
+        name: "Fire",
+        class: Class::Elementalist,
+        line: "Middle click: fire where you look. Jump first for a carpet of it.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[FLAME], -1600, 40, -200),
+            one(&[FLAME], -1150, 40, 300),
+            one(&[FLAME], -700, 40, -150),
+            one(&[CARPET], -200, 200, 150),
+            one(&[FLAME], 400, 40, -100),
+        ],
+        sections: &[],
+        measured: 301,
+    },
+    Course {
+        slug: "wind",
+        name: "Wind",
+        class: Class::Elementalist,
+        line: "Right click rolls a ball of wind: hold to grow it. In the air, a gale.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[WIND], -1700, 40, 0),
+            one(&[WIND], -1200, 40, 250),
+            one(&[GALE], -700, 150, -200),
+            one(&[WIND], -100, 40, -100),
+            one(&[WIND], 150, 40, -100),
+        ],
+        sections: &[],
+        measured: 315,
+    },
+    Course {
+        slug: "wildfire",
+        name: "Wind through fire",
+        class: Class::Elementalist,
+        line: "Light a fire (middle), then blow through it (right): these want burning wind.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[BURNING], -1600, 80, 0),
+            one(&[BURNING], -1000, 80, 300),
+            one(&[BURNING], -400, 80, -250),
+            one(&[BURNING], 200, 80, 100),
+        ],
+        sections: &[],
+        measured: 544,
+    },
     // **The hard one**: the beat, the right weapon for each thing, and no
     // stopping. Each section runs out from its first blow, and sends you back
     // to where it began.
@@ -185,17 +457,17 @@ pub static COURSES: [Course; 5] = [
         face: (0, 0),
         targets: &[
             // The beat: two posts, the second a dash from the first.
-            post(&[SWORD, SWORD_BEAT, SWORD_BEAT], -1900, -150, 0),
-            post(&[HAMMER, SWORD_BEAT, SPEAR_BEAT], -1400, 250, 0),
+            in_turn(&[SWORD, SWORD_BEAT, SWORD_BEAT], -1900, -150, 0),
+            in_turn(&[HAMMER, SWORD_BEAT, SPEAR_BEAT], -1400, 250, 0),
             // The right weapon for each: a high one, a heavy one, a pair to
             // thread, and one that must be left standing beside them.
             of_wave(&[SWORD_AIR], -800, 320, -200, 1),
-            post(&[HAMMER, HAMMER], -500, 200, 1),
+            in_turn(&[HAMMER, HAMMER], -500, 200, 1),
             of_wave(&[SPEAR], -200, 70, -100, 1),
             of_wave(&[SPEAR], -80, 70, -100, 1),
             of_wave(&[Mark::WRONG], -140, 70, 60, 1),
             // All of it: a post in three, then one held slam for the ring.
-            post(&[SPEAR, HAMMER, SWORD_BEAT], 500, 0, 2),
+            in_turn(&[SPEAR, HAMMER, SWORD_BEAT], 500, 0, 2),
             of_wave(&[HAMMER_HELD], 800, 0, 0, 2),
             of_wave(&[HAMMER_HELD], 650, 0, 260, 2),
             of_wave(&[HAMMER_HELD], 650, 0, -260, 2),

@@ -35,15 +35,17 @@
 //! | `state` | `EMPTY` not up yet, `PROWL` standing, `DEAD` broken |
 
 use crate::arena::{ArenaId, cm};
-use crate::class::{Class, Mechanic};
+use crate::class::{Class, MAX_STRUCTURES, Mechanic};
 use crate::critter::{Body, Critter, Critters, MAX_CRITTERS, flag, is};
+use crate::effects::EffectKind;
 use crate::fixed::Fx;
 use crate::input::{CourseWord, Destination, Input, Travel};
 use crate::math::V3;
 use crate::moves::{self, champion};
 use crate::pack::{self, Pack};
 use crate::species::SpeciesId;
-use crate::state::{MAX_PLAYERS, NOBODY, Phase, Player, World};
+use crate::state::{MAX_PLAYERS, NOBODY, Phase, Player, SLOT_COMMITTED, SLOT_SPECIAL, World};
+use crate::stones::{self, Phase as Stands};
 use crate::targetcourses::{COURSES, HUNTER_PERCENT};
 use crate::tuning as t;
 
@@ -97,6 +99,9 @@ pub enum Use {
     Beat,
     /// Never: the wrong one.
     Never,
+    /// **On fire**: a blow of this click that has caught light. A burning
+    /// gust, for the Elementalist's wind.
+    Lit,
 }
 
 /// **One mark**: what a blow must be to count.
@@ -154,6 +159,8 @@ impl Mark {
 /// courses yet is read by its three clicks, tapped, until its courses ask for
 /// more.
 pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
+    let held = slot & HELD != 0;
+    let slot = slot & !(HELD | LIT);
     let click = |k: u8| match k {
         0 => Click::Left,
         1 => Click::Middle,
@@ -173,6 +180,58 @@ pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
             Use::Tap
         };
         return Some((click(champion::weapon(slot)), using));
+    }
+    if class == Class::ShadowReaver {
+        use moves::reaver;
+        // The shadow's copy of a swing carries the swing's own slot, so it is
+        // that swing.
+        let (k, using) = match slot {
+            reaver::REAVE => (0, Use::Tap),
+            reaver::PLUNGE => (0, Use::Air),
+            reaver::GALLOWS => (0, Use::Takeoff),
+            reaver::SHURIKEN => (1, Use::Tap),
+            reaver::FAN => (1, Use::Air),
+            reaver::TUMBLE => (1, Use::Takeoff),
+            reaver::SEND => (2, Use::Tap),
+            reaver::WHIRL => (2, Use::Air),
+            reaver::RISING_WHIRL => (2, Use::Takeoff),
+            _ => return None,
+        };
+        return Some((click(k), using));
+    }
+    if class == Class::Elementalist {
+        use moves::elementalist as e;
+        let (k, using) = match slot {
+            RAISE => (0, Use::Tap),
+            SLOT_COMMITTED => (0, Use::Held),
+            e::LANDFALL => (0, Use::Air),
+            e::EARTH_JUMP => (0, Use::Takeoff),
+            // A broken stone's pieces are the stone, however it was broken.
+            SHARD => (0, Use::Any),
+            SLOT_SPECIAL => (1, Use::Tap),
+            e::FIRE_CARPET => (1, Use::Air),
+            e::FIRE_FOUNTAIN => (1, Use::Takeoff),
+            e::AIR_BALL => (2, Use::Tap),
+            e::GALE => (2, Use::Air),
+            e::UPDRAFT => (2, Use::Takeoff),
+            _ => return None,
+        };
+        return Some((click(k), if held { Use::Held } else { using }));
+    }
+    if class == Class::DualMage {
+        use moves::dual;
+        // Her autos are the same move in the air as on the floor: height is
+        // what asks for the jump.
+        let (k, using) = match slot {
+            dual::DARK_AUTO => (0, Use::Tap),
+            dual::STORM => (0, Use::Held),
+            dual::CHAIN | dual::YANK => (1, Use::Tap),
+            dual::FLURRY_DASH => (1, Use::Held),
+            dual::LIGHT_AUTO => (2, Use::Tap),
+            dual::LANCE => (2, Use::Held),
+            _ => return None,
+        };
+        return Some((click(k), using));
     }
     moves::clicks(class)
         .iter()
@@ -382,7 +441,27 @@ impl By {
     pub const fn on_beat(self, beat: bool) -> By {
         By { beat, ..self }
     }
+
+    /// Does this blow answer `mark`?
+    pub fn answers(self, mark: Mark) -> bool {
+        let blow = mark_of(self.class, self.slot);
+        if mark.using == Use::Lit {
+            return self.slot & LIT != 0 && blow.map(|(click, _)| click) == mark.click;
+        }
+        mark.takes(blow, self.beat)
+    }
 }
+
+/// On a blow's `slot`: the button was held for it, where the move itself does
+/// not say (the fire pillar's Strike, a grown Air ball).
+pub const HELD: u8 = 0x40;
+/// On a blow's `slot`: it is on fire.
+pub const LIT: u8 = 0x80;
+/// A stone coming out of the floor under something: the earth click's tap,
+/// which is no move.
+pub const RAISE: u8 = 0x3F;
+/// A piece of a broken stone.
+pub const SHARD: u8 = 0x3E;
 
 /// The frames a target's shake has left.
 pub fn shaking(c: &Critter) -> i16 {
@@ -414,7 +493,7 @@ pub(crate) fn struck(pack: &mut Pack, critters: &mut Critters, i: usize, by: By)
     }
     let target = course.targets.get(c.role as usize).unwrap_or(&STRAW);
     let asks = target.asks(c.health);
-    if !asks.takes(mark_of(by.class, by.slot), by.beat) {
+    if !by.answers(asks) {
         // **One that has only just stood up** is not answered back: the
         // blow that met it was already on its way to something else.
         if c.clock < t::target_shake() as u16 {
@@ -711,6 +790,68 @@ impl World {
         }
     }
 
+    /// **What strikes a target without being a blow** anywhere else: the
+    /// Elementalist's stone coming out of the floor under it (Raise, the
+    /// earth jump's, Landfall's), and her Air ball rolling into it, grown or
+    /// not. Neither hurts a fighter, and both are the click doing what it
+    /// does.
+    fn what_touches_the_targets(&mut self, runner: usize) {
+        use moves::elementalist as e;
+        let class = self.players[runner].class;
+        let Some(mut pack) = self.pack else { return };
+        if class != Class::Elementalist {
+            return;
+        }
+        let who = runner as u8;
+        let field = stones::gather(&self.players);
+        let stones = field
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| k / MAX_STRUCTURES == runner)
+            .filter_map(|(_, s)| *s)
+            .filter(|s| s.phase() == Stands::Erupting || (s.aloft && s.vel.y.raw() > 0))
+            .map(|s| {
+                let slot = if s.aloft {
+                    e::EARTH_JUMP
+                } else if s.erupt != V3::ZERO {
+                    e::LANDFALL
+                } else {
+                    RAISE
+                };
+                (s.at, s.radius(), s.standing_height(), slot)
+            });
+        // A ball twice the size it was raised at has been held.
+        let grown = t::air_ball_radius_tap().mul(Fx::ratio(3, 2));
+        let balls = self
+            .effects
+            .iter()
+            .flatten()
+            .filter(|b| b.kind == EffectKind::AirBall && b.owner == who && b.reach.raw() > 0)
+            .map(|b| {
+                let mut slot = e::AIR_BALL;
+                if b.reach.raw() > grown.raw() {
+                    slot |= HELD;
+                }
+                if b.lit() {
+                    slot |= LIT;
+                }
+                (b.pos, b.reach, b.reach.add(b.reach), slot)
+            });
+        for (at, radius, height, slot) in stones.chain(balls) {
+            for i in 0..MAX_CRITTERS {
+                let c = self.critters[i];
+                if c.alive()
+                    && c.body(self.critters.sp())
+                        .touched_by_column(at, radius, height)
+                {
+                    struck(&mut pack, &mut self.critters, i, By::of(who, class, slot));
+                }
+            }
+        }
+        // A blow that fails a section is noted in it.
+        self.pack = Some(pack);
+    }
+
     /// **One frame of the yard**, after everything has moved and struck: the
     /// clock starts on the runner's first press and stops with the last
     /// target; the targets' own clocks run; the next wave stands up; and
@@ -746,6 +887,7 @@ impl World {
                 }
             }
         }
+        self.what_touches_the_targets(now.runner);
         // The section: done, or failed, or begun.
         let Some(after) = self.standing_course() else {
             return;

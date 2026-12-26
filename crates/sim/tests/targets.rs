@@ -252,7 +252,8 @@ fn the_clock_and_the_restart() {
     assert_eq!(word(&mut w, Travel::RESTART), 0);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Next)), 1);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 0);
-    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 4);
+    let last = sim::targetcourses::COURSES.len() - 1;
+    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), last);
 }
 
 /// A second person is a watcher: their blows do not count, nobody is hurt,
@@ -284,7 +285,7 @@ fn a_watcher_counts_for_nothing() {
 /// checkpoint with its targets whole, the clock running on.
 #[test]
 fn a_slow_section_sends_you_back() {
-    let mut w = before(4, 0, Fx::ratio(15, 10));
+    let mut w = before(sim::targets::named("trial").unwrap(), 0, Fx::ratio(15, 10));
     w.advance([Input::new(Input::CROUCH)]);
     once(&mut w, SWORD, 0);
     let (left, all) = w.section_time().expect("it runs out");
@@ -298,4 +299,19 @@ fn a_slow_section_sends_you_back() {
     assert_eq!(w.critters[0].health, 3);
     let (mark, _) = s.course.checkpoint(0);
     assert_eq!((w.players[0].pos.x, w.players[0].pos.z), (mark.x, mark.z));
+}
+
+/// A Dual mage's strike on a target fills that force's bar, so that a course
+/// can ask for her lance: she has nothing else there to build it on.
+#[test]
+fn a_target_fills_the_dual_mages_bar() {
+    let light = |w: &World| match w.players[0].mechanic {
+        Mechanic::Meter { light, .. } => light,
+        _ => panic!("no bars"),
+    };
+    let mut w = probe(Class::DualMage, 2, 0);
+    idle(&mut w, 2);
+    assert_eq!(light(&w), Fx::ZERO);
+    once(&mut w, sim::moves::dual::LIGHT_AUTO, 0);
+    assert!(light(&w).raw() > 0, "the bar did not fill");
 }
