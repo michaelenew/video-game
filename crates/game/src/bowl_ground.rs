@@ -182,6 +182,7 @@ pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     let trail = outside(Vec2::new(x, z), bowl::TRAIL.iter().map(|&(x, z)| (x, z, 0)));
     look::bowl::kind(&look::bowl::Point {
         slope,
+        hole: crate::bowl_holes::edge_off(x, z),
         trail,
         bank: lie.bank,
         wet: lie.wet > 0.5,
@@ -446,7 +447,8 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 Vec3::splat(1.0 / 3.0),
             ];
             let first = kind_at(ask[0]);
-            if trail < 4.5 || ask[1..].iter().any(|&w| kind_at(w) != first) {
+            let lip = crate::bowl_holes::edge_off(x0 + mid.x, z0 + mid.z).abs() < grain * 1.5;
+            if trail < 4.5 || lip || ask[1..].iter().any(|&w| kind_at(w) != first) {
                 cut
             } else {
                 1
@@ -464,6 +466,10 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let centre = (w[0] + w[1] + w[2]) / 3.0;
             let mid = point(centre);
             let (x, z) = (x0 + mid.x, z0 + mid.z);
+            // Over a hole there is no ground.
+            if crate::bowl_holes::edge_off(x, z) < 0.0 {
+                return;
+            }
             let own =
                 crate::shapes::hash01(k as u32 + sub * 7919, x0 as i32 as u32, z0 as i32 as u32);
             let (site, mine) = patch(x, z);

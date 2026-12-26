@@ -29,6 +29,8 @@ pub const ROCK_COOL: [f32; 3] = [0.37, 0.36, 0.38];
 pub const ROCK_TOP: [f32; 3] = [0.64, 0.58, 0.47];
 pub const ROCK_UNDER: [f32; 3] = [0.25, 0.23, 0.24];
 pub const LEDGE_GREEN: [f32; 3] = [0.34, 0.43, 0.11];
+/// The earth turned up round a hole.
+pub const TORN: [f32; 3] = [0.46, 0.31, 0.18];
 /// Broken stone at a wall's foot.
 pub const SCREE: [f32; 3] = [0.50, 0.46, 0.39];
 /// A stone worn pale in the trail.
@@ -104,6 +106,8 @@ pub fn proud(up: f32, bed: f32, buttress: f32, gully: f32, crag: f32, cracked: b
 pub struct Point {
     /// Rise over run of the face.
     pub slope: f32,
+    /// Metres outside a hole's torn edge (`game::bowl_holes`).
+    pub hole: f32,
     /// Metres from the middle of the trail.
     pub trail: f32,
     /// Metres outside the river's edge, negative inside it.
@@ -144,11 +148,17 @@ pub enum Kind {
     Clover,
     Meadow,
     Lush,
+    /// Broken earth round a hole.
+    Torn,
 }
 
 /// **What the ground is at a point.**
 pub fn kind(p: &Point) -> Kind {
     let [big, small] = p.wobble;
+    // The ground broken round a hole, over everything.
+    if p.hole < 2.4 + 1.4 * big + small || (p.hole < 6.0 && p.fine > 0.7 && p.tuft > 0.55) {
+        return Kind::Torn;
+    }
     if p.wet {
         return if p.ford < 7.0 {
             Kind::Gravel
@@ -223,10 +233,12 @@ pub fn ground(k: Kind, own: f32, face: f32) -> [f32; 3] {
         Kind::Clover => CLOVER,
         Kind::Meadow => MEADOW,
         Kind::Lush => LUSH,
+        Kind::Torn => TORN,
     };
     // How far the patches' shades stand apart.
     let apart = match k {
         Kind::Gravel | Kind::Scree => 0.30,
+        Kind::Torn => 0.55,
         Kind::Stone => 0.20,
         _ => 0.09,
     };
@@ -334,6 +346,7 @@ mod tests {
             trail: 100.0,
             bank: 100.0,
             wet: false,
+            hole: 100.0,
             ford: 100.0,
             under: 0.0,
             wobble: [0.0; 2],
