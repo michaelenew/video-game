@@ -17176,7 +17176,14 @@ impl World {
                         }
                         self.monsters[slot] = Some(beast);
                     }
-                    self.gore_critters(effect, at, radius, share);
+                    let reach = EffectReach::Column(at, radius);
+                    if self.gore_bred_by(effect, reach, share) > 0 {
+                        dual::landed_a_hit(&mut self.players[owner]);
+                        if !apotheosis {
+                            landed_by_the_mage(&mut self.players[owner], effect.slot);
+                        }
+                    }
+                    self.gore_the_pack_by(effect, reach, share);
                 }
             }
 
