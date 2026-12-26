@@ -3022,3 +3022,8 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 06:20 UTC — The Dual mage's bars fill on bred animals
 
 - **Creature 39ddcc2b merged**: her swing and bursts on a generated animal, or the tail, fill her bars as on a fighter. My gate on the line: PASS, 799 s, 3,719 passed. The lead's hunts over all 33 animals, before to after: a regular player 633 to 645 wins of 660, 26 to 17 s a win; a beginner 355 to 426. Her scripted player no longer stands still with both bars full. One hunt pin re-made for that player. Not compared with the other classes; not played by a hand; the pack's small critters still give her no bars. The owner was told and may overrule.
+
+## 2026-12-26 06:55 UTC — Ground that breaks, steps 1 and 2, merged
+
+- **Engine 625f81f1 merged** on the lead's gate (PASS 803 s, 3,725 passed; the line bd587565 had not moved under it): plates up to 4 m lifted along a line and settling into a ridge, drawn from the heights feet stand on, edges grabbable, behind `--heave`; the Cliffs' outside edge is a wall. World +32 B. The page was loaded on the lead's commit before its merge of the line, not after, and not by me. Not yet: thrown earth, trees, dust; the camera over a slab.
+- I stopped my own gate of Systems' offer 17 (c4f73bd0) to take this first, and run it again on the new line.

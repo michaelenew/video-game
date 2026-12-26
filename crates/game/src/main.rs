@@ -120,6 +120,7 @@ mod trophies;
 #[cfg(test)]
 mod trunk_gap;
 mod tutorial;
+mod twinlance;
 mod typeface;
 mod valley;
 mod veil;
@@ -556,6 +557,7 @@ fn assemble(app: &mut App) {
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(bear::BearPlugin)
+        .add_plugins(twinlance::TwinLancePlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
@@ -2350,9 +2352,16 @@ fn shot_form(w: &mut World) {
 /// caught, `SHOT_AT=20,6.55,10.4` beside the range tower's north face with
 /// `--arena range`, `DEMO=0` and `SHOT_FRAME=40` lands on the hang.
 fn shot_at(w: &mut World) {
-    // `SHOT_AT2` stands player two the same way, and `SHOT_FACE=a,b` turns
+    // `SHOT_AT2` stands player two the same way (`SHOT_AT3` and `4` the others
+    // of `--players`), and `SHOT_FACE=a,b` turns
     // each to face `a` and `b` degrees round from `+x` toward `+z`.
-    for (seat, key) in [(0, "SHOT_AT"), (1, "SHOT_AT2")] {
+    let seats = [
+        (0, "SHOT_AT"),
+        (1, "SHOT_AT2"),
+        (2, "SHOT_AT3"),
+        (3, "SHOT_AT4"),
+    ];
+    for (seat, key) in seats {
         if let Some(spec) = platform::env(key) {
             shot_at_seat(w, seat, &spec);
         }

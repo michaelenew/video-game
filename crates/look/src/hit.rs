@@ -221,8 +221,8 @@ const KINDS: [&[u8]; 6] = [
     b"PUUFPBBPUBUUBUUU",
     // Blood mage.
     b"PCCUCFCUCBCCCP",
-    // Dual mage.
-    b"PLFFPFBBLBFUBCLLPC",
+    // Dual mage; the last is her ability, the Twin lance, a thrust.
+    b"PLFFPFBBLBFUBCLLPCP",
 ];
 
 /// The kind of move `kind` of `class`. `bare`: a Novice's empty hands, which

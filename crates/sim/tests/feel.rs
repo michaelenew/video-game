@@ -400,6 +400,9 @@ fn best_case(m: &Move) -> i32 {
             // And his ability's Bear, the same way.
             | EffectKind::Bear),
         ) => m.damage * swings + kind.damage(m),
+        // Her ability's lance is the whole of the move's blow, struck once: the
+        // move itself has no volume.
+        Some(EffectKind::TwinLance) => m.damage,
         // A pool is what a hit leaves, not what a cast places, and it deals
         // nothing on its own. No move's row says it; listed so the match is
         // complete.
@@ -647,9 +650,10 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             Class::BloodMage => 14,
             // Eighteen: her spellbook, 2026-10-12, and its second pass the
             // same day -- the wing autos, the takeoffs, twilight, `F` and
-            // `R`, the majors, four with no button, and the three long holds.
+            // `R`, the majors, four with no button, and the three long holds;
+            // and her ability, the Twin lance.
             // See `docs/design/exploration/0016_dual_mage_controls.md`.
-            Class::DualMage => 18,
+            Class::DualMage => 19,
         };
         assert_eq!(
             n,

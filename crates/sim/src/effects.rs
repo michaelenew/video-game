@@ -408,6 +408,13 @@ pub enum EffectKind {
     /// **A new kind goes at the end of this list**: a kind is hashed by its
     /// place in it, so one put in the middle moves other classes' pins.
     Bear,
+    /// The Dual mage's ability, **the Twin lance**: one long lance of both
+    /// forces, thrust from behind her. `pos` is where it starts and `home`
+    /// where it ends, at the first wall (`crate::aim::twin_lance_path`); it
+    /// is out to there in `tuning::twin_out` frames and then everything on it
+    /// is struck once ([`Effect::twin_lance`]). While its owner is held in an
+    /// impact freeze it holds too. After that it only unravels.
+    TwinLance,
 }
 
 /// What the scythe's head is doing (`EffectKind::ScytheHead`), kept in its
@@ -587,6 +594,7 @@ impl EffectKind {
             EffectKind::Cuts => "thousand cuts",
             EffectKind::Javelin => "javelin",
             EffectKind::Bear => "bear",
+            EffectKind::TwinLance => "twin lance",
             EffectKind::Plague => "hemoplague",
             EffectKind::Heart => "heart",
             EffectKind::Thrall => "thrall",
@@ -671,9 +679,11 @@ impl EffectKind {
             EffectKind::ShadowBurst | EffectKind::ShadowRing => true,
             // Thrown along the crosshair's line, and hanging on the line he
             // ran; the ring is the floor breaking.
-            EffectKind::Crescent | EffectKind::Cuts | EffectKind::Javelin | EffectKind::Bear => {
-                false
-            }
+            EffectKind::Crescent
+            | EffectKind::Cuts
+            | EffectKind::Javelin
+            | EffectKind::Bear
+            | EffectKind::TwinLance => false,
             EffectKind::Shockwave => true,
             // A cloud standing on the floor where she aimed it, and the rest
             // of hers on the floor too -- the cone is drawn from her feet.
@@ -736,6 +746,7 @@ impl EffectKind {
                     | EffectKind::Cuts
                     | EffectKind::Surge
                     | EffectKind::Bear
+                    | EffectKind::TwinLance
             )
     }
 
@@ -849,6 +860,8 @@ impl EffectKind {
             39 => Some(EffectKind::Claw),
             // The Champion's Bear, put in the world by his ability's swing.
             40 => Some(EffectKind::Bear),
+            // The Dual mage's Twin lance, put in the world by her ability.
+            41 => Some(EffectKind::TwinLance),
             _ => None,
         }
     }
@@ -934,6 +947,7 @@ impl EffectKind {
             EffectKind::Shockwave => frames_to(t::shockwave_reach(), t::shockwave_speed()),
             // The blow on its first frame, then the fade.
             EffectKind::Bear => t::bear_linger().max(1),
+            EffectKind::TwinLance => t::twin_out().saturating_add(t::twin_linger()),
             // The beat, then every cut.
             EffectKind::Cuts => t::cuts_delay()
                 .saturating_add(t::cuts_every().saturating_mul(t::cuts_count().max(1) as u16))
@@ -1031,6 +1045,7 @@ impl EffectKind {
             // A number of its own: his hammer hit on its own, and the paw is
             // the great one.
             EffectKind::Bear => t::bear_damage(),
+            EffectKind::TwinLance => m.damage,
             // The move's own number, on every tick.
             EffectKind::Plague => m.damage,
             // The move's own number: the thorns' tick, the cone's blow, the
@@ -1237,7 +1252,9 @@ impl Effect {
             | EffectKind::Surge
             | EffectKind::Reaping
             | EffectKind::Claw
-            | EffectKind::Bear => Soak::No,
+            | EffectKind::Bear
+            // Water shortens it as it is aimed (`aim::soaked`).
+            | EffectKind::TwinLance => Soak::No,
         }
     }
 
@@ -1539,6 +1556,7 @@ impl Effect {
             EffectKind::Cuts => t::cuts_radius(),
             EffectKind::Javelin => self.source().radius,
             EffectKind::Bear => t::bear_paw(),
+            EffectKind::TwinLance => self.source().radius,
             EffectKind::Plague => self.reach,
             EffectKind::Vines | EffectKind::Cascade => self.reach,
             EffectKind::Thrall => self.thrall_radius(),
@@ -1550,6 +1568,26 @@ impl Effect {
             EffectKind::ScytheHead => self.source().radius,
             EffectKind::Claw => self.reach,
         }
+    }
+
+    // -- The Dual mage's Twin lance -----------------------------------------
+
+    /// **The Twin lance at `age`**: from where it starts to its tip, and its
+    /// half-thickness. The tip is out to the far end in `tuning::twin_out`
+    /// frames.
+    pub fn twin_lance_at(&self, age: u16) -> (V3, V3, Fx) {
+        let out = t::twin_out().max(1);
+        let along = Fx::ratio((age.saturating_add(1)).min(out) as i32, out as i32);
+        let tip = crate::math::lerp3(self.pos, self.home, along);
+        (self.pos, tip, self.source().radius)
+    }
+
+    /// The lance as the hit is tested, this frame: from the frame it is out
+    /// to its far end, for the move's active frames. `None` outside them.
+    pub fn twin_lance(&self) -> Option<(V3, V3, Fx)> {
+        let first = t::twin_out().max(1) - 1;
+        let last = first.saturating_add(self.source().active);
+        (self.age >= first && self.age < last).then(|| self.twin_lance_at(self.age))
     }
 
     // -- The Champion's Bear ------------------------------------------------

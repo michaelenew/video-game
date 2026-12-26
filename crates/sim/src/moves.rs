@@ -717,6 +717,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Storm",
         "Lance",
         "Flurry dash",
+        // Her ability, on no button: `moves::ability`.
+        "Twin lance",
     ],
 ];
 
@@ -1188,8 +1190,15 @@ pub mod dual {
     /// she caught by the tail. A middle click let go before the hold is the
     /// [`CHAIN`] itself.
     pub const FLURRY_DASH: u8 = 17;
+    /// Her ability, on no button ([`super::ability`]): **the Twin lance**.
+    /// Gold gathers over her right shoulder and dark over her left, the two
+    /// wind into one long lance, and one thrust goes through everything on
+    /// the line up to the first wall. Aimed as the lance is
+    /// (`aim::Kind::Behind`, `aim::twin_lance_path`). It is both forces and
+    /// reads and moves neither bar.
+    pub const TWIN_LANCE: u8 = 18;
 
-    pub const COUNT: usize = 18;
+    pub const COUNT: usize = 19;
 
     /// Which button is which force. Every test and bot presses through these.
     pub mod keys {
@@ -1693,6 +1702,7 @@ pub const fn key_click(class: Class) -> Option<Click> {
 pub const fn ability(class: Class) -> Option<u8> {
     match class {
         Class::Champion => Some(champion::BEAR),
+        Class::DualMage => Some(dual::TWIN_LANCE),
         _ => None,
     }
 }
@@ -2355,6 +2365,10 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
             champion::THOUSAND_CUTS => Some(E::Cuts),
             champion::HEAVEN_PIERCER => Some(E::Javelin),
             champion::BEAR => Some(E::Bear),
+            _ => None,
+        },
+        Class::DualMage => match kind {
+            dual::TWIN_LANCE => Some(E::TwinLance),
             _ => None,
         },
         _ => None,
