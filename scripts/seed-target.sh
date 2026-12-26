@@ -136,7 +136,7 @@ trap '[ -z "$stage" ] || rm -rf "$stage"' EXIT
 
 # Few processes, many files each: there are some 1,700 units.
 wasm=wasm32-unknown-unknown
-profiles=(release debug "$wasm/debug" wasm-release "$wasm/wasm-release")
+profiles=(release debug "$wasm/debug" wasm-release "$wasm/wasm-release" wasm-quick "$wasm/wasm-quick")
 [ -z "$aside" ] || profiles=(release)
 for profile in "${profiles[@]}"; do
   from="$giver/target/$profile/build"
