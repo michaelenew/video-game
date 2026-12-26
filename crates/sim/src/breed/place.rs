@@ -182,7 +182,7 @@ impl Place for Terrain {
             if n == out.len() {
                 break;
             }
-            if s.max.y <= over || s.min.y >= under || self.hangs(&s) {
+            if s.max.y <= over || s.min.y >= under || self.hangs_from(&s, at.y) {
                 continue;
             }
             if let Some(hem) = s.hem(at.x, at.z, reach) {
@@ -195,7 +195,10 @@ impl Place for Terrain {
 
     fn buried(&self, at: V3) -> bool {
         self.near(at, at).any(|s| {
-            s.over(at.x, at.z, Fx::ZERO) && at.y > s.min.y && at.y < s.max.y && !self.hangs(&s)
+            s.over(at.x, at.z, Fx::ZERO)
+                && at.y > s.min.y
+                && at.y < s.max.y
+                && !self.hangs_from(&s, at.y)
         })
     }
 

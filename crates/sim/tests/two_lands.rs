@@ -69,6 +69,11 @@ fn map(rim: bool) -> Terrain {
             strip(192, 208, 8, 10),
         ];
     }
+    // A block standing on the upper land, well off the hole.
+    extras.push(Solid::new(
+        v(m(160), m(UPPER), m(5)),
+        v(m(172), m(UPPER + 3), m(17)),
+    ));
     let plan = Plan {
         places: vec![PlanPlace {
             arena: proving_ground::ARENA.id,
@@ -308,4 +313,26 @@ fn a_hole_of_many_strips_is_every_one_of_them() {
             assert_eq!(holes.holds(x, z), one, "{x:?} {z:?}");
         }
     }
+}
+
+/// **What stands on the upper land is over the head of whoever is under it**,
+/// and the rim of a hole, which comes up out of the rock, is ground to whoever
+/// is above.
+#[test]
+fn a_box_is_ground_or_overhead_by_where_it_is_asked_from() {
+    let g = map(true);
+    // The block: from the pit, not the floor; from beside it, its top.
+    let block = |y: Fx| v(m(161), y, m(6));
+    assert!(near(g.ground_under(block(m(0))), m(0)));
+    assert!(near(g.floor_below(block(m(15))), m(0)));
+    assert_eq!(g.ceiling_over(m(161), m(6), m(2)), Some(m(UPPER)));
+    assert!(near(g.ground_under(block(m(UPPER))), m(UPPER + 3)));
+    assert!(near(g.floor_below(block(m(UPPER + 5))), m(UPPER + 3)));
+    // The rim: ground from above, and a ceiling from the pit.
+    let rim = |y: Fx| v(m(191), y, m(0));
+    assert!(near(g.floor_below(rim(m(UPPER))), m(UPPER)));
+    assert!(near(g.ground_under(rim(m(UPPER))), m(UPPER)));
+    assert!(near(g.floor_below(rim(m(1))), m(0)));
+    assert!(near(g.ground_under(rim(m(1))), m(0)));
+    assert_eq!(g.ceiling_over(m(191), m(0), m(2)), Some(m(ABOVE)));
 }
