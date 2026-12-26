@@ -90,7 +90,7 @@ impl Out {
 
 /// **How wide a body is along itself**, at rest, in its own frame: each disc's
 /// `at` is how far ahead its middle is and how high its underside.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Girth {
     discs: [Disc; MAX_DISCS],
     len: usize,
@@ -98,6 +98,32 @@ pub struct Girth {
     /// them, a bit each.
     stance: Fx,
     legged: u8,
+}
+
+/// How near a thing that can move has to be for where a body lies not to be
+/// kept, metres: past the longest body and the furthest it is pushed.
+const KEPT_WITHIN: Fx = Fx::from_int(32);
+/// How many answers are kept: four awake, asked of a home or two each, with
+/// room for those lately awake.
+const LAINS: usize = 32;
+
+/// **Where a body was put down**, with everything the answer came of, all of
+/// it compared: so it is worked out or remembered and nobody can tell which,
+/// a rollback least of all. Nothing here is the world's, and none of it is in
+/// the snapshot.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Lain {
+    girth: Girth,
+    at: V3,
+    facing: Fx,
+    ground: super::place::Ground,
+    edits: u32,
+    to: V3,
+}
+
+thread_local! {
+    static LAIN: std::cell::RefCell<[Option<Lain>; LAINS]> =
+        const { std::cell::RefCell::new([None; LAINS]) };
 }
 
 /// What stops a way.
@@ -338,15 +364,57 @@ impl Girth {
     /// until it is clear, for one push may leave it touching. With its legs
     /// out of it too, as far as there is room for them no further off than
     /// they stand wide; where there is none, its trunk alone.
+    ///
+    /// **The answer is kept** ([`Lain`]), because the same one is asked for
+    /// frame after frame -- where a home would have it lie, by the pool that
+    /// may put it back there (`Pool::may_rest`) and by a creature going home
+    /// -- and where rocks leave it no room, asking costs half a frame's budget.
     fn put_down(&self, at: V3, facing: Fx, place: &dyn Place) -> V3 {
+        let Some(ground) = place.unmoving(at, KEPT_WITHIN) else {
+            return self.work_out(at, facing, place).0;
+        };
+        let asked = Lain {
+            girth: *self,
+            at,
+            facing,
+            ground,
+            edits: crate::oven::edits(),
+            to: at,
+        };
+        let row = {
+            let h = (at.x.raw() as u32).wrapping_mul(0x9E37_79B1)
+                ^ (at.z.raw() as u32).wrapping_mul(0x85EB_CA77)
+                ^ (facing.raw() as u32).wrapping_mul(0xC2B2_AE35);
+            (h >> 16) as usize % LAINS
+        };
+        LAIN.with(|kept| {
+            if let Some(k) = kept.borrow()[row].filter(|k| Lain { to: at, ..*k } == asked) {
+                return k.to;
+            }
+            let (to, strayed) = self.work_out(at, facing, place);
+            // Only if all it looked at was where nothing moves: its own
+            // length past the furthest it was pushed, and the metre past that
+            // `out_of` and a slope read.
+            if strayed.add(self.round()).add(Fx::from_int(2)) <= KEPT_WITHIN {
+                kept.borrow_mut()[row] = Some(Lain { to, ..asked });
+            }
+            to
+        })
+    }
+
+    /// [`Girth::put_down`] worked out, and the furthest from `at` it stood on
+    /// the way.
+    fn work_out(&self, at: V3, facing: Fx, place: &dyn Place) -> (V3, Fx) {
         const PUSHES: usize = 4;
         let share = tuning::bred_girth();
         if share <= Fx::ZERO {
-            return at;
+            return (at, Fx::ZERO);
         }
-        let pushed = |wide: Fx| {
+        let mut strayed = Fx::ZERO;
+        let mut pushed = |wide: Fx| {
             let mut to = at;
             for _ in 0..PUSHES {
+                strayed = strayed.max(crate::math::wide_flat_dist(to, at));
                 let (mut discs, n) = self.stood(to, facing, share);
                 for d in &mut discs[..n] {
                     d.radius = d.radius.max(wide);
@@ -355,17 +423,29 @@ impl Girth {
                 if out == Out::CLEAR {
                     return (to, true);
                 }
+                // Wedged: asked again it would say the same.
+                if out.push == V3::ZERO {
+                    break;
+                }
                 to = to.add(out.push);
             }
             (to, false)
         };
-        for eighths in [8, 7, 6, 5, 4] {
-            let (to, clear) = pushed(self.stance.mul(fx(eighths, 8)));
-            if clear && crate::math::wide_flat_dist(to, at) <= self.stance {
-                return to;
-            }
-        }
-        pushed(Fx::ZERO).0
+        let to = [8, 7, 6, 5, 4]
+            .into_iter()
+            .map(|eighths| pushed(self.stance.mul(fx(eighths, 8))))
+            .find(|&(to, clear)| clear && crate::math::wide_flat_dist(to, at) <= self.stance)
+            .unwrap_or_else(|| pushed(Fx::ZERO))
+            .0;
+        (to, strayed)
+    }
+
+    /// The furthest any of it is from the middle it is turned about.
+    fn round(&self) -> Fx {
+        self.discs[..self.len].iter().fold(self.stance, |r, d| {
+            let out = crate::math::wide_flat_len(d.at);
+            r.max(out.add(d.radius.max(self.stance)))
+        })
     }
 
     /// How far ahead its nose is, and how wide it is at its widest.
@@ -407,7 +487,7 @@ impl Actor {
             bank: root.y.add(self.height().mul(fx(1, 2))),
         };
         // A frame's travel is walked over this same circle and a little more.
-        if place.out_of(&[near]) == Out::CLEAR {
+        if !place.touches(&[near]) {
             return None;
         }
         let mut d = self.drive();
@@ -539,7 +619,7 @@ impl Actor {
             // does not make it.
             if matches!(self.act, Act::Go { .. }) && yaw != was {
                 let (discs, n) = girth.stepped(self.level(place, at), root.y, was, share);
-                if place.out_of(&discs[..n]) == Out::CLEAR {
+                if !place.touches(&discs[..n]) {
                     let pace = far.max(fx(1, 50));
                     let back = |yaw| spin(V3::new(pace.neg(), Fx::ZERO, Fx::ZERO), yaw);
                     // Back and round at once; or toward where there is room to
@@ -640,7 +720,7 @@ impl Actor {
             d.at.y = d.at.y.add(tuning::bred_kerb());
             d.top = d.top.max(d.at.y.add(fx(1, 10)));
         }
-        place.out_of(&discs[..n]) == Out::CLEAR
+        !place.touches(&discs[..n])
     }
 
     /// **Between a rock and water it does not go into**: its step off the one
@@ -757,7 +837,7 @@ impl Actor {
                     .add(x.mul(fx(1, 2))),
             };
         }
-        if place.out_of(&discs) != Out::CLEAR {
+        if place.touches(&discs) {
             return Way::Rock;
         }
         // Water is asked of its middle, as the water itself asks it.
@@ -895,5 +975,97 @@ impl Actor {
             }
         }
         choice
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::{ArenaId, Solid, Terrain};
+    use crate::state::World;
+
+    /// The ground of the Underfall, and points by its homes: where rocks and
+    /// banks are, and where a creature is put down.
+    fn pit() -> Terrain {
+        World::arrive(
+            [crate::Class::Champion; 2],
+            crate::valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        )
+        .terrain()
+    }
+
+    fn by_a_home(ground: &Terrain, k: usize) -> V3 {
+        let kinds = crate::breed::world::kinds_of(ArenaId::UNDERFALL).count();
+        let (x, z) = crate::breed::homes::home(k % kinds);
+        let off = |n: usize| Fx::ratio((k * n % 241) as i32 - 120, 10);
+        let o = ground.origin();
+        let x = Fx::from_int(x).add(off(37)).sub(o.x);
+        let z = Fx::from_int(z).add(off(101)).sub(o.z);
+        V3::new(x, ground.floor(crate::atlas::lower_land(x, z)), z)
+    }
+
+    fn long_body() -> Girth {
+        let mut g = Girth {
+            discs: [Disc::NONE; MAX_DISCS],
+            len: MAX_DISCS,
+            stance: fx(3, 2),
+            legged: 0b11,
+        };
+        for (i, d) in g.discs.iter_mut().enumerate() {
+            d.at = V3::new(Fx::from_int(2 * i as i32 - 4), fx(1, 2), Fx::ZERO);
+            d.radius = fx(4, 5);
+            d.top = Fx::from_int(3);
+            d.bank = Fx::ONE;
+        }
+        g
+    }
+
+    /// The short question is the long one's answer, in rock and out of it.
+    #[test]
+    fn a_body_touches_what_it_would_be_pushed_out_of() {
+        let ground = pit();
+        let body = long_body();
+        let mut said = [0; 2];
+        for k in 0..6000 {
+            let at = by_a_home(&ground, k);
+            let (discs, n) = body.stood(at, fx((k % 64) as i32, 64), Fx::ONE);
+            let touches = ground.touches(&discs[..n]);
+            assert_eq!(
+                touches,
+                ground.out_of(&discs[..n]) != Out::CLEAR,
+                "at {at:?}"
+            );
+            said[touches as usize] += 1;
+        }
+        assert!(said.iter().all(|&n| n > 300), "clear, touching: {said:?}");
+    }
+
+    /// Where a body lies is the same remembered as worked out, and a stone
+    /// raised beside it is seen at once, and gone at once when it goes.
+    #[test]
+    fn where_a_body_lies_is_kept_only_while_nothing_moves() {
+        let ground = pit();
+        let body = long_body();
+        let mut moved = 0;
+        for k in 0..400 {
+            let at = by_a_home(&ground, k);
+            let yaw = fx((k % 64) as i32, 64);
+            let lies = body.work_out(at, yaw, &ground).0;
+            for _ in 0..2 {
+                assert_eq!(body.put_down(at, yaw, &ground), lies);
+            }
+            let mut with = ground;
+            let half = V3::new(Fx::ONE, Fx::ZERO, Fx::ONE);
+            let up = V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO);
+            with.raise(Solid::new(lies.sub(half), lies.add(half).add(up)));
+            let beside = body.put_down(at, yaw, &with);
+            assert_eq!(beside, body.work_out(at, yaw, &with).0);
+            moved += (beside != lies) as usize;
+            assert_eq!(body.put_down(at, yaw, &ground), lies);
+        }
+        assert!(moved > 350, "the stone moved it {moved} times of 400");
     }
 }
