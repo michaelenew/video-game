@@ -449,12 +449,7 @@ fn lay_pip(b: &Body, i: u8) -> Placed {
         let shrink = 1.0 - ((t - 0.45) / 0.55).clamp(0.0, 1.0).powi(2);
         let size = 0.24 * k * shrink.max(0.02);
         let streak = dir * (1.6 * (1.0 - t) * (1.0 - t));
-        return place(
-            pos,
-            size,
-            streak,
-            hue::mix(hue::HOT, hue::FIVE, t),
-        );
+        return place(pos, size, streak, hue::mix(hue::HOT, hue::FIVE, t));
     }
     if i >= b.marks || i as usize >= MAX_PIPS {
         return None;

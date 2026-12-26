@@ -6,8 +6,7 @@ use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
 use view::hits::{
-    Drawn, END, HANG, Hits, LIFE, METRES, OF_BODY, RISE, SIZE, Show,
-    TOTAL_STAND, keep_off,
+    Drawn, END, HANG, Hits, LIFE, METRES, OF_BODY, RISE, SIZE, Show, TOTAL_STAND, keep_off,
 };
 
 fn hunt() -> World {
@@ -133,7 +132,7 @@ fn far_off_a_number_is_no_bigger_beside_its_body() {
         let d = Drawn {
             at: [0.0; 3],
             hop: [0.0; 2],
-                tall,
+            tall,
             amount: 1,
             weight: 1.0,
             shrink: 1.0,

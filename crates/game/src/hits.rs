@@ -134,7 +134,6 @@ pub fn draw(
     hub: Res<crate::hub::Hub>,
     opening: Res<crate::opening::Hold>,
     front: Res<crate::front::Front>,
-    bars: Res<crate::bars::Bars>,
     panels: Query<
         (&ComputedNode, &GlobalTransform, &InheritedVisibility),
         With<crate::vitals::Panel>,
