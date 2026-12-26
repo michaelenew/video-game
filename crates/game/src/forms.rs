@@ -424,6 +424,14 @@ impl Kit {
         self.p.len()
     }
 
+    /// Paint the vertices from `from` on again: `how` is given each one's
+    /// normal and its colour, in linear light.
+    pub fn repaint(&mut self, from: usize, how: impl Fn(Vec3, [f32; 4]) -> [f32; 4]) {
+        for (n, c) in self.n[from..].iter().zip(&mut self.c[from..]) {
+            *c = how(Vec3::from(*n), *c);
+        }
+    }
+
     /// Is it empty?
     pub fn is_empty(&self) -> bool {
         self.p.is_empty()

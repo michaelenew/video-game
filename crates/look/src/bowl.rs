@@ -320,6 +320,19 @@ pub fn stone(light: f32, up: f32, moss: f32) -> [f32; 3] {
 pub const BARK: [f32; 3] = [0.31, 0.31, 0.30];
 pub const PINE_BARK: [f32; 3] = [0.21, 0.17, 0.14];
 
+/// The colours of a tuft of grass on ground of this kind: root, tip, and the
+/// head of a flower in it (`white`, else yellow). The root is the ground's own
+/// shade, so a tuft grows out of its patch.
+pub fn blade(k: Kind, own: f32, white: bool) -> [[f32; 3]; 3] {
+    let soil = ground(k, own, 0.5);
+    let head = if white {
+        [0.93, 0.93, 0.86]
+    } else {
+        [1.0, 0.93, 0.22]
+    };
+    [times(soil, 0.95), times(soil, 1.42), head]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -447,7 +447,7 @@ pub fn tiles(
         if band == Band::Mid {
             entry.class = class;
         }
-        let mesh = build(&tufts, band, &ground, &palette, corner, scale);
+        let mesh = build(&tufts, band, &ground, &palette, corner, scale, &|_| None);
         let k = usize::from(band == Band::Mid);
         let vertices = mesh.count_vertices();
         cover.triangles[k] += vertices / 3;
@@ -794,13 +794,18 @@ fn card(b: &mut Buffers, k: &Blade, yaw: f32) {
 
 /// **A tile's tufts as one mesh**: every blade or card, its vertices relative
 /// to the tile's corner.
-fn build(
+/// A tuft's own colours, root, tip and flower's head, for a place that does
+/// not take the pit's field's (`crate::bowl_grass`).
+pub(crate) type Own<'a> = &'a dyn Fn(&Tuft) -> Option<[[f32; 3]; 3]>;
+
+pub(crate) fn build(
     tufts: &[Tuft],
     band: Band,
     ground: &dyn Ground,
     palette: &look::Palette,
     corner: Vec3,
     scale: f32,
+    own: Own,
 ) -> Mesh {
     let guess: usize = tufts
         .iter()
@@ -816,7 +821,11 @@ fn build(
         if ground_kind(&mut b, t, palette, foot) {
             continue;
         }
-        let (root_c, tip_c) = cover::blade(palette, t.kind, t.damp, t.tone);
+        let mine = own(t);
+        let (root_c, tip_c) = match mine {
+            Some([root, tip, _]) => (root, tip),
+            None => cover::blade(palette, t.kind, t.damp, t.tone),
+        };
         // Far cards: the tip not far from the root, a tuft among tufts and
         // not a lit pyramid.
         let (root_c, tip_c) = if band == Band::Mid {
@@ -877,7 +886,7 @@ fn build(
         // A flower's head: a few petals on the stem's tip, in a colour of
         // the palette's bloom.
         if t.kind == Kind::Flower && matches!(band, Band::Near | Band::Dense) {
-            let head = cover::bloom(palette, t.seed, t.tone);
+            let head = mine.map_or_else(|| cover::bloom(palette, t.seed, t.tone), |c| c[2]);
             let top = foot + Vec3::new(0.0, h, 0.0);
             let petals = 5;
             for p in 0..petals {

@@ -351,6 +351,11 @@ pub fn update(
             } else {
                 crate::forms::growth::draw(&mut kit, origin, pl, &palette);
             }
+            // The bowl's stones are its walls' grey.
+            if bowl && pl.kind == Kind::Scree {
+                let from = plants.last().map_or(0, |p: &(usize, [f32; 2])| p.0);
+                kit.repaint(from, crate::bowl_ground::grey);
+            }
             plants.push((
                 kit.len(),
                 [
