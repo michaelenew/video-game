@@ -112,7 +112,7 @@ pub fn over(input: &PoseInput, wade: Wade, walk: Pose) -> Pose {
         for (left, upper, side) in [(true, Joint::ArmL, -1.0f32), (false, Joint::ArmR, 1.0)] {
             let shoulder = skin.origin[upper.index()];
             // Just over the water, but no higher than the shoulders.
-            let y = (d / scale + 0.14).min(shoulder[1] + 0.04);
+            let y = (d / scale + 0.2).min(shoulder[1] + 0.04);
             let target: V3 = [
                 shoulder[0] + side * (0.34 + 0.03 * step),
                 y,

@@ -225,19 +225,19 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--front <screen>, ?front=<screen>",
-                "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+                "Open on a screen of it: hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
                 "--hits <how>, ?hits=<how>",
-                "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair ticks for a hit and opens for a miss. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
+                "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair warms to amber for a moment for a hit. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
             ),
             e(
                 "Click / Esc",
-                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Settings, Everything else, Leave. With somebody else in the game it goes on behind the menu.",
+                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Friends, Settings, Main menu, and in the valley Travel, to any cairn you have touched. Main menu ends the game you are in and goes back to the first screen, from anywhere. With somebody else in the game it goes on behind the menu.",
             ),
             e(
                 "Esc menu",
-                "Esc, then Everything else (With a friend, on the front screen, is the same window). In it: Create a room, which makes a link for the fight you are practising, and a box to paste a friend's link and Join; while a room is active, its name, how meeting is going, the link with a Copy link button, and Leave. Save replay writes the fight so far -- every frame of it, from its start -- to a file (a download, in a browser) that cargo run -p hunt --bin replay judges. The creature list with your trophies and tempers is on the right, and only there while the menu is up.",
+                "Esc, then Friends: Make a room, which makes a link for the game you are in, and a box to paste a friend's link and Join; while a room is active, how meeting is going, its link with Copy the link, Ready to start, and Leave the room. Versus and Hunt on the front screen make a room for the fight chosen there: With friends. In dev mode there is also Everything else: replays, the training dummy, every stage and size, connection details.",
             ),
             e(
                 "Y",
@@ -665,7 +665,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "N",
-                "Dev mode only (Esc, Everything else has them for everybody). The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
+                "Dev mode only. The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
             ),
             e(
                 "--arena stair, ?arena=stair",
@@ -735,7 +735,7 @@ pub const SECTIONS: &[Section] = &[
             e("4", "Dummy is a second player on the keys above."),
             e(
                 "5 6 7",
-                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are in the Esc menu's Training dummy section.",
+                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are on the Versus screen.",
             ),
             e(
                 "Tab",

@@ -26,7 +26,7 @@
 //! The stride lengths are imported from `view::play` rather than typed here, so
 //! there is only one of each number in the repository and it cannot drift.
 
-use crate::bake::{Key, Looseness, Recipe};
+use crate::bake::{Feel, Key, Looseness, Recipe};
 use crate::ease::Ease;
 use view::clips::Clip;
 use view::play::{RUN_AT, RUN_STRIDE, WALK_STRIDE};
@@ -39,11 +39,11 @@ const R: f32 = 0.115;
 pub fn clips() -> Vec<Recipe> {
     vec![
         idle(),
-        walk(Clip::WalkForward, Travel::Forward),
+        recorded(Clip::WalkForward, &super::recorded::WALK),
         walk(Clip::WalkBack, Travel::Back),
         walk(Clip::WalkLeft, Travel::Left),
         walk(Clip::WalkRight, Travel::Right),
-        run(Clip::RunForward, Travel::Forward),
+        recorded(Clip::RunForward, &super::recorded::RUN),
         run(Clip::RunBack, Travel::Back),
         run(Clip::RunLeft, Travel::Left),
         run(Clip::RunRight, Travel::Right),
@@ -445,6 +445,62 @@ fn run(clip: Clip, travel: Travel) -> Recipe {
             travel.name()
         ),
         keys: step.keys(&shapes, half, cycle),
+    }
+}
+
+/// **A clip out of a person's own stride** ([`super::recorded`]), a key a
+/// frame: the body as it was, the feet where the ground our stride covers
+/// needs them.
+fn recorded(clip: Clip, rows: &[[f32; 33]]) -> Recipe {
+    let keys = rows
+        .iter()
+        .enumerate()
+        .map(|(f, r)| {
+            let arm = |a: &[f32]| (a[0], a[1], a[2], a[3]);
+            let ((ls, lp, lt, le), (rs, rp, rt, re)) = (arm(&r[15..19]), arm(&r[19..23]));
+            let mut pose = Pose::rest()
+                .hips(r[0], r[1], r[2])
+                .root(r[3], r[4], r[5])
+                .spine(r[6], r[7], r[8])
+                .chest(r[9], r[10], r[11])
+                .neck(r[12] * 0.35, r[13] * 0.35, r[14] * 0.35)
+                .head(r[12] * 0.65, r[13] * 0.65, r[14] * 0.65)
+                .shoulder_l(ls, lp, lt)
+                .elbow_l(le)
+                .shoulder_r(rs, rp, rt)
+                .elbow_r(re)
+                .plant_l([r[23], r[24], r[25]])
+                .plant_r([r[28], r[29], r[30]]);
+            for (left, foot) in [(true, &r[23..28]), (false, &r[28..33])] {
+                let (height, point, down) = (foot[1] - GROUND, foot[3], foot[4] > 0.5);
+                pose = match (left, down) {
+                    // Flat while the heel is down, up on the toe after.
+                    (true, true) if height < 0.012 => pose.level_l(),
+                    (false, true) if height < 0.012 => pose.level_r(),
+                    (true, true) => pose.toe_floor_l(),
+                    (false, true) => pose.toe_floor_r(),
+                    (true, false) => pose.ankle_l(point, 0.0, 0.0),
+                    (false, false) => pose.ankle_r(point, 0.0, 0.0),
+                };
+            }
+            Key::eased(f as u16, pose, Ease::LINEAR)
+        })
+        .collect();
+    // A person's lateness is in the recording already: hardly any of ours.
+    let near = Feel::new(0.4, 1.0);
+    let looseness = Looseness {
+        root: near,
+        spine: near,
+        chest: near,
+        head: near,
+        arms: near,
+        legs: near,
+    };
+    Recipe {
+        clip,
+        keys,
+        looseness,
+        notes: "A person's own stride, from motion capture, fitted to this body.".into(),
     }
 }
 

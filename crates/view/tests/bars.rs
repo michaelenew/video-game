@@ -9,7 +9,7 @@ use sim::arena::ArenaId;
 use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
-use view::bars::{self, Creatures, Memory, Projected, SLOTS};
+use view::bars::{self, Creature, Creatures, Memory, Projected, SLOTS};
 
 thread_local! {
     static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
@@ -322,4 +322,58 @@ fn a_bar_clears_the_players_own_fighter_and_does_not_flicker() {
     };
     let top = at(640.0, 200.0, high, &mut bars::Steady::default(), 100);
     assert!(top.y >= bars::MARGIN, "off the screen: {top:?}");
+}
+
+/// **In a pack a bar stays with its animal**: none is lifted, one over the
+/// fighter is faint, and those that meet stack close.
+#[test]
+fn a_packs_bars_stay_with_their_animals() {
+    let size = [1280.0, 760.0];
+    let one = Creature {
+        big: false,
+        ..hurt(6000)[0].unwrap()
+    };
+    let mut c: Creatures = [None; SLOTS];
+    let mut seen: [Option<Projected>; SLOTS] = [None; SLOTS];
+    // Two on the fighter, one clear of them.
+    for (i, x) in [(0, 640.0), (1, 650.0), (2, 900.0)] {
+        c[i] = Some(one);
+        seen[i] = ahead(1, x, 500.0)[0];
+    }
+    let own = bars::Own {
+        lo: [610.0, 400.0],
+        hi: [670.0, 600.0],
+    };
+    let room = view::hits::TOTAL_ROOM;
+    let mut steady = bars::Steady::default();
+    let mut lay = |c: &Creatures, frame| {
+        let fills = Memory::default().update(1, c);
+        let own = Some(own);
+        bars::layout_clear(
+            room,
+            bars::SLIM,
+            size,
+            c,
+            &fills,
+            &seen,
+            own,
+            &mut steady,
+            frame,
+        )
+    };
+    let out = lay(&c, 100);
+    for (i, bar) in out.iter().take(3).enumerate() {
+        let bar = bar.unwrap();
+        assert!((500.0 - bar.y) < 40.0, "{i} away from its animal: {bar:?}");
+        let faint = if i < 2 { bars::FAINT } else { 1.0 };
+        assert!((bar.alpha - faint).abs() < 1e-4, "{i}: {bar:?}");
+    }
+    // The last of them left: once the pack is over, its bar clears the fighter.
+    (c[1], c[2]) = (None, None);
+    assert!(lay(&c, 101)[0].unwrap().y > own.lo[1], "jumped at once");
+    let alone = lay(&c, 101 + bars::HOLD)[0].unwrap();
+    assert!(
+        alone.y + alone.h < own.lo[1] && alone.alpha == 1.0,
+        "{alone:?}"
+    );
 }

@@ -27,18 +27,35 @@ use crate::skeleton::{Joint, solve};
 /// in seconds. It is also how long a lean into a start lasts: the eased
 /// velocity's rate of change is what is leaned into, and it dies away on this
 /// clock.
-const EASE_VELOCITY: f32 = 0.18;
+///
+/// Longer than the simulation's three frames and shorter than a person's:
+/// recordings (`docs/world/look22/running`) hold the lean of a start for
+/// four steps and a stop's for a second. Two steps of ours.
+const EASE_VELOCITY: f32 = 0.19;
 /// How long the lean itself takes to arrive, in seconds, so the first frame
 /// of a start is not a pop.
-const EASE_LEAN: f32 = 0.07;
+const EASE_LEAN: f32 = 0.085;
 /// How long the lean takes to come and go when the body starts or stops being
 /// free to lean -- into an attack, a dodge, the air.
 const EASE_GATE: f32 = 0.1;
 
 /// The furthest a start tips the body forward, a stop back and a cut sideways,
 /// in degrees.
-const MOST_FORWARD: f32 = 14.0;
+///
+/// People set off at twenty-two to twenty-eight degrees and stop leaning
+/// twelve to eighteen back (measured, as above); the carried lean is on top.
+const MOST_FORWARD: f32 = 27.0;
 const MOST_BACK: f32 = 9.0;
+/// Back, for a body going forward that stops, which is not the same as one
+/// stepping backward.
+const MOST_BRAKED: f32 = 25.0;
+/// How far the hips come down on the legs at the hardest of a start and of a
+/// stop, in metres: a runner's first steps are taken a tenth of a leg lower
+/// than the rest, and a quick stop sits down into bent knees.
+const SINK_STARTED: f32 = 0.07;
+const SINK_BRAKED: f32 = 0.13;
+/// How far the arms come off the body in a stop, for balance, in degrees.
+const ARMS_BRAKED: f32 = 16.0;
 const MOST_SIDE: f32 = 9.0;
 /// The acceleration, in metres a second a second, at which the lean is about
 /// three quarters of the way to its most. Above it the angle saturates.
@@ -56,7 +73,7 @@ const AT_THE_ANKLES: f32 = 0.6;
 const PELVIS: f32 = 0.35;
 /// The share of the lean the head takes back, so the eyes stay on where the
 /// body is going rather than the floor.
-const HEAD_UP: f32 = 0.5;
+const HEAD_UP: f32 = 0.85;
 
 /// The lean's own memory: the eased velocity and the lean on screen.
 #[derive(Clone, Copy, Debug, Default)]
@@ -65,6 +82,8 @@ pub struct Lean {
     velocity: [f32; 2],
     /// Forward and sideways lean on screen, in degrees.
     lean: [f32; 2],
+    /// How hard it is setting off and stopping, on screen, nought to one.
+    effort: [f32; 2],
     /// How free the body is to lean, nought to one.
     gate: f32,
 }
@@ -93,24 +112,61 @@ impl Lean {
             let t = (a / HARD).tanh();
             t * if t > 0.0 { most_ahead } else { most_behind }
         };
+        // Stopping is slowing while still carried forward.
+        let braked = accel[1] < 0.0 && self.velocity[1] > 0.0 && travel[1] >= -0.5;
+        let back = if braked { MOST_BRAKED } else { MOST_BACK };
+        let hard = (accel[1].abs() / HARD).tanh();
+        let effort = [
+            if accel[1] > 0.0 && travel[1] > 0.0 {
+                hard
+            } else {
+                0.0
+            },
+            if braked { hard } else { 0.0 },
+        ];
         let want = [
-            carried + into(accel[1], MOST_FORWARD, MOST_BACK),
+            carried + into(accel[1], MOST_FORWARD, back),
             into(accel[0], MOST_SIDE, MOST_SIDE),
         ];
         let k = 1.0 - (-dt / EASE_LEAN).exp();
         for (l, w) in self.lean.iter_mut().zip(want) {
             *l += (w - *l) * k;
         }
+        for (e, w) in self.effort.iter_mut().zip(effort) {
+            *e += (w - *e) * k;
+        }
         let k = 1.0 - (-dt / EASE_GATE).exp();
         self.gate += (if free { 1.0 } else { 0.0 } - self.gate) * k;
         [self.lean[0] * self.gate, self.lean[1] * self.gate]
+    }
+
+    /// `pose` leaned as [`Lean::step`] last said, down on its legs by how
+    /// hard it is starting or stopping.
+    pub fn over(&self, pose: Pose) -> Pose {
+        let [forward, right] = self.lean.map(|l| l * self.gate);
+        let [started, braked] = self.effort.map(|e| e * self.gate);
+        let sink = started * SINK_STARTED + braked * SINK_BRAKED;
+        let mut out = lean_sunk(pose, forward, right, sink);
+        if braked > 0.02 {
+            for arm in [Joint::ArmL, Joint::ArmR] {
+                let mut a = out.angles(arm);
+                a[1] += (braked * ARMS_BRAKED).to_radians();
+                out.set_angles(arm, a);
+            }
+        }
+        out
     }
 }
 
 /// Tip a pose forward by `forward` degrees and to its right by `right`, from
 /// the ankles, with its feet left where they were.
 pub fn lean_over(pose: Pose, forward: f32, right: f32) -> Pose {
-    if forward.abs() < 0.05 && right.abs() < 0.05 {
+    lean_sunk(pose, forward, right, 0.0)
+}
+
+/// [`lean_over`], with the hips brought `down` metres on their legs as well.
+pub fn lean_sunk(pose: Pose, forward: f32, right: f32, down: f32) -> Pose {
+    if forward.abs() < 0.05 && right.abs() < 0.05 && down < 0.002 {
         return pose;
     }
     let skeleton = reference();
@@ -136,7 +192,7 @@ pub fn lean_over(pose: Pose, forward: f32, right: f32) -> Pose {
     let (mut share, mut sink) = (1.0, 0.0);
     for _ in 0..5 {
         out = tipped(pose, forward * share, right * share, height);
-        out.channels[1] -= sink;
+        out.channels[1] -= sink + down;
         let short = crate::ik::foot_to(&mut out, skeleton, true, feet[0])
             .max(crate::ik::foot_to(&mut out, skeleton, false, feet[1]));
         if short < 0.002 {

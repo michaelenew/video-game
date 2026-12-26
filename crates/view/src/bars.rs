@@ -529,20 +529,52 @@ pub const HOLD: u32 = 24;
 /// at 760 tall.
 const NEAR: f32 = 8.0;
 
+/// **In a pack a bar stays with its animal**: with this many small bodies'
+/// full bars up, none is lifted off the fighter -- lifted, they piled up in
+/// the air away from their animals -- and one that comes over the fighter
+/// goes as faint as this, from `NEAR_FADE` pixels off.
+pub const PACK: usize = 2;
+pub const FAINT: f32 = 0.3;
+const NEAR_FADE: f32 = 16.0;
+
 /// **What keeps a lifted bar from flickering**: the frame each slot is held
 /// lifted until.
 #[derive(Clone, Copy, Debug)]
 pub struct Steady {
     until: [u32; SLOTS],
+    /// And the same for there being a pack.
+    pack: u32,
 }
 
 impl Default for Steady {
     fn default() -> Steady {
-        Steady { until: [0; SLOTS] }
+        Steady {
+            until: [0; SLOTS],
+            pack: 0,
+        }
     }
 }
 
+/// How plainly a bar is seen beside the fighter: whole when it is clear of
+/// them, [`FAINT`] on them, and by the gap between.
+fn beside(bar: &Bar, own: Own, k: f32) -> f32 {
+    let gap = (own.lo[0] - bar.x - bar.w)
+        .max(bar.x - own.hi[0])
+        .max(own.lo[1] - bar.y - bar.h)
+        .max(bar.y - own.hi[1]);
+    FAINT + (1.0 - FAINT) * (gap / (NEAR_FADE * k)).clamp(0.0, 1.0)
+}
+
 impl Steady {
+    /// Whether there is a pack, `full` small bodies' full bars being up: held
+    /// for [`HOLD`] frames, as a lift is.
+    fn packed(&mut self, full: usize, frame: u32) -> bool {
+        if full >= PACK {
+            self.pack = frame + HOLD;
+        }
+        self.pack > frame && self.pack - frame <= HOLD
+    }
+
     /// Where `bar` (with `room` over it) goes: itself, or over the head of
     /// `own` while it would lie on them and for [`HOLD`] frames after.
     fn lift(&mut self, slot: usize, bar: &Bar, room: f32, own: Own, frame: u32, k: f32) -> f32 {
@@ -601,7 +633,8 @@ pub fn layout_under(
     )
 }
 
-/// The same, and **no bar lies on the player's own fighter**: `own` is their
+/// The same, and **no bar lies on the player's own fighter** (or, in a
+/// [`PACK`], lies there faintly): `own` is their
 /// box on the screen (none when they are off it) and `frame` the simulation's.
 #[allow(clippy::too_many_arguments)]
 pub fn layout_clear(
@@ -643,6 +676,12 @@ pub fn layout_clear(
         n += 1;
     }
     order[..n].sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let small =
+        |&&(rank, _, i): &&(u8, f32, usize)| rank < 3 && creatures[i].is_some_and(|c| !c.big);
+    let pack = steady.packed(order[..n].iter().filter(small).count(), frame);
+    // One total may pass over a neighbour's bar: leaving its room between
+    // them is what sent a pack's bars up the screen.
+    let between = if pack { 0.0 } else { room };
     let mut out: [Option<Bar>; SLOTS] = [None; SLOTS];
     for &(rank, _, i) in &order[..n] {
         let (Some(c), Some(fill), Some(p)) = (creatures[i], fills[i], seen[i]) else {
@@ -676,18 +715,18 @@ pub fn layout_clear(
             held,
         };
         // Off the player's own fighter first, then held on the screen.
-        if let Some(own) = own {
+        if let Some(own) = own.filter(|_| c.big || !pack) {
             bar.y = steady.lift(i, &bar, room, own, frame, k);
         }
         // The corner is the player's own, for what stands over the bar too.
         bar.y = bar.y.max(ceiling(bar.x, k) + room);
         // Stacked upward, and downward once there is no room above.
         let (mut clear, mut down) = (false, false);
-        let step = bar.h + POISE_HIGH + 3.0 + room;
+        let step = bar.h + POISE_HIGH + 3.0 + between;
         for _ in 0..8 {
             let tall = |b: &Bar| Bar {
-                y: b.y - room,
-                h: b.h + room,
+                y: b.y - between,
+                h: b.h + between,
                 ..*b
             };
             let Some(under) = out.iter().flatten().find(|o| tall(&bar).overlaps(&tall(o))) else {
@@ -700,10 +739,13 @@ pub fn layout_clear(
             let up = under.y - step;
             down |= up < ceiling(bar.x, k) + room;
             bar.y = if down {
-                under.y + under.h + POISE_HIGH + 3.0 + room
+                under.y + under.h + POISE_HIGH + 3.0 + between
             } else {
                 up
             };
+        }
+        if let Some(own) = own.filter(|_| pack) {
+            bar.alpha *= beside(&bar, own, k);
         }
         if clear || full {
             out[i] = Some(bar);

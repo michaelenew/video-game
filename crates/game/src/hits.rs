@@ -137,13 +137,10 @@ pub fn draw(
     if !trial.0.numbers() || hub.open || opening.held() || front.bare() || sim.held {
         return;
     }
-    let (tick, miss) = (coach.hits.tick(), coach.hits.miss());
     let alpha = sim.clock.alpha();
     if coach.hits.numbers(alpha).next().is_none()
         && coach.hits.rising(alpha).next().is_none()
         && coach.hits.totals().next().is_none()
-        && tick <= 0.0
-        && miss <= 0.0
     {
         return;
     }
@@ -259,31 +256,6 @@ pub fn draw(
                 true,
             );
         }
-    }
-    // **The crosshair's answer**: four short strokes on the slant for a hit,
-    // close in and bright; for a miss four corners that open and are gone.
-    let middle = egui::pos2(size.x * 0.5, size.y * 0.5);
-    let strokes = |from: f32, to: f32, wide: f32, colour: egui::Color32| {
-        for (sx, sy) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
-            let end = |r: f32| middle + egui::vec2(sx * r, sy * r) * k;
-            painter.line_segment([end(from), end(to)], egui::Stroke::new(wide * k, colour));
-        }
-    };
-    if tick > 0.0 {
-        let a = (tick * 1.6).min(1.0);
-        let dark = egui::Color32::from_rgba_unmultiplied(18, 10, 6, (a * 160.0) as u8);
-        let lit = egui::Color32::from_rgba_unmultiplied(255, 250, 235, (a * 255.0) as u8);
-        strokes(6.5, 14.0, 4.0, dark);
-        strokes(7.0, 13.5, 2.2, lit);
-    } else if miss > 0.0 {
-        // Seen on pale sand by its dark edge, and always less than the tick:
-        // thinner, shorter, never as bright, and going outward.
-        let a = (miss * 1.6).min(1.0);
-        let dark = egui::Color32::from_rgba_unmultiplied(18, 10, 6, (a * 140.0) as u8);
-        let pale = egui::Color32::from_rgba_unmultiplied(222, 230, 244, (a * 220.0) as u8);
-        let out = 12.0 + (1.0 - miss) * 9.0;
-        strokes(out - 0.5, out + 6.5, 3.6, dark);
-        strokes(out, out + 6.0, 1.8, pale);
     }
 }
 

@@ -2784,3 +2784,202 @@ Underfall round 13 goes now.
   mended the test (5826f302, which holds the line, Creature's offer and
   its own pack bars); it comes gated.
 - Meter 22:28Z: 41% of the five hours, 93% of the week.
+
+## 2026-12-24 23:34 UTC — The teacher on the way merged, with Systems' pack bars
+
+- Merged whole: `claude/world-systems` 5826f302, which holds
+  Creature's decd46e7 (the teacher at (56, 94) on the main way, 295
+  bodies of 16 kinds within 40 m of the opening walk, a swarm's rush
+  told, rows 21/25/28 at a carcass), the mended test, and Systems'
+  9b7b0346 (bars stay with their animals in a pack, far numbers never
+  under 13 px, a bigger golden "[Shift] dodge"). My gate on the line
+  49a08112: PASS 940 s, 3,656 passed, TIMING OK.
+- Creature's page load was of decd46e7 alone; Systems' page of
+  5826f302 was running when I merged. Nobody has played the teacher;
+  row 30 is boxes; the walk's small animals hardly show.
+- `docs/world/creatures/drops-proposal.md` and `pool-plan.md` are on
+  the line for the owner. The pool is not built: Creature's own
+  permission check refused the worker; it asks the owner there.
+
+## 2026-12-25 00:02 UTC — Underfall's new start of the climb merged
+
+- Merged whole: 0af43a2a. My gate on the line 2fe80267: PASS 1,235 s
+  (build 557 s), 3,661 passed, TIMING OK.
+- The climb starts straight at the fall: grass, two steps, the first
+  rest and an 8 m lift in one line. A slide down a wall over 20 m up
+  counts as a fall (a wrong jump at the fall costs 3 to 6 s, was 12).
+  Clean climb 53.3 to 56.3 s.
+- Not walked blind (held to the week's reset). Known: a mossy stone
+  by the bank reads as a step; the fall is still straight ahead at the
+  lift's top; a 63 degree turn at the second rest; the Dual mage a
+  metre left can miss. "Click to take the mouse" covers the hunter's
+  first line on the page: Systems', next week.
+- Next in the gate: Look's offer 33 (e276d3ad), the kill and six
+  kinds of hit.
+
+## 2026-12-25 00:18 UTC — Look's offer 33 merged: the kill and six kinds of hit
+
+- Merged whole: e276d3ad. My gate on the line a414212f: PASS 763 s,
+  3,663 passed, TIMING OK.
+- The kill is drawn its own way; cut, blunt, pierce, from below,
+  lightning and finisher each have their own burst. Which move is
+  which kind: `docs/world/look22/hits/README.md`, for the owner to
+  correct. The tree's roots repainted.
+- With this the owner's ask for the week is on the line: the HUD,
+  damage numbers, thin bars, hit reactions.
+- NOT done: the burst starts a frame or two after the number; on the
+  page only a cut and a hammer were seen; frame time in a crowd of
+  hits is not measured; no person has played any of it; no page load
+  of this merged head.
+- The fleet is stopped for the week. Open for the reset (26 Dec
+  01:00Z): blind walks of the new climb start, the teacher and the
+  tree; the pool (waits on the owner in Creature's session);
+  "Click to take the mouse" over the hunter's first line; the great
+  fall's frame cost; the Shelf.
+
+## 2026-12-25 01:02 UTC — No debris on a hit; the builder by its ring
+
+- Merged whole, on one gate of the two together on the line 6120ef59
+  (PASS 851 s, 3,663 passed, TIMING OK): Look's offer 34 f2031d96 and
+  Creature's c75e67dc.
+- The owner: "The parallelograms read bad everywhere. Over the top
+  and ugly. Just remove them." Nothing is thrown by any hit now; the
+  streak, the rings, the warm body and its shove, the lightning's path
+  stay. The Reaver's older ink spray stays (the owner, to Look: generic
+  hit signs are kept simple so specific animations can live with them).
+- The owner: "Combat looks the same both ways"; "versus is not
+  changed" is a soft guideline that does not cover engine or look
+  changes. A struck fighter shown as a creature is: first job after the
+  reset, Look and Systems.
+- A page load of the line 6120ef59, mine: exit 0, every step; 1,730 s
+  (a cold browser build here; over the ten-minute line, once).
+- Next gate: Look's offer 35 (4ac5b298, the crosshair warms to amber)
+  with Systems' offer 15 (e81095c3, the mouse note off the hunter's
+  line; burst and number on one frame).
+
+## 2026-12-25 01:16 UTC — The crosshair warms on a hit; the mouse note off the hunter's line
+
+- Merged whole, on one gate of the two together on the line 45922109
+  (PASS 628 s, 3,663 passed, TIMING OK; they met in hitfx.rs without a
+  conflict): Look's offer 35 4ac5b298 (asked for by the owner in
+  Look's chat: the crosshair's own marks turn amber for 16 frames, in
+  place of the four-stroke flash) and Systems' offer 15 e81095c3 (the
+  page's "Click to take the mouse" stands above the speech band; the
+  burst, the number and the total's jump start on one frame).
+- Coming: Look's offer 36 (no corners on a miss; amber only when
+  health is really lost, a creature's or a fighter's).
+- Meter 00:55Z: 57% of the five hours, 95% of the week.
+
+## 2026-12-25 01:36 UTC — No mark on a miss; the week's work ends here
+
+- Merged whole: Look's offer 36 f3035d60. My gate on the line
+  fc228e70: PASS 1,058 s, 3,664 passed, TIMING OK.
+- A miss leaves nothing at the crosshair (the owner: "Yes, no color
+  change on miss"); the amber comes only when health is really lost.
+- No lead has anything running. The fleet is stopped until the week
+  resets, 26 Dec about 01:00Z.
+- FIRST AFTER THE RESET, in this order: (1) a struck fighter shown
+  as a creature is, one path (Look and Systems; films of versus before
+  and after); (2) blind walks: the climb's new start, the teacher, the
+  tree, the hit feedback played by someone; (3) the pool, when the
+  owner has answered Creature; (4) films of pierce, from below,
+  lightning and finisher without debris; the frame's cost in a crowd
+  of hits and of the great fall; (5) the Shelf.
+- NOT checked on this head: a page load (the last of mine was of
+  6120ef59; the leads' were of their own heads).
+
+## 2026-12-25 14:22 UTC — More crystals on the Underfall's roof
+
+- Merged whole: Look's offer 37 901a6fcf, which sat on the line
+  0290df06. My gate: PASS 1,142 s, 3,667 passed, TIMING OK.
+- Asked for by the owner ("Roof is pretty sparse of crystals ... more
+  crystals along the faults and scattered around ... some variation in
+  size"): 1,069 more clusters by a rule with knobs
+  (`crates/look/src/strew.rs`), 0.8 to 14 m, 56 % by a fault. Drawing
+  only.
+- COST, NOT MEASURED AS FRAME TIME: near form 8,310 -> 51,258
+  triangles, up to about 200 more draw calls with the whole roof in
+  view. First thing to measure after the reset; not complete until it
+  is.
+- Known: they shine but light nothing under them; the smallest read
+  as specks from the lake; the far half of the roof is still thin from
+  the opening camera.
+- Meter 13:14Z: 95 % of the week.
+
+## 2026-12-25 15:20 UTC — The owner's goal after the reset: finish the intro
+
+The owner's words:
+- "The goal for after the reset is to finish the intro. Things still
+  missing: The intro cutscene and attack."
+- "The 'moving hills' and shaking ground caused by the thing that
+  attacked you moving below the surface. This also helps to give the
+  underfall more life. The surface bows then splits, revealing the back
+  of something enormous. Trigger would probably a shortish timer, and
+  it should leave a permanent change to the landscape."
+- "Then the class choice when you meet the relief party at the top of
+  the waterfall"
+- "I need to know how compelling this is as a hook, how well the world
+  comes across, etc. The intro cutscene should make what's happening
+  clear in a way without just straight up telling the user ... you are
+  a recruit on a monster hunt, maybe that there's a kingdom that
+  commissioned it, and anything that hints at the broader world"
+
+My plan, to be told to the leads at the reset (26 Dec about 01:00Z):
+1. Cutscene and attack: Systems owns the staging and the words, Look
+   the picture, Creature the attacker's body. Three drafts of the
+   dialogue, each read cold by testers who are then asked what they
+   understood; the owner picks.
+2. The thing under the ground: Engine owns the moving land (a drift
+   of the land, a function of the frame, so nothing new in the
+   snapshot but the one permanent change), Underfall the place it
+   breaks, Creature the back, Look and sound the shake.
+3. Class choice at the top of the fall: Systems, with the relief
+   party; ties to "you build your character".
+4. The measure: blind walks from the cutscene to the class choice,
+   asked: who are you, what attacked, who sent you, would you go on.
+5. Behind it in the queue: combat drawn the same on a struck fighter;
+   the pool; frame cost of the roof, the fall and a crowd of hits.
+
+## 2026-12-25 17:20 UTC — The menu merged
+
+- Merged whole: Systems' offer 16, `claude/world-systems` b256ff06
+  (tested head be45bda5). My gate on the line 9f7b0b7a: PASS 979 s,
+  3,668 passed, TIMING OK.
+- Asked for by the owner: one main menu (Story first, the recruit in
+  the Underfall; Hunt; Versus; Join a friend; Explore; Settings),
+  "Main menu" under Esc in every mode, plain words. Walked on the page
+  and the desktop by the lead; the page's check now walks it.
+- Still wrong: the story is not saved, so Main menu ends it; Versus
+  asks five things on one screen; small grey words; the mouse hint
+  over the menu on a page opened by a link; the title is "Arena". No
+  second person in a versus room; no phone-sized page; nobody played.
+- Also on the line: `docs/world/intro/script.md`, my first script for
+  the intro, for the owner.
+
+## 2026-12-25 21:10 UTC — The run from motion capture merged; the intro film is in rounds
+
+- **Look offer 38 (4a9ff457) merged**: the forward run, its start and stop, measured from people. My gate on the line: PASS, 804 s, 3,668 passed. Nothing in sim, play or net. `view/tests/lean.rs` now holds a start's lean to 20-28 degrees (was 10-20) on the owner's word that the run match people. Not done: sideways, backward and the walk; seen on the Champion only; no person has played it; no page load of the merged line by me.
+- **The intro film** (`crates/game/src/introfilm.rs`, `--introfilm`, on claude/world-picture, not offered): first pass seen by the owner ("the right vein, but boy does it read goofy ... It looks turn based"); round two is flow only. Owner's notes folded into `docs/world/intro/script.md`: the hunters attack a tail they can take, the cart opens at go time, a mast everybody ropes on to, the body rises from the tail's root in one line, the place is a bowl the size of the pit with a river down the hole that is the waterfall.
+- **The owner lifted the stop at 98%** of the week ("free to use all remaining budget, just save work frequently"). Every step is pushed as it works.
+
+## 2026-12-25 22:20 UTC — The run and walk from a recorded person merged
+
+- **Look offer 39 (c7529535) merged** on the lead's gate (PASS 624 s, 1,005 passed, 274 unchanged programs left out; the line had not moved under it) and the lead's page load (starts clean, replay reproduced). The forward run and walk are each one stride of CMU motion capture fitted to our skeleton (`crates/anim/src/clips/recorded.rs`, written by `docs/world/look22/running/retarget.py`); the recordings are not in the repository. Nothing in sim, play or net. Not done: sideways and backward; seen on the Champion only; no person has played it; no gate or page load of my own.
+
+## 2026-12-26 01:10 UTC — The week reset; the intro becomes a real fight
+
+The week ran out at 23:35Z (100%) and reset at 01:00Z; the meter reads 0% of the week, 1% of the five-hour window. Next weekly reset 2027-01-02 01:00Z. The stops are back at 90% of a window and 98% of the week.
+
+**The owner, on the staged film (flow3):** "I like the current video. The goal is that the video is just camera work over an actual in-game scene. The ability work doesn't yet exist, but I think it's worth writing those abilities for the sake of the cinematic and leaving the mechanics for later. The quarry as a generated monster is also worth investing in, as is the dig-through-earth mechanics (plates of earth getting pushed up, trees upended, etc). I want this fight to be one that could legitimately play out later. That means collision on thrown earth, a real algorithm to calculate the breakage, and so on." And: the cinematic needs "a similar level of visual polish to the underfall, but I think important is working out the mechanics now that we know the bones".
+
+**My reading and the plan (mechanics first, polish after):**
+
+| Piece | Lead | First step |
+| --- | --- | --- |
+| Ground that breaks: plates pushed up, thrown earth that collides, trees upended, a rule that computes it, inside the simulation's limits | Engine | a design, measured, before code |
+| The quarry as a bred creature: a burrower with a tail that is its small end | Creature | a design on the generator, before code |
+| The place above: a bowl the size of the pit, ridges, a river down the hole that is the waterfall | Underfall | a plan and a first block-out |
+| The scene run by the simulation (hunters, cart, irons, lines, mast) and the five abilities written for it | Systems | a plan: what is world, what is film |
+| Cameras over that scene; polish to the Underfall's level | Look | holds the film; polish after the mechanics |
+
+The script is `docs/world/intro/script.md`. The staged film's code (`introfilm.rs`, on claude/world-picture) is the reference for staging and is replaced piece by piece as the real parts land.

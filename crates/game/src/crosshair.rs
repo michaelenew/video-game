@@ -20,7 +20,12 @@
 //! drift apart.
 //!
 //! Colour carries the other half: bright when you can act, dim when you are
-//! committed to something and the button will not answer.
+//! committed to something and the button will not answer. And **a hit warms
+//! it** for a quarter of a second, in place: no new mark, nothing brighter (the
+//! owner, 2026-12-25: the strokes it had told of damage while looking away, but
+//! pulled the eye off the animal while looking at it. "Players that know what
+//! to look for have the information but it's not distracting"). **A miss
+//! changes nothing** (the same day).
 
 use bevy::prelude::*;
 use view::interpolate;
@@ -34,6 +39,10 @@ const SHADOW: Color = Color::srgba(0.0, 0.0, 0.0, 0.55);
 /// (`sim::aim::walk_toward`). Brief, and the only thing the refusal says
 /// until there is a sound for it.
 const REFUSED: Color = Color::srgba(0.95, 0.25, 0.22, 0.95);
+
+/// A hit of yours landed (`view::hits::Hits::tick`): amber, and no brighter
+/// than the mark is.
+const HIT: Color = Color::srgba(1.0, 0.62, 0.20, 0.95);
 
 #[derive(Component)]
 pub struct Crosshair;
@@ -124,6 +133,8 @@ pub fn update(
     mut cross: Query<(&mut Node, &mut Visibility), With<Crosshair>>,
     mut ink: Query<&mut BackgroundColor, With<CrosshairInk>>,
     inspect: Res<crate::inspect::Inspect>,
+    trial: Res<crate::hits::Trial>,
+    coach: Res<crate::tutorial::Coach>,
 ) {
     let Ok((camera, _)) = cam.single() else {
         return;
@@ -163,8 +174,16 @@ pub fn update(
     } else {
         COMMITTED
     };
+    let warm = if trial.0.numbers() && !refused {
+        (coach.hits.tick() * 1.6).min(1.0)
+    } else {
+        0.0
+    };
+    let want = want.mix(&HIT, warm);
     for mut colour in ink.iter_mut() {
-        colour.0 = want;
+        if colour.0 != want {
+            colour.0 = want;
+        }
     }
 }
 
