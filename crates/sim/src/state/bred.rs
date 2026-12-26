@@ -262,7 +262,8 @@ impl World {
                 self.bred.live[slot].swung |= 1 << i;
                 let share = self.soak_swing(&attacker, box_out.flat_nearest(l.pos()));
                 let worth = crate::water::worth(worth, share);
-                let dealt = self.bred.hurt(slot, worth);
+                let met = self.bred_met(slot, &box_out);
+                let dealt = self.bred.hurt_at(slot, worth, met);
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
                     // Her double duty: spill under what the blade struck.
@@ -328,6 +329,26 @@ impl World {
         })
     }
 
+    /// **Where on it a swing meets the creature in `slot`**: the ball of its body
+    /// nearest the volume's line. Asked only of the one it matters for, the
+    /// quarry's tail, whose plates are struck one at a time.
+    pub(super) fn bred_met(&self, slot: usize, box_out: &Hitbox) -> V3 {
+        let l = self.bred.live[slot];
+        if !crate::breed::quarry::is(&l) {
+            return l.pos();
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n]
+            .iter()
+            .min_by_key(|(c, r)| {
+                crate::math::segment_gap(box_out.from, box_out.to, *c, *c)
+                    .sub(*r)
+                    .raw()
+            })
+            .map_or(l.pos(), |b| b.0)
+    }
+
     /// **Whether a shape an effect (or a body) reaches with touches the
     /// creature in `slot`**, against its balls at the pose it has.
     pub(super) fn bred_reached(&self, slot: usize, reach: EffectReach) -> bool {
@@ -375,6 +396,66 @@ impl World {
                     && c.y.sub(b.y).abs().raw() <= half.add(*r).raw()
             }
         })
+    }
+
+    /// **A fight with the quarry's tail** (`breed::quarry`) on open level
+    /// ground, nothing else about: the first fighter `standoff` metres from
+    /// where it lies under the ground, the rest beside them, all facing it.
+    /// `seed` is its luck.
+    pub fn quarry_hunt<const N: usize>(classes: [Class; N], standoff: i32, seed: u32) -> World {
+        let mut w = World::hunt_in(classes, [None; MAX_MONSTERS], ArenaId::HIGH_PLANE);
+        w.monsters = [None; MAX_MONSTERS];
+        w.meadow = crate::meadow::Link::OFF;
+        w.bred = world::Pool::NONE;
+        w.bred.on = true;
+        // No animal of any row is on the plain, awake or resting.
+        w.bred.slain = u64::MAX;
+        w.lay_the_quarry(standoff, seed, N);
+        w.phase = Phase::Fighting;
+        w
+    }
+
+    /// The tail under the ground, and `seats` fighters `standoff` metres off.
+    fn lay_the_quarry(&mut self, standoff: i32, seed: u32, seats: usize) {
+        use crate::breed::quarry;
+        let ground = self.terrain();
+        let on =
+            |x: Fx, z: Fx| V3::new(x, ground.floor_below(V3::new(x, Fx::from_int(1000), z)), z);
+        // Eighty metres of it are dead level, round here.
+        let middle = Fx::from_int(-60);
+        self.bred.live[0] = quarry::born(on(Fx::ZERO, middle), seed);
+        for (i, p) in self
+            .players
+            .iter_mut()
+            .enumerate()
+            .take(seats.min(MAX_PLAYERS))
+        {
+            p.pos = on(
+                Fx::from_int(3 * i as i32),
+                middle.sub(Fx::from_int(standoff)),
+            );
+            p.vel = V3::ZERO;
+            p.facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE);
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(crate::class::Shadow::attending(p.pos, p.facing));
+            }
+        }
+    }
+
+    /// Is this a hunt of the quarry's tail?
+    pub(super) fn quarry_here(&self) -> bool {
+        self.bred.on && self.bred.live.iter().any(crate::breed::quarry::is)
+    }
+
+    pub(super) fn quarry_alive(&self) -> bool {
+        let up = |l: &world::Live| crate::breed::quarry::is(l) && l.health > 0;
+        self.bred.on && self.bred.live.iter().any(up)
+    }
+
+    /// **The fight over, it starts again**: fresh fighters, a fresh tail.
+    pub(super) fn quarry_again(&mut self) {
+        self.begin_round();
+        self.lay_the_quarry(24, self.frame, self.seats as usize);
     }
 
     /// **A fight with one of the Underfall's dozen**: the basin as it is, with
@@ -492,7 +573,7 @@ impl World {
                 EffectReach::Slab(..) => effect.pos,
             };
             let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
-            let dealt = self.bred.hurt(slot, raw);
+            let dealt = self.bred.hurt_at(slot, raw, from);
             if dealt > 0 && effect.spills_nothing() {
                 self.credit(effect.owner, dealt);
             }

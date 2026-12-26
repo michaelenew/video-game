@@ -1120,7 +1120,7 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
                 && feet.y.sub(seen.at.y).raw() > Fx::ratio(1, 2).raw()
                 && scene
                     .arena
-                    .water_surface_at(seen.at)
+                    .swim_surface_at(seen.at)
                     .is_some_and(|top| seen.at.y.raw() < top.raw())
             {
                 let middle = feet.add(V3::new(

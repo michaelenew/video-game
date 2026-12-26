@@ -1,0 +1,173 @@
+diff --git a/crates/sim/src/shelf/open/fauna.rs b/crates/sim/src/shelf/open/fauna.rs
+index 97ed5049..600dcc0d 100644
+--- a/crates/sim/src/shelf/open/fauna.rs
++++ b/crates/sim/src/shelf/open/fauna.rs
+@@ -73,7 +73,7 @@ pub const HOMES: [Home; 9] = [
+     // They part for whoever comes through and scatter from a blow
+     // (`breed::herd`): on the way from the climb-out, and at the mountain's foot.
+     at("the herd", herd::CLIMB_OUT, (-62, 400), (6, 1800), FAR),
+-    at("the west herd", herd::MOUNTAIN, (-305, 380), (6, 1800), FAR),
++    at("the west herd", herd::MOUNTAIN, (-235, 380), (6, 1800), FAR),
+     // Lying by the bones at the far end.
+     at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),
+ ];
+diff --git a/crates/sim/src/shelf/open/run.rs b/crates/sim/src/shelf/open/run.rs
+index ad40b1d0..719b54a3 100644
+--- a/crates/sim/src/shelf/open/run.rs
++++ b/crates/sim/src/shelf/open/run.rs
+@@ -56,7 +56,7 @@ pub struct Part {
+ /// The scene's cue, for the walks' logs: the middle of the grazing.
+ pub const SPOT: Spot = ("the run", (-248, 520), 30);
+ /// The other scene's: the middle of the ground they drive each other over.
+-pub const QUARREL: Spot = ("the quarrel", (-125, 280), 30);
++pub const QUARREL: Spot = ("the quarrel", (-50, 250), 30);
+ 
+ /// Once round, in tenths of a second.
+ pub const ROUND: i32 = 800;
+@@ -228,7 +228,9 @@ pub const CAST: [Part; 5] = [
+         ],
+         quiet: &[],
+     },
+-    // **The quarrel**, on the bare plain between the run and the sinkhole. No
++    // **The quarrel**, on the bare plain inside the loop the intro's cart is
++    // dragged round (`docs/world/bowl30`: it stood on that line until
++    // 2026-12-26). No
+     // hunt: a charger a third of the giant's height goes at it and drives it
+     // 110 m north, it turns at bay, and drives the charger back. Neither gives
+     // way for good. They have 80 seconds, so a drive is 30 and the wheeling
+@@ -240,39 +242,39 @@ pub const CAST: [Part; 5] = [
+         kind: CHARGER,
+         minds: false,
+         score: &[
+-            (0, -113, 203),
+-            (8, -113, 203),
+-            (76, -136, 219),
+-            (137, -154, 236),
+-            (187, -152, 257),
+-            (260, -135, 281),
+-            (312, -132, 301),
+-            (378, -132, 301),
+-            (398, -125, 306),
+-            (424, -116, 300),
+-            (481, -108, 282),
+-            (558, -85, 265),
+-            (613, -81, 246),
+-            (698, -100, 222),
+-            (740, -104, 205),
+-            (757, -106, 198),
+-            (772, -112, 198),
+-            (785, -113, 203),
+-            (ROUND, -113, 203),
++            (0, -38, 173),
++            (8, -38, 173),
++            (76, -61, 189),
++            (137, -79, 206),
++            (187, -77, 227),
++            (260, -60, 251),
++            (312, -57, 271),
++            (378, -57, 271),
++            (398, -50, 276),
++            (424, -41, 270),
++            (481, -33, 252),
++            (558, -10, 235),
++            (613, -6, 216),
++            (698, -25, 192),
++            (740, -29, 175),
++            (757, -31, 168),
++            (772, -37, 168),
++            (785, -38, 173),
++            (ROUND, -38, 173),
+         ],
+         quiet: &[
+-            (0, -113, 203),
+-            (120, -113, 203),
+-            (260, -123, 213),
+-            (400, -123, 213),
+-            (530, -92, 254),
+-            (624, -88, 244),
+-            (698, -100, 222),
+-            (740, -104, 205),
+-            (757, -106, 198),
+-            (772, -112, 198),
+-            (785, -113, 203),
+-            (ROUND, -113, 203),
++            (0, -38, 173),
++            (120, -38, 173),
++            (260, -48, 183),
++            (400, -48, 183),
++            (530, -17, 224),
++            (624, -13, 214),
++            (698, -25, 192),
++            (740, -29, 175),
++            (757, -31, 168),
++            (772, -37, 168),
++            (785, -38, 173),
++            (ROUND, -38, 173),
+         ],
+     },
+     Part {
+@@ -282,36 +284,36 @@ pub const CAST: [Part; 5] = [
+         kind: GIANT,
+         minds: false,
+         score: &[
+-            (0, -113, 223),
+-            (12, -113, 223),
+-            (24, -117, 225),
+-            (40, -123, 228),
+-            (96, -143, 238),
+-            (146, -143, 259),
+-            (209, -132, 281),
+-            (278, -116, 304),
+-            (326, -132, 316),
+-            (338, -137, 321),
+-            (354, -143, 318),
+-            (368, -140, 313),
+-            (385, -140, 313),
+-            (410, -127, 308),
+-            (455, -129, 292),
+-            (543, -100, 277),
+-            (609, -82, 260),
+-            (690, -103, 238),
+-            (734, -113, 223),
+-            (ROUND, -113, 223),
++            (0, -38, 193),
++            (12, -38, 193),
++            (24, -42, 195),
++            (40, -48, 198),
++            (96, -68, 208),
++            (146, -68, 229),
++            (209, -57, 251),
++            (278, -41, 274),
++            (326, -57, 286),
++            (338, -62, 291),
++            (354, -68, 288),
++            (368, -65, 283),
++            (385, -65, 283),
++            (410, -52, 278),
++            (455, -54, 262),
++            (543, -25, 247),
++            (609, -7, 230),
++            (690, -28, 208),
++            (734, -38, 193),
++            (ROUND, -38, 193),
+         ],
+         quiet: &[
+-            (0, -113, 223),
+-            (100, -113, 223),
+-            (260, -126, 238),
+-            (380, -126, 238),
+-            (560, -115, 254),
+-            (690, -103, 238),
+-            (734, -113, 223),
+-            (ROUND, -113, 223),
++            (0, -38, 193),
++            (100, -38, 193),
++            (260, -51, 208),
++            (380, -51, 208),
++            (560, -40, 224),
++            (690, -28, 208),
++            (734, -38, 193),
++            (ROUND, -38, 193),
+         ],
+     },
+ ];
