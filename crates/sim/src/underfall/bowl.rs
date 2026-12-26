@@ -12,6 +12,7 @@ use crate::arena::{Material, Shape, Solid};
 use crate::atlas::{Hole, Holes, Plan, Upper};
 use crate::fixed::Fx;
 use crate::math::V3;
+use crate::state::World;
 use crate::valley::land::{Land, Pad, Way, at, ridge};
 
 /// The floor over the lake, centimetres.
@@ -1724,8 +1725,8 @@ pub const TREES: [(i32, i32, i32, i32); 435] = [
     (-33284, 37179, 727, 46),
     (-33241, 36634, 1157, 45),
     (-34313, 41390, 1084, 47),
-    (-35438, 41587, 1170, 54),
-    (-34612, 42001, 1086, 44),
+    (-4950, 56920, 1170, 54),
+    (-4250, 59950, 1086, 44),
 ];
 
 /// A rectangle of the flat floor, as the land keeps it: a pad with no rim and
@@ -2081,6 +2082,68 @@ pub fn rocks(land: &Land) -> Vec<Solid> {
         ));
     }
     out
+}
+
+// ---- the edge -------------------------------------------------------------
+
+/// **The edge of the bowl**, closed, just past the crest of its ring of
+/// ridges: `(x, z, landing x, landing z)`, map centimetres. Stretch `i` runs
+/// from point `i` to the next, and whoever goes out over it comes down on its
+/// landing point: level dry ground inside, clear of trees, rocks, the
+/// animals' homes and the cart's way.
+///
+/// Out past the east saddle it runs down the road's far side, so the view from
+/// the saddle's crest is still walked to; the stretches there all set a body
+/// down on the road inside.
+pub const RING: [(i32, i32, i32, i32); 28] = [
+    (51000, 30000, 37500, 33200),
+    (58200, 31800, 37500, 33200),
+    (58200, 35400, 37500, 33200),
+    (51500, 36200, 37500, 33200),
+    (51500, 39800, 36100, 43900),
+    (45900, 57300, 35700, 57700),
+    (42500, 70700, 24900, 72900),
+    (30900, 86300, 21100, 78600),
+    (20700, 91700, 9200, 82500),
+    (1400, 93500, -5700, 82900),
+    (-18000, 91900, -16000, 82300),
+    (-23300, 101800, -19900, 80300),
+    (-30000, 99900, -28100, 75800),
+    (-44300, 77100, -39100, 64100),
+    (-50200, 67200, -42600, 53300),
+    (-51800, 48400, -37600, 38700),
+    (-45500, 29600, -36300, 22900),
+    (-46400, 12700, -35700, 7700),
+    (-48200, -11200, -32000, -2700),
+    (-42700, -20900, -26100, -10700),
+    (-27700, -28000, -13500, -17500),
+    (-5600, -28100, -1600, -17900),
+    (1800, -27800, 8700, -13800),
+    (18500, -16400, 19500, -6300),
+    (28400, -12900, 25500, 3300),
+    (37800, 2000, 30100, 10500),
+    (43800, 17000, 36300, 24200),
+    (55700, 28100, 37500, 33200),
+];
+/// A box well inside [`RING`], `(x0, z0, x1, z1)`: nothing in it is asked
+/// any further.
+pub const WELL_INSIDE: (i32, i32, i32, i32) = (-25000, -10000, 25000, 70000);
+
+/// Is the map point past [`RING`]? Then where to set it down: the landing
+/// point of the nearest stretch ([`crate::edge::past`]).
+pub fn past_the_edge(at: V3) -> Option<(Fx, Fx)> {
+    crate::edge::past(&RING, WELL_INSIDE, at)
+}
+
+/// **Nobody leaves the bowl over its ridges**, whatever moves they have: a
+/// fighter the upper land answers for who is past the edge is stood on the
+/// landing point, still, as a course stands a fall on its gate -- but with the
+/// health and the kit they had. The pit under the ridges is never asked about.
+pub(crate) fn hold_the_edge(w: &mut World) {
+    if !super::is(w.arena) {
+        return;
+    }
+    crate::edge::hold(w, past_the_edge, |ground, at| ground.on_upper(at));
 }
 
 // ---- on the map -----------------------------------------------------------

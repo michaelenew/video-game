@@ -101,10 +101,9 @@ pub const BROKEN: [Boulder; 3] = [
 ];
 
 /// **The rising ground** to the north-west of where the climb comes out.
-pub const RISE: [Boulder; 4] = [
-    rock(-3150, 58150, TOP - 60, 19260, 340, 250),
-    rock(-3750, 58000, TOP - 90, 19430, 480, 310),
-    rock(-4600, 58550, TOP - 120, 19700, 720, 420),
+pub const RISE: [Boulder; 1] = [
+    // The three that stood north-west of the exit are gone: the relief
+    // party's camp is there (`super::campsite`).
     rock(-3900, 56150, TOP - 70, 19190, 280, 210),
 ];
 

@@ -63,8 +63,15 @@ fn field() -> &'static Mutex<Field> {
 
 /// Is this the Underfall's map? Cover is the Underfall's, for now: its field
 /// is the Underfall's own (`look::cover`).
+///
+/// Asked of the map in hand, whose first place it is: to compare it with the
+/// Underfall's own would build that map, growth and all, for a player who only
+/// opened a course (a fifth of its opening, 2026-12-26).
 pub fn is_underfall(atlas: &Atlas) -> bool {
-    std::ptr::eq(atlas, sim::atlas::of(sim::arena::ArenaId::UNDERFALL))
+    atlas
+        .places
+        .first()
+        .is_some_and(|p| sim::underfall::is(p.arena))
 }
 
 /// The land as the placement asks it: heights as drawn, and how deep the
@@ -987,6 +994,19 @@ pub(crate) fn build(
 
 #[cfg(test)]
 mod tests {
+    /// Of the maps there are, only the Underfall's own is taken for it.
+    #[test]
+    fn the_underfalls_map_is_known_by_its_place() {
+        use sim::arena::ArenaId;
+        for (id, is) in [
+            (ArenaId::UNDERFALL, true),
+            (ArenaId::HEARTH, false),
+            (ArenaId::YARD, false),
+        ] {
+            assert_eq!(super::is_underfall(sim::atlas::of(id)), is, "{id:?}");
+        }
+    }
+
     use super::*;
 
     /// The vertex stage's constants are `look::cover`'s.

@@ -180,6 +180,8 @@ pub fn sun(id: ArenaId) -> Vec3 {
         // fall's foot (z 422..434) inside. (Lid 230..285 lit z 366..626; the
         // old sun, from the basin side, threw it onto the shore meadow.)
         ArenaId::UNDERFALL => Vec3::new(0.0, 14.0, -12.6),
+        // The hunters' camp: over the runner's right shoulder.
+        ArenaId::YARD => Vec3::from(look::skies::CAMP_SUN),
         _ => Vec3::new(6.0, 14.0, 5.0),
     }
 }
@@ -1112,6 +1114,13 @@ fn painted_mesh(
     {
         return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
             .map(|mesh| (mesh, None, at));
+    }
+    // **The great bones and the picked skeletons** (`forms::bones`): a rib
+    // is one curve through its boxes, drawn by the lowest of them.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(piece) = crate::forms::bones::of(solid)
+    {
+        return crate::forms::bones::draw(piece, solid, palette).map(|mesh| (mesh, None, at));
     }
     // **The mat, the Tumble and the peg on the lid**:
     // `forms::field`.

@@ -16,7 +16,7 @@ use sim::underfall::bowl;
 
 /// The dividing height, the world's metres: the bowl's land answers from it
 /// up (`sim::underfall::bowl::ABOVE`).
-const DIVIDE: f32 = bowl::ABOVE as f32 / 100.0;
+pub const DIVIDE: f32 = bowl::ABOVE as f32 / 100.0;
 /// The height of the bowl's floor: what `up` is measured from in its drawing.
 pub const FLOOR: f32 = bowl::DATUM as f32 / 100.0;
 /// How near a hole's middle (flat, metres) the eye must be for what is past
@@ -115,8 +115,12 @@ impl Storey {
         )
     }
 
-    /// What fills the shadows: the palette's own, but in the bowl.
+    /// What fills the shadows: the palette's own, but in the bowl, and in the
+    /// camp under the wall, which has the bowl's day.
     pub fn shade(self, arena: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
+        if sim::harrow::is(arena) {
+            return look::skies::BOWL_SHADE;
+        }
         let here = crate::cave::shade(look::cave::roofed(arena), sky_shade);
         match self.day {
             0 => crate::cave::shade(self.roofed(arena), sky_shade),
