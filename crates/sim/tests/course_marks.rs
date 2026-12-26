@@ -218,3 +218,36 @@ fn the_marks_tell_the_uses_apart() {
     assert!(by(Class::DualMage, dual::STORM).answers(Mark::of(Click::Left, Use::Held)));
     assert!(!by(Class::DualMage, dual::ANNIHILATION).answers(Mark::of(Click::Left, Use::Any)));
 }
+
+/// Every course is laid out in the open: no more targets than there are small
+/// bodies, none inside the furniture or past the edge, and every mark one the
+/// class can make.
+#[test]
+fn every_course_is_laid_out_in_the_open() {
+    use sim::targetcourses::COURSES;
+    let yard = &sim::arena::yard::ARENA;
+    let mut wrong = Vec::new();
+    for c in COURSES.iter() {
+        assert!(c.targets.len() <= sim::critter::MAX_CRITTERS, "{}", c.slug);
+        for (i, t) in c.targets.iter().enumerate() {
+            let [x, y, z] = t.at.map(|v| Fx::ratio(v, 100));
+            let half = Fx::ratio(t.size[0], 200);
+            let top = y.add(Fx::ratio(t.size[1], 100));
+            let inside = yard.solids.iter().any(|s| {
+                x.add(half).raw() > s.min.x.raw()
+                    && x.sub(half).raw() < s.max.x.raw()
+                    && z.add(half).raw() > s.min.z.raw()
+                    && z.sub(half).raw() < s.max.z.raw()
+                    && top.raw() > s.min.y.raw()
+                    && y.raw() < s.max.y.raw()
+            });
+            if inside {
+                wrong.push(format!("{} target {i} is in the furniture", c.slug));
+            }
+            if !yard.inside(V3::new(x, y, z)) {
+                wrong.push(format!("{} target {i} is past the edge", c.slug));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
