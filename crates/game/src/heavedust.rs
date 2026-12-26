@@ -23,6 +23,10 @@ use view::dust::{MAX_PUFFS, Puff, leaves, puffs};
 use crate::land::palette_at;
 use crate::stream::Stream;
 
+/// How dark the dust is beside the earth it came off: it is lit from above
+/// over its whole face, which a side of cut earth is not.
+const SHADE: f32 = 0.55;
+
 /// Shapes to a puff, and corners round each.
 const LOBES: usize = 4;
 const SIDES: usize = 9;
@@ -192,7 +196,7 @@ fn draw(
             // The cut earth, warmed with the topsoil's brown.
             let cut = palette.cut_earth(Cut::Earth);
             let top = palette.cut_earth(Cut::Topsoil);
-            let earth = look::tint::linear(look::tint::mix(cut, top, 0.45));
+            let earth = look::tint::linear(look::tint::mix(cut, top, 0.75));
             let dust = look::tint::linear(palette.dust(Material::Ground));
             st.colours = Some((w.heave.line, earth, dust));
             (earth, dust)
@@ -251,7 +255,7 @@ fn draw(
             // lit from above it is brighter than it is mixed, and reads as
             // cloud.
             let rgb: [f32; 3] =
-                std::array::from_fn(|k| earth[k] + (dust[k] - earth[k]) * pale * 0.4);
+                std::array::from_fn(|k| (earth[k] + (dust[k] - earth[k]) * pale * 0.22) * SHADE);
             let mut put = |i: usize, at: Vec3, alpha: f32| {
                 let met = smooth((at.y - p.floor + 0.1) / MEETS);
                 st.positions[base + i] = (at - anchor).to_array();
