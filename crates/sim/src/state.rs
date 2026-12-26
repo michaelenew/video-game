@@ -23024,6 +23024,17 @@ impl World {
         }
     }
 
+    /// **A blow that reaches a course's target fills a Dual mage's bar**, as
+    /// one on a fighter or a creature does: her lance is paid for out of bars
+    /// built by landing, and a course has nothing else to land on. Targets
+    /// only, so a pack's bodies fill nothing, as before.
+    fn a_target_fills_her_bar(&mut self, who: usize, c: usize, kind: u8) {
+        if self.critters[c].has(critter::flag::TARGET) && self.players[who].class == Class::DualMage
+        {
+            landed_by_the_mage(&mut self.players[who], kind);
+        }
+    }
+
     /// Both directions of the exchange with the pack's small bodies.
     ///
     /// **A fighter's swing is tested against every critter's box by
@@ -23258,6 +23269,7 @@ impl World {
                 // gnawer -- is a landed link like any other: it confirms the
                 // string and feeds his momentum (exploration 0015).
                 confirm_chain(&mut self.players[i], dealt <= 0);
+                self.a_target_fills_her_bar(i, c, kind);
                 if dealt > 0 {
                     feed_the_momentum(&mut self.players[i], Some(kind));
                     // A Novice's weapon wears by the blows that land.

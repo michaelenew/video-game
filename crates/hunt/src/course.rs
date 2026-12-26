@@ -64,6 +64,8 @@ pub struct Gesture {
     pub walk: bool,
     /// The first press is aimed at the floor under the target.
     pub floor: bool,
+    /// Aimed at the farthest one standing, to take everything on the way.
+    pub through: bool,
     pub then: Option<Then>,
 }
 
@@ -230,6 +232,7 @@ impl Runner {
                 hold: 2,
                 walk: false,
                 floor: false,
+                through: false,
                 then: None,
             };
             if matches!(mark.using, Use::Any | Use::Tap) {
@@ -316,7 +319,9 @@ impl Runner {
             let idle = matches!(p.action, Action::Free)
                 && p.grounded
                 && w.effects.iter().all(Option::is_none);
-            if idle && f > g.ends() + 4 {
+            // A lance is still on its way with her hands free.
+            let slow = p.class == Class::DualMage && f < g.ends() + 60;
+            if idle && !slow && f > g.ends() + 4 {
                 break;
             }
             // Found, and nothing more coming soon.
@@ -328,6 +333,15 @@ impl Runner {
     }
 
     fn press(&self, w: &World, g: Gesture, i: usize, f: u16) -> Input {
+        let i = if g.through {
+            let from = w.players[self.who].pos;
+            (0..w.critters.len())
+                .filter(|&k| w.critters[k].alive())
+                .max_by_key(|&k| w.critters[k].pos.sub(from).flat_len().raw())
+                .unwrap_or(i)
+        } else {
+            i
+        };
         let mut to = middle(w, i);
         if g.floor && g.then.is_none_or(|t| f < t.at) {
             to.y = w.terrain().ground_under(w.critters[i].pos);

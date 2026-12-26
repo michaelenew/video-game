@@ -1,6 +1,7 @@
 //! **What a class's runner tries beyond the plain presses** (`crate::course`),
 //! each class in a file of its own.
 
+mod dual;
 mod reaver;
 
 use sim::Class;
@@ -12,6 +13,7 @@ use crate::course::Gesture;
 pub fn gestures(class: Class, mark: Mark) -> Vec<Gesture> {
     match class {
         Class::ShadowReaver => reaver::gestures(mark),
+        Class::DualMage => dual::gestures(mark),
         _ => Vec::new(),
     }
 }

@@ -154,6 +154,21 @@ pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
         };
         return Some((click(k), using));
     }
+    if class == Class::DualMage {
+        use moves::dual;
+        // Her autos are the same move in the air as on the floor: height is
+        // what asks for the jump.
+        let (k, using) = match slot {
+            dual::DARK_AUTO => (0, Use::Tap),
+            dual::STORM => (0, Use::Held),
+            dual::CHAIN | dual::YANK => (1, Use::Tap),
+            dual::FLURRY_DASH => (1, Use::Held),
+            dual::LIGHT_AUTO => (2, Use::Tap),
+            dual::LANCE => (2, Use::Held),
+            _ => return None,
+        };
+        return Some((click(k), using));
+    }
     moves::clicks(class)
         .iter()
         .position(|c| c.kind == Some(slot))

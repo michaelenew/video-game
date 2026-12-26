@@ -97,7 +97,25 @@ const fn marked(x: i32, z: i32) -> Target {
     }
 }
 
-pub static COURSES: [Course; 8] = [
+const DARK: Mark = Mark::of(Click::Left, Use::Any);
+const CHAINED: Mark = Mark::of(Click::Middle, Use::Tap);
+const RIDDEN: Mark = Mark::of(Click::Middle, Use::Held);
+const LIGHT: Mark = Mark::of(Click::Right, Use::Tap);
+const LANCED: Mark = Mark::of(Click::Right, Use::Held);
+
+/// One strike of each, in the order given.
+const fn both(marks: &'static [Mark], x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks,
+        blows: 2,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+pub static COURSES: [Course; 12] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -236,5 +254,78 @@ pub static COURSES: [Course; 8] = [
             one(&[THROWN], 700, 40, 200),
         ],
         measured: 375,
+    },
+    Course {
+        slug: "dark",
+        name: "Dark",
+        class: Class::DualMage,
+        line: "Left click: dark. It hops you the way you are walking: do not stop.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[DARK], -1700, 40, -150),
+            one(&[DARK], -1250, 40, 250),
+            one(&[DARK], -800, 40, -200),
+            one(&[DARK], -350, 40, 200),
+            one(&[DARK], 100, 260, -100),
+            one(&[DARK], 600, 40, 100),
+        ],
+        measured: 300,
+    },
+    Course {
+        slug: "light",
+        name: "Light",
+        class: Class::DualMage,
+        line: "Right click: light. Two that land fill the bar; then hold it for the lance.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[LIGHT], -1600, 40, 350),
+            one(&[LIGHT], -1000, 40, -400),
+            Target {
+                wave: 1,
+                ..one(&[LANCED], -300, 40, 100)
+            },
+            Target {
+                wave: 1,
+                ..one(&[LANCED], -50, 40, 100)
+            },
+            Target {
+                wave: 1,
+                ..one(&[LANCED], 200, 40, 100)
+            },
+        ],
+        measured: 168,
+    },
+    Course {
+        slug: "chain",
+        name: "The chain",
+        class: Class::DualMage,
+        line: "Middle click: the chain. Hold it, and ride it to the far one.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[CHAINED], -1500, 40, 0),
+            one(&[CHAINED], -1000, 40, 300),
+            one(&[RIDDEN], -100, 40, -200),
+            one(&[CHAINED], 200, 250, 200),
+            one(&[RIDDEN], 1100, 40, 100),
+        ],
+        measured: 300,
+    },
+    Course {
+        slug: "both_hands",
+        name: "Both hands",
+        class: Class::DualMage,
+        line: "Left, then right, by turns: her two bars stay level by themselves.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            both(&[DARK, LIGHT], -1700, -150),
+            both(&[LIGHT, DARK], -1100, 250),
+            both(&[DARK, LIGHT], -500, -200),
+            both(&[LIGHT, DARK], 100, 150),
+        ],
+        measured: 318,
     },
 ];

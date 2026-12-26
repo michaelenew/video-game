@@ -20,6 +20,7 @@ pub fn gestures(mark: Mark) -> Vec<Gesture> {
             hold: 2,
             walk: false,
             floor: true,
+            through: false,
             then: Some(Then {
                 at,
                 button: Input::LEFT,
