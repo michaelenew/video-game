@@ -1630,10 +1630,10 @@ fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
             let land = w.terrain().relief_at(V3::new(on.x, top.add(m(100)), on.z));
             low = low.min(on.y.sub(land));
             assert!(
-                !underfall::rent::open_to_sky(at_m(p).0, at_m(p).2),
+                !underfall::rent::open_to_sky(at_m(on).0, at_m(on).2),
                 "{} is over the drop at {:?}",
                 h.name,
-                at_m(p)
+                at_m(on)
             );
             let from = *first.get_or_insert(p);
             moved = moved.max(sim::math::wide_flat_dist(p, from));
@@ -1731,6 +1731,7 @@ fn everyone_walks_from_the_exit_to_every_open_lure() {
                 (-4000, 17200),
                 (-4500, 10500),
                 (-11200, 9000),
+                (-11000, 3000),
             ],
         ),
     ];
