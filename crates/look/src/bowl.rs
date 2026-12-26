@@ -239,6 +239,21 @@ pub fn rock(lies: f32, t: f32, grain: f32, crack: bool, mid: f32, own: f32, face
     times(c, tone)
 }
 
+/// **A standing rock of the bowl** (a knoll, the tower): the walls' grey,
+/// moss on what faces up. `light` is how light its own painting made this
+/// vertex (0 to 1), `up` its normal's height, `moss` a number 0 to 1 that
+/// varies across a top.
+pub fn stone(light: f32, up: f32, moss: f32) -> [f32; 3] {
+    let light = light.clamp(0.0, 1.0);
+    let c = if light < 0.5 {
+        mix(ROCK_UNDER, ROCK, light * 2.0)
+    } else {
+        mix(ROCK, ROCK_TOP, (light - 0.5) * 1.4)
+    };
+    let green = ((up - 0.62) / 0.2).clamp(0.0, 1.0) * ((moss - 0.3) * 4.0).clamp(0.0, 1.0);
+    mix(c, LEDGE_GREEN, green)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

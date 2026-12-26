@@ -385,3 +385,33 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
     mesh.remove_attribute(Mesh::ATTRIBUTE_TANGENT);
     mesh.insert_indices(bevy::render::mesh::Indices::U32((0..n).collect()));
 }
+
+/// **Paint a standing rock of the bowl over** in the walls' grey, mossed on
+/// top, keeping the light and dark its own form gave it.
+pub fn greyed(mesh: &mut Mesh) {
+    use bevy::render::mesh::VertexAttributeValues;
+    let (Some(positions), Some(normals)) = (
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            .and_then(|a| a.as_float3()),
+        mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+            .and_then(|a| a.as_float3()),
+    ) else {
+        return;
+    };
+    let Some(VertexAttributeValues::Float32x4(colours)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+    else {
+        return;
+    };
+    let new: Vec<[f32; 4]> = colours
+        .iter()
+        .zip(positions.iter().zip(normals))
+        .map(|(c, (p, n))| {
+            // Linear light in, about a third of the way up to read as half.
+            let light = (0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]).max(0.0).sqrt();
+            let moss = noise(p[0] + p[1], p[2], 1.9, 121);
+            let rgb = look::tint::linear(look::bowl::stone(light, n[1], moss));
+            [rgb[0], rgb[1], rgb[2], c[3]]
+        })
+        .collect();
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, new);
+}

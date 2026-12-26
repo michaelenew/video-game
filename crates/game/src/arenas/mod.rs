@@ -260,6 +260,8 @@ pub struct PlaceLook {
     pub palette: look::palette::Palette,
     pub brush: crate::shapes::Brush,
     pub dressing: &'static Dressing,
+    /// Under the bowl's day: its standing rock is grey (`look::bowl::stone`).
+    pub day: bool,
 }
 
 impl PlaceLook {
@@ -273,6 +275,7 @@ impl PlaceLook {
         // The crest rule over the bowl's own heights, not the pit's.
         let floor = sim::underfall::bowl::DATUM as f32 / 100.0;
         look.brush.edge = look::edge::EDGE.across(floor, floor + 25.0);
+        look.day = true;
         look
     }
 
@@ -314,6 +317,7 @@ impl PlaceLook {
             palette,
             brush,
             dressing: dressing(arena.id),
+            day: false,
         }
     }
 }
@@ -941,6 +945,23 @@ pub fn draw_solid(
 /// draws whole; and its relief that casts no shadow, as
 /// [`crate::forms::build_parts`] has it, as does `near`.
 pub fn solid_mesh(
+    solid: &sim::arena::Solid,
+    offset: Vec3,
+    hangs: bool,
+    look: &PlaceLook,
+    near: bool,
+) -> Option<(Mesh, Option<Mesh>, Vec3)> {
+    let mut got = painted_mesh(solid, offset, hangs, look, near)?;
+    if look.day && matches!(solid.material, Material::Rock | Material::Stone) {
+        crate::bowl_ground::greyed(&mut got.0);
+        if let Some(relief) = &mut got.1 {
+            crate::bowl_ground::greyed(relief);
+        }
+    }
+    Some(got)
+}
+
+fn painted_mesh(
     solid: &sim::arena::Solid,
     offset: Vec3,
     hangs: bool,
