@@ -54,6 +54,7 @@ use super::bred::TABLE;
 use super::build::{self, MoveSpec, proportions};
 use super::homes;
 use super::place::Place;
+use super::quarry;
 use super::senses::{Subject, Surroundings};
 use super::stone;
 use super::strike::{self, Beat, Hit};
@@ -93,6 +94,7 @@ pub const WOOD_KINDS: usize = {
 pub const ALL: usize = KINDS + WOOD_KINDS;
 // A bit a kind in `Pool::slain`, and a kind is a byte with `NONE` over it.
 const _: () = assert!(ALL <= 64 && ALL < NONE as usize);
+// The quarry's tail is past them all ([`quarry::QUARRY`]): no bit in either.
 // Two bits a kind in `Pool::wounds`, thirty-two to a word.
 const _: () = assert!(ALL <= 64);
 
@@ -375,6 +377,15 @@ struct Laid {
     facing: i16,
 }
 
+/// **The carcasses a dead one's record holds** where its brain was. None for the
+/// quarry's tail, whose plates are there.
+fn kept_by(l: &Live) -> &[super::brain::Seen] {
+    if quarry::is(l) {
+        return &[];
+    }
+    &l.brain.seen[..l.index as usize]
+}
+
 impl Laid {
     fn pack(&self) -> super::brain::Seen {
         super::brain::Seen {
@@ -478,10 +489,16 @@ impl Pool {
 
     /// How many quarters of its health a resting kind is down (0 to 3).
     pub fn wound_of(&self, kind: usize) -> u8 {
+        if kind >= ALL {
+            return 0;
+        }
         (self.wounds[kind / 32] >> (2 * (kind % 32)) & 3) as u8
     }
 
     fn set_wound(&mut self, kind: usize, quarters: u8) {
+        if kind >= ALL {
+            return;
+        }
         let at = 2 * (kind % 32);
         let w = &mut self.wounds[kind / 32];
         *w = *w & !(3u64 << at) | (quarters.min(3) as u64) << at;
@@ -518,13 +535,17 @@ impl Pool {
     ) -> Option<Pool> {
         let mut p = *self;
         let l = p.live[slot];
+        // The quarry's tail lies where it fell: its record is its body.
+        if quarry::is(&l) {
+            return None;
+        }
         p.live[slot] = Live::EMPTY;
         let own = Laid {
             what: Carcass::of(&l, map_origin),
             stopped: l.dist,
             facing: l.facing,
         };
-        let held = l.brain.seen[..l.index as usize].iter().map(Laid::unpack);
+        let held = kept_by(&l).iter().map(Laid::unpack);
         std::iter::once(own)
             .chain(held)
             .all(|b| p.lay(b, map_origin, fighters, seen))
@@ -552,7 +573,8 @@ impl Pool {
             *c = b.what;
             return true;
         }
-        for l in self.live.iter_mut().filter(|l| l.here() && !l.alive()) {
+        let keeps = |l: &&mut Live| l.here() && !l.alive() && !quarry::is(l);
+        for l in self.live.iter_mut().filter(keeps) {
             if (l.index as usize) < LEAN {
                 l.brain.seen[l.index as usize] = b.pack();
                 l.index += 1;
@@ -583,7 +605,7 @@ impl Pool {
             .live
             .iter()
             .filter(|l| l.here() && !l.alive())
-            .flat_map(|l| l.brain.seen[..l.index as usize].iter().map(Laid::unpack));
+            .flat_map(|l| kept_by(l).iter().map(Laid::unpack));
         self.carcasses
             .iter()
             .filter_map(move |c| c.record(map_origin))
@@ -812,7 +834,7 @@ struct Posed {
 impl Kind {
     fn build(kind: usize, edits: u32) -> Kind {
         crate::lazy::note();
-        let genome = &TABLE[kind].genome;
+        let genome = genome_of(kind);
         let actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
         let brain = Brain::new(&actor, 0x62_7265_6400 + kind as u64).lean();
         let fresh = brain.keep(0, V3::ZERO);
@@ -879,8 +901,8 @@ thread_local! {
     /// laid inline are two megabytes of a thread's own storage, built on its
     /// stack before they are put there, which a test thread's 2 MB does not
     /// have. A kind is boxed when it is built (`warm`, never in a frame).
-    static BUILT: RefCell<[Option<Box<Kind>>; ALL]> =
-        const { RefCell::new([const { None }; ALL]) };
+    static BUILT: RefCell<[Option<Box<Kind>>; ALL + 1]> =
+        const { RefCell::new([const { None }; ALL + 1]) };
 }
 
 /// **Each kind as it was first built**, never played on: what a second
@@ -890,7 +912,7 @@ thread_local! {
 /// the others (`docs/world/budgets/frame.md`, the first frame). The same
 /// genome under the same edit count is the same kind, so which thread built
 /// it changes nothing.
-static MASTER: [Mutex<Option<Box<Kind>>>; ALL] = [const { Mutex::new(None) }; ALL];
+static MASTER: [Mutex<Option<Box<Kind>>>; ALL + 1] = [const { Mutex::new(None) }; ALL + 1];
 
 /// A thread's own copy of a kind under `edits`, built if nobody has.
 fn take(kind: usize, edits: u32) -> Box<Kind> {
@@ -994,6 +1016,9 @@ pub fn bound_of(kind: usize) -> Fx {
 /// The same for the one that `l` is: a herd's holds every animal of it, burst
 /// out or moved off the lane.
 pub fn bound_at(l: &Live) -> Fx {
+    if quarry::is(l) {
+        return quarry::bound();
+    }
     if !super::herd::is(l.kind as usize, up(l)) {
         return bound_of(l.kind as usize);
     }
@@ -1018,6 +1043,9 @@ pub fn top_speed(kind: usize) -> Fx {
 
 /// Its genome.
 pub fn genome_of(kind: usize) -> &'static Genome {
+    if kind == quarry::QUARRY {
+        return &quarry::GENOME;
+    }
     &TABLE[kind].genome
 }
 
@@ -1357,7 +1385,7 @@ fn ambled(
 /// How far from its position anything a kind is drawn as reaches: its body, or
 /// the disc its swarm is spread on.
 fn girth_of(l: &Live) -> Fx {
-    bound_at(l).max(TABLE[l.kind as usize].genome.mind.swarm.spread)
+    bound_at(l).max(genome_of(l.kind as usize).mind.swarm.spread)
 }
 
 /// How much of its health a creature has lost, in the quarters a rest keeps.
@@ -1621,13 +1649,13 @@ const SUBJECTS: usize = crate::state::MAX_PLAYERS + LIVE;
 
 /// Does this kind stay on a carcass that has lost its record?
 fn seeks_lying(kind: usize) -> bool {
-    let mind = TABLE[kind].genome.mind;
+    let mind = genome_of(kind).mind;
     mind.flocks_to_the_dead() || mind.leaves_off_to_eat()
 }
 
 /// Is this kind a scavenging swarm ([`super::Mind::flocks_to_the_dead`])?
 fn flocks(kind: usize) -> bool {
-    TABLE[kind].genome.mind.flocks_to_the_dead()
+    genome_of(kind).mind.flocks_to_the_dead()
 }
 
 /// **A scavenging swarm draws in over what it is on**, and spreads out again
@@ -1724,7 +1752,8 @@ impl Pool {
             subjects[n] = *f;
             n += 1;
         }
-        for l in self.live.iter().filter(|l| l.here() && l.health <= 0) {
+        let fallen = |l: &&Live| l.here() && l.health <= 0 && !quarry::is(l);
+        for l in self.live.iter().filter(fallen) {
             let size = size_of(l.kind as usize).0;
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
@@ -1739,6 +1768,22 @@ impl Pool {
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
             if !l.alive() {
+                continue;
+            }
+            if quarry::is(l) {
+                let mut at = [V3::ZERO; crate::state::MAX_PLAYERS];
+                let n = fighters.len().min(at.len());
+                for (a, f) in at.iter_mut().zip(fighters) {
+                    *a = f.at;
+                }
+                out.blows[slot] =
+                    quarry::step(l, &at[..n], |v| place.floor(v)).map(|(hit, damage)| Blow {
+                        slot,
+                        kind: l.kind,
+                        index: 0,
+                        damage,
+                        hit,
+                    });
                 continue;
             }
             let kind = l.kind as usize;
@@ -1916,6 +1961,11 @@ impl Pool {
             }
         }
         for l in self.live.iter_mut().filter(|l| l.here() && l.health <= 0) {
+            if quarry::is(l) {
+                // Its clock is its own: how far it has sunk to the ground.
+                l.act_a = (l.act_a + 1).min(LAIN as i16);
+                continue;
+            }
             if l.act_a == 0 {
                 let at = l.pos();
                 let from = fighters
@@ -1979,7 +2029,7 @@ impl Pool {
                 Some((_, seen)) if up(&l) => far.mul(seen),
                 _ => far,
             };
-            if !l.here() || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {
+            if !l.here() || quarry::is(&l) || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {
                 continue;
             }
             if self.may_rest(slot, hour, place, map_origin, seen) {
@@ -2041,7 +2091,7 @@ impl Pool {
                             .map(|f| gap(f.at, l.pos()))
                             .min_by_key(|d| d.raw())
                             .unwrap_or(Fx::ZERO);
-                        if l.alive() && d.add(NEARER_BY) >= away {
+                        if quarry::is(l) || l.alive() && d.add(NEARER_BY) >= away {
                             continue;
                         }
                         let rank = match (
@@ -2096,9 +2146,19 @@ impl Pool {
 
     /// Hurt a creature; the one that dies stays dead. What was taken.
     pub fn hurt(&mut self, slot: usize, damage: i32) -> i32 {
+        let at = self.live[slot].pos();
+        self.hurt_at(slot, damage, at)
+    }
+
+    /// [`Pool::hurt`] by a blow that met it at `point`: which of the quarry's
+    /// plates it is on. Every other animal is one health, wherever it is hit.
+    pub fn hurt_at(&mut self, slot: usize, damage: i32, point: V3) -> i32 {
         let l = &mut self.live[slot];
         if !l.alive() {
             return 0;
+        }
+        if quarry::is(l) {
+            return quarry::hurt(l, damage, point);
         }
         let damage = if super::herd::is(l.kind as usize, up(l)) {
             super::herd::worth(l.dist, damage)
@@ -2281,6 +2341,9 @@ pub fn back_under(l: &Live, place: &dyn Place) -> Option<Fx> {
 /// **A creature's boxes as it stands this frame**, posed by its own drive: the
 /// body's parts, in the world. Returns how many were written.
 pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS]) -> usize {
+    if quarry::is(l) {
+        return quarry::boxes(l, out);
+    }
     if !l.here() {
         return 0;
     }
@@ -2340,7 +2403,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
     if !l.alive() {
         return None;
     }
-    let s = TABLE[l.kind as usize].genome.mind.swarm;
+    let s = genome_of(l.kind as usize).mind.swarm;
     // A herd keeps its places whichever way it turns.
     let herd = super::herd::is(l.kind as usize, up(l));
     let mut r = (s.count > 0).then(|| super::swarm::SwarmRecord {
@@ -2356,10 +2419,10 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
             s.spread
         },
         count: if herd { super::herd::many() } else { s.count },
-        swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
+        swims: genome_of(l.kind as usize).form.medium != super::Medium::Land,
         note: if herd { l.dist } else { 0 },
         herd,
-        flies: super::swarm::winged(&TABLE[l.kind as usize].genome),
+        flies: super::swarm::winged(&genome_of(l.kind as usize)),
         his: l.facing(),
     })?;
     if !herd {
@@ -2422,7 +2485,7 @@ pub fn swarm_fallen(l: &Live, place: &dyn Place, out: &mut [V3]) -> usize {
 
 /// Is this kind drawn as many?
 pub fn is_swarm(kind: usize) -> bool {
-    TABLE[kind].genome.mind.swarm.count > 0
+    genome_of(kind).mind.swarm.count > 0
 }
 
 /// The same swarm on its ground: in the middle of a rush its middle goes no
@@ -2478,7 +2541,7 @@ pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> u
         // Its way is its middle's, which is ahead of its body by as much as
         // it has bunched.
         let carried = carried.map(|(from, to, share)| {
-            let full = TABLE[l.kind as usize].genome.mind.swarm.spread;
+            let full = genome_of(l.kind as usize).mind.swarm.spread;
             let g = Fx::ONE.sub(r.spread.div(full)).max(Fx::ZERO);
             let g = g.div(Fx::ONE.sub(tuning::breed_swarm_gather()).max(fx(1, 100)));
             let by = leans(from, to, r.spread, g.min(Fx::ONE));
@@ -2534,6 +2597,9 @@ pub const MAX_BALLS: usize = MAX_PARTS * 3;
 /// not be struck past its own length from where it set off, and a swarm bit
 /// from twelve metres away (2026-12-23).
 pub fn stands(l: &Live) -> V3 {
+    if quarry::is(l) {
+        return l.pos();
+    }
     if l.act != 3 || !l.here() {
         return l.pos();
     }
@@ -2587,6 +2653,9 @@ fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usiz
 pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
     if !l.alive() {
         return 0;
+    }
+    if quarry::is(l) {
+        return quarry::balls(l, out);
     }
     if let Some(r) = swarm_of(l) {
         return cloud(&r, out);

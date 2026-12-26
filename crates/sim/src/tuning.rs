@@ -7261,3 +7261,140 @@ pub fn cart_open_turn_loss() -> i32 {
 pub fn cart_steepest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartSteepest))
 }
+
+// ---------------------------------------------------------------- the quarry's tail
+
+/// Half its thickness at the root (m).
+pub fn quarry_thick() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryThick))
+}
+
+/// How much of that is gone at the tip (m).
+pub fn quarry_tapers() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryTapers))
+}
+
+/// Its health.
+pub fn quarry_health() -> i32 {
+    oven::scalar(Scalar::QuarryHealth)
+}
+
+/// A plate breaks after this much on it.
+pub fn quarry_plate() -> i32 {
+    oven::scalar(Scalar::QuarryPlate)
+}
+
+/// A blow on a whole plate goes through it by (x).
+pub fn quarry_through_whole() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryThroughWhole))
+}
+
+/// On a cracked one (x).
+pub fn quarry_through_cracked() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryThroughCracked))
+}
+
+/// Where a plate is off (x).
+pub fn quarry_through_off() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryThroughOff))
+}
+
+/// An opened plate closes over this many frames.
+pub fn quarry_shuts() -> i32 {
+    oven::scalar(Scalar::QuarryShuts)
+}
+
+/// It is held at most this long.
+pub fn quarry_hold() -> i32 {
+    oven::scalar(Scalar::QuarryHold)
+}
+
+/// And not again for.
+pub fn quarry_held_again() -> i32 {
+    oven::scalar(Scalar::QuarryHeldAgain)
+}
+
+/// It is under the ground at least.
+pub fn quarry_stays_under() -> i32 {
+    oven::scalar(Scalar::QuarryStaysUnder)
+}
+
+/// It goes under the ground at (m/s).
+pub fn quarry_swims() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarrySwims))
+}
+
+/// It comes up this far off somebody (m).
+pub fn quarry_comes_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryComesUp))
+}
+
+/// The ground works this long before it breaks out.
+pub fn quarry_warns() -> i32 {
+    oven::scalar(Scalar::QuarryWarns)
+}
+
+/// Breaking out deals.
+pub fn quarry_bursts() -> i32 {
+    oven::scalar(Scalar::QuarryBursts)
+}
+
+/// It stands over them at least this long.
+pub fn quarry_looms() -> i32 {
+    oven::scalar(Scalar::QuarryLooms)
+}
+
+/// And this long more after a blow.
+pub fn quarry_rests() -> i32 {
+    oven::scalar(Scalar::QuarryRests)
+}
+
+/// It turns at (turns a second).
+pub fn quarry_turns() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryTurns))
+}
+
+/// It lays itself down no further off than (m).
+pub fn quarry_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryReach))
+}
+
+/// It is reared this long before it comes down.
+pub fn quarry_rear() -> i32 {
+    oven::scalar(Scalar::QuarryRear)
+}
+
+/// And stops following him this long before.
+pub fn quarry_commits() -> i32 {
+    oven::scalar(Scalar::QuarryCommits)
+}
+
+/// It lies there for.
+pub fn quarry_down() -> i32 {
+    oven::scalar(Scalar::QuarryDown)
+}
+
+/// Coming down deals.
+pub fn quarry_slam() -> i32 {
+    oven::scalar(Scalar::QuarrySlam)
+}
+
+/// The ground it lands on shakes this far round its end (m).
+pub fn quarry_shock() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryShock))
+}
+
+/// The shake of the ground where it lands deals.
+pub fn quarry_shake() -> i32 {
+    oven::scalar(Scalar::QuarryShake)
+}
+
+/// It is drawn back this long before it sweeps.
+pub fn quarry_cocks() -> i32 {
+    oven::scalar(Scalar::QuarryCocks)
+}
+
+/// A sweep deals.
+pub fn quarry_sweep() -> i32 {
+    oven::scalar(Scalar::QuarrySweep)
+}
