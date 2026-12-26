@@ -67,8 +67,8 @@ pub struct Wet {
 /// The water over a point, if any: asks the land, and only then what stands
 /// on it.
 pub fn wet(ground: &Terrain, at: V3) -> Option<Wet> {
-    let over = ground.water_depth_at(at.x, at.z)?;
-    let surface = ground.relief_at(at.x, at.z).add(over);
+    let over = ground.water_depth_at(at)?;
+    let surface = ground.relief_at(at).add(over);
     let floor = ground.ground_under(at).min(surface);
     Some(Wet {
         surface,
@@ -83,11 +83,11 @@ pub fn wet(ground: &Terrain, at: V3) -> Option<Wet> {
 /// of it. The same answer [`wet`] gives a swimmer there, asked without a body:
 /// what a creature of the water asks of a point it is not yet at
 /// (`breed::place::Place::water_column`).
-pub fn column(ground: &Terrain, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
-    let over = ground.water_depth_at(x, z)?;
-    let surface = ground.relief_at(x, z).add(over);
-    let at = V3::new(x, surface.sub(t::water_float()), z);
-    Some((surface, ground.ground_under(at)))
+pub fn column(ground: &Terrain, at: V3) -> Option<(Fx, Fx)> {
+    let over = ground.water_depth_at(at)?;
+    let surface = ground.relief_at(at).add(over);
+    let float = V3::new(at.x, surface.sub(t::water_float()), at.z);
+    Some((surface, ground.ground_under(float)))
 }
 
 /// **How much water a body this tall needs under the surface to be in it as
@@ -433,9 +433,7 @@ const MARCHES: i32 = 128;
 /// How far a point is under the water's surface: nought or less is above it,
 /// `None` where the land holds no water.
 fn below(ground: &Terrain, at: V3) -> Option<Fx> {
-    ground
-        .water_surface_at(at.x, at.z)
-        .map(|surface| surface.sub(at.y))
+    ground.water_surface_at(at).map(|surface| surface.sub(at.y))
 }
 
 /// The metres of one stretch, `len` long, that are under water, from how far
@@ -656,7 +654,7 @@ pub fn from_above(ground: &Terrain, at: V3) -> Fx {
 
 /// The share fire burns at, at `at`: less over water deeper than the knee.
 pub fn fire_at(ground: &Terrain, at: V3) -> Fx {
-    match ground.water_depth_at(at.x, at.z) {
+    match ground.water_depth_at(at) {
         Some(deep) if deep.raw() > t::water_knee().raw() => t::water_fire_share(),
         _ => Fx::ONE,
     }

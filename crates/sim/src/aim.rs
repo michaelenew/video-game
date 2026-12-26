@@ -1120,7 +1120,7 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
                 && feet.y.sub(seen.at.y).raw() > Fx::ratio(1, 2).raw()
                 && scene
                     .arena
-                    .water_surface_at(seen.at.x, seen.at.z)
+                    .water_surface_at(seen.at)
                     .is_some_and(|top| seen.at.y.raw() < top.raw())
             {
                 let middle = feet.add(V3::new(
@@ -1917,10 +1917,10 @@ fn short_of_the_land(from: V3, to: V3, scene: &Scene) -> V3 {
     let mut along = step.min(span);
     loop {
         let at = from.add(dir.scale(along));
-        let ground = scene.arena.relief_at(at.x, at.z);
-        if scene.arena.downhill(at.x, at.z).is_some()
-            || ground.raw() > from.y.add(arena::SKIN).raw()
-        {
+        // At the height of the feet that are walking it.
+        let feet = V3::new(at.x, from.y, at.z);
+        let ground = scene.arena.relief_at(feet);
+        if scene.arena.downhill(feet).is_some() || ground.raw() > from.y.add(arena::SKIN).raw() {
             let back = along.sub(t::body_radius()).max(Fx::ZERO);
             let flat = from.add(dir.scale(back));
             return V3::new(flat.x, to.y, flat.z);
@@ -2229,7 +2229,7 @@ fn land_clear(a: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
     let mut d = Fx::ONE;
     while d.raw() < end.raw() {
         let p = a.add(dir.scale(d));
-        if p.y.raw() < terrain.relief_at(p.x, p.z).raw() - LAND_SKIN.raw() {
+        if p.y.raw() < terrain.relief_at(p).raw() - LAND_SKIN.raw() {
             return false;
         }
         d = d.add(step);
@@ -2401,6 +2401,12 @@ pub fn bear_lands(
     let floor = arena.floor_below(from).add(rests);
     let y = if grounded { floor } else { out.y.max(floor) };
     V3::new(out.x, y, out.z)
+}
+
+/// **How far along a line from `from` it meets the floor**, of whichever land
+/// the line is over at each point of it, within `reach`.
+pub fn floor_on_line(from: V3, dir: V3, reach: Fx, terrain: &Terrain) -> Option<Fx> {
+    floor_hit(from, dir, terrain, reach)
 }
 
 /// **How far along a path it meets the floor**, if it does within the path:
@@ -3527,7 +3533,12 @@ fn floor_hit(from: V3, dir: V3, arena: &Terrain, limit: Fx) -> Option<Fx> {
     } else {
         across
     };
-    crate::math::ray_hits_heightfield(from, dir, far, &|x, z| arena.relief_at(x, z))
+    // Each step asks from its own height (`atlas::Upper`), and never higher
+    // than the ray began: one from under the upper land that rises through
+    // the dividing height does not meet that land from below.
+    crate::math::ray_hits_heightfield(from, dir, far, &|p| {
+        arena.relief_at(V3::new(p.x, p.y.min(from.y), p.z))
+    })
 }
 
 /// A stone: an upright cylinder standing on its base, with both end caps.

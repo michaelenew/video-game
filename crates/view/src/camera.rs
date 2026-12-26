@@ -578,7 +578,11 @@ impl CameraRig {
             let at = |v: f32| fx_of(v);
             let under = around
                 .arena
-                .relief_at(at(self.focus[0] + offset[0]), at(self.focus[2] + offset[2]))
+                .relief_at(sim::V3::new(
+                    at(self.focus[0] + offset[0]),
+                    at(self.focus[1]),
+                    at(self.focus[2] + offset[2]),
+                ))
                 .to_f32_for_render();
             offset[1] = offset[1].max((under + FLOOR_CLEARANCE - self.focus[1]) * (1.0 - sky));
         }
@@ -586,7 +590,7 @@ impl CameraRig {
         // it is pulled toward is under it. (`sim::camera::clear_afloat`; the
         // whole arm is already over.)
         if around.clear < 0.0
-            && let Some(water) = around.arena.water_surface_at(stood.x, stood.z)
+            && let Some(water) = around.arena.water_surface_at(stood)
         {
             let water = crate::fx(water);
             let over = crate::fx(sim::camera::eye_over_water()) * -around.clear.max(-1.0);
@@ -691,7 +695,8 @@ fn room_under_steep(
     // how far the land there is over the steepest walk from the feet.
     let at = |t: f32| {
         let (x, z) = (focus[0] + offset[0] * t, focus[2] + offset[2] * t);
-        let land = arena.relief_at(fx_of(x), fx_of(z)).to_f32_for_render();
+        let at = sim::V3::new(fx_of(x), fx_of(focus[1]), fx_of(z));
+        let land = arena.relief_at(at).to_f32_for_render();
         let gap = focus[1] + offset[1] * t - land - FLOOR_CLEARANCE;
         (gap, land - feet - walk * long * t - BUMP)
     };

@@ -64,3 +64,11 @@ No seventh kind of aim is needed.
 - **A pinned creature that size.** Holding it is the creature's rule to allow, not the Vise's to force.
 - **How far a script of presses can be trusted** when the quarry or the ground is retuned: it must be written as "go there, strike that", never as frames alone.
 - The owner's other job for me, a struck fighter shown as a creature is, waits behind the abilities unless you say otherwise.
+
+## Settled since (2026-12-26)
+
+- **Bytes:** 128 for the cart, irons and lines (Engine). **Raised boxes:** shared, in the order what players made, the cart, the drifts, thrown earth. The deck itself is a height, not boxes ([`briefs/cart.md`](briefs/cart.md)).
+- **Seats:** the recruit, the five and two more are fighters; the clerk and the rest are drawn (coordinator). A struck fighter shown as a creature is, is Look's.
+- **The quarry** answers for its plates, its hold (five seconds at most) and its pull (21 m/s fresh, 6 spent); Creature builds the flat-ground stand-in and the irons wait for it (`docs/world/creatures/quarry/design.md`).
+- **The lane** is 324 m, curving left, over the pit; the cart really falls through on to the wreck (Underfall).
+- **The long body rises as one unbroken line,** its front running at 90 m/s, each place taking 2 s to come up, the ring closed in about 13 s (Creature, Engine and Underfall; the film's was 7.5). The crew's script follows **how much of the ring is up**, not a clock: the cart slows as the tail tires; at the first of it nobody but the clerk looks; by a quarter, heads turn one by one; by half, Maren has seen it: "Cut the lines"; then unlashing and axes, and the first line parts; as the ring closes the second will not, and the tail comes round.

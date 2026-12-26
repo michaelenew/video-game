@@ -922,7 +922,7 @@ fn water(before: &World, after: &World, out: &mut Cues) {
         out.push(splash(kind, 0.0), at);
     });
     after.spent_in_water(before, |at| {
-        let surface = after.terrain().water_surface_at(at.x, at.z);
+        let surface = after.terrain().water_surface_at(at);
         let depth = surface.map_or(0.0, |s| s.sub(at.y).to_f32_for_render());
         out.push(splash(SplashKind::Spent, depth.max(0.0)), at);
     });
@@ -939,7 +939,7 @@ fn swim_off(world: &World, p: &sim::state::Player, out: &mut Cues) {
     if !sim::water::afloat(p, &ground) {
         return;
     }
-    let Some(surface) = ground.water_surface_at(p.pos.x, p.pos.z) else {
+    let Some(surface) = ground.water_surface_at(p.pos) else {
         return;
     };
     // How far the feet are under where a swimmer's are held.
@@ -1390,7 +1390,7 @@ mod tests {
     fn throw_at_water(mut w: World) -> [usize; 2] {
         let lake = |v: i32| sim::Fx::from_int(v);
         let (x, z) = (lake(-30), lake(548));
-        let surface = w.terrain().water_surface_at(x, z);
+        let surface = w.terrain().water_surface_at(sim::atlas::lower_land(x, z));
         let top = surface.unwrap_or(sim::Fx::ZERO);
         // Feet just under the surface, so the hand is over it: a swimmer
         // floating lower throws from under the water and crosses nothing.
@@ -1461,7 +1461,10 @@ mod tests {
             2,
         );
         let (x, z) = (sim::Fx::from_int(-30), sim::Fx::from_int(548));
-        let surface = w.terrain().water_surface_at(x, z).expect("the lake");
+        let surface = w
+            .terrain()
+            .water_surface_at(sim::atlas::lower_land(x, z))
+            .expect("the lake");
         w.players[0].pos = V3::new(x, surface.sub(sim::tuning::water_float()), z);
         assert_eq!(dives(&mut w), 1);
         assert_eq!(dives(&mut World::new()), 0);

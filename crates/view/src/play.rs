@@ -615,18 +615,18 @@ impl Crossfade {
     fn smooth_travel(&mut self, want: [f32; 2], dt: f32) -> [f32; 2] {
         let speed = (want[0] * want[0] + want[1] * want[1]).sqrt();
         if speed >= 0.2 {
-            let unit = [want[0] / speed, want[1] / speed];
+            // Turned round to it, never averaged toward it (2026-12-26). The
+            // average of a direction and its exact opposite, made one long
+            // again, is the direction it started from: a run straight back
+            // after a run ahead kept the forward run's legs for as long as it
+            // lasted, and a left after a right the same.
             let k = (dt * 60.0 * 0.16).clamp(0.0, 1.0);
-            let blended = [
-                self.travel[0] + (unit[0] - self.travel[0]) * k,
-                self.travel[1] + (unit[1] - self.travel[1]) * k,
-            ];
-            let len = (blended[0] * blended[0] + blended[1] * blended[1]).sqrt();
-            self.travel = if len < 1e-4 {
-                unit
-            } else {
-                [blended[0] / len, blended[1] / len]
-            };
+            let from = self.travel[0].atan2(self.travel[1]);
+            let to = want[0].atan2(want[1]);
+            let whole = std::f32::consts::TAU;
+            let by = (to - from + 1.5 * whole).rem_euclid(whole) - 0.5 * whole;
+            let (x, z) = (from + by * k).sin_cos();
+            self.travel = [x, z];
         }
         [self.travel[0] * self.speed, self.travel[1] * self.speed]
     }
@@ -1632,8 +1632,11 @@ fn directional(input: PoseInput, phase: f32, run: bool) -> Pose {
     let w = [
         (fwd, sz.max(0.0)),
         (back, (-sz).max(0.0)),
-        (right, sx.max(0.0)),
-        (left, (-sx).max(0.0)),
+        // `PlayerView::travel`'s strafe is positive to the body's left. These
+        // two were the other way about until 2026-12-26, and every sidestep in
+        // the game ran its feet against the ground.
+        (left, sx.max(0.0)),
+        (right, (-sx).max(0.0)),
     ];
     let total: f32 = w.iter().map(|(_, k)| k).sum::<f32>().max(1e-4);
 

@@ -2983,3 +2983,14 @@ The week ran out at 23:35Z (100%) and reset at 01:00Z; the meter reads 0% of the
 | Cameras over that scene; polish to the Underfall's level | Look | holds the film; polish after the mechanics |
 
 The script is `docs/world/intro/script.md`. The staged film's code (`introfilm.rs`, on claude/world-picture) is the reference for staging and is replaced piece by piece as the real parts land.
+
+## 2026-12-26 02:20 UTC — Sideways and backward movement merged; the designs are in
+
+- **Look offer 40 (3649e351) merged**: sideways and backward walk and run from the recorded stride; every sidestep had drawn the other side's clip, and a run turned straight round kept its first legs; both mended. My gate: PASS, 977 s, 3,669 passed. Nothing in sim, play or net. The film `docs/world/look22/running/ways.mp4` is with the owner. Not done: nobody has played it; sideways and backward are built from a recording, not recorded.
+- **Designs received and agreed, none merged yet**: Engine's ground that breaks (`0046`, claude/world-engine 14e7c8fe; choice A, worked out from the burrower's path); the bowl as a second land on the pit's map (Engine building it); Underfall's bowl (claude/world-underfall, `docs/world/bowl30`; full size, ridges 60-135 m, shared east saddle); Creature's quarry (claude/world-creatures, `docs/world/creatures/quarry`; a line animal, the tail in the pool's record, body 24 m thick, the front at 90 m/s with each place rising over 2 s, the ring closed in about 13 s); Systems' plan (claude/world-systems, `docs/world/intro/systems-plan.md`; abilities first). Look's staging reference is `docs/world/intro/staging.md` on claude/world-picture.
+- **My calls**: abilities before the rest of Systems' list; Look builds the drawing on a struck fighter now (its files only); eight seats are fighters, the clerk and the rest drawn; the river cannot pour into the break (414 m apart), so that shot changes.
+
+## 2026-12-26 02:50 UTC — The second land merged
+
+- **Engine offer 5189df01 merged**: a map may carry a second land over the first (the bowl over the pit); every question about the ground says from what height it is asked; holes are fallen through. No map has one yet. With it, the design page `docs/design/exploration/0046_ground_that_breaks.md`. My gate on the line: PASS, 802 s, 3,677 passed. The lead's page load passed every step on its commit; none of my own on the merged line. 116 files: a lead with code that asks the ground gets compile errors on merging, and passes the position asked about (`atlas::lower_land(x, z)` for tools with no height).
+- **Not merged, seen**: the quarry's tail moves (claude/world-creatures 41bd437f, `--quarry`); by the lead's 20 fights a cell it is not yet a fight (a regular player loses nearly all). Underfall's first block-out of the bowl (eb6d314a, behind a switch): too dark, wears the pit's look, flat.

@@ -46,7 +46,7 @@ fn fx(v: f32) -> Fx {
 /// The land's gradient at a local point: (gx, gz), rise over run.
 fn gradient(w: &World, x: f32, z: f32) -> (f32, f32) {
     let t = w.terrain();
-    let h = |x: f32, z: f32| f(t.relief_at(fx(x), fx(z)));
+    let h = |x: f32, z: f32| f(t.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
     (
         (h(x + 0.5, z) - h(x - 0.5, z)),
         (h(x, z + 0.5) - h(x, z - 0.5)),
@@ -81,7 +81,7 @@ fn main() {
                         sim::oven::set_view(sim::oven::ViewKnob::EyeRise, 0);
                     }
                     let mut w = world(arena, Class::Champion);
-                    let y = w.terrain().relief_at(fx(x), fx(z));
+                    let y = w.terrain().relief_at(sim::atlas::lower_land(fx(x), fx(z)));
                     w.players[0].pos = V3::new(fx(x), y, fx(z));
                     w.players[1].pos = V3::new(fx(x + 80.0), y, fx(z));
                     let aim = view::aim_from_radians(-166.5f32.to_radians());
@@ -178,10 +178,11 @@ fn scan(arena: ArenaId, step: f32) {
                         g.atan().to_degrees(),
                         x + f(o.x),
                         z + f(o.z),
-                        f(w.terrain().relief_at(fx(x), fx(z))),
+                        f(w.terrain().relief_at(sim::atlas::lower_land(fx(x), fx(z)))),
                         ax + f(o.x),
                         az + f(o.z),
-                        f(w.terrain().relief_at(fx(ax), fx(az)))
+                        f(w.terrain()
+                            .relief_at(sim::atlas::lower_land(fx(ax), fx(az))))
                     );
                 }
             }
@@ -233,11 +234,11 @@ fn knobs() {
 /// metres of climbing.
 fn crest(w: &World, mut x: f32, mut z: f32) -> f32 {
     let t = w.terrain();
-    let y0 = f(t.relief_at(fx(x), fx(z)));
+    let y0 = f(t.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
     for _ in 0..600 {
         let (gx, gz) = gradient(w, x, z);
         let g = gx.hypot(gz);
-        let y = f(t.relief_at(fx(x), fx(z)));
+        let y = f(t.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
         if g < 0.25 && y - y0 > 3.0 {
             return y;
         }
@@ -247,7 +248,7 @@ fn crest(w: &World, mut x: f32, mut z: f32) -> f32 {
         x += gx / g * 0.5;
         z += gz / g * 0.5;
     }
-    f(t.relief_at(fx(x), fx(z)))
+    f(t.relief_at(sim::atlas::lower_land(fx(x), fx(z))))
 }
 
 fn walk(arena: ArenaId, class: Class, mx: f32, mz: f32, frames: usize, pitch_deg: Option<f32>) {
@@ -270,7 +271,7 @@ fn walk(arena: ArenaId, class: Class, mx: f32, mz: f32, frames: usize, pitch_deg
     let (gx, gz) = gradient(&w, x, z);
     let mut yaw = face.unwrap_or(gz.atan2(gx));
     let ground = w.terrain();
-    let y = ground.relief_at(fx(x), fx(z));
+    let y = ground.relief_at(sim::atlas::lower_land(fx(x), fx(z)));
     let top = crest(&w, x, z);
     w.players[0].pos = V3::new(fx(x), y, fx(z));
     w.players[0].vel = V3::ZERO;
@@ -386,14 +387,16 @@ fn walk(arena: ArenaId, class: Class, mx: f32, mz: f32, frames: usize, pitch_deg
             );
             println!(
                 "  ahead {a:.2} m: floor {:.3} (here {:.3}) footing {:?}",
-                f(t.relief_at(ax, az)),
-                f(t.relief_at(p.pos.x, p.pos.z)),
-                t.downhill(ax, az).map(|d| (f(d.x), f(d.z)))
+                f(t.relief_at(sim::atlas::lower_land(ax, az))),
+                f(t.relief_at(sim::atlas::lower_land(p.pos.x, p.pos.z))),
+                t.downhill(sim::atlas::lower_land(ax, az))
+                    .map(|d| (f(d.x), f(d.z)))
             );
         }
         println!(
             "at the end: gradient ({gx:.2}, {gz:.2}), footing {:?}, solids near: {}",
-            t.downhill(p.pos.x, p.pos.z).map(|d| (f(d.x), f(d.z))),
+            t.downhill(sim::atlas::lower_land(p.pos.x, p.pos.z))
+                .map(|d| (f(d.x), f(d.z))),
             t.around(p.pos, Fx::from_int(3)).count()
         );
     }
@@ -436,7 +439,7 @@ fn diag(arena: ArenaId, step: f32) {
     while x < 900.0 {
         let mut z = -300.0;
         while z < 1400.0 {
-            if t.on_land(fx(x), fx(z)) {
+            if t.on_land(sim::atlas::lower_land(fx(x), fx(z))) {
                 let (gx, gz) = gradient(&w, x, z);
                 let (a, r) = (gx.abs().max(gz.abs()), gx.hypot(gz));
                 land += 1;
