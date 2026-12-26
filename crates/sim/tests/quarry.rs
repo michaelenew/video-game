@@ -157,3 +157,77 @@ fn it_dies_and_lies_down() {
         .fold(0.0, f32::max);
     assert!(high < 4.0, "it lies {high} m high");
 }
+
+/// **Dead, its plates are its own**, whatever it was doing when it died: a dead
+/// animal's record keeps other carcasses where the tail keeps its plates, so
+/// everything that asks the pool about the dead passes the tail over (the
+/// engine lead read this crash out of the code, 2026-12-26). Three animals
+/// dead beside it, each wanting a place to lie.
+#[test]
+fn killed_at_anything_it_is_no_carcass_keeper() {
+    use sim::breed::world::{self as bw, Live};
+    let all = [
+        Doing::Under,
+        Doing::Burst,
+        Doing::Loom,
+        Doing::Slam,
+        Doing::Sweep,
+        Doing::Held,
+    ];
+    for doing in all {
+        for into in [1, 5, 20] {
+            let mut w = alone(20, 1);
+            bw::warm();
+            let mut frames = 0;
+            loop {
+                w.players[0].health = 1000;
+                w.advance([Input::default(); 2]);
+                let mut tail = Tail::of(&w.bred.live[0]);
+                if doing == Doing::Held && tail.hold() {
+                    tail.keep(&mut w.bred.live[0]);
+                }
+                if tail.doing() == doing && tail.frame() >= into {
+                    break;
+                }
+                frames += 1;
+                assert!(frames < 6000, "never {doing:?}");
+            }
+            w.bred
+                .hurt_at(0, 300, quarry::pieces(&w.bred.live[0])[9].at);
+            for _ in 0..200 {
+                w.bred.hurt_at(0, 1000, V3::ZERO);
+            }
+            assert!(!w.bred.live[0].alive());
+            for (slot, kind) in [(1, 2u8), (2, 9), (3, 11)] {
+                let at = w.players[0]
+                    .pos
+                    .add(V3::new(Fx::from_int(6), Fx::ZERO, Fx::ZERO));
+                w.bred.live[slot] = Live {
+                    x: at.x.raw(),
+                    y: at.y.raw(),
+                    z: at.z.raw(),
+                    kind,
+                    health: 0,
+                    ..Live::EMPTY
+                };
+            }
+            let plates = |w: &World| {
+                let tail = Tail::of(&w.bred.live[0]);
+                std::array::from_fn::<_, { quarry::PLATES }, _>(|n| tail.plate(n))
+            };
+            let was = plates(&w);
+            for _ in 0..200 {
+                w.advance([Input::default(); 2]);
+                let (o, ground) = (w.map_origin(), w.terrain());
+                for l in w.bred.lying(o).iter().flatten() {
+                    assert!([2, 9, 11].contains(&l.kind), "a carcass of row {}", l.kind);
+                }
+                for kind in 0..bw::ALL {
+                    w.bred.body_of(kind, w.frame as i32, o, &ground, false);
+                }
+                assert!(quarry::is(&w.bred.live[0]));
+                assert_eq!(plates(&w), was, "killed at {doing:?}");
+            }
+        }
+    }
+}

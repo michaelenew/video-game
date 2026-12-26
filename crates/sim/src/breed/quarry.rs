@@ -236,8 +236,11 @@ impl Tail {
 
     /// Turn to something else, from the pose it is in.
     fn turn_to(&mut self, doing: Doing) {
-        self.was = self.now;
-        // Cut short while still coming out of the one before: from its own.
+        // Cut short having hardly left the one before, it is still nearer that
+        // one's pose than its own.
+        if self.now.frame >= BLENDS / 2 {
+            self.was = self.now;
+        }
         self.now = Stage {
             doing,
             frame: 0,

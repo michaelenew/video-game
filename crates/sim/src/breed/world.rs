@@ -377,6 +377,15 @@ struct Laid {
     facing: i16,
 }
 
+/// **The carcasses a dead one's record holds** where its brain was. None for the
+/// quarry's tail, whose plates are there.
+fn kept_by(l: &Live) -> &[super::brain::Seen] {
+    if quarry::is(l) {
+        return &[];
+    }
+    &l.brain.seen[..l.index as usize]
+}
+
 impl Laid {
     fn pack(&self) -> super::brain::Seen {
         super::brain::Seen {
@@ -526,13 +535,17 @@ impl Pool {
     ) -> Option<Pool> {
         let mut p = *self;
         let l = p.live[slot];
+        // The quarry's tail lies where it fell: its record is its body.
+        if quarry::is(&l) {
+            return None;
+        }
         p.live[slot] = Live::EMPTY;
         let own = Laid {
             what: Carcass::of(&l, map_origin),
             stopped: l.dist,
             facing: l.facing,
         };
-        let held = l.brain.seen[..l.index as usize].iter().map(Laid::unpack);
+        let held = kept_by(&l).iter().map(Laid::unpack);
         std::iter::once(own)
             .chain(held)
             .all(|b| p.lay(b, map_origin, fighters, seen))
@@ -560,7 +573,8 @@ impl Pool {
             *c = b.what;
             return true;
         }
-        for l in self.live.iter_mut().filter(|l| l.here() && !l.alive()) {
+        let keeps = |l: &&mut Live| l.here() && !l.alive() && !quarry::is(l);
+        for l in self.live.iter_mut().filter(keeps) {
             if (l.index as usize) < LEAN {
                 l.brain.seen[l.index as usize] = b.pack();
                 l.index += 1;
@@ -591,7 +605,7 @@ impl Pool {
             .live
             .iter()
             .filter(|l| l.here() && !l.alive())
-            .flat_map(|l| l.brain.seen[..l.index as usize].iter().map(Laid::unpack));
+            .flat_map(|l| kept_by(l).iter().map(Laid::unpack));
         self.carcasses
             .iter()
             .filter_map(move |c| c.record(map_origin))
