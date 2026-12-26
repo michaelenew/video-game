@@ -210,6 +210,10 @@ pub enum Destination {
     /// this class** (`crate::salvage`, `World::may_step_up`): refused from
     /// anywhere else, by anybody else, and for the Bulwark.
     Become(crate::Class),
+    /// **A developer's word**: the sender's class has exactly these clicks
+    /// (`crate::moves::CLICK_LEFT` and so on; `crate::salvage`), so that each
+    /// set can be tried. **Heard only in a developer's world.**
+    Clicks(u8),
     /// **The sender wakes with a morph** (`crate::morph_seat`): a young,
     /// formless one with an empty bag. Once; the first frame of a morph
     /// session's tape, so that the tape reproduces it.
@@ -290,6 +294,8 @@ impl Travel {
     const ABILITY_HIGH: u16 = 4;
     /// `0x10` and the class's index: [`Destination::Become`].
     const BECOME_HIGH: u16 = 0x10;
+    /// `0x30` and a set of clicks, on the mend byte: [`Destination::Clicks`].
+    const CLICKS_HIGH: u16 = 0x30;
     /// See [`Destination::Mend`].
     pub const MEND: Travel = Travel(Travel::MEND_BYTE);
     /// See [`Destination::Take`].
@@ -305,6 +311,11 @@ impl Travel {
     /// See [`Destination::Crew`].
     pub const fn crew(word: CrewWord) -> Travel {
         Travel(Travel::MEND_BYTE | (Travel::CREW_HIGH + word as u16) << 8)
+    }
+    /// See [`Destination::Clicks`].
+    pub const fn clicks(set: u8) -> Travel {
+        let set = (set & crate::moves::ALL_CLICKS) as u16;
+        Travel(Travel::MEND_BYTE | (Travel::CLICKS_HIGH + set) << 8)
     }
     /// See [`Destination::Become`].
     pub const fn step_up(class: crate::Class) -> Travel {
@@ -485,6 +496,10 @@ impl Travel {
                         None
                     }
                 }
+                // `0x30` to `0x37`, past the crew's words from `0x20`.
+                h if h & !(crate::moves::ALL_CLICKS as u16) == Travel::CLICKS_HIGH => Some(
+                    Destination::Clicks((h & crate::moves::ALL_CLICKS as u16) as u8),
+                ),
                 h if h >= Travel::CREW_HIGH
                     && ((h - Travel::CREW_HIGH) as usize) < CrewWord::ALL.len() =>
                 {

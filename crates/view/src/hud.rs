@@ -43,7 +43,13 @@ pub fn tiles(w: &World, seat: usize) -> [Option<Tile>; 4] {
     }
     let clicks = moves::clicks(p.class);
     let mut out = [None; 4];
+    let given = p.kit.clicks();
     for (i, c) in clicks.iter().enumerate() {
+        // A click not yet given is an empty tile, as a Novice's two are.
+        if given & (1 << i) == 0 {
+            out[i] = Some(empty(keys[i]));
+            continue;
+        }
         let ready = match c.kind {
             Some(kind) => w.move_ready(seat, kind),
             // Raise is always there; the guard wants the shield in hand.
@@ -56,12 +62,15 @@ pub fn tiles(w: &World, seat: usize) -> [Option<Tile>; 4] {
             ready,
         });
     }
-    out[3] = moves::key_click(p.class).map(|c| Tile {
-        key: "E",
-        name: c.name,
-        does: c.does,
-        ready: matches!(p.mechanic, Mechanic::Forms { recharge: 0, .. }),
-    });
+    // And no key is named that does nothing yet.
+    out[3] = moves::key_click(p.class)
+        .filter(|_| p.kit.is_whole())
+        .map(|c| Tile {
+            key: "E",
+            name: c.name,
+            does: c.does,
+            ready: matches!(p.mechanic, Mechanic::Forms { recharge: 0, .. }),
+        });
     out
 }
 
@@ -216,6 +225,21 @@ mod tests {
             assert_eq!((tile.name, tile.does), ("", ""));
         }
         assert_eq!(t[3], None, "a recruit has no Rush");
+    }
+
+    #[test]
+    fn a_click_not_given_has_no_words_and_no_key_is_named() {
+        let mut w = recruit();
+        w.players[0].kit = sim::salvage::Carry::graduate(moves::CLICK_LEFT);
+        let t = tiles(&w, 0);
+        assert_eq!(t[0].unwrap().name, "Sword");
+        for tile in [t[1].unwrap(), t[2].unwrap()] {
+            assert_eq!((tile.name, tile.does), ("", ""));
+        }
+        assert_eq!(t[3], None);
+        w.players[0].kit.give_clicks(moves::ALL_CLICKS);
+        let t = tiles(&w, 0);
+        assert!(t.iter().all(|t| t.is_some_and(|t| !t.name.is_empty())));
     }
 
     #[test]

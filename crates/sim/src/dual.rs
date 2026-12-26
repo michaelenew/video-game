@@ -206,6 +206,8 @@ pub fn step(p: &mut Player) -> bool {
         return false;
     }
 
+    short_of_the_burn(p);
+
     // **The burn is back, 2026-11-06** (the owner: "we keep the health burn
     // if she's ever more than 1/3 out of balance"): past `band` apart she
     // burns, faster the further -- and nothing else moves: no drift, no calm.
@@ -354,6 +356,30 @@ pub fn filled_by_a_hit(p: &mut Player, kind: u8) {
     {
         *dk = dark;
         *l = light;
+    }
+    short_of_the_burn(p);
+}
+
+/// **With only one of her two hands** (`Carry::has_one_hand`: a graduate
+/// given the dark click and not the light, or the other way) **neither bar
+/// runs further from the other than the band**, which is where the burn
+/// begins: she has no hand to fill the other with, so without this the one
+/// click she has burns her to death (`docs/world/first-hour/one-click.md`).
+/// The bar rises as it always does and stops there. Given both hands her
+/// rules are whole, and since the bars are within the band she does not start
+/// to burn as the second arrives. Nobody else is touched.
+///
+/// Asked where a bar is filled, and before the burn is reckoned (for bars
+/// that were already apart when the set was narrowed).
+fn short_of_the_burn(p: &mut Player) {
+    if !p.kit.has_one_hand() {
+        return;
+    }
+    let band = Fx::from_int(t::meter_band());
+    if let Mechanic::Meter { dark, light, .. } = &mut p.mechanic {
+        let (d, l) = (*dark, *light);
+        *dark = d.min(l.add(band));
+        *light = l.min(d.add(band));
     }
 }
 

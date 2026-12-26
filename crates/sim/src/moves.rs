@@ -1673,6 +1673,56 @@ const fn instant(name: &'static str, does: &'static str) -> Click {
     }
 }
 
+/// **A class's clicks as a set**: the three, as the mouse lies under the
+/// hand. What a graduate has been given (`crate::salvage::Carry::clicks`).
+pub const CLICK_LEFT: u8 = 1;
+pub const CLICK_MIDDLE: u8 = 2;
+pub const CLICK_RIGHT: u8 = 4;
+pub const ALL_CLICKS: u8 = CLICK_LEFT | CLICK_MIDDLE | CLICK_RIGHT;
+
+/// **Which clicks a class is given first, and which second**: one line a
+/// class, each gift a set (one click, or two at once). The third gift is
+/// whatever is left over.
+///
+/// **A proposal; feel is the owner's** (asked in
+/// `docs/world/first-hour/plan.md`). The first must win a small fight alone
+/// and the second do what the first cannot; measured in
+/// `docs/world/first-hour/one-click.md`. The Bulwark is never taken at the
+/// top of the climb; his line is here so the table is every class.
+///
+/// **The Dual mage waits on the owner** between two lines, measured in the
+/// same file:
+///
+/// * `C::DualMage => [L, R],` -- one hand, then the other. Her one bar stops
+///   short of the burn until she has both (`crate::dual`). The default.
+/// * `C::DualMage => [L | R, M],` -- both hands at once under her whole
+///   rules, then the chain.
+pub const fn click_order(class: Class) -> [u8; 2] {
+    use Class as C;
+    const L: u8 = CLICK_LEFT;
+    const M: u8 = CLICK_MIDDLE;
+    const R: u8 = CLICK_RIGHT;
+    match class {
+        C::Champion => [L, R],     // sword, then spear
+        C::ShadowReaver => [L, M], // Reave, then shuriken
+        C::Elementalist => [M, L], // fire pillar, then raise
+        C::BloodMage => [L, M],    // Rend, then black spike
+        C::DualMage => [L, R],     // dark, then light (or `[L | R, M]`)
+        C::Bulwark => [L, M],      // Bash, then Slam
+    }
+}
+
+/// **The first `nth` clicks of a class**, as a set: none, one, two or all.
+pub const fn first_clicks(class: Class, nth: usize) -> u8 {
+    let [first, second] = click_order(class);
+    match nth {
+        0 => 0,
+        1 => first,
+        2 => first | second,
+        _ => ALL_CLICKS,
+    }
+}
+
 /// The three clicks as the mouse lies under the hand: left, middle, right.
 pub const fn clicks(class: Class) -> [Click; 3] {
     use Class as C;

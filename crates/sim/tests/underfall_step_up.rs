@@ -81,7 +81,8 @@ fn a_novice_at_the_rock_becomes_each_mover() {
         w.advance(ask(Travel::step_up(class)));
         let p = w.players[0];
         assert_eq!(p.class, class);
-        assert_eq!(p.kit, Carry::GRADUATED, "{}", class.name());
+        let first = sim::moves::first_clicks(class, 1);
+        assert_eq!(p.kit, Carry::graduate(first), "{}", class.name());
         assert!(!p.kit.is_novice());
         assert!(p.health > 0);
         assert!(!w.may_step_up(0), "it is taken once");
@@ -144,7 +145,8 @@ fn the_class_is_kept_through_death_restart_and_the_valley_word() {
     w.advance(ask(Travel::step_up(Class::ShadowReaver)));
     let held = |w: &World, when: &str| {
         assert_eq!(w.players[0].class, Class::ShadowReaver, "{when}");
-        assert_eq!(w.players[0].kit, Carry::GRADUATED, "{when}");
+        let first = sim::moves::first_clicks(Class::ShadowReaver, 1);
+        assert_eq!(w.players[0].kit, Carry::graduate(first), "{when}");
     };
     w.players[0].health = 0;
     for _ in 0..180 {

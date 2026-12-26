@@ -9168,6 +9168,11 @@ fn tick_sim(
                 Some(k) if travel == sim::input::Travel::NONE => k.word(),
                 _ => travel,
             };
+            // `--clicks` (`?clicks=`): the class with only these clicks.
+            let travel = match clicks_word(sim.cur.players[0].kit) {
+                Some(word) if travel == sim::input::Travel::NONE => word,
+                _ => travel,
+            };
             // Two seats at one keyboard: you, and player two or the dummy.
             // The third and fourth are people on other machines (`online`),
             // and send nothing here.
@@ -9404,6 +9409,28 @@ fn word_of(asked: sim::input::Travel, input: SimInput) -> sim::input::Travel {
     } else {
         asked
     }
+}
+
+/// **`--clicks lm`** (the web's `?clicks=lm`), a developer's flag: your class
+/// with only these clicks of its left, middle and right, to try each set
+/// (`sim::salvage`). Needs `--dev`, as the world does. Sent while the class is
+/// whole, so it holds through a change of class; `lmr` gives everything.
+fn clicks_word(kit: sim::salvage::Carry) -> Option<sim::input::Travel> {
+    static SET: std::sync::OnceLock<Option<u8>> = std::sync::OnceLock::new();
+    let set = (*SET.get_or_init(|| platform::value("--clicks").map(clicks_named)))?;
+    (dev_mode() && kit == sim::salvage::Carry::NONE).then(|| sim::input::Travel::clicks(set))
+}
+
+/// `l`, `m` and `r` as a set of clicks; anything else in the word is nothing.
+fn clicks_named(word: &str) -> u8 {
+    word.chars().fold(0, |set, c| {
+        set | match c.to_ascii_lowercase() {
+            'l' => sim::moves::CLICK_LEFT,
+            'm' => sim::moves::CLICK_MIDDLE,
+            'r' => sim::moves::CLICK_RIGHT,
+            _ => 0,
+        }
+    })
 }
 
 fn scripted_or(scripted: Option<SimInput>, live: SimInput) -> SimInput {

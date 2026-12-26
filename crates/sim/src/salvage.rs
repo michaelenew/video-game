@@ -113,6 +113,11 @@ pub enum Refused {
 /// hands, 2 spear, 3 maul), the armour in the next two (none, jerkin, mail),
 /// the salves held in the next three, and in the top bit whether the dodge
 /// was held last frame, for its edge.
+///
+/// **A graduate** (a Novice who took a class) has no salves, and those three
+/// bits are its clicks: the ones **not yet given**, left, middle and right
+/// ([`crate::moves::CLICK_LEFT`] and so on). Written as what is withheld so
+/// that all three given is the byte [`Carry::GRADUATED`] has always been.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
 pub struct Carry {
     packed: u8,
@@ -130,6 +135,10 @@ const WEAPON: u8 = 0b11;
 const ARMOUR_AT: u8 = 2;
 const SALVES_AT: u8 = 4;
 const HELD: u8 = 0x80;
+/// The three clicks, as a set.
+const ALL_CLICKS: u8 = crate::moves::ALL_CLICKS;
+/// A graduate's withheld clicks sit where a Novice's salves do.
+const WITHHELD_AT: u8 = SALVES_AT;
 /// The most salves three bits hold, which the Oven's carry knob is capped at.
 const MOST_SALVES: i32 = 7;
 
@@ -144,6 +153,24 @@ fn has() -> u16 {
         | Input::D
         | Input::SPACE
         | Input::CROUCH
+}
+
+/// **The buttons of a graduate who has not all three clicks**: the stick,
+/// the look, jump, crouch and dodge, and each click given. No `Q`, `E`, `F`,
+/// `R` and no side button. Everything a given click does -- tapped, held, in
+/// the air, off a jump -- is read from these, so nothing else is needed.
+fn sieve(clicks: u8) -> u16 {
+    let mut bits = has() & !Input::LEFT;
+    for (click, button) in [
+        (crate::moves::CLICK_LEFT, Input::LEFT),
+        (crate::moves::CLICK_MIDDLE, Input::MIDDLE),
+        (crate::moves::CLICK_RIGHT, Input::RIGHT),
+    ] {
+        if clicks & click != 0 {
+            bits |= button;
+        }
+    }
+    bits
 }
 
 /// A knob counted in frames or blows, held in a byte.
@@ -176,6 +203,55 @@ impl Carry {
         self.packed & WEAPON == 0 && self.packed & HELD != 0
     }
 
+    /// **A graduate with these clicks** and no other: a set of
+    /// [`crate::moves::CLICK_LEFT`], `CLICK_MIDDLE` and `CLICK_RIGHT`. All
+    /// three is [`Carry::GRADUATED`].
+    pub const fn graduate(clicks: u8) -> Carry {
+        Carry {
+            packed: HELD | (!clicks & ALL_CLICKS) << WITHHELD_AT,
+            ..Carry::NONE
+        }
+    }
+
+    /// **The clicks this seat's class has**, as a set. All three for every
+    /// seat that is not a graduate (a Novice's one click is its weapon,
+    /// [`Carry::press`], and is not one of a class's).
+    pub const fn clicks(&self) -> u8 {
+        if self.is_graduated() {
+            !(self.packed >> WITHHELD_AT) & ALL_CLICKS
+        } else {
+            ALL_CLICKS
+        }
+    }
+
+    /// **Whether the class is whole**: every click, and with them `Q`, `E`,
+    /// `F`, `R` and the ability.
+    pub const fn is_whole(&self) -> bool {
+        self.clicks() == ALL_CLICKS
+    }
+
+    /// **Whether exactly one of the two outer clicks is had**, left or right:
+    /// the Dual mage's two hands (`crate::dual`'s one rule for it). False for
+    /// every seat that is whole.
+    pub const fn has_one_hand(&self) -> bool {
+        let c = self.clicks();
+        (c & crate::moves::CLICK_LEFT == 0) != (c & crate::moves::CLICK_RIGHT == 0)
+    }
+
+    /// Give a graduate these clicks as well as what it has. Nothing for
+    /// anybody else; giving a click twice is giving it once.
+    pub fn give_clicks(&mut self, clicks: u8) {
+        if self.is_graduated() {
+            self.packed &= !((clicks & ALL_CLICKS) << WITHHELD_AT);
+        }
+    }
+
+    /// The three bits as they are stored, for the checksum: a Novice's
+    /// salves, or a graduate's withheld clicks.
+    pub(crate) const fn bag_bits(&self) -> u32 {
+        (self.packed >> SALVES_AT & 0b111) as u32
+    }
+
     /// A Novice with nothing: bare hands, no armour, no salve.
     pub const fn novice() -> Carry {
         Carry {
@@ -194,7 +270,7 @@ impl Carry {
     /// kit, with its moments put back.
     pub fn kept_through_death(&self) -> Carry {
         if self.is_graduated() {
-            return Carry::GRADUATED;
+            return Carry::graduate(self.clicks());
         }
         if !self.is_novice() {
             return Carry::NONE;
@@ -252,8 +328,11 @@ impl Carry {
         }
     }
 
-    /// Pots of salve held.
+    /// Pots of salve held. A graduate holds none: its bits are its clicks.
     pub const fn salves(&self) -> i32 {
+        if !self.is_novice() {
+            return 0;
+        }
         (self.packed >> SALVES_AT & 0b111) as i32
     }
 
@@ -294,7 +373,13 @@ impl Carry {
     /// -- the plain swing bare-handed (and slow: one in [`t::salvage_hand_rest`]
     /// frames), the Champion's spear or hammer with one in hand -- and a
     /// dodge that mail holds off is not sent. Nobody's Novice is not touched.
+    ///
+    /// **A graduate who has not all three clicks** sends what [`sieve`] lets
+    /// through: the clicks given and the body's own buttons.
     pub fn press(&mut self, mut bits: u16) -> u16 {
+        if !self.is_whole() {
+            return bits & sieve(self.clicks());
+        }
         if !self.is_novice() {
             return bits;
         }
@@ -562,7 +647,30 @@ impl World {
             return;
         }
         self.recast_in_place(i, class);
-        self.players[i].kit = Carry::GRADUATED;
+        self.players[i].kit = Carry::graduate(0);
+        self.give_click(i, 1);
+    }
+
+    /// **Seat `i` has the first `nth` clicks of its class** by
+    /// [`crate::moves::click_order`]: one as it takes the class, two when its
+    /// first small hunt is won, three after. For a graduate only; a click it
+    /// has already is left, so this may be called any number of times.
+    pub fn give_click(&mut self, i: usize, nth: usize) {
+        if let Some(p) = self.players.get_mut(i) {
+            p.kit.give_clicks(crate::moves::first_clicks(p.class, nth));
+        }
+    }
+
+    /// **A developer's set** (`Destination::Clicks`, heard in a developer's
+    /// world only): seat `i` has exactly these clicks, whatever it was.
+    pub(crate) fn clicks_set(&mut self, i: usize, clicks: u8) {
+        let dev = self.dev;
+        if let Some(p) = self.players.get_mut(i)
+            && dev
+            && !p.kit.is_novice()
+        {
+            p.kit = Carry::graduate(clicks);
+        }
     }
 
     /// **The piece of the wreck nearest seat `i`** within [`t::salvage_reach`]

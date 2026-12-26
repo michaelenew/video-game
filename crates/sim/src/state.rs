@@ -2409,7 +2409,11 @@ impl World {
     /// restart and a trip carry, as the morph is carried.
     fn with_kit_of(mut self, from: &World) -> World {
         for (p, q) in self.players.iter_mut().zip(from.players.iter()) {
-            p.kit = q.kit.kept_through_death();
+            // A class taken on the same frame is a class taken another way,
+            // and whole.
+            if !(q.kit.is_graduated() && p.class != q.class) {
+                p.kit = q.kit.kept_through_death();
+            }
         }
         self
     }
@@ -2588,6 +2592,10 @@ impl World {
         self.away.unset(seat);
         self.starting.unset(seat);
         self.players[seat] = fresh.players[seat];
+        // A newcomer is whole, whoever had the seat before them.
+        if self.players[seat].kit.is_graduated() {
+            self.players[seat].kit = crate::salvage::Carry::NONE;
+        }
     }
 
     /// **Put every fighter past [`World::present`] out of the world**: dead,
@@ -2744,6 +2752,7 @@ impl World {
             | Destination::Ability
             | Destination::Crew(_)
             | Destination::Become(_)
+            | Destination::Clicks(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3785,6 +3794,7 @@ impl World {
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
                 Some(Destination::Become(class)) => self.stepped_up(i, class),
+                Some(Destination::Clicks(set)) => self.clicks_set(i, set),
                 _ => {}
             }
         }
@@ -3918,9 +3928,10 @@ impl World {
         let mut wire = self.steer_the_balls(wire);
         // **A Novice's hands** (`crate::salvage`): the buttons it has, the
         // click as the weapon, the bare hands' rest and the mail's lock. A
-        // seat with no kit is not touched.
+        // seat with no kit is not touched. **And a class with only some of
+        // its clicks** (a graduate, `Carry::press`): the same sieve.
         for (input, p) in wire.iter_mut().zip(self.players.iter_mut()) {
-            if p.kit.is_novice() {
+            if p.kit != crate::salvage::Carry::NONE {
                 input.bits = p.kit.press(input.bits);
             }
         }
@@ -12926,7 +12937,7 @@ pub fn crossing(p: &Player) -> bool {
 /// The ability this frame's word asks this fighter for, if their class has
 /// one. A Novice has bare hands and no class's ability.
 fn asked_ability(p: &Player, input: Input) -> Option<u8> {
-    if input.travel != Travel::ABILITY || p.kit.is_novice() {
+    if input.travel != Travel::ABILITY || p.kit.is_novice() || !p.kit.is_whole() {
         return None;
     }
     moves::ability(p.class)
@@ -14894,7 +14905,7 @@ fn hash_player(h: &mut Fnv, p: &Player) {
         h.write_u32(
             k.weapon().map_or(1, |w| 2 + w as u32)
                 | k.armour().map_or(0, |a| 1 + a as u32) << 4
-                | (k.salves() as u32) << 8
+                | k.bag_bits() << 8
                 | (k.landed() as u32) << 16,
         );
         h.write_u32(k.turned() as u32);

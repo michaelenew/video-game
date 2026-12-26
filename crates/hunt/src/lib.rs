@@ -34,6 +34,7 @@ pub mod class;
 pub mod duel;
 pub mod hand;
 pub mod link;
+pub mod oneclick;
 pub mod plans;
 pub mod quarry;
 pub mod replay;
