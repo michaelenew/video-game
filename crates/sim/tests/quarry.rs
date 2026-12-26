@@ -928,6 +928,60 @@ fn a_roll_is_warned_and_answered() {
     assert!(jumped >= 1, "nowhere a jump clears it");
 }
 
+/// **A roll is seen as one**: it winds up against the side it will go, turns
+/// its belly up going across, and is the right way up again after, with no
+/// plate leaping from one frame to the next. And it gathers low: its end stays
+/// under `8` metres all the while it warns.
+#[test]
+fn a_roll_turns_over_about_its_own_length() {
+    let mut w = rolled();
+    let l = w.bred.live[0];
+    let side = Tail::of(&l).doing().rolls().expect("rolling");
+    let way = V3::from_turns(Fx::from_raw(l.facing as i32));
+    let over = V3::new(way.z.neg(), Fx::ZERO, way.x).scale(side);
+    let tip = quarry::PLATES - 1;
+    let mut last = quarry::pieces(&l);
+    let (mut wound, mut belly, mut high) = (Fx::ZERO, Fx::ONE, Fx::ZERO);
+    // The roll, and a little of the standing after it.
+    let mut after = 0;
+    while after < 30 {
+        for p in w.players.iter_mut().take(3) {
+            p.health = 1000;
+        }
+        w.advance([Input::default(); 3]);
+        let l = w.bred.live[0];
+        let tail = Tail::of(&l);
+        let pieces = quarry::pieces(&l);
+        for (n, (was, now)) in last.iter().zip(&pieces).enumerate() {
+            let same = was.up.dot(now.up);
+            assert!(
+                same > Fx::ratio(4, 5),
+                "plate {n} leapt on {:?} frame {}: {same:?}",
+                tail.doing(),
+                tail.frame()
+            );
+        }
+        last = pieces;
+        match tail.doing().rolls() {
+            Some(_) if tail.frame() < t::quarry_roll_warns() => {
+                wound = wound.min(pieces[tip].up.dot(over));
+                let top = pieces[tip].at.y.add(pieces[tip].girth).sub(l.pos().y);
+                high = high.max(top);
+            }
+            Some(_) => belly = belly.min(pieces[tip].up.y),
+            None => after += 1,
+        }
+    }
+    println!("wound {wound:?}, belly {belly:?}, high {high:?}");
+    assert!(wound < Fx::ratio(-1, 2), "not wound: {wound:?}");
+    assert!(
+        belly < Fx::ratio(-1, 2),
+        "its belly never came up: {belly:?}"
+    );
+    assert!(high < Fx::from_int(8), "its end went {high:?} up");
+    assert!(last[tip].up.y > Fx::ratio(1, 2), "left on its back");
+}
+
 /// **It does not roll for one, or two**: a lone hunter's lie-down is whole.
 #[test]
 fn it_rolls_only_for_a_crew() {

@@ -529,6 +529,25 @@ const RISES: i32 = 40;
 pub const ROLLS: i32 = 30;
 /// How far the other way it gathers before it rolls, turns.
 const GATHERED: Fx = fx(1, 40);
+/// **How high it gathers itself**: what its curve's three outer points are
+/// lifted by, metres. Low enough that somebody under its end still sees it.
+const GATHER_LIFTS: [Fx; 3] = [fx(3, 2), fx(5, 1), fx(2, 1)];
+/// What they are lifted by as it goes over, and from how many frames before
+/// that its middle heaves up to it: the last thing it does before it rolls,
+/// done by the time it strikes anybody ([`out`]).
+const THROWN_LIFTS: [Fx; 3] = [fx(3, 1), fx(11, 1), fx(7, 2)];
+const HEAVES: i32 = 10;
+/// **The wound spring**: how far its end has turned about its own length,
+/// away from the side it will go, when it has gathered, turns. The root turns
+/// only [`ROOT_WINDS`] of that, so its plates make a spiral.
+const WOUND: Fx = fx(7, 20);
+const ROOT_WINDS: Fx = fx(1, 4);
+/// How far round it is when it has gone across, turns: its belly up. It makes
+/// the whole turn as it comes back up.
+const OVERTURNED: Fx = fx(1, 2);
+/// How far it trembles while it holds wound, turns, and how often, frames.
+const TREMBLES: Fx = fx(1, 50);
+const TREMBLE: i32 = 9;
 /// Frames the ground works before it breaks out is a knob; frames it is
 /// breaking out, and going under.
 const BREAKS: i32 = 24;
@@ -680,15 +699,20 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
         }
         Doing::RollBack | Doing::RollOn => {
             // **It gathers, then goes over.** First the length of it comes up
-            // off the ground and draws a little the other way; then it is
-            // flung down and across to its side; then up over them again.
+            // off the ground, draws a little the other way and twists about
+            // itself the other way too ([`twist`]); then it is flung down and
+            // across to its side, turning over; then up over them again.
             let warns = t::quarry_roll_warns();
             let side = s.doing.rolls().unwrap_or(Fx::ONE);
             let down = downed(s.far);
             let mut up = down;
-            up[1].y = up[1].y.add(fx(3, 1));
-            up[2].y = up[2].y.add(fx(11, 1));
-            up[3].y = up[3].y.add(fx(7, 2));
+            let heaved = to(warns - HEAVES, HEAVES + 3);
+            for (point, (low, high)) in up[1..]
+                .iter_mut()
+                .zip(GATHER_LIFTS.iter().zip(THROWN_LIFTS))
+            {
+                point.y = point.y.add(crate::math::lerp(*low, high, heaved));
+            }
             let back = side.mul(GATHERED).neg();
             let over = side.mul(t::quarry_roll_turns());
             if f < warns {
@@ -719,6 +743,66 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
     }
 }
 
+/// **How far round it is turned about its own length** at `u` of it, in a
+/// stage, turns: more than nought is toward where a roll goes, its back going
+/// that way first. Nought for everything but a roll.
+///
+/// A roll is one whole turn: wound back while it gathers (more at the end than
+/// at the root), unwound past its back and half way round as it goes across,
+/// and home as it comes up. It moves only which way its plates face, and not
+/// where any of it is, so it takes nothing from what a roll strikes.
+fn twist(s: &Stage, u: Fx) -> Fx {
+    let Some(side) = s.doing.rolls() else {
+        return Fx::ZERO;
+    };
+    let f = s.frame;
+    let to = |from: i32, over: i32| smoothstep(Fx::ratio((f - from).clamp(0, over), over.max(1)));
+    let warns = t::quarry_roll_warns();
+    let wound = WOUND
+        .mul(ROOT_WINDS.add(Fx::ONE.sub(ROOT_WINDS).mul(u)))
+        .neg();
+    let turned = if f < warns {
+        // Wound, it holds there and trembles.
+        let held = to(warns / 2, warns / 4);
+        let tremble = sin_turns(Fx::ratio(f % TREMBLE, TREMBLE))
+            .mul(TREMBLES)
+            .mul(held);
+        wound.mul(to(0, warns * 2 / 3)).add(tremble)
+    } else if f < warns + ROLLS {
+        crate::math::lerp(wound, OVERTURNED, to(warns, ROLLS))
+    } else {
+        crate::math::lerp(OVERTURNED, Fx::ONE, to(warns + ROLLS, RISES))
+    };
+    turned.mul(side)
+}
+
+/// The turn at `u` this frame: the stage's, come out of the one before as the
+/// pose is ([`blend`]). A whole turn is no turn.
+fn twisted(tail: &Tail, u: Fx) -> Fx {
+    let now = twist(&tail.now, u);
+    let Some(k) = blend(tail) else {
+        return now;
+    };
+    let was = twist(&tail.was, u).raw() & 0xFFFF;
+    let was = if was > 0x8000 { was - 0x10000 } else { was };
+    crate::math::lerp(Fx::from_raw(was), now, k)
+}
+
+/// How far out of the pose it was in and into its move's it is, nought to
+/// one; `None` once it is there.
+fn blend(tail: &Tail) -> Option<Fx> {
+    // A fall is slower than a change of mind, and the run's comings and goings
+    // slower yet: a line is made fast to it through them.
+    let over = match (tail.now.doing, tail.was.doing) {
+        (Doing::Dead, _) => DIVES,
+        (Doing::Run, _) => RUNS_IN,
+        (Doing::Sinks, _) => SINKS,
+        (Doing::Loom, Doing::Run) => PULLS_UP,
+        _ => BLENDS,
+    };
+    (tail.now.frame < over).then(|| smoothstep(Fx::ratio(tail.now.frame, over)))
+}
+
 /// **The four points of its curve this frame**, off the root, in the world's
 /// axes: the pose of what it is doing, come out of the one it was in.
 fn points(tail: &Tail) -> Pose {
@@ -747,20 +831,11 @@ const OVER: i32 = 16;
 fn flat_points(tail: &Tail) -> Pose {
     let wind = tail.wind();
     let now = swung(&pose(&tail.now, wind), tail.now.aim);
-    // A fall is slower than a change of mind, and the run's comings and goings
-    // slower yet: a line is made fast to it through them.
-    let over = match (tail.now.doing, tail.was.doing) {
-        (Doing::Dead, _) => DIVES,
-        (Doing::Run, _) => RUNS_IN,
-        (Doing::Sinks, _) => SINKS,
-        (Doing::Loom, Doing::Run) => PULLS_UP,
-        _ => BLENDS,
-    };
-    if tail.now.frame >= over {
+    let Some(k) = blend(tail) else {
         return now;
-    }
+    };
     let was = swung(&pose(&tail.was, wind), tail.was.aim);
-    mixed(&was, &now, smoothstep(Fx::ratio(tail.now.frame, over)))
+    mixed(&was, &now, k)
 }
 
 /// The curve at `u` of its length.
@@ -819,6 +894,15 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
             up
         };
         let u = Fx::ratio(2 * i as i32 + 1, 2 * PLATES as i32);
+        // Turned about its own length, in a roll.
+        let turn = twisted(&tail, u);
+        let up = if turn == Fx::ZERO {
+            up
+        } else {
+            up.scale(cos_turns(turn))
+                .add(ahead.cross(up).scale(sin_turns(turn)))
+                .normalized()
+        };
         Piece {
             at: root.add(middle),
             along: ahead,
