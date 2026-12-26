@@ -237,9 +237,18 @@ fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
             put(&mut w, 0, spot);
             let health = w.players[0].health;
             let mut too_steep = false;
+            // Off the floor only while thrown by the plate as it stops: one
+            // hop, short and low (`a_rising_plate_that_stops_throws_..`).
+            let (mut hops, mut off) = (0, 0);
             for frame in 0..560 {
                 w.advance(idle());
                 let p = w.players[0];
+                // A hop beside a plate that stands well over this one ends
+                // with its rim in the hands, as any hop there would.
+                if p.ledge.is_some() {
+                    assert!(hops == 1, "{class:?} {s} {across} hung unthrown");
+                    break;
+                }
                 too_steep |= plate_slope(&w, p.pos) > steepest * 0.98;
                 assert_eq!(p.health, health, "{class:?} {s} {across} hurt, {frame}");
                 assert!(
@@ -247,14 +256,24 @@ fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
                     "{class:?} {s} {across} under the ground, {frame}"
                 );
                 if !too_steep {
-                    assert!(
-                        p.grounded,
-                        "{class:?} {s} {across} left the ground, {frame}"
-                    );
-                    assert!(
-                        (f(p.pos.y) - ground(&w, p.pos)).abs() < 0.05,
-                        "{class:?} {s} {across} off the ground, {frame}"
-                    );
+                    if !p.grounded {
+                        hops += (off == 0) as u32;
+                        off += 1;
+                        assert!(
+                            hops == 1 && off < 60 && (off > 1 || p.vel.y > Fx::ZERO),
+                            "{class:?} {s} {across} left the ground, {frame}"
+                        );
+                        assert!(
+                            f(p.pos.y) - ground(&w, p.pos) < 1.4,
+                            "{class:?} {s} {across} flung, {frame}"
+                        );
+                    } else {
+                        off = 0;
+                        assert!(
+                            (f(p.pos.y) - ground(&w, p.pos)).abs() < 0.05,
+                            "{class:?} {s} {across} off the ground, {frame}"
+                        );
+                    }
                     assert_eq!(
                         (p.pos.x, p.pos.z),
                         (spot.x, spot.z),
@@ -716,6 +735,180 @@ fn a_hold_goes_with_its_plate_and_is_let_go_when_the_edge_goes() {
     );
     assert!(kept > 0 && lost > 0, "{kept} kept, {lost} let go");
     assert!(furthest > 0.5, "no hold moved: {furthest}");
+}
+
+// ---------------------------------------------------------------------------
+// Thrown
+// ---------------------------------------------------------------------------
+
+/// The spots a fighter is stood on to be risen under.
+fn spots(w: &World) -> Vec<V3> {
+    let mut out = Vec::new();
+    let mut s = 30.0;
+    while s < 70.0 {
+        for across in [-8.0, -6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0, 8.0] {
+            out.push(beside(w, s, across));
+        }
+        s += 3.3;
+    }
+    out
+}
+
+/// A spell off the ground: the frame it began, how high the feet got over the
+/// floor, and how long it was.
+struct Hop {
+    from: u32,
+    high: f64,
+    frames: u32,
+}
+
+fn hops(w: &mut World, frames: u32, input: impl Fn(u32) -> Input) -> Vec<Hop> {
+    let mut out: Vec<Hop> = Vec::new();
+    let mut off = false;
+    for k in 0..frames {
+        w.advance([input(k), Input::new(0)]);
+        let p = w.players[0];
+        if p.grounded || p.ledge.is_some() {
+            off = false;
+            continue;
+        }
+        let over = f(p.pos.y) - ground(w, p.pos);
+        if !off {
+            off = true;
+            out.push(Hop {
+                from: k,
+                high: 0.0,
+                frames: 0,
+            });
+        }
+        let h = out.last_mut().unwrap();
+        h.high = h.high.max(over);
+        h.frames += 1;
+    }
+    out
+}
+
+#[test]
+fn a_rising_plate_that_stops_throws_its_rider_once() {
+    for class in MOVERS {
+        let mut start = range(class);
+        until(&mut start, 18.0);
+        let (mut thrown, mut small, mut highest, mut stood) = (0, 0, 0.0f64, 0);
+        for spot in spots(&start) {
+            let mut w = start.clone();
+            put(&mut w, 0, spot);
+            let health = w.players[0].health;
+            let mut steep = false;
+            let mut hop: Vec<Hop> = Vec::new();
+            let mut off = false;
+            for k in 0..600 {
+                let before = ground(&w, spot);
+                w.advance(idle());
+                let p = w.players[0];
+                assert_eq!(p.health, health, "{class:?} hurt by a hop");
+                steep |= plate_slope(&w, p.pos) > f(sim::tuning::terrain_steepest()) * 0.98;
+                if p.grounded {
+                    off = false;
+                    continue;
+                }
+                if !off {
+                    off = true;
+                    hop.push(Hop {
+                        from: k,
+                        high: 0.0,
+                        frames: 0,
+                    });
+                    // Only a rising plate: never the slow settling.
+                    if !steep {
+                        assert!(
+                            ground(&w, spot) > before && p.vel.y > Fx::ZERO,
+                            "{class:?}: thrown by ground that was not rising"
+                        );
+                    }
+                }
+                let h = hop.last_mut().unwrap();
+                h.high = h.high.max(f(p.pos.y) - ground(&w, p.pos));
+                h.frames += 1;
+            }
+            if steep {
+                continue;
+            }
+            stood += 1;
+            assert!(hop.len() <= 1, "{class:?}: thrown {} times", hop.len());
+            if let Some(h) = hop.first() {
+                thrown += 1;
+                highest = highest.max(h.high);
+                small += (h.high >= 0.5 && h.high <= 1.0) as usize;
+                assert!(
+                    h.frames < 60,
+                    "off the ground {} frames, from {}",
+                    h.frames,
+                    h.from
+                );
+            }
+        }
+        println!(
+            "{class:?}: thrown from {thrown} of {stood} spots, {small} hops of 0.5 to 1 m, \
+             the highest {highest:.2} m over the floor"
+        );
+        assert!(thrown > 8, "{class:?}: nobody thrown");
+        assert!(small > 3, "{class:?}: no hop of the size meant: {small}");
+        assert!(highest < 1.4, "{class:?}: flung {highest:.2} m");
+    }
+}
+
+#[test]
+fn a_fighter_busy_when_thrown_is_left_whole() {
+    let buttons = [
+        Input::RIGHT,
+        Input::LEFT,
+        Input::SHIFT | Input::W,
+        Input::CROUCH,
+    ];
+    for class in MOVERS {
+        let mut start = range(class);
+        until(&mut start, 18.0);
+        // Spots that throw, and the frame they do it on.
+        let thrown: Vec<(V3, u32)> = spots(&start)
+            .into_iter()
+            .filter_map(|spot| {
+                let mut w = start.clone();
+                put(&mut w, 0, spot);
+                let h = hops(&mut w, 300, |_| Input::new(0));
+                h.first().filter(|h| h.high > 0.4).map(|h| (spot, h.from))
+            })
+            .take(4)
+            .collect();
+        assert!(!thrown.is_empty());
+        for (spot, when) in thrown {
+            for bits in buttons {
+                for lead in [1, 8, 20] {
+                    let mut w = start.clone();
+                    put(&mut w, 0, spot);
+                    let health = w.players[0].health;
+                    let at = when.saturating_sub(lead);
+                    for k in 0..400 {
+                        let held = if (at..at + 30).contains(&k) { bits } else { 0 };
+                        w.advance([Input::new(held), Input::new(0)]);
+                    }
+                    let p = w.players[0];
+                    assert_eq!(p.health, health, "{class:?} {bits:#x} hurt");
+                    assert!(
+                        (p.grounded || p.ledge.is_some()) && p.action.actionable(),
+                        "{class:?} {bits:#x} lead {lead}: {:?}, grounded {}",
+                        p.action,
+                        p.grounded
+                    );
+                    // A dodge may carry them off an edge, which they catch.
+                    if p.grounded {
+                        w.advance([Input::new(Input::SPACE), Input::new(0)]);
+                        run(&mut w, 2);
+                        assert!(!w.players[0].grounded, "{class:?} {bits:#x}: cannot jump");
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[test]

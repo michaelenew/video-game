@@ -306,6 +306,15 @@ pub fn heave_cross_flat() -> Fx {
 pub fn heave_cross_ease() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HeaveCrossEase))
 }
+pub fn heave_throw_brake() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveThrowBrake))
+}
+pub fn heave_throw_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveThrowShare))
+}
+pub fn heave_throw_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveThrowMost))
+}
 
 /// **The step a body walks up**: a box whose top is no further than this
 /// above grounded feet is stood on rather than walked into

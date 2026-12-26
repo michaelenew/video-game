@@ -1065,6 +1065,9 @@ scalars! {
     HeaveDoorLift,    "Heave", "Doors, lifted by (m)",                              Fixed, 0, fx(3,1);
     HeaveCrossFlat,   "Heave", "Crossing, share of the lift left (x)",              Fixed, 0, fx(1,1);
     HeaveCrossEase,   "Heave", "Crossing, eased back to the ridge over (m)",        Fixed, fx(1,1), fx(30,1);
+    HeaveThrowBrake,  "Heave", "Throws a rider when it stops rising harder than (m/s2)", Fixed, 0, fx(200,1);
+    HeaveThrowShare,  "Heave", "Thrown with this much of its upward speed (x)",     Fixed, 0, fx(4,1);
+    HeaveThrowMost,   "Heave", "Thrown no faster than (m/s)",                       Fixed, 0, fx(30,1);
     StepOver,             "Movement", "Step, walked up onto (m)",                         Fixed, 0, fx(1,1);
     // **Four fighters** (2026-10-14). Every arena, seam and hunt names two
     // marks; the third and fourth fighters stand beside the first and second,

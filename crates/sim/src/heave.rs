@@ -19,7 +19,8 @@
 //! whatever the burrower does next, and one that stops leaves the plates
 //! already begun going on to settle by the clock.
 //!
-//! A plate's edge is a ledge (`Terrain::ledge_near`).
+//! A plate that brakes hard under a fighter throws them ([`thrown`]), and a
+//! plate's edge is a ledge (`Terrain::ledge_near`).
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
@@ -805,11 +806,53 @@ pub fn along(line: u8, s: Fx) -> (V3, V3) {
 // In the world
 // ---------------------------------------------------------------------------
 
+/// **The speed a rider leaves a plate with**, where the plate under `at` has
+/// begun to stop rising harder than `tuning::heave_throw_brake` on this
+/// frame: `tuning::heave_throw_share` of the speed it had, and no more than
+/// `tuning::heave_throw_most`.
+///
+/// **On the one frame the braking crosses the knob**, so once a rise, with
+/// nothing kept: a plate's rise slows harder the later it is. Settling is
+/// downward, and throws nobody. The frames before are the plate's own motion
+/// asked for again, never an older record read at an older frame.
+fn thrown(now: &Terrain, at: V3) -> Option<Fx> {
+    let plate = now.plate_at(at)?;
+    let origin = now.origin();
+    let (x, z) = (at.x.add(origin.x), at.z.add(origin.z));
+    let lift = |back: i64| {
+        if plate.since < back {
+            return 0;
+        }
+        let then = Moving {
+            since: plate.since - back,
+            ..plate
+        };
+        then.at(x, z).raw() as i64
+    };
+    let knob = t::heave_throw_brake().raw() as i64;
+    // Metres a second every second, from how a frame's rise falls short of
+    // the one before.
+    let hz = crate::TICK_HZ as i64;
+    let braking = |before: i64, after: i64| (before - after) * hz * hz;
+    let (here, one, two) = (lift(0), lift(1), lift(2));
+    let before = one - two;
+    if before <= 0 || braking(before, here - one) <= knob {
+        return None;
+    }
+    if braking(two - lift(3), before) > knob {
+        return None;
+    }
+    let speed = mul(before * hz, t::heave_throw_share().raw() as i64)
+        .min(t::heave_throw_most().raw() as i64);
+    (speed > 0).then(|| Fx::from_raw(speed as i32))
+}
+
 impl World {
     /// **The head a frame on, and everything standing on a plate with it**:
     /// before anybody steps, so a body's own step starts on the ground where
     /// the frame has it. A body so carried is never off the ground, so it
-    /// neither falls nor lands.
+    /// neither falls nor lands -- until the plate brakes under it and throws
+    /// it ([`thrown`]).
     pub(crate) fn step_the_heave(&mut self) {
         if self.heave.line == 0 {
             return;
@@ -838,6 +881,15 @@ impl World {
             let rose = now.relief_at(p.pos).sub(under);
             p.pos.y = p.pos.y.add(rose);
             p.fall_over = p.fall_over.add(rose);
+            if p.health > 0
+                && let Some(speed) = thrown(now, p.pos)
+            {
+                // A launch like any other: the speed is set, and the feet
+                // are off the floor.
+                p.vel.y = speed;
+                p.grounded = false;
+                p.crouching = false;
+            }
         }
     }
 }

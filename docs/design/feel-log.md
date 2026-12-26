@@ -11744,6 +11744,20 @@ stick.
 
 **Verdict** open; not played by a hand, and not yet drawn.
 
+## 2026-12-26 — Broken ground: a plate throws its rider
+
+**Changed** new knobs `HeaveThrowBrake` 15 m/s2, `HeaveThrowShare` 2,
+`HeaveThrowMost` 10 m/s.
+
+**Why** A plate's rise brakes at 35 m/s2 at most and gravity is 42, so nothing
+leaves it of itself: a share of one of its speed lifts nobody. Thrown on the
+frame its braking passes the knob, with twice its speed, the hop is up to 1.06 m
+over the floor from a 4 m bow (78 of 117 spots throw; a plate lifted under 1.7 m
+never does). Without the cap a tall spot threw 2 m and more, from the same
+arithmetic.
+
+**Verdict** open; not played by a hand.
+
 ## 2026-12-26 — Broken ground: a plate's edge is a ledge
 
 **Changed** `Terrain::ledge_near` finds the edges of plates, by a box's rules and
