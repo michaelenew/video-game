@@ -6,7 +6,7 @@ ArenaId::YARD its middle), pictures `harrow/block2/`. The Champion's four course
 (274, 547, 217, 402); a step 7 to 10 us; the map 11.5 ms. `-p sim`: 2,747 passed, 1 failed (`abilities`: the
 Reaver's Lever over the plank screen, Systems mend it). Look draws on it now; then the gate, the page
 (`?course=sword`, meter: `probe.mjs`, 70 s before the opening's mends) and the offer, with Systems' next courses.
-**The relief camp by the pit** (`underfall/campsite.rs`): saved, rough, marks sent; waits. **The bowl's edge**
+**The relief camp by the pit**: taken out of the branch (the owner: build only what is asked); saved at 86ac67539, undo 6912f8bf2 to bring it back. **The bowl's edge**
 (`bowl::RING`, `sim::edge`): done, read by Engine. **Dropped by the owner:** everything in Hearth and the valley
 (the footbridge and hunt ground are on the local branch wt/yard, 82811b7c7), the intro's scene.
 
