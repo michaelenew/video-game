@@ -34,3 +34,15 @@ Built once, for the attack in the intro and for where the player climbs out. **T
 **Not sure.** (1) 1 km of ground is ten times what a player crosses at the end; the near third (hole, camp, mountain) is built dense first. (2) The body crosses 45 m from the southern ridge's foot: the ridge may need to stand back. (3) What a second land costs a frame: not known.
 
 **Order.** 1. This page. 2. Block-out: floor, ridges, river, both holes, the lines marked, groves as plain trees; walked by the recruit and every mover from the climb-out to the saddle, the mountain and round the run; pictures from a fighter's camera. 3. Dense and natural, near third first. 4. The attack's version and the climber's version of the same ground, on Engine's rule.
+
+## Block-out 1 (2026-12-26, 02:15Z): walked on its own
+
+`underfall::bowl`, with `BOWL_ALONE` true (committed false: nothing in the game changes). Pictures: `game_sheet.jpg`, the recruit's camera.
+
+- **Walked** by the recruit and all five movers: climb-out to camp 4 s, to the tail's place 42 s, to the new hole 69 s; camp to the mountain 38 s; the
+  body's line 127 s; out by the saddle about 115 s; both fords. Nobody got over the crest on foot from 32 directions (class moves not tried).
+- **Good:** the skyline, the climb-out's view (tower, broken rock, mountain), the saddle.
+- **Wrong, the land's:** the climb-out stands on 200 m of flat green; swells are round bumps of one size; the ring is one wall; the bowl barely falls to the
+  middle (median 0.7 m over the floor, 194 asked halfway); ridges to 183 m (asked 135); the saddle has steps near 45 degrees; the river comes down its notch over dry rock.
+- **Wrong, the drawing's:** the pit's dark light, crystals in the sky, the pit's trees and grass at the pit's places, the climb's lights, the hunter's voice.
+- **Not there yet:** the two holes (the engine's second land cuts them).
