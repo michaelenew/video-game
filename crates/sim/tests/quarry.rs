@@ -231,3 +231,18 @@ fn killed_at_anything_it_is_no_carcass_keeper() {
         }
     }
 }
+
+/// **Its back is on top where it lies**: the plates, the spines and the socket
+/// an iron holds by are all there, and they were under its belly.
+#[test]
+fn its_back_is_up_where_it_lies() {
+    let mut w = alone(20, 1);
+    while !Tail::of(&w.bred.live[0]).down() {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+    }
+    let pieces = quarry::pieces(&w.bred.live[0]);
+    for (i, p) in pieces.iter().enumerate().skip(quarry::PLATES / 2) {
+        assert!(p.up.y > Fx::ZERO, "piece {i} has its back down");
+    }
+}

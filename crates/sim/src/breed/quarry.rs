@@ -512,7 +512,7 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
         // where it stands.
         let aim = tail.now.aim;
         let side = V3::new(sin_turns(aim).neg(), Fx::ZERO, cos_turns(aim));
-        let up = ahead.cross(side).normalized();
+        let up = side.cross(ahead).normalized();
         let up = if up == V3::ZERO {
             V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)
         } else {
