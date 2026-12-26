@@ -1,0 +1,113 @@
+# 0046: Ground that breaks
+
+2026-12-26. A design before code, asked for by the owner: a burrowing thing pushes plates of earth up, throws earth that lands and can be stood on, topples trees, and leaves the ground changed, in a fight that could be played. The prototype is `crates/sim/tests/heave_proto.rs`: pictures, timings and one property, not game code.
+
+## The idea
+
+**The ground is already cracked, everywhere, in a pattern fixed to the map. The burrower only decides which cracks open.** So the world remembers one thing, the burrower's **path**. Every plate, its tilt, every thrown clod and every fallen tree is worked out from the path, the frame number and the place on the map, as a lift's position is worked out from the frame number today (`sim::drift`). Nothing is simulated piece by piece, so nothing can drift apart between two machines.
+
+![As it passes: four moments, one place](0046_img/passing.png)
+
+*From five metres up, at 10, 35, 80 and 400 frames after the head goes by. Brown boxes are thrown clods. Drawn by the prototype, not the game.*
+
+## 1. What is remembered
+
+| Thing | Where | Bytes |
+| --- | --- | --- |
+| A live burrower's path: start, frame, and for every 6 m a heading and a speed-and-size | the `World` snapshot | about 144 for 64 points (384 m) |
+| A scripted path (the intro's trail and long body) | a table in the code, and the frame it began | 8 |
+| Plates, tilts, clods, trees, the hole | worked out | 0 |
+| Which plate a spot is on, and how it stands to the path | outside the snapshot, a memory that can only save time | 0 |
+
+With the pool of lairs (216) and the hunters' cart (128) promised, this leaves about 230 bytes under the cap. Out of the hash when there is no path, so no recorded match moves. The path is kept in map coordinates, so a change of place moves nothing.
+
+## 2. What decides where it breaks
+
+First principle: **a slab that is bent cracks when the bend is more than it can take, and the bend across a slab grows with its length.** So where the ground bends gently big slabs survive, and where it bends sharply only small ones do.
+
+1. The burrower raises a **bow** in the ground: a height and a width, a smooth hump across the path.
+2. The map is covered by an uneven pattern of plates at four sizes: 2.5, 5, 11 and 24 m. Each small plate belongs to one bigger one.
+3. At each spot the **biggest plate the bow bends by no more than it can take** is the plate. One number, the bend a soil allows, is the knob: turf high, dry clay low.
+4. Each plate then moves as one stiff piece: lifted and tilted as the bow is under its middle, plus a small knock of its own. The crown opens like a pair of doors.
+5. After the pass it sinks to about 6 tenths of its height and stays. Dug earth takes up more room than packed earth, so a ridge is what would be left.
+
+![One rule, three sizes of thing](0046_img/widths.png)
+
+*The same rule for a tail dragged (1.2 m high), the tail swimming (4 m) and the long body (11 m high, 76 m wide). The plates grow with it: nobody chose that.*
+
+**Thrown earth** leaves the crown as it opens, three clods every 6 m, on an arc fixed as it leaves. Where it lands is worked out at that moment, on the ground as it will be then; it lies on that plate and goes where the plate goes.
+
+**Later steering never changes ground already up.** A plate is settled when the head draws level with it, and a piece waits for the whole plate it belongs to. The first prototype got this wrong (614 of 144,000 spots changed, by up to 0.7 m). Now it is 0 of 432,000, and 0 of 34,920 clods, over 180 paths that turn hard, at all three widths. **It costs the burrower one thing: each 6 m is decided as it begins**, under half a second at 14 m/s.
+
+## 3. How a body and a ray meet it
+
+- **A plate is ground, not a box.** `Terrain`'s height question answers land plus lift, so feet, shots, the camera, creatures and the cart all meet the same plate and none needs a rule of its own.
+- **Two of `Terrain`'s questions must learn plates.** *How steep is it here* must be asked of the plate you stand on: measured across a crack, a step reads as a cliff and slides you off a plate's lip. *Is there an edge to grab* only knows boxes today; a plate's edge must be one too.
+- **Rising under you** carries you up. When it stops faster than a set speed you leave it, thrown up. It never kills.
+- **A clod in the air** is a moving ball that strikes like a shot. **Landed**, the big ones are boxes, raised near fighters as drifts are, at most 12 of the 32 there is room for.
+- **Trees** are the place's numbered table. On a plate that stays nearly level a tree rides up with it; on one tilted past a limit it goes over the way the plate leans, and is a log to stand on. No bytes: it follows from the plate.
+
+## 4. How it stays
+
+- **Scripted ground** (the intro, the ridge under the Underfall): the same rule with a late frame. The climber gets the same plates and logs as the fight left, from the table.
+- **A live fight's ground** stays as long as its path does: through the fight, and after, until a new burrower starts with nobody within 150 m. Leaving the map forgets it. Keeping it for good is 144 bytes a scar in what a player carries; I would not, yet.
+- **The collapse** is the same plates over the new hole: each tips toward the middle and falls, middle first, and once down is not there. The rock under them, a named range of boxes, goes out of `Terrain` at the same frame. The bowl is a second land on the pit's own map, so the cart falls from one to the other with no change of place.
+- **Ways across** (Underfall asks): every 60 m along the line the bow is let down to where no step is over 0.5 m; elsewhere no step over about 3 m.
+
+## 5. What it costs
+
+One question, timed here on this machine; a rollback burst is 12 frames.
+
+| Where | Worked out | With plates remembered |
+| --- | --- | --- |
+| On broken ground | 423 ns | **76 ns** |
+| Within 60 m | 506 ns | 249 ns |
+| Far from any | 17 ns | 16 ns |
+| One clod | 629 ns | 182 ns |
+
+A real fight in the Underfall asks the ground 32 times in a middling frame and 102 in the worst (counted: three classes against the Brackenmaw, 1,800 frames each).
+
+| | Added a frame | Added a burst | Allowed |
+| --- | --- | --- | --- |
+| Today's worst fight, on broken ground | 8 us | 0.1 ms | 347 us; 4.17 ms |
+| The same, nothing remembered | 43 us | 0.5 ms | |
+| The intro's eight fighters, cart and clods: a guess of 400 questions and 60 clods | 41 us | 0.5 ms | |
+
+These are the questions times their cost, not a run of the game. The worst frame today is 117 to 190 us, so there is room.
+
+## 6. What the renderer needs
+
+- For each plate, once, when it settles: its outline, its number and its depth. Then a height and a tilt each frame. A mesh is made once and moved.
+- The land's own mesh cut where plates have left it. After about four seconds nothing moves, so the piece becomes part of the still ground.
+- Sides of earth and roots, darker than the grass; how long ago each crack opened, for dust and falling crumbs; the clods' places; each tree's lean.
+- 300 m of the 4 m bow is roughly 500 plates (area over area, a guess), of which one or two dozen are moving at once.
+
+## 7. The choices
+
+| | For | Against |
+| --- | --- | --- |
+| **A. Worked out from the path** (my pick) | 144 bytes; two machines cannot disagree; the past stays for free; one rule for the tail, the body and the collapse | A plate cannot be pushed, broken again or shoved by a blow |
+| B. Every piece a body with its own physics | Anything can be pushed | About 28 bytes a piece: 500 plates is 14,000 bytes against 736 free; a pile must be solved again 12 times in a rollback |
+| C. A grid of heights that is dug | Any shape of damage, any number of times | 300 by 30 m at half a metre is 36,000 heights; looks like soft sand, not plates |
+| D. A, and up to eight pieces kept by hand | A clod kicked or carried, a plate split by a big blow | About 16 bytes each |
+
+**Start with A and leave the door to D**, once a real move wants to break a plate.
+
+Other work this leans on, and where it stops: games and films usually cut a thing into pieces ahead of time, and Müller, Chentanez and Kim ([2013](https://matthias-research.github.io/pages/publications/fractureSG2013.pdf)) lay a pattern where the blow lands instead. Both then hand the pieces to a physics solver. The step we skip is that solver, which our snapshot cannot hold.
+
+**Unsure of**
+
+- **Standing on it.** Plates tilted 25 degrees with steps between them may be miserable to fight on. Only playing it will say; the tilt and knock are knobs.
+- **Pockets.** Tilted plates can make a hole nobody can climb out of. The flood tests that check the pit must run on broken ground too.
+- **A path that crosses itself.** The first pass wins. A second pass over the same ground lifts nothing there.
+- **Its speed.** The film's long body comes up at up to 359 m/s; at that pace whole plates are thrown, not lifted. I assume the real one is slower.
+- **Creatures' feet** on steps of a metre or more have not been tried.
+
+## The order, if agreed
+
+1. The rule in `sim`, with `Terrain` answering it, on flat ground: walked, jumped and shot over by every mover.
+2. Slope on a plate, edges to grab, being thrown.
+3. Clods and trees.
+4. Drawn plates (with Look).
+5. The bowl's trail, then the collapse into the pit.
+6. The live burrower's path, with Creature.
