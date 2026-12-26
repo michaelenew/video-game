@@ -5,7 +5,18 @@
 //! tables) to the bowl's kinds of ground ([`crate::bowl`]), whose colours
 //! these are and whose rock the ridges are.
 
-use crate::bowl::{Kind, ROCK_AT};
+use crate::bowl::{self, Kind};
+
+/// Where the camp's ground is rock and no longer turf, as a slope (rise over
+/// run). Its ridges' faces run from 1.2 to 1.9: turf holds on the gentler
+/// half of them.
+pub const ROCK_AT: f32 = 1.45;
+
+/// **A rock face of the camp's ridges**: the bowl's, its beds drawn toward one
+/// grey so that they are quiet behind the targets.
+pub fn rock(c: [f32; 3]) -> [f32; 3] {
+    [0, 1, 2].map(|i| c[i] + (bowl::ROCK[i] - c[i]) * 0.6)
+}
 
 /// How far inside the road's own half width its trodden earth is drawn,
 /// metres, and where its ruts run from its middle.
@@ -77,7 +88,9 @@ pub fn kind(p: &Point) -> Kind {
             Kind::Road
         };
     }
-    if p.bare + 0.5 * big + 0.4 * small < 0.0 {
+    // Trodden bare: a few broad patches, moved only by the slow noise, so
+    // their edges are soft.
+    if p.bare + 0.5 * big < 0.0 {
         return Kind::Packed;
     }
     let ragged = p.bank + big + small;
@@ -92,14 +105,19 @@ pub fn kind(p: &Point) -> Kind {
         || road < ROAD_HALF + 1.0
         || p.camp + 2.5 * big + small < 0.0;
     if worn {
-        return if p.tuft < 0.22 {
-            Kind::Packed
-        } else {
-            Kind::Worn
-        };
+        return Kind::Worn;
     }
-    if p.under + 3.0 * big + 2.0 * small + 6.0 * (p.mid - 0.5) > 6.5 {
+    // Scree lies where the ground has eased at a face's foot; on the slopes
+    // themselves turf, in the two quiet greens.
+    if p.slope < 0.5 && p.under + 3.0 * big + 2.0 * small + 6.0 * (p.mid - 0.5) > 8.0 {
         return Kind::Scree;
+    }
+    if p.slope > 0.6 {
+        return if p.mid > 0.55 {
+            Kind::Clover
+        } else {
+            Kind::Meadow
+        };
     }
     if p.bank < 8.0 + 3.0 * big {
         Kind::Lush

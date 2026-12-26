@@ -382,7 +382,7 @@ pub fn facet(
                 p[1] + crate::land::SKIRT
             } - country.floor();
             let (x, z) = (x0 + p[0], z0 + p[2]);
-            let out = stand(x, up, z, Vec3::from(*n), grain) * country.relief();
+            let out = stand(x, up, z, Vec3::from(*n), grain) * country.relief(Vec3::from(*n));
             // And slid along the wall by its own amount, so the mesh's
             // rows do not show as rows.
             let along = Vec2::new(-n[2], n[0]).normalize_or_zero();
@@ -473,7 +473,7 @@ pub fn facet(
         });
         let n_cut = if skirt {
             1
-        } else if slope > look::bowl::ROCK_AT + 0.15 {
+        } else if slope > country.rock_at() + 0.15 {
             if banded[0] == banded[1] && banded[1] == banded[2] {
                 1
             } else {
@@ -521,7 +521,7 @@ pub fn facet(
             let own =
                 crate::shapes::hash01(k as u32 + sub * 7919, x0 as i32 as u32, z0 as i32 as u32);
             let (site, mine) = patch(x, z);
-            let what = if skirt && steep > look::bowl::ROCK_AT {
+            let what = if skirt && steep > country.rock_at() {
                 look::bowl::Kind::Rock
             } else if skirt {
                 look::bowl::Kind::Meadow
@@ -531,7 +531,7 @@ pub fn facet(
             let rgb = if what == look::bowl::Kind::Rock {
                 let up = mid.y - country.floor();
                 let level = look::bowl::level(up, x, z);
-                look::bowl::rock(&look::bowl::Face {
+                country.rock(look::bowl::rock(&look::bowl::Face {
                     lies: n[0][1],
                     away: (0.45 - Vec3::from(n[0]).dot(sun)).clamp(0.0, 1.0),
                     level,
@@ -542,7 +542,7 @@ pub fn facet(
                     mid: noise(site.x, site.y, 13.0, 67),
                     own: mine,
                     face: own,
-                })
+                }))
             } else if what == look::bowl::Kind::Torn {
                 // One trodden-up earth: its clods are real ones
                 // (`bowl_holes`), not the mesh's triangles.

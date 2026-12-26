@@ -6,7 +6,7 @@
 
 use bevy::prelude::*;
 use sim::atlas::Atlas;
-use sim::harrow::{self, camp, land};
+use sim::harrow::{self, land};
 
 use crate::bowl_ground::{Lie, noise, outside};
 
@@ -74,13 +74,31 @@ impl Country {
         }
     }
 
-    /// How far out its walls are stood from the land, against the bowl's.
-    /// The camp's ridges have their trunks on them and the city's wall runs
-    /// into them: less.
-    pub fn relief(self) -> f32 {
+    /// How far out its walls are stood from the land, against the bowl's, the
+    /// land's normal there `n`. The camp's ridges have their trunks on them
+    /// and the city's wall runs into them: less, and none where turf lies.
+    pub fn relief(self, n: Vec3) -> f32 {
         match self {
             Country::Bowl => 1.0,
-            Country::Camp => 0.5,
+            Country::Camp => {
+                let slope = n.xz().length() / n.y.abs().max(1e-3);
+                0.5 * ((slope - look::camp::ROCK_AT) / 0.4).clamp(0.0, 1.0)
+            }
+        }
+    }
+
+    /// The slope from which its ground is rock, and a face's rock colour.
+    pub fn rock_at(self) -> f32 {
+        match self {
+            Country::Bowl => look::bowl::ROCK_AT,
+            Country::Camp => look::camp::ROCK_AT,
+        }
+    }
+
+    pub fn rock(self, c: [f32; 3]) -> [f32; 3] {
+        match self {
+            Country::Bowl => c,
+            Country::Camp => look::camp::rock(c),
         }
     }
 
@@ -168,25 +186,18 @@ fn off_rect(at: Vec2, lo: Vec2, hi: Vec2) -> f32 {
     q.max(Vec2::ZERO).length() + q.max_element().min(0.0)
 }
 
-/// Metres outside what the camp has trodden bare: round the fire, before each
-/// tent, and the paths from the fire to the road, the yard and the tents.
+/// Metres outside what the camp has trodden bare: round the fire, and the two
+/// broad ways from it, to the yard's gap and to the road.
 fn trodden(at: Vec2) -> f32 {
     const FIRE: Vec2 = Vec2::new(-46.0, 0.0);
     let path = |to: Vec2| {
         let along = to - FIRE;
         let t = ((at - FIRE).dot(along) / along.length_squared()).clamp(0.0, 1.0);
-        at.distance(FIRE + along * t) - 0.7
+        at.distance(FIRE + along * t) - 1.6
     };
-    let mut best = at.distance(FIRE) - 4.5;
-    // To the yard's gap and to the road.
-    best = best.min(path(Vec2::new(-30.0, 0.0)));
-    best = best.min(path(Vec2::new(-63.0, -6.0)));
-    for t in camp::TENTS {
-        let tent = Vec2::new(t.x as f32, t.z as f32) / 100.0;
-        best = best.min(at.distance(tent) - t.wide as f32 / 100.0 - 0.8);
-        best = best.min(path(tent));
-    }
-    best
+    (at.distance(FIRE) - 7.0)
+        .min(path(Vec2::new(-30.0, 0.0)))
+        .min(path(Vec2::new(-63.0, -6.0)))
 }
 
 fn camp_kind(atlas: &Atlas, x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
