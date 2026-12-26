@@ -1726,18 +1726,19 @@ fn shot_tally(w: &mut World) {
         n => n.parse().unwrap_or(0).min(sim::tuning::mark_cap()),
     };
     if let Some(beast) = w.monster_mut() {
-        let sp = beast.sp();
-        let Some(head) = sp.parts.iter().position(|q| q.name.contains("head")) else {
-            return;
-        };
-        let sh = sp.shape(head);
-        let mid = sh.min.x.add(sh.max.x).div(sim::Fx::from_int(2));
-        beast.pos = sim::V3::new(
-            p.pos.x.add(mid).add(metres(apart.unwrap_or(3.0))),
-            p.pos.y,
-            p.pos.z,
-        );
+        // Turned to face her, then moved so its head is where it was asked
+        // for. The place it is fought in may hold it in from there.
         beast.yaw = sim::Fx::from_raw(1 << 15);
+        beast.pos = p.pos;
+        let head = beast.head();
+        beast.pos = sim::V3::new(
+            p.pos
+                .x
+                .add(metres(apart.unwrap_or(3.0)))
+                .add(p.pos.x.sub(head.x)),
+            p.pos.y,
+            p.pos.z.add(p.pos.z.sub(head.z)),
+        );
         beast.brain.think_left = u16::MAX;
         beast.marks = marks;
         beast.mark_clock = 40_000;

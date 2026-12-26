@@ -148,9 +148,9 @@ pub const SNAP_IN: f32 = 4.0;
 /// last one's heights on (`FALL_STEP`, right and down), and each of
 /// `FALL_WEIGHT[0]` of its body's size and `FALL_WEIGHT[1]` more than the one
 /// before. It drops the last `FALL_DROP` of its height into place.
-pub const FALL_FROM: [f32; 2] = [0.9, 1.7];
+pub const FALL_FROM: [f32; 2] = [1.8, 1.8];
 pub const FALL_STEP: [f32; 2] = [0.55, 0.9];
-pub const FALL_WEIGHT: [f32; 2] = [0.66, 0.09];
+pub const FALL_WEIGHT: [f32; 2] = [0.74, 0.1];
 pub const FALL_DROP: f32 = 0.8;
 pub const FALL_IN: f32 = 4.0;
 /// How long each stands, how much of the end of that it goes over, and what
