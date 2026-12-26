@@ -24,6 +24,7 @@ use crate::math::V3;
 use crate::valley::{Kind, Place};
 
 pub mod bowl;
+pub mod campsite;
 pub mod cart_trail;
 pub mod columns;
 pub mod course;
@@ -171,6 +172,7 @@ pub fn plan() -> Plan {
     scramble::put(&mut plan, &land);
     root::put(&mut plan);
     bowl::put(&mut plan);
+    campsite::put(&mut plan);
     plan.land = Some(land);
     plan
 }
