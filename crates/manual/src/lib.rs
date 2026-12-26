@@ -1341,6 +1341,10 @@ pub const SECTIONS: &[Section] = &[
                 "With a cart (--cart), a camera that goes with it: that far from its middle in metres in the world, looking at a point h over it. A capture hook only.",
             ),
             e(
+                "SHOT_CREW=<class>,...",
+                "With --quarry --crew, the five classes that hunt it, in seat order (the ones that move, for any not named): a film with no Elementalist, whose fire stands in front of the tail.",
+            ),
+            e(
                 "SHOT_CART_LASH=2,3",
                 "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
             ),
