@@ -4,7 +4,17 @@
 //! lot ... I actually like the numbers too. Show me a mockup with both").
 //! Behind one switch, `--hits` ([`Show`]), and off without it: every hit
 //! throws its number up beside the body it struck, a bigger blow a bigger
-//! number, so nine fast hits are a column. The crosshair answers too: it warms
+//! number, so nine fast hits are a column.
+//!
+//! # The places a number may be, and there are two
+//!
+//! **Damage numbers live in the waterfall on the body struck**, each a normal
+//! one or a "!", **and nowhere else**; and there is **one running total**, the
+//! watching player's own, at the top of the screen ([`Hits::run`]). The owner,
+//! 2026-12-26: "there are no new numbers locations until I say so. Everything
+//! is in the waterfall, as a ! Or normal." **Nobody adds a place for numbers
+//! without the owner's word.**
+//! The crosshair answers too: it warms
 //! for a hit, and does nothing for a miss. The body's own
 //! reaction is Look's, and the creatures' bars go slim (`bars::SLIM`).
 //!
@@ -12,7 +22,7 @@
 //! 2026-12-25: "Combat looks the same both ways"): after the creatures' slots
 //! comes one a seat ([`FIGHTERS_AT`]), through the same loop. What differs is
 //! only who may be named (`fighter`), and the watched seat's own body, which
-//! has no number and no total.
+//! has no number.
 //!
 //! **A special blow** (`sim::special`, the simulation's say and never a guess
 //! from the figure) is a "!" number: bigger, snapping into place, in its own
@@ -21,8 +31,8 @@
 //! **A cash-in's marks** (`sim::pops`) are numbers of their own, after the
 //! blow's and **in the same stream as every number**: there is one place on a
 //! body for numbers, and a new one lying partly over an older one says she is
-//! hitting fast (the owner, 2026-12-26). Each is a little larger than the
-//! last, the one that filled the tally a "!".
+//! hitting fast (the owner, 2026-12-26). All the same size, the one that
+//! filled the tally a bigger "!".
 //!
 //! A hit is a creature's health going below the least it has lately been, the
 //! rule `bars::Memory` has, so a rollback that lands a hit again shows it
@@ -56,10 +66,6 @@ pub enum Show {
     /// The numbers and the slim bars alone.
     Stream,
     Both,
-    /// Both, and the running total over a flurry. **Off unless asked for**
-    /// (2026-12-26, the owner: "having two places for numbers to be is bad,
-    /// it reads really distracting").
-    Total,
 }
 
 impl Show {
@@ -68,24 +74,18 @@ impl Show {
             "body" => Show::Body,
             "stream" => Show::Stream,
             "both" => Show::Both,
-            "total" => Show::Total,
             _ => Show::Off,
         }
     }
 
     /// The struck body shows it.
     pub fn body(self) -> bool {
-        matches!(self, Show::Body | Show::Both | Show::Total)
+        matches!(self, Show::Body | Show::Both)
     }
 
     /// Numbers, the crosshair's answer and the slim bars.
     pub fn numbers(self) -> bool {
-        matches!(self, Show::Stream | Show::Both | Show::Total)
-    }
-
-    /// The running total, a second place for numbers.
-    pub fn total(self) -> bool {
-        self == Show::Total
+        matches!(self, Show::Stream | Show::Both)
     }
 }
 
@@ -137,11 +137,8 @@ pub const LEAST: f32 = 22.0;
 /// A light blow's share of that, to a heavy one's whole.
 pub const WEIGHT: [f32; 2] = [0.8, 1.0];
 /// **The blow that kills**: its number this much bigger than any other's (the
-/// one that goes past what the body allows), red, hanging twice as long, and
-/// the total jumps once, this much, over these frames.
+/// one that goes past what the body allows), red, hanging twice as long.
 pub const KILL: f32 = 1.45;
-pub const JUMP: f32 = 0.6;
-pub const JUMPS: u32 = 12;
 /// It holds its size for `SETTLE` frames and then shrinks to `END` of it,
 /// soonest first, so the older in a stream are the smaller; fading out, so
 /// that none is left a speck.
@@ -156,18 +153,17 @@ pub const SPECIAL: f32 = 1.35;
 pub const SPECIAL_LEAST: f32 = 36.0;
 pub const SNAP: [f32; 2] = [1.75, 0.9];
 pub const SNAP_IN: f32 = 4.0;
-/// **A cash-in's marks** are numbers in the one stream, the first at
-/// `POP_WEIGHT[0]` of its body's size and each `POP_WEIGHT[1]` more than the
-/// one before; at the least size, `POP_GROW` pixels more, so that far off they
-/// still grow.
-pub const POP_WEIGHT: [f32; 2] = [0.74, 0.1];
-pub const POP_GROW: f32 = 2.0;
+/// **A cash-in's marks** are numbers in the one stream, every one this much
+/// of its body's size and none shrinking: the same number at the same size,
+/// but the "!" (the owner, 2026-12-26).
+pub const POP_WEIGHT: f32 = 0.85;
 /// From this share of the heaviest blow it is a heavy one, and coloured so.
 pub const HEAVY: f32 = 0.6;
 /// The running total: shown from the second hit, stands this long after the
-/// last one and fades over the end of it.
+/// last one and fades over the end of it. Its height, pixels at 760 tall.
 pub const TOTAL_STAND: u32 = 48;
 pub const TOTAL_FADE: u32 = 12;
+pub const TOTAL_SIZE: f32 = 44.0;
 /// How long the crosshair is warm after a hit. A miss changes nothing.
 pub const TICK: u32 = 16;
 
@@ -240,11 +236,7 @@ impl Drawn {
 
     fn settled(&self, metre: f32) -> f32 {
         // The floor is what it begins at, a light blow's too.
-        let floor = if self.special {
-            SPECIAL_LEAST
-        } else {
-            SIZE[0] + POP_GROW * f32::from(self.pop.saturating_sub(1))
-        };
+        let floor = if self.special { SPECIAL_LEAST } else { SIZE[0] };
         ((allowed(self.tall, metre) * self.weight).max(floor) * self.shrink).max(LEAST)
     }
 
@@ -273,35 +265,23 @@ pub struct Rising {
     pub special: bool,
 }
 
-/// What the blows of one flurry add up to, to stand over the creature.
+/// **The watching player's run**: everything their own doing has taken off
+/// every body, while hits keep landing.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Total {
-    /// The body's slot ([`BODIES`]), to stand it over that bar.
-    pub slot: usize,
-    pub crown: [f32; 3],
+pub struct Run {
     pub amount: i32,
     pub alpha: f32,
-    /// The body's height, and the one jump of a kill: 1, or more for a moment.
-    pub tall: f32,
-    pub jump: f32,
 }
 
-/// The most a total is, pixels at 760 tall, before a kill's jump: what keeps
-/// the room left for it over every bar small.
-pub const TOTAL_MOST: f32 = 40.0;
-/// The gap between a bar and its total.
-pub const TOTAL_GAP: f32 = 4.0;
-/// **The room left over every bar while the numbers are on**, whether or not
-/// a total is showing, so that a bar does not move when one comes: the biggest
-/// there is, at the top of its jump.
-pub const TOTAL_ROOM: f32 = TOTAL_MOST * (1.0 + JUMP) + TOTAL_GAP + 2.0;
-
-impl Total {
-    /// Its height in pixels at 760 tall, held against its body as the numbers
-    /// are.
-    pub fn size(&self, metre: f32) -> f32 {
-        allowed(self.tall, metre).min(TOTAL_MOST) * self.jump
-    }
+/// The sum being run up.
+#[derive(Clone, Copy, Debug, Default)]
+struct Tally {
+    /// What the simulation had counted for the watched seat when last looked,
+    /// on ground not seen before.
+    counted: Option<u16>,
+    sum: i32,
+    hits: u32,
+    last: Option<u32>,
 }
 
 /// Who struck a blow, and with what.
@@ -346,10 +326,10 @@ struct Track {
     beside: f32,
     /// Hits in the column now going up, for standing them aside.
     column: u32,
-    /// The last blow, and the last thing counted into the total: a mark's pop
-    /// is counted and is no blow.
+    /// The last blow, and the last number thrown off it: a mark's pop is a
+    /// number and is no blow.
     last: Option<u32>,
-    counted: Option<u32>,
+    thrown: Option<u32>,
     /// The last blow, but for how long ago it was.
     amount: i32,
     share: f32,
@@ -357,10 +337,6 @@ struct Track {
     beast: Option<u8>,
     tick: bool,
     killed: bool,
-    /// The flurry: its sum, how many blows, and the creature's crown.
-    total: i32,
-    count: u32,
-    crown: [f32; 3],
     tall: f32,
     /// The stream's start, from the middle of the body.
     lean: [f32; 3],
@@ -378,6 +354,7 @@ pub struct Hits {
     /// Every seat a frame ago, and the one watched.
     seats: [Seat; MAX_PLAYERS],
     watched: usize,
+    tally: Tally,
     /// Whose blow had met something, and what each effect had struck, a frame
     /// ago: what has changed is what struck now.
     met: [bool; MAX_PLAYERS],
@@ -397,6 +374,7 @@ impl Default for Hits {
             hit: None,
             seats: [Seat::default(); MAX_PLAYERS],
             watched: 0,
+            tally: Tally::default(),
             met: [false; MAX_PLAYERS],
             monsters_met: [false; MAX_MONSTERS],
             bred_met: [0; LIVE],
@@ -506,6 +484,9 @@ impl Hits {
         }
         // Ground not yet seen: nothing here is a rollback's.
         let forward = w.frame > self.frame;
+        if seat != self.watched {
+            self.tally = Tally::default();
+        }
         self.watched = seat;
         self.frame = self.frame.max(w.frame);
         self.heaviest = self.heaviest.max(heaviest);
@@ -517,6 +498,7 @@ impl Hits {
         let bodies = creatures
             .into_iter()
             .chain((0..MAX_PLAYERS).map(|s| fighter::creature(w, s)));
+        let mut bodies_struck = 0;
         for (slot, c) in bodies.enumerate() {
             let fought = slot.checked_sub(FIGHTERS_AT);
             let t = &mut self.tracks[slot];
@@ -540,13 +522,12 @@ impl Hits {
                         && c.health > self.seats[s].health
                     {
                         if fighter::stood_up(w, s, &self.seats[s]) {
-                            (t.total, t.count, t.last, t.counted) = (0, 0, None, None);
+                            (t.last, t.thrown) = (None, None);
                         }
                         (t.low, t.low_frame) = (c.health, now);
                     }
                     t.seen = now;
                     (t.at, t.beside) = start(c);
-                    t.crown = c.crown;
                     let long = (c.hi[0] - c.lo[0]).max(c.hi[2] - c.lo[2]);
                     t.tall = (c.hi[1] - c.lo[1]).max(long * 0.5);
                     let lost = t.low - c.health;
@@ -575,7 +556,7 @@ impl Hits {
             let popping = w
                 .pops
                 .iter()
-                .filter(|p| forward && t.key != 0 && Some(usize::from(p.on)) == on);
+                .filter(|p| forward && t.key != 0 && Some(p.on()) == on);
             for pop in popping {
                 let Some(mark) = pop.popped() else {
                     continue;
@@ -588,19 +569,14 @@ impl Hits {
                 // takes nothing, and the mark is shown all the same.
                 let shown = if took > 0 && !killed_it { took } else { worth };
                 let place = mark - pop.first() + 1;
-                if t.counted.is_none_or(|last| now - last >= TOTAL_STAND) {
-                    (t.total, t.count) = (0, 0);
-                }
-                t.total += took;
-                t.count += 1;
-                t.counted = Some(now);
+                t.thrown = Some(now);
                 if killed_it {
                     // It dies of this one: the picture of a kill is its.
-                    let by = self.seats[usize::from(pop.by)].kind;
+                    let by = self.seats[pop.by()].kind;
                     t.last = Some(now);
                     (t.amount, t.killed, t.beast, t.tick) = (shown, true, None, false);
                     t.by = Some(By {
-                        seat: pop.by,
+                        seat: pop.by() as u8,
                         kind: by,
                         effect: None,
                     });
@@ -625,6 +601,7 @@ impl Hits {
                     pop: place,
                 });
                 self.next = (self.next + 1) % NUMBERS;
+                bodies_struck += 1;
             }
             if lost <= 0 {
                 continue;
@@ -656,9 +633,8 @@ impl Hits {
                 Some(last) if now - last < LIFE => t.column + 1,
                 _ => 0,
             };
-            if t.counted.is_none_or(|last| now - last >= TOTAL_STAND) {
-                (t.total, t.count) = (0, 0);
-            }
+            // A string that has been quiet starts its stream afresh.
+            let fresh = t.thrown.is_none_or(|last| now - last >= TOTAL_STAND);
             // **Where the stream starts**: where this blow met the body
             // (`place`, what is drawn there), followed a part of the way from
             // where the string has had it; today's place when it has none.
@@ -668,14 +644,12 @@ impl Hits {
                 None => place(w, slot, who.by.filter(|_| !who.tick)),
             }
             .map_or(middle, |p| p.at);
-            let follow = if t.count == 0 { 1.0 } else { FOLLOW };
+            let follow = if fresh { 1.0 } else { FOLLOW };
             for k in 0..3 {
                 t.lean[k] += (met[k] - middle[k] - t.lean[k]) * follow;
             }
-            t.total += lost;
-            t.count += 1;
             t.last = Some(now);
-            t.counted = Some(now);
+            t.thrown = Some(now);
             self.heaviest = self.heaviest.max(lost);
             (t.amount, t.by, t.killed) = (lost, who.by, killed);
             (t.beast, t.tick) = (who.beast, who.tick);
@@ -706,9 +680,13 @@ impl Hits {
                 pop: 0,
             });
             self.next = (self.next + 1) % NUMBERS;
+            bodies_struck += 1;
         }
         for (s, was) in self.seats.iter_mut().enumerate() {
             was.keep(w, s);
+        }
+        if forward {
+            self.count(w, seat, bodies_struck);
         }
     }
 
@@ -749,12 +727,15 @@ impl Hits {
                     (true, true) => KILL * 1.1,
                     (true, false) => KILL,
                     (false, true) => SPECIAL,
-                    (false, false) if n.pop > 0 => {
-                        POP_WEIGHT[0] + POP_WEIGHT[1] * f32::from(n.pop - 1)
-                    }
+                    (false, false) if n.pop > 0 => POP_WEIGHT,
                     (false, false) => WEIGHT[0] + (WEIGHT[1] - WEIGHT[0]) * n.share,
                 },
-                shrink: 1.0 - (1.0 - END) * gone.powf(0.6),
+                // A mark's pop holds its size, so that they read as one.
+                shrink: if n.pop > 0 {
+                    1.0
+                } else {
+                    1.0 - (1.0 - END) * gone.powf(0.6)
+                },
                 alpha: ((1.0 - gone) * 2.5).min(1.0),
                 heavy,
                 killed: n.killed,
@@ -795,24 +776,35 @@ impl Hits {
         old.iter().chain(new).flatten()
     }
 
-    /// The running totals: a body struck twice or more, lately, but your own.
-    pub fn totals(&self) -> impl Iterator<Item = Total> + '_ {
-        let own = FIGHTERS_AT + self.watched;
-        self.tracks.iter().enumerate().filter_map(move |(slot, t)| {
-            let ago = self.frame.saturating_sub(t.counted?);
-            (slot != own && t.count >= 2 && ago < TOTAL_STAND).then(|| Total {
-                slot,
-                crown: t.crown,
-                amount: t.total,
-                alpha: ((TOTAL_STAND - ago) as f32 / TOTAL_FADE as f32).min(1.0),
-                tall: t.tall,
-                jump: if t.killed && ago < JUMPS {
-                    1.0 + JUMP * (1.0 - ago as f32 / JUMPS as f32)
-                } else {
-                    1.0
-                },
-            })
+    /// The watching player's run, from the second hit.
+    pub fn run(&self) -> Option<Run> {
+        let ago = self.frame.saturating_sub(self.tally.last?);
+        (self.tally.hits >= 2 && ago < TOTAL_STAND).then(|| Run {
+            amount: self.tally.sum,
+            alpha: ((TOTAL_STAND - ago) as f32 / TOTAL_FADE as f32).min(1.0),
         })
+    }
+
+    /// Take what the simulation says `seat` has dealt since last looked, on
+    /// `struck` bodies' worth of numbers. Only on ground not seen before, so
+    /// that a frame made again counts once.
+    fn count(&mut self, w: &World, seat: usize, struck: u32) {
+        let new = w.dealt[seat];
+        let Some(had) = self.tally.counted.replace(new) else {
+            return;
+        };
+        // A rollback that took a hit back leaves it lower: nothing to add.
+        let more = i32::from(new.wrapping_sub(had) as i16);
+        if more <= 0 {
+            return;
+        }
+        let now = self.frame;
+        if self.tally.last.is_none_or(|last| now - last >= TOTAL_STAND) {
+            (self.tally.sum, self.tally.hits) = (0, 0);
+        }
+        self.tally.sum += more;
+        self.tally.hits += struck.max(1);
+        self.tally.last = Some(now);
     }
 
     /// The last blow on the body in this slot ([`BODIES`]). What the

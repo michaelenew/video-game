@@ -169,21 +169,27 @@ flicker make five a different picture from four.
 **Marks are drawn on the victim** — a ring of dark pips over the head, and rings in the F1
 overlay, both read off the same count the cash-in spends. That is the counterplay made visible.
 
-**The spent marks pop, one at a time** (2026-12-26, the owner: "one number each in very rapid
-succession to give that waterfall effect, and the 5th needs to be a ! Number to show it's
-special, needs to do more damage than the others"). The finisher lands at its own worth; then
-each mark takes its own share, lowest first, 4 frames apart (`Cash-in, frames between one mark's
-pop and the next`). A mark's share is what it adds to the multiple, so each is more than the one
-before; the fifth pops for half as much again as its share (`the fifth mark pops for`), so a
-full tally is x4.44 where it was x4, and it is the "!" number. A pop is not a blow
-(`sim::pops` says exactly what it is): the stagger, the freeze, the throw, a creature's flinch
-and a broken leg are all the blow's, sized by the whole cash-in. A guard or dodge after the blow
-does not stop them. Gallows pops the marks it spends, lowest first, so at a full tally it is
-three pops and the last is the fifth's.
+**The spent marks pop, one at a time, each a small fixed number** (2026-12-26, the owner:
+"Make marks a small fixed number, same each time. The popped marks will power abilities, and I
+don't want to overburden the mechanic right now or over-incentivize going for the most damaging
+finisher every time"). The finisher lands at its own worth, and only that; then the marks it
+spent pop 4 frames apart (`Cash-in, frames between one mark's pop and the next`), 14 each
+(`every other mark pops for`) and 42 for a fifth (`the fifth mark pops for`), whatever spent
+them ("Go with 14, truly small. More than double damage is material, plus the eventual utility
+of powering abilities makes it quite strong still"). No share of the blow is in a pop: the
+multiple of the hit that a tally used to be is gone, and Gallows' 70% of it with it. A creature
+takes the Reaver's worth on a creature of each (22 and 67), a ward or armour its share. A full
+tally on a Reave is 70 and 98 where it was 280 (x4), 2.4 times the plain cut. Gallows still spends half and keeps the rest, so it never spends a fifth and has no
+"!". The stagger at a full tally is unchanged, and the blow still weighs what its marks will
+take: the throw and the stun on a fighter, strain, poise and a leg's health on a creature. A
+pop is not a blow (`sim::pops` says exactly what it is); a guard or dodge after the blow does
+not stop them.
 
-**Any hit of hers on a marked target cashes.** ×(1 + 0.4 a mark), the marks spent, and at a
-full tally a half-second stagger. So a full tally triples Slash to 185 and Executioner to 554 —
-the largest single hit in the game, and still under the most fragile bar on the roster. There
+**Each pop is an event of its own in the simulation** -- whose, on whom, which mark
+(`World::pops`) -- so that "a popped mark powers an ability" can hang on it. Nothing does yet.
+
+**Her finishers on a marked target spend the marks**, and at a full tally stagger for half a
+second. There
 is no window and no dash required: the shadow puts marks on, her body takes them off. The
 shadow's own copies mark rather than spend, or the tally could never climb. A blocked or parried
 swing is not a hit and spends nothing: the tally stays on him.

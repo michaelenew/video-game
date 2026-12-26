@@ -317,7 +317,7 @@ impl World {
         if !l.alive() {
             return 0;
         }
-        let dealt = self.bred.hurt_at(slot, raw, point);
+        let dealt = crate::credit::seen(owner, self.bred.hurt_at(slot, raw, point));
         if dealt > 0 {
             let m = effect.source();
             let at = effect.pos;

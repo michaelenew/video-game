@@ -471,14 +471,17 @@ impl World {
                 false
             }
             Contact::Critter { index, .. } => {
-                pack::hurt(
-                    &mut self.pack,
-                    &mut self.critters,
-                    index,
-                    t::cart_iron_body_damage(),
-                    along,
-                    t::cart_iron_knock(),
-                    t::cart_iron_lift(),
+                crate::credit::seen(
+                    who as usize,
+                    pack::hurt(
+                        &mut self.pack,
+                        &mut self.critters,
+                        index,
+                        t::cart_iron_body_damage(),
+                        along,
+                        t::cart_iron_knock(),
+                        t::cart_iron_lift(),
+                    ),
                 );
                 false
             }
@@ -513,7 +516,10 @@ impl World {
                     let Some(socket) = quarry::socket(&l, n) else {
                         return false;
                     };
-                    self.bred.hurt_at(slot, t::cart_iron_damage(), point);
+                    crate::credit::seen(
+                        who as usize,
+                        self.bred.hurt_at(slot, t::cart_iron_damage(), point),
+                    );
                     iron.far = FarEnd::Bred;
                     iron.slot = slot as u8;
                     iron.part = n as u8;
@@ -530,7 +536,7 @@ impl World {
                 };
                 let off = point.sub(crate::breed::world::stands(&l));
                 let turned = Mat3::from_yaw(Fx::from_raw(l.facing as i32)).unapply(off);
-                self.bred.hurt_at(slot, damage, point);
+                crate::credit::seen(who as usize, self.bred.hurt_at(slot, damage, point));
                 if big {
                     iron.far = FarEnd::Bred;
                     iron.slot = slot as u8;

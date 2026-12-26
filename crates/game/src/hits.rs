@@ -119,10 +119,11 @@ fn stamp(
     put(egui::Vec2::ZERO, ink(colour, fade));
 }
 
-/// A fighter's shoulder, under his crown, and how far clear of his middle a
-/// total stands beside him, metres.
-const SHOULDER: f32 = 0.35;
-const BESIDE: f32 = 0.6;
+/// The top of the run's number, pixels down the screen: at the top middle,
+/// and under the score where a match has one. Clear of the class's bars at the
+/// top left and a course's clock at the top right.
+const TOP: f32 = 14.0;
+const UNDER_SCORE: f32 = 62.0;
 
 #[allow(clippy::too_many_arguments)] // a Bevy system
 pub fn draw(
@@ -146,7 +147,7 @@ pub fn draw(
     let alpha = sim.clock.alpha();
     if coach.hits.numbers(alpha).next().is_none()
         && coach.hits.rising(alpha).next().is_none()
-        && coach.hits.totals().next().is_none()
+        && coach.hits.run().is_none()
     {
         return;
     }
@@ -234,32 +235,6 @@ pub fn draw(
             }
         }
     } else {
-        // The totals first: a blow's own number passes over them.
-        for t in coach.hits.totals().filter(|_| trial.0.total()) {
-            let crown = Vec3::from_array(t.crown);
-            let (Some(p), Some(q)) = (see(crown), see(crown + Vec3::Y)) else {
-                continue;
-            };
-            // As big as its body allows, as a number is.
-            let tall = t.size(p.distance(q) / k);
-            // Over the creature's bar, always: the bars leave the room
-            // (`bars::draw`), and nothing else moves it. A fighter has no bar,
-            // and over his head is where the crosshair lives: beside him at
-            // the shoulder, to the left, the numbers going right.
-            let [x, y] = match bars.stood(t.slot) {
-                Some(bar) => view::bars::over(&bar, tall * k, k),
-                None if t.slot >= view::hits::FIGHTERS_AT => {
-                    let Some(shoulder) = see(crown - Vec3::Y * SHOULDER) else {
-                        continue;
-                    };
-                    let half = t.amount.to_string().len() as f32 * tall * k * 0.27;
-                    let body = p.distance(q) * BESIDE;
-                    [shoulder.x - body - half, shoulder.y]
-                }
-                None => [p.x, p.y - (24.0 + tall * 0.5) * k],
-            };
-            write(x, y, t.amount.to_string(), tall, YELLOW, t.alpha, false);
-        }
         for n in coach.hits.numbers(alpha) {
             let from = Vec3::from_array(n.at);
             let (Some(p), Some(q)) = (see(from), see(from + Vec3::Y)) else {
@@ -287,6 +262,25 @@ pub fn draw(
                 true,
             );
         }
+    }
+    // **The one place besides the bodies** (`view::hits`): the player's own
+    // run, at the top middle, under the score where there is one.
+    if let Some(run) = coach.hits.run() {
+        let top = if crate::hud::versus(&sim.cur) {
+            UNDER_SCORE
+        } else {
+            TOP
+        };
+        let y = top + view::hits::TOTAL_SIZE * 0.5 * k;
+        let text = run.amount.to_string();
+        stamp(
+            &painter,
+            egui::pos2(size.x * 0.5, y),
+            text,
+            view::hits::TOTAL_SIZE * k,
+            YELLOW,
+            run.alpha,
+        );
     }
 }
 

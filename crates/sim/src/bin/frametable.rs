@@ -129,51 +129,19 @@ fn main() {
             hundredths(Fx::ratio(t::health_of(class), t::max_health())),
             t::max_health(),
         );
-        // The Reaver's tally, and what cashing a full one is worth with each of
-        // her swings -- beside the rest of her numbers because the cash-in is
-        // a multiplier on moves listed below. See `sim::shadow`.
+        // The Reaver's tally, and what the marks are worth popped -- beside the
+        // rest of her numbers. See `sim::shadow` and `sim::pops`.
         if class == sim::class::Class::ShadowReaver {
-            let full = sim::shadow::cash_multiple(t::mark_cap());
-            let curve: Vec<String> = (1..=t::mark_cap())
-                .map(|m| format!("x{}", hundredths(sim::shadow::cash_multiple(m))))
-                .collect();
-            let swings: Vec<String> = sim::moves::table(class)
-                .iter()
-                .enumerate()
-                .filter(|(slot, m)| sim::moves::reaver::cashes(*slot as u8) && m.damage > 0)
-                .map(|(_, m)| {
-                    let whole = Fx::from_int(m.damage).mul(full).to_int();
-                    let pop = sim::pops::Pop::new(0, 1, m.damage, whole, t::mark_cap(), 0, Fx::ONE);
-                    let dealt = pop.map_or(whole, |p| m.damage + i32::from(p.total));
-                    format!("{} {dealt}", m.name)
-                })
-                .collect();
             println!(
-                "  tally: cap {}, one fades every {}f  |  her finishers cash it, {} a mark; full: {}, and staggers {}f",
+                "  tally: cap {}, one fades every {}f  |  her finishers spend it: a mark pops for {}, the fifth for {} ({} and {} on a creature), {}f apart after the blow; a full tally staggers {}f",
                 t::mark_cap(),
                 t::mark_fade(),
-                curve.join(" "),
-                swings.join(", "),
-                t::cash_stagger(),
-            );
-            // Spent marks pop after the blow (`sim::pops`): what each pop is,
-            // as a multiple of the finisher.
-            let each: Vec<String> = (1..=t::mark_cap())
-                .map(|k| {
-                    let share =
-                        sim::shadow::cash_multiple(k).sub(sim::shadow::cash_multiple(k - 1));
-                    let share = if sim::shadow::full_tally(k) {
-                        share.mul(t::mark_pop_fifth())
-                    } else {
-                        share
-                    };
-                    format!("x{}", hundredths(share))
-                })
-                .collect();
-            println!(
-                "  pops: the blow x1, then a mark every {}f: {}",
+                t::mark_pop_worth(),
+                t::mark_pop_fifth(),
+                t::creature_worth(class, t::mark_pop_worth()),
+                t::creature_worth(class, t::mark_pop_fifth()),
                 t::mark_pop_gap(),
-                each.join(" "),
+                t::cash_stagger(),
             );
             println!(
                 "  copy: {}% from the field, {}% at her heel  |  turns to a body within reach + {}m",

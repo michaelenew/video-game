@@ -12062,14 +12062,27 @@ does not tire while it stands.
 **Changed** True link from 1.2x to 1.3x, and every hit it makes is a "!" number. **It now pays on
 small and bred animals too, where it never had** (their hit sum had left it out): "a blow is a
 blow whatever it lands on". The Reaver's cash-in
-from one number to the blow's own, then a pop a spent mark 4 frames apart, lowest first, each
-what that mark adds; the fifth pops for 150% of its share (a full tally x4 to x4.44, Gallows
-x3.1 to x3.41).
+from one number to the blow's own, then a pop a spent mark 4 frames apart (what each is worth:
+below).
 **Why** The owner: "The champion sweet spot hits need to do a little more damage and have the !
 Numbers to show they were special. The reaver's marks need to pop in sequence, one number each
 in very rapid succession to give that waterfall effect, and the 5th needs to be a ! Number" --
 "it can highlight things like slight damage boosts and gives a visual indicator for slight
 timing differences."
+**What a mark is worth, the same day** Tried: pops climbing, each what the mark added to the
+multiple (the owner: "I was expecting marks to be some relatively small number, but the same
+each time except the 5th mark"); then the bonus shared equally. Settled: "Make marks a small
+fixed number, same each time. The popped marks will power abilities, and I don't want to
+overburden the mechanic right now or over-incentivize going for the most damaging finisher
+every time." Offered 30 and 90 (a full Reave unchanged); chosen: "Go with 14, truly small.
+More than double damage is material, plus the eventual utility of powering abilities makes it
+quite strong still." 14 a mark and 42 for the fifth, whatever spends them; the multiple and
+Gallows' share of it are gone. A full Reave is 70 and 98 where it was 280 in one, a full Plunge
+228 where it was 520, a Gallows on a full tally 212 where it was about 500. All pops one size, the "!" larger.
+**The total** One, the player's own, at the top of the screen over every body; the ones over
+each creature's bar and beside fighters are gone. The owner: "there are no new numbers locations
+until I say so... it should be per player, so up top of the screen ... That makes big aoe things
+or switching targets feel as big and effective as they are."
 **Numbers** All in one stream on the body struck: the pops join it rather than standing in a
 column of their own. The owner, of a first cut that did: "All numbers are part of the
 waterfall. When the new one hides part of the old one that's a good thing, it says youre

@@ -1596,12 +1596,6 @@ pub fn plunge_catch() -> u16 {
     oven::scalar(Scalar::PlungeCatch).max(0) as u16
 }
 
-/// What share of the cash-in bonus Gallows pays: it trades some of the burst
-/// for keeping part of the tally.
-pub fn gallows_pays() -> Fx {
-    Fx::ratio(oven::scalar(Scalar::GallowsPays), 100)
-}
-
 /// What share of the marks Gallows leaves on the body it cashes, rounded down.
 pub fn gallows_keeps() -> i32 {
     oven::scalar(Scalar::GallowsKeeps).clamp(0, 100)
@@ -1643,14 +1637,14 @@ pub fn mark_pop_gap() -> u16 {
     oven::scalar(Scalar::MarkPopGap).max(1) as u16
 }
 
-/// What the mark that filled the tally pops for, as a multiple of its share.
-pub fn mark_pop_fifth() -> Fx {
-    Fx::ratio(oven::scalar(Scalar::MarkPopFifth).max(0), 100)
+/// What the fifth mark of a cash-in pops for.
+pub fn mark_pop_fifth() -> i32 {
+    oven::scalar(Scalar::MarkPopFifth).max(0)
 }
 
-/// What a cash-in adds for each mark.
-pub fn mark_worth() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::MarkWorth))
+/// What every other mark pops for, whatever spends it.
+pub fn mark_pop_worth() -> i32 {
+    oven::scalar(Scalar::MarkPopWorth).max(0)
 }
 
 /// The stagger a cash-in at a full tally applies. Half a second: a hard stop,
@@ -4470,11 +4464,6 @@ pub fn hunt_held_past() -> Fx {
 /// (`valley::ranges`, VALE-3: "after a while"), in frames.
 pub fn range_rest_frames() -> u32 {
     (oven::scalar(Scalar::RangeRest).max(0) as u32).saturating_mul(crate::TICK_HZ)
-}
-
-/// What a cash-in adds for each mark squared, on top of `mark_worth` a mark: what makes the last mark worth the most.
-pub fn mark_curve() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::MarkCurve)).max(Fx::ZERO)
 }
 
 /// How fast the Battering ram carries him forward.

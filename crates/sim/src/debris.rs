@@ -229,22 +229,28 @@ pub fn step(
                 continue;
             }
             Some(Contact::Bred { slot: which, dist }) => {
-                prey.bred
-                    .pool
-                    .hurt_at(which, worth(leg.at(dist)), leg.at(dist));
+                crate::credit::seen(
+                    piece.owner as usize,
+                    prey.bred
+                        .pool
+                        .hurt_at(which, worth(leg.at(dist)), leg.at(dist)),
+                );
                 *slot = None;
                 continue;
             }
             Some(Contact::Critter { index, dist }) => {
                 let along = V3::new(piece.dir.x, Fx::ZERO, piece.dir.z).normalized();
-                pack::hurt(
-                    prey.pack,
-                    prey.critters,
-                    index,
-                    worth(leg.at(dist)),
-                    along,
-                    t::debris_knockback(),
-                    Fx::ZERO,
+                crate::credit::seen(
+                    piece.owner as usize,
+                    pack::hurt(
+                        prey.pack,
+                        prey.critters,
+                        index,
+                        worth(leg.at(dist)),
+                        along,
+                        t::debris_knockback(),
+                        Fx::ZERO,
+                    ),
                 );
                 *slot = None;
                 continue;

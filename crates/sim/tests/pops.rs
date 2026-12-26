@@ -89,7 +89,7 @@ fn falls(w: &mut World, frames: u32) -> Vec<(u32, i32)> {
 }
 
 #[test]
-fn a_full_tally_pops_five_times_a_gap_apart_each_more_than_the_last() {
+fn a_full_tally_pops_five_times_a_gap_apart_four_alike_and_the_fifth_more() {
     let mut w = facing(t::mark_cap());
     let own = blow(&mut w, keys::FINISHER);
     let mut plain = facing(0);
@@ -99,34 +99,35 @@ fn a_full_tally_pops_five_times_a_gap_apart_each_more_than_the_last() {
     let gap = u32::from(t::mark_pop_gap());
     let frames: Vec<u32> = pops.iter().map(|p| p.0).collect();
     assert_eq!(frames, (1..=5).map(|k| k * gap).collect::<Vec<_>>());
-    for pair in pops.windows(2) {
-        assert!(pair[1].1 > pair[0].1, "{pops:?}");
-    }
-    assert!(pops[4].1 > pops[3].1 * 3 / 2, "the fifth is clearly more");
-    assert!(Pop::special(5) && !Pop::special(4));
+    let took: Vec<i32> = pops.iter().map(|p| p.1).collect();
+    let (mark, fifth) = (t::mark_pop_worth(), t::mark_pop_fifth());
+    assert_eq!(took, [mark, mark, mark, mark, fifth]);
+    assert!(fifth > mark * 2, "the fifth is clearly more");
 }
 
+/// A mark is the same small number whatever spends it (the owner, 2026-12-26):
+/// no share of the blow is in it.
 #[test]
-fn the_whole_is_near_the_old_multiple_and_a_little_over_at_five() {
+fn a_mark_is_worth_the_same_whatever_spends_it() {
     for bits in [keys::FINISHER, GALLOWS] {
         let mut plain = facing(0);
         let own = blow(&mut plain, bits);
         for n in 1..=t::mark_cap() {
             let mut w = facing(n);
-            let got = blow(&mut w, bits) + falls(&mut w, 60).iter().map(|p| p.1).sum::<i32>();
-            let gallows = bits == GALLOWS;
-            let burst = shadow::cash_multiple(n);
-            let multiple = if gallows {
-                Fx::ONE.add(burst.sub(Fx::ONE).mul(t::gallows_pays()))
-            } else {
-                burst
-            };
-            let old = Fx::from_int(own).mul(multiple).to_int();
-            if n < t::mark_cap() {
-                assert!((got - old).abs() <= 1, "{n} marks: {got} against {old}");
-            } else {
-                assert!(got > old && got < old * 5 / 4, "{got} against {old}");
-            }
+            assert_eq!(blow(&mut w, bits), own, "the blow is only the finisher's");
+            let spent = n - w.players[1].marks;
+            let took: Vec<i32> = falls(&mut w, 60).iter().map(|p| p.1).collect();
+            let want: Vec<i32> = (1..=spent)
+                .map(|k| {
+                    if k == t::mark_cap() {
+                        t::mark_pop_fifth()
+                    } else {
+                        t::mark_pop_worth()
+                    }
+                })
+                .collect();
+            assert_eq!(took, want, "{n} marks");
+            assert!(t::mark_pop_worth() < own, "small beside the blow");
         }
     }
 }
@@ -139,6 +140,10 @@ fn gallows_pops_what_it_spends_and_keeps_the_rest() {
     assert_eq!(w.players[1].marks, kept);
     let pop = w.pops.iter().find(|p| !p.empty()).expect("nothing popping");
     assert_eq!(pop.first(), kept + 1);
+    assert!(
+        (pop.first()..=5).all(|k| !pop.special(k)),
+        "no fifth is spent, so no \"!\""
+    );
     assert_eq!(falls(&mut w, 60).len(), usize::from(5 - kept));
 }
 
@@ -208,11 +213,11 @@ fn a_pop_is_not_a_blow() {
 #[test]
 fn two_reavers_on_one_body_each_have_their_own_fall() {
     let mut w = facing(0);
-    let pop = |by: usize, marks: u8| Pop::new(by, 1, 100, 300, marks, 0, Fx::ONE).unwrap();
+    let pop = |by: usize, marks: u8| Pop::new(by, 1, marks, 0).unwrap();
     w.pops[0] = pop(0, 2);
     w.pops[1] = pop(2, 3);
     let before = w.players[1].health;
-    let total = 200 + 200;
+    let total = pop(0, 2).total() + pop(2, 3).total();
     run(&mut w, 60, 0);
     assert_eq!(before - w.players[1].health, total);
 }
@@ -271,18 +276,18 @@ fn on_the_beast(marks: u8) -> (i32, Vec<(u32, i32)>, World) {
 }
 
 #[test]
-fn a_creatures_marks_pop_and_the_blow_weighs_the_whole() {
+fn a_creatures_marks_pop_and_the_blow_weighs_them() {
     let (plain, none, unmarked) = on_the_beast(0);
     assert!(none.is_empty());
     let (own, pops, struck) = on_the_beast(5);
-    assert!((own - plain).abs() <= 1, "{own} against {plain}");
-    assert_eq!(pops.len(), 5);
-    let total = own + pops.iter().map(|p| p.1).sum::<i32>();
-    let old = Fx::from_int(plain).mul(shadow::cash_multiple(5)).to_int();
-    assert!(total > old && total < old * 5 / 4, "{total} against {old}");
-    // The strain of the whole cash-in went in with the blow.
+    assert_eq!(own, plain, "the blow is its own");
+    let worth = |raw| t::creature_worth(Class::ShadowReaver, raw);
+    let (mark, fifth) = (worth(t::mark_pop_worth()), worth(t::mark_pop_fifth()));
+    let took: Vec<i32> = pops.iter().map(|p| p.1).collect();
+    assert_eq!(took, [mark, mark, mark, mark, fifth]);
+    // The blow weighs what the marks will take, so it staggers as before.
     let (m, u) = (struck.monsters[0].unwrap(), unmarked.monsters[0].unwrap());
-    assert!(m.strain > u.strain * 3 || m.doing != u.doing);
+    assert!(m.strain > u.strain * 2 || m.doing != u.doing);
 }
 
 // ---------------------------------------------------------------------------
@@ -332,7 +337,7 @@ fn a_fifth_cash_in_while_four_are_popping_takes_its_marks_in_one_blow() {
         let mut w = facing(5);
         // Cash-ins already on their way out of a body that is not his.
         for place in w.pops.iter_mut().take(queued) {
-            *place = Pop::new(2, 0, 100, 4000, 5, 0, Fx::ONE).unwrap();
+            *place = Pop::new(2, 0, 5, 0).unwrap();
         }
         let before: Vec<Pop> = w.pops.to_vec();
         let own = blow(&mut w, keys::FINISHER);
@@ -340,15 +345,13 @@ fn a_fifth_cash_in_while_four_are_popping_takes_its_marks_in_one_blow() {
         if queued < 4 {
             assert_eq!(own, reave_alone(), "a place left: it pops");
         } else {
-            let whole = Fx::from_int(reave_alone())
-                .mul(shadow::cash_multiple(5))
-                .to_int();
-            assert_eq!(own, whole, "no place: one blow, as before pops");
+            let whole = reave_alone() + Pop::new(0, 1, 5, 0).unwrap().raw_total();
+            assert_eq!(own, whole, "no place: the marks land with the blow");
             assert!(
                 w.pops
                     .iter()
                     .zip(&before)
-                    .all(|(a, b)| a.by == b.by && a.on == b.on),
+                    .all(|(a, b)| a.by() == b.by() && a.on() == b.on()),
                 "and the four are left to finish"
             );
         }

@@ -48,10 +48,11 @@ fn main() {
         ("stick", stick),
     ];
     println!(
-        "Shadow Reaver v2  --  cap {}, one fades every {}f, any hit of hers cashes at x{} a mark, full tally staggers {}f",
+        "Shadow Reaver v2  --  cap {}, one fades every {}f, a finisher pops them at {} a mark and {} the fifth, full tally staggers {}f",
         t::mark_cap(),
         t::mark_fade(),
-        hundredths(t::mark_worth()),
+        t::mark_pop_worth(),
+        t::mark_pop_fifth(),
         t::cash_stagger(),
     );
     println!(
@@ -447,11 +448,8 @@ fn cash_table() {
         let row: Vec<String> = (0..=t::mark_cap())
             .map(|marks| {
                 // The blow and what pops after it (`sim::pops`).
-                let full = Fx::from_int(m.damage)
-                    .mul(sim::shadow::cash_multiple(marks))
-                    .to_int();
-                let d = sim::pops::Pop::new(0, 1, m.damage, full, marks, 0, Fx::ONE)
-                    .map_or(m.damage, |p| m.damage + i32::from(p.total));
+                let d =
+                    sim::pops::Pop::new(0, 1, marks, 0).map_or(m.damage, |p| m.damage + p.total());
                 if sim::shadow::full_tally(marks) {
                     format!("{marks}: {d} + stagger")
                 } else {

@@ -20,6 +20,8 @@ fn up(h: &Hits) -> Vec<Drawn> {
 
 fn hurt(w: &mut World, by: i32) {
     w.monsters[0].as_mut().unwrap().health -= by;
+    // Seat 0's doing, as the simulation would count it.
+    w.dealt[0] = w.dealt[0].wrapping_add(by as u16);
 }
 
 /// Pixels in a metre at the distance a fight is at.
@@ -199,8 +201,7 @@ fn a_big_body_scatters_no_more_than_a_small_one() {
     assert!(big <= small + 0.5, "{big} against {small}");
 }
 
-/// The same amount, killing and not: bigger, marked, up longer, and the total
-/// jumps once.
+/// The same amount, killing and not: bigger, marked and up longer.
 #[test]
 fn a_kill_looks_different() {
     let (mut w, mut h) = (hunt(), Hits::default());
@@ -214,13 +215,11 @@ fn a_kill_looks_different() {
     hit(&mut w, &mut h);
     hit(&mut w, &mut h);
     let plain = *up(&h).last().unwrap();
-    assert_eq!(h.totals().next().unwrap().jump, 1.0);
     hit(&mut w, &mut h);
     let kill = *up(&h).last().unwrap();
     assert_eq!((plain.amount, kill.amount), (10, 10));
     assert!(!plain.killed && kill.killed);
     assert!(kill.size(METRE) > plain.size(METRE) * 1.3);
-    assert!(h.totals().next().unwrap().jump > 1.3);
     // A heavy one is gone by then; this one hangs on.
     w.frame += LIFE + HANG;
     h.frame(&w, 0, 60);
@@ -243,25 +242,22 @@ fn the_total_counts_stands_and_goes() {
         h.frame(w, 0, 60);
     };
     hit(&mut w, &mut h, 1);
-    assert_eq!(h.totals().count(), 0, "one hit alone has no total");
+    assert_eq!(h.run(), None, "one hit alone has no total");
     hit(&mut w, &mut h, 10);
     hit(&mut w, &mut h, 10);
-    assert_eq!(
-        h.totals().map(|t| (t.slot, t.amount)).collect::<Vec<_>>(),
-        [(0, 30)]
-    );
+    assert_eq!(h.run().unwrap().amount, 30);
     for _ in 0..TOTAL_STAND - 1 {
         w.frame += 1;
         h.frame(&w, 0, 60);
-        assert_eq!(h.totals().next().unwrap().amount, 30);
+        assert_eq!(h.run().unwrap().amount, 30);
     }
     w.frame += 1;
     h.frame(&w, 0, 60);
-    assert_eq!(h.totals().count(), 0);
+    assert_eq!(h.run(), None);
     // The next flurry starts from nought.
     hit(&mut w, &mut h, 30);
     hit(&mut w, &mut h, 5);
-    assert_eq!(h.totals().next().unwrap().amount, 20);
+    assert_eq!(h.run().unwrap().amount, 20);
 }
 
 /// The counting allocator: a frame of this is drawn sixty times a second.
@@ -291,7 +287,7 @@ fn a_frame_of_hits_allocates_nothing() {
         hurt(&mut w, 5);
         let before = ALLOCATED.with(|a| a.get());
         h.frame(&w, 0, 60);
-        n += h.numbers(0.5).count() + h.totals().count();
+        n += h.numbers(0.5).count() + usize::from(h.run().is_some());
         assert_eq!(ALLOCATED.with(|a| a.get()), before);
     }
     assert!(n > 0);
@@ -353,7 +349,7 @@ fn a_hit_made_again_is_one_number() {
     hurt(&mut w, 30);
     h.frame(&w, 0, 60);
     assert_eq!(up(&h).len(), 1);
-    assert_eq!(h.totals().count(), 0, "one blow twice over is one blow");
+    assert_eq!(h.run(), None, "one blow twice over is one blow");
     w.frame += LIFE + HANG + 5;
     h.frame(&w, 0, 60);
     assert_eq!(up(&h).len(), 0);
@@ -495,38 +491,6 @@ fn only_the_blow_that_kills_is_a_kill_and_once() {
     assert_eq!(up(&h).iter().filter(|d| d.amount == 12).count(), 2);
 }
 
-/// The total is over its bar wherever the creature is: with its crown over
-/// the top of the screen, and under the player's own corner. The room for it
-/// is left whether or not one is showing, so the bar is in one place.
-#[test]
-fn a_total_is_always_over_its_bar_and_on_the_screen() {
-    use view::bars::{self, Projected, SLOTS};
-    use view::hits::{JUMP, TOTAL_MOST, TOTAL_ROOM};
-    let size = [1280.0, 760.0];
-    let w = hunt();
-    let creatures = bars::collect(&w, &w, 1.0);
-    let fills = bars::Memory::default().update(1, &creatures);
-    for crown in [[640.0, -300.0], [100.0, 20.0], [100.0, 170.0]] {
-        let mut seen: [Option<Projected>; SLOTS] = [None; SLOTS];
-        seen[0] = Some(Projected {
-            crown: Some(crown),
-            lo: [crown[0] - 60.0, crown[1]],
-            hi: [crown[0] + 60.0, 400.0],
-            away: 8.0,
-        });
-        let laid = bars::layout_under(TOTAL_ROOM, bars::SLIM, size, &creatures, &fills, &seen);
-        let bar = laid[0].expect("a bar");
-        let tall = TOTAL_MOST * (1.0 + JUMP);
-        let [x, y] = bars::over(&bar, tall, 1.0);
-        let (top, foot) = (y - tall * 0.5, y + tall * 0.5);
-        assert!(foot <= bar.y, "{crown:?}: it lies on the bar");
-        assert!(top >= 0.0, "{crown:?}: off the screen at {top}");
-        if x < bars::HUD[0] {
-            assert!(top >= bars::HUD[1], "{crown:?}: over the player's own");
-        }
-    }
-}
-
 /// A body the simulation says was struck special has a "!" number, and no
 /// other body's is (`sim::special`).
 #[test]
@@ -548,14 +512,14 @@ fn a_special_blow_is_a_special_number_on_any_body() {
 }
 
 /// The marks a finisher spent are five numbers in the one stream every number
-/// is in, out of the same spot, a gap apart, each bigger than the last, the
-/// fifth a "!" (the owner, 2026-12-26: "All numbers are part of the
+/// is in, out of the same spot, a gap apart, the same but the
+/// fifth, a "!" (the owner, 2026-12-26: "All numbers are part of the
 /// waterfall").
 #[test]
 fn a_cash_ins_marks_join_the_one_stream() {
     use sim::pops::Pop;
     let mut w = World::with_classes([Class::ShadowReaver, Class::Bulwark]);
-    w.pops[0] = Pop::new(0, 1, 100, 400, 5, 0, sim::Fx::ONE).unwrap();
+    w.pops[0] = Pop::new(0, 1, 5, 0).unwrap();
     let mut h = Hits::default();
     h.frame(&w, 0, 60);
     let mut said = Vec::new();
@@ -572,24 +536,43 @@ fn a_cash_ins_marks_join_the_one_stream() {
             a.hop[0] > b.hop[0],
             "the older is further along the one path"
         );
-        assert!(b.amount > a.amount);
-        assert!(b.weight > a.weight && !a.heavy && !b.heavy);
+        assert!(!a.heavy && !b.heavy);
     }
+    for pair in said[..4].windows(2) {
+        assert_eq!(pair[0].amount, pair[1].amount, "the same number");
+        assert_eq!(pair[0].size(METRE), pair[1].size(METRE), "and size");
+    }
+    assert!(said[4].amount > said[3].amount);
+    assert!(said[4].size(METRE) > said[3].size(METRE));
     assert!(said[4].special && !said[3].special);
     // Counted once each, however the frames are shown again.
     h.frame(&w, 0, 60);
     assert_eq!(up(&h).len(), 5);
-    let total = h.totals().next().unwrap();
+    let total = h.run().unwrap();
     let pops: i32 = said.iter().map(|d| d.amount).sum();
     assert_eq!(total.amount, pops);
 }
 
-/// The running total is a second place for numbers: only when asked for.
+/// **One total, the watching player's own**: every body they hurt is in it,
+/// a change of target does not break it, and nothing another seat deals is.
 #[test]
-fn the_total_is_off_unless_asked_for() {
-    for word in ["both", "stream", "body", "off", "rise"] {
-        assert!(!Show::parse(word).total(), "{word}");
-    }
-    let total = Show::parse("total");
-    assert!(total.total() && total.numbers() && total.body());
+fn the_run_is_everything_this_player_dealt_and_nothing_else() {
+    let (mut w, mut h) = (hunt(), Hits::default());
+    h.frame(&w, 0, 60);
+    let step = |w: &mut World, h: &mut Hits, by: usize, amount: u16| {
+        w.frame += 5;
+        w.dealt[by] = w.dealt[by].wrapping_add(amount);
+        h.frame(w, 0, 60);
+    };
+    step(&mut w, &mut h, 0, 10);
+    step(&mut w, &mut h, 1, 500);
+    step(&mut w, &mut h, 0, 20);
+    assert_eq!(h.run().unwrap().amount, 30);
+    // It goes past what the count holds without losing anything.
+    w.dealt[0] = u16::MAX - 2;
+    w.frame += TOTAL_STAND + 1;
+    h.frame(&w, 0, 60);
+    step(&mut w, &mut h, 0, 10);
+    step(&mut w, &mut h, 0, 10);
+    assert_eq!(h.run().unwrap().amount, 20);
 }

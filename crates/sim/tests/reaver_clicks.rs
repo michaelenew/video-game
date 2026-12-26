@@ -688,7 +688,7 @@ fn popping(w: &World) -> i32 {
     w.pops
         .iter()
         .filter(|p| p.pending())
-        .map(|p| i32::from(p.total))
+        .map(|p| p.total())
         .sum()
 }
 
@@ -717,25 +717,21 @@ fn only_the_finishers_cash_the_tally() {
         }
     }
     let m = sim::moves::get(Class::ShadowReaver, r::REAVE);
+    let marks = 4 * t::mark_pop_worth() + t::mark_pop_fifth();
     assert!(
-        first > m.damage * 5,
-        "a full tally on the sweet spot: {first} from a {} cut",
+        first >= m.damage + marks,
+        "a full tally: {first} from a {} cut and {marks} of marks",
         m.damage
     );
     assert_eq!(w.players[1].marks, 0, "and spent");
 }
 
+/// The fifth is what holding off buys: more than a mark, and by a lot (the
+/// owner, 2026-12-26: a small fixed number a mark, the fifth a "!"). Until
+/// then each mark was worth more than the one before it.
 #[test]
-fn each_mark_is_worth_more_than_the_last() {
-    let steps: Vec<i32> = (0..=t::mark_cap())
-        .map(|m| sim::shadow::cash_multiple(m).raw())
-        .collect();
-    for pair in steps.windows(3) {
-        assert!(
-            pair[2] - pair[1] > pair[1] - pair[0],
-            "the tally's steps do not grow: {steps:?}"
-        );
-    }
+fn the_fifth_mark_is_worth_more_than_any_other() {
+    assert!(t::mark_pop_fifth() >= t::mark_pop_worth() * 2);
 }
 
 #[test]

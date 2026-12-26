@@ -454,7 +454,7 @@ fn knock_touch(field: &mut Field, players: &mut [Player; MAX_PLAYERS]) {
                 .mul(Fx::from_int(t::bolt_knock_damage_per_speed()))
                 .to_int()
                 .max(0);
-            p.wound(dmg);
+            crate::credit::seen(owner as usize, p.wound(dmg));
             p.action = Action::Stagger {
                 left: t::bolt_knock_stagger(),
             };
@@ -1177,7 +1177,7 @@ pub fn touch(players: &mut [Player; MAX_PLAYERS]) {
                 && stone.lit % t::effect_tick_frames().max(1) == 0
                 && p.pos.y.sub(stone.top()).abs().raw() <= arena::SKIN.raw()
             {
-                p.wound(t::lit_stone_burn());
+                crate::credit::seen(owner as usize, p.wound(t::lit_stone_burn()));
             }
             match stone.phase() {
                 // The churn is felt through the floor, so jumping clears it.
@@ -1197,7 +1197,7 @@ pub fn touch(players: &mut [Player; MAX_PLAYERS]) {
                         continue;
                     }
                     stone.struck.set(i);
-                    p.wound(t::stone_erupt_damage());
+                    crate::credit::seen(owner as usize, p.wound(t::stone_erupt_damage()));
                     p.action = Action::Stagger {
                         left: t::stone_erupt_stagger(),
                     };

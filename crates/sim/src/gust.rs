@@ -472,9 +472,12 @@ pub fn step(
                 continue;
             }
             Some(Contact::Bred { slot: which, dist }) => {
-                prey.bred
-                    .pool
-                    .hurt_at(which, worth(leg.at(dist)), leg.at(dist));
+                crate::credit::seen(
+                    shot.owner as usize,
+                    prey.bred
+                        .pool
+                        .hurt_at(which, worth(leg.at(dist)), leg.at(dist)),
+                );
                 if burst_radius.is_some() {
                     burst_at(leg.at(dist), None);
                 }
@@ -483,14 +486,17 @@ pub fn step(
             }
             Some(Contact::Critter { index, dist }) => {
                 let along = V3::new(shot.dir.x, Fx::ZERO, shot.dir.z).normalized();
-                pack::hurt(
-                    prey.pack,
-                    prey.critters,
-                    index,
-                    worth(leg.at(dist)),
-                    along,
-                    m.knockback.mul(swell),
-                    Fx::ZERO,
+                crate::credit::seen(
+                    shot.owner as usize,
+                    pack::hurt(
+                        prey.pack,
+                        prey.critters,
+                        index,
+                        worth(leg.at(dist)),
+                        along,
+                        m.knockback.mul(swell),
+                        Fx::ZERO,
+                    ),
                 );
                 if burst_radius.is_some() {
                     burst_at(leg.at(dist), None);

@@ -23,6 +23,7 @@ pub mod class;
 pub mod climb;
 pub mod course;
 pub mod coursecheck;
+mod credit;
 pub mod critcheck;
 pub mod critter;
 pub mod crowd;

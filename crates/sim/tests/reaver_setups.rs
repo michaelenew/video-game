@@ -178,16 +178,20 @@ fn gallows_cashes_less_than_the_reave_but_leaves_part_of_the_tally() {
     let kept = (4 * t::gallows_keeps() / 100) as u8;
     assert!(kept > 0, "a Gallows that keeps nothing is the Reave");
     assert_eq!(w.players[1].marks, kept, "it did not carry the rest");
+    // Its own damage, and a mark's worth for each it spent.
     let m = sim::moves::get(Class::ShadowReaver, r::GALLOWS);
-    let full = Fx::from_int(m.damage)
-        .mul(shadow::cash_multiple(4))
-        .to_int();
+    let popping: i32 = w
+        .pops
+        .iter()
+        .filter(|p| p.pending())
+        .map(|p| p.total())
+        .sum();
+    let marks = i32::from(4 - kept) * t::mark_pop_worth();
     assert!(
-        hurt(&w) < full,
-        "paid the whole bonus ({} of {full}) and kept marks too",
+        hurt(&w) + popping >= m.damage && hurt(&w) + popping <= m.damage + marks,
+        "{} and {popping} to come",
         hurt(&w)
     );
-    assert!(hurt(&w) > m.damage, "paid no bonus at all");
 }
 
 // ---------------------------------------------------------------------------

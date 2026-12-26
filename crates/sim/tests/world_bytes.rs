@@ -47,6 +47,7 @@ fn the_snapshot_by_field() {
         bred,
         pops,
         special,
+        dealt,
         loose,
         picked,
         morphs,

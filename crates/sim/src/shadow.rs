@@ -988,21 +988,6 @@ pub fn echo_of(victim: &mut Player) -> i32 {
     echo
 }
 
-/// What a finisher that spends `marks` is worth, as a multiple of itself:
-/// one, plus `mark_worth` a mark, plus `mark_curve` for each mark squared.
-///
-/// **Each mark is worth more than the one before** (2026-10-12, from play:
-/// "consuming 4 to 5 stacks should get relatively more damage than going 3
-/// to 4"): the square is what makes holding off for the last mark the play,
-/// and the poke-into-assassinate combo a thing to master rather than a
-/// thing to spam.
-pub fn cash_multiple(marks: u8) -> Fx {
-    let m = Fx::from_int(marks as i32);
-    Fx::ONE
-        .add(t::mark_worth().mul(m))
-        .add(t::mark_curve().mul(m).mul(m))
-}
-
 /// Is this a full tally -- the one that also staggers?
 pub fn full_tally(marks: u8) -> bool {
     marks >= t::mark_cap()

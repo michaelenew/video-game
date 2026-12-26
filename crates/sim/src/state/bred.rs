@@ -268,7 +268,7 @@ impl World {
                 let share = self.soak_swing(&attacker, box_out.flat_nearest(l.pos()));
                 let worth = crate::water::worth(worth, share);
                 let met = self.bred_met(slot, &box_out);
-                let dealt = self.bred.hurt_at(slot, worth, met);
+                let dealt = crate::credit::seen(i, self.bred.hurt_at(slot, worth, met));
                 if dealt > 0 && on_the_beat(&attacker) {
                     self.special |= special::bred(slot);
                 }
@@ -668,7 +668,7 @@ impl World {
                 EffectReach::Slab(..) => effect.pos,
             };
             let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
-            let dealt = self.bred.hurt_at(slot, raw, from);
+            let dealt = crate::credit::seen(owner, self.bred.hurt_at(slot, raw, from));
             if dealt > 0 && effect.spills_nothing() {
                 self.credit(effect.owner, dealt);
             }

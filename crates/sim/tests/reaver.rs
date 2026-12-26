@@ -1994,7 +1994,7 @@ fn popping(w: &World) -> i32 {
     w.pops
         .iter()
         .filter(|p| p.pending())
-        .map(|p| i32::from(p.total))
+        .map(|p| p.total())
         .sum()
 }
 
@@ -2005,10 +2005,7 @@ fn any_hit_of_hers_on_a_marked_target_spends_the_marks() {
     let marks = t::mark_cap() - 1;
     let mut w = face_to_face(marks);
     let dealt = first_blow(&mut w, L);
-    let want = Fx::from_int(poke.damage)
-        .mul(sim::shadow::cash_multiple(marks))
-        .to_int();
-    assert_eq!(dealt, poke.damage, "the blow is its own worth");
+    let want = poke.damage + i32::from(marks) * t::mark_pop_worth();
     let cashed = dealt + popping(&w);
     assert_eq!(cashed, want, "the cash-in comes to {cashed}, not {want}");
     assert!(cashed > poke.damage, "spending the marks was worth nothing");
@@ -2225,9 +2222,13 @@ fn a_cash_in_lands_on_the_creature_too() {
         "the Reaping does not know how thick the part is"
     );
     assert!(plain > 0, "fixture: she never reached the creature");
-    assert!(
-        cashed > plain * 2,
-        "a full tally cashed on the creature for {cashed} against a plain {plain}"
+    let marks = i32::from(t::mark_cap() - 1) * t::mark_pop_worth() + t::mark_pop_fifth();
+    assert_eq!(
+        cashed,
+        plain
+            + t::creature_worth(Class::ShadowReaver, t::mark_pop_worth()) * 4
+            + t::creature_worth(Class::ShadowReaver, t::mark_pop_fifth()),
+        "a full tally cashed on the creature for {cashed} against a plain {plain} and {marks} of marks"
     );
     assert_eq!(left, 0, "the cash-in did not spend the creature's marks");
 }

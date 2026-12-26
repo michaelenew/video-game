@@ -1998,6 +1998,11 @@ pub struct World {
     /// Which bodies a special blow landed on in the frame just stepped
     /// (`crate::special`). Only to be shown.
     pub special: u64,
+    /// **What each seat's doing has taken off others**, a count that only
+    /// goes up and wraps (`crate::credit`). Only the picture reads it, taking
+    /// the difference; it decides nothing, so it is **not in the checksum**.
+    /// In the snapshot, so that a rollback puts it back.
+    pub dealt: [u16; MAX_PLAYERS],
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
     /// Which creatures were alive at the end of the last valley frame, a bit
@@ -2096,6 +2101,7 @@ impl World {
             bred: crate::breed::world::Pool::NONE,
             pops: Default::default(),
             special: 0,
+            dealt: [0; MAX_PLAYERS],
             loose: [None; crate::keep::LOOSE],
             living: 0,
             picked: [None; MAX_PLAYERS],
@@ -3698,6 +3704,16 @@ impl World {
         // rollback's load the live store is another world's.
         crate::oven::adopt(&self.edits);
         self.special = 0;
+        // What each seat has dealt goes on counting, whatever this frame
+        // makes of the world (a trip replaces it).
+        let dealt = self.dealt;
+        crate::credit::clear();
+        self.advance_frame(wire, due);
+        let new = crate::credit::frame();
+        self.dealt = std::array::from_fn(|i| dealt[i].wrapping_add(new[i]));
+    }
+
+    fn advance_frame<const N: usize>(&mut self, wire: [Input; N], due: &[crate::crowd::Aggregate]) {
         self.follow_the_crowd();
         self.crowd.feed(due);
         // Nobody in a seat, nothing from it: not a press, not a trip. A seat
@@ -4906,12 +4922,12 @@ impl World {
                     // whoever it lands on. A no-op for every other blow in the
                     // game, and for anybody carrying no marks.
                     let cash = cash_the_tally(&mut self.players, attacker, defender, &hit);
-                    let staggers = cash.is_some_and(|(_, full, _)| full);
+                    let staggers = cash.is_some_and(|(_, full)| full);
                     let room = self.room_to_pop(0);
-                    let cash = cash.and_then(|(pop, _, whole)| {
+                    let cash = cash.and_then(|(pop, _)| {
                         if !room {
-                            // No place: the whole cash-in in this one blow.
-                            hit.damage = whole;
+                            // No place: the marks land with this one blow.
+                            hit.damage += pop.raw_total();
                         }
                         room.then_some(pop)
                     });
@@ -4923,7 +4939,7 @@ impl World {
                     } else {
                         hit.damage.min(snapshot[defender].health)
                     };
-                    let held = cash.map_or(0, |pop| i32::from(pop.total));
+                    let held = cash.map_or(0, |pop| pop.total());
                     apply_hit_holding(&mut self.players[defender], hit, held);
                     if let Some(pop) = cash {
                         self.set_popping(pop);
@@ -5018,7 +5034,10 @@ impl World {
                                     Some(defender),
                                     0,
                                 );
-                                spilt += self.players[defender].wound(bonus);
+                                spilt += crate::credit::seen(
+                                    attacker,
+                                    self.players[defender].wound(bonus),
+                                );
                             }
                             self.spill_under(
                                 attacker as u8,
@@ -5661,8 +5680,14 @@ impl World {
                 h.write_u32(d as u32);
             }
         }
-        // Only while something is popping, for the same reason. `special` is
-        // not here: it is worked out afresh each frame from what is.
+        // Only while something is popping, for the same reason.
+        //
+        // **`special` and `dealt` are left out on purpose.** Both are only for
+        // the picture: nothing in a step reads either to decide anything
+        // (`dealt` is read only to be added to, at the end of
+        // `advance_with`), so two machines that agree on the rest agree on
+        // them, and hashing them would move pins for nothing. A step that
+        // comes to read one must hash it from that day.
         if self.pops.iter().any(|p| !p.empty()) {
             h.write_u32(0x706f_7073);
             for p in &self.pops {
@@ -6723,7 +6748,7 @@ fn purge_the_fighter(
     }
     players[victim].curse = dual::NO_CURSE;
     players[victim].curse_clock = 0;
-    let dealt = players[victim].wound(dual::purge_damage(n, power));
+    let dealt = crate::credit::seen(by, players[victim].wound(dual::purge_damage(n, power)));
     let q = &mut players[victim];
     if dual::purge_staggers(n) && !q.untouchable() && q.health > 0 {
         let stagger = t::purge_stagger().max(1);
@@ -6879,6 +6904,12 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
 /// (`crate::pops`): it throws and stuns as the whole of it would, and takes
 /// its own share of the health.
 fn apply_hit_holding(defender: &mut Player, hit: Hit, held: i32) {
+    let (by, before) = (usize::from(hit.by), defender.health);
+    take_the_hit(defender, hit, held);
+    crate::credit::seen(by, before - defender.health);
+}
+
+fn take_the_hit(defender: &mut Player, hit: Hit, held: i32) {
     // **The Clash** (exploration 0015, C7): a blow that meets a Champion's
     // heavy one takes nothing from him. Here, where every blow in the game
     // lands on a fighter, so every attack there is -- a species' own, a
@@ -8172,7 +8203,7 @@ impl World {
                 let worth = Fx::from_int(t::shoulder_damage())
                     .mul(preying(p.class, false))
                     .to_int();
-                self.bred.hurt_at(slot, worth, at);
+                crate::credit::seen(i, self.bred.hurt_at(slot, worth, at));
                 freeze(&mut self.players[i], t::shoulder_freeze());
                 struck = true;
             }
@@ -15995,7 +16026,7 @@ impl World {
                 (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
             {
                 let met = self.bred_met(slot, &box_out);
-                self.bred.hurt_at(slot, raw, met);
+                crate::credit::seen(owner, self.bred.hurt_at(slot, raw, met));
                 return true;
             }
         }
@@ -16068,7 +16099,7 @@ impl World {
                 let raw = Fx::from_int(m.damage)
                     .mul(preying(Class::ShadowReaver, false))
                     .to_int();
-                self.bred.hurt_at(slot, raw, ghost.pos);
+                crate::credit::seen(owner, self.bred.hurt_at(slot, raw, ghost.pos));
                 shadow::mark_cut(&mut self.players[owner], victim);
             }
         }
@@ -16133,17 +16164,13 @@ impl World {
     }
 }
 
-/// Spend the marks on `defender` if this blow is the Reaver's own: what they
-/// add is handed back to pop after it (`crate::pops`), with whether it was a
-/// full tally -- the one that also staggers. The blow keeps its own worth.
+/// Spend the marks on `defender` if this blow is the Reaver's own: they are
+/// handed back to pop after it (`crate::pops`), with whether it was a full
+/// tally -- the one that also staggers. The blow keeps its own worth.
 ///
 /// **Only her finishers cash** (2026-10-12): the Reave, the Plunge and
-/// Gallows -- `moves::reaver::cashes`. Every one of them landing on a marked
-/// target multiplies by the marks and clears them; the shadow's blades put
-/// them on, the finishers take them off. Until 2026-10-12 any hit of hers
-/// cashed, so a poke spent the tally a poke had built and going in was
-/// worth nothing extra; from play, "the pattern should be low damage into a
-/// high, super impactful burst with the lclick moves". The copies are not her body -- they go through
+/// Gallows -- `moves::reaver::cashes`. The shadow's blades put marks on, the
+/// finishers take them off. The copies are not her body -- they go through
 /// `echo_cuts_the_other_fighter` and mark rather than spend, or the tally
 /// could never climb past one. **Blocked or parried, nothing is spent**: it
 /// was not a hit, and the tally stays on him. That is the counterplay the pips
@@ -16153,7 +16180,7 @@ fn cash_the_tally(
     attacker: usize,
     defender: usize,
     hit: &Hit,
-) -> Option<(pops::Pop, bool, i32)> {
+) -> Option<(pops::Pop, bool)> {
     let marks = players[defender].marks;
     let finisher = players[attacker]
         .action
@@ -16168,31 +16195,25 @@ fn cash_the_tally(
         return None;
     }
     let gallows = players[attacker].action.attack_kind() == Some(moves::reaver::GALLOWS);
-    let (multiple, pays, kept) = cash_terms(marks, gallows);
-    let full = Fx::from_int(hit.damage).mul(multiple).to_int();
+    let kept = marks_kept(marks, gallows);
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     // The burst is sized by what was spent, not what is left.
     players[defender].cashed = marks - kept;
     players[defender].cashed_for = shadow::PICTURE_FOR;
-    let pop = pops::Pop::new(attacker, defender, hit.damage, full, marks, kept, pays)?;
-    Some((pop, shadow::full_tally(marks), full))
+    let pop = pops::Pop::new(attacker, defender, marks, kept)?;
+    Some((pop, shadow::full_tally(marks)))
 }
 
-/// What a finisher does with `marks`: the multiple the whole cash-in comes to,
-/// the share of the bonus paid, and the marks left on the body.
-///
-/// **Each finisher cashes differently** (2026-12-15, 0040). The Reave and the
-/// Plunge spend the lot for the burst. Gallows pays a share of the bonus and
-/// leaves some of the tally on him: the drive up carries it.
-fn cash_terms(marks: u8, gallows: bool) -> (Fx, Fx, u8) {
-    let burst = shadow::cash_multiple(marks);
-    if !gallows {
-        return (burst, Fx::ONE, 0);
+/// What a finisher leaves of `marks` on the body. The Reave and the Plunge
+/// spend the lot; Gallows leaves some of the tally on him, and the drive up
+/// carries it (2026-12-15, 0040).
+fn marks_kept(marks: u8, gallows: bool) -> u8 {
+    if gallows {
+        (marks as i32 * t::gallows_keeps() / 100) as u8
+    } else {
+        0
     }
-    let pays = t::gallows_pays();
-    let kept = (marks as i32 * t::gallows_keeps() / 100) as u8;
-    (Fx::ONE.add(burst.sub(Fx::ONE).mul(pays)), pays, kept)
 }
 
 /// **A shadow-blade attack marks each body once** (2026-10-12): the first
@@ -16517,7 +16538,7 @@ impl World {
             }
             let echo = shadow::echo_of(&mut self.players[i]);
             let p = &mut self.players[i];
-            p.wound(echo);
+            crate::credit::seen(by, p.wound(echo));
             p.sentence_hp = p.health;
             if p.health > 0 {
                 for _ in 0..t::sentence_marks() {
@@ -16563,7 +16584,10 @@ impl World {
             if self.players[i].bleeding % t::bleed_tick() != 0 {
                 continue;
             }
-            let dealt = self.players[i].wound(self.bleed_tick_of(owner));
+            let dealt = crate::credit::seen(
+                owner as usize,
+                self.players[i].wound(self.bleed_tick_of(owner)),
+            );
             let class = self.players[owner].class;
             self.spill_under(owner as u8, class, moves::blood::CAST, &p, dealt);
         }
@@ -18289,7 +18313,7 @@ impl World {
             .to_int();
         let at = water_shots::middle(&self.players[victim]);
         let damage = crate::water::worth(damage, self.soak_effect(effect, at));
-        let dealt = self.players[victim].wound(damage);
+        let dealt = crate::credit::seen(effect.owner as usize, self.players[victim].wound(damage));
         let owed = effect.leeched(dealt);
         self.players[effect.owner as usize].heal(owed);
     }
@@ -18377,7 +18401,8 @@ impl World {
                     Some(victim),
                     effect.age,
                 );
-                dealt += self.players[victim].wound(bonus);
+                dealt +=
+                    crate::credit::seen(effect.owner as usize, self.players[victim].wound(bonus));
             }
             if !effect.spills_nothing() {
                 self.spill_under(effect.owner, effect.class, effect.slot, &p, dealt);
@@ -18483,14 +18508,17 @@ impl World {
         let body = self.critters[c];
         let away = body.pos.sub(from);
         let away = V3::new(away.x, Fx::ZERO, away.z).normalized();
-        let dealt = pack::hurt(
-            &mut self.pack,
-            &mut self.critters,
-            c,
-            raw,
-            away,
-            Fx::ZERO,
-            Fx::ZERO,
+        let dealt = crate::credit::seen(
+            effect.owner as usize,
+            pack::hurt(
+                &mut self.pack,
+                &mut self.critters,
+                c,
+                raw,
+                away,
+                Fx::ZERO,
+                Fx::ZERO,
+            ),
         );
         if dealt > 0 && effect.spills_nothing() {
             self.credit(effect.owner, dealt);
@@ -21104,7 +21132,8 @@ impl World {
             }
             if !vines.already_hit(0, j) {
                 vines.take_hit(0, j);
-                let dealt = self.players[j].wound(vines.banked);
+                let dealt =
+                    crate::credit::seen(vines.owner as usize, self.players[j].wound(vines.banked));
                 self.spill(vines.owner, vines.class, vines.slot, q.pos, dealt);
                 self.players[vines.owner as usize].heal(vines.leeched(dealt));
                 self.players[j].bleed(vines.owner, t::bleed_lasts());
@@ -21498,7 +21527,7 @@ impl World {
             if self.players[who].action.invulnerable() {
                 return 0;
             }
-            let dealt = self.players[who].wound(x);
+            let dealt = crate::credit::seen(owner, self.players[who].wound(x));
             let floor = self.players[who].pos;
             self.spill(owner as u8, th.class, th.slot, floor, dealt);
             return dealt;
@@ -21549,7 +21578,7 @@ impl World {
             if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
                 return 0;
             }
-            let dealt = self.bred.hurt_at(slot, x, th.pos);
+            let dealt = crate::credit::seen(owner, self.bred.hurt_at(slot, x, th.pos));
             if dealt > 0 {
                 let at = self.bred.live[slot].pos();
                 self.spill(
@@ -21569,14 +21598,17 @@ impl World {
         let body = self.critters[c];
         let away =
             V3::new(body.pos.x.sub(th.pos.x), Fx::ZERO, body.pos.z.sub(th.pos.z)).normalized();
-        let dealt = pack::hurt(
-            &mut self.pack,
-            &mut self.critters,
-            c,
-            x,
-            away,
-            Fx::ZERO,
-            Fx::ZERO,
+        let dealt = crate::credit::seen(
+            owner,
+            pack::hurt(
+                &mut self.pack,
+                &mut self.critters,
+                c,
+                x,
+                away,
+                Fx::ZERO,
+                Fx::ZERO,
+            ),
         );
         if dealt > 0 {
             self.spill(
@@ -21664,7 +21696,7 @@ impl World {
             {
                 continue;
             }
-            let dealt = self.players[i].wound(m.damage);
+            let dealt = crate::credit::seen(owner as usize, self.players[i].wound(m.damage));
             self.players[i].slow(t::plague_tick().saturating_add(10), t::plague_slow());
             self.spill(owner, effect.class, effect.slot, effect.pos, dealt);
         }
@@ -22201,7 +22233,10 @@ impl World {
             if n > 0 && ticks && self.players[v].health > 0 {
                 let by = dual::cursed_by(curse).min(MAX_PLAYERS - 1);
                 let hurt = dual::curse_tick_damage(n, dual::curse_power(&self.players[by]));
-                let dealt = self.players[v].wound(hurt);
+                let dealt = crate::credit::seen(
+                    if by == v { MAX_PLAYERS } else { by },
+                    self.players[v].wound(hurt),
+                );
                 if by != v {
                     self.players[by].heal(dealt * t::curse_drains() / 100);
                 }
@@ -22633,7 +22668,7 @@ impl World {
             if self.effects_reach(i, owner)
                 && column.contains(foot, p.pos, t::body_radius(), t::body_height())
             {
-                self.players[i].wound(damage);
+                crate::credit::seen(owner as usize, self.players[i].wound(damage));
             }
         }
         for beast in self.monsters.iter_mut().flatten() {
@@ -22647,14 +22682,17 @@ impl World {
         for i in 0..crate::critter::MAX_CRITTERS {
             let c = self.critters[i];
             if c.alive() && column.contains(foot, c.pos, Fx::ZERO, Fx::ONE) {
-                pack::hurt(
-                    &mut self.pack,
-                    &mut self.critters,
-                    i,
-                    damage,
-                    V3::ZERO,
-                    Fx::ZERO,
-                    Fx::ZERO,
+                crate::credit::seen(
+                    owner as usize,
+                    pack::hurt(
+                        &mut self.pack,
+                        &mut self.critters,
+                        i,
+                        damage,
+                        V3::ZERO,
+                        Fx::ZERO,
+                        Fx::ZERO,
+                    ),
                 );
             }
         }
@@ -22680,7 +22718,10 @@ impl World {
                 && slab.contains(effect.pos, p.pos, t::body_radius(), t::body_height())
             {
                 effect.take_hit(2, i);
-                self.players[i].wound(t::draft_fire_burn());
+                crate::credit::seen(
+                    effect.owner as usize,
+                    self.players[i].wound(t::draft_fire_burn()),
+                );
             }
         }
         // Creatures and critters on the column's first burning frame only:
@@ -22947,6 +22988,7 @@ impl World {
                     if matches!(guarded, pack::Guarded::Bounces { .. }) {
                         continue;
                     }
+                    crate::credit::seen(owner, damage.min(body.health as i32));
                     pack::struck(
                         &mut brain,
                         &mut self.critters,
@@ -23020,7 +23062,7 @@ impl World {
                     met.creatures.set(Met::BRED_AT + slot);
                     hit = true;
                     let met = self.bred_met(slot, &volume);
-                    self.bred.hurt_at(slot, damage, met);
+                    crate::credit::seen(owner, self.bred.hurt_at(slot, damage, met));
                 }
             }
 
@@ -23277,7 +23319,7 @@ impl World {
                     m.knockback.abs(),
                     m.launch.max(Fx::ZERO),
                 );
-                let dealt = before.min(worth).max(0);
+                let dealt = crate::credit::seen(i, before.min(worth).max(0));
                 if dealt > 0 && on_the_beat(&attacker) {
                     self.special |= special::critter(c);
                 }
@@ -23460,17 +23502,13 @@ impl World {
             let full = finisher && shadow::full_tally(beast.marks);
             let gallows = finisher && kind == moves::reaver::GALLOWS;
             let marks = if finisher { beast.marks } else { 0 };
-            let (cash, pays, kept) = if marks > 0 {
-                cash_terms(marks, gallows)
-            } else {
-                (Fx::ONE, Fx::ONE, 0)
-            };
+            let kept = marks_kept(marks, gallows);
+            let pop = pops::Pop::new(i, MAX_PLAYERS + slot, marks, kept);
             let sweet = reave_sweet(&attacker, kind, &box_out, |c, r| {
                 beast.part_struck(c, r, attacker.hurt_height()).is_some()
             });
             let raw = Fx::from_int(bulwark::slam_damage(&attacker, kind, m.damage))
                 .mul(preying(attacker.class, beast.disabled()))
-                .mul(cash)
                 .mul(sweet)
                 .mul(true_link_mul(&attacker))
                 .mul(Fx::ONE.add(spent_share_of(&attacker, kind)))
@@ -23485,17 +23523,21 @@ impl World {
             let raw = raw + self.stain_bonus(i, &m, box_out.from, box_out.to, None, 0);
             // Asked of its guard first, from where the swing comes from:
             // the same point the fighters' guard is handed.
-            // A cash-in weighs on it whole -- strain, poise, a leg's own
-            // health -- and takes only the blow's own share of its health
-            // here; the marks' share pops after (`crate::pops`).
-            // With no place to pop it from, the cash-in is one blow and
-            // takes the whole of the health at once.
+            // **The blow weighs what its marks will take** -- strain, poise, a
+            // leg's own health -- and takes only its own damage here; theirs
+            // pops after (`crate::pops`). With no place to pop them from they
+            // land with the blow.
             let queued = cashed_on_it.iter().flatten().count();
-            let room = marks > 0 && self.room_to_pop(queued);
-            let (dealt, whole, guarded) = beast.take_blow_sharing(
+            let room = self.room_to_pop(queued);
+            let (raw, weight, pop) = match pop {
+                Some(pop) if room => (raw, pop.total(), Some(pop)),
+                Some(pop) => (raw + pop.raw_total(), 0, None),
+                None => (raw, 0, None),
+            };
+            let (dealt, guarded) = beast.take_blow_weighing(
                 part,
                 raw,
-                if room { cash } else { Fx::ONE },
+                weight,
                 &monster::Blow {
                     from: attacker.pos,
                     unblockable: m.unblockable,
@@ -23504,12 +23546,7 @@ impl World {
                     kind,
                 },
             );
-            // Set popping once this animal is back in the world, below: with
-            // no place free an older cash-in is paid out, maybe on this one.
-            let pop = (room && !guarded.turned())
-                .then(|| pops::Pop::new(i, MAX_PLAYERS + slot, dealt, whole, marks, kept, pays))
-                .flatten();
-            if let Some(pop) = pop {
+            if let Some(pop) = pop.filter(|_| !guarded.turned()) {
                 cashed_on_it[i] = Some(pop);
             }
             if dealt > 0 && on_the_beat(&attacker) {
@@ -23525,7 +23562,10 @@ impl World {
             // The momentum he carries hurts it more and weighs nothing: its
             // share goes on after the blow, past the strain (`take_extra`).
             let dealt = dealt
-                + beast.take_extra(Fx::from_int(dealt).mul(carried_share(&attacker)).to_int());
+                + crate::credit::seen(
+                    i,
+                    beast.take_extra(Fx::from_int(dealt).mul(carried_share(&attacker)).to_int()),
+                );
             confirm_chain(&mut self.players[i], guarded.turned() || dealt <= 0);
             if dealt > 0 && !guarded.turned() {
                 freeze_on_the_creature(&mut self.players[i], &mut beast, &attacker, &m);

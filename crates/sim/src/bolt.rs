@@ -254,22 +254,28 @@ pub fn step(
                 continue;
             }
             Some(Contact::Bred { slot: which, dist }) => {
-                prey.bred
-                    .pool
-                    .hurt_at(which, worth(leg.at(dist)), leg.at(dist));
+                crate::credit::seen(
+                    bolt.owner as usize,
+                    prey.bred
+                        .pool
+                        .hurt_at(which, worth(leg.at(dist)), leg.at(dist)),
+                );
                 *slot = None;
                 continue;
             }
             Some(Contact::Critter { index, dist }) => {
                 let along = V3::new(shot.dir.x, Fx::ZERO, shot.dir.z).normalized();
-                pack::hurt(
-                    prey.pack,
-                    prey.critters,
-                    index,
-                    worth(leg.at(dist)),
-                    along,
-                    t::fire_bolt_knockback(),
-                    Fx::ZERO,
+                crate::credit::seen(
+                    bolt.owner as usize,
+                    pack::hurt(
+                        prey.pack,
+                        prey.critters,
+                        index,
+                        worth(leg.at(dist)),
+                        along,
+                        t::fire_bolt_knockback(),
+                        Fx::ZERO,
+                    ),
                 );
                 *slot = None;
                 continue;

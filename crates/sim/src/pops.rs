@@ -3,12 +3,25 @@
 //! that waterfall effect, and the 5th needs to be a ! Number to show it's
 //! special, needs to do more damage than the others").
 //!
-//! A finisher that spends marks lands its own blow at its own worth, and what
-//! the marks add lands after it, a mark at a time, `tuning::mark_pop_gap`
-//! frames apart, lowest mark first. Each is worth what that mark adds to the
-//! cash-in (`shadow::cash_multiple`), so each is worth more than the one
-//! before, and the mark that filled the tally is worth
-//! `tuning::mark_pop_fifth` of its share and is [`Pop::special`].
+//! A finisher that spends marks lands its own blow at its own worth, and the
+//! marks pop after it, one at a time, `tuning::mark_pop_gap` frames apart.
+//!
+//! **A mark is a small fixed number, the same each time** (the owner,
+//! 2026-12-26: "Make marks a small fixed number, same each time. The popped
+//! marks will power abilities, and I don't want to overburden the mechanic
+//! right now or over-incentivize going for the most damaging finisher every
+//! time"): `tuning::mark_pop_worth`, whatever blow spent it, and
+//! `tuning::mark_pop_fifth` for the fifth of a cash-in, which is
+//! [`Pop::special`]. Nothing of the blow's own damage is in it. A pop meets
+//! the body as any damage does -- a creature takes the Reaver's worth on a
+//! creature (`tuning::creature_worth`), a ward or armour its share -- and not
+//! the part it was spent on, so the number differs between bodies and never
+//! between pops or finishers on one.
+//!
+//! **Each pop is an event of its own**: on the frame it lands, `World::pops`
+//! says whose it is ([`Pop::by`]), on whom ([`Pop::on`]) and which mark
+//! ([`Pop::popped`]). "A popped mark powers an ability" can hang on that;
+//! nothing does yet.
 //!
 //! # A pop is not a blow. This is the one place that says so
 //!
@@ -29,7 +42,7 @@
 //! Critters and the dozen never carry marks, so there is nothing of theirs
 //! here.
 
-use crate::fixed::Fx;
+use crate::class::Class;
 use crate::shadow;
 use crate::state::{MAX_PLAYERS, World};
 use crate::tuning as t;
@@ -39,121 +52,111 @@ use crate::tuning as t;
 /// a second. A fifth while four are popping takes its marks in its one blow.
 pub const MAX_POPS: usize = 4;
 
-/// One cash-in's marks, on their way out. Eight bytes.
+/// One cash-in's marks, on their way out. Four bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Pop {
-    /// What the spent marks add together.
-    pub total: u16,
-    /// The Reaver's seat.
-    pub by: u8,
-    /// The body: a seat, or [`MAX_PLAYERS`] and a creature's slot.
-    pub on: u8,
-    /// The lowest mark spent and the highest, counted from one. `last` of
-    /// nought is an empty place.
-    first: u8,
-    last: u8,
-    /// The mark that pops next; past `last` on the frame the last one did.
+    /// The Reaver's seat in the low half, and the body in the high: a seat,
+    /// or [`MAX_PLAYERS`] and a creature's slot.
+    who: u8,
+    /// The lowest mark spent in the low half and the highest in the high,
+    /// counted from one. Nought is an empty place.
+    span: u8,
+    /// The mark that pops next; past the last on the frame the last one did.
     next: u8,
     /// Frames until it does.
     clock: u8,
 }
 
-/// What the mark `j` adds to a cash-in, as a multiple of the blow.
-fn weight(j: u8) -> Fx {
-    let share = shadow::cash_multiple(j).sub(shadow::cash_multiple(j.saturating_sub(1)));
-    if shadow::full_tally(j) {
-        share.mul(t::mark_pop_fifth())
-    } else {
-        share
-    }
-}
-
 impl Pop {
-    /// The cash-in of a blow worth `own` by itself and `full` with all of
-    /// `marks` behind it at today's multiple, `pays` of the bonus paid, `kept`
-    /// of the marks left on the body. `None` when no mark is spent.
-    pub fn new(
-        by: usize,
-        on: usize,
-        own: i32,
-        full: i32,
-        marks: u8,
-        kept: u8,
-        pays: Fx,
-    ) -> Option<Pop> {
-        if kept >= marks {
-            return None;
-        }
-        let mut total = (full - own).max(0);
-        // What the mark that fills the tally is worth over its share.
-        let cap = t::mark_cap();
-        if marks >= cap {
-            let share =
-                shadow::cash_multiple(cap).sub(shadow::cash_multiple(cap.saturating_sub(1)));
-            let over = weight(cap).sub(share).mul(pays);
-            total += Fx::from_int(own).mul(over).to_int().max(0);
-        }
-        Some(Pop {
-            total: total.min(u16::MAX as i32) as u16,
-            by: by as u8,
-            on: on as u8,
-            first: kept + 1,
-            last: marks,
+    /// The marks `marks` less the `kept` of them, for Reaver `by` on body
+    /// `on`. `None` when no mark is spent.
+    pub fn new(by: usize, on: usize, marks: u8, kept: u8) -> Option<Pop> {
+        let marks = marks.min(15);
+        (kept < marks).then(|| Pop {
+            who: by as u8 | (on as u8) << 4,
+            span: (kept + 1) | marks << 4,
             next: kept + 1,
             // One over the gap: it is stepped on the frame it is made.
             clock: (t::mark_pop_gap() + 1).min(u8::MAX as u16) as u8,
         })
     }
 
-    pub(crate) fn hash_into(&self, mut put: impl FnMut(u32)) {
-        put(u32::from(self.total) | u32::from(self.by) << 16 | u32::from(self.on) << 24);
-        put(u32::from_le_bytes([
-            self.first, self.last, self.next, self.clock,
-        ]));
+    /// The Reaver's seat.
+    pub fn by(&self) -> usize {
+        usize::from(self.who & 15)
     }
 
-    pub fn empty(&self) -> bool {
-        self.last == 0
-    }
-
-    /// Whether there is a mark still to pop.
-    pub fn pending(&self) -> bool {
-        !self.empty() && self.next <= self.last
-    }
-
-    /// What has gone by the time mark `k` has popped.
-    fn gone(&self, k: u8) -> i32 {
-        let sum = |to: u8| {
-            (self.first..=to)
-                .map(|j| weight(j).raw() as i64)
-                .sum::<i64>()
-        };
-        let all = sum(self.last);
-        if k < self.first || all <= 0 {
-            return 0;
-        }
-        (self.total as i64 * sum(k.min(self.last)) / all) as i32
-    }
-
-    /// What mark `k`'s pop is worth.
-    pub fn worth(&self, k: u8) -> i32 {
-        self.gone(k) - self.gone(k.saturating_sub(1))
-    }
-
-    /// **Is mark `k`'s a special number**: the mark that filled the tally.
-    pub fn special(k: u8) -> bool {
-        shadow::full_tally(k)
+    /// The body it is popping on.
+    pub fn on(&self) -> usize {
+        usize::from(self.who >> 4)
     }
 
     /// The lowest mark this cash-in spent, for counting a pop's place in it.
     pub fn first(&self) -> u8 {
-        self.first
+        self.span & 15
+    }
+
+    fn last(&self) -> u8 {
+        self.span >> 4
+    }
+
+    pub(crate) fn hash_into(&self, mut put: impl FnMut(u32)) {
+        put(u32::from_le_bytes([
+            self.who, self.span, self.next, self.clock,
+        ]));
+    }
+
+    pub fn empty(&self) -> bool {
+        self.span == 0
+    }
+
+    /// Whether there is a mark still to pop.
+    pub fn pending(&self) -> bool {
+        !self.empty() && self.next <= self.last()
+    }
+
+    /// Before the body has had its say: what the mark is worth.
+    fn raw(&self, k: u8) -> i32 {
+        if k < self.first() || k > self.last() {
+            0
+        } else if self.special(k) {
+            t::mark_pop_fifth()
+        } else {
+            t::mark_pop_worth()
+        }
+    }
+
+    /// What mark `k`'s pop is worth on the body it is on.
+    pub fn worth(&self, k: u8) -> i32 {
+        let raw = self.raw(k);
+        if raw > 0 && self.on() >= MAX_PLAYERS {
+            t::creature_worth(Class::ShadowReaver, raw)
+        } else {
+            raw
+        }
+    }
+
+    /// Every pop of this cash-in together, on its body.
+    pub fn total(&self) -> i32 {
+        (self.first()..=self.last()).map(|k| self.worth(k)).sum()
+    }
+
+    /// The same before the body's say: what a blow with no place to pop them
+    /// from takes with it.
+    pub fn raw_total(&self) -> i32 {
+        (self.first()..=self.last()).map(|k| self.raw(k)).sum()
+    }
+
+    /// **Is mark `k`'s a special number**: the fifth of the marks this
+    /// cash-in spends -- as many as a full tally holds.
+    pub fn special(&self, k: u8) -> bool {
+        k >= self.first() && shadow::full_tally(k - self.first() + 1)
     }
 
     /// The mark that popped on the frame just stepped, if one did.
     pub fn popped(&self) -> Option<u8> {
         let gap = t::mark_pop_gap();
-        (!self.empty() && self.next > self.first && u16::from(self.clock) == gap)
+        (!self.empty() && self.next > self.first() && u16::from(self.clock) == gap)
             .then(|| self.next - 1)
     }
 }
@@ -192,20 +195,20 @@ impl World {
         let pop = self.pops[at];
         let worth = pop.worth(pop.next);
         self.pops[at].next += 1;
-        let on = usize::from(pop.on);
+        let on = pop.on();
         if on < MAX_PLAYERS {
             if self.players[on].health > 0 {
-                self.players[on].wound(worth);
+                crate::credit::seen(pop.by(), self.players[on].wound(worth));
             }
         } else if let Some(beast) = self.monsters[on - MAX_PLAYERS].as_mut() {
-            beast.take_extra(worth);
+            crate::credit::seen(pop.by(), beast.take_extra(worth));
         }
     }
 
     /// Forget what was popping on the creatures: they are gone.
     pub(crate) fn drop_pops_on_creatures(&mut self) {
         for p in self.pops.iter_mut() {
-            if usize::from(p.on) >= MAX_PLAYERS {
+            if p.on() >= MAX_PLAYERS {
                 *p = Pop::default();
             }
         }
@@ -214,7 +217,7 @@ impl World {
     /// Forget what was popping on a fighter made anew.
     pub(crate) fn drop_pops_on(&mut self, seat: usize) {
         for p in self.pops.iter_mut() {
-            if usize::from(p.on) == seat {
+            if p.on() == seat {
                 *p = Pop::default();
             }
         }

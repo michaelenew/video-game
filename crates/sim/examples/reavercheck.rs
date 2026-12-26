@@ -277,7 +277,8 @@ fn press_and_see(mut w: World, button: u16, pitch: i16, base: i32) -> Cash {
         }
         // What the marks she saw at the press are worth, not what is left of
         // them by the time the blade arrives.
-        let worth = Fx::from_int(base).mul(shadow::cash_multiple(c.n)).to_int();
+        // The blow is its own; the marks pop after it.
+        let worth = base;
         if before_marks > 0 && w.players[1].marks == 0 && lost >= worth * 9 / 10 {
             c.cashed = true;
             break;
@@ -318,7 +319,8 @@ fn plunge_fork(mut w: World, at: u32) -> Cash {
         if lost > 0 {
             c.landed = true;
         }
-        let worth = Fx::from_int(base).mul(shadow::cash_multiple(c.n)).to_int();
+        // The blow is its own; the marks pop after it.
+        let worth = base;
         if before_marks > 0 && w.players[1].marks == 0 && lost >= worth * 9 / 10 {
             c.cashed = true;
             break;
@@ -753,11 +755,6 @@ fn main() {
     // -- R13: Gallows carries -------------------------------------------------------
     {
         let (n, kept, hit, base, then, after) = gallows_case();
-        let multiple = shadow::cash_multiple(n);
-        let pays = Fx::ONE
-            .add(multiple.sub(Fx::ONE).mul(t::gallows_pays()))
-            .mul(Fx::from_int(base))
-            .to_int();
         card.line(
             "R13",
             "a Gallows lands on a jumper carrying marks",
@@ -766,12 +763,9 @@ fn main() {
         );
         card.line(
             "R13",
-            &format!(
-                "it pays {}% of the cash-in",
-                (f(t::gallows_pays()) * 100.0).round()
-            ),
-            format!("{hit} against {pays} promised"),
-            hit > 0 && (hit - pays).abs() <= pays / 20 + 2,
+            "its blow is its own; the marks it spends pop after it",
+            format!("{hit} against {base} of Gallows"),
+            hit > 0 && (hit - base).abs() <= base / 20 + 2,
         );
         let want = (n as i32 * t::gallows_keeps() / 100) as u8;
         card.line(
@@ -781,9 +775,7 @@ fn main() {
             hit > 0 && kept == want && want > 0,
         );
         let reave = sim::moves::get(Class::ShadowReaver, r::REAVE).damage;
-        let worth = Fx::from_int(reave)
-            .mul(shadow::cash_multiple(kept))
-            .to_int();
+        let worth = reave;
         card.line(
             "R13",
             "a Reave within one fade cashes what was left",
