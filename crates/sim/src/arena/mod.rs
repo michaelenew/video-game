@@ -3254,6 +3254,11 @@ impl Terrain {
             if self.stands_under(hang) {
                 continue;
             }
+            // On broken ground a low log or clod is no hold: hanging from it
+            // would put the feet under the ground.
+            if self.heave.line != 0 && self.relief_at(hang).raw() > hang.y.raw() {
+                continue;
+            }
             let fits = headroom(self, hang, radius, height);
             // Further than an arm's reach only for a body the rock holds off:
             // one that could come no nearer.

@@ -218,6 +218,9 @@ fn touching(w: &World, k: usize) -> bool {
     let Some(l) = w.heave.clod(k, w.frame) else {
         return false;
     };
+    if l.age > l.flight {
+        return false;
+    }
     let p = w.players[0];
     let at = place(w, l.at);
     let over = f(l.at.y) - f(w.heave.lift(w.frame, l.at.x, l.at.z));

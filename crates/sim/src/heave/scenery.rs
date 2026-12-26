@@ -11,6 +11,7 @@
 //! [`Heave::lift`]'s are, and x and z are the map's.
 
 use std::cell::{Cell, RefCell};
+use std::sync::OnceLock;
 
 use super::{Heave, LINES, ONE, STEP, cm, hash, mul, plate_under};
 use crate::arena::{MAX_RAISED, Material, Solid, Terrain};
@@ -140,23 +141,34 @@ const NOT_MADE: Made = Made {
     list: [(0, 0, false); MAX_CLODS + MAX_TREES],
 };
 
+#[allow(clippy::large_const_arrays)]
+const NO_TABLE: Table = Table {
+    of: None,
+    clods: 0,
+    trees: 0,
+    clod: [NO_CLOD; MAX_CLODS],
+    tree: [NO_TREE; MAX_TREES],
+};
+
 thread_local! {
     static MADE: RefCell<[Made; 2]> = const { RefCell::new([NOT_MADE, NOT_MADE]) };
     static BARE: Cell<bool> = const { Cell::new(false) };
-    static TABLE: RefCell<Table> = const {
-        RefCell::new(Table {
-            of: None,
-            clods: 0,
-            trees: 0,
-            clod: [NO_CLOD; MAX_CLODS],
-            tree: [NO_TREE; MAX_TREES],
-        })
-    };
+    static TABLE: RefCell<Table> = const { RefCell::new(NO_TABLE) };
 }
 
-/// Read the table of line `line`, making it first if it is not this one's.
+/// The table of each line as it was first loaded, for every thread.
+static LOADED: [OnceLock<Table>; LINES.len()] = [const { OnceLock::new() }; LINES.len()];
+
+/// Read the table of line `line`: the one loaded, unless the Oven has moved
+/// since or the ground is asked for bare, and then this thread's own, made
+/// again if it is not of these.
 fn with<R>(line: u8, read: impl FnOnce(&Table) -> R) -> R {
     let of = (line, crate::oven::edits(), BARE.get());
+    if let Some(table) = LOADED[line as usize - 1].get()
+        && table.of == Some(of)
+    {
+        return read(table);
+    }
     TABLE.with(|cell| {
         if cell.borrow().of != Some(of) {
             crate::lazy::note();
@@ -176,7 +188,12 @@ pub fn bare(on: bool) {
 
 /// Make the table now, so that no frame has to.
 pub(crate) fn warm(line: u8) {
-    with(line, |_| ());
+    crate::lazy::table(&LOADED[line as usize - 1], || {
+        let mut table = NO_TABLE;
+        make(&mut table, line);
+        table.of = Some((line, crate::oven::edits(), BARE.get()));
+        table
+    });
 }
 
 /// Metres a second of the line's head.
@@ -995,7 +1012,7 @@ struct Blow {
 /// The still ground's height under a point of the place's: the floor less
 /// what the plate there has risen.
 fn still(ground: &Terrain, x: Fx, z: Fx) -> Fx {
-    let at = V3::new(x, Fx::from_int(50), z);
+    let at = crate::atlas::lower_land(x, z);
     let o = ground.origin();
     ground
         .relief_at(at)
