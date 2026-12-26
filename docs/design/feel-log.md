@@ -11959,3 +11959,9 @@ regulars win **29** of 60 there with thirty, and five who never dodge 0, or 4 be
 in one row.
 
 **Verdict** open; not played by a hand.
+
+**The cart on broken ground** (2026-12-26, `CartRides`, `CartTips`, `HeaveSlot*`). It went through the plates at the
+height the land had had. First tried as ordinary ground: a plate's edge is over `CartStep`, so it stuck at the first
+one, and in the slot itself it stuck on the bend, its nose pulled into the side. Now nothing of a plate stops it, and
+it lies on what is there no quicker than 6 m/s up or down and 0.9 of slope a second: it pitches and rolls, and never
+jumps. Nobody has ridden it by hand.
