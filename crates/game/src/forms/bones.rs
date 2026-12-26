@@ -792,7 +792,7 @@ mod tests {
         let count = |want: fn(&Piece) -> bool| all().iter().filter(|(_, p)| want(p)).count();
         assert_eq!(count(|p| matches!(p, Piece::Skull { .. })), 3);
         assert_eq!(count(|p| matches!(p, Piece::Jaw { .. })), 3);
-        assert_eq!(count(|p| matches!(p, Piece::Vertebra { .. })), 32);
+        assert_eq!(count(|p| matches!(p, Piece::Vertebra { .. })), 34);
     }
 
     /// Every rib of the great skeleton is drawn by one box, and one of them
