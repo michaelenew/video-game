@@ -498,9 +498,9 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                     face: own,
                 })
             } else if what == look::bowl::Kind::Torn {
-                // Clods under a metre across, not a colour to a triangle.
-                let clod = noise(x, z, 0.55, 109) * 1.7 + 0.08 * own;
-                look::bowl::torn(crate::bowl_holes::edge_off(x, z), mine, clod)
+                // One trodden-up earth: its clods are real ones
+                // (`bowl_holes`), not the mesh's triangles.
+                look::bowl::torn(crate::bowl_holes::edge_off(x, z))
             } else {
                 look::bowl::ground(what, mine, own)
             };

@@ -22,6 +22,7 @@ struct Numbers {
     glint: vec4<f32>,
     wet: vec4<f32>,
     dark: vec4<f32>,
+    mouth: vec4<f32>,
     // The great fall's own: its blue green, its blue, its white.
     fall_deep: vec4<f32>,
     fall_body: vec4<f32>,
@@ -76,21 +77,51 @@ fn water(p: vec2<f32>, size: vec2<f32>, fine: vec2<f32>) -> f32 {
     return mix(0.5, noise(p / size), keep);
 }
 
-// The surface's streaks and ripples, carried down at `speed` metres a second.
-// x: broad swell, y: long streaks, z: small glints, w: broken water.
-fn carried(at: vec2<f32>, t: f32, speed: f32, fine: vec2<f32>) -> vec4<f32> {
+// The surface's swells and ripples, carried down at `speed` metres a second.
+// x: broad swell, y: long streaks, z: broken water.
+fn carried(at: vec2<f32>, t: f32, speed: f32, fine: vec2<f32>) -> vec3<f32> {
     let along = at.y - speed * t;
     // The threads wander from side to side as they go.
     let x = at.x + 0.9 * (noise(vec2<f32>(at.x / 3.0, along / 5.0)) - 0.5);
     let p = vec2<f32>(x, along);
     let broad = water(p + vec2<f32>(3.0, 7.0), vec2<f32>(2.6, 6.0), fine);
     let streak = water(p, vec2<f32>(0.42, 3.2), fine);
-    // Glints flicker: two sheets sliding through one another.
-    let spark = water(p + vec2<f32>(11.0, 5.0), vec2<f32>(0.22, 0.55), fine)
-        * water(vec2<f32>(x + 0.4 * t, at.y - speed * 1.4 * t), vec2<f32>(0.3, 0.45), fine);
     let broken = 0.6 * water(p + vec2<f32>(23.0, 31.0), vec2<f32>(0.6, 1.9), fine)
         + 0.4 * water(vec2<f32>(x - 0.3 * t, at.y - speed * 1.25 * t), vec2<f32>(0.26, 0.8), fine);
-    return vec4<f32>(broad, streak, spark, broken);
+    return vec3<f32>(broad, streak, broken);
+}
+
+// One size of glint: a cell `size` metres may hold one thin dash, pointed at
+// both ends, lying with the flow; each column of cells is slid its own way.
+fn dashes(at: vec2<f32>, size: vec2<f32>, many: f32, fine: vec2<f32>, t: f32, seed: i32) -> f32 {
+    let x = at.x / size.x;
+    let column = i32(floor(x));
+    let y = at.y / size.y + hash(vec2<i32>(column, 977 + seed));
+    let cell = vec2<i32>(column + seed * 1013, i32(floor(y)));
+    if (hash(cell) > many) {
+        return 0.0;
+    }
+    let r = vec2<f32>(hash(cell + vec2<i32>(311, 17)), hash(cell + vec2<i32>(71, 523)));
+    let p = vec2<f32>(fract(x), fract(y)) - 0.5;
+    let long = 0.18 + 0.28 * r.x;
+    let k = (p.y - (r.y - 0.5) * (0.98 - 2.0 * long)) / long;
+    let end = max(1.0 - k * k, 0.0);
+    let wide = (0.04 + 0.05 * r.y) * end;
+    let off = abs(p.x - (r.x - 0.5) * 0.6);
+    let soft = max(fine.x / size.x, 0.015);
+    // It comes and goes.
+    let lit = smoothstep(-0.3, 0.5, sin(t * (1.3 + 2.0 * r.y) + 6.28 * r.x));
+    let keep = clamp(1.5 - 5.0 * soft, 0.0, 1.0);
+    return keep * lit * (1.0 - smoothstep(wide - soft, wide + soft, off)) * step(0.001, end);
+}
+
+// Glints of three sizes, `many` of them.
+fn glints(at: vec2<f32>, t: f32, speed: f32, many: f32, fine: vec2<f32>) -> f32 {
+    let x = at.x + 0.5 * (noise(vec2<f32>(at.x / 2.0, (at.y - speed * t) / 4.0)) - 0.5);
+    let a = dashes(vec2<f32>(x, at.y - speed * t), vec2<f32>(0.9, 4.5), many, fine, t, 1);
+    let b = dashes(vec2<f32>(x + 0.4, at.y - speed * 1.15 * t), vec2<f32>(0.55, 2.3), many, fine, t, 2);
+    let c = dashes(vec2<f32>(x + 0.2, at.y - speed * 0.9 * t), vec2<f32>(0.34, 1.1), 1.2 * many, fine, t, 3);
+    return max(a, max(b, 0.8 * c));
 }
 
 @fragment
@@ -112,56 +143,70 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let fine = fwidth(uv);
     let look = view.world_position.xyz - in.world_position.xyz;
     let flat_on = abs(look.y) / max(length(look), 0.001);
+    if (kind.r > 3.5) {
+        return mouth(in, uv);
+    }
+    if (kind.r > 2.5) {
+        return strand(in, uv, own, t, fine, kind.b);
+    }
     if (kind.r > 1.5) {
-        return fall(in, uv, own, t, fine);
+        return fall(in, uv, own, t, fine, kind.g);
     }
     if (kind.r > 0.5) {
         return collar(in, uv, own, t);
     }
     let depth = own.x;
-    let ford = kind.g;
+    let riffle = kind.g;
     let steep = kind.b;
     let lip = kind.a;
     if (depth < -0.55) {
         discard;
     }
-    // Slow in the pools, quick over the fords, the lip and down a face.
-    let quick = clamp(max(max(ford, steep), lip), 0.0, 1.0);
+    // Slow in the pools, quick over the riffles, the lip and down a face.
+    let quick = clamp(max(max(riffle, steep), lip), 0.0, 1.0);
+    // Shallow water runs brisker than a pool.
+    let shallow = 1.0 - smoothstep(0.3, 0.7, depth);
     let slow = carried(uv, t, 1.1, fine);
     let fast = carried(uv, t, 2.8, fine);
     let c = mix(slow, fast, quick);
-    let deep = smoothstep(0.12, 0.85, depth + 0.35 * (c.x - 0.5));
+    let deep = smoothstep(0.1, 0.8, depth + 0.3 * (c.x - 0.5));
     var rgb = mix(n.shallow.rgb, n.deep.rgb, deep);
-    var a = mix(0.50, 0.93, smoothstep(0.05, 0.75, depth));
+    // Thin over the shallows: the bed and its stones are seen through it.
+    var a = mix(0.32, 0.93, smoothstep(0.15, 0.95, depth));
     // Long swells darker and lighter, and the streaks on them.
-    rgb *= 0.80 + 0.40 * c.x;
-    let line = smoothstep(0.60, 0.74, c.y);
-    rgb = mix(rgb, n.sky.rgb, 0.45 * line);
-    rgb *= 1.0 - 0.28 * smoothstep(0.42, 0.28, c.y);
+    rgb *= 0.84 + 0.32 * c.x;
+    let line = smoothstep(0.62, 0.76, c.y);
+    rgb = mix(rgb, n.sky.rgb, 0.30 * line);
+    rgb *= 1.0 - 0.22 * smoothstep(0.42, 0.28, c.y);
+    a += 0.10 * line;
     // Seen low it gives the sky back.
-    let low = 1.0 - smoothstep(0.02, 0.5, flat_on);
-    rgb = mix(rgb, n.sky.rgb, 0.55 * low);
-    a = max(a, 0.9 * low);
-    // Glints riding down.
-    let glint = smoothstep(0.40, 0.56, c.z);
-    rgb = mix(rgb, n.glint.rgb, 0.9 * glint);
-    a = max(a, glint);
-    // Broken water over the fords, at the lip and down a face.
-    let over = max(ford * 0.85, max(steep, lip));
-    // Broken into patches: long quiet tongues between them.
-    let broken_in = smoothstep(0.36, 0.62, noise(vec2<f32>(uv.x / 2.2, (uv.y - 0.5 * t) / 3.5)));
-    let white = smoothstep(0.76 - 0.11 * over, 0.83 - 0.09 * over, c.w) * smoothstep(0.05, 0.45, over)
-        * max(broken_in, max(steep, lip));
-    rgb = mix(rgb, n.foam.rgb, white);
-    a = max(a, 0.95 * white);
+    let low = 1.0 - smoothstep(0.02, 0.35, flat_on);
+    rgb = mix(rgb, n.sky.rgb, 0.45 * low);
+    a = max(a, 0.82 * low);
+    // Glints riding down: few in the pools, more where it hurries.
+    let many = 0.05 + 0.11 * max(shallow, quick);
+    let glint = mix(glints(uv, t, 1.1, many, fine), glints(uv, t, 2.8, many, fine), step(0.5, quick));
+    rgb = mix(rgb, n.glint.rgb, 0.85 * glint);
+    a = max(a, 0.9 * glint);
+    // Broken water on the shallowest line of a ford, at the lip and down a
+    // face; behind the stones it is their own (`collar`).
+    let over = max(riffle, max(steep, 0.6 * lip));
+    let ragged = c.z + 0.12 * noise(vec2<f32>(uv.x / 1.3, uv.y / 0.6));
+    let white = smoothstep(0.80 - 0.14 * over, 0.88 - 0.12 * over, ragged) * smoothstep(0.15, 0.55, over);
+    // The riffle itself: short standing breaks, big enough to be seen from
+    // a way off.
+    let row = water(vec2<f32>(uv.x, uv.y - 0.6 * t), vec2<f32>(0.9, 1.3), fine);
+    let broke = max(white, smoothstep(0.50, 0.62, row) * smoothstep(0.45, 0.8, riffle));
+    rgb = mix(rgb, n.foam.rgb, broke);
+    a = max(a, 0.92 * broke);
     // Over the lip the water takes the great fall's own colours.
-    rgb = mix(rgb, mix(n.fall_deep.rgb, n.fall_white.rgb, white), 0.8 * lip);
-    a = max(a, 0.9 * lip);
+    rgb = mix(rgb, mix(n.fall_deep.rgb, n.fall_white.rgb, max(broke, 0.7 * glint)), 0.85 * lip);
+    a = max(a, 0.92 * lip);
     // A thin lapping line where it meets the bank.
     let lap = noise(vec2<f32>(uv.x * 1.7, (uv.y - 0.7 * t) * 1.3));
-    let shore = (1.0 - smoothstep(0.02, 0.07 + 0.07 * lap, depth)) * step(0.0, depth);
-    rgb = mix(rgb, n.foam.rgb, 0.7 * shore);
-    a = max(a, 0.75 * shore);
+    let shore = (1.0 - smoothstep(0.015, 0.04 + 0.05 * lap, depth)) * step(0.0, depth);
+    rgb = mix(rgb, n.foam.rgb, 0.55 * shore);
+    a = max(a, 0.6 * shore);
     // **The bank it has just left**, wet and dark.
     if (depth < 0.0) {
         rgb = n.wet.rgb;
@@ -186,32 +231,86 @@ fn collar(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32) -> FragmentOu
     return lit(in, n.foam.rgb, 0.92 * max(ring * smoothstep(0.22, 0.55, churn + 0.15), wake));
 }
 
-// Falling: `uv` is metres across and metres fallen, `own.x` -1 to 1 across.
-fn fall(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>) -> FragmentOutput {
+// Falling: `uv` is metres across and metres fallen, `own.x` -1 to 1 across,
+// `sheet` 0 the body and 1 the loose water ahead of it.
+fn fall(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>, sheet: f32) -> FragmentOutput {
     let d = uv.y;
     // When the water seen here left the lip.
     let q = t - sqrt(0.2 * max(d, 0.0) + 0.04);
-    let x = uv.x + 0.8 * (noise(vec2<f32>(uv.x / 4.0, q * 1.4)) - 0.5);
+    let x = uv.x + 0.8 * (noise(vec2<f32>(uv.x / 4.0, q * 1.4)) - 0.5) * smoothstep(0.0, 3.0, d);
     let at = vec2<f32>(x, q);
     let f = vec2<f32>(fine.x, fwidth(q));
     let gout = water(at, vec2<f32>(2.6, 0.6), f);
-    let strand = water(at + vec2<f32>(17.0, 3.0), vec2<f32>(0.75, 0.3), f);
+    let strand = water(at + vec2<f32>(17.0, 3.0), vec2<f32>(0.55, 0.45), f);
     let lumps = 0.45 * gout + 0.55 * strand;
-    let broken = smoothstep(0.3, 6.0, d);
+    let broken = smoothstep(0.3, 5.0, d);
     var rgb = mix(n.fall_deep.rgb, n.fall_body.rgb, smoothstep(0.35, 0.65, gout) * broken);
-    let white = smoothstep(0.55 - 0.08 * broken, 0.66, lumps);
-    rgb = mix(rgb, n.fall_white.rgb, max(white, 0.6 * (1.0 - smoothstep(0.0, 1.2, d))));
-    var a = mix(0.82, 0.96, white);
-    // Torn apart further down, and at its sides.
-    let torn = smoothstep(4.0, 34.0, d);
-    a *= 1.0 - torn * (1.0 - smoothstep(0.40, 0.60, lumps));
+    let white = smoothstep(0.58 - 0.12 * broken, 0.70 - 0.04 * broken, lumps) * smoothstep(0.1, 1.2, d);
+    rgb = mix(rgb, n.fall_white.rgb, white);
+    // Whole and nearly solid as it goes over, then thinner and thinner.
+    var a = mix(0.93 - 0.24 * smoothstep(3.0, 28.0, d), 0.96, white);
+    a *= 1.0 - 0.25 * smoothstep(6.0, 30.0, d);
+    let torn = smoothstep(3.0, 32.0, d);
+    a *= 1.0 - torn * (1.0 - smoothstep(0.38, 0.62, lumps));
     let side = 1.0 - abs(own.x);
-    a *= smoothstep(0.0, 0.16, side + 0.5 * (strand - 0.5));
+    a *= smoothstep(0.0, 0.14, side + 0.5 * (strand - 0.5) * smoothstep(0.0, 2.0, d));
+    // The loose water ahead begins once it has left the edge.
+    a *= mix(1.0, 0.7 * smoothstep(1.5, 6.0, d) * smoothstep(0.45, 0.65, strand), step(0.5, sheet));
     // Down into the dark of the hole.
     let sunk = smoothstep(8.0, 48.0, d);
     rgb = mix(rgb, n.dark.rgb, sunk);
     a *= 1.0 - smoothstep(34.0, 58.0, d);
+    if (a < 0.04) {
+        discard;
+    }
     return lit(in, rgb, a);
+}
+
+// The spring's opening: `uv` -1 to 1 is the dark, wider than it is high,
+// flat at its foot; round it the rock is wet.
+fn mouth(in: VertexOutput, uv: vec2<f32>) -> FragmentOutput {
+    let ragged = 0.30 * (noise(uv * 2.6) - 0.5) + 0.16 * (noise(uv * 7.0) - 0.5);
+    let arch = vec2<f32>(uv.x, max(uv.y * 1.15, -uv.y * 2.2));
+    let r = length(arch) + ragged;
+    let hole = 1.0 - smoothstep(0.90, 0.96, r);
+    // Wet runs down from it further than up.
+    let run = noise(vec2<f32>(uv.x * 9.0, uv.y * 0.9));
+    let rim = (1.0 - smoothstep(1.05, 1.45 + 0.5 * step(uv.y, -0.1) * run, r)) * (0.55 + 0.25 * run);
+    var rgb = mix(n.wet.rgb, n.mouth.rgb, hole);
+    // A lip of light on the wet edge.
+    let gleam = (1.0 - smoothstep(0.02, 0.07, abs(r - 1.02))) * step(0.55, noise(uv * 11.0));
+    rgb = mix(rgb, n.sky.rgb, 0.6 * gleam);
+    let a = max(max(hole, rim), gleam * 0.8);
+    if (a < 0.04) {
+        discard;
+    }
+    return lit(in, rgb, a);
+}
+
+// A strand of the spring running down the rock: `uv` metres across and along
+// from the mouth, `own.x` -1 to 1 across.
+fn strand(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>, gush: f32) -> FragmentOutput {
+    let q = uv.y - 7.0 * t;
+    let at = vec2<f32>(uv.x + 0.3 * (noise(vec2<f32>(uv.x, q / 2.0)) - 0.5), q);
+    let gout = water(at, vec2<f32>(0.9, 3.0), fine);
+    let thread = water(at + vec2<f32>(13.0, 5.0), vec2<f32>(0.3, 1.4), fine);
+    let lumps = 0.45 * gout + 0.55 * thread;
+    // Bursting white, then white in bands where it drops off a ledge.
+    let burst = 1.0 - smoothstep(3.0, 11.0, uv.y + 3.0 * (gout - 0.5));
+    let ledge = smoothstep(0.45, 0.7, noise(vec2<f32>(uv.x * 0.2, uv.y / 2.6)));
+    let white = max(burst, smoothstep(0.50 - 0.12 * ledge, 0.64 - 0.08 * ledge, lumps));
+    let rgb = mix(n.fall_deep.rgb, n.fall_white.rgb, white);
+    let side = 1.0 - abs(own.x);
+    let ragged = side + 0.7 * (thread - 0.5) + 0.3 * (gout - 0.5);
+    let a = mix(0.88, 0.98, white) * smoothstep(0.08, 0.38, ragged) * smoothstep(0.0, 0.15, uv.y + 0.1);
+    // The gush itself is all broken water, ragged and full of gaps.
+    let burst_a = a * smoothstep(0.30, 0.52, lumps + 0.35 * (side - 0.5));
+    let torn = mix(a, burst_a, gush);
+    let tint = mix(rgb, mix(n.fall_body.rgb, n.fall_white.rgb, smoothstep(0.42, 0.62, gout)), gush);
+    if (torn < 0.04) {
+        discard;
+    }
+    return lit(in, tint, torn);
 }
 
 fn lit(in: VertexOutput, rgb: vec3<f32>, a: f32) -> FragmentOutput {
