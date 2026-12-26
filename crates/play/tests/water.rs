@@ -44,7 +44,7 @@ fn a_goto_never_walks_the_bed_of_the_lake() {
         let r = s.run("do goto 50 440 3s");
         let w = s.world();
         let p = w.players[0].pos;
-        let d = w.terrain().water_depth_at(p.x, p.z);
+        let d = w.terrain().water_depth_at(sim::atlas::lower_land(p.x, p.z));
         assert!(d.is_none_or(|d| d.raw() < deep.raw()), "in deep water: {r}");
         if r.contains("woke: arrived") {
             arrived = true;

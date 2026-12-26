@@ -151,7 +151,12 @@ pub(crate) fn draw(b: &mut Brush, world: &World) {
             SLICK
         };
         let mid = h.a.add(h.b).scale(Fx::ratio(1, 2));
-        let foot = V3::new(mid.x, mid.y.max(terrain.relief_at(mid.x, mid.z)), mid.z);
+        let foot = V3::new(
+            mid.x,
+            mid.y
+                .max(terrain.relief_at(sim::atlas::lower_land(mid.x, mid.z))),
+            mid.z,
+        );
         match h.decl.shape {
             sim::hazard::Shape::Disc if h.decl.blocks_sight || h.height > Fx::ONE => {
                 b.column(foot, h.radius, Fx::ZERO, h.height, skin);

@@ -478,7 +478,7 @@ fn stepping_out_of_a_room_keeps_its_hunt_and_walking_away_is_followed() {
     let mid = valley::sight::herd_middle(r, w.frame);
     let near = (mid.x.sub(Fx::from_int(25)), mid.z);
     let o = w.map_origin();
-    let y = sim::atlas::valley().relief_at(near.0, near.1);
+    let y = sim::atlas::valley().relief_at(sim::atlas::lower_land(near.0, near.1));
     w.players[0].pos = V3::new(near.0, y.add(Fx::ratio(1, 2)), near.1).sub(o);
     w.advance(idle());
     assert!(
@@ -1104,7 +1104,7 @@ fn every_class_climbs_a_crag() {
     // The meadow west of the face, beside the half the first ledge is not on.
     let gx = face.sub(cm(Crag::OUT + 300));
     let gz = z.add(Fx::from_int(2));
-    let ground = atlas.relief_at(gx, gz);
+    let ground = atlas.relief_at(sim::atlas::lower_land(gx, gz));
     let start = Solid {
         min: V3::new(gx.sub(Fx::ONE), ground.sub(Fx::ONE), gz.sub(Fx::ONE)),
         max: V3::new(gx.add(Fx::ONE), ground, gz.add(Fx::ONE)),

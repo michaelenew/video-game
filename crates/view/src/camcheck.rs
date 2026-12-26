@@ -306,7 +306,7 @@ pub fn walk(terrain: &Terrain, route: &[[f32; 3]], opt: &Options) -> Report {
             report.flags.push(flag(Kind::Cramped, near));
         }
         let land = terrain
-            .relief_at(fx(eye[0]), fx(eye[2]))
+            .relief_at(sim::V3::new(fx(eye[0]), fx(eye[1]), fx(eye[2])))
             .to_f32_for_render();
         if eye[1] < land - 0.1 {
             report.flags.push(flag(Kind::InLand, land - eye[1]));

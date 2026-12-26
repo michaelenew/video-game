@@ -14,11 +14,15 @@ fn main() {
     let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
     for i in 0..n {
         let (x, z) = (x0 + dx * i as f32, z0 + dz * i as f32);
-        let h = t.relief_at(f(x), f(z)).to_f32_for_render();
+        let h = t
+            .relief_at(sim::atlas::lower_land(f(x), f(z)))
+            .to_f32_for_render();
         let top = t
             .floor_below(sim::V3::new(f(x), f(60.0), f(z)))
             .to_f32_for_render();
-        let h2 = t.relief_at(f(x + dx), f(z + dz)).to_f32_for_render();
+        let h2 = t
+            .relief_at(sim::atlas::lower_land(f(x + dx), f(z + dz)))
+            .to_f32_for_render();
         let run = (dx * dx + dz * dz).sqrt();
         let slope = (h2 - h) / run;
         println!(
@@ -28,7 +32,7 @@ fn main() {
             h,
             top,
             slope,
-            if t.downhill(f(x), f(z)).is_some() {
+            if t.downhill(sim::atlas::lower_land(f(x), f(z))).is_some() {
                 "STEEP"
             } else {
                 ""

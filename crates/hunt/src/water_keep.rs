@@ -97,7 +97,7 @@ fn away(w: &World, me: V3, from: V3) -> V3 {
         let deep = [3, 7, 11].iter().all(|m| {
             let p = me.add(d.scale(Fx::from_int(*m)));
             ground
-                .water_depth_at(p.x, p.z)
+                .water_depth_at(p)
                 .is_some_and(|h| h.raw() > sim::tuning::water_swim_from().raw())
         });
         if deep {

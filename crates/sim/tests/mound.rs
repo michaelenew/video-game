@@ -149,14 +149,21 @@ fn the_atlas_floor_is_the_land_and_what_the_mesh_draws() {
     for i in -60..=60 {
         for j in -60..=60 {
             let (x, z) = (fx(i as f64 * 1.0 + 12.0), fx(j as f64 * 1.0 - 8.0));
-            assert_eq!(atlas.relief_at(x, z).raw(), land.height(x, z).raw());
-            let drawn = atlas.relief_at(x, z).to_f32_for_render();
+            assert_eq!(
+                atlas.relief_at(sim::atlas::lower_land(x, z)).raw(),
+                land.height(x, z).raw()
+            );
+            let drawn = atlas
+                .relief_at(sim::atlas::lower_land(x, z))
+                .to_f32_for_render();
             let sim = land.height(x, z).raw() as f32 / 65536.0;
             assert!((drawn - sim).abs() < 1e-4, "{drawn} against {sim}");
         }
     }
     // And it is a hill there: the middle is above the shoulder, above the bed.
-    let top = atlas.relief_at(fx(12.34), fx(-7.77)).to_f32_for_render();
+    let top = atlas
+        .relief_at(sim::atlas::lower_land(fx(12.34), fx(-7.77)))
+        .to_f32_for_render();
     assert!((top - (63.0 - 3.0)).abs() < 1.0, "{top}");
 }
 

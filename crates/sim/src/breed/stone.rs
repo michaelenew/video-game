@@ -231,7 +231,7 @@ fn hurl(a: &Actor, spec: &MoveSpec, m: &strike::Motion, place: &dyn Place) -> Hu
     let high = V3::new(chest.x, a.at.y.add(Fx::ONE), chest.z);
     let far = place.shot_run(high, dir, spec.reach).min(length);
     let land = chest.add(dir.scale(far));
-    let down = V3::new(land.x, place.floor(land.x, land.z).add(size), land.z);
+    let down = V3::new(land.x, place.floor(land).add(size), land.z);
     Hurl {
         chest,
         dir,
@@ -351,7 +351,7 @@ pub fn cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
                 down,
             } = hurl(a, &spec, &m, place);
             let size = slab_radius(r);
-            let floor = place.floor(down.x, down.z);
+            let floor = place.floor(down);
             let land = V3::new(down.x, floor, down.z);
             cue.field = Some((land, size));
             cue.line = Some(Line {
@@ -413,7 +413,7 @@ pub fn hit(a: &Actor, place: &dyn Place) -> Option<Hit> {
                 let x = from.x.add(dir.x.mul(along));
                 let z = from.z.add(dir.z.mul(along));
                 out.spheres[out.count] = Sphere {
-                    at: V3::new(x, place.floor(x, z), z),
+                    at: V3::new(x, place.floor(V3::new(x, from.y, z)), z),
                     radius: half,
                     height: SHOCK_HEIGHT,
                 };

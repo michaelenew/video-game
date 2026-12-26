@@ -325,7 +325,7 @@ impl Actor {
         {
             return true;
         }
-        let Some((surface, bed)) = place.water_column(self.at.x, self.at.z) else {
+        let Some((surface, bed)) = place.water_column(self.at) else {
             return true;
         };
         let Some(to) = crate::water::depths(surface, bed, self.height()) else {
@@ -341,7 +341,7 @@ impl Actor {
     /// How far under the surface its back is here, metres (less than nought
     /// showing); `None` out of water.
     pub fn back_under(&self, place: &dyn Place) -> Option<Fx> {
-        let (surface, bed) = place.water_column(self.at.x, self.at.z)?;
+        let (surface, bed) = place.water_column(self.at)?;
         (bed < surface).then(|| surface.sub(self.at.y.add(self.height())))
     }
 
@@ -890,7 +890,7 @@ impl Actor {
         // A ball: carried by the slope while it is curled. Before the water
         // is asked, so it rolls no further in than it may.
         if self.curled() {
-            let (gx, gz) = place.slope(self.at.x, self.at.z);
+            let (gx, gz) = place.slope(self.at);
             let per_frame = crate::tuning::breed_roll_speed().div(Fx::from_int(FPS));
             let target = V3::new(gx.neg().mul(per_frame), Fx::ZERO, gz.neg().mul(per_frame));
             self.roll = self.roll.add(target.sub(self.roll).scale(fx(1, 8)));
@@ -904,7 +904,7 @@ impl Actor {
         let column = if self.surface == Surface::Floor {
             self.keep_to_water(place, before)
         } else {
-            place.water_column(self.at.x, self.at.z)
+            place.water_column(self.at)
         };
         // Out of what is solid, by its whole length: after the water, which
         // would put it back in.
@@ -914,7 +914,7 @@ impl Actor {
             if matches!(self.act, Act::Go { .. }) && self.out_of_its_water(place, self.at, before) {
                 self.between(place, before, was.1);
             }
-            place.water_column(self.at.x, self.at.z)
+            place.water_column(self.at)
         } else {
             column
         };
@@ -934,7 +934,7 @@ impl Actor {
             // up a wall -- a share of what is left each frame, so the last
             // frame of the drop is the floor and it falls the same way from
             // either. It is on the floor, to a blow, from the first frame.
-            let floor = place.floor(self.at.x, self.at.z);
+            let floor = place.floor(self.at);
             let left = spec.startup + spec.active - frame;
             self.at.y = if left <= 1 {
                 floor
@@ -953,7 +953,7 @@ impl Actor {
                 // The ground under its body, which a move has carried on from
                 // where it began: a rush up a bank goes up it, not into it.
                 let under = self.posed().0;
-                let floor = place.floor(under.x, under.z);
+                let floor = place.floor(under);
                 self.at.y = match column {
                     // In the lake: a swimmer holds a depth, or stands on the
                     // bed; a wader stands on the bed or a stone in it; on a
@@ -1006,10 +1006,10 @@ impl Actor {
                 }
             }
             Surface::Wall { normal } => {
-                let floor = place.floor(self.at.x, self.at.z);
+                let floor = place.floor(self.at);
                 let reach = len.max(Fx::ONE);
                 let held = place.wall(self.at, normal, reach.mul(fx(1, 2)));
-                if let Some(roof) = place.roof(self.at.x, self.at.z)
+                if let Some(roof) = place.roof(self.at)
                     && roof.sub(self.at.y) <= reach
                 {
                     // Up to the roof: out onto it, away from the wall.
@@ -1025,12 +1025,12 @@ impl Actor {
                     self.at.y = self.at.y.max(floor);
                 }
             }
-            Surface::Roof => match place.roof(self.at.x, self.at.z) {
+            Surface::Roof => match place.roof(self.at) {
                 Some(roof) => self.at.y = roof,
                 // The roof has ended under it: it falls.
                 None => {
                     self.surface = Surface::Floor;
-                    self.at.y = place.floor(self.at.x, self.at.z);
+                    self.at.y = place.floor(self.at);
                 }
             },
         }
@@ -1054,7 +1054,7 @@ impl Actor {
     ///
     /// Returns the column of water where it ends up, so it is asked once.
     fn keep_to_water(&mut self, place: &dyn Place, before: V3) -> Option<(Fx, Fx)> {
-        let column = place.water_column(self.at.x, self.at.z);
+        let column = place.water_column(self.at);
         if self.at.x == before.x && self.at.z == before.z {
             return column;
         }
@@ -1069,7 +1069,8 @@ impl Actor {
                 (surface.sub(bed).max(Fx::ZERO), bed > surface.add(climb))
             })
         };
-        let there = |x: Fx, z: Fx| read(place.water_column(x, z));
+        let feet = self.at.y;
+        let there = |x: Fx, z: Fx| read(place.water_column(V3::new(x, feet, z)));
         // Whether a point will do with nothing asked about where it stands:
         // nearly every step, and all the dry ones.
         let fine = |d: Fx, walled: bool| match wades {
@@ -1143,7 +1144,7 @@ impl Actor {
             };
             self.facing = wrap_half(self.facing.add(way));
         }
-        place.water_column(self.at.x, self.at.z)
+        place.water_column(self.at)
     }
 
     /// A clinger walking at a wall goes up it: the face has to be there
