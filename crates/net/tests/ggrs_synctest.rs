@@ -219,11 +219,7 @@ fn ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake() {
     let t = w.terrain();
     for (i, p) in w.players.iter_mut().take(2).enumerate() {
         let (x, z) = (sim::Fx::from_int(-4 + 8 * i as i32), sim::Fx::from_int(98));
-        p.pos = sim::V3::new(
-            x,
-            t.floor_below(sim::V3::new(x, sim::Fx::from_int(500), z)),
-            z,
-        );
+        p.pos = sim::V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
     }
     let fighting = |frame: u32, roll: &mut dyn FnMut() -> u64| {
         let walk = match (frame / 40) % 4 {
