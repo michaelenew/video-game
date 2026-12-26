@@ -1,5 +1,10 @@
 # Look lead (was the picture lead) -- ACTIVE, 2026-12-26
 
+- **23:05Z 2026-12-26.** THE OWNER'S RULE: build exactly what was asked, the smallest change; an addition is a one-line question; every offer lists its files under crates/ and why.
+  - **OFFER 43 SENT = 774807fe** on 19c1a66d: the courses' targets show what breaks them (the mouse, the asked button lit). Gate PASS 3908, web-smoke exit 0.
+  - **THE CAMP UNDER THE WALL is drawn: look22/camp-only**, head 82876721 (kept in this branch's history), for Underfall to gate and offer. Only the bowl's hashes are being re-taken. Page opens a course in 43 to 46 s; 313,000 triangles. Files: see the worker's list in the commits. Pictures docs/world/look22/camp/4_*.jpg on that branch.
+  - **PARKED, in no offer:** the slam's wave (31532081, the coordinator said no, asked of the owner); the bones and slope (look22/bones, 1237a510).
+  - **Not to be built:** the marks to come (Systems stopped them), the valley's walk (cancelled), the intro's cameras (paused).
 - **19:05Z 2026-12-26: THE CHALLENGE COURSES COME FIRST** (the owner). In order, one worker:
   1. **OFFER 42 = 7a206f22** on 882a332b: the fighter's shadow on the page. Gate PASS 3887, web-smoke exit 0.
   2. **The targets**: worktree summit, branch look22/targets on Systems' d8bd3fc4; brief look22-targets-brief.md there; marks to come in briefs/look22-marks-to-come.md. Only crates/game/src/targets.rs and crates/look are ours.
