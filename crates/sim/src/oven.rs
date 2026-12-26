@@ -996,12 +996,14 @@ scalars! {
     CrescentDamage,       "Champion", "Crescent, damage",                          Int, 0, 600;
     BearReach,            "Champion", "Bear, paw lands this far out (m)",          Fixed, fx(2,1), fx(16,1);
     BearPaw,              "Champion", "Bear, paw and foreleg half-thickness (m)",  Fixed, fx(1,4), fx(4,1);
-    BearSwing,            "Champion", "Bear, paw swings for (frames)",             Frames, 1, 60;
+    BearSwing,            "Champion", "Bear, paw comes down over the wind-up's last (frames)", Frames, 1, 30;
     BearLinger,           "Champion", "Bear, fades over (frames)",                 Frames, 0, 120;
     BearDamage,           "Champion", "Bear, paw damage",                          Int, 0, 900;
     BearFreeze,           "Champion", "Bear, paw impact freeze (frames)",          Frames, 0, 60;
     BearHigh,             "Champion", "Bear, paw starts this high (m)",            Fixed, fx(2,1), fx(14,1);
-    BearShoulder,         "Champion", "Bear, shoulder height (m)",                 Fixed, fx(1,1), fx(12,1);
+    BearStands,           "Champion", "Bear, shoulder height as it rears (m)",     Fixed, fx(1,1), fx(12,1);
+    BearShoulder,         "Champion", "Bear, shoulder over the paw as it lands (m)", Fixed, 0, fx(8,1);
+    BearArm,              "Champion", "Bear, shoulder short of the paw as it lands (m)", Fixed, 0, fx(8,1);
     BearBehind,           "Champion", "Bear, stands this far behind him (m)",      Fixed, 0, fx(5,1);
     BearForearm,          "Champion", "Bear, share of the foreleg that strikes",   Fixed, 0, fx(1,1);
     BearRests,            "Champion", "Bear, paw stops this far off the floor (m)", Fixed, 0, fx(3,1);

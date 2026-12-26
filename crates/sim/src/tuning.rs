@@ -1979,7 +1979,7 @@ pub fn bear_paw() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BearPaw))
 }
 
-/// Bear, paw swings for (frames).
+/// Bear, paw comes down over the wind-up's last (frames).
 pub fn bear_swing() -> u16 {
     oven::scalar(Scalar::BearSwing).max(0) as u16
 }
@@ -2004,7 +2004,17 @@ pub fn bear_high() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BearHigh))
 }
 
-/// Bear, shoulder height (m).
+/// Bear, shoulder height as it rears (m).
+pub fn bear_stands() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearStands))
+}
+
+/// Bear, shoulder short of the paw as it lands (m).
+pub fn bear_arm() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearArm))
+}
+
+/// Bear, shoulder over the paw as it lands (m).
 pub fn bear_shoulder() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BearShoulder))
 }

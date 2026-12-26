@@ -333,9 +333,11 @@ pub enum EffectKind {
     /// The Champion's ability, **the Bear**: a bear of pale light standing
     /// over him that swings one great paw with him. `pos` is his feet as it
     /// was cast, `dir` the flat way he faces and `home` where the paw lands
-    /// (`crate::aim::bear_lands`). The paw and its forearm are the hit
-    /// ([`Effect::bear_arm`]), each body once; while its owner is held in an
-    /// impact freeze it holds too. After the swing it only fades.
+    /// (`crate::aim::bear_lands`). It is cast as the paw lands, on the frame
+    /// his hammer does: the hit is the whole arc the foreleg came down
+    /// ([`Effect::bear_arm_at`]), each body once, on its first frame; then it
+    /// only fades, held while its owner is in an impact freeze. The descent is
+    /// drawn over the end of the wind-up.
     Bear,
     /// Blood mage, **the Bramble** (2026-10-18; the Hemoplague before it): a
     /// field of thorns at the crosshair, `reach` across and
@@ -927,8 +929,8 @@ impl EffectKind {
             // A ring's flight is its reach, which is the move's: set at the
             // cast. This is only the default.
             EffectKind::Shockwave => frames_to(t::shockwave_reach(), t::shockwave_speed()),
-            // The swing, then the fade.
-            EffectKind::Bear => t::bear_swing().saturating_add(t::bear_linger()),
+            // The blow on its first frame, then the fade.
+            EffectKind::Bear => t::bear_linger().max(1),
             // The beat, then every cut.
             EffectKind::Cuts => t::cuts_delay()
                 .saturating_add(t::cuts_every().saturating_mul(t::cuts_count().max(1) as u16))
@@ -1549,45 +1551,59 @@ impl Effect {
 
     // -- The Champion's Bear ------------------------------------------------
 
-    /// **Where the Bear's paw is** `age` frames into it: from high over him,
-    /// across at an even pace and down ever faster, to `home`, where it stays.
-    pub fn paw_at(&self, age: u16) -> V3 {
+    /// **Where the Bear's paw is** `k` frames into its swing: from high over
+    /// him, across at an even pace and down ever faster, to `home`, where it
+    /// stays. The swing is the last `bear_swing` frames of the wind-up, so it
+    /// arrives with his hammer.
+    pub fn paw_at(&self, k: u16) -> V3 {
         let swing = t::bear_swing().max(1);
-        let k = Fx::ratio(age.min(swing) as i32, swing as i32);
+        let along = Fx::ratio(k.min(swing) as i32, swing as i32);
         let from = self.pos.add(V3::new(
             self.dir.x.mul(t::bear_behind()).neg(),
             t::bear_high(),
             self.dir.z.mul(t::bear_behind()).neg(),
         ));
-        let down = k.mul(k);
+        let down = along.mul(along);
         V3::new(
-            from.x.add(self.home.x.sub(from.x).mul(k)),
+            from.x.add(self.home.x.sub(from.x).mul(along)),
             from.y.add(self.home.y.sub(from.y).mul(down)),
-            from.z.add(self.home.z.sub(from.z).mul(k)),
+            from.z.add(self.home.z.sub(from.z).mul(along)),
         )
     }
 
-    /// The bear's shoulder: what its foreleg swings from.
-    pub fn bear_shoulder(&self) -> V3 {
-        self.pos.add(V3::new(
-            self.dir.x.mul(t::bear_behind()).neg(),
+    /// The bear's shoulder `k` frames into the swing: from where it stands
+    /// behind him to where its lunge takes it, short of the paw and over it
+    /// by a foreleg.
+    pub fn bear_shoulder_at(&self, k: u16) -> V3 {
+        let swing = t::bear_swing().max(1);
+        let along = Fx::ratio(k.min(swing) as i32, swing as i32);
+        let back = t::bear_behind();
+        let stands = self.pos.add(V3::new(
+            self.dir.x.mul(back).neg(),
+            t::bear_stands(),
+            self.dir.z.mul(back).neg(),
+        ));
+        let short = t::bear_arm();
+        let struck = self.home.add(V3::new(
+            self.dir.x.mul(short).neg(),
             t::bear_shoulder(),
-            self.dir.z.mul(t::bear_behind()).neg(),
-        ))
+            self.dir.z.mul(short).neg(),
+        ));
+        crate::math::lerp3(stands, struck, along)
     }
 
-    /// **The Bear's striking foreleg** at `age`: from partway up the leg to
-    /// the paw, and how thick. A capsule.
-    pub fn bear_arm_at(&self, age: u16) -> (V3, V3, Fx) {
-        let paw = self.paw_at(age);
-        let elbow = crate::math::lerp3(paw, self.bear_shoulder(), t::bear_forearm());
-        (elbow, paw, t::bear_paw())
+    /// **The Bear's striking foreleg** `k` frames into the swing: from the
+    /// shoulder (or partway up the leg) to the paw, and how thick. A capsule.
+    pub fn bear_arm_at(&self, k: u16) -> (V3, V3, Fx) {
+        let paw = self.paw_at(k);
+        let top = crate::math::lerp3(paw, self.bear_shoulder_at(k), t::bear_forearm());
+        (top, paw, t::bear_paw())
     }
 
-    /// The foreleg as it strikes this frame: `None` once the swing is over.
-    /// The hit test and the overlay both read this.
-    pub fn bear_arm(&self) -> Option<(V3, V3, Fx)> {
-        (self.age <= t::bear_swing().max(1)).then(|| self.bear_arm_at(self.age))
+    /// Is the blow being struck this frame? The hit test runs on it, over the
+    /// whole arc ([`Effect::bear_arm_at`], nought to `bear_swing`).
+    pub const fn bear_strikes(&self) -> bool {
+        self.age == 1
     }
 
     // -- The Champion's full charges (exploration 0015, C5) -----------------

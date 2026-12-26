@@ -6978,15 +6978,37 @@ impl World {
         }
     }
 
-    /// **The Bear's paw on this frame** (`Effect::bear_arm`): every body it
-    /// passes through, once, and a long freeze on each and on him -- and
-    /// while he is held, the bear is (`World::step_effects`).
+    /// **The Bear's paw coming down** (`Effect::bear_arm_at`): every body the
+    /// arc passed through, once, on the frame his hammer lands, and a long
+    /// freeze on each and on him -- and while he is held, the bear is
+    /// (`World::step_effects`).
     fn swipe_with_the_bear(&mut self, effect: &mut Effect) {
-        let Some((elbow, paw, radius)) = effect.bear_arm() else {
+        if !effect.bear_strikes() {
             return;
-        };
+        }
         let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
         let hold = t::bear_freeze();
+        let mut landed = false;
+        // The whole arc it came down, each body once: where it lands first,
+        // so that a creature is struck by what the paw ends on.
+        for k in (0..=t::bear_swing().max(1)).rev() {
+            let (from, paw, radius) = effect.bear_arm_at(k);
+            landed |= self.strike_with_the_paw(effect, from, paw, radius, hold);
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
+        }
+    }
+
+    /// One place of the Bear's foreleg on its way down. Did it land?
+    fn strike_with_the_paw(
+        &mut self,
+        effect: &mut Effect,
+        elbow: V3,
+        paw: V3,
+        radius: Fx,
+        hold: u16,
+    ) -> bool {
         let mut landed = false;
         for i in 0..MAX_PLAYERS {
             if !self.effects_reach(i, effect.owner)
@@ -7037,9 +7059,7 @@ impl World {
             self.feed_the_thrower(effect, small);
             landed = true;
         }
-        if landed {
-            freeze(&mut self.players[owner], hold);
-        }
+        landed
     }
 
     /// **Whoever threw a blow the Champion clashed is knocked out of it**

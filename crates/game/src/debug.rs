@@ -405,19 +405,18 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
                     PILLAR,
                 );
             }
-            // The Bear's striking foreleg: the capsule it tests, this frame
-            // (`Effect::bear_arm`), as its two ends and its sides.
+            // The Bear's blow: the capsules it tested on its first frame, the
+            // arc its foreleg came down (`Effect::bear_arm_at`).
             EffectKind::Bear => {
-                if let Some((from, to, thick)) = effect.bear_arm() {
-                    let (from, to) = (crate::fx3(from), crate::fx3(to));
-                    let r = thick.to_f32_for_render();
-                    for end in [from, to] {
-                        gizmos.sphere(Isometry3d::from_translation(end), r, PILLAR);
-                    }
-                    let along = (to - from).normalize_or_zero();
-                    let (u, v) = along.any_orthonormal_pair();
-                    for side in [u, v, -u, -v] {
-                        gizmos.line(from + side * r, to + side * r, PILLAR);
+                if effect.age <= 4 {
+                    for k in 0..=sim::tuning::bear_swing() {
+                        let (from, to, thick) = effect.bear_arm_at(k);
+                        let (from, to) = (crate::fx3(from), crate::fx3(to));
+                        let r = thick.to_f32_for_render();
+                        for end in [from, to] {
+                            gizmos.sphere(Isometry3d::from_translation(end), r, PILLAR);
+                        }
+                        gizmos.line(from, to, PILLAR);
                     }
                 }
             }
