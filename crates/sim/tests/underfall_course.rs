@@ -1325,7 +1325,10 @@ fn arrival(w: &World, bearing: i32) -> ((i32, i32), Option<usize>) {
         }
         let o = w.map_origin();
         let (px, pz) = (sim::arena::cm(p.0).sub(o.x), sim::arena::cm(p.1).sub(o.z));
-        if terrain.water_depth_at(px, pz).is_none() {
+        if terrain
+            .water_depth_at(sim::atlas::lower_land(px, pz))
+            .is_none()
+        {
             return (p, None);
         }
         d -= 10;
@@ -1487,17 +1490,20 @@ fn no_side_of_the_foot_is_a_wall_to_somebody_arriving() {
     let o = w.map_origin();
     let wet = |p: (i32, i32)| {
         terrain
-            .water_depth_at(sim::arena::cm(p.0).sub(o.x), sim::arena::cm(p.1).sub(o.z))
+            .water_depth_at(sim::atlas::lower_land(
+                sim::arena::cm(p.0).sub(o.x),
+                sim::arena::cm(p.1).sub(o.z),
+            ))
             .is_some()
     };
     // The lake's surface is where the course measures its tops from.
     let (x, z) = (-2548, 54661);
     let (px, pz) = (sim::arena::cm(x).sub(o.x), sim::arena::cm(z).sub(o.z));
     let surface = terrain
-        .relief_at(px, pz)
+        .relief_at(sim::atlas::lower_land(px, pz))
         .add(
             terrain
-                .water_depth_at(px, pz)
+                .water_depth_at(sim::atlas::lower_land(px, pz))
                 .expect("the shore is in the water"),
         )
         .add(o.y);

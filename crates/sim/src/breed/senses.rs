@@ -138,13 +138,13 @@ pub struct Surroundings<'a> {
 pub struct OpenGround;
 
 impl Place for OpenGround {
-    fn floor(&self, _x: Fx, _z: Fx) -> Fx {
+    fn floor(&self, _at: V3) -> Fx {
         Fx::ZERO
     }
-    fn water(&self, _x: Fx, _z: Fx) -> Option<Fx> {
+    fn water(&self, _at: V3) -> Option<Fx> {
         None
     }
-    fn roof(&self, _x: Fx, _z: Fx) -> Option<Fx> {
+    fn roof(&self, _at: V3) -> Option<Fx> {
         None
     }
     fn wall(&self, _at: V3, _normal: V3, _height: Fx) -> Fx {
@@ -162,7 +162,7 @@ impl Surroundings<'static> {
 /// How much light there is at `p`, with `s`'s lamp counted: a carried light
 /// lights its own surroundings, whatever the place says there.
 pub fn light_at(p: V3, s: Option<&Subject>, place: &dyn Place) -> Fx {
-    let ambient = place.light(p.x, p.z);
+    let ambient = place.light(p);
     match s {
         Some(s) if s.lit && perception::within_reach(p, s.at, tuning::breed_lamp()) => Fx::ONE,
         _ => ambient,
