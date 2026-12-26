@@ -1462,6 +1462,10 @@ impl Place for Lid<'_> {
     fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
         self.under.upper(x, z)
     }
+    fn top(&self, x: Fx, z: Fx, ceiling: Fx) -> Fx {
+        self.upper(x, z)
+            .map_or(self.top, |_| self.under.top(x, z, ceiling))
+    }
     fn buried(&self, at: V3) -> bool {
         self.under.buried(at)
     }
