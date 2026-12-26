@@ -4,9 +4,11 @@
 //! As the bred creatures are (`crate::wild`), the body drawn is the body
 //! fought: the simulation's own boxes, moved each frame, and **the armour is
 //! what is seen**: a back plate and a plate down each flank of every piece,
-//! dark plum over a dark brown core. A cracked piece is crazed pale on all
-//! three; one whose plate is off is raw red all round, which is told from any
-//! side. The ground works before the tail comes out of it and stays thrown up
+//! each a scute whose free end stands over the one after it, on a hide that is
+//! pale underneath. Every colour of it is `look::hide`'s, painted into the
+//! vertices here at startup. A cracked piece is darkened and crazed pale on
+//! all three plates; one whose plate is off is raw red all round, which is
+//! told from any side. The ground works before the tail comes out of it and stays thrown up
 //! round its root, and a ring of dust stands where a slam's shake reaches, on
 //! the frame it strikes: a blow with nothing to see is one nobody can answer.
 //!
@@ -19,8 +21,11 @@
 //! type, so it is warmed with the rest (`crate::warm`) and nothing is made in
 //! a fight.
 
+use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
+use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::view::VisibilitySystems;
+use look::hide::{self, Tailpiece};
 use sim::beast::MAX_PARTS;
 use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
 use sim::breed::world::{self, Live, PartBox};
@@ -55,6 +60,10 @@ pub enum Part {
     Puff(usize),
 }
 
+/// A scute is drawn a little longer than its box, so that each lies over the
+/// root end of the next.
+const LAPS: f32 = 1.13;
+
 /// How thick a paint is at each step of faintness.
 const SHOWN: [f32; LEVELS] = [1.0, 0.55, 0.3, 0.14];
 
@@ -69,6 +78,120 @@ pub struct Paints {
     bone: Steps,
     raw: Steps,
     seam: Steps,
+}
+
+/// The meshes it is drawn in, each painted for its place along the tail.
+#[derive(Resource)]
+pub struct Shapes {
+    core: Vec<Handle<Mesh>>,
+    back: Vec<Handle<Mesh>>,
+    flank: Vec<[Handle<Mesh>; 2]>,
+    socket: Handle<Mesh>,
+    keel: Handle<Mesh>,
+}
+
+/// A noise, nought to one, at a point: the same every run.
+fn grit(p: Vec3, seed: u32) -> f32 {
+    let hash = |x: i32, y: i32, z: i32| -> f32 {
+        let mut h = (x as u32).wrapping_mul(0x8da6_b343)
+            ^ (y as u32).wrapping_mul(0xd816_3841)
+            ^ (z as u32).wrapping_mul(0xcb1a_b31f)
+            ^ seed.wrapping_mul(0x9e37_79b9);
+        h ^= h >> 13;
+        h = h.wrapping_mul(0x5bd1_e995);
+        h ^= h >> 15;
+        (h & 0xffff) as f32 / 65535.0
+    };
+    let f = p.floor();
+    let (x, y, z) = (f.x as i32, f.y as i32, f.z as i32);
+    let t = p - f;
+    let w = |a: f32, b: f32, k: f32| a + (b - a) * k;
+    let at = |dy: i32, dz: i32| w(hash(x, y + dy, z + dz), hash(x + 1, y + dy, z + dz), t.x);
+    w(w(at(0, 0), at(1, 0), t.y), w(at(0, 1), at(1, 1), t.y), t.z)
+}
+
+/// Where a face of a piece is cut, each way: closer at its edges, and where
+/// the paint has a line to draw.
+const CUTS: [f32; 17] = [
+    -0.5, -0.47, -0.42, -0.34, -0.25, -0.16, -0.08, -0.04, 0.0, 0.04, 0.08, 0.16, 0.27, 0.34, 0.42,
+    0.47, 0.5,
+];
+/// How round its edges are, of its width.
+const ROUND: f32 = 0.16;
+
+/// **A box a unit across with round edges, cut finely enough to be painted**:
+/// its points and its triangles.
+fn cut_box() -> (Vec<[f32; 3]>, Vec<u32>) {
+    let (mut at, mut tris) = (Vec::new(), Vec::new());
+    let inner = 0.5 - ROUND;
+    for axis in 0..3 {
+        for side in [-1.0f32, 1.0] {
+            let first = at.len() as u32;
+            let row = CUTS.len() as u32;
+            for a in CUTS {
+                for b in CUTS {
+                    let mut p = [0.0; 3];
+                    p[axis] = 0.5 * side;
+                    p[(axis + 1) % 3] = a;
+                    p[(axis + 2) % 3] = b;
+                    let p = Vec3::from_array(p);
+                    let core = p.clamp(Vec3::splat(-inner), Vec3::splat(inner));
+                    at.push((core + (p - core).normalize_or_zero() * ROUND).to_array());
+                }
+            }
+            for i in 0..row - 1 {
+                for j in 0..row - 1 {
+                    let a = first + i * row + j;
+                    let (b, c, d) = (a + row, a + row + 1, a + 1);
+                    // Wound to face out.
+                    match side > 0.0 {
+                        true => tris.extend([a, b, c, a, c, d]),
+                        false => tris.extend([a, c, b, a, d, c]),
+                    }
+                }
+            }
+        }
+    }
+    (at, tris)
+}
+
+/// **One piece's mesh**, a unit across: a soft box, shaped as a scute if it is
+/// armour -- thicker toward its free end, which is rounded -- and painted.
+fn shaped(part: Tailpiece, u: f32, seed: u32) -> Mesh {
+    let scute = matches!(part, Tailpiece::Back | Tailpiece::Flank { .. });
+    let (mut at, tris) = cut_box();
+    let mut colours = Vec::with_capacity(at.len());
+    for p in &mut at {
+        let [x, y, z] = *p;
+        let n = grit(Vec3::from_array(*p) * 6.0, seed);
+        let [r, g, b] = hide::tail(part, x, y, z, u, n);
+        colours.push(Color::srgb(r, g, b).to_linear().to_f32_array());
+        if scute {
+            let toward = x + 0.5;
+            // Its underside stays flat on the body.
+            if y > 0.0 {
+                p[1] = y * (0.66 + 0.5 * toward);
+            }
+            let round = ((x - 0.2) / 0.3).clamp(0.0, 1.0);
+            p[2] = z * (1.0 - 0.3 * round * round);
+            p[0] = x * LAPS;
+        }
+        if part == Tailpiece::Keel {
+            // A low ridge, narrow along its top, and drawn lower than its
+            // box: a tall fin would look like something to be hit by.
+            p[1] = y * 0.6 - 0.2;
+            p[2] = z * (0.7 - y).min(1.0);
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
+    .with_inserted_indices(Indices::U32(tris));
+    mesh.compute_smooth_normals();
+    mesh
 }
 
 /// Each piece's faintness, and the frame it was last moved on.
@@ -98,12 +221,11 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut skins: ResMut<Assets<SkinMaterial>>,
 ) {
-    let mut paint = |r: f32, g: f32, b: f32, glow: f32| -> Steps {
+    let mut paint = |[r, g, b]: [f32; 3], glow: [f32; 3]| -> Steps {
         SHOWN.map(|shown| {
-            let colour = Color::srgb(r, g, b);
             skins.add(skin(StandardMaterial {
-                base_color: colour.with_alpha(shown),
-                emissive: LinearRgba::from(colour) * glow,
+                base_color: Color::srgba(r, g, b, shown),
+                emissive: LinearRgba::from(Color::srgb(glow[0], glow[1], glow[2])),
                 alpha_mode: if shown < 1.0 {
                     AlphaMode::Blend
                 } else {
@@ -115,17 +237,37 @@ fn setup(
             }))
         })
     };
-    // Dark plum plates on a dark warm brown-grey, spines of bone.
-    let plate = paint(0.30, 0.07, 0.22, 0.04);
-    let cracked = paint(0.16, 0.05, 0.11, 0.0);
-    let core = paint(0.24, 0.16, 0.12, 0.05);
-    let bone = paint(0.90, 0.85, 0.68, 0.05);
-    let raw = paint(0.80, 0.07, 0.05, 0.35);
-    let seam = paint(0.98, 0.86, 0.74, 0.45);
-    let earth = paint(0.40, 0.27, 0.15, 0.0);
-    let dark = paint(0.15, 0.10, 0.07, 0.0);
-    let dust = paint(0.66, 0.54, 0.36, 0.08);
+    let lit = |c: [f32; 3], by: f32| c.map(|v| v * by);
+    let flat = |c: [f32; 3], by: f32| (c, lit(c, by));
+    let white = [1.0; 3];
+    // The meshes carry the colour; the paint only dims a cracked plate and
+    // lets a little of the hide's own colour show in the dark.
+    let glow = lit(hide::QUARRY, 0.3);
+    let plate = paint(white, glow);
+    let cracked = paint([0.56, 0.5, 0.5], lit(glow, 0.4));
+    let core = paint(white, glow);
+    let bone = paint(white, glow);
+    let raw = paint(white, [0.5, 0.04, 0.03]);
+    let (c, g) = flat([0.98, 0.86, 0.74], 0.6);
+    let seam = paint(c, g);
+    let (c, g) = flat(hide::EARTH, 0.05);
+    let earth = paint(c, g);
+    let (c, g) = flat(lit(hide::EARTH, 0.4), 0.0);
+    let dark = paint(c, g);
+    let (c, g) = flat([0.66, 0.54, 0.36], 0.25);
+    let dust = paint(c, g);
     let cube = meshes.add(crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None));
+    let along = |n: usize| (n as f32 + 0.5) / PLATES as f32;
+    let mut mesh = |part, n: usize, salt: u32| meshes.add(shaped(part, along(n), n as u32 + salt));
+    let shapes = Shapes {
+        core: (0..PLATES).map(|n| mesh(Tailpiece::Core, n, 0)).collect(),
+        back: (0..PLATES).map(|n| mesh(Tailpiece::Back, n, 20)).collect(),
+        flank: (0..PLATES)
+            .map(|n| [-1, 1].map(|low| mesh(Tailpiece::Flank { low }, n, 40)))
+            .collect(),
+        socket: mesh(Tailpiece::Socket, PLATES / 2, 60),
+        keel: mesh(Tailpiece::Keel, PLATES / 2, 80),
+    };
     let disc = meshes.add(Cylinder::new(1.0, 1.0).mesh().resolution(32));
     let shake = t::quarry_shock().to_f32_for_render();
     let ring = meshes.add(
@@ -145,17 +287,21 @@ fn setup(
     for i in 0..quarry::BOXES {
         // In the order `quarry::boxes` writes them: the core, the plates, and
         // the spines last.
-        let material = match i {
-            _ if i < PLATES => &core,
-            _ if i < quarry::BOXES - 4 => &plate,
-            _ => &bone,
+        let (mesh, material) = match i {
+            _ if i < PLATES => (&shapes.core[i], &core),
+            _ if i < 2 * PLATES => (&shapes.back[i - PLATES], &plate),
+            _ if i < quarry::BOXES - 4 => {
+                let k = i - 2 * PLATES;
+                (&shapes.flank[k / 2][k % 2], &plate)
+            }
+            _ => (&shapes.keel, &bone),
         };
-        spawn(&cube, &material[0], Part::Box(i));
+        spawn(mesh, &material[0], Part::Box(i));
     }
     for n in 0..PLATES {
         if n >= PLATES / 2 {
             for side in 0..2 {
-                spawn(&cube, &plate[0], Part::Flank(n, side));
+                spawn(&shapes.flank[n][side], &plate[0], Part::Flank(n, side));
             }
         }
         for face in 0..FACES {
@@ -180,6 +326,7 @@ fn setup(
         raw,
         seam,
     });
+    commands.insert_resource(shapes);
 }
 
 /// **A scripted run's camera follows the script**, so a film is taken from
@@ -299,16 +446,18 @@ fn place(
     boom: Res<crate::beast::Boom>,
     mut given: Local<Given>,
     paints: Res<Paints>,
+    shapes: Res<Shapes>,
     mut parts: Query<(
         &Part,
         &mut Transform,
         &mut Visibility,
+        &mut Mesh3d,
         &mut MeshMaterial3d<SkinMaterial>,
     )>,
 ) {
     let w = &sim.cur;
     let Some(l) = of(w) else {
-        for (_, _, mut seen, _) in parts.iter_mut() {
+        for (_, _, mut seen, _, _) in parts.iter_mut() {
             seen.set_if_neq(Visibility::Hidden);
         }
         return;
@@ -345,7 +494,7 @@ fn place(
         Plate::Cracked => &paints.cracked[level(n)],
         _ => &paints.plate[level(n)],
     };
-    for (part, mut transform, mut visible, mut material) in parts.iter_mut() {
+    for (part, mut transform, mut visible, mut mesh, mut material) in parts.iter_mut() {
         // What it is painted in, as its piece's plate is.
         let mut wear = |want: &Handle<SkinMaterial>| {
             if material.0 != *want {
@@ -358,11 +507,14 @@ fn place(
                 // go with it.
                 let mut off = false;
                 if i < PLATES {
-                    wear(if gone(i) {
-                        &paints.raw[level(i)]
-                    } else {
-                        &paints.core[level(i)]
-                    });
+                    let (shape, paint) = match gone(i) {
+                        true => (&shapes.socket, &paints.raw),
+                        false => (&shapes.core[i], &paints.core),
+                    };
+                    wear(&paint[level(i)]);
+                    if mesh.0 != *shape {
+                        mesh.0 = shape.clone();
+                    }
                     // Seen through, the core is left out under its plates:
                     // one coat over another is a wall again.
                     off = !gone(i) && level(i) > 1;
