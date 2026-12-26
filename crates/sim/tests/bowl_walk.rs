@@ -267,3 +267,71 @@ fn nobody_gets_over_the_crest() {
     println!("the highest anybody got: {highest:.0} m over the floor");
     assert!(over.is_empty(), "{over:#?}");
 }
+
+/// **Nobody gets up the river's notch and over.** Every mover and the recruit,
+/// forward with a jump at every landing (and weaving), from the foot of the
+/// fall and both its banks, at headings up the water and either side of it,
+/// for thirty seconds each.
+///
+/// Found 2026-12-26 by `examples/bowl_escape.rs`: from (-240, 885), walking
+/// and jumping alone went up the fall and over a dry cut in the ridge at
+/// about (-255, 939), 16 to 23 m up, which the thirty-two headings above
+/// missed. The ridge stands whole behind the water now.
+#[test]
+fn nobody_gets_up_the_notch() {
+    const STARTS: [P; 6] = [
+        (-240.0, 885.0),
+        (-228.0, 888.0),
+        (-254.0, 882.0),
+        (-232.0, 912.0),
+        (-258.0, 906.0),
+        (-246.0, 912.0),
+    ];
+    let mut over = Vec::new();
+    let mut highest = 0.0f64;
+    for who in walkers() {
+        for start in STARTS {
+            for goal_x in [-300.0, -262.0, -225.0] {
+                for weave in 0..3u32 {
+                    let mut w = world(who);
+                    w.monsters = [None; sim::monster::MAX_MONSTERS];
+                    put(&mut w, start);
+                    let mut held = 0;
+                    for frame in 0..60 * 30 {
+                        let (here, y) = feet(&w);
+                        let y = y - f64::from(bowl::DATUM) / 100.0;
+                        highest = highest.max(y);
+                        // Down the far side of the ridge, or on top of it.
+                        if here.1 > 975.0 {
+                            over.push(format!("{who:?} from {start:?}: at {here:?}, {y:.0} m"));
+                            break;
+                        }
+                        let aim = sim::math::atan2_turns(q(1060.0 - here.1), q(goal_x - here.0))
+                            .raw() as u16;
+                        let mut keys = Input::W;
+                        if weave > 0 {
+                            let left = (frame / (45 * weave)) % 2 == 0;
+                            keys |= if left { Input::A } else { Input::D };
+                        }
+                        if held == 0 && w.players[0].grounded {
+                            held = 30;
+                        }
+                        // Held for the jump, then let go to press again.
+                        if held > 1 {
+                            keys |= Input::SPACE;
+                        }
+                        held = u32::saturating_sub(held, 1);
+                        w.advance([Input::looking_at(keys, aim, 0), Input::new(0)]);
+                    }
+                }
+            }
+        }
+    }
+    println!("the highest anybody got at the notch: {highest:.0} m over the floor");
+    assert!(
+        over.is_empty(),
+        "{} got over: {:#?}",
+        over.len(),
+        &over[..over.len().min(6)]
+    );
+}

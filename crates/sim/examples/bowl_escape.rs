@@ -1,11 +1,13 @@
 //! **Can a mover's own moves take it over the bowl's ridges?** A search with
-//! real button presses from the floor and the terraces (not a test: it found
-//! that they can). `bowl_escape [tries] [class 0-4] [plain]`; 6000 tries is
-//! about 3.5 minutes on four cores; `plain` is walking and jumping only.
+//! real button presses from the floor and the terraces (not a test: the chance
+//! of a run means one seed can miss a way). `bowl_escape [tries] [class 0-4] [plain]`; 6000 tries is
+//! about 3.5 minutes on four cores; `plain` is walking and jumping only;
+//! `SEED=n` tries other runs.
 
 use sim::arena::ArenaId;
 use sim::class::{MOVERS, Mechanic};
 use sim::underfall::bowl;
+use sim::valley::land::Land;
 use sim::{Fx, Input, V3, World, valley};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -152,7 +154,6 @@ struct Out {
     high: f64,
     high_at: P,
     crossed: Option<(P, f64, Vec<Press>)>,
-    beyond: f64,
     frames: u64,
     cells: usize,
 }
@@ -206,24 +207,46 @@ fn beyond(p: P, crest: &[P]) -> f64 {
         .fold(f64::MAX, f64::min)
 }
 
-/// Play the presses again: the farthest beyond the crest they get.
-fn replay(start: &World, inputs: &[(u16, u16, i16)], crest: &[P]) -> f64 {
+/// **Over the ridge**, not only past the line drawn for its crest: outside
+/// that line, on ground 20 m or more below the highest ground between it and
+/// the middle. Gives that highest point.
+fn over(p: P, crest: &[P], land: &Land) -> Option<(P, f64)> {
+    if beyond(p, crest) == 0.0 {
+        return None;
+    }
+    let h = |a: P| f(land.height(q(a.0), q(a.1)));
+    let (dx, dz) = (p.0, p.1 - 300.0);
+    let d = dx.hypot(dz);
+    let mut top = ((0.0, 0.0), f64::MIN);
+    let mut t = d - 200.0;
+    while t < d {
+        let a = (dx / d * t, 300.0 + dz / d * t);
+        if h(a) > top.1 {
+            top = (a, h(a));
+        }
+        t += 2.0;
+    }
+    (top.1 - h(p) >= 20.0).then_some(top)
+}
+
+/// Play the presses again: whether they still get over.
+fn replay(start: &World, inputs: &[Press], crest: &[P], land: &Land) -> bool {
     let mut w = start.clone();
-    let mut far = 0.0f64;
     for &(k, yaw, pitch) in inputs {
         w.advance([Input::looking_at(k, yaw, pitch), Input::new(0)]);
         let (p, y) = at(&w);
         if w.players[0].health <= 0 || y < -10.0 {
             break;
         }
-        far = far.max(beyond(p, crest));
+        if over(p, crest, land).is_some() {
+            return true;
+        }
     }
-    far
+    false
 }
 
 /// The buttons the way out cannot do without, each tried left out in turn.
-fn needed(start: &World, inputs: &mut Vec<(u16, u16, i16)>, far: f64, crest: &[P]) -> Vec<String> {
-    let goal = far.min(10.0);
+fn needed(start: &World, inputs: &mut Vec<Press>, crest: &[P], land: &Land) -> Vec<String> {
     let mut kept = Vec::new();
     let all = BUTTONS.iter().map(|b| (b.0, b.1)).chain([
         (Input::A, "A"),
@@ -235,7 +258,7 @@ fn needed(start: &World, inputs: &mut Vec<(u16, u16, i16)>, far: f64, crest: &[P
             continue;
         }
         let less: Vec<_> = inputs.iter().map(|i| (i.0 & !bit, i.1, i.2)).collect();
-        if replay(start, &less, crest) >= goal {
+        if replay(start, &less, crest, land) {
             *inputs = less;
         } else {
             let presses = (0..inputs.len())
@@ -247,7 +270,7 @@ fn needed(start: &World, inputs: &mut Vec<(u16, u16, i16)>, far: f64, crest: &[P
     kept
 }
 
-fn search(w: World, goal: P, budget: u32, seed: u64, crest: &[P], plain: bool) -> Out {
+fn search(w: World, goal: P, budget: u32, seed: u64, crest: &[P], plain: bool, land: &Land) -> Out {
     let mut r = Rng(seed | 1);
     let key = |w: &World| {
         let (p, y) = at(w);
@@ -271,7 +294,6 @@ fn search(w: World, goal: P, budget: u32, seed: u64, crest: &[P], plain: bool) -
         high: 0.0,
         high_at: at(&w).0,
         crossed: None,
-        beyond: 0.0,
         frames: 0,
         cells: 0,
     };
@@ -333,11 +355,8 @@ fn search(w: World, goal: P, budget: u32, seed: u64, crest: &[P], plain: bool) -
                 (out.high, out.high_at) = (y, p);
             }
             let far = beyond(p, crest);
-            if far > out.beyond {
-                out.beyond = far;
+            if far > 0.0 && over(p, crest, land).is_some() {
                 out.crossed = Some((p, y, inputs.clone()));
-            }
-            if far > 30.0 {
                 break;
             }
             // Kept every few frames, so a move's middle can be gone on from.
@@ -365,7 +384,7 @@ fn search(w: World, goal: P, budget: u32, seed: u64, crest: &[P], plain: bool) -
                 }
             }
         }
-        if out.beyond > 30.0 {
+        if out.crossed.is_some() {
             break;
         }
     }
@@ -411,6 +430,7 @@ fn main() {
     ] {
         starts.push((name.into(), s, g));
     }
+    let land = bowl::land();
     let jobs: Vec<(usize, usize)> = (0..MOVERS.len())
         .flat_map(|c| (0..starts.len()).map(move |s| (c, s)))
         .filter(|j| only.is_none_or(|c| j.0 == c))
@@ -474,9 +494,12 @@ fn main() {
                         w.clone(),
                         *goal,
                         budget,
-                        0x9E37_79B9 + i as u64 * 7919,
+                        0x9E37_79B9
+                            + (c * starts.len() + s) as u64 * 7919
+                            + std::env::var("SEED").map_or(0, |v| v.parse::<u64>().unwrap() << 32),
                         &crest,
                         plain,
+                        &land,
                     );
                     println!(
                         "{class:?} | {name} | from ({:.0}, {:.0}) y {y0:.0} | high {:.1} at ({:.0}, {:.0}) | cells {} frames {} | {:.0}s",
@@ -490,24 +513,18 @@ fn main() {
                         t0.elapsed().as_secs_f32()
                     );
                     if let Some((p, y, mut inputs)) = res.crossed {
-                        let n = inputs.len();
-                        let moves = needed(&w, &mut inputs, res.beyond, &crest);
+                        let moves = needed(&w, &mut inputs, &crest, &land);
                         let mut again = w.clone();
-                        let (mut peak, mut line) = (0.0f64, None);
                         for &(k, yaw, pitch) in &inputs {
                             again.advance([Input::looking_at(k, yaw, pitch), Input::new(0)]);
-                            let (p, y) = at(&again);
-                            peak = peak.max(y);
-                            if beyond(p, &crest) > 0.0 {
-                                line = Some((p.0.round(), p.1.round(), y.round()));
+                            if let Some((top, high)) = over(at(&again).0, &crest, &land) {
+                                println!(
+                                    "OVER {class:?} | {name} | ridge ({:.0}, {:.0}) {high:.0} m | down at ({:.0}, {:.0}) y {y:.0} | {moves:?}",
+                                    top.0, top.1, p.0, p.1
+                                );
                                 break;
                             }
                         }
-                        println!("LINE {class:?} | {name} | first over at {line:?}, peak {peak:.0}");
-                        println!(
-                            "CROSSED {class:?} | {name} | {:.0} m beyond at ({:.0}, {:.0}) y {y:.0}, {n} frames | needs {moves:?}",
-                            res.beyond, p.0, p.1
-                        );
                     }
                 }
             });

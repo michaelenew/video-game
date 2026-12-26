@@ -14,12 +14,14 @@ their bounding boxes (so they look far bigger and squarer than in the game).
 | `eye_tail_drag.jpg` | From the tail's place, along the drag | The foreground is still a level green: the fold between drag and body is off to the right and only 2 to 5 m |
 | `eye_new_hole.jpg` | North from the new hole's rim | The barest view: holes, tail's place and animals' ground hold it level |
 | `eye_saddle.jpg` | In from the saddle, over a shoulder of ground; the climb is 24 degrees at its steepest | The near slopes are smooth and bare |
+| `eye_fall.jpg` | From the river's upper bend to the fall | The face above the water is one smooth dark sheet in this drawing |
 | `eye_south_spur.jpg` | From the south spur | Trees are all one kind of cone here, so groves look alike |
 
 **The fall in the notch** follows the rock, 0.5 to 2 m deep from the foot to
 19 m up. The rock was brought out under it (small mounds), since a water way
-alone cannot hold a cliff. It stops well short of the crest: it comes out of
-the face.
+alone cannot hold a cliff. It comes out of the foot of a tall face: the ridge
+stands whole behind it, 70 m over the floor (there was a dry cut through it,
+and everybody could walk and jump out that way).
 
 ## Moving a swell
 

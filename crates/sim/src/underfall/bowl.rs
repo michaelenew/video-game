@@ -443,14 +443,6 @@ pub const SADDLE: [(i32, i32, i32, i32); 5] = [
     (59600, 33800, 1000, 1400),
     (63600, 34600, 1000, 3000),
 ];
-/// **The notch's cut**, up to the crest: its height is only the most the
-/// ground can be, and the gentle foot of each lower point reaches up past it.
-pub const FALL: [(i32, i32, i32, i32); 4] = [
-    (-25700, 95000, 3900, 700),
-    (-25200, 92200, 3800, 600),
-    (-24500, 90400, 500, 600),
-    (-24000, 88500, -30, 600),
-];
 /// **The fall in the notch**: water [`FALL_DEPTH`] deep down the face. A way
 /// climbs no steeper than the foot of its lowest point lets the ground, so
 /// **the rock is brought out to meet it**: the small mounds at the end of
@@ -544,7 +536,7 @@ pub const FORD_DEPTHS: (i32, i32) = (30, 35);
 /// under what stands on the grass, so that it keeps its level place. The land
 /// **sums** them all, so two ends that would meet are drawn apart by about half
 /// a radius each.
-pub const MOUNDS: [(i32, i32, i32, i32, i32, i32, i32, i32); 538] = [
+pub const MOUNDS: [(i32, i32, i32, i32, i32, i32, i32, i32); 542] = [
     (761, -27728, 761, -27728, 8220, 8220, 1534, 1534),
     (-4408, -26857, -4408, -26857, 6726, 6726, 427, 427),
     (7121, -23653, 7121, -23653, 4698, 4698, 768, 768),
@@ -822,6 +814,10 @@ pub const MOUNDS: [(i32, i32, i32, i32, i32, i32, i32, i32); 538] = [
     (-25291, 93227, -25291, 93227, 1500, 1500, 431, 431),
     (-25381, 93565, -25381, 93565, 1100, 1100, 240, 240),
     (-14000, 14500, -16000, 20500, 7000, 5950, 250, 200),
+    (-27500, 100000, -23500, 100000, 6200, 6200, 6000, 6000),
+    (-26800, -30300, -15000, -30600, 7800, 7800, 5500, 5500),
+    (-20500, -27600, -11500, -27600, 3700, 3700, 2600, 2600),
+    (-27800, -26000, -20500, -27600, 5000, 3700, 2700, 2600),
     (-11550, 45150, -11550, 45150, 900, 900, -9, -9),
     (-10150, 45150, -10150, 45150, 900, 900, -18, -18),
     (-12950, 45850, -12950, 45850, 900, 900, -13, -13),
@@ -1121,7 +1117,7 @@ pub const CREST: [(i32, i32, i32); 22] = [
     (-60000, 56500, 13500),
     (-56500, 75200, 9000),
     (-43200, 91200, 12200),
-    (-26200, 93500, 4000),
+    (-26200, 99500, 7000),
     (-14000, 100000, 13200),
     (3500, 98200, 9300),
     (21200, 97500, 12500),
@@ -1771,7 +1767,6 @@ pub fn land() -> Land {
     ways.push(way(&TERRACE_VALLEY, None));
     ways.push(way(&TERRACE_UPPER_BEND, None));
     ways.push(way(&TERRACE_LOWER_BEND, None));
-    ways.push(way(&FALL, None));
     ways.push(way(&FALL_WATER, Some(FALL_DEPTH)));
     ways.push(way(&RIVER_GORGE, Some(DEPTH)));
     ways.push(way(&RIVER_MIDDLE, Some(DEPTH)));
