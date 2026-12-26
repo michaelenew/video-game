@@ -5365,14 +5365,12 @@ impl World {
         // and reaching a gate is the run's. After every body has moved, so a
         // fall is read against where the frame left them.
         self.step_course();
-<<<<<<< HEAD
         // The bowl's edge: nobody leaves it over the ridges.
         crate::underfall::bowl::hold_the_edge(self);
-=======
+        crate::harrow::hold_the_edge(self);
         // The yard of targets, likewise: what broke this frame is counted on
         // it.
         self.step_the_yard(&inputs);
->>>>>>> d8bd3fc4
 
         // The valley: a death in a peaceful place is a cairn, a cairn rests
         // you, and a seam everybody is in -- or somebody has held -- takes

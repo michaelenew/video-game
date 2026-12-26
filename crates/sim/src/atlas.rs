@@ -1115,6 +1115,13 @@ pub fn underfall() -> &'static Atlas {
     crate::lazy::table(&UNDERFALL, || Atlas::compose(&crate::underfall::plan()))
 }
 
+/// **The hunters' camp, as one map** (`crate::harrow`): the training yard
+/// and the small valley round it.
+pub fn harrow() -> &'static Atlas {
+    static HARROW: OnceLock<Atlas> = OnceLock::new();
+    crate::lazy::table(&HARROW, || Atlas::compose(&crate::harrow::plan()))
+}
+
 /// **The map an arena is on**: the Underfall's for its own places
 /// ([`crate::underfall::is`]), the valley's for everything else. Decided by
 /// the id alone, so it is the same on every machine and in every rollback;
@@ -1123,6 +1130,8 @@ pub fn underfall() -> &'static Atlas {
 pub fn of(id: ArenaId) -> &'static Atlas {
     if crate::underfall::is(id) {
         underfall()
+    } else if crate::harrow::is(id) {
+        harrow()
     } else {
         valley()
     }

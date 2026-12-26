@@ -97,7 +97,8 @@ impl World {
         // The Underfall is one place with no door: nothing to move into, and
         // its herd lives on the rim, which is not a hunt to be held or given
         // up (`crate::underfall::stock`).
-        if crate::underfall::is(self.arena) {
+        // The camp's map is one place too (`crate::harrow`).
+        if crate::underfall::is(self.arena) || crate::harrow::is(self.arena) {
             return;
         }
         let atlas = atlas::of(self.arena);
