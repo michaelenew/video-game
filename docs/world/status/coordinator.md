@@ -3073,3 +3073,9 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 16:50 UTC — The bowl merged
 
 - **Underfall 11a88f70 merged** (with 1b326d4f, pictures and notes only): the place above the pit on the same map, 190 m up: ridges, the river from the north-west spring down the fall's hole, the climb coming out beside it, the trail over the east saddle, the cart's lane 324 by 40 m, the second hole over the wreck; Look's drawing of it (day above, the true pit through both holes). Also in it: surfaces drawn on their facing side only, everywhere; the intro film's code behind `--introfilm`. My gate of it joined with Creature's 2b884b7b on the line: PASS, 1,105 s, 3,878 passed. The lead's page: built from 11a88f70, opened in the pit and on the bowl, 0 errors, replay bit for bit. I looked at six of its pictures. Still wrong: the south-west slope (black undersides), the west floor nearly flat, bones like grey posts, no fighter's shadow on the page, the Dual mage can chain over the ridges, the quarrel no longer seen from the mountain's foot (test set to 0 of 20 by Creature), nobody new walked it.
+
+## 2026-12-26 17:10 UTC — The line is on main again; the intro's scene is paused
+
+- The owner: "Merge the working line to main". Pull request 252 merged 7bcccc61 as `c9a5ce0c`; main had nothing the line lacked.
+- The owner paused the intro's scene and set the next goal: the game up to the class choice, a gradual tutorial at the kingdom (no journey: you appear there), one small fast hunt, then the second click. Their words and my reading: `docs/world/first-hour/direction.md`.
+- Leads: Systems and Underfall work on it, two workers each. Engine, Creature and Look save what is in flight, offer what is finished and green, and park. Rig holds for walks of the new stretch.
