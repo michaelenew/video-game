@@ -13,7 +13,7 @@
 //! dodge through it where it is not; walk to where it lies and hit the nearest
 //! plate; swing at anything else in reach when nothing is coming.
 
-use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
+use sim::breed::quarry::{self, Doing, PLATES, Plate, STRIKES, SWINGS, Tail};
 use sim::breed::strike::SHOCK_HEIGHT;
 use sim::breed::world::{Live, MAX_BALLS};
 use sim::fixed::Fx;
@@ -25,10 +25,6 @@ use crate::bred::Lapse;
 use crate::duel::Skill;
 use crate::{Hands, REACTION, steer, turns_to_aim};
 
-/// Frames from reared to down, and of the swing across: the tail's own, which
-/// a player learns by watching it (`sim::breed::quarry`).
-const STRIKES: i32 = 12;
-const SWINGS: i32 = 38;
 /// The dodge goes this many frames before the hit, and a jump this many: the
 /// feet must be up before it arrives.
 const DODGE_LEAD: i32 = 3;
@@ -67,9 +63,10 @@ pub struct Touch {
 /// off the pose: the same curve played forward, on the aim it shows.
 pub fn touch(l: &Live, at: V3) -> Option<Touch> {
     let tail = Tail::of(l);
-    let land = t::quarry_rear() + STRIKES;
+    // The body comes down and lands, and then the ground shakes.
+    let land = quarry::lands_at();
     let (from, to) = match tail.doing() {
-        Doing::Slam => (land - 3, land + 3),
+        Doing::Slam => (land - 3, land + 4),
         Doing::Sweep => (t::quarry_cocks() + 3, t::quarry_cocks() + SWINGS - 3),
         Doing::Burst => (t::quarry_warns(), t::quarry_warns() + 8),
         _ => return None,
@@ -89,7 +86,8 @@ pub fn touch(l: &Live, at: V3) -> Option<Touch> {
         then.act_a = f as i16;
         let pieces = quarry::pieces(&then);
         let (mut body, mut top) = (false, Fx::ZERO);
-        for p in &pieces[PLATES / 3..] {
+        let falling = tail.doing() != Doing::Slam || f <= land;
+        for p in pieces[PLATES / 3..].iter().filter(|_| falling) {
             let r = p.girth.max(p.long);
             // The nearest of the fighter's column to the sphere.
             let y = p.at.y.clamp(at.y, at.y.add(TALL));
@@ -100,6 +98,7 @@ pub fn touch(l: &Live, at: V3) -> Option<Touch> {
         }
         let tip = pieces[PLATES - 1].at;
         let shaken = tail.doing() == Doing::Slam
+            && f > land
             && wide_flat_dist(tip, at) < t::quarry_shock().add(wide)
             && at.y.sub(l.pos().y) < SHOCK_HEIGHT;
         if body || shaken {
@@ -275,7 +274,7 @@ impl QuarryPlan {
             && self.lapse.as_ref().is_none_or(|x| x.saw)
         {
             let off = out.dot(off_line);
-            if off < quarry::girth(Fx::ONE).add(t::body_radius()).add(CLEAR) {
+            if off < quarry::girth(crate::HALF).add(t::body_radius()).add(CLEAR) {
                 return Input::aimed(steer(root_aim, off_line) | held, root_wire);
             }
         }
@@ -430,14 +429,8 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
             let from = match tail.doing() {
                 Doing::Burst => 0,
                 Doing::Sweep => 3,
-                // The body, if a piece of it is on her.
-                Doing::Slam => {
-                    let me = w.players[0].pos;
-                    let near = quarry::pieces(&l)[PLATES / 3..].iter().any(|p| {
-                        wide_flat_dist(p.at, me) < p.girth.max(p.long).add(t::body_radius())
-                    });
-                    if near { 1 } else { 2 }
-                }
+                // The body as it comes down, the shake after.
+                Doing::Slam if tail.frame() <= quarry::lands_at() => 1,
                 _ => 2,
             };
             fight.from[from] += hurt;

@@ -324,9 +324,9 @@ fn turn16(v: Fx) -> i16 {
 // ---------------------------------------------------------------------------
 
 /// Frames from reared to down: a blow is quick, its warning is not.
-const STRIKES: i32 = 12;
+pub const STRIKES: i32 = 13;
 /// Frames of the swing, and of coming up after a blow.
-const SWINGS: i32 = 38;
+pub const SWINGS: i32 = 38;
 const RISES: i32 = 40;
 /// Frames the ground works before it breaks out is a knob; frames it is
 /// breaking out, and going under.
@@ -360,7 +360,9 @@ const REARS: Pose = [
     at(-60, 280, 0),
     at(70, 270, 0),
 ];
-const LOW: Pose = [at(0, -40, 0), at(70, 90, 0), at(200, 42, 0), at(330, 13, 0)];
+/// Down by the root and along at a man's middle: somebody standing anywhere
+/// from nine metres out is struck, and past the middle a jump clears it.
+const LOW: Pose = [at(0, -40, 0), at(40, 80, 0), at(180, 8, 0), at(330, 13, 0)];
 const LIES: Pose = [
     at(0, -40, 0),
     at(80, 34, 10),
@@ -368,18 +370,30 @@ const LIES: Pose = [
     at(330, 7, -20),
 ];
 
-/// Brought down `far` metres ahead.
+/// Brought down `far` metres ahead: **steeply by the root, and lying along the
+/// ground for its outer half**, so there is a length of it to work on and not
+/// a tip. It cannot be laid shorter than it is long: somebody nearer than
+/// [`LAID`] is under the middle of it and not its end.
 fn downed(far: Fx) -> Pose {
-    let share = |n: i32| far.mul(fx(n, 100));
-    // Near by it arches higher, so there is as much of it either way.
-    let over = fx(31, 1).sub(far).max(Fx::ZERO);
+    let out = far.max(LAID);
+    // Short of its whole reach it arches higher, so there is as much of it
+    // either way.
+    let over = fx(31, 1).sub(out).max(Fx::ZERO);
     [
         LOOMS[0],
-        V3::new(share(22), fx(11, 1).add(over.mul(fx(7, 10))), Fx::ZERO),
-        V3::new(share(62), fx(11, 2).add(over.mul(fx(3, 10))), Fx::ZERO),
-        V3::new(far, fx(9, 10), Fx::ZERO),
+        V3::new(
+            out.mul(fx(1, 20)),
+            fx(10, 1).add(over.mul(fx(3, 10))),
+            Fx::ZERO,
+        ),
+        // Under the floor, so the curve comes down to it early and stays.
+        V3::new(out.mul(fx(3, 10)), fx(-2, 1), Fx::ZERO),
+        V3::new(out, fx(9, 10), Fx::ZERO),
     ]
 }
+
+/// The shortest it lays itself, metres.
+const LAID: Fx = fx(24, 1);
 
 fn mixed(a: &Pose, b: &Pose, k: Fx) -> Pose {
     std::array::from_fn(|i| a[i].add(b[i].sub(a[i]).scale(k)))
@@ -818,15 +832,27 @@ fn loom_again(tail: &mut Tail, was: Doing) {
     tail.spent = t::quarry_rests().clamp(0, u16::MAX as i32) as u16;
 }
 
-/// What it has out this frame.
+/// The frame of a slam on which it lands.
+pub fn lands_at() -> i32 {
+    t::quarry_rear() + STRIKES
+}
+
+/// What it has out this frame. **A slam is the body first**: it strikes as it
+/// comes down and as it lands, and only from the frame after does the ground it
+/// landed on shake, so whoever it falls on is struck by the tail and not by
+/// the dust.
 fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
     let f = tail.now.frame;
     let (first, damage) = match tail.now.doing {
         Doing::Slam => {
-            let land = t::quarry_rear() + STRIKES;
-            (land - 3..land + 3)
-                .contains(&f)
-                .then_some((PLATES / 3, t::quarry_slam()))?
+            let land = lands_at();
+            if (land - 3..=land).contains(&f) {
+                (PLATES / 3, t::quarry_slam())
+            } else if (land + 1..land + 4).contains(&f) {
+                (PLATES, t::quarry_shake())
+            } else {
+                return None;
+            }
         }
         Doing::Sweep => {
             let from = t::quarry_cocks();
@@ -858,8 +884,8 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
         return Some((hit, damage));
     }
     let pieces = pieces(l);
-    if tail.now.doing == Doing::Slam {
-        // The ground it lands on: jumped, or stood well off.
+    if tail.now.doing == Doing::Slam && first == PLATES {
+        // The ground it landed on: jumped, or stood well off.
         put(Sphere {
             at: V3::new(pieces[PLATES - 1].at.x, l.pos().y, pieces[PLATES - 1].at.z),
             radius: t::quarry_shock(),

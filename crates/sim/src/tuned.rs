@@ -531,6 +531,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("AbyssCurseEvery", 30), // dual_mage.abyss,_curses_every = 30
     ("SettleDecay", 57671), // match.settle_decay = 0.88
     ("BloodletterRadius", 29491), // blood_mage.bloodletter_radius = 0.45
+    ("QuarryShake", 90), // the_quarry's_tail.the_shake_of_the_ground_where_it_lands_deals = 90
     ("ClashFreeze", 20), // champion.clash,_both_freeze_for = 20
     ("SentenceFor", 240), // shadow_reaver.sentence,_runs_for = 240
     ("WallFaceHigh", 111411), // air.walls,_a_face_covers_the_body_at_least_(m) = 1.7
