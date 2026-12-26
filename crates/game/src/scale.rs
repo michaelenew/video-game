@@ -233,6 +233,62 @@ pub fn clouds(
     ));
 }
 
+/// **The bowl's clouds**: a few small ones, high over the ridges, each a
+/// bunch of soft cards. In the sky's own scenery, gone when the storey is.
+pub fn bowl_clouds(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Materials,
+    palette: &Palette,
+    horizon: [f32; 3],
+    scenery: impl Bundle,
+) {
+    let white = palette.cloud(horizon);
+    let mut soft = Soft::default();
+    let floor = sim::underfall::bowl::DATUM as f32 / 100.0;
+    for c in 0..11u32 {
+        let turn = (c as f32 + hash01(c, 1, 91)) / 11.0 * std::f32::consts::TAU;
+        let far = 900.0 + 600.0 * hash01(c, 2, 91);
+        let at = Vec3::new(
+            far * turn.cos(),
+            floor + 260.0 + 230.0 * hash01(c, 3, 91),
+            300.0 + far * turn.sin(),
+        );
+        let along = Vec3::new(-turn.sin(), 0.0, turn.cos());
+        let size = 0.6 + 0.8 * hash01(c, 4, 91);
+        for k in 0..5u32 {
+            let r = |salt: u32| hash01(c * 7 + k, salt, 92);
+            let off = along * ((r(1) - 0.5) * 190.0 * size) + Vec3::Y * ((r(2) - 0.4) * 24.0);
+            let shade = if off.y < 0.0 { 0.9 } else { 1.0 };
+            // A card that faces the middle of the bowl.
+            soft.card(
+                at + off,
+                along,
+                Vec3::Y,
+                ((55.0 + 65.0 * r(3)) * size, (16.0 + 18.0 * r(4)) * size),
+                white.map(|v| v * shade),
+                0.8,
+            );
+        }
+    }
+    let material = materials.standard.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        double_sided: true,
+        fog_enabled: false,
+        ..default()
+    });
+    commands.spawn((
+        Mesh3d(meshes.add(soft.build())),
+        MeshMaterial3d(material),
+        Transform::default(),
+        bevy::pbr::NotShadowCaster,
+        scenery,
+    ));
+}
+
 /// **What hangs from the lid's strip over the Lip**: the herd's sign on the shore. `centre` is where the box these hang
 /// from has its middle, as for `lightwell::spawn`.
 pub fn spawn(

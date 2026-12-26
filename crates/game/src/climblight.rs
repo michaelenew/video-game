@@ -1403,6 +1403,7 @@ fn draw(
     mut standard: ResMut<Assets<StandardMaterial>>,
     mut lights: ResMut<Assets<Light>>,
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     stream: Res<crate::stream::Stream>,
     mut climb: ResMut<Climb>,
     mut seen: Query<&mut Visibility>,
@@ -1410,7 +1411,7 @@ fn draw(
     mut places: Query<&mut Transform>,
     mut lamps: Query<&mut PointLight>,
 ) {
-    let on = seam::LAID && crate::cave::roofed(&sim);
+    let on = seam::LAID && storey.roofed(sim.cur.arena);
     let root = stream.root().filter(|_| on);
     if climb.built.as_ref().map(|b| b.root) != root {
         // Out of the place, or a new root: drop what stood (some of it went

@@ -18,6 +18,7 @@
 //! true about is moved into the derivation, so the next arena starts closer.
 
 pub mod beacon;
+pub mod bowl;
 pub mod brackenmaw;
 pub mod brood;
 pub mod cave;

@@ -615,6 +615,7 @@ pub(crate) fn placed(b: &PartBox) -> (Quat, Vec3) {
 /// own body, which a blow is tested against, is not drawn while it lives.
 pub fn place_mites(
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     coats: Res<Coats>,
     mut pieces: Query<(
         &mut MitePiece,
@@ -628,7 +629,7 @@ pub fn place_mites(
 ) {
     let w = &sim.cur;
     scratch.resize(MAX_MITES, Mite::default());
-    let n = if w.bred.on {
+    let n = if w.bred.on && !storey.bowl() {
         let ground = w.terrain();
         let n = mites(w, &ground, &mut scratch);
         lain.lay(w, &ground, &mut scratch[..n]);
@@ -739,6 +740,7 @@ pub fn place(
     mut worn: Local<[Option<StoneTell>; LIVE]>,
     mut kept: Local<Bodies>,
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
+    storey: Res<crate::storey::Storey>,
     mut pieces: Query<(
         &Piece,
         &mut Transform,
@@ -760,7 +762,7 @@ pub fn place(
     let Bodies { posed, boxes } = &mut *kept;
     posed.resize(MOST_DRAWN, None);
     boxes.resize(MOST_DRAWN, ([BLANK; MAX_PARTS], 0));
-    if !w.bred.on {
+    if !w.bred.on || storey.bowl() {
         posed.fill(None);
         for (_, _, mut visible, _, _) in pieces.iter_mut() {
             *visible = Visibility::Hidden;
@@ -1003,6 +1005,7 @@ pub fn place(
 /// where the blow is). Hidden otherwise.
 pub fn place_slabs(
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     mut slabs: Query<(&Slab, &mut Transform, &mut Visibility)>,
 ) {
     let w = &sim.cur;
@@ -1010,9 +1013,7 @@ pub fn place_slabs(
     let origin = w.map_origin();
     let now = w.frame as i32;
     for (slab, mut transform, mut visible) in slabs.iter_mut() {
-        let cue = w
-            .bred
-            .on
+        let cue = (w.bred.on && !storey.bowl())
             .then(|| world::stone_cue(&w.bred.live[slab.0], now, origin, &ground))
             .flatten()
             .and_then(|c| c.slab.map(|s| (c, s)));

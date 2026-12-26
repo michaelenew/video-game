@@ -664,6 +664,7 @@ fn yaw(m: &sim::monster::Monster) -> f32 {
 }
 
 /// Pose and place every body from the snapshot.
+#[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 pub fn place(
     mut commands: Commands,
     sim: Res<crate::Sim>,
@@ -672,6 +673,7 @@ pub fn place(
     mut transforms: Query<&mut Transform>,
     mut seen: Query<&mut Visibility>,
     mut meshes: Query<&mut Mesh3d>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let Some(mut bracken) = bracken else { return };
     let bracken = &mut *bracken;
@@ -694,7 +696,8 @@ pub fn place(
     let alpha = sim.clock.alpha();
     let far_ok = sim::underfall::is(sim.cur.arena);
     for (i, slot) in bracken.slots.iter_mut().enumerate() {
-        let cur = sim.cur.monsters[i].filter(|m| m.species == SpeciesId::BRACKENMAW);
+        let cur =
+            sim.cur.monsters[i].filter(|m| m.species == SpeciesId::BRACKENMAW && !storey.bowl());
         let Some(m) = cur else {
             slot.far = None;
             for body in slot.bodies {

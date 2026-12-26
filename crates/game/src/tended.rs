@@ -197,6 +197,7 @@ fn kind_of(item: Item) -> (bool, usize) {
 #[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn place(
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     time: Res<Time>,
     shapes: Option<Res<Shapes>>,
     meals: Res<crate::meal::Meals>,
@@ -244,8 +245,9 @@ pub fn place(
         ),
     >,
 ) {
-    let (Some(shapes), Some(k)) = (shapes, sim.morph.as_ref()) else {
-        // Another game is open: nothing of this one is left standing in it.
+    let morph = sim.morph.as_ref().filter(|_| !storey.bowl());
+    let (Some(shapes), Some(k)) = (shapes, morph) else {
+        // Another game is open, or the eye is over the bowl: nothing of this one is left standing in it.
         for (_, _, mut vis, _, _) in lying.iter_mut() {
             vis.set_if_neq(Visibility::Hidden);
         }

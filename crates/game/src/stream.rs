@@ -128,6 +128,12 @@ const NEAR_SLACK: f32 = 12.0;
 #[derive(Resource, Default)]
 pub struct Stream {
     root: Option<Entity>,
+    /// Under the root, what is the pit's own: its cover, dens, growth and
+    /// crystals. Hidden, and not built further, while the eye is over the
+    /// bowl (`crate::storey`).
+    pit: Option<Entity>,
+    /// Whether it is hidden now.
+    pit_hidden: bool,
     /// Which map it is loaded from: its address, there being one of each.
     map: Option<usize>,
     /// The map origin the root was last put at.
@@ -202,6 +208,9 @@ pub struct Stream {
     /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
     /// and flowers, a mesh a tile a band, streamed with the land.
     cover: crate::cover::Cover,
+    /// Which of the bowl's tiles have a wall on them (`land::walled`), as
+    /// asked.
+    walls: HashMap<(i32, i32), bool>,
     /// What grows on the Underfall's ground (`crate::growth`).
     growth: crate::growth::Layers,
     /// The dens its kinds leave at home (`crate::marks`).
@@ -445,6 +454,7 @@ pub fn stream(
     mut moving: Query<&mut Transform, Without<crate::MainCamera>>,
     mut hold: ResMut<crate::opening::Hold>,
     loading: Res<crate::load::Loading>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let _timed = cost::start();
     let mut materials = Materials {
@@ -490,6 +500,31 @@ pub fn stream(
             root
         }
     };
+    let pit = match st.pit {
+        Some(pit) => pit,
+        None => {
+            let pit = commands
+                .spawn((
+                    Transform::default(),
+                    Visibility::Inherited,
+                    ChildOf(root),
+                    Name::new("the pit's own"),
+                ))
+                .id();
+            st.pit = Some(pit);
+            st.pit_hidden = false;
+            pit
+        }
+    };
+    if st.pit_hidden != storey.bowl() {
+        st.pit_hidden = storey.bowl();
+        commands.entity(pit).insert(if storey.bowl() {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+        st.at = None;
+    }
     if st.origin != Some(origin) {
         commands
             .entity(root)
@@ -546,7 +581,7 @@ pub fn stream(
             let look = st
                 .looks
                 .entry(place.arena)
-                .or_insert_with(|| PlaceLook::of(place.get()))
+                .or_insert_with(|| PlaceLook::on(place.get(), atlas))
                 .clone();
             let e = draw_solid(
                 &mut commands,
@@ -629,7 +664,7 @@ pub fn stream(
     st.settled = false;
     st.at = Some(at);
     let reach = w.arena().id;
-    let reach = look::skies::of(reach).resolved().reach;
+    let reach = storey.sky(reach).resolved().reach;
     // A far sky (`look::sky::far`) is the Underfall's: its boxes are drawn
     // well past the valley's 600 m, the Shelf and its stems among them.
     let reach = if look::sky::far(reach) {
@@ -668,7 +703,7 @@ pub fn stream(
         let look = st
             .looks
             .entry(p.arena)
-            .or_insert_with(|| PlaceLook::of(arena))
+            .or_insert_with(|| PlaceLook::on(arena, atlas))
             .clone();
         let place = commands
             .spawn((
@@ -792,14 +827,14 @@ pub fn stream(
     // The cover of that land, on the Underfall's: grass and its kin, a mesh
     // a tile a band, nearest first, on the same pace.
     // `--no-cover` leaves it out, for measuring what it costs.
-    if crate::cover::is_underfall(atlas) && !crate::platform::flag("--no-cover") {
+    if crate::cover::is_underfall(atlas) && !storey.bowl() && !crate::platform::flag("--no-cover") {
         behind |= crate::cover::tiles(
             &mut commands,
             &mut meshes,
             &mut materials,
             &mut st.cover,
             atlas,
-            root,
+            pit,
             at,
             &started,
             pace.tiles,
@@ -810,12 +845,12 @@ pub fn stream(
 
     // What its kinds leave where they live: a den at each home that holds one
     // (`sim::breed::marks`), and cold where the kind is gone.
-    if w.arena == sim::arena::ArenaId::UNDERFALL {
+    if w.arena == sim::arena::ArenaId::UNDERFALL && !storey.bowl() {
         crate::dens::update(
             &mut commands,
             &mut meshes,
             &mut st.marks,
-            root,
+            pit,
             &white,
             at,
             w.bred.slain,
@@ -825,12 +860,15 @@ pub fn stream(
     // What grows on the Underfall's ground, a chunk at a time.
     // `--no-growth` leaves it out (a dev flag, read here and nowhere else):
     // the bare ground to measure what the growth costs against.
-    if w.arena == sim::arena::ArenaId::UNDERFALL && !crate::platform::flag("--no-growth") {
+    if w.arena == sim::arena::ArenaId::UNDERFALL
+        && !storey.bowl()
+        && !crate::platform::flag("--no-growth")
+    {
         behind |= crate::growth::update(
             &mut commands,
             &mut meshes,
             &mut st.growth,
-            root,
+            pit,
             materials.paint,
             &mut windows,
             at,
@@ -846,13 +884,13 @@ pub fn stream(
         if st.crystals.any() {
             st.crystals.clear(&mut commands);
         }
-    } else if crate::crystal::drawn() {
+    } else if crate::crystal::drawn() && !storey.bowl() {
         behind |= crate::crystal::update(
             &mut commands,
             &mut meshes,
             materials.standard,
             &mut st.crystals,
-            root,
+            pit,
             at,
             &started,
             pace,
@@ -986,7 +1024,7 @@ fn groves(
             let look = st
                 .looks
                 .entry(place.arena)
-                .or_insert_with(|| PlaceLook::of(place.get()))
+                .or_insert_with(|| PlaceLook::on(place.get(), atlas))
                 .clone();
             let detail = match want {
                 0 => 0.0,
@@ -1223,6 +1261,17 @@ fn land_tiles(
     let to_fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
     let (x0, z0) = block_of(atlas.tile_at(to_fx(at.x - reach), to_fx(at.z - reach)));
     let (x1, z1) = block_of(atlas.tile_at(to_fx(at.x + reach), to_fx(at.z + reach)));
+    // The bowl's walls are drawn finer than their distance asks.
+    let bowl = crate::storey::bowl_land(atlas);
+    let cells_for = |walls: &mut HashMap<(i32, i32), bool>, t: (i32, i32), d: f32| {
+        let cells = crate::land::cells_at(d);
+        let wall = bowl
+            && d < crate::land::WALL_FINE
+            && *walls
+                .entry(t)
+                .or_insert_with(|| crate::land::walled(atlas, t));
+        if wall { cells.max(8) } else { cells }
+    };
     let mut work: Vec<(f32, Job)> = Vec::new();
     for bz in z0..=z1 {
         for bx in x0..=x1 {
@@ -1237,7 +1286,11 @@ fn land_tiles(
                 None => d >= BLOCK_FROM,
             };
             if whole {
-                let cells = crate::land::cells_at(d) * BLOCK as usize;
+                let cells = tiles_of(b)
+                    .map(|t| cells_for(&mut st.walls, t, d))
+                    .max()
+                    .unwrap_or(2)
+                    * BLOCK as usize;
                 if drawn != Some(cells) {
                     work.push((d, Job::Block(b, cells)));
                 }
@@ -1249,7 +1302,7 @@ fn land_tiles(
                     if d > reach {
                         continue;
                     }
-                    let cells = crate::land::cells_at(d);
+                    let cells = cells_for(&mut st.walls, t, d);
                     match st.tiles.get(&t) {
                         Some(&(_, now, _)) if now == cells => {}
                         _ => work.push((d, Job::Tile(t, cells))),
@@ -1342,7 +1395,7 @@ fn land_tiles(
             }
             Job::Split(b) => {
                 for t in tiles_of(b) {
-                    let cells = crate::land::cells_at(flat(t));
+                    let cells = cells_for(&mut st.walls, t, flat(t));
                     let (mesh, water) =
                         crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes);
                     let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
@@ -1416,7 +1469,7 @@ fn pond(
             sim::Fx::from_int(t.0 * sim::atlas::TILE_M + mid),
             sim::Fx::from_int(t.1 * sim::atlas::TILE_M + mid),
         )
-        .is_some_and(|p| look::cave::roofed(p.arena));
+        .is_some_and(|p| look::cave::roofed(p.arena) && !crate::storey::bowl_land(atlas));
     let colour = if roofed {
         st.cave_water.get_or_insert_with(|| {
             let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
@@ -1509,7 +1562,7 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     let look = st
         .looks
         .entry(place.arena)
-        .or_insert_with(|| PlaceLook::of(place.get()))
+        .or_insert_with(|| PlaceLook::on(place.get(), atlas))
         .clone();
     let hangs = s.min.y.raw() > atlas.relief_at(sim::atlas::lower_land(x, z)).raw();
     // Only a form that is drawn differently near and far is ever

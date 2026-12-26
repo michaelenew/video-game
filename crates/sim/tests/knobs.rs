@@ -174,6 +174,10 @@ const LEVEL_DATA: &[&str] = &[
     "verdict.rs",
     "land.rs",
     "dragon.rs",
+    // The bowl over the pit (`underfall/bowl.rs`, `docs/world/bowl30/`): its
+    // land, lines, groves and rocks in map centimetres, level data judged by
+    // `tests/bowl.rs` and by looking.
+    "bowl.rs",
     "layout.rs",
     // The Underfall's rent: one outline of points, level data like its
     // layout, judged by `tests/rent.rs`.
