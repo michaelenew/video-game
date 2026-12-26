@@ -772,3 +772,48 @@ fn it_is_bigger_for_a_crew() {
     let w = World::quarry_hunt(sim::class::MOVERS, 20, 1);
     assert_eq!(w.bred.live[0].health as i32, health(5));
 }
+
+/// A fight by one hunter, played by the frame number: he walks in, swings,
+/// dodges and jumps, and dies and starts again as it goes. The checksum of
+/// where it all ended up.
+fn solo(seed: u32) -> u64 {
+    let mut w = World::quarry_hunt([Class::Champion], 20, seed);
+    w.players[1].health = 0;
+    for k in 0..6000u32 {
+        let l = w.bred.live[0];
+        let me = w.players[0];
+        let at = quarry::pieces(&l)[quarry::PLATES - 3].at;
+        let yaw = sim::math::atan2_turns(at.z.sub(me.pos.z), at.x.sub(me.pos.x));
+        let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
+        let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+        let mut bits = if (k / 90) % 3 != 0 { Input::W } else { Input::A };
+        if k % 30 < 2 {
+            bits |= Input::LEFT;
+        }
+        if k % 211 < 2 {
+            bits |= Input::SHIFT;
+        }
+        if k % 97 < 20 {
+            bits |= Input::SPACE;
+        }
+        w.advance([Input::looking_at(bits, wire, pitch), Input::default()]);
+    }
+    w.checksum()
+}
+
+/// **One hunter's fight is what it was** before the tail had anything of its
+/// own for a crew: recorded at 7e5d206a. A change meant for one hunter too
+/// records these again.
+#[test]
+fn a_hunter_alone_fights_the_same_fight() {
+    let got = [solo(1), solo(2), solo(3)];
+    println!("{got:?}");
+    assert_eq!(
+        got,
+        [
+            6708524522904556566,
+            7681259362495764903,
+            9641074135693372817
+        ]
+    );
+}

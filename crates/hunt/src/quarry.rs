@@ -542,6 +542,9 @@ pub struct CrewFight {
     /// still stood.
     pub at: [u32; 5],
     pub running: u32,
+    /// Damage the whole crew took, by move: a burst, a slam's body, the
+    /// ground it shakes, a sweep, and anything else.
+    pub from: [i32; 5],
 }
 
 /// **Play one hunt with a crew of `crew`**, each by its own plan. Five is one
@@ -599,10 +602,21 @@ fn crew_of<const N: usize>(
             plans[i].watch(&w);
             plans[i].act(&w)
         });
+        let before: [i32; N] = std::array::from_fn(|i| w.players[i].health.max(0));
         w.advance(inputs);
         fight.frames = w.frame;
         let Some(l) = of(&w) else { break };
         let tail = Tail::of(&l);
+        let from = match tail.doing() {
+            Doing::Burst => 0,
+            Doing::Slam if tail.frame() <= quarry::lands_at() => 1,
+            Doing::Slam => 2,
+            Doing::Sweep => 3,
+            _ => 4,
+        };
+        for (i, was) in before.iter().enumerate() {
+            fight.from[from] += (was - w.players[i].health.max(0)).max(0);
+        }
         for i in 0..N {
             if fight.fell[i].is_none() && w.players[i].health <= 0 {
                 fight.fell[i] = Some(w.frame);

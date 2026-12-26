@@ -48,6 +48,21 @@ fn main() {
             sim::oven::set_scalar(knob, (n * 65536 / 100) as i32);
         }
     }
+    // `--set QuarryShock=5.5`: any knob, tried without being committed; a
+    // whole number for a count, with a point for a length or a share.
+    let args: Vec<String> = std::env::args().collect();
+    for pair in args.windows(2).filter(|w| w[0] == "--set") {
+        let (name, value) = pair[1].split_once('=').expect("--set Name=value");
+        let knob = *Scalar::ALL
+            .iter()
+            .find(|k| format!("{k:?}") == name)
+            .expect("no such knob");
+        let raw = match value.parse::<i32>() {
+            Ok(n) => n,
+            Err(_) => (value.parse::<f64>().expect("a number") * 65536.0) as i32,
+        };
+        sim::oven::set_scalar(knob, raw);
+    }
     let fights: u32 = arg("--fights").and_then(|n| n.parse().ok()).unwrap_or(20);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
@@ -145,9 +160,9 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
         })
         .collect();
     println!(
-        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one |"
+        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one | hurt by: burst, slam body, shake, sweep, other |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|");
     let mean = |v: &mut dyn Iterator<Item = f32>| {
         let (mut sum, mut n) = (0.0, 0);
         for x in v {
@@ -159,8 +174,11 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
     for (name, played) in &all {
         let won = played.iter().filter(|f| f.won).count();
         let lost = played.iter().filter(|f| f.lost).count();
+        let total: i32 = played.iter().flat_map(|f| f.from).sum();
+        let share =
+            |i: usize| 100 * played.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
         println!(
-            "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} |",
+            "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} | {}%, {}%, {}%, {}%, {}% |",
             played.len() - won - lost,
             mean(&mut played.iter().map(|f| f.frames as f32 / 60.0)),
             mean(
@@ -173,6 +191,11 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
             mean(&mut played.iter().map(|f| f.dealt as f32)),
             mean(&mut played.iter().filter(|f| f.won).map(down)),
             played.iter().map(|f| f.running).max().unwrap_or(0),
+            share(0),
+            share(1),
+            share(2),
+            share(3),
+            share(4),
         );
     }
     if crew < 5 {
