@@ -187,6 +187,14 @@ Alone: won of 40, mean seconds, health taken.
 
 **The scripted player had to be taught it.** At first it won 15, 21 and 27. On the flat it was held up in 2 per cent of the frames it walked, on the ridge in 23. Now it holds a jump at a step it cannot walk up, and goes round if that fails, but not with a blow on its way (that alone had its best play struck by slams it had been clear of); and it judges a blow by where it would come down on the ground he stands on as well as by where the tail is over now. Without that last it wins 15 and 18 at five and three. On the flat nothing of its play moved at five.
 
+**What the roll adds for a big crew** (`QuarryRollMore`, for each hunter after the third; 30 is what is in the game). It touches only crews of four and five. Five, won of 60, regular / never dodging:
+
+| it adds | a roll deals five | flat, in a row | flat, spread | ridge, spread | ridge, in a row |
+|---|---|---|---|---|---|
+| 0 | 140 | 54 / 1 | 50 / 12 | 43 / 8 | 42 / 16 |
+| 15 | 170 | 49 / 1 | 46 / 4 | 35 / 0 | 33 / 12 |
+| 30 | 200 | 42 / 0 | 40 / 0 | 29 / 0 | 22 / 4 |
+
 **Thrown earth and trees** are 1 to 2 per cent of what hurts a crew of five, about 9 per cent for the Shadow Reaver alone. (An earlier count of 2 to 4 per cent took the slam's shake, which is 50, for two clods.)
 
 **Where they start** matters: see the feel log, "a crew that never dodges, started spread out".
