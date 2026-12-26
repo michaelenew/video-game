@@ -550,7 +550,9 @@ pub fn stream(
         let glows = mix(look::crystal::WATER_LIGHT, 0.008);
         for (water, lit) in [(&st.deep_water, 0.0), (&st.cave_water, glows)] {
             if let Some(m) = water.as_ref().and_then(|h| materials.standard.get_mut(h)) {
-                m.base_color = Color::srgba(c[0] * k, c[1] * k, c[2] * k, 0.78);
+                // Thinner from over it, so the day's pool on the bed under the
+                // hole (`paint.wgsl`) comes up through it.
+                m.base_color = Color::srgba(c[0] * k, c[1] * k, c[2] * k, mix(0.78, 0.45));
                 m.emissive = LinearRgba::rgb(l[0] * lit, l[1] * lit, l[2] * lit);
                 // And none of the day's sun glints off it, nor its haze.
                 m.reflectance = mix(0.6, 0.0);
