@@ -18,6 +18,8 @@ def kind_of(cmd):
     crate = crate.group(1) if crate else ("workspace" if "--workspace" in cmd else "?")
     if "wasm-release" in cmd:
         return "the page's module (wasm-release)"
+    if "wasm-quick" in cmd:
+        return "the page's module (quick)"
     if "wasm32" in cmd:
         return "browser type-check"
     for word in ("clippy", "check", "test", "bench", "build", "run", "fmt"):

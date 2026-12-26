@@ -19,6 +19,13 @@
 #   environment   SHOT_* DEMO DEBUG_OVERLAY OVEN OVEN_SEARCH BIND_POSE
 #                 BRED_* GROWN_* ARENA_SETTINGS ARENA_TROPHIES ARENA_CHECKOUT
 #   files         a --replay file; ~/.config/arena/
+# **A build here keeps the compiler's half-done work** and is made apart from
+# every other, in this checkout's target/pictures/ (2026-12-26): after a changed
+# number 7 to 13 s, after a new function 44, where it was 91 to 150. The first
+# in a checkout is a whole one (two to three minutes) and the folder grows to
+# 1.4 GB. With under 6 GB free it builds the old way, beside the gate's.
+# It is the same profile, `release`; only `cargo build` in target/ is not it.
+#
 # Everything else needs one: Rust, every .wgsl shader, paper.jpg, the fonts
 # (assets/fonts/), tuned.rs (a
 # tuning number changed by hand), and the simulation's data files.
@@ -96,7 +103,17 @@ case "$profile" in
 esac
 [ -z "$features" ] || flags+=(--features "$features")
 echo "game-bin: no game for this source ($k); building" >&2
-./scripts/cargo.sh build "${flags[@]}" >&2
+built="${CARGO_TARGET_DIR:-$here/target}"
+free=$(df -Pk "$here" | awk 'NR == 2 { print int($4 / 1048576) }')
+if [ "$profile" = release ] && [ -z "$features" ] && [ -z "${CARGO_TARGET_DIR:-}" ] && [ "$free" -ge 6 ]; then
+  # The outside libraries, taken from the main checkout and then linked in.
+  ./scripts/seed-target.sh >&2 || true
+  ./scripts/seed-target.sh --to "$here/target/pictures" >&2 || true
+  built="$here/target/pictures/target"
+  CARGO_TARGET_DIR="$built" CARGO_PROFILE_RELEASE_INCREMENTAL=true ./scripts/cargo.sh build "${flags[@]}" >&2
+else
+  ./scripts/cargo.sh build "${flags[@]}" >&2
+fi
 if [ "$(key)" != "$k" ]; then
   echo "game-bin: the source changed while it was building; run it again" >&2
   exit 1
@@ -104,7 +121,7 @@ fi
 mkdir -p "$bins"
 tmp=$(mktemp -d "$bins/.new.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-cp -p "${CARGO_TARGET_DIR:-$here/target}/$out/game" "$tmp/game"
+cp -p "$built/$out/game" "$tmp/game"
 if [ -e "$bins/$k" ]; then rm -rf "$tmp"; else mv "$tmp" "$bins/$k"; fi
 touch "$bins/$k"
 trap - EXIT
