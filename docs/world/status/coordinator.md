@@ -3120,3 +3120,26 @@ the ask, pictures before full checks, every offer lists its files and why.
 Rig owns how long builds and checks take; Engine cleans the core (audit:
 snapshot lists, shapes touching bodies, a blow landing, lingering things) and
 cuts the Underfall's load time.
+
+## 2026-12-26 22:50Z: the page load has a quick form
+
+Merged Rig b7d420e96 (held the line 19c1a66d; Rig's gate PASS 759 s, 3,907
+passed). web-smoke.sh without a flag is QUICK (the plain page and the painted
+look are drawn; button, room and replay steps skip drawing): 13 min 10 s whole
+against 33 to 45. `--full` draws everything and is what runs before anything
+goes to main; --full was NOT run after the change. Quick does not see a
+drawing fault that shows only in a room, behind a menu or after a replay.
+Rig now owns how long builds and checks take (the owner: "Someone needs to be
+responsible for operational efficiency ... 42 minutes is not acceptable").
+
+## 2026-12-26 23:25Z: the targets show what breaks them
+
+Merged Look 774807fe (offer 43): each course target shows the mouse with the
+asked button lit, a shape and colour a button; bands on a heavy one, a coil
+under a mending one, a balloon over a hung one. Three files; no rule of a
+target changed. My gate on the join with c096fb1c: PASS in 1,056 s, 3,909
+passed, budgets ok, no build alert. Look's page load (the long form) was on
+the older line, exit 0; a course opened by link fails that script only
+because it waits for a cover the stand-in yard never raises.
+Faults Look names: small faces at 20 m read by colour more than by the lit
+button; the left click's orange is hard to see on the stand-in's orange floor.

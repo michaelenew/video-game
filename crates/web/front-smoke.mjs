@@ -10,6 +10,7 @@
 // by where the game says they are (`menu:` lines, `front.rs`, `say`), and a
 // button that never comes is the failure.
 import { menuOf, launch } from './menu-hand.mjs';
+import { mayskip, pictures } from './drawing.mjs';
 
 const [url, prefix = 'target/front-smoke', size = '1000x700'] = process.argv.slice(2);
 if (!url) {
@@ -19,6 +20,7 @@ if (!url) {
 const [width, height] = size.split('x').map(Number);
 const { browser, step, errors, finish } = await launch(18);
 const page = await browser.newPage({ viewport: { width, height } });
+await mayskip(page);
 const hand = menuOf(page, 'page', errors, step);
 await hand.open(url);
 const shot = async (name) => { await hand.frames(3); await hand.shot(`${prefix}-${name}.png`); };
@@ -58,5 +60,5 @@ await hand.press('The valley');
 await leave(8, 'valley');
 await shot('9-main-last');
 await browser.close();
-console.log(`screenshots: ${prefix}-*.png`);
+pictures(`${prefix}-*.png`);
 finish('every way in came back to the main menu');

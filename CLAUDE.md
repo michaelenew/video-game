@@ -526,6 +526,9 @@ A browser-build change is checked by `./scripts/web-smoke.sh`: it builds, serves
 and loads the page in headless Chromium, fails on any console error, failed
 request or missing controls entry, and leaves a screenshot. Look at the
 screenshot; a page that loads clean and draws nothing has still failed.
+Without a flag it is the quick form: drawing is skipped in the steps that only
+press buttons, meet in rooms or save a replay. `--full` draws every step, and is
+what runs before anything goes to main; the last lines say which form ran.
 
 ## Building: warm, small, and one at a time
 

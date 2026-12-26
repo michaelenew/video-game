@@ -149,10 +149,12 @@ fn fights_level_as(who: &str, weapon: Option<Weapon>, kind: usize, d: i32) {
         assert!((back + 5.0).abs() < 1.5, "b{kind} attack {i}: want {back}");
     }
     let w = s.world();
-    let left = w
-        .bred
-        .slot_of(kind)
-        .map_or(0, |i| i32::from(w.bred.live[i].health));
+    // Gone from the pool is a kill or a sleep, and a sleep is no blow landed.
+    let left = match w.bred.slot_of(kind) {
+        Some(i) => i32::from(w.bred.live[i].health),
+        None if w.bred.slain >> kind & 1 != 0 => 0,
+        None => panic!("b{kind} went to rest, not down"),
+    };
     assert!(left < health, "no blow landed on b{kind}");
 }
 
