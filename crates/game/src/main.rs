@@ -60,6 +60,7 @@ mod grove;
 mod grown;
 mod growth;
 mod heel;
+mod heave;
 mod hill;
 mod hitfx;
 mod hits;
@@ -278,6 +279,12 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // the way here (`--picked`, the front screen's Versus). A room's link
     // does not carry it, so friends are asked.
     let drafting = drafts() && !opts.flag("--picked");
+    // `--heave` (`?heave`): a place to try broken ground
+    // (`sim::heave`), two fighters beside the trial line.
+    if opts.flag("--heave") {
+        let [one, two, ..] = chosen_classes(opts);
+        return World::heave_range([one, two]).seated(2);
+    }
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
     if let Some(r) = opts.value("--range").and_then(|name| {
@@ -441,6 +448,7 @@ fn assemble(app: &mut App) {
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
+        .add_plugins(heave::HeavePlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
@@ -8469,6 +8477,7 @@ fn tick_sim(
     mut show: ResMut<debug::ShowDebug>,
     mut scripted: ResMut<Scripted>,
     mut sparring: ResMut<Sparring>,
+    mut duelling: Local<Option<hunt::Duelist>>,
     mut trophies: ResMut<trophies::Trophies>,
     mut scape: ResMut<sound::Soundscape>,
     mut keeping: ResMut<bag::Keeping>,
@@ -8836,6 +8845,13 @@ fn tick_sim(
             // whatever the frame rate happened to be -- which makes two
             // runs of the same script diverge.
             let scripted = demo_mode().then(|| script(&mut scripted.0, &sim.cur));
+            let scripted = shot_duel(
+                &mut duelling,
+                &sim.cur,
+                time.elapsed().as_nanos() as u32,
+                &mut look,
+            )
+            .or(scripted);
             // The rehearsal outranks the demo script and the keyboard, and
             // ends by handing the controls back rather than looping.
             let rehearsed = sim.rehearsing.and_then(|from| {
@@ -9111,6 +9127,31 @@ fn dummy_input(mode: Dummy, frame: u32, live: SimInput) -> SimInput {
         // Driven by `spar`; reaching here means a hunt, where it sits out.
         Dummy::Bot(_) => SimInput::default(),
     }
+}
+
+/// `SHOT_DUEL=<level>` has the sparring bot play player one too, so two bots
+/// can be filmed from player one's own camera: the camera turns where the
+/// bot looks. From frame `SHOT_DUEL_FROM` on, whatever `SHOT_PRESS` says
+/// before it. A capture hook only, as `SHOT_AT` is.
+fn shot_duel(
+    bot: &mut Option<hunt::Duelist>,
+    w: &World,
+    seed: u32,
+    look: &mut Look,
+) -> Option<SimInput> {
+    let name = platform::env("SHOT_DUEL")?;
+    if w.frame < env_num("SHOT_DUEL_FROM").unwrap_or(0) {
+        return None;
+    }
+    let level = hunt::Level::ALL
+        .into_iter()
+        .find(|l| l.name() == name)
+        .unwrap_or(hunt::Level::Normal);
+    let bot = bot.get_or_insert_with(|| hunt::Duelist::new(0, level, seed));
+    bot.watch(w);
+    let input = bot.act(w);
+    look.follow(input);
+    Some(input)
 }
 
 /// One frame of the sparring bot, building it first if the level changed.

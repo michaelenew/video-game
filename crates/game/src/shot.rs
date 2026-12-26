@@ -28,6 +28,13 @@
 //!   `Screenshot`, which leaves out what egui paints (the creatures' bars,
 //!   the numbers of a hit).
 //!
+//! - `SHOT_REC=from,to,step SHOT_OUT=target/p` films at the game's own pace
+//!   however slowly it draws: every picture is one sixtieth of a second on
+//!   from the last, and every `step`th simulation frame from `from` to `to`
+//!   is saved as `target/p_00123.png`. Unlike `SHOT_FILM` the picture is
+//!   never stopped, so the camera and effects move between saved frames as
+//!   they do in play.
+//!
 //! All are for a scripted run; neither does anything unless asked for.
 
 use bevy::diagnostic::FrameCount;
@@ -49,6 +56,8 @@ struct Rig {
     quit_at: Option<u32>,
     film: Option<(u32, u32, u32)>,
     filmed: Option<u32>,
+    rec: Option<(u32, u32, u32)>,
+    recorded: Option<u32>,
 }
 
 pub struct ShotPlugin;
@@ -102,7 +111,21 @@ impl Plugin for ShotPlugin {
                 rig.film = Some((from, to, n.next().flatten().unwrap_or(1).max(1)));
             }
         }
-        if rig.frames.is_empty() && rig.idle.is_none() && rig.open.is_none() && rig.film.is_none() {
+        if let Some(spec) = platform::env("SHOT_REC") {
+            let mut n = spec.split(',').map(|x| x.trim().parse::<u32>().ok());
+            if let (Some(Some(from)), Some(Some(to))) = (n.next(), n.next()) {
+                rig.rec = Some((from, to, n.next().flatten().unwrap_or(1).max(1)));
+                app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+                    std::time::Duration::from_nanos(16_666_667),
+                ));
+            }
+        }
+        if rig.frames.is_empty()
+            && rig.idle.is_none()
+            && rig.open.is_none()
+            && rig.film.is_none()
+            && rig.rec.is_none()
+        {
             return;
         }
         app.insert_resource(rig).add_systems(Last, take);
@@ -152,6 +175,19 @@ fn take(
                     sim.paused = false;
                 }
             }
+        }
+    }
+    if let Some((from, to, step)) = rig.rec {
+        let frame = sim.cur.frame;
+        if frame >= from && rig.recorded.is_none_or(|last| frame >= last + step) {
+            rig.recorded = Some(frame);
+            let path = format!("{}_{frame:05}.png", rig.out);
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
+        }
+        if frame >= to {
+            rig.quit_at = Some(n + 40);
         }
     }
     if rig.frames.contains(&n) {

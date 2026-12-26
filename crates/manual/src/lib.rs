@@ -614,6 +614,10 @@ pub const SECTIONS: &[Section] = &[
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
             e(
+                "--heave, ?heave",
+                "A place to try broken ground: two fighters on the High Plane beside a line a burrower is about to push up, which sets out again on a restart. Nobody can hurt anybody there.",
+            ),
+            e(
                 "--arena mouth, ?arena=mouth",
                 "Start somewhere else in the valley by name: hearth, ring, mouth, bank, shelves, pinewood or saddle.",
             ),
@@ -1247,6 +1251,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_FILM=<from>,<to>,<step>",
                 "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_REC=<from>,<to>,<step>",
+                "Film at the game's own pace however slowly it draws: each picture is a sixtieth of a second on from the last, and every step'th simulation frame from from to to is saved as SHOT_OUT_<frame>.png, then the run exits. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_DUEL=<level>",
+                "Have the sparring bot play player one as well, at that level, with the camera turning where it looks, from frame SHOT_DUEL_FROM on (from the start without it): two bots filmed from player one's own camera. A capture hook only, as SHOT_AT is.",
             ),
             e(
                 "SHOT_SLOW=<n>[,<from>]",

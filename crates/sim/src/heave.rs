@@ -635,6 +635,13 @@ pub struct Moving {
 }
 
 impl Moving {
+    /// Has it come to rest for good: risen, settled and its crown opened?
+    pub fn settled(&self) -> bool {
+        let rest = (t::heave_rise_frames() as i64 + t::heave_settle_frames() as i64)
+            .max(t::heave_open_after() as i64 + t::heave_open_frames() as i64);
+        self.since >= rest
+    }
+
     /// Which plate: two points with one id are on one rigid piece.
     pub fn id(&self) -> u32 {
         self.id
@@ -729,6 +736,56 @@ impl Heave {
     pub fn lift(&self, now: u32, x: Fx, z: Fx) -> Fx {
         self.under(now, x, z).map_or(Fx::ZERO, |m| m.at(x, z))
     }
+}
+
+// ---------------------------------------------------------------------------
+// What a drawing asks
+// ---------------------------------------------------------------------------
+
+/// The side of a small cell's square, on the map. A cell is the ground nearest
+/// the site in its square, and a plate is a union of cells.
+pub const SMALL: Fx = Fx::from_raw(SIZES[0] as i32);
+
+/// Where the site of small cell (`ix`, `iz`) is, on the map: (x, z).
+pub fn small_site(ix: i32, iz: i32) -> (Fx, Fx) {
+    let (x, z) = site(ix as i64, iz as i64, 0);
+    (Fx::from_raw(x as i32), Fx::from_raw(z as i32))
+}
+
+/// **A small cell the line will move**: the plate it is part of
+/// ([`Moving::id`]) and how far along the line that plate's middle is.
+#[derive(Clone, Copy, Debug)]
+pub struct Cell {
+    pub plate: u32,
+    pub along: Fx,
+}
+
+/// Small cell (`ix`, `iz`)'s part in line `line`: none if it never moves.
+pub fn cell(line: u8, ix: i32, iz: i32) -> Option<Cell> {
+    let laid = LINES[line as usize - 1].laid();
+    let (x, z) = site(ix as i64, iz as i64, 0);
+    if !laid.near(x, z) {
+        return None;
+    }
+    let plate = plate_under(line, laid, x, z);
+    plate.stands.map(|s| Cell {
+        plate: plate.id,
+        along: Fx::from_raw(s.at.s as i32),
+    })
+}
+
+/// A box on the map round everything line `line` can move: lowest x and z,
+/// highest x and z.
+pub fn extent(line: u8) -> ((Fx, Fx), (Fx, Fx)) {
+    let laid = LINES[line as usize - 1].laid();
+    let fx = |v: i64| Fx::from_raw(v as i32);
+    let b = laid
+        .boxes
+        .iter()
+        .fold((i64::MAX, i64::MIN, i64::MAX, i64::MIN), |a, b| {
+            (a.0.min(b.0), a.1.max(b.1), a.2.min(b.2), a.3.max(b.3))
+        });
+    ((fx(b.0), fx(b.2)), (fx(b.1), fx(b.3)))
 }
 
 /// How long a line is, in metres, as laid.
