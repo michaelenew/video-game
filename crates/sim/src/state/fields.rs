@@ -110,9 +110,5 @@ fields!(crate::pack::Pack {
         home seen;
     compared:
         species temper mood owner leader boost mustered lost mood_left boost_left
-        glance_left grace rest rng memo per;
-    // The referee's book (`pack::watch`): it decides whether a bite counts, so a
-    // disagreement here is seen only once somebody's health differs.
-    not_compared:
-        winding unseen marked;
+        glance_left grace rest rng memo per winding unseen marked;
 });

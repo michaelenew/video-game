@@ -540,6 +540,8 @@ impl World {
                     for c in [l.at.x, l.at.y, l.at.z] {
                         h.write_u32(c.raw() as u32);
                     }
+                    // Which part gives way when the floor is full.
+                    h.write_u32(l.since);
                 }
                 None => h.write_u32(0),
             }

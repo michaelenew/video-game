@@ -15210,6 +15210,15 @@ fn hash_pack(h: &mut Fnv, p: &Pack) {
     for m in &p.per {
         h.write_u32(*m);
     }
+    // The referee's book, which decides whether a bite counts.
+    for set in core::iter::once(&p.winding).chain(&p.unseen) {
+        for &w in set.words() {
+            h.write_u32(w);
+        }
+    }
+    for m in &p.marked {
+        h.write_u32(*m as u32);
+    }
 }
 
 fn hash_critter(h: &mut Fnv, c: &crate::critter::Critter) {
