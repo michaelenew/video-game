@@ -11,3 +11,5 @@ Stand-ins to beat: `crates/game/src/introcast.rs` there. Each colour belongs to 
 | Shadow Reaver, the Lever | violet black | flat along the ground with her shadow, fast; she stands up out of it on the body, blade in, whole weight on it, the crack wrenched wider; gone |
 | Blood mage, the Thorns | dark wet red | threads lift off the wound against gravity to her raised hand and wind round her arm; she closes the fist and everything stops for a beat; she turns the wrist and it goes back, fast, into the wound and grows: thorns thick as a leg, forking, prising it open from inside. She sinks to a knee |
 | Dual mage, the Twin lance | gold and dark | gold one side of her, dark the other, winding into one lance over her shoulder; then one long thrust through everything on the line |
+
+**The Vise grips low** (Look's staging, 2026-12-26): columns of 9 to 12 m hid the wound from every near camera. Keep them to about the height of what is held, or leave the near side open. Sizes and timings of every stand-in: `docs/world/intro/staging.md` on `claude/world-picture`.
