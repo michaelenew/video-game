@@ -3031,3 +3031,7 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 07:40 UTC — The Bear, the cart and the Twin lance merged
 
 - **Systems df1e37b3 merged** on the lead's gate (PASS 618 s, 3,644 passed, 14 unchanged programs left out; the line 092ac0c0 had not moved under it) and its page load (exit 0): the Champion's Bear and the Dual mage's Twin lance as real moves pressed only by a word on the wire, and the intro's cart behind `--cart`. World 26,016 of 26,624 B. `sim::fightspace` leaves abilities out of a class's reach until a player can press one: a decision owed when abilities are earned. Faults the lead names: the Bear pinkish over sand, the cart's outriggers not solid, the lance's dark strand like cable; no film of this head; nobody played it.
+
+## 2026-12-26 09:50 UTC — The tail drives the ground: step 3 merged
+
+- **Engine dcd8dc0d merged** on the lead's gate (PASS 929 s, 3,720 passed, 11 unchanged programs left out; the line 59f4b6d7 had not moved under it) and its page load on that commit: the ground's head is the tail's root, a 12 m hole where it breaks out, thrown earth solid from 85 cm, pines that go over and lie as logs, the camera over slabs. `--heave --quarry`. Cost with two fighters, earth, trees and plates: 41 to 60 us a frame of 347. Known: the screen goes black when the tail lies across the camera; no dust; that scene's replay does not play back; the clods' blows belong to nobody yet.
