@@ -70,6 +70,7 @@ pub mod species;
 pub mod state;
 pub mod stones;
 pub mod temper;
+pub mod thorns;
 pub mod tuned;
 pub mod tuning;
 pub mod tutorial;

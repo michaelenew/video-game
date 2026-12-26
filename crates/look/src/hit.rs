@@ -220,7 +220,7 @@ const KINDS: [&[u8]; 6] = [
     // Elementalist; the last is her ability, the Vise, a heavy blunt.
     b"PUUFPBBPUBUUBUUUU",
     // Blood mage.
-    b"PCCUCFCUCBCCCP",
+    b"PCCUCFCUCBCCCPP",
     // Dual mage; the last is her ability, the Twin lance, a thrust.
     b"PLFFPFBBLBFUBCLLPCP",
 ];

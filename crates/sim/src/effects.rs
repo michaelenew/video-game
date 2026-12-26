@@ -420,6 +420,9 @@ pub enum EffectKind {
     /// stone fingers that rear up there and close. Nothing collides with it
     /// and it is none of her stones.
     Vise,
+    /// The Blood mage's ability, **the Thorns** (`crate::thorns`): one wound
+    /// on one body, carried with it. Nothing about it reaches anybody else.
+    Thorns,
 }
 
 /// What the scythe's head is doing (`EffectKind::ScytheHead`), kept in its
@@ -601,6 +604,7 @@ impl EffectKind {
             EffectKind::Bear => "bear",
             EffectKind::TwinLance => "twin lance",
             EffectKind::Vise => "vise",
+            EffectKind::Thorns => "thorns",
             EffectKind::Plague => "hemoplague",
             EffectKind::Heart => "heart",
             EffectKind::Thrall => "thrall",
@@ -706,6 +710,8 @@ impl EffectKind {
             EffectKind::Claw => true,
             // Torn out of the floor, to a place on it.
             EffectKind::Vise => true,
+            // In a body, not on the floor.
+            EffectKind::Thorns => false,
         }
     }
 
@@ -756,6 +762,7 @@ impl EffectKind {
                     | EffectKind::Bear
                     | EffectKind::TwinLance
                     | EffectKind::Vise
+                    | EffectKind::Thorns
             )
     }
 
@@ -873,6 +880,9 @@ impl EffectKind {
             41 => Some(EffectKind::TwinLance),
             // The Elementalist's Vise, torn up by her ability.
             42 => Some(EffectKind::Vise),
+            // 44 is held for the Shadow Reaver's Lever.
+            // The Blood mage's Thorns, her ability.
+            45 => Some(EffectKind::Thorns),
             _ => None,
         }
     }
@@ -983,6 +993,7 @@ impl EffectKind {
                 .saturating_add(t::vise_close())
                 .saturating_add(t::vise_stand())
                 .saturating_add(t::vise_crumble()),
+            EffectKind::Thorns => crate::thorns::life(),
         }
     }
 
@@ -1062,7 +1073,7 @@ impl EffectKind {
             // the great one.
             EffectKind::Bear => t::bear_damage(),
             EffectKind::TwinLance => m.damage,
-            EffectKind::Vise => m.damage,
+            EffectKind::Vise | EffectKind::Thorns => m.damage,
             // The move's own number, on every tick.
             EffectKind::Plague => m.damage,
             // The move's own number: the thorns' tick, the cone's blow, the
@@ -1272,7 +1283,8 @@ impl Effect {
             | EffectKind::Bear
             // Water shortens it as it is aimed (`aim::soaked`).
             | EffectKind::TwinLance
-            | EffectKind::Vise => Soak::No,
+            | EffectKind::Vise
+            | EffectKind::Thorns => Soak::No,
         }
     }
 
@@ -1578,6 +1590,7 @@ impl Effect {
             EffectKind::Bear => t::bear_paw(),
             EffectKind::TwinLance => self.source().radius,
             EffectKind::Vise => self.source().radius,
+            EffectKind::Thorns => self.reach,
             EffectKind::Plague => self.reach,
             EffectKind::Vines | EffectKind::Cascade => self.reach,
             EffectKind::Thrall => self.thrall_radius(),

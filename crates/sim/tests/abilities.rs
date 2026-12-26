@@ -907,3 +907,281 @@ fn a_vise_is_reproduced_bit_for_bit() {
     };
     assert_eq!(run(start.clone()), run(start));
 }
+
+// -- The Blood mage's Thorns --------------------------------------------------
+
+use sim::moves::blood;
+
+/// The Blood mage in seat 0 and a body eight metres ahead of her.
+fn thorned() -> World {
+    let mut w = settled(World::with_classes([Class::BloodMage, Class::Champion]));
+    w.players[1].pos = stood(&w, 8, 0);
+    w
+}
+
+fn thorns(w: &World) -> impl Iterator<Item = &sim::effects::Effect> {
+    w.effects
+        .iter()
+        .flatten()
+        .filter(|e| e.kind == EffectKind::Thorns)
+}
+
+/// Ask on frame nought, looking along `aim` and `pitch`, and go on.
+fn pressing(f: u32, aim: u16, pitch: i16) -> [Input; 2] {
+    if f == 0 {
+        ask(aim, pitch)
+    } else {
+        still(aim, pitch)
+    }
+}
+
+#[test]
+fn the_thorns_stop_them_and_then_strike_once_as_she_sinks() {
+    let mut w = thorned();
+    let m = moves::get(Class::BloodMage, blood::OF_THORNS);
+    assert_eq!(moves::ability(Class::BloodMage), Some(blood::OF_THORNS));
+    assert_eq!(
+        u32::from(m.active) + 1,
+        u32::from(sim::tuning::thorns_draw())
+            + u32::from(sim::tuning::thorns_beat())
+            + u32::from(sim::tuning::thorns_back()),
+        "her knee and the burst are one frame"
+    );
+    assert!(
+        i32::from(m.hitstun) > i32::from(m.recovery) + 1,
+        "a hit leaves her ahead"
+    );
+    let (aim, _, _) = ahead(&w);
+    let start = w.players[1].health;
+    let mine = w.players[0].health;
+    let mut blows = Vec::new();
+    let mut stopped = None;
+    let mut knelt = None;
+    for f in 0..220 {
+        let was = w.players[1].health;
+        w.advance(pressing(f, aim, 0));
+        if w.players[1].health < was {
+            blows.push(f);
+        }
+        if w.players[1].frozen > 0 {
+            stopped.get_or_insert(f);
+        }
+        if matches!(w.players[0].action, Action::Recovery { .. }) {
+            knelt.get_or_insert(f);
+        }
+    }
+    assert_eq!(blows.len(), 1, "{blows:?}");
+    assert_eq!(start - w.players[1].health, m.damage);
+    assert_eq!(w.players[0].health, mine, "it costs her nothing yet");
+    let held = blows[0] - stopped.expect("everything stops");
+    assert_eq!(
+        held,
+        u32::from(sim::tuning::thorns_beat() + sim::tuning::thorns_back())
+    );
+    let knelt = knelt.expect("she recovers");
+    assert!(knelt.abs_diff(blows[0]) <= 1, "{knelt} {blows:?}");
+    assert!(thorns(&w).next().is_none(), "they crumbled");
+}
+
+#[test]
+fn with_nobody_on_the_line_her_hand_closes_on_nothing() {
+    let mut w = settled(World::with_classes([Class::BloodMage, Class::Champion]));
+    let (aim, _, _) = ahead(&w);
+    w.players[1].pos = stood(&w, 8, 5);
+    let m = moves::get(Class::BloodMage, blood::OF_THORNS);
+    let mut free = None;
+    for f in 0..220 {
+        w.advance(pressing(f, aim, 0));
+        assert!(thorns(&w).next().is_none(), "nothing came of it");
+        if f > 0 && w.players[0].action == Action::Free {
+            free.get_or_insert(f);
+        }
+    }
+    let free = free.expect("it lets her go");
+    assert!(free <= u32::from(m.startup + sim::tuning::thorns_empty()) + 2);
+}
+
+#[test]
+fn struck_before_her_fist_closes_she_loses_the_threads() {
+    let mut w = thorned();
+    let (aim, _, _) = ahead(&w);
+    let start = w.players[1].health;
+    let mut broken = false;
+    for f in 0..220 {
+        if f == 30 {
+            // Knocked out of it.
+            w.players[0].action = Action::Free;
+        }
+        w.advance(pressing(f, aim, 0));
+        broken |= thorns(&w).any(|e| e.thorns_broken());
+    }
+    assert!(broken);
+    assert_eq!(w.players[1].health, start);
+}
+
+#[test]
+fn the_thorns_take_a_small_animal_and_leave_the_next() {
+    let mut w = settled(World::hunt_of(
+        [Class::BloodMage, Class::Champion],
+        sim::species::SpeciesId::GNAWERS,
+    ));
+    let alive: Vec<usize> = (0..w.critters.len())
+        .filter(|k| w.critters[*k].alive())
+        .take(2)
+        .collect();
+    let facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    let base = w.critters[alive[0]].pos;
+    let here = [base, base.add(facing.scale(Fx::from_int(4)))];
+    w.players[0].pos = base.sub(facing.scale(Fx::from_int(6)));
+    w.players[0].facing = facing;
+    w.players[1].pos = base.sub(facing.scale(Fx::from_int(40)));
+    let pitch = onto(
+        &w,
+        0,
+        here[0].add(V3::new(Fx::ZERO, Fx::ratio(1, 4), Fx::ZERO)),
+    );
+    let mut hurt = [false; 2];
+    for f in 0..100 {
+        for (n, k) in alive.iter().enumerate() {
+            if w.critters[*k].alive() {
+                w.critters[*k].pos = here[n];
+            }
+        }
+        let was: Vec<_> = alive.iter().map(|k| w.critters[*k].health).collect();
+        w.advance(pressing(f, 0, pitch));
+        for (n, k) in alive.iter().enumerate() {
+            hurt[n] |= w.critters[*k].health < was[n];
+        }
+    }
+    assert_eq!(hurt, [true, false]);
+}
+
+#[test]
+fn the_thorns_take_a_creature_and_go_with_it() {
+    let mut w = settled(World::hunt([Class::BloodMage, Class::Champion]));
+    let beast = w.monsters[0].expect("a hunt has a creature");
+    let x = beast.pos.x.sub(Fx::from_int(12));
+    let floor = w
+        .terrain()
+        .floor_below(V3::new(x, Fx::from_int(100), beast.pos.z));
+    let at = V3::new(x, floor, beast.pos.z);
+    w.players[0].pos = at;
+    w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    w.players[1].pos = at.sub(V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
+    // Her crosshair on the middle of its biggest part.
+    let size = |k: usize| {
+        let sh = beast.sp().shape(k);
+        let d = sh.max.sub(sh.min);
+        d.x.mul(d.y).mul(d.z).raw()
+    };
+    let part = (0..beast.sp().parts.len())
+        .max_by_key(|k| size(*k))
+        .expect("parts");
+    let shape = beast.sp().shape(part);
+    let middle = beast
+        .rig()
+        .of(part)
+        .local_to_world(shape.min.add(shape.max).scale(Fx::ratio(1, 2)));
+    let pitch = onto(&w, 0, middle);
+    let mut blows = 0;
+    let mut first = None;
+    let mut last = None;
+    for f in 0..200 {
+        let was = w.monsters[0].map_or(0, |b| b.health);
+        w.advance(pressing(f, 0, pitch));
+        blows += u32::from(w.monsters[0].map_or(0, |b| b.health) < was);
+        if let Some(e) = thorns(&w).next() {
+            first.get_or_insert(e.pos);
+            last = Some(e.pos);
+        }
+        // Walk it, and the wound with it.
+        if f > 90 {
+            if let Some(b) = w.monsters[0].as_mut() {
+                b.pos.x = b.pos.x.add(Fx::ratio(1, 10));
+            }
+        }
+    }
+    assert_eq!(blows, 1);
+    let moved = last.expect("out").sub(first.expect("out")).flat_len();
+    assert!(moved.raw() > Fx::from_int(4).raw(), "they stayed behind");
+}
+
+/// The quarry up and standing over her, its record held still but for what a
+/// blow changes, with plate `plate` cracked.
+#[test]
+fn the_thorns_force_a_cracked_plate_of_the_tail_open() {
+    use sim::breed::quarry::{self, Doing, Plate, Tail};
+    let mut w = World::quarry_hunt([Class::BloodMage, Class::Champion], 16, 1);
+    let up = (0..900).any(|_| {
+        w.advance([Input::default(); 2]);
+        Tail::of(&w.bred.live[0]).doing() == Doing::Loom
+    });
+    assert!(up, "it never stood");
+    // The plate of it that is nearest her.
+    let her = w.players[0].pos;
+    let piece = quarry::pieces(&w.bred.live[0])
+        .into_iter()
+        .min_by_key(|p| p.at.sub(her).len().raw())
+        .expect("pieces");
+    let to = piece.at.sub(w.players[0].pos);
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    w.players[0].facing = V3::new(to.x, Fx::ZERO, to.z).normalized();
+    let me = w.players[0];
+    let pitch = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, piece.at);
+    let mut n = None;
+    let mut held = w.bred.live[0];
+    let mut before = None;
+    for f in 0..120 {
+        let health = w.bred.live[0].health;
+        let seen = w.bred.live[0].brain.seen;
+        let mut l = held;
+        l.health = health;
+        l.brain.seen = seen;
+        w.bred.live[0] = l;
+        w.players[0].health = w.players[0].health.max(500);
+        w.advance(pressing(f, aim, pitch));
+        if n.is_none() {
+            let out = thorns(&w).next().copied();
+            if let Some(e) = out {
+                let mark = e.thorn_mark().expect("marked");
+                n = Some(mark.part);
+                // Crack that plate, before the burst.
+                let at = quarry::pieces(&w.bred.live[0])[mark.part].at;
+                w.bred.hurt_at(0, 400, at);
+                assert_eq!(Tail::of(&w.bred.live[0]).plate(mark.part), Plate::Cracked);
+                before = Some(w.bred.live[0].health);
+                held = w.bred.live[0];
+            }
+        }
+    }
+    let n = n.expect("she took it");
+    let tail = Tail::of(&w.bred.live[0]);
+    assert!(w.bred.live[0].health < before.expect("cracked"));
+    assert!(
+        tail.plate(n) == Plate::Off || tail.open(n).raw() > Fx::ratio(9, 10).raw(),
+        "not opened: {:?}",
+        tail.open(n)
+    );
+}
+
+#[test]
+fn the_thorns_are_reproduced_bit_for_bit() {
+    let mut w = World::hunt([Class::BloodMage, Class::Champion]);
+    let mut tape = Tape::begin(&w, "test");
+    let mut mid = None;
+    for f in 0..300u32 {
+        let wire = if f == 40 { ask(0, 0) } else { still(0, 0) };
+        // In the stop, as a rollback would.
+        if f == 100 {
+            mid = Some((w.clone(), tape.len()));
+        }
+        tape.record(w.frame, wire);
+        w.advance(wire);
+    }
+    tape.finish(&w);
+    let (mut again, from) = mid.expect("a frame was kept");
+    for wire in &tape.frames[from..] {
+        again.advance(*wire);
+    }
+    assert_eq!(again.state_checksum(), w.state_checksum());
+}
