@@ -323,7 +323,11 @@ fn buttress(x: f32, up: f32, z: f32) -> f32 {
 pub fn stand(x: f32, up: f32, z: f32, n: Vec3, grain: f32) -> Vec2 {
     let out = Vec2::new(n.x, n.z);
     let slope = out.length() / n.y.abs().max(1e-3);
-    let wall = ((slope - look::bowl::ROCK_AT) / 0.5).clamp(0.0, 1.0);
+    // **In full only on what is near a cliff**: stood metres out from a
+    // slope of fifty degrees, the beds were thin sheets in the air with black
+    // under them.
+    let wall = ((slope - look::bowl::ROCK_AT) / (CLIFF - look::bowl::ROCK_AT)).clamp(0.0, 1.0);
+    let wall = wall * wall.sqrt();
     if wall <= 0.0 {
         return Vec2::ZERO;
     }
@@ -339,6 +343,44 @@ pub fn stand(x: f32, up: f32, z: f32, n: Vec3, grain: f32) -> Vec2 {
             near && crack(x, z),
         );
     out.normalize_or_zero() * far
+}
+
+/// The slope (rise over run) from which a wall's beds stand out in full.
+const CLIFF: f32 = 2.4;
+
+/// The slope (rise over run) from which a skirt is the wall's own rock and
+/// never turf.
+const HELD: f32 = 0.25;
+
+/// How far apart [`seam`]'s own points are: the coarsest a tile is drawn.
+const SEAM: f32 = 8.0;
+
+/// **How far a vertex on the line between two meshes is stood out**: a
+/// straight run between points [`SEAM`] apart, asked of the land itself and
+/// not of either mesh.
+fn seam(atlas: &Atlas, x: f32, z: f32) -> Vec2 {
+    let h = |x: f32, z: f32| crate::storey::upper_height(atlas, x, z);
+    let at = |x: f32, z: f32| {
+        let d = SEAM * 0.5;
+        let n = Vec3::new(
+            h(x - d, z) - h(x + d, z),
+            2.0 * d,
+            h(x, z - d) - h(x, z + d),
+        )
+        .normalize_or(Vec3::Y);
+        stand(x, h(x, z) - crate::storey::FLOOR, z, n, SEAM)
+    };
+    // The line is one of the tiles', so the other way is the one along it.
+    let tile = sim::atlas::TILE_M as f32;
+    let off = |v: f32| (v - (v / tile).round() * tile).abs();
+    let along_z = off(x) < off(z);
+    let t = if along_z { z } else { x } / SEAM;
+    let (a, part) = (t.floor() * SEAM, t - t.floor());
+    if along_z {
+        at(x, a).lerp(at(x, a + SEAM), part)
+    } else {
+        at(a, z).lerp(at(a + SEAM, z), part)
+    }
 }
 
 /// **Facet a tile of the bowl's ground**: every face its own vertices, one
@@ -359,8 +401,12 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
         return;
     };
     // **The walls' beds, stood out** (`look::bowl::proud`): a function of
-    // where a vertex is, so tiles agree at their edges. A skirt's vertex goes
-    // where the one it hangs from does.
+    // where a vertex is. A tile drawn coarser beside this one has other
+    // vertices on the line between them, so **an edge is stood out by
+    // [`seam`]**, which every fineness reads the same: with its own crags
+    // each side stood its edge metres apart, and the crack showed as a black
+    // hole with a flap of skirt beside it. A skirt's vertex goes where the
+    // one it hangs from does.
     let top = (cells + 1) * (cells + 1);
     let stood: Vec<[f32; 3]> = lies_at
         .iter()
@@ -373,6 +419,12 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 p[1] + crate::land::SKIRT
             } - crate::storey::FLOOR;
             let (x, z) = (x0 + p[0], z0 + p[2]);
+            let size = grain * cells as f32;
+            let on = |v: f32| v < 0.01 || v > size - 0.01;
+            if on(p[0]) || on(p[2]) {
+                let out = seam(atlas, x, z);
+                return [p[0] + out.x, p[1], p[2] + out.y];
+            }
             let out = stand(x, up, z, Vec3::from(*n), grain);
             // And slid along the wall by its own amount, so the mesh's
             // rows do not show as rows.
@@ -515,7 +567,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let own =
                 crate::shapes::hash01(k as u32 + sub * 7919, x0 as i32 as u32, z0 as i32 as u32);
             let (site, mine) = patch(x, z);
-            let what = if skirt && steep > look::bowl::ROCK_AT {
+            let what = if skirt && steep > HELD {
                 look::bowl::Kind::Rock
             } else if skirt {
                 look::bowl::Kind::Meadow
@@ -547,7 +599,14 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let soak = crate::river::soak(Vec2::new(x, z));
             let rock = what == look::bowl::Kind::Rock;
             let rgb = look::bowl::soaked(rgb, if rock { 0.55 * soak } else { soak });
-            let c = look::tint::linear(rgb);
+            let mut c = look::tint::linear(rgb);
+            // **What hangs over is painted paler**, the further the more: no
+            // sun reaches under it, and in the wall's own paint the under
+            // side of a ledge was a black hole.
+            if rock {
+                let under = ((0.5 - n[0][1]) / 0.7).clamp(0.0, 1.0);
+                c = c.map(|v| (v * (1.0 + 1.4 * under)).min(1.0));
+            }
             for v in q {
                 out_p.push(v.to_array());
                 out_n.push(n[0]);

@@ -71,6 +71,8 @@ const GLOW_SHAPE_TURN: f32 = 0.35;
 // (`look::crystal::DAY_Y`, `DAY_LUX`).
 const DAY_Y: f32 = 188.5;
 const DAY_LUX: f32 = 5000.0;
+// The pool of it on the floor under a hole, seen from over: a share of that.
+const DAY_POOL: f32 = 1.4;
 // **The drop under the grass, seen from over it**: full day at the brim, the
 // pit's dark from the abyss down, its colour what is left of the day's light
 // and a blue haze.
@@ -81,7 +83,8 @@ const ABYSS: f32 = 152.0;
 const CAVE_AMBIENT: f32 = 12.4;
 // And its fill lamp (`look::cave::FILL`, by its `FILL_ILLUMINANCE`), the same.
 const CAVE_FILL: f32 = 139.3;
-const DEPTH_TINT: vec3<f32> = vec3<f32>(0.045, 0.095, 0.20);
+// Enough of the lit wall kept that its beds still read at the bottom.
+const DEPTH_TINT: vec3<f32> = vec3<f32>(0.22, 0.30, 0.46);
 const DEPTH_HAZE: vec3<f32> = vec3<f32>(0.5, 3.0, 11.0);
 // How many stroke lengths a sheet is across (`look::strokes::PERIOD`), and
 // how many angles a rigidity is drawn at (`look::strokes::ANGLES`).
@@ -607,8 +610,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         var shadow = 1.0;
 #ifndef NO_SHADOW_LOOKUP
         if (ndotl > 0.0 && ((*light).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u) {
-            shadow = fetch_directional_shadow(i, in.world_position, n, view_z)
-                * still::shade(paint.shade, map_a, map_b, p, n);
+            shadow = fetch_directional_shadow(i, in.world_position, n, view_z);
+            // One map for everything (a page, `game::onelight`) ends in sight:
+            // its shadows thin out toward the end, where they would stop dead.
+            if ((*light).num_cascades == 1u) {
+                let far = (*light).cascades[0].far_bound;
+                shadow = mix(shadow, 1.0, smoothstep(0.7 * far, far, -view_z));
+            }
+            shadow *= still::shade(paint.shade, map_a, map_b, p, n);
         }
 #endif
         // How much of this light the surface takes: as it was, or laid down
@@ -679,6 +688,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             let far = mix(0.45, 1.0, smoothstep(0.0, 170.0, at));
             let dark = (lit * DEPTH_TINT + DEPTH_HAZE) * far + base.rgb * GLOW_LIGHT * (g.r * GLOW_GAIN * 0.5);
             lit = mix(lit, dark, deep * min(-paint.glow.w, 1.0));
+            // **The day that falls through the hole**: a pool of it on what
+            // lies under the opening (the field's share of sky, sharpened to
+            // the hole's own shape), most on the floor and the water's bed,
+            // and on what faces up.
+            let under = pow(clamp(g.g / 0.2, 0.0, 1.0), 6.0);
+            let low = mix(0.2, 1.0, 1.0 - smoothstep(20.0, 120.0, at));
+            let turned = 0.3 + 0.7 * clamp(n.y, 0.0, 1.0);
+            lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * DAY_POOL * under * low * turned * deep * min(-paint.glow.w, 1.0));
         }
     }
 

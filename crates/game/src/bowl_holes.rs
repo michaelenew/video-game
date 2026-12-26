@@ -52,7 +52,9 @@ struct Open {
     zs: Vec<f32>,
     /// The open ground, as rectangles `[x0, x1, z0, z1]`.
     rects: Vec<[f32; 4]>,
-    /// The edge between what is open and what is not.
+    /// The edge between what is open and what is not: all of it, for the
+    /// test that holds the cells to it.
+    #[cfg(test)]
     edges: Vec<[Vec2; 2]>,
     /// The two squares of map round the holes in cells ([`CELL`]), each with
     /// the few of the above that matter anywhere in it.
@@ -257,6 +259,7 @@ impl Open {
             xs,
             zs,
             rects,
+            #[cfg(test)]
             edges,
         }
     }
