@@ -3049,3 +3049,10 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 12:00 UTC — The scripted player that knows ridges
 
 - **Creature 4b48626f merged** on the lead's gate (PASS 924 s, 3,827 passed); it sits on Engine's d78736d9, and the line differs from that only in this log. Four files: the scripted player gets over a step it cannot walk up and judges a blow by the ground it stands on; one helper only it calls; the tables. The fight is unchanged, QuarryRollMore 30. Five regulars on the ridge win 29 of 60 (were 15 with the script stuck on slabs). The roll at three strengths is tabled in 0046 for the owner.
+
+## 2026-12-26 14:00 UTC — The page has its sun
+
+- **Engine a22f7d7e merged** on the lead's gate (PASS 1,043 s, 3,830 passed; the line b8cf5697 had not moved under it): `game::onelight` keeps the sun on the page wherever it shines and lends the ambient what the fill gave; under a roof it keeps the fill. The town's road 0.38 on the page, 0.44 on the desktop, 0.16 before; I looked at the lead's sheet of town, pit and Anvil, desktop beside page, and they match. web-smoke now fails on a town under 0.3. The desktop's lights are untouched. The page was loaded once, just before the last two commits (a desktop-only mend to the Underfall's loading cover, which waited 20 s for a shadow map never drawn under a roof, and the line). Cost on a real graphics card: unknown; with software drawing a town frame went 414 to 595 ms. Not done: the fighter's own shadow on the page; the bowl and the climb by one light (Look judges).
+- **Not on main**: main still has the dark page.
+- **From Underfall, by way of Engine**: in the full budget sweep, which the gate does not run, two Underfall homes go over 347 us with the Dual mage (home 29 at 610 to 871, home 26 at 515 to 784), on today's line. Engine takes them next.
+- **The meter at 12:28Z**: week 26%, five-hour 41%. Rig told to hold its walks.
