@@ -72,8 +72,11 @@ fn its_home_is_the_den_by_the_spiral_and_the_spiral_is_within_its_leash() {
     );
     let t = w.terrain();
     let (fx, fz) = (Fx::from_int(hx), Fx::from_int(hz));
-    assert!(Place::water(&t, fx, fz).is_none(), "its home is wet");
-    let floor = Place::floor(&t, fx, fz);
+    assert!(
+        Place::water(&t, sim::atlas::lower_land(fx, fz)).is_none(),
+        "its home is wet"
+    );
+    let floor = Place::floor(&t, sim::atlas::lower_land(fx, fz));
     if sim::underfall::layout::CRAG_LAID {
         assert!(floor.abs() < Fx::from_int(3));
     } else {

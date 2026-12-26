@@ -1243,7 +1243,8 @@ pub fn turns_to_radians(turns: Fx) -> Fx {
 }
 
 /// A ray against a **height field**: the floor's relief (`arena::relief`),
-/// `h(x, z)` being its height. Marched in half-metre steps out to `far`, then
+/// `h(p)` being its height under the point `p` of the ray -- the whole point,
+/// because with one land over another the height the ray is at says which. Marched in half-metre steps out to `far`, then
 /// the crossing bisected eight times, which puts the answer under a
 /// centimetre; a fixed step and a fixed count, like every solver here, so two
 /// machines take the same number of steps and land on the same bit. `None`
@@ -1251,10 +1252,10 @@ pub fn turns_to_radians(turns: Fx) -> Fx {
 ///
 /// A plane is the special case `h = 0`, and a flat floor should still use the
 /// plane: this is two hundred evaluations where that is a division.
-pub fn ray_hits_heightfield(from: V3, dir: V3, far: Fx, h: &dyn Fn(Fx, Fx) -> Fx) -> Option<Fx> {
+pub fn ray_hits_heightfield(from: V3, dir: V3, far: Fx, h: &dyn Fn(V3) -> Fx) -> Option<Fx> {
     let above = |t: Fx| -> Fx {
         let p = from.add(dir.scale(t));
-        p.y.sub(h(p.x, p.z))
+        p.y.sub(h(p))
     };
     if above(Fx::ZERO).raw() < 0 {
         return None;

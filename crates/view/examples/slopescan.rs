@@ -27,7 +27,10 @@ fn main() {
         let mut line = format!("{z:5} ");
         let mut x = x0;
         while x <= x1 {
-            let c = match t.footing_at(Fx::from_int(x).sub(o.x), Fx::from_int(z).sub(o.z)) {
+            let c = match t.footing_at(sim::atlas::lower_land(
+                Fx::from_int(x).sub(o.x),
+                Fx::from_int(z).sub(o.z),
+            )) {
                 Footing::Walk => {
                     walk += 1;
                     '.'

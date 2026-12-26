@@ -88,8 +88,8 @@ fn sweep(ground: &Terrain, o: V3, x0: i32, z0: i32, x1: i32, z1: i32) -> Grid {
                 Fx::from_int(z0 + j as i32).sub(o.z),
             );
             let k = j * w + i;
-            let relief = ground.relief_at(x, z);
-            match ground.water_depth_at(x, z) {
+            let relief = ground.relief_at(sim::atlas::lower_land(x, z));
+            match ground.water_depth_at(sim::atlas::lower_land(x, z)) {
                 None => {
                     g.kind[k] = Cell::Land;
                     let top = ground.ground_under(V3::new(x, relief.add(Fx::from_int(3)), z));
@@ -363,8 +363,8 @@ fn deepest(ground: &Terrain, o: V3, line: &[(i32, i32)]) -> (i32, (i32, i32)) {
             let x = pair[0].0 + (pair[1].0 - pair[0].0) * k * 50 / len.max(1);
             let z = pair[0].1 + (pair[1].1 - pair[0].1) * k * 50 / len.max(1);
             let (lx, lz) = (m(x).sub(o.x), m(z).sub(o.z));
-            if let Some(d) = ground.water_depth_at(lx, lz) {
-                let relief = ground.relief_at(lx, lz);
+            if let Some(d) = ground.water_depth_at(sim::atlas::lower_land(lx, lz)) {
+                let relief = ground.relief_at(sim::atlas::lower_land(lx, lz));
                 let surface = relief.add(d);
                 let top = ground
                     .ground_under(V3::new(lx, surface.add(t::water_climb_out()), lz))
@@ -485,8 +485,13 @@ fn swims_home(
     let o = w.map_origin();
     let ground = w.terrain();
     let (lx, lz) = (m(from.0 * 100).sub(o.x), m(from.1 * 100).sub(o.z));
-    let d = ground.water_depth_at(lx, lz).expect("water");
-    let surface = ground.relief_at(lx, lz).add(d).add(o.y);
+    let d = ground
+        .water_depth_at(sim::atlas::lower_land(lx, lz))
+        .expect("water");
+    let surface = ground
+        .relief_at(sim::atlas::lower_land(lx, lz))
+        .add(d)
+        .add(o.y);
     put(
         w,
         from.0 * 100,

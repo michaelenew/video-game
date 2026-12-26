@@ -1758,3 +1758,47 @@ fn the_drawn_body_turns_round_to_the_wall_rather_than_snapping() {
     }
     assert!(fade.turn().abs() < 0.02, "{}", fade.turn());
 }
+
+#[test]
+fn legs_turn_round_when_the_run_does() {
+    // Ahead and then straight back, and one side and then the other: the clip
+    // under the body has to be the one for the way it is going. It was not,
+    // for as long as the run back lasted (2026-12-26).
+    use view::clips::Clip;
+    let skeleton = view::pose::reference();
+    for (first, then, clip) in [
+        (Input::W, Input::S, Clip::RunBack),
+        (Input::S, Input::W, Clip::RunForward),
+        (Input::A, Input::D, Clip::RunRight),
+        (Input::D, Input::A, Clip::RunLeft),
+    ] {
+        let mut w = World::with_classes([sim::Class::Champion, sim::Class::Bulwark]);
+        let start = w.players[0].pos;
+        w.players[1].pos.z = sim::Fx::from_raw(w.players[1].pos.z.raw() + (6 << 16));
+        let mut fade = view::play::Crossfade::default();
+        let mut worst: f32 = 0.0;
+        for i in 0..80 {
+            let before = w.clone();
+            w.advance([
+                Input::looking_at(if i < 30 { first } else { then }, 0, 0),
+                Input::new(0),
+            ]);
+            let frame = view::interpolate(&before, &w, 1.0);
+            let input = view::play::PoseInput::of(&frame.players[0], w.players[0].class, &frame);
+            let pose = fade.pose(input, 1.0 / 60.0);
+            w.players[0].pos = start;
+            // Half a second after it turned, the feet are that clip's.
+            if i >= 60 {
+                let want = clip.at_fractional(input.stride * clip.length() as f32);
+                let feet = |p: &view::Pose| {
+                    let skin = view::skeleton::solve(skeleton, p);
+                    [Joint::FootL, Joint::FootR].map(|j| skin.origin[j.index()])
+                };
+                for (a, b) in feet(&pose).into_iter().zip(feet(&want)) {
+                    worst = worst.max((a[0] - b[0]).hypot(a[2] - b[2]));
+                }
+            }
+        }
+        assert!(worst < 0.12, "{clip:?}: a foot {worst} m from its own clip");
+    }
+}

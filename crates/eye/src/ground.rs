@@ -39,7 +39,7 @@ pub(crate) fn colour(
     x: f32,
     z: f32,
 ) -> Option<[f32; 3]> {
-    if m == Material::Water || !ground.on_land(fx(x), fx(z)) {
+    if m == Material::Water || !ground.on_land(sim::atlas::lower_land(fx(x), fx(z))) {
         return None;
     }
     let land = ground.atlas()?.land.as_ref()?;
@@ -47,7 +47,7 @@ pub(crate) fn colour(
     // On the map, where the colours are kept.
     let (mx, mz) = (x + f(o.x), z + f(o.z));
     let s = land.sample(fx(mx), fx(mz));
-    let slope = f(ground.grade(fx(x), fx(z)).0);
+    let slope = f(ground.grade(sim::atlas::lower_land(fx(x), fx(z))).0);
     let steepest = f(sim::tuning::terrain_steepest());
     // Under the roof there is no snow.
     let rise = if underfall { 0.0 } else { f(s.rise) };

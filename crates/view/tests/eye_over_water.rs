@@ -79,7 +79,9 @@ fn look(yaw: f32, pitch: f32) -> Input {
 }
 
 fn surface(w: &World, at: [f32; 3]) -> Option<f32> {
-    w.terrain().water_surface_at(fx(at[0]), fx(at[2])).map(f)
+    w.terrain()
+        .water_surface_at(sim::atlas::lower_land(fx(at[0]), fx(at[2])))
+        .map(f)
 }
 
 /// Look's two places, a deep one and a shallow one, eight ways round, from well

@@ -31,7 +31,7 @@ fn a_line_the_trees_stop_is_stopped_with_the_coarse_test_too() {
             let x = sim::arena::cm(-1500 + next(3000) as i32).sub(o.x);
             let z = sim::arena::cm(-33500 - 1500 + next(3000) as i32).sub(o.z);
             let y = terrain
-                .relief_at(x, z)
+                .relief_at(sim::atlas::lower_land(x, z))
                 .add(Fx::from_raw((next(3 << 16) as i32 + 1) << 14));
             V3::new(x, y, z)
         };

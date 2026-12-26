@@ -724,12 +724,7 @@ fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
     let floor = mind
         .ground
         .floor_below(over)
-        .max(crate::valley::roam::held_to(
-            mind.ground,
-            at.x,
-            at.z,
-            m.swim(),
-        ));
+        .max(crate::valley::roam::held_to(mind.ground, over, m.swim()));
     m.brain.aim_up = crate::lore::to_cm(floor);
     // **Whose water it is**: its own, or the fighter's it is after. A swimmer
     // is as slow with the hunter wading beside them as with it afloat, and
@@ -738,7 +733,7 @@ fn commit(m: &mut Monster, kind: u8, mind: &crate::monster::Mind) {
     let seen = m.brain.seen;
     let swimmer = mind
         .ground
-        .water_depth_at(seen.x, seen.z)
+        .water_depth_at(seen)
         .is_some_and(|d| d.raw() >= crate::tuning::water_swim_from().raw());
     if swimmer || m.floating(mind.ground) {
         let rest = knob(m, Knob::PounceRest) as u16;

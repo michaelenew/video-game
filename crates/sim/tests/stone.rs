@@ -656,7 +656,7 @@ fn stageable(k: usize) -> bool {
     });
     let tall = Actor::new(&TABLE[k].genome, home, Fx::ZERO).height();
     let dives = t
-        .water_column(home.x, home.z)
+        .water_column(sim::atlas::lower_land(home.x, home.z))
         .is_some_and(|(surface, bed)| sim::water::depths(surface, bed, tall).is_some());
     level && !dives
 }
@@ -1002,5 +1002,8 @@ fn a_stone_attack_in_the_world_is_the_same_twice_and_after_a_rollback_and_alloca
         again.advance([Input::default(); 2]);
     }
     assert_eq!(w, again, "a replay from a snapshot differs");
-    let _ = (LIVE, Place::floor(&OpenGround, Fx::ZERO, Fx::ZERO));
+    let _ = (
+        LIVE,
+        Place::floor(&OpenGround, sim::atlas::lower_land(Fx::ZERO, Fx::ZERO)),
+    );
 }

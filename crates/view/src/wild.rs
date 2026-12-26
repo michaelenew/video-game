@@ -743,7 +743,7 @@ pub fn fall(l: &world::Live, ground: &dyn Place, boxes: &mut [world::PartBox]) {
     let t = died as f32 / (0.8 + 0.5 * mass);
     let floor = f(ground.top(l.pos().x, l.pos().z, l.pos().y));
     let water = ground
-        .water_column(l.pos().x, l.pos().z)
+        .water_column(l.pos())
         .map(|(top, bed)| (f(top), f(bed)));
     let face = f(l.facing()) * std::f32::consts::TAU;
     let way = f(l.knocked()) * std::f32::consts::TAU;

@@ -419,7 +419,7 @@ fn its_pounce_does_not_fly_past_its_mark_on_the_open_shore() {
     let ground = w.terrain();
     let on = |x: i32, z: i32| {
         let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z));
-        sim::V3::new(x, ground.relief_at(x, z), z)
+        sim::V3::new(x, ground.relief_at(sim::atlas::lower_land(x, z)), z)
     };
     let me = on(-6, 260);
     let m = w.monsters[0].as_mut().expect("the maw");

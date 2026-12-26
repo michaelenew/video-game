@@ -15,7 +15,7 @@ fn f(v: Fx) -> f32 {
 /// pads (which hold no water).
 fn at(a: &Atlas, x: i32, z: i32) -> Option<(f32, Option<f32>)> {
     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-    if a.pad_at(x, z).is_some() {
+    if a.pad_at(sim::atlas::lower_land(x, z)).is_some() {
         return None;
     }
     let s = a.land.as_ref()?.sample(x, z);
