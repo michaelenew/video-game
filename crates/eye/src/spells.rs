@@ -400,6 +400,8 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
                 b.rod(from, to, thick, LIGHT);
             }
         }
+        // The Thorns: the wound they are in.
+        K::Thorns => b.ball(e.pos, e.reach, BLOOD),
         K::TwinLance => {
             if let Some((from, to, thick)) = e.twin_lance() {
                 b.rod(from, to, thick, LIGHT);

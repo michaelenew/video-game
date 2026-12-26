@@ -2025,6 +2025,16 @@ scalars! {
     ViseTall,         "Elementalist", "Vise, fingers on a fighter stand (m)",             Fixed, fx(1,1), fx(5,1);
     ViseTallBig,      "Elementalist", "Vise, fingers on something big stand (m)",         Fixed, fx(1,1), fx(5,1);
     ViseTallSmall,    "Elementalist", "Vise, fingers on a small animal stand (m)",        Fixed, fx(1,2), fx(5,1);
+    // **The Blood mage's Thorns** (her ability, `crate::thorns`): the rest of
+    // its numbers are its move row.
+    ThornsDraw,       "Blood mage", "Thorns, the threads reach her hand and wind in (frames)", Frames, 6, 90;
+    ThornsBeat,       "Blood mage", "Thorns, everything stops for (frames)",                   Frames, 0, 60;
+    ThornsBack,       "Blood mage", "Thorns, it goes back into the wound in (frames)",         Frames, 1, 30;
+    ThornsStep,       "Blood mage", "Thorns, between one step of the burst and the next (frames)", Frames, 1, 15;
+    ThornsStand,      "Blood mage", "Thorns, stand for (frames)",                              Frames, 0, 240;
+    ThornsCrumble,    "Blood mage", "Thorns, crumble over (frames)",                           Frames, 1, 90;
+    ThornsEmpty,      "Blood mage", "Thorns, recovery when her hand closes on nothing (frames)", Frames, 1, 90;
+    ThornsOpens,      "Blood mage", "Thorns, force a cracked plate of the tail open (x)",      Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

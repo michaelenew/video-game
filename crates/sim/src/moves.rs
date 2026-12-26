@@ -690,6 +690,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Plant lash",
         "Rip",
         "Impaled",
+        // Her ability, on no button: `moves::ability`.
+        "Thorns",
     ],
     // Dual mage -- her spellbook (2026-10-12). Left is dark, cast on *them*:
     // curses. Right is light, cast on *the ground*: sigils. Middle is
@@ -1380,7 +1382,13 @@ pub mod blood {
     /// impaling, and the Harvest before that.
     pub const IMPALE: u8 = 13;
 
-    pub const COUNT: usize = 14;
+    /// Her ability, on no button ([`super::ability`]): **the Thorns**.
+    /// Threads lift off the body she points at to her hand, and grow back
+    /// into it as thorns. See `crate::thorns`. (`THORNS` above is a reaped
+    /// plant's.)
+    pub const OF_THORNS: u8 = 14;
+
+    pub const COUNT: usize = 15;
 
     /// **Which button is which of her verbs**, in one place.
     pub mod keys {
@@ -1711,6 +1719,7 @@ pub const fn ability(class: Class) -> Option<u8> {
         Class::Champion => Some(champion::BEAR),
         Class::DualMage => Some(dual::TWIN_LANCE),
         Class::Elementalist => Some(elementalist::VISE),
+        Class::BloodMage => Some(blood::OF_THORNS),
         _ => None,
     }
 }
@@ -1977,7 +1986,8 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             10 => "Space+RMB",
             11 => "a plant",
             12 => "LMB, head in them",
-            _ => "a plant, shrike",
+            13 => "a plant, shrike",
+            _ => "ability (word)",
         },
         // Slam on the third click, since 2026-09-23: it spends the shield's
         // weight, and the button was free. See `bulwark-v2.md`.
@@ -2369,6 +2379,7 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
         // row column places. See `state::World::blood_comes_out`.
         Class::BloodMage => match kind {
             blood::RISING_SPIKE => Some(E::BlackSpike),
+            blood::OF_THORNS => Some(E::Thorns),
             _ => None,
         },
         Class::Champion => match kind {

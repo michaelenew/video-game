@@ -599,7 +599,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "0",
-                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise): a developer's key until abilities are earned.",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise, the Blood mage's Thorns): a developer's key until abilities are earned.",
             ),
             e(
                 "V",

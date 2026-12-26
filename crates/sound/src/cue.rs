@@ -541,6 +541,50 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             }
             continue;
         }
+        // **The Thorns are heard going out, not at all, and going in**: a
+        // wet lift as the threads leave the wound, nothing while her fist is
+        // shut, the rush back on the turn of her wrist, and a crack a step as
+        // the thorns drive out.
+        if e.kind == EffectKind::Thorns {
+            let before = was
+                .filter(|w| w.kind == e.kind && w.age <= e.age)
+                .map_or(0, |w| w.age);
+            let passed = |age: u16| before < age && e.age >= age;
+            if e.thorns_broken() {
+                continue;
+            }
+            if passed(1) {
+                out.push(Patch::Wet(Wet { weight: 0.35 }), e.pos);
+            }
+            if passed(e.thorns_turn()) {
+                out.push(
+                    Patch::Whoosh(Whoosh {
+                        frames: e.thorns_burst() - e.thorns_turn(),
+                        size: FIGHTER,
+                        rising: true,
+                        weight: 0.8,
+                    }),
+                    e.pos,
+                );
+            }
+            for k in 0..sim::thorns::STEPS {
+                if passed(e.thorns_burst() + k * sim::tuning::thorns_step().max(1)) {
+                    out.push(
+                        Patch::Strike(Strike {
+                            weight: 0.9 - 0.2 * f32::from(k),
+                            sharp: 0.7,
+                            material: Material::Wood,
+                            size: 2.2 - 0.5 * f32::from(k),
+                        }),
+                        e.pos,
+                    );
+                    if k == 0 {
+                        out.push(Patch::Wet(Wet { weight: 1.0 }), e.pos);
+                    }
+                }
+            }
+            continue;
+        }
         let fresh = match was {
             None => true,
             Some(w) => w.kind != e.kind || e.age < w.age,

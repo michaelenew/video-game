@@ -112,6 +112,7 @@ mod still;
 mod stream;
 mod swing;
 mod tended;
+mod thorns;
 mod thread;
 mod tiles;
 #[allow(dead_code)]
@@ -556,6 +557,7 @@ fn assemble(app: &mut App) {
         .add_plugins(bear::BearPlugin)
         .add_plugins(twinlance::TwinLancePlugin)
         .add_plugins(vise::VisePlugin)
+        .add_plugins(thorns::ThornsPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)

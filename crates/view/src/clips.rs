@@ -416,6 +416,9 @@ clips! {
     // Her ability, on no button (`moves::ability`).
     ElementalistVise, "elementalist_vise", Moves, "elementalist", Length::Move(Class::Elementalist, 16), false,
         "The Vise: a foot planted, both arms low and hauling the ground up, spread wide and wrenched together as the stone closes.";
+    // The Blood mage's, the same.
+    BloodThorns, "blood_thorns", Moves, "blood", Length::Move(Class::BloodMage, 14), false,
+        "The Thorns: the right hand out at them, up over her head as the threads wind round the arm, shut and held still, rolled over and driven back; then down on a knee.";
 
     // -- The Blood mage: thralls, stains and grey (2026-10-13) ---------------
     //

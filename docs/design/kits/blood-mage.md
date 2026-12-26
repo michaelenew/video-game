@@ -64,6 +64,35 @@ she has left herself, and a floor that is hers.
 > anything after it disagrees, it wins.** The direction is
 > [../exploration/0038_blood_mage_the_world_bleeds.md](../exploration/0038_blood_mage_the_world_bleeds.md).
 
+## Her ability: the Thorns, 2026-12-26 -- built, unplayed
+
+The intro's ability (`moves::ability`), on the ability button. **Balance, cost
+and unlocking are for later**: it costs her no health, its numbers are first
+guesses, and everybody who is her has it.
+
+- **The body she points at.** The first body on the crosshair's line
+  (`aim::thorns_mark`): a fighter, a creature's part, a small animal, a bred
+  animal or the quarry's tail, within the row's 18 m. A wall or a planted
+  shield in front keeps it from her. **With nobody there her hand closes on
+  nothing** and she is left to `Thorns, recovery when her hand closes on
+  nothing` (24 f).
+- **The threads** lift off the wound to her raised hand and wind down her arm
+  (30 f). Knocked out of it before her fist closes, she loses them.
+- **The stop.** Her fist shuts and they stop (18 f), then her wrist turns and
+  they go back (7 f). The fighter or creature stands frozen from the fist to
+  the burst: whoever is not untouchable on that frame is taken. A bred animal
+  and the tail have nothing that stops them, and move on with the wound.
+- **The burst.** Thorns drive out from inside the body in three steps, 3 f
+  apart; the one blow (170, unblockable) is on the first. She sinks to a knee
+  on the same frame. They stand 75 f, go wherever the body goes, and crumble.
+- **On the tail**, the blow goes through the plate as any blow does, and a
+  plate that was already cracked is forced open (`Tail::open_plate`, the
+  whole way: `Thorns, force a cracked plate of the tail open`).
+
+The shape and the frames are `sim::thorns`, what it does to the world
+`sim::state::thorns`, the picture `game::thorns`; the knobs are the `Thorns`
+move row and the `Thorns, ...` scalars.
+
 ## Round three, 2026-11-07 — the owner's tweaks; wins over everything below
 
 "This is better. A few tweaks." The promises are the card in

@@ -139,7 +139,10 @@ it used to go to the sky behind him) -- and `aim::plunge_dir`
 (the Plunge, 2026-10-12). `aim::twin_lance_path` carries the Dual mage's lance on from behind her to the
 first thing that is solid (her ability, 2026-12-26). `aim::vise_path` answers
 *where does the Elementalist's Vise run* -- from the floor under her to the
-crosshair's spot, along the ground, to the first wall (2026-12-26). `aim::bear_lands` answers *where does the Bear's
+crosshair's spot, along the ground, to the first wall (2026-12-26). `aim::thorns_mark` answers *whose body do the Thorns take* -- the Blood
+mage's ability: the first body, a fighter, creature, critter or bred animal,
+on the crosshair's line, unless a wall or a shield comes first.
+`aim::bear_lands` answers *where does the Bear's
 paw come down* -- on the line of his swing, the floor ahead of him standing and
 along the look in the air (the Champion's ability, 2026-12-26). **Every eye `aim.rs` starts
 from is `camera::eye_under`**: the eye held under a cave's vault, which the

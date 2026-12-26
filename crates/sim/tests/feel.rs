@@ -342,6 +342,7 @@ fn best_case(m: &Move) -> i32 {
         // The ridge is not for whoever the fingers close on, so it is one or the
         // other: the closing is the best of it.
         Some(EffectKind::Vise) => EffectKind::Vise.damage(m),
+        Some(EffectKind::Thorns) => EffectKind::Thorns.damage(m),
         Some(EffectKind::Bloodletter) => EffectKind::Bloodletter.damage(m) * 2,
         Some(EffectKind::Grasp) => EffectKind::Grasp.damage(m) * GRASP_ARMS as i32,
         // The bolt cuts once, and then the bleed it opened runs its length;
@@ -652,7 +653,9 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // Stake, the three takeoffs, Coagulate on `Q`, the Hemoplague on
             // `E`, and the three finishers -- 2026-10-13. See
             // `docs/design/exploration/0016_blood_mage_thralls_and_the_well.md`.
-            Class::BloodMage => 14,
+            // And the Thorns, her ability, begun by a word rather than a
+            // button (`docs/design/kits/blood-mage.md`).
+            Class::BloodMage => 15,
             // Eighteen: her spellbook, 2026-10-12, and its second pass the
             // same day -- the wing autos, the takeoffs, twilight, `F` and
             // `R`, the majors, four with no button, and the three long holds;

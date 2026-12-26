@@ -1016,6 +1016,7 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::BloodMage, 10) => Clip::BloodSweep,
         (Class::BloodMage, 11) => Clip::BloodVines,
         (Class::BloodMage, 12) => Clip::BloodCascade,
+        (Class::BloodMage, 14) => Clip::BloodThorns,
         (Class::BloodMage, _) => Clip::BloodSweep,
         // A clip per move since 2026-10-14. The Dual mage's spellbook
         // (2026-10-12) came after the clips drawn for her old kit, so hers

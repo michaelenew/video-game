@@ -422,6 +422,11 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
             }
             // The Vise: the stretch of ridge it strikes this frame, and the
             // ground the fingers close on, up to as high as it catches.
+            // The Thorns: the body the wound is in. Nothing else is struck.
+            EffectKind::Thorns => {
+                let r = effect.reach.to_f32_for_render();
+                gizmos.sphere(Isometry3d::from_translation(at), r, PILLAR);
+            }
             EffectKind::Vise => {
                 if let Some((from, to, half)) = effect.vise_ridge(&ground) {
                     let (from, to) = (crate::fx3(from), crate::fx3(to));

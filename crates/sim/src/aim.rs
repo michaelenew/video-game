@@ -1280,6 +1280,28 @@ pub fn twin_lance_path(aimed: Path, who: usize, reach: Fx, scene: &Scene) -> Pat
     }
 }
 
+/// **Whose body the Blood mage's Thorns take** (her ability): the first
+/// body -- a fighter who is not on her side, a creature's part, a critter, a
+/// bred animal -- on the crosshair's line (`path`, a skillshot's), `girth`
+/// wide. A wall or a planted shield in front of it keeps it from her.
+pub fn thorns_mark(
+    path: Path,
+    girth: Fx,
+    who: u8,
+    scene: &Scene,
+    fighters: bool,
+    spared: u8,
+) -> Option<Contact> {
+    let targets = Targets::none()
+        .fighters(fighters)
+        .spare(spared)
+        .quarry(true)
+        .stones()
+        .walls();
+    first_along(path, girth, who, scene, targets)
+        .filter(|c| !matches!(c, Contact::Stone { .. } | Contact::Terrain { .. }))
+}
+
 /// **Where the Elementalist's Vise runs** (her ability): the grounded line to
 /// the crosshair's place (`aimed`), started on the floor under her -- she may
 /// be in the air -- and cut at the first wall on the way. It goes up and down

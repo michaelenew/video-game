@@ -119,6 +119,7 @@ pub use crate::tuning::max_health;
 
 mod bleeds;
 mod bred;
+mod thorns;
 mod water_shots;
 
 // The Bulwark's shield and the Reaver's shadow used to keep their numbers here,
@@ -12720,6 +12721,9 @@ fn begin_ability(p: &mut Player, kind: u8) {
         // hop, no strike primed or spent by it. Its cost and its unlocking are
         // for later (`docs/design/kits/dual-mage.md`).
         Class::DualMage => {}
+        // The Thorns take nothing but the frames, the same: no health, and
+        // no stain spent (`docs/design/kits/blood-mage.md`).
+        Class::BloodMage => {}
         // The Vise takes nothing but the frames, the same: none of her stones,
         // and nothing held or churning is spent by it
         // (`docs/design/kits/elementalist-v2.md`).
@@ -16414,6 +16418,7 @@ impl World {
             EffectKind::Bear => self.swipe_with_the_bear(effect),
             EffectKind::TwinLance => self.run_the_twin_lance(effect),
             EffectKind::Vise => self.run_the_vise(effect),
+            EffectKind::Thorns => self.run_the_thorns(effect),
             // **The Champion's full charges** (exploration 0015, C5).
             //
             // The crescent: one wide blade on its line, each body once.
@@ -18178,36 +18183,43 @@ impl World {
                 self.critters[c].sear(effect.owner, effect.slot, true);
             }
             let raw = crate::water::worth(raw, self.soak_effect(effect, body.pos));
-            let away = body.pos.sub(from);
-            let away = V3::new(away.x, Fx::ZERO, away.z).normalized();
-            let dealt = pack::hurt(
-                &mut self.pack,
-                &mut self.critters,
-                c,
-                raw,
-                away,
-                Fx::ZERO,
-                Fx::ZERO,
-            );
-            if dealt > 0 && effect.spills_nothing() {
-                self.credit(effect.owner, dealt);
-            }
-            if dealt > 0 && !effect.spills_nothing() {
-                let m = effect.source();
-                self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
-                // A small body bleeds what the blow was worth, not the little
-                // it had left to lose.
-                self.spill(
-                    effect.owner,
-                    effect.class,
-                    effect.slot,
-                    floor_under(&self.terrain(), body.pos),
-                    dealt.max(raw),
-                );
-            }
-            total += dealt;
+            total += self.hurt_a_critter(effect, c, raw, from);
         }
         total
+    }
+
+    /// One critter taking `raw` of an effect's blow from `from`: what it
+    /// lost, and the drink and the stain that go with it.
+    fn hurt_a_critter(&mut self, effect: &mut Effect, c: usize, raw: i32, from: V3) -> i32 {
+        let body = self.critters[c];
+        let away = body.pos.sub(from);
+        let away = V3::new(away.x, Fx::ZERO, away.z).normalized();
+        let dealt = pack::hurt(
+            &mut self.pack,
+            &mut self.critters,
+            c,
+            raw,
+            away,
+            Fx::ZERO,
+            Fx::ZERO,
+        );
+        if dealt > 0 && effect.spills_nothing() {
+            self.credit(effect.owner, dealt);
+        }
+        if dealt > 0 && !effect.spills_nothing() {
+            let m = effect.source();
+            self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
+            // A small body bleeds what the blow was worth, not the little
+            // it had left to lose.
+            self.spill(
+                effect.owner,
+                effect.class,
+                effect.slot,
+                floor_under(&self.terrain(), body.pos),
+                dealt.max(raw),
+            );
+        }
+        dealt
     }
 
     /// Every creature, in slot order, and what each took.
@@ -20418,6 +20430,8 @@ impl World {
         use moves::blood as b;
         match kind {
             b::COAGULATE => self.coagulate(i),
+            // Her ability: see `state::thorns`.
+            b::OF_THORNS => self.raise_the_thorns(i),
             b::HEART => self.plant_a_heart(i),
             // The floor the scythe cuts bleeds.
             b::SWEEP | b::RISING_REAP => self.the_floor_bleeds(i, kind),

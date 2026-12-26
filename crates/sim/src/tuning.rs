@@ -7732,6 +7732,46 @@ pub fn vise_tall_small() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::ViseTallSmall))
 }
 
+/// Thorns, the threads reach her hand and wind in.
+pub fn thorns_draw() -> u16 {
+    oven::scalar(Scalar::ThornsDraw).max(0) as u16
+}
+
+/// Thorns, everything stops for.
+pub fn thorns_beat() -> u16 {
+    oven::scalar(Scalar::ThornsBeat).max(0) as u16
+}
+
+/// Thorns, it goes back into the wound in.
+pub fn thorns_back() -> u16 {
+    oven::scalar(Scalar::ThornsBack).max(0) as u16
+}
+
+/// Thorns, between one step of the burst and the next.
+pub fn thorns_step() -> u16 {
+    oven::scalar(Scalar::ThornsStep).max(0) as u16
+}
+
+/// Thorns, stand for.
+pub fn thorns_stand() -> u16 {
+    oven::scalar(Scalar::ThornsStand).max(0) as u16
+}
+
+/// Thorns, crumble over.
+pub fn thorns_crumble() -> u16 {
+    oven::scalar(Scalar::ThornsCrumble).max(0) as u16
+}
+
+/// Thorns, recovery when her hand closes on nothing.
+pub fn thorns_empty() -> u16 {
+    oven::scalar(Scalar::ThornsEmpty).max(0) as u16
+}
+
+/// Thorns, force a cracked plate of the tail open.
+pub fn thorns_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ThornsOpens))
+}
+
 /// Twin lance, thrusts out to its end in (frames).
 pub fn twin_out() -> u16 {
     oven::scalar(Scalar::TwinOut).max(0) as u16

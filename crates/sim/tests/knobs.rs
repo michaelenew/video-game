@@ -292,6 +292,30 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const CHEST: Fx = Fx::ratio(3, 5)",
+        "where on a fighter's body the Thorns' wound is (`state::thorns`): a place on a body",
+    ),
+    (
+        "const UNDER_PLATE: Fx = Fx::ratio(3, 5)",
+        "how far out of a tail piece's middle the Thorns root, under its drawn plate",
+    ),
+    (
+        "const DEEP: Fx = Fx::ratio(1, 3)",
+        "how far into a creature's part the Thorns root, so that the roots are out of sight",
+    ),
+    (
+        "const OF_THE_WHOLE: Fx = Fx::ratio(1, 3)",
+        "the size of a bred animal at the wound, off the ball that holds all of it, for the picture",
+    ),
+    (
+        "pub const BROKEN: i32 = 1 << 20",
+        "which bit of the Thorns' effect says the threads were lost",
+    ),
+    (
+        "pub const STEPS: u16 = 3",
+        "how many steps the Thorns burst out in: the picture is built in three, and the step's length is the knob",
+    ),
+    (
         "const SMALL: i32 = 1",
         "a label for how big the Vise came up (`vise`), in two bits of its effect",
     ),

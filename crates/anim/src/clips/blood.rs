@@ -136,6 +136,7 @@ pub fn clips() -> Vec<Recipe> {
         coagulate(),
         vines(),
         cascade(),
+        thorns(),
     ]
 }
 
@@ -2240,4 +2241,167 @@ fn cast_followed() -> Pose {
         [l[0], l[1], l[2] + 0.22],
         r,
     )
+}
+
+// ---------------------------------------------------------------------------
+// The Thorns (her ability)
+// ---------------------------------------------------------------------------
+
+/// The hand out at them, up over her head as the threads come to it, shut,
+/// still, turned over and driven back at them; then a knee.
+///
+/// The whole move is one arm. The stop is the thing in it: two keys of the
+/// same pose with a hold between them, so that nothing of her moves while the
+/// fist is closed. The frames are the effect's (`sim::thorns`): the fist on
+/// the clench, the wrist on the turn, the arm arriving on the burst, which is
+/// the move's first recovery frame.
+fn thorns() -> Recipe {
+    let clip = Clip::BloodThorns;
+    let (_, contact, recover) = clip.phases().expect("an attack clip has phases");
+    let end = clip.length() - 1;
+    let clench = contact + sim::tuning::thorns_draw();
+    let turn = clench + sim::tuning::thorns_beat();
+    let knelt = (recover + 11).min(end);
+    let rises = recover + (end - recover) * 7 / 10;
+
+    Recipe {
+        clip,
+        looseness: Looseness::MARTIAL,
+        notes: "Reach, raise, shut, still, turn, drive, kneel. The right hand \
+                goes out at them open, comes up above her head palm to the sky \
+                as the threads arrive, shuts, and does not move for the whole \
+                of the beat; then the forearm rolls over and the arm is thrown \
+                down at them, and she goes to one knee with the other hand at \
+                her ribs."
+            .into(),
+        keys: vec![
+            Key::eased(0, ready(), Ease::OUT),
+            Key::eased(contact * 2 / 3, reaching_for_it(), Ease::SMOOTH),
+            Key::eased(contact + 4, reaching_for_it(), Ease::SMOOTH),
+            Key::eased(contact + 16, hand_coming_up(), Ease::SMOOTH),
+            Key::eased(clench.saturating_sub(5), hand_raised(), Ease::SMOOTH),
+            Key::eased(clench, fist_shut(), Ease::STRIKE),
+            Key::eased(turn.saturating_sub(2), fist_shut(), Ease::HOLD),
+            Key::eased(turn + 2, wrist_turned(), Ease::STRIKE),
+            Key::eased(recover, driven_at_them(), Ease::LINEAR),
+            Key::eased(knelt, on_a_knee(), Ease::OUT),
+            Key::eased(rises, on_a_knee(), Ease::SMOOTH),
+            Key::eased(end.saturating_sub(1), ready(), Ease::SMOOTH),
+        ],
+    }
+}
+
+fn reaching_for_it() -> Pose {
+    let l = ankles().0;
+    let pose = ready()
+        .hips(0.0, -0.09, 0.02)
+        .spine(8.0, 0.0, -10.0)
+        .chest(4.0, 0.0, -12.0)
+        .head(-4.0, 0.0, 8.0);
+    footing(
+        ribs_l(pose)
+            .reach_r([0.20, 1.30, 0.66])
+            .wrist_r(30.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
+    .plant_l([l[0], l[1], l[2] + 0.05])
+}
+
+fn hand_coming_up() -> Pose {
+    let pose = ready()
+        .hips(0.0, -0.07, 0.0)
+        .spine(0.0, 0.0, -6.0)
+        .chest(-4.0, 0.0, -8.0)
+        .head(-10.0, 0.0, 6.0);
+    footing(
+        ribs_l(pose)
+            .reach_r([0.34, 1.62, 0.42])
+            .wrist_r(34.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
+}
+
+/// The hand high and a little out, the whole arm to be wound round.
+fn hand_raised() -> Pose {
+    let pose = ready()
+        .hips(0.0, -0.06, 0.0)
+        .spine(-4.0, 0.0, -4.0)
+        .chest(-7.0, 0.0, -6.0)
+        .head(-14.0, 0.0, 10.0);
+    footing(
+        ribs_l(pose)
+            .reach_r([0.44, 1.86, 0.26])
+            .wrist_r(36.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
+}
+
+/// Shut: the wrist snapped closed and the arm a hand's breadth down with it.
+fn fist_shut() -> Pose {
+    let pose = ready()
+        .hips(0.0, -0.10, 0.0)
+        .spine(2.0, 0.0, -4.0)
+        .chest(0.0, 0.0, -6.0)
+        .head(2.0, 0.0, 4.0);
+    footing(
+        ribs_l(pose)
+            .reach_r([0.40, 1.70, 0.30])
+            .wrist_r(-46.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
+}
+
+/// The same fist, rolled over.
+fn wrist_turned() -> Pose {
+    let pose = ready()
+        .hips(0.0, -0.10, 0.0)
+        .spine(4.0, 0.0, -2.0)
+        .chest(2.0, 0.0, -4.0)
+        .head(2.0, 0.0, 4.0);
+    footing(
+        ribs_l(pose)
+            .reach_r([0.34, 1.68, 0.36])
+            .wrist_r(-30.0, 0.0, 95.0),
+        0.0,
+        0.0,
+    )
+}
+
+fn driven_at_them() -> Pose {
+    let pose = ready()
+        .hips(0.0, -0.22, 0.05)
+        .spine(24.0, 0.0, 10.0)
+        .chest(12.0, 0.0, 12.0)
+        .head(-20.0, 0.0, -8.0);
+    let (l, r) = ankles();
+    stand(
+        ribs_l(pose)
+            .reach_r([0.06, 1.00, 0.72])
+            .wrist_r(-10.0, 0.0, 120.0),
+        [l[0], l[1], l[2] + 0.16],
+        [r[0], r[1], r[2] - 0.12],
+    )
+}
+
+/// Down on the right knee, bowed over it, one hand on the near thigh and the
+/// other hanging.
+fn on_a_knee() -> Pose {
+    let (l, r) = ankles();
+    ready()
+        .hips(0.0, -0.47, -0.02)
+        .spine(24.0, 0.0, 2.0)
+        .chest(14.0, 0.0, 2.0)
+        .head(12.0, 6.0, 0.0)
+        .plant_l([l[0] - 0.02, l[1], l[2] + 0.30])
+        .plant_r([r[0] + 0.02, GROUND + 0.09, r[2] - 0.46])
+        .toe_l(0.0)
+        .toe_r(70.0)
+        .reach_l([-0.20, 0.62, 0.36])
+        .wrist_l(-20.0, 0.0, 0.0)
+        .reach_r([0.34, 0.36, 0.18])
+        .wrist_r(10.0, 0.0, 0.0)
 }
