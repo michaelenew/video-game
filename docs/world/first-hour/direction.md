@@ -83,3 +83,11 @@ of a city we do not build -- its wall and gate seen, nothing inside. The
 courses stand there. Nothing of the first hour is in Hearth or anywhere on
 the valley's map; the valley is kept only as parts to take from. Until the
 owner names it, the city is the script's Harrowgate.
+
+## How courses are built and tuned (the owner, 2026-12-26)
+
+> "we do need to figure out how the challenge courses are going to be built and tuned. The early courses I think the bots should be fine, and the
+> mechanics jitter effect is probably good to test leniency for completion. I want to make sure they highlight interesting parts of the kit though, so
+> they need elements that will send you back to the start or a checkpoint so if you fail a certain section you get to retry"
+
+The method that follows from it: [courses-method.md](courses-method.md).

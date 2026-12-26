@@ -494,7 +494,7 @@ pub fn step(
                     pack::By::of(
                         shot.owner,
                         players[shot.owner as usize % players.len()].class,
-                        crate::moves::elementalist::AIR_BALL,
+                        shot.gale.slot() | if shot.lit { crate::targets::LIT } else { 0 },
                     ),
                 );
                 if burst_radius.is_some() {

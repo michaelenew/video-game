@@ -107,12 +107,14 @@ pub fn sent_back(why: Why) -> &'static str {
 }
 
 /// What a mark asks for, in words. Nothing for straw, which refuses nobody.
-pub fn wants(mark: Mark) -> Option<String> {
-    let button = match mark.click? {
-        Click::Left => "left click, the sword",
-        Click::Middle => "middle click, the hammer",
-        Click::Right => "right click, the spear",
+pub fn wants(mark: Mark, class: sim::Class) -> Option<String> {
+    let (button, k) = match mark.click? {
+        Click::Left => ("left click", 0),
+        Click::Middle => ("middle click", 1),
+        Click::Right => ("right click", 2),
     };
+    // The click's own name, as the tiles under the screen give it.
+    let name = sim::moves::clicks(class)[k].name.to_lowercase();
     let how = match mark.using {
         Use::Any => "",
         Use::Tap => ", tapped",
@@ -121,8 +123,9 @@ pub fn wants(mark: Mark) -> Option<String> {
         Use::Takeoff => ", with Space, off the floor",
         Use::Beat => ", on the beat: as the bar reaches the gold",
         Use::Never => "",
+        Use::Lit => ", burning",
     };
-    Some(format!("That one wants {button}{how}."))
+    Some(format!("That one wants {button}, the {name}{how}."))
 }
 
 /// Seconds and hundredths.
@@ -172,7 +175,7 @@ fn update(
         .find(|c| c.has(sim::critter::flag::TARGET) && sim::targets::shaking(c) > 0)
         .and_then(|c| {
             let target = s.course.targets.get(c.role as usize)?;
-            wants(target.asks(c.health))
+            wants(target.asks(c.health), s.course.class)
         });
     // **What sent you back**, for a second: it says what to do.
     let back = s

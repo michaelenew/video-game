@@ -6461,6 +6461,24 @@ fn strike_bonus(p: &Player, kind: u8) -> i32 {
         .max(0)
 }
 
+/// **Is what this effect strikes with on fire**, where its slot does not
+/// say? Wind that has caught, and the burst a burning Gale leaves where it
+/// lands (its embers carry the Gale's slot and nobody else's do).
+fn set_alight(effect: &Effect) -> u8 {
+    let wind = matches!(
+        effect.kind,
+        EffectKind::AirBall | EffectKind::Updraft | EffectKind::Downdraft
+    ) && effect.lit();
+    let burst = effect.kind == EffectKind::Embers
+        && effect.class == Class::Elementalist
+        && effect.slot == moves::elementalist::GALE;
+    if wind || burst {
+        crate::targets::LIT
+    } else {
+        0
+    }
+}
+
 /// Where the dozen's creatures are in a shadow's record of whom its return
 /// has cut ([`Fighters`] is a word of thirty-two): above the fighters' bits
 /// and the creatures'.
@@ -18458,7 +18476,7 @@ impl World {
             away,
             Fx::ZERO,
             Fx::ZERO,
-            pack::By::of(effect.owner, effect.class, effect.slot),
+            pack::By::of(effect.owner, effect.class, effect.slot | set_alight(effect)),
         );
         if dealt > 0 && effect.spills_nothing() {
             self.credit(effect.owner, dealt);
@@ -22562,7 +22580,15 @@ impl World {
         if effect.lit() && effect.reach.raw() > 0 {
             stones::light_touching(&mut self.players, effect.pos, radius, tall);
             if effect.ticks_now() {
-                self.burn_in_column(effect.owner, effect.pos, radius, tall, t::wind_fire_burn());
+                let slot = effect.slot | crate::targets::LIT;
+                self.burn_in_column(
+                    effect.owner,
+                    slot,
+                    effect.pos,
+                    radius,
+                    tall,
+                    t::wind_fire_burn(),
+                );
             }
         }
     }
@@ -22591,7 +22617,15 @@ impl World {
     /// **Burn everything standing in a column** but its owner -- fighters,
     /// creatures and critters -- for `damage`, as fire under a body does
     /// (no stun, no shove). Burning wind's bite.
-    fn burn_in_column(&mut self, owner: u8, foot: V3, radius: Fx, height: Fx, damage: i32) {
+    fn burn_in_column(
+        &mut self,
+        owner: u8,
+        slot: u8,
+        foot: V3,
+        radius: Fx,
+        height: Fx,
+        damage: i32,
+    ) {
         let column = crate::effects::Pillar {
             radius,
             bottom: Fx::ZERO,
@@ -22627,7 +22661,7 @@ impl World {
                     pack::By::of(
                         owner,
                         self.players[owner as usize % MAX_PLAYERS].class,
-                        SLOT_SPECIAL,
+                        slot,
                     ),
                 );
             }
@@ -23250,7 +23284,17 @@ impl World {
                     dir,
                     m.knockback.abs(),
                     m.launch.max(Fx::ZERO),
-                    pack::By::of(i as u8, attacker.class, kind).on_beat(matches!(
+                    // A held Strike is the pillar's slot, and says so.
+                    pack::By::of(
+                        i as u8,
+                        attacker.class,
+                        if strike_bonus(&attacker, kind) > 0 {
+                            kind | crate::targets::HELD
+                        } else {
+                            kind
+                        },
+                    )
+                    .on_beat(matches!(
                         attacker.mechanic,
                         Mechanic::Forms { fury, .. } if fury.true_link
                     )),

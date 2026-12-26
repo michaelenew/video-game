@@ -4,7 +4,7 @@ Systems, 2026-12-26, second version, for the owner's words in [direction.md](dir
 replaces the first version (one click, then a second), which is dropped. **A plan; nothing of it is built**, except the choice at the camp, under way.
 Times are aims, and guesses until somebody plays.
 
-**In short.** You choose a class and have all of it. In a yard by the town gate you break targets against a clock: a course for each click, then one
+**In short.** You choose a class and have all of it. In the training yard of a hunters' camp, under a city's wall, you break targets against a clock: a course for each click, then one
 that puts them together. Then a small hunt. About ten minutes, and the courses are there to come back to.
 
 ## What the player goes through
@@ -13,7 +13,7 @@ that puts them together. Then a small hunt. About ten minutes, and the courses a
 | --- | --- | --- | --- |
 | 1 | 0:00 | Over the edge of the hole, the camp in view, the captain's few lines | 40 s |
 | 2 | 0:40 | Walk up to one of five hunters, one line each; confirm once. You are that class, whole | 90 s |
-| 3 | 2:10 | Dark screen; the town's square, the gate open ahead; the yard seven seconds on | 25 s |
+| 3 | 2:10 | Dark screen; the hunters' camp outside a city's wall, its training yard a few seconds on | 25 s |
 | 4 | 2:35 | **Course one, the first click.** Your hunter: "Break those. Left click." Targets stand up; your first step starts the clock; the last target stops it. Your time, and the hunter's time to beat | 10 to 30 s a run, about 90 s with a second go |
 | 5 | 4:05 | **Courses two and three**, the other two clicks. The next stands up as soon as the last is done | 3 min |
 | 6 | 7:05 | **Course four, together**: targets that need one click after another | 90 s |
@@ -56,7 +56,7 @@ second or third try beats it. The Dual mage's first two courses must be short en
 ## Best times, and saving
 
 Kept per class and course, beside the trophies: a file on the desk, the browser's own store on the page. Shown: this run, your best, the hunter's.
-The same record keeps the class you chose, so PLAY takes you back to the town. Only a frame that every machine agrees on is written. Later, if it is
+The same record keeps the class you chose, so PLAY takes you back to the camp. Only a frame that every machine agrees on is written. Later, if it is
 wanted: your best run as a ghost to race, which costs little because a run is a list of buttons.
 
 ## What becomes of the class halls
@@ -70,6 +70,11 @@ halls themselves, in the menu, as reference. **Dropped from the new player's way
 It stays, with the whole class. Creature's plated flasher at twice its health was measured with one click; with all three it will fall faster, so it is measured again.
 
 ## The places (Underfall)
+
+**Replaced on 2026-12-26 by the owner:** "Hearth sucks. Make it a camp outside city walls so we don't have to build an entire city, but not hearth, and
+not the valley. We will pick the valley apart for scrap to make a better world." So the square, the yard by Hearth's gate, the South Bank and the marks for them below are
+**history**; Underfall is planning the hunters' camp, its yard and where the small hunt stands. Nothing here loads the valley. The relief camp by the
+climb-out stands as written. The courses' own coordinates do not change.
 
 Measured today; pictures in `places/today_*.jpg`. Everybody walks 7 m a second, the recruit and every class alike, so one time holds for both.
 
@@ -104,12 +109,16 @@ hour needs only the gate, the yard and the South Bank brought up.
 (a rule of the place, Engine's design: past the ridges you are set back inside), then the yard and the hunt's ground. Nothing in the snapshot for either.
 Each is offered with pictures from the player's camera and walked by every mover.
 
+**Marks agreed since (map centimetres; degrees from +x toward +z).** The courses' field, 60 by 30 m, north of the road outside the gate: corners (6300, 1200)
+(12200, 2200) (11700, 5200) (5800, 4200), 8 s from the gate, 7 s from the bridge; built when the owner has played the first four. The hunt: the animal at
+(4700, -4700) facing 45, 15 m open round it; the player wakes at (6450, -800) facing 256. The gnawers **and the Riverside herd** are away until the hunt is over.
+
 ## What I need
 
 **From Underfall:** the yard larger: about 40 by 30 m of flat ground beside the gate, its furniture one table (a wall to go round, two blocks at 1.5 and 3 m, a
 20 m lane, a post 6 m high), open to the road; a spot for the hunter and one where a run starts. The camp, square and hunt as agreed.
 **From Creature:** the flasher as agreed, measured again with whole classes. **From Look:** targets that say at a glance what breaks them, by shape as well as colour.
-**From the owner:** play the Champion's four when they stand, before the other sixteen are laid out. And the town's name.
+**From the owner:** play the Champion's four when they stand, before the other sixteen are laid out.
 
 ## Build order, two workers at most
 
@@ -117,6 +126,6 @@ Each is offered with pictures from the player's camera and walked by every mover
 | --- | --- | --- |
 | 1 | The camp's choice (under way) | walked, timed, pictures |
 | 2 | The course: targets, clock, restart, the hunter's time; the Champion's four, on a stand-in yard, behind `--course` | a film; the scripted player's times; the owner plays |
-| 3 | From the choice to the town and the yard | the load timed, on the desk and in the page |
+| 3 | From the choice to the hunters' camp and its yard | the load timed, on the desk and in the page |
 | 4 | The other sixteen; best times and saving | the player finishes all twenty |
 | 5 | The hunt; the whole way from the lip | the whole clock |
