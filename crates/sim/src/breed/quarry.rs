@@ -950,6 +950,11 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
 
 /// **A blow on it**, that met it at `point`: on the plate there, and through
 /// it. What it took of its health.
+///
+/// **Its plates are its health too**: one coming off takes a set share, once,
+/// so a class that can break plates gets somewhere, and how far is written on
+/// its back. A cracked one is opened a little by each blow, so following up at
+/// once pays.
 pub fn hurt(l: &mut Live, damage: i32, point: V3) -> i32 {
     if l.health <= 0 || damage <= 0 {
         return 0;
@@ -969,10 +974,18 @@ pub fn hurt(l: &mut Live, damage: i32, point: V3) -> i32 {
     let on = on + Fx::from_int(on.min(255)).mul(open).to_int();
     let on = on.clamp(1, 255) as u8;
     let whole = tail.plate(n) == Plate::Whole;
+    let was_off = tail.plate(n) == Plate::Off;
     // A plate cracks before it breaks: one blow never does both.
     let left = tail.plate[n].saturating_sub(on);
     tail.plate[n] = if whole { left.max(1) } else { left };
-    let dealt = Fx::from_int(damage).mul(through).to_int().max(1);
+    let mut dealt = Fx::from_int(damage).mul(through).to_int().max(1);
+    // Only the blow that takes it off.
+    if !was_off && tail.plate(n) == Plate::Off {
+        dealt += t::quarry_plate_takes();
+    }
+    if !whole {
+        tail.open_plate(n, t::quarry_blow_opens());
+    }
     let dealt = dealt.min(l.health as i32);
     l.health -= dealt as i16;
     if l.health <= 0 {

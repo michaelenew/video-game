@@ -7259,3 +7259,13 @@ pub fn quarry_cocks() -> i32 {
 pub fn quarry_sweep() -> i32 {
     oven::scalar(Scalar::QuarrySweep)
 }
+
+/// A plate coming off takes of its health.
+pub fn quarry_plate_takes() -> i32 {
+    oven::scalar(Scalar::QuarryPlateTakes)
+}
+
+/// A blow on a cracked plate opens it this far.
+pub fn quarry_blow_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
+}
