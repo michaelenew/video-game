@@ -43,7 +43,14 @@ fn the_camp_is_seen_from_the_climb_out() {
     assert!(seen(&w, at(CAPTAIN.at, 160)), "the captain");
     assert!(seen(&w, at(FIRE, 80)), "the fire");
     let five: Vec<bool> = HUNTERS.iter().map(|h| seen(&w, at(h.at, 160))).collect();
-    assert!(five.iter().filter(|&&s| s).count() >= 4, "{five:?}");
+    assert!(five.iter().all(|&s| s), "{five:?}");
+    // On the screen at the first step out, facing west (yaw 3.0, 172
+    // degrees) with the game's 89 degrees across: everything within 35.
+    for p in HUNTERS.iter().map(|h| h.at).chain([CAPTAIN.at, FIRE]) {
+        let (dx, dz) = (p.0 - (-2400), p.1 - 57400);
+        let bearing = f64::from(dz).atan2(f64::from(dx)).to_degrees();
+        assert!((bearing - 172.0).abs() < 35.0, "{p:?} at {bearing}");
+    }
 }
 
 #[test]
