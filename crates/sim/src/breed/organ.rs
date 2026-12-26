@@ -256,6 +256,12 @@ impl super::place::Place for Lit<'_> {
     fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
         self.place.out_of(body)
     }
+    fn touches(&self, body: &[super::girth::Disc]) -> bool {
+        self.place.touches(body)
+    }
+    fn unmoving(&self, at: V3, reach: Fx) -> Option<super::place::Ground> {
+        self.place.unmoving(at, reach)
+    }
     fn light(&self, at: V3) -> Fx {
         let (x, z) = (at.x, at.z);
         let mut light = self.place.light(at);

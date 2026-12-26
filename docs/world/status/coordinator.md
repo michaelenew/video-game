@@ -3056,3 +3056,11 @@ The owner: "You can pr and merge this to main. It's much better than the current
 - **Not on main**: main still has the dark page.
 - **From Underfall, by way of Engine**: in the full budget sweep, which the gate does not run, two Underfall homes go over 347 us with the Dual mage (home 29 at 610 to 871, home 26 at 515 to 784), on today's line. Engine takes them next.
 - **The meter at 12:28Z**: week 26%, five-hour 41%. Rig told to hold its walks.
+
+## 2026-12-26 14:50 UTC — Two Underfall homes brought inside the frame budget
+
+- **Engine 2851d0fa merged** on the lead's gate (PASS 840 s, 3,833 passed; the line d71c336c had not moved under it). It was never the Dual mage: the sweep gives each home one class by its number. With every class both homes ran over, up to 730 us of 347 for a second or two on end. Cause: with a fifth creature nearer than one of the four awake, the pool worked out afresh every frame where a resting body would lie, pushing it out of rock on all sides. Mend: where a body lies is remembered where nothing that moves is near. After: worst frame 323 us; the checksum of all 228,600 frames of the sweep unchanged. In the gate now: `no_second_by_a_crowded_home_is_over_budget`, frame by frame. The old test took a match's mean, which is how whole seconds hid. No page load: nothing drawn changed.
+
+## 2026-12-26 16:15 UTC — The Vise and the Thorns merged
+
+- **Systems bcdb578a merged**: the Elementalist's Vise (stone tears along the ground and closes like fingers; holds a fighter one second, the quarry when its rule allows) and the Blood mage's Thorns (blood drawn to her hand, a beat, then thorns: 170, unblockable, 18 m; forces a cracked plate open). My gate on the line 3bec4915: PASS, 1,150 s (build 588 s), 3,857 passed. The lead's page load on its own head: exit 0, the town's light 0.383. Four of the five moves are on the line; the Reaver's Lever is in a second round. Faults named: the Vise on the tail reads as a clump of stone, a platform counts as a wall to it; the Thorns from afar look like red bushes and on a bred animal do damage without stopping it, untested; nobody played either.
