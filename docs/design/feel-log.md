@@ -11959,3 +11959,67 @@ regulars win **29** of 60 there with thirty, and five who never dodge 0, or 4 be
 in one row.
 
 **Verdict** open; not played by a hand.
+
+## 2026-12-26: the quarry's roll is seen as a roll
+
+**The fault.** It lifted, hung and slapped down across. No plate turned about
+the tail's length, so nobody saw a roll.
+
+**What it does now.** Its plates turn about its length (`twist`, a function of
+the move and its frame; no new byte). While it gathers they wind 0.35 of a turn
+away from the side it will go, most at the end, and tremble; going across they
+unwind to half a turn, the belly up; coming back up they finish the turn. It
+gathers lower: its middle is lifted less, and heaves to the old height in the
+last 10 frames. Warning, damage, side, reach and every striking frame are as
+they were. The twist moves no piece, so it strikes nothing differently.
+
+**Hunts**, 60 each, won by the scripted crew, before and after.
+
+| crew | ground | regular | heedless | beginner | knows the plan |
+|---|---|---|---|---|---|
+| 5 | flat | 42, 47 | 0, 2 | 0, 0 | 60, 60 |
+| 5 | line | 29, 28 | 0, 4 | 0, 0 | 60, 60 |
+| 3 | flat | 35, 38 | 1, 4 | 0, 0 | 60, 60 |
+| 3 | line | 26, 28 | 1, 1 | 0, 0 | 60, 60 |
+
+All within 6 of 60. A heedless crew wins a little more often than before. One
+hunter's fight is the same to the bit.
+
+**Tried and dropped.** Gathering low all the way, with the low pose also the
+start of the swing: five regulars on the flat fell from 42 to 31, since the low
+tail struck in frames 3 to 10 where the high one had passed over.
+
+**In pictures** (`roll_film.mp4`, `roll_sheet.jpg`; the fighter's camera, then
+the side). From the side the plates come round and the pale belly shows as it
+crosses. During the gathering it reads less strongly: the dark gaps and flanks
+turn toward you, and there is no sound. From the fighter's camera in this
+scene, another effect stands in front of the root for much of it.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26: the quarry's tail has a skin
+
+**The fault.** Flat dark plum boxes over dark brown.
+
+**What it is now.** One colour (`look::hide::QUARRY`) gives the hide
+(`look::hide::tail`): back darker, belly pale and crossed with seams, each back
+and flank plate a scute thicker and rounded at its free end, lying a little over
+the next, with two lines of growth, a lit edge, a shaded root and a dirty lower
+rim; harder and darker toward the tip; earth near the root. A cracked piece is
+dimmed and crazed pale; a socket is raw red with a torn dark rim. Painted into
+the vertices at startup. The spines are drawn lower, so that no fin looks as if
+it could be hit. Nothing in the simulation changed.
+
+**Tried.** Plates of the hide's own colour, and plates of pale stone
+(`Carapace::stone`). The stone read as rock, hid the white crack seams and left
+the belly no paler than the back, so a roll did not show: dropped. A redder
+named colour (0.56, 0.29, 0.33) was too near the raw socket: dropped. The
+rounded box the rest of the game draws had too few points to paint a line on a
+plate, so a piece has its own box, cut closer.
+
+**Not right yet.** The plates look soft and smooth, more cushion than horn. The
+belly's stripes are bold. The lit edge is hard to see past 20 m, and the earth
+at the root is faint. Judged on the High Plane's light only, not in the dark of
+the Underfall.
+
+**Verdict** open; not played by a hand.
