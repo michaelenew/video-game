@@ -26,7 +26,7 @@ use crate::still::{SkinMaterial, skin};
 const SEAMS: usize = 3;
 const FACES: usize = 3;
 /// Puffs of dust in the ring where the ground shakes, and frames they stand.
-const PUFFS: usize = 40;
+const PUFFS: usize = 56;
 const DUST: i32 = 24;
 /// Clods in the ring round the root, and in the middle of it.
 const RING: usize = 18;
@@ -89,7 +89,7 @@ fn setup(
     let seam = paint(0.98, 0.86, 0.74, 0.45);
     let earth = paint(0.40, 0.27, 0.15, 0.0);
     let dark = paint(0.15, 0.10, 0.07, 0.0);
-    let dust = paint(0.86, 0.74, 0.52, 0.2);
+    let dust = paint(0.66, 0.54, 0.36, 0.08);
     let cube = meshes.add(crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None));
     let disc = meshes.add(Cylinder::new(1.0, 1.0).mesh().resolution(32));
     let shake = t::quarry_shock().to_f32_for_render();
@@ -326,7 +326,7 @@ fn place(
             Part::Puff(i) => shaken.map(|since| {
                 let turn = i as f32 / PUFFS as f32 * std::f32::consts::TAU;
                 let age = since as f32 / DUST as f32;
-                let size = (0.5 + 0.35 * ((i * 7) % 4) as f32 / 3.0) * (1.0 - 0.6 * age);
+                let size = (0.28 + 0.3 * ((i * 7) % 4) as f32 / 3.0) * (1.0 - 0.6 * age);
                 let out = reach - 0.3 * ((i * 5) % 3) as f32 / 2.0;
                 Transform {
                     translation: middle
