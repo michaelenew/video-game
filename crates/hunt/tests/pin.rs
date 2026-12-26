@@ -161,7 +161,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // exploration 0040).
     // Measured again 2026-12-23, hers alone: both of the changes above and the
     // world line's (creatures, water, land) in one build.
-    (Class::ShadowReaver, 31, 0x7a919ef93c17ba07),
+    (Class::ShadowReaver, 31, 0x61128b05bf12f518),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.

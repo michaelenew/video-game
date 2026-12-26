@@ -490,8 +490,8 @@ fn only_the_blow_that_kills_is_a_kill_and_once() {
     assert_eq!(up(&h).iter().filter(|d| d.amount == 12).count(), 2);
 }
 
-/// A cash-in is the blow's own number and then one a mark, a few frames
-/// apart, out of the same spot, the fifth a "!"; and they are the watched
+/// A cash-in shows as the damage it is: the blow's number and then one for
+/// each mark as it goes off, the fifth a "!"; and they are the watched
 /// player's run.
 #[test]
 fn a_cash_in_is_the_blows_number_and_then_one_a_mark() {
@@ -507,23 +507,15 @@ fn a_cash_in_is_the_blows_number_and_then_one_a_mark() {
     for _ in 0..5 {
         sim::shadow::mark(&mut w.players[1]);
     }
-    let mut first = None;
     for f in 0..34 {
         let bits = if f < 2 { keys::FINISHER } else { 0 };
         w.advance([Input::looking_at(bits, 0, 0), Input::default()]);
         h.frame(&w, 0, 170);
-        if first.is_none() && !up(&h).is_empty() {
-            first = Some(f);
-            assert_eq!(up(&h).len(), 1, "the marks are not born yet");
-        }
     }
-    let said = up(&h);
-    let amounts: Vec<i32> = said.iter().take(6).map(|d| d.amount).collect();
+    // Her shadow's copy lands among them (8 a blow) and has numbers of its own.
+    let said: Vec<_> = up(&h).into_iter().filter(|d| d.amount != 8).collect();
+    let amounts: Vec<i32> = said.iter().map(|d| d.amount).collect();
     assert_eq!(amounts, [70, 14, 14, 14, 14, 42], "{said:?}");
-    assert!(
-        said[..6].windows(2).all(|p| p[0].at == p[1].at),
-        "one place"
-    );
     assert!(said[5].special && !said[4].special && !said[0].special);
     let dealt = w.players[1].full_health() - w.players[1].health;
     assert_eq!(h.run().map(|r| r.amount), Some(dealt));

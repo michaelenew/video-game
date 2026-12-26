@@ -1989,6 +1989,15 @@ fn first_blow(w: &mut World, bits: u16) -> i32 {
     0
 }
 
+/// What the marks her blow spent are still to go off for.
+fn going_off(p: &sim::state::Player) -> i32 {
+    if p.cashed_for > 0 {
+        sim::shadow::cash_bonus(p.cashed)
+    } else {
+        0
+    }
+}
+
 #[test]
 fn any_hit_of_hers_on_a_marked_target_spends_the_marks() {
     // No dash, no window: she walks up and hits him.
@@ -1996,9 +2005,8 @@ fn any_hit_of_hers_on_a_marked_target_spends_the_marks() {
     let marks = t::mark_cap() - 1;
     let mut w = face_to_face(marks);
     let dealt = first_blow(&mut w, L);
-    let want = poke.damage + sim::shadow::cash_bonus(marks);
-    assert_eq!(dealt, want, "the cash-in dealt {dealt}, not {want}");
-    assert!(dealt > poke.damage, "spending the marks was worth nothing");
+    assert_eq!(dealt, poke.damage, "the blow is its own worth");
+    assert_eq!(going_off(&w.players[1]), sim::shadow::cash_bonus(marks));
     assert_eq!(w.players[1].marks, 0, "the marks were not spent");
     assert!(
         !matches!(w.players[1].action, Action::Stagger { .. }),
@@ -2073,11 +2081,11 @@ fn a_cash_in_at_the_cap_is_reaped_and_the_reaping_hurts_nobody() {
 fn every_hit_cashes_not_only_the_first() {
     let poke = sim::moves::get(Class::ShadowReaver, SLOT_POKE);
     let mut w = face_to_face(2);
-    let first = first_blow(&mut w, L);
+    let first = first_blow(&mut w, L) + going_off(&w.players[1]);
     assert!(first > poke.damage, "the first hit did not cash");
     run(&mut w, poke.whiff_cost() as u32 + 30, 0, 0);
     stand_him_in_front(&mut w, 2);
-    let second = first_blow(&mut w, L);
+    let second = first_blow(&mut w, L) + going_off(&w.players[1]);
     assert_eq!(
         second, first,
         "a second hit on fresh marks did not cash them too"
@@ -2186,8 +2194,14 @@ fn a_cash_in_lands_on_the_creature_too() {
         run(&mut w, 2, L, down(89));
         for _ in 0..30 {
             if beast_health(&w) < full {
+                let beast = w.monster().copied().unwrap();
+                let coming = if beast.cashed_for > 0 {
+                    t::creature_worth(Class::ShadowReaver, sim::shadow::cash_bonus(beast.cashed))
+                } else {
+                    0
+                };
                 return (
-                    full - beast_health(&w),
+                    full - beast_health(&w) + coming,
                     w.monster().copied().unwrap().marks,
                     reaping(&w),
                 );
@@ -2212,7 +2226,7 @@ fn a_cash_in_lands_on_the_creature_too() {
     );
     assert!(plain > 0, "fixture: she never reached the creature");
     assert!(
-        cashed >= plain + t::creature_worth(Class::ShadowReaver, sim::shadow::cash_bonus(5)) - 2,
+        cashed == plain + t::creature_worth(Class::ShadowReaver, sim::shadow::cash_bonus(5)),
         "a full tally cashed on the creature for {cashed} against a plain {plain}"
     );
     assert_eq!(left, 0, "the cash-in did not spend the creature's marks");
@@ -2318,4 +2332,31 @@ fn a_send_off_the_edge_from_a_few_metres_back_lands_on_the_hub() {
         "the shadow is at {:.2}, past the lip",
         s.pos.x.to_f32_for_render()
     );
+}
+
+/// The spending blow does its own damage, and each spent mark then goes off a
+/// few frames apart, the fifth for more (2026-12-26).
+#[test]
+fn spent_marks_go_off_one_at_a_time_and_the_fifth_for_more() {
+    let mut w = face_to_face(t::mark_cap());
+    let mut plain = face_to_face(t::mark_cap());
+    plain.players[1].marks = 0;
+    first_blow(&mut w, L);
+    first_blow(&mut plain, L);
+    let mut was = 0;
+    let mut took = Vec::new();
+    for f in 1..=40 {
+        run(&mut w, 1, 0, 0);
+        run(&mut plain, 1, 0, 0);
+        let gap = plain.players[1].health - w.players[1].health;
+        if gap != was {
+            took.push((f, gap - was));
+        }
+        was = gap;
+    }
+    let amounts: Vec<i32> = took.iter().map(|x| x.1).collect();
+    assert_eq!(amounts, [14, 14, 14, 14, 42]);
+    for pair in took.windows(2) {
+        assert_eq!(pair[1].0 - pair[0].0, i32::from(t::mark_gap()));
+    }
 }

@@ -129,8 +129,6 @@ pub const SPECIAL: f32 = 1.35;
 pub const SPECIAL_LEAST: f32 = 25.0;
 pub const SNAP: [f32; 2] = [1.75, 0.9];
 pub const SNAP_IN: f32 = 4.0;
-/// Frames between one spent mark's number and the next.
-pub const POP_GAP: u32 = 4;
 /// It holds its size for `SETTLE` frames and then shrinks to `END` of it,
 /// soonest first, so the older in a stream are the smaller; fading out, so
 /// that none is left a speck.
@@ -173,9 +171,6 @@ struct Number {
     killed: bool,
     slot: usize,
     special: bool,
-    /// The watched player's doing, not yet added to their run: it is once,
-    /// on the frame it is born.
-    mine: bool,
 }
 
 /// One number to paint: from a point in the world, moved `hop` hops to the
@@ -305,8 +300,6 @@ struct Track {
     killed: bool,
     /// How many blows in the flurry.
     count: u32,
-    /// The Reaver's marks on it a frame ago.
-    marks: u8,
     tall: f32,
     /// The stream's start, from the middle of the body.
     lean: [f32; 3],
@@ -358,17 +351,19 @@ impl Default for Hits {
     }
 }
 
-/// The Reaver's marks on the body in this slot.
-fn marks_on(w: &World, slot: usize) -> u8 {
-    if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
-        w.players[seat].marks
+/// Her mark going off on the body in this slot on this frame: whose, and
+/// whether it is the fifth. A creature has nobody else to be named for it,
+/// and only the fifth is a "!".
+fn mark_going_off(w: &World, slot: usize) -> Option<(u8, bool)> {
+    let (cashed, cashed_for, by) = if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
+        let p = &w.players[seat];
+        (p.cashed, p.cashed_for, p.cashed_by)
     } else {
-        w.monsters
-            .get(slot)
-            .copied()
-            .flatten()
-            .map_or(0, |m| m.marks)
-    }
+        let m = w.monsters.get(slot).copied().flatten()?;
+        (m.cashed, m.cashed_for, m.cashed_by)
+    };
+    let mark = sim::shadow::going_off(cashed, cashed_for)?;
+    Some((by, sim::shadow::full_tally(mark)))
 }
 
 /// The body in this slot has died and still lies there: the blow that killed
@@ -530,11 +525,6 @@ impl Hits {
                 }
                 None => (0, false),
             };
-            let marks = marks_on(w, slot);
-            let had = t.marks;
-            if forward {
-                t.marks = marks;
-            }
             if lost <= 0 {
                 continue;
             }
@@ -586,32 +576,27 @@ impl Hits {
             (t.amount, t.by, t.killed) = (lost, who.by, killed);
             (t.beast, t.tick) = (who.beast, who.tick);
             t.share = lost as f32 / self.heaviest as f32;
-            // **What this blow was**, from who struck it: a true link, or a
-            // cash-in, whose marks come out of the figure as numbers of their
-            // own. A creature takes the Reaver's worth on a creature of each.
-            let striker = who
-                .by
-                .filter(|_| !who.tick)
-                .map(|b| (b, &w.players[usize::from(b.seat)]));
-            let linked = striker.is_some_and(|(b, p)| {
+            // A true link, from who struck it; or her mark going off.
+            let mark = mark_going_off(w, slot);
+            let who = match mark {
+                Some((seat, _)) if fought.is_none() => Named {
+                    by: Some(By {
+                        seat,
+                        kind: sim::moves::reaver::REAVE,
+                        effect: None,
+                    }),
+                    beast: None,
+                    tick: true,
+                },
+                _ => who,
+            };
+            let linked = who.by.filter(|_| !who.tick).is_some_and(|b| {
+                let p = &w.players[usize::from(b.seat)];
                 b.effect.is_none()
                     && (slot < CRITTERS_AT || fought.is_some())
                     && matches!(p.mechanic, sim::class::Mechanic::Forms { fury, .. } if fury.true_link)
             });
-            let cashes = striker.is_some_and(|(b, p)| {
-                p.class == sim::Class::ShadowReaver && sim::moves::reaver::cashes(b.kind)
-            });
-            let spent = if cashes { had.saturating_sub(marks) } else { 0 };
-            let adds = |mark: u8| {
-                let adds = sim::shadow::mark_adds(mark);
-                if fought.is_none() {
-                    sim::tuning::creature_worth(sim::Class::ShadowReaver, adds)
-                } else {
-                    adds
-                }
-            };
-            let popped: i32 = (1..=spent).map(adds).sum();
-            let own = if lost > popped { lost - popped } else { lost };
+            let special = linked || mark.is_some_and(|m| m.1);
             // What nobody can be named for, on a creature, is the watched
             // player's when they are the only one there (a burn, a bleed).
             let mine = match who.by {
@@ -627,52 +612,38 @@ impl Hits {
             if fought == Some(seat) {
                 continue;
             }
-            // The blow's own number, then one a mark, a few frames apart, all
-            // out of the one place. A number not born yet is not shown.
-            for mark in 0..=spent {
-                let amount = if mark == 0 { own } else { adds(mark) };
-                self.numbers[self.next] = Some(Number {
-                    at: t.at,
-                    beside: t.beside,
-                    born: now + POP_GAP * u32::from(mark),
-                    amount,
-                    share: amount as f32 / self.heaviest as f32,
-                    column: t.column,
-                    tall: t.tall,
-                    stream: [0, 1, 2].map(|k| middle[k] + t.lean[k]),
-                    half: t.beside,
-                    killed: killed && mark == 0,
-                    slot,
-                    special: if mark == 0 {
-                        linked
-                    } else {
-                        sim::shadow::full_tally(mark)
-                    },
-                    mine,
-                });
-                self.next = (self.next + 1) % NUMBERS;
+            self.numbers[self.next] = Some(Number {
+                at: t.at,
+                beside: t.beside,
+                born: now,
+                amount: lost,
+                share: t.share,
+                column: t.column,
+                tall: t.tall,
+                stream: [0, 1, 2].map(|k| middle[k] + t.lean[k]),
+                half: t.beside,
+                killed,
+                slot,
+                special,
+            });
+            self.next = (self.next + 1) % NUMBERS;
+            if mine {
+                self.add_to_the_run(now, lost);
             }
         }
         for (s, was) in self.seats.iter_mut().enumerate() {
             was.keep(w, s);
         }
-        self.add_to_the_run(now);
     }
 
-    /// Take the watched player's numbers born on this frame into their run.
-    fn add_to_the_run(&mut self, now: u32) {
-        for n in self.numbers.iter_mut().flatten() {
-            if !n.mine || n.born > now {
-                continue;
-            }
-            n.mine = false;
-            if self.run_at.is_none_or(|last| now - last >= TOTAL_STAND) {
-                (self.run, self.run_hits) = (0, 0);
-            }
-            self.run += n.amount;
-            self.run_hits += 1;
-            self.run_at = Some(now);
+    /// Take a number of the watched player's into their run.
+    fn add_to_the_run(&mut self, now: u32, amount: i32) {
+        if self.run_at.is_none_or(|last| now - last >= TOTAL_STAND) {
+            (self.run, self.run_hits) = (0, 0);
         }
+        self.run += amount;
+        self.run_hits += 1;
+        self.run_at = Some(now);
     }
 
     /// The numbers in the air, `alpha` of a frame on, oldest first so that
@@ -748,10 +719,7 @@ impl Hits {
 
     fn ring(&self) -> impl Iterator<Item = &Number> + '_ {
         let (new, old) = self.numbers.split_at(self.next);
-        old.iter()
-            .chain(new)
-            .flatten()
-            .filter(|n| n.born <= self.frame)
+        old.iter().chain(new).flatten()
     }
 
     /// The watched player's run, from the second hit.

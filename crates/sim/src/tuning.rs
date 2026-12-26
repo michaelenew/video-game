@@ -4455,6 +4455,11 @@ pub fn range_rest_frames() -> u32 {
     (oven::scalar(Scalar::RangeRest).max(0) as u32).saturating_mul(crate::TICK_HZ)
 }
 
+/// Frames between one spent mark going off and the next.
+pub fn mark_gap() -> u8 {
+    oven::scalar(Scalar::MarkGap).clamp(1, 5) as u8
+}
+
 /// What the mark that fills a cash-in's tally, its fifth, adds instead.
 pub fn mark_fifth() -> i32 {
     oven::scalar(Scalar::MarkFifth).max(0)

@@ -1574,44 +1574,6 @@ fn a_classs_largest_hit_is_gated_behind_something_the_opponent_could_see_coming(
     );
 }
 
-#[test]
-fn a_full_cash_in_is_the_biggest_hit_in_the_game_and_still_not_a_round() {
-    // The sibling of the preying test below it, for the Reaver's burst: at the
-    // cap, with Executioner, it should be the largest single hit anybody can
-    // land -- that is the assassin's strike -- and still not take a full bar
-    // in one press, the most fragile bar on the roster included. A round that
-    // ends on one connection is not a game built on reads.
-    let (name, cashed) = reaver_cash_at_the_cap();
-    for class in ALL_CLASSES {
-        // One connection, not a field over its life: this is about the
-        // single blow. The Dual mage's deepest cast is her listed damage times
-        // the top of her depth curve, so that is what she is measured at.
-        let most = if class == sim::class::Class::DualMage {
-            t::depth_ceiling()
-        } else {
-            Fx::ONE
-        };
-        for m in moves::table(class).iter() {
-            if class == sim::class::Class::ShadowReaver {
-                continue;
-            }
-            let blow = Fx::from_int(m.damage).mul(most).to_int();
-            assert!(
-                cashed > blow,
-                "{}'s {} ({blow}) out-hits a full cash-in with {name} ({cashed})",
-                class.name(),
-                m.name,
-            );
-        }
-        assert!(
-            cashed < t::health_of(class),
-            "a full cash-in with {name} deals {cashed}, a {}'s whole bar of {}",
-            class.name(),
-            t::health_of(class)
-        );
-    }
-}
-
 /// **No knob may take a Veilstalker decloak under the floor**
 /// (`veilstalker.md` §2, "the decloak is the tell, and it is a floor").
 /// Every strike begins with a decloak of at least `DecloakFloor` frames --

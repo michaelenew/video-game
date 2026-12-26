@@ -12060,3 +12060,4 @@ does not tire while it stands.
 
 ## 2026-12-26 — Marks are a small fixed number, and the true link says "!"
 **Changed** A spent mark adds 14 and the fifth 42 to the finisher (it was a multiple of the hit, x4 full), and the true link 1.2x to 1.3x, shown "!"; one running total, the player's own, at the top. The owner: "Go with 14, truly small. More than double damage is material, plus the eventual utility of powering abilities makes it quite strong still."
+The owner chose small fixed marks (14, the fifth 42) so as not to "over-incentivize going for the most damaging finisher every time"; the marks' worth is to come from powering abilities. The feel property that a full cash-in is the biggest hit in the game is removed.

@@ -999,7 +999,18 @@ pub fn mark_adds(n: u8) -> i32 {
     }
 }
 
-/// What a finisher that spends `marks` adds to its own damage.
+/// **The spent mark that goes off on this frame**, counted from one: one
+/// every `tuning::mark_gap` frames after a cash-in, while its `cashed_for`
+/// runs down from [`PICTURE_FOR`].
+pub fn going_off(cashed: u8, cashed_for: u8) -> Option<u8> {
+    let gap = t::mark_gap();
+    let since = PICTURE_FOR.saturating_sub(cashed_for);
+    (cashed_for > 0 && since > 0 && since % gap == 0)
+        .then(|| since / gap)
+        .filter(|mark| *mark <= cashed)
+}
+
+/// What a cash-in of `marks` comes to, over its finisher's own damage.
 pub fn cash_bonus(marks: u8) -> i32 {
     (1..=marks).map(mark_adds).sum()
 }

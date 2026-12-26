@@ -447,6 +447,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BredBroadFront", 58982), // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_width = 0.9
     ("ReelSpeed", 2818048), // defence.grab_haul_speed = 43
     ("TerrainSteepest", 68813), // valley.terrain,_steepest_walkable_(slope) = 1.05
+    ("MarkGap", 4), // shadow_reaver.cash-in,_frames_between_one_mark_going_off_and_the_next = 4
     ("EruptDamage", 98304), // blood_mage.black_spike,_eruption_damage_(x) = 1.5
     ("DepthSize", 100), // dual_mage.depth,_how_much_of_it_the_size_takes_(%) = 100
     ("BoltKnockSpeed", 1572864), // elementalist.bolt_knock_speed = 24

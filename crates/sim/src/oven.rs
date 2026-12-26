@@ -767,6 +767,7 @@ scalars! {
     ThrownSpread,         "Shadow Reaver", "Thrown blades, fan spread (turns)", Fixed, 0, fx(1,8);
     ThrownSpeed,          "Shadow Reaver", "Thrown blades, fly at (m/s)", Fixed, fx(1,1), fx(80,1);
     MarkFifth,            "Shadow Reaver", "Cash-in, damage the fifth mark adds", Int, 0, 900;
+    MarkGap,              "Shadow Reaver", "Cash-in, frames between one mark going off and the next", Frames, 1, 5;
     // **The Bulwark on three clicks**, 2026-10-10: the ram, the bounce, the
     // battery spent on height, the sail and the step. See
     // `docs/design/exploration/0012_bulwark_on_three_clicks.md`.

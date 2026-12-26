@@ -275,6 +275,18 @@ pub(super) fn named(
             effect: None,
         });
     }
+    // Her mark going off on him.
+    if sim::shadow::going_off(p.cashed, p.cashed_for).is_some() {
+        return Some(Named {
+            by: Some(By {
+                seat: p.cashed_by,
+                kind: sim::moves::reaver::REAVE,
+                effect: None,
+            }),
+            beast: None,
+            tick: true,
+        });
+    }
     // A fighter's blow that is neither: a shot, a later beat of a move.
     if p.taken > was.taken
         && let Some(s) = nearest_foe(w, v, since)
