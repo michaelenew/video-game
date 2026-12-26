@@ -68,3 +68,11 @@ click" as a reward is gone, and so is a class with only some of its buttons;
 the older rule that no class's tools are locked stands again. The small hunt
 after the courses is kept unless the owner says otherwise, now fought with
 the whole class.
+
+## How courses are built and tuned (the owner, 2026-12-26)
+
+> "we do need to figure out how the challenge courses are going to be built and tuned. The early courses I think the bots should be fine, and the
+> mechanics jitter effect is probably good to test leniency for completion. I want to make sure they highlight interesting parts of the kit though, so
+> they need elements that will send you back to the start or a checkpoint so if you fail a certain section you get to retry"
+
+The method that follows from it: [courses-method.md](courses-method.md).
