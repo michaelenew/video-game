@@ -13,13 +13,12 @@ their bounding boxes (so they look far bigger and squarer than in the game).
 | `eye_halfway.jpg` | Halfway to the mountain, along the worn way | Flat underfoot: the way's strip is level and the swells beside it low |
 | `eye_tail_drag.jpg` | From the tail's place, along the drag | The foreground is still a level green: the fold between drag and body is off to the right and only 2 to 5 m |
 | `eye_new_hole.jpg` | North from the new hole's rim | The barest view: holes, tail's place and animals' ground hold it level |
-| `eye_saddle.jpg` | In from the saddle | The two heaps that hold the climb under 30 degrees show as a curved trench in the foreground, and look made |
+| `eye_saddle.jpg` | In from the saddle, over a shoulder of ground; the climb is 24 degrees at its steepest | The near slopes are smooth and bare |
 | `eye_south_spur.jpg` | From the south spur | Trees are all one kind of cone here, so groves look alike |
 
-**The fall in the notch** is one long piece of water from low on the face to
-20 m up, and hangs clear of the rock by up to 9 m in its middle: the land
-climbs no steeper than the foot of its lowest point, so a second piece would
-be a wall of water. It needs either a water that is only drawn, or a land that
-can hold a cliff.
+**The fall in the notch** follows the rock, 0.5 to 2 m deep from the foot to
+19 m up. The rock was brought out under it (small mounds), since a water way
+alone cannot hold a cliff. It stops well short of the crest: it comes out of
+the face.
 
 **Not judged in the game.** No game build was made.
