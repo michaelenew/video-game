@@ -45,6 +45,7 @@ mod claimed;
 mod climblight;
 mod coat;
 mod contour;
+mod country;
 mod course_hud;
 mod cover;
 mod critters;
