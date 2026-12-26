@@ -34,6 +34,7 @@ pub mod skeleton;
 pub mod splash;
 pub mod swim;
 pub mod thread;
+pub mod through;
 pub mod trail;
 pub mod wade;
 pub mod waders;
