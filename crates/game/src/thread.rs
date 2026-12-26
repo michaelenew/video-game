@@ -245,12 +245,18 @@ fn draw(
     mut pieces: Query<(&mut Transform, &mut Visibility), With<Piece>>,
     // Whether any piece was left shown by the last frame.
     mut shown: Local<bool>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let mut marks: [Option<Mark>; MARKS] = [None; MARKS];
     let mut n = 0;
     let laid = staged.0.iter().copied();
+    // The thread lies in the pit.
     let real =
-        sim::underfall::trail::marks(&sim.cur).take(if staged.0.is_empty() { MARKS } else { 0 });
+        sim::underfall::trail::marks(&sim.cur).take(if staged.0.is_empty() && !storey.bowl() {
+            MARKS
+        } else {
+            0
+        });
     for (into, mark) in marks.iter_mut().zip(laid.chain(real)) {
         *into = Some(mark);
         n += 1;

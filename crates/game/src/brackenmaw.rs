@@ -672,6 +672,7 @@ pub fn place(
     mut transforms: Query<&mut Transform>,
     mut seen: Query<&mut Visibility>,
     mut meshes: Query<&mut Mesh3d>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let Some(mut bracken) = bracken else { return };
     let bracken = &mut *bracken;
@@ -694,7 +695,8 @@ pub fn place(
     let alpha = sim.clock.alpha();
     let far_ok = sim::underfall::is(sim.cur.arena);
     for (i, slot) in bracken.slots.iter_mut().enumerate() {
-        let cur = sim.cur.monsters[i].filter(|m| m.species == SpeciesId::BRACKENMAW);
+        let cur =
+            sim.cur.monsters[i].filter(|m| m.species == SpeciesId::BRACKENMAW && !storey.bowl());
         let Some(m) = cur else {
             slot.far = None;
             for body in slot.bodies {

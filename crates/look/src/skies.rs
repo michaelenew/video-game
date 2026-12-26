@@ -267,6 +267,13 @@ pub fn of(id: ArenaId) -> Sky {
     }
 }
 
+/// **The bowl over the Underfall's pit** (`sim::underfall::bowl`): a clear
+/// late morning. It has no arena id of its own -- it is the Underfall seen
+/// from above (`game::storey`) -- so it is asked for by name.
+pub fn bowl() -> Sky {
+    Sky::over([0.78, 0.87, 0.95])
+}
+
 /// The jump courses' sky: dawn, **above the cloud deck**.
 ///
 /// This one is written out rather than derived, because it is the sky that has

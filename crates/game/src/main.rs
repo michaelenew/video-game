@@ -107,6 +107,7 @@ mod splash;
 mod splats;
 mod squeeze;
 mod still;
+mod storey;
 mod stream;
 mod swing;
 mod tended;
@@ -389,6 +390,8 @@ fn assemble(app: &mut App) {
         .init_resource::<Sim>()
         .init_resource::<arenas::Drawn>()
         .init_resource::<stream::Stream>()
+        .init_resource::<storey::Storey>()
+        .add_systems(Update, storey::write.after(drive_camera))
         .add_systems(Update, cover::sway)
         .init_resource::<window::Windows>()
         .init_resource::<Rig>()

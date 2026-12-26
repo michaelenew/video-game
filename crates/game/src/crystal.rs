@@ -915,12 +915,13 @@ struct Baked(bool);
 /// told the frame after, so they are rebuilt on the new texture.
 fn tell(
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     stream: Res<crate::stream::Stream>,
     mut baked: ResMut<Baked>,
     mut images: ResMut<Assets<Image>>,
     mut paints: ResMut<Assets<Paint>>,
 ) {
-    let want = if crate::cave::roofed(&sim) && field_on() {
+    let want = if storey.roofed(sim.cur.arena) && field_on() {
         // This frame's origin, or nothing yet: the stream has not placed
         // the map.
         let Some(origin) = stream.origin() else {
@@ -988,6 +989,7 @@ impl Default for Pool {
 fn lights(
     mut commands: Commands,
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     stream: Res<crate::stream::Stream>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     mut pool: ResMut<Pool>,
@@ -999,7 +1001,7 @@ fn lights(
         &mut Visibility,
     )>,
 ) {
-    let on = crate::cave::roofed(&sim) && pool_on();
+    let on = storey.roofed(sim.cur.arena) && pool_on();
     if !on {
         // Out of the roofed place: the lights go with it, not left at 18
         // million lumens on the persistent root.

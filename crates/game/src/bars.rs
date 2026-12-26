@@ -156,6 +156,7 @@ pub fn draw(
     opening: Res<crate::opening::Hold>,
     front: Res<crate::front::Front>,
     trial: Res<crate::hits::Trial>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let memory = &mut *memory;
     memory.drawn = memory.drawn.wrapping_add(1);
@@ -166,6 +167,8 @@ pub fn draw(
         || opening.held()
         || front.bare()
         || sim.held
+        // Every creature there is yet is the pit's.
+        || storey.bowl()
         || crate::platform::env("SHOT_BARE").is_some()
     {
         return;

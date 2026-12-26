@@ -128,6 +128,12 @@ const NEAR_SLACK: f32 = 12.0;
 #[derive(Resource, Default)]
 pub struct Stream {
     root: Option<Entity>,
+    /// Under the root, what is the pit's own: its cover, dens, growth and
+    /// crystals. Hidden, and not built further, while the eye is over the
+    /// bowl (`crate::storey`).
+    pit: Option<Entity>,
+    /// Whether it is hidden now.
+    pit_hidden: bool,
     /// Which map it is loaded from: its address, there being one of each.
     map: Option<usize>,
     /// The map origin the root was last put at.
@@ -445,6 +451,7 @@ pub fn stream(
     mut moving: Query<&mut Transform, Without<crate::MainCamera>>,
     mut hold: ResMut<crate::opening::Hold>,
     loading: Res<crate::load::Loading>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let _timed = cost::start();
     let mut materials = Materials {
@@ -490,6 +497,31 @@ pub fn stream(
             root
         }
     };
+    let pit = match st.pit {
+        Some(pit) => pit,
+        None => {
+            let pit = commands
+                .spawn((
+                    Transform::default(),
+                    Visibility::Inherited,
+                    ChildOf(root),
+                    Name::new("the pit's own"),
+                ))
+                .id();
+            st.pit = Some(pit);
+            st.pit_hidden = false;
+            pit
+        }
+    };
+    if st.pit_hidden != storey.bowl() {
+        st.pit_hidden = storey.bowl();
+        commands.entity(pit).insert(if storey.bowl() {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+        st.at = None;
+    }
     if st.origin != Some(origin) {
         commands
             .entity(root)
@@ -792,14 +824,14 @@ pub fn stream(
     // The cover of that land, on the Underfall's: grass and its kin, a mesh
     // a tile a band, nearest first, on the same pace.
     // `--no-cover` leaves it out, for measuring what it costs.
-    if crate::cover::is_underfall(atlas) && !crate::platform::flag("--no-cover") {
+    if crate::cover::is_underfall(atlas) && !storey.bowl() && !crate::platform::flag("--no-cover") {
         behind |= crate::cover::tiles(
             &mut commands,
             &mut meshes,
             &mut materials,
             &mut st.cover,
             atlas,
-            root,
+            pit,
             at,
             &started,
             pace.tiles,
@@ -810,12 +842,12 @@ pub fn stream(
 
     // What its kinds leave where they live: a den at each home that holds one
     // (`sim::breed::marks`), and cold where the kind is gone.
-    if w.arena == sim::arena::ArenaId::UNDERFALL {
+    if w.arena == sim::arena::ArenaId::UNDERFALL && !storey.bowl() {
         crate::dens::update(
             &mut commands,
             &mut meshes,
             &mut st.marks,
-            root,
+            pit,
             &white,
             at,
             w.bred.slain,
@@ -825,12 +857,15 @@ pub fn stream(
     // What grows on the Underfall's ground, a chunk at a time.
     // `--no-growth` leaves it out (a dev flag, read here and nowhere else):
     // the bare ground to measure what the growth costs against.
-    if w.arena == sim::arena::ArenaId::UNDERFALL && !crate::platform::flag("--no-growth") {
+    if w.arena == sim::arena::ArenaId::UNDERFALL
+        && !storey.bowl()
+        && !crate::platform::flag("--no-growth")
+    {
         behind |= crate::growth::update(
             &mut commands,
             &mut meshes,
             &mut st.growth,
-            root,
+            pit,
             materials.paint,
             &mut windows,
             at,
@@ -846,13 +881,13 @@ pub fn stream(
         if st.crystals.any() {
             st.crystals.clear(&mut commands);
         }
-    } else if crate::crystal::drawn() {
+    } else if crate::crystal::drawn() && !storey.bowl() {
         behind |= crate::crystal::update(
             &mut commands,
             &mut meshes,
             materials.standard,
             &mut st.crystals,
-            root,
+            pit,
             at,
             &started,
             pace,

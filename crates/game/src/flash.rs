@@ -263,10 +263,17 @@ pub fn draw(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut parts: Query<(&Part, &mut Mesh3d, &mut Transform, &mut Visibility)>,
     camera: Query<&Transform, (With<crate::MainCamera>, Without<Part>)>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let Some(paints) = paints else {
         return;
     };
+    if storey.bowl() {
+        for (_, _, _, mut seen) in &mut parts {
+            seen.set_if_neq(Visibility::Hidden);
+        }
+        return;
+    }
     let w = &sim.cur;
     let ground = w.terrain();
     let origin = w.map_origin();

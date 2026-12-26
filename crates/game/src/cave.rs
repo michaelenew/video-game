@@ -30,11 +30,6 @@ pub const OPEN_AMBIENT: f32 = 130.0;
 /// Where the open sky's fill stands.
 pub const OPEN_FILL_AT: Vec3 = Vec3::new(-8.0, 6.0, -7.0);
 
-/// Is the simulation in a place with a roof?
-pub fn roofed(sim: &crate::Sim) -> bool {
-    look::cave::roofed(sim.cur.arena)
-}
-
 /// The colour of the shade: the sky's own overhead (`Palette::shade`) in the
 /// open, the cave's air under a roof.
 pub fn shade(id: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
@@ -66,12 +61,13 @@ type Fills<'w, 's> = Query<
 /// comparisons.
 fn light(
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     mut was: Local<Option<bool>>,
     mut suns: Query<&mut DirectionalLight, (With<Sun>, Without<Skylight>)>,
     mut fills: Fills,
     mut ambient: ResMut<AmbientLight>,
 ) {
-    let now = roofed(&sim);
+    let now = storey.roofed(sim.cur.arena);
     if *was == Some(now) || (*was).is_none() && !now {
         *was = Some(now);
         return;
@@ -106,8 +102,12 @@ fn light(
 /// skins take [`look::cave::BODY_FILL`] under a roof and nothing elsewhere.
 /// Looked at before taken mutably, as `still::tell` does: a changed material
 /// is rebuilt on the GPU.
-fn fill_bodies(sim: Res<crate::Sim>, mut skins: ResMut<Assets<SkinMaterial>>) {
-    let want = if roofed(&sim) {
+fn fill_bodies(
+    sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
+    mut skins: ResMut<Assets<SkinMaterial>>,
+) {
+    let want = if storey.roofed(sim.cur.arena) {
         look::cave::BODY_FILL
     } else {
         0.0
