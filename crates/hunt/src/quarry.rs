@@ -212,7 +212,10 @@ impl QuarryPlan {
         if let Some(lapse) = self.lapse.as_mut()
             && matches!(tail.doing(), Doing::Slam | Doing::Sweep | Doing::Burst)
         {
-            lapse.meets(tail.doing() as usize, frame.wrapping_sub(tail.frame() as u32));
+            lapse.meets(
+                tail.doing() as usize,
+                frame.wrapping_sub(tail.frame() as u32),
+            );
             contact = contact.saturating_add(lapse.late);
             if !lapse.saw {
                 (coming, contact) = (None, i32::MAX);

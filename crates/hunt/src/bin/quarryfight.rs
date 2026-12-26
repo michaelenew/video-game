@@ -76,9 +76,7 @@ fn main() {
             let won = all.iter().filter(|f| f.won).count();
             let lost = all.iter().filter(|f| f.lost).count();
             let total: i32 = all.iter().map(|f| f.taken).sum();
-            let share = |i: usize| {
-                100 * all.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1)
-            };
+            let share = |i: usize| 100 * all.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
             println!(
                 "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {}%, {}%, {}%, {}% |",
                 class.name(),
