@@ -1853,7 +1853,9 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
     let (drawn, lift) = as_drawn(atlas, s);
-    let lod = crate::forms::form_of(look.id, &drawn, hangs) == crate::forms::Form::Masonry
+    // The camp's are its own meshes, the same near and far.
+    let lod = !sim::harrow::is(look.id)
+        && crate::forms::form_of(look.id, &drawn, hangs) == crate::forms::Form::Masonry
         || (look.id == ArenaId::UNDERFALL && crate::forms::stone::kind_of(&drawn).is_some());
     let offset = v3(place.at) - Vec3::Y * lift;
     Some((look, offset, hangs, lod))

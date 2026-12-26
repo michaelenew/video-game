@@ -73,6 +73,19 @@ pub const IRON: [f32; 3] = [0.34, 0.35, 0.38];
 pub const HIDE: [f32; 3] = [0.58, 0.42, 0.28];
 pub const BANNER: [f32; 3] = [0.20, 0.35, 0.45];
 
+/// **The city's wall**: warm light stone in three tones, its tops and caps,
+/// the older round tower's browner stone, the doors' dark timber, the houses'
+/// plaster and roofs behind, the forecourt's flags and the screens' weathered
+/// planks.
+pub const WALL: [[f32; 3]; 3] = [[0.74, 0.69, 0.59], [0.68, 0.64, 0.56], [0.79, 0.72, 0.60]];
+pub const WALL_TOP: [f32; 3] = [0.84, 0.79, 0.68];
+pub const OLD: [[f32; 3]; 3] = [[0.66, 0.57, 0.40], [0.59, 0.51, 0.37], [0.71, 0.61, 0.43]];
+pub const DOOR: [f32; 3] = [0.42, 0.29, 0.17];
+pub const PLASTER: [f32; 3] = [0.80, 0.72, 0.58];
+pub const ROOF: [[f32; 3]; 3] = [[0.66, 0.36, 0.24], [0.54, 0.29, 0.22], [0.58, 0.43, 0.28]];
+pub const PAVING: [[f32; 3]; 3] = [[0.58, 0.54, 0.47], [0.52, 0.49, 0.43], [0.62, 0.57, 0.48]];
+pub const WEATHERED: [f32; 3] = [0.50, 0.45, 0.36];
+
 /// **What the camp's ground is at a point.**
 pub fn kind(p: &Point) -> Kind {
     let [big, small] = p.wobble;

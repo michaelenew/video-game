@@ -4,9 +4,10 @@
 //! meets there, about that box's middle. `look::camp` has the colours.
 
 use bevy::prelude::*;
-use sim::arena::{ArenaId, Solid};
+use sim::arena::{ArenaId, Material, Solid};
 use sim::harrow::{Kind, camp};
 
+use crate::camp_wall::{self, Mason};
 use crate::forms::Kit;
 use crate::shapes::hash01;
 use look::camp as col;
@@ -41,7 +42,21 @@ pub fn mesh(arena: ArenaId, s: &Solid, p: &look::Palette) -> Option<Option<Mesh>
         Some(Kind::FireStone) => {
             draw.nugget(Vec3::ZERO, half * 2.0, col::STONE);
         }
+        Some(Kind::Screen) => draw.screen(half),
+        Some(Kind::Board) => draw.board(half),
+        Some(Kind::BoardPost) => draw.block(-half, half, col::BARK, col::SAWN, 0),
+        Some(Kind::Forecourt) => {
+            Mason::new(&mut k, p).paving(-half, half);
+        }
+        Some(Kind::LowWall | Kind::Pier) => Mason::new(&mut k, p).dressed(-half, half),
+        // Fallen from the wall, and of its stone.
+        Some(Kind::FallenBlock) => draw.block(-half, half, col::WALL[1], col::WALL_TOP, 0),
         Some(_) => return None,
+        // The city's wall, all of it from one of its boxes.
+        None if s.material == Material::Stone => {
+            return Some(camp_wall::is_anchor(s).then(|| camp_wall::build(p, mid)));
+        }
+        None if camp_wall::is_doors(s) => return Some(None),
         None => return thing(s, p),
     }
     Some(Some(k.build()))
@@ -291,6 +306,66 @@ impl Draw<'_> {
                 col::SAWN,
                 col::SAWN,
                 100 + i as u32,
+            );
+        }
+    }
+
+    /// A screen: level planks between three posts, weathered.
+    fn screen(&mut self, h: Vec3) {
+        const PLANKS: usize = 8;
+        const POST: f32 = 0.22;
+        let each = 2.0 * h.y / PLANKS as f32;
+        for i in 0..PLANKS {
+            let y = -h.y + i as f32 * each;
+            self.block(
+                Vec3::new(-h.x * 0.45, y + 0.015, -h.z),
+                Vec3::new(h.x * 0.45, y + each - 0.015, h.z),
+                col::WEATHERED,
+                col::SAWN,
+                i as u32,
+            );
+        }
+        for z in [-h.z + POST, 0.0, h.z - POST] {
+            self.block(
+                Vec3::new(-h.x, -h.y, z - POST),
+                Vec3::new(h.x, h.y, z + POST),
+                col::BARK,
+                col::SAWN,
+                20,
+            );
+        }
+    }
+
+    /// The time board: a pale face of boards in a dark frame.
+    fn board(&mut self, h: Vec3) {
+        const FRAME: f32 = 0.14;
+        let each = 2.0 * (h.y - FRAME) / 4.0;
+        for i in 0..4 {
+            let y = -h.y + FRAME + i as f32 * each;
+            self.block(
+                Vec3::new(-h.x * 0.6, y, -h.z + FRAME),
+                Vec3::new(h.x * 0.6, y + each - 0.02, h.z - FRAME),
+                col::SAWN,
+                col::SAWN,
+                i,
+            );
+        }
+        for y in [-h.y, h.y - FRAME] {
+            self.block(
+                Vec3::new(-h.x, y, -h.z),
+                Vec3::new(h.x, y + FRAME, h.z),
+                col::BARK,
+                col::BARK,
+                10,
+            );
+        }
+        for z in [-h.z, h.z - FRAME] {
+            self.block(
+                Vec3::new(-h.x, -h.y, z),
+                Vec3::new(h.x, h.y, z + FRAME),
+                col::BARK,
+                col::BARK,
+                11,
             );
         }
     }

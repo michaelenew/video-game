@@ -39,6 +39,7 @@ mod bredskin;
 mod brushwork;
 mod cairns;
 mod camp_things;
+mod camp_wall;
 mod carapace;
 mod cart;
 mod cave;

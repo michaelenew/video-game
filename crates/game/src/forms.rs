@@ -193,6 +193,13 @@ impl Kit {
         }
     }
 
+    /// Move every vertex by `by`.
+    pub fn shift(&mut self, by: Vec3) {
+        for p in &mut self.p {
+            *p = (Vec3::from(*p) + by).to_array();
+        }
+    }
+
     /// Turn every vertex from `from` on by `q`, about the origin.
     pub fn rotate(&mut self, from: usize, q: Quat) {
         for k in from..self.p.len() {
