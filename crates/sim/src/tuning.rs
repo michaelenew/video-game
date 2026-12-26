@@ -7245,6 +7245,11 @@ pub fn quarry_shock() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryShock))
 }
 
+/// The shake of the ground where it lands deals.
+pub fn quarry_shake() -> i32 {
+    oven::scalar(Scalar::QuarryShake)
+}
+
 /// It is drawn back this long before it sweeps.
 pub fn quarry_cocks() -> i32 {
     oven::scalar(Scalar::QuarryCocks)

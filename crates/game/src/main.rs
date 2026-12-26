@@ -286,8 +286,8 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         let mut w = World::quarry_hunt(chosen_classes(opts), standoff.unwrap_or(24), 1);
         // Alone with it: player two is out, as the hunter's fights are.
         w.players[1].health = 0;
-        // And none of the Wood's animals can wake and join in.
-        w.bred.slain = u64::MAX;
+        // Nor lying beside player one in the picture.
+        w.players[1].pos.x = sim::Fx::from_int(300);
         return seated(w, dummy);
     }
     // `--range <name>`: walked into one of the valley's creature ranges, its

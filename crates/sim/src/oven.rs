@@ -1883,6 +1883,9 @@ scalars! {
     CatchRound,       "Light catches", "Drawn back, she goes up this far past a rest's reach (m)", Fixed, fx(1,1), fx(20,1);
     CatchUnder,       "Light catches", "Drawn back from below, she passes this far under a rest's top (m)", Fixed, fx(2,1), fx(20,1);
     CatchTurn,        "Light catches", "Drawn back, she steers at a point this far along (m)", Fixed, fx(1,4), fx(10,1);
+    // Appended at the end, as every new knob is (`tuned::SCALARS` is read by
+    // place), and shown with the rest of the tail's.
+    QuarryShake,      "The quarry's tail", "The shake of the ground where it lands deals", Int, 0, 1000;
 }
 
 // ---------------------------------------------------------------------------

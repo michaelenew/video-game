@@ -217,6 +217,9 @@ fn killed_at_anything_it_is_no_carcass_keeper() {
             };
             let was = plates(&w);
             for _ in 0..200 {
+                // Kept running: its death ends the fight, which would start
+                // again with a new one.
+                w.phase = sim::state::Phase::Fighting;
                 w.advance([Input::default(); 2]);
                 let (o, ground) = (w.map_origin(), w.terrain());
                 for l in w.bred.lying(o).iter().flatten() {
@@ -245,4 +248,189 @@ fn its_back_is_up_where_it_lies() {
     for (i, p) in pieces.iter().enumerate().skip(quarry::PLATES / 2) {
         assert!(p.up.y > Fx::ZERO, "piece {i} has its back down");
     }
+}
+
+/// Fighter one stood `d` metres from the root along where it is aimed.
+fn ahead(w: &mut World, d: i32) {
+    let l = w.bred.live[0];
+    let way = V3::from_turns(Fx::from_raw(l.facing as i32));
+    let to = l.pos().add(way.scale(Fx::from_int(d)));
+    w.players[0].pos = V3::new(to.x, l.pos().y, to.z);
+    w.players[0].vel = V3::ZERO;
+}
+
+/// Run on, standing wherever he is, until it begins a `doing`.
+fn until_it_begins(w: &mut World, doing: Doing) {
+    for _ in 0..6000 {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+        let tail = Tail::of(&w.bred.live[0]);
+        if tail.doing() == doing && tail.frame() == 1 {
+            return;
+        }
+    }
+    panic!("it never began a {doing:?}");
+}
+
+/// It come down on a fighter `d` metres off, on the frame it lands.
+fn landed(d: i32) -> World {
+    let mut w = alone(20, 1);
+    until_it_begins(&mut w, Doing::Slam);
+    while Tail::of(&w.bred.live[0]).frame() < quarry::lands_at() {
+        ahead(&mut w, d);
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+    }
+    w
+}
+
+/// **It lies along the ground when it has come down**, near or far: at least
+/// five plates within a standing swing's height, and the outer six all so.
+#[test]
+fn it_lies_along_the_ground_when_it_is_down() {
+    for d in [13, 18, 24, 31] {
+        let w = landed(d);
+        let l = w.bred.live[0];
+        let under: Vec<f32> = quarry::pieces(&l)
+            .iter()
+            .map(|p| f(p.at.y.sub(p.girth).sub(l.pos().y)))
+            .collect();
+        let low = under.iter().filter(|&&y| y < 1.5).count();
+        assert!(low >= 5, "{d} m: {low} low, {under:?}");
+        for (i, y) in under.iter().enumerate().skip(quarry::PLATES - 6) {
+            assert!(
+                *y < f(t::cast_height()),
+                "{d} m: piece {i} is {y} m up, {under:?}"
+            );
+        }
+    }
+}
+
+/// And a real swing from beside it takes something off it, at each of them.
+#[test]
+fn a_standing_swing_meets_its_outer_six() {
+    let down = landed(20);
+    for i in quarry::PLATES - 6..quarry::PLATES {
+        let mut w = down.clone();
+        // A fresh one: the fighter it came down on is still reeling.
+        w.players[0] = alone(20, 1).players[0];
+        let l = w.bred.live[0];
+        let piece = quarry::pieces(&l)[i];
+        let way = V3::from_turns(Fx::from_raw(l.facing as i32));
+        let side = V3::new(way.z.neg(), Fx::ZERO, way.x);
+        // Half a metre clear of what of it is at his chest.
+        let chest = f(l.pos().y.add(t::cast_height()));
+        let (r, dy) = (f(piece.girth), f(piece.at.y) - chest);
+        let off = (r * r - dy * dy).max(0.0).sqrt() + 0.5;
+        let at = piece
+            .at
+            .add(side.scale(Fx::ratio((off * 100.0) as i32, 100)));
+        w.players[0].pos = V3::new(at.x, l.pos().y, at.z);
+        let back = side.scale(Fx::ONE.neg());
+        let yaw = sim::math::atan2_turns(back.z, back.x);
+        let wire = (yaw.sub(w.players[0].carry_yaw).raw() as u32 & 0xFFFF) as u16;
+        let me = w.players[0];
+        let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, piece.at);
+        let before = l.health;
+        // Its own blow is not the question here.
+        w.bred.live[0].struck = u8::MAX as _;
+        let mut hit = false;
+        for k in 0..40 {
+            w.players[0].health = 1000;
+            let bits = if k < 2 { Input::LEFT } else { 0 };
+            w.advance([Input::looking_at(bits, wire, pitch), Input::default()]);
+            hit |= w.bred.live[0].health < before;
+        }
+        assert!(hit, "a swing beside piece {i} met nothing");
+    }
+}
+
+/// A sweep played out on a fighter `d` metres ahead, who presses jump `press`
+/// frames into it if at all. What it took.
+fn swept(from: &World, d: i32, press: Option<i32>) -> i32 {
+    let mut w = from.clone();
+    ahead(&mut w, d);
+    w.players[0].health = 1000;
+    let mut taken = 0;
+    for k in 1..t::quarry_cocks() + quarry::SWINGS {
+        let jump = press.is_some_and(|p| (p..p + 30).contains(&k));
+        let bits = if jump { Input::SPACE } else { 0 };
+        let before = w.players[0].health;
+        w.advance([Input::default().with(bits), Input::default()]);
+        taken += (before - w.players[0].health).max(0);
+    }
+    taken
+}
+
+/// **A sweep strikes anybody standing from nine metres to thirty-two**, and
+/// out past its middle a jump clears it.
+#[test]
+fn a_sweep_strikes_the_standing_and_is_jumped_near_the_tip() {
+    let mut w = alone(20, 1);
+    until_it_begins(&mut w, Doing::Sweep);
+    for d in 9..=32 {
+        assert!(swept(&w, d, None) > 0, "it passed over somebody at {d} m");
+    }
+    for d in 24..=32 {
+        let cleared = (1..t::quarry_cocks() + quarry::SWINGS).any(|p| swept(&w, d, Some(p)) == 0);
+        assert!(cleared, "no jump clears it at {d} m");
+    }
+}
+
+/// **The body first.** Under it he takes the slam and nothing after; beside
+/// its end, the shake alone, which is the smaller.
+#[test]
+fn the_tail_strikes_before_the_ground_shakes() {
+    let down = landed(20);
+    let l = down.bred.live[0];
+    let tip = quarry::pieces(&l)[quarry::PLATES - 1];
+    let way = V3::from_turns(Fx::from_raw(l.facing as i32));
+    let side = V3::new(way.z.neg(), Fx::ZERO, way.x);
+    let mut before = alone(20, 1);
+    until_it_begins(&mut before, Doing::Slam);
+    let taken = |at: V3| {
+        let mut w = before.clone();
+        let mut sum = 0;
+        while Tail::of(&w.bred.live[0]).frame() < quarry::lands_at() + 12 {
+            // Aimed at, and then where the question is asked from.
+            if Tail::of(&w.bred.live[0]).frame() < quarry::lands_at() - 8 {
+                ahead(&mut w, 20);
+            } else {
+                w.players[0].pos = V3::new(at.x, l.pos().y, at.z);
+                w.players[0].vel = V3::ZERO;
+            }
+            w.players[0].health = 1000;
+            w.advance([Input::default(); 2]);
+            sum += 1000 - w.players[0].health;
+        }
+        sum
+    };
+    assert_eq!(taken(tip.at), t::quarry_slam());
+    assert_eq!(
+        taken(tip.at.add(side.scale(Fx::from_int(4)))),
+        t::quarry_shake()
+    );
+    assert!(t::quarry_shake() < t::quarry_slam());
+}
+
+/// **No animal is on the plain with it, and a death ends the fight**, as in
+/// any hunt: the tail has won, and then it starts again.
+#[test]
+fn a_death_ends_the_fight_and_it_starts_again() {
+    let mut w = World::quarry_hunt([Class::Champion], 20, 1);
+    assert_eq!(w.bred.slain, u64::MAX);
+    let mut over = false;
+    for _ in 0..6000 {
+        w.advance([Input::default(); 2]);
+        if let sim::state::Phase::RoundOver { winner, .. } = w.phase {
+            assert_ne!(winner, 0);
+            assert!(w.players[0].health <= 0);
+            over = true;
+        } else if over {
+            break;
+        }
+    }
+    assert!(over, "he never died");
+    assert!(w.players[0].health > 0);
+    assert_eq!(w.bred.live[0].health, t::quarry_health() as i16);
 }

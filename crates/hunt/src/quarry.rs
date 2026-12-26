@@ -13,7 +13,7 @@
 //! dodge through it where it is not; walk to where it lies and hit the nearest
 //! plate; swing at anything else in reach when nothing is coming.
 
-use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
+use sim::breed::quarry::{self, Doing, PLATES, Plate, STRIKES, SWINGS, Tail};
 use sim::breed::strike::SHOCK_HEIGHT;
 use sim::breed::world::{Live, MAX_BALLS};
 use sim::fixed::Fx;
@@ -25,14 +25,12 @@ use crate::bred::Lapse;
 use crate::duel::Skill;
 use crate::{Hands, REACTION, steer, turns_to_aim};
 
-/// Frames from reared to down, and of the swing across: the tail's own, which
-/// a player learns by watching it (`sim::breed::quarry`).
-const STRIKES: i32 = 12;
-const SWINGS: i32 = 38;
-/// The dodge goes this many frames before the hit, and a jump this many: the
-/// feet must be up before it arrives.
+/// The dodge goes this many frames before the hit.
 const DODGE_LEAD: i32 = 3;
-const JUMP_LEAD: i32 = 9;
+/// Frames of a held jump it knows the height of, and how far over what comes
+/// it wants its feet, metres.
+const RISE: usize = 40;
+const OVER: Fx = Fx::ratio(2, 10);
 /// Frames between swings, so it does not mash.
 const SWING_GAP: u16 = 24;
 /// Room left beyond what would touch, stepping out of the way, metres.
@@ -59,23 +57,28 @@ pub struct Touch {
     pub in_frames: i32,
     /// The body itself, and not only the ground it shakes.
     pub body: bool,
-    /// The highest of what touches, over the fighter's feet.
+    /// The height the feet must be over, above where they are, for none of
+    /// it to touch.
     pub top: Fx,
+    /// How many frames it goes on touching.
+    pub lasts: i32,
 }
 
 /// **Would what it is doing reach somebody standing at `at`**, and when? Read
 /// off the pose: the same curve played forward, on the aim it shows.
 pub fn touch(l: &Live, at: V3) -> Option<Touch> {
     let tail = Tail::of(l);
-    let land = t::quarry_rear() + STRIKES;
+    // The body comes down and lands, and then the ground shakes.
+    let land = quarry::lands_at();
     let (from, to) = match tail.doing() {
-        Doing::Slam => (land - 3, land + 3),
+        Doing::Slam => (land - 3, land + 4),
         Doing::Sweep => (t::quarry_cocks() + 3, t::quarry_cocks() + SWINGS - 3),
         Doing::Burst => (t::quarry_warns(), t::quarry_warns() + 8),
         _ => return None,
     };
     let wide = t::body_radius();
     let now = tail.frame();
+    let mut found: Option<Touch> = None;
     for f in from.max(now)..to {
         if tail.doing() == Doing::Burst {
             let r = t::quarry_thick().mul(Fx::ratio(3, 2)).add(wide);
@@ -83,34 +86,55 @@ pub fn touch(l: &Live, at: V3) -> Option<Touch> {
                 in_frames: f - now,
                 body: true,
                 top: Fx::from_int(4),
+                lasts: to - f,
             });
         }
         let mut then = *l;
         then.act_a = f as i16;
         let pieces = quarry::pieces(&then);
         let (mut body, mut top) = (false, Fx::ZERO);
-        for p in &pieces[PLATES / 3..] {
+        let falling = tail.doing() != Doing::Slam || f <= land;
+        for p in pieces[PLATES / 3..].iter().filter(|_| falling) {
             let r = p.girth.max(p.long);
             // The nearest of the fighter's column to the sphere.
             let y = p.at.y.clamp(at.y, at.y.add(TALL));
             if wide_len(p.at.sub(V3::new(at.x, y, at.z))) < r.add(wide) {
                 body = true;
-                top = top.max(p.at.y.add(r).sub(at.y));
+                top = top.max(p.at.y.add(r).add(wide).sub(at.y));
             }
         }
         let tip = pieces[PLATES - 1].at;
         let shaken = tail.doing() == Doing::Slam
+            && f > land
             && wide_flat_dist(tip, at) < t::quarry_shock().add(wide)
             && at.y.sub(l.pos().y) < SHOCK_HEIGHT;
         if body || shaken {
-            return Some(Touch {
+            let top = if body { top } else { SHOCK_HEIGHT };
+            let t = found.get_or_insert(Touch {
                 in_frames: f - now,
                 body,
-                top: if body { top } else { SHOCK_HEIGHT },
+                top,
+                lasts: 0,
             });
+            (t.body, t.top) = (t.body || body, t.top.max(top));
+            t.lasts = f - now - t.in_frames + 1;
         }
     }
-    None
+    found
+}
+
+/// Where a held jump has a class's feet, each frame from the press.
+fn rise(class: Class) -> [Fx; RISE] {
+    let mut w = World::with_classes([class; 2]);
+    for _ in 0..40 {
+        w.advance([Input::default(); 2]);
+    }
+    let floor = w.players[0].pos.y;
+    let held = Input::default().with(Input::SPACE);
+    std::array::from_fn(|_| {
+        w.advance([held, Input::default()]);
+        w.players[0].pos.y.sub(floor)
+    })
 }
 
 /// One fighter's plan against the tail.
@@ -128,8 +152,8 @@ pub struct QuarryPlan {
     /// It takes no notice of what is coming: never dodges, jumps or steps
     /// aside.
     pub heedless: bool,
-    /// How high its hop goes.
-    hop: Fx,
+    /// How high its held jump has taken its feet, a frame at a time.
+    rise: [Fx; RISE],
     pub dodges: u32,
     pub jumps: u32,
     pub swings: u32,
@@ -148,7 +172,7 @@ impl QuarryPlan {
             hands: Hands::new(who, seed),
             lapse: None,
             heedless: false,
-            hop: crate::jump_apex(class),
+            rise: rise(class),
             dodges: 0,
             jumps: 0,
             swings: 0,
@@ -244,10 +268,13 @@ impl QuarryPlan {
                 Doing::Burst => out.normalized(),
                 _ => off_line,
             };
-            let jumps = !c.body || (tail.doing() == Doing::Sweep && c.top < self.hop);
-            if jumps {
-                if contact <= JUMP_LEAD && me.grounded && me.action.actionable() {
-                    self.jumping = 16;
+            // How long before it arrives the feet must leave the floor to be
+            // over it, if they can be.
+            let lead = self.rise.iter().position(|h| *h > c.top.add(OVER));
+            let jumps = lead.filter(|_| !c.body || tail.doing() == Doing::Sweep);
+            if let Some(lead) = jumps {
+                if contact <= lead as i32 + 2 && me.grounded && me.action.actionable() {
+                    self.jumping = (lead as i32 + c.lasts + 4) as u16;
                     self.jumps += 1;
                 }
             } else if contact <= DODGE_LEAD && self.dodge_left == 0 && me.action.actionable() {
@@ -275,7 +302,7 @@ impl QuarryPlan {
             && self.lapse.as_ref().is_none_or(|x| x.saw)
         {
             let off = out.dot(off_line);
-            if off < quarry::girth(Fx::ONE).add(t::body_radius()).add(CLEAR) {
+            if off < quarry::girth(crate::HALF).add(t::body_radius()).add(CLEAR) {
                 return Input::aimed(steer(root_aim, off_line) | held, root_wire);
             }
         }
@@ -408,18 +435,6 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
         w.advance([input, Input::default()]);
         fight.frames = w.frame;
         let Some(l) = of(&w) else { break };
-        // A death is never seen at nought here: the fighter is stood up
-        // again, whole and somewhere else, in the same frame.
-        if crate::bred::stood_up(&was, &w.players[0]) {
-            fight.taken += was.health;
-            fight.from[match Tail::of(&l).doing() {
-                Doing::Burst => 0,
-                Doing::Sweep => 3,
-                _ => 2,
-            }] += was.health;
-            fight.lost = true;
-            break;
-        }
         let now = w.players[0].health;
         let left = l.health.max(0) as i32;
         fight.landed += (left < full - fight.dealt) as u32;
@@ -430,14 +445,8 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
             let from = match tail.doing() {
                 Doing::Burst => 0,
                 Doing::Sweep => 3,
-                // The body, if a piece of it is on her.
-                Doing::Slam => {
-                    let me = w.players[0].pos;
-                    let near = quarry::pieces(&l)[PLATES / 3..].iter().any(|p| {
-                        wide_flat_dist(p.at, me) < p.girth.max(p.long).add(t::body_radius())
-                    });
-                    if near { 1 } else { 2 }
-                }
+                // The body as it comes down, the shake after.
+                Doing::Slam if tail.frame() <= quarry::lands_at() => 1,
                 _ => 2,
             };
             fight.from[from] += hurt;
