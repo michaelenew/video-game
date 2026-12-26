@@ -181,9 +181,9 @@ fn trodden(at: Vec2) -> f32 {
     // To the yard's gap and to the road.
     best = best.min(path(Vec2::new(-30.0, 0.0)));
     best = best.min(path(Vec2::new(-63.0, -6.0)));
-    for (x, z, half) in camp::TENTS {
-        let tent = Vec2::new(x as f32, z as f32) / 100.0;
-        best = best.min(at.distance(tent) - half as f32 / 100.0 - 0.8);
+    for t in camp::TENTS {
+        let tent = Vec2::new(t.x as f32, t.z as f32) / 100.0;
+        best = best.min(at.distance(tent) - t.wide as f32 / 100.0 - 0.8);
         best = best.min(path(tent));
     }
     best
