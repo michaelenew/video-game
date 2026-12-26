@@ -471,7 +471,7 @@ mod tests {
                 assert!(d < 0.6, "edge {i} of the table: {d} m off the wall");
             }
         }
-        let top = summit::Top::new();
+        let top = summit::Top::of(sim::underfall::layout::ROOF_TOP as f32);
         let edges = top.edges();
         let (mut over, mut under) = (0.0f32, 0.0f32);
         let mut ours = Vec::new();

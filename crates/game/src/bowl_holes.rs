@@ -1,20 +1,20 @@
 //! **The two holes of the bowl, seen from above**: a ragged edge torn in the
-//! ground, broken brown earth round it, the walls of the drop going down into
-//! the dark, and a faint blue light a long way below. Their outlines are the
-//! tables' (`sim::underfall::bowl`). Only their look: what is seen through
-//! them comes when the two storeys are joined.
+//! ground, broken brown earth round it, and the walls of the drop going down
+//! out of the day. Their outlines are the pit's roof's
+//! (`look::lightwell::holes`). What is seen through them is the pit itself
+//! (`crate::stream`), and far under it a plane of the dark for where nothing
+//! of the pit is drawn.
 
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use sim::atlas::Atlas;
-use sim::underfall::bowl;
 
 use crate::land::patches;
 use crate::shapes::hash01;
 
 /// The outlines of the two holes, metres: the openings in the pit's roof,
-/// which are what a body falls through (`sim::underfall::bowl::cover` carries
+/// which are what a body falls through (the bowl's cover carries
 /// the grass up to them).
 fn outlines() -> [Vec<Vec2>; 2] {
     look::lightwell::holes().map(|h| h.outline.iter().map(|&[x, z]| Vec2::new(x, z)).collect())

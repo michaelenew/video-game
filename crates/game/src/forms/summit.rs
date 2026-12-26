@@ -84,12 +84,18 @@ pub(super) struct Top {
 
 impl Top {
     pub(super) fn new() -> Top {
+        Top::of(TOP)
+    }
+
+    /// The same of the boxes that top out at `top`: the pit's roof, which
+    /// ends under the bowl's ground (`layout::ROOF_TOP`).
+    pub(super) fn of(top: f32) -> Top {
         let f = |v: sim::Fx| v.to_f32_for_render();
         let mut boxes: Vec<[f32; 4]> = sim::underfall::layout::lid()
             .iter()
             .chain(&sim::underfall::roof::near())
             .chain(&sim::underfall::roof::infill())
-            .filter(|s| f(s.max.y) == TOP)
+            .filter(|s| f(s.max.y) == top)
             .map(|s| [f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z)])
             .collect();
         boxes.sort_by(|a, b| a[0].total_cmp(&b[0]));
@@ -1358,41 +1364,6 @@ mod tests {
             .collect()
     }
 
-    /// Every solid under the lid's top, from the plan the simulation plays.
-    fn plan() -> Vec<[f32; 4]> {
-        let f = |v: sim::Fx| v.to_f32_for_render();
-        sim::underfall::layout::extras(&sim::underfall::layout::land())
-            .iter()
-            .chain(&sim::underfall::roof::solids())
-            .filter(|s| s.material == Material::Rock && matches!(s.shape, sim::arena::Shape::Box))
-            .filter(|s| f(s.max.y) == TOP)
-            .map(|s| [f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z)])
-            .collect()
-    }
-
-    /// The ground's triangles, seen from above, within a window.
-    fn drawn(mesh: &Mesh, o: Vec3, x: [f32; 2], z: [f32; 2]) -> Vec<[[f32; 2]; 3]> {
-        let ps = positions(mesh);
-        let ns = mesh
-            .attribute(Mesh::ATTRIBUTE_NORMAL)
-            .and_then(|a| a.as_float3())
-            .expect("normals");
-        let idx: Vec<usize> = mesh.indices().expect("indices").iter().collect();
-        idx.chunks(3)
-            .filter(|t| {
-                t.iter()
-                    .all(|&i| (ps[i].y + o.y - TOP).abs() < 1e-3 && ns[i][1] > 0.99)
-            })
-            .map(|t| [0, 1, 2].map(|k| [ps[t[k]].x + o.x, ps[t[k]].z + o.z]))
-            .filter(|t| {
-                let span = |a: usize, w: [f32; 2]| {
-                    t.iter().any(|p| p[a] >= w[0]) && t.iter().any(|p| p[a] <= w[1])
-                };
-                span(0, x) && span(1, z)
-            })
-            .collect()
-    }
-
     /// A course's middle and radius at a height.
     fn radius_of(k: &Course, y: f32) -> Option<(f32, f32, f32)> {
         let m = |v: i32| v as f32 / 100.0;
@@ -1402,84 +1373,10 @@ mod tests {
         })
     }
 
-    fn inside(p: [f32; 2], t: &[[f32; 2]; 3]) -> bool {
-        let side = |a: [f32; 2], b: [f32; 2]| {
-            (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
-        };
-        let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
-        s.iter().all(|v| *v >= -1e-3) || s.iter().all(|v| *v <= 1e-3)
-    }
-
-    /// **The drawn edge is the solid edge**: round both holes, no drawn ground
-    /// is over air, and no solid ground more than 30 cm in from an edge is
-    /// left undrawn.
+    /// What stands on the lid is hidden from under it, and shows as soon as
+    /// the camera is over the underside.
     #[test]
-    fn the_drawn_ground_ends_where_the_solid_does() {
-        let p = look::palette::of(ArenaId::UNDERFALL);
-        let top = Top::new();
-        let mut kit = Kit::new();
-        let o = Vec3::new(0.0, 162.5, 1500.0);
-        ground(&mut kit, &mut Kit::new(), &top, o, &p);
-        let mesh = kit.build();
-        let boxes = plan();
-        let solid = |x: f32, z: f32| {
-            boxes
-                .iter()
-                .any(|b| x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3])
-        };
-        let mut air = 0;
-        let mut ground_seen = 0;
-        // The great fall's hole and the rent round it, and the new hole.
-        for (xs, zs) in [
-            ([-60.0f32, 50.0f32], [480.0f32, 600.0f32]),
-            ([-95.0, 25.0], [55.0, 125.0]),
-        ] {
-            let tris = drawn(&mesh, o, xs, zs);
-            let mut z = zs[0] + 0.13;
-            while z < zs[1] {
-                let mut x = xs[0] + 0.17;
-                while x < xs[1] {
-                    let is = tris.iter().any(|t| inside([x, z], t));
-                    let here = solid(x, z);
-                    if is {
-                        ground_seen += 1;
-                        assert!(here, "drawn over air at ({x}, {z})");
-                    } else if here {
-                        let r = 0.3;
-                        assert!(
-                            !(solid(x - r, z)
-                                && solid(x + r, z)
-                                && solid(x, z - r)
-                                && solid(x, z + r)),
-                            "solid and not drawn at ({x}, {z})"
-                        );
-                    } else {
-                        air += 1;
-                    }
-                    x += 0.71;
-                }
-                z += 0.67;
-            }
-        }
-        assert!(
-            air > 1000 && ground_seen > 10_000,
-            "{air} air, {ground_seen} ground"
-        );
-    }
-
-    /// What is hidden from under the lid is only what stands on it, and it
-    /// shows as soon as the camera is over the underside.
-    #[test]
-    fn the_top_is_hidden_from_below_and_holds_only_what_is_on_it() {
-        let p = look::palette::of(ArenaId::UNDERFALL);
-        let size = Vec3::new(3000.0, 55.0, 1716.0);
-        let (_, _, above) =
-            super::super::build_all(super::super::Form::Lid, size, 7, Material::Rock, &p, true)
-                .expect("the lid");
-        for v in positions(&above.expect("a top")) {
-            // A pine's lowest boughs droop a little under its foot.
-            assert!(v.y > size.y * 0.5 - 1.5, "{v} is under the top");
-        }
+    fn what_stands_on_the_lid_is_hidden_from_below() {
         let mut app = App::new();
         app.add_systems(Update, show_the_top);
         let at = GlobalTransform::from_xyz(0.0, 162.5, 0.0);

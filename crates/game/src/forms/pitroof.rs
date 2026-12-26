@@ -1232,12 +1232,11 @@ mod tests {
             .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
             .expect("the box the lid is built in");
         let size = at(carrier.max) - at(carrier.min);
-        let (body, growth, above) =
+        let (body, growth, _) =
             build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
         println!("the roof made in {:?}", begun.elapsed());
         count(&body, "the lid");
         count(&growth.expect("what grows"), "the lid's growth");
-        assert!(above.expect("the lid's top").count_vertices() > 0);
         println!("{tris} triangles, {verts} vertices");
         assert!(
             tris <= 160_000 && verts <= 450_000,

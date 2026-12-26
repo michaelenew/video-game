@@ -2734,7 +2734,7 @@ mod tests {
     /// a few metres, and every vertex of the body stays in the lid's volume.
     #[test]
     fn the_lid_is_cut_to_the_outline_and_stays_in_its_volume() {
-        use sim::underfall::layout::{SHELF_END_Z, SHELF_TOP, SHELF_UNDER, extras, land};
+        use sim::underfall::layout::{ROOF_TOP, SHELF_END_Z, SHELF_TOP, SHELF_UNDER, extras, land};
         let p = look::palette::of(ArenaId::UNDERFALL);
         let carrier = lid_boxes()
             .into_iter()
@@ -2760,8 +2760,8 @@ mod tests {
             .iter()
             .map(|&(x, z)| [x as f32, z as f32])
             .collect();
-        let (lo, hi) = (SHELF_UNDER as f32 - o.y, SHELF_TOP as f32 - o.y);
-        let ground = summit::Top::new();
+        let (lo, hi) = (SHELF_UNDER as f32 - o.y, ROOF_TOP as f32 - o.y);
+        let ground = summit::Top::of(ROOF_TOP as f32);
         let mut deepest = 0.0f32;
         for q in &ps {
             let v = Vec3::from(*q);
@@ -2773,6 +2773,13 @@ mod tests {
                 lo - 2.0
             } else {
                 lo - 0.3 - pitroof::DOWN
+            };
+            // The wall round the great fall's hole also goes on up through
+            // the ten metres of ground over the roof, to the bowl's grass.
+            let hi = if by_the_fall {
+                SHELF_TOP as f32 - o.y
+            } else {
+                hi
             };
             assert!(
                 v.y >= lo - 1e-3 && v.y <= hi + 1e-3,
