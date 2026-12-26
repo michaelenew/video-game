@@ -140,12 +140,7 @@ fn a_thralls_bite_hurts_a_bred_creature() {
     no_one_else(&mut w);
     let m = stand(&mut w, HUNTER, 25);
     let before = hp(&w, HUNTER);
-    let feet = V3::new(
-        m.x,
-        w.terrain()
-            .floor_below(V3::new(m.x, m.y, m.z)),
-        m.z,
-    );
+    let feet = V3::new(m.x, w.terrain().floor_below(V3::new(m.x, m.y, m.z)), m.z);
     let mut th = Effect::pool(
         0,
         Class::BloodMage,
@@ -337,12 +332,7 @@ fn the_shadows_way_home_cuts_a_bred_creature_once() {
     no_one_else(&mut w);
     let m = stand(&mut w, HUNTER, 30);
     let before = hp(&w, HUNTER);
-    let at = V3::new(
-        m.x,
-        w.terrain()
-            .floor_below(V3::new(m.x, m.y, m.z)),
-        m.z,
-    );
+    let at = V3::new(m.x, w.terrain().floor_below(V3::new(m.x, m.y, m.z)), m.z);
     put_the_shadow_at(
         &mut w,
         at,
@@ -374,8 +364,7 @@ fn the_shadows_copy_of_her_swing_hurts_a_bred_creature() {
     let before = hp(&w, HUNTER);
     let at = V3::new(
         m.x.sub(Fx::from_int(2)),
-        w.terrain()
-            .floor_below(V3::new(m.x, m.y, m.z)),
+        w.terrain().floor_below(V3::new(m.x, m.y, m.z)),
         m.z,
     );
     put_the_shadow_at(&mut w, at, Ghost::Waiting);
