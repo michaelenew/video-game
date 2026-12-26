@@ -233,8 +233,9 @@ fn the_ridges_are_high_uneven_and_steep_on_every_line_out() {
         "ridges over {} lines out: {lo:.0} m, median {mid:.0}, {hi:.0}",
         tops.len()
     );
-    assert!((80.0..=120.0).contains(&mid), "median {mid}");
-    assert!(hi < 190.0 && hi > 120.0);
+    // Sixty to a hundred and forty, about a hundred in the middle of them.
+    assert!(lo > 55.0 && (90.0..=110.0).contains(&mid), "{lo} {mid}");
+    assert!(hi < 165.0 && hi > 120.0, "{hi}");
 }
 
 /// Flood the walkable land from the camp on a one-metre grid: up only onto
