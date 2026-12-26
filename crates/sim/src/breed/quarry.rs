@@ -348,12 +348,34 @@ const BURIED: Pose = [
     at(-60, -110, 0),
     at(-90, -130, 0),
 ];
-const LOOMS: Pose = [
-    at(0, -40, 0),
-    at(-60, 130, 0),
-    at(60, 210, 0),
-    at(170, 130, 0),
-];
+/// **Up, and coiled**: leant back and bent to one side, its end brought round
+/// the other way and hanging over whoever it is after. A post seen end-on is a
+/// stick; this shows its curve from where he stands. `far` is how far off it
+/// takes him to be, and `f` the frame of standing there, over which the bend
+/// goes across to the other side and back.
+fn looms(far: Fx, f: i32) -> Pose {
+    // Held at each side for a while, not swung through like a metronome.
+    let bend = cos_turns(Fx::ratio(f % COILS, COILS))
+        .mul(fx(3, 2))
+        .max(Fx::ONE.neg())
+        .min(Fx::ONE);
+    let bob = sin_turns(Fx::ratio(f % 97, 97));
+    // Short of him, so its end is in front of his eyes and not over his head.
+    let out = far.mul(fx(13, 20)).max(fx(12, 1)).min(fx(20, 1));
+    [
+        ROOT,
+        V3::new(fx(-4, 1), fx(13, 1), bend.mul(fx(10, 1))),
+        V3::new(out.mul(fx(7, 20)), fx(17, 1), bend.mul(fx(15, 2))),
+        V3::new(out, fx(17, 2).add(bob), bend.mul(fx(-7, 2))),
+    ]
+}
+/// Where every pose of it that stands starts from: under the floor.
+const ROOT: V3 = at(0, -40, 0);
+/// Frames it takes to coil across and back.
+const COILS: i32 = 190;
+/// How fast its end draws in and out after him while it stands there, metres
+/// a frame: it does not leap to somebody else.
+const FOLLOWS: Fx = fx(1, 10);
 const REARS: Pose = [
     at(0, -40, 0),
     at(-90, 150, 0),
@@ -380,7 +402,7 @@ fn downed(far: Fx) -> Pose {
     // either way.
     let over = fx(31, 1).sub(out).max(Fx::ZERO);
     [
-        LOOMS[0],
+        ROOT,
         V3::new(
             out.mul(fx(1, 20)),
             fx(10, 1).add(over.mul(fx(3, 10))),
@@ -415,36 +437,38 @@ fn pose(s: &Stage) -> Pose {
     let sway = |every: i32, by: Fx| sin_turns(Fx::ratio(f % every, every)).mul(by);
     match s.doing {
         Doing::Under => BURIED,
-        Doing::Burst => mixed(&BURIED, &LOOMS, to(t::quarry_warns(), BREAKS)),
-        Doing::Dive => mixed(&LOOMS, &BURIED, to(0, DIVES)),
-        Doing::Loom => {
-            let mut p = LOOMS;
-            p[2].z = sway(150, fx(3, 1));
-            p[3].z = sway(150, fx(5, 1)).neg();
-            p[3].y = p[3].y.add(sway(97, fx(2, 1)));
-            p
-        }
+        Doing::Burst => mixed(&BURIED, &looms(s.far, 0), to(t::quarry_warns(), BREAKS)),
+        Doing::Dive => mixed(&looms(s.far, 0), &BURIED, to(0, DIVES)),
+        Doing::Loom => looms(s.far, f),
         Doing::Slam => {
             let rear = t::quarry_rear();
             let down = downed(s.far);
             if f < rear {
                 // Up in the first half, and hanging there.
-                mixed(&LOOMS, &REARS, to(0, rear * 2 / 3))
+                mixed(&looms(s.far, 0), &REARS, to(0, rear * 2 / 3))
             } else if f < rear + STRIKES {
                 // Faster and faster.
                 let k = Fx::ratio(f - rear, STRIKES);
                 mixed(&REARS, &down, k.mul(k))
             } else {
-                mixed(&down, &LOOMS, to(rear + STRIKES + t::quarry_down(), RISES))
+                mixed(
+                    &down,
+                    &looms(s.far, 0),
+                    to(rear + STRIKES + t::quarry_down(), RISES),
+                )
             }
         }
         Doing::Sweep => {
             let cock = t::quarry_cocks();
             if f < cock {
-                mixed(&LOOMS, &swung(&LOW, DRAWN), to(0, cock * 2 / 3))
+                mixed(&looms(s.far, 0), &swung(&LOW, DRAWN), to(0, cock * 2 / 3))
             } else {
                 let turn = DRAWN.sub(DRAWN.add(DRAWN).mul(to(cock, SWINGS)));
-                mixed(&swung(&LOW, turn), &LOOMS, to(cock + SWINGS, RISES))
+                mixed(
+                    &swung(&LOW, turn),
+                    &looms(s.far, 0),
+                    to(cock + SWINGS, RISES),
+                )
             }
         }
         Doing::Held => {
@@ -771,7 +795,7 @@ pub fn step(l: &mut Live, fighters: &[V3], floor: impl Fn(V3) -> Fx) -> Option<(
             if let Some(him) = him {
                 let (aim, _) = aimed(root, him);
                 let far = wide_flat_dist(root, him);
-                tail.now.aim = aim;
+                (tail.now.aim, tail.now.far) = (aim, far);
                 // To a good way off him, and up.
                 if far > t::quarry_comes_up() {
                     let step = t::quarry_swims().mul(crate::DT);
@@ -793,6 +817,8 @@ pub fn step(l: &mut Live, fighters: &[V3], floor: impl Fn(V3) -> Fx) -> Option<(
                 let off = crate::math::wrap_turns(aim.sub(tail.now.aim));
                 let most = t::quarry_turns().mul(crate::DT);
                 tail.now.aim = tail.now.aim.add(off.max(most.neg()).min(most));
+                let nearer = far.sub(tail.now.far).max(FOLLOWS.neg()).min(FOLLOWS);
+                tail.now.far = tail.now.far.add(nearer);
                 if f > t::quarry_looms() && tail.spent == 0 {
                     let gone = wide_flat_dist(root, him) > t::quarry_reach().add(fx(8, 1));
                     // Near its root a blow down does not reach him.
@@ -810,8 +836,9 @@ pub fn step(l: &mut Live, fighters: &[V3], floor: impl Fn(V3) -> Fx) -> Option<(
                         _ => next,
                     };
                     tail.twice = next == last;
-                    tail.now.far = far;
                     tail.turn_to(next);
+                    // After the turn, so the pose it leaves is the one seen.
+                    tail.now.far = far;
                     l.struck = 0;
                 }
             }
