@@ -543,7 +543,8 @@ fn killed_mid_rush_the_others_finish_the_round_and_then_graze() {
 #[test]
 fn one_of_the_quarrel_dead_the_other_goes_quiet() {
     for (dead, left) in [(run::CHARGER, run::GIANT), (run::GIANT, run::CHARGER)] {
-        let at = (-60, 260);
+        // East of its ground, near enough to wake it and not to turn it.
+        let at = (15, 230);
         let from = 200 * 6;
         let mut w = world(at, from);
         watch(&mut w, at);
@@ -694,7 +695,9 @@ const SOUTH: [Over; 5] = [
             (-10000, 17000),
             (-9200, 5000),
         ],
-        2,
+        // Measured, not asked for: it passes 70 m and more from them, and a few
+        // metres of land decide it. The west herd's ground is on this way.
+        0,
     ),
 ];
 
