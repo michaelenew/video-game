@@ -1,7 +1,5 @@
-//! **Two signs over a course's targets** (`sim::targets`), the plainest thing
-//! that shows them until the targets' own drawing does: a red cross over the
-//! wrong one, and over every target of a section that runs out of time, a bar
-//! with what is left of it.
+//! **A sign over a course's targets** (`sim::targets`): over every target of a
+//! section that runs out of time, a bar with what is left of it.
 //!
 //! Drawn as gizmos from the snapshot each frame: nothing is spawned, kept or
 //! warmed.
@@ -40,21 +38,12 @@ fn draw(sim: Res<Sim>, cameras: Query<&GlobalTransform, With<MainCamera>>, mut g
             c.pos.y.to_f32_for_render(),
             c.pos.z.to_f32_for_render(),
         );
-        let (w, h) = (target.size[0] as f32 / 100.0, target.size[1] as f32 / 100.0);
+        let h = target.size[1] as f32 / 100.0;
         // Before the board, not inside it.
         let near = (eye.translation() - at).normalize_or_zero() * 0.5;
-        if target.wrong() {
-            let mid = at + Vec3::Y * h * 0.5 + near;
-            let red = Color::srgb(1.0, 0.08, 0.05);
-            // Three lines side by side: a cross thick enough to read far off.
-            for k in [-1.0f32, 0.0, 1.0] {
-                let off = up * (k * 0.04);
-                for side in [-1.0f32, 1.0] {
-                    let arm = right * w * 0.6 * side + up * w * 0.6;
-                    gizmos.line(mid - arm + off, mid + arm + off, red);
-                }
-            }
-        } else if let Some((left, all)) = time {
+        if !target.wrong()
+            && let Some((left, all)) = time
+        {
             let share = left as f32 / all.max(1) as f32;
             let colour = if share > 0.35 {
                 Color::srgb(1.0, 0.95, 0.6)
