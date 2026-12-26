@@ -241,9 +241,9 @@ fn fall(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>
     let white = smoothstep(0.58 - 0.12 * broken, 0.70 - 0.04 * broken, lumps) * smoothstep(0.1, 1.2, d);
     rgb = mix(rgb, n.fall_white.rgb, white);
     // Whole and nearly solid as it goes over, then thinner and thinner.
-    var a = mix(0.93 - 0.35 * smoothstep(2.0, 24.0, d), 0.96, white);
+    var a = mix(0.93 - 0.24 * smoothstep(3.0, 28.0, d), 0.96, white);
     a *= 1.0 - 0.25 * smoothstep(6.0, 30.0, d);
-    let torn = smoothstep(1.5, 26.0, d);
+    let torn = smoothstep(3.0, 32.0, d);
     a *= 1.0 - torn * (1.0 - smoothstep(0.38, 0.62, lumps));
     let side = 1.0 - abs(own.x);
     a *= smoothstep(0.0, 0.14, side + 0.5 * (strand - 0.5) * smoothstep(0.0, 2.0, d));

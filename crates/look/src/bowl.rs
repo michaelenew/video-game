@@ -268,10 +268,16 @@ pub fn ground(k: Kind, own: f32, face: f32) -> [f32; 3] {
     times(base, 1.0 + apart * (own - 0.5) + 0.02 * (face - 0.5))
 }
 
-/// **The earth round a hole**: three browns by the clod (`own`, `face`, 0
-/// to 1), damp and dark toward the edge, `off` metres outside it.
-pub fn torn(off: f32, own: f32, face: f32) -> [f32; 3] {
-    let n = (0.55 * own + 1.45 * face).fract();
+/// **The earth round a hole**, under its clods: one brown, damp and dark
+/// toward the edge, `off` metres outside it.
+pub fn torn(off: f32) -> [f32; 3] {
+    let damp = 1.0 - ((off - 0.6) / 1.4).clamp(0.0, 1.0);
+    blend(TORN, DAMP, 0.7 * damp)
+}
+
+/// **A clod of it**, `back` metres from the edge: one of three browns by its
+/// number `n` (0 to 1), damp near the lip.
+pub fn clod(back: f32, n: f32) -> [f32; 3] {
     let c = if n < 0.34 {
         TORN_DARK
     } else if n < 0.76 {
@@ -279,8 +285,8 @@ pub fn torn(off: f32, own: f32, face: f32) -> [f32; 3] {
     } else {
         TORN_PALE
     };
-    let damp = 1.0 - ((off - 0.4 - 1.2 * own) / 0.6).clamp(0.0, 1.0);
-    times(blend(c, DAMP, 0.8 * damp), 0.95 + 0.1 * face)
+    let damp = 1.0 - ((back - 0.3) / 1.0).clamp(0.0, 1.0);
+    blend(c, DAMP, 0.6 * damp)
 }
 
 /// What is asked of a face of the walls.
