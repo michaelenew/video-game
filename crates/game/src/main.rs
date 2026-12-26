@@ -293,6 +293,12 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     if opts.flag("--cart") && !opts.flag("--quarry") {
         return cart_world(opts, dummy);
     }
+    // `--scene [luck]`: the intro's fight playing itself, every seat pressed
+    // by `sim::scene`'s players.
+    if opts.flag("--scene") {
+        let luck = opts.value("--scene").and_then(|n| n.parse().ok());
+        return World::intro_scene(luck.unwrap_or(sim::scene::SHOWN));
+    }
     // `--quarry [metres]`: the quarry's tail alone on flat ground, player one
     // that far from where it lies.
     if opts.flag("--quarry") && !opts.flag("--heave") {
@@ -2684,11 +2690,14 @@ struct Scripted(
     hunt::Hunter,
     Option<hunt::quarry::QuarryPlan>,
     Vec<hunt::quarry::QuarryPlan>,
+    /// `--scene`'s eight players.
+    Option<sim::scene::Crew>,
 );
 
 impl Default for Scripted {
     fn default() -> Self {
-        Scripted(hunt::Hunter::new(0), None, Vec::new())
+        let crew = platform::flag("--scene").then(sim::scene::Crew::new);
+        Scripted(hunt::Hunter::new(0), None, Vec::new(), crew)
     }
 }
 
@@ -9039,6 +9048,15 @@ fn tick_sim(
             // reusing a sample across them smears a four-frame press into
             // whatever the frame rate happened to be -- which makes two
             // runs of the same script diverge.
+            // `--scene`: every seat's script, read off the world before this
+            // frame is made.
+            let scene_hands = scripted.3.as_mut().map(|crew| {
+                // A restart is the scene from the top.
+                if sim.cur.frame == 0 {
+                    *crew = sim::scene::Crew::new();
+                }
+                crew.inputs(&sim.cur)
+            });
             let crew = demo_mode()
                 .then(|| crew_hands(&mut scripted.2, &sim.cur))
                 .flatten();
@@ -9108,6 +9126,12 @@ fn tick_sim(
                     pair = hands;
                 }
                 quarry::follow(&mut look, pair[0], &sim.cur);
+            }
+            // The intro's scene presses every seat, and the camera turns
+            // with the recruit's look.
+            if let Some(hands) = scene_hands {
+                pair = hands;
+                look.follow(pair[0]);
             }
             // **One keyboard readies both seats**: player two, or the dummy,
             // is in this room, and a dummy cannot press Enter.
@@ -9657,7 +9681,7 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     if let Some(input) = shot_press(w) {
         return input;
     }
-    let Scripted(hunter, tail, _) = scripted;
+    let Scripted(hunter, tail, ..) = scripted;
     // The quarry's tail has a plan of its own (`hunt::quarry`).
     if quarry::of(w).is_some() {
         // `SHOT_STAND=<n>`: he stands where he is till frame n, for a film of
