@@ -7413,3 +7413,13 @@ pub fn twin_out() -> u16 {
 pub fn twin_linger() -> u16 {
     oven::scalar(Scalar::TwinLinger).max(0) as u16
 }
+
+/// A plate coming off takes of its health.
+pub fn quarry_plate_takes() -> i32 {
+    oven::scalar(Scalar::QuarryPlateTakes)
+}
+
+/// A blow on a cracked plate opens it this far.
+pub fn quarry_blow_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
+}

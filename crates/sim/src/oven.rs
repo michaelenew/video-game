@@ -1931,6 +1931,8 @@ scalars! {
     // the rest of its numbers are its move row.
     TwinOut,          "Dual mage", "Twin lance, thrusts out to its end in (frames)", Frames, 1, 12;
     TwinLinger,       "Dual mage", "Twin lance, unravels over (frames)",             Frames, 0, 120;
+    QuarryPlateTakes,      "The quarry's tail", "A plate coming off takes of its health", Int, 0, 30000;
+    QuarryBlowOpens,       "The quarry's tail", "A blow on a cracked plate opens it this far (x)", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------
