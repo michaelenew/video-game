@@ -4,6 +4,8 @@
 #
 #   ./scripts/seed-target.sh          # before a build: main's to this worktree
 #   ./scripts/seed-target.sh --give   # after one: this worktree's to main
+#   ./scripts/seed-target.sh --to D   # this checkout's to D/target, release only
+#                                     # (scripts/game-bin.sh: the picture builds)
 #
 # scripts/cargo.sh runs both for you. `--give` is what makes a cold build
 # happen once: whoever pays for it leaves it in the main checkout, and the next
@@ -40,15 +42,21 @@
 # checkout, outside git, or with CARGO_TARGET_DIR set.
 set -uo pipefail
 
-[ -z "${CARGO_TARGET_DIR:-}" ] || exit 0
+aside=""
+[ "${1:-}" = --to ] && aside=${2:?where to}
+[ -n "$aside" ] || [ -z "${CARGO_TARGET_DIR:-}" ] || exit 0
 here=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 gitdir=$(cd "$(git rev-parse --git-dir)" && pwd -P) || exit 0
 common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 0
-[ "$gitdir" != "$common" ] || exit 0
+[ -n "$aside" ] || [ "$gitdir" != "$common" ] || exit 0
 main=$(dirname "$common")
 [ -f "$here/Cargo.lock" ] || exit 0
 giver=$main taker=$here
 [ "${1:-}" = --give ] && giver=$here taker=$main
+if [ -n "$aside" ]; then
+  giver=$here taker=$aside
+  mkdir -p "$taker/target"
+fi
 [ -d "$giver/target" ] || exit 0
 
 # Registry packages: every name Cargo.lock gives a `source`, less every name
@@ -129,6 +137,7 @@ trap '[ -z "$stage" ] || rm -rf "$stage"' EXIT
 # Few processes, many files each: there are some 1,700 units.
 wasm=wasm32-unknown-unknown
 profiles=(release debug "$wasm/debug" wasm-release "$wasm/wasm-release")
+[ -z "$aside" ] || profiles=(release)
 for profile in "${profiles[@]}"; do
   from="$giver/target/$profile/build"
   to="$taker/target/$profile/build"
