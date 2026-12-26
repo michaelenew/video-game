@@ -2802,7 +2802,21 @@ pub fn lever_to(who: usize, aimed: Path, pvp: bool, scene: &Scene) -> Lever {
     let Some(met) = met else {
         let go = way.len().min(t::lever_bare());
         let at = phase_to(who, dir, go, scene);
-        let perch = lever_footing(feet, at, scene);
+        let mut perch = lever_footing(feet, at, scene);
+        // Not where somebody already stands (a friend, or anyone in a place
+        // with no fighting): two bodies in one spot push each other apart, and
+        // on a narrow top that was off it. Short of them, on her side.
+        let wide = t::body_radius().add(t::body_radius());
+        let there = scene.players.iter().enumerate().find(|(i, p)| {
+            *i != who
+                && p.health > 0
+                && p.pos.sub(perch).flat_len().raw() < wide.raw()
+                && p.pos.y.sub(perch.y).abs().raw() < t::body_height().raw()
+        });
+        if let Some((_, them)) = there {
+            let short = them.pos.sub(flat.scale(wide));
+            perch = lever_footing(feet, V3::new(short.x, perch.y, short.z), scene);
+        }
         let ahead = perch.add(flat.scale(t::lever_close()));
         return Lever {
             perch,
