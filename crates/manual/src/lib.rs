@@ -1258,7 +1258,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_FILM=<from>,<to>,<step>",
-                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title and in the log, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_PATH=<file>",
+                "Walk player one along a path already walked, a line a simulation frame: x y z yaw pitch, the feet in map metres and the look in radians, laid over each frame after it is run. With SHOT_FILM it films a climb the simulation made elsewhere. A capture hook only, as SHOT_AT is.",
             ),
             e(
                 "SHOT_SLOW=<n>[,<from>]",
