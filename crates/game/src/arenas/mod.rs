@@ -372,12 +372,13 @@ pub fn dress(
     };
     let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
+    let (dome, dome_sun) = storey.dome(arena.id, sky);
     sky::raise(
         &mut commands,
         &mut meshes,
         &mut standard,
-        sky,
-        sun_at,
+        &dome,
+        dome_sun.unwrap_or(sun_at),
         Scenery,
     );
     // How far the eye is let see, which this arena's sky decides.
@@ -410,7 +411,9 @@ pub fn dress(
     for mut light in &mut suns {
         *light = Transform::from_translation(sun_at).looking_at(Vec3::ZERO, Vec3::Y);
     }
-    if storey.bowl() {
+    // **What is seen from both storeys**: the holes' torn walls, and the
+    // clouds in the sky through them.
+    if sim::underfall::is(arena.id) && sim::atlas::of(arena.id).upper.is_some() {
         let mut materials = Materials {
             standard: &mut standard,
             paint: &mut paints,
@@ -425,12 +428,13 @@ pub fn dress(
             Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
             Scenery,
         );
+        let day = look::skies::bowl().resolved();
         crate::scale::bowl_clouds(
             &mut commands,
             &mut meshes,
             &mut materials,
-            &look.palette,
-            sky.horizon,
+            &look::palette::Palette::under(&day),
+            day.horizon,
             Scenery,
         );
     }

@@ -111,7 +111,26 @@ impl Plugin for LightPlugin {
             shadows_enabled: false,
             ..default()
         })
-        .add_systems(Update, (clock, crate::forms::summit::show_the_top));
+        .add_systems(
+            Update,
+            (clock, day_down, crate::forms::summit::show_the_top),
+        );
+    }
+}
+
+/// The daylight painted down the holes, seen from the pit only.
+#[derive(Component)]
+pub struct DayDown;
+
+/// Hide it while the eye is over the bowl.
+fn day_down(storey: Res<crate::storey::Storey>, mut lit: Query<&mut Visibility, With<DayDown>>) {
+    let want = if storey.bowl() {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut shown in &mut lit {
+        shown.set_if_neq(want);
     }
 }
 
@@ -449,6 +468,16 @@ pub fn spawn(
     palette: &Palette,
 ) {
     use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER};
+    // **All of it is the day as the pit sees it** ([`DayDown`]): from over a
+    // hole the day is the day, and this painted light is not there.
+    let parent = commands
+        .spawn((
+            Transform::default(),
+            Visibility::default(),
+            ChildOf(parent),
+            DayDown,
+        ))
+        .id();
     let (under, top) = (SHELF_UNDER as f32, SHELF_TOP as f32);
     // The pool is seen from above only; the shaft from outside and inside,
     // by its faces' own winding (inward), so it is one layer of haze deep

@@ -50,6 +50,25 @@ impl Storey {
         }
     }
 
+    /// **The dome over an arena**, `sky` its air's: over the Underfall it is
+    /// the day's from both storeys, since the pit sees it only through the
+    /// holes, and it is the same sky the bowl has. The distances stay the
+    /// air's.
+    pub fn dome(self, arena: sim::arena::ArenaId, sky: &look::Sky) -> (look::Sky, Option<Vec3>) {
+        if !sim::underfall::is(arena) {
+            return (*sky, None);
+        }
+        let day = look::skies::bowl().resolved();
+        (
+            look::Sky {
+                reach: sky.reach,
+                fog_from: sky.fog_from,
+                ..day
+            },
+            Some(Vec3::from(look::skies::BOWL_SUN)),
+        )
+    }
+
     /// What fills the shadows: the palette's own, but in the bowl.
     pub fn shade(self, arena: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
         if self.bowl {

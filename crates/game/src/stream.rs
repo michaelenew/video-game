@@ -203,6 +203,11 @@ pub struct Stream {
     /// The water of a roofed place, which the crystals light
     /// (`look::crystal::WATER_LIGHT`).
     cave_water: Option<Handle<StandardMaterial>>,
+    /// The pit's open water, where the bowl lies over it: its own, since
+    /// seen from over it it is dimmed and the bowl's river is not.
+    deep_water: Option<Handle<StandardMaterial>>,
+    /// For which storey, and which waters, they were last dimmed.
+    water_dim: Option<(bool, (bool, bool))>,
     /// One tile's water surface, shared by every tile that has water.
     pond: Option<Handle<Mesh>>,
     /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
@@ -227,6 +232,8 @@ pub struct Stream {
     bowl_look: Option<PlaceLook>,
     /// Which storey and which hole's window the loaded set was chosen for.
     seen: (bool, Option<(i32, i32)>),
+    /// What stands round the holes, as the pit sees it.
+    rim_growth: Option<crate::growth::Layers>,
     /// What grows in the bowl (`crate::bowl_trees`).
     bowl_growth: Option<crate::growth::Layers>,
     /// The dens its kinds leave at home (`crate::marks`).
@@ -342,6 +349,7 @@ impl Stream {
             white: self.white.take(),
             ground: self.ground.take(),
             water: self.water.take(),
+            deep_water: self.deep_water.take(),
             cave_water: self.cave_water.take(),
             pond: self.pond.take(),
             cover: std::mem::take(&mut self.cover),
@@ -516,6 +524,32 @@ pub fn stream(
             root
         }
     };
+    // The pit's water seen from over it is down in the dark, and gives no
+    // light of its own: it is not paint, so it is dimmed here.
+    let waters = (st.deep_water.is_some(), st.cave_water.is_some());
+    if atlas.upper.is_some() && st.water_dim != Some((storey.bowl(), waters)) {
+        st.water_dim = Some((storey.bowl(), waters));
+        let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
+        let l = look::tint::linear(look::crystal::LIGHT);
+        let k = if storey.bowl() { 0.10 } else { 1.0 };
+        let glows = if storey.bowl() {
+            0.008
+        } else {
+            look::crystal::WATER_LIGHT
+        };
+        // The bowl's own river is the open water: only where it is the eye
+        // above, so the open water is dimmed by its tile (`pond`).
+        for (water, lit) in [(&st.deep_water, 0.0), (&st.cave_water, glows)] {
+            if let Some(m) = water.as_ref().and_then(|h| materials.standard.get_mut(h)) {
+                m.base_color = Color::srgba(c[0] * k, c[1] * k, c[2] * k, 0.78);
+                m.emissive = LinearRgba::rgb(l[0] * lit, l[1] * lit, l[2] * lit);
+                // And none of the day's sun glints off it.
+                let over = k < 1.0;
+                m.reflectance = if over { 0.0 } else { 0.6 };
+                m.perceptual_roughness = if over { 1.0 } else { 0.15 };
+            }
+        }
+    }
     let pit = match st.pit {
         Some(pit) => pit,
         None => {
@@ -974,6 +1008,26 @@ pub fn stream(
     if !storey.bowl()
         && let Some(mut layers) = st.bowl_growth.take()
     {
+        layers.clear(&mut commands);
+    }
+    // From the pit, only what stands round a hole's brink, against the sky.
+    if !storey.bowl() && atlas.upper.is_some() {
+        let layers = st
+            .rim_growth
+            .get_or_insert_with(|| crate::growth::Layers::bowl(crate::bowl_trees::rim(atlas)));
+        behind |= crate::growth::update(
+            &mut commands,
+            &mut meshes,
+            layers,
+            root,
+            materials.paint,
+            &mut windows,
+            at,
+            &started,
+            pace,
+            BUILD_BUDGET_MS,
+        );
+    } else if let Some(mut layers) = st.rim_growth.take() {
         layers.clear(&mut commands);
     }
     if storey.bowl() && atlas.upper.is_some() {
@@ -1647,7 +1701,13 @@ fn pond(
             })
         })
     } else {
-        st.water.get_or_insert_with(|| {
+        // Under the bowl the pit's open water is kept apart from the river.
+        let kept = if atlas.upper.is_some() && !upper {
+            &mut st.deep_water
+        } else {
+            &mut st.water
+        };
+        kept.get_or_insert_with(|| {
             let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
             materials.standard.add(StandardMaterial {
                 base_color: Color::srgba(c[0], c[1], c[2], 0.78),
@@ -1868,7 +1928,7 @@ fn bowl_trunk(atlas: &Atlas, i: usize) -> bool {
 
 /// How far under a hole, flat from its middle, the pit is drawn from above,
 /// and how far round its torn edge the bowl is from below.
-const UNDER_HOLE: f32 = 230.0;
+const UNDER_HOLE: f32 = 340.0;
 const RIM_SEEN: f32 = 30.0;
 
 /// **Is a box drawn from where the eye is**, by its storey: its own storey's

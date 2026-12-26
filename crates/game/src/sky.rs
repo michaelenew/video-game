@@ -248,7 +248,8 @@ pub fn weather(
     let t = step as f32 / 50.0;
     let sky = storey.sky(home).toward(storey.sky(other), t);
     let sun = storey.sun(home).lerp(storey.sun(other), t);
-    meshes.insert(&mesh.0, self::dome(&sky, sun));
+    let (over, over_sun) = storey.dome(home, &sky);
+    meshes.insert(&mesh.0, self::dome(&over, over_sun.unwrap_or(sun)));
     // Under a roof the fog and the clear colour are the cave's, and the dome
     // keeps the sky for the holes (`look::cave::air`).
     let air = if storey.bowl() {

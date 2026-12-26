@@ -88,6 +88,7 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
             out.push(plant(Kind::Bush, at, size, tall, 0, g as u32 * 4001 + i));
         }
     }
+    out.extend(rim(atlas));
     // Stones turned out along the trail's sides.
     for (i, pair) in bowl::TRAIL.windows(2).enumerate() {
         let a = Vec2::new(pair[0].0 as f32, pair[0].1 as f32) / 100.0;
@@ -184,4 +185,40 @@ pub fn thicket(lo: Vec3, hi: Vec3, at: Vec3, palette: &look::Palette) -> Mesh {
     let mut kit = crate::forms::Kit::new();
     crate::forms::growth::draw(&mut kit, at, &p, palette);
     kit.build()
+}
+
+/// **What stands round the holes' brinks**: a few pines and bushes, far
+/// enough back that the edge is clear, near enough to be seen against the sky
+/// from the pit. Drawn only.
+pub fn rim(atlas: &Atlas) -> Vec<Plant> {
+    let mut out = Vec::new();
+    for (k, hole) in look::lightwell::holes().into_iter().enumerate() {
+        let line: Vec<Vec2> = hole.outline.iter().map(|&[x, z]| Vec2::new(x, z)).collect();
+        let middle = line.iter().copied().sum::<Vec2>() / line.len() as f32;
+        for (i, &p) in line.iter().enumerate() {
+            let n = (k * 1000 + i) as u32;
+            let h = |salt| hash01(n, salt, 181);
+            if h(1) > 0.55 {
+                continue;
+            }
+            let at = p + (p - middle).normalize_or_zero() * (2.5 + 4.0 * h(2));
+            if crate::bowl_holes::edge_off(at.x, at.y) < 1.5 {
+                continue;
+            }
+            let at = Vec3::new(at.x, height(atlas, at.x, at.y), at.y);
+            if h(3) > 0.6 {
+                out.push(plant(Kind::Tree, at, 0.25, 5.0 + 5.0 * h(4), 1, n));
+            } else {
+                out.push(plant(
+                    Kind::Bush,
+                    at,
+                    0.6 + 0.8 * h(4),
+                    0.8 + 0.9 * h(5),
+                    0,
+                    n,
+                ));
+            }
+        }
+    }
+    out
 }

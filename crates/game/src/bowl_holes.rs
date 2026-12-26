@@ -13,13 +13,11 @@ use sim::underfall::bowl;
 use crate::land::patches;
 use crate::shapes::hash01;
 
-/// The outlines of the two holes, metres.
+/// The outlines of the two holes, metres: the openings in the pit's roof,
+/// which are what a body falls through (`sim::underfall::bowl::cover` carries
+/// the grass up to them).
 fn outlines() -> [Vec<Vec2>; 2] {
-    [&bowl::FALL_HOLE[..], &bowl::NEW_HOLE[..]].map(|o| {
-        o.iter()
-            .map(|&(x, z)| Vec2::new(x as f32, z as f32) / 100.0)
-            .collect()
-    })
+    look::lightwell::holes().map(|h| h.outline.iter().map(|&[x, z]| Vec2::new(x, z)).collect())
 }
 
 /// How far outside an outline a point is, negative inside, metres.
@@ -38,9 +36,10 @@ fn outside(line: &[Vec2], p: Vec2) -> f32 {
     if within { -best } else { best }
 }
 
-/// What tears the edge: metres either way, at a few and at under one.
+/// What tears the edge: metres either way, at a few and at under one. Small,
+/// since a body stands on the ground to the roof's own edge.
 fn torn(x: f32, z: f32) -> f32 {
-    (patches(x, z, 5.0, 211) - 0.5) * 4.0 + (patches(x, z, 1.3, 213) - 0.5) * 1.4
+    (patches(x, z, 5.0, 211) - 0.5) * 1.2 + (patches(x, z, 1.3, 213) - 0.5) * 0.6
 }
 
 /// **How far a map point is outside the nearer hole's torn edge**, metres,
@@ -60,22 +59,20 @@ pub fn edge_off(x: f32, z: f32) -> f32 {
     d + torn(x, z)
 }
 
-/// The rings of a hole's wall: how far down, how far back from the edge it
-/// may break (metres), and its colour.
-const RINGS: [(f32, f32, [f32; 3]); 8] = [
+/// The rings of a hole's wall, from the turf down to the roof's rock: how
+/// far down, how far back from the edge it may break (metres), and its
+/// colour. Under these the pit's own roof is the wall.
+const RINGS: [(f32, f32, [f32; 3]); 6] = [
     (0.0, 0.0, [0.33, 0.33, 0.12]),
     (0.5, 0.3, [0.46, 0.30, 0.17]),
     (1.8, 0.9, [0.36, 0.23, 0.14]),
     (4.0, 1.4, [0.27, 0.19, 0.14]),
-    (9.0, 2.2, [0.19, 0.16, 0.16]),
-    (18.0, 2.8, [0.10, 0.09, 0.12]),
-    (32.0, 3.2, [0.045, 0.045, 0.075]),
-    (55.0, 3.4, [0.012, 0.016, 0.035]),
+    (7.5, 1.8, [0.19, 0.16, 0.16]),
+    (11.5, 1.6, [0.12, 0.11, 0.13]),
 ];
 
-/// The light a long way down.
-const GLOW: [f32; 3] = [0.10, 0.28, 0.52];
-const GLINT: [f32; 3] = [0.35, 0.70, 0.95];
+/// The dark at the bottom of everything.
+const ABYSS: [f32; 3] = [0.02, 0.045, 0.085];
 
 #[derive(Default)]
 struct Tris {
@@ -158,7 +155,8 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             let (c, d) = (point(i, r + 1), point(i + 1, r + 1));
             // The walls the sun reaches are those on the far side from it.
             let (_, out) = rim[i];
-            let lit = 1.0 + 0.25 * out.dot(Vec2::new(-0.57, -0.82)) * (1.0 - r as f32 / 7.0);
+            let lit = 1.0
+                + 0.25 * out.dot(Vec2::new(-0.57, -0.82)) * (1.0 - r as f32 / RINGS.len() as f32);
             for (k, half) in [[a, b, d], [a, d, c]].into_iter().enumerate() {
                 let tone = lit * (0.8 + 0.4 * hash01(i as u32, (r * 2 + k) as u32, seed + 2));
                 let top = shaded(RINGS[r].2, tone);
@@ -195,35 +193,6 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             tris.tri([c - along, tip, c + inward], [low; 3]);
             tris.tri([c + inward, tip, c + along], [top, low, top]);
         }
-        // The floor of the dark: black at the walls, the faint light in the
-        // middle.
-        let last = RINGS.len() - 1;
-        let deep = RINGS[last].2;
-        let (a, b) = (point(i, last), point(i + 1, last));
-        let y = height(middle) - RINGS[last].0;
-        let inner = |v: Vec3| {
-            let w = middle.lerp(v.xz(), 0.45);
-            Vec3::new(w.x, y, w.y)
-        };
-        let half = [0, 1, 2].map(|k| (deep[k] + GLOW[k]) * 0.5);
-        tris.tri([a, b, inner(b)], [deep, deep, half]);
-        tris.tri([a, inner(b), inner(a)], [deep, half, half]);
-        let heart = Vec3::new(middle.x, y, middle.y);
-        tris.tri([inner(a), inner(b), heart], [half, half, GLOW]);
-    }
-    // Glints of crystal far down.
-    for k in 0..60u32 {
-        let h = |salt| hash01(k, salt, seed + 7);
-        let (p, _) = rim[(h(1) * n as f32) as usize % n];
-        let at = middle.lerp(p, 0.15 + 0.75 * h(2));
-        let y = height(middle) - 30.0 - 23.0 * h(3);
-        let c = Vec3::new(at.x, y, at.y);
-        let s = 0.12 + 0.3 * h(4);
-        let glint = shaded(GLINT, 0.4 + 0.6 * h(5));
-        tris.tri(
-            [c - Vec3::X * s, c + Vec3::X * s, c + Vec3::Z * s * 1.8],
-            [glint; 3],
-        );
     }
     tris.mesh()
 }
@@ -243,6 +212,20 @@ pub fn spawn(
         cull_mode: None,
         ..default()
     });
+    // Under everything the pit is, the dark: a hole shows no sky where the
+    // pit is not drawn out to what it can see.
+    let mut floor = Tris::default();
+    let (w, e, s, n) = (-1200.0, 1200.0, -900.0, 1500.0);
+    let at = |x: f32, z: f32| Vec3::new(x, -12.0, z);
+    floor.tri([at(w, s), at(e, s), at(e, n)], [ABYSS; 3]);
+    floor.tri([at(w, s), at(e, n), at(w, n)], [ABYSS; 3]);
+    commands.spawn((
+        Mesh3d(meshes.add(floor.mesh())),
+        MeshMaterial3d(material.clone()),
+        Transform::from_translation(-origin),
+        bevy::pbr::NotShadowCaster,
+        scenery.clone(),
+    ));
     for (k, line) in outlines().iter().enumerate() {
         commands.spawn((
             Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16))),
