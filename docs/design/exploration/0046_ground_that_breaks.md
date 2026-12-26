@@ -140,7 +140,17 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - **Dust**: a low bank behind the head, thicker at the crown, a burst where the tail breaks out, puffs where great clods and trunks land. It is worked out from the record and the frame, so nothing is kept for it, and it never stands over the fighter. 40 to 50 us a picture to work out, 110 to 190 to put in the mesh (worst 450); nothing with no line.
 - **The tail gives way to the eye**: a piece of it between the camera and the fighter, or about the camera, is drawn see-through in its own colours, its cracks a step plainer. The camera is not moved, because aiming starts from it. Where it filled the screen with black it can now be fought through.
 - **The tail lies over a ridge** rather than through it, and its slam shakes whoever stands on raised ground (Creature).
-- **Not yet**: a slot instead of a hole where the tail is dragged fast; the collapse into the pit; pines that give way to the eye as the tail does; a replay of the scene.
+- **A slot where it is dragged**, below.
+- **Not yet**: the collapse into the pit; pines that give way to the eye as the tail does; a replay of the scene.
+
+## The slot, and the cart in it (2026-12-26)
+
+`0046_img/ride.mp4`, 10 seconds from the deck: the tail with two irons fast in it runs along the line, throwing earth and trees, and tows the cart with five lashed to it down the trench it leaves. `--heave --quarry --ride`.
+
+- **While the tail is out and moving, its hole is dragged after it**: 8 m wide, 2.25 m deep, bare earth. The record keeps where each hole was dragged to, 12 bytes for five. There is no clock in it: the slot comes up to the ground over the 9 m behind the root, so it is dug as the root goes and ends in a ramp wherever it is left. Every mover walks out of it anywhere, any way, in 2.5 s, without a jump.
+- **The cart lies on broken ground.** It used to slide through it at the old height. A plate's edge does not stop it; it comes up at 6 m/s at most and tips at a limited rate, so it pitches and rolls and does not jump. In the slot the plates are gone, so the slot is its road; on the bend it cuts the corner over the plates.
+- **Drawing it**: a stretch of ground remembers what was dug at each of its corners and asks again only where the digging is. The stretch being dug costs 2 ms to write again, others that move 0.6 to 1.2 as before.
+- **Not yet**: the tail runs on the spot at its line's end (told to Creature); the slot goes through the crossings as through anything else, 2.25 m deep.
 
 ## The fight on it, measured (2026-12-26, Creature)
 
