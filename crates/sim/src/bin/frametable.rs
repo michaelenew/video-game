@@ -11,9 +11,6 @@ use sim::class::ALL_CLASSES;
 use sim::moves;
 use sim::tuning as t;
 
-/// The blow the pops are worked out against to print them as multiples.
-const SHOWN_AS: i32 = 1000;
-
 /// The safe charge distance, for a move that charges: how much of the gap a
 /// walk closes over the longest hold, with a note on what the hold buys.
 
@@ -144,7 +141,13 @@ fn main() {
                 .iter()
                 .enumerate()
                 .filter(|(slot, m)| sim::moves::reaver::cashes(*slot as u8) && m.damage > 0)
-                .map(|(_, m)| format!("{} {}", m.name, Fx::from_int(m.damage).mul(full).to_int()))
+                .map(|(_, m)| {
+                    let whole = Fx::from_int(m.damage).mul(full).to_int();
+                    let pop =
+                        sim::pops::Pop::new(0, 1, m.damage, whole, t::mark_cap(), 0, Fx::ONE);
+                    let dealt = pop.map_or(whole, |p| m.damage + i32::from(p.total));
+                    format!("{} {dealt}", m.name)
+                })
                 .collect();
             println!(
                 "  tally: cap {}, one fades every {}f  |  her finishers cash it, {} a mark; full: {}, and staggers {}f",
@@ -156,19 +159,23 @@ fn main() {
             );
             // Spent marks pop after the blow (`sim::pops`): what each pop is,
             // as a multiple of the finisher.
-            let whole = Fx::from_int(SHOWN_AS).mul(full).to_int();
-            let pops = sim::pops::Pop::new(0, 1, SHOWN_AS, whole, t::mark_cap(), 0, Fx::ONE);
-            if let Some(pop) = pops {
-                let each: Vec<String> = (1..=t::mark_cap())
-                    .map(|k| format!("x{}", hundredths(Fx::ratio(pop.worth(k), SHOWN_AS))))
-                    .collect();
-                println!(
-                    "  pops: the blow x1, then a mark every {}f: {}  (a full tally's last x{} of its share)",
-                    t::mark_pop_gap(),
-                    each.join(" "),
-                    hundredths(t::mark_pop_fifth()),
-                );
-            }
+            let each: Vec<String> = (1..=t::mark_cap())
+                .map(|k| {
+                    let share =
+                        sim::shadow::cash_multiple(k).sub(sim::shadow::cash_multiple(k - 1));
+                    let share = if sim::shadow::full_tally(k) {
+                        share.mul(t::mark_pop_fifth())
+                    } else {
+                        share
+                    };
+                    format!("x{}", hundredths(share))
+                })
+                .collect();
+            println!(
+                "  pops: the blow x1, then a mark every {}f: {}",
+                t::mark_pop_gap(),
+                each.join(" "),
+            );
             println!(
                 "  copy: {}% from the field, {}% at her heel  |  turns to a body within reach + {}m",
                 percent(t::shadow_echo()),

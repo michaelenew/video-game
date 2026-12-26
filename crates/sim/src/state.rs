@@ -23496,9 +23496,7 @@ impl World {
             // Set popping once this animal is back in the world, below: with
             // no place free an older cash-in is paid out, maybe on this one.
             let pop = (marks > 0 && !guarded.turned())
-                .then(|| {
-                    pops::Pop::new(i, MAX_PLAYERS + slot, dealt, whole, marks, kept, pays)
-                })
+                .then(|| pops::Pop::new(i, MAX_PLAYERS + slot, dealt, whole, marks, kept, pays))
                 .flatten();
             if let Some(pop) = pop {
                 cashed_on_it[i] = Some(pop);
