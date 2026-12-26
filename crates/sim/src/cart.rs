@@ -411,11 +411,36 @@ impl World {
 
     /// The ground the cart itself lies on.
     fn ground_without_the_cart(&self) -> Terrain {
-        if self.valley.on {
+        let mut ground = if self.valley.on {
             self.valley_ground()
         } else {
             Terrain::bare(self.arena.get())
+        };
+        ground.now = self.frame;
+        ground
+    }
+
+    /// **The cart on broken ground** (`crate::heave`), a frame on: it lies on
+    /// the plates and in the slot as they are, coming up on to one and down
+    /// off it no quicker than so much a second, for it is long and heavy, and
+    /// a plate's edge is a cliff. Nothing of a plate stops it: what drags it
+    /// broke the ground, and drags it over. `was` is how it lay.
+    fn lie_on_broken_ground(&mut self, was: &Cart) {
+        if self.heave.line == 0 || !self.cart.there {
+            return;
         }
+        let mut ground = self.ground_without_the_cart();
+        ground.heave = self.heave;
+        let mut to = self.cart;
+        // Looked for from over the highest plate there is.
+        to.pos.y = to.pos.y.max(ground.relief_at(to.pos));
+        to.lie(&ground);
+        let toward = |from: i32, to: i32, most: i32| from + (to - from).clamp(-most, most);
+        let rides = t::cart_rides().mul(crate::DT).raw();
+        let tips = stored(t::cart_tips().mul(crate::DT)) as i32;
+        self.cart.pos.y = Fx::from_raw(toward(was.pos.y.raw(), to.pos.y.raw(), rides));
+        self.cart.pitch = toward(was.pitch as i32, to.pitch as i32, tips) as i16;
+        self.cart.roll = toward(was.roll as i32, to.roll as i32, tips) as i16;
     }
 
     /// A seat's word to the crew, obeyed if it is within reach of the thing.
@@ -593,6 +618,10 @@ impl World {
 
         if cart.vel != V3::ZERO || cart.turn != Fx::ZERO {
             let ground = self.ground_without_the_cart();
+            // On broken ground it goes as over the ground that was there.
+            if self.heave.line != 0 {
+                cart.lie(&ground);
+            }
             let mut next = cart;
             next.pos = next.pos.add(cart.vel.scale(dt));
             next.heading = wrap_turns(next.heading.add(cart.turn.mul(dt)));
@@ -605,6 +634,7 @@ impl World {
             }
         }
         self.cart = cart;
+        self.lie_on_broken_ground(&was);
         was
     }
 

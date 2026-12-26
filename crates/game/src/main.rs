@@ -350,6 +350,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // With `--quarry`, the quarry's tail goes along it, one player alone
         // with it unless another is asked for (`--p2`).
         if opts.flag("--quarry") {
+            // `--ride`: up at once with the cart fast to it, the ride along
+            // the line with everybody lashed (`World::quarry_ride_on_the_line`).
+            if opts.flag("--ride") {
+                return World::quarry_ride_on_the_line(sim::class::MOVERS);
+            }
             let mut w = World::quarry_on_the_line([one, two]).seated(2);
             if opts.value("--p2").is_none() {
                 w.players[1].health = 0;
@@ -2917,6 +2922,8 @@ impl Look {
         let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
         // The quarry lies toward +z of whoever hunts it.
         let ahead = match () {
+            // Down the line, at what tows them.
+            _ if opts.flag("--heave") && opts.flag("--ride") => -0.42,
             _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
