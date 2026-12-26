@@ -1615,6 +1615,8 @@ fn resolve_asking<const ASK: bool>(
         let mut known = Known::NOTHING;
         if ground.on_land(pos) {
             wall |= too_steep_to_climb(ground, &mut pos, &mut vel, &mut known);
+        } else if ground.on_map() {
+            wall |= into_a_rooms_side(ground, &mut pos, &mut vel, &known);
         }
 
         // The floor first: its relief under this point ([`relief`]), zero on
@@ -2104,6 +2106,45 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
         pos.z = pos.z.add(down.z.mul(back));
         let floor = ground.relief_beside(from, pos.x, pos.z);
         pos.y = pos.y.min(floor.add(SKIN)).max(floor);
+    }
+    true
+}
+
+/// **A room's floor is a wall where it ends high over what is beside it.** A
+/// room on the map keeps its own floor, and the edge of that may be a sheer
+/// drop to the land with no box on it: the back of the Cliffs, from the
+/// Saddle, is up to twenty-four metres. The land's own rules are asked only of
+/// a step that ends on land, so one that ended on such a floor put the body on
+/// top of it (2026-12-26). Higher over the feet than a step and the steepest
+/// slope would rise, it is a ledge as the land's are, slid along if half the
+/// step does not climb it.
+fn into_a_rooms_side(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &Known) -> bool {
+    let arrived = known.floor(ground, *pos);
+    if pos.y.raw() >= arrived.raw() {
+        return false;
+    }
+    let was = V3::new(
+        pos.x.sub(vel.x.mul(crate::DT)),
+        pos.y,
+        pos.z.sub(vel.z.mul(crate::DT)),
+    );
+    let feet = pos.y.max(ground.relief_at(was));
+    let over = |x: Fx, z: Fx| {
+        let run = crate::math::wide_len(V3::new(x.sub(was.x), Fx::ZERO, z.sub(was.z)));
+        let rise = ground.relief_at(V3::new(x, pos.y, z)).sub(feet);
+        rise.raw() > t::terrain_steepest().mul(run).add(t::step_over()).raw()
+    };
+    if !over(pos.x, pos.z) {
+        return false;
+    }
+    let (along_x, along_z) = (!over(pos.x, was.z), !over(was.x, pos.z));
+    if !along_x {
+        pos.x = was.x;
+        vel.x = Fx::ZERO;
+    }
+    if along_x || !along_z {
+        pos.z = was.z;
+        vel.z = Fx::ZERO;
     }
     true
 }
