@@ -215,3 +215,7 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - **The 32 raised boxes are shared**, first raised first kept: stones, cart, drifts, thrown earth last and at most 12.
 - **0046 agreed by the coordinator** (choice A, the door left open to D): step 1 then step 2 once the second land is in; a film from a fighter's camera with step 1; step 3's film must show whether 12 solid clods read as an eruption.
 - **Creature's quarry** (their `quarry/design.md`): the line is a table and the whole animal is one distance along it, so the ground needs only when each of the last 16 steps was passed (about 16 B), not 144. Their record 66 B, agreed. Width changes along the line, to 60 m. What throws a plate is how fast one place rises (under root(6H/26) seconds), not how fast the front runs.
+- **Offered, gated and page-loaded: 529f016b** (hanging asked from the asker's height; the roof's animals on the bowl's ground; `land::ridge`; water too steep to swim). The second land itself (5189df01) is on the line.
+- **Step 1 of broken ground: ee0dfca1, gate PASS in 771 s, 3654 passed.** `World::heave_range`, 28 bytes, 3 to 5 us a frame with two fighters on it. Not drawn, not offered yet: it goes with the film.
+- Under way: drawing and the film (`heave-draw`); edges to grab, the throw, stones and creatures riding (`heave-two`).
+- With Shelf: the nest ring's stones, 55 to 105 cm, make its swarm jump; at 30 to 48 cm it flows.
