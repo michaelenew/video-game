@@ -1624,8 +1624,11 @@ fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
                 continue;
             };
             let p = w.bred.live[slot].pos();
-            let land = w.terrain().relief_at(V3::new(p.x, top.add(m(100)), p.z));
-            low = low.min(p.y.sub(land));
+            // Where it stands, not its record's place: in a rush that is where
+            // the rush began, with the height of the ground it is over now.
+            let on = sim::breed::world::stands(&w.bred.live[slot]);
+            let land = w.terrain().relief_at(V3::new(on.x, top.add(m(100)), on.z));
+            low = low.min(on.y.sub(land));
             assert!(
                 !underfall::rent::open_to_sky(at_m(p).0, at_m(p).2),
                 "{} is over the drop at {:?}",
