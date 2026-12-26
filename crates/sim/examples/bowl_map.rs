@@ -10,11 +10,12 @@
 //! endian, metres over the floor, x then z) followed by the water depths, for
 //! the views from a standing eye. `TABLE=file` draws a table still being
 //! shaped instead of the one in `underfall::bowl`: `pad x0 z0 x1 z1`,
-//! `way depth (x z y half)...` and `mound x z r h` in map centimetres.
+//! `way depth (x z y half)...`, `mound x z r h` and
+//! `ridge x0 z0 x1 z1 r0 r1 h0 h1` in map centimetres.
 
 use sim::Fx;
 use sim::underfall::bowl;
-use sim::valley::land::{Land, Way, at, mound};
+use sim::valley::land::{Land, Way, at, mound, ridge};
 
 fn table(path: &str) -> Land {
     let (mut pads, mut ways, mut mounds) = (Vec::new(), Vec::new(), Vec::new());
@@ -33,6 +34,12 @@ fn table(path: &str) -> Land {
                 water: (v[0] >= 0).then_some(v[0]),
             }),
             "mound" => mounds.push(mound(v[0], v[1], v[2], v[3])),
+            "ridge" => mounds.push(ridge(
+                (v[0], v[1]),
+                (v[2], v[3]),
+                (v[4], v[5]),
+                (v[6], v[7]),
+            )),
             _ => {}
         }
     }

@@ -1828,12 +1828,41 @@ scalars! {
     TeachWarning,     "Bred creatures", "The one that teaches the dodge: its flash gathers for this many frames", Frames, 15, 180;
     TeachDamage,      "Bred creatures", "The one that teaches the dodge: its flash deals this much", Int, 0, 1000;
     TeachFrom,        "Bred creatures", "The one that teaches the dodge: it opens with its flash at anybody this near (m)", Fixed, 0, fx(30,1);
+    QuarryThick,            "The quarry's tail", "Half its thickness at the root (m)", Fixed, 0, fx(6,1);
+    QuarryTapers,           "The quarry's tail", "How much of that is gone at the tip (m)", Fixed, 0, fx(6,1);
+    QuarryHealth,           "The quarry's tail", "Its health", Int, 1, 30000;
+    QuarryPlate,            "The quarry's tail", "A plate breaks after this much on it", Int, 1, 30000;
+    QuarryThroughWhole,     "The quarry's tail", "A blow on a whole plate goes through it by (x)", Fixed, 0, fx(4,1);
+    QuarryThroughCracked,   "The quarry's tail", "On a cracked one (x)", Fixed, 0, fx(4,1);
+    QuarryThroughOff,       "The quarry's tail", "Where a plate is off (x)", Fixed, 0, fx(4,1);
+    QuarryShuts,            "The quarry's tail", "An opened plate closes over this many frames", Frames, 1, 1200;
+    QuarryHold,             "The quarry's tail", "It is held at most this long", Frames, 1, 1200;
+    QuarryHeldAgain,        "The quarry's tail", "And not again for", Frames, 0, 3600;
+    QuarryStaysUnder,       "The quarry's tail", "It is under the ground at least", Frames, 0, 1200;
+    QuarrySwims,            "The quarry's tail", "It goes under the ground at (m/s)", Fixed, 0, fx(40,1);
+    QuarryComesUp,          "The quarry's tail", "It comes up this far off somebody (m)", Fixed, 0, fx(60,1);
+    QuarryWarns,            "The quarry's tail", "The ground works this long before it breaks out", Frames, 1, 600;
+    QuarryBursts,           "The quarry's tail", "Breaking out deals", Int, 0, 1000;
+    QuarryLooms,            "The quarry's tail", "It stands over them at least this long", Frames, 0, 1200;
+    QuarryRests,            "The quarry's tail", "And this long more after a blow", Frames, 0, 1200;
+    QuarryTurns,            "The quarry's tail", "It turns at (turns a second)", Fixed, 0, fx(4,1);
+    QuarryReach,            "The quarry's tail", "It lays itself down no further off than (m)", Fixed, 0, fx(60,1);
+    QuarryRear,             "The quarry's tail", "It is reared this long before it comes down", Frames, 12, 600;
+    QuarryCommits,          "The quarry's tail", "And stops following him this long before", Frames, 0, 600;
+    QuarryDown,             "The quarry's tail", "It lies there for", Frames, 0, 1200;
+    QuarrySlam,             "The quarry's tail", "Coming down deals", Int, 0, 1000;
+    QuarryShock,            "The quarry's tail", "The ground it lands on shakes this far round its end (m)", Fixed, 0, fx(30,1);
+    QuarryCocks,            "The quarry's tail", "It is drawn back this long before it sweeps", Frames, 12, 600;
+    QuarrySweep,            "The quarry's tail", "A sweep deals", Int, 0, 1000;
     // **The climb out of the water, and the stroke** (2026-12-24, the owner:
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
     WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
     WaterOutJump,     "Water", "Climbing out, a jump leaves it from this far through (%)", Int, 1, 100;
     WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
+    // **Steep water is seen and not swum** (`water::too_steep`): the default
+    // is the tangent of 30 degrees.
+    WaterSwimSlope,   "Water", "Water is not swum where its surface is steeper than (rise over run)", Fixed, 0, fx(3,1);
     // **A pod's glide** (`crate::glide`).
     GlideSpeed,       "Glide", "Holding a pod, forward (m/s)", Fixed, fx(1,1), fx(30,1);
     GlideSink,        "Glide", "Holding a pod, down (m/s)", Fixed, fx(1,2), fx(20,1);
@@ -1857,6 +1886,11 @@ scalars! {
     CatchRound,       "Light catches", "Drawn back, she goes up this far past a rest's reach (m)", Fixed, fx(1,1), fx(20,1);
     CatchUnder,       "Light catches", "Drawn back from below, she passes this far under a rest's top (m)", Fixed, fx(2,1), fx(20,1);
     CatchTurn,        "Light catches", "Drawn back, she steers at a point this far along (m)", Fixed, fx(1,4), fx(10,1);
+    // Appended at the end, as every new knob is (`tuned::SCALARS` is read by
+    // place), and shown with the rest of the tail's.
+    QuarryShake,      "The quarry's tail", "The shake of the ground where it lands deals", Int, 0, 1000;
+    QuarryPlateTakes,      "The quarry's tail", "A plate coming off takes of its health", Int, 0, 30000;
+    QuarryBlowOpens,       "The quarry's tail", "A blow on a cracked plate opens it this far (x)", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

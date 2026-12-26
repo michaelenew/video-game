@@ -52,6 +52,10 @@ pub const SHELF_TOP: i32 = SHELF_UNDER + 55;
 /// **Where the roof's boxes top out**, buried under the grass: a body on the
 /// bowl stands on the land, and there is no second floor under its feet.
 pub const ROOF_TOP: i32 = SHELF_TOP - 10;
+/// **The height that divides the pit's ground from the ground on its roof**,
+/// metres: in the middle of the rock between them, where nothing ever is
+/// (`atlas::Upper::above`).
+pub const UPPER_FROM: i32 = 160;
 /// Where the lid starts, in `z`: just past the Lip's face.
 pub const SHELF_EDGE_Z: i32 = 60;
 /// The far end of the lid, in `z`, and its half-width in `x`.

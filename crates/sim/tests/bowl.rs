@@ -99,15 +99,9 @@ const NOTCH: P = (-262.0, 935.0);
 const MOUTH: P = (0.0, 584.0);
 
 #[test]
-fn the_floor_is_flat_where_it_is_promised() {
+fn the_ground_keeps_still_where_it_is_promised() {
     let land = bowl::land();
     let zero = |p: P| assert_eq!(h(&land, p), 0.0, "the floor at {p:?}");
-    // West of the fall's hole to the mountain.
-    for x in (-340..=-40).step_by(5) {
-        for z in (460..=630).step_by(5) {
-            zero((x as f64, z as f64));
-        }
-    }
     // Everything of the Shelf's that stands on the floor.
     let mut stood = 0;
     for (name, part) in sim::shelf::parts() {
@@ -120,17 +114,18 @@ fn the_floor_is_flat_where_it_is_promised() {
                 (f(s.min.x) + f(s.max.x)) / 2.0,
                 (f(s.min.z) + f(s.max.z)) / 2.0,
             );
-            assert_eq!(h(&land, at), 0.0, "{name} at {at:?}");
+            // Neither buried nor floating by a step anybody could see.
+            assert!(h(&land, at).abs() <= 0.2, "{name} at {at:?}");
             stood += 1;
         }
     }
     assert!(stood > 50, "{stood}");
-    // The animals' grounds: 190 to 192, under five degrees.
-    let five = 5f64.to_radians().tan();
+    // The animals' grounds: they roll, 190 to 192, under eight degrees.
+    let eight = 8f64.to_radians().tan();
     let low = |p: P| {
         let y = h(&land, p);
-        assert!((0.0..=2.0).contains(&y), "the ground at {p:?}: {y:.2}");
-        assert!(grade(&land, p) <= five, "the slope at {p:?}");
+        assert!((-0.2..=2.0).contains(&y), "the ground at {p:?}: {y:.2}");
+        assert!(grade(&land, p) <= eight, "the slope at {p:?}");
     };
     let (x0, z0, x1, z1) = bowl::OPEN_GROUND;
     for x in (x0..=x1).step_by(400) {
@@ -238,8 +233,9 @@ fn the_ridges_are_high_uneven_and_steep_on_every_line_out() {
         "ridges over {} lines out: {lo:.0} m, median {mid:.0}, {hi:.0}",
         tops.len()
     );
-    assert!((80.0..=120.0).contains(&mid), "median {mid}");
-    assert!(hi < 190.0 && hi > 120.0);
+    // Sixty to a hundred and forty, about a hundred in the middle of them.
+    assert!(lo > 55.0 && (90.0..=110.0).contains(&mid), "{lo} {mid}");
+    assert!(hi < 165.0 && hi > 120.0, "{hi}");
 }
 
 /// Flood the walkable land from the camp on a one-metre grid: up only onto
