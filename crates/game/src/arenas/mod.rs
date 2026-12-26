@@ -265,12 +265,9 @@ pub struct PlaceLook {
 }
 
 impl PlaceLook {
-    /// A place as it is drawn on this map: the bowl's land is under the
-    /// bowl's day (`crate::storey`), whatever arena it is filed under.
-    pub fn on(arena: &sim::arena::Arena, atlas: &sim::atlas::Atlas) -> PlaceLook {
-        if !crate::storey::bowl_land(atlas) {
-            return PlaceLook::of(arena);
-        }
+    /// What stands in the bowl over the pit is under the bowl's day
+    /// (`crate::storey`), whatever arena it is filed under.
+    pub fn bowl(arena: &sim::arena::Arena) -> PlaceLook {
         let mut look = PlaceLook::under(arena, look::skies::bowl());
         // The crest rule over the bowl's own heights, not the pit's.
         let floor = sim::underfall::bowl::DATUM as f32 / 100.0;
@@ -356,7 +353,7 @@ pub fn dress(
         commands.entity(entity).despawn();
     }
     let look = if storey.bowl() {
-        PlaceLook::on(arena, sim::atlas::of(arena.id))
+        PlaceLook::bowl(arena)
     } else {
         PlaceLook::of(arena)
     };
