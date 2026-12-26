@@ -3035,3 +3035,8 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 09:50 UTC — The tail drives the ground: step 3 merged
 
 - **Engine dcd8dc0d merged** on the lead's gate (PASS 929 s, 3,720 passed, 11 unchanged programs left out; the line 59f4b6d7 had not moved under it) and its page load on that commit: the ground's head is the tail's root, a 12 m hole where it breaks out, thrown earth solid from 85 cm, pines that go over and lie as logs, the camera over slabs. `--heave --quarry`. Cost with two fighters, earth, trees and plates: 41 to 60 us a frame of 347. Known: the screen goes black when the tail lies across the camera; no dust; that scene's replay does not play back; the clods' blows belong to nobody yet.
+
+## 2026-12-26 10:55 UTC — The irons merged
+
+- **Systems 7d3f3997 merged** on the lead's gate (PASS 778 s, 3,696 passed, 14 unchanged programs left out; the line 94383dc5 had not moved under it) and its page load (exit 0): two harpoon engines on the open cart; an iron bites a socket, the ground or a big creature and holds, a whole plate turns it away; the line drags the cart; riders not tied on are thrown; cut and reload. Developer keys only. Not done: dust or a furrow, a film on ground the tail is breaking, sounds listened to, anybody playing it.
+- **Order set for the rest**: Engine offers once the head that joins its dust and camera with Creature's roll, ride and tuning; Creature does not offer separately. Creature's roll now deals 30 more a hunter after the third, so a crew that never dodges wins 0 of 60; on Engine's ridge regular crews win far less (five: 15 of 60), and the scripted player is being taught about ridges before anybody tunes on that.
