@@ -97,6 +97,7 @@ mod pod_stopgap;
 mod pretty;
 mod profile;
 mod quarry;
+mod river;
 mod scale;
 mod scrape;
 mod settings;
@@ -469,6 +470,7 @@ fn assemble(app: &mut App) {
         .add_plugins(swing::SwingPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
+        .add_plugins(river::RiverPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(opening::OpeningPlugin)

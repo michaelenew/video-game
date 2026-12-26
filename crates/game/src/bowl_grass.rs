@@ -61,6 +61,17 @@ impl cover::Ground for Land<'_> {
     }
 }
 
+/// Is the water over this point, if any, a hand deep at most?
+fn atlas_dry(atlas: &Atlas, x: f32, z: f32) -> bool {
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
+    atlas.upper.as_ref().is_none_or(|u| {
+        u.land
+            .sample(fx(x), fx(z))
+            .water
+            .is_none_or(|w| w.sub(u.land.height(fx(x), fx(z))).to_f32_for_render() < 0.15)
+    })
+}
+
 /// A tile's tufts, and for each the colours it takes.
 fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]; 3]>) {
     let size = cover::TILE;
@@ -107,7 +118,11 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
             damp: 0.3,
             seed,
         });
-        colours.push(look::bowl::blade(ground, mine, bloom));
+        colours.push(if size > 1.5 {
+            look::river::REED
+        } else {
+            look::bowl::blade(ground, mine, bloom)
+        });
     };
     let grassy = |g: Ground| {
         matches!(
@@ -129,9 +144,21 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
             let z = z0 + (j as f32 + h(2)) * each;
             let (l, slope) = asked(x, z);
             let ground = kind(x, z, slope, l);
+            // A few reeds, in clumps, where the water meets the bank.
+            if !l.wet()
+                && (-0.6..1.4).contains(&l.bank())
+                && atlas_dry(atlas, x, z)
+                && crate::land::patches(x, z, 6.0, 175) > 0.72
+                && h(8) < 0.3
+            {
+                // The stems are tall grass in the reed's colours, with no
+                // seed head: a head stays when its blades have thinned away.
+                add(x, z, Kind::Grass, 1.9 + 0.8 * h(9), seed, ground);
+                continue;
+            }
             if !grassy(ground) {
                 // A few stones on the gravel and the scree.
-                if matches!(ground, Ground::Scree | Ground::Gravel) && h(3) < 0.12 {
+                if matches!(ground, Ground::Scree | Ground::Gravel) && !l.wet() && h(3) < 0.12 {
                     add(x, z, Kind::Pebble, h(4), seed, ground);
                 }
                 continue;
@@ -146,10 +173,12 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
                 && crate::land::patches(x, z, 3.0, 171) > 0.42;
             if drift {
                 // Short in a drift, so the heads stand clear of it.
-                let flower = h(5) < 0.75;
+                let flower = h(5) < 0.34;
                 let grows = if flower { Kind::Flower } else { Kind::Grass };
                 let tall = if flower { 1.0 } else { 0.0 };
                 add(x, z, grows, tall, seed, ground);
+            } else if h(10) < 0.008 {
+                add(x, z, Kind::Flower, h(4), seed, ground);
             } else if beside {
                 add(x, z, Kind::Grass, 0.6 + 0.4 * h(4), seed, ground);
             } else if h(6) < 0.012 {
