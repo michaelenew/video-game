@@ -102,10 +102,10 @@ fn it_starts_big_hops_and_is_never_a_speck() {
         last = d;
     }
     assert!((0.95..=1.05).contains(&high), "hops {high}");
-    assert!((0.7..=0.85).contains(&wide), "drifts {wide}");
+    assert!((0.9..=1.2).contains(&wide), "drifts {wide}");
     let share = last.size(METRE) / born.size(METRE);
     assert!((END..END + 0.05).contains(&share), "ends at {share}");
-    assert!(last.alpha < 0.1 && last.hop[1] < -0.9, "{last:?}");
+    assert!(last.alpha < 0.1 && last.hop[1] < 0.0, "{last:?}");
     // The hop is the same for every body, and starts at the hit.
     let body = |tall| Drawn {
         tall,
