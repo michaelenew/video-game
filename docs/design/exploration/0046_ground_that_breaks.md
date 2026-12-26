@@ -138,3 +138,54 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - **Cost**, two fighters, earth and trees and plates: 41 to 60 us a frame of the 347, against 12 to 24 with no line.
 - **As a fight, a first measure that does not count.** Creature's bots found the broken ground a little easier than the flat, and found why: everybody's feet were within 0.3 m of the tail's level by its first slam. The trial's fighters stood by a crossing, which settles flat on purpose, and the tail came up on it. They stand at 82 m now, clear of any; to be measured again.
 - **Not yet**: dust, without which the burst is thin from afar; the tail laid over a ridge that stays, not through it (Creature); a slot instead of a hole where it is dragged fast; the camera kept out of the tail, which fills it when it lies across; the collapse into the pit.
+
+## The fight on it, measured (2026-12-26, Creature)
+
+`quarryfight`, scripted players, on 85f20dcf. Flat: the High Plane. Broken: `World::quarry_on_the_line`, clear of the crossings. Won, mean seconds of all fights, mean down in a win.
+
+| crew | player | flat | broken |
+|---|---|---|---|
+| 5 | beginner | 0 of 60, 42 s, 0.0 | 0 of 60, 53 s, 0.0 |
+| 5 | regular | 42 of 60, 61 s, 2.2 | 15 of 60, 75 s, 3.0 |
+| 5 | as well as it can | 60 of 60, 43 s, 0.2 | 60 of 60, 65 s, 0.6 |
+| 5 | never dodges | 0 of 60, 33 s, 0.0 | 0 of 60, 43 s, 0.0 |
+| 3 | beginner | 0 of 60, 44 s, 0.0 | 0 of 60, 58 s, 0.0 |
+| 3 | regular | 35 of 60, 69 s, 0.9 | 21 of 60, 81 s, 1.4 |
+| 3 | as well as it can | 60 of 60, 55 s, 0.0 | 60 of 60, 74 s, 0.2 |
+| 3 | never dodges | 1 of 60, 32 s, 2.0 | 1 of 60, 47 s, 2.0 |
+| 2 | beginner | 0 of 60, 47 s, 0.0 | 0 of 60, 55 s, 0.0 |
+| 2 | regular | 43 of 60, 70 s, 0.4 | 27 of 60, 78 s, 0.4 |
+| 2 | as well as it can | 58 of 60, 67 s, 0.0 | 59 of 60, 74 s, 0.0 |
+| 2 | never dodges | 2 of 60, 34 s, 1.0 | 1 of 60, 45 s, 1.0 |
+
+Alone: won of 40, mean seconds, health taken.
+
+| class | player | flat | broken |
+|---|---|---|---|
+| Champion | beginner | 0, 39 s, 1000 | 0, 46 s, 1000 |
+| Champion | regular | 7, 71 s, 957 | 5, 85 s, 980 |
+| Champion | as well as it can | 40, 60 s, 0 | 40, 69 s, 25 |
+| Champion | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+| Shadow Reaver | beginner | 0, 28 s, 750 | 0, 36 s, 750 |
+| Shadow Reaver | regular | 10, 61 s, 704 | 1, 63 s, 746 |
+| Shadow Reaver | as well as it can | 40, 97 s, 0 | 40, 98 s, 95 |
+| Shadow Reaver | never dodges | 0, 22 s, 750 | 0, 30 s, 750 |
+| Elementalist | beginner | 0, 40 s, 1000 | 0, 48 s, 1000 |
+| Elementalist | regular | 29, 57 s, 743 | 29, 60 s, 772 |
+| Elementalist | as well as it can | 40, 61 s, 0 | 40, 66 s, 25 |
+| Elementalist | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+| Blood mage | beginner | 0, 41 s, 1000 | 0, 45 s, 1000 |
+| Blood mage | regular | 0, 66 s, 1000 | 0, 69 s, 1000 |
+| Blood mage | as well as it can | 7, 161 s, 606 | 32, 121 s, 473 |
+| Blood mage | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+| Dual mage | beginner | 0, 43 s, 1000 | 0, 50 s, 999 |
+| Dual mage | regular | 0, 88 s, 1000 | 0, 84 s, 1000 |
+| Dual mage | as well as it can | 0, 180 s, 0 | 8, 178 s, 506 |
+| Dual mage | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+
+**What it says.** Broken ground is harder for a regular player: five win 15 of 60 there and 42 on the flat, three 21 and 35, two 27 and 43; it takes longer too. One who plays as well as the plan can wins as before, and the Blood mage's and the Dual mage's plans win more. A crew that never dodges wins none at five, one in 60 at two and three. Beginners win none anywhere.
+Part of it may be the scripted player, who knows nothing of a ridge: it walks at it, and is slowed or turned by its steps. Not looked into.
+
+**Thrown earth and trees** are 1 to 2 per cent of what hurts a crew of five, about 9 per cent for the Shadow Reaver alone. (An earlier count of 2 to 4 per cent took the slam's shake, which is 50, for two clods.)
+
+**Where they start** matters: see the feel log, "a crew that never dodges, started spread out".
