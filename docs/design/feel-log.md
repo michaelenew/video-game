@@ -12057,3 +12057,6 @@ line left than it needs to pull up in from a full run (13 m). Held by
 `an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights`.
 Not done: what an iron is worth to a crew once it has pulled up there; its wind
 does not tire while it stands.
+
+## 2026-12-26 — Marks are a small fixed number, and the true link says "!"
+**Changed** A spent mark adds 14 and the fifth 42 to the finisher (it was a multiple of the hit, x4 full), and the true link 1.2x to 1.3x, shown "!"; one running total, the player's own, at the top. The owner: "Go with 14, truly small. More than double damage is material, plus the eventual utility of powering abilities makes it quite strong still."

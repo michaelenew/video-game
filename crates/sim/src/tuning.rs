@@ -1596,12 +1596,6 @@ pub fn plunge_catch() -> u16 {
     oven::scalar(Scalar::PlungeCatch).max(0) as u16
 }
 
-/// What share of the cash-in bonus Gallows pays: it trades some of the burst
-/// for keeping part of the tally.
-pub fn gallows_pays() -> Fx {
-    Fx::ratio(oven::scalar(Scalar::GallowsPays), 100)
-}
-
 /// What share of the marks Gallows leaves on the body it cashes, rounded down.
 pub fn gallows_keeps() -> i32 {
     oven::scalar(Scalar::GallowsKeeps).clamp(0, 100)
@@ -1638,8 +1632,8 @@ pub fn sentence_marks() -> u8 {
 
 /// What each mark adds to the swing that spends it, as a multiple of the
 /// swing. Four tenths, so a full tally of five triples it.
-pub fn mark_worth() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::MarkWorth))
+pub fn mark_worth() -> i32 {
+    oven::scalar(Scalar::MarkWorth).max(0)
 }
 
 /// The stagger a cash-in at a full tally applies. Half a second: a hard stop,
@@ -4461,9 +4455,9 @@ pub fn range_rest_frames() -> u32 {
     (oven::scalar(Scalar::RangeRest).max(0) as u32).saturating_mul(crate::TICK_HZ)
 }
 
-/// What a cash-in adds for each mark squared, on top of `mark_worth` a mark: what makes the last mark worth the most.
-pub fn mark_curve() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::MarkCurve)).max(Fx::ZERO)
+/// What the mark that fills a cash-in's tally, its fifth, adds instead.
+pub fn mark_fifth() -> i32 {
+    oven::scalar(Scalar::MarkFifth).max(0)
 }
 
 /// How fast the Battering ram carries him forward.

@@ -708,24 +708,19 @@ fn only_the_finishers_cash_the_tally() {
     }
     let m = sim::moves::get(Class::ShadowReaver, r::REAVE);
     assert!(
-        first > m.damage * 5,
+        first >= m.damage + sim::shadow::cash_bonus(5),
         "a full tally on the sweet spot: {first} from a {} cut",
         m.damage
     );
     assert_eq!(w.players[1].marks, 0, "and spent");
 }
 
+/// Marks are a small fixed number each, and the fifth is what holding off
+/// buys (the owner, 2026-12-26). Until then each was worth more than the last.
 #[test]
-fn each_mark_is_worth_more_than_the_last() {
-    let steps: Vec<i32> = (0..=t::mark_cap())
-        .map(|m| sim::shadow::cash_multiple(m).raw())
-        .collect();
-    for pair in steps.windows(3) {
-        assert!(
-            pair[2] - pair[1] > pair[1] - pair[0],
-            "the tally's steps do not grow: {steps:?}"
-        );
-    }
+fn the_fifth_mark_is_worth_more_than_any_other() {
+    assert!(sim::shadow::mark_adds(5) >= 2 * sim::shadow::mark_adds(4));
+    assert_eq!(sim::shadow::mark_adds(1), sim::shadow::mark_adds(4));
 }
 
 #[test]

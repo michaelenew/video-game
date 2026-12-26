@@ -48,10 +48,10 @@ fn main() {
         ("stick", stick),
     ];
     println!(
-        "Shadow Reaver v2  --  cap {}, one fades every {}f, any hit of hers cashes at x{} a mark, full tally staggers {}f",
+        "Shadow Reaver v2  --  cap {}, one fades every {}f, any hit of hers adds {} a mark, full tally staggers {}f",
         t::mark_cap(),
         t::mark_fade(),
-        hundredths(t::mark_worth()),
+        t::mark_worth(),
         t::cash_stagger(),
     );
     println!(
@@ -446,9 +446,7 @@ fn cash_table() {
         let m = sim::moves::get(Class::ShadowReaver, slot);
         let row: Vec<String> = (0..=t::mark_cap())
             .map(|marks| {
-                let d = Fx::from_int(m.damage)
-                    .mul(sim::shadow::cash_multiple(marks))
-                    .to_int();
+                let d = m.damage + sim::shadow::cash_bonus(marks);
                 if sim::shadow::full_tally(marks) {
                     format!("{marks}: {d} + stagger")
                 } else {

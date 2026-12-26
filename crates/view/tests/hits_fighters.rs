@@ -77,7 +77,7 @@ fn your_own_body_has_no_number() {
     }
     assert!(h.struck(ONE).is_some());
     assert!(!warm);
-    assert_eq!(h.numbers(0.0).count() + h.totals().count(), 0);
+    assert_eq!(h.numbers(0.0).count() + usize::from(h.run().is_some()), 0);
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn a_blow_made_again_is_one_number() {
     hurt(&mut w);
     h.frame(&w, 0, 60);
     assert_eq!(h.numbers(0.0).count(), 1);
-    assert_eq!(h.totals().count(), 0);
+    assert_eq!(h.run(), None);
 }
 
 /// The Blood mage pays on every press, and at nobody that is no blow.

@@ -1996,9 +1996,7 @@ fn any_hit_of_hers_on_a_marked_target_spends_the_marks() {
     let marks = t::mark_cap() - 1;
     let mut w = face_to_face(marks);
     let dealt = first_blow(&mut w, L);
-    let want = Fx::from_int(poke.damage)
-        .mul(sim::shadow::cash_multiple(marks))
-        .to_int();
+    let want = poke.damage + sim::shadow::cash_bonus(marks);
     assert_eq!(dealt, want, "the cash-in dealt {dealt}, not {want}");
     assert!(dealt > poke.damage, "spending the marks was worth nothing");
     assert_eq!(w.players[1].marks, 0, "the marks were not spent");
@@ -2214,7 +2212,7 @@ fn a_cash_in_lands_on_the_creature_too() {
     );
     assert!(plain > 0, "fixture: she never reached the creature");
     assert!(
-        cashed > plain * 2,
+        cashed >= plain + t::creature_worth(Class::ShadowReaver, sim::shadow::cash_bonus(5)) - 2,
         "a full tally cashed on the creature for {cashed} against a plain {plain}"
     );
     assert_eq!(left, 0, "the cash-in did not spend the creature's marks");

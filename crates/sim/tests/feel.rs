@@ -1537,9 +1537,7 @@ fn reaver_cash_at_the_cap() -> (&'static str, i32) {
         .filter(|m| m.aim() == sim::aim::Kind::Swing)
         .max_by_key(|m| m.damage)
         .expect("she has swings");
-    let cashed = Fx::from_int(biggest.damage)
-        .mul(sim::shadow::cash_multiple(t::mark_cap()))
-        .to_int();
+    let cashed = biggest.damage + sim::shadow::cash_bonus(t::mark_cap());
     (biggest.name, cashed)
 }
 
@@ -1564,8 +1562,8 @@ fn a_classs_largest_hit_is_gated_behind_something_the_opponent_could_see_coming(
     // The gate: with nothing on the body, the cash-in is the plain swing. A
     // burst that paid out without marks would have nothing to be seen coming.
     assert_eq!(
-        sim::shadow::cash_multiple(0),
-        Fx::ONE,
+        sim::shadow::cash_bonus(0),
+        0,
         "a cash-in on an unmarked body is worth more than the swing"
     );
     // And the full tally takes more than one event to build: at least two

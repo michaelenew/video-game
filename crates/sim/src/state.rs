@@ -16105,24 +16105,15 @@ fn cash_the_tally(
         return false;
     }
     // **Each finisher cashes differently** (2026-12-15, 0040). The Reave and
-    // the Plunge spend the lot for the burst. Gallows pays a share of the
-    // bonus and leaves some of the tally on him: the drive up carries it.
+    // the Plunge spend the lot. Gallows leaves some of the tally on him: the
+    // drive up carries it. A spent mark adds the same whichever spent it.
     let gallows = players[attacker].action.attack_kind() == Some(moves::reaver::GALLOWS);
-    let multiple = if gallows {
-        Fx::ONE.add(
-            shadow::cash_multiple(marks)
-                .sub(Fx::ONE)
-                .mul(t::gallows_pays()),
-        )
-    } else {
-        shadow::cash_multiple(marks)
-    };
-    hit.damage = Fx::from_int(hit.damage).mul(multiple).to_int();
     let kept = if gallows {
         (marks as i32 * t::gallows_keeps() / 100) as u8
     } else {
         0
     };
+    hit.damage += shadow::cash_bonus(marks - kept);
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     // The burst is sized by what was spent, not what is left.
@@ -23390,27 +23381,26 @@ impl World {
             let finisher = attacker.class == Class::ShadowReaver && moves::reaver::cashes(kind);
             let full = finisher && shadow::full_tally(beast.marks);
             let gallows = finisher && kind == moves::reaver::GALLOWS;
-            let cash = if gallows {
-                Fx::ONE.add(
-                    shadow::cash_multiple(beast.marks)
-                        .sub(Fx::ONE)
-                        .mul(t::gallows_pays()),
-                )
-            } else if finisher {
-                shadow::cash_multiple(beast.marks)
-            } else {
-                Fx::ONE
+            // As on a fighter: Gallows keeps some, and each spent mark adds its
+            // own.
+            let cash = match () {
+                _ if gallows => {
+                    let kept = (beast.marks as i32 * t::gallows_keeps() / 100) as u8;
+                    shadow::cash_bonus(beast.marks - kept)
+                }
+                _ if finisher => shadow::cash_bonus(beast.marks),
+                _ => 0,
             };
             let sweet = reave_sweet(&attacker, kind, &box_out, |c, r| {
                 beast.part_struck(c, r, attacker.hurt_height()).is_some()
             });
             let raw = Fx::from_int(bulwark::slam_damage(&attacker, kind, m.damage))
                 .mul(preying(attacker.class, beast.disabled()))
-                .mul(cash)
                 .mul(sweet)
                 .mul(true_link_mul(&attacker))
                 .mul(Fx::ONE.add(spent_share_of(&attacker, kind)))
-                .to_int();
+                .to_int()
+                + cash;
             // Her double duty, against the creature: drink the stain the
             // blade passes through, and the blow is harder for it. Before
             // the blow, so the creature takes the whole.

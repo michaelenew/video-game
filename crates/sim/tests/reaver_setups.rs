@@ -179,9 +179,7 @@ fn gallows_cashes_less_than_the_reave_but_leaves_part_of_the_tally() {
     assert!(kept > 0, "a Gallows that keeps nothing is the Reave");
     assert_eq!(w.players[1].marks, kept, "it did not carry the rest");
     let m = sim::moves::get(Class::ShadowReaver, r::GALLOWS);
-    let full = Fx::from_int(m.damage)
-        .mul(shadow::cash_multiple(4))
-        .to_int();
+    let full = m.damage + shadow::cash_bonus(4);
     assert!(
         hurt(&w) < full,
         "paid the whole bonus ({} of {full}) and kept marks too",
