@@ -284,6 +284,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // that far from where it lies.
     if opts.flag("--quarry") {
         let standoff = opts.value("--quarry").and_then(|n| n.parse().ok());
+        // `--crew`: one of each class that moves, five at once, which a
+        // scripted run plays at a regular player's skill.
+        if opts.flag("--crew") {
+            return World::quarry_hunt(sim::class::MOVERS, standoff.unwrap_or(24), 1);
+        }
         let mut w = World::quarry_hunt(chosen_classes(opts), standoff.unwrap_or(24), 1);
         // Alone with it: player two is out, as the hunter's fights are.
         w.players[1].health = 0;
@@ -2554,11 +2559,15 @@ impl Sim {
 /// Renderer-side state: it produces *inputs*, and inputs are transmitted rather
 /// than recomputed, so nothing about it can reach a peer's simulation.
 #[derive(Resource)]
-struct Scripted(hunt::Hunter, Option<hunt::quarry::QuarryPlan>);
+struct Scripted(
+    hunt::Hunter,
+    Option<hunt::quarry::QuarryPlan>,
+    Vec<hunt::quarry::QuarryPlan>,
+);
 
 impl Default for Scripted {
     fn default() -> Self {
-        Scripted(hunt::Hunter::new(0), None)
+        Scripted(hunt::Hunter::new(0), None, Vec::new())
     }
 }
 
@@ -8869,6 +8878,9 @@ fn tick_sim(
             // reusing a sample across them smears a four-frame press into
             // whatever the frame rate happened to be -- which makes two
             // runs of the same script diverge.
+            let crew = demo_mode()
+                .then(|| crew_hands(&mut scripted.2, &sim.cur))
+                .flatten();
             let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
             let scripted =
                 shot_duel(&mut sparring.1, &sim.cur, time.elapsed().as_nanos() as u32).or(scripted);
@@ -8929,10 +8941,13 @@ fn tick_sim(
                 .tuning(sim.tunes.next());
             // The Novice's hands are the world's own now: it presses the
             // seat (`sim::salvage::Carry::press`), nothing is masked here.
+            pair[1] = two;
             if demo_mode() {
+                if let Some(hands) = crew {
+                    pair = hands;
+                }
                 quarry::follow(&mut look, pair[0], &sim.cur);
             }
-            pair[1] = two;
             // **One keyboard readies both seats**: player two, or the dummy,
             // is in this room, and a dummy cannot press Enter.
             if asked == sim::input::Travel::ready(0) && pair[1].travel == sim::input::Travel::NONE {
@@ -9435,6 +9450,31 @@ fn aim_toward(v: sim::V3) -> u16 {
     aim_from_radians(v.z.to_f32_for_render().atan2(v.x.to_f32_for_render()))
 }
 
+/// **The quarry's crew** (`--quarry --crew`): every seat played by its own
+/// plan, each as well as a regular player would. `None` in any other run.
+fn crew_hands(
+    plans: &mut Vec<hunt::quarry::QuarryPlan>,
+    w: &sim::World,
+) -> Option<[SimInput; MAX_PLAYERS]> {
+    let seats = w.present();
+    if seats <= 2 || quarry::of(w).is_none() {
+        return None;
+    }
+    if plans.is_empty() {
+        let skill = hunt::duel::Level::Normal.skill();
+        plans.extend((0..seats).map(|i| {
+            let own = 7919 * i as u32 + 1;
+            hunt::quarry::QuarryPlan::new(i, w.players[i].class, own).played_by(skill, own)
+        }));
+    }
+    let mut hands = [SimInput::default(); MAX_PLAYERS];
+    for (plan, mine) in plans.iter_mut().zip(&mut hands) {
+        plan.watch(w);
+        *mine = plan.act(w);
+    }
+    Some(hands)
+}
+
 /// One frame of scripted play.
 ///
 /// Against another fighter it is the fixed beat below, which exists to exercise
@@ -9444,7 +9484,7 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     if let Some(input) = shot_press(w) {
         return input;
     }
-    let Scripted(hunter, tail) = scripted;
+    let Scripted(hunter, tail, _) = scripted;
     // The quarry's tail has a plan of its own (`hunt::quarry`).
     if quarry::of(w).is_some() {
         let plan =

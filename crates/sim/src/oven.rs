@@ -1908,6 +1908,8 @@ scalars! {
     // Appended at the end, as every new knob is (`tuned::SCALARS` is read by
     // place), and shown with the rest of the tail's.
     QuarryShake,      "The quarry's tail", "The shake of the ground where it lands deals", Int, 0, 1000;
+    QuarryPlateTakes,      "The quarry's tail", "A plate coming off takes of its health", Int, 0, 30000;
+    QuarryBlowOpens,       "The quarry's tail", "A blow on a cracked plate opens it this far (x)", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------
