@@ -1242,6 +1242,14 @@ mod tests {
             ),
             format!("const DAY_Y: f32 = {:.1};", look::crystal::DAY_Y),
             format!("const DAY_LUX: f32 = {:.1};", look::crystal::DAY_LUX),
+            format!("const CAVE_FILL: f32 = {:.1};", {
+                let [r, g, b] = look::tint::linear(look::cave::FILL);
+                (0.2126 * r + 0.7152 * g + 0.0722 * b) * look::cave::FILL_ILLUMINANCE
+            }),
+            format!("const CAVE_AMBIENT: f32 = {:.1};", {
+                let [r, g, b] = look::tint::linear(look::cave::AMBIENT);
+                (0.2126 * r + 0.7152 * g + 0.0722 * b) * look::cave::AMBIENT_BRIGHTNESS
+            }),
         ] {
             assert!(wgsl.contains(&want), "paint.wgsl: {want}");
         }
