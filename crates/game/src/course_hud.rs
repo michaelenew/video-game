@@ -109,6 +109,7 @@ pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
         Use::Held => ", held",
         Use::Air => ", in the air",
         Use::Takeoff => ", with Space, off the floor",
+        Use::Lit => ", on fire: wind through a flame",
     };
     Some(format!("That one wants {button}{how}."))
 }

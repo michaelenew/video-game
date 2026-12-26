@@ -115,7 +115,15 @@ const fn both(marks: &'static [Mark], x: i32, z: i32) -> Target {
     }
 }
 
-pub static COURSES: [Course; 12] = [
+const STONE: Mark = Mark::of(Click::Left, Use::Any);
+const RACED: Mark = Mark::of(Click::Left, Use::Held);
+const FLAME: Mark = Mark::of(Click::Middle, Use::Any);
+const CARPET: Mark = Mark::of(Click::Middle, Use::Air);
+const WIND: Mark = Mark::of(Click::Right, Use::Any);
+const GALE: Mark = Mark::of(Click::Right, Use::Air);
+const BURNING: Mark = Mark::of(Click::Right, Use::Lit);
+
+pub static COURSES: [Course; 16] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -327,5 +335,69 @@ pub static COURSES: [Course; 12] = [
             both(&[LIGHT, DARK], 100, 150),
         ],
         measured: 318,
+    },
+    Course {
+        slug: "stone",
+        name: "Stone",
+        class: Class::Elementalist,
+        line: "Left click the floor under it. Hold, and the stone races where you look.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[STONE], -1700, 40, -200),
+            one(&[STONE], -1300, 40, 250),
+            one(&[RACED], -700, 40, 0),
+            one(&[RACED], -500, 40, 0),
+            one(&[RACED], -300, 40, 0),
+            one(&[STONE], 300, 40, 150),
+        ],
+        measured: 299,
+    },
+    Course {
+        slug: "fire",
+        name: "Fire",
+        class: Class::Elementalist,
+        line: "Middle click: fire where you look. Jump first for a carpet of it.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[FLAME], -1600, 40, -200),
+            one(&[FLAME], -1150, 40, 300),
+            one(&[FLAME], -700, 40, -150),
+            one(&[CARPET], -200, 200, 150),
+            one(&[FLAME], 400, 40, -100),
+        ],
+        measured: 301,
+    },
+    Course {
+        slug: "wind",
+        name: "Wind",
+        class: Class::Elementalist,
+        line: "Right click rolls a ball of wind: hold to grow it. In the air, a gale.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[WIND], -1700, 40, 0),
+            one(&[WIND], -1200, 40, 250),
+            one(&[GALE], -700, 150, -200),
+            one(&[WIND], -100, 40, -100),
+            one(&[WIND], 150, 40, -100),
+        ],
+        measured: 315,
+    },
+    Course {
+        slug: "wildfire",
+        name: "Wind through fire",
+        class: Class::Elementalist,
+        line: "Light a fire (middle), then blow through it (right): these want burning wind.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[BURNING], -1600, 80, 0),
+            one(&[BURNING], -1000, 80, 300),
+            one(&[BURNING], -400, 80, -250),
+            one(&[BURNING], 200, 80, 100),
+        ],
+        measured: 544,
     },
 ];
