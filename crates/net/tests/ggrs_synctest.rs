@@ -29,20 +29,32 @@ fn synctest(world: World, buttons: u16, label: &str) {
 /// Play `frames` frames through SyncTest, each seat's input from `input`
 /// (the frame, and a random number generator). The world as it ends.
 fn synctest_with(
+    world: World,
+    label: &str,
+    frames: u32,
+    input: impl FnMut(u32, &mut dyn FnMut() -> u64) -> Input,
+) -> World {
+    synctest_seats(world, label, 2, frames, input)
+}
+
+/// [`synctest_with`] for a room of `seats` players, `input` asked for each in
+/// seat order on each frame.
+fn synctest_seats(
     mut world: World,
     label: &str,
+    seats: usize,
     frames: u32,
     mut input: impl FnMut(u32, &mut dyn FnMut() -> u64) -> Input,
 ) -> World {
-    let mut session = SessionBuilder::<SessionConfig>::new()
-        .with_num_players(2)
-        .with_check_distance(7)
-        .add_player(PlayerType::Local, 0)
-        .expect("add player 0")
-        .add_player(PlayerType::Local, 1)
-        .expect("add player 1")
-        .start_synctest_session()
-        .expect("synctest session");
+    let mut builder = SessionBuilder::<SessionConfig>::new()
+        .with_num_players(seats)
+        .with_check_distance(7);
+    for handle in 0..seats {
+        builder = builder
+            .add_player(PlayerType::Local, handle)
+            .expect("add a player");
+    }
+    let mut session = builder.start_synctest_session().expect("synctest session");
 
     let mut rng = 0x9e37_79b9_7f4a_7c15_u64;
     let mut next = move || {
@@ -54,7 +66,7 @@ fn synctest_with(
 
     let start = world.frame;
     for frame in 0..frames {
-        for handle in 0..2 {
+        for handle in 0..seats {
             session
                 .add_local_input(handle, NetInput::from(input(frame, &mut next)))
                 .expect("add input");
@@ -598,5 +610,82 @@ fn ggrs_synctest_finds_no_desync_on_the_quarrys_ride() {
         end.checksum(),
         bare.checksum(),
         "SyncTest played another ride"
+    );
+}
+
+/// **The quarry's roll under rollback**: it rolls only on a crew of three or
+/// more, which the two-player runs above never make. Three fighters stand at
+/// it where it lies, swinging, and are rolled on again and again.
+///
+/// Their health is laid high before the session starts, as a rolled-back frame
+/// can only re-run what a frame did. The inputs are made on a bare run first,
+/// then played through SyncTest.
+#[test]
+fn ggrs_synctest_finds_no_desync_as_the_quarrys_tail_rolls_on_a_crew() {
+    use sim::breed::quarry::{self, PLATES, Tail};
+    use sim::math::{atan2_turns, wide_flat_dist};
+
+    const CREW: usize = 3;
+    const FRAMES: u32 = 1500;
+    let mut start = World::quarry_hunt([Class::Champion; CREW], 20, 1);
+    for p in start.players.iter_mut().take(CREW) {
+        p.health = 30_000;
+    }
+
+    // What each presses: walk to its own piece where it lies, and swing.
+    let play = |w: &World, who: usize, frame: u32| -> Input {
+        let l = w.bred.live[0];
+        let me = w.players[who];
+        let at = quarry::pieces(&l)[PLATES - 3 - who].at;
+        let yaw = atan2_turns(at.z.sub(me.pos.z), at.x.sub(me.pos.x));
+        let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
+        let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+        let near = wide_flat_dist(me.pos, at).raw() < sim::Fx::from_int(3).raw();
+        let walk = if near || !Tail::of(&l).down() {
+            0
+        } else {
+            Input::W
+        };
+        let swing = if frame % 24 < 2 { Input::LEFT } else { 0 };
+        Input::looking_at(walk | swing, wire, pitch)
+    };
+    let mut bare = start.clone();
+    let mut script = Vec::new();
+    let (mut rolls, mut struck, mut rolling) = (0, 0, false);
+    for frame in 0..FRAMES {
+        let inputs: [Input; CREW] = std::array::from_fn(|who| play(&bare, who, frame));
+        script.push(inputs);
+        let before: i32 = bare
+            .players
+            .iter()
+            .take(CREW)
+            .map(|p| p.health as i32)
+            .sum();
+        bare.advance(inputs);
+        let tail = Tail::of(&bare.bred.live[0]);
+        let now = tail.doing().rolls().is_some();
+        rolls += (now && !rolling) as u32;
+        rolling = now;
+        let after: i32 = bare
+            .players
+            .iter()
+            .take(CREW)
+            .map(|p| p.health as i32)
+            .sum();
+        struck += (now && after < before) as u32;
+    }
+    println!("{rolls} rolls, somebody struck on {struck} frames of them");
+    assert!(rolls >= 2 && struck > 0, "{rolls} rolls, {struck} struck");
+
+    let mut calls = 0usize;
+    let end = synctest_seats(start, "the quarry's roll", CREW, FRAMES, move |_, _| {
+        let (seat, frame) = (calls % CREW, calls / CREW);
+        calls += 1;
+        script[frame][seat]
+    });
+    assert_eq!(
+        end.checksum(),
+        bare.checksum(),
+        "SyncTest played another fight"
     );
 }
