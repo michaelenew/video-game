@@ -103,6 +103,9 @@ pub struct Girth {
 /// How near a thing that can move has to be for where a body lies not to be
 /// kept, metres: past the longest body and the furthest it is pushed.
 const KEPT_WITHIN: Fx = Fx::from_int(32);
+/// How far past a body the ground is read for it: the metre `out_of` looks
+/// over, and the half a slope does, rounded up.
+const READ_PAST: Fx = Fx::from_int(2);
 /// How many answers are kept: four awake, asked of a home or two each, with
 /// room for those lately awake.
 const LAINS: usize = 32;
@@ -395,7 +398,7 @@ impl Girth {
             // Only if all it looked at was where nothing moves: its own
             // length past the furthest it was pushed, and the metre past that
             // `out_of` and a slope read.
-            if strayed.add(self.round()).add(Fx::from_int(2)) <= KEPT_WITHIN {
+            if strayed.add(self.round()).add(READ_PAST) <= KEPT_WITHIN {
                 kept.borrow_mut()[row] = Some(Lain { to, ..asked });
             }
             to
@@ -1015,9 +1018,9 @@ mod tests {
             legged: 0b11,
         };
         for (i, d) in g.discs.iter_mut().enumerate() {
-            d.at = V3::new(Fx::from_int(2 * i as i32 - 4), fx(1, 2), Fx::ZERO);
+            d.at = V3::new(fx(2 * i as i32 - 4, 1), fx(1, 2), Fx::ZERO);
             d.radius = fx(4, 5);
-            d.top = Fx::from_int(3);
+            d.top = fx(3, 1);
             d.bank = Fx::ONE;
         }
         g
@@ -1059,7 +1062,7 @@ mod tests {
             }
             let mut with = ground;
             let half = V3::new(Fx::ONE, Fx::ZERO, Fx::ONE);
-            let up = V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO);
+            let up = V3::new(Fx::ZERO, fx(3, 1), Fx::ZERO);
             with.raise(Solid::new(lies.sub(half), lies.add(half).add(up)));
             let beside = body.put_down(at, yaw, &with);
             assert_eq!(beside, body.work_out(at, yaw, &with).0);
