@@ -396,7 +396,9 @@ fn best_case(m: &Move) -> i32 {
             kind @ (EffectKind::Crescent
             | EffectKind::Shockwave
             | EffectKind::Cuts
-            | EffectKind::Javelin),
+            | EffectKind::Javelin
+            // And his ability's Bear, the same way.
+            | EffectKind::Bear),
         ) => m.damage * swings + kind.damage(m),
         // A pool is what a hit leaves, not what a cast places, and it deals
         // nothing on its own. No move's row says it; listed so the match is
@@ -620,7 +622,9 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // Twenty-five: the nineteen of the grid, and the six full
             // charges a link held to full becomes -- 2026-10-12, see
             // `docs/design/exploration/0015_champion_momentum_and_the_charge.md`.
-            Class::Champion => 25,
+            // And the Bear, his ability, begun by a word rather than a button
+            // (`moves::ability`, `docs/design/kits/champion.md`).
+            Class::Champion => 26,
             // Sixteen: the twelve of v2 (the seven, the Cinder spray, the two
             // drafts, Quake and Tremor) and the four of 2026-10-09 -- the Air
             // ball, the Fire carpet, the Fire fountain and the earth jump. See

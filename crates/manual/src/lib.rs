@@ -598,6 +598,10 @@ pub const SECTIONS: &[Section] = &[
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
             ),
             e(
+                "0",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear): a developer's key until abilities are earned.",
+            ),
+            e(
                 "V",
                 "Dev mode only (the front screen's More has the valley). Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
             ),

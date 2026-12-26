@@ -132,6 +132,10 @@ fn salves_are_carried_up_to_a_number_and_do_not_lapse() {
 fn the_words_are_words_and_not_a_credit() {
     assert_eq!(Travel::MEND.destination(), Some(Destination::Mend));
     assert_eq!(Travel::TAKE.destination(), Some(Destination::Take));
+    assert_eq!(Travel::ABILITY.destination(), Some(Destination::Ability));
+    assert!(
+        ![Travel::MEND, Travel::TAKE, Travel::NOVICE, Travel::MORPH].contains(&Travel::ABILITY)
+    );
     assert_eq!(Travel::NOVICE.destination(), Some(Destination::Novice));
     assert_ne!(Travel::MEND, Travel::TAKE);
     for s in sim::species::all() {

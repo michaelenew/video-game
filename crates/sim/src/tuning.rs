@@ -1969,6 +1969,61 @@ pub fn crescent_damage() -> i32 {
     oven::scalar(Scalar::CrescentDamage)
 }
 
+/// Bear, paw lands this far out (m).
+pub fn bear_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearReach))
+}
+
+/// Bear, paw and foreleg half-thickness (m).
+pub fn bear_paw() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearPaw))
+}
+
+/// Bear, paw swings for (frames).
+pub fn bear_swing() -> u16 {
+    oven::scalar(Scalar::BearSwing).max(0) as u16
+}
+
+/// Bear, fades over (frames).
+pub fn bear_linger() -> u16 {
+    oven::scalar(Scalar::BearLinger).max(0) as u16
+}
+
+/// Bear, paw damage.
+pub fn bear_damage() -> i32 {
+    oven::scalar(Scalar::BearDamage)
+}
+
+/// Bear, paw impact freeze (frames).
+pub fn bear_freeze() -> u16 {
+    oven::scalar(Scalar::BearFreeze).max(0) as u16
+}
+
+/// Bear, paw starts this high (m).
+pub fn bear_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearHigh))
+}
+
+/// Bear, shoulder height (m).
+pub fn bear_shoulder() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearShoulder))
+}
+
+/// Bear, stands this far behind him (m).
+pub fn bear_behind() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearBehind))
+}
+
+/// Bear, share of the foreleg that strikes.
+pub fn bear_forearm() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearForearm))
+}
+
+/// Bear, paw stops this far off the floor (m).
+pub fn bear_rests() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearRests))
+}
+
 /// Shockwave, ring out to (m).
 pub fn shockwave_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::ShockwaveReach))

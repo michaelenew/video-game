@@ -330,6 +330,13 @@ pub enum EffectKind {
     /// line, pierces whoever is on it and pins them, and waits where it
     /// stopped for him to arrive and tear it out.
     Javelin,
+    /// The Champion's ability, **the Bear**: a bear of pale light standing
+    /// over him that swings one great paw with him. `pos` is his feet as it
+    /// was cast, `dir` the flat way he faces and `home` where the paw lands
+    /// (`crate::aim::bear_lands`). The paw and its forearm are the hit
+    /// ([`Effect::bear_arm`]), each body once; while its owner is held in an
+    /// impact freeze it holds too. After the swing it only fades.
+    Bear,
     /// Blood mage, **the Bramble** (2026-10-18; the Hemoplague before it): a
     /// field of thorns at the crosshair, `reach` across and
     /// `tuning::plague_height` tall, for `tuning::plague_lasts`. It hurts
@@ -574,6 +581,7 @@ impl EffectKind {
             EffectKind::Shockwave => "shockwave",
             EffectKind::Cuts => "thousand cuts",
             EffectKind::Javelin => "javelin",
+            EffectKind::Bear => "bear",
             EffectKind::Plague => "hemoplague",
             EffectKind::Heart => "heart",
             EffectKind::Thrall => "thrall",
@@ -658,7 +666,9 @@ impl EffectKind {
             EffectKind::ShadowBurst | EffectKind::ShadowRing => true,
             // Thrown along the crosshair's line, and hanging on the line he
             // ran; the ring is the floor breaking.
-            EffectKind::Crescent | EffectKind::Cuts | EffectKind::Javelin => false,
+            EffectKind::Crescent | EffectKind::Cuts | EffectKind::Javelin | EffectKind::Bear => {
+                false
+            }
             EffectKind::Shockwave => true,
             // A cloud standing on the floor where she aimed it, and the rest
             // of hers on the floor too -- the cone is drawn from her feet.
@@ -720,6 +730,7 @@ impl EffectKind {
                     | EffectKind::Shockwave
                     | EffectKind::Cuts
                     | EffectKind::Surge
+                    | EffectKind::Bear
             )
     }
 
@@ -831,6 +842,8 @@ impl EffectKind {
             38 => Some(EffectKind::ScytheHead),
             // The Red claw's marks, 2026-11-07: raked where her hold put it.
             39 => Some(EffectKind::Claw),
+            // The Champion's Bear, put in the world by his ability's swing.
+            40 => Some(EffectKind::Bear),
             _ => None,
         }
     }
@@ -914,6 +927,8 @@ impl EffectKind {
             // A ring's flight is its reach, which is the move's: set at the
             // cast. This is only the default.
             EffectKind::Shockwave => frames_to(t::shockwave_reach(), t::shockwave_speed()),
+            // The swing, then the fade.
+            EffectKind::Bear => t::bear_swing().saturating_add(t::bear_linger()),
             // The beat, then every cut.
             EffectKind::Cuts => t::cuts_delay()
                 .saturating_add(t::cuts_every().saturating_mul(t::cuts_count().max(1) as u16))
@@ -1008,6 +1023,9 @@ impl EffectKind {
             EffectKind::Cuts => t::cuts_damage(),
             // The spear is the hit: the move's own number.
             EffectKind::Javelin => m.damage,
+            // A number of its own: his hammer hit on its own, and the paw is
+            // the great one.
+            EffectKind::Bear => t::bear_damage(),
             // The move's own number, on every tick.
             EffectKind::Plague => m.damage,
             // The move's own number: the thorns' tick, the cone's blow, the
@@ -1213,7 +1231,8 @@ impl Effect {
             | EffectKind::Cascade
             | EffectKind::Surge
             | EffectKind::Reaping
-            | EffectKind::Claw => Soak::No,
+            | EffectKind::Claw
+            | EffectKind::Bear => Soak::No,
         }
     }
 
@@ -1514,6 +1533,7 @@ impl Effect {
             EffectKind::Shockwave => self.reach,
             EffectKind::Cuts => t::cuts_radius(),
             EffectKind::Javelin => self.source().radius,
+            EffectKind::Bear => t::bear_paw(),
             EffectKind::Plague => self.reach,
             EffectKind::Vines | EffectKind::Cascade => self.reach,
             EffectKind::Thrall => self.thrall_radius(),
@@ -1525,6 +1545,49 @@ impl Effect {
             EffectKind::ScytheHead => self.source().radius,
             EffectKind::Claw => self.reach,
         }
+    }
+
+    // -- The Champion's Bear ------------------------------------------------
+
+    /// **Where the Bear's paw is** `age` frames into it: from high over him,
+    /// across at an even pace and down ever faster, to `home`, where it stays.
+    pub fn paw_at(&self, age: u16) -> V3 {
+        let swing = t::bear_swing().max(1);
+        let k = Fx::ratio(age.min(swing) as i32, swing as i32);
+        let from = self.pos.add(V3::new(
+            self.dir.x.mul(t::bear_behind()).neg(),
+            t::bear_high(),
+            self.dir.z.mul(t::bear_behind()).neg(),
+        ));
+        let down = k.mul(k);
+        V3::new(
+            from.x.add(self.home.x.sub(from.x).mul(k)),
+            from.y.add(self.home.y.sub(from.y).mul(down)),
+            from.z.add(self.home.z.sub(from.z).mul(k)),
+        )
+    }
+
+    /// The bear's shoulder: what its foreleg swings from.
+    pub fn bear_shoulder(&self) -> V3 {
+        self.pos.add(V3::new(
+            self.dir.x.mul(t::bear_behind()).neg(),
+            t::bear_shoulder(),
+            self.dir.z.mul(t::bear_behind()).neg(),
+        ))
+    }
+
+    /// **The Bear's striking foreleg** at `age`: from partway up the leg to
+    /// the paw, and how thick. A capsule.
+    pub fn bear_arm_at(&self, age: u16) -> (V3, V3, Fx) {
+        let paw = self.paw_at(age);
+        let elbow = crate::math::lerp3(paw, self.bear_shoulder(), t::bear_forearm());
+        (elbow, paw, t::bear_paw())
+    }
+
+    /// The foreleg as it strikes this frame: `None` once the swing is over.
+    /// The hit test and the overlay both read this.
+    pub fn bear_arm(&self) -> Option<(V3, V3, Fx)> {
+        (self.age <= t::bear_swing().max(1)).then(|| self.bear_arm_at(self.age))
     }
 
     // -- The Champion's full charges (exploration 0015, C5) -----------------

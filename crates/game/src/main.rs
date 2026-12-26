@@ -8708,6 +8708,11 @@ fn tick_sim(
             picker::toggle(&sim.cur)
         };
     }
+    // `0`: your class's ability (`sim::moves::ability`), a developer's key
+    // while no player's button has it.
+    if dev_mode() && keys.just_pressed(KeyCode::Digit0) {
+        sim.travel = sim::input::Travel::ABILITY;
+    }
     // `V`: back to the valley -- Hearth's square, with the journey kept.
     if dev_mode() && keys.just_pressed(KeyCode::KeyV) {
         sim.travel = sim::input::Travel::VALLEY;
@@ -8880,9 +8885,9 @@ fn tick_sim(
             // The third and fourth are people on other machines (`online`),
             // and send nothing here.
             let mut pair = [SimInput::default(); MAX_PLAYERS];
-            pair[0] = rehearsed
-                .unwrap_or_else(|| scripted_or(scripted, held))
-                .travelling(travel)
+            let mine = rehearsed.unwrap_or_else(|| scripted_or(scripted, held));
+            pair[0] = mine
+                .travelling(word_of(travel, mine))
                 .tuning(sim.tunes.next());
             // The Novice's hands are the world's own now: it presses the
             // seat (`sim::salvage::Carry::press`), nothing is masked here.
@@ -8995,7 +9000,8 @@ fn tick_sim(
             // What was picked up and fed, for this game's bag and morphs.
             let me = sim.local_player();
             keeping.record(&sim.prev, &pair, &sim.cur, me);
-            if asked != sim::input::Travel::NONE {
+            // The ability's word is not a trip.
+            if asked != sim::input::Travel::NONE && asked != sim::input::Travel::ABILITY {
                 // A new fight: nothing to interpolate from. (Player two sits
                 // a hunt out unless a person has their keys -- the
                 // simulation's doing now, from `World::seats`.)
@@ -9011,8 +9017,9 @@ fn tick_sim(
         for _ in 0..ticks {
             let scripted = demo_mode().then(|| script(&mut scripted.0, &sim.cur));
             let travel = std::mem::take(&mut sim.travel);
-            let local = scripted_or(scripted, held)
-                .travelling(travel)
+            let mine = scripted_or(scripted, held);
+            let local = mine
+                .travelling(word_of(travel, mine))
                 .tuning(sim.tunes.next());
             let was = sim.cur.frame;
             online::step(&mut sim, local, &mut scape, &mut keeping, &mut coach);
@@ -9092,6 +9099,16 @@ pub fn save_replay(sim: &mut Sim) {
             sim.saved = Some(at);
         }
         None => platform::log("the replay could not be saved"),
+    }
+}
+
+/// The word this tick sends: what was asked for, or else the script's own
+/// (`SHOT_PRESS`'s `X`).
+fn word_of(asked: sim::input::Travel, input: SimInput) -> sim::input::Travel {
+    if asked == sim::input::Travel::NONE {
+        input.travel
+    } else {
+        asked
     }
 }
 
@@ -9400,7 +9417,9 @@ fn script(hunter: &mut hunt::Hunter, w: &sim::World) -> SimInput {
 /// first frame, and then nothing -- so a capture can land on a move of any
 /// class at the frame it wants, held or tapped, without a person at the
 /// controls. Keys are `L`, `M`, `R`, `E`, `Q`, `SPACE`, `SHIFT`, `W`, `A`,
-/// `S` and `D`, joined with `+`; `_` is nothing. `SHOT_LOOK=<pitch>` is the
+/// `S` and `D`, and `X` for the class's ability (no key is held for it: it is
+/// the word the developer's `0` sends), joined with `+`; `_` is nothing.
+/// `SHOT_LOOK=<pitch>` is the
 /// pitch to look at (the wire's own units; negative looks down), facing the
 /// way she started. `SHOT_PRESS=R:20,_:2,R:3` holds right click twenty frames,
 /// lets go for two, and taps it.
@@ -9418,8 +9437,12 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
             Some((parse_press(&spec), pitch))
         })
         .as_ref()?;
-    let (bits, pitch) = held_at(steps, w.frame, *pitch);
-    Some(SimInput::new(bits).looking(aim_toward(w.players[0].facing), pitch))
+    let (bits, pitch, word) = held_at(steps, w.frame, *pitch);
+    Some(
+        SimInput::new(bits)
+            .looking(aim_toward(w.players[0].facing), pitch)
+            .travelling(word),
+    )
 }
 
 /// `SHOT_PRESS2=keys:frames,...` (2026-12-16): the same script for **player
@@ -9441,14 +9464,19 @@ fn shot_press2(w: &sim::World) -> Option<SimInput> {
         })
         .as_ref()?;
     let toward = w.players[0].pos.sub(w.players[1].pos);
-    let (bits, pitch) = held_at(steps, w.frame, *pitch);
-    Some(SimInput::new(bits).looking(aim_toward(toward), pitch))
+    let (bits, pitch, word) = held_at(steps, w.frame, *pitch);
+    Some(
+        SimInput::new(bits)
+            .looking(aim_toward(toward), pitch)
+            .travelling(word),
+    )
 }
 
 /// One step of a `SHOT_PRESS` script: the keys held, for how many frames,
 /// and the pitch from there on if the step names one (`P-4000`, with the
-/// keys: the wire's own units, negative down).
-type Step = (u16, u32, Option<i16>);
+/// keys: the wire's own units, negative down), and whether it asks for the
+/// ability (`X`).
+type Step = (u16, u32, Option<i16>, bool);
 
 /// The steps of a `SHOT_PRESS` spec.
 fn parse_press(spec: &str) -> Vec<Step> {
@@ -9456,6 +9484,7 @@ fn parse_press(spec: &str) -> Vec<Step> {
         .filter_map(|step| {
             let (keys, frames) = step.trim().split_once(':')?;
             let mut pitch = None;
+            let mut ability = false;
             let bits = keys.split('+').fold(0u16, |bits, key| {
                 let key = key.trim().to_uppercase();
                 if let Some(p) = key.strip_prefix('P') {
@@ -9474,25 +9503,35 @@ fn parse_press(spec: &str) -> Vec<Step> {
                     "A" => SimInput::A,
                     "S" => SimInput::S,
                     "D" => SimInput::D,
+                    "X" => {
+                        ability = true;
+                        0
+                    }
                     _ => 0,
                 }
             });
-            Some((bits, frames.trim().parse().ok()?, pitch))
+            Some((bits, frames.trim().parse().ok()?, pitch, ability))
         })
         .collect()
 }
 
-/// The keys a script holds on `frame`, and the pitch it has then.
-fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16) {
+/// The keys a script holds on `frame`, the pitch it has then, and the word it
+/// sends: the ability's, on the first frame of a step that asks for it.
+fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16, sim::input::Travel) {
     let (mut left, mut pitch) = (frame, first);
-    for &(keys, frames, set) in steps {
+    for &(keys, frames, set, ability) in steps {
         pitch = set.unwrap_or(pitch);
         if left < frames {
-            return (keys, pitch);
+            let word = if ability && left == 0 {
+                sim::input::Travel::ABILITY
+            } else {
+                sim::input::Travel::NONE
+            };
+            return (keys, pitch, word);
         }
         left -= frames;
     }
-    (0, pitch)
+    (0, pitch, sim::input::Travel::NONE)
 }
 
 fn demo_input(w: &sim::World, frame: u32) -> SimInput {

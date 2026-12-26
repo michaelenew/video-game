@@ -2618,6 +2618,7 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Ability
             | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
@@ -6946,7 +6947,98 @@ impl World {
                 // out of his hands for longer than it takes him to get there.
                 drive_the_champion(&mut self.players[who], flat(dir), reach, t::follow_speed());
             }
+            // **The Bear**: his own blow is the hammer's; the paw is this.
+            // Its `power` is one and it banks nothing: no meter is spent.
+            c::BEAR => {
+                let flat_facing = flat(p.facing);
+                let ground = self.terrain();
+                let reach = t::bear_reach();
+                let to = aim::bear_lands(
+                    p.pos,
+                    flat_facing,
+                    p.aim_path.dir(),
+                    p.grounded,
+                    reach,
+                    t::bear_rests(),
+                    &ground,
+                );
+                let mut born = Effect::cast(
+                    EffectKind::Bear,
+                    who as u8,
+                    p.class,
+                    kind,
+                    p.pos,
+                    flat_facing,
+                    reach,
+                );
+                born.home = to;
+                spawn_effect(&mut self.effects, born);
+            }
             _ => {}
+        }
+    }
+
+    /// **The Bear's paw on this frame** (`Effect::bear_arm`): every body it
+    /// passes through, once, and a long freeze on each and on him -- and
+    /// while he is held, the bear is (`World::step_effects`).
+    fn swipe_with_the_bear(&mut self, effect: &mut Effect) {
+        let Some((elbow, paw, radius)) = effect.bear_arm() else {
+            return;
+        };
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let hold = t::bear_freeze();
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(0, i)
+                || !self.on_the_line(i, elbow, paw, radius)
+            {
+                continue;
+            }
+            effect.take_hit(0, i);
+            let q = self.players[i];
+            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
+            let dealt = self.cut(i, effect, effect.pos, effect.damage());
+            self.feed_the_thrower(effect, dealt);
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        // A creature's parts are asked with an upright column, so the capsule
+        // is asked as columns down it: two on each of three points.
+        let low = V3::new(Fx::ZERO, radius.neg(), Fx::ZERO);
+        let high = V3::new(
+            Fx::ZERO,
+            radius.sub(t::body_height()).max(Fx::ZERO),
+            Fx::ZERO,
+        );
+        for slot in 0..MAX_MONSTERS {
+            for k in 0..=2 {
+                let at = crate::math::lerp3(paw, elbow, Fx::ratio(k, 2));
+                for off in [low, high] {
+                    let at = at.add(off);
+                    let dealt = self.gore_for_a_share(slot, effect, 0, at, radius, Fx::ONE);
+                    if dealt > 0 {
+                        self.feed_the_thrower(effect, dealt);
+                        if let Some(beast) = self.monsters[slot].as_mut() {
+                            beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                        }
+                        landed = true;
+                    }
+                }
+            }
+        }
+        let small = self.gore_critters_by(effect, EffectReach::Line(elbow, paw, radius), Fx::ONE);
+        if small > 0 {
+            self.feed_the_thrower(effect, small);
+            landed = true;
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
         }
     }
 
@@ -8271,7 +8363,13 @@ fn step_player(
                 //
                 // The Champion has no special: its identity is the three weapons on
                 // the three clicks, and `Q` is free.
-                if let Some(kind) = input
+                //
+                // **The ability's word** (`Travel::ABILITY`) comes first: it is
+                // asked for by nothing else on the frame.
+                if let Some(kind) = asked_ability(p, input).filter(|k| may(p, *k)) {
+                    begin_champion(p, kind);
+                    begin_move(p, who, kind, input, scene, true)
+                } else if let Some(kind) = input
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()
@@ -12012,6 +12110,15 @@ fn follow_the_shadow(p: &mut Player, input: Input) {
     }
 }
 
+/// The ability this frame's word asks this fighter for, if their class has
+/// one. A Novice has bare hands and no class's ability.
+fn asked_ability(p: &Player, input: Input) -> Option<u8> {
+    if input.travel != Travel::ABILITY || p.kit.is_novice() {
+        return None;
+    }
+    moves::ability(p.class)
+}
+
 /// Start a move: commit to where it is aimed, pay what it costs, and enter the
 /// startup frames.
 ///
@@ -15262,6 +15369,16 @@ impl World {
             let Some(mut effect) = self.effects[i] else {
                 continue;
             };
+            // The Bear swings with him: held in an impact freeze, so is it.
+            if effect.kind == EffectKind::Bear
+                && effect.age > 0
+                && self
+                    .players
+                    .get(effect.owner as usize)
+                    .is_some_and(|p| p.frozen > 0)
+            {
+                continue;
+            }
             let turning = !effect.returning();
             let going_out = !effect.lotus_coming_back();
             // A thrown thing on its first frame: no critter has been cut by
@@ -15651,6 +15768,7 @@ impl World {
         // cast, so that the hit test and the overlay are the same size without
         // the overlay having to find her. See [`depth`] and `Effect::power`.
         match effect.kind {
+            EffectKind::Bear => self.swipe_with_the_bear(effect),
             // **The Champion's full charges** (exploration 0015, C5).
             //
             // The crescent: one wide blade on its line, each body once.
@@ -18462,7 +18580,10 @@ fn rider_acts(
                 // Coagulate, not whatever sits in slot two -- which for her
                 // is Judgement, on the other bar, so `Q` aboard with a full
                 // dark bar did nothing (2026-11-08, from a replay).
-                if let Some(kind) = input
+                if let Some(kind) = asked_ability(p, input).filter(|k| p.can_throw(*k, out)) {
+                    begin_champion(p, kind);
+                    begin_move(p, who, kind, input, scene, false)
+                } else if let Some(kind) = input
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()

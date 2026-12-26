@@ -394,6 +394,11 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
             );
         }
         K::Cuts => b.rod(e.pos, e.cuts_end(), Fx::ratio(1, 5), LIGHT),
+        K::Bear => {
+            if let Some((from, to, thick)) = e.bear_arm() {
+                b.rod(from, to, thick, LIGHT);
+            }
+        }
         K::LanceBurst => b.ball(e.pos, r, LIGHT),
         K::JudgementField | K::Sigil => b.flat(e.pos, r, LIGHT),
         K::Abyss => b.flat(e.pos, r, DARK),

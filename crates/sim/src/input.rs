@@ -214,6 +214,12 @@ pub enum Destination {
     /// formless one with an empty bag. Once; the first frame of a morph
     /// session's tape, so that the tape reproduces it.
     Morph,
+    /// **The sender presses their class's ability** (`crate::moves::ability`):
+    /// begun on the frame it arrives if their fighter could begin a move then,
+    /// and dropped if not -- it is not kept through an impact freeze or a
+    /// buffer. A word because every button bit is taken. A class with no
+    /// ability ignores it.
+    Ability,
 }
 
 // Every creature's credit byte lies below the mend byte. A twenty-third
@@ -251,6 +257,7 @@ impl Travel {
     const TAKE_HIGH: u16 = 1;
     const NOVICE_HIGH: u16 = 2;
     const MORPH_HIGH: u16 = 3;
+    const ABILITY_HIGH: u16 = 4;
     /// `0x10` and the class's index: [`Destination::Become`].
     const BECOME_HIGH: u16 = 0x10;
     /// See [`Destination::Mend`].
@@ -261,6 +268,8 @@ impl Travel {
     pub const NOVICE: Travel = Travel(Travel::MEND_BYTE | Travel::NOVICE_HIGH << 8);
     /// See [`Destination::Morph`].
     pub const MORPH: Travel = Travel(Travel::MEND_BYTE | Travel::MORPH_HIGH << 8);
+    /// See [`Destination::Ability`].
+    pub const ABILITY: Travel = Travel(Travel::MEND_BYTE | Travel::ABILITY_HIGH << 8);
     /// See [`Destination::Become`].
     pub const fn step_up(class: crate::Class) -> Travel {
         let index = class as u16 & Travel::CLASS_INDEX;
@@ -431,6 +440,7 @@ impl Travel {
                 Travel::TAKE_HIGH => Some(Destination::Take),
                 Travel::NOVICE_HIGH => Some(Destination::Novice),
                 Travel::MORPH_HIGH => Some(Destination::Morph),
+                Travel::ABILITY_HIGH => Some(Destination::Ability),
                 h if h & !Travel::CLASS_INDEX == Travel::BECOME_HIGH => {
                     let index = (h & Travel::CLASS_INDEX) as usize;
                     if index < crate::class::ALL_CLASSES.len() {

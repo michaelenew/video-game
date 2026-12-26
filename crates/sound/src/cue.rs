@@ -645,6 +645,12 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 frames: 24,
                 size: 3.5,
             }),
+            // The Champion's Bear: the heaviest thing a fighter's blow sounds
+            // like, the paw coming down.
+            EffectKind::Bear => Patch::Rumble(Rumble {
+                frames: 30,
+                size: 4.5,
+            }),
             EffectKind::Cuts => Patch::Whoosh(Whoosh {
                 frames: 36,
                 size: FIGHTER,

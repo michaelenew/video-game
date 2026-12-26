@@ -2375,6 +2375,34 @@ pub fn planted_ahead(
     )
 }
 
+/// **Where the Bear's paw comes down** (the Champion's ability): on the line
+/// of his swing, `reach` out. Standing, that is the floor ahead of him along
+/// his flat facing (or the footing at his own height nearest it, past an
+/// edge); off the ground it is along the look, as his air hammer is, and no
+/// lower than what is under it. `rests` is how far over the floor the paw's
+/// middle stops. Not a sixth line of effect: the move is a swing, and this is
+/// the second, further thing the swing puts in the world.
+pub fn bear_lands(
+    pos: V3,
+    facing: V3,
+    look: V3,
+    grounded: bool,
+    reach: Fx,
+    rests: Fx,
+    arena: &Terrain,
+) -> V3 {
+    let flat = V3::new(facing.x, Fx::ZERO, facing.z).normalized();
+    let out = if grounded {
+        pos.add(flat.scale(reach))
+    } else {
+        origin(pos).add(look.scale(reach))
+    };
+    let from = V3::new(out.x, out.y.max(origin(pos).y), out.z);
+    let floor = arena.floor_below(from).add(rests);
+    let y = if grounded { floor } else { out.y.max(floor) };
+    V3::new(out.x, y, out.z)
+}
+
 /// **How far along a path it meets the floor**, if it does within the path:
 /// the open ground under it, which [`first_along`] does not count as
 /// something a thing runs into. What the Dual mage's Flare asks so a burst
