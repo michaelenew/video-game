@@ -27,8 +27,8 @@ copied a person's words. Round 14's walks: docs/world/playtests/round14/README.m
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
 **STANDING JOB from 2026-12-26 21:04Z (the owner, by the coordinator): how long everything that runs often takes.** Measure:
 docs/world/ops/first-measure.md. `python3 rig/ops/times.py` reads a machine's own logs; `rig/ops/behind.sh` says which leads are
-behind the line. Mends, in the agreed order: **1 the page load in two forms (done here: 33 to 45 min -> 13)**; 6 picture builds that keep
-half-done work (91 s -> 7 to 44); 2 a quick page build (376 to 512 s -> 102 to 126); 5 the lock only while building; 4 several places
+behind the line. Mends, in the agreed order: **1 the page load in two forms (on the line: 33 to 45 min -> 13)**; 6 picture builds that keep
+half-done work (91 s -> 7 to 44) and 2 a quick page build (376 to 512 s -> 20 to 25; the whole page load 8 min 29 s), both offered; 5 the lock only while building; 4 several places
 in one start; 3 `play` out of the leads' gate. Then versus-check and the films, measured. The gate gets 6 only once the tests'
 speed under it is known. The blind walks wait for the coordinator's word:
 `obs` now tells a kill as lying dead and the mites as crowded over it (tested).
