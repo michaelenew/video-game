@@ -714,6 +714,29 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        title: "Challenge courses",
+        in_browser: true,
+        blurb: "Break the targets against a clock. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
+        entries: &[
+            e(
+                "--course sword, ?course=sword",
+                "Start a course: sword, hammer, spear or together, as its class. The clock starts on your first step, jump or attack and stops on the last target.",
+            ),
+            e(
+                "Z",
+                "Again, at once, from anywhere: back on the start mark, fresh, every target whole, the clock at nought. Backspace does the same. A second person online is a watcher whose blows do not count, and takes a turn with Z when no run is under way.",
+            ),
+            e(
+                "X, Shift+X",
+                "The next course, and the one before.",
+            ),
+            e(
+                "Best times",
+                "Kept for each class and course: a file beside the settings on a desktop, the browser's own store on the page.",
+            ),
+        ],
+    },
+    Section {
         title: "Versus stages",
         in_browser: true,
         blurb: "Places built for fighting each other: four small floating stages where knocking someone off the edge wins the round, and five King of the Hill maps. docs/design/versus.md has the maps and the rules.",
