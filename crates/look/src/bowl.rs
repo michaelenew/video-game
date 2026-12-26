@@ -77,12 +77,13 @@ fn meadow(p: &Point) -> [f32; 3] {
     let [broad, mid, own] = p.patch;
     let c = if p.bank < 10.0 {
         LUSH
-    } else if broad + 0.2 * (own - 0.5) > 0.72 {
+    } else if broad + 0.2 * (own - 0.5) > 0.66 && mid > 0.60 {
+        // Meadow first: straw only where a dry drift breaks into patches.
         STRAW
     } else if mid + 0.2 * (own - 0.5) > 0.72 {
         CLOVER
     } else {
-        mix(MEADOW, STRAW, ((broad - 0.5) * 2.0).clamp(0.0, 0.4))
+        mix(MEADOW, STRAW, ((broad - 0.6) * 1.5).clamp(0.0, 0.18))
     };
     times(c, 0.90 + 0.19 * own + 0.02 * p.face[1])
 }
