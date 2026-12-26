@@ -2999,3 +2999,7 @@ The script is `docs/world/intro/script.md`. The staged film's code (`introfilm.r
 
 - **Look offer 41 (c2e29386) merged** on the lead's gate (PASS 853 s, 3,676 passed; the line had not moved under it) and its page load (starts clean): one code path draws a hit on a fighter and on a creature; the total stands beside the shoulder; on your own body all but the numbers. Nothing in sim, play or net. Pictures `docs/world/look22/hits/struck_*.jpg`, looked at. Not done: bites that hang on, floor hazards and slams name nobody, so show nothing on a fighter; every creature's blow is drawn blunt; no person has played versus with it; two captures crashed at start with two games running at once, cause not found.
 - **Seen, not merged**: Systems' cart (hauled, opens, riders lashed) and the Champion's Bear on claude/world-systems; Creature's tail, round two, on claude/world-creatures.
+
+## 2026-12-26 04:20 UTC — The line is on main
+
+The owner: "You can pr and merge this to main. It's much better than the current version". Pull request 247 (already open from this branch) merged at `551cf729` as `c9efba35`; main had nothing the line lacked. The line carries on from `c9efba35`, which is the same tree. The intro's fight (bowl, tail, cart, Bear, broken ground) is on the leads' branches and is not on main.
