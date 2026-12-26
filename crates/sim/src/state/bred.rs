@@ -270,7 +270,7 @@ impl World {
                         i as u8,
                         attacker.class,
                         kind,
-                        floor_under(self.arena(), l.pos()),
+                        floor_under(&self.terrain(), l.pos()),
                         dealt,
                     );
                     feed_the_momentum(&mut self.players[i], Some(kind));
@@ -413,7 +413,7 @@ impl World {
             let side = V3::new(out.z.neg(), Fx::ZERO, out.x).scale(Fx::from_int(3 * i as i32));
             let x = home.x.add(out.x.mul(back)).add(side.x);
             let z = home.z.add(out.z.mul(back)).add(side.z);
-            let y = ground.floor_below(V3::new(x, Fx::from_int(1000), z));
+            let y = ground.floor_below(ground.over_the_lower(x, z));
             p.pos = V3::new(x, y, z);
             p.vel = V3::ZERO;
             p.facing = V3::new(out.x.neg(), Fx::ZERO, out.z.neg());
@@ -503,7 +503,7 @@ impl World {
                     effect.owner,
                     effect.class,
                     effect.slot,
-                    floor_under(self.arena(), l.pos()),
+                    floor_under(&self.terrain(), l.pos()),
                     dealt.max(raw),
                 );
             }

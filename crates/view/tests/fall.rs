@@ -82,7 +82,7 @@ fn every_kind_falls_on_to_its_side_and_lies_on_the_ground() {
         let ground = w.terrain();
         let l = w.bred.live[slot];
         let water = ground
-            .water_column(l.pos().x, l.pos().z)
+            .water_column(sim::atlas::lower_land(l.pos().x, l.pos().z))
             .map(|(top, bed)| (f(top), f(bed)));
         println!(
             "U{kind:02}: stood {stood:.2} m, lies {lay:.2} m, water {water:?} at {:.2}",
@@ -136,7 +136,7 @@ fn a_dying_body_only_comes_down() {
             if frame == 0 {
                 floor = span(&boxes[..n]).0;
                 swims = ground
-                    .water_column(l.pos().x, l.pos().z)
+                    .water_column(sim::atlas::lower_land(l.pos().x, l.pos().z))
                     .is_some_and(|(top, _)| f(top) > (floor + span(&boxes[..n]).1) * 0.5);
                 for i in 0..n {
                     was[i] = f(boxes[i].centre.y);

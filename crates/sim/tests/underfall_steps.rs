@@ -46,7 +46,8 @@ fn surfaces(w: &World, x: f64, z: f64) -> Vec<(f64, Option<Solid>)> {
     let at = V3::new(fx(x), Fx::ZERO, fx(z));
     let near: Vec<Solid> = t.around(at, fx(1.0)).collect();
     let o = w.map_origin();
-    let mut tops: Vec<(f64, Option<Solid>)> = vec![(f(t.relief_at(at.x, at.z)), None)];
+    let mut tops: Vec<(f64, Option<Solid>)> =
+        vec![(f(t.relief_at(sim::atlas::lower_land(at.x, at.z))), None)];
     if tops[0].0 + f(o.y) < -0.6 {
         tops.clear();
     }
@@ -58,7 +59,7 @@ fn surfaces(w: &World, x: f64, z: f64) -> Vec<(f64, Option<Solid>)> {
             tops.push((f(s.max.y), Some(*s)));
         }
     }
-    let land = f(t.relief_at(at.x, at.z));
+    let land = f(t.relief_at(sim::atlas::lower_land(at.x, at.z)));
     tops.retain(|&(h, _)| {
         h >= land - 0.05
             && !near.iter().any(|s| {

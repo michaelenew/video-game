@@ -116,7 +116,7 @@ fn the_stones_start_stands_over_the_pool() {
     let deep = |at: (i32, i32)| {
         let (x, z) = (sim::Fx::ratio(at.0, 100), sim::Fx::ratio(at.1, 100));
         w.terrain()
-            .water_depth_at(x.sub(o.x), z.sub(o.z))
+            .water_depth_at(sim::atlas::lower_land(x.sub(o.x), z.sub(o.z)))
             .map_or(0.0, |d| d.to_f32_for_render())
     };
     // The one-minute climb's stones are low until its first slab.
@@ -299,10 +299,10 @@ fn an_attack_on_a_body_lying_down_lands_or_says_so() {
             f(lying.pos.x) + 12.0 * a.cos(),
             f(lying.pos.z) + 12.0 * a.sin(),
         );
-        let y = f(s.world().terrain().relief_at(
+        let y = f(s.world().terrain().relief_at(sim::atlas::lower_land(
             sim::Fx::from_raw((x * 65536.0) as i32),
             sim::Fx::from_raw((z * 65536.0) as i32),
-        ));
+        )));
         s.stand_at(x + f(o.x), y + f(o.y), z + f(o.z));
         if turn == 0 {
             // Where the walker stood, in reach by the numbers, and swung.

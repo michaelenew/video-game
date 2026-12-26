@@ -44,7 +44,8 @@ fn it_is_met_alone_beside_the_way() {
     let t = w.terrain();
     let at = world::home_in(TEACHER, w.map_origin(), &t);
     assert!(
-        t.water_depth_at(at.x, at.z).is_none_or(|d| d <= Fx::ZERO),
+        t.water_depth_at(sim::atlas::lower_land(at.x, at.z))
+            .is_none_or(|d| d <= Fx::ZERO),
         "wet"
     );
 }

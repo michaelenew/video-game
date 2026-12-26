@@ -809,9 +809,12 @@ fn carry(m: &Monster, c: &mut Ctx) {
     };
     let ahead = V3::from_turns(m.yaw).scale(knob_fx(m, Knob::MouthAhead));
     let at = m.pos.add(ahead);
-    let y = c
-        .ground
-        .map_or(m.pos.y, |g| g.ground_under(V3::new(at.x, Fx::ZERO, at.z)));
+    let y = c.ground.map_or(m.pos.y, |g| {
+        // Asked from the floor, or on an upper land (`atlas::Upper`)
+        // from where it stands.
+        let from = if g.on_upper(m.pos) { m.pos.y } else { Fx::ZERO };
+        g.ground_under(V3::new(at.x, from, at.z))
+    });
     body.pos = V3::new(at.x, y, at.z);
     body.vel = V3::ZERO;
     // It does not fade while it is eaten.

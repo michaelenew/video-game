@@ -124,7 +124,7 @@ impl World {
             if let Some(at) = water::crossing(&ground, a, b) {
                 found(at);
             } else if new
-                && let Some(surface) = ground.water_surface_at(a.x, a.z)
+                && let Some(surface) = ground.water_surface_at(a)
                 && a.y < surface
                 && surface.sub(a.y) < t::body_radius()
             {
@@ -236,7 +236,7 @@ impl World {
                         // blow is given to land in.
                         let half = s.radius.mul(HALF);
                         let (low, high) = (s.at.y.sub(half), s.at.y.add(s.height).add(half));
-                        let surface = ground.water_surface_at(s.at.x, s.at.z)?;
+                        let surface = ground.water_surface_at(s.at)?;
                         (low <= surface && surface <= high)
                             .then_some((V3::new(s.at.x, surface, s.at.z), s.radius))
                     })
@@ -264,7 +264,7 @@ impl World {
         let ground = self.terrain();
         let mut end = |at: V3| {
             if ground
-                .water_surface_at(at.x, at.z)
+                .water_surface_at(at)
                 .is_some_and(|surface| at.y.raw() < surface.raw())
             {
                 found(at);
@@ -338,7 +338,7 @@ fn column_in_water(at: V3, wide: Fx, low: Fx, high: Fx, ground: &Terrain) -> Opt
     let out = wide.mul(HALF);
     let round = (0..8).map(|i| at.add(V3::from_turns(Fx::ratio(i, 8)).scale(out)));
     std::iter::once(at).chain(round).find_map(|p| {
-        let surface = ground.water_surface_at(p.x, p.z)?;
+        let surface = ground.water_surface_at(p)?;
         (low <= surface && surface <= high).then_some(V3::new(p.x, surface, p.z))
     })
 }
@@ -360,7 +360,7 @@ fn swing_in_water(p: &Player, ground: &Terrain) -> Option<V3> {
     let mut best: Option<(Fx, V3)> = None;
     for k in 0..=n {
         let at = h.from.add(along.scale(Fx::ratio(k, n)));
-        let Some(surface) = ground.water_surface_at(at.x, at.z) else {
+        let Some(surface) = ground.water_surface_at(at) else {
             continue;
         };
         let off = at.y.sub(surface);

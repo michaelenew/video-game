@@ -389,7 +389,7 @@ pub fn draw(
                         let above = sim::V3::new(fx(x), fx(d.burst.0.y + 1.0), fx(z));
                         let y = ground.ground_under(above).to_f32_for_render();
                         ground
-                            .water_surface_at(above.x, above.z)
+                            .water_surface_at(above)
                             .map_or(y, |w| y.max(w.to_f32_for_render()))
                     };
                     let ((x, z), y) = (on(a), height(a));

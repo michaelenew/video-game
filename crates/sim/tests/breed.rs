@@ -1008,15 +1008,16 @@ impl Room {
 }
 
 impl Place for Room {
-    fn floor(&self, x: Fx, _z: Fx) -> Fx {
-        x.mul(self.fall).neg()
+    fn floor(&self, at: V3) -> Fx {
+        at.x.mul(self.fall).neg()
     }
-    fn water(&self, x: Fx, z: Fx) -> Option<Fx> {
+    fn water(&self, at: V3) -> Option<Fx> {
+        let (x, z) = (at.x, at.z);
         let (a, b) = self.pool?;
         (x >= a && x <= b && z.abs() <= Fx::from_int(10)).then(|| Fx::from_int(3))
     }
-    fn roof(&self, x: Fx, _z: Fx) -> Option<Fx> {
-        (self.wall && x >= Fx::from_int(8)).then(|| Fx::from_int(6))
+    fn roof(&self, at: V3) -> Option<Fx> {
+        (self.wall && at.x >= Fx::from_int(8)).then(|| Fx::from_int(6))
     }
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
         if !self.wall || normal.x > fx(-1, 2) || at.x < Fx::from_int(12).sub(fx(2, 5)) {
@@ -1118,7 +1119,7 @@ fn a_water_body_swims_holds_a_depth_and_never_leaves() {
             a.go(Fx::ONE, Fx::from_int(turn).mul(fx(1, 3)));
             a.step_in(&pond);
             assert!(
-                pond.water(a.at.x, a.at.z).is_some(),
+                pond.water(sim::atlas::lower_land(a.at.x, a.at.z)).is_some(),
                 "left the water at {:?}",
                 (f(a.at.x), f(a.at.z))
             );
@@ -1147,7 +1148,8 @@ fn a_water_body_swims_holds_a_depth_and_never_leaves() {
         a.step_in(&pond);
         if let Act::Go { gait, .. } = a.act {
             swam |= gait.kind == GaitKind::Swim;
-            left |= gait.kind == GaitKind::Slither && pond.water(a.at.x, a.at.z).is_none();
+            left |= gait.kind == GaitKind::Slither
+                && pond.water(sim::atlas::lower_land(a.at.x, a.at.z)).is_none();
         }
     }
     assert!(swam && left, "swam {swam}, left {left}");
@@ -1731,13 +1733,13 @@ fn every_sense_takes_what_it_can_and_nothing_else() {
     /// A wall across x = 3, from the floor to the sky: nothing sees through.
     struct Wall;
     impl Place for Wall {
-        fn floor(&self, _: Fx, _: Fx) -> Fx {
+        fn floor(&self, _: V3) -> Fx {
             Fx::ZERO
         }
-        fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+        fn water(&self, _: V3) -> Option<Fx> {
             None
         }
-        fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+        fn roof(&self, _: V3) -> Option<Fx> {
             None
         }
         fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
@@ -1814,20 +1816,24 @@ struct Gloaming {
 }
 
 impl Place for Gloaming {
-    fn floor(&self, _: Fx, _: Fx) -> Fx {
+    fn floor(&self, _: V3) -> Fx {
         Fx::ZERO
     }
-    fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+    fn water(&self, _: V3) -> Option<Fx> {
         None
     }
-    fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+    fn roof(&self, _: V3) -> Option<Fx> {
         None
     }
     fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
         Fx::ZERO
     }
-    fn light(&self, x: Fx, _: Fx) -> Fx {
-        if x < Fx::ZERO { self.west } else { self.east }
+    fn light(&self, at: V3) -> Fx {
+        if at.x < Fx::ZERO {
+            self.west
+        } else {
+            self.east
+        }
     }
 }
 
@@ -1905,9 +1911,9 @@ fn the_real_ground_answers_what_a_creature_sees_and_how_light_it_is() {
         ground.clear(eye, V3::new(m(14), m(20), Fx::ZERO)),
         "over it"
     );
-    assert_eq!(ground.light(m(0), m(0)), Fx::ONE);
+    assert_eq!(ground.light(sim::atlas::lower_land(m(0), m(0))), Fx::ONE);
     assert!(
-        ground.light(m(-30), m(0)) < fx(1, 2),
+        ground.light(sim::atlas::lower_land(m(-30), m(0))) < fx(1, 2),
         "no gloom under a roof"
     );
     // And a creature on it does not take a fighter behind the wall.
@@ -2318,13 +2324,13 @@ fn a_swarm_is_one_record_drawn_as_many_that_turns_as_one_and_parts_round_solids(
     // it -- they gather on this side, where the swarm was thickest.
     struct Wall;
     impl Place for Wall {
-        fn floor(&self, _: Fx, _: Fx) -> Fx {
+        fn floor(&self, _: V3) -> Fx {
             Fx::ZERO
         }
-        fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+        fn water(&self, _: V3) -> Option<Fx> {
             None
         }
-        fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+        fn roof(&self, _: V3) -> Option<Fx> {
             None
         }
         fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
@@ -2614,8 +2620,15 @@ fn the_glows_light_is_what_the_senses_read() {
         place: &dark,
         lamps: &lamps,
     };
-    assert!(lit.light(m(10), m(2)) > fx(1, 4), "the glow lit nothing");
-    assert_eq!(lit.light(m(-30), m(0)), fx(1, 20), "it lit the whole place");
+    assert!(
+        lit.light(sim::atlas::lower_land(m(10), m(2))) > fx(1, 4),
+        "the glow lit nothing"
+    );
+    assert_eq!(
+        lit.light(sim::atlas::lower_land(m(-30), m(0))),
+        fx(1, 20),
+        "it lit the whole place"
+    );
 
     let believes = |g: &Genome, place: &dyn Place, from: V3, s: Subject| {
         let around = Surroundings { place, mates: &[] };
@@ -3004,8 +3017,15 @@ fn a_drinking_eye_dims_the_place_and_hides_what_stands_in_it() {
         place: &day,
         lamps: &lamps,
     };
-    assert!(dim.light(m(10), m(0)) < fx(1, 4), "it drank nothing");
-    assert_eq!(dim.light(m(-20), m(0)), Fx::ONE, "it drank the whole day");
+    assert!(
+        dim.light(sim::atlas::lower_land(m(10), m(0))) < fx(1, 4),
+        "it drank nothing"
+    );
+    assert_eq!(
+        dim.light(sim::atlas::lower_land(m(-20), m(0))),
+        Fx::ONE,
+        "it drank the whole day"
+    );
     let sees = |place: &dyn Place| {
         let around = Surroundings { place, mates: &[] };
         let mut eyed = MOTH;
