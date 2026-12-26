@@ -41,6 +41,7 @@ use super::{Genome, Medium};
 use crate::Class;
 use crate::arena::wood::{GIANTS, WAY};
 use crate::arena::{ArenaId, Terrain};
+use crate::atlas::lower_land;
 use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::V3;
 use crate::state::World;
@@ -285,7 +286,7 @@ impl Ground {
                 continue;
             }
             let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
-            let depth = Place::water(&t, fx, fz);
+            let depth = Place::water(&t, lower_land(fx, fz));
             spots.push(Spot {
                 x,
                 z,
@@ -347,6 +348,36 @@ impl Ground {
             wilds,
             builder: builder.map(|b| b.1),
         }
+    }
+
+    /// **The ground beside the main way**: every good spot no further than
+    /// `far` metres from it, from the plain to the apron, with how far off it
+    /// is. What a lair put by hand (`homes::SETTLED`) is chosen from; nothing
+    /// is placed by it.
+    pub fn wayside(far: i64) -> Vec<(Spot, i64)> {
+        let w = World::arrive(
+            [Class::Champion; 2],
+            crate::valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        let t = w.terrain();
+        let starts: Vec<V3> = w.players.iter().take(2).map(|p| p.pos).collect();
+        let near = crate::tuning::bred_near().mul(Fx::ratio(3, 2));
+        let way = stops::ways();
+        let mut out = Vec::new();
+        for z in (78..=534).step_by(4) {
+            for x in (-60..=120).step_by(4) {
+                let off = stops::from_way(&way, (x * 100, z * 100)).0 / 100;
+                if off <= far
+                    && let Some(s) = probe(&t, Fx::ZERO, Fx::ZERO, x, z, &starts, near, 3)
+                {
+                    out.push((s, off));
+                }
+            }
+        }
+        out
     }
 
     /// The Great Wood's ground: the clearing's level ground, a six-metre
@@ -452,7 +483,13 @@ fn near_water(t: &Terrain, ox: Fx, oz: Fx, x: i32, z: i32) -> bool {
         (0, -5),
     ]
     .iter()
-    .any(|(dx, dz)| Place::water(t, fx.add(Fx::from_int(*dx)), fz.add(Fx::from_int(*dz))).is_some())
+    .any(|(dx, dz)| {
+        Place::water(
+            t,
+            lower_land(fx.add(Fx::from_int(*dx)), fz.add(Fx::from_int(*dz))),
+        )
+        .is_some()
+    })
 }
 
 /// Whether a box is a thing standing on the ground (a boulder, a log, a
@@ -494,12 +531,15 @@ fn probe(
     rise: i32,
 ) -> Option<Spot> {
     let (fx, fz) = (Fx::from_int(x).sub(ox), Fx::from_int(z).sub(oz));
-    let floor = Place::floor(t, fx, fz);
+    let floor = Place::floor(t, lower_land(fx, fz));
     if floor.abs() >= Fx::from_int(rise) {
         return None;
     }
     for (dx, dz) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
-        let e = Place::floor(t, fx.add(Fx::from_int(dx)), fz.add(Fx::from_int(dz)));
+        let e = Place::floor(
+            t,
+            lower_land(fx.add(Fx::from_int(dx)), fz.add(Fx::from_int(dz))),
+        );
         if e.sub(floor).abs() >= Fx::ratio(1, 2) {
             return None;
         }
@@ -521,7 +561,11 @@ fn probe(
     // Room to stand and be met: a body can stand three metres off every way.
     for (dx, dz) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
         let (ax, az) = (fx.add(Fx::from_int(dx)), fz.add(Fx::from_int(dz)));
-        let f = V3::new(ax, Place::floor(t, ax, az).add(Fx::ratio(1, 4)), az);
+        let f = V3::new(
+            ax,
+            Place::floor(t, lower_land(ax, az)).add(Fx::ratio(1, 4)),
+            az,
+        );
         let s = t
             .resolve_sized(
                 f,
@@ -545,7 +589,7 @@ fn probe(
             return None;
         }
     }
-    let depth = Place::water(t, fx, fz);
+    let depth = Place::water(t, lower_land(fx, fz));
     Some(Spot {
         x,
         z,
@@ -565,13 +609,13 @@ fn probe(
 /// ground within a metre and a half of its own height.
 fn room(t: &Terrain, x: i32, z: i32) -> i64 {
     let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
-    let floor = Place::floor(t, fx, fz);
+    let floor = Place::floor(t, lower_land(fx, fz));
     let dry = |k: i32, r: i32| {
         let a = Fx::ratio(k, 8);
         let px = fx.add(cos_turns(a).mul(Fx::from_int(r)));
         let pz = fz.add(sin_turns(a).mul(Fx::from_int(r)));
-        Place::water(t, px, pz).is_none()
-            && Place::floor(t, px, pz).sub(floor).abs() < Fx::ratio(3, 2)
+        Place::water(t, lower_land(px, pz)).is_none()
+            && Place::floor(t, lower_land(px, pz)).sub(floor).abs() < Fx::ratio(3, 2)
     };
     [ROOM / 2, ROOM]
         .iter()

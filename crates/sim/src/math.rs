@@ -226,6 +226,36 @@ pub fn ray_hits_solid(from: V3, dir: V3, s: &crate::arena::Solid, fat: Fx) -> Op
                 hollow.sub(fat).max(Fx::ZERO),
             )
         }
+        // **A deck is a turned box sheared**: taken into its own frame, and
+        // its plane's slope taken off the heights, a ray is a ray still.
+        Shape::Deck {
+            cos,
+            sin,
+            half,
+            half_wide,
+            pitch,
+            roll,
+        } => {
+            let (half, half_wide, pitch, roll) =
+                crate::arena::Shape::deck_sizes(half, half_wide, pitch, roll);
+            let (x, z) = s.middle();
+            let (ox, oz) = (from.x.sub(x), from.z.sub(z));
+            let (lx, lz) = (ox.mul(cos).add(oz.mul(sin)), oz.mul(cos).sub(ox.mul(sin)));
+            let (dx, dz) = (
+                dir.x.mul(cos).add(dir.z.mul(sin)),
+                dir.z.mul(cos).sub(dir.x.mul(sin)),
+            );
+            let lean = pitch.abs().mul(half).add(roll.abs().mul(half_wide));
+            let o = V3::new(lx, from.y.sub(pitch.mul(lx)).sub(roll.mul(lz)), lz);
+            let d = V3::new(dx, dir.y.sub(pitch.mul(dx)).sub(roll.mul(dz)), dz);
+            let (hx, hz) = (half.add(fat), half_wide.add(fat));
+            ray_hits_box(
+                o,
+                d,
+                V3::new(hx.neg(), s.min.y.sub(fat), hz.neg()),
+                V3::new(hx, s.max.y.sub(lean).add(fat), hz),
+            )
+        }
         Shape::Turned {
             half,
             half_wide,
@@ -1218,7 +1248,7 @@ pub fn wrap_unit(v: Fx) -> Fx {
 pub const QUARTER_TURN: Fx = Fx::ratio(1, 4);
 
 /// One full turn in radians, as 16.16.
-const TAU: Fx = Fx::from_raw(411_775);
+pub(crate) const TAU: Fx = Fx::from_raw(411_775);
 
 /// The fold that shortens a two-segment leg of total length `len` by `drop`,
 /// as the angle in **turns** each segment leans off the vertical.
@@ -1243,7 +1273,8 @@ pub fn turns_to_radians(turns: Fx) -> Fx {
 }
 
 /// A ray against a **height field**: the floor's relief (`arena::relief`),
-/// `h(x, z)` being its height. Marched in half-metre steps out to `far`, then
+/// `h(p)` being its height under the point `p` of the ray -- the whole point,
+/// because with one land over another the height the ray is at says which. Marched in half-metre steps out to `far`, then
 /// the crossing bisected eight times, which puts the answer under a
 /// centimetre; a fixed step and a fixed count, like every solver here, so two
 /// machines take the same number of steps and land on the same bit. `None`
@@ -1251,10 +1282,10 @@ pub fn turns_to_radians(turns: Fx) -> Fx {
 ///
 /// A plane is the special case `h = 0`, and a flat floor should still use the
 /// plane: this is two hundred evaluations where that is a division.
-pub fn ray_hits_heightfield(from: V3, dir: V3, far: Fx, h: &dyn Fn(Fx, Fx) -> Fx) -> Option<Fx> {
+pub fn ray_hits_heightfield(from: V3, dir: V3, far: Fx, h: &dyn Fn(V3) -> Fx) -> Option<Fx> {
     let above = |t: Fx| -> Fx {
         let p = from.add(dir.scale(t));
-        p.y.sub(h(p.x, p.z))
+        p.y.sub(h(p))
     };
     if above(Fx::ZERO).raw() < 0 {
         return None;

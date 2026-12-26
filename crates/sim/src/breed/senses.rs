@@ -50,6 +50,8 @@ pub const TRAIL: usize = 8;
 pub struct Subject {
     /// Where its feet are.
     pub at: V3,
+    /// Which seat it is: what the quarry's tail remembers who it is after by.
+    pub seat: u8,
     /// Metres a frame, the way a glance reads it.
     pub velocity: V3,
     /// How tall it stands, metres: what a creature that fears the large
@@ -73,6 +75,7 @@ impl Subject {
     pub fn standing(at: V3, velocity: V3) -> Subject {
         Subject {
             at,
+            seat: 0,
             velocity,
             size: tuning::body_height(),
             fallen: false,
@@ -138,13 +141,13 @@ pub struct Surroundings<'a> {
 pub struct OpenGround;
 
 impl Place for OpenGround {
-    fn floor(&self, _x: Fx, _z: Fx) -> Fx {
+    fn floor(&self, _at: V3) -> Fx {
         Fx::ZERO
     }
-    fn water(&self, _x: Fx, _z: Fx) -> Option<Fx> {
+    fn water(&self, _at: V3) -> Option<Fx> {
         None
     }
-    fn roof(&self, _x: Fx, _z: Fx) -> Option<Fx> {
+    fn roof(&self, _at: V3) -> Option<Fx> {
         None
     }
     fn wall(&self, _at: V3, _normal: V3, _height: Fx) -> Fx {
@@ -162,7 +165,7 @@ impl Surroundings<'static> {
 /// How much light there is at `p`, with `s`'s lamp counted: a carried light
 /// lights its own surroundings, whatever the place says there.
 pub fn light_at(p: V3, s: Option<&Subject>, place: &dyn Place) -> Fx {
-    let ambient = place.light(p.x, p.z);
+    let ambient = place.light(p);
     match s {
         Some(s) if s.lit && perception::within_reach(p, s.at, tuning::breed_lamp()) => Fx::ONE,
         _ => ambient,

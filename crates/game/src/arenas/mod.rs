@@ -792,6 +792,25 @@ pub fn draw_solid(
             commands, meshes, solid, offset, under, paints.0, palette,
         );
     }
+    // **The Underfall's falls are water falling**, not their boxes: an empty
+    // holder for each.
+    if look.id == ArenaId::UNDERFALL
+        && crate::forms::form_of(look.id, solid, hangs) == crate::forms::Form::Skyfall
+    {
+        let lo = Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z));
+        let hi = Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z));
+        let e = put(
+            commands,
+            under,
+            (
+                Transform::from_translation((lo + hi) * 0.5),
+                Visibility::default(),
+            ),
+        );
+        let stations = crate::greatfall::stations(hi.x - lo.x);
+        crate::greatfall::spawn(commands, meshes, e, (lo + hi) * 0.5, stations);
+        return e;
+    }
     let Some((mesh, relief, at)) = solid_mesh(solid, offset, hangs, look, near) else {
         return put(
             commands,
@@ -842,11 +861,7 @@ pub fn draw_solid(
                 Transform::default(),
                 Visibility::Hidden,
                 bevy::pbr::NotShadowCaster,
-                if falls {
-                    crate::window::Ghost::over_a_fall(lo, hi)
-                } else {
-                    crate::window::Ghost::over(lo, hi)
-                },
+                crate::window::Ghost::over(lo, hi),
                 ChildOf(e),
             ))
             .id();
@@ -1020,7 +1035,9 @@ pub fn solid_mesh(
     // **A round or turned solid** (`sim::arena::Shape`): drawn as the shape
     // the simulation collides against, not as its box.
     match solid.shape {
-        sim::arena::Shape::Box => {}
+        // A cart's deck is never drawn as ground: the cart is its own thing
+        // (`crate::cart`).
+        sim::arena::Shape::Box | sim::arena::Shape::Deck { .. } => {}
         sim::arena::Shape::Round {
             bottom,
             top,

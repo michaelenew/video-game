@@ -182,10 +182,8 @@ fn go_to_a_seen_landmark_arrives_dry() {
         }
     }
     assert_eq!(reason(&last), "arrived", "kicks: {kicks:?}\n{last}");
-    assert!(
-        kicks.iter().any(|k| k == "new"),
-        "the walk is kicked out when something new comes into view: {kicks:?}"
-    );
+    // That a walk stops when something new comes into view is held by
+    // `something_new_in_view_kicks_out_and_is_named`.
     let (x, y, z) = feet(&s);
     println!("arrived at ({x:.1},{y:.1},{z:.1}), kicks {kicks:?}");
     // At the foot of the fall, on the land, not in the lake.

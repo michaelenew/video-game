@@ -243,7 +243,7 @@ fn depths(
                 if !buried_is_fine {
                     // What the land's rise over where it stands covers: a tail
                     // that hangs under its own feet on the flat is not the land's.
-                    let floor = t.relief_at(p.x, p.z);
+                    let floor = t.relief_at(sim::atlas::lower_land(p.x, p.z));
                     let sunk = m(floor.sub(p.y)).min(m(floor.sub(stand)));
                     out.land.take(sunk, b.name, at, doing);
                 }
@@ -280,7 +280,7 @@ fn rock_by(t: &Terrain, home: V3, n: usize) -> Option<(V3, i32)> {
     let mut found: Vec<(i32, V3, i32)> = t
         .around(home, Fx::from_int(30))
         .filter(|s| {
-            let floor = t.relief_at(s.middle().0, s.middle().1);
+            let floor = t.relief_at(sim::atlas::lower_land(s.middle().0, s.middle().1));
             let wide = s.max.x.sub(s.min.x).min(s.max.z.sub(s.min.z));
             let broad = s.max.x.sub(s.min.x).max(s.max.z.sub(s.min.z));
             m(s.max.y.sub(floor)) > 1.5
@@ -822,6 +822,7 @@ fn the_hunter_and_the_herd() {
             seats: 1,
             draft: false,
             dev: false,
+            scene: None,
         }
         .tidied()
         .world();

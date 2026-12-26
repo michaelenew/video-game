@@ -77,6 +77,7 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "Equal" | "NumpadAdd" => vec!["="],
         "Semicolon" | "Quote" => vec!["; and '"],
         "Period" | "Comma" | "Slash" => vec![". , /"],
+        "Digit0" => vec!["0"],
         "Digit1" => vec!["1"],
         "Digit2" => vec!["2"],
         "Digit3" => vec!["3"],
@@ -97,6 +98,9 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "F8" => vec!["F8"],
         "F9" => vec!["F9"],
         "F10" => vec!["F10"],
+        // The cart's words, `--dev` only (`sim::cart`).
+        "Home" | "End" | "Delete" => vec!["Home, End and Delete"],
+        "Insert" | "Numpad1" | "Numpad2" | "Numpad3" => vec!["Insert and keypad 1, 2 and 3"],
         _ => vec![],
     }
 }

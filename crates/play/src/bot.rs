@@ -1702,7 +1702,7 @@ impl Session {
                 let y = m(ground.ground_under(up(p, 30.0)));
                 let dy = y - m(me.pos.y);
                 // Land too steep to walk is a slope: no edge for the hands.
-                let edge = y - m(ground.relief_at(p.x, p.z)) > 0.1;
+                let edge = y - m(ground.relief_at(p)) > 0.1;
                 if dy > jump && dy <= catch && edge {
                     caught = caught.max(dy);
                 } else if dy > jump && dy < 30.0 {
@@ -1711,7 +1711,7 @@ impl Session {
                     in_reach = in_reach.max(dy);
                 }
                 deepest = deepest.max(-dy);
-                if let Some(d) = ground.water_depth_at(p.x, p.z) {
+                if let Some(d) = ground.water_depth_at(p) {
                     water = water.max(m(d));
                 }
             }

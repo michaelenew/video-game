@@ -280,10 +280,11 @@ impl Brain {
                 continue;
             }
             let sample = senses::sample(me, eye, s, around).or_else(|| {
-                // **A scavenging swarm has eyes and noses all round**: it
-                // finds the dead as far off as anything smells them.
+                // **A scavenging swarm, and a curious one alone, has a nose
+                // for the dead**: it finds them as far off as anything smells
+                // them, over a rise and behind it.
                 (s.fallen
-                    && self.mind.flocks_to_the_dead()
+                    && (self.mind.flocks_to_the_dead() || self.mind.leaves_off_to_eat())
                     && crate::math::wide_flat_dist(me.at, s.at) <= tuning::breed_carrion())
                 .then_some(senses::Sample {
                     at: s.at,
@@ -295,7 +296,11 @@ impl Brain {
             };
             let d = crate::math::wide_flat_dist(me.at, sample.at);
             // A scavenger takes the dead before the living.
-            let key = (!(s.fallen && self.mind.scavenger), d);
+            // **Roused, it looks to the living first**: eating does not make
+            // it harmless to whoever struck it.
+            let first =
+                s.fallen && self.mind.scavenger && !(self.roused && self.mind.leaves_off_to_eat());
+            let key = (!first, d);
             if best.is_none_or(|(k, _, _)| key < k) {
                 best = Some((key, sample, Look::of(s)));
             }
@@ -314,6 +319,21 @@ impl Brain {
             }
         }
         if let Some((_, sample, look)) = best {
+            // **A fight is not dropped for a meal**: roused, and with the
+            // one who did it still in mind, it takes no notice of the dead,
+            // so it turns to look for him.
+            let fresh = HUMAN_REACTION_FRAMES as i32 + tuning::breed_memory();
+            if look.fallen
+                && self.roused
+                && self.mind.leaves_off_to_eat()
+                && self
+                    .glances
+                    .iter()
+                    .flatten()
+                    .any(|g| !g.look.fallen && now - g.frame <= fresh)
+            {
+                return;
+            }
             self.glance_of(now, sample.at, sample.velocity, look);
         }
     }
@@ -626,6 +646,17 @@ impl Brain {
                 return self.commit(me, k, rel, bearing, now);
             }
         }
+        // **The teacher opens with its flash, and comes back to it** (the
+        // owner, 2026-12-24: "teach the dodge"): begun when they are far
+        // enough off that they walk into it as it goes off, so the first
+        // thing anybody meets in the cavern is the one that asks for a dodge.
+        if super::homes::teaches(&me.genome)
+            && let Some(k) = me.kind_at(MoveKind::Conjure)
+            && self.last != Some(k)
+            && dist <= tuning::teach_from()
+        {
+            return self.commit(me, k, rel, bearing, now);
+        }
         // How far its stone reaches, if it is a stone creature with a stone
         // that hurts: past it, it walks in rather than rushing.
         let stone_far = (me.genome.organ.magic == super::Magic::Stone)
@@ -825,7 +856,7 @@ impl Brain {
                 }
                 return Some(Choice::Stand);
             }
-            let here = place.light(me.at.x, me.at.z);
+            let here = place.light(me.at);
             if here > tuning::breed_shy_above() {
                 // The darkest of the places round it: eight ways, at a
                 // step, two and four of them. Nearer is kept on a tie.
@@ -840,7 +871,7 @@ impl Brain {
                             Fx::ZERO,
                             crate::fixed::sin_turns(a).mul(reach),
                         ));
-                        let l = place.light(p.x, p.z);
+                        let l = place.light(p);
                         if best.is_none_or(|(b, _)| l < b) {
                             best = Some((l, p));
                         }
@@ -893,7 +924,18 @@ impl Brain {
         // it. What is not lit is nothing to it -- **unless it is a hunter**
         // (`Mind::hunts`): a light is where it goes, and a fighter it
         // senses is still a fight, at the light or away from it.
-        if m.curious && !self.roused {
+        // A carcass it senses is not a thing to stand and wait for a light
+        // beside: what a scavenger does about it is below.
+        let carrion = m.leaves_off_to_eat() && seen.is_some_and(|(_, l)| l.fallen);
+        if m.curious && !self.roused && !carrion {
+            // With none it goes back to where it lies up.
+            if m.leaves_off_to_eat()
+                && seen.is_none_or(|(_, l)| !l.lit)
+                && let Some(home) = self.home
+                && crate::math::wide_flat_dist(me.at, home) > tuning::breed_home_reach()
+            {
+                return Some(self.toward(me, home, Fx::ONE));
+            }
             match seen {
                 Some((at, look)) if look.lit && !look.fallen => {
                     let d = crate::math::wide_flat_dist(me.at, at);
@@ -982,6 +1024,13 @@ impl Brain {
                 self.outside(me.to_own(at))
             };
             let spring = self.reach.mul(tuning::breed_ambush_reach());
+            // The teacher lies still until its flash is what to begin with:
+            // its rush reaches further, and would come first.
+            let spring = if super::homes::teaches(&me.genome) {
+                tuning::teach_from()
+            } else {
+                spring
+            };
             if dist <= spring || self.roused {
                 self.sprung = true;
             } else if self.sprung && dist > spring.mul(tuning::breed_ambush_give_up()) {

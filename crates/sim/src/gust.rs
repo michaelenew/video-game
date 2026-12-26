@@ -472,7 +472,9 @@ pub fn step(
                 continue;
             }
             Some(Contact::Bred { slot: which, dist }) => {
-                prey.bred.pool.hurt(which, worth(leg.at(dist)));
+                prey.bred
+                    .pool
+                    .hurt_at(which, worth(leg.at(dist)), leg.at(dist));
                 if burst_radius.is_some() {
                     burst_at(leg.at(dist), None);
                 }
@@ -547,7 +549,9 @@ pub fn step(
         // to expire on something, and its range is the honest answer -- and
         // for the ember, the range *is* the destination: the range sphere the
         // aim stopped at is where it bursts.
-        let flying = shot.travelled.raw() < m.reach.raw() && arena.inside(shot.pos);
+        let flying = shot.travelled.raw() < m.reach.raw()
+            && arena.inside(shot.pos)
+            && !arena.inside_a_plate(shot.pos);
         if !flying && burst_radius.is_some() && arena.inside(shot.pos) {
             burst_at(shot.pos, None);
         }

@@ -396,6 +396,25 @@ pub enum EffectKind {
     /// frame it came out (`state::World::claw_lands`). `dir` is the way the
     /// claw raked, `reach` how wide it was.
     Claw,
+    /// The Champion's ability, **the Bear**: a bear of pale light standing
+    /// over him that swings one great paw with him. `pos` is his feet as it
+    /// was cast, `dir` the flat way he faces and `home` where the paw lands
+    /// (`crate::aim::bear_lands`). It is cast as the paw lands, on the frame
+    /// his hammer does: the hit is the whole arc the foreleg came down
+    /// ([`Effect::bear_arm_at`]), each body once, on its first frame; then it
+    /// only fades, held while its owner is in an impact freeze. The descent is
+    /// drawn over the end of the wind-up.
+    ///
+    /// **A new kind goes at the end of this list**: a kind is hashed by its
+    /// place in it, so one put in the middle moves other classes' pins.
+    Bear,
+    /// The Dual mage's ability, **the Twin lance**: one long lance of both
+    /// forces, thrust from behind her. `pos` is where it starts and `home`
+    /// where it ends, at the first wall (`crate::aim::twin_lance_path`); it
+    /// is out to there in `tuning::twin_out` frames and then everything on it
+    /// is struck once ([`Effect::twin_lance`]). While its owner is held in an
+    /// impact freeze it holds too. After that it only unravels.
+    TwinLance,
 }
 
 /// What the scythe's head is doing (`EffectKind::ScytheHead`), kept in its
@@ -574,6 +593,8 @@ impl EffectKind {
             EffectKind::Shockwave => "shockwave",
             EffectKind::Cuts => "thousand cuts",
             EffectKind::Javelin => "javelin",
+            EffectKind::Bear => "bear",
+            EffectKind::TwinLance => "twin lance",
             EffectKind::Plague => "hemoplague",
             EffectKind::Heart => "heart",
             EffectKind::Thrall => "thrall",
@@ -658,7 +679,11 @@ impl EffectKind {
             EffectKind::ShadowBurst | EffectKind::ShadowRing => true,
             // Thrown along the crosshair's line, and hanging on the line he
             // ran; the ring is the floor breaking.
-            EffectKind::Crescent | EffectKind::Cuts | EffectKind::Javelin => false,
+            EffectKind::Crescent
+            | EffectKind::Cuts
+            | EffectKind::Javelin
+            | EffectKind::Bear
+            | EffectKind::TwinLance => false,
             EffectKind::Shockwave => true,
             // A cloud standing on the floor where she aimed it, and the rest
             // of hers on the floor too -- the cone is drawn from her feet.
@@ -720,6 +745,8 @@ impl EffectKind {
                     | EffectKind::Shockwave
                     | EffectKind::Cuts
                     | EffectKind::Surge
+                    | EffectKind::Bear
+                    | EffectKind::TwinLance
             )
     }
 
@@ -831,6 +858,10 @@ impl EffectKind {
             38 => Some(EffectKind::ScytheHead),
             // The Red claw's marks, 2026-11-07: raked where her hold put it.
             39 => Some(EffectKind::Claw),
+            // The Champion's Bear, put in the world by his ability's swing.
+            40 => Some(EffectKind::Bear),
+            // The Dual mage's Twin lance, put in the world by her ability.
+            41 => Some(EffectKind::TwinLance),
             _ => None,
         }
     }
@@ -914,6 +945,9 @@ impl EffectKind {
             // A ring's flight is its reach, which is the move's: set at the
             // cast. This is only the default.
             EffectKind::Shockwave => frames_to(t::shockwave_reach(), t::shockwave_speed()),
+            // The blow on its first frame, then the fade.
+            EffectKind::Bear => t::bear_linger().max(1),
+            EffectKind::TwinLance => t::twin_out().saturating_add(t::twin_linger()),
             // The beat, then every cut.
             EffectKind::Cuts => t::cuts_delay()
                 .saturating_add(t::cuts_every().saturating_mul(t::cuts_count().max(1) as u16))
@@ -1008,6 +1042,10 @@ impl EffectKind {
             EffectKind::Cuts => t::cuts_damage(),
             // The spear is the hit: the move's own number.
             EffectKind::Javelin => m.damage,
+            // A number of its own: his hammer hit on its own, and the paw is
+            // the great one.
+            EffectKind::Bear => t::bear_damage(),
+            EffectKind::TwinLance => m.damage,
             // The move's own number, on every tick.
             EffectKind::Plague => m.damage,
             // The move's own number: the thorns' tick, the cone's blow, the
@@ -1213,7 +1251,10 @@ impl Effect {
             | EffectKind::Cascade
             | EffectKind::Surge
             | EffectKind::Reaping
-            | EffectKind::Claw => Soak::No,
+            | EffectKind::Claw
+            | EffectKind::Bear
+            // Water shortens it as it is aimed (`aim::soaked`).
+            | EffectKind::TwinLance => Soak::No,
         }
     }
 
@@ -1514,6 +1555,8 @@ impl Effect {
             EffectKind::Shockwave => self.reach,
             EffectKind::Cuts => t::cuts_radius(),
             EffectKind::Javelin => self.source().radius,
+            EffectKind::Bear => t::bear_paw(),
+            EffectKind::TwinLance => self.source().radius,
             EffectKind::Plague => self.reach,
             EffectKind::Vines | EffectKind::Cascade => self.reach,
             EffectKind::Thrall => self.thrall_radius(),
@@ -1525,6 +1568,83 @@ impl Effect {
             EffectKind::ScytheHead => self.source().radius,
             EffectKind::Claw => self.reach,
         }
+    }
+
+    // -- The Dual mage's Twin lance -----------------------------------------
+
+    /// **The Twin lance at `age`**: from where it starts to its tip, and its
+    /// half-thickness. The tip is out to the far end in `tuning::twin_out`
+    /// frames.
+    pub fn twin_lance_at(&self, age: u16) -> (V3, V3, Fx) {
+        let out = t::twin_out().max(1);
+        let along = Fx::ratio((age.saturating_add(1)).min(out) as i32, out as i32);
+        let tip = crate::math::lerp3(self.pos, self.home, along);
+        (self.pos, tip, self.source().radius)
+    }
+
+    /// The lance as the hit is tested, this frame: from the frame it is out
+    /// to its far end, for the move's active frames. `None` outside them.
+    pub fn twin_lance(&self) -> Option<(V3, V3, Fx)> {
+        let first = t::twin_out().max(1) - 1;
+        let last = first.saturating_add(self.source().active);
+        (self.age >= first && self.age < last).then(|| self.twin_lance_at(self.age))
+    }
+
+    // -- The Champion's Bear ------------------------------------------------
+
+    /// **Where the Bear's paw is** `k` frames into its swing: from high over
+    /// him, across at an even pace and down ever faster, to `home`, where it
+    /// stays. The swing is the last `bear_swing` frames of the wind-up, so it
+    /// arrives with his hammer.
+    pub fn paw_at(&self, k: u16) -> V3 {
+        let swing = t::bear_swing().max(1);
+        let along = Fx::ratio(k.min(swing) as i32, swing as i32);
+        let from = self.pos.add(V3::new(
+            self.dir.x.mul(t::bear_behind()).neg(),
+            t::bear_high(),
+            self.dir.z.mul(t::bear_behind()).neg(),
+        ));
+        let down = along.mul(along);
+        V3::new(
+            from.x.add(self.home.x.sub(from.x).mul(along)),
+            from.y.add(self.home.y.sub(from.y).mul(down)),
+            from.z.add(self.home.z.sub(from.z).mul(along)),
+        )
+    }
+
+    /// The bear's shoulder `k` frames into the swing: from where it stands
+    /// behind him to where its lunge takes it, short of the paw and over it
+    /// by a foreleg.
+    pub fn bear_shoulder_at(&self, k: u16) -> V3 {
+        let swing = t::bear_swing().max(1);
+        let along = Fx::ratio(k.min(swing) as i32, swing as i32);
+        let back = t::bear_behind();
+        let stands = self.pos.add(V3::new(
+            self.dir.x.mul(back).neg(),
+            t::bear_stands(),
+            self.dir.z.mul(back).neg(),
+        ));
+        let short = t::bear_arm();
+        let struck = self.home.add(V3::new(
+            self.dir.x.mul(short).neg(),
+            t::bear_shoulder(),
+            self.dir.z.mul(short).neg(),
+        ));
+        crate::math::lerp3(stands, struck, along)
+    }
+
+    /// **The Bear's striking foreleg** `k` frames into the swing: from the
+    /// shoulder (or partway up the leg) to the paw, and how thick. A capsule.
+    pub fn bear_arm_at(&self, k: u16) -> (V3, V3, Fx) {
+        let paw = self.paw_at(k);
+        let top = crate::math::lerp3(paw, self.bear_shoulder_at(k), t::bear_forearm());
+        (top, paw, t::bear_paw())
+    }
+
+    /// Is the blow being struck this frame? The hit test runs on it, over the
+    /// whole arc ([`Effect::bear_arm_at`], nought to `bear_swing`).
+    pub const fn bear_strikes(&self) -> bool {
+        self.age == 1
     }
 
     // -- The Champion's full charges (exploration 0015, C5) -----------------

@@ -35,10 +35,14 @@ use crate::moves;
 use crate::versus;
 
 /// The longest pointed reach a class has: its furthest skillshot, grounded
-/// cast or overhead ray.
+/// cast or overhead ray. **Not its ability** (`moves::ability`): that is on
+/// no button and is not yet earned, so no place is sized to it.
 pub fn pointed_reach(class: Class) -> Fx {
     moves::table(class)
         .iter()
+        .enumerate()
+        .filter(|(slot, _)| moves::ability(class) != Some(*slot as u8))
+        .map(|(_, m)| m)
         .filter(|m| matches!(m.aim(), Aim::Skillshot | Aim::Grounded | Aim::Behind))
         .map(|m| m.reach)
         .max_by_key(|r| r.raw())

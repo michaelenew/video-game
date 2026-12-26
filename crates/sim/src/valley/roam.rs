@@ -313,7 +313,7 @@ pub fn detour_as(
         return door.then_some(goal);
     }
     let base = math::atan2_turns(to.z, to.x);
-    let floor = held_to(ground, from.x, from.z, swim);
+    let floor = held_to(ground, from, swim);
     let start = V3::new(from.x, floor, from.z);
     let reach = probe.min(dist.max(radius));
     for n in 0..=6 {
@@ -390,11 +390,11 @@ pub struct Swim {
     pub pace: Fx,
 }
 
-/// The height a body's feet are held to at a point: the land, or for a
+/// The height a body's feet are held to under `at`: the land, or for a
 /// swimmer in water deeper than its draught, its draught under the surface.
-pub fn held_to(ground: &Terrain, x: Fx, z: Fx, swim: Option<Swim>) -> Fx {
-    let land = ground.relief_at(x, z);
-    match (swim, swim.and_then(|_| ground.water_depth_at(x, z))) {
+pub fn held_to(ground: &Terrain, at: V3, swim: Option<Swim>) -> Fx {
+    let land = ground.relief_at(at);
+    match (swim, swim.and_then(|_| ground.water_depth_at(at))) {
         (Some(s), Some(deep)) if deep > s.draught => land.add(deep).sub(s.draught),
         _ => land,
     }
@@ -404,10 +404,12 @@ pub fn held_to(ground: &Terrain, x: Fx, z: Fx, swim: Option<Swim>) -> Fx {
 /// are judged over where its feet would be held ([`held_to`]), so the bed
 /// under deep water is nothing to it.
 pub fn ground_step_as(ground: &Terrain, from: V3, to: V3, swim: Option<Swim>) -> Option<Fx> {
-    let y = held_to(ground, to.x, to.z, swim);
-    let floats = swim.is_some() && y > ground.relief_at(to.x, to.z);
+    // Where it is going, asked from the height of its feet.
+    let ahead = V3::new(to.x, from.y, to.z);
+    let y = held_to(ground, ahead, swim);
+    let floats = swim.is_some() && y > ground.relief_at(ahead);
     let from = match swim {
-        Some(_) => V3::new(from.x, held_to(ground, from.x, from.z, swim), from.z),
+        Some(_) => V3::new(from.x, held_to(ground, from, swim), from.z),
         None => from,
     };
     if !ground.inside(V3::new(to.x, y, to.z)) {
@@ -421,17 +423,17 @@ pub fn ground_step_as(ground: &Terrain, from: V3, to: V3, swim: Option<Swim>) ->
     // water over `water_roam_deep` is refused unless it is no deeper than
     // where the body stands, so what is in it can always walk out
     // (`crate::water`; the lake is a place to wade, not a road).
-    if let Some(deep) = ground.water_depth_at(to.x, to.z) {
+    if let Some(deep) = ground.water_depth_at(ahead) {
         if deep.raw() > t::water_roam_deep().raw()
             && !swim.is_some_and(|s| {
                 // Going after somebody, or in it already.
                 s.enters
                     || ground
-                        .water_depth_at(from.x, from.z)
+                        .water_depth_at(from)
                         .is_some_and(|here| here.raw() > t::water_roam_deep().raw())
             })
             && ground
-                .water_depth_at(from.x, from.z)
+                .water_depth_at(from)
                 .is_none_or(|here| here.raw() < deep.raw())
         {
             return None;
@@ -440,7 +442,7 @@ pub fn ground_step_as(ground: &Terrain, from: V3, to: V3, swim: Option<Swim>) ->
     // Up land steeper than a body can climb: the step's own slope, rise
     // over run, so walking along a steep bank or out of a dip is never a
     // climb it is refused.
-    if rise.raw() > 0 && !floats && ground.on_land(to.x, to.z) && steeper(rise, to.sub(from)) {
+    if rise.raw() > 0 && !floats && ground.on_land(ahead) && steeper(rise, to.sub(from)) {
         return None;
     }
     Some(y)
@@ -479,7 +481,7 @@ pub fn step_onto_as(
         // no body goes under. Only what hangs higher than that is walked
         // beneath (a vault, a bridge). Skipping every hanging solid let the
         // stalk walk straight at a boulder and climb it layer by layer.
-        let ceiling = ground.hangs(&s) && s.min.y.raw() > y.add(step).raw();
+        let ceiling = ground.hangs_from(&s, y) && s.min.y.raw() > y.add(step).raw();
         if s.max.y.raw() <= y.add(step).raw() || ceiling {
             continue;
         }

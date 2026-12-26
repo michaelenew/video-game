@@ -730,7 +730,7 @@ fn every_broadleaf_has_a_roof_and_a_quick_way_up_to_it() {
         assert!(shelves.len() > 3, "tree {k} has no way up");
         let landing = **shelves.last().unwrap();
         assert_eq!(landing.outer, wood::LANDING_R, "tree {k}: no landing");
-        let ground = atlas.relief_at(cm(landing.at[0]), cm(landing.at[2]));
+        let ground = atlas.relief_at(sim::atlas::lower_land(cm(landing.at[0]), cm(landing.at[2])));
         assert!(
             (cm(landing.at[1]).sub(ground).to_int() - wood::LANDING_UP / 100).abs() <= 2,
             "tree {k}: its landing is {} m up",
@@ -742,7 +742,7 @@ fn every_broadleaf_has_a_roof_and_a_quick_way_up_to_it() {
         let toward = V3::new(cm(rim.at[0]).sub(fx), Fx::ZERO, cm(rim.at[2]).sub(fz));
         let out = sim::math::wide_normalized(toward).scale(Fx::from_int(-4));
         let (gx, gz) = (fx.add(out.x), fz.add(out.z));
-        let ground = atlas.relief_at(gx, gz);
+        let ground = atlas.relief_at(sim::atlas::lower_land(gx, gz));
         let mut route = vec![Solid::cm([0, 0, 0], [0, 0, 0], sim::arena::Material::Grass)];
         route[0].min = V3::new(gx.sub(Fx::ONE), ground.sub(Fx::ONE), gz.sub(Fx::ONE));
         route[0].max = V3::new(gx.add(Fx::ONE), ground, gz.add(Fx::ONE));

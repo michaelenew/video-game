@@ -174,6 +174,14 @@ impl Mind {
         self.scavenger && self.swarm.count > 0
     }
 
+    /// **A curious scavenger that goes about alone** (B5 with C1): a light
+    /// it has never seen does not keep it from a carcass it senses; with none
+    /// it goes home, unless somebody has struck it, and one who has comes
+    /// before its meal.
+    pub fn leaves_off_to_eat(&self) -> bool {
+        self.scavenger && self.curious && self.swarm.count == 0
+    }
+
     /// The cast: every gene off.
     pub const NONE: Mind = Mind {
         senses: Senses::NONE,

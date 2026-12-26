@@ -21,12 +21,13 @@ impl World {
         }
         let mut fighters = [Subject::standing(V3::ZERO, V3::ZERO); MAX_PLAYERS];
         let mut n = 0;
-        for p in self.players.iter().take(self.present()) {
+        for (i, p) in self.players.iter().take(self.present()).enumerate() {
             if p.health <= 0 {
                 continue;
             }
             let mut s =
                 Subject::standing(p.pos, V3::new(p.vel.x, Fx::ZERO, p.vel.z).scale(crate::DT));
+            s.seat = i as u8;
             s.crouched = p.crouching;
             s.grounded = p.grounded;
             // **A stub, honestly**: the simulation has no scent of its own, so a
@@ -37,6 +38,8 @@ impl World {
             fighters[n] = s;
             n += 1;
         }
+        // What the irons' lines are pulling, for whatever they are fast in.
+        let pull = self.cart_pull();
         let origin = self.map_origin();
         let (now, arena) = (self.frame as i32, self.arena);
         // Everybody in the fight, a fallen one too: they are still looking.
@@ -90,6 +93,7 @@ impl World {
             origin,
             world::kinds_of(arena),
             &seen,
+            &pull,
         )
     }
 
@@ -262,7 +266,8 @@ impl World {
                 self.bred.live[slot].swung |= 1 << i;
                 let share = self.soak_swing(&attacker, box_out.flat_nearest(l.pos()));
                 let worth = crate::water::worth(worth, share);
-                let dealt = self.bred.hurt(slot, worth);
+                let met = self.bred_met(slot, &box_out);
+                let dealt = self.bred.hurt_at(slot, worth, met);
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
                     // Her double duty: spill under what the blade struck.
@@ -270,13 +275,16 @@ impl World {
                         i as u8,
                         attacker.class,
                         kind,
-                        floor_under(self.arena(), l.pos()),
+                        floor_under(&self.terrain(), l.pos()),
                         dealt,
                     );
                     feed_the_momentum(&mut self.players[i], Some(kind));
                     self.players[i].kit.landed_blow();
                     self.players[i].heal(m.leeched(dealt));
                     dual::landed_a_hit(&mut self.players[i]);
+                    // And it builds her bars and readies her next hold, as on
+                    // a fighter or a creature (2026-12-26).
+                    landed_by_the_mage(&mut self.players[i], kind);
                 }
                 any = true;
             }
@@ -328,6 +336,26 @@ impl World {
         })
     }
 
+    /// **Where on it a swing meets the creature in `slot`**: the ball of its body
+    /// nearest the volume's line. Asked only of the one it matters for, the
+    /// quarry's tail, whose plates are struck one at a time.
+    pub(super) fn bred_met(&self, slot: usize, box_out: &Hitbox) -> V3 {
+        let l = self.bred.live[slot];
+        if !crate::breed::quarry::is(&l) {
+            return l.pos();
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n]
+            .iter()
+            .min_by_key(|(c, r)| {
+                crate::math::segment_gap(box_out.from, box_out.to, *c, *c)
+                    .sub(*r)
+                    .raw()
+            })
+            .map_or(l.pos(), |b| b.0)
+    }
+
     /// **Whether a shape an effect (or a body) reaches with touches the
     /// creature in `slot`**, against its balls at the pose it has.
     pub(super) fn bred_reached(&self, slot: usize, reach: EffectReach) -> bool {
@@ -377,6 +405,115 @@ impl World {
         })
     }
 
+    /// **A fight with the quarry's tail** (`breed::quarry`) on open level
+    /// ground, nothing else about: the first fighter `standoff` metres from
+    /// where it lies under the ground, the rest beside them, all facing it.
+    /// `seed` is its luck.
+    pub fn quarry_hunt<const N: usize>(classes: [Class; N], standoff: i32, seed: u32) -> World {
+        let mut w = World::hunt_in(classes, [None; MAX_MONSTERS], ArenaId::HIGH_PLANE);
+        w.monsters = [None; MAX_MONSTERS];
+        w.meadow = crate::meadow::Link::OFF;
+        w.bred = world::Pool::NONE;
+        w.bred.on = true;
+        // No animal of any row is on the plain, awake or resting.
+        w.bred.slain = u64::MAX;
+        w.lay_the_quarry(standoff, seed, N);
+        w.phase = Phase::Fighting;
+        w
+    }
+
+    /// The tail under the ground, and `seats` fighters `standoff` metres off.
+    fn lay_the_quarry(&mut self, standoff: i32, seed: u32, seats: usize) {
+        use crate::breed::quarry;
+        let ground = self.terrain();
+        let on =
+            |x: Fx, z: Fx| V3::new(x, ground.floor_below(V3::new(x, Fx::from_int(1000), z)), z);
+        // Eighty metres of it are dead level, round here.
+        let middle = Fx::from_int(-60);
+        self.bred.live[0] = quarry::born(on(Fx::ZERO, middle), seed, seats);
+        for (i, p) in self
+            .players
+            .iter_mut()
+            .enumerate()
+            .take(seats.min(MAX_PLAYERS))
+        {
+            p.pos = on(
+                Fx::from_int(3 * i as i32),
+                middle.sub(Fx::from_int(standoff)),
+            );
+            p.vel = V3::ZERO;
+            p.facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE);
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(crate::class::Shadow::attending(p.pos, p.facing));
+            }
+        }
+    }
+
+    /// **The ride, about to begin**, for a film and a test: the tail stood on
+    /// its lane with two plates off, the cart open behind it with an iron
+    /// fast in each socket, and everybody lashed to the mast.
+    pub fn quarry_ride<const N: usize>(classes: [Class; N], seed: u32) -> World {
+        use crate::breed::quarry;
+        use crate::cart::{FarEnd, Iron, IronState};
+        let mut w = World::quarry_hunt(classes, 30, seed);
+        let ground = w.terrain();
+        let on =
+            |x: Fx, z: Fx| V3::new(x, ground.floor_below(V3::new(x, Fx::from_int(1000), z)), z);
+        // At the head of the lane's near straight, and the cart where its
+        // end is.
+        let z = t::quarry_ring().neg();
+        let l = &mut w.bred.live[0];
+        let root = on(Fx::from_int(-30), z);
+        (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
+        let mut tail = quarry::Tail::of(l);
+        tail.stand_toward(Fx::ratio(1, 2));
+        let sockets = [6, 8];
+        for n in sockets {
+            tail.strip(n);
+        }
+        tail.keep(l);
+        let l = *l;
+        w.put_cart(on(Fx::from_int(-78), z), Fx::ZERO);
+        w.cart.opening = true;
+        w.cart.open = t::cart_open_frames() as u16;
+        for (k, n) in sockets.into_iter().enumerate() {
+            let Some(at) = quarry::socket(&l, n) else {
+                continue;
+            };
+            let from = w.cart.at(crate::cart_shape::PIVOTS[k]);
+            let d = V3::new(at.x.sub(from.x), Fx::ZERO, at.z.sub(from.z));
+            w.cart.irons[k] = Iron {
+                state: IronState::Fast,
+                far: FarEnd::Bred,
+                slot: 0,
+                part: n as u8,
+                at,
+                paid: crate::math::wide_flat_len(d)
+                    .add(t::cart_line_slack())
+                    .max(t::cart_line_out()),
+                ..Iron::default()
+            };
+        }
+        w.cart.lashed = ((1u32 << N.min(MAX_PLAYERS)) - 1) as u8;
+        w
+    }
+
+    /// Is this a hunt of the quarry's tail?
+    pub(super) fn quarry_here(&self) -> bool {
+        self.bred.on && self.bred.live.iter().any(crate::breed::quarry::is)
+    }
+
+    pub(super) fn quarry_alive(&self) -> bool {
+        let up = |l: &world::Live| crate::breed::quarry::is(l) && l.health > 0;
+        self.bred.on && self.bred.live.iter().any(up)
+    }
+
+    /// **The fight over, it starts again**: fresh fighters, a fresh tail.
+    pub(super) fn quarry_again(&mut self) {
+        self.begin_round();
+        self.lay_the_quarry(24, self.frame, self.seats as usize);
+    }
+
     /// **A fight with one of the Underfall's dozen**: the basin as it is, with
     /// the Brackenmaw and the herd taken out of it, fighter one standing
     /// `standoff` metres from where creature `kind` sleeps (on the open side of
@@ -413,7 +550,7 @@ impl World {
             let side = V3::new(out.z.neg(), Fx::ZERO, out.x).scale(Fx::from_int(3 * i as i32));
             let x = home.x.add(out.x.mul(back)).add(side.x);
             let z = home.z.add(out.z.mul(back)).add(side.z);
-            let y = ground.floor_below(V3::new(x, Fx::from_int(1000), z));
+            let y = ground.floor_below(ground.over_the_lower(x, z));
             p.pos = V3::new(x, y, z);
             p.vel = V3::ZERO;
             p.facing = V3::new(out.x.neg(), Fx::ZERO, out.z.neg());
@@ -492,7 +629,7 @@ impl World {
                 EffectReach::Slab(..) => effect.pos,
             };
             let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
-            let dealt = self.bred.hurt(slot, raw);
+            let dealt = self.bred.hurt_at(slot, raw, from);
             if dealt > 0 && effect.spills_nothing() {
                 self.credit(effect.owner, dealt);
             }
@@ -503,7 +640,7 @@ impl World {
                     effect.owner,
                     effect.class,
                     effect.slot,
-                    floor_under(self.arena(), l.pos()),
+                    floor_under(&self.terrain(), l.pos()),
                     dealt.max(raw),
                 );
             }

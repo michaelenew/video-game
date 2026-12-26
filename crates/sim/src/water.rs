@@ -42,6 +42,12 @@
 //! the fall rule never meets it, and [`buoy`] restarts its fall at the
 //! surface.
 //!
+//! **Water too steep to swim** ([`too_steep`]): where a way of water comes
+//! down a fall, its surface steeper than `water_swim_slope`, it is still
+//! there for whoever draws or hears it and the floor is still water, but
+//! nothing is in it. A body, and a shot, get the answers of dry ground: it
+//! drops through to the bed, where the ground's own rules (slide, wall) hold.
+//!
 //! Arenas fought on alone have no depth of water (a pool there is a box to
 //! stand on), so this changes nothing in a versus stage.
 
@@ -64,11 +70,18 @@ pub struct Wet {
     pub floor: Fx,
 }
 
+/// **Is water whose surface has this slope too steep to be in?** The one
+/// place that is decided; `Atlas::water_depth_at` and
+/// `Atlas::swim_surface_at` ask it.
+pub fn too_steep(pitch: Fx) -> bool {
+    pitch.raw() > t::water_swim_slope().raw()
+}
+
 /// The water over a point, if any: asks the land, and only then what stands
 /// on it.
 pub fn wet(ground: &Terrain, at: V3) -> Option<Wet> {
-    let over = ground.water_depth_at(at.x, at.z)?;
-    let surface = ground.relief_at(at.x, at.z).add(over);
+    let over = ground.water_depth_at(at)?;
+    let surface = ground.relief_at(at).add(over);
     let floor = ground.ground_under(at).min(surface);
     Some(Wet {
         surface,
@@ -83,11 +96,11 @@ pub fn wet(ground: &Terrain, at: V3) -> Option<Wet> {
 /// of it. The same answer [`wet`] gives a swimmer there, asked without a body:
 /// what a creature of the water asks of a point it is not yet at
 /// (`breed::place::Place::water_column`).
-pub fn column(ground: &Terrain, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
-    let over = ground.water_depth_at(x, z)?;
-    let surface = ground.relief_at(x, z).add(over);
-    let at = V3::new(x, surface.sub(t::water_float()), z);
-    Some((surface, ground.ground_under(at)))
+pub fn column(ground: &Terrain, at: V3) -> Option<(Fx, Fx)> {
+    let over = ground.water_depth_at(at)?;
+    let surface = ground.relief_at(at).add(over);
+    let float = V3::new(at.x, surface.sub(t::water_float()), at.z);
+    Some((surface, ground.ground_under(float)))
 }
 
 /// **How much water a body this tall needs under the surface to be in it as
@@ -433,9 +446,7 @@ const MARCHES: i32 = 128;
 /// How far a point is under the water's surface: nought or less is above it,
 /// `None` where the land holds no water.
 fn below(ground: &Terrain, at: V3) -> Option<Fx> {
-    ground
-        .water_surface_at(at.x, at.z)
-        .map(|surface| surface.sub(at.y))
+    ground.swim_surface_at(at).map(|surface| surface.sub(at.y))
 }
 
 /// The metres of one stretch, `len` long, that are under water, from how far
@@ -656,7 +667,7 @@ pub fn from_above(ground: &Terrain, at: V3) -> Fx {
 
 /// The share fire burns at, at `at`: less over water deeper than the knee.
 pub fn fire_at(ground: &Terrain, at: V3) -> Fx {
-    match ground.water_depth_at(at.x, at.z) {
+    match ground.water_depth_at(at) {
         Some(deep) if deep.raw() > t::water_knee().raw() => t::water_fire_share(),
         _ => Fx::ONE,
     }
@@ -683,7 +694,9 @@ pub fn crossing(ground: &Terrain, a: V3, b: V3) -> Option<V3> {
     let dir = span.scale(Fx::ONE.div(len));
     let n = (len.div(MARCH).to_int() + 1).min(MARCHES);
     let step = len.div(Fx::from_int(n));
-    let mut was = below(ground, a);
+    // Seen, not swum: a splash on a fall is a splash.
+    let below = |p: V3| ground.water_surface_at(p).map(|surface| surface.sub(p.y));
+    let mut was = below(a);
     let mut at = a;
     for i in 1..=n {
         let next = if i == n {
@@ -691,7 +704,7 @@ pub fn crossing(ground: &Terrain, a: V3, b: V3) -> Option<V3> {
         } else {
             a.add(dir.scale(step.mul(Fx::from_int(i))))
         };
-        let now = below(ground, next);
+        let now = below(next);
         if let (Some(p), Some(q)) = (was, now)
             && (p.raw() > 0) != (q.raw() > 0)
         {

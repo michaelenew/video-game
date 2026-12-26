@@ -103,7 +103,8 @@ fn plan(a: &'static Arena, r: Fx, j: Fx) {
             sim::math::midpoint(s.min.x, s.max.x),
             sim::math::midpoint(s.min.z, s.max.z),
         );
-        match s.shape {
+        match s.shape.level() {
+            arena::Shape::Deck { .. } => {}
             arena::Shape::Round { bottom, top, .. } => println!(
                 r#"<circle cx="{}" cy="{}" r="{}" {style}/>"#,
                 x(cx),

@@ -225,15 +225,19 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--front <screen>, ?front=<screen>",
-                "Open on a screen of it: hunts, versus, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+                "Open on a screen of it: hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+            ),
+            e(
+                "--hits <how>, ?hits=<how>",
+                "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair warms to amber for a moment for a hit. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
             ),
             e(
                 "Click / Esc",
-                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Settings, Everything else, Leave. With somebody else in the game it goes on behind the menu.",
+                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Friends, Settings, Main menu, and in the valley Travel, to any cairn you have touched. Main menu ends the game you are in and goes back to the first screen, from anywhere. With somebody else in the game it goes on behind the menu.",
             ),
             e(
                 "Esc menu",
-                "Esc, then Everything else (With a friend, on the front screen, is the same window). In it: Create a room, which makes a link for the fight you are practising, and a box to paste a friend's link and Join; while a room is active, its name, how meeting is going, the link with a Copy link button, and Leave. Save replay writes the fight so far -- every frame of it, from its start -- to a file (a download, in a browser) that cargo run -p hunt --bin replay judges. The creature list with your trophies and tempers is on the right, and only there while the menu is up.",
+                "Esc, then Friends: Make a room, which makes a link for the game you are in, and a box to paste a friend's link and Join; while a room is active, how meeting is going, its link with Copy the link, Ready to start, and Leave the room. Versus and Hunt on the front screen make a room for the fight chosen there: With friends. In dev mode there is also Everything else: replays, the training dummy, every stage and size, connection details.",
             ),
             e(
                 "Y",
@@ -594,6 +598,10 @@ pub const SECTIONS: &[Section] = &[
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
             ),
             e(
+                "0",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance): a developer's key until abilities are earned.",
+            ),
+            e(
                 "V",
                 "Dev mode only (the front screen's More has the valley). Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
             ),
@@ -602,12 +610,36 @@ pub const SECTIONS: &[Section] = &[
                 "Start in the proving ground fighting each other, the way a run started before there was a valley. --arena and --hunt start where they say, as they always have.",
             ),
             e(
+                "--cart, ?cart",
+                "Start with a shut cart a few metres ahead of player one, on the lab's long open floor (with --arena or --valley, ahead of you wherever those start). It is a war sledge: walk on to it from a jump, take up its hauling line from ahead of its nose and walk, open it from beside its mast and lash yourself there. With --dev the words are keys, below.",
+            ),
+            e(
+                "Home, End and Delete",
+                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you.",
+            ),
+            e(
+                "Insert and keypad 1, 2 and 3",
+                "Dev mode only, with an open cart, from within reach of an engine or its drum. Insert fires the first iron along your crosshair and keypad 2 the second; keypad 1 cuts the first line and keypad 3 the second. A cut engine is loaded again after a few seconds. --quarry with --cart puts the open cart before the quarry's tail with you at its engines.",
+            ),
+            e(
                 "--open, ?open",
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),
             e(
+                "--quarry <metres>, ?quarry=24",
+                "Start a hunt of the quarry's tail, alone on flat ground, that far from where it lies under it (24 if no number is given). With DEMO=1 the script hunts it.",
+            ),
+            e(
+                "--ride, ?ride",
+                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
+            ),
+            e(
+                "--heave, ?heave",
+                "A place to try broken ground: two fighters on the High Plane beside a line a burrower is about to push up, which sets out again on a restart. Nobody can hurt anybody there.",
             ),
             e(
                 "--arena mouth, ?arena=mouth",
@@ -661,7 +693,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "N",
-                "Dev mode only (Esc, Everything else has them for everybody). The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
+                "Dev mode only. The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
             ),
             e(
                 "--arena stair, ?arena=stair",
@@ -731,7 +763,7 @@ pub const SECTIONS: &[Section] = &[
             e("4", "Dummy is a second player on the keys above."),
             e(
                 "5 6 7",
-                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are in the Esc menu's Training dummy section.",
+                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are on the Versus screen.",
             ),
             e(
                 "Tab",
@@ -778,7 +810,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "--novice, ?novice",
-                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
+                "Start the Underfall as the Novice. Whatever can be taken stands under a golden column of light; the line over the tiles says what it is when you are beside it. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
             ),
             e(
                 "X",
@@ -797,7 +829,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "--morph, ?morph",
-                "Start the Underfall with a cage at the hulk. Parts stand under columns of light: blue for a hide, amber for a weapon of the body, pale for an egg. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
+                "Start the Underfall with a cage at the hulk. Parts stand under golden columns of light. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
             ),
             e(
                 "X",
@@ -958,6 +990,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "cargo run --release -p hunt --bin bredfight",
                 "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
+            ),
+            e(
+                "cargo run --release -p hunt --bin quarryfight",
+                "The scripted hunter against the quarry's tail: the five movers, each played by a beginner, a normal player, the plan itself and one who never dodges, twenty fights a row (--class, --fights, --limit in frames). Prints a table: won, lost, unfinished in three minutes, seconds, damage taken and dealt, plates broken, and which blow did the hurting.",
             ),
             e(
                 "cargo run --release -p hunt --bin waterfight",
@@ -1241,6 +1277,18 @@ pub const SECTIONS: &[Section] = &[
                 "With SHOT_FRAME, draw the stopped frame a (0 to 1) of the way on from the one before it, the way a picture between two frames is drawn in play. Without it the share is wherever the clock stopped, usually 0.",
             ),
             e(
+                "SHOT_FILM=<from>,<to>,<step>",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_REC=<from>,<to>,<step>",
+                "Film at the game's own pace however slowly it draws: each picture is step sixtieths of a second on from the last, and every step'th simulation frame from from to to is saved as SHOT_OUT_<frame>.png, then the run exits. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_DUEL=<level>",
+                "Have the sparring bot play player one as well, at that level, with the camera turning where it looks, from frame SHOT_DUEL_FROM on (from the start without it), when SHOT_PRESS2 lets go of player two as well: two bots filmed from player one's own camera. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
                 "SHOT_SLOW=<n>[,<from>]",
                 "Run one frame every n pictures, each picture a 1/n share further between frames, from frame from on (from the start without it). A slow renderer then still draws every moment between frames, and what the renderer remembers between pictures, like the arc behind the Champion's blade, comes out as it would on a fast machine.",
             ),
@@ -1289,6 +1337,34 @@ pub const SECTIONS: &[Section] = &[
                 "Put the camera at (x, y, z) looking at (tx, ty, tz), in metres in the place the world is in, whatever the fighter is doing -- a capture of something no fighter's camera frames, such as the Sleeper's horn arch: SHOT_EYE=560,300,470,690,240,370 SHOT_AT=700,0 with --arena pinewood --open. What is loaded follows the camera.",
             ),
             e(
+                "SHOT_CART_EYE=<x>,<y>,<z>[,<h>]",
+                "With a cart (--cart), a camera that goes with it: that far from its middle in metres in the world, looking at a point h over it. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_LASH=2,3",
+                "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_GUNNER=1",
+                "With --cart, the cart starts open with player one between its engines. A capture hook only.",
+            ),
+            e(
+                "SHOT_AIM_PLATE=<n>",
+                "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
+            ),
+            e(
+                "SHOT_STRIP=2,3,4",
+                "With --quarry --cart, those plates are off from the start. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_TOW=<x>,<z>",
+                "With a cart, an iron that bites the ground is towed at that many metres a second, for a picture of the cart dragged before the quarry runs. A capture hook only.",
+            ),
+            e(
+                "SHOT_LIT=<n>",
+                "Player one has lit the first n rests of the Underfall's climb, for a picture of what the climb shows from there. A capture hook only.",
+            ),
+            e(
                 "SHOT_CLIMB=up",
                 "Start a hunt with the creature at the proving ground's west platform, side on to the camera, already getting up it; SHOT_CLIMB=down has it on the platform, getting down. Pair it with SHOT_FRAME to land partway through, and DEMO=0.",
             ),
@@ -1303,6 +1379,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_STONE=stamp|crack|hurl[,from]",
                 "Make the first awake stone creature that has that attack begin it toward player one on simulation frame from (default 40) and every 300 frames after, aimed as the brain aims one (a stamp up close, the others at the end of its reach): a picture of a stone attack's tell. Stand a fighter by the creature's home with SHOT_AT (it wakes when somebody is near) and land partway into the windup with SHOT_FRAME: SHOT_AT=-58,110,15 SHOT_YAW=3.1416 SHOT_STONE=stamp,40 SHOT_FRAME=70 DEMO=0 --underfall --novice. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_BRED_FREE=<frame>",
+                "With SHOT_BRED, stop holding the creatures from that frame on, so that a blow struck on one stays struck: for filming a fight with them. They stay where they were put and begin nothing.",
             ),
             e(
                 "SHOT_BRED=metres,apart,row,...",
@@ -1358,11 +1438,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_PRESS=R:20,_:2,R:3",
-                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down). Pair it with SHOT_FRAME.",
+                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down); a step may name Y<degrees> among its keys to face that way from there on. Pair it with SHOT_FRAME, or SHOT_REC to film it from the camera that looks there.",
+            ),
+            e(
+                "SHOT_STAND=<n>",
+                "With DEMO=1 against the quarry's tail, player one stands where he is till frame n and only then plays, for a film of the ground breaking under him (--heave --quarry).",
             ),
             e(
                 "SHOT_PRESS2=_:76,L:2",
-                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script. SHOT_LOOK2 is player two's first pitch; he faces player one.",
+                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script, and so may H<degrees>, which looks that way from +x from then on, and HAUL, OPEN, LASH, FIRE1, FIRE2, CUT1 and CUT2, the cart's words, said on the step's first frame. SHOT_LOOK2 is player two's first pitch; he faces player one.",
             ),
             e(
                 "SHOT_LOG=1",

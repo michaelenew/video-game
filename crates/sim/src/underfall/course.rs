@@ -2342,7 +2342,6 @@ pub fn put(plan: &mut crate::atlas::Plan) {
     // The one-minute climb's rests, crystals and slabs (`super::seam`).
     if super::seam::LAID {
         plan.extras.extend(super::seam::solids());
-        plan.extras.extend(super::seam::outcrop());
         plan.drifts.extend(super::seam::slabs());
     }
 }

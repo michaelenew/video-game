@@ -132,6 +132,12 @@ pub struct Outline {
     /// `w` zero, none), set every frame by `crate::stream`: an edge at its
     /// rim is the camera's, not the world's, and gets no line.
     pub cut: Vec4,
+    /// **A fall the line is not drawn through**: its least and greatest `x`,
+    /// the `z` of its face and its top, world space; a top of zero, none. This
+    /// pass comes after the water is drawn, so without it the ink of what is
+    /// behind shows through the white (`crate::greatfall`).
+    pub water: Vec4,
+    pub water_small: Vec4,
 }
 
 impl Outline {
@@ -170,6 +176,8 @@ impl Outline {
             wobble: wash.wobble,
             sepia: wash.sepia,
             cut: Vec4::ZERO,
+            water: Vec4::ZERO,
+            water_small: Vec4::ZERO,
         }
     }
 }

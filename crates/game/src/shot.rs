@@ -20,6 +20,21 @@
 //!   cover lifts (`crate::opening`): the first picture a new player sees,
 //!   logged with the render frame it was.
 //!
+//! - `SHOT_FILM=from,to,step` stops the simulation on every `step`th frame
+//!   from `from` to `to` in turn, holds each for a few pictures with the
+//!   frame's number as the window's title, then goes on, and exits after the
+//!   last: whoever films reads the title and grabs the screen, so a film's
+//!   pictures are of the frames asked for whatever the machine's speed. Not
+//!   `Screenshot`, which leaves out what egui paints (the creatures' bars,
+//!   the numbers of a hit).
+//!
+//! - `SHOT_REC=from,to,step SHOT_OUT=target/p` films at the game's own pace
+//!   however slowly it draws: every picture is `step` sixtieths of a second
+//!   on from the last, and every `step`th simulation frame from `from` to `to`
+//!   is saved as `target/p_00123.png`. Unlike `SHOT_FILM` the picture is
+//!   never stopped, so the camera and effects move between saved frames as
+//!   they do in play.
+//!
 //! All are for a scripted run; neither does anything unless asked for.
 
 use bevy::diagnostic::FrameCount;
@@ -39,6 +54,10 @@ struct Rig {
     settled_for: u32,
     saved: bool,
     quit_at: Option<u32>,
+    film: Option<(u32, u32, u32)>,
+    filmed: Option<u32>,
+    rec: Option<(u32, u32, u32)>,
+    recorded: Option<u32>,
 }
 
 pub struct ShotPlugin;
@@ -86,20 +105,49 @@ impl Plugin for ShotPlugin {
                 .filter_map(|n| n.trim().parse().ok())
                 .collect();
         }
-        if rig.frames.is_empty() && rig.idle.is_none() && rig.open.is_none() {
+        if let Some(spec) = platform::env("SHOT_FILM") {
+            let mut n = spec.split(',').map(|x| x.trim().parse::<u32>().ok());
+            if let (Some(Some(from)), Some(Some(to))) = (n.next(), n.next()) {
+                rig.film = Some((from, to, n.next().flatten().unwrap_or(1).max(1)));
+            }
+        }
+        if let Some(spec) = platform::env("SHOT_REC") {
+            let mut n = spec.split(',').map(|x| x.trim().parse::<u32>().ok());
+            if let (Some(Some(from)), Some(Some(to))) = (n.next(), n.next()) {
+                rig.rec = Some((from, to, n.next().flatten().unwrap_or(1).max(1)));
+                // As many frames a picture as are skipped, so none is drawn
+                // to be thrown away.
+                let step = rig.rec.map_or(1, |r| u64::from(r.2));
+                app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+                    std::time::Duration::from_nanos(16_666_667 * step),
+                ));
+            }
+        }
+        if rig.frames.is_empty()
+            && rig.idle.is_none()
+            && rig.open.is_none()
+            && rig.film.is_none()
+            && rig.rec.is_none()
+        {
             return;
         }
         app.insert_resource(rig).add_systems(Last, take);
     }
 }
 
+/// Pictures a filmed frame is held for: long enough to be grabbed from
+/// outside on a renderer drawing a few a second.
+const FILM_HOLD: u32 = 10;
+
+#[allow(clippy::too_many_arguments)] // a Bevy system
 fn take(
+    mut window: Query<&mut Window, With<bevy::window::PrimaryWindow>>,
     mut commands: Commands,
     mut rig: ResMut<Rig>,
     count: Res<FrameCount>,
     st: Res<stream::Stream>,
     hold: Res<crate::opening::Hold>,
-    sim: Res<crate::Sim>,
+    mut sim: ResMut<crate::Sim>,
     mut exit: EventWriter<AppExit>,
 ) {
     let n = count.0;
@@ -108,6 +156,42 @@ fn take(
             exit.write(AppExit::Success);
         }
         return;
+    }
+    if let Some((from, to, step)) = rig.film {
+        let want = *rig.filmed.get_or_insert(from);
+        if sim.cur.frame < want {
+            sim.stop_at = Some(want);
+        } else {
+            rig.lifted_for += 1;
+            if rig.lifted_for == 2
+                && let Ok(mut w) = window.single_mut()
+            {
+                w.title = format!("Arena film {want}");
+            }
+            if rig.lifted_for >= FILM_HOLD {
+                rig.lifted_for = 0;
+                if want + step > to {
+                    exit.write(AppExit::Success);
+                } else {
+                    rig.filmed = Some(want + step);
+                    sim.stop_at = Some(want + step);
+                    sim.paused = false;
+                }
+            }
+        }
+    }
+    if let Some((from, to, step)) = rig.rec {
+        let frame = sim.cur.frame;
+        if frame >= from && rig.recorded.is_none_or(|last| frame >= last + step) {
+            rig.recorded = Some(frame);
+            let path = format!("{}_{frame:05}.png", rig.out);
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(path));
+        }
+        if frame >= to {
+            rig.quit_at = Some(n + 40);
+        }
     }
     if rig.frames.contains(&n) {
         let path = format!("{}_{n:04}.png", rig.out);

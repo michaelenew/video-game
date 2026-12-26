@@ -38,7 +38,7 @@ fn main() {
             1,
         );
         let t = w.terrain();
-        let h = |x: f32, z: f32| f(t.relief_at(fx(x), fx(z)));
+        let h = |x: f32, z: f32| f(t.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
         let o = w.map_origin();
         let (x, z) = if map {
             (n(0) - f(o.x), n(1) - f(o.z))
@@ -93,7 +93,7 @@ fn main() {
             (n(0), n(1))
         };
         let t = w.terrain();
-        let y = t.relief_at(fx(x), fx(z));
+        let y = t.relief_at(sim::atlas::lower_land(fx(x), fx(z)));
         w.players[0].pos = V3::new(fx(x), y, fx(z));
         w.players[1].pos = V3::new(fx(x + 80.0), y, fx(z));
         let look = Input::looking_at(
@@ -114,6 +114,7 @@ fn main() {
                 Surroundings {
                     aloft: f(p.aloft),
                     clear: f(p.clear),
+                    over: p.over,
                     arena: w.terrain(),
                     ..Default::default()
                 },
@@ -123,7 +124,7 @@ fn main() {
         let fr = fr.unwrap();
         let t = w.terrain();
         let e = fr.eye;
-        let floor = f(t.relief_at(fx(e[0]), fx(e[2])));
+        let floor = f(t.relief_at(sim::atlas::lower_land(fx(e[0]), fx(e[2]))));
         let body = f(sim::tuning::body_height());
         println!(
             "{} feet ({:.2},{:.2},{:.2}) eye-feet ({:.2},{:.2},{:.2}) floor under eye {:.2} (eye over it {:+.2}) arm {:.2} hidden {:.2} first_person {:.2} clear {:.2}",
@@ -208,11 +209,14 @@ pub fn scan(pitch: f32, step: f32) {
                 1,
             );
             let t = w.terrain();
-            let h = |x: f32, z: f32| f(t.relief_at(fx(x), fx(z)));
+            let h = |x: f32, z: f32| f(t.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
             let (gx, gz) = (h(x + 0.5, z) - h(x - 0.5, z), h(x, z + 0.5) - h(x, z - 0.5));
-            if gx.hypot(gz) > 0.2 && gx.hypot(gz) < 1.2 && w.terrain().on_land(fx(x), fx(z)) {
+            if gx.hypot(gz) > 0.2
+                && gx.hypot(gz) < 1.2
+                && w.terrain().on_land(sim::atlas::lower_land(fx(x), fx(z)))
+            {
                 let yaw = gz.atan2(gx);
-                let y = t.relief_at(fx(x), fx(z));
+                let y = t.relief_at(sim::atlas::lower_land(fx(x), fx(z)));
                 w.players[0].pos = V3::new(fx(x), y, fx(z));
                 w.players[1].pos = V3::new(fx(x + 80.0), y, fx(z));
                 let look = Input::looking_at(
@@ -233,13 +237,17 @@ pub fn scan(pitch: f32, step: f32) {
                         Surroundings {
                             aloft: f(p.aloft),
                             clear: f(p.clear),
+                            over: p.over,
                             arena: w.terrain(),
                             ..Default::default()
                         },
                     ));
                 }
                 let e = fr.unwrap().eye;
-                let over = e[1] - f(w.terrain().relief_at(fx(e[0]), fx(e[2])));
+                let over = e[1]
+                    - f(w
+                        .terrain()
+                        .relief_at(sim::atlas::lower_land(fx(e[0]), fx(e[2]))));
                 if f(w.players[0].clear) > 0.3 {
                     let p = &w.players[0];
                     let fov = RigConfig::default().fov;
@@ -312,7 +320,7 @@ pub fn cost() {
         1,
     );
     let (x, z) = (228.0, 300.0);
-    let y = w.terrain().relief_at(fx(x), fx(z));
+    let y = w.terrain().relief_at(sim::atlas::lower_land(fx(x), fx(z)));
     w.players[0].pos = V3::new(fx(x), y, fx(z));
     w.players[1].pos = V3::new(fx(x + 80.0), y, fx(z));
     let (yaw, pitch) = ((-38.1f32).to_radians(), 0.75f32);

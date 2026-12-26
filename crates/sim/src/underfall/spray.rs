@@ -771,13 +771,22 @@ pub const WAYS: [WaySpec; 3] = [
 /// the plateau, the foot of [`FOOT_BLOCK`]. The maker's home is the nearest
 /// good ground to it (`breed::ecology_place`), and its leash is the reach of
 /// its work from it ([`work_reach`]).
-pub const BUILDER_DEN: (i32, i32) = (-97, 350);
+///
+/// **On the low hill** (`layout::CRAG_LAID` off) there are no ways: its work is
+/// the unfinished ring on the shelf (`perch::SET`), and it lies beside that, on
+/// the level ground at the ring's west.
+pub const BUILDER_DEN: (i32, i32) = if super::layout::CRAG_LAID {
+    (-97, 350)
+} else {
+    (-210, 361)
+};
 
 /// **How far the builder's work reaches from a point**, whole metres: the way
 /// whose entry is nearest the point, and how far its farthest tread is from
 /// it, at the tread's far corner (a body stands anywhere on it). The den's own
 /// way is the east way; the front way is within it too and the north way,
-/// which starts on the far side of the hill, is not.
+/// which starts on the far side of the hill, is not. On the low hill, how far
+/// the far edge of the ring's furthest stone is.
 pub fn work_reach(from: (i32, i32)) -> i32 {
     let dist = |x: i32, z: i32| -> i64 {
         let (dx, dz) = (
@@ -786,6 +795,14 @@ pub fn work_reach(from: (i32, i32)) -> i32 {
         );
         ((dx * dx + dz * dz) as u64).isqrt() as i64
     };
+    if !super::layout::CRAG_LAID {
+        let far = super::perch::SET
+            .iter()
+            .map(|s| dist(s.x, s.z) + s.half.max(s.wide) as i64)
+            .max()
+            .unwrap_or(0);
+        return ((far + 99) / 100) as i32;
+    }
     let way = WAYS
         .iter()
         .min_by_key(|w| dist(w.entry.0, w.entry.1))

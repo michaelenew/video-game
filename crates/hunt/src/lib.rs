@@ -35,6 +35,7 @@ pub mod duel;
 pub mod hand;
 pub mod link;
 pub mod plans;
+pub mod quarry;
 pub mod replay;
 pub mod report;
 pub mod shore;

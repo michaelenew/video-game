@@ -2953,7 +2953,7 @@ impl Monster {
             // (`arena::relief`). Not on a solid -- a creature that does not
             // climb does not stand on those (review.md `MACH-3`); one that
             // does keeps its own footing (`keep_footing`).
-            self.pos.y = arena.relief_at(self.pos.x, self.pos.z);
+            self.pos.y = arena.relief_at(self.pos);
         }
     }
 
@@ -3198,7 +3198,7 @@ impl Monster {
         if out && self.pos != was && self.climber() {
             // A creature that keeps its own footing is only refused land too
             // steep to climb: its height is its footing's.
-            let from = V3::new(was.x, arena.relief_at(was.x, was.z), was.z);
+            let from = V3::new(was.x, arena.relief_at(was), was.z);
             if !self.doing.climbing()
                 && crate::valley::roam::ground_step_as(arena, from, self.pos, self.swim()).is_none()
             {
@@ -3210,7 +3210,7 @@ impl Monster {
                 let (at, _) = arena.fence(self.pos, self.roam_radius(), crate::tuning::roam_step());
                 self.pos = V3::new(at.x, self.pos.y, at.z);
             }
-            let from = V3::new(was.x, arena.relief_at(was.x, was.z), was.z);
+            let from = V3::new(was.x, arena.relief_at(was), was.z);
             match crate::valley::roam::ground_step_as(arena, from, self.pos, self.swim()) {
                 Some(y) => self.pos.y = y,
                 None => {
@@ -3228,14 +3228,13 @@ impl Monster {
 
     /// Is it off the bed here, held at its draught?
     pub fn floating(&self, arena: &Terrain) -> bool {
-        crate::valley::roam::held_to(arena, self.pos.x, self.pos.z, self.swim())
-            > arena.relief_at(self.pos.x, self.pos.z)
+        crate::valley::roam::held_to(arena, self.pos, self.swim()) > arena.relief_at(self.pos)
     }
 
     /// The height of the ground under `at` as its feet have it: the land, or
     /// afloat its draught under the surface.
     fn land_at(&self, arena: &Terrain, at: V3) -> Fx {
-        crate::valley::roam::held_to(arena, at.x, at.z, self.swim())
+        crate::valley::roam::held_to(arena, at, self.swim())
     }
 
     /// How wide it is to the ground it walks over out of its bounds: its
@@ -3311,7 +3310,7 @@ impl Monster {
         arena
             .around(at, Fx::ZERO)
             .filter(|s| s.max.y.raw() <= ceiling.raw() && s.max.y.raw() > land.raw())
-            .filter(|s| s.over(at.x, at.z, inset) && !arena.hangs(s))
+            .filter(|s| s.over(at.x, at.z, inset) && !arena.hangs_from(s, at.y))
             .map(|s| s.max.y)
             .fold(land, Fx::max)
     }
@@ -3333,7 +3332,7 @@ impl Monster {
                     || top.raw() <= land.raw()
                     || top.raw() <= floor.raw()
                     || !s.over(at.x, at.z, inset)
-                    || arena.hangs(&s)
+                    || arena.hangs_from(&s, at.y)
                 {
                     continue;
                 }
@@ -3467,7 +3466,7 @@ impl Monster {
     /// a solid there no higher over the land than it gets up. Where a lobbed
     /// body leaves from and comes down on -- the Mireback's flop.
     pub fn floor_at(&self, arena: &Terrain, at: V3) -> Fx {
-        let land = arena.relief_at(at.x, at.z);
+        let land = arena.relief_at(at);
         if !self.climber() {
             return land;
         }
@@ -3485,7 +3484,7 @@ impl Monster {
             return;
         }
         let reach = crate::climb::reach(self.sp());
-        let floor = arena.relief_at(self.pos.x, self.pos.z);
+        let floor = arena.relief_at(self.pos);
         self.pos.y = self.footing(arena, floor.add(reach)).0;
     }
 

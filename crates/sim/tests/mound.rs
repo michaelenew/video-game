@@ -12,7 +12,7 @@ use sim::Fx;
 use sim::arena::ArenaId;
 use sim::atlas::{Atlas, Plan, PlanPlace};
 use sim::math::V3;
-use sim::valley::land::{Land, Mound, Way, at, mound};
+use sim::valley::land::{Land, Mound, Way, at, mound, ridge};
 
 fn way() -> Vec<Way> {
     vec![Way {
@@ -149,14 +149,21 @@ fn the_atlas_floor_is_the_land_and_what_the_mesh_draws() {
     for i in -60..=60 {
         for j in -60..=60 {
             let (x, z) = (fx(i as f64 * 1.0 + 12.0), fx(j as f64 * 1.0 - 8.0));
-            assert_eq!(atlas.relief_at(x, z).raw(), land.height(x, z).raw());
-            let drawn = atlas.relief_at(x, z).to_f32_for_render();
+            assert_eq!(
+                atlas.relief_at(sim::atlas::lower_land(x, z)).raw(),
+                land.height(x, z).raw()
+            );
+            let drawn = atlas
+                .relief_at(sim::atlas::lower_land(x, z))
+                .to_f32_for_render();
             let sim = land.height(x, z).raw() as f32 / 65536.0;
             assert!((drawn - sim).abs() < 1e-4, "{drawn} against {sim}");
         }
     }
     // And it is a hill there: the middle is above the shoulder, above the bed.
-    let top = atlas.relief_at(fx(12.34), fx(-7.77)).to_f32_for_render();
+    let top = atlas
+        .relief_at(sim::atlas::lower_land(fx(12.34), fx(-7.77)))
+        .to_f32_for_render();
     assert!((top - (63.0 - 3.0)).abs() < 1.0, "{top}");
 }
 
@@ -199,4 +206,136 @@ fn a_mound_reaching_a_rooms_door_is_refused() {
     p.door = (fx(-300.0), fx(0.0));
     let near = mound(-30000, 0, 5000, 1000);
     let _ = Land::raised(&way(), vec![p], &[near]);
+}
+
+// ---------------------------------------------------------------------------
+// A long one (`ridge`)
+// ---------------------------------------------------------------------------
+
+/// The raise of a long mound by `f64`: the round one's formula, with the
+/// radius and height of the nearest point of its middle line.
+fn expect_long(m: &Mound, x: f64, z: f64) -> f64 {
+    let cm = |v: i32| v as f64 / 100.0;
+    let (ax, az, bx, bz) = (cm(m.x), cm(m.z), cm(m.x1), cm(m.z1));
+    let (vx, vz) = (bx - ax, bz - az);
+    let t = (((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)).clamp(0.0, 1.0);
+    let d = ((x - ax - vx * t).powi(2) + (z - az - vz * t).powi(2)).sqrt();
+    let r = cm(m.radius) + (cm(m.radius1) - cm(m.radius)) * t;
+    if d >= r {
+        return 0.0;
+    }
+    let s = 1.0 - d / r;
+    (cm(m.height) + (cm(m.height1) - cm(m.height)) * t) * s * s * (3.0 - 2.0 * s)
+}
+
+/// What the mounds add at a point.
+fn added(bare: &Land, land: &Land, x: f64, z: f64) -> Fx {
+    land.height(fx(x), fx(z)).sub(bare.height(fx(x), fx(z)))
+}
+
+/// Slanting, tapering, and on no round numbers.
+const LONG: Mound = ridge((-3117, -2203), (4421, 3309), (1900, 700), (1100, 400));
+/// Its radius shrinking nearly four metres a metre.
+const SHARP: Mound = ridge((0, 0), (1000, 0), (4000, 200), (600, 100));
+
+#[test]
+fn a_long_mound_with_both_ends_at_one_point_is_the_round_one() {
+    let at_a_point = ridge((1234, -777), (1234, -777), (9000, 100), (6300, 5));
+    let bare = Land::new(&way(), Vec::new());
+    let round = Land::raised(&way(), Vec::new(), &[M]);
+    let long = Land::raised(&way(), Vec::new(), &[at_a_point]);
+    for i in -200..=200 {
+        for j in -200..=200 {
+            let (x, z) = (i as f64 * 0.47 + 12.34, j as f64 * 0.47 - 7.77);
+            assert_eq!(
+                added(&bare, &long, x, z),
+                added(&bare, &round, x, z),
+                "{x},{z}"
+            );
+        }
+    }
+    assert_eq!(at_a_point.steepest(), M.steepest());
+}
+
+#[test]
+fn a_long_mound_adds_its_cross_section_in_every_cell_it_reaches() {
+    let bare = Land::new(&way(), Vec::new());
+    for m in [
+        LONG,
+        SHARP,
+        ridge((0, 0), (9000, 9000), (150, 250), (100, 100)),
+    ] {
+        let land = Land::raised(&way(), Vec::new(), &[m]);
+        let mut inside = 0;
+        // Past both ends and both sides, a third of a metre apart.
+        for i in -300..=420 {
+            for j in -300..=420 {
+                let (x, z) = (i as f64 * 0.311, j as f64 * 0.311);
+                let want = expect_long(&m, x, z);
+                let got = added(&bare, &land, x, z);
+                if want == 0.0 {
+                    assert!(got.raw().abs() <= 8, "bare ground moved at {x},{z}");
+                } else {
+                    inside += 1;
+                    let got = got.raw() as f64 / 65536.0;
+                    assert!((got - want).abs() < 0.01, "{x},{z}: {got} against {want}");
+                }
+            }
+        }
+        assert!(inside > 2000, "{inside}");
+    }
+}
+
+#[test]
+fn a_long_mound_is_the_same_either_side_of_its_line() {
+    // Along x, so that a mirrored point is the same numbers.
+    let m = ridge((-2000, 500), (3000, 500), (1500, 600), (800, 300));
+    let bare = Land::new(&way(), Vec::new());
+    let land = Land::raised(&way(), Vec::new(), &[m]);
+    for i in -80..=100 {
+        for j in 0..=50 {
+            let (x, off) = (i as f64 * 0.5, j as f64 * 0.33);
+            assert_eq!(
+                added(&bare, &land, x, 5.0 + off),
+                added(&bare, &land, x, 5.0 - off),
+                "{x}, {off} off"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_long_mound_has_no_step_and_is_no_steeper_than_it_says() {
+    let bare = Land::new(&way(), Vec::new());
+    for m in [LONG, SHARP] {
+        let land = Land::raised(&way(), Vec::new(), &[m]);
+        let stated = m.steepest().raw() as f64 / 65536.0;
+        let h = |x: f64, z: f64| added(&bare, &land, x, z).raw() as f64 / 65536.0;
+        // A step would be a rise over five centimetres that no slope of the
+        // stated size gives.
+        let e = 0.05;
+        let mut steepest = 0.0f64;
+        let (lo, hi) = (-45.0, 45.0);
+        let mut x = lo;
+        while x < hi {
+            let mut z = lo;
+            while z < hi {
+                let here = h(x, z);
+                let (gx, gz) = ((h(x + e, z) - here) / e, (h(x, z + e) - here) / e);
+                steepest = steepest.max((gx * gx + gz * gz).sqrt());
+                z += 0.19;
+            }
+            x += 0.19;
+        }
+        println!("steepest {steepest:.3}, stated {stated:.3}");
+        assert!(steepest < stated * 1.02 + 0.01, "{steepest} over {stated}");
+        assert!(steepest > stated * 0.9, "{steepest} far under {stated}");
+    }
+}
+
+#[test]
+#[should_panic(expected = "reaches a rim's band")]
+fn a_long_mound_is_refused_where_only_its_middle_crosses_a_rim() {
+    let across = ridge((-9000, 0), (9000, 0), (1000, 1000), (500, 500));
+    let _ = Land::raised(&way(), vec![rimmed()], &[across]);
 }

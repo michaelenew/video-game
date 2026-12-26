@@ -127,7 +127,7 @@ impl Session {
         for (k, name) in NAMES.iter().enumerate() {
             let centre = base + 45.0 * k as f32;
             let look = Input::looking_at(0, wire(centre), 0);
-            let eye = sim::camera::eye_under(me.pos, look, me.aloft, me.clear, &ground);
+            let eye = sim::camera::eye_under(me.pos, look, me.aloft, me.clear, me.over, &ground);
             let (ex, ey, ez) = (m(eye.x), m(eye.y), m(eye.z));
             let mut b = Bearing::default();
             let mut seen_solids: Vec<(Fx, Fx, Fx)> = Vec::new();
@@ -142,7 +142,7 @@ impl Session {
                     // height: a rock top (the Shelf's roof) counts, not only
                     // the land under it.
                     let h = m(ground.ground_under(V3::new(fxx, eye.y, fzz)));
-                    let mat = ground.floor_at(fxx, fzz);
+                    let mat = ground.floor_at(V3::new(fxx, eye.y, fzz));
                     // The ground here, if it is on the screen.
                     let gp = V3::new(fxx, fx(h + 0.4), fzz);
                     let on_view = |p: V3| {
@@ -161,7 +161,7 @@ impl Session {
                             b.far = Some((d, h - ey));
                         }
                         // Water is the land's; a rock top standing over it is dry.
-                        let land = m(ground.relief_at(fxx, fzz));
+                        let land = m(ground.relief_at(V3::new(fxx, eye.y, fzz)));
                         if mat == Material::Water && h - land < 0.5 {
                             let falling = (h - prev_h).abs() > 0.6 * (d.min(8.0));
                             if b.water.is_none_or(|(wd, _)| d < wd) {

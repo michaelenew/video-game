@@ -266,10 +266,11 @@ impl World {
                 return false;
             }
             let mid = super::sight::herd_middle(r, self.frame);
-            // Its floor where it is: a herd climbs with the road.
-            let floor = atlas::valley().relief_at(mid.x, mid.z);
             self.standing().any(|i| {
                 let f = self.players[i].pos.add(here.at);
+                // Its floor where it is (a herd climbs with the road), of
+                // the land the fighter is on.
+                let floor = atlas::valley().relief_at(V3::new(mid.x, f.y, mid.z));
                 let d = crate::math::wide_flat_dist(f, mid);
                 d.raw() <= wake.raw() && f.y.sub(floor).abs().raw() <= high.raw()
             })
@@ -522,6 +523,7 @@ impl World {
         for g in self.gusts.iter_mut().flatten() {
             g.pos = g.pos.add(d);
         }
+        self.cart.shift(d);
         // **The hunt moves with it** (exploration 0023): since a creature can
         // follow somebody out of its room, the world leaves a room with a hunt
         // in it. Its bodies, what it last saw and where it aims, its critters,

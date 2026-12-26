@@ -161,7 +161,10 @@ fn the_trunks_drawn_against_their_solids() {
             .map(|k| {
                 let a = (k as f32 * 30.0).to_radians();
                 let fx = |v: f32| sim::Fx::from_int(v.round() as i32);
-                let g = atlas.relief_at(fx(t.at.0 + foot * a.cos()), fx(t.at.1 + foot * a.sin()));
+                let g = atlas.relief_at(sim::atlas::lower_land(
+                    fx(t.at.0 + foot * a.cos()),
+                    fx(t.at.1 + foot * a.sin()),
+                ));
                 format!("{}:{:.1}", k * 30, f(g))
             })
             .collect();

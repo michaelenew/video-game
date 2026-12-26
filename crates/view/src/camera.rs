@@ -291,7 +291,25 @@ pub struct CameraRig {
     /// How much of the arm geometry is letting through, eased on the way
     /// out: see [`ARM_OUT`].
     clear: f32,
+    /// What steep land behind has done to it ([`room_under_steep`]), eased both
+    /// ways: see [`LAND_IN`].
+    steep: (f32, f32),
+    /// How far a plate of broken ground under the eye has lifted it, followed
+    /// at [`PERCH_UP`] and [`PERCH_DOWN`].
+    perch: f32,
 }
+
+/// How fast the arm comes in for steep land behind, and goes out again, per tick:
+/// half the way in a tenth of a second.
+const LAND_IN: f32 = 0.1;
+
+/// How fast the drawn eye follows a plate of broken ground it is over, up and
+/// down, in metres a second: what the shared rule raises it at, roughly.
+const PERCH_UP: f32 = 7.0;
+const PERCH_DOWN: f32 = 2.0;
+/// The most the eye so followed stands over the fighter's middle, to each
+/// metre it is behind them.
+const PERCH_STEEPEST: f32 = 0.65;
 
 /// How fast the arm lets go again, per tick, once geometry that pulled it in
 /// is out of the way. The pull-in itself is immediate -- anything slower puts
@@ -340,6 +358,8 @@ impl CameraRig {
             focus: [0.0, 0.0, 0.0],
             initialised: false,
             clear: 1.0,
+            steep: (1.0, 0.0),
+            perch: 0.0,
         }
     }
 
@@ -439,6 +459,7 @@ impl CameraRig {
             look,
             fx_of(around.aloft),
             fx_of(around.clear),
+            around.over,
             &around.arena,
         );
         let (back, up) = (
@@ -485,13 +506,50 @@ impl CameraRig {
             fx_of(feet),
             fx_of(self.focus[2] + offset[2]),
         );
-        let ground = around.arena.floor_below(over).to_f32_for_render();
+        // **Land too steep to walk up, behind, is a wall** and not a floor to
+        // ride over (2026-12-24, filmed: sliding down a bank, the eye was
+        // lifted twenty metres over the fighter by the bank nine metres
+        // behind; standing under the valley's cliffs, a hundred). The arm comes
+        // in for it, as it does for any wall.
+        // Eased both ways: the eye rides over the land wherever it is on the way
+        // in, so there is nothing for it to be inside meanwhile, and a turn
+        // across a bank would else throw it metres in a frame.
+        let mut still = around.arena;
+        still.heave.line = 0;
+        // Nor is broken ground asked for this: its plates are the shared
+        // eye's to clear (`sim::camera::Over`), and pulling the drawn arm in
+        // for them as well would part it from the aimed one.
+        let (steep, walled) = room_under_steep(self.focus, feet, offset, &still);
+        let ease = if fresh {
+            1.0
+        } else {
+            smoothing_for(LAND_IN, dt)
+        };
+        self.steep.0 += (steep - self.steep.0) * ease;
+        self.steep.1 += (walled - self.steep.1) * ease;
+        let (steep, walled) = self.steep;
+        // **A plate under the eye** is taken apart from the floor it rose
+        // from, and followed rather than obeyed: its edge is a sheer step, and
+        // a clamp on it was a jump of metres as the eye crossed one.
+        let ground = still.floor_below(over).to_f32_for_render();
+        let plated = around.arena.floor_below(over).to_f32_for_render();
         let underfoot = beasts.iter().flatten().fold(ground, |floor, b| {
             b.top_under(over, ceiling)
                 .map_or(floor, |top| floor.max(top.to_f32_for_render()))
         });
         let lowest = underfoot + FLOOR_CLEARANCE;
+        let asked = offset[1];
         offset[1] = offset[1].max((lowest - self.focus[1]) * (1.0 - sky));
+        let perch = if plated > ground {
+            ((plated + FLOOR_CLEARANCE - self.focus[1]) * (1.0 - sky) - offset[1]).max(0.0)
+        } else {
+            0.0
+        };
+        self.perch += if fresh {
+            perch - self.perch
+        } else {
+            (perch - self.perch).clamp(-PERCH_DOWN * dt, PERCH_UP * dt)
+        };
 
         // Arena geometry must never get between the camera and the fighter.
         // Pull the arm in rather than swinging it: the angle is the player's,
@@ -541,21 +599,40 @@ impl CameraRig {
         } else {
             self.clear += (want - self.clear) * smoothing_for(ARM_OUT, dt);
         }
-        let clear = self.clear;
+        let clear = self.clear.min(lerp(steep, 1.0, sky));
+        // The arm as it was asked for, where land took it in: what rode over
+        // the land nine metres back is not carried to where the eye is now.
+        offset[1] = lerp(offset[1], asked, walled);
         for axis in offset.iter_mut() {
             *axis *= clear;
+        }
+        if walled > 1e-3 {
+            let at = |v: f32| fx_of(v);
+            let under = still
+                .relief_at(sim::V3::new(
+                    at(self.focus[0] + offset[0]),
+                    at(self.focus[1]),
+                    at(self.focus[2] + offset[2]),
+                ))
+                .to_f32_for_render();
+            offset[1] = offset[1].max((under + FLOOR_CLEARANCE - self.focus[1]) * (1.0 - sky));
         }
         // **A swimmer's eye stays over the water when the arm comes in**: what
         // it is pulled toward is under it. (`sim::camera::clear_afloat`; the
         // whole arm is already over.)
         if around.clear < 0.0
-            && let Some(water) = around.arena.water_surface_at(stood.x, stood.z)
+            && let Some(water) = around.arena.water_surface_at(stood)
         {
             let water = crate::fx(water);
             let over = crate::fx(sim::camera::eye_over_water()) * -around.clear.max(-1.0);
             offset[1] = offset[1].max(water + over - self.focus[1]);
         }
 
+        // And never so far over them that they are under the bottom of the
+        // screen.
+        let room = offset[0].hypot(offset[2]) * PERCH_STEEPEST
+            - (self.focus[1] + offset[1] - (feet + body * 0.5));
+        offset[1] += (self.perch * clear).min(room.max(0.0));
         let mut eye = [
             self.focus[0] + offset[0],
             self.focus[1] + offset[1],
@@ -625,6 +702,65 @@ fn lerp(from: f32, to: f32, at: f32) -> f32 {
 // ---------------------------------------------------------------------------
 // Solving the framing
 // ---------------------------------------------------------------------------
+
+/// **How much of the arm stays in front of land too steep to walk up**: all of
+/// it where the land behind rises no faster than a fighter could walk, so
+/// nothing changes on a hillside (and the second number, nought to one, is how
+/// far this has gone); and for land over that, in proportion, down
+/// to as much as clears it with no lifting at all. Continuous in where the
+/// fighter is and which way they look. On the map only: an arena fought on
+/// alone keeps its rim's framing.
+fn room_under_steep(
+    focus: [f32; 3],
+    feet: f32,
+    offset: [f32; 3],
+    arena: &sim::arena::Terrain,
+) -> (f32, f32) {
+    /// Samples along the arm.
+    const STEPS: i32 = 12;
+    /// Land this far over the steepest walk takes the arm all the way in, in
+    /// metres; and a bump this high is nothing.
+    const ALL_IN: f32 = 7.0;
+    const BUMP: f32 = 0.5;
+    if !arena.on_a_map() {
+        return (1.0, 0.0);
+    }
+    let long = offset[0].hypot(offset[2]);
+    let walk = crate::fx(sim::tuning::terrain_steepest());
+    // How far the arm is over the land at `t` of it, with its clearance, and
+    // how far the land there is over the steepest walk from the feet.
+    let at = |t: f32| {
+        let (x, z) = (focus[0] + offset[0] * t, focus[2] + offset[2] * t);
+        let at = sim::V3::new(fx_of(x), fx_of(focus[1]), fx_of(z));
+        let land = arena.relief_at(at).to_f32_for_render();
+        let gap = focus[1] + offset[1] * t - land - FLOOR_CLEARANCE;
+        (gap, land - feet - walk * long * t - BUMP)
+    };
+    let (mut over, mut met) = (0.0f32, None);
+    for i in 1..=STEPS {
+        let t = i as f32 / STEPS as f32;
+        let (gap, by) = at(t);
+        over = over.max(by);
+        if gap < 0.0 && met.is_none() {
+            met = Some(t);
+        }
+    }
+    let (Some(mut far), true) = (met, over > 0.0) else {
+        return (1.0, 0.0);
+    };
+    // Where it meets the land, closer than a sample.
+    let mut free = far - 1.0 / STEPS as f32;
+    for _ in 0..6 {
+        let mid = (free + far) * 0.5;
+        if at(mid).0 < 0.0 {
+            far = mid;
+        } else {
+            free = mid;
+        }
+    }
+    let walled = (over / ALL_IN).clamp(0.0, 1.0);
+    (lerp(1.0, free, walled), walled)
+}
 
 /// How much of the camera's offset from the focus stays out of level geometry,
 /// as a fraction between `MINIMUM` and one.
@@ -726,6 +862,9 @@ pub struct Surroundings<'a> {
     /// (`sim::state::Player::clear`), for the same reason as `aloft`: it moves
     /// the eye, so it moves the aim. Zero is the default, standing.
     pub clear: f32,
+    /// What broken ground has done to the fighter's eye -- the simulation's
+    /// too (`sim::state::Player::over`).
+    pub over: sim::camera::Over,
     /// How far the ground has turned under the fighter since the match began,
     /// in radians -- `sim::state::Player::carry_yaw`, carried across by
     /// `view::interp`.
@@ -756,6 +895,7 @@ impl Default for Surroundings<'_> {
             aboard: false,
             aloft: 0.0,
             clear: 0.0,
+            over: Default::default(),
             carried: 0.0,
             arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
         }

@@ -73,9 +73,14 @@ const BOXES_PER_FRAME: usize = 48;
 /// dropped frame every few steps.
 const BUILD_BUDGET_MS: f32 = 3.0;
 
+/// **How long a pass of the first view may build for**, behind the cover:
+/// long enough that the passes' own work is a small share, short enough that
+/// a browser does not call the page unresponsive.
+const OPENING_MS: f32 = 400.0;
+
 /// **How much one pass may build.** The caps above in the one place they are
-/// read; [`Pace::OPENING`] is the same pass with none of them -- the first
-/// view of a world, built whole behind the opening hold
+/// read; [`Pace::OPENING`] is the same pass with no caps on how many and a
+/// long budget -- the first view of a world, built whole behind the opening hold
 /// (`crate::opening`) rather than assembled in front of the player over a
 /// hundred and fifty frames.
 #[derive(Clone, Copy)]
@@ -89,6 +94,11 @@ pub(crate) struct Pace {
 }
 
 impl Pace {
+    /// Whether a pass begun at `started` has had its time.
+    fn over(&self, started: &Instant) -> bool {
+        started.elapsed().as_secs_f32() * 1000.0 > self.ms
+    }
+
     const PLAY: Pace = Pace {
         places: PLACES_PER_FRAME,
         boxes: BOXES_PER_FRAME,
@@ -100,7 +110,7 @@ impl Pace {
         places: usize::MAX,
         boxes: usize::MAX,
         tiles: usize::MAX,
-        ms: f32::INFINITY,
+        ms: OPENING_MS,
         giants: true,
     };
 }
@@ -118,8 +128,11 @@ const NEAR_SLACK: f32 = 12.0;
 #[derive(Resource, Default)]
 pub struct Stream {
     root: Option<Entity>,
-    /// Which map it is loaded from: its address, there being one of each.
-    map: Option<usize>,
+    /// Which map it is loaded from, by its address (there being one of
+    /// each), and which line of broken ground it is cut for.
+    map: Option<(usize, u8)>,
+    /// What that line will move (`crate::heave`): its tiles' land is cut.
+    broken: Option<std::sync::Arc<crate::heave::Broken>>,
     /// The map origin the root was last put at.
     origin: Option<Vec3>,
     /// Places by their index on the map.
@@ -371,6 +384,12 @@ fn fx(v: sim::Fx) -> f32 {
 }
 
 impl Stream {
+    /// What the world's line of broken ground will move, if it has one and
+    /// the map is drawn.
+    pub fn broken(&self) -> Option<&std::sync::Arc<crate::heave::Broken>> {
+        self.broken.as_ref()
+    }
+
     /// The entity everything streamed hangs off, while the valley is drawn.
     /// Whether everything within reach of the camera is built: the last
     /// pass left nothing waiting.
@@ -434,6 +453,7 @@ pub fn stream(
     mut gates: Query<&mut Visibility>,
     mut moving: Query<&mut Transform, Without<crate::MainCamera>>,
     mut hold: ResMut<crate::opening::Hold>,
+    loading: Res<crate::load::Loading>,
 ) {
     let _timed = cost::start();
     let mut materials = Materials {
@@ -452,11 +472,13 @@ pub fn stream(
     // on the map it came from, so none of it says anything about this one.
     // The cover goes up again, and the first view waits for the camera to
     // have been driven to where this one starts.
-    let map = std::ptr::from_ref(atlas) as usize;
+    let line = w.heave.line;
+    let map = (std::ptr::from_ref(atlas) as usize, line);
     if st.map != Some(map) {
         let another = st.map.is_some();
         st.forget(&mut commands);
         st.map = Some(map);
+        st.broken = (line != 0).then(|| crate::heave::Broken::new(line));
         if another {
             hold.again();
             return;
@@ -466,10 +488,12 @@ pub fn stream(
     let root = match st.root {
         Some(root) => root,
         None => {
+            // Not drawn until the first view is whole: what is built over
+            // the passes behind the cover need not be drawn over them too.
             let root = commands
                 .spawn((
                     Transform::default(),
-                    Visibility::default(),
+                    Visibility::Hidden,
                     Name::new("the map"),
                 ))
                 .id();
@@ -605,7 +629,7 @@ pub fn stream(
     // The first view waits for the camera to have been put where the
     // fighter looks from (`drive_camera` runs after this): a pass at the
     // camera's placeholder would build the wrong place whole.
-    if !st.opened && !hold.camera_driven {
+    if !st.opened && !(hold.camera_driven && loading.bodies_grown()) {
         return;
     }
     let pace = if st.opened { Pace::PLAY } else { Pace::OPENING };
@@ -645,7 +669,11 @@ pub fn stream(
     }
     wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut behind = wanted.len() > pace.places;
-    for &(_, k) in wanted.iter().take(pace.places) {
+    for (n, &(_, k)) in wanted.iter().take(pace.places).enumerate() {
+        if n > 0 && pace.over(&started) {
+            behind = true;
+            break;
+        }
         let p = &atlas.places[k];
         let arena = p.get();
         let look = st
@@ -756,6 +784,7 @@ pub fn stream(
         reach,
         &see,
         pace,
+        &started,
     );
     // The land: every tile within reach, drawn as finely as its distance
     // asks, nearest first.
@@ -851,6 +880,7 @@ pub fn stream(
         cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
         if !st.opened {
             st.opened = true;
+            commands.entity(root).insert(Visibility::Inherited);
             let ms = st
                 .opening_began
                 .map_or(0.0, |t| t.elapsed().as_secs_f32() * 1000.0);
@@ -895,6 +925,7 @@ fn groves(
     reach: f32,
     see: &(Handle<Paint>, Handle<Paint>),
     pace: Pace,
+    started: &Instant,
 ) -> bool {
     let (white, ghost) = see;
     let mut built = false;
@@ -949,7 +980,7 @@ fn groves(
             continue;
         }
         if !st.grown.contains_key(&(k, want)) {
-            if built && !pace.giants {
+            if built && (!pace.giants || pace.over(started)) {
                 behind = true;
                 continue;
             }
@@ -1212,10 +1243,14 @@ fn land_tiles(
                 continue;
             }
             let drawn = st.blocks.get(&b).map(|&(_, cells)| cells);
-            let whole = match drawn {
-                Some(_) => d >= BLOCK_FROM - BLOCK_SLACK,
-                None => d >= BLOCK_FROM,
-            };
+            // A tile the ground breaks in is never drawn in a block: its
+            // land is cut, at any distance.
+            let cut = |t: (i32, i32)| st.broken.as_ref().is_some_and(|x| x.tiles.contains(&t));
+            let whole = !tiles_of(b).any(cut)
+                && match drawn {
+                    Some(_) => d >= BLOCK_FROM - BLOCK_SLACK,
+                    None => d >= BLOCK_FROM,
+                };
             if whole {
                 let cells = crate::land::cells_at(d) * BLOCK as usize;
                 if drawn != Some(cells) {
@@ -1229,7 +1264,8 @@ fn land_tiles(
                     if d > reach {
                         continue;
                     }
-                    let cells = crate::land::cells_at(d);
+                    // The cut ground has one fineness.
+                    let cells = if cut(t) { 16 } else { crate::land::cells_at(d) };
                     match st.tiles.get(&t) {
                         Some(&(_, now, _)) if now == cells => {}
                         _ => work.push((d, Job::Tile(t, cells))),
@@ -1258,8 +1294,10 @@ fn land_tiles(
         }
         match job {
             Job::Tile(t, cells) => {
-                let (mesh, water) =
-                    crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes);
+                let (mesh, water) = match st.broken.as_ref().filter(|b| b.tiles.contains(&t)) {
+                    Some(b) => (b.ground_mesh(atlas, t, &mut st.palettes), None),
+                    None => crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes),
+                };
                 let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
                 let e = commands
                     .spawn((
@@ -1491,7 +1529,7 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
         .entry(place.arena)
         .or_insert_with(|| PlaceLook::of(place.get()))
         .clone();
-    let hangs = s.min.y.raw() > atlas.relief_at(x, z).raw();
+    let hangs = s.min.y.raw() > atlas.relief_at(sim::atlas::lower_land(x, z)).raw();
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
     let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry
@@ -1520,11 +1558,6 @@ impl BoxKit<'_, '_, '_, '_> {
             );
             return Some((e, None));
         }
-        // A fall opens as you come up to it (`crate::window`).
-        let fall = (s.material == sim::arena::Material::Water).then(|| {
-            self.windows
-                .fall(self.materials.paint, v3(s.min), v3(s.max))
-        });
         let e = draw_solid(
             self.commands,
             self.meshes,
@@ -1532,7 +1565,7 @@ impl BoxKit<'_, '_, '_, '_> {
             offset,
             hangs,
             &look,
-            (self.white, fall.as_ref().unwrap_or(self.see)),
+            (self.white, self.see),
             Under::Parent(self.root),
             near || !lod,
         );
@@ -1561,8 +1594,9 @@ impl BoxKit<'_, '_, '_, '_> {
             );
         }
         // **A fall's mist** is a veil of its own, blended, so that it has no
-        // outline and the water shows through it.
-        if form == crate::forms::Form::Skyfall {
+        // outline and the water shows through it. The Underfall's falls
+        // throw their own spray (`crate::greatfall`).
+        if form == crate::forms::Form::Skyfall && look.id != ArenaId::UNDERFALL {
             let (lo, hi) = (v3(s.min), v3(s.max));
             crate::scale::mist(
                 self.commands,
@@ -1573,21 +1607,6 @@ impl BoxKit<'_, '_, '_, '_> {
                 crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
                 &look.palette,
             );
-            // **Water running down it**, in the Underfall: from the roof's
-            // underside, which is as high as the pit shows of it, to the
-            // foot (`scale::streaks`, on the simulation's clock).
-            if look.id == ArenaId::UNDERFALL {
-                let roof = sim::underfall::layout::SHELF_UNDER as f32 - (lo.y + hi.y) * 0.5;
-                crate::scale::streaks(
-                    self.commands,
-                    self.meshes,
-                    self.materials,
-                    e,
-                    hi - lo,
-                    roof,
-                    crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
-                );
-            }
         }
         Some((e, lod.then_some(near)))
     }

@@ -599,7 +599,7 @@ fn advance_n(w: &mut World, seats: usize, inputs: [Input; 4]) {
 
 fn put(w: &mut World, who: usize, to: V3) {
     let ground = w.terrain();
-    let y = ground.floor_below(V3::new(to.x, m(1000), to.z));
+    let y = ground.floor_below(V3::new(to.x, m(130), to.z));
     w.players[who].pos = V3::new(to.x, y, to.z);
     w.players[who].vel = V3::ZERO;
     w.players[who].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
@@ -650,13 +650,13 @@ fn stageable(k: usize) -> bool {
     let home = world::home_in(k, w.map_origin(), &t);
     let level = (-3..=3).all(|dx| {
         (-3..=3).all(|dz| {
-            let there = V3::new(home.x.add(m(dx)), m(1000), home.z.add(m(dz)));
+            let there = V3::new(home.x.add(m(dx)), m(130), home.z.add(m(dz)));
             t.floor_below(there).sub(home.y).abs() <= Fx::ratio(1, 4)
         })
     });
     let tall = Actor::new(&TABLE[k].genome, home, Fx::ZERO).height();
     let dives = t
-        .water_column(home.x, home.z)
+        .water_column(sim::atlas::lower_land(home.x, home.z))
         .is_some_and(|(surface, bed)| sim::water::depths(surface, bed, tall).is_some());
     level && !dives
 }
@@ -880,7 +880,7 @@ fn in_the_world_the_crack_hits_one_standing_on_its_line_and_not_one_who_leaves_i
             let (_, spec) = conjure_of(k);
             let from = w.bred.live[slot].pos();
             let x = from.x.add(spec.reach.mul(Fx::ratio(1, 2)));
-            let floor = w.terrain().floor_below(V3::new(x, m(1000), from.z));
+            let floor = w.terrain().floor_below(V3::new(x, m(130), from.z));
             (floor.sub(from.y).abs() < Fx::ratio(1, 4)).then_some((k, w, slot))
         })
     else {
@@ -1002,5 +1002,8 @@ fn a_stone_attack_in_the_world_is_the_same_twice_and_after_a_rollback_and_alloca
         again.advance([Input::default(); 2]);
     }
     assert_eq!(w, again, "a replay from a snapshot differs");
-    let _ = (LIVE, Place::floor(&OpenGround, Fx::ZERO, Fx::ZERO));
+    let _ = (
+        LIVE,
+        Place::floor(&OpenGround, sim::atlas::lower_land(Fx::ZERO, Fx::ZERO)),
+    );
 }

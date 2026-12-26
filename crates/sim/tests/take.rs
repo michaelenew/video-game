@@ -53,6 +53,7 @@ fn unwatched() -> World {
         seats: 1,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world();
@@ -716,7 +717,9 @@ fn a_stalking_hunter_never_stands_on_cover() {
         if matches!(looks(&w), "stalking low" | "frozen flat") {
             stalking += 1;
             let m = hunter(&w);
-            let land = w.terrain().relief_at(m.pos.x, m.pos.z);
+            let land = w
+                .terrain()
+                .relief_at(sim::atlas::lower_land(m.pos.x, m.pos.z));
             let up = m.pos.y.sub(land).to_f32_for_render();
             worst = worst.max(up);
             assert!(

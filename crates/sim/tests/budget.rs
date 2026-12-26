@@ -332,6 +332,16 @@ fn a_snapshot_is_a_small_flat_copy() {
 // The workload
 // ---------------------------------------------------------------------------
 
+/// The High Plane's trial line, run until the head is coming up to the
+/// fighters.
+fn broken_ground(c: Class) -> World {
+    let mut w = World::heave_range([c; 2]);
+    for _ in 0..360 {
+        w.advance([Input::new(0); 2]);
+    }
+    w
+}
+
 /// Every fighter in the valley, stood at a map point of a reach (centimetres).
 fn standing_at(c: Class, place: sim::arena::ArenaId, at: (i32, i32)) -> World {
     let mut w = World::arrive(
@@ -360,8 +370,11 @@ type Scenario = (&'static str, fn(Class) -> World);
 /// world holds, are twice that. The last is the same in the range: the biggest
 /// arena and the most solids any arena has, which is what every collision,
 /// floor and aiming query walks.
-fn scenarios() -> [Scenario; 23] {
+fn scenarios() -> [Scenario; 24] {
     [
+        // Ground that breaks (`sim::heave`): the burrower's head still
+        // going, and the fighters on what it has broken.
+        ("broken ground", broken_ground),
         // The valley, one map of eighteen places: the Saddle, with every
         // other place's boxes in tiles around it, and a creature's room in it.
         ("the valley's saddle", |c| {

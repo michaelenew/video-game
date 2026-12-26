@@ -620,7 +620,7 @@ impl Walk {
         }
         // The trodden way, as the land is drawn and stood on.
         if footed && water == 0 {
-            let on = ground.on_land(me.pos.x, me.pos.z)
+            let on = ground.on_land(me.pos)
                 && ground
                     .atlas()
                     .and_then(|a| a.land.as_ref())
@@ -1122,6 +1122,8 @@ mod tests {
     fn a_change_underfoot_is_said() {
         let mut s = Session::new();
         s.run("start underfall_lake champion");
+        // Nobody to pass: a crowded lake's list leaves the last lines out.
+        s.world_mut().bred.on = false;
         let mut walk = Walk::new(&s);
         walk.watch(&s, 0);
         walk.watch(&s, EVERY);

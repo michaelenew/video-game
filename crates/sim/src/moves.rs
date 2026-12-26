@@ -587,6 +587,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Thousand Cuts",
         "Meteor",
         "Heaven-piercer",
+        // His ability, on no button: `moves::ability`.
+        "Bear",
     ],
     // Shadow Reaver -- two bodies. Options are a function of the line between
     // them, and the line always exists: the shadow is never nowhere.
@@ -715,6 +717,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Storm",
         "Lance",
         "Flurry dash",
+        // Her ability, on no button: `moves::ability`.
+        "Twin lance",
     ],
 ];
 
@@ -819,13 +823,20 @@ pub mod champion {
     pub const METEOR: u8 = GRAND + HAMMER;
     pub const HEAVEN_PIERCER: u8 = GRAND + SPEAR;
 
-    pub const COUNT: usize = 25;
+    /// **The Bear**, his ability (`moves::ability`): a slow overhead with the
+    /// hammer, and a bear of pale light that swings with him. Past the full
+    /// charges and not one of them: no button throws it.
+    pub const BEAR: u8 = GRAND + 3;
+
+    pub const COUNT: usize = 26;
 
     /// Which weapon a move is thrown with. The column of the grid, except for
     /// the vault, which is planted with the spear like everything else on
     /// right click.
     pub const fn weapon(kind: u8) -> u8 {
-        if kind >= FULL {
+        if kind == BEAR {
+            HAMMER
+        } else if kind >= FULL {
             (kind - FULL) % 3
         } else if kind == POLE_VAULT {
             SPEAR
@@ -836,12 +847,12 @@ pub mod champion {
 
     /// Is this one of the six full charges?
     pub const fn is_full(kind: u8) -> bool {
-        kind >= FULL && (kind as usize) < COUNT
+        kind >= FULL && kind < BEAR
     }
 
     /// Is this a grand finisher -- a third link's full charge?
     pub const fn is_grand(kind: u8) -> bool {
-        kind >= GRAND && (kind as usize) < COUNT
+        kind >= GRAND && kind < BEAR
     }
 
     /// How many hits into the chain this move is, if it is one of the nine.
@@ -1179,8 +1190,15 @@ pub mod dual {
     /// she caught by the tail. A middle click let go before the hold is the
     /// [`CHAIN`] itself.
     pub const FLURRY_DASH: u8 = 17;
+    /// Her ability, on no button ([`super::ability`]): **the Twin lance**.
+    /// Gold gathers over her right shoulder and dark over her left, the two
+    /// wind into one long lance, and one thrust goes through everything on
+    /// the line up to the first wall. Aimed as the lance is
+    /// (`aim::Kind::Behind`, `aim::twin_lance_path`). It is both forces and
+    /// reads and moves neither bar.
+    pub const TWIN_LANCE: u8 = 18;
 
-    pub const COUNT: usize = 18;
+    pub const COUNT: usize = 19;
 
     /// Which button is which force. Every test and bot presses through these.
     pub mod keys {
@@ -1678,6 +1696,17 @@ pub const fn key_click(class: Class) -> Option<Click> {
     }
 }
 
+/// **The move a class's ability is**, begun by the word `Travel::ABILITY`
+/// (`Destination::Ability`) and by no button. `None` for a class that has none
+/// yet, and for the Bulwark for good.
+pub const fn ability(class: Class) -> Option<u8> {
+    match class {
+        Class::Champion => Some(champion::BEAR),
+        Class::DualMage => Some(dual::TWIN_LANCE),
+        _ => None,
+    }
+}
+
 /// How many moves a class has.
 ///
 /// Per class rather than a single constant because the Champion legitimately
@@ -1844,6 +1873,9 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             21 => "RMB held, 1st/2nd",
             22 => "LMB held, 3rd",
             23 => "MMB held, 3rd",
+            24 => "RMB held, 3rd",
+            // His ability, on no button: the word `Travel::ABILITY`.
+            25 => "ability (word)",
             _ => "RMB held, 3rd",
         },
         // Finishers, neutral, the shadow: left, middle, right (2026-10-10).
@@ -2000,7 +2032,7 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
             // Up and down the vertical plane the aim lies in. The hammer owns
             // the line under it: overhead to the floor, torn back out of it,
             // and driven through it.
-            c::HAMMER_GROUND | c::UPROOT | c::EARTHBREAKER | c::RUSH_SWEEP => {
+            c::HAMMER_GROUND | c::UPROOT | c::EARTHBREAKER | c::RUSH_SWEEP | c::BEAR => {
                 Shape::Swing(Plane::Upright)
             }
             // Straight out along the aim. The spear owns the distance -- and its
@@ -2332,6 +2364,11 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
             champion::SHOCKWAVE | champion::METEOR => Some(E::Shockwave),
             champion::THOUSAND_CUTS => Some(E::Cuts),
             champion::HEAVEN_PIERCER => Some(E::Javelin),
+            champion::BEAR => Some(E::Bear),
+            _ => None,
+        },
+        Class::DualMage => match kind {
+            dual::TWIN_LANCE => Some(E::TwinLance),
             _ => None,
         },
         _ => None,

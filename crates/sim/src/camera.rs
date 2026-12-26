@@ -617,17 +617,19 @@ pub fn room_behind(pos: V3, look: Option<Input>, arena: &crate::arena::Terrain) 
     let Some(look) = look else {
         return Fx::ZERO;
     };
-    if behind.raw() <= 0 || !arena.on_map() || !arena.on_land(pos.x, pos.z) {
+    if behind.raw() <= 0 || !arena.on_map() || !arena.on_land(pos) {
         return Fx::ZERO;
     }
-    let here = arena.relief_at(pos.x, pos.z);
+    let here = arena.relief_at(pos);
     // Standing on the land itself, not on something raised from it.
     if pos.y.sub(here).raw() > crate::arena::SKIN.raw() {
         return Fx::ZERO;
     }
     let along = V3::from_turns(look.aim_turns());
-    let floor_at =
-        |back: Fx| arena.relief_at(pos.x.sub(along.x.mul(back)), pos.z.sub(along.z.mul(back)));
+    let floor_at = |back: Fx| {
+        let (x, z) = (pos.x.sub(along.x.mul(back)), pos.z.sub(along.z.mul(back)));
+        arena.relief_at(V3::new(x, pos.y, z))
+    };
     let floor = floor_at(behind).max(floor_at(Fx::from_raw(behind.raw() >> 1)));
     pos.y.sub(floor).max(Fx::ZERO)
 }
@@ -692,6 +694,128 @@ pub fn clear_afloat(now: Fx, look: Option<Input>, aloft: Fx) -> Fx {
     share.add(AFLOAT_A_FRAME).min(Fx::ONE).neg()
 }
 
+/// **What a plate of broken ground does to the eye** (`crate::heave`): raised,
+/// and, where that would not be enough, brought in along its line to the
+/// fighter's middle. Nought is nothing at all, which is everywhere with no
+/// line of broken ground.
+///
+/// Carried per fighter in the snapshot (`state::Player::over`) like
+/// [`aloft_step`]'s share, and for the same reason: a plate's edge is a sheer
+/// step, so what it asks for changes all at once, and the eye goes there at a
+/// rate. **It is in the shared eye**, so the crosshair stays the drawn one's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Over {
+    /// Metres the eye is raised.
+    pub rise: Fx,
+    /// The share of the line to the fighter's middle the eye is brought in by.
+    pub draw: Fx,
+}
+
+/// Places asked along the line from the fighter to the eye and on past it.
+const ASKED: i32 = 28;
+/// Nearer the fighter than this share of the line, nothing is asked: it is
+/// inside them.
+const NEAREST: Fx = Fx::ratio(1, 10);
+/// A plate this far out of its place counts in full.
+const MOVED: Fx = Fx::ratio(1, 2);
+
+/// The fighter's middle: what the eye is to see.
+fn middle_of(pos: V3) -> V3 {
+    V3::new(
+        pos.x,
+        pos.y.add(Fx::from_raw(t::body_height().raw() / 2)),
+        pos.z,
+    )
+}
+
+/// **What the ground asks of the eye**: enough rise for the line from it to
+/// the fighter's middle to clear every moved plate, up to `Eye over plates,
+/// rises at most` of the eye's distance, and past that how far in along the
+/// line it has to come to be in front of the plate.
+pub fn over_wanted(
+    pos: V3,
+    look: Input,
+    aloft: Fx,
+    clear: Fx,
+    arena: &crate::arena::Terrain,
+) -> Over {
+    // A swimmer's eye is kept over the water, by its own rule.
+    if arena.heave.line == 0 || clear.raw() < 0 {
+        return Over::default();
+    }
+    let at = eye(pos, look, aloft, clear);
+    let middle = middle_of(pos);
+    let line = at.sub(middle);
+    let most = crate::math::wide_len(line).mul(metres(V::PlateRiseShare));
+    let over = metres(V::PlateClear);
+    let under_him = arena.plate_lift(pos).abs();
+    // Past the eye too, counting for less the further: an edge coming up
+    // behind raises the eye by degrees before the eye is over it.
+    let past = metres(V::PlatePastEye);
+    let end = Fx::ONE.add(past);
+    let mut rise = Fx::ZERO;
+    let mut near = Fx::ONE;
+    for i in 0..ASKED {
+        let along = NEAREST.add(end.sub(NEAREST).mul(Fx::ratio(i, ASKED - 1)));
+        let p = V3::new(
+            middle.x.add(line.x.mul(along)),
+            pos.y,
+            middle.z.add(line.z.mul(along)),
+        );
+        let moved = arena.plate_lift(p).abs().max(under_him);
+        if moved.raw() == 0 {
+            continue;
+        }
+        let under = arena
+            .relief_at(p)
+            .add(over)
+            .sub(middle.y.add(line.y.mul(along.min(Fx::ONE))));
+        if under.raw() <= 0 {
+            continue;
+        }
+        let counts = moved
+            .div(MOVED)
+            .min(Fx::ONE)
+            .mul(end.sub(along).div(past).clamp(Fx::ZERO, Fx::ONE));
+        let need = under.mul(counts).div(along.min(Fx::ONE));
+        rise = rise.max(need.min(most));
+        // What the rise cannot buy: in front of it instead.
+        let short = need.sub(most);
+        if short.raw() > 0 && along.raw() < Fx::ONE.raw() {
+            let in_front = along.sub(NEAREST).max(metres(V::PlateNearest));
+            let share = short.div(MOVED).min(Fx::ONE);
+            near = near.min(Fx::ONE.sub(Fx::ONE.sub(in_front).mul(share)));
+        }
+    }
+    Over {
+        rise,
+        draw: Fx::ONE.sub(near),
+    }
+}
+
+/// One frame of the eye toward what the ground asks: quick to clear it, slow
+/// to come back, so a row of slabs walked over does not pump the view.
+pub fn over_step(now: Over, want: Over) -> Over {
+    let step = |now: Fx, want: Fx, out: V, back: V| {
+        let (out, back) = (Fx::from_raw(view(out)), Fx::from_raw(view(back)));
+        now.add(want.sub(now).clamp(back.neg(), out))
+    };
+    Over {
+        rise: step(now.rise, want.rise, V::PlateRiseRate, V::PlateFallRate),
+        draw: step(now.draw, want.draw, V::PlateInRate, V::PlateOutRate),
+    }
+}
+
+/// The eye raised and brought in by `over`.
+fn lifted_over(at: V3, pos: V3, over: Over) -> V3 {
+    if over == Over::default() {
+        return at;
+    }
+    let middle = middle_of(pos);
+    let line = at.add(V3::new(Fx::ZERO, over.rise, Fx::ZERO)).sub(middle);
+    middle.add(line.scale(Fx::ONE.sub(over.draw)))
+}
+
 /// Where the eye is, for a fighter at `pos` looking this way.
 ///
 /// `aloft` is how far the framing has swung over to the airborne one -- zero
@@ -737,21 +861,31 @@ fn eye_with(pos: V3, look: Input, aloft: Fx, clear: Fx, water: Fx) -> V3 {
 ///
 /// The drawn camera starts from this one too (`view::camera`), so the
 /// crosshair and the eye stay the same line under a vault.
-pub fn eye_under(pos: V3, look: Input, aloft: Fx, clear: Fx, arena: &crate::arena::Terrain) -> V3 {
+///
+/// `over` is what broken ground has done to it ([`Over`]):
+/// `state::Player::over`, nought anywhere there is none.
+pub fn eye_under(
+    pos: V3,
+    look: Input,
+    aloft: Fx,
+    clear: Fx,
+    over: Over,
+    arena: &crate::arena::Terrain,
+) -> V3 {
     // Where the ground says the surface is, which a swimmer still coming to
     // her line, or just out on a bank, is not yet at.
     let water = (clear.raw() < 0)
-        .then(|| arena.water_surface_at(pos.x, pos.z))
+        .then(|| arena.water_surface_at(pos))
         .flatten()
         .map_or(t::water_float(), |s| s.sub(pos.y));
-    let mut at = eye_with(pos, look, aloft, clear, water);
+    let mut at = lifted_over(eye_with(pos, look, aloft, clear, water), pos, over);
     let head = pos.y.add(t::body_height());
     // **Nor under water**: in the air over a lake the floor the sphere is let
     // out over is the bed. (A swimmer's is over it already, and this holds it
     // there as she comes to her line.) Not asked standing, where the bubble
     // holds.
     if clear.raw() != 0
-        && let Some(surface) = arena.water_surface_at(at.x, at.z)
+        && let Some(surface) = arena.water_surface_at(at)
     {
         at.y = at.y.max(surface.add(eye_over_water()));
     }

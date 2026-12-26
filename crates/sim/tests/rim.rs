@@ -73,14 +73,14 @@ fn a_rims_bank_is_too_steep_to_climb_below_its_crest() {
             let d = run.mul(Fx::ratio(k, 12)).max(Fx::ratio(1, 4));
             for (x, z) in round(&rim, d) {
                 assert!(
-                    ground.on_land(x, z),
+                    ground.on_land(sim::atlas::lower_land(x, z)),
                     "{}: the rim at ({}, {}) is not land",
                     a.name,
                     x.to_f32_for_render(),
                     z.to_f32_for_render()
                 );
                 assert!(
-                    ground.downhill(x, z).is_some(),
+                    ground.downhill(sim::atlas::lower_land(x, z)).is_some(),
                     "{}: the bank {} m out at ({}, {}) can be stood on",
                     a.name,
                     d.to_f32_for_render(),

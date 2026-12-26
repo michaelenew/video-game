@@ -28,7 +28,10 @@ fn a_body_walks_up_out_of_the_channel() {
     for i in -40..=40 {
         for j in -40..=40 {
             let p = at(&w, 180 + i * 25, 29170 + j * 25);
-            assert!(t.downhill(p.x, p.z).is_none(), "no footing at {p:?}");
+            assert!(
+                t.downhill(sim::atlas::lower_land(p.x, p.z)).is_none(),
+                "no footing at {p:?}"
+            );
         }
     }
     let feet = at(&w, 300, 29220);

@@ -213,7 +213,7 @@ fn top_at(ground: &Terrain, p: V3, y: f32, step: f32) -> Option<f32> {
 /// Is a point in rock: a solid, or the land.
 pub fn solid(ground: &Terrain, p: V3) -> bool {
     let at = sim::V3::new(sim_of(p[0]), sim_of(p[1]), sim_of(p[2]));
-    if crate::fx(ground.relief_at(at.x, at.z)) > p[1] + 0.02 {
+    if crate::fx(ground.relief_at(at)) > p[1] + 0.02 {
         return true;
     }
     let (lo, hi) = (at.y, at.y.add(sim::Fx::from_raw(64)));

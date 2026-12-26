@@ -396,8 +396,13 @@ fn best_case(m: &Move) -> i32 {
             kind @ (EffectKind::Crescent
             | EffectKind::Shockwave
             | EffectKind::Cuts
-            | EffectKind::Javelin),
+            | EffectKind::Javelin
+            // And his ability's Bear, the same way.
+            | EffectKind::Bear),
         ) => m.damage * swings + kind.damage(m),
+        // Her ability's lance is the whole of the move's blow, struck once: the
+        // move itself has no volume.
+        Some(EffectKind::TwinLance) => m.damage,
         // A pool is what a hit leaves, not what a cast places, and it deals
         // nothing on its own. No move's row says it; listed so the match is
         // complete.
@@ -620,7 +625,9 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // Twenty-five: the nineteen of the grid, and the six full
             // charges a link held to full becomes -- 2026-10-12, see
             // `docs/design/exploration/0015_champion_momentum_and_the_charge.md`.
-            Class::Champion => 25,
+            // And the Bear, his ability, begun by a word rather than a button
+            // (`moves::ability`, `docs/design/kits/champion.md`).
+            Class::Champion => 26,
             // Sixteen: the twelve of v2 (the seven, the Cinder spray, the two
             // drafts, Quake and Tremor) and the four of 2026-10-09 -- the Air
             // ball, the Fire carpet, the Fire fountain and the earth jump. See
@@ -643,9 +650,10 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             Class::BloodMage => 14,
             // Eighteen: her spellbook, 2026-10-12, and its second pass the
             // same day -- the wing autos, the takeoffs, twilight, `F` and
-            // `R`, the majors, four with no button, and the three long holds.
+            // `R`, the majors, four with no button, and the three long holds;
+            // and her ability, the Twin lance.
             // See `docs/design/exploration/0016_dual_mage_controls.md`.
-            Class::DualMage => 18,
+            Class::DualMage => 19,
         };
         assert_eq!(
             n,

@@ -27,6 +27,8 @@ use view::splash::{Kind, MARKS};
 
 use crate::sound::Soundscape;
 
+/// The size of a splash under a blow that landed, of a splash alone.
+const UNDER_HIT: f32 = 0.3;
 /// Steps of fading a part goes through.
 const STEPS: usize = 6;
 /// The ring's height over the surface, so the two do not fight.
@@ -91,7 +93,9 @@ fn staged(sim: Res<crate::Sim>, mut scape: ResMut<Soundscape>) {
     for i in 0..(*n as usize).min(MARKS) {
         let (mx, mz) = (x + (i / 4) as f32 * 3.0, z + (i % 4) as f32 * 3.0);
         let at = |v: f32, o: sim::Fx| sim::Fx::from_int(v as i32).sub(o);
-        let Some(surface) = ground.water_surface_at(at(mx, o.x), at(mz, o.z)) else {
+        let Some(surface) =
+            ground.water_surface_at(sim::atlas::lower_land(at(mx, o.x), at(mz, o.z)))
+        else {
             continue;
         };
         let surface = surface.to_f32_for_render() + o.y.to_f32_for_render();
@@ -400,6 +404,7 @@ fn spawn(
 fn draw(
     sim: Res<crate::Sim>,
     scape: Res<Soundscape>,
+    hits: Option<Res<crate::hitfx::Pool>>,
     mut looks: ResMut<Looks>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     camera: Query<&Transform, (With<crate::MainCamera>, Without<Part>)>,
@@ -446,6 +451,21 @@ fn draw(
     let eye = camera.single().map_or(Vec3::ZERO, |t| t.translation);
     for (part, mut mesh, mut tf, mut seen, mut material) in parts.iter_mut() {
         let placed = live[part.slot].filter(|_| any).and_then(|(mark, age)| {
+            // The point in the place the world is in: the marks are in map
+            // coordinates.
+            let point = Vec3::from(mark.at) - origin;
+            // **A blow that landed on a body** (`hitfx`) has its own picture:
+            // its splash is small under it and gone with its shards. Water
+            // struck alone splashes as ever.
+            let under = hits
+                .as_deref()
+                .filter(|_| mark.kind == Kind::Shot)
+                .and_then(|h| h.over_water(point, mark.born));
+            let (age, small) = match under {
+                Some(life) if age >= life => return None,
+                Some(life) => (age * mark.kind.life() as f32 / life, UNDER_HIT),
+                None => (age, 1.0),
+            };
             let mut shape = view::splash::shape(mark.kind, age);
             if scape.marks.echo(part.slot) {
                 // The splash has said it: a faint ring and no more.
@@ -454,10 +474,8 @@ fn draw(
                 }
                 shape.ring_cover = shape.ring_cover.min(1.0 / STEPS as f32);
             }
-            // The marks are in map coordinates; what is drawn, the place's.
-            let point = Vec3::from(mark.at) - origin;
             let top = Vec3::new(point.x, mark.surface - origin.y + LIFT, point.z);
-            let big = view::splash::grown(mark.kind, eye.distance(top));
+            let big = view::splash::grown(mark.kind, eye.distance(top)) * small;
             let along = Vec3::new(mark.travel[0], 0.0, mark.travel[1]).normalize_or_zero();
             let turn = Quat::from_rotation_y(match mark.kind {
                 Kind::Dive => along.x.atan2(along.z),
