@@ -92,6 +92,7 @@ pub fn clock(frames: u32) -> String {
 fn update(
     sim: Res<Sim>,
     mut records: ResMut<Records>,
+    front: Res<crate::front::Front>,
     mut panel: Query<&mut Node, With<Panel>>,
     mut lines: Query<(&Line, &mut Text, &mut Node, &mut TextColor), Without<Panel>>,
 ) {
@@ -101,11 +102,16 @@ fn update(
         }
         return;
     };
-    for mut node in &mut panel {
-        node.display = Display::Flex;
-    }
     let me = sim.local_player();
     records.watch(&sim.cur, me, sim.driver.online());
+    // Not over a menu: the courses' page says the times itself.
+    for mut node in &mut panel {
+        node.display = if front.up() {
+            Display::None
+        } else {
+            Display::Flex
+        };
+    }
     let finish = records.finish;
     let best = records.best(s.course);
     let watching = s.runner != me;
@@ -120,10 +126,7 @@ fn update(
                 ),
                 SOFT,
             ),
-            Line::Clock => (
-                clock(s.clock),
-                if s.time.is_some() { WON } else { INK },
-            ),
+            Line::Clock => (clock(s.clock), if s.time.is_some() { WON } else { INK }),
             Line::Verdict => (
                 match (finish, s.time) {
                     (Some(f), Some(t)) => {
@@ -155,10 +158,7 @@ fn update(
                     format!("     left {}", s.left)
                 };
                 (
-                    format!(
-                        "best {mine}     hunter {}{left}",
-                        clock(s.course.hunter())
-                    ),
+                    format!("best {mine}     hunter {}{left}", clock(s.course.hunter())),
                     INK,
                 )
             }
