@@ -415,6 +415,11 @@ pub enum EffectKind {
     /// is struck once ([`Effect::twin_lance`]). While its owner is held in an
     /// impact freeze it holds too. After that it only unravels.
     TwinLance,
+    /// The Elementalist's ability, **the Vise** (`crate::vise`, where its
+    /// whole shape is): a ridge of broken stone from `pos` to `home`, and
+    /// stone fingers that rear up there and close. Nothing collides with it
+    /// and it is none of her stones.
+    Vise,
     /// The Reaver's ability, **the Lever**: her crossing by her shadow onto a
     /// body and the blade levered in it. `pos` is her feet where it was cast,
     /// `home` her feet on the body, `dir` from there to where the blade goes
@@ -627,6 +632,7 @@ impl EffectKind {
             EffectKind::Javelin => "javelin",
             EffectKind::Bear => "bear",
             EffectKind::TwinLance => "twin lance",
+            EffectKind::Vise => "vise",
             EffectKind::Lever => "lever",
             EffectKind::Plague => "hemoplague",
             EffectKind::Heart => "heart",
@@ -732,6 +738,8 @@ impl EffectKind {
             EffectKind::ScytheHead => false,
             // Raked where the hold put it.
             EffectKind::Claw => true,
+            // Torn out of the floor, to a place on it.
+            EffectKind::Vise => true,
         }
     }
 
@@ -781,6 +789,7 @@ impl EffectKind {
                     | EffectKind::Surge
                     | EffectKind::Bear
                     | EffectKind::TwinLance
+                    | EffectKind::Vise
             )
     }
 
@@ -896,8 +905,10 @@ impl EffectKind {
             40 => Some(EffectKind::Bear),
             // The Dual mage's Twin lance, put in the world by her ability.
             41 => Some(EffectKind::TwinLance),
-            // 42 and 43 are kept for abilities not merged here. The
-            // Reaver's Lever, put in the world by her ability.
+            // The Elementalist's Vise, torn up by her ability.
+            42 => Some(EffectKind::Vise),
+            // 43 is kept for an ability not merged here. The Reaver's
+            // Lever, put in the world by her ability.
             44 => Some(EffectKind::Lever),
             _ => None,
         }
@@ -1007,6 +1018,11 @@ impl EffectKind {
             // it -- see `state::World::step_the_head`.
             EffectKind::ScytheHead => u16::MAX,
             EffectKind::Claw => t::reaping_life(),
+            // Set where it is made, by how far it runs.
+            EffectKind::Vise => t::vise_run()
+                .saturating_add(t::vise_close())
+                .saturating_add(t::vise_stand())
+                .saturating_add(t::vise_crumble()),
         }
     }
 
@@ -1086,8 +1102,7 @@ impl EffectKind {
             // the great one.
             EffectKind::Bear => t::bear_damage(),
             EffectKind::TwinLance => m.damage,
-            // The blade going in is the move's own number; the wrench is the
-            // great one.
+            EffectKind::Vise => m.damage,
             // The blade going in; the wrench is [`Effect::damage`]'s.
             EffectKind::Lever => m.damage,
             // The move's own number, on every tick.
@@ -1299,6 +1314,7 @@ impl Effect {
             | EffectKind::Bear
             // Water shortens it as it is aimed (`aim::soaked`).
             | EffectKind::TwinLance
+            | EffectKind::Vise
             // A blade, not a force that water takes the edge off.
             | EffectKind::Lever => Soak::No,
         }
@@ -1330,6 +1346,8 @@ impl Effect {
             EffectKind::Vines => {
                 Control::slowing(t::vines_tick().saturating_add(10), t::plague_slow())
             }
+            // Only the closing roots; the ridge under it is a blow.
+            EffectKind::Vise if self.age >= self.vise_slam() => Control::grabbing(t::vise_pin()),
             _ => Control::default(),
         }
     }
@@ -1605,6 +1623,7 @@ impl Effect {
             EffectKind::Javelin => self.source().radius,
             EffectKind::Bear => t::bear_paw(),
             EffectKind::TwinLance => self.source().radius,
+            EffectKind::Vise => self.source().radius,
             EffectKind::Lever => self.source().radius,
             EffectKind::Plague => self.reach,
             EffectKind::Vines | EffectKind::Cascade => self.reach,

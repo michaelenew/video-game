@@ -2,10 +2,11 @@
 //!
 //! Her shadow goes out flat along the ground, ragged and wide, with shards
 //! standing off it, and she is not there: she is in it. It runs up the body and
-//! she stands out of it with a long black blade already in. The wound is drawn
-//! where the blade is, a slit with its two lips standing, and on the wrench
-//! the lips are levered apart and the violet in it flares. Then she goes back
-//! by the shadow, and the wound closes behind her.
+//! she stands out of it with a long black blade already in. Where the blade is
+//! there is a hairline split lying in the plate's own surface, black with a
+//! thin violet edge; on the wrench it jumps wide and slabs of the plate are
+//! kicked up at its lips. Then she goes back by the shadow, and what is left
+//! is the quarry's own opened crack.
 //!
 //! **Where everything is, is the simulation's** (`Effect::pos`, `home`, `dir`
 //! and its age, `sim::effects::LeverPhase`), and the blade runs from where her
@@ -20,7 +21,9 @@ use bevy::render::mesh::{PrimitiveTopology, VertexAttributeValues};
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::view::NoFrustumCulling;
 use sim::aim::LeverHold;
+use sim::beast::MAX_PARTS;
 use sim::breed::quarry;
+use sim::breed::world::PartBox;
 use sim::effects::{Effect, EffectKind, LeverPhase};
 use sim::state::MAX_PLAYERS;
 
@@ -45,7 +48,16 @@ const TRIANGLES: usize = 900;
 const DARK: Vec4 = Vec4::new(0.010, 0.002, 0.022, 0.97);
 const BODY: Vec4 = Vec4::new(0.045, 0.008, 0.095, 0.95);
 const EDGE: Vec4 = Vec4::new(0.55, 0.06, 1.35, 0.55);
-const HOT: Vec4 = Vec4::new(1.9, 0.55, 3.6, 1.0);
+/// The bottom of the split, and the bright line along its edges and the
+/// blade's.
+const PIT: Vec4 = Vec4::new(0.003, 0.0006, 0.008, 1.0);
+const LINE: Vec4 = Vec4::new(1.5, 0.35, 3.2, 1.0);
+/// A slab of the quarry's plate, as it is seen lit: its face, side and end.
+const SLAB: [Vec4; 3] = [
+    Vec4::new(0.20, 0.032, 0.11, 1.0),
+    Vec4::new(0.085, 0.013, 0.052, 1.0),
+    Vec4::new(0.040, 0.007, 0.028, 1.0),
+];
 
 #[derive(Component)]
 struct Lever {
@@ -150,9 +162,11 @@ struct Scene {
     from: Vec3,
     /// Her feet on the body, or once leaving, where she goes to.
     to: Vec3,
-    /// The point the blows are struck at, and the way the wound faces.
+    /// The point the blows are struck at, what the split there lies in, and
+    /// what she is on.
     blade: Vec3,
-    normal: Vec3,
+    surface: Surface,
+    hold: LeverHold,
     age: u16,
     /// Her hands, as drawn.
     hands: Vec3,
@@ -165,21 +179,105 @@ fn ground(world: &sim::World, at: Vec3) -> f32 {
     world.terrain().ground_under(at).to_f32_for_render()
 }
 
-/// Where the wound is and which way it faces: out of the plate she is on,
-/// if its back is the thing under her; else at her.
-fn wound(world: &sim::World, effect: &Effect) -> (Vec3, Vec3) {
+/// **What the split lies in**: a plate's own face, rounded as it is drawn, or
+/// a flat patch of a body facing her.
+#[derive(Clone, Copy)]
+struct Surface {
+    centre: Vec3,
+    /// Its two ways across and the way out of it.
+    ax: [Vec3; 2],
+    up: Vec3,
+    /// Half its size along each, and how far out its middle stands.
+    half: Vec2,
+    high: f32,
+    plate: bool,
+}
+
+/// The exponent of the soft box the plates are drawn as
+/// (`shapes::soft_box` at 0.3): its face's height, told exactly.
+const SOFT: f32 = 2.0 / 0.3;
+/// How far proud of the surface the split is drawn.
+const PROUD: f32 = 0.05;
+
+impl Surface {
+    /// `at`, put on the surface: kept inside its edge, and lifted onto it.
+    fn on(&self, at: Vec3) -> Vec3 {
+        let way = at - self.centre;
+        if !self.plate {
+            return at - self.up * way.dot(self.up) + self.up * (self.high + PROUD);
+        }
+        let u = (way.dot(self.ax[0]) / self.half.x).clamp(-0.92, 0.92);
+        let v = (way.dot(self.ax[1]) / self.half.y).clamp(-0.92, 0.92);
+        let drop = (1.0 - u.abs().powf(SOFT) - v.abs().powf(SOFT)).max(0.0);
+        self.centre
+            + self.ax[0] * u * self.half.x
+            + self.ax[1] * v * self.half.y
+            + self.up * (self.high * drop.powf(1.0 / SOFT) + PROUD)
+    }
+
+    /// How far a line through `at` along `way` runs on the face, each way.
+    fn room(&self, at: Vec3, way: Vec3) -> f32 {
+        if !self.plate {
+            return f32::MAX;
+        }
+        let from = at - self.centre;
+        let mut room = f32::MAX;
+        for (ax, half) in self.ax.iter().zip([self.half.x, self.half.y]) {
+            let step = way.dot(*ax).abs();
+            if step > 1e-3 {
+                room = room.min(((half * 0.9 - from.dot(*ax).abs()) / step).max(0.0));
+            }
+        }
+        room
+    }
+}
+
+/// Where the wound is and what it is in.
+fn wound(world: &sim::World, effect: &Effect) -> (Vec3, Surface) {
     let dir = fx3(effect.dir);
     let blade = fx3(effect.home) + dir;
     let flat = Vec3::new(dir.x, 0.0, dir.z).normalize_or(Vec3::Z);
-    // Level with her feet: she is stood on what the blade is in.
-    let on_top = dir.y.abs() < 0.3;
     let tail = world.bred.live.iter().find(|l| quarry::is(l));
-    let normal = match (LeverHold::from_code(effect.banked), tail) {
-        (LeverHold::Plate(n), Some(l)) if on_top => fx3(quarry::plate_face(l, n).1),
-        _ if on_top => Vec3::Y,
-        _ => -flat,
+    if let (LeverHold::Plate(n), Some(l)) = (LeverHold::from_code(effect.banked), tail) {
+        let blank = PartBox {
+            centre: sim::V3::ZERO,
+            axes: [sim::V3::ZERO; 3],
+            half: sim::V3::ZERO,
+            name: "",
+        };
+        let mut boxes = [blank; MAX_PARTS];
+        quarry::boxes(l, &mut boxes);
+        let n = n.min(quarry::PLATES - 1);
+        // Off, the box has no size: the hide under it.
+        let b = boxes[quarry::PLATES + n];
+        let b = if fx3(b.half).length_squared() > 0.0 {
+            b
+        } else {
+            boxes[n]
+        };
+        let half = fx3(b.half);
+        let surface = Surface {
+            centre: fx3(b.centre),
+            ax: [fx3(b.axes[0]), fx3(b.axes[1])],
+            up: fx3(b.axes[2]),
+            half: Vec2::new(half.x, half.y),
+            high: half.z,
+            plate: true,
+        };
+        return (blade, surface);
+    }
+    // A body: a patch facing her.
+    let up = -flat;
+    let across = Vec3::Y.cross(up).normalize_or(Vec3::X);
+    let surface = Surface {
+        centre: blade,
+        ax: [across, up.cross(across)],
+        up,
+        half: Vec2::ONE,
+        high: 0.0,
+        plate: false,
     };
-    (blade, normal)
+    (blade, surface)
 }
 
 fn scene(world: &sim::World, seat: usize, hands: Vec3) -> Option<Scene> {
@@ -188,16 +286,20 @@ fn scene(world: &sim::World, seat: usize, hands: Vec3) -> Option<Scene> {
         .iter()
         .flatten()
         .find(|e| e.kind == EffectKind::Lever && usize::from(e.owner) == seat)?;
-    let (mut blade, normal) = wound(world, e);
+    let (mut blade, mut surface) = wound(world, e);
     // Once she has gone, what she left stays where it was.
     if e.age >= LeverPhase::leaves() {
         blade = fx3(e.pos) + fx3(e.dir);
+        if !surface.plate {
+            surface.centre = blade;
+        }
     }
     Some(Scene {
         from: fx3(e.pos),
         to: fx3(e.home),
         blade,
-        normal,
+        surface,
+        hold: LeverHold::from_code(e.banked),
         age: e.age,
         hands,
     })
@@ -337,131 +439,141 @@ fn pool(sketch: &mut Sketch, at: Vec3, wide: f32, frame: u32) {
     }
 }
 
-/// **The wound**: a jagged slit across her line, its inside violet, its two
-/// lips standing and levered apart by `gape`. `long` and `gape` in metres.
-fn slit(sketch: &mut Sketch, s: &Scene, long: f32, gape: f32, flare: f32) {
-    const PARTS: usize = 10;
-    if long <= 0.02 {
+/// **The split**: a thin jagged cut lying in the surface, near black, with a
+/// thin violet line along each lip. `long` and `wide` in metres; `way` is the
+/// way it runs. Where it lies: the middle and half its length.
+fn split(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, long: f32, wide: f32) {
+    const PARTS: usize = 14;
+    if long <= 0.05 {
         return;
     }
-    let n = s.normal;
-    let her = Vec3::new(s.blade.x - s.hands.x, 0.0, s.blade.z - s.hands.z).normalize_or(Vec3::Z);
-    // Across her line, in the face of the wound.
-    let across = n
-        .cross(her)
-        .normalize_or(n.cross(Vec3::X).normalize_or(Vec3::X));
-    let open = across.cross(n).normalize_or(her);
-    // Clear of the plate, whose face is not quite flat.
-    let middle = s.blade + n * 0.2;
+    let way = (way - f.up * way.dot(f.up)).normalize_or(f.ax[1]);
+    let side = f.up.cross(way).normalize_or(f.ax[0]);
+    let half = (long * 0.5).min(f.room(at, way).max(0.2));
     let point = |i: usize| {
         let u = i as f32 / PARTS as f32 * 2.0 - 1.0;
-        let zig = (hash(i as u32 * 17) - 0.5) * 0.28;
-        let belly = (1.0 - u * u).max(0.0).powf(0.7);
-        (middle + across * u * long * 0.5 + open * zig, belly)
-    };
-    // Violet black down in it, with one hot seam along the bottom: a hole,
-    // not a lamp.
-    let inside = Vec4::new(0.20, 0.012, 0.55, 1.0) * (1.0 + 0.6 * flare);
-    let deep = DARK.lerp(EDGE.with_w(1.0), 0.12 + 0.18 * flare);
-    // A lip's crest at part `i`, on the side `hand`: standing off the body and
-    // leaning out, higher the wider it is levered.
-    let crest = |i: usize, hand: f32| {
-        let (at, w) = point(i);
-        let tear = 0.8 + 0.45 * hash(i as u32 * 5 + (hand as i32 + 3) as u32);
-        let inner = at + open * hand * gape * 0.5 * w;
-        let top = inner + (n * (0.1 + gape * 0.42) * tear + open * hand * gape * 0.36) * w;
-        let foot = inner + open * hand * (0.30 + gape * 0.28) * w;
-        (inner, top, foot)
+        let zig = (hash(i as u32 * 17 + 3) - 0.5) * (0.07 + wide * 0.5) * (1.0 - u * u).sqrt();
+        let belly = (1.0 - u * u).max(0.0).powf(0.6) * (0.65 + 0.7 * hash(i as u32 * 5));
+        (at + way * u * half + side * zig, belly * wide * 0.5)
     };
     for i in 0..PARTS {
-        let (a, wa) = point(i);
-        let (b, wb) = point(i + 1);
-        let (ha, hb) = (open * gape * 0.5 * wa, open * gape * 0.5 * wb);
-        // The light in it, hottest along the middle.
-        sketch.tri3([a + ha, b + hb, a], [deep, deep, inside]);
-        sketch.tri3([b + hb, b, a], [deep, inside, inside]);
-        sketch.tri3([a - ha, a, b - hb], [deep, inside, deep]);
-        sketch.tri3([b - hb, a, b], [deep, inside, inside]);
-        let seam = |w: f32| open * gape * 0.11 * w;
-        let lift = n * 0.03;
+        let ((a, wa), (b, wb)) = (point(i), point(i + 1));
+        let lift = f.up * 0.012;
         sketch.quad(
-            a + seam(wa) + lift,
-            b + seam(wb) + lift,
-            b - seam(wb) + lift,
-            a - seam(wa) + lift,
-            HOT,
+            f.on(a + side * wa),
+            f.on(b + side * wb),
+            f.on(b - side * wb),
+            f.on(a - side * wa),
+            PIT,
         );
         for hand in [-1.0f32, 1.0] {
-            let (ia, ta, fa) = crest(i, hand);
-            let (ib, tb, fb) = crest(i + 1, hand);
-            // The torn side of the lip, lit from inside.
-            sketch.tri3([ia, ib, tb], [deep, deep, BODY]);
-            sketch.tri3([ia, tb, ta], [deep, BODY, BODY]);
-            // Its outer face, solid dark, and a violet rim along the crest.
-            sketch.quad(ta, tb, fb, fa, DARK);
-            let rim = n * 0.045;
+            let (ea, eb) = (a + side * hand * wa, b + side * hand * wb);
+            let out = side * hand * 0.045;
             sketch.quad(
-                ta + rim,
-                tb + rim,
-                tb - rim * 0.3,
-                ta - rim * 0.3,
-                EDGE.with_w(0.9),
+                f.on(ea) + lift,
+                f.on(eb) + lift,
+                f.on(eb + out) + lift,
+                f.on(ea + out) + lift,
+                LINE,
             );
         }
     }
-    // A few cracks running out of it, on the wrench.
-    for k in 0..6u32 {
-        let turn = (k as f32 + 0.5 + 0.4 * hash(k)) / 6.0 * std::f32::consts::TAU;
-        let out = across * turn.cos() + open * turn.sin();
-        let reach = (0.35 + 0.55 * hash(k + 40)) * flare;
-        if reach <= 0.05 {
-            continue;
+}
+
+/// **The slabs prised up at the lips**: hard pieces of the plate's own colour
+/// standing off it, thrown up on the wrench, and fallen back into it once she
+/// has gone. `up` is how far they are up, `there` how much is left of them.
+fn slabs(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, wide: f32, up: f32, there: f32) {
+    if there <= 0.02 || up <= 0.02 {
+        return;
+    }
+    let way = (way - f.up * way.dot(f.up)).normalize_or(f.ax[1]);
+    let side = f.up.cross(way).normalize_or(f.ax[0]);
+    for k in 0..7u32 {
+        let u = (k as f32 - 3.0) / 3.6 + (hash(k + 90) - 0.5) * 0.12;
+        let hand = if k % 2 == 0 { 1.0 } else { -1.0 };
+        let size = (0.55 + 0.6 * hash(k + 61)) * there;
+        let foot = f.on(at + way * u * 0.95 + side * hand * (wide * 0.5 + 0.06));
+        let out = side * hand;
+        // Tipped up off the lip and leaning away from the split.
+        let tip = 0.45 + 0.5 * hash(k + 33);
+        let rise = (f.up * tip + out * (1.0 - tip * 0.6)).normalize_or(f.up);
+        let long = rise * 0.42 * size * up;
+        let broad = way * 0.17 * size + out * (hash(k + 7) - 0.5) * 0.1;
+        let thick = rise.cross(way).normalize_or(f.up) * 0.055 * size * hand;
+        // Thrown a little clear of the lip.
+        let foot = foot + out * 0.08 * up + f.up * 0.03;
+        let corner = |a: f32, b: f32, c: f32| {
+            let narrow = 1.0 - 0.55 * b;
+            foot + broad * a * narrow + long * b + thick * c
+        };
+        let face = |sketch: &mut Sketch, c: [Vec3; 4], shade: usize| {
+            sketch.quad(c[0], c[1], c[2], c[3], SLAB[shade]);
+        };
+        for c in [-1.0f32, 1.0] {
+            let shade = usize::from(c * hand < 0.0);
+            face(
+                sketch,
+                [
+                    corner(-1.0, 0.0, c),
+                    corner(1.0, 0.0, c),
+                    corner(1.0, 1.0, c),
+                    corner(-1.0, 1.0, c),
+                ],
+                shade,
+            );
         }
-        let foot =
-            middle + across * turn.cos() * long * 0.42 + open * turn.sin() * (gape * 0.5 + 0.3);
-        let knee = foot + out * reach * 0.55 + (across * (hash(k + 9) - 0.5)) * 0.3;
-        let tip = foot + out * reach;
-        let w = out.cross(n).normalize_or(across) * 0.06;
-        sketch.quad(
-            foot + w,
-            knee + w * 0.5,
-            knee - w * 0.5,
-            foot - w,
-            HOT * flare,
+        for a in [-1.0f32, 1.0] {
+            face(
+                sketch,
+                [
+                    corner(a, 0.0, -1.0),
+                    corner(a, 0.0, 1.0),
+                    corner(a, 1.0, 1.0),
+                    corner(a, 1.0, -1.0),
+                ],
+                2,
+            );
+        }
+        face(
+            sketch,
+            [
+                corner(-1.0, 1.0, -1.0),
+                corner(1.0, 1.0, -1.0),
+                corner(1.0, 1.0, 1.0),
+                corner(-1.0, 1.0, 1.0),
+            ],
+            1,
         );
-        sketch.tri(knee + w * 0.5, tip, knee - w * 0.5, HOT * flare);
     }
 }
 
-/// **The blade**, from her hands into the wound: long, flat, broad, black with
-/// a violet edge.
-fn blade(sketch: &mut Sketch, eye: Vec3, from: Vec3, to: Vec3, grow: f32) {
-    let way = to - from;
+/// **The blade**, a lever's length: from the point in the wound, through her
+/// hands, and well on past them; black and flat with a clear bright edge
+/// down both sides.
+fn blade(sketch: &mut Sketch, eye: Vec3, hands: Vec3, point: Vec3) {
+    let way = point - hands;
     let long = way.length();
-    if long < 0.05 || grow <= 0.0 {
+    if long < 0.05 {
         return;
     }
     let along = way / long;
-    let side = along.cross(eye - from).normalize_or(Vec3::X);
-    // The pommel end stands out behind her hands: the long arm of the lever.
-    let butt = from - along * 0.55;
-    let shoulder = from + along * 0.22;
-    let belly = from + way * 0.62;
-    let point = to + along * 0.18;
-    let shape = |wide: f32| {
-        [
-            (butt, 0.01),
-            (from, 0.05 * wide),
-            (shoulder, 0.19 * wide),
-            (belly, 0.13 * wide),
-            (point, 0.0),
-        ]
-    };
-    for (wide, colour, near) in [(1.7 * grow, EDGE, 0.0), (1.0 * grow, DARK, 0.02)] {
-        let off = (eye - from).normalize_or(Vec3::Y) * near;
-        let points = shape(wide);
-        for pair in points.windows(2) {
+    let side = along.cross(eye - hands).normalize_or(Vec3::X);
+    let butt = hands - along * 1.35;
+    let tip = point + along * 0.12;
+    let shape = [
+        (butt, 0.045),
+        (hands - along * 0.15, 0.05),
+        (hands + along * 0.22, 0.14),
+        (hands + way * 0.7, 0.10),
+        (tip, 0.008),
+    ];
+    let near = (eye - hands).normalize_or(Vec3::Y);
+    for (wider, colour, off) in [(0.05, LINE, 0.0), (0.0, DARK, 0.03)] {
+        for pair in shape.windows(2) {
             let ((a, wa), (b, wb)) = (pair[0], pair[1]);
+            let (wa, wb) = (wa + wider, wb + wider);
+            let off = near * off;
             sketch.quad(
                 a + side * wa + off,
                 b + side * wb + off,
@@ -470,30 +582,6 @@ fn blade(sketch: &mut Sketch, eye: Vec3, from: Vec3, to: Vec3, grow: f32) {
                 colour,
             );
         }
-    }
-}
-
-/// **Splinters off the wrench**, thrown up and out and falling.
-fn splinters(sketch: &mut Sketch, s: &Scene, since: f32) {
-    let there = 1.0 - smooth((since - 8.0) / 12.0);
-    if there <= 0.0 {
-        return;
-    }
-    for k in 0..14u32 {
-        let turn = hash(k * 3) * std::f32::consts::TAU;
-        let out = Vec3::new(turn.cos(), 0.0, turn.sin());
-        let fling = s.normal * (0.09 + 0.14 * hash(k * 3 + 1)) + out * (0.04 + 0.1 * hash(k + 77));
-        let at = s.blade + fling * since - Vec3::Y * 0.006 * since * since;
-        let size = (0.07 + 0.2 * hash(k * 3 + 2)) * there;
-        let spin = out.cross(Vec3::Y);
-        let tip = fling.normalize_or(Vec3::Y);
-        let colour = if k % 3 == 0 { HOT } else { DARK };
-        sketch.tri(
-            at + spin * size * 0.4,
-            at - spin * size * 0.4,
-            at + tip * size * 1.6,
-            colour,
-        );
     }
 }
 
@@ -506,32 +594,54 @@ fn draw(sketch: &mut Sketch, world: &sim::World, s: Scene, eye: Vec3) {
     if let Some((head, there)) = run_of(age) {
         shadow_run(sketch, world, &s, head, there);
     }
-    if age >= arrives && age < leaves {
-        // Where she came up, gone once she has her weight on the blade.
-        let wide = 0.85 * (1.0 - smooth(since(arrives + 4) / 10.0));
+    let held = age >= arrives && age < leaves;
+    // Where she came up, on the floor: gone once she has her weight down.
+    if held && s.hold == LeverHold::Ground {
+        let wide = 0.6 * (1.0 - smooth(since(arrives) / 8.0));
         if wide > 0.05 {
             pool(sketch, s.to, wide, u32::from(age));
         }
     }
-    // The wound: cut on the arrival, wrenched wide, held, and closing once
-    // she has gone.
-    if age >= arrives {
-        let haul = smooth((since(wrenches) + 1.0) / 3.0) * f32::from(age >= wrenches);
-        // Loaded: it creaks open a little under her weight first.
-        let creak = 0.1 * smooth(since(arrives + 8) / f32::from((wrenches - arrives).max(9) - 8));
-        let shut = 1.0 - smooth(since(leaves + 4) / f32::from(sim::tuning::lever_linger().max(5)));
-        let gape = (0.36 + creak * 1.5 + 0.85 * haul) * shut;
-        let long = (1.8 + 1.2 * haul) * smooth((since(arrives) + 1.0) / 3.0) * shut.sqrt();
-        let flare = haul * (1.0 - 0.55 * smooth(since(wrenches + 3) / 10.0)) * shut;
-        slit(sketch, &s, long, gape, flare);
-        if haul > 0.0 {
-            splinters(sketch, &s, since(wrenches));
+    // The split: a hairline as the blade goes in, several times as wide two
+    // frames into the wrench, and gone soon after she is.
+    if age >= arrives && s.hold != LeverHold::Nobody {
+        let haul = if age >= wrenches {
+            (since(wrenches) + 1.0).min(3.0) / 3.0
+        } else {
+            0.0
+        };
+        let shut = 1.0 - smooth(since(leaves) / 9.0);
+        // Across her line, so that it opens to her left and right.
+        let her = Vec3::new(s.blade.x - s.hands.x, 0.0, s.blade.z - s.hands.z);
+        let her = her.normalize_or(Vec3::Z);
+        let plate = s.surface.plate;
+        let across = s.surface.up.cross(her).normalize_or(s.surface.ax[1]);
+        let (way, long, hair, wide) = if plate {
+            (across, 1.5 + 0.7 * haul, 0.055, 0.42)
+        } else {
+            // A slash, aslant, much smaller and with nothing thrown up.
+            let level = s.surface.ax[0];
+            (
+                (level + Vec3::Y * 0.7).normalize(),
+                0.7 + 0.25 * haul,
+                0.03,
+                0.13,
+            )
+        };
+        let wide = (hair + wide * haul) * shut;
+        split(sketch, &s.surface, s.blade, way, long * shut.sqrt(), wide);
+        if plate && age >= wrenches {
+            let up = smooth((since(wrenches) + 1.0) / 3.0);
+            // A beat of overshoot as they are kicked.
+            let kick = up + 0.35 * (1.0 - smooth((since(wrenches) - 2.0) / 5.0)) * up;
+            let there = 1.0 - smooth(since(leaves) / 7.0);
+            slabs(sketch, &s.surface, s.blade, way, wide, kick, there);
         }
     }
     // The blade is in her hands from the frame she comes up to the frame she
     // goes.
-    if age >= arrives && age < leaves {
-        blade(sketch, eye, s.hands, s.blade, 1.0);
+    if held {
+        blade(sketch, eye, s.hands, s.blade);
     }
 }
 

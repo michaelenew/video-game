@@ -720,9 +720,11 @@ impl Pool {
     /// **Ground that moved under them** (`crate::heave`): `ride` is given each
     /// point standing on a floor, and how near the floor it has to be, and
     /// moves it. A wall or a roof holds its own, and a carcass with no record
-    /// is kept to a decimetre.
+    /// is kept to a decimetre. **Not the quarry's tail**, which is why the
+    /// ground moves.
     pub(crate) fn ride(&mut self, map_origin: V3, mut ride: impl FnMut(&mut V3, Fx)) {
-        for l in self.live.iter_mut().filter(|l| l.here()) {
+        let rides = |l: &&mut Live| l.here() && !quarry::is(l);
+        for l in self.live.iter_mut().filter(rides) {
             if l.surface == 0 && l.act != 2 {
                 let mut at = l.pos();
                 ride(&mut at, crate::arena::SKIN);
@@ -1490,6 +1492,10 @@ impl Place for Lid<'_> {
         self.upper(at.x, at.z)
             .map_or(self.top, |p| self.under.floor(p))
     }
+    fn still(&self, at: V3) -> Fx {
+        self.upper(at.x, at.z)
+            .map_or(self.top, |p| self.under.still(p))
+    }
     fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
         self.under.upper(x, z)
     }
@@ -1840,14 +1846,15 @@ impl Pool {
                 for (a, f) in at.iter_mut().zip(fighters) {
                     *a = (f.seat, f.at);
                 }
-                out.blows[slot] =
-                    quarry::step(l, &at[..n], |v| place.floor(v)).map(|(hit, damage)| Blow {
+                out.blows[slot] = quarry::step(l, &at[..n], map_origin, |v| place.still(v)).map(
+                    |(hit, damage)| Blow {
                         slot,
                         kind: l.kind,
                         index: 0,
                         damage,
                         hit,
-                    });
+                    },
+                );
                 continue;
             }
             let kind = l.kind as usize;

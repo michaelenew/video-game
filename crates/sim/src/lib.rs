@@ -76,6 +76,7 @@ pub mod tutorial;
 pub mod underfall;
 pub mod valley;
 pub mod versus;
+pub mod vise;
 pub mod water;
 pub mod wreck;
 

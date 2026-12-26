@@ -325,7 +325,14 @@ pub fn standing_middle(ground: V3, height: Fx) -> V3 {
 /// the crosshair is a question about the world, not about the move asking.
 pub fn stands_at(who: usize, look: Input, scene: &Scene) -> Stand {
     let caster = &scene.players[who];
-    let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+    let eye = crate::camera::eye_under(
+        caster.pos,
+        look,
+        caster.aloft,
+        caster.clear,
+        caster.over,
+        scene.arena,
+    );
     let dir = look.look_dir();
     let near = near_clip(eye, dir, origin(caster.pos));
     // Terrain only ever takes bodies off the ray, so it is asked no further
@@ -809,7 +816,14 @@ pub fn sight_for_attack(who: usize, look: Input, reach: Fx, scene: &Scene) -> Si
 /// The raycast itself; `lids` is whether the top of a stone counts as ground.
 fn sight_over(who: usize, look: Input, reach: Fx, scene: &Scene, lids: bool) -> Sighted {
     let caster = &scene.players[who];
-    let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+    let eye = crate::camera::eye_under(
+        caster.pos,
+        look,
+        caster.aloft,
+        caster.clear,
+        caster.over,
+        scene.arena,
+    );
     let dir = look.look_dir();
     let cast = origin(caster.pos);
 
@@ -1100,8 +1114,14 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
         // goes through whoever is on that spot instead of burying itself in
         // the dirt. See [`standing_middle`].
         Met::Ground => {
-            let eye =
-                crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+            let eye = crate::camera::eye_under(
+                caster.pos,
+                look,
+                caster.aloft,
+                caster.clear,
+                caster.over,
+                scene.arena,
+            );
             let dir = look.look_dir();
             let near = near_clip(eye, dir, from);
             let stand = stands_along(who, eye, dir, near, seen.dist, scene);
@@ -1258,6 +1278,45 @@ pub fn twin_lance_path(aimed: Path, who: usize, reach: Fx, scene: &Scene) -> Pat
         from: whole.from,
         to: rest.at(end),
     }
+}
+
+/// **Where the Elementalist's Vise runs** (her ability): the grounded line to
+/// the crosshair's place (`aimed`), started on the floor under her -- she may
+/// be in the air -- and cut at the first wall on the way. It goes up and down
+/// slopes and off a ledge; ground that rises faster than it can climb, or
+/// anything solid in front of it, is a wall. No structure is ground, hers or
+/// anybody's: a stone on the way does not stop it.
+pub fn vise_path(aimed: Path, reach: Fx, arena: &Terrain) -> Path {
+    let from = V3::new(aimed.from.x, arena.floor_below(aimed.from), aimed.from.z);
+    let flat = V3::new(aimed.to.x.sub(from.x), Fx::ZERO, aimed.to.z.sub(from.z));
+    let span = flat.flat_len().min(reach);
+    if span.raw() <= 0 {
+        return Path { from, to: from };
+    }
+    let dir = flat.normalized();
+    let step = Fx::from_raw(t::body_radius().raw());
+    // What it can rise between one look and the next: the steepest a body
+    // walks, or a step up.
+    let climbs = step.max(t::body_radius());
+    let knee = t::vise_ridge_up();
+    let mut at = from;
+    let mut along = Fx::ZERO;
+    while along.raw() < span.raw() {
+        let next = along.add(step).min(span);
+        let p = from.add(dir.scale(next));
+        let over = V3::new(p.x, at.y.add(climbs).add(knee), p.z);
+        let floor = arena.floor_below(over);
+        let eye = V3::new(at.x, at.y.add(climbs).add(knee), at.z);
+        let gap = next.sub(along);
+        if floor.sub(at.y).raw() > climbs.raw()
+            || room_along(eye, dir, gap, arena).raw() < gap.raw()
+        {
+            break;
+        }
+        at = V3::new(p.x, floor, p.z);
+        along = next;
+    }
+    Path { from, to: at }
 }
 
 /// **Where a chain of lightning goes next** (2026-10-12): the body nearest
@@ -1627,6 +1686,7 @@ pub fn pointing_at(who: usize, look: Input, at: V3, slack: Fx, scene: &Scene) ->
         look,
         scene.players[who].aloft,
         scene.players[who].clear,
+        scene.players[who].over,
         scene.arena,
     );
     let column = t::body_radius().add(slack);
@@ -1720,6 +1780,7 @@ pub fn pointing_at_disc(
         look,
         scene.players[who].aloft,
         scene.players[who].clear,
+        scene.players[who].over,
         scene.arena,
     );
     crate::math::ray_hits_cylinder(eye, look.look_dir(), at, radius, height).is_some()
@@ -1743,7 +1804,7 @@ pub fn column_on_sight(
     scene: &Scene,
 ) -> Option<V3> {
     let me = &scene.players[who];
-    let eye = crate::camera::eye_under(me.pos, look, me.aloft, me.clear, scene.arena);
+    let eye = crate::camera::eye_under(me.pos, look, me.aloft, me.clear, me.over, scene.arena);
     let seen = sight(who, look, reach, scene);
     let mut best: Option<(V3, Fx)> = None;
     for (base, radius, height) in columns {
@@ -2109,7 +2170,7 @@ pub fn on_screen(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene)
 /// half angle: the eye is found once.
 pub fn on_screen_all(who: usize, look: Input, scene: &Scene) -> impl Fn(V3, Fx) -> bool + use<> {
     let p = &scene.players[who];
-    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
+    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, p.over, scene.arena);
     let along = look.look_dir();
     move |at, half_angle| {
         let to = at.sub(eye);
@@ -2134,7 +2195,7 @@ pub fn on_screen_all(who: usize, look: Input, scene: &Scene) -> impl Fn(V3, Fx) 
 /// up, and looking level it is already at the sphere's full radius.
 pub fn in_view_from(pos: V3, aloft: Fx, yaw: Fx, at: V3, half_angle: Fx, scene: &Scene) -> bool {
     let look = Input::aimed(0, (yaw.raw() as u32 & 0xFFFF) as u16);
-    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, scene.arena);
+    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, Default::default(), scene.arena);
     let to = at.sub(eye);
     if crate::math::wide_len(to).raw() <= 0 {
         return true;
@@ -2149,7 +2210,7 @@ pub fn in_view_from(pos: V3, aloft: Fx, yaw: Fx, at: V3, half_angle: Fx, scene: 
 /// from the same eye as [`in_view_from`], so "the edge" means one thing.
 pub fn off_look(pos: V3, aloft: Fx, yaw: Fx, at: V3, scene: &Scene) -> Fx {
     let look = Input::aimed(0, (yaw.raw() as u32 & 0xFFFF) as u16);
-    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, scene.arena);
+    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, Default::default(), scene.arena);
     let to = at.sub(eye);
     let want = crate::math::atan2_turns(to.z, to.x);
     crate::math::wrap_turns(want.sub(yaw)).abs()
@@ -2630,9 +2691,10 @@ pub fn shadowstep_to(
 /// (`state::World::run_the_lever`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LeverHold {
-    /// A place: nobody, a small body, or a creature of the table. Where she
-    /// stood up stays where it is.
+    /// A small body or a creature. Where she stood up stays where it is.
     Ground,
+    /// Nobody: the blade is in nothing.
+    Nobody,
     /// A fighter: she stays on them as they move.
     Fighter(usize),
     /// A plate of the quarry's tail: she rides it.
@@ -2644,6 +2706,7 @@ impl LeverHold {
     pub const fn code(self) -> i32 {
         match self {
             LeverHold::Ground => 0,
+            LeverHold::Nobody => i32::MIN,
             LeverHold::Fighter(i) => -1 - i as i32,
             LeverHold::Plate(n) => 1 + n as i32,
         }
@@ -2652,6 +2715,7 @@ impl LeverHold {
     pub const fn from_code(code: i32) -> LeverHold {
         match code {
             0 => LeverHold::Ground,
+            i32::MIN => LeverHold::Nobody,
             c if c < 0 => LeverHold::Fighter((-1 - c) as usize),
             c => LeverHold::Plate((c - 1) as usize),
         }
@@ -2712,7 +2776,7 @@ pub fn lever_to(who: usize, aimed: Path, pvp: bool, scene: &Scene) -> Lever {
         return Lever {
             perch,
             blade: V3::new(ahead.x, perch.y.add(half.mul(Fx::ratio(1, 2))), ahead.z),
-            hold: LeverHold::Ground,
+            hold: LeverHold::Nobody,
         };
     };
     let on = mid.add(dir.scale(met.dist()));
@@ -2773,7 +2837,15 @@ pub fn lever_on_fighter(from: V3, index: usize, scene: &Scene) -> (V3, V3) {
     } else {
         to.normalized()
     };
-    let at = them.pos.sub(flat.scale(t::lever_close()));
+    let mut at = them.pos.sub(flat.scale(t::lever_close()));
+    // Stood at the lip of something, there is no floor on her side of them:
+    // she stands where they do.
+    let none = Default::default();
+    if them.grounded
+        && them.pos.y.sub(settle(at, &none, scene.arena).y).raw() > t::step_over().raw()
+    {
+        at = them.pos;
+    }
     let blade = them.pos.add(V3::new(
         Fx::ZERO,
         them.hurt_height().mul(t::lever_high()),
@@ -2843,8 +2915,9 @@ fn lever_against(from: V3, blade: V3, flat: V3, scene: &Scene) -> V3 {
 
 /// **Where she may be**, of the places from `at` back toward `from`: in the
 /// place's bounds, with nothing solid between `from` and it, no lower than
-/// what is under it, and over footing she could stand on -- no pit, no land
-/// too steep. `from` itself when none of the way there will do.
+/// what is under it, clear of every wall, and over footing she could stand on
+/// -- no pit, no land too steep. `from` itself when none of the way there will
+/// do.
 pub fn lever_footing(from: V3, at: V3, scene: &Scene) -> V3 {
     let at = within_bounds(from, at, scene);
     let half = V3::new(Fx::ZERO, t::body_height().mul(Fx::ratio(1, 2)), Fx::ZERO);
@@ -2861,6 +2934,7 @@ pub fn lever_footing(from: V3, at: V3, scene: &Scene) -> V3 {
         if standable(under, scene.arena)
             && scene.arena.footing_at(under) == crate::arena::Footing::Walk
             && nothing_between(from.add(half), feet.add(half), scene)
+            && lever_clear(feet, scene)
         {
             return feet;
         }
@@ -2871,15 +2945,38 @@ pub fn lever_footing(from: V3, at: V3, scene: &Scene) -> V3 {
     }
 }
 
+/// Would a body with its feet at `feet` be clear of every wall? Asked of the
+/// geometry the way a step is: it must not be pushed aside.
+fn lever_clear(feet: V3, scene: &Scene) -> bool {
+    let pushed = scene.arena.resolve(feet, V3::ZERO, false).pos;
+    let off = V3::new(pushed.x.sub(feet.x), Fx::ZERO, pushed.z.sub(feet.z));
+    off.flat_len().raw() <= crate::arena::SKIN.raw()
+}
+
 /// **Where she steps back to** as she leaves the blow: `tuning::lever_off`
-/// off the body on the side she came from, on the floor there.
+/// off the body on the side she came from, on the floor there -- or as much of
+/// that as keeps her from going down a drop: no more than
+/// `tuning::placement_drop` below both where she came from and where she
+/// stood.
 pub fn lever_off(from: V3, perch: V3, scene: &Scene) -> V3 {
     let to = V3::new(perch.x.sub(from.x), Fx::ZERO, perch.z.sub(from.z));
-    let back = t::lever_off().min(to.flat_len());
-    let at = perch.sub(to.normalized().scale(back));
+    let dir = to.normalized();
     let none = Default::default();
-    let floor = settle(at, &none, scene.arena).y;
-    lever_footing(from, V3::new(at.x, floor, at.z), scene)
+    let lowest = from.y.min(perch.y).sub(t::placement_drop());
+    let step = t::body_radius();
+    let mut back = t::lever_off().min(to.flat_len());
+    loop {
+        let at = perch.sub(dir.scale(back));
+        let floor = settle(at, &none, scene.arena).y;
+        let there = lever_footing(from, V3::new(at.x, floor, at.z), scene);
+        if settle(there, &none, scene.arena).y.raw() >= lowest.raw() {
+            return there;
+        }
+        if back.raw() <= 0 {
+            return perch;
+        }
+        back = back.sub(step).max(Fx::ZERO);
+    }
 }
 
 /// The first creature part a thin probe carried along `path` is in, out to
@@ -3599,7 +3696,14 @@ pub fn iron_path(
 ) -> Path {
     let caster = &scene.players[who];
     let seen = sight_for_attack(who, look, reach, scene);
-    let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+    let eye = crate::camera::eye_under(
+        caster.pos,
+        look,
+        caster.aloft,
+        caster.clear,
+        caster.over,
+        scene.arena,
+    );
     let dir = look.look_dir();
     let near = near_clip(eye, dir, origin(caster.pos));
     let sight = Path {

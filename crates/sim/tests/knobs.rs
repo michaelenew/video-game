@@ -292,6 +292,34 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const SMALL: i32 = 1",
+        "a label for how big the Vise came up (`vise`), in two bits of its effect",
+    ),
+    (
+        "const PERSON: i32 = 2",
+        "the second of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const BIG: i32 = 3",
+        "the third of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const SIZE: i32 = 3",
+        "the two bits of the effect the size labels are kept in (`vise`), a mask and not a magnitude",
+    ),
+    (
+        "const CRITTER: i32 = 1 << 2",
+        "which bit of the Vise's effect says a small animal is held",
+    ),
+    (
+        "const NEAREST: Fx = Fx::ratio(1, 10)",
+        "the share of the eye's line nearest the fighter that is not asked (`camera::over_wanted`): it is inside their own body",
+    ),
+    (
+        "const ASKED: i32 = 28",
+        "how many places along the eye's line the ground is asked at (`camera::over_wanted`): a sampling, not a distance anybody feels",
+    ),
+    (
         "const PAST_A_CRACK: Fx = Fx::ratio(1, 16)",
         "how far to one side of a crack a plate is asked about (`arena`): which side of a line, not a distance anybody feels",
     ),

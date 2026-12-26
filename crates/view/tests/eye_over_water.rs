@@ -57,6 +57,7 @@ impl Watch {
         let around = view::Surroundings {
             aloft: p.aloft,
             clear: p.clear,
+            over: p.over,
             arena: w.terrain(),
             ..Default::default()
         };

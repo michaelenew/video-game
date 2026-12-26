@@ -806,6 +806,7 @@ fn a_swimmer_is_not_dimmed_for_the_reticle() {
             let around = view::Surroundings {
                 aloft: p.aloft,
                 clear: p.clear,
+                over: p.over,
                 arena: w.terrain(),
                 ..Default::default()
             };

@@ -599,7 +599,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "0",
-                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance): a developer's key until abilities are earned.",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise): a developer's key until abilities are earned.",
             ),
             e(
                 "V",
@@ -1439,6 +1439,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_PRESS=R:20,_:2,R:3",
                 "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down); a step may name Y<degrees> among its keys to face that way from there on. Pair it with SHOT_FRAME, or SHOT_REC to film it from the camera that looks there.",
+            ),
+            e(
+                "SHOT_STAND=<n>",
+                "With DEMO=1 against the quarry's tail, player one stands where he is till frame n and only then plays, for a film of the ground breaking under him (--heave --quarry).",
             ),
             e(
                 "SHOT_PRESS2=_:76,L:2",

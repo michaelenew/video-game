@@ -139,6 +139,10 @@ struct Drawn {
     /// How many of its plates had begun when it was last written, and
     /// whether any was still moving.
     last: Option<(usize, bool)>,
+    /// How many holes its colours know of.
+    holes: usize,
+    /// The box of the map it covers.
+    span: ([f32; 2], [f32; 2]),
 }
 
 #[derive(Resource, Default)]
@@ -166,16 +170,22 @@ impl Plugin for HeavePlugin {
     }
 }
 
-/// The colour of one vertex: the grass it was on top, and down a side the
-/// earth by its depth, a little different from one point to the next.
+/// The colour of one vertex: the grass it was on top -- or the earth, by how
+/// `bare` a hole has left it -- and down a side the earth by its depth, a
+/// little different from one point to the next.
 fn colour(
     atlas: &Atlas,
     palettes: &mut HashMap<ArenaId, look::Palette>,
     part: Part,
-    x: f32,
-    z: f32,
+    [x, z]: [f32; 2],
+    bare: f32,
 ) -> [f32; 4] {
     let rgb = match part {
+        Part::Top { .. } if bare > 0.0 => {
+            let g = grass(atlas, palettes, x, z);
+            let e = palette_at(atlas, x, z, palettes).cut_earth(Cut::Earth);
+            std::array::from_fn(|k| g[k] + (e[k] - g[k]) * bare)
+        }
         Part::Top { .. } => grass(atlas, palettes, x, z),
         Part::Side { row, .. } => {
             let down = match row {
@@ -224,7 +234,7 @@ fn build(
                 .flat
                 .iter()
                 .zip(&sheet.parts)
-                .map(|(&[x, z], &part)| colour(atlas, &mut palettes, part, x, z))
+                .map(|(&at, &part)| colour(atlas, &mut palettes, part, at, 0.0))
                 .collect();
             let positions: Vec<[f32; 3]> = sheet
                 .flat
@@ -261,6 +271,8 @@ fn build(
                 corner,
                 ground,
                 last: None,
+                holes: 0,
+                span: (lo.into(), hi.into()),
             }
         })
         .collect()
@@ -277,6 +289,7 @@ fn draw(
     mut paints: ResMut<Assets<Paint>>,
 ) {
     let now = stream.broken();
+    let holes = sim.cur.heave.holes();
     let same = match (&st.of, now) {
         (None, None) => true,
         (Some(a), Some(b)) => Arc::ptr_eq(a, b),
@@ -339,7 +352,8 @@ fn draw(
     for d in &mut st.sheets {
         let lifts = &st.lifts;
         let begun = d.sheet.plates.iter().filter(|&&k| lifts.begun(k)).count();
-        let moving = d.sheet.plates.iter().any(|&k| lifts.moving(k));
+        let moving =
+            lifts.opening(d.span.0, d.span.1) || d.sheet.plates.iter().any(|&k| lifts.moving(k));
         let was_moving = d.last.is_some_and(|(_, m)| m);
         if !moving && !was_moving && d.last.is_some_and(|(n, _)| n == begun) {
             continue;
@@ -363,6 +377,23 @@ fn draw(
         ] {
             if let Some(VertexAttributeValues::Float32x3(to)) = mesh.attribute_mut(attribute) {
                 to.copy_from_slice(from);
+            }
+        }
+        // A hole is earth where it was grass, from the frame it opens.
+        if d.holes != holes {
+            d.holes = holes;
+            let bared = d.sheet.flat.iter().any(|&[x, z]| lifts.bare(x, z) > 0.0);
+            if bared
+                && let Some(VertexAttributeValues::Float32x4(to)) =
+                    mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+            {
+                let mut palettes = HashMap::new();
+                for ((c, &at), &part) in to.iter_mut().zip(&d.sheet.flat).zip(&d.sheet.parts) {
+                    let bare = lifts.bare(at[0], at[1]);
+                    if bare > 0.0 {
+                        *c = colour(atlas, &mut palettes, part, at, bare);
+                    }
+                }
             }
         }
         d.last = Some((begun, moving));

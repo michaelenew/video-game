@@ -19,6 +19,7 @@ fn unwatched() -> World {
         seats: 1,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world();

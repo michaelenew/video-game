@@ -127,7 +127,7 @@ impl Session {
         for (k, name) in NAMES.iter().enumerate() {
             let centre = base + 45.0 * k as f32;
             let look = Input::looking_at(0, wire(centre), 0);
-            let eye = sim::camera::eye_under(me.pos, look, me.aloft, me.clear, &ground);
+            let eye = sim::camera::eye_under(me.pos, look, me.aloft, me.clear, me.over, &ground);
             let (ex, ey, ez) = (m(eye.x), m(eye.y), m(eye.z));
             let mut b = Bearing::default();
             let mut seen_solids: Vec<(Fx, Fx, Fx)> = Vec::new();

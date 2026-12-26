@@ -2025,6 +2025,24 @@ fn lever() -> Recipe {
         34.0,
     );
 
+    // Drawn up tall before she goes down into it: both blades high behind her
+    // and the chest open. The frame before the drop, so that the two read as
+    // two.
+    let coiled = footing(
+        stance()
+            .hips(0.0, 0.0, -0.06)
+            .root(-12.0, 0.0, 14.0)
+            .spine(-10.0, 0.0, 10.0)
+            .chest(-8.0, 0.0, 10.0)
+            .head(6.0, 0.0, -18.0)
+            .shoulder_r(120.0, 46.0, 0.0)
+            .elbow_r(70.0)
+            .shoulder_l(100.0, 46.0, 0.0)
+            .elbow_l(70.0),
+        0.0,
+        30.0,
+    );
+
     // Rising out of it: both hands together high over the head, the blade
     // pointing down at what she is coming up on.
     let raised = footing(
@@ -2050,21 +2068,23 @@ fn lever() -> Recipe {
     let weighed = |sink: f32| {
         lunge_feet(
             Pose::rest()
-                .hips(0.0, -0.36 - 0.08 * sink, 0.04 + 0.04 * sink)
-                .root(30.0 + 8.0 * sink, 0.0, 0.0)
-                .spine(20.0 + 6.0 * sink, 0.0, 0.0)
-                .chest(12.0 + 4.0 * sink, 0.0, 0.0)
-                .head(-28.0 - 8.0 * sink, 0.0, 0.0)
-                .shoulder_r(70.0 + 4.0 * sink, -4.0, 0.0)
-                .elbow_r(14.0 - 8.0 * sink)
-                .wrist_r(12.0, 0.0, 0.0)
-                .clavicle_r(14.0, -6.0)
-                .shoulder_l(70.0 + 4.0 * sink, -4.0, 0.0)
-                .elbow_l(14.0 - 8.0 * sink)
-                .wrist_l(12.0, 0.0, 0.0)
-                .clavicle_l(14.0, -6.0),
-            0.36,
-            26.0,
+                .hips(0.06, -0.30 - 0.08 * sink, 0.20 + 0.08 * sink)
+                .root(46.0 + 10.0 * sink, 10.0, 0.0)
+                .spine(24.0 + 6.0 * sink, 4.0, 0.0)
+                .chest(14.0 + 4.0 * sink, 0.0, 0.0)
+                .head(-50.0 - 10.0 * sink, -8.0, 0.0)
+                // Elbows out wide, the hands on top of one another on the
+                // hilt: the shape of somebody bearing down.
+                .shoulder_r(96.0 + 6.0 * sink, 34.0, 0.0)
+                .elbow_r(62.0 - 20.0 * sink)
+                .wrist_r(16.0, 0.0, 0.0)
+                .clavicle_r(14.0, 10.0)
+                .shoulder_l(96.0 + 6.0 * sink, 34.0, 0.0)
+                .elbow_l(62.0 - 20.0 * sink)
+                .wrist_l(16.0, 0.0, 0.0)
+                .clavicle_l(14.0, 10.0),
+            0.30,
+            52.0,
         )
     };
 
@@ -2124,7 +2144,8 @@ fn lever() -> Recipe {
 
     let mut keys = vec![
         Key::eased(0, ready(), Ease::SMOOTH),
-        Key::eased(contact.saturating_sub(2).max(1), sunk, Ease::HOLD),
+        Key::eased(contact.saturating_sub(1).max(1), coiled, Ease::LINEAR),
+        Key::eased(contact, sunk, Ease::LINEAR),
         Key::eased((contact + arrive) / 2, sunk, Ease::LINEAR),
         Key::eased(arrive - 2, raised, Ease::LINEAR),
         // In on the frame the blow lands.

@@ -315,6 +315,70 @@ pub fn heave_throw_share() -> Fx {
 pub fn heave_throw_most() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HeaveThrowMost))
 }
+pub fn heave_hole_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleWide))
+}
+pub fn heave_hole_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleDeep))
+}
+pub fn heave_hole_rim() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleRim))
+}
+pub fn heave_hole_frames() -> u16 {
+    oven::scalar(Scalar::HeaveHoleFrames).clamp(1, u16::MAX as i32) as u16
+}
+// Thrown earth and trees that go over (`crate::heave::scenery`).
+pub fn heave_clod_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodUp))
+}
+pub fn heave_clod_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodOut))
+}
+pub fn heave_clod_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodBack))
+}
+pub fn heave_clod_gravity() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodGravity))
+}
+pub fn heave_clod_small() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSmall))
+}
+pub fn heave_clod_big() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodBig))
+}
+pub fn heave_clod_solid() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSolid))
+}
+pub fn heave_clod_sink() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSink))
+}
+pub fn heave_clod_damage() -> i32 {
+    oven::scalar(Scalar::HeaveClodDamage)
+}
+pub fn heave_clod_stun() -> u16 {
+    oven::scalar(Scalar::HeaveClodStun).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_clod_push() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodPush))
+}
+pub fn heave_tree_tilt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTreeTilt))
+}
+pub fn heave_tree_fall() -> u16 {
+    oven::scalar(Scalar::HeaveTreeFall).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_tree_damage() -> i32 {
+    oven::scalar(Scalar::HeaveTreeDamage)
+}
+pub fn heave_tree_stun() -> u16 {
+    oven::scalar(Scalar::HeaveTreeStun).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_tree_push() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTreePush))
+}
+pub fn heave_log_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveLogHigh))
+}
 
 /// **The step a body walks up**: a box whose top is no further than this
 /// above grounded feet is stood on rather than walked into
@@ -7498,6 +7562,11 @@ pub fn quarry_swims() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarrySwims))
 }
 
+/// On a line, it goes this far past somebody before it comes up (m).
+pub fn quarry_passes() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryPasses))
+}
+
 /// It comes up this far off somebody (m).
 pub fn quarry_comes_up() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryComesUp))
@@ -7581,6 +7650,86 @@ pub fn quarry_plate_takes() -> i32 {
 /// A blow on a cracked plate opens it this far.
 pub fn quarry_blow_opens() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
+}
+
+/// Vise, the ridge runs its whole reach in (frames).
+pub fn vise_run() -> u16 {
+    oven::scalar(Scalar::ViseRun).max(0) as u16
+}
+
+/// Vise, ridge speed off her feet, of its mean.
+pub fn vise_starts_at() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseStartsAt))
+}
+
+/// Vise, the fingers close over (frames).
+pub fn vise_close() -> u16 {
+    oven::scalar(Scalar::ViseClose).max(0) as u16
+}
+
+/// Vise, stands on nothing for (frames).
+pub fn vise_stand() -> u16 {
+    oven::scalar(Scalar::ViseStand).max(0) as u16
+}
+
+/// Vise, crumbles over (frames).
+pub fn vise_crumble() -> u16 {
+    oven::scalar(Scalar::ViseCrumble).max(0) as u16
+}
+
+/// Vise, holds a fighter or a small animal (frames).
+pub fn vise_pin() -> u16 {
+    oven::scalar(Scalar::VisePin).max(0) as u16
+}
+
+/// Vise, ridge damage.
+pub fn vise_ridge_damage() -> i32 {
+    oven::scalar(Scalar::ViseRidgeDamage)
+}
+
+/// Vise, ridge hitstun.
+pub fn vise_ridge_stun() -> u16 {
+    oven::scalar(Scalar::ViseRidgeStun).max(0) as u16
+}
+
+/// Vise, ridge throws aside at.
+pub fn vise_ridge_toss() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeToss))
+}
+
+/// Vise, ridge throws up at.
+pub fn vise_ridge_lift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeLift))
+}
+
+/// Vise, ridge half-width.
+pub fn vise_ridge_half() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeHalf))
+}
+
+/// Vise, ridge strikes about this high.
+pub fn vise_ridge_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeUp))
+}
+
+/// Vise, ridge climbs this far over its ends.
+pub fn vise_climbs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseClimbs))
+}
+
+/// Vise, fingers on a fighter stand.
+pub fn vise_tall() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTall))
+}
+
+/// Vise, fingers on something big stand.
+pub fn vise_tall_big() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTallBig))
+}
+
+/// Vise, fingers on a small animal stand.
+pub fn vise_tall_small() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTallSmall))
 }
 
 /// Twin lance, thrusts out to its end in (frames).

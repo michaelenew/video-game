@@ -114,6 +114,7 @@ fn main() {
                 Surroundings {
                     aloft: f(p.aloft),
                     clear: f(p.clear),
+                    over: p.over,
                     arena: w.terrain(),
                     ..Default::default()
                 },
@@ -236,6 +237,7 @@ pub fn scan(pitch: f32, step: f32) {
                         Surroundings {
                             aloft: f(p.aloft),
                             clear: f(p.clear),
+                            over: p.over,
                             arena: w.terrain(),
                             ..Default::default()
                         },

@@ -22,6 +22,13 @@ pub trait Place {
     /// The height of the floor under `at`.
     fn floor(&self, at: V3) -> Fx;
 
+    /// **The floor with nothing broken in it** (`crate::heave`): where it was
+    /// before a plate of it moved. What stands under the ground and is why it
+    /// breaks is not lifted by it. The floor, where no ground breaks.
+    fn still(&self, at: V3) -> Fx {
+        self.floor(at)
+    }
+
     /// **What there is to stand on at a point, as high as `ceiling`**: the floor
     /// and any solid's top on it that is no higher than `ceiling` (a low bank, a
     /// step, a sill -- `floor` is the land's own and does not know them). A
@@ -160,6 +167,10 @@ pub trait Place {
 impl Place for Terrain {
     fn floor(&self, at: V3) -> Fx {
         self.relief_at(at)
+    }
+
+    fn still(&self, at: V3) -> Fx {
+        self.still_at(at)
     }
 
     /// As the walk judges it: a hole in an upper land is no slope.
