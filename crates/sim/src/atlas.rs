@@ -80,6 +80,10 @@ pub const fn lower_land(x: Fx, z: Fx) -> V3 {
 #[derive(Clone, Debug, Default)]
 pub struct Upper {
     pub land: Land,
+    /// **How high the land's own zero is on the map**: added to every height
+    /// it answers, its water's too. A land is written near zero (it caps its
+    /// hills at 180 m), and put up here.
+    pub at: Fx,
     /// The dividing height, on the map.
     pub above: Fx,
     /// What its floor is where it is not water, rock or a path.
@@ -87,6 +91,13 @@ pub struct Upper {
     /// Where it is absent. The rim of a hole is boxes whose tops are level
     /// with the land, standing inside the hole.
     pub holes: Holes,
+}
+
+impl Upper {
+    /// Its ground's height on the map at (x, z).
+    fn height(&self, x: Fx, z: Fx) -> Fx {
+        self.land.height(x, z).add(self.at)
+    }
 }
 
 /// A rectangle of map (x, z) the upper land is absent from: `lo` in it, `hi`
@@ -765,7 +776,7 @@ impl Atlas {
     pub fn relief_at(&self, at: V3) -> Fx {
         let (x, z) = (at.x, at.z);
         if let Some(u) = self.upper_at(at) {
-            return u.land.height(x, z);
+            return u.height(x, z);
         }
         if let Some(land) = &self.land {
             return match self.pad_at(at) {
@@ -785,8 +796,8 @@ impl Atlas {
     /// cliff: the land stops there and the boxes take over.
     pub fn relief_beside(&self, from: V3, x: Fx, z: Fx) -> Fx {
         match self.upper_at(from) {
-            Some(u) if u.holes.holds(x, z) => u.land.height(from.x, from.z),
-            Some(u) => u.land.height(x, z),
+            Some(u) if u.holes.holds(x, z) => u.height(from.x, from.z),
+            Some(u) => u.height(x, z),
             // The lower land's even where (x, z) is out of the hole `from` is
             // in, above the dividing height.
             None => self.relief_at(lower_land(x, z)),
@@ -849,7 +860,8 @@ impl Atlas {
         if !land.may_be_wet(x, z) || self.pad_at(V3::new(x, at.y, z)).is_some() {
             return None;
         }
-        land.sample(x, z).water
+        let up = self.upper_at(at).map_or(Fx::ZERO, |u| u.at);
+        land.sample(x, z).water.map(|surface| surface.add(up))
     }
 
     /// What the floor is made of at a map point, ignoring every box.

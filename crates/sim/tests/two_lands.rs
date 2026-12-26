@@ -79,7 +79,9 @@ fn map(rim: bool) -> Terrain {
         }],
         land: Some(Land::new(&[lake(240, 60, 0)], vec![level(0)])),
         upper: Some(Upper {
-            land: Land::new(&[lake(240, -60, UPPER)], vec![level(UPPER)]),
+            // Written at nought and put up.
+            land: Land::new(&[lake(240, -60, 0)], vec![level(0)]),
+            at: m(UPPER),
             above: m(ABOVE),
             floor: Material::Grass,
             holes: Holes::new(vec![Hole {

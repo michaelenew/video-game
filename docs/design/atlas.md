@@ -199,7 +199,8 @@ hole as level with the ground it is measured from, and a ray asks from no
 higher than it began, so one from below never meets the upper land. A caller
 with no height of its own (planning, tests, map tools) asks from
 `atlas::lower_land`. The renderer draws only the lower land, and the bred
-creatures' homes are on it. Held by `tests/two_lands.rs`.
+creatures' homes are on it. Held by `tests/two_lands.rs`. The upper land
+is written near zero and put up by `Upper::at`.
 
 ## Where things go (`sim::valley::layout`)
 
