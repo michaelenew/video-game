@@ -12051,3 +12051,18 @@ line left than it needs to pull up in from a full run (13 m). Held by
 `an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights`.
 Not done: what an iron is worth to a crew once it has pulled up there; its wind
 does not tire while it stands.
+
+## 2026-12-26 — Special hits say so: the true link, and the marks popping
+**Changed** True link from 1.2x to 1.3x, and every hit it makes is a "!" number (on the dozen
+and the small animals it now pays at all: their hit sum had left it out). The Reaver's cash-in
+from one number to the blow's own, then a pop a spent mark 4 frames apart, lowest first, each
+what that mark adds; the fifth pops for 150% of its share (a full tally x4 to x4.44, Gallows
+x3.1 to x3.41).
+**Why** The owner: "The champion sweet spot hits need to do a little more damage and have the !
+Numbers to show they were special. The reaver's marks need to pop in sequence, one number each
+in very rapid succession to give that waterfall effect, and the 5th needs to be a ! Number" --
+"it can highlight things like slight damage boosts and gives a visual indicator for slight
+timing differences."
+**Kept as it was** The stagger, freeze, throw and a creature's flinch and broken legs are the
+blow's, sized by the whole cash-in; the gold stretch and its timing.
+**Verdict** open; not played by a hand.

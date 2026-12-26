@@ -322,7 +322,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "On the beat",
-                "Press the next hit while the last one's impact is still holding both of you still and it is a true link: it hits harder and sticks longer. The window is the weapon's weight -- wide on the hammer, three frames on the sword.",
+                "Press the next hit on the sweet spot of the tempo bar, the gold stretch, and it is a true link: it hits harder, sticks longer, and its number has a \"!\". The gold stretch is the same for every weapon.",
             ),
             e(
                 "Hold a weapon",
@@ -396,7 +396,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Left click",
-                "The finishers -- the only moves that cash the marks, and each mark is worth more than the last: five of them is four times the hit. On the floor, the Reave: a short dash forward and a cut, and the tip of the blade at the end of the dash is a sweet spot that hits half again as hard. In the air, the Plunge: you stop and dive where you point, never more than forty-five degrees off straight down, and a ring of shadow runs out from where you land. Space and left click is the Gallows, from the floor or the air: a drive up, about seven metres -- at forty-five degrees if you are looking level or down, straight where you point if you are looking higher -- that cuts at the top for the biggest hit you have, and the longest recovery.",
+                "The finishers -- the only moves that cash the marks, and each mark is worth more than the last: five of them is nearly four and a half times the hit. The blow lands first and the marks pop off after it one at a time, each a number of its own, the fifth a \"!\". On the floor, the Reave: a short dash forward and a cut, and the tip of the blade at the end of the dash is a sweet spot that hits half again as hard. In the air, the Plunge: you stop and dive where you point, never more than forty-five degrees off straight down, and a ring of shadow runs out from where you land. Space and left click is the Gallows, from the floor or the air: a drive up, about seven metres -- at forty-five degrees if you are looking level or down, straight where you point if you are looking higher -- that cuts at the top for the biggest hit you have, and the longest recovery.",
             ),
             e(
                 "Middle click",

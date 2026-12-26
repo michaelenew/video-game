@@ -166,6 +166,18 @@ flicker make five a different picture from four.
 **Marks are drawn on the victim** — a ring of dark pips over the head, and rings in the F1
 overlay, both read off the same count the cash-in spends. That is the counterplay made visible.
 
+**The spent marks pop, one at a time** (2026-12-26, the owner: "one number each in very rapid
+succession to give that waterfall effect, and the 5th needs to be a ! Number to show it's
+special, needs to do more damage than the others"). The finisher lands at its own worth; then
+each mark takes its own share, lowest first, 4 frames apart (`Cash-in, frames between one mark's
+pop and the next`). A mark's share is what it adds to the multiple, so each is more than the one
+before; the fifth pops for half as much again as its share (`the fifth mark pops for`), so a
+full tally is x4.44 where it was x4, and it is the "!" number. A pop is not a blow
+(`sim::pops` says exactly what it is): the stagger, the freeze, the throw, a creature's flinch
+and a broken leg are all the blow's, sized by the whole cash-in. A guard or dodge after the blow
+does not stop them. Gallows pops the marks it spends, lowest first, so at a full tally it is
+three pops and the last is the fifth's.
+
 **Any hit of hers on a marked target cashes.** ×(1 + 0.4 a mark), the marks spent, and at a
 full tally a half-second stagger. So a full tally triples Slash to 185 and Executioner to 554 —
 the largest single hit in the game, and still under the most fragile bar on the roster. There

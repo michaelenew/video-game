@@ -150,6 +150,21 @@ fn main() {
                 swings.join(", "),
                 t::cash_stagger(),
             );
+            // Spent marks pop after the blow (`sim::pops`): what each pop is,
+            // as a multiple of the finisher.
+            let whole = Fx::from_int(1000).mul(full).to_int();
+            let pops = sim::pops::Pop::new(0, 1, 1000, whole, t::mark_cap(), 0, Fx::ONE);
+            if let Some(pop) = pops {
+                let each: Vec<String> = (1..=t::mark_cap())
+                    .map(|k| format!("x{}", hundredths(Fx::ratio(pop.worth(k), 1000))))
+                    .collect();
+                println!(
+                    "  pops: the blow x1, then a mark every {}f: {}  (a full tally's last x{} of its share)",
+                    t::mark_pop_gap(),
+                    each.join(" "),
+                    hundredths(t::mark_pop_fifth()),
+                );
+            }
             println!(
                 "  copy: {}% from the field, {}% at her heel  |  turns to a body within reach + {}m",
                 percent(t::shadow_echo()),

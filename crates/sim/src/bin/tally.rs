@@ -446,9 +446,12 @@ fn cash_table() {
         let m = sim::moves::get(Class::ShadowReaver, slot);
         let row: Vec<String> = (0..=t::mark_cap())
             .map(|marks| {
-                let d = Fx::from_int(m.damage)
+                // The blow and what pops after it (`sim::pops`).
+                let full = Fx::from_int(m.damage)
                     .mul(sim::shadow::cash_multiple(marks))
                     .to_int();
+                let d = sim::pops::Pop::new(0, 1, m.damage, full, marks, 0, Fx::ONE)
+                    .map_or(m.damage, |p| m.damage + i32::from(p.total));
                 if sim::shadow::full_tally(marks) {
                     format!("{marks}: {d} + stagger")
                 } else {

@@ -37,8 +37,10 @@ what was built, in one place:
   it catches along the rest of the run. (`state::brace_the_rush`,
   `World::shoulder`.)
 - **The Beat** (a rhythm since 2026-10-20, from play): the next link pressed
-  in the **sweet spot** of the window is a **true link** -- 20% more damage, 4
-  more frames of freeze. The window is the chain's 26 frames counted from the
+  in the **sweet spot** of the window is a **true link** -- 30% more damage, 4
+  more frames of freeze, and every number it makes is a **"!" number**
+  (`sim::special`). A link held on into a finisher is the finisher, and is not
+  a true link. The window is the chain's 26 frames counted from the
   moment he may act again (a landed link's earliest cancel, a whiffed one's
   end), and the sweet spot is `Beat, falls at` a third of the way along it,
   `Beat, lasts` 6 frames wide -- **the same frames for every weapon**: a slow
