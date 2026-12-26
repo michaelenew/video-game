@@ -1,64 +1,73 @@
-# From the top of the waterfall to the second click: the plan
+# From the top of the waterfall to the first hunt: the plan
 
-Systems, 2026-12-26, for the owner's words in [direction.md](direction.md). **A plan; nothing of it is built.** Times are what we aim at, and are
-guesses until somebody plays it. "Today" was read in the code at 3c43d743.
+Systems, 2026-12-26, second version, for the owner's words in [direction.md](direction.md), "challenge courses, not one click at a time". It
+replaces the first version (one click, then a second), which is dropped. **A plan; nothing of it is built**, except the choice at the camp, under way.
+Times are aims, and guesses until somebody plays.
 
-**In short: about ten minutes, eight short steps, one new thing in each.** Most of the parts exist. What is missing is a class that has only one of
-its clicks, five people to choose between, a lesson that says one thing at a time, and a hunt small enough for one click.
+**In short.** You choose a class and have all of it. In a yard by the town gate you break targets against a clock: a course for each click, then one
+that puts them together. Then a small hunt. About ten minutes, and the courses are there to come back to.
 
 ## What the player goes through
 
-| | At | What happens | The one new thing | Lasts |
-| --- | --- | --- | --- | --- |
-| 1 | 0:00 | Over the edge of the hole into daylight. The camp is in view; the captain calls you over | people | 40 s |
-| 2 | 0:40 | The captain's few lines (script.md, scene 4). Five hunters at their work; walk up to one, one line each | what a class is | 90 s |
-| 3 | 2:10 | Confirm once. You are that class, with **one click**. "Good. We move before dark." The screen goes dark; two words say time has passed | your weapon | 15 s |
-| 4 | 2:25 | You stand in the town's square, the gate open ahead. Seven seconds on, in a yard beside the road, is the hunter you chose, with a post to hit | that click, tapped: land it three times | 20 s |
-| 5 | 2:45 | The same click, the one other thing it does best (held, or in the air) | the same click, a second way: land it once | 30 s |
-| 6 | 3:15 | The post swings, slowly, and you can see it coming | dodge it, then hit it: twice | 40 s |
-| 7 | 4:00 | "There's one small one over the river. It's yours." You can see it from the yard; six seconds' walk | hunting something alone | 3 to 4 min |
-| 8 | 7:45 | It falls. Your hunter walks up: "Now you're ready for this." **The second click**, there on the spot. Land it once, then one click after the other | the second click | 60 s |
+| | At | What happens | Lasts |
+| --- | --- | --- | --- |
+| 1 | 0:00 | Over the edge of the hole, the camp in view, the captain's few lines | 40 s |
+| 2 | 0:40 | Walk up to one of five hunters, one line each; confirm once. You are that class, whole | 90 s |
+| 3 | 2:10 | Dark screen; the town's square, the gate open ahead; the yard seven seconds on | 25 s |
+| 4 | 2:35 | **Course one, the first click.** Your hunter: "Break those. Left click." Targets stand up; your first step starts the clock; the last target stops it. Your time, and the hunter's time to beat | 10 to 30 s a run, about 90 s with a second go |
+| 5 | 4:05 | **Courses two and three**, the other two clicks. The next stands up as soon as the last is done | 3 min |
+| 6 | 7:05 | **Course four, together**: targets that need one click after another | 90 s |
+| 7 | 8:35 | "There's one over the river. It's yours." The small hunt, about a minute, with the whole class | 90 s |
 
-At 9 minutes the lesson is over and the valley is open. The third click, the keys and the ability are for later hunts.
+**Rules.** One line on the screen: what breaks these, and the button. A clock, your best and the hunter's time; nothing else. One key starts the course again
+at once, from anywhere in it. Nothing is locked: walk past, or leave a course half done. **You never fail one**: slow is still done.
 
-**Rules.** One line on the screen at a time: what to do, and the button. A step is done when you do it, and the next line comes at once. No list and no
-score. Nothing is locked: walk past the yard and the hunt is there, whatever step you were on. Knocked out, you wake at the gate and the animal is
-waiting; nothing before it is repeated.
+## A course is a table
 
-## Which click first, which second (a proposal: feel is the owner's)
+The yard has fixed furniture: a few blocks, a wall, a lane, something high. A course is only a list of targets standing in it, so a new one costs lines,
+not ground. A target is: where it stands, how high; **what breaks it**; and how many blows.
 
-The first must be able to win a fight alone. The second should do what the first cannot.
-
-| Class | First | Second | Why | To be measured first |
-| --- | --- | --- | --- | --- |
-| Champion | left, **sword** | right, **spear** | close and quick, then reach. The script says "you'd start with the sword" | nothing doubtful |
-| Shadow Reaver | left, **Reave**, a dashing cut | middle, **thrown blades** | in and out, then from afar. The shadow (right) is the hard idea, so it is last | nothing doubtful |
-| Elementalist | middle, **fire pillar** | left, **raise a stone** | a stone alone may not win a fight, and fire does. But stones are who they are | can stones alone win? If so, stone first |
-| Blood mage | left, **Rend**, a quick rake | middle, **black spike** | a quick blow, then a blow from the ground | nothing doubtful |
-| Dual mage | left, **dark** | right, **light** | one hand, then the other | does one hand alone overfill its bar and hurt them? |
-
-One click means all of that button, tapped, held or in the air. Move, jump, crouch and dodge are always there. The other two clicks, `Q`, `E`, `F`,
-`R` and the ability do nothing, and their tiles are not drawn.
-
-## What there is today, and what is missing
-
-| Piece | Today | Missing |
+| Kind of target | Breaks to | Teaches |
 | --- | --- | --- |
-| The recruit | wakes in the pit with one click; the menu's PLAY starts there | -- |
-| Taking a class | works: a rock at the top of the climb, keys 1 to 5, `X` (`World::stepped_up`). Gives the **whole** class | five people in place of the rock and the list; one click |
-| Some of a class's buttons | the recruit's buttons are already sifted in the simulation (`Carry::press`) | the same sieve for a class |
-| Going to the town | the word exists and keeps kit and companion (`Destination::Valley`) | it is another map: it must be loaded behind the dark screen, without a freeze |
-| A teacher | five class halls: 10 or 11 rooms, 23 to 37 tasks each, with a post and a check for every move | one line at a time; three steps, not thirty. The checks and the swinging post are reused |
-| The town | Hearth, whole; nobody lives in it | a yard, and a hunter standing in it |
-| A small hunt | nothing small: the nearest is a pack of six and a Big One | one small animal for one click |
-| A win keeps what you have | mended: a won hunt keeps the kit | the win must give the click |
+| Straw | anything | getting there fast |
+| Marked | one named click, or one named use of it (held, in the air) | that move; its colour says which click |
+| Heavy | several blows | staying on it |
+| Mending | several blows **close together**: wait, and it is whole again | combinations |
+| In order | this click, then that one | which goes into which |
 
-**Where it is kept, and the bytes: none new.** A fighter's six-byte kit has three bits (the recruit's salves) that mean nothing once a class is taken. They
-become "which clicks you have". They are in the saved state and in its check sum already, and two machines agree. Which step of the lesson you are on is kept beside
-the game, as the halls' tally is. A class taken any other way (the menu, versus, the halls) is whole, as now, so no recorded fight moves.
+**How it works in the game.** A target is one of the small bodies (`critter`) that every move of every class already strikes, and the blow already carries which class
+and move it came from; so "breaks only to" is one question in one place, and no move is touched. The clock is the one jump courses have (`course::Run`):
+frames counted in the simulation, so a time is exact to a sixtieth of a second, the same on two machines, and a recording plays back to the same time.
+**New bytes: none** expected (32 small bodies and a 12-byte run a fighter are there, unused in a yard); the first step proves it.
 
-**Saving.** Nothing of the story is saved today: close the game at minute nine and you start in the pit. I would save three things (class, clicks,
-hunt won) and have PLAY put you back in the town. It is the last step below, and I think it is needed before anybody outside is sent a link.
+## The first set: twenty
+
+| | First | Second | Third | Together |
+| --- | --- | --- | --- | --- |
+| Champion | **Sword**: six close, two of them above your head | **Hammer**: three heavy ones, then a cluster for the held slam | **Spear**: a line down the lane, one high for the leap | mending dummies: sword, sword, hammer; then spear to the far one |
+| Shadow Reaver | **Reave**: posts a dash apart, one from the air | **Blades**: far and high ones | **Shadow**: some behind a wall, where only the shadow gets | mark with blades, finish with a cut |
+| Elementalist | **Stone**: raised under them, then a line for the held one | **Fire**: clusters, and one you must be in the air for | **Wind**: near for the small ball, a row for the grown one | wind through fire: breaks only to a burning gust |
+| Blood mage | **Red hand**: close ones, one held | **Spike**: only from blood on the ground | **Scythe**: a ring to sweep, a far one for the cast | cut to bleed it, then the spike |
+| Dual mage | **Dark** | **Light** | **Chain**: far ones, pulled in | dark and light by turns: the two bars stay level by themselves |
+
+The hunter's time is a scripted player's honest run, not a guess: it must finish every course, or the course is wrong (a test holds it). It is set so that a
+second or third try beats it. The Dual mage's first two courses must be short enough that one hand does not burn her; the same player measures that.
+
+## Best times, and saving
+
+Kept per class and course, beside the trophies: a file on the desk, the browser's own store on the page. Shown: this run, your best, the hunter's.
+The same record keeps the class you chose, so PLAY takes you back to the town. Only a frame that every machine agrees on is written. Later, if it is
+wanted: your best run as a ghost to race, which costs little because a run is a list of buttons.
+
+## What becomes of the class halls
+
+**Kept:** their checks (a question for nearly every move of every class), which are what "held", "in the air" and "one into the next" are asked with; and the
+halls themselves, in the menu, as reference. **Dropped from the new player's way:** the ten-room walk, the lists, the counts. Their advanced rooms
+(five or so a class) are the ready list for the next courses.
+
+## Hunt
+
+It stays, with the whole class. Creature's plated flasher at twice its health was measured with one click; with all three it will fall faster, so it is measured again.
 
 ## The places (Underfall)
 
@@ -68,7 +77,7 @@ Measured today; pictures in `places/today_*.jpg`. Everybody walks 7 m a second, 
 | --- | --- | --- | --- | --- |
 | 1 | **The camp** by the climb-out (`bowl::CAMP`) | bare grass, 33 m off, behind a boulder and beside a tall pine | see below | 5 s |
 | 2 | **Where you appear** | Hearth's square, looking down the street at the open gate. It serves as it is | nothing | -- |
-| 3 | **The yard** | meadow, just outside that gate, beside the road | a low fence 14 by 14 m, open to the road; the post's mark, the hunter's, yours; a rack, a bench, straw | 44 m, 7 s |
+| 3 | **The yard** (to be larger now: see "What I need") | meadow, just outside that gate, beside the road | a low fence 14 by 14 m, open to the road; the post's mark, the hunter's, yours; a rack, a bench, straw | 44 m, 7 s |
 | 4 | **The hunt** | the South Bank, a level strip 110 by 40 m over a shallow river, seen from the yard; six gnawers and a Big One roam it and come at you 12 s from the square | the animal's mark and yours; the gnawers absent; a proper footbridge (today a pink slab) | about 40 m, 6 s |
 
 **The way is one line:** street, gate, yard, bridge, hunt. Nobody walks back. The three legs are 13 s of walking in all.
@@ -97,27 +106,17 @@ Each is offered with pictures from the player's camera and walked by every mover
 
 ## What I need
 
-**From Underfall:** (1) the camp by the climb-out (`CAMP` is already marked, 33 m from it): a captain's spot and five spots, 4 m or more apart, each seen from
-the captain's; (2) the yard in Hearth: a flat 12 m by 12 m near a gate, a spot for the hunter, the post and you; (3) the small hunt's ground, at most
-150 m from that gate: open, flat, about 30 m across; and where you wake if you fall.
-
-**From Creature:** which animal. One, alone. Waist to chest high; one attack, seen coming for at least half a second; a careful beginner wins with any one of the five first clicks in two to
-three minutes; three mistakes do not kill. My first thought is one gnawer grown larger, or one of the bred animals that already walks well.
-
-**From Look:** six people who look like what they do; the hunters can stand in the classes' own bodies at once.
-
-**From the owner, when there is something to play:** the click order above; and whether the town is Hearth or Harrowgate (the map says one, the script the other).
-Two older notes say no class's tools are ever locked (`opening.md` section 3, `level-design.md` L6); the newer words here replace them for this hour, and I will say so there.
+**From Underfall:** the yard larger: about 40 by 30 m of flat ground beside the gate, its furniture one table (a wall to go round, two blocks at 1.5 and 3 m, a
+20 m lane, a post 6 m high), open to the road; a spot for the hunter and one where a run starts. The camp, square and hunt as agreed.
+**From Creature:** the flasher as agreed, measured again with whole classes. **From Look:** targets that say at a glance what breaks them, by shape as well as colour.
+**From the owner:** play the Champion's four when they stand, before the other sixteen are laid out. And the town's name.
 
 ## Build order, two workers at most
 
 | | What | Proof |
 | --- | --- | --- |
-| 1 | A class with one click, then two, in the simulation; the scripted hunter plays all five with one click against a small animal | a table: won or lost, and how long |
-| 2 | The word that takes a class at the camp goes on to the town | no freeze: the load timed on the desk and in the page |
-| 3 | The choice: walk up, one line, confirm. Stand-in people | blind walkers find it and choose |
-| 4 | The three lesson steps in the yard | each step's time, by walker |
-| 5 | The hunt, and the second click given on the kill | from the lip to the second click without help; the whole clock |
-| 6 | Saving | close, open, still there |
-
-1 and 3 can start now and need nobody. Each step is offered when it works. Then people, not walkers: whether it feels gradual is a thing only they can say.
+| 1 | The camp's choice (under way) | walked, timed, pictures |
+| 2 | The course: targets, clock, restart, the hunter's time; the Champion's four, on a stand-in yard, behind `--course` | a film; the scripted player's times; the owner plays |
+| 3 | From the choice to the town and the yard | the load timed, on the desk and in the page |
+| 4 | The other sixteen; best times and saving | the player finishes all twenty |
+| 5 | The hunt; the whole way from the lip | the whole clock |
