@@ -380,6 +380,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "how many points of a way the water is asked at: a sampling count, budgeted",
     ),
     (
+        "const KEPT_WITHIN: Fx = Fx::from_int(32)",
+        "how near a thing that moves stops an answer being remembered (`breed::girth::Lain`): it changes what is worked out again and never what is answered",
+    ),
+    (
+        "const READ_PAST: Fx = Fx::from_int(2)",
+        "how far past a body `Place::out_of` reads, for the same memory: a bound on that code, not a distance in the game",
+    ),
+    (
         "const BEAT: i32 = 32",
         "the unit of a three-bit clock in the snapshot (`breed::girth::Round`): its packing",
     ),
