@@ -12034,3 +12034,15 @@ round the root that show. Judged in the High Plane's light only, not in the
 dark of the Underfall.
 
 **Verdict** open; not played by a hand.
+
+## 2026-12-26 — The quarry's tail: the end of its line
+
+With an iron still fast, the tail reached the end of its line and ran on the
+spot until its wind was gone, some ten seconds (seen by Engine in the ride down
+the trial line). Now it pulls up over the last of the line (`QuarryStops`, as
+when its lines are cut) and stands and fights there with the iron still in it;
+with its wind already gone it goes under. It does not tear loose again with less
+line left than it needs to pull up in from a full run (13 m). Held by
+`an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights`.
+Not done: what an iron is worth to a crew once it has pulled up there; its wind
+does not tire while it stands.

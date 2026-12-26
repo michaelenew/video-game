@@ -1470,6 +1470,16 @@ impl Way {
     fn done(self) -> bool {
         self.line != 0 && self.far.add(fx(1, 100)) >= heave::length(self.line)
     }
+
+    /// Is there too little of its line left to pull up in from `pace` metres a
+    /// second? Never, on no line.
+    fn runs_out(self, pace: Fx) -> bool {
+        let stops = pace
+            .mul(Fx::from_int(t::quarry_stops()))
+            .mul(crate::DT)
+            .mul(fx(1, 2));
+        self.line != 0 && heave::length(self.line).sub(self.far) <= stops
+    }
 }
 
 /// The most it goes at on a line with people over it, whatever the knob says:
@@ -1566,9 +1576,11 @@ pub fn step(
     for o in tail.open.iter_mut() {
         *o = o.saturating_sub(shuts);
     }
-    // **An iron in it, and nothing holding it: it tears loose and runs.**
+    // **An iron in it, and nothing holding it: it tears loose and runs**, with
+    // line left to run along. At the end of it it stands and fights.
     if lines.fast > 0
         && tail.wind > 0
+        && !tail.way.runs_out(t::quarry_runs())
         && matches!(
             tail.now.doing,
             Doing::Loom
@@ -1584,8 +1596,13 @@ pub fn step(
     let f = tail.now.frame;
     match tail.now.doing {
         Doing::Run => {
-            if lines.fast == 0 {
-                // Both lines gone: it pulls up, turns and fights again.
+            let ends = tail.way.runs_out(tail.speed());
+            if ends && tail.wind == 0 {
+                // Spent, and nowhere left to run on to.
+                tail.turn_to(Doing::Sinks);
+            } else if lines.fast == 0 || ends {
+                // Both lines gone, or its own at an end: it pulls up, turns
+                // and fights again.
                 tail.turn_to(Doing::Loom);
                 tail.rests = t::quarry_stops().clamp(0, u16::MAX as i32) as u16;
             } else if tail.wind == 0 && tail.rests == 0 && tail.beat().is_none() {
