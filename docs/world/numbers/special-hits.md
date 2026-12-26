@@ -39,3 +39,15 @@ should it do more damage just because you switched weapons."
 **What follows from that (the coordinator's reading):** a "!" needs a cause
 the player registers without being told; the Elementalist's are for things
 combined (a structure set alight, then struck with), not for timing.
+
+## What a "!" is (the owner, 2026-12-26, later)
+
+"I think the point of ! Is that you did something meaningful in your class,
+and the typical effect is going to be a little more damage plus maybe some
+other effect. Yes, elementalist combined things should do more damage."
+
+So: a "!" is per class, for the thing that class is about, and it is worth
+a little more damage and sometimes something else besides. The
+Elementalist's are her combined things (a structure alight, then struck
+with), and those do more damage. Row 10 above stays refused; her combined
+hits are asked of Systems as a list, the flaming structure first.
