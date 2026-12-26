@@ -11842,7 +11842,7 @@ them (0.2 of a turn, 30 frames) and comes back up. Stepped off on the side it
 leaves, dodged, or jumped near its end. One and two hunters never see it. No new
 byte: it is two more values of what it is doing.
 
-**Two are light.** A second hunter now adds 0.4 of its health (`QuarrySecond`),
+**Two are light.** A second hunter now adds 0.7 of its health (`QuarrySecond`),
 each one after 1 as before. It hastes by 0.6 a hunter, up from 0.3.
 
 Forty hunts each: won, seconds (all hunts), down at the end of a win.
@@ -11853,13 +11853,13 @@ Forty hunts each: won, seconds (all hunts), down at the end of a win.
 | 1 | normal | 11, 68 s | the same |
 | 1 | heedless | 0, 28 s | the same |
 | 2 | beginner | 0, 48 s | 0, 48 s |
-| 2 | normal | 17, 81 s, 0.3 | 28, 72 s, 0.3 |
-| 2 | heedless | 0, 35 s | 1, 34 s |
+| 2 | normal | 17, 81 s, 0.3 | 26, 77 s, 0.4 |
+| 2 | heedless | 0, 35 s | 0, 34 s |
 | 3 | beginner | 0, 55 s | 0, 44 s |
-| 3 | normal | 35, 72 s, 0.7 | 24, 70 s, 1.0 |
-| 3 | heedless | 1, 39 s | 1, 33 s |
+| 3 | normal | 35, 72 s, 0.7 | 20, 74 s, 0.9 |
+| 3 | heedless | 1, 39 s | 0, 33 s |
 | 5 | beginner | 0, 60 s | 0, 46 s |
-| 5 | normal | 40, 49 s, 0.4 | 36, 59 s, 1.8 |
+| 5 | normal | 40, 49 s, 0.4 | 35, 61 s, 1.9 |
 | 5 | heedless | 11, 40 s | 1, 37 s |
 
 For three and five regular players the roll is 45 to 50 per cent of what hurts
@@ -11870,6 +11870,9 @@ them, the sweep 30 to 33, the slam's body 14 to 22.
   it, and three regulars won 9 of 40 with the roll doing no harm at all.
 - Rolling after 50 frames with 160 damage: three and five regulars won 1 and 0.
 - The roll for two: regulars won 15 to 20 of 40, and heedless two still won 3.
+- A second hunter adding 0.4 instead: regulars better (two 28, three 24, five
+  36 of 40), but a heedless two and three each won one. Not kept: a heedless
+  crew losing comes first. It is one knob if that is the wrong order.
 - Longer lying down (200 frames) for everyone: heedless five won 14 of 40.
 - Less health for each hunter after the second (`QuarryMore` 0.7): no beginner
   wins, and heedless five won 5.
@@ -11877,9 +11880,9 @@ them, the sweep 30 to 33, the slam's body 14 to 22.
   crew.
 
 **Not right.** Beginners at five still win none: they die in about 46 s with a
-third of its health gone, and did so before the roll too. A heedless crew of two,
-three or five still wins one hunt in 40. Five regulars are at the top of the 60
-to 90 per cent wanted.
+third of its health gone, and did so before the roll too. A heedless five still
+wins one hunt in 40. Three regulars win half, under the 60 per cent wanted; two
+win 26, not the 29 they had before the growth. Five are at 88, near the top.
 
 **Verdict** open; not played by a hand. The roll has no sound, and has not been
 looked at in pictures.
