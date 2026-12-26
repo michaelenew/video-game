@@ -28,8 +28,9 @@ use sim::heave::{self, Heave, Moving};
 /// is a plane, fine by a crossing, where it sags as it settles.
 const COARSE: (f32, usize) = (1.25, 1);
 const FINE: (f32, usize) = (0.6, 3);
-/// How far past a crossing's flat and its ease a plate's cells still sag.
-const SAGS: f32 = 14.0;
+/// How far along the line from its middle a plate's ground reaches: what of
+/// a crossing's ease (where alone it sags) it may lie on.
+const REACHES: f32 = 8.0;
 /// How much of the line one mesh draws, in metres.
 const STRETCH: f32 = 18.0;
 /// How deep the dark topsoil goes down a side, and the earth under it.
@@ -38,6 +39,9 @@ const EARTH: f32 = 1.5;
 /// The rows of vertices down a side: each band has its own two, so its colour
 /// does not run into the next.
 pub const ROWS: usize = 6;
+
+/// How far a side's normal leans up from level.
+const LEAN: f32 = 0.45;
 
 /// No plate: ground that never moves.
 pub const STILL: u32 = u32::MAX;
@@ -229,7 +233,8 @@ impl Plan {
             .iter()
             .map(|p| {
                 heave::crossings(line).iter().any(|c| {
-                    (p.along - c.at as f32 / 100.0).abs() < c.half as f32 / 100.0 + ease + SAGS
+                    let past = (p.along - c.at as f32 / 100.0).abs() - c.half as f32 / 100.0;
+                    past > -REACHES && past < ease + REACHES
                 })
             })
             .collect();
@@ -490,7 +495,10 @@ impl Sheet {
                     } else {
                         (q, r)
                     };
-                    [-(e[2] - d[2]), 0.0, e[0] - d[0]]
+                    // Leant up, or a face turned from the sun is all the
+                    // sky's blue and reads black.
+                    let (x, z) = (-(e[2] - d[2]), e[0] - d[0]);
+                    [x, LEAN * x.hypot(z), z]
                 }
             };
             for i in [a, b, c] {
@@ -510,11 +518,52 @@ impl Sheet {
     }
 }
 
+/// How one plate stands on a frame.
+#[derive(Clone, Copy)]
+enum Top {
+    /// A plane, as every plate away from a crossing is: its height at its
+    /// square's site and its rise a metre east and south.
+    Flat { at: [f32; 3], x: f32, z: f32 },
+    /// Sagging by a crossing: asked point by point.
+    Sags(Moving),
+}
+
+impl Top {
+    fn of(m: Moving, sags: bool, site: (Fx, Fx)) -> Top {
+        if sags {
+            return Top::Sags(m);
+        }
+        /// Far enough apart that the fixed point's last bit is nothing.
+        const APART: i32 = 2;
+        let (x, z) = site;
+        let step = Fx::from_int(APART);
+        let h = |x: Fx, z: Fx| m.at(x, z).raw() as f32 / 65536.0;
+        let here = h(x, z);
+        Top::Flat {
+            at: [metres(x) as f32, here, metres(z) as f32],
+            x: (h(x.add(step), z) - here) / APART as f32,
+            z: (h(x, z.add(step)) - here) / APART as f32,
+        }
+    }
+
+    fn at(&self, px: f32, pz: f32) -> f32 {
+        match *self {
+            Top::Flat {
+                at: [sx, h, sz],
+                x,
+                z,
+            } => h + (px - sx) * x + (pz - sz) * z,
+            Top::Sags(m) => m.at(fx(px), fx(pz)).raw() as f32 / 65536.0,
+        }
+    }
+}
+
 /// **Where every plate is between two simulated frames.**
 #[derive(Default)]
 pub struct Lifts {
-    then: Vec<Option<Moving>>,
-    now: Vec<Option<Moving>>,
+    then: Vec<Option<Top>>,
+    now: Vec<Option<Top>>,
+    settled: Vec<bool>,
     /// How far from `then` to `now` the picture is.
     pub alpha: f32,
 }
@@ -524,15 +573,21 @@ impl Lifts {
     /// record and the frame number of each.
     pub fn ask(&mut self, plan: &Plan, then: (Heave, u32), now: (Heave, u32), alpha: f32) {
         self.alpha = alpha;
-        for (list, (heave, frame)) in [(&mut self.then, then), (&mut self.now, now)] {
-            list.clear();
-            list.extend(plan.plates.iter().map(|p| {
-                let (x, z) = heave::small_site(p.square.0, p.square.1);
-                if heave.line != plan.line {
-                    return None;
-                }
-                heave.under(frame, x, z)
-            }));
+        self.then.clear();
+        self.now.clear();
+        self.settled.clear();
+        for (k, p) in plan.plates.iter().enumerate() {
+            let site = heave::small_site(p.square.0, p.square.1);
+            let under = |(heave, frame): (Heave, u32)| {
+                (heave.line == plan.line)
+                    .then(|| heave.under(frame, site.0, site.1))
+                    .flatten()
+            };
+            let (a, b) = (under(then), under(now));
+            self.settled
+                .push(a.is_some_and(|a| a.settled()) && b.is_some_and(|b| b.settled()));
+            self.then.push(a.map(|m| Top::of(m, plan.fine[k], site)));
+            self.now.push(b.map(|m| Top::of(m, plan.fine[k], site)));
         }
     }
 
@@ -543,20 +598,20 @@ impl Lifts {
 
     /// Is plate `k` anywhere else than it was, or about to be?
     pub fn moving(&self, k: u32) -> bool {
-        match (&self.then[k as usize], &self.now[k as usize]) {
-            (None, None) => false,
-            (Some(a), Some(b)) => !(a.settled() && b.settled()),
-            _ => true,
-        }
+        let k = k as usize;
+        (self.then[k].is_some() || self.now[k].is_some()) && !self.settled[k]
     }
 
     /// How high plate `k` stands over the ground at a map point.
     pub fn at(&self, k: u32, x: f32, z: f32) -> f32 {
-        let at = |m: &Option<Moving>| {
-            m.map_or(0.0, |m| m.at(fx(x), fx(z)).raw() as f32 / 65536.0)
-        };
-        let (a, b) = (at(&self.then[k as usize]), at(&self.now[k as usize]));
-        a + (b - a) * self.alpha
+        let k = k as usize;
+        let at = |t: &Option<Top>| t.map_or(0.0, |t| t.at(x, z));
+        let now = at(&self.now[k]);
+        if self.settled[k] {
+            return now;
+        }
+        let then = at(&self.then[k]);
+        then + (now - then) * self.alpha
     }
 }
 
@@ -669,5 +724,43 @@ mod tests {
         assert!(asked > 20_000);
         assert!(high > 3.0);
         assert!(off * 1000 <= asked, "{off} of {asked} off, worst {worst}");
+    }
+
+    /// What a frame of drawing costs: `-- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn cost() {
+        let mut w = World::heave_range([Class::Champion; 2]);
+        let plan = Plan::new(w.heave.line);
+        let sheets: Vec<Sheet> = plan
+            .stretches
+            .iter()
+            .map(|c| Sheet::new(&plan, c))
+            .collect();
+        while w.frame < 900 {
+            idle(&mut w);
+        }
+        let mut lifts = Lifts::default();
+        let start = std::time::Instant::now();
+        for _ in 0..200 {
+            lifts.ask(&plan, (w.heave, w.frame - 1), (w.heave, w.frame), 0.5);
+        }
+        println!("asking {} plates: {:?}", plan.plates.len(), start.elapsed() / 200);
+        for s in &sheets {
+            let ground = vec![0.0; s.flat.len()];
+            let mut positions = vec![[0.0; 3]; s.flat.len()];
+            let mut normals = positions.clone();
+            let moving = s.plates.iter().filter(|&&k| lifts.moving(k)).count();
+            let start = std::time::Instant::now();
+            for _ in 0..200 {
+                s.raise(&lifts, [0.0; 3], &ground, &mut positions, &mut normals);
+            }
+            println!(
+                "{} vertices, {} triangles, {moving} plates moving: {:?}",
+                s.flat.len(),
+                s.indices.len() / 3,
+                start.elapsed() / 200
+            );
+        }
     }
 }

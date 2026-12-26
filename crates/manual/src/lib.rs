@@ -1258,7 +1258,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_DUEL=<level>",
-                "Have the sparring bot play player one as well, at that level, with the camera turning where it looks, from frame SHOT_DUEL_FROM on (from the start without it): two bots filmed from player one's own camera. A capture hook only, as SHOT_AT is.",
+                "Have the sparring bot play player one as well, at that level, with the camera turning where it looks, from frame SHOT_DUEL_FROM on (from the start without it), when SHOT_PRESS2 lets go of player two as well: two bots filmed from player one's own camera. A capture hook only, as SHOT_AT is.",
             ),
             e(
                 "SHOT_SLOW=<n>[,<from>]",

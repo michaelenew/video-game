@@ -9477,6 +9477,12 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
 /// real sequence rather than one fighter and a dummy. `SHOT_LOOK2` is its
 /// first pitch; it faces player one. Nothing when it is not set.
 fn shot_press2(w: &sim::World) -> Option<SimInput> {
+    // The bot's from there on (`shot_duel`), for both seats.
+    if platform::env("SHOT_DUEL").is_some()
+        && env_num("SHOT_DUEL_FROM").is_some_and(|from| w.frame >= from)
+    {
+        return None;
+    }
     type Plan = Option<(Vec<Step>, i16)>;
     static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
     let (steps, pitch) = PLAN
