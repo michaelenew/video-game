@@ -1,5 +1,17 @@
 # Underfall lead -- status (ACTIVE: round 1 -- A: nothing traps, worker `untrap`; lures: three ideators at once, `lures-a/b/c`, brief docs/world/lures-brief.md, table docs/world/lures.md), worker on branch `untrap`; then B: eight lures)
 
+**The bowl, shaped and joined (2026-12-26, 8eabf9ff, NOT offered):** one map, the
+line b5de8cb7 in it. `-p sim` in full on db136d60: 2,582 passed, 2 failed, both
+walks in `shelf_run`, mended by Creature's 8eabf9ff and rerun (18 passed). The
+game cannot show it until the Look lead's branch `look22/joined` comes back: the
+renderer without it draws the bare roof. Then: pictures from the recruit's
+camera, full gate, fresh page load, offer. **Known loss for the offer:** from the
+mountain's foot nobody sees three seconds of the quarrel any more (0 of 20; it
+was 3). Weak: the west half nearly flat, the view north from the new hole bare,
+the west wall the evenest stretch. Camp and climb-out cost 63 to 65 us a step
+(the animals' `way_round`; told Engine). Waiting: Shelf moves the bones off the
+cart's line. How to move a swell: `docs/world/bowl32/README.md`.
+
 **Built (offered 2026-12-07, e956074):** the Lip -- the balcony (decision 0005) --
 as real ground on `--underfall`: the rock block 120 m over the lake, the way
 down (12 ledges, 9 m drops, a 12 m drop beside a slide wall, catch aprons),
