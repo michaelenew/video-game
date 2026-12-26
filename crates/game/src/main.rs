@@ -45,6 +45,7 @@ mod claimed;
 mod climblight;
 mod coat;
 mod contour;
+mod course_hud;
 mod cover;
 mod critters;
 mod crosshair;
@@ -104,6 +105,7 @@ mod pod_stopgap;
 mod pretty;
 mod profile;
 mod quarry;
+mod records;
 mod river;
 mod scale;
 mod scrape;
@@ -123,8 +125,6 @@ mod still;
 mod storey;
 mod stream;
 mod swing;
-mod course_hud;
-mod records;
 mod targets;
 mod tended;
 mod thorns;
@@ -353,6 +353,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // With `--quarry`, the quarry's tail goes along it, one player alone
         // with it unless another is asked for (`--p2`).
         if opts.flag("--quarry") {
+            // `--ride`: up at once with the cart fast to it, the ride along
+            // the line with everybody lashed (`World::quarry_ride_on_the_line`).
+            if opts.flag("--ride") {
+                return World::quarry_ride_on_the_line(sim::class::MOVERS);
+            }
             let mut w = World::quarry_on_the_line([one, two]).seated(2);
             if opts.value("--p2").is_none() {
                 w.players[1].health = 0;
@@ -1208,7 +1213,11 @@ impl Default for Sim {
         // world with a player's.
         // The menu walks from a versus stage into the valley on a frame: its
         // map is asked for now, where the run is loading anyway (`sim::lazy`).
-        sim::lazy::load_valley();
+        // A link straight to a challenge course asks for no map: there is
+        // none under it.
+        if !opts.flag("--course") {
+            sim::lazy::load_valley();
+        }
         let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
@@ -2935,6 +2944,15 @@ impl Look {
         let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
         // The quarry lies toward +z of whoever hunts it.
         let ahead = match () {
+            // Down the line, at what tows them.
+            _ if opts.flag("--heave") && opts.flag("--ride") => -0.42,
+            // Down the course, from its start mark.
+            _ if opts.flag("--course") => {
+                let number = opts.value("--course").and_then(sim::targets::named);
+                let ahead = sim::targets::course(number.unwrap_or(0)).facing();
+                let ahead = fx3(ahead);
+                ahead.z.atan2(ahead.x)
+            }
             _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,

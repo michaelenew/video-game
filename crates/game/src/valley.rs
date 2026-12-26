@@ -324,7 +324,8 @@ pub fn credit_due(
 /// standing in a seam -- where it leads and what it is waiting for. Empty
 /// outside the valley. Pure, so it is tested without a window.
 pub fn text(w: &sim::World, me: usize) -> String {
-    if !w.valley.on {
+    // The training yard says its own words (`course_hud`).
+    if !w.valley.on || w.standing_course().is_some() {
         return String::new();
     }
     // Where this machine's fighter stands: during a chase the world's frame

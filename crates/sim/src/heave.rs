@@ -352,13 +352,31 @@ impl Laid {
     /// nearest of the whole line, so a line that comes back past a plate does
     /// not move it. None past `reach`, or past the line's end.
     fn off(&self, x: i64, z: i64, reach: i64) -> Option<Off> {
+        self.off_in(x, z, reach, 0..self.count())
+    }
+
+    /// [`Laid::off`], asked of the line from one place along it to another.
+    fn between(&self, x: i64, z: i64, reach: i64, (from, to): (i64, i64)) -> Option<Off> {
+        let step = |s: i64| (s.div_euclid(STEP).max(0) as usize).min(self.count() - 1);
+        self.off_in(x, z, reach, step(from)..step(to) + 1)
+            .filter(|at| at.s > from && at.s < to)
+    }
+
+    fn off_in(&self, x: i64, z: i64, reach: i64, steps: std::ops::Range<usize>) -> Option<Off> {
         let mut before = false;
-        for i in 0..self.count() {
+        let (mut next, end) = (steps.start, steps.end);
+        while next < end {
+            let i = next;
+            next += 1;
             let (a, b) = (&self.steps[i], &self.steps[i + 1]);
             let (px, pz) = (x - a.x, z - a.z);
             // Too far to matter: no root, no product.
-            if px.abs().max(pz.abs()) > reach + STEP {
+            let over = px.abs().max(pz.abs()) - reach - STEP;
+            if over > 0 {
                 before = false;
+                // A step is no longer than a step, so it takes this many more
+                // to come near.
+                next += (over / STEP) as usize;
                 continue;
             }
             let (dx, dz) = ((b.x - a.x) / 6, (b.z - a.z) / 6);
@@ -631,8 +649,13 @@ pub struct Heave {
     /// along the line, in [`HOLE_UNIT`]ths of a metre and one, in the order
     /// they came; nought is none. The ground there stays open.
     holes: [u16; HOLES],
+    /// **How far along each has been dragged** ([`Heave::open`]), kept as
+    /// `holes` is: from the one to the other the ground is a slot.
+    ends: [u16; HOLES],
     /// The frame the last of them opened.
     opened: u32,
+    /// What opened the last of them is still out of it.
+    out: bool,
 }
 
 /// How many holes a line may have. Past that it comes up without one.
@@ -649,7 +672,9 @@ impl Heave {
         passed: 0,
         gaps: [0; RING],
         holes: [0; HOLES],
+        ends: [0; HOLES],
         opened: 0,
+        out: false,
     };
 
     /// A head about to set out along line `line`, on frame `frame`. Lays the
@@ -664,6 +689,15 @@ impl Heave {
             passed: frame,
             ..Heave::NONE
         }
+    }
+
+    /// A head that has been `at` metres along for so long on `frame` that all
+    /// it broke is still. For a scene that begins there.
+    pub(crate) fn long_come(line: u8, at: Fx, frame: u32) -> Heave {
+        let ago = frame.wrapping_sub(1 << 12);
+        let mut h = Heave::begin(line, ago);
+        h.advance(ago, Some(at));
+        h
     }
 
     fn the_line(&self) -> Option<&'static Line> {
@@ -683,9 +717,10 @@ impl Heave {
         // Only where there is one, so a line without hashes as it did.
         if self.holes[0] != 0 {
             word(self.opened);
-            for h in self.holes {
-                word(h as u32);
+            for (h, e) in self.holes.into_iter().zip(self.ends) {
+                word(h as u32 | (e as u32) << 16);
             }
+            word(self.out as u32);
         }
     }
 
@@ -728,19 +763,86 @@ impl Heave {
         }
     }
 
-    /// **What it is under breaks out** `at` metres along, on `frame`: a hole
-    /// there, for good. Once for one place.
+    /// **What it is under is out of the ground** `at` metres along, on
+    /// `frame`. The first frame of that is a hole there, for good, once for
+    /// one place; and every frame after, till it goes under ([`Heave::shut`]),
+    /// the hole is dragged along to wherever it has got to.
     pub fn open(&mut self, at: Fx, frame: u32) {
         let kept = (at.raw() as i64 * HOLE_UNIT / ONE + 1).clamp(1, u16::MAX as i64) as u16;
         let n = self.holes.iter().take_while(|&&h| h != 0).count();
-        // One that is dragged along with its root out asks at every step of the
-        // way: the hole it is in is that hole still.
+        if self.out && n > 0 {
+            self.ends[n - 1] = self.ends[n - 1].max(kept);
+            return;
+        }
+        // One that comes up beside its last comes up out of the ground that is
+        // open already.
         let apart = (2 * t::heave_hole_wide().raw() as i64 * HOLE_UNIT / ONE) as u16;
-        if n == HOLES || n > 0 && kept.abs_diff(self.holes[n - 1]) < apart {
+        if n == HOLES || n > 0 && kept.abs_diff(self.ends[n - 1]) < apart {
             return;
         }
         self.holes[n] = kept;
+        self.ends[n] = kept;
         self.opened = frame;
+        self.out = true;
+    }
+
+    /// It is under the ground again: where it comes up next is a new hole.
+    pub fn shut(&mut self) {
+        self.out = false;
+    }
+
+    /// Could this be `before`, later on: the same line, with every hole it had
+    /// where it was and dragged no less far?
+    pub fn comes_of(&self, before: &Heave) -> bool {
+        let had = before.holes();
+        self.line == before.line
+            && (self.holes() == had || self.holes() == had + 1)
+            && self.holes[..had] == before.holes[..had]
+            && (0..had).all(|i| self.ends[i] >= before.ends[i])
+            && (0..had.saturating_sub(1)).all(|i| self.ends[i] == before.ends[i])
+    }
+
+    /// **The end of the slot that was dug since `before`**, if one was: its
+    /// middle on the map, and how far round it the ground has changed.
+    pub fn dug_since(&self, before: &Heave) -> Option<(Fx, Fx, Fx)> {
+        let n = self.holes().checked_sub(1)?;
+        let from = match before.ends[n] {
+            0 => self.holes[n],
+            e => e,
+        };
+        if self.ends[n] == from {
+            return None;
+        }
+        // It changes from its new end back over the ramp the old one had, no
+        // further back than the hole.
+        let first = (place_of(from) - knob(t::heave_slot_ramp())).max(place_of(self.holes[n]));
+        let half = (place_of(self.ends[n]) - first) / 2;
+        let (x, z) = point_at(self.the_line()?.laid(), first + half);
+        let reach = half + knob(t::heave_slot_wide()) + RIM;
+        let fx = |v: i64| Fx::from_raw(v as i32);
+        Some((fx(x), fx(z), fx(reach)))
+    }
+
+    /// **The slot from a hole to where it was dragged to**, at a map point.
+    /// Its floor comes up to the ground over a ramp at its end, which is
+    /// where what drags it is: so it is dug behind it, by nothing but how far
+    /// it has come, and wherever it is left it is walked out of. At the hole
+    /// it comes down out of the hole's own side.
+    fn slot(&self, laid: &Laid, i: usize, px: i64, pz: i64) -> Bowl {
+        let (from, to) = (place_of(self.holes[i]), place_of(self.ends[i]));
+        let wide = knob(t::heave_slot_wide()).max(ONE);
+        if to <= from {
+            return Bowl::NONE;
+        }
+        let Some(at) = laid.between(px, pz, wide + RIM, (from, to)) else {
+            return Bowl::NONE;
+        };
+        let ramp = knob(t::heave_slot_ramp()).max(ONE);
+        let share = mul(
+            eased((to - at.s) * ONE / ramp),
+            eased((at.s - from) * ONE / ramp),
+        );
+        Bowl::round(at.d, wide, knob(t::heave_slot_deep())).by(share)
     }
 
     /// Is a hole still opening on frame `now`?
@@ -777,41 +879,31 @@ impl Heave {
         }
         let laid = self.the_line()?.laid();
         let (px, pz) = (x.raw() as i64, z.raw() as i64);
-        let wide = (t::heave_hole_wide().raw() as i64).max(ONE);
-        let out = wide + RIM;
+        let wide = knob(t::heave_hole_wide()).max(ONE);
         let n = self.holes();
-        for (i, &h) in self.holes[..n].iter().enumerate() {
-            let (cx, cz) = hole_middle(laid, h);
-            let (dx, dz) = (px - cx, pz - cz);
-            if dx.abs().max(dz.abs()) >= out {
-                continue;
-            }
-            let d = (dx * dx + dz * dz).isqrt();
-            if d >= out {
-                continue;
-            }
-            let share = if i + 1 < n {
-                ONE
-            } else {
-                let over = (t::heave_hole_frames() as i64).max(1);
-                eased((now.wrapping_sub(self.opened) as i64).min(over) * ONE / over)
-            };
-            let bowl = eased((wide - d) * ONE / wide);
-            // Nought at the bowl's edge, one half way out over the rim, and
-            // nought again.
-            let r = ((d - wide / 2) * ONE / (out - wide / 2)).clamp(0, ONE);
-            let rim = 4 * mul(r, ONE - r);
-            let gone = eased((wide + WIPES - d) * ONE / (2 * WIPES));
-            return Some(Dug {
-                keeps: Fx::from_raw((ONE - mul(share, gone)) as i32),
-                by: Fx::from_raw(mul(
-                    share,
-                    mul(rim, t::heave_hole_rim().raw() as i64)
-                        - mul(bowl, t::heave_hole_deep().raw() as i64),
-                ) as i32),
-            });
-        }
-        None
+        (0..n)
+            .map(|i| {
+                let (cx, cz) = hole_middle(laid, self.holes[i]);
+                let (dx, dz) = (px - cx, pz - cz);
+                let hole = if dx.abs().max(dz.abs()) >= wide + RIM {
+                    Bowl::NONE
+                } else {
+                    let share = if i + 1 < n {
+                        ONE
+                    } else {
+                        let over = (t::heave_hole_frames() as i64).max(1);
+                        eased((now.wrapping_sub(self.opened) as i64).min(over) * ONE / over)
+                    };
+                    let d = (dx * dx + dz * dz).isqrt();
+                    Bowl::round(d, wide, knob(t::heave_hole_deep())).by(share)
+                };
+                hole.and(self.slot(laid, i, px, pz))
+            })
+            .find(|b| *b != Bowl::NONE)
+            .map(|b| Dug {
+                keeps: Fx::from_raw((ONE - b.gone) as i32),
+                by: Fx::from_raw((mul(b.rim, knob(t::heave_hole_rim())) - b.deep) as i32),
+            })
     }
 
     /// **Frames since a plate that begins at `s` along the line began**, on
@@ -1034,9 +1126,76 @@ pub fn extent(line: u8) -> ((Fx, Fx), (Fx, Fx)) {
     ((fx(b.0), fx(b.2)), (fx(b.1), fx(b.3)))
 }
 
+/// A knob in the wide numbers this is worked out in.
+fn knob(v: Fx) -> i64 {
+    v.raw() as i64
+}
+
+/// How far along the line a hole's kept place is.
+fn place_of(kept: u16) -> i64 {
+    (kept as i64 - 1) * ONE / HOLE_UNIT
+}
+
+/// **What is dug at a point**: how deep, how much of a rim there is, and how
+/// much of a plate's lift is gone.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Bowl {
+    deep: i64,
+    rim: i64,
+    gone: i64,
+}
+
+impl Bowl {
+    const NONE: Bowl = Bowl {
+        deep: 0,
+        rim: 0,
+        gone: 0,
+    };
+
+    /// `d` from the middle of one `wide` across its half and `deep`: sides
+    /// that are walked, the earth of it heaped in a low rim.
+    fn round(d: i64, wide: i64, deep: i64) -> Bowl {
+        let out = wide + RIM;
+        if d >= out {
+            return Bowl::NONE;
+        }
+        // Nought at the bowl's edge, one half way out over the rim, and
+        // nought again.
+        let r = ((d - wide / 2) * ONE / (out - wide / 2)).clamp(0, ONE);
+        Bowl {
+            deep: mul(eased((wide - d) * ONE / wide), deep),
+            rim: 4 * mul(r, ONE - r),
+            gone: eased((wide + WIPES - d) * ONE / (2 * WIPES)),
+        }
+    }
+
+    /// So much of it.
+    fn by(self, share: i64) -> Bowl {
+        Bowl {
+            deep: mul(self.deep, share),
+            rim: mul(self.rim, share),
+            gone: mul(self.gone, share),
+        }
+    }
+
+    /// Two that run into each other: the deeper, and no rim of the one across
+    /// the other.
+    fn and(self, other: Bowl) -> Bowl {
+        Bowl {
+            deep: self.deep.max(other.deep),
+            rim: mul(self.rim, ONE - other.gone).max(mul(other.rim, ONE - self.gone)),
+            gone: self.gone.max(other.gone),
+        }
+    }
+}
+
 /// Where a hole's middle is, on the map, from its place as it is kept.
 fn hole_middle(laid: &Laid, kept: u16) -> (i64, i64) {
-    let s = (kept as i64 - 1) * ONE / HOLE_UNIT;
+    point_at(laid, place_of(kept))
+}
+
+/// The line's point `s` along it, on the map.
+fn point_at(laid: &Laid, s: i64) -> (i64, i64) {
     let k = ((s / STEP) as usize).min(laid.count() - 1);
     let (a, b) = (&laid.steps[k], &laid.steps[k + 1]);
     let along = s - STEP * k as i64;
@@ -1061,6 +1220,12 @@ pub struct Dug {
 }
 
 impl Dug {
+    /// No hole there.
+    pub const NONE: Dug = Dug {
+        keeps: Fx::ONE,
+        by: Fx::ZERO,
+    };
+
     /// The ground's lift, where a plate would have it at `lift`.
     pub fn over(self, lift: Fx) -> Fx {
         lift.mul(self.keeps).add(self.by)
@@ -1177,6 +1342,8 @@ impl World {
             && quarry::breaks_out(tail)
         {
             self.heave.open(at, self.frame);
+        } else {
+            self.heave.shut();
         }
         let now = self.terrain();
         // The fighters first: one on a stone is found where the stone was.

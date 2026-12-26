@@ -768,9 +768,9 @@ mod host {
 
 use host::read_options;
 pub use host::{
-    announce, fault, fewer_pixels, load_cairns, load_replay, load_settings, load_times, load_trophies, log,
-    one_move_an_event, page_url, pointer_lock_lost, report_panics, save_cairns, save_replay,
-    save_settings, save_times, save_trophies, say, show_room,
+    announce, fault, fewer_pixels, load_cairns, load_replay, load_settings, load_times,
+    load_trophies, log, one_move_an_event, page_url, pointer_lock_lost, report_panics, save_cairns,
+    save_replay, save_settings, save_times, save_trophies, say, show_room,
 };
 
 /// A sheet a test draws, written where a person can look at it.

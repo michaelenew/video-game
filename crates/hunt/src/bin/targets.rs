@@ -3,6 +3,9 @@
 //!
 //!     cargo run --release -p hunt --bin targets
 //!     cargo run --release -p hunt --bin targets -- --trace 1
+//!
+//! `--save DIR` writes each good run as a replay the game plays back
+//! (`--replay`), and `wrong.replay`: the first sword target hammered.
 
 use hunt::course::{Skill, run};
 use sim::targetcourses::COURSES;
@@ -19,10 +22,20 @@ fn main() {
         .position(|a| a == "--trace")
         .and_then(|i| args.get(i + 1))
         .and_then(|v| v.parse().ok());
+    let save: Option<&String> = args
+        .iter()
+        .position(|a| a == "--save")
+        .and_then(|i| args.get(i + 1));
+    if let Some(dir) = save {
+        let _ = std::fs::write(format!("{dir}/wrong.replay"), wrong());
+    }
     println!("course      good   hunter  beginner   (frames good)");
     for (n, c) in COURSES.iter().enumerate() {
         let good = run(n, Skill::Good, 60 * 90);
         let new = run(n, Skill::Beginner, 60 * 240);
+        if let Some(dir) = save {
+            let _ = std::fs::write(format!("{dir}/{}.replay", c.slug), good.tape.to_text());
+        }
         let show = |t: Option<u32>| t.map_or("--".to_string(), seconds);
         println!(
             "{:8} {:>7} {:>8} {:>9}   {}",
@@ -63,4 +76,37 @@ fn main() {
             }
         }
     }
+}
+
+/// Walk up to the sword course's first target and hit it with the hammer:
+/// the replay of a wrong blow being answered.
+fn wrong() -> String {
+    use sim::input::Input;
+    let mut w = sim::World::yard([sim::Class::Champion], 0);
+    let mut tape = sim::replay::Tape::begin(&w, "hunt::targets");
+    let mut pressed = 0;
+    for _ in 0..360 {
+        let p = w.players[0];
+        let to = w.critters[0].body(w.critters.sp()).middle();
+        let d = to.sub(p.pos);
+        let aim = hunt::turns_to_aim(sim::math::atan2_turns(d.z, d.x));
+        let pitch = sim::aim::look_onto(p.pos, aim, p.aloft, p.clear, to);
+        let near =
+            sim::V3::new(d.x, sim::Fx::ZERO, d.z).flat_len().raw() < sim::Fx::ratio(18, 10).raw();
+        let bits = if !near {
+            Input::W
+        } else {
+            pressed += 1;
+            if (30..33).contains(&pressed) {
+                Input::MIDDLE
+            } else {
+                0
+            }
+        };
+        let input = Input::looking_at(bits, aim, pitch);
+        tape.record(w.frame, [input]);
+        w.advance([input]);
+    }
+    tape.finish(&w);
+    tape.to_text()
 }

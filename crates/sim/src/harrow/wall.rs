@@ -40,6 +40,8 @@ pub const RUNS: [Run; 7] = [
 ];
 /// Which of [`RUNS`] the gate is in.
 pub const GATE_RUN: usize = 2;
+/// The gate and its towers, along x: no batter before them.
+pub const GATE_FLANKS: (i32, i32) = (-8200, -4200);
 /// The gate's opening, along x, its height, and how deep its doors are set.
 pub const GATE: (i32, i32) = (-6900, -5500);
 pub const GATE_HEIGHT: i32 = 1500;
@@ -72,13 +74,20 @@ const fn tower(kind: Kind, run: usize, x: i32, half: i32, top: i32) -> Tower {
     }
 }
 
+const fn gate_tower(x: i32) -> Tower {
+    Tower {
+        proud: 100,
+        ..tower(Kind::Tower, 2, x, 650, 4000)
+    }
+}
+
 /// West to east.
 pub const TOWERS: [Tower; 8] = [
     tower(Kind::Tower, 0, -15000, 700, 3400),
     tower(Kind::Tower, 1, -11300, 700, 3400),
-    // The gate's pair.
-    tower(Kind::Tower, 2, -7550, 650, 4000),
-    tower(Kind::Tower, 2, -4850, 650, 4000),
+    // The gate's pair: nearly flush, so the doorway is not a slot.
+    gate_tower(-7550),
+    gate_tower(-4850),
     tower(Kind::Tower, 3, -900, 700, 3400),
     // Older than the rest, and round.
     tower(Kind::RoundTower, 4, 3600, 700, 3100),
@@ -89,28 +98,22 @@ pub const TOWERS: [Tower; 8] = [
 /// The broken tower's stumps: `(along from its middle, half, height)`.
 pub const STUMPS: [(i32, i32, i32); 2] = [(-400, 280, 3100), (380, 220, 2800)];
 
-/// **Buttresses**, between the towers: `(run, x, top)`.
-pub const BUTTRESSES: [(usize, i32, i32); 17] = [
-    (0, -13800, 2000),
-    (1, -12400, 2000),
-    (1, -10300, 2000),
-    (2, -9300, 2100),
-    (2, -8500, 2100),
-    (2, -3900, 2100),
-    (3, -2300, 2200),
-    (3, 300, 2400),
-    (4, 2000, 1800),
-    (4, 2800, 1800),
-    (4, 4800, 1800),
-    (4, 5600, 1800),
-    (5, 6800, 2000),
-    (5, 9300, 2000),
-    (6, 11300, 2000),
-    (6, 13900, 2000),
-    (6, 14500, 2000),
+/// **Buttresses**, between the towers, `(run, x)`: broad, stepped, leaning
+/// back into the wall.
+pub const BUTTRESSES: [(usize, i32); 10] = [
+    (0, -13200),
+    (2, -9400),
+    (3, -2800),
+    (3, 500),
+    (4, 2100),
+    (4, 5300),
+    (5, 6600),
+    (5, 9700),
+    (6, 11000),
+    (6, 14200),
 ];
-/// Half a buttress's width, and how far it stands out.
-pub const BUTTRESS: (i32, i32) = (120, 180);
+/// A buttress's steps, `(half width, how far out, how high)`.
+pub const BUTTRESS: [(i32, i32, i32); 3] = [(380, 520, 700), (350, 370, 1200), (320, 220, 1700)];
 
 /// How far under the floor the masonry starts, so the land never shows a gap.
 const FOOT: i32 = -300;
@@ -195,9 +198,17 @@ pub(crate) fn put(out: &mut Vec<Solid>) {
         };
         for t in sides.into_iter().flatten() {
             out.push(line.solid(t, body, (FOOT, r.top), Stone));
+        }
+        // **The batter**, along the whole foot but the gate and its towers.
+        let spans = if k == GATE_RUN {
+            let (g0, g1) = (line.t_at(GATE_FLANKS.0), line.t_at(GATE_FLANKS.1));
+            [Some((Fx::ZERO, g0)), Some((g1, line.long))]
+        } else {
+            // Stopped short at a bend, where a lapped foot would stick out.
+            [Some((Fx::ZERO, line.long)), None]
+        };
+        for t in spans.into_iter().flatten() {
             for (proud, high) in BATTER {
-                // Stopped short at a bend, where a lapped foot would stick out.
-                let t = (t.0.max(Fx::ZERO), t.1.min(line.long));
                 out.push(line.solid(t, (0, proud), (FOOT, high), Stone));
             }
         }
@@ -237,11 +248,13 @@ pub(crate) fn put(out: &mut Vec<Solid>) {
             }
         }
     }
-    for (k, x, top) in BUTTRESSES {
+    for (k, x) in BUTTRESSES {
         let line = Line::of(&RUNS[k]);
         let t = line.t_at(x);
-        let half = cm(BUTTRESS.0);
-        out.push(line.solid((t.sub(half), t.add(half)), (0, BUTTRESS.1), (FOOT, top), Stone));
+        for (half, proud, top) in BUTTRESS {
+            let half = cm(half);
+            out.push(line.solid((t.sub(half), t.add(half)), (0, proud), (FOOT, top), Stone));
+        }
     }
 }
 

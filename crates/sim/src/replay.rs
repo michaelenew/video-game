@@ -1134,8 +1134,15 @@ mod tests {
             }
         }
         for a in arena::all() {
+            // A course casts its runner as its own class (`sim::targets`), and
+            // none is the Bulwark's.
+            let first = if a.id == ArenaId::YARD {
+                Class::Champion
+            } else {
+                Class::Bulwark
+            };
             let start = Start {
-                classes: World::seats_of([Class::Bulwark, Class::Elementalist]),
+                classes: World::seats_of([first, Class::Elementalist]),
                 hunt: None,
                 arena: (a.id != ArenaId::PROVING_GROUND).then_some(a.id),
                 temper: 0,
