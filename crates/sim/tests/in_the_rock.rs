@@ -587,11 +587,13 @@ fn on_the_lid() -> (Tally, Vec<String>) {
             };
             let l = w.bred.live[slot];
             let t = w.terrain();
-            // The ground up there is the bowl's land; a body on a slope eases to it.
+            // The ground up there is the bowl's land. A tenth, because a swarm's
+            // middle eases to the ground as it climbs (4 cm seen); its members
+            // each stand on their own ground.
             let here = l.pos();
             let ground = t.relief_at(V3::new(here.x, top.add(Fx::from_int(30)), here.z));
             assert!(
-                here.y >= ground.sub(Fx::ratio(1, 4)),
+                here.y >= ground.sub(Fx::ratio(1, 10)),
                 "{}: under the lid: {:?} on {}, frame {n}",
                 h.name,
                 here,

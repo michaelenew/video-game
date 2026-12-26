@@ -1610,7 +1610,9 @@ fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
         let spot = V3::new(m(h.x + 25), top, m(h.z));
         let mut first = None;
         let mut moved = Fx::ZERO;
-        let mut low = top;
+        // The least it was over the land, asked from above: under its own
+        // height one that has fallen through would find the cave's floor.
+        let mut low = m(100);
         for _ in 0..60 * 60 {
             w.players[0].pos = spot;
             w.players[0].vel = V3::ZERO;
@@ -1622,7 +1624,8 @@ fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
                 continue;
             };
             let p = w.bred.live[slot].pos();
-            low = low.min(p.y);
+            let land = w.terrain().relief_at(V3::new(p.x, top.add(m(100)), p.z));
+            low = low.min(p.y.sub(land));
             assert!(
                 !underfall::rent::open_to_sky(at_m(p).0, at_m(p).2),
                 "{} is over the drop at {:?}",
@@ -1634,13 +1637,13 @@ fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
         }
         let from = first.unwrap_or_else(|| panic!("{} never woke", h.name));
         eprintln!(
-            "{}: woke at {:?}, went {:.1} m, lowest {:.1}",
+            "{}: woke at {:?}, went {:.1} m, least over the land {:.2}",
             h.name,
             at_m(from),
             moved.to_f32_for_render(),
             low.to_f32_for_render()
         );
-        if low < top {
+        if low < Fx::ratio(-1, 100) {
             wrong.push(format!("{} fell through", h.name));
         }
         if moved <= m(2) {
