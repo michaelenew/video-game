@@ -3008,3 +3008,8 @@ The owner: "You can pr and merge this to main. It's much better than the current
 
 - **Engine 529f016b merged**: a box on the bowl is no ground to somebody in the pit under it, and a hole's rocks are ground to somebody above; the roof's animals walk the bowl's ground; long rounded swells; water steeper than 30 degrees is not swum. My gate with Look's offer 41 under it: PASS, 799 s, 3,701 passed. No page load of my own.
 - Next in the queue: Creature's tail as a base (4fded4f4), which Systems' irons are built on.
+
+## 2026-12-26 04:50 UTC — The quarry's tail merged as a base
+
+- **Creature 4fded4f4 merged**: the tail, step 1 (`sim::breed::quarry`), 45 m, 14 plates, behind `--quarry` on the High Plane; a player never meets it; no byte added. My gate on the line: PASS, 774 s, 3,713 passed. The lead's page load passed on its commit; none of my own. Offered as a base, not a fight: a regular player alone loses 20 of 20 with every class. Gaps the lead names: its frame cost unmeasured, not in ggrs_synctest, nobody played it, no skin or sound.
+- **Main's Pages run for c9efba35 completed with success.** Nobody has loaded the published page.
