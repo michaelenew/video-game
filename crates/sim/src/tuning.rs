@@ -241,6 +241,72 @@ pub fn step_down() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::StepDown)).max(Fx::ZERO)
 }
 
+// Ground that breaks (`crate::heave`).
+
+pub fn heave_rise_frames() -> u16 {
+    oven::scalar(Scalar::HeaveRise).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_settle_frames() -> u16 {
+    oven::scalar(Scalar::HeaveSettle).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_stays() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveStays))
+}
+
+pub fn heave_bend() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveBend))
+}
+
+pub fn heave_knock() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveKnock))
+}
+
+pub fn heave_tilt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTilt))
+}
+
+pub fn heave_open_after() -> u16 {
+    oven::scalar(Scalar::HeaveOpenAfter).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_open_frames() -> u16 {
+    oven::scalar(Scalar::HeaveOpenFrames).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_crown_gap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrownGap))
+}
+
+pub fn heave_door_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorReach))
+}
+
+pub fn heave_crown_drop() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrownDrop))
+}
+
+pub fn heave_door_steepen() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorSteepen))
+}
+
+pub fn heave_door_tilt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorTilt))
+}
+
+pub fn heave_door_lift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorLift))
+}
+
+pub fn heave_cross_flat() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrossFlat))
+}
+
+pub fn heave_cross_ease() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrossEase))
+}
+
 /// **The step a body walks up**: a box whose top is no further than this
 /// above grounded feet is stood on rather than walked into
 /// (`arena::Terrain::resolve`). Also what a seam in the land may rise by

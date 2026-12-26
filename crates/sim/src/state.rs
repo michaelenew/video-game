@@ -1891,6 +1891,11 @@ pub struct World {
     /// **How far up its rise each of the climb's slabs is**, in frames
     /// (`crate::catch`, `drift::Kind::Ridden`).
     pub lifts: crate::catch::Lifts,
+    /// **Ground that is breaking** (`crate::heave`): which line a burrower is
+    /// on, how far its head has come, and when it passed its last steps.
+    /// Nothing, and not hashed, anywhere but where there is one. It holds no
+    /// position, so [`World::shift`] has nothing to move.
+    pub heave: crate::heave::Heave,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -2055,6 +2060,7 @@ impl World {
             lore: Lore::NONE,
             trail: crate::underfall::trail::Trail::NONE,
             pods: crate::glide::hung(),
+            heave: crate::heave::Heave::NONE,
             lifts: [0; crate::catch::LIFTS],
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
@@ -2263,6 +2269,40 @@ impl World {
         w
     }
 
+    /// **A place to try broken ground** (`crate::heave`): the High Plane's
+    /// level floor, a burrower's line 200 m and more long curving past where
+    /// the fighters stand, and its head setting out two seconds off.
+    pub fn heave_range<const N: usize>(classes: [Class; N]) -> World {
+        let mut w = World::arrive(
+            classes,
+            crate::valley::Journey::default(),
+            ArenaId::HIGH_PLANE,
+            None,
+            N as u8,
+        );
+        w.set_the_heave_range();
+        w
+    }
+
+    /// The fighters beside the trial line on its near half, and the head
+    /// about to set out.
+    fn set_the_heave_range(&mut self) {
+        self.heave = crate::heave::Heave::begin(crate::heave::RANGE_LINE, self.frame);
+        let here = self.terrain();
+        let origin = self.map_origin();
+        for (i, p) in self.players.iter_mut().enumerate() {
+            let spot = crate::heave::range_spot(i).sub(origin);
+            let up = here.over_the_lower(spot.x, spot.z);
+            p.pos = V3::new(spot.x, here.floor_below(up), spot.z);
+            p.vel = V3::ZERO;
+            p.fall_over = Fx::ZERO;
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
+            }
+        }
+        self.park_absent();
+    }
+
     /// A versus match in a chosen arena.
     pub fn versus_in<const N: usize>(classes: [Class; N], place: ArenaId) -> World {
         World::hunt_in(classes, [None; MAX_MONSTERS], place)
@@ -2278,7 +2318,7 @@ impl World {
             // came in by, with the journey kept.
             // The morph is the seat's own progress, like the journey: kept,
             // and so is a Novice's kit (`crate::salvage`).
-            return World {
+            let mut again = World {
                 morphs: self.morphs,
                 ..World::arrive_all(
                     classes,
@@ -2290,6 +2330,12 @@ impl World {
             }
             .developer(self.dev)
             .with_kit_of(self);
+            // Trying broken ground, a restart is the burrower setting out
+            // again.
+            if self.heave.line != 0 {
+                again.set_the_heave_range();
+            }
+            return again;
         }
         World {
             morphs: self.morphs,
@@ -2579,6 +2625,8 @@ impl World {
             self.raise_drifts(&mut g);
             g
         };
+        ground.heave = self.heave;
+        ground.now = self.frame;
         if self.lore.owner.is_none() {
             return ground;
         }
@@ -3792,6 +3840,8 @@ impl World {
         // The ridden slabs' clocks, before the frame's ground is read, so that
         // it has each where its riders are about to be carried.
         let lifts_were = self.tend_the_slabs();
+        // The burrower's head, and whoever stands on what it lifts.
+        self.step_the_heave();
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -5439,6 +5489,11 @@ impl World {
         let mut h = Fnv::new();
         h.write_u64(tuning);
         h.write_u32(self.frame);
+        // Only where there is a line, so no other fight's hash moves.
+        if self.heave.line != 0 {
+            h.write_u32(0x6865_6176);
+            self.heave.hash_into(|v| h.write_u32(v));
+        }
         // Only while a slab is up, so nothing else's hash moves.
         if self.lifts != [0; crate::catch::LIFTS] {
             h.write_u32(0x6c69_6674);
