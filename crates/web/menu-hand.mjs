@@ -6,6 +6,7 @@
 // `say`), and this presses there. Used by front-smoke.mjs and menu-smoke.mjs.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { drawn, picture } from './drawing.mjs';
 
 const root = execSync('npm root -g').toString().trim();
 const { chromium } = createRequire(root + '/')('playwright');
@@ -72,7 +73,9 @@ export const menuOf = (page, name, errors, step) => {
       await page.waitForTimeout(250);
     }
   };
-  const box = () => page.locator('canvas').boundingBox();
+  // Longer than playwright's own half minute: drawn in software, a page that is
+  // well has taken that to answer (2026-12-26).
+  const box = () => page.locator('canvas').boundingBox({ timeout: 180_000 });
   const hand = {
     frames,
     open: async (url) => {
@@ -107,7 +110,7 @@ export const menuOf = (page, name, errors, step) => {
       if (!held) await page.keyboard.press('Escape');
       await frames(5);
     },
-    shot: async (path) => page.screenshot({ path, clip: await box(), timeout: 120_000 }),
+    shot: async (path) => { if (drawn) await picture(page, { path, clip: await box() }); },
   };
   return hand;
 };
