@@ -68,3 +68,26 @@ click" as a reward is gone, and so is a class with only some of its buttons;
 the older rule that no class's tools are locked stands again. The small hunt
 after the courses is kept unless the owner says otherwise, now fought with
 the whole class.
+
+## Where the courses stand: a camp outside a city's walls, not Hearth, not the valley (the owner, 2026-12-26)
+
+> "The courses would be back at a camp or city, not something to set up on
+> the road."
+
+> "Nope. Hearth sucks. Make it a camp outside city walls so we don't have to
+> build an entire city, but not hearth, and not the valley. We will pick the
+> valley apart for scrap to make a better world."
+
+**The coordinator's reading.** A new place: a hunters' camp under the walls
+of a city we do not build -- its wall and gate seen, nothing inside. The
+courses stand there. Nothing of the first hour is in Hearth or anywhere on
+the valley's map; the valley is kept only as parts to take from. Until the
+owner names it, the city is the script's Harrowgate.
+
+## How courses are built and tuned (the owner, 2026-12-26)
+
+> "we do need to figure out how the challenge courses are going to be built and tuned. The early courses I think the bots should be fine, and the
+> mechanics jitter effect is probably good to test leniency for completion. I want to make sure they highlight interesting parts of the kit though, so
+> they need elements that will send you back to the start or a checkpoint so if you fail a certain section you get to retry"
+
+The method that follows from it: [courses-method.md](courses-method.md).
