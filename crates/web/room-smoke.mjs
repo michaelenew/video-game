@@ -17,6 +17,7 @@
 // can reach each other on this machine.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { mayskip, picture, pictures } from './drawing.mjs';
 
 const root = execSync('npm root -g').toString().trim();
 const { chromium } = createRequire(root + '/')('playwright');
@@ -37,6 +38,7 @@ const browser = await chromium.launch({
 // full size each draws about two frames a second, and the meeting and the
 // match only move when a frame does.
 const context = await browser.newContext({ viewport: { width: 520, height: 420 } });
+await mayskip(context);
 const room = 'smoke' + Math.random().toString(36).slice(2, 8);
 // ROOM_VIA=broker=ws://127.0.0.1:9001 meets through a broker instead: the
 // whole public path, against one running on this machine.
@@ -87,13 +89,13 @@ while (Date.now() < deadline) {
 await first.waitForTimeout(5_000);
 [a, b] = [await status(first), await status(second)];
 
-await first.screenshot({ path: `${prefix}-first.png` });
-await second.screenshot({ path: `${prefix}-second.png` });
+await picture(first, { path: `${prefix}-first.png` });
+await picture(second, { path: `${prefix}-second.png` });
 await browser.close();
 
 console.log(`first tab:  ${a}`);
 console.log(`second tab: ${b}`);
-console.log(`screenshots: ${prefix}-first.png ${prefix}-second.png`);
+pictures(`${prefix}-first.png ${prefix}-second.png`);
 for (const [tab, says] of [['first', a], ['second', b]]) {
   if (!says.includes('in a group')) errors.push(`the ${tab} tab should be in a group with the other; it says: ${says}`);
 }

@@ -1,0 +1,56 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started `start underfall novice`. Senior hunter woke me among wreckage; a Brackenmaw (m0, 7000 hp) was 90 m off, prowling. Bare hands, no armour.
+   frame 60-105: looked at wagon bearing; `do goto` toward the wreck (17 m off). Walked the wreck route.
+   frame 640: arrived at the wagon (wreck at -34,34). Senior said "Arm yourself first. The wagon, there."
+   frame 673: took guard's spear (lmb becomes spear, reach 3.4 m, ~45 blows).
+   frame 703: took boiled jerkin, then frame 763-785: walked to the mail coat and took it (it set the jerkin down; mail turns 50%). Gear confirmed by `gear` at frame 785.
+   frame 809: `look round` (eight bearings). Saw lakestilt herds, a Brackenmaw somewhere, a waterfall to the left.
+   frame 809-1134: `go waterfall`. Bot walked me ~560 m; new creatures came into view (six-legged creatures, two-legged creature, lakestilt herd with a LEADER).
+   frame 1134-1554: watched six-legged creature b29 and others standing; looked at them.
+   frame 1557-2856: fought a many-legged crawler (b2, 331 hp) with `do fight b2`. Took one blow (-18, frame 2078, armour turned half). Killed it at frame 2856 (first kill). Fell into a gap once (score shows 1 fall).
+   frame 2880: `look round` again. frame 3201-3554: Brackenmaw came within 31 m while grazing with the herd; I used `get away from m0` (frame 3554, 70 m off). Saw the Brackenmaw lunge at a lakestilt and kill a young one (ev f3799, f3873).
+   frame 3554-8859: `go waterfall` repeatedly (several legs, ~5000 frames of walking). Passed a lid hole in the roof (frame 4758 and 5769 on the way), a lakestilt herd, and the Brackenmaw again (frame 5769-8859 ~ the route went around).
+   frame 8859: arrived at the foot of the waterfall (41 m off per bot). Saw the pale stone slabs going up beside the falling water.
+   frame 8889-9011: first climb attempts: hop from the ground at the stone ledge, hung by hands (frame 9011), pulled up with `raw d 1s` (frame 9131, on a ledge at y5.4).
+   frame 9232: hop 2 landed on a stone at y8.1 (best height reached).
+   frame 9374: hop 3 went wrong: jumped off the edge into the water (fell 9.4 m). frame 9494-9970: swam around the base, got back on a block (frame 10080).
+   frame 10270: hop 4 landed on a slab, back at ground level. frame 10395-10555: more hops, mostly into water or back to the ground.
+   frame 10842-11147: returned to the rock base; more hops, one landed on a ledge at y2.4 (frame 10455, 10918) but could not get the next step.
+   frame 11041-11147: `look at waterfall`, tried hops toward the dish-shaped stone; missed.
+   frame 18347, 27449, 36449: long `watch` (about 7200 + 9000 + 9000 frames) to pass time while standing at the waterfall foot; the lakestilt herd walked off to about 220-250 m, the Brackenmaw was not seen again.
+   frame 36455-36545: tried `raw dodge 6` (no visible change, no dodge reported), `raw crouch 60` (crouched view, worked), stood back up.
+   Session stopped at frame 36545 (10:09).
+
+2. The moments
+   Arrival: frame 0, in the wreck with a Senior hunter; Brackenmaw 90 m away.
+   First sight: frame 0 (Brackenmaw m0 and lakestilt herd in the first obs). Waterfall stones seen at frame 640 and again frame 8859.
+   First fight: frame 2856 killing b2 many-legged crawler (I expected a fight with a bigger beast; it was the crawler). Took 1 blow, -18 hp (frame 2078).
+   First death: did not die. (Falls: 1 at about frame 2800; 9.4 m fall into water at frame 9374.)
+
+3. Where I was lost, bored or stuck
+   - frame 8889-10455: the waterfall climb. Each hop was a guess at the angle. Hops went into water, short of the ledge, or landed beside the stone. I never got above roughly y8.1 and never found the route up the stones. Tried look angles 20-30 deg, hop run 1-3 m, hold 0.3-0.6 s, and `raw w` / `raw d` hanging recovery. Did not find a reliable recipe.
+   - frame 3201-8859: the walk to the waterfall was very long (about 5600 frames) and passed the Brackenmaw twice. I was bored waiting, and nervous about the Brackenmaw.
+   - frame 18347-36449: passive watch; I had no new target after the climb stalled.
+   - The start scenario is pinned: `start underfall top novice` returned "this slot plays only `start underfall novice`", so I could not restart at the top of the fall.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36545: standing at the waterfall foot (2.3,542.3, y1.3), looking up at the pale stone pillar. Reason: "something else" -- I reached the 10-minute minimum (36000 frames) and the three untried checks (look round, dodge, crouch). The climb is unfinished; I did not get past the stone ledges.
+   What I still wanted to do next: find the route up the waterfall stones and reach the top; my hops could not do it. Stopped by my own skill with hops and by the pinned scenario (no restart).
+
+4. I wish I could ...
+   - ...see my jump's landing point before I jump, when climbing the stones (frame 9374, 10395: hops missed the ledge by a few metres).
+   - ...get a `goto up` or `climb` to a ledge, because the stone climb was the goal (frame 8889).
+   - ...restart at the top of the fall (frame 36545 check; `start underfall top novice` was refused as pinned).
+   - ...see what the dodge key does; `raw dodge 6` produced no visible change or reply (frame 36455).
+
+5. It would be cool if ...
+   - the falling water and the lid hole in the roof (135 m above, frame 18449) could be reached.
+   - the `go` route did not pass the Brackenmaw so closely (frames 3201, 5769).
+   - the hop feedback said which stone surface was under the crosshair in more detail.
+
+6. Would I go on? Yes, I would, but mainly to work out the stone climb. The herds, the Brackenmaw's hunting (ev f3799) and the crawler fight were interesting. The walking and waiting took most of the time, and the climb was the only real challenge I could not beat.
+
+7. Answers at pauses
+   No pauses asked a question.
