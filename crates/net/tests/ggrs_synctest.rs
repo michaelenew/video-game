@@ -655,23 +655,13 @@ fn ggrs_synctest_finds_no_desync_as_the_quarrys_tail_rolls_on_a_crew() {
     for frame in 0..FRAMES {
         let inputs: [Input; CREW] = std::array::from_fn(|who| play(&bare, who, frame));
         script.push(inputs);
-        let before: i32 = bare
-            .players
-            .iter()
-            .take(CREW)
-            .map(|p| p.health as i32)
-            .sum();
+        let before: i32 = bare.players.iter().take(CREW).map(|p| p.health).sum();
         bare.advance(inputs);
         let tail = Tail::of(&bare.bred.live[0]);
         let now = tail.doing().rolls().is_some();
         rolls += (now && !rolling) as u32;
         rolling = now;
-        let after: i32 = bare
-            .players
-            .iter()
-            .take(CREW)
-            .map(|p| p.health as i32)
-            .sum();
+        let after: i32 = bare.players.iter().take(CREW).map(|p| p.health).sum();
         struck += (now && after < before) as u32;
     }
     println!("{rolls} rolls, somebody struck on {struck} frames of them");

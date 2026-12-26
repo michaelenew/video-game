@@ -298,10 +298,10 @@ fn setup(
         };
         spawn(mesh, &material[0], Part::Box(i));
     }
-    for n in 0..PLATES {
+    for (n, flanks) in shapes.flank.iter().enumerate() {
         if n >= PLATES / 2 {
-            for side in 0..2 {
-                spawn(&shapes.flank[n][side], &plate[0], Part::Flank(n, side));
+            for (side, mesh) in flanks.iter().enumerate() {
+                spawn(mesh, &plate[0], Part::Flank(n, side));
             }
         }
         for face in 0..FACES {
