@@ -2674,13 +2674,18 @@ impl Terrain {
     /// about the ground is asked from the height of the thing asking; a
     /// caller with none asks from [`crate::atlas::lower_land`].
     pub fn relief_at(&self, at: V3) -> Fx {
-        let still = match self.atlas {
-            None => self.arena.relief_at(at.x, at.z),
-            Some(a) => a.relief_at(self.on_the_map(at)).sub(self.origin.y),
-        };
+        let still = self.still_at(at);
         match self.plate_at(at) {
             None => still,
             Some(m) => still.add(self.lift_of(&m, at.x, at.z)),
+        }
+    }
+
+    /// [`Terrain::relief_at`] with no plate of it lifted (`crate::heave`).
+    pub fn still_at(&self, at: V3) -> Fx {
+        match self.atlas {
+            None => self.arena.relief_at(at.x, at.z),
+            Some(a) => a.relief_at(self.on_the_map(at)).sub(self.origin.y),
         }
     }
 
