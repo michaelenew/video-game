@@ -96,6 +96,11 @@ The owner's own words are in italics, with the day they were said.
 5. **Lean into the going.** *"They need to lean forward slightly while
    moving forward, and lean into their acceleration"* (10-22): `view::lean`,
    from the ankles, feet held (`animation.md`, "Leaning into the going").
+   *"Pull references for real people running and match that for
+   acceleration, steady state, and deceleration"* (12-25): the forward run,
+   its start and its stop are measured from motion capture, not read from
+   averages (`docs/world/look22/running/README.md`, with the tools to
+   measure the next one). A run lands on a bent knee and sinks.
 6. **Where two motion styles disagree, take the one that is easier to
    see.** *"Take their motion blur where it's easier to see and everything
    else from this thread"* (10-21, merging main).

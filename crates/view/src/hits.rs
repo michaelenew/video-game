@@ -4,8 +4,8 @@
 //! lot ... I actually like the numbers too. Show me a mockup with both").
 //! Behind one switch, `--hits` ([`Show`]), and off without it: every hit
 //! throws its number up beside the body it struck, a bigger blow a bigger
-//! number, so nine fast hits are a column. The crosshair answers too: a tick
-//! for a hit, a small opening for a swing that met nothing. The body's own
+//! number, so nine fast hits are a column. The crosshair answers too: it warms
+//! for a hit, and does nothing for a miss. The body's own
 //! reaction is Look's, and the creatures' bars go slim (`bars::SLIM`).
 //!
 //! A hit is a creature's health going below the least it has lately been, the
@@ -119,9 +119,8 @@ pub const HEAVY: f32 = 0.6;
 /// last one and fades over the end of it.
 pub const TOTAL_STAND: u32 = 48;
 pub const TOTAL_FADE: u32 = 12;
-/// The crosshair's tick for a hit, and its opening for a miss.
-pub const TICK: u32 = 9;
-pub const MISS: u32 = 14;
+/// How long the crosshair is warm after a hit. A miss changes nothing.
+pub const TICK: u32 = 16;
 
 // The straight rise it replaces, kept to be compared (`--hits rise`).
 /// How long one is up, and how far it rises a frame.
@@ -305,9 +304,8 @@ pub struct Hits {
     /// The heaviest blow yet, which the others are measured against.
     heaviest: i32,
     hit: Option<u32>,
-    missed: Option<u32>,
-    /// A swing is out, begun at this frame.
-    swing: Option<u32>,
+    /// Every fighter's health a frame ago.
+    fighters: [i32; MAX_PLAYERS],
     /// Whose blow had met something, and what each effect had struck, a frame
     /// ago: what has changed is what struck now.
     met: [bool; MAX_PLAYERS],
@@ -323,8 +321,7 @@ impl Default for Hits {
             frame: 0,
             heaviest: 1,
             hit: None,
-            missed: None,
-            swing: None,
+            fighters: [0; MAX_PLAYERS],
             met: [false; MAX_PLAYERS],
             caught: [(0, Struck::EMPTY); MAX_EFFECTS],
         }
@@ -487,35 +484,20 @@ impl Hits {
             self.next = (self.next + 1) % NUMBERS;
             self.hit = Some(now);
         }
-        self.swung(w, seat, now);
+        self.fought(w, seat, now);
     }
 
-    /// Whether the fighter's swing has just ended with nothing met. A move
-    /// that threw something is not judged: it may still land.
-    fn swung(&mut self, w: &World, seat: usize, now: u32) {
+    /// A blow of this fighter's that took health off another fighter: those
+    /// have no track of their own yet, and it warms the crosshair the same.
+    /// A blow that meets nothing, or does nothing, does not.
+    fn fought(&mut self, w: &World, seat: usize, now: u32) {
         let p = &w.players[seat];
-        match p.action {
-            Action::Active { .. } => {
-                self.swing.get_or_insert(now);
-                if p.hit_used {
-                    self.hit = self.hit.max(self.swing);
-                }
+        let out = matches!(p.action, Action::Active { .. }) && p.hit_used;
+        for (i, (other, was)) in w.players.iter().zip(&mut self.fighters).enumerate() {
+            if out && i != seat && other.health < *was {
+                self.hit = Some(now);
             }
-            _ => {
-                let Some(began) = self.swing.take() else {
-                    return;
-                };
-                let thrown = w
-                    .effects
-                    .iter()
-                    .flatten()
-                    .any(|e| e.owner as usize == seat && u32::from(e.age) <= now - began + 1);
-                let met = p.hit_used || self.hit.is_some_and(|h| h >= began);
-                let done = matches!(p.action, Action::Recovery { .. } | Action::Free);
-                if done && !met && !thrown {
-                    self.missed = Some(now);
-                }
-            }
+            *was = other.health;
         }
     }
 
@@ -625,14 +607,10 @@ impl Hits {
         })
     }
 
-    /// The crosshair's tick for a hit, one as it lands and falling to nought.
+    /// How warm the crosshair is for a hit, one as it lands and falling to
+    /// nought.
     pub fn tick(&self) -> f32 {
         fading(self.hit, self.frame, TICK)
-    }
-
-    /// Its opening for a swing that met nothing.
-    pub fn miss(&self) -> f32 {
-        fading(self.missed, self.frame, MISS)
     }
 }
 

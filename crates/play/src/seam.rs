@@ -50,8 +50,6 @@ const WAY: [Leg; 24] = {
     ]
 };
 
-/// The first step's middle and top, map centimetres.
-const FIRST: (i32, i32, i32) = (80, 245, 54660);
 /// Within this of the first step, metres, and dry, the climb is taken up
 /// from the ground; from further off the planner walks, as for any place.
 const NEAR: i32 = 14;
@@ -76,7 +74,7 @@ fn whole(k: usize) -> u16 {
 
 fn target(w: &World, leg: Leg) -> V3 {
     match leg {
-        Leg::First => at(w, FIRST.0, FIRST.1, FIRST.2),
+        Leg::First => at(w, STONES[0].at.0, STONES[0].top, STONES[0].at.1),
         Leg::Stone(k) => at(w, STONES[k].at.0, STONES[k].top, STONES[k].at.1),
         Leg::Ride(k) => {
             let s = w.drift_box(&seam::slabs()[k].moved(V3::ZERO.sub(w.map_origin())));

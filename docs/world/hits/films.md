@@ -10,6 +10,8 @@ On by default; `--hits off` (`?hits=off`) is the game as it was. The numbers are
 | [before](before.gif), [sheet](before_sheet.jpg) | the Ridgeback blows as the game was | |
 | [page_hit](page_hit.jpg), [page_pack](page_pack.jpg) | the browser, nothing asked for: a hit on a gnawer; a pack round the fighter | in the second, bars stack in the air away from their animals: mended since |
 | [pack_bars](pack_bars.jpg) | the same pack after: each bar over its own animal, faint where it crosses the fighter | |
+| [kill_both](kill_both.jpg) | Look's kill (e276d3ad) with the red number and the total's jump, every second frame | the 445 behind it is the filming's own, which took the health off first |
+| [kill_same_frame](kill_same_frame.jpg) | the kill frame by frame: burst, number and total start in one picture | the 445 is the filming's own |
 | [far_numbers](far_numbers.jpg) | the Ridgeback's fourteens after the floor was raised | the oldest still lie partly on one another |
 
 The rules are at the top of `crates/view/src/hits.rs`: half the body's size as seen, no more, far off as near, and none starting under 17 px or shrinking under 13; one start and one path whatever the body.
