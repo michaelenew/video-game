@@ -279,6 +279,9 @@ impl World {
                     self.players[i].kit.landed_blow();
                     self.players[i].heal(m.leeched(dealt));
                     dual::landed_a_hit(&mut self.players[i]);
+                    // And it builds her bars and readies her next hold, as on
+                    // a fighter or a creature (2026-12-26).
+                    landed_by_the_mage(&mut self.players[i], kind);
                 }
                 any = true;
             }
