@@ -2,8 +2,8 @@
 //! trial; the owner, 2026-12-24: "I can feel the impact of that image without
 //! motion", of `docs/world/hits/3_spray.jpg`).
 //!
-//! For every blow that takes health off a creature, whoever threw it: the
-//! struck body goes pale and rocks away from the blow, and where it was met
+//! For every blow that takes health off a creature or a fighter, whoever
+//! threw it: the struck body goes pale and rocks away from the blow, and where it was met
 //! there is drawn, in flat colour, one hard streak along the blow and two
 //! rings round the struck part, all gone within a third of a second; nothing
 //! is thrown (`look::hit`). A miss shows none of it.
@@ -27,9 +27,13 @@ use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::view::NoFrustumCulling;
 use sim::monster::MAX_MONSTERS;
-use view::bars::{BRED_AT, CRITTERS_AT, SLOTS};
+use view::bars::{BRED_AT, CRITTERS_AT};
+use view::hits::{BODIES, FIGHTERS_AT};
 
 use crate::still::SkinMaterial;
+
+/// The row of `look::hit` for a weight.
+const BLUNT: usize = 1;
 
 /// Bursts at once; the oldest goes first.
 const BURSTS: usize = 4;
@@ -149,17 +153,17 @@ impl Jolt {
     }
 }
 
-/// Every creature's, in the slots of the health bars (`view::bars`). Read
-/// where the bodies are drawn.
+/// Every body's, in the slots of `view::hits`: the creatures' as their health
+/// bars are (`view::bars`), then a seat each. Read where the bodies are drawn.
 #[derive(Resource)]
 pub struct Stricken {
-    slots: [Jolt; SLOTS],
+    slots: [Jolt; BODIES],
 }
 
 impl Default for Stricken {
     fn default() -> Stricken {
         Stricken {
-            slots: [Jolt::NONE; SLOTS],
+            slots: [Jolt::NONE; BODIES],
         }
     }
 }
@@ -167,6 +171,11 @@ impl Default for Stricken {
 impl Stricken {
     pub fn slot(&self, slot: usize) -> Jolt {
         self.slots.get(slot).copied().unwrap_or(Jolt::NONE)
+    }
+
+    /// The fighter's in `seat`: his rig is moved where it is posed.
+    pub fn fighter(&self, seat: usize) -> Jolt {
+        self.slot(FIGHTERS_AT + seat)
     }
 
     /// A bred creature's by its kind; one resting cannot have been struck.
@@ -216,6 +225,9 @@ pub struct Of {
 pub enum Who {
     Monster(usize),
     Critter(usize),
+    /// A fighter's seat. Only its skin is changed here: `apply_poses` moves
+    /// the whole rig, and what it holds, at its root.
+    Fighter(usize),
 }
 
 impl Of {
@@ -327,6 +339,27 @@ impl<M: Skinned> Twins<M> {
     }
 }
 
+/// Give a struck twin its original's colour and see-through.
+fn dress_as(
+    skins: &mut Assets<SkinMaterial>,
+    own: &Handle<SkinMaterial>,
+    twin: &Handle<SkinMaterial>,
+) {
+    let (Some(own), Some(now)) = (skins.get(own), skins.get(twin)) else {
+        return;
+    };
+    let (colour, mode) = (own.base.base_color, own.base.alpha_mode);
+    // A light coat's twin is its own colour; only its see-through is kept.
+    let want = now.base.base_color.with_alpha(colour.alpha());
+    if now.base.base_color == want && now.base.alpha_mode == mode {
+        return;
+    }
+    if let Some(now) = skins.get_mut(twin) {
+        now.base.base_color = want;
+        now.base.alpha_mode = mode;
+    }
+}
+
 /// **Every creature that is not a grown bred animal** (those are posed in
 /// `bredskin`): after its own renderer has put it where it is this picture,
 /// shove it, rock it and change its skin. Only what was written this picture
@@ -382,6 +415,7 @@ fn jolt(
                 Who::Monster(i) if i >= MAX_MONSTERS => continue,
                 Who::Monster(i) => i,
                 Who::Critter(i) => CRITTERS_AT + i,
+                Who::Fighter(i) => FIGHTERS_AT + i,
             })
         } else {
             let kind = piece
@@ -394,7 +428,7 @@ fn jolt(
             continue;
         };
         let j = stricken.slot(slot);
-        if j.stamp != 0 && tf.is_changed() {
+        if j.stamp != 0 && tf.is_changed() && slot < FIGHTERS_AT {
             j.apply(&mut tf);
         }
         // Eyes move with their head and keep their colour.
@@ -408,6 +442,14 @@ fn jolt(
         if let Some(mut worn) = skin {
             let own = of.as_mut().map(|of| &mut of.skin);
             skin_twins.wear(&mut skins, &mut worn, own, j);
+            // A fighter's own skin is faded and dyed while he is played
+            // (`fade_own_body`, `colour_by_side`): the twin keeps up.
+            if let Some(was) = of.as_ref().and_then(|of| of.skin.clone())
+                && slot >= FIGHTERS_AT
+                && j.pale != 0
+            {
+                dress_as(&mut skins, &was, &worn.0);
+            }
         }
     }
 }
@@ -424,10 +466,10 @@ pub struct Pool {
     sets: [Set; look::hit::ROWS.len()],
     bursts: [Burst; BURSTS],
     next: usize,
-    /// The frame of the last blow shown on each creature.
-    shown: [u32; SLOTS],
+    /// The frame of the last blow shown on each body.
+    shown: [u32; BODIES],
     /// The way it went and how heavy, for the body's own answer.
-    blows: [(Vec3, f32, bool, bool, f32); SLOTS],
+    blows: [(Vec3, f32, bool, bool, f32); BODIES],
 }
 
 /// A row's materials.
@@ -458,6 +500,7 @@ impl Plugin for HitFxPlugin {
                 // in the same picture.
                 watch
                     .after(crate::tick_sim)
+                    .before(crate::apply_poses)
                     .before(crate::bredskin::place)
                     .before(crate::wild::place),
             )
@@ -609,8 +652,8 @@ fn spawn(
         sets,
         bursts: [Burst::default(); BURSTS],
         next: 0,
-        shown: [0; SLOTS],
-        blows: [(Vec3::X, 0.0, false, false, 1.0); SLOTS],
+        shown: [0; BODIES],
+        blows: [(Vec3::X, 0.0, false, false, 1.0); BODIES],
     });
 }
 
@@ -640,7 +683,7 @@ fn watch(
     let w = &sim.cur;
     let now = w.frame;
     *stricken = Stricken::default();
-    for slot in 0..SLOTS {
+    for slot in 0..BODIES {
         // A new fight counts its frames from the start again.
         if pool.shown[slot] > now {
             pool.shown[slot] = 0;
@@ -650,17 +693,31 @@ fn watch(
             if blow.ago < 4 && born > pool.shown[slot] {
                 pool.shown[slot] = born;
                 let heavy = weight(w, &blow).max(if blow.killed { 0.8 } else { 0.0 });
-                let row = look::hit::row_of(blow.by.and_then(|by| {
-                    let p = w.players.get(by.seat as usize)?;
-                    let bare = p.kit.is_novice() && p.kit.weapon().is_none();
-                    Some((p.class, by.kind, bare))
-                }));
-                if let Some(place) = view::hits::place(w, slot, blow.by) {
+                // A tick of a burn is drawn as a fire's on a creature is:
+                // with nobody named.
+                let by = blow.by.filter(|_| !blow.tick);
+                // A creature's blow on a fighter is a weight: no table says
+                // which of them cut.
+                let row = if blow.beast.is_some() {
+                    BLUNT
+                } else {
+                    look::hit::row_of(by.and_then(|by| {
+                        let p = w.players.get(by.seat as usize)?;
+                        let bare = p.kit.is_novice() && p.kit.weapon().is_none();
+                        Some((p.class, by.kind, bare))
+                    }))
+                };
+                let met = match blow.beast {
+                    Some(beast) => view::hits::place_from(w, slot, usize::from(beast)),
+                    None => view::hits::place(w, slot, by),
+                };
+                let nobody = by.is_none() && blow.beast.is_none();
+                if let Some(place) = met {
                     let dir = Vec3::from(place.dir);
                     let next = pool.next;
                     // A tick nobody is named for takes its colour from what lies
                     // under it.
-                    let row = if blow.by.is_none() && place.ground {
+                    let row = if nobody && place.ground {
                         under(w, Vec3::from(place.at))
                     } else {
                         row
@@ -671,8 +728,7 @@ fn watch(
                     let met = Vec3::from(place.at);
                     pool.bursts[next] = Burst {
                         at: met.lerp(Vec3::from(place.into), INTO),
-                        swung: blow
-                            .by
+                        swung: by
                             .filter(|by| by.effect.is_none() && !place.ground)
                             .map(|by| usize::from(by.seat)),
                         dir,
@@ -683,15 +739,15 @@ fn watch(
                         killed: blow.killed,
                         foot: body_of(w, slot).map_or(Vec3::from(place.at), |b| b.0),
                         // With nobody named there is no blade to draw a line along.
-                        ground: blow.by.is_none(),
+                        ground: nobody,
                         live: true,
-                        keys: trails(blow.by),
+                        keys: trails(by),
                         path: [Vec3::ZERO; view::trail::TRAIL],
                         points: 0,
                     };
                     pool.next = (next + 1) % BURSTS;
                     let push = look::hit::ROWS[row].push;
-                    pool.blows[slot] = (level, heavy, blow.by.is_none(), blow.killed, push);
+                    pool.blows[slot] = (level, heavy, nobody, blow.killed, push);
                 }
             }
         }
@@ -768,9 +824,11 @@ fn under(w: &sim::World, at: Vec3) -> usize {
         .map_or(0, |(_, row)| row)
 }
 
-/// Is the creature in a bar's slot dead and still lying there?
+/// Is the body in a slot dead and still lying there?
 fn dead(w: &sim::World, slot: usize) -> bool {
-    if slot >= BRED_AT {
+    if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
+        w.players.get(seat).is_some_and(|p| p.health <= 0)
+    } else if slot >= BRED_AT {
         w.bred
             .live
             .get(slot - BRED_AT)
@@ -786,7 +844,7 @@ fn dead(w: &sim::World, slot: usize) -> bool {
     }
 }
 
-/// Where the creature in a bar's slot stands, and whether its coat is light.
+/// Where the body in a slot stands, and whether its coat is light.
 fn body_of(w: &sim::World, slot: usize) -> Option<(Vec3, bool)> {
     let at = |p: sim::V3| {
         Vec3::new(
@@ -795,7 +853,10 @@ fn body_of(w: &sim::World, slot: usize) -> Option<(Vec3, bool)> {
             p.z.to_f32_for_render(),
         )
     };
-    if slot >= BRED_AT {
+    if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
+        // Dressed darker than light: paled, never turned warm.
+        w.players.get(seat).map(|p| (at(p.pos), false))
+    } else if slot >= BRED_AT {
         let l = w.bred.live.get(slot - BRED_AT)?;
         let coat = look::brood::coats().get(l.kind as usize)?.flank;
         Some((at(l.pos()), light_coat(coat)))
