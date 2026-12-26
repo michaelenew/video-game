@@ -76,6 +76,11 @@ const DAY_LUX: f32 = 5000.0;
 // and a blue haze.
 const BRIM: f32 = 189.0;
 const ABYSS: f32 = 152.0;
+// How bright the cave's own ambient is (`look::cave::AMBIENT`, by its
+// `AMBIENT_BRIGHTNESS`; a test holds it).
+const CAVE_AMBIENT: f32 = 12.4;
+// And its fill lamp (`look::cave::FILL`, by its `FILL_ILLUMINANCE`), the same.
+const CAVE_FILL: f32 = 139.3;
 const DEPTH_TINT: vec3<f32> = vec3<f32>(0.045, 0.095, 0.20);
 const DEPTH_HAZE: vec3<f32> = vec3<f32>(0.5, 3.0, 11.0);
 // How many stroke lengths a sheet is across (`look::strokes::PERIOD`), and
@@ -570,10 +575,27 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if (paint.glow.w != 0.0 && paint.glow.w < 1.0 && in.world_position.y + paint.glow.z < BRIM) {
         // As a power and not a share: the lift is a hundred and more, and a
         // share of that is still white rock while the day comes up.
+        let dark = shade_lift;
         shade_lift = pow(max(shade_lift, 1.0), max((1.0 + paint.glow.w) * 0.5, 0.0));
+        // And never more light than the same lift gave it in the dark: the
+        // ambient is up twofold by the middle of the way out.
+        let air = max(dot(lights.ambient_color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)), CAVE_AMBIENT);
+        shade_lift = min(shade_lift, max(dark * CAVE_AMBIENT / air, 1.0));
     }
 #endif
+    // Where one lamp stands for two (`game::onelight`), the ambient carries what
+    // the fill would have given, which is never lifted. Its alpha then says how
+    // much of it is the place's own, one or less; everywhere else the alpha is
+    // the ambient's brightness, in the tens and more, and all of it is.
+    if (lights.ambient_color.a <= 1.0) {
+        shade_lift = mix(1.0, shade_lift, max(lights.ambient_color.a, 0.0));
+    }
     var lit = (ambient_diffuse * shade_lift + ambient_specular) * lights.ambient_color.rgb;
+    // **The day's lamps do not reach down a hole**: seen from the pit while
+    // the day comes up, its rock takes no more of a lamp than the cave's own
+    // gives. The sun has no shadow yet by then, and the wall a climber faces
+    // went pink with it.
+    let holed = paint.glow.w > 0.0 && paint.glow.w < 1.0 && in.world_position.y + paint.glow.z < BRIM;
 
     for (var i = 0u; i < lights.n_directional_lights; i++) {
         let light = &lights.directional_lights[i];
@@ -594,6 +616,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let smooth_light = ndotl * shadow;
         let reach = mix(smooth_light, washed(smooth_light + stroke), BANDS);
         let strength = dot((*light).color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let lamp = (*light).color.rgb * select(1.0, min(1.0, CAVE_FILL / max(strength, 0.001)), holed);
         if (strength > key_strength) {
             key_strength = strength;
             key = reach;
@@ -603,7 +626,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let ldoth = saturate(dot(l, h));
         let f90 = 0.5 + 2.0 * ROUGHNESS * ldoth * ldoth;
         let burley = F_Schlick(1.0, f90, ndotl) * F_Schlick(1.0, f90, ndotv) / PI;
-        lit += base.rgb * burley * reach * (*light).color.rgb;
+        lit += base.rgb * burley * reach * lamp;
     }
     // The shade is mixed from the sky and the light from the sun: one tint
     // across the whole surface, chosen by how far into the light it is.

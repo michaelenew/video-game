@@ -54,6 +54,92 @@ struct Open {
     rects: Vec<[f32; 4]>,
     /// The edge between what is open and what is not.
     edges: Vec<[Vec2; 2]>,
+    /// The two squares of map round the holes in cells ([`CELL`]), each with
+    /// the few of the above that matter anywhere in it.
+    cells: Vec<Near>,
+}
+
+/// The edges that can be the nearest to some point of a cell, and the open
+/// rectangles that reach into it.
+#[derive(Default)]
+struct Near {
+    edges: Vec<[Vec2; 2]>,
+    rects: Vec<[f32; 4]>,
+}
+
+/// The side of a cell, metres.
+const CELL: f32 = 4.0;
+/// Where round the holes a distance is asked for: `x` from and to, and the
+/// two stretches of `z`, one a hole. Whole cells.
+const X: [f32; 2] = [-110.0, 70.0];
+const Z: [[f32; 2]; 2] = [[-50.0, 110.0], [470.0, 610.0]];
+const ACROSS: usize = ((X[1] - X[0]) / CELL) as usize;
+const DOWN: [usize; 2] = [
+    ((Z[0][1] - Z[0][0]) / CELL) as usize,
+    ((Z[1][1] - Z[1][0]) / CELL) as usize,
+];
+
+/// Which cell a point is in; none, far from both holes.
+fn cell_of(p: Vec2) -> Option<usize> {
+    if !(X[0]..X[1]).contains(&p.x) {
+        return None;
+    }
+    let hole = Z.iter().position(|z| (z[0]..z[1]).contains(&p.y))?;
+    let i = ((p.x - X[0]) / CELL) as usize;
+    let j = ((p.y - Z[hole][0]) / CELL) as usize;
+    let before = if hole == 1 { DOWN[0] } else { 0 };
+    Some((before + j) * ACROSS + i)
+}
+
+/// How far a point is from an edge, which runs along an axis.
+fn to_edge(p: Vec2, &[a, b]: &[Vec2; 2]) -> f32 {
+    p.distance(p.clamp(a.min(b), a.max(b)))
+}
+
+/// What is by, of a list of edges: the least distance.
+fn nearest(edges: &[[Vec2; 2]], p: Vec2) -> f32 {
+    edges.iter().map(|e| to_edge(p, e)).fold(f32::MAX, f32::min)
+}
+
+fn in_any(rects: &[[f32; 4]], p: Vec2) -> bool {
+    rects
+        .iter()
+        .any(|r| p.x >= r[0] && p.x <= r[1] && p.y >= r[2] && p.y <= r[3])
+}
+
+/// The cells, from every edge and rectangle there is. An edge is left out of
+/// a cell only if another is nearer to all of it.
+fn cells(edges: &[[Vec2; 2]], rects: &[[f32; 4]]) -> Vec<Near> {
+    // From a cell's middle to its corner, and a little for the rounding.
+    let half = CELL * std::f32::consts::FRAC_1_SQRT_2 + 0.01;
+    let mut all = Vec::with_capacity(ACROSS * (DOWN[0] + DOWN[1]));
+    for (z, down) in Z.iter().zip(DOWN) {
+        for j in 0..down {
+            for i in 0..ACROSS {
+                let lo = Vec2::new(X[0] + i as f32 * CELL, z[0] + j as f32 * CELL);
+                let mid = lo + CELL * 0.5;
+                let reach = nearest(edges, mid) + 2.0 * half;
+                all.push(Near {
+                    edges: edges
+                        .iter()
+                        .filter(|e| to_edge(mid, e) <= reach)
+                        .copied()
+                        .collect(),
+                    rects: rects
+                        .iter()
+                        .filter(|r| {
+                            r[0] <= lo.x + CELL + 0.01
+                                && r[1] >= lo.x - 0.01
+                                && r[2] <= lo.y + CELL + 0.01
+                                && r[3] >= lo.y - 0.01
+                        })
+                        .copied()
+                        .collect(),
+                });
+            }
+        }
+    }
+    all
 }
 
 impl Open {
@@ -167,6 +253,7 @@ impl Open {
         }
         rects.extend(bites);
         Open {
+            cells: cells(&edges, &rects),
             xs,
             zs,
             rects,
@@ -183,21 +270,15 @@ impl Open {
 /// **How far a map point is outside the nearer hole's edge**, metres,
 /// negative over the drop. Anywhere far from both it is just a great number.
 pub fn edge_off(x: f32, z: f32) -> f32 {
-    let near = (-110.0..70.0).contains(&x) && (-50.0..610.0).contains(&z);
-    if !near || (110.0..470.0).contains(&z) {
-        return 1000.0;
-    }
-    let open = Open::get();
     let p = Vec2::new(x, z);
-    let d = open
-        .edges
-        .iter()
-        .map(|&[a, b]| p.distance(p.clamp(a.min(b), a.max(b))))
-        .fold(f32::MAX, f32::min);
-    let inside = open
-        .rects
-        .iter()
-        .any(|r| x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
+    let Some(cell) = cell_of(p) else {
+        return 1000.0;
+    };
+    // Asked for at every corner of the ground and every step of the river:
+    // through every edge there is, it was two thirds of the page's opening.
+    let near = &Open::get().cells[cell];
+    let d = nearest(&near.edges, p);
+    let inside = in_any(&near.rects, p);
     if inside { -d } else { d }
 }
 
@@ -729,6 +810,47 @@ mod tests {
         let side = |a: Vec2, b: Vec2| (b - a).perp_dot(p - a);
         let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
         s.iter().all(|v| *v >= -1e-3) || s.iter().all(|v| *v <= 1e-3)
+    }
+
+    /// The cells leave out nothing that matters: bit for bit the distance
+    /// that every edge and every rectangle gives, all over both stretches.
+    #[test]
+    fn a_cell_answers_as_every_edge_would() {
+        let open = Open::get();
+        let mut most = 0;
+        for n in &open.cells {
+            most = most.max(n.edges.len());
+        }
+        println!("{} edges, at most {most} in a cell", open.edges.len());
+        let (mut asked, mut over) = (0, 0);
+        for z in Z {
+            let mut y = z[0];
+            while y < z[1] {
+                let mut x = X[0];
+                while x < X[1] {
+                    let p = Vec2::new(x, y);
+                    let d = nearest(&open.edges, p);
+                    let want = if in_any(&open.rects, p) { -d } else { d };
+                    assert_eq!(edge_off(x, y).to_bits(), want.to_bits(), "at {p}");
+                    asked += 1;
+                    over += usize::from(want < 0.0);
+                    x += 0.93;
+                }
+                y += 0.87;
+            }
+        }
+        assert!(
+            asked > 50_000 && over > 1_000,
+            "{asked} asked, {over} over a drop"
+        );
+        // On a cell's own corners, and past the ends.
+        for (x, z) in [(X[0], Z[0][0]), (X[0] + CELL, Z[1][0] + CELL)] {
+            let p = Vec2::new(x, z);
+            assert_eq!(edge_off(x, z).abs(), nearest(&open.edges, p));
+        }
+        for (x, z) in [(X[1], 0.0), (0.0, Z[0][1]), (0.0, 300.0), (0.0, Z[1][1])] {
+            assert_eq!(edge_off(x, z), 1000.0);
+        }
     }
 
     /// **The drawn edge is the solid edge**: round both holes, no drawn
