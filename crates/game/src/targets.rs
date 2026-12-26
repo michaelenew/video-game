@@ -128,12 +128,10 @@ fn setup(
 ) {
     let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
     let flat = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
-    let disc = meshes.add(
-        Mesh::from(Cylinder::new(0.5, 1.0).mesh().resolution(32)).rotated_by(flat),
-    );
-    let octagon = meshes.add(
-        Mesh::from(Cylinder::new(0.5, 1.0).mesh().resolution(8)).rotated_by(flat),
-    );
+    let disc =
+        meshes.add(Mesh::from(Cylinder::new(0.5, 1.0).mesh().resolution(32)).rotated_by(flat));
+    let octagon =
+        meshes.add(Mesh::from(Cylinder::new(0.5, 1.0).mesh().resolution(8)).rotated_by(flat));
     let paints = Paint::ALL.map(|p| {
         let [r, g, b] = p.rgb();
         materials.add(StandardMaterial {
@@ -305,11 +303,7 @@ fn build(kit: &Kit, face: &mut ChildSpawnerCommands, slot: usize, target: &Targe
                         kit,
                         &kit.cube,
                         Paint::White,
-                        mid + Vec3::new(
-                            side * d * (0.62 + len * 0.5),
-                            d * (0.22 - k * 0.17),
-                            0.0,
-                        ),
+                        mid + Vec3::new(side * d * (0.62 + len * 0.5), d * (0.22 - k * 0.17), 0.0),
                         Vec3::new(d * len, d * 0.10, 0.04),
                         side * 0.35,
                     ));
@@ -339,12 +333,7 @@ fn build(kit: &Kit, face: &mut ChildSpawnerCommands, slot: usize, target: &Targe
         let done = n - (left.max(0) as usize).min(n);
         let step = d * 0.38;
         for k in 0..n {
-            let at = mid
-                + Vec3::new(
-                    (k as f32 - (n as f32 - 1.0) * 0.5) * step,
-                    d * 0.93,
-                    0.02,
-                );
+            let at = mid + Vec3::new((k as f32 - (n as f32 - 1.0) * 0.5) * step, d * 0.93, 0.02);
             let asks = target.asks(target.blows as i16 - k as i16);
             face.spawn(shape(kit, asks.click, Paint::Ink, at, d * 0.36, 0.03));
             let fill = if k < done {
@@ -352,7 +341,14 @@ fn build(kit: &Kit, face: &mut ChildSpawnerCommands, slot: usize, target: &Targe
             } else {
                 Paint::of(asks.click)
             };
-            face.spawn(shape(kit, asks.click, fill, at + Vec3::Z * 0.02, d * 0.27, 0.04));
+            face.spawn(shape(
+                kit,
+                asks.click,
+                fill,
+                at + Vec3::Z * 0.02,
+                d * 0.27,
+                0.04,
+            ));
         }
     }
     if target.mend > 0 {
@@ -386,10 +382,7 @@ fn place(
     kit: Option<Res<Kit>>,
     cameras: Query<&GlobalTransform, With<MainCamera>>,
     mut roots: Query<(Entity, &Drawn, &mut Transform), Without<Glyph>>,
-    mut turned: Query<
-        (&ChildOf, &mut Transform),
-        (With<Turned>, Without<Drawn>, Without<Glyph>),
-    >,
+    mut turned: Query<(&ChildOf, &mut Transform), (With<Turned>, Without<Drawn>, Without<Glyph>)>,
     mut glyphs: Query<(&Glyph, &mut Transform), (Without<Drawn>, Without<Turned>)>,
     mut bars: Query<(&MendBar, &mut Transform), (Without<Drawn>, Without<Turned>, Without<Glyph>)>,
     mut shards: Query<
@@ -444,7 +437,11 @@ fn place(
         let h = target.size[1] as f32 / 100.0;
         let d = (target.size[0] as f32 / 100.0).max(h * 0.75).max(0.62) * 1.05;
         commands
-            .spawn((Drawn(i), Transform::from_translation(foot), Visibility::default()))
+            .spawn((
+                Drawn(i),
+                Transform::from_translation(foot),
+                Visibility::default(),
+            ))
             .with_children(|root| {
                 if face.broken {
                     let click = target.asks(1).click;
