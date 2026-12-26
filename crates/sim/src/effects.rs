@@ -423,6 +423,38 @@ pub enum EffectKind {
     /// The Blood mage's ability, **the Thorns** (`crate::thorns`): one wound
     /// on one body, carried with it. Nothing about it reaches anybody else.
     Thorns,
+    /// The Reaver's ability, **the Lever**: her crossing by her shadow onto a
+    /// body and the blade levered in it. `pos` is her feet where it was cast,
+    /// `home` her feet on the body, `dir` from there to where the blade goes
+    /// in, and `banked` what she holds on to (`crate::aim::LeverHold`). Once
+    /// she leaves, `pos` is where she left from and `home` where she goes.
+    /// Where she is in it is a function of `age` ([`Effect::lever_phase`]).
+    Lever,
+}
+
+/// **The Lever's frames**, each an effect's age: she crosses until
+/// [`LeverPhase::arrives`], when the blade goes in; at
+/// [`LeverPhase::wrenches`] she heaves it wider; at [`LeverPhase::leaves`]
+/// she goes back off the body, `tuning::lever_back` frames of it.
+pub struct LeverPhase;
+
+impl LeverPhase {
+    pub fn arrives() -> u16 {
+        t::lever_go().max(1)
+    }
+
+    pub fn wrenches() -> u16 {
+        Self::arrives().saturating_add(t::lever_pry().max(1))
+    }
+
+    pub fn leaves() -> u16 {
+        Self::wrenches().saturating_add(t::lever_hold())
+    }
+
+    /// She has stood back off it.
+    pub fn over() -> u16 {
+        Self::leaves().saturating_add(t::lever_back())
+    }
 }
 
 /// What the scythe's head is doing (`EffectKind::ScytheHead`), kept in its
@@ -605,6 +637,7 @@ impl EffectKind {
             EffectKind::TwinLance => "twin lance",
             EffectKind::Vise => "vise",
             EffectKind::Thorns => "thorns",
+            EffectKind::Lever => "lever",
             EffectKind::Plague => "hemoplague",
             EffectKind::Heart => "heart",
             EffectKind::Thrall => "thrall",
@@ -693,7 +726,8 @@ impl EffectKind {
             | EffectKind::Cuts
             | EffectKind::Javelin
             | EffectKind::Bear
-            | EffectKind::TwinLance => false,
+            | EffectKind::TwinLance
+            | EffectKind::Lever => false,
             EffectKind::Shockwave => true,
             // A cloud standing on the floor where she aimed it, and the rest
             // of hers on the floor too -- the cone is drawn from her feet.
@@ -880,7 +914,9 @@ impl EffectKind {
             41 => Some(EffectKind::TwinLance),
             // The Elementalist's Vise, torn up by her ability.
             42 => Some(EffectKind::Vise),
-            // 44 is held for the Shadow Reaver's Lever.
+            // 43 is kept, unused.
+            // The Reaver's Lever, put in the world by her ability.
+            44 => Some(EffectKind::Lever),
             // The Blood mage's Thorns, her ability.
             45 => Some(EffectKind::Thorns),
             _ => None,
@@ -969,6 +1005,9 @@ impl EffectKind {
             // The blow on its first frame, then the fade.
             EffectKind::Bear => t::bear_linger().max(1),
             EffectKind::TwinLance => t::twin_out().saturating_add(t::twin_linger()),
+            EffectKind::Lever => (LeverPhase::leaves())
+                .saturating_add(t::lever_back())
+                .saturating_add(t::lever_linger()),
             // The beat, then every cut.
             EffectKind::Cuts => t::cuts_delay()
                 .saturating_add(t::cuts_every().saturating_mul(t::cuts_count().max(1) as u16))
@@ -1074,6 +1113,8 @@ impl EffectKind {
             EffectKind::Bear => t::bear_damage(),
             EffectKind::TwinLance => m.damage,
             EffectKind::Vise | EffectKind::Thorns => m.damage,
+            // The blade going in; the wrench is [`Effect::damage`]'s.
+            EffectKind::Lever => m.damage,
             // The move's own number, on every tick.
             EffectKind::Plague => m.damage,
             // The move's own number: the thorns' tick, the cone's blow, the
@@ -1284,7 +1325,9 @@ impl Effect {
             // Water shortens it as it is aimed (`aim::soaked`).
             | EffectKind::TwinLance
             | EffectKind::Vise
-            | EffectKind::Thorns => Soak::No,
+            | EffectKind::Thorns
+            // A blade, not a force that water takes the edge off.
+            | EffectKind::Lever => Soak::No,
         }
     }
 
@@ -1327,6 +1370,8 @@ impl Effect {
             && self.slot == crate::moves::champion::METEOR
         {
             t::meteor_ring_damage()
+        } else if self.kind == EffectKind::Lever && self.age >= LeverPhase::wrenches() {
+            t::lever_wrench_damage()
         } else {
             self.kind.damage(&self.source())
         };
@@ -1591,6 +1636,7 @@ impl Effect {
             EffectKind::TwinLance => self.source().radius,
             EffectKind::Vise => self.source().radius,
             EffectKind::Thorns => self.reach,
+            EffectKind::Lever => self.source().radius,
             EffectKind::Plague => self.reach,
             EffectKind::Vines | EffectKind::Cascade => self.reach,
             EffectKind::Thrall => self.thrall_radius(),

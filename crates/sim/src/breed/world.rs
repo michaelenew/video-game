@@ -2216,6 +2216,20 @@ impl Pool {
         self.hurt_at(slot, damage, at)
     }
 
+    /// **Lever the quarry's cracked plate at `point` open** by `share` of the
+    /// way, as [`quarry::Tail::open_plate`] does. Nothing on anything else.
+    pub(crate) fn pry(&mut self, slot: usize, point: V3, share: Fx) {
+        let l = &mut self.live[slot];
+        if !l.alive() || !quarry::is(l) {
+            return;
+        }
+        let n = quarry::piece_at(l, point);
+        let mut tail = quarry::Tail::of(l);
+        if tail.open_plate(n, share) {
+            tail.keep(l);
+        }
+    }
+
     /// [`Pool::hurt`] by a blow that met it at `point`: which of the quarry's
     /// plates it is on. Every other animal is one health, wherever it is hit.
     pub fn hurt_at(&mut self, slot: usize, damage: i32, point: V3) -> i32 {
