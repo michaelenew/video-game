@@ -36,6 +36,28 @@ pub fn cells_at(distance: f32) -> usize {
     }
 }
 
+/// How far off a wall of the bowl is still drawn with vertices two metres
+/// apart: its ledges are bands finer than the far land's cells.
+pub const WALL_FINE: f32 = 900.0;
+
+/// Is there a wall on this tile: does its ground stand or fall nine metres
+/// across it?
+pub fn walled(atlas: &Atlas, t: (i32, i32)) -> bool {
+    let size = TILE_M as f32;
+    let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
+    let h = |i: f32, j: f32| f(atlas.relief_at(fx(x0 + i * size), fx(z0 + j * size)));
+    let at = [
+        h(0.0, 0.0),
+        h(1.0, 0.0),
+        h(0.0, 1.0),
+        h(1.0, 1.0),
+        h(0.5, 0.5),
+    ];
+    let lo = at.iter().copied().fold(f32::MAX, f32::min);
+    let hi = at.iter().copied().fold(f32::MIN, f32::max);
+    hi - lo > 9.0
+}
+
 fn fx(v: f32) -> Fx {
     Fx::from_raw((v * 65536.0) as i32)
 }
@@ -102,7 +124,7 @@ pub(crate) fn ground_at(
 
 /// Smooth value noise for colour, render side: about 0..1, cells `scale`
 /// metres across, keyed to the map so tiles agree.
-fn patches(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
+pub(crate) fn patches(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
     let (u, v) = (x / scale, z / scale);
     let (i, j) = (u.floor(), v.floor());
     let (fu, fv) = (u - i, v - j);
@@ -245,7 +267,6 @@ pub fn area_mesh(
     // (`crate::cover`).
     // The bowl's land is under its own day, and none of the pit's.
     let bowl = crate::storey::bowl_land(atlas);
-    let day = bowl.then(|| look::palette::Palette::under(&look::skies::bowl().resolved()));
     let underfall = !bowl && crate::cover::is_underfall(atlas);
     let mut water: HashMap<(i32, i32), f32> = HashMap::new();
     let last = (corner.0 + span - 1, corner.1 + span - 1);
@@ -257,7 +278,7 @@ pub fn area_mesh(
         &|x, z| f(atlas.relief_at(fx(x), fx(z))),
         &mut |x, z, slope| {
             let (m, rise, path) = ground_at(atlas, x, z, slope, steepest);
-            let palette = day.unwrap_or_else(|| palette_at(atlas, x, z, cache));
+            let palette = palette_at(atlas, x, z, cache);
             if m == Material::Water {
                 if let Some(surface) = land.sample(fx(x), fx(z)).water {
                     // The tile it is in; on the far edge, the last one.
@@ -283,6 +304,10 @@ pub fn area_mesh(
                         *s = s.max(f(surface));
                     }
                 }
+            }
+            // The bowl's ground is coloured a face at a time, below.
+            if bowl {
+                return [1.0; 3];
             }
             // **Under the roof there is no snow** (the sides of the pit read as
             // mountainsides): the land is coloured without it, and what is
@@ -312,6 +337,10 @@ pub fn area_mesh(
     lay_strokes(&mut mesh, x0, z0, &relief, &|x, z, slope| {
         stroke_kind_at(atlas, x, z, slope)
     });
+    if bowl {
+        let grain = size * span as f32 / cells as f32;
+        crate::bowl_ground::facet(atlas, &mut mesh, x0, z0, grain);
+    }
     (mesh, water)
 }
 

@@ -208,6 +208,9 @@ pub struct Stream {
     /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
     /// and flowers, a mesh a tile a band, streamed with the land.
     cover: crate::cover::Cover,
+    /// Which of the bowl's tiles have a wall on them (`land::walled`), as
+    /// asked.
+    walls: HashMap<(i32, i32), bool>,
     /// What grows on the Underfall's ground (`crate::growth`).
     growth: crate::growth::Layers,
     /// The dens its kinds leave at home (`crate::marks`).
@@ -1258,6 +1261,17 @@ fn land_tiles(
     let to_fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
     let (x0, z0) = block_of(atlas.tile_at(to_fx(at.x - reach), to_fx(at.z - reach)));
     let (x1, z1) = block_of(atlas.tile_at(to_fx(at.x + reach), to_fx(at.z + reach)));
+    // The bowl's walls are drawn finer than their distance asks.
+    let bowl = crate::storey::bowl_land(atlas);
+    let cells_for = |walls: &mut HashMap<(i32, i32), bool>, t: (i32, i32), d: f32| {
+        let cells = crate::land::cells_at(d);
+        let wall = bowl
+            && d < crate::land::WALL_FINE
+            && *walls
+                .entry(t)
+                .or_insert_with(|| crate::land::walled(atlas, t));
+        if wall { cells.max(8) } else { cells }
+    };
     let mut work: Vec<(f32, Job)> = Vec::new();
     for bz in z0..=z1 {
         for bx in x0..=x1 {
@@ -1272,7 +1286,11 @@ fn land_tiles(
                 None => d >= BLOCK_FROM,
             };
             if whole {
-                let cells = crate::land::cells_at(d) * BLOCK as usize;
+                let cells = tiles_of(b)
+                    .map(|t| cells_for(&mut st.walls, t, d))
+                    .max()
+                    .unwrap_or(2)
+                    * BLOCK as usize;
                 if drawn != Some(cells) {
                     work.push((d, Job::Block(b, cells)));
                 }
@@ -1284,7 +1302,7 @@ fn land_tiles(
                     if d > reach {
                         continue;
                     }
-                    let cells = crate::land::cells_at(d);
+                    let cells = cells_for(&mut st.walls, t, d);
                     match st.tiles.get(&t) {
                         Some(&(_, now, _)) if now == cells => {}
                         _ => work.push((d, Job::Tile(t, cells))),
@@ -1377,7 +1395,7 @@ fn land_tiles(
             }
             Job::Split(b) => {
                 for t in tiles_of(b) {
-                    let cells = crate::land::cells_at(flat(t));
+                    let cells = cells_for(&mut st.walls, t, flat(t));
                     let (mesh, water) =
                         crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes);
                     let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);

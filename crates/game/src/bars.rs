@@ -147,6 +147,7 @@ impl Bars {
 }
 
 /// Place and paint every bar, after the camera has been put.
+#[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 pub fn draw(
     sim: Res<crate::Sim>,
     mut memory: ResMut<Bars>,

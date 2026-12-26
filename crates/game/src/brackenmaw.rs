@@ -664,6 +664,7 @@ fn yaw(m: &sim::monster::Monster) -> f32 {
 }
 
 /// Pose and place every body from the snapshot.
+#[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 pub fn place(
     mut commands: Commands,
     sim: Res<crate::Sim>,

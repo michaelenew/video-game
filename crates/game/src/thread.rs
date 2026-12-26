@@ -236,6 +236,7 @@ fn apply(
     (base, wet)
 }
 
+#[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 fn draw(
     sim: Res<crate::Sim>,
     staged: Res<Staged>,

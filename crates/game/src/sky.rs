@@ -262,10 +262,7 @@ pub fn weather(
     }
     let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
-    let shade = crate::cave::shade(
-        storey.roofed(home),
-        look::palette::Palette::under(&sky).shade,
-    );
+    let shade = storey.shade(home, look::palette::Palette::under(&sky).shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);

@@ -401,13 +401,28 @@ pub fn dress(
     }
     // Both the ambient term and the fill light take the sky's colour, so every
     // shadow in the arena is the complement of what cast it.
-    let shade = crate::cave::shade(storey.roofed(arena.id), look.palette.shade);
+    let shade = storey.shade(arena.id, look.palette.shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);
     }
     for mut light in &mut suns {
         *light = Transform::from_translation(sun_at).looking_at(Vec3::ZERO, Vec3::Y);
+    }
+    if storey.bowl() {
+        let mut materials = Materials {
+            standard: &mut standard,
+            paint: &mut paints,
+            lights: &mut lights,
+        };
+        crate::scale::bowl_clouds(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            &look.palette,
+            sky.horizon,
+            Scenery,
+        );
     }
     if mapped {
         return;

@@ -44,6 +44,15 @@ impl Storey {
         }
     }
 
+    /// What fills the shadows: the palette's own, but in the bowl.
+    pub fn shade(self, arena: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
+        if self.bowl {
+            look::skies::BOWL_SHADE
+        } else {
+            crate::cave::shade(self.roofed(arena), sky_shade)
+        }
+    }
+
     /// Where an arena's key light stands as seen from here.
     pub fn sun(self, arena: sim::arena::ArenaId) -> Vec3 {
         if self.bowl {
