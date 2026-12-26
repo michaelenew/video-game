@@ -52,7 +52,7 @@ First principle: **a slab that is bent cracks when the bend is more than it can 
 - **Scripted ground** (the intro, the ridge under the Underfall): the same rule with a late frame. The climber gets the same plates and logs as the fight left, from the table.
 - **A live fight's ground** stays as long as its path does: through the fight, and after, until a new burrower starts with nobody within 150 m. Leaving the map forgets it. Keeping it for good is 144 bytes a scar in what a player carries; I would not, yet.
 - **The collapse** is the same plates over the new hole: each tips toward the middle and falls, middle first, and once down is not there. The rock under them, a named range of boxes, goes out of `Terrain` at the same frame. The bowl is a second land on the pit's own map, so the cart falls from one to the other with no change of place.
-- **Ways across** (Underfall asks): every 60 m along the line the bow is let down to where no step is over 0.5 m; elsewhere no step over about 3 m.
+- **Ways across** (Underfall's table of points, about every 60 m): they belong to the settling. While the ground is up the line is unbroken; as it slumps, the plates within 8 m of a crossing sink until no step is over 0.5 m. Elsewhere no step over about 3 m.
 
 ## 5. What it costs
 
