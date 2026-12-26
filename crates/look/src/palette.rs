@@ -462,6 +462,14 @@ pub fn local(material: Material) -> [f32; 3] {
     }
 }
 
+/// How far down a side of broken ground ([`Palette::cut_earth`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cut {
+    Topsoil,
+    Earth,
+    Stone,
+}
+
 /// Every material, for anything that wants to walk them.
 pub const EVERY: [Material; 11] = [
     Material::Ground,
@@ -533,6 +541,21 @@ impl Palette {
         // Snow lies thinner on what is steeper.
         let lies = snow * (1.0 - 0.6 * bare);
         tint::mix(c, self.of(Material::Snow), lies)
+    }
+
+    /// **The side of a plate of broken ground** (`sim::heave`), by how far
+    /// down it is: dark topsoil with its roots, the brown earth under it,
+    /// and stone low down.
+    pub fn cut_earth(&self, down: Cut) -> [f32; 3] {
+        match down {
+            Cut::Topsoil => self.surface([0.42, 0.30, 0.20]),
+            Cut::Earth => self.surface([0.66, 0.48, 0.32]),
+            Cut::Stone => tint::mix(
+                self.surface([0.60, 0.54, 0.47]),
+                self.of(Material::Rock),
+                0.35,
+            ),
+        }
     }
 
     /// **A tree's leaves**: the place's grass, deeper and darker for a pine,

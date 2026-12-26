@@ -59,6 +59,7 @@ mod ground;
 mod grove;
 mod grown;
 mod growth;
+mod heave;
 mod heel;
 mod hill;
 mod hitfx;
@@ -290,6 +291,12 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         w.players[1].pos.x = sim::Fx::from_int(300);
         return seated(w, dummy);
     }
+    // `--heave` (`?heave`): a place to try broken ground
+    // (`sim::heave`), two fighters beside the trial line.
+    if opts.flag("--heave") {
+        let [one, two, ..] = chosen_classes(opts);
+        return World::heave_range([one, two]).seated(2);
+    }
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
     if let Some(r) = opts.value("--range").and_then(|name| {
@@ -453,6 +460,7 @@ fn assemble(app: &mut App) {
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
+        .add_plugins(heave::HeavePlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
@@ -1006,7 +1014,11 @@ fn starting_dummy(opts: &platform::Options) -> Dummy {
 /// with a fresh seed, so the personality it plays with is a new one each time
 /// -- the whole point of it is not to be the same opponent twice.
 #[derive(Resource, Default)]
-struct Sparring(Option<hunt::Duelist>);
+struct Sparring(
+    Option<hunt::Duelist>,
+    /// Player one's too, under `SHOT_DUEL`.
+    Option<hunt::Duelist>,
+);
 
 impl Default for Sim {
     fn default() -> Self {
@@ -8858,6 +8870,15 @@ fn tick_sim(
             // whatever the frame rate happened to be -- which makes two
             // runs of the same script diverge.
             let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
+            let scripted =
+                shot_duel(&mut sparring.1, &sim.cur, time.elapsed().as_nanos() as u32).or(scripted);
+            // A film is from the fighter's own camera, so the camera turns
+            // with what the script looks at.
+            if platform::env("SHOT_REC").is_some()
+                && let Some(input) = scripted
+            {
+                look.follow(input);
+            }
             // The rehearsal outranks the demo script and the keyboard, and
             // ends by handing the controls back rather than looping.
             let rehearsed = sim.rehearsing.and_then(|from| {
@@ -9136,6 +9157,24 @@ fn dummy_input(mode: Dummy, frame: u32, live: SimInput) -> SimInput {
         // Driven by `spar`; reaching here means a hunt, where it sits out.
         Dummy::Bot(_) => SimInput::default(),
     }
+}
+
+/// `SHOT_DUEL=<level>` has the sparring bot play player one too, so two bots
+/// can be filmed from player one's own camera (`SHOT_REC` turns it where the
+/// bot looks). From frame `SHOT_DUEL_FROM` on, whatever `SHOT_PRESS` says
+/// before it. A capture hook only, as `SHOT_AT` is.
+fn shot_duel(bot: &mut Option<hunt::Duelist>, w: &World, seed: u32) -> Option<SimInput> {
+    let name = platform::env("SHOT_DUEL")?;
+    if w.frame < env_num("SHOT_DUEL_FROM").unwrap_or(0) {
+        return None;
+    }
+    let level = hunt::Level::ALL
+        .into_iter()
+        .find(|l| l.name() == name)
+        .unwrap_or(hunt::Level::Normal);
+    let bot = bot.get_or_insert_with(|| hunt::Duelist::new(0, level, seed));
+    bot.watch(w);
+    Some(bot.act(w))
 }
 
 /// One frame of the sparring bot, building it first if the level changed.
@@ -9451,8 +9490,9 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
             Some((parse_press(&spec), pitch))
         })
         .as_ref()?;
-    let (bits, pitch) = held_at(steps, w.frame, *pitch);
-    Some(SimInput::new(bits).looking(aim_toward(w.players[0].facing), pitch))
+    let (bits, pitch, yaw) = held_at(steps, w.frame, *pitch);
+    let yaw = yaw.unwrap_or_else(|| aim_toward(w.players[0].facing));
+    Some(SimInput::new(bits).looking(yaw, pitch))
 }
 
 /// `SHOT_PRESS2=keys:frames,...` (2026-12-16): the same script for **player
@@ -9462,6 +9502,12 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
 /// real sequence rather than one fighter and a dummy. `SHOT_LOOK2` is its
 /// first pitch; it faces player one. Nothing when it is not set.
 fn shot_press2(w: &sim::World) -> Option<SimInput> {
+    // The bot's from there on (`shot_duel`), for both seats.
+    if platform::env("SHOT_DUEL").is_some()
+        && env_num("SHOT_DUEL_FROM").is_some_and(|from| w.frame >= from)
+    {
+        return None;
+    }
     type Plan = Option<(Vec<Step>, i16)>;
     static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
     let (steps, pitch) = PLAN
@@ -9474,25 +9520,33 @@ fn shot_press2(w: &sim::World) -> Option<SimInput> {
         })
         .as_ref()?;
     let toward = w.players[0].pos.sub(w.players[1].pos);
-    let (bits, pitch) = held_at(steps, w.frame, *pitch);
-    Some(SimInput::new(bits).looking(aim_toward(toward), pitch))
+    let (bits, pitch, yaw) = held_at(steps, w.frame, *pitch);
+    Some(SimInput::new(bits).looking(yaw.unwrap_or_else(|| aim_toward(toward)), pitch))
 }
 
 /// One step of a `SHOT_PRESS` script: the keys held, for how many frames,
 /// and the pitch from there on if the step names one (`P-4000`, with the
-/// keys: the wire's own units, negative down).
-type Step = (u16, u32, Option<i16>);
+/// keys: the wire's own units, negative down), and the way to face from there
+/// on (`Y90`: degrees round from +x toward +z).
+type Step = (u16, u32, Option<i16>, Option<u16>);
 
 /// The steps of a `SHOT_PRESS` spec.
 fn parse_press(spec: &str) -> Vec<Step> {
     spec.split(',')
         .filter_map(|step| {
             let (keys, frames) = step.trim().split_once(':')?;
-            let mut pitch = None;
+            let (mut pitch, mut yaw) = (None, None);
             let bits = keys.split('+').fold(0u16, |bits, key| {
                 let key = key.trim().to_uppercase();
                 if let Some(p) = key.strip_prefix('P') {
                     pitch = p.parse().ok();
+                    return bits;
+                }
+                if let Some(y) = key.strip_prefix('Y') {
+                    yaw = y
+                        .parse::<f32>()
+                        .ok()
+                        .map(|d| aim_from_radians(d.to_radians()));
                     return bits;
                 }
                 bits | match key.as_str() {
@@ -9510,22 +9564,23 @@ fn parse_press(spec: &str) -> Vec<Step> {
                     _ => 0,
                 }
             });
-            Some((bits, frames.trim().parse().ok()?, pitch))
+            Some((bits, frames.trim().parse().ok()?, pitch, yaw))
         })
         .collect()
 }
 
 /// The keys a script holds on `frame`, and the pitch it has then.
-fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16) {
-    let (mut left, mut pitch) = (frame, first);
-    for &(keys, frames, set) in steps {
+fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16, Option<u16>) {
+    let (mut left, mut pitch, mut yaw) = (frame, first, None);
+    for &(keys, frames, set, turn) in steps {
         pitch = set.unwrap_or(pitch);
+        yaw = turn.or(yaw);
         if left < frames {
-            return (keys, pitch);
+            return (keys, pitch, yaw);
         }
         left -= frames;
     }
-    (0, pitch)
+    (0, pitch, yaw)
 }
 
 fn demo_input(w: &sim::World, frame: u32) -> SimInput {

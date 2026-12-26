@@ -3136,6 +3136,8 @@ impl World {
     pub fn peaceful(&self) -> bool {
         self.valley.on
             && !self.hunting()
+            // The trial of broken ground is a fight, wherever it is held.
+            && self.heave.line != crate::heave::RANGE_LINE
             && crate::valley::place(self.arena).is_none_or(|p| p.peaceful())
     }
 
