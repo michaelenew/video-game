@@ -150,7 +150,7 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - **While the tail is out and moving, its hole is dragged after it**: 8 m wide, 2.25 m deep, bare earth. The record keeps where each hole was dragged to, 12 bytes for five. There is no clock in it: the slot comes up to the ground over the 9 m behind the root, so it is dug as the root goes and ends in a ramp wherever it is left. Every mover walks out of it anywhere, any way, in 2.5 s, without a jump.
 - **The cart lies on broken ground.** It used to slide through it at the old height. A plate's edge does not stop it; it comes up at 6 m/s at most and tips at a limited rate, so it pitches and rolls and does not jump. In the slot the plates are gone, so the slot is its road; on the bend it cuts the corner over the plates.
 - **Drawing it**: a stretch of ground remembers what was dug at each of its corners and asks again only where the digging is. The stretch being dug costs 2 ms to write again, others that move 0.6 to 1.2 as before.
-- **Not yet**: the tail runs on the spot at its line's end (told to Creature); the slot goes through the crossings as through anything else, 2.25 m deep.
+- **Not yet**: looking across the slot from the deck, the bank behind squeezes the camera in close; the slot goes through the crossings as through anything else, 2.25 m deep.
 
 ## The fight on it, measured (2026-12-26, Creature)
 

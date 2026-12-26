@@ -2845,6 +2845,8 @@ impl Look {
         let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
         // The quarry lies toward +z of whoever hunts it.
         let ahead = match () {
+            // Down the line, at what tows them.
+            _ if opts.flag("--heave") && opts.flag("--ride") => -0.42,
             _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
