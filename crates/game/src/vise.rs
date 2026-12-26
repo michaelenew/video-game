@@ -441,7 +441,7 @@ fn crack(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
         };
         let a = s.on_ground(s.from + s.along * d0 + s.side * zig(d0), ground);
         let b = s.on_ground(s.from + s.along * d1 + s.side * zig(d1), ground);
-        return strip(a, b, 0.04 + 0.009 * k as f32);
+        return strip(a, b, 0.03 + 0.006 * k as f32);
     }
     if s.age < s.slam {
         return None;
@@ -459,7 +459,7 @@ fn crack(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
     strip(
         point(link),
         point(link + 1),
-        (0.085 - 0.022 * link as f32) * gone,
+        (0.06 - 0.015 * link as f32) * gone,
     )
 }
 
@@ -524,12 +524,12 @@ fn shard(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
     } + 0.5 * scatter(k, 42);
     let at = s.on_ground(s.to + out * r, ground);
     let way = (Vec3::Y + out * (0.7 + 0.6 * scatter(k, 43))).normalize();
-    let long = 0.35 + 0.4 * scatter(k, 44);
+    let long = 0.25 + 0.35 * scatter(k, 44);
     Some(stand(
         at - way * 0.12 - Vec3::Y * sink * long,
         way,
         long,
-        Vec2::new(0.55 + 0.4 * scatter(k, 45), 0.2),
+        Vec2::new(0.45 + 0.3 * scatter(k, 45), 0.4),
         0.0,
     ))
 }
