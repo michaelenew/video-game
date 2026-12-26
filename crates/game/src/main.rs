@@ -63,6 +63,7 @@ mod grove;
 mod grown;
 mod growth;
 mod heave;
+mod heavedust;
 mod heel;
 mod hill;
 mod hitfx;
@@ -565,6 +566,7 @@ fn assemble(app: &mut App) {
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
         .add_plugins(earth::EarthPlugin)
+        .add_plugins(heavedust::HeaveDustPlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
