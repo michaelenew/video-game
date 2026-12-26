@@ -20,6 +20,7 @@ use crate::state::World;
 use crate::valley::{Kind as PlaceKind, Place};
 
 pub mod camp;
+pub mod fence;
 pub mod land;
 pub mod trees;
 pub mod wall;
@@ -59,9 +60,13 @@ pub enum Kind {
     Rack,
     Table,
     Crate,
+    Barrel,
+    Woodpile,
+    Banner,
     // Before the gate.
     Forecourt,
     LowWall,
+    Pier,
     FallenBlock,
     // The city.
     Wall,
@@ -109,11 +114,11 @@ pub struct Spot {
     pub radius: i32,
 }
 
-/// Arriving: on the road, facing the gate.
+/// Arriving: on the road where it turns straight at the doors, facing them.
 pub const ARRIVAL: Spot = Spot {
-    x: -9600,
-    z: 3800,
-    facing: -68,
+    x: -6200,
+    z: 2400,
+    facing: -90,
     radius: 300,
 };
 /// The teacher: behind the start, out of the runner's way, facing up the run.
@@ -145,11 +150,16 @@ pub(crate) fn hold_the_edge(w: &mut World) {
 pub fn plan() -> Plan {
     let ground = land::land();
     let mut extras = Vec::new();
+    // The fence's walls first: they are not drawn.
+    fence::walls(&mut extras);
+    let unseen = 0..extras.len();
+    fence::put(&mut extras);
     wall::put(&mut extras);
     camp::put(&mut extras);
     trees::put(&mut extras, &ground);
     let mut plan = Plan {
         extras,
+        hidden: vec![unseen],
         land: Some(ground),
         void: Fx::from_int(-200),
         ..Plan::default()

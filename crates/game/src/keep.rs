@@ -1002,7 +1002,9 @@ pub fn update_text(
     let w = &sim.cur;
     // **Not on the Underfall**: it is not the valley's hunt, and a morph to
     // feed and a bag to fill have no place in its first frame.
-    if !w.valley.on || w.arena == sim::arena::ArenaId::UNDERFALL {
+    // Nor in the training yard, where the clock has the screen
+    // (`course_hud`).
+    if !w.valley.on || w.arena == sim::arena::ArenaId::UNDERFALL || w.standing_course().is_some() {
         if shown.take().is_some() {
             *t = Text::new("");
         }

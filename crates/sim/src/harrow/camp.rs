@@ -1,72 +1,204 @@
-//! **The camp and the forecourt**: stand-ins, as rows the renderer draws the
-//! real things from. Centimetres. The camp is level ground at x -60..-34,
-//! z -25..25, between the road and the yard.
+//! **The camp and the forecourt**: stand-ins, as tables the renderer draws the
+//! real things from. Centimetres. The camp is level ground round its fire at
+//! (-46, 0), between the road and the yard: tents with their mouths to the
+//! fire, and what hunters keep by it.
 
-use crate::arena::{Material, Solid};
+use crate::arena::{Material, Shape, Solid};
+use crate::fixed::Fx;
 use crate::harrow::{Kind, Row};
+use crate::math::V3;
 
-use Material::{Ash, Rock, Stone, Wood};
+use Material::{Ash, Rock, Sand, Stone, Wood};
+
+/// A thing standing turned: its middle, half its length and half its width,
+/// from and to what height, and the way its length points in degrees from +x
+/// toward +z. A barrel is round.
+#[derive(Clone, Copy, Debug)]
+pub struct Thing {
+    pub kind: Kind,
+    pub x: i32,
+    pub z: i32,
+    pub half: i32,
+    pub wide: i32,
+    pub y: (i32, i32),
+    pub yaw: i32,
+    pub material: Material,
+}
+
+#[allow(clippy::too_many_arguments)]
+const fn thing(
+    kind: Kind,
+    (x, z): (i32, i32),
+    (half, wide): (i32, i32),
+    y: (i32, i32),
+    yaw: i32,
+    material: Material,
+) -> Thing {
+    Thing {
+        kind,
+        x,
+        z,
+        half,
+        wide,
+        y,
+        yaw,
+        material,
+    }
+}
+
+/// A tent: its middle, half its ridge's length, half its width, its ridge's
+/// height, and the way its ridge points -- at the fire.
+#[derive(Clone, Copy, Debug)]
+pub struct Tent {
+    pub x: i32,
+    pub z: i32,
+    pub half: i32,
+    pub wide: i32,
+    pub high: i32,
+    pub yaw: i32,
+}
+
+const fn tent((x, z): (i32, i32), (half, wide): (i32, i32), high: i32, yaw: i32) -> Tent {
+    Tent {
+        x,
+        z,
+        half,
+        wide,
+        high,
+        yaw,
+    }
+}
+
+pub const TENTS: [Tent; 5] = [
+    tent((-5250, -1180), (260, 230), 300, 61),
+    tent((-4350, -1350), (330, 260), 370, 101),
+    tent((-3680, -920), (230, 210), 280, 135),
+    tent((-3850, 1000), (300, 250), 340, -127),
+    tent((-4780, 1200), (250, 220), 290, -82),
+];
+/// A tent's steps up to its ridge: `(share of its width, share of its
+/// height at the step's top)`, percent.
+pub const TENT_STEPS: [(i32, i32); 4] = [(100, 30), (74, 55), (48, 80), (20, 100)];
+
+pub const THINGS: [Thing; 28] = [
+    // The fire, the spit over it, and the logs round it.
+    thing(Kind::Fire, (-4600, 0), (45, 45), (0, 40), 20, Ash),
+    thing(Kind::Rack, (-4600, -110), (8, 8), (0, 150), 0, Wood),
+    thing(Kind::Rack, (-4600, 110), (8, 8), (0, 150), 0, Wood),
+    thing(Kind::Rack, (-4600, 0), (118, 5), (142, 152), 90, Wood),
+    thing(Kind::Log, (-4590, 370), (170, 28), (0, 45), 4, Wood),
+    thing(Kind::Log, (-4960, 40), (150, 28), (0, 45), 96, Wood),
+    thing(Kind::Log, (-4510, -360), (150, 28), (0, 45), -11, Wood),
+    // Two weapon racks.
+    thing(Kind::Rack, (-4050, -460), (10, 10), (0, 210), 0, Wood),
+    thing(Kind::Rack, (-3990, -200), (10, 10), (0, 210), 0, Wood),
+    thing(Kind::Rack, (-4020, -330), (160, 8), (150, 168), 77, Wood),
+    thing(Kind::Rack, (-5150, -420), (10, 10), (0, 210), 0, Wood),
+    thing(Kind::Rack, (-5230, -170), (10, 10), (0, 210), 0, Wood),
+    thing(Kind::Rack, (-5190, -295), (155, 8), (150, 168), 108, Wood),
+    // The table and its benches.
+    thing(Kind::Table, (-5080, 520), (190, 75), (0, 95), 28, Wood),
+    thing(Kind::Log, (-5020, 400), (160, 20), (0, 40), 28, Wood),
+    // Stores.
+    thing(Kind::Crate, (-5380, 700), (55, 55), (0, 105), 12, Wood),
+    thing(Kind::Crate, (-5300, 820), (45, 45), (0, 80), -20, Wood),
+    thing(Kind::Crate, (-5385, 705), (40, 40), (105, 180), 38, Wood),
+    thing(Kind::Crate, (-3560, 450), (60, 50), (0, 90), 70, Wood),
+    thing(Kind::Crate, (-3600, 580), (40, 40), (0, 110), 15, Wood),
+    thing(Kind::Barrel, (-4290, 640), (40, 40), (0, 110), 0, Wood),
+    thing(Kind::Barrel, (-4200, 700), (38, 38), (0, 100), 0, Wood),
+    thing(Kind::Barrel, (-4880, -830), (42, 42), (0, 115), 0, Wood),
+    // The woodpile.
+    thing(Kind::Woodpile, (-4180, 390), (130, 55), (0, 90), -35, Wood),
+    thing(Kind::Woodpile, (-4180, 390), (100, 35), (90, 135), -35, Wood),
+    // The hunters' banner.
+    thing(Kind::Banner, (-4820, -760), (10, 10), (0, 750), 0, Wood),
+    thing(Kind::Banner, (-4745, -760), (65, 5), (470, 720), 0, Ash),
+    // A hide frame.
+    thing(Kind::Rack, (-3650, -300), (130, 8), (40, 220), 95, Sand),
+];
 
 const fn row(kind: Kind, min: [i32; 3], max: [i32; 3], material: Material) -> Row {
     Row::cm(kind, min, max, material)
 }
 
-/// A tent: its middle and half its width. Raised as two steps.
-pub const TENTS: [(i32, i32, i32); 5] = [
-    (-5200, -2000, 280),
-    (-4400, -2200, 240),
-    (-3700, -1800, 250),
-    (-4100, 2000, 280),
-    (-5000, 1800, 240),
-];
-
-pub const ROWS: [Row; 24] = [
-    // The fire, and the stones round it.
-    row(Kind::Fire, [-4640, 0, -40], [-4560, 50, 40], Ash),
-    row(Kind::FireStone, [-4740, 0, -110], [-4460, 25, -80], Rock),
-    row(Kind::FireStone, [-4740, 0, 80], [-4460, 25, 110], Rock),
-    row(Kind::FireStone, [-4740, 0, -80], [-4710, 25, 80], Rock),
-    row(Kind::FireStone, [-4490, 0, -80], [-4460, 25, 80], Rock),
-    // Logs round it.
-    row(Kind::Log, [-4750, 0, 370], [-4450, 45, 430], Wood),
-    row(Kind::Log, [-5030, 0, -130], [-4970, 45, 130], Wood),
-    row(Kind::Log, [-4730, 0, -430], [-4470, 45, -370], Wood),
-    // The weapon rack.
-    row(Kind::Rack, [-3810, 0, -910], [-3790, 220, -890], Wood),
-    row(Kind::Rack, [-3530, 0, -910], [-3510, 220, -890], Wood),
-    row(Kind::Rack, [-3860, 150, -910], [-3460, 170, -890], Wood),
-    // The table, and crates.
-    row(Kind::Table, [-5500, 0, 700], [-5100, 100, 940], Wood),
-    row(Kind::Crate, [-5650, 0, 500], [-5550, 100, 600], Wood),
-    row(Kind::Crate, [-5650, 0, 620], [-5530, 120, 740], Wood),
-    row(Kind::Crate, [-3600, 0, 900], [-3500, 100, 1000], Wood),
-    // The forecourt before the doors, and its two low walls.
-    row(Kind::Forecourt, [-7450, -50, -4000], [-4950, 4, -2500], Stone),
-    row(Kind::LowWall, [-7500, -50, -3600], [-7440, 110, -2800], Stone),
-    row(Kind::LowWall, [-4960, -50, -3600], [-4900, 110, -2800], Stone),
+pub const ROWS: [Row; 19] = [
+    // The stones round the fire.
+    row(Kind::FireStone, [-4690, 0, -80], [-4650, 22, -30], Rock),
+    row(Kind::FireStone, [-4690, 0, 30], [-4655, 18, 80], Rock),
+    row(Kind::FireStone, [-4545, 0, -80], [-4505, 18, -35], Rock),
+    row(Kind::FireStone, [-4550, 0, 35], [-4510, 24, 75], Rock),
+    // The forecourt before the doors, its two low walls and their piers.
+    row(Kind::Forecourt, [-7450, -50, -4000], [-4950, 4, -2500], Rock),
+    row(Kind::LowWall, [-7500, -50, -3900], [-7400, 250, -2550], Rock),
+    row(Kind::LowWall, [-5000, -50, -3900], [-4900, 250, -2550], Rock),
+    row(Kind::Pier, [-7570, -50, -2550], [-7330, 480, -2310], Rock),
+    row(Kind::Pier, [-5070, -50, -2550], [-4830, 480, -2310], Rock),
     // Blocks fallen from the wall, between it and the yard.
     row(Kind::FallenBlock, [-2500, -30, -3100], [-2320, 90, -2950], Stone),
     row(Kind::FallenBlock, [-900, -30, -3400], [-760, 60, -3260], Stone),
     row(Kind::FallenBlock, [-780, -30, -3250], [-690, 40, -3150], Stone),
     row(Kind::FallenBlock, [1900, -30, -3000], [2160, 120, -2800], Stone),
     // Logs to sit on along the yard's right.
-    row(Kind::SittingLog, [-2000, 0, 1750], [2200, 45, 1810], Wood),
-    row(Kind::SittingLog, [-2000, 0, 1900], [2200, 90, 1960], Wood),
+    row(Kind::SittingLog, [-2000, 0, 1750], [-900, 45, 1810], Wood),
+    row(Kind::SittingLog, [-650, 0, 1780], [500, 40, 1840], Wood),
+    row(Kind::SittingLog, [800, 0, 1740], [2200, 45, 1800], Wood),
+    row(Kind::SittingLog, [-1700, 0, 1920], [-500, 85, 1980], Wood),
+    row(Kind::SittingLog, [-100, 0, 1940], [900, 80, 2000], Wood),
+    row(Kind::SittingLog, [1200, 0, 1900], [2000, 90, 1960], Wood),
 ];
+
+fn cm(v: i32) -> Fx {
+    Fx::ratio(v, 100)
+}
+
+/// A turned box, its yaw in degrees.
+fn turned(x: i32, z: i32, half: i32, wide: i32, y: (i32, i32), yaw: i32, m: Material) -> Solid {
+    Solid::turned(
+        cm(x),
+        cm(z),
+        cm(y.0),
+        cm(y.1),
+        cm(half),
+        cm(wide),
+        Fx::ratio(yaw, 360),
+        m,
+    )
+}
 
 pub(crate) fn put(out: &mut Vec<Solid>) {
     out.extend(ROWS.iter().map(Row::solid));
-    for (x, z, half) in TENTS {
-        let narrow = half * 4 / 5;
-        out.push(Solid::cm(
-            [x - half, 0, z - narrow],
-            [x + half, 140, z + narrow],
-            Material::Sand,
-        ));
-        out.push(Solid::cm(
-            [x - half, 140, z - narrow / 2],
-            [x + half, 260, z + narrow / 2],
-            Material::Sand,
-        ));
+    for t in THINGS {
+        if t.kind == Kind::Barrel {
+            let r = cm(t.half);
+            out.push(Solid {
+                min: V3::new(cm(t.x).sub(r), cm(t.y.0), cm(t.z).sub(r)),
+                max: V3::new(cm(t.x).add(r), cm(t.y.1), cm(t.z).add(r)),
+                material: t.material,
+                shape: Shape::Round {
+                    bottom: r,
+                    top: r,
+                    hollow: Fx::ZERO,
+                },
+            });
+        } else {
+            out.push(turned(t.x, t.z, t.half, t.wide, t.y, t.yaw, t.material));
+        }
+    }
+    for t in TENTS {
+        let mut low = 0;
+        for (wide, high) in TENT_STEPS {
+            let top = t.high * high / 100;
+            out.push(turned(
+                t.x,
+                t.z,
+                t.half,
+                t.wide * wide / 100,
+                (low, top),
+                t.yaw,
+                Sand,
+            ));
+            low = top;
+        }
     }
 }

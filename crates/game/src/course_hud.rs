@@ -1,15 +1,22 @@
 //! **On the screen while you run a course** (`sim::targets`): the clock, high
-//! and large; your best, the hunter's time and how many are left; the one
+//! and large, in the top right corner where no target stands behind it (the
+//! middle of the top is where the high ones are); your best, the hunter's time and how many are left; the one
 //! line of teaching; the keys. On the last target the clock stops and says
 //! how you did.
 
 use bevy::prelude::*;
+use sim::targets::{Click, Mark, Use};
 
 use crate::records::Records;
 use crate::{Sim, typeface};
 
+/// The clock's size.
+const CLOCK: f32 = 56.0;
+
 const INK: Color = Color::srgb(0.95, 0.97, 1.0);
 const SOFT: Color = Color::srgb(0.80, 0.85, 0.93);
+/// The line that answers a wrong blow.
+const WRONG: Color = Color::srgb(1.0, 0.55, 0.45);
 const WON: Color = Color::srgb(1.0, 0.82, 0.25);
 /// What stands behind the words, so they read on a bright sky.
 const BACK: Color = Color::srgba(0.03, 0.05, 0.09, 0.55);
@@ -43,10 +50,10 @@ fn setup(mut commands: Commands) {
             Panel,
             Node {
                 position_type: PositionType::Absolute,
-                top: Val::Px(4.0),
-                width: Val::Percent(100.0),
+                top: Val::Px(10.0),
+                right: Val::Px(14.0),
                 flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
+                align_items: AlignItems::FlexEnd,
                 display: Display::None,
                 ..default()
             },
@@ -55,8 +62,9 @@ fn setup(mut commands: Commands) {
             root.spawn((
                 Node {
                     flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    padding: UiRect::axes(Val::Px(18.0), Val::Px(2.0)),
+                    align_items: AlignItems::FlexEnd,
+                    max_width: Val::Px(330.0),
+                    padding: UiRect::axes(Val::Px(14.0), Val::Px(4.0)),
                     ..default()
                 },
                 BackgroundColor(BACK),
@@ -65,7 +73,7 @@ fn setup(mut commands: Commands) {
             .with_children(|card| {
                 for (line, size, colour) in [
                     (Line::Name, 15.0, SOFT),
-                    (Line::Clock, 46.0, INK),
+                    (Line::Clock, CLOCK, INK),
                     (Line::Verdict, 24.0, WON),
                     (Line::Times, 17.0, INK),
                     (Line::Teaching, 18.0, WON),
@@ -77,10 +85,28 @@ fn setup(mut commands: Commands) {
                         typeface::reading(size),
                         typeface::SHADOW,
                         TextColor(colour),
+                        TextLayout::new_with_justify(JustifyText::Right),
                     ));
                 }
             });
         });
+}
+
+/// What a mark asks for, in words. Nothing for straw, which refuses nobody.
+pub fn wants(mark: Mark) -> Option<String> {
+    let button = match mark.click? {
+        Click::Left => "left click, the sword",
+        Click::Middle => "middle click, the hammer",
+        Click::Right => "right click, the spear",
+    };
+    let how = match mark.using {
+        Use::Any => "",
+        Use::Tap => ", tapped",
+        Use::Held => ", held",
+        Use::Air => ", in the air",
+        Use::Takeoff => ", with Space, off the floor",
+    };
+    Some(format!("That one wants {button}{how}."))
 }
 
 /// Seconds and hundredths.
@@ -92,8 +118,9 @@ pub fn clock(frames: u32) -> String {
 fn update(
     sim: Res<Sim>,
     mut records: ResMut<Records>,
+    front: Res<crate::front::Front>,
     mut panel: Query<&mut Node, With<Panel>>,
-    mut lines: Query<(&Line, &mut Text, &mut Node, &mut TextColor), Without<Panel>>,
+    mut lines: Query<(&Line, &mut Text, &mut Node, &mut TextColor, &mut TextFont), Without<Panel>>,
 ) {
     let Some(s) = sim.cur.standing_course() else {
         for mut node in &mut panel {
@@ -101,29 +128,51 @@ fn update(
         }
         return;
     };
-    for mut node in &mut panel {
-        node.display = Display::Flex;
-    }
     let me = sim.local_player();
     records.watch(&sim.cur, me, sim.driver.online());
+    // Not over a menu: the courses' page says the times itself.
+    for mut node in &mut panel {
+        node.display = if front.up() {
+            Display::None
+        } else {
+            Display::Flex
+        };
+    }
     let finish = records.finish;
     let best = records.best(s.course);
     let watching = s.runner != me;
-    for (line, mut text, mut node, mut colour) in &mut lines {
+    // **The beat of the finish**: the clock jumps up as it stops and settles.
+    let beat = s.time.map_or(0.0, |time| {
+        let ended = sim.cur.course[s.runner].started.saturating_sub(1) + time;
+        let since = sim.cur.frame.saturating_sub(ended);
+        (1.0 - since as f32 / 24.0).max(0.0)
+    });
+    // **A wrong blow is answered in words too**: what that one wants, for as
+    // long as it shakes.
+    let wanted = sim
+        .cur
+        .critters
+        .iter()
+        .find(|c| c.has(sim::critter::flag::TARGET) && sim::targets::shaking(c) > 0)
+        .and_then(|c| {
+            let target = s.course.targets.get(c.role as usize)?;
+            wants(target.asks(c.health))
+        });
+    for (line, mut text, mut node, mut colour, mut font) in &mut lines {
+        if *line == Line::Clock {
+            font.font_size = CLOCK + CLOCK * 0.45 * beat;
+        }
         let (words, ink) = match line {
             Line::Name => (
                 format!(
-                    "{}   {} of {}",
+                    "The training yard\n{}   {} of {}",
                     s.course.name,
                     s.number + 1,
                     sim::targetcourses::COURSES.len()
                 ),
                 SOFT,
             ),
-            Line::Clock => (
-                clock(s.clock),
-                if s.time.is_some() { WON } else { INK },
-            ),
+            Line::Clock => (clock(s.clock), if s.time.is_some() { WON } else { INK }),
             Line::Verdict => (
                 match (finish, s.time) {
                     (Some(f), Some(t)) => {
@@ -143,24 +192,27 @@ fn update(
                 WON,
             ),
             Line::Times => {
-                // At the finish, the best it was run against.
-                let shown = match finish {
-                    Some(f) => f.before,
-                    None => best,
+                // At the finish of a new best, the one it beat, if there was
+                // one; else the best there is.
+                let mine = match finish {
+                    Some(f) if f.is_best() => f.before.map_or_else(
+                        || format!("best {}", clock(f.time)),
+                        |was| format!("was {}", clock(was)),
+                    ),
+                    _ => format!("best {}", best.map_or("--".to_string(), clock)),
                 };
-                let mine = shown.map_or("--".to_string(), clock);
                 let left = if s.time.is_some() {
                     String::new()
                 } else {
-                    format!("     left {}", s.left)
+                    format!("    left {}", s.left)
                 };
                 (
-                    format!(
-                        "best {mine}     hunter {}{left}",
-                        clock(s.course.hunter())
-                    ),
+                    format!("{mine}    hunter {}{left}", clock(s.course.hunter())),
                     INK,
                 )
+            }
+            Line::Teaching if wanted.is_some() && s.time.is_none() => {
+                (wanted.clone().unwrap_or_default(), WRONG)
             }
             Line::Teaching => (
                 if s.time.is_some() {
@@ -176,7 +228,7 @@ fn update(
                 if s.time.is_some() {
                     "X  next course      Z  again".to_string()
                 } else {
-                    "Z  again      X  next      Shift+X  previous".to_string()
+                    "Z  again    X  next    Shift+X  previous".to_string()
                 },
                 SOFT,
             ),

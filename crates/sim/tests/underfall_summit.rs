@@ -271,11 +271,11 @@ fn the_mountain_is_in_sight() {
     );
 }
 
-/// **The top is rock**: ten solids (the mountain is the Shelf's), none of them a box.
+/// **The top is rock**: thirteen solids (the mountain is the Shelf's), none of them a box.
 #[test]
-fn the_top_is_ten_rocks() {
+fn the_top_is_thirteen_rocks() {
     let s = summit::solids();
-    assert_eq!(s.len(), 10);
+    assert_eq!(s.len(), 13);
     for b in &s {
         assert!(!matches!(b.shape, Shape::Box), "a box on the top");
     }

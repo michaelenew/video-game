@@ -27,11 +27,7 @@ fn probe(class: Class, metres: i32, lift: i32) -> World {
     if let Mechanic::Shadow(_) = p.mechanic {
         p.mechanic = Mechanic::Shadow(Shadow::attending(p.pos, p.facing));
     }
-    let foot = V3::new(
-        at.x.add(Fx::from_int(metres)),
-        Fx::ratio(lift, 100),
-        at.z,
-    );
+    let foot = V3::new(at.x.add(Fx::from_int(metres)), Fx::ratio(lift, 100), at.z);
     w.critters[0] = targets::stand_one(foot, [80, 150], PROBE, 1);
     w
 }
@@ -80,8 +76,7 @@ fn every_attacking_move_of_every_mover_strikes_a_target() {
     for class in sim::class::MOVERS {
         for slot in 0..sim::moves::slots(class) as u8 {
             let m = sim::moves::get(class, slot);
-            let attacks =
-                m.damage > 0 || sim::effects::EffectKind::from_code(m.effect).is_some();
+            let attacks = m.damage > 0 || sim::effects::EffectKind::from_code(m.effect).is_some();
             if !attacks {
                 continue;
             }
@@ -93,9 +88,9 @@ fn every_attacking_move_of_every_mover_strikes_a_target() {
             }) {
                 continue;
             }
-            let fighter = DISTANCES.iter().any(|&d| {
-                sim::critcheck::fighter_trial(class, slot, Fx::from_int(d))
-            });
+            let fighter = DISTANCES
+                .iter()
+                .any(|&d| sim::critcheck::fighter_trial(class, slot, Fx::from_int(d)));
             let row = format!("{} {} ({slot})", class.name(), m.name);
             if fighter {
                 failed.push(row);
@@ -174,8 +169,8 @@ fn a_marked_target_breaks_to_its_click_alone() {
 /// The marks say which use of a click counts.
 #[test]
 fn a_use_is_told_apart() {
-    use sim::targets::{Click, Use, mark_of};
     use sim::moves::champion as c;
+    use sim::targets::{Click, Use, mark_of};
     let air = Mark::of(Click::Left, Use::Air);
     assert!(air.takes(mark_of(Class::Champion, c::AIR_SWORD)));
     assert!(!air.takes(mark_of(Class::Champion, c::SWORD_GROUND)));
