@@ -54,9 +54,9 @@ const PIT: Vec4 = Vec4::new(0.003, 0.0006, 0.008, 1.0);
 const LINE: Vec4 = Vec4::new(1.5, 0.35, 3.2, 1.0);
 /// A slab of the quarry's plate, as it is seen lit: its face, side and end.
 const SLAB: [Vec4; 3] = [
-    Vec4::new(0.20, 0.032, 0.11, 1.0),
-    Vec4::new(0.085, 0.013, 0.052, 1.0),
-    Vec4::new(0.040, 0.007, 0.028, 1.0),
+    Vec4::new(0.36, 0.075, 0.21, 1.0),
+    Vec4::new(0.17, 0.030, 0.10, 1.0),
+    Vec4::new(0.055, 0.010, 0.038, 1.0),
 ];
 
 #[derive(Component)]
@@ -480,16 +480,32 @@ fn split(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, long: f32, wide:
     }
 }
 
+/// How many slabs are prised up.
+const SLABS: usize = 7;
+
 /// **The slabs prised up at the lips**: hard pieces of the plate's own colour
 /// standing off it, thrown up on the wrench, and fallen back into it once she
 /// has gone. `up` is how far they are up, `there` how much is left of them.
-fn slabs(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, wide: f32, up: f32, there: f32) {
+fn slabs(
+    sketch: &mut Sketch,
+    eye: Vec3,
+    f: &Surface,
+    at: Vec3,
+    way: Vec3,
+    wide: f32,
+    up: f32,
+    there: f32,
+) {
     if there <= 0.02 || up <= 0.02 {
         return;
     }
     let way = (way - f.up * way.dot(f.up)).normalize_or(f.ax[1]);
     let side = f.up.cross(way).normalize_or(f.ax[0]);
-    for k in 0..7u32 {
+    // Each slab's five faces seen, kept to be painted far first: the mesh
+    // has no depth of its own.
+    let mut faces = [([Vec3::ZERO; 4], 0usize, 0.0f32); SLABS * 5];
+    let mut n = 0;
+    for k in 0..SLABS as u32 {
         let u = (k as f32 - 3.0) / 3.6 + (hash(k + 90) - 0.5) * 0.12;
         let hand = if k % 2 == 0 { 1.0 } else { -1.0 };
         let size = (0.55 + 0.6 * hash(k + 61)) * there;
@@ -498,22 +514,23 @@ fn slabs(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, wide: f32, up: f
         // Tipped up off the lip and leaning away from the split.
         let tip = 0.45 + 0.5 * hash(k + 33);
         let rise = (f.up * tip + out * (1.0 - tip * 0.6)).normalize_or(f.up);
-        let long = rise * 0.42 * size * up;
-        let broad = way * 0.17 * size + out * (hash(k + 7) - 0.5) * 0.1;
-        let thick = rise.cross(way).normalize_or(f.up) * 0.055 * size * hand;
+        let long = rise * 0.68 * size * up;
+        let broad = way * 0.3 * size + out * (hash(k + 7) - 0.5) * 0.1;
+        let thick = rise.cross(way).normalize_or(f.up) * 0.09 * size * hand;
         // Thrown a little clear of the lip.
         let foot = foot + out * 0.08 * up + f.up * 0.03;
         let corner = |a: f32, b: f32, c: f32| {
             let narrow = 1.0 - 0.55 * b;
             foot + broad * a * narrow + long * b + thick * c
         };
-        let face = |sketch: &mut Sketch, c: [Vec3; 4], shade: usize| {
-            sketch.quad(c[0], c[1], c[2], c[3], SLAB[shade]);
+        let mut face = |c: [Vec3; 4], shade: usize| {
+            let middle = (c[0] + c[1] + c[2] + c[3]) * 0.25;
+            faces[n] = (c, shade, middle.distance_squared(eye));
+            n += 1;
         };
         for c in [-1.0f32, 1.0] {
             let shade = usize::from(c * hand < 0.0);
             face(
-                sketch,
                 [
                     corner(-1.0, 0.0, c),
                     corner(1.0, 0.0, c),
@@ -525,7 +542,6 @@ fn slabs(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, wide: f32, up: f
         }
         for a in [-1.0f32, 1.0] {
             face(
-                sketch,
                 [
                     corner(a, 0.0, -1.0),
                     corner(a, 0.0, 1.0),
@@ -536,7 +552,6 @@ fn slabs(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, wide: f32, up: f
             );
         }
         face(
-            sketch,
             [
                 corner(-1.0, 1.0, -1.0),
                 corner(1.0, 1.0, -1.0),
@@ -545,6 +560,10 @@ fn slabs(sketch: &mut Sketch, f: &Surface, at: Vec3, way: Vec3, wide: f32, up: f
             ],
             1,
         );
+    }
+    faces[..n].sort_unstable_by(|a, b| b.2.total_cmp(&a.2));
+    for (c, shade, _) in &faces[..n] {
+        sketch.quad(c[0], c[1], c[2], c[3], SLAB[*shade]);
     }
 }
 
@@ -585,7 +604,16 @@ fn blade(sketch: &mut Sketch, eye: Vec3, hands: Vec3, point: Vec3) {
     }
 }
 
-fn draw(sketch: &mut Sketch, world: &sim::World, s: Scene, eye: Vec3) {
+fn draw(sketch: &mut Sketch, world: &sim::World, mut s: Scene, eye: Vec3) {
+    // **A slash on a body is turned to whoever looks**, and drawn just clear
+    // of it: a body has no flat face for it to lie in.
+    if !s.surface.plate {
+        let up = (eye - s.blade).normalize_or(s.surface.up);
+        let across = Vec3::Y.cross(up).normalize_or(Vec3::X);
+        s.surface.up = up;
+        s.surface.ax = [across, up.cross(across)];
+        s.surface.centre = s.blade + up * 0.45;
+    }
     let age = s.age;
     let arrives = LeverPhase::arrives();
     let wrenches = LeverPhase::wrenches();
@@ -606,18 +634,18 @@ fn draw(sketch: &mut Sketch, world: &sim::World, s: Scene, eye: Vec3) {
     // frames into the wrench, and gone soon after she is.
     if age >= arrives && s.hold != LeverHold::Nobody {
         let haul = if age >= wrenches {
-            (since(wrenches) + 1.0).min(3.0) / 3.0
+            (since(wrenches) + 2.0).min(3.0) / 3.0
         } else {
             0.0
         };
         let shut = 1.0 - smooth(since(leaves) / 9.0);
         // Across her line, so that it opens to her left and right.
-        let her = Vec3::new(s.blade.x - s.hands.x, 0.0, s.blade.z - s.hands.z);
-        let her = her.normalize_or(Vec3::Z);
+        let her = Vec3::new(s.blade.x - s.to.x, 0.0, s.blade.z - s.to.z);
+        let her = her.normalize_or((s.to - s.from).normalize_or(Vec3::Z));
         let plate = s.surface.plate;
         let across = s.surface.up.cross(her).normalize_or(s.surface.ax[1]);
         let (way, long, hair, wide) = if plate {
-            (across, 1.5 + 0.7 * haul, 0.055, 0.42)
+            (across, 1.7 + 0.6 * haul, 0.075, 0.45)
         } else {
             // A slash, aslant, much smaller and with nothing thrown up.
             let level = s.surface.ax[0];
@@ -629,13 +657,14 @@ fn draw(sketch: &mut Sketch, world: &sim::World, s: Scene, eye: Vec3) {
             )
         };
         let wide = (hair + wide * haul) * shut;
-        split(sketch, &s.surface, s.blade, way, long * shut.sqrt(), wide);
+        let at = if plate { s.blade } else { s.surface.centre };
+        split(sketch, &s.surface, at, way, long * shut.sqrt(), wide);
         if plate && age >= wrenches {
-            let up = smooth((since(wrenches) + 1.0) / 3.0);
+            let up = smooth((since(wrenches) + 2.0) / 3.0);
             // A beat of overshoot as they are kicked.
             let kick = up + 0.35 * (1.0 - smooth((since(wrenches) - 2.0) / 5.0)) * up;
             let there = 1.0 - smooth(since(leaves) / 7.0);
-            slabs(sketch, &s.surface, s.blade, way, wide, kick, there);
+            slabs(sketch, eye, &s.surface, s.blade, way, wide, kick, there);
         }
     }
     // The blade is in her hands from the frame she comes up to the frame she
