@@ -45,6 +45,7 @@ mod claimed;
 mod climblight;
 mod coat;
 mod contour;
+mod course_hud;
 mod cover;
 mod critters;
 mod crosshair;
@@ -104,6 +105,7 @@ mod pod_stopgap;
 mod pretty;
 mod profile;
 mod quarry;
+mod records;
 mod river;
 mod scale;
 mod scrape;
@@ -123,8 +125,6 @@ mod still;
 mod storey;
 mod stream;
 mod swing;
-mod course_hud;
-mod records;
 mod targets;
 mod tended;
 mod thorns;
@@ -1220,6 +1220,10 @@ impl Default for Sim {
             w.players[0].lit = n;
         }
         shot_bracken(&mut w);
+        // `SHOT_TARGETS=row` with `--course`: every kind of target in a row.
+        if platform::env("SHOT_TARGETS").as_deref() == Some("row") {
+            targets::stand_row(&mut w);
+        }
         shot_move(&mut w);
         shot_climb(&mut w);
         shot_blood(&mut w);
