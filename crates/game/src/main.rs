@@ -114,6 +114,7 @@ mod still;
 mod stream;
 mod swing;
 mod tended;
+mod thorns;
 mod thread;
 mod tiles;
 #[allow(dead_code)]
@@ -127,6 +128,7 @@ mod twinlance;
 mod typeface;
 mod valley;
 mod veil;
+mod vise;
 mod vitals;
 mod voice;
 mod waders;
@@ -571,6 +573,8 @@ fn assemble(app: &mut App) {
         .add_plugins(swing::SwingPlugin)
         .add_plugins(bear::BearPlugin)
         .add_plugins(twinlance::TwinLancePlugin)
+        .add_plugins(vise::VisePlugin)
+        .add_plugins(thorns::ThornsPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
@@ -1049,6 +1053,9 @@ struct Torsos(
     [[Vec3; 2]; MAX_PLAYERS],
     /// Who is swimming: a swimmer's weapon is put away (`view::arms::stow`).
     [bool; MAX_PLAYERS],
+    /// The other arm's elbow, the left as drawn: what the Blood mage's
+    /// threads wind down (`thorns`).
+    [Vec3; MAX_PLAYERS],
 );
 
 /// One cross-fade per fighter. Renderer-local: a rollback rewinds it to
@@ -10161,6 +10168,8 @@ fn apply_poses(
             let at = skins[owner].origin[view::drawn_joint(joint).index()];
             torsos.1[owner][slot] = origin + turn * Vec3::new(at[0], at[1], at[2]);
         }
+        let at = skins[owner].origin[view::drawn_joint(view::Joint::ForearmL).index()];
+        torsos.3[owner] = origin + turn * Vec3::new(at[0], at[1], at[2]);
     }
 
     for (bp, mut tf) in parts.iter_mut() {

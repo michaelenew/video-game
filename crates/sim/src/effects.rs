@@ -415,6 +415,14 @@ pub enum EffectKind {
     /// is struck once ([`Effect::twin_lance`]). While its owner is held in an
     /// impact freeze it holds too. After that it only unravels.
     TwinLance,
+    /// The Elementalist's ability, **the Vise** (`crate::vise`, where its
+    /// whole shape is): a ridge of broken stone from `pos` to `home`, and
+    /// stone fingers that rear up there and close. Nothing collides with it
+    /// and it is none of her stones.
+    Vise,
+    /// The Blood mage's ability, **the Thorns** (`crate::thorns`): one wound
+    /// on one body, carried with it. Nothing about it reaches anybody else.
+    Thorns,
 }
 
 /// What the scythe's head is doing (`EffectKind::ScytheHead`), kept in its
@@ -595,6 +603,8 @@ impl EffectKind {
             EffectKind::Javelin => "javelin",
             EffectKind::Bear => "bear",
             EffectKind::TwinLance => "twin lance",
+            EffectKind::Vise => "vise",
+            EffectKind::Thorns => "thorns",
             EffectKind::Plague => "hemoplague",
             EffectKind::Heart => "heart",
             EffectKind::Thrall => "thrall",
@@ -698,6 +708,10 @@ impl EffectKind {
             EffectKind::ScytheHead => false,
             // Raked where the hold put it.
             EffectKind::Claw => true,
+            // Torn out of the floor, to a place on it.
+            EffectKind::Vise => true,
+            // In a body, not on the floor.
+            EffectKind::Thorns => false,
         }
     }
 
@@ -747,6 +761,8 @@ impl EffectKind {
                     | EffectKind::Surge
                     | EffectKind::Bear
                     | EffectKind::TwinLance
+                    | EffectKind::Vise
+                    | EffectKind::Thorns
             )
     }
 
@@ -862,6 +878,11 @@ impl EffectKind {
             40 => Some(EffectKind::Bear),
             // The Dual mage's Twin lance, put in the world by her ability.
             41 => Some(EffectKind::TwinLance),
+            // The Elementalist's Vise, torn up by her ability.
+            42 => Some(EffectKind::Vise),
+            // 44 is held for the Shadow Reaver's Lever.
+            // The Blood mage's Thorns, her ability.
+            45 => Some(EffectKind::Thorns),
             _ => None,
         }
     }
@@ -967,6 +988,12 @@ impl EffectKind {
             // it -- see `state::World::step_the_head`.
             EffectKind::ScytheHead => u16::MAX,
             EffectKind::Claw => t::reaping_life(),
+            // Set where it is made, by how far it runs.
+            EffectKind::Vise => t::vise_run()
+                .saturating_add(t::vise_close())
+                .saturating_add(t::vise_stand())
+                .saturating_add(t::vise_crumble()),
+            EffectKind::Thorns => crate::thorns::life(),
         }
     }
 
@@ -1046,6 +1073,7 @@ impl EffectKind {
             // the great one.
             EffectKind::Bear => t::bear_damage(),
             EffectKind::TwinLance => m.damage,
+            EffectKind::Vise | EffectKind::Thorns => m.damage,
             // The move's own number, on every tick.
             EffectKind::Plague => m.damage,
             // The move's own number: the thorns' tick, the cone's blow, the
@@ -1254,7 +1282,9 @@ impl Effect {
             | EffectKind::Claw
             | EffectKind::Bear
             // Water shortens it as it is aimed (`aim::soaked`).
-            | EffectKind::TwinLance => Soak::No,
+            | EffectKind::TwinLance
+            | EffectKind::Vise
+            | EffectKind::Thorns => Soak::No,
         }
     }
 
@@ -1284,6 +1314,8 @@ impl Effect {
             EffectKind::Vines => {
                 Control::slowing(t::vines_tick().saturating_add(10), t::plague_slow())
             }
+            // Only the closing roots; the ridge under it is a blow.
+            EffectKind::Vise if self.age >= self.vise_slam() => Control::grabbing(t::vise_pin()),
             _ => Control::default(),
         }
     }
@@ -1557,6 +1589,8 @@ impl Effect {
             EffectKind::Javelin => self.source().radius,
             EffectKind::Bear => t::bear_paw(),
             EffectKind::TwinLance => self.source().radius,
+            EffectKind::Vise => self.source().radius,
+            EffectKind::Thorns => self.reach,
             EffectKind::Plague => self.reach,
             EffectKind::Vines | EffectKind::Cascade => self.reach,
             EffectKind::Thrall => self.thrall_radius(),

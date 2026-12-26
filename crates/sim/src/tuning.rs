@@ -7742,6 +7742,126 @@ pub fn quarry_blow_opens() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
 }
 
+/// Vise, the ridge runs its whole reach in (frames).
+pub fn vise_run() -> u16 {
+    oven::scalar(Scalar::ViseRun).max(0) as u16
+}
+
+/// Vise, ridge speed off her feet, of its mean.
+pub fn vise_starts_at() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseStartsAt))
+}
+
+/// Vise, the fingers close over (frames).
+pub fn vise_close() -> u16 {
+    oven::scalar(Scalar::ViseClose).max(0) as u16
+}
+
+/// Vise, stands on nothing for (frames).
+pub fn vise_stand() -> u16 {
+    oven::scalar(Scalar::ViseStand).max(0) as u16
+}
+
+/// Vise, crumbles over (frames).
+pub fn vise_crumble() -> u16 {
+    oven::scalar(Scalar::ViseCrumble).max(0) as u16
+}
+
+/// Vise, holds a fighter or a small animal (frames).
+pub fn vise_pin() -> u16 {
+    oven::scalar(Scalar::VisePin).max(0) as u16
+}
+
+/// Vise, ridge damage.
+pub fn vise_ridge_damage() -> i32 {
+    oven::scalar(Scalar::ViseRidgeDamage)
+}
+
+/// Vise, ridge hitstun.
+pub fn vise_ridge_stun() -> u16 {
+    oven::scalar(Scalar::ViseRidgeStun).max(0) as u16
+}
+
+/// Vise, ridge throws aside at.
+pub fn vise_ridge_toss() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeToss))
+}
+
+/// Vise, ridge throws up at.
+pub fn vise_ridge_lift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeLift))
+}
+
+/// Vise, ridge half-width.
+pub fn vise_ridge_half() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeHalf))
+}
+
+/// Vise, ridge strikes about this high.
+pub fn vise_ridge_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeUp))
+}
+
+/// Vise, ridge climbs this far over its ends.
+pub fn vise_climbs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseClimbs))
+}
+
+/// Vise, fingers on a fighter stand.
+pub fn vise_tall() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTall))
+}
+
+/// Vise, fingers on something big stand.
+pub fn vise_tall_big() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTallBig))
+}
+
+/// Vise, fingers on a small animal stand.
+pub fn vise_tall_small() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTallSmall))
+}
+
+/// Thorns, the threads reach her hand and wind in.
+pub fn thorns_draw() -> u16 {
+    oven::scalar(Scalar::ThornsDraw).max(0) as u16
+}
+
+/// Thorns, everything stops for.
+pub fn thorns_beat() -> u16 {
+    oven::scalar(Scalar::ThornsBeat).max(0) as u16
+}
+
+/// Thorns, it goes back into the wound in.
+pub fn thorns_back() -> u16 {
+    oven::scalar(Scalar::ThornsBack).max(0) as u16
+}
+
+/// Thorns, between one step of the burst and the next.
+pub fn thorns_step() -> u16 {
+    oven::scalar(Scalar::ThornsStep).max(0) as u16
+}
+
+/// Thorns, stand for.
+pub fn thorns_stand() -> u16 {
+    oven::scalar(Scalar::ThornsStand).max(0) as u16
+}
+
+/// Thorns, crumble over.
+pub fn thorns_crumble() -> u16 {
+    oven::scalar(Scalar::ThornsCrumble).max(0) as u16
+}
+
+/// Thorns, recovery when her hand closes on nothing.
+pub fn thorns_empty() -> u16 {
+    oven::scalar(Scalar::ThornsEmpty).max(0) as u16
+}
+
+/// Thorns, force a cracked plate of the tail open.
+pub fn thorns_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ThornsOpens))
+}
+
 /// Twin lance, thrusts out to its end in (frames).
 pub fn twin_out() -> u16 {
     oven::scalar(Scalar::TwinOut).max(0) as u16
