@@ -7562,6 +7562,11 @@ pub fn quarry_swims() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarrySwims))
 }
 
+/// It rises and sinks over broken ground at (m/s).
+pub fn quarry_climbs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryClimbs))
+}
+
 /// On a line, it goes this far past somebody before it comes up (m).
 pub fn quarry_passes() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryPasses))
@@ -7595,6 +7600,91 @@ pub fn quarry_rests() -> i32 {
 /// It turns at (turns a second).
 pub fn quarry_turns() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryTurns))
+}
+
+/// On the run, fresh, it goes at (m/s).
+pub fn quarry_runs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRuns))
+}
+
+/// And spent (m/s).
+pub fn quarry_runs_spent() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRunsSpent))
+}
+
+/// It works up to its speed over.
+pub fn quarry_runs_up() -> i32 {
+    oven::scalar(Scalar::QuarryRunsUp)
+}
+
+/// Its wind gone, it runs on this long before it goes under.
+pub fn quarry_runs_on() -> i32 {
+    oven::scalar(Scalar::QuarryRunsOn)
+}
+
+/// Both lines cut, it pulls up over.
+pub fn quarry_stops() -> i32 {
+    oven::scalar(Scalar::QuarryStops)
+}
+
+/// The half circles of the lane on the plain are this wide round (m).
+pub fn quarry_ring() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRing))
+}
+
+/// Its run bends no tighter than a circle of (m).
+pub fn quarry_bend() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryBend))
+}
+
+/// Its end comes round after the cart at (turns a second).
+pub fn quarry_trails() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryTrails))
+}
+
+/// Running, it whips this far to each side (m).
+pub fn quarry_whips() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryWhips))
+}
+
+/// A whip to one side and back takes.
+pub fn quarry_whip_every() -> i32 {
+    oven::scalar(Scalar::QuarryWhipEvery)
+}
+
+/// On the run it beats the ground every.
+pub fn quarry_beats() -> i32 {
+    oven::scalar(Scalar::QuarryBeats)
+}
+
+/// A taut line takes of its wind a second (x of all).
+pub fn quarry_tires_line() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryTiresLine))
+}
+
+/// And running flat out on a line, a second (x).
+pub fn quarry_tires_run() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryTiresRun))
+}
+
+/// With every line slack it gets back a second (x).
+pub fn quarry_recovers() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRecovers))
+}
+
+/// Pain inside its sockets that rouses it.
+pub fn quarry_roused() -> i32 {
+    oven::scalar(Scalar::QuarryRoused)
+}
+
+/// More health and plate worth for each hunter after the first (x).
+pub fn quarry_more() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryMore))
+}
+
+/// It looms and rests the shorter for each hunter after the first (x).
+pub fn quarry_hastes() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryHastes))
 }
 
 /// It lays itself down no further off than (m).
@@ -7660,4 +7750,49 @@ pub fn twin_out() -> u16 {
 /// Twin lance, unravels over (frames).
 pub fn twin_linger() -> u16 {
     oven::scalar(Scalar::TwinLinger).max(0) as u16
+}
+
+/// Lying, it rolls only for a crew this big.
+pub fn quarry_roll_crew() -> i32 {
+    oven::scalar(Scalar::QuarryRollCrew)
+}
+
+/// And with this many of them close.
+pub fn quarry_roll_near() -> i32 {
+    oven::scalar(Scalar::QuarryRollNear)
+}
+
+/// Close is this far off its side, metres.
+pub fn quarry_roll_within() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRollWithin))
+}
+
+/// It has lain this long when it rolls.
+pub fn quarry_roll_after() -> i32 {
+    oven::scalar(Scalar::QuarryRollAfter)
+}
+
+/// It gathers this long before it rolls.
+pub fn quarry_roll_warns() -> i32 {
+    oven::scalar(Scalar::QuarryRollWarns)
+}
+
+/// It rolls this far round its root, turns.
+pub fn quarry_roll_turns() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRollTurns))
+}
+
+/// And this much more for each hunter after the third.
+pub fn quarry_roll_more() -> i32 {
+    oven::scalar(Scalar::QuarryRollMore)
+}
+
+/// Rolled on, it deals.
+pub fn quarry_roll() -> i32 {
+    oven::scalar(Scalar::QuarryRoll)
+}
+
+/// More health and plate worth for the second hunter.
+pub fn quarry_second() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarrySecond))
 }

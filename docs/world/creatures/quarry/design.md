@@ -1,6 +1,6 @@
 # The quarry: a design (2026-12-26)
 
-**Nothing here is built**, but for two pictures made by trial code that is not merged ([trial.patch.txt](trial.patch.txt)).
+**Built so far: steps 1 and 2 of the order below** (`sim::breed::quarry`): the tail, its plates, the hold, the run on two irons, tiring, going under; bigger for a bigger crew, and on a crew of three or more at it while it lies, it rolls over to one side. On a flat test plain and a ring of a lane, not Underfall's line. Not built: the line and the ground it breaks, the body, a skin, sound. The run in pictures: [ride_film.mp4](ride_film.mp4), [ride_sheet.jpg](ride_sheet.jpg); figures in the feel log, 2026-12-26.
 Answers the coordinator's six questions, and what Systems and Engine asked of it.
 
 **In one line.** It is one animal on one line, about a kilometre long. The generator says what it is made of; a number says how far along the line it has got; only its last 45 metres, the tail, are a fight.

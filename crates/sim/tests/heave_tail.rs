@@ -133,7 +133,7 @@ fn the_hole_is_walked_out_of() {
 fn the_same_again() {
     let mut w = World::quarry_on_the_line([MOVERS[0], MOVERS[1]]);
     let input =
-        |n: u32| Input::looking_at(if n % 90 < 60 { Input::W } else { 0 }, (n * 37) as u16, 0);
+        |n: u32| Input::looking_at(if n % 90 < 15 { Input::W } else { 0 }, (n * 37) as u16, 0);
     let mut rolled = 0;
     for n in 0..1500u32 {
         let saved = w.clone();

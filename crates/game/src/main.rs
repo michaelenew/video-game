@@ -63,6 +63,7 @@ mod grove;
 mod grown;
 mod growth;
 mod heave;
+mod heavedust;
 mod heel;
 mod hill;
 mod hitfx;
@@ -293,6 +294,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // that far from where it lies.
     if opts.flag("--quarry") && !opts.flag("--heave") {
         let standoff = opts.value("--quarry").and_then(|n| n.parse().ok());
+        // `--ride`: the tail on its way, two irons fast in it and the cart
+        // behind, everybody lashed to the mast (`World::quarry_ride`).
+        if opts.flag("--ride") {
+            return World::quarry_ride(sim::class::MOVERS, 1);
+        }
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
         if opts.flag("--crew") {
@@ -560,6 +566,7 @@ fn assemble(app: &mut App) {
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
         .add_plugins(earth::EarthPlugin)
+        .add_plugins(heavedust::HeaveDustPlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
@@ -9789,8 +9796,8 @@ fn parse_press(spec: &str) -> Vec<Step> {
                     word = sim::input::Travel::crew(w);
                     return bits;
                 }
-                // `H90` or `Y90`: look that many degrees round from `+x`,
-                // toward `+z`, from here on.
+                // `H90` or `Y90`: look that many degrees round from `+x` from
+                // here on.
                 if let Some(h) = key
                     .strip_prefix(['H', 'Y'])
                     .and_then(|h| h.parse::<i32>().ok())
