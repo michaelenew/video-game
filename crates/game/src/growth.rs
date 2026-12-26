@@ -174,6 +174,9 @@ pub struct Layers {
     paints: Option<[(Handle<Paint>, Handle<Paint>); 4]>,
     /// The bowl's own table (`crate::bowl_trees`), for the bowl's layers.
     own: Option<Vec<growth::Plant>>,
+    /// Keep its crowns low in contrast: each colour drawn this far toward the
+    /// turf's (the camp's, which stand behind the yard's targets).
+    quiet: f32,
 }
 
 impl Layers {
@@ -182,6 +185,14 @@ impl Layers {
         Layers {
             own: Some(table),
             ..Default::default()
+        }
+    }
+
+    /// The camp's trees: the bowl's forms, quieter.
+    pub fn camp(table: Vec<growth::Plant>) -> Self {
+        Layers {
+            quiet: 0.35,
+            ..Layers::bowl(table)
         }
     }
 
@@ -350,6 +361,15 @@ pub fn update(
                 crate::forms::growth::draw_far(&mut kit, origin, pl, &palette);
             } else {
                 crate::forms::growth::draw(&mut kit, origin, pl, &palette);
+            }
+            if l.quiet > 0.0 {
+                let from = plants.last().map_or(0, |p: &(usize, [f32; 2])| p.0);
+                let turf = look::tint::linear(look::bowl::MEADOW);
+                let k = l.quiet;
+                kit.repaint(from, |_, c| {
+                    let mix = |i: usize| c[i] + (turf[i] - c[i]) * k;
+                    [mix(0), mix(1), mix(2), c[3]]
+                });
             }
             // The bowl's stones are its walls' grey.
             if bowl && pl.kind == Kind::Scree {

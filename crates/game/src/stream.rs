@@ -1009,11 +1009,16 @@ pub fn stream(
         );
     }
 
-    // The bowl's trees, its own table by the same means.
-    if storey.bowl() && atlas.upper.is_some() {
-        let layers = st
-            .bowl_growth
-            .get_or_insert_with(|| crate::growth::Layers::bowl(crate::bowl_trees::table(atlas)));
+    // The bowl's trees, its own table by the same means; and the camp's.
+    let camp = crate::country::Country::of(atlas, false) == Some(crate::country::Country::Camp);
+    if storey.bowl() && atlas.upper.is_some() || camp {
+        let layers = st.bowl_growth.get_or_insert_with(|| {
+            if camp {
+                crate::growth::Layers::camp(crate::bowl_trees::camp(atlas))
+            } else {
+                crate::growth::Layers::bowl(crate::bowl_trees::table(atlas))
+            }
+        });
         behind |= crate::growth::update(
             &mut commands,
             &mut meshes,
@@ -1029,6 +1034,7 @@ pub fn stream(
     }
 
     if !storey.bowl()
+        && !camp
         && let Some(mut layers) = st.bowl_growth.take()
     {
         layers.clear(&mut commands);
@@ -1949,9 +1955,17 @@ impl BoxKit<'_, '_, '_, '_> {
 }
 
 /// A trunk of the bowl's table: drawn as a tree, with its crown, by
-/// `crate::bowl_trees`, and not as a box.
+/// `crate::bowl_trees`, and not as a box. And a trunk of the camp's, known by
+/// its taper, which its barrels have not.
 fn bowl_trunk(atlas: &Atlas, i: usize) -> bool {
     let s = &atlas.solids[i];
+    if let sim::arena::Shape::Round { bottom, top, .. } = s.shape
+        && s.material == sim::arena::Material::Wood
+        && bottom != top
+        && crate::country::Country::of(atlas, false) == Some(crate::country::Country::Camp)
+    {
+        return true;
+    }
     s.material == sim::arena::Material::Wood
         && matches!(s.shape, sim::arena::Shape::Round { .. })
         && atlas.upper.is_some()
