@@ -9,6 +9,9 @@ use sim::{Fx, tuning};
 
 type P = (f64, f64);
 
+/// A line's name, its points, and how far each side of it is held flat.
+type Line = (&'static str, &'static [(i32, i32)], f64);
+
 fn q(v: f64) -> Fx {
     Fx::from_raw((v * 65536.0) as i32)
 }
@@ -308,7 +311,7 @@ fn the_lines_lie_on_flat_ground() {
     let land = bowl::land();
     let five = 5f64.to_radians().tan();
     let steepest = f(tuning::terrain_steepest());
-    let lines: [(&str, &[(i32, i32)], f64); 3] = [
+    let lines: [Line; 3] = [
         ("trail", &bowl::TRAIL, 25.0),
         ("run", &bowl::RUN, 25.0),
         ("body", &bowl::BODY, 30.0),

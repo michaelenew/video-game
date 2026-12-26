@@ -418,13 +418,23 @@ pub const SADDLE: [(i32, i32, i32, i32); 5] = [
     (59600, 33800, 1000, 1400),
     (63600, 34600, 1000, 3000),
 ];
-/// The river from over the north-west notch: the cascade down the gorge and
-/// the upper reach, `(x, z, bed, half)`.
-pub const RIVER_GORGE: [(i32, i32, i32, i32); 8] = [
+/// The river above the north-west notch, `(x, z, bed, half)`.
+pub const RIVER_ABOVE: [(i32, i32, i32, i32); 3] = [
     (-28500, 115000, 4200, 900),
     (-26200, 98500, 4000, 800),
-    (-25400, 92900, 3800, 600),
-    (-24600, 90800, 500, 600),
+    (-25700, 95000, 3900, 700),
+];
+/// **The fall in the notch**: a dry face of rock, 33 m in 18, with no water
+/// on it, for a body swims up any water laid down a slope. The picture of
+/// the fall is the drawing's to make.
+pub const FALL: [(i32, i32, i32, i32); 4] = [
+    (-25700, 95000, 3900, 700),
+    (-25200, 92200, 3800, 600),
+    (-24500, 90400, 500, 600),
+    (-24000, 88500, 20, 600),
+];
+/// The river from the fall's foot to the upper ford.
+pub const RIVER_GORGE: [(i32, i32, i32, i32); 4] = [
     (-24000, 88500, 20, 600),
     (-20500, 81200, -190, 700),
     (-16000, 78200, -200, 800),
@@ -1563,6 +1573,8 @@ pub fn land() -> Land {
     ways.push(way(&TERRACE_VALLEY, None));
     ways.push(way(&TERRACE_UPPER_BEND, None));
     ways.push(way(&TERRACE_LOWER_BEND, None));
+    ways.push(way(&RIVER_ABOVE, Some(DEPTH)));
+    ways.push(way(&FALL, None));
     ways.push(way(&RIVER_GORGE, Some(DEPTH)));
     ways.push(way(&RIVER_MIDDLE, Some(DEPTH)));
     ways.push(way(&RIVER_LOWER, Some(DEPTH)));
