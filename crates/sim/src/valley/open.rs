@@ -522,6 +522,7 @@ impl World {
         for g in self.gusts.iter_mut().flatten() {
             g.pos = g.pos.add(d);
         }
+        self.cart.shift(d);
         // **The hunt moves with it** (exploration 0023): since a creature can
         // follow somebody out of its room, the world leaves a room with a hunt
         // in it. Its bodies, what it last saw and where it aims, its critters,

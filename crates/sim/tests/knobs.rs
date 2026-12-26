@@ -282,6 +282,10 @@ const LEVEL_DATA: &[&str] = &[
     "gorge.rs",
     "henge.rs",
     "sizes.rs",
+    // **The cart's shape** (`cart_shape.rs`): how long its deck is, where its
+    // mast, engines and skids are -- Look's sizes, drawn as well as stood on,
+    // level data as a wreck's is. How it moves is the Oven's (`Cart*`).
+    "cart_shape.rs",
 ];
 
 /// Magnitudes that are deliberately not knobs. The reason is the point: an

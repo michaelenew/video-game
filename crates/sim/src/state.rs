@@ -1891,6 +1891,9 @@ pub struct World {
     /// **How far up its rise each of the climb's slabs is**, in frames
     /// (`crate::catch`, `drift::Kind::Ridden`).
     pub lifts: crate::catch::Lifts,
+    /// **The cart**, if there is one (`crate::cart`): a war sledge, hauled,
+    /// ridden and opened. All zero, and not hashed, where there is none.
+    pub cart: crate::cart::Cart,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -2056,6 +2059,7 @@ impl World {
             trail: crate::underfall::trail::Trail::NONE,
             pods: crate::glide::hung(),
             lifts: [0; crate::catch::LIFTS],
+            cart: Default::default(),
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
             seats: MAX_PLAYERS as u8,
@@ -2570,12 +2574,14 @@ impl World {
         let mut ground = if self.valley.on {
             let mut g = self.valley_ground();
             g.den = self.den();
+            self.cart.raise(&mut g);
             self.raise_drifts(&mut g);
             g
         } else {
             // A versus stage's drifts are raised as the map's are
             // (`versus::Stage::drifts`); anywhere else there are none.
             let mut g = Terrain::bare(self.arena.get());
+            self.cart.raise(&mut g);
             self.raise_drifts(&mut g);
             g
         };
@@ -2618,6 +2624,7 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Crew(_)
             | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
@@ -3792,6 +3799,8 @@ impl World {
         // The ridden slabs' clocks, before the frame's ground is read, so that
         // it has each where its riders are about to be carried.
         let lifts_were = self.tend_the_slabs();
+        // And the cart: the crew's words, its lines, and where they take it.
+        let cart_was = self.tend_the_cart(&mut wire);
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -4086,6 +4095,7 @@ impl World {
         // hanging from or sliding down one, starts the frame where the stone
         // took it.
         let carried = self.carry_riders(&lifts_were);
+        let carted = self.carry_on_cart(&cart_was);
         // Light catches (`crate::catch`).
         let was_drawn: [bool; MAX_PLAYERS] = std::array::from_fn(|i| self.players[i].drawn > 0);
         self.tend_the_catch(here, &mut inputs);
@@ -4142,6 +4152,7 @@ impl World {
         }
         // And a body that let go of one keeps its speed.
         self.let_riders_go(carried);
+        self.let_go_of_cart(carted);
         // The pods (`crate::glide`), from where the step left everybody.
         self.tend_the_pods();
         // The Blood mage's chain (2026-11-04): the leash on what her head
@@ -5655,6 +5666,11 @@ impl World {
             h.write_i32(s.heat.raw());
             h.write_i32(s.flow[0].raw());
             h.write_i32(s.flow[1].raw());
+        }
+        // The cart, only where there is one.
+        if self.cart.there {
+            h.write_u32(0x4341_5254);
+            self.cart.fold(|v| h.write_i32(v));
         }
         // A course's runs, only in a course: every other fight hashes exactly
         // as it did before there were any.

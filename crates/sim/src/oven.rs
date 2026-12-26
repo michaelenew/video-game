@@ -1841,6 +1841,30 @@ scalars! {
     GlideReach,       "Glide", "A pod is taken by hands this near it (m)", Fixed, fx(1,4), fx(4,1);
     GlideEase,        "Glide", "Holding a pod, the frames it draws up over", Int, 1, 60;
     GlideRegrow,      "Glide", "A pod grows back after", Frames, 1, 3600;
+    // **The cart** (`crate::cart`).
+    CartReach,        "Cart", "The mast is worked from within (m)", Fixed, fx(1,1), fx(12,1);
+    CartHaulReach,    "Cart", "A hauling line is taken up from within (m of the nose)", Fixed, fx(1,1), fx(12,1);
+    CartHaulLength,   "Cart", "A hauling line, paid out (m)", Fixed, fx(1,1), fx(20,1);
+    CartHaulStiff,    "Cart", "A stretched hauling line pulls (m/s2 a metre over)", Fixed, fx(1,2), fx(40,1);
+    CartHaulDamp,     "Cart", "And for every m/s it is being stretched (1/s)", Fixed, 0, fx(20,1);
+    CartHaulMost,     "Cart", "One hauler pulls at most (m/s2)", Fixed, fx(1,2), fx(30,1);
+    CartHaulWalk,     "Cart", "A hauler's walk, of its own (%)", Percent, 10, 100;
+    CartHaulHeld,     "Cart", "A hauler is pulled back by this share of the stretch, a frame", Fixed, 0, fx(1,2);
+    CartHaulGive,     "Cart", "A hauling line stretches at most (m)", Fixed, fx(1,4), fx(6,1);
+    CartHaulSnap,     "Cart", "A hauler carried further over than this lets go (m)", Fixed, fx(2,1), fx(30,1);
+    CartSkidDrag,     "Cart", "Shut, the skids drag (m/s2)", Fixed, fx(1,10), fx(20,1);
+    CartOpenDrag,     "Cart", "Open, the flukes and outriggers drag (m/s2)", Fixed, fx(1,10), fx(40,1);
+    CartSideGive,     "Cart", "Of a pull across the skids, this share moves it", Fixed, 0, fx(1,1);
+    CartGrip,         "Cart", "A sideways slide is lost (1/s)", Fixed, fx(1,1), fx(60,1);
+    CartTopSpeed,     "Cart", "It goes no faster than (m/s)", Fixed, fx(1,1), fx(40,1);
+    CartTurnGain,     "Cart", "It turns to face a pull (turns a second for each turn off)", Fixed, fx(1,10), fx(8,1);
+    CartTurnMost,     "Cart", "And no faster than (degrees a second)", Int, 1, 180;
+    CartTurnEase,     "Cart", "It takes up a turn, and drops it (1/s)", Fixed, fx(1,2), fx(30,1);
+    CartTurnStill,    "Cart", "A turn slower than this is none (turns a second)", Fixed, 0, fx(1,20);
+    CartOpenTurnLoss, "Cart", "Open, it turns this much less (%)", Percent, 0, 100;
+    CartOpenFrames,   "Cart", "Opening takes", Frames, 30, 900;
+    CartStep,         "Cart", "Ground this much over an end stops it (m)", Fixed, fx(1,4), fx(5,1);
+    CartDevAhead,     "Cart", "--cart puts it this far ahead (m)", Int, 4, 60;
     // Light catches, stone carries (`crate::catch`, the Underfall's climb).
     // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
     CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);
