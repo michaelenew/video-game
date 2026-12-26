@@ -6971,6 +6971,11 @@ pub fn glide_regrow() -> u16 {
     oven::scalar(Scalar::GlideRegrow).clamp(1, 3600) as u16
 }
 
+/// The steepest a water's surface may be and still be swum, rise over run.
+pub fn water_swim_slope() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterSwimSlope))
+}
+
 /// A creature on foot refuses a step into water deeper than this.
 pub fn water_roam_deep() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterRoamDeep))

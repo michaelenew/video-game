@@ -1133,7 +1133,7 @@ fn lid_flat(kind: usize, origin: V3) -> Option<V3> {
 /// Whether a creature is one of the lid's now: by where it is, so the record
 /// needs nothing more.
 fn up(l: &Live) -> bool {
-    l.y > Fx::from_int(crate::underfall::layout::SHELF_TOP - 1).raw()
+    l.y > Fx::from_int(crate::underfall::layout::UPPER_FROM).raw()
         && lid_flat(l.kind as usize, V3::ZERO).is_some()
 }
 
@@ -1444,8 +1444,9 @@ fn home_flat(kind: usize, origin: V3) -> V3 {
 
 /// **The floor of a creature that lives on the lid**: a [`Terrain`] answers
 /// the basin's floor for any point under the roof, so this one answers the
-/// lid's top, flat. A creature up there steps onto nothing and falls off
-/// nothing: over a hole it is the lid still (no home is near one).
+/// lid's: the upper land's, where the map has one (`crate::atlas::Upper`), and
+/// else the lid's top, flat. A creature up there falls off nothing: over a hole
+/// it is the lid's top still (no home is near one).
 ///
 /// [`Terrain`]: crate::arena::Terrain
 struct Lid<'a> {
@@ -1454,20 +1455,21 @@ struct Lid<'a> {
 }
 
 impl Place for Lid<'_> {
-    fn floor(&self, _: V3) -> Fx {
-        self.top
+    fn floor(&self, at: V3) -> Fx {
+        self.upper(at.x, at.z)
+            .map_or(self.top, |p| self.under.floor(p))
     }
-    fn top(&self, _: Fx, _: Fx, _: Fx) -> Fx {
-        self.top
+    fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
+        self.under.upper(x, z)
     }
     fn buried(&self, at: V3) -> bool {
         self.under.buried(at)
     }
-    fn water(&self, _: V3) -> Option<Fx> {
-        None
+    fn water(&self, at: V3) -> Option<Fx> {
+        self.under.water(self.upper(at.x, at.z)?)
     }
-    fn water_column(&self, _: V3) -> Option<(Fx, Fx)> {
-        None
+    fn water_column(&self, at: V3) -> Option<(Fx, Fx)> {
+        self.under.water_column(self.upper(at.x, at.z)?)
     }
     fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
         self.under.shot_run(from, dir, budget)
@@ -1508,7 +1510,13 @@ pub fn home_in(kind: usize, origin: V3, place: &dyn Place) -> V3 {
 /// The home of the two a creature is at: the lid's, or its own.
 fn home_of(kind: usize, origin: V3, place: &dyn Place, lid: bool) -> V3 {
     match lid_flat(kind, origin) {
-        Some(at) if lid => at,
+        Some(at) if lid => {
+            let on = Lid {
+                under: place,
+                top: at.y,
+            };
+            V3::new(at.x, on.floor(at), at.z)
+        }
         _ => home_in(kind, origin, place),
     }
 }
@@ -1516,10 +1524,16 @@ fn home_of(kind: usize, origin: V3, place: &dyn Place, lid: bool) -> V3 {
 /// **Is anybody here on the Underfall's lid?** What the drawing asks, to know
 /// which of its two homes a kind is drawn asleep at.
 pub fn on_the_lid(w: &crate::state::World) -> bool {
+    use crate::underfall::layout::{SHELF_TOP, UPPER_FROM};
+    // Flat, the lid is its top; a land up there dips and rolls.
+    let from = match crate::atlas::of(w.arena).upper {
+        Some(_) => UPPER_FROM,
+        None => SHELF_TOP - 2,
+    };
     crate::underfall::is(w.arena)
-        && w.players[..w.present()].iter().any(|p| {
-            p.pos.y.add(w.map_origin().y) > Fx::from_int(crate::underfall::layout::SHELF_TOP - 2)
-        })
+        && w.players[..w.present()]
+            .iter()
+            .any(|p| p.pos.y.add(w.map_origin().y) > Fx::from_int(from))
 }
 
 // ---------------------------------------------------------------------------
@@ -2276,11 +2290,15 @@ impl Pool {
 /// One of the run's is on its [`Track`], in whatever stride it has got to.
 fn born(kind: usize, hour: Hour, map_origin: V3, place: &dyn Place, wound: u8, lid: bool) -> Live {
     let left = |k: &Kind| (k.health - k.health * wound as i32 / 4).max(1) as i16;
+    let on_lid = Lid {
+        under: place,
+        top: Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(map_origin.y),
+    };
     if lid && let Some(at) = on_track(kind, hour, map_origin) {
         return with_kind(kind, |k| {
             let mut l = Live::EMPTY;
             l.kind = kind as u8;
-            (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+            (l.x, l.y, l.z) = (at.x.raw(), on_lid.floor(at).raw(), at.z.raw());
             if let Some(track) = &k.track {
                 let s = track.at(hour);
                 l.facing = s.facing;
@@ -2293,10 +2311,6 @@ fn born(kind: usize, hour: Hour, map_origin: V3, place: &dyn Place, wound: u8, l
         });
     }
     let home = home_of(kind, map_origin, place, lid);
-    let on_lid = Lid {
-        under: place,
-        top: Fx::from_int(crate::underfall::layout::SHELF_TOP).sub(map_origin.y),
-    };
     let place: &dyn Place = if lid { &on_lid } else { place };
     let origin = home;
     let mut facing = heading(kind, lid);

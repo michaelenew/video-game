@@ -2994,3 +2994,22 @@ The script is `docs/world/intro/script.md`. The staged film's code (`introfilm.r
 
 - **Engine offer 5189df01 merged**: a map may carry a second land over the first (the bowl over the pit); every question about the ground says from what height it is asked; holes are fallen through. No map has one yet. With it, the design page `docs/design/exploration/0046_ground_that_breaks.md`. My gate on the line: PASS, 802 s, 3,677 passed. The lead's page load passed every step on its commit; none of my own on the merged line. 116 files: a lead with code that asks the ground gets compile errors on merging, and passes the position asked about (`atlas::lower_land(x, z)` for tools with no height).
 - **Not merged, seen**: the quarry's tail moves (claude/world-creatures 41bd437f, `--quarry`); by the lead's 20 fights a cell it is not yet a fight (a regular player loses nearly all). Underfall's first block-out of the bowl (eb6d314a, behind a switch): too dark, wears the pit's look, flat.
+
+## 2026-12-26 03:40 UTC — A struck fighter shows what a struck creature shows
+
+- **Look offer 41 (c2e29386) merged** on the lead's gate (PASS 853 s, 3,676 passed; the line had not moved under it) and its page load (starts clean): one code path draws a hit on a fighter and on a creature; the total stands beside the shoulder; on your own body all but the numbers. Nothing in sim, play or net. Pictures `docs/world/look22/hits/struck_*.jpg`, looked at. Not done: bites that hang on, floor hazards and slams name nobody, so show nothing on a fighter; every creature's blow is drawn blunt; no person has played versus with it; two captures crashed at start with two games running at once, cause not found.
+- **Seen, not merged**: Systems' cart (hauled, opens, riders lashed) and the Champion's Bear on claude/world-systems; Creature's tail, round two, on claude/world-creatures.
+
+## 2026-12-26 04:20 UTC — The line is on main
+
+The owner: "You can pr and merge this to main. It's much better than the current version". Pull request 247 (already open from this branch) merged at `551cf729` as `c9efba35`; main had nothing the line lacked. The line carries on from `c9efba35`, which is the same tree. The intro's fight (bowl, tail, cart, Bear, broken ground) is on the leads' branches and is not on main.
+
+## 2026-12-26 04:30 UTC — Engine's second offer for the bowl merged
+
+- **Engine 529f016b merged**: a box on the bowl is no ground to somebody in the pit under it, and a hole's rocks are ground to somebody above; the roof's animals walk the bowl's ground; long rounded swells; water steeper than 30 degrees is not swum. My gate with Look's offer 41 under it: PASS, 799 s, 3,701 passed. No page load of my own.
+- Next in the queue: Creature's tail as a base (4fded4f4), which Systems' irons are built on.
+
+## 2026-12-26 04:50 UTC — The quarry's tail merged as a base
+
+- **Creature 4fded4f4 merged**: the tail, step 1 (`sim::breed::quarry`), 45 m, 14 plates, behind `--quarry` on the High Plane; a player never meets it; no byte added. My gate on the line: PASS, 774 s, 3,713 passed. The lead's page load passed on its commit; none of my own. Offered as a base, not a fight: a regular player alone loses 20 of 20 with every class. Gaps the lead names: its frame cost unmeasured, not in ggrs_synctest, nobody played it, no skin or sound.
+- **Main's Pages run for c9efba35 completed with success.** Nobody has loaded the published page.

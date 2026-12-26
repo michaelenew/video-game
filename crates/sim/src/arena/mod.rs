@@ -2142,7 +2142,7 @@ fn ground_among(ground: &Terrain, pos: V3) -> Fx {
         // of a frame on the valley's cliffs. Only a box that starts above the
         // feet can be over the head, and only one that would raise the floor
         // needs asking at all.
-        let overhead = s.min.y.raw() > pos.y.raw() && ground.hangs(&s);
+        let overhead = s.min.y.raw() > pos.y.raw() && ground.hangs_from(&s, pos.y);
         if !overhead {
             best = s.max.y;
         }
@@ -2556,16 +2556,36 @@ impl Terrain {
     /// beneath anything below it. Alone, the floor is at zero
     /// ([`Solid::hangs`]); on a map with land a tree or a crag stands on
     /// ground metres up, and is not a ceiling for being there.
+    ///
+    /// As it is from its own foot. **What asks about a body asks
+    /// [`Terrain::hangs_from`]**, which knows where the body is.
     pub fn hangs(&self, s: &Solid) -> bool {
-        match self.atlas {
-            None => s.hangs(),
-            Some(_) => {
-                let x = crate::math::midpoint(s.min.x, s.max.x);
-                let z = crate::math::midpoint(s.min.z, s.max.z);
-                // Asked from the box's own bottom: which land is under it.
-                s.min.y.raw() > self.relief_at(V3::new(x, s.min.y, z)).raw()
+        self.hangs_from(s, s.min.y)
+    }
+
+    /// **Does a solid hang, to a thing at height `y`?** Where one land lies
+    /// over another (`atlas::Upper`) that is a matter of which it is on. From
+    /// the lower, all that stands on the upper is over its head. From the
+    /// upper, a box that comes up out of the rock between them -- the rim of
+    /// a hole -- stands, though there is no land where it is.
+    pub fn hangs_from(&self, s: &Solid, y: Fx) -> bool {
+        let Some(a) = self.atlas else {
+            return s.hangs();
+        };
+        let x = crate::math::midpoint(s.min.x, s.max.x);
+        let z = crate::math::midpoint(s.min.z, s.max.z);
+        let floor = match a.upper.as_ref().map(|u| u.above.sub(self.origin.y)) {
+            Some(above) if y.raw() >= above.raw() => {
+                let over = V3::new(x, above, z);
+                if self.on_upper(over) {
+                    self.relief_at(over)
+                } else {
+                    above
+                }
             }
-        }
+            _ => self.relief_at(crate::atlas::lower_land(x, z)),
+        };
+        s.min.y.raw() > floor.raw()
     }
 
     /// A point of this place's, on the map. Off a map it is itself.
@@ -2755,6 +2775,14 @@ impl Terrain {
             .map(|s| s.sub(self.origin.y))
     }
 
+    /// **The surface of water a thing can be in**, in this place's
+    /// coordinates (`Atlas::swim_surface_at`).
+    pub fn swim_surface_at(&self, at: V3) -> Option<Fx> {
+        let a = self.atlas?;
+        a.swim_surface_at(self.on_the_map(at))
+            .map(|s| s.sub(self.origin.y))
+    }
+
     /// [`Arena::inside`]: is a point still in the world at all? On a map,
     /// anywhere over the map and above its void.
     pub fn inside(&self, pos: V3) -> bool {
@@ -2833,7 +2861,7 @@ impl Terrain {
             if s.over(pos.x, pos.z, Fx::ZERO)
                 && top.raw() <= pos.y.add(SKIN).raw()
                 && top.raw() > best.raw()
-                && !self.hangs(&s)
+                && !self.hangs_from(&s, pos.y)
             {
                 best = top;
             }
@@ -2926,7 +2954,7 @@ impl Terrain {
         // under (2026-10-16, from play); the tree is cut away round the eye's
         // line instead (`game::grove`).
         for s in self.without_raised(self.seen_above(at, CEILING_REACH, above)) {
-            if s.min.y.raw() <= above.raw() || !self.hangs(&s) {
+            if s.min.y.raw() <= above.raw() || !self.hangs_from(&s, above) {
                 continue;
             }
             let at = s.min.y.add(s.outside_at(x, z, s.min.y).mul(slope));
@@ -2944,7 +2972,10 @@ impl Terrain {
         let mut best: Option<Fx> = None;
         let at = V3::new(x, Fx::ZERO, z);
         for s in self.without_raised(self.seen_above(at, Fx::ZERO, above)) {
-            if s.min.y.raw() <= above.raw() || !s.under(x, z, Fx::ZERO) || !self.hangs(&s) {
+            if s.min.y.raw() <= above.raw()
+                || !s.under(x, z, Fx::ZERO)
+                || !self.hangs_from(&s, above)
+            {
                 continue;
             }
             if best.is_none_or(|b| s.min.y.raw() < b.raw()) {
@@ -3190,7 +3221,7 @@ impl Terrain {
     pub fn fence(&self, mut pos: V3, radius: Fx, step: Fx) -> (V3, V3) {
         let start = pos;
         for solid in self.around(pos, radius.add(RESOLVE_REACH)) {
-            if solid.max.y.raw() <= pos.y.add(step).raw() || self.hangs(&solid) {
+            if solid.max.y.raw() <= pos.y.add(step).raw() || self.hangs_from(&solid, pos.y) {
                 continue;
             }
             if let Some(side) = solid.side_push(pos.x, pos.z, radius, pos.y, solid.max.y) {
