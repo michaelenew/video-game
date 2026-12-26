@@ -10,6 +10,7 @@
 // (the room is the town's: `net::group`). The rooms are `?board=tabs`, for the
 // same reason as room-smoke.mjs.
 import { menuOf, launch } from './menu-hand.mjs';
+import { mayskip } from './drawing.mjs';
 
 const [url, prefix = 'target/menu-smoke'] = process.argv.slice(2);
 if (!url) {
@@ -21,6 +22,7 @@ if (!url) {
 // limit is for one that has stopped.
 const { browser, step, errors, finish } = await launch(30);
 const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
+await mayskip(context);
 await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
 const tab = async (name) => {
   const page = await context.newPage();
