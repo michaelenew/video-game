@@ -281,13 +281,61 @@ fn from_rest_to_twenty_in_about_1_8_seconds() {
         let long = wide_flat_len(w.cart.irons[k].at.sub(w.cart.at(shape::PIVOTS[k])));
         assert!(long.sub(w.cart.irons[k].paid).abs().raw() < metres(3).raw());
     }
-    // One line alone only just beats the open cart's drag: it creeps up.
+}
+
+/// One iron tows the open cart, well behind whatever runs with it.
+#[test]
+fn one_line_tows_it_at_a_slower_pace() {
+    for run in [17, 21] {
+        let mut w = anchored(1);
+        w.tow_irons(V3::new(metres(run), Fx::ZERO, Fx::ZERO));
+        let mut taut = 0;
+        while w.cart.irons[0].state != IronState::Taut {
+            idle(&mut w, 1);
+            taut += 1;
+            assert!(taut < 300, "never taut");
+        }
+        idle(&mut w, 180);
+        let at_three = wide_flat_len(w.cart.vel);
+        idle(&mut w, 180);
+        let at_six = wide_flat_len(w.cart.vel);
+        println!("one line, tail at {run}: {at_three:?} at 3 s, {at_six:?} at 6 s");
+        for v in [at_three, at_six] {
+            assert!(v.raw() > metres(6).raw() && v.raw() < metres(9).raw(), "{v:?}");
+        }
+    }
+}
+
+/// The drum gives line under strain up to all it has, and there holds: the
+/// line never breaks, and the cart is hauled after it.
+#[test]
+fn a_line_at_its_end_holds() {
     let mut w = anchored(1);
     w.tow_irons(V3::new(metres(20), Fx::ZERO, Fx::ZERO));
-    idle(&mut w, 600);
-    let one = wide_flat_len(w.cart.vel);
-    println!("one line, after ten seconds: {one:?}");
-    assert!(one.raw() > metres(4).raw() && one.raw() < metres(19).raw());
+    let end = sim::tuning::cart_line_end();
+    let mut was = Fx::ZERO;
+    for _ in 0..1500 {
+        idle(&mut w, 1);
+        let iron = w.cart.irons[0];
+        assert!(iron.paid.raw() <= end.raw());
+        assert!(matches!(iron.state, IronState::Fast | IronState::Taut));
+        was = iron.paid;
+    }
+    assert_eq!(was, end);
+    let v = wide_flat_len(w.cart.vel);
+    assert!(v.sub(metres(20)).abs().raw() < metres(1).raw(), "{v:?}");
+}
+
+#[test]
+fn the_drum_winds_slack_back_in() {
+    let mut w = anchored(1);
+    w.cart.irons[0].paid = metres(60);
+    idle(&mut w, 60);
+    let paid = w.cart.irons[0].paid;
+    let want = metres(60).sub(sim::tuning::cart_line_reel());
+    assert!(paid.sub(want).abs().raw() < cm(20).raw(), "{paid:?}");
+    idle(&mut w, 900);
+    assert_eq!(w.cart.irons[0].paid, sim::tuning::cart_line_out());
 }
 
 #[test]

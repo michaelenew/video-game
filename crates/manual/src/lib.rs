@@ -615,7 +615,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Home, End and Delete",
-                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you. On an open cart, from within reach of an engine, Insert fires the first iron along your crosshair and keypad 2 the second; keypad 1 and keypad 3 cut their lines. --quarry with --cart puts the open cart before the quarry's tail with you at its engines.",
+                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you.",
+            ),
+            e(
+                "Insert and keypad 1, 2 and 3",
+                "Dev mode only, with an open cart, from within reach of an engine or its drum. Insert fires the first iron along your crosshair and keypad 2 the second; keypad 1 cuts the first line and keypad 3 the second. A cut engine is loaded again after a few seconds. --quarry with --cart puts the open cart before the quarry's tail with you at its engines.",
             ),
             e(
                 "--open, ?open",

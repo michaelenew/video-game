@@ -7307,6 +7307,21 @@ pub fn cart_line_damp() -> Fx {
 pub fn cart_line_most() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartLineMost))
 }
+pub fn cart_line_reel() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineReel))
+}
+pub fn cart_line_end() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineEnd))
+}
+pub fn cart_line_end_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineEndMost))
+}
+pub fn cart_lone_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLoneMost))
+}
+pub fn cart_lone_drag() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLoneDrag))
+}
 pub fn cart_line_give() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartLineGive))
 }
