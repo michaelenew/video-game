@@ -428,7 +428,16 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32, over: bool) -> Mesh {
         } else {
             0.0
         };
-        let drop = down * (1.0 + 0.04 * fine) + dip;
+        // **The foot is broken rock**, not a row of teeth: the last rings
+        // hang in long tongues and short ones below the pit's ceiling and
+        // inside the roof's stairs, where nobody stands.
+        let foot = ((r + 4).saturating_sub(RINGS.len())) as f32 / 3.0;
+        let tongue = (patches(p.x, p.y, 13.0, seed + 21) - 0.45) * 12.0
+            + (patches(p.x, p.y, 4.5, seed + 23) - 0.5) * 7.0
+            + (hash01((i % n) as u32, 11, seed + 25) - 0.5) * 2.2;
+        let reach = patches(p.x, p.y, 7.0, seed + 27) * 3.2;
+        let at = if over { at - out * reach * foot } else { at };
+        let drop = down * (1.0 + 0.04 * fine) + dip + tongue * foot;
         Vec3::new(at.x, height(p) - drop - 0.02, at.y)
     };
     let mut tris = Tris::default();
