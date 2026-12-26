@@ -1707,8 +1707,5 @@ mod tests {
             assert!(!seam::burst(k).is_empty(), "{k}");
         }
         assert!(seam::solids().iter().all(is_rest_crystal));
-        for solid in sim::underfall::course::lip_crystals() {
-            assert!(!is_rest_crystal(&solid));
-        }
     }
 }

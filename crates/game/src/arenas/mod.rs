@@ -429,13 +429,6 @@ pub fn dress(
             Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
             Scenery,
         );
-        crate::crystal::lip(
-            &mut commands,
-            &mut meshes,
-            materials.standard,
-            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
-            Scenery,
-        );
         crate::lightwell::pools(
             &mut commands,
             &mut meshes,
@@ -898,9 +891,8 @@ pub fn draw_solid(
         );
     };
     // **What stands on the Underfall's lid** is not drawn from under it.
-    let standing = (look.id == ArenaId::UNDERFALL
-        && crate::forms::field::of(solid).is_some_and(crate::forms::field::under_the_lid))
-    .then_some(at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
+    let standing = (look.id == ArenaId::UNDERFALL && crate::forms::field::of(solid).is_some())
+        .then_some(at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
     // **A box the camera passes through is drawn see-through round the line
     // to the fighter** (`crate::window`): the window paint, and its ghost
     // over the window.
@@ -1121,23 +1113,11 @@ fn painted_mesh(
         return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
             .map(|mesh| (mesh, None, at));
     }
-    // **The lip's crystal and its rock**, standing on the bowl's ground: the
-    // crystal is drawn unlit with the rest (`crystal::lip`).
-    if look.id == ArenaId::UNDERFALL
-        && let Some(thing) = crate::forms::field::lip_drawn(solid)
-    {
-        return (thing == crate::forms::field::Thing::Twin)
-            .then(|| (crate::forms::field::stone_spire(solid), None, at));
-    }
-    // **The mat, the Tumble, the peg and the crystals on the lid**:
+    // **The mat, the Tumble and the peg on the lid**:
     // `forms::field`.
     if look.id == ArenaId::UNDERFALL
         && let Some(thing) = crate::forms::field::of(solid)
     {
-        // The lit crystal is unlit, so `crate::crystal`'s.
-        if thing == crate::forms::field::Thing::Lit {
-            return None;
-        }
         let (mesh, soft) = crate::forms::field::draw(thing, solid, palette);
         return Some((mesh, soft, at));
     }
