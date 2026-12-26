@@ -1,5 +1,11 @@
 # Look lead (was the picture lead) -- ACTIVE, 2026-12-26
 
+- **19:05Z 2026-12-26: THE CHALLENGE COURSES COME FIRST** (the owner). In order, one worker:
+  1. **OFFER 42 = 7a206f22** on 882a332b: the fighter's shadow on the page. Gate PASS 3887, web-smoke exit 0.
+  2. **The targets**: worktree summit, branch look22/targets on Systems' d8bd3fc4; brief look22-targets-brief.md there; marks to come in briefs/look22-marks-to-come.md. Only crates/game/src/targets.rs and crates/look are ours.
+  3. **The hunters' camp under Harrowgate's wall** (Underfall builds, hash tonight): briefs/look22-camp-notes.md; sketch docs/world/first-hour/harrow on claude/world-underfall.
+  - **CANCELLED by the owner: Hearth and the valley.** look22-firstwalk-brief.md is dead; nothing was begun on it.
+  - **WAITING, finished and tested: look22/bones** (merged here): the great bones, the slope, the saddle, no pit land above the divide from the bowl. Needs a gate and an offer when there is room.
 - **16:50Z 2026-12-26: THE INTRO SCENE IS PAUSED** (the owner, through the coordinator: "we can pause on the intro scene work for now. I don't think it will be ready this week."). Where it stands: the cut film runs behind `--introfilm` (`introfilm.rs`, `introcut.rs`, `introland.rs`; settings in the manual; staging in docs/world/intro/staging.md, pictures in docs/world/intro/film1/), on stand-ins, and is the staging reference. The cameras over the REAL scene were never begun: no code is waiting. To pick it up: `introcut.rs` shots over the real quarry, cart and abilities.
   - **The valley is offered by Underfall at 11a88f70** (gate PASS 3859, page clean), holding 1319f9ed: cliffs built before the climber arrives, the holes' edge in a grid, the page's sun.
   - **NEXT OFFER, 42, small:** 634222fa (the fighter's shadow on the page) + branch look22/bones (one worker, worktree summit; brief look22-bones-brief.md: the great bones, the small skeletons and the ring's round things pale, the south-west slope's black undersides at (-200,-180), the saddle's slab, the new hole's black walls). **After it, the coordinator's (17:00Z): THE FIRST WALK**, town square to South Bank, up to the bowl's standard; brief docs/world/look22/briefs/look22-firstwalk-brief.md; one worker, starts when the bones are in. Then the relief camp and the yard when Underfall's boxes land.
