@@ -3,13 +3,13 @@
 //! from the land's own ways, pads and mounds. Map centimetres, the pit's own
 //! x and z. **Every height is over [`DATUM`]**, the floor: the land tools
 //! keep their ground under 180 m, so a floor at 190 m cannot be laid with
-//! them, and whoever stands this on the map adds the datum (or places the
-//! map's origin that far down, [`BOWL_ALONE`]).
+//! them, and [`put`] stands it on the map as its upper land
+//! ([`crate::atlas::Upper`]), over the pit.
 //!
 //! Level data, judged by `tests/bowl.rs` and by looking.
 
-use crate::arena::{ArenaId, Material, Solid};
-use crate::atlas::{Plan, PlanPlace};
+use crate::arena::{Material, Shape, Solid};
+use crate::atlas::{Hole, Holes, Plan, Upper};
 use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::land::{Land, Pad, Way, at, mound};
@@ -436,60 +436,67 @@ pub const FALL: [(i32, i32, i32, i32); 4] = [
 /// The river from the fall's foot to the upper ford.
 pub const RIVER_GORGE: [(i32, i32, i32, i32); 4] = [
     (-24000, 88500, 20, 600),
-    (-20500, 81200, -190, 700),
-    (-16000, 78200, -200, 800),
-    (-11800, 76200, -205, 700),
+    (-20500, 81200, -100, 700),
+    (-16000, 78200, -100, 800),
+    (-11800, 76200, -100, 700),
 ];
 /// Between the two fords.
 pub const RIVER_MIDDLE: [(i32, i32, i32, i32); 5] = [
-    (-7800, 74700, -215, 800),
-    (-6000, 74100, -220, 1100),
-    (-1000, 72400, -230, 1300),
-    (1000, 71400, -235, 1200),
-    (3600, 67600, -240, 800),
+    (-7800, 74700, -100, 800),
+    (-6000, 74100, -100, 1100),
+    (-1000, 72400, -100, 1300),
+    (1000, 71400, -100, 1200),
+    (3600, 67600, -100, 800),
 ];
 /// The last reach, to the fall hole's north lip.
-pub const RIVER_LOWER: [(i32, i32, i32, i32); 3] = [
-    (2200, 62800, -250, 800),
-    (800, 60200, -255, 900),
-    (0, 58600, -260, 1000),
+pub const RIVER_LOWER: [(i32, i32, i32, i32); 2] =
+    [(2200, 62800, -100, 800), (1500, 61500, -100, 900)];
+/// **The brink**, to the fall hole's north lip: shallow as a ford, its surface
+/// at the floor, where the great fall's drawn water starts. The fall's own
+/// box stands under the last of it, a sill no higher than a step.
+pub const BRINK: [(i32, i32, i32, i32); 3] = [
+    (1500, 61500, -35, 900),
+    (800, 60200, -35, 900),
+    (0, 58600, -35, 1000),
 ];
-/// The river's valley: a shelf of ground its banks come down to,
-/// `(x, z, y, half)`.
+/// The river's valley: flat ground its banks come up to, `(x, z, y, half)`.
+/// **Level with the floor**: the river's surface is the floor's height from
+/// the foot of the notch to the lip, so that it goes over at the top of the
+/// great fall.
 pub const TERRACE_VALLEY: [(i32, i32, i32, i32); 12] = [
-    (-22200, 84600, 30, 1700),
-    (-20500, 81200, -40, 2200),
-    (-16000, 78200, -45, 1900),
-    (-11800, 76200, -50, 2400),
-    (-7800, 74700, -60, 1800),
-    (-6000, 74100, -65, 1800),
-    (-1000, 72400, -75, 2200),
-    (1000, 71400, -80, 1800),
-    (3600, 67600, -90, 2400),
-    (2200, 62800, -100, 1800),
-    (800, 60200, -105, 1600),
-    (300, 59200, -110, 1100),
+    (-22200, 84600, 0, 1700),
+    (-20500, 81200, 0, 2200),
+    (-16000, 78200, 0, 1900),
+    (-11800, 76200, 0, 2400),
+    (-7800, 74700, 0, 1800),
+    (-6000, 74100, 0, 1800),
+    (-1000, 72400, 0, 2200),
+    (1000, 71400, 0, 1800),
+    (3600, 67600, 0, 2400),
+    (2200, 62800, 0, 1800),
+    (800, 60200, 0, 1600),
+    (300, 59200, 0, 1100),
 ];
 /// Gravel inside the upper bend.
 pub const TERRACE_UPPER_BEND: [(i32, i32, i32, i32); 3] = [
-    (-5200, 71200, -65, 1500),
-    (-2200, 70400, -70, 1900),
-    (200, 70000, -70, 1100),
+    (-5200, 71200, 0, 1500),
+    (-2200, 70400, 0, 1900),
+    (200, 70000, 0, 1100),
 ];
 /// Gravel inside the lower bend.
 pub const TERRACE_LOWER_BEND: [(i32, i32, i32, i32); 3] = [
-    (4800, 66000, -90, 1100),
-    (5200, 63600, -95, 1500),
-    (4200, 61600, -100, 900),
+    (4800, 66000, 0, 1100),
+    (5200, 63600, 0, 1500),
+    (4200, 61600, 0, 900),
 ];
 /// The upper ford.
 pub const FORD_UPPER: [(i32, i32, i32, i32); 2] =
-    [(-11800, 76200, -140, 900), (-7800, 74700, -150, 900)];
+    [(-11800, 76200, -30, 900), (-7800, 74700, -30, 900)];
 /// The lower ford.
 pub const FORD_LOWER: [(i32, i32, i32, i32); 3] = [
-    (3600, 67600, -175, 900),
-    (3100, 65200, -180, 1000),
-    (2200, 62800, -185, 900),
+    (3600, 67600, -35, 900),
+    (3100, 65200, -35, 1000),
+    (2200, 62800, -35, 900),
 ];
 /// The river's water over its bed, and over each ford, centimetres.
 pub const DEPTH: i32 = 100;
@@ -1580,6 +1587,7 @@ pub fn land() -> Land {
     ways.push(way(&RIVER_LOWER, Some(DEPTH)));
     ways.push(way(&FORD_UPPER, Some(FORD_DEPTHS.0)));
     ways.push(way(&FORD_LOWER, Some(FORD_DEPTHS.1)));
+    ways.push(way(&BRINK, Some(FORD_DEPTHS.1)));
     let mounds: Vec<_> = MOUNDS
         .iter()
         .map(|&(x, z, r, h)| mound(x, z, r, h))
@@ -1593,6 +1601,9 @@ pub fn land() -> Land {
 pub const RIM: i32 = 2;
 /// How deep the rim's and the plug's boxes reach, centimetres on the map.
 pub const UNDER: i32 = 15800;
+/// From this height up the bowl's land answers, centimetres on the map: in the
+/// roof's rock, over everything of the pit.
+pub const ABOVE: i32 = 16000;
 /// The breadth of one row of a hole, metres in z.
 const ROW: i32 = 2;
 
@@ -1673,45 +1684,126 @@ pub fn holes() -> Vec<(i32, i32, i32, i32)> {
 /// **The holes' rims as boxes**, inside [`holes`]: everything of them that is
 /// not open, each top exactly the land's height there (the datum, but where
 /// the river goes over), down to [`UNDER`]. Map coordinates.
-pub fn rim_boxes() -> Vec<Solid> {
-    let land = land();
+pub fn rim_boxes(land: &Land) -> Vec<Solid> {
     let mut out = Vec::new();
     for r in [&FALL_HOLE[..], &NEW_HOLE[..]].into_iter().flat_map(rows) {
         let sides: [(i32, i32); 2] = match r.open {
             Some((a, b)) => [(r.lo, a), (b, r.hi)],
             None => [(r.lo, r.hi), (0, 0)],
         };
+        let z = (cm(r.z * 100), cm((r.z + ROW) * 100));
         for (from, to) in sides {
-            // Two metres at a time, joined where the land is level.
-            let mut run: Option<(i32, i32, Fx)> = None;
-            let mut x = from;
-            while x < to {
-                let next = (x + ROW).min(to);
-                let top = land.height(cm((x + next) * 50), cm((r.z * 2 + ROW) * 50));
-                run = match run {
-                    Some((a, _, was)) if was == top => Some((a, next, was)),
-                    other => {
-                        out.extend(other.map(|run| slab(run, r.z)));
-                        Some((x, next, top))
-                    }
-                };
-                x = next;
+            if from < to {
+                slabs(land, (cm(from * 100), cm(to * 100)), z, &mut out);
             }
-            out.extend(run.map(|run| slab(run, r.z)));
         }
     }
     out
 }
 
-/// A box of one row, from `x` to `x`, its top at a height of the land's.
-fn slab((from, to, top): (i32, i32, Fx), z: i32) -> Solid {
-    let mut s = Solid::cm(
-        [from * 100, UNDER, z * 100],
-        [to * 100, DATUM, (z + ROW) * 100],
-        Material::Rock,
-    );
-    s.max.y = cm(DATUM).add(top);
-    s
+/// **Boxes from [`UNDER`] to the ground** over the rectangle `x` by `z` (map
+/// metres): two metres of `x` at a time, joined where the land is level, each
+/// top the land's height at its middle.
+fn slabs(land: &Land, x: (Fx, Fx), z: (Fx, Fx), out: &mut Vec<Solid>) {
+    let mid = |a: Fx, b: Fx| Fx::from_raw(a.raw() + (b.raw() - a.raw()) / 2);
+    let zm = mid(z.0, z.1);
+    let mut run: Option<(Fx, Fx, Fx)> = None;
+    let mut at = x.0;
+    let mut put = |(a, b, top): (Fx, Fx, Fx)| {
+        out.push(Solid {
+            min: V3::new(a, cm(UNDER), z.0),
+            max: V3::new(b, cm(DATUM).add(top), z.1),
+            material: Material::Rock,
+            shape: Shape::Box,
+        });
+    };
+    while at.raw() < x.1.raw() {
+        let next = at.add(cm(ROW * 100)).min(x.1);
+        let top = land.height(mid(at, next), zm);
+        run = match run {
+            Some((a, _, was)) if was == top => Some((a, next, was)),
+            other => {
+                if let Some(done) = other {
+                    put(done);
+                }
+                Some((at, next, top))
+            }
+        };
+        at = next;
+    }
+    if let Some(done) = run {
+        put(done);
+    }
+}
+
+/// How far each of [`cover`]'s boxes reaches past its sides, so that a point
+/// on a seam has ground under it (a box covers what is strictly inside it).
+const LAP: Fx = Fx::ratio(1, 50);
+
+/// **What carries the grass where the land is absent**: [`rim_boxes`], and a
+/// cap over every bit of the pit's roof inside a row's open span, up to the
+/// ground. So what was rock from above is ground at the grass's height, and
+/// what was sky is sky: the pit's own outline, not the rows'. Map coordinates.
+pub fn cover(land: &Land) -> Vec<Solid> {
+    let mut out = rim_boxes(land);
+    let mut roof = super::layout::lid_boxes();
+    roof.extend(super::roof::near_boxes());
+    roof.extend(super::roof::infill_boxes());
+    for r in [&FALL_HOLE[..], &NEW_HOLE[..]].into_iter().flat_map(rows) {
+        let Some((a, b)) = r.open else { continue };
+        let x = (cm(a * 100), cm(b * 100));
+        let z = (cm(r.z * 100), cm((r.z + ROW) * 100));
+        let here: Vec<&Solid> = roof
+            .iter()
+            .filter(|s| s.min.x < x.1 && s.max.x > x.0 && s.min.z < z.1 && s.max.z > z.0)
+            .collect();
+        // The row, cut wherever a roof box starts or ends.
+        let mut cuts = vec![z.0, z.1];
+        for s in &here {
+            cuts.extend(
+                [s.min.z, s.max.z]
+                    .into_iter()
+                    .filter(|&v| v > z.0 && v < z.1),
+            );
+        }
+        cuts.sort_unstable_by_key(|v| v.raw());
+        cuts.dedup();
+        // The roof's spans along `x` in each cut, a run of equal cuts as one.
+        let mut run: Option<(Fx, Fx, Vec<(Fx, Fx)>)> = None;
+        let mut done = Vec::new();
+        for w in cuts.windows(2) {
+            let mut spans: Vec<(Fx, Fx)> = here
+                .iter()
+                .filter(|s| s.min.z <= w[0] && s.max.z >= w[1])
+                .map(|s| (s.min.x.max(x.0), s.max.x.min(x.1)))
+                .collect();
+            spans.sort_unstable_by_key(|s| s.0.raw());
+            let mut joined: Vec<(Fx, Fx)> = Vec::new();
+            for (from, to) in spans {
+                match joined.last_mut() {
+                    Some(l) if from <= l.1 => l.1 = l.1.max(to),
+                    _ => joined.push((from, to)),
+                }
+            }
+            match &mut run {
+                Some((_, end, was)) if *was == joined => *end = w[1],
+                _ => done.extend(run.replace((w[0], w[1], joined))),
+            }
+        }
+        done.extend(run);
+        for (z0, z1, spans) in done {
+            for span in spans {
+                slabs(land, span, (z0, z1), &mut out);
+            }
+        }
+    }
+    for s in &mut out {
+        s.min.x = s.min.x.sub(LAP);
+        s.min.z = s.min.z.sub(LAP);
+        s.max.x = s.max.x.add(LAP);
+        s.max.z = s.max.z.add(LAP);
+    }
+    out
 }
 
 /// **The new hole filled**, flush with the ground: whole until the attack
@@ -1719,7 +1811,15 @@ fn slab((from, to, top): (i32, i32, Fx), z: i32) -> Solid {
 pub fn plug() -> Vec<Solid> {
     rows(&NEW_HOLE)
         .into_iter()
-        .filter_map(|r| r.open.map(|(a, b)| slab((a, b, Fx::ZERO), r.z)))
+        .filter_map(|r| {
+            r.open.map(|(a, b)| {
+                Solid::cm(
+                    [a * 100, UNDER, r.z * 100],
+                    [b * 100, DATUM, (r.z + ROW) * 100],
+                    Material::Rock,
+                )
+            })
+        })
         .collect()
 }
 
@@ -1797,42 +1897,28 @@ pub fn rocks(land: &Land) -> Vec<Solid> {
     out
 }
 
-// ---- walked on its own ---------------------------------------------------
+// ---- on the map -----------------------------------------------------------
 
-/// **The bowl alone**: `--underfall` stands on the bowl's land at 190 m, with
-/// the Shelf's things, its trees and its rocks, and none of the pit. A switch
-/// for walking it before the engine joins the two; **committed off**.
-pub const BOWL_ALONE: bool = false;
-
-/// The plan when [`BOWL_ALONE`]. The land's heights are over the datum, so
-/// the map's origin of height is put at the datum: the place stands `DATUM`
-/// down the map, and every box, which is written in the world's heights,
-/// comes down with it.
-pub fn alone() -> Plan {
+/// **Lay the bowl over the pit**: the upper land at [`DATUM`], answering from
+/// [`ABOVE`], with what carries its ground round the holes and what stands on
+/// it. The new hole is open; [`plug`] is for the attack.
+pub fn put(plan: &mut Plan) {
     let land = land();
-    let mut plan = Plan {
-        void: cm(-DATUM - 1000),
-        ..Plan::default()
-    };
-    plan.places.push(PlanPlace {
-        arena: ArenaId::UNDERFALL,
-        at: V3::new(Fx::ZERO, cm(-DATUM), Fx::ZERO),
-        apron: Fx::ZERO,
-        pad: false,
-        band: None,
-    });
-    crate::shelf::put(&mut plan);
+    plan.extras.extend(cover(&land));
     plan.extras.extend(trees(&land));
     plan.extras.extend(rocks(&land));
-    let down = V3::new(Fx::ZERO, cm(DATUM), Fx::ZERO);
-    for s in &mut plan.extras {
-        s.min = s.min.sub(down);
-        s.max = s.max.sub(down);
-    }
-    for d in &mut plan.drifts {
-        d.solid.min = d.solid.min.sub(down);
-        d.solid.max = d.solid.max.sub(down);
-    }
-    plan.land = Some(land);
-    plan
+    let holes = holes()
+        .into_iter()
+        .map(|(x0, z0, x1, z1)| Hole {
+            lo: (cm(x0 * 100), cm(z0 * 100)),
+            hi: (cm(x1 * 100), cm(z1 * 100)),
+        })
+        .collect();
+    plan.upper = Some(Upper {
+        land,
+        at: cm(DATUM),
+        above: cm(ABOVE),
+        floor: Material::Grass,
+        holes: Holes::new(holes),
+    });
 }

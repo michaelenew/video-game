@@ -1,9 +1,8 @@
-//! **The bowl walked alone** (`underfall::bowl::BOWL_ALONE`): the recruit and
-//! every mover over it on foot. Ignored, for it needs the switch on:
+//! **The bowl walked** on the joined map: the recruit and every mover over it
+//! on foot.
 //!
 //! ```text
-//! sed -i 's/BOWL_ALONE: bool = false/BOWL_ALONE: bool = true/' crates/sim/src/underfall/bowl.rs
-//! cargo test --release -p sim --test bowl_walk -- --ignored --nocapture
+//! cargo test --release -p sim --test bowl_walk -- --nocapture
 //! ```
 
 use sim::arena::ArenaId;
@@ -55,7 +54,6 @@ fn world(who: Who) -> World {
 /// Where the fighter's feet are, on the map.
 fn feet(w: &World) -> (P, f64) {
     let p = w.players[0].pos.add(w.map_origin());
-    // The map's height is the world's less the datum.
     ((f(p.x), f(p.z)), f(w.players[0].pos.y))
 }
 
@@ -99,6 +97,9 @@ fn walk(who: Who, line: &[P]) -> Result<u32, String> {
         let (mut best, mut since) = (f64::MAX, frame);
         loop {
             let (here, y) = feet(&w);
+            if y < f64::from(bowl::DATUM) / 100.0 - 10.0 {
+                return Err(format!("fell at {here:?} on the way to {goal:?}"));
+            }
             let d = (goal.0 - here.0).hypot(goal.1 - here.1);
             if d < 2.5 {
                 break;
@@ -128,7 +129,7 @@ fn legs() -> Vec<(&'static str, Vec<P>)> {
     let camp = m(bowl::CAMP);
     let tail = m(bowl::TAIL);
     let saddle = (575.0, 338.0);
-    let rim = (-62.0, 68.0);
+    let rim = (-92.0, 68.0);
     // Round the south and west, from beside the new hole.
     let body: Vec<P> = bowl::BODY[1..].iter().map(|&p| m(p)).collect();
     let mut out_east = vec![climb, (-48.0, 535.0), (-48.0, 470.0), (10.0, 440.0)];
@@ -194,12 +195,7 @@ fn legs() -> Vec<(&'static str, Vec<P>)> {
 }
 
 #[test]
-#[ignore = "needs bowl::BOWL_ALONE"]
 fn every_leg_is_walked_by_everybody() {
-    assert!(
-        std::hint::black_box(bowl::BOWL_ALONE),
-        "turn bowl::BOWL_ALONE on first"
-    );
     let mut failed = Vec::new();
     for (name, line) in legs() {
         let far: f64 = line
@@ -232,12 +228,7 @@ fn inside(p: P, poly: &[P]) -> bool {
 /// Straight out at the ridges from all round the middle, hopping, for forty
 /// seconds each: nobody gets over the crest but by the saddle.
 #[test]
-#[ignore = "needs bowl::BOWL_ALONE"]
 fn nobody_gets_over_the_crest() {
-    assert!(
-        std::hint::black_box(bowl::BOWL_ALONE),
-        "turn bowl::BOWL_ALONE on first"
-    );
     let crest: Vec<P> = bowl::CREST.iter().map(|c| m((c.0, c.1))).collect();
     let foot: Vec<P> = bowl::FOOT.iter().map(|&p| m(p)).collect();
     let mut over = Vec::new();

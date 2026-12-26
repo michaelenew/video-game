@@ -46,3 +46,12 @@ Built once, for the attack in the intro and for where the player climbs out. **T
   middle (median 0.7 m over the floor, 194 asked halfway); ridges to 183 m (asked 135); the saddle has steps near 45 degrees; the river comes down its notch over dry rock.
 - **Wrong, the drawing's:** the pit's dark light, crystals in the sky, the pit's trees and grass at the pit's places, the climb's lights, the hunter's voice.
 - **Not there yet:** the two holes (the engine's second land cuts them).
+
+## Joined (2026-12-26): one map
+
+The bowl is the Underfall map's upper land (`bowl::put`, called from
+`underfall::plan`): 190 m up, answering from 160. `BOWL_ALONE` is gone. The
+roof's boxes top out at 180 (`layout::ROOF_TOP`); round the holes the grass is
+carried by `bowl::cover`, on the pit's own outline. The new hole is open. The
+river's surface is the floor's height from the notch's foot to the lip, so it
+goes over at the top of the great fall. `tests/bowl_join.rs`, `bowl_walk.rs`.

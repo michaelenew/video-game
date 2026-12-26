@@ -975,6 +975,14 @@ fn nothing_traps_the_movers_or_the_novice() {
         t0.elapsed().as_secs_f32()
     );
     assert_it_went_where_players_go(walked);
+    // Nothing of the pit leads up into the bowl over it: the roof is at 135.
+    let top = walked.at.iter().map(|p| p.y.raw()).max().unwrap_or(0);
+    let top = Fx::from_raw(top);
+    eprintln!(
+        "the highest the flood stood: {:.1} m",
+        top.to_f32_for_render()
+    );
+    assert!(top < m(135), "the flood reached {top:?}");
 
     // nothing_traps: every mover.
     let report: Vec<String> = all_traps(&terr, spawn, walked, &movers)

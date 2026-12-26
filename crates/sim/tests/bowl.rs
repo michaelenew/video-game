@@ -361,6 +361,7 @@ fn the_river_runs_down_to_the_hole_and_can_be_waded() {
         &bowl::RIVER_MIDDLE[..],
         &bowl::FORD_LOWER[..],
         &bowl::RIVER_LOWER[..],
+        &bowl::BRINK[..],
     ] {
         river.extend(l.iter().map(|p| m((p.0, p.1))));
     }
@@ -392,7 +393,8 @@ fn the_river_runs_down_to_the_hole_and_can_be_waded() {
         "river {:.0} m, deepest {deepest:.2} m below the fall, lip surface {surface:.2}, {fords} shallows",
         length(&river)
     );
-    assert!((-2.0..0.0).contains(&surface));
+    // The top of the great fall (`rent::GREAT`) is the floor's height.
+    assert!(surface.abs() < 0.05, "{surface} at the lip");
     assert!(deepest < f(tuning::water_swim_from()), "nobody has to swim");
     assert!(fords >= 2);
 }
@@ -412,7 +414,7 @@ fn the_holes_are_rimmed_and_the_new_one_can_be_plugged() {
                 && f(s.max.z) <= f64::from(z1)
         })
     };
-    let rims = bowl::rim_boxes();
+    let rims = bowl::rim_boxes(&land);
     let outlines = [line(&bowl::FALL_HOLE), line(&bowl::NEW_HOLE)];
     for s in &rims {
         assert!(within(s), "{s:?} outside the holes' rectangles");
