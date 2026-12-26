@@ -670,9 +670,6 @@ pub struct Player {
     /// more than one.
     pub cashed: u8,
     pub cashed_for: u8,
-    /// Whose cash-in it is: the marks in `cashed` **go off one at a time**
-    /// while `cashed_for` runs down (`shadow::going_off`), her damage.
-    pub cashed_by: u8,
     /// **The picture of a Plunge stagger** (2026-12-16, A6): 1 for a Plunge
     /// that landed, 2 for one that caught an attack coming, and the frames
     /// left of the shock on the floor and the reel it throws the body into.
@@ -1765,7 +1762,6 @@ impl Default for Player {
             echo_share: 0,
             cashed: 0,
             cashed_for: 0,
-            cashed_by: 0,
             plunged: 0,
             plunged_for: 0,
             thrown_at: Fx::ONE,
@@ -14818,9 +14814,6 @@ fn hash_player(h: &mut Fnv, p: &Player) {
         h.write_u32(p.echo_share as u32);
         h.write_u32(p.cashed as u32);
         h.write_u32(p.cashed_for as u32);
-        if p.cashed_for != 0 {
-            h.write_u32(p.cashed_by as u32);
-        }
         h.write_u32(p.plunged as u32);
         h.write_u32(p.plunged_for as u32);
     }
@@ -15074,7 +15067,7 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
     h.write_u32(m.mark_clock as u32);
     // Only while marks are going off.
     if m.cashed_for != 0 {
-        h.write_u32(u32::from_le_bytes([m.cashed, m.cashed_for, m.cashed_by, 0]));
+        h.write_u32(u32::from(m.cashed) | u32::from(m.cashed_for) << 8);
     }
     // A bleed on a creature, since 2026-10-09: only when there is
     // one, so a hunt nobody bled hashes as it always did.
@@ -16127,9 +16120,8 @@ fn cash_the_tally(
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     // The burst is sized by what was spent, not what is left.
-    players[defender].cashed = marks - kept;
+    players[defender].cashed = shadow::cashed(marks - kept, attacker);
     players[defender].cashed_for = shadow::PICTURE_FOR;
-    players[defender].cashed_by = attacker as u8;
     shadow::full_tally(marks)
 }
 
@@ -23475,9 +23467,8 @@ impl World {
                 }
                 // What was spent goes off from here, as on a fighter.
                 if had > kept {
-                    beast.cashed = had - kept;
+                    beast.cashed = shadow::cashed(had - kept, i);
                     beast.cashed_for = shadow::PICTURE_FOR;
-                    beast.cashed_by = i as u8;
                 }
                 // On the creature, the Reaping is round the place the blow
                 // met, outside the part it met: a leg, a flank, the whole

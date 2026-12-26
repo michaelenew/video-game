@@ -999,6 +999,21 @@ pub fn mark_adds(n: u8) -> i32 {
     }
 }
 
+/// **A body's `cashed`**: how many marks the cash-in spent, in the low half,
+/// and whose it is, in the high, so that it costs the snapshot nothing.
+pub fn cashed(spent: u8, by: usize) -> u8 {
+    spent.min(15) | (by as u8) << 4
+}
+
+/// How many marks were spent, and the Reaver's seat.
+pub fn spent(cashed: u8) -> u8 {
+    cashed & 15
+}
+
+pub fn cashed_by(cashed: u8) -> u8 {
+    cashed >> 4
+}
+
 /// **The spent mark that goes off on this frame**, counted from one: one
 /// every `tuning::mark_gap` frames after a cash-in, while its `cashed_for`
 /// runs down from [`PICTURE_FOR`].
@@ -1007,7 +1022,7 @@ pub fn going_off(cashed: u8, cashed_for: u8) -> Option<u8> {
     let since = PICTURE_FOR.saturating_sub(cashed_for);
     (cashed_for > 0 && since > 0 && since % gap == 0)
         .then(|| since / gap)
-        .filter(|mark| *mark <= cashed)
+        .filter(|mark| *mark <= spent(cashed))
 }
 
 /// What a cash-in of `marks` comes to, over its finisher's own damage.

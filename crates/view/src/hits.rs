@@ -355,15 +355,18 @@ impl Default for Hits {
 /// whether it is the fifth. A creature has nobody else to be named for it,
 /// and only the fifth is a "!".
 fn mark_going_off(w: &World, slot: usize) -> Option<(u8, bool)> {
-    let (cashed, cashed_for, by) = if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
+    let (cashed, cashed_for) = if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
         let p = &w.players[seat];
-        (p.cashed, p.cashed_for, p.cashed_by)
+        (p.cashed, p.cashed_for)
     } else {
         let m = w.monsters.get(slot).copied().flatten()?;
-        (m.cashed, m.cashed_for, m.cashed_by)
+        (m.cashed, m.cashed_for)
     };
     let mark = sim::shadow::going_off(cashed, cashed_for)?;
-    Some((by, sim::shadow::full_tally(mark)))
+    Some((
+        sim::shadow::cashed_by(cashed),
+        sim::shadow::full_tally(mark),
+    ))
 }
 
 /// The body in this slot has died and still lies there: the blow that killed

@@ -708,7 +708,7 @@ fn only_the_finishers_cash_the_tally() {
     }
     let m = sim::moves::get(Class::ShadowReaver, r::REAVE);
     assert!(
-        first + sim::shadow::cash_bonus(w.players[1].cashed)
+        first + sim::shadow::cash_bonus(sim::shadow::spent(w.players[1].cashed))
             >= m.damage + sim::shadow::cash_bonus(5),
         "a full tally on the sweet spot: {first} from a {} cut",
         m.damage
@@ -862,7 +862,7 @@ fn the_reave_cashes_from_any_distance_up_to_its_sweet_spot() {
             step(&mut w, 0);
             if spent_at.is_none() && w.players[1].marks == 0 {
                 // The blow, and what its marks are still to go off for.
-                let coming = sim::shadow::cash_bonus(w.players[1].cashed);
+                let coming = sim::shadow::cash_bonus(sim::shadow::spent(w.players[1].cashed));
                 spent_at = Some((f, before - w.players[1].health + coming));
             }
         }

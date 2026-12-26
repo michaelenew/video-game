@@ -279,7 +279,7 @@ pub(super) fn named(
     if sim::shadow::going_off(p.cashed, p.cashed_for).is_some() {
         return Some(Named {
             by: Some(By {
-                seat: p.cashed_by,
+                seat: sim::shadow::cashed_by(p.cashed),
                 kind: sim::moves::reaver::REAVE,
                 effect: None,
             }),

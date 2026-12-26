@@ -360,7 +360,7 @@ fn body_of(w: &World, body: usize, eye: Vec3) -> Option<Body> {
             p.sentence,
             p.sentence_pop,
             p.echo_share,
-            p.cashed,
+            sim::shadow::spent(p.cashed),
             p.cashed_for,
             p.plunged,
             p.plunged_for,

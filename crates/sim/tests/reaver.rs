@@ -1992,7 +1992,7 @@ fn first_blow(w: &mut World, bits: u16) -> i32 {
 /// What the marks her blow spent are still to go off for.
 fn going_off(p: &sim::state::Player) -> i32 {
     if p.cashed_for > 0 {
-        sim::shadow::cash_bonus(p.cashed)
+        sim::shadow::cash_bonus(sim::shadow::spent(p.cashed))
     } else {
         0
     }
@@ -2196,7 +2196,10 @@ fn a_cash_in_lands_on_the_creature_too() {
             if beast_health(&w) < full {
                 let beast = w.monster().copied().unwrap();
                 let coming = if beast.cashed_for > 0 {
-                    t::creature_worth(Class::ShadowReaver, sim::shadow::cash_bonus(beast.cashed))
+                    t::creature_worth(
+                        Class::ShadowReaver,
+                        sim::shadow::cash_bonus(sim::shadow::spent(beast.cashed)),
+                    )
                 } else {
                     0
                 };
