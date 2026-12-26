@@ -488,7 +488,7 @@ pub struct Fight {
 /// of the tail's deals the same.
 fn thrown(hurt: i32) -> bool {
     let (clod, tree) = (t::heave_clod_damage(), t::heave_tree_damage());
-    hurt > 0 && [clod, 2 * clod, tree, clod + tree].contains(&hurt)
+    hurt > 0 && [clod, tree, clod + tree].contains(&hurt)
 }
 
 /// Who fights.

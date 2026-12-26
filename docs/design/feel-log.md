@@ -11949,4 +11949,9 @@ ground a little.
 three regular; before: 33, 12, 19): a roll of 200 for all 27, 0, **9**; a sweep of 180
 28, 4, 11; a quarter more health a hunter 32, 8, 16; rolling after 110 frames 20, 0, 8.
 
+**On real broken ground** (0046's table) thirty is hard on five regulars: 15 of 60,
+against 23 with fifteen and 30 with nothing. But with fifteen a crew that never
+dodges wins 4 of 60 in two of the four scenes, and with nothing 8. Kept at thirty:
+that they do not win comes first.
+
 **Verdict** open; not played by a hand.
