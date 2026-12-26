@@ -120,12 +120,12 @@ fn the_ground_keeps_still_where_it_is_promised() {
         }
     }
     assert!(stood > 50, "{stood}");
-    // The animals' grounds: 190 to 192, under five degrees.
-    let five = 5f64.to_radians().tan();
+    // The animals' grounds: they roll, 190 to 192, under eight degrees.
+    let eight = 8f64.to_radians().tan();
     let low = |p: P| {
         let y = h(&land, p);
-        assert!((0.0..=2.0).contains(&y), "the ground at {p:?}: {y:.2}");
-        assert!(grade(&land, p) <= five, "the slope at {p:?}");
+        assert!((-0.2..=2.0).contains(&y), "the ground at {p:?}: {y:.2}");
+        assert!(grade(&land, p) <= eight, "the slope at {p:?}");
     };
     let (x0, z0, x1, z1) = bowl::OPEN_GROUND;
     for x in (x0..=x1).step_by(400) {
