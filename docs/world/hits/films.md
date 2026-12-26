@@ -15,3 +15,13 @@ On by default; `--hits off` (`?hits=off`) is the game as it was. The numbers are
 | [far_numbers](far_numbers.jpg) | the Ridgeback's fourteens after the floor was raised | the oldest still lie partly on one another |
 
 The rules are at the top of `crates/view/src/hits.rs`: half the body's size as seen, no more, far off as near, and none starting under 17 px or shrinking under 13; one start and one path whatever the body.
+
+## The "!" numbers (2026-12-26)
+
+Each film is real time. The creature is stood still with its head where the film wants it (`SHOT_TALLY`, which in a hunt now puts the marks on the creature).
+
+| Film | What | What is wrong |
+| --- | --- | --- |
+| [champion_sweet](champion_sweet.gif), [sheet](champion_sweet_sheet.jpg) | the sword, twice on the same Ridgeback: left pressed as soon as may be (100, 65, 74, 104), right pressed on the beat (129!, 85!, 98!, 141!) | the newest "!" lies partly over the one before it |
+| [reaver_waterfall](reaver_waterfall.gif), [sheet](reaver_waterfall_sheet.jpg) | a Reave on five marks: 167, then 53, 78, 100, 125, 222! | a number dropping into its place, and the "!" snapping in, cover the ones above for a few frames |
+| [reaver_waterfall_fighter](reaver_waterfall_fighter.gif), [sheet](reaver_waterfall_fighter_sheet.jpg) | the same on a fighter: 70, then 22, 32, 42, 51, 93! | the numbers are small from her own camera at this distance |
