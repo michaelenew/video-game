@@ -3013,3 +3013,8 @@ The owner: "You can pr and merge this to main. It's much better than the current
 
 - **Creature 4fded4f4 merged**: the tail, step 1 (`sim::breed::quarry`), 45 m, 14 plates, behind `--quarry` on the High Plane; a player never meets it; no byte added. My gate on the line: PASS, 774 s, 3,713 passed. The lead's page load passed on its commit; none of my own. Offered as a base, not a fight: a regular player alone loses 20 of 20 with every class. Gaps the lead names: its frame cost unmeasured, not in ggrs_synctest, nobody played it, no skin or sound.
 - **Main's Pages run for c9efba35 completed with success.** Nobody has loaded the published page.
+
+## 2026-12-26 05:30 UTC — The tail, round three, merged
+
+- **Creature be4de37f merged** on the lead's gate (PASS 871 s, 3,706 passed; the line had not moved under it) and its page load (exit 0): the tail leans and coils, commits earlier, its plates are its health, and it is in ggrs_synctest (identical). Its cost: 31 us a frame with it up against 29 without. Still behind `--quarry`. The lead's figures, won of 20: a regular player alone Champion 5, Reaver 4, Elementalist 16, Blood 0, Dual 0; a regular crew of five 20 in 22 s with nobody down, which is too short and too easy, and more health does not mend it. Not done: skin, sound, the body; not played by a hand.
+- **Found by Creature**: the Dual mage's bars never fill against a bred animal. I told Creature to mend it as its own offer (3f515d64, at its gate); the owner is told.

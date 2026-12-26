@@ -330,15 +330,6 @@ pub enum EffectKind {
     /// line, pierces whoever is on it and pins them, and waits where it
     /// stopped for him to arrive and tear it out.
     Javelin,
-    /// The Champion's ability, **the Bear**: a bear of pale light standing
-    /// over him that swings one great paw with him. `pos` is his feet as it
-    /// was cast, `dir` the flat way he faces and `home` where the paw lands
-    /// (`crate::aim::bear_lands`). It is cast as the paw lands, on the frame
-    /// his hammer does: the hit is the whole arc the foreleg came down
-    /// ([`Effect::bear_arm_at`]), each body once, on its first frame; then it
-    /// only fades, held while its owner is in an impact freeze. The descent is
-    /// drawn over the end of the wind-up.
-    Bear,
     /// Blood mage, **the Bramble** (2026-10-18; the Hemoplague before it): a
     /// field of thorns at the crosshair, `reach` across and
     /// `tuning::plague_height` tall, for `tuning::plague_lasts`. It hurts
@@ -405,6 +396,18 @@ pub enum EffectKind {
     /// frame it came out (`state::World::claw_lands`). `dir` is the way the
     /// claw raked, `reach` how wide it was.
     Claw,
+    /// The Champion's ability, **the Bear**: a bear of pale light standing
+    /// over him that swings one great paw with him. `pos` is his feet as it
+    /// was cast, `dir` the flat way he faces and `home` where the paw lands
+    /// (`crate::aim::bear_lands`). It is cast as the paw lands, on the frame
+    /// his hammer does: the hit is the whole arc the foreleg came down
+    /// ([`Effect::bear_arm_at`]), each body once, on its first frame; then it
+    /// only fades, held while its owner is in an impact freeze. The descent is
+    /// drawn over the end of the wind-up.
+    ///
+    /// **A new kind goes at the end of this list**: a kind is hashed by its
+    /// place in it, so one put in the middle moves other classes' pins.
+    Bear,
 }
 
 /// What the scythe's head is doing (`EffectKind::ScytheHead`), kept in its
