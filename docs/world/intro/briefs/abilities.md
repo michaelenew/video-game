@@ -36,6 +36,9 @@ Stand-ins to beat: `crates/game/src/introcast.rs` there. Each colour belongs to 
 - A new clip needs a placeholder row in `view/src/baked.rs`'s `TABLE` (and a
   static of the right length) before the bake will compile. Keep only your own
   clip from what the bake writes.
+- Run `./scripts/test-all.py -p anim` too: it holds that wind-up, strike and
+  recovery look different from one frame to the next, and it failed the Vise's
+  body after everything else had passed. A held beat, then a fast drop.
 - If her body has to do something on the frame the effect does (the Vise's
   wrench), make the move last until then and give the effect a run that does
   not depend on the distance; a test holds the two together.

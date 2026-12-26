@@ -2568,8 +2568,9 @@ fn vise() -> Recipe {
         clip,
         looseness: Looseness::MARTIAL,
         notes: "Plant, grip, haul, open, wrench. The left foot goes out and \
-                down and both hands reach for the floor beside it, palms up, \
-                as though taking hold of something under it; they come up \
+                down and both hands go up over the floor beside it, wait a \
+                breath, and are driven down into it on the frame the stone \
+                starts, as though taking hold of something under it; they come up \
                 slowly with the back doing the work -- this is heavy -- then \
                 out wide as the stone rears, and together hard in front of \
                 her chest on the frame it closes. Held there a beat before \
@@ -2578,7 +2579,11 @@ fn vise() -> Recipe {
         keys: vec![
             Key::eased(0, ready(), Ease::OUT),
             Key::eased(reach, vise_reaching(), Ease::SMOOTH),
-            Key::eased(contact, vise_gripped(), Ease::SMOOTH),
+            // Over the ground a breath, then down into it on the frame the
+            // ridge starts: what tells the two apart from across the arena.
+            Key::eased(contact.saturating_sub(7), vise_poised(), Ease::SMOOTH),
+            Key::eased(contact.saturating_sub(1), vise_poised(), Ease::STRIKE),
+            Key::eased(contact + 2, vise_gripped(), Ease::SMOOTH),
             Key::eased(haul, vise_straining(), Ease::SMOOTH),
             Key::eased(lifted, vise_hauled(), Ease::SMOOTH),
             Key::eased(wide, vise_open(), Ease::STRIKE),
@@ -2608,6 +2613,14 @@ fn vise_reaching() -> Pose {
         .shoulders(40.0, 24.0, -6.0)
         .elbows(30.0)
         .wrists(-20.0, 0.0, 0.0)
+}
+
+/// Over it: the hands up either side and open, about to be driven down.
+fn vise_poised() -> Pose {
+    vise_low(-0.10, 4.0)
+        .shoulders(74.0, 30.0, 0.0)
+        .elbows(56.0)
+        .wrists(24.0, 0.0, 0.0)
 }
 
 /// Hands at the floor, taking hold.
