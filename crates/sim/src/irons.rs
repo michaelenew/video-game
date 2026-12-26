@@ -96,20 +96,24 @@ impl Cart {
         dir.scale(force)
     }
 
-    /// Is line `k` the only one pulling?
+    /// Is line `k`'s iron the only one that is fast in something? A second
+    /// line gone slack for a moment still counts: it is the crew's second.
     fn alone(&self, k: usize) -> bool {
-        self.irons[1 - k].state != IronState::Taut
+        !matches!(
+            self.irons[1 - k].state,
+            IronState::Fast | IronState::Taut
+        )
     }
 
     /// The drag a single line adds, short of its end: it hauls from one side
     /// of the bow, and the flukes that side dig in the harder for speed
     /// (m/s2 for the m/s it goes).
     pub(crate) fn lone_drag(&self) -> Fx {
-        let held = |k: usize| {
+        let hauls = |k: usize| {
             let i = &self.irons[k];
-            i.state == IronState::Taut && i.paid.raw() < t::cart_line_end().raw()
+            i.state == IronState::Taut && i.paid.raw() < t::cart_line_end().raw() && self.alone(k)
         };
-        if (0..2).any(held) && !(0..2).all(|k| self.irons[k].state == IronState::Taut) {
+        if (0..2).any(hauls) {
             t::cart_lone_drag().mul(wide_flat_len(self.vel))
         } else {
             Fx::ZERO
@@ -147,8 +151,12 @@ impl Cart {
                 if iron.paid.sub(long).raw() > Fx::ratio(1, 2).raw() {
                     self.irons[k].state = IronState::Fast;
                 }
-                // And the drum winds the slack back in.
-                let least = long.max(t::cart_line_out()).min(iron.paid);
+                // And the drum winds the slack back in, all but what it is
+                // left to lie loose by: a moment's slack is not wound.
+                let least = long
+                    .add(t::cart_line_loose())
+                    .max(t::cart_line_out())
+                    .min(iron.paid);
                 self.irons[k].paid = iron.paid.sub(t::cart_line_reel().mul(DT)).max(least);
             }
         }

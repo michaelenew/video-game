@@ -338,7 +338,8 @@ fn the_drum_winds_slack_back_in() {
     let want = metres(60).sub(sim::tuning::cart_line_reel());
     assert!(paid.sub(want).abs().raw() < cm(20).raw(), "{paid:?}");
     idle(&mut w, 900);
-    assert_eq!(w.cart.irons[0].paid, sim::tuning::cart_line_out());
+    let least = sim::tuning::cart_line_out();
+    assert_eq!(w.cart.irons[0].paid, least);
 }
 
 #[test]

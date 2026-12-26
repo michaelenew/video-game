@@ -1923,6 +1923,7 @@ scalars! {
     CartLineStiff,    "Cart", "A taut line pulls (m/s2 a metre over)", Fixed, fx(1,2), fx(100,1);
     CartLineDamp,     "Cart", "And a taut line pulls for every m/s it stretches (1/s)", Fixed, 0, fx(30,1);
     CartLineMost,     "Cart", "One line pulls at most (m/s2)", Fixed, fx(1,1), fx(60,1);
+    CartLineLoose,    "Cart", "The drum leaves this much slack in a line (m)", Fixed, 0, fx(40,1);
     CartLineReel,     "Cart", "A slack line is wound back at (m/s)", Fixed, 0, fx(30,1);
     CartLineEnd,      "Cart", "All the line a drum holds (m)", Fixed, fx(20,1), fx(600,1);
     CartLineEndMost,  "Cart", "At its end a line pulls at most (m/s2)", Fixed, fx(5,1), fx(100,1);

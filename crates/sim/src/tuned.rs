@@ -792,6 +792,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("WaterWaistSlow", 49152), // water.wading:_walks_at_(x_walk)_at_the_waist = 0.75
     ("GroundWidest", 262144), // blood_mage.ground,_widest_patch_(m) = 4
     ("StoneKnockDamp", 49152), // stones.knock_damping_(x) = 0.75
+    ("CartLineLoose", 393216), // cart.the_drum_leaves_this_much_slack_in_a_line_(m)
     ("CartLineReel", 262144), // cart.a_slack_line_is_wound_back_at_(m/s) = 4
     ("UnbiddenRadius", 91750), // dual_mage.ascension,_an_unbidden_strike_reaches_(m) = 1.4
     ("AirBallHolds", 32768), // elementalist.air_ball,_holds_a_body_down_to_(m) = 0.5

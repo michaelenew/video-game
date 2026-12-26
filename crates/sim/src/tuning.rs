@@ -7312,6 +7312,9 @@ pub fn cart_line_damp() -> Fx {
 pub fn cart_line_most() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartLineMost))
 }
+pub fn cart_line_loose() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineLoose))
+}
 pub fn cart_line_reel() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartLineReel))
 }
