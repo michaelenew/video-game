@@ -36,7 +36,7 @@ use crate::tuning as t;
 
 /// Cash-ins that can be popping at once. A blow that catches two bodies, or
 /// two Reavers on one, each take their own place; they are gone in a third of
-/// a second.
+/// a second. A fifth while four are popping takes its marks in its one blow.
 pub const MAX_POPS: usize = 4;
 
 /// One cash-in's marks, on their way out. Eight bytes.
@@ -159,20 +159,18 @@ impl Pop {
 }
 
 impl World {
-    /// Set a cash-in popping. With no place free, the one nearest done is
-    /// paid out at once.
+    /// **Is there a place for another cash-in**, with `queued` already on
+    /// their way to one? With none, the blow takes its marks whole, as it did
+    /// before there were pops: nothing is held back and nothing is cut short.
+    pub(crate) fn room_to_pop(&self, queued: usize) -> bool {
+        self.pops.iter().filter(|p| !p.pending()).count() > queued
+    }
+
+    /// Set a cash-in popping, in a place [`World::room_to_pop`] found.
     pub(crate) fn set_popping(&mut self, pop: Pop) {
-        let free = self.pops.iter().position(|p| !p.pending());
-        let at = free.unwrap_or_else(|| {
-            let at = (0..MAX_POPS)
-                .min_by_key(|&i| self.pops[i].last - self.pops[i].next)
-                .unwrap_or(0);
-            while self.pops[at].pending() {
-                self.pop_one(at);
-            }
-            at
-        });
-        self.pops[at] = pop;
+        if let Some(free) = self.pops.iter_mut().find(|p| !p.pending()) {
+            *free = pop;
+        }
     }
 
     /// Run every cash-in's clock one frame: the one place a pop is dealt.

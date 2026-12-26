@@ -214,9 +214,13 @@ pub fn draw(
 
     let slim = trial.0.numbers();
     let sizes = if slim { bars::SLIM } else { bars::SIZES };
-    // Room for a total over every bar while the numbers are on, and no bar
+    // Room for a total over every bar where totals are asked for, and no bar
     // on the player's own fighter.
-    let room = if slim { view::hits::TOTAL_ROOM } else { 0.0 };
+    let room = if trial.0.total() {
+        view::hits::TOTAL_ROOM
+    } else {
+        0.0
+    };
     let laid = bars::layout_clear(
         room,
         sizes,

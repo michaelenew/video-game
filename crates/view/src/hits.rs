@@ -19,8 +19,10 @@
 //! colour. The Champion's true link is one.
 //!
 //! **A cash-in's marks** (`sim::pops`) are numbers of their own, after the
-//! blow's: a falling line, each a little larger than the last, the one that
-//! filled the tally a "!" number.
+//! blow's and **in the same stream as every number**: there is one place on a
+//! body for numbers, and a new one lying partly over an older one says she is
+//! hitting fast (the owner, 2026-12-26). Each is a little larger than the
+//! last, the one that filled the tally a "!".
 //!
 //! A hit is a creature's health going below the least it has lately been, the
 //! rule `bars::Memory` has, so a rollback that lands a hit again shows it
@@ -54,6 +56,10 @@ pub enum Show {
     /// The numbers and the slim bars alone.
     Stream,
     Both,
+    /// Both, and the running total over a flurry. **Off unless asked for**
+    /// (2026-12-26, the owner: "having two places for numbers to be is bad,
+    /// it reads really distracting").
+    Total,
 }
 
 impl Show {
@@ -62,18 +68,24 @@ impl Show {
             "body" => Show::Body,
             "stream" => Show::Stream,
             "both" => Show::Both,
+            "total" => Show::Total,
             _ => Show::Off,
         }
     }
 
     /// The struck body shows it.
     pub fn body(self) -> bool {
-        matches!(self, Show::Body | Show::Both)
+        matches!(self, Show::Body | Show::Both | Show::Total)
     }
 
     /// Numbers, the crosshair's answer and the slim bars.
     pub fn numbers(self) -> bool {
-        matches!(self, Show::Stream | Show::Both)
+        matches!(self, Show::Stream | Show::Both | Show::Total)
+    }
+
+    /// The running total, a second place for numbers.
+    pub fn total(self) -> bool {
+        self == Show::Total
     }
 }
 
@@ -118,9 +130,10 @@ pub const FOLLOW: f32 = 0.25;
 /// floor.
 pub const OF_BODY: f32 = 0.5;
 pub const METRES: [f32; 2] = [0.3, 1.3];
-pub const SIZE: [f32; 2] = [17.0, 54.0];
-/// And none shrinks under this: a far Ridgeback's fourteens were specks.
-pub const LEAST: f32 = 13.0;
+pub const SIZE: [f32; 2] = [26.0, 54.0];
+/// And none shrinks under this, on any body, however far: at the player's own
+/// camera a number on a fighter could not be read (2026-12-26).
+pub const LEAST: f32 = 22.0;
 /// A light blow's share of that, to a heavy one's whole.
 pub const WEIGHT: [f32; 2] = [0.8, 1.0];
 /// **The blow that kills**: its number this much bigger than any other's (the
@@ -140,24 +153,15 @@ const RISING_SIZE: [f32; 2] = [21.0, 42.0];
 /// `SPECIAL_LEAST` pixels, and **snaps** in: it lands `SNAP[0]` times its
 /// size, is at `SNAP[1]` of it `SNAP_IN` frames on, and settles as long again.
 pub const SPECIAL: f32 = 1.35;
-pub const SPECIAL_LEAST: f32 = 25.0;
+pub const SPECIAL_LEAST: f32 = 36.0;
 pub const SNAP: [f32; 2] = [1.75, 0.9];
 pub const SNAP_IN: f32 = 4.0;
-/// **The falling line a cash-in's marks make**: it starts `FALL_FROM` rises
-/// right of where the stream does and above it, each number so many of the
-/// last one's heights on (`FALL_STEP`, right and down), and each of
-/// `FALL_WEIGHT[0]` of its body's size and `FALL_WEIGHT[1]` more than the one
-/// before. It drops the last `FALL_DROP` of its height into place.
-pub const FALL_FROM: [f32; 2] = [1.8, 1.8];
-pub const FALL_STEP: [f32; 2] = [0.55, 0.9];
-pub const FALL_WEIGHT: [f32; 2] = [0.74, 0.1];
-pub const FALL_DROP: f32 = 0.8;
-pub const FALL_IN: f32 = 4.0;
-/// How long each stands, how much of the end of that it goes over, and what
-/// size it goes at.
-pub const FALL_LIFE: u32 = 60;
-pub const FALL_FADE: u32 = 14;
-pub const FALL_END: f32 = 0.7;
+/// **A cash-in's marks** are numbers in the one stream, the first at
+/// `POP_WEIGHT[0]` of its body's size and each `POP_WEIGHT[1]` more than the
+/// one before; at the least size, `POP_GROW` pixels more, so that far off they
+/// still grow.
+pub const POP_WEIGHT: [f32; 2] = [0.74, 0.1];
+pub const POP_GROW: f32 = 2.0;
 /// From this share of the heaviest blow it is a heavy one, and coloured so.
 pub const HEAVY: f32 = 0.6;
 /// The running total: shown from the second hit, stands this long after the
@@ -192,8 +196,8 @@ struct Number {
     killed: bool,
     slot: usize,
     special: bool,
-    /// Its place in a cash-in's falling line, from one; nought for a blow's.
-    fall: u8,
+    /// Its place among a cash-in's pops, from one; nought for a blow's.
+    pop: u8,
 }
 
 /// One number to paint: from a point in the world, moved `hop` hops to the
@@ -218,10 +222,8 @@ pub struct Drawn {
     /// A "!" number, and the snap it lands with: 1 once it has.
     pub special: bool,
     pub snap: f32,
-    /// Its place in a falling line, from one, and how far of its own height
-    /// it has still to drop into it; noughts for a blow's.
-    pub fall: u8,
-    pub drop: f32,
+    /// Its place among a cash-in's pops, from one; nought for a blow's.
+    pub pop: u8,
 }
 
 /// What a body `tall` metres high allows a number, pixels at 760 tall, when a
@@ -238,23 +240,12 @@ impl Drawn {
 
     fn settled(&self, metre: f32) -> f32 {
         // The floor is what it begins at, a light blow's too.
-        let floor = if self.special { SPECIAL_LEAST } else { SIZE[0] };
-        ((allowed(self.tall, metre) * self.weight).max(floor) * self.shrink).max(LEAST)
-    }
-
-    /// How far above its point the number goes at its highest, pixels: the
-    /// room a painter leaves it under the top of the screen.
-    pub fn headroom(&self, metre: f32) -> f32 {
-        if self.fall > 0 {
-            self.rise(metre) * FALL_FROM[1] + allowed(self.tall, metre)
+        let floor = if self.special {
+            SPECIAL_LEAST
         } else {
-            self.rise(metre)
-        }
-    }
-
-    /// The height of its hop, the same for every body at that distance.
-    pub fn rise(&self, metre: f32) -> f32 {
-        (HOP * metre).clamp(RISE[0], RISE[1])
+            SIZE[0] + POP_GROW * f32::from(self.pop.saturating_sub(1))
+        };
+        ((allowed(self.tall, metre) * self.weight).max(floor) * self.shrink).max(LEAST)
     }
 
     /// Where it is from its point, pixels right and down at 760 tall.
@@ -264,24 +255,7 @@ impl Drawn {
         let start = (self.from * metre)
             .min(START_MOST)
             .max(allowed(self.tall, metre) * CLEAR);
-        if self.fall == 0 {
-            return [start + self.hop[0] * rise, -self.hop[1] * rise];
-        }
-        // The line: past every number above it, each at the size it was born.
-        let step = |place: u8| {
-            let weight = FALL_WEIGHT[0] + FALL_WEIGHT[1] * f32::from(place - 1);
-            (allowed(self.tall, metre) * weight).max(SIZE[0])
-        };
-        let mut above: f32 = (1..self.fall).map(step).sum();
-        // A "!" is taller than its place, and stands clear of the one above.
-        if self.special {
-            let over = (allowed(self.tall, metre) * SPECIAL).max(SPECIAL_LEAST);
-            above += (over - step(self.fall)).max(0.0) * 0.5;
-        }
-        [
-            start + FALL_FROM[0] * rise + above * FALL_STEP[0],
-            -FALL_FROM[1] * rise + above * FALL_STEP[1] - self.drop * step(self.fall),
-        ]
+        [start + self.hop[0] * rise, -self.hop[1] * rise]
     }
 }
 
@@ -376,8 +350,6 @@ struct Track {
     /// is counted and is no blow.
     last: Option<u32>,
     counted: Option<u32>,
-    /// Where the falling line of marks now popping hangs from.
-    line: [f32; 3],
     /// The last blow, but for how long ago it was.
     amount: i32,
     share: f32,
@@ -616,9 +588,6 @@ impl Hits {
                 // takes nothing, and the mark is shown all the same.
                 let shown = if took > 0 && !killed_it { took } else { worth };
                 let place = mark - pop.first() + 1;
-                if place == 1 {
-                    t.line = [0, 1, 2].map(|k| t.at[k] + t.lean[k]);
-                }
                 if t.counted.is_none_or(|last| now - last >= TOTAL_STAND) {
                     (t.total, t.count) = (0, 0);
                 }
@@ -647,12 +616,13 @@ impl Hits {
                     share: shown as f32 / self.heaviest as f32,
                     column: 0,
                     tall: t.tall,
-                    stream: t.line,
+                    // Out of the same spot on the body as the blow's own.
+                    stream: [0, 1, 2].map(|k| t.at[k] + t.lean[k]),
                     half: t.beside,
                     killed: killed_it,
                     slot,
                     special: sim::pops::Pop::special(mark),
-                    fall: place,
+                    pop: place,
                 });
                 self.next = (self.next + 1) % NUMBERS;
             }
@@ -733,7 +703,7 @@ impl Hits {
                 killed,
                 slot,
                 special,
-                fall: 0,
+                pop: 0,
             });
             self.next = (self.next + 1) % NUMBERS;
         }
@@ -747,10 +717,9 @@ impl Hits {
     pub fn numbers(&self, alpha: f32) -> impl Iterator<Item = Drawn> + '_ {
         self.ring().filter_map(move |n| {
             let age = self.frame.saturating_sub(n.born);
-            if n.fall > 0 {
-                return line(n, age, alpha);
-            }
-            let heavy = n.share >= HEAVY;
+            // A mark's pop is no heavy blow, however much it takes: it does
+            // not stop at the top, so the pops keep their order.
+            let heavy = n.share >= HEAVY && n.pop == 0;
             let hang = match (n.killed, heavy) {
                 (true, _) => 2 * HANG,
                 (_, true) => HANG,
@@ -780,6 +749,9 @@ impl Hits {
                     (true, true) => KILL * 1.1,
                     (true, false) => KILL,
                     (false, true) => SPECIAL,
+                    (false, false) if n.pop > 0 => {
+                        POP_WEIGHT[0] + POP_WEIGHT[1] * f32::from(n.pop - 1)
+                    }
                     (false, false) => WEIGHT[0] + (WEIGHT[1] - WEIGHT[0]) * n.share,
                 },
                 shrink: 1.0 - (1.0 - END) * gone.powf(0.6),
@@ -789,8 +761,7 @@ impl Hits {
                 slot: n.slot,
                 special: n.special,
                 snap: if n.special { snap(age) } else { 1.0 },
-                fall: 0,
-                drop: 0.0,
+                pop: n.pop,
             })
         })
     }
@@ -887,38 +858,6 @@ fn snap(age: f32) -> f32 {
     } else {
         SNAP[1] + (1.0 - SNAP[1]) * ((age - SNAP_IN) / SNAP_IN).min(1.0)
     }
-}
-
-/// A mark's number in its falling line: it drops into place and stands.
-fn line(n: &Number, age: u32, alpha: f32) -> Option<Drawn> {
-    if age >= FALL_LIFE {
-        return None;
-    }
-    let age = age as f32 + alpha;
-    let left = (FALL_LIFE as f32 - age).max(0.0);
-    let going = 1.0 - (left / FALL_FADE as f32).min(1.0);
-    let weight = if n.special {
-        SPECIAL
-    } else {
-        FALL_WEIGHT[0] + FALL_WEIGHT[1] * f32::from(n.fall - 1)
-    };
-    Some(Drawn {
-        at: n.stream,
-        hop: [0.0, 0.0],
-        from: n.half,
-        tall: n.tall,
-        amount: n.amount,
-        weight: if n.killed { weight.max(KILL) } else { weight },
-        shrink: 1.0 - (1.0 - FALL_END) * going,
-        alpha: (left / FALL_FADE as f32).min(1.0),
-        heavy: false,
-        killed: n.killed,
-        slot: n.slot,
-        special: n.special,
-        snap: if n.special { snap(age) } else { 1.0 },
-        fall: n.fall,
-        drop: FALL_DROP * (1.0 - age / FALL_IN).max(0.0),
-    })
 }
 
 fn fading(at: Option<u32>, now: u32, over: u32) -> f32 {

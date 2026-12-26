@@ -150,8 +150,7 @@ fn far_off_a_number_is_no_bigger_beside_its_body() {
             slot: 0,
             special: false,
             snap: 1.0,
-            fall: 0,
-            drop: 0.0,
+            pop: 0,
         };
         let share = |metre: f32| d.size(metre) / (tall * metre);
         // The smallest bodies have a little more than their share, to read.
@@ -548,30 +547,33 @@ fn a_special_blow_is_a_special_number_on_any_body() {
     }
 }
 
-/// The marks a finisher spent are five numbers, one after another in a line
-/// falling and going right, each bigger than the last, the fifth a "!" (the
-/// owner, 2026-12-26: "that waterfall effect").
+/// The marks a finisher spent are five numbers in the one stream every number
+/// is in, out of the same spot, a gap apart, each bigger than the last, the
+/// fifth a "!" (the owner, 2026-12-26: "All numbers are part of the
+/// waterfall").
 #[test]
-fn a_cash_ins_marks_fall_in_a_line_and_the_fifth_is_special() {
+fn a_cash_ins_marks_join_the_one_stream() {
     use sim::pops::Pop;
     let mut w = World::with_classes([Class::ShadowReaver, Class::Bulwark]);
     w.pops[0] = Pop::new(0, 1, 100, 400, 5, 0, sim::Fx::ONE).unwrap();
     let mut h = Hits::default();
     h.frame(&w, 0, 60);
     let mut said = Vec::new();
-    for _ in 0..40 {
+    for _ in 0..22 {
         w.advance([Input::default(), Input::default()]);
         h.frame(&w, 0, 60);
         said = up(&h);
     }
     assert_eq!(said.len(), 5, "{said:?}");
-    for (i, pair) in said.windows(2).enumerate() {
+    for pair in said.windows(2) {
         let (a, b) = (pair[0], pair[1]);
-        assert!(b.size(METRE) > a.size(METRE), "{i}");
-        assert!(b.off(METRE)[0] > a.off(METRE)[0], "{i} goes right");
-        assert!(b.off(METRE)[1] > a.off(METRE)[1], "{i} falls");
+        assert_eq!((a.at, a.from, a.tall), (b.at, b.from, b.tall), "one spot");
+        assert!(
+            a.hop[0] > b.hop[0],
+            "the older is further along the one path"
+        );
         assert!(b.amount > a.amount);
-        assert!(covered(&a, &b) < 0.35, "{i} is {}", covered(&a, &b));
+        assert!(b.weight > a.weight && !a.heavy && !b.heavy);
     }
     assert!(said[4].special && !said[3].special);
     // Counted once each, however the frames are shown again.
@@ -580,4 +582,14 @@ fn a_cash_ins_marks_fall_in_a_line_and_the_fifth_is_special() {
     let total = h.totals().next().unwrap();
     let pops: i32 = said.iter().map(|d| d.amount).sum();
     assert_eq!(total.amount, pops);
+}
+
+/// The running total is a second place for numbers: only when asked for.
+#[test]
+fn the_total_is_off_unless_asked_for() {
+    for word in ["both", "stream", "body", "off", "rise"] {
+        assert!(!Show::parse(word).total(), "{word}");
+    }
+    let total = Show::parse("total");
+    assert!(total.total() && total.numbers() && total.body());
 }

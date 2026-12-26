@@ -4906,8 +4906,15 @@ impl World {
                     // whoever it lands on. A no-op for every other blow in the
                     // game, and for anybody carrying no marks.
                     let cash = cash_the_tally(&mut self.players, attacker, defender, &hit);
-                    let staggers = cash.is_some_and(|(_, full)| full);
-                    let cash = cash.map(|(pop, _)| pop);
+                    let staggers = cash.is_some_and(|(_, full, _)| full);
+                    let room = self.room_to_pop(0);
+                    let cash = cash.and_then(|(pop, _, whole)| {
+                        if !room {
+                            // No place: the whole cash-in in this one blow.
+                            hit.damage = whole;
+                        }
+                        room.then_some(pop)
+                    });
                     // What the blow is actually worth, before it lands: a killing
                     // hit on someone with forty health left is worth forty, not its
                     // listed damage, so leeching cannot pay out of an empty bar.
@@ -16146,7 +16153,7 @@ fn cash_the_tally(
     attacker: usize,
     defender: usize,
     hit: &Hit,
-) -> Option<(pops::Pop, bool)> {
+) -> Option<(pops::Pop, bool, i32)> {
     let marks = players[defender].marks;
     let finisher = players[attacker]
         .action
@@ -16169,7 +16176,7 @@ fn cash_the_tally(
     players[defender].cashed = marks - kept;
     players[defender].cashed_for = shadow::PICTURE_FOR;
     let pop = pops::Pop::new(attacker, defender, hit.damage, full, marks, kept, pays)?;
-    Some((pop, shadow::full_tally(marks)))
+    Some((pop, shadow::full_tally(marks), full))
 }
 
 /// What a finisher does with `marks`: the multiple the whole cash-in comes to,
@@ -23481,10 +23488,14 @@ impl World {
             // A cash-in weighs on it whole -- strain, poise, a leg's own
             // health -- and takes only the blow's own share of its health
             // here; the marks' share pops after (`crate::pops`).
+            // With no place to pop it from, the cash-in is one blow and
+            // takes the whole of the health at once.
+            let queued = cashed_on_it.iter().flatten().count();
+            let room = marks > 0 && self.room_to_pop(queued);
             let (dealt, whole, guarded) = beast.take_blow_sharing(
                 part,
                 raw,
-                cash,
+                if room { cash } else { Fx::ONE },
                 &monster::Blow {
                     from: attacker.pos,
                     unblockable: m.unblockable,
@@ -23495,7 +23506,7 @@ impl World {
             );
             // Set popping once this animal is back in the world, below: with
             // no place free an older cash-in is paid out, maybe on this one.
-            let pop = (marks > 0 && !guarded.turned())
+            let pop = (room && !guarded.turned())
                 .then(|| pops::Pop::new(i, MAX_PLAYERS + slot, dealt, whole, marks, kept, pays))
                 .flatten();
             if let Some(pop) = pop {

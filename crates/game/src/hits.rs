@@ -235,7 +235,7 @@ pub fn draw(
         }
     } else {
         // The totals first: a blow's own number passes over them.
-        for t in coach.hits.totals() {
+        for t in coach.hits.totals().filter(|_| trial.0.total()) {
             let crown = Vec3::from_array(t.crown);
             let (Some(p), Some(q)) = (see(crown), see(crown + Vec3::Y)) else {
                 continue;
@@ -269,7 +269,7 @@ pub fn draw(
             let [dx, dy] = n.off(metre);
             // **Room for the whole hop**: a body taller than the screen starts
             // its numbers lower, not all flattened along the top edge.
-            let low = p.y.max((n.headroom(metre) + 70.0) * k);
+            let low = p.y.max((n.rise(metre) + 70.0) * k);
             // The stream is never left of its creature\'s bar, over whose
             // middle the total stands.
             let base = bars.stood(n.slot).map_or(p.x, |b| p.x.max(b.x + b.w * 0.5));

@@ -325,3 +325,37 @@ fn a_true_links_blow_is_special_and_no_other_is() {
     assert!(was_true);
     assert_eq!(beat, special::fighter(1));
 }
+
+#[test]
+fn a_fifth_cash_in_while_four_are_popping_takes_its_marks_in_one_blow() {
+    for queued in [3, 4] {
+        let mut w = facing(5);
+        // Cash-ins already on their way out of a body that is not his.
+        for place in w.pops.iter_mut().take(queued) {
+            *place = Pop::new(2, 0, 100, 4000, 5, 0, Fx::ONE).unwrap();
+        }
+        let before: Vec<Pop> = w.pops.to_vec();
+        let own = blow(&mut w, keys::FINISHER);
+        assert_eq!(w.players[1].marks, 0, "spent either way");
+        if queued < 4 {
+            assert_eq!(own, reave_alone(), "a place left: it pops");
+        } else {
+            let whole = Fx::from_int(reave_alone())
+                .mul(shadow::cash_multiple(5))
+                .to_int();
+            assert_eq!(own, whole, "no place: one blow, as before pops");
+            assert!(
+                w.pops
+                    .iter()
+                    .zip(&before)
+                    .all(|(a, b)| a.by == b.by && a.on == b.on),
+                "and the four are left to finish"
+            );
+        }
+    }
+}
+
+fn reave_alone() -> i32 {
+    let mut plain = facing(0);
+    blow(&mut plain, keys::FINISHER)
+}

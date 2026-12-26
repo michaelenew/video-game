@@ -12059,8 +12059,9 @@ Not done: what an iron is worth to a crew once it has pulled up there; its wind
 does not tire while it stands.
 
 ## 2026-12-26 — Special hits say so: the true link, and the marks popping
-**Changed** True link from 1.2x to 1.3x, and every hit it makes is a "!" number (on the dozen
-and the small animals it now pays at all: their hit sum had left it out). The Reaver's cash-in
+**Changed** True link from 1.2x to 1.3x, and every hit it makes is a "!" number. **It now pays on
+small and bred animals too, where it never had** (their hit sum had left it out): "a blow is a
+blow whatever it lands on". The Reaver's cash-in
 from one number to the blow's own, then a pop a spent mark 4 frames apart, lowest first, each
 what that mark adds; the fifth pops for 150% of its share (a full tally x4 to x4.44, Gallows
 x3.1 to x3.41).
@@ -12069,6 +12070,12 @@ Numbers to show they were special. The reaver's marks need to pop in sequence, o
 in very rapid succession to give that waterfall effect, and the 5th needs to be a ! Number" --
 "it can highlight things like slight damage boosts and gives a visual indicator for slight
 timing differences."
+**Numbers** All in one stream on the body struck: the pops join it rather than standing in a
+column of their own. The owner, of a first cut that did: "All numbers are part of the
+waterfall. When the new one hides part of the old one that's a good thing, it says youre
+hitting fast. And having two places for numbers to be is bad, it reads really distracting."
+The least size raised (26 px at birth, 22 shrunk, of 760) so a person at the player's distance
+can be read.
 **Kept as it was** The stagger, freeze, throw and a creature's flinch and broken legs are the
 blow's, sized by the whole cash-in; the gold stretch and its timing.
 **Verdict** open; not played by a hand.
