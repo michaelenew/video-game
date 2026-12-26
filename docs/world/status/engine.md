@@ -239,10 +239,9 @@ build. Woken for the first hour's needs of the engine (a class limited to some o
 **On the line and on main**: the page's sun (Look holds `onelight.rs` now), the two Underfall homes inside the budget
 and in the gate, broken ground up to step 3, dust, the tail seen through.
 
-**Finished and NOT on the line: the slot, and the cart towed down it.** Code at efd7a0dfe on `claude/world-engine`
-(this status is after it). Gate PASS at efd7a0dfe on the line 95626d19; page loaded at 1044ba8f, before that merge. It
-lacks the bowl (7bcccc61). Not offered: withdrawn when the scene was paused. To pick it up:
-1. Merge the line, gate, load the page, offer. Tried without building at 3c43d743: no file clashes; not built.
+**Finished, offered on its own as the last thing: the slot, and the cart towed down it.** Gated and page-loaded on a
+head that holds the bowl (see the offer). To know when it is taken up again:
+1. The scene is `World::quarry_ride_on_the_line`, on the High Plane's trial line, not in the bowl.
 2. Systems has agreed to what the cart does on broken ground (`cart::lie_on_broken_ground`) and has yet to read it.
 3. Faults: looking across the slot from the deck the bank behind squeezes the camera in; the slot cuts the crossings
    2.25 m deep; on a bend the cart cuts the corner over the plates; nobody has ridden it by hand.
@@ -262,4 +261,5 @@ metres, about 145 m over the pit's floor. The plan: one frame number in the snap
 broken by the same plates as the rest (`heave::plate_under`); each tips toward the middle and falls, the middle first,
 and carries what stands on it (`step_the_heave`); once down it is not there, and the hole is as it is now. One call for
 the scene, `World::begin_the_collapse()`. The cap of a third of health on a fall holds. First step: put the plug on the
-map as boxes that are there until that frame, and prove a rollback over it.
+map as boxes that are there until that frame, and prove a rollback over it. **The coordinator's answers, for then**: build
+on the line, the bowl being there; and the scene starts it, with the one call.
