@@ -23,6 +23,7 @@ use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::{Kind, Place};
 
+pub mod bowl;
 pub mod cart_trail;
 pub mod columns;
 pub mod course;
@@ -110,10 +111,18 @@ pub static ARENA: Arena = Arena {
     regions: &[],
     solids: &SOLIDS,
     spawns: Spawns {
-        versus: [
-            Mark::up_cm(lip::SPAWN_X[0] * 100, layout::LIP_Y * 100, 2380, (0, 12500)),
-            Mark::up_cm(lip::SPAWN_X[1] * 100, layout::LIP_Y * 100, 2380, (0, 12500)),
-        ],
+        versus: if bowl::BOWL_ALONE {
+            // The climb-out, facing west.
+            [
+                Mark::up_cm(-2400, bowl::DATUM, 57400, (-30000, 57400)),
+                Mark::up_cm(-2400, bowl::DATUM, 57600, (-30000, 57600)),
+            ]
+        } else {
+            [
+                Mark::up_cm(lip::SPAWN_X[0] * 100, layout::LIP_Y * 100, 2380, (0, 12500)),
+                Mark::up_cm(lip::SPAWN_X[1] * 100, layout::LIP_Y * 100, 2380, (0, 12500)),
+            ]
+        },
         hunt: None,
     },
     sites: &[],
@@ -138,6 +147,9 @@ pub fn place(id: ArenaId) -> Option<&'static Place> {
 /// land (a reach: no floor of its own), and on the map round it the way down
 /// and the basin ([`layout`]). No doors.
 pub fn plan() -> Plan {
+    if bowl::BOWL_ALONE {
+        return bowl::alone();
+    }
     let land = layout::land();
     let (extras, unseen) = layout::parts(&land);
     let mut plan = Plan {
