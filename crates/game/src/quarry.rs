@@ -7,9 +7,10 @@
 //! each a flat-cut scute whose chipped trailing edge stands over the one after
 //! it, on a hide that is pale underneath. Every colour of it is
 //! `look::hide`'s, painted into the vertices here at startup. A cracked
-//! piece's three plates are split across, darkened and scratched pale; one whose plate is off is raw red all round, which is
-//! told from any side. The ground works before the tail comes out of it and stays thrown up
-//! round its root, and a ring of dust stands where a slam's shake reaches, on
+//! piece's three plates are split wide across, dark between broad pale lips:
+//! **on a plate, pale means cracked**. One whose plate is off is raw red all
+//! round, which is told from any side. The ground works before the tail comes
+//! out of it and stays thrown up round its root, and a ring of dust stands where a slam's shake reaches, on
 //! the frame it strikes: a blow with nothing to see is one nobody can answer.
 //!
 //! **Never a wall in front of the eye**: a piece that stands on the line from
@@ -34,9 +35,6 @@ use view::through::{Faint, LEVELS, wanted};
 
 use crate::still::{SkinMaterial, skin};
 
-/// Seam strokes on one cracked plate, and the plates of a piece.
-const SEAMS: usize = 3;
-const FACES: usize = 3;
 /// Puffs of dust in the ring where the ground shakes, and frames they stand.
 const PUFFS: usize = 56;
 const DUST: i32 = 24;
@@ -50,8 +48,6 @@ pub enum Part {
     Box(usize),
     /// The flank plates the boxes have no room for: piece and side.
     Flank(usize, usize),
-    /// A crack's stroke: piece, which of its plates, which stroke.
-    Seam(usize, usize, usize),
     Clod(usize),
     /// The dark swelling over where it is.
     Swell,
@@ -73,11 +69,9 @@ type Steps = [Handle<SkinMaterial>; LEVELS];
 #[derive(Resource)]
 pub struct Paints {
     plate: Steps,
-    cracked: Steps,
     core: Steps,
     bone: Steps,
     raw: Steps,
-    seam: Steps,
 }
 
 /// The meshes it is drawn in, each painted for its place along the tail.
@@ -208,13 +202,13 @@ fn scute(part: Tailpiece, low: i8, cracked: bool, u: f32, seed: u32) -> Mesh {
             (false, 3) => (rear - 0.27, 0.89),
             (false, 4) => (rear - 0.08, 1.0),
             (false, _) => (rear, 0.74),
-            (true, 2) => (cut - 0.085, 0.88),
-            (true, 3) => (cut - 0.04, 0.84),
-            (true, 4) => (cut, 0.38),
-            (true, 5) => (cut + 0.04, 0.7),
-            (true, 6) => (cut + 0.085, 0.74),
-            (true, 7) => (rear - 0.08, 0.82),
-            (true, _) => (rear, 0.6),
+            (true, 2) => (cut - 0.17, 0.9),
+            (true, 3) => (cut - 0.075, 0.86),
+            (true, 4) => (cut, 0.3),
+            (true, 5) => (cut + 0.075, 0.68),
+            (true, 6) => (cut + 0.17, 0.72),
+            (true, 7) => ((rear - 0.08).max(cut + 0.2), 0.8),
+            (true, _) => (rear.max(cut + 0.24), 0.6),
         }
     };
     let rings: Vec<Ring> = (0..if cracked { 9 } else { 6 })
@@ -229,19 +223,19 @@ fn scute(part: Tailpiece, low: i8, cracked: bool, u: f32, seed: u32) -> Mesh {
         })
         .collect();
     // `j` is the column a flat starts at, one on; its sides and under are
-    // outside the columns.
+    // outside the columns. The break goes over the top and down both sides.
     let facet = move |i: usize, j: usize| match (1..11).contains(&j).then(|| j - 1) {
+        _ if cracked && j != COLUMNS.len() + 1 && (i == 3 || i == 4) => Facet::Break,
+        _ if cracked && j != COLUMNS.len() + 1 && (i == 2 || i == 5) => Facet::Lip,
         None => Facet::Wall,
         // Along the keel, and the edge that drags.
         Some(4 | 5) if !cracked && i >= 1 => Facet::Worn,
         Some(0) if low < 0 && i >= 2 => Facet::Worn,
         Some(9) if low > 0 && i >= 2 => Facet::Worn,
-        Some(_) if cracked && (i == 3 || i == 4) => Facet::Break,
-        Some(_) if cracked && (i == 2 || i == 5) => Facet::Lip,
         Some(0 | 1 | 8 | 9) => Facet::Bevel,
         Some(_) if i == 0 => Facet::Tuck,
         Some(_) if !cracked && i == 2 => Facet::Growth,
-        // The bevel of its trailing edge, rubbed bright.
+        // The bevel of its trailing edge, rubbed smooth.
         Some(_) if i == if cracked { 7 } else { 4 } => Facet::Worn,
         Some(_) => Facet::Face,
     };
@@ -346,16 +340,13 @@ fn setup(
     let lit = |c: [f32; 3], by: f32| c.map(|v| v * by);
     let flat = |c: [f32; 3], by: f32| (c, lit(c, by));
     let white = [1.0; 3];
-    // The meshes carry the colour; the paint only dims a cracked plate and
-    // lets a little of the hide's own colour show in the dark.
+    // The meshes carry the colour, a cracked plate being a mesh of its own;
+    // the paint only lets a little of the hide's own colour show in the dark.
     let glow = lit(hide::QUARRY, 0.22);
     let plate = paint(white, glow);
-    let cracked = paint([0.78, 0.74, 0.72], lit(glow, 0.5));
     let core = paint(white, glow);
     let bone = paint(white, glow);
     let raw = paint(white, [0.5, 0.04, 0.03]);
-    let (c, g) = flat([0.98, 0.86, 0.74], 0.6);
-    let seam = paint(c, g);
     let (c, g) = flat(hide::EARTH, 0.05);
     let earth = paint(c, g);
     let (c, g) = flat(lit(hide::EARTH, 0.4), 0.0);
@@ -426,11 +417,6 @@ fn setup(
                 spawn(&mesh[0], &plate[0], Part::Flank(n, side));
             }
         }
-        for face in 0..FACES {
-            for k in 0..SEAMS {
-                spawn(&cube, &seam[0], Part::Seam(n, face, k));
-            }
-        }
     }
     for i in 0..RING + HEAP {
         spawn(&cube, &earth[0], Part::Clod(i));
@@ -442,11 +428,9 @@ fn setup(
     }
     commands.insert_resource(Paints {
         plate,
-        cracked,
         core,
         bone,
         raw,
-        seam,
     });
     commands.insert_resource(shapes);
 }
@@ -613,10 +597,7 @@ fn place(
     let reach = t::quarry_shock().to_f32_for_render();
     let gone = |n: usize| tail.plate(n) == Plate::Off;
     let split = |n: usize| (tail.plate(n) == Plate::Cracked) as usize;
-    let armour = |n: usize| match tail.plate(n) {
-        Plate::Cracked => &paints.cracked[level(n)],
-        _ => &paints.plate[level(n)],
-    };
+    let armour = |n: usize| &paints.plate[level(n)];
     for (part, mut transform, mut visible, mut mesh, mut material) in parts.iter_mut() {
         // What it is painted in, as its piece's plate is.
         let mut wear = |want: &Handle<SkinMaterial>| {
@@ -662,25 +643,6 @@ fn place(
                 shaped(&shapes.flank[n][side][split(n)]);
                 (!under && !gone(n)).then(|| at(&flank(n, side)))
             }
-            Part::Seam(n, face, k) => (!under && tail.plate(n) == Plate::Cracked).then(|| {
-                // A crack is what says where to strike: it stays a step
-                // plainer than the plate.
-                wear(&paints.seam[level(n).saturating_sub(1)]);
-                // A crooked line down the length of the plate, standing just
-                // proud of it.
-                let mut b = at(&match face {
-                    0 => boxes[PLATES + n],
-                    _ => flank(n, face - 1),
-                });
-                let s = b.scale;
-                let step = k as f32 - 1.0;
-                let lean = if k == 1 { -1.0 } else { 1.0 };
-                b.translation +=
-                    b.rotation * Vec3::new(step * s.x * 0.3, s.y * 0.29, lean * s.z * 0.12);
-                b.rotation *= Quat::from_rotation_y(lean * 0.65);
-                b.scale = Vec3::new(s.x * 0.34, 0.04, (s.z * 0.04).max(0.06));
-                b
-            }),
             Part::Ring => shaken.map(|_| Transform::from_translation(middle + Vec3::Y * 0.25)),
             Part::Puff(i) => shaken.map(|since| {
                 let turn = i as f32 / PUFFS as f32 * std::f32::consts::TAU;
