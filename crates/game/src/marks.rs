@@ -13,14 +13,11 @@
 //!
 //! **What each is for** (the promise card, A1-A12):
 //!
-//! - **The count** is a row of glowing, dark-rimmed pips over the head, turned
-//!   to face the camera, and drawn as large as it needs to be to read at the
-//!   distance the body is (`look::marks::apparent`). One to four are a row you
-//!   can count; the fifth *thrown into a ring* is a different picture.
-//! - **Five is an event**: the row snaps into a turning ring with a flare and
-//!   a shock ring, and the ring is crimson.
-//! - **The hold is a clock**: in its last 72 frames the ring closes and the
-//!   pulse quickens, smoothly, and goes hot red.
+//! - **The count** is a small halo of red spheres round the head, in the world
+//!   and lit by it (the owner, 2026-12-26: not signs on the screen).
+//! - **Five is an event**: the halo turns, with a flare and a shock ring.
+//! - **The hold is a clock**: in its last 72 frames the pulse quickens,
+//!   smoothly, and goes hot red.
 //! - **The break is a burst**: the five go out in all directions, streaked.
 //! - **The Sentence** is a column of light with a cage and a ring that falls
 //!   down it as the four seconds run out, standing on the victim.
@@ -52,6 +49,10 @@ const BODIES: usize = MAX_PLAYERS + 1;
 const QUARRY: usize = MAX_PLAYERS;
 /// Enough pips for the largest cap the Oven allows.
 const MAX_PIPS: usize = 12;
+/// A mark's sphere across, and how far from the middle of the head it hangs,
+/// metres.
+const PIP: f32 = 0.2;
+const HALO: f32 = 0.34;
 /// Shards a cash-in throws, and dust a Plunge does.
 const SPRAY: usize = 24;
 const DUST: usize = 14;
@@ -75,9 +76,6 @@ impl Plugin for MarksPlugin {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Mat {
     Pip,
-    Fresh,
-    Rim,
-    Crown,
     EvFlash,
     EvRing,
     CashFlash,
@@ -94,8 +92,6 @@ enum Mat {
 #[derive(Clone, Copy)]
 enum What {
     Pip(u8),
-    Rim(u8),
-    Crown,
     /// 0 a tight ring and 1 a wide one facing the camera, 2 a ring flat on
     /// the floor, then the streaks from 3. No ball: it hid him (2026-12-16).
     Event(u8),
@@ -120,26 +116,22 @@ struct Piece {
 /// colour is per material.
 #[derive(Resource)]
 struct Looks {
-    rim: Handle<StandardMaterial>,
-    of: Vec<[Handle<StandardMaterial>; 12]>,
+    of: Vec<[Handle<StandardMaterial>; 10]>,
 }
 
 impl Looks {
     fn get(&self, body: usize, mat: Mat) -> Handle<StandardMaterial> {
         match mat {
-            Mat::Rim => self.rim.clone(),
             Mat::Pip => self.of[body][0].clone(),
-            Mat::Fresh => self.of[body][1].clone(),
-            Mat::Crown => self.of[body][2].clone(),
-            Mat::EvFlash => self.of[body][3].clone(),
-            Mat::EvRing => self.of[body][4].clone(),
-            Mat::CashFlash => self.of[body][5].clone(),
-            Mat::CashRing => self.of[body][6].clone(),
-            Mat::Shock => self.of[body][7].clone(),
-            Mat::Sent => self.of[body][8].clone(),
-            Mat::Column => self.of[body][9].clone(),
-            Mat::CashStreak => self.of[body][10].clone(),
-            Mat::EvStreak => self.of[body][11].clone(),
+            Mat::EvFlash => self.of[body][1].clone(),
+            Mat::EvRing => self.of[body][2].clone(),
+            Mat::CashFlash => self.of[body][3].clone(),
+            Mat::CashRing => self.of[body][4].clone(),
+            Mat::Shock => self.of[body][5].clone(),
+            Mat::Sent => self.of[body][6].clone(),
+            Mat::Column => self.of[body][7].clone(),
+            Mat::CashStreak => self.of[body][8].clone(),
+            Mat::EvStreak => self.of[body][9].clone(),
         }
     }
 }
@@ -174,20 +166,15 @@ fn spawn(
     // A burst's streak: a plain cone, no vertex colour, so it wears exactly
     // the hue it is given (the shard is steel-dark).
     let spike = meshes.add(Cone::new(0.5, 1.0));
-    let rim = materials.add(StandardMaterial {
-        base_color: Color::linear_rgb(hue::RIM[0], hue::RIM[1], hue::RIM[2]),
-        unlit: true,
-        cull_mode: Some(bevy::render::render_resource::Face::Front),
-        ..default()
-    });
     let mut of = Vec::new();
     for _ in 0..BODIES {
-        // Pips, fresh, crown, event flash and ring, cash flash and ring,
+        // Pips (matter, so lit), event flash and ring, cash flash and ring,
         // shock, sentence, column.
         of.push([
-            materials.add(glow(false)),
-            materials.add(glow(false)),
-            materials.add(glow(true)),
+            materials.add(StandardMaterial {
+                perceptual_roughness: 0.5,
+                ..default()
+            }),
             // The bursts (event flash and ring, cash flash and ring) are
             // solid colour, not light added to the picture: added to a pale
             // floor a crimson comes out salmon (A14).
@@ -202,7 +189,7 @@ fn spawn(
             materials.add(glow(false)),
         ]);
     }
-    let looks = Looks { rim, of };
+    let looks = Looks { of };
     let hidden = || {
         (
             Transform::default(),
@@ -222,9 +209,7 @@ fn spawn(
     for body in 0..BODIES {
         for i in 0..MAX_PIPS as u8 {
             put(&mut commands, body, What::Pip(i), &ball, Mat::Pip);
-            put(&mut commands, body, What::Rim(i), &ball, Mat::Rim);
         }
-        put(&mut commands, body, What::Crown, &hoop, Mat::Crown);
         put(&mut commands, body, What::Event(0), &band, Mat::EvFlash);
         put(&mut commands, body, What::Event(1), &band, Mat::EvRing);
         put(&mut commands, body, What::Event(2), &band, Mat::EvRing);
@@ -423,23 +408,21 @@ fn facing(b: &Body) -> Quat {
     Quat::from_rotation_arc(Vec3::Y, b.to_cam)
 }
 
-fn lay_pip(b: &Body, i: u8, rim: bool) -> Placed {
+fn lay_pip(b: &Body, i: u8) -> Placed {
     let k = b.k();
     let tau = std::f32::consts::TAU;
     let cap = sim::tuning::mark_cap();
     let i_f = i as f32;
-    let outline = if rim { 1.38 } else { 1.0 };
-    let place = |pos: Vec3, size: f32, stretch: Vec3, mat: Mat, colour: hue::Rgb| {
+    let place = |pos: Vec3, size: f32, stretch: Vec3, colour: hue::Rgb| {
         let rot = if stretch.length_squared() > 0.0 {
             Quat::from_rotation_arc(Vec3::Y, stretch.normalize())
         } else {
             Quat::IDENTITY
         };
         let long = 1.0 + stretch.length();
-        let mat = if rim { Mat::Rim } else { mat };
         Some((
-            at(pos, Vec3::new(size, size * long, size) * outline, rot),
-            mat,
+            at(pos, Vec3::new(size, size * long, size), rot),
+            Mat::Pip,
             colour,
         ))
     };
@@ -470,93 +453,29 @@ fn lay_pip(b: &Body, i: u8, rim: bool) -> Placed {
             pos,
             size,
             streak,
-            Mat::Pip,
             hue::mix(hue::HOT, hue::FIVE, t),
         );
     }
     if i >= b.marks || i as usize >= MAX_PIPS {
         return None;
     }
-    let n = b.marks;
-    let bob = (b.frame as f32 * 0.11 + i_f * 1.7).sin() * 0.025 * k;
-    // The row: left to right as the camera sees it, so it is counted by eye.
-    let spacing = 0.42 * k;
-    let row_of = |count: u8, idx: u8| {
-        b.top + head_up * 0.2 * k + b.right * ((idx as f32 - (count as f32 - 1.0) * 0.5) * spacing)
-    };
-    if sim::shadow::full_tally(n) {
-        let age = b.since_mark();
-        let u = hue::urgency(b.clock);
-        let beat = hue::pulse(b.clock);
-        let t = (age / 11.0).clamp(0.0, 1.0);
-        let snap = hue::ease_out_back(t);
-        let spin = b.frame as f32 * 0.07;
-        let radius = 0.55 * k * hue::closing(u);
-        let theta = i_f / n as f32 * tau + spin;
-        let centre = b.top + head_up * 0.4 * k;
-        let ring = centre + (b.right * theta.cos() + head_up * theta.sin()) * radius;
-        let row = row_of(n, i);
-        let pos = row + (ring - row) * snap + Vec3::Y * bob;
-        // Bigger than a pip of four, and throbbing as the hold runs down.
-        let ramp = ((u - 0.1) / 0.6).clamp(0.0, 1.0);
-        let size = 0.34 * k * (1.0 + 0.5 * (1.0 - t) + 0.4 * beat * ramp);
-        let hot = ((1.0 - t) * (1.0 - t))
-            .max(beat * ramp)
-            .max(u * u * u)
-            .min(1.0);
-        return place(
-            pos,
-            size,
-            Vec3::ZERO,
-            Mat::Pip,
-            hue::mix(hue::FIVE, hue::HOT, hot),
-        );
-    }
-    // One to four: the newest is thrown in from his chest, white-hot.
-    let echo_marks = sim::tuning::sentence_marks().min(n);
-    let arriving = if b.pop > 0 && i >= n - echo_marks {
-        (sim::tuning::sentence_pop() - b.pop) as f32 - (i - (n - echo_marks)) as f32 * 2.0
-    } else if i == n - 1 && b.clock <= sim::tuning::mark_fade() {
-        b.since_mark()
+    // **A small halo of spheres round his head**, in the world and lit by it,
+    // not signs turned to the camera (the owner, 2026-12-26). A full tally's
+    // turns, and beats as its hold runs down.
+    let full = sim::shadow::full_tally(b.marks);
+    let spin = if full { b.frame as f32 * 0.09 } else { 0.0 };
+    let theta = i_f / b.marks as f32 * tau + spin;
+    let beat = if full {
+        hue::pulse(b.clock) * hue::urgency(b.clock)
     } else {
-        99.0
+        0.0
     };
-    let t = (arriving / 10.0).clamp(0.0, 1.0);
-    let fly = hue::ease_out_back(t);
-    let row = row_of(n, i);
-    let arc = Vec3::Y * (1.0 - t) * t * 2.2 * k;
-    let pos = b.chest + (row - b.chest) * fly + arc + Vec3::Y * bob;
-    let size = 0.26 * k * (1.0 + 0.9 * (1.0 - t));
-    let fresh = t < 1.0;
-    let mat = if fresh { Mat::Fresh } else { Mat::Pip };
-    let colour = if fresh {
-        hue::mix(hue::HOT, hue::PIP, t)
-    } else {
-        hue::PIP
-    };
-    place(pos, size, Vec3::ZERO, mat, colour)
-}
-
-fn lay_crown(b: &Body) -> Placed {
-    if !sim::shadow::full_tally(b.marks) {
-        return None;
-    }
-    let k = b.k();
-    let u = hue::urgency(b.clock);
-    let beat = hue::pulse(b.clock);
-    let t = (b.since_mark() / 11.0).clamp(0.0, 1.0);
-    let radius = 0.55 * k * hue::closing(u) * (1.0 + 0.9 * (1.0 - hue::ease_out(t)));
-    let centre = b.top + Vec3::Y * 0.4 * k;
-    let glow = 0.5 + 0.9 * (1.0 - t) + 0.5 * beat * u;
-    Some((
-        at(
-            centre,
-            Vec3::new(radius, radius * 0.5, radius) * 2.0,
-            facing(b),
-        ),
-        Mat::Crown,
-        hue::dim(hue::mix(hue::FIVE, hue::HOT, u * beat), glow),
-    ))
+    place(
+        b.top + Vec3::new(theta.cos(), 0.35, theta.sin()) * HALO,
+        PIP * (1.0 + 0.3 * beat),
+        Vec3::ZERO,
+        hue::mix(hue::FIVE, hue::HOT, beat),
+    )
 }
 
 /// A streak thrown out from a body, radiating in the plane of the picture
@@ -958,9 +877,7 @@ fn lay_sentence(b: &Body, what: What) -> Placed {
 
 fn lay(b: &Body, what: What) -> Placed {
     match what {
-        What::Pip(i) => lay_pip(b, i, false),
-        What::Rim(i) => lay_pip(b, i, true),
-        What::Crown => lay_crown(b),
+        What::Pip(i) => lay_pip(b, i),
         What::Event(k) => lay_event(b, k),
         What::Cash(k) => lay_cash(b, k),
         What::Shock(k) => lay_shock(b, k),
@@ -1011,13 +928,11 @@ fn place(
         if mat.0 != handle {
             mat.0 = handle.clone();
         }
-        if which != Mat::Rim {
-            let want = Color::linear_rgb(colour[0], colour[1], colour[2]);
-            if materials.get(&handle).is_some_and(|m| m.base_color != want) {
-                if let Some(m) = materials.get_mut(&handle) {
-                    m.base_color = want;
-                }
-            }
+        let want = Color::linear_rgb(colour[0], colour[1], colour[2]);
+        if materials.get(&handle).is_some_and(|m| m.base_color != want)
+            && let Some(m) = materials.get_mut(&handle)
+        {
+            m.base_color = want;
         }
     }
 }

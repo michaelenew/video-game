@@ -237,11 +237,8 @@ pub fn draw(
             // **Room for the whole hop**: a body taller than the screen starts
             // its numbers lower, not all flattened along the top edge.
             let low = p.y.max((n.rise(metre) + 70.0) * k);
-            // The stream is never left of its creature\'s bar, over whose
-            // middle the total stands.
-            let base = bars.stood(n.slot).map_or(p.x, |b| p.x.max(b.x + b.w * 0.5));
             write(
-                base + dx * k,
+                p.x + dx * k,
                 low + dy * k,
                 said(n.amount, n.special),
                 n.size(metre),

@@ -97,15 +97,10 @@ pub const HOP: f32 = 1.5;
 pub const RISE: [f32; 2] = [48.0, 150.0];
 /// How far to the right it has drifted when it goes, in hops.
 pub const DRIFT: f32 = 1.1;
-/// It starts its body's half-width right of where the blow met it, so the
-/// blow's own drawing stays clear, and never more than this (pixels).
-pub const START_MOST: f32 = 70.0;
-/// And never less than this many of its body's number-heights from the
-/// middle, where the total stands over the bar.
-pub const CLEAR: f32 = 1.6;
-/// Where the stream starts follows the blows this much of the way at each, so
-/// that a string is one stream though the blows land about the body.
-pub const FOLLOW: f32 = 0.25;
+/// **It starts at the hit, and every number after it takes the same path**
+/// (the owner: "Do it like RO"): a blow that lands within this of where the
+/// stream starts, metres, starts there too; one further off starts its own.
+pub const SAME: f32 = 1.5;
 /// **How big a number is**: `OF_BODY` of the struck body's size as it is
 /// seen -- its height, or half its length where it is long and low, or a
 /// lizard in the grass had numbers for ants -- held between `METRES` at the
@@ -166,10 +161,8 @@ struct Number {
     column: u32,
     /// The struck body's height, metres.
     tall: f32,
-    /// Where the stream started when it was born, and how far right of that
-    /// it begins, metres.
+    /// Where the stream started when it was born.
     stream: [f32; 3],
-    half: f32,
     killed: bool,
     slot: usize,
     special: bool,
@@ -181,8 +174,6 @@ struct Number {
 pub struct Drawn {
     pub at: [f32; 3],
     pub hop: [f32; 2],
-    /// Where it starts right of the point, metres.
-    pub from: f32,
     /// The struck body's height, metres.
     pub tall: f32,
     pub amount: i32,
@@ -220,11 +211,7 @@ impl Drawn {
     /// Where it is from its point, pixels right and down at 760 tall.
     pub fn off(&self, metre: f32) -> [f32; 2] {
         let rise = self.rise(metre);
-        // Never so near the middle that it would cross the total.
-        let start = (self.from * metre)
-            .min(START_MOST)
-            .max(allowed(self.tall, metre) * CLEAR);
-        [start + self.hop[0] * rise, -self.hop[1] * rise]
+        [self.hop[0] * rise, -self.hop[1] * rise]
     }
 }
 
@@ -563,17 +550,18 @@ impl Hits {
                 t.count = 0;
             }
             // **Where the stream starts**: where this blow met the body
-            // (`place`, what is drawn there), followed a part of the way from
-            // where the string has had it; today's place when it has none.
+            // (`place`, what is drawn there); a string's blows close by start
+            // where its first did, moving only as the body does.
             let middle = t.at;
             let met = match who.beast {
                 Some(beast) => place_from(w, slot, usize::from(beast)),
                 None => place(w, slot, who.by.filter(|_| !who.tick)),
             }
             .map_or(middle, |p| p.at);
-            let follow = if t.count == 0 { 1.0 } else { FOLLOW };
-            for k in 0..3 {
-                t.lean[k] += (met[k] - middle[k] - t.lean[k]) * follow;
+            let lean = [0, 1, 2].map(|k| met[k] - middle[k]);
+            let off: f32 = (0..3).map(|k| (lean[k] - t.lean[k]).powi(2)).sum();
+            if t.count == 0 || off > SAME * SAME {
+                t.lean = lean;
             }
             t.count += 1;
             t.last = Some(now);
@@ -626,7 +614,6 @@ impl Hits {
                 column: t.column,
                 tall: t.tall,
                 stream: [0, 1, 2].map(|k| middle[k] + t.lean[k]),
-                half: t.beside,
                 killed,
                 slot,
                 special,
@@ -679,7 +666,6 @@ impl Hits {
             Some(Drawn {
                 at: n.stream,
                 hop: [DRIFT * t / LIFE as f32, up],
-                from: n.half,
                 tall: n.tall,
                 amount: n.amount,
                 weight: if n.killed {

@@ -6,7 +6,7 @@ use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input, World};
 use view::hits::{
-    CLEAR, Drawn, END, HANG, Hits, LIFE, METRES, OF_BODY, RISE, SIZE, START_MOST, Show,
+    Drawn, END, HANG, Hits, LIFE, METRES, OF_BODY, RISE, SIZE, Show,
     TOTAL_STAND, keep_off,
 };
 
@@ -106,26 +106,20 @@ fn it_starts_big_hops_and_is_never_a_speck() {
     let share = last.size(METRE) / born.size(METRE);
     assert!((END..END + 0.05).contains(&share), "ends at {share}");
     assert!(last.alpha < 0.1 && last.hop[1] < 0.0, "{last:?}");
-    // The hop is the same for every body; the start is never far off one, and
-    // clears the total over the bar.
+    // The hop is the same for every body, and starts at the hit.
     let body = |tall| Drawn {
         tall,
-        from: 0.0,
         hop: [0.0, 1.0],
         weight: 1.0,
         shrink: 1.0,
         ..born
     };
     assert_eq!(body(0.4).off(80.0)[1], body(8.0).off(80.0)[1]);
-    assert!(body(1.0).off(80.0)[0] >= body(1.0).size(80.0) * CLEAR - 1e-3);
-    let broad = Drawn {
-        from: 2.5,
+    let start = Drawn {
+        hop: [0.0, 0.0],
         ..body(8.0)
     };
-    assert_eq!(
-        broad.off(200.0)[0],
-        START_MOST.max(broad.size(200.0) * CLEAR)
-    );
+    assert_eq!(start.off(200.0).map(f32::abs), [0.0, 0.0]);
     assert_eq!(body(1.0).rise(1.0), RISE[0]);
 }
 
@@ -139,8 +133,7 @@ fn far_off_a_number_is_no_bigger_beside_its_body() {
         let d = Drawn {
             at: [0.0; 3],
             hop: [0.0; 2],
-            from: 0.0,
-            tall,
+                tall,
             amount: 1,
             weight: 1.0,
             shrink: 1.0,
