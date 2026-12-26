@@ -337,13 +337,6 @@ pub enum EffectKind {
     /// ([`Effect::bear_arm`]), each body once; while its owner is held in an
     /// impact freeze it holds too. After the swing it only fades.
     Bear,
-    /// The Dual mage's ability, **the Twin lance**: one long lance of both
-    /// forces, thrust from behind her. `pos` is where it starts and `home`
-    /// where it ends, at the first wall (`crate::aim::twin_lance_path`); it
-    /// is out to there in `tuning::twin_out` frames and then everything on it
-    /// is struck once ([`Effect::twin_lance`]). While its owner is held in an
-    /// impact freeze it holds too. After that it only unravels.
-    TwinLance,
     /// Blood mage, **the Bramble** (2026-10-18; the Hemoplague before it): a
     /// field of thorns at the crosshair, `reach` across and
     /// `tuning::plague_height` tall, for `tuning::plague_lasts`. It hurts
@@ -410,6 +403,14 @@ pub enum EffectKind {
     /// frame it came out (`state::World::claw_lands`). `dir` is the way the
     /// claw raked, `reach` how wide it was.
     Claw,
+    // **A kind is hashed by its place in this list**: a new one goes last.
+    /// The Dual mage's ability, **the Twin lance**: one long lance of both
+    /// forces, thrust from behind her. `pos` is where it starts and `home`
+    /// where it ends, at the first wall (`crate::aim::twin_lance_path`); it
+    /// is out to there in `tuning::twin_out` frames and then everything on it
+    /// is struck once ([`Effect::twin_lance`]). While its owner is held in an
+    /// impact freeze it holds too. After that it only unravels.
+    TwinLance,
 }
 
 /// What the scythe's head is doing (`EffectKind::ScytheHead`), kept in its
