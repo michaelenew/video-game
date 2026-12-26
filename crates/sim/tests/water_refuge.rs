@@ -43,7 +43,7 @@ fn lake(w: &World) -> Vec<(f32, f32, f32)> {
     for z in 60..680 {
         for x in -110..=110 {
             let (x, z) = (Fx::from_int(x).sub(o.x), Fx::from_int(z).sub(o.z));
-            if let Some((s, b)) = water::column(&t, x, z)
+            if let Some((s, b)) = water::column(&t, sim::atlas::lower_land(x, z))
                 && s > b
             {
                 out.push((f(x), f(z), f(s.sub(b))));
@@ -58,7 +58,7 @@ fn lake(w: &World) -> Vec<(f32, f32, f32)> {
 fn spot(lake: &[(f32, f32, f32)], w: &World, home: V3, wade: f32, clear: i32) -> Option<V3> {
     let t = w.terrain();
     let deeper = |x: f32, z: f32| {
-        water::column(&t, fx(x), fx(z)).is_some_and(|(s, b)| f(s.sub(b)) > wade + 0.03)
+        water::column(&t, sim::atlas::lower_land(fx(x), fx(z))).is_some_and(|(s, b)| f(s.sub(b)) > wade + 0.03)
     };
     let mut there: Vec<(f32, f32, f32)> = lake
         .iter()
@@ -80,13 +80,13 @@ fn spot(lake: &[(f32, f32, f32)], w: &World, home: V3, wade: f32, clear: i32) ->
 /// Where a fighter is at a point: on the bed, or floating.
 fn stood(w: &World, x: Fx, z: Fx) -> V3 {
     let t = w.terrain();
-    match water::column(&t, x, z) {
+    match water::column(&t, sim::atlas::lower_land(x, z)) {
         Some((s, b)) if s.sub(b) >= tuning::water_swim_from() => {
             V3::new(x, s.sub(tuning::water_float()), z)
         }
         _ => V3::new(
             x,
-            t.floor_below(V3::new(x, t.relief_at(x, z).add(Fx::ONE), z)),
+            t.floor_below(V3::new(x, t.relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE), z)),
             z,
         ),
     }
@@ -117,7 +117,7 @@ struct Out {
 /// where a creature that has followed somebody stands.
 fn shore(w: &World, to: V3, wade: f32) -> V3 {
     let t = w.terrain();
-    let fine = |x: Fx, z: Fx| water::column(&t, x, z).is_none_or(|(s, b)| f(s.sub(b)) <= wade);
+    let fine = |x: Fx, z: Fx| water::column(&t, sim::atlas::lower_land(x, z)).is_none_or(|(s, b)| f(s.sub(b)) <= wade);
     let mut best: Option<(i32, V3, V3)> = None;
     for turn in 0..32 {
         let a = turn as f32 / 32.0 * std::f32::consts::TAU;
@@ -294,7 +294,7 @@ fn run(
                 last = Some(at);
                 out.nearest = out.nearest.min(flat(at, w.players[0].pos));
                 out.in_water = out.in_water.max(
-                    water::column(&w.terrain(), at.x, at.z)
+                    water::column(&w.terrain(), sim::atlas::lower_land(at.x, at.z))
                         .map_or(0.0, |(s, b)| f(s.sub(b)).max(0.0)),
                 );
                 out.end_gap = flat(at, w.players[0].pos);
@@ -412,7 +412,7 @@ fn is_the_lake_a_refuge() {
                         continue;
                     };
                     let depth =
-                        water::column(&w.terrain(), to.x, to.z).map_or(0.0, |(s, b)| f(s.sub(b)));
+                        water::column(&w.terrain(), sim::atlas::lower_land(to.x, to.z)).map_or(0.0, |(s, b)| f(s.sub(b)));
                     let at_shore = (shore(&w, to, height * chosen), to);
                     for &share in shares {
                         oven::set_scalar(Scalar::BreedWadeShare, fx(share).raw());

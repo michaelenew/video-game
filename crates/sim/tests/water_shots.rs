@@ -96,7 +96,7 @@ fn lake() -> (f32, f32, f32) {
 fn find_the_lake() -> (f32, f32, f32) {
     let t = world(Class::Champion).terrain();
     let depth = |x: i32, z: i32| {
-        t.water_depth_at(Fx::from_int(x), Fx::from_int(z))
+        t.water_depth_at(sim::atlas::lower_land(Fx::from_int(x), Fx::from_int(z)))
             .map_or(0.0, f)
     };
     let mut best: Option<(f32, (f32, f32, f32))> = None;
@@ -170,7 +170,7 @@ fn shot(
     let mut w = world(class);
     let t = w.terrain();
     let surface = t
-        .water_surface_at(fx(lane.0), fx(lane.1))
+        .water_surface_at(sim::atlas::lower_land(fx(lane.0), fx(lane.1)))
         .expect("water on the lane");
     let feet = surface.sub(tuning::water_float());
     let mut beast = Monster::new(SpeciesId::RIDGEBACK);
@@ -440,7 +440,7 @@ fn a_creatures_spray_is_slowed_like_anybodys() {
         let lane = lake();
         let mut w = world(Class::Champion);
         let t = w.terrain();
-        let surface = t.water_surface_at(fx(lane.0), fx(lane.1)).expect("water");
+        let surface = t.water_surface_at(sim::atlas::lower_land(fx(lane.0), fx(lane.1))).expect("water");
         let feet = surface.sub(tuning::water_float());
         let mut beast = Monster::new(SpeciesId::RIDGEBACK);
         let at = V3::new(fx(lane.0), surface, fx(lane.1));
@@ -537,7 +537,7 @@ fn a_shot_in_flight_is_at_three_quarters_under_water() {
         let mut w = world(Class::Bulwark);
         let surface = w
             .terrain()
-            .water_surface_at(fx(lane.0), fx(lane.1))
+            .water_surface_at(sim::atlas::lower_land(fx(lane.0), fx(lane.1)))
             .expect("water");
         let from = V3::new(fx(lane.0), surface.sub(fx(0.6)), fx(lane.1));
         let dir = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
@@ -588,7 +588,7 @@ fn a_shot_in_flight_is_at_three_quarters_under_water() {
     let w = world(Class::ShadowReaver);
     let t = w.terrain();
     let dry = arrive_dry().terrain();
-    let surface = t.water_surface_at(fx(lane.0), fx(lane.1)).expect("water");
+    let surface = t.water_surface_at(sim::atlas::lower_land(fx(lane.0), fx(lane.1))).expect("water");
     let from = V3::new(fx(lane.0), surface.sub(fx(0.6)), fx(lane.1));
     let dir = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
     for (kind, class, slot) in [
@@ -651,7 +651,7 @@ fn a_shot_into_the_lake_says_where_it_went_in() {
     let mut w = world(Class::Elementalist);
     let surface = w
         .terrain()
-        .water_surface_at(fx(lane.0), fx(lane.1))
+        .water_surface_at(sim::atlas::lower_land(fx(lane.0), fx(lane.1)))
         .expect("water");
     let from = V3::new(fx(lane.0), surface.add(fx(2.0)), fx(lane.1));
     let to = V3::new(fx(lane.0 + 8.0), surface.sub(fx(2.0)), fx(lane.1));
@@ -679,7 +679,7 @@ fn a_bred_creatures_throw_is_slowed_like_anybodys() {
     let _knobs = KNOBS.lock().unwrap_or_else(|e| e.into_inner());
     let lane = lake();
     let t = world(Class::Champion).terrain();
-    let surface = t.water_surface_at(fx(lane.0), fx(lane.1)).expect("water");
+    let surface = t.water_surface_at(sim::atlas::lower_land(fx(lane.0), fx(lane.1))).expect("water");
     let bed = t.ground_under(V3::new(fx(lane.0), surface, fx(lane.1)));
     // How far the furthest of a move's thrown hit got from where it left, and
     // whether any was under water; none when the move throws nothing.
@@ -796,7 +796,7 @@ fn a_swimmers_shot_breaks_the_surface_where_it_leaves_her() {
         w.monsters = [None; sim::monster::MAX_MONSTERS];
         let surface = w
             .terrain()
-            .water_surface_at(fx(lane.0), fx(lane.1))
+            .water_surface_at(sim::atlas::lower_land(fx(lane.0), fx(lane.1)))
             .expect("water");
         let p = &mut w.players[0];
         p.pos = V3::new(fx(lane.0), surface.sub(tuning::water_float()), fx(lane.1));
@@ -863,12 +863,12 @@ fn a_swing_that_meets_the_water_splashes_once() {
             })
             .find(|at| {
                 let d = ground
-                    .water_depth_at(at.x, at.z)
+                    .water_depth_at(sim::atlas::lower_land(at.x, at.z))
                     .map_or(0.0, |d| d.to_f32_for_render());
                 // Dry ground is dry for a swing's reach all round.
                 let near = |x: i32, z: i32| {
                     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-                    ground.water_depth_at(at.x.add(x), at.z.add(z)).is_some()
+                    ground.water_depth_at(sim::atlas::lower_land(at.x.add(x), at.z.add(z))).is_some()
                 };
                 (deep.0..=deep.1).contains(&d)
                     && (deep.1 > 0.0
@@ -878,7 +878,7 @@ fn a_swing_that_meets_the_water_splashes_once() {
             })
             .expect("a place that deep");
         let p = &mut w.players[0];
-        p.pos = V3::new(at.x, ground.relief_at(at.x, at.z), at.z);
+        p.pos = V3::new(at.x, ground.relief_at(sim::atlas::lower_land(at.x, at.z)), at.z);
         p.grounded = true;
         for _ in 0..60 {
             w.advance([Input::default(); 2]);
@@ -914,7 +914,7 @@ fn a_creatures_blow_in_the_water_splashes_once() {
     base.monsters = [None; sim::monster::MAX_MONSTERS];
     let ground = base.terrain();
     let o = base.map_origin();
-    let depth = |x: Fx, z: Fx| ground.water_depth_at(x, z).map_or(0.0, f);
+    let depth = |x: Fx, z: Fx| ground.water_depth_at(sim::atlas::lower_land(x, z)).map_or(0.0, f);
     let spot = |wet: bool| {
         (150..560)
             .flat_map(|z| (-60..20).step_by(4).map(move |x| (x, z)))
@@ -932,11 +932,11 @@ fn a_creatures_blow_in_the_water_splashes_once() {
                     })
                 })
             })
-            .map(|(x, z)| V3::new(x, ground.relief_at(x, z), z))
+            .map(|(x, z)| V3::new(x, ground.relief_at(sim::atlas::lower_land(x, z)), z))
             .expect("a place like that")
     };
     let (wet, dry) = (spot(true), spot(false));
-    let surface = f(ground.water_surface_at(wet.x, wet.z).unwrap());
+    let surface = f(ground.water_surface_at(sim::atlas::lower_land(wet.x, wet.z)).unwrap());
 
     // The great one of the lake.
     let moves = SpeciesId::BRACKENMAW.get().moves.len() as u8;

@@ -38,7 +38,7 @@ fn cm(v: i32) -> Fx {
 fn the_plane_stands_over_the_mountains_and_the_land_is_held_up_to_it() {
     let atlas = sim::atlas::valley();
     let (x, z) = (cm(PLANE_AT[0]), cm(PLANE_AT[2]));
-    let floor = atlas.relief_at(x, z);
+    let floor = atlas.relief_at(sim::atlas::lower_land(x, z));
     assert!(
         floor.sub(cm(PLANE_AT[1])).abs().raw() < Fx::ONE.raw(),
         "the plane's floor is {} m",
@@ -53,7 +53,7 @@ fn the_plane_stands_over_the_mountains_and_the_land_is_held_up_to_it() {
         floor.to_f32_for_render()
     );
     // Sixty metres past its south edge, the mountains, well below it.
-    let below = atlas.relief_at(x, cm(PLANE_AT[2] - PLANE_HALF.1 - 6000));
+    let below = atlas.relief_at(sim::atlas::lower_land(x, cm(PLANE_AT[2] - PLANE_HALF.1 - 6000)));
     assert!(
         below.raw() < cm(PLANE_AT[1] - 3000).raw(),
         "sixty metres off its edge the land is at {} m",
@@ -76,7 +76,7 @@ fn no_stone_of_a_route_is_in_the_land() {
     for s in stones().iter().filter(|s| !s.grounded) {
         for (dx, dz) in [(-1, -1), (1, -1), (-1, 1), (1, 1), (0, 0)] {
             let (x, z) = (cm(s.x + dx * s.half), cm(s.z + dz * s.half));
-            let ground = atlas.relief_at(x, z);
+            let ground = atlas.relief_at(sim::atlas::lower_land(x, z));
             assert!(
                 ground.raw() < cm(s.top - 600).raw(),
                 "a stone at ({}, {}) with its top at {} m is in the land, at {} m there",
@@ -710,7 +710,7 @@ fn what_moves_is_clear_of_the_land_and_the_stones() {
             (b.min.x, b.max.z),
             (b.max.x, b.max.z),
         ] {
-            let ground = atlas.relief_at(x, z);
+            let ground = atlas.relief_at(sim::atlas::lower_land(x, z));
             assert!(
                 ground.raw() < b.min.y.sub(Fx::from_int(6)).raw(),
                 "{what}: its bottom at {} m is near the land, at {} m",

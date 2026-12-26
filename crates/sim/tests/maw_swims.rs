@@ -32,13 +32,13 @@ fn world() -> World {
 }
 
 fn depth(t: &Terrain, at: V3) -> Fx {
-    t.water_depth_at(at.x, at.z).unwrap_or(Fx::ZERO)
+    t.water_depth_at(sim::atlas::lower_land(at.x, at.z)).unwrap_or(Fx::ZERO)
 }
 
 /// A swimmer held still at a point, never dying.
 fn swimmer(w: &mut World, x: Fx, z: Fx) {
     let t = w.terrain();
-    let (s, _) = sim::water::column(&t, x, z).expect("in the lake");
+    let (s, _) = sim::water::column(&t, sim::atlas::lower_land(x, z)).expect("in the lake");
     let p = &mut w.players[0];
     p.pos = V3::new(x, s.sub(tuning::water_float()), z);
     p.vel = V3::ZERO;
@@ -93,7 +93,7 @@ fn a_walker_is_refused_the_deep_and_a_swimmer_on_a_hunt_is_not() {
     let w = world();
     let t = w.terrain();
     // Across the edge of the pool, a step at a time.
-    let at = |z: i32| V3::new(Fx::ZERO, t.relief_at(Fx::ZERO, m(z)), m(z));
+    let at = |z: i32| V3::new(Fx::ZERO, t.relief_at(sim::atlas::lower_land(Fx::ZERO, m(z))), m(z));
     let edge = (380..420)
         .find(|&z| depth(&t, at(z + 1)) > tuning::water_roam_deep())
         .expect("an edge");
@@ -109,8 +109,8 @@ fn a_walker_is_refused_the_deep_and_a_swimmer_on_a_hunt_is_not() {
     assert_eq!(roam::ground_step(&t, from, to), None);
     assert_eq!(roam::ground_step_as(&t, from, to, swim(false)), None);
     let y = roam::ground_step_as(&t, from, to, swim(true)).expect("after somebody");
-    assert_eq!(y, roam::held_to(&t, to.x, to.z, swim(true)));
-    assert!(y > t.relief_at(to.x, to.z), "it walks the bed");
+    assert_eq!(y, roam::held_to(&t, to, swim(true)));
+    assert!(y > t.relief_at(sim::atlas::lower_land(to.x, to.z)), "it walks the bed");
     // Once in, it may move about and out, hunting or not.
     let (a, b) = (at(edge + 4), at(edge + 6));
     assert!(roam::ground_step_as(&t, a, b, swim(false)).is_some());
@@ -138,7 +138,7 @@ fn it_swims_after_a_swimmer_held_at_its_draught_and_does_not_bob() {
         // (Hauling itself up a shelf, the climb carries its height.)
         if !matches!(beast.doing, Doing::Climb { .. }) {
             assert!(
-                at.y >= t.relief_at(at.x, at.z).sub(Fx::ratio(1, 10)),
+                at.y >= t.relief_at(sim::atlas::lower_land(at.x, at.z)).sub(Fx::ratio(1, 10)),
                 "under the bed"
             );
         } else if !climbing {
@@ -149,7 +149,7 @@ fn it_swims_after_a_swimmer_held_at_its_draught_and_does_not_bob() {
             deep_frames += 1;
             if deep_frames > 60 {
                 let swim = beast.swim().unwrap();
-                let line = roam::held_to(&t, at.x, at.z, Some(swim));
+                let line = roam::held_to(&t, at, Some(swim));
                 assert!(
                     at.y.sub(line).abs() <= Fx::ratio(1, 4),
                     "at {} for {}",
@@ -356,9 +356,9 @@ fn a_pounce_at_a_swimmer_is_warned_of_as_long_from_the_shallows() {
         let ground = w.terrain();
         let on = |(x, z): (i32, i32)| {
             let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-            V3::new(x, ground.relief_at(x, z), z)
+            V3::new(x, ground.relief_at(sim::atlas::lower_land(x, z)), z)
         };
-        let deep = |at: V3| ground.water_depth_at(at.x, at.z).unwrap_or(Fx::ZERO);
+        let deep = |at: V3| ground.water_depth_at(sim::atlas::lower_land(at.x, at.z)).unwrap_or(Fx::ZERO);
         // She swims with it wading eight metres off: found, not named.
         let shore = (-300..300)
             .step_by(4)

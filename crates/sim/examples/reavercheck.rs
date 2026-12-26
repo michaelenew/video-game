@@ -848,7 +848,7 @@ fn on_the_bank(apart: f32) -> (World, u16, u16) {
         for zi in -45..45 {
             let (x, z) = (Fx::from_int(xi), Fx::from_int(zi));
             for dir in [1i32, -1] {
-                let h = |d: i32| g.relief_at(x.add(Fx::from_int(d * dir)), z);
+                let h = |d: i32| g.relief_at(sim::atlas::lower_land(x.add(Fx::from_int(d * dir)), z));
                 let drop = h(0).sub(h(4));
                 let smooth = (1..5).all(|k| {
                     let d = h(k - 1).sub(h(k));
@@ -856,7 +856,7 @@ fn on_the_bank(apart: f32) -> (World, u16, u16) {
                 });
                 let clear = (0..5).all(|k| {
                     let (px, pz) = (x.add(Fx::from_int(k * dir)), z);
-                    g.floor_below(V3::new(px, Fx::from_int(1000), pz)) == g.relief_at(px, pz)
+                    g.floor_below(V3::new(px, Fx::from_int(1000), pz)) == g.relief_at(sim::atlas::lower_land(px, pz))
                 });
                 if smooth
                     && clear

@@ -916,7 +916,7 @@ fn water(before: &World, after: &World, out: &mut Cues) {
         out.push(splash(kind, 0.0), at);
     });
     after.spent_in_water(before, |at| {
-        let surface = after.terrain().water_surface_at(at.x, at.z);
+        let surface = after.terrain().water_surface_at(at);
         let depth = surface.map_or(0.0, |s| s.sub(at.y).to_f32_for_render());
         out.push(splash(SplashKind::Spent, depth.max(0.0)), at);
     });
@@ -933,7 +933,7 @@ fn swim_off(world: &World, p: &sim::state::Player, out: &mut Cues) {
     if !sim::water::afloat(p, &ground) {
         return;
     }
-    let Some(surface) = ground.water_surface_at(p.pos.x, p.pos.z) else {
+    let Some(surface) = ground.water_surface_at(p.pos) else {
         return;
     };
     // How far the feet are under where a swimmer's are held.

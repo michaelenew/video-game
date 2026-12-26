@@ -301,7 +301,7 @@ fn a_chase_through_another_range_does_not_wake_it_until_it_is_over() {
     // is woken by coming near it, not by its ground.
     let o = w.map_origin();
     let mid = sim::valley::sight::herd_middle(other, w.frame);
-    let floor = atlas::valley().relief_at(mid.x, mid.z);
+    let floor = atlas::valley().relief_at(sim::atlas::lower_land(mid.x, mid.z));
     w.players[0].pos = V3::new(mid.x, floor.add(Fx::ratio(1, 2)), mid.z).sub(o);
     w.players[0].vel = V3::ZERO;
     for _ in 0..30 {

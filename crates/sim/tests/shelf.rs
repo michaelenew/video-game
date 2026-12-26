@@ -223,12 +223,12 @@ fn climbable(from: V3, to: V3) -> bool {
 /// headings round the diagonal). On a box's top, or anywhere the floor under
 /// the feet is not the land, it is flat.
 fn steady_ground(terr: &Terrain, p: V3) -> bool {
-    let floor = terr.relief_at(p.x, p.z);
-    if !terr.on_land(p.x, p.z) || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw() {
+    let floor = terr.relief_at(sim::atlas::lower_land(p.x, p.z));
+    if !terr.on_land(sim::atlas::lower_land(p.x, p.z)) || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw() {
         return true;
     }
     let e = Fx::ratio(1, 2);
-    let h = |x: Fx, z: Fx| terr.relief_at(x, z);
+    let h = |x: Fx, z: Fx| terr.relief_at(sim::atlas::lower_land(x, z));
     let gx = h(p.x.add(e), p.z).sub(h(p.x.sub(e), p.z));
     let gz = h(p.x, p.z.add(e)).sub(h(p.x, p.z.sub(e)));
     sim::math::wide_flat_len(V3::new(gx, Fx::ZERO, gz)).raw()
@@ -1780,7 +1780,7 @@ fn both_homes(w: &World, kind: usize) -> (V3, V3, V3) {
     let lid = V3::new(m(x + 8), m(underfall::layout::SHELF_TOP), m(z));
     let (x, z) = sim::breed::homes::home(kind);
     let (x, z) = (m(x + 1), m(z));
-    let basin = V3::new(x, w.terrain().relief_at(x, z), z);
+    let basin = V3::new(x, w.terrain().relief_at(sim::atlas::lower_land(x, z)), z);
     (lid, basin, V3::new(m(-1400), m(190), m(1700)))
 }
 

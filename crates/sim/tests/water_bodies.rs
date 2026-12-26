@@ -65,10 +65,10 @@ fn bodies() -> Vec<(String, Genome)> {
 
 /// The depth a swimmer is told there is at a point.
 fn depth(t: &Terrain, x: Fx, z: Fx) -> Fx {
-    let Some(over) = t.water_depth_at(x, z) else {
+    let Some(over) = t.water_depth_at(sim::atlas::lower_land(x, z)) else {
         return Fx::ZERO;
     };
-    let line = t.relief_at(x, z).add(over).sub(tuning::water_float());
+    let line = t.relief_at(sim::atlas::lower_land(x, z)).add(over).sub(tuning::water_float());
     water::wet(t, V3::new(x, line, z)).map_or(Fx::ZERO, |w| w.depth)
 }
 
@@ -79,7 +79,7 @@ fn deep_spot(t: &Terrain) -> (Fx, Fx) {
         for x in -30..30 {
             let open = (-8..=8).step_by(2).all(|dx| {
                 (-8..=8).step_by(2).all(|dz| {
-                    water::column(t, m(x + dx), m(z + dz))
+                    water::column(t, sim::atlas::lower_land(m(x + dx), m(z + dz)))
                         .is_some_and(|(s, b)| s.sub(b) > Fx::ratio(5, 2))
                 })
             });
@@ -98,9 +98,9 @@ fn deep_spot(t: &Terrain) -> (Fx, Fx) {
 fn tall_stone(t: &Terrain) -> (Fx, Fx) {
     let found = |x: i32, z: i32| {
         let tall =
-            water::column(t, m(x), m(z)).is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()));
+            water::column(t, sim::atlas::lower_land(m(x), m(z))).is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()));
         let open =
-            water::column(t, m(x - 6), m(z)).is_some_and(|(s, b)| b <= s.sub(Fx::ratio(16, 10)));
+            water::column(t, sim::atlas::lower_land(m(x - 6), m(z))).is_some_and(|(s, b)| b <= s.sub(Fx::ratio(16, 10)));
         tall && open
     };
     let lake = (420..660).flat_map(|z| (-90..90).map(move |x| (x, z)));
@@ -127,7 +127,7 @@ fn drives() -> impl Iterator<Item = ((i32, i32), Fx)> {
 }
 
 fn placed(g: &Genome, t: &Terrain, x: Fx, z: Fx, facing: Fx) -> Actor {
-    Actor::new(g, V3::new(x, t.relief_at(x, z), z), facing)
+    Actor::new(g, V3::new(x, t.relief_at(sim::atlas::lower_land(x, z)), z), facing)
 }
 
 /// **One answer**: a creature is told of the water a fighter is, everywhere in
@@ -139,12 +139,12 @@ fn a_creature_is_told_of_the_water_a_fighter_is() {
     for z in (80..660).step_by(3) {
         for x in (-99..100).step_by(3) {
             let (x, z) = (m(x), m(z));
-            let told = Place::water(&t, x, z).unwrap_or(Fx::ZERO);
+            let told = Place::water(&t, sim::atlas::lower_land(x, z)).unwrap_or(Fx::ZERO);
             assert_eq!(told, depth(&t, x, z), "at {},{}", f(x), f(z));
             if told > Fx::ZERO {
                 wet += 1;
-                let (s, _) = Place::water_column(&t, x, z).unwrap();
-                under_stones += i32::from(told < s.sub(t.relief_at(x, z)));
+                let (s, _) = Place::water_column(&t, sim::atlas::lower_land(x, z)).unwrap();
+                under_stones += i32::from(told < s.sub(t.relief_at(sim::atlas::lower_land(x, z))));
             }
         }
     }
@@ -166,7 +166,7 @@ fn a_water_body_keeps_between_the_bed_and_the_surface() {
             for frame in 0..600 {
                 a.go(Fx::ratio(1, 4), Fx::ONE);
                 a.step_in(&t);
-                let Some((s, b)) = water::column(&t, a.at.x, a.at.z) else {
+                let Some((s, b)) = water::column(&t, sim::atlas::lower_land(a.at.x, a.at.z)) else {
                     continue;
                 };
                 if b >= s {
@@ -201,7 +201,7 @@ fn a_body_of_the_water_only_stays_in_it_and_keeps_moving() {
         for (home, heading) in drives() {
             let mut a = placed(&g, &t, m(home.0), m(home.1), heading);
             let need = water::draught(a.height());
-            assert!(Place::deep_enough(&t, a.at.x, a.at.z, a.height()));
+            assert!(Place::deep_enough(&t, sim::atlas::lower_land(a.at.x, a.at.z), a.height()));
             let rate = a.turn_rate().add(Fx::from_raw(64));
             let mut travelled = 0.0;
             for frame in 0..900 {
@@ -264,20 +264,20 @@ fn a_body_of_both_changes_its_gait_at_the_edge() {
                     walked += i32::from(gait.kind != GaitKind::Swim && wet == Fx::ZERO);
                 }
                 let step = f(a.at.y.sub(was.y)).abs();
-                let ground = f(t.relief_at(a.at.x, a.at.z).sub(t.relief_at(was.x, was.z))).abs();
+                let ground = f(t.relief_at(sim::atlas::lower_land(a.at.x, a.at.z)).sub(t.relief_at(sim::atlas::lower_land(was.x, was.z)))).abs();
                 // Where the land's water stops short over ground that is
                 // still under its surface (`docs/world/water-bodies`), there
                 // is nothing to hold it up on the far side: not the
                 // creature's edge to smooth.
                 let cut = [(was, a.at), (a.at, was)].iter().any(|(p, q)| {
-                    water::column(&t, p.x, p.z).is_some_and(|(s, b)| b < s)
-                        && water::column(&t, q.x, q.z).is_none()
-                        && t.relief_at(q.x, q.z) < m(0).sub(Fx::ratio(1, 4))
+                    water::column(&t, sim::atlas::lower_land(p.x, p.z)).is_some_and(|(s, b)| b < s)
+                        && water::column(&t, sim::atlas::lower_land(q.x, q.z)).is_none()
+                        && t.relief_at(sim::atlas::lower_land(q.x, q.z)) < m(0).sub(Fx::ratio(1, 4))
                 });
                 // Stepping off a stone standing out of the water at its
                 // edge is a step down, not a pop.
                 let stone = [was, a.at].iter().any(|p| {
-                    water::column(&t, p.x, p.z).is_some_and(|(_, b)| b > t.relief_at(p.x, p.z))
+                    water::column(&t, sim::atlas::lower_land(p.x, p.z)).is_some_and(|(_, b)| b > t.relief_at(sim::atlas::lower_land(p.x, p.z)))
                 });
                 if stone {
                     continue;
@@ -316,7 +316,7 @@ fn a_swimmer_does_not_go_through_a_stone_in_the_lake() {
                 z.sub(sin_turns(turn).mul(m(6))),
             );
             let open = |x: Fx, z: Fx| {
-                water::column(&t, x, z).is_some_and(|(s, b)| b < s.sub(water::draught(m(3))))
+                water::column(&t, sim::atlas::lower_land(x, z)).is_some_and(|(s, b)| b < s.sub(water::draught(m(3))))
             };
             if !open(sx, sz) {
                 continue;
@@ -325,7 +325,7 @@ fn a_swimmer_does_not_go_through_a_stone_in_the_lake() {
             for _ in 0..600 {
                 a.go(Fx::ONE, Fx::ZERO);
                 a.step_in(&t);
-                let high = water::column(&t, a.at.x, a.at.z)
+                let high = water::column(&t, sim::atlas::lower_land(a.at.x, a.at.z))
                     .is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()));
                 assert!(
                     !high,
@@ -386,7 +386,7 @@ fn the_kinds_of_the_world_stay_in_their_water() {
             };
             let l = w.bred.live[slot];
             let at = l.pos();
-            let Some((s, b)) = water::column(&t, at.x, at.z) else {
+            let Some((s, b)) = water::column(&t, sim::atlas::lower_land(at.x, at.z)) else {
                 continue;
             };
             if b < s && l.surface & 3 == 0 {
@@ -420,7 +420,7 @@ fn a_shot_goes_through_the_surface_to_what_is_under_it() {
         let slot = w.bred.slot_of(kind).expect("awake");
         let t = w.terrain();
         let (x, z) = deep_spot(&t);
-        let (surface, _) = water::column(&t, x, z).unwrap();
+        let (surface, _) = water::column(&t, sim::atlas::lower_land(x, z)).unwrap();
         // The fighters too, so it is not sent back to rest.
         for (i, p) in w.players.iter_mut().enumerate().take(2) {
             p.pos = V3::new(
@@ -491,7 +491,7 @@ fn shores(t: &Terrain) -> Vec<((Fx, Fx), Fx)> {
             let along = |d: i32| (x.add(dx.mul(m(d))), z.add(dz.mul(m(d))));
             let edge = (1..90).find(|&d| {
                 let (x, z) = along(d);
-                t.water_depth_at(x, z).is_none()
+                t.water_depth_at(sim::atlas::lower_land(x, z)).is_none()
             });
             if let Some(edge) = edge {
                 out.push((along(edge + 3), wrap_half(turn.add(Fx::ratio(1, 2)))));
@@ -715,7 +715,7 @@ fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
         // The control: the same ten metres with no water in the way, the
         // fighter at the dry point and the creature behind it.
         let back = (x.sub(qx.sub(x)), z.sub(qz.sub(z)));
-        let dry = V3::new(x, t.relief_at(x, z), z);
+        let dry = V3::new(x, t.relief_at(sim::atlas::lower_land(x, z)), z);
         let (near_dry, hits_dry) = hunted(&g, &t, back, dry);
         if hits_dry == 0 {
             continue;

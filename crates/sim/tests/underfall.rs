@@ -782,7 +782,7 @@ fn the_drop_table() {
         ));
     }
     let x = -8;
-    let plain = atlas::underfall().relief_at(Fx::from_int(x), Fx::from_int(front(at(3), x) + 3));
+    let plain = atlas::underfall().relief_at(sim::atlas::lower_land(Fx::from_int(x), Fx::from_int(front(at(3), x) + 3)));
     rows.push((
         "the third terrace to the plain".to_string(),
         9 - plain.to_int(),

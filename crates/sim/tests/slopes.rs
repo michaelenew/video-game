@@ -49,11 +49,11 @@ fn uphill(w: &World) -> V3 {
     let ground = w.terrain();
     let e = Fx::ratio(1, 2);
     let gx = ground
-        .relief_at(p.x.add(e), p.z)
-        .sub(ground.relief_at(p.x.sub(e), p.z));
+        .relief_at(sim::atlas::lower_land(p.x.add(e), p.z))
+        .sub(ground.relief_at(sim::atlas::lower_land(p.x.sub(e), p.z)));
     let gz = ground
-        .relief_at(p.x, p.z.add(e))
-        .sub(ground.relief_at(p.x, p.z.sub(e)));
+        .relief_at(sim::atlas::lower_land(p.x, p.z.add(e)))
+        .sub(ground.relief_at(sim::atlas::lower_land(p.x, p.z.sub(e))));
     V3::new(gx, Fx::ZERO, gz).normalized()
 }
 
@@ -217,11 +217,11 @@ fn on_a_mountainside(near: (i32, i32)) -> World {
             let w = standing(Class::Champion, x, z);
             let p = w.players[0].pos;
             let ground = w.terrain();
-            let bare = ground.relief_at(p.x, p.z) == p.y
+            let bare = ground.relief_at(sim::atlas::lower_land(p.x, p.z)) == p.y
                 && !ground
                     .around(p, Fx::from_int(3))
                     .any(|s| s.over(p.x, p.z, Fx::from_int(3)));
-            let steep = |q: V3| ground.downhill(q.x, q.z).is_some();
+            let steep = |q: V3| ground.downhill(sim::atlas::lower_land(q.x, q.z)).is_some();
             let up = uphill(&w);
             let all_steep = (-2..=2).all(|k| {
                 let q = p.add(across(up).scale(Fx::from_int(k)));
@@ -246,7 +246,7 @@ fn ground_with_no_footing_is_crossed_but_never_climbed() {
     let from = w.players[0].pos;
     for f in 0..60 {
         let was = w.players[0].pos;
-        let bare = w.terrain().downhill(was.x, was.z).is_some();
+        let bare = w.terrain().downhill(sim::atlas::lower_land(was.x, was.z)).is_some();
         walk(&mut w, Input::W, facing(slant));
         let rose = w.players[0].pos.y.sub(was.y);
         assert!(
@@ -276,9 +276,9 @@ fn a_seam_taller_than_a_step_is_a_ledge() {
             let w = standing(Class::Champion, x, -7_600);
             let ground = w.terrain();
             let p = w.players[0].pos;
-            let past = ground.relief_at(p.x.add(Fx::ratio(3, 10)), p.z);
+            let past = ground.relief_at(sim::atlas::lower_land(p.x.add(Fx::ratio(3, 10)), p.z));
             let rise = past.sub(p.y);
-            let open = ground.relief_at(p.x, p.z) == p.y;
+            let open = ground.relief_at(sim::atlas::lower_land(p.x, p.z)) == p.y;
             (open && rise.raw() > t::step_over().add(Fx::ratio(1, 4)).raw()).then_some((w, rise))
         })
         .expect("the Mire's ledge has no seam along its side");
@@ -303,7 +303,7 @@ fn dash_jump(w: &mut World, dir: V3) -> Fx {
     }
     let ground = w.terrain();
     let out = w.players[0].pos.add(dir.scale(Fx::from_int(6)));
-    let out = V3::new(out.x, ground.relief_at(out.x, out.z), out.z);
+    let out = V3::new(out.x, ground.relief_at(sim::atlas::lower_land(out.x, out.z)), out.z);
     let Mechanic::Shadow(mut s) = w.players[0].mechanic else {
         panic!("not the Reaver")
     };

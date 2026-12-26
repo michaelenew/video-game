@@ -147,7 +147,7 @@ pub fn hunt(
         out.afloat += u32::from(sim::water::afloat(p, &ground));
         out.wading += u32::from(
             ground
-                .water_depth_at(p.pos.x, p.pos.z)
+                .water_depth_at(p.pos)
                 .is_some_and(|d| d > sim::tuning::water_knee()),
         );
         let going = m.is_some_and(|m| m.alive() && brackenmaw::going_home(&m));

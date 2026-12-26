@@ -240,12 +240,12 @@ fn climbable(from: V3, to: V3) -> bool {
 /// headings round the diagonal). On a box's top, or anywhere the floor under
 /// the feet is not the land, it is flat.
 fn steady_ground(terr: &Terrain, p: V3) -> bool {
-    let floor = terr.relief_at(p.x, p.z);
-    if !terr.on_land(p.x, p.z) || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw() {
+    let floor = terr.relief_at(sim::atlas::lower_land(p.x, p.z));
+    if !terr.on_land(sim::atlas::lower_land(p.x, p.z)) || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw() {
         return true;
     }
     let e = Fx::ratio(1, 2);
-    let h = |x: Fx, z: Fx| terr.relief_at(x, z);
+    let h = |x: Fx, z: Fx| terr.relief_at(sim::atlas::lower_land(x, z));
     let gx = h(p.x.add(e), p.z).sub(h(p.x.sub(e), p.z));
     let gz = h(p.x, p.z.add(e)).sub(h(p.x, p.z.sub(e)));
     sim::math::wide_flat_len(V3::new(gx, Fx::ZERO, gz)).raw()
@@ -521,7 +521,7 @@ impl Plain {
         if h != UNREAD {
             return Fx::from_raw(h);
         }
-        let h = terr.relief_at(Fx::ratio(i, 2), Fx::ratio(k, 2));
+        let h = terr.relief_at(sim::atlas::lower_land(Fx::ratio(i, 2), Fx::ratio(k, 2)));
         kept.store(h.raw(), Relaxed);
         h
     }
@@ -546,7 +546,7 @@ impl Plain {
 
     fn look(&self, terr: &Terrain, c: Cell) -> bool {
         let (x, z) = middle(c);
-        let floor = terr.relief_at(x, z);
+        let floor = terr.relief_at(sim::atlas::lower_land(x, z));
         let r = Fx::ratio(3, 2);
         let (lo, hi) = (
             V3::new(x.sub(r), floor.sub(m(3)), z.sub(r)),
@@ -598,7 +598,7 @@ impl Plain {
     /// Where a body that landed at `p` in `c` ends up when it steps to the
     /// middle, if the cell is plain and it came down on the land.
     fn landed(&self, terr: &Terrain, p: V3, c: Cell) -> Option<V3> {
-        (self.is(terr, c) && p.y.sub(terr.relief_at(p.x, p.z)).abs().raw() <= m(1).raw() / 10)
+        (self.is(terr, c) && p.y.sub(terr.relief_at(sim::atlas::lower_land(p.x, p.z))).abs().raw() <= m(1).raw() / 10)
             .then(|| self.floor(terr, c))
     }
 

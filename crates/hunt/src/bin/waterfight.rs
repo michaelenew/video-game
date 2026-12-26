@@ -280,7 +280,7 @@ fn stand(class: Class, novice: bool, gname: &str, at: (i32, i32), off: i32) {
         let Some(m) = w.monsters[0] else { break };
         hunting += u32::from(sim::species::brackenmaw::hunting(&m));
         near = near.min(flat(m.pos, w.players[0].pos));
-        deepest = deepest.max(w.terrain().water_depth_at(m.pos.x, m.pos.z).map_or(0.0, f));
+        deepest = deepest.max(w.terrain().water_depth_at(m.pos).map_or(0.0, f));
         let y = f(m.pos.y);
         if let Some(was) = last
             && (y - was).abs() > 0.001
@@ -713,7 +713,7 @@ fn edge(fighters: &[(Class, bool)]) {
                     attacks += u32::from(tag == 1 && last_tag != 1);
                     last_tag = tag;
                     deepest =
-                        deepest.max(w.terrain().water_depth_at(m.pos.x, m.pos.z).map_or(0.0, f));
+                        deepest.max(w.terrain().water_depth_at(m.pos).map_or(0.0, f));
                 }
             }
             let m = w.monsters[0].expect("the maw");

@@ -112,7 +112,7 @@ fn every_home_is_footing_in_its_own_haunt_and_far_from_the_start() {
         assert!(!seen.contains(&(x, z)), "two creatures share home {x},{z}");
         seen.push((x, z));
         let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
-        let wet = Place::water(&t, fx, fz).is_some();
+        let wet = Place::water(&t, sim::atlas::lower_land(fx, fz)).is_some();
         match homes::haunt(world::genome_of(k)) {
             Haunt::Shallows => assert!(wet, "{k}: a swimmer's home is dry ({x},{z})"),
             // The water as it is, up its banks and all: the table was laid
@@ -122,7 +122,7 @@ fn every_home_is_footing_in_its_own_haunt_and_far_from_the_start() {
         // On the basin's floor, not on a rock or a ledge: within three
         // metres of the lake's surface. The builder's is up on the hill, by
         // its ring (`tests/builder.rs`).
-        let floor = Place::floor(&t, fx, fz);
+        let floor = Place::floor(&t, sim::atlas::lower_land(fx, fz));
         let up =
             sim::breed::habitat::builds(world::genome_of(k)) && !sim::underfall::layout::CRAG_LAID;
         assert!(
@@ -1233,7 +1233,7 @@ fn every_perch_is_a_place_the_wall_holds_a_body() {
         };
         seen += 1;
         let (px, pz) = (cm(x).sub(o.x), cm(z).sub(o.z));
-        let at = V3::new(px, t.floor(px, pz).add(cm(rise)), pz);
+        let at = V3::new(px, t.floor(sim::atlas::lower_land(px, pz)).add(cm(rise)), pz);
         // The normal is the turn of +z, out of the cliff.
         assert_eq!(normal, 16384);
         let held = t.wall(at, V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE), Fx::ONE);

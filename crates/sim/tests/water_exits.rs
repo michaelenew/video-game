@@ -69,7 +69,7 @@ fn sunk_stone(w: &World) -> (f32, (f32, f32, f32), (f32, f32)) {
         let (cx, cz) = (f(s.min.x) + hx, f(s.min.z) + hz);
         for (dx, dz) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
             let (x, z) = (cx - dx * (hx + 1.0), cz - dz * (hz + 1.0));
-            let deep = t.water_depth_at(fx(x), fx(z)).is_some_and(|d| f(d) >= 1.6);
+            let deep = t.water_depth_at(sim::atlas::lower_land(fx(x), fx(z))).is_some_and(|d| f(d) >= 1.6);
             let at = V3::new(fx(x), fx(-1.3), fx(z));
             let r = t.resolve(at, V3::ZERO, false);
             // Nothing else stands on it: what is under a body there is its top.
@@ -546,7 +546,7 @@ fn sweep(class: Class, only: Option<usize>) -> (usize, usize, Vec<String>) {
             (f(s.max.z) + f(s.min.z)) / 2.0,
         );
         // In the lake: water over the ground round it.
-        if t.water_depth_at(fx(cx), fx(cz)).is_none() || cz < 400.0 {
+        if t.water_depth_at(sim::atlas::lower_land(fx(cx), fx(cz))).is_none() || cz < 400.0 {
             continue;
         }
         if only.is_some_and(|o| o != n) {
@@ -560,7 +560,7 @@ fn sweep(class: Class, only: Option<usize>) -> (usize, usize, Vec<String>) {
             let (dx, dz) = (ang.cos(), ang.sin());
             let (sx, sz) = (cx + dx * (half + ring), cz + dz * (half + ring));
             let deep = t
-                .water_depth_at(fx(sx), fx(sz))
+                .water_depth_at(sim::atlas::lower_land(fx(sx), fx(sz)))
                 .is_some_and(|d| f(d) >= 1.8);
             let at = V3::new(fx(sx), fx(-1.3), fx(sz));
             let r = t.resolve(at, V3::ZERO, false);
@@ -698,7 +698,7 @@ fn a_body_dropped_round_the_pillars_foot_gets_out() {
     for xi in -12..=8 {
         for zi in 544..=566 {
             let (x, z) = (xi as f32 + 0.3, zi as f32 + 0.3);
-            let d = t.water_depth_at(fx(x), fx(z)).map_or(0.0, f);
+            let d = t.water_depth_at(sim::atlas::lower_land(fx(x), fx(z))).map_or(0.0, f);
             let top = f(t.ground_under(V3::new(fx(x), fx(5.0), fx(z))));
             if d >= 1.2 && top <= -0.9 && way.from(x, z).is_some() {
                 starts.push((x, z));

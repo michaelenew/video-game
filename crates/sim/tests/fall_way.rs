@@ -142,10 +142,10 @@ fn the_atlas_floor_is_the_land_on_the_real_underfall() {
                     m.z + (r as i32) * az / if ax != 0 && az != 0 { 2 } else { 1 },
                 );
                 let (fx, fz) = (sim::arena::cm(x), sim::arena::cm(z));
-                assert_eq!(atlas.relief_at(fx, fz).raw(), land.height(fx, fz).raw());
-                let drawn = atlas.relief_at(fx, fz).to_f32_for_render();
+                assert_eq!(atlas.relief_at(sim::atlas::lower_land(fx, fz)).raw(), land.height(fx, fz).raw());
+                let drawn = atlas.relief_at(sim::atlas::lower_land(fx, fz)).to_f32_for_render();
                 assert!((drawn - land.height(fx, fz).raw() as f32 / 65536.0).abs() < 1e-4);
-                let there = t.relief_at(fx.sub(o.x), fz.sub(o.z)).add(o.y);
+                let there = t.relief_at(sim::atlas::lower_land(fx.sub(o.x), fz.sub(o.z))).add(o.y);
                 assert!(
                     (there.raw() - land.height(fx, fz).raw()).abs() <= 2,
                     "({x}, {z}): the terrain says {}, the land {}",

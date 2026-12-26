@@ -320,7 +320,7 @@ fn water_map() {
         let mut row = String::new();
         let mut x = x0;
         while x <= x1 {
-            let d = g.water_depth_at(m(x).sub(o.x), m(z).sub(o.z));
+            let d = g.water_depth_at(sim::atlas::lower_land(m(x).sub(o.x), m(z).sub(o.z)));
             let ch = match d {
                 None => '.',
                 Some(d) => {
@@ -520,7 +520,7 @@ fn the_dead() {
         .filter(|l| std::env::var("LINE_RUN").is_ok() == l.run)
     {
         let depth = g
-            .water_depth_at(m(l.at.0).sub(o.x), m(l.at.2).sub(o.z))
+            .water_depth_at(sim::atlas::lower_land(m(l.at.0).sub(o.x), m(l.at.2).sub(o.z)))
             .map_or(-1, cmf);
         let s = &c.stands[c.line[l.stone]];
         let under = c

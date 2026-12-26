@@ -452,7 +452,7 @@ fn a_creature_watched_from_far_off_walks_home_and_lies_as_it_lay() {
             let ground = w.terrain();
             (0..=4).all(|k| {
                 let x = lay.pos().x.add(Fx::ratio(off * k, 4));
-                ground.water_depth_at(x, lay.pos().z).is_none()
+                ground.water_depth_at(sim::atlas::lower_land(x, lay.pos().z)).is_none()
             })
         };
         let off = if dry(8) { 8 } else { -8 };
