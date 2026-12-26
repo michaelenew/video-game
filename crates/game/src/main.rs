@@ -61,6 +61,7 @@ mod ground;
 mod grove;
 mod grown;
 mod growth;
+mod heave;
 mod heel;
 mod hill;
 mod hitfx;
@@ -303,6 +304,12 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         w.players[1].pos.x = sim::Fx::from_int(300);
         return seated(w, dummy);
     }
+    // `--heave` (`?heave`): a place to try broken ground
+    // (`sim::heave`), two fighters beside the trial line.
+    if opts.flag("--heave") {
+        let [one, two, ..] = chosen_classes(opts);
+        return World::heave_range([one, two]).seated(2);
+    }
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
     if let Some(r) = opts.value("--range").and_then(|name| {
@@ -499,6 +506,7 @@ fn assemble(app: &mut App) {
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
+        .add_plugins(heave::HeavePlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
@@ -1054,7 +1062,11 @@ fn starting_dummy(opts: &platform::Options) -> Dummy {
 /// with a fresh seed, so the personality it plays with is a new one each time
 /// -- the whole point of it is not to be the same opponent twice.
 #[derive(Resource, Default)]
-struct Sparring(Option<hunt::Duelist>);
+struct Sparring(
+    Option<hunt::Duelist>,
+    /// Player one's too, under `SHOT_DUEL`.
+    Option<hunt::Duelist>,
+);
 
 impl Default for Sim {
     fn default() -> Self {
@@ -8941,6 +8953,15 @@ fn tick_sim(
                 .then(|| crew_hands(&mut scripted.2, &sim.cur))
                 .flatten();
             let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
+            let scripted =
+                shot_duel(&mut sparring.1, &sim.cur, time.elapsed().as_nanos() as u32).or(scripted);
+            // A film is from the fighter's own camera, so the camera turns
+            // with what the script looks at.
+            if platform::env("SHOT_REC").is_some()
+                && let Some(input) = scripted
+            {
+                look.follow(input);
+            }
             // The rehearsal outranks the demo script and the keyboard, and
             // ends by handing the controls back rather than looping.
             let rehearsed = sim.rehearsing.and_then(|from| {
@@ -9234,6 +9255,24 @@ fn dummy_input(mode: Dummy, frame: u32, live: SimInput) -> SimInput {
         // Driven by `spar`; reaching here means a hunt, where it sits out.
         Dummy::Bot(_) => SimInput::default(),
     }
+}
+
+/// `SHOT_DUEL=<level>` has the sparring bot play player one too, so two bots
+/// can be filmed from player one's own camera (`SHOT_REC` turns it where the
+/// bot looks). From frame `SHOT_DUEL_FROM` on, whatever `SHOT_PRESS` says
+/// before it. A capture hook only, as `SHOT_AT` is.
+fn shot_duel(bot: &mut Option<hunt::Duelist>, w: &World, seed: u32) -> Option<SimInput> {
+    let name = platform::env("SHOT_DUEL")?;
+    if w.frame < env_num("SHOT_DUEL_FROM").unwrap_or(0) {
+        return None;
+    }
+    let level = hunt::Level::ALL
+        .into_iter()
+        .find(|l| l.name() == name)
+        .unwrap_or(hunt::Level::Normal);
+    let bot = bot.get_or_insert_with(|| hunt::Duelist::new(0, level, seed));
+    bot.watch(w);
+    Some(bot.act(w))
 }
 
 /// One frame of the sparring bot, building it first if the level changed.
@@ -9592,6 +9631,12 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
 /// real sequence rather than one fighter and a dummy. `SHOT_LOOK2` is its
 /// first pitch; it faces player one. Nothing when it is not set.
 fn shot_press2(w: &sim::World) -> Option<SimInput> {
+    // The bot's from there on (`shot_duel`), for both seats.
+    if platform::env("SHOT_DUEL").is_some()
+        && env_num("SHOT_DUEL_FROM").is_some_and(|from| w.frame >= from)
+    {
+        return None;
+    }
     type Plan = Option<(Vec<Step>, i16)>;
     static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
     let (steps, pitch) = PLAN
@@ -9616,7 +9661,7 @@ fn shot_press2(w: &sim::World) -> Option<SimInput> {
 /// One step of a `SHOT_PRESS` script: the keys held, for how many frames,
 /// and the pitch from there on if the step names one (`P-4000`, with the
 /// keys: the wire's own units, negative down), its heading
-/// (`H90`), and the word it says (`X`, `HAUL`, `OPEN`, `LASH`).
+/// (`H90` or `Y90`), and the word it says (`X`, `HAUL`, `OPEN`, `LASH`).
 type Step = (u16, u32, Option<i16>, Option<u16>, sim::input::Travel);
 
 /// The steps of a `SHOT_PRESS` spec.
@@ -9640,8 +9685,12 @@ fn parse_press(spec: &str) -> Vec<Step> {
                     word = sim::input::Travel::crew(w);
                     return bits;
                 }
-                // `H90`: look that many degrees round from `+x` from here on.
-                if let Some(h) = key.strip_prefix('H').and_then(|h| h.parse::<i32>().ok()) {
+                // `H90` or `Y90`: look that many degrees round from `+x`,
+                // toward `+z`, from here on.
+                if let Some(h) = key
+                    .strip_prefix(['H', 'Y'])
+                    .and_then(|h| h.parse::<i32>().ok())
+                {
                     heading = Some((h.rem_euclid(360) as u32 * 65536 / 360) as u16);
                     return bits;
                 }
