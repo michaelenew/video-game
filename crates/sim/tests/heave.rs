@@ -237,9 +237,18 @@ fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
             put(&mut w, 0, spot);
             let health = w.players[0].health;
             let mut too_steep = false;
+            // Off the floor only while thrown by the plate as it stops: one
+            // hop, short and low (`a_rising_plate_that_stops_throws_..`).
+            let (mut hops, mut off) = (0, 0);
             for frame in 0..560 {
                 w.advance(idle());
                 let p = w.players[0];
+                // A hop beside a plate that stands well over this one ends
+                // with its rim in the hands, as any hop there would.
+                if p.ledge.is_some() {
+                    assert!(hops == 1, "{class:?} {s} {across} hung unthrown");
+                    break;
+                }
                 too_steep |= plate_slope(&w, p.pos) > steepest * 0.98;
                 assert_eq!(p.health, health, "{class:?} {s} {across} hurt, {frame}");
                 assert!(
@@ -247,14 +256,24 @@ fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
                     "{class:?} {s} {across} under the ground, {frame}"
                 );
                 if !too_steep {
-                    assert!(
-                        p.grounded,
-                        "{class:?} {s} {across} left the ground, {frame}"
-                    );
-                    assert!(
-                        (f(p.pos.y) - ground(&w, p.pos)).abs() < 0.05,
-                        "{class:?} {s} {across} off the ground, {frame}"
-                    );
+                    if !p.grounded {
+                        hops += (off == 0) as u32;
+                        off += 1;
+                        assert!(
+                            hops == 1 && off < 60 && (off > 1 || p.vel.y > Fx::ZERO),
+                            "{class:?} {s} {across} left the ground, {frame}"
+                        );
+                        assert!(
+                            f(p.pos.y) - ground(&w, p.pos) < 1.4,
+                            "{class:?} {s} {across} flung, {frame}"
+                        );
+                    } else {
+                        off = 0;
+                        assert!(
+                            (f(p.pos.y) - ground(&w, p.pos)).abs() < 0.05,
+                            "{class:?} {s} {across} off the ground, {frame}"
+                        );
+                    }
                     assert_eq!(
                         (p.pos.x, p.pos.z),
                         (spot.x, spot.z),
@@ -534,4 +553,559 @@ fn cost() {
         let (with, without) = (time(&on), time(&off));
         println!("{class:?}: {with} ns a frame on broken ground, {without} ns without a line");
     }
+}
+
+// ---------------------------------------------------------------------------
+// Edges to grab
+// ---------------------------------------------------------------------------
+
+/// A plate's edge with low ground under it, as `ledge_near` finds it from a
+/// body in the air beside it, and where that body was.
+fn a_hold(w: &World, at: V3) -> Option<(V3, sim::arena::Edge)> {
+    let t = w.terrain();
+    let low = ground(w, at);
+    let pos = V3::new(at.x, fx(low + 0.3), at.z);
+    let e = t.ledge_near(
+        pos,
+        sim::tuning::ledge_reach_low(),
+        sim::tuning::ledge_reach_high(),
+        sim::tuning::ledge_reach(),
+        sim::tuning::ledge_depth(),
+    )?;
+    e.of_a_plate().then_some((pos, e))
+}
+
+/// Every plate edge to be had from a band of the line, a few apart.
+fn holds_about(w: &World, from: f64, to: f64) -> Vec<(V3, sim::arena::Edge)> {
+    let mut out: Vec<(V3, sim::arena::Edge)> = Vec::new();
+    for at in band(w, from, to) {
+        if let Some((pos, e)) = a_hold(w, at)
+            && out
+                .iter()
+                .all(|(_, o)| (f(o.at.x) - f(e.at.x)).hypot(f(o.at.z) - f(e.at.z)) > 2.0)
+        {
+            out.push((pos, e));
+        }
+    }
+    out
+}
+
+/// Put seat 0 in the air at `pos`, falling, facing into the edge.
+fn drop_beside(w: &mut World, pos: V3) {
+    let p = &mut w.players[0];
+    p.pos = pos;
+    p.vel = V3::ZERO;
+    p.grounded = false;
+    p.fall_over = Fx::ZERO;
+    p.ledge_regrab = 0;
+}
+
+/// Into the wall of `edge`, held.
+fn into(edge: sim::arena::Edge) -> Input {
+    Input {
+        aim: heading(edge.normal, V3::ZERO),
+        ..Input::new(Input::W)
+    }
+}
+
+#[test]
+fn a_raised_plates_edge_is_held_and_climbed() {
+    let mut highest = 0.0f64;
+    for class in MOVERS {
+        let done = settled(class);
+        let holds = holds_about(&done, 20.0, 190.0);
+        assert!(holds.len() > 10, "{class:?}: only {} edges", holds.len());
+        let (mut caught, mut climbed) = (0, 0);
+        for (pos, _) in &holds {
+            let mut w = done.clone();
+            let health = w.players[0].health;
+            drop_beside(&mut w, *pos);
+            w.advance(idle());
+            if !w.players[0].ledge.is_some() {
+                continue;
+            }
+            caught += 1;
+            let e = w.players[0].ledge.edge;
+            assert!(e.of_a_plate());
+            highest = highest.max(f(e.at.y) - ground(&w, *pos));
+            run(&mut w, 30);
+            let p = w.players[0];
+            let depth = f(sim::tuning::ledge_depth());
+            assert!(
+                (f(p.pos.y) - (f(p.ledge.edge.at.y) - depth)).abs() < 0.05,
+                "not hanging"
+            );
+            assert!(f(p.pos.y) >= ground(&w, p.pos) - 0.05, "inside the ground");
+            if !w.terrain().room_on_top(p.ledge.edge) {
+                continue;
+            }
+            for _ in 0..120 {
+                w.advance([into(e), Input::new(0)]);
+                if !w.players[0].ledge.is_some() {
+                    break;
+                }
+            }
+            let p = w.players[0];
+            assert_eq!(p.health, health);
+            if !p.ledge.is_some() && f(p.pos.y) > f(e.at.y) - 0.6 {
+                climbed += 1;
+            }
+        }
+        println!(
+            "{class:?}: {} edges, {caught} caught, {climbed} climbed",
+            holds.len()
+        );
+        assert_eq!(
+            caught,
+            holds.len(),
+            "{class:?}: an edge found is not caught"
+        );
+        assert!(
+            climbed * 10 > caught * 8,
+            "{class:?}: {climbed} of {caught}"
+        );
+    }
+    println!("highest rim over the ground a body caught it from: {highest:.2} m");
+}
+
+#[test]
+fn a_hold_goes_with_its_plate_and_is_let_go_when_the_edge_goes() {
+    let (mut rode, mut lost, mut kept, mut furthest) = (0, 0, 0, 0.0f64);
+    let mut start = range(Class::Champion);
+    until(&mut start, 30.0);
+    for _ in 0..12 {
+        run(&mut start, 20);
+        let head = f(start.heave.head());
+        for (pos, edge) in holds_about(&start, head - 16.0, head + 2.0) {
+            let mut w = start.clone();
+            drop_beside(&mut w, pos);
+            w.advance(idle());
+            if !w.players[0].ledge.is_some() {
+                continue;
+            }
+            let first = w.players[0].ledge.edge.at.y;
+            let mut held = true;
+            for _ in 0..300 {
+                w.advance(idle());
+                let p = w.players[0];
+                assert!(
+                    f(p.pos.y) >= ground(&w, p.pos) - 0.05,
+                    "inside the ground: {:?} under {}, edge {:?}",
+                    p.pos,
+                    ground(&w, p.pos),
+                    edge
+                );
+                if !p.ledge.is_some() {
+                    held = false;
+                    break;
+                }
+                let e = p.ledge.edge;
+                let went = (f(e.at.y) - f(first)).abs();
+                furthest = furthest.max(went);
+                let below = ground(&w, p.pos);
+                assert!(
+                    f(p.pos.y) > below - 0.001,
+                    "hung from what is no edge: {below} at {:?}",
+                    p.pos
+                );
+                // Once caught and settled into the hang.
+                assert!(
+                    p.ledge.grip == sim::state::Grip::Catch
+                        || (f(p.pos.y) - (f(e.at.y) - f(sim::tuning::ledge_depth()))).abs() < 0.05,
+                    "came off the rim"
+                );
+            }
+            if held {
+                kept += 1;
+            } else {
+                lost += 1;
+                run(&mut w, 120);
+                let p = w.players[0];
+                assert!(
+                    p.grounded && !p.ledge.is_some(),
+                    "not down again: {:?}",
+                    p.pos
+                );
+            }
+            rode += 1;
+        }
+    }
+    println!(
+        "{rode} holds on moving ground: {kept} kept, {lost} let go; a rim went {furthest:.2} m"
+    );
+    assert!(kept > 0 && lost > 0, "{kept} kept, {lost} let go");
+    assert!(furthest > 0.5, "no hold moved: {furthest}");
+}
+
+// ---------------------------------------------------------------------------
+// Thrown
+// ---------------------------------------------------------------------------
+
+/// The spots a fighter is stood on to be risen under.
+fn spots(w: &World) -> Vec<V3> {
+    let mut out = Vec::new();
+    let mut s = 30.0;
+    while s < 70.0 {
+        for across in [-8.0, -6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0, 8.0] {
+            out.push(beside(w, s, across));
+        }
+        s += 3.3;
+    }
+    out
+}
+
+/// A spell off the ground: the frame it began, how high the feet got over the
+/// floor, and how long it was.
+struct Hop {
+    from: u32,
+    high: f64,
+    frames: u32,
+}
+
+fn hops(w: &mut World, frames: u32, input: impl Fn(u32) -> Input) -> Vec<Hop> {
+    let mut out: Vec<Hop> = Vec::new();
+    let mut off = false;
+    for k in 0..frames {
+        w.advance([input(k), Input::new(0)]);
+        let p = w.players[0];
+        if p.grounded || p.ledge.is_some() {
+            off = false;
+            continue;
+        }
+        let over = f(p.pos.y) - ground(w, p.pos);
+        if !off {
+            off = true;
+            out.push(Hop {
+                from: k,
+                high: 0.0,
+                frames: 0,
+            });
+        }
+        let h = out.last_mut().unwrap();
+        h.high = h.high.max(over);
+        h.frames += 1;
+    }
+    out
+}
+
+#[test]
+fn a_rising_plate_that_stops_throws_its_rider_once() {
+    for class in MOVERS {
+        let mut start = range(class);
+        until(&mut start, 18.0);
+        let (mut thrown, mut small, mut highest, mut stood) = (0, 0, 0.0f64, 0);
+        for spot in spots(&start) {
+            let mut w = start.clone();
+            put(&mut w, 0, spot);
+            let health = w.players[0].health;
+            let mut steep = false;
+            let mut hop: Vec<Hop> = Vec::new();
+            let mut off = false;
+            for k in 0..600 {
+                let before = ground(&w, spot);
+                w.advance(idle());
+                let p = w.players[0];
+                assert_eq!(p.health, health, "{class:?} hurt by a hop");
+                steep |= plate_slope(&w, p.pos) > f(sim::tuning::terrain_steepest()) * 0.98;
+                if p.grounded {
+                    off = false;
+                    continue;
+                }
+                if !off {
+                    off = true;
+                    hop.push(Hop {
+                        from: k,
+                        high: 0.0,
+                        frames: 0,
+                    });
+                    // Only a rising plate: never the slow settling.
+                    if !steep {
+                        assert!(
+                            ground(&w, spot) > before && p.vel.y > Fx::ZERO,
+                            "{class:?}: thrown by ground that was not rising"
+                        );
+                    }
+                }
+                let h = hop.last_mut().unwrap();
+                h.high = h.high.max(f(p.pos.y) - ground(&w, p.pos));
+                h.frames += 1;
+            }
+            if steep {
+                continue;
+            }
+            stood += 1;
+            assert!(hop.len() <= 1, "{class:?}: thrown {} times", hop.len());
+            if let Some(h) = hop.first() {
+                thrown += 1;
+                highest = highest.max(h.high);
+                small += (h.high >= 0.5 && h.high <= 1.0) as usize;
+                assert!(
+                    h.frames < 60,
+                    "off the ground {} frames, from {}",
+                    h.frames,
+                    h.from
+                );
+            }
+        }
+        println!(
+            "{class:?}: thrown from {thrown} of {stood} spots, {small} hops of 0.5 to 1 m, \
+             the highest {highest:.2} m over the floor"
+        );
+        assert!(thrown > 8, "{class:?}: nobody thrown");
+        assert!(small > 3, "{class:?}: no hop of the size meant: {small}");
+        assert!(highest < 1.4, "{class:?}: flung {highest:.2} m");
+    }
+}
+
+#[test]
+fn a_fighter_busy_when_thrown_is_left_whole() {
+    let buttons = [
+        Input::RIGHT,
+        Input::LEFT,
+        Input::SHIFT | Input::W,
+        Input::CROUCH,
+    ];
+    for class in MOVERS {
+        let mut start = range(class);
+        until(&mut start, 18.0);
+        // Spots that throw, and the frame they do it on.
+        let thrown: Vec<(V3, u32)> = spots(&start)
+            .into_iter()
+            .filter_map(|spot| {
+                let mut w = start.clone();
+                put(&mut w, 0, spot);
+                let h = hops(&mut w, 300, |_| Input::new(0));
+                h.first().filter(|h| h.high > 0.4).map(|h| (spot, h.from))
+            })
+            .take(4)
+            .collect();
+        assert!(!thrown.is_empty());
+        for (spot, when) in thrown {
+            for bits in buttons {
+                for lead in [1, 8, 20] {
+                    let mut w = start.clone();
+                    put(&mut w, 0, spot);
+                    let health = w.players[0].health;
+                    let at = when.saturating_sub(lead);
+                    for k in 0..400 {
+                        let held = if (at..at + 30).contains(&k) { bits } else { 0 };
+                        w.advance([Input::new(held), Input::new(0)]);
+                    }
+                    let p = w.players[0];
+                    assert_eq!(p.health, health, "{class:?} {bits:#x} hurt");
+                    assert!(
+                        (p.grounded || p.ledge.is_some()) && p.action.actionable(),
+                        "{class:?} {bits:#x} lead {lead}: {:?}, grounded {}",
+                        p.action,
+                        p.grounded
+                    );
+                    // A dodge may carry them off an edge, which they catch.
+                    if p.grounded {
+                        w.advance([Input::new(Input::SPACE), Input::new(0)]);
+                        run(&mut w, 2);
+                        assert!(!w.players[0].grounded, "{class:?} {bits:#x}: cannot jump");
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// What else stands on a plate
+// ---------------------------------------------------------------------------
+
+/// The floor under a thing, and the thing, after each frame of a head going
+/// by: never more than `near` apart, and lifted a good way.
+fn goes_with(mut w: World, what: &str, at: impl Fn(&World) -> V3, near: f64) {
+    let mut high = 0.0f64;
+    for frame in 0..600 {
+        w.advance(idle());
+        let p = at(&w);
+        let under = ground(&w, p);
+        assert!(
+            (f(p.y) - under).abs() <= near,
+            "{what} at {} over ground at {under}, frame {frame}",
+            f(p.y)
+        );
+        high = high.max(f(p.y));
+    }
+    println!("{what}: lifted to {high:.2} m");
+    assert!(high > 1.5, "{what} was not lifted: {high:.2}");
+}
+
+/// The range with the head short of a spot it will lift well, and the spot.
+fn before_a_rise(class: Class) -> (World, V3) {
+    let done = settled(class);
+    let spot = spots(&done)
+        .into_iter()
+        .max_by(|a, b| ground(&done, *a).total_cmp(&ground(&done, *b)))
+        .unwrap();
+    let mut w = range(class);
+    until(&mut w, 18.0);
+    put_at(&mut w, 1, 4.0, 30.0);
+    put_at(&mut w, 0, 4.0, -30.0);
+    let y = fx(ground(&w, spot));
+    (w, V3::new(spot.x, y, spot.z))
+}
+
+#[test]
+fn what_stands_on_a_plate_goes_with_it() {
+    use sim::class::{Ghost, Mechanic, Shadow, Shield, Structure};
+
+    // A planted stone, upright: it has no tilt to take. And a fighter on it.
+    let (mut w, spot) = before_a_rise(Class::Elementalist);
+    let stone = Structure {
+        age: 600,
+        ..Structure::raised(spot)
+    };
+    let mut slots = [None; sim::class::MAX_STRUCTURES];
+    slots[0] = Some(stone);
+    w.players[0].mechanic = Mechanic::Structures(slots);
+    let p = &mut w.players[1];
+    p.pos = V3::new(spot.x, stone.top(), spot.z);
+    p.grounded = true;
+    let health = p.health;
+    let stone_at = |w: &World| match w.players[0].mechanic {
+        Mechanic::Structures(s) => s[0].unwrap().at,
+        _ => unreachable!(),
+    };
+    let mut ridden = w.clone();
+    let mut off = 0;
+    for frame in 0..600 {
+        ridden.advance(idle());
+        let p = ridden.players[1];
+        let top = f(stone_at(&ridden).y) + f(stone.height());
+        assert!(f(p.pos.y) >= top - 0.1, "in the stone, frame {frame}");
+        off += (!p.grounded) as u32;
+        assert_eq!(p.health, health);
+    }
+    let p = ridden.players[1];
+    assert!(p.grounded, "not back on the stone");
+    assert!(off < 60, "off it {off} frames");
+    goes_with(w, "a stone", stone_at, 0.05);
+
+    // A shield planted.
+    let (mut w, spot) = before_a_rise(Class::Bulwark);
+    w.players[0].mechanic = Mechanic::Shield(Shield::Planted {
+        pos: spot,
+        weight: Fx::ONE,
+    });
+    goes_with(
+        w,
+        "a planted shield",
+        |w| match w.players[0].mechanic {
+            Mechanic::Shield(Shield::Planted { pos, .. }) => pos,
+            _ => unreachable!(),
+        },
+        0.05,
+    );
+
+    // The Reaver's shadow, waiting out on the field.
+    let (mut w, spot) = before_a_rise(Class::ShadowReaver);
+    w.players[0].mechanic = Mechanic::Shadow(Shadow {
+        doing: Ghost::Waiting,
+        ..Shadow::attending(spot, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO))
+    });
+    goes_with(
+        w,
+        "a shadow",
+        |w| match w.players[0].mechanic {
+            Mechanic::Shadow(s) => s.pos,
+            _ => unreachable!(),
+        },
+        0.05,
+    );
+
+    // A pool of blood, a patch of claimed ground, a part lying.
+    let (mut w, spot) = before_a_rise(Class::BloodMage);
+    w.effects[0] = Some(sim::effects::Effect::pool(
+        0,
+        Class::BloodMage,
+        0,
+        spot,
+        100_000,
+    ));
+    goes_with(w, "a pool", |w| w.effects[0].unwrap().pos, 0.05);
+    let (mut w, spot) = before_a_rise(Class::BloodMage);
+    sim::ground::lay(&mut w.ground, 0, spot, Fx::ONE, u16::MAX);
+    goes_with(w, "a patch", |w| w.ground[0].at, 0.05);
+    let (mut w, spot) = before_a_rise(Class::Champion);
+    w.lay(sim::keep::Item::Egg(sim::monster::SpeciesId::GNATS), spot);
+    goes_with(w, "an egg", |w| w.loose[0].unwrap().at, 0.05);
+
+    // A small body lying where it fell, and a great one.
+    let (mut w, spot) = before_a_rise(Class::Champion);
+    w.critters.all[0] = sim::critter::Critter {
+        pos: spot,
+        state: sim::critter::is::PROWL,
+        health: 10,
+        ..sim::critter::Critter::EMPTY
+    };
+    goes_with(w, "a critter", |w| w.critters.all[0].pos, 0.05);
+    let (mut w, spot) = before_a_rise(Class::Champion);
+    let mut beast = sim::monster::Monster::new(sim::monster::SpeciesId::RIDGEBACK);
+    beast.pos = spot;
+    // Held down: a free one walks off the line to find somebody.
+    beast.doing = sim::monster::Doing::Toppled { left: u16::MAX };
+    w.monsters[0] = Some(beast);
+    goes_with(
+        w,
+        "a creature held down",
+        |w| w.monsters[0].unwrap().pos,
+        0.05,
+    );
+}
+
+#[test]
+fn a_rollback_over_a_grab_a_throw_and_a_stone_lands_where_it_did() {
+    use sim::class::{Mechanic, Structure};
+
+    // A throw, with a stone planted by and a pool laid.
+    let (mut w, spot) = before_a_rise(Class::Elementalist);
+    let mut slots = [None; sim::class::MAX_STRUCTURES];
+    slots[0] = Some(Structure {
+        age: 600,
+        ..Structure::raised(spot)
+    });
+    w.players[0].mechanic = Mechanic::Structures(slots);
+    // The other rides the stone, and is thrown as its plate brakes.
+    let p = &mut w.players[1];
+    p.pos = V3::new(spot.x, slots[0].unwrap().top(), spot.z);
+    p.grounded = true;
+    let start = w.clone();
+    let script = |w: &mut World| {
+        let mut off = false;
+        for i in busy(5, 30) {
+            w.advance([i[0], Input::new(0)]);
+            off |= !w.players[1].grounded;
+        }
+        for _ in 0..500 {
+            w.advance(idle());
+            off |= !w.players[1].grounded;
+        }
+        (w.checksum(), off)
+    };
+    let first = script(&mut start.clone());
+    assert_eq!(script(&mut start.clone()), first);
+    assert!(first.1, "nobody was thrown");
+
+    // And a hold, caught and climbed.
+    let done = settled(Class::Champion);
+    let (pos, edge) = holds_about(&done, 20.0, 190.0)[0];
+    let mut w = done.clone();
+    drop_beside(&mut w, pos);
+    run(&mut w, 1);
+    assert!(w.players[0].ledge.is_some());
+    let saved = w.clone();
+    let climb = |w: &mut World| {
+        for _ in 0..90 {
+            w.advance([into(edge), Input::new(0)]);
+        }
+        w.checksum()
+    };
+    let first = climb(&mut w);
+    let mut w = saved.clone();
+    run(&mut w, 30);
+    assert_eq!(climb(&mut saved.clone()), first);
 }

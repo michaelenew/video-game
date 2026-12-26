@@ -18,14 +18,21 @@
 //! pace of that step. So what a plate does is fixed on the frame it begins,
 //! whatever the burrower does next, and one that stops leaves the plates
 //! already begun going on to settle by the clock.
+//!
+//! **What stands on a plate goes with it** ([`ride`], the one rule), a plate
+//! that brakes hard under a fighter throws them ([`thrown`]), and a plate's
+//! edge is a ledge (`Terrain::ledge_near`).
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 
+use crate::arena::Terrain;
+use crate::class::{Ghost, Mechanic, Shield};
 use crate::fixed::Fx;
 use crate::math::V3;
-use crate::state::{MAX_PLAYERS, World};
+use crate::state::{Grip, MAX_PLAYERS, Player, World};
 use crate::tuning as t;
+use crate::{critter, hazard, stones};
 
 const ONE: i64 = 1 << 16;
 
@@ -485,6 +492,48 @@ fn plate_under(line: u8, laid: &Laid, x: i64, z: i64) -> Plate {
     plate
 }
 
+/// **The cracks round a map point**, no further off than `reach`: the straight
+/// lines between the smallest cell it is in and the cells next to it. For
+/// each, the point of it nearest, the flat way across it into this point's own
+/// cell, and how far off it is.
+pub(crate) fn cracks(x: Fx, z: Fx, reach: Fx, mut each: impl FnMut(V3, V3, Fx)) {
+    let (px, pz) = (x.raw() as i64, z.raw() as i64);
+    let ((ix, iz), a) = nearest(px, pz, 0);
+    for jz in iz - 2..=iz + 2 {
+        for jx in ix - 2..=ix + 2 {
+            if (jx, jz) == (ix, iz) {
+                continue;
+            }
+            let b = site(jx, jz, 0);
+            let (ex, ez) = (a.0 - b.0, a.1 - b.1);
+            let long = (ex * ex + ez * ez).isqrt();
+            if long == 0 {
+                continue;
+            }
+            let (nx, nz) = (ex * ONE / long, ez * ONE / long);
+            let off = mul(px - (a.0 + b.0) / 2, nx) + mul(pz - (a.1 + b.1) / 2, nz);
+            if off > reach.raw() as i64 {
+                continue;
+            }
+            let (qx, qz) = (px - mul(nx, off), pz - mul(nz, off));
+            // Only where that line is a crack: the two cells do meet there.
+            let step = ONE / 16;
+            let (ux, uz) = (mul(nx, step), mul(nz, step));
+            if nearest(qx + ux, qz + uz, 0).0 != (ix, iz)
+                || nearest(qx - ux, qz - uz, 0).0 != (jx, jz)
+            {
+                continue;
+            }
+            let fx = |v: i64| Fx::from_raw(v as i32);
+            each(
+                V3::new(fx(qx), Fx::ZERO, fx(qz)),
+                V3::new(fx(nx), Fx::ZERO, fx(nz)),
+                fx(off.max(0)),
+            );
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The record
 // ---------------------------------------------------------------------------
@@ -760,11 +809,67 @@ pub fn along(line: u8, s: Fx) -> (V3, V3) {
 // In the world
 // ---------------------------------------------------------------------------
 
+/// **Does a thing on the ground go with it** (the one rule): a thing whose
+/// height is within `tol` of the floor a frame ago is moved by what that floor
+/// has moved since. Nothing that does not stand on a plate is touched.
+fn ride(was: &Terrain, now: &Terrain, at: &mut V3, tol: Fx) -> Option<Fx> {
+    now.plate_at(*at)?;
+    let under = was.relief_at(*at);
+    if at.y.sub(under).abs().raw() > tol.raw() {
+        return None;
+    }
+    let rose = now.relief_at(*at).sub(under);
+    at.y = at.y.add(rose);
+    Some(rose)
+}
+
+/// **The speed a rider leaves a plate with**, where the plate under `at` has
+/// begun to stop rising harder than `tuning::heave_throw_brake` on this
+/// frame: `tuning::heave_throw_share` of the speed it had, and no more than
+/// `tuning::heave_throw_most`.
+///
+/// **On the one frame the braking crosses the knob**, so once a rise, with
+/// nothing kept: a plate's rise slows harder the later it is. Settling is
+/// downward, and throws nobody. The frames before are the plate's own motion
+/// asked for again, never an older record read at an older frame.
+fn thrown(now: &Terrain, at: V3) -> Option<Fx> {
+    let plate = now.plate_at(at)?;
+    let origin = now.origin();
+    let (x, z) = (at.x.add(origin.x), at.z.add(origin.z));
+    let lift = |back: i64| {
+        if plate.since < back {
+            return 0;
+        }
+        let then = Moving {
+            since: plate.since - back,
+            ..plate
+        };
+        then.at(x, z).raw() as i64
+    };
+    let knob = t::heave_throw_brake().raw() as i64;
+    // Metres a second every second, from how a frame's rise falls short of
+    // the one before.
+    let hz = crate::TICK_HZ as i64;
+    let braking = |before: i64, after: i64| (before - after) * hz * hz;
+    let (here, one, two) = (lift(0), lift(1), lift(2));
+    let before = one - two;
+    if before <= 0 || braking(before, here - one) <= knob {
+        return None;
+    }
+    if braking(two - lift(3), before) > knob {
+        return None;
+    }
+    let speed = mul(before * hz, t::heave_throw_share().raw() as i64)
+        .min(t::heave_throw_most().raw() as i64);
+    (speed > 0).then(|| Fx::from_raw(speed as i32))
+}
+
 impl World {
-    /// **The head a frame on, and everybody standing on a plate with it**:
+    /// **The head a frame on, and everything standing on a plate with it**:
     /// before anybody steps, so a body's own step starts on the ground where
     /// the frame has it. A body so carried is never off the ground, so it
-    /// neither falls nor lands.
+    /// neither falls nor lands -- until the plate brakes under it and throws
+    /// it ([`thrown`]).
     pub(crate) fn step_the_heave(&mut self) {
         if self.heave.line == 0 {
             return;
@@ -773,17 +878,144 @@ impl World {
         was.now = self.frame.wrapping_sub(1);
         self.heave.advance(self.frame);
         let now = self.terrain();
+        // The fighters first: one on a stone is found where the stone was.
+        self.carry_the_fighters(&was, &now);
+        self.carry_what_stands(&was, &now);
+    }
+
+    fn carry_the_fighters(&mut self, was: &Terrain, now: &Terrain) {
+        let stones = stones::gather(&self.players);
+        let skin = crate::arena::SKIN;
         for p in self.players.iter_mut().take(MAX_PLAYERS) {
-            if !p.grounded || p.aboard() || p.ledge.is_some() {
+            if p.ledge.is_some() {
+                carry_the_hold(p, was, now);
                 continue;
             }
-            let under = was.relief_at(p.pos);
-            if p.pos.y.sub(under).abs().raw() > crate::arena::SKIN.raw() {
+            if !p.grounded || p.aboard() {
                 continue;
             }
-            let d = now.relief_at(p.pos).sub(under);
-            p.pos.y = p.pos.y.add(d);
-            p.fall_over = p.fall_over.add(d);
+            // What carries them: the floor under their feet, or under a
+            // stone they stand on.
+            let mut base = p.pos;
+            let on_stone = stones.iter().flatten().find(|s| {
+                !s.aloft
+                    && p.pos.y.sub(s.top()).abs().raw() <= skin.raw()
+                    && V3::new(p.pos.x.sub(s.at.x), Fx::ZERO, p.pos.z.sub(s.at.z))
+                        .flat_len()
+                        .raw()
+                        <= s.radius().add(t::body_radius()).raw()
+            });
+            if let Some(stone) = on_stone {
+                base = stone.at;
+            }
+            let from = base;
+            let Some(rose) = ride(was, now, &mut base, skin) else {
+                continue;
+            };
+            p.pos.y = p.pos.y.add(rose);
+            p.fall_over = p.fall_over.add(rose);
+            if p.health > 0
+                && let Some(speed) = thrown(now, from)
+            {
+                // A launch like any other: the speed is set, and the feet
+                // are off the floor.
+                p.vel.y = speed;
+                p.grounded = false;
+                p.crouching = false;
+            }
+        }
+    }
+
+    /// **All that stands on the ground and is not a fighter.** What finds its
+    /// own floor again each frame is carried too, so that none lags a frame
+    /// or is left inside a plate that rose faster than it climbs.
+    fn carry_what_stands(&mut self, was: &Terrain, now: &Terrain) {
+        let skin = crate::arena::SKIN;
+        let go = |at: &mut V3| {
+            ride(was, now, at, skin);
+        };
+        for p in self.players.iter_mut() {
+            match &mut p.mechanic {
+                // Planted upright, however the ground under it tilts.
+                Mechanic::Structures(slots) => {
+                    for s in slots.iter_mut().flatten().filter(|s| !s.aloft) {
+                        go(&mut s.at);
+                    }
+                }
+                Mechanic::Blood(garden) => {
+                    for s in garden.plants.iter_mut().flatten() {
+                        go(&mut s.at);
+                    }
+                }
+                Mechanic::Shield(Shield::Planted { pos, .. }) => go(pos),
+                Mechanic::Shadow(shadow) => {
+                    go(&mut shadow.pos);
+                    if let Ghost::Casting { from, to, .. } = &mut shadow.doing {
+                        go(from);
+                        go(to);
+                    }
+                }
+                Mechanic::Meter {
+                    storm_at,
+                    strike_at,
+                    ..
+                } => {
+                    go(storm_at);
+                    go(strike_at);
+                }
+                Mechanic::Shield(_) | Mechanic::Forms { .. } => {}
+            }
+        }
+        for e in self.effects.iter_mut().flatten() {
+            go(&mut e.pos);
+            go(&mut e.home);
+        }
+        for patch in self.ground.iter_mut().filter(|p| p.live()) {
+            go(&mut patch.at);
+        }
+        for lying in self.loose.iter_mut().flatten() {
+            go(&mut lying.at);
+        }
+        for beast in self.monsters.iter_mut().flatten() {
+            go(&mut beast.pos);
+        }
+        for c in self.critters.all.iter_mut() {
+            if c.present() && !c.mounted() && !c.has(critter::flag::AIRBORNE) {
+                go(&mut c.pos);
+            }
+        }
+        let origin = self.map_origin();
+        self.bred.ride(origin, |at, tol| {
+            ride(was, now, at, tol);
+        });
+        hazard::ride(&mut self.lore, |at, tol| {
+            ride(was, now, at, tol);
+        });
+    }
+}
+
+/// **A hold on a plate's edge goes with the plate**, up and down, and is let
+/// go of, on to the ground if that has come up to meet the feet, when the edge
+/// stops being one.
+fn carry_the_hold(p: &mut Player, was: &Terrain, now: &Terrain) {
+    let edge = p.ledge.edge;
+    if !edge.of_a_plate() {
+        return;
+    }
+    let rose = now.plate_rim(edge).sub(was.plate_rim(edge));
+    let up = V3::new(Fx::ZERO, rose, Fx::ZERO);
+    p.ledge.edge.at = edge.at.add(up);
+    p.ledge.from = p.ledge.from.add(up);
+    p.pos = p.pos.add(up);
+    p.fall_over = p.fall_over.add(rose);
+    // One climbing is committed to the top, wherever it goes.
+    if p.ledge.grip != Grip::Climb && !now.plate_edge_holds(p.ledge.edge, t::ledge_depth()) {
+        crate::state::let_go_of_the_ledge(p, false, now);
+        let floor = now.relief_at(p.pos);
+        if p.pos.y.raw() <= floor.raw() {
+            p.pos.y = floor;
+            p.vel = V3::ZERO;
+            p.grounded = true;
         }
     }
 }

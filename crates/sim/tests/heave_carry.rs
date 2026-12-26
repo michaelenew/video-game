@@ -13,6 +13,9 @@ use sim::{Fx, Input, V3};
 fn harsh_ground_carries_riders_and_lifts_nobody() {
     set_scalar(Scalar::HeaveCrownDrop, Fx::ratio(3, 2).raw());
     set_scalar(Scalar::HeaveOpenFrames, 4);
+    // The throw off (`tests/heave.rs` has it): what is asked here is what
+    // carrying a body does, and a plate that stops this hard would throw one.
+    set_scalar(Scalar::HeaveThrowShare, 0);
     let idle = [Input::new(0); 2];
     let mut furthest = Fx::ZERO;
     for class in MOVERS {

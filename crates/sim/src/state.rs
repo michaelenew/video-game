@@ -9491,7 +9491,8 @@ fn catch_a_ledge(p: &mut Player, input: Input, ground: &Terrain) {
 /// Into, away and along are `lean_against`'s three envelopes: the stick as it
 /// would walk you, by the camera, against the face.
 fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
-    let n = p.ledge.edge.normal;
+    let n_edge = p.ledge.edge;
+    let n = n_edge.normal;
     let depth = t::ledge_depth();
     p.vel = V3::ZERO;
     p.grounded = false;
@@ -9566,8 +9567,15 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                     let skin = crate::arena::SKIN;
                     let slack = skin.add(skin).add(t::ledge_reach()).add(p.ledge.edge.out);
                     let was = p.ledge.edge;
+                    // A plate's rim slopes along itself: as far as a hand's
+                    // shuffle can climb of it, and no further.
+                    let slope = if was.of_a_plate() {
+                        skin.add(t::ledge_shuffle().mul(DT))
+                    } else {
+                        skin
+                    };
                     if let Some(next) = ground
-                        .ledge_near(probe, depth.sub(skin), depth.add(skin), slack, depth)
+                        .ledge_near(probe, depth.sub(slope), depth.add(slope), slack, depth)
                         // Round a corner -- where the edge turns more than its
                         // own length, not the rim of a stone -- only on to a
                         // face with clear air to hang in.
@@ -9575,7 +9583,7 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                             let (a, b) = (was.normal, e.normal);
                             let turn = a.x.mul(b.z).sub(a.z.mul(b.x)).abs();
                             turn.raw() <= t::ledge_shuffle().mul(DT).raw()
-                                || e.out.raw() == 0 && ground.hangs_clear(*e, depth)
+                                || e.out.raw() <= 0 && ground.hangs_clear(*e, depth)
                         })
                     {
                         p.ledge.edge = next;
@@ -9641,6 +9649,11 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 p.air_frames = 0;
             }
         }
+    }
+    // Plates move while she hangs, and a top is tilted: settling into the
+    // hang and the way up and over never go under the ground.
+    if n_edge.of_a_plate() {
+        p.pos.y = p.pos.y.max(ground.relief_at(p.pos));
     }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
 }
@@ -9745,7 +9758,7 @@ fn toward(from: V3, to: V3, clock: u8, total: u8) -> V3 {
 /// on a wall slide. Free to act from the next frame either way, and no ledge
 /// caught again for `tuning::ledge_regrab`, nor the slide changed for
 /// `wall_slide_flip`.
-fn let_go_of_the_ledge(p: &mut Player, into_a_slide: bool, ground: &Terrain) {
+pub(crate) fn let_go_of_the_ledge(p: &mut Player, into_a_slide: bool, ground: &Terrain) {
     let edge = p.ledge.edge;
     let n = edge.normal;
     let hang = ground.let_go_at(edge, t::ledge_depth());
