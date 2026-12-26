@@ -3474,9 +3474,6 @@ struct EffectLook {
     flame: Handle<Mesh>,
     fireball: Handle<Mesh>,
     rubble: Handle<Mesh>,
-    /// The ring a slam sends out: `fx::furrow`, in `look::slam`'s earth.
-    furrow: Handle<Mesh>,
-    earth: Handle<StandardMaterial>,
     whirl: Handle<Mesh>,
     windball: Handle<Mesh>,
     winddisc: Handle<Mesh>,
@@ -3946,13 +3943,6 @@ fn setup(
         flame: meshes.add(fx::flame()),
         fireball: meshes.add(fx::fireball()),
         rubble: meshes.add(fx::rubble()),
-        furrow: meshes.add(fx::furrow()),
-        earth: materials.add(StandardMaterial {
-            base_color: Color::WHITE,
-            perceptual_roughness: 1.0,
-            reflectance: 0.1,
-            ..default()
-        }),
         whirl: meshes.add(fx::whirl()),
         windball: meshes.add(fx::windball()),
         winddisc: meshes.add(fx::winddisc()),
@@ -6634,8 +6624,6 @@ enum Shape {
     Shuriken,
     Shard,
     Crescent,
-    /// A wave of turned earth, whose crest is the radius it is scaled to.
-    Furrow,
 }
 
 /// The Elementalist's wind -- the Air ball and the two drafts -- in air, or
@@ -6679,8 +6667,6 @@ enum Skin {
     /// Broken ground: the stones' own material, so rough terrain reads as
     /// earth rather than as an effect.
     Stone,
-    /// Soil turned up by a blow (`look::slam`).
-    Earth,
     /// The Reaver's blades: dark violet steel, her violet at the edges.
     Steel,
     /// The same steel, solid: what stands -- a shard, a crescent.
@@ -6707,7 +6693,6 @@ impl EffectLook {
             Shape::Shuriken => self.shuriken.clone(),
             Shape::Shard => self.shard.clone(),
             Shape::Crescent => self.crescent.clone(),
-            Shape::Furrow => self.furrow.clone(),
         }
     }
 
@@ -6771,7 +6756,6 @@ impl EffectLook {
             Skin::Storm => self.storm.clone(),
             Skin::Wisp => self.wisp.clone(),
             Skin::Stone => self.stone.clone(),
-            Skin::Earth => self.earth.clone(),
             Skin::Air => self.air.clone(),
             Skin::Gilt => self.gilt.clone(),
             Skin::Steel => self.steel.clone(),
@@ -7514,27 +7498,18 @@ fn effect_piece(
                 trail: Some(Leaves::streak(0, r, LIGHT_TINT, 5.0).flat(side * r)),
             })
         }
-        // The shockwave: a wave of earth with its crest on the live radius,
-        // rearing as it runs and sinking where it stopped.
-        EffectKind::Shockwave if part == 0 => {
-            let r = effect.ring_radius().to_f32_for_render().max(0.1);
-            let out = r / effect.reach.to_f32_for_render().max(0.1);
-            let ran = effect.reach.to_f32_for_render()
-                / sim::tuning::shockwave_speed().to_f32_for_render().max(1.0)
-                * 60.0;
-            let lain = ((effect.age as f32 - ran) / (effect.life as f32 - ran).max(1.0)).clamp(0.0, 1.0);
-            let height = sim::tuning::body_height().to_f32_for_render()
-                * 0.42
-                * (0.45 + 0.55 * out)
-                * (1.0 - lain * lain * (3.0 - 2.0 * lain));
-            Some(Piece {
-                shape: Shape::Furrow,
-                skin: Skin::Earth,
-                at,
-                scale: Vec3::new(r, height.max(0.02), r),
-                turn: Quat::from_rotation_y(effect.pos.x.to_f32_for_render() * 1.7),
-                trail: None,
-            })
+        // The shockwave: broken ground on its live radius, standing where
+        // it stopped for as long as it lies there.
+        EffectKind::Shockwave if part < sim::effects::RING_PIECES => {
+            let height = sim::tuning::body_height().to_f32_for_render() * 0.35;
+            Some(standing(
+                Shape::Column,
+                Skin::Stone,
+                fx3(effect.ring_piece(part)),
+                0.45,
+                0.0,
+                height,
+            ))
         }
         // The cuts: small and faint along the line he ran while they hang,
         // large on the frames they land.
