@@ -184,6 +184,9 @@ pub struct Tail {
     rng: u32,
     /// The line it goes along, and how far.
     way: Way,
+    /// How far the ground under its middle and its end has been lifted, in
+    /// parts of a metre ([`OVER`]).
+    over: [i8; 2],
 }
 
 fn low(v: i16) -> [u8; 2] {
@@ -240,6 +243,7 @@ impl Tail {
             pain: l.roll[1] as u16,
             after: s[2].y as u8,
             times: s[2].z as u8,
+            over: [s[2].y, s[2].z].map(|w| (w >> 8) as i8),
             rng: l.brain.rng[0],
             way: Way::of(l.brain.rng[1]),
         }
@@ -271,8 +275,11 @@ impl Tail {
             | (self.clockwise as u8) << 2
             | (self.seats.saturating_sub(1).min(15)) << 4;
         l.roll[1] = self.pain as i16;
-        s.y = self.after as i16;
-        s.z = self.times as i16;
+        // The seat and the count in the low halves, what it lies over in the
+        // high ones.
+        let word = |low: u8, high: i8| (high as i16) << 8 | low as i16;
+        s.y = word(self.after, self.over[0]);
+        s.z = word(self.times, self.over[1]);
         l.brain.last = self.now.doing as u8;
         l.act_a = self.now.frame.min(i16::MAX as i32) as i16;
         l.act_b = turn16(self.now.aim);
@@ -409,6 +416,47 @@ impl Tail {
                 (0..t::quarry_down()).contains(&at)
             }
             _ => false,
+        }
+    }
+
+    /// Is the ground shaking where it has just landed?
+    fn shakes(&self) -> bool {
+        let into = match self.now.doing {
+            Doing::Slam => self.now.frame,
+            Doing::Run => self.beat().map_or(0, |b| b.0),
+            _ => 0,
+        };
+        let land = lands_at();
+        (land + 1..land + 4).contains(&into)
+    }
+
+    /// How far the ground under its middle and under its end has been lifted,
+    /// metres, as it lies over it.
+    pub fn risen(&self) -> [Fx; 2] {
+        self.over.map(|o| Fx::ratio(o as i32, OVER))
+    }
+
+    /// **It lies on broken ground and not in it**: what it is over follows the
+    /// ground under it, no faster than its weight allows. Never down into a
+    /// hole: it bridges one. Under the ground it is over nothing.
+    fn rides(&mut self, root: V3, rise: impl Fn(V3) -> Fx) {
+        let up = !matches!(
+            self.now.doing,
+            Doing::Under | Doing::Burst | Doing::Dive | Doing::Sinks | Doing::Dead
+        );
+        let p = flat_points(self);
+        let most = (t::quarry_climbs().mul(crate::DT).raw() * OVER >> 16).max(1);
+        for (over, u) in self.over.iter_mut().zip([MIDDLE, Fx::ONE]) {
+            let want = if up {
+                let under = along(&p, u);
+                rise(root.add(V3::new(under.x, Fx::ZERO, under.z))).max(Fx::ZERO)
+            } else {
+                Fx::ZERO
+            };
+            // Up to the next step of what it is kept in, so never sunk in.
+            let want = (want.raw() * OVER + 0xFFFF >> 16).min(i8::MAX as i32);
+            let by = (want - *over as i32).clamp(-most, most);
+            *over = (*over as i32 + by) as i8;
         }
     }
 
@@ -669,6 +717,29 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
 /// **The four points of its curve this frame**, off the root, in the world's
 /// axes: the pose of what it is doing, come out of the one it was in.
 fn points(tail: &Tail) -> Pose {
+    let mut p = flat_points(tail);
+    // **And over the ground that has risen**: the end of it raised by what it
+    // has under it, and the two points between so that the curve is over what
+    // its middle has ([`MIDDLE`]).
+    let [middle, end] = tail.risen();
+    if middle != Fx::ZERO || end != Fx::ZERO {
+        let bow = middle.mul(fx(27, 15)).sub(end.mul(fx(8, 15)));
+        let bow = bow.max(Fx::ZERO);
+        p[1].y = p[1].y.add(bow.mul(fx(1, 2)));
+        p[2].y = p[2].y.add(bow);
+        p[3].y = p[3].y.add(end);
+    }
+    p
+}
+
+/// How far along it the ground under its middle is asked for. The weights of
+/// a curve's four points there are in 27ths: one, six, twelve and eight.
+const MIDDLE: Fx = fx(2, 3);
+/// What the ground it lies over is kept in, parts of a metre.
+const OVER: i32 = 16;
+
+/// [`points`], as if the ground were still.
+fn flat_points(tail: &Tail) -> Pose {
     let wind = tail.wind();
     let now = swung(&pose(&tail.now, wind), tail.now.aim);
     // A fall is slower than a change of mind, and the run's comings and goings
@@ -890,14 +961,19 @@ pub fn workable(l: &Live, from: V3) -> Option<usize> {
     if !tail.down() {
         return None;
     }
+    let lies = lies_at(l);
     pieces(l)
         .iter()
         .enumerate()
-        .filter(|(i, p)| {
-            tail.plate(*i) != Plate::Off && p.at.y.sub(p.girth).sub(l.pos().y) < fx(4, 1)
-        })
+        .filter(|(i, p)| tail.plate(*i) != Plate::Off && p.at.y.sub(p.girth).sub(lies) < fx(4, 1))
         .min_by_key(|(_, p)| wide_len(p.at.sub(from)).raw())
         .map(|(i, _)| i)
+}
+
+/// **The height of the ground its end is over**: the root's, and what that has
+/// been lifted.
+pub fn lies_at(l: &Live) -> Fx {
+    l.pos().y.add(Tail::of(l).risen()[1])
 }
 
 /// **The socket under plate `n`**, once it is off: where an iron holds.
@@ -1232,6 +1308,7 @@ pub fn born(root: V3, seed: u32, seats: usize) -> Live {
         after: 0,
         times: 0,
         way: Way::NONE,
+        over: [0; 2],
         rng: seed.wrapping_mul(2_654_435_769) | 1,
     }
     .keep(&mut l);
@@ -1350,7 +1427,9 @@ pub fn born_on(
 /// where the living ones stand; `floor` is the ground's height. What it has
 /// out, and what that does.
 ///
-/// `lines` is what the irons are doing to it, and `origin` where this place is
+/// `floor` is the ground as it lay, which its root stands on; `rise` is how
+/// far it has been lifted since (`crate::heave`), which the rest of it lies
+/// over. `lines` is what the irons are doing to it, and `origin` where this place is
 /// on the map, which its line is laid on.
 pub fn step(
     l: &mut Live,
@@ -1358,6 +1437,7 @@ pub fn step(
     lines: Lines,
     origin: V3,
     floor: impl Fn(V3) -> Fx,
+    rise: impl Fn(V3) -> Fx,
 ) -> Option<(Hit, i32)> {
     let mut tail = Tail::of(l);
     l.age = l.age.wrapping_add(1);
@@ -1564,8 +1644,28 @@ pub fn step(
         }
         _ => {}
     }
+    tail.rides(l.pos(), &rise);
     tail.keep(l);
-    out(l, &tail)
+    let (mut hit, damage) = out(l, &tail)?;
+    // **On broken ground it shakes under each of them**, at the height the
+    // piece of it he is on has been left: a spot at his feet for everybody the
+    // one disc of level ground would reach, had it his height.
+    if tail.shakes() && fighters.iter().any(|f| rise(f.1) != Fx::ZERO) {
+        let disc = hit.spheres[0];
+        let reach = disc.radius.add(t::body_radius());
+        hit.count = 0;
+        for (_, at) in fighters {
+            if hit.count < hit.spheres.len() && wide_flat_dist(disc.at, *at) < reach {
+                hit.spheres[hit.count] = Sphere {
+                    at: V3::new(at.x, l.pos().y.add(rise(*at)), at.z),
+                    radius: fx(1, 10),
+                    ..disc
+                };
+                hit.count += 1;
+            }
+        }
+    }
+    Some((hit, damage))
 }
 
 /// **Is there a crowd at it where it lies**, and if so which way does it
@@ -1625,7 +1725,7 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
             slam = true;
             if (land - 3..=land).contains(&into) {
                 (PLATES / 2, t::quarry_slam())
-            } else if (land + 1..land + 4).contains(&into) {
+            } else if tail.shakes() {
                 (PLATES, t::quarry_shake())
             } else {
                 return None;
@@ -1635,7 +1735,7 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
             let land = lands_at();
             if (land - 3..=land).contains(&f) {
                 (PLATES / 3, t::quarry_slam())
-            } else if (land + 1..land + 4).contains(&f) {
+            } else if tail.shakes() {
                 (PLATES, t::quarry_shake())
             } else {
                 return None;
@@ -1680,7 +1780,7 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
     if slam && first == PLATES {
         // The ground it landed on: jumped, or stood well off.
         put(Sphere {
-            at: V3::new(pieces[PLATES - 1].at.x, l.pos().y, pieces[PLATES - 1].at.z),
+            at: V3::new(pieces[PLATES - 1].at.x, lies_at(l), pieces[PLATES - 1].at.z),
             radius: t::quarry_shock(),
             height: super::strike::SHOCK_HEIGHT,
         });

@@ -11903,3 +11903,19 @@ plate turns about its length. The lift is plain from the side; from under it the
 is over the top of the screen, and its shadow on the grass is what warns.
 
 **Verdict** open; not played by a hand. No sound.
+
+## 2026-12-26: the quarry's tail lies on the ridge
+
+**What happened.** Its poses were laid from its root's level, the ground as it was
+before it broke. Where the broken ground stays up (two to four metres on the crown
+of a ridge, away from a line's crossings) a slam put its last fifteen metres under
+the earth, with nothing to cut; and its shake, one level disc, missed anybody whose
+piece of ground had been left half a metre higher.
+
+**What changed.** The ground under its middle and its end is asked for each frame and
+followed at up to 11 m/s (`QuarryClimbs`), and its curve is laid over the two. It
+never goes down into a hole but bridges it. The shake is felt at the feet of whoever
+is on the ground within its reach. On level ground nothing moved: a lone hunter's
+fight there is the same to the bit. No new byte.
+
+**Verdict** open; not seen in a picture yet, nor played by a hand.

@@ -113,7 +113,8 @@ pub fn touch(l: &Live, at: V3) -> Option<Touch> {
         let shaken = tail.doing() == Doing::Slam
             && f > land
             && wide_flat_dist(tip, at) < t::quarry_shock().add(wide)
-            && at.y.sub(l.pos().y) < SHOCK_HEIGHT;
+            // On broken ground it shakes whatever height he stands at.
+            && (at.y.sub(l.pos().y) < SHOCK_HEIGHT || quarry::on_the_line(l).is_some());
         if body || shaken {
             let top = if body { top } else { SHOCK_HEIGHT };
             let t = found.get_or_insert(Touch {

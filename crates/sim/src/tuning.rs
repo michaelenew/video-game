@@ -7510,6 +7510,11 @@ pub fn quarry_swims() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarrySwims))
 }
 
+/// It rises and sinks over broken ground at (m/s).
+pub fn quarry_climbs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryClimbs))
+}
+
 /// On a line, it goes this far past somebody before it comes up (m).
 pub fn quarry_passes() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryPasses))

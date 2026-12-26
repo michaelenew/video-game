@@ -1833,14 +1833,17 @@ impl Pool {
                     *a = (f.seat, f.at);
                 }
                 let lines = quarry::Lines::of(pull, slot);
-                out.blows[slot] = quarry::step(l, &at[..n], lines, map_origin, |v| place.still(v))
-                    .map(|(hit, damage)| Blow {
+                let still = |v| place.still(v);
+                let rise = |v| place.floor(v).sub(place.still(v));
+                out.blows[slot] = quarry::step(l, &at[..n], lines, map_origin, still, rise).map(
+                    |(hit, damage)| Blow {
                         slot,
                         kind: l.kind,
                         index: 0,
                         damage,
                         hit,
-                    });
+                    },
+                );
                 continue;
             }
             let kind = l.kind as usize;

@@ -29,10 +29,15 @@ fn world(far: i32, at: i32) -> World {
 
 /// Both of them put `at` metres along, whole.
 fn stand(w: &mut World, at: i32) {
+    stand_off(w, at, 5);
+}
+
+/// The first of them `side` metres to one side of the line, the other two more.
+fn stand_off(w: &mut World, at: i32, side: i32) {
     let (p, way) = heave::along(RANGE_LINE, m(at));
     let ground = w.terrain();
     for i in 0..2 {
-        let off = V3::new(way.z.neg(), Fx::ZERO, way.x).scale(m(5 + 2 * i as i32));
+        let off = V3::new(way.z.neg(), Fx::ZERO, way.x).scale(m(side + 2 * i as i32));
         let to = p.add(off).sub(w.map_origin());
         let me = &mut w.players[i];
         me.pos = V3::new(to.x, ground.floor_below(V3::new(to.x, m(1000), to.z)), to.z);
@@ -55,7 +60,12 @@ fn doing(w: &World) -> Doing {
 /// A frame with them held where they are, and what is always so: its root is
 /// where the line says, on the ground as it lay before it broke.
 fn step(w: &mut World, at: i32) {
-    stand(w, at);
+    step_off(w, at, 5);
+}
+
+/// [`step`], with them `side` metres off the line.
+fn step_off(w: &mut World, at: i32, side: i32) {
+    stand_off(w, at, side);
     w.advance([Input::default(); 2]);
     let root = w.bred.live[0].pos();
     let on = heave::along(RANGE_LINE, far(w)).0.sub(w.map_origin());
@@ -170,5 +180,98 @@ fn one_on_no_line_says_so() {
     for _ in 0..600 {
         w.advance([Input::default(); 2]);
         assert_eq!(quarry::on_the_line(&w.bred.live[0]), None);
+    }
+}
+
+/// **Where the ridge stays it lies on it, not in it**: after a slam the middle
+/// of each of its outer plates is over the ground as that stands, and
+/// there is something of it to cut. It
+/// was laid from its root's level, and its last fifteen metres were under the
+/// earth (2026-12-26).
+#[test]
+fn it_lies_on_the_ridge_and_not_in_it() {
+    // Well away from the line's crossings, which settle level.
+    let mut w = world(60, 90);
+    let (mut slams, mut highest) = (0, Fx::ZERO);
+    let mut was = Fx::ZERO;
+    for _ in 0..3600 {
+        // On its crown.
+        step_off(&mut w, 90, -1);
+        let l = w.bred.live[0];
+        let tail = Tail::of(&l);
+        let [_, end] = tail.risen();
+        let by = end.sub(was).abs();
+        assert!(
+            by < Fx::ratio(1, 3),
+            "its end jumped {by:?} m over the ground"
+        );
+        was = end;
+        let landed = quarry::lands_at();
+        if tail.doing() != Doing::Slam || tail.frame() != landed + 40 {
+            continue;
+        }
+        slams += 1;
+        highest = highest.max(end);
+        let ground = w.terrain();
+        for (i, p) in quarry::pieces(&l).iter().enumerate().skip(8) {
+            let over = p.at.y.sub(ground.relief_at(p.at));
+            assert!(over > Fx::ZERO, "plate {i} is {over:?} m over the ground");
+        }
+        assert!(
+            quarry::workable(&l, w.players[0].pos).is_some(),
+            "nothing of it to cut"
+        );
+    }
+    println!("{slams} slams, the highest over {highest:?} m of lifted ground");
+    assert!(slams >= 3 && highest > Fx::ONE, "{slams} {highest:?}");
+}
+
+/// **The shake of a landing finds whoever stands on the broken ground**, at
+/// whatever height it has been left, and nobody who has jumped.
+#[test]
+fn the_shake_finds_them_on_the_ridge_at_any_height() {
+    for (jumps, felt) in [(false, true), (true, false)] {
+        let mut w = world(60, 90);
+        let (mut at_all, mut heights) = (0, (Fx::from_int(99), Fx::from_int(-99)));
+        for _ in 0..3600 {
+            step_off(&mut w, 90, -1);
+            let l = w.bred.live[0];
+            let tail = Tail::of(&l);
+            if tail.doing() != Doing::Slam || tail.frame() != quarry::lands_at() {
+                continue;
+            }
+            // Both beside its tip, clear of the body, one each side of it.
+            let tip = quarry::pieces(&l)[quarry::PLATES - 1].at;
+            let way = V3::from_turns(Fx::from_raw(l.act_b as i32));
+            let side = V3::new(way.z.neg(), Fx::ZERO, way.x).scale(Fx::ratio(35, 10));
+            let ground = w.terrain();
+            for (i, to) in [tip.add(side), tip.sub(side)].into_iter().enumerate() {
+                let y = ground.floor_below(V3::new(to.x, m(1000), to.z));
+                let up = if jumps { m(1) } else { Fx::ZERO };
+                let me = &mut w.players[i];
+                me.pos = V3::new(to.x, y.add(up), to.z);
+                (me.grounded, me.health) = (!jumps, 1000);
+                me.vel = V3::ZERO;
+                heights = (heights.0.min(y), heights.1.max(y));
+            }
+            w.bred.live[0].struck = 0;
+            for _ in 0..2 {
+                w.advance([Input::default(); 2]);
+            }
+            for i in 0..2 {
+                assert_eq!(
+                    w.players[i].health < 1000,
+                    felt,
+                    "fighter {i}, jumps {jumps}"
+                );
+                at_all += 1;
+            }
+        }
+        println!(
+            "{at_all} beside a landing, from {:?} to {:?} m up",
+            heights.0, heights.1
+        );
+        assert!(at_all > 6);
+        assert!(heights.1.sub(heights.0) > Fx::ONE, "all at one height");
     }
 }

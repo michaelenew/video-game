@@ -532,6 +532,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("HeavyPushback", 26214), // bulwark.weight,_pushback_at_the_cap_(x) = 0.4
     ("JumpBuffer", 6), // air.jump,_a_press_before_landing_still_jumps_for_(frames) = 6
     ("QuarrySecond", 26214), // the_quarry's_tail.more_health_and_plate_worth_for_the_second_hunter_(x) = 0.4
+    ("QuarryClimbs", 720896), // the_quarry's_tail.it_rises_and_sinks_over_broken_ground_at_(m/s) = 11
     ("TeachDamage", 120), // bred_creatures.the_one_that_teaches_the_dodge:_its_flash_deals_this_much = 120
     ("BleedTick", 30), // blood_mage.bleed_ticks_every = 30
     ("EarthMeteorSpeed", 1966080), // elementalist.earth_jump,_stone_driven_down_(m/s) = 30

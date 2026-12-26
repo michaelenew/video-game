@@ -1879,6 +1879,7 @@ scalars! {
     QuarryStaysUnder,       "The quarry's tail", "It is under the ground at least", Frames, 0, 1200;
     QuarrySwims,            "The quarry's tail", "It goes under the ground at (m/s)", Fixed, 0, fx(40,1);
     QuarryComesUp,          "The quarry's tail", "It comes up this far off somebody (m)", Fixed, 0, fx(60,1);
+    QuarryClimbs,           "The quarry's tail", "It rises and sinks over broken ground at (m/s)", Fixed, fx(1,1), fx(60,1);
     QuarryPasses,           "The quarry's tail", "On a line, it goes this far past somebody first (m)", Fixed, 0, fx(40,1);
     QuarryWarns,            "The quarry's tail", "The ground works this long before it breaks out", Frames, 1, 600;
     QuarryBursts,           "The quarry's tail", "Breaking out deals", Int, 0, 1000;
