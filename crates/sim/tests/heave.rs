@@ -222,6 +222,9 @@ fn plate_slope(w: &World, at: V3) -> f64 {
 /// slide unless the plate itself is too steep to stand on.
 #[test]
 fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
+    // The plates alone: thrown earth strikes, and a tree or a clod beside a
+    // spot moves whoever stands there (`heave_clods.rs`).
+    sim::heave::scenery::bare(true);
     let steepest = f(sim::tuning::terrain_steepest());
     let mut base = range(Class::Champion);
     until(&mut base, 18.0);
@@ -318,7 +321,18 @@ fn cross(w: &mut World, s: f64, side: f64, jumps: bool, limit: u32) -> Option<u3
             Input::new(0),
         ]);
         let p = w.players[0];
-        assert_eq!(p.health, health, "hurt at {s} m");
+        // A flying clod on the way may strike, and nothing else.
+        // Flying earth and a falling tree may strike on the way, and nothing
+        // else may.
+        let lost = health - p.health;
+        let (clod, tree) = (
+            sim::tuning::heave_clod_damage(),
+            sim::tuning::heave_tree_damage(),
+        );
+        assert!(
+            (0..=3).any(|c| lost == c * clod || lost == c * clod + tree),
+            "hurt {lost} at {s} m"
+        );
         assert!(
             f(p.pos.y) >= ground(w, p.pos) - 0.05,
             "inside the ground at {s} m, side {side}, frame {frame}: {:?} under {}",
@@ -552,7 +566,13 @@ fn cost() {
                 .unwrap()
         };
         let (with, without) = (time(&on), time(&off));
-        println!("{class:?}: {with} ns a frame on broken ground, {without} ns without a line");
+        sim::heave::scenery::bare(true);
+        let plates = time(&on);
+        sim::heave::scenery::bare(false);
+        println!(
+            "{class:?}: {with} ns a frame on broken ground, {plates} ns with its plates alone, \
+             {without} ns without a line"
+        );
     }
 }
 
@@ -791,6 +811,9 @@ fn hops(w: &mut World, frames: u32, input: impl Fn(u32) -> Input) -> Vec<Hop> {
 
 #[test]
 fn a_rising_plate_that_stops_throws_its_rider_once() {
+    // The plates alone: thrown earth strikes, and a tree or a clod beside a
+    // spot moves whoever stands there (`heave_clods.rs`).
+    sim::heave::scenery::bare(true);
     for class in MOVERS {
         let mut start = range(class);
         until(&mut start, 18.0);
@@ -860,6 +883,9 @@ fn a_rising_plate_that_stops_throws_its_rider_once() {
 
 #[test]
 fn a_fighter_busy_when_thrown_is_left_whole() {
+    // The plates alone: thrown earth strikes, and a tree or a clod beside a
+    // spot moves whoever stands there (`heave_clods.rs`).
+    sim::heave::scenery::bare(true);
     let buttons = [
         Input::RIGHT,
         Input::LEFT,
