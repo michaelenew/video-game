@@ -522,7 +522,7 @@ pub static COURSES: [Course; 18] = [
             then_in(1, post(&[BLADE], -340, -600)),
             then_in(1, post(&[BLADE], -340, -850)),
             then_in(1, one(&[WHIRLED], -100, 40, -330)),
-            then_in(1, one(&[Mark::WRONG], -100, 40, -150)),
+            then_in(1, one(&[Mark::WRONG], -100, 40, -60)),
             // Mark, mark, cut: twice, and up to a high one with the tumble.
             then_in(2, marked(450, 150)),
             then_in(2, marked(850, -250)),

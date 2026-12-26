@@ -701,17 +701,18 @@ impl World {
         (out && memo[MEMO_FIRST] > 0).then_some((Why::Slow, None))
     }
 
-    /// **Back to the checkpoint**, in one frame: the runner fresh on it, the
-    /// section's targets whole, what did it shaking; the clock runs on.
-    fn go_back(&mut self, why: Why, culprit: Option<usize>) {
+    /// **Back to the checkpoint** of section `section`, in one frame: the
+    /// runner fresh on it, its targets whole, what did it shaking; the clock
+    /// runs on.
+    fn go_back(&mut self, section: u8, why: Why, culprit: Option<usize>) {
         let Some(now) = self.standing_course() else {
             return;
         };
-        let (at, facing) = now.course.checkpoint(now.section);
+        let (at, facing) = now.course.checkpoint(section);
         self.clear_the_yard();
         self.stand_fresh(now.runner, now.course.class, at, facing);
         for (i, target) in now.course.targets.iter().take(MAX_CRITTERS).enumerate() {
-            if target.wave != now.section {
+            if target.wave != section {
                 continue;
             }
             let mut c = whole(target, i);
@@ -888,7 +889,14 @@ impl World {
             }
         }
         self.what_touches_the_targets(now.runner);
-        // The section: done, or failed, or begun.
+        // **A blow on the crossed one is its own section's**, whatever else
+        // the same blow broke: asked before the section can be done with.
+        if let Some((why, Some(k))) = self.section_failed() {
+            self.go_back(targets[k].wave, why, Some(k));
+            return;
+        }
+        // The section: done, or failed, or begun. Done comes first: a last
+        // blow on the frame the time runs out is inside it.
         let Some(after) = self.standing_course() else {
             return;
         };
@@ -911,7 +919,7 @@ impl World {
                 pack.memo[MEMO_FIRST] = stamp;
             }
             if let Some((why, culprit)) = self.section_failed() {
-                self.go_back(why, culprit);
+                self.go_back(now.section, why, culprit);
                 return;
             }
         }
