@@ -3143,3 +3143,14 @@ the older line, exit 0; a course opened by link fails that script only
 because it waits for a cover the stand-in yard never raises.
 Faults Look names: small faces at 20 m read by colour more than by the lit
 button; the left click's orange is hard to see on the stand-in's orange floor.
+
+## 2026-12-26 23:35Z: quicker picture and page builds
+
+Merged Rig f7ab3dc5d (two commits; scripts, one build profile in Cargo.toml,
+pages; no game code). Rig's gate at c096fb1c: PASS 815 s, 3,907 passed. The
+line had moved by Look's targets (three drawing files); the join merged clean
+and I did NOT gate it: the manifest parses and a sim test builds and runs.
+Picture rebuilds 7 to 44 s where 91 to 150; the page rebuilds in 20 to 25 s
+where 376 to 512, a quick page load 8 min 29 s. The quick page is not the
+published build: --full before main. --full not run since; the gate does not
+use the quicker build yet.
