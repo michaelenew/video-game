@@ -79,7 +79,8 @@ fn stand(w: &mut World, kind: usize, gap: i32) -> V3 {
     let m = mid(w, kind);
     let t = w.terrain();
     let x = m.x.sub(Fx::from_int(gap));
-    let y = t.floor_below(V3::new(x, Fx::from_int(500), m.z));
+    // The floor under the creature's own middle: from the sky it is the bowl's grass.
+    let y = t.floor_below(V3::new(x, m.y, m.z));
     w.players[0].pos = V3::new(x, y, m.z);
     w.players[0].vel = V3::ZERO;
     w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
@@ -140,7 +141,7 @@ fn a_thralls_bite_hurts_a_bred_creature() {
     let feet = V3::new(
         m.x,
         w.terrain()
-            .floor_below(V3::new(m.x, Fx::from_int(500), m.z)),
+            .floor_below(V3::new(m.x, m.y, m.z)),
         m.z,
     );
     let mut th = Effect::pool(
@@ -337,7 +338,7 @@ fn the_shadows_way_home_cuts_a_bred_creature_once() {
     let at = V3::new(
         m.x,
         w.terrain()
-            .floor_below(V3::new(m.x, Fx::from_int(500), m.z)),
+            .floor_below(V3::new(m.x, m.y, m.z)),
         m.z,
     );
     put_the_shadow_at(
@@ -372,7 +373,7 @@ fn the_shadows_copy_of_her_swing_hurts_a_bred_creature() {
     let at = V3::new(
         m.x.sub(Fx::from_int(2)),
         w.terrain()
-            .floor_below(V3::new(m.x, Fx::from_int(500), m.z)),
+            .floor_below(V3::new(m.x, m.y, m.z)),
         m.z,
     );
     put_the_shadow_at(&mut w, at, Ghost::Waiting);
