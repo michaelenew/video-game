@@ -65,6 +65,10 @@ impl Plugin for TargetsPlugin {
 struct Kit {
     /// By click, then leaving the floor, then held.
     faces: [[[Handle<Mesh>; 2]; 2]; paint::CLICKS],
+    /// By click: on fire, and on the beat. And the one not to be struck.
+    burning: [Handle<Mesh>; paint::CLICKS],
+    on_beat: [Handle<Mesh>; paint::CLICKS],
+    wrong: Handle<Mesh>,
     /// By click, then side.
     halves: [[Handle<Mesh>; 2]; paint::CLICKS],
     /// Unit things, each one across and one tall, standing on the origin.
@@ -259,6 +263,9 @@ fn setup(
             std::array::from_fn(|held| meshes.add(flat(&paint::face(c, takeoff == 1, held == 1))))
         })
     });
+    let burning = std::array::from_fn(|c| meshes.add(flat(&paint::burning(c))));
+    let on_beat = std::array::from_fn(|c| meshes.add(flat(&paint::on_beat(c))));
+    let wrong = meshes.add(flat(&paint::wrong()));
     let halves = std::array::from_fn(|c| {
         std::array::from_fn(|side| {
             meshes.add(flat(&paint::half(&paint::face(c, false, false), side)))
@@ -380,6 +387,9 @@ fn setup(
     });
     let kit = Kit {
         faces,
+        burning,
+        on_beat,
+        wrong,
         halves,
         post,
         straw,
@@ -484,10 +494,17 @@ fn waiting(t: &Target, l: &Lay, j: usize, later: usize) -> (Vec3, f32) {
 }
 
 fn face_mesh(kit: &Kit, mark: Mark) -> Option<Handle<Mesh>> {
+    if mark == Mark::WRONG {
+        return Some(kit.wrong.clone());
+    }
     let c = mark.click? as usize;
     Some(
-        kit.faces[c][(mark.using == Use::Takeoff) as usize][(mark.using == Use::Held) as usize]
-            .clone(),
+        match mark.using {
+            Use::Lit => &kit.burning[c],
+            Use::Beat => &kit.on_beat[c],
+            using => &kit.faces[c][(using == Use::Takeoff) as usize][(using == Use::Held) as usize],
+        }
+        .clone(),
     )
 }
 
@@ -572,7 +589,7 @@ fn build(
     let sort = sort(t);
     let hung = height > 1.0;
     let n = (left.max(0) as usize).min(STACK);
-    if t.asks(left).click.is_none() {
+    if t.asks(left) == Mark::STRAW {
         on.spawn(part(
             &kit.straw,
             &kit.solid,
