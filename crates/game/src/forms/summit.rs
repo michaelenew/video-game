@@ -311,6 +311,10 @@ pub(super) fn drawn_ground(p: &Palette, x: f32, z: f32) -> [f32; 3] {
 /// `kit`, `o` the mesh's own origin.
 pub(super) fn ground(kit: &mut Kit, lip: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
     let half = sim::underfall::layout::SHELF_HALF as f32;
+    // No box tops out where the grass used to be drawn: nothing to cover.
+    if top.z.len() < 2 {
+        return;
+    }
     let (z_lo, z_hi) = (top.z[0], top.z[top.z.len() - 1]);
     let y = TOP - o.y;
     let col = |x: f32, z: f32| look::summit::ground(p, ground_at(x, z));
@@ -633,13 +637,9 @@ pub fn draw_lid(
     if let Some(relief) = relief {
         child(relief);
     }
-    if let Some(above) = above {
-        let top = child(above);
-        let half = (SHELF_TOP - sim::underfall::layout::SHELF_UNDER) as f32 * 0.5;
-        commands
-            .entity(top)
-            .insert((Visibility::Hidden, OnTheLid(half)));
-    }
+    // What was drawn of the lid's top is the bowl's ground now
+    // (`sim::underfall::bowl`): the roof ends under it and is not dressed.
+    drop(above);
     lid
 }
 

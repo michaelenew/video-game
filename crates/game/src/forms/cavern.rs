@@ -59,7 +59,7 @@ pub fn is_roof(s: &sim::arena::Solid) -> bool {
     let f = |v: sim::Fx| v.to_f32_for_render();
     s.material == sim::arena::Material::Rock
         && matches!(s.shape, sim::arena::Shape::Box)
-        && f(s.max.y) == SHELF_TOP_M
+        && f(s.max.y) == ROOF_TOP_M
         && (f(s.min.y) - (SHELF_UNDER as f32 - 0.3)).abs() < 0.01
 }
 
@@ -69,13 +69,13 @@ pub fn is_wall(s: &sim::arena::Solid) -> bool {
     let f = |v: sim::Fx| v.to_f32_for_render();
     s.material == sim::arena::Material::Rock
         && matches!(s.shape, sim::arena::Shape::Box)
-        && f(s.max.y) == SHELF_TOP_M
+        && f(s.max.y) == ROOF_TOP_M
         && f(s.min.y) == -10.0
         && f(s.min.z) >= WALL_Z as f32
         && f(s.max.z) == (WALL_Z + WALL_DEEP) as f32
 }
 
-const SHELF_TOP_M: f32 = sim::underfall::layout::SHELF_TOP as f32;
+const ROOF_TOP_M: f32 = sim::underfall::layout::ROOF_TOP as f32;
 
 /// **How far up into the rock the underside is at a map point**, 0 (the box's
 /// own plane: a pendant's tip) to [`RELIEF`] metres.

@@ -30,7 +30,7 @@
 use super::summit;
 use super::*;
 use look::lightwell::depth_in;
-use sim::underfall::layout::{SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
+use sim::underfall::layout::{ROOF_TOP, SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_UNDER};
 use sim::underfall::rent;
 
 /// How far the face leans out over the underside's edge at the top, and the
@@ -55,7 +55,7 @@ type P2 = [f32; 2];
 pub(super) fn origin(size: Vec3) -> Vec3 {
     Vec3::new(
         0.0,
-        (SHELF_UNDER + SHELF_TOP) as f32 * 0.5,
+        (SHELF_UNDER + ROOF_TOP) as f32 * 0.5,
         SHELF_END_Z as f32 - size.z * 0.5,
     )
 }
@@ -177,7 +177,7 @@ pub(super) fn lid(
 ) {
     let s = seed % 977;
     let o = origin(size);
-    let h = (SHELF_TOP - SHELF_UNDER) as f32 * 0.5;
+    let h = (ROOF_TOP - SHELF_UNDER) as f32 * 0.5;
     let local = |x: f32, y: f32, z: f32| Vec3::new(x - o.x, y, z - o.z);
     let outline: Vec<P2> = rent::OUTLINE
         .iter()
@@ -331,7 +331,7 @@ pub(super) fn lid(
     super::pitroof::lay_lid(kit, p, o);
     let under_end = kit.len();
     // ---- The torn face ------------------------------------------------------
-    let fr = face_bands(s, (SHELF_TOP - SHELF_UNDER) as f32);
+    let fr = face_bands(s, (ROOF_TOP - SHELF_UNDER) as f32);
     let last = fr.len() - 1;
     // Some beds stand out from the face and some are cut back: hard and soft
     // rock, which is what makes a face of layers read as layers.
