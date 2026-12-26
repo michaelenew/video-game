@@ -451,13 +451,17 @@ pub const FALL: [(i32, i32, i32, i32); 4] = [
     (-24500, 90400, 500, 600),
     (-24000, 88500, -30, 600),
 ];
-/// **The fall in the notch**: water out of the rock [`FALL_DEPTH`] deep, one
-/// long way from the foot up, **one** because the ground climbs no steeper
+/// **The fall in the notch**: water out of the rock [`FALL_DEPTH`] deep, two
+/// short ways over the foot and one long one up the face, **one** because the ground climbs no steeper
 /// than the gentle foot of the lowest point near: a second piece would hang
 /// over the ground as a wall of water to swim up. Steeper than a body swims
 /// (`water::too_steep`) through its middle.
-pub const FALL_WATER: [(i32, i32, i32, i32); 2] =
-    [(-24700, 91000, 350, 500), (-25550, 94200, 2900, 450)];
+pub const FALL_WATER: [(i32, i32, i32, i32); 4] = [
+    (-24000, 88500, -60, 600),
+    (-24330, 89700, -20, 500),
+    (-24700, 91000, 120, 500),
+    (-25550, 94200, 2050, 450),
+];
 /// How deep the fall's water lies, centimetres.
 pub const FALL_DEPTH: i32 = 35;
 /// The river from the fall's foot to the upper ford.
