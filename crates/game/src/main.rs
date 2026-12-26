@@ -353,6 +353,18 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         }
         return World::heave_range([one, two]).seated(2);
     }
+    // `--first-hunt` (`?first-hunt`): the first small hunt, stood just out of
+    // Hearth's gate with its animal on the South Bank
+    // (`World::first_hunt`). Player two is in it only if a person has the
+    // second keys.
+    if opts.flag("--first-hunt") {
+        let [one, two, ..] = chosen_classes(opts);
+        return match seats_of(dummy) {
+            2 => World::first_hunt([one, two]),
+            _ => World::first_hunt([one]),
+        }
+        .drafting(drafting);
+    }
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
     if let Some(r) = opts.value("--range").and_then(|name| {

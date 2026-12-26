@@ -303,6 +303,11 @@ impl World {
         let Some(k) = super::ranges::index(id) else {
             return false;
         };
+        if self.bred.first_hunt != crate::breed::world::FirstHunt::Off
+            && id == super::ranges::SOUTH_BANK
+        {
+            return true;
+        }
         let won = self.valley.rested[k];
         won != 0 && self.frame.wrapping_sub(won) < crate::tuning::range_rest_frames()
     }

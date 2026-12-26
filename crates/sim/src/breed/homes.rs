@@ -20,6 +20,22 @@
 
 use super::bred::TABLE;
 use super::world::{ALL, KINDS};
+
+/// **The animal of the first small hunt** (`docs/world/creatures/first-hunt.md`):
+/// a kind of its own with the teacher's body, row [`TEACHER`], and no row of
+/// [`TABLE`]. Twice the health and its flash for its only attack. It wakes
+/// only where [`super::world::Pool::first_hunt`] asks for it
+/// (`World::begin_first_hunt`), and its death is its own, not the cavern's.
+/// Numbered past every row and the quarry's tail (`quarry::QUARRY` is
+/// [`ALL`]).
+pub const FIRST_HUNT: usize = ALL + 1;
+
+/// **Where the first hunt's animal lies**, metres of the valley map (`x`, `z`):
+/// the flat of the South Bank meadow over the shallow river (x 40 to 80, z
+/// -34 to -60; east of that the ground climbs the valley wall), seen
+/// from Hearth's valley gate. A stand-in until the Underfall's lead gives the
+/// mark; this constant is the only place it is written.
+pub const FIRST_HUNT_MARK: (i32, i32) = (68, -46);
 use super::{Diet, Genome, Medium};
 use std::sync::OnceLock;
 
@@ -298,6 +314,9 @@ pub fn haunt_in(place: usize, g: &Genome) -> Haunt {
 /// `tests/bred_world.rs` forbids by counting. For the Wood's rows the point
 /// is in the valley map's own metres.
 pub fn home(kind: usize) -> (i32, i32) {
+    if kind == FIRST_HUNT {
+        return FIRST_HUNT_MARK;
+    }
     match SETTLED.iter().find(|s| s.0 == kind) {
         Some(s) => s.1,
         None => super::ecology_baked::PLACED[kind].home,
@@ -361,6 +380,10 @@ pub fn teaches(g: &super::Genome) -> bool {
     t.sliders.size == g.sliders.size && t == g
 }
 
+/// Where the first hunt's hunter comes from, metres of the valley map: just
+/// out of Hearth's valley gate. What its animal looks toward.
+pub const FIRST_HUNT_GATE: (i32, i32) = (45, 0);
+
 /// **The lattice's own choice**, before the ecology run: the next free point
 /// of the kind's haunt's table, in the order of the rows. Kept as what the
 /// tables are *for* (the ecology's candidate points are these and a lattice
@@ -396,7 +419,7 @@ pub fn feeding_ground(kind: usize) -> ((i32, i32), i32) {
 
 /// Which haunt the creature of row `kind` has.
 pub fn haunt_of(kind: usize) -> Haunt {
-    placed()[kind].0
+    placed()[super::world::row_of(kind)].0
 }
 
 /// **Where a clinger hangs** while it waits: on the face of the last terrace,
@@ -434,7 +457,7 @@ const PERCH: [Option<(i32, i32, i32)>; 6] = [
 /// `(x, z, rise)` and the turn its wall's normal points -- out of the cliff,
 /// toward the basin, `+z`. `None` for one that sleeps on the ground.
 pub fn perch(kind: usize) -> Option<((i32, i32, i32), i32)> {
-    let (mine, _) = placed()[kind];
+    let &(mine, _) = placed().get(kind)?;
     if mine != Haunt::Wall {
         return None;
     }

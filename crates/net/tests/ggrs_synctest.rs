@@ -250,6 +250,41 @@ fn ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake() {
     );
 }
 
+/// **The first small hunt, on the valley's map**: two fighters beside its
+/// animal, walking round it and swinging at it, so that it wakes, flashes and
+/// is struck under rollback.
+#[test]
+fn ggrs_synctest_finds_no_desync_fighting_the_first_hunt() {
+    let mut w = World::first_hunt([Class::Champion, Class::DualMage]);
+    let (x, z) = sim::breed::homes::FIRST_HUNT_MARK;
+    let t = w.terrain();
+    for (i, p) in w.players.iter_mut().take(2).enumerate() {
+        let x = sim::Fx::from_int(x - 2 + 4 * i as i32);
+        let z = sim::Fx::from_int(z + 3);
+        p.pos = sim::V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
+    }
+    let fighting = |frame: u32, roll: &mut dyn FnMut() -> u64| {
+        let walk = match (frame / 40) % 4 {
+            0 => Input::W,
+            1 => Input::D,
+            2 => Input::S,
+            _ => Input::A,
+        };
+        let random = roll() as u16 & (Input::LEFT | Input::SPACE | Input::SHIFT);
+        // Looking south, at it.
+        let south = 3 * Input::QUARTER_TURN;
+        Input::looking_at(walk | random, south + (roll() % 400) as u16, -900)
+    };
+    let kind = sim::breed::homes::FIRST_HUNT;
+    let full = sim::breed::world::health_of(kind);
+    let w = synctest_with(w, "the first hunt", 900, fighting);
+    let l = w.bred.slot_of(kind).map(|s| w.bred.live[s]);
+    assert!(
+        l.is_some_and(|l| (l.health as i32) < full) || w.first_hunt_won(),
+        "it was never struck: {l:?}"
+    );
+}
+
 /// **A pod taken, flown and let go under rollback** (`sim::glide`): both
 /// fighters fall to one pod each, turn about, and let go at different frames.
 #[test]

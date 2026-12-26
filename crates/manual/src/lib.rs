@@ -638,6 +638,10 @@ pub const SECTIONS: &[Section] = &[
                 "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast.",
             ),
             e(
+                "--first-hunt, ?first-hunt",
+                "Start the first small hunt: just out of the town's east gate, with one small animal lying on the meadow over the river, ahead and to the right. Its only attack is a flash of light, told for about a second.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),

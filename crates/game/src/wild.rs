@@ -780,9 +780,9 @@ pub fn place(
     let eye = camera
         .single()
         .map_or_else(|_| v(w.players[0].pos), |c| c.translation());
-    let rows = world::drawn_in(w.arena);
-    let shown: [Option<Live>; MOST_DRAWN] = std::array::from_fn(|body| {
-        let kind = Some(rows.start + body).filter(|k| rows.contains(k))?;
+    let mut rows = w.bred.drawn(w.arena);
+    let shown: [Option<Live>; MOST_DRAWN] = std::array::from_fn(|_| {
+        let kind = rows.next()?;
         let live = w
             .bred
             .body_of(kind, w.frame as i32, origin, &ground, high)?;
@@ -796,7 +796,7 @@ pub fn place(
         .live
         .iter()
         .filter(|l| l.here())
-        .map(|l| (l.kind as usize).min(ALL - 1));
+        .map(|l| world::row_of(l.kind as usize).min(ALL - 1));
     let kinds = world::kinds_of(w.arena);
     // The Underfall's kinds are the table's first rows, the Wood's after them.
     let warm = if kinds.start == 0 {
@@ -809,7 +809,7 @@ pub fn place(
         .iter()
         .flatten()
         .filter(|l| {
-            !coats.skins[l.kind as usize]
+            !coats.skins[world::row_of(l.kind as usize)]
                 .as_ref()
                 .is_some_and(KindSkin::done)
         })
@@ -817,7 +817,7 @@ pub fn place(
             let off = |l: &Live| v(l.pos()).distance(eye);
             off(a).total_cmp(&off(b))
         })
-        .map(|l| l.kind as usize);
+        .map(|l| world::row_of(l.kind as usize));
     paint_some(
         &coats.coats,
         &mut coats.skins,
@@ -845,12 +845,12 @@ pub fn place(
     let mut moved = [false; MOST_DRAWN];
     for (body, live) in shown.iter().enumerate() {
         let now = live.map(|l| {
-            let painted = coats.skins[(l.kind as usize).min(ALL - 1)]
+            let painted = coats.skins[world::row_of(l.kind as usize).min(ALL - 1)]
                 .as_ref()
                 .map_or(0, |s| s.parts.len());
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
-            let grown = herd.draws(l.kind as usize) as usize * 2 * MAX_PARTS;
+            let grown = herd.draws(world::row_of(l.kind as usize)) as usize * 2 * MAX_PARTS;
             (
                 l,
                 origin,
@@ -908,7 +908,7 @@ pub fn place(
             *visible = Visibility::Hidden;
             continue;
         }
-        let kind = (live.kind as usize).min(ALL - 1);
+        let kind = world::row_of(live.kind as usize).min(ALL - 1);
         // A grown body stands in for every box but the stone's
         // (`crate::bredskin`).
         if herd.draws(kind) && !b.name.starts_with("look.stone.") {
@@ -955,10 +955,10 @@ pub fn place(
         if !moved[body] {
             continue;
         }
-        let kind = shown[body].map_or(0, |l| (l.kind as usize).min(ALL - 1));
+        let kind = shown[body].map_or(0, |l| world::row_of(l.kind as usize).min(ALL - 1));
         let seen = shown[body]
             .filter(|l| l.alive() && world::swarm_of(l).is_none())
-            .and_then(|l| coats.skins[(l.kind as usize).min(ALL - 1)].as_ref())
+            .and_then(|l| coats.skins[world::row_of(l.kind as usize).min(ALL - 1)].as_ref())
             .and_then(|skin| Some((skin, skin.head.filter(|&h| h < boxes[body].1)?)));
         let Some((skin, head)) = seen.filter(|(s, _)| !pupil || s.eye.pupil) else {
             *visible = Visibility::Hidden;

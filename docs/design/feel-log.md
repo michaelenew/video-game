@@ -12073,3 +12073,25 @@ only. A one-shot cannot be cancelled, so a warning cut short (the tail torn
 loose out of a roll or a slam) still sounds to its end. In a mix of a roll over
 three fighters the file passes full scale, mostly from the three blows landing
 on one frame, which did so before.
+
+## 2026-12-26 — The first small hunt: one animal, one attack
+
+**Changed** a new kind with the cavern teacher's body, alone on the South Bank:
+its flash and nothing else (58 frames of warning, 120 of 1000, both as the
+teacher's), 2.5 times the teacher's health, 420 frames standing spent after
+each flash, and whole again once nobody stands within 35 m of its mark.
+
+**Why** the first hunt after the courses should take a beginner about a minute
+and should not be lost. With the flash alone and no rest after it, the flashes
+follow each other almost without a pause, and at 1x, 2x and 4x health the
+scripted beginner did not win nine in ten as every class. The rest
+is what bought that; the warning was not moved.
+
+**Tried and left** twice the health, a guess for a player holding one button
+(the lesson changed the same day: the player has the whole class). 1x health
+with no rest: Champion 17, Reaver 11 of 24. The animal at a stand-in mark of
+(110, -45), which is 17 m up the valley wall: no fighter could walk to it.
+
+**Verdict** open. Only scripts have fought it. The thing to watch in a person
+is whether seven seconds of a dull, still animal reads as their chance or as a
+broken game.

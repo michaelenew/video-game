@@ -7322,6 +7322,21 @@ pub fn teach_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::TeachFrom))
 }
 
+/// The first small hunt's animal's health, as a multiple of the teacher's.
+pub fn first_hunt_health() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntHealth))
+}
+
+/// The frames it stands spent after each flash, over its pause.
+pub fn first_hunt_rest() -> i32 {
+    oven::scalar(Scalar::FirstHuntRest)
+}
+
+/// How near its mark somebody has to stand for it to keep its wounds, metres.
+pub fn first_hunt_left() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntLeft))
+}
+
 /// What the teacher's flash deals.
 pub fn teach_damage() -> i32 {
     oven::scalar(Scalar::TeachDamage)

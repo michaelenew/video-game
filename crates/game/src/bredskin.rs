@@ -430,6 +430,16 @@ fn load(
             herd.asked.push((kind, server.load(path_of(kind))));
         }
     }
+    // The first hunt's animal is drawn with the teacher's body, which the
+    // valley does not otherwise keep.
+    let teacher = sim::breed::homes::TEACHER;
+    if w.bred.first_hunt != world::FirstHunt::Off
+        && BAKED.contains(&teacher)
+        && !herd.kinds.iter().any(|k| k.kind == teacher)
+        && !herd.asked.iter().any(|(k, _)| *k == teacher)
+    {
+        herd.asked.push((teacher, server.load(path_of(teacher))));
+    }
     while let Some(i) = herd.asked.iter().position(|(_, h)| files.contains(h)) {
         let (kind, handle) = herd.asked.swap_remove(i);
         let Some(file) = files.remove(&handle) else {
@@ -601,14 +611,19 @@ pub(crate) fn place(
         .unwrap_or(Vec3::splat(f32::MAX));
     let high = world::on_the_lid(w);
     let mut boxes = [BLANK; MAX_PARTS];
+    let first = w.bred.first_hunt != world::FirstHunt::Off && !sim::underfall::is(w.arena);
     for (own, kind) in herd.kinds.iter_mut().enumerate() {
+        // Which animal this body is drawn for: its own row's, or the first
+        // hunt's in the teacher's.
+        let of = if first && kind.kind == sim::breed::homes::TEACHER {
+            sim::breed::homes::FIRST_HUNT
+        } else {
+            kind.kind
+        };
         // A living swarm is drawn as its members (`wild::place_mites`); a
         // resting body as far off as the simulation counts one as seen.
-        let live = (w.bred.on && !storey.bowl() && world::drawn_in(w.arena).contains(&kind.kind))
-            .then(|| {
-                w.bred
-                    .body_of(kind.kind, w.frame as i32, origin, &ground, high)
-            })
+        let live = (w.bred.on && !storey.bowl() && w.bred.drawn(w.arena).any(|k| k == of))
+            .then(|| w.bred.body_of(of, w.frame as i32, origin, &ground, high))
             .flatten()
             .filter(|l| world::swarm_of(l).is_none());
         let at = live.map_or(Vec3::ZERO, |l| {
@@ -620,14 +635,14 @@ pub(crate) fn place(
             )
         });
         let d = eye.distance(at);
-        let awake = w.bred.slot_of(kind.kind).is_some();
+        let awake = w.bred.slot_of(of).is_some();
         let live = live.filter(|_| awake || d < world::SEEN_FROM.to_f32_for_render());
         let here = live.is_some();
         if let Some(l) = &live {
             herd.lod[own] = view::bred::grid(herd.lod[own], d, kind.length);
             // Struck, it rocks away from the blow about its foot, and is
             // posed afresh each picture until it is back.
-            let jolt = stricken.bred(w, kind.kind);
+            let jolt = stricken.bred(w, of);
             let rocking = jolt.stamp != 0;
             if rocking || kind.posed != Some((*l, origin)) {
                 kind.posed = (!rocking).then_some((*l, origin));
@@ -670,8 +685,8 @@ pub(crate) fn place(
             let dim = live
                 .as_ref()
                 .filter(|l| crate::flash::body_dim(w, l).is_some())
-                .and_then(|_| w.bred.slot_of(kind.kind));
-            let skin = match (stricken.bred(w, kind.kind).pale, dim) {
+                .and_then(|_| w.bred.slot_of(of));
+            let skin = match (stricken.bred(w, of).pale, dim) {
                 (0, None) => coats.skin_of(kind.kind),
                 (0, Some(slot)) => &coats.dim[slot],
                 (n, _) => &kind.pale[usize::from(n.min(2)) - 1],

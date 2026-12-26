@@ -1,57 +1,107 @@
-# The first small hunt: two candidates (2026-12-26)
+# The first small hunt (2026-12-26)
 
-For a player fifteen minutes in, holding one click of a class: which existing
-animal? Asked by the coordinator; nothing here is built or placed.
+**Built.** One animal, alone, on the meadow across the river from Hearth's
+valley gate. It has the body of the cavern's teacher (row 30, the squat plated
+flasher) and one attack, its flash. It is a kind of its own: the cavern's row
+30 is unchanged and the two never share a death.
 
-**First choice: the squat plated flasher (row 30). Second: the six-legged
-ambusher with the sail (row 4).**
+| | |
+| --- | --- |
+| The attack | a flash of 3.2 m, 58 frames of warning, 120 of 1000. Three do not kill |
+| Health | 2.5 times the teacher's (`FirstHuntHealth`) |
+| After a flash | 43 frames of recovery, its usual pause, then 420 frames standing spent, its gland dull (`FirstHuntRest`) |
+| How it starts | lies still until somebody is within 8 m, or strikes it |
+| Out of reach | walks up slowly, then flashes |
+| Left | with nobody on their feet within 35 m of its mark it is whole again and walks home (`FirstHuntLeft`) |
+| Mark | `breed::homes::FIRST_HUNT_MARK`, map (68, -46). A stand-in |
 
-| | Row 30, the flasher | Row 4, the ambusher |
-| --- | --- | --- |
-| At a glance | broad, low, armoured; swells and brightens, then flashes | large, six long legs, a sail, hooves |
-| Its main blow | a flash of 3.2 m, 58 frames of warning, 120 of 1000 | a charge of up to 12 m, 37 frames of warning, 90; a stomp, 33 frames, 122 |
-| Teaches | **the dodge**: the one blow in the cavern that dodging answers better than walking | step off its line, strike as it recovers |
-| Fear | none if you leave it: it lies in wait | it comes at you |
+## For the other systems
 
-## One click only
+- `World::first_hunt(classes)`: the valley, just out of the gate, with it laid.
+- `World::begin_first_hunt()`: lay it in a valley already under way. Its death
+  is cleared and the South Bank's gnawers are sent away (their hunt ends if it
+  is on). Nothing happens outside the valley. A world built afresh must be
+  asked again.
+- `World::first_hunt_won()`: **whether it is dead**, for whoever ends the hunt.
+  False until the frame it dies, true from then on.
+- `--first-hunt` (`?first-hunt`) starts the game there.
+- `bredfight --kind 65` fights it where it lies.
 
-Won and lost of the fights played, the middle time of the won ones in seconds,
-and health lost of 1000 (750 the Reaver). The scripted player presses one
-button, walks, jumps no walls, and dodges. Started 8, 16 and 24 m off. The
-Elementalist uses the Fire pillar (middle): her left click alone is the Fissure
-and hardly hurts anything.
+The gnawers stay away after it dies too: its carcass lies on their meadow.
 
-| Animal, health | Player | Champion | Reaver | Elementalist | Dual mage | Blood mage |
-| --- | --- | --- | --- | --- | --- | --- |
-| 30, as it is, of 24 | beginner | 24/0, 28 s, 366 | 23/1, 23 s, 344 | 24/0, 11 s, 105 | **5/19**, 80 s, 1000 | 24/0, 46 s, 500 |
-| | easy | 24/0, 13 s, 152 | 24/0, 12 s, 147 | 24/0, 10 s, 62 | 22/2, 37 s, 885 | 24/0, 21 s, 36 |
-| | regular | 24/0, 8 s, 104 | 24/0, 8 s, 70 | 24/0, 8 s, 44 | 24/0, 19 s, 468 | 24/0, 12 s, 0 |
-| **30, twice the health**, of 18 | beginner | 17/1, 52 s, 709 | 13/5, 45 s, 629 | 18/0, 15 s, 98 | **0/18** | 14/4, 84 s, 697 |
-| | easy | 18/0, 24 s, 198 | 18/0, 21 s, 203 | 18/0, 14 s, 73 | **1/17** | 18/0, 41 s, 89 |
-| | regular | 18/0, 13 s, 117 | 18/0, 13 s, 81 | 18/0, 13 s, 48 | 14/4, 37 s, 946 | 18/0, 23 s, 8 |
-| 4, as it is, of 24 | beginner | 24/0, 47 s, 287 | 13/11, 38 s, 559 | 24/0, 31 s, 179 | **1/21**, 111 s, 1000 | 23/1, 71 s, 365 |
-| | easy | 24/0, 20 s, 158 | 23/1, 17 s, 261 | 24/0, 28 s, 133 | 15/9, 60 s, 999 | 24/0, 29 s, 132 |
-| | regular | 24/0, 12 s, 57 | 24/0, 11 s, 84 | 24/0, 25 s, 59 | 24/0, 31 s, 746 | 24/0, 17 s, 9 |
+No bytes were added: the pool is 512 B and `World` 26048 B, as before. A
+frame with the animal awake costs about 3 microseconds more than the empty
+meadow (14.5 against 11.4). An ordinary valley, versus, the Underfall and the
+quarry run to the same state as before, frame for frame.
 
-- **No cavern animal lasts a minute against a regular player.** Twice the
-  health is my pick for row 30; at three times a beginner loses half as a
-  Champion, 15 of 18 as a Reaver and 13 of 18 as a Blood mage.
-- **Both must be met alone.** Company is what kills in the cavern
-  ([hunts-2026-12-24-people.md](hunts-2026-12-24-people.md)).
-- The Reaver has the thinnest margin, with three quarters of the health.
+## Fights (the whole class)
 
-## The Dual mage cannot be given one click as she stands
+`bredfight --kind 65 --by <level>`, no patch, 24 fights a cell (started 8, 16
+and 24 m off, eight seeds each). Won of 24, the middle time of the won ones,
+health lost of 1000 (750 the Reaver), flashes begun and landed a fight.
 
-Her left click fills one bar; with nothing to fill the other she burns, faster
-the longer she fights. Against four animals that never strike (rows 0, 1, 12
-and 13) a beginner with that one click lost 670 to 883 of 1000 health, all of
-it to herself. It is not the animal: no choice of first hunt mends it. Either
-her burn is off until she has her second click, or her first gift is both wing
-autos. That is Systems' and the owner's.
+| Player | Champion | Reaver | Elementalist | Blood mage | Dual mage |
+| --- | --- | --- | --- | --- | --- |
+| beginner | 23, 65 s, 517, 7.5/4.3 | 24, 52 s, 425, 6.2/3.5 | 24, **13 s**, 15, 1.4/0.1 | 24, 56 s, 276, 6.2/3.6 | 23, **71 s**, 737, 8.0/5.4 |
+| easy | 24, 28 s, 150, 3.3/1.2 | 24, 26 s, 140, 3.0/1.2 | 24, 10 s, 0, 1.2/0.0 | 24, 26 s, 38, 3.2/1.5 | 24, 33 s, 283, 3.9/2.7 |
+| normal | 24, 15 s, 30, 2.0/0.2 | 24, 14 s, 35, 2.0/0.3 | 24, 7 s, 0, 1.0/0.0 | 24, 16 s, 4, 2.2/0.5 | 24, 21 s, 90, 2.2/2.0 |
 
-## What this cannot say
+The same with `--walks` (never dodges): beginner 24, 24, 24, 24, 23 won, at
+66, 53, 13, 56 and 77 s. Dodging changes little: a beginner misses most of what
+begins.
 
-The players are scripts. The owner met row 4 and beat it, and has never pressed
-the dodge, so row 30 needs its key shown on the first flash ("Shift: dodge").
-Nobody has watched a newcomer fight either with one click. The runs use
-`tools/one-click.patch.txt` on 7bcccc61: `ONECLICK=left:0 HPX=20 bredfight`.
+The middle beginner takes 56 s. **The Elementalist is far from a minute** (13
+s: her fire is over in one or two flashes); the Dual mage is the slow one.
+
+### Health, and why it also rests
+
+A beginner's fights, won of 24 and the middle time of the won ones.
+
+| Health, rest after a flash | Champion | Reaver | Elementalist | Blood mage | Dual mage |
+| --- | --- | --- | --- | --- | --- |
+| 1x, none | 17, 29 s | 11, 21 s | 24, 5 s | 19, 29 s | 21, 34 s |
+| 2x, none | 2, 53 s | 0 | 24, 10 s | 9, 34 s | 0 |
+| 1.5x, 420 | 24, 38 s | 24, 33 s | 24, 7 s | 24, 31 s | 24, 48 s |
+| 2x, 420 | 24, 51 s | 24, 44 s | 24, 9 s | 24, 42 s | 23, 70 s |
+| **2.5x, 420** | 23, 65 s | 24, 52 s | 24, 13 s | 24, 56 s | 23, 71 s |
+| 3x, 480 | 24, 80 s | 22, 68 s | 24, 14 s | 24, 67 s | 22, 94 s |
+
+With no rest, the flashes follow each other almost without a pause, and no
+health gives a beginner nine in ten as every class. If seven seconds of
+standing still is too much, 2.5x with 360 frames keeps everyone but the Dual
+mage (18 of 24).
+
+## The ground
+
+The South Bank is flat only from about x 40 to 80, z -34 to -60. East of that
+it climbs the valley wall: the middle of the 110 m strip in the first hour's
+plan is 17 m up a slope no fighter can climb. The mark is on the flat part,
+52 m from the gate. Nothing else that would fight comes within 45 m of it
+(Riverside's herd is peaceful and 60 m off).
+
+## Pictures
+
+From the player's own camera, all with `--first-hunt`.
+
+- [From the yard](first-hunt/from_yard.jpg), just out of the gate: it can be
+  seen over the river, small (about 48 m).
+- [At 10 m](first-hunt/at_10m.jpg): purple and yellow, plain against the grass.
+- [Mid-warning](first-hunt/mid_warning.jpg): the gland lit and the ring of the
+  flash on the ground.
+
+## History: the candidates, one button
+
+**The owner changed the lesson on 2026-12-26** (`docs/world/first-hour/direction.md`
+at eba501d2 on `origin/claude/world-engagement-plan-x5amk6`): the player has the
+whole class at this hunt, not one button. These were the figures for one.
+
+Row 30 as it was (its whole kit), and row 4, the sail-backed ambusher, the
+second candidate. Won and lost of 24, one button, beginner:
+
+| Animal | Champion | Reaver | Elementalist | Dual mage | Blood mage |
+| --- | --- | --- | --- | --- | --- |
+| 30 | 24/0, 28 s | 23/1, 23 s | 24/0, 11 s | 5/19, 80 s | 24/0, 46 s |
+| 30, twice the health, of 18 | 17/1, 52 s | 13/5, 45 s | 18/0, 15 s | 0/18 | 14/4, 84 s |
+| 4 | 24/0, 47 s | 13/11, 38 s | 24/0, 31 s | 1/21, 111 s | 23/1, 71 s |
+
+The one-button patch is `tools/one-click.patch.txt`.

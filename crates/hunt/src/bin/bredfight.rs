@@ -280,7 +280,7 @@ fn main() {
         .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect())
         .unwrap_or(vec![24]);
     for kind in kinds {
-        let row = &sim::breed::bred::TABLE[kind];
+        let row = &sim::breed::bred::TABLE[sim::breed::world::row_of(kind)];
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
             for &standoff in &standoffs {
