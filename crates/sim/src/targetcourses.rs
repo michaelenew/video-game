@@ -73,6 +73,18 @@ const THROWN_AIR: Mark = Mark::of(Click::Middle, Use::Air);
 const TUMBLED: Mark = Mark::of(Click::Middle, Use::Takeoff);
 const WHIRLED: Mark = Mark::of(Click::Right, Use::Air);
 
+/// A tall one: seen over a wall.
+const fn post(marks: &'static [Mark], x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 40, z],
+        size: [90, 250],
+        marks,
+        blows: 1,
+        mend: 0,
+        wave: 0,
+    }
+}
+
 /// One blade, one blade, the cut.
 const fn marked(x: i32, z: i32) -> Target {
     Target {
@@ -204,8 +216,8 @@ pub static COURSES: [Course; 8] = [
             one(&[WHIRLED], -1100, 40, -200),
             one(&[WHIRLED], -850, 40, 200),
             // Behind the wall: the shadow's to reach.
-            one(&[BLADE], -340, 40, -600),
-            one(&[BLADE], -340, 40, -850),
+            post(&[BLADE], -340, -600),
+            post(&[BLADE], -340, -850),
             one(&[WHIRLED], 0, 40, -400),
         ],
         measured: 228,
