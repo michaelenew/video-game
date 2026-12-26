@@ -266,6 +266,15 @@ fn chosen_classes(opts: &platform::Options) -> [sim::Class; MAX_PLAYERS] {
     std::array::from_fn(|i| if i < played { named[i] } else { named[0] })
 }
 
+/// **The crew a film is taken of** (`SHOT_CREW=champion,reaver,...`, a
+/// capture hook): five classes for `--quarry --crew`, the ones that move in
+/// their own order for any not named.
+fn filmed_crew() -> [sim::Class; 5] {
+    let asked = platform::env("SHOT_CREW").unwrap_or_default();
+    let mut names = asked.split(',');
+    sim::class::MOVERS.map(|own| names.next().and_then(parse_class).unwrap_or(own))
+}
+
 /// **How many play** (`--players`, `?players=` in a link): two to four. More
 /// than two is a room of friends on other machines -- one keyboard drives two
 /// seats -- and every one of them is seated from the first frame.
@@ -302,7 +311,7 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
         if opts.flag("--crew") {
-            return World::quarry_hunt(sim::class::MOVERS, standoff.unwrap_or(24), 1);
+            return World::quarry_hunt(filmed_crew(), standoff.unwrap_or(24), 1);
         }
         let mut w = World::quarry_hunt(chosen_classes(opts), standoff.unwrap_or(24), 1);
         // Alone with it: player two is out, as the hunter's fights are.

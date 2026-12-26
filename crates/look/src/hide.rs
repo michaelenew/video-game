@@ -161,88 +161,114 @@ impl Carapace {
 // The quarry's tail
 // ---------------------------------------------------------------------------
 
-/// **The one colour the quarry's tail is named for** (sRGB): an old plum
-/// brown. Away from the raw red of a socket, and away from any ground it
-/// fights on.
-pub const QUARRY: Rgb = [0.50, 0.33, 0.39];
+/// **The one colour the quarry's tail is named for** (sRGB): a dark umber, as
+/// old horn that has lain in the ground.
+pub const QUARRY: Rgb = [0.36, 0.24, 0.17];
 
 /// The earth it comes up out of, and what clings to it.
-pub const EARTH: Rgb = [0.56, 0.43, 0.23];
+pub const EARTH: Rgb = [0.53, 0.36, 0.16];
+
+/// **The three lightnesses it is read by** (Oklab): its back, its flank and
+/// its belly. A step between each that is still there with no colour at all.
+const BACK: f32 = 0.21;
+const FLANK: f32 = 0.52;
+const BELLY: f32 = 0.78;
 
 /// What a piece of the tail's armour or skin is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tailpiece {
     /// The plate on its back.
     Back,
-    /// A plate down a flank; `low` is which way along the plate's width is
-    /// toward the ground, one or less one.
-    Flank { low: i8 },
+    /// A plate down a flank.
+    Flank,
     /// The hide the plates lie on, all round.
     Core,
-    /// The keel on a back plate.
+    /// The knob of ridge on a back plate.
     Keel,
     /// The socket where a plate has come off.
     Socket,
 }
 
-/// **The colour at a point of the tail**, sRGB. The point is on a piece's own
-/// box, each of `x`, `y`, `z` from -0.5 to 0.5: `x` toward the tip, `y` out
-/// from the body (up, on the core), `z` across. `u` is how far along the tail
-/// the piece is, 0 at the root and 1 at the tip, and `grit` a noise, 0 to 1.
-pub fn tail(part: Tailpiece, x: f32, y: f32, z: f32, u: f32, grit: f32) -> Rgb {
-    let h = Hide::of(QUARRY);
-    let c = Carapace::of(QUARRY, [0.80, 0.07, 0.05]);
-    // Toward the tip it hardens: darker, and its edges paler, as horn is.
+/// **Which flat of a piece**: a piece is cut into flats, each one colour, so
+/// that where two meet is a sharp line.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Facet {
+    /// The broad face of a plate; the top of the hide under it.
+    Face,
+    /// The end of a plate that lies under the one before it.
+    Tuck,
+    /// A bevelled edge, and the upright side under it.
+    Bevel,
+    Wall,
+    /// The thin line rubbed bright: along a keel, and along the edge of a
+    /// flank that drags on the ground.
+    Worn,
+    /// A line of growth, across a plate.
+    Growth,
+    /// The split in a cracked plate, and the fresh horn at its lips.
+    Break,
+    Lip,
+    /// The belly, its two broad bands.
+    Under,
+    Band,
+}
+
+/// **The colour of one flat of the tail**, sRGB. `u` is how far along the tail
+/// its piece is, 0 at the root and 1 at the tip, and `grit` a noise, 0 to 1.
+pub fn tail(part: Tailpiece, facet: Facet, u: f32, grit: f32) -> Rgb {
+    let named = Lch::of(QUARRY);
+    let horn = |l: f32, c: f32| Lch { l, c, ..named }.rgb();
+    // Toward the tip it hardens: darker.
     let tip = smooth(0.45, 1.0, u);
-    let mut out = match part {
-        Tailpiece::Back | Tailpiece::Flank { .. } => {
-            let face = match part {
-                Tailpiece::Back => mix(h.back, h.flank, smooth(0.1, 0.4, z.abs()) * 0.6),
-                _ => mix(h.flank, h.back, 0.35),
-            };
-            let mut face = mix(face, c.horn_root, tip * 0.55);
-            // Two lines of growth across it, and worn pale along its middle.
-            let ring = (1.0 - smooth(0.0, 0.07, (x + 0.16).abs()))
-                .max(1.0 - smooth(0.0, 0.07, (x - 0.08).abs()));
-            face = mix(face, h.crease, ring * 0.6);
-            face = mix(face, h.ridge, (1.0 - smooth(0.0, 0.2, z.abs())) * 0.2);
-            // Its root end lies in the shade of the plate over it.
-            face = mix(face, h.crease, smooth(-0.22, -0.46, x) * 0.85);
-            // Its free edge, toward the tip, catches the light.
-            let lit = smooth(0.2, 0.34, x) * smooth(-0.1, 0.25, y);
-            face = mix(face, mix(h.ridge, c.horn_tip, 0.35 + 0.35 * tip), lit);
-            // Its lower rim is worn and dirty.
-            let low = match part {
-                Tailpiece::Flank { low } => smooth(0.18, 0.42, z * low as f32),
-                _ => smooth(0.34, 0.48, z.abs()),
-            };
-            let grime = mix(h.crease, EARTH, 0.35 + 0.45 * grit);
-            mix(face, grime, low * (0.6 + 0.4 * grit))
-        }
-        Tailpiece::Core => {
-            // The belly, pale and crossed with the seams of its own scales:
-            // what comes round when it rolls.
-            let belly = smooth(-0.05, -0.34, y);
-            let skin = mix(h.crease, h.flank, smooth(0.45, -0.05, y) * 0.5);
-            let seam = 1.0 - smooth(0.0, 0.06, ((x * 3.0).rem_euclid(1.0) - 0.5).abs());
-            let pale = mix(h.belly, h.crease, seam * 0.4);
-            mix(skin, pale, belly)
-        }
-        Tailpiece::Keel => mix(c.horn_root, c.horn_tip, smooth(-0.3, 0.5, x) * 0.7),
-        Tailpiece::Socket => {
-            // Raw all over, dark at its torn rim and wet in the middle.
-            let raw = [0.86, 0.09, 0.05];
-            let torn = smooth(0.24, 0.46, z.abs()).max(smooth(0.3, 0.48, x.abs()));
-            let mut face = mix(raw, [0.36, 0.02, 0.04], torn);
-            face = mix(face, [0.98, 0.34, 0.22], smooth(0.62, 0.9, grit) * 0.6);
-            return face;
-        }
+    let back = horn(BACK - 0.03 * tip, 0.032);
+    let flank = horn(FLANK - 0.06 * tip, 0.055);
+    let belly = Lch::new(BELLY, 0.03, 0.21).rgb();
+    if part == Tailpiece::Socket {
+        let raw = [0.86, 0.09, 0.05];
+        let torn = [0.36, 0.02, 0.04];
+        return match facet {
+            Facet::Bevel | Facet::Tuck => torn,
+            _ => mix(raw, [0.98, 0.34, 0.22], smooth(0.62, 0.9, grit) * 0.6),
+        };
+    }
+    let base = match part {
+        Tailpiece::Back | Tailpiece::Keel => back,
+        _ => flank,
     };
-    // Earth on it where it came out of the ground.
-    let buried = smooth(0.5, 0.05, u);
-    let clod = smooth(0.85 - 0.55 * buried, 1.0 - 0.55 * buried, grit);
-    out = mix(out, EARTH, clod * buried);
-    let k = 0.9 + 0.2 * grit;
+    let light = |by: f32| {
+        let of = Lch::of(base);
+        Lch { l: of.l + by, ..of }.rgb()
+    };
+    let crease = horn(0.16, 0.025);
+    let mut out = match (part, facet) {
+        (Tailpiece::Core, Facet::Under) => belly,
+        (Tailpiece::Core, Facet::Band) => mix(belly, flank, 0.14),
+        (Tailpiece::Core, Facet::Bevel) => mix(belly, flank, 0.45),
+        (Tailpiece::Core, Facet::Wall) => mix(crease, flank, 0.4),
+        (Tailpiece::Core, _) => crease,
+        (_, Facet::Worn) => light(0.16),
+        (_, Facet::Lip) => Lch::new(0.68, 0.06, 0.2).rgb(),
+        (_, Facet::Break) => [0.07, 0.02, 0.02],
+        (_, Facet::Growth) => light(-0.06),
+        (_, Facet::Tuck) => light(-0.09),
+        (_, Facet::Bevel) => light(0.05),
+        (_, Facet::Wall) => light(-0.05),
+        _ => base,
+    };
+    // Earth where it came out of the ground: packed into the hide between the
+    // plates, and up the lower parts of them.
+    let buried = smooth(0.5, 0.08, u);
+    let takes = match (part, facet) {
+        (Tailpiece::Core, Facet::Face | Facet::Tuck | Facet::Wall) => 1.0,
+        (Tailpiece::Core, _) => 0.75,
+        (_, Facet::Tuck | Facet::Wall) => 1.0,
+        (Tailpiece::Flank, Facet::Bevel) => 0.8,
+        (Tailpiece::Flank, _) => 0.45,
+        _ => 0.25,
+    };
+    let clod = smooth(0.95, 0.7, grit + 1.0 - 1.3 * takes * buried);
+    out = mix(out, EARTH, clod);
+    let k = 0.93 + 0.14 * grit;
     [out[0] * k, out[1] * k, out[2] * k]
 }
 
@@ -281,17 +307,19 @@ mod tests {
     }
 
     #[test]
-    fn the_tails_socket_and_plates_and_belly_are_told_apart() {
-        let at = |part, x, y, z| Lch::of(tail(part, x, y, z, 0.6, 0.4));
-        let plate = at(Tailpiece::Back, 0.0, 0.5, 0.0);
-        let socket = at(Tailpiece::Socket, 0.0, 0.5, 0.0);
-        assert!(socket.c > plate.c + 0.1, "{socket:?} {plate:?}");
-        // A plate has a lit edge at its free end, and a shaded root end.
-        assert!(at(Tailpiece::Back, 0.45, 0.4, 0.0).l > plate.l + 0.15);
-        assert!(at(Tailpiece::Back, -0.48, 0.4, 0.0).l < plate.l);
-        // The belly is far paler than the back, so a roll shows.
-        let belly = at(Tailpiece::Core, 0.0, -0.5, 0.0);
-        assert!(belly.l > plate.l + 0.2, "{belly:?} {plate:?}");
+    fn the_tails_back_flank_and_belly_step_apart_without_their_colour() {
+        let at = |part, facet| Lch::of(tail(part, facet, 0.6, 0.5));
+        let back = at(Tailpiece::Back, Facet::Face);
+        let flank = at(Tailpiece::Flank, Facet::Face);
+        let belly = at(Tailpiece::Core, Facet::Under);
+        assert!(flank.l > back.l + 0.12, "{flank:?} {back:?}");
+        assert!(belly.l > flank.l + 0.2, "{belly:?} {flank:?}");
+        // Its bands are quiet, its socket is not.
+        assert!((belly.l - at(Tailpiece::Core, Facet::Band).l).abs() < 0.08);
+        assert!(at(Tailpiece::Socket, Facet::Face).c > back.c + 0.1);
+        // A crack is dark between pale lips.
+        let lip = at(Tailpiece::Back, Facet::Lip);
+        assert!(lip.l > at(Tailpiece::Back, Facet::Break).l + 0.4);
     }
 
     #[test]

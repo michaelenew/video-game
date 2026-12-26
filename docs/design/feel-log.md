@@ -11989,37 +11989,48 @@ hunter's fight is the same to the bit.
 start of the swing: five regulars on the flat fell from 42 to 31, since the low
 tail struck in frames 3 to 10 where the high one had passed over.
 
-**In pictures** (`roll_film.mp4`, `roll_sheet.jpg`; the fighter's camera, then
-the side). From the side the plates come round and the pale belly shows as it
-crosses. During the gathering it reads less strongly: the dark gaps and flanks
-turn toward you, and there is no sound. From the fighter's camera in this
-scene, another effect stands in front of the root for much of it.
+**In pictures** (`roll_film.mp4`, `roll_sheet.jpg`; a fighter
+standing on the side it goes to, then the side; no Elementalist, whose fire
+stood in front of it before). With the second skin's pale belly the gathering reads plainly:
+the back turns away, the belly comes round to face whoever it will land on, and
+it lifts clear of the ground with daylight under it. The pose was left as it was.
+The scene is laid for the camera (the tail put down and four stood at it); the
+roll itself is the game's.
 
 **Verdict** open; not played by a hand.
 
 ## 2026-12-26: the quarry's tail has a skin
 
-**The fault.** Flat dark plum boxes over dark brown.
+**The fault.** Flat dark plum boxes over dark brown. A first skin over that
+(soft rounded plates, pinkish, with pale stripes along them) read as padded
+satin cushions and not as armour.
 
-**What it is now.** One colour (`look::hide::QUARRY`) gives the hide
-(`look::hide::tail`): back darker, belly pale and crossed with seams, each back
-and flank plate a scute thicker and rounded at its free end, lying a little over
-the next, with two lines of growth, a lit edge, a shaded root and a dirty lower
-rim; harder and darker toward the tip; earth near the root. A cracked piece is
-dimmed and crazed pale; a socket is raw red with a torn dark rim. Painted into
-the vertices at startup. The spines are drawn lower, so that no fin looks as if
-it could be hit. Nothing in the simulation changed.
+**What it is now.** Old horn. Each back and flank plate is a slab cut in flat
+facets with their own flat normals: a keel, bevelled edges, a V trailing edge
+standing over the plate behind, chipped in two places that differ piece to
+piece, one faint growth line across it. The keel, the trailing bevel and the
+edge of a flank that drags are rubbed lighter. One colour (`look::hide::QUARRY`,
+a dark umber) gives three lightnesses: back darkest, flank middle, belly pale
+in two broad quiet bands. Earth is packed between the plates and up the lower
+parts near the root. Matt: no sheen. A cracked plate is split across, its far
+half dropped, dark between pale lips, its edge badly chipped, with thin pale
+scratches over it; a socket is raw red with a torn dark rim. All in the meshes
+made at startup, in the material type it had. Nothing in the simulation changed.
 
-**Tried.** Plates of the hide's own colour, and plates of pale stone
-(`Carapace::stone`). The stone read as rock, hid the white crack seams and left
-the belly no paler than the back, so a roll did not show: dropped. A redder
-named colour (0.56, 0.29, 0.33) was too near the raw socket: dropped. The
-rounded box the rest of the game draws had too few points to paint a line on a
-plate, so a piece has its own box, cut closer.
+**Tried and dropped.**
+- Soft rounded boxes with smooth shading: cushions. The sheen and the fine
+  stripes along the plates were what made it satin.
+- Plates of pale stone: rock, not an animal, and the belly no paler than the back.
+- A redder named colour: too near the raw socket.
+- A crocodile's squared plate with the same facets: close, but at 20 m one
+  plate ran into the next. The pointed, pangolin's one was kept.
+- A brighter worn line the whole length of a flank plate: read as piping.
 
-**Not right yet.** The plates look soft and smooth, more cushion than horn. The
-belly's stripes are bold. The lit edge is hard to see past 20 m, and the earth
-at the root is faint. Judged on the High Plane's light only, not in the dark of
-the Underfall.
+**Not right yet.** On screen the sun decides more than the paint does: a sunlit
+back reads lighter than a flank in shade, and a tail wholly in shade is very
+dark, its back and flank hardly told apart. Past 25 m a cracked plate is told by
+its pale lips and little else. The earth on the tail is faint; it is the clods
+round the root that show. Judged in the High Plane's light only, not in the
+dark of the Underfall.
 
 **Verdict** open; not played by a hand.

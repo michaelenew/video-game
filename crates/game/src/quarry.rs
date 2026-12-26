@@ -4,10 +4,10 @@
 //! As the bred creatures are (`crate::wild`), the body drawn is the body
 //! fought: the simulation's own boxes, moved each frame, and **the armour is
 //! what is seen**: a back plate and a plate down each flank of every piece,
-//! each a scute whose free end stands over the one after it, on a hide that is
-//! pale underneath. Every colour of it is `look::hide`'s, painted into the
-//! vertices here at startup. A cracked piece is darkened and crazed pale on
-//! all three plates; one whose plate is off is raw red all round, which is
+//! each a flat-cut scute whose chipped trailing edge stands over the one after
+//! it, on a hide that is pale underneath. Every colour of it is
+//! `look::hide`'s, painted into the vertices here at startup. A cracked
+//! piece's three plates are split across, darkened and scratched pale; one whose plate is off is raw red all round, which is
 //! told from any side. The ground works before the tail comes out of it and stays thrown up
 //! round its root, and a ring of dust stands where a slam's shake reaches, on
 //! the frame it strikes: a blow with nothing to see is one nobody can answer.
@@ -23,9 +23,9 @@
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
-use bevy::render::mesh::{Indices, PrimitiveTopology};
+use bevy::render::mesh::PrimitiveTopology;
 use bevy::render::view::VisibilitySystems;
-use look::hide::{self, Tailpiece};
+use look::hide::{self, Facet, Tailpiece};
 use sim::beast::MAX_PARTS;
 use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
 use sim::breed::world::{self, Live, PartBox};
@@ -84,8 +84,9 @@ pub struct Paints {
 #[derive(Resource)]
 pub struct Shapes {
     core: Vec<Handle<Mesh>>,
-    back: Vec<Handle<Mesh>>,
-    flank: Vec<[Handle<Mesh>; 2]>,
+    /// Whole, and cracked.
+    back: Vec<[Handle<Mesh>; 2]>,
+    flank: Vec<[[Handle<Mesh>; 2]; 2]>,
     socket: Handle<Mesh>,
     keel: Handle<Mesh>,
 }
@@ -110,77 +111,63 @@ fn grit(p: Vec3, seed: u32) -> f32 {
     w(w(at(0, 0), at(1, 0), t.y), w(at(0, 1), at(1, 1), t.y), t.z)
 }
 
-/// Where a face of a piece is cut, each way: closer at its edges, and where
-/// the paint has a line to draw.
-const CUTS: [f32; 17] = [
-    -0.5, -0.47, -0.42, -0.34, -0.25, -0.16, -0.08, -0.04, 0.0, 0.04, 0.08, 0.16, 0.27, 0.34, 0.42,
-    0.47, 0.5,
+/// The columns a scute is cut into across, and how high its top stands at
+/// each, of a box a unit across: bevelled edges, two flat faces and a keel.
+const COLUMNS: [(f32, f32); 11] = [
+    (-0.5, -0.08),
+    (-0.465, 0.01),
+    (-0.38, 0.22),
+    (-0.2, 0.28),
+    (-0.045, 0.34),
+    (0.0, 0.54),
+    (0.045, 0.34),
+    (0.2, 0.28),
+    (0.38, 0.22),
+    (0.465, 0.01),
+    (0.5, -0.08),
 ];
-/// How round its edges are, of its width.
-const ROUND: f32 = 0.16;
 
-/// **A box a unit across with round edges, cut finely enough to be painted**:
-/// its points and its triangles.
-fn cut_box() -> (Vec<[f32; 3]>, Vec<u32>) {
-    let (mut at, mut tris) = (Vec::new(), Vec::new());
-    let inner = 0.5 - ROUND;
-    for axis in 0..3 {
-        for side in [-1.0f32, 1.0] {
-            let first = at.len() as u32;
-            let row = CUTS.len() as u32;
-            for a in CUTS {
-                for b in CUTS {
-                    let mut p = [0.0; 3];
-                    p[axis] = 0.5 * side;
-                    p[(axis + 1) % 3] = a;
-                    p[(axis + 2) % 3] = b;
-                    let p = Vec3::from_array(p);
-                    let core = p.clamp(Vec3::splat(-inner), Vec3::splat(inner));
-                    at.push((core + (p - core).normalize_or_zero() * ROUND).to_array());
-                }
-            }
-            for i in 0..row - 1 {
-                for j in 0..row - 1 {
-                    let a = first + i * row + j;
-                    let (b, c, d) = (a + row, a + row + 1, a + 1);
-                    // Wound to face out.
-                    match side > 0.0 {
-                        true => tris.extend([a, b, c, a, c, d]),
-                        false => tris.extend([a, c, b, a, d, c]),
-                    }
-                }
-            }
+/// One ring of a piece: its points across, `[x, y, z]`.
+type Ring = Vec<[f32; 3]>;
+
+/// **A piece from its rings**, front to rear, each a loop going up its near
+/// side, over the top and back underneath. Every triangle has its own points,
+/// so each is flat and the line where two meet is sharp. `facet` says which
+/// flat lies between ring `i` and the next, from point `j` to the next.
+fn faceted(
+    part: Tailpiece,
+    rings: &[Ring],
+    facet: impl Fn(usize, usize) -> Facet,
+    u: f32,
+    seed: u32,
+) -> Mesh {
+    let (mut at, mut colours) = (Vec::new(), Vec::new());
+    let mut triangle = |p: [[f32; 3]; 3], of: Facet| {
+        let middle = (Vec3::from(p[0]) + Vec3::from(p[1]) + Vec3::from(p[2])) / 3.0;
+        for q in p {
+            let n = grit(Vec3::from(q).lerp(middle, 0.3) * 5.0, seed);
+            let [r, g, b] = hide::tail(part, of, u, n);
+            at.push(q);
+            colours.push(Color::srgb(r, g, b).to_linear().to_f32_array());
+        }
+    };
+    let n = rings[0].len();
+    for i in 0..rings.len() - 1 {
+        for j in 0..n {
+            let k = (j + 1) % n;
+            let (a, b, c, d) = (rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]);
+            triangle([a, b, d], facet(i, j));
+            triangle([b, c, d], facet(i, j));
         }
     }
-    (at, tris)
-}
-
-/// **One piece's mesh**, a unit across: a soft box, shaped as a scute if it is
-/// armour -- thicker toward its free end, which is rounded -- and painted.
-fn shaped(part: Tailpiece, u: f32, seed: u32) -> Mesh {
-    let scute = matches!(part, Tailpiece::Back | Tailpiece::Flank { .. });
-    let (mut at, tris) = cut_box();
-    let mut colours = Vec::with_capacity(at.len());
-    for p in &mut at {
-        let [x, y, z] = *p;
-        let n = grit(Vec3::from_array(*p) * 6.0, seed);
-        let [r, g, b] = hide::tail(part, x, y, z, u, n);
-        colours.push(Color::srgb(r, g, b).to_linear().to_f32_array());
-        if scute {
-            let toward = x + 0.5;
-            // Its underside stays flat on the body.
-            if y > 0.0 {
-                p[1] = y * (0.66 + 0.5 * toward);
-            }
-            let round = ((x - 0.2) / 0.3).clamp(0.0, 1.0);
-            p[2] = z * (1.0 - 0.3 * round * round);
-            p[0] = x * LAPS;
-        }
-        if part == Tailpiece::Keel {
-            // A low ridge, narrow along its top, and drawn lower than its
-            // box: a tall fin would look like something to be hit by.
-            p[1] = y * 0.6 - 0.2;
-            p[2] = z * (0.7 - y).min(1.0);
+    // The two ends.
+    for (ring, rear) in [(&rings[0], false), (&rings[rings.len() - 1], true)] {
+        let sum: Vec3 = ring.iter().map(|p| Vec3::from(*p)).sum();
+        let middle = (sum / n as f32).to_array();
+        for j in 0..n {
+            let (a, b) = (ring[j], ring[(j + 1) % n]);
+            let of = if rear { Facet::Wall } else { Facet::Tuck };
+            triangle(if rear { [middle, a, b] } else { [middle, b, a] }, of);
         }
     }
     let mut mesh = Mesh::new(
@@ -188,10 +175,127 @@ fn shaped(part: Tailpiece, u: f32, seed: u32) -> Mesh {
         RenderAssetUsages::default(),
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
-    .with_inserted_indices(Indices::U32(tris));
-    mesh.compute_smooth_normals();
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+    mesh.compute_flat_normals();
     mesh
+}
+
+/// **A scute**: a slab with a keel along it and bevelled edges, thin where it
+/// tucks under the one before and thick at its trailing edge, which is chipped
+/// differently on each piece. `low` is which side of it drags on the ground,
+/// one or less one, nought for neither. A cracked one is split across, its far
+/// half dropped, and chipped far more.
+fn scute(part: Tailpiece, low: i8, cracked: bool, u: f32, seed: u32) -> Mesh {
+    let luck = |k: u32| grit(Vec3::new(k as f32 * 7.3, 0.5, 0.5), seed);
+    // How far short of the box's end its trailing edge is, at each column.
+    let mut short = COLUMNS.map(|(z, _)| 0.42 * (2.0 * z.abs()));
+    let chips = if cracked { 5 } else { 2 };
+    for k in 0..chips {
+        let column = [2, 3, 4, 6, 7, 8, 1, 9][(luck(k) * 7.99) as usize];
+        short[column] += 0.08 + 0.09 * luck(k + 20);
+    }
+    // Where the split crosses each column.
+    let split: [f32; 11] =
+        std::array::from_fn(|j| -0.06 + 0.2 * (luck(40 + j as u32) - 0.5) + 0.01 * j as f32);
+    // Each ring at a column: where along, and how much of the full height.
+    let along = |ring: usize, j: usize| -> (f32, f32) {
+        let rear = 0.5 - short[j];
+        let cut = split[j];
+        match (cracked, ring) {
+            (_, 0) => (-0.5, 0.25),
+            (_, 1) => (-0.34, 0.55),
+            (false, 2) => (rear - 0.3, 0.88),
+            (false, 3) => (rear - 0.27, 0.89),
+            (false, 4) => (rear - 0.08, 1.0),
+            (false, _) => (rear, 0.74),
+            (true, 2) => (cut - 0.085, 0.88),
+            (true, 3) => (cut - 0.04, 0.84),
+            (true, 4) => (cut, 0.38),
+            (true, 5) => (cut + 0.04, 0.7),
+            (true, 6) => (cut + 0.085, 0.74),
+            (true, 7) => (rear - 0.08, 0.82),
+            (true, _) => (rear, 0.6),
+        }
+    };
+    let rings: Vec<Ring> = (0..if cracked { 9 } else { 6 })
+        .map(|i| {
+            let mut ring = vec![[along(i, 0).0 * LAPS, -0.5, -0.5]];
+            ring.extend(COLUMNS.iter().enumerate().map(|(j, &(z, top))| {
+                let (x, high) = along(i, j);
+                [x * LAPS, -0.5 + (top + 0.5) * high, z]
+            }));
+            ring.push([along(i, 10).0 * LAPS, -0.5, 0.5]);
+            ring
+        })
+        .collect();
+    // `j` is the column a flat starts at, one on; its sides and under are
+    // outside the columns.
+    let facet = move |i: usize, j: usize| match (1..11).contains(&j).then(|| j - 1) {
+        None => Facet::Wall,
+        // Along the keel, and the edge that drags.
+        Some(4 | 5) if !cracked && i >= 1 => Facet::Worn,
+        Some(0) if low < 0 && i >= 2 => Facet::Worn,
+        Some(9) if low > 0 && i >= 2 => Facet::Worn,
+        Some(_) if cracked && (i == 3 || i == 4) => Facet::Break,
+        Some(_) if cracked && (i == 2 || i == 5) => Facet::Lip,
+        Some(0 | 1 | 8 | 9) => Facet::Bevel,
+        Some(_) if i == 0 => Facet::Tuck,
+        Some(_) if !cracked && i == 2 => Facet::Growth,
+        // The bevel of its trailing edge, rubbed bright.
+        Some(_) if i == if cracked { 7 } else { 4 } => Facet::Worn,
+        Some(_) => Facet::Face,
+    };
+    faceted(part, &rings, facet, u, seed)
+}
+
+/// **The hide under the plates**: eight flats round, drawn in at each end so
+/// that a piece and the next have a crease between them.
+fn underhide(part: Tailpiece, u: f32, seed: u32) -> Mesh {
+    const ROUND: [(f32, f32); 8] = [
+        (-0.28, -0.5),
+        (-0.5, -0.22),
+        (-0.5, 0.25),
+        (-0.3, 0.5),
+        (0.3, 0.5),
+        (0.5, 0.25),
+        (0.5, -0.22),
+        (0.28, -0.5),
+    ];
+    let rings: Vec<Ring> = [
+        (-0.5, 0.86),
+        (-0.42, 1.0),
+        (-0.03, 1.0),
+        (0.03, 0.97),
+        (0.42, 1.0),
+        (0.5, 0.86),
+    ]
+    .iter()
+    .map(|&(x, wide)| ROUND.map(|(z, y)| [x, y * wide, z * wide]).to_vec())
+    .collect();
+    let facet = |i: usize, j: usize| match j {
+        0 | 6 => Facet::Bevel,
+        1 | 5 => Facet::Wall,
+        2 | 4 => Facet::Tuck,
+        3 => Facet::Face,
+        _ if i < 2 => Facet::Under,
+        _ => Facet::Band,
+    };
+    faceted(part, &rings, facet, u, seed)
+}
+
+/// **The knob of ridge on a back plate**, drawn lower than its box: a tall fin
+/// would look like something to be hit by.
+fn keel(u: f32, seed: u32) -> Mesh {
+    let rings: Vec<Ring> = [(-0.5, -0.3), (0.1, 0.1), (0.5, -0.1)]
+        .iter()
+        .map(|&(x, high)| {
+            [(-0.5, -0.5), (-0.1, high), (0.1, high), (0.5, -0.5)]
+                .map(|(z, y): (f32, f32)| [x, y, z])
+                .to_vec()
+        })
+        .collect();
+    let facet = |_, j| if j == 1 { Facet::Worn } else { Facet::Face };
+    faceted(Tailpiece::Keel, &rings, facet, u, seed)
 }
 
 /// Each piece's faintness, and the frame it was last moved on.
@@ -231,8 +335,10 @@ fn setup(
                 } else {
                     AlphaMode::Opaque
                 },
-                perceptual_roughness: 0.85,
-                reflectance: 0.2,
+                // Old horn and earth: matt, with no sheen to soften a
+                // flat into a cushion.
+                perceptual_roughness: 1.0,
+                reflectance: 0.02,
                 ..default()
             }))
         })
@@ -242,9 +348,9 @@ fn setup(
     let white = [1.0; 3];
     // The meshes carry the colour; the paint only dims a cracked plate and
     // lets a little of the hide's own colour show in the dark.
-    let glow = lit(hide::QUARRY, 0.3);
+    let glow = lit(hide::QUARRY, 0.22);
     let plate = paint(white, glow);
-    let cracked = paint([0.56, 0.5, 0.5], lit(glow, 0.4));
+    let cracked = paint([0.78, 0.74, 0.72], lit(glow, 0.5));
     let core = paint(white, glow);
     let bone = paint(white, glow);
     let raw = paint(white, [0.5, 0.04, 0.03]);
@@ -258,15 +364,31 @@ fn setup(
     let dust = paint(c, g);
     let cube = meshes.add(crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None));
     let along = |n: usize| (n as f32 + 0.5) / PLATES as f32;
-    let mut mesh = |part, n: usize, salt: u32| meshes.add(shaped(part, along(n), n as u32 + salt));
+    let back = (0..PLATES)
+        .map(|n| {
+            [false, true].map(|cracked| {
+                meshes.add(scute(Tailpiece::Back, 0, cracked, along(n), n as u32 + 20))
+            })
+        })
+        .collect();
+    let flank = (0..PLATES)
+        .map(|n| {
+            [-1i8, 1].map(|low| {
+                [false, true].map(|cracked| {
+                    let seed = n as u32 + if low < 0 { 40 } else { 60 };
+                    meshes.add(scute(Tailpiece::Flank, low, cracked, along(n), seed))
+                })
+            })
+        })
+        .collect();
     let shapes = Shapes {
-        core: (0..PLATES).map(|n| mesh(Tailpiece::Core, n, 0)).collect(),
-        back: (0..PLATES).map(|n| mesh(Tailpiece::Back, n, 20)).collect(),
-        flank: (0..PLATES)
-            .map(|n| [-1, 1].map(|low| mesh(Tailpiece::Flank { low }, n, 40)))
+        core: (0..PLATES)
+            .map(|n| meshes.add(underhide(Tailpiece::Core, along(n), n as u32)))
             .collect(),
-        socket: mesh(Tailpiece::Socket, PLATES / 2, 60),
-        keel: mesh(Tailpiece::Keel, PLATES / 2, 80),
+        back,
+        flank,
+        socket: meshes.add(underhide(Tailpiece::Socket, 0.5, 80)),
+        keel: meshes.add(keel(0.5, 81)),
     };
     let disc = meshes.add(Cylinder::new(1.0, 1.0).mesh().resolution(32));
     let shake = t::quarry_shock().to_f32_for_render();
@@ -289,10 +411,10 @@ fn setup(
         // the spines last.
         let (mesh, material) = match i {
             _ if i < PLATES => (&shapes.core[i], &core),
-            _ if i < 2 * PLATES => (&shapes.back[i - PLATES], &plate),
+            _ if i < 2 * PLATES => (&shapes.back[i - PLATES][0], &plate),
             _ if i < quarry::BOXES - 4 => {
                 let k = i - 2 * PLATES;
-                (&shapes.flank[k / 2][k % 2], &plate)
+                (&shapes.flank[k / 2][k % 2][0], &plate)
             }
             _ => (&shapes.keel, &bone),
         };
@@ -301,7 +423,7 @@ fn setup(
     for (n, flanks) in shapes.flank.iter().enumerate() {
         if n >= PLATES / 2 {
             for (side, mesh) in flanks.iter().enumerate() {
-                spawn(mesh, &plate[0], Part::Flank(n, side));
+                spawn(&mesh[0], &plate[0], Part::Flank(n, side));
             }
         }
         for face in 0..FACES {
@@ -490,6 +612,7 @@ fn place(
     let middle = Vec3::new(tip.x, root.y, tip.z);
     let reach = t::quarry_shock().to_f32_for_render();
     let gone = |n: usize| tail.plate(n) == Plate::Off;
+    let split = |n: usize| (tail.plate(n) == Plate::Cracked) as usize;
     let armour = |n: usize| match tail.plate(n) {
         Plate::Cracked => &paints.cracked[level(n)],
         _ => &paints.plate[level(n)],
@@ -499,6 +622,11 @@ fn place(
         let mut wear = |want: &Handle<SkinMaterial>| {
             if material.0 != *want {
                 material.0 = want.clone();
+            }
+        };
+        let mut shaped = |want: &Handle<Mesh>| {
+            if mesh.0 != *want {
+                mesh.0 = want.clone();
             }
         };
         let next = match *part {
@@ -512,18 +640,18 @@ fn place(
                         false => (&shapes.core[i], &paints.core),
                     };
                     wear(&paint[level(i)]);
-                    if mesh.0 != *shape {
-                        mesh.0 = shape.clone();
-                    }
+                    shaped(shape);
                     // Seen through, the core is left out under its plates:
                     // one coat over another is a wall again.
                     off = !gone(i) && level(i) > 1;
                 } else if i < 2 * PLATES {
                     wear(armour(i - PLATES));
+                    shaped(&shapes.back[i - PLATES][split(i - PLATES)]);
                 } else if i < quarry::BOXES - 4 {
                     let n = (i - 2 * PLATES) / 2;
                     off = gone(n);
                     wear(armour(n));
+                    shaped(&shapes.flank[n][i % 2][split(n)]);
                 } else {
                     wear(&paints.bone[level([1, 4, 7, 10][i - (quarry::BOXES - 4)])]);
                 }
@@ -531,6 +659,7 @@ fn place(
             }
             Part::Flank(n, side) => {
                 wear(armour(n));
+                shaped(&shapes.flank[n][side][split(n)]);
                 (!under && !gone(n)).then(|| at(&flank(n, side)))
             }
             Part::Seam(n, face, k) => (!under && tail.plate(n) == Plate::Cracked).then(|| {
@@ -547,9 +676,9 @@ fn place(
                 let step = k as f32 - 1.0;
                 let lean = if k == 1 { -1.0 } else { 1.0 };
                 b.translation +=
-                    b.rotation * Vec3::new(step * s.x * 0.3, s.y * 0.5 + 0.03, lean * s.z * 0.12);
+                    b.rotation * Vec3::new(step * s.x * 0.3, s.y * 0.29, lean * s.z * 0.12);
                 b.rotation *= Quat::from_rotation_y(lean * 0.65);
-                b.scale = Vec3::new(s.x * 0.42, 0.12, (s.z * 0.14).max(0.16));
+                b.scale = Vec3::new(s.x * 0.34, 0.04, (s.z * 0.04).max(0.06));
                 b
             }),
             Part::Ring => shaken.map(|_| Transform::from_translation(middle + Vec3::Y * 0.25)),
