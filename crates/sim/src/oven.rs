@@ -1049,6 +1049,22 @@ scalars! {
     // this is put on top of it rather than stopped by it -- a kerb, a snow
     // cap on a rock, the lip of a seam in the land. Above it, a jump. A knee
     // high, 0.5 m, since 2026-10-16: a limb's boards met one at 0.45 m.
+    HeaveRise,        "Heave", "A plate takes to come up",                          Frames, 10, 55;
+    HeaveSettle,      "Heave", "A plate takes to settle after",                     Frames, 30, 200;
+    HeaveStays,       "Heave", "Share of the lift that stays (x)",                  Fixed, 0, fx(1,1);
+    HeaveBend,        "Heave", "Bend the soil takes before it breaks (slope)",      Fixed, fx(1,20), fx(2,1);
+    HeaveKnock,       "Heave", "A plate's own knock up or down, whole range (m)",   Fixed, 0, fx(3,1);
+    HeaveTilt,        "Heave", "A plate's own knock of tilt, whole range (slope)",  Fixed, 0, fx(1,1);
+    HeaveOpenAfter,   "Heave", "The crown begins to open, after",                   Frames, 0, 60;
+    HeaveOpenFrames,  "Heave", "The crown takes to open",                           Frames, 1, 120;
+    HeaveCrownGap,    "Heave", "Crown, the part that drops in (share of half width)", Fixed, 0, fx(1,2);
+    HeaveDoorReach,   "Heave", "Crown, how far the doors reach (share of half width)", Fixed, fx(1,10), fx(1,1);
+    HeaveCrownDrop,   "Heave", "Crown, how far it drops in (x the height)",         Fixed, 0, fx(3,2);
+    HeaveDoorSteepen, "Heave", "Doors, their tilt steeper by (x)",                  Fixed, 0, fx(3,1);
+    HeaveDoorTilt,    "Heave", "Doors, inner edge stood up by (slope)",             Fixed, 0, fx(2,1);
+    HeaveDoorLift,    "Heave", "Doors, lifted by (m)",                              Fixed, 0, fx(3,1);
+    HeaveCrossFlat,   "Heave", "Crossing, share of the lift left (x)",              Fixed, 0, fx(1,1);
+    HeaveCrossEase,   "Heave", "Crossing, eased back to the ridge over (m)",        Fixed, fx(1,1), fx(30,1);
     StepOver,             "Movement", "Step, walked up onto (m)",                         Fixed, 0, fx(1,1);
     // **Four fighters** (2026-10-14). Every arena, seam and hunt names two
     // marks; the third and fourth fighters stand beside the first and second,

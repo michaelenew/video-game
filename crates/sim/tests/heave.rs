@@ -1,0 +1,534 @@
+//! **Ground that breaks** (`sim::heave`,
+//! `docs/design/exploration/0046_ground_that_breaks.md`), on the trial line of
+//! `World::heave_range`: the ground stays as it was passed, two machines agree
+//! about it, and every class that moves stands on it, walks it, jumps it and
+//! shoots at it.
+//!
+//! `cargo test --release -p sim --test heave -- --nocapture` prints the steps
+//! and the crossing times; `-- --ignored` the cost.
+
+use sim::class::MOVERS;
+use sim::heave::{self, Heave, RANGE_LINE};
+use sim::state::World;
+use sim::{Class, Fx, Input, V3, aim, bolt};
+
+#[path = "clock/frame_clock.rs"]
+mod frame_clock;
+
+fn f(v: Fx) -> f64 {
+    v.raw() as f64 / 65536.0
+}
+
+fn fx(v: f64) -> Fx {
+    Fx::from_raw((v * 65536.0).round() as i32)
+}
+
+fn idle() -> [Input; 2] {
+    [Input::new(0), Input::new(0)]
+}
+
+fn range(class: Class) -> World {
+    World::heave_range([class; 2])
+}
+
+fn run(w: &mut World, frames: u32) {
+    for _ in 0..frames {
+        w.advance(idle());
+    }
+}
+
+/// The frames from setting out until the head is `s` metres along.
+fn until(w: &mut World, s: f64) {
+    while f(w.heave.head()) < s {
+        w.advance(idle());
+    }
+}
+
+/// The whole line broken and settled.
+fn settled(class: Class) -> World {
+    let mut w = range(class);
+    let end = f(heave::length(RANGE_LINE));
+    until(&mut w, end);
+    run(&mut w, 300);
+    w
+}
+
+/// A point `s` along the line and `across` metres off it (one side positive),
+/// in the place's coordinates, on the ground's zero.
+fn beside(w: &World, s: f64, across: f64) -> V3 {
+    let (at, dir) = heave::along(RANGE_LINE, fx(s));
+    let at = at.sub(w.map_origin());
+    V3::new(
+        fx(f(at.x) - f(dir.z) * across),
+        Fx::ZERO,
+        fx(f(at.z) + f(dir.x) * across),
+    )
+}
+
+fn ground(w: &World, at: V3) -> f64 {
+    f(w.terrain().relief_at(V3::new(at.x, fx(50.0), at.z)))
+}
+
+fn put(w: &mut World, seat: usize, at: V3) {
+    let y = fx(ground(w, at));
+    let p = &mut w.players[seat];
+    p.pos = V3::new(at.x, y, at.z);
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = Fx::ZERO;
+}
+
+fn put_at(w: &mut World, seat: usize, s: f64, across: f64) {
+    let at = beside(w, s, across);
+    put(w, seat, at);
+}
+
+/// Spots over a band round the line, a metre or so apart.
+fn band(w: &World, from: f64, to: f64) -> Vec<V3> {
+    let mut out = Vec::new();
+    let mut s = from;
+    while s < to {
+        for k in -28..=28 {
+            out.push(beside(w, s, k as f64 * 0.73));
+        }
+        s += 1.1;
+    }
+    out
+}
+
+fn heights(w: &World, at: &[V3]) -> Vec<Fx> {
+    let t = w.terrain();
+    at.iter()
+        .map(|p| t.relief_at(V3::new(p.x, fx(50.0), p.z)))
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+
+#[test]
+fn what_has_been_passed_never_changes() {
+    let mut a = range(Class::Champion);
+    until(&mut a, 90.0);
+    // The same burrower, stopped here.
+    let mut b = a.clone();
+    b.heave.held = true;
+    let at = band(&a, 2.0, 200.0);
+    let mut lifted = 0;
+    for later in [1, 20, 80, 300, 700] {
+        run(&mut a, later);
+        run(&mut b, later);
+        let (ha, hb) = (heights(&a, &at), heights(&b, &at));
+        let stopped = b.terrain();
+        for (k, (x, y)) in ha.iter().zip(&hb).enumerate() {
+            if stopped
+                .plate_at(V3::new(at[k].x, fx(50.0), at[k].z))
+                .is_some()
+            {
+                lifted += 1;
+                assert_eq!(x, y, "{:?} changed once the head went on", at[k]);
+            }
+        }
+    }
+    assert!(lifted > 3000, "only {lifted} asked on lifted ground");
+    // And what has settled stays for good, however far the head goes: well
+    // past the sixteen steps the record keeps.
+    let mut c = range(Class::Champion);
+    until(&mut c, 90.0);
+    let near = band(&c, 2.0, 30.0);
+    let then = heights(&c, &near);
+    for _ in 0..12 {
+        run(&mut c, 100);
+        let now = heights(&c, &near);
+        for (k, (was, is)) in then.iter().zip(&now).enumerate() {
+            assert_eq!(was, is, "settled ground moved at {:?}", near[k]);
+        }
+    }
+}
+
+#[test]
+fn a_memory_of_plates_changes_nothing() {
+    let mut w = range(Class::Champion);
+    let at = band(&w, 2.0, 120.0);
+    for s in [20.0, 47.0, 80.0, 130.0] {
+        until(&mut w, s);
+        heave::remember(false);
+        let without = heights(&w, &at);
+        heave::remember(true);
+        let first = heights(&w, &at);
+        let again = heights(&w, &at);
+        assert_eq!(without, first);
+        assert_eq!(without, again);
+    }
+}
+
+/// Buttons that keep both fighters moving, seeded.
+fn busy(seed: u64, frames: u32) -> Vec<[Input; 2]> {
+    let mut rng = 0x2545_f491_4f6c_dd1d_u64 ^ seed;
+    (0..frames)
+        .map(|k| {
+            std::array::from_fn(|i| {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                let mut bits = (rng & 0x1ff) as u16;
+                bits |= Input::W;
+                Input {
+                    aim: ((k / 90 + i as u32) as u16).wrapping_mul(19000),
+                    ..Input::new(bits)
+                }
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn a_rollback_lands_where_it_did() {
+    for class in MOVERS {
+        let mut w = range(class);
+        for i in busy(1, 420) {
+            w.advance(i);
+        }
+        let saved = w.clone();
+        for i in busy(2, 30) {
+            w.advance(i);
+        }
+        let first = w.checksum();
+        let mut w = saved.clone();
+        for i in busy(3, 30) {
+            w.advance(i);
+        }
+        let mut w = saved.clone();
+        for i in busy(2, 30) {
+            w.advance(i);
+        }
+        assert_eq!(w.checksum(), first, "{class:?}");
+        assert!(w.heave.line != 0);
+    }
+}
+
+/// The steepest a plate's own plane is, rise over run, at a spot.
+fn plate_slope(w: &World, at: V3) -> f64 {
+    let t = w.terrain();
+    let Some(m) = t.plate_at(V3::new(at.x, fx(50.0), at.z)) else {
+        return 0.0;
+    };
+    let o = w.map_origin();
+    let h = |dx: f64, dz: f64| f(m.at(fx(f(at.x) + f(o.x) + dx), fx(f(at.z) + f(o.z) + dz)));
+    (h(0.5, 0.0) - h(-0.5, 0.0)).hypot(h(0.0, 0.5) - h(0.0, -0.5))
+}
+
+/// Stand a fighter at many spots before the head gets there and leave them:
+/// they rise with their plate, grounded and unhurt the whole way, and do not
+/// slide unless the plate itself is too steep to stand on.
+#[test]
+fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
+    let steepest = f(sim::tuning::terrain_steepest());
+    let mut base = range(Class::Champion);
+    until(&mut base, 18.0);
+    let (mut stood, mut steep, mut rose) = (0, 0, 0.0f64);
+    for class in MOVERS {
+        let mut start = range(class);
+        until(&mut start, 18.0);
+        for k in 0..36 {
+            let s = 34.0 + (k / 6) as f64 * 5.7;
+            let across = [-7.9, -4.3, -1.1, 0.6, 3.2, 6.8][k % 6];
+            let mut w = start.clone();
+            let spot = beside(&w, s, across);
+            put(&mut w, 0, spot);
+            let health = w.players[0].health;
+            let mut too_steep = false;
+            for frame in 0..560 {
+                w.advance(idle());
+                let p = w.players[0];
+                too_steep |= plate_slope(&w, p.pos) > steepest * 0.98;
+                assert_eq!(p.health, health, "{class:?} {s} {across} hurt, {frame}");
+                assert!(
+                    f(p.pos.y) >= ground(&w, p.pos) - 0.05,
+                    "{class:?} {s} {across} under the ground, {frame}"
+                );
+                if !too_steep {
+                    assert!(p.grounded, "{class:?} {s} {across} left the ground, {frame}");
+                    assert!(
+                        (f(p.pos.y) - ground(&w, p.pos)).abs() < 0.05,
+                        "{class:?} {s} {across} off the ground, {frame}"
+                    );
+                    assert_eq!(
+                        (p.pos.x, p.pos.z),
+                        (spot.x, spot.z),
+                        "{class:?} {s} {across} slid, {frame}"
+                    );
+                }
+                rose = rose.max(f(p.pos.y));
+            }
+            stood += 1;
+            steep += too_steep as usize;
+        }
+    }
+    println!("{stood} spots, {steep} on a plate too steep to stand on; highest {rose:.2} m");
+    assert!(rose > 3.0, "nobody was lifted: {rose}");
+    assert!(steep * 3 < stood, "{steep} of {stood} too steep");
+}
+
+/// The aim that walks from `from` towards `to`.
+fn heading(from: V3, to: V3) -> u16 {
+    let a = (f(to.z) - f(from.z)).atan2(f(to.x) - f(from.x));
+    (a / std::f64::consts::TAU * 65536.0).rem_euclid(65536.0) as u16
+}
+
+/// Walk seat 0 from `across` metres one side of the line to as far the other,
+/// jumping or not. The frames it took, or none in `limit`.
+fn cross(w: &mut World, s: f64, side: f64, jumps: bool, limit: u32) -> Option<u32> {
+    let (from, to) = (beside(w, s, side * 22.0), beside(w, s, -side * 22.0));
+    put(w, 0, from);
+    let health = w.players[0].health;
+    let aim = heading(from, to);
+    let mut held = false;
+    for frame in 0..limit {
+        let p = w.players[0];
+        // Pressed afresh from the ground, held while rising.
+        held = jumps && ((p.grounded && !held) || (held && (p.grounded || f(p.vel.y) > 0.0)));
+        let bits = Input::W | if held { Input::SPACE } else { 0 };
+        w.advance([
+            Input {
+                aim,
+                ..Input::new(bits)
+            },
+            Input::new(0),
+        ]);
+        let p = w.players[0];
+        assert_eq!(p.health, health, "hurt at {s} m");
+        assert!(
+            f(p.pos.y) >= ground(w, p.pos) - 0.05,
+            "inside the ground at {s} m, side {side}, frame {frame}: {:?} under {}",
+            p.pos,
+            ground(w, p.pos)
+        );
+        let d = (f(to.x) - f(from.x), f(to.z) - f(from.z));
+        let gone = ((f(p.pos.x) - f(from.x)) * d.0 + (f(p.pos.z) - f(from.z)) * d.1)
+            / (d.0 * d.0 + d.1 * d.1);
+        if gone > 0.9 {
+            return Some(frame + 1);
+        }
+    }
+    None
+}
+
+#[test]
+fn every_mover_walks_across_a_crossing_and_jumps_the_ridge_anywhere() {
+    let end = f(heave::length(RANGE_LINE));
+    let mut stuck = Vec::new();
+    for class in MOVERS {
+        let done = settled(class);
+        let mut walk = (u32::MAX, 0u32);
+        for c in heave::crossings(RANGE_LINE) {
+            for side in [-1.0, 1.0] {
+                for off in [-5.0, 0.0, 5.0] {
+                    let s = c.at as f64 / 100.0 + off;
+                    match cross(&mut done.clone(), s, side, false, 900) {
+                        Some(n) => walk = (walk.0.min(n), walk.1.max(n)),
+                        None => stuck.push(format!("{class:?} walking at {s} m from {side}")),
+                    }
+                }
+            }
+        }
+        let mut jump = (u32::MAX, 0u32, 0u32, 0u32);
+        let mut s = 16.0;
+        while s < end - 16.0 {
+            for side in [-1.0, 1.0] {
+                // Settled ground.
+                match cross(&mut done.clone(), s, side, true, 900) {
+                    Some(n) => {
+                        jump = (jump.0.min(n), jump.1.max(n), jump.2 + n, jump.3 + 1);
+                    }
+                    None => stuck.push(format!("{class:?} jumping at {s} m from {side}")),
+                }
+            }
+            s += 6.5;
+        }
+        // As it passes: set off as the head comes up to where they cross.
+        let mut passing = range(class);
+        let mut s = 20.0;
+        while s < end - 16.0 {
+            for lead in [-14.0, -2.0, 8.0] {
+                until(&mut passing, s + lead);
+                for side in [-1.0, 1.0] {
+                    match cross(&mut passing.clone(), s, side, true, 900) {
+                        Some(n) => {
+                            jump = (jump.0.min(n), jump.1.max(n), jump.2 + n, jump.3 + 1);
+                        }
+                        None => stuck.push(format!(
+                            "{class:?} jumping as it passes, {s} m, lead {lead}, from {side}"
+                        )),
+                    }
+                }
+            }
+            s += 17.0;
+        }
+        println!(
+            "{class:?}: walks a crossing in {:.1} to {:.1} s; jumps the ridge in {:.1} to {:.1} s, \
+             {:.1} on the middle, of {} ways",
+            walk.0 as f64 / 60.0,
+            walk.1 as f64 / 60.0,
+            jump.0 as f64 / 60.0,
+            jump.1 as f64 / 60.0,
+            jump.2 as f64 / jump.3.max(1) as f64 / 60.0,
+            jump.3,
+        );
+    }
+    assert!(stuck.is_empty(), "{} stuck: {stuck:#?}", stuck.len());
+}
+
+/// The highest step between points a quarter of a metre apart, `from`..`to`
+/// along the line.
+fn highest_step(w: &World, from: f64, to: f64) -> (f64, f64) {
+    let t = w.terrain();
+    let h = |x: f64, z: f64| f(t.relief_at(V3::new(fx(x), fx(50.0), fx(z))));
+    let mut worst = (0.0f64, from);
+    let mut s = from;
+    while s <= to {
+        for k in -96..=96 {
+            let p = beside(w, s, k as f64 * 0.25);
+            let here = h(f(p.x), f(p.z));
+            for (dx, dz) in [(0.25, 0.0), (0.0, 0.25)] {
+                let d = (h(f(p.x) + dx, f(p.z) + dz) - here).abs();
+                if d > worst.0 {
+                    worst = (d, s);
+                }
+            }
+        }
+        s += 0.25;
+    }
+    worst
+}
+
+#[test]
+fn a_crossing_settles_level_and_rises_like_the_rest() {
+    let w = settled(Class::Champion);
+    for c in heave::crossings(RANGE_LINE) {
+        let (at, half) = (c.at as f64 / 100.0, c.half as f64 / 100.0);
+        let (step, s) = highest_step(&w, at - half, at + half);
+        println!("crossing at {at} m: highest step {step:.2} m (at {s:.1})");
+        assert!(step <= 0.5, "{step:.2} m at {s:.1} m");
+    }
+    let end = f(heave::length(RANGE_LINE));
+    let (step, s) = highest_step(&w, 0.0, end);
+    println!("anywhere on the line: highest step {step:.2} m, at {s:.1} m");
+    // The rise is the ridge's own there: only the settling is different.
+    let mut w = range(Class::Champion);
+    let at = heave::crossings(RANGE_LINE)[0].at as f64 / 100.0;
+    until(&mut w, at + 6.0);
+    run(&mut w, 30);
+    let mut high = 0.0f64;
+    for k in -20..=20 {
+        high = high.max(ground(&w, beside(&w, at - 3.0, k as f64 * 0.5)));
+    }
+    assert!(high > 2.0, "the crossing never rose: {high:.2}");
+}
+
+#[test]
+fn a_shot_stops_on_a_raised_plate_and_one_over_it_does_not() {
+    let w = settled(Class::Champion);
+    // The highest of the near half of the ridge.
+    let (target, high) = band(&w, 25.0, 50.0)
+        .into_iter()
+        .map(|p| (p, ground(&w, p)))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap();
+    assert!(high > 2.0, "{high}");
+    let from = V3::new(fx(f(target.x)), fx(high * 0.5), fx(f(target.z) + 15.0));
+    assert!(ground(&w, from) < 0.1, "starting on the flat");
+    let dir = V3::new(Fx::ZERO, Fx::ZERO, fx(-1.0));
+    let t = w.terrain();
+    let hit = aim::floor_on_line(from, dir, fx(40.0), &t).expect("the plate stops it");
+    assert!(f(hit) <= 15.0, "{}", f(hit));
+    let over = V3::new(from.x, fx(8.0), from.z);
+    assert_eq!(aim::floor_on_line(over, dir, fx(40.0), &t), None);
+    // And a shot in flight: a fire bolt along each line.
+    let flies = |at: V3| {
+        let mut w = w.clone();
+        put_at(&mut w, 0, 4.0, 30.0);
+        put_at(&mut w, 1, 4.0, -30.0);
+        bolt::light(&mut w.bolts, 0, at, dir);
+        let mut gone = f(at.z);
+        for _ in 0..200 {
+            w.advance(idle());
+            match w.bolts.iter().flatten().next() {
+                Some(b) => gone = f(b.pos.z),
+                None => break,
+            }
+        }
+        f(at.z) - gone
+    };
+    let (low, clear) = (flies(from), flies(over));
+    println!("a bolt at the plate flew {low:.1} m, one over it {clear:.1} m");
+    assert!(low < 16.0, "through the plate: {low}");
+    assert!(clear > low + 3.0, "{clear} against {low}");
+}
+
+#[test]
+fn the_record_is_small_and_a_stopped_head_leaves_plates_settling() {
+    assert!(std::mem::size_of::<Heave>() <= 32);
+    println!(
+        "Heave {} bytes, World {}",
+        std::mem::size_of::<Heave>(),
+        std::mem::size_of::<World>()
+    );
+    let mut w = range(Class::Champion);
+    until(&mut w, 40.0);
+    w.heave.held = true;
+    let at = band(&w, 30.0, 70.0);
+    let then = heights(&w, &at);
+    run(&mut w, 30);
+    let later = heights(&w, &at);
+    assert_ne!(then, later, "nothing went on");
+    run(&mut w, 400);
+    let done = heights(&w, &at);
+    run(&mut w, 400);
+    assert_eq!(heights(&w, &at), done);
+}
+
+/// What a frame of the range costs, against the same place without a line:
+/// thread CPU time, the best of five runs of six hundred frames, two fighters
+/// walking and jumping about the broken ridge.
+#[test]
+#[ignore]
+fn cost() {
+    let start = settled(Class::Champion);
+    let mut start = start;
+    put_at(&mut start, 0, 40.0, 6.0);
+    put_at(&mut start, 1, 44.0, -6.0);
+    let script = busy(7, 600);
+    for class in MOVERS {
+        let mut on = settled(class);
+        put_at(&mut on, 0, 40.0, 6.0);
+        put_at(&mut on, 1, 44.0, -6.0);
+        let mut off = on.clone();
+        off.heave = Heave::NONE;
+        put_at(&mut off, 0, 40.0, 6.0);
+        put_at(&mut off, 1, 44.0, -6.0);
+        let time = |from: &World| {
+            (0..5)
+                .map(|_| {
+                    let mut w = from.clone();
+                    let mut near = 0;
+                    let t = frame_clock::now();
+                    for i in &script {
+                        w.advance(*i);
+                        near += w
+                            .players
+                            .iter()
+                            .take(2)
+                            .filter(|p| start.heave.near(p.pos.x, p.pos.z))
+                            .count();
+                    }
+                    let ns = t.elapsed_ns() / script.len() as u128;
+                    std::hint::black_box((w.checksum(), near));
+                    ns
+                })
+                .min()
+                .unwrap()
+        };
+        let (with, without) = (time(&on), time(&off));
+        println!("{class:?}: {with} ns a frame on broken ground, {without} ns without a line");
+    }
+}
