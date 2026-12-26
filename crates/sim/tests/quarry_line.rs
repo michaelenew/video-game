@@ -65,13 +65,14 @@ fn step(w: &mut World, at: i32) {
     assert!(off < Fx::ratio(1, 10), "{off:?} m off the still ground");
 }
 
-/// **It goes along the line, comes up by whoever it first comes to and stays,
-/// and once they are gone goes under and on**, never back, no faster than the
-/// ground was made for.
+/// **It goes along the line, under whoever it first comes to and past, comes
+/// up behind them and stays**, so that they stand on what it broke; and once
+/// they are gone it goes under and on, never back, no faster than the ground
+/// was made for.
 #[test]
 fn it_goes_along_comes_up_dives_and_goes_on() {
     let mut w = world(0, 60);
-    let (mut was, mut lifted) = (far(&w), false);
+    let (mut was, mut lifted, mut under_them) = (far(&w), false, false);
     let mut go = |w: &mut World, at: i32, until: Doing| {
         for f in 0..2400 {
             step(w, at);
@@ -86,6 +87,8 @@ fn it_goes_along_comes_up_dives_and_goes_on() {
             let root = w.bred.live[0].pos();
             let ground = w.terrain();
             // Up as it passes, or away where it came through.
+            let feet = w.players[0].pos;
+            under_them |= ground.relief_at(feet).sub(ground.still_at(feet)) > Fx::ONE;
             lifted |= ground.relief_at(root).sub(ground.still_at(root)).abs() > Fx::ONE;
             if doing(w) == until {
                 println!(
@@ -98,21 +101,45 @@ fn it_goes_along_comes_up_dives_and_goes_on() {
         panic!("never {until:?}");
     };
     let up = go(&mut w, 60, Doing::Burst);
-    // Twenty metres off them, near enough.
-    assert!((m(38)..m(46)).contains(&up), "came up at {up:?}");
+    // `quarry, on a line, it goes this far past somebody first`, from five
+    // metres to the side of it.
+    let past = 60 + sim::tuning::quarry_passes().to_int();
+    let there = |at: Fx, by: i32| (m(by - 2)..=m(by + 1)).contains(&at);
+    assert!(there(up, past), "came up at {up:?}");
     go(&mut w, 60, Doing::Slam);
     // They are off down the line.
     let dive = go(&mut w, 150, Doing::Dive);
     assert_eq!(dive, up);
     let next = go(&mut w, 150, Doing::Burst);
-    assert!(
-        (m(128)..m(136)).contains(&next),
-        "came up again at {next:?}"
-    );
+    assert!(there(next, past + 90), "came up again at {next:?}");
     assert!(
         lifted,
         "the ground never rose over it, so nothing was tried"
     );
+    assert!(under_them, "it never lifted the ground they stood on");
+}
+
+/// Somebody well to the side of the line, as far as it comes up for: it comes
+/// up once it has gone by. A little further off, and it does not.
+#[test]
+fn it_comes_up_for_somebody_beside_the_line_and_goes_by_one_further_off() {
+    for (side, comes) in [(17, true), (26, false)] {
+        let mut w = world(20, 80);
+        let (p, way) = heave::along(RANGE_LINE, m(80));
+        let off = V3::new(way.z.neg(), Fx::ZERO, way.x).scale(m(side));
+        let mut up = false;
+        for _ in 0..720 {
+            stand(&mut w, 80);
+            for i in 0..2 {
+                let to = p.add(off).sub(w.map_origin());
+                let y = w.terrain().floor_below(V3::new(to.x, m(1000), to.z));
+                w.players[i].pos = V3::new(to.x, y, to.z);
+            }
+            w.advance([Input::default(); 2]);
+            up |= doing(&w) != Doing::Under;
+        }
+        assert_eq!(up, comes, "{side} m to the side");
+    }
 }
 
 /// Nobody near the line: it goes by, and waits at the end of it. Somebody
