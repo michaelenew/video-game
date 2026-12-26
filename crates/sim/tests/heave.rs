@@ -504,7 +504,9 @@ fn a_shot_stops_on_a_raised_plate_and_one_over_it_does_not() {
 #[test]
 fn the_record_is_small_and_a_stopped_head_leaves_plates_settling() {
     // Twenty-eight, and twelve for where it was broken out of.
-    assert!(std::mem::size_of::<Heave>() <= 40);
+    // Forty, and twelve since a hole can be dragged into a slot: where each
+    // of the five was dragged to, and whether the last still is.
+    assert!(std::mem::size_of::<Heave>() <= 52);
     println!(
         "Heave {} bytes, World {}",
         std::mem::size_of::<Heave>(),

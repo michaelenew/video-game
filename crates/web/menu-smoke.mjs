@@ -16,7 +16,10 @@ if (!url) {
   console.error('usage: node crates/web/menu-smoke.mjs <url> [screenshot-prefix]');
   process.exit(2);
 }
-const { browser, step, errors, finish } = await launch(18);
+// Two tabs drawn in software side by side: seventeen and a half minutes with
+// the page's sun (2026-12-26), so eighteen cut off a page that was well. The
+// limit is for one that has stopped.
+const { browser, step, errors, finish } = await launch(30);
 const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
 await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
 const tab = async (name) => {

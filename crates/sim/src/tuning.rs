@@ -327,6 +327,18 @@ pub fn heave_hole_rim() -> Fx {
 pub fn heave_hole_frames() -> u16 {
     oven::scalar(Scalar::HeaveHoleFrames).clamp(1, u16::MAX as i32) as u16
 }
+/// Half the width of the slot the tail drags out of its hole.
+pub fn heave_slot_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveSlotWide))
+}
+/// How deep the slot's floor is.
+pub fn heave_slot_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveSlotDeep))
+}
+/// How long the slope is that the slot ends in, either end.
+pub fn heave_slot_ramp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveSlotRamp))
+}
 // Thrown earth and trees that go over (`crate::heave::scenery`).
 pub fn heave_clod_up() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HeaveClodUp))
@@ -7404,6 +7416,15 @@ pub fn cart_turn_still() -> Fx {
 pub fn cart_open_frames() -> i32 {
     oven::scalar(Scalar::CartOpenFrames).max(1)
 }
+/// How quickly the cart comes up on to broken ground or down off it.
+pub fn cart_rides() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartRides))
+}
+/// How quickly it tips on broken ground, slope a second.
+pub fn cart_tips() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTips))
+}
+/// Ground this much over an end of the cart stops it.
 pub fn cart_step() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartStep))
 }
