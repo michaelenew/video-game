@@ -47,7 +47,8 @@ fn a_short_walk_has_no_passage() {
 #[test]
 fn its_pictures_are_on_the_strip() {
     let mut s = start("start shelf champion");
-    let r = s.run("go -120 560 20s");
+    // Cut before it arrives (16 s), so that the walk is still in hand.
+    let r = s.run("go -120 560 15s");
     let lines = passage(&r);
     let pictures = lines
         .iter()
