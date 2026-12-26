@@ -148,18 +148,6 @@ pub struct Face {
 }
 
 impl Face {
-    /// A face given whole, in the world's metres, on an entity whose
-    /// transform is at `middle` (the bowl's lip, `crate::river`).
-    pub(crate) fn at(west: f32, east: f32, front: f32, top: f32, middle: Vec3) -> Face {
-        Face {
-            west,
-            east,
-            front,
-            top,
-            middle,
-        }
-    }
-
     fn of(stations: &[Station]) -> Face {
         let m = |v: i32| v as f32 / 100.0;
         let (top, foot) = (&stations[0], &stations[stations.len() - 1]);
@@ -176,15 +164,11 @@ impl Face {
 
 /// **Each frame**: the outline is told where the falls in view stand.
 fn dry_the_ink(
-    falls: Query<(&Face, &GlobalTransform, &InheritedVisibility)>,
+    falls: Query<(&Face, &GlobalTransform)>,
     mut outlines: Query<&mut crate::outline::Outline>,
 ) {
     let (mut great, mut small) = (Vec4::ZERO, Vec4::ZERO);
-    for (f, place, seen) in &falls {
-        // The storey not drawn says nothing.
-        if !seen.get() {
-            continue;
-        }
+    for (f, place) in &falls {
         let by = place.translation() - f.middle;
         let v = Vec4::new(f.west + by.x, f.east + by.x, f.front + by.z, f.top + by.y);
         if f.east - f.west > 20.0 {

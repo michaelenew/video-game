@@ -17,7 +17,8 @@ use bevy::prelude::*;
 use bevy::render::mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::render_resource::{
-    AsBindGroup, RenderPipelineDescriptor, ShaderRef, ShaderType, SpecializedMeshPipelineError,
+    AsBindGroup, BlendComponent, BlendFactor, BlendOperation, RenderPipelineDescriptor, ShaderRef,
+    ShaderType, SpecializedMeshPipelineError,
 };
 use look::river as tone;
 use sim::atlas::Atlas;
@@ -100,6 +101,22 @@ impl Material for River {
         _key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = None;
+        // **No line round water, nor across it**: wherever it is drawn the
+        // picture's alpha is left at nought, the line pass's mark
+        // (`outline.wgsl`), so nothing behind or under it is inked through.
+        if let Some(target) = descriptor
+            .fragment
+            .as_mut()
+            .and_then(|f| f.targets.first_mut())
+            .and_then(Option::as_mut)
+            && let Some(blend) = target.blend.as_mut()
+        {
+            blend.alpha = BlendComponent {
+                src_factor: BlendFactor::Zero,
+                dst_factor: BlendFactor::Zero,
+                operation: BlendOperation::Add,
+            };
+        }
         Ok(())
     }
 }
@@ -326,9 +343,36 @@ fn lipward(p: Vec2) -> f32 {
     (1.0 - (edge_off(p.x, p.y) - 0.5) / 9.0).clamp(0.0, 1.0)
 }
 
+/// **The shallowest line of each ford**, across its middle: 1 on it, 0 a few
+/// metres up or down the river.
+fn riffle(along: f32, p: Vec2, course: &[Station]) -> f32 {
+    let mut best: f32 = 0.0;
+    for (w, _) in tables().1 {
+        let (Some(a), Some(b)) = (w.first(), w.last()) else {
+            continue;
+        };
+        let mid = (metres(a.0, a.1) + metres(b.0, b.1)) * 0.5;
+        if p.distance(mid) > 40.0 {
+            continue;
+        }
+        // How far along the course the ford's middle is.
+        let mut from = 0.0;
+        let mut at = (f32::MAX, 0.0);
+        for s in course.windows(2) {
+            let n = nearest(&s[0], &s[1], from, mid);
+            if n.off < at.0 {
+                at = (n.off, n.along);
+            }
+            from += s[0].at.distance(s[1].at);
+        }
+        best = best.max(1.0 - (along - at.1).abs() / 3.0);
+    }
+    best
+}
+
 /// **The river's sheet**, in pieces of the map so that what is behind the eye
 /// is not drawn.
-fn sheets(land: &Land, course: &[Station]) -> Vec<Mesh> {
+fn sheets(land: &Land, course: &[Station], lip: Option<&Lip>) -> Vec<Mesh> {
     // Every grid point near the course, with what the nearest reach says.
     let mut near: HashMap<(i32, i32), Near> = HashMap::new();
     let mut from = 0.0;
@@ -351,6 +395,13 @@ fn sheets(land: &Land, course: &[Station]) -> Vec<Mesh> {
     let mut points: HashMap<(i32, i32), (Vec3, Vec2, f32, [f32; 4])> = HashMap::new();
     for (&key, n) in &near {
         let mut p = Vec2::new(key.0 as f32, key.1 as f32) * CELL;
+        // The sheet ends where the water goes over.
+        if let Some(lip) = lip
+            && (lip.west - 1.5..lip.east + 1.5).contains(&p.x)
+            && (p.y - lip.from.y).abs() < 16.0
+        {
+            p.y = p.y.max(lip.z(p.x.clamp(lip.west, lip.east)));
+        }
         // A point over the hole is drawn back to its edge.
         let mut steps = 0;
         while edge_off(p.x, p.y) < 0.0 && steps < 30 {
@@ -380,14 +431,13 @@ fn sheets(land: &Land, course: &[Station]) -> Vec<Mesh> {
             depth = -1.0;
             ground - 0.2
         };
-        let ford = (1.0 - (ford_off(p) - 7.0) / 8.0).clamp(0.0, 1.0);
         points.insert(
             key,
             (
                 Vec3::new(p.x, y, p.y),
                 Vec2::new(n.across, n.along),
                 depth,
-                [0.0, ford, n.steep, lipward(p)],
+                [0.0, riffle(n.along, p, course), n.steep, lipward(p)],
             ),
         );
     }
@@ -434,12 +484,12 @@ fn stones(land: &Land, course: &[Station], foam: &mut Sheet) -> Mesh {
         let long = a.at.distance(b.at);
         let along = (b.at - a.at).normalize_or(Vec2::Y);
         let across = along.perp();
-        for k in 0..6u32 {
+        for k in 0..16u32 {
             let h = |salt| hash01(s as u32, k * 16 + salt, 231);
             let mid = a.at.lerp(b.at, h(1));
             let ford = (1.0 - (ford_off(mid) - 7.0) / 6.0).clamp(0.0, 1.0);
             let lip = lipward(mid);
-            let many = 0.05 + 0.34 * ford + 0.12 * lip;
+            let many = 0.02 + 0.5 * ford + 0.05 * lip;
             if h(2) > many {
                 continue;
             }
@@ -458,19 +508,22 @@ fn stones(land: &Land, course: &[Station], foam: &mut Sheet) -> Mesh {
                 continue;
             };
             let bed = land.ground(p);
-            let r = 0.18 + 1.0 * h(4) * h(4) * h(4);
-            let top = surface + 0.06 + (0.15 + 0.45 * h(5)) * r;
-            // Its foot just under the surface: what is deeper would only be
-            // inked through the water.
-            let base = Vec3::new(p.x, bed.max(surface - 0.012), p.y);
+            if surface < bed {
+                continue;
+            }
+            let r = 0.16 + 0.6 * h(4) * h(4);
+            // **Under 0.4 m over the bed**: a body steps over every one, for
+            // the simulation has no box here.
+            let high = (0.08 + 0.3 * h(5)).min(0.6 * r + 0.1);
             stone(
                 (&mut at, &mut normal, &mut colour),
-                base,
+                Vec3::new(p.x, bed - 0.04, p.y),
                 r,
-                (top - base.y).max(0.08),
-                s as u32 * 8 + k,
+                (high + 0.04) / 1.08,
+                s as u32 * 24 + k,
             );
-            if surface - bed > 0.0 {
+            // Broken water behind those that stand out of it.
+            if bed + high > surface + 0.01 {
                 let uv = [(-2.0, -1.8), (2.0, -1.8), (-2.0, 5.0), (2.0, 5.0)];
                 let ix = uv.map(|(u, v)| {
                     let q = p + (across * u + along * v) * r;
@@ -541,75 +594,117 @@ fn stone(
     }
 }
 
-/// **The top of the great fall**, seen from above: from the river's last wet
-/// width at the lip, spreading to the width the pit sees it at
-/// (`rent::GREAT`), down into the dark. Two sheets, one a little ahead.
-fn fall(land: &Land, course: &[Station], out: &mut Sheet) -> Option<Vec4> {
-    let last = course.last()?;
-    // The lip: the north edge of the hole, found from upstream.
-    let edge = |x: f32| {
-        let mut z = last.at.y + 6.0;
-        while edge_off(x, z) > 0.0 && z > last.at.y - 14.0 {
+/// **The line the water leaves the ground by**: the hole's torn north edge,
+/// smoothed, and the wet width of it.
+struct Lip {
+    west: f32,
+    east: f32,
+    /// The river's end, to look from.
+    from: Vec2,
+    surface: f32,
+}
+
+impl Lip {
+    /// Where the torn edge lies at `x`, coming from upstream.
+    fn edge(from: Vec2, x: f32) -> f32 {
+        let mut z = from.y + 6.0;
+        while edge_off(x, z) > 0.0 && z > from.y - 14.0 {
             z -= 0.1;
         }
         z + 0.1
-    };
-    // What of the lip is wet.
-    let (mut west, mut east) = (f32::MAX, f32::MIN);
-    let mut x = last.at.x - 22.0;
-    while x <= last.at.x + 22.0 {
-        let p = Vec2::new(x, edge(x) + 0.4);
-        if land.water(p).is_some_and(|s| s - land.ground(p) > 0.0) {
-            (west, east) = (west.min(x), east.max(x));
+    }
+
+    /// The smoothed line at `x`: never far short of the torn edge, and with
+    /// none of its teeth.
+    fn z(&self, x: f32) -> f32 {
+        let most = |x: f32| {
+            (-2..=2)
+                .map(|k| Self::edge(self.from, x + k as f32))
+                .fold(f32::MIN, f32::max)
+        };
+        (-2..=2).map(|k| most(x + k as f32)).sum::<f32>() / 5.0
+    }
+
+    fn of(land: &Land, course: &[Station]) -> Option<Lip> {
+        let last = course.last()?;
+        let (mut west, mut east) = (f32::MAX, f32::MIN);
+        let mut x = last.at.x - 22.0;
+        while x <= last.at.x + 22.0 {
+            let p = Vec2::new(x, Self::edge(last.at, x) + 0.4);
+            if land.water(p).is_some_and(|s| s - land.ground(p) > 0.0) {
+                (west, east) = (west.min(x), east.max(x));
+            }
+            x += 0.5;
         }
-        x += 0.5;
+        (west < east).then_some(Lip {
+            west,
+            east,
+            from: last.at,
+            surface: last.surface,
+        })
     }
-    if west >= east {
-        return None;
-    }
-    let mouth = (west + east) * 0.5;
+}
+
+/// How the water goes over: metres out past the line and metres down. Level
+/// first, then a quick curve, then down.
+const OVER: [(f32, f32); 16] = [
+    (0.0, 0.0),
+    (0.5, 0.02),
+    (0.95, 0.13),
+    (1.35, 0.38),
+    (1.7, 0.82),
+    (2.0, 1.5),
+    (2.25, 2.5),
+    (2.45, 4.0),
+    (2.65, 6.5),
+    (2.8, 10.0),
+    (2.95, 15.0),
+    (3.05, 22.0),
+    (3.15, 30.0),
+    (3.2, 40.0),
+    (3.25, 50.0),
+    (3.3, 58.0),
+];
+
+/// **The top of the great fall**, seen from above: from the river's last wet
+/// width at the lip, spreading as it falls to the width the pit sees it at
+/// (`rent::GREAT`), down into the dark. Two sheets, the second a little ahead
+/// once the water has left the edge.
+fn fall(lip: &Lip, out: &mut Sheet) {
+    let mouth = (lip.west + lip.east) * 0.5;
+    let narrow = lip.east - lip.west;
     let wide = GREAT[0].wide as f32 / 100.0;
-    const COLUMNS: usize = 24;
-    const ROWS: [f32; 13] = [
-        0.0, 0.15, 0.5, 1.2, 2.4, 4.0, 7.0, 11.0, 17.0, 25.0, 35.0, 47.0, 58.0,
-    ];
+    const COLUMNS: usize = 28;
     for sheet in 0..2 {
         let base = out.at.len() as u32;
-        for &d in &ROWS {
-            let spread = (d / 8.0).clamp(0.0, 1.0).sqrt();
-            let across = (east - west) + (wide - (east - west)).max(0.0) * spread;
+        for &(past, d) in &OVER {
+            let spread = ((d - 1.0) / 14.0).clamp(0.0, 1.0);
+            let spread = spread * spread * (3.0 - 2.0 * spread);
+            let across = narrow + (wide - narrow).max(0.0) * spread;
             for k in 0..=COLUMNS {
                 let v = k as f32 / COLUMNS as f32 * 2.0 - 1.0;
-                let x = mouth + v * across * 0.5;
-                // The edge it leaves from is the lip's, at the mouth's width.
-                let from = (mouth + v * (east - west) * 0.5).clamp(west, east);
-                let z = edge(from);
-                let out_by = (d * 0.9).sqrt().min(2.4) * (1.0 + 0.45 * sheet as f32);
-                let top = last.surface + 0.02;
+                let from = mouth + v * narrow * 0.5;
+                let ahead = 0.6 * sheet as f32 * (d / 3.0).min(1.0);
                 out.vertex(
-                    Vec3::new(x, top - d, z - out_by),
+                    Vec3::new(
+                        mouth + v * across * 0.5,
+                        lip.surface - d,
+                        lip.z(from) - past - ahead,
+                    ),
                     Vec2::new(v * across * 0.5 + 31.0 * sheet as f32, d),
                     Vec2::new(v, 0.0),
-                    [2.0, 0.0, 0.0, 0.0],
+                    [2.0, sheet as f32, 0.0, 0.0],
                 );
             }
         }
         let n = COLUMNS as u32 + 1;
-        for r in 0..ROWS.len() as u32 - 1 {
+        for r in 0..OVER.len() as u32 - 1 {
             for k in 0..COLUMNS as u32 {
                 let a = base + r * n + k;
                 out.quad([a, a + 1, a + n, a + n + 1]);
             }
         }
     }
-    // West, east, the face and the top: what the ink is told not to cross.
-    Some(Vec4::new(
-        mouth - wide * 0.5,
-        mouth + wide * 0.5,
-        edge(mouth) - 0.6,
-        // The line fades in the eight metres under this.
-        last.surface + 9.0,
-    ))
 }
 
 /// **Draw the river**, `origin` the map's origin as the world sees it.
@@ -624,9 +719,12 @@ pub fn spawn(
     let land = Land { atlas };
     let course = course();
     let mut over = Sheet::default();
+    let lip = Lip::of(&land, &course);
     let rocks = stones(&land, &course, &mut over);
-    let face = fall(&land, &course, &mut over);
-    let mut pieces = sheets(&land, &course);
+    if let Some(lip) = &lip {
+        fall(lip, &mut over);
+    }
+    let mut pieces = sheets(&land, &course, lip.as_ref());
     pieces.push(over.mesh());
     let mut triangles = 0;
     for mesh in pieces {
@@ -643,20 +741,6 @@ pub fn spawn(
         ));
     }
     triangles += rocks.count_vertices() / 3;
-    if let Some(f) = face {
-        commands.spawn((
-            crate::greatfall::Face::at(
-                f.x - origin.x,
-                f.y - origin.x,
-                f.z - origin.z,
-                f.w - origin.y,
-                -origin,
-            ),
-            Transform::from_translation(-origin),
-            Visibility::default(),
-            scenery.clone(),
-        ));
-    }
     commands.spawn((
         Mesh3d(meshes.add(rocks)),
         MeshMaterial3d(materials.paint.add(crate::paint::Paint::white())),
