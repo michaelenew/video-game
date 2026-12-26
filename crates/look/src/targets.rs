@@ -26,13 +26,16 @@ pub const LIT_GAIN: f32 = 3.0;
 pub const UNLIT: [f32; 3] = [0.13, 0.10, 0.13];
 /// The heavy ring of a blow held to its end.
 pub const RING: [f32; 3] = [0.90, 0.90, 0.95];
-/// Timber, iron, straw and its binding, a mending one's coil, a float's paper,
-/// a hung one's shadow.
+/// Timber, a heavy one's pale barrel and the dark iron round it, straw and its
+/// binding, a mending one's coil (and its middle turn), a balloon's paper, a
+/// hung one's shadow.
 pub const TIMBER: [f32; 3] = [0.45, 0.26, 0.13];
-pub const IRON: [f32; 3] = [0.16, 0.17, 0.20];
+pub const PALE_WOOD: [f32; 3] = [0.87, 0.71, 0.47];
+pub const IRON: [f32; 3] = [0.10, 0.11, 0.14];
 pub const STRAW: [f32; 3] = [0.90, 0.72, 0.30];
 pub const TWINE: [f32; 3] = [0.34, 0.18, 0.08];
-pub const COIL: [f32; 3] = [0.14, 0.80, 0.30];
+pub const COIL: [f32; 3] = [0.20, 0.95, 0.30];
+pub const COIL_DEEP: [f32; 3] = [0.08, 0.66, 0.22];
 pub const PAPER: [f32; 3] = [0.95, 0.92, 0.82];
 pub const SHADOW: [f32; 3] = [0.10, 0.09, 0.09];
 

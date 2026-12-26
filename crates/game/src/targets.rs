@@ -1,18 +1,28 @@
 //! **The targets of the challenge courses, drawn** (`sim::targets`). This
 //! draws what the course's table and the critter say and decides nothing.
 //!
-//! **A target wears its marks as a stack of round faces, one for each blow
-//! left, the next one on top** (in front), the rest peeking over it. A face is
-//! the mouse with the asked button lit, on a board whose edge and colour say
-//! the button again (`look::targets`); an arrow for "leaving the floor", a
-//! heavy ring for "held". Below it: a post; a straw figure; a heavy one's
-//! iron-bound timber; a mending one's green coil, which sinks as its time runs
-//! out. A hung one has a thin tether to a small pennant, and a shadow.
+//! **A target wears a face for each blow left**: the mouse with the asked
+//! button lit, on a board whose edge and colour say the button again
+//! (`look::targets`); an arrow for "leaving the floor", a heavy ring for
+//! "held". One big face is the next blow. Nothing overlaps another:
 //!
-//! Nothing is wider than the target's own box, which is what a blow meets
-//! (the tether and pennant apart, thin and plainly no target). The stack is
-//! turned to the eye, so it reads from any side. All that moves is read from
-//! the snapshot: the shake, the frames since it stood up or broke.
+//! - **In order** and **mending**: the later ones are small whole faces side
+//!   by side on a crossbar over the big one, the nearest first from the left.
+//!   When a blow counts the big one breaks off, the first small one drops into
+//!   its place and grows, and the row closes up.
+//! - **Heavy**: one face on a squat barrel of pale wood, and the blows left
+//!   are thick iron bands round it, one bursting at each blow.
+//! - A mending one stands on a fat green coil, which sinks as its time runs
+//!   out. A hung one has a paper balloon over it and a shadow.
+//!
+//! The target's own box is what a blow meets, and all of it is inside (the
+//! balloon apart, thin-strung, pale and plainly no target). The whole is
+//! turned to the eye, so it reads from any side.
+//!
+//! **All that moves is read from the snapshot**, so a rollback corrects
+//! itself: a blow that counted is `health` short of whole with `slot` still
+//! running, which is also the clock of the break-off; the last one is `DEAD`
+//! and `clock`; a wrong one `perch`; a new wave `clock`.
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -28,10 +38,15 @@ use crate::{MainCamera, Sim, platform};
 /// Frames the pieces of a broken one are seen, and a target takes to stand up.
 const BURST: u16 = 28;
 const UP: u16 = 15;
-/// How far each face behind the next one peeks over it, in faces.
-const PEEK: f32 = 0.24;
-/// The most faces a stack shows.
+/// The most blows shown, as faces or bands.
 const STACK: usize = 4;
+/// A small face, waiting on the crossbar, and the coil under a mending one
+/// (metres).
+const SMALL: f32 = 0.38;
+const COIL_TALL: f32 = 0.34;
+/// Where a heavy one's bands lie, bottom first, as shares of its height: the
+/// top one bursts first.
+const BANDS: [f32; STACK] = [0.09, 0.747, 0.907, 0.25];
 
 pub struct TargetsPlugin;
 
@@ -52,12 +67,16 @@ struct Kit {
     post: Handle<Mesh>,
     straw: Handle<Mesh>,
     barrel: Handle<Mesh>,
+    /// An iron hoop, one across and one tall about the origin, whole and in
+    /// halves.
     band: Handle<Mesh>,
+    band_halves: [Handle<Mesh>; 2],
     coil: Handle<Mesh>,
-    string: Handle<Mesh>,
-    pennant: Handle<Mesh>,
+    rod: Handle<Mesh>,
+    balloon: Handle<Mesh>,
     shadow: Handle<Mesh>,
-    /// Unlit, for faces and shadows; lit, for what holds them up.
+    /// Unlit, for faces and all that must read at a distance; lit, for what
+    /// holds them up.
     flat: Handle<StandardMaterial>,
     solid: Handle<StandardMaterial>,
 }
@@ -82,19 +101,32 @@ struct Drawn(usize);
 #[derive(Component)]
 struct Turned;
 
-/// The next face, which swells when it is answered wrong.
+/// A face, where it is and how big; where it was before the blow that just
+/// counted; and whether it is the next, which swells at a wrong blow.
 #[derive(Component)]
-struct Top(usize, f32);
+struct Board {
+    slot: usize,
+    from: (Vec3, f32),
+    to: (Vec3, f32),
+    next: bool,
+}
 
-/// A mending one's coil, its height when whole.
+/// What stands on a mending one's coil, and drops and bobs with it.
 #[derive(Component)]
-struct Coil(usize, f32);
+struct Ride(usize);
 
-/// A large piece of a broken one: which way it goes and how it tumbles.
+/// A mending one's coil.
+#[derive(Component)]
+struct Coil(usize);
+
+/// A large piece broken off: which way it goes and how it tumbles. Timed by
+/// the last blow (`clock`) or by a counted one (`slot`).
 #[derive(Component)]
 struct Piece {
     slot: usize,
+    last: bool,
     from: Vec3,
+    size: Vec3,
     to: Vec3,
     spin: f32,
 }
@@ -164,6 +196,33 @@ fn tube() -> Mesh {
 
 fn ball() -> Mesh {
     Sphere::new(0.5).mesh().uv(16, 10)
+}
+
+/// An iron hoop round the upright, from `from` to `to` turns.
+fn hoop(from: f32, to: f32) -> Mesh {
+    const STEPS: u32 = 24;
+    let (mut at, mut normal, mut index) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..=STEPS {
+        let a = TAU * (from + (to - from) * i as f32 / STEPS as f32);
+        let (x, z) = (a.cos() * 0.5, a.sin() * 0.5);
+        for y in [-0.5f32, 0.5] {
+            at.push([x, y, z]);
+            normal.push([x * 2.0, 0.0, z * 2.0]);
+        }
+    }
+    for i in 0..STEPS {
+        let k = i * 2;
+        index.extend([k, k + 1, k + 2, k + 2, k + 1, k + 3]);
+    }
+    let colour = vec![srgb(paint::IRON); at.len()];
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normal)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colour)
+    .with_inserted_indices(Indices::U32(index))
 }
 
 fn ring(colour: [f32; 3], y: f32, across: f32, thick: f32) -> Mesh {
@@ -250,41 +309,48 @@ fn setup(
         ring(paint::TWINE, 0.40, 0.66, 0.045),
         ring(paint::TWINE, 0.68, 0.30, 0.040),
     ]));
-    let barrel = meshes.add(joined(vec![
+    let barrel = meshes.add(solid(
+        tube(),
+        paint::PALE_WOOD,
+        up(0.5),
+        still,
+        Vec3::new(1.0, 1.0, 1.0),
+    ));
+    let band = meshes.add(hoop(0.0, 1.0));
+    // The near half breaks left and right.
+    let band_halves = [meshes.add(hoop(0.25, 0.75)), meshes.add(hoop(-0.25, 0.25))];
+    // Three fat turns, set a little askew, so it is a spring and not a drum.
+    let coil = meshes.add(joined(
+        [
+            (0.17, 0.09, paint::COIL),
+            (0.50, -0.09, paint::COIL_DEEP),
+            (0.83, 0.09, paint::COIL),
+        ]
+        .into_iter()
+        .map(|(y, tilt, colour)| {
+            ring(colour, 0.0, 1.0, 0.15).transformed_by(
+                Transform::from_translation(up(y)).with_rotation(Quat::from_rotation_z(tilt)),
+            )
+        })
+        .collect(),
+    ));
+    let rod = meshes.add(solid(tube(), paint::TIMBER, up(0.5), still, Vec3::ONE));
+    let balloon = meshes.add(joined(vec![
         solid(
-            tube(),
-            paint::TIMBER,
-            up(0.5),
+            ball(),
+            paint::PAPER,
+            up(0.0),
             still,
-            Vec3::new(0.94, 1.0, 0.94),
+            Vec3::new(0.5, 0.6, 0.5),
         ),
         solid(
             tube(),
-            paint::IRON,
-            up(0.02),
+            paint::TWINE,
+            up(-0.31),
             still,
-            Vec3::new(1.0, 0.04, 1.0),
-        ),
-        solid(
-            tube(),
-            paint::IRON,
-            up(0.98),
-            still,
-            Vec3::new(1.0, 0.04, 1.0),
+            Vec3::new(0.14, 0.06, 0.14),
         ),
     ]));
-    let band = meshes.add(joined(vec![ring(paint::IRON, 0.0, 1.0, 0.05)]));
-    let coil = meshes.add(joined(
-        (0..4)
-            .map(|k| ring(paint::COIL, 0.11 + 0.26 * k as f32, 1.0, 0.11))
-            .collect(),
-    ));
-    let string = meshes.add(solid(tube(), paint::PAPER, up(0.5), still, Vec3::ONE));
-    // A small flat pennant, hung from its point.
-    let pennant = meshes.add(flat(&[paint::Shape {
-        colour: paint::PAPER,
-        at: vec![[0.0, 0.0], [0.5, 0.22], [0.0, 0.44]],
-    }]));
     let shadow = meshes.add(solid(
         tube(),
         paint::SHADOW,
@@ -309,9 +375,10 @@ fn setup(
         straw,
         barrel,
         band,
+        band_halves,
         coil,
-        string,
-        pennant,
+        rod,
+        balloon,
         shadow,
         flat: flat_paint,
         solid: solid_paint,
@@ -409,31 +476,72 @@ pub fn stand_row(w: &mut sim::World) {
 // The drawing
 // ---------------------------------------------------------------------------
 
-/// How a target is laid out: its face's width, the height of the next face's
-/// middle over its foot, and how far in front of its middle.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sort {
+    One,
+    Row,
+    Heavy,
+}
+
+fn sort(t: &Target) -> Sort {
+    if t.blows <= 1 {
+        Sort::One
+    } else if t.mend > 0 || t.in_order() {
+        Sort::Row
+    } else {
+        Sort::Heavy
+    }
+}
+
+/// How a target is laid out: its big face's width and the height of its
+/// middle over the foot, how far in front of the middle it stands, a small
+/// face's width and the coil's height.
 struct Lay {
     d: f32,
     mid: f32,
     fore: f32,
-}
-
-fn heavy(t: &Target) -> bool {
-    t.blows > 1 && !t.in_order() && t.mend == 0
+    small: f32,
+    coil: f32,
 }
 
 fn lay(t: &Target) -> Lay {
     let (w, h) = (t.size[0] as f32 / 100.0, t.size[1] as f32 / 100.0);
-    let n = (t.blows as usize).clamp(1, STACK);
-    let tall = 1.0 + PEEK * (n - 1) as f32;
-    // Under a mending one's faces its coil must show.
-    let below = if t.mend > 0 { 0.38 } else { 0.0 };
-    let d = w.min((h - below) / tall);
-    let top = h - d * 0.5 - PEEK * d * (n - 1) as f32;
-    Lay {
-        d,
-        mid: top,
-        fore: if heavy(t) { w * 0.47 } else { w * 0.2 },
+    let mut l = Lay {
+        d: w.min(h),
+        mid: 0.0,
+        fore: w * 0.2,
+        small: 0.0,
+        coil: 0.0,
+    };
+    match sort(t) {
+        Sort::One => l.mid = h - l.d * 0.5,
+        Sort::Row => {
+            let others = (t.blows as usize).clamp(2, STACK) - 1;
+            l.small = SMALL.min(w / others as f32);
+            l.coil = if t.mend > 0 { COIL_TALL } else { 0.0 };
+            let room = h - l.small - 0.02;
+            l.d = (w * 0.78).min(room - l.coil);
+            l.mid = if t.mend > 0 {
+                l.coil + l.d * 0.5
+            } else {
+                room - l.d * 0.5
+            };
+        }
+        Sort::Heavy => {
+            l.d = (w * 0.8).min(h * 0.53);
+            l.mid = h * 0.413;
+            l.fore = w * 0.5 + 0.01;
+        }
     }
+    l
+}
+
+/// Where the `j`th face after the next one waits, of `later` of them, and how
+/// wide it is.
+fn waiting(t: &Target, l: &Lay, j: usize, later: usize) -> (Vec3, f32) {
+    let h = t.size[1] as f32 / 100.0;
+    let x = (j as f32 - (later as f32 + 1.0) * 0.5) * l.small;
+    (Vec3::new(x, h - l.small * 0.5, l.fore), l.small * 0.96)
 }
 
 fn face_mesh(kit: &Kit, mark: Mark) -> Option<Handle<Mesh>> {
@@ -448,7 +556,67 @@ fn sized(at: Vec3, size: Vec3) -> Transform {
     Transform::from_translation(at).with_scale(size)
 }
 
+fn part(
+    mesh: &Handle<Mesh>,
+    material: &Handle<StandardMaterial>,
+    at: Transform,
+) -> (Mesh3d, MeshMaterial3d<StandardMaterial>, Transform) {
+    (Mesh3d(mesh.clone()), MeshMaterial3d(material.clone()), at)
+}
+
+/// The two halves of the face asking `mark`, flying off.
+fn halves(
+    kit: &Kit,
+    on: &mut ChildSpawnerCommands,
+    slot: usize,
+    mark: Mark,
+    from: Vec3,
+    d: f32,
+    last: bool,
+) {
+    let Some(c) = mark.click else { return };
+    // In front of what takes its place.
+    let from = from + Vec3::Z * 0.05;
+    for (i, side) in [(0, -1.0f32), (1, 1.0)] {
+        let piece = Piece {
+            slot,
+            last,
+            from,
+            size: Vec3::new(d, d, 1.0),
+            to: Vec3::new(side * 3.2, 2.2, 0.6),
+            spin: -side * 7.0,
+        };
+        let at = sized(from, piece.size);
+        on.spawn((piece, part(&kit.halves[c as usize][i], &kit.flat, at)));
+    }
+}
+
+/// The two near halves of a heavy one's hoop at `y`, flying off.
+fn burst_band(
+    kit: &Kit,
+    on: &mut ChildSpawnerCommands,
+    slot: usize,
+    t: &Target,
+    y: f32,
+    last: bool,
+) {
+    let (w, h) = (t.size[0] as f32 / 100.0, t.size[1] as f32 / 100.0);
+    for (i, side) in [(0, -1.0f32), (1, 1.0)] {
+        let piece = Piece {
+            slot,
+            last,
+            from: Vec3::Y * y,
+            size: Vec3::new(w, h * 0.08, w),
+            to: Vec3::new(side * 3.0, 1.2, 0.8),
+            spin: -side * 4.0,
+        };
+        let at = sized(piece.from, piece.size);
+        on.spawn((piece, part(&kit.band_halves[i], &kit.flat, at)));
+    }
+}
+
 /// Everything a standing target is made of, under its turned root.
+#[allow(clippy::too_many_arguments)]
 fn build(
     kit: &Kit,
     on: &mut ChildSpawnerCommands,
@@ -456,120 +624,154 @@ fn build(
     t: &Target,
     left: i16,
     height: f32,
+    struck: bool,
 ) {
     let (w, h) = (t.size[0] as f32 / 100.0, t.size[1] as f32 / 100.0);
     let l = lay(t);
+    let sort = sort(t);
     let hung = height > 1.0;
-    let part = |mesh: &Handle<Mesh>, m: &Handle<StandardMaterial>, at: Transform| {
-        (Mesh3d(mesh.clone()), MeshMaterial3d(m.clone()), at)
-    };
+    let n = (left.max(0) as usize).min(STACK);
     if t.asks(left).click.is_none() {
         on.spawn(part(
             &kit.straw,
             &kit.solid,
             sized(Vec3::ZERO, Vec3::new(w, h, w)),
         ));
-    } else if heavy(t) {
-        let tall = l.mid + l.d * 0.2;
-        on.spawn(part(
-            &kit.barrel,
-            &kit.solid,
-            sized(Vec3::Z * -0.03 * w, Vec3::new(w * 0.94, tall, w * 0.94)),
-        ));
-        // A band a blow left: it bursts at each.
-        for k in 0..(left.max(0) as usize).min(STACK) {
-            let y = tall * (0.16 + 0.2 * k as f32);
-            on.spawn(part(
-                &kit.band,
-                &kit.solid,
-                sized(Vec3::new(0.0, y, -0.03 * w), Vec3::new(w, 1.0, w)),
-            ));
+        return;
+    }
+    if sort == Sort::Heavy {
+        let barrel = sized(Vec3::ZERO, Vec3::new(w * 0.9, h * 0.97, w * 0.9));
+        on.spawn(part(&kit.barrel, &kit.solid, barrel));
+        for &y in BANDS.iter().take(n) {
+            let band = sized(Vec3::Y * (y * h), Vec3::new(w * 0.98, h * 0.08, w * 0.98));
+            on.spawn(part(&kit.band, &kit.flat, band));
+        }
+        if struck && n < STACK {
+            burst_band(kit, on, slot, t, BANDS[n] * h, false);
         }
     } else if t.mend > 0 {
-        let tall = l.mid - l.d * 0.5;
-        on.spawn((
-            Coil(slot, tall),
-            part(
-                &kit.coil,
-                &kit.solid,
-                sized(Vec3::ZERO, Vec3::new(w * 0.55, tall, w * 0.55)),
-            ),
-        ));
-        on.spawn(part(
-            &kit.post,
-            &kit.solid,
-            sized(Vec3::ZERO, Vec3::new(0.12, l.mid, 0.12)),
-        ));
+        let coil = sized(Vec3::ZERO, Vec3::new(w * 0.72, l.coil, w * 0.72));
+        on.spawn((Coil(slot), part(&kit.coil, &kit.flat, coil)));
     } else if !hung {
         // Down to the floor, under one that stands a little over it.
         on.spawn(part(
             &kit.post,
             &kit.solid,
-            sized(Vec3::Y * -height, Vec3::new(0.22, l.mid + height, 0.22)),
+            sized(Vec3::Y * -height, Vec3::new(0.2, l.mid + height, 0.2)),
         ));
     }
     if hung {
-        let rise = h + 0.9 - l.mid;
+        let balloon = h + 0.85;
         on.spawn(part(
-            &kit.string,
-            &kit.solid,
-            sized(Vec3::Y * l.mid, Vec3::new(0.025, rise, 0.025)),
-        ));
-        on.spawn(part(
-            &kit.pennant,
+            &kit.rod,
             &kit.flat,
-            sized(Vec3::Y * (h + 0.9 - 0.2), Vec3::splat(0.45)),
+            sized(Vec3::Y * h, Vec3::new(0.05, balloon - 0.3 - h, 0.05)),
+        ));
+        on.spawn(part(
+            &kit.balloon,
+            &kit.flat,
+            sized(Vec3::Y * balloon, Vec3::ONE),
         ));
     }
-    // The faces, the next one in front and lowest.
-    let n = (left.max(0) as usize).min(STACK);
-    for k in (0..n).rev() {
-        let Some(mesh) = face_mesh(kit, t.asks(left - k as i16)) else {
-            continue;
-        };
-        let at = Vec3::new(0.0, l.mid + PEEK * l.d * k as f32, l.fore - 0.07 * k as f32);
-        let mut e = on.spawn(part(&mesh, &kit.flat, sized(at, Vec3::new(l.d, l.d, 1.0))));
-        if k == 0 {
-            e.insert(Top(slot, l.d));
-        }
-    }
+    let next = Vec3::new(0.0, l.mid, l.fore);
+    on.spawn((Ride(slot), Transform::default(), Visibility::default()))
+        .with_children(|on| {
+            let board = |on: &mut ChildSpawnerCommands, mark, from, to, next| {
+                if let Some(mesh) = face_mesh(kit, mark) {
+                    let b = Board {
+                        slot,
+                        from,
+                        to,
+                        next,
+                    };
+                    let (at, d): (Vec3, f32) = if struck { from } else { to };
+                    on.spawn((b, part(&mesh, &kit.flat, sized(at, Vec3::new(d, d, 1.0)))));
+                }
+            };
+            if sort != Sort::Row {
+                board(on, t.asks(left), (next, l.d), (next, l.d), true);
+                return;
+            }
+            let later = n.saturating_sub(1);
+            // It drops from the head of the row as it was, and the row closes.
+            let from = if struck {
+                waiting(t, &l, 1, later + 1)
+            } else {
+                (next, l.d)
+            };
+            board(on, t.asks(left), from, (next, l.d), true);
+            for j in 1..=later {
+                let to = waiting(t, &l, j, later);
+                let from = if struck {
+                    waiting(t, &l, j + 1, later + 1)
+                } else {
+                    to
+                };
+                board(on, t.asks(left - j as i16), from, to, false);
+            }
+            if later > 0 {
+                let y = h - l.small * 0.5;
+                let span = (later - 1) as f32 * l.small;
+                let stem = l.mid + l.d * 0.3;
+                on.spawn(part(
+                    &kit.rod,
+                    &kit.solid,
+                    sized(
+                        Vec3::new(0.0, stem, l.fore - 0.05),
+                        Vec3::new(0.07, y - stem, 0.07),
+                    ),
+                ));
+                on.spawn(part(
+                    &kit.rod,
+                    &kit.solid,
+                    sized(Vec3::ZERO, Vec3::new(0.07, span + l.small * 0.5, 0.07))
+                        .with_rotation(Quat::from_rotation_z(-FRAC_PI_2))
+                        .with_translation(Vec3::new(
+                            -(span + l.small * 0.5) * 0.5,
+                            y,
+                            l.fore - 0.05,
+                        )),
+                ));
+            }
+            if struck {
+                halves(kit, on, slot, t.asks(left + 1), next, l.d, false);
+            }
+        });
 }
 
 /// A broken one: its face in two halves, and what held it, falling.
 fn burst(kit: &Kit, on: &mut ChildSpawnerCommands, slot: usize, t: &Target) {
     let l = lay(t);
-    let mid = Vec3::Y * l.mid;
-    let piece = |from: Vec3, to: Vec3, spin: f32| Piece {
+    let mid = Vec3::new(0.0, l.mid, l.fore);
+    let falling = |from, size, to, spin| Piece {
         slot,
+        last: true,
         from,
+        size,
         to,
         spin,
     };
-    let Some(c) = t.asks(1).click else {
-        for (side, spin) in [(-1.0f32, 2.5), (1.0, -2.5)] {
-            on.spawn((
-                piece(mid * 0.5, Vec3::new(side * 2.2, 2.0, 0.0), spin),
-                Mesh3d(kit.straw.clone()),
-                MeshMaterial3d(kit.solid.clone()),
-                Transform::from_scale(Vec3::new(l.d, l.d * 0.7, l.d)),
-            ));
+    let Some(mark) = Some(t.asks(1)).filter(|m| m.click.is_some()) else {
+        for side in [-1.0f32, 1.0] {
+            let size = Vec3::new(l.d, l.d * 0.7, l.d);
+            let piece = falling(
+                mid * 0.5,
+                size,
+                Vec3::new(side * 2.2, 2.0, 0.0),
+                side * -2.5,
+            );
+            on.spawn((piece, part(&kit.straw, &kit.solid, sized(mid * 0.5, size))));
         }
         return;
     };
-    for (i, side) in [(0, -1.0f32), (1, 1.0)] {
-        on.spawn((
-            piece(mid, Vec3::new(side * 2.6, 2.6, 0.6), -side * 7.0),
-            Mesh3d(kit.halves[c as usize][i].clone()),
-            MeshMaterial3d(kit.flat.clone()),
-            Transform::from_scale(Vec3::new(l.d, l.d, 1.0)),
-        ));
+    halves(kit, on, slot, mark, mid, l.d, true);
+    if sort(t) == Sort::Heavy {
+        burst_band(kit, on, slot, t, BANDS[0] * t.size[1] as f32 / 100.0, true);
+    } else {
+        let size = Vec3::new(0.2, l.mid * 0.8, 0.2);
+        let piece = falling(Vec3::ZERO, size, Vec3::new(0.4, 1.0, -1.0), 3.0);
+        on.spawn((piece, part(&kit.post, &kit.solid, sized(Vec3::ZERO, size))));
     }
-    on.spawn((
-        piece(Vec3::ZERO, Vec3::new(0.4, 1.0, -1.0), 3.0),
-        Mesh3d(kit.post.clone()),
-        MeshMaterial3d(kit.solid.clone()),
-        Transform::from_scale(Vec3::new(0.22, l.mid * 0.8, 0.22)),
-    ));
 }
 
 /// The table a critter's number is read in: the row's, or the course's.
@@ -586,11 +788,26 @@ fn place(
     cameras: Query<&GlobalTransform, With<MainCamera>>,
     mut roots: Query<(Entity, &Drawn, &mut Transform)>,
     mut turned: Query<(&ChildOf, &mut Transform), (With<Turned>, Without<Drawn>)>,
-    mut tops: Query<(&Top, &mut Transform), (Without<Drawn>, Without<Turned>)>,
-    mut coils: Query<(&Coil, &mut Transform), (Without<Drawn>, Without<Turned>, Without<Top>)>,
+    mut boards: Query<(&Board, &mut Transform), (Without<Drawn>, Without<Turned>)>,
+    mut rides: Query<(&Ride, &mut Transform), (Without<Drawn>, Without<Turned>, Without<Board>)>,
+    mut coils: Query<
+        (&Coil, &mut Transform),
+        (
+            Without<Drawn>,
+            Without<Turned>,
+            Without<Board>,
+            Without<Ride>,
+        ),
+    >,
     mut pieces: Query<
         (&Piece, &mut Transform),
-        (Without<Drawn>, Without<Turned>, Without<Top>, Without<Coil>),
+        (
+            Without<Drawn>,
+            Without<Turned>,
+            Without<Board>,
+            Without<Ride>,
+            Without<Coil>,
+        ),
     >,
     mut faces: Local<[Option<Face>; MAX_CRITTERS]>,
 ) {
@@ -633,7 +850,10 @@ fn place(
         let (Some(face), Some(target)) = (want[i], target_of(i)) else {
             continue;
         };
-        let foot = point(sim.cur.critters[i].pos);
+        let c = &sim.cur.critters[i];
+        let foot = point(c.pos);
+        // A blow that counted, still in its gap: it is seen breaking off.
+        let struck = c.slot > 0 && c.health < target.blows as i16;
         commands
             .spawn((
                 Drawn(i),
@@ -656,7 +876,7 @@ fn place(
                         if face.broken {
                             burst(&kit, on, i, target);
                         } else {
-                            build(&kit, on, i, target, face.left, foot.y);
+                            build(&kit, on, i, target, face.left, foot.y, struck);
                         }
                     });
             });
@@ -692,30 +912,63 @@ fn place(
             transform.rotation = Quat::from_rotation_y(to.x.atan2(to.z));
         }
     }
-    for (top, mut transform) in &mut tops {
-        let c = &sim.cur.critters[top.0];
-        let k = c.perch[2].max(0) as f32 / sim::tuning::target_shake() as f32;
-        // Once, as it is answered wrong.
-        let swell = top.1 * (1.0 + 0.3 * (k * TAU * 0.5).sin().max(0.0));
-        transform.scale = Vec3::new(swell, swell, 1.0);
+    let gap = sim::tuning::target_blow_gap() as f32;
+    // How far through the gap after a counted blow, nought to one.
+    let since = |slot: usize| {
+        let left = sim.cur.critters[slot].slot as f32;
+        if left > 0.0 {
+            ((gap - left + alpha) / gap).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    };
+    for (board, mut transform) in &mut boards {
+        // Falls: slow off the bar, fast home.
+        let t = since(board.slot).powi(2);
+        let at = board.from.0.lerp(board.to.0, t);
+        let mut d = board.from.1 + (board.to.1 - board.from.1) * t;
+        let c = &sim.cur.critters[board.slot];
+        if board.next {
+            // Once, as it is answered wrong.
+            let k = c.perch[2].max(0) as f32 / sim::tuning::target_shake() as f32;
+            d *= 1.0 + 0.3 * (k * TAU * 0.5).sin().max(0.0);
+        }
+        transform.translation = at;
+        transform.scale = Vec3::new(d, d, 1.0);
     }
-    for (coil, mut transform) in &mut coils {
-        let c = &sim.cur.critters[coil.0];
-        let Some(target) = target_of(coil.0) else {
-            continue;
+    // How much of a mending one's coil stands, and its bob, from the clock.
+    let coil = |slot: usize| {
+        let c = &sim.cur.critters[slot];
+        let Some(target) = target_of(slot).filter(|t| t.mend > 0) else {
+            return (0.0, 0.0);
         };
         let share = if c.health >= target.blows as i16 {
             1.0
         } else {
-            c.timer as f32 / target.mend.max(1) as f32
+            (c.timer as f32 / target.mend as f32).clamp(0.05, 1.0)
         };
-        transform.scale.y = coil.1 * share.max(0.05);
+        let bob = 0.025 * ((c.clock as f32 + alpha) * 0.16).sin() - 0.025;
+        (lay(target).coil * share + bob, lay(target).coil)
+    };
+    for (ride, mut transform) in &mut rides {
+        let (stands, whole) = coil(ride.0);
+        transform.translation.y = stands - whole;
+    }
+    for (c, mut transform) in &mut coils {
+        transform.scale.y = coil(c.0).0.max(0.02);
     }
     for (piece, mut transform) in &mut pieces {
         let c = &sim.cur.critters[piece.slot];
-        let t = (c.clock as f32 + alpha) / sim::TICK_HZ as f32;
+        // Of the last blow, by the clock; of a counted one, for its gap.
+        let (frames, over) = if piece.last {
+            (c.clock as f32 + alpha, false)
+        } else {
+            (since(piece.slot) * gap, c.slot == 0)
+        };
+        let t = frames / sim::TICK_HZ as f32;
         transform.translation = piece.from + piece.to * t + Vec3::Y * -9.0 * t * t;
         transform.rotation = Quat::from_rotation_z(piece.spin * t);
+        transform.scale = if over { Vec3::ZERO } else { piece.size };
     }
 }
 
