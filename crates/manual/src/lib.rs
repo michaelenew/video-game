@@ -716,7 +716,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "Challenge courses",
         in_browser: true,
-        blurb: "Break the targets against a clock. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
+        blurb: "Break the targets against a clock. Four for the Champion so far: the sword, the hammer, the spear, and all three together. A target wears a face for each blow left, the big one next: each is the mouse with the asked button lit, on a vermilion round board (left click), a yellow six-cornered one (middle) or a blue star (right). A heavy ring round a face means hold the button, an arrow up on it means leaving the floor, and one hung in the air is struck from the air. A straw figure takes anything. The later blows are small faces over it, the nearest on the left; a heavy one wears one face on a barrel, and its blows left are the iron bands round it. A mending one stands on a green coil that sinks as its time to close up again runs out. The hunter's time on the screen is the one to beat.",
         entries: &[
             e(
                 "--course sword, ?course=sword",
@@ -726,10 +726,7 @@ pub const SECTIONS: &[Section] = &[
                 "Z",
                 "Again, at once, from anywhere: back on the start mark, fresh, every target whole, the clock at nought. Backspace does the same. A second person online is a watcher whose blows do not count, and takes a turn with Z when no run is under way.",
             ),
-            e(
-                "X, Shift+X",
-                "The next course, and the one before.",
-            ),
+            e("X, Shift+X", "The next course, and the one before."),
             e(
                 "Best times",
                 "Kept for each class and course: a file beside the settings on a desktop, the browser's own store on the page.",
@@ -1350,6 +1347,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_AT=<x>,<z>",
                 "Stand player one at that point of the place the world is in (metres, decimals allowed), facing +x, so a capture can look at somewhere that is not a start: SHOT_AT=772,-4 with --arena pinewood --open is the foot of the Waterfall. A third number is the height to look down from; over the Underfall two numbers stand on the grass of the bowl, and a third under 190 stands in the pit. A round start puts fighters back on their marks, so in a fight or a course it does nothing.",
+            ),
+            e(
+                "SHOT_TARGETS=row",
+                "With --course, stand every kind of challenge target in one row at the far end of the yard (x -24, along z) in place of the course's own, for a picture of them side by side: SHOT_AT=-9,0 SHOT_FACE=180 SHOT_YAW=3.14 looks at it from 15 m. A capture hook only, as SHOT_AT is.",
             ),
             e(
                 "SHOT_AT2=<x>,<z>",
