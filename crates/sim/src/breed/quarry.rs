@@ -975,6 +975,17 @@ pub fn workable(l: &Live, from: V3) -> Option<usize> {
         .map(|(i, _)| i)
 }
 
+/// **It as it would lie over ground lifted this far**: for whoever has to judge
+/// where a blow of its will come down on a ridge.
+pub fn laid_over(l: &Live, lift: Fx) -> Live {
+    let mut tail = Tail::of(l);
+    let kept = (lift.max(Fx::ZERO).raw() * OVER >> 16).min(i8::MAX as i32);
+    tail.over = [kept as i8; 2];
+    let mut l = *l;
+    tail.keep(&mut l);
+    l
+}
+
 /// **The height of the ground its end is over**: the root's, and what that has
 /// been lifted.
 pub fn lies_at(l: &Live) -> Fx {

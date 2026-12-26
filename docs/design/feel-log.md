@@ -11954,4 +11954,8 @@ against 23 with fifteen and 30 with nothing. But with fifteen a crew that never
 dodges wins 4 of 60 in two of the four scenes, and with nothing 8. Kept at thirty:
 that they do not win comes first.
 
+Those are of a scripted player who knew nothing of a ridge. Taught it (0046), five
+regulars win **29** of 60 there with thirty, and five who never dodge 0, or 4 begun
+in one row.
+
 **Verdict** open; not played by a hand.
