@@ -44,8 +44,15 @@ pub fn of(id: ArenaId) -> Sky {
             ..Sky::over([0.80, 0.83, 0.86])
         },
         ArenaId::BENCH => Sky::over([0.80, 0.86, 0.92]),
-        // The yard of targets: a clear morning, so that the marks read.
-        ArenaId::YARD => Sky::over([0.76, 0.86, 0.96]),
+        // The hunters' camp under the city's wall: the bowl's own day, in a
+        // smaller place. Its ridges stand 100 to 300 m off, so the air begins
+        // near and the reach is short of a far sky's, which would build a
+        // kilometre and a half of land for a place 300 m across.
+        ArenaId::YARD => Sky {
+            reach: 900.0,
+            fog_from: 0.10,
+            ..bowl()
+        },
 
         // --- the creature arenas ------------------------------------------
         //
@@ -287,6 +294,11 @@ pub fn bowl() -> Sky {
 /// What lights the bowl's shadows: a warm grey-green and not the sky's blue,
 /// so a shaded meadow is olive and not mint.
 pub const BOWL_SHADE: [f32; 3] = [0.84, 0.82, 0.72];
+
+/// Where the sun stands over the hunters' camp (`sim::harrow`): over the
+/// runner's right shoulder, so the targets are lit from her side and the light
+/// falls across the city's wall, which faces `+z`. 46 degrees up.
+pub const CAMP_SUN: [f32; 3] = [-9.0, 14.4, 10.6];
 
 /// Where the bowl's sun stands, as a direction from the ground: 33 degrees
 /// up, so the shadows are long, and off to the side of a walker going west.

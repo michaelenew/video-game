@@ -180,6 +180,8 @@ pub fn sun(id: ArenaId) -> Vec3 {
         // fall's foot (z 422..434) inside. (Lid 230..285 lit z 366..626; the
         // old sun, from the basin side, threw it onto the shore meadow.)
         ArenaId::UNDERFALL => Vec3::new(0.0, 14.0, -12.6),
+        // The hunters' camp: over the runner's right shoulder.
+        ArenaId::YARD => Vec3::from(look::skies::CAMP_SUN),
         _ => Vec3::new(6.0, 14.0, 5.0),
     }
 }

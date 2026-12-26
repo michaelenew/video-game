@@ -487,7 +487,15 @@ pub const EVERY: [Material; 11] = [
 /// The palette for an arena. Derived from its sky, so an arena that has one has
 /// both.
 pub fn of(id: ArenaId) -> Palette {
-    Palette::under(&crate::skies::of(id))
+    let palette = Palette::under(&crate::skies::of(id));
+    match id {
+        // The bowl's shade, for the camp that stands under the bowl's day.
+        ArenaId::YARD => Palette {
+            shade: crate::skies::BOWL_SHADE,
+            ..palette
+        },
+        _ => palette,
+    }
 }
 impl Palette {
     /// **A way on**, drawn as a light where a seam of the valley is: the
