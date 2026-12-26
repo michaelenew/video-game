@@ -469,3 +469,82 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
     (fight.dodges, fight.jumps, fight.swings) = (plan.dodges, plan.jumps, plan.swings);
     fight
 }
+
+/// **The crew**: one of each class that moves, as whalers work one animal.
+pub const CREW: [Class; 5] = sim::class::MOVERS;
+
+/// How one hunt by a crew went.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CrewFight {
+    pub won: bool,
+    /// All of them down.
+    pub lost: bool,
+    pub frames: u32,
+    /// Health the tail lost.
+    pub dealt: i32,
+    pub broken: u32,
+    /// The frame each fell on, if they did.
+    pub fell: [Option<u32>; 5],
+    /// What each took off it. A plate coming off is the last blow's.
+    pub by: [u32; 5],
+    /// Blows begun at each, and the most running at one of them while another
+    /// still stood.
+    pub at: [u32; 5],
+    pub running: u32,
+}
+
+/// **Play one hunt with the whole crew**, each by its own plan.
+pub fn play_crew(how: How, seed: u32, standoff: i32, limit: u32) -> CrewFight {
+    let mut w = World::quarry_hunt(CREW, standoff, seed);
+    let mut plans: [QuarryPlan; 5] = std::array::from_fn(|i| {
+        let own = seed.wrapping_mul(1000).wrapping_add(standoff as u32) + 7919 * i as u32;
+        let mut plan = QuarryPlan::new(i, CREW[i], own);
+        plan.heedless = how.heedless;
+        match how.by {
+            Some(skill) => plan.played_by(skill, own),
+            None => plan,
+        }
+    });
+    let mut fight = CrewFight::default();
+    let full = of(&w).map_or(0, |l| l.health as i32);
+    let _ = sim::breed::world::take_tally();
+    let (mut last, mut running) = (usize::MAX, 0);
+    while w.frame < limit && matches!(w.phase, Phase::Fighting) {
+        let inputs: [Input; 5] = std::array::from_fn(|i| {
+            plans[i].watch(&w);
+            plans[i].act(&w)
+        });
+        w.advance(inputs);
+        fight.frames = w.frame;
+        for (mine, more) in fight.by.iter_mut().zip(sim::breed::world::take_tally()) {
+            *mine += more;
+        }
+        let Some(l) = of(&w) else { break };
+        let tail = Tail::of(&l);
+        for i in 0..5 {
+            if fight.fell[i].is_none() && w.players[i].health <= 0 {
+                fight.fell[i] = Some(w.frame);
+            }
+        }
+        if matches!(tail.doing(), Doing::Slam | Doing::Sweep) && tail.frame() == 1 {
+            let him = tail.after().min(4);
+            fight.at[him] += 1;
+            running = if him == last { running + 1 } else { 1 };
+            last = him;
+            if fight.fell.iter().filter(|f| f.is_none()).count() > 1 {
+                fight.running = fight.running.max(running);
+            }
+        }
+        fight.dealt = full - l.health.max(0) as i32;
+        fight.broken = (0..PLATES).filter(|&n| tail.plate(n) == Plate::Off).count() as u32;
+        if l.health <= 0 {
+            fight.won = true;
+            break;
+        }
+        if w.players[..5].iter().all(|p| p.health <= 0) {
+            fight.lost = true;
+            break;
+        }
+    }
+    fight
+}

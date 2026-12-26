@@ -478,3 +478,26 @@ fn ten_plates_off_are_the_death_of_it_and_none_pays_twice() {
     assert_eq!(off, (full + takes - 1) / takes);
     assert_eq!(off, 10);
 }
+
+/// **With a crew it goes round them**: more than one is struck at, and nobody
+/// three blows running while others stand in reach.
+#[test]
+fn it_is_after_different_people() {
+    let mut w = World::quarry_hunt(sim::class::MOVERS, 20, 1);
+    let (mut blows, mut last, mut running) = ([0; 5], usize::MAX, 0);
+    for _ in 0..8000 {
+        for p in w.players.iter_mut().take(5) {
+            p.health = 1000;
+        }
+        w.advance([Input::default(); 5]);
+        let tail = Tail::of(&w.bred.live[0]);
+        if matches!(tail.doing(), Doing::Slam | Doing::Sweep) && tail.frame() == 1 {
+            let him = tail.after();
+            blows[him] += 1;
+            running = if him == last { running + 1 } else { 1 };
+            last = him;
+            assert!(running < 3, "three running at seat {him}: {blows:?}");
+        }
+    }
+    assert!(blows.iter().filter(|&&n| n > 0).count() >= 3, "{blows:?}");
+}

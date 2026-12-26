@@ -141,6 +141,9 @@ pub struct Tail {
     spent: u16,
     /// The move before this one, so it is not a third time the same.
     twice: bool,
+    /// The seat it is after, and how many blows running it has chosen them.
+    after: u8,
+    times: u8,
     rng: u32,
 }
 
@@ -190,6 +193,8 @@ impl Tail {
             again: s[2].size,
             spent: s[2].x as u16,
             twice: s[2].flags != 0,
+            after: s[2].y as u8,
+            times: s[2].z as u8,
             rng: l.brain.rng[0],
         }
     }
@@ -214,6 +219,8 @@ impl Tail {
         s.size = self.again;
         s.x = self.spent as i16;
         s.flags = self.twice as u8;
+        s.y = self.after as i16;
+        s.z = self.times as i16;
         l.brain.last = self.now.doing as u8;
         l.act_a = self.now.frame.min(i16::MAX as i32) as i16;
         l.act_b = turn16(self.now.aim);
@@ -232,6 +239,42 @@ impl Tail {
 
     pub fn frame(&self) -> i32 {
         self.now.frame
+    }
+
+    /// The seat it is after.
+    pub fn after(&self) -> usize {
+        self.after as usize
+    }
+
+    /// **Who the next blow is for**: anybody it can reach, by its own dice,
+    /// and nobody three times running while there is somebody else. The
+    /// nearest of a crew would otherwise be the only one it ever fought.
+    fn choose(&mut self, root: V3, fighters: &[(u8, V3)]) {
+        let reach = t::quarry_reach().add(PAST);
+        let may = |&(seat, at): &(u8, V3), after: u8, times: u8| {
+            wide_flat_dist(root, at) <= reach && (seat != after || times < 2)
+        };
+        let (after, times) = (self.after, self.times);
+        let among = fighters.iter().filter(|f| may(f, after, times)).count();
+        // No dice for one: there is nothing to choose.
+        let pick = if among > 1 {
+            self.roll(among as u32)
+        } else {
+            0
+        };
+        let chosen = fighters
+            .iter()
+            .filter(|f| may(f, after, times))
+            .nth(pick as usize)
+            .map(|f| f.0);
+        if let Some(seat) = chosen {
+            self.times = if seat == after {
+                times.saturating_add(1)
+            } else {
+                1
+            };
+            self.after = seat;
+        }
     }
 
     /// Turn to something else, from the pose it is in.
@@ -752,11 +795,17 @@ pub fn born(root: V3, seed: u32) -> Live {
         again: 0,
         spent: 0,
         twice: false,
+        after: 0,
+        times: 0,
         rng: seed.wrapping_mul(2_654_435_769) | 1,
     }
     .keep(&mut l);
     l
 }
+
+/// How far past where it can lay itself somebody is still worth staying for,
+/// metres.
+const PAST: Fx = fx(8, 1);
 
 /// The nearest it lays itself down from its root, and the furthest, metres.
 const NEAREST: Fx = fx(13, 1);
@@ -773,14 +822,26 @@ fn aimed(root: V3, him: V3) -> (Fx, Fx) {
 /// **A frame of it**: go on with what it is doing, or choose. `fighters` are
 /// where the living ones stand; `floor` is the ground's height. What it has
 /// out, and what that does.
-pub fn step(l: &mut Live, fighters: &[V3], floor: impl Fn(V3) -> Fx) -> Option<(Hit, i32)> {
+pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Option<(Hit, i32)> {
     let mut tail = Tail::of(l);
     l.age = l.age.wrapping_add(1);
     let root = l.pos();
+    // Who it is after, or with them gone, whoever is nearest.
     let him = fighters
         .iter()
-        .min_by_key(|f| wide_flat_dist(root, **f).raw())
+        .find(|f| f.0 == tail.after)
+        .or_else(|| {
+            fighters
+                .iter()
+                .min_by_key(|f| wide_flat_dist(root, f.1).raw())
+        })
         .copied();
+    if let Some((seat, _)) = him
+        && seat != tail.after
+    {
+        (tail.after, tail.times) = (seat, 0);
+    }
+    let him = him.map(|f| f.1);
     tail.now.frame += 1;
     tail.again = tail.again.saturating_sub(1);
     tail.spent = tail.spent.saturating_sub(1);
@@ -808,7 +869,10 @@ pub fn step(l: &mut Live, fighters: &[V3], floor: impl Fn(V3) -> Fx) -> Option<(
                 }
             }
         }
-        Doing::Burst if f >= t::quarry_warns() + BREAKS => tail.turn_to(Doing::Loom),
+        Doing::Burst if f >= t::quarry_warns() + BREAKS => {
+            tail.turn_to(Doing::Loom);
+            tail.choose(root, fighters);
+        }
         Doing::Dive if f >= DIVES => tail.turn_to(Doing::Under),
         Doing::Loom => {
             if let Some(him) = him {
@@ -820,7 +884,7 @@ pub fn step(l: &mut Live, fighters: &[V3], floor: impl Fn(V3) -> Fx) -> Option<(
                 let nearer = far.sub(tail.now.far).max(FOLLOWS.neg()).min(FOLLOWS);
                 tail.now.far = tail.now.far.add(nearer);
                 if f > t::quarry_looms() && tail.spent == 0 {
-                    let gone = wide_flat_dist(root, him) > t::quarry_reach().add(fx(8, 1));
+                    let gone = wide_flat_dist(root, him) > t::quarry_reach().add(PAST);
                     // Near its root a blow down does not reach him.
                     let sweeps = far <= NEAREST || tail.roll(100) < 45;
                     let last = tail.was.doing;
@@ -853,16 +917,19 @@ pub fn step(l: &mut Live, fighters: &[V3], floor: impl Fn(V3) -> Fx) -> Option<(
             }
             if f >= t::quarry_rear() + STRIKES + t::quarry_down() + RISES {
                 loom_again(&mut tail, Doing::Slam);
+                tail.choose(root, fighters);
             }
         }
         Doing::Sweep if f >= t::quarry_cocks() + SWINGS + RISES => {
-            loom_again(&mut tail, Doing::Sweep)
+            loom_again(&mut tail, Doing::Sweep);
+            tail.choose(root, fighters);
         }
         Doing::Held => {
             tail.hold = tail.hold.saturating_sub(1);
             if tail.hold == 0 {
                 tail.again = t::quarry_held_again().clamp(0, u16::MAX as i32) as u16;
                 loom_again(&mut tail, Doing::Held);
+                tail.choose(root, fighters);
             }
         }
         _ => {}

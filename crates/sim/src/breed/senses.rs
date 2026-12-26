@@ -50,6 +50,8 @@ pub const TRAIL: usize = 8;
 pub struct Subject {
     /// Where its feet are.
     pub at: V3,
+    /// Which seat it is: what the quarry's tail remembers who it is after by.
+    pub seat: u8,
     /// Metres a frame, the way a glance reads it.
     pub velocity: V3,
     /// How tall it stands, metres: what a creature that fears the large
@@ -73,6 +75,7 @@ impl Subject {
     pub fn standing(at: V3, velocity: V3) -> Subject {
         Subject {
             at,
+            seat: 0,
             velocity,
             size: tuning::body_height(),
             fallen: false,

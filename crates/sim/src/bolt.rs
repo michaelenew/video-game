@@ -256,7 +256,7 @@ pub fn step(
             Some(Contact::Bred { slot: which, dist }) => {
                 prey.bred
                     .pool
-                    .hurt_at(which, worth(leg.at(dist)), leg.at(dist));
+                    .hurt_by(shot.owner, which, worth(leg.at(dist)), leg.at(dist));
                 *slot = None;
                 continue;
             }
