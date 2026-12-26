@@ -2831,21 +2831,28 @@ impl World {
             if let crate::course::Event::Fell(gate) = event {
                 let gate = gate.min(course.finish());
                 let (stand, facing) = (course.gate(gate).stand(), course.facing(gate));
-                let p = &mut self.players[i];
-                let (wins, class) = (p.rounds_won, p.class);
-                // A fall is not a stripping: the kit is kept, as in a death.
-                let kit = p.kit.kept_through_death();
-                *p = Player {
-                    pos: stand,
-                    facing,
-                    rounds_won: wins,
-                    kit,
-                    ..Player::new(class)
-                };
-                if let Mechanic::Shadow(_) = p.mechanic {
-                    p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
-                }
+                self.stand_afresh(i, stand, facing);
             }
+        }
+    }
+
+    /// **Fighter `i` stood at `stand` as a round would have her**: fresh, with
+    /// whatever she had out taken back. A course's fall, and the edge of the
+    /// bowl (`underfall::bowl::hold_the_edge`).
+    pub(crate) fn stand_afresh(&mut self, i: usize, stand: V3, facing: V3) {
+        let p = &mut self.players[i];
+        let (wins, class) = (p.rounds_won, p.class);
+        // A fall is not a stripping: the kit is kept, as in a death.
+        let kit = p.kit.kept_through_death();
+        *p = Player {
+            pos: stand,
+            facing,
+            rounds_won: wins,
+            kit,
+            ..Player::new(class)
+        };
+        if let Mechanic::Shadow(_) = p.mechanic {
+            p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
         }
     }
 
@@ -5329,6 +5336,8 @@ impl World {
         // and reaching a gate is the run's. After every body has moved, so a
         // fall is read against where the frame left them.
         self.step_course();
+        // The bowl's edge: nobody leaves it over the ridges.
+        crate::underfall::bowl::hold_the_edge(self);
 
         // The valley: a death in a peaceful place is a cairn, a cairn rests
         // you, and a seam everybody is in -- or somebody has held -- takes
