@@ -139,3 +139,5 @@ second candidate. Won and lost of 24, one button, beginner:
 | 4 | 24/0, 47 s | 13/11, 38 s | 24/0, 31 s | 1/21, 111 s | 23/1, 71 s |
 
 The one-button patch is `tools/one-click.patch.txt`.
+
+The local branch `first-hunt-wip` is kept as `first-hunt/wip.patch.txt` (`git apply` it over this branch).

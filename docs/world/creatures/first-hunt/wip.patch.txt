@@ -1,0 +1,871 @@
+diff --git a/crates/game/src/bredskin.rs b/crates/game/src/bredskin.rs
+index 245a7ca5..27be8f1d 100644
+--- a/crates/game/src/bredskin.rs
++++ b/crates/game/src/bredskin.rs
+@@ -649,6 +649,7 @@ pub(crate) fn place(
+                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
+                 // Dead, it falls as its boxes do.
+                 view::wild::fall(l, &ground, &mut boxes[..n]);
++                view::wild::spent(l, &mut boxes[..n]);
+                 crate::flash::swell_gland(w, l, &mut boxes[..n]);
+                 for (i, b) in boxes[..n].iter().enumerate() {
+                     let rest = kind.rest.get(i);
+diff --git a/crates/game/src/flash.rs b/crates/game/src/flash.rs
+index 49dc4eb1..f91fc621 100644
+--- a/crates/game/src/flash.rs
++++ b/crates/game/src/flash.rs
+@@ -27,6 +27,9 @@ pub enum Phase {
+     /// The burst, so many frames old.
+     Burst(usize),
+     Dull,
++    /// The first hunt's animal spent: nought, dark and slack, to one, its
++    /// colour back.
++    Spent(f32),
+ }
+ 
+ /// What the creature in this record is doing with its light, if it has one.
+@@ -37,10 +40,11 @@ pub fn phase(w: &sim::World, l: &Live) -> Option<Phase> {
+     if world::genome_of(l.kind as usize).organ.magic != Magic::Light {
+         return None;
+     }
++    let spent = world::spent_cue(l).map(|s| Phase::Spent(1.0 - view::wild::slackness(s).0));
+     let ground = w.terrain();
+     let cue = |l: &Live| world::light_cue(l, w.frame as i32, w.map_origin(), &ground);
+     let Some(now) = cue(l) else {
+-        return world::light_spent(l).then_some(Phase::Dull);
++        return spent.or_else(|| world::light_spent(l).then_some(Phase::Dull));
+     };
+     if now.live || now.spent {
+         // How long since it went off: ask what it was doing just before.
+@@ -51,7 +55,7 @@ pub fn phase(w: &sim::World, l: &Live) -> Option<Phase> {
+                 return Some(Phase::Burst(back));
+             }
+         }
+-        return Some(Phase::Dull);
++        return spent.or(Some(Phase::Dull));
+     }
+     Some(Phase::Gathering(
+         now.progress.to_f32_for_render().clamp(0.0, 1.0),
+@@ -64,6 +68,7 @@ fn swell(phase: Phase) -> f32 {
+         Phase::Gathering(p) => flash::swell(p),
+         Phase::Burst(_) => flash::FULL,
+         Phase::Dull => 0.95,
++        Phase::Spent(back) => 0.7 + 0.3 * back,
+     }
+ }
+ 
+@@ -85,6 +90,8 @@ pub fn body_dim(w: &sim::World, l: &Live) -> Option<f32> {
+         Phase::Gathering(p) => Some(flash::body(p)),
+         Phase::Burst(_) => Some(flash::BODY_DIM),
+         Phase::Dull => None,
++        // The whole body greys with it.
++        Phase::Spent(back) => Some(0.45 + 0.55 * back),
+     }
+ }
+ 
+@@ -295,6 +302,7 @@ pub fn draw(
+         let phase = w.bred.on.then(|| phase(w, l)).flatten()?;
+         let mut boxes = [blank; MAX_PARTS];
+         let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
++        view::wild::spent(l, &mut boxes[..n]);
+         let b = boxes[..n].iter().find(|b| b.name.starts_with("gland"))?;
+         let (turn, size) = crate::wild::placed(b);
+         let burst = world::light_cue(l, w.frame as i32, origin, &ground)
+@@ -315,6 +323,9 @@ pub fn draw(
+             Phase::Gathering(p) => flash::colour(p),
+             Phase::Burst(_) => flash::WHITE,
+             Phase::Dull => flash::DULL,
++            Phase::Spent(back) => std::array::from_fn(|k| {
++                flash::DULL[k] * 0.55 + (flash::YELLOW[k] - flash::DULL[k] * 0.55) * back
++            }),
+         });
+         // Looked at before it is taken mutably, so an unchanged gland is not
+         // sent to the card again.
+@@ -347,7 +358,7 @@ pub fn draw(
+                     let r = match d.phase {
+                         Phase::Gathering(p) => flash::halo(p, across)?,
+                         Phase::Burst(age) => flash::halo(1.0, across)? * (1.0 - 0.1 * age as f32),
+-                        Phase::Dull => return None,
++                        Phase::Dull | Phase::Spent(_) => return None,
+                     };
+                     Some(Transform::from_translation(centre).with_scale(Vec3::splat(r)))
+                 }
+@@ -383,7 +394,7 @@ pub fn draw(
+                     let share = match d.phase {
+                         Phase::Gathering(p) => flash::ring(p)?,
+                         Phase::Burst(_) => 1.0,
+-                        Phase::Dull => return None,
++                        Phase::Dull | Phase::Spent(_) => return None,
+                     };
+                     let r = d.burst.1 * share;
+                     let step = std::f32::consts::TAU / DASHES as f32;
+diff --git a/crates/game/src/main.rs b/crates/game/src/main.rs
+index f3b91fdb..9f5bd126 100644
+--- a/crates/game/src/main.rs
++++ b/crates/game/src/main.rs
+@@ -2759,11 +2759,12 @@ struct Scripted(
+     hunt::Hunter,
+     Option<hunt::quarry::QuarryPlan>,
+     Vec<hunt::quarry::QuarryPlan>,
++    Option<hunt::bred::BredPlan>,
+ );
+ 
+ impl Default for Scripted {
+     fn default() -> Self {
+-        Scripted(hunt::Hunter::new(0), None, Vec::new())
++        Scripted(hunt::Hunter::new(0), None, Vec::new(), None)
+     }
+ }
+ 
+@@ -9733,7 +9734,16 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
+     if let Some(input) = shot_press(w) {
+         return input;
+     }
+-    let Scripted(hunter, tail, _) = scripted;
++    let Scripted(hunter, tail, _, first) = scripted;
++    // The first small hunt is played by the hunter, as a normal person would.
++    if w.bred.first_hunt == sim::breed::world::FirstHunt::Laid {
++        let plan = first.get_or_insert_with(|| {
++            hunt::bred::BredPlan::new(0, sim::breed::homes::FIRST_HUNT, 0)
++                .played_by(hunt::duel::Level::Normal.skill(), 1)
++        });
++        plan.watch(w);
++        return plan.act(w);
++    }
+     // The quarry's tail has a plan of its own (`hunt::quarry`).
+     if quarry::of(w).is_some() {
+         // `SHOT_STAND=<n>`: he stands where he is till frame n, for a film of
+diff --git a/crates/game/src/valley.rs b/crates/game/src/valley.rs
+index 7bd82e00..4abb48b1 100644
+--- a/crates/game/src/valley.rs
++++ b/crates/game/src/valley.rs
+@@ -358,10 +358,14 @@ pub fn text(w: &sim::World, me: usize) -> String {
+         Kind::Ring => format!("The {name} -- fight each other here."),
+         Kind::Reach => format!("The {name}"),
+         Kind::Room(s) if w.hunting() => format!("The {name} -- {}", s.get().name),
+-        // The South Bank while the first small hunt is laid there: its herd
+-        // is away, and nothing has been beaten.
++        // A range whose herd the first small hunt has sent away: it is
++        // away, and nothing has been beaten.
+         Kind::Room(_)
+-            if place.arena == sim::valley::ranges::SOUTH_BANK
++            if [
++                sim::valley::ranges::SOUTH_BANK,
++                sim::valley::ranges::RIVERSIDE,
++            ]
++            .contains(&place.arena)
+                 && w.bred.first_hunt != sim::breed::world::FirstHunt::Off =>
+         {
+             format!("The {name}")
+diff --git a/crates/game/src/wild.rs b/crates/game/src/wild.rs
+index 834065c7..9729b513 100644
+--- a/crates/game/src/wild.rs
++++ b/crates/game/src/wild.rs
+@@ -867,6 +867,7 @@ pub fn place(
+         *n = live.map_or(0, |l| {
+             let n = world::boxes(&l, w.frame as i32, origin, into);
+             view::wild::fall(&l, &ground, &mut into[..n]);
++            view::wild::spent(&l, &mut into[..n]);
+             crate::flash::swell_gland(w, &l, &mut into[..n]);
+             n
+         });
+diff --git a/crates/sim/src/breed/homes.rs b/crates/sim/src/breed/homes.rs
+index 23115483..acb55b3d 100644
+--- a/crates/sim/src/breed/homes.rs
++++ b/crates/sim/src/breed/homes.rs
+@@ -32,11 +32,12 @@ use super::world::{ALL, KINDS};
+ pub const FIRST_HUNT: usize = ALL + 1;
+ 
+ /// **Where the first hunt's animal lies**, metres of the valley map (`x`, `z`):
+-/// the flat of the South Bank meadow over the shallow river (x 40 to 80, z
+-/// -34 to -60; east of that the ground climbs the valley wall), seen
+-/// from Hearth's valley gate. A stand-in until the Underfall's lead gives the
+-/// mark; this constant is the only place it is written.
+-pub const FIRST_HUNT_MARK: (i32, i32) = (68, -46);
++/// on the flat of the South Bank meadow over the shallow river. The
++/// Underfall lead's mark; this constant is the only place it is written.
++pub const FIRST_HUNT_MARK: (i32, i32) = (47, -47);
++
++/// Which way it lies facing, turns from `+x` toward `+z`: 45 degrees.
++pub const FIRST_HUNT_FACING: (i32, i32) = (1, 8);
+ use super::{Diet, Genome, Medium};
+ use std::sync::OnceLock;
+ 
+@@ -381,9 +382,10 @@ pub fn teaches(g: &super::Genome) -> bool {
+     t.sliders.size == g.sliders.size && t == g
+ }
+ 
+-/// Where the first hunt's hunter comes from, metres of the valley map: just
+-/// out of Hearth's valley gate. What its animal looks toward.
+-pub const FIRST_HUNT_GATE: (i32, i32) = (45, 0);
++/// **Where the first hunt's player wakes**, centimetres of the valley map
++/// (`x`, `z`): 43 m from the mark, over the river. The side the scripted
++/// hunter comes from.
++pub const FIRST_HUNT_WAKE: (i32, i32) = (6450, -800);
+ 
+ /// **The lattice's own choice**, before the ecology run: the next free point
+ /// of the kind's haunt's table, in the order of the rows. Kept as what the
+diff --git a/crates/sim/src/breed/world.rs b/crates/sim/src/breed/world.rs
+index ce5a7a54..756f8efb 100644
+--- a/crates/sim/src/breed/world.rs
++++ b/crates/sim/src/breed/world.rs
+@@ -1558,12 +1558,10 @@ fn lost_of(l: &Live) -> u8 {
+ /// creature that wakes are one body; and toward the way in because most of them
+ /// see only ahead: a sleeper with its back to the way never knows who passes.
+ fn heading(kind: usize, lid: bool) -> Fx {
+-    // The first hunt's animal looks at the town's valley gate, where its
+-    // hunter comes from.
++    // The first hunt's animal lies as its mark says.
+     if kind == homes::FIRST_HUNT {
+-        let (x, z) = homes::FIRST_HUNT_MARK;
+-        let (gx, gz) = homes::FIRST_HUNT_GATE;
+-        return crate::math::atan2_turns(Fx::from_int(gz - z), Fx::from_int(gx - x));
++        let (n, of) = homes::FIRST_HUNT_FACING;
++        return Fx::ratio(n, of);
+     }
+     let (x, z, wx, wz) = match crate::shelf::open::fauna::home(kind).filter(|_| lid) {
+         // On the lid, toward where the climb comes out.
+@@ -3026,6 +3024,35 @@ pub fn light_spent(l: &Live) -> bool {
+     })
+ }
+ 
++/// **The first hunt's animal resting from its flash**, which is its hunter's
++/// opening: what draws and sounds it reads.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Spent {
++    /// Frames since the flash was over; `u16::MAX` once its recovery is done.
++    pub since: u16,
++    /// Frames of rest it has left.
++    pub left: u16,
++}
++
++/// Is this the first hunt's animal, spent: from the frame its flash is over
++/// until its rest is. Read off the record alone, so a rollback reads the same.
++/// `None` for every other creature.
++pub fn spent_cue(l: &Live) -> Option<Spent> {
++    if l.kind as usize != homes::FIRST_HUNT || !light_spent(l) {
++        return None;
++    }
++    let since = if l.act == 3 {
++        let spec = moves_of(homes::FIRST_HUNT).0[l.index as usize]?;
++        (i32::from(l.act_a) - spec.startup - spec.active).clamp(0, u16::MAX as i32) as u16
++    } else {
++        u16::MAX
++    };
++    Some(Spent {
++        since,
++        left: l.brain.rest,
++    })
++}
++
+ /// **Whether the teacher's flash has just landed on the fighter in `seat`**:
+ /// true on the one frame it does, read off two snapshots a frame apart, for
+ /// whoever tells them of the dodge.
+diff --git a/crates/sim/src/state/bred.rs b/crates/sim/src/state/bred.rs
+index c12e592c..633f8037 100644
+--- a/crates/sim/src/state/bred.rs
++++ b/crates/sim/src/state/bred.rs
+@@ -580,10 +580,12 @@ impl World {
+     }
+ 
+     /// **Lay the first small hunt in a valley already under way**: its animal
+-    /// lies on its mark, whole and not dead whatever happened to it before,
+-    /// and the South Bank's gnawers are away (their hunt ended, if it was
+-    /// on). Nothing happens outside the valley. A world built afresh
+-    /// (`arrive`, a restart) has to be asked again.
++    /// lies on its mark, whole and not dead whatever happened to it before.
++    /// The South Bank's gnawers and the Riverside's herd are away from this
++    /// call on (a hunt of either ends). **They do not come back in this
++    /// world**, the animal dead or not; a world built afresh (`arrive`, a
++    /// restart) has them again, and has to be asked for the hunt again.
++    /// Nothing happens outside the valley.
+     pub fn begin_first_hunt(&mut self) {
+         if !self.valley.on || crate::underfall::is(self.arena) {
+             return;
+@@ -591,7 +593,8 @@ impl World {
+         self.keep_the_wood();
+         self.bred.first_hunt = world::FirstHunt::Laid;
+         self.bred.forget(homes::FIRST_HUNT, self.map_origin());
+-        if self.hunting() && self.den_id() == crate::valley::ranges::SOUTH_BANK {
++        use crate::valley::ranges::{RIVERSIDE, SOUTH_BANK};
++        if self.hunting() && [SOUTH_BANK, RIVERSIDE].contains(&self.den_id()) {
+             self.calm();
+         }
+     }
+@@ -604,16 +607,22 @@ impl World {
+         self.bred.first_hunt == world::FirstHunt::Won
+     }
+ 
+-    /// The first hunt with fighter one `standoff` metres from the mark, on the
+-    /// gate's side of it, facing it, and every other seat beside: what the
++    /// The first hunt with fighter one `standoff` metres from the mark, toward
++    /// where the player wakes, facing it, and every other seat beside: what the
+     /// scripted hunter fights.
+     fn first_hunt_from<const N: usize>(classes: [Class; N], standoff: i32) -> World {
+         let mut w = World::first_hunt(classes);
+         let ground = w.terrain();
+         let home = world::home_in(homes::FIRST_HUNT, w.map_origin(), &ground);
+         let (mx, mz) = homes::FIRST_HUNT_MARK;
+-        let (gx, gz) = homes::FIRST_HUNT_GATE;
+-        let out = V3::new(Fx::from_int(gx - mx), Fx::ZERO, Fx::from_int(gz - mz)).normalized();
++        let (wx, wz) = homes::FIRST_HUNT_WAKE;
++        let cm = |v: i32| crate::arena::cm(v);
++        let out = V3::new(
++            cm(wx).sub(Fx::from_int(mx)),
++            Fx::ZERO,
++            cm(wz).sub(Fx::from_int(mz)),
++        )
++        .normalized();
+         for (i, p) in w.players.iter_mut().enumerate().take(N.min(MAX_PLAYERS)) {
+             let back = Fx::from_int(standoff);
+             let side = V3::new(out.z.neg(), Fx::ZERO, out.x).scale(Fx::from_int(3 * i as i32));
+diff --git a/crates/sim/src/valley/open.rs b/crates/sim/src/valley/open.rs
+index 3f2d62f6..bb250f6a 100644
+--- a/crates/sim/src/valley/open.rs
++++ b/crates/sim/src/valley/open.rs
+@@ -303,9 +303,8 @@ impl World {
+         let Some(k) = super::ranges::index(id) else {
+             return false;
+         };
+-        if self.bred.first_hunt != crate::breed::world::FirstHunt::Off
+-            && id == super::ranges::SOUTH_BANK
+-        {
++        let away = [super::ranges::SOUTH_BANK, super::ranges::RIVERSIDE];
++        if self.bred.first_hunt != crate::breed::world::FirstHunt::Off && away.contains(&id) {
+             return true;
+         }
+         let won = self.valley.rested[k];
+diff --git a/crates/sim/src/valley/ranges.rs b/crates/sim/src/valley/ranges.rs
+index 8501edd9..6cbe17a8 100644
+--- a/crates/sim/src/valley/ranges.rs
++++ b/crates/sim/src/valley/ranges.rs
+@@ -104,6 +104,10 @@ impl Range {
+ /// hunt is laid on their meadow (`World::begin_first_hunt`).
+ pub const SOUTH_BANK: ArenaId = id_of(1);
+ 
++/// The Riverside's herd ([`RANGES`]), away as the South Bank's is: its
++/// meadow faces the first hunt's across the river.
++pub const RIVERSIDE: ArenaId = id_of(14);
++
+ /// The first range's id. Ranges are numbered from here...
+ pub const FIRST: u8 = 40;
+ 
+diff --git a/crates/sim/tests/first_hunt.rs b/crates/sim/tests/first_hunt.rs
+index 5b6eca9e..f0a68f04 100644
+--- a/crates/sim/tests/first_hunt.rs
++++ b/crates/sim/tests/first_hunt.rs
+@@ -5,7 +5,9 @@
+ 
+ use sim::breed::actor::Actor;
+ use sim::breed::build::MoveKind;
+-use sim::breed::homes::{self, FIRST_HUNT, FIRST_HUNT_MARK, TEACHER, TEACHER_HOME};
++use sim::breed::homes::{
++    self, FIRST_HUNT, FIRST_HUNT_MARK, FIRST_HUNT_WAKE, TEACHER, TEACHER_HOME,
++};
+ use sim::breed::world::{self, FirstHunt};
+ use sim::class::MOVERS;
+ use sim::valley::ranges::{self, Temperament};
+@@ -38,6 +40,14 @@ fn mark() -> (f32, f32) {
+     (FIRST_HUNT_MARK.0 as f32, FIRST_HUNT_MARK.1 as f32)
+ }
+ 
++/// Where the player wakes, metres of the map.
++fn wake() -> (f32, f32) {
++    (
++        FIRST_HUNT_WAKE.0 as f32 / 100.0,
++        FIRST_HUNT_WAKE.1 as f32 / 100.0,
++    )
++}
++
+ /// The hunt, player one alone, stood `north` metres from the mark toward the
+ /// river, and the animal awake.
+ fn met(class: Class, north: f32) -> World {
+@@ -154,12 +164,16 @@ fn it_stands_spent_after_each_flash() {
+     assert!(gaps.iter().all(|&g| g >= rest), "{gaps:?} under {rest}");
+ }
+ 
+-/// **Every mover can walk from the gate to it**, holding forward.
++/// **Every mover can walk to it**, holding forward, from the gate and from
++/// where the player wakes.
+ #[test]
+-fn every_mover_can_walk_from_the_gate_to_it() {
++fn every_mover_can_walk_to_it() {
+     let (mx, mz) = mark();
+-    for class in MOVERS {
++    for (class, from) in MOVERS.iter().flat_map(|&c| [(c, None), (c, Some(wake()))]) {
+         let mut w = World::first_hunt([class; 2]).seated(1);
++        if let Some((x, z)) = from {
++            stand(&mut w, x, z);
++        }
+         let mut there = false;
+         for _ in 0..1200 {
+             w.players[0].health = 1000;
+@@ -174,7 +188,12 @@ fn every_mover_can_walk_from_the_gate_to_it() {
+             w.advance([Input::looking_at(Input::W, aim, -1500), Input::default()]);
+         }
+         let feet = w.players[0].pos.add(w.map_origin());
+-        assert!(there, "{class:?} stuck at ({}, {})", f(feet.x), f(feet.z));
++        assert!(
++            there,
++            "{class:?} from {from:?} stuck at ({}, {})",
++            f(feet.x),
++            f(feet.z)
++        );
+     }
+ }
+ 
+@@ -193,7 +212,8 @@ fn nothing_else_hostile_is_within_45_m() {
+     let mk = mark();
+     for r in &ranges::RANGES {
+         let calm = matches!(r.temperament, Temperament::Peaceful | Temperament::Skittish);
+-        if r.arena == ranges::SOUTH_BANK || calm || r.stacked.is_some() {
++        let away = [ranges::SOUTH_BANK, ranges::RIVERSIDE];
++        if away.contains(&r.arena) || calm || r.stacked.is_some() {
+             continue;
+         }
+         let m = |p: (i32, i32)| (p.0 as f32 / 100.0, p.1 as f32 / 100.0);
+@@ -220,16 +240,17 @@ fn nothing_else_hostile_is_within_45_m() {
+     }
+ }
+ 
+-/// Where the South Bank's herd is in a world, on the flat of the map.
+-fn herd_at(w: &World) -> (f32, f32) {
+-    let mid = sim::valley::sight::herd_middle(&ranges::RANGES[1], w.frame);
++/// Where a range's herd is in a world, on the flat of the map.
++fn herd_at(w: &World, range: usize) -> (f32, f32) {
++    let mid = sim::valley::sight::herd_middle(&ranges::RANGES[range], w.frame);
+     (f(mid.x), f(mid.z))
+ }
+ 
+ /// **A valley that did not ask is the valley it was**: no animal on the mark,
+-/// the gnawers where they were; and asking sends them away.
++/// the South Bank's gnawers and the Riverside's herd where they were; and
++/// asking, from the town's square, sends both away, the animal dead or not.
+ #[test]
+-fn the_gnawers_are_away_only_while_it_is_laid() {
++fn both_herds_are_away_from_the_call_on() {
+     let plain = || {
+         World::arrive(
+             PAIR,
+@@ -246,20 +267,47 @@ fn the_gnawers_are_away_only_while_it_is_laid() {
+     idle(&mut w, 30);
+     assert!(animal(&w).is_none());
+ 
+-    let mut w = plain();
+-    let (x, z) = herd_at(&w);
+-    stand(&mut w, x, z);
+-    idle(&mut w, 2);
+-    assert!(w.hunting(), "the gnawers did not wake: {x} {z}");
+-    // Asked while they are after somebody: their hunt ends.
+-    w.begin_first_hunt();
+-    assert!(!w.hunting());
+-    for _ in 0..20 {
+-        w.players[0].health = 1000;
+-        let (x, z) = herd_at(&w);
+-        stand(&mut w, x, z);
+-        idle(&mut w, 30);
+-        assert!(!w.hunting(), "the gnawers are back");
++    assert_eq!(ranges::RANGES[1].arena, ranges::SOUTH_BANK);
++    assert_eq!(ranges::RANGES[14].arena, ranges::RIVERSIDE);
++    for range in [1, 14] {
++        let name = ranges::RANGES[range].name;
++        let visit = |w: &mut World| {
++            w.players[0].health = 1000;
++            let (x, z) = herd_at(w, range);
++            stand(w, x, z);
++            idle(w, 2);
++        };
++        let mut w = plain();
++        visit(&mut w);
++        assert!(w.hunting(), "{name} did not wake");
++        // Asked while they are about: their hunt ends.
++        w.begin_first_hunt();
++        assert!(!w.hunting(), "{name}");
++        // Asked from the square, before anybody is near.
++        let mut square = World::arrive(
++            PAIR,
++            sim::valley::Journey::default(),
++            sim::arena::ArenaId::HEARTH,
++            None,
++            1,
++        );
++        square.begin_first_hunt();
++        for (k, w) in [&mut w, &mut square].into_iter().enumerate() {
++            for _ in 0..20 {
++                visit(w);
++                idle(w, 28);
++                assert!(!w.hunting(), "{name} is back ({k})");
++                assert!(w.monsters.iter().all(Option::is_none) && w.pack.is_none());
++            }
++        }
++        // And they stay away once the animal is dead.
++        stand(&mut w, mark().0, mark().1 + 6.0);
++        idle(&mut w, 2);
++        let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
++        w.bred.hurt(slot, 100_000);
++        assert!(w.first_hunt_won());
++        visit(&mut w);
++        assert!(!w.hunting(), "{name} came back after the kill");
+     }
+ }
+ 
+@@ -293,11 +341,13 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
+     w.players[0].health = 0;
+     idle(&mut w, 2);
+     assert!(w.players[0].health > 0, "nobody stood her up");
+-    let gate = w.players[0].pos.add(w.map_origin());
++    // Where the player wakes is past what keeps its wounds.
++    stand(&mut w, wake().0, wake().1);
++    let woken = w.players[0].pos.add(w.map_origin());
+     assert!(
+-        off(gate) > f(tuning::first_hunt_left()),
+-        "stood up {} m off",
+-        off(gate)
++        off(woken) > f(tuning::first_hunt_left()),
++        "woken {} m off",
++        off(woken)
+     );
+     idle(&mut w, 2);
+     assert!(animal(&w).is_none_or(|l| l.health == full), "not whole");
+@@ -347,3 +397,30 @@ fn its_death_is_said_once_and_stays() {
+     let again = animal(&w).expect("awake again");
+     assert_eq!(again.health as i32, world::health_of(FIRST_HUNT));
+ }
++
++/// **The wake point alone makes it whole**: hurt, then left for where the
++/// player wakes, nobody knocked out.
++#[test]
++fn from_the_wake_point_it_is_whole() {
++    let mut w = met(Class::Champion, 6.0);
++    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
++    w.bred.hurt(slot, 300);
++    stand(&mut w, wake().0, wake().1);
++    idle(&mut w, 2);
++    let full = world::health_of(FIRST_HUNT) as i16;
++    assert!(animal(&w).is_none_or(|l| l.health == full), "not whole");
++}
++
++/// **It lies as the mark says**: facing 45 degrees from +x toward +z.
++#[test]
++fn it_lies_facing_as_its_mark_says() {
++    let mut w = World::first_hunt(PAIR);
++    stand(&mut w, wake().0, wake().1);
++    idle(&mut w, 2);
++    let ground = w.terrain();
++    let l = w
++        .bred
++        .body_of(FIRST_HUNT, w.frame as i32, w.map_origin(), &ground, false)
++        .expect("it is somewhere");
++    assert!((f(l.facing()) - 0.125).abs() < 0.001, "{}", f(l.facing()));
++}
+diff --git a/crates/sound/src/cue.rs b/crates/sound/src/cue.rs
+index b1b34a8d..dc385268 100644
+--- a/crates/sound/src/cue.rs
++++ b/crates/sound/src/cue.rs
+@@ -493,6 +493,28 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
+         }
+     }
+ 
++    // The first hunt's animal going slack after its flash: a long breath out
++    // and its weight coming down.
++    for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
++        use sim::breed::world::spent_cue;
++        if spent_cue(now).is_none() || spent_cue(was).is_some() {
++            continue;
++        }
++        let size = sim::breed::world::size_of(now.kind as usize)
++            .0
++            .to_f32_for_render();
++        out.push(Patch::Growl(Growl { frames: 40, size }), now.pos());
++        out.push(
++            Patch::Step(Step {
++                weight: 0.8,
++                material: Material::of_floor(here.material_under(now.pos())),
++                size,
++                seed: after.frame as u8,
++            }),
++            now.pos(),
++        );
++    }
++
+     // Small bodies.
+     let sp = after.critters.species.get();
+     for (was, now) in before.critters.all.iter().zip(after.critters.all.iter()) {
+diff --git a/crates/view/src/wild.rs b/crates/view/src/wild.rs
+index 48186d05..7cf8b94f 100644
+--- a/crates/view/src/wild.rs
++++ b/crates/view/src/wild.rs
+@@ -724,6 +724,110 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, alon
+     }
+ }
+ 
++/// Frames the first hunt's animal takes to sag once its flash is over.
++pub const SAG: f32 = 18.0;
++/// And the last frames of its rest, through which it gathers itself.
++pub const GATHER: f32 = 75.0;
++/// Frames of one slow breath while it is spent.
++const BREATH: u16 = 90;
++
++/// How slack it is, nought to one: the body, and the head, which comes up
++/// first as it gathers.
++pub fn slackness(s: world::Spent) -> (f32, f32) {
++    let ease = |x: f32| {
++        let x = x.clamp(0.0, 1.0);
++        x * x * (3.0 - 2.0 * x)
++    };
++    let sag = ease(f32::from(s.since) / SAG);
++    let left = f32::from(s.left);
++    let body = ease(left / (GATHER * 0.6));
++    let head = ease((left - GATHER * 0.4) / (GATHER * 0.6));
++    (sag * body, sag * head)
++}
++
++/// **The first hunt's animal spent** (`world::spent_cue`), laid over the
++/// standing body the simulation gives: its trunk down, its legs splayed, its
++/// head on the ground, its plates fallen open, and a slow heavy breath. The
++/// drawing's alone: what a blow strikes does not move. A pure function of the
++/// record, and nothing for any other creature.
++pub fn spent(l: &world::Live, boxes: &mut [world::PartBox]) {
++    let Some(cue) = world::spent_cue(l) else {
++        return;
++    };
++    let (body, head) = slackness(cue);
++    if body <= 0.0 && head <= 0.0 {
++        return;
++    }
++    let turn = l.facing().raw() as f32 / 65536.0 * std::f32::consts::TAU;
++    let ahead = [turn.cos(), 0.0, turn.sin()];
++    let side = [-turn.sin(), 0.0, turn.cos()];
++    let at = three(l.pos());
++    let dot = |a: P, b: P| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
++    let breath = (f32::from(cue.left % BREATH) / f32::from(BREATH) * std::f32::consts::TAU).sin();
++    let drop = 0.24 * body - 0.06 * breath * body;
++    // Where the neck leaves the trunk: what the head hangs from.
++    let pivot = boxes
++        .iter()
++        .find(|b| b.name == "neck")
++        .map(|b| add(three(b.centre), times(ahead, -0.12)));
++    // A turn in the plane of "ahead" and "up" round `on`, nose down for a
++    // positive angle.
++    let nod = |v: P, angle: f32| {
++        let (a, u) = (dot(v, ahead), v[1]);
++        let (s, c) = angle.sin_cos();
++        let (a2, u2) = (a * c + u * s, u * c - a * s);
++        add(add(v, times(ahead, a2 - a)), [0.0, u2 - u, 0.0])
++    };
++    for b in boxes.iter_mut() {
++        let centre = three(b.centre);
++        let out = dot(add(centre, times(at, -1.0)), side).signum();
++        let fore = if b.name.starts_with("fore") {
++            1.0
++        } else {
++            -1.0
++        };
++        let leg = b.name.starts_with("fore") || b.name.starts_with("hind");
++        let hung =
++            b.name.starts_with("neck") || b.name.starts_with("head") || b.name == "look.light.halo";
++        let mut to = centre;
++        if leg {
++            // Splayed: the further down the leg, the further out. The feet
++            // stay on the ground.
++            let (far, down) = if b.name.ends_with(".foot") {
++                (0.42, 0.0)
++            } else if b.name.ends_with(".lower") {
++                (0.34, 0.15)
++            } else if b.name.ends_with(".root") {
++                (0.12, 1.0)
++            } else {
++                (0.24, 0.5)
++            };
++            to = add(to, times(side, out * far * body));
++            to = add(to, times(ahead, fore * far * 0.8 * body));
++            to[1] -= drop * down;
++        } else if hung {
++            if let Some(pivot) = pivot {
++                let angle = 1.15 * head;
++                to = add(pivot, nod(add(centre, times(pivot, -1.0)), angle));
++                b.axes = b.axes.map(|x| back(nod(three(x), angle)));
++            }
++            to[1] -= drop;
++        } else {
++            to[1] -= drop;
++            if b.name == "look.light.facet_plates" {
++                // Fallen back and flat.
++                let angle = -1.0 * body;
++                to = add(to, [0.0, -0.22 * body, 0.0]);
++                to = add(to, times(ahead, -0.2 * body));
++                b.axes = b.axes.map(|x| back(nod(three(x), angle)));
++            }
++        }
++        // Nothing through the ground.
++        to[1] = to[1].max(at[1] + 0.06);
++        b.centre = back(to);
++    }
++}
++
+ /// **A dead creature's fall**, laid over the standing body the simulation
+ /// gives (`world::boxes`). On dry ground its knees go at once and it comes
+ /// down on to its side, the way it was knocked, the neck and head last
+diff --git a/crates/view/tests/first_hunt_spent.rs b/crates/view/tests/first_hunt_spent.rs
+new file mode 100644
+index 00000000..d90d2373
+--- /dev/null
++++ b/crates/view/tests/first_hunt_spent.rs
+@@ -0,0 +1,112 @@
++//! **The first hunt's animal reads as spent** for the whole of its rest after
++//! a flash, and at no other time; no other creature is posed by it.
++
++use sim::beast::MAX_PARTS;
++use sim::breed::homes::{FIRST_HUNT, FIRST_HUNT_MARK, TEACHER};
++use sim::breed::world::{self, Live, PartBox};
++use sim::{Class, Fx, Input, V3, World};
++
++const BLANK: PartBox = PartBox {
++    centre: V3::ZERO,
++    axes: [V3::ZERO; 3],
++    half: V3::ZERO,
++    name: "",
++};
++
++fn f(v: Fx) -> f32 {
++    v.to_f32_for_render()
++}
++
++/// The drawn boxes of a record, as the simulation poses them and as the
++/// spent pose leaves them.
++fn posed(w: &World, l: &Live) -> (Vec<PartBox>, Vec<PartBox>) {
++    let mut boxes = [BLANK; MAX_PARTS];
++    let n = world::boxes(l, w.frame as i32, w.map_origin(), &mut boxes);
++    let stood = boxes[..n].to_vec();
++    view::wild::spent(l, &mut boxes[..n]);
++    (stood, boxes[..n].to_vec())
++}
++
++fn head(boxes: &[PartBox]) -> f32 {
++    f(boxes
++        .iter()
++        .find(|b| b.name == "head")
++        .expect("a head")
++        .centre
++        .y)
++}
++
++fn same(a: &[PartBox], b: &[PartBox]) -> bool {
++    a.iter()
++        .zip(b)
++        .all(|(a, b)| a.centre == b.centre && a.axes == b.axes && a.half == b.half)
++}
++
++#[test]
++fn spent_for_the_whole_rest_and_never_outside_it() {
++    let mut w = World::first_hunt([Class::Champion]);
++    let (x, z) = FIRST_HUNT_MARK;
++    let at = |w: &World| {
++        let t = w.terrain();
++        let (x, z) = (Fx::from_int(x), Fx::from_int(z + 4));
++        V3::new(x, t.floor_below(t.over_the_lower(x, z)), z)
++    };
++    // Its rest is from the last frame of the flash to the brain's own end of
++    // it, worked out here from the record.
++    let (mut flashed, mut rests, mut deep, mut up) = (false, 0, 0, 0);
++    let flash = world::moves_of(FIRST_HUNT).0[0].expect("its flash");
++    for _ in 0..3000 {
++        w.players[0].health = 1000;
++        w.players[0].pos = at(&w);
++        w.advance([Input::default()]);
++        let Some(s) = w.bred.slot_of(FIRST_HUNT) else {
++            continue;
++        };
++        let l = w.bred.live[s];
++        let gathering = l.act == 3 && i32::from(l.act_a) < flash.startup + flash.active;
++        if gathering {
++            flashed = true;
++        }
++        let resting = flashed && !gathering && l.brain.rest > 0;
++        let (stood, drawn) = posed(&w, &l);
++        let cue = world::spent_cue(&l);
++        assert_eq!(cue.is_some(), resting, "{cue:?} {l:?}");
++        if !resting {
++            assert!(same(&stood, &drawn), "posed outside its rest");
++            continue;
++        }
++        let cue = cue.expect("resting");
++        let left = f32::from(cue.left);
++        if f32::from(cue.since) >= view::wild::SAG && left >= view::wild::GATHER {
++            assert!(head(&stood) - head(&drawn) > 0.4, "its head is up: {cue:?}");
++            deep += 1;
++        } else if left < view::wild::GATHER * 0.4 {
++            // Gathering: its head is up off the ground, though its trunk
++            // is still coming up under it.
++            assert!(head(&stood) - head(&drawn) < 0.3, "{cue:?}");
++            up += 1;
++        }
++        rests += 1;
++    }
++    println!("{rests} frames of rest, {deep} slack, {up} with the head back up");
++    assert!(rests > 400 && deep > 300 && up > 0);
++}
++
++#[test]
++fn the_caverns_teacher_is_drawn_as_it_was() {
++    let mut w = World::bred_hunt([Class::Champion], TEACHER, 3);
++    let mut resting = 0;
++    for _ in 0..3000 {
++        w.players[0].health = 1000;
++        w.advance([Input::default()]);
++        let Some(s) = w.bred.slot_of(TEACHER) else {
++            continue;
++        };
++        let l = w.bred.live[s];
++        resting += world::light_spent(&l) as u32;
++        assert_eq!(world::spent_cue(&l), None);
++        let (stood, drawn) = posed(&w, &l);
++        assert!(same(&stood, &drawn));
++    }
++    assert!(resting > 0, "it never rested from a flash");
++}
+diff --git a/docs/world/creatures/first-hunt.md b/docs/world/creatures/first-hunt.md
+index 59cf0674..72387cc9 100644
+--- a/docs/world/creatures/first-hunt.md
++++ b/docs/world/creatures/first-hunt.md
+@@ -89,40 +89,6 @@ From the player's own camera, all with `--first-hunt`.
+ - [Mid-warning](first-hunt/mid_warning.jpg): the gland lit and the ring of the
+   flash on the ground.
+ 
+-## Where it stopped (2026-12-26)
+-
+-The owner put the challenge courses first; the first hunt waits.
+-
+-**Built** (on `first-hunt`, at the mark (68, -46)): everything above.
+-
+-**On the branch `first-hunt-wip`, unfinished**: the exhausted look (pose,
+-gland and body colour, a short sound, a read-only `world::spent_cue`), the mark
+-moved, the Riverside herd away, and a `DEMO=1` hunter for filming. Its sim and
+-view tests passed. The game crate was never compiled with it, so the look has
+-not been seen.
+-
+-**Next**:
+-
+-1. The exhausted look: build it, look at it, and run the checks.
+-2. The mark at (47, -47), facing 45 degrees from +x toward +z, with the player
+-   waking at (64.5, -8) facing 256. Not clear for 15 m on today's ground: a
+-   tree trunk 11 m off, a stone block at 14.6 m, and the river's dip to 1 m at
+-   about 11 to 15 m west.
+-3. The Riverside herd away with the gnawers, from `begin_first_hunt()`.
+-4. The beginner Dual mage's lost health, split into flash and her own burn.
+-5. The film of one fight, and the stills.
+-6. The gate.
+-
+-Beginners at the new mark (47, -47), 24 fights a class, health and rest as
+-above. The only level measured there.
+-
+-| | Champion | Reaver | Elementalist | Blood mage | Dual mage |
+-| --- | --- | --- | --- | --- | --- |
+-| won | 24 | 23 | 24 | 23 | 24 |
+-| median of wins | 68 s | 53 s | 13 s | 68 s | 72 s |
+-| health lost | 570 | 466 | 5 | 442 | 692 |
+-| flashes begun/landed | 7.6/4.8 | 6.2/3.9 | 1.4/0.0 | 8.1/5.0 | 7.3/4.8 |
+-
+ ## History: the candidates, one button
+ 
+ **The owner changed the lesson on 2026-12-26** (`docs/world/first-hour/direction.md`
