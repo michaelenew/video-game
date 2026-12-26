@@ -4,3 +4,10 @@
 3. The WRONG one: an X of two charred planks with white ends, no face, no stack. The only X.
 4. A section that shuts: gate comes down a tooth at a time, red near the end; targets: rope ring at the foot burns round like a fuse. Needs frames left and in all.
 Why: docs/world/first-hour/courses-method.md on claude/world-systems-firsthour.
+
+# The names, fixed (Systems 19:43Z and 19:51Z; pushed with the sections)
+- The wrong target: `Mark::WRONG` (`using == Use::Never`, click None: test for it BEFORE None is read as straw).
+- On the beat: `Mark::of(click, Use::Beat)`; shine when the crosshair's own ticks say the moment is now.
+- A section's time: `World::section_time() -> Option<(u32 left, u32 all)>`; None when nothing runs out.
+- Frames since the last counted blow: `World::target_since_blow(k) -> Option<u16>`: time the break-off from it, a third of a second.
+- New variants break an exhaustive match on `Use`.
