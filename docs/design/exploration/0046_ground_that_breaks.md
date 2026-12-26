@@ -123,4 +123,6 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - 28 bytes in the snapshot. 3 to 5 us a frame with two fighters on it, 4 to 10 with all that rides.
 - Every mover crosses the ridge anywhere in 6 to 7 s by jumping, none stuck in 126 tries each; at a crossing the highest step is under 0.2 m, elsewhere 3 m.
 - Edges can be grabbed. A plate that stops throws its rider 0.7 to 1.1 m at most, unhurt.
-- Not yet: thrown earth, trees, dust; the camera held over a slab between it and the fighter; a replay file of the trial does not play back; a new round starts at the plane's own marks, off the line.
+- Not yet: thrown earth, trees, dust.
+
+**The camera and a slab** (2026-12-26): the shared eye rises over a plate between it and the fighter and, where that is not enough, comes in ([`aiming.md`](../aiming.md), "The eye behind broken ground"). Over the settled line the fighter is hidden in 1.9% of views (it was 3.2%), and with the slabs rising or being walked over in 2.7% of frames (it was 5.0%).

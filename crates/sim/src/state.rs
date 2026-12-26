@@ -901,6 +901,10 @@ pub struct Player {
     /// reasons.
     pub clear: Fx,
 
+    /// What broken ground has done to their eye: see [`camera::Over`].
+    /// Stepped beside [`Player::clear`], nought with no line.
+    pub over: camera::Over,
+
     /// Which part of the creature this fighter is standing on, or
     /// `monster::NO_MOUNT`.
     ///
@@ -1786,6 +1790,7 @@ impl Default for Player {
             frozen_bits: 0,
             aloft: Fx::ZERO,
             clear: Fx::ZERO,
+            over: camera::Over::default(),
             mount: monster::NO_MOUNT,
             local: V3::ZERO,
             carry_yaw: Fx::ZERO,
@@ -14116,6 +14121,11 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     if p.clear.raw() != 0 {
         h.write_i32(p.clear.raw());
     }
+    // And only behind broken ground.
+    if p.over != camera::Over::default() {
+        h.write_i32(p.over.rise.raw());
+        h.write_i32(p.over.draw.raw());
+    }
     h.write_u32(p.action.tag());
     h.write_u32(p.action.frames_left() as u32);
     let kind = match p.action {
@@ -14395,6 +14405,16 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input
         camera::clear_afloat(p.clear, look, p.aloft)
     } else {
         camera::clear_step(p.clear, room)
+    };
+    // With no line of broken ground there is nothing to ask for, and nothing
+    // held over from one.
+    p.over = match look {
+        _ if arena.heave.line == 0 => camera::Over::default(),
+        Some(look) => camera::over_step(
+            p.over,
+            camera::over_wanted(p.pos, look, p.aloft, p.clear, arena),
+        ),
+        None => camera::over_step(p.over, camera::Over::default()),
     };
 }
 

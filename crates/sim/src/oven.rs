@@ -2070,6 +2070,17 @@ view_knobs! {
     // **Swimming, and in the air over a lake** (2026-12-24): the eye stays back
     // and is never lower than this over the water. See `camera::clear_afloat`.
     EyeOverWater, "Eye kept over water by (m)", Fixed, fx(1,10), fx(3,1);
+    // **Behind a plate of broken ground** (`camera::over_wanted`): the eye is
+    // raised until the line to the fighter's middle clears it, up to this
+    // share of its distance, and past that comes in along the line.
+    PlatePastEye, "Eye over plates, asks this far past the eye (share)", Fixed, fx(1,20), fx(2,1);
+    PlateRiseShare, "Eye over plates, rises at most (share of its distance)", Fixed, 0, fx(1,1);
+    PlateClear, "Eye over plates, line clears the ground by (m)", Fixed, 0, fx(2,1);
+    PlateNearest, "Eye over plates, comes in no nearer than (share)", Fixed, fx(1,20), fx(1,1);
+    PlateRiseRate, "Eye over plates, rises a frame (m)", Fixed, fx(1,100), fx(1,1);
+    PlateFallRate, "Eye over plates, falls back a frame (m)", Fixed, fx(1,1000), fx(1,1);
+    PlateInRate, "Eye over plates, comes in a frame (share)", Fixed, fx(1,1000), fx(1,1);
+    PlateOutRate, "Eye over plates, goes out a frame (share)", Fixed, fx(1,1000), fx(1,1);
 }
 
 /// Counted from the table rather than written down, the same way

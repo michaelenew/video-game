@@ -100,6 +100,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
             aboard: player.aboard(),
             aloft: f(player.aloft),
             clear: f(player.clear),
+            over: player.over,
             carried: f(player.carry_yaw),
             arena: ground,
         },
