@@ -27,7 +27,7 @@ fn main() {
     let (mut sim_ns, mut view_ns, mut n) = (0u128, 0u128, 0u32);
     for lap in 0..40 {
         let ground = w.terrain();
-        let y = ground.relief_at(fx(140.0), fx(285.0));
+        let y = ground.relief_at(sim::atlas::lower_land(fx(140.0), fx(285.0)));
         w.players[0].pos = V3::new(fx(140.0), y, fx(285.0));
         w.players[0].vel = V3::ZERO;
         w.players[0].grounded = true;

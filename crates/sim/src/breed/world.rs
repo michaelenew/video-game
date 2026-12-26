@@ -1439,7 +1439,7 @@ struct Lid<'a> {
 }
 
 impl Place for Lid<'_> {
-    fn floor(&self, _: Fx, _: Fx) -> Fx {
+    fn floor(&self, _: V3) -> Fx {
         self.top
     }
     fn top(&self, _: Fx, _: Fx, _: Fx) -> Fx {
@@ -1448,10 +1448,10 @@ impl Place for Lid<'_> {
     fn buried(&self, at: V3) -> bool {
         self.under.buried(at)
     }
-    fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+    fn water(&self, _: V3) -> Option<Fx> {
         None
     }
-    fn water_column(&self, _: Fx, _: Fx) -> Option<(Fx, Fx)> {
+    fn water_column(&self, _: V3) -> Option<(Fx, Fx)> {
         None
     }
     fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
@@ -1460,7 +1460,7 @@ impl Place for Lid<'_> {
     fn shot_cost(&self, a: V3, b: V3) -> Fx {
         self.under.shot_cost(a, b)
     }
-    fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+    fn roof(&self, _: V3) -> Option<Fx> {
         None
     }
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
@@ -1485,7 +1485,9 @@ impl Place for Lid<'_> {
 pub fn home_in(kind: usize, origin: V3, place: &dyn Place) -> V3 {
     let (x, z) = homes::home(kind);
     let (x, z) = (Fx::from_int(x).sub(origin.x), Fx::from_int(z).sub(origin.z));
-    V3::new(x, place.floor(x, z), z)
+    // A home is a point of the map with no height of its own: every one is
+    // on the lower land.
+    V3::new(x, place.floor(crate::atlas::lower_land(x, z)), z)
 }
 
 /// The home of the two a creature is at: the lid's, or its own.
@@ -2283,7 +2285,10 @@ fn born(kind: usize, hour: Hour, map_origin: V3, place: &dyn Place, wound: u8, l
             let (px, pz) = (cm(x).sub(map_origin.x), cm(z).sub(map_origin.z));
             l.x = px.raw();
             l.z = pz.raw();
-            l.y = place.floor(px, pz).add(cm(rise)).raw();
+            l.y = place
+                .floor(crate::atlas::lower_land(px, pz))
+                .add(cm(rise))
+                .raw();
             l.surface = 1;
             l.wall = normal as u16;
             // It looks out from its wall.
@@ -2330,7 +2335,7 @@ pub fn back_under(l: &Live, place: &dyn Place) -> Option<Fx> {
         return None;
     }
     let at = l.pos();
-    let (surface, bed) = place.water_column(at.x, at.z)?;
+    let (surface, bed) = place.water_column(at)?;
     let height = with_kind(l.kind as usize, |k| k.actor.height());
     (bed < surface).then(|| surface.sub(at.y.add(height)))
 }

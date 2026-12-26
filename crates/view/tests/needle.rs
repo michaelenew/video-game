@@ -94,7 +94,10 @@ fn a_fall_off_the_dome_is_followed() {
     let half = spire::RIM as f32 / 100.0;
     // Out past the rim, a hundred metres under the dome's top.
     let (x, z) = (half * 1.3, half * 1.3);
-    let ground = t.relief_at(Fx::from_int(x as i32), Fx::from_int(z as i32));
+    let ground = t.relief_at(sim::atlas::lower_land(
+        Fx::from_int(x as i32),
+        Fx::from_int(z as i32),
+    ));
     assert!(
         ground.to_f32_for_render() < -200.0,
         "the floor out past the rim is the town's, far under the dome"
