@@ -615,7 +615,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Home, End and Delete",
-                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you.",
+                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you. On an open cart, from within reach of an engine, Insert fires the first iron along your crosshair and keypad 2 the second; keypad 1 and keypad 3 cut their lines. --quarry with --cart puts the open cart before the quarry's tail with you at its engines.",
             ),
             e(
                 "--open, ?open",
@@ -1325,6 +1325,18 @@ pub const SECTIONS: &[Section] = &[
                 "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
             ),
             e(
+                "SHOT_AIM_PLATE=<n>",
+                "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
+            ),
+            e(
+                "SHOT_STRIP=2,3,4",
+                "With --quarry --cart, those plates are off from the start. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_TOW=<x>,<z>",
+                "With a cart, an iron that bites the ground is towed at that many metres a second, for a picture of the cart dragged before the quarry runs. A capture hook only.",
+            ),
+            e(
                 "SHOT_LIT=<n>",
                 "Player one has lit the first n rests of the Underfall's climb, for a picture of what the climb shows from there. A capture hook only.",
             ),
@@ -1406,7 +1418,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_PRESS2=_:76,L:2",
-                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script, and so may H<degrees>, which looks that way from +x from then on, and HAUL, OPEN and LASH, the cart's words, said on the step's first frame. SHOT_LOOK2 is player two's first pitch; he faces player one.",
+                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script, and so may H<degrees>, which looks that way from +x from then on, and HAUL, OPEN, LASH, FIRE1, FIRE2, CUT1 and CUT2, the cart's words, said on the step's first frame. SHOT_LOOK2 is player two's first pitch; he faces player one.",
             ),
             e(
                 "SHOT_LOG=1",

@@ -12,7 +12,7 @@
 
 use bevy::prelude::*;
 use sim::arena::ArenaId;
-use sim::cart::{Cart, slope};
+use sim::cart::{Cart, FarEnd, IronState, slope};
 use sim::cart_shape as shape;
 use sim::state::{MAX_PLAYERS, World};
 
@@ -24,7 +24,7 @@ const WOOD: [f32; 3] = [0.46, 0.31, 0.17];
 const DARK: [f32; 3] = [0.25, 0.16, 0.10];
 const IRON: [f32; 3] = [0.22, 0.24, 0.29];
 const BRIGHT: [f32; 3] = [0.50, 0.52, 0.56];
-const LINE: [f32; 3] = [0.72, 0.60, 0.38];
+const LINE: [f32; 3] = [0.90, 0.78, 0.50];
 const HEMP: [f32; 3] = [0.36, 0.26, 0.14];
 const CRIMSON: [f32; 3] = [0.45, 0.08, 0.08];
 const GOLD: [f32; 3] = [0.82, 0.62, 0.18];
@@ -44,6 +44,10 @@ pub enum Part {
     Head(usize),
     Bow(usize, usize),
     String(usize, usize),
+    /// The iron lying ready on a stock.
+    Loaded(usize),
+    /// A drum of line, which turns as line runs off it.
+    Drum(usize),
 }
 
 /// A rope outside the cart's own frame, laid in the world.
@@ -278,21 +282,11 @@ fn frame() -> Mesh {
         b.rod(HEMP, yard, corner, 0.07);
     }
     b.spike(CRIMSON, foot + Vec3::Y * 9.6, foot + Vec3::Y * 10.6, 0.5);
-    // The two drums of line, in iron cheeks.
+    // The legs the two drums of line turn on.
     for side in [-1.4f32, 1.4] {
-        let at = Vec3::new(1.6, DECK + 0.75, side);
-        b.rod(LINE, at - Vec3::Z * 0.45, at + Vec3::Z * 0.45, 1.0);
-        for k in [-1.0f32, -0.5, 0.0, 0.5, 1.0] {
-            b.rod(
-                HEMP,
-                at + Vec3::Z * (k * 0.3 - 0.02),
-                at + Vec3::Z * (k * 0.3 + 0.02),
-                1.04,
-            );
-        }
+        let at = drum_at(side);
         for k in [-0.5f32, 0.5] {
             let z = Vec3::Z * k;
-            b.rod(IRON, at + z * 0.9, at + z * 1.14, 1.45);
             b.rod(BRIGHT, at + z * 1.1, at + z * 1.24, 0.3);
             for leg in [-0.55f32, 0.55] {
                 b.beam(
@@ -304,6 +298,71 @@ fn frame() -> Mesh {
             }
         }
     }
+    b.done()
+}
+
+fn drum_at(side: f32) -> Vec3 {
+    Vec3::new(1.6, DECK + 0.75, side)
+}
+
+/// A drum: line wound on a barrel between two iron cheeks, spoked so that
+/// its turning shows. About its own middle, its axle along `z`.
+fn drum() -> Mesh {
+    let mut b = Build::new();
+    b.rod(LINE, -Vec3::Z * 0.45, Vec3::Z * 0.45, 1.0);
+    for k in [-1.0f32, -0.5, 0.0, 0.5, 1.0] {
+        b.rod(
+            HEMP,
+            Vec3::Z * (k * 0.3 - 0.02),
+            Vec3::Z * (k * 0.3 + 0.02),
+            1.04,
+        );
+    }
+    // Lashings along the barrel: what shows it going round.
+    for a in 0..5 {
+        let (s, c) = (a as f32 / 5.0 * std::f32::consts::TAU).sin_cos();
+        let on = Vec3::new(c, s, 0.0) * 0.5;
+        b.rod(DARK, on - Vec3::Z * 0.44, on + Vec3::Z * 0.44, 0.09);
+    }
+    for k in [-0.5f32, 0.5] {
+        let z = Vec3::Z * k;
+        b.rod(IRON, z * 0.9, z * 1.14, 1.45);
+        for a in 0..3 {
+            let (s, c) = (a as f32 / 3.0 * std::f32::consts::PI).sin_cos();
+            let arm = Vec3::new(c, s, 0.0) * 0.68;
+            b.beam(BRIGHT, z * 1.18 - arm, z * 1.18 + arm, 0.11);
+        }
+        // One white boss off the middle, the eye follows it.
+        b.block(
+            [0.85, 0.83, 0.75],
+            z * 1.2 + Vec3::X * 0.5,
+            Vec3::splat(0.2),
+        );
+    }
+    b.done()
+}
+
+/// An iron: its point at the origin, its shaft back along `-x`.
+fn iron() -> Mesh {
+    let mut b = Build::new();
+    b.rod(BRIGHT, Vec3::X * -IRON_LONG, Vec3::X * -0.5, 0.17);
+    b.spike(IRON, Vec3::X * -0.6, Vec3::ZERO, 0.46);
+    for z in [-1.0f32, 1.0] {
+        b.beam(IRON, Vec3::X * -0.5, Vec3::new(-1.05, 0.0, z * 0.36), 0.09);
+    }
+    // The ring the line is made fast to, and a binding.
+    b.rod(
+        CRIMSON,
+        Vec3::X * -(IRON_LONG - 0.25),
+        Vec3::X * -(IRON_LONG - 0.7),
+        0.24,
+    );
+    b.rod(
+        IRON,
+        Vec3::X * -IRON_LONG,
+        Vec3::X * -(IRON_LONG - 0.14),
+        0.36,
+    );
     b.done()
 }
 
@@ -401,30 +460,12 @@ fn head() -> Mesh {
             0.6,
         );
     }
-    // Loaded: a shaft, barbs and a head.
-    let nose = 1.7f32;
-    b.rod(
-        BRIGHT,
-        Vec3::new(nose - 1.0, 0.32, 0.0),
-        Vec3::new(nose + 1.1, 0.32, 0.0),
-        0.13,
-    );
-    b.spike(
-        IRON,
-        Vec3::new(nose + 1.05, 0.32, 0.0),
-        Vec3::new(nose + 1.8, 0.32, 0.0),
-        0.42,
-    );
-    for z in [-1.0f32, 1.0] {
-        b.beam(
-            IRON,
-            Vec3::new(nose + 1.1, 0.32, 0.0),
-            Vec3::new(nose + 0.6, 0.32, z * 0.3),
-            0.08,
-        );
-    }
     b.done()
 }
+
+/// Where the loaded iron's point lies, ahead of the pivot.
+const LOADED: Vec3 = Vec3::new(3.5, 0.34, 0.0);
+const IRON_LONG: f32 = 2.4;
 
 /// One limb of a bow, along its own `y` from the nose.
 fn bow() -> Mesh {
@@ -478,6 +519,7 @@ pub fn setup(
     let (arm, beam, fluke) = (meshes.add(arm()), meshes.add(beam()), meshes.add(fluke()));
     let (post, head, bow) = (meshes.add(post()), meshes.add(head()), meshes.add(bow()));
     let string = meshes.add(cord(0.07, LINE));
+    let (drum, dart) = (meshes.add(drum()), meshes.add(iron()));
     let mut children = Vec::new();
     for side in 0..2 {
         for k in 0..2 {
@@ -489,6 +531,8 @@ pub fn setup(
         children.push(part(&mut commands, fluke.clone(), Part::Fluke(side)));
         children.push(part(&mut commands, post.clone(), Part::Post(side)));
         children.push(part(&mut commands, head.clone(), Part::Head(side)));
+        children.push(part(&mut commands, dart.clone(), Part::Loaded(side)));
+        children.push(part(&mut commands, drum.clone(), Part::Drum(side)));
     }
     for c in children {
         commands
@@ -573,6 +617,65 @@ fn along(from: Vec3, dir: Vec3) -> Transform {
     Transform::from_translation(from).with_rotation(Quat::from_rotation_arc(Vec3::Y, dir))
 }
 
+/// `x` turned to look along `d`, level across: yaw, then the climb.
+fn facing(d: Vec3) -> Quat {
+    Quat::from_rotation_y((-d.z).atan2(d.x))
+        * Quat::from_rotation_z(d.y.atan2(Vec2::new(d.x, d.z).length()))
+}
+
+/// How an engine stands now, against how it unfolds: the turn about its pivot
+/// that its crosshair or its line has given it, the pivot, and how far back
+/// it has kicked.
+struct Laid {
+    pivot: Vec3,
+    turn: Quat,
+    kick: Vec3,
+}
+
+/// An engine's pivot, open, in the cart's frame.
+fn pivot(side: usize) -> Vec3 {
+    v3(shape::PIVOTS[side])
+}
+
+fn laid_on(prev: &Cart, cur: &Cart, k: f32, pose: &Transform, side: usize) -> Laid {
+    let ahead = Vec3::new(1.0, 0.18, 0.0).normalize();
+    let way = |c: &Cart| {
+        let iron = &c.irons[side];
+        let local = match iron.state {
+            IronState::Loose => v3(iron.vel),
+            _ => pose.rotation.inverse() * (v3(iron.at) - pose.transform_point(pivot(side))),
+        };
+        local.normalize_or(ahead)
+    };
+    let dir = way(prev).lerp(way(cur), k).normalize_or(ahead);
+    let iron = &cur.irons[side];
+    let fired = matches!(
+        iron.state,
+        IronState::Flying | IronState::Fast | IronState::Taut
+    );
+    let since = iron.clock as f32 + k;
+    let back = if fired && since < 40.0 {
+        0.7 * (-since / 7.0).exp() * (1.0 - (since / 40.0))
+    } else {
+        0.0
+    };
+    Laid {
+        pivot: pivot(side),
+        turn: facing(dir) * facing(ahead).inverse(),
+        kick: -dir * back,
+    }
+}
+
+impl Laid {
+    fn on(&self, t: Transform) -> Transform {
+        Transform {
+            translation: self.pivot + self.kick + self.turn * (t.translation - self.pivot),
+            rotation: self.turn * t.rotation,
+            scale: t.scale,
+        }
+    }
+}
+
 /// Where each part is, `s` seconds into an opening of four and a half.
 fn part(what: Part, s: f32) -> Transform {
     let z = |side: usize| if side == 0 { -1.0f32 } else { 1.0 };
@@ -602,6 +705,12 @@ fn part(what: Part, s: f32) -> Transform {
     };
     match what {
         Part::Frame => Transform::default(),
+        Part::Drum(side) => Transform::from_translation(drum_at(1.4 * z(side))),
+        Part::Loaded(side) => {
+            let (_, pivot, fwd, _) = engine(side);
+            let turn = facing(fwd);
+            Transform::from_translation(pivot + turn * LOADED).with_rotation(turn)
+        }
         Part::Arm(side, k) => {
             let hinge = Vec3::new([-4.0, 3.0][k], 1.1, z(side) * 2.55);
             let up = Vec3::new(0.0, 2.3, z(side) * 0.3);
@@ -636,7 +745,7 @@ fn part(what: Part, s: f32) -> Transform {
         }
         Part::Head(side) => {
             let (_, pivot, fwd, _) = engine(side);
-            Transform::from_translation(pivot).with_rotation(Quat::from_rotation_arc(Vec3::X, fwd))
+            Transform::from_translation(pivot).with_rotation(facing(fwd))
         }
         Part::Bow(side, k) => {
             let (_, pivot, fwd, up) = engine(side);
@@ -711,7 +820,17 @@ pub fn place(
     let cart = sim.cur.cart;
     let pose = posed(&sim.prev.cart, &cart, sim.clock.alpha());
     let s = pose.open.clamp(0.0, 1.0) * 4.5;
+    let k = sim.clock.alpha();
+    let laid: [Laid; 2] =
+        std::array::from_fn(|side| laid_on(&sim.prev.cart, &cart, k, &pose.at, side));
     for (&what, mut tf, mut seen) in &mut parts {
+        if let Part::Loaded(side) = what {
+            seen.set_if_neq(if cart.irons[side].state == IronState::Loose {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            });
+        }
         if what == Part::Frame {
             *tf = pose.at;
             seen.set_if_neq(if cart.there {
@@ -720,7 +839,18 @@ pub fn place(
                 Visibility::Hidden
             });
         } else if cart.there {
-            *tf = part(what, s);
+            let t = part(what, s);
+            *tf = match what {
+                Part::Head(side)
+                | Part::Loaded(side)
+                | Part::Bow(side, _)
+                | Part::String(side, _) => laid[side].on(t),
+                Part::Drum(side) => {
+                    let out = drum_turned(&sim.prev.cart, &cart, k, side);
+                    t.with_rotation(Quat::from_rotation_z(-out / 0.5))
+                }
+                _ => t,
+            };
         }
     }
     let at = |p: Vec3| pose.at.transform_point(p);
@@ -771,6 +901,258 @@ pub fn place(
                     .with_rotation(pose.at.rotation)
             }
         };
+    }
+}
+
+/// How much line has run off drum `side`, for its turning: what is out, and
+/// wound back in while the engine is loaded again.
+fn drum_turned(prev: &Cart, cur: &Cart, k: f32, side: usize) -> f32 {
+    let (a, b) = (&prev.irons[side], &cur.irons[side]);
+    let f = |x: sim::Fx| x.to_f32_for_render();
+    let paid = match (a.state, b.state) {
+        (IronState::Loose, _) | (_, IronState::Loose) => f(b.paid),
+        // It bites, and the drum runs free to what it pays out to.
+        (IronState::Flying, IronState::Fast) => f(a.paid),
+        _ => f(a.paid) + (f(b.paid) - f(a.paid)) * k,
+    };
+    if b.state == IronState::Cut {
+        let all = sim::tuning::cart_load_frames() as f32;
+        return paid * (1.0 - (b.clock as f32 + k) / all);
+    }
+    paid
+}
+
+/// How many straight pieces a line is drawn as.
+const PIECES: usize = 16;
+
+/// A piece of a line, or the iron at its far end.
+#[derive(Component, Clone, Copy)]
+pub enum Cast {
+    Piece(usize, usize),
+    /// From the drum up to the engine.
+    Feed(usize),
+    Iron(usize),
+}
+
+pub fn setup_lines(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut paints: ResMut<Assets<Paint>>,
+) {
+    let paint = paints.add(Paint::white());
+    // A metre long and a metre thick: scaled to its piece.
+    let piece = meshes.add(cord(1.0, LINE));
+    let dart = meshes.add(iron());
+    let mut put = |mesh: Handle<Mesh>, what: Cast| {
+        commands.spawn((
+            Mesh3d(mesh),
+            MeshMaterial3d(paint.clone()),
+            Transform::default(),
+            Visibility::Hidden,
+            what,
+        ));
+    };
+    for k in 0..2 {
+        for i in 0..PIECES {
+            put(piece.clone(), Cast::Piece(k, i));
+        }
+        put(piece.clone(), Cast::Feed(k));
+        put(dart.clone(), Cast::Iron(k));
+    }
+}
+
+/// One line as it is this picture.
+#[derive(Clone, Copy)]
+struct Run {
+    points: [Vec3; PIECES + 1],
+    /// The iron: its point, and which way it points. `None` once it is gone.
+    iron: Option<(Vec3, Vec3)>,
+    feed: (Vec3, Vec3),
+    shown: bool,
+}
+
+/// **Where an iron in the quarry is seen to stand**: on the flank of the
+/// piece it holds that faces the cart, whichever way the back it holds by
+/// has turned, so that it shows and is not buried. Drawing only.
+fn stands_out(sim: &Sim, iron: &sim::cart::Iron, at: Vec3, out: Vec3) -> Vec3 {
+    use sim::breed::quarry;
+    let Some(l) = sim.cur.bred.live.get(iron.slot as usize) else {
+        return at;
+    };
+    if !quarry::is(l) {
+        return at;
+    }
+    let p = quarry::pieces(l)[iron.part as usize % quarry::PLATES];
+    let (middle, along) = (v3(p.at), v3(p.along).normalize_or(Vec3::Y));
+    let on_axis = middle + along * (at - middle).dot(along);
+    let flank = out.reject_from(along).normalize_or(Vec3::Y);
+    on_axis + flank * (p.girth.to_f32_for_render() * 0.8)
+}
+
+/// **The line**: straight and trembling when taut, hanging and lying on the
+/// ground when slack, falling when cut. All read off the two snapshots.
+fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain) -> Run {
+    let (a, b) = (&sim.prev.cart.irons[side], &sim.cur.cart.irons[side]);
+    let k = sim.clock.alpha();
+    let mut run = Run {
+        points: [Vec3::ZERO; PIECES + 1],
+        iron: None,
+        feed: (Vec3::ZERO, Vec3::ZERO),
+        shown: false,
+    };
+    let gone = sim::tuning::cart_fall_frames() as f32;
+    let since = b.clock as f32 + k;
+    if b.state == IronState::Loose || (b.state == IronState::Cut && since > gone) {
+        return run;
+    }
+    run.shown = true;
+    let at = if a.state == IronState::Loose {
+        v3(b.at)
+    } else {
+        v3(a.at).lerp(v3(b.at), k)
+    };
+    let pivot = pose.transform_point(pivot(side));
+    let drum = pose.transform_point(drum_at(if side == 0 { -1.4 } else { 1.4 }) + Vec3::Y * 0.5);
+    let toward = (at - pivot).normalize_or(Vec3::X);
+    let mouth = pivot + toward * 1.7;
+    run.feed = (drum, mouth - toward * 0.6);
+    // The iron: flying along its way, standing out of what it is in.
+    let (tip, way) = match b.state {
+        IronState::Flying => (at, v3(b.vel).normalize_or(toward)),
+        IronState::Fast | IronState::Taut => {
+            let back = -toward;
+            let lift = if b.far == FarEnd::Ground { 0.7 } else { 1.0 };
+            let out = (back + Vec3::Y * lift).normalize_or(Vec3::Y);
+            // Out of the hide, not buried in the middle of it.
+            let on = if b.far == FarEnd::Bred {
+                stands_out(sim, b, at, out)
+            } else {
+                at - out * 0.4
+            };
+            (on, -out)
+        }
+        _ => (
+            at + Vec3::Y * 0.15,
+            Vec3::new(-toward.x, -0.1, -toward.z).normalize_or(Vec3::X),
+        ),
+    };
+    run.iron = Some((tip, way));
+    let end = tip - way * IRON_LONG;
+    let span = mouth.distance(end);
+    let paid = b.paid.to_f32_for_render();
+    let t = (sim.cur.frame as f32 + k) / sim::TICK_HZ as f32;
+    let across = (end - mouth).cross(Vec3::Y).normalize_or(Vec3::Z);
+    let up = across.cross(end - mouth).normalize_or(Vec3::Y);
+    let (sag, shake) = match b.state {
+        IronState::Flying => (0.05 * span, 0.12),
+        IronState::Taut => (0.0, 0.07),
+        IronState::Fast => {
+            // What is out over what is spanned hangs, coming on as the drum
+            // runs on after the bite.
+            let slack = ((paid * paid - span * span).max(0.0).sqrt() * 0.5).min(7.0);
+            (
+                slack * ramp(since, 40.0, 100.0) + 0.05 * span.min(20.0),
+                0.0,
+            )
+        }
+        _ => (0.05 * span, 0.0),
+    };
+    let fallen = if b.state == IronState::Cut {
+        let s = since / sim::TICK_HZ as f32;
+        12.0 * s * s
+    } else {
+        0.0
+    };
+    for i in 0..=PIECES {
+        let u = i as f32 / PIECES as f32;
+        let bow = 4.0 * u * (1.0 - u);
+        let mut p = mouth.lerp(end, u) - Vec3::Y * (sag * bow);
+        // A taut line hums; one running out whips.
+        let hum = (u * std::f32::consts::PI).sin() * (t * 47.0 + side as f32 * 2.0).sin();
+        p += up * (shake * hum);
+        if b.state == IronState::Flying {
+            p += across * (0.1 * (u * 19.0 - t * 31.0).sin() * bow);
+        }
+        p.y -= fallen;
+        if sag > 0.3 || fallen > 0.0 {
+            let y = sim::fixed::Fx::from_raw((p.x * 65536.0) as i32);
+            let z = sim::fixed::Fx::from_raw((p.z * 65536.0) as i32);
+            let high = sim::fixed::Fx::from_raw(((p.y + 8.0) * 65536.0) as i32);
+            let floor = ground
+                .floor_below(sim::V3::new(y, high, z))
+                .to_f32_for_render();
+            p.y = p.y.max(floor + 0.06);
+        }
+        run.points[i] = p;
+    }
+    if b.state == IronState::Cut {
+        run.feed.1 = run.feed.0;
+    }
+    run
+}
+
+/// **How thick a line is drawn**: six centimetres, and never under about two
+/// and a half pixels, so that it is still there at thirty metres and past.
+fn thick(at: Vec3, eye: Vec3, pixel: f32) -> f32 {
+    (at.distance(eye) * pixel * 3.6).max(0.09)
+}
+
+pub fn place_lines(
+    sim: Res<Sim>,
+    camera: Query<(&GlobalTransform, &Projection, &Camera), With<Camera3d>>,
+    mut casts: Query<(&Cast, &mut Transform, &mut Visibility)>,
+) {
+    let cart = sim.cur.cart;
+    let out = cart.there && cart.irons.iter().any(|i| i.state != IronState::Loose);
+    if !out {
+        for (_, _, mut seen) in &mut casts {
+            seen.set_if_neq(Visibility::Hidden);
+        }
+        return;
+    }
+    // Where the eye is, and how many metres a pixel is a metre from it.
+    let (eye, pixel) = camera
+        .iter()
+        .find(|(_, _, c)| c.is_active)
+        .map(|(at, projection, c)| {
+            let high = c.physical_viewport_size().map_or(720.0, |s| s.y as f32);
+            let fov = match projection {
+                Projection::Perspective(p) => p.fov,
+                _ => 1.0,
+            };
+            (at.translation(), 2.0 * (fov * 0.5).tan() / high.max(1.0))
+        })
+        .unwrap_or((Vec3::ZERO, 0.0015));
+    let pose = posed(&sim.prev.cart, &cart, sim.clock.alpha());
+    let ground = sim.cur.terrain();
+    let runs: [Run; 2] = std::array::from_fn(|side| run_of(&sim, &pose.at, side, &ground));
+    let strand = |a: Vec3, b: Vec3| {
+        let mut t = laid(a, b);
+        let wide = thick((a + b) * 0.5, eye, pixel);
+        t.scale.x = wide;
+        t.scale.z = wide;
+        t
+    };
+    for (&what, mut tf, mut seen) in &mut casts {
+        let at = match what {
+            Cast::Piece(k, i) => runs[k]
+                .shown
+                .then(|| strand(runs[k].points[i], runs[k].points[i + 1])),
+            Cast::Feed(k) => (runs[k].shown && runs[k].feed.0 != runs[k].feed.1)
+                .then(|| strand(runs[k].feed.0, runs[k].feed.1)),
+            Cast::Iron(k) => runs[k].iron.filter(|_| runs[k].shown).map(|(tip, way)| {
+                Transform::from_translation(tip)
+                    .with_rotation(facing(way))
+                    .with_scale(Vec3::new(1.0, 1.8, 1.8))
+            }),
+        };
+        seen.set_if_neq(match at {
+            Some(t) => {
+                *tf = t;
+                Visibility::Inherited
+            }
+            None => Visibility::Hidden,
+        });
     }
 }
 
