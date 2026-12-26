@@ -565,6 +565,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("VinesLasts", 300), // blood_mage.black_vines,_stand_for = 300
     ("AirBallKnock", 45875), // elementalist.air_ball,_size_kept_off_a_wall_(x) = 0.7
     ("BredStout", 28180), // bred_creatures.the_heaviest_body's_hips_and_shins_make_up_this_share_of_what_they_lost = 0.43
+    ("CartSteepest", 23592), // cart.it_lies_no_steeper_than_(slope) = 0.36
     ("MorphClimbFrames", 20), // morph.getting_up,_frames = 20
     ("QuakePush", 393216), // elementalist.quake,_eruption_push_(m/s) = 6
     ("PhaseRise", 393216), // dual_mage.phase,_rises_(m/s) = 6

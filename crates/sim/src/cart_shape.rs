@@ -48,7 +48,8 @@ pub const ENGINE_OPEN: Fx = dm(16);
 
 /// The two drums of line: where they stand, how wide, how high.
 pub const DRUMS: [V3; 2] = [p(16, 15, -14), p(16, 15, 14)];
-pub const DRUM_WIDE: Fx = dm(11);
+/// Narrow enough that a body passes between the two at any heading.
+pub const DRUM_WIDE: Fx = dm(9);
 pub const DRUM_HIGH: Fx = dm(14);
 
 /// The ends of the deck asked about when the way is blocked: ahead and

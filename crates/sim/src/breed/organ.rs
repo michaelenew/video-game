@@ -229,14 +229,14 @@ pub struct Lit<'a> {
 }
 
 impl super::place::Place for Lit<'_> {
-    fn floor(&self, x: Fx, z: Fx) -> Fx {
-        self.place.floor(x, z)
+    fn floor(&self, at: V3) -> Fx {
+        self.place.floor(at)
     }
-    fn water(&self, x: Fx, z: Fx) -> Option<Fx> {
-        self.place.water(x, z)
+    fn water(&self, at: V3) -> Option<Fx> {
+        self.place.water(at)
     }
-    fn roof(&self, x: Fx, z: Fx) -> Option<Fx> {
-        self.place.roof(x, z)
+    fn roof(&self, at: V3) -> Option<Fx> {
+        self.place.roof(at)
     }
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
         self.place.wall(at, normal, height)
@@ -253,8 +253,9 @@ impl super::place::Place for Lit<'_> {
     fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
         self.place.out_of(body)
     }
-    fn light(&self, x: Fx, z: Fx) -> Fx {
-        let mut light = self.place.light(x, z);
+    fn light(&self, at: V3) -> Fx {
+        let (x, z) = (at.x, at.z);
+        let mut light = self.place.light(at);
         for l in self.lamps.iter().filter(|l| !l.drinks) {
             light = light.max(l.at_point(x, z));
         }

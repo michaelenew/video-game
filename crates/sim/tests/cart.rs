@@ -424,9 +424,8 @@ fn it_stays_on_the_land() {
     let open = |at: V3| {
         let up = V3::new(at.x, metres(1000), at.z);
         let h = ground.floor_below(up);
-        (h.sub(ground.relief_at(at.x, at.z)).abs().raw() < cm(5).raw()
-            && ground.downhill(at.x, at.z).is_none())
-        .then_some(h)
+        (h.sub(ground.relief_at(up)).abs().raw() < cm(5).raw() && ground.downhill(up).is_none())
+            .then_some(h)
     };
     let mut found = None;
     'look: for r in 1..60 {
@@ -443,12 +442,10 @@ fn it_stays_on_the_land() {
             if !clear {
                 continue;
             }
+            let ahead = from.add(fwd.scale(metres(36)));
             let rise = ground
-                .relief_at(
-                    from.add(fwd.scale(metres(36))).x,
-                    from.add(fwd.scale(metres(36))).z,
-                )
-                .sub(ground.relief_at(from.x, from.z));
+                .relief_at(V3::new(ahead.x, metres(1000), ahead.z))
+                .sub(ground.relief_at(V3::new(from.x, metres(1000), from.z)));
             if rise.abs().raw() > metres(2).raw() {
                 found = Some((from, turn, rise));
                 break 'look;
@@ -473,7 +470,7 @@ fn it_stays_on_the_land() {
             let e = w
                 .cart
                 .at(V3::new(Fx::ratio(x, 10), Fx::ZERO, Fx::ratio(z, 10)));
-            worst = worst.max(e.y.sub(under.relief_at(e.x, e.z)).abs());
+            worst = worst.max(e.y.sub(under.relief_at(e)).abs());
         }
         went = wide_flat_len(w.cart.pos.sub(from));
     }
@@ -535,4 +532,73 @@ fn a_frame_with_a_cart_allocates_nothing() {
         time(false),
         time(true)
     );
+}
+
+/// A cart held up in the air is a deck to whoever is on it, and nothing to
+/// whoever is under it or beside it below its edge.
+#[test]
+fn under_a_raised_deck_is_the_ground() {
+    for deg in [0, 45] {
+        let mut w = with_cart(deg);
+        w.cart.pos.y = metres(6);
+        let t = w.terrain();
+        let mid = w.cart.at(V3::ZERO);
+        let low = V3::new(mid.x, Fx::ZERO, mid.z);
+        let top = w.cart.at(V3::new(Fx::ZERO, shape::DECK, Fx::ZERO));
+        for y in [Fx::ZERO, metres(3), metres(6)] {
+            let at = V3::new(mid.x, y, mid.z);
+            assert_eq!(t.ground_under(at), Fx::ZERO, "{deg}: from {y:?}");
+            assert_eq!(t.floor_below(at), Fx::ZERO);
+        }
+        assert_eq!(t.ground_under(top), top.y);
+        assert_eq!(t.floor_below(top), top.y);
+        // Walking through underneath.
+        stand(&mut w, 0, V3::new(metres(-9), Fx::ZERO, Fx::ZERO));
+        w.players[0].pos.y = Fx::ZERO;
+        let start = w.players[0].pos;
+        run(
+            &mut w,
+            120,
+            Input::aimed(Input::W, (deg as u32 * 65536 / 360) as u16),
+        );
+        let p = w.players[0];
+        assert_eq!(p.pos.y, Fx::ZERO, "{deg}: lifted");
+        assert!(wide_flat_len(p.pos.sub(start)).raw() > metres(10).raw());
+        assert!(wide_flat_len(low.sub(p.pos)).raw() < metres(12).raw());
+    }
+}
+
+/// Stood on, walked up and walked down at the steepest the cart lies.
+#[test]
+fn a_rider_holds_the_steepest_deck() {
+    let most = sim::tuning::cart_steepest();
+    for deg in [0, 30, 45, 90] {
+        for pitch in [most, most.neg()] {
+            // Forward from behind the drums, and back from ahead of them.
+            for (x, turn) in [(0, 0), (35, 180)] {
+                let mut w = with_cart(deg);
+                w.cart.pos.y = metres(6);
+                w.cart.pitch = (pitch.raw() >> 2) as i16;
+                let on = V3::new(Fx::ratio(x, 10), shape::DECK, Fx::ZERO);
+                stand(&mut w, 0, on);
+                run(&mut w, 60, Input::default());
+                let p = w.players[0];
+                assert!(p.grounded, "{deg}: fell standing");
+                assert!(near(p.pos, w.cart.at(on), cm(5)), "{deg}: {:?}", p.pos);
+                let aim = ((deg + turn) % 360) as u32 * 65536 / 360;
+                for f in 0..28 {
+                    w.advance([Input::aimed(Input::W, aim as u16), Input::default()]);
+                    let p = w.players[0];
+                    let l = w.cart.local(p.pos);
+                    assert!(p.grounded, "{deg} {turn}: left the deck on frame {f}");
+                    assert!(
+                        l.y.sub(shape::DECK).abs().raw() < cm(8).raw(),
+                        "{deg} {turn}: off the plane at {l:?} on frame {f}"
+                    );
+                }
+                let went = w.cart.local(w.players[0].pos).x.sub(on.x).abs();
+                assert!(went.raw() > metres(2).raw(), "{deg}: went {went:?}");
+            }
+        }
+    }
 }

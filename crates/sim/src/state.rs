@@ -2181,7 +2181,7 @@ impl World {
             // floor is the land, metres up in a reach.
             let ground = w.terrain();
             for p in w.players.iter_mut() {
-                let up = V3::new(p.pos.x, Fx::from_int(1000), p.pos.z);
+                let up = ground.over_the_lower(p.pos.x, p.pos.z);
                 p.pos.y = ground.floor_below(up);
                 if let Mechanic::Shadow(_) = p.mechanic {
                     p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
@@ -2242,7 +2242,7 @@ impl World {
             let here = w.terrain();
             for (i, p) in w.players.iter_mut().enumerate() {
                 let mark = Mark::seat(&seam.marks, i);
-                let up = V3::new(mark.at.x, Fx::from_int(1000), mark.at.z);
+                let up = here.over_the_lower(mark.at.x, mark.at.z);
                 p.pos = V3::new(mark.at.x, here.floor_below(up), mark.at.z);
                 p.facing = mark.facing;
                 p.vel = V3::ZERO;
@@ -2998,8 +2998,8 @@ impl World {
         };
         let mark = Mark::seat(&to.get().spawns.versus, i);
         let at = mark.at.add(there.at).sub(self.map_origin());
-        let up = V3::new(at.x, Fx::from_int(1000), at.z);
-        let floor = self.terrain().floor_below(up);
+        let here = self.terrain();
+        let floor = here.floor_below(here.over_the_lower(at.x, at.z));
         let p = &mut self.players[i];
         let (wins, class) = (p.rounds_won, p.class);
         // A walk to another hall is not a death, but a Novice keeps its kit
@@ -3020,7 +3020,7 @@ impl World {
     fn stand_back(&mut self, i: usize, place: &crate::valley::Place) {
         let here = self.terrain();
         let on_mark = |m: &arena::Mark| {
-            let up = V3::new(m.at.x, Fx::from_int(1000), m.at.z);
+            let up = here.over_the_lower(m.at.x, m.at.z);
             (V3::new(m.at.x, here.floor_below(up), m.at.z), m.facing)
         };
         // A cairn is a box of the map, wherever it is; it is stood on in this
@@ -4815,7 +4815,7 @@ impl World {
                         stagger_the_cashed(&mut self.players[defender]);
                         // A body is cut at its middle, and is a body thick.
                         let victim = snapshot[defender].pos;
-                        let floor = floor_under(self.arena(), victim);
+                        let floor = floor_under(&self.terrain(), victim);
                         reap(
                             &mut self.effects,
                             &snapshot[attacker],
@@ -9774,7 +9774,7 @@ fn jump_off_a_bank(p: &mut Player, jump: Fx, input: Input, ground: &Terrain) -> 
     if p.wall_jumped.is_some() && p.pos.y.raw() > lowest.raw() {
         return false;
     }
-    let Some(down) = ground.downhill(p.pos.x, p.pos.z) else {
+    let Some(down) = ground.downhill(p.pos) else {
         return false;
     };
     p.wall = Wall {
@@ -17462,7 +17462,7 @@ impl World {
                     effect.owner,
                     effect.class,
                     effect.slot,
-                    floor_under(self.arena(), body.pos),
+                    floor_under(&self.terrain(), body.pos),
                     dealt.max(raw),
                 );
             }
@@ -17573,7 +17573,7 @@ impl World {
                 effect.owner,
                 effect.class,
                 effect.slot,
-                floor_under(self.arena(), at),
+                floor_under(&self.terrain(), at),
                 dealt.max(raw),
             );
         }
@@ -17658,8 +17658,15 @@ fn stone_under_the_crosshair(
 /// creature's contact points are always over it. Stones are not consulted --
 /// a pool spilled onto a raised structure is an open question in the design,
 /// and until it is answered blood falls to the floor.
-fn floor_under(arena: &arena::Arena, at: V3) -> V3 {
-    V3::new(at.x, arena.relief_at(at.x, at.z), at.z)
+fn floor_under(ground: &Terrain, at: V3) -> V3 {
+    // The place's own floor, as it always was; over the upper land of a map
+    // (`atlas::Upper`), that land.
+    let y = if ground.on_upper(at) {
+        ground.relief_at(at)
+    } else {
+        ground.arena.relief_at(at.x, at.z)
+    };
+    V3::new(at.x, y, at.z)
 }
 
 impl World {
@@ -20459,7 +20466,7 @@ impl World {
                     th.owner,
                     th.class,
                     th.slot,
-                    floor_under(self.arena(), at),
+                    floor_under(&self.terrain(), at),
                     dealt.max(x),
                 );
             }
@@ -20480,7 +20487,7 @@ impl World {
                     th.owner,
                     th.class,
                     th.slot,
-                    floor_under(self.arena(), at),
+                    floor_under(&self.terrain(), at),
                     dealt.max(x),
                 );
             }
@@ -20507,7 +20514,7 @@ impl World {
                 th.owner,
                 th.class,
                 th.slot,
-                floor_under(self.arena(), body.pos),
+                floor_under(&self.terrain(), body.pos),
                 dealt.max(x),
             );
         }
@@ -22215,7 +22222,7 @@ impl World {
                         i as u8,
                         attacker.class,
                         kind,
-                        floor_under(self.arena(), body.pos),
+                        floor_under(&self.terrain(), body.pos),
                         dealt.max(worth),
                     );
                     self.players[i].heal(m.leeched(dealt));
@@ -22454,7 +22461,7 @@ impl World {
                 // back she is standing on.
                 if full {
                     let met = box_out.centre();
-                    let floor = floor_under(self.arena(), met);
+                    let floor = floor_under(&self.terrain(), met);
                     let thick = beast.part_reach_from(part, met);
                     reap(&mut self.effects, &attacker, i, met, floor, thick);
                 }
@@ -22466,7 +22473,7 @@ impl World {
                     i as u8,
                     attacker.class,
                     kind,
-                    floor_under(self.arena(), box_out.centre()),
+                    floor_under(&self.terrain(), box_out.centre()),
                     dealt.max(raw),
                 );
             }

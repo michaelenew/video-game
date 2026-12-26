@@ -213,6 +213,15 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-26: sideways and back, and two moonwalks
+
+A run or a walk to the side or back is the recorded stride too: the hips turned
+toward the way it goes and the chest left facing, or the stride run in reverse.
+Measuring them found that every sidestep had drawn the other side's clip, its
+planted foot sliding at fourteen metres a second against the ground's nought, and
+that turning a run straight round kept the old way's legs until it stopped. Both
+mended in `view::play`. How the body moves in the simulation is as it was.
+
 ### 2026-12-25: the run and the walk are recordings
 
 The owner, of the run measured from people: *"Looks better from the side, but

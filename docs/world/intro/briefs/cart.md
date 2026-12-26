@@ -12,7 +12,9 @@ Worked out, by one function each that the solids, the riders and the renderer al
 
 ## Solid
 
-Boxes here are square to the world and the cart is not, so the deck is a row of slabs across its length, each no bigger than what fits in the turned deck, so that nobody stands on air at a corner. **Eight boxes at the most**: the deck, the mast, and whatever is worth bumping into. Raised with `Terrain::raise_moving` in `World::terrain()` **after what players made and before the drifts** (the list keeps whoever is raised first).
+The ride curves (324 m, no turn tighter than 135 m: Underfall's `docs/world/bowl30/`), so the cart lies at every heading, and boxes here are square to the world: a turned deck made of them has holes. So **the deck is asked as a height**, as Engine's lifted plates are: `Terrain` carries the cart's placing, and a point inside the turned deck and not below it stands on the deck's own plane; from the side it is a wall that can be jumped on to. Only the mast and the engine stands are boxes, raised with `Terrain::raise_moving` **after what players made and before the drifts** (the list keeps whoever is raised first).
+
+The lane, map metres: the tail comes up at (-111, 297); then (-149, 207), (-125, 110), (-54, 41), and the ground breaks at (-34, 30), over the wreck. Ground at y 190, slopes under 5 degrees, 40 m wide and clear. The bowl is on the pit's own map, above it, so the cart really falls through.
 
 ## Riders
 
@@ -34,3 +36,14 @@ No button is free, so what a hunter does with the cart is a word on the wire, `D
 2. It opens. Drawn opening.
 3. Lashing.
 4. Irons and the pull, on a creature that is there already as the stand-in.
+
+## For step 4 and the abilities: asking the quarry (Creature, 39592a9f on `claude/world-creatures`)
+
+`World::quarry_hunt(classes, metres off, seed)` puts the tail itself on flat ground (the High Plane): it rises, looms, slams, sweeps. In `sim::breed::quarry`, of the record `l = w.bred.live[slot]` where `quarry::is(l)`:
+
+- `pieces(l)[n]`: plate `n`'s place, its back, which way it runs, its sizes; 14, root first.
+- `Tail::of(l)`: `.plate(n)` whole, cracked or off; `.open(n)` nought to one; `.down()`, `.may_be_held()`, `.hold()`, `.free()`, `.doing()`; `.open_plate(n, share)` (the Lever, the Thorns; false unless cracked; it closes again over 3 s). After changing one, `.keep(&mut l)`.
+- `workable(l, from)`: the nearest plate that is down and not off. `socket(l, n)`: its place once the plate is off.
+- A blow is `w.bred.hurt_at(slot, damage, point)`, which every ability's blow goes through already.
+
+Not there yet: the pull on a line and tiring by it, the socket's velocity (take it from two frames), pain: they come with the irons.

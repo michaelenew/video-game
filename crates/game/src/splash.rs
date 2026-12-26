@@ -93,7 +93,9 @@ fn staged(sim: Res<crate::Sim>, mut scape: ResMut<Soundscape>) {
     for i in 0..(*n as usize).min(MARKS) {
         let (mx, mz) = (x + (i / 4) as f32 * 3.0, z + (i % 4) as f32 * 3.0);
         let at = |v: f32, o: sim::Fx| sim::Fx::from_int(v as i32).sub(o);
-        let Some(surface) = ground.water_surface_at(at(mx, o.x), at(mz, o.z)) else {
+        let Some(surface) =
+            ground.water_surface_at(sim::atlas::lower_land(at(mx, o.x), at(mz, o.z)))
+        else {
             continue;
         };
         let surface = surface.to_f32_for_render() + o.y.to_f32_for_render();

@@ -1701,13 +1701,13 @@ fn resolve_asking<const ASK: bool>(
         // On land, ground too steep to walk up is a wall: the step that
         // would climb it is taken back, or slid along.
         let mut known = Known::NOTHING;
-        if ground.on_land(pos.x, pos.z) {
+        if ground.on_land(pos) {
             wall |= too_steep_to_climb(ground, &mut pos, &mut vel, &mut known);
         }
 
         // The floor first: its relief under this point ([`relief`]), zero on
         // a flat floor.
-        let floor = known.floor(ground, pos.x, pos.z);
+        let floor = known.floor(ground, pos);
         if pos.y.raw() <= floor.raw() {
             pos.y = floor;
             if vel.y.raw() < 0 {
@@ -1830,8 +1830,8 @@ fn resolve_asking<const ASK: bool>(
         // grounded at all: otherwise a body that came to rest a hair above
         // a mountainside stood on it and never slid.
         let on_it = grounded || (was_grounded && vel.y.raw() <= 0);
-        if on_it && ground.on_land(pos.x, pos.z) && pos.y.raw() <= floor.add(SKIN).raw() {
-            if let Some(down) = known.downhill(ground, pos.x, pos.z) {
+        if on_it && ground.on_land(pos) && pos.y.raw() <= floor.add(SKIN).raw() {
+            if let Some(down) = known.downhill(ground, pos) {
                 // **A fighter goes down it at one pace, feet on it**
                 // (2026-12-24): `slide_pace` along the ground, however steep.
                 // It used to be `terrain_slide` along the flat, which then
@@ -1841,9 +1841,12 @@ fn resolve_asking<const ASK: bool>(
                 // ([`Terrain::resolve_a_step`]) still goes that way.
                 let (pace, slope, cliff) = if slides {
                     let pace = t::slide_pace().mul(crate::DT);
-                    let start = known.floor(ground, pos.x, pos.z);
-                    let ahead =
-                        ground.relief_at(pos.x.add(down.x.mul(pace)), pos.z.add(down.z.mul(pace)));
+                    let start = known.floor(ground, pos);
+                    let ahead = ground.relief_beside(
+                        pos,
+                        pos.x.add(down.x.mul(pace)),
+                        pos.z.add(down.z.mul(pace)),
+                    );
                     let slope = start.sub(ahead).max(Fx::ZERO).div(pace);
                     let cliff = slope.raw() > t::terrain_cliff().raw();
                     let slope = slope.min(t::terrain_cliff());
@@ -1857,9 +1860,12 @@ fn resolve_asking<const ASK: bool>(
                 if slides_nowhere(ground, pos, down, pace, radius, height) {
                     grounded = true;
                 } else {
+                    let from = pos;
                     pos.x = pos.x.add(down.x.mul(pace));
                     pos.z = pos.z.add(down.z.mul(pace));
-                    let under = ground.relief_at(pos.x, pos.z);
+                    // Over a hole she is still level with where she slid
+                    // from, and falls from there on the next frame.
+                    let under = ground.relief_beside(from, pos.x, pos.z);
                     if !cliff || pos.y.raw() < under.raw() {
                         pos.y = under;
                     }
@@ -1895,7 +1901,7 @@ fn resolve_asking<const ASK: bool>(
                 // there were hills (the pair's fight changed when this ran
                 // everywhere). Anything further down is a drop, and a drop
                 // is a fall.
-                let floor = known.floor(ground, pos.x, pos.z);
+                let floor = known.floor(ground, pos);
                 let under = ground_among(ground, pos);
                 let gap = pos.y.sub(under);
                 let run = crate::math::wide_len(V3::new(vel.x, Fx::ZERO, vel.z)).mul(crate::DT);
@@ -1904,7 +1910,7 @@ fn resolve_asking<const ASK: bool>(
                     d.levelled(pos.x, pos.z).over(pos.x, pos.z, Fx::ZERO)
                         && d.deck_top(pos.x, pos.z) == under
                 });
-                if (on_deck || !ground.is_flat_at(pos.x, pos.z) && under.raw() == floor.raw())
+                if (on_deck || !ground.is_flat_at(pos) && under.raw() == floor.raw())
                     && gap.raw() > 0
                     && gap.raw() <= follows.raw()
                 {
@@ -1949,7 +1955,7 @@ fn slides_nowhere(ground: &Terrain, pos: V3, down: V3, step: Fx, radius: Fx, hei
         }
     }
     if (nx, nz) == (x, z) {
-        let Some(on) = ground.downhill(x, z) else {
+        let Some(on) = ground.downhill(V3::new(x, pos.y, z)) else {
             return false;
         };
         // Told by the way it points before the ground is asked anything more:
@@ -1981,8 +1987,16 @@ pub enum Footing {
 /// same, and worked out as it would have been when it is not: a sample is a
 /// function of the point, so the answer is the same either way.
 struct Known {
-    floor: Option<(Fx, Fx, Fx)>,
-    down: Option<(Fx, Fx, Option<V3>)>,
+    floor: Option<(Spot, Fx)>,
+    down: Option<(Spot, Option<V3>)>,
+}
+
+/// What an answer about the ground depends on: the point, and which land
+/// answers from its height.
+type Spot = (Fx, Fx, bool);
+
+fn spot(ground: &Terrain, at: V3) -> Spot {
+    (at.x, at.z, ground.on_upper(at))
 }
 
 impl Known {
@@ -1991,19 +2005,19 @@ impl Known {
         down: None,
     };
 
-    /// [`Terrain::relief_at`] at (x, z).
-    fn floor(&self, ground: &Terrain, x: Fx, z: Fx) -> Fx {
+    /// [`Terrain::relief_at`] at `at`.
+    fn floor(&self, ground: &Terrain, at: V3) -> Fx {
         match self.floor {
-            Some((kx, kz, h)) if kx == x && kz == z => h,
-            _ => ground.relief_at(x, z),
+            Some((k, h)) if k == spot(ground, at) => h,
+            _ => ground.relief_at(at),
         }
     }
 
-    /// [`Terrain::downhill`] at (x, z).
-    fn downhill(&self, ground: &Terrain, x: Fx, z: Fx) -> Option<V3> {
+    /// [`Terrain::downhill`] at `at`.
+    fn downhill(&self, ground: &Terrain, at: V3) -> Option<V3> {
         match self.down {
-            Some((kx, kz, d)) if kx == x && kz == z => d,
-            _ => ground.downhill(x, z),
+            Some((k, d)) if k == spot(ground, at) => d,
+            _ => ground.downhill(at),
         }
     }
 }
@@ -2025,8 +2039,8 @@ impl Known {
 /// are one: where there is footing she walks, wherever her step goes; where
 /// there is none she may cross it and come down it, never go up it.
 fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut Known) -> bool {
-    let arrived = ground.relief_at(pos.x, pos.z);
-    known.floor = Some((pos.x, pos.z, arrived));
+    let arrived = ground.relief_at(*pos);
+    known.floor = Some((spot(ground, *pos), arrived));
     if pos.y.raw() > arrived.add(SKIN).raw() {
         return false;
     }
@@ -2043,7 +2057,16 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
     // step does not climb it. The footing below only sees a ledge as a slope
     // across a metre, which is how a seam a hand high stopped a fighter
     // dead (2026-10-13) and how one waist high would be walked up.
-    let start = ground.relief_at(was.x, was.z);
+    // **Out of a hole onto the upper land** (`atlas::Upper`) there is no
+    // ground behind the step to judge it from: the height it came from is
+    // its own feet. Off the hole's rim boxes that is level; a body falling
+    // down the hole, below the land, meets it as a wall and is not lifted.
+    let out_of_a_hole = ground.on_upper(*pos) && ground.in_hole(was.x, was.z);
+    let start = if out_of_a_hole {
+        pos.y.min(arrived)
+    } else {
+        ground.relief_at(was)
+    };
     // **The slope band** (`tuning::slope_band`): the last of the slope under
     // the steepest is slower going up, and its last part a scramble at a
     // fixed pace, so the edge is felt before it is a wall. Judged on the
@@ -2056,7 +2079,7 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
             // gradient where it is judged whole, the step's rise over run
             // where it is not.
             let slope = if t::slope_round() {
-                ground.grade(pos.x, pos.z).0
+                ground.grade(*pos).0
             } else {
                 rise.div(run)
             };
@@ -2079,10 +2102,10 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
                 pos.z = was.z.add(pos.z.sub(was.z).mul(share));
                 vel.x = vel.x.mul(share);
                 vel.z = vel.z.mul(share);
-                pos.y = pos.y.min(ground.relief_at(pos.x, pos.z).add(SKIN));
+                pos.y = pos.y.min(ground.relief_at(*pos).add(SKIN));
                 known.floor = None;
-                if pos.y.raw() < ground.relief_at(pos.x, pos.z).raw() {
-                    pos.y = ground.relief_at(pos.x, pos.z);
+                if pos.y.raw() < ground.relief_at(*pos).raw() {
+                    pos.y = ground.relief_at(*pos);
                 }
             }
         }
@@ -2093,7 +2116,8 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
         let rise = height.sub(start);
         rise.raw() > t::terrain_steepest().mul(run).add(t::step_over()).raw()
     };
-    let ledge = |x: Fx, z: Fx| ledge_over(x, z, ground.relief_at(x, z));
+    let feet = pos.y;
+    let ledge = |x: Fx, z: Fx| ledge_over(x, z, ground.relief_at(V3::new(x, feet, z)));
     if ledge_over(pos.x, pos.z, arrived) {
         if !ledge(pos.x, was.z) {
             pos.z = was.z;
@@ -2116,11 +2140,11 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
         let up = x.sub(was.x).mul(down.x).add(z.sub(was.z).mul(down.z)).neg();
         (up.raw() > 0).then_some((down, up))
     };
-    let climbs = |x: Fx, z: Fx| climbs_down(x, z, ground.downhill(x, z));
+    let climbs = |x: Fx, z: Fx| climbs_down(x, z, ground.downhill(V3::new(x, feet, z)));
     // Where the step arrived, and what its footing is, is kept for whoever
     // asks next about this same point (`resolve_among` asks both again).
-    let here = ground.downhill(pos.x, pos.z);
-    known.down = Some((pos.x, pos.z, here));
+    let here = ground.downhill(*pos);
+    known.down = Some((spot(ground, *pos), here));
     let Some((down, up)) = climbs_down(pos.x, pos.z, here) else {
         return false;
     };
@@ -2152,9 +2176,10 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
         && up.raw() * 2 >= step_len.raw()
     {
         let back = t::terrain_slide().mul(crate::DT);
+        let from = *pos;
         pos.x = pos.x.add(down.x.mul(back));
         pos.z = pos.z.add(down.z.mul(back));
-        let floor = ground.relief_at(pos.x, pos.z);
+        let floor = ground.relief_beside(from, pos.x, pos.z);
         pos.y = pos.y.min(floor.add(SKIN)).max(floor);
     }
     true
@@ -2197,7 +2222,7 @@ fn headroom(ground: &Terrain, at: V3, radius: Fx, height: Fx) -> bool {
 }
 
 fn supported_among(ground: &Terrain, pos: V3, radius: Fx) -> bool {
-    if pos.y.sub(ground.relief_at(pos.x, pos.z)).abs().raw() <= SKIN.raw() {
+    if pos.y.sub(ground.relief_at(pos)).abs().raw() <= SKIN.raw() {
         return true;
     }
     // Only a top within a skin of the feet holds them up.
@@ -2211,9 +2236,14 @@ fn supported_among(ground: &Terrain, pos: V3, radius: Fx) -> bool {
 }
 
 fn ground_among(ground: &Terrain, pos: V3) -> Fx {
-    let mut best = ground.relief_at(pos.x, pos.z);
+    let mut best = ground.relief_at(pos);
+    // The deck is ground to whoever is on it or above it, a step's reach
+    // under it counted, and to nobody else.
+    if let Some(top) = ground.deck_under(pos, t::step_over()) {
+        best = best.max(top);
+    }
     for s in ground.around(pos, Fx::ZERO) {
-        if !s.over(pos.x, pos.z, Fx::ZERO) || s.max.y.raw() <= best.raw() {
+        if ground.is_deck(&s) || !s.over(pos.x, pos.z, Fx::ZERO) || s.max.y.raw() <= best.raw() {
             continue;
         }
         // **Whether it hangs is asked last**: on the map it is a sample of
@@ -2232,7 +2262,7 @@ fn ground_among(ground: &Terrain, pos: V3) -> Fx {
 
 fn material_among(ground: &Terrain, pos: V3) -> Material {
     let top = ground_among(ground, pos);
-    let floor = ground.relief_at(pos.x, pos.z);
+    let floor = ground.relief_at(pos);
     if top.raw() > floor.raw() && pos.y.sub(top).abs().raw() <= SKIN.raw() {
         // The last solid in order that tops out here: the arena's own, then
         // the raised ones, searched from the end.
@@ -2246,7 +2276,7 @@ fn material_among(ground: &Terrain, pos: V3) -> Material {
             return m;
         }
     }
-    ground.floor_at(pos.x, pos.z)
+    ground.floor_at(pos)
 }
 
 impl Arena {
@@ -2498,6 +2528,20 @@ impl Terrain {
         self.deck = Some(deck);
     }
 
+    /// **The deck's top under (x, z), answered only to someone asking from
+    /// on it or above** -- no more than `below` under it. Somebody beside it
+    /// below its edge, or beneath it, is asking about the ground.
+    pub fn deck_under(&self, at: V3, below: Fx) -> Option<Fx> {
+        let d = self.deck?.levelled(at.x, at.z);
+        (d.over(at.x, at.z, Fx::ZERO) && at.y.add(below).raw() >= d.max.y.raw()).then_some(d.max.y)
+    }
+
+    /// Is this the deck, as a query hands it out?
+    fn is_deck(&self, s: &Solid) -> bool {
+        self.deck
+            .is_some_and(|d| d.min == s.min && d.max.x == s.max.x && d.max.z == s.max.z)
+    }
+
     /// The deck standing on this ground, as it lies.
     pub fn deck(&self) -> Option<&Solid> {
         self.deck.as_ref()
@@ -2680,20 +2724,64 @@ impl Terrain {
             Some(_) => {
                 let x = crate::math::midpoint(s.min.x, s.max.x);
                 let z = crate::math::midpoint(s.min.z, s.max.z);
-                s.min.y.raw() > self.relief_at(x, z).raw()
+                // Asked from the box's own bottom: which land is under it.
+                s.min.y.raw() > self.relief_at(V3::new(x, s.min.y, z)).raw()
             }
         }
     }
 
+    /// A point of this place's, on the map. Off a map it is itself.
+    fn on_the_map(&self, p: V3) -> V3 {
+        p.add(self.origin)
+    }
+
     /// [`Arena::relief_at`]: the floor itself, with nothing on it -- on a
-    /// map, whichever place's floor is under the point.
-    pub fn relief_at(&self, x: Fx, z: Fx) -> Fx {
+    /// map, whichever place's floor is under the point, or the upper land's
+    /// where that answers from `at`'s height (`atlas::Upper`). Every question
+    /// about the ground is asked from the height of the thing asking; a
+    /// caller with none asks from [`crate::atlas::lower_land`].
+    pub fn relief_at(&self, at: V3) -> Fx {
+        match self.atlas {
+            None => self.arena.relief_at(at.x, at.z),
+            Some(a) => a.relief_at(self.on_the_map(at)).sub(self.origin.y),
+        }
+    }
+
+    /// [`crate::atlas::Atlas::relief_beside`]: the floor at (x, z) of the
+    /// land under `from`, a hole in the upper land counting as `from`'s own.
+    pub fn relief_beside(&self, from: V3, x: Fx, z: Fx) -> Fx {
         match self.atlas {
             None => self.arena.relief_at(x, z),
             Some(a) => a
-                .relief_at(x.add(self.origin.x), z.add(self.origin.z))
+                .relief_beside(
+                    self.on_the_map(from),
+                    x.add(self.origin.x),
+                    z.add(self.origin.z),
+                )
                 .sub(self.origin.y),
         }
+    }
+
+    /// **The point over (x, z) a spawn is dropped onto the floor from**
+    /// ([`Terrain::floor_below`]): high over everything, and under any upper
+    /// land's dividing height. A mark in a place's table is on the lower land.
+    pub fn over_the_lower(&self, x: Fx, z: Fx) -> V3 {
+        let mut y = Fx::from_int(1000);
+        if let Some(u) = self.atlas.and_then(|a| a.upper.as_ref()) {
+            y = y.min(u.above.sub(self.origin.y).sub(SKIN));
+        }
+        V3::new(x, y, z)
+    }
+
+    /// Does the upper land answer from `at` ([`crate::atlas::Upper`])?
+    pub fn on_upper(&self, at: V3) -> bool {
+        self.atlas.is_some_and(|a| a.on_upper(self.on_the_map(at)))
+    }
+
+    /// Is the upper land absent over (x, z)? Never, where there is none.
+    pub fn in_hole(&self, x: Fx, z: Fx) -> bool {
+        self.atlas
+            .is_some_and(|a| a.in_hole(x.add(self.origin.x), z.add(self.origin.z)))
     }
 
     /// **The lowest a floor can be**, in this place's coordinates: zero for
@@ -2711,20 +2799,19 @@ impl Terrain {
     /// the slope band and the camera's floor behind are asked on: an arena's
     /// own rim is not a hillside to walk up.
     pub fn on_map(&self) -> bool {
-        matches!(self.atlas, Some(a) if a.land.is_some())
+        matches!(self.atlas, Some(a) if a.land.is_some() || a.upper.is_some())
     }
 
     /// **Is this point on land** -- a map's open ground, not a place's own
     /// floor? Where the steepness of the ground is a wall.
-    pub fn on_land(&self, x: Fx, z: Fx) -> bool {
+    pub fn on_land(&self, at: V3) -> bool {
         match self.atlas {
-            Some(a) if a.land.is_some() => {
-                let (mx, mz) = (x.add(self.origin.x), z.add(self.origin.z));
-                a.pad_at(mx, mz).is_none()
+            Some(a) if self.on_upper(at) || a.land.is_some() => {
+                a.pad_at(self.on_the_map(at)).is_none()
             }
             Some(_) => false,
             // Alone, an arena's rim is land.
-            None => self.arena.on_rim(x, z),
+            None => self.arena.on_rim(at.x, at.z),
         }
     }
 
@@ -2740,14 +2827,22 @@ impl Terrain {
         }
     }
 
+    /// The rise across a metre in x and in z, of the land under `at`
+    /// ([`Terrain::relief_beside`]).
+    fn rises(&self, at: V3) -> (Fx, Fx) {
+        let e = Fx::ratio(1, 2);
+        let h = |x: Fx, z: Fx| self.relief_beside(at, x, z);
+        (
+            h(at.x.add(e), at.z).sub(h(at.x.sub(e), at.z)),
+            h(at.x, at.z.add(e)).sub(h(at.x, at.z.sub(e))),
+        )
+    }
+
     /// **How steep the land is here and which way it rises**: the slope
     /// across a metre (the larger of the two axes, as [`Terrain::downhill`]
     /// judges it) and the flat direction up it, if there is any.
-    pub fn grade(&self, x: Fx, z: Fx) -> (Fx, Option<V3>) {
-        let e = Fx::ratio(1, 2);
-        let h = |x: Fx, z: Fx| self.relief_at(x, z);
-        let gx = h(x.add(e), z).sub(h(x.sub(e), z));
-        let gz = h(x, z.add(e)).sub(h(x, z.sub(e)));
+    pub fn grade(&self, at: V3) -> (Fx, Option<V3>) {
+        let (gx, gz) = self.rises(at);
         let s = Self::steep_by(gx, gz);
         if gx.raw() == 0 && gz.raw() == 0 {
             return (s, None);
@@ -2769,8 +2864,8 @@ impl Terrain {
     /// the live limit (`tuning::terrain_steepest`, whole-length with
     /// `SlopeRound`). The same question the walk asks ([`Terrain::downhill`]),
     /// so what is drawn is what holds. Climbing a wall is jumping and dashing.
-    pub fn footing_at(&self, x: Fx, z: Fx) -> Footing {
-        if self.downhill(x, z).is_none() {
+    pub fn footing_at(&self, at: V3) -> Footing {
+        if self.downhill(at).is_none() {
             Footing::Walk
         } else {
             Footing::Wall
@@ -2779,11 +2874,8 @@ impl Terrain {
 
     /// **Which way is down**, flat, if the land here is too steep to stand
     /// on: a unit vector down the slope. `None` where it is walkable.
-    pub fn downhill(&self, x: Fx, z: Fx) -> Option<V3> {
-        let e = Fx::ratio(1, 2);
-        let h = |x: Fx, z: Fx| self.relief_at(x, z);
-        let gx = h(x.add(e), z).sub(h(x.sub(e), z));
-        let gz = h(x, z.add(e)).sub(h(x, z.sub(e)));
+    pub fn downhill(&self, at: V3) -> Option<V3> {
+        let (gx, gz) = self.rises(at);
         if Self::steep_by(gx, gz).raw() <= t::terrain_steepest().raw() {
             return None;
         }
@@ -2793,35 +2885,35 @@ impl Terrain {
 
     /// Is the floor one plane here? [`relief::is_flat`], for whichever place
     /// is under the point.
-    pub fn is_flat_at(&self, x: Fx, z: Fx) -> bool {
+    pub fn is_flat_at(&self, at: V3) -> bool {
         match self.atlas {
-            None => self.arena.is_flat_at(x, z),
-            Some(a) => a.is_flat_at(x.add(self.origin.x), z.add(self.origin.z)),
+            None => self.arena.is_flat_at(at.x, at.z),
+            Some(a) => a.is_flat_at(self.on_the_map(at)),
         }
     }
 
     /// [`Arena::floor_at`]: what the floor is made of, ignoring every solid.
-    pub fn floor_at(&self, x: Fx, z: Fx) -> Material {
+    pub fn floor_at(&self, at: V3) -> Material {
         match self.atlas {
-            None => self.arena.floor_at(x, z),
-            Some(a) => a.floor_at(x.add(self.origin.x), z.add(self.origin.z)),
+            None => self.arena.floor_at(at.x, at.z),
+            Some(a) => a.floor_at(self.on_the_map(at)),
         }
     }
 
     /// **How deep the water is over the ground here** (`Atlas::water_depth_at`),
     /// in this place's coordinates: `None` on dry ground and in an arena
     /// fought on alone, whose water is a box to stand on and not a depth.
-    pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+    pub fn water_depth_at(&self, at: V3) -> Option<Fx> {
         self.atlas
-            .and_then(|a| a.water_depth_at(x.add(self.origin.x), z.add(self.origin.z)))
+            .and_then(|a| a.water_depth_at(self.on_the_map(at)))
     }
 
     /// **The water's surface over a point**, in this place's coordinates:
     /// `None` on dry ground and in an arena fought on alone, as
     /// [`Terrain::water_depth_at`] (`Atlas::water_surface_at`).
-    pub fn water_surface_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+    pub fn water_surface_at(&self, at: V3) -> Option<Fx> {
         let a = self.atlas?;
-        a.water_surface_at(x.add(self.origin.x), z.add(self.origin.z))
+        a.water_surface_at(self.on_the_map(at))
             .map(|s| s.sub(self.origin.y))
     }
 
@@ -2896,11 +2988,15 @@ impl Terrain {
     /// your feet. What a floor marker is drawn on: the Cliffs' plateau, not the
     /// shelf twelve metres under it.
     pub fn floor_below(&self, pos: V3) -> Fx {
-        let mut best = self.relief_at(pos.x, pos.z);
+        let mut best = self.relief_at(pos);
+        if let Some(top) = self.deck_under(pos, SKIN) {
+            best = best.max(top);
+        }
         for s in self.around(pos, Fx::ZERO) {
             let top = s.max.y;
             // Whether it hangs last: on the map it is a sample of the land.
-            if s.over(pos.x, pos.z, Fx::ZERO)
+            if !self.is_deck(&s)
+                && s.over(pos.x, pos.z, Fx::ZERO)
                 && top.raw() <= pos.y.add(SKIN).raw()
                 && top.raw() > best.raw()
                 && !self.hangs(&s)
@@ -3355,7 +3451,7 @@ mod tests {
 
     /// [`supported_among`], reading every box round the body.
     fn pos_held(g: &Terrain, pos: V3, radius: Fx) -> bool {
-        pos.y.sub(g.relief_at(pos.x, pos.z)).abs().raw() <= SKIN.raw()
+        pos.y.sub(g.relief_at(pos)).abs().raw() <= SKIN.raw()
             || g.around(pos, radius).any(|s| {
                 s.over(pos.x, pos.z, radius) && pos.y.sub(s.max.y).abs().raw() <= SKIN.raw()
             })

@@ -67,9 +67,11 @@ fn main() {
         let ground = s.world().terrain();
         let mut y = ground.ground_under(probe).add(o.y).to_f32_for_render();
         if deep {
-            let d = ground.water_depth_at(probe.x, probe.z).unwrap();
+            let d = ground
+                .water_depth_at(sim::atlas::lower_land(probe.x, probe.z))
+                .unwrap();
             y = ground
-                .relief_at(probe.x, probe.z)
+                .relief_at(sim::atlas::lower_land(probe.x, probe.z))
                 .add(d)
                 .add(o.y)
                 .sub(sim::tuning::water_float())

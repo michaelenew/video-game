@@ -1863,6 +1863,7 @@ scalars! {
     CartTurnStill,    "Cart", "A turn slower than this is none (turns a second)", Fixed, 0, fx(1,20);
     CartOpenTurnLoss, "Cart", "Open, it turns this much less (%)", Percent, 0, 100;
     CartOpenFrames,   "Cart", "Opening takes", Frames, 30, 900;
+    CartSteepest,     "Cart", "It lies no steeper than (slope)", Fixed, fx(1,20), fx(1,1);
     CartStep,         "Cart", "Ground this much over an end stops it (m)", Fixed, fx(1,4), fx(5,1);
     CartDevAhead,     "Cart", "--cart puts it this far ahead (m)", Int, 4, 60;
     // Light catches, stone carries (`crate::catch`, the Underfall's climb).

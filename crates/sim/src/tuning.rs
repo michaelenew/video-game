@@ -7193,3 +7193,6 @@ pub fn cart_dev_ahead() -> i32 {
 pub fn cart_open_turn_loss() -> i32 {
     oven::scalar(Scalar::CartOpenTurnLoss).clamp(0, 100)
 }
+pub fn cart_steepest() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartSteepest))
+}

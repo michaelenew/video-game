@@ -1511,7 +1511,7 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
         .entry(place.arena)
         .or_insert_with(|| PlaceLook::of(place.get()))
         .clone();
-    let hangs = s.min.y.raw() > atlas.relief_at(x, z).raw();
+    let hangs = s.min.y.raw() > atlas.relief_at(sim::atlas::lower_land(x, z)).raw();
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
     let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry

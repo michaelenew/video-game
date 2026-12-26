@@ -106,11 +106,6 @@ fn stored(s: Fx) -> i16 {
     (s.raw() >> 2).clamp(i16::MIN as i32, i16::MAX as i32) as i16
 }
 
-/// The steepest the cart lies.
-fn steepest() -> Fx {
-    t::terrain_steepest()
-}
-
 impl Cart {
     /// A cart standing at `at`, shut.
     pub fn new(at: V3, heading: Fx) -> Cart {
@@ -173,7 +168,7 @@ impl Cart {
     }
 
     /// **The deck, as a solid of the ground**: the turned rectangle, its top
-    /// the sloping plane, going down into the ground. Its box is the box
+    /// the sloping plane, going down to the skids. Its box is the box
     /// round all of it.
     pub fn deck(&self) -> Solid {
         let (c, s) = (cos_turns(self.heading), sin_turns(self.heading));
@@ -188,7 +183,8 @@ impl Cart {
         Solid {
             min: V3::new(
                 self.pos.x.sub(ex),
-                self.pos.y.sub(shape::DECK).sub(lean),
+                // Down to its skids: what is under them is not under it.
+                self.pos.y.sub(SKIN).sub(lean),
                 self.pos.z.sub(ez),
             ),
             max: V3::new(self.pos.x.add(ex), mid.add(lean), self.pos.z.add(ez)),
@@ -245,7 +241,7 @@ impl Cart {
         let (ahead, astern) = (mean(h[0], h[1]), mean(h[2], h[3]));
         let (right, left) = (mean(h[0], h[2]), mean(h[1], h[3]));
         self.pos.y = mean(ahead, astern);
-        let most = steepest();
+        let most = t::cart_steepest();
         let climb = |rise: Fx, run: Fx| stored(rise.div(run.add(run)).clamp(most.neg(), most));
         self.pitch = climb(ahead.sub(astern), u);
         self.roll = climb(right.sub(left), w);

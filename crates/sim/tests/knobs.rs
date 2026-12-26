@@ -877,6 +877,16 @@ const EXEMPT: &[(&str, &str)] = &[
          every place still able to see every other.",
     ),
     (
+        "const LOWER_LAND: Fx = Fx::from_int(-MAX_SPAN_M)",
+        "Not a size: a height under every land, to ask about the lower one from \
+         (`atlas::lower_land`).",
+    ),
+    (
+        "let mut y = Fx::from_int(1000)",
+        "Not a size: a height over everything, to drop a spawn onto the floor from \
+         (`Terrain::over_the_lower`).",
+    ),
+    (
         "const RESOLVE_REACH: Fx = Fx::from_int(2)",
         "How far round a body the map's tiles are read for the resolve: a search radius, \
          not a size. It has to exceed the furthest one box's push can carry a body in a \
