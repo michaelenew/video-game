@@ -11933,3 +11933,20 @@ is on the ground within its reach. On level ground nothing moved: a lone hunter'
 fight there is the same to the bit. No new byte.
 
 **Verdict** open; not seen in a picture yet, nor played by a hand.
+
+## 2026-12-26: a crew that never dodges, started spread out
+
+**Asked.** Five who never dodge won more on the line than on the flat: the ground, or
+where they start? `quarryfight --swapped` starts them on either as on the other. Of
+60, a roll of 140: flat in one row **1**, flat in two files close by **12**, on the
+line as it was **20**, on the line in one row **8**. Mostly where they start, and the
+ground a little.
+
+**What changed.** A roll deals 30 more for each hunter after the third
+(`QuarryRollMore`): 140 for three, 200 for five.
+
+**Tried, forty hunts each, started spread on the flat** (five regular, five heedless,
+three regular; before: 33, 12, 19): a roll of 200 for all 27, 0, **9**; a sweep of 180
+28, 4, 11; a quarter more health a hunter 32, 8, 16; rolling after 110 frames 20, 0, 8.
+
+**Verdict** open; not played by a hand.

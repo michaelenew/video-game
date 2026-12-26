@@ -2032,6 +2032,7 @@ scalars! {
     QuarryRollWarns,       "The quarry's tail", "It gathers this long before it rolls", Frames, 30, 600;
     QuarryRollTurns,       "The quarry's tail", "It rolls this far round its root (turns)", Fixed, 0, fx(1,2);
     QuarryRoll,            "The quarry's tail", "Rolled on, it deals", Int, 0, 1000;
+    QuarryRollMore,        "The quarry's tail", "And this much more for each hunter after the third", Int, 0, 500;
     QuarrySecond,          "The quarry's tail", "More health and plate worth for the second hunter (x)", Fixed, 0, fx(2,1);
 }
 

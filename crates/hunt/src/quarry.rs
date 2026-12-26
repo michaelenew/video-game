@@ -474,14 +474,21 @@ pub struct Fight {
     pub dealt: i32,
     pub broken: u32,
     pub cracked: u32,
-    /// Damage taken from a burst, a slam's body, the ground it shakes, and a
-    /// sweep.
-    pub from: [i32; 4],
+    /// Damage taken from a burst, a slam's body, the ground it shakes, a sweep,
+    /// and what the breaking ground throws.
+    pub from: [i32; 5],
     pub dodges: u32,
     pub jumps: u32,
     pub swings: u32,
     /// Frames on which the tail lost health.
     pub landed: u32,
+}
+
+/// Is a loss of this much a clod's or a falling trunk's (`sim::heave`)? No blow
+/// of the tail's deals the same.
+fn thrown(hurt: i32) -> bool {
+    let (clod, tree) = (t::heave_clod_damage(), t::heave_tree_damage());
+    hurt > 0 && [clod, 2 * clod, tree, clod + tree].contains(&hurt)
 }
 
 /// Who fights.
@@ -493,14 +500,51 @@ pub struct How {
     /// On the trial line, the ground breaking over it
     /// (`World::quarry_on_the_line`), and not on flat ground.
     pub line: bool,
+    /// Started the other way about: on the flat in two files with it coming up
+    /// close by them, as they stand on the line; on the line in one row, as on
+    /// the flat. To tell the ground from where they begin.
+    pub swapped: bool,
+}
+
+/// Each of the first `n` put where `at` says, on the ground.
+fn place(w: &mut World, n: usize, at: impl Fn(usize) -> V3) {
+    let ground = w.terrain();
+    for (i, p) in w.players.iter_mut().enumerate().take(n) {
+        let to = at(i);
+        let y = ground.floor_below(V3::new(to.x, Fx::from_int(1000), to.z));
+        p.pos = V3::new(to.x, y, to.z);
+        if let sim::class::Mechanic::Shadow(_) = p.mechanic {
+            let beside = sim::class::Shadow::attending(p.pos, p.facing);
+            p.mechanic = sim::class::Mechanic::Shadow(beside);
+        }
+    }
 }
 
 /// The ground they meet it on.
 fn meeting<const N: usize>(classes: [Class; N], how: How, standoff: i32, seed: u32) -> World {
     if !how.line {
-        return World::quarry_hunt(classes, standoff, seed);
+        let mut w = World::quarry_hunt(classes, standoff, seed);
+        if how.swapped {
+            let root = w.bred.live[0].pos();
+            let ahead = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg());
+            place(&mut w, N, |i| {
+                let far = Fx::from_int(13 + 4 * (i as i32 / 2));
+                let side = Fx::from_int(if i % 2 == 0 { -6 } else { 6 });
+                root.add(ahead.scale(far))
+                    .add(V3::new(side, Fx::ZERO, Fx::ZERO))
+            });
+        }
+        return w;
     }
     let mut w = World::quarry_on_the_line(classes);
+    if how.swapped {
+        let origin = w.map_origin();
+        let (at, way) = sim::heave::along(sim::heave::RANGE_LINE, Fx::from_int(86));
+        let across = V3::new(way.z.neg(), Fx::ZERO, way.x);
+        place(&mut w, N, |i| {
+            at.add(across.scale(Fx::from_int(3 * i as i32))).sub(origin)
+        });
+    }
     // Its luck is the fight's own, as it is on the flat.
     let luck = &mut w.bred.live[0].brain.rng[0];
     *luck = (*luck ^ seed.wrapping_mul(2_654_435_769)) | 1;
@@ -540,7 +584,7 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
                 Doing::Slam if tail.frame() <= quarry::lands_at() => 1,
                 _ => 2,
             };
-            fight.from[from] += hurt;
+            fight.from[if thrown(hurt) { 4 } else { from }] += hurt;
         }
         fight.dealt = full - l.health.max(0) as i32;
         let tail = Tail::of(&l);
@@ -654,7 +698,8 @@ fn crew_of<const N: usize>(
             _ => 5,
         };
         for (i, was) in before.iter().enumerate() {
-            fight.from[from] += (was - w.players[i].health.max(0)).max(0);
+            let hurt = (was - w.players[i].health.max(0)).max(0);
+            fight.from[if thrown(hurt) { 5 } else { from }] += hurt;
         }
         for i in 0..N {
             if fight.fell[i].is_none() && w.players[i].health <= 0 {

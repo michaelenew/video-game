@@ -924,6 +924,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("HerdLong", 720896), // herds.and_this_far_ahead_of_him_and_behind_(m) = 11
     ("BredBroadBelly", 85197), // bred_creatures.a_trunk_broader_than_it_is_long:_its_middle_is_this_many_times_its_depth = 1.3
     ("QuarryReach", 2031616), // the_quarry's_tail.it_lays_itself_down_no_further_off_than_(m) = 31
+    ("QuarryRollMore", 30), // the_quarry's_tail.and_this_much_more_for_each_hunter_after_the_third = 30
     ("CrescentSpeed", 2621440), // champion.crescent,_speed_(m/s) = 40
     ("MorphReach", 196608), // morph.a_part_or_the_morph_is_taken_up_from_within_(m) = 3
     ("HerdScattered", 22938), // herds.a_blow_on_a_scattered_herd_is_worth_this_share = 0.35

@@ -7782,6 +7782,11 @@ pub fn quarry_roll_turns() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryRollTurns))
 }
 
+/// And this much more for each hunter after the third.
+pub fn quarry_roll_more() -> i32 {
+    oven::scalar(Scalar::QuarryRollMore)
+}
+
 /// Rolled on, it deals.
 pub fn quarry_roll() -> i32 {
     oven::scalar(Scalar::QuarryRoll)

@@ -15,7 +15,8 @@
 //! what each hunter after the first adds, in hundredths. `--times 3` gives the tail three times its
 //! health and each plate three times its worth, to ask what a crew's animal
 //! would need; it changes nothing that is committed. `--line` fights it on the
-//! trial line, where the ground breaks over it, and not on the flat.
+//! trial line, where the ground breaks over it, and not on the flat;
+//! `--swapped` starts them on either as they start on the other.
 
 use hunt::duel::Level;
 use hunt::quarry::{self, CrewFight, Fight, How};
@@ -70,6 +71,7 @@ fn main() {
         .unwrap_or(60 * 180);
     let only = arg("--class").map(|n| n.to_lowercase());
     let line = args.iter().any(|a| a == "--line");
+    let swapped = args.iter().any(|a| a == "--swapped");
     let players: [(&str, How); 4] = [
         (
             "beginner",
@@ -77,6 +79,7 @@ fn main() {
                 by: Some(Level::Beginner.skill()),
                 heedless: false,
                 line,
+                swapped,
             },
         ),
         (
@@ -85,12 +88,14 @@ fn main() {
                 by: Some(Level::Normal.skill()),
                 heedless: false,
                 line,
+                swapped,
             },
         ),
         (
             "plan",
             How {
                 line,
+                swapped,
                 ..How::default()
             },
         ),
@@ -100,6 +105,7 @@ fn main() {
                 by: None,
                 heedless: true,
                 line,
+                swapped,
             },
         ),
     ];
@@ -109,7 +115,7 @@ fn main() {
         return;
     }
     println!(
-        "| class | player | won | lost | unfinished | s (all fights) | taken | dealt | plates off | cracked, still on | swings | hits | dodges / jumps | hurt by: burst, slam body, shake, sweep |"
+        "| class | player | won | lost | unfinished | s (all fights) | taken | dealt | plates off | cracked, still on | swings | hits | dodges / jumps | hurt by: burst, slam body, shake, sweep, thrown earth and trees |"
     );
     println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for class in sim::class::MOVERS {
@@ -133,7 +139,7 @@ fn main() {
             let total: i32 = all.iter().map(|f| f.taken).sum();
             let share = |i: usize| 100 * all.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
             println!(
-                "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {}%, {}%, {}%, {}% |",
+                "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {}%, {}%, {}%, {}%, {}% |",
                 class.name(),
                 all.len() - won - lost,
                 mean(|f| f.frames as f32 / 60.0),
@@ -149,6 +155,7 @@ fn main() {
                 share(1),
                 share(2),
                 share(3),
+                share(4),
             );
         }
     }
@@ -171,7 +178,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
         })
         .collect();
     println!(
-        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one | hurt by: burst, slam body, shake, sweep, roll |"
+        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one | hurt by: burst, slam body, shake, sweep, roll, thrown earth and trees |"
     );
     println!("|---|---|---|---|---|---|---|---|---|---|---|");
     let mean = |v: &mut dyn Iterator<Item = f32>| {
@@ -188,7 +195,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
         let total: i32 = played.iter().flat_map(|f| f.from).sum();
         let share = |i: usize| 100 * played.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
         println!(
-            "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} | {}%, {}%, {}%, {}%, {}% |",
+            "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} | {}%, {}%, {}%, {}%, {}%, {}% |",
             played.len() - won - lost,
             mean(&mut played.iter().map(|f| f.frames as f32 / 60.0)),
             mean(
@@ -206,6 +213,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
             share(2),
             share(3),
             share(4),
+            share(5),
         );
     }
     if crew < 5 {
