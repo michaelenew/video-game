@@ -1,0 +1,182 @@
+//! **The relief party's camp at the top of the climb** (the class choice:
+//! `docs/world/first-hour/plan.md` step 3, `docs/world/intro/script.md` scene
+//! 4): a captain in the player's way from where the climb comes out, and five
+//! hunters in a half circle round a fire behind him, one a class, facing him.
+//! A Novice who walks up to a hunter hears their line and may take their class
+//! there and nowhere else (`World::at_hunter`).
+//!
+//! **Every mark is in this file** ([`CAPTAIN`], [`HUNTERS`], [`FIRE`]): map
+//! centimetres `(x, z)`, a facing and a radius to walk up to. The Underfall
+//! lead's real camp replaces these numbers and nothing else moves. The people are
+//! pictures (`game::camp`): not fighters, not seats, nothing in the world,
+//! nothing to bump into or hit. Who has been heard and what has been asked is
+//! a memory, so it is `sim::wreck::Camp`'s.
+
+use super::bowl;
+use crate::arena::cm;
+use crate::class::Class;
+use crate::fixed::Fx;
+use crate::math::V3;
+
+/// Where somebody stands: **map centimetres `(x, z)`**, the way they face in
+/// degrees from `+x` toward `+z`, and how near to walk up to them, in
+/// centimetres.
+pub struct Mark {
+    pub at: (i32, i32),
+    pub facing: i32,
+    pub radius: i32,
+}
+
+/// One of the five: the class, where they stand, and what they say of it.
+pub struct Hunter {
+    pub class: Class,
+    pub mark: Mark,
+    pub says: &'static str,
+}
+
+/// The fire the five sit round: the camp's marked middle.
+pub const FIRE: (i32, i32) = bowl::CAMP;
+
+/// The captain, 9 m short of the fire on the way from the climb-out, facing
+/// it. His radius is how near a recruit is hailed from.
+pub const CAPTAIN: Mark = Mark {
+    at: (-4443, 58713),
+    facing: -33,
+    radius: 1700,
+};
+
+/// How far off what he has begun is still heard, metres.
+pub const EARSHOT: i32 = 35;
+
+/// The five, 6.5 m round the fire and 5 m apart, in `class::MOVERS` order.
+pub const HUNTERS: [Hunter; 5] = [
+    Hunter {
+        class: Class::Champion,
+        mark: Mark {
+            at: (-5552, 58653),
+            facing: 3,
+            radius: 220,
+        },
+        says: "Sword, hammer, spear. I get close and I hit it. You'd start with the sword.",
+    },
+    Hunter {
+        class: Class::ShadowReaver,
+        mark: Mark {
+            at: (-5836, 59062),
+            facing: -14,
+            radius: 220,
+        },
+        says: "I don't get hit. Takes a while to learn. Hurts until you do.",
+    },
+    Hunter {
+        class: Class::Elementalist,
+        mark: Mark {
+            at: (-5747, 59552),
+            facing: -33,
+            radius: 220,
+        },
+        says: "Stone, fire, air. You raise the ground and you fight from it. Slow to start.",
+    },
+    Hunter {
+        class: Class::BloodMage,
+        mark: Mark {
+            at: (-5338, 59836),
+            facing: -51,
+            radius: 220,
+        },
+        says: "It runs on your own blood. You spend it to hurt things and you take it back from them. Not for everyone.",
+    },
+    Hunter {
+        class: Class::DualMage,
+        mark: Mark {
+            at: (-4848, 59747),
+            facing: -69,
+            radius: 220,
+        },
+        says: "Light and dark, both hands. Far away is where I like them. It's a lot to hold at once.",
+    },
+];
+
+/// The hunter of a class.
+pub fn hunter(class: Class) -> Option<&'static Hunter> {
+    HUNTERS.iter().find(|h| h.class == class)
+}
+
+/// Who speaks before the choice and after it.
+pub const CAPTAIN_NAME: &str = "Relief captain";
+
+/// One of the captain's lines: the frames after the hail it begins on.
+pub struct Line {
+    pub from: u32,
+    pub says: &'static str,
+}
+
+/// **The captain's lines** (`script.md`, scene 4, his words; the recruit's own
+/// line, the token, and the town's name are left out).
+pub const LINES: [Line; 7] = [
+    Line {
+        from: 0,
+        says: "Where's the rest of your column?",
+    },
+    Line {
+        from: 150,
+        says: "Strike the rope. Nobody's coming up.",
+    },
+    Line {
+        from: 310,
+        says: "You saw it?",
+    },
+    Line {
+        from: 420,
+        says: "Then you've seen more than I have. Nobody comes out of that a recruit.",
+    },
+    Line {
+        from: 660,
+        says: "First notch. It's yours, I'll have it entered.",
+    },
+    Line {
+        from: 850,
+        says: "And I'm not walking two days with that thing under the road and you empty-handed.",
+    },
+    Line {
+        from: 1110,
+        says: "Pick someone. They'll kit you out and show you which end to hold.",
+    },
+];
+
+/// The frames after the hail he has no more to say from.
+pub const DONE: u32 = 1380;
+
+/// What he says when the choice is made, and for how long.
+pub const AFTER: &str = "Good. We move before dark.";
+pub const AFTER_FRAMES: u32 = 240;
+
+/// A mark in map metres, on the bowl's floor's datum (flat: the ground under
+/// it is the terrain's to say).
+pub fn at(mark: (i32, i32)) -> V3 {
+    V3::new(cm(mark.0), cm(bowl::DATUM), cm(mark.1))
+}
+
+/// Whether a point (map metres) is within a mark's radius, on the flat.
+pub fn within(point: V3, mark: &Mark) -> bool {
+    gap(point, mark.at) <= cm(mark.radius)
+}
+
+/// Flat distance from a point (map metres) to a place (map centimetres).
+pub fn gap(point: V3, mark: (i32, i32)) -> Fx {
+    let m = at(mark);
+    V3::new(point.x.sub(m.x), Fx::ZERO, point.z.sub(m.z)).len()
+}
+
+/// **Whose ground is this** (map metres, a body's feet): the nearest hunter
+/// whose radius it is in, up in the bowl (the pit under the camp is not it).
+pub fn hunter_at(feet: V3) -> Option<Class> {
+    if feet.y < cm(bowl::ABOVE) {
+        return None;
+    }
+    HUNTERS
+        .iter()
+        .filter(|h| within(feet, &h.mark))
+        .min_by_key(|h| gap(feet, h.mark.at).raw())
+        .map(|h| h.class)
+}
