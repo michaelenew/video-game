@@ -221,7 +221,7 @@ fn make_index(l: &mut Layers) {
     let bowl = l.of_bowl();
     let table = match &l.own {
         Some(own) => &own[..],
-        None => &growth::drawn()[..],
+        None => growth::drawn(),
     };
     for (i, p) in table.iter().enumerate() {
         for layer in [
@@ -317,7 +317,7 @@ pub fn update(
     };
     let table = match &l.own {
         Some(own) => &own[..],
-        None => &growth::drawn()[..],
+        None => growth::drawn(),
     };
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {
