@@ -1087,6 +1087,9 @@ scalars! {
     HeaveHoleDeep,    "Heave", "A hole's middle is this deep (m)",                  Fixed, 0, fx(10,1);
     HeaveHoleRim,     "Heave", "The earth round a hole is heaped this high (m)",    Fixed, 0, fx(4,1);
     HeaveHoleFrames,  "Heave", "A hole takes to open",                              Frames, 1, 120;
+    HeaveSlotWide,    "Heave", "The slot it drags out of a hole is this far across its half (m)", Fixed, fx(2,1), fx(12,1);
+    HeaveSlotDeep,    "Heave", "The slot's floor is this deep (m)",                 Fixed, 0, fx(8,1);
+    HeaveSlotRamp,    "Heave", "The slot comes up to the ground at its end over (m)", Fixed, fx(3,1), fx(20,1);
     HeaveClodUp, "Heave", "Clods, most speed upward (m/s)", Fixed, 0, fx(30,1);
     HeaveClodOut, "Heave", "Clods, most speed aside (m/s)", Fixed, 0, fx(20,1);
     HeaveClodBack, "Heave", "Clods, most speed backward (m/s)", Fixed, 0, fx(20,1);
@@ -1968,6 +1971,8 @@ scalars! {
     CartOpenFrames,   "Cart", "Opening takes", Frames, 30, 900;
     CartSteepest,     "Cart", "It lies no steeper than (slope)", Fixed, fx(1,20), fx(1,1);
     CartStep,         "Cart", "Ground this much over an end stops it (m)", Fixed, fx(1,4), fx(5,1);
+    CartRides,        "Cart", "On broken ground it comes up or down no quicker than (m/s)", Fixed, fx(1,1), fx(40,1);
+    CartTips,         "Cart", "On broken ground it tips no quicker than (slope a second)", Fixed, fx(1,10), fx(10,1);
     CartDevAhead,     "Cart", "--cart puts it this far ahead (m)", Int, 4, 60;
     CartEngineReach,  "Cart", "An engine and its drum are worked from within (m)", Fixed, fx(1,1), fx(12,1);
     CartIronSpeed,    "Cart", "An iron flies at (m/s)", Fixed, fx(10,1), fx(200,1);
