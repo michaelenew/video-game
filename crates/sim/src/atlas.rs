@@ -853,22 +853,39 @@ impl Atlas {
     /// with its own floor -- a room, the town -- which holds none). The one
     /// answer to *how deep is it here*, for a body (`crate::water`), a
     /// creature's roam and the rig's reach alike; `floor_at` says only that
-    /// it is water.
+    /// it is water. **Nothing is in water too steep to swim**
+    /// (`water::too_steep`): there this is `None`.
     pub fn water_depth_at(&self, at: V3) -> Option<Fx> {
         let land = self.land_under(at)?;
         if !land.may_be_wet(at.x, at.z) || self.pad_at(at).is_some() {
             return None;
         }
         let sample = land.sample(at.x, at.z);
-        sample.water.map(|surface| surface.sub(sample.height))
+        sample
+            .water
+            .filter(|_| !crate::water::too_steep(sample.pitch))
+            .map(|surface| surface.sub(sample.height))
     }
 
     /// **The water's surface over a map point**, or `None` where it is dry:
-    /// what a shot's path asks of every metre of itself (`crate::water`).
-    /// Asked at the point snapped to a quarter metre of the map, so that a
-    /// line marched from nearly the same place asks the same points and the
-    /// land answers from what it remembers.
+    /// what is there to be drawn and heard, however steep. Asked at the point
+    /// snapped to a quarter metre of the map, so that a line marched from
+    /// nearly the same place asks the same points and the land answers from
+    /// what it remembers.
     pub fn water_surface_at(&self, at: V3) -> Option<Fx> {
+        self.surface_over(at).map(|(surface, _)| surface)
+    }
+
+    /// [`Atlas::water_surface_at`], of water a thing can be in: what a shot's
+    /// path asks of every metre of itself (`crate::water`).
+    pub fn swim_surface_at(&self, at: V3) -> Option<Fx> {
+        self.surface_over(at)
+            .filter(|&(_, pitch)| !crate::water::too_steep(pitch))
+            .map(|(surface, _)| surface)
+    }
+
+    /// The water's surface over a map point and its slope there.
+    fn surface_over(&self, at: V3) -> Option<(Fx, Fx)> {
         let land = self.land_under(at)?;
         let snap = |v: Fx| Fx::from_raw(v.raw() & !0x3FFF);
         let (x, z) = (snap(at.x), snap(at.z));
@@ -876,7 +893,8 @@ impl Atlas {
             return None;
         }
         let up = self.upper_at(at).map_or(Fx::ZERO, |u| u.at);
-        land.sample(x, z).water.map(|surface| surface.add(up))
+        let sample = land.sample(x, z);
+        sample.water.map(|surface| (surface.add(up), sample.pitch))
     }
 
     /// What the floor is made of at a map point, ignoring every box.
