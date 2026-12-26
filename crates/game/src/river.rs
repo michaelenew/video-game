@@ -166,17 +166,16 @@ fn metres(x: i32, z: i32) -> Vec2 {
 pub(crate) type Reach = (&'static [(i32, i32, i32, i32)], i32);
 
 /// **The one place the river's tables are read**: every reach from the head
-/// of the fall in the notch down to the lip, in the order the water runs, and
+/// of the river below the source ([`spring_table`]) down to the lip, in the order the water runs, and
 /// the fords. A table renamed or added in `sim` is changed here and nowhere
 /// else. Only the direction, the width and where to look come from them: what
 /// is water and how deep is asked of the land.
-pub(crate) fn tables() -> ([Reach; 7], [Reach; 2]) {
+pub(crate) fn tables() -> ([Reach; 6], [Reach; 2]) {
     let depth = bowl::DEPTH;
     let upper: Reach = (&bowl::FORD_UPPER, bowl::FORD_DEPTHS.0);
     let lower: Reach = (&bowl::FORD_LOWER, bowl::FORD_DEPTHS.1);
     (
         [
-            (&FALL_DOWN, bowl::FALL_DEPTH),
             (&bowl::RIVER_GORGE, depth),
             upper,
             (&bowl::RIVER_MIDDLE, depth),
@@ -188,19 +187,13 @@ pub(crate) fn tables() -> ([Reach; 7], [Reach; 2]) {
     )
 }
 
-/// The fall in the notch from its head: the table runs up from its foot.
-const FALL_DOWN: [(i32, i32, i32, i32); 4] = {
-    let [a, b, c, d] = bowl::FALL_WATER;
-    [d, c, b, a]
-};
-
-/// **The great spring**: the table of the water that runs down the rock
-/// from its mouth to the river's head, `(x, z, bed, half)`, either end first;
-/// which end is up is asked of the land (`spring`). `None` while the notch
-/// is open; when the ridge closes it over, this is the fall's table and
-/// [`tables`] begins the river at `RIVER_GORGE`.
+/// **The source**: the table of the water that runs down the rock of the
+/// notch from the mouth it comes out of to the river's head, `(x, z, bed,
+/// half)`, either end first (which end is up is asked of the land). The
+/// ridge stands whole behind it; [`spring`] draws it, and the river's own
+/// sheet begins at its foot.
 pub(crate) fn spring_table() -> Option<&'static [(i32, i32, i32, i32)]> {
-    None
+    Some(&bowl::FALL_WATER)
 }
 
 /// **The course from the head to the lip**, the river's tables end to end in
@@ -497,8 +490,7 @@ fn sheets(land: &Land, course: &[Station], lip: Option<&Lip>) -> Vec<Mesh> {
 /// **The stones in the river**, and the foam round each: thick at the fords,
 /// here and there along the banks, a few standing at the lip. The stones are
 /// one mesh in the bowl's grey; the foam is added to `foam`.
-fn stones(land: &Land, course: &[Station], foam: &mut Sheet) -> Mesh {
-    let mut faces = Faces::default();
+fn stones(land: &Land, course: &[Station], foam: &mut Sheet, faces: &mut Faces) {
     let mut from = 0.0;
     for (s, w) in course.windows(2).enumerate() {
         let (a, b) = (&w[0], &w[1]);
@@ -537,7 +529,7 @@ fn stones(land: &Land, course: &[Station], foam: &mut Sheet) -> Mesh {
             // the simulation has no box here.
             let high = (0.08 + 0.3 * h(5)).min(0.6 * r + 0.1);
             stone(
-                &mut faces,
+                faces,
                 Vec3::new(p.x, bed - 0.04, p.y),
                 r,
                 (high + 0.04) / 1.08,
@@ -561,7 +553,10 @@ fn stones(land: &Land, course: &[Station], foam: &mut Sheet) -> Mesh {
         }
         from += long;
     }
-    let (at, normal, colour) = faces;
+}
+
+/// Flat faces as a mesh.
+fn faceted((at, normal, colour): Faces) -> Mesh {
     let n = at.len() as u32;
     Mesh::new(
         PrimitiveTopology::TriangleList,
@@ -723,14 +718,106 @@ fn fall(lip: &Lip, out: &mut Sheet) {
     }
 }
 
-/// Metres a point of a spring's strand stands over the rock.
-const OFF_ROCK: f32 = 0.3;
+/// **How wet the source keeps a map point**, 1 at the water's edge to
+/// nothing a dozen metres off, ragged.
+pub(crate) fn soak(p: Vec2) -> f32 {
+    let Some(table) = spring_table() else {
+        return 0.0;
+    };
+    let off = table
+        .windows(2)
+        .map(|w| {
+            let (a, b) = (metres(w[0].0, w[0].1), metres(w[1].0, w[1].1));
+            let d = b - a;
+            let t = ((p - a).dot(d) / d.length_squared().max(1e-3)).clamp(0.0, 1.0);
+            p.distance(a + d * t) - w[0].3 as f32 / 100.0
+        })
+        .fold(f32::MAX, f32::min);
+    if off > 20.0 {
+        return 0.0;
+    }
+    let ragged = 9.0 * (crate::land::patches(p.x, p.y, 6.0, 275) - 0.5);
+    (1.0 - (off + ragged - 2.0) / 11.0).clamp(0.0, 1.0)
+}
 
-/// **The great spring**: a dark opening in the rock with a wet edge at the
-/// upper end of `table`, the water bursting out of it white, running down the
-/// ledges in three strands, and boiling into the pool at the lower end. The
-/// table says only where to look; every height is the land's.
-fn spring(land: &Land, table: &[(i32, i32, i32, i32)], out: &mut Sheet) {
+/// Metres down from one of the source's ledges to the next.
+const LEDGE: f32 = 4.4;
+/// How high the mouth's lip stands over the water coming out of it.
+const MOUTH_HIGH: f32 = 5.6;
+
+/// One faceted lump of dark wet rock, `radii` about `mid`, moss on what
+/// faces up.
+fn lump((at, normal, colour): &mut Faces, mid: Vec3, radii: Vec3, seed: u32, mossy: f32) {
+    const SIDES: u32 = 7;
+    const RINGS: [(f32, f32); 3] = [(-0.75, 0.66), (-0.05, 1.0), (0.66, 0.7)];
+    let h = |i: u32, salt: u32| hash01(seed, i * 16 + salt, 257);
+    let turn = h(90, 0) * std::f32::consts::TAU;
+    let point = |ring: usize, i: u32| {
+        let i = i % SIDES;
+        let (up, wide) = RINGS[ring];
+        let a = turn + (i as f32 + 0.6 * h(i, ring as u32)) / SIDES as f32 * std::f32::consts::TAU;
+        let wide = wide * (0.65 + 0.6 * h(i, 4 + ring as u32));
+        let up = up + 0.3 * (h(i, 8 + ring as u32) - 0.5);
+        mid + Vec3::new(a.cos() * wide, up, a.sin() * wide) * radii
+    };
+    let mut face = |mut p: [Vec3; 3]| {
+        let mut n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or(Vec3::Y);
+        if n.dot((p[0] + p[1] + p[2]) / 3.0 - mid) < 0.0 {
+            n = -n;
+            p.swap(1, 2);
+        }
+        let own = hash01(seed, at.len() as u32, 259);
+        let green = n.y > 0.45 && own < mossy;
+        let rgb = look::tint::linear(look::river::wet_rock(n.y, own, green));
+        for v in p {
+            at.push(v.to_array());
+            normal.push(n.to_array());
+            colour.push([rgb[0], rgb[1], rgb[2], 1.0]);
+        }
+    };
+    let (top, foot) = (mid + Vec3::Y * radii.y, mid - Vec3::Y * radii.y);
+    for i in 0..SIDES {
+        face([foot, point(0, i + 1), point(0, i)]);
+        for r in 0..2 {
+            face([point(r, i), point(r, i + 1), point(r + 1, i)]);
+            face([point(r, i + 1), point(r + 1, i + 1), point(r + 1, i)]);
+        }
+        face([point(2, i), point(2, i + 1), top]);
+    }
+}
+
+/// A fern: fronds arching out of one root.
+fn fern((at, normal, colour): &mut Faces, root: Vec3, size: f32, seed: u32) {
+    let h = |i: u32, salt: u32| hash01(seed, i * 8 + salt, 263);
+    for i in 0..7u32 {
+        let a = (i as f32 + h(i, 0)) / 7.0 * std::f32::consts::TAU;
+        let out = Vec3::new(a.cos(), 0.0, a.sin());
+        let side = Vec3::new(-a.sin(), 0.0, a.cos()) * size * 0.16;
+        let knee = root + out * size * 0.5 + Vec3::Y * size * (0.45 + 0.35 * h(i, 1));
+        let tip = root + out * size + Vec3::Y * size * (0.1 + 0.3 * h(i, 2));
+        let rgb = look::tint::linear(look::river::fern(h(i, 3)));
+        // Both ways round, so it is seen from either side.
+        for p in [
+            [root, knee - side, knee + side],
+            [knee - side, tip, knee + side],
+        ] {
+            for p in [p, [p[0], p[2], p[1]]] {
+                for v in p {
+                    at.push(v.to_array());
+                    normal.push([0.0, 1.0, 0.0]);
+                    colour.push([rgb[0], rgb[1], rgb[2], 1.0]);
+                }
+            }
+        }
+    }
+}
+
+/// **The source**: a dark mouth standing in the rock as wide as the water,
+/// with a broken lip hanging over it; the water out of it, down the rock in
+/// ledges of white, as wide as its table; foam and spray where it meets the
+/// river; dark wet rock, moss and ferns beside it. The table says where to
+/// look and how wide; the heights are the land's.
+fn spring(land: &Land, table: &[(i32, i32, i32, i32)], out: &mut Sheet, rocks: &mut Faces) {
     let points: Vec<(Vec2, f32)> = table
         .iter()
         .map(|&(x, z, _, half)| (metres(x, z), half as f32 / 100.0))
@@ -743,163 +830,307 @@ fn spring(land: &Land, table: &[(i32, i32, i32, i32)], out: &mut Sheet) {
     if land.ground(first.0) < land.ground(last.0) {
         points.reverse();
     }
-    // A point every half metre or so.
+    // A point every third of a metre, so that a ledge's edge is crisp.
     let mut path: Vec<(Vec2, f32)> = Vec::new();
     for w in points.windows(2) {
-        let steps = (w[0].0.distance(w[1].0) / 0.6).ceil().max(1.0) as usize;
+        let steps = (w[0].0.distance(w[1].0) / 0.35).ceil().max(1.0) as usize;
         for k in 0..steps {
             let t = k as f32 / steps as f32;
             path.push((w[0].0.lerp(w[1].0, t), w[0].1 + (w[1].1 - w[0].1) * t));
         }
     }
     path.extend(points.last().copied());
-    if path.len() < 3 {
+    if path.len() < 8 {
         return;
     }
-    // **The mouth is in the rock face**: where, back from the table's end,
-    // the land first stands up steeply. A bench before it is run over.
-    let out_of = (path[path.len().min(8) - 1].0 - path[0].0).normalize_or(Vec2::NEG_Y);
-    let rise = |s: f32| {
-        let at = |s: f32| land.ground(path[0].0 - out_of * s);
-        at(s + 1.0) - at(s)
-    };
-    let face = (0..40).map(|k| k as f32 * 0.5).find(|&s| rise(s) > 0.85);
-    if let Some(face) = face.filter(|&s| s > 0.5) {
-        let (top, half) = path[0];
-        let steps = (face / 0.6).ceil() as usize;
-        let more =
-            (0..steps).map(|k| (top - out_of * face * (1.0 - k as f32 / steps as f32), half));
-        path.splice(0..0, more.collect::<Vec<_>>());
-    }
-    let on_rock = |p: Vec2| {
-        let ground = land.ground(p) + OFF_ROCK;
-        land.water(p).map_or(ground, |w| ground.max(w + 0.05))
-    };
-    let head = path[0].0;
-    let toward = (path[path.len().min(8) - 1].0 - head).normalize_or(Vec2::NEG_Y);
+    let (head, half) = path[0];
+    let (foot, foot_half) = path[path.len() - 1];
+    let toward = (path[12.min(path.len() - 1)].0 - head).normalize_or(Vec2::NEG_Y);
     let side = toward.perp();
-    let half = path[0].1;
-    // The strands: each its own way down, wandering, widening, and the first
-    // metres thrown clear of the rock.
-    for (k, &(lane, wide, sheet)) in [(-0.55, 0.9, 0.0), (0.05, 1.5, 1.0), (0.6, 0.65, 2.0)]
-        .iter()
-        .enumerate()
+    let level = |p: Vec2| land.water(p).unwrap_or_else(|| land.ground(p) + 0.9);
+    let (top, bottom) = (level(head), level(foot));
+    let flat = |p: Vec2, y: f32| Vec3::new(p.x, y, p.y);
+
+    // **The dark inside**, stood upright across the head.
+    let wide = half + 0.7;
     {
+        const ACROSS: usize = 8;
+        const UP: usize = 6;
         let base = out.at.len() as u32;
-        let mut along = 0.0f32;
-        let mut was: Option<Vec3> = None;
-        for (i, &(p, h)) in path.iter().enumerate() {
-            let next = path[(i + 1).min(path.len() - 1)].0;
-            let prev = path[i.saturating_sub(1)].0;
-            let across = (next - prev).normalize_or(toward).perp();
-            let wander = (crate::land::patches(p.x + 31.0 * k as f32, p.y, 3.5, 251) - 0.5) * 1.8;
-            let grow = (along / 14.0).min(1.0);
-            let mid = p + across * (lane * h * (0.45 + 0.55 * grow) + wander * grow);
-            // The burst: out level from the opening and down to the rock.
-            let burst = (1.0 - along / 4.0).max(0.0);
-            let lift = 1.3 * burst * (1.0 - burst) + 0.25 * burst;
-            let w = wide * (0.85 + 0.45 * grow);
-            let centre = Vec3::new(mid.x, on_rock(mid) + lift, mid.y);
-            if let Some(q) = was {
-                along += q.distance(centre);
-            }
-            was = Some(centre);
-            for j in 0..3 {
-                let v = j as f32 - 1.0;
-                let q = mid + across * v * w;
-                // The sides lie on the rock under them; the middle stands up.
-                let y = on_rock(q) + lift - if j == 1 { 0.0 } else { 0.12 };
+        for j in 0..=UP {
+            let v = j as f32 / UP as f32;
+            for i in 0..=ACROSS {
+                let u = i as f32 / ACROSS as f32 * 2.0 - 1.0;
+                let p = head + side * u * wide - toward * (0.3 + 0.5 * u * u);
                 out.vertex(
-                    Vec3::new(q.x, y.max(centre.y - 1.2), q.y),
-                    Vec2::new(v * w + 7.0 * sheet, along),
-                    Vec2::new(v, 0.0),
-                    [3.0, sheet, 0.0, 0.0],
+                    flat(p, top - 2.2 + v * (MOUTH_HIGH + 3.0)),
+                    Vec2::new(u, v),
+                    Vec2::ZERO,
+                    [4.0, 0.0, 0.0, 0.0],
                 );
             }
         }
-        for i in 0..path.len() as u32 - 1 {
-            for j in 0..2 {
-                let a = base + i * 3 + j;
-                out.quad([a, a + 1, a + 3, a + 4]);
+        let n = ACROSS as u32 + 1;
+        for j in 0..UP as u32 {
+            for i in 0..ACROSS as u32 {
+                let a = base + j * n + i;
+                out.quad([a, a + 1, a + n, a + n + 1]);
             }
         }
     }
-    // **The opening**, laid on the rock behind the head so that the land
-    // never stands in front of it: its ragged outline and wet rim are the
-    // shader's.
-    const ACROSS: usize = 10;
-    const UP: usize = 10;
-    let wide = (half * 0.6).clamp(2.4, 4.0);
-    let base = out.at.len() as u32;
-    let level = land.ground(head);
-    for j in 0..=UP {
-        let v = j as f32 / UP as f32 * 2.0 - 1.0;
-        for i in 0..=ACROSS {
-            let u = i as f32 / ACROSS as f32 * 2.0 - 1.0;
-            // Back into the rock as far as it takes to climb to this height,
-            // and just proud of it; with no rock there it stands at the head.
-            let want = level + (v + 0.8) * 2.6;
-            let line = head + side * u * wide * 1.5;
-            let back = (0..70)
-                .map(|k| k as f32 * 0.2)
-                .find(|&s| land.ground(line - toward * s) >= want)
-                .unwrap_or(1.0);
-            let q = line - toward * (back - 0.45);
-            out.vertex(
-                Vec3::new(q.x, want, q.y),
-                Vec2::new(u * 1.5, v * 1.6),
-                Vec2::ZERO,
-                [4.0, 0.0, 0.0, 0.0],
+
+    // **The water**: down the rock in ledges. Two sheets, the body and the
+    // loose water thrown off each edge.
+    const COLUMNS: usize = 16;
+    let ledged = |i: usize, u: f32| {
+        let (p, h) = path[i];
+        let y = level(p);
+        // The ledges' edges run crooked across.
+        let crook = 0.55 * crate::land::patches(u * h + 40.0, 3.0, 4.7, 265)
+            + 0.12 * crate::land::patches(u * h + 9.0, 7.0, 1.3, 267);
+        // No two ledges as high as one another.
+        let uneven = 0.2 * (0.7 * y).sin();
+        let x = ((y - bottom) / LEDGE + uneven + crook).rem_euclid(1.0);
+        let t = (x / 0.55).clamp(0.0, 1.0);
+        let step = t * t * (3.0 - 2.0 * t);
+        let fade = ((y - bottom) / 2.0).clamp(0.0, 1.0);
+        y + 0.8 * LEDGE * (step - x) * fade
+    };
+    for sheet in 0..2 {
+        let base = out.at.len() as u32;
+        let mut along = 0.0f32;
+        for (i, &(p, h)) in path.iter().enumerate() {
+            let next = path[(i + 1).min(path.len() - 1)].0;
+            let prev = path[i.saturating_sub(1)].0;
+            let way = (next - prev).normalize_or(toward);
+            let across = way.perp();
+            // It begins inside the mouth.
+            let back = toward * (1.0 - i as f32 / 4.0).max(0.0) * 0.5;
+            along += p.distance(prev);
+            for k in 0..=COLUMNS {
+                let u = k as f32 / COLUMNS as f32 * 2.0 - 1.0;
+                // Its sides run in and out, and it humps over what is under it.
+                let ragged =
+                    0.9 + 0.3 * crate::land::patches(along + 31.0 * u.signum(), 5.0, 2.3, 277);
+                let hump = 0.8 * (crate::land::patches(u * h + 17.0, along, 2.1, 279) - 0.5);
+                let q = p + across * u * h * ragged - back;
+                let here = ledged(i, u);
+                let ahead = ledged((i + 3).min(path.len() - 1), u);
+                let drop =
+                    ((here - ahead) / p.distance(next).max(0.2) / 3.0 - 0.45).clamp(0.0, 1.0);
+                // Bellied: highest in the middle, meeting the rock at its sides.
+                let y = here.max(land.ground(q) + 0.2) + (0.25 + hump) * (1.0 - u * u);
+                let thrown = sheet as f32 * (0.12 + 0.55 * drop);
+                out.vertex(
+                    flat(q + way * thrown * 0.6, y + thrown),
+                    Vec2::new(u * h + 23.0 * sheet as f32, along),
+                    Vec2::new(u, drop),
+                    [3.0, sheet as f32, 0.0, 0.0],
+                );
+            }
+        }
+        let n = COLUMNS as u32 + 1;
+        for i in 0..path.len() as u32 - 1 {
+            for k in 0..COLUMNS as u32 {
+                let a = base + i * n + k;
+                out.quad([a, a + 1, a + n, a + n + 1]);
+            }
+        }
+    }
+
+    // Teeth of rock the water breaks on, at some of its edges: all high up
+    // the fall, where no body goes.
+    let mut last = 0usize;
+    for i in (8..path.len().saturating_sub(8)).step_by(3) {
+        let h = |salt| hash01(i as u32, salt, 281);
+        let u = 1.7 * h(1) - 0.85;
+        let here = ledged(i, u);
+        let edge = here - ledged(i + 3, u) > 1.0;
+        if !edge || here - bottom < 4.0 || i < last + 6 || h(2) > 0.6 {
+            continue;
+        }
+        last = i;
+        let (p, half) = path[i + 2];
+        let next = path[i + 3].0;
+        let across = (next - p).normalize_or(toward).perp();
+        let big = 0.45 + 0.75 * h(3);
+        lump(
+            rocks,
+            flat(p + across * u * half, here - 0.55 * big),
+            Vec3::new(big * 1.1, big * 0.9, big * 0.9),
+            3000 + i as u32,
+            0.25,
+        );
+    }
+
+    // **The foot**: the river boiling white, and spray standing over it.
+    let back = (path[path.len() - 8].0 - foot).normalize_or(-toward);
+    let over = back.perp();
+    {
+        let base = out.at.len() as u32;
+        let reach = foot_half + 3.5;
+        for j in 0..=8 {
+            let d = -2.5 + j as f32 * 1.8;
+            for i in 0..=10 {
+                let x = (i as f32 / 5.0 - 1.0) * reach;
+                let q = foot + over * x - back * d;
+                out.vertex(
+                    flat(q, bottom + 0.07),
+                    Vec2::new(x, d),
+                    Vec2::new(foot_half, 0.0),
+                    [5.0, 0.0, 0.0, 0.0],
+                );
+            }
+        }
+        for j in 0..8 {
+            for i in 0..10 {
+                let a = base + j * 11 + i;
+                out.quad([a, a + 1, a + 11, a + 12]);
+            }
+        }
+    }
+    for (k, (d, high)) in [(-0.8f32, 3.6f32), (0.7, 2.6), (2.6, 1.7)]
+        .into_iter()
+        .enumerate()
+    {
+        let base = out.at.len() as u32;
+        for j in 0..=3 {
+            let v = j as f32 / 3.0;
+            for i in 0..=10 {
+                let u = i as f32 / 5.0 - 1.0;
+                let q = foot + over * u * (foot_half + 1.2) - back * (d + v * 0.8 - 1.2 * u * u);
+                out.vertex(
+                    flat(q, bottom - 0.1 + v * high),
+                    Vec2::new(u * (foot_half + 1.2) + 9.0 * k as f32, v),
+                    Vec2::new(u, k as f32),
+                    [6.0, 0.0, 0.0, 0.0],
+                );
+            }
+        }
+        for j in 0..3 {
+            for i in 0..10 {
+                let a = base + j * 11 + i;
+                out.quad([a, a + 1, a + 11, a + 12]);
+            }
+        }
+    }
+
+    // **The broken lip** over the mouth, and its jambs, running back into
+    // the hill.
+    let at = |u: f32, forward: f32, y: f32| flat(head + side * u + toward * forward, y);
+    let across = (2.0 * wide / 1.5).ceil() as u32;
+    for k in 0..=across {
+        let h = |salt| hash01(k, salt, 267);
+        let u = -wide + 2.0 * wide * k as f32 / across as f32 + (h(1) - 0.5) * 0.7;
+        // Arched: lower toward the jambs.
+        let arch = MOUTH_HIGH - 1.3 * (u / wide).powi(4);
+        let out_by = 0.3 + 1.7 * h(2);
+        lump(
+            rocks,
+            at(u, out_by, top + arch + 0.5 * h(3)),
+            Vec3::new(1.0 + 0.5 * h(4), 0.55 + 0.6 * h(5), 1.3 + 0.9 * h(6)),
+            900 + k,
+            0.55,
+        );
+        // Teeth hanging from it.
+        if h(7) < 0.55 {
+            lump(
+                rocks,
+                at(u + 0.4, out_by + 0.5 * h(8), top + arch - 0.5 - 0.5 * h(9)),
+                Vec3::new(0.35, 0.6 + 0.7 * h(10), 0.4),
+                940 + k,
+                0.0,
+            );
+        }
+        // Behind it, more of the same, climbing back into the hill until
+        // the land has swallowed it.
+        for row in 1..7u32 {
+            let h = |salt| hash01(k * 7 + row, salt, 269);
+            let u = u * (1.0 + 0.13 * row as f32) + 1.4 * (h(1) - 0.5);
+            let back = 0.6 - 2.1 * row as f32;
+            let p = head + side * u + toward * back;
+            let y = (top + arch + 0.9 * row as f32 + h(2)).max(land.ground(p) - 0.5);
+            let fade = 1.0 - 0.06 * row as f32;
+            lump(
+                rocks,
+                flat(p, y),
+                Vec3::new(1.6 + h(3), (1.2 + h(4)) * fade, 2.0 + h(5)),
+                1000 + k * 8 + row,
+                0.5,
             );
         }
     }
-    let n = ACROSS as u32 + 1;
-    for j in 0..UP as u32 {
-        for i in 0..ACROSS as u32 {
-            let a = base + j * n + i;
-            out.quad([a, a + 1, a + n, a + n + 1]);
+    // The jambs, and shoulders running out from them down into the rock.
+    for (s, sign) in [-1.0f32, 1.0].into_iter().enumerate() {
+        for k in 0..7u32 {
+            let y = top - 2.4 + 1.15 * k as f32;
+            for row in 0..5u32 {
+                let h = |salt| hash01(k * 8 + row + 60 * s as u32, salt, 271);
+                // Lower the further out and back.
+                if y > top + MOUTH_HIGH + 2.0 - 1.1 * row as f32 {
+                    continue;
+                }
+                let u = sign * (wide + 0.9 + 1.5 * row as f32 + 0.8 * h(1));
+                let p = head + side * u + toward * (0.7 - 2.0 * row as f32 + h(2));
+                lump(
+                    rocks,
+                    flat(p, y + 0.6 * h(6)),
+                    Vec3::new(1.2 + 0.9 * h(3), 0.9 + 0.6 * h(4), 1.5 + 1.2 * h(5)),
+                    1100 + s as u32 * 40 + k * 5 + row,
+                    0.35,
+                );
+            }
         }
     }
-    // **The gush**: the water bursting from the opening, thrown out and
-    // over as it leaves the great fall's lip, white.
-    const THROWN: usize = 8;
-    let base = out.at.len() as u32;
-    for &(past, d) in &OVER[..THROWN] {
-        for j in 0..=6 {
-            let v = j as f32 / 3.0 - 1.0;
-            let q = head + side * v * wide * (0.45 + 0.14 * past) + toward * (past * 1.6 - 1.0);
-            let y = (level + 0.9 - d).max(land.ground(q) + 0.25);
-            out.vertex(
-                Vec3::new(q.x, y, q.y),
-                Vec2::new(v * wide * 0.6, d * 0.6),
-                Vec2::new(v, 0.0),
-                [3.0, 1.0, 1.0, 0.0],
+
+    // **Beside the fall**: wet rock breaking its edges, ferns and moss. Where
+    // a body can walk, nothing stands taller than it steps over.
+    for (i, &(p, h)) in path.iter().enumerate().step_by(5) {
+        let next = path[(i + 1).min(path.len() - 1)].0;
+        let across = (next - p).normalize_or(toward).perp();
+        for (s, sign) in [-1.0f32, 1.0].into_iter().enumerate() {
+            let k = (i * 2 + s) as u32;
+            let r = |salt| hash01(k, salt, 273);
+            let q = p + across * sign * (h + 0.2 + 1.8 * r(1));
+            let ground = land.ground(q);
+            let steep = (land.ground(q + across * sign * 0.8) - ground).abs() > 0.7;
+            if land.water(q).is_some_and(|w| w > ground) && r(2) < 0.5 {
+                continue;
+            }
+            let big = if steep {
+                0.6 + 1.2 * r(3)
+            } else {
+                0.3 + 0.2 * r(3)
+            };
+            let radii = Vec3::new(big * 1.2, big * 0.7, big);
+            let sunk = if steep { 0.2 } else { 0.45 };
+            lump(
+                rocks,
+                flat(q, ground + radii.y * sunk),
+                radii,
+                2000 + k,
+                0.6,
             );
+            for f in 0..3u32 {
+                if r(4 + f) > 0.55 {
+                    continue;
+                }
+                let q = p
+                    + across * sign * (h + 0.6 + 6.0 * r(7 + f))
+                    + toward * (r(10 + f) - 0.5) * 2.0;
+                let ground = land.ground(q);
+                if land.water(q).is_some_and(|w| w > ground - 0.1) {
+                    continue;
+                }
+                fern(rocks, flat(q, ground), 0.45 + 0.55 * r(13 + f), k * 4 + f);
+            }
         }
     }
-    for i in 0..THROWN as u32 - 1 {
-        for j in 0..6 {
-            let a = base + i * 7 + j;
-            out.quad([a, a + 1, a + 7, a + 8]);
-        }
-    }
-    // **The boil in the pool**: rings of broken water where the strands land.
-    let (foot, h) = path[path.len() - 1];
-    for k in 0..5u32 {
-        let r = 0.9 + 0.8 * hash01(k, 1, 253);
-        let p =
-            foot + side * (k as f32 - 2.0) * h * 0.25 + toward * (hash01(k, 2, 253) - 0.4) * 2.0;
-        let y = land.water(p).unwrap_or_else(|| land.ground(p)) + 0.04 + 0.004 * k as f32;
-        let ix = [(-2.0, -1.8), (2.0, -1.8), (-2.0, 5.0), (2.0, 5.0)].map(|(u, v)| {
-            let q = p + (side * u + toward * v) * r;
-            out.vertex(
-                Vec3::new(q.x, y, q.y),
-                Vec2::new(u, v),
-                Vec2::new(hash01(k, 3, 253), 0.0),
-                [1.0, 0.0, 0.0, 0.0],
-            )
-        });
-        out.quad(ix);
+    if crate::platform::flag("--profile") {
+        let behind: Vec<String> = (0..8)
+            .map(|k| format!("{:.1}", land.ground(head - toward * (k as f32 * 2.0)) - top))
+            .collect();
+        eprintln!("spring: behind the head, over the water: {behind:?}");
     }
 }
 
@@ -916,13 +1147,15 @@ pub fn spawn(
     let course = course();
     let mut over = Sheet::default();
     let lip = Lip::of(&land, &course);
-    let rocks = stones(&land, &course, &mut over);
+    let mut faces = Faces::default();
+    stones(&land, &course, &mut over, &mut faces);
     if let Some(lip) = &lip {
         fall(lip, &mut over);
     }
     if let Some(table) = spring_table() {
-        spring(&land, table, &mut over);
+        spring(&land, table, &mut over, &mut faces);
     }
+    let rocks = faceted(faces);
     let mut pieces = sheets(&land, &course, lip.as_ref());
     pieces.push(over.mesh());
     let mut triangles = 0;

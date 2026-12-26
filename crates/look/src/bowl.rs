@@ -289,6 +289,17 @@ pub fn clod(back: f32, n: f32) -> [f32; 3] {
     blend(c, DAMP, 0.6 * damp)
 }
 
+/// **A colour kept wet by falling water**: darkened and a little cooled,
+/// wholly at `wet` 1.
+pub fn soaked(c: [f32; 3], wet: f32) -> [f32; 3] {
+    let k = wet.clamp(0.0, 1.0);
+    [
+        c[0] * (1.0 - 0.52 * k),
+        c[1] * (1.0 - 0.47 * k),
+        c[2] * (1.0 - 0.40 * k),
+    ]
+}
+
 /// What is asked of a face of the walls.
 #[derive(Clone, Copy, Debug)]
 pub struct Face {
