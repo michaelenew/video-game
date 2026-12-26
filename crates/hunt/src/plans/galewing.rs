@@ -24,7 +24,7 @@
 //! signs, as they were `REACTION` frames ago. Where its own feet are, and the
 //! rhythm of the wings it is standing on, it knows.
 
-use sim::aim::{Scene, on_screen};
+use sim::aim::on_screen;
 use sim::fixed::Fx;
 use sim::math::{atan2_turns, wide_flat_dist, wide_flat_len, wide_normalized};
 use sim::monster::{Doing, Monster, mount_part};
