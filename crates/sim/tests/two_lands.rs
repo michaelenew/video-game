@@ -185,6 +185,18 @@ fn over_the_rim_of_the_hole_and_down_to_the_lower_land() {
     assert!(body.grounded && near(body.pos.y, m(0)), "did not land");
 }
 
+/// The rim is crossed both ways: off its boxes is back onto the land.
+#[test]
+fn back_off_the_rim_onto_the_upper_land() {
+    let g = map(true);
+    let mut body = Body::standing(191, UPPER);
+    for _ in 0..90 {
+        body.step(&g, m(-5));
+        assert!(near(body.pos.y, m(UPPER)));
+    }
+    assert!(body.pos.x < m(186), "stopped at x {}", body.pos.x.to_int());
+}
+
 /// Falling down the hole and pushing out of it, below the upper land, with no
 /// box in the way: the body stays in the hole. It is not lifted onto the land.
 #[test]
