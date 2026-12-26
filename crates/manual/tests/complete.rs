@@ -77,6 +77,7 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "Equal" | "NumpadAdd" => vec!["="],
         "Semicolon" | "Quote" => vec!["; and '"],
         "Period" | "Comma" | "Slash" => vec![". , /"],
+        "Digit0" => vec!["0"],
         "Digit1" => vec!["1"],
         "Digit2" => vec!["2"],
         "Digit3" => vec!["3"],
