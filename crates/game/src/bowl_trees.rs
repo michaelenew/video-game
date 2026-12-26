@@ -114,9 +114,9 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
                     let p = Vec3::new(at.x, up - 0.4, at.y);
                     out.push(plant(Kind::Tree, p, 0.3, tall, 1, seed));
                 }
-            } else if clump > 0.45 && crate::bowl_ground::bed_at(at.x, up, at.y) > 0.9 {
-                // The top of a bed: a ledge.
-                let off = crate::bowl_ground::stand(at.x, up, at.y, n);
+            } else if clump > 0.45 && look::bowl::line(look::bowl::level(up, at.x, at.y)) == 1 {
+                // The top of a great bed: a ledge.
+                let off = crate::bowl_ground::stand(at.x, up, at.y, n, 4.0);
                 let p = Vec3::new(at.x + off.x, up - 0.5, at.y + off.y);
                 out.push(plant(Kind::Tree, p, 0.15, 3.0 + 4.0 * h(146), 1, seed));
             }
