@@ -716,7 +716,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "Challenge courses",
         in_browser: true,
-        blurb: "Break the targets against a clock, in the training yard. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
+        blurb: "Break the targets against a clock, in the training yard. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. A course is in sections: fail one -- too slow, or the crossed-out target struck -- and you stand on its checkpoint again with that section's targets whole, the clock still running. A bar over a target running out is the section's time. The hunter's time on the screen is the one to beat.",
         entries: &[
             e(
                 "--course sword, ?course=sword",

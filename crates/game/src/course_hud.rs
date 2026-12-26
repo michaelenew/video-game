@@ -5,10 +5,13 @@
 //! how you did.
 
 use bevy::prelude::*;
-use sim::targets::{Click, Mark, Use};
+use sim::targets::{Click, Mark, Use, Why};
 
 use crate::records::Records;
 use crate::{Sim, typeface};
+
+/// Frames the line that says why you were sent back stays up.
+const SAYS: u32 = 75;
 
 /// The clock's size.
 const CLOCK: f32 = 56.0;
@@ -92,6 +95,17 @@ fn setup(mut commands: Commands) {
         });
 }
 
+/// What to do about what sent you back.
+pub fn sent_back(why: Why) -> &'static str {
+    match why {
+        Why::Slow => "Too slow: keep the blows coming.",
+        Why::Shut => "It shut: be quicker.",
+        Why::Fell => "You fell: stay up.",
+        Why::Wrong => "Not that one: leave the crossed one standing.",
+        Why::Order => "Out of order: take the marks as they are shown.",
+    }
+}
+
 /// What a mark asks for, in words. Nothing for straw, which refuses nobody.
 pub fn wants(mark: Mark) -> Option<String> {
     let button = match mark.click? {
@@ -105,6 +119,8 @@ pub fn wants(mark: Mark) -> Option<String> {
         Use::Held => ", held",
         Use::Air => ", in the air",
         Use::Takeoff => ", with Space, off the floor",
+        Use::Beat => ", on the beat: as the bar reaches the gold",
+        Use::Never => "",
     };
     Some(format!("That one wants {button}{how}."))
 }
@@ -158,6 +174,12 @@ fn update(
             let target = s.course.targets.get(c.role as usize)?;
             wants(target.asks(c.health))
         });
+    // **What sent you back**, for a second: it says what to do.
+    let back = s
+        .failed
+        .filter(|(_, since)| *since < SAYS && s.time.is_none())
+        .map(|(why, _)| sent_back(why).to_string());
+    let wanted = back.or(wanted);
     for (line, mut text, mut node, mut colour, mut font) in &mut lines {
         if *line == Line::Clock {
             font.font_size = CLOCK + CLOCK * 0.45 * beat;
@@ -206,6 +228,10 @@ fn update(
                 } else {
                     format!("    left {}", s.left)
                 };
+                let left = match s.failures {
+                    0 => left,
+                    n => format!("{left}    sent back {n}"),
+                };
                 (
                     format!("{mine}    hunter {}{left}", clock(s.course.hunter())),
                     INK,
@@ -220,7 +246,7 @@ fn update(
                 } else if watching {
                     "You are watching. Z takes the next turn.".to_string()
                 } else {
-                    s.course.line.to_string()
+                    s.course.says(s.section).to_string()
                 },
                 WON,
             ),

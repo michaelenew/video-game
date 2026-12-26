@@ -214,6 +214,8 @@ fn heavy_and_in_order() {
 #[test]
 fn a_slow_section_sends_you_back_and_the_clock_runs_on() {
     let mut w = before(3, 0, Fx::ratio(15, 10));
+    // Something pressed, as a person's first press starts the clock.
+    w.advance([Input::new(Input::CROUCH)]);
     once(&mut w, SWORD, 0);
     let (left, all) = w.section_time().expect("it runs out");
     assert!(left < all);
@@ -229,7 +231,7 @@ fn a_slow_section_sends_you_back_and_the_clock_runs_on() {
     assert!(back);
     let s = w.standing_course().unwrap();
     assert_eq!(s.failed, Some((sim::targets::Why::Slow, 0)));
-    assert!(s.clock > at_blow, "{} {at_blow} {}", s.clock, s.started);
+    assert!(s.clock > at_blow);
     assert_eq!(w.critters[0].health, 3);
     let (mark, _) = s.course.checkpoint(0);
     assert_eq!((w.players[0].pos.x, w.players[0].pos.z), (mark.x, mark.z));
@@ -255,7 +257,7 @@ fn the_clock_and_the_restart() {
         w.advance([Input::aimed(0, k * 200)]);
     }
     let s = w.standing_course().unwrap();
-    assert!(!s.started && s.clock == 0 && s.left == 6);
+    assert!(!s.started && s.clock == 0 && s.left == 8);
     for _ in 0..30 {
         w.advance([Input::aimed(Input::W | Input::SPACE, 0)]);
     }
@@ -270,7 +272,7 @@ fn the_clock_and_the_restart() {
     ask.travel = Travel::course(CourseWord::Again);
     w.advance([ask]);
     let s = w.standing_course().unwrap();
-    assert!(!s.started && s.clock == 0 && s.left == 6);
+    assert!(!s.started && s.clock == 0 && s.left == 8);
     assert_eq!(s.failures, 0);
     let p = w.players[0];
     assert_eq!(p.health, p.full_health());

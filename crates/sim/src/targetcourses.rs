@@ -32,7 +32,7 @@ const fn one(mark: &'static [Mark], x: i32, y: i32, z: i32, wave: u8) -> Target 
 /// A post that takes its marks in turn, a blow each.
 const fn post(marks: &'static [Mark], x: i32, z: i32, wave: u8) -> Target {
     Target {
-        at: [x, 0, z],
+        at: [x, 40, z],
         size: [110, 150],
         marks,
         blows: marks.len() as u8,
@@ -44,7 +44,7 @@ const fn post(marks: &'static [Mark], x: i32, z: i32, wave: u8) -> Target {
 /// Three hammer blows.
 const fn heavy(x: i32, z: i32) -> Target {
     Target {
-        at: [x, 0, z],
+        at: [x, 40, z],
         size: [120, 150],
         marks: &[HAMMER],
         blows: 3,
@@ -74,19 +74,21 @@ pub static COURSES: [Course; 4] = [
         start: (-2500, 0),
         face: (0, 0),
         targets: &[
-            one(&[SWORD], -1500, 0, -300, 0),
-            one(&[SWORD], -1150, 0, 250, 0),
-            one(&[SWORD_AIR], -1000, 320, -350, 0),
-            one(&[SWORD], -800, 0, -250, 0),
-            post(&[SWORD, SWORD_BEAT, SWORD_BEAT], -200, 0, 1),
-            post(&[SWORD, SWORD_BEAT, SWORD_BEAT], 250, 150, 1),
+            one(&[SWORD], -1950, 70, -150, 0),
+            one(&[SWORD], -1600, 70, 180, 0),
+            one(&[SWORD_AIR], -1300, 320, -150, 0),
+            one(&[SWORD], -1050, 70, 150, 0),
+            one(&[SWORD_AIR], -850, 340, -120, 0),
+            one(&[SWORD], -650, 70, 80, 0),
+            post(&[SWORD, SWORD_BEAT, SWORD_BEAT], -150, -60, 1),
+            post(&[SWORD, SWORD_BEAT, SWORD_BEAT], 250, 110, 1),
         ],
         sections: &[
             // The gentlest thing in the game: nothing here can fail.
             Section {
                 at: (-2500, 0),
                 face: (0, 0),
-                line: "Left click: the sword. Jump for the high one.",
+                line: "Left click: the sword. Jump for the high ones.",
                 fails: &[],
             },
             Section {
@@ -106,12 +108,13 @@ pub static COURSES: [Course; 4] = [
         start: (-2500, 0),
         face: (0, 0),
         targets: &[
-            heavy(-1600, -550),
-            heavy(-800, 500),
-            stud(300, -90),
-            stud(420, 40),
-            stud(300, 150),
-            stud(180, 30),
+            heavy(-1900, -180),
+            heavy(-1400, 200),
+            heavy(-950, -100),
+            stud(-250, -90),
+            stud(-130, 40),
+            stud(-250, 150),
+            stud(-370, 30),
         ],
         sections: &[
             Section {
@@ -121,8 +124,8 @@ pub static COURSES: [Course; 4] = [
                 fails: &[],
             },
             Section {
-                at: (-300, 0),
-                face: (300, 0),
+                at: (-850, 0),
+                face: (-250, 30),
                 line: "Hold middle click: all four with one slam.",
                 fails: &[Fail::Slow(30)],
             },
@@ -137,22 +140,22 @@ pub static COURSES: [Course; 4] = [
         start: (-2500, 0),
         face: (0, 0),
         targets: &[
-            one(&[SPEAR], -1800, 40, 0, 0),
-            one(&[SPEAR], -1680, 40, 0, 0),
-            one(&[SPEAR], -1560, 40, 0, 0),
-            one(&[Mark::WRONG], -1680, 40, 170, 0),
-            one(&[SPEAR_UP], -200, 550, -350, 1),
-            one(&[SPEAR], 2100, 0, 250, 1),
+            one(&[SPEAR], -1900, 70, 0, 0),
+            one(&[SPEAR], -1780, 70, 0, 0),
+            one(&[SPEAR], -1660, 70, 0, 0),
+            one(&[Mark::WRONG], -1780, 70, 170, 0),
+            one(&[SPEAR_UP], -600, 500, -150, 1),
+            one(&[SPEAR], 1500, 70, 150, 1),
         ],
         sections: &[
             Section {
                 at: (-2500, 0),
                 face: (0, 0),
-                line: "Right click: the spear. Thread them; leave the crossed one.",
+                line: "Right click: the spear. Leave the crossed one.",
                 fails: &[],
             },
             Section {
-                at: (-1100, 0),
+                at: (-1400, 0),
                 face: (0, 0),
                 line: "Space and right click leaps to the high one.",
                 fails: &[],
@@ -168,26 +171,26 @@ pub static COURSES: [Course; 4] = [
         start: (-2500, 0),
         face: (0, 0),
         targets: &[
-            post(&[SWORD, SWORD, HAMMER], -1700, -200, 0),
-            post(&[SPEAR, HAMMER, SWORD], -700, 300, 1),
-            post(&[HAMMER, SPEAR, SWORD], 300, -200, 2),
+            post(&[SWORD, SWORD, HAMMER], -1900, -120, 0),
+            post(&[SPEAR, HAMMER, SWORD], -1200, 150, 1),
+            post(&[HAMMER, SPEAR, SWORD], -500, -120, 2),
         ],
         sections: &[
             Section {
                 at: (-2500, 0),
-                face: (-1700, -200),
+                face: (-1900, -120),
                 line: "Sword, sword, hammer, without stopping.",
                 fails: &[Fail::Slow(180)],
             },
             Section {
-                at: (-1300, 0),
-                face: (-700, 300),
+                at: (-1700, 0),
+                face: (-1200, 150),
                 line: "Spear, hammer, sword, without stopping.",
                 fails: &[Fail::Slow(180)],
             },
             Section {
-                at: (-300, 0),
-                face: (300, -200),
+                at: (-1000, 0),
+                face: (-500, -120),
                 line: "Hammer, spear, sword, without stopping.",
                 fails: &[Fail::Slow(180)],
             },
