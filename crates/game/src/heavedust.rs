@@ -280,7 +280,7 @@ fn draw(
     seen.set_if_neq(Visibility::Inherited);
     let us = started.elapsed().as_secs_f64() * 1e6;
     st.cost = (st.cost.0 + 1, st.cost.1 + us, st.cost.2.max(us));
-    if st.cost.0 >= 200 {
+    if st.cost.0 >= 60 {
         if crate::platform::flag("--profile") {
             crate::platform::log(&format!(
                 "heave dust: {} frames, {:.0} us each, worst {:.0}",
