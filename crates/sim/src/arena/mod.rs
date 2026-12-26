@@ -2724,6 +2724,15 @@ impl Terrain {
                 })
     }
 
+    /// How far broken ground has moved the floor under a point, up or down:
+    /// nought where none has.
+    pub fn plate_lift(&self, at: V3) -> Fx {
+        if self.heave.line == 0 {
+            return Fx::ZERO;
+        }
+        self.relief_at(at).sub(self.still_at(at))
+    }
+
     /// Would a slide of `pace` along `down` end under a plate more than a
     /// step over the feet? Then it stops at its foot, rather than putting the
     /// body on its top the frame after.

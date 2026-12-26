@@ -72,6 +72,10 @@ fn it_comes_up_out_of_a_hole_that_stays() {
     for _ in 0..600 {
         w.advance([Input::default(); 2]);
     }
+    assert!(
+        sim::math::wide_flat_dist(root(&w), at) > Fx::from_int(12),
+        "it never left"
+    );
     assert!((deep(&w) - was).abs() < 0.01, "{was} and then {}", deep(&w));
 }
 

@@ -10226,6 +10226,7 @@ fn drive_camera(
             // the framing does not step at the simulation's cadence.
             aloft: frame.players[me].aloft,
             clear: frame.players[me].clear,
+            over: frame.players[me].over,
             // Where the ground has turned them. `look.yaw` is the mouse and
             // only the mouse; the simulation has already added this to their
             // facing and to the ray the crosshair draws, so the camera has to

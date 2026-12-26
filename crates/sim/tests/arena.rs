@@ -489,7 +489,14 @@ fn the_eye_is_held_under_the_cave_vault_and_nowhere_else() {
             for aim in [0u16, 16384, 32768, 49152] {
                 let look = Input::looking_at(0, aim, (pitch * 182) as i16);
                 for aloft in [Fx::ZERO, Fx::ONE] {
-                    let held = eye_under(pos, look, aloft, Fx::ZERO, &Terrain::bare(range()));
+                    let held = eye_under(
+                        pos,
+                        look,
+                        aloft,
+                        Fx::ZERO,
+                        Default::default(),
+                        &Terrain::bare(range()),
+                    );
                     let free = eye(pos, look, aloft, Fx::ZERO);
                     let cap = ceiling.sub(t::eye_under_ceiling());
                     assert!(
@@ -510,7 +517,14 @@ fn the_eye_is_held_under_the_cave_vault_and_nowhere_else() {
             let look = Input::looking_at(0, 12345, (pitch * 182) as i16);
             let pos = at(x, 0, x / 2);
             assert_eq!(
-                eye_under(pos, look, Fx::ZERO, Fx::ZERO, &Terrain::bare(pg)),
+                eye_under(
+                    pos,
+                    look,
+                    Fx::ZERO,
+                    Fx::ZERO,
+                    Default::default(),
+                    &Terrain::bare(pg)
+                ),
                 eye(pos, look, Fx::ZERO, Fx::ZERO)
             );
         }
@@ -586,6 +600,7 @@ fn walking_under_an_island_edge_never_jumps_the_eye() {
                         look,
                         Fx::ZERO,
                         Fx::ZERO,
+                        Default::default(),
                         &Terrain::bare(a),
                     );
                     if let Some(prev) = last {

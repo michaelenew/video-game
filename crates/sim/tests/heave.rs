@@ -1110,3 +1110,64 @@ fn a_rollback_over_a_grab_a_throw_and_a_stone_lands_where_it_did() {
     run(&mut w, 30);
     assert_eq!(climb(&mut saved.clone()), first);
 }
+
+/// A round begins on the line, as the first did, and not at the plane's marks.
+#[test]
+fn a_new_round_begins_as_the_first_did() {
+    let first = range(MOVERS[0]);
+    let mut w = first.clone();
+    run(&mut w, 900);
+    w.players[1].health = 0;
+    let frames = (0..2000).find(|_| {
+        w.advance(idle());
+        w.players[0].rounds_won == 1 && w.players[1].health > 0
+    });
+    assert!(frames.is_some(), "no new round");
+    for seat in 0..2 {
+        assert_eq!(w.players[seat].pos, first.players[seat].pos, "seat {seat}");
+        assert_eq!(
+            w.players[seat].facing, first.players[seat].facing,
+            "seat {seat}"
+        );
+    }
+    assert_eq!(w.heave.line, RANGE_LINE);
+    assert_eq!(w.heave.head(), first.heave.head());
+    // And it sets out again.
+    run(&mut w, 300);
+    let mut again = first.clone();
+    run(&mut again, 300);
+    assert_eq!(w.heave.head(), again.heave.head());
+}
+
+/// A tape of the trial plays back: its line names the scene.
+#[test]
+fn a_tape_of_it_plays_back() {
+    use sim::replay::{Scene, Start, Tape, Unfed};
+    let play = |w: &mut World, frames: u32| {
+        let mut tape = Tape::begin(w, "test");
+        for [a, b] in busy(3, frames) {
+            tape.record(w.frame, [a, b]);
+            w.advance([a, b]);
+        }
+        tape.finish(w);
+        tape
+    };
+    let fresh = range(MOVERS[0]);
+    // And one begun by a restart, after a while of play.
+    let mut played = fresh.clone();
+    play(&mut played, 600);
+    let restarted = played.restarted([MOVERS[1]; 2]);
+    for mut w in [fresh, restarted] {
+        let tape = play(&mut w, 1800);
+        let read = Tape::from_text(&tape.to_text()).expect("reads");
+        assert_eq!(read.start.scene, Some(Scene::Heave));
+        assert!(read.start.to_line().contains("scene=heave"));
+        let end = read.play(&mut Unfed, |_, _, _| {}).expect("plays");
+        assert_eq!(read.matched(&end), Some(true));
+        assert_eq!(end.state_checksum(), w.state_checksum());
+    }
+    // A line from before there was a scene to name reads as it did.
+    let old = Start::parse("p1=champion p2=champion temper=0 seats=2").expect("reads");
+    assert_eq!(old.scene, None);
+    assert!(!old.to_line().contains("scene"));
+}
