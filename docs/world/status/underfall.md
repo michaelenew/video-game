@@ -1,5 +1,15 @@
 # Underfall lead -- status (ACTIVE: round 1 -- A: nothing traps, worker `untrap`; lures: three ideators at once, `lures-a/b/c`, brief docs/world/lures-brief.md, table docs/world/lures.md), worker on branch `untrap`; then B: eight lures)
 
+**The hunters' camp under Harrowgate's wall (2026-12-26, not offered; first work now):** plan
+`docs/world/first-hour/harrow/README.md`; built as boxes in `sim::harrow` (a small map, the training yard
+ArenaId::YARD its middle), pictures `harrow/block2/`. The Champion's four courses at the same frames
+(274, 547, 217, 402); a step 7 to 10 us; the map 11.5 ms. `-p sim`: 2,747 passed, 1 failed (`abilities`: the
+Reaver's Lever over the plank screen, Systems mend it). Look draws on it now; then the gate, the page
+(`?course=sword`, meter: `probe.mjs`, 70 s before the opening's mends) and the offer, with Systems' next courses.
+**The relief camp by the pit** (`underfall/campsite.rs`): saved, rough, marks sent; waits. **The bowl's edge**
+(`bowl::RING`, `sim::edge`): done, read by Engine. **Dropped by the owner:** everything in Hearth and the valley
+(the footbridge and hunt ground are on the local branch wt/yard, 82811b7c7), the intro's scene.
+
 **The bowl, OFFERED at 11a88f70 (2026-12-26):** gate PASS, page clean, pictures and
 what is still wrong in `docs/world/bowl33/README.md`. Next: Look's bones, terraces
 and page shadow (their own offer); Engine's breaking ground on `bowl::TRAIL`,
