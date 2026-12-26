@@ -1103,7 +1103,7 @@ pub const KNOLLS: [(i32, i32, i32, i32); 5] = [
 ];
 /// **Every tree, by its number**: `(x, z, height, trunk radius)`. The first
 /// 346 stand in the groves, the rest along the lines, to be thrown down.
-pub const TREES: [(i32, i32, i32, i32); 438] = [
+pub const TREES: [(i32, i32, i32, i32); 435] = [
     (11068, 31213, 1632, 57),
     (10790, 29792, 966, 46),
     (11645, 26432, 885, 42),
@@ -1450,10 +1450,7 @@ pub const TREES: [(i32, i32, i32, i32); 438] = [
     (3946, 77784, 1518, 55),
     (3022, 76849, 1026, 50),
     (-1457, 79730, 1579, 53),
-    (-10299, 23803, 760, 36),
-    (-10986, 22228, 770, 38),
     (-11218, 21118, 1241, 45),
-    (-10966, 19751, 1226, 53),
     (-11845, 18745, 709, 39),
     (-11539, 17998, 777, 44),
     (-11357, 16785, 1265, 52),
@@ -1544,6 +1541,19 @@ pub const TREES: [(i32, i32, i32, i32); 438] = [
     (-34684, 44713, 1049, 44),
 ];
 
+/// **The ground of the animals that live on the floor** `(x, z, radius)`: no
+/// swell reaches into it, for what walks there walks at the floor's height
+/// (`breed::world`). The two herds', the Shelf's charger's run and the
+/// ground west of it, from which the quarrel is watched. A mass of
+/// [`KEEP_UNDER`] or more is a ridge's and stays.
+pub const KEEP_FLAT: [(i32, i32, i32); 4] = [
+    (-6200, 40000, 4500),
+    (-30500, 38000, 4500),
+    (-12500, 21200, 2800),
+    (-16000, 35000, 4500),
+];
+const KEEP_UNDER: i32 = 500;
+
 /// A rectangle of the flat floor, as the land keeps it: a pad with no rim and
 /// no embankment (`ledge`), so the river can cut it.
 pub fn pad((x0, z0, x1, z1): (i32, i32, i32, i32)) -> Pad {
@@ -1590,6 +1600,13 @@ pub fn land() -> Land {
     ways.push(way(&BRINK, Some(FORD_DEPTHS.1)));
     let mounds: Vec<_> = MOUNDS
         .iter()
+        .filter(|&&(x, z, r, h)| {
+            h >= KEEP_UNDER
+                || KEEP_FLAT.iter().all(|&(cx, cz, far)| {
+                    let (dx, dz) = (i64::from(x - cx), i64::from(z - cz));
+                    dx * dx + dz * dz >= i64::from(r + far) * i64::from(r + far)
+                })
+        })
         .map(|&(x, z, r, h)| mound(x, z, r, h))
         .collect();
     Land::raised(&ways, PADS.iter().map(|&p| pad(p)).collect(), &mounds)

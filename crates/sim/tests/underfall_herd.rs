@@ -91,7 +91,7 @@ fn idle() -> [Input; 2] {
 /// Stand the first fighter at `(x, z)` on the ground.
 fn stand_at(w: &mut World, x: i32, z: i32) {
     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(130), z));
     w.players[0].pos = V3::new(x, y, z);
 }
 
@@ -101,7 +101,7 @@ fn metres(v: Fx) -> f64 {
 
 fn floor_at(w: &World, at: V3) -> Fx {
     w.terrain()
-        .floor_below(V3::new(at.x, Fx::from_int(1000), at.z))
+        .floor_below(V3::new(at.x, Fx::from_int(130), at.z))
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn the_first_sign_leads_from_the_foot_of_the_way_down_to_the_herd() {
     let mut last = None::<(i32, i32)>;
     for s in signs::SIGNS.iter() {
         let (x, z) = (Fx::ratio(s.x, 100), Fx::ratio(s.z, 100));
-        let floor = t.floor_below(V3::new(x, Fx::from_int(1000), z));
+        let floor = t.floor_below(V3::new(x, Fx::from_int(130), z));
         assert!(
             metres(floor) > -1.0 && metres(floor) < 3.0,
             "a mark at ({}, {}) m is on {:.1} m ground",

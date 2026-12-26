@@ -641,7 +641,7 @@ fn the_descent_faces_the_shore() {
         let yfloor = if y > 5.0 {
             Fx::ratio((y * 100.0) as i32, 100)
         } else {
-            ground.floor_below(at_m(x, Fx::from_int(500), z))
+            ground.floor_below(at_m(x, Fx::from_int(130), z))
         };
         let pos = V3::new(Fx::from_int(x), yfloor, Fx::from_int(z));
         // Walking on, down the way: on the terrace, the next point of the
@@ -734,7 +734,7 @@ fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
             if !(25.0..=40.0).contains(&d) {
                 continue;
             }
-            let floor = t.floor_below(at_m(x, Fx::from_int(1000), z));
+            let floor = t.floor_below(at_m(x, Fx::from_int(130), z));
             // Dry ground, not the top of a box.
             if floor.raw() < 0 || floor.raw() > Fx::from_int(3).raw() {
                 continue;
@@ -829,7 +829,7 @@ fn the_herd_is_watchable_from_cover_within_thirty_seconds() {
         let at = (exit.0 as i32, exit.1 as i32);
         let y = w.terrain().floor_below(V3::new(
             Fx::from_int(at.0),
-            Fx::from_int(500),
+            Fx::from_int(130),
             Fx::from_int(at.1),
         ));
         w.players[0].pos = V3::new(Fx::from_int(at.0), y, Fx::from_int(at.1));
@@ -869,6 +869,10 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
             .ground_under(V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z)))
             .to_f32_for_render()
     };
+    // What the sky's answer is over the lid: the bowl's grass.
+    let land = sim::underfall::bowl::land();
+    let grass = |x: Fx, z: Fx| layout::SHELF_TOP as f32 + land.height(x, z).to_f32_for_render();
+    let top = |x: i32, z: i32| grass(Fx::from_int(x), Fx::from_int(z));
     // The strip that was wrong: the lid's first slice past the tongue's tip,
     // across the basin's flat floor.
     // Not under a tree column's boards (`underfall::columns`): a perch is a
@@ -887,15 +891,15 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
             }
             let shore = from(x, z, 100);
             assert!(shore < 12.0, "from under the lid at ({x}, {z}): {shore}");
-            assert_eq!(
-                from(x, z, 1000),
-                layout::SHELF_TOP as f32,
-                "from the sky at ({x}, {z}) is the lid's top"
+            let sky = from(x, z, 1000);
+            assert!(
+                sky >= top(x, z) - 0.01,
+                "from the sky at ({x}, {z}) is the grass: {sky}"
             );
         }
     }
     // The cover's spots, the herd's room and the bank: from under the lid,
-    // always the ground; from the sky, the lid's top where it roofs and the
+    // always the ground; from the sky, the grass where it roofs and the
     // ground where it does not.
     let (hx, hz) = sim::underfall::HERD_HOME;
     let spots = sim::underfall::cover::SPOTS
@@ -905,7 +909,7 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
         assert!(from(x, z, 100) < 3.0, "from under the lid at ({x}, {z})");
         let sky = from(x, z, 1000);
         assert!(
-            sky < 3.0 || sky == layout::SHELF_TOP as f32,
+            sky < 3.0 || sky >= top(x, z) - 0.01,
             "from the sky at ({x}, {z}): {sky}"
         );
     }
@@ -920,9 +924,9 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
             Fx::ratio(2 * hz + 1, 2),
         ))
         .to_f32_for_render();
-    assert_eq!(
-        sky,
-        layout::SHELF_TOP as f32,
-        "the herd's room is under the roof"
+    let over = grass(Fx::ratio(2 * hx + 1, 2), Fx::ratio(2 * hz + 1, 2));
+    assert!(
+        (sky - over).abs() < 0.01,
+        "the herd's room is under the roof: {sky}"
     );
 }
