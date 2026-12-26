@@ -3003,3 +3003,8 @@ The script is `docs/world/intro/script.md`. The staged film's code (`introfilm.r
 ## 2026-12-26 04:20 UTC — The line is on main
 
 The owner: "You can pr and merge this to main. It's much better than the current version". Pull request 247 (already open from this branch) merged at `551cf729` as `c9efba35`; main had nothing the line lacked. The line carries on from `c9efba35`, which is the same tree. The intro's fight (bowl, tail, cart, Bear, broken ground) is on the leads' branches and is not on main.
+
+## 2026-12-26 04:30 UTC — Engine's second offer for the bowl merged
+
+- **Engine 529f016b merged**: a box on the bowl is no ground to somebody in the pit under it, and a hole's rocks are ground to somebody above; the roof's animals walk the bowl's ground; long rounded swells; water steeper than 30 degrees is not swum. My gate with Look's offer 41 under it: PASS, 799 s, 3,701 passed. No page load of my own.
+- Next in the queue: Creature's tail as a base (4fded4f4), which Systems' irons are built on.
