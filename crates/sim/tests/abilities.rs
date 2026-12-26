@@ -185,3 +185,30 @@ fn a_recorded_run_is_reproduced_bit_for_bit() {
     }
     assert_eq!(again.state_checksum(), w.state_checksum());
 }
+
+#[test]
+fn the_paw_strikes_a_small_animal_once() {
+    let mut w = settled(World::hunt_of(
+        [Class::Champion, Class::Champion],
+        sim::species::SpeciesId::GNAWERS,
+    ));
+    let k = (0..w.critters.len())
+        .find(|k| w.critters[*k].alive())
+        .expect("a pack has bodies");
+    let facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    let at = w.critters[k].pos;
+    w.players[0].pos = at.sub(facing.scale(Fx::from_int(6)));
+    w.players[1].pos = at.sub(facing.scale(Fx::from_int(40)));
+    let m = moves::get(Class::Champion, champion::BEAR);
+    let mut blows = 0;
+    for f in 0..(m.startup + m.active + m.recovery) {
+        // Held where it is: the test is the paw's reach.
+        w.critters[k].pos = at;
+        let was = w.critters[k].health;
+        w.advance(if f == 0 { ask(0, 0) } else { still(0, 0) });
+        if w.critters[k].health < was {
+            blows += 1;
+        }
+    }
+    assert_eq!(blows, 1, "the paw, once");
+}
