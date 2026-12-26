@@ -527,3 +527,57 @@ fn a_total_is_always_over_its_bar_and_on_the_screen() {
         }
     }
 }
+
+/// A body the simulation says was struck special has a "!" number, and no
+/// other body's is (`sim::special`).
+#[test]
+fn a_special_blow_is_a_special_number_on_any_body() {
+    for special in [false, true] {
+        let (mut w, mut h) = (hunt(), Hits::default());
+        h.frame(&w, 0, 60);
+        w.frame += 1;
+        hurt(&mut w, 26);
+        if special {
+            w.special = sim::special::creature(0);
+        }
+        h.frame(&w, 0, 60);
+        let n = up(&h)[0];
+        assert_eq!(n.special, special);
+        // It snaps in: bigger as it lands than a plain one.
+        assert_eq!(n.snap > 1.0, special);
+    }
+}
+
+/// The marks a finisher spent are five numbers, one after another in a line
+/// falling and going right, each bigger than the last, the fifth a "!" (the
+/// owner, 2026-12-26: "that waterfall effect").
+#[test]
+fn a_cash_ins_marks_fall_in_a_line_and_the_fifth_is_special() {
+    use sim::pops::Pop;
+    let mut w = World::with_classes([Class::ShadowReaver, Class::Bulwark]);
+    w.pops[0] = Pop::new(0, 1, 100, 400, 5, 0, sim::Fx::ONE).unwrap();
+    let mut h = Hits::default();
+    h.frame(&w, 0, 60);
+    let mut said = Vec::new();
+    for _ in 0..40 {
+        w.advance([Input::default(), Input::default()]);
+        h.frame(&w, 0, 60);
+        said = up(&h);
+    }
+    assert_eq!(said.len(), 5, "{said:?}");
+    for (i, pair) in said.windows(2).enumerate() {
+        let (a, b) = (pair[0], pair[1]);
+        assert!(b.size(METRE) > a.size(METRE), "{i}");
+        assert!(b.off(METRE)[0] > a.off(METRE)[0], "{i} goes right");
+        assert!(b.off(METRE)[1] > a.off(METRE)[1], "{i} falls");
+        assert!(b.amount > a.amount);
+        assert!(covered(&a, &b) < 0.35, "{i} is {}", covered(&a, &b));
+    }
+    assert!(said[4].special && !said[3].special);
+    // Counted once each, however the frames are shown again.
+    h.frame(&w, 0, 60);
+    assert_eq!(up(&h).len(), 5);
+    let total = h.totals().next().unwrap();
+    let pops: i32 = said.iter().map(|d| d.amount).sum();
+    assert_eq!(total.amount, pops);
+}

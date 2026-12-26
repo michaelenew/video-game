@@ -2,7 +2,6 @@
 //! (`sim::special`), 2026-12-26.
 
 use sim::class::Mechanic;
-use sim::moves::reaver as r;
 use sim::moves::reaver::keys;
 use sim::pops::Pop;
 use sim::shadow;

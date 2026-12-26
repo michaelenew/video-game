@@ -1989,6 +1989,15 @@ fn first_blow(w: &mut World, bits: u16) -> i32 {
     0
 }
 
+/// What the marks her blow spent are still to pop for (`sim::pops`).
+fn popping(w: &World) -> i32 {
+    w.pops
+        .iter()
+        .filter(|p| p.pending())
+        .map(|p| i32::from(p.total))
+        .sum()
+}
+
 #[test]
 fn any_hit_of_hers_on_a_marked_target_spends_the_marks() {
     // No dash, no window: she walks up and hits him.
@@ -1999,8 +2008,10 @@ fn any_hit_of_hers_on_a_marked_target_spends_the_marks() {
     let want = Fx::from_int(poke.damage)
         .mul(sim::shadow::cash_multiple(marks))
         .to_int();
-    assert_eq!(dealt, want, "the cash-in dealt {dealt}, not {want}");
-    assert!(dealt > poke.damage, "spending the marks was worth nothing");
+    assert_eq!(dealt, poke.damage, "the blow is its own worth");
+    let cashed = dealt + popping(&w);
+    assert_eq!(cashed, want, "the cash-in comes to {cashed}, not {want}");
+    assert!(cashed > poke.damage, "spending the marks was worth nothing");
     assert_eq!(w.players[1].marks, 0, "the marks were not spent");
     assert!(
         !matches!(w.players[1].action, Action::Stagger { .. }),
@@ -2075,11 +2086,11 @@ fn a_cash_in_at_the_cap_is_reaped_and_the_reaping_hurts_nobody() {
 fn every_hit_cashes_not_only_the_first() {
     let poke = sim::moves::get(Class::ShadowReaver, SLOT_POKE);
     let mut w = face_to_face(2);
-    let first = first_blow(&mut w, L);
+    let first = first_blow(&mut w, L) + popping(&w);
     assert!(first > poke.damage, "the first hit did not cash");
     run(&mut w, poke.whiff_cost() as u32 + 30, 0, 0);
     stand_him_in_front(&mut w, 2);
-    let second = first_blow(&mut w, L);
+    let second = first_blow(&mut w, L) + popping(&w);
     assert_eq!(
         second, first,
         "a second hit on fresh marks did not cash them too"
@@ -2189,7 +2200,8 @@ fn a_cash_in_lands_on_the_creature_too() {
         for _ in 0..30 {
             if beast_health(&w) < full {
                 return (
-                    full - beast_health(&w),
+                    // The blow, and what is to pop after it.
+                    full - beast_health(&w) + popping(&w),
                     w.monster().copied().unwrap().marks,
                     reaping(&w),
                 );

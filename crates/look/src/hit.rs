@@ -40,6 +40,8 @@ pub enum Kind {
     Below,
     Lightning,
     Finisher,
+    /// A move that draws what it does to the body itself: no mark over it.
+    Own,
 }
 
 /// What lines a kind draws.
@@ -179,7 +181,7 @@ const fn finisher(colour: [f32; 3]) -> Row {
 
 /// Every row: the five kinds that look the same for everybody, then each
 /// class's finisher, in the classes' order.
-pub const ROWS: [Row; 13] = [
+pub const ROWS: [Row; 14] = [
     CUT,
     BLUNT,
     PIERCE,
@@ -194,7 +196,17 @@ pub const ROWS: [Row; 13] = [
     finisher([0.62, 0.55, 1.0]),
     FIRE_BELOW,
     BLOOD_BELOW,
+    NO_MARK,
 ];
+
+/// No line and no ring: the body is still shoved and paled. For a move whose
+/// wound is its own drawing, which a mark would sit on top of.
+pub const NO_MARK: Row = Row {
+    lines: Lines::None,
+    rings: Rings::None,
+    hoop: None,
+    ..CUT
+};
 
 /// From below, when what came up is fire: its rings warm.
 pub const FIRE_BELOW: Row = Row {
@@ -213,16 +225,18 @@ pub const BLOOD_BELOW: Row = Row {
 /// Where [`FIRE_BELOW`] and [`BLOOD_BELOW`] are in [`ROWS`].
 pub const FIRE: usize = 11;
 pub const BLOOD: usize = 12;
+/// Where [`NO_MARK`] is.
+pub const OWN: usize = 13;
 
 /// **Which kind each class's moves are**, in the order of its move table:
-/// C cut, B blunt, P pierce, U from below, L lightning, F finisher.
+/// C cut, B blunt, P pierce, U from below, L lightning, F finisher, O its own.
 const KINDS: [&[u8]; 6] = [
     // Bulwark.
     b"BBBBBFB",
     // Champion; the last is his ability, the Bear, a heavy blunt.
     b"CBPCUPCUCCBPCCPCBPBCUBFFFB",
-    // Reaver.
-    b"CCFCFPCFCCP",
+    // Reaver; the last is her ability, the Lever, which draws its own wound.
+    b"CCFCFPCFCCPO",
     // Elementalist; the last is her ability, the Vise, a heavy blunt.
     b"PUUFPBBPUBUUBUUUU",
     // Blood mage.
@@ -243,12 +257,14 @@ pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
         Some(b'U') => Kind::Below,
         Some(b'L') => Kind::Lightning,
         Some(b'F') => Kind::Finisher,
+        Some(b'O') => Kind::Own,
         _ => Kind::Cut,
     }
 }
 
 /// The kinds that are drawn as themselves yet; the rest as a cut.
-const DRAWN: [Kind; 6] = [
+const DRAWN: [Kind; 7] = [
+    Kind::Own,
     Kind::Lightning,
     Kind::Below,
     Kind::Cut,
@@ -278,6 +294,7 @@ pub fn row_of(by: Option<(Class, u8, bool)>) -> usize {
         },
         Kind::Lightning => 4,
         Kind::Finisher => 5 + class as usize,
+        Kind::Own => OWN,
     }
 }
 
