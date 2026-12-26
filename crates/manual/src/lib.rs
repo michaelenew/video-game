@@ -716,7 +716,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "Challenge courses",
         in_browser: true,
-        blurb: "Break the targets against a clock, in the training yard. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
+        blurb: "Break the targets against a clock, in the training yard. Four for the Champion so far: the sword, the hammer, the spear, and all three together. A target wears a face for each blow left, the big one next: each is the mouse with the asked button lit, on a vermilion round board (left click), a yellow six-cornered one (middle) or a blue star (right). A heavy ring round a face means hold the button, an arrow up on it means leaving the floor, and one hung in the air is struck from the air. A straw figure takes anything. The later blows are small faces over it, the nearest on the left; a heavy one wears one face on a barrel, and its blows left are the iron bands round it. A mending one stands on a green coil that sinks as its time to close up again runs out. The hunter's time on the screen is the one to beat.",
         entries: &[
             e(
                 "--course sword, ?course=sword",
