@@ -198,7 +198,12 @@ fn hurt_it(class: Class, apart: f32, buttons: u32, hold: u32) -> i16 {
         };
         w.advance([Input::looking_at(keys as _, yaw, pitch), Input::new(0)]);
     }
-    health - w.bred.live[slot].health
+    health
+        - w.bred.live[w
+            .bred
+            .slot_of(SWIMMING_KIND)
+            .expect("it has gone to rest: nothing is being measured")]
+        .health
 }
 
 /// The two new left clicks land.

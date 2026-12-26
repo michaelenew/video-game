@@ -801,7 +801,11 @@ fn a_path_runs_into_a_bred_creature_and_a_shot_hurts_it() {
         for _ in 0..40 {
             w.advance([Input::default(); 2]);
         }
-        let now = w.bred.live[w.bred.slot_of(kind).unwrap_or(slot)].health;
+        let now = w.bred.live[w
+            .bred
+            .slot_of(kind)
+            .expect("it has gone to rest: nothing is being measured")]
+        .health;
         assert!(
             now < before,
             "kind {kind}: a bolt through it did nothing ({before} -> {now})"
