@@ -65,7 +65,27 @@ const fn mending(x: i32, z: i32) -> Target {
 /// Frames a mending one waits for the next blow.
 const MEND: u16 = 80;
 
-pub static COURSES: [Course; 4] = [
+const BLADE: Mark = Mark::of(Click::Left, Use::Any);
+const DIVE: Mark = Mark::of(Click::Left, Use::Air);
+const DRIVE: Mark = Mark::of(Click::Left, Use::Takeoff);
+const THROWN: Mark = Mark::of(Click::Middle, Use::Any);
+const THROWN_AIR: Mark = Mark::of(Click::Middle, Use::Air);
+const TUMBLED: Mark = Mark::of(Click::Middle, Use::Takeoff);
+const WHIRLED: Mark = Mark::of(Click::Right, Use::Air);
+
+/// One blade, one blade, the cut.
+const fn marked(x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks: &[THROWN, THROWN, BLADE],
+        blows: 3,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+pub static COURSES: [Course; 8] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -139,5 +159,70 @@ pub static COURSES: [Course; 4] = [
             one(&[SPEAR], 2100, 0, -300),
         ],
         measured: 402,
+    },
+    Course {
+        slug: "reave",
+        name: "The cut",
+        class: Class::ShadowReaver,
+        line: "Left click: a cut that carries you. Jump first to dive; Space with it to drive up.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[BLADE], -1700, 40, -150),
+            one(&[BLADE], -1250, 40, 250),
+            one(&[BLADE], -800, 40, -200),
+            one(&[DIVE], -350, 0, 200),
+            one(&[DRIVE], 100, 320, -150),
+            one(&[BLADE], 600, 40, 100),
+        ],
+        measured: 293,
+    },
+    Course {
+        slug: "tumble",
+        name: "The blades",
+        class: Class::ShadowReaver,
+        line: "Middle click throws. Space and middle click tumbles: up to the high ones.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[THROWN], -1500, 40, -250),
+            one(&[THROWN], -1400, 40, 250),
+            one(&[TUMBLED], -950, 250, -100),
+            one(&[TUMBLED], -500, 350, 250),
+            one(&[THROWN_AIR], -100, 40, -200),
+        ],
+        measured: 256,
+    },
+    Course {
+        slug: "shadow",
+        name: "The shadow",
+        class: Class::ShadowReaver,
+        line: "Right click sends your shadow: it cuts when you cut. Jump and right click: it whirls.",
+        start: (-1700, -200),
+        face: (0, -300),
+        targets: &[
+            one(&[WHIRLED], -1100, 40, -200),
+            one(&[WHIRLED], -850, 40, 200),
+            // Behind the wall: the shadow's to reach.
+            one(&[BLADE], -340, 40, -600),
+            one(&[BLADE], -340, 40, -850),
+            one(&[WHIRLED], 0, 40, -400),
+        ],
+        measured: 228,
+    },
+    Course {
+        slug: "mark_and_cut",
+        name: "Mark, then cut",
+        class: Class::ShadowReaver,
+        line: "Two blades (middle click), then the cut (left click). Do not stop.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            marked(-1600, -200),
+            marked(-900, 300),
+            marked(-200, -150),
+            one(&[THROWN], 700, 40, 200),
+        ],
+        measured: 375,
     },
 ];

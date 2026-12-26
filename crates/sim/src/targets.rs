@@ -136,6 +136,24 @@ pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
         };
         return Some((click(champion::weapon(slot)), using));
     }
+    if class == Class::ShadowReaver {
+        use moves::reaver;
+        // The shadow's copy of a swing carries the swing's own slot, so it is
+        // that swing.
+        let (k, using) = match slot {
+            reaver::REAVE => (0, Use::Tap),
+            reaver::PLUNGE => (0, Use::Air),
+            reaver::GALLOWS => (0, Use::Takeoff),
+            reaver::SHURIKEN => (1, Use::Tap),
+            reaver::FAN => (1, Use::Air),
+            reaver::TUMBLE => (1, Use::Takeoff),
+            reaver::SEND => (2, Use::Tap),
+            reaver::WHIRL => (2, Use::Air),
+            reaver::RISING_WHIRL => (2, Use::Takeoff),
+            _ => return None,
+        };
+        return Some((click(k), using));
+    }
     moves::clicks(class)
         .iter()
         .position(|c| c.kind == Some(slot))

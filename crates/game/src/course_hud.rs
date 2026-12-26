@@ -93,11 +93,15 @@ fn setup(mut commands: Commands) {
 }
 
 /// What a mark asks for, in words. Nothing for straw, which refuses nobody.
-pub fn wants(mark: Mark) -> Option<String> {
-    let button = match mark.click? {
-        Click::Left => "left click, the sword",
-        Click::Middle => "middle click, the hammer",
-        Click::Right => "right click, the spear",
+pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
+    let champion = class == sim::Class::Champion;
+    let button = match (mark.click?, champion) {
+        (Click::Left, true) => "left click, the sword",
+        (Click::Middle, true) => "middle click, the hammer",
+        (Click::Right, true) => "right click, the spear",
+        (Click::Left, false) => "left click",
+        (Click::Middle, false) => "middle click",
+        (Click::Right, false) => "right click",
     };
     let how = match mark.using {
         Use::Any => "",
@@ -156,22 +160,27 @@ fn update(
         .find(|c| c.has(sim::critter::flag::TARGET) && sim::targets::shaking(c) > 0)
         .and_then(|c| {
             let target = s.course.targets.get(c.role as usize)?;
-            wants(target.asks(c.health))
+            wants(s.course.class, target.asks(c.health))
         });
     for (line, mut text, mut node, mut colour, mut font) in &mut lines {
         if *line == Line::Clock {
             font.font_size = CLOCK + CLOCK * 0.45 * beat;
         }
         let (words, ink) = match line {
-            Line::Name => (
-                format!(
-                    "The training yard\n{}   {} of {}",
-                    s.course.name,
-                    s.number + 1,
-                    sim::targetcourses::COURSES.len()
-                ),
-                SOFT,
-            ),
+            Line::Name => {
+                // Which of its class's courses this is.
+                let own = |c: &&sim::targets::Course| c.class == s.course.class;
+                let all = sim::targetcourses::COURSES.iter().filter(own).count();
+                let at = sim::targetcourses::COURSES[..s.number]
+                    .iter()
+                    .filter(own)
+                    .count();
+                let name = s.course.name;
+                (
+                    format!("The training yard\n{name}   {} of {all}", at + 1),
+                    SOFT,
+                )
+            }
             Line::Clock => (clock(s.clock), if s.time.is_some() { WON } else { INK }),
             Line::Verdict => (
                 match (finish, s.time) {
