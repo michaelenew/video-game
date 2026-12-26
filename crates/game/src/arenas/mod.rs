@@ -224,7 +224,7 @@ pub struct Scenery;
 /// Which arena is drawn, if any yet, and whether it was drawn as a place on
 /// the valley's map.
 #[derive(Resource, Default)]
-pub struct Drawn(Option<(ArenaId, bool)>);
+pub struct Drawn(Option<(ArenaId, bool, bool)>);
 
 /// How far the floor runs past the bounds, so the edge of the world is not the
 /// edge of the walls.
@@ -263,11 +263,29 @@ pub struct PlaceLook {
 }
 
 impl PlaceLook {
+    /// A place as it is drawn on this map: the bowl's land is under the
+    /// bowl's day (`crate::storey`), whatever arena it is filed under.
+    pub fn on(arena: &sim::arena::Arena, atlas: &sim::atlas::Atlas) -> PlaceLook {
+        if !crate::storey::bowl_land(atlas) {
+            return PlaceLook::of(arena);
+        }
+        let mut look = PlaceLook::under(arena, look::skies::bowl());
+        // The crest rule over the bowl's own heights, not the pit's.
+        let floor = sim::underfall::bowl::DATUM as f32 / 100.0;
+        look.brush.edge = look::edge::EDGE.across(floor, floor + 25.0);
+        look
+    }
+
     pub fn of(arena: &sim::arena::Arena) -> PlaceLook {
-        // One table, keyed by arena: `look::skies`. Resolved once here rather
-        // than per frame, and shared by the dome, the fog and the drop below,
-        // which is what keeps all three agreeing about where the horizon is.
-        let sky = look::skies::of(arena.id).resolved();
+        // One table, keyed by arena: `look::skies`.
+        PlaceLook::under(arena, look::skies::of(arena.id))
+    }
+
+    fn under(arena: &sim::arena::Arena, sky: look::Sky) -> PlaceLook {
+        // Resolved once here rather than per frame, and shared by the dome,
+        // the fog and the drop below, which is what keeps all three agreeing
+        // about where the horizon is.
+        let sky = sky.resolved();
         // Derived from that sky, so an arena that has one has both.
         let palette = look::palette::Palette::under(&sky);
         // The crest half of the rule is stretched over the heights this arena
@@ -307,7 +325,7 @@ impl PlaceLook {
 #[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 pub fn dress(
     mut commands: Commands,
-    sim: Res<crate::Sim>,
+    (sim, storey): (Res<crate::Sim>, Res<crate::storey::Storey>),
     mut drawn: ResMut<Drawn>,
     old: Query<Entity, With<Scenery>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -325,23 +343,32 @@ pub fn dress(
 ) {
     let arena = sim.cur.arena();
     let mapped = sim.cur.valley.on;
-    if drawn.0 == Some((arena.id, mapped)) {
+    let key_now = (arena.id, mapped, storey.bowl());
+    if drawn.0 == Some(key_now) {
         return;
     }
-    drawn.0 = Some((arena.id, mapped));
+    drawn.0 = Some(key_now);
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    let look = PlaceLook::of(arena);
+    let look = if storey.bowl() {
+        PlaceLook::on(arena, sim::atlas::of(arena.id))
+    } else {
+        PlaceLook::of(arena)
+    };
     let sky = &look.sky;
-    let sun_at = key(arena.id);
+    let sun_at = storey.sun(arena.id);
 
     // The clear colour still matters: it is what shows in the sliver of a frame
     // before the dome is drawn, and anywhere the dome does not reach. Set to
     // the horizon so that sliver is never a different colour from the sky.
     // **Under a roof the air is the cave's** (`look::cave::air`): the fog and
     // the clear colour fade to it, and the dome keeps the sky for the holes.
-    let air = look::cave::air(arena.id, sky);
+    let air = if storey.bowl() {
+        *sky
+    } else {
+        look::cave::air(arena.id, sky)
+    };
     let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
     sky::raise(
@@ -374,7 +401,7 @@ pub fn dress(
     }
     // Both the ambient term and the fill light take the sky's colour, so every
     // shadow in the arena is the complement of what cast it.
-    let shade = crate::cave::shade(arena.id, look.palette.shade);
+    let shade = crate::cave::shade(storey.roofed(arena.id), look.palette.shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);

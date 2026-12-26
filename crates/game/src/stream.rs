@@ -578,7 +578,7 @@ pub fn stream(
             let look = st
                 .looks
                 .entry(place.arena)
-                .or_insert_with(|| PlaceLook::of(place.get()))
+                .or_insert_with(|| PlaceLook::on(place.get(), atlas))
                 .clone();
             let e = draw_solid(
                 &mut commands,
@@ -661,7 +661,7 @@ pub fn stream(
     st.settled = false;
     st.at = Some(at);
     let reach = w.arena().id;
-    let reach = look::skies::of(reach).resolved().reach;
+    let reach = storey.sky(reach).resolved().reach;
     // A far sky (`look::sky::far`) is the Underfall's: its boxes are drawn
     // well past the valley's 600 m, the Shelf and its stems among them.
     let reach = if look::sky::far(reach) {
@@ -700,7 +700,7 @@ pub fn stream(
         let look = st
             .looks
             .entry(p.arena)
-            .or_insert_with(|| PlaceLook::of(arena))
+            .or_insert_with(|| PlaceLook::on(arena, atlas))
             .clone();
         let place = commands
             .spawn((
@@ -1021,7 +1021,7 @@ fn groves(
             let look = st
                 .looks
                 .entry(place.arena)
-                .or_insert_with(|| PlaceLook::of(place.get()))
+                .or_insert_with(|| PlaceLook::on(place.get(), atlas))
                 .clone();
             let detail = match want {
                 0 => 0.0,
@@ -1451,7 +1451,7 @@ fn pond(
             sim::Fx::from_int(t.0 * sim::atlas::TILE_M + mid),
             sim::Fx::from_int(t.1 * sim::atlas::TILE_M + mid),
         )
-        .is_some_and(|p| look::cave::roofed(p.arena));
+        .is_some_and(|p| look::cave::roofed(p.arena) && !crate::storey::bowl_land(atlas));
     let colour = if roofed {
         st.cave_water.get_or_insert_with(|| {
             let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
@@ -1544,7 +1544,7 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     let look = st
         .looks
         .entry(place.arena)
-        .or_insert_with(|| PlaceLook::of(place.get()))
+        .or_insert_with(|| PlaceLook::on(place.get(), atlas))
         .clone();
     let hangs = s.min.y.raw() > atlas.relief_at(x, z).raw();
     // Only a form that is drawn differently near and far is ever

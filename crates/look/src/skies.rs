@@ -271,8 +271,20 @@ pub fn of(id: ArenaId) -> Sky {
 /// late morning. It has no arena id of its own -- it is the Underfall seen
 /// from above (`game::storey`) -- so it is asked for by name.
 pub fn bowl() -> Sky {
-    Sky::over([0.78, 0.87, 0.95])
+    Sky {
+        // Past `sky::FAR_ABOVE`: the ridges stand 500 to 900 m off and are
+        // all to be drawn. The air begins at 80 m, so each ridge behind the
+        // last is bluer than it.
+        reach: 1900.0,
+        fog_from: 0.042,
+        glow: Some([0.95, 0.80, 0.52]),
+        ..Sky::over([0.74, 0.85, 0.97])
+    }
 }
+
+/// Where the bowl's sun stands, as a direction from the ground: 33 degrees
+/// up, so the shadows are long, and off to the side of a walker going west.
+pub const BOWL_SUN: [f32; 3] = [7.0, 8.0, 10.0];
 
 /// The jump courses' sky: dawn, **above the cloud deck**.
 ///

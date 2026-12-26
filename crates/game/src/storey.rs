@@ -43,6 +43,15 @@ impl Storey {
             look::skies::of(arena)
         }
     }
+
+    /// Where an arena's key light stands as seen from here.
+    pub fn sun(self, arena: sim::arena::ArenaId) -> Vec3 {
+        if self.bowl {
+            Vec3::from(look::skies::BOWL_SUN)
+        } else {
+            crate::arenas::key(arena)
+        }
+    }
 }
 
 /// Is the bowl's land the land of this map? Until Engine joins the two

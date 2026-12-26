@@ -243,7 +243,10 @@ pub fn area_mesh(
     // The Underfall's ground carries what grows on it, in its colour, so the
     // distance has the drifts and the worn ground without a blade of cover
     // (`crate::cover`).
-    let underfall = crate::cover::is_underfall(atlas);
+    // The bowl's land is under its own day, and none of the pit's.
+    let bowl = crate::storey::bowl_land(atlas);
+    let day = bowl.then(|| look::palette::Palette::under(&look::skies::bowl().resolved()));
+    let underfall = !bowl && crate::cover::is_underfall(atlas);
     let mut water: HashMap<(i32, i32), f32> = HashMap::new();
     let last = (corner.0 + span - 1, corner.1 + span - 1);
     let mesh = grid_mesh(
@@ -254,7 +257,7 @@ pub fn area_mesh(
         &|x, z| f(atlas.relief_at(fx(x), fx(z))),
         &mut |x, z, slope| {
             let (m, rise, path) = ground_at(atlas, x, z, slope, steepest);
-            let palette = palette_at(atlas, x, z, cache);
+            let palette = day.unwrap_or_else(|| palette_at(atlas, x, z, cache));
             if m == Material::Water {
                 if let Some(surface) = land.sample(fx(x), fx(z)).water {
                     // The tile it is in; on the far edge, the last one.

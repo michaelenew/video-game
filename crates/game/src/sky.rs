@@ -173,7 +173,7 @@ const BLEND: f32 = 24.0;
 /// the dome it was put on.
 #[derive(Default)]
 pub struct Weather {
-    shown: Option<(sim::arena::ArenaId, sim::arena::ArenaId, u8, Entity)>,
+    shown: Option<(sim::arena::ArenaId, sim::arena::ArenaId, u8, Entity, bool)>,
 }
 
 /// **The air across a doorway** (`docs/design/atlas.md`): in the valley each
@@ -195,6 +195,7 @@ pub fn weather(
     mut ambient: ResMut<AmbientLight>,
     mut fill: Query<&mut DirectionalLight, With<crate::arenas::Skylight>>,
     mut suns: Query<&mut Transform, (With<crate::arenas::Sun>, Without<crate::MainCamera>)>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let w = &sim.cur;
     if !w.valley.on {
@@ -239,25 +240,32 @@ pub fn weather(
         _ => (home, 0.0),
     };
     let step = (t * 50.0).round() as u8;
-    let key = (home, other, step, dome);
+    let key = (home, other, step, dome, storey.bowl());
     if state.shown == Some(key) {
         return;
     }
     state.shown = Some(key);
     let t = step as f32 / 50.0;
-    let sky = look::skies::of(home).toward(look::skies::of(other), t);
-    let sun = crate::arenas::key(home).lerp(crate::arenas::key(other), t);
+    let sky = storey.sky(home).toward(storey.sky(other), t);
+    let sun = storey.sun(home).lerp(storey.sun(other), t);
     meshes.insert(&mesh.0, self::dome(&sky, sun));
     // Under a roof the fog and the clear colour are the cave's, and the dome
     // keeps the sky for the holes (`look::cave::air`).
-    let air = look::cave::air(home, &sky);
+    let air = if storey.bowl() {
+        sky
+    } else {
+        look::cave::air(home, &sky)
+    };
     commands.entity(eye).insert(fog(&air));
     for mut lens in &mut lenses {
         reach_to(&mut lens, &sky);
     }
     let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
-    let shade = crate::cave::shade(home, look::palette::Palette::under(&sky).shade);
+    let shade = crate::cave::shade(
+        storey.roofed(home),
+        look::palette::Palette::under(&sky).shade,
+    );
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);

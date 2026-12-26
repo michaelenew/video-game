@@ -32,8 +32,8 @@ pub const OPEN_FILL_AT: Vec3 = Vec3::new(-8.0, 6.0, -7.0);
 
 /// The colour of the shade: the sky's own overhead (`Palette::shade`) in the
 /// open, the cave's air under a roof.
-pub fn shade(id: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
-    if look::cave::roofed(id) {
+pub fn shade(roofed: bool, sky_shade: [f32; 3]) -> [f32; 3] {
+    if roofed {
         look::cave::AMBIENT
     } else {
         sky_shade
