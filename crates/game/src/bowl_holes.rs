@@ -449,6 +449,14 @@ pub fn spawn(
         cull_mode: None,
         ..default()
     });
+    // The dark itself takes none of the day's haze.
+    let dark = materials.standard.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        cull_mode: None,
+        fog_enabled: false,
+        ..default()
+    });
     // Under everything the pit is, the dark: a hole shows no sky where the
     // pit is not drawn out to what it can see.
     let mut floor = Tris::default();
@@ -458,7 +466,7 @@ pub fn spawn(
     floor.tri([at(w, s), at(e, n), at(w, n)], [ABYSS; 3]);
     commands.spawn((
         Mesh3d(meshes.add(floor.mesh())),
-        MeshMaterial3d(material.clone()),
+        MeshMaterial3d(dark),
         Transform::from_translation(-origin),
         bevy::pbr::NotShadowCaster,
         scenery.clone(),

@@ -531,7 +531,7 @@ pub fn stream(
         st.water_dim = Some((storey.bowl(), waters));
         let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
         let l = look::tint::linear(look::crystal::LIGHT);
-        let k = if storey.bowl() { 0.10 } else { 1.0 };
+        let k = if storey.bowl() { 0.045 } else { 1.0 };
         let glows = if storey.bowl() {
             0.008
         } else {
@@ -546,6 +546,7 @@ pub fn stream(
                 // And none of the day's sun glints off it.
                 let over = k < 1.0;
                 m.reflectance = if over { 0.0 } else { 0.6 };
+                m.fog_enabled = !over;
                 m.perceptual_roughness = if over { 1.0 } else { 0.15 };
             }
         }

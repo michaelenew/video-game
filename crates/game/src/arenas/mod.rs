@@ -428,6 +428,13 @@ pub fn dress(
             Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
             Scenery,
         );
+        crate::lightwell::pools(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
         let day = look::skies::bowl().resolved();
         crate::river::spawn(
             &mut commands,
