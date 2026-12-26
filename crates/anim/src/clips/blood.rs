@@ -2317,8 +2317,12 @@ fn reaching_for_it() -> Pose {
         .spine(8.0, 0.0, 10.0)
         .chest(4.0, 0.0, 12.0)
         .head(-4.0, 0.0, -8.0);
-    footing(pose.reach_l([-0.20, 1.30, 0.66]).wrist_l(30.0, 0.0, 0.0), 0.0, 0.0)
-        .plant_l([l[0], l[1], l[2] + 0.05])
+    footing(
+        pose.reach_l([-0.20, 1.30, 0.66]).wrist_l(30.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
+    .plant_l([l[0], l[1], l[2] + 0.05])
 }
 
 fn hand_coming_up() -> Pose {
@@ -2327,7 +2331,13 @@ fn hand_coming_up() -> Pose {
         .spine(0.0, 0.0, 6.0)
         .chest(-4.0, 0.0, 8.0)
         .head(-10.0, 0.0, -6.0);
-    footing(pose.shoulder_l(100.0, 24.0, 0.0).forearm_l(40.0, 30.0).wrist_l(34.0, 0.0, 0.0), 0.0, 0.0)
+    footing(
+        pose.shoulder_l(100.0, 24.0, 0.0)
+            .forearm_l(40.0, 30.0)
+            .wrist_l(34.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
 }
 
 /// The hand high and a little out, the whole arm to be wound round.
@@ -2337,7 +2347,13 @@ fn hand_raised() -> Pose {
         .spine(-4.0, 0.0, 4.0)
         .chest(-7.0, 0.0, 6.0)
         .head(-14.0, 0.0, -10.0);
-    footing(pose.shoulder_l(152.0, 26.0, 0.0).forearm_l(24.0, 40.0).wrist_l(36.0, 0.0, 0.0), 0.0, 0.0)
+    footing(
+        pose.shoulder_l(152.0, 26.0, 0.0)
+            .forearm_l(24.0, 40.0)
+            .wrist_l(36.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
 }
 
 /// Shut: the wrist snapped closed and the arm a hand's breadth down with it.
@@ -2347,7 +2363,13 @@ fn fist_shut() -> Pose {
         .spine(2.0, 0.0, 4.0)
         .chest(0.0, 0.0, 6.0)
         .head(2.0, 0.0, -4.0);
-    footing(pose.shoulder_l(138.0, 26.0, 0.0).forearm_l(42.0, 40.0).wrist_l(-46.0, 0.0, 0.0), 0.0, 0.0)
+    footing(
+        pose.shoulder_l(138.0, 26.0, 0.0)
+            .forearm_l(42.0, 40.0)
+            .wrist_l(-46.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
 }
 
 /// The same fist, rolled over.
@@ -2357,7 +2379,13 @@ fn wrist_turned() -> Pose {
         .spine(4.0, 0.0, 2.0)
         .chest(2.0, 0.0, 4.0)
         .head(2.0, 0.0, -4.0);
-    footing(pose.shoulder_l(134.0, 22.0, 0.0).forearm_l(46.0, -70.0).wrist_l(-30.0, 0.0, 0.0), 0.0, 0.0)
+    footing(
+        pose.shoulder_l(134.0, 22.0, 0.0)
+            .forearm_l(46.0, -70.0)
+            .wrist_l(-30.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
 }
 
 fn driven_at_them() -> Pose {

@@ -68,8 +68,7 @@ struct Wound(usize);
 
 /// **How far out along its bend** a thorn's spine is at `t` of its length.
 fn bend(t: f32) -> f32 {
-    0.42 * t * t * t
-        + 0.06 * (t * 7.0).sin() * (1.0 - t)
+    0.42 * t * t * t + 0.06 * (t * 7.0).sin() * (1.0 - t)
 }
 
 /// **One thorn**: a metre long up `+Y`, a metre across at the root, ridged,
@@ -353,7 +352,8 @@ fn course(s: &Shape, arm: &Arm, k: usize, u: f32, still: f32) -> Vec3 {
     let a = start + Vec3::Y * (long * (0.04 + 0.5 * (r(8) + 0.5))) + side * r(9) * long * 0.5;
     let b = end + Vec3::Y * (long * (-0.08 + 0.34 * (r(10) + 0.5))) + side * r(11) * long * 0.4;
     let w = 1.0 - v;
-    let at = start * (w * w * w) + a * (3.0 * w * w * v) + b * (3.0 * w * v * v) + end * (v * v * v);
+    let at =
+        start * (w * w * w) + a * (3.0 * w * w * v) + b * (3.0 * w * v * v) + end * (v * v * v);
     // A writhe, gone at both ends.
     let fade = (v * w * 4.0).min(1.0);
     let q = v * (9.0 + 8.0 * (r(12) + 0.5)) + phase * 2.0 - still * 0.21;
@@ -380,7 +380,8 @@ fn threads(
             // Its head: off the wound a moment after its neighbours, and all
             // of it on her arm a few frames before the fist shuts.
             let starts = r * s.clench * 0.45;
-            let takes = ((s.clench - 4.0 - starts) * (0.7 + 0.3 * hash01(k as u32, 14, 5))).max(1.0);
+            let takes =
+                ((s.clench - 4.0 - starts) * (0.7 + 0.3 * hash01(k as u32, 14, 5))).max(1.0);
             let head = smooth((s.age - starts) / takes);
             let (tail, head, thick) = if s.broken {
                 (0.0, head, 1.0 - smooth((s.age - s.release) / s.crumble))
