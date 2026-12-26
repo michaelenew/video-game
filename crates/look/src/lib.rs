@@ -50,6 +50,7 @@ pub mod strew;
 pub mod strokes;
 pub mod summit;
 pub mod swatch;
+pub mod targets;
 pub mod thread;
 pub mod tint;
 pub mod waders;
