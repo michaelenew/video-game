@@ -786,7 +786,9 @@ impl Atlas {
         match self.upper_at(from) {
             Some(u) if u.holes.holds(x, z) => u.land.height(from.x, from.z),
             Some(u) => u.land.height(x, z),
-            None => self.relief_at(V3::new(x, from.y, z)),
+            // The lower land's even where (x, z) is out of the hole `from` is
+            // in, above the dividing height.
+            None => self.relief_at(lower_land(x, z)),
         }
     }
 
