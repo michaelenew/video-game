@@ -478,7 +478,9 @@ impl World {
                     t::cart_iron_body_damage(),
                     along,
                     t::cart_iron_knock(),
-                    t::cart_iron_lift(), crate::pack::By::NOBODY);
+                    t::cart_iron_lift(),
+                    crate::pack::By::NOBODY,
+                );
                 false
             }
             Contact::Quarry { slot, part, .. } => {

@@ -726,10 +726,7 @@ pub const SECTIONS: &[Section] = &[
                 "Z",
                 "Again, at once, from anywhere: back on the start mark, fresh, every target whole, the clock at nought. Backspace does the same. A second person online is a watcher whose blows do not count, and takes a turn with Z when no run is under way.",
             ),
-            e(
-                "X, Shift+X",
-                "The next course, and the one before.",
-            ),
+            e("X, Shift+X", "The next course, and the one before."),
             e(
                 "Best times",
                 "Kept for each class and course: a file beside the settings on a desktop, the browser's own store on the page.",

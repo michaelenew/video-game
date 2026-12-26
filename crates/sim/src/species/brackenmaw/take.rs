@@ -739,13 +739,31 @@ fn strike(m: &mut Monster, c: &mut Ctx) -> bool {
                 let dir = c.critters[t].pos.sub(m.pos).normalized();
                 match (jabs(m), there) {
                     (0, true) => {
-                        crate::pack::hurt(c.pack, c.critters, t, 30000, dir, Fx::ZERO, Fx::ZERO, crate::pack::By::NOBODY);
+                        crate::pack::hurt(
+                            c.pack,
+                            c.critters,
+                            t,
+                            30000,
+                            dir,
+                            Fx::ZERO,
+                            Fx::ZERO,
+                            crate::pack::By::NOBODY,
+                        );
                         set_flag(m, KILLED, true);
                     }
                     // One jab and the Snap ends short: it is hurt and lives.
                     (1, true) => {
                         let hurt = (c.critters[t].health as i32 * 2 / 3).max(1);
-                        crate::pack::hurt(c.pack, c.critters, t, hurt, dir, Fx::ZERO, Fx::ZERO, crate::pack::By::NOBODY);
+                        crate::pack::hurt(
+                            c.pack,
+                            c.critters,
+                            t,
+                            hurt,
+                            dir,
+                            Fx::ZERO,
+                            Fx::ZERO,
+                            crate::pack::By::NOBODY,
+                        );
                     }
                     _ => {}
                 }

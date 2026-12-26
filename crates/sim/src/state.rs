@@ -18457,7 +18457,9 @@ impl World {
             raw,
             away,
             Fx::ZERO,
-            Fx::ZERO, pack::By::of(effect.owner, effect.class, effect.slot));
+            Fx::ZERO,
+            pack::By::of(effect.owner, effect.class, effect.slot),
+        );
         if dealt > 0 && effect.spills_nothing() {
             self.credit(effect.owner, dealt);
         }
@@ -21542,7 +21544,9 @@ impl World {
             x,
             away,
             Fx::ZERO,
-            Fx::ZERO, pack::By::of(th.owner, th.class, th.slot));
+            Fx::ZERO,
+            pack::By::of(th.owner, th.class, th.slot),
+        );
         if dealt > 0 {
             self.spill(
                 th.owner,
@@ -22619,7 +22623,13 @@ impl World {
                     damage,
                     V3::ZERO,
                     Fx::ZERO,
-                    Fx::ZERO, pack::By::of(owner, self.players[owner as usize % MAX_PLAYERS].class, SLOT_SPECIAL));
+                    Fx::ZERO,
+                    pack::By::of(
+                        owner,
+                        self.players[owner as usize % MAX_PLAYERS].class,
+                        SLOT_SPECIAL,
+                    ),
+                );
             }
         }
     }
@@ -22918,7 +22928,9 @@ impl World {
                         damage,
                         along,
                         t::shield_knockback(),
-                        Fx::ZERO, pack::By::of(owner as u8, thrower.class, SLOT_MECHANIC));
+                        Fx::ZERO,
+                        pack::By::of(owner as u8, thrower.class, SLOT_MECHANIC),
+                    );
                     // Loaded, it knocks a small body down as it would a
                     // fighter, for the frames a fighter would lie there --
                     // **if the blow knocked it out of what it was doing at
@@ -23237,7 +23249,9 @@ impl World {
                     worth,
                     dir,
                     m.knockback.abs(),
-                    m.launch.max(Fx::ZERO), pack::By::of(i as u8, attacker.class, kind));
+                    m.launch.max(Fx::ZERO),
+                    pack::By::of(i as u8, attacker.class, kind),
+                );
                 // A target that did not take the blow lost nothing to it.
                 let dealt = if counted { before.min(worth).max(0) } else { 0 };
                 // A link that lands on a critter -- the Hornback's bull, a
@@ -23743,7 +23757,9 @@ impl World {
                         u.hurt_over(ground, c.pos),
                         V3::ZERO,
                         Fx::ZERO,
-                        Fx::ZERO, pack::By::NOBODY);
+                        Fx::ZERO,
+                        pack::By::NOBODY,
+                    );
                 }
             }
         }
