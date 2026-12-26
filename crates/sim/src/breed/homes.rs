@@ -23,8 +23,9 @@ use super::world::{ALL, KINDS};
 
 /// **The animal of the first small hunt** (`docs/world/creatures/first-hunt.md`):
 /// a kind of its own with the teacher's body, row [`TEACHER`], and no row of
-/// [`TABLE`]. Twice the health and its flash for its only attack. It wakes
-/// only where [`super::world::Pool::first_hunt`] asks for it
+/// [`TABLE`]. The teacher's health times `tuning::first_hunt_health`, its
+/// flash for its only attack, and a rest after it. It wakes only where
+/// [`super::world::Pool::first_hunt`] asks for it
 /// (`World::begin_first_hunt`), and its death is its own, not the cavern's.
 /// Numbered past every row and the quarry's tail (`quarry::QUARRY` is
 /// [`ALL`]).

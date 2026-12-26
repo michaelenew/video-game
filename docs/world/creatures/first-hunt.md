@@ -89,6 +89,40 @@ From the player's own camera, all with `--first-hunt`.
 - [Mid-warning](first-hunt/mid_warning.jpg): the gland lit and the ring of the
   flash on the ground.
 
+## Where it stopped (2026-12-26)
+
+The owner put the challenge courses first; the first hunt waits.
+
+**Built** (on `first-hunt`, at the mark (68, -46)): everything above.
+
+**On the branch `first-hunt-wip`, unfinished**: the exhausted look (pose,
+gland and body colour, a short sound, a read-only `world::spent_cue`), the mark
+moved, the Riverside herd away, and a `DEMO=1` hunter for filming. Its sim and
+view tests passed. The game crate was never compiled with it, so the look has
+not been seen.
+
+**Next**:
+
+1. The exhausted look: build it, look at it, and run the checks.
+2. The mark at (47, -47), facing 45 degrees from +x toward +z, with the player
+   waking at (64.5, -8) facing 256. Not clear for 15 m on today's ground: a
+   tree trunk 11 m off, a stone block at 14.6 m, and the river's dip to 1 m at
+   about 11 to 15 m west.
+3. The Riverside herd away with the gnawers, from `begin_first_hunt()`.
+4. The beginner Dual mage's lost health, split into flash and her own burn.
+5. The film of one fight, and the stills.
+6. The gate.
+
+Beginners at the new mark (47, -47), 24 fights a class, health and rest as
+above. The only level measured there.
+
+| | Champion | Reaver | Elementalist | Blood mage | Dual mage |
+| --- | --- | --- | --- | --- | --- |
+| won | 24 | 23 | 24 | 23 | 24 |
+| median of wins | 68 s | 53 s | 13 s | 68 s | 72 s |
+| health lost | 570 | 466 | 5 | 442 | 692 |
+| flashes begun/landed | 7.6/4.8 | 6.2/3.9 | 1.4/0.0 | 8.1/5.0 | 7.3/4.8 |
+
 ## History: the candidates, one button
 
 **The owner changed the lesson on 2026-12-26** (`docs/world/first-hour/direction.md`
