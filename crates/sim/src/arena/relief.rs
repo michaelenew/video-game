@@ -50,8 +50,9 @@ const YARD: [Bump; 6] = [
     Bump::cm(-1300, -690, 380, -45),
     Bump::cm(-1300, -230, 380, -45),
     Bump::cm(-1300, 230, 380, -45),
-    Bump::cm(-1300, 690, 380, -45),
-    Bump::cm(-1300, 1150, 380, -45),
+    // Narrower, so shallower, beside the low top: no floor falls away under a solid.
+    Bump::cm(-1300, 690, 195, -20),
+    Bump::cm(-1300, 1150, 245, -26),
 ];
 
 /// The low meadow (48 by 40): a long swell to the west where the hunters
