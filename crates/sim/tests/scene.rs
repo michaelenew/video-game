@@ -94,7 +94,8 @@ fn run(seed: u32) -> Ran {
             // is standing on the deck or it has been thrown or left.
             let lashed = w.cart.lashed & (1 << i) != 0;
             let all = out.beats[9].is_some();
-            if all && (!lashed || !w.cart.under_foot(p) || matches!(p.action, Action::HitStun { .. }))
+            if all
+                && (!lashed || !w.cart.under_foot(p) || matches!(p.action, Action::HitStun { .. }))
             {
                 out.thrown.push(format!("{t:.2} {}", NAMES[i]));
             }
@@ -160,8 +161,7 @@ fn run(seed: u32) -> Ran {
         for (k, yes) in happened.into_iter().enumerate() {
             if yes && out.beats[k].is_none() {
                 out.beats[k] = Some(frame);
-                out.lines
-                    .push(format!("{t:6.2}  == {} ==", BEATS[k]));
+                out.lines.push(format!("{t:6.2}  == {} ==", BEATS[k]));
             }
         }
     }
@@ -176,7 +176,10 @@ fn it_plays_itself() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(SHOWN);
     let mut faults = Vec::new();
-    for seed in SEEDS.into_iter().chain((!SEEDS.contains(&shown)).then_some(shown)) {
+    for seed in SEEDS
+        .into_iter()
+        .chain((!SEEDS.contains(&shown)).then_some(shown))
+    {
         let ran = run(seed);
         if seed == shown {
             println!("seed {seed}\n{}", ran.lines.join("\n"));
@@ -208,7 +211,9 @@ fn it_plays_itself() {
             }
         }
         if ran.off_uncracked {
-            faults.push(format!("seed {seed}: a plate came off that was never cracked"));
+            faults.push(format!(
+                "seed {seed}: a plate came off that was never cracked"
+            ));
         }
         if !ran.dead.is_empty() {
             faults.push(format!("seed {seed}: died: {:?}", ran.dead));
@@ -220,7 +225,11 @@ fn it_plays_itself() {
         if ran.beats[9].is_none_or(|f| f + 12 * 60 > LONG) {
             faults.push(format!("seed {seed}: the ride is shorter than 12 s"));
         }
-        assert_eq!(ran.checksum, run(seed).checksum, "seed {seed} is not twice the same");
+        assert_eq!(
+            ran.checksum,
+            run(seed).checksum,
+            "seed {seed} is not twice the same"
+        );
     }
     assert!(faults.is_empty(), "{}", faults.join("\n"));
 }

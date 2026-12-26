@@ -560,9 +560,8 @@ impl Crew {
 fn holds(w: &World, until: Until, opened: bool) -> bool {
     let l = &w.bred.live[0];
     let tail = Tail::of(l);
-    let open = |n: usize| {
-        tail.plate(n) == Plate::Off || tail.open(n) > Fx::ZERO || (n == PLATE && opened)
-    };
+    let open =
+        |n: usize| tail.plate(n) == Plate::Off || tail.open(n) > Fx::ZERO || (n == PLATE && opened);
     match until {
         Until::Done => false,
         Until::Burst => tail.doing() != Doing::Under,
@@ -839,7 +838,7 @@ impl Hand {
                 self.leap(JUMP_HELD);
             }
         }
-        if wide_flat_len(flat(p.pos.sub(self.last))) .raw() < dm(1).raw() / 2 {
+        if wide_flat_len(flat(p.pos.sub(self.last))).raw() < dm(1).raw() / 2 {
             self.stuck = self.stuck.saturating_add(1);
         } else {
             self.stuck = 0;
