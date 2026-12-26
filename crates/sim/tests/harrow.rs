@@ -96,9 +96,9 @@ fn walk(w: &mut World, line: &[P]) -> Result<u32, String> {
 
 #[test]
 fn every_mover_walks_the_camp() {
-    let arrive = (-70.0, 34.0);
+    let arrive = (-62.0, 24.0);
     let legs: [(&str, &[P]); 6] = [
-        ("road to the gate", &[(-62.0, 8.0), (-62.0, -36.0)]),
+        ("road to the gate", &[(-62.0, -36.0)]),
         ("to the camp", &[(-57.0, -8.0), (-46.0, -7.0)]),
         ("to the start", &[(-34.0, -1.0), (-23.0, 0.0)]),
         ("to the yard's end", &[(28.0, 0.0)]),
@@ -108,7 +108,7 @@ fn every_mover_walks_the_camp() {
         ),
         (
             "and back to the road",
-            &[(-20.0, 35.0), (-33.0, 24.0), (-57.0, 20.0), (-70.0, 34.0)],
+            &[(-20.0, 35.0), (-33.0, 24.0), (-57.0, 20.0), (-62.0, 24.0)],
         ),
     ];
     let mut failed = Vec::new();

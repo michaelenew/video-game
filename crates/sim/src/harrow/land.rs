@@ -63,9 +63,9 @@ const OUTER_UP: i32 = 200;
 /// Its last forty metres run straight at the doors.
 pub const ROAD: [(i32, i32, i32, i32); 9] = [
     (-6200, -4400, FLOOR, 500),
-    (-6200, 800, FLOOR, 400),
-    (-7000, 3400, FLOOR, 400),
-    (-9600, 4000, FLOOR, 400),
+    (-6200, 2400, FLOOR, 400),
+    (-7000, 3800, FLOOR, 400),
+    (-9600, 4200, FLOOR, 400),
     (-13000, 5200, 150, 400),
     (-15800, 5600, 500, 500),
     (-17800, 5800, 800, 500),
@@ -85,11 +85,13 @@ pub const STREAM: [(i32, i32, i32, i32); 7] = [
     (-16400, 8900, -540, 400),
 ];
 pub const STREAM_DEPTH: i32 = 60;
+/// How deep the fall's water lies: thin, so it keeps to its gully.
+pub const FALL_DEPTH: i32 = 15;
 /// **The fall**, out of the ridge to the right of the targets as the start
 /// line sees them: steeper than a body swims.
 pub const FALL: [(i32, i32, i32, i32); 4] = [
-    (5600, 7200, -450, 500),
-    (6300, 7900, -400, 200),
+    (5600, 7200, -450, 300),
+    (6300, 7900, -400, 150),
     (6700, 8500, 550, 100),
     (7600, 9600, 1000, 100),
 ];
@@ -164,7 +166,7 @@ pub fn land() -> Land {
             bed(&ROAD, true, None),
             bed(&SHORE, false, None),
             bed(&STREAM, false, Some(STREAM_DEPTH)),
-            bed(&FALL, false, Some(STREAM_DEPTH)),
+            bed(&FALL, false, Some(FALL_DEPTH)),
         ],
         vec![level],
         &MOUNDS,

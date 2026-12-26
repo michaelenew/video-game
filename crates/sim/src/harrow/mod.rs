@@ -116,9 +116,9 @@ pub struct Spot {
 
 /// Arriving: on the road where it turns straight at the doors, facing them.
 pub const ARRIVAL: Spot = Spot {
-    x: -7000,
-    z: 3400,
-    facing: -84,
+    x: -6200,
+    z: 2400,
+    facing: -90,
     radius: 300,
 };
 /// The teacher: behind the start, out of the runner's way, facing up the run.
