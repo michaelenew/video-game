@@ -25,6 +25,7 @@ mod arenas;
 mod bag;
 mod bake;
 mod bars;
+mod bear;
 mod beast;
 mod blades;
 mod brackenmaw;
@@ -437,6 +438,7 @@ fn assemble(app: &mut App) {
         .add_plugins(pod_stopgap::PodPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
+        .add_plugins(bear::BearPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)

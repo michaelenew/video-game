@@ -964,7 +964,10 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::Champion, 21) => Clip::ChampionRepel,
         (Class::Champion, 22) => Clip::ChampionThousandCuts,
         (Class::Champion, 23) => Clip::ChampionMeteor,
-        (Class::Champion, _) => Clip::ChampionHeavenPiercer,
+        (Class::Champion, 24) => Clip::ChampionHeavenPiercer,
+        // The Bear, his ability: the heaviest overhead he has, stretched to
+        // its frames.
+        (Class::Champion, _) => Clip::ChampionEarthbreaker,
         (Class::ShadowReaver, 0) => Clip::ReaverPoke,
         (Class::ShadowReaver, 1) => Clip::ReaverCommitted,
         (Class::ShadowReaver, 2) => Clip::ReaverSpecial,
