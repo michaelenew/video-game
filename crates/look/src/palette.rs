@@ -548,10 +548,10 @@ impl Palette {
     /// and stone low down.
     pub fn cut_earth(&self, down: Cut) -> [f32; 3] {
         match down {
-            Cut::Topsoil => self.surface([0.27, 0.19, 0.13]),
-            Cut::Earth => self.surface([0.45, 0.31, 0.21]),
+            Cut::Topsoil => self.surface([0.42, 0.30, 0.20]),
+            Cut::Earth => self.surface([0.66, 0.48, 0.32]),
             Cut::Stone => tint::mix(
-                self.surface([0.40, 0.34, 0.29]),
+                self.surface([0.60, 0.54, 0.47]),
                 self.of(Material::Rock),
                 0.35,
             ),

@@ -181,8 +181,10 @@ fn colour(
                 _ => Cut::Stone,
             };
             let c = palette_at(atlas, x, z, palettes).cut_earth(down);
-            let seed = (x * 7.0) as i32 as u32;
-            let k = 0.84 + 0.32 * crate::shapes::hash01(seed, (z * 7.0) as i32 as u32, row as u32);
+            // Over a metre and more, so it mottles rather than stripes.
+            let seed = (x / 1.7).round() as i32 as u32;
+            let at = (z / 1.7).round() as i32 as u32;
+            let k = 0.92 + 0.16 * crate::shapes::hash01(seed, at, row as u32);
             [c[0] * k, c[1] * k, c[2] * k]
         }
     };

@@ -29,8 +29,8 @@
 //!   the numbers of a hit).
 //!
 //! - `SHOT_REC=from,to,step SHOT_OUT=target/p` films at the game's own pace
-//!   however slowly it draws: every picture is one sixtieth of a second on
-//!   from the last, and every `step`th simulation frame from `from` to `to`
+//!   however slowly it draws: every picture is `step` sixtieths of a second
+//!   on from the last, and every `step`th simulation frame from `from` to `to`
 //!   is saved as `target/p_00123.png`. Unlike `SHOT_FILM` the picture is
 //!   never stopped, so the camera and effects move between saved frames as
 //!   they do in play.
@@ -115,8 +115,11 @@ impl Plugin for ShotPlugin {
             let mut n = spec.split(',').map(|x| x.trim().parse::<u32>().ok());
             if let (Some(Some(from)), Some(Some(to))) = (n.next(), n.next()) {
                 rig.rec = Some((from, to, n.next().flatten().unwrap_or(1).max(1)));
+                // As many frames a picture as are skipped, so none is drawn
+                // to be thrown away.
+                let step = rig.rec.map_or(1, |r| u64::from(r.2));
                 app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
-                    std::time::Duration::from_nanos(16_666_667),
+                    std::time::Duration::from_nanos(16_666_667 * step),
                 ));
             }
         }

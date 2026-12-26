@@ -23,9 +23,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use sim::Fx;
 use sim::heave::{self, Heave, Moving};
 
-/// How long a piece of an edge is at most, in metres. A plate's top is a plane
-/// but at a crossing, where it sags as it settles; this follows that.
-const PIECE: f32 = 1.25;
+/// How long a piece of an edge is at most, in metres, and how many rings a
+/// cell's top has between its rim and its middle: coarse where a plate's top
+/// is a plane, fine by a crossing, where it sags as it settles.
+const COARSE: (f32, usize) = (1.25, 1);
+const FINE: (f32, usize) = (0.6, 3);
+/// How far past a crossing's flat and its ease a plate's cells still sag.
+const SAGS: f32 = 14.0;
 /// How much of the line one mesh draws, in metres.
 const STRETCH: f32 = 18.0;
 /// How deep the dark topsoil goes down a side, and the earth under it.
@@ -182,6 +186,8 @@ pub struct Plan {
     pub plates: Vec<Plate>,
     /// The plate of each small cell that moves, by square.
     cells: HashMap<(i32, i32), u32>,
+    /// Which plates a crossing bends.
+    fine: Vec<bool>,
     /// The cells each mesh draws, west to east along the line.
     pub stretches: Vec<Vec<(i32, i32)>>,
 }
@@ -218,9 +224,19 @@ impl Plan {
                     .push((ix, iz));
             }
         }
+        let ease = metres(sim::tuning::heave_cross_ease()) as f32;
+        let fine = plates
+            .iter()
+            .map(|p| {
+                heave::crossings(line).iter().any(|c| {
+                    (p.along - c.at as f32 / 100.0).abs() < c.half as f32 / 100.0 + ease + SAGS
+                })
+            })
+            .collect();
         Plan {
             line,
             plates,
+            fine,
             cells,
             stretches: stretches.into_values().collect(),
         }
@@ -273,7 +289,7 @@ impl Plan {
                 }
                 let o = outline((ix, iz)).within(lo, hi);
                 if !o.ring.is_empty() {
-                    top(&o, &mut at, &mut indices);
+                    top(&o, COARSE, &mut at, &mut indices);
                 }
             }
         }
@@ -282,18 +298,18 @@ impl Plan {
 }
 
 /// The points round an outline's edge, its corners and the cuts of each edge.
-fn rim(o: &Outline) -> impl Iterator<Item = [f32; 2]> + '_ {
+fn rim(o: &Outline, piece: f32) -> impl Iterator<Item = [f32; 2]> + '_ {
     let n = o.ring.len();
     (0..n).flat_map(move |i| {
         let (p, q) = (o.ring[i], o.ring[(i + 1) % n]);
-        let pieces = pieces(p, q);
+        let pieces = pieces(p, q, piece);
         (0..pieces).map(move |k| between(p, q, k, pieces))
     })
 }
 
-fn pieces(p: [f64; 2], q: [f64; 2]) -> usize {
+fn pieces(p: [f64; 2], q: [f64; 2], piece: f32) -> usize {
     let long = (q[0] - p[0]).hypot(q[1] - p[1]) as f32;
-    ((long / PIECE - 1e-3).ceil() as usize).max(1)
+    ((long / piece - 1e-3).ceil() as usize).max(1)
 }
 
 fn between(p: [f64; 2], q: [f64; 2], k: usize, of: usize) -> [f32; 2] {
@@ -304,23 +320,32 @@ fn between(p: [f64; 2], q: [f64; 2], k: usize, of: usize) -> [f32; 2] {
     ]
 }
 
-/// A cell's top: its rim, a ring halfway in, and its middle.
-fn top(o: &Outline, at: &mut Vec<[f32; 2]>, indices: &mut Vec<u32>) {
+/// A cell's top: its rim, rings in from it, and its middle.
+fn top(o: &Outline, fineness: (f32, usize), at: &mut Vec<[f32; 2]>, indices: &mut Vec<u32>) {
+    let (piece, rings) = fineness;
     let m = o.middle();
     let m = [m[0] as f32, m[1] as f32];
     let first = at.len() as u32;
-    at.extend(rim(o));
+    at.extend(rim(o, piece));
     let n = at.len() as u32 - first;
-    for i in 0..n {
-        let p = at[(first + i) as usize];
-        at.push([(p[0] + m[0]) * 0.5, (p[1] + m[1]) * 0.5]);
+    for ring in 1..=rings {
+        let t = ring as f32 / (rings + 1) as f32;
+        for i in 0..n {
+            let p = at[(first + i) as usize];
+            at.push([p[0] + (m[0] - p[0]) * t, p[1] + (m[1] - p[1]) * t]);
+        }
     }
     at.push(m);
-    let c = first + 2 * n;
+    let c = first + (rings as u32 + 1) * n;
     for i in 0..n {
         let j = (i + 1) % n;
-        let (p, q, r, s) = (first + i, first + j, first + n + i, first + n + j);
-        indices.extend_from_slice(&[p, q, r, r, q, s, r, s, c]);
+        for ring in 0..rings as u32 {
+            let (p, q) = (first + ring * n + i, first + ring * n + j);
+            let (r, s) = (p + n, q + n);
+            indices.extend_from_slice(&[p, q, r, r, q, s]);
+        }
+        let last = first + rings as u32 * n;
+        indices.extend_from_slice(&[last + i, last + j, c]);
     }
 }
 
@@ -354,7 +379,12 @@ impl Sheet {
             let own = plan.plate_at(square);
             plates.push(own);
             let o = outline(square);
-            top(&o, &mut flat, &mut indices);
+            let fineness = if plan.fine[own as usize] {
+                FINE
+            } else {
+                COARSE
+            };
+            top(&o, fineness, &mut flat, &mut indices);
             parts.resize(flat.len(), Part::Top { own });
             let n = o.ring.len();
             for i in 0..n {
@@ -367,7 +397,7 @@ impl Sheet {
                     plates.push(over);
                 }
                 let (p, q) = (o.ring[i], o.ring[(i + 1) % n]);
-                let pieces = pieces(p, q);
+                let pieces = pieces(p, q, fineness.0);
                 let first = flat.len() as u32;
                 for k in 0..=pieces {
                     let point = between(p, q, k, pieces);
@@ -458,7 +488,7 @@ impl Sheet {
                     let (d, e) = if (p[0], p[2]) == (q[0], q[2]) {
                         (p, r)
                     } else {
-                        (r, q)
+                        (q, r)
                     };
                     [-(e[2] - d[2]), 0.0, e[0] - d[0]]
                 }

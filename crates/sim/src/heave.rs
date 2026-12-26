@@ -755,20 +755,20 @@ pub fn small_site(ix: i32, iz: i32) -> (Fx, Fx) {
 /// **A small cell the line will move**: the plate it is part of
 /// ([`Moving::id`]) and how far along the line that plate's middle is.
 #[derive(Clone, Copy, Debug)]
-pub struct Cell {
+pub struct Piece {
     pub plate: u32,
     pub along: Fx,
 }
 
 /// Small cell (`ix`, `iz`)'s part in line `line`: none if it never moves.
-pub fn cell(line: u8, ix: i32, iz: i32) -> Option<Cell> {
+pub fn cell(line: u8, ix: i32, iz: i32) -> Option<Piece> {
     let laid = LINES[line as usize - 1].laid();
     let (x, z) = site(ix as i64, iz as i64, 0);
     if !laid.near(x, z) {
         return None;
     }
     let plate = plate_under(line, laid, x, z);
-    plate.stands.map(|s| Cell {
+    plate.stands.map(|s| Piece {
         plate: plate.id,
         along: Fx::from_raw(s.at.s as i32),
     })
