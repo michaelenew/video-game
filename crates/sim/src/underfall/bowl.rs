@@ -2170,15 +2170,18 @@ pub(crate) fn hold_the_edge(w: &mut World) {
     if !super::is(w.arena) {
         return;
     }
-    let (ground, origin) = (w.terrain(), w.map_origin());
+    let origin = w.map_origin();
     for i in 0..w.present() {
         let was = w.players[i];
-        if was.health <= 0 || !ground.on_upper(was.pos) {
-            continue;
-        }
+        // The place first: nearly every frame it says no, and the ground is
+        // not asked for at all.
         let Some((x, z)) = past_the_edge(was.pos.add(origin)) else {
             continue;
         };
+        let ground = w.terrain();
+        if was.health <= 0 || !ground.on_upper(was.pos) {
+            continue;
+        }
         let mut stand = V3::new(x.sub(origin.x), was.pos.y, z.sub(origin.z));
         // Asked from the body's own height, so the upper land answers.
         stand.y = ground.relief_at(stand);
