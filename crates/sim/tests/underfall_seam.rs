@@ -593,6 +593,13 @@ fn apron(class: Option<Class>) -> World {
 
 /// Bottom to top: the frames of every leg, or the leg that failed.
 fn run_up(class: Option<Class>, early: i32) -> Result<Vec<(&'static str, u32)>, String> {
+    climbed(class, early).map(|(legs, _)| legs)
+}
+
+/// What was run, and the world as it is at the top.
+type Climbed = (Vec<(&'static str, u32)>, World);
+
+fn climbed(class: Option<Class>, early: i32) -> Result<Climbed, String> {
     let mut w = apron(class);
     let mut legs = Vec::new();
     for leg in WAY {
@@ -634,7 +641,76 @@ fn run_up(class: Option<Class>, early: i32) -> Result<Vec<(&'static str, u32)>, 
         assert_eq!(w.players[0].health, health, "{name} hurt");
         legs.push((name, frames));
     }
-    Ok(legs)
+    Ok((legs, w))
+}
+
+/// Walk to a point of the map over the grass: forward, a hop now and then,
+/// round what holds her. Never back down a hole.
+fn walk_on(w: &mut World, to: (i32, i32)) -> Result<(), String> {
+    let (mut best, mut since, mut aside) = (f32::MAX, 0u32, 0u32);
+    for frame in 0..60 * 600u32 {
+        let p = w.players[0].pos.add(w.map_origin());
+        let (dx, dz) = (to.0 as f32 - f(p.x), to.1 as f32 - f(p.z));
+        let d = dx.hypot(dz);
+        assert!(f(p.y) > 184.0, "fell, at {p:?}");
+        if d < 2.5 {
+            return Ok(());
+        }
+        if d < best - 0.5 {
+            (best, since) = (d, frame);
+        } else if frame - since > 120 && aside == 0 {
+            aside = 40;
+        }
+        if frame - since > 900 {
+            break;
+        }
+        let mut bits = Input::W;
+        if aside > 0 {
+            aside -= 1;
+            bits |= if (frame / 600) % 2 == 0 {
+                Input::A
+            } else {
+                Input::D
+            };
+        }
+        if frame % 90 == 89 {
+            bits |= Input::SPACE;
+        }
+        let to = local(w, V3::new(Fx::from_int(to.0), Fx::ZERO, Fx::from_int(to.1)));
+        let yaw = toward_of(w.players[0].pos, to);
+        w.advance([Input::looking_at(bits, yaw, 0), Input::new(0)]);
+    }
+    Err(format!(
+        "held at {:?} on the way to {to:?}",
+        w.players[0].pos
+    ))
+}
+
+/// **Out on the top, and on**: from where the climb lets her off to the camp,
+/// the mountain's foot and out by the east saddle.
+#[test]
+fn every_body_climbs_out_and_walks_the_bowl() {
+    let way = [
+        (-52, 592),
+        (-180, 585),
+        (-322, 575),
+        (-180, 585),
+        (-52, 592),
+        (-48, 535),
+        (-48, 470),
+        (10, 440),
+    ];
+    let trail = sim::underfall::bowl::TRAIL
+        .iter()
+        .rev()
+        .skip(5)
+        .map(|&(x, z)| (x / 100, z / 100));
+    for (name, class) in bodies() {
+        let (_, mut w) = climbed(class, 0).unwrap_or_else(|e| panic!("{name}: {e}"));
+        for to in way.into_iter().chain(trail.clone()).chain([(575, 338)]) {
+            walk_on(&mut w, to).unwrap_or_else(|e| panic!("{name}: {e}"));
+        }
+    }
 }
 
 /// A clean run of the whole climb by the Novice and every mover, timed; and

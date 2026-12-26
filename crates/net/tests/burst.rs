@@ -83,7 +83,11 @@ fn put(w: &mut World, i: usize, x: i32, z: i32) {
     let ground = w.terrain();
     let x = sim::arena::cm(x).sub(o.x);
     let z = sim::arena::cm(z).sub(o.z);
-    let y = ground.floor_below(V3::new(x, Fx::from_int(300), z));
+    let y = ground.floor_below(V3::new(
+        x,
+        Fx::from_int(300).min(ground.over_the_lower(x, z).y),
+        z,
+    ));
     w.players[i].pos = V3::new(x, y, z);
 }
 

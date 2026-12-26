@@ -3069,3 +3069,13 @@ The owner: "You can pr and merge this to main. It's much better than the current
 
 - **Creature 2b884b7b merged**. My gate of it joined to the line ac4df480: PASS, 913 s, 3,863 passed. The lead's page load on its own head: exit 0, the town and the menu looked at; the quarry itself was not looked at in the page. Skin: dark chipped horn on a pale belly, and on a plate pale means cracked and nothing else (I looked at the far picture: socket, cracked and whole are told apart at 25 m, better in sun than in shade). Roll: winds, lifts, turns belly-up across; a new test holds that it leaves no shelter under its arch; in ggrs_synctest with a crew. With an iron in it at the end of its line it stands and fights. Hunts after the roll's new look, won of 60, regular / never dodging: five flat 47 / 2, five on the ridge 28 / 4. Not done: sound; an iron does not tire it at the end of its line; nobody played it.
 - In my gate now: Underfall's bowl, 11a88f70, joined with this.
+
+## 2026-12-26 16:50 UTC — The bowl merged
+
+- **Underfall 11a88f70 merged** (with 1b326d4f, pictures and notes only): the place above the pit on the same map, 190 m up: ridges, the river from the north-west spring down the fall's hole, the climb coming out beside it, the trail over the east saddle, the cart's lane 324 by 40 m, the second hole over the wreck; Look's drawing of it (day above, the true pit through both holes). Also in it: surfaces drawn on their facing side only, everywhere; the intro film's code behind `--introfilm`. My gate of it joined with Creature's 2b884b7b on the line: PASS, 1,105 s, 3,878 passed. The lead's page: built from 11a88f70, opened in the pit and on the bowl, 0 errors, replay bit for bit. I looked at six of its pictures. Still wrong: the south-west slope (black undersides), the west floor nearly flat, bones like grey posts, no fighter's shadow on the page, the Dual mage can chain over the ridges, the quarrel no longer seen from the mountain's foot (test set to 0 of 20 by Creature), nobody new walked it.
+
+## 2026-12-26 17:10 UTC — The line is on main again; the intro's scene is paused
+
+- The owner: "Merge the working line to main". Pull request 252 merged 7bcccc61 as `c9a5ce0c`; main had nothing the line lacked.
+- The owner paused the intro's scene and set the next goal: the game up to the class choice, a gradual tutorial at the kingdom (no journey: you appear there), one small fast hunt, then the second click. Their words and my reading: `docs/world/first-hour/direction.md`.
+- Leads: Systems and Underfall work on it, two workers each. Engine, Creature and Look save what is in flight, offer what is finished and green, and park. Rig holds for walks of the new stretch.

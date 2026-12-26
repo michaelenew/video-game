@@ -3,9 +3,6 @@
 //! throat face on every box round it: the boxes there are rows 1 to 3 m deep,
 //! and a lit face each was a comb of ribs.
 //!
-//! - **The lip** ([`lip`]) starts on the solid ground's own edge, step for
-//!   step, so nobody stands on drawn air or walks on undrawn ground, and
-//!   slopes to the curve [`LIP_DEEP`] metres down.
 //! - **The wall** ([`wall`]) is beds and breaks several metres across, cut
 //!   only back into the rock, down past the roof's underside.
 //! - **The collar** under it turns back into the rock, over the ends of the
@@ -22,8 +19,7 @@ type P2 = [f32; 2];
 /// The great fall's lid and roof, in metres.
 const TOP: f32 = SHELF_TOP as f32;
 const UNDER: f32 = SHELF_UNDER as f32 - 0.3;
-/// How far down the lip reaches the curve, and where the wall begins.
-pub const LIP_DEEP: f32 = 3.5;
+/// Where the wall begins, metres down.
 const WALL_FROM: f32 = 3.0;
 /// The beds, from the top down, metres each.
 const BEDS: [f32; 8] = [6.0, 4.5, 8.0, 5.5, 9.0, 6.5, 8.0, 7.0];
@@ -207,52 +203,6 @@ fn quad(kit: &mut Kit, q: [Vec3; 4], turn: f32, c: [([f32; 3], f32); 4]) {
 fn mottle(x: f32, y: f32, z: f32) -> (f32, f32) {
     let tone = 0.2 + 0.6 * vnoise(SEED, (x + z) / 8.0, y / 6.0, 1);
     (tone, vnoise(SEED, (x - z) / 29.0, y / 15.0, 2))
-}
-
-/// **The lip under one stretch of the ground's open edge**, `a` to `b`, `n`
-/// the way out of the solid; `o` the mesh's origin. False, and nothing drawn,
-/// if the stretch is not this hole's.
-pub(super) fn lip(kit: &mut Kit, p: &Palette, a: P2, b: P2, n: P2, o: Vec3) -> bool {
-    let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-    if mid[1] < 490.0 || nearest(mid[0], mid[1]).1 > REACH {
-        return false;
-    }
-    let column = |q: P2| {
-        let (w, _) = nearest(q[0], q[1]);
-        let wob = vnoise(SEED, q[0] / 2.9, q[1] / 2.9, 3);
-        let at = |f: f32, drop: f32| {
-            Vec3::new(
-                q[0] + (w[0] - q[0]) * f - o.x,
-                TOP - drop - o.y,
-                q[1] + (w[1] - q[1]) * f - o.z,
-            )
-        };
-        // The last row a hand behind the wall that overlaps it.
-        let mut foot = at(1.0, LIP_DEEP);
-        foot.x -= n[0] * 0.15;
-        foot.z -= n[1] * 0.15;
-        // The middle row under the top metre and a half: nearer the ground
-        // than that, nothing stands out over air.
-        [at(0.0, 0.0), at(0.4 + 0.3 * wob, 1.6 + 0.9 * wob), foot]
-    };
-    let (ca, cb) = (column(a), column(b));
-    // Along the stretch and down, against the way out of the solid.
-    let turn = ((b[1] - a[1]) * n[0] - (b[0] - a[0]) * n[1]).signum();
-    let (tone, stain) = mottle(mid[0], TOP, mid[1]);
-    // The top row is the summit's own rock, as the ground beside it is; the
-    // one under it goes over to the wall's.
-    let top = look::summit::rock(p, 0.15 + 0.3 * tone);
-    for j in 0..2 {
-        let q = [ca[j], cb[j], cb[j + 1], ca[j + 1]];
-        let c = if j == 0 {
-            [(top, 1.0); 4]
-        } else {
-            let under = |v: Vec3| rock(p, v.y + o.y, tone * 0.7, stain);
-            [(top, 1.0), (top, 1.0), under(q[2]), under(q[3])]
-        };
-        quad(kit, q, turn, c);
-    }
-    true
 }
 
 /// **The wall and its collar**, into the lid's body; `o` the mesh's origin.
@@ -471,7 +421,7 @@ mod tests {
                 assert!(d < 0.6, "edge {i} of the table: {d} m off the wall");
             }
         }
-        let top = summit::Top::new();
+        let top = summit::Top::of(sim::underfall::layout::ROOF_TOP as f32);
         let edges = top.edges();
         let (mut over, mut under) = (0.0f32, 0.0f32);
         let mut ours = Vec::new();

@@ -40,9 +40,7 @@ fn start() -> World {
     assert!(w.meadow.on);
     for (i, x) in [(0, -2), (1, 2)] {
         let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(260));
-        let y = w
-            .terrain()
-            .floor_below(sim::V3::new(x, sim::Fx::from_int(1000), z));
+        let y = w.terrain().floor_below(w.terrain().over_the_lower(x, z));
         w.players[i].pos = sim::V3::new(x, y, z);
     }
     w

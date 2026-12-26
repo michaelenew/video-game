@@ -1,0 +1,274 @@
+From 9b16ddb15a2171fd9b7006a9dfe9688ba80b3e8a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:57:09 +0000
+Subject: [PATCH] WIP, not seen in the game: a haul out of the water, and a
+ swim stroke that holds the water
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8Z1XjTGPW9Qxo2SX8hh
+---
+ crates/view/src/ledge.rs   | 86 ++++++++++++++++++++++++++++++++++++++
+ crates/view/src/play.rs    | 11 +++++
+ crates/view/src/swim.rs    | 22 ++++++----
+ crates/view/tests/ledge.rs | 51 ++++++++++++++++++++++
+ crates/view/tests/swim.rs  | 18 ++++++++
+ 5 files changed, 180 insertions(+), 8 deletions(-)
+
+diff --git a/crates/view/src/ledge.rs b/crates/view/src/ledge.rs
+index 5654480a..60133658 100644
+--- a/crates/view/src/ledge.rs
++++ b/crates/view/src/ledge.rs
+@@ -348,6 +348,92 @@ fn move_shoulders(pose: &mut Pose, skeleton: &Skeleton, to: V3) {
+     }
+ }
+ 
++/// The haul's shape at its turns: how far through it, the shoulders over the
++/// lip and past it (metres; below nought is the water's side), how far the
++/// trunk leans, how far the right knee has come over, and how far the left
++/// still kicks.
++#[rustfmt::skip]
++const HAUL: [(f32, [f32; 5]); 5] = [
++    // The hands slap on to the bank, the body still low in the water.
++    (0.00, [-0.16, -0.30, 14.0, 0.0, 1.0]),
++    // The pull: elbows out and bent, the chin over the lip.
++    (0.25, [ 0.02, -0.25, 24.0, 0.0, 0.8]),
++    // The press: the arms straight under her, the chest up over the bank.
++    (0.55, [ 0.44, -0.06, 34.0, 0.15, 0.0]),
++    // A knee over, the weight going forward on to it.
++    (0.74, [ 0.46,  0.14, 50.0, 1.0, 0.0]),
++    // Pushing up off it: the stand is blended in from here.
++    (1.00, [ 0.80,  0.30, 30.0, 0.6, 0.0]),
++];
++
++/// The share of the haul over which she comes up on to her feet, and over
++/// which her hands leave the bank.
++const STANDING: (f32, f32) = (0.72, 1.0);
++const LETTING_GO: (f32, f32) = (0.74, 0.90);
++
++fn eased(t: f32, (from, to): (f32, f32)) -> f32 {
++    let k = ((t - from) / (to - from)).clamp(0.0, 1.0);
++    k * k * (3.0 - 2.0 * k)
++}
++
++fn haul_at(t: f32) -> [f32; 5] {
++    let i = HAUL.iter().rposition(|k| k.0 <= t).unwrap_or(0);
++    let (a, b) = (HAUL[i], HAUL[(i + 1).min(HAUL.len() - 1)]);
++    let k = eased(t, (a.0, b.0.max(a.0 + 1e-3)));
++    std::array::from_fn(|c| a.1[c] + (b.1[c] - a.1[c]) * k)
++}
++
++/// **Out of the water on to a bank** (`sim::state::Grip::Out`): a haul, not
++/// the ledge's climb. The hands on the lip, the chest up over them, a knee
++/// over, and up to stand in `stood`. `t` is how far through the simulation's
++/// own climb she is, nought to one.
++///
++/// The simulation lifts her feet straight up the face and then carries them
++/// in over the top, so the lip comes down to her and goes back under her:
++/// everything here is placed against the lip as it is now, and the legs hang
++/// below it wherever that leaves them.
++pub fn haul(stood: Pose, class: sim::Class, rim: &Rim, t: f32) -> Pose {
++    let t = t.clamp(0.0, 1.0);
++    let skeleton = skeleton_for(class);
++    let lip = rim.at(0.0);
++    let [over, past, lean, knee, kick] = haul_at(t);
++    // The left leg beats once or twice as it is dragged up.
++    let beat = (t * 22.0).sin() * kick;
++    let thigh = |to: f32| lean * 0.8 + (to - lean * 0.8) * knee;
++    let mut pose = Pose::rest()
++        .root(lean * 0.6, 0.0, -7.0 * knee)
++        .spine(lean * 0.4, 0.0, 4.0 * knee)
++        .chest(0.0, 0.0, 4.0 * knee)
++        .head(-lean * 0.75, 0.0, 0.0)
++        .hip_l(lean * 0.8 + 14.0 * beat, 6.0, 0.0)
++        .knee_l(22.0 + 20.0 * beat.abs() + 14.0 * knee)
++        .hip_r(thigh(104.0) - 14.0 * beat, 6.0 + 34.0 * knee, 0.0)
++        .knee_r(26.0 + 98.0 * knee + 16.0 * beat.abs())
++        .ankles(30.0, 0.0, 0.0);
++    move_shoulders(&mut pose, &skeleton, [lip[0], lip[1] + over, lip[2] + past]);
++    let pose = pose.clamped(&skeleton);
++    let pose = pose.blend(&crate::play::same_reading(stood, &pose), eased(t, STANDING));
++
++    let hands = 1.0 - eased(t, LETTING_GO);
++    if hands <= 0.0 {
++        return pose;
++    }
++    let skin = solve(&skeleton, &pose);
++    let half =
++        (skin.origin[Joint::ArmL.index()][0] - skin.origin[Joint::ArmR.index()][0]).abs() * 0.5;
++    let mut held = pose;
++    for left in [true, false] {
++        let [upper, _, _] = arm_of(left);
++        let side = skin.origin[upper.index()][0].signum();
++        let x = side * (half + 0.08);
++        let inward = rim.inward(x);
++        let palm = math::add(rim.palm(x, 0.0), math::scale(inward, 0.06));
++        let fingers = math::normalize_or([inward[0], -0.1, inward[2]], [0.0, 0.0, 1.0]);
++        lay_hand(&mut held, &skeleton, left, side, palm, fingers);
++    }
++    pose.blend(&crate::play::same_reading(held, &pose), hands)
++}
++
+ /// **`base` with its hands on `rim`** and its body hung from them.
+ ///
+ /// `along` is how fast she is going across the edge (to her `+x`), and `time`
+diff --git a/crates/view/src/play.rs b/crates/view/src/play.rs
+index 486d828f..90d07841 100644
+--- a/crates/view/src/play.rs
++++ b/crates/view/src/play.rs
+@@ -678,6 +678,17 @@ pub fn pose_for(input: PoseInput) -> Pose {
+     // collarbones move the shoulders, and the hands are solved from where
+     // they end up.
+     match input.ledge {
++        // Out of the water is a haul of its own.
++        Some(crate::interp::Hold {
++            grip: sim::state::Grip::Out,
++            rim: Some(rim),
++            length,
++            time,
++            ..
++        }) if input.action == Action::Free && input.health > 0 => {
++            let stood = Clip::LedgeClimb.at(Clip::LedgeClimb.length() as u32 - 1);
++            crate::ledge::haul(stood, input.class, &rim, time / length.max(1) as f32)
++        }
+         Some(crate::interp::Hold {
+             rim: Some(rim),
+             along,
+diff --git a/crates/view/src/swim.rs b/crates/view/src/swim.rs
+index ef589e78..430d8d81 100644
+--- a/crates/view/src/swim.rs
++++ b/crates/view/src/swim.rs
+@@ -25,7 +25,7 @@ use crate::skeleton::{Joint, solve};
+ const TREAD_FRAMES: u32 = 96;
+ 
+ /// Beats of the legs to one stroke of the arms.
+-const KICKS: f32 = 2.0;
++const KICKS: f32 = 3.0;
+ 
+ /// The speeds, in metres a second, between which treading turns into the
+ /// crawl. Wide, so that a swimmer starting and stopping eases over the whole
+@@ -37,15 +37,21 @@ const GOING: (f32, f32) = (0.3, 3.5);
+ type Key = (f32, V3, V3);
+ 
+ /// The right hand's path over one stroke. Nought is the hand going in, ahead.
+-const STROKE: [Key; 8] = [
++///
++/// **The hand holds the water while the body passes it**: from the catch to
++/// the push it goes back as far as the swimmer goes on
++/// (`tuning::water_stroke` a stroke), so a long glide and a quick pull.
++const STROKE: [Key; 9] = [
+     // In, and reaching.
+-    (0.00, [0.04, -0.02, 0.50], [0.8, 0.5, 0.0]),
++    (0.00, [0.04, -0.02, 0.48], [0.8, 0.5, 0.0]),
++    // Long ahead while the other arm comes over: the glide.
++    (0.12, [0.02, -0.21, 0.51], [0.9, 0.4, 0.0]),
+     // The catch: down, the elbow staying high.
+-    (0.14, [0.02, -0.20, 0.44], [1.0, 0.2, 0.0]),
++    (0.22, [0.02, -0.25, 0.45], [1.0, 0.2, 0.0]),
+     // The pull, under the chest.
+-    (0.29, [-0.04, -0.40, 0.14], [1.0, -0.1, -0.1]),
++    (0.32, [-0.04, -0.41, 0.08], [1.0, -0.1, -0.1]),
+     // The push, past the hip.
+-    (0.43, [0.08, -0.30, -0.26], [0.7, 0.1, -0.7]),
++    (0.42, [0.08, -0.31, -0.30], [0.7, 0.1, -0.7]),
+     // Out of the water, elbow first.
+     (0.54, [0.24, -0.02, -0.30], [0.5, 0.7, -0.6]),
+     // Over the water, out to the side, the hand under the elbow.
+@@ -141,8 +147,8 @@ fn drawn(input: &PoseInput, idle: bool) -> Pose {
+     );
+     // Treading: the legs go round in turn, knees apart. Under way: they trail
+     // level behind and beat.
+-    let thigh = |side: f32| mix(32.0 + 17.0 * side * s, -24.0 + 9.0 * side * kick, m);
+-    let knee = |side: f32| mix(74.0 + 23.0 * side * c, 8.0 + 11.0 * (1.0 - side * kick), m);
++    let thigh = |side: f32| mix(32.0 + 17.0 * side * s, -24.0 + 5.0 * side * kick, m);
++    let knee = |side: f32| mix(74.0 + 23.0 * side * c, 8.0 + 7.0 * (1.0 - side * kick), m);
+     let mut pose = Pose::rest()
+         .hips(0.0, hips_y - hip, mix(0.0, -0.24, m))
+         // Twist at the hips is the roll about the body's own length: the
+diff --git a/crates/view/tests/ledge.rs b/crates/view/tests/ledge.rs
+index 224d98c1..9bc03fed 100644
+--- a/crates/view/tests/ledge.rs
++++ b/crates/view/tests/ledge.rs
+@@ -265,3 +265,54 @@ fn a_shuffle_goes_hand_over_hand_with_one_palm_always_on_the_edge() {
+     }
+     assert!(went > 100, "only {went} frames shuffled");
+ }
++
++/// **The haul out of the water** (`view::ledge::haul`), against a bank that
++/// moves as the simulation moves it -- down to her feet, then back under
++/// them: the palms are on the lip while she pulls and presses, no joint
++/// jumps at the shortest climb a bank of that height takes, and she ends
++/// standing.
++#[test]
++fn a_haul_out_of_the_water_keeps_its_hands_on_the_bank_and_ends_standing() {
++    let (rise, forward, frames) = (1.6_f32, 0.42_f32, 15);
++    let rising = t::ledge_climb_rise().to_f32_for_render();
++    let stood = view::Clip::LedgeClimb.at(view::Clip::LedgeClimb.length() as u32 - 1);
++    for class in CLASSES {
++        let skeleton = skeleton_for(class);
++        let mut last: Option<view::skeleton::Skin> = None;
++        for k in 0..=frames {
++            let u = k as f32 / frames as f32;
++            let up = rise * (1.0 - u / rising).max(0.0);
++            let over = forward * (1.0 - ((u - rising) / (1.0 - rising)).clamp(0.0, 1.0));
++            let rim = view::ledge::Rim::straight(over, up);
++            let body = solve(&skeleton, &view::ledge::haul(stood, class, &rim, u));
++            if (0.15..0.70).contains(&u) {
++                for hand in [Joint::HandL, Joint::HandR] {
++                    let i = hand.index();
++                    let along = body.rot[i].rotate(skeleton.bone(hand).axis);
++                    let palm = add(
++                        body.origin[i],
++                        scale(along, skeleton.bone(hand).length * 0.5),
++                    );
++                    let off = (palm[1] - up).hypot(palm[2] - over - 0.08);
++                    assert!(
++                        off < 0.14,
++                        "{class:?} at {u:.2}: a palm {off:.2} m off the lip"
++                    );
++                }
++            }
++            if let Some(was) = &last {
++                let hips = Joint::Root.index();
++                let step = length(view::math::sub(body.origin[hips], was.origin[hips]));
++                assert!(
++                    step < 0.35,
++                    "{class:?} at {u:.2}: the hips jump {step:.2} m"
++                );
++            }
++            last = Some(body);
++        }
++        let end = last.unwrap();
++        let standing = solve(&skeleton, &stood);
++        let head = Joint::Head.index();
++        assert!(length(view::math::sub(end.origin[head], standing.origin[head])) < 0.05);
++    }
++}
+diff --git a/crates/view/tests/swim.rs b/crates/view/tests/swim.rs
+index 99b60b3f..79eca720 100644
+--- a/crates/view/tests/swim.rs
++++ b/crates/view/tests/swim.rs
+@@ -870,3 +870,21 @@ fn a_body_only_just_in_is_not_yet_drawn_swimming() {
+     w.players[0].pos.y = up(0.3);
+     assert!(view::interpolate(&w, &w, 1.0).players[0].afloat);
+ }
++
++/// From the catch to the push the hand stays where it is in the water while
++/// the body goes on past it: a stroke is `water_stroke` of way.
++#[test]
++fn the_pulling_hand_holds_the_water() {
++    let stroke = sim::tuning::water_stroke().to_f32_for_render();
++    for class in [Class::Champion, Class::ShadowReaver, Class::DualMage] {
++        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
++        for i in 0..=20 {
++            let u = 0.22 + 0.01 * i as f32;
++            let body = skin(crawling(class, u));
++            let z = body.origin[view::Joint::HandR.index()][2] + stroke * u;
++            (lo, hi) = (lo.min(z), hi.max(z));
++        }
++        // The pull is 0.8 m of way; under a third of it slips.
++        assert!(hi - lo < 0.26, "{class:?}: the hand slips {:.2} m", hi - lo);
++    }
++}
+-- 
+2.43.0
+

@@ -431,6 +431,7 @@ pub fn place(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut transforms: Query<&mut Transform>,
     mut seen: Query<&mut Visibility>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let Some(mut waders) = waders else { return };
     let show = |seen: &mut Query<&mut Visibility>, e: Entity, on: bool| {
@@ -445,7 +446,8 @@ pub fn place(
             }
         }
     };
-    let (Some(pack), true) = (sim.cur.pack, draws(sim.cur.critters.species)) else {
+    let here = draws(sim.cur.critters.species) && !storey.bowl();
+    let (Some(pack), true) = (sim.cur.pack, here) else {
         for slot in &mut waders.slots {
             slot.far = None;
             for e in slot.bodies.iter().flatten() {

@@ -447,7 +447,7 @@ pub fn tiles(
         if band == Band::Mid {
             entry.class = class;
         }
-        let mesh = build(&tufts, band, &ground, &palette, corner, scale);
+        let mesh = build(&tufts, band, &ground, &palette, corner, scale, &|_| None);
         let k = usize::from(band == Band::Mid);
         let vertices = mesh.count_vertices();
         cover.triangles[k] += vertices / 3;
@@ -544,6 +544,50 @@ impl Buffers {
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normal)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colour)
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
+    }
+}
+
+/// **A place's own flower**: five or six petals round a darker middle, each
+/// head tilted its own way, and a few still closed.
+fn own_flower(b: &mut Buffers, t: &Tuft, top: Vec3, head: [f32; 3]) {
+    let h = |salt: i32| cover::hash(t.seed as i32, salt, 79);
+    let lean = h(1) * std::f32::consts::TAU;
+    let tip = 0.65 * h(2);
+    let axis = Vec3::new(lean.cos() * tip, 1.0, lean.sin() * tip).normalize();
+    let u = axis.cross(Vec3::Z).normalize_or(Vec3::X);
+    let v = axis.cross(u);
+    let closed = h(3) < 0.16;
+    let r = (0.07 + 0.035 * t.size) * (0.8 + 0.4 * h(4)) * if closed { 0.55 } else { 1.0 };
+    let lift = if closed { 1.9 } else { 0.18 + 0.3 * h(5) };
+    let petals = 5 + usize::from(h(6) > 0.5);
+    let step = std::f32::consts::TAU / petals as f32;
+    let n = Vec3::Y;
+    let at =
+        |a: f32, out: f32, up: f32| top + (u * a.cos() + v * a.sin()) * out * r + axis * up * r;
+    for p in 0..petals {
+        let a = t.yaw + p as f32 * step;
+        let root = at(a, 0.0, 0.0);
+        let (left, right) = (
+            at(a - 0.42 * step, 0.72, lift * 0.6),
+            at(a + 0.42 * step, 0.72, lift * 0.6),
+        );
+        let end = at(a, 1.0, lift);
+        for point in [root, left, right, left, end, right] {
+            b.vertex(point, n, head, 1.0, 0.0);
+        }
+    }
+    if !closed {
+        let heart = cover::heart(head);
+        for p in 0..5 {
+            let a = p as f32 * std::f32::consts::TAU / 5.0;
+            for point in [
+                at(0.0, 0.0, 0.2),
+                at(a, 0.3, 0.14),
+                at(a + std::f32::consts::TAU / 5.0, 0.3, 0.14),
+            ] {
+                b.vertex(point, n, heart, 1.0, 0.0);
+            }
+        }
     }
 }
 
@@ -794,13 +838,18 @@ fn card(b: &mut Buffers, k: &Blade, yaw: f32) {
 
 /// **A tile's tufts as one mesh**: every blade or card, its vertices relative
 /// to the tile's corner.
-fn build(
+/// A tuft's own colours, root, tip and flower's head, for a place that does
+/// not take the pit's field's (`crate::bowl_grass`).
+pub(crate) type Own<'a> = &'a dyn Fn(&Tuft) -> Option<[[f32; 3]; 3]>;
+
+pub(crate) fn build(
     tufts: &[Tuft],
     band: Band,
     ground: &dyn Ground,
     palette: &look::Palette,
     corner: Vec3,
     scale: f32,
+    own: Own,
 ) -> Mesh {
     let guess: usize = tufts
         .iter()
@@ -812,11 +861,17 @@ fn build(
         let y = ground.height(t.x, t.z);
         let foot = Vec3::new(t.x - corner.x, y - 0.015, t.z - corner.z);
         b.start(foot.x, foot.z, cover::hash(t.seed as i32, 11, 33));
-        let h = cover::height(t);
+        let mine = own(t);
+        // A place's own flowers stand taller and are drawn whole (`Own`).
+        let owned = t.kind == Kind::Flower && mine.is_some();
+        let h = cover::height(t) * if owned { 1.5 } else { 1.0 };
         if ground_kind(&mut b, t, palette, foot) {
             continue;
         }
-        let (root_c, tip_c) = cover::blade(palette, t.kind, t.damp, t.tone);
+        let (root_c, tip_c) = match mine {
+            Some([root, tip, _]) => (root, tip),
+            None => cover::blade(palette, t.kind, t.damp, t.tone),
+        };
         // Far cards: the tip not far from the root, a tuft among tufts and
         // not a lit pyramid.
         let (root_c, tip_c) = if band == Band::Mid {
@@ -876,8 +931,15 @@ fn build(
         }
         // A flower's head: a few petals on the stem's tip, in a colour of
         // the palette's bloom.
-        if t.kind == Kind::Flower && matches!(band, Band::Near | Band::Dense) {
-            let head = cover::bloom(palette, t.seed, t.tone);
+        if owned && matches!(band, Band::Near | Band::Dense) {
+            own_flower(
+                &mut b,
+                t,
+                foot + Vec3::new(0.0, h, 0.0),
+                mine.map_or([1.0; 3], |c| c[2]),
+            );
+        } else if t.kind == Kind::Flower && matches!(band, Band::Near | Band::Dense) {
+            let head = mine.map_or_else(|| cover::bloom(palette, t.seed, t.tone), |c| c[2]);
             let top = foot + Vec3::new(0.0, h, 0.0);
             let petals = 5;
             for p in 0..petals {

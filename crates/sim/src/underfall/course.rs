@@ -49,9 +49,6 @@
 //!    spring makes them; and **the bare stones** ([`Tier::Lip`]),
 //!    [`ABSURD_RISE`] apart, that no jump of any class makes.
 //!
-//! The lid's own lit crystal and dark twin ([`lip_crystals`]) stand on the
-//! notch's shoulders, seen from the Lip.
-//!
 //! **Level data, no I/O, nothing in the snapshot**: every number is a knob in
 //! centimetres, the table is made by the integer rule below, and
 //! `tests/underfall_course.rs` walks it. The foot's routes are found by
@@ -261,12 +258,8 @@ pub const FLOAT_R: (i32, i32) = (230, 160);
 pub const FLOAT_DEEP: (i32, i32) = (260, 160);
 /// The lane the floating stones and the bare ones climb: the notch's mouth.
 pub const NOTCH_LANE: ((i32, i32), (i32, i32)) = ((-2800, 2600), (55400, 58100));
-/// The lid's top over the notch, and where the lit crystal and its twin stand
-/// on it: the notch's two shoulders.
+/// The lid's top over the notch.
 pub const LID_TOP: i32 = 19000;
-pub const SHOULDERS: [(i32, i32); 2] = [(-2150, 58200), (2150, 58200)];
-pub const CRYSTAL_BASE: i32 = 300;
-pub const CRYSTAL_TALL: i32 = 3600;
 
 // ---------------------------------------------------------------------------
 // What a stand is
@@ -2244,31 +2237,8 @@ pub fn footprint() -> (i32, i32, i32, i32) {
     )
 }
 
-/// **The lit crystal and its dark twin on the lid's edge**, the thing seen
-/// from the Lip: two spires on the notch's two shoulders, a lit crystal to the
-/// west and a rock to the east (`Material::Crystal`, `Material::Rock`; how
-/// dark the twin is is the Look lead's).
-pub fn lip_crystals() -> [Solid; 2] {
-    let c = |v: i32| crate::arena::cm(v);
-    let spire = |at: (i32, i32), material| {
-        Solid::round(
-            c(at.0),
-            c(at.1),
-            c(LID_TOP),
-            c(LID_TOP + CRYSTAL_TALL),
-            c(CRYSTAL_BASE),
-            c(CRYSTAL_BASE / 5),
-            material,
-        )
-    };
-    [
-        spire(SHOULDERS[0], Material::Crystal),
-        spire(SHOULDERS[1], Material::Rock),
-    ]
-}
-
 /// **The course's solids**, for the plan: every stand that is not a bobbing
-/// one, the lookout's crystal and its twin, and the lip's crystals.
+/// one, and the lookout's crystal and its twin.
 pub fn solids() -> Vec<Solid> {
     let course = course();
     let mut out: Vec<Solid> = course
@@ -2298,7 +2268,6 @@ pub fn solids() -> Vec<Solid> {
             material,
         ));
     }
-    out.extend(lip_crystals());
     // The first step's lips (`seam::LIPS`): parts of its boulder, not stands
     // of the way.
     if super::seam::LAID {

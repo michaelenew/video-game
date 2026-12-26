@@ -39,6 +39,7 @@ use crate::greatfall::Falling;
 use crate::ink::InkMaterial;
 use crate::lightwell::Light;
 use crate::paint::Paint;
+use crate::river::River;
 use crate::still::SkinMaterial;
 use crate::swing::SwingMaterial;
 
@@ -66,6 +67,7 @@ impl Plugin for WarmPlugin {
                 prime::<Brushwork>,
                 prime::<Light>,
                 prime::<Falling>,
+                prime::<River>,
                 retire,
             )
                 .before(bevy::render::view::VisibilitySystems::CheckVisibility),
@@ -192,6 +194,10 @@ impl Warm for Light {
 
 /// One form: cut out, both sides.
 impl Warm for Falling {
+    fn key(&self, _h: &mut DefaultHasher) {}
+}
+
+impl Warm for River {
     fn key(&self, _h: &mut DefaultHasher) {}
 }
 

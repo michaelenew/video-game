@@ -201,6 +201,7 @@ pub fn said_no(n: NoSalve) -> &'static str {
 #[allow(clippy::type_complexity)]
 pub fn place(
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     time: Res<Time>,
     shapes: Option<Res<Shapes>>,
     mut lying: Query<
@@ -226,7 +227,7 @@ pub fn place(
     let Some(shapes) = shapes else {
         return;
     };
-    let ground = if sim.camp.is_some() {
+    let ground = if sim.camp.is_some() && !storey.bowl() {
         sim::wreck::ground(&sim.cur)
     } else {
         Vec::new()
@@ -352,6 +353,7 @@ fn kit_line(kit: sim::salvage::Carry, both: bool) -> String {
 /// The wagon's cue and the last thing that happened; in dev mode, the kit.
 pub fn update_text(
     sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
     mut text: Query<&mut Text, (With<KitText>, Without<OfferText>)>,
     mut offer: Query<(&mut Text, &mut Visibility), With<OfferText>>,
 ) {
@@ -375,8 +377,8 @@ pub fn update_text(
     let Ok(mut t) = text.single_mut() else {
         return;
     };
-    let Some(c) = sim.camp.as_ref() else {
-        // Another game is open: nothing of the recruit's is left up.
+    let Some(c) = sim.camp.as_ref().filter(|_| !storey.bowl()) else {
+        // Another game is open, or the eye is over the bowl: nothing of the recruit's is left up.
         if !t.0.is_empty() {
             *t = Text::new("");
         }

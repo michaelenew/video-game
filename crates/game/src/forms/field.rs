@@ -34,10 +34,6 @@ pub enum Thing {
     Cut,
     /// A ledge winding up the peg.
     Ledge,
-    /// The dark twin of the lid's crystal.
-    Twin,
-    /// The lid's lit crystal: drawn by `crate::crystal`, unlit.
-    Lit,
 }
 
 /// A solid of `parts`, told apart as the Shelf made it.
@@ -80,7 +76,6 @@ fn lumps() -> &'static [(Solid, Thing)] {
             .filter(|s| matches!(s.shape, Shape::Round { .. }))
             .map(|s| (s, told(&s)))
             .chain(peg_solids())
-            .chain(lip_solids())
             .collect()
     })
 }
@@ -111,12 +106,6 @@ fn peg_solids() -> Vec<(Solid, Thing)> {
 /// rock under one, which stands on the lid where a ledge hangs?
 fn of_the_flight(s: &Solid) -> bool {
     matches!(s.shape, Shape::Turned { .. }) && (s.material == Material::Stone || cone(s).foot < TOP)
-}
-
-/// The lit crystal and its dark twin on the lid's edge.
-fn lip_solids() -> [(Solid, Thing); 2] {
-    let [a, b] = sim::underfall::course::lip_crystals();
-    [(a, Thing::Lit), (b, Thing::Twin)]
 }
 
 /// **Is this solid one of the lid's own, and what is it?** (The Underfall's
@@ -175,14 +164,6 @@ fn seed_at(c: &Cone) -> u32 {
     super::seed_of(Vec3::new(c.x, c.top, c.z), Vec3::ZERO)
 }
 
-/// Does what is drawn stand on the lid and so hide from under it? The two
-/// crystals are seen from the Lip, far below.
-pub fn under_the_lid(thing: Thing) -> bool {
-    !matches!(thing, Thing::Lit | Thing::Twin)
-}
-
-/// **A lump drawn**, about its middle: the mesh that casts shadows and the
-/// soft things that do not.
 pub fn draw(thing: Thing, s: &Solid, p: &Palette) -> (Mesh, Option<Mesh>) {
     let c = cone(s);
     let mut kit = Kit::new();
@@ -194,9 +175,6 @@ pub fn draw(thing: Thing, s: &Solid, p: &Palette) -> (Mesh, Option<Mesh>) {
         Thing::Trunk => trunk(&mut kit, &c, p),
         Thing::Cut => cut(&mut kit, &mut soft, &c, p),
         Thing::Ledge => ledge(&mut kit, s, p),
-        Thing::Twin => spire(&mut kit, &c, |t, f| look::summit::dark_glass(p, t, f)),
-        // Drawn unlit, by `crate::crystal`.
-        Thing::Lit => {}
     }
     let soft = (!soft.is_empty()).then(|| soft.build());
     (kit.build(), soft)
@@ -722,74 +700,6 @@ fn ledge(kit: &mut Kit, s: &Solid, p: &Palette) {
     kit.keep(&mesh, Transform::IDENTITY);
 }
 
-/// **A crystal spire**, the lid's lit one or its dark twin: a six-sided
-/// shaft following the solid's cone to a point at its top, and lesser points
-/// broken out round its foot. `colour` is of how far up (0..1) and how much
-/// the facet is turned to the light (0..1).
-pub fn spire(kit: &mut Kit, c: &Cone, colour: impl Fn(f32, f32) -> [f32; 3]) {
-    let seed = seed_at(c);
-    let k = |a: usize, b: u32| hash01(seed, a as u32, 350 + b);
-    const ROWS: [f32; 6] = [0.0, 0.2, 0.42, 0.63, 0.82, 0.93];
-    let tall = c.top - c.foot;
-    let light = Vec3::new(0.4, 0.5, -0.6).normalize();
-    let bearing = |i: usize| {
-        let i = i % 6;
-        TAU * (i as f32 + 0.3 * (k(i, 0) - 0.5)) / 6.0
-    };
-    let point = |j: usize, i: usize| {
-        let y = c.foot + tall * ROWS[j];
-        let step = if j == 0 { 0.0 } else { k(j * 7 + i % 6, 1) };
-        at(c, bearing(i), c.radius(y) * (1.09 - 0.07 * step), y)
-    };
-    let tip = at(c, 0.0, 0.0, c.top);
-    let facet = |out: Vec3, m: usize| {
-        (0.5 + 0.5 * out.normalize_or(Vec3::Y).dot(light)) * (0.75 + 0.25 * k(m, 2))
-    };
-    for i in 0..6 {
-        for j in 0..ROWS.len() - 1 {
-            let q = [
-                point(j, i),
-                point(j, i + 1),
-                point(j + 1, i + 1),
-                point(j + 1, i),
-            ];
-            let mid = (q[0] + q[2]) * 0.5;
-            let out = Vec3::new(mid.x, 0.0, mid.z);
-            let t = (ROWS[j] + ROWS[j + 1]) * 0.5;
-            let lit = facet(out, j * 7 + i);
-            kit.poly(&[q[0], q[1], q[2]], out, colour(t, lit));
-            kit.poly(&[q[0], q[2], q[3]], out, colour(t + 0.08, lit * 0.8));
-        }
-        let (a, b) = (point(ROWS.len() - 1, i), point(ROWS.len() - 1, i + 1));
-        let out = Vec3::new(a.x + b.x, 0.5, a.z + b.z);
-        kit.poly(&[a, b, tip], out, colour(1.0, facet(out, i)));
-    }
-    // The lesser points, their ends no further out than the cone and a hand.
-    for m in 0..7 {
-        let a = TAU * (m as f32 + 0.6 * k(m, 3)) / 7.0;
-        let out = Vec3::new(a.cos(), 0.0, a.sin());
-        let side = Vec3::new(-out.z, 0.0, out.x);
-        let high = c.foot + tall * (0.08 + 0.3 * k(m, 4) * k(m, 4));
-        let wide = 0.35 + 0.45 * k(m, 5);
-        let root = c.foot.max(high - tall * 0.3);
-        let ring = [
-            at(c, a, c.radius(root) * 0.9, root) - side * wide,
-            at(c, a, c.radius(root) + 0.15, root + wide),
-            at(c, a, c.radius(root) * 0.9, root) + side * wide,
-        ];
-        let end = at(c, a, c.radius(high) + 0.12, high);
-        for n in 0..2 {
-            let face = out + side * (n as f32 * 2.0 - 1.0);
-            let t = (high - c.foot) / tall + 0.3;
-            kit.poly(
-                &[ring[n], ring[n + 1], end],
-                face,
-                colour(t, facet(face, m * 3 + n)),
-            );
-        }
-    }
-}
-
 /// How far out of the cone a block's corner stands, metres, at most.
 const PROUD: f32 = 0.18;
 
@@ -1052,9 +962,6 @@ mod tests {
         assert_eq!(count(Thing::Trunk), drums);
         assert_eq!(count(Thing::Cut), 1);
         assert_eq!(count(Thing::Ledge), sim::shelf::peg::TOPS.len());
-        let [lit, dark] = sim::underfall::course::lip_crystals();
-        assert_eq!(of(&lit), Some(Thing::Lit));
-        assert_eq!(of(&dark), Some(Thing::Twin));
     }
 
     /// The peg is drawn where it is solid: its drums and cut top within the
