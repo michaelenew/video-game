@@ -9,10 +9,13 @@
 //! and a starting distance, up to `--limit` frames (180 s).
 //!
 //! `--crew` sends all five that move at it at once, friendly fire off, and
-//! says who did what and who fell.
+//! says who did what and who fell. `--times 3` gives the tail three times its
+//! health and each plate three times its worth, to ask what a crew's animal
+//! would need; it changes nothing that is committed.
 
 use hunt::duel::Level;
 use hunt::quarry::{self, CrewFight, Fight, How};
+use sim::oven::Scalar;
 
 const STANDOFFS: [i32; 4] = [14, 20, 28, 36];
 
@@ -27,6 +30,12 @@ fn arg(flag: &str) -> Option<String> {
 }
 
 fn main() {
+    if let Some(times) = arg("--times").and_then(|n| n.parse::<i32>().ok()) {
+        for knob in [Scalar::QuarryHealth, Scalar::QuarryPlateTakes] {
+            let raw = sim::oven::scalar(knob);
+            sim::oven::set_scalar(knob, raw * times);
+        }
+    }
     let fights: u32 = arg("--fights").and_then(|n| n.parse().ok()).unwrap_or(20);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
