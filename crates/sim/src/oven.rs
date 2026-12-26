@@ -1918,7 +1918,7 @@ scalars! {
     CartLineOut,      "Cart", "A line that has bitten pays out to (m)", Fixed, fx(5,1), fx(100,1);
     CartLineSlack,    "Cart", "And to this much past where it bit, at least (m)", Fixed, 0, fx(30,1);
     CartLineStiff,    "Cart", "A taut line pulls (m/s2 a metre over)", Fixed, fx(1,2), fx(100,1);
-    CartLineDamp,     "Cart", "And for every m/s it is being stretched (1/s)", Fixed, 0, fx(30,1);
+    CartLineDamp,     "Cart", "And a taut line pulls for every m/s it stretches (1/s)", Fixed, 0, fx(30,1);
     CartLineMost,     "Cart", "One line pulls at most (m/s2)", Fixed, fx(1,1), fx(60,1);
     CartLineGive,     "Cart", "Stretched further than this, the drum gives line (m)", Fixed, fx(1,10), fx(10,1);
     CartLineTurnMost, "Cart", "A taut line turns it at most (degrees a second)", Int, 1, 360;

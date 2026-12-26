@@ -53,6 +53,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("GroundStainLasts", 360), // blood_mage.ground,_a_faded_stain_lasts = 360
     ("BredThigh", 91750), // bred_creatures.a_leg's_thigh_is_this_many_times_the_leg's_own_thickness = 1.4
     ("ZipJumpBuffer", 6), // blood_mage.zip,_a_jump_this_near_the_end_fires_on_arrival_(frames) = 6
+    ("CartIronGirth", 13107), // cart.an_iron_is_this_thick_to_what_it_flies_into_(m) = 0.2
     ("BredLight", 22938), // bred_creatures.a_body_lighter_than_this_(its_mass_gene)_has_bare_legs = 0.35
     ("BredLowTuck", 65536), // bred_creatures.a_head_hung_low_is_drawn_back_up_its_neck_by_this_share_of_its_muzzle = 1
     ("WaveBreaks", 50), // dual_mage.ascension,_the_wave_breaks_at = 50
@@ -149,31 +150,6 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("CutsReach", 458752), // champion.thousand_cuts,_dashes_(m) = 7
     ("DraftHeight", 229376), // elementalist.draft,_height = 3.5
     ("BredBroadRear", 51118), // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_width = 0.78
-    ("CartEngineReach", 229376), // cart.an_engine_and_its_drum_are_worked_from_within_(m)
-    ("CartIronSpeed", 3932160), // cart.an_iron_flies_at_(m/s)
-    ("CartIronRange", 3932160), // cart.an_iron_flies_no_further_than_(m)
-    ("CartIronGirth", 13107), // cart.an_iron_is_this_thick_to_what_it_flies_into_(m)
-    ("CartIronDamage", 300), // cart.an_iron_that_holds_in_a_creature_deals
-    ("CartIronBodyDamage", 150), // cart.an_iron_that_knocks_a_fighter_or_a_small_animal_deals
-    ("CartIronKnock", 917504), // cart.and_knocks_it_back_at_(m/s)
-    ("CartIronLift", 458752), // cart.and_up_at_(m/s)
-    ("CartIronSocket", 98304), // cart.a_crosshair_this_near_a_socket_is_on_it_(m)
-    ("CartIronHoldsSize", 131072), // cart.it_holds_in_a_bred_creature_at_least_this_big_(m)
-    ("CartLineOut", 1966080), // cart.a_line_that_has_bitten_pays_out_to_(m)
-    ("CartLineSlack", 196608), // cart.and_to_this_much_past_where_it_bit,_at_least_(m)
-    ("CartLineStiff", 786432), // cart.a_taut_line_pulls_(m/s2_a_metre_over)
-    ("CartLineDamp", 262144), // cart.and_for_every_m/s_it_is_being_stretched_(1/s)
-    ("CartLineMost", 648806), // cart.one_line_pulls_at_most_(m/s2)
-    ("CartLineGive", 98304), // cart.stretched_further_than_this,_the_drum_gives_line_(m)
-    ("CartLineTurnMost", 90), // cart.a_taut_line_turns_it_at_most_(degrees_a_second)
-    ("CartJerkShare", 8), // cart.going_taut,_it_takes_this_share_of_the_line's_speed_at_once_(%)
-    ("CartJerkMost", 104857), // cart.but_no_more_than_(m/s)
-    ("CartThrowJerk", 78643), // cart.a_change_of_speed_in_one_frame_over_this_throws_the_unlashed_(m/s)
-    ("CartThrowBack", 589824), // cart.throws_them_against_the_jerk_at_(m/s)
-    ("CartThrowUp", 327680), // cart.and_lifts_them_at_(m/s)
-    ("CartLineFalls", 1310720), // cart.a_cut_line's_end_comes_down_at_(m/s2) = 20
-    ("CartFallFrames", 90), // cart.a_cut_line_falls_and_is_gone_in
-    ("CartLoadFrames", 300), // cart.a_cut_engine_is_loaded_again_after
     ("CartDevAhead", 9), // cart.--cart_puts_it_this_far_ahead_(m) = 9
     ("CascadeLeast", 12), // blood_mage.crimson_cascade,_smallest_pool_it_spills = 12
     ("StepUp", 49152), // riding.step_you_can_walk_up = 0.75
@@ -194,6 +170,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("ShadowDashSpeed", 3276800), // reaver.dash_to_the_shadow,_speed = 50
     ("VaultCarry", 36045), // champion.vault_keeps_of_the_dash_(x) = 0.55
     ("UpdraftTiltBefore", 6), // elementalist.updraft,_the_tilt_is_read_from_before_the_press_(frames) = 6
+    ("CartLineMost", 648806), // cart.one_line_pulls_at_most_(m/s2) = 9.9
     ("Temper1Lead", 110), // tempers.temper_i,_lead_(%_of_its_own) = 110
     ("EarthStoneKeepFlat", 26214), // elementalist.earth_jump,_stone_keeps_of_her_run_(x) = 0.4
     ("VaultPitch", 3604), // champion.vault_plants_below_(turns) = 0.055
@@ -218,6 +195,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("HerdBurst", 458752), // herds.struck,_one_beside_the_blow_bursts_away_this_far_(m) = 7
     ("EquinoxLift", 655360), // dual_mage.equinox,_lift_at_both_full_(m/s) = 10
     ("LedgeRegrab", 20), // ledge.not_caught_again_for = 20
+    ("CartIronSpeed", 3932160), // cart.an_iron_flies_at_(m/s) = 60
     ("BleedLasts", 240), // blood_mage.bleed_lasts = 240
     ("SpellFlash", 14), // dual_mage.spell,_seen_for = 14
     ("QuarryThroughCracked", 26214), // the_quarry's_tail.on_a_cracked_one_(x) = 0.4
@@ -244,6 +222,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("CartReach", 229376), // cart.the_mast_is_worked_from_within_(m) = 3.5
     ("LeapFurther", 1441792), // blood_mage.rising_rend,_held_to_its_end_leaps_on_at_(m/s) = 22
     ("BreedRunLengths", 131072), // breeding.runs_to_close_beyond_(body_lengths) = 2
+    ("CartLoadFrames", 300), // cart.a_cut_engine_is_loaded_again_after = 300
     ("LitStoneLife", 300), // elementalist.lit_stone,_burns_for = 300
     ("VentRise", 1048576), // valley.updraft,_rising_speed_(m/s) = 16
     ("WallJumpCarry", 393216), // air.wall_jump,_along_where_the_stick_points_at_(m/s) = 6
@@ -370,6 +349,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("FireRingReach", 393216), // elementalist.fire_ring,_reach = 6
     ("LanceLunge", 917504), // dual_mage.lance,_she_lunges_clear_at_(m/s) = 14
     ("CartTurnStill", 131), // cart.a_turn_slower_than_this_is_none_(turns_a_second) = 0.002
+    ("CartJerkShare", 8), // cart.going_taut,_it_takes_this_share_of_the_line's_speed_at_once_(%) = 8
     ("CatchDraw", 120), // light_catches.being_drawn_back_takes,_at_the_least = 120
     ("CurseEvery", 30), // dual_mage.curse,_ticks_every = 30
     ("LeapHold", 30), // blood_mage.rising_rend,_the_longest_hold = 30
@@ -378,6 +358,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("CascadeFirst", 6), // blood_mage.crimson_cascade,_pools_round_the_first_eruption = 6
     ("BreedAmbushGiveUp", 196608), // breeding.a_sprung_ambusher_lies_down_again_beyond_(x_its_spring) = 3
     ("SpikeWaveEvery", 30), // blood_mage.black_spike,_tier_three_wave_every = 30
+    ("CartEngineReach", 229376), // cart.an_engine_and_its_drum_are_worked_from_within_(m) = 3.5
     ("QuarryBursts", 200), // the_quarry's_tail.breaking_out_deals = 200
     ("AirAttackBoost", 196608), // air.aerial_poke_boost = 3
     ("MorphSense", 589824), // morph.near_enough_to_strain_at_a_part,_or_for_a_blow_to_be_yours_(m) = 9
@@ -389,12 +370,14 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("FountainLife", 150), // elementalist.fire_fountain,_burns_for = 150
     ("GallowsKeeps", 50), // shadow_reaver.gallows,_share_of_the_marks_it_leaves_(%) = 50
     ("DepthFloor", 39321), // dual_mage.depth,_power_at_the_centre_(x) = 0.6
+    ("CartJerkMost", 104857), // cart.but_no_more_than_(m/s) = 1.6
     ("BreedSwarmRate", 26214), // breeding.a_swarm's_members_wander_at_(turns_a_second) = 0.4
     ("BreedDrinkWide", 131072), // breeding.a_drinking_eye_drinks_this_many_times_the_reach_while_it_casts = 2
     ("BredBellyDeep", 85197), // bred_creatures.a_belly_is_this_many_times_the_depth_of_the_trunk = 1.3
     ("FireBoltRange", 1572864), // elementalist.fire_bolt_range = 24
     ("GreyWidth", 131072), // blood_mage.scythe_width_at_full_grey_(x) = 2
     ("AirStallDamp", 40632), // air.aerial_hang_damping = 0.62
+    ("CartIronBodyDamage", 150), // cart.an_iron_that_knocks_a_fighter_or_a_small_animal_deals = 150
     ("ZipStart", 655360), // blood_mage.zip,_the_first_tug_(m/s) = 10
     ("FeedGrows", 16384), // blood_mage.a_plant_fed_by_her_claw_grows_by_(x_a_stone) = 0.25
     ("PillarBaseHeight", 88474), // effects.pillar_base_height = 1.35
@@ -450,7 +433,9 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("ClashStagger", 30), // champion.clash,_the_lighter_blow_staggers_for = 30
     ("KeepCatchUp", 1572864), // keep.the_morph,_left_further_than_this,_catches_up_(m) = 24
     ("SlowFall", 39321), // dual_mage.slow_fall,_fall_cap_(x) = 0.6
+    ("CartIronRange", 3932160), // cart.an_iron_flies_no_further_than_(m) = 60
     ("Temper3Glance", 60), // tempers.temper_iii,_glance_(%_of_its_own) = 60
+    ("CartFallFrames", 90), // cart.a_cut_line_falls_and_is_gone_in = 90
     ("DebrisSpeed", 1966080), // elementalist.cataclysm_debris_speed = 30
     ("AutoHopRecovery", 4), // dual_mage.auto,_recovery_after_a_hop = 4
     ("PrimedFor", 40), // dual_mage.primed,_a_landed_strike_primes_a_hold_for = 40
@@ -581,6 +566,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("ClashFreeze", 20), // champion.clash,_both_freeze_for = 20
     ("SentenceFor", 240), // shadow_reaver.sentence,_runs_for = 240
     ("WallFaceHigh", 111411), // air.walls,_a_face_covers_the_body_at_least_(m) = 1.7
+    ("CartLineSlack", 196608), // cart.and_to_this_much_past_where_it_bit,_at_least_(m) = 3
     ("GuardMoveSpeed", 131072), // movement.walk_speed,_guarding = 2
     ("BreedFeel", 1310720), // breeding.feels_a_body_moving_on_the_floor_to_(m) = 20
     ("PlacementDrop", 131072), // elementalist.placed,_at_most_below_her_(m) = 2
@@ -596,6 +582,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("QuarryStaysUnder", 60), // the_quarry's_tail.it_is_under_the_ground_at_least = 60
     ("RegionSpeed", 5898240), // regions.speed,_fastest_anything_moves_(m/s) = 90
     ("BreedSwarmShy", 16384), // breeding.a_swarm's_members_stay_this_far_off_the_face_of_what_is_solid_(m) = 0.25
+    ("CartLineOut", 1966080), // cart.a_line_that_has_bitten_pays_out_to_(m) = 30
     ("CutsEvery", 5), // champion.thousand_cuts,_a_cut_every = 5
     ("BoltKnockStagger", 20), // elementalist.bolt_knock_stagger = 20
     ("MomentumHolds", 120), // champion.momentum,_holds_after_a_hit_for = 120
@@ -617,6 +604,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BredFlesh", 1), // bred_creatures.bred_bodies_wear_flesh:_off,_they_are_the_plan's_tubes = on
     ("RoamReframe", 1966080), // roam.out,_the_world_moves_to_a_nearer_place_by_(m) = 30
     ("RushBreaks", 150), // champion.rush,_damage_that_breaks_it = 150
+    ("CartThrowBack", 589824), // cart.throws_them_against_the_jerk_at_(m/s) = 9
     ("SwellStart", 98304), // knockback.knockback_at_full_health_(x) = 1.5
     ("HeelCaution", 120), // keep.danger_past,_the_morph_waits_before_coming_out = 120
     ("VentDrag", 196608), // valley.updraft,_bleeds_a_body's_flat_speed_(share_a_second) = 3
@@ -632,6 +620,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("StormOut", 917504), // dual_mage.storm,_carries_through_at_(m/s) = 14
     ("PlantLashReach", 131072), // blood_mage.plant,_lashes_within_(m) = 2
     ("CommittedMobility", 20), // movement.committed_mobility_(%) = 20
+    ("CartIronHoldsSize", 131072), // cart.it_holds_in_a_bred_creature_at_least_this_big_(m) = 2
     ("SalvageTopReach", 327680), // salvage.a_novice_takes_a_class_from_within_this_of_the_top's_rock_(m) = 5
     ("DriftGain", 65536), // dual_mage.drift_per_second,_per_unit_outside_the_band = 1
     ("RegionNeighbourLag", 2), // regions.simulated_neighbour,_heartbeat_lag = 2
@@ -674,6 +663,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("SeizeDrive", 1179648), // blood_mage.seize,_in_the_air_drives_them_down_at_(m/s) = 18
     ("TornadoPull", 2621440), // elementalist.fire_tornado_pull_(m/s2) = 40
     ("ShieldKnockback", 655360), // bulwark.shield_knockback = 10
+    ("CartThrowUp", 327680), // cart.and_lifts_them_at_(m/s) = 5
     ("AirBoltSpeed", 2228224), // elementalist.air_bolt_speed = 34
     ("BredFlinchScale", 120), // bred_creatures.a_blow_worth_all_its_health_adds_this_long_to_a_flinch = 120
     ("AutoHopLift", 19660), // dual_mage.auto,_hop_lifts_(m) = 0.3
@@ -726,6 +716,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("TetherLife", 90), // dual_mage.dark_lance,_tether_holds_for = 90
     ("HerdBurstReach", 1376256), // herds.and_one_this_far_from_it_not_at_all_(m) = 21
     ("ShieldDamage", 85), // bulwark.shield_damage = 85
+    ("CartLineStiff", 786432), // cart.a_taut_line_pulls_(m/s2_a_metre_over) = 12
     ("BreedWadeShare", 39322), // breeding.a_land_body_wades_no_deeper_than_this_share_of_its_height:_a_tall_walker_fords_what_a_short_one_cannot = 0.6
     ("BredThorax", 72090), // bred_creatures.the_front_segment_of_a_body_with_one_is_this_many_times_its_own_width = 1.1
     ("TierWings", 95), // dual_mage.tier,_wings_from_(both_bars) = 95
@@ -755,6 +746,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BinarySpin", 65536), // dual_mage.binary,_turns_a_second = 1
     ("BredLookAhead", 98304), // bred_creatures.a_walk_looks_this_far_ahead_for_rock_to_go_round_(x_how_far_its_nose_is_ahead_of_it) = 1.5
     ("BreedOutmatch", 81920), // breeding.prey_flees_what_is_longer_than_this_many_of_its_own_lengths = 1.25
+    ("CartIronDamage", 300), // cart.an_iron_that_holds_in_a_creature_deals = 300
     ("QuarryCocks", 50), // the_quarry's_tail.it_is_drawn_back_this_long_before_it_sweeps = 50
     ("FlurryDashSpeed", 3276800), // dual_mage.flurry_dash,_speed_(m/s) = 50
     ("WaveRise", 1638400), // dual_mage.ascension,_the_wave_rises_(a_second) = 25
@@ -787,6 +779,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("MorphClimbDip", 5243), // morph.settles_before_it_pushes_(x_shoulder) = 0.08
     ("BredFleshSpade", 52429), // bred_creatures.a_digger's_arm_tapers_by_this_much_of_the_rule = 0.8
     ("ThrowWeightDamage", 32768), // bulwark.throw,_damage_per_weight_(x) = 0.5
+    ("CartLineDamp", 262144), // cart.and_a_taut_line_pulls_for_every_m/s_it_stretches_(1/s) = 4
     ("ReelNear", 91750), // blood_mage.chain,_a_fighter_reeled_in_this_near_is_let_go_(m) = 1.4
     ("SendAfterDash", 60), // shadow_reaver.send,_waits_after_a_dash_collects_the_shadow = 60
     ("SwingLevelTo", 45), // aim.swing_stays_level_to_(deg_down) = 45
@@ -846,6 +839,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("PurgeStagger", 16), // dual_mage.purge,_staggers_for = 16
     ("SentenceMarks", 2), // shadow_reaver.sentence,_marks_the_echo_lays = 2
     ("SlopeBand", 22938), // valley.slope_band,_width_under_the_steepest_(slope;_0_is_off) = 0.35
+    ("CartIronKnock", 917504), // cart.and_knocks_it_back_at_(m/s) = 14
     ("CastHoldsWorld", 150), // blood_mage.cast,_holds_the_world_or_a_creature_for = 150
     ("MorphClimbClear", 7864), // morph.feet_clear_the_lip_by_(x_shoulder) = 0.12
     ("LiftEase", 30), // light_catches.a_slab_takes_this_long_to_come_to_its_speed,_and_to_stop = 30
@@ -1052,6 +1046,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("SwimHeight", 39322), // blood_mage.swim,_stands_this_tall_(m) = 0.6
     ("ThrallLeash", 196608), // blood_mage.thrall,_leaves_her_ground_by_(m) = 3
     ("CarpetHangFalloff", 19661), // elementalist.fire_carpet,_each_hang_after = 0.3
+    ("CartLineTurnMost", 90), // cart.a_taut_line_turns_it_at_most_(degrees_a_second) = 90
     ("TakeoffLate", 6), // champion.jump_after_a_click_still_rises = 6
     ("AirDriftFloor", 111411), // air.steering,_the_walk_keys_reach_at_least_(m/s) = 1.7
     ("SpringAlong", 1179648), // dual_mage.annihilation,_the_spring_carries_her_(m/s) = 18
@@ -1080,6 +1075,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BreedMagicShare", 26214), // breeding.share_of_a_place's_kinds_that_are_magical_(generator) = 0.4
     ("GroundJoinedEvery", 3), // blood_mage.ground,_joined_loses_a_frame_of_life_every = 3
     ("BreedConjureReach", 131072), // breeding.magic_reaches_(a_slab,_a_blink,_a_spray)_this_many_of_its_lengths = 2
+    ("CartLineGive", 98304), // cart.stretched_further_than_this,_the_drum_gives_line_(m) = 1.5
     ("HaemorrhageRadius", 58982), // blood_mage.haemorrhage,_bolt_radius = 0.9
     ("HillUnlock", 600), // match.king_of_the_hill,_point_unlocks_after = 600
     ("CreatureWorthDualMage", 140), // creature_worth.dual_mage,_damage_on_a_creature_(%) = 140
@@ -1102,6 +1098,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("ChainCancelRepeat", 55), // champion.chain,_recovery_owed_on_a_repeat_(%) = 55
     ("CascadePower", 81920), // blood_mage.crimson_cascade,_an_eruption_per_full_stain_(x) = 1.25
     ("CreatureWorthChampion", 100), // creature_worth.champion,_damage_on_a_creature_(%) = 100
+    ("CartLineFalls", 1310720), // cart.a_cut_line's_end_comes_down_at_(m/s2) = 20
     ("HeelDangerReach", 1638400), // keep.a_creature_after_you_within_this_sends_the_morph_into_hiding_(m) = 25
     ("GallowsDrive", 458752), // shadow_reaver.gallows,_drives_(m) = 7
     ("BinaryStar", 32768), // dual_mage.binary,_star_radius_(m) = 0.5
@@ -1123,6 +1120,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("ShadowEchoAttending", 12), // reaver.shadow_damage,_attending_(%) = 12
     ("EarthStoneKeepUp", 55706), // elementalist.earth_jump,_stone_keeps_of_her_rise_(x) = 0.85
     ("WallStick", 65536), // air.wall_slide,_held_to_the_wall_at_(m/s) = 1
+    ("CartThrowJerk", 78643), // cart.a_change_of_speed_in_one_frame_over_this_throws_the_unlashed_(m/s) = 1.2
     ("StainSettles", 20), // blood_mage.stain,_settles_before_it_can_be_drunk = 20
     ("FallCap", -1179648), // air.terminal_velocity = -18
     ("RoamTerritorial", 60), // roam.a_territorial_one_keeps_at_it_(%) = 60
@@ -1142,6 +1140,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BredRumpTailed", 32768), // bred_creatures.a_rear_segment_with_a_tail_on_it_is_this_many_times_its_own_length = 0.5
     ("LandfallAhead", 144179), // elementalist.landfall_stone,_how_far_ahead = 2.2
     ("JumpHoldGravity", 47186), // air.gravity_while_held = 0.72
+    ("CartIronLift", 458752), // cart.and_up_at_(m/s) = 7
     ("EquinoxLevels", 12), // dual_mage.equinox,_levels_by = 12
     ("NailPin", 40), // blood_mage.nail,_pins_in_the_air_for = 40
     ("QuarryComesUp", 1310720), // the_quarry's_tail.it_comes_up_this_far_off_somebody_(m) = 20
@@ -1196,6 +1195,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("WallJumpBuffer", 6), // air.wall_jump,_pressed_before_the_wall_and_kept = 6
     ("FallSoft", 786432), // air.fall,_halved_landing_slower_than = 12
     ("ShieldHitstun", 18), // bulwark.shield_hitstun = 18
+    ("CartIronSocket", 98304), // cart.a_crosshair_this_near_a_socket_is_on_it_(m) = 1.5
     ("UpdraftStoneLift", 589824), // elementalist.updraft,_lifts_a_stone_at_(m/s) = 9
     ("AutoHopLiftFull", 78643), // dual_mage.auto,_hop_lifts_at_full,_more_(m) = 1.2
     ("BearFreeze", 24), // champion.bear,_paw_impact_freeze_(frames) = 24
