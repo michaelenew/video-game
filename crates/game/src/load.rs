@@ -122,7 +122,6 @@ impl Plugin for LoadPlugin {
     }
 }
 
-/// Build the next piece, or with no cover up, all that is left.
 /// Ask for the creatures' files once they can be wanted, and see whether the
 /// world in hand is waiting for one.
 fn creatures(world: &mut World) {
@@ -149,6 +148,7 @@ fn creatures(world: &mut World) {
     world.resource_mut::<Loading>().short_of(lacks);
 }
 
+/// Build the next piece, or with no cover up, all that is left.
 fn step(world: &mut World) {
     creatures(world);
     if world.resource::<Loading>().stage == Stage::Done {
