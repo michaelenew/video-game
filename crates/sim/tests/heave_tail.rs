@@ -157,20 +157,24 @@ fn the_same_again() {
 fn what_is_dragged_leaves_a_slot() {
     let mut w = World::quarry_ride_on_the_line([MOVERS[0]; 2]);
     let far = |w: &World| quarry::on_the_line(&w.bred.live[0]).expect("on its line").1;
-    let (mut ran, mut from, mut to) = (0, None, Fx::ZERO);
+    let (mut ran, mut still, mut from, mut to) = (0, 0, None, Fx::ZERO);
     for _ in 0..2400 {
         for p in w.players.iter_mut().take(2) {
             p.health = 1000;
         }
         w.advance([Input::default(); 2]);
-        match doing(&w) {
-            Doing::Run | Doing::Sinks => {
-                ran += 1;
-                from.get_or_insert(far(&w));
-                to = far(&w);
-            }
-            Doing::Under if ran > 0 => break,
-            _ => {}
+        if doing(&w) == Doing::Run {
+            ran += 1;
+            from.get_or_insert(far(&w));
+        }
+        // It goes on a while as it pulls up or goes under.
+        let on = far(&w);
+        if ran > 0 && on == to {
+            still += 1;
+        }
+        to = on;
+        if still > 120 {
+            break;
         }
     }
     let from = from.expect("it never ran");

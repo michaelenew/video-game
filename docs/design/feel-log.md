@@ -11965,3 +11965,95 @@ height the land had had. First tried as ordinary ground: a plate's edge is over 
 one, and in the slot itself it stuck on the bend, its nose pulled into the side. Now nothing of a plate stops it, and
 it lies on what is there no quicker than 6 m/s up or down and 0.9 of slope a second: it pitches and rolls, and never
 jumps. Nobody has ridden it by hand.
+
+## 2026-12-26: the quarry's roll is seen as a roll
+
+**The fault.** It lifted, hung and slapped down across. No plate turned about
+the tail's length, so nobody saw a roll.
+
+**What it does now.** Its plates turn about its length (`twist`, a function of
+the move and its frame; no new byte). While it gathers they wind 0.35 of a turn
+away from the side it will go, most at the end, and tremble; going across they
+unwind to half a turn, the belly up; coming back up they finish the turn. It
+gathers lower: its middle is lifted less, and heaves to the old height in the
+last 10 frames. Warning, damage, side, reach and every striking frame are as
+they were. The twist moves no piece, so it strikes nothing differently.
+
+**Hunts**, 60 each, won by the scripted crew, before and after.
+
+| crew | ground | regular | heedless | beginner | knows the plan |
+|---|---|---|---|---|---|
+| 5 | flat | 42, 47 | 0, 2 | 0, 0 | 60, 60 |
+| 5 | line | 29, 28 | 0, 4 | 0, 0 | 60, 60 |
+| 3 | flat | 35, 38 | 1, 4 | 0, 0 | 60, 60 |
+| 3 | line | 26, 28 | 1, 1 | 0, 0 | 60, 60 |
+
+All within 6 of 60. A heedless crew wins a little more often than before. One
+hunter's fight is the same to the bit.
+
+**Tried and dropped.** Gathering low all the way, with the low pose also the
+start of the swing: five regulars on the flat fell from 42 to 31, since the low
+tail struck in frames 3 to 10 where the high one had passed over.
+
+**In pictures** (`roll_film.mp4`, `roll_sheet.jpg`; a fighter
+standing on the side it goes to, then the side; no Elementalist, whose fire
+stood in front of it before). With the second skin's pale belly the gathering reads plainly:
+the back turns away, the belly comes round to face whoever it will land on, and
+it lifts clear of the ground with daylight under it. The pose was left as it was.
+The scene is laid for the camera (the tail put down and four stood at it); the
+roll itself is the game's.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26: the quarry's tail has a skin
+
+**The fault.** Flat dark plum boxes over dark brown. A first skin over that
+(soft rounded plates, pinkish, with pale stripes along them) read as padded
+satin cushions and not as armour.
+
+**What it is now.** Old horn. Each back and flank plate is a slab cut in flat
+facets with their own flat normals: a keel, bevelled edges, a V trailing edge
+standing over the plate behind, chipped in two places that differ piece to
+piece. The keel, the growth line and the rubbed edges are only a shade off the
+plate: shape and light carry them. One colour (`look::hide::QUARRY`, a dark
+umber) gives three lightnesses: back darkest, flank middle, belly pale in two
+broad quiet bands. Earth is packed between the plates and up the lower parts
+near the root. Matt: no sheen. **On a plate, pale means cracked**: a cracked one
+is split wide across and down its sides, dark between broad pale lips, its far
+half dropped and its edge badly chipped; a look test keeps every flat of a whole
+plate well darker than a lip. A socket is raw red with a torn dark rim. All in
+the meshes made at startup, in the material type it had. Nothing in the
+simulation changed.
+
+**Tried and dropped.**
+- Soft rounded boxes with smooth shading: cushions. The sheen and the fine
+  stripes along the plates were what made it satin.
+- Plates of pale stone: rock, not an animal, and the belly no paler than the back.
+- A redder named colour: too near the raw socket.
+- A crocodile's squared plate with the same facets: close, but at 20 m one
+  plate ran into the next. The pointed, pangolin's one was kept.
+- A brighter worn line the whole length of a flank plate: read as piping.
+- Pale worn lines on whole plates, with a narrow crack and thin pale scratches
+  over it: at 20 m a cracked plate took a second look, as whole ones had pale
+  lines too. The worn lines are now quiet and the scratches are gone.
+
+**Not right yet.** On screen the sun decides more than the paint does: a sunlit
+back reads lighter than a flank in shade, and a tail wholly in shade is very
+dark, its back and flank hardly told apart. `skin_broken_ground.jpg` was taken
+before the pale lines were quieted. The earth on the tail is faint; it is the clods
+round the root that show. Judged in the High Plane's light only, not in the
+dark of the Underfall.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26 — The quarry's tail: the end of its line
+
+With an iron still fast, the tail reached the end of its line and ran on the
+spot until its wind was gone, some ten seconds (seen by Engine in the ride down
+the trial line). Now it pulls up over the last of the line (`QuarryStops`, as
+when its lines are cut) and stands and fights there with the iron still in it;
+with its wind already gone it goes under. It does not tear loose again with less
+line left than it needs to pull up in from a full run (13 m). Held by
+`an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights`.
+Not done: what an iron is worth to a crew once it has pulled up there; its wind
+does not tire while it stands.

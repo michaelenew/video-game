@@ -25,7 +25,7 @@ use sim::class::{Mechanic, Shield};
 use sim::effects::EffectKind;
 use sim::monster::Doing;
 use sim::state::{Action, PARRY_FLOURISH, Phase};
-use sim::{Class, V3, World};
+use sim::{Class, Fx, V3, World};
 
 /// One sound to play: what, and where.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -506,6 +506,85 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     // Things left in the world.
     for (was, now) in before.effects.iter().zip(after.effects.iter()) {
         let Some(e) = now else { continue };
+        // **The Vise runs away from her and rises**: a rumble laid at the
+        // front of the ridge three times, each bigger than the last, and on
+        // the frame the fingers meet one deep knock. Then nothing.
+        if e.kind == EffectKind::Vise {
+            let before = was
+                .filter(|w| w.kind == e.kind && w.age <= e.age)
+                .map_or(0, |w| w.age);
+            let passed = |age: u16| before < age && e.age >= age;
+            let run = e.vise_run().max(1);
+            for (k, size) in [(0u16, 1.6), (1, 2.6), (2, 4.0)] {
+                let at = run * k / 3 + 1;
+                if passed(at) {
+                    let u = e.vise_front(at + run / 4).div(e.reach.max(Fx::ONE));
+                    out.push(
+                        Patch::Rumble(Rumble {
+                            frames: run / 2,
+                            size,
+                        }),
+                        sim::math::lerp3(e.pos, e.home, u),
+                    );
+                }
+            }
+            if passed(e.vise_slam()) {
+                out.push(
+                    Patch::Strike(Strike {
+                        weight: 1.0,
+                        sharp: 0.05,
+                        material: Material::Stone,
+                        size: 6.0,
+                    }),
+                    e.home,
+                );
+            }
+            continue;
+        }
+        // **The Thorns are heard going out, not at all, and going in**: a
+        // wet lift as the threads leave the wound, nothing while her fist is
+        // shut, the rush back on the turn of her wrist, and a crack a step as
+        // the thorns drive out.
+        if e.kind == EffectKind::Thorns {
+            let before = was
+                .filter(|w| w.kind == e.kind && w.age <= e.age)
+                .map_or(0, |w| w.age);
+            let passed = |age: u16| before < age && e.age >= age;
+            if e.thorns_broken() {
+                continue;
+            }
+            if passed(1) {
+                out.push(Patch::Wet(Wet { weight: 0.35 }), e.pos);
+            }
+            if passed(e.thorns_turn()) {
+                out.push(
+                    Patch::Whoosh(Whoosh {
+                        frames: e.thorns_burst() - e.thorns_turn(),
+                        size: FIGHTER,
+                        rising: true,
+                        weight: 0.8,
+                    }),
+                    e.pos,
+                );
+            }
+            for k in 0..sim::thorns::STEPS {
+                if passed(e.thorns_burst() + k * sim::tuning::thorns_step().max(1)) {
+                    out.push(
+                        Patch::Strike(Strike {
+                            weight: 0.9 - 0.2 * f32::from(k),
+                            sharp: 0.7,
+                            material: Material::Wood,
+                            size: 2.2 - 0.5 * f32::from(k),
+                        }),
+                        e.pos,
+                    );
+                    if k == 0 {
+                        out.push(Patch::Wet(Wet { weight: 1.0 }), e.pos);
+                    }
+                }
+            }
+            continue;
+        }
         let fresh = match was {
             None => true,
             Some(w) => w.kind != e.kind || e.age < w.age,

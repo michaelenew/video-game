@@ -114,6 +114,7 @@ mod still;
 mod stream;
 mod swing;
 mod tended;
+mod thorns;
 mod thread;
 mod tiles;
 #[allow(dead_code)]
@@ -127,6 +128,7 @@ mod twinlance;
 mod typeface;
 mod valley;
 mod veil;
+mod vise;
 mod vitals;
 mod voice;
 mod waders;
@@ -267,6 +269,15 @@ fn chosen_classes(opts: &platform::Options) -> [sim::Class; MAX_PLAYERS] {
     std::array::from_fn(|i| if i < played { named[i] } else { named[0] })
 }
 
+/// **The crew a film is taken of** (`SHOT_CREW=champion,reaver,...`, a
+/// capture hook): five classes for `--quarry --crew`, the ones that move in
+/// their own order for any not named.
+fn filmed_crew() -> [sim::Class; 5] {
+    let asked = platform::env("SHOT_CREW").unwrap_or_default();
+    let mut names = asked.split(',');
+    sim::class::MOVERS.map(|own| names.next().and_then(parse_class).unwrap_or(own))
+}
+
 /// **How many play** (`--players`, `?players=` in a link): two to four. More
 /// than two is a room of friends on other machines -- one keyboard drives two
 /// seats -- and every one of them is seated from the first frame.
@@ -303,7 +314,7 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
         if opts.flag("--crew") {
-            return World::quarry_hunt(sim::class::MOVERS, standoff.unwrap_or(24), 1);
+            return World::quarry_hunt(filmed_crew(), standoff.unwrap_or(24), 1);
         }
         let mut w = World::quarry_hunt(chosen_classes(opts), standoff.unwrap_or(24), 1);
         // Alone with it: player two is out, as the hunter's fights are.
@@ -567,6 +578,8 @@ fn assemble(app: &mut App) {
         .add_plugins(swing::SwingPlugin)
         .add_plugins(bear::BearPlugin)
         .add_plugins(twinlance::TwinLancePlugin)
+        .add_plugins(vise::VisePlugin)
+        .add_plugins(thorns::ThornsPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
@@ -1045,6 +1058,9 @@ struct Torsos(
     [[Vec3; 2]; MAX_PLAYERS],
     /// Who is swimming: a swimmer's weapon is put away (`view::arms::stow`).
     [bool; MAX_PLAYERS],
+    /// The other arm's elbow, the left as drawn: what the Blood mage's
+    /// threads wind down (`thorns`).
+    [Vec3; MAX_PLAYERS],
 );
 
 /// One cross-fade per fighter. Renderer-local: a rollback rewinds it to
@@ -10159,6 +10175,8 @@ fn apply_poses(
             let at = skins[owner].origin[view::drawn_joint(joint).index()];
             torsos.1[owner][slot] = origin + turn * Vec3::new(at[0], at[1], at[2]);
         }
+        let at = skins[owner].origin[view::drawn_joint(view::Joint::ForearmL).index()];
+        torsos.3[owner] = origin + turn * Vec3::new(at[0], at[1], at[2]);
     }
 
     for (bp, mut tf) in parts.iter_mut() {
