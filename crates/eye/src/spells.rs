@@ -407,6 +407,12 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
                 b.rod(from, to, thick, LIGHT);
             }
         }
+        K::Lever => {
+            if e.age <= sim::effects::LeverPhase::over() {
+                let blade = e.home.add(e.dir);
+                b.ball(blade, e.field_radius(), DARK);
+            }
+        }
         // The Vise: the stretch of ridge it strikes, and where it closes.
         K::Vise => {
             if e.age >= e.vise_run() && e.age <= e.vise_slam() {
