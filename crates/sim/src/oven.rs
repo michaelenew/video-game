@@ -1087,6 +1087,23 @@ scalars! {
     HeaveHoleDeep,    "Heave", "A hole's middle is this deep (m)",                  Fixed, 0, fx(10,1);
     HeaveHoleRim,     "Heave", "The earth round a hole is heaped this high (m)",    Fixed, 0, fx(4,1);
     HeaveHoleFrames,  "Heave", "A hole takes to open",                              Frames, 1, 120;
+    HeaveClodUp, "Heave", "Clods, most speed upward (m/s)", Fixed, 0, fx(30,1);
+    HeaveClodOut, "Heave", "Clods, most speed aside (m/s)", Fixed, 0, fx(20,1);
+    HeaveClodBack, "Heave", "Clods, most speed backward (m/s)", Fixed, 0, fx(20,1);
+    HeaveClodGravity, "Heave", "Clods, how hard they fall (m/s2)", Fixed, fx(5,1), fx(60,1);
+    HeaveClodSmall, "Heave", "Clods, the smallest across (m)", Fixed, fx(1,5), fx(3,1);
+    HeaveClodBig, "Heave", "Clods, the greatest across (m)", Fixed, fx(1,5), fx(3,1);
+    HeaveClodSolid, "Heave", "Clods, stood on from this across (m)", Fixed, fx(1,5), fx(4,1);
+    HeaveClodSink, "Heave", "Clods, share of one sunk in (x)", Fixed, 0, fx(1,2);
+    HeaveClodDamage, "Heave", "Clods, what a flying one does", Int, 0, 300;
+    HeaveClodStun, "Heave", "Clods, stun of a flying one", Frames, 0, 60;
+    HeaveClodPush, "Heave", "Clods, push of a flying one (m/s)", Fixed, 0, fx(30,1);
+    HeaveTreeTilt, "Heave", "Trees, go over past this lean of the ground (slope)", Fixed, fx(1,20), fx(2,1);
+    HeaveTreeFall, "Heave", "Trees, take this long to fall", Frames, 10, 120;
+    HeaveTreeDamage, "Heave", "Trees, what a falling one does", Int, 0, 600;
+    HeaveTreeStun, "Heave", "Trees, stun of a falling one", Frames, 0, 120;
+    HeaveTreePush, "Heave", "Trees, push of a falling one (m/s)", Fixed, 0, fx(30,1);
+    HeaveLogHigh, "Heave", "Logs, how high one lies (x its trunk's radius)", Fixed, fx(1,2), fx(2,1);
     StepOver,             "Movement", "Step, walked up onto (m)",                         Fixed, 0, fx(1,1);
     // **Four fighters** (2026-10-14). Every arena, seam and hunt names two
     // marks; the third and fourth fighters stand beside the first and second,
@@ -2015,6 +2032,7 @@ scalars! {
     QuarryRollWarns,       "The quarry's tail", "It gathers this long before it rolls", Frames, 30, 600;
     QuarryRollTurns,       "The quarry's tail", "It rolls this far round its root (turns)", Fixed, 0, fx(1,2);
     QuarryRoll,            "The quarry's tail", "Rolled on, it deals", Int, 0, 1000;
+    QuarryRollMore,        "The quarry's tail", "And this much more for each hunter after the third", Int, 0, 500;
     QuarrySecond,          "The quarry's tail", "More health and plate worth for the second hunter (x)", Fixed, 0, fx(2,1);
 }
 
@@ -2178,6 +2196,17 @@ view_knobs! {
     // **Swimming, and in the air over a lake** (2026-12-24): the eye stays back
     // and is never lower than this over the water. See `camera::clear_afloat`.
     EyeOverWater, "Eye kept over water by (m)", Fixed, fx(1,10), fx(3,1);
+    // **Behind a plate of broken ground** (`camera::over_wanted`): the eye is
+    // raised until the line to the fighter's middle clears it, up to this
+    // share of its distance, and past that comes in along the line.
+    PlatePastEye, "Eye over plates, asks this far past the eye (share)", Fixed, fx(1,20), fx(2,1);
+    PlateRiseShare, "Eye over plates, rises at most (share of its distance)", Fixed, 0, fx(1,1);
+    PlateClear, "Eye over plates, line clears the ground by (m)", Fixed, 0, fx(2,1);
+    PlateNearest, "Eye over plates, comes in no nearer than (share)", Fixed, fx(1,20), fx(1,1);
+    PlateRiseRate, "Eye over plates, rises a frame (m)", Fixed, fx(1,100), fx(1,1);
+    PlateFallRate, "Eye over plates, falls back a frame (m)", Fixed, fx(1,1000), fx(1,1);
+    PlateInRate, "Eye over plates, comes in a frame (share)", Fixed, fx(1,1000), fx(1,1);
+    PlateOutRate, "Eye over plates, goes out a frame (share)", Fixed, fx(1,1000), fx(1,1);
 }
 
 /// Counted from the table rather than written down, the same way

@@ -585,3 +585,18 @@ fn ggrs_synctest_finds_no_desync_on_the_quarrys_ride() {
         "SyncTest played another ride"
     );
 }
+
+/// **The quarry's tail along a line, the ground breaking over it**
+/// (`sim::heave`): plates rising under both fighters, a hole opening where it
+/// comes up, and whoever stands there carried, thrown and struck.
+#[test]
+fn ggrs_synctest_finds_no_desync_as_the_tail_breaks_the_ground() {
+    let mut w = World::quarry_on_the_line([Class::Champion, Class::Elementalist]);
+    for p in &mut w.players {
+        p.health = 1000;
+    }
+    let w = synctest_with(w, "the tail on its line", 1500, |_, roll| {
+        Input::aimed(roll() as u16 & EVERY_BUTTON, roll() as u16)
+    });
+    assert!(w.heave.holes() > 0, "it never came up");
+}

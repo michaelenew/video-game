@@ -901,6 +901,10 @@ pub struct Player {
     /// reasons.
     pub clear: Fx,
 
+    /// What broken ground has done to their eye: see [`camera::Over`].
+    /// Stepped beside [`Player::clear`], nought with no line.
+    pub over: camera::Over,
+
     /// Which part of the creature this fighter is standing on, or
     /// `monster::NO_MOUNT`.
     ///
@@ -1786,6 +1790,7 @@ impl Default for Player {
             frozen_bits: 0,
             aloft: Fx::ZERO,
             clear: Fx::ZERO,
+            over: camera::Over::default(),
             mount: monster::NO_MOUNT,
             local: V3::ZERO,
             carry_yaw: Fx::ZERO,
@@ -2660,6 +2665,23 @@ impl World {
     /// the world. What every body, ray and glance in the frame reads; see
     /// [`arena::Terrain`].
     pub fn terrain(&self) -> Terrain {
+        self.terrain_on(self.frame)
+    }
+
+    /// [`World::terrain`] with broken ground read on frame `now`.
+    pub(crate) fn terrain_on(&self, now: u32) -> Terrain {
+        let mut ground = self.terrain_without_scenery_on(now);
+        // Last, so that nothing raised already is left out for them.
+        self.raise_scenery(&mut ground, now);
+        ground
+    }
+
+    /// The ground without broken ground's clods and trees.
+    pub(crate) fn terrain_without_scenery(&self) -> Terrain {
+        self.terrain_without_scenery_on(self.frame)
+    }
+
+    fn terrain_without_scenery_on(&self, now: u32) -> Terrain {
         // In the valley the place is on a map, and the map is around it.
         let mut ground = if self.valley.on {
             let mut g = self.valley_ground();
@@ -2676,7 +2698,7 @@ impl World {
             g
         };
         ground.heave = self.heave;
-        ground.now = self.frame;
+        ground.now = now;
         if self.lore.owner.is_none() {
             return ground;
         }
@@ -3619,6 +3641,14 @@ impl World {
                         p.facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
                     }
                 }
+            }
+        }
+        // Trying broken ground, a round begins as the first did: the fighters
+        // beside the line and the burrower setting out.
+        if self.heave.line != 0 {
+            self.set_the_heave_range();
+            if self.quarry_here() {
+                self.lay_the_quarry_on_the_line();
             }
         }
     }
@@ -5255,6 +5285,8 @@ impl World {
                 debris::blast(&mut self.debris, burst.owner, burst.at, dir);
             }
         }
+        // Broken ground's flying earth and falling trees.
+        self.strike_with_earth();
         stones::touch(&mut self.players);
         let present = self.present();
         separate_bodies(&mut self.players, present);
@@ -14430,6 +14462,11 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     if p.clear.raw() != 0 {
         h.write_i32(p.clear.raw());
     }
+    // And only behind broken ground.
+    if p.over != camera::Over::default() {
+        h.write_i32(p.over.rise.raw());
+        h.write_i32(p.over.draw.raw());
+    }
     h.write_u32(p.action.tag());
     h.write_u32(p.action.frames_left() as u32);
     let kind = match p.action {
@@ -14709,6 +14746,16 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input
         camera::clear_afloat(p.clear, look, p.aloft)
     } else {
         camera::clear_step(p.clear, room)
+    };
+    // With no line of broken ground there is nothing to ask for, and nothing
+    // held over from one.
+    p.over = match look {
+        _ if arena.heave.line == 0 => camera::Over::default(),
+        Some(look) => camera::over_step(
+            p.over,
+            camera::over_wanted(p.pos, look, p.aloft, p.clear, arena),
+        ),
+        None => camera::over_step(p.over, camera::Over::default()),
     };
 }
 

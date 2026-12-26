@@ -424,7 +424,7 @@ impl World {
         iron.paid = iron.paid.add(met.dist());
         iron.at = point;
         let along = V3::new(iron.vel.x, Fx::ZERO, iron.vel.z).normalized();
-        let held = self.strike(&mut iron, met, point, along);
+        let held = self.iron_strikes(&mut iron, met, point, along);
         if held {
             iron.state = IronState::Fast;
             iron.vel = V3::ZERO;
@@ -437,7 +437,7 @@ impl World {
 
     /// The one blow an iron strikes, and whether it holds there (in which case
     /// the record's far end is filled in).
-    fn strike(&mut self, iron: &mut Iron, met: Contact, point: V3, along: V3) -> bool {
+    fn iron_strikes(&mut self, iron: &mut Iron, met: Contact, point: V3, along: V3) -> bool {
         let who = iron.slot;
         match met {
             Contact::Fighter { index, .. } => {

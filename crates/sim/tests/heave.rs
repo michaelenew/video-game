@@ -222,6 +222,9 @@ fn plate_slope(w: &World, at: V3) -> f64 {
 /// slide unless the plate itself is too steep to stand on.
 #[test]
 fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
+    // The plates alone: thrown earth strikes, and a tree or a clod beside a
+    // spot moves whoever stands there (`heave_clods.rs`).
+    sim::heave::scenery::bare(true);
     let steepest = f(sim::tuning::terrain_steepest());
     let mut base = range(Class::Champion);
     until(&mut base, 18.0);
@@ -318,7 +321,18 @@ fn cross(w: &mut World, s: f64, side: f64, jumps: bool, limit: u32) -> Option<u3
             Input::new(0),
         ]);
         let p = w.players[0];
-        assert_eq!(p.health, health, "hurt at {s} m");
+        // A flying clod on the way may strike, and nothing else.
+        // Flying earth and a falling tree may strike on the way, and nothing
+        // else may.
+        let lost = health - p.health;
+        let (clod, tree) = (
+            sim::tuning::heave_clod_damage(),
+            sim::tuning::heave_tree_damage(),
+        );
+        assert!(
+            (0..=3).any(|c| lost == c * clod || lost == c * clod + tree),
+            "hurt {lost} at {s} m"
+        );
         assert!(
             f(p.pos.y) >= ground(w, p.pos) - 0.05,
             "inside the ground at {s} m, side {side}, frame {frame}: {:?} under {}",
@@ -552,7 +566,13 @@ fn cost() {
                 .unwrap()
         };
         let (with, without) = (time(&on), time(&off));
-        println!("{class:?}: {with} ns a frame on broken ground, {without} ns without a line");
+        sim::heave::scenery::bare(true);
+        let plates = time(&on);
+        sim::heave::scenery::bare(false);
+        println!(
+            "{class:?}: {with} ns a frame on broken ground, {plates} ns with its plates alone, \
+             {without} ns without a line"
+        );
     }
 }
 
@@ -791,6 +811,9 @@ fn hops(w: &mut World, frames: u32, input: impl Fn(u32) -> Input) -> Vec<Hop> {
 
 #[test]
 fn a_rising_plate_that_stops_throws_its_rider_once() {
+    // The plates alone: thrown earth strikes, and a tree or a clod beside a
+    // spot moves whoever stands there (`heave_clods.rs`).
+    sim::heave::scenery::bare(true);
     for class in MOVERS {
         let mut start = range(class);
         until(&mut start, 18.0);
@@ -860,6 +883,9 @@ fn a_rising_plate_that_stops_throws_its_rider_once() {
 
 #[test]
 fn a_fighter_busy_when_thrown_is_left_whole() {
+    // The plates alone: thrown earth strikes, and a tree or a clod beside a
+    // spot moves whoever stands there (`heave_clods.rs`).
+    sim::heave::scenery::bare(true);
     let buttons = [
         Input::RIGHT,
         Input::LEFT,
@@ -1109,4 +1135,65 @@ fn a_rollback_over_a_grab_a_throw_and_a_stone_lands_where_it_did() {
     let mut w = saved.clone();
     run(&mut w, 30);
     assert_eq!(climb(&mut saved.clone()), first);
+}
+
+/// A round begins on the line, as the first did, and not at the plane's marks.
+#[test]
+fn a_new_round_begins_as_the_first_did() {
+    let first = range(MOVERS[0]);
+    let mut w = first.clone();
+    run(&mut w, 900);
+    w.players[1].health = 0;
+    let frames = (0..2000).find(|_| {
+        w.advance(idle());
+        w.players[0].rounds_won == 1 && w.players[1].health > 0
+    });
+    assert!(frames.is_some(), "no new round");
+    for seat in 0..2 {
+        assert_eq!(w.players[seat].pos, first.players[seat].pos, "seat {seat}");
+        assert_eq!(
+            w.players[seat].facing, first.players[seat].facing,
+            "seat {seat}"
+        );
+    }
+    assert_eq!(w.heave.line, RANGE_LINE);
+    assert_eq!(w.heave.head(), first.heave.head());
+    // And it sets out again.
+    run(&mut w, 300);
+    let mut again = first.clone();
+    run(&mut again, 300);
+    assert_eq!(w.heave.head(), again.heave.head());
+}
+
+/// A tape of the trial plays back: its line names the scene.
+#[test]
+fn a_tape_of_it_plays_back() {
+    use sim::replay::{Scene, Start, Tape, Unfed};
+    let play = |w: &mut World, frames: u32| {
+        let mut tape = Tape::begin(w, "test");
+        for [a, b] in busy(3, frames) {
+            tape.record(w.frame, [a, b]);
+            w.advance([a, b]);
+        }
+        tape.finish(w);
+        tape
+    };
+    let fresh = range(MOVERS[0]);
+    // And one begun by a restart, after a while of play.
+    let mut played = fresh.clone();
+    play(&mut played, 600);
+    let restarted = played.restarted([MOVERS[1]; 2]);
+    for mut w in [fresh, restarted] {
+        let tape = play(&mut w, 1800);
+        let read = Tape::from_text(&tape.to_text()).expect("reads");
+        assert_eq!(read.start.scene, Some(Scene::Heave));
+        assert!(read.start.to_line().contains("scene=heave"));
+        let end = read.play(&mut Unfed, |_, _, _| {}).expect("plays");
+        assert_eq!(read.matched(&end), Some(true));
+        assert_eq!(end.state_checksum(), w.state_checksum());
+    }
+    // A line from before there was a scene to name reads as it did.
+    let old = Start::parse("p1=champion p2=champion temper=0 seats=2").expect("reads");
+    assert_eq!(old.scene, None);
+    assert!(!old.to_line().contains("scene"));
 }

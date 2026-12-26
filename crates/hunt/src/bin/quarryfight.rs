@@ -15,7 +15,8 @@
 //! what each hunter after the first adds, in hundredths. `--times 3` gives the tail three times its
 //! health and each plate three times its worth, to ask what a crew's animal
 //! would need; it changes nothing that is committed. `--line` fights it on the
-//! trial line, where the ground breaks over it, and not on the flat.
+//! trial line, where the ground breaks over it, and not on the flat;
+//! `--swapped` starts them on either as they start on the other.
 
 use hunt::duel::Level;
 use hunt::quarry::{self, CrewFight, Fight, How};
@@ -70,6 +71,7 @@ fn main() {
         .unwrap_or(60 * 180);
     let only = arg("--class").map(|n| n.to_lowercase());
     let line = args.iter().any(|a| a == "--line");
+    let swapped = args.iter().any(|a| a == "--swapped");
     let players: [(&str, How); 4] = [
         (
             "beginner",
@@ -77,6 +79,7 @@ fn main() {
                 by: Some(Level::Beginner.skill()),
                 heedless: false,
                 line,
+                swapped,
             },
         ),
         (
@@ -85,12 +88,14 @@ fn main() {
                 by: Some(Level::Normal.skill()),
                 heedless: false,
                 line,
+                swapped,
             },
         ),
         (
             "plan",
             How {
                 line,
+                swapped,
                 ..How::default()
             },
         ),
@@ -100,6 +105,7 @@ fn main() {
                 by: None,
                 heedless: true,
                 line,
+                swapped,
             },
         ),
     ];

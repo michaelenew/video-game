@@ -47,6 +47,7 @@ mod crosshair;
 mod crystal;
 mod debug;
 mod dens;
+mod earth;
 mod empties;
 mod falls;
 mod far_waders;
@@ -563,6 +564,7 @@ fn assemble(app: &mut App) {
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
+        .add_plugins(earth::EarthPlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
@@ -9647,6 +9649,14 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     let Scripted(hunter, tail, _) = scripted;
     // The quarry's tail has a plan of its own (`hunt::quarry`).
     if quarry::of(w).is_some() {
+        // `SHOT_STAND=<n>`: he stands where he is till frame n, for a film of
+        // the ground breaking under him.
+        if w.frame < env_num("SHOT_STAND").unwrap_or(0) {
+            // Looking back along the line, the way it comes.
+            let way = sim::heave::along(w.heave.line.max(1), w.heave.head()).1;
+            let turns = sim::math::atan2_turns(way.z.neg(), way.x.neg());
+            return SimInput::looking_at(0, turns.raw() as u16, 0);
+        }
         let plan =
             tail.get_or_insert_with(|| hunt::quarry::QuarryPlan::new(0, w.players[0].class, 0));
         plan.watch(w);
@@ -10454,6 +10464,7 @@ fn drive_camera(
             // the framing does not step at the simulation's cadence.
             aloft: frame.players[me].aloft,
             clear: frame.players[me].clear,
+            over: frame.players[me].over,
             // Where the ground has turned them. `look.yaw` is the mouse and
             // only the mouse; the simulation has already added this to their
             // facing and to the ray the crosshair draws, so the camera has to

@@ -419,6 +419,11 @@ impl Tail {
         }
     }
 
+    /// What its roll deals: more for each hunter after the third.
+    fn roll_deals(&self) -> i32 {
+        t::quarry_roll() + t::quarry_roll_more() * (self.seats as i32 - 3).max(0)
+    }
+
     /// Is the ground shaking where it has just landed?
     fn shakes(&self) -> bool {
         let into = match self.now.doing {
@@ -1751,7 +1756,7 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
             let from = t::quarry_roll_warns();
             (from + 3..from + ROLLS - 2)
                 .contains(&f)
-                .then_some((PLATES / 3, t::quarry_roll()))?
+                .then_some((PLATES / 3, tail.roll_deals()))?
         }
         Doing::Burst => {
             let from = t::quarry_warns();

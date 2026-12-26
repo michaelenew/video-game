@@ -213,6 +213,20 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-26: thrown earth, and trees that go over (ground that breaks, step 3)
+
+Three clods a 6 m step, 0.6 to 1.5 m, thrown from the crown back and aside; 72 on
+the trial line, 40 of them great enough (0.85 m) to stand on once down. 25 trees,
+of which 14 go over. A flying clod does 25 (of 1000) and a falling trunk 80, once,
+pushing whom it strikes off to the side. Tried and changed: a tree going over past
+a lean of 0.22 took 16 of the 17 the bow reaches and left nothing to see ride up,
+so 0.32; a push along the clod's own way sent the fighter ahead of it to be struck
+again, so the push is sideways. The list of raised solids stayed at 32: in 4040
+frames of two fighters walking the line nothing within 15 m was left out. Three
+tests of the plates alone now ask for bare ground (`scenery::bare`), and the
+crossing walk allows the hurt of a clod or a trunk that met the walker on the way.
+None of this has been played by the owner.
+
 ### 2026-12-26: sideways and back, and two moonwalks
 
 A run or a walk to the side or back is the recorded stride too: the hips turned

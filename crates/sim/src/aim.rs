@@ -325,7 +325,14 @@ pub fn standing_middle(ground: V3, height: Fx) -> V3 {
 /// the crosshair is a question about the world, not about the move asking.
 pub fn stands_at(who: usize, look: Input, scene: &Scene) -> Stand {
     let caster = &scene.players[who];
-    let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+    let eye = crate::camera::eye_under(
+        caster.pos,
+        look,
+        caster.aloft,
+        caster.clear,
+        caster.over,
+        scene.arena,
+    );
     let dir = look.look_dir();
     let near = near_clip(eye, dir, origin(caster.pos));
     // Terrain only ever takes bodies off the ray, so it is asked no further
@@ -809,7 +816,14 @@ pub fn sight_for_attack(who: usize, look: Input, reach: Fx, scene: &Scene) -> Si
 /// The raycast itself; `lids` is whether the top of a stone counts as ground.
 fn sight_over(who: usize, look: Input, reach: Fx, scene: &Scene, lids: bool) -> Sighted {
     let caster = &scene.players[who];
-    let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+    let eye = crate::camera::eye_under(
+        caster.pos,
+        look,
+        caster.aloft,
+        caster.clear,
+        caster.over,
+        scene.arena,
+    );
     let dir = look.look_dir();
     let cast = origin(caster.pos);
 
@@ -1100,8 +1114,14 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
         // goes through whoever is on that spot instead of burying itself in
         // the dirt. See [`standing_middle`].
         Met::Ground => {
-            let eye =
-                crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+            let eye = crate::camera::eye_under(
+                caster.pos,
+                look,
+                caster.aloft,
+                caster.clear,
+                caster.over,
+                scene.arena,
+            );
             let dir = look.look_dir();
             let near = near_clip(eye, dir, from);
             let stand = stands_along(who, eye, dir, near, seen.dist, scene);
@@ -1627,6 +1647,7 @@ pub fn pointing_at(who: usize, look: Input, at: V3, slack: Fx, scene: &Scene) ->
         look,
         scene.players[who].aloft,
         scene.players[who].clear,
+        scene.players[who].over,
         scene.arena,
     );
     let column = t::body_radius().add(slack);
@@ -1720,6 +1741,7 @@ pub fn pointing_at_disc(
         look,
         scene.players[who].aloft,
         scene.players[who].clear,
+        scene.players[who].over,
         scene.arena,
     );
     crate::math::ray_hits_cylinder(eye, look.look_dir(), at, radius, height).is_some()
@@ -1743,7 +1765,7 @@ pub fn column_on_sight(
     scene: &Scene,
 ) -> Option<V3> {
     let me = &scene.players[who];
-    let eye = crate::camera::eye_under(me.pos, look, me.aloft, me.clear, scene.arena);
+    let eye = crate::camera::eye_under(me.pos, look, me.aloft, me.clear, me.over, scene.arena);
     let seen = sight(who, look, reach, scene);
     let mut best: Option<(V3, Fx)> = None;
     for (base, radius, height) in columns {
@@ -2109,7 +2131,7 @@ pub fn on_screen(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene)
 /// half angle: the eye is found once.
 pub fn on_screen_all(who: usize, look: Input, scene: &Scene) -> impl Fn(V3, Fx) -> bool + use<> {
     let p = &scene.players[who];
-    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
+    let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, p.over, scene.arena);
     let along = look.look_dir();
     move |at, half_angle| {
         let to = at.sub(eye);
@@ -2134,7 +2156,7 @@ pub fn on_screen_all(who: usize, look: Input, scene: &Scene) -> impl Fn(V3, Fx) 
 /// up, and looking level it is already at the sphere's full radius.
 pub fn in_view_from(pos: V3, aloft: Fx, yaw: Fx, at: V3, half_angle: Fx, scene: &Scene) -> bool {
     let look = Input::aimed(0, (yaw.raw() as u32 & 0xFFFF) as u16);
-    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, scene.arena);
+    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, Default::default(), scene.arena);
     let to = at.sub(eye);
     if crate::math::wide_len(to).raw() <= 0 {
         return true;
@@ -2149,7 +2171,7 @@ pub fn in_view_from(pos: V3, aloft: Fx, yaw: Fx, at: V3, half_angle: Fx, scene: 
 /// from the same eye as [`in_view_from`], so "the edge" means one thing.
 pub fn off_look(pos: V3, aloft: Fx, yaw: Fx, at: V3, scene: &Scene) -> Fx {
     let look = Input::aimed(0, (yaw.raw() as u32 & 0xFFFF) as u16);
-    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, scene.arena);
+    let eye = crate::camera::eye_under(pos, look, aloft, Fx::ZERO, Default::default(), scene.arena);
     let to = at.sub(eye);
     let want = crate::math::atan2_turns(to.z, to.x);
     crate::math::wrap_turns(want.sub(yaw)).abs()
@@ -3326,7 +3348,14 @@ pub fn iron_path(
 ) -> Path {
     let caster = &scene.players[who];
     let seen = sight_for_attack(who, look, reach, scene);
-    let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+    let eye = crate::camera::eye_under(
+        caster.pos,
+        look,
+        caster.aloft,
+        caster.clear,
+        caster.over,
+        scene.arena,
+    );
     let dir = look.look_dir();
     let near = near_clip(eye, dir, origin(caster.pos));
     let sight = Path {
