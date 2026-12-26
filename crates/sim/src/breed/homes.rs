@@ -304,13 +304,45 @@ pub fn home(kind: usize) -> (i32, i32) {
     }
 }
 
-/// **The lairs that are put somewhere by hand**, over the ecology's choice:
-/// the teacher's, and the two small ones that lay by it, gone to the ground
-/// west of the wreck where the teacher's own was. (The swarm of crawlers
-/// would do better in sight of the way. East of the teacher, at (98, 120), it
-/// lay against the foot of the wall and leapt about on it.)
-pub const SETTLED: [(usize, (i32, i32)); 3] =
-    [(TEACHER, TEACHER_HOME), (19, (-66, 126)), (27, (-72, 110))];
+/// **The lairs that are put somewhere by hand**, over the ecology's choice
+/// (the ground is `opening ground`'s, `ecology_place::Ground::wayside`). The
+/// teacher is on the way. The rest of them are **the life along the way**: the
+/// ecology denned nothing past its first quarter, and a walker had a minute of
+/// empty ground to the fall (2026-12-24). They are the kinds that run, watch
+/// or hardly hurt (`harmless-eight-proposal.md`), in the order they are met,
+/// so what is seen is a full country and not a gauntlet.
+pub const SETTLED: [(usize, (i32, i32)); 12] = [
+    (TEACHER, TEACHER_HOME),
+    // The mites, in sight of the teacher and near enough to eat it.
+    (0, (36, 106)),
+    // Two small ones that lay by the teacher's first place.
+    (19, (-66, 126)),
+    (27, (-72, 110)),
+    // The glowing swarm, in the shallows west of the way.
+    (5, (44, 200)),
+    // On the islands of the lake: what runs from you, then what can be seen
+    // from the path at the size of a horse and more -- a picker, the big den
+    // guard on the far bank, the grazer that flees. (No swarm here: the
+    // islands are too narrow for one to rush on, `tests/swarm_flow.rs`.)
+    (1, (56, 250)),
+    (20, (36, 310)),
+    (7, (76, 300)),
+    (21, (52, 324)),
+    (25, (52, 350)),
+    // The armoured roller, in the last shallows before the fall.
+    (22, (24, 434)),
+    // The builder, beside its ring on the hill.
+    (24, BUILDER_HOME),
+];
+
+/// Where the builder lies: the ecology's own choice by the foot of the high
+/// crag's way, or at its den on the low hill (`underfall::spray::BUILDER_DEN`),
+/// which is up off the basin the ecology looks at.
+const BUILDER_HOME: (i32, i32) = if crate::underfall::layout::CRAG_LAID {
+    super::ecology_baked::PLACED[24].home
+} else {
+    crate::underfall::spray::BUILDER_DEN
+};
 
 /// **The one that teaches the dodge** (the owner, 2026-12-24: they had never
 /// used it): the squat plated one, whose flash of light a walker is caught by
@@ -318,11 +350,10 @@ pub const SETTLED: [(usize, (i32, i32)); 3] =
 /// (`docs/world/creatures/dodge-teacher-proposal.md`).
 pub const TEACHER: usize = 30;
 
-/// Where it is met: on the open ground off the terraces, before the lake and
-/// the first hunt, beside the caravan's trail and off the straight from one
-/// piece of it to the next, and further than a creature wakes from
-/// (`bred_near`) from every other lair of the cavern (`tests/teacher.rs`).
-pub const TEACHER_HOME: (i32, i32) = (69, 82);
+/// Where it is met: **on the main way**, past the terraces' foot, before the
+/// lake and the first hunt, with thirty metres round it to be met alone in
+/// (`tests/teacher.rs`; nobody but the mites, who do nothing to anybody).
+pub const TEACHER_HOME: (i32, i32) = (56, 94);
 
 /// Whether this is the teacher's body and no other's.
 pub fn teaches(g: &super::Genome) -> bool {

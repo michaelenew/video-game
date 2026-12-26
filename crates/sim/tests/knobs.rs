@@ -368,6 +368,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found, and what stands higher is kept off as a wall. Not a feel number; how far a swarm spreads is its gene.",
     ),
     (
+        "const SAME_WAY: Fx = fx(1, 64)",
+        "A tolerance, in `breed::swarm`: two faces whose ways from the swarm differ by less than this are one face met twice along a rush. It saves work and is not felt.",
+    ),
+    (
         "const HALF: Fx = fx(1, 2)",
         "Half of `breed::swarm`'s own STEP above: the band over which a solid goes from stood on to kept off, so no member jumps as the middle steps up.",
     ),

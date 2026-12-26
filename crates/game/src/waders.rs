@@ -307,9 +307,10 @@ pub fn setup(
     }));
     let bones = view::waders::of(false).0.bones.len();
     let mut slots = Vec::new();
-    for _ in 0..POOL {
+    for i in 0..POOL {
+        let of = || crate::hitfx::Of::new(crate::hitfx::Who::Critter(i));
         let joints: Vec<Entity> = (0..bones)
-            .map(|_| commands.spawn(Transform::default()).id())
+            .map(|_| commands.spawn((Transform::default(), of())).id())
             .collect();
         let mut bodies = [[Body {
             entity: Entity::PLACEHOLDER,
@@ -329,6 +330,7 @@ pub fn setup(
                         Visibility::Hidden,
                         // Culled by a box of our own (see `CULL_MIN`).
                         Aabb::from_min_max(CULL_MIN, CULL_MAX),
+                        of(),
                     ))
                     .id();
             }

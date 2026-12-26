@@ -23,6 +23,7 @@ pub mod ledge;
 pub mod locomotion;
 pub mod reactions;
 pub mod reaver;
+pub mod recorded;
 pub mod turns;
 pub mod wall;
 

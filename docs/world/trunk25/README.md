@@ -99,6 +99,72 @@ stops. All the faces still over 0.8 m are there:
 
 Round each drawn end by its own half width and they lie on it.
 
+## The ways up after the walkers (12-24, evening)
+
+Blind walkers were called by the tree and none got up it. The forked root read as a stair and turned away under them; the long root's
+cleft read as a stop; the walls could not be climbed out on. Changed in 1faec0c0 (this section's numbers replace those above where
+they differ):
+
+- **Both roots' ends are ways, and meet at the burl.** The forked root's stair is carried straight on by **the arched root** (a fourth
+  limb), up to the long root's crest at 22.4 m, with no jump. Its fork walks to the same place.
+- **The old stair past the bend ends in broken wood**: an 8 m face and two splinters.
+- **The cleft's floor is 2.2 m higher.**
+- **Three shelves**, each jump 3.3 m, so that no turn on the way passes 55 degrees.
+- **The finish is pod B.** Pod A is a side way: the crown limb and fork switch back twice.
+
+Measured (`underfall_way`), from the water off a root's end to pod B in the hands, no health lost: the Novice 33.5 s by the long root,
+29.9 by the forked root, 31.6 by its fork; the movers 29.0 to 33.6. Not walked by a person.
+
+**A walker's trap found, for Engine:** two lips within a body's radius, the lower met first, stop a walk (the step up finds the higher
+one in its headroom and the body is pushed back). It stopped walkers where the forked root and its fork cross; a flat landing mends it
+here.
+
+**For Rig**: a pod in clear view on the way from the top of the crown limb's hanging end, (-138, 558.5), 45.9 m, heading 322 (pod B,
+20 m), and from the fork, (-150, 599.6), 60.6 m, heading 358 (pod A, 37 m). Worked out from the shapes, not looked at in the game.
+
+### For the drawing lead (1faec0c0)
+
+Centimetres. All of it is in `root.rs`.
+
+| what | was | is |
+| --- | --- | --- |
+| `ROOTS[0].cleft` | (6300, 6700, 560) | (6300, 6700, 780) |
+| forked root, new node before (-14952, 66136) | | (-15300, 66178), crest 1600, half 250, foot 790 |
+| forked root, `cleft` (the broken face) | none | (5440, 5790, 800) |
+| forked root, two new nodes after (-14952, 66136) | | (-14518, 66385) 800/260/800; (-12847, 67342) 80/250/260 |
+| its fork, new node after its first | | (-14917, 66635) 800/180/500 |
+| `LIMBS[3]`, the arched root (`root::ARCH`), appended last: (x, z, top, half) | | (-17200, 63590, 2245, 330), (-17000, 63826, 2195, 310), (-16180, 64740, 1580, 280), (-15540, 65470, 1090, 260), (-15150, 65912, 800, 250), (-14952, 66136, 800, 240), (-14750, 66360, 799, 190) |
+| `SPLINTERS`, new: (x, z, from, top, foot r, point r) | | (-15395, 66115, 1500, 1870, 75, 15), (-15465, 66300, 1500, 1730, 55, 12) |
+| `RESTS[1]` | (-17900, 62320), 2460, (500, 340), 160 | (-18115, 62590), 2450, (440, 310), 150 |
+| `RESTS[2]` | (-18200, 61540), 2820, (460, 280), 140 | (-18620, 61950), 2780, (360, 230), 120 |
+| `RESTS[3]`, new | | (-18585, 61250), 3110, (420, 260), 140 |
+
+- **The arch has no collar**, solid or drawn: it grows from no bark. Both its ends are buried. Its steepest is 30 degrees.
+- **The broken face** at (-153, 662) wants a broken look; no corner disc stands at its head.
+- The toes at the water came after it: the next section.
+
+### The toes (48b6f2d4)
+
+Four low spurs at the water, ways out of the lake, with no promise of a way up. `ROOTS[8]` to `ROOTS[11]`, appended last: (x, z, crest,
+half, foot), centimetres. None has a cleft. They are solid and, like any root, made by `root_solids` from the nodes.
+
+| root | nodes |
+| --- | --- |
+| `ROOTS[8]`, under the long root | (-17300, 62900, 70, 250, 260), (-16800, 61400, 70, 250, 250) |
+| `ROOTS[9]`, between the roots | (-15200, 64300, 70, 250, 260), (-14900, 65500, 70, 250, 250) |
+| `ROOTS[10]`, its arm toward the lake | (-14900, 65500, 70, 280, 290), (-13400, 65700, 70, 280, 280) |
+| `ROOTS[11]`, in the hollow | (-14830, 67200, 620, 220, 450), (-17436, 68145, 80, 250, 260), (-18900, 68300, 70, 250, 250) |
+
+- The flat ones are blunt logs awash, 0.7 m over the water.
+- The hollow's toe walks up to the fork. It ends **against the shaft**: draw it running into the bark. Short of that a swimmer went
+  round its end into a bare corner and stayed there.
+- From the nose of `ROOTS[8]` and of `ROOTS[10]` the long root or the forked root is in view near its end. From the arm it is the forked
+  root's own flank that is seen, about 4 m short of its end.
+
+Measured (`underfall_way`): the Novice, swimming toward the tree with a jump a second from the six places where walkers failed, stands on
+a root in 0 to 14.9 s; none stays closed. A step standing or walking by the roots costs 9.9 us on average, 9.6 before (nine places, the
+quickest of 7 passes); the worst place, the long root's cleft, 11.3 (99th of its frames in a hundred 19.9, 19.2 before).
+
 ## The two pods
 
 Hung (`glide::LAID`): **A** off the end of the fork at (-118.1, 598.5), hands at 66.2 m; **B** off the end of the low limb at

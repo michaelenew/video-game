@@ -213,6 +213,30 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-25: the run and the walk are recordings
+
+The owner, of the run measured from people: *"Looks better from the side, but
+from the back is still stiff"*, and *"why not just use its animation?"* From
+behind, our feet had each kept its own lane and the hips had hardly tipped. The
+forward run and walk are now one stride each of a real person on our skeleton
+(`clips::recorded`, `docs/world/look22/running`). A wader holds its hands 6 cm
+higher, to stay clear of the new walk's own. The entry below is what it
+replaced; its start and stop stand.
+
+### 2026-12-25: the run, its start and its stop, measured from people
+
+The owner: *"Pull references for real people running and match that for
+acceleration, steady state, and deceleration."* Measured beside motion capture,
+our run landed on a nearly straight leg and never sank, threw the knee through
+too early, turned the shoulders twice as far as a person and looked at the
+floor. The forward run is now swung by the recordings' joint angles, opened for
+seven metres a second. A start leans 27 degrees at most (it was 14) with the
+hips 7 cm lower; a stop sits back 25 (it was 9) into bent knees, 13 cm down.
+Tried and put back: a lean that lasts as long as a person's (a quarter second
+longer), because the body was still tipped a second after it had stopped.
+`tests/lean.rs` holds the new figures. The simulation still starts and stops in
+three frames; nothing about how it plays has changed.
+
 ### 2026-12-23 — animals are there before you are
 
 **Changed** a bred creature was drawn only while it was one of the four awake. Every kind now stands at its home

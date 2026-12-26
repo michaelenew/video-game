@@ -179,7 +179,7 @@ fn within_outline(x: i32, z: i32, r: i32, poly: &[(i32, i32)]) -> bool {
 /// **May a cluster hang here** (whole metres), and if so from what height of
 /// the flat roof, and is the floor under it water: not in or by a hole, not
 /// where two sorts of roof meet, not low over the mountain.
-fn may_hang(land: &Land, x: i32, z: i32) -> Option<(Fx, bool)> {
+pub fn may_hang(land: &Land, x: i32, z: i32) -> Option<(Fx, bool)> {
     if near_a_hole(x, z, HOLE_CLEAR) || within_outline(x, z, FALL_CLEAR, rent::FALL_HOLE) {
         return None;
     }

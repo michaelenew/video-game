@@ -1,0 +1,634 @@
+//! **What a hit looks like in numbers**, the pure half, for trying (the owner,
+//! 2026-12-24: "fighting well and missing every shot feel mostly the same
+//! until the thing dies", then "I like the animation the 'the body shows it' a
+//! lot ... I actually like the numbers too. Show me a mockup with both").
+//! Behind one switch, `--hits` ([`Show`]), and off without it: every hit
+//! throws its number up beside the body it struck, a bigger blow a bigger
+//! number, so nine fast hits are a column. The crosshair answers too: it warms
+//! for a hit, and does nothing for a miss. The body's own
+//! reaction is Look's, and the creatures' bars go slim (`bars::SLIM`).
+//!
+//! A hit is a creature's health going below the least it has lately been, the
+//! rule `bars::Memory` has, so a rollback that lands a hit again shows it
+//! once. Fed every simulated frame, so two hits in one picture are two
+//! numbers. Nothing here is in the `World` and nothing allocates.
+
+use crate::bars::{self, CRITTERS_AT, Creature, REWIND, SLOTS};
+use sim::World;
+use sim::effects::{MAX_EFFECTS, Struck};
+use sim::state::{Action, MAX_PLAYERS};
+
+mod place;
+pub use place::{Place, place};
+
+/// What `--hits` asked for: the one place the word is read.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Show {
+    #[default]
+    Off,
+    /// The body's reaction alone.
+    Body,
+    /// The numbers and the slim bars alone.
+    Stream,
+    Both,
+}
+
+impl Show {
+    pub fn parse(word: &str) -> Show {
+        match word {
+            "body" => Show::Body,
+            "stream" => Show::Stream,
+            "both" => Show::Both,
+            _ => Show::Off,
+        }
+    }
+
+    /// The struck body shows it.
+    pub fn body(self) -> bool {
+        matches!(self, Show::Body | Show::Both)
+    }
+
+    /// Numbers, the crosshair's answer and the slim bars.
+    pub fn numbers(self) -> bool {
+        matches!(self, Show::Stream | Show::Both)
+    }
+}
+
+// --- Every number of the look, in one place: pixels on a screen 760 tall, --
+// --- simulated frames, and "rises": the height a number hops, which is ------
+// --- about the struck body's own. ------------------------------------------
+
+/// Numbers in the air at once; the oldest goes first.
+pub const NUMBERS: usize = 32;
+/// **The hop** (Ragnarok Online's): thrown up at `THROW` rises a frame and
+/// pulled down by `GRAVITY` rises a frame a frame, so it tops out one rise up
+/// (`THROW² / 2 GRAVITY`) after `THROW / GRAVITY` frames.
+pub const THROW: f32 = 0.08;
+pub const GRAVITY: f32 = 0.0032;
+/// How long one is up.
+pub const LIFE: u32 = 52;
+/// A heavy blow's hangs this long at the top, and is up so much longer.
+pub const HANG: u32 = 14;
+/// **One stream, whatever the body**: every number starts at one place and
+/// follows one path, to the camera's right (the owner: on a big body the
+/// numbers scattered and read as chaos). The hop is `HOP` metres at the
+/// struck body, the same for a gnawer and a Ridgeback, so it shrinks with
+/// distance and not with anything else; held in pixels between `RISE`.
+pub const HOP: f32 = 1.5;
+pub const RISE: [f32; 2] = [48.0, 150.0];
+/// How far to the right it has drifted when it goes, in hops.
+pub const DRIFT: f32 = 1.1;
+/// It starts its body's half-width right of where the blow met it, so the
+/// blow's own drawing stays clear, and never more than this (pixels).
+pub const START_MOST: f32 = 70.0;
+/// And never less than this many of its body's number-heights from the
+/// middle, where the total stands over the bar.
+pub const CLEAR: f32 = 1.6;
+/// Where the stream starts follows the blows this much of the way at each, so
+/// that a string is one stream though the blows land about the body.
+pub const FOLLOW: f32 = 0.25;
+/// **How big a number is**: `OF_BODY` of the struck body's size as it is
+/// seen -- its height, or half its length where it is long and low, or a
+/// lizard in the grass had numbers for ants -- held between `METRES` at the
+/// body, and in pixels between `SIZE`, the floor the least that reads. So far
+/// off as near a number is never more than that share of its body, but at the
+/// floor.
+pub const OF_BODY: f32 = 0.5;
+pub const METRES: [f32; 2] = [0.3, 1.3];
+pub const SIZE: [f32; 2] = [17.0, 54.0];
+/// And none shrinks under this: a far Ridgeback's fourteens were specks.
+pub const LEAST: f32 = 13.0;
+/// A light blow's share of that, to a heavy one's whole.
+pub const WEIGHT: [f32; 2] = [0.8, 1.0];
+/// **The blow that kills**: its number this much bigger than any other's (the
+/// one that goes past what the body allows), red, hanging twice as long, and
+/// the total jumps once, this much, over these frames.
+pub const KILL: f32 = 1.45;
+pub const JUMP: f32 = 0.6;
+pub const JUMPS: u32 = 12;
+/// It holds its size for `SETTLE` frames and then shrinks to `END` of it,
+/// soonest first, so the older in a stream are the smaller; fading out, so
+/// that none is left a speck.
+pub const SETTLE: f32 = 9.0;
+pub const END: f32 = 0.5;
+/// The sizes of the straight rise it replaces (`--hits rise`).
+const RISING_SIZE: [f32; 2] = [21.0, 42.0];
+/// From this share of the heaviest blow it is a heavy one, and coloured so.
+pub const HEAVY: f32 = 0.6;
+/// The running total: shown from the second hit, stands this long after the
+/// last one and fades over the end of it.
+pub const TOTAL_STAND: u32 = 48;
+pub const TOTAL_FADE: u32 = 12;
+/// How long the crosshair is warm after a hit. A miss changes nothing.
+pub const TICK: u32 = 16;
+
+// The straight rise it replaces, kept to be compared (`--hits rise`).
+/// How long one is up, and how far it rises a frame.
+pub const UP: u32 = 55;
+pub const UP_A_FRAME: f32 = 2.6;
+const FARTHEST: f32 = 2.5;
+const ASIDE: [f32; 6] = [0.0, 24.0, -20.0, 12.0, -30.0, 32.0];
+
+#[derive(Clone, Copy, Debug)]
+struct Number {
+    at: [f32; 3],
+    beside: f32,
+    born: u32,
+    amount: i32,
+    share: f32,
+    /// Its place in the column going up, from nought.
+    column: u32,
+    /// The struck body's height, metres.
+    tall: f32,
+    /// Where the stream started when it was born, and how far right of that
+    /// it begins, metres.
+    stream: [f32; 3],
+    half: f32,
+    killed: bool,
+    slot: usize,
+}
+
+/// One number to paint: from a point in the world, moved `hop` hops to the
+/// right and up ([`Drawn::off`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drawn {
+    pub at: [f32; 3],
+    pub hop: [f32; 2],
+    /// Where it starts right of the point, metres.
+    pub from: f32,
+    /// The struck body's height, metres.
+    pub tall: f32,
+    pub amount: i32,
+    /// Its share of the size its body allows, and how far it has shrunk.
+    pub weight: f32,
+    pub shrink: f32,
+    pub alpha: f32,
+    pub heavy: bool,
+    pub killed: bool,
+    /// The creature's slot (`bars`'), whose total the stream passes.
+    pub slot: usize,
+}
+
+/// What a body `tall` metres high allows a number, pixels at 760 tall, when a
+/// metre there is `metre` such pixels.
+fn allowed(tall: f32, metre: f32) -> f32 {
+    ((tall * OF_BODY).clamp(METRES[0], METRES[1]) * metre).clamp(SIZE[0], SIZE[1])
+}
+
+impl Drawn {
+    /// Its height in pixels at 760 tall.
+    pub fn size(&self, metre: f32) -> f32 {
+        // The floor is what it begins at, a light blow's too.
+        ((allowed(self.tall, metre) * self.weight).max(SIZE[0]) * self.shrink).max(LEAST)
+    }
+
+    /// The height of its hop, the same for every body at that distance.
+    pub fn rise(&self, metre: f32) -> f32 {
+        (HOP * metre).clamp(RISE[0], RISE[1])
+    }
+
+    /// Where it is from its point, pixels right and down at 760 tall.
+    pub fn off(&self, metre: f32) -> [f32; 2] {
+        let rise = self.rise(metre);
+        // Never so near the middle that it would cross the total.
+        let start = (self.from * metre)
+            .min(START_MOST)
+            .max(allowed(self.tall, metre) * CLEAR);
+        [start + self.hop[0] * rise, -self.hop[1] * rise]
+    }
+}
+
+/// The old straight rise (`--hits rise`): at a point in the world, `beside`
+/// metres to the camera's right of it, moved from there by `off` pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rising {
+    pub at: [f32; 3],
+    pub beside: f32,
+    pub off: [f32; 2],
+    pub amount: i32,
+    pub size: f32,
+    pub alpha: f32,
+    pub heavy: bool,
+}
+
+/// What the blows of one flurry add up to, to stand over the creature.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Total {
+    /// The creature's slot (`bars`'), to stand it over that bar.
+    pub slot: usize,
+    pub crown: [f32; 3],
+    pub amount: i32,
+    pub alpha: f32,
+    /// The body's height, and the one jump of a kill: 1, or more for a moment.
+    pub tall: f32,
+    pub jump: f32,
+}
+
+/// The most a total is, pixels at 760 tall, before a kill's jump: what keeps
+/// the room left for it over every bar small.
+pub const TOTAL_MOST: f32 = 40.0;
+/// The gap between a bar and its total.
+pub const TOTAL_GAP: f32 = 4.0;
+/// **The room left over every bar while the numbers are on**, whether or not
+/// a total is showing, so that a bar does not move when one comes: the biggest
+/// there is, at the top of its jump.
+pub const TOTAL_ROOM: f32 = TOTAL_MOST * (1.0 + JUMP) + TOTAL_GAP + 2.0;
+
+impl Total {
+    /// Its height in pixels at 760 tall, held against its body as the numbers
+    /// are.
+    pub fn size(&self, metre: f32) -> f32 {
+        allowed(self.tall, metre).min(TOTAL_MOST) * self.jump
+    }
+}
+
+/// Who struck a blow, and with what.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct By {
+    pub seat: u8,
+    /// The move, in that fighter's class's table.
+    pub kind: u8,
+    /// Its slot in `World::effects`, when it was something thrown or left on
+    /// the ground rather than the fighter's own arm.
+    pub effect: Option<u16>,
+}
+
+/// The last blow a creature took.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blow {
+    /// Simulated frames ago.
+    pub ago: u32,
+    pub amount: i32,
+    /// Its share of the heaviest blow: 0 to 1.
+    pub share: f32,
+    /// Nobody, for what has no striker: a burn, another creature.
+    pub by: Option<By>,
+    /// It took the last of the creature's health.
+    pub killed: bool,
+}
+
+/// What is remembered of one creature.
+#[derive(Clone, Copy, Debug, Default)]
+struct Track {
+    key: u32,
+    low: i32,
+    low_frame: u32,
+    seen: u32,
+    /// Where on it a number starts, when last seen alive.
+    at: [f32; 3],
+    /// And how far from its middle is clear of it.
+    beside: f32,
+    /// Hits in the column now going up, for standing them aside.
+    column: u32,
+    last: Option<u32>,
+    /// The last blow, but for how long ago it was.
+    amount: i32,
+    share: f32,
+    by: Option<By>,
+    killed: bool,
+    /// The flurry: its sum, how many blows, and the creature's crown.
+    total: i32,
+    count: u32,
+    crown: [f32; 3],
+    tall: f32,
+    /// The stream's start, from the middle of the body.
+    lean: [f32; 3],
+}
+
+#[derive(Clone, Debug)]
+pub struct Hits {
+    tracks: [Track; SLOTS],
+    numbers: [Option<Number>; NUMBERS],
+    next: usize,
+    frame: u32,
+    /// The heaviest blow yet, which the others are measured against.
+    heaviest: i32,
+    hit: Option<u32>,
+    /// Every fighter's health a frame ago.
+    fighters: [i32; MAX_PLAYERS],
+    /// Whose blow had met something, and what each effect had struck, a frame
+    /// ago: what has changed is what struck now.
+    met: [bool; MAX_PLAYERS],
+    caught: [(u16, Struck); MAX_EFFECTS],
+}
+
+impl Default for Hits {
+    fn default() -> Hits {
+        Hits {
+            tracks: [Track::default(); SLOTS],
+            numbers: [None; NUMBERS],
+            next: 0,
+            frame: 0,
+            heaviest: 1,
+            hit: None,
+            fighters: [0; MAX_PLAYERS],
+            met: [false; MAX_PLAYERS],
+            caught: [(0, Struck::EMPTY); MAX_EFFECTS],
+        }
+    }
+}
+
+/// The body in this slot has died and still lies there: the blow that killed
+/// it took all it had left.
+fn dead(w: &World, slot: usize) -> bool {
+    if slot < CRITTERS_AT {
+        w.monsters[slot].is_some_and(|m| !m.alive())
+    } else if slot < bars::BRED_AT {
+        let c = &w.critters[slot - CRITTERS_AT];
+        w.pack.is_some() && c.present() && !c.alive()
+    } else {
+        let l = &w.bred.live[slot - bars::BRED_AT];
+        w.bred.on && l.here() && !l.alive()
+    }
+}
+
+/// Where a body's numbers start: two thirds up it, and how far from its
+/// middle is beside it, never far from a very large one.
+fn start(c: &Creature) -> ([f32; 3], f32) {
+    let at = [
+        (c.lo[0] + c.hi[0]) * 0.5,
+        c.lo[1] + (c.hi[1] - c.lo[1]) * 0.66,
+        (c.lo[2] + c.hi[2]) * 0.5,
+    ];
+    let half = ((c.hi[0] - c.lo[0]) + (c.hi[2] - c.lo[2])) * 0.25;
+    (at, half.min(FARTHEST))
+}
+
+impl Hits {
+    /// Whose blow landed this frame: an arm that has just met something, or
+    /// something thrown that has just caught somebody; failing both, a
+    /// fighter whose move is out.
+    fn striker(&mut self, w: &World) -> Option<By> {
+        let (mut arm, mut thrown, mut out) = (None, None, None);
+        for (seat, p) in w.players.iter().enumerate() {
+            let kind = p.action.attack_kind();
+            if let Some(kind) = kind {
+                let by = By {
+                    seat: seat as u8,
+                    kind,
+                    effect: None,
+                };
+                if p.hit_used && !self.met[seat] {
+                    arm = arm.or(Some(by));
+                }
+                if matches!(p.action, Action::Active { .. }) {
+                    out = out.or(Some(by));
+                }
+            }
+            self.met[seat] = p.hit_used && kind.is_some();
+        }
+        for (slot, e) in w.effects.iter().enumerate() {
+            let was = self.caught[slot];
+            self.caught[slot] = e.as_ref().map_or((0, Struck::EMPTY), |e| (e.age, e.struck));
+            let Some(e) = e else {
+                continue;
+            };
+            // A younger one is another in the same slot: it had struck nobody.
+            let had = if e.age > was.0 { was.1 } else { Struck::EMPTY };
+            if (e.struck.0.iter().zip(had.0)).any(|(now, had)| now & !had != 0) {
+                thrown = thrown.or(Some(By {
+                    seat: e.owner,
+                    kind: e.slot,
+                    effect: Some(slot as u16),
+                }));
+            }
+        }
+        arm.or(thrown).or(out)
+    }
+
+    /// One simulated frame. `heaviest` is the hardest blow the fighter in
+    /// `seat` has, so a light one looks light before a heavy one has landed.
+    pub fn frame(&mut self, w: &World, seat: usize, heaviest: i32) {
+        // Far back is a new fight, not a rollback.
+        if w.frame + REWIND < self.frame {
+            *self = Hits::default();
+        }
+        self.frame = self.frame.max(w.frame);
+        self.heaviest = self.heaviest.max(heaviest);
+        let now = self.frame;
+        let creatures = bars::collect(w, w, 1.0);
+        let by = self.striker(w);
+        for (slot, c) in creatures.iter().enumerate() {
+            let t = &mut self.tracks[slot];
+            // **The one rule of a kill**: this blow leaves it no health --
+            // seen on the body at nothing, or on the body gone dead.
+            let (lost, killed) = match c {
+                Some(c) => {
+                    if t.key != c.key || now.saturating_sub(t.seen) > REWIND {
+                        *t = Track {
+                            key: c.key,
+                            low: c.health,
+                            low_frame: now,
+                            ..Track::default()
+                        };
+                    }
+                    t.seen = now;
+                    (t.at, t.beside) = start(c);
+                    t.crown = c.crown;
+                    let long = (c.hi[0] - c.lo[0]).max(c.hi[2] - c.lo[2]);
+                    t.tall = (c.hi[1] - c.lo[1]).max(long * 0.5);
+                    let lost = t.low - c.health;
+                    if lost >= 0 {
+                        t.low = c.health;
+                        t.low_frame = now;
+                    } else if now - t.low_frame > REWIND {
+                        // Up again for longer than any rollback: healed.
+                        t.low = c.health;
+                        t.low_frame = now;
+                    }
+                    (lost, c.health <= 0)
+                }
+                None if t.key != 0 && t.low > 0 && dead(w, slot) => {
+                    (std::mem::take(&mut t.low), true)
+                }
+                None => (0, false),
+            };
+            if lost <= 0 {
+                continue;
+            }
+            t.column = match t.last {
+                Some(last) if now - last < LIFE => t.column + 1,
+                _ => 0,
+            };
+            if t.last.is_none_or(|last| now - last >= TOTAL_STAND) {
+                (t.total, t.count) = (0, 0);
+            }
+            // **Where the stream starts**: where this blow met the body
+            // (`place`, what is drawn there), followed a part of the way from
+            // where the string has had it; today's place when it has none.
+            let middle = t.at;
+            let met = place(w, slot, by).map_or(middle, |p| p.at);
+            let follow = if t.count == 0 { 1.0 } else { FOLLOW };
+            for k in 0..3 {
+                t.lean[k] += (met[k] - middle[k] - t.lean[k]) * follow;
+            }
+            t.total += lost;
+            t.count += 1;
+            t.last = Some(now);
+            self.heaviest = self.heaviest.max(lost);
+            (t.amount, t.by, t.killed) = (lost, by, killed);
+            t.share = lost as f32 / self.heaviest as f32;
+            self.numbers[self.next] = Some(Number {
+                at: t.at,
+                beside: t.beside,
+                born: now,
+                amount: lost,
+                share: t.share,
+                column: t.column,
+                tall: t.tall,
+                stream: [0, 1, 2].map(|k| middle[k] + t.lean[k]),
+                half: t.beside,
+                killed,
+                slot,
+            });
+            self.next = (self.next + 1) % NUMBERS;
+            self.hit = Some(now);
+        }
+        self.fought(w, seat, now);
+    }
+
+    /// A blow of this fighter's that took health off another fighter: those
+    /// have no track of their own yet, and it warms the crosshair the same.
+    /// A blow that meets nothing, or does nothing, does not.
+    fn fought(&mut self, w: &World, seat: usize, now: u32) {
+        let p = &w.players[seat];
+        let out = matches!(p.action, Action::Active { .. }) && p.hit_used;
+        for (i, (other, was)) in w.players.iter().zip(&mut self.fighters).enumerate() {
+            if out && i != seat && other.health < *was {
+                self.hit = Some(now);
+            }
+            *was = other.health;
+        }
+    }
+
+    /// The numbers in the air, `alpha` of a frame on, oldest first so that
+    /// the newest is painted over the others.
+    pub fn numbers(&self, alpha: f32) -> impl Iterator<Item = Drawn> + '_ {
+        self.ring().filter_map(move |n| {
+            let age = self.frame.saturating_sub(n.born);
+            let heavy = n.share >= HEAVY;
+            let hang = match (n.killed, heavy) {
+                (true, _) => 2 * HANG,
+                (_, true) => HANG,
+                _ => 0,
+            };
+            if age >= LIFE + hang {
+                return None;
+            }
+            let age = age as f32 + alpha;
+            // The time it has been in motion: the hang stops the clock at the
+            // top.
+            let top = THROW / GRAVITY;
+            let t = if age < top {
+                age
+            } else {
+                (age - hang as f32).max(top)
+            };
+            let up = THROW * t - 0.5 * GRAVITY * t * t;
+            let gone = ((t - SETTLE) / (LIFE as f32 - SETTLE)).clamp(0.0, 1.0);
+            Some(Drawn {
+                at: n.stream,
+                hop: [DRIFT * t / LIFE as f32, up],
+                from: n.half,
+                tall: n.tall,
+                amount: n.amount,
+                weight: if n.killed {
+                    KILL
+                } else {
+                    WEIGHT[0] + (WEIGHT[1] - WEIGHT[0]) * n.share
+                },
+                shrink: 1.0 - (1.0 - END) * gone.powf(0.6),
+                alpha: ((1.0 - gone) * 2.5).min(1.0),
+                heavy,
+                killed: n.killed,
+                slot: n.slot,
+            })
+        })
+    }
+
+    /// The straight rise, for comparison.
+    pub fn rising(&self, alpha: f32) -> impl Iterator<Item = Rising> + '_ {
+        self.ring().filter_map(move |n| {
+            let age = self.frame.saturating_sub(n.born);
+            if age >= UP {
+                return None;
+            }
+            let age = age as f32 + alpha;
+            let left = 1.0 - age / UP as f32;
+            // It lands large and settles in five frames.
+            let pop = 1.0 + 0.35 * (1.0 - age / 5.0).max(0.0);
+            Some(Rising {
+                at: n.at,
+                beside: n.beside,
+                off: [ASIDE[n.column as usize % ASIDE.len()], -UP_A_FRAME * age],
+                amount: n.amount,
+                size: (RISING_SIZE[0] + (RISING_SIZE[1] - RISING_SIZE[0]) * n.share) * pop,
+                alpha: (left * 3.0).min(1.0),
+                heavy: n.share >= HEAVY,
+            })
+        })
+    }
+
+    fn ring(&self) -> impl Iterator<Item = &Number> + '_ {
+        let (new, old) = self.numbers.split_at(self.next);
+        old.iter().chain(new).flatten()
+    }
+
+    /// The running totals: a creature struck twice or more, lately.
+    pub fn totals(&self) -> impl Iterator<Item = Total> + '_ {
+        self.tracks.iter().enumerate().filter_map(|(slot, t)| {
+            let ago = self.frame.saturating_sub(t.last?);
+            (t.count >= 2 && ago < TOTAL_STAND).then(|| Total {
+                slot,
+                crown: t.crown,
+                amount: t.total,
+                alpha: ((TOTAL_STAND - ago) as f32 / TOTAL_FADE as f32).min(1.0),
+                tall: t.tall,
+                jump: if t.killed && ago < JUMPS {
+                    1.0 + JUMP * (1.0 - ago as f32 / JUMPS as f32)
+                } else {
+                    1.0
+                },
+            })
+        })
+    }
+
+    /// The last blow on the creature in this slot (`bars`' slots). What the
+    /// body's own reaction starts from, so that it and the number are one
+    /// event. Two in one frame are one blow of both their weights.
+    pub fn struck(&self, slot: usize) -> Option<Blow> {
+        let t = self.tracks.get(slot)?;
+        Some(Blow {
+            ago: self.frame.saturating_sub(t.last?),
+            amount: t.amount,
+            share: t.share,
+            by: t.by,
+            killed: t.killed,
+        })
+    }
+
+    /// How warm the crosshair is for a hit, one as it lands and falling to
+    /// nought.
+    pub fn tick(&self) -> f32 {
+        fading(self.hit, self.frame, TICK)
+    }
+}
+
+/// **Where a number of `half` width and height may be**, at `at`, on a screen
+/// whose bottom edge for it is `floor`: held above that, and put under any of
+/// the `taken` rectangles (left, top, right, bottom) it would lie on. Pixels.
+pub fn keep_off(at: [f32; 2], half: [f32; 2], floor: f32, taken: &[[f32; 4]]) -> [f32; 2] {
+    let [x, mut y] = at;
+    for &[left, top, right, bottom] in taken {
+        if x + half[0] > left && x - half[0] < right && y + half[1] > top && y - half[1] < bottom {
+            y = bottom + half[1];
+        }
+    }
+    [x, y.min(floor - half[1])]
+}
+
+fn fading(at: Option<u32>, now: u32, over: u32) -> f32 {
+    at.map_or(0.0, |at| {
+        1.0 - now.saturating_sub(at).min(over) as f32 / over as f32
+    })
+}

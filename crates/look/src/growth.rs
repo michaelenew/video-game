@@ -96,6 +96,8 @@ const BARK: [(f32, [f32; 3]); 6] = [
 
 /// Where a limb of it is broken off: the pale heart.
 pub const BARK_HEART: [f32; 3] = [0.62, 0.48, 0.30];
+/// The palest of torn wood, where it has newly split.
+pub const SPLINTER_PALE: [f32; 3] = [0.80, 0.68, 0.46];
 
 /// A shelf of fungus on it: `ring` 0..1 from one band of growth to the next,
 /// `up` its face's normal: buff and grey above, cream gills under. Never

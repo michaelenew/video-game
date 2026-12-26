@@ -1314,8 +1314,10 @@ pub fn setup_bodies(
     let brush = brushes.add(crate::brushwork::creature_brush());
     let mut slots = Vec::new();
     for slot in 0..BODIES {
+        // A creature the fighters can strike has a slot of the health bars.
+        let of = || crate::hitfx::Of::new(crate::hitfx::Who::Monster(slot));
         let joints: Vec<Entity> = (0..sim::beast::MAX_BONES)
-            .map(|_| commands.spawn(Transform::default()).id())
+            .map(|_| commands.spawn((Transform::default(), of())).id())
             .collect();
         let hide = skins.add(crate::still::skin(StandardMaterial {
             base_color: if slot == 0 {
@@ -1335,6 +1337,7 @@ pub fn setup_bodies(
                 Visibility::Hidden,
                 Body,
                 bevy::render::view::NoFrustumCulling,
+                of(),
             ))
             .id();
         let strokes = commands
