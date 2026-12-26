@@ -52,7 +52,12 @@ pub const ROWS: [Row; 9] = [
     // The post.
     Row::cm(Kind::Post, [1370, 0, 570], [1430, 800, 630], Wood),
     // The time board, on two posts, read from the camp.
-    Row::cm(Kind::BoardPost, [-2960, 0, -1240], [-2940, 140, -1220], Wood),
+    Row::cm(
+        Kind::BoardPost,
+        [-2960, 0, -1240],
+        [-2940, 140, -1220],
+        Wood,
+    ),
     Row::cm(Kind::BoardPost, [-2960, 0, -930], [-2940, 140, -910], Wood),
     Row::cm(Kind::Board, [-2960, 140, -1250], [-2940, 320, -900], Wood),
 ];

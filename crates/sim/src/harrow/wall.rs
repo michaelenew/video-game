@@ -190,8 +190,18 @@ pub(crate) fn put(out: &mut Vec<Solid>) {
             let (g0, g1) = (line.t_at(GATE.0), line.t_at(GATE.1));
             out.push(line.solid((g0, g1), body, (GATE_HEIGHT, r.top), Stone));
             // Behind the doors, and the doors.
-            out.push(line.solid((g0, g1), (-THICK, -RECESS - 100), (FOOT, GATE_HEIGHT), Stone));
-            out.push(line.solid((g0, g1), (-RECESS - 100, -RECESS), (FOOT, GATE_HEIGHT), Wood));
+            out.push(line.solid(
+                (g0, g1),
+                (-THICK, -RECESS - 100),
+                (FOOT, GATE_HEIGHT),
+                Stone,
+            ));
+            out.push(line.solid(
+                (g0, g1),
+                (-RECESS - 100, -RECESS),
+                (FOOT, GATE_HEIGHT),
+                Wood,
+            ));
             [Some((a, g0)), Some((g1, b))]
         } else {
             [Some((a, b)), None]
@@ -321,7 +331,11 @@ fn build_ring() -> Vec<Stretch> {
     // Along the face, west to east.
     for (k, r) in RUNS.iter().enumerate() {
         let line = Line::of(r);
-        let from = if k == 0 { line.t_at(LEAVES.0) } else { Fx::ZERO };
+        let from = if k == 0 {
+            line.t_at(LEAVES.0)
+        } else {
+            Fx::ZERO
+        };
         let to = if k + 1 == RUNS.len() {
             None
         } else {
@@ -367,9 +381,7 @@ fn build_ring() -> Vec<Stretch> {
         LANDINGS
             .iter()
             .copied()
-            .min_by_key(|&(x, z)| {
-                (i64::from(x) - mid.0).pow(2) + (i64::from(z) - mid.1).pow(2)
-            })
+            .min_by_key(|&(x, z)| (i64::from(x) - mid.0).pow(2) + (i64::from(z) - mid.1).pow(2))
             .unwrap_or((0, 0))
     };
     (0..points.len())

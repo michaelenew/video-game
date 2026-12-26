@@ -110,7 +110,14 @@ pub const THINGS: [Thing; 28] = [
     thing(Kind::Barrel, (-4880, -830), (42, 42), (0, 115), 0, Wood),
     // The woodpile.
     thing(Kind::Woodpile, (-4180, 390), (130, 55), (0, 90), -35, Wood),
-    thing(Kind::Woodpile, (-4180, 390), (100, 35), (90, 135), -35, Wood),
+    thing(
+        Kind::Woodpile,
+        (-4180, 390),
+        (100, 35),
+        (90, 135),
+        -35,
+        Wood,
+    ),
     // The hunters' banner.
     thing(Kind::Banner, (-4820, -760), (10, 10), (0, 750), 0, Wood),
     thing(Kind::Banner, (-4745, -760), (65, 5), (470, 720), 0, Ash),
@@ -122,23 +129,33 @@ const fn row(kind: Kind, min: [i32; 3], max: [i32; 3], material: Material) -> Ro
     Row::cm(kind, min, max, material)
 }
 
-pub const ROWS: [Row; 19] = [
+pub const ROWS: [Row; 15] = [
     // The stones round the fire.
     row(Kind::FireStone, [-4690, 0, -80], [-4650, 22, -30], Rock),
     row(Kind::FireStone, [-4690, 0, 30], [-4655, 18, 80], Rock),
     row(Kind::FireStone, [-4545, 0, -80], [-4505, 18, -35], Rock),
     row(Kind::FireStone, [-4550, 0, 35], [-4510, 24, 75], Rock),
     // The forecourt before the doors, its two low walls and their piers.
-    row(Kind::Forecourt, [-7450, -50, -4000], [-4950, 4, -2500], Rock),
-    row(Kind::LowWall, [-7500, -50, -3900], [-7400, 250, -2550], Rock),
-    row(Kind::LowWall, [-5000, -50, -3900], [-4900, 250, -2550], Rock),
+    row(
+        Kind::Forecourt,
+        [-7450, -50, -4000],
+        [-4950, 4, -2500],
+        Rock,
+    ),
+    row(
+        Kind::LowWall,
+        [-7500, -50, -3900],
+        [-7400, 250, -2550],
+        Rock,
+    ),
+    row(
+        Kind::LowWall,
+        [-5000, -50, -3900],
+        [-4900, 250, -2550],
+        Rock,
+    ),
     row(Kind::Pier, [-7570, -50, -2550], [-7330, 480, -2310], Rock),
     row(Kind::Pier, [-5070, -50, -2550], [-4830, 480, -2310], Rock),
-    // Blocks fallen from the wall, between it and the yard.
-    row(Kind::FallenBlock, [-2500, -30, -3100], [-2320, 90, -2950], Stone),
-    row(Kind::FallenBlock, [-900, -30, -3400], [-760, 60, -3260], Stone),
-    row(Kind::FallenBlock, [-780, -30, -3250], [-690, 40, -3150], Stone),
-    row(Kind::FallenBlock, [1900, -30, -3000], [2160, 120, -2800], Stone),
     // Logs to sit on along the yard's right.
     row(Kind::SittingLog, [-2000, 0, 1750], [-900, 45, 1810], Wood),
     row(Kind::SittingLog, [-650, 0, 1780], [500, 40, 1840], Wood),
