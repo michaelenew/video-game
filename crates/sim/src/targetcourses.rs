@@ -3,7 +3,7 @@
 //! centimetres, in the yard (`arena::yard`).
 
 use crate::class::Class;
-use crate::targets::{Click, Course, Mark, Target, Use};
+use crate::targets::{Click, Course, Fail, Mark, Section, Target, Use};
 
 /// **The hunter's time** is the good scripted player's, this many hundredths
 /// of it: slower, so that a second or third human try beats it.
@@ -65,7 +65,30 @@ const fn mending(x: i32, z: i32) -> Target {
 /// Frames a mending one waits for the next blow.
 const MEND: u16 = 80;
 
-pub static COURSES: [Course; 4] = [
+const SWORD_BEAT: Mark = Mark::of(Click::Left, Use::Beat);
+const SPEAR_BEAT: Mark = Mark::of(Click::Right, Use::Beat);
+
+/// A post that takes its marks in turn, a blow each, in wave `wave`.
+const fn post(marks: &'static [Mark], x: i32, z: i32, wave: u8) -> Target {
+    Target {
+        at: [x, 40, z],
+        size: [110, 150],
+        marks,
+        blows: marks.len() as u8,
+        mend: 0,
+        wave,
+    }
+}
+
+/// A plain target of the hard course, in wave `wave`.
+const fn of_wave(mark: &'static [Mark], x: i32, y: i32, z: i32, wave: u8) -> Target {
+    Target {
+        wave,
+        ..one(mark, x, y, z)
+    }
+}
+
+pub static COURSES: [Course; 5] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -81,6 +104,7 @@ pub static COURSES: [Course; 4] = [
             one(&[SWORD_AIR], -650, 340, 150),
             one(&[SWORD], -950, 0, 550),
         ],
+        sections: &[],
         measured: 274,
     },
     Course {
@@ -105,6 +129,7 @@ pub static COURSES: [Course; 4] = [
             stud(0, -300),
             stud(212, -212),
         ],
+        sections: &[],
         measured: 421,
     },
     Course {
@@ -121,6 +146,7 @@ pub static COURSES: [Course; 4] = [
             one(&[SPEAR_UP], -200, 550, -350),
             one(&[SPEAR], 2100, 0, 250),
         ],
+        sections: &[],
         measured: 217,
     },
     Course {
@@ -144,6 +170,58 @@ pub static COURSES: [Course; 4] = [
             mending(850, 150),
             one(&[SPEAR], 2100, 0, -300),
         ],
+        sections: &[],
         measured: 402,
+    },
+    // **The hard one**: the beat, the right weapon for each thing, and no
+    // stopping. Each section runs out from its first blow, and sends you back
+    // to where it began.
+    Course {
+        slug: "trial",
+        name: "The trial",
+        class: Class::Champion,
+        line: "Each part runs out from its first blow. Keep hitting.",
+        start: (-2500, 0),
+        face: (0, 0),
+        targets: &[
+            // The beat: two posts, the second a dash from the first.
+            post(&[SWORD, SWORD_BEAT, SWORD_BEAT], -1900, -150, 0),
+            post(&[HAMMER, SWORD_BEAT, SPEAR_BEAT], -1400, 250, 0),
+            // The right weapon for each: a high one, a heavy one, a pair to
+            // thread, and one that must be left standing beside them.
+            of_wave(&[SWORD_AIR], -800, 320, -200, 1),
+            post(&[HAMMER, HAMMER], -500, 200, 1),
+            of_wave(&[SPEAR], -200, 70, -100, 1),
+            of_wave(&[SPEAR], -80, 70, -100, 1),
+            of_wave(&[Mark::WRONG], -140, 70, 60, 1),
+            // All of it: a post in three, then one held slam for the ring.
+            post(&[SPEAR, HAMMER, SWORD_BEAT], 500, 0, 2),
+            of_wave(&[HAMMER_HELD], 800, 0, 0, 2),
+            of_wave(&[HAMMER_HELD], 650, 0, 260, 2),
+            of_wave(&[HAMMER_HELD], 650, 0, -260, 2),
+            of_wave(&[HAMMER_HELD], 350, 0, 260, 2),
+            of_wave(&[HAMMER_HELD], 350, 0, -260, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-2500, 0),
+                face: (-1900, -150),
+                line: "The beat: press again as the bar reaches the gold.",
+                fails: &[Fail::Slow(480)],
+            },
+            Section {
+                at: (-1200, 0),
+                face: (-500, 0),
+                line: "The right weapon for each. Leave the crossed one.",
+                fails: &[Fail::Slow(390)],
+            },
+            Section {
+                at: (50, 0),
+                face: (500, 0),
+                line: "Three in one go, then one slam for all five.",
+                fails: &[Fail::Slow(300)],
+            },
+        ],
+        measured: 953,
     },
 ];

@@ -55,6 +55,8 @@ struct Gesture {
     at: u16,
     hold: u16,
     walk: bool,
+    /// A press first, on nothing that matters: what a beat is kept from.
+    lead: bool,
 }
 
 impl Gesture {
@@ -66,7 +68,7 @@ impl Gesture {
         if self.rush && f < 2 {
             bits |= Input::MECHANIC;
         }
-        if f >= self.at && f < self.at + self.hold {
+        if (self.lead && f < 2) || (f >= self.at && f < self.at + self.hold) {
             bits |= self.button;
         }
         if self.walk && f < self.at {
@@ -156,8 +158,15 @@ impl Runner {
     /// takes them as the table lists them.
     fn choose(&self, w: &World) -> Option<usize> {
         let p = &w.players[self.who];
+        let now = w.standing_course()?;
         let up: Vec<usize> = (0..w.critters.len())
             .filter(|&i| w.critters[i].alive())
+            .filter(|&i| {
+                now.course
+                    .targets
+                    .get(w.critters[i].role as usize)
+                    .is_none_or(|t| !t.wrong())
+            })
             .collect();
         match self.skill {
             Skill::Beginner => up.first().copied(),
@@ -196,6 +205,35 @@ impl Runner {
             None => BUTTONS.to_vec(),
         };
         let good = self.skill == Skill::Good;
+        if mark.using == Use::Beat {
+            // When to press is found by trying: the beat is a stretch of it.
+            for button in buttons {
+                for at in (0..56).step_by(2) {
+                    out.push(Gesture {
+                        jump: false,
+                        rush: false,
+                        button,
+                        at,
+                        hold: 2,
+                        walk: false,
+                        lead: false,
+                    });
+                }
+                // With no string running: throw one, then the beat of it.
+                for at in (16..72).step_by(2) {
+                    out.push(Gesture {
+                        jump: false,
+                        rush: false,
+                        button,
+                        at,
+                        hold: 2,
+                        walk: false,
+                        lead: true,
+                    });
+                }
+            }
+            return out;
+        }
         for button in buttons {
             let plain = Gesture {
                 jump: false,
@@ -204,6 +242,7 @@ impl Runner {
                 at: 0,
                 hold: 2,
                 walk: false,
+                lead: false,
             };
             if matches!(mark.using, Use::Any | Use::Tap) {
                 out.push(plain);
@@ -275,6 +314,8 @@ impl Runner {
             frame: 0,
             mine: false,
         };
+        let failures = |w: &World| w.standing_course().map_or(0, |s| s.failures);
+        let failed_before = failures(&w);
         for f in 0..REHEARSE {
             let input = self.press(&w, g, i, f);
             self.step(&mut w, input);
@@ -291,8 +332,13 @@ impl Runner {
             if idle && f > g.at + g.hold + 4 {
                 break;
             }
+            // A gesture that fails the section is no good.
+            if failures(&w) > failed_before {
+                found.mine = false;
+                break;
+            }
             // Found, and nothing more coming soon.
-            if found.mine && f > found.frame + 30 {
+            if found.mine && f > found.frame + 40 {
                 break;
             }
         }

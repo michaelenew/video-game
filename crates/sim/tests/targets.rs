@@ -126,7 +126,8 @@ fn before(number: usize, i: usize, metres: Fx) -> World {
     let at = w.critters[i].pos;
     w.players[0].pos = V3::new(at.x.sub(metres), Fx::ZERO, at.z);
     w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
-    idle(&mut w, 2);
+    // Long enough up to be answered back.
+    idle(&mut w, 30);
     w
 }
 
@@ -172,17 +173,17 @@ fn a_use_is_told_apart() {
     use sim::moves::champion as c;
     use sim::targets::{Click, Use, mark_of};
     let air = Mark::of(Click::Left, Use::Air);
-    assert!(air.takes(mark_of(Class::Champion, c::AIR_SWORD)));
-    assert!(!air.takes(mark_of(Class::Champion, c::SWORD_GROUND)));
-    assert!(!air.takes(mark_of(Class::Champion, c::CRESCENT)));
+    assert!(air.takes(mark_of(Class::Champion, c::AIR_SWORD), false));
+    assert!(!air.takes(mark_of(Class::Champion, c::SWORD_GROUND), false));
+    assert!(!air.takes(mark_of(Class::Champion, c::CRESCENT), false));
     let held = Mark::of(Click::Middle, Use::Held);
-    assert!(held.takes(mark_of(Class::Champion, c::SHOCKWAVE)));
-    assert!(held.takes(mark_of(Class::Champion, c::METEOR)));
-    assert!(!held.takes(mark_of(Class::Champion, c::HAMMER_GROUND)));
+    assert!(held.takes(mark_of(Class::Champion, c::SHOCKWAVE), false));
+    assert!(held.takes(mark_of(Class::Champion, c::METEOR), false));
+    assert!(!held.takes(mark_of(Class::Champion, c::HAMMER_GROUND), false));
     let up = Mark::of(Click::Right, Use::Takeoff);
-    assert!(up.takes(mark_of(Class::Champion, c::POLE_DRIVE)));
-    assert!(!up.takes(mark_of(Class::Champion, c::AIR_SPEAR)));
-    assert!(Mark::STRAW.takes(None));
+    assert!(up.takes(mark_of(Class::Champion, c::POLE_DRIVE), false));
+    assert!(!up.takes(mark_of(Class::Champion, c::AIR_SPEAR), false));
+    assert!(Mark::STRAW.takes(None, false));
 }
 
 /// A heavy one counts blows; a mending one is whole again if left; one in
@@ -251,7 +252,7 @@ fn the_clock_and_the_restart() {
     assert_eq!(word(&mut w, Travel::RESTART), 0);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Next)), 1);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 0);
-    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 3);
+    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 4);
 }
 
 /// A second person is a watcher: their blows do not count, nobody is hurt,
@@ -277,4 +278,24 @@ fn a_watcher_counts_for_nothing() {
     take.travel = Travel::RESTART;
     w.advance([Input::default(), take]);
     assert_eq!(w.standing_course().unwrap().runner, 0);
+}
+
+/// The hard course: a section left too long sends the runner back to its
+/// checkpoint with its targets whole, the clock running on.
+#[test]
+fn a_slow_section_sends_you_back() {
+    let mut w = before(4, 0, Fx::ratio(15, 10));
+    w.advance([Input::new(Input::CROUCH)]);
+    once(&mut w, SWORD, 0);
+    let (left, all) = w.section_time().expect("it runs out");
+    assert!(left < all);
+    let clock = w.standing_course().unwrap().clock;
+    idle(&mut w, all);
+    let s = w.standing_course().unwrap();
+    assert_eq!(s.failures, 1);
+    assert_eq!(s.failed.map(|f| f.0), Some(sim::targets::Why::Slow));
+    assert!(s.clock > clock);
+    assert_eq!(w.critters[0].health, 3);
+    let (mark, _) = s.course.checkpoint(0);
+    assert_eq!((w.players[0].pos.x, w.players[0].pos.z), (mark.x, mark.z));
 }

@@ -23250,7 +23250,10 @@ impl World {
                     dir,
                     m.knockback.abs(),
                     m.launch.max(Fx::ZERO),
-                    pack::By::of(i as u8, attacker.class, kind),
+                    pack::By::of(i as u8, attacker.class, kind).on_beat(matches!(
+                        attacker.mechanic,
+                        Mechanic::Forms { fury, .. } if fury.true_link
+                    )),
                 );
                 // A target that did not take the blow lost nothing to it.
                 let dealt = if counted { before.min(worth).max(0) } else { 0 };
