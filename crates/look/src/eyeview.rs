@@ -126,9 +126,9 @@ impl Field {
                     for (n, (g, wt)) in g.iter_mut().zip(wt.iter_mut()).enumerate() {
                         let (i, j) = (n % w, k * rows + n / w);
                         let (x, z) = (fx(x0 + i as f32 * CELL), fx(z0 + j as f32 * CELL));
-                        *g = f(a.relief_at(x, z));
+                        *g = f(a.relief_at(sim::atlas::lower_land(x, z)));
                         if let Some(land) = &a.land {
-                            if a.pad_at(x, z).is_none() {
+                            if a.pad_at(sim::atlas::lower_land(x, z)).is_none() {
                                 if let Some(y) = land.sample(x, z).water {
                                     *wt = f(y);
                                 }
@@ -359,7 +359,9 @@ impl Scene<'_> {
                     let c = mix(w, [w[0] * 0.5, w[1] * 0.6, w[2] * 0.8], deep);
                     (tg, shade(c, [0.0, 1.0, 0.0]))
                 } else {
-                    let m = self.atlas.floor_at(fx(p[0]), fx(p[2]));
+                    let m = self
+                        .atlas
+                        .floor_at(sim::atlas::lower_land(fx(p[0]), fx(p[2])));
                     // Too steep to stand on reads as rock whatever the floor says.
                     let m = if n[1] < 0.6 { Material::Rock } else { m };
                     let base = palette::lit(self.palette_at(p[0], p[2]).of(m));

@@ -856,7 +856,7 @@ impl Brain {
                 }
                 return Some(Choice::Stand);
             }
-            let here = place.light(me.at.x, me.at.z);
+            let here = place.light(me.at);
             if here > tuning::breed_shy_above() {
                 // The darkest of the places round it: eight ways, at a
                 // step, two and four of them. Nearer is kept on a tie.
@@ -871,7 +871,7 @@ impl Brain {
                             Fx::ZERO,
                             crate::fixed::sin_turns(a).mul(reach),
                         ));
-                        let l = place.light(p.x, p.z);
+                        let l = place.light(p);
                         if best.is_none_or(|(b, _)| l < b) {
                             best = Some((l, p));
                         }

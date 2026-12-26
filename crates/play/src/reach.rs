@@ -116,7 +116,8 @@ impl Grid<'_> {
     fn afloat(&self, i: i32, j: i32, h: f32) -> Option<f32> {
         let (x, z) = self.at(i, j);
         let ground = self.w.terrain();
-        let (surface, bed) = sim::water::column(&ground, x, z)?;
+        let at = V3::new(x, Fx::from_raw((h * 65536.0) as i32), z);
+        let (surface, bed) = sim::water::column(&ground, at)?;
         let (surface, bed) = (m(surface), m(bed));
         let top = self.height(i, j, h.max(surface) + self.climb);
         (surface - bed >= deep() && top <= surface).then(|| surface - m(sim::tuning::water_float()))
@@ -136,8 +137,9 @@ impl Grid<'_> {
 /// on a top of rock standing over the land (the Shelf's roof) the lake is
 /// under it, and the water is what reaches the feet there (`sim::water::wet`).
 fn water_over(t: &sim::arena::Terrain, x: Fx, z: Fx, y: f32) -> f32 {
-    let depth = t.water_depth_at(x, z).map_or(0.0, m);
-    if depth <= 0.0 || y - m(t.relief_at(x, z)) <= 0.3 {
+    let at = V3::new(x, Fx::from_raw((y * 65536.0) as i32), z);
+    let depth = t.water_depth_at(at).map_or(0.0, m);
+    if depth <= 0.0 || y - m(t.relief_at(at)) <= 0.3 {
         return depth;
     }
     crate::path::feet_water(t, V3::new(x, Fx::from_raw((y * 65536.0) as i32), z))
@@ -284,7 +286,7 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
     let len = dx.hypot(dz).max(0.01);
     let (ux, uz) = (dx / len, dz / len);
     let mut said = None;
-    let on_land = m(me.y.sub(w.terrain().relief_at(me.x, me.z))) <= 0.3;
+    let on_land = m(me.y.sub(w.terrain().relief_at(me))) <= 0.3;
     let mut last = h;
     let mut d = 1.0;
     while d <= len.min(40.0) && said.is_none() {
@@ -303,7 +305,7 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
         // face before the water is still the way to it); from a top of rock
         // over the land it is what reaches the feet there.
         let swim = if on_land {
-            w.terrain().water_depth_at(probe.x, probe.z).map_or(0.0, m)
+            w.terrain().water_depth_at(probe).map_or(0.0, m)
         } else {
             water_over(&w.terrain(), probe.x, probe.z, y)
         };

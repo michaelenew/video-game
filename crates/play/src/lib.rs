@@ -499,7 +499,7 @@ fn stone_over_the_pool(w: &World) -> (f32, f32) {
     let deep = |at: (i32, i32)| {
         let (x, z) = (Fx::ratio(at.0, 100).sub(o.x), Fx::ratio(at.1, 100).sub(o.z));
         ground
-            .water_depth_at(x, z)
+            .water_depth_at(sim::atlas::lower_land(x, z))
             .is_some_and(|d| d.raw() >= sim::tuning::water_swim_from().raw())
     };
     let c = course();
@@ -1233,7 +1233,9 @@ impl Session {
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         let o = self.w.map_origin();
         let (x, z) = (f(x).sub(o.x), f(z).sub(o.z));
-        if let Some((surface, _)) = sim::water::column(&self.w.terrain(), x, z) {
+        if let Some((surface, _)) =
+            sim::water::column(&self.w.terrain(), sim::atlas::lower_land(x, z))
+        {
             let p = &mut self.w.players[0];
             p.pos = V3::new(x, surface.sub(sim::tuning::water_float()), z);
             p.vel = V3::ZERO;
@@ -1267,7 +1269,8 @@ impl Session {
             };
             *l = self.w.bred.live[slot];
             let (x, z) = (f(x).sub(o.x), f(z).sub(o.z));
-            let y = sim::water::column(&self.w.terrain(), x, z).map_or(Fx::ZERO, |(top, _)| top);
+            let y = sim::water::column(&self.w.terrain(), sim::atlas::lower_land(x, z))
+                .map_or(Fx::ZERO, |(top, _)| top);
             (l.x, l.y, l.z) = (x.raw(), y.sub(Fx::ONE).raw(), z.raw());
         }
         let live = &mut self.w.bred.live;

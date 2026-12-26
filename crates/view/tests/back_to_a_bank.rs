@@ -97,19 +97,19 @@ fn under_steep_land_the_eye_is_not_lifted_over_it() {
         for z in (z0..z1).step_by(12) {
             for x in (x0..x1).step_by(12) {
                 let (lx, lz) = (Fx::from_int(x).sub(o.x), Fx::from_int(z).sub(o.z));
-                let standable = g.on_land(lx, lz)
-                    && g.downhill(lx, lz).is_none()
-                    && g.water_depth_at(lx, lz).is_none();
+                let standable = g.on_land(sim::atlas::lower_land(lx, lz))
+                    && g.downhill(sim::atlas::lower_land(lx, lz)).is_none()
+                    && g.water_depth_at(sim::atlas::lower_land(lx, lz)).is_none();
                 if !standable {
                     continue;
                 }
-                let y = g.relief_at(lx, lz);
+                let y = g.relief_at(sim::atlas::lower_land(lx, lz));
                 // Away from the highest land nine metres off.
                 let (h, a) = (0..16)
                     .map(|k| {
                         let a = k as f32 * std::f32::consts::TAU / 16.0;
                         let (bx, bz) = (lx.sub(fx(9.0 * a.cos())), lz.sub(fx(9.0 * a.sin())));
-                        (f(g.relief_at(bx, bz).sub(y)), a)
+                        (f(g.relief_at(sim::atlas::lower_land(bx, bz)).sub(y)), a)
                     })
                     .max_by(|a, b| a.0.total_cmp(&b.0))
                     .unwrap();
@@ -151,19 +151,21 @@ fn longest_bank(w: &World) -> (f32, f32) {
         for ix in -30..30 {
             let (mx, mz) = (Fx::from_int(ix * 14), Fx::from_int(iz * 14));
             let (mut x, mut z) = (mx.sub(o.x), mz.sub(o.z));
-            if !g.on_land(x, z) {
+            if !g.on_land(sim::atlas::lower_land(x, z)) {
                 continue;
             }
-            let from = g.relief_at(x, z);
+            let from = g.relief_at(sim::atlas::lower_land(x, z));
             let mut low = from;
             for _ in 0..200 {
-                let Some(down) = g.downhill(x, z) else { break };
+                let Some(down) = g.downhill(sim::atlas::lower_land(x, z)) else {
+                    break;
+                };
                 let next = (x.add(down.x), z.add(down.z));
-                let y = g.relief_at(next.0, next.1);
+                let y = g.relief_at(sim::atlas::lower_land(next.0, next.1));
                 let feet = V3::new(next.0, y, next.1);
                 let fell = low.sub(y);
                 // A step to and fro, a cliff, a thing in the way or the edge.
-                let clear = g.on_land(next.0, next.1)
+                let clear = g.on_land(sim::atlas::lower_land(next.0, next.1))
                     && fell > Fx::ZERO
                     && fell < sim::tuning::terrain_cliff()
                     && g.ground_under(feet.add(V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO))) == y;
@@ -173,7 +175,7 @@ fn longest_bank(w: &World) -> (f32, f32) {
                 (x, z, low) = (next.0, next.1, y);
             }
             let drop = f(from.sub(low));
-            if g.downhill(x, z).is_none() && drop > best.0 {
+            if g.downhill(sim::atlas::lower_land(x, z)).is_none() && drop > best.0 {
                 best = (drop, (f(mx), f(mz)));
             }
         }
@@ -192,9 +194,16 @@ fn through_a_slide_the_eye_stays_by_them_and_does_not_jump() {
     let o = w.map_origin();
     let (lx, lz) = (fx(x).sub(o.x), fx(z).sub(o.z));
     let ground = w.terrain();
-    let out = ground.downhill(lx, lz).expect("a bank");
+    let out = ground
+        .downhill(sim::atlas::lower_land(lx, lz))
+        .expect("a bank");
     let out = f(out.z).atan2(f(out.x));
-    put(&mut w, x, f(ground.relief_at(lx, lz).add(o.y)) + 1.0, z);
+    put(
+        &mut w,
+        x,
+        f(ground.relief_at(sim::atlas::lower_land(lx, lz)).add(o.y)) + 1.0,
+        z,
+    );
     for _ in 0..90 {
         w.advance([look(out, -0.05), Input::new(0)]);
     }

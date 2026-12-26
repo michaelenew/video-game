@@ -80,7 +80,7 @@ pub(crate) fn ground_at(
     steepest: f32,
 ) -> (Material, f32, f32) {
     let land = atlas.land.as_ref().expect("a map with land");
-    if let Some(p) = atlas.pad_at(fx(x), fx(z)) {
+    if let Some(p) = atlas.pad_at(sim::atlas::lower_land(fx(x), fx(z))) {
         let m = p.get().floor_at(fx(x).sub(p.at.x), fx(z).sub(p.at.z));
         return (m, 0.0, f32::MAX);
     }
@@ -137,7 +137,7 @@ fn cave_wall(
     };
     let steep = smooth((slope - steepest * 0.5) / (steepest * 0.5));
     let high = smooth((rise - 30.0) / 20.0);
-    let y = f(atlas.relief_at(fx(x), fx(z)));
+    let y = f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
     // Only what is under the roof: the land above the lid, seen through a
     // hole, is the day's, and is not rock of the cave.
     let under = 1.0 - smooth((y - (sim::underfall::layout::SHELF_UNDER as f32 - 12.0)) / 10.0);
@@ -174,14 +174,16 @@ pub fn sloped_water(atlas: &Atlas, t: (i32, i32)) -> Option<Mesh> {
             let s = land.sample(fx(x), fx(z));
             // A pad (the town, a room) holds no depth of water: dry, as the
             // simulation says, and the ground there is the atlas's relief.
-            let wet = s.water.filter(|_| atlas.pad_at(fx(x), fx(z)).is_none());
+            let wet = s
+                .water
+                .filter(|_| atlas.pad_at(sim::atlas::lower_land(fx(x), fx(z))).is_none());
             let y = match wet {
                 Some(w) => {
                     lo = lo.min(f(w));
                     hi = hi.max(f(w));
                     f(w)
                 }
-                None => f(atlas.relief_at(fx(x), fx(z))) - 0.15,
+                None => f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z)))) - 0.15,
             };
             at.push([c as f32 * step, y, r as f32 * step]);
         }
@@ -251,7 +253,7 @@ pub fn area_mesh(
         z0,
         size * span as f32,
         cells,
-        &|x, z| f(atlas.relief_at(fx(x), fx(z))),
+        &|x, z| f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z)))),
         &mut |x, z, slope| {
             let (m, rise, path) = ground_at(atlas, x, z, slope, steepest);
             let palette = palette_at(atlas, x, z, cache);
@@ -305,7 +307,7 @@ pub fn area_mesh(
         },
     );
     let mut mesh = mesh;
-    let relief = |x: f32, z: f32| f(atlas.relief_at(fx(x), fx(z)));
+    let relief = |x: f32, z: f32| f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
     lay_strokes(&mut mesh, x0, z0, &relief, &|x, z, slope| {
         stroke_kind_at(atlas, x, z, slope)
     });
@@ -336,7 +338,7 @@ pub fn stroke_kind_at(atlas: &Atlas, x: f32, z: f32, slope: f32) -> ([f32; 2], [
 /// The ground's normal at a map point, off the relief half a metre either
 /// way, and its slope (rise over run).
 pub fn ground_normal(atlas: &Atlas, x: f32, z: f32) -> ([f32; 3], f32) {
-    let h = |x: f32, z: f32| f(atlas.relief_at(fx(x), fx(z)));
+    let h = |x: f32, z: f32| f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
     let e = 0.5;
     let dx = (h(x + e, z) - h(x - e, z)) / (2.0 * e);
     let dz = (h(x, z + e) - h(x, z - e)) / (2.0 * e);
@@ -1148,7 +1150,7 @@ mod bend_tests {
     #[test]
     fn the_land_bends_by_degrees() {
         let atlas = sim::atlas::valley();
-        let h = |x: f32, z: f32| f(atlas.relief_at(fx(x), fx(z)));
+        let h = |x: f32, z: f32| f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z))));
         let mut bends = vec![];
         // The pit and the table mountain are sheer on purpose, and a range is
         // the land of the reach it stands in, sampled already.
