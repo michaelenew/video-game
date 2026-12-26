@@ -16,7 +16,8 @@ forecourt, the camp's things, the fence. Their next hash comes about 21:00Z; mer
    small description (how high the land is at a point; its floor's height; where the paths, water and torn earth are;
    its sun), and give the camp one. The bowl must not change by a pixel: compare pictures and a hash of its meshes.
    Then the camp's floor: meadow, dry gold, worn grass where people walk, packed earth in the yard,
-   darker and redder than straw so targets stand out; the road earth, rutted. The ridges: the bowl's rock and grass.
+   a dull, dark grey-brown (NOT red or orange: the left click's board is orange, and pale straw and
+   yellow boards stand on it too), so every board stands out; the road earth, rutted. The ridges: the bowl's rock and grass.
 2. **Grass, flowers, bushes**, tall on the rises and by the stream, none in the yard, trodden short in the camp.
 3. **Trees**: crowns on Underfall's trunks, by the bowl's pines and broadleaves.
 4. **The stream and the fall**, by the bowl's river, small.

@@ -45,12 +45,11 @@ pub fn of(id: ArenaId) -> Sky {
         },
         ArenaId::BENCH => Sky::over([0.80, 0.86, 0.92]),
         // The hunters' camp under the city's wall: the bowl's own day, in a
-        // smaller place. Its ridges stand 100 to 300 m off, so the air begins
-        // near and the reach is short of a far sky's, which would build a
-        // kilometre and a half of land for a place 300 m across.
+        // smaller place. Its reach is short of a far sky's, which would build
+        // a kilometre and a half of land for a place 300 m across.
         ArenaId::YARD => Sky {
             reach: 900.0,
-            fog_from: 0.10,
+            fog_from: 0.0,
             ..bowl()
         },
 
