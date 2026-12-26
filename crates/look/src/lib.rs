@@ -49,6 +49,7 @@ pub mod stone;
 pub mod strew;
 pub mod strokes;
 pub mod summit;
+pub mod targets;
 pub mod swatch;
 pub mod thread;
 pub mod tint;
