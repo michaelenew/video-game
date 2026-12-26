@@ -56,6 +56,11 @@ pub const DRUM_HIGH: Fx = dm(14);
 pub const PROW: [V3; 3] = [p(82, 0, 0), p(65, 0, -25), p(65, 0, 25)];
 pub const STERN: [V3; 3] = [p(-70, 0, 0), p(-65, 0, -25), p(-65, 0, 25)];
 
+/// Where each seat stands beside a cart that has been put back.
+pub const fn beside(seat: usize) -> V3 {
+    p(20 * seat as i32, 0, -90)
+}
+
 /// **Where each seat's body is lashed**, `(x, z)` on the deck, round the mast.
 pub const LASH: [(Fx, Fx); crate::state::MAX_PLAYERS] = [
     (dm(-22), dm(10)),

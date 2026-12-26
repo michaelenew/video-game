@@ -2283,8 +2283,7 @@ impl World {
             w.put_cart(self.cart.pos, self.cart.heading);
             let cart = w.cart;
             for (i, p) in w.players.iter_mut().enumerate() {
-                let along = Fx::from_int(2 * i as i32);
-                p.pos = cart.at(V3::new(along, Fx::ZERO, Fx::from_int(-9)));
+                p.pos = cart.at(crate::cart_shape::beside(i));
                 p.vel = V3::ZERO;
             }
         }
