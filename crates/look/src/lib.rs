@@ -45,6 +45,7 @@ pub mod river;
 pub mod sheet;
 pub mod skies;
 pub mod sky;
+pub mod slam;
 pub mod stone;
 pub mod strew;
 pub mod strokes;
