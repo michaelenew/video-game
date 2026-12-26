@@ -220,6 +220,36 @@ pub enum Destination {
     /// buffer. A word because every button bit is taken. A class with no
     /// ability ignores it.
     Ability,
+    /// **The sender's word to the cart's crew** (`crate::cart`): obeyed only
+    /// from within reach of the thing it names.
+    Crew(CrewWord),
+}
+
+/// What a hunter does with the cart: no button is free, so each is a word.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CrewWord {
+    /// Take up the hauling line, or put it down.
+    Haul,
+    /// Open the cart.
+    Open,
+    /// Lash yourself to the mast, or unlash.
+    Lash,
+    FireOne,
+    FireTwo,
+    CutOne,
+    CutTwo,
+}
+
+impl CrewWord {
+    pub const ALL: [CrewWord; 7] = [
+        CrewWord::Haul,
+        CrewWord::Open,
+        CrewWord::Lash,
+        CrewWord::FireOne,
+        CrewWord::FireTwo,
+        CrewWord::CutOne,
+        CrewWord::CutTwo,
+    ];
 }
 
 // Every creature's credit byte lies below the mend byte. A twenty-third
@@ -270,6 +300,12 @@ impl Travel {
     pub const MORPH: Travel = Travel(Travel::MEND_BYTE | Travel::MORPH_HIGH << 8);
     /// See [`Destination::Ability`].
     pub const ABILITY: Travel = Travel(Travel::MEND_BYTE | Travel::ABILITY_HIGH << 8);
+    /// `0x20` and the word's place in [`CrewWord::ALL`], on the mend byte.
+    const CREW_HIGH: u16 = 0x20;
+    /// See [`Destination::Crew`].
+    pub const fn crew(word: CrewWord) -> Travel {
+        Travel(Travel::MEND_BYTE | (Travel::CREW_HIGH + word as u16) << 8)
+    }
     /// See [`Destination::Become`].
     pub const fn step_up(class: crate::Class) -> Travel {
         let index = class as u16 & Travel::CLASS_INDEX;
@@ -448,6 +484,13 @@ impl Travel {
                     } else {
                         None
                     }
+                }
+                h if h >= Travel::CREW_HIGH
+                    && ((h - Travel::CREW_HIGH) as usize) < CrewWord::ALL.len() =>
+                {
+                    Some(Destination::Crew(
+                        CrewWord::ALL[(h - Travel::CREW_HIGH) as usize],
+                    ))
                 }
                 _ => None,
             };
