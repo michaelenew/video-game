@@ -7,6 +7,9 @@ sources: docs/archive/combat-design/shadow-reaver-skills.md, docs/archive/combat
 
 # Shadow Reaver — kit
 
+> **The Lever, her ability, 2026-12-26, built and unplayed** — see the last
+> section. It is on the ability button and on no other.
+
 > **The promise card, played, 2026-12-16** -- see the feel log and
 > [0040](../exploration/0040_reaver_setups_and_cash_ins.md). **A finisher's press holds the tally**:
 > nothing fades on a body she is in the middle of a Reave, Plunge or Gallows on, so the marks that were
@@ -597,3 +600,32 @@ or waits for a floor. Waist deep she walks at 0.75. The rules and the numbers:
   burst, not the dash to the shadow.
 - **Left click:** **Reave**, the ground slash, its step taken along the surface
   at the swim's pace for the step's few frames.
+
+## The Lever — her ability
+
+Built for the intro's tail (`docs/world/intro/script.md`, scene 2) as a real
+move. **Balance, cost and unlocking are for later**: it costs nothing, has no
+lockout of its own and every number below is a first guess.
+
+One press (the ability word, `moves::ability`). Ten frames of wind-up, then her
+shadow goes out flat along the ground to the body under the crosshair, and she
+crosses by it in 8 frames; nothing can touch her on the way. She stands up out
+of it **on** the body with the blade in (the first blow, 30), leans her weight
+on it, **wrenches** 20 frames later (the second, 60, with a long freeze), holds
+for a beat and is back off it, 3.5 m on the side she came from. Where she goes
+is `aim::lever_to`:
+
+| Under the crosshair | What happens |
+| --- | --- |
+| The quarry's tail | Onto the plate met, or a **cracked** plate within 3 m of it. Lying, she stands on it; standing, she hangs against its side. She rides it as it moves. Both blows are ordinary blows on the plate, and the wrench also forces a cracked plate open by 35% (`quarry::Tail::open_plate`). |
+| A fighter | Against them on her side, staying on them as they move. Both blows can be blocked. |
+| A creature, a small or bred animal | Against the point the line met, hung there if it is high. |
+| Nobody | Across to the crosshair's point, 10 m at most, the same two cuts into the air just ahead of her, and back. |
+
+A blow that takes her out of the move ends it where she is. She cashes no
+marks with it. Her shadow, out or at her heel, is not moved and does not copy
+it. Where her feet come down is always in the place, over no pit and with
+nothing solid between (`aim::lever_footing`).
+
+Frames and damage are in the Oven: the move row `Shadow Reaver / Lever`, and
+`Lever, …` under Shadow Reaver.

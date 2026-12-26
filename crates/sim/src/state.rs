@@ -23,7 +23,9 @@ use crate::class::{self, Class, Force, Form, Ghost, Mechanic, Met};
 use crate::critter::{self, Critters};
 use crate::debris::{self, MAX_DEBRIS, Shrapnel};
 use crate::dual;
-use crate::effects::{Effect, EffectKind, GRASP_ARMS, LOTUS_BLADES, MAX_EFFECTS, quarry_victim};
+use crate::effects::{
+    Effect, EffectKind, GRASP_ARMS, LOTUS_BLADES, LeverPhase, MAX_EFFECTS, quarry_victim,
+};
 use crate::fixed::Fx;
 use crate::gust::{self, Gale, MAX_GUSTS};
 use crate::hazard::{self, Floor};
@@ -1464,7 +1466,7 @@ impl Player {
     /// hit asks before it lands -- `Action::invulnerable` is only the dodge's
     /// half of it.
     pub fn untouchable(&self) -> bool {
-        self.action.invulnerable() || dual::veiled(self) || self.drawn > 0
+        self.action.invulnerable() || dual::veiled(self) || self.drawn > 0 || crossing(self)
     }
 
     /// Grey just opened: it holds for `tuning::grey_grace` before it fades.
@@ -7078,6 +7080,202 @@ impl World {
         }
     }
 
+    /// **The Lever thrown** (the Reaver's ability), on the move's first
+    /// active frame: where it goes is `aim::lever_to`'s, and everything after
+    /// is the effect's (`run_the_lever`).
+    fn throw_the_lever(&mut self, who: usize) {
+        let p = self.players[who];
+        let m = moves::get(p.class, moves::reaver::LEVER);
+        let to = {
+            let stones = stones::gather(&self.players);
+            let scene = aim::Scene {
+                stones: &stones,
+                players: &self.players,
+                effects: &self.effects,
+                quarry: &self.monsters,
+                critters: &self.critters,
+                bred: self.bred_view(),
+                arena: &self.terrain(),
+            };
+            aim::lever_to(who, p.aim_path, self.pvp(), &scene)
+        };
+        let mut born = Effect::cast(
+            EffectKind::Lever,
+            who as u8,
+            p.class,
+            moves::reaver::LEVER,
+            p.pos,
+            to.blade.sub(to.perch),
+            m.reach,
+        );
+        born.home = to.perch;
+        born.banked = to.hold.code();
+        // Off whatever she was riding: the shadow takes her.
+        self.players[who].mount = monster::NO_MOUNT;
+        spawn_effect(&mut self.effects, born);
+    }
+
+    /// **The Lever on this frame**: she is where its age puts her -- going by
+    /// her shadow, up on the body and holding to it, or going back off it --
+    /// and its two blows land on their frames. Anything that takes her out of
+    /// the move ends it where she is.
+    fn run_the_lever(&mut self, effect: &mut Effect) {
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let p = self.players[owner];
+        let age = effect.age;
+        let over = LeverPhase::over();
+        if age > over {
+            return;
+        }
+        let in_it = matches!(
+            p.action,
+            Action::Active { kind, .. } | Action::Recovery { kind, .. }
+                if kind == effect.slot
+        );
+        if !in_it || p.health <= 0 {
+            effect.age = effect.life;
+            return;
+        }
+        let arrives = LeverPhase::arrives();
+        let leaves = LeverPhase::leaves();
+        // Where the blade is: from her feet on the body.
+        if age < leaves {
+            let hold = aim::LeverHold::from_code(effect.banked);
+            let found = {
+                let stones = stones::gather(&self.players);
+                let scene = aim::Scene {
+                    stones: &stones,
+                    players: &self.players,
+                    effects: &self.effects,
+                    quarry: &self.monsters,
+                    critters: &self.critters,
+                    bred: self.bred_view(),
+                    arena: &self.terrain(),
+                };
+                match hold {
+                    aim::LeverHold::Ground => None,
+                    aim::LeverHold::Fighter(i) => {
+                        let i = i.min(MAX_PLAYERS - 1);
+                        (self.players[i].health > 0)
+                            .then(|| aim::lever_on_fighter(effect.pos, i, &scene))
+                    }
+                    aim::LeverHold::Plate(n) => aim::lever_on_plate(effect.pos, n, &scene),
+                }
+            };
+            if let Some((perch, blade)) = found {
+                effect.home = perch;
+                effect.dir = blade.sub(perch);
+            }
+        }
+        if age == leaves {
+            let to = {
+                let stones = stones::gather(&self.players);
+                let scene = aim::Scene {
+                    stones: &stones,
+                    players: &self.players,
+                    effects: &self.effects,
+                    quarry: &self.monsters,
+                    critters: &self.critters,
+                    bred: self.bred_view(),
+                    arena: &self.terrain(),
+                };
+                aim::lever_off(effect.pos, effect.home, &scene)
+            };
+            effect.pos = effect.home;
+            effect.home = to;
+        }
+        let at = if age < leaves {
+            let gone = Fx::ratio(age.min(arrives) as i32, arrives as i32);
+            crate::math::lerp3(effect.pos, effect.home, gone)
+        } else {
+            let back = t::lever_back().max(1);
+            let gone = Fx::ratio((age - leaves).min(back) as i32, back as i32);
+            crate::math::lerp3(effect.pos, effect.home, gone)
+        };
+        let toward = if age < leaves {
+            effect.dir
+        } else {
+            effect.pos.add(effect.dir).sub(effect.home)
+        };
+        {
+            let q = &mut self.players[owner];
+            q.pos = at;
+            q.vel = V3::ZERO;
+            q.grounded = false;
+            let toward = V3::new(toward.x, Fx::ZERO, toward.z);
+            if toward.flat_len().raw() > 0 {
+                q.facing = toward.normalized();
+            }
+        }
+        if age == arrives || age == LeverPhase::wrenches() {
+            self.lever_blow(effect);
+        }
+    }
+
+    /// **One of the Lever's two blows**, the blade going in or the wrench:
+    /// every body at the blade's point takes the effect's damage for this
+    /// frame, and the wrench levers a cracked plate of the quarry's open.
+    fn lever_blow(&mut self, effect: &mut Effect) {
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let wrench = effect.age >= LeverPhase::wrenches();
+        let part = usize::from(wrench);
+        let blade = effect.home.add(effect.dir);
+        let radius = effect.field_radius();
+        let hold = if wrench {
+            t::lever_freeze()
+        } else {
+            effect.source().hitstop
+        };
+        let from = self.players[owner].pos;
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(part, i)
+                || !self.on_the_line(i, blade, blade, radius)
+            {
+                continue;
+            }
+            effect.take_hit(part, i);
+            let q = self.players[i];
+            let (guarding, parried) = guard_against(&q, from, effect.source().unblockable);
+            let dealt = self.cut(i, effect, from, effect.damage());
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        for slot in 0..MAX_MONSTERS {
+            if self.gore_for_a_share(slot, effect, part, blade, radius, Fx::ONE) > 0 {
+                effect.take_hit(part, quarry_victim(slot));
+                if let Some(beast) = self.monsters[slot].as_mut() {
+                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                }
+                landed = true;
+            }
+        }
+        // The blade's own point, so the tail's plate it is in takes it.
+        let reach = EffectReach::Line(blade, blade, radius);
+        if self.gore_critters_by(effect, reach, Fx::ONE) > 0 {
+            landed = true;
+        }
+        if wrench
+            && matches!(
+                aim::LeverHold::from_code(effect.banked),
+                aim::LeverHold::Plate(_)
+            )
+        {
+            for slot in 0..crate::breed::world::LIVE {
+                self.bred.pry(slot, blade, t::lever_opens());
+            }
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
+        }
+    }
+
     /// **The Twin lance thrust** (the Dual mage's ability), on the move's
     /// first active frame: put in the world along its line
     /// (`aim::twin_lance_path`), which does the striking.
@@ -12351,6 +12549,19 @@ fn follow_the_shadow(p: &mut Player, input: Input) {
     }
 }
 
+/// **Is she crossing by her shadow**, out or back, in the Lever? Nothing
+/// touches her then. Read off the move's own frames.
+pub fn crossing(p: &Player) -> bool {
+    let Action::Active { kind, left } = p.action else {
+        return false;
+    };
+    if p.class != Class::ShadowReaver || kind != moves::reaver::LEVER {
+        return false;
+    }
+    let age = moves::get(p.class, kind).active.saturating_sub(left) + 1;
+    age < LeverPhase::arrives() || (age >= LeverPhase::leaves() && age < LeverPhase::over())
+}
+
 /// The ability this frame's word asks this fighter for, if their class has
 /// one. A Novice has bare hands and no class's ability.
 fn asked_ability(p: &Player, input: Input) -> Option<u8> {
@@ -14985,6 +15196,7 @@ impl World {
         let p = self.players[who];
         let m = moves::get(p.class, kind);
         match kind {
+            r::LEVER => self.throw_the_lever(who),
             r::WHIRL | r::RISING_WHIRL => {
                 let was_out = shadow::of(&p).is_some_and(|s| s.is_out());
                 // **The crosshair's point is the whirl's middle**, as it is
@@ -15626,9 +15838,11 @@ impl World {
                 continue;
             };
             // The Bear swings with him: held in an impact freeze, so is it.
-            // The Twin lance is in her hands, the same.
-            if matches!(effect.kind, EffectKind::Bear | EffectKind::TwinLance)
-                && effect.age > 0
+            // The Twin lance is in her hands, the same, and the Lever is her.
+            if matches!(
+                effect.kind,
+                EffectKind::Bear | EffectKind::TwinLance | EffectKind::Lever
+            ) && effect.age > 0
                 && self
                     .players
                     .get(effect.owner as usize)
@@ -16027,6 +16241,7 @@ impl World {
         match effect.kind {
             EffectKind::Bear => self.swipe_with_the_bear(effect),
             EffectKind::TwinLance => self.run_the_twin_lance(effect),
+            EffectKind::Lever => self.run_the_lever(effect),
             // **The Champion's full charges** (exploration 0015, C5).
             //
             // The crescent: one wide blade on its line, each body once.

@@ -2214,6 +2214,20 @@ impl Pool {
         self.hurt_at(slot, damage, at)
     }
 
+    /// **Lever the quarry's cracked plate at `point` open** by `share` of the
+    /// way, as [`quarry::Tail::open_plate`] does. Nothing on anything else.
+    pub(crate) fn pry(&mut self, slot: usize, point: V3, share: Fx) {
+        let l = &mut self.live[slot];
+        if !l.alive() || !quarry::is(l) {
+            return;
+        }
+        let n = quarry::piece_at(l, point);
+        let mut tail = quarry::Tail::of(l);
+        if tail.open_plate(n, share) {
+            tail.keep(l);
+        }
+    }
+
     /// [`Pool::hurt_at`], by fighter `who`: what it took of the quarry's tail
     /// is added to their tally ([`take_tally`]).
     pub(crate) fn hurt_by(&mut self, who: u8, slot: usize, damage: i32, point: V3) -> i32 {

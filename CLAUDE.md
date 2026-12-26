@@ -138,7 +138,14 @@ it used to go to the sky behind him) -- and `aim::plunge_dir`
 *which way does a dive go*: the look, held inside a cone round straight down
 (the Plunge, 2026-10-12). `aim::bear_lands` answers *where does the Bear's
 paw come down* -- on the line of his swing, the floor ahead of him standing and
-along the look in the air (the Champion's ability, 2026-12-26). **Every eye `aim.rs` starts
+along the look in the air (the Champion's ability, 2026-12-26). `aim::lever_to` answers *where does the Reaver's Lever put her and her
+blade* -- on the first body on the crosshair's line, as the Shadowstep finds
+it: the quarry's plate (a cracked one near the point met), a fighter's near
+side, a small body -- or across to the crosshair's point with nobody there;
+`aim::lever_on_fighter` and `aim::lever_on_plate` keep her hold on one that
+moves, `aim::lever_footing` keeps her feet somewhere she could be (in the
+place, over no pit, nothing solid between) and `aim::lever_off` is where she
+steps back to (2026-12-26). **Every eye `aim.rs` starts
 from is `camera::eye_under`**: the eye held under a cave's vault, which the
 drawn camera starts from too; with no ceiling overhead it is `camera::eye`.
 

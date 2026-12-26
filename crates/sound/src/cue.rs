@@ -695,6 +695,14 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 rising: false,
                 weight: 0.9,
             }),
+            // The Reaver's Lever: her shadow going out, a quick rising rush.
+            // The blade and the wrench sound on their own frames, below.
+            EffectKind::Lever => Patch::Whoosh(Whoosh {
+                frames: 10,
+                size: FIGHTER,
+                rising: true,
+                weight: 0.6,
+            }),
             // Anything a later build adds speaks until it is given a voice.
             #[allow(unreachable_patterns)]
             _ => Patch::Gust(Gust {
@@ -703,6 +711,50 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             }),
         };
         out.push(patch, e.pos);
+    }
+
+    // **The Lever's blade going in, and the wrench**: on the frames they are
+    // struck (`sim::effects::LeverPhase`).
+    for (was, now) in before.effects.iter().zip(after.effects.iter()) {
+        let (Some(w), Some(e)) = (was, now) else {
+            continue;
+        };
+        if e.kind != EffectKind::Lever || w.kind != e.kind {
+            continue;
+        }
+        let at = e.home.add(e.dir);
+        let crossed = |age: u16| w.age < age && e.age >= age;
+        if crossed(sim::effects::LeverPhase::arrives()) {
+            out.push(
+                Patch::Strike(Strike {
+                    weight: 0.7,
+                    sharp: 0.9,
+                    material: Material::Plate,
+                    size: FIGHTER,
+                }),
+                at,
+            );
+        }
+        if crossed(sim::effects::LeverPhase::wrenches()) {
+            out.push(
+                Patch::Scrape(Scrape {
+                    speed: 5.0,
+                    material: Material::Plate,
+                    frames: 16,
+                    seed: 1,
+                }),
+                at,
+            );
+            out.push(
+                Patch::Strike(Strike {
+                    weight: 1.0,
+                    sharp: 0.4,
+                    material: Material::Plate,
+                    size: 3.0,
+                }),
+                at,
+            );
+        }
     }
 }
 

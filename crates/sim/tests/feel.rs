@@ -403,6 +403,9 @@ fn best_case(m: &Move) -> i32 {
         // Her ability's lance is the whole of the move's blow, struck once: the
         // move itself has no volume.
         Some(EffectKind::TwinLance) => m.damage,
+        // The Lever's two blows are all of the move's: the blade going in,
+        // which is the move's number, and the wrench.
+        Some(EffectKind::Lever) => m.damage + sim::tuning::lever_wrench_damage(),
         // A pool is what a hit leaves, not what a cast places, and it deals
         // nothing on its own. No move's row says it; listed so the match is
         // complete.
@@ -637,7 +640,9 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // in the air and leaving it, the lotus, and Deadly mistake on
             // `E` -- 2026-10-09, see
             // `docs/design/exploration/0011_shadow_reaver_on_three_clicks.md`.
-            Class::ShadowReaver => 11,
+            // And the Lever, her ability, on no button (`moves::ability`,
+            // `docs/design/kits/shadow-reaver.md`).
+            Class::ShadowReaver => 12,
             // Seven: Bash, Slam and the Grapple, then Rebound in the air and
             // the three takeoffs -- 2026-10-10, see
             // `docs/design/exploration/0012_bulwark_on_three_clicks.md`.

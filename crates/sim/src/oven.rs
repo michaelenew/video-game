@@ -1983,6 +1983,21 @@ scalars! {
     // the rest of its numbers are its move row.
     TwinOut,          "Dual mage", "Twin lance, thrusts out to its end in (frames)", Frames, 1, 12;
     TwinLinger,       "Dual mage", "Twin lance, unravels over (frames)",             Frames, 0, 120;
+    // **The Reaver's Lever** (her ability, `moves::reaver::LEVER`): the rest
+    // of its numbers are its move row.
+    LeverGo,              "Shadow Reaver", "Lever, crosses to the body in (frames)", Frames, 1, 40;
+    LeverPry,             "Shadow Reaver", "Lever, the wrench after the blade is in (frames)", Frames, 1, 90;
+    LeverHold,            "Shadow Reaver", "Lever, holds on it after the wrench (frames)", Frames, 0, 90;
+    LeverBack,            "Shadow Reaver", "Lever, goes back off it in (frames)", Frames, 1, 30;
+    LeverLinger,          "Shadow Reaver", "Lever, the shadow fades over (frames)", Frames, 0, 120;
+    LeverWrenchDamage,    "Shadow Reaver", "Lever, the wrench's damage", Int, 0, 900;
+    LeverFreeze,          "Shadow Reaver", "Lever, the wrench's impact freeze (frames)", Frames, 0, 60;
+    LeverClose,           "Shadow Reaver", "Lever, stands this close to what she is on (m)", Fixed, 0, fx(4,1);
+    LeverBare,            "Shadow Reaver", "Lever, crosses this far with nobody there (m)", Fixed, fx(1,1), fx(30,1);
+    LeverOff,             "Shadow Reaver", "Lever, steps back off it this far (m)", Fixed, 0, fx(12,1);
+    LeverOpens,           "Shadow Reaver", "Lever, the wrench levers a cracked plate open by (share)", Fixed, 0, fx(1,1);
+    LeverHigh,            "Shadow Reaver", "Lever, the blade goes in this high up a body (share)", Fixed, 0, fx(1,1);
+    LeverSeek,            "Shadow Reaver", "Lever, goes to a cracked plate within (m) of the one met", Fixed, 0, fx(12,1);
 }
 
 // ---------------------------------------------------------------------------

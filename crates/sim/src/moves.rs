@@ -622,6 +622,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Tumble",
         "Rising whirl",
         "Shuriken",
+        // Her ability, on no button: `moves::ability`.
+        "Lever",
     ],
     // Elementalist -- terrain author. Ranged, and creates its own targets.
     // Seven: four on the ground, and a whole row of three off it. See
@@ -990,8 +992,14 @@ pub mod reaver {
     /// Middle click on the floor: a blade thrown to the crosshair, and the
     /// shadow throws one to the same point from wherever it is.
     pub const SHURIKEN: u8 = 10;
+    /// Her ability, on no button ([`super::ability`]): **the Lever**. Her
+    /// shadow goes out flat along the ground to the body under the
+    /// crosshair, she crosses by it and stands up out of it on that body with
+    /// the blade in, wrenches the wound wider, and is back off it
+    /// (`crate::aim::lever_to`). Not a finisher: it cashes no tally.
+    pub const LEVER: u8 = 11;
 
-    pub const COUNT: usize = 11;
+    pub const COUNT: usize = 12;
 
     /// Which button is which.
     pub mod keys {
@@ -1702,6 +1710,7 @@ pub const fn key_click(class: Class) -> Option<Click> {
 pub const fn ability(class: Class) -> Option<u8> {
     match class {
         Class::Champion => Some(champion::BEAR),
+        Class::ShadowReaver => Some(reaver::LEVER),
         Class::DualMage => Some(dual::TWIN_LANCE),
         _ => None,
     }
@@ -1890,7 +1899,9 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             7 => "Space+LMB",
             8 => "Space+MMB",
             9 => "Space+RMB",
-            _ => "MMB",
+            10 => "MMB",
+            // Her ability, on no button: the word `Travel::ABILITY`.
+            _ => "ability (word)",
         },
         // The bare clicks are the two autos, on the floor and in the air, and
         // the dark and light spells are on `F` and `R`. See [`dual`].
@@ -2092,7 +2103,9 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
             | reaver::RISING_WHIRL
             | reaver::TUMBLE
             | reaver::FAN
-            | reaver::SHURIKEN => Shape::None,
+            | reaver::SHURIKEN
+            // The Lever's two blows are its effect's (`Effect::lever_blow`).
+            | reaver::LEVER => Shape::None,
             _ => Shape::Cylinder,
         },
         Class::Elementalist => match kind {
@@ -2348,6 +2361,7 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
             reaver::WHIRL | reaver::RISING_WHIRL => Some(E::ShadowWhirl),
             reaver::TUMBLE | reaver::FAN | reaver::SHURIKEN => Some(E::ShadowFan),
             reaver::PLUNGE => Some(E::ShadowRing),
+            reaver::LEVER => Some(E::Lever),
             _ => None,
         },
         // The full charges' second halves: the crescent leaving the blade,

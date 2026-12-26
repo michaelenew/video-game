@@ -482,6 +482,10 @@ clips! {
     DualTwinLance, "dual_twin_lance", Moves, "dual", Length::Move(Class::DualMage, 18), false,
         "The Twin lance: both arms drawn back wide, a force over each shoulder, then driven forward together into one thrust.";
 
+    // The Reaver's ability, on no button.
+    ReaverLever, "reaver_lever", Moves, "reaver", Length::Move(Class::ShadowReaver, 11), false,
+        "The Lever: sunk into her shadow, up on the body with both blades driven in, the weight on them, the haul that wrenches it wider, and off.";
+
     // -- The Dual mage, off the floor ---------------------------------------
     //
     // **Two locomotion clips that only one class ever plays.** Deep on her own

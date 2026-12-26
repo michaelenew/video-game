@@ -7592,3 +7592,68 @@ pub fn twin_out() -> u16 {
 pub fn twin_linger() -> u16 {
     oven::scalar(Scalar::TwinLinger).max(0) as u16
 }
+
+/// Lever, crosses to the body in (frames).
+pub fn lever_go() -> u16 {
+    oven::scalar(Scalar::LeverGo).max(0) as u16
+}
+
+/// Lever, the wrench after the blade is in (frames).
+pub fn lever_pry() -> u16 {
+    oven::scalar(Scalar::LeverPry).max(0) as u16
+}
+
+/// Lever, holds on it after the wrench (frames).
+pub fn lever_hold() -> u16 {
+    oven::scalar(Scalar::LeverHold).max(0) as u16
+}
+
+/// Lever, goes back off it in (frames).
+pub fn lever_back() -> u16 {
+    oven::scalar(Scalar::LeverBack).max(0) as u16
+}
+
+/// Lever, the shadow fades over (frames).
+pub fn lever_linger() -> u16 {
+    oven::scalar(Scalar::LeverLinger).max(0) as u16
+}
+
+/// Lever, the wrench's damage.
+pub fn lever_wrench_damage() -> i32 {
+    oven::scalar(Scalar::LeverWrenchDamage)
+}
+
+/// Lever, the wrench's impact freeze (frames).
+pub fn lever_freeze() -> u16 {
+    oven::scalar(Scalar::LeverFreeze).max(0) as u16
+}
+
+/// Lever, stands this close to what she is on (m).
+pub fn lever_close() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverClose))
+}
+
+/// Lever, crosses this far with nobody there (m).
+pub fn lever_bare() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverBare))
+}
+
+/// Lever, steps back off it this far (m).
+pub fn lever_off() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverOff))
+}
+
+/// Lever, the wrench levers a cracked plate open by (share).
+pub fn lever_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverOpens))
+}
+
+/// Lever, the blade goes in this high up a body (share).
+pub fn lever_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverHigh))
+}
+
+/// Lever, goes to a cracked plate within (m) of the one met.
+pub fn lever_seek() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverSeek))
+}

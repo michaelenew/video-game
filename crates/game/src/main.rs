@@ -75,6 +75,7 @@ mod ink;
 mod inspect;
 mod keep;
 mod land;
+mod lever;
 mod lightwell;
 mod load;
 mod marks;
@@ -543,6 +544,7 @@ fn assemble(app: &mut App) {
         .add_plugins(swing::SwingPlugin)
         .add_plugins(bear::BearPlugin)
         .add_plugins(twinlance::TwinLancePlugin)
+        .add_plugins(lever::LeverPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)

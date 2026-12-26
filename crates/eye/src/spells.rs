@@ -405,6 +405,12 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
                 b.rod(from, to, thick, LIGHT);
             }
         }
+        K::Lever => {
+            if e.age <= sim::effects::LeverPhase::over() {
+                let blade = e.home.add(e.dir);
+                b.ball(blade, e.field_radius(), DARK);
+            }
+        }
         K::LanceBurst => b.ball(e.pos, r, LIGHT),
         K::JudgementField | K::Sigil => b.flat(e.pos, r, LIGHT),
         K::Abyss => b.flat(e.pos, r, DARK),

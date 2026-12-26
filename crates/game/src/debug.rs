@@ -435,6 +435,17 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
                     }
                 }
             }
+            // The Lever: the ball at the blade's point that both its blows
+            // test.
+            EffectKind::Lever => {
+                if effect.age <= sim::effects::LeverPhase::over() {
+                    gizmos.sphere(
+                        Isometry3d::from_translation(crate::fx3(effect.home.add(effect.dir))),
+                        effect.field_radius().to_f32_for_render(),
+                        PILLAR,
+                    );
+                }
+            }
             // The cuts: the line they land along.
             EffectKind::Cuts => {
                 gizmos.line(

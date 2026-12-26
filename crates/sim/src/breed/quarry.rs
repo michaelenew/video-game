@@ -759,6 +759,22 @@ pub fn workable(l: &Live, from: V3) -> Option<usize> {
         .map(|(i, _)| i)
 }
 
+/// **The outer face of plate `n`** and which way it faces: where a blade
+/// goes into it. With the plate off, the hide under it.
+pub fn plate_face(l: &Live, n: usize) -> (V3, V3) {
+    let tail = Tail::of(l);
+    let p = pieces(l)[n.min(PLATES - 1)];
+    let out = if tail.plate(n.min(PLATES - 1)) == Plate::Off {
+        p.girth.mul(fx(43, 50))
+    } else {
+        p.girth
+            .mul(PLATE_OUT)
+            .add(tail.open(n.min(PLATES - 1)).mul(p.girth).mul(fx(1, 2)))
+            .add(p.girth.mul(PLATE_THICK))
+    };
+    (p.at.add(p.up.scale(out)), p.up)
+}
+
 /// **The socket under plate `n`**, once it is off: where an iron holds.
 pub fn socket(l: &Live, n: usize) -> Option<V3> {
     if Tail::of(l).plate(n) != Plate::Off {
