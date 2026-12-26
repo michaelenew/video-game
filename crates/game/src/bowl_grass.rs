@@ -89,8 +89,12 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
     let mut add = |x: f32, z: f32, grows: Kind, size: f32, seed: u32, ground: Ground| {
         let (_, mine) = patch(x, z);
         let h = |salt| hash01(seed, salt, 161);
-        // White in some drifts and yellow in others.
-        let white = crate::land::patches(x, z, 23.0, 163) > 0.5;
+        // A colour to a drift: white, yellow, and here and there violet.
+        let bloom = match crate::land::patches(x, z, 19.0, 163) {
+            v if v > 0.54 => 0,
+            v if v > 0.27 => 1,
+            _ => 2,
+        };
         tufts.push(Tuft {
             x,
             z,
@@ -102,7 +106,7 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
             damp: 0.3,
             seed,
         });
-        colours.push(look::bowl::blade(ground, mine, white));
+        colours.push(look::bowl::blade(ground, mine, bloom));
     };
     let grassy = |g: Ground| {
         matches!(
@@ -141,7 +145,7 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
                 && crate::land::patches(x, z, 3.0, 171) > 0.42;
             if drift {
                 // Short in a drift, so the heads stand clear of it.
-                let flower = h(5) < 0.5;
+                let flower = h(5) < 0.75;
                 let grows = if flower { Kind::Flower } else { Kind::Grass };
                 let tall = if flower { 1.0 } else { 0.0 };
                 add(x, z, grows, tall, seed, ground);
@@ -214,6 +218,8 @@ pub fn tiles(
         .get_or_insert_with(|| {
             materials.paint.add(Paint {
                 sway: Sway::Near,
+                // Half: the bowl's grass, which takes no ink (`paint.wgsl`).
+                color: Vec4::new(1.0, 1.0, 1.0, 0.5),
                 ..Paint::white()
             })
         })
