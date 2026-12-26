@@ -106,7 +106,7 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 ## The order, if agreed
 
 1. The rule in `sim`, with `Terrain` answering it, on flat ground: walked, jumped and shot over by every mover.
-2. Slope on a plate, edges to grab, being thrown.
+2. Slope on a plate, edges to grab, being thrown. *Edges, the throw and what else stands on a plate are built (`Terrain::ledge_near`, `heave::thrown`, `heave::ride`). A plate brakes at 35 m/s2 at most under a 42 m/s2 gravity, so nothing leaves it of itself: the hop is a share above one of its speed, capped.*
 3. Clods and trees.
 4. Drawn plates (with Look).
 5. The bowl's trail, then the collapse into the pit.

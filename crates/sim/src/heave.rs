@@ -19,17 +19,20 @@
 //! whatever the burrower does next, and one that stops leaves the plates
 //! already begun going on to settle by the clock.
 //!
-//! A plate that brakes hard under a fighter throws them ([`thrown`]), and a
-//! plate's edge is a ledge (`Terrain::ledge_near`).
+//! **What stands on a plate goes with it** ([`ride`], the one rule), a plate
+//! that brakes hard under a fighter throws them ([`thrown`]), and a plate's
+//! edge is a ledge (`Terrain::ledge_near`).
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 
 use crate::arena::Terrain;
+use crate::class::{Ghost, Mechanic, Shield};
 use crate::fixed::Fx;
 use crate::math::V3;
 use crate::state::{Grip, MAX_PLAYERS, Player, World};
 use crate::tuning as t;
+use crate::{critter, hazard, stones};
 
 const ONE: i64 = 1 << 16;
 
@@ -806,6 +809,20 @@ pub fn along(line: u8, s: Fx) -> (V3, V3) {
 // In the world
 // ---------------------------------------------------------------------------
 
+/// **Does a thing on the ground go with it** (the one rule): a thing whose
+/// height is within `tol` of the floor a frame ago is moved by what that floor
+/// has moved since. Nothing that does not stand on a plate is touched.
+fn ride(was: &Terrain, now: &Terrain, at: &mut V3, tol: Fx) -> Option<Fx> {
+    now.plate_at(*at)?;
+    let under = was.relief_at(*at);
+    if at.y.sub(under).abs().raw() > tol.raw() {
+        return None;
+    }
+    let rose = now.relief_at(*at).sub(under);
+    at.y = at.y.add(rose);
+    Some(rose)
+}
+
 /// **The speed a rider leaves a plate with**, where the plate under `at` has
 /// begun to stop rising harder than `tuning::heave_throw_brake` on this
 /// frame: `tuning::heave_throw_share` of the speed it had, and no more than
@@ -861,10 +878,13 @@ impl World {
         was.now = self.frame.wrapping_sub(1);
         self.heave.advance(self.frame);
         let now = self.terrain();
+        // The fighters first: one on a stone is found where the stone was.
         self.carry_the_fighters(&was, &now);
+        self.carry_what_stands(&was, &now);
     }
 
     fn carry_the_fighters(&mut self, was: &Terrain, now: &Terrain) {
+        let stones = stones::gather(&self.players);
         let skin = crate::arena::SKIN;
         for p in self.players.iter_mut().take(MAX_PLAYERS) {
             if p.ledge.is_some() {
@@ -874,15 +894,28 @@ impl World {
             if !p.grounded || p.aboard() {
                 continue;
             }
-            let under = was.relief_at(p.pos);
-            if p.pos.y.sub(under).abs().raw() > skin.raw() {
-                continue;
+            // What carries them: the floor under their feet, or under a
+            // stone they stand on.
+            let mut base = p.pos;
+            let on_stone = stones.iter().flatten().find(|s| {
+                !s.aloft
+                    && p.pos.y.sub(s.top()).abs().raw() <= skin.raw()
+                    && V3::new(p.pos.x.sub(s.at.x), Fx::ZERO, p.pos.z.sub(s.at.z))
+                        .flat_len()
+                        .raw()
+                        <= s.radius().add(t::body_radius()).raw()
+            });
+            if let Some(stone) = on_stone {
+                base = stone.at;
             }
-            let rose = now.relief_at(p.pos).sub(under);
+            let from = base;
+            let Some(rose) = ride(was, now, &mut base, skin) else {
+                continue;
+            };
             p.pos.y = p.pos.y.add(rose);
             p.fall_over = p.fall_over.add(rose);
             if p.health > 0
-                && let Some(speed) = thrown(now, p.pos)
+                && let Some(speed) = thrown(now, from)
             {
                 // A launch like any other: the speed is set, and the feet
                 // are off the floor.
@@ -891,6 +924,73 @@ impl World {
                 p.crouching = false;
             }
         }
+    }
+
+    /// **All that stands on the ground and is not a fighter.** What finds its
+    /// own floor again each frame is carried too, so that none lags a frame
+    /// or is left inside a plate that rose faster than it climbs.
+    fn carry_what_stands(&mut self, was: &Terrain, now: &Terrain) {
+        let skin = crate::arena::SKIN;
+        let go = |at: &mut V3| {
+            ride(was, now, at, skin);
+        };
+        for p in self.players.iter_mut() {
+            match &mut p.mechanic {
+                // Planted upright, however the ground under it tilts.
+                Mechanic::Structures(slots) => {
+                    for s in slots.iter_mut().flatten().filter(|s| !s.aloft) {
+                        go(&mut s.at);
+                    }
+                }
+                Mechanic::Blood(garden) => {
+                    for s in garden.plants.iter_mut().flatten() {
+                        go(&mut s.at);
+                    }
+                }
+                Mechanic::Shield(Shield::Planted { pos, .. }) => go(pos),
+                Mechanic::Shadow(shadow) => {
+                    go(&mut shadow.pos);
+                    if let Ghost::Casting { from, to, .. } = &mut shadow.doing {
+                        go(from);
+                        go(to);
+                    }
+                }
+                Mechanic::Meter {
+                    storm_at,
+                    strike_at,
+                    ..
+                } => {
+                    go(storm_at);
+                    go(strike_at);
+                }
+                Mechanic::Shield(_) | Mechanic::Forms { .. } => {}
+            }
+        }
+        for e in self.effects.iter_mut().flatten() {
+            go(&mut e.pos);
+            go(&mut e.home);
+        }
+        for patch in self.ground.iter_mut().filter(|p| p.live()) {
+            go(&mut patch.at);
+        }
+        for lying in self.loose.iter_mut().flatten() {
+            go(&mut lying.at);
+        }
+        for beast in self.monsters.iter_mut().flatten() {
+            go(&mut beast.pos);
+        }
+        for c in self.critters.all.iter_mut() {
+            if c.present() && !c.mounted() && !c.has(critter::flag::AIRBORNE) {
+                go(&mut c.pos);
+            }
+        }
+        let origin = self.map_origin();
+        self.bred.ride(origin, |at, tol| {
+            ride(was, now, at, tol);
+        });
+        hazard::ride(&mut self.lore, |at, tol| {
+            ride(was, now, at, tol);
+        });
     }
 }
 

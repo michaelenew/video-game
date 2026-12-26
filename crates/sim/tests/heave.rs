@@ -911,8 +911,185 @@ fn a_fighter_busy_when_thrown_is_left_whole() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// What else stands on a plate
+// ---------------------------------------------------------------------------
+
+/// The floor under a thing, and the thing, after each frame of a head going
+/// by: never more than `near` apart, and lifted a good way.
+fn goes_with(mut w: World, what: &str, at: impl Fn(&World) -> V3, near: f64) {
+    let mut high = 0.0f64;
+    for frame in 0..600 {
+        w.advance(idle());
+        let p = at(&w);
+        let under = ground(&w, p);
+        assert!(
+            (f(p.y) - under).abs() <= near,
+            "{what} at {} over ground at {under}, frame {frame}",
+            f(p.y)
+        );
+        high = high.max(f(p.y));
+    }
+    println!("{what}: lifted to {high:.2} m");
+    assert!(high > 1.5, "{what} was not lifted: {high:.2}");
+}
+
+/// The range with the head short of a spot it will lift well, and the spot.
+fn before_a_rise(class: Class) -> (World, V3) {
+    let done = settled(class);
+    let spot = spots(&done)
+        .into_iter()
+        .max_by(|a, b| ground(&done, *a).total_cmp(&ground(&done, *b)))
+        .unwrap();
+    let mut w = range(class);
+    until(&mut w, 18.0);
+    put_at(&mut w, 1, 4.0, 30.0);
+    put_at(&mut w, 0, 4.0, -30.0);
+    let y = fx(ground(&w, spot));
+    (w, V3::new(spot.x, y, spot.z))
+}
+
 #[test]
-fn a_rollback_over_a_grab_lands_where_it_did() {
+fn what_stands_on_a_plate_goes_with_it() {
+    use sim::class::{Ghost, Mechanic, Shadow, Shield, Structure};
+
+    // A planted stone, upright: it has no tilt to take. And a fighter on it.
+    let (mut w, spot) = before_a_rise(Class::Elementalist);
+    let stone = Structure {
+        age: 600,
+        ..Structure::raised(spot)
+    };
+    let mut slots = [None; sim::class::MAX_STRUCTURES];
+    slots[0] = Some(stone);
+    w.players[0].mechanic = Mechanic::Structures(slots);
+    let p = &mut w.players[1];
+    p.pos = V3::new(spot.x, stone.top(), spot.z);
+    p.grounded = true;
+    let health = p.health;
+    let stone_at = |w: &World| match w.players[0].mechanic {
+        Mechanic::Structures(s) => s[0].unwrap().at,
+        _ => unreachable!(),
+    };
+    let mut ridden = w.clone();
+    let mut off = 0;
+    for frame in 0..600 {
+        ridden.advance(idle());
+        let p = ridden.players[1];
+        let top = f(stone_at(&ridden).y) + f(stone.height());
+        assert!(f(p.pos.y) >= top - 0.1, "in the stone, frame {frame}");
+        off += (!p.grounded) as u32;
+        assert_eq!(p.health, health);
+    }
+    let p = ridden.players[1];
+    assert!(p.grounded, "not back on the stone");
+    assert!(off < 60, "off it {off} frames");
+    goes_with(w, "a stone", stone_at, 0.05);
+
+    // A shield planted.
+    let (mut w, spot) = before_a_rise(Class::Bulwark);
+    w.players[0].mechanic = Mechanic::Shield(Shield::Planted {
+        pos: spot,
+        weight: Fx::ONE,
+    });
+    goes_with(
+        w,
+        "a planted shield",
+        |w| match w.players[0].mechanic {
+            Mechanic::Shield(Shield::Planted { pos, .. }) => pos,
+            _ => unreachable!(),
+        },
+        0.05,
+    );
+
+    // The Reaver's shadow, waiting out on the field.
+    let (mut w, spot) = before_a_rise(Class::ShadowReaver);
+    w.players[0].mechanic = Mechanic::Shadow(Shadow {
+        doing: Ghost::Waiting,
+        ..Shadow::attending(spot, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO))
+    });
+    goes_with(
+        w,
+        "a shadow",
+        |w| match w.players[0].mechanic {
+            Mechanic::Shadow(s) => s.pos,
+            _ => unreachable!(),
+        },
+        0.05,
+    );
+
+    // A pool of blood, a patch of claimed ground, a part lying.
+    let (mut w, spot) = before_a_rise(Class::BloodMage);
+    w.effects[0] = Some(sim::effects::Effect::pool(
+        0,
+        Class::BloodMage,
+        0,
+        spot,
+        100_000,
+    ));
+    goes_with(w, "a pool", |w| w.effects[0].unwrap().pos, 0.05);
+    let (mut w, spot) = before_a_rise(Class::BloodMage);
+    sim::ground::lay(&mut w.ground, 0, spot, Fx::ONE, u16::MAX);
+    goes_with(w, "a patch", |w| w.ground[0].at, 0.05);
+    let (mut w, spot) = before_a_rise(Class::Champion);
+    w.lay(sim::keep::Item::Egg(sim::monster::SpeciesId::GNATS), spot);
+    goes_with(w, "an egg", |w| w.loose[0].unwrap().at, 0.05);
+
+    // A small body lying where it fell, and a great one.
+    let (mut w, spot) = before_a_rise(Class::Champion);
+    w.critters.all[0] = sim::critter::Critter {
+        pos: spot,
+        state: sim::critter::is::PROWL,
+        health: 10,
+        ..sim::critter::Critter::EMPTY
+    };
+    goes_with(w, "a critter", |w| w.critters.all[0].pos, 0.05);
+    let (mut w, spot) = before_a_rise(Class::Champion);
+    let mut beast = sim::monster::Monster::new(sim::monster::SpeciesId::RIDGEBACK);
+    beast.pos = spot;
+    // Held down: a free one walks off the line to find somebody.
+    beast.doing = sim::monster::Doing::Toppled { left: u16::MAX };
+    w.monsters[0] = Some(beast);
+    goes_with(
+        w,
+        "a creature held down",
+        |w| w.monsters[0].unwrap().pos,
+        0.05,
+    );
+}
+
+#[test]
+fn a_rollback_over_a_grab_a_throw_and_a_stone_lands_where_it_did() {
+    use sim::class::{Mechanic, Structure};
+
+    // A throw, with a stone planted by and a pool laid.
+    let (mut w, spot) = before_a_rise(Class::Elementalist);
+    let mut slots = [None; sim::class::MAX_STRUCTURES];
+    slots[0] = Some(Structure {
+        age: 600,
+        ..Structure::raised(spot)
+    });
+    w.players[0].mechanic = Mechanic::Structures(slots);
+    // The other rides the stone, and is thrown as its plate brakes.
+    let p = &mut w.players[1];
+    p.pos = V3::new(spot.x, slots[0].unwrap().top(), spot.z);
+    p.grounded = true;
+    let start = w.clone();
+    let script = |w: &mut World| {
+        let mut off = false;
+        for i in busy(5, 30) {
+            w.advance([i[0], Input::new(0)]);
+            off |= !w.players[1].grounded;
+        }
+        for _ in 0..500 {
+            w.advance(idle());
+            off |= !w.players[1].grounded;
+        }
+        (w.checksum(), off)
+    };
+    let first = script(&mut start.clone());
+    assert_eq!(script(&mut start.clone()), first);
+    assert!(first.1, "nobody was thrown");
+
     // And a hold, caught and climbed.
     let done = settled(Class::Champion);
     let (pos, edge) = holds_about(&done, 20.0, 190.0)[0];

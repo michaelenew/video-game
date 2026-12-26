@@ -491,6 +491,31 @@ pub fn shift(lore: &mut Lore, d: V3) {
     }
 }
 
+/// **Ground that moved under them** (`crate::heave`): `ride` is given each
+/// hazard's centre, kept to a centimetre, and how near the floor it has to be.
+pub(crate) fn ride(lore: &mut Lore, mut ride: impl FnMut(&mut V3, Fx)) {
+    if lore.owner.is_none() {
+        return;
+    }
+    for i in 0..room(lore) {
+        let mut h = get(lore, i);
+        if !h.present() || h.anchor != NO_ANCHOR {
+            continue;
+        }
+        let mut at = V3::new(
+            lore::from_cm(h.at[0]),
+            lore::from_cm(h.at[1]),
+            lore::from_cm(h.at[2]),
+        );
+        let was = at.y;
+        ride(&mut at, Fx::ratio(1, 32));
+        if at.y != was {
+            h.at[1] = lore::to_cm(at.y);
+            set(lore, i, h);
+        }
+    }
+}
+
 /// Clear a slot.
 pub fn clear(lore: &mut Lore, i: usize) {
     set(lore, i, Hazard::default());
