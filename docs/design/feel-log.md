@@ -11759,3 +11759,32 @@ threw nothing, waiting on the wings, which no longer come, and most fights with 
 of the animals (0, 9, 13, 25) never ended. It strikes with the lower hand now.
 
 **Verdict** open; not played by a hand.
+
+## 2026-12-26: the quarry's tail runs, and is bigger for a bigger crew
+
+**The run.** An iron fast in a socket and nothing holding it: it tears loose, and
+drags the cart. 21 m/s fresh and 6 spent (`QuarryRuns`, `QuarryRunsSpent`). What
+tires it is taut lines and its own pace; slack gives a little back; once gone its
+wind never returns. With two irons it is spent in about 19 s, the cart at 17 m/s
+early and 8 later, and it goes under 4 s after. Held taut throughout it would be
+14 s with two lines and 25 with one. Lines cut, it stops and fights.
+With one iron the open cart is hardly towed: with Systems, who mean one to be a
+real but worse way.
+
+**The crew.** A crew of five regular players had won every time in 23 s with nobody
+down. For each hunter after the first it now has its whole health and plate worth
+again (`QuarryMore` 1) and looms and rests shorter (`QuarryHastes` 0.3). Forty hunts
+each, regular: won, seconds, down.
+
+| crew | before | more 0.5 | more 1 | more 1.5 | kept: 1 and hastes 0.3 |
+|---|---|---|---|---|---|
+| 1 | 11, 68 s | | | | the same |
+| 2 | 29, 50 s, 0.1 | 26, 62 s | 20, 63 s | 17, 69 s | 17, 65 s, 0.2 |
+| 3 | 40, 40 s, 0.1 | 38, 57 s | 32, 68 s | 27, 69 s | 32, 68 s, 0.6 |
+| 5 | 40, 23 s, 0.0 | 40, 41 s | 40, 53 s | 39, 64 s | 40, 50 s, 0.4 |
+
+**Not right yet.** Five still always win, with fewer down than the one or two aimed
+at; two are worse off than one was meant to make them; five beginners went from 3 of
+40 to none. More health lengthens it and does not make it dangerous.
+
+**Verdict** open; not played by a hand.
