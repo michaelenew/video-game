@@ -171,6 +171,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("CartThrowJerk", 78643), // cart.a_change_of_speed_in_one_frame_over_this_throws_the_unlashed_(m/s)
     ("CartThrowBack", 589824), // cart.throws_them_against_the_jerk_at_(m/s)
     ("CartThrowUp", 327680), // cart.and_lifts_them_at_(m/s)
+    ("CartLineFalls", 1310720), // cart.a_cut_line's_end_comes_down_at_(m/s2) = 20
     ("CartFallFrames", 90), // cart.a_cut_line_falls_and_is_gone_in
     ("CartLoadFrames", 300), // cart.a_cut_engine_is_loaded_again_after
     ("CartDevAhead", 9), // cart.--cart_puts_it_this_far_ahead_(m) = 9

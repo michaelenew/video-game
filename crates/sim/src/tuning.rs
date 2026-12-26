@@ -7328,6 +7328,9 @@ pub fn cart_throw_back() -> Fx {
 pub fn cart_throw_up() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartThrowUp))
 }
+pub fn cart_line_falls() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineFalls))
+}
 pub fn cart_fall_frames() -> i32 {
     oven::scalar(Scalar::CartFallFrames).max(1)
 }

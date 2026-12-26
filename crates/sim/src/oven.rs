@@ -1927,6 +1927,7 @@ scalars! {
     CartThrowJerk,    "Cart", "A change of speed in one frame over this throws the unlashed (m/s)", Fixed, fx(1,4), fx(20,1);
     CartThrowBack,    "Cart", "Throws them against the jerk at (m/s)", Fixed, 0, fx(30,1);
     CartThrowUp,      "Cart", "And lifts them at (m/s)", Fixed, 0, fx(20,1);
+    CartLineFalls,    "Cart", "A cut line's end comes down at (m/s2)", Fixed, fx(1,1), fx(60,1);
     CartFallFrames,   "Cart", "A cut line falls and is gone in", Frames, 30, 600;
     CartLoadFrames,   "Cart", "A cut engine is loaded again after", Frames, 30, 3600;
     // Light catches, stone carries (`crate::catch`, the Underfall's climb).

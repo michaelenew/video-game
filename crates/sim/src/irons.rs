@@ -34,8 +34,6 @@ use crate::{DT, TICK_HZ, pack, stones};
 
 /// A point on a creature is kept in this many to the metre.
 const FINE: i32 = 64;
-/// How fast a cut line's end comes down (m/s2).
-const FALLS: Fx = Fx::from_int(20);
 
 /// **One iron's pull, as the far end is to be told of it.**
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -552,7 +550,7 @@ impl World {
             return;
         }
         let floor = ground.floor_below(iron.at);
-        iron.vel.y = iron.vel.y.sub(FALLS.mul(DT));
+        iron.vel.y = iron.vel.y.sub(t::cart_line_falls().mul(DT));
         iron.at = iron.at.add(iron.vel.scale(DT));
         if iron.at.y.raw() <= floor.raw() {
             iron.at.y = floor;
