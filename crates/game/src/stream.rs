@@ -1059,13 +1059,20 @@ pub fn stream(
     } else if let Some(mut layers) = st.rim_growth.take() {
         layers.clear(&mut commands);
     }
-    if storey.bowl() && atlas.upper.is_some() {
+    // The camp's grass comes after its first picture, near ones first, on the
+    // stream's own time, so that the opening does not wait for it.
+    let grass = match storey.bowl() && atlas.upper.is_some() {
+        true => Some(crate::country::Country::Bowl),
+        false => Some(crate::country::Country::Camp).filter(|_| camp && st.opened),
+    };
+    if let Some(country) = grass {
         behind |= crate::bowl_grass::tiles(
             &mut commands,
             &mut meshes,
             &mut materials,
             &mut st.bowl_grass,
             atlas,
+            country,
             root,
             at,
             &started,
@@ -1110,6 +1117,11 @@ pub fn stream(
         cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
         if !st.opened {
             st.opened = true;
+            // The camp has its grass still to come.
+            if camp {
+                st.at = None;
+                st.settled = false;
+            }
             commands.entity(root).insert(Visibility::Inherited);
             let ms = st
                 .opening_began
