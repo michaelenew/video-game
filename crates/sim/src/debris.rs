@@ -244,7 +244,13 @@ pub fn step(
                     worth(leg.at(dist)),
                     along,
                     t::debris_knockback(),
-                    Fx::ZERO, pack::By::of(piece.owner, players[piece.owner as usize % players.len()].class, crate::state::SLOT_SPECIAL));
+                    Fx::ZERO,
+                    pack::By::of(
+                        piece.owner,
+                        players[piece.owner as usize % players.len()].class,
+                        crate::targets::SHARD,
+                    ),
+                );
                 *slot = None;
                 continue;
             }

@@ -30,6 +30,34 @@ pub enum Skill {
     Beginner,
 }
 
+/// **Hands that shake** (`courses-method.md`): how far a press is from when
+/// it was meant, how far the look is off, and how often the wrong button
+/// goes down. Nought all round is the good player's.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Hands {
+    /// Frames early or late, at most.
+    pub slop: u16,
+    /// The most the look is off by, in the wire's units (65536 a turn).
+    pub aim: u16,
+    /// Percent of presses on another button.
+    pub wrong: u16,
+}
+
+/// **Whether the runner does what the course teaches**, or refuses it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Way {
+    #[default]
+    Right,
+    /// Nothing but this click (0 left, 1 middle, 2 right), however asked.
+    Only(usize),
+    /// Some other click than the one asked, every time.
+    Other,
+    /// The right click, at no particular moment, never held, never jumped.
+    Untimed,
+    /// Buttons hammered at whatever is nearest.
+    Mash,
+}
+
 /// The mouse buttons, as the clicks lie: left, middle, right.
 const BUTTONS: [u16; 3] = [Input::LEFT, Input::MIDDLE, Input::RIGHT];
 
@@ -92,6 +120,10 @@ pub struct Runner {
     /// Where it is looking, and at which target it last was.
     aim: u16,
     at: usize,
+    pub hands: Hands,
+    pub way: Way,
+    /// How far the look is off for the press under way.
+    off: (i16, i16),
 }
 
 /// Where target `i` is aimed at: its middle.
@@ -141,11 +173,88 @@ impl Runner {
             hop: 0,
             aim: 0,
             at: usize::MAX,
+            hands: Hands::default(),
+            way: Way::Right,
+            off: (0, 0),
         }
     }
 
+    /// Another run of the same player: its hands shake differently.
+    pub fn seeded(mut self, seed: u32) -> Runner {
+        self.seed = 0x9E37_79B9 ^ seed.wrapping_mul(0x2545_F491);
+        for _ in 0..4 {
+            self.roll(2);
+        }
+        self
+    }
+
+    /// Up to `n` either way.
+    fn about(&mut self, n: u16) -> i32 {
+        if n == 0 {
+            return 0;
+        }
+        self.roll(2 * n as u32 + 1) as i32 - n as i32
+    }
+
+    /// **The gesture as these hands throw it**: the rehearsal knew what
+    /// would land; this is what goes to the buttons.
+    fn spoil(&mut self, mut g: Gesture) -> Gesture {
+        let h = self.hands;
+        let button = BUTTONS.iter().position(|&b| b == g.button).unwrap_or(0);
+        if h.slop > 0 {
+            // Late by the slop on the average, so that it can be early too.
+            g.at = (g.at as i32 + h.slop as i32 + self.about(h.slop)).max(0) as u16;
+            g.hold = (g.hold as i32 + self.about(h.slop)).max(2) as u16;
+        }
+        if h.wrong > 0 && self.roll(100) < h.wrong as u32 {
+            g.button = BUTTONS[(button + 1 + self.roll(2) as usize) % 3];
+        }
+        self.off = (self.about(h.aim) as i16, self.about(h.aim) as i16);
+        match self.way {
+            Way::Right | Way::Mash => {}
+            Way::Only(k) => g.button = BUTTONS[k % 3],
+            Way::Other => g.button = BUTTONS[(button + 1 + self.roll(2) as usize) % 3],
+            Way::Untimed => {
+                g.at = self.roll(45) as u16;
+                g.hold = 2;
+                g.jump = false;
+                g.rush = false;
+            }
+        }
+        g
+    }
+
+    /// The look as it goes out: off by what these hands are off by.
+    fn shaken(&self, mut input: Input) -> Input {
+        input.aim = input.aim.wrapping_add(self.off.0 as u16);
+        input.pitch = input.pitch.wrapping_add(self.off.1);
+        input
+    }
+
+    /// **Hammering**: a button or another every few frames, jumping now and
+    /// then, at whatever is nearest.
+    fn mash(&mut self, w: &World, i: usize) -> Input {
+        let (aim, pitch) = look_at(w, self.who, i);
+        let p = &w.players[self.who];
+        let to = w.critters[i].pos.sub(p.pos);
+        let mut bits = 0;
+        if to.flat_len().raw() > Fx::from_int(2).raw() {
+            bits |= Input::W;
+        }
+        if w.frame % 10 < 3 {
+            bits |= BUTTONS[(w.frame / 10 * 7).wrapping_add(self.seed) as usize % 3];
+        }
+        if (w.frame / 45).wrapping_add(self.seed).is_multiple_of(3) && w.frame % 45 < 10 {
+            bits |= Input::SPACE;
+        }
+        Input::looking_at(bits, aim, pitch)
+    }
+
     fn roll(&mut self, n: u32) -> u32 {
-        self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        self.seed = self
+            .seed
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
         (self.seed >> 16) % n
     }
 
@@ -215,7 +324,10 @@ impl Runner {
             // The held ones only where one is asked: finding what a
             // finisher reaches is left for a person to beat the time with.
             if matches!(mark.using, Use::Held) {
-                out.push(Gesture { hold: HELD, ..plain });
+                out.push(Gesture {
+                    hold: HELD,
+                    ..plain
+                });
                 for at in [10, 24] {
                     out.push(Gesture {
                         hold: HELD,
@@ -226,7 +338,10 @@ impl Runner {
                 }
             }
             if matches!(mark.using, Use::Takeoff | Use::Any) {
-                out.push(Gesture { jump: true, ..plain });
+                out.push(Gesture {
+                    jump: true,
+                    ..plain
+                });
                 for at in [12, 22] {
                     out.push(Gesture {
                         jump: true,
@@ -321,12 +436,16 @@ impl Runner {
                 self.doing = None;
             } else {
                 self.doing = Some((g, i, f + 1));
-                return self.press(w, g, i, f);
+                let input = self.press(w, g, i, f);
+                return self.shaken(input);
             }
         }
         let Some(i) = self.choose(w) else {
             return Input::default();
         };
+        if self.way == Way::Mash {
+            return self.mash(w, i);
+        }
         let (want, pitch) = look_at(w, self.who, i);
         // Another target: take it in, and turn to it.
         if i != self.at {
@@ -377,8 +496,10 @@ impl Runner {
                     let k = BUTTONS.iter().position(|&b| b == g.button).unwrap_or(0);
                     g.button = BUTTONS[(k + 1 + self.roll(2) as usize) % 3];
                 }
+                let g = self.spoil(g);
                 self.doing = Some((g, i, 1));
-                return self.press(w, g, i, 0);
+                let input = self.press(w, g, i, 0);
+                return self.shaken(input);
             }
         }
         // Nearer, then -- and from right under a high one, back off and come

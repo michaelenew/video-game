@@ -28,15 +28,17 @@
 //! | `state` | `EMPTY` not up yet, `PROWL` standing, `DEAD` broken |
 
 use crate::arena::{ArenaId, cm};
-use crate::class::{Class, Mechanic};
+use crate::class::{Class, MAX_STRUCTURES, Mechanic};
 use crate::critter::{Body, Critter, Critters, MAX_CRITTERS, flag, is};
+use crate::effects::EffectKind;
 use crate::fixed::Fx;
 use crate::input::{CourseWord, Destination, Input, Travel};
 use crate::math::V3;
 use crate::moves::{self, champion};
 use crate::pack::{self, Pack};
 use crate::species::SpeciesId;
-use crate::state::{MAX_PLAYERS, NOBODY, Phase, Player, World};
+use crate::state::{MAX_PLAYERS, NOBODY, Phase, Player, SLOT_COMMITTED, SLOT_SPECIAL, World};
+use crate::stones::{self, Phase as Stands};
 use crate::targetcourses::{COURSES, HUNTER_PERCENT};
 use crate::tuning as t;
 
@@ -47,6 +49,8 @@ const PACK_OF: SpeciesId = SpeciesId::GNATS;
 /// Which words of the pack's memo are whose.
 const MEMO_COURSE: usize = 0;
 const MEMO_RUNNER: usize = 1;
+/// What a [`PROBE`] asks for; nought is straw.
+const MEMO_PROBE: usize = 2;
 
 /// Is this the yard the courses are run in?
 pub fn is_yard(arena: ArenaId) -> bool {
@@ -77,6 +81,9 @@ pub enum Use {
     Air,
     /// Thrown leaving the floor.
     Takeoff,
+    /// **On fire**: a blow of this click that has caught light. A burning
+    /// gust, for the Elementalist's wind.
+    Lit,
 }
 
 /// **One mark**: what a blow must be to count.
@@ -100,6 +107,30 @@ impl Mark {
         }
     }
 
+    /// The mark as a number, for a probe's to be kept in the pack's memo.
+    fn code(self) -> i32 {
+        self.click
+            .map_or(0, |c| 1 + c as i32 + 8 * self.using as i32)
+    }
+
+    fn from_code(code: i32) -> Mark {
+        let click = match code % 8 {
+            1 => Click::Left,
+            2 => Click::Middle,
+            3 => Click::Right,
+            _ => return Mark::STRAW,
+        };
+        let using = [
+            Use::Any,
+            Use::Tap,
+            Use::Held,
+            Use::Air,
+            Use::Takeoff,
+            Use::Lit,
+        ];
+        Mark::of(click, using[(code / 8) as usize % using.len()])
+    }
+
     /// Does a blow made as `blow` answer it?
     pub fn takes(self, blow: Option<(Click, Use)>) -> bool {
         let Some(click) = self.click else {
@@ -110,36 +141,93 @@ impl Mark {
 }
 
 /// **What a move is, as a mark asks**: which click, used how. `None` for a
-/// move no click throws.
+/// move no click throws. `slot` may carry [`HELD`] and [`LIT`], or be one of
+/// the two things that are no move: [`RAISE`] and [`SHARD`].
 ///
-/// The Champion's grid says it for every one of his moves; a class with no
-/// courses yet is read by its three clicks, tapped, until its courses ask for
-/// more.
+/// A class whose air move is its floor one (the Blood mage, the Dual mage's
+/// autos) has no `Use::Air` of its own: height is what asks for the jump.
 pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
-    let click = |k: u8| match k {
-        0 => Click::Left,
-        1 => Click::Middle,
-        _ => Click::Right,
-    };
-    if class == Class::Champion {
-        if slot as usize >= champion::COUNT || slot == champion::BEAR {
-            return None;
+    use Click::{Left, Middle, Right};
+    use Use::{Air, Any, Held, Takeoff, Tap};
+    use moves::{blood, dual, elementalist as e, reaver};
+    let held = slot & HELD != 0;
+    let slot = slot & !(HELD | LIT);
+    let found = match class {
+        Class::Champion => {
+            if slot as usize >= champion::COUNT || slot == champion::BEAR {
+                return None;
+            }
+            let using = if champion::is_full(slot) {
+                Held
+            } else if champion::is_aerial(slot) {
+                Air
+            } else if champion::is_takeoff(slot) {
+                Takeoff
+            } else {
+                Tap
+            };
+            let click = [Left, Middle, Right][champion::weapon(slot).min(2) as usize];
+            (click, using)
         }
-        let using = if champion::is_full(slot) {
-            Use::Held
-        } else if champion::is_aerial(slot) {
-            Use::Air
-        } else if champion::is_takeoff(slot) {
-            Use::Takeoff
-        } else {
-            Use::Tap
-        };
-        return Some((click(champion::weapon(slot)), using));
-    }
-    moves::clicks(class)
-        .iter()
-        .position(|c| c.kind == Some(slot))
-        .map(|k| (click(k as u8), Use::Tap))
+        // The shadow's copy of a swing carries the swing's own slot, so it
+        // is that swing.
+        Class::ShadowReaver => match slot {
+            reaver::REAVE => (Left, Tap),
+            reaver::PLUNGE => (Left, Air),
+            reaver::GALLOWS => (Left, Takeoff),
+            reaver::SHURIKEN => (Middle, Tap),
+            reaver::FAN => (Middle, Air),
+            reaver::TUMBLE => (Middle, Takeoff),
+            reaver::SEND => (Right, Tap),
+            reaver::WHIRL => (Right, Air),
+            reaver::RISING_WHIRL => (Right, Takeoff),
+            _ => return None,
+        },
+        Class::Elementalist => match slot {
+            RAISE => (Left, Tap),
+            SLOT_COMMITTED => (Left, Held),
+            e::LANDFALL => (Left, Air),
+            e::EARTH_JUMP => (Left, Takeoff),
+            // A broken stone's pieces are the stone, however it was broken.
+            SHARD => (Left, Any),
+            SLOT_SPECIAL => (Middle, Tap),
+            e::FIRE_CARPET => (Middle, Air),
+            e::FIRE_FOUNTAIN => (Middle, Takeoff),
+            e::AIR_BALL => (Right, Tap),
+            e::GALE => (Right, Air),
+            e::UPDRAFT => (Right, Takeoff),
+            _ => return None,
+        },
+        Class::BloodMage => match slot {
+            blood::REND => (Left, Tap),
+            blood::CLAW | blood::RIP => (Left, Held),
+            blood::RISING_REND => (Left, Takeoff),
+            blood::BLACK_SPIKE => (Middle, Tap),
+            blood::RISING_SPIKE => (Middle, Takeoff),
+            // What a spike left standing, lashing on its own.
+            blood::LASH => (Middle, Any),
+            blood::SWEEP => (Right, Tap),
+            blood::CAST => (Right, Held),
+            // A plant the scythe reaped.
+            blood::THORNS => (Right, Any),
+            blood::RISING_REAP => (Right, Takeoff),
+            _ => return None,
+        },
+        Class::DualMage => match slot {
+            dual::DARK_AUTO => (Left, Tap),
+            dual::STORM => (Left, Held),
+            dual::LIGHT_AUTO => (Right, Tap),
+            dual::LANCE => (Right, Held),
+            dual::CHAIN | dual::YANK => (Middle, Tap),
+            dual::FLURRY_DASH => (Middle, Held),
+            _ => return None,
+        },
+        Class::Bulwark => moves::clicks(class)
+            .iter()
+            .position(|c| c.kind == Some(slot))
+            .map(|k| ([Left, Middle, Right][k], Tap))?,
+    };
+    Some(if held { (found.0, Held) } else { found })
 }
 
 // ---------------------------------------------------------------------------
@@ -268,7 +356,27 @@ impl By {
     pub const fn of(who: u8, class: Class, slot: u8) -> By {
         By { who, class, slot }
     }
+
+    /// Does this blow answer `mark`?
+    pub fn answers(self, mark: Mark) -> bool {
+        let blow = mark_of(self.class, self.slot);
+        if mark.using == Use::Lit {
+            return self.slot & LIT != 0 && blow.map(|(click, _)| click) == mark.click;
+        }
+        mark.takes(blow)
+    }
 }
+
+/// On a blow's `slot`: the button was held for it, where the move itself does
+/// not say (the fire pillar's Strike, a grown Air ball).
+pub const HELD: u8 = 0x40;
+/// On a blow's `slot`: it is on fire.
+pub const LIT: u8 = 0x80;
+/// A stone coming out of the floor under something: the earth click's tap,
+/// which is no move.
+pub const RAISE: u8 = 0x3F;
+/// A piece of a broken stone.
+pub const SHARD: u8 = 0x3E;
 
 /// The frames a target's shake has left.
 pub fn shaking(c: &Critter) -> i16 {
@@ -299,7 +407,12 @@ pub(crate) fn struck(pack: &Pack, critters: &mut Critters, i: usize, by: By) -> 
         return false;
     }
     let target = course.targets.get(c.role as usize).unwrap_or(&STRAW);
-    if !target.asks(c.health).takes(mark_of(by.class, by.slot)) {
+    let mark = if c.role == PROBE {
+        Mark::from_code(pack.memo[MEMO_PROBE])
+    } else {
+        target.asks(c.health)
+    };
+    if !by.answers(mark) {
         c.perch[2] = t::target_shake();
         return false;
     }
@@ -313,6 +426,17 @@ pub(crate) fn struck(pack: &Pack, critters: &mut Critters, i: usize, by: By) -> 
         c.clock = 0;
     }
     true
+}
+
+/// **For a harness**: stand target 0 asking for `mark` alone, run `play`,
+/// and say whether it broke. The one target asked about is a [`PROBE`], so
+/// this changes what a probe asks and nothing else.
+pub fn watched(w: &mut World, mark: Mark, play: impl FnOnce(&mut World)) -> bool {
+    if let Some(pack) = w.pack.as_mut() {
+        pack.memo[MEMO_PROBE] = mark.code();
+    }
+    play(w);
+    w.critters[0].state == is::DEAD
 }
 
 /// **A target stood up by itself**, `size` centimetres at `at`, with the
@@ -498,6 +622,66 @@ impl World {
         }
     }
 
+    /// **What strikes a target without being a blow** anywhere else: the
+    /// Elementalist's stone coming out of the floor under it (Raise, the
+    /// earth jump's, Landfall's), and her Air ball rolling into it, grown or
+    /// not. Neither hurts a fighter, and both are the click doing what it
+    /// does.
+    fn what_touches_the_targets(&mut self, runner: usize) {
+        use moves::elementalist as e;
+        let class = self.players[runner].class;
+        let Some(pack) = self.pack else { return };
+        if class != Class::Elementalist {
+            return;
+        }
+        let who = runner as u8;
+        let field = stones::gather(&self.players);
+        let stones = field
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| k / MAX_STRUCTURES == runner)
+            .filter_map(|(_, s)| *s)
+            .filter(|s| s.phase() == Stands::Erupting || (s.aloft && s.vel.y.raw() > 0))
+            .map(|s| {
+                let slot = if s.aloft {
+                    e::EARTH_JUMP
+                } else if s.erupt != V3::ZERO {
+                    e::LANDFALL
+                } else {
+                    RAISE
+                };
+                (s.at, s.radius(), s.standing_height(), slot)
+            });
+        // A ball twice the size it was raised at has been held.
+        let grown = t::air_ball_radius_tap().mul(Fx::ratio(3, 2));
+        let balls = self
+            .effects
+            .iter()
+            .flatten()
+            .filter(|b| b.kind == EffectKind::AirBall && b.owner == who && b.reach.raw() > 0)
+            .map(|b| {
+                let mut slot = e::AIR_BALL;
+                if b.reach.raw() > grown.raw() {
+                    slot |= HELD;
+                }
+                if b.lit() {
+                    slot |= LIT;
+                }
+                (b.pos, b.reach, b.reach.add(b.reach), slot)
+            });
+        for (at, radius, height, slot) in stones.chain(balls) {
+            for i in 0..MAX_CRITTERS {
+                let c = self.critters[i];
+                if c.alive()
+                    && c.body(self.critters.sp())
+                        .touched_by_column(at, radius, height)
+                {
+                    struck(&pack, &mut self.critters, i, By::of(who, class, slot));
+                }
+            }
+        }
+    }
+
     /// **One frame of the yard**, after everything has moved and struck: the
     /// clock starts on the runner's first press and stops with the last
     /// target; the targets' own clocks run; the next wave stands up; and
@@ -532,6 +716,7 @@ impl World {
                 }
             }
         }
+        self.what_touches_the_targets(now.runner);
         self.stand_the_wave();
         let run = &mut self.course[now.runner];
         if !run.finished()

@@ -490,7 +490,13 @@ pub fn step(
                     worth(leg.at(dist)),
                     along,
                     m.knockback.mul(swell),
-                    Fx::ZERO, pack::By::of(shot.owner, players[shot.owner as usize % players.len()].class, crate::moves::elementalist::AIR_BALL));
+                    Fx::ZERO,
+                    pack::By::of(
+                        shot.owner,
+                        players[shot.owner as usize % players.len()].class,
+                        shot.gale.slot() | if shot.lit { crate::targets::LIT } else { 0 },
+                    ),
+                );
                 if burst_radius.is_some() {
                     burst_at(leg.at(dist), None);
                 }
