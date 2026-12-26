@@ -2272,6 +2272,45 @@ fn shot_at(w: &mut World) {
     }
 }
 
+/// `SHOT_PATH=file` walks player one along a path already walked: a line a
+/// simulation frame, `x y z yaw pitch` -- the feet in map metres and the look
+/// in radians -- laid over the frame after it is run. It films a climb the
+/// simulation made elsewhere, at the game's own pace (with `SHOT_FILM`).
+/// **A picture's hook only**, as `SHOT_AT` is.
+fn shot_path(w: &mut World, look: &mut Look) {
+    static PATH: std::sync::OnceLock<Vec<[f32; 5]>> = std::sync::OnceLock::new();
+    let path = PATH.get_or_init(|| {
+        platform::env("SHOT_PATH")
+            .and_then(|at| platform::load_replay(&at))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| {
+                let v: Vec<f32> = line
+                    .split_whitespace()
+                    .filter_map(|v| v.parse().ok())
+                    .collect();
+                v.try_into().ok()
+            })
+            .collect()
+    });
+    let Some(last) = path.len().checked_sub(1) else {
+        return;
+    };
+    let [x, y, z, yaw, pitch] = path[(w.frame as usize).min(last)];
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let at = sim::V3::new(fx(x), fx(y), fx(z)).sub(w.map_origin());
+    let p = &mut w.players[0];
+    let step = at.sub(p.pos);
+    p.pos = at;
+    p.vel = step;
+    p.grounded = true;
+    p.falling_from(at.y);
+    if step.flat_len() > sim::Fx::ratio(2, 100) {
+        p.facing = sim::V3::new(step.x, sim::Fx::ZERO, step.z).normalized();
+    }
+    (look.yaw, look.pitch) = (yaw, pitch);
+}
+
 /// `SHOT_BRACKEN=x,z[,degrees]` stands the first creature at that point of the
 /// place (metres) facing `degrees` round from `+x` toward `+z`, for a picture of
 /// the Brackenmaw where the Lip's edge does not hide it (it works the shore
@@ -8998,6 +9037,7 @@ fn tick_sim(
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.advance(cur, pair);
             }
+            shot_path(&mut sim.cur, &mut look);
             {
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.confirm_through(cur.frame, cur);
