@@ -3027,3 +3027,7 @@ The owner: "You can pr and merge this to main. It's much better than the current
 
 - **Engine 625f81f1 merged** on the lead's gate (PASS 803 s, 3,725 passed; the line bd587565 had not moved under it): plates up to 4 m lifted along a line and settling into a ridge, drawn from the heights feet stand on, edges grabbable, behind `--heave`; the Cliffs' outside edge is a wall. World +32 B. The page was loaded on the lead's commit before its merge of the line, not after, and not by me. Not yet: thrown earth, trees, dust; the camera over a slab.
 - I stopped my own gate of Systems' offer 17 (c4f73bd0) to take this first, and run it again on the new line.
+
+## 2026-12-26 07:40 UTC — The Bear, the cart and the Twin lance merged
+
+- **Systems df1e37b3 merged** on the lead's gate (PASS 618 s, 3,644 passed, 14 unchanged programs left out; the line 092ac0c0 had not moved under it) and its page load (exit 0): the Champion's Bear and the Dual mage's Twin lance as real moves pressed only by a word on the wire, and the intro's cart behind `--cart`. World 26,016 of 26,624 B. `sim::fightspace` leaves abilities out of a class's reach until a player can press one: a decision owed when abilities are earned. Faults the lead names: the Bear pinkish over sand, the cart's outriggers not solid, the lance's dark strand like cable; no film of this head; nobody played it.
