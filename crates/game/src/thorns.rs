@@ -38,15 +38,17 @@ impl Plugin for ThornsPlugin {
 /// How many can be out at once.
 const SHOWN: usize = 2;
 /// Threads, and the points along each.
-const THREADS: usize = 18;
-const LINKS: usize = 36;
+const THREADS: usize = 14;
+const LINKS: usize = 44;
 /// Thorns on one body, and the side shoots each may carry.
 const THORNS: usize = 11;
 const FORKS: usize = 2;
+/// Barbs down each: small hooked points, which are what say *thorn*.
+const BARBS: usize = 4;
 /// Shapes of thorn built.
 const SHAPES: usize = 4;
 /// Rings along a thorn and faces round it.
-const RINGS: usize = 9;
+const RINGS: usize = 12;
 const ROUND: usize = 8;
 
 #[derive(Component)]
@@ -66,7 +68,8 @@ struct Wound(usize);
 
 /// **How far out along its bend** a thorn's spine is at `t` of its length.
 fn bend(t: f32) -> f32 {
-    0.22 * t * t
+    0.42 * t * t * t
+        + 0.06 * (t * 7.0).sin() * (1.0 - t)
 }
 
 /// **One thorn**: a metre long up `+Y`, a metre across at the root, ridged,
@@ -77,14 +80,14 @@ fn thorn(seed: u32) -> Mesh {
     for n in 0..RINGS {
         let t = n as f32 / RINGS as f32;
         // Knuckled: swelling and pinching down its length.
-        let knuckle = 1.0 + if n % 3 == 1 { 0.18 } else { -0.04 } + (r(n as u32) - 0.5) * 0.16;
-        let wide = (1.0 - t).powf(0.85) * knuckle;
+        let knuckle = 1.0 + if n % 4 == 1 { 0.34 } else { -0.06 } + (r(n as u32) - 0.5) * 0.2;
+        let wide = (1.0 - t).powf(0.95) * knuckle;
         let side = (r(20 + n as u32) - 0.5) * 0.05 * (1.0 - t);
         let middle = Vec3::new(bend(t), t, side);
         ring.push(std::array::from_fn(|k| {
             let a = std::f32::consts::TAU * (k as f32 / ROUND as f32) + t * 1.3;
             // Ridges: every other corner stands proud.
-            let out = if k % 2 == 0 { 1.0 } else { 0.62 };
+            let out = if k % 2 == 0 { 1.0 } else { 0.55 };
             middle + Vec3::new(a.cos(), 0.0, a.sin()) * 0.5 * wide * out
         }));
     }
@@ -184,10 +187,10 @@ fn spawn(
         ..default()
     });
     let horn = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.50, 0.02, 0.06),
-        emissive: LinearRgba::rgb(0.028, 0.0, 0.002),
-        perceptual_roughness: 0.26,
-        reflectance: 0.55,
+        base_color: Color::srgb(0.47, 0.01, 0.05),
+        emissive: LinearRgba::rgb(0.055, 0.0, 0.006),
+        perceptual_roughness: 0.2,
+        reflectance: 0.65,
         ..default()
     });
     let shapes: [Handle<Mesh>; SHAPES] = std::array::from_fn(|k| meshes.add(thorn(k as u32 + 1)));
@@ -206,7 +209,7 @@ fn spawn(
             ));
         }
         for i in 0..THORNS {
-            for fork in std::iter::once(None).chain((0..FORKS).map(Some)) {
+            for fork in std::iter::once(None).chain((0..FORKS + BARBS).map(Some)) {
                 let shape = (i * 3 + fork.map_or(0, |f| f + 1)) % SHAPES;
                 commands.spawn((
                     Mesh3d(shapes[shape].clone()),
@@ -308,7 +311,7 @@ fn shown(sim: &Sim) -> [Option<Shape>; SHOWN] {
     out
 }
 
-/// Her right arm this picture: shoulder, elbow, hand.
+/// Her casting arm this picture: the left, elbow and hand.
 struct Arm {
     elbow: Vec3,
     hand: Vec3,
@@ -316,7 +319,7 @@ struct Arm {
 
 /// The length of a thread's path that is in the air, the rest being wound
 /// round her arm.
-const IN_AIR: f32 = 0.72;
+const IN_AIR: f32 = 0.66;
 
 /// **Where thread `k` runs**, `u` from the wound (nought) to the end of its
 /// winding on her arm (one). `still` is the clock its drift is taken at,
@@ -329,14 +332,14 @@ fn course(s: &Shape, arm: &Arm, k: usize, u: f32, still: f32) -> Vec3 {
     let side = along.cross(Vec3::Y).normalize_or(Vec3::X);
     let up = side.cross(along);
     // Its own start on the wound, a hand's breadth or more from the others.
-    let spread = if s.great { 1.3 } else { 0.5 };
-    let start = s.mouth + Vec3::new(r(1), r(2) * 0.6, r(3)) * spread;
-    let turns = 1.6 + r(4);
+    let spread = if s.great { 1.3 } else { 0.55 };
+    let start = s.mouth + Vec3::new(r(1), r(2) * 0.8, r(3)) * spread;
+    let turns = 2.6 + r(4) * 1.4;
     let phase = std::f32::consts::TAU * (k as f32 / THREADS as f32 + r(5) * 0.3);
     let round = |v: f32| {
         // Down the hand and forearm, coiling.
         let a = phase + v * turns * std::f32::consts::TAU;
-        let wide = 0.085 + 0.035 * v + r(6) * 0.03;
+        let wide = 0.095 + 0.045 * v + r(6) * 0.06;
         grip + fore * (v * (0.75 + r(7) * 0.45)) + (side * a.cos() + up * a.sin()) * wide
     };
     if u >= IN_AIR {
@@ -345,16 +348,16 @@ fn course(s: &Shape, arm: &Arm, k: usize, u: f32, still: f32) -> Vec3 {
     let v = u / IN_AIR;
     let end = round(0.0);
     let long = (end - start).length();
-    // Up off the wound first, against gravity, and only then over to her.
-    let a = start + Vec3::Y * (long * (0.22 + 0.2 * (r(8) + 0.5))) + side * r(9) * long * 0.22;
-    let b = end + Vec3::Y * (long * (0.04 + 0.2 * (r(10) + 0.5))) + side * r(11) * long * 0.16;
+    // Up off the wound first, against gravity, and only then over to her:
+    // each on an arc of its own, high or low, wide of the next.
+    let a = start + Vec3::Y * (long * (0.04 + 0.5 * (r(8) + 0.5))) + side * r(9) * long * 0.5;
+    let b = end + Vec3::Y * (long * (-0.08 + 0.34 * (r(10) + 0.5))) + side * r(11) * long * 0.4;
     let w = 1.0 - v;
-    let at =
-        start * (w * w * w) + a * (3.0 * w * w * v) + b * (3.0 * w * v * v) + end * (v * v * v);
-    // A slow writhe, gone at both ends.
+    let at = start * (w * w * w) + a * (3.0 * w * w * v) + b * (3.0 * w * v * v) + end * (v * v * v);
+    // A writhe, gone at both ends.
     let fade = (v * w * 4.0).min(1.0);
-    let q = v * 11.0 + phase - still * 0.21;
-    at + (side * q.sin() + Vec3::Y * (q * 1.7 + 1.0).sin()) * 0.07 * fade
+    let q = v * (9.0 + 8.0 * (r(12) + 0.5)) + phase * 2.0 - still * 0.21;
+    at + (side * q.sin() + Vec3::Y * (q * 1.7 + 1.0).sin()) * (0.05 + 0.09 * (r(13) + 0.5)) * fade
 }
 
 fn threads(
@@ -376,8 +379,8 @@ fn threads(
             let r = hash01(k as u32, 12, 5);
             // Its head: off the wound a moment after its neighbours, and all
             // of it on her arm a few frames before the fist shuts.
-            let starts = r * s.clench * 0.3;
-            let takes = (s.clench - 4.0 - starts).max(1.0);
+            let starts = r * s.clench * 0.45;
+            let takes = ((s.clench - 4.0 - starts) * (0.7 + 0.3 * hash01(k as u32, 14, 5))).max(1.0);
             let head = smooth((s.age - starts) / takes);
             let (tail, head, thick) = if s.broken {
                 (0.0, head, 1.0 - smooth((s.age - s.release) / s.crumble))
@@ -401,8 +404,8 @@ fn threads(
         };
         *vis = Visibility::Inherited;
         let arm = Arm {
-            elbow: torsos.1[s.owner][1],
-            hand: hands.0[s.owner][1],
+            elbow: torsos.3[s.owner],
+            hand: hands.0[s.owner][0],
         };
         // **Everything stops** when her fist does.
         let still = if s.age < s.turn {
@@ -417,7 +420,9 @@ fn threads(
         } else {
             0.0
         };
-        let wide = (0.017 + 0.022 * hash01(k as u32, 13, 5)) * thick;
+        let wide = (0.006 + 0.012 * hash01(k as u32, 13, 5).powi(2))
+            * thick
+            * if s.great { 1.7 } else { 1.0 };
         let Some(mesh) = meshes.get_mut(&mesh.0) else {
             continue;
         };
@@ -438,11 +443,16 @@ fn threads(
             let next = point((n + 1).min(LINKS - 1));
             let run = (next - before).normalize_or(Vec3::Y);
             let across = run.cross(eye - here).normalize_or(Vec3::X);
+            // Heavier where it is wound on her: the arm is wrapped, not haloed.
             // Drawn out to nothing at its loose end, and beaded along it.
             let v = n as f32 / (LINKS - 1) as f32;
             let taper = (1.0 - v).powf(0.35) * 0.8 + 0.2 * (1.0 - v * v);
-            let bead = 1.0 + 0.9 * ((v * 31.0 + k as f32 * 2.3).sin().max(0.0)).powi(6);
-            let half = across * wide * taper * bead;
+            let bead = 1.0 + 2.4 * ((v * 27.0 + k as f32 * 2.3).sin().max(0.0)).powi(12);
+            let wound = tail + (head - tail) * v;
+            let coil = if wound >= IN_AIR { 1.6 } else { 1.0 };
+            // Never thinner than a hair on the screen, however far off.
+            let least = (eye - here).length() * 0.0007 * thick;
+            let half = across * (wide * taper * bead * coil).max(least);
             at[n * 2] = (here + half).to_array();
             at[n * 2 + 1] = (here - half).to_array();
             before = here;
@@ -465,7 +475,7 @@ fn stem(s: &Shape, i: usize) -> Option<Stem> {
     let r = |salt: u32| hash01(i as u32, salt, 17);
     // Seven on a body the size of a fighter or smaller, so that each stands
     // apart from the next; more over a great one.
-    let count = if s.great { THORNS } else { 8 };
+    let count = if s.great { 9 } else { 7 };
     if i >= count {
         return None;
     }
@@ -495,12 +505,12 @@ fn stem(s: &Shape, i: usize) -> Option<Stem> {
     let (root, long, thick) = if s.great {
         // Spread along the body as well as round it, and out of its hide.
         let at = s.at + (east * turn.cos() + north * turn.sin()) * size * 0.55 * r(4);
-        let long = size * 0.9 + 3.4 * pick * (0.75 + 0.25 * size / 2.0);
-        (at, long, 0.34 + 0.34 * pick * (size / 2.0).min(1.0))
+        let long = size + 4.4 * pick * (0.75 + 0.25 * size / 2.0);
+        (at, long, 0.55 + 0.55 * pick * (size / 2.0).min(1.0))
     } else {
         let at = s.at + Vec3::Y * (r(4) - 0.5) * size;
         let k = size / 0.45;
-        (at, (0.55 + 1.35 * pick) * k, (0.17 + 0.12 * pick) * k)
+        (at, (0.7 + 1.75 * pick) * k, (0.27 + 0.17 * pick) * k)
     };
     // Hooked upward and over, each its own way.
     let hook = (Vec3::Y * 0.6 + round.cross(pole) * (r(5) - 0.5) * 2.4)
@@ -567,7 +577,10 @@ fn spikes(
             };
             // A side shoot, on the longer thorns only, off the stem part way
             // up and out on the step after it.
-            let r = |salt: u32| hash01((piece.i * 4 + f) as u32, salt, 19);
+            let r = |salt: u32| hash01((piece.i * 8 + f) as u32, salt, 19);
+            if f >= FORKS {
+                return Some(barb(&st, f - FORKS, r(1), r(2), out));
+            }
             if (f == 1 && piece.i % 3 != 0) || out_at(s, st.step + 1, piece.i) <= 0.0 {
                 return (s.grown >= STEPS && f == 0 && st.step + 1 >= STEPS)
                     .then(|| fork(&st, f, r(1), r(2), out));
@@ -628,7 +641,23 @@ fn fork(st: &Stem, f: usize, a: f32, b: f32, out: f32) -> Transform {
         root,
         way,
         hook,
-        st.long * out * (0.42 - 0.08 * f as f32),
-        st.thick * (1.0 - along) * 0.8,
+        st.long * out * (0.48 - 0.09 * f as f32),
+        st.thick * (1.0 - along) * 0.95,
     )
+}
+
+/// Barb `b` of a stem: short, hooked back toward the root's side.
+fn barb(st: &Stem, b: usize, a: f32, c: f32, out: f32) -> Transform {
+    let along = 0.14 + 0.17 * b as f32 + 0.07 * a;
+    let side = st.way.cross(st.hook);
+    let turn = std::f32::consts::TAU * (c + b as f32 * 0.38);
+    let away = st.hook * turn.cos() + side * turn.sin();
+    let wide = st.thick * (1.0 - along);
+    let root = st.root
+        + st.way * st.long * out * along
+        + st.hook * st.thick * out * bend(along)
+        + away * wide * 0.3;
+    let way = (away + st.way * 0.35).normalize_or(away);
+    let hook = st.way.reject_from(way).normalize_or(side);
+    placed(root, way, hook, wide * 1.25, wide * 0.42)
 }

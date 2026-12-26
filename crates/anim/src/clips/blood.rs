@@ -2267,16 +2267,19 @@ fn thorns() -> Recipe {
     Recipe {
         clip,
         looseness: Looseness::MARTIAL,
-        notes: "Reach, raise, shut, still, turn, drive, kneel. The right hand \
+        notes: "Reach, raise, shut, still, turn, drive, kneel. The left hand \
                 goes out at them open, comes up above her head palm to the sky \
                 as the threads arrive, shuts, and does not move for the whole \
                 of the beat; then the forearm rolls over and the arm is thrown \
-                down at them, and she goes to one knee with the other hand at \
-                her ribs."
+                down at them, and she goes to one knee. The other hand keeps \
+                the scythe."
             .into(),
         keys: vec![
             Key::eased(0, ready(), Ease::OUT),
-            Key::eased(contact * 2 / 3, reaching_for_it(), Ease::SMOOTH),
+            // Drawn back and held, then out at them in one frame.
+            Key::eased(contact / 2, drawn_back(), Ease::OUT),
+            Key::eased(contact - 1, drawn_back(), Ease::HOLD),
+            Key::eased(contact, reaching_for_it(), Ease::LINEAR),
             Key::eased(contact + 4, reaching_for_it(), Ease::SMOOTH),
             Key::eased(contact + 16, hand_coming_up(), Ease::SMOOTH),
             Key::eased(clench.saturating_sub(5), hand_raised(), Ease::SMOOTH),
@@ -2291,104 +2294,88 @@ fn thorns() -> Recipe {
     }
 }
 
+/// Coiled: turned away from them, low, the hand in at the far shoulder.
+fn drawn_back() -> Pose {
+    let pose = ready()
+        .hips(0.0, -0.17, -0.04)
+        .spine(16.0, 0.0, -22.0)
+        .chest(10.0, 0.0, -24.0)
+        .head(-8.0, 0.0, 30.0);
+    footing(
+        pose.shoulder_l(34.0, 4.0, -40.0)
+            .forearm_l(132.0, -30.0)
+            .wrist_l(-30.0, 0.0, 0.0),
+        0.0,
+        0.0,
+    )
+}
+
 fn reaching_for_it() -> Pose {
     let l = ankles().0;
     let pose = ready()
         .hips(0.0, -0.09, 0.02)
-        .spine(8.0, 0.0, -10.0)
-        .chest(4.0, 0.0, -12.0)
-        .head(-4.0, 0.0, 8.0);
-    footing(
-        ribs_l(pose)
-            .reach_r([0.20, 1.30, 0.66])
-            .wrist_r(30.0, 0.0, 0.0),
-        0.0,
-        0.0,
-    )
-    .plant_l([l[0], l[1], l[2] + 0.05])
+        .spine(8.0, 0.0, 10.0)
+        .chest(4.0, 0.0, 12.0)
+        .head(-4.0, 0.0, -8.0);
+    footing(pose.reach_l([-0.20, 1.30, 0.66]).wrist_l(30.0, 0.0, 0.0), 0.0, 0.0)
+        .plant_l([l[0], l[1], l[2] + 0.05])
 }
 
 fn hand_coming_up() -> Pose {
     let pose = ready()
         .hips(0.0, -0.07, 0.0)
-        .spine(0.0, 0.0, -6.0)
-        .chest(-4.0, 0.0, -8.0)
-        .head(-10.0, 0.0, 6.0);
-    footing(
-        ribs_l(pose)
-            .reach_r([0.34, 1.62, 0.42])
-            .wrist_r(34.0, 0.0, 0.0),
-        0.0,
-        0.0,
-    )
+        .spine(0.0, 0.0, 6.0)
+        .chest(-4.0, 0.0, 8.0)
+        .head(-10.0, 0.0, -6.0);
+    footing(pose.shoulder_l(100.0, 24.0, 0.0).forearm_l(40.0, 30.0).wrist_l(34.0, 0.0, 0.0), 0.0, 0.0)
 }
 
 /// The hand high and a little out, the whole arm to be wound round.
 fn hand_raised() -> Pose {
     let pose = ready()
         .hips(0.0, -0.06, 0.0)
-        .spine(-4.0, 0.0, -4.0)
-        .chest(-7.0, 0.0, -6.0)
-        .head(-14.0, 0.0, 10.0);
-    footing(
-        ribs_l(pose)
-            .reach_r([0.44, 1.86, 0.26])
-            .wrist_r(36.0, 0.0, 0.0),
-        0.0,
-        0.0,
-    )
+        .spine(-4.0, 0.0, 4.0)
+        .chest(-7.0, 0.0, 6.0)
+        .head(-14.0, 0.0, -10.0);
+    footing(pose.shoulder_l(152.0, 26.0, 0.0).forearm_l(24.0, 40.0).wrist_l(36.0, 0.0, 0.0), 0.0, 0.0)
 }
 
 /// Shut: the wrist snapped closed and the arm a hand's breadth down with it.
 fn fist_shut() -> Pose {
     let pose = ready()
         .hips(0.0, -0.10, 0.0)
-        .spine(2.0, 0.0, -4.0)
-        .chest(0.0, 0.0, -6.0)
-        .head(2.0, 0.0, 4.0);
-    footing(
-        ribs_l(pose)
-            .reach_r([0.40, 1.70, 0.30])
-            .wrist_r(-46.0, 0.0, 0.0),
-        0.0,
-        0.0,
-    )
+        .spine(2.0, 0.0, 4.0)
+        .chest(0.0, 0.0, 6.0)
+        .head(2.0, 0.0, -4.0);
+    footing(pose.shoulder_l(138.0, 26.0, 0.0).forearm_l(42.0, 40.0).wrist_l(-46.0, 0.0, 0.0), 0.0, 0.0)
 }
 
 /// The same fist, rolled over.
 fn wrist_turned() -> Pose {
     let pose = ready()
         .hips(0.0, -0.10, 0.0)
-        .spine(4.0, 0.0, -2.0)
-        .chest(2.0, 0.0, -4.0)
-        .head(2.0, 0.0, 4.0);
-    footing(
-        ribs_l(pose)
-            .reach_r([0.34, 1.68, 0.36])
-            .wrist_r(-30.0, 0.0, 95.0),
-        0.0,
-        0.0,
-    )
+        .spine(4.0, 0.0, 2.0)
+        .chest(2.0, 0.0, 4.0)
+        .head(2.0, 0.0, -4.0);
+    footing(pose.shoulder_l(134.0, 22.0, 0.0).forearm_l(46.0, -70.0).wrist_l(-30.0, 0.0, 0.0), 0.0, 0.0)
 }
 
 fn driven_at_them() -> Pose {
     let pose = ready()
         .hips(0.0, -0.22, 0.05)
-        .spine(24.0, 0.0, 10.0)
-        .chest(12.0, 0.0, 12.0)
-        .head(-20.0, 0.0, -8.0);
+        .spine(24.0, 0.0, -10.0)
+        .chest(12.0, 0.0, -12.0)
+        .head(-20.0, 0.0, 8.0);
     let (l, r) = ankles();
     stand(
-        ribs_l(pose)
-            .reach_r([0.06, 1.00, 0.72])
-            .wrist_r(-10.0, 0.0, 120.0),
+        pose.reach_l([-0.06, 1.00, 0.72]).wrist_l(-10.0, 0.0, 0.0),
         [l[0], l[1], l[2] + 0.16],
         [r[0], r[1], r[2] - 0.12],
     )
 }
 
-/// Down on the right knee, bowed over it, one hand on the near thigh and the
-/// other hanging.
+/// Down on the right knee, bowed over it, the casting hand on the near thigh
+/// and the other at the haft.
 fn on_a_knee() -> Pose {
     let (l, r) = ankles();
     ready()
