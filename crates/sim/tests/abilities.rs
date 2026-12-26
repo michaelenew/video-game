@@ -498,3 +498,45 @@ fn a_lance_is_reproduced_bit_for_bit() {
     }
     assert_eq!(again.state_checksum(), w.state_checksum());
 }
+
+#[test]
+fn it_hurts_a_bred_creature_once() {
+    use sim::breed::world::{self, Live};
+    const KIND: usize = 3;
+    let mut w = World::bred_hunt([Class::DualMage; 2], KIND, 12);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    assert!(w.bred.live.iter().any(Live::alive), "it did not wake");
+    let slot = w.bred.slot_of(KIND).expect("live");
+    let held = w.bred.live[slot];
+    let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+    world::balls(&held, w.frame as i32, w.map_origin(), &mut balls);
+    let mid = balls[0].0;
+    // From where the hunt stood her, a dozen metres off, turned to face it.
+    let to = mid.sub(w.players[0].pos);
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    w.players[0].facing = V3::new(to.x, Fx::ZERO, to.z).normalized();
+    w.players[1].pos = w.players[0]
+        .pos
+        .sub(w.players[0].facing.scale(Fx::from_int(3)));
+    let me = w.players[0];
+    let pitch = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, mid);
+    let mut blows = 0;
+    for f in 0..90 {
+        // Held where it stood: the test is the lance, not the creature.
+        let health = w.bred.live[slot].health;
+        w.bred.live[slot] = Live {
+            health,
+            seared: w.bred.live[slot].seared,
+            ..held
+        };
+        w.advance(if f == 0 {
+            ask(aim, pitch)
+        } else {
+            still(aim, pitch)
+        });
+        blows += u32::from(w.bred.live[slot].health < health);
+    }
+    assert_eq!(blows, 1);
+}

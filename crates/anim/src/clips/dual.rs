@@ -125,6 +125,7 @@ pub fn clips() -> Vec<Recipe> {
         drift(),
         phase(),
         equinox(),
+        twin_lance(),
     ]
 }
 
@@ -1711,6 +1712,98 @@ fn equinox() -> Recipe {
 /// first recovery frame -- with a fallback for the case the contract stops
 /// calling this a move. A bake tool that panics is worse than one that is
 /// merely wrong.
+// ---------------------------------------------------------------------------
+// The Twin lance -- her ability
+// ---------------------------------------------------------------------------
+//
+// Symmetric, as everything of both forces is: a hand over each shoulder while
+// the two gather, both drawn back as they wind together, and both driven
+// forward down one line on the frame the lance reaches out.
+
+/// Both hands brought up beside her head, one force in each, pointing on.
+fn twin_raise() -> Pose {
+    stance()
+        .hips(0.0, -0.05, -0.02)
+        .spine(2.0, 0.0, 0.0)
+        .chest(-4.0, 0.0, 0.0)
+        .head(2.0, 0.0, 0.0)
+        .shoulders(62.0, 62.0, 0.0)
+        .elbows(92.0)
+        .wrists(-24.0, 0.0, 0.0)
+        .plant_l([L, GROUND, 0.16])
+        .plant_r([R, GROUND, -0.17])
+}
+
+/// The draw: elbows hauled back past the ribs, the chest opened, the weight on
+/// the back leg.
+fn twin_draw() -> Pose {
+    stance()
+        .hips(0.0, -0.12, -0.11)
+        .root(-3.0, 0.0, 0.0)
+        .spine(-8.0, 0.0, 0.0)
+        .chest(-12.0, 0.0, 0.0)
+        .head(8.0, 0.0, 0.0)
+        .shoulders(-28.0, 48.0, 0.0)
+        .elbows(108.0)
+        .wrists(-30.0, 0.0, 0.0)
+        .plant_l([L, GROUND + 0.05, 0.2])
+        .plant_r([R, GROUND, -0.19])
+        .toe_l(-10.0)
+}
+
+/// The thrust: both arms straight out, palms nearly together, the whole body
+/// behind them over a long lead leg.
+fn twin_thrust() -> Pose {
+    stance()
+        .hips(0.0, -0.14, 0.2)
+        .root(8.0, 0.0, 0.0)
+        .spine(14.0, 0.0, 0.0)
+        .chest(8.0, 0.0, 0.0)
+        .head(-20.0, 0.0, 0.0)
+        .shoulders(96.0, 7.0, 0.0)
+        .elbows(5.0)
+        .wrists(-42.0, 0.0, 0.0)
+        .plant_l([L, GROUND, 0.42])
+        .plant_r([R, GROUND + 0.04, -0.26])
+        .toe_r(22.0)
+}
+
+fn twin_lance() -> Recipe {
+    let clip = Clip::DualTwinLance;
+    let (windup, contact, recovery) = phases(clip);
+    let last = clip.length() - 1;
+
+    let mut track = Track::new(clip);
+    track.key(0, stance(), Ease::OUT);
+    track.key(frac(0, windup, 0.3), twin_raise(), Ease::SMOOTH);
+    track.key(
+        frac(0, windup, 0.55),
+        twin_raise().blend(&twin_draw(), 0.3),
+        Ease::SMOOTH,
+    );
+    track.key(frac(0, windup, 0.85), twin_draw(), GATHER);
+    track.contact(contact, twin_thrust(), Ease::HOLD);
+    track.key(recovery, twin_thrust(), Ease::OUT);
+    track.key(
+        frac(recovery, last, 0.45),
+        twin_thrust().blend(&stance(), 0.4),
+        Ease::SMOOTH,
+    );
+    track.key(last, stance(), Ease::SMOOTH);
+
+    Recipe {
+        clip,
+        looseness: Looseness::CRISP,
+        notes: "Both arms, the same: up beside the head with a force in each, \
+                drawn back with the chest open and the weight on the rear leg, \
+                and then both driven straight out down one line on the frame \
+                the lance reaches out, the hips carried twenty forward. Held \
+                while the lance stands."
+            .into(),
+        keys: track.done(),
+    }
+}
+
 fn phases(clip: Clip) -> (u16, u16, u16) {
     clip.phases().unwrap_or_else(|| {
         let n = clip.length();

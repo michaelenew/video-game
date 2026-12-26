@@ -914,10 +914,12 @@ fn aim_along(pose: Pose, input: PoseInput, kind: u8) -> Pose {
 /// The angle itself arrives as `aim_pitch`, already dead-zoned: by the time the
 /// pose sees it, it is the angle the attack actually came out at.
 pub fn aims_along_the_crosshair(class: Class, kind: u8) -> bool {
-    matches!(
-        sim::moves::get(class, kind).aim(),
-        sim::aim::Kind::Skillshot | sim::aim::Kind::Swing
-    )
+    // And the Twin lance: both arms go down the line the lance does.
+    (class == Class::DualMage && kind == sim::moves::dual::TWIN_LANCE)
+        || matches!(
+            sim::moves::get(class, kind).aim(),
+            sim::aim::Kind::Skillshot | sim::aim::Kind::Swing
+        )
 }
 
 /// Which clip animates one class's move slot: every move its own, since
@@ -1045,6 +1047,7 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::DualMage, 15) => Clip::DualPhase,
         (Class::DualMage, 16) => Clip::DualSpecial,
         (Class::DualMage, 17) => Clip::DualSweep,
+        (Class::DualMage, 18) => Clip::DualTwinLance,
         (Class::DualMage, _) => Clip::DualSpecial,
     }
 }
