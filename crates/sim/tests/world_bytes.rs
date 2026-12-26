@@ -45,6 +45,8 @@ fn the_snapshot_by_field() {
         crowd,
         meadow,
         bred,
+        pops,
+        special,
         loose,
         picked,
         morphs,

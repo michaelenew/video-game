@@ -246,6 +246,7 @@ impl World {
             .mul(preying(attacker.class, false))
             .mul(grey_power(&attacker, &m))
             .mul(blood_blow(&attacker, kind))
+            .mul(true_link_mul(&attacker))
             .mul(depth(&attacker))
             .mul(if box_out.sweet {
                 t::orb_sweet()
@@ -268,6 +269,9 @@ impl World {
                 let worth = crate::water::worth(worth, share);
                 let met = self.bred_met(slot, &box_out);
                 let dealt = self.bred.hurt_at(slot, worth, met);
+                if dealt > 0 && on_the_beat(&attacker) {
+                    self.special |= special::bred(slot);
+                }
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
                     // Her double duty: spill under what the blade struck.

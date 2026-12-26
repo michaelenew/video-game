@@ -2062,6 +2062,9 @@ scalars! {
     ThornsCrumble,    "Blood mage", "Thorns, crumble over (frames)",                           Frames, 1, 90;
     ThornsEmpty,      "Blood mage", "Thorns, recovery when her hand closes on nothing (frames)", Frames, 1, 90;
     ThornsOpens,      "Blood mage", "Thorns, force a cracked plate of the tail open (x)",      Fixed, 0, fx(1,1);
+    // **The marks pop** (2026-12-26): a cash-in's marks leave one at a time.
+    MarkPopGap,       "Shadow Reaver", "Cash-in, frames between one mark's pop and the next",   Frames, 1, 30;
+    MarkPopFifth,     "Shadow Reaver", "Cash-in, the fifth mark pops for (% of its share)",     Percent, 100, 300;
 }
 
 // ---------------------------------------------------------------------------

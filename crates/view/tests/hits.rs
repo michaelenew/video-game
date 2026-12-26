@@ -148,6 +148,10 @@ fn far_off_a_number_is_no_bigger_beside_its_body() {
             heavy: false,
             killed: false,
             slot: 0,
+            special: false,
+            snap: 1.0,
+            fall: 0,
+            drop: 0.0,
         };
         let share = |metre: f32| d.size(metre) / (tall * metre);
         // The smallest bodies have a little more than their share, to read.

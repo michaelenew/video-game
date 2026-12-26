@@ -5,6 +5,7 @@
 
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
+use look::hit::SPECIAL_NUMBER;
 use view::hits::Show;
 
 /// What the switch asked for: read once, as the game starts. The second is
@@ -72,7 +73,7 @@ fn cut(ctx: &egui::Context) {
     ctx.fonts(|f| {
         for size in CUTS {
             let face = crate::front::words(size);
-            f.layout_no_wrap("0123456789".into(), face, egui::Color32::WHITE);
+            f.layout_no_wrap("0123456789!".into(), face, egui::Color32::WHITE);
         }
     });
 }
@@ -183,11 +184,10 @@ pub fn draw(
         ];
     }
     // A number at pixels on this screen, `tall` pixels at 760.
-    let write = |x: f32, y: f32, amount: i32, tall: f32, c: [u8; 3], fade: f32, held: bool| {
+    let write = |x: f32, y: f32, text: String, tall: f32, c: [u8; 3], fade: f32, held: bool| {
         if tall < 2.0 {
             return;
         }
-        let text = amount.to_string();
         let px = tall * k;
         let half = [text.len() as f32 * px * 0.27, px * 0.45];
         // On the screen, whatever part of the body is.
@@ -205,7 +205,19 @@ pub fn draw(
             .then(|| camera.world_to_viewport(&at, from).ok())
             .flatten()
     };
-    let ink = |heavy| if heavy { HEAVY } else { CREAM };
+    // A special one keeps its own colour whatever its weight.
+    let ink = |special, heavy| match (special, heavy) {
+        (true, _) => SPECIAL_NUMBER,
+        (false, true) => HEAVY,
+        (false, false) => CREAM,
+    };
+    let said = |amount: i32, special| {
+        if special {
+            format!("{amount}!")
+        } else {
+            amount.to_string()
+        }
+    };
     if trial.1 {
         for n in coach.hits.rising(alpha) {
             if let Some(p) = see(Vec3::from_array(n.at) + at.right() * n.beside) {
@@ -213,9 +225,9 @@ pub fn draw(
                 write(
                     x,
                     p.y + n.off[1] * k,
-                    n.amount,
+                    said(n.amount, n.special),
                     n.size,
-                    ink(n.heavy),
+                    ink(n.special, n.heavy),
                     n.alpha,
                     true,
                 );
@@ -246,7 +258,7 @@ pub fn draw(
                 }
                 None => [p.x, p.y - (24.0 + tall * 0.5) * k],
             };
-            write(x, y, t.amount, tall, YELLOW, t.alpha, false);
+            write(x, y, t.amount.to_string(), tall, YELLOW, t.alpha, false);
         }
         for n in coach.hits.numbers(alpha) {
             let from = Vec3::from_array(n.at);
@@ -257,16 +269,20 @@ pub fn draw(
             let [dx, dy] = n.off(metre);
             // **Room for the whole hop**: a body taller than the screen starts
             // its numbers lower, not all flattened along the top edge.
-            let low = p.y.max((n.rise(metre) + 70.0) * k);
+            let low = p.y.max((n.headroom(metre) + 70.0) * k);
             // The stream is never left of its creature\'s bar, over whose
             // middle the total stands.
             let base = bars.stood(n.slot).map_or(p.x, |b| p.x.max(b.x + b.w * 0.5));
             write(
                 base + dx * k,
                 low + dy * k,
-                n.amount,
+                said(n.amount, n.special),
                 n.size(metre),
-                if n.killed { KILL } else { ink(n.heavy) },
+                if n.killed {
+                    KILL
+                } else {
+                    ink(n.special, n.heavy)
+                },
                 n.alpha,
                 true,
             );

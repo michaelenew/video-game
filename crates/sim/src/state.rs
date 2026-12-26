@@ -36,8 +36,10 @@ use crate::monster::{
 use crate::moves;
 use crate::objective;
 use crate::pack::{self, Pack};
+use crate::pops;
 use crate::region::{Body, Grid, RegionId};
 use crate::shadow;
+use crate::special;
 use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
@@ -1988,6 +1990,12 @@ pub struct World {
     /// of the dozen awake, and which are dead. 420 bytes; hashed only once
     /// one has woken or fallen, so a place without them hashes as it did.
     pub bred: crate::breed::world::Pool,
+    /// The Reaver's cash-ins on their way out, a mark at a time
+    /// (`crate::pops`).
+    pub pops: [pops::Pop; pops::MAX_POPS],
+    /// Which bodies a special blow landed on in the frame just stepped
+    /// (`crate::special`). Only to be shown.
+    pub special: u64,
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
     /// Which creatures were alive at the end of the last valley frame, a bit
@@ -2084,6 +2092,8 @@ impl World {
             crowd: crate::crowd::Field::NONE,
             meadow: crate::meadow::Link::OFF,
             bred: crate::breed::world::Pool::NONE,
+            pops: Default::default(),
+            special: 0,
             loose: [None; crate::keep::LOOSE],
             living: 0,
             picked: [None; MAX_PLAYERS],
@@ -3056,6 +3066,7 @@ impl World {
     fn quiet(&mut self) {
         self.home_gone();
         self.monsters = [None; MAX_MONSTERS];
+        self.drop_pops_on_creatures();
         self.pack = None;
         self.critters = Critters::NONE;
         self.lore = Lore::NONE;
@@ -3319,6 +3330,7 @@ impl World {
         if let Mechanic::Shadow(_) = p.mechanic {
             p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
         }
+        self.drop_pops_on(i);
         let who = i as u8;
         for e in self.effects.iter_mut() {
             if e.is_some_and(|e| e.owner == who) {
@@ -3527,6 +3539,7 @@ impl World {
         self.ground_held = 0;
         self.debris = [None; MAX_DEBRIS];
         self.gusts = [None; MAX_GUSTS];
+        self.pops = Default::default();
         // A course's runs start again with the round, clock and all.
         self.course = [crate::course::Run::default(); MAX_PLAYERS];
         // So does a game on the hill: locked, nobody's, both clocks full.
@@ -3682,6 +3695,7 @@ impl World {
         // This world's rules, before anything reads a knob: after a
         // rollback's load the live store is another world's.
         crate::oven::adopt(&self.edits);
+        self.special = 0;
         self.follow_the_crowd();
         self.crowd.feed(due);
         // Nobody in a seat, nothing from it: not a press, not a trip. A seat
@@ -3949,6 +3963,8 @@ impl World {
                     advance_clocks(p, afloat);
                     step_aloft(p, &field, here, None, afloat);
                 }
+                // What was popping when it ended is still counted out.
+                self.step_pops();
                 return;
             }
             // The quarry's is fought on the plain, which is the valley's,
@@ -4887,7 +4903,9 @@ impl World {
                     // The Reaver's cash-in: any blow of hers spends the marks on
                     // whoever it lands on. A no-op for every other blow in the
                     // game, and for anybody carrying no marks.
-                    let staggers = cash_the_tally(&mut self.players, attacker, defender, &mut hit);
+                    let cash = cash_the_tally(&mut self.players, attacker, defender, &hit);
+                    let staggers = cash.is_some_and(|(_, full)| full);
+                    let cash = cash.map(|(pop, _)| pop);
                     // What the blow is actually worth, before it lands: a killing
                     // hit on someone with forty health left is worth forty, not its
                     // listed damage, so leeching cannot pay out of an empty bar.
@@ -4896,7 +4914,14 @@ impl World {
                     } else {
                         hit.damage.min(snapshot[defender].health)
                     };
-                    apply_hit(&mut self.players[defender], hit);
+                    let held = cash.map_or(0, |pop| i32::from(pop.total));
+                    apply_hit_holding(&mut self.players[defender], hit, held);
+                    if let Some(pop) = cash {
+                        self.set_popping(pop);
+                    }
+                    if dealt > 0 && on_the_beat(&snapshot[attacker]) {
+                        self.special |= special::fighter(defender);
+                    }
                     // A full shield's Slam staggers what its shake catches
                     // unguarded: the area stagger weight buys. Blocked, it is an
                     // ordinary blocked Slam -- its frames do not change with weight.
@@ -5325,6 +5350,10 @@ impl World {
             self.pack = Some(brain);
         }
 
+        // The Reaver's marks pop, after every blow of the frame and before
+        // anything asks who is standing.
+        self.step_pops();
+
         // A jump course: a fall stands you back on the last gate you reached,
         // and reaching a gate is the run's. After every body has moved, so a
         // fall is read against where the frame left them.
@@ -5564,6 +5593,9 @@ impl World {
             for &w in self.away.words() {
                 h.write_u32(w);
             }
+            for p in self.pops.iter().filter(|p| !p.empty()) {
+                p.hash_into(|v| h.write_u32(v));
+            }
             if crate::course::of(self.arena).is_some() {
                 for r in &self.course {
                     h.write_u32(r.reached as u32 | (r.falls as u32) << 8);
@@ -5618,6 +5650,14 @@ impl World {
             h.write_u32(0x6475_6d79);
             for d in self.dummies {
                 h.write_u32(d as u32);
+            }
+        }
+        // Only while something is popping, for the same reason. `special` is
+        // not here: it is worked out afresh each frame from what is.
+        if self.pops.iter().any(|p| !p.empty()) {
+            h.write_u32(0x706f_7073);
+            for p in &self.pops {
+                p.hash_into(|v| h.write_u32(v));
             }
         }
         // Only while there are any, so every pinned checksum stays pinned.
@@ -6823,6 +6863,13 @@ fn thaw(p: &mut Player, input: Input) -> Input {
 }
 
 pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
+    apply_hit_holding(defender, hit, 0);
+}
+
+/// [`apply_hit`] of a blow with `held` more damage to follow it in pops
+/// (`crate::pops`): it throws and stuns as the whole of it would, and takes
+/// its own share of the health.
+fn apply_hit_holding(defender: &mut Player, hit: Hit, held: i32) {
     // **The Clash** (exploration 0015, C7): a blow that meets a Champion's
     // heavy one takes nothing from him. Here, where every blow in the game
     // lands on a fighter, so every attack there is -- a species' own, a
@@ -6889,11 +6936,13 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
         // The shove starts above the table at full health and climbs to the
         // same ceiling (`tuning::swell_start`); the launch starts at the
         // table, because the follow-ups into the air are tuned to its height.
+        let mut weighed = *defender;
+        weighed.health = (weighed.health - held).max(0);
         let (carry, lift_carry) = if duel {
             let weight = t::weight_of(defender.class);
             (
-                knockback_swell(defender, hit.damage, t::swell_start()).div(weight),
-                knockback_swell(defender, hit.damage, Fx::ONE).div(weight),
+                knockback_swell(&weighed, hit.damage + held, t::swell_start()).div(weight),
+                knockback_swell(&weighed, hit.damage + held, Fx::ONE).div(weight),
             )
         } else {
             (Fx::ONE, Fx::ONE)
@@ -6914,7 +6963,7 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
             // land without stopping its victim has to skip this branch rather
             // than tune the number to zero. See `Hit::interrupts`.
             let stun = if duel {
-                swelled_hitstun(defender, hit.hitstun)
+                swelled_hitstun(&weighed, hit.hitstun)
             } else {
                 hit.hitstun
             };
@@ -8244,6 +8293,12 @@ fn stagger_by_the_spend(victim: &mut Player, base: u16, spent: u8) {
     };
     victim.action = Action::Stagger { left };
     victim.stun_total = left;
+}
+
+/// **Is this blow a true link**: the Champion's sweet spot, and what makes
+/// its number a special one (`crate::special`).
+fn on_the_beat(p: &Player) -> bool {
+    matches!(p.mechanic, Mechanic::Forms { fury, .. } if fury.true_link)
 }
 
 /// What a true link multiplies its damage by: one for anything else.
@@ -15853,8 +15908,9 @@ impl World {
     }
 }
 
-/// Spend the marks on `defender` if this blow is the Reaver's own, and say
-/// whether it was a full tally -- the one that also staggers.
+/// Spend the marks on `defender` if this blow is the Reaver's own: what they
+/// add is handed back to pop after it (`crate::pops`), with whether it was a
+/// full tally -- the one that also staggers. The blow keeps its own worth.
 ///
 /// **Only her finishers cash** (2026-10-12): the Reave, the Plunge and
 /// Gallows -- `moves::reaver::cashes`. Every one of them landing on a marked
@@ -15871,8 +15927,8 @@ fn cash_the_tally(
     players: &mut [Player; MAX_PLAYERS],
     attacker: usize,
     defender: usize,
-    hit: &mut Hit,
-) -> bool {
+    hit: &Hit,
+) -> Option<(pops::Pop, bool)> {
     let marks = players[defender].marks;
     let finisher = players[attacker]
         .action
@@ -15884,33 +15940,34 @@ fn cash_the_tally(
         || hit.parried
         || marks == 0
     {
-        return false;
+        return None;
     }
-    // **Each finisher cashes differently** (2026-12-15, 0040). The Reave and
-    // the Plunge spend the lot for the burst. Gallows pays a share of the
-    // bonus and leaves some of the tally on him: the drive up carries it.
     let gallows = players[attacker].action.attack_kind() == Some(moves::reaver::GALLOWS);
-    let multiple = if gallows {
-        Fx::ONE.add(
-            shadow::cash_multiple(marks)
-                .sub(Fx::ONE)
-                .mul(t::gallows_pays()),
-        )
-    } else {
-        shadow::cash_multiple(marks)
-    };
-    hit.damage = Fx::from_int(hit.damage).mul(multiple).to_int();
-    let kept = if gallows {
-        (marks as i32 * t::gallows_keeps() / 100) as u8
-    } else {
-        0
-    };
+    let (multiple, pays, kept) = cash_terms(marks, gallows);
+    let full = Fx::from_int(hit.damage).mul(multiple).to_int();
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     // The burst is sized by what was spent, not what is left.
     players[defender].cashed = marks - kept;
     players[defender].cashed_for = shadow::PICTURE_FOR;
-    shadow::full_tally(marks)
+    let pop = pops::Pop::new(attacker, defender, hit.damage, full, marks, kept, pays)?;
+    Some((pop, shadow::full_tally(marks)))
+}
+
+/// What a finisher does with `marks`: the multiple the whole cash-in comes to,
+/// the share of the bonus paid, and the marks left on the body.
+///
+/// **Each finisher cashes differently** (2026-12-15, 0040). The Reave and the
+/// Plunge spend the lot for the burst. Gallows pays a share of the bonus and
+/// leaves some of the tally on him: the drive up carries it.
+fn cash_terms(marks: u8, gallows: bool) -> (Fx, Fx, u8) {
+    let burst = shadow::cash_multiple(marks);
+    if !gallows {
+        return (burst, Fx::ONE, 0);
+    }
+    let pays = t::gallows_pays();
+    let kept = (marks as i32 * t::gallows_keeps() / 100) as u8;
+    (Fx::ONE.add(burst.sub(Fx::ONE).mul(pays)), pays, kept)
 }
 
 /// **A shadow-blade attack marks each body once** (2026-10-12): the first
@@ -22914,6 +22971,7 @@ impl World {
             .mul(preying(attacker.class, false))
             .mul(grey_power(&attacker, &m))
             .mul(blood_blow(&attacker, kind))
+            .mul(true_link_mul(&attacker))
             .mul(depth(&attacker))
             .mul(if box_out.sweet {
                 t::orb_sweet()
@@ -22992,6 +23050,9 @@ impl World {
                     m.launch.max(Fx::ZERO),
                 );
                 let dealt = before.min(worth).max(0);
+                if dealt > 0 && on_the_beat(&attacker) {
+                    self.special |= special::critter(c);
+                }
                 // A link that lands on a critter -- the Hornback's bull, a
                 // gnawer -- is a landed link like any other: it confirms the
                 // string and feeds his momentum (exploration 0015).
@@ -23169,16 +23230,11 @@ impl World {
             let finisher = attacker.class == Class::ShadowReaver && moves::reaver::cashes(kind);
             let full = finisher && shadow::full_tally(beast.marks);
             let gallows = finisher && kind == moves::reaver::GALLOWS;
-            let cash = if gallows {
-                Fx::ONE.add(
-                    shadow::cash_multiple(beast.marks)
-                        .sub(Fx::ONE)
-                        .mul(t::gallows_pays()),
-                )
-            } else if finisher {
-                shadow::cash_multiple(beast.marks)
+            let marks = if finisher { beast.marks } else { 0 };
+            let (cash, pays, kept) = if marks > 0 {
+                cash_terms(marks, gallows)
             } else {
-                Fx::ONE
+                (Fx::ONE, Fx::ONE, 0)
             };
             let sweet = reave_sweet(&attacker, kind, &box_out, |c, r| {
                 beast.part_struck(c, r, attacker.hurt_height()).is_some()
@@ -23200,9 +23256,13 @@ impl World {
             let raw = raw + self.stain_bonus(i, &m, box_out.from, box_out.to, None, 0);
             // Asked of its guard first, from where the swing comes from:
             // the same point the fighters' guard is handed.
-            let (dealt, guarded) = beast.take_blow(
+            // A cash-in weighs on it whole -- strain, poise, a leg's own
+            // health -- and takes only the blow's own share of its health
+            // here; the marks' share pops after (`crate::pops`).
+            let (dealt, whole, guarded) = beast.take_blow_sharing(
                 part,
                 raw,
+                cash,
                 &monster::Blow {
                     from: attacker.pos,
                     unblockable: m.unblockable,
@@ -23211,6 +23271,16 @@ impl World {
                     kind,
                 },
             );
+            if marks > 0
+                && !guarded.turned()
+                && let Some(pop) =
+                    pops::Pop::new(i, MAX_PLAYERS + slot, dealt, whole, marks, kept, pays)
+            {
+                self.set_popping(pop);
+            }
+            if dealt > 0 && on_the_beat(&attacker) {
+                self.special |= special::creature(slot);
+            }
             rebound_off_a_body(&mut self.players[i]);
             // A chain link that lands on the animal is a hit confirm like one
             // that lands on a fighter: its recovery may be cut short for the
@@ -23233,10 +23303,9 @@ impl World {
             // The marks are spent by a blow that landed; one its guard
             // turned spends nothing.
             if finisher && !guarded.turned() {
-                let had = beast.spend_marks();
+                beast.spend_marks();
                 if gallows {
                     // Gallows carries what it did not spend, as on a fighter.
-                    let kept = (had as i32 * t::gallows_keeps() / 100) as u8;
                     for _ in 0..kept {
                         beast.mark();
                     }

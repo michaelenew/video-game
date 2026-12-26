@@ -25,6 +25,12 @@ pub const FIGHTER_PALE: [f32; 2] = [0.4, 0.6];
 pub const FIGHTER_TINT: f32 = 1.0;
 pub const FIGHTER_GLOW: f32 = 5.0;
 
+/// **A special number**, the "!" one (a true link, the mark that fills a
+/// tally): an electric blue-white, away from the cream of a light blow, the
+/// orange of a heavy one, the red of a kill and the yellow of a total. A kill
+/// keeps its red.
+pub const SPECIAL_NUMBER: [u8; 3] = [96, 232, 255];
+
 /// The six kinds of blow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

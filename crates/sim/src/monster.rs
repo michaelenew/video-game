@@ -2058,6 +2058,20 @@ impl Monster {
     /// as [`Monster::take_hit`] always took it. Returns what went in, and
     /// what the guard said.
     pub fn take_blow(&mut self, part: usize, raw: i32, blow: &Blow) -> (i32, Guarded) {
+        let (dealt, _, guarded) = self.take_blow_sharing(part, raw, Fx::ONE, blow);
+        (dealt, guarded)
+    }
+
+    /// [`Monster::take_blow`] of a blow that is `of` times its own worth and
+    /// takes only its own share of the health now: it weighs on the animal
+    /// whole. Gives back what went in now, and the whole (`crate::pops`).
+    pub fn take_blow_sharing(
+        &mut self,
+        part: usize,
+        raw: i32,
+        of: Fx,
+        blow: &Blow,
+    ) -> (i32, i32, Guarded) {
         let guarded = match self.sp().fight.guard {
             Some(guard) if self.alive() => guard(self, part, blow),
             _ => Guarded::Lands,
@@ -2065,7 +2079,7 @@ impl Monster {
         if guarded.turned() {
             // Hit while it is still taking you in, and it has taken you in.
             self.brain.grace = 0;
-            return (0, guarded);
+            return (0, 0, guarded);
         }
         // What the class's damage is worth on a creature (the creature band).
         let raw = if blow.who == crate::state::NOBODY {
@@ -2073,7 +2087,8 @@ impl Monster {
         } else {
             t::creature_worth(blow.class, raw)
         };
-        (self.take_hit(part, raw), guarded)
+        let (now, whole) = self.take_hit_sharing(part, raw, of);
+        (now, whole, guarded)
     }
 
     /// **Would a blockable blow from `from` be stopped, now?** Its species'
@@ -2087,8 +2102,13 @@ impl Monster {
     /// Land a hit on a part. Returns the damage that actually went in, after
     /// the part's own vulnerability, which is what the caller should show.
     pub fn take_hit(&mut self, part: usize, raw: i32) -> i32 {
+        self.take_hit_sharing(part, raw, Fx::ONE).0
+    }
+
+    /// See [`Monster::take_blow_sharing`].
+    fn take_hit_sharing(&mut self, part: usize, raw: i32, of: Fx) -> (i32, i32) {
         if !self.alive() {
-            return 0;
+            return (0, 0);
         }
         // Hit while it is still taking you in, and it has taken you in.
         self.brain.grace = 0;
@@ -2101,7 +2121,12 @@ impl Monster {
             None => worth,
         };
         let dealt = worth.to_int().max(0);
-        self.health = (self.health - dealt).max(0);
+        let now = if of.raw() > Fx::ONE.raw() {
+            Fx::from_int(dealt).div(of).to_int()
+        } else {
+            dealt
+        };
+        self.health = (self.health - now).max(0);
         self.strain += dealt;
         // Not while it is down: a topple empties the pool, and the next one is
         // earned from when it is up (2026-12-23). Counted, a fighter who went on
@@ -2112,13 +2137,13 @@ impl Monster {
 
         if self.health <= 0 {
             self.die();
-            return dealt;
+            return (now, dealt);
         }
 
         // Its species may decide what the hit did instead of the ladder below.
         if let Some(struck) = self.sp().fight.struck {
             if struck(self, part, dealt) {
-                return dealt;
+                return (now, dealt);
             }
         }
 
@@ -2129,7 +2154,7 @@ impl Monster {
             if self.breaks[slot] <= 0 {
                 self.breaks[slot] = 0;
                 self.break_a_leg(part);
-                return dealt;
+                return (now, dealt);
             }
         }
 
@@ -2142,7 +2167,7 @@ impl Monster {
             // flinch, and one the player has spent a whole climb earning.
             self.poise = 0;
             self.topple();
-            return dealt;
+            return (now, dealt);
         }
 
         // **The interrupt.** Enough damage in a short enough window breaks it
@@ -2155,7 +2180,7 @@ impl Monster {
             self.doing = Doing::Flinch {
                 left: self.sp().flinch_frames(),
             };
-            return dealt;
+            return (now, dealt);
         }
 
         // A flinch interrupts, but never an active frame: a creature whose hit
@@ -2171,7 +2196,7 @@ impl Monster {
                 left: self.sp().flinch_frames(),
             };
         }
-        dealt
+        (now, dealt)
     }
 
     /// **Weight the damage did not carry** (exploration 0015, C6): strain,

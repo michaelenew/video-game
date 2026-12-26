@@ -1626,6 +1626,17 @@ pub fn sentence_marks() -> u8 {
 
 /// What each mark adds to the swing that spends it, as a multiple of the
 /// swing. Four tenths, so a full tally of five triples it.
+/// Frames between one mark's pop and the next after a cash-in (`crate::pops`).
+pub fn mark_pop_gap() -> u16 {
+    oven::scalar(Scalar::MarkPopGap).max(1) as u16
+}
+
+/// What the mark that filled the tally pops for, as a multiple of its share.
+pub fn mark_pop_fifth() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::MarkPopFifth).max(0), 100)
+}
+
+/// What a cash-in adds for each mark.
 pub fn mark_worth() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::MarkWorth))
 }

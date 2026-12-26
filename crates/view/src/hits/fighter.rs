@@ -28,7 +28,7 @@ pub(super) struct Seat {
     bleeding: u16,
     sentence_pop: u8,
     /// The last move he was seen in: what a shot that lands later was.
-    kind: u8,
+    pub(super) kind: u8,
 }
 
 /// What happened this frame, for naming who struck.
