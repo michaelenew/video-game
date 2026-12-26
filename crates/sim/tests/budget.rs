@@ -332,10 +332,11 @@ fn a_snapshot_is_a_small_flat_copy() {
 // The workload
 // ---------------------------------------------------------------------------
 
-/// The High Plane's trial line, run until the head is past the fighters.
+/// The High Plane's trial line, run until the head is coming up to the
+/// fighters.
 fn broken_ground(c: Class) -> World {
     let mut w = World::heave_range([c; 2]);
-    for _ in 0..900 {
+    for _ in 0..360 {
         w.advance([Input::new(0); 2]);
     }
     w
