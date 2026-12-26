@@ -73,7 +73,7 @@ pub const HOMES: [Home; 9] = [
     // They part for whoever comes through and scatter from a blow
     // (`breed::herd`): on the way from the climb-out, and at the mountain's foot.
     at("the herd", herd::CLIMB_OUT, (-62, 400), (6, 1800), FAR),
-    at("the west herd", herd::MOUNTAIN, (-305, 380), (6, 1800), FAR),
+    at("the west herd", herd::MOUNTAIN, (-235, 380), (6, 1800), FAR),
     // Lying by the bones at the far end.
     at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),
 ];
