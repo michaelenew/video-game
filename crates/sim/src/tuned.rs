@@ -57,6 +57,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("MomentumFull", 10), // champion.momentum,_more_for_a_full_charge = 10
     ("SalvageSalveFloor", 50), // salvage.a_salve_is_taken_only_when_missing_this_share_of_what_it_mends_(%) = 50
     ("BreedDrink", 52429), // breeding.a_drinking_eye_takes_this_share_of_the_light_it_looks_on = 0.8
+    ("WaterSwimSlope", 37837), // water.water_is_not_swum_where_its_surface_is_steeper_than_(rise_over_run) = 0.577
     ("CarpetAhead", 98304), // elementalist.fire_carpet,_starts_ahead_of_her_(m) = 1.5
     ("BreedSwarmBuzz", 9830), // breeding.a_swarm's_members_wander_this_share_of_its_spread = 0.15
     ("KeepHurry", 131072), // keep.the_morph_hurries_at_most_(x_its_walk) = 2

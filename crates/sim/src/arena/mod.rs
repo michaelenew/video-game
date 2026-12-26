@@ -2755,6 +2755,14 @@ impl Terrain {
             .map(|s| s.sub(self.origin.y))
     }
 
+    /// **The surface of water a thing can be in**, in this place's
+    /// coordinates (`Atlas::swim_surface_at`).
+    pub fn swim_surface_at(&self, at: V3) -> Option<Fx> {
+        let a = self.atlas?;
+        a.swim_surface_at(self.on_the_map(at))
+            .map(|s| s.sub(self.origin.y))
+    }
+
     /// [`Arena::inside`]: is a point still in the world at all? On a map,
     /// anywhere over the map and above its void.
     pub fn inside(&self, pos: V3) -> bool {

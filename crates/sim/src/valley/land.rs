@@ -54,6 +54,8 @@ pub struct Way {
     /// Trodden: a dirt path runs down its middle.
     pub path: bool,
     /// Water this deep over its floor, in centimetres: a river, a lake.
+    /// Where its surface comes down steeper than a body swims
+    /// (`crate::water::too_steep`) it is there to be seen and no more.
     pub water: Option<i32>,
 }
 
@@ -372,6 +374,10 @@ struct Seg {
     hb: Fx,
     path: bool,
     water: Option<Fx>,
+    /// **The steepest its water's surface gets**, as a slope: half way
+    /// along, where its floor's ease is steepest. Nought for level water and
+    /// for none, so a lake is asked nothing more ([`Seg::pitch_at`]).
+    pitch: Fx,
     /// How high off its floor this piece's water still reaches
     /// ([`wet_rise`]): nought for a piece with none.
     wet_rise: Fx,
@@ -509,6 +515,16 @@ impl Seg {
         )
     }
 
+    /// **How steep its water's surface is** `t` of the way along: the slope
+    /// of the ease [`Seg::across`] takes the floor by.
+    #[inline]
+    fn pitch_at(&self, t: Fx) -> Fx {
+        if self.pitch.raw() == 0 {
+            return Fx::ZERO;
+        }
+        self.pitch.mul(t.mul(Fx::ONE.sub(t)).mul(Fx::from_int(4)))
+    }
+
     /// **How far along the piece (0..1) the nearest point to a map point
     /// is, and how far off it** -- the distance rounded down. Worked in
     /// 64 bits where the numbers fit (a piece of a hundred metres or so, a
@@ -617,6 +633,11 @@ pub struct Sample {
     pub path: Fx,
     /// The water's surface, if the ground here is under it.
     pub water: Option<Fx>,
+    /// How steep the water is here, as a slope; nought where there is none.
+    /// The surface's own slope, or that of the stretch of water way whose
+    /// width this is, whichever is more: a level pool above a fall reaches
+    /// out over it, and that sheet is no more to be swum than the fall.
+    pub pitch: Fx,
     /// The same within the ways' own widths only, not up their banks: what
     /// a map is **laid out** by (growth, trees, cover), so that nothing
     /// planted moved when the water was given its banks (2026-12-22).
@@ -767,6 +788,15 @@ fn cm(v: i32) -> Fx {
     Fx::ratio(v, 100)
 }
 
+/// [`Seg::pitch`]: of a floor easing from `ya` to `yb` over `len` raw units.
+fn pitch_of(ya: Fx, yb: Fx, len: i64) -> Fx {
+    if len == 0 {
+        return Fx::ZERO;
+    }
+    let fall = (yb.raw() as i64 - ya.raw() as i64).abs();
+    Fx::from_raw((((fall * 3) << 16) / (2 * len)).min(i32::MAX as i64) as i32)
+}
+
 impl Land {
     /// **Lay out the land** from its ways and the pads of the places that
     /// keep their own floors.
@@ -827,6 +857,9 @@ impl Land {
                     hb: cm(q.half),
                     path: way.path,
                     water: way.water.map(cm),
+                    pitch: way
+                        .water
+                        .map_or(Fx::ZERO, |_| pitch_of(cm(p.y), cm(q.y), len)),
                     wet_rise: way.water.map_or(Fx::ZERO, |d| wet_rise(cm(d))),
                     flood: DRY,
                     lo: (raw(p.x).min(raw(q.x)), raw(p.z).min(raw(q.z))),
@@ -1264,6 +1297,10 @@ impl Land {
         let mut path = SKY_HIGH;
         let mut water: Option<Fx> = None;
         let mut channel: Option<Fx> = None;
+        // The slope of `water`'s surface here, and of the water ways whose
+        // own width this is.
+        let mut pitch = Fx::ZERO;
+        let mut own = Fx::ZERO;
         // The highest any trodden way or pad holds the ground up to: its
         // floor on it, falling away off its edge as an embankment. What lets
         // a path climb above the valley it leaves, to a room on a rise.
@@ -1346,14 +1383,23 @@ impl Land {
                     && water.is_none_or(|w| s.flood.raw() > w.raw())
                 {
                     water = Some(s.flood);
+                    // Water let into a cut lies level.
+                    pitch = Fx::ZERO;
                 }
                 if let Some(depth) = s.water {
+                    if d.raw() <= half.raw() {
+                        own = own.max(s.pitch_at(t));
+                    }
                     // Over the way's width `r` is nought; past it, up
                     // the bank while that is still under the surface.
                     if r.raw() < s.wet_rise.raw() {
                         let surface = floor.add(depth);
                         if water.is_none_or(|w| surface.raw() > w.raw()) {
                             water = Some(surface);
+                            pitch = s.pitch_at(t);
+                        } else if water == Some(surface) {
+                            // Two that meet at one height: the gentler.
+                            pitch = pitch.min(s.pitch_at(t));
                         }
                         if d.raw() <= half.raw() && channel.is_none_or(|w| surface.raw() > w.raw())
                         {
@@ -1477,11 +1523,17 @@ impl Land {
             .sub(slept.div(Fx::from_int(24)).min(Fx::ratio(1, 2)))
             .mul(Fx::ONE.sub(carve));
         let height = best.add(noise(x, z).mul(amp)).add(crag.mul(smooth));
+        let water = water.filter(|w| height.raw() < w.raw());
         Sample {
             height,
             rise: best_rise,
             path,
-            water: water.filter(|w| height.raw() < w.raw()),
+            water,
+            pitch: if water.is_some() {
+                pitch.max(own)
+            } else {
+                Fx::ZERO
+            },
             channel: channel.filter(|w| height.raw() < w.raw()),
         }
     }
@@ -1581,8 +1633,8 @@ mod tests {
                     land.work_out_with::<false>(x, z, true, true),
                 );
                 assert_eq!(
-                    (a.height, a.rise, a.path, a.water, a.channel),
-                    (b.height, b.rise, b.path, b.water, b.channel),
+                    (a.height, a.rise, a.path, a.water, a.pitch, a.channel),
+                    (b.height, b.rise, b.path, b.water, b.pitch, b.channel),
                     "at {x:?}, {z:?}"
                 );
                 for &k in land.near(x, z).0 {
