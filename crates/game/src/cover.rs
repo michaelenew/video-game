@@ -547,6 +547,49 @@ impl Buffers {
     }
 }
 
+/// **A place's own flower**: five or six petals round a darker middle, each
+/// head tilted its own way, and a few still closed.
+fn own_flower(b: &mut Buffers, t: &Tuft, top: Vec3, head: [f32; 3]) {
+    let h = |salt: i32| cover::hash(t.seed as i32, salt, 79);
+    let lean = h(1) * std::f32::consts::TAU;
+    let tip = 0.65 * h(2);
+    let axis = Vec3::new(lean.cos() * tip, 1.0, lean.sin() * tip).normalize();
+    let u = axis.cross(Vec3::Z).normalize_or(Vec3::X);
+    let v = axis.cross(u);
+    let closed = h(3) < 0.16;
+    let r = (0.07 + 0.035 * t.size) * (0.8 + 0.4 * h(4)) * if closed { 0.55 } else { 1.0 };
+    let lift = if closed { 1.9 } else { 0.18 + 0.3 * h(5) };
+    let petals = 5 + usize::from(h(6) > 0.5);
+    let step = std::f32::consts::TAU / petals as f32;
+    let n = Vec3::Y;
+    let at = |a: f32, out: f32, up: f32| top + (u * a.cos() + v * a.sin()) * out * r + axis * up * r;
+    for p in 0..petals {
+        let a = t.yaw + p as f32 * step;
+        let root = at(a, 0.0, 0.0);
+        let (left, right) = (
+            at(a - 0.42 * step, 0.72, lift * 0.6),
+            at(a + 0.42 * step, 0.72, lift * 0.6),
+        );
+        let end = at(a, 1.0, lift);
+        for point in [root, left, right, left, end, right] {
+            b.vertex(point, n, head, 1.0, 0.0);
+        }
+    }
+    if !closed {
+        let heart = cover::heart(head);
+        for p in 0..5 {
+            let a = p as f32 * std::f32::consts::TAU / 5.0;
+            for point in [
+                at(0.0, 0.0, 0.2),
+                at(a, 0.3, 0.14),
+                at(a + std::f32::consts::TAU / 5.0, 0.3, 0.14),
+            ] {
+                b.vertex(point, n, heart, 1.0, 0.0);
+            }
+        }
+    }
+}
+
 /// How a tuft's blades are drawn: how many, how wide at the root, and how far
 /// the tuft spreads, by kind and band.
 struct Make {
@@ -818,13 +861,9 @@ pub(crate) fn build(
         let foot = Vec3::new(t.x - corner.x, y - 0.015, t.z - corner.z);
         b.start(foot.x, foot.z, cover::hash(t.seed as i32, 11, 33));
         let mine = own(t);
-        // A place's own flowers stand taller and open wider (`Own`).
-        let big = if t.kind == Kind::Flower && mine.is_some() {
-            2.2
-        } else {
-            1.0
-        };
-        let h = cover::height(t) * if big > 1.0 { 1.8 } else { 1.0 };
+        // A place's own flowers stand taller and are drawn whole (`Own`).
+        let owned = t.kind == Kind::Flower && mine.is_some();
+        let h = cover::height(t) * if owned { 1.5 } else { 1.0 };
         if ground_kind(&mut b, t, palette, foot) {
             continue;
         }
@@ -891,14 +930,16 @@ pub(crate) fn build(
         }
         // A flower's head: a few petals on the stem's tip, in a colour of
         // the palette's bloom.
-        if t.kind == Kind::Flower && matches!(band, Band::Near | Band::Dense) {
+        if owned && matches!(band, Band::Near | Band::Dense) {
+            own_flower(&mut b, t, foot + Vec3::new(0.0, h, 0.0), mine.map_or([1.0; 3], |c| c[2]));
+        } else if t.kind == Kind::Flower && matches!(band, Band::Near | Band::Dense) {
             let head = mine.map_or_else(|| cover::bloom(palette, t.seed, t.tone), |c| c[2]);
             let top = foot + Vec3::new(0.0, h, 0.0);
             let petals = 5;
             for p in 0..petals {
                 let a = t.yaw + p as f32 * std::f32::consts::TAU / petals as f32;
                 let (c, s) = (a.cos(), a.sin());
-                let r = (0.05 + 0.025 * t.size) * big;
+                let r = 0.05 + 0.025 * t.size;
                 let n = Vec3::Y;
                 let side = Vec3::new(-s, 0.0, c);
                 b.vertex(top + Vec3::Y * 0.01, n, head, 1.0, 0.0);

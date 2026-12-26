@@ -175,10 +175,12 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
                 && crate::land::patches(x, z, 3.0, 171) > 0.42;
             if drift {
                 // Short in a drift, so the heads stand clear of it.
-                let flower = h(5) < 0.75;
+                let flower = h(5) < 0.34;
                 let grows = if flower { Kind::Flower } else { Kind::Grass };
                 let tall = if flower { 1.0 } else { 0.0 };
                 add(x, z, grows, tall, seed, ground);
+            } else if h(10) < 0.008 {
+                add(x, z, Kind::Flower, h(4), seed, ground);
             } else if beside {
                 add(x, z, Kind::Grass, 0.6 + 0.4 * h(4), seed, ground);
             } else if h(6) < 0.012 {
