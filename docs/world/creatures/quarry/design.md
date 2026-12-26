@@ -64,20 +64,10 @@ The five moves are a fast way through, not the only one: anybody's blows can cra
 
 ## 4. What it costs in the shared state
 
-Its own record, not the animal pool: a pool animal is 116 bytes and has one place to stand.
+**Nothing new.** (Corrected 2026-12-26 as step 1 was built: a record of its own, 66 bytes, was planned.) The tail is one of the pool's four records. An animal's record is mostly what it remembers having seen; a tail has no eyes, and what it is doing, its fourteen plates, the hold and its tiredness fit there with room to spare. So everything that already meets an animal of the pool meets it: every swing, shot and spell, the hit flashes, a change of the map's frame, the hash. It takes one of the four places, which in a hunt this size is no loss. The line and the rising body will need about 9 bytes more; there is room for them there too.
 
-| | Bytes |
-|---|---|
-| Which line, how far along, how fast | 7 |
-| The frame the body began to rise | 2 |
-| The tail's move, its frame, its aim, and the move it blends from | 10 |
-| Fourteen plates: health, and how open | 28 |
-| Hold, wind, pain and where it hurts | 9 |
-| Chance, whom this blow has struck, flags | 10 |
-| **In all** | **about 66** |
-
-736 bytes are free today. After the cart and the breaking ground about 230 are left; this takes 66 of them. **What is left, about 164, is too little for the pool's two more animals awake (216 or more): it would have one more, or none.**
-Time per frame is not measured. The tail is about as many boxes as one bred creature; of the body only the stretches near a fighter need to be solid.
+**So the 230 bytes left after the cart and the breaking ground are left whole,** and the pool's two more animals awake (216) fit.
+Time per frame is not measured yet. Of the body only the stretches near a fighter need to be solid.
 
 ## 5. The pictures
 
@@ -87,7 +77,7 @@ Both are from the fighter's own camera, in the Underfall, 30 and 34 m off. On th
 
 | | For | Against |
 |---|---|---|
-| **A. A line animal, built from the generator** (my pick) | true at any length, 66 bytes, the film's staging fits, later quarries come from other genomes | a new kind of body: hits, climbing on it and aiming must learn it |
+| **A. A line animal, built from the generator** (my pick) | true at any length, no new bytes, the film's staging fits, later quarries come from other genomes | a new kind of body: hits, climbing on it and aiming must learn it |
 | B. A hand-made creature, as the Sandmaw is (11 m) | every tool exists | at most 48 parts, fixed poses, one animal and never another |
 | C. Several pool animals in a row | nothing new | five or six records for one tail; they would come apart |
 | D. The tail real, the body only drawn | cheapest | nothing to stand on or be thrown by when it rises, and the owner asked for a fight that could be played |
@@ -96,7 +86,6 @@ Both are from the fighter's own camera, in the Underfall, 30 and 34 m off. On th
 1. **Whether it is a fight.** One tail on a set line can be dodged and hit. Whether hunting it is fun is for a trial with a stand-in cart, before the body is built.
 2. **Standing on it.** A Champion on a bucking tail is what the owner will want to try. I would first make it something you can hit, then something you can stand on.
 3. **Free steering.** A later hunt may want it to choose its way. That needs a remembered path, about 330 bytes more; the rest of the design would stand.
-4. **The byte count above**, if the pool of returning animals is wanted as planned.
 
 ## Order
 

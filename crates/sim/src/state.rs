@@ -7246,7 +7246,7 @@ impl World {
                 let worth = Fx::from_int(t::shoulder_damage())
                     .mul(preying(p.class, false))
                     .to_int();
-                self.bred.hurt(slot, worth);
+                self.bred.hurt_at(slot, worth, at);
                 freeze(&mut self.players[i], t::shoulder_freeze());
                 struck = true;
             }
@@ -14969,7 +14969,8 @@ impl World {
             if let Some(slot) =
                 (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
             {
-                self.bred.hurt(slot, raw);
+                let met = self.bred_met(slot, &box_out);
+                self.bred.hurt_at(slot, raw, met);
                 return true;
             }
         }
@@ -15042,7 +15043,7 @@ impl World {
                 let raw = Fx::from_int(m.damage)
                     .mul(preying(Class::ShadowReaver, false))
                     .to_int();
-                self.bred.hurt(slot, raw);
+                self.bred.hurt_at(slot, raw, ghost.pos);
                 shadow::mark_cut(&mut self.players[owner], victim);
             }
         }
@@ -20442,7 +20443,7 @@ impl World {
             if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
                 return 0;
             }
-            let dealt = self.bred.hurt(slot, x);
+            let dealt = self.bred.hurt_at(slot, x, th.pos);
             if dealt > 0 {
                 let at = self.bred.live[slot].pos();
                 self.spill(
@@ -21912,7 +21913,8 @@ impl World {
                     }
                     met.creatures.set(Met::BRED_AT + slot);
                     hit = true;
-                    self.bred.hurt(slot, damage);
+                    let met = self.bred_met(slot, &volume);
+                    self.bred.hurt_at(slot, damage, met);
                 }
             }
 
