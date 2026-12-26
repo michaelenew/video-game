@@ -41,6 +41,7 @@ pub mod magic;
 pub mod marks;
 pub mod morsel;
 pub mod palette;
+pub mod river;
 pub mod sheet;
 pub mod skies;
 pub mod sky;

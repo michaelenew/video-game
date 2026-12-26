@@ -26,17 +26,11 @@ fn outside(at: Vec2, line: impl Iterator<Item = (i32, i32, i32)>) -> f32 {
 
 /// How far a map point is outside the river's edge, metres.
 fn bank(at: Vec2) -> f32 {
-    [
-        &bowl::RIVER_ABOVE[..],
-        &bowl::RIVER_GORGE[..],
-        &bowl::RIVER_MIDDLE[..],
-        &bowl::RIVER_LOWER[..],
-        &bowl::FORD_UPPER[..],
-        &bowl::FORD_LOWER[..],
-    ]
-    .into_iter()
-    .map(|w| outside(at, w.iter().map(|&(x, z, _, half)| (x, z, half))))
-    .fold(f32::MAX, f32::min)
+    crate::river::tables()
+        .0
+        .into_iter()
+        .map(|(w, _)| outside(at, w.iter().map(|&(x, z, _, half)| (x, z, half))))
+        .fold(f32::MAX, f32::min)
 }
 
 /// The tables say where the river runs; the land says where its water
@@ -123,6 +117,16 @@ fn fx(v: f32) -> sim::Fx {
 }
 
 impl Lie {
+    /// Metres outside the river's edge.
+    pub(crate) fn bank(&self) -> f32 {
+        self.bank
+    }
+
+    /// Is it under water?
+    pub(crate) fn wet(&self) -> bool {
+        self.wet > 0.5
+    }
+
     /// Between four corners, `u` along x and `v` along z.
     pub(crate) fn between(a: Lie, b: Lie, c: Lie, d: Lie, u: f32, v: f32) -> Lie {
         let m = |f: fn(&Lie) -> f32| {
@@ -153,9 +157,10 @@ pub(crate) fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
         .into_iter()
         .map(|(dx, dz)| height(x + dx, z + dz) - up)
         .fold(0.0, f32::max);
-    let ford = [&bowl::FORD_UPPER[..], &bowl::FORD_LOWER[..]]
+    let ford = crate::river::tables()
+        .1
         .into_iter()
-        .map(|w| outside(at, w.iter().map(|&(x, z, ..)| (x, z, 0))))
+        .map(|(w, _)| outside(at, w.iter().map(|&(x, z, ..)| (x, z, 0))))
         .fold(f32::MAX, f32::min);
     Lie {
         bank: shore(atlas, at, bank(at)),
@@ -467,7 +472,8 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let mid = point(centre);
             let (x, z) = (x0 + mid.x, z0 + mid.z);
             // Over a hole there is no ground.
-            if crate::bowl_holes::edge_off(x, z) < 0.0 {
+            // Nor a tile's skirt, which would hang green down the drop.
+            if crate::bowl_holes::edge_off(x, z) < if skirt { 3.0 } else { 0.0 } {
                 return;
             }
             let own =
@@ -491,6 +497,10 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                     own: mine,
                     face: own,
                 })
+            } else if what == look::bowl::Kind::Torn {
+                // Clods under a metre across, not a colour to a triangle.
+                let clod = noise(x, z, 0.55, 109) * 1.7 + 0.08 * own;
+                look::bowl::torn(crate::bowl_holes::edge_off(x, z), mine, clod)
             } else {
                 look::bowl::ground(what, mine, own)
             };

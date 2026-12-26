@@ -1398,7 +1398,7 @@ fn land_tiles(
                         ChildOf(root),
                     ))
                     .id();
-                let w = water.map(|surface| {
+                let w = water.and_then(|surface| {
                     pond(
                         commands, meshes, materials, st, root, atlas, t, surface, true,
                     )
@@ -1432,7 +1432,7 @@ fn land_tiles(
                 // carry its strokes (`crate::splats`), drawing nothing itself;
                 // elsewhere nothing at all.
                 for t in tiles_of(b) {
-                    let w = water.get(&t).map(|&surface| {
+                    let w = water.get(&t).and_then(|&surface| {
                         // A far block keeps the level plane: a mesh a tile for
                         // water seen from this far would be a draw each.
                         pond(
@@ -1463,7 +1463,7 @@ fn land_tiles(
                             ChildOf(root),
                         ))
                         .id();
-                    let w = water.map(|surface| {
+                    let w = water.and_then(|surface| {
                         pond(
                             commands, meshes, materials, st, root, atlas, t, surface, true,
                         )
@@ -1504,7 +1504,11 @@ fn pond(
     t: (i32, i32),
     surface: f32,
     near: bool,
-) -> Entity {
+) -> Option<Entity> {
+    // The bowl's river is drawn whole, and flowing (`crate::river`).
+    if crate::storey::bowl_land(atlas) {
+        return None;
+    }
     let size = sim::atlas::TILE_M as f32;
     let level = st
         .pond
@@ -1512,18 +1516,10 @@ fn pond(
         .clone();
     // Where the surface runs downhill (a river), the tile's water is a mesh
     // that follows it (`land::sloped_water`); where it is level, one plane.
-    let bowl = crate::storey::bowl_land(atlas);
     let sloped = near
         .then(|| crate::land::sloped_water(atlas, t))
         .flatten()
-        // Over a hole the bowl has no water sheet to lay.
-        .or_else(|| bowl.then(|| crate::bowl_holes::water(t, surface)).flatten())
-        .map(|mut m| {
-            if bowl {
-                crate::bowl_holes::cut_water(t, &mut m);
-            }
-            meshes.add(m)
-        });
+        .map(|m| meshes.add(m));
     // **By the tile's own place**, not the one the player is in: the map
     // shows its neighbours.
     let mid = sim::atlas::TILE_M / 2;
@@ -1532,7 +1528,7 @@ fn pond(
             sim::Fx::from_int(t.0 * sim::atlas::TILE_M + mid),
             sim::Fx::from_int(t.1 * sim::atlas::TILE_M + mid),
         )
-        .is_some_and(|p| look::cave::roofed(p.arena) && !crate::storey::bowl_land(atlas));
+        .is_some_and(|p| look::cave::roofed(p.arena));
     let colour = if roofed {
         st.cave_water.get_or_insert_with(|| {
             let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
@@ -1567,7 +1563,7 @@ fn pond(
         Some(mesh) => (mesh, corner),
         None => (level, corner + Vec3::new(size * 0.5, surface, size * 0.5)),
     };
-    commands
+    let e = commands
         .spawn((
             Mesh3d(plane),
             MeshMaterial3d(colour),
@@ -1575,7 +1571,8 @@ fn pond(
             bevy::pbr::NotShadowCaster,
             ChildOf(root),
         ))
-        .id()
+        .id();
+    Some(e)
 }
 
 /// **How far boxes are drawn a block at a time**: from this far, by the

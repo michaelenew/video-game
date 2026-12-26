@@ -428,6 +428,14 @@ pub fn dress(
             Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
             Scenery,
         );
+        crate::river::spawn(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            sim::atlas::of(arena.id),
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
         crate::scale::bowl_clouds(
             &mut commands,
             &mut meshes,

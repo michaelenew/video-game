@@ -12,6 +12,7 @@ use sim::underfall::bowl;
 
 use crate::land::patches;
 use crate::shapes::hash01;
+use look::bowl::{CUT, ROOT, TORN, TORN_DARK, TORN_PALE};
 
 /// The outlines of the two holes, metres.
 fn outlines() -> [Vec<Vec2>; 2] {
@@ -60,22 +61,21 @@ pub fn edge_off(x: f32, z: f32) -> f32 {
     d + torn(x, z)
 }
 
-/// The rings of a hole's wall: how far down, how far back from the edge it
-/// may break (metres), and its colour.
-const RINGS: [(f32, f32, [f32; 3]); 8] = [
-    (0.0, 0.0, [0.33, 0.33, 0.12]),
-    (0.5, 0.3, [0.46, 0.30, 0.17]),
-    (1.8, 0.9, [0.36, 0.23, 0.14]),
-    (4.0, 1.4, [0.27, 0.19, 0.14]),
-    (9.0, 2.2, [0.19, 0.16, 0.16]),
-    (18.0, 2.8, [0.10, 0.09, 0.12]),
-    (32.0, 3.2, [0.045, 0.045, 0.075]),
-    (55.0, 3.4, [0.012, 0.016, 0.035]),
+/// The rings of a hole's wall: how far down, and how far back from the edge
+/// it may break, metres. Their colours are `look::bowl::CUT`.
+const RINGS: [(f32, f32); 8] = [
+    (0.0, 0.0),
+    (0.45, 0.15),
+    (1.3, 0.7),
+    (2.3, 0.6),
+    (6.0, 2.0),
+    (18.0, 2.8),
+    (32.0, 3.2),
+    (55.0, 3.4),
 ];
 
 /// The light a long way down.
-const GLOW: [f32; 3] = [0.10, 0.28, 0.52];
-const GLINT: [f32; 3] = [0.35, 0.70, 0.95];
+use look::bowl::{DROP_GLINT as GLINT, DROP_GLOW as GLOW};
 
 #[derive(Default)]
 struct Tris {
@@ -146,7 +146,7 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
     let n = rim.len();
     let point = |i: usize, r: usize| {
         let (p, out) = rim[i % n];
-        let (down, back, _) = RINGS[r];
+        let (down, back) = RINGS[r];
         // Broken back in lumps, some of it left standing out.
         let lump = patches(p.x + down, p.y - down, 4.0, seed) - 0.45;
         let fine = hash01((i % n) as u32, r as u32, seed + 1) - 0.5;
@@ -164,8 +164,10 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             let lit = 1.0 + 0.25 * out.dot(Vec2::new(-0.57, -0.82)) * (1.0 - r as f32 / 7.0);
             for (k, half) in [[a, b, d], [a, d, c]].into_iter().enumerate() {
                 let tone = lit * (0.8 + 0.4 * hash01(i as u32, (r * 2 + k) as u32, seed + 2));
-                let top = shaded(RINGS[r].2, tone);
-                let low = shaded(RINGS[r + 1].2, tone);
+                // The upper bands are layers, each its own colour to its
+                // foot; lower down they run into one another.
+                let top = shaded(CUT[if r < 4 { r + 1 } else { r }], tone);
+                let low = shaded(CUT[r + 1], tone);
                 let colours = if k == 0 {
                     [top, top, low]
                 } else {
@@ -180,7 +182,7 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             let w = at + o * 0.8;
             Vec3::new(w.x, height(w) - 0.12, w.y)
         };
-        let soil = shaded(RINGS[1].2, 0.85 + 0.3 * hash01(i as u32, 9, seed));
+        let soil = shaded(CUT[1], 0.85 + 0.3 * hash01(i as u32, 9, seed));
         let (a, b) = (point(i, 0), point(i + 1, 0));
         tris.tri([a, out(p), out(q)], [soil; 3]);
         tris.tri([a, out(q), b], [soil; 3]);
@@ -192,16 +194,66 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             let along = Vec3::new(-p.1.y, 0.0, p.1.x) * s;
             let tip = c - Vec3::Y * s * (0.6 + h(3));
             let inward = Vec3::new(p.1.x, 0.0, p.1.y) * -s * 0.6;
-            let top = shaded(RINGS[1].2, 1.1);
-            let low = shaded(RINGS[2].2, 0.8);
+            let top = shaded(CUT[1], 1.1);
+            let low = shaded(CUT[2], 0.9);
             tris.tri([c - along, c + along, c + inward], [top; 3]);
             tris.tri([c - along, tip, c + inward], [low; 3]);
             tris.tri([c + inward, tip, c + along], [top, low, top]);
         }
+        // Clods thrown up on the torn ground behind the lip.
+        for k in 0..3u32 {
+            let h = |salt| hash01(i as u32, k * 8 + salt, seed + 11);
+            if h(0) > 0.35 {
+                continue;
+            }
+            let (edge, away) = rim[i];
+            let q = edge + away * (0.3 + 2.4 * h(1) * h(1)) + away.perp() * (h(2) - 0.5);
+            let s = 0.1 + 0.28 * h(3) * h(3);
+            let c = Vec3::new(q.x, height(q), q.y);
+            let tone = [TORN_DARK, TORN, TORN_PALE][(h(4) * 2.99) as usize];
+            let turn = h(5) * std::f32::consts::TAU;
+            let foot = |a: f32| c + Vec3::new((turn + a).cos(), 0.0, (turn + a).sin()) * s;
+            let tip = c + Vec3::new(0.0, s * (0.5 + 0.6 * h(6)), 0.0);
+            for side in 0..4 {
+                let a = side as f32 * std::f32::consts::FRAC_PI_2;
+                let lit = 0.75 + 0.14 * side as f32;
+                let face = [foot(a), foot(a + std::f32::consts::FRAC_PI_2), tip];
+                tris.tri(face, [shaded(tone, lit); 3]);
+            }
+        }
+        // Roots hanging from the turf's lip.
+        for k in 0..3u32 {
+            let h = |salt| hash01(i as u32, k * 8 + salt, seed + 13);
+            if h(0) > 0.33 {
+                continue;
+            }
+            let (a, b) = (point(i, 0), point(i + 1, 0));
+            let away = rim[i].1;
+            let inward = -Vec3::new(away.x, 0.0, away.y);
+            let along = (b - a).normalize_or_zero();
+            let mut at = a.lerp(b, h(1)) + inward * 0.08 - Vec3::Y * 0.1;
+            let long = 0.5 + 2.2 * h(2) * h(2);
+            let mut wide = 0.06 + 0.06 * h(3);
+            let tone = shaded(ROOT, 0.6 + 0.6 * h(4));
+            for part in 0..3 {
+                let kink = along * (h(5 + part) - 0.5) * 0.45 * long;
+                let next = at - Vec3::Y * long / 3.0 + inward * 0.1 + kink;
+                let thin = wide * 0.55;
+                tris.tri(
+                    [at - along * wide, at + along * wide, next + along * thin],
+                    [tone; 3],
+                );
+                tris.tri(
+                    [at - along * wide, next + along * thin, next - along * thin],
+                    [tone; 3],
+                );
+                (at, wide) = (next, thin);
+            }
+        }
         // The floor of the dark: black at the walls, the faint light in the
         // middle.
         let last = RINGS.len() - 1;
-        let deep = RINGS[last].2;
+        let deep = CUT[last];
         let (a, b) = (point(i, last), point(i + 1, last));
         let y = height(middle) - RINGS[last].0;
         let inner = |v: Vec3| {
@@ -255,49 +307,4 @@ pub fn spawn(
             scenery.clone(),
         ));
     }
-}
-
-/// A level sheet of water over a tile near a hole, in cells that can be cut
-/// (`cut_water`), or nothing for a tile nowhere near one.
-pub fn water(t: (i32, i32), surface: f32) -> Option<Mesh> {
-    let size = sim::atlas::TILE_M as f32;
-    let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
-    if edge_off(x0 + size * 0.5, z0 + size * 0.5) > size {
-        return None;
-    }
-    let mut mesh = Mesh::from(Plane3d::default().mesh().size(size, size).subdivisions(15));
-    if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(v)) =
-        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
-    {
-        for p in v {
-            *p = [p[0] + size * 0.5, surface, p[2] + size * 0.5];
-        }
-    }
-    Some(mesh)
-}
-
-/// Take the water's cells that lie over a hole out of a tile's sheet (its
-/// vertices from the tile's corner).
-pub fn cut_water(t: (i32, i32), mesh: &mut Mesh) {
-    let size = sim::atlas::TILE_M as f32;
-    let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
-    let Some(at) = mesh
-        .attribute(Mesh::ATTRIBUTE_POSITION)
-        .and_then(|a| a.as_float3())
-    else {
-        return;
-    };
-    let Some(Indices::U32(indices)) = mesh.indices() else {
-        return;
-    };
-    let kept: Vec<u32> = indices
-        .chunks_exact(3)
-        .filter(|f| {
-            let mid = f.iter().map(|&i| Vec3::from(at[i as usize])).sum::<Vec3>() / 3.0;
-            edge_off(x0 + mid.x, z0 + mid.z) > 0.0
-        })
-        .flatten()
-        .copied()
-        .collect();
-    mesh.insert_indices(Indices::U32(kept));
 }
