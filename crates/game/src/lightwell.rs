@@ -560,20 +560,9 @@ pub fn spawn(
         ))
         .id();
     let (under, top) = (SHELF_UNDER as f32, SHELF_TOP as f32);
-    // The pool is seen from above only; the shaft from outside and inside,
-    // by its faces' own winding (inward), so it is one layer of haze deep
-    // from wherever it is seen, not two.
-    let material = |materials: &mut Materials,
-                    cull: Option<bevy::render::render_resource::Face>| {
-        materials.standard.add(StandardMaterial {
-            base_color: Color::WHITE,
-            unlit: true,
-            alpha_mode: AlphaMode::Add,
-            cull_mode: cull,
-            double_sided: cull.is_none(),
-            ..default()
-        })
-    };
+    // The shaft is seen from outside and inside, by its faces' own winding
+    // (inward), so it is one layer of haze deep from wherever it is seen,
+    // not two.
     // Everything is built in world coordinates and moved into the box's own.
     let local = Transform::from_translation(-centre);
     // Index 1 is the great fall's hole (`look::lightwell::holes`): its pool

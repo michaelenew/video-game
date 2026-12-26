@@ -1232,8 +1232,8 @@ mod tests {
             .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
             .expect("the box the lid is built in");
         let size = at(carrier.max) - at(carrier.min);
-        let (body, growth, _) =
-            build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
+        let (body, growth) =
+            build_parts(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
         println!("the roof made in {:?}", begun.elapsed());
         count(&body, "the lid");
         count(&growth.expect("what grows"), "the lid's growth");
@@ -1275,8 +1275,7 @@ mod tests {
             .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
             .expect("the box the lid is built in");
         let size = at(carrier.max) - at(carrier.min);
-        let (body, _, _) =
-            build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
+        let (body, _) = build_parts(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
         meshes.push((super::super::lid::origin(size), body));
         let mut out = Vec::new();
         for (origin, mesh) in &meshes {

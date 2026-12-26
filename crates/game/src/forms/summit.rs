@@ -59,16 +59,6 @@ const SUMMIT: [f32; 2] = [-28.0, 558.0];
 /// The two places the near trees must leave the mountain seen from: beside
 /// the exit and at the spur's tip.
 const VIEWS: [[f32; 2]; 2] = [[-33.5, 572.0], [-11.2, 536.2]];
-/// The mountain's south and north shoulders, the ends of what is framed.
-const FRAME: [[f32; 2]; 2] = [[-380.0, 462.0], [-376.0, 650.0]];
-/// Past this from [`SUMMIT`] a rim tree is a speck.
-const NEAR_TREES: f32 = 230.0;
-
-/// Is a rim tree here one a body stands next to: by the walk, or by the new
-/// hole over the Lip?
-pub(super) fn by_a_walk(x: f32, z: f32) -> bool {
-    (x - SUMMIT[0]).hypot(z - SUMMIT[1]) < NEAR_TREES || (x + 20.0).hypot(z - 110.0) < 110.0
-}
 
 /// A point of `look::lightwell`'s two holes' outlines, how far, metres.
 fn to_a_hole(x: f32, z: f32) -> f32 {
@@ -83,6 +73,7 @@ pub(super) struct Top {
 }
 
 impl Top {
+    #[cfg(test)]
     pub(super) fn new() -> Top {
         Top::of(TOP)
     }
@@ -125,15 +116,7 @@ impl Top {
         k > 0 && k < self.z.len() && self.spans[k - 1].iter().any(|s| x >= s[0] && x <= s[1])
     }
 
-    /// Is it solid here and `r` metres every way?
-    fn solid_round(&self, x: f32, z: f32, r: f32) -> bool {
-        self.solid(x, z)
-            && self.solid(x - r, z)
-            && self.solid(x + r, z)
-            && self.solid(x, z - r)
-            && self.solid(x, z + r)
-    }
-
+    #[cfg(test)]
     /// The rectangles of the ground within `x` and `z`, cut at every `step`.
     fn rects(&self, x: [f32; 2], z: [f32; 2], step: f32, mut f: impl FnMut([f32; 2], [f32; 2])) {
         let cuts = |lo: f32, hi: f32| {
@@ -171,6 +154,7 @@ impl Top {
         }
     }
 
+    #[cfg(test)]
     /// **The open edges** near the two holes: each a segment on the ground and
     /// the way out of the solid.
     pub(super) fn edges(&self) -> Vec<([f32; 2], [f32; 2], [f32; 2])> {
@@ -275,319 +259,6 @@ pub(super) fn ground_at(x: f32, z: f32) -> Ground {
     }
 }
 
-/// How fine a tile of the ground is cut, by how near it is to where a body
-/// sees it from.
-pub(super) fn step_for(x: f32, z: f32) -> f32 {
-    let d = (x - SUMMIT[0])
-        .hypot(z - SUMMIT[1])
-        .min((x + 34.0).hypot(z - 75.0));
-    match d {
-        d if d < 110.0 => 2.0,
-        d if d < 220.0 => 4.0,
-        d if d < 500.0 => 16.0,
-        _ => 64.0,
-    }
-}
-
-/// A side of a tile of the ground.
-const TILE: f32 = 64.0;
-
-/// **The colour the ground is drawn in at a point**: not the colour worked out
-/// there, but what its mesh shows between the corners of the cell the point is
-/// in, which far off are metres apart. What lies on the ground and is to fade
-/// into it asks this.
-pub(super) fn drawn_ground(p: &Palette, x: f32, z: f32) -> [f32; 3] {
-    let mid = |v: f32| (v / TILE).floor() * TILE + TILE * 0.5;
-    let step = step_for(mid(x), mid(z));
-    let lo = |v: f32| (v / step).floor() * step;
-    let (x0, z0) = (lo(x), lo(z));
-    let (u, v) = ((x - x0) / step, (z - z0) / step);
-    let at = |dx: f32, dz: f32| look::summit::ground(p, ground_at(x0 + dx * step, z0 + dz * step));
-    // The mesh's own two triangles: (0,0) (1,0) (1,1) and (0,0) (1,1) (0,1).
-    let (a, c) = (at(0.0, 0.0), at(1.0, 1.0));
-    let (b, s, t) = if u >= v {
-        (at(1.0, 0.0), u, v)
-    } else {
-        (at(0.0, 1.0), v, u)
-    };
-    std::array::from_fn(|i| a[i] * (1.0 - s) + b[i] * (s - t) + c[i] * t)
-}
-
-/// **The ground of the lid's top**, and its broken lip round the holes, into
-/// `kit`, `o` the mesh's own origin.
-pub(super) fn ground(kit: &mut Kit, lip: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
-    let half = sim::underfall::layout::SHELF_HALF as f32;
-    // No box tops out where the grass used to be drawn: nothing to cover.
-    if top.z.len() < 2 {
-        return;
-    }
-    let (z_lo, z_hi) = (top.z[0], top.z[top.z.len() - 1]);
-    let y = TOP - o.y;
-    let col = |x: f32, z: f32| look::summit::ground(p, ground_at(x, z));
-    let mut tz = (z_lo / TILE).floor() * TILE;
-    while tz < z_hi {
-        let mut tx = (-half / TILE).floor() * TILE;
-        while tx < half {
-            let step = step_for(tx + TILE * 0.5, tz + TILE * 0.5);
-            // A corner is one vertex for all the rectangles that meet at it:
-            // a quarter of the vertices, and of the colour worked out.
-            let mut seen = std::collections::HashMap::<(u32, u32), u32>::new();
-            top.rects([tx, tx + TILE], [tz, tz + TILE], step, |x, z| {
-                let at = [(x[0], z[0]), (x[1], z[0]), (x[1], z[1]), (x[0], z[1])];
-                let ids = at.map(|(x, z)| {
-                    *seen.entry((x.to_bits(), z.to_bits())).or_insert_with(|| {
-                        kit.vert(Vec3::new(x - o.x, y, z - o.z), Vec3::Y, col(x, z), 1.0)
-                    })
-                });
-                kit.tri(ids[0], ids[1], ids[2]);
-                kit.tri(ids[0], ids[2], ids[3]);
-            });
-            tx += TILE;
-        }
-        tz += TILE;
-    }
-    super::climb::way(kit, o, p);
-    // ---- The lip: rock going down from the very edge, cut back ------------
-    // Into `lip`, which is drawn from below too: it closes the top of the
-    // throat.
-    for (a, b, n) in top.edges() {
-        // The great fall's hole has its own lip, down to its wall.
-        if super::fallwall::lip(lip, p, a, b, n, o) {
-            continue;
-        }
-        let row = |q: [f32; 2], j: usize| {
-            let h = |salt: u32| vnoise(11, q[0] / 2.3 + q[1] / 3.1, j as f32 * 7.3, salt);
-            let (drop, back) = match j {
-                0 => (0.0, 0.0),
-                1 => (0.3 + 1.3 * h(210), 0.25 * h(213)),
-                _ => (2.5 + 3.5 * h(211), 0.3 + 1.6 * h(212)),
-            };
-            Vec3::new(q[0] - n[0] * back - o.x, y - drop, q[1] - n[1] * back - o.z)
-        };
-        let out = Vec3::new(n[0], 0.15, n[1]);
-        let k = hash01(13, (a[0] * 7.0) as i32 as u32, (a[1] * 7.0) as i32 as u32);
-        for j in 0..2 {
-            let rgb = if j == 0 {
-                look::summit::rock(p, 0.3 + 0.45 * k)
-            } else {
-                look::summit::rock(p, 0.05 + 0.35 * k)
-            };
-            lip.poly(
-                &[row(a, j), row(b, j), row(b, j + 1), row(a, j + 1)],
-                out,
-                rgb,
-            );
-        }
-    }
-}
-
-/// **The ground's underside by the holes**, dark, into the lid's own body:
-/// the throat's slabs have slits between them, and with the ground not drawn
-/// from below the sky showed through.
-pub(super) fn backing(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
-    // Just under the ground, so its edge does not stand out of the lip.
-    let y = TOP - o.y - 0.02;
-    let dark = look::summit::rock(p, 0.0).map(|v| v * 0.45);
-    for (x, z) in [
-        ([-90.0f32, 80.0f32], [470.0f32, 620.0f32]),
-        ([-120.0, 50.0], [40.0, 130.0]),
-    ] {
-        top.rects(x, z, 16.0, |x, z| {
-            let q = [(x[0], z[0]), (x[1], z[0]), (x[1], z[1]), (x[0], z[1])]
-                .map(|(x, z)| Vec3::new(x - o.x, y, z - o.z));
-            kit.poly(&q, -Vec3::Y, dark);
-        });
-    }
-}
-
-/// **Tufts and loose stones** by the walk: low enough to be walked through.
-pub(super) fn scatter(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
-    let y = TOP - o.y;
-    const STEP: f32 = 1.8;
-    let (x0, z0) = (-140.0f32, 440.0f32);
-    for j in 0..110u32 {
-        for i in 0..100u32 {
-            let h = |salt: u32| hash01(17, i * 1009 + j, salt);
-            let x = x0 + (i as f32 + h(1)) * STEP;
-            let z = z0 + (j as f32 + h(2)) * STEP;
-            if !top.solid_round(x, z, 0.5) {
-                continue;
-            }
-            // Thinner away from the walk.
-            let far = (x - SUMMIT[0]).hypot(z - SUMMIT[1]);
-            if h(3) < smooth((far - 45.0) / 50.0) {
-                continue;
-            }
-            let g = ground_at(x, z);
-            let turf = look::summit::turfness(g);
-            let base = Vec3::new(x - o.x, y, z - o.z);
-            if turf > 0.55 && h(4) < 0.5 {
-                let tall = 0.12 + 0.28 * h(5) * h(5);
-                let dry = (g.broad - 0.45) * 2.5 + 0.4 * (h(6) - 0.5);
-                for k in 0..4u32 {
-                    let a = std::f32::consts::TAU * (k as f32 + h(7)) / 4.0;
-                    let out = Vec3::new(a.cos(), 0.0, a.sin());
-                    let side = Vec3::new(-out.z, 0.0, out.x) * 0.045;
-                    let foot = base + out * 0.07;
-                    let tip = base + out * (0.12 + 0.2 * h(8 + k)) + Vec3::Y * tall;
-                    for face in [out, -out] {
-                        kit.poly_lit(
-                            &[foot - side, foot + side, tip],
-                            face,
-                            Vec3::Y,
-                            look::summit::blade(p, dry, k % 2 == 0),
-                        );
-                    }
-                }
-            } else if turf < 0.5 && h(9) < 0.3 {
-                let r = 0.1 + 0.4 * h(10) * h(10);
-                let tall = r * (0.35 + 0.35 * h(11));
-                let ring: [Vec3; 5] = std::array::from_fn(|k| {
-                    let a = std::f32::consts::TAU * (k as f32 + 0.7 * h(12 + k as u32)) / 5.0;
-                    base + Vec3::new(a.cos(), 0.0, a.sin()) * r * (0.7 + 0.6 * h(20 + k as u32))
-                });
-                let apex = base + Vec3::new(r * (h(30) - 0.5), tall, r * (h(31) - 0.5));
-                for k in 0..5 {
-                    let (a, b) = (ring[k], ring[(k + 1) % 5]);
-                    let out = (a + b) * 0.5 - base + Vec3::Y * r;
-                    kit.poly(&[a, b, apex], out, look::summit::pebble(p, h(32)));
-                }
-            }
-        }
-    }
-}
-
-/// Is a point in the way of the mountain, seen from the exit or the spur?
-pub(super) fn in_the_view(x: f32, z: f32) -> bool {
-    VIEWS.iter().any(|v| {
-        let bearing = |q: [f32; 2]| (q[1] - v[1]).atan2(v[0] - q[0]);
-        let (lo, hi) = (bearing(FRAME[0]), bearing(FRAME[1]));
-        let a = bearing([x, z]);
-        a > lo.min(hi) && a < lo.max(hi)
-    })
-}
-
-/// **Does anything of the Shelf's stand within `r` metres** of a point of
-/// the lid: a tumble rock, a hummock, a slab, the peg? No tree is drawn
-/// through one. (Its mountain is the boxes too, and takes no tree either.)
-pub(super) fn shelf_stands(x: f32, z: f32, r: f32) -> bool {
-    static FEET: std::sync::OnceLock<Vec<[f32; 4]>> = std::sync::OnceLock::new();
-    let feet = FEET.get_or_init(|| {
-        let f = |v: sim::Fx| v.to_f32_for_render();
-        let mut out = Vec::new();
-        for (_, part) in sim::shelf::parts() {
-            let moving = part.drifts.iter().map(|d| d.solid);
-            for s in part.solids.iter().copied().chain(moving) {
-                out.push([f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z)]);
-            }
-        }
-        out
-    });
-    feet.iter()
-        .any(|b| x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r)
-}
-
-/// **What a near rim tree is to be** at a point: its height, or nothing where
-/// no tree may stand (over a hole, on the walk, in a rock, or hiding the
-/// mountain). `k` is the tree's own number, 0..1.
-pub(super) fn near_tree(top: &Top, x: f32, z: f32, k: f32) -> Option<f32> {
-    if !top.solid_round(x, z, 2.5) || to_a_hole(x, z) < 4.0 || shelf_stands(x, z, 3.0) {
-        return None;
-    }
-    if WAY
-        .windows(2)
-        .any(|w| to_segment([x, z], cm(w[0]), cm(w[1])) < 9.0)
-    {
-        return None;
-    }
-    if boulders().any(|r| {
-        (x - r.x as f32 / 100.0).hypot(z - r.z as f32 / 100.0) < r.low as f32 / 100.0 + 2.0
-    }) {
-        return None;
-    }
-    if in_the_view(x, z) {
-        // Only scrub, and little of it.
-        return (k < 0.18).then_some(0.7 + 4.0 * k);
-    }
-    (k < 0.7).then_some(3.5 + 8.0 * k * k)
-}
-
-/// **A mountain pine**: a bent trunk and ragged skirts of needles, each skirt
-/// a ring of boughs of its own length, dark under and paler on top. Made to be
-/// stood next to.
-pub(super) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: &Palette) {
-    let k = |a: u32, b: u32| hash01(seed, a, 220 + b);
-    let tone = k(0, 0);
-    let top = |f: f32| base + lean * f * f + Vec3::Y * h * f;
-    let r0 = 0.05 + h * 0.028;
-    let mid = top(0.45) + Vec3::new(k(0, 1) - 0.5, 0.0, k(0, 2) - 0.5) * h * 0.05;
-    let bark = look::summit::bark(p, k(0, 3));
-    kit.tube(
-        base - Vec3::Y * 0.2,
-        mid,
-        r0 * 1.25,
-        r0 * 0.7,
-        7,
-        bark,
-        None,
-    );
-    kit.tube(mid, top(0.9), r0 * 0.7, r0 * 0.2, 5, bark, None);
-    let skirts = (3.0 + h * 0.55) as u32;
-    let wide = h * (0.2 + 0.1 * k(0, 4));
-    for s in 0..skirts {
-        let f = s as f32 / skirts as f32;
-        let at = 0.2 + 0.76 * f;
-        let reach = wide * (1.0 - 0.82 * f) * (0.8 + 0.4 * k(s, 5));
-        let crown = top(at + 0.62 / skirts as f32 + 0.04);
-        let mid = top(at);
-        let boughs = 7 + (3.0 * (1.0 - f)) as u32;
-        let turn = k(s, 6) * std::f32::consts::TAU;
-        let bough = |b: u32, long: f32| {
-            let a = turn + std::f32::consts::TAU * b as f32 / (boughs * 2) as f32;
-            let droop = 0.1 + 0.22 * k(s * 31 + b, 7);
-            mid + Vec3::new(a.cos(), -droop, a.sin()) * reach * long
-        };
-        for b in 0..boughs * 2 {
-            // Points and notches by turns, none the same length.
-            let long = |b: u32| {
-                let b = b % (boughs * 2);
-                let j = k(s * 31 + b, 8);
-                if b % 2 == 0 {
-                    0.85 + 0.4 * j
-                } else {
-                    0.45 + 0.25 * j
-                }
-            };
-            let (a, c) = (bough(b, long(b)), bough(b + 1, long(b + 1)));
-            let out = (a + c) * 0.5 - mid;
-            let shade = k(s * 31 + b, 9);
-            kit.poly(
-                &[crown, a, c],
-                out + Vec3::Y * reach,
-                look::summit::needle(p, 0.45 + 0.55 * shade, tone),
-            );
-            kit.poly(
-                &[mid - Vec3::Y * reach * 0.05, a, c],
-                -Vec3::Y,
-                look::summit::needle(p, 0.05 + 0.15 * shade, tone),
-            );
-        }
-    }
-    let tip = top(1.0) + Vec3::Y * h * 0.04;
-    for b in 0..4u32 {
-        let ring = |b: u32| {
-            let a = std::f32::consts::TAU * b as f32 / 4.0;
-            top(0.9) + Vec3::new(a.cos(), 0.0, a.sin()) * wide * 0.14
-        };
-        let (a, c) = (ring(b), ring(b + 1));
-        kit.poly(
-            &[tip, a, c],
-            (a + c) * 0.5 - top(0.9) + Vec3::Y * 0.3,
-            look::summit::needle(p, 0.7, tone),
-        );
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Seen only from above
 
@@ -599,8 +270,8 @@ pub(super) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: 
 #[derive(Component)]
 pub struct OnTheLid(pub f32);
 
-/// **The lid drawn**: its underside and face, what hangs and grows, and the
-/// third mesh, hidden until the camera is over the underside. `middle` is the
+/// **The lid drawn**: its underside and face, and what hangs from them. What
+/// lies over it is the bowl's ground (`sim::underfall::bowl`). `middle` is the
 /// box's, about the map's origin.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_lid(
@@ -617,9 +288,8 @@ pub fn draw_lid(
     let max = Vec3::new(f(solid.max.x), f(solid.max.y), f(solid.max.z)) - offset;
     let (size, at) = (max - min, (min + max) * 0.5);
     let seed = super::seed_of(at, size);
-    let (body, relief, above) =
-        super::build_all(super::Form::Lid, size, seed, solid.material, p, true)
-            .expect("the lid is a form");
+    let (body, relief) = super::build_parts(super::Form::Lid, size, seed, solid.material, p, true)
+        .expect("the lid is a form");
     let lid = crate::arenas::put(
         commands,
         under,
@@ -643,9 +313,6 @@ pub fn draw_lid(
     if let Some(relief) = relief {
         child(relief);
     }
-    // What was drawn of the lid's top is the bowl's ground now
-    // (`sim::underfall::bowl`): the roof ends under it and is not dressed.
-    drop(above);
     lid
 }
 
@@ -1583,24 +1250,5 @@ mod tests {
         assert!(shown > 300, "{shown}");
         assert!(over < 0.05, "{over} m outside the solid");
         assert!(short < 0.6, "{short} m inside the solid");
-    }
-
-    /// No tree stands over air, on the walk, or tall between the exit and the
-    /// mountain.
-    #[test]
-    fn the_near_trees_leave_the_mountain_seen() {
-        let top = Top::new();
-        assert!(in_the_view(-100.0, 560.0));
-        assert!(!in_the_view(-40.0, 500.0));
-        for i in 0..200 {
-            for j in 0..200 {
-                let (x, z) = (-150.0 + i as f32 * 0.9, 460.0 + j as f32 * 0.9);
-                let k = hash01(9, i, j);
-                if let Some(h) = near_tree(&top, x, z, k) {
-                    assert!(top.solid(x, z));
-                    assert!(h < 2.0 || !in_the_view(x, z), "{h} m at ({x}, {z})");
-                }
-            }
-        }
     }
 }

@@ -167,14 +167,7 @@ pub(super) fn under() -> Vec<super::pitroof::Over> {
         .collect()
 }
 
-pub(super) fn lid(
-    kit: &mut Kit,
-    growth: &mut Kit,
-    above: &mut Kit,
-    size: Vec3,
-    seed: u32,
-    p: &Palette,
-) {
+pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let s = seed % 977;
     let o = origin(size);
     let h = (ROOF_TOP - SHELF_UNDER) as f32 * 0.5;
@@ -316,7 +309,7 @@ pub(super) fn lid(
 
     // ---- Heights ------------------------------------------------------------
     // Where the top is solid: the ground is drawn there and nowhere else.
-    let ground = summit::Top::new();
+    let ground = summit::Top::of(ROOF_TOP as f32);
     // The underside is the pit's one surface (`forms::pitroof`), and the
     // face's foot stands a hair above it.
     let foot = |x: f32, z: f32| {
@@ -411,29 +404,11 @@ pub(super) fn lid(
     }
 
     // ---- What grows -----------------------------------------------------------
-    // **A canopy, not a row of trees**: hundreds of small trees, 10 to 20 m,
-    // along the rim and back over the top, so that from the Lip -- a hundred
-    // metres under them -- each is a speck and the lid is the size it is.
     // Under the edge, only by a hole: a few short roots and a rope of water.
-    let bark = p.rent_bark();
-    // A far stand of the same pines, with the air over it.
-    let far_leaf = |up: f32, k: f32| {
-        p.hazed(
-            look::summit::needle(p, up, k),
-            look::skies::of(ArenaId::UNDERFALL).resolved().horizon,
-            0.3,
-        )
-    };
     let root = look::growth::root(p.soil());
     let drip = p.drip();
     // Land, and not the rent (a point in the rent is air).
     let on_lid = |x: f32, z: f32| depth_in(&outline, x, z) < -1.0;
-    // Where the water leaves, nothing grows.
-    let in_notch = |x: f32, z: f32| {
-        rent::FALLS.iter().any(|f| {
-            x > f.x[0] as f32 - 10.0 && x < f.x[1] as f32 + 10.0 && z > f.tip as f32 - 26.0
-        })
-    };
     let mut d = 0u32;
     for side in sides.iter().filter(|s| s.rent) {
         let (pa, pb) = (grid[side.a].at, grid[side.b].at);
@@ -445,87 +420,6 @@ pub(super) fn lid(
             let (x, z) = (pa[0] + (pb[0] - pa[0]) * f, pa[1] + (pb[1] - pa[1]) * f);
             let k = |salt: u32| hash01(s, d, 100 + salt);
             let gap = 1.8 + 2.4 * k(0);
-            let toward = Vec3::new(out[0], 0.0, out[1]);
-            // The top's lip, and `w` metres back into the land from it.
-            let rim = LEAN + LIP;
-            let back = |w: f32| (x - out[0] * (w - rim), z - out[1] * (w - rim));
-            let at = |w: f32, y: f32| {
-                let (bx, bz) = back(w);
-                local(bx, y, bz)
-            };
-            if !in_notch(x, z) {
-                // Clumps: the canopy is taller in places, and has gaps.
-                let clump = 0.7 + 0.6 * vnoise(s, x / 28.0, z / 28.0, 120);
-                let sapling =
-                    |kit: &mut Kit, above: &mut Kit, w: f32, du: f32, salt: u32, lean_k: f32| {
-                        let j = |n: u32| hash01(s ^ salt, d, 130 + n);
-                        let (bx, bz) = back(w);
-                        let (tx, tz) = (bx + du, bz);
-                        // By the walk the rim's trees are stood next to: smaller,
-                        // fewer, made to be looked at, and clear of the view.
-                        if summit::by_a_walk(tx, tz) {
-                            if let Some(tall) = summit::near_tree(&ground, tx, tz, j(0)) {
-                                summit::pine(
-                                    above,
-                                    local(tx, h, tz),
-                                    tall,
-                                    toward * tall * lean_k * j(5),
-                                    s ^ salt ^ d.wrapping_mul(97),
-                                    p,
-                                );
-                            }
-                            return;
-                        }
-                        if j(0) < 0.14
-                            || !on_lid(tx, tz)
-                            || !ground.solid(tx, tz)
-                            || summit::shelf_stands(tx, tz, 5.0)
-                        {
-                            return;
-                        }
-                        let height = (10.0 + 10.0 * j(1)) * clump;
-                        sapling_tree(
-                            kit,
-                            local(bx + du, h - 1.0, bz),
-                            height,
-                            true,
-                            toward * height * lean_k * j(5),
-                            s ^ salt ^ d.wrapping_mul(97),
-                            bark,
-                            far_leaf(j(3), j(4)),
-                        );
-                    };
-                // The rim itself, leaning out over the rent.
-                sapling(growth, above, 0.5 + 4.0 * k(1), 0.0, 1, 0.3);
-                // And the ranks behind, thinner as they go back.
-                for r in 0..3u32 {
-                    if k(2 + r) < 0.75 - 0.15 * r as f32 {
-                        sapling(
-                            growth,
-                            above,
-                            5.0 + (6.0 + 9.0 * k(8 + r)) * (r as f32 + 1.0),
-                            3.0 * (k(5 + r) - 0.5),
-                            2 + r,
-                            0.05,
-                        );
-                    }
-                }
-                // Scrub on the lip, and leaves over it, away from the walk.
-                let rad = 0.8 + 1.2 * k(9);
-                let (bx, bz) = back(0.6);
-                if !summit::by_a_walk(bx, bz)
-                    && ground.solid(bx, bz)
-                    && !summit::shelf_stands(bx, bz, 3.0)
-                {
-                    crown_lo(
-                        growth,
-                        at(0.6, h + rad * 0.3),
-                        Vec3::new(rad * 1.5, rad, rad * 1.5),
-                        s ^ d,
-                        far_leaf(0.7, k(10)),
-                    );
-                }
-            }
             // **A few short strands where the rim is a hole's edge**, under
             // the pines that stand there, and nowhere else: a fringe the
             // whole way round, one thickness apart, read as trimming. What
@@ -568,11 +462,9 @@ pub(super) fn lid(
     }
 
     // The air between the first look and what it sees of the lid: its face
-    // and what hangs under it. What stands on top is seen from the top, and
-    // takes only the scene's own fog.
+    // and what hangs under it.
     let horizon = look::tint::linear(look::skies::of(ArenaId::UNDERFALL).resolved().horizon);
     growth.lift_normals(0, 0.4);
-    above.lift_normals(0, 0.4);
     for (k, from, take) in [
         (&mut *kit, under_end, 1.0),
         (&mut *growth, 0, look::growth::GROWTH_HAZE),
@@ -596,9 +488,6 @@ pub(super) fn lid(
     // lid's mesh, which is always drawn.
     super::pitcrack::cracks(growth, p, o);
     super::pitcrack::lips(growth, p, o);
-    summit::ground(above, kit, &ground, o, p);
-    summit::scatter(above, &ground, o, p);
-    summit::backing(kit, &ground, o, p);
     super::fallwall::wall(kit, p, o);
     kit.weld(0);
     growth.weld(0);
