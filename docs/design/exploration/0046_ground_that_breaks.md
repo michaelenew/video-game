@@ -15,7 +15,7 @@
 | Thing | Where | Bytes |
 | --- | --- | --- |
 | A live burrower's path: start, frame, and for every 6 m a heading and a speed-and-size | the `World` snapshot | about 144 for 64 points (384 m) |
-| A scripted path (the intro's trail and long body) | a table in the code, and the frame it began | 8 |
+| A scripted path (the intro's trail and long body) | a table in the code; how far the animal has come along it is the animal's; the ground keeps when each of the last 16 steps was passed, since it may stop | about 16 |
 | Plates, tilts, clods, trees, the hole | worked out | 0 |
 | Which plate a spot is on, and how it stands to the path | outside the snapshot, a memory that can only save time | 0 |
 
@@ -100,7 +100,7 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - **Standing on it.** Plates tilted 25 degrees with steps between them may be miserable to fight on. Only playing it will say; the tilt and knock are knobs.
 - **Pockets.** Tilted plates can make a hole nobody can climb out of. The flood tests that check the pit must run on broken ground too.
 - **A path that crosses itself.** The first pass wins. A second pass over the same ground lifts nothing there.
-- **Its speed.** The film's long body comes up at up to 359 m/s; at that pace whole plates are thrown, not lifted. I assume the real one is slower.
+- **Its speed.** A plate stays on the back under it if one place takes longer than about root(6 x height / 26) seconds to rise: 1 s for 4 m, 1.9 s for 15 m. Quicker, it is thrown and a furrow is left. So the front of a rising body may run fast as long as each place comes up slowly.
 - **Creatures' feet** on steps of a metre or more have not been tried.
 
 ## The order, if agreed
