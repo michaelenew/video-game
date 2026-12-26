@@ -89,28 +89,22 @@ pub const TOWERS: [Tower; 8] = [
 /// The broken tower's stumps: `(along from its middle, half, height)`.
 pub const STUMPS: [(i32, i32, i32); 2] = [(-400, 280, 3100), (380, 220, 2800)];
 
-/// **Buttresses**, between the towers: `(run, x, top)`.
-pub const BUTTRESSES: [(usize, i32, i32); 17] = [
-    (0, -13800, 2000),
-    (1, -12400, 2000),
-    (1, -10300, 2000),
-    (2, -9300, 2100),
-    (2, -8500, 2100),
-    (2, -3900, 2100),
-    (3, -2300, 2200),
-    (3, 300, 2400),
-    (4, 2000, 1800),
-    (4, 2800, 1800),
-    (4, 4800, 1800),
-    (4, 5600, 1800),
-    (5, 6800, 2000),
-    (5, 9300, 2000),
-    (6, 11300, 2000),
-    (6, 13900, 2000),
-    (6, 14500, 2000),
+/// **Buttresses**, between the towers, `(run, x)`: broad, stepped, leaning
+/// back into the wall.
+pub const BUTTRESSES: [(usize, i32); 10] = [
+    (0, -13200),
+    (2, -9400),
+    (3, -2800),
+    (3, 500),
+    (4, 2100),
+    (4, 5300),
+    (5, 6600),
+    (5, 9700),
+    (6, 11000),
+    (6, 14200),
 ];
-/// Half a buttress's width, and how far it stands out.
-pub const BUTTRESS: (i32, i32) = (120, 180);
+/// A buttress's steps, `(half width, how far out, how high)`.
+pub const BUTTRESS: [(i32, i32, i32); 3] = [(380, 520, 700), (350, 370, 1200), (320, 220, 1700)];
 
 /// How far under the floor the masonry starts, so the land never shows a gap.
 const FOOT: i32 = -300;
@@ -237,11 +231,13 @@ pub(crate) fn put(out: &mut Vec<Solid>) {
             }
         }
     }
-    for (k, x, top) in BUTTRESSES {
+    for (k, x) in BUTTRESSES {
         let line = Line::of(&RUNS[k]);
         let t = line.t_at(x);
-        let half = cm(BUTTRESS.0);
-        out.push(line.solid((t.sub(half), t.add(half)), (0, BUTTRESS.1), (FOOT, top), Stone));
+        for (half, proud, top) in BUTTRESS {
+            let half = cm(half);
+            out.push(line.solid((t.sub(half), t.add(half)), (0, proud), (FOOT, top), Stone));
+        }
     }
 }
 

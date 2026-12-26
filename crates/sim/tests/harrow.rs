@@ -96,9 +96,9 @@ fn walk(w: &mut World, line: &[P]) -> Result<u32, String> {
 
 #[test]
 fn every_mover_walks_the_camp() {
-    let arrive = (-96.0, 38.0);
+    let arrive = (-70.0, 34.0);
     let legs: [(&str, &[P]); 6] = [
-        ("road to the gate", &[(-72.0, 15.0), (-62.0, -4.0), (-62.0, -36.0)]),
+        ("road to the gate", &[(-62.0, 8.0), (-62.0, -36.0)]),
         ("to the camp", &[(-57.0, -8.0), (-46.0, -7.0)]),
         ("to the start", &[(-34.0, -1.0), (-23.0, 0.0)]),
         ("to the yard's end", &[(28.0, 0.0)]),
@@ -108,7 +108,7 @@ fn every_mover_walks_the_camp() {
         ),
         (
             "and back to the road",
-            &[(-20.0, 35.0), (-33.0, 24.0), (-57.0, 8.0), (-72.0, 15.0), (-96.0, 38.0)],
+            &[(-20.0, 35.0), (-33.0, 24.0), (-57.0, 20.0), (-70.0, 34.0)],
         ),
     ];
     let mut failed = Vec::new();
@@ -328,4 +328,32 @@ fn what_it_costs() {
             );
         }
     }
+}
+
+/// **The sky from the start line**: east and south-east, nothing of the land
+/// stands higher than takes the top third of the screen (the eye behind the
+/// start, the game's 58 degrees of view, the look a little up).
+#[test]
+fn the_sky_is_seen_from_the_start_line() {
+    let atlas = sim::atlas::of(sim::arena::ArenaId::YARD);
+    let land = atlas.land.as_ref().expect("the camp has land");
+    let eye: (f64, f64, f64) = (-28.0, 4.0, 0.0);
+    let mut too_high = Vec::new();
+    for bearing in (-24..=48).step_by(6) {
+        let (s, c) = f64::from(bearing).to_radians().sin_cos();
+        let mut top: (f64, f64) = (-90.0, 0.0);
+        for n in 1..450 {
+            let r = f64::from(n) * 2.0;
+            let h = f(land.height(q(eye.0 + c * r), q(eye.2 + s * r)));
+            let up = ((h - eye.1) / r).atan().to_degrees();
+            if up > top.0 {
+                top = (up, r);
+            }
+        }
+        println!("bearing {bearing}: the land to {:.1} degrees, {} m off", top.0, top.1);
+        if top.0 > 12.5 {
+            too_high.push((bearing, top));
+        }
+    }
+    assert!(too_high.is_empty(), "{too_high:?}");
 }

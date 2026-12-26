@@ -29,13 +29,43 @@ pub const FIELD: [(i32, i32, i32); 4] = [
     (5000, 3500, 4200),
 ];
 
+/// **The country beyond the ridges**, a ring of points each this wide
+/// ([`OUTER_HALF`]), low: the ridge's crest is where its rise meets the
+/// floor's, so the gap between the two is its height -- wide behind the city
+/// and at the wall's ends, narrow east and south where the start line looks,
+/// with a saddle, and uneven everywhere. Wide enough that nothing past it
+/// stands in the sky. It is not walked: the edge closes it.
+pub const OUTER: [(i32, i32); 19] = [
+    (42333, -29042),
+    (42755, -16082),
+    (42956, -5927),
+    (42720, 2000),
+    (43728, 11720),
+    (37388, 20367),
+    (34551, 28556),
+    (27984, 35300),
+    (17586, 38837),
+    (8112, 42558),
+    (-2000, 41200),
+    (-12612, 41603),
+    (-21905, 36476),
+    (-31918, 31918),
+    (-39490, 23645),
+    (-45496, 13655),
+    (-50600, 2000),
+    (-50615, -11026),
+    (-48142, -24640),
+];
+pub const OUTER_HALF: i32 = 27000;
+const OUTER_UP: i32 = 200;
+
 /// **The road**, from the gate west and over the saddle, `(x, z, y, half)`.
 /// Its last forty metres run straight at the doors.
 pub const ROAD: [(i32, i32, i32, i32); 9] = [
     (-6200, -4400, FLOOR, 500),
-    (-6200, -400, FLOOR, 400),
-    (-7200, 1500, FLOOR, 400),
-    (-9600, 3800, FLOOR, 400),
+    (-6200, 800, FLOOR, 400),
+    (-7000, 3400, FLOOR, 400),
+    (-9600, 4000, FLOOR, 400),
     (-13000, 5200, 150, 400),
     (-15800, 5600, 500, 500),
     (-17800, 5800, 800, 500),
@@ -70,10 +100,15 @@ pub const SHORE: [(i32, i32, i32, i32); 3] = [
     (5000, 6200, -300, 600),
 ];
 
-/// **The mounds**: soft rises in the field (all walkable), and the uneven
+/// **The mounds**: soft rises in the field and the green hills between the
+/// yard and the ridges (all walkable), and the uneven
 /// ground between the yard's fence and the wall's foot.
-pub const MOUNDS: [Mound; 9] = [
-    mound(7000, 4000, 4000, 250),
+pub const MOUNDS: [Mound; 13] = [
+    mound(7200, 3000, 3400, 550),
+    mound(7200, -800, 2600, 450),
+    mound(-6000, 9800, 2800, 600),
+    mound(1500, 10000, 2600, 650),
+    mound(-11000, 8500, 2500, 500),
     mound(-2000, 4800, 3000, 160),
     mound(-10500, -500, 3800, 220),
     mound(8800, -1500, 4500, 400),
@@ -118,6 +153,14 @@ pub fn land() -> Land {
         &[
             floor(&WALL_STRIP),
             floor(&FIELD),
+            way(
+                OUTER
+                    .iter()
+                    .map(|&(x, z)| at(x, z, OUTER_UP, OUTER_HALF))
+                    .collect(),
+                false,
+                None,
+            ),
             bed(&ROAD, true, None),
             bed(&SHORE, false, None),
             bed(&STREAM, false, Some(STREAM_DEPTH)),

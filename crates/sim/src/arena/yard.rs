@@ -17,7 +17,7 @@
 use super::{Arena, ArenaId, Bounds, Mark, Material, Solid, Spawns};
 use crate::harrow::{Kind, Row};
 
-use Material::{Ground, Rock, Stone, Wood};
+use Material::{Ground, Rock, Wood};
 
 pub static ARENA: Arena = Arena {
     id: ArenaId::YARD,
@@ -39,18 +39,12 @@ pub static ARENA: Arena = Arena {
     rim: None,
 };
 
-/// **The yard's own things**, each with what it is. The fence's inner faces
-/// are where the old stone edge's were; its west end is open, toward the camp.
-pub const ROWS: [Row; 14] = [
-    // The fence.
-    Row::cm(Kind::Fence, [-3020, 0, -1520], [-3000, 120, -500], Wood),
-    Row::cm(Kind::Fence, [-3020, 0, 500], [-3000, 120, 1520], Wood),
-    Row::cm(Kind::Fence, [3000, 0, -1520], [3020, 120, 1520], Wood),
-    Row::cm(Kind::Fence, [-3000, 0, -1520], [3000, 120, -1500], Wood),
-    Row::cm(Kind::Fence, [-3000, 0, 1500], [3000, 120, 1520], Wood),
+/// **The yard's own things**, each with what it is. Its fence is the map's
+/// (`crate::harrow::fence`).
+pub const ROWS: [Row; 9] = [
     // Two walls that break sight.
-    Row::cm(Kind::Screen, [-500, 0, -1100], [-440, 250, -450], Stone),
-    Row::cm(Kind::Screen, [900, 0, 450], [960, 250, 1100], Stone),
+    Row::cm(Kind::Screen, [-500, 0, -1100], [-440, 250, -450], Wood),
+    Row::cm(Kind::Screen, [900, 0, 450], [960, 250, 1100], Wood),
     // The three tops: 1.5 m, 3 m and 5 m.
     Row::cm(Kind::Top, [-1100, 0, 600], [-700, 150, 1000], Rock),
     Row::cm(Kind::Top, [100, 0, -1100], [500, 300, -700], Rock),

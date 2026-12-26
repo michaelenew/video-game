@@ -213,6 +213,16 @@ const LEVEL_DATA: &[&str] = &[
     // tiled to it within a tolerance in centimetres, level data and not a
     // feel number; judged by `tests/underfall_crag.rs`).
     "crag.rs",
+    // **The hunters' camp's edge and wall** (`edge.rs`, `harrow/wall.rs`):
+    // how far over a landing point its footing is looked for, and where the
+    // city's wall stands, how thick, how deep its gate is set and how near
+    // its face the edge runs -- level data in centimetres, judged by
+    // `tests/harrow.rs` and `tests/bowl_edge.rs`.
+    "edge.rs",
+    "wall.rs",
+    // The yard's fence (`harrow/fence.rs`): where it runs, its height and its
+    // posts -- level data, as the yard is.
+    "fence.rs",
     // What grows and lies on the Underfall's ground (`growth.rs`: habitat
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
