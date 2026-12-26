@@ -927,6 +927,9 @@ pub fn stream(
     // the hole the eye is near.
     if atlas.upper.is_some() {
         let st = &mut *st;
+        // On a time of its own: what comes before it has mostly had the
+        // frame's by now, and left it one piece a frame of a thousand.
+        let started = Instant::now();
         std::mem::swap(&mut st.tiles, &mut st.upper_tiles);
         std::mem::swap(&mut st.blocks, &mut st.upper_blocks);
         behind |= land_tiles(
@@ -941,7 +944,13 @@ pub fn stream(
             &started,
             pace,
             true,
-            &|mid| storey.coming() || crate::bowl_holes::edge_off(mid.x, mid.y) < RIM_SEEN,
+            &|mid| {
+                if storey.coming() {
+                    crate::storey::in_bowl(mid)
+                } else {
+                    crate::bowl_holes::edge_off(mid.x, mid.y) < RIM_SEEN
+                }
+            },
         );
         std::mem::swap(&mut st.tiles, &mut st.upper_tiles);
         std::mem::swap(&mut st.blocks, &mut st.upper_blocks);

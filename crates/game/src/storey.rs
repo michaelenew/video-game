@@ -31,7 +31,7 @@ const FADE: f32 = 8.0;
 /// far back down before it is let go. Built a few tiles a frame (`stream`),
 /// the cliffs round the bowl come last, and begun only at [`DIVIDE`] they came
 /// seconds after the climber stood on the grass: trees hung in an empty sky.
-const COMING: (f32, f32) = (125.0, 115.0);
+const COMING: (f32, f32) = (110.0, 100.0);
 /// The steps of that change, so that nothing is written every frame.
 const STEPS: f32 = 48.0;
 
@@ -174,6 +174,61 @@ pub fn window(eye: Vec3) -> Option<Vec2> {
         .map(|(_, mid)| mid)
 }
 
+/// How far past the crest of the ridges the bowl's land is drawn, metres:
+/// their backs, for whoever looks through a low place in them.
+const PAST_CREST: f32 = 160.0;
+
+/// **Is a map point in the bowl, or on the ridges round it?** Past them its
+/// land goes on for ever and is never seen, and it was four fifths of what
+/// was built, a piece a frame, before the last of the cliffs.
+pub fn in_bowl(at: Vec2) -> bool {
+    let crest = |i: usize| {
+        let (x, z, _) = bowl::CREST[i % bowl::CREST.len()];
+        Vec2::new(x as f32, z as f32) / 100.0
+    };
+    // Most of what is asked about is a long way out.
+    const BOUNDS: [i32; 4] = {
+        let (mut b, mut i) = ([i32::MAX, i32::MAX, i32::MIN, i32::MIN], 0);
+        while i < bowl::CREST.len() {
+            let (x, z, _) = bowl::CREST[i];
+            if x < b[0] {
+                b[0] = x;
+            }
+            if z < b[1] {
+                b[1] = z;
+            }
+            if x > b[2] {
+                b[2] = x;
+            }
+            if z > b[3] {
+                b[3] = z;
+            }
+            i += 1;
+        }
+        b
+    };
+    let [x0, z0, x1, z1] = BOUNDS.map(|v| v as f32 / 100.0);
+    if at.x < x0 - PAST_CREST
+        || at.x > x1 + PAST_CREST
+        || at.y < z0 - PAST_CREST
+        || at.y > z1 + PAST_CREST
+    {
+        return false;
+    }
+    let mut inside = false;
+    for i in 0..bowl::CREST.len() {
+        let (a, b) = (crest(i), crest(i + 1));
+        let along = ((at - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+        if at.distance(a + (b - a) * along) < PAST_CREST {
+            return true;
+        }
+        if (a.y > at.y) != (b.y > at.y) && at.x < a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
 /// Say which storey the eye is in, after the camera has been put where the
 /// picture is taken from.
 pub fn write(
@@ -207,6 +262,17 @@ fn coming(was: bool, y: f32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bowl_ends_past_its_crest() {
+        for (x, z) in bowl::FOOT {
+            assert!(in_bowl(Vec2::new(x as f32, z as f32) / 100.0));
+        }
+        assert!(in_bowl(Vec2::new(-111.0, 300.0)));
+        assert!(in_bowl(Vec2::new(-600.0, 565.0) - Vec2::X * 100.0));
+        assert!(!in_bowl(Vec2::new(-600.0, 565.0) - Vec2::X * 200.0));
+        assert!(!in_bowl(Vec2::new(0.0, 1300.0)));
+    }
 
     /// The bowl's land is begun well before the storey changes, and a climber
     /// who hangs about that height does not have it built and dropped by turns.
