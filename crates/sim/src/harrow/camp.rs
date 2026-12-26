@@ -129,7 +129,7 @@ const fn row(kind: Kind, min: [i32; 3], max: [i32; 3], material: Material) -> Ro
     Row::cm(kind, min, max, material)
 }
 
-pub const ROWS: [Row; 19] = [
+pub const ROWS: [Row; 15] = [
     // The stones round the fire.
     row(Kind::FireStone, [-4690, 0, -80], [-4650, 22, -30], Rock),
     row(Kind::FireStone, [-4690, 0, 30], [-4655, 18, 80], Rock),
