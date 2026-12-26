@@ -2,17 +2,18 @@
 //! screen: a walker could not tell a kill from a thing that had left the picture.
 
 use play::Session;
-use sim::breed::world;
+use sim::breed::{homes, world};
 use sim::{Class, Fx, Input, V3, World};
 
 const MITES: usize = 0;
-const OTHER: usize = 1;
+const OTHER: usize = 15;
 
 #[test]
 fn a_kill_lies_dead_and_the_mites_crowd_over_it() {
     // As `sim/tests/bred_world.rs` lays it: a neighbour dead 12 m from the mites.
     let mut w = World::bred_hunt([Class::Champion; 2], MITES, 30);
     w.bred.slain &= !(1u64 << OTHER);
+    w.bred.slain |= 1u64 << homes::TEACHER;
     w.players[1].health = 0;
     for _ in 0..30 {
         w.advance([Input::default(); 2]);
@@ -23,9 +24,10 @@ fn a_kill_lies_dead_and_the_mites_crowd_over_it() {
     let origin = w.map_origin();
     let middle = V3::new(origin.x.neg(), home.y, Fx::from_int(96).sub(origin.z));
     let way = V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
+    // The pit's floor, not the bowl's over it.
     let ground = |w: &World, at: V3| V3 {
         y: w.terrain()
-            .floor_below(V3::new(at.x, Fx::from_int(1000), at.z)),
+            .floor_below(V3::new(at.x, home.y.add(Fx::from_int(8)), at.z)),
         ..at
     };
     let at = ground(&w, home.add(way.scale(Fx::from_int(12))));

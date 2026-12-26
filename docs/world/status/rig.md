@@ -25,15 +25,15 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
-**HELD (2026-12-26 12:32Z, the coordinator): start nothing, no workers, no cargo, until woken by message; the walks come after the
-intro's fight, and the intro's hook walks with them.** This branch holds the line b8cf5697 and, NOT YET SOUND, on top of it:
-- `obs` tells a kill as lying dead and the mites as crowded over it. It compiles; its test `mites_on_a_kill.rs` FAILS in its set-up
-  (line 21, "its neighbour is awake": the set-up copied from `sim/tests/bred_world.rs` no longer wakes kind 1; see how that test does it
-  now). So the words have not been seen to work.
-- `water.rs` and `attack_look.rs` no longer take a creature gone to rest for one struck; `help` says a short hold is a short hop. The run
-  over play and eye was stopped before its end: whether they pass is not known.
-The climb's last walks: docs/world/playtests/2026-12-24_climb6 (nobody up; both lost the way toward the fall; the start is laid anew since).
-When woken, in order: (1) mend that test, run play and eye; (2) for the tree, a start on the fall's side, (-24.9, 551.2) heading 160, where the
+**STANDING JOB from 2026-12-26 21:04Z (the owner, by the coordinator): how long everything that runs often takes.** Measure:
+docs/world/ops/first-measure.md. `python3 rig/ops/times.py` reads a machine's own logs; `rig/ops/behind.sh` says which leads are
+behind the line. Mends, in the agreed order: **1 the page load in two forms (done here: 33 to 45 min -> 13)**; 6 picture builds that keep
+half-done work (91 s -> 7 to 44); 2 a quick page build (376 to 512 s -> 102 to 126); 5 the lock only while building; 4 several places
+in one start; 3 `play` out of the leads' gate. Then versus-check and the films, measured. The gate gets 6 only once the tests'
+speed under it is known. The blind walks wait for the coordinator's word:
+`obs` now tells a kill as lying dead and the mites as crowded over it (tested).
+The climb's last walks: docs/world/playtests/2026-12-24_climb6 (nobody up; the start is laid anew since).
+When woken, in order: (1) for the tree, a start on the fall's side, (-24.9, 551.2) heading 160, where the
 pods are in view, under a name that does not give the tree away, and one in the water at (-120, 675);
 (3) two walks of the giant tree, Underfall's 60c4ce09 or later, begun from the fall's
 foot if they turn to it by themselves, else in the water at (-120, 675); a pod is in view from (-138, 558.5) y 45.9 heading 322;
