@@ -115,7 +115,7 @@ fn main() {
         return;
     }
     println!(
-        "| class | player | won | lost | unfinished | s (all fights) | taken | dealt | plates off | cracked, still on | swings | hits | dodges / jumps | hurt by: burst, slam body, shake, sweep |"
+        "| class | player | won | lost | unfinished | s (all fights) | taken | dealt | plates off | cracked, still on | swings | hits | dodges / jumps | hurt by: burst, slam body, shake, sweep, thrown earth and trees |"
     );
     println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for class in sim::class::MOVERS {
@@ -139,7 +139,7 @@ fn main() {
             let total: i32 = all.iter().map(|f| f.taken).sum();
             let share = |i: usize| 100 * all.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
             println!(
-                "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {}%, {}%, {}%, {}% |",
+                "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {}%, {}%, {}%, {}%, {}% |",
                 class.name(),
                 all.len() - won - lost,
                 mean(|f| f.frames as f32 / 60.0),
@@ -155,6 +155,7 @@ fn main() {
                 share(1),
                 share(2),
                 share(3),
+                share(4),
             );
         }
     }
@@ -177,7 +178,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
         })
         .collect();
     println!(
-        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one | hurt by: burst, slam body, shake, sweep, roll |"
+        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one | hurt by: burst, slam body, shake, sweep, roll, thrown earth and trees |"
     );
     println!("|---|---|---|---|---|---|---|---|---|---|---|");
     let mean = |v: &mut dyn Iterator<Item = f32>| {
@@ -194,7 +195,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
         let total: i32 = played.iter().flat_map(|f| f.from).sum();
         let share = |i: usize| 100 * played.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
         println!(
-            "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} | {}%, {}%, {}%, {}%, {}% |",
+            "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} | {}%, {}%, {}%, {}%, {}%, {}% |",
             played.len() - won - lost,
             mean(&mut played.iter().map(|f| f.frames as f32 / 60.0)),
             mean(
@@ -212,6 +213,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
             share(2),
             share(3),
             share(4),
+            share(5),
         );
     }
     if crew < 5 {

@@ -226,3 +226,4 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - **625f81f1 offered** (steps 1 and 2 with the line bd587565; gate PASS 803 s, 3725). Coordinator: yes to step 3 and to a film with the quarry's tail.
 - **The tail drives the ground** (3df7600a, not gated): the head is the tail's root, a hole where it breaks out (`Heave::open`, `HeaveHole*`), `--heave --quarry`, in the synctest. a57f21dd is a trial of mine in Creature's file (it passes under you before it comes up); Creature to keep or refuse; one of its tests fails till then.
 - With workers: thrown earth and trees (`heave-three`); the camera over slabs, rounds, replay (`heave-ends`). The film waits for both.
+- **Step 3, the camera, and the tail that leads**: gated at 60c927f1, then with the line 59f4b6d7 merged at dcd8dc0d (PASS 929 s, 3720). Film `0046_img/tail.mp4`.

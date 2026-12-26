@@ -215,14 +215,14 @@ static RANGE_TREES: [scenery::Tree; 25] = [
 /// Where the seats stand on the trial line: centimetres along it, and to one
 /// side or the other of it.
 static RANGE_SPOTS: [(i32, i32); MAX_PLAYERS] = [
-    (5000, -600),
-    (5000, 600),
-    (5400, -600),
-    (5400, 600),
-    (5800, -600),
-    (5800, 600),
-    (6200, -600),
-    (6200, 600),
+    (8200, -600),
+    (8200, 600),
+    (8600, -600),
+    (8600, 300),
+    (9000, -600),
+    (8200, 1000),
+    (9400, -600),
+    (8200, -1000),
 ];
 
 /// Where seat `seat` stands to try the trial line, on the map.
@@ -733,7 +733,10 @@ impl Heave {
     pub fn open(&mut self, at: Fx, frame: u32) {
         let kept = (at.raw() as i64 * HOLE_UNIT / ONE + 1).clamp(1, u16::MAX as i64) as u16;
         let n = self.holes.iter().take_while(|&&h| h != 0).count();
-        if n == HOLES || n > 0 && self.holes[n - 1] == kept {
+        // One that is dragged along with its root out asks at every step of the
+        // way: the hole it is in is that hole still.
+        let apart = (2 * t::heave_hole_wide().raw() as i64 * HOLE_UNIT / ONE) as u16;
+        if n == HOLES || n > 0 && kept.abs_diff(self.holes[n - 1]) < apart {
             return;
         }
         self.holes[n] = kept;

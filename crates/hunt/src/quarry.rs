@@ -474,14 +474,21 @@ pub struct Fight {
     pub dealt: i32,
     pub broken: u32,
     pub cracked: u32,
-    /// Damage taken from a burst, a slam's body, the ground it shakes, and a
-    /// sweep.
-    pub from: [i32; 4],
+    /// Damage taken from a burst, a slam's body, the ground it shakes, a sweep,
+    /// and what the breaking ground throws.
+    pub from: [i32; 5],
     pub dodges: u32,
     pub jumps: u32,
     pub swings: u32,
     /// Frames on which the tail lost health.
     pub landed: u32,
+}
+
+/// Is a loss of this much a clod's or a falling trunk's (`sim::heave`)? No blow
+/// of the tail's deals the same.
+fn thrown(hurt: i32) -> bool {
+    let (clod, tree) = (t::heave_clod_damage(), t::heave_tree_damage());
+    hurt > 0 && [clod, 2 * clod, tree, clod + tree].contains(&hurt)
 }
 
 /// Who fights.
@@ -532,7 +539,7 @@ fn meeting<const N: usize>(classes: [Class; N], how: How, standoff: i32, seed: u
     let mut w = World::quarry_on_the_line(classes);
     if how.swapped {
         let origin = w.map_origin();
-        let (at, way) = sim::heave::along(sim::heave::RANGE_LINE, Fx::from_int(54));
+        let (at, way) = sim::heave::along(sim::heave::RANGE_LINE, Fx::from_int(86));
         let across = V3::new(way.z.neg(), Fx::ZERO, way.x);
         place(&mut w, N, |i| {
             at.add(across.scale(Fx::from_int(3 * i as i32))).sub(origin)
@@ -577,7 +584,7 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
                 Doing::Slam if tail.frame() <= quarry::lands_at() => 1,
                 _ => 2,
             };
-            fight.from[from] += hurt;
+            fight.from[if thrown(hurt) { 4 } else { from }] += hurt;
         }
         fight.dealt = full - l.health.max(0) as i32;
         let tail = Tail::of(&l);
@@ -691,7 +698,8 @@ fn crew_of<const N: usize>(
             _ => 5,
         };
         for (i, was) in before.iter().enumerate() {
-            fight.from[from] += (was - w.players[i].health.max(0)).max(0);
+            let hurt = (was - w.players[i].health.max(0)).max(0);
+            fight.from[if thrown(hurt) { 5 } else { from }] += hurt;
         }
         for i in 0..N {
             if fight.fell[i].is_none() && w.players[i].health <= 0 {
