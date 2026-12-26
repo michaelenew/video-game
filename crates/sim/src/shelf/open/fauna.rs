@@ -75,7 +75,7 @@ pub const HOMES: [Home; 9] = [
     at("the herd", herd::CLIMB_OUT, (-62, 400), (6, 1800), FAR),
     at("the west herd", herd::MOUNTAIN, (-235, 380), (6, 1800), FAR),
     // Lying by the bones at the far end.
-    at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),
+    at("the thing by the hole", 30, (-110, 12), (5, 2400), CLOSE),
 ];
 
 /// **The kind that starts no fight**, the first animal met: it stands until it
