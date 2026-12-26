@@ -427,7 +427,8 @@ pub fn update_picker(
     );
     // A tutorial hall has its own panel where the list would be: the hall
     // this machine's fighter is in, wherever the others are.
-    if sim.cur.hall_of(sim.local_player()).is_some() {
+    // And a challenge course has its own screen (`course_hud`).
+    if sim.cur.hall_of(sim.local_player()).is_some() || sim.cur.standing_course().is_some() {
         for (_, mut t) in &mut parts {
             *t = Text::new("");
         }

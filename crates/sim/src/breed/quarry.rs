@@ -495,6 +495,13 @@ impl Tail {
         self.plate[n] = 0;
     }
 
+    /// Crack plate `n`, if it is whole: the developer's hook.
+    pub fn crack(&mut self, n: usize) {
+        if self.plate(n) == Plate::Whole {
+            self.plate[n] = 100;
+        }
+    }
+
     /// Force a cracked plate open by `share` of the way. Whether it gave.
     pub fn open_plate(&mut self, n: usize, share: Fx) -> bool {
         if self.plate(n) != Plate::Cracked {
@@ -1074,6 +1081,22 @@ pub fn laid_over(l: &Live, lift: Fx) -> Live {
 /// been lifted.
 pub fn lies_at(l: &Live) -> Fx {
     l.pos().y.add(Tail::of(l).risen()[1])
+}
+
+/// **The outer face of plate `n`** and which way it faces: where a blade
+/// goes into it. With the plate off, the hide under it.
+pub fn plate_face(l: &Live, n: usize) -> (V3, V3) {
+    let tail = Tail::of(l);
+    let p = pieces(l)[n.min(PLATES - 1)];
+    let out = if tail.plate(n.min(PLATES - 1)) == Plate::Off {
+        p.girth.mul(fx(43, 50))
+    } else {
+        p.girth
+            .mul(PLATE_OUT)
+            .add(tail.open(n.min(PLATES - 1)).mul(p.girth).mul(fx(1, 2)))
+            .add(p.girth.mul(PLATE_THICK))
+    };
+    (p.at.add(p.up.scale(out)), p.up)
 }
 
 /// **The socket under plate `n`**, once it is off: where an iron holds.

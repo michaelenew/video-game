@@ -576,8 +576,7 @@ fn stun(w: &mut World, ground: &Terrain, pack: &mut Pack, b: usize, hit: Stopper
                         burn,
                         V3::ZERO,
                         Fx::ZERO,
-                        Fx::ZERO,
-                    );
+                        Fx::ZERO, crate::pack::By::NOBODY);
                 }
             }
         }
