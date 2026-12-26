@@ -10,7 +10,7 @@ card). Nothing has been changed yet.
 | --- | --- | --- | --- |
 | The game, for a picture or a try | 324 | 570 | 98 to 152 s |
 | The page's module | 40 | 266 | 363 to 512 s |
-| The game's tests, built | 84 | about 157 | 110 s, up to 591 s |
+| The game's tests, built | 88 | 173 | 110 s, up to 591 s |
 | All test programs, for a gate | 82 | 163 | 113 to 247 s |
 
 The machines work 300 to 575 minutes a day with **one** job running and almost
