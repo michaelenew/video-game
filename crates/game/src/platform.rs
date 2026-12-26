@@ -822,6 +822,17 @@ pub fn bakes_shadows() -> bool {
     !cfg!(target_arch = "wasm32")
 }
 
+/// Whether more than one distant light is drawn: the sun, and the sky's
+/// fill (`crate::onelight`).
+///
+/// Bevy's shaders are built for one on WebGL2, which has room for no more.
+/// A platform capability, like [`draws_outlines`]; `--one-light` has the
+/// desktop do without the second too, so that a page's light can be looked
+/// at without building the page.
+pub fn draws_two_suns() -> bool {
+    !cfg!(target_arch = "wasm32") && !flag("--one-light")
+}
+
 /// **Where the files the game reads as it goes are** (2026-10-21): the
 /// characters' models (`crate::models`), which were compiled into the
 /// program and are now read when a seat first plays the class.
