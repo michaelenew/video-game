@@ -39,7 +39,7 @@ const SHOWN: usize = 4;
 /// Blocks in a ridge.
 const BLOCKS: usize = 80;
 /// Fingers a side.
-const FINGERS: usize = 6;
+const FINGERS: usize = 5;
 /// Lengths of crack: ahead of the ridge, and round the closing.
 const CRACKS: usize = 40;
 /// Puffs of low dust.
@@ -129,14 +129,14 @@ fn spawn(
     let ball = meshes.add(Sphere::new(0.5));
     // The dark inside a crack in the floor.
     let dark = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.09, 0.07, 0.06),
+        base_color: Color::srgb(0.24, 0.15, 0.10),
         perceptual_roughness: 1.0,
         reflectance: 0.0,
         ..default()
     });
     // Dust: thin, low and pale.
     let dust = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.74, 0.69, 0.60, 0.22),
+        base_color: Color::srgba(0.86, 0.80, 0.70, 0.2),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         ..default()
@@ -160,16 +160,14 @@ fn spawn(
         }
         for side in 0..2 {
             for i in 0..FINGERS {
-                put(
-                    Piece::Finger(side, i, 0),
-                    &shafts[(side + i) % 4],
-                    &look.stone,
-                );
-                put(
-                    Piece::Finger(side, i, 1),
-                    &tips[(side + i) % 3],
-                    &look.stone,
-                );
+                for part in 0..3 {
+                    let mesh = if part == 2 {
+                        &tips[(side + i) % 3]
+                    } else {
+                        &shafts[(side + i + part) % 4]
+                    };
+                    put(Piece::Finger(side, i, part), mesh, &look.stone);
+                }
             }
         }
         for k in 0..CRACKS {
@@ -325,16 +323,15 @@ fn block(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
     ))
 }
 
-/// **One finger**: a shaft out of the ground and a tip bent in from its head,
-/// so that closing it curls like one. Side 0 and 1, `i` from her side of the
-/// place to the far one.
+/// **One finger**: three lengths of stone, each shorter, thinner and bent
+/// further in than the one below, so that it curls as it closes. Side 0 and
+/// 1, `i` from her side of the place to the far one, `part` from the root.
 fn finger(s: &Shape, which: usize, i: usize, part: usize, ground: &Terrain) -> Option<Transform> {
     let k = which * FINGERS + i;
     let out = if which == 0 { 1.0 } else { -1.0 };
     // Along the line, the two rows off by half a finger so that they mesh.
-    let span = s.radius * 0.82;
     let place = (i as f32 + 0.25 + 0.5 * which as f32) / FINGERS as f32;
-    let z = (place * 2.0 - 1.0) * span;
+    let z = (place * 2.0 - 1.0) * s.radius;
     // Up out of the ground as the ridge gets there, one after another from
     // her side.
     let starts = s.run + i as f32 * 0.7 + which as f32 * 0.4;
@@ -350,67 +347,59 @@ fn finger(s: &Shape, which: usize, i: usize, part: usize, ground: &Terrain) -> O
     let shut = ((s.age - from) / (arrives - from).max(1.0)).clamp(0.0, 1.0);
     let shut = shut * shut * shut;
     // Lower on her side, so that what is held can be seen from there.
-    let near = 0.66 + 0.34 * smooth(place * 1.5);
-    let tall = s.tall * near * (0.84 + 0.22 * scatter(k, 11));
-    // Rooted this far out; a person's closer than the quarry's.
-    let wide = if s.big {
-        3.5
-    } else {
-        (s.tall * 0.95).clamp(1.5, 2.6)
-    } * (0.92 + 0.16 * scatter(k, 12));
+    let near = 0.7 + 0.3 * smooth(place * 1.5);
+    let tall = s.tall * near * (0.86 + 0.24 * scatter(k, 11));
+    // Rooted this far out, so that the tips come to the middle.
+    let wide = (s.tall * 0.72 + 0.2) * (0.94 + 0.14 * scatter(k, 12));
     let thick = if s.big {
-        1.5 + 0.8 * scatter(k, 13)
+        1.75 + 0.5 * scatter(k, 13)
     } else {
-        s.tall * (0.26 + 0.11 * scatter(k, 13))
+        s.tall * (0.29 + 0.08 * scatter(k, 13))
     };
 
-    let knuckle = Vec2::new(wide * 0.80, tall * 0.70);
-    let tip = Vec2::new(0.05 - 0.3 * scatter(k, 14), tall * 0.97);
-    // Angles from upright, toward the middle positive.
-    let shaft_shut = (wide - knuckle.x).atan2(knuckle.y);
-    let tip_shut = (knuckle.x - tip.x).atan2(tip.y - knuckle.y);
-    let shaft_long = Vec2::new(wide - knuckle.x, knuckle.y).length();
-    let tip_long = Vec2::new(knuckle.x - tip.x, tip.y - knuckle.y).length();
-    let shaft_at = -0.45 + (shaft_shut + 0.45) * shut;
-    let tip_at = -0.15 + (tip_shut + 0.15) * shut;
-
-    // Letting go: it cracks, the tip falls, the shaft slumps back out and
+    // Letting go: it cracks, the tip falls, the rest slumps back out and
     // down.
     let p = ((s.age - s.release - scatter(k, 15) * 8.0) / (s.crumble - 8.0)).clamp(0.0, 1.0);
     if p >= 1.0 {
         return None;
     }
     let slump = smooth((p - 0.2) / 0.8);
-    let shaft_at = shaft_at - 0.55 * smooth(p / 0.6);
+    let slack = smooth(p / 0.6);
 
     let root = s.on_ground(s.to + s.along * z + s.side * out * wide, ground);
     let inward = -s.side * out;
-    let dir = |a: f32| Vec3::Y * a.cos() + inward * a.sin();
-    let sunk = (1.0 - up) * (tall + 0.6) + slump * (tall + 0.6);
-    let root = root - Vec3::Y * sunk;
-    let twist = scatter(k, 16) * 6.0;
-    let shaft_way = dir(shaft_at) + s.along * (scatter(k, 17) - 0.5) * 0.16;
-    let shaft_way = shaft_way.normalize();
-    let head = root + shaft_way * shaft_long;
-    if part == 0 {
-        return Some(stand(
-            root - shaft_way * 0.6,
-            shaft_way,
-            shaft_long + 0.6 + thick * 0.2,
-            Vec2::splat(thick),
-            twist,
-        ));
+    let sunk = (1.0 - up) * (tall + 0.8) + slump * (tall + 0.8);
+    let mut at = root - Vec3::Y * sunk;
+    // Lengths as shares of the height; angles from upright, toward the
+    // middle positive, open and shut.
+    const LONG: [f32; 3] = [0.50, 0.40, 0.37];
+    const OPEN: [f32; 3] = [-0.50, -0.20, 0.30];
+    const SHUT: [f32; 3] = [0.14, 0.85, 1.80];
+    const THICK: [f32; 3] = [1.0, 0.80, 0.62];
+    let skew = s.along * (scatter(k, 17) - 0.5) * 0.22;
+    let way_of = |n: usize| {
+        let a = OPEN[n] + (SHUT[n] - OPEN[n]) * shut - 0.45 * slack;
+        (Vec3::Y * a.cos() + inward * a.sin() + skew).normalize()
+    };
+    for n in 0..part {
+        at += way_of(n) * (LONG[n] * tall);
     }
+    let thick_here = thick * THICK[part];
+    let mut way = way_of(part);
     // The tip: broken off and dropping once it has let go.
-    let broke = (p * 1.9 - 0.15).clamp(0.0, 1.0);
-    let way = dir(tip_at + broke * (0.5 + scatter(k, 18)));
-    let fall = Vec3::Y * (broke * broke * tall * 1.1);
+    if part == 2 {
+        let broke = (p * 1.9 - 0.15).clamp(0.0, 1.0);
+        way = (way - Vec3::Y * broke).normalize_or(-Vec3::Y);
+        at -= Vec3::Y * (broke * broke * tall * 0.9) + inward * broke * 0.4;
+    }
+    // Each begins inside the one below, so that the joint is stone.
+    let back = if part == 0 { 0.6 } else { thick_here * 0.34 };
     Some(stand(
-        head - way * thick * 0.25 - fall - inward * broke * 0.5,
+        at - way * back,
         way,
-        tip_long + thick * 0.25,
-        Vec2::splat(thick * 0.84),
-        twist + 0.5,
+        LONG[part] * tall + back + thick_here * 0.12,
+        Vec2::splat(thick_here),
+        scatter(k, 16) * 6.0 + part as f32 * 0.4,
     ))
 }
 
@@ -452,7 +441,7 @@ fn crack(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
         };
         let a = s.on_ground(s.from + s.along * d0 + s.side * zig(d0), ground);
         let b = s.on_ground(s.from + s.along * d1 + s.side * zig(d1), ground);
-        return strip(a, b, 0.07 + 0.016 * k as f32);
+        return strip(a, b, 0.04 + 0.009 * k as f32);
     }
     if s.age < s.slam {
         return None;
@@ -461,16 +450,16 @@ fn crack(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
     let k = k - 16;
     let (arm, link) = (k / 3, k % 3);
     let turn = std::f32::consts::TAU * (arm as f32 + 0.7 * scatter(arm, 22)) / 8.0;
-    let reach = s.radius * (1.55 + 0.7 * scatter(arm, 23));
+    let reach = s.radius * (1.1 + 0.6 * scatter(arm, 23));
     let point = |n: usize| {
         let r = 0.4 + reach * n as f32 / 3.0;
-        let a = turn + (scatter(arm * 4 + n, 24) - 0.5) * 0.45;
+        let a = turn + (scatter(arm * 4 + n, 24) - 0.5) * 0.9;
         s.on_ground(s.to + (s.along * a.cos() + s.side * a.sin()) * r, ground)
     };
     strip(
         point(link),
         point(link + 1),
-        (0.3 - 0.085 * link as f32) * gone,
+        (0.085 - 0.022 * link as f32) * gone,
     )
 }
 
@@ -503,7 +492,7 @@ fn puff(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
         let r = s.radius * (0.9 + 1.1 * out);
         (
             s.to + (s.along * turn.cos() + s.side * turn.sin()) * r,
-            0.8 + 1.2 * out,
+            0.4 + 0.5 * out,
             0.55 * (1.0 - t),
         )
     };
@@ -531,7 +520,7 @@ fn shard(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
     let r = if s.big {
         4.6
     } else {
-        (s.tall * 1.1).clamp(2.2, 3.2)
+        (s.tall * 1.05).clamp(2.0, 3.0)
     } + 0.5 * scatter(k, 42);
     let at = s.on_ground(s.to + out * r, ground);
     let way = (Vec3::Y + out * (0.7 + 0.6 * scatter(k, 43))).normalize();
