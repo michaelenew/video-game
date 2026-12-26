@@ -573,6 +573,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         shade_lift = pow(max(shade_lift, 1.0), max((1.0 + paint.glow.w) * 0.5, 0.0));
     }
 #endif
+    // Where one lamp stands for two (`game::onelight`), the ambient carries what
+    // the fill would have given, which is never lifted. Its alpha then says how
+    // much of it is the place's own, one or less; everywhere else the alpha is
+    // the ambient's brightness, in the tens and more, and all of it is.
+    if (lights.ambient_color.a <= 1.0) {
+        shade_lift = mix(1.0, shade_lift, max(lights.ambient_color.a, 0.0));
+    }
     var lit = (ambient_diffuse * shade_lift + ambient_specular) * lights.ambient_color.rgb;
 
     for (var i = 0u; i < lights.n_directional_lights; i++) {

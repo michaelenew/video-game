@@ -235,6 +235,8 @@ pub struct Stream {
     bowl_look: Option<PlaceLook>,
     /// Which storey and which hole's window the loaded set was chosen for.
     seen: (bool, Option<(i32, i32)>),
+    /// Whether it was chosen with the bowl's land in it (`Storey::coming`).
+    coming: bool,
     /// What stands round the holes, as the pit sees it.
     rim_growth: Option<crate::growth::Layers>,
     /// What grows in the bowl (`crate::bowl_trees`).
@@ -581,6 +583,10 @@ pub fn stream(
         .and_then(|_| camera.single().ok())
         .and_then(|eye| crate::storey::window(eye.translation + origin));
     let seen = (storey.bowl(), window.map(|m| (m.x as i32, m.y as i32)));
+    if st.coming != storey.coming() {
+        st.coming = storey.coming();
+        st.at = None;
+    }
     if st.seen != seen {
         st.seen = seen;
         st.at = None;
@@ -916,8 +922,9 @@ pub fn stream(
         false,
         &|mid| !bowl || window.is_some_and(|w| w.distance(mid) < UNDER_HOLE),
     );
-    // The bowl's land: all of it from the bowl; from the pit, the rim of the
-    // hole the eye is near.
+    // The bowl's land: all of it from the bowl, and from high on the climb to
+    // it, so that it stands when the climber does; from the pit, the rim of
+    // the hole the eye is near.
     if atlas.upper.is_some() {
         let st = &mut *st;
         std::mem::swap(&mut st.tiles, &mut st.upper_tiles);
@@ -934,7 +941,7 @@ pub fn stream(
             &started,
             pace,
             true,
-            &|mid| bowl || crate::bowl_holes::edge_off(mid.x, mid.y) < RIM_SEEN,
+            &|mid| storey.coming() || crate::bowl_holes::edge_off(mid.x, mid.y) < RIM_SEEN,
         );
         std::mem::swap(&mut st.tiles, &mut st.upper_tiles);
         std::mem::swap(&mut st.blocks, &mut st.upper_blocks);

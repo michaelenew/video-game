@@ -27,6 +27,11 @@ const HOLE_SEEN: f32 = 260.0;
 /// light, air and sky go from the pit's to the bowl's over twice this as the
 /// eye climbs through a hole, while what is drawn changes at the middle.
 const FADE: f32 = 8.0;
+/// **How high up a climb the bowl's land begins to be built**, metres, and how
+/// far back down before it is let go. Built a few tiles a frame (`stream`),
+/// the cliffs round the bowl come last, and begun only at [`DIVIDE`] they came
+/// seconds after the climber stood on the grass: trees hung in an empty sky.
+const COMING: (f32, f32) = (125.0, 115.0);
 /// The steps of that change, so that nothing is written every frame.
 const STEPS: f32 = 48.0;
 
@@ -34,6 +39,8 @@ const STEPS: f32 = 48.0;
 #[derive(Resource, Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Storey {
     bowl: bool,
+    /// The eye is in the bowl, or high enough under it to be on the way.
+    coming: bool,
     /// How far into the day the eye is, in [`STEPS`]ths.
     day: u8,
 }
@@ -42,6 +49,11 @@ impl Storey {
     /// The eye is over the bowl: the pit and all that is in it is hidden.
     pub fn bowl(self) -> bool {
         self.bowl
+    }
+
+    /// Whether the bowl's land is wanted: in the bowl, or on the way up to it.
+    pub fn coming(self) -> bool {
+        self.coming
     }
 
     /// How much of the light and air is the day's, 0 in the pit to 1 in
@@ -183,5 +195,28 @@ pub fn write(
     } else {
         0
     };
-    storey.set_if_neq(Storey { bowl, day });
+    let coming = under && coming(storey.coming, y);
+    storey.set_if_neq(Storey { bowl, coming, day });
+}
+
+/// Is an eye at `y` on the way up to the bowl, given whether it was.
+fn coming(was: bool, y: f32) -> bool {
+    y > if was { COMING.1 } else { COMING.0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The bowl's land is begun well before the storey changes, and a climber
+    /// who hangs about that height does not have it built and dropped by turns.
+    #[test]
+    fn the_bowl_is_begun_before_it_is_seen() {
+        const { assert!(COMING.0 + 30.0 < DIVIDE && COMING.1 < COMING.0) };
+        assert!(!coming(false, COMING.0 - 1.0));
+        assert!(coming(false, COMING.0 + 1.0));
+        assert!(coming(true, COMING.0 - 1.0));
+        assert!(!coming(true, COMING.1 - 1.0));
+        assert!(coming(true, DIVIDE + 1.0));
+    }
 }
