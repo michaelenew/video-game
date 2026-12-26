@@ -66,8 +66,7 @@ impl Records {
     }
 
     pub fn to_text(&self) -> String {
-        let mut out =
-            String::from("# Best times: class course = frames. Written by the game.\n");
+        let mut out = String::from("# Best times: class course = frames. Written by the game.\n");
         for (name, frames) in &self.best {
             out.push_str(&format!("{name} = {frames}\n"));
         }

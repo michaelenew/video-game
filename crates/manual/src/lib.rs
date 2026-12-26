@@ -221,7 +221,7 @@ pub const SECTIONS: &[Section] = &[
             e("Mouse", "Aim. Where you look is where you are pointed."),
             e(
                 "The front screen",
-                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
+                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Courses (every class's challenge courses, each with your best time and the hunter's; one click starts one), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
             ),
             e(
                 "--picked, ?picked",
@@ -229,7 +229,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--front <screen>, ?front=<screen>",
-                "Open on a screen of it: hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+                "Open on a screen of it: courses, hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
                 "--hits <how>, ?hits=<how>",
@@ -635,7 +635,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--ride, ?ride",
-                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast.",
+                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
             ),
             e(
                 "--underfall, ?underfall",
@@ -716,20 +716,21 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "Challenge courses",
         in_browser: true,
-        blurb: "Break the targets against a clock. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
+        blurb: "Break the targets against a clock, in the training yard. Four for the Champion so far: the sword, the hammer, the spear, and all three together. Every target says what it wants by shape and colour: a blue diamond with a sword (left click), an orange square with a hammer (middle click), a green disc with a spear (right click); a thick white rim means hold the button, wings mean in the air, chevrons under it mean leaving the floor; the small shapes over it are the blows left, in the order it wants them, and a bar over those runs out as it closes up again. The hunter's time on the screen is the one to beat.",
         entries: &[
             e(
                 "--course sword, ?course=sword",
-                "Start a course: sword, hammer, spear or together, as its class. The clock starts on your first step, jump or attack and stops on the last target.",
+                "Start a course by name: sword, hammer, spear or together, as its class. The front screen's Courses lists them all. The clock starts on your first step, jump or attack and stops on the last target.",
+            ),
+            e(
+                "Courses, on the front screen",
+                "The training yard's courses, a first version with more to come. A class a row, its courses in order, your best beside each and the hunter's. A click starts it. Esc on a course brings the same page back, with Back to the course, Again, Next, Previous, Settings and Main menu.",
             ),
             e(
                 "Z",
                 "Again, at once, from anywhere: back on the start mark, fresh, every target whole, the clock at nought. Backspace does the same. A second person online is a watcher whose blows do not count, and takes a turn with Z when no run is under way.",
             ),
-            e(
-                "X, Shift+X",
-                "The next course, and the one before.",
-            ),
+            e("X, Shift+X", "The next course, and the one before."),
             e(
                 "Best times",
                 "Kept for each class and course: a file beside the settings on a desktop, the browser's own store on the page.",

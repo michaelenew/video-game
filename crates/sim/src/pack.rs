@@ -55,8 +55,8 @@ use crate::fixed::{Fx, cos_turns};
 use crate::math::V3;
 use crate::monster::{Attack, Doing, Herd, NO_MOUNT, mount_of, mount_slot};
 use crate::species::{Species, SpeciesId};
-pub use crate::targets::By;
 use crate::state::{MAX_PLAYERS, NOBODY, Player};
+pub use crate::targets::By;
 use crate::tuning as t;
 
 /// Raw helper for writing fixed-point bounds readably.

@@ -35,6 +35,7 @@ fn kill(w: &mut World, i: usize) {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
 }
 

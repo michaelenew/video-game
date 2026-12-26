@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sim::Fx;
 use sim::heave::scenery::LOG_PIECES;
-use sim::heave::{self, Heave, Moving};
+use sim::heave::{self, Dug, Heave, Moving};
 
 /// How long a piece of an edge is at most, in metres, and how many rings a
 /// cell's top has between its rim and its middle: coarse where a plate's top
@@ -440,20 +440,35 @@ impl Sheet {
         lifts: &Lifts,
         corner: [f32; 3],
         ground: &[f32],
+        dug: &mut Vec<Dug>,
         positions: &mut [[f32; 3]],
         normals: &mut [[f32; 3]],
     ) {
         let mut edge = (0.0f32, 0.0f32);
+        // Written before, and nothing jumped since: only what is being dug
+        // has changed.
+        let known = dug.len() == self.flat.len() && !lifts.fresh;
+        dug.resize(self.flat.len(), Dug::NONE);
         for (i, (&[x, z], &part)) in self.flat.iter().zip(&self.parts).enumerate() {
+            let changing = lifts.digging([x, z], [x, z]);
+            if changing || !known {
+                dug[i] = lifts.hole(1, x, z);
+            }
+            let was = if changing {
+                lifts.hole(0, x, z)
+            } else {
+                dug[i]
+            };
+            let hole = [was, dug[i]];
             let lift = match part {
-                Part::Top { own } => lifts.at(own, x, z),
+                Part::Top { own } => lifts.at(own, x, z, hole),
                 Part::Side { own, over, row } => {
                     if row == 0 {
-                        let mine = lifts.at(own, x, z);
+                        let mine = lifts.at(own, x, z, hole);
                         edge = if over == STILL {
                             (mine.max(0.0), mine.min(0.0))
                         } else {
-                            (mine, mine.min(lifts.at(over, x, z)))
+                            (mine, mine.min(lifts.at(over, x, z, hole)))
                         };
                     }
                     let (hi, lo) = edge;
@@ -563,6 +578,13 @@ pub struct Lifts {
     settled: Vec<bool>,
     /// The two records and their frames, for the holes in them.
     of: Option<[(Heave, u32); 2]>,
+    /// Where a hole's ground is not as it was a frame ago: what opens and
+    /// what is dug, each a middle and how far round it.
+    digs: [Option<[f32; 3]>; 2],
+    /// The record last drawn, and whether this one is not what came of it: a
+    /// new line, a round begun again, a scene gone back to.
+    drawn: Option<Heave>,
+    fresh: bool,
     /// How far from `then` to `now` the picture is.
     pub alpha: f32,
 }
@@ -573,6 +595,24 @@ impl Lifts {
     pub fn ask(&mut self, plan: &Plan, then: (Heave, u32), now: (Heave, u32), alpha: f32) {
         self.alpha = alpha;
         self.of = (now.0.holes() > 0 && now.0.line == plan.line).then_some([then, now]);
+        let round = |(x, z, reach)| [metres(x) as f32, metres(z) as f32, metres(reach) as f32];
+        self.fresh = !self.drawn.is_some_and(|last| now.0.comes_of(&last));
+        self.digs = match self.of {
+            None => [None; 2],
+            Some([(then, at), (now, to)]) => {
+                let going = then.opening(at) || now.opening(to) || then.holes() != now.holes();
+                // Since the last picture, if that was longer ago than a frame.
+                let since = self
+                    .drawn
+                    .filter(|last| then.comes_of(last))
+                    .unwrap_or(then);
+                [
+                    now.last_hole().filter(|_| going).map(round),
+                    now.dug_since(&since).map(round),
+                ]
+            }
+        };
+        self.drawn = Some(now.0);
         self.then.clear();
         self.now.clear();
         self.settled.clear();
@@ -602,47 +642,41 @@ impl Lifts {
         (self.then[k].is_some() || self.now[k].is_some()) && !self.settled[k]
     }
 
-    /// Is a hole opening (`Heave::open`) that reaches into this box of the
-    /// map? Every plate in it is moving then, one that has not begun as well.
+    /// Is the ground in this box of the map to be worked out again: a hole
+    /// opening (`Heave::open`) or a slot being dug in it, or all of it new?
+    /// Every plate in it is moving then, one that has not begun as well.
     pub fn opening(&self, lo: [f32; 2], hi: [f32; 2]) -> bool {
-        let Some([(then, at), (now, to)]) = self.of else {
-            return false;
-        };
-        let going = then.opening(at) || now.opening(to) || then.holes() != now.holes();
-        going
-            && now.last_hole().is_some_and(|(x, z, reach)| {
-                let (x, z, reach) = (metres(x) as f32, metres(z) as f32, metres(reach) as f32);
-                x + reach > lo[0] && x - reach < hi[0] && z + reach > lo[1] && z - reach < hi[1]
-            })
+        self.fresh || self.digging(lo, hi)
     }
 
-    /// **How bare a hole leaves the ground at a map point**, once open: one
-    /// in it, nought past its edge.
-    pub fn bare(&self, x: f32, z: f32) -> f32 {
-        let hole = self
-            .of
-            .and_then(|[_, (heave, _)]| heave.hole_at(heave.long_after(), fx(x), fx(z)));
-        hole.map_or(0.0, |h| 1.0 - metres(h.keeps) as f32)
+    fn digging(&self, lo: [f32; 2], hi: [f32; 2]) -> bool {
+        self.digs.iter().flatten().any(|&[x, z, reach]| {
+            x + reach > lo[0] && x - reach < hi[0] && z + reach > lo[1] && z - reach < hi[1]
+        })
     }
 
-    /// How high plate `k` stands over the ground at a map point.
-    pub fn at(&self, k: u32, x: f32, z: f32) -> f32 {
-        let k = k as usize;
-        let at = |t: &Option<Top>, which: usize| {
-            let lift = t.map_or(0.0, |t| t.at(x, z));
-            let hole = self.of.and_then(|of| {
+    /// What a hole does to a map point: a frame ago, or now.
+    fn hole(&self, which: usize, x: f32, z: f32) -> Dug {
+        self.of
+            .and_then(|of| {
                 let (heave, frame) = of[which];
                 heave.hole_at(frame, fx(x), fx(z))
-            });
-            hole.map_or(lift, |h| {
-                lift * metres(h.keeps) as f32 + metres(h.by) as f32
             })
+            .unwrap_or(Dug::NONE)
+    }
+
+    /// How high plate `k` stands over the ground at a map point, with what a
+    /// hole did there a frame ago and does now.
+    fn at(&self, k: u32, x: f32, z: f32, [was, is]: [Dug; 2]) -> f32 {
+        let k = k as usize;
+        let at = |t: &Option<Top>, h: Dug| {
+            t.map_or(0.0, |t| t.at(x, z)) * metres(h.keeps) as f32 + metres(h.by) as f32
         };
-        let now = at(&self.now[k], 1);
-        if self.settled[k] && self.of.is_none() {
+        let now = at(&self.now[k], is);
+        if self.settled[k] && was == is {
             return now;
         }
-        let then = at(&self.then[k], 0);
+        let then = at(&self.then[k], was);
         then + (now - then) * self.alpha
     }
 }
@@ -719,7 +753,15 @@ mod tests {
                 let ground = vec![0.0; s.flat.len()];
                 let mut positions = vec![[0.0; 3]; s.flat.len()];
                 let mut normals = positions.clone();
-                s.raise(&lifts, [0.0; 3], &ground, &mut positions, &mut normals);
+                let mut dug = Vec::new();
+                s.raise(
+                    &lifts,
+                    [0.0; 3],
+                    &ground,
+                    &mut dug,
+                    &mut positions,
+                    &mut normals,
+                );
                 for t in s.indices.chunks_exact(3).step_by(3) {
                     let [a, b, c] = [t[0] as usize, t[1] as usize, t[2] as usize];
                     if !matches!(s.parts[a], Part::Top { .. }) {
@@ -758,8 +800,96 @@ mod tests {
         assert!(off * 1000 <= asked, "{off} of {asked} off, worst {worst}");
     }
 
-    /// What a frame of drawing costs: `-- --ignored --nocapture`.
-    /// A hole too, while it opens and after, at every vertex.
+    /// **A hole and the slot dragged out of it too**, at every vertex, drawn
+    /// as the game does: a stretch written again only where it is told it has
+    /// to be, a picture of every frame or of one in seven; and gone back in
+    /// time, all of it.
+    #[test]
+    fn a_slot_is_drawn_where_it_is() {
+        let mut w = World::quarry_ride_on_the_line([Class::Champion; 2]);
+        let plan = Plan::new(w.heave.line);
+        let sheets: Vec<Sheet> = plan
+            .stretches
+            .iter()
+            .map(|c| Sheet::new(&plan, c))
+            .collect();
+        let span = |s: &Sheet| {
+            let mut b = ([f32::MAX; 2], [f32::MIN; 2]);
+            for p in &s.flat {
+                for k in 0..2 {
+                    b.0[k] = b.0[k].min(p[k]);
+                    b.1[k] = b.1[k].max(p[k]);
+                }
+            }
+            b
+        };
+        let spans: Vec<_> = sheets.iter().map(span).collect();
+        let mut at: Vec<_> = sheets
+            .iter()
+            .map(|s| vec![[0.0f32; 3]; s.flat.len()])
+            .collect();
+        let mut dug: Vec<Vec<Dug>> = vec![Vec::new(); sheets.len()];
+        let mut lifts = Lifts::default();
+        let (mut checked, mut spared) = (0, 0);
+        let early = w.clone();
+        for picture in 0..90 {
+            if picture == 70 {
+                w = early.clone();
+            }
+            let every = if picture < 40 { 1 } else { 7 };
+            let mut then = w.clone();
+            for _ in 0..every {
+                then = w.clone();
+                idle(&mut w);
+            }
+            lifts.ask(&plan, (then.heave, then.frame), (w.heave, w.frame), 1.0);
+            for (k, s) in sheets.iter().enumerate() {
+                let moves = s.plates.iter().any(|&p| lifts.moving(p));
+                if !moves && !lifts.opening(spans[k].0, spans[k].1) && picture > 0 {
+                    spared += 1;
+                    continue;
+                }
+                let ground = vec![0.0; s.flat.len()];
+                let mut normals = at[k].clone();
+                s.raise(
+                    &lifts,
+                    [0.0; 3],
+                    &ground,
+                    &mut dug[k],
+                    &mut at[k],
+                    &mut normals,
+                );
+            }
+            if picture % 10 != 9 {
+                continue;
+            }
+            let (terrain, origin) = (w.terrain(), w.map_origin());
+            for (p, part) in sheets
+                .iter()
+                .zip(&at)
+                .flat_map(|(s, at)| at.iter().zip(&s.parts))
+            {
+                let Part::Top { own } = *part else { continue };
+                let (x, z) = (fx(p[0]), fx(p[2]));
+                if w.heave.hole_at(w.frame, x, z).is_none()
+                    || plan.plate_at(heave::small_square(x, z)) != own
+                {
+                    continue;
+                }
+                let local = V3::new(x.sub(origin.x), Fx::from_int(50), z.sub(origin.z));
+                let stood = metres(terrain.relief_at(local)) - metres(terrain.still_at(local));
+                assert!(
+                    (stood - p[1] as f64).abs() < 0.03,
+                    "picture {picture}: {stood} drawn {} at {p:?}",
+                    p[1]
+                );
+                checked += 1;
+            }
+        }
+        println!("{checked} corners, {spared} stretches spared");
+        assert!(checked > 5_000 && spared > 200);
+    }
+
     #[test]
     fn a_hole_is_drawn_where_it_is() {
         let mut w = World::quarry_on_the_line([Class::Champion; 2]);
@@ -775,14 +905,16 @@ mod tests {
             for s in plan.stretches.iter().map(|c| Sheet::new(&plan, c)) {
                 let mut at = vec![[0.0; 3]; s.flat.len()];
                 let mut normals = at.clone();
+                let mut dug = Vec::new();
                 s.raise(
                     &lifts,
                     [0.0; 3],
                     &vec![0.0; at.len()],
+                    &mut dug,
                     &mut at,
                     &mut normals,
                 );
-                for (p, part) in at.iter().zip(&s.parts) {
+                for ((p, part), dug) in at.iter().zip(&s.parts).zip(&dug) {
                     let Part::Top { own } = *part else { continue };
                     let local = V3::new(
                         fx(p[0]).sub(origin.x),
@@ -797,7 +929,7 @@ mod tests {
                     let stood = metres(terrain.relief_at(local)) - metres(terrain.still_at(local));
                     assert!((stood - p[1] as f64).abs() < 0.03, "{stood} drawn {}", p[1]);
                     deepest = deepest.min(p[1]);
-                    bare += (lifts.bare(p[0], p[2]) > 0.9) as u32;
+                    bare += (metres(dug.keeps) < 0.1) as u32;
                 }
             }
             for _ in 0..12 {
@@ -806,6 +938,54 @@ mod tests {
         }
         println!("drawn {deepest} deep, {bare} vertices bare");
         assert!(deepest < -3.0 && bare > 20);
+    }
+
+    /// What a frame of drawing costs: `-- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn cost_of_a_slot() {
+        let mut w = World::quarry_ride_on_the_line([Class::Champion; 2]);
+        let plan = Plan::new(w.heave.line);
+        let sheets: Vec<Sheet> = plan
+            .stretches
+            .iter()
+            .map(|c| Sheet::new(&plan, c))
+            .collect();
+        for _ in 0..300 {
+            idle(&mut w);
+        }
+        let then = (w.heave, w.frame);
+        idle(&mut w);
+        let mut lifts = Lifts::default();
+        lifts.ask(&plan, then, (w.heave, w.frame), 0.5);
+        // Once more: the first is all of it, as a first picture is.
+        lifts.ask(&plan, then, (w.heave, w.frame), 0.5);
+        for s in &sheets {
+            let ground = vec![0.0; s.flat.len()];
+            let mut positions = vec![[0.0; 3]; s.flat.len()];
+            let mut normals = positions.clone();
+            let start = std::time::Instant::now();
+            let mut dug = Vec::new();
+            s.raise(
+                &lifts,
+                [0.0; 3],
+                &ground,
+                &mut dug,
+                &mut positions,
+                &mut normals,
+            );
+            for _ in 0..100 {
+                s.raise(
+                    &lifts,
+                    [0.0; 3],
+                    &ground,
+                    &mut dug,
+                    &mut positions,
+                    &mut normals,
+                );
+            }
+            println!("{} vertices: {:?}", s.flat.len(), start.elapsed() / 100);
+        }
     }
 
     #[test]
@@ -837,8 +1017,16 @@ mod tests {
             let mut normals = positions.clone();
             let moving = s.plates.iter().filter(|&&k| lifts.moving(k)).count();
             let start = std::time::Instant::now();
+            let mut dug = Vec::new();
             for _ in 0..200 {
-                s.raise(&lifts, [0.0; 3], &ground, &mut positions, &mut normals);
+                s.raise(
+                    &lifts,
+                    [0.0; 3],
+                    &ground,
+                    &mut dug,
+                    &mut positions,
+                    &mut normals,
+                );
             }
             println!(
                 "{} vertices, {} triangles, {moving} plates moving: {:?}",

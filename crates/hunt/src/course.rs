@@ -145,7 +145,10 @@ impl Runner {
     }
 
     fn roll(&mut self, n: u32) -> u32 {
-        self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        self.seed = self
+            .seed
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
         (self.seed >> 16) % n
     }
 
@@ -215,7 +218,10 @@ impl Runner {
             // The held ones only where one is asked: finding what a
             // finisher reaches is left for a person to beat the time with.
             if matches!(mark.using, Use::Held) {
-                out.push(Gesture { hold: HELD, ..plain });
+                out.push(Gesture {
+                    hold: HELD,
+                    ..plain
+                });
                 for at in [10, 24] {
                     out.push(Gesture {
                         hold: HELD,
@@ -226,7 +232,10 @@ impl Runner {
                 }
             }
             if matches!(mark.using, Use::Takeoff | Use::Any) {
-                out.push(Gesture { jump: true, ..plain });
+                out.push(Gesture {
+                    jump: true,
+                    ..plain
+                });
                 for at in [12, 22] {
                     out.push(Gesture {
                         jump: true,

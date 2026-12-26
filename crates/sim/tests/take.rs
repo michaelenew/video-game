@@ -309,6 +309,7 @@ fn a_startled_herd_calls_it_off() {
         V3::ZERO,
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
     until(&mut w, 400, |w| looks(w) == "head up, facing you").expect("the bluff");
     // The hunt is off: nothing is taken, and it goes home hungry.
@@ -334,6 +335,7 @@ fn a_dead_sentinel_makes_the_rush_early() {
         V3::ZERO,
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
     assert!(lakestilts::sentinel(&w.critters).is_none());
     // Seen (the take's witness), it still gathers its wait first.

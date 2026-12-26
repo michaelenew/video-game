@@ -491,6 +491,7 @@ fn a_blow_on_a_wader_bolts_the_herd_and_a_blow_on_the_sentinel_only_alarms_it() 
             V3::ZERO,
             Fx::ZERO,
             Fx::ZERO,
+            sim::pack::By::NOBODY,
         )
     };
     assert_eq!(hit(&mut w, target), 10);
@@ -791,7 +792,16 @@ fn a_blow_on_a_young_brings_the_adults_even_from_a_way_off() {
     let (_, at) = out_from_a_young(&w, 10);
     stand_at(&mut w, at);
     let dir = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
-    pack::hurt(&mut w.pack, &mut w.critters, y, 10, dir, Fx::ZERO, Fx::ZERO);
+    pack::hurt(
+        &mut w.pack,
+        &mut w.critters,
+        y,
+        10,
+        dir,
+        Fx::ZERO,
+        Fx::ZERO,
+        sim::pack::By::NOBODY,
+    );
     let mut mobbed = false;
     for _ in 0..90 {
         stand_at(&mut w, at);
@@ -973,6 +983,7 @@ fn a_death() -> (World, usize, V3) {
         dir,
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
     assert!(!w.critters[dead].alive());
     (w, dead, body)
@@ -1141,6 +1152,7 @@ fn the_defences_and_the_mourning_allocate_nothing_and_agree_bit_for_bit() {
                         dir,
                         Fx::ZERO,
                         Fx::ZERO,
+                        sim::pack::By::NOBODY,
                     );
                 }
                 w.players[0].health = w.players[0].full_health();
@@ -1345,6 +1357,7 @@ fn a_struck_wader_leaves_its_flinch_and_runs_with_the_herd() {
         V3::ZERO,
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
     assert_eq!(dealt, 200);
     assert_eq!(w.critters[target].state, is::FLINCH);
