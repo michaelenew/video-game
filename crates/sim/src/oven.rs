@@ -1990,6 +1990,13 @@ scalars! {
     QuarryShake,      "The quarry's tail", "The shake of the ground where it lands deals", Int, 0, 1000;
     QuarryPlateTakes,      "The quarry's tail", "A plate coming off takes of its health", Int, 0, 30000;
     QuarryBlowOpens,       "The quarry's tail", "A blow on a cracked plate opens it this far (x)", Fixed, 0, fx(1,1);
+    QuarryRollCrew,        "The quarry's tail", "Lying, it rolls only for a crew this big", Int, 1, 16;
+    QuarryRollNear,        "The quarry's tail", "And with this many of them close to where it lies", Int, 1, 16;
+    QuarryRollWithin,      "The quarry's tail", "Close is this far off its side (m)", Fixed, 0, fx(20,1);
+    QuarryRollAfter,       "The quarry's tail", "It has lain this long when it rolls", Frames, 0, 1200;
+    QuarryRollWarns,       "The quarry's tail", "It gathers this long before it rolls", Frames, 30, 600;
+    QuarryRollTurns,       "The quarry's tail", "It rolls this far round its root (turns)", Fixed, 0, fx(1,2);
+    QuarryRoll,            "The quarry's tail", "Rolled on, it deals", Int, 0, 1000;
 }
 
 // ---------------------------------------------------------------------------

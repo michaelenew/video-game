@@ -13,7 +13,7 @@
 //! dodge through it where it is not; walk to where it lies and hit the nearest
 //! plate; swing at anything else in reach when nothing is coming.
 
-use sim::breed::quarry::{self, Doing, PLATES, Plate, STRIKES, SWINGS, Tail};
+use sim::breed::quarry::{self, Doing, PLATES, Plate, ROLLS, STRIKES, SWINGS, Tail};
 use sim::breed::strike::SHOCK_HEIGHT;
 use sim::breed::world::{Live, MAX_BALLS};
 use sim::fixed::Fx;
@@ -76,6 +76,10 @@ pub fn touch(l: &Live, at: V3) -> Option<Touch> {
         Doing::Slam => (land - 3, land + 4),
         Doing::Sweep => (t::quarry_cocks() + 3, t::quarry_cocks() + SWINGS - 3),
         Doing::Burst => (t::quarry_warns(), t::quarry_warns() + 8),
+        Doing::RollBack | Doing::RollOn => (
+            t::quarry_roll_warns() + 3,
+            t::quarry_roll_warns() + ROLLS - 2,
+        ),
         _ => return None,
     };
     let wide = t::body_radius();
@@ -249,7 +253,8 @@ impl QuarryPlan {
         };
         let mut contact = coming.map_or(i32::MAX, |c| c.in_frames - behind);
         if let Some(lapse) = self.lapse.as_mut()
-            && matches!(tail.doing(), Doing::Slam | Doing::Sweep | Doing::Burst)
+            && (matches!(tail.doing(), Doing::Slam | Doing::Sweep | Doing::Burst)
+                || tail.doing().rolls().is_some())
         {
             lapse.meets(
                 tail.doing() as usize,
@@ -281,12 +286,23 @@ impl QuarryPlan {
             let away = match tail.doing() {
                 Doing::Sweep => V3::new(out.z.neg(), Fx::ZERO, out.x).normalized(),
                 Doing::Burst => out.normalized(),
-                _ => off_line,
+                // Off the side it is not rolling to.
+                d => d.rolls().map_or(off_line, |side| {
+                    V3::new(ahead.z, Fx::ZERO, ahead.x.neg()).scale(side)
+                }),
             };
+            // A roll coming across cannot be walked from, only the side it
+            // leaves.
+            let rolled_at = tail
+                .doing()
+                .rolls()
+                .is_some_and(|side| square.scale(side).dot(out).raw() > 0);
             // How long before it arrives the feet must leave the floor to be
             // over it, if they can be.
             let lead = self.rise.iter().position(|h| *h > c.top.add(OVER));
-            let jumps = lead.filter(|_| !c.body || tail.doing() == Doing::Sweep);
+            let jumps = lead.filter(|_| {
+                !c.body || tail.doing() == Doing::Sweep || tail.doing().rolls().is_some()
+            });
             if let Some(lead) = jumps {
                 if contact <= lead as i32 + 2 && me.grounded && me.action.actionable() {
                     self.jumping = (lead as i32 + c.lasts + 4) as u16;
@@ -300,7 +316,7 @@ impl QuarryPlan {
             let held = if self.jumping > 0 { Input::SPACE } else { 0 };
             // Walking out of it while there is time: off a slam's line, away
             // from a burst. A sweep covers too much to be walked from.
-            if tail.doing() != Doing::Sweep && contact > DODGE_LEAD {
+            if tail.doing() != Doing::Sweep && !rolled_at && contact > DODGE_LEAD {
                 return Input::aimed(steer(root_aim, away) | held, root_wire);
             }
             if held != 0 {
@@ -543,8 +559,8 @@ pub struct CrewFight {
     pub at: [u32; 5],
     pub running: u32,
     /// Damage the whole crew took, by move: a burst, a slam's body, the
-    /// ground it shakes, a sweep, and anything else.
-    pub from: [i32; 5],
+    /// ground it shakes, a sweep, and a roll.
+    pub from: [i32; 6],
 }
 
 /// **Play one hunt with a crew of `crew`**, each by its own plan. Five is one
@@ -612,7 +628,8 @@ fn crew_of<const N: usize>(
             Doing::Slam if tail.frame() <= quarry::lands_at() => 1,
             Doing::Slam => 2,
             Doing::Sweep => 3,
-            _ => 4,
+            d if d.rolls().is_some() => 4,
+            _ => 5,
         };
         for (i, was) in before.iter().enumerate() {
             fight.from[from] += (was - w.players[i].health.max(0)).max(0);

@@ -7649,3 +7649,38 @@ pub fn quarry_plate_takes() -> i32 {
 pub fn quarry_blow_opens() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
 }
+
+/// Lying, it rolls only for a crew this big.
+pub fn quarry_roll_crew() -> i32 {
+    oven::scalar(Scalar::QuarryRollCrew)
+}
+
+/// And with this many of them close.
+pub fn quarry_roll_near() -> i32 {
+    oven::scalar(Scalar::QuarryRollNear)
+}
+
+/// Close is this far off its side, metres.
+pub fn quarry_roll_within() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRollWithin))
+}
+
+/// It has lain this long when it rolls.
+pub fn quarry_roll_after() -> i32 {
+    oven::scalar(Scalar::QuarryRollAfter)
+}
+
+/// It gathers this long before it rolls.
+pub fn quarry_roll_warns() -> i32 {
+    oven::scalar(Scalar::QuarryRollWarns)
+}
+
+/// It rolls this far round its root, turns.
+pub fn quarry_roll_turns() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryRollTurns))
+}
+
+/// Rolled on, it deals.
+pub fn quarry_roll() -> i32 {
+    oven::scalar(Scalar::QuarryRoll)
+}

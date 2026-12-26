@@ -160,7 +160,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
         })
         .collect();
     println!(
-        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one | hurt by: burst, slam body, shake, sweep, other |"
+        "| crew of {crew} | won | lost | unfinished | s (all) | s (won) | plates off | dealt | down at the end of a win | most blows running at one | hurt by: burst, slam body, shake, sweep, roll |"
     );
     println!("|---|---|---|---|---|---|---|---|---|---|---|");
     let mean = |v: &mut dyn Iterator<Item = f32>| {

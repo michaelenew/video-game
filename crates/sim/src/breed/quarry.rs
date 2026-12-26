@@ -97,6 +97,11 @@ pub enum Doing {
     Run = 8,
     /// Spent, going under as it runs: a whale sounding.
     Sinks = 9,
+    /// **Lying after a slam with a crowd at it, it rolls** over to one side:
+    /// this way is a quarter turn back from its aim, and [`Doing::RollOn`] a
+    /// quarter turn on.
+    RollBack = 10,
+    RollOn = 11,
 }
 
 impl Doing {
@@ -111,7 +116,18 @@ impl Doing {
             7 => Doing::Dead,
             8 => Doing::Run,
             9 => Doing::Sinks,
+            10 => Doing::RollBack,
+            11 => Doing::RollOn,
             _ => Doing::Under,
+        }
+    }
+
+    /// Which side a roll goes to, one or less one; `None` for anything else.
+    pub fn rolls(self) -> Option<Fx> {
+        match self {
+            Doing::RollOn => Some(Fx::ONE),
+            Doing::RollBack => Some(Fx::ONE.neg()),
+            _ => None,
         }
     }
 }
@@ -456,6 +472,10 @@ pub const STRIKES: i32 = 13;
 /// Frames of the swing, and of coming up after a blow.
 pub const SWINGS: i32 = 38;
 const RISES: i32 = 40;
+/// Frames of the roll itself.
+pub const ROLLS: i32 = 30;
+/// How far the other way it gathers before it rolls, turns.
+const GATHERED: Fx = fx(1, 40);
 /// Frames the ground works before it breaks out is a knob; frames it is
 /// breaking out, and going under.
 const BREAKS: i32 = 24;
@@ -604,6 +624,32 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
             p[2].y = p[2].y.add(heave(34).mul(fx(3, 2)));
             p[2].z = sway(58, fx(3, 2));
             p
+        }
+        Doing::RollBack | Doing::RollOn => {
+            // **It gathers, then goes over.** First the length of it comes up
+            // off the ground and draws a little the other way; then it is
+            // flung down and across to its side; then up over them again.
+            let warns = t::quarry_roll_warns();
+            let side = s.doing.rolls().unwrap_or(Fx::ONE);
+            let down = downed(s.far);
+            let mut up = down;
+            up[1].y = up[1].y.add(fx(3, 1));
+            up[2].y = up[2].y.add(fx(11, 1));
+            up[3].y = up[3].y.add(fx(7, 2));
+            let back = side.mul(GATHERED).neg();
+            let over = side.mul(t::quarry_roll_turns());
+            if f < warns {
+                mixed(&down, &swung(&up, back), to(0, warns * 2 / 3))
+            } else if f < warns + ROLLS {
+                let k = to(warns, ROLLS);
+                swung(&mixed(&up, &down, to(warns, ROLLS / 3)), crate::math::lerp(back, over, k))
+            } else {
+                mixed(
+                    &swung(&down, over),
+                    &looms(s.far, 0),
+                    to(warns + ROLLS, RISES),
+                )
+            }
         }
         Doing::Dead => LIES,
         Doing::Run => {
@@ -1321,7 +1367,12 @@ pub fn step(
         && tail.wind > 0
         && matches!(
             tail.now.doing,
-            Doing::Loom | Doing::Slam | Doing::Sweep | Doing::Dive
+            Doing::Loom
+                | Doing::Slam
+                | Doing::Sweep
+                | Doing::Dive
+                | Doing::RollBack
+                | Doing::RollOn
         )
     {
         tail.tear_loose(root, lines.cart);
@@ -1452,7 +1503,19 @@ pub fn step(
             if f >= t::quarry_rear() + STRIKES + t::quarry_down() + RISES {
                 loom_again(&mut tail, Doing::Slam);
                 tail.choose(root, fighters);
+            } else if f == t::quarry_rear() + STRIKES + t::quarry_roll_after()
+                && t::quarry_roll_after() < t::quarry_down()
+                && tail.seats as i32 >= t::quarry_roll_crew()
+                && let Some(side) = crowd(l, &mut tail, fighters)
+            {
+                tail.turn_to(side);
+                l.struck = 0;
             }
+        }
+        Doing::RollBack | Doing::RollOn if f >= t::quarry_roll_warns() + ROLLS + RISES => {
+            let was = tail.now.doing;
+            loom_again(&mut tail, was);
+            tail.choose(root, fighters);
         }
         Doing::Sweep if f >= t::quarry_cocks() + SWINGS + RISES => {
             loom_again(&mut tail, Doing::Sweep);
@@ -1470,6 +1533,34 @@ pub fn step(
     }
     tail.keep(l);
     out(l, &tail)
+}
+
+/// **Is there a crowd at it where it lies**, and if so which way does it
+/// roll: toward the side with more of them, and by its dice if neither has.
+fn crowd(l: &Live, tail: &mut Tail, fighters: &[(u8, V3)]) -> Option<Doing> {
+    let within = t::quarry_roll_within();
+    let lies = pieces(l);
+    let way = V3::from_turns(tail.now.aim);
+    let side = V3::new(way.z.neg(), Fx::ZERO, way.x);
+    let (mut near, mut on) = (0, 0);
+    for (_, at) in fighters {
+        let by = lies[PLATES / 3..]
+            .iter()
+            .any(|p| wide_flat_dist(p.at, *at) < p.girth.add(within));
+        if by {
+            near += 1;
+            on += if side.dot(at.sub(l.pos())).raw() > 0 {
+                1
+            } else {
+                -1
+            };
+        }
+    }
+    if near == 0 || near < t::quarry_roll_near() {
+        return None;
+    }
+    let on = on > 0 || (on == 0 && tail.roll(2) == 0);
+    Some(if on { Doing::RollOn } else { Doing::RollBack })
 }
 
 /// Back up over them, remembering what it was at.
@@ -1522,6 +1613,12 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
             (from + 3..from + SWINGS - 3)
                 .contains(&f)
                 .then_some((PLATES / 3, t::quarry_sweep()))?
+        }
+        Doing::RollBack | Doing::RollOn => {
+            let from = t::quarry_roll_warns();
+            (from + 3..from + ROLLS - 2)
+                .contains(&f)
+                .then_some((PLATES / 3, t::quarry_roll()))?
         }
         Doing::Burst => {
             let from = t::quarry_warns();
