@@ -922,7 +922,9 @@ pub fn stream(
         &started,
         pace,
         false,
-        &|mid| !bowl || window.is_some_and(|w| w.distance(mid) < UNDER_HOLE),
+        &|mid| {
+            !bowl || (window.is_some_and(|w| w.distance(mid) < UNDER_HOLE) && !pokes(atlas, mid))
+        },
     );
     // The bowl's land: all of it from the bowl, and from high on the climb to
     // it, so that it stands when the climber does; from the pit, the rim of
@@ -1502,7 +1504,9 @@ fn land_tiles(
             // land is cut, at any distance.
             let cut =
                 |t: (i32, i32)| !upper && st.broken.as_ref().is_some_and(|x| x.tiles.contains(&t));
+            // And a block is drawn whole, so only if all of it is wanted.
             let whole = !tiles_of(b).any(cut)
+                && (upper || tiles_of(b).all(seen))
                 && match drawn {
                     Some(_) => d >= BLOCK_FROM - BLOCK_SLACK,
                     None => d >= BLOCK_FROM,
@@ -1954,6 +1958,24 @@ fn bowl_trunk(atlas: &Atlas, i: usize) -> bool {
         && matches!(s.shape, sim::arena::Shape::Round { .. })
         && atlas.upper.is_some()
         && crate::storey::upper_box(s)
+}
+
+/// **Would a tile of the pit's land stand up through the bowl's ground?**
+/// The land under the bowl is the valley's, and its hills reach over the
+/// bowl's floor: drawn from the day for what a hole shows, they stood in the
+/// grass as smooth blue-green hills. `mid` is the tile's middle.
+fn pokes(atlas: &Atlas, mid: Vec2) -> bool {
+    let Some(land) = atlas.land.as_ref() else {
+        return false;
+    };
+    let size = sim::atlas::TILE_M as f32;
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
+    (0..25).any(|k| {
+        let x = mid.x + ((k % 5) as f32 / 4.0 - 0.5) * size;
+        let z = mid.y + ((k / 5) as f32 / 4.0 - 0.5) * size;
+        land.height(fx(x), fx(z)).to_f32_for_render()
+            > crate::storey::upper_height(atlas, x, z) - 1.0
+    })
 }
 
 /// How far under a hole, flat from its middle, the pit is drawn from above,
