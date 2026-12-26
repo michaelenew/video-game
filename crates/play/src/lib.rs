@@ -768,7 +768,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall: walk to the camp, `take` twice before a hunter\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -1155,8 +1155,8 @@ impl Session {
             .camp
             .as_mut()
             .and_then(|c| c.hear(&self.w))
-            .map_or(String::new(), |says| {
-                format!("\n{}: \"{says}\"", sim::underfall::orders::SPEAKER)
+            .map_or(String::new(), |said| {
+                format!("\n{}: \"{}\"", said.who, said.says)
             });
         let opening = format!(
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
@@ -1191,7 +1191,9 @@ impl Session {
             mid(exit.min.z, exit.max.z),
         )
         .sub(o);
-        let to = sim::underfall::step_up::rock().sub(o).sub(at);
+        let to = sim::underfall::camp::at(sim::underfall::camp::FIRE)
+            .sub(o)
+            .sub(at);
         let flat = V3::new(to.x, Fx::ZERO, to.z).normalized();
         let stand = sim::replay::Event::Stand {
             seat: 0,

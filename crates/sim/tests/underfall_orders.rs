@@ -65,7 +65,7 @@ fn each_line_is_said_once() {
     let early = w.clone();
     for _ in 0..QUIET + 300 {
         if let Some(l) = camp.hear(&w) {
-            said.push((w.frame, l));
+            said.push((w.frame, l.says));
             assert_eq!(camp.saying(&w), Some(l));
         }
         w.advance([Input::default(); 2]);
@@ -114,7 +114,7 @@ fn a_runner_hears_the_way_out() {
     let mut camp = Camp::wake(&w);
     let mut said = Vec::new();
     for _ in 0..QUIET {
-        said.extend(camp.hear(&w));
+        said.extend(camp.hear(&w).map(|s| s.says));
         w.advance([Input::looking_at(Input::W, 16384, 0), Input::default()]);
     }
     assert!(said.contains(&LINES[1].says), "{said:?}");

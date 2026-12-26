@@ -535,30 +535,31 @@ impl World {
         }
     }
 
-    /// **Whether seat `i` may take its first class here**: a Novice, on its
-    /// feet and alive, at the top of the Underfall's climb, on the lid or on
-    /// the broken rock, within [`t::salvage_top_reach`] of that rock
-    /// (`underfall::step_up`).
-    pub fn may_step_up(&self, i: usize) -> bool {
-        let Some(p) = self.players.get(i) else {
-            return false;
-        };
+    /// **Whose hunter seat `i` stands before** at the top of the climb: a
+    /// Novice, on its feet and alive, within the radius of that hunter's mark
+    /// (`underfall::camp`).
+    pub fn at_hunter(&self, i: usize) -> Option<crate::Class> {
+        let p = self.players.get(i)?;
         if !p.kit.is_novice() || p.health <= 0 || !p.grounded {
-            return false;
+            return None;
         }
-        crate::underfall::is(self.arena)
-            && crate::underfall::step_up::at_the_stop(
-                p.pos.add(self.map_origin()),
-                t::salvage_top_reach(),
-            )
+        if !crate::underfall::is(self.arena) {
+            return None;
+        }
+        crate::underfall::camp::hunter_at(p.pos.add(self.map_origin()))
+    }
+
+    /// Whether seat `i` may take `class` here: before that class's hunter.
+    pub fn may_step_up(&self, i: usize, class: crate::Class) -> bool {
+        self.at_hunter(i) == Some(class)
     }
 
     /// **Seat `i` becomes `class`** (`Destination::Become`), or nothing
-    /// happens: it may not here ([`World::may_step_up`]), or the class is not
-    /// one of the movers. The Novice's weapon, armour and salves stay behind;
-    /// the body keeps its share of health and its morph.
+    /// happens: it may not here ([`World::may_step_up`]). The Novice's weapon,
+    /// armour and salves stay behind; the body keeps its share of health and
+    /// its morph.
     pub(crate) fn stepped_up(&mut self, i: usize, class: crate::Class) {
-        if !self.may_step_up(i) || !crate::class::MOVERS.contains(&class) {
+        if !self.may_step_up(i, class) {
             return;
         }
         self.recast_in_place(i, class);

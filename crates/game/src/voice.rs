@@ -1,5 +1,7 @@
 //! **A voice on the screen**: the dying hunter's orders
-//! (`sim::underfall::orders`), the one place anything speaks. A black fade
+//! (`sim::underfall::orders`), and the camp's at the top of the climb, the
+//! captain and the five hunters (`sim::underfall::camp`) -- the one place
+//! anything speaks. Under a hunter's line, what the choosing key does. A black fade
 //! rises from the bottom edge across the whole width, the speaker's name
 //! stands over the words, and while it shows nothing else talks: whatever
 //! carries [`Hushed`] is hidden until the line is done.
@@ -27,6 +29,9 @@ pub struct Shade;
 pub struct Block;
 #[derive(Component)]
 pub struct Words;
+/// What the choosing key does, under a hunter's line.
+#[derive(Component)]
+pub struct Prompt;
 /// A letter of the speaker's name (`false`), or the space that sets two
 /// apart (`true`): bevy has no letter spacing.
 #[derive(Component)]
@@ -46,6 +51,8 @@ const STEPS: u32 = 256;
 pub struct Voice {
     /// How far the fade is in, 0 to 1.
     level: f32,
+    /// Whose name stands over the words.
+    who: &'static str,
 }
 
 impl Voice {
@@ -116,6 +123,31 @@ pub fn titled(name: &str) -> String {
         .join(" ")
 }
 
+/// A letter of the name, or a gap: the spans [`Name`] sets apart.
+fn spans(line: &mut ChildSpawnerCommands, name: &str) {
+    for c in titled(name).chars().skip(1) {
+        for (s, gap) in [(' ', true), (c, false)] {
+            line.spawn((
+                TextSpan::new(s.to_string()),
+                name_font(),
+                TextColor(Color::NONE),
+                Name(gap),
+            ));
+        }
+    }
+}
+
+fn name_font() -> TextFont {
+    TextFont {
+        font: typeface::NAMES,
+        ..default()
+    }
+}
+
+fn initial(name: &str) -> String {
+    titled(name).chars().take(1).collect()
+}
+
 /// Spawned in every game and hidden until somebody speaks: the recruit's can be
 /// opened from inside any other (`crate::open`).
 pub fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
@@ -153,48 +185,36 @@ pub fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
             Block,
         ))
         .with_children(|block| {
-            let name = titled(orders::SPEAKER);
-            let mut letters = name.chars();
-            let first = letters.next().map(String::from).unwrap_or_default();
-            let font = TextFont {
-                font: typeface::NAMES,
-                ..default()
-            };
             block
                 .spawn((
-                    Text::new(first),
-                    font.clone(),
+                    Text::new(""),
+                    name_font(),
                     TextColor(Color::NONE),
                     TextLayout::new_with_no_wrap(),
                     Name(false),
                 ))
-                .with_children(|line| {
-                    for c in letters {
-                        for (s, gap) in [(' ', true), (c, false)] {
-                            line.spawn((
-                                TextSpan::new(s.to_string()),
-                                font.clone(),
-                                TextColor(Color::NONE),
-                                Name(gap),
-                            ));
-                        }
-                    }
-                });
-            block.spawn((
-                Text::new(""),
-                typeface::reading(31.0),
-                TextColor(Color::NONE),
-                TextShadow {
-                    offset: Vec2::new(1.0, 1.5),
-                    color: Color::NONE,
-                },
-                TextLayout::new_with_justify(JustifyText::Center),
-                Node {
-                    max_width: Val::Percent(84.0),
-                    ..default()
-                },
-                Words,
-            ));
+                .with_children(|line| spans(line, ""));
+            for prompt in [false, true] {
+                let mut text = block.spawn((
+                    Text::new(""),
+                    typeface::reading(31.0),
+                    TextColor(Color::NONE),
+                    TextShadow {
+                        offset: Vec2::new(1.0, 1.5),
+                        color: Color::NONE,
+                    },
+                    TextLayout::new_with_justify(JustifyText::Center),
+                    Node {
+                        max_width: Val::Percent(84.0),
+                        ..default()
+                    },
+                ));
+                if prompt {
+                    text.insert(Prompt);
+                } else {
+                    text.insert(Words);
+                }
+            }
         });
 }
 
@@ -202,6 +222,7 @@ pub fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
 /// is.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn update(
+    mut commands: Commands,
     sim: Res<crate::Sim>,
     time: Res<Time>,
     screen: Query<&Window, With<PrimaryWindow>>,
@@ -214,24 +235,35 @@ pub fn update(
         (&mut Node, &ComputedNode, &mut Visibility),
         (With<Block>, Without<Shade>, Without<Hushed>),
     >,
-    mut words: Query<(&mut Text, &mut TextFont, &mut TextShadow), (With<Words>, Without<Name>)>,
-    mut names: Query<(&Name, &mut TextFont), Without<Words>>,
-    mut colours: Query<(&mut TextColor, Has<Words>), Or<(With<Words>, With<Name>)>>,
+    mut words: Query<
+        (&mut Text, &mut TextFont, &mut TextShadow, Has<Prompt>, &mut Node),
+        (
+            Or<(With<Words>, With<Prompt>)>,
+            Without<Name>,
+            Without<Block>,
+            Without<Shade>,
+        ),
+    >,
+    mut names: Query<(&Name, &mut TextFont), (Without<Words>, Without<Prompt>)>,
+    heading: Query<Entity, (With<Name>, With<Text>)>,
+    mut titles: Query<&mut Text, (With<Name>, Without<Words>, Without<Prompt>)>,
+    mut colours: Query<
+        (&mut TextColor, Has<Words>),
+        Or<(With<Words>, With<Name>, With<Prompt>)>,
+    >,
     mut hushed: Query<&mut Visibility, With<Hushed>>,
-    storey: Res<crate::storey::Storey>,
 ) {
-    // The rock's offer at the top of the climb wins over the hunter.
-    // The hunter and his words are the pit's.
-    let camp = sim
-        .camp
-        .as_ref()
-        .filter(|_| !sim.cur.may_step_up(0) && !storey.bowl());
+    let camp = sim.camp.as_ref();
     let says = camp.and_then(|c| c.saying(&sim.cur));
+    // The choosing key's line is new with the speaker and gone with them.
+    let prompt = camp.and_then(|c| c.prompt(&sim.cur));
     // A line due and not yet heard (the frame between two) is still his turn,
     // but the fade never rises with no words to stand on it: a game stopped
     // before its first frame has a line due and none said.
     let due = camp.is_some() && orders::due(&sim.cur, 0).is_some();
-    let worded = words.iter().any(|(text, ..)| !text.0.is_empty());
+    let worded = words
+        .iter()
+        .any(|(text, _, _, prompt, _)| !prompt && !text.0.is_empty());
     let speaking = says.is_some() || due && worded;
     let level = step(voice.level, speaking, time.delta_secs());
     voice.level = level;
@@ -255,20 +287,51 @@ pub fn update(
     };
     shown.set_if_neq(want);
     said.set_if_neq(want);
-    let (Ok(window), Ok((mut text, mut font, mut shadow))) = (screen.single(), words.single_mut())
-    else {
+    let Ok(window) = screen.single() else {
         return;
     };
     let (w, h) = (window.width(), window.height());
     let px = typeface::spoken(w, h);
-    if let Some(says) = says {
-        let set = typeface::tie(&typeface::set(says));
-        if text.0 != set {
+    // Another speaker: their name over the words.
+    if let Some(said) = says
+        && said.who != voice.who
+        && let Ok(line) = heading.single()
+        && let Ok(mut first) = titles.get_mut(line)
+    {
+        voice.who = said.who;
+        first.0 = initial(said.who);
+        commands
+            .entity(line)
+            .despawn_related::<Children>()
+            .with_children(|c| spans(c, said.who));
+    }
+    let a = level * level * (3.0 - 2.0 * level);
+    for (mut text, mut font, mut shadow, is_prompt, mut node) in &mut words {
+        let set = match (is_prompt, says) {
+            (false, Some(said)) => Some(typeface::tie(&typeface::set(said.says))),
+            (true, Some(_)) => Some(typeface::set(prompt.as_deref().unwrap_or(""))),
+            // Fading out: the words stay as they were.
+            (false, None) => None,
+            (true, None) => Some(String::new()),
+        };
+        if let Some(set) = set
+            && text.0 != set
+        {
             text.0 = set;
         }
-    }
-    if font.font_size != px {
-        font.font_size = px;
+        let size = if is_prompt { (px * 0.8).round() } else { px };
+        if font.font_size != size {
+            font.font_size = size;
+        }
+        let show = if text.0.is_empty() {
+            Display::None
+        } else {
+            Display::Flex
+        };
+        if node.display != show {
+            node.display = show;
+        }
+        shadow.color = Color::BLACK.with_alpha(0.7 * a);
     }
     for (name, mut font) in &mut names {
         let letter = name_size(px);
@@ -292,9 +355,7 @@ pub fn update(
         fade.height = height;
     }
     // Eased, so it neither starts nor stops with a jerk.
-    let a = level * level * (3.0 - 2.0 * level);
     image.color = Color::WHITE.with_alpha(a);
-    shadow.color = Color::BLACK.with_alpha(0.7 * a);
     for (mut colour, is_words) in &mut colours {
         let ink = if is_words {
             typeface::CREAM

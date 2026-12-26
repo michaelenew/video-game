@@ -1,4 +1,4 @@
-//! **A first class taken, seen** (`sim::underfall::step_up`,
+//! **A first class taken, seen** (`sim::underfall::camp`,
 //! `docs/world/systems/top-reward.md`): about a second of the class's colour
 //! round the fighter. A shell that covers the body on the frame it changes, a
 //! flare about it, a ring thrown out along the ground and motes climbing.

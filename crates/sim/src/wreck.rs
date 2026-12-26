@@ -12,14 +12,14 @@
 //! buttons (`Novice` on the first frame, `Take`, `Mend`), and words what a
 //! frame did by comparing the world before and after. Fixed point only.
 
-use crate::class::{Class, MOVERS};
+use crate::class::Class;
 use crate::input::Travel;
 use crate::keep::Item;
 use crate::math::V3;
 use crate::salvage::{Broke, Piece, Refused};
 use crate::state::World;
 use crate::tuning as t;
-use crate::underfall::orders;
+use crate::underfall::{self, camp, orders};
 
 pub use crate::salvage::{WAGON, WRECK};
 
@@ -37,6 +37,33 @@ pub struct Camp {
     /// (`underfall::orders`): a line is never said twice, whatever the
     /// world's frame does.
     heard: usize,
+    /// The frame the captain hailed this recruit, and how many of his lines
+    /// have been said (`underfall::camp`).
+    hailed: Option<u32>,
+    told: usize,
+    /// The hunter whose line was said last, so it is said once a visit.
+    met: Option<Class>,
+    /// The class asked about once, waiting for the second press.
+    pick: Option<Class>,
+    /// The word to take a class has been sent; the frame it was seen taken.
+    asked: bool,
+    chosen: Option<u32>,
+}
+
+/// Somebody's words: who, and what.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Said {
+    pub who: &'static str,
+    pub says: &'static str,
+}
+
+/// What a press of the choosing key did at a hunter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pressed {
+    /// Asked once: press again to confirm.
+    Asked(Class),
+    /// Confirmed: the word is on its way.
+    Taking(Class),
 }
 
 /// Why a salve will not be taken (the world would refuse it).
@@ -86,21 +113,6 @@ pub fn hurt_enough(full: i32) -> i32 {
     full - need as i32
 }
 
-/// **What a class offers a Novice at the top of the climb, in a line**, as
-/// the game and `play` both say it.
-pub fn offer_line(class: Class) -> &'static str {
-    match class {
-        Class::Champion => {
-            "sword, hammer and spear; what you land builds momentum, and a Rush closes"
-        }
-        Class::ShadowReaver => "a second body you send out; the fight is where your shadow is",
-        Class::Elementalist => "raise stones, then work them with fire and wind",
-        Class::BloodMage => "cut to bleed them; blink to the blood you spill",
-        Class::DualMage => "light and dark aimed at yourself; dodge your own spells onto them",
-        Class::Bulwark => "not offered",
-    }
-}
-
 /// What lies of the wreck, and where: the world's own floor.
 pub fn ground(w: &World) -> Vec<(Piece, V3)> {
     w.loose
@@ -120,23 +132,142 @@ impl Camp {
             words: vec![Travel::NOVICE],
             wagon: w.wagon_at(0),
             heard: 0,
+            hailed: None,
+            told: 0,
+            met: None,
+            pick: None,
+            asked: false,
+            chosen: None,
         }
     }
 
-    /// **The hunter's line that begins now**, if one does: once each, in
-    /// order, to a Novice near enough to hear.
-    pub fn hear(&mut self, w: &World) -> Option<&'static str> {
+    /// **What happened to be heard on this frame**, if anything: the dying
+    /// hunter's next order, the captain's next line, a hunter's line on
+    /// walking up to them, the captain's word after the choice. Once each.
+    /// Also where walking away drops a question half asked.
+    pub fn hear(&mut self, w: &World) -> Option<Said> {
+        let at = w.at_hunter(0);
+        if at != self.pick {
+            self.pick = None;
+        }
+        let met = std::mem::replace(&mut self.met, at);
+        if self.asked && self.chosen.is_none() && w.players[0].kit.is_graduated() {
+            return Some(self.after_the_choice(w));
+        }
+        if let Some(class) = at.filter(|_| met != at) {
+            return camp::hunter(class).map(|h| Said {
+                who: class.name(),
+                says: h.says,
+            });
+        }
+        let p = &w.players[0];
+        if p.kit.is_novice() && underfall::is(w.arena) {
+            if self.hailed.is_none() && self.captain_within(w, camp::CAPTAIN.radius / 100) {
+                self.hailed = Some(w.frame);
+            }
+            if let Some(i) = self.captain_line(w).filter(|&i| i >= self.told) {
+                self.told = i + 1;
+                return Some(Said {
+                    who: camp::CAPTAIN_NAME,
+                    says: camp::LINES[i].says,
+                });
+            }
+        }
         let i = orders::due(w, 0).filter(|&i| i >= self.heard)?;
         self.heard = i + 1;
-        Some(orders::LINES[i].says)
+        Some(Said {
+            who: orders::SPEAKER,
+            says: orders::LINES[i].says,
+        })
     }
 
-    /// The line being said, for the words on the screen: the last one heard,
-    /// while it is still due.
-    pub fn saying(&self, w: &World) -> Option<&'static str> {
+    /// The captain, near enough to be heard from where seat 0 stands.
+    fn captain_within(&self, w: &World, metres: i32) -> bool {
+        let feet = w.players[0].pos.add(w.map_origin());
+        feet.y >= crate::arena::cm(underfall::bowl::ABOVE)
+            && camp::gap(feet, camp::CAPTAIN.at) <= crate::fixed::Fx::from_int(metres)
+    }
+
+    /// Which of the captain's lines is due, once he has hailed.
+    fn captain_line(&self, w: &World) -> Option<usize> {
+        let since = w.frame.checked_sub(self.hailed?)?;
+        if since >= camp::DONE || !self.captain_within(w, camp::EARSHOT) {
+            return None;
+        }
+        camp::LINES.iter().rposition(|l| since >= l.from)
+    }
+
+    /// The words on the screen now: a hunter's while stood before them, the
+    /// captain's, or the dying hunter's last order while it is still due.
+    pub fn saying(&self, w: &World) -> Option<Said> {
+        if let Some(h) = w.at_hunter(0).and_then(camp::hunter) {
+            return Some(Said {
+                who: h.class.name(),
+                says: h.says,
+            });
+        }
+        if let Some(from) = self.chosen {
+            return w
+                .frame
+                .checked_sub(from)
+                .filter(|&s| s < camp::AFTER_FRAMES)
+                .map(|_| Said {
+                    who: camp::CAPTAIN_NAME,
+                    says: camp::AFTER,
+                });
+        }
+        if w.players[0].kit.is_novice()
+            && let Some(i) = self.captain_line(w)
+        {
+            return Some(Said {
+                who: camp::CAPTAIN_NAME,
+                says: camp::LINES[i].says,
+            });
+        }
         orders::due(w, 0)
             .filter(|&i| i + 1 == self.heard)
-            .map(|i| orders::LINES[i].says)
+            .map(|i| Said {
+                who: orders::SPEAKER,
+                says: orders::LINES[i].says,
+            })
+    }
+
+    /// The class asked about and not yet confirmed.
+    pub fn pick(&self) -> Option<Class> {
+        self.pick
+    }
+
+    /// **What the screen says the key does**, before a hunter: ask, then
+    /// confirm.
+    pub fn prompt(&self, w: &World) -> Option<String> {
+        let class = w.at_hunter(0)?;
+        Some(if self.pick == Some(class) {
+            format!("Become the {}? X again, or walk away", class.name())
+        } else {
+            format!("[X] Choose the {}", class.name())
+        })
+    }
+
+    /// **The choosing key**: before a hunter the first press asks and the
+    /// second takes the class. Nothing anywhere else.
+    pub fn choose(&mut self, w: &World) -> Option<Pressed> {
+        let class = w.at_hunter(0)?;
+        if self.pick != Some(class) {
+            self.pick = Some(class);
+            return Some(Pressed::Asked(class));
+        }
+        self.step_up(w, class).then_some(Pressed::Taking(class))
+    }
+
+    /// **The class has been taken.** The captain answers; what comes next (the
+    /// dark screen and the town, `plan.md` step 3) starts here.
+    fn after_the_choice(&mut self, w: &World) -> Said {
+        self.chosen = Some(w.frame);
+        self.pick = None;
+        Said {
+            who: camp::CAPTAIN_NAME,
+            says: camp::AFTER,
+        }
     }
 
     /// The word this frame carries, if one is queued.
@@ -159,7 +290,9 @@ impl Camp {
     /// Ask the world to make this Novice a `class`, on the next frame.
     /// False if the world would refuse it, or it is already asked.
     pub fn step_up(&mut self, w: &World, class: Class) -> bool {
-        w.may_step_up(0) && MOVERS.contains(&class) && self.queue(Travel::step_up(class))
+        let sent = w.may_step_up(0, class) && self.queue(Travel::step_up(class));
+        self.asked |= sent;
+        sent
     }
 
     /// What taking the nearest piece would do, as the world will do it.

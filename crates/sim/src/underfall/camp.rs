@@ -34,14 +34,16 @@ pub struct Hunter {
     pub says: &'static str,
 }
 
-/// The fire the five sit round: the camp's marked middle.
-pub const FIRE: (i32, i32) = bowl::CAMP;
+/// The fire the five sit round. **Not at [`bowl::CAMP`]**, 13 m short of it:
+/// the summit's great horn stands between the climb-out and that mark, and
+/// loose rocks lie round it.
+pub const FIRE: (i32, i32) = (-5750, 57900);
 
 /// The captain, 9 m short of the fire on the way from the climb-out, facing
-/// it. His radius is how near a recruit is hailed from.
+/// back along it. His radius is how near a recruit is hailed from.
 pub const CAPTAIN: Mark = Mark {
-    at: (-4443, 58713),
-    facing: -33,
+    at: (-4970, 57450),
+    facing: -1,
     radius: 1700,
 };
 
@@ -53,8 +55,8 @@ pub const HUNTERS: [Hunter; 5] = [
     Hunter {
         class: Class::Champion,
         mark: Mark {
-            at: (-5552, 58653),
-            facing: 3,
+            at: (-5425, 58463),
+            facing: -66,
             radius: 220,
         },
         says: "Sword, hammer, spear. I get close and I hit it. You'd start with the sword.",
@@ -62,8 +64,8 @@ pub const HUNTERS: [Hunter; 5] = [
     Hunter {
         class: Class::ShadowReaver,
         mark: Mark {
-            at: (-5836, 59062),
-            facing: -14,
+            at: (-5918, 58528),
+            facing: -49,
             radius: 220,
         },
         says: "I don't get hit. Takes a while to learn. Hurts until you do.",
@@ -71,8 +73,8 @@ pub const HUNTERS: [Hunter; 5] = [
     Hunter {
         class: Class::Elementalist,
         mark: Mark {
-            at: (-5747, 59552),
-            facing: -33,
+            at: (-6313, 58225),
+            facing: -30,
             radius: 220,
         },
         says: "Stone, fire, air. You raise the ground and you fight from it. Slow to start.",
@@ -80,8 +82,8 @@ pub const HUNTERS: [Hunter; 5] = [
     Hunter {
         class: Class::BloodMage,
         mark: Mark {
-            at: (-5338, 59836),
-            facing: -51,
+            at: (-6378, 57732),
+            facing: -11,
             radius: 220,
         },
         says: "It runs on your own blood. You spend it to hurt things and you take it back from them. Not for everyone.",
@@ -89,8 +91,8 @@ pub const HUNTERS: [Hunter; 5] = [
     Hunter {
         class: Class::DualMage,
         mark: Mark {
-            at: (-4848, 59747),
-            facing: -69,
+            at: (-6075, 57337),
+            facing: 6,
             radius: 220,
         },
         says: "Light and dark, both hands. Far away is where I like them. It's a lot to hold at once.",
