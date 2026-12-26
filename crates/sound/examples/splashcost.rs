@@ -60,7 +60,10 @@ fn lake() -> World {
         2,
     );
     let (x, z) = (Fx::from_int(-30), Fx::from_int(548));
-    let surface = w.terrain().water_surface_at(x, z).expect("the lake");
+    let surface = w
+        .terrain()
+        .water_surface_at(sim::atlas::lower_land(x, z))
+        .expect("the lake");
     for (i, p) in w.players.iter_mut().take(2).enumerate() {
         p.pos = V3::new(x, surface.sub(Fx::ONE), z.add(Fx::from_int(3 * i as i32)));
     }
@@ -73,7 +76,7 @@ fn lake() -> World {
 fn full(base: &World, gone: bool) -> (World, World) {
     let surface = base
         .terrain()
-        .water_surface_at(Fx::from_int(-30), Fx::from_int(548))
+        .water_surface_at(sim::atlas::lower_land(Fx::from_int(-30), Fx::from_int(548)))
         .unwrap();
     let mut before = base.clone();
     let template = fan();

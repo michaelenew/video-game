@@ -179,7 +179,7 @@ fn nothing_hangs_under_the_perch_by_the_heap() {
                     let x = m(tx).add(d.x.mul(m(r))).sub(o.x);
                     let z = m(tz).add(d.z.mul(m(r))).sub(o.z);
                     let y = if h == 0 {
-                        w.terrain().relief_at(x, z)
+                        w.terrain().relief_at(sim::atlas::lower_land(x, z))
                     } else {
                         m(h).sub(o.y)
                     };

@@ -400,11 +400,14 @@ impl Ground {
         let h = std::array::from_fn(|j| {
             std::array::from_fn(|i| {
                 let (x, z) = (here(x0 + i as f32, o.x), here(z0 + j as f32, o.z));
-                terrain.relief_at(x, z).to_f32_for_render() + up
+                terrain
+                    .relief_at(sim::atlas::lower_land(x, z))
+                    .to_f32_for_render()
+                    + up
             })
         });
         let water = terrain
-            .water_surface_at(here(x, o.x), here(z, o.z))
+            .water_surface_at(sim::atlas::lower_land(here(x, o.x), here(z, o.z)))
             .map(|s| s.to_f32_for_render() + up);
         let mut ground = Ground {
             x0,

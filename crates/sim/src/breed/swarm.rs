@@ -272,7 +272,7 @@ impl SwarmRecord {
                 // In water they swim at the depth the swarm is at, not on
                 // the bed under it.
                 if self.swims
-                    && let Some((surface, _)) = place.water_column(x, z)
+                    && let Some((surface, _)) = place.water_column(V3::new(x, self.at.y, z))
                 {
                     ground = ground.max(self.at.y.min(surface));
                 }

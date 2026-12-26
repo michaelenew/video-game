@@ -57,7 +57,11 @@ fn the_eye_is_never_inside_the_underfalls_rock() {
     let mut stood = 0;
     for step in 0..60 {
         let (x, z) = (-60.0 + step as f32 * 2.0, 69.5);
-        let feet = V3::new(fx(x), ground.relief_at(fx(x), fx(z)), fx(z));
+        let feet = V3::new(
+            fx(x),
+            ground.relief_at(sim::atlas::lower_land(fx(x), fx(z))),
+            fx(z),
+        );
         let clear = |at: V3, pad: f32| {
             !ground.around(at, Fx::ONE).any(|s| {
                 at.y.raw() > s.min.y.raw()

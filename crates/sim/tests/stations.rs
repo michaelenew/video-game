@@ -153,7 +153,7 @@ fn every_ledge_is_its_floor_with_a_drop_past_it() {
         (ArenaId::MANTIS, (-1, 0)),
     ] {
         let l = stations::ledge_of(id);
-        let at = atlas.relief_at(cm(l.x), cm(l.z));
+        let at = atlas.relief_at(sim::atlas::lower_land(cm(l.x), cm(l.z)));
         assert!(
             at.sub(cm(l.top)).abs().raw() < Fx::ratio(3, 10).raw(),
             "{}: its ledge is at {} m, its floor {} m",
@@ -163,7 +163,7 @@ fn every_ledge_is_its_floor_with_a_drop_past_it() {
         );
         // Eight metres out past it, well under it.
         let (x, z) = (l.x + side.0 * 1400, l.z + side.1 * 1400);
-        let below = atlas.relief_at(cm(x), cm(z));
+        let below = atlas.relief_at(sim::atlas::lower_land(cm(x), cm(z)));
         assert!(
             below.raw() < cm(l.top - 500).raw(),
             "{}: past its ledge the land is {} m, its floor {} m",
@@ -263,7 +263,7 @@ fn a_station_is_jumped_to_not_walked_to() {
             .map_or(ArenaId::SHELVES, |p| p.arena);
         let mut w = World::arrive([Class::DualMage; 2], Journey::default(), start, None, 1);
         let o = w.map_origin();
-        let up = atlas.relief_at(cm(foot.0), cm(foot.1));
+        let up = atlas.relief_at(sim::atlas::lower_land(cm(foot.0), cm(foot.1)));
         w.players[0].pos = V3::new(cm(foot.0), up, cm(foot.1)).sub(o);
         let door = sim::valley::layout::door_point(room);
         let floor = stations::ledge_of(room.arena).top;

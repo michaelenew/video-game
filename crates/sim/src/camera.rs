@@ -617,17 +617,19 @@ pub fn room_behind(pos: V3, look: Option<Input>, arena: &crate::arena::Terrain) 
     let Some(look) = look else {
         return Fx::ZERO;
     };
-    if behind.raw() <= 0 || !arena.on_map() || !arena.on_land(pos.x, pos.z) {
+    if behind.raw() <= 0 || !arena.on_map() || !arena.on_land(pos) {
         return Fx::ZERO;
     }
-    let here = arena.relief_at(pos.x, pos.z);
+    let here = arena.relief_at(pos);
     // Standing on the land itself, not on something raised from it.
     if pos.y.sub(here).raw() > crate::arena::SKIN.raw() {
         return Fx::ZERO;
     }
     let along = V3::from_turns(look.aim_turns());
-    let floor_at =
-        |back: Fx| arena.relief_at(pos.x.sub(along.x.mul(back)), pos.z.sub(along.z.mul(back)));
+    let floor_at = |back: Fx| {
+        let (x, z) = (pos.x.sub(along.x.mul(back)), pos.z.sub(along.z.mul(back)));
+        arena.relief_at(V3::new(x, pos.y, z))
+    };
     let floor = floor_at(behind).max(floor_at(Fx::from_raw(behind.raw() >> 1)));
     pos.y.sub(floor).max(Fx::ZERO)
 }
@@ -741,7 +743,7 @@ pub fn eye_under(pos: V3, look: Input, aloft: Fx, clear: Fx, arena: &crate::aren
     // Where the ground says the surface is, which a swimmer still coming to
     // her line, or just out on a bank, is not yet at.
     let water = (clear.raw() < 0)
-        .then(|| arena.water_surface_at(pos.x, pos.z))
+        .then(|| arena.water_surface_at(pos))
         .flatten()
         .map_or(t::water_float(), |s| s.sub(pos.y));
     let mut at = eye_with(pos, look, aloft, clear, water);
@@ -751,7 +753,7 @@ pub fn eye_under(pos: V3, look: Input, aloft: Fx, clear: Fx, arena: &crate::aren
     // there as she comes to her line.) Not asked standing, where the bubble
     // holds.
     if clear.raw() != 0
-        && let Some(surface) = arena.water_surface_at(at.x, at.z)
+        && let Some(surface) = arena.water_surface_at(at)
     {
         at.y = at.y.max(surface.add(eye_over_water()));
     }

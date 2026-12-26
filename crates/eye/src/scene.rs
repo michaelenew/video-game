@@ -289,7 +289,11 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
                 pts.push([x, 0.0, z]);
                 continue;
             }
-            pts.push([x, f(ground.relief_at(fx(x), fx(z))), z]);
+            pts.push([
+                x,
+                f(ground.relief_at(sim::atlas::lower_land(fx(x), fx(z)))),
+                z,
+            ]);
         }
     }
     // Material: one query for a block of quads, made when first wanted.
@@ -311,11 +315,13 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
             let r = NEAREST * ratio.powf(kc);
             let a = jc * step;
             let (x, z) = (ex + r * a.cos(), ez + r * a.sin());
-            let m = ground.floor_at(fx(x), fx(z));
+            let m = ground.floor_at(sim::atlas::lower_land(fx(x), fx(z)));
             if turf && m == Material::Rock {
                 // Off the map's places the land is "rock" whatever its lie:
                 // the gentle part is the basin's turf.
-                let h = |dx: f32, dz: f32| f(ground.relief_at(fx(x + dx), fx(z + dz)));
+                let h = |dx: f32, dz: f32| {
+                    f(ground.relief_at(sim::atlas::lower_land(fx(x + dx), fx(z + dz))))
+                };
                 let rise = (h(6.0, 0.0) - h(-6.0, 0.0))
                     .abs()
                     .max((h(0.0, 6.0) - h(0.0, -6.0)).abs());
@@ -367,7 +373,11 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
         }
     }
     // The disc under the eye, inside the first ring.
-    let hub = [ex, f(ground.relief_at(fx(ex), fx(ez))), ez];
+    let hub = [
+        ex,
+        f(ground.relief_at(sim::atlas::lower_land(fx(ex), fx(ez)))),
+        ez,
+    ];
     let albedo = style.of(material(0, 0));
     for j in 0..SECTORS {
         let (a, b) = (pts[j], pts[j + 1]);

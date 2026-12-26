@@ -57,8 +57,10 @@ fn bodies() -> Vec<(String, Genome)> {
 /// open two metres round (the lake has little water of just 2 m: within half a
 /// metre or a quarter of the depth, whichever is more).
 fn spot(t: &Terrain, deep: i32) -> (Fx, Fx) {
-    let off =
-        |x: i32, z: i32| water::column(t, m(x), m(z)).map(|(s, b)| s.sub(b).sub(m(deep)).abs());
+    let off = |x: i32, z: i32| {
+        water::column(t, sim::atlas::lower_land(m(x), m(z)))
+            .map(|(s, b)| s.sub(b).sub(m(deep)).abs())
+    };
     let slack = m(deep).mul(Fx::ratio(1, 4)).max(Fx::ratio(3, 4));
     let mut best: Option<(Fx, (Fx, Fx))> = None;
     for z in 80..800 {
@@ -85,7 +87,7 @@ fn places(t: &Terrain) -> Vec<(String, (Fx, Fx))> {
         .iter()
         .map(|&d| {
             let (x, z) = spot(t, d);
-            let (s, b) = water::column(t, x, z).unwrap();
+            let (s, b) = water::column(t, sim::atlas::lower_land(x, z)).unwrap();
             (format!("{d} m ({:.1})", f(s.sub(b))), (x, z))
         })
         .collect();
@@ -95,7 +97,7 @@ fn places(t: &Terrain) -> Vec<(String, (Fx, Fx))> {
 }
 
 fn placed(g: &Genome, t: &Terrain, x: Fx, z: Fx) -> Actor {
-    let (_, bed) = water::column(t, x, z).expect("in the lake");
+    let (_, bed) = water::column(t, sim::atlas::lower_land(x, z)).expect("in the lake");
     Actor::new(g, V3::new(x, bed, z), Fx::ZERO)
 }
 
@@ -111,7 +113,7 @@ fn at_rest_a_swimmer_dives_by_the_real_depth() {
                 a.stand();
                 a.step_in(&t);
             }
-            let (surface, bed) = water::column(&t, a.at.x, a.at.z).unwrap();
+            let (surface, bed) = water::column(&t, sim::atlas::lower_land(a.at.x, a.at.z)).unwrap();
             let (deep, h) = (surface.sub(bed), a.height());
             let under = a.back_under(&t).unwrap();
             let cover = tuning::breed_dive_cover();
@@ -174,7 +176,7 @@ fn hunt(g: &Genome, t: &Terrain, x: Fx, z: Fx, prey: Prey) -> Option<Hunt> {
     let mut a = placed(&g, t, x, z);
     let mut brain = Brain::new(&a, 7).lean();
     let (qx, qz) = (x.add(a.height()).add(m(2)), z);
-    let (surface, bed) = water::column(t, qx, qz)?;
+    let (surface, bed) = water::column(t, sim::atlas::lower_land(qx, qz))?;
     let y = match prey {
         Prey::Swimmer if surface.sub(bed) >= tuning::water_swim_from() => {
             surface.sub(tuning::water_float())
@@ -217,7 +219,7 @@ fn hunt(g: &Genome, t: &Terrain, x: Fx, z: Fx, prey: Prey) -> Option<Hunt> {
                 held = Some(a.at.y);
             }
             // (Where the map's water stops short it is in none, and falls.)
-            let here = water::column(t, a.at.x, a.at.z);
+            let here = water::column(t, sim::atlas::lower_land(a.at.x, a.at.z));
             if let Some((s, b)) = here
                 && b < s
             {
@@ -266,7 +268,7 @@ fn hunt(g: &Genome, t: &Terrain, x: Fx, z: Fx, prey: Prey) -> Option<Hunt> {
                 .iter()
                 .any(|s| world::reaches(s, quarry, Fx::ratio(9, 5), Fx::ratio(2, 5))),
         );
-        if let Some((s, b)) = water::column(t, a.at.x, a.at.z) {
+        if let Some((s, b)) = water::column(t, sim::atlas::lower_land(a.at.x, a.at.z)) {
             // (A clinger going up a stone's face is not swimming.)
             assert!(
                 a.at.y >= b.sub(Fx::ratio(1, 2)) || b >= s || a.on_wall(),
@@ -335,7 +337,7 @@ fn a_hurt_or_fleeing_swimmer_comes_up_in_turns() {
                     g.mind.fear = Fear::Flee;
                 }
                 let mut a = placed(&g, &t, x, z);
-                let (surface, bed) = water::column(&t, x, z).unwrap();
+                let (surface, bed) = water::column(&t, sim::atlas::lower_land(x, z)).unwrap();
                 if water::depths(surface, bed, a.height()).is_none() {
                     continue;
                 }
@@ -389,9 +391,12 @@ fn how_far_under_the_surface_is_read_off_the_record() {
             let under = world::back_under(&l, &t);
             assert_eq!(
                 under.is_some(),
-                water::column(&t, at.x, at.z).is_some_and(|(s, b)| b < s)
+                water::column(&t, sim::atlas::lower_land(at.x, at.z)).is_some_and(|(s, b)| b < s)
             );
-            if let (Some(u), Some((s, _))) = (under, Place::water_column(&t, at.x, at.z)) {
+            if let (Some(u), Some((s, _))) = (
+                under,
+                Place::water_column(&t, sim::atlas::lower_land(at.x, at.z)),
+            ) {
                 seen += 1;
                 assert!(u < s.sub(at.y), "its own height is not counted");
             }

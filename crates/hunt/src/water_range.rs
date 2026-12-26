@@ -166,7 +166,10 @@ fn arena(foe: Foe, class: Class, at: (i32, i32), seed: u32) -> World {
 
 /// Is `(x, z)` the ground asked for: over a swimmer's head, or dry?
 fn suits(w: &World, x: f32, z: f32, wet: bool) -> bool {
-    let d = w.terrain().water_depth_at(fx(x), fx(z)).map_or(0.0, f);
+    let d = w
+        .terrain()
+        .water_depth_at(sim::atlas::lower_land(fx(x), fx(z)))
+        .map_or(0.0, f);
     if wet { d >= 1.7 } else { d <= 0.01 }
 }
 
@@ -246,14 +249,17 @@ fn reach_table(deep: (i32, i32)) {
     let w = arena(foe, Class::Champion, (deep.0, deep.1 + 8), 1);
     let t = w.terrain();
     let (x, z) = (Fx::from_int(deep.0), Fx::from_int(deep.1));
-    let surface = f(t.water_surface_at(x, z).expect("water"));
+    let surface = f(t
+        .water_surface_at(sim::atlas::lower_land(x, z))
+        .expect("water"));
     let b = balls(&w, foe);
     let high = b.iter().map(|(c, r)| f(c.y) + r).fold(f32::MIN, f32::max);
     println!(
         "float {:.2} cast height {:.2} depth at (0,420) {:.1}; target kind 4: biggest ball {:.2} m under the surface (radius {:.2}), highest point {:.2} m over it",
         f(sim::tuning::water_float()),
         f(sim::tuning::cast_height()),
-        f(t.water_depth_at(x, z).expect("water")),
+        f(t.water_depth_at(sim::atlas::lower_land(x, z))
+            .expect("water")),
         surface - f(b[0].0.y),
         b[0].1,
         high - surface,
