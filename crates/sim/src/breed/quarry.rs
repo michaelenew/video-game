@@ -1044,7 +1044,7 @@ impl Tail {
             return;
         }
         let units = |a_second: Fx| {
-            (a_second.raw() as i64 * FULL as i64 / crate::TICK_HZ as i64 >> 16) as i32
+            ((a_second.raw() as i64 * FULL as i64 / crate::TICK_HZ as i64) >> 16) as i32
         };
         let takes = if lines.taut == 0 {
             -units(t::quarry_recovers())
