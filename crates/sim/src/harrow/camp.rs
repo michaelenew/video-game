@@ -129,11 +129,11 @@ pub const ROWS: [Row; 19] = [
     row(Kind::FireStone, [-4545, 0, -80], [-4505, 18, -35], Rock),
     row(Kind::FireStone, [-4550, 0, 35], [-4510, 24, 75], Rock),
     // The forecourt before the doors, its two low walls and their piers.
-    row(Kind::Forecourt, [-7450, -50, -4000], [-4950, 4, -2500], Stone),
-    row(Kind::LowWall, [-7500, -50, -3600], [-7420, 180, -2550], Stone),
-    row(Kind::LowWall, [-4980, -50, -3600], [-4900, 180, -2550], Stone),
-    row(Kind::Pier, [-7550, -50, -2550], [-7370, 340, -2370], Stone),
-    row(Kind::Pier, [-5030, -50, -2550], [-4850, 340, -2370], Stone),
+    row(Kind::Forecourt, [-7450, -50, -4000], [-4950, 4, -2500], Rock),
+    row(Kind::LowWall, [-7500, -50, -3900], [-7400, 250, -2550], Rock),
+    row(Kind::LowWall, [-5000, -50, -3900], [-4900, 250, -2550], Rock),
+    row(Kind::Pier, [-7570, -50, -2550], [-7330, 480, -2310], Rock),
+    row(Kind::Pier, [-5070, -50, -2550], [-4830, 480, -2310], Rock),
     // Blocks fallen from the wall, between it and the yard.
     row(Kind::FallenBlock, [-2500, -30, -3100], [-2320, 90, -2950], Stone),
     row(Kind::FallenBlock, [-900, -30, -3400], [-760, 60, -3260], Stone),

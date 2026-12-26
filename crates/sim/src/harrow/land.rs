@@ -89,9 +89,9 @@ pub const STREAM_DEPTH: i32 = 60;
 /// line sees them: steeper than a body swims.
 pub const FALL: [(i32, i32, i32, i32); 4] = [
     (5600, 7200, -450, 500),
-    (6400, 8000, -400, 400),
-    (6900, 8500, 600, 400),
-    (7600, 9600, 1000, 300),
+    (6300, 7900, -400, 200),
+    (6700, 8500, 550, 100),
+    (7600, 9600, 1000, 100),
 ];
 /// The dry hollow the stream lies in: what makes the field fall gently to it.
 pub const SHORE: [(i32, i32, i32, i32); 3] = [

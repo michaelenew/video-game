@@ -40,6 +40,8 @@ pub const RUNS: [Run; 7] = [
 ];
 /// Which of [`RUNS`] the gate is in.
 pub const GATE_RUN: usize = 2;
+/// The gate and its towers, along x: no batter before them.
+pub const GATE_FLANKS: (i32, i32) = (-8200, -4200);
 /// The gate's opening, along x, its height, and how deep its doors are set.
 pub const GATE: (i32, i32) = (-6900, -5500);
 pub const GATE_HEIGHT: i32 = 1500;
@@ -72,13 +74,20 @@ const fn tower(kind: Kind, run: usize, x: i32, half: i32, top: i32) -> Tower {
     }
 }
 
+const fn gate_tower(x: i32) -> Tower {
+    Tower {
+        proud: 100,
+        ..tower(Kind::Tower, 2, x, 650, 4000)
+    }
+}
+
 /// West to east.
 pub const TOWERS: [Tower; 8] = [
     tower(Kind::Tower, 0, -15000, 700, 3400),
     tower(Kind::Tower, 1, -11300, 700, 3400),
-    // The gate's pair.
-    tower(Kind::Tower, 2, -7550, 650, 4000),
-    tower(Kind::Tower, 2, -4850, 650, 4000),
+    // The gate's pair: nearly flush, so the doorway is not a slot.
+    gate_tower(-7550),
+    gate_tower(-4850),
     tower(Kind::Tower, 3, -900, 700, 3400),
     // Older than the rest, and round.
     tower(Kind::RoundTower, 4, 3600, 700, 3100),
@@ -189,9 +198,17 @@ pub(crate) fn put(out: &mut Vec<Solid>) {
         };
         for t in sides.into_iter().flatten() {
             out.push(line.solid(t, body, (FOOT, r.top), Stone));
+        }
+        // **The batter**, along the whole foot but the gate and its towers.
+        let spans = if k == GATE_RUN {
+            let (g0, g1) = (line.t_at(GATE_FLANKS.0), line.t_at(GATE_FLANKS.1));
+            [Some((Fx::ZERO, g0)), Some((g1, line.long))]
+        } else {
+            // Stopped short at a bend, where a lapped foot would stick out.
+            [Some((Fx::ZERO, line.long)), None]
+        };
+        for t in spans.into_iter().flatten() {
             for (proud, high) in BATTER {
-                // Stopped short at a bend, where a lapped foot would stick out.
-                let t = (t.0.max(Fx::ZERO), t.1.min(line.long));
                 out.push(line.solid(t, (0, proud), (FOOT, high), Stone));
             }
         }
