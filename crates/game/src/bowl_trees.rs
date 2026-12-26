@@ -159,6 +159,30 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
     out
 }
 
+/// **The camp's trees** (`sim::harrow::trees`), pines on the high ground and
+/// broad ones among them on the floor, each on its own trunk.
+pub fn camp(atlas: &Atlas) -> Vec<Plant> {
+    let country = crate::country::Country::Camp;
+    let trees = sim::harrow::trees::TREES.iter().enumerate();
+    trees
+        .map(|(k, &(x, z, high))| {
+            let (x, z) = (x as f32 / 100.0, z as f32 / 100.0);
+            let up = country.height(atlas, x, z);
+            let pine = hash01(k as u32, 1, 241) < if up > 2.0 { 0.75 } else { 0.25 };
+            let at = Vec3::new(x, up, z);
+            let thick = sim::harrow::trees::TRUNK.0 as f32 / 100.0;
+            plant(
+                Kind::Tree,
+                at,
+                thick,
+                high as f32 / 100.0,
+                pine as u8,
+                k as u32,
+            )
+        })
+        .collect()
+}
+
 /// **A thicket a body meets**, a round box of grass `lo` to `hi`, its foot
 /// sunk 0.6 m: a bush filling it, in a mesh about `at`.
 pub fn thicket(lo: Vec3, hi: Vec3, at: Vec3, palette: &look::Palette) -> Mesh {
