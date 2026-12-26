@@ -1409,6 +1409,9 @@ pub struct Resolved {
 /// How finely a clear spot is felt for, out from a face ([`Terrain::lean_out`]).
 const FEEL_ALONG: Fx = Fx::ratio(1, 10);
 
+/// How far to one side of a crack a plate is asked about.
+const PAST_A_CRACK: Fx = Fx::ratio(1, 16);
+
 /// **An edge a body can hang from** (2026-10-16, `state::catch_a_ledge`):
 /// where the hands close -- on the rim of a solid's top, at its height -- and
 /// which way the face under it looks, level and out of the solid, a unit
@@ -1422,7 +1425,18 @@ pub struct Edge {
     pub out: Fx,
 }
 
+/// **The `out` of an edge that is a plate's** (`crate::heave`) rather than a
+/// box's: a plate has no rock under its rim to hang out from, so the field is
+/// free to say which the hold is -- a hair under nothing, a 65536th of a
+/// metre, so it moves no body. No byte of the snapshot more.
+const PLATE_EDGE: Fx = Fx::from_raw(-1);
+
 impl Edge {
+    /// Is this the edge of a plate of broken ground, which moves?
+    pub fn of_a_plate(self) -> bool {
+        self.out.raw() == PLATE_EDGE.raw()
+    }
+
     /// Where a body hanging from it stands in the air: a body's radius and
     /// two skins out from the face (and [`Edge::out`]), its feet `depth`
     /// under the top.
@@ -3163,7 +3177,88 @@ impl Terrain {
             }
             best = Some((off, edge));
         }
+        if self.heave.line != 0 {
+            self.plate_edge_near(pos, lo, hi, near, depth, &mut best);
+        }
         best.map(|(_, e)| e)
+    }
+
+    /// **The edges of broken ground** (`crate::heave`), by the rules of a
+    /// box's: a plate that stands over its neighbour, or over ground that
+    /// never moved, has its rim along the straight crack between them. The
+    /// body is on the lower side, so its own cell is the lower one and the
+    /// cracks round it are asked, each for the higher ground past it.
+    fn plate_edge_near(
+        &self,
+        pos: V3,
+        lo: Fx,
+        hi: Fx,
+        near: Fx,
+        depth: Fx,
+        best: &mut Option<(Fx, Edge)>,
+    ) {
+        let radius = t::body_radius();
+        let p = pos.add(self.origin);
+        if !self.heave.near(p.x, p.z) {
+            return;
+        }
+        crate::heave::cracks(p.x, p.z, near, |at, normal, far| {
+            let off = far.sub(radius).abs();
+            if best.is_some_and(|(b, _)| b.raw() <= off.raw()) {
+                return;
+            }
+            let (x, z) = (at.x.sub(self.origin.x), at.z.sub(self.origin.z));
+            let rim = V3::new(x, pos.y, z);
+            let (inside, outside) = (
+                rim.sub(normal.scale(PAST_A_CRACK)),
+                rim.add(normal.scale(PAST_A_CRACK)),
+            );
+            if self.plate_at(inside).is_none() && self.plate_at(outside).is_none() {
+                return;
+            }
+            let top = self.relief_beside(inside, x, z);
+            let rel = top.sub(pos.y);
+            if rel.raw() < lo.raw() || rel.raw() > hi.raw() {
+                return;
+            }
+            let edge = Edge {
+                at: V3::new(x, top, z),
+                normal,
+                out: PLATE_EDGE,
+            };
+            if !self.plate_edge_holds(edge, depth) {
+                return;
+            }
+            // Something solid where she would hang: a hold only for the top
+            // it leads to, as a box's is.
+            if !headroom(self, edge.hang(depth), radius, t::body_height())
+                && !self.room_on_top(edge)
+            {
+                return;
+            }
+            *best = Some((off, edge));
+        });
+    }
+
+    /// **Is a plate's edge still an edge**: the ground a body's radius out from
+    /// it more than a step under it, and nowhere to stand at or over the feet
+    /// of a body hanging there.
+    pub fn plate_edge_holds(&self, edge: Edge, depth: Fx) -> bool {
+        let beyond = edge
+            .at
+            .add(edge.normal.scale(t::body_radius()))
+            .sub(V3::new(Fx::ZERO, SKIN, Fx::ZERO));
+        let hang = edge.hang(depth);
+        self.ground_under(beyond).raw() <= edge.at.y.sub(t::step_over()).raw()
+            && self.relief_at(hang).raw() < hang.y.raw()
+            && !self.stands_under(hang)
+    }
+
+    /// **How high a held plate edge's rim stands**: the plate just inside it,
+    /// carried out to the rim.
+    pub(crate) fn plate_rim(&self, edge: Edge) -> Fx {
+        let inside = edge.at.sub(edge.normal.scale(PAST_A_CRACK));
+        self.relief_beside(inside, edge.at.x, edge.at.z)
     }
 
     /// Is there a floor at or over the feet of a body hanging at `hang`, with
@@ -3218,6 +3313,17 @@ impl Terrain {
     pub fn foothold(&self, edge: Edge) -> Option<V3> {
         let radius = t::body_radius();
         let mut stand = edge.stand();
+        if edge.of_a_plate() {
+            // A plate's top is a tilted plane: the floor is asked where she
+            // would stand, within a step of the rim.
+            let inside = edge.at.sub(edge.normal.scale(PAST_A_CRACK));
+            let floor = self.relief_beside(inside, stand.x, stand.z);
+            let here = self.relief_at(V3::new(stand.x, floor, stand.z));
+            if here.sub(floor).abs().raw() > t::step_over().raw() {
+                return None;
+            }
+            stand.y = here;
+        }
         let most = stand.y.add(t::step_over());
         if !supported_among(self, stand, radius) {
             return None;

@@ -18,13 +18,16 @@
 //! pace of that step. So what a plate does is fixed on the frame it begins,
 //! whatever the burrower does next, and one that stops leaves the plates
 //! already begun going on to settle by the clock.
+//!
+//! A plate's edge is a ledge (`Terrain::ledge_near`).
 
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 
+use crate::arena::Terrain;
 use crate::fixed::Fx;
 use crate::math::V3;
-use crate::state::{MAX_PLAYERS, World};
+use crate::state::{Grip, MAX_PLAYERS, Player, World};
 use crate::tuning as t;
 
 const ONE: i64 = 1 << 16;
@@ -485,6 +488,48 @@ fn plate_under(line: u8, laid: &Laid, x: i64, z: i64) -> Plate {
     plate
 }
 
+/// **The cracks round a map point**, no further off than `reach`: the straight
+/// lines between the smallest cell it is in and the cells next to it. For
+/// each, the point of it nearest, the flat way across it into this point's own
+/// cell, and how far off it is.
+pub(crate) fn cracks(x: Fx, z: Fx, reach: Fx, mut each: impl FnMut(V3, V3, Fx)) {
+    let (px, pz) = (x.raw() as i64, z.raw() as i64);
+    let ((ix, iz), a) = nearest(px, pz, 0);
+    for jz in iz - 2..=iz + 2 {
+        for jx in ix - 2..=ix + 2 {
+            if (jx, jz) == (ix, iz) {
+                continue;
+            }
+            let b = site(jx, jz, 0);
+            let (ex, ez) = (a.0 - b.0, a.1 - b.1);
+            let long = (ex * ex + ez * ez).isqrt();
+            if long == 0 {
+                continue;
+            }
+            let (nx, nz) = (ex * ONE / long, ez * ONE / long);
+            let off = mul(px - (a.0 + b.0) / 2, nx) + mul(pz - (a.1 + b.1) / 2, nz);
+            if off > reach.raw() as i64 {
+                continue;
+            }
+            let (qx, qz) = (px - mul(nx, off), pz - mul(nz, off));
+            // Only where that line is a crack: the two cells do meet there.
+            let step = ONE / 16;
+            let (ux, uz) = (mul(nx, step), mul(nz, step));
+            if nearest(qx + ux, qz + uz, 0).0 != (ix, iz)
+                || nearest(qx - ux, qz - uz, 0).0 != (jx, jz)
+            {
+                continue;
+            }
+            let fx = |v: i64| Fx::from_raw(v as i32);
+            each(
+                V3::new(fx(qx), Fx::ZERO, fx(qz)),
+                V3::new(fx(nx), Fx::ZERO, fx(nz)),
+                fx(off.max(0)),
+            );
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The record
 // ---------------------------------------------------------------------------
@@ -761,7 +806,7 @@ pub fn along(line: u8, s: Fx) -> (V3, V3) {
 // ---------------------------------------------------------------------------
 
 impl World {
-    /// **The head a frame on, and everybody standing on a plate with it**:
+    /// **The head a frame on, and everything standing on a plate with it**:
     /// before anybody steps, so a body's own step starts on the ground where
     /// the frame has it. A body so carried is never off the ground, so it
     /// neither falls nor lands.
@@ -773,17 +818,52 @@ impl World {
         was.now = self.frame.wrapping_sub(1);
         self.heave.advance(self.frame);
         let now = self.terrain();
+        self.carry_the_fighters(&was, &now);
+    }
+
+    fn carry_the_fighters(&mut self, was: &Terrain, now: &Terrain) {
+        let skin = crate::arena::SKIN;
         for p in self.players.iter_mut().take(MAX_PLAYERS) {
-            if !p.grounded || p.aboard() || p.ledge.is_some() {
+            if p.ledge.is_some() {
+                carry_the_hold(p, was, now);
+                continue;
+            }
+            if !p.grounded || p.aboard() {
                 continue;
             }
             let under = was.relief_at(p.pos);
-            if p.pos.y.sub(under).abs().raw() > crate::arena::SKIN.raw() {
+            if p.pos.y.sub(under).abs().raw() > skin.raw() {
                 continue;
             }
-            let d = now.relief_at(p.pos).sub(under);
-            p.pos.y = p.pos.y.add(d);
-            p.fall_over = p.fall_over.add(d);
+            let rose = now.relief_at(p.pos).sub(under);
+            p.pos.y = p.pos.y.add(rose);
+            p.fall_over = p.fall_over.add(rose);
+        }
+    }
+}
+
+/// **A hold on a plate's edge goes with the plate**, up and down, and is let
+/// go of, on to the ground if that has come up to meet the feet, when the edge
+/// stops being one.
+fn carry_the_hold(p: &mut Player, was: &Terrain, now: &Terrain) {
+    let edge = p.ledge.edge;
+    if !edge.of_a_plate() {
+        return;
+    }
+    let rose = now.plate_rim(edge).sub(was.plate_rim(edge));
+    let up = V3::new(Fx::ZERO, rose, Fx::ZERO);
+    p.ledge.edge.at = edge.at.add(up);
+    p.ledge.from = p.ledge.from.add(up);
+    p.pos = p.pos.add(up);
+    p.fall_over = p.fall_over.add(rose);
+    // One climbing is committed to the top, wherever it goes.
+    if p.ledge.grip != Grip::Climb && !now.plate_edge_holds(p.ledge.edge, t::ledge_depth()) {
+        crate::state::let_go_of_the_ledge(p, false, now);
+        let floor = now.relief_at(p.pos);
+        if p.pos.y.raw() <= floor.raw() {
+            p.pos.y = floor;
+            p.vel = V3::ZERO;
+            p.grounded = true;
         }
     }
 }

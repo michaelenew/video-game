@@ -535,3 +535,207 @@ fn cost() {
         println!("{class:?}: {with} ns a frame on broken ground, {without} ns without a line");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Edges to grab
+// ---------------------------------------------------------------------------
+
+/// A plate's edge with low ground under it, as `ledge_near` finds it from a
+/// body in the air beside it, and where that body was.
+fn a_hold(w: &World, at: V3) -> Option<(V3, sim::arena::Edge)> {
+    let t = w.terrain();
+    let low = ground(w, at);
+    let pos = V3::new(at.x, fx(low + 0.3), at.z);
+    let e = t.ledge_near(
+        pos,
+        sim::tuning::ledge_reach_low(),
+        sim::tuning::ledge_reach_high(),
+        sim::tuning::ledge_reach(),
+        sim::tuning::ledge_depth(),
+    )?;
+    e.of_a_plate().then_some((pos, e))
+}
+
+/// Every plate edge to be had from a band of the line, a few apart.
+fn holds_about(w: &World, from: f64, to: f64) -> Vec<(V3, sim::arena::Edge)> {
+    let mut out: Vec<(V3, sim::arena::Edge)> = Vec::new();
+    for at in band(w, from, to) {
+        if let Some((pos, e)) = a_hold(w, at)
+            && out
+                .iter()
+                .all(|(_, o)| (f(o.at.x) - f(e.at.x)).hypot(f(o.at.z) - f(e.at.z)) > 2.0)
+        {
+            out.push((pos, e));
+        }
+    }
+    out
+}
+
+/// Put seat 0 in the air at `pos`, falling, facing into the edge.
+fn drop_beside(w: &mut World, pos: V3) {
+    let p = &mut w.players[0];
+    p.pos = pos;
+    p.vel = V3::ZERO;
+    p.grounded = false;
+    p.fall_over = Fx::ZERO;
+    p.ledge_regrab = 0;
+}
+
+/// Into the wall of `edge`, held.
+fn into(edge: sim::arena::Edge) -> Input {
+    Input {
+        aim: heading(edge.normal, V3::ZERO),
+        ..Input::new(Input::W)
+    }
+}
+
+#[test]
+fn a_raised_plates_edge_is_held_and_climbed() {
+    let mut highest = 0.0f64;
+    for class in MOVERS {
+        let done = settled(class);
+        let holds = holds_about(&done, 20.0, 190.0);
+        assert!(holds.len() > 10, "{class:?}: only {} edges", holds.len());
+        let (mut caught, mut climbed) = (0, 0);
+        for (pos, _) in &holds {
+            let mut w = done.clone();
+            let health = w.players[0].health;
+            drop_beside(&mut w, *pos);
+            w.advance(idle());
+            if !w.players[0].ledge.is_some() {
+                continue;
+            }
+            caught += 1;
+            let e = w.players[0].ledge.edge;
+            assert!(e.of_a_plate());
+            highest = highest.max(f(e.at.y) - ground(&w, *pos));
+            run(&mut w, 30);
+            let p = w.players[0];
+            let depth = f(sim::tuning::ledge_depth());
+            assert!(
+                (f(p.pos.y) - (f(p.ledge.edge.at.y) - depth)).abs() < 0.05,
+                "not hanging"
+            );
+            assert!(f(p.pos.y) >= ground(&w, p.pos) - 0.05, "inside the ground");
+            if !w.terrain().room_on_top(p.ledge.edge) {
+                continue;
+            }
+            for _ in 0..120 {
+                w.advance([into(e), Input::new(0)]);
+                if !w.players[0].ledge.is_some() {
+                    break;
+                }
+            }
+            let p = w.players[0];
+            assert_eq!(p.health, health);
+            if !p.ledge.is_some() && f(p.pos.y) > f(e.at.y) - 0.6 {
+                climbed += 1;
+            }
+        }
+        println!(
+            "{class:?}: {} edges, {caught} caught, {climbed} climbed",
+            holds.len()
+        );
+        assert_eq!(
+            caught,
+            holds.len(),
+            "{class:?}: an edge found is not caught"
+        );
+        assert!(
+            climbed * 10 > caught * 8,
+            "{class:?}: {climbed} of {caught}"
+        );
+    }
+    println!("highest rim over the ground a body caught it from: {highest:.2} m");
+}
+
+#[test]
+fn a_hold_goes_with_its_plate_and_is_let_go_when_the_edge_goes() {
+    let (mut rode, mut lost, mut kept, mut furthest) = (0, 0, 0, 0.0f64);
+    let mut start = range(Class::Champion);
+    until(&mut start, 30.0);
+    for _ in 0..12 {
+        run(&mut start, 20);
+        let head = f(start.heave.head());
+        for (pos, edge) in holds_about(&start, head - 16.0, head + 2.0) {
+            let mut w = start.clone();
+            drop_beside(&mut w, pos);
+            w.advance(idle());
+            if !w.players[0].ledge.is_some() {
+                continue;
+            }
+            let first = w.players[0].ledge.edge.at.y;
+            let mut held = true;
+            for _ in 0..300 {
+                w.advance(idle());
+                let p = w.players[0];
+                assert!(
+                    f(p.pos.y) >= ground(&w, p.pos) - 0.05,
+                    "inside the ground: {:?} under {}, edge {:?}",
+                    p.pos,
+                    ground(&w, p.pos),
+                    edge
+                );
+                if !p.ledge.is_some() {
+                    held = false;
+                    break;
+                }
+                let e = p.ledge.edge;
+                let went = (f(e.at.y) - f(first)).abs();
+                furthest = furthest.max(went);
+                let below = ground(&w, p.pos);
+                assert!(
+                    f(p.pos.y) > below - 0.001,
+                    "hung from what is no edge: {below} at {:?}",
+                    p.pos
+                );
+                // Once caught and settled into the hang.
+                assert!(
+                    p.ledge.grip == sim::state::Grip::Catch
+                        || (f(p.pos.y) - (f(e.at.y) - f(sim::tuning::ledge_depth()))).abs() < 0.05,
+                    "came off the rim"
+                );
+            }
+            if held {
+                kept += 1;
+            } else {
+                lost += 1;
+                run(&mut w, 120);
+                let p = w.players[0];
+                assert!(
+                    p.grounded && !p.ledge.is_some(),
+                    "not down again: {:?}",
+                    p.pos
+                );
+            }
+            rode += 1;
+        }
+    }
+    println!(
+        "{rode} holds on moving ground: {kept} kept, {lost} let go; a rim went {furthest:.2} m"
+    );
+    assert!(kept > 0 && lost > 0, "{kept} kept, {lost} let go");
+    assert!(furthest > 0.5, "no hold moved: {furthest}");
+}
+
+#[test]
+fn a_rollback_over_a_grab_lands_where_it_did() {
+    // And a hold, caught and climbed.
+    let done = settled(Class::Champion);
+    let (pos, edge) = holds_about(&done, 20.0, 190.0)[0];
+    let mut w = done.clone();
+    drop_beside(&mut w, pos);
+    run(&mut w, 1);
+    assert!(w.players[0].ledge.is_some());
+    let saved = w.clone();
+    let climb = |w: &mut World| {
+        for _ in 0..90 {
+            w.advance([into(edge), Input::new(0)]);
+        }
+        w.checksum()
+    };
+    let first = climb(&mut w);
+    let mut w = saved.clone();
+    run(&mut w, 30);
+    assert_eq!(climb(&mut saved.clone()), first);
+}

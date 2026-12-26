@@ -11743,3 +11743,16 @@ crack in about one crossing in eight. Now the highest step is 3.0 m and none
 stick.
 
 **Verdict** open; not played by a hand, and not yet drawn.
+
+## 2026-12-26 — Broken ground: a plate's edge is a ledge
+
+**Changed** `Terrain::ledge_near` finds the edges of plates, by a box's rules and
+the same knobs. No new knob.
+
+**Why** A plate standing on edge was a wall with no way up but the jump. A hold
+goes with its plate and is let go of when the edge is no longer one: on moving
+ground most holds end that way (25 of 28 tried). A hop off a plate beside a
+taller one can end with the taller one's rim in the hands, as any hop there
+would.
+
+**Verdict** open; not played by a hand.
