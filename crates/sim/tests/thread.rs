@@ -295,20 +295,12 @@ fn the_way_home_is_open_to_a_fighter_on_foot_and_to_the_hunter_from_anywhere_on_
         let (a, b) = (way(i), way(i + 1));
         let from = V3::new(
             Fx::from_int(a.0),
-            ground.ground_under(V3::new(
-                Fx::from_int(a.0),
-                Fx::from_int(200),
-                Fx::from_int(a.1),
-            )),
+            ground.ground_under(sim::atlas::lower_land(Fx::from_int(a.0), Fx::from_int(a.1))),
             Fx::from_int(a.1),
         );
         let to = V3::new(
             Fx::from_int(b.0),
-            ground.ground_under(V3::new(
-                Fx::from_int(b.0),
-                Fx::from_int(200),
-                Fx::from_int(b.1),
-            )),
+            ground.ground_under(sim::atlas::lower_land(Fx::from_int(b.0), Fx::from_int(b.1))),
             Fx::from_int(b.1),
         );
         let got = sim::aim::walk_toward(from, to, &scene)

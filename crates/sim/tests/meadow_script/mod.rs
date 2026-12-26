@@ -184,7 +184,7 @@ impl Scenario {
                 Warp::Lip => self.lip,
                 Warp::Foot(x, z) | Warp::At(x, z) => {
                     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-                    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+                    let y = w.terrain().floor_below(w.terrain().over_the_lower(x, z));
                     V3::new(x, y, z)
                 }
             };
