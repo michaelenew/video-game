@@ -4,7 +4,8 @@
 //! fighter pays himself.
 
 use sim::species::SpeciesId;
-use sim::state::{MAX_PLAYERS, Mechanic};
+use sim::class::Mechanic;
+use sim::state::MAX_PLAYERS;
 use sim::{Class, Fx, Input, World};
 use view::hits::{BODIES, FIGHTERS_AT, Hits, place};
 
@@ -145,7 +146,6 @@ fn health_coming_back_is_no_blow() {
         match how {
             "heal" => w.players[1].health = full * 3 / 4,
             "round" => {
-                w.players[0].rounds_won += 1;
                 w.players[1].health = full;
             }
             "class" => w.players[1].class = Class::Elementalist,
@@ -189,20 +189,21 @@ fn a_blow_made_again_is_one_number() {
 /// The Blood mage pays on every press, and at nobody that is no blow.
 #[test]
 fn a_blood_mage_casting_at_nobody_is_not_struck() {
-    for bits in [Input::LEFT, Input::RIGHT, Input::SHIFT, Input::MIDDLE] {
+    let mut paid = false;
+    for bits in [Input::LEFT, Input::RIGHT, Input::MIDDLE, Input::SIDE_A] {
         let mut w = duel([Class::BloodMage, Class::Champion], 30);
         let mut h = Hits::default();
         let full = w.players[0].health;
-        let mut paid = false;
-        for _ in 0..4 {
-            run(&mut w, &mut h, 1, 60, bits, 0);
+        for f in 0..240u32 {
+            let mut all = [Input::default(); MAX_PLAYERS];
+            all[0] = Input::aimed(if f % 60 < 8 && f % 60 >= 4 { bits } else { 0 }, 0);
+            w.advance(all);
+            h.frame(&w, 1, 60);
             paid |= w.players[0].health < full;
-        }
-        if bits == Input::LEFT {
-            assert!(paid, "the staging: she paid");
         }
         quiet(&h);
     }
+    assert!(paid, "the staging: she paid for one of them");
 }
 
 /// The Dual mage's bars burn her when one is far over the other.

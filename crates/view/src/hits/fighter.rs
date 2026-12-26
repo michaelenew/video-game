@@ -77,10 +77,6 @@ pub(super) struct Named {
     pub tick: bool,
 }
 
-fn rounds(w: &World) -> u32 {
-    w.players.iter().map(|p| u32::from(p.rounds_won)).sum()
-}
-
 fn at(p: sim::V3) -> [f32; 3] {
     [
         p.x.to_f32_for_render(),
@@ -112,8 +108,10 @@ pub(super) fn creature(w: &World, seat: usize) -> Option<Creature> {
     let (feet, r, high) = column(w, seat);
     let top = feet[1] + high;
     Some(Creature {
-        // A change of class or a new round is another body.
-        key: 0x500_0000 | (p.class as u32) << 16 | (rounds(w) & 0xFFFF),
+        // A change of class is another body. A new round is told by his
+        // health (`stood_up`): the count of rounds goes up with the blow that
+        // ends one, which must still be seen.
+        key: 0x500_0000 | p.class as u32,
         crown: [feet[0], top, feet[2]],
         lo: [feet[0] - r, feet[1], feet[2] - r],
         hi: [feet[0] + r, top, feet[2] + r],
