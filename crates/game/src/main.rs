@@ -28,6 +28,10 @@ mod bars;
 mod bear;
 mod beast;
 mod blades;
+mod bowl_grass;
+mod bowl_ground;
+mod bowl_holes;
+mod bowl_trees;
 mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
@@ -75,6 +79,9 @@ mod hunter;
 mod impact;
 mod ink;
 mod inspect;
+mod introcast; // introcast
+mod introfilm;
+mod introland; // introland
 mod keep;
 mod land;
 mod lever;
@@ -97,6 +104,7 @@ mod pod_stopgap;
 mod pretty;
 mod profile;
 mod quarry;
+mod river;
 mod scale;
 mod scrape;
 mod settings;
@@ -112,6 +120,7 @@ mod splash;
 mod splats;
 mod squeeze;
 mod still;
+mod storey;
 mod stream;
 mod swing;
 mod tended;
@@ -270,6 +279,15 @@ fn chosen_classes(opts: &platform::Options) -> [sim::Class; MAX_PLAYERS] {
     std::array::from_fn(|i| if i < played { named[i] } else { named[0] })
 }
 
+/// **The crew a film is taken of** (`SHOT_CREW=champion,reaver,...`, a
+/// capture hook): five classes for `--quarry --crew`, the ones that move in
+/// their own order for any not named.
+fn filmed_crew() -> [sim::Class; 5] {
+    let asked = platform::env("SHOT_CREW").unwrap_or_default();
+    let mut names = asked.split(',');
+    sim::class::MOVERS.map(|own| names.next().and_then(parse_class).unwrap_or(own))
+}
+
 /// **How many play** (`--players`, `?players=` in a link): two to four. More
 /// than two is a room of friends on other machines -- one keyboard drives two
 /// seats -- and every one of them is seated from the first frame.
@@ -306,7 +324,7 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
         if opts.flag("--crew") {
-            return World::quarry_hunt(sim::class::MOVERS, standoff.unwrap_or(24), 1);
+            return World::quarry_hunt(filmed_crew(), standoff.unwrap_or(24), 1);
         }
         let mut w = World::quarry_hunt(chosen_classes(opts), standoff.unwrap_or(24), 1);
         // Alone with it: player two is out, as the hunter's fights are.
@@ -468,6 +486,9 @@ fn main() {
             }),
     );
     assemble(&mut app);
+    if platform::flag("--introfilm") {
+        app.add_plugins(introfilm::IntroPlugin);
+    }
     app.run();
 }
 
@@ -513,6 +534,8 @@ fn assemble(app: &mut App) {
         .init_resource::<Sim>()
         .init_resource::<arenas::Drawn>()
         .init_resource::<stream::Stream>()
+        .init_resource::<storey::Storey>()
+        .add_systems(Update, storey::write.after(drive_camera))
         .add_systems(Update, cover::sway)
         .init_resource::<window::Windows>()
         .init_resource::<Rig>()
@@ -575,6 +598,7 @@ fn assemble(app: &mut App) {
         .add_plugins(lever::LeverPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
+        .add_plugins(river::RiverPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
@@ -598,7 +622,7 @@ fn assemble(app: &mut App) {
         .add_plugins(outline::OutlinePlugin.only_if(platform::draws_outlines()))
         // The watercolour's paper half, round the line (`wash`, `look::wash`).
         .add_plugins(wash::WashPlugin {
-            outlines: platform::draws_outlines(),
+            depth: platform::draws_outlines(),
         })
         .add_systems(
             PostUpdate,
@@ -646,7 +670,7 @@ fn assemble(app: &mut App) {
                 // longer than that, so a dome left at the origin is a sphere
                 // the player can walk out of.
                 (
-                    tick_sim,
+                    tick_sim.run_if(introfilm::off),
                     same_frame,
                     arenas::dress,
                     arenas::move_drifts,
@@ -717,7 +741,7 @@ fn assemble(app: &mut App) {
                 )
                     .chain(),
                 drive_camera,
-                (colour_by_side, fade_own_body).chain(),
+                (colour_by_side, fade_own_body.run_if(introfilm::off)).chain(),
                 hud::toggle_class_buttons,
                 hud::class_buttons,
                 (hud::update, hud::update_heart),
@@ -2395,6 +2419,45 @@ fn shot_at(w: &mut World) {
             }
         }
     }
+}
+
+/// `SHOT_PATH=file` walks player one along a path already walked: a line a
+/// simulation frame, `x y z yaw pitch` -- the feet in map metres and the look
+/// in radians -- laid over the frame after it is run. It films a climb the
+/// simulation made elsewhere, at the game's own pace (with `SHOT_FILM`).
+/// **A picture's hook only**, as `SHOT_AT` is.
+fn shot_path(w: &mut World, look: &mut Look) {
+    static PATH: std::sync::OnceLock<Vec<[f32; 5]>> = std::sync::OnceLock::new();
+    let path = PATH.get_or_init(|| {
+        platform::env("SHOT_PATH")
+            .and_then(|at| platform::load_replay(&at))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| {
+                let v: Vec<f32> = line
+                    .split_whitespace()
+                    .filter_map(|v| v.parse().ok())
+                    .collect();
+                v.try_into().ok()
+            })
+            .collect()
+    });
+    let Some(last) = path.len().checked_sub(1) else {
+        return;
+    };
+    let [x, y, z, yaw, pitch] = path[(w.frame as usize).min(last)];
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let at = sim::V3::new(fx(x), fx(y), fx(z)).sub(w.map_origin());
+    let p = &mut w.players[0];
+    let step = at.sub(p.pos);
+    p.pos = at;
+    p.vel = step;
+    p.grounded = true;
+    p.falling_from(at.y);
+    if step.flat_len() > sim::Fx::ratio(2, 100) {
+        p.facing = sim::V3::new(step.x, sim::Fx::ZERO, step.z).normalized();
+    }
+    (look.yaw, look.pitch) = (yaw, pitch);
 }
 
 /// `SHOT_BRACKEN=x,z[,degrees]` stands the first creature at that point of the
@@ -9178,6 +9241,7 @@ fn tick_sim(
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.advance(cur, pair);
             }
+            shot_path(&mut sim.cur, &mut look);
             {
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.confirm_through(cur.frame, cur);

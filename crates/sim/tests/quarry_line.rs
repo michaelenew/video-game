@@ -275,3 +275,68 @@ fn the_shake_finds_them_on_the_ridge_at_any_height() {
         assert!(heights.1.sub(heights.0) > Fx::ONE, "all at one height");
     }
 }
+
+/// **It does not run on the spot**: with an iron fast in it, it runs its line
+/// and pulls up as that ends, slowing to it, and stands and fights there with
+/// the iron still in it; or, with its wind gone, it goes under there. It ran
+/// at the end of its line until its wind was gone (Engine, 2026-12-26).
+#[test]
+fn an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights() {
+    let end = heave::length(RANGE_LINE);
+    for spent in [false, true] {
+        let mut w = world(end.to_int() - 80, end.to_int() - 60);
+        let mut n = 0;
+        while !matches!(doing(&w), Doing::Loom | Doing::Slam | Doing::Sweep) {
+            step(&mut w, end.to_int() - 60);
+            n += 1;
+            assert!(n < 2000, "it never came up");
+        }
+        let mut l = w.bred.live[0];
+        let origin = w.map_origin();
+        let (mut ran, mut fought, mut sank) = (0, 0, 0);
+        let (mut still, mut before) = (0, l.pos());
+        for f in 0..1500 {
+            let cart = heave::along(RANGE_LINE, m(end.to_int() - 100)).0;
+            let lines = quarry::Lines {
+                fast: 1,
+                // Spent by as many lines as it takes, on the way.
+                taut: if spent { 40 } else { 0 },
+                cart: cart.sub(origin),
+            };
+            let him = l.pos().add(V3::new(m(12), Fx::ZERO, Fx::ZERO));
+            quarry::step(
+                &mut l,
+                &[(0, him)],
+                lines,
+                origin,
+                |_| Fx::ZERO,
+                |_| Fx::ZERO,
+            );
+            let went = wide_flat_dist(before, l.pos());
+            before = l.pos();
+            match Tail::of(&l).doing() {
+                Doing::Run => {
+                    ran += 1;
+                    still = if went < Fx::ratio(1, 200) {
+                        still + 1
+                    } else {
+                        0
+                    };
+                    assert!(still < 30, "running on the spot, frame {f}");
+                    assert_eq!(fought, 0, "off again with nowhere to go");
+                }
+                Doing::Slam | Doing::Sweep => fought += 1,
+                Doing::Sinks | Doing::Under => sank += 1,
+                _ => {}
+            }
+        }
+        let at = quarry::on_the_line(&l).expect("off its line").1;
+        assert!(ran > 60, "it ran {ran} frames");
+        if spent {
+            assert!(sank > 0 && fought == 0, "spent, it went under");
+        } else {
+            assert!(end.sub(at) < m(8), "it pulled up {:?} m short", end.sub(at));
+            assert!(fought > 0 && sank == 0, "it stood and fought");
+        }
+    }
+}

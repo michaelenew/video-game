@@ -147,6 +147,7 @@ impl Bars {
 }
 
 /// Place and paint every bar, after the camera has been put.
+#[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 pub fn draw(
     sim: Res<crate::Sim>,
     mut memory: ResMut<Bars>,
@@ -156,6 +157,7 @@ pub fn draw(
     opening: Res<crate::opening::Hold>,
     front: Res<crate::front::Front>,
     trial: Res<crate::hits::Trial>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let memory = &mut *memory;
     memory.drawn = memory.drawn.wrapping_add(1);
@@ -166,6 +168,8 @@ pub fn draw(
         || opening.held()
         || front.bare()
         || sim.held
+        // Every creature there is yet is the pit's.
+        || storey.bowl()
         || crate::platform::env("SHOT_BARE").is_some()
     {
         return;

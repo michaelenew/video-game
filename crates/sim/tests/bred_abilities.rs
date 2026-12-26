@@ -60,9 +60,11 @@ fn mid(w: &World, kind: usize) -> V3 {
 }
 
 fn hp(w: &World, kind: usize) -> i32 {
-    w.bred
+    let s = w
+        .bred
         .slot_of(kind)
-        .map_or(0, |s| w.bred.live[s].health as i32)
+        .expect("it has gone to rest: nothing is being measured");
+    w.bred.live[s].health as i32
 }
 
 /// Hold the creature where it is.
@@ -79,7 +81,8 @@ fn stand(w: &mut World, kind: usize, gap: i32) -> V3 {
     let m = mid(w, kind);
     let t = w.terrain();
     let x = m.x.sub(Fx::from_int(gap));
-    let y = t.floor_below(V3::new(x, Fx::from_int(500), m.z));
+    // The floor under the creature's own middle: from the sky it is the bowl's grass.
+    let y = t.floor_below(V3::new(x, m.y, m.z));
     w.players[0].pos = V3::new(x, y, m.z);
     w.players[0].vel = V3::ZERO;
     w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
@@ -137,12 +140,7 @@ fn a_thralls_bite_hurts_a_bred_creature() {
     no_one_else(&mut w);
     let m = stand(&mut w, HUNTER, 25);
     let before = hp(&w, HUNTER);
-    let feet = V3::new(
-        m.x,
-        w.terrain()
-            .floor_below(V3::new(m.x, Fx::from_int(500), m.z)),
-        m.z,
-    );
+    let feet = V3::new(m.x, w.terrain().floor_below(V3::new(m.x, m.y, m.z)), m.z);
     let mut th = Effect::pool(
         0,
         Class::BloodMage,
@@ -334,12 +332,7 @@ fn the_shadows_way_home_cuts_a_bred_creature_once() {
     no_one_else(&mut w);
     let m = stand(&mut w, HUNTER, 30);
     let before = hp(&w, HUNTER);
-    let at = V3::new(
-        m.x,
-        w.terrain()
-            .floor_below(V3::new(m.x, Fx::from_int(500), m.z)),
-        m.z,
-    );
+    let at = V3::new(m.x, w.terrain().floor_below(V3::new(m.x, m.y, m.z)), m.z);
     put_the_shadow_at(
         &mut w,
         at,
@@ -371,8 +364,7 @@ fn the_shadows_copy_of_her_swing_hurts_a_bred_creature() {
     let before = hp(&w, HUNTER);
     let at = V3::new(
         m.x.sub(Fx::from_int(2)),
-        w.terrain()
-            .floor_below(V3::new(m.x, Fx::from_int(500), m.z)),
+        w.terrain().floor_below(V3::new(m.x, m.y, m.z)),
         m.z,
     );
     put_the_shadow_at(&mut w, at, Ghost::Waiting);

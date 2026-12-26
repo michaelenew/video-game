@@ -30,15 +30,10 @@ pub const OPEN_AMBIENT: f32 = 130.0;
 /// Where the open sky's fill stands.
 pub const OPEN_FILL_AT: Vec3 = Vec3::new(-8.0, 6.0, -7.0);
 
-/// Is the simulation in a place with a roof?
-pub fn roofed(sim: &crate::Sim) -> bool {
-    look::cave::roofed(sim.cur.arena)
-}
-
 /// The colour of the shade: the sky's own overhead (`Palette::shade`) in the
 /// open, the cave's air under a roof.
-pub fn shade(id: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
-    if look::cave::roofed(id) {
+pub fn shade(roofed: bool, sky_shade: [f32; 3]) -> [f32; 3] {
+    if roofed {
         look::cave::AMBIENT
     } else {
         sky_shade
@@ -66,39 +61,31 @@ type Fills<'w, 's> = Query<
 /// comparisons.
 fn light(
     sim: Res<crate::Sim>,
-    mut was: Local<Option<bool>>,
+    storey: Res<crate::storey::Storey>,
+    mut was: Local<Option<f32>>,
     mut suns: Query<&mut DirectionalLight, (With<Sun>, Without<Skylight>)>,
     mut fills: Fills,
     mut ambient: ResMut<AmbientLight>,
 ) {
-    let now = roofed(&sim);
-    if *was == Some(now) || (*was).is_none() && !now {
+    // How open the sky is: under a roof not at all, and up through a hole
+    // more the higher the eye (`Storey::open`).
+    let now = storey.open(sim.cur.arena);
+    if *was == Some(now) || (*was).is_none() && now >= 1.0 {
         *was = Some(now);
         return;
     }
     *was = Some(now);
+    let mix = |cave: f32, open: f32| cave + (open - cave) * now;
     for mut sun in &mut suns {
-        sun.illuminance = if now { 0.0 } else { OPEN_SUN };
-        sun.shadows_enabled = !now;
+        sun.illuminance = mix(0.0, OPEN_SUN);
+        sun.shadows_enabled = now > 0.5;
     }
     for (mut fill, mut at) in &mut fills {
-        fill.illuminance = if now {
-            look::cave::FILL_ILLUMINANCE
-        } else {
-            OPEN_FILL
-        };
-        let from = if now {
-            Vec3::from(look::cave::FILL_FROM)
-        } else {
-            OPEN_FILL_AT
-        };
+        fill.illuminance = mix(look::cave::FILL_ILLUMINANCE, OPEN_FILL);
+        let from = Vec3::from(look::cave::FILL_FROM).lerp(OPEN_FILL_AT, now);
         *at = Transform::from_translation(from).looking_at(Vec3::ZERO, Vec3::Y);
     }
-    ambient.brightness = if now {
-        look::cave::AMBIENT_BRIGHTNESS
-    } else {
-        OPEN_AMBIENT
-    };
+    ambient.brightness = mix(look::cave::AMBIENT_BRIGHTNESS, OPEN_AMBIENT);
 }
 
 /// **The body's fill, in the dark** (`Detail::on.w`, added to the Brackenmaw's
@@ -106,12 +93,12 @@ fn light(
 /// skins take [`look::cave::BODY_FILL`] under a roof and nothing elsewhere.
 /// Looked at before taken mutably, as `still::tell` does: a changed material
 /// is rebuilt on the GPU.
-fn fill_bodies(sim: Res<crate::Sim>, mut skins: ResMut<Assets<SkinMaterial>>) {
-    let want = if roofed(&sim) {
-        look::cave::BODY_FILL
-    } else {
-        0.0
-    };
+fn fill_bodies(
+    sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
+    mut skins: ResMut<Assets<SkinMaterial>>,
+) {
+    let want = look::cave::BODY_FILL * (1.0 - storey.open(sim.cur.arena));
     let late: Vec<AssetId<SkinMaterial>> = skins
         .iter()
         .filter(|(_, s)| s.extension.detail.on.w != want)

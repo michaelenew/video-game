@@ -1,0 +1,306 @@
+From ec7ca6fdd260cc797c815ada716bea28e32eaf27 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:58:23 +0000
+Subject: [PATCH] Underfall roof: the pale bands broken, the slabs less ruled
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8Z1XjTGPW9Qxo2SX8hh
+---
+ crates/game/src/forms/pitcrack.rs | 57 +++++++++++++++++-------
+ crates/game/src/forms/pitroof.rs  | 74 +++++++++++++++++++++++++------
+ 2 files changed, 101 insertions(+), 30 deletions(-)
+
+diff --git a/crates/game/src/forms/pitcrack.rs b/crates/game/src/forms/pitcrack.rs
+index b096a0bf..cfdfdcd4 100644
+--- a/crates/game/src/forms/pitcrack.rs
++++ b/crates/game/src/forms/pitcrack.rs
+@@ -382,7 +382,15 @@ pub(super) fn lips(kit: &mut Kit, p: &Palette, origin: Vec3) {
+         let salt = k as u32;
+         // The cross section at a sample: from the wall's root out to the lip
+         // and back under to the roof. `None` where the bed has not broken.
+-        let section = |i: usize| -> [Vec3; 8] {
++        // How much the day catches its underside there: only where the lip
++        // turns well down, and by stretches with long ones of none.
++        let caught = |i: usize, drop: f32| {
++            let along = i as f32 * EVERY;
++            smooth((vnoise(0xf020, along / 48.0, 0.5, salt) - 0.47) / 0.12)
++                * smooth((drop - 2.5) / 3.0)
++                * (0.35 + 0.65 * vnoise(0xf021, along / 14.0, 0.5, salt))
++        };
++        let section = |i: usize| -> ([Vec3; 8], f32) {
+             let (at, hang, _) = pts[i];
+             let out = (pts[i.saturating_sub(1)].2 + pts[i].2 + pts[(i + 1).min(pts.len() - 1)].2)
+                 .normalize_or(pts[i].2);
+@@ -394,7 +402,9 @@ pub(super) fn lips(kit: &mut Kit, p: &Palette, origin: Vec3) {
+             let block = |n: u32, long: f32| hash01(0xf01f ^ salt, (along / long) as u32, n);
+             let drop = grown * (2.0 + 3.5 * block(1, 17.0) + 2.0 * h(2));
+             let lip = at + out * (2.0 + 5.0 * block(3, 11.0) + 1.5 * h(4));
+-            let back = (9.0 + 13.0 * block(5, 23.0)) * grown;
++            // Wide in one place and hardly there in the next.
++            let wide = 0.25 + 1.5 * vnoise(0xf022, along / 19.0, 0.5, salt);
++            let back = (9.0 + 13.0 * block(5, 23.0)) * grown * wide;
+             let low = super::pitroof::height(at.x, at.y);
+             let on =
+                 |v: Vec2, below: f32| Vec3::new(v.x, super::pitroof::height(v.x, v.y) - below, v.y);
+@@ -405,7 +415,7 @@ pub(super) fn lips(kit: &mut Kit, p: &Palette, origin: Vec3) {
+                 let y = super::pitroof::height(v.x, v.y) - 0.4;
+                 Vec3::new(v.x, edge.y + (y - edge.y) * t * t, v.y)
+             };
+-            [
++            let cut = [
+                 root,
+                 root.lerp(edge, 0.4),
+                 root.lerp(edge, 0.7),
+@@ -414,31 +424,44 @@ pub(super) fn lips(kit: &mut Kit, p: &Palette, origin: Vec3) {
+                 under(0.52),
+                 under(0.76),
+                 under(1.0),
+-            ]
++            ];
++            (cut, caught(i, drop))
+         };
+-        let mut last = section(0);
++        let (mut last, mut was) = section(0);
+         for i in 1..pts.len() {
+-            let next = section(i);
++            let (next, is) = section(i);
+             let v = Vec2::new(next[3].x, next[3].z);
+             // Shut where nothing has broken off.
+             if rock_over(v) && (last[0].y - last[3].y).max(next[0].y - next[3].y) > 0.8 {
+                 for j in 0..7 {
+-                    let colour = |q: Vec3| {
++                    let colour = |q: Vec3, caught: f32| {
+                         if j < 3 {
+-                            (cave::LIP_WALL[j], 1.0)
+-                        } else if j < 6 {
+-                            (cave::LIP_UNDER[j - 3], cave::LIP_CATCH)
+-                        } else {
+-                            let plate = super::pitroof::plate_at(q.x, q.z);
+-                            super::pitroof::shade(p, q, 0, plate).0
++                            return (cave::LIP_WALL[j], 1.0);
++                        }
++                        let plate = super::pitroof::plate_at(q.x, q.z);
++                        let (own, gain) = super::pitroof::shade(p, q, 0, plate).0;
++                        if j == 6 {
++                            return (own, gain);
+                         }
++                        (
++                            look::tint::mix(own, cave::LIP_UNDER[j - 3], caught),
++                            gain + (cave::LIP_CATCH - gain) * caught,
++                        )
+                     };
+-                    let c = |q: Vec3| (q, colour(q));
+-                    tri(kit, origin, [c(last[j]), c(last[j + 1]), c(next[j + 1])]);
+-                    tri(kit, origin, [c(last[j]), c(next[j + 1]), c(next[j])]);
++                    let c = |q: Vec3, k: f32| (q, colour(q, k));
++                    tri(
++                        kit,
++                        origin,
++                        [c(last[j], was), c(last[j + 1], was), c(next[j + 1], is)],
++                    );
++                    tri(
++                        kit,
++                        origin,
++                        [c(last[j], was), c(next[j + 1], is), c(next[j], is)],
++                    );
+                 }
+             }
+-            last = next;
++            (last, was) = (next, is);
+         }
+     }
+ }
+diff --git a/crates/game/src/forms/pitroof.rs b/crates/game/src/forms/pitroof.rs
+index e2c71742..3ef737e0 100644
+--- a/crates/game/src/forms/pitroof.rs
++++ b/crates/game/src/forms/pitroof.rs
+@@ -297,6 +297,12 @@ pub(super) struct Plate {
+     tilt: Vec2,
+     /// Which stands below which at a joint.
+     level: f32,
++    /// How much more ground than its share it holds, or less: unequal slabs.
++    weight: f32,
++    /// How stained with iron, 0 for most.
++    stain: f32,
++    /// How far its face is worn round, 0 for most.
++    worn: f32,
+ }
+ 
+ const PLAIN: Plate = Plate {
+@@ -304,7 +310,14 @@ const PLAIN: Plate = Plate {
+     tone: 1.0,
+     tilt: Vec2::ZERO,
+     level: 0.5,
++    weight: 0.0,
++    stain: 0.0,
++    worn: 0.0,
+ };
++/// How far a slab's corners are knocked about from one cell of the grid to the
++/// next, metres in the plates' own shortened space: a joint runs chipped and
++/// stepped and not as ruled.
++const CHIP: f32 = 2.4;
+ 
+ /// The lattice the plates' points are on, metres, and its squares: from
+ /// `(-48, -26)`, this many. Distances are measured with `x` shortened by
+@@ -347,7 +360,14 @@ fn plates() -> &'static [Option<Plate>] {
+                 let always = i.rem_euclid(4) == 1 && j.rem_euclid(4) == 1;
+                 (always || h(3) < 0.02 + 0.5 * b * b).then(|| Plate {
+                     at,
+-                    tone: 1.0 + (h(4) - 0.5) * (0.20 + 0.40 * b),
++                    tone: 1.0 + (h(4) - 0.5) * (0.34 + 0.40 * b),
++                    weight: (h(8) - 0.5) * 36.0,
++                    stain: if h(9) < 0.14 { 0.35 + 0.6 * h(10) } else { 0.0 },
++                    worn: if h(11) < 0.22 {
++                        0.02 + 0.03 * h(12)
++                    } else {
++                        0.0
++                    },
+                     tilt: Vec2::new(h(5) - 0.5, h(6) - 0.5) * (0.4 + 0.9 * b),
+                     level: h(7),
+                 })
+@@ -376,7 +396,8 @@ fn near_plates(at: Vec2, reach: f32, out: &mut Vec<Plate>) {
+             }
+         }
+     }
+-    out.retain(|p| p.at.distance(at) <= least + 2.0 * reach + 0.01);
++    // The margin is what the weights and the chipping can move a joint by.
++    out.retain(|p| p.at.distance(at) <= least + 2.0 * reach + 4.5);
+ }
+ 
+ /// The plate a point is in.
+@@ -384,7 +405,12 @@ pub(super) fn plate_at(x: f32, z: f32) -> Plate {
+     let at = Vec2::new(x, z);
+     let mut near = Vec::new();
+     near_plates(at, 0.0, &mut near);
+-    near.first().copied().unwrap_or(PLAIN)
++    let from = Vec2::new(x * LONG, z);
++    let holds = |p: &Plate| p.at.distance_squared(from) - p.weight;
++    near.iter()
++        .min_by(|a, b| holds(a).total_cmp(&holds(b)))
++        .copied()
++        .unwrap_or(PLAIN)
+ }
+ 
+ /// How far apart the bedding lines run, metres, and how wide one is.
+@@ -452,6 +478,7 @@ fn jointed(
+     face: &Face,
+     poly: &[[f32; 2]],
+     near: &mut Vec<Plate>,
++    cell: u32,
+ ) {
+     if poly.len() < 3 {
+         return;
+@@ -463,6 +490,14 @@ fn jointed(
+         .map(|q| mid.distance(Vec2::from(*q)))
+         .fold(0.0, f32::max);
+     near_plates(mid, reach, near);
++    // **Where each plate's point is in this cell of the grid**: knocked a
++    // little its own way in each, so that a joint steps and kinks from one to
++    // the next. All of a cell lies in one plane, so nothing opens.
++    let knocked = |p: &Plate| {
++        let id = (p.at.x * 8.0) as i32 as u32;
++        let k = |n: u32| hash01(0xc41f ^ id, cell, n + (p.at.y * 8.0) as i32 as u32) - 0.5;
++        p.at + Vec2::new(k(1), k(2)) * CHIP
++    };
+     if near.is_empty() {
+         strata(kit, seen, p, origin, face, poly, PLAIN);
+         return;
+@@ -470,14 +505,16 @@ fn jointed(
+     let (mut piece, mut next, mut strip) = (Vec::new(), Vec::new(), Vec::new());
+     for a in 0..near.len() {
+         let own = near[a];
++        let at = knocked(&own);
+         piece.clear();
+         piece.extend_from_slice(poly);
+         for (b, other) in near.iter().enumerate() {
+             if a == b || piece.is_empty() {
+                 continue;
+             }
+-            let d = own.at - other.at;
+-            let c = (own.at.length_squared() - other.at.length_squared()) * 0.5;
++            let to = knocked(other);
++            let d = at - to;
++            let c = (at.length_squared() - to.length_squared() - own.weight + other.weight) * 0.5;
+             // In the shortened space; back on the map `x` is scaled.
+             clip(&piece, (d.x * LONG, d.y, c), &mut next);
+             std::mem::swap(&mut piece, &mut next);
+@@ -489,14 +526,17 @@ fn jointed(
+             if a == b || piece.len() < 3 || own.level - other.level < 0.55 {
+                 continue;
+             }
+-            let d = own.at - other.at;
++            let to = knocked(other);
++            let d = at - to;
+             let across = Vec2::new(d.x * LONG, d.y);
+             let len = across.length();
+             if len < 0.01 || across.y.abs() < 0.7 * len {
+                 continue;
+             }
+             let n = across / len;
+-            let c = d.dot((own.at + other.at) * 0.5) / len;
++            // The same line the two are cut apart along.
++            let c =
++                (at.length_squared() - to.length_squared() - own.weight + other.weight) * 0.5 / len;
+             let wide = 1.6 + 2.0 * (own.level - other.level - 0.55);
+             clip(&piece, (-n.x, -n.y, -(c + wide)), &mut strip);
+             if strip.len() < 3 {
+@@ -548,7 +588,8 @@ pub(super) fn shade(p: &Palette, v: Vec3, bed: i32, plate: Plate) -> (([f32; 3],
+     let tone = 0.36 + 0.3 * broad + 0.12 * near;
+     let stain = vnoise(0x700f, v.x / 57.0, v.z / 57.0, 4);
+     let damp = vnoise(0x700f, v.x / 29.0, v.z / 29.0, 5) * (v.y / UP).clamp(0.0, 1.0);
+-    let rock = look::cave::rock(tone, stain, damp).map(|c| (c * plate.tone).min(1.0));
++    let rock = look::cave::rock(tone, stain.max(plate.stain), damp);
++    let rock = rock.map(|c| (c * plate.tone).min(1.0));
+     // What a fold that hangs here makes of it.
+     let hang = -beds(v.x, v.z);
+     let into = smooth((hang - 0.2) / 2.5);
+@@ -558,7 +599,9 @@ pub(super) fn shade(p: &Palette, v: Vec3, bed: i32, plate: Plate) -> (([f32; 3],
+         .max(slope(v.x - 3.0, v.z, 3.0))
+         .max(slope(v.x, v.z + 3.0, 3.0))
+         .max(slope(v.x, v.z - 3.0, 3.0));
+-    let lip = smooth((hang - 6.0) / 3.0) * (1.0 - steep) * smooth((beside - 0.35) / 0.3);
++    // Lit by stretches, not along the whole of it.
++    let caught = smooth((vnoise(0x11b, v.x / 31.0, v.z / 31.0, 6) - 0.45) / 0.15);
++    let lip = smooth((hang - 6.0) / 3.0) * (1.0 - steep) * smooth((beside - 0.35) / 0.3) * caught;
+     let (rock, catch) = look::cave::fold(rock, into, steep, bed, lip);
+     // The slope over a few metres either way.
+     const D: f32 = 2.0;
+@@ -568,10 +611,12 @@ pub(super) fn shade(p: &Palette, v: Vec3, bed: i32, plate: Plate) -> (([f32; 3],
+     // A face in shadow is turned less to the light than it stands, so that
+     // its beds still show.
+     let turn = 0.9 - 0.55 * steep * into;
++    // A worn slab turns away from its middle to its edges.
++    let out = Vec2::new(v.x - plate.at.x / LONG, v.z - plate.at.y) * plate.worn;
+     let lit = Vec3::new(
+-        down.x * turn + plate.tilt.x,
++        down.x * turn + plate.tilt.x + out.x.clamp(-0.6, 0.6),
+         0.5,
+-        down.z * turn + plate.tilt.y,
++        down.z * turn + plate.tilt.y + out.y.clamp(-0.6, 0.6),
+     );
+     let (rgb, gain) = super::cavern::under_colour(p, rock, v.x, v.z);
+     ((rgb, gain * catch), lit)
+@@ -650,7 +695,7 @@ pub(super) fn lay(
+                     }
+                     continue;
+                 }
+-                for face in both {
++                for (half, face) in both.into_iter().enumerate() {
+                     poly.clear();
+                     poly.extend(face.0.map(|v| [v.x, v.z]));
+                     for &side in bounds.iter().chain(keep) {
+@@ -658,7 +703,10 @@ pub(super) fn lay(
+                         std::mem::swap(&mut poly, &mut next);
+                     }
+                     if cx.abs() < PLAIN_X {
+-                        jointed(kit, &mut seen, p, origin, &face, &poly, &mut near);
++                        let id = (hash01(0xc31, cx as i32 as u32, cz as i32 as u32) * 1e6) as u32
++                            * 2
++                            + half as u32;
++                        jointed(kit, &mut seen, p, origin, &face, &poly, &mut near, id);
+                     } else {
+                         strata(kit, &mut seen, p, origin, &face, &poly, PLAIN);
+                     }
+-- 
+2.43.0
+

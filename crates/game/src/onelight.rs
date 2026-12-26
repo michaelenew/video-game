@@ -54,6 +54,16 @@ fn choose(sun: f32, fill: f32, up: f32) -> (bool, f32) {
     }
 }
 
+/// The alpha to give the ambient's colour, so that the shader reads the
+/// place's own share of it: Bevy hands the colour over times the brightness,
+/// alpha and all. The paint lifts rock in the shade by that share and not by
+/// what the fill lent (`paint.wgsl`): lifted whole, every boulder in the
+/// shade was as bright as in the sun. One where nothing is lent, as it was.
+fn own_share(own: f32, lent: f32) -> f32 {
+    let want = own + lent;
+    if lent > 0.0 { own / (want * want) } else { 1.0 }
+}
+
 /// The ambient as its owner last set it, and as it was left here: its owner
 /// writes it only when it changes.
 #[derive(Default)]
@@ -97,6 +107,10 @@ fn keep_one(
     let want = kept.own + lent;
     if ambient.brightness != want {
         ambient.brightness = want;
+    }
+    let alpha = own_share(kept.own, lent);
+    if ambient.color.alpha() != alpha {
+        ambient.color.set_alpha(alpha);
     }
     kept.left = Some(want);
 }
@@ -180,6 +194,22 @@ mod tests {
             .illuminance = OPEN_SUN;
         w.resource_mut::<AmbientLight>().brightness = OPEN_AMBIENT;
         is(read(&mut app), (true, false, day));
+    }
+
+    /// The shader gets the colour times the brightness, and reads the place's
+    /// own share off its alpha.
+    #[test]
+    fn the_ambient_says_how_much_of_it_is_its_own() {
+        let mut app = world(OPEN_SUN, OPEN_FILL, OPEN_AMBIENT);
+        let now = read(&mut app).2;
+        let a = app.world().resource::<AmbientLight>().color.alpha() * now;
+        assert!((a - OPEN_AMBIENT / now).abs() < 1e-4, "{a}");
+        assert!(a < 1.0);
+        // With nothing lent it is the brightness, which no shader takes for a share.
+        let mut app = world(0.0, OPEN_FILL, OPEN_AMBIENT);
+        let now = read(&mut app).2;
+        assert_eq!(app.world().resource::<AmbientLight>().color.alpha(), 1.0);
+        assert!(now > 1.0);
     }
 
     /// A climb out of a roof into the day, the lights mixed by how open the

@@ -1008,7 +1008,11 @@ fn stood_at(c: Class, place: sim::arena::ArenaId, x: i32, z: i32, y: Option<i32>
     let z = sim::arena::cm(z).sub(o.z);
     let y = match y {
         Some(y) => sim::arena::cm(y).sub(o.y),
-        None => ground.floor_below(sim::V3::new(x, sim::Fx::from_int(300), z)),
+        None => ground.floor_below(sim::V3::new(
+            x,
+            sim::Fx::from_int(300).min(ground.over_the_lower(x, z).y),
+            z,
+        )),
     };
     w.players[0].pos = sim::V3::new(x, y, z);
     w

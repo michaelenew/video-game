@@ -59,7 +59,7 @@ fn stand(w: &mut World, x: f32, z: f32, y: Option<f32>) {
     let at = V3::new(fx(x), Fx::ZERO, fx(z)).sub(o);
     let y = y.map(|v| fx(v).sub(o.y)).unwrap_or_else(|| {
         w.terrain()
-            .floor_below(V3::new(at.x, Fx::from_int(500), at.z))
+            .floor_below(V3::new(at.x, Fx::from_int(130), at.z))
     });
     let p = &mut w.players[0];
     p.pos = V3::new(at.x, y, at.z);
@@ -214,7 +214,7 @@ fn a_body_dropped_on_the_hill_is_held_nowhere() {
         let flat = V3::new(fx(x), Fx::ZERO, fx(z)).sub(origin);
         let under = base
             .terrain()
-            .floor_below(V3::new(flat.x, Fx::from_int(500), flat.z));
+            .floor_below(V3::new(flat.x, Fx::from_int(130), flat.z));
         let from = V3::new(flat.x, under.add(Fx::from_int(3)), flat.z);
         // Not a place a body can be: inside a stone.
         let clear = base.terrain().resolve(from, V3::ZERO, false);
