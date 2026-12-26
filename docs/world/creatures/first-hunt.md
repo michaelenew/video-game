@@ -141,3 +141,9 @@ second candidate. Won and lost of 24, one button, beginner:
 The one-button patch is `tools/one-click.patch.txt`.
 
 The local branch `first-hunt-wip` is kept as `first-hunt/wip.patch.txt` (`git apply` it over this branch).
+
+**Measure again once Systems' change is on the line** (`claude/world-systems-special`,
+told 2026-12-26): a Champion's well-timed press will pay up to 1.3 times on bred
+animals, where it paid nothing extra, and the Reaver's full tally about a tenth
+more. The Champion's and the Reaver's rows here, and the quarry's hunts, are
+from before it.
