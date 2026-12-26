@@ -231,3 +231,35 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - **Merged: d78736d9** (line 4439ba5b). **The page has its sun** (`game::onelight`, agreed with Look, who holds `cave.rs` and `storey.rs`): town 0.38 on the page against 0.44 on the desktop, 0.16 before; `smoke.mjs` fails under 0.3 and did on the old page. **The cover over the Underfall on the desktop** waited its whole 20 s for a sun's shadow map that is never drawn under a roof (`still::Maps::is_current`); mended. Left: the fighter's own shadow on the page.
 - **Merged: a22f7d7e** (line d71c336c). **The two homes over budget** are mended (`docs/world/budgets/frame.md`, 12-26) and in the gate; the bowl's 60 us a step looked at and left. Next: the slot, then the collapse into the pit.
 - **Offered: 2851d0fa** (the homes). **The slot and the cart in it** (branch `slot`): `Heave::ends`, `cart::lie_on_broken_ground`, `World::quarry_ride_on_the_line`; film `0046_img/ride.mp4`. Next: the collapse into the pit.
+
+## PARKED 2026-12-26, 17:00Z: the owner paused the intro's scene
+The next goal is the first hour (`docs/world/first-hour/direction.md` on the line). Nothing here runs, no worker, no
+build. Woken for the first hour's needs of the engine (a class limited to some of its clicks; appearing at the kingdom).
+
+**On the line and on main**: the page's sun (Look holds `onelight.rs` now), the two Underfall homes inside the budget
+and in the gate, broken ground up to step 3, dust, the tail seen through.
+
+**Finished and NOT on the line: the slot, and the cart towed down it.** Code at efd7a0dfe on `claude/world-engine`
+(this status is after it). Gate PASS at efd7a0dfe on the line 95626d19; page loaded at 1044ba8f, before that merge. It
+lacks the bowl (7bcccc61). Not offered: withdrawn when the scene was paused. To pick it up:
+1. Merge the line, gate, load the page, offer. Tried without building at 3c43d743: no file clashes; not built.
+2. Systems has agreed to what the cart does on broken ground (`cart::lie_on_broken_ground`) and has yet to read it.
+3. Faults: looking across the slot from the deck the bank behind squeezes the camera in; the slot cuts the crossings
+   2.25 m deep; on a bend the cart cuts the corner over the plates; nobody has ridden it by hand.
+See it: `--heave --quarry --ride`; `docs/design/exploration/0046_img/ride.mp4`.
+
+**Not begun: the bowl's own lines.** `heave::LINES` has the High Plane's only. Underfall gave the points and crossings
+(16:39Z): `bowl::TRAIL` 723 m, `RUN` 322 m, `BODY` 964 m, each beginning where the last ends, centimetres on the map,
+`upper: true`. Crossings, centimetres along each, half width 800: TRAIL 2961 9003 15023 20988 26969 33022 39023 45045
+50971 57053 62354 65708 67769; RUN 12696 19242 23069; BODY 9050 14977 20978 26988 32967 38987 44994 51035 56982 62989
+68992 75000 81046 87014 92965. Trees: `bowl::TREES`. Full height at the tail's place and along the body, less on the
+trail, which is settled when first seen. Open: one line or three. `Heave` holds one line; the snapshot has room for a
+second record (52 B), but every reader takes `World::heave` as the only one, so one joined line of 2,009 m is the
+smaller change: a hole's place is 16 bits of eighths of a metre, enough for 8 km, and a settled part costs nothing.
+
+**Not begun: the collapse into the pit.** The hole and its plug are `bowl::NEW_HOLE` and `bowl::plug()`: 8,000 square
+metres, about 145 m over the pit's floor. The plan: one frame number in the snapshot says when it began. The plug is
+broken by the same plates as the rest (`heave::plate_under`); each tips toward the middle and falls, the middle first,
+and carries what stands on it (`step_the_heave`); once down it is not there, and the hole is as it is now. One call for
+the scene, `World::begin_the_collapse()`. The cap of a third of health on a fall holds. First step: put the plug on the
+map as boxes that are there until that frame, and prove a rollback over it.
