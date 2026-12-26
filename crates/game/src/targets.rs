@@ -47,13 +47,17 @@ const COIL_TALL: f32 = 0.34;
 /// Where a heavy one's bands lie, bottom first, as shares of its height: the
 /// top one bursts first.
 const BANDS: [f32; STACK] = [0.09, 0.747, 0.907, 0.25];
+/// The most a face leans back to meet an eye above it (radians).
+const LEAN: f32 = 0.95;
 
 pub struct TargetsPlugin;
 
 impl Plugin for TargetsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup)
-            .add_systems(Update, place.after(crate::drive_camera));
+            // Built and then posed in the same frame, so that no picture has
+            // a new face unturned.
+            .add_systems(Update, (rebuild, pose).chain().after(crate::drive_camera));
     }
 }
 
@@ -71,12 +75,15 @@ struct Kit {
     /// halves.
     band: Handle<Mesh>,
     band_halves: [Handle<Mesh>; 2],
+    /// The same bands as seen from over the barrel, on its lid.
+    lid: Handle<Mesh>,
     coil: Handle<Mesh>,
     rod: Handle<Mesh>,
     balloon: Handle<Mesh>,
     shadow: Handle<Mesh>,
-    /// Unlit, for faces and all that must read at a distance; lit, for what
-    /// holds them up.
+    /// Unlit, for faces, seen from the front only; unlit both sides, for all
+    /// else that must read at a distance; lit, for what holds them up.
+    face: Handle<StandardMaterial>,
     flat: Handle<StandardMaterial>,
     solid: Handle<StandardMaterial>,
 }
@@ -129,6 +136,8 @@ struct Piece {
     size: Vec3,
     to: Vec3,
     spin: f32,
+    /// A face's half, which leans with the faces.
+    face: bool,
 }
 
 fn srgb(c: [f32; 3]) -> [f32; 4] {
@@ -319,6 +328,7 @@ fn setup(
     let band = meshes.add(hoop(0.0, 1.0));
     // The near half breaks left and right.
     let band_halves = [meshes.add(hoop(0.25, 0.75)), meshes.add(hoop(-0.25, 0.25))];
+    let lid = meshes.add(ring(paint::IRON, 0.0, 1.0, 0.045));
     // Three fat turns, set a little askew, so it is a spring and not a drum.
     let coil = meshes.add(joined(
         [
@@ -363,6 +373,11 @@ fn setup(
         cull_mode: None,
         ..default()
     });
+    // A face passed by the camera is gone, not a black disc in its way.
+    let face_paint = materials.add(StandardMaterial {
+        unlit: true,
+        ..default()
+    });
     let solid_paint = materials.add(StandardMaterial {
         perceptual_roughness: 0.95,
         reflectance: 0.1,
@@ -376,16 +391,22 @@ fn setup(
         barrel,
         band,
         band_halves,
+        lid,
         coil,
         rod,
         balloon,
         shadow,
+        face: face_paint,
         flat: flat_paint,
         solid: solid_paint,
     };
     // One of each, hidden, so that every pipeline is asked for while the game
     // is starting (`warm`).
-    for (mesh, material) in [(&kit.faces[0][0][0], &kit.flat), (&kit.post, &kit.solid)] {
+    for (mesh, material) in [
+        (&kit.faces[0][0][0], &kit.face),
+        (&kit.shadow, &kit.flat),
+        (&kit.post, &kit.solid),
+    ] {
         commands.spawn((
             Mesh3d(mesh.clone()),
             MeshMaterial3d(material.clone()),
@@ -585,9 +606,10 @@ fn halves(
             size: Vec3::new(d, d, 1.0),
             to: Vec3::new(side * 3.2, 2.2, 0.6),
             spin: -side * 7.0,
+            face: true,
         };
         let at = sized(from, piece.size);
-        on.spawn((piece, part(&kit.halves[c as usize][i], &kit.flat, at)));
+        on.spawn((piece, part(&kit.halves[c as usize][i], &kit.face, at)));
     }
 }
 
@@ -609,6 +631,7 @@ fn burst_band(
             size: Vec3::new(w, h * 0.08, w),
             to: Vec3::new(side * 3.0, 1.2, 0.8),
             spin: -side * 4.0,
+            face: false,
         };
         let at = sized(piece.from, piece.size);
         on.spawn((piece, part(&kit.band_halves[i], &kit.flat, at)));
@@ -642,7 +665,11 @@ fn build(
     if sort == Sort::Heavy {
         let barrel = sized(Vec3::ZERO, Vec3::new(w * 0.9, h * 0.97, w * 0.9));
         on.spawn(part(&kit.barrel, &kit.solid, barrel));
-        for &y in BANDS.iter().take(n) {
+        for (k, &y) in BANDS.iter().enumerate().take(n) {
+            // A ring a blow on the lid too, for a runner looking down.
+            let across = w * (0.78 - 0.25 * k as f32);
+            let lid = sized(Vec3::Y * (h * 0.975), Vec3::new(across, 0.3, across));
+            on.spawn(part(&kit.lid, &kit.flat, lid));
             let band = sized(Vec3::Y * (y * h), Vec3::new(w * 0.98, h * 0.08, w * 0.98));
             on.spawn(part(&kit.band, &kit.flat, band));
         }
@@ -685,7 +712,7 @@ fn build(
                         next,
                     };
                     let (at, d): (Vec3, f32) = if struck { from } else { to };
-                    on.spawn((b, part(&mesh, &kit.flat, sized(at, Vec3::new(d, d, 1.0)))));
+                    on.spawn((b, part(&mesh, &kit.face, sized(at, Vec3::new(d, d, 1.0)))));
                 }
             };
             if sort != Sort::Row {
@@ -750,6 +777,7 @@ fn burst(kit: &Kit, on: &mut ChildSpawnerCommands, slot: usize, t: &Target) {
         size,
         to,
         spin,
+        face: false,
     };
     let Some(mark) = Some(t.asks(1)).filter(|m| m.click.is_some()) else {
         for side in [-1.0f32, 1.0] {
@@ -779,36 +807,12 @@ fn table(shown: &Shown, course: &'static Course) -> &'static [Target] {
     shown.0.unwrap_or(course.targets)
 }
 
-#[allow(clippy::type_complexity)]
-fn place(
+fn rebuild(
     mut commands: Commands,
     sim: Res<Sim>,
     kit: Option<Res<Kit>>,
     shown: Option<Res<Shown>>,
-    cameras: Query<&GlobalTransform, With<MainCamera>>,
-    mut roots: Query<(Entity, &Drawn, &mut Transform)>,
-    mut turned: Query<(&ChildOf, &mut Transform), (With<Turned>, Without<Drawn>)>,
-    mut boards: Query<(&Board, &mut Transform), (Without<Drawn>, Without<Turned>)>,
-    mut rides: Query<(&Ride, &mut Transform), (Without<Drawn>, Without<Turned>, Without<Board>)>,
-    mut coils: Query<
-        (&Coil, &mut Transform),
-        (
-            Without<Drawn>,
-            Without<Turned>,
-            Without<Board>,
-            Without<Ride>,
-        ),
-    >,
-    mut pieces: Query<
-        (&Piece, &mut Transform),
-        (
-            Without<Drawn>,
-            Without<Turned>,
-            Without<Board>,
-            Without<Ride>,
-            Without<Coil>,
-        ),
-    >,
+    roots: Query<(Entity, &Drawn)>,
     mut faces: Local<[Option<Face>; MAX_CRITTERS]>,
 ) {
     let (Some(kit), Some(shown)) = (kit, shown) else {
@@ -833,7 +837,7 @@ fn place(
             });
         }
     }
-    for (entity, drawn, _) in &roots {
+    for (entity, drawn) in &roots {
         if faces[drawn.0] != want[drawn.0] {
             commands.entity(entity).despawn();
         }
@@ -881,13 +885,51 @@ fn place(
                     });
             });
     }
+}
 
+#[allow(clippy::type_complexity)]
+fn pose(
+    sim: Res<Sim>,
+    shown: Option<Res<Shown>>,
+    cameras: Query<&GlobalTransform, With<MainCamera>>,
+    mut roots: Query<(&Drawn, &mut Transform)>,
+    mut turned: Query<(&ChildOf, &mut Transform), (With<Turned>, Without<Drawn>)>,
+    mut boards: Query<(&Board, &mut Transform), (Without<Drawn>, Without<Turned>)>,
+    mut rides: Query<(&Ride, &mut Transform), (Without<Drawn>, Without<Turned>, Without<Board>)>,
+    mut coils: Query<
+        (&Coil, &mut Transform),
+        (
+            Without<Drawn>,
+            Without<Turned>,
+            Without<Board>,
+            Without<Ride>,
+        ),
+    >,
+    mut pieces: Query<
+        (&Piece, &mut Transform),
+        (
+            Without<Drawn>,
+            Without<Turned>,
+            Without<Board>,
+            Without<Ride>,
+            Without<Coil>,
+        ),
+    >,
+) {
+    let Some(shown) = shown else {
+        return;
+    };
     // What moves: turned to the eye, standing up, shaken, closing, falling.
     let Some(eye) = cameras.iter().next().map(GlobalTransform::translation) else {
         return;
     };
+    let standing = sim.cur.standing_course();
+    let target_of = |slot: usize| {
+        let role = sim.cur.critters[slot].role as usize;
+        standing.and_then(|s| table(&shown, s.course).get(role))
+    };
     let alpha = sim.clock.alpha();
-    for (_, drawn, mut transform) in &mut roots {
+    for (drawn, mut transform) in &mut roots {
         let c = &sim.cur.critters[drawn.0];
         let mut at = point(c.pos);
         let shake = c.perch[2];
@@ -907,7 +949,7 @@ fn place(
         transform.scale = Vec3::new(1.0, up.max(0.05), 1.0);
     }
     for (parent, mut transform) in &mut turned {
-        if let Ok((_, _, root)) = roots.get(parent.parent()) {
+        if let Ok((_, root)) = roots.get(parent.parent()) {
             let to = eye - root.translation;
             transform.rotation = Quat::from_rotation_y(to.x.atan2(to.z));
         }
@@ -922,6 +964,17 @@ fn place(
             1.0
         }
     };
+    // How far a face leans back to meet the eye: seen from above, it is still
+    // a face.
+    let lean = |slot: usize| {
+        let Some(target) = target_of(slot) else {
+            return 0.0;
+        };
+        let l = lay(target);
+        let to = eye - point(sim.cur.critters[slot].pos) - Vec3::Y * l.mid;
+        to.y.atan2((to.xz().length() - l.fore).max(0.0))
+            .clamp(0.0, LEAN)
+    };
     for (board, mut transform) in &mut boards {
         // Falls: slow off the bar, fast home.
         let t = since(board.slot).powi(2);
@@ -933,7 +986,14 @@ fn place(
             let k = c.perch[2].max(0) as f32 / sim::tuning::target_shake() as f32;
             d *= 1.0 + 0.3 * (k * TAU * 0.5).sin().max(0.0);
         }
-        transform.translation = at;
+        let tilt = lean(board.slot);
+        // Out from a barrel by as much as its top leans back into it.
+        let out = match target_of(board.slot).map(sort) {
+            Some(Sort::Heavy) => d * 0.5 * tilt.sin(),
+            _ => 0.0,
+        };
+        transform.translation = at + Vec3::Z * out;
+        transform.rotation = Quat::from_rotation_x(-tilt);
         transform.scale = Vec3::new(d, d, 1.0);
     }
     // How much of a mending one's coil stands, and its bob, from the clock.
@@ -967,7 +1027,8 @@ fn place(
         };
         let t = frames / sim::TICK_HZ as f32;
         transform.translation = piece.from + piece.to * t + Vec3::Y * -9.0 * t * t;
-        transform.rotation = Quat::from_rotation_z(piece.spin * t);
+        let tilt = if piece.face { lean(piece.slot) } else { 0.0 };
+        transform.rotation = Quat::from_rotation_x(-tilt) * Quat::from_rotation_z(piece.spin * t);
         transform.scale = if over { Vec3::ZERO } else { piece.size };
     }
 }
