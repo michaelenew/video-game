@@ -70,12 +70,14 @@ pub mod species;
 pub mod state;
 pub mod stones;
 pub mod temper;
+pub mod thorns;
 pub mod tuned;
 pub mod tuning;
 pub mod tutorial;
 pub mod underfall;
 pub mod valley;
 pub mod versus;
+pub mod vise;
 pub mod water;
 pub mod wreck;
 

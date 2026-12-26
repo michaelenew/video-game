@@ -68,7 +68,33 @@ pub struct Touch {
 
 /// **Would what it is doing reach somebody standing at `at`**, and when? Read
 /// off the pose: the same curve played forward, on the aim it shows.
-pub fn touch(l: &Live, at: V3) -> Option<Touch> {
+///
+/// `stands` is the height of the ground he is on: on a ridge the tail comes
+/// down over that, whatever it is over while it is still up.
+/// Where the two would have it differently, he takes it as coming.
+pub fn touch(l: &Live, at: V3, stands: Fx) -> Option<Touch> {
+    let as_it_is = meets(l, at);
+    let lift = stands.sub(l.pos().y);
+    if lift < Fx::ratio(1, 4) {
+        return as_it_is;
+    }
+    match (as_it_is, meets(&quarry::laid_over(l, lift), at)) {
+        (Some(a), Some(b)) => {
+            let ends = (a.in_frames + a.lasts).max(b.in_frames + b.lasts);
+            let in_frames = a.in_frames.min(b.in_frames);
+            Some(Touch {
+                in_frames,
+                body: a.body || b.body,
+                top: a.top.max(b.top),
+                lasts: ends - in_frames,
+            })
+        }
+        (a, b) => a.or(b),
+    }
+}
+
+/// [`touch`], with it over the ground it is over now.
+fn meets(l: &Live, at: V3) -> Option<Touch> {
     let tail = Tail::of(l);
     // The body comes down and lands, and then the ground shakes.
     let land = quarry::lands_at();
@@ -144,6 +170,9 @@ fn rise(class: Class) -> [Fx; RISE] {
     })
 }
 
+/// Frames of walking into something before he jumps it.
+const STUCK: u16 = 6;
+
 /// One fighter's plan against the tail.
 pub struct QuarryPlan {
     who: usize,
@@ -162,6 +191,19 @@ pub struct QuarryPlan {
     /// It takes no notice of what is coming: never dodges, jumps or steps
     /// aside.
     pub heedless: bool,
+    /// The height of the ground he last stood on.
+    stands: Fx,
+    /// Where he was, and how many frames he has walked and got nowhere.
+    was: V3,
+    stuck: u16,
+    /// Frames he has walked freely since; how often he has tried to get by;
+    /// and frames left of a jump over, or of a walk round.
+    free: u16,
+    tries: u8,
+    hop: u16,
+    round: u16,
+    /// He has seen a blow begin, or it rearing for one.
+    minds: bool,
     /// How high its held jump has taken its feet, a frame at a time.
     rise: [Fx; RISE],
     pub dodges: u32,
@@ -183,6 +225,14 @@ impl QuarryPlan {
             hands: Hands::new(who, seed),
             lapse: None,
             heedless: false,
+            stands: Fx::ZERO,
+            was: V3::ZERO,
+            stuck: 0,
+            free: 0,
+            tries: 0,
+            hop: 0,
+            round: 0,
+            minds: false,
             rise: rise(class),
             dodges: 0,
             jumps: 0,
@@ -215,6 +265,7 @@ impl QuarryPlan {
     pub fn act(&mut self, w: &World) -> Input {
         let input = self.decide(w);
         let me = w.players[self.who];
+        let input = self.over_a_step(&me, input);
         let (click, left, look) = self.holding;
         if left > 0 {
             // Held as she chose it: the hands would swap it for an auto.
@@ -227,11 +278,75 @@ impl QuarryPlan {
         self.hands.finish(w, &me, input)
     }
 
+    /// **Walked into the side of a slab, he jumps it**, holding the jump, as
+    /// anybody would; and if that has not got him up it, he goes round, one way
+    /// and the next time the other. Broken ground is full of steps too high to
+    /// walk up.
+    fn over_a_step(&mut self, me: &sim::state::Player, input: Input) -> Input {
+        let keys = Input::W | Input::A | Input::S | Input::D;
+        let walks = input.bits & keys != 0;
+        if self.minds {
+            // Not with a blow on its way: getting clear of that comes first.
+            (self.stuck, self.hop, self.round) = (0, 0, 0);
+            self.was = me.pos;
+            return input;
+        }
+        if self.round > 0 {
+            self.round -= 1;
+            if walks && self.jumping == 0 {
+                let side = if self.tries % 4 < 2 {
+                    Input::A
+                } else {
+                    Input::D
+                };
+                return Input {
+                    bits: input.bits & !keys | side,
+                    ..input
+                };
+            }
+        }
+        if self.hop > 0 {
+            self.hop -= 1;
+            return Input {
+                bits: input.bits | Input::SPACE,
+                ..input
+            };
+        }
+        let moved = wide_flat_dist(me.pos, self.was) > Fx::ratio(3, 100);
+        self.was = me.pos;
+        if !walks || !me.grounded || !me.action.actionable() {
+            return input;
+        }
+        if moved {
+            self.stuck = 0;
+            self.free = self.free.saturating_add(1);
+            if self.free > 30 {
+                self.tries = 0;
+            }
+            return input;
+        }
+        self.free = 0;
+        self.stuck += 1;
+        if self.stuck >= STUCK {
+            self.stuck = 0;
+            self.tries = self.tries.wrapping_add(1);
+            if self.tries % 2 == 1 {
+                self.hop = 20;
+            } else {
+                self.round = 25;
+            }
+        }
+        input
+    }
+
     fn decide(&mut self, w: &World) -> Input {
         self.cooldown = self.cooldown.saturating_sub(1);
         self.dodge_left = self.dodge_left.saturating_sub(1);
         self.jumping = self.jumping.saturating_sub(1);
         let me = w.players[self.who];
+        if me.grounded {
+            self.stands = me.pos.y;
+        }
         let (l, frame) = self.recall();
         if me.health <= 0 || !matches!(w.phase, Phase::Fighting) || !quarry::is(&l) || l.health <= 0
         {
@@ -250,7 +365,7 @@ impl QuarryPlan {
         let mut coming = if self.heedless {
             None
         } else {
-            touch(&l, me.pos)
+            touch(&l, me.pos, self.stands)
         };
         let mut contact = coming.map_or(i32::MAX, |c| c.in_frames - behind);
         if let Some(lapse) = self.lapse.as_mut()
@@ -266,6 +381,14 @@ impl QuarryPlan {
                 (coming, contact) = (None, i32::MAX);
             }
         }
+
+        self.minds = !self.heedless
+            && self.lapse.as_ref().is_none_or(|x| x.saw)
+            && match tail.doing() {
+                Doing::Slam => tail.frame() + behind < quarry::lands_at() + 4,
+                Doing::Sweep | Doing::Burst => true,
+                d => d.rolls().is_some(),
+            };
 
         // The way off its line: square to where it is aimed, on her side.
         let ahead = V3::from_turns(Fx::from_raw(l.act_b as i32));

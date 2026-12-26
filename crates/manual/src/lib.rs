@@ -603,7 +603,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "0",
-                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance): a developer's key until abilities are earned.",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise, the Blood mage's Thorns): a developer's key until abilities are earned.",
             ),
             e(
                 "V",
@@ -1347,6 +1347,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_CART_EYE=<x>,<y>,<z>[,<h>]",
                 "With a cart (--cart), a camera that goes with it: that far from its middle in metres in the world, looking at a point h over it. A capture hook only.",
+            ),
+            e(
+                "SHOT_CREW=<class>,...",
+                "With --quarry --crew, the five classes that hunt it, in seat order (the ones that move, for any not named): a film with no Elementalist, whose fire stands in front of the tail.",
             ),
             e(
                 "SHOT_CART_LASH=2,3",

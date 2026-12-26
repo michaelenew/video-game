@@ -296,6 +296,50 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const CHEST: Fx = Fx::ratio(3, 5)",
+        "where on a fighter's body the Thorns' wound is (`state::thorns`): a place on a body",
+    ),
+    (
+        "const UNDER_PLATE: Fx = Fx::ratio(3, 5)",
+        "how far out of a tail piece's middle the Thorns root, under its drawn plate",
+    ),
+    (
+        "const DEEP: Fx = Fx::ratio(1, 3)",
+        "how far into a creature's part the Thorns root, so that the roots are out of sight",
+    ),
+    (
+        "const OF_THE_WHOLE: Fx = Fx::ratio(1, 3)",
+        "the size of a bred animal at the wound, off the ball that holds all of it, for the picture",
+    ),
+    (
+        "pub const BROKEN: i32 = 1 << 20",
+        "which bit of the Thorns' effect says the threads were lost",
+    ),
+    (
+        "pub const STEPS: u16 = 3",
+        "how many steps the Thorns burst out in: the picture is built in three, and the step's length is the knob",
+    ),
+    (
+        "const SMALL: i32 = 1",
+        "a label for how big the Vise came up (`vise`), in two bits of its effect",
+    ),
+    (
+        "const PERSON: i32 = 2",
+        "the second of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const BIG: i32 = 3",
+        "the third of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const SIZE: i32 = 3",
+        "the two bits of the effect the size labels are kept in (`vise`), a mask and not a magnitude",
+    ),
+    (
+        "const CRITTER: i32 = 1 << 2",
+        "which bit of the Vise's effect says a small animal is held",
+    ),
+    (
         "const NEAREST: Fx = Fx::ratio(1, 10)",
         "the share of the eye's line nearest the fighter that is not asked (`camera::over_wanted`): it is inside their own body",
     ),
@@ -334,6 +378,14 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const WADES: i32 = 3",
         "how many points of a way the water is asked at: a sampling count, budgeted",
+    ),
+    (
+        "const KEPT_WITHIN: Fx = Fx::from_int(32)",
+        "how near a thing that moves stops an answer being remembered (`breed::girth::Lain`): it changes what is worked out again and never what is answered",
+    ),
+    (
+        "const READ_PAST: Fx = Fx::from_int(2)",
+        "how far past a body `Place::out_of` reads, for the same memory: a bound on that code, not a distance in the game",
     ),
     (
         "const BEAT: i32 = 32",

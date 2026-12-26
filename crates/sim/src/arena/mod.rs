@@ -3235,6 +3235,11 @@ impl Terrain {
     }
 
     /// [`Arena::ground_under`], with the raised solids standing on the floor.
+    ///
+    /// **From high over the Underfall's pit this is the roof's top**, 180 m up,
+    /// for the roof stands from under the height the two lands are parted at.
+    /// To put somebody on the pit's floor ask [`Terrain::floor_below`] from
+    /// [`Terrain::over_the_lower`].
     pub fn ground_under(&self, pos: V3) -> Fx {
         ground_among(self, pos)
     }
