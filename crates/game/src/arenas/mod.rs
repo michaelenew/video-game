@@ -423,7 +423,7 @@ pub fn dress(
         crate::bowl_holes::spawn(
             &mut commands,
             &mut meshes,
-            materials.standard,
+            &mut materials,
             sim::atlas::of(arena.id),
             Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
             Scenery,

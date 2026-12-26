@@ -11,8 +11,10 @@ use bevy::render::render_asset::RenderAssetUsages;
 use sim::atlas::Atlas;
 
 use crate::land::patches;
+use crate::paint::Materials;
+use crate::river::Faces;
 use crate::shapes::hash01;
-use look::bowl::{CUT, ROOT, TORN, TORN_DARK, TORN_PALE};
+use look::bowl::{CUT, ROOT};
 
 /// The outlines of the two holes, metres: the openings in the pit's roof,
 /// which are what a body falls through (the bowl's cover carries
@@ -196,27 +198,6 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             tris.tri([c - along, tip, c + inward], [low; 3]);
             tris.tri([c + inward, tip, c + along], [top, low, top]);
         }
-        // Clods thrown up on the torn ground behind the lip.
-        for k in 0..3u32 {
-            let h = |salt| hash01(i as u32, k * 8 + salt, seed + 11);
-            if h(0) > 0.35 {
-                continue;
-            }
-            let (edge, away) = rim[i];
-            let q = edge + away * (0.3 + 2.4 * h(1) * h(1)) + away.perp() * (h(2) - 0.5);
-            let s = 0.1 + 0.28 * h(3) * h(3);
-            let c = Vec3::new(q.x, height(q), q.y);
-            let tone = [TORN_DARK, TORN, TORN_PALE][(h(4) * 2.99) as usize];
-            let turn = h(5) * std::f32::consts::TAU;
-            let foot = |a: f32| c + Vec3::new((turn + a).cos(), 0.0, (turn + a).sin()) * s;
-            let tip = c + Vec3::new(0.0, s * (0.5 + 0.6 * h(6)), 0.0);
-            for side in 0..4 {
-                let a = side as f32 * std::f32::consts::FRAC_PI_2;
-                let lit = 0.75 + 0.14 * side as f32;
-                let face = [foot(a), foot(a + std::f32::consts::FRAC_PI_2), tip];
-                tris.tri(face, [shaded(tone, lit); 3]);
-            }
-        }
         // Roots hanging from the turf's lip.
         for k in 0..3u32 {
             let h = |salt| hash01(i as u32, k * 8 + salt, seed + 13);
@@ -250,16 +231,106 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
     tris.mesh()
 }
 
+/// **The clods on the torn ground**: lumps 0.1 to 0.8 m across, none on any
+/// grid, thick at the lip and thinning away from it, the damp ones nearest.
+/// In map coordinates, lit as the ground they lie on.
+fn clods(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
+    let height = |p: Vec2| crate::storey::upper_height(atlas, p.x, p.y);
+    let (mut at, mut normal, mut colour) = Faces::default();
+    let mut number = 0u32;
+    for (i, &a) in line.iter().enumerate() {
+        let b = line[(i + 1) % line.len()];
+        let along = (b - a).normalize_or_zero();
+        let mut away = Vec2::new(along.y, -along.x);
+        if outside(line, a.midpoint(b) + away) < 0.0 {
+            away = -away;
+        }
+        for _ in 0..(a.distance(b) * 6.0) as u32 {
+            number += 1;
+            let h = |salt| hash01(number, salt, seed);
+            let q = a.lerp(b, h(1));
+            // From the torn edge, not the table's: walk in or out to it.
+            let (mut lo, mut hi) = (-5.0f32, 5.0f32);
+            for _ in 0..9 {
+                let mid = (lo + hi) * 0.5;
+                let p = q + away * mid;
+                if edge_off(p.x, p.y) < 0.0 {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let back = 0.1 + 4.5 * h(2) * h(2);
+            let p = q + away * (hi + back) + along * (h(3) - 0.5) * 0.8;
+            let big = h(4) * h(4) * h(4);
+            let r = 0.05 + 0.35 * big * (1.0 - back / 7.0);
+            if edge_off(p.x, p.y) < r {
+                continue;
+            }
+            let rgb = look::bowl::clod(back, h(5));
+            let c = Vec3::new(p.x, height(p) - 0.2 * r, p.y);
+            // A lump: a ragged foot, a shoulder turned from it, a crown off
+            // the middle.
+            const SIDES: usize = 6;
+            let turn = h(6) * std::f32::consts::TAU;
+            let ring = |k: usize, level: u32| {
+                let k = k % SIDES;
+                let h = |salt| hash01(number * 16 + k as u32, salt + level, seed + 1);
+                let a = turn
+                    + (k as f32 + 0.45 * level as f32 + 0.5 * h(11)) / SIDES as f32
+                        * std::f32::consts::TAU;
+                let wide = r * (0.6 + 0.8 * h(13)) * (1.0 - 0.3 * level as f32);
+                let up = r * level as f32 * (0.45 + 0.6 * h(15));
+                c + Vec3::new(a.cos() * wide, up, a.sin() * wide)
+            };
+            let crown = c + Vec3::new((h(7) - 0.5) * r, r * (0.8 + 0.7 * h(8)), (h(9) - 0.5) * r);
+            let mut face = |p: [Vec3; 3]| {
+                let mut n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or(Vec3::Y);
+                let mid = (p[0] + p[1] + p[2]) / 3.0;
+                if n.dot(mid - c) < 0.0 {
+                    n = -n;
+                }
+                // Wound to face out, so the far side is not drawn.
+                let p = if (p[1] - p[0]).cross(p[2] - p[0]).dot(n) < 0.0 {
+                    [p[0], p[2], p[1]]
+                } else {
+                    p
+                };
+                let lin = look::tint::linear(rgb);
+                for v in p {
+                    at.push(v.to_array());
+                    normal.push(n.to_array());
+                    colour.push([lin[0], lin[1], lin[2], 1.0]);
+                }
+            };
+            for k in 0..SIDES {
+                face([ring(k, 0), ring(k + 1, 0), ring(k, 1)]);
+                face([ring(k + 1, 0), ring(k + 1, 1), ring(k, 1)]);
+                face([ring(k, 1), ring(k + 1, 1), crown]);
+            }
+        }
+    }
+    let n = at.len() as u32;
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normal)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colour)
+    .with_inserted_indices(Indices::U32((0..n).collect()))
+}
+
 /// **Draw both drops**, `origin` the map's origin as the world sees it.
 pub fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    materials: &mut Materials,
     atlas: &Atlas,
     origin: Vec3,
     scenery: impl Bundle + Clone,
 ) {
-    let material = materials.add(StandardMaterial {
+    let material = materials.standard.add(StandardMaterial {
         base_color: Color::WHITE,
         unlit: true,
         cull_mode: None,
@@ -280,6 +351,12 @@ pub fn spawn(
         scenery.clone(),
     ));
     for (k, line) in outlines().iter().enumerate() {
+        commands.spawn((
+            Mesh3d(meshes.add(clods(atlas, line, 241 + k as u32 * 16))),
+            MeshMaterial3d(materials.paint.add(crate::paint::Paint::white())),
+            Transform::from_translation(-origin),
+            scenery.clone(),
+        ));
         commands.spawn((
             Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16))),
             MeshMaterial3d(material.clone()),
