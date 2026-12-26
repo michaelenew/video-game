@@ -560,6 +560,8 @@ pub struct Lifts {
     then: Vec<Option<Top>>,
     now: Vec<Option<Top>>,
     settled: Vec<bool>,
+    /// The two records and their frames, for the holes in them.
+    of: Option<[(Heave, u32); 2]>,
     /// How far from `then` to `now` the picture is.
     pub alpha: f32,
 }
@@ -569,6 +571,7 @@ impl Lifts {
     /// record and the frame number of each.
     pub fn ask(&mut self, plan: &Plan, then: (Heave, u32), now: (Heave, u32), alpha: f32) {
         self.alpha = alpha;
+        self.of = (now.0.holes() > 0 && now.0.line == plan.line).then_some([then, now]);
         self.then.clear();
         self.now.clear();
         self.settled.clear();
@@ -598,15 +601,47 @@ impl Lifts {
         (self.then[k].is_some() || self.now[k].is_some()) && !self.settled[k]
     }
 
+    /// Is a hole opening (`Heave::open`) that reaches into this box of the
+    /// map? Every plate in it is moving then, one that has not begun as well.
+    pub fn opening(&self, lo: [f32; 2], hi: [f32; 2]) -> bool {
+        let Some([(then, at), (now, to)]) = self.of else {
+            return false;
+        };
+        let going = then.opening(at) || now.opening(to) || then.holes() != now.holes();
+        going
+            && now.last_hole().is_some_and(|(x, z, reach)| {
+                let (x, z, reach) = (metres(x) as f32, metres(z) as f32, metres(reach) as f32);
+                x + reach > lo[0] && x - reach < hi[0] && z + reach > lo[1] && z - reach < hi[1]
+            })
+    }
+
+    /// **How bare a hole leaves the ground at a map point**, once open: one
+    /// in it, nought past its edge.
+    pub fn bare(&self, x: f32, z: f32) -> f32 {
+        let hole = self
+            .of
+            .and_then(|[_, (heave, _)]| heave.hole_at(heave.long_after(), fx(x), fx(z)));
+        hole.map_or(0.0, |h| 1.0 - metres(h.keeps) as f32)
+    }
+
     /// How high plate `k` stands over the ground at a map point.
     pub fn at(&self, k: u32, x: f32, z: f32) -> f32 {
         let k = k as usize;
-        let at = |t: &Option<Top>| t.map_or(0.0, |t| t.at(x, z));
-        let now = at(&self.now[k]);
-        if self.settled[k] {
+        let at = |t: &Option<Top>, which: usize| {
+            let lift = t.map_or(0.0, |t| t.at(x, z));
+            let hole = self.of.and_then(|of| {
+                let (heave, frame) = of[which];
+                heave.hole_at(frame, fx(x), fx(z))
+            });
+            hole.map_or(lift, |h| {
+                lift * metres(h.keeps) as f32 + metres(h.by) as f32
+            })
+        };
+        let now = at(&self.now[k], 1);
+        if self.settled[k] && self.of.is_none() {
             return now;
         }
-        let then = at(&self.then[k]);
+        let then = at(&self.then[k], 0);
         then + (now - then) * self.alpha
     }
 }
@@ -723,6 +758,55 @@ mod tests {
     }
 
     /// What a frame of drawing costs: `-- --ignored --nocapture`.
+    /// A hole too, while it opens and after, at every vertex.
+    #[test]
+    fn a_hole_is_drawn_where_it_is() {
+        let mut w = World::quarry_on_the_line([Class::Champion; 2]);
+        while w.heave.holes() == 0 {
+            idle(&mut w);
+        }
+        let plan = Plan::new(w.heave.line);
+        let mut lifts = Lifts::default();
+        let (mut deepest, mut bare) = (0.0f32, 0);
+        for _ in 0..4 {
+            lifts.ask(&plan, (w.heave, w.frame), (w.heave, w.frame), 1.0);
+            let (terrain, origin) = (w.terrain(), w.map_origin());
+            for s in plan.stretches.iter().map(|c| Sheet::new(&plan, c)) {
+                let mut at = vec![[0.0; 3]; s.flat.len()];
+                let mut normals = at.clone();
+                s.raise(
+                    &lifts,
+                    [0.0; 3],
+                    &vec![0.0; at.len()],
+                    &mut at,
+                    &mut normals,
+                );
+                for (p, part) in at.iter().zip(&s.parts) {
+                    let Part::Top { own } = *part else { continue };
+                    let local = V3::new(
+                        fx(p[0]).sub(origin.x),
+                        Fx::from_int(50),
+                        fx(p[2]).sub(origin.z),
+                    );
+                    // On a crack the ground may be the next plate's.
+                    let (x, z) = (fx(p[0]), fx(p[2]));
+                    if plan.plate_at(heave::small_square(x, z)) != own {
+                        continue;
+                    }
+                    let stood = metres(terrain.relief_at(local)) - metres(terrain.still_at(local));
+                    assert!((stood - p[1] as f64).abs() < 0.03, "{stood} drawn {}", p[1]);
+                    deepest = deepest.min(p[1]);
+                    bare += (lifts.bare(p[0], p[2]) > 0.9) as u32;
+                }
+            }
+            for _ in 0..12 {
+                idle(&mut w);
+            }
+        }
+        println!("drawn {deepest} deep, {bare} vertices bare");
+        assert!(deepest < -3.0 && bare > 20);
+    }
+
     #[test]
     #[ignore]
     fn cost() {

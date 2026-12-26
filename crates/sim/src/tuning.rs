@@ -315,6 +315,18 @@ pub fn heave_throw_share() -> Fx {
 pub fn heave_throw_most() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HeaveThrowMost))
 }
+pub fn heave_hole_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleWide))
+}
+pub fn heave_hole_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleDeep))
+}
+pub fn heave_hole_rim() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleRim))
+}
+pub fn heave_hole_frames() -> u16 {
+    oven::scalar(Scalar::HeaveHoleFrames).clamp(1, u16::MAX as i32) as u16
+}
 
 /// **The step a body walks up**: a box whose top is no further than this
 /// above grounded feet is stood on rather than walked into

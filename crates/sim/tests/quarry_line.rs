@@ -85,7 +85,8 @@ fn it_goes_along_comes_up_dives_and_goes_on() {
             was = now;
             let root = w.bred.live[0].pos();
             let ground = w.terrain();
-            lifted |= ground.relief_at(root).sub(ground.still_at(root)) > Fx::ONE;
+            // Up as it passes, or away where it came through.
+            lifted |= ground.relief_at(root).sub(ground.still_at(root)).abs() > Fx::ONE;
             if doing(w) == until {
                 println!(
                     "{until:?} after {f} frames, {:.1} m along",

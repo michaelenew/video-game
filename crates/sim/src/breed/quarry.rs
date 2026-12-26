@@ -874,6 +874,17 @@ fn put(l: &mut Live, way: Way, origin: V3, floor: &impl Fn(V3) -> Fx) {
     l.y = floor(V3::new(to.x, l.pos().y, to.z)).raw();
 }
 
+/// **Is it through the ground**, this frame or since it last was under? What
+/// opens the hole it stands in (`crate::heave::Heave::open`).
+pub fn breaks_out(l: &Live) -> bool {
+    let tail = Tail::of(l);
+    match tail.doing() {
+        Doing::Under => false,
+        Doing::Burst => tail.frame() >= t::quarry_warns(),
+        _ => l.alive(),
+    }
+}
+
 /// **Which line it goes along and how far its root has come**, metres, if it
 /// goes along one: what the ground breaks by ([`crate::heave`]).
 pub fn on_the_line(l: &Live) -> Option<(u8, Fx)> {
