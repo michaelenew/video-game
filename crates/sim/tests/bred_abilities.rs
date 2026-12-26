@@ -205,6 +205,70 @@ fn chain_lightning_finds_a_bred_creature_and_the_storm_strikes_it() {
     );
 }
 
+/// **Her hits on the dozen build her bars** (2026-12-26), as they do on a
+/// fighter and on a creature: each hand its own, and a strike readies the next
+/// hold. They gave her nothing, so against these animals she never had a storm,
+/// a lance or a major.
+#[test]
+fn the_dual_mages_strikes_on_a_bred_creature_fill_her_bars() {
+    use sim::moves::dual::keys;
+    for (bits, dark_hand) in [(keys::DARK, true), (keys::LIGHT, false)] {
+        let mut w = rig(Class::DualMage, HUNTER);
+        no_one_else(&mut w);
+        let m = stand(&mut w, HUNTER, 4);
+        let pitch = pitch_onto(&w, m);
+        let bars = |w: &World| sim::dual::bars(&w.players[0]).expect("she has bars");
+        let was = bars(&w);
+        let before = hp(&w, HUNTER);
+        let mut frames = 0;
+        while hp(&w, HUNTER) == before && frames < 60 {
+            step(&mut w, HUNTER, if frames == 0 { bits } else { 0 }, pitch);
+            frames += 1;
+        }
+        assert!(hp(&w, HUNTER) < before, "the strike missed");
+        let now = bars(&w);
+        let (own, other) = if dark_hand {
+            ((was.0, now.0), (was.1, now.1))
+        } else {
+            ((was.1, now.1), (was.0, now.0))
+        };
+        assert_eq!(
+            own.1.sub(own.0),
+            Fx::from_int(sim::tuning::meter_auto_push()),
+            "its own bar"
+        );
+        assert_eq!(other.0, other.1, "the other bar moved");
+        assert!(
+            sim::dual::take_prime(&mut w.players[0]),
+            "the strike readied nothing"
+        );
+    }
+}
+
+/// And a burst of hers -- the Halo's kind of blow, one frame in a disc --
+/// fills by the move it came from.
+#[test]
+fn the_dual_mages_burst_on_a_bred_creature_fills_her_bars() {
+    let mut w = rig(Class::DualMage, HUNTER);
+    no_one_else(&mut w);
+    let m = stand(&mut w, HUNTER, 9);
+    let was = sim::dual::bars(&w.players[0]).expect("she has bars");
+    let before = hp(&w, HUNTER);
+    let mut e = Effect::pool(0, Class::DualMage, sim::moves::dual::SMITE, m, 30);
+    e.kind = EffectKind::Burst;
+    spawn(&mut w, e);
+    for _ in 0..4 {
+        step(&mut w, HUNTER, 0, 0);
+    }
+    assert!(hp(&w, HUNTER) < before, "the burst missed");
+    let now = sim::dual::bars(&w.players[0]).expect("she has bars");
+    assert_eq!(
+        now.1.sub(was.1),
+        Fx::from_int(sim::tuning::meter_auto_push())
+    );
+    assert_eq!(now.0, was.0);
+}
+
 fn spawn(w: &mut World, e: Effect) {
     let slot = w.effects.iter().position(|e| e.is_none()).unwrap();
     w.effects[slot] = Some(e);
