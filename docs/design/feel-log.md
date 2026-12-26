@@ -11897,5 +11897,9 @@ measured as seven slams landed, it had settled, and everybody's feet were within
 stand to both sides of it and it breaks out 13 m off, on the flat they walk up
 together from 14 to 36 m. That is the likely cause; it has not been tried.
 
-**Verdict** open; not played by a hand. The roll has no sound, and has not been
-looked at in pictures.
+**In pictures** (`docs/world/creatures/quarry/roll_film.mp4`, `roll_sheet.jpg`): it
+reads as lifting, hanging over them and slapping down across, not as rolling: no
+plate turns about its length. The lift is plain from the side; from under it the end
+is over the top of the screen, and its shadow on the grass is what warns.
+
+**Verdict** open; not played by a hand. No sound.
