@@ -28,15 +28,20 @@ use crate::math::{V3, atan2_turns, wide_flat_len, wrap_turns};
 use crate::state::{MAX_PLAYERS, Player, World};
 use crate::tuning as t;
 
-/// What an iron is doing. The irons are laid out in the record and not yet
-/// fired: nothing sets anything but [`IronState::Loose`].
+/// What an iron is doing (`crate::irons`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum IronState {
+    /// On its engine.
     #[default]
     Loose,
     Flying,
+    /// It has bitten and its line is slack.
     Fast,
+    /// And its line is pulling.
+    Taut,
+    /// The line is gone: it falls, and the engine is loaded again after a
+    /// while.
     Cut,
 }
 
@@ -46,10 +51,13 @@ pub enum IronState {
 pub enum FarEnd {
     #[default]
     Nothing,
-    /// A creature: its slot, the part, and the point on it (`at`).
+    /// A monster: its slot, the part, and the point on it (`on`).
     Creature,
-    /// A point of the ground (`at`).
+    /// A point of the ground (`at`), still unless a developer tows it.
     Ground,
+    /// One of the pool's bred creatures: its slot; for the quarry `part` is
+    /// the plate whose socket it is in, for any other its kind.
+    Bred,
 }
 
 /// One of the two irons and its line.
@@ -57,13 +65,20 @@ pub enum FarEnd {
 pub struct Iron {
     pub state: IronState,
     pub far: FarEnd,
+    /// The creature's slot; in flight, the seat that fired it.
     pub slot: u8,
     pub part: u8,
-    /// The far end: in the world, or on a creature's part.
+    /// The point on the creature it holds, in its frame, in 64ths of a metre.
+    pub on: [i16; 3],
+    /// Frames since it was fired, or since it was cut.
+    pub clock: u16,
+    /// The head in flight, the far end after, in the world.
     pub at: V3,
-    /// Its flight.
+    /// On its engine: which way the engine points, in the cart's frame (nought
+    /// is ahead). In flight, which way. Fast or taut, how the far end moves
+    /// (m/s); cut, how it falls.
     pub vel: V3,
-    /// How much line is paid out.
+    /// How much line is out.
     pub paid: Fx,
 }
 
@@ -247,15 +262,32 @@ impl Cart {
         self.roll = climb(right.sub(left), w);
     }
 
-    /// Is something in the way of the end going `ahead`, too high to ride?
-    fn blocked(&self, ground: &Terrain, ahead: bool) -> bool {
-        let ends = if ahead { shape::PROW } else { shape::STERN };
-        ends.iter().any(|&e| {
-            let p = self.at(e);
-            let mut up = p;
+    /// Is something in the way of going from here to `next`, too high to
+    /// ride: at the ends, and along whichever side is being carried outward?
+    fn blocked(&self, next: &Cart, ground: &Terrain) -> bool {
+        let out = |p: V3, normal: V3| {
+            let to = next.at(p);
+            let went = to.sub(self.at(p));
+            if went.x.mul(normal.x).add(went.z.mul(normal.z)).raw() <= 0 {
+                return false;
+            }
+            let mut up = to;
             up.y = up.y.add(t::cart_step());
-            ground.ground_under(up).sub(p.y).raw() > t::cart_step().raw()
-        })
+            ground.ground_under(up).sub(to.y).raw() > t::cart_step().raw()
+        };
+        let (fwd, side) = self.axes();
+        shape::PROW.iter().any(|&p| out(p, fwd))
+            || shape::STERN
+                .iter()
+                .any(|&p| out(p, fwd.scale(Fx::ONE.neg())))
+            || shape::SIDES.iter().any(|&p| {
+                let way = if p.z.raw() > 0 {
+                    Fx::ONE
+                } else {
+                    Fx::ONE.neg()
+                };
+                out(p, side.scale(way))
+            })
     }
 
     /// Is a body standing on it: feet over the deck, at its top or above?
@@ -320,6 +352,8 @@ impl Cart {
             v(&mut put, i.at);
             v(&mut put, i.vel);
             put(i.paid.raw());
+            put((i.on[0] as u16 as u32 | (i.on[1] as u16 as u32) << 16) as i32);
+            put((i.on[2] as u16 as u32 | (i.clock as u32) << 16) as i32);
         }
     }
 }
@@ -417,7 +451,8 @@ impl World {
                     self.cart.hauling &= !bit;
                 }
             }
-            // The irons are not in yet: the words are spoken for.
+            // The irons' words are obeyed once everything has moved, with
+            // the whole scene to aim into (`World::tend_the_irons`).
             CrewWord::FireOne | CrewWord::FireTwo | CrewWord::CutOne | CrewWord::CutTwo => {}
         }
     }
@@ -499,6 +534,14 @@ impl World {
             p.pos = p.pos.sub(dir.scale(back));
         }
 
+        // The irons' lines (`crate::irons`): what each pulls, and the drum
+        // giving under the strain.
+        let mut irons = V3::ZERO;
+        for k in 0..2 {
+            irons = irons.add(cart.tend_the_line(k));
+        }
+        pull = pull.add(irons);
+
         // The sledge.
         let (fwd, side) = cart.axes();
         let open = cart.openness();
@@ -520,6 +563,12 @@ impl World {
         // It turns to face the pull, while there is one.
         let want = if pull == V3::ZERO {
             Fx::ZERO
+        } else if irons != V3::ZERO {
+            // An iron's line hauls the nose round, flukes and all.
+            let most = Fx::ratio(t::cart_line_turn_most(), 360);
+            wrap_turns(atan2_turns(across, along))
+                .mul(t::cart_turn_gain())
+                .clamp(most.neg(), most)
         } else {
             let off = atan2_turns(across, along);
             let most = Fx::ratio(t::cart_turn_most(), 360);
@@ -546,7 +595,7 @@ impl World {
             let mut next = cart;
             next.pos = next.pos.add(cart.vel.scale(dt));
             next.heading = wrap_turns(next.heading.add(cart.turn.mul(dt)));
-            if next.blocked(&ground, vf.raw() >= 0) {
+            if cart.blocked(&next, &ground) {
                 cart.vel = V3::ZERO;
                 cart.turn = Fx::ZERO;
             } else {
@@ -566,12 +615,22 @@ impl World {
         if !now.there {
             return carried;
         }
+        // A hard jerk (a line snapping taut, a wall) throws whoever is only
+        // standing: they keep the speed the deck had, and are flung against the jerk.
+        let jerk = now.vel.sub(was.vel);
+        let thrown = wide_flat_len(jerk).raw() > t::cart_throw_jerk().raw();
         for i in self.drift_seats() {
             if now.lashed & (1 << i) != 0 {
                 continue;
             }
             let p = &mut self.players[i];
             if !was.holds(p) {
+                continue;
+            }
+            if thrown && !p.ledge.is_some() {
+                p.vel = was.vel.sub(jerk.normalized().scale(t::cart_throw_back()));
+                p.vel.y = t::cart_throw_up();
+                p.grounded = false;
                 continue;
             }
             // The difference of the point's two places, so that the rounding

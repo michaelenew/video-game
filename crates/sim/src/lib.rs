@@ -41,6 +41,7 @@ pub mod group;
 pub mod gust;
 pub mod hazard;
 pub mod input;
+pub mod irons;
 pub mod keep;
 pub mod keyed;
 pub mod lazy;

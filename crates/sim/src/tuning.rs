@@ -7261,6 +7261,79 @@ pub fn cart_open_turn_loss() -> i32 {
 pub fn cart_steepest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartSteepest))
 }
+// The irons and their lines (`crate::irons`).
+pub fn cart_engine_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartEngineReach))
+}
+pub fn cart_iron_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronSpeed))
+}
+pub fn cart_iron_range() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronRange))
+}
+pub fn cart_iron_girth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronGirth))
+}
+pub fn cart_iron_damage() -> i32 {
+    oven::scalar(Scalar::CartIronDamage)
+}
+pub fn cart_iron_body_damage() -> i32 {
+    oven::scalar(Scalar::CartIronBodyDamage)
+}
+pub fn cart_iron_knock() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronKnock))
+}
+pub fn cart_iron_lift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronLift))
+}
+pub fn cart_iron_socket() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronSocket))
+}
+pub fn cart_iron_holds_size() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronHoldsSize))
+}
+pub fn cart_line_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineOut))
+}
+pub fn cart_line_slack() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineSlack))
+}
+pub fn cart_line_stiff() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineStiff))
+}
+pub fn cart_line_damp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineDamp))
+}
+pub fn cart_line_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineMost))
+}
+pub fn cart_line_give() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineGive))
+}
+pub fn cart_line_turn_most() -> i32 {
+    oven::scalar(Scalar::CartLineTurnMost)
+}
+pub fn cart_jerk_share() -> i32 {
+    oven::scalar(Scalar::CartJerkShare).clamp(0, 100)
+}
+pub fn cart_jerk_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartJerkMost))
+}
+pub fn cart_throw_jerk() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartThrowJerk))
+}
+pub fn cart_throw_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartThrowBack))
+}
+pub fn cart_throw_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartThrowUp))
+}
+pub fn cart_fall_frames() -> i32 {
+    oven::scalar(Scalar::CartFallFrames).max(1)
+}
+pub fn cart_load_frames() -> i32 {
+    oven::scalar(Scalar::CartLoadFrames).max(1)
+}
 
 // ---------------------------------------------------------------- the quarry's tail
 

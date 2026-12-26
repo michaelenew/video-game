@@ -149,6 +149,30 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("CutsReach", 458752), // champion.thousand_cuts,_dashes_(m) = 7
     ("DraftHeight", 229376), // elementalist.draft,_height = 3.5
     ("BredBroadRear", 51118), // bred_creatures.a_trunk_broader_than_it_is_long:_its_hips_are_this_many_times_its_width = 0.78
+    ("CartEngineReach", 229376), // cart.an_engine_and_its_drum_are_worked_from_within_(m)
+    ("CartIronSpeed", 3932160), // cart.an_iron_flies_at_(m/s)
+    ("CartIronRange", 3932160), // cart.an_iron_flies_no_further_than_(m)
+    ("CartIronGirth", 13107), // cart.an_iron_is_this_thick_to_what_it_flies_into_(m)
+    ("CartIronDamage", 300), // cart.an_iron_that_holds_in_a_creature_deals
+    ("CartIronBodyDamage", 150), // cart.an_iron_that_knocks_a_fighter_or_a_small_animal_deals
+    ("CartIronKnock", 917504), // cart.and_knocks_it_back_at_(m/s)
+    ("CartIronLift", 458752), // cart.and_up_at_(m/s)
+    ("CartIronSocket", 98304), // cart.a_crosshair_this_near_a_socket_is_on_it_(m)
+    ("CartIronHoldsSize", 131072), // cart.it_holds_in_a_bred_creature_at_least_this_big_(m)
+    ("CartLineOut", 1966080), // cart.a_line_that_has_bitten_pays_out_to_(m)
+    ("CartLineSlack", 196608), // cart.and_to_this_much_past_where_it_bit,_at_least_(m)
+    ("CartLineStiff", 786432), // cart.a_taut_line_pulls_(m/s2_a_metre_over)
+    ("CartLineDamp", 262144), // cart.and_for_every_m/s_it_is_being_stretched_(1/s)
+    ("CartLineMost", 648806), // cart.one_line_pulls_at_most_(m/s2)
+    ("CartLineGive", 98304), // cart.stretched_further_than_this,_the_drum_gives_line_(m)
+    ("CartLineTurnMost", 90), // cart.a_taut_line_turns_it_at_most_(degrees_a_second)
+    ("CartJerkShare", 8), // cart.going_taut,_it_takes_this_share_of_the_line's_speed_at_once_(%)
+    ("CartJerkMost", 104857), // cart.but_no_more_than_(m/s)
+    ("CartThrowJerk", 78643), // cart.a_change_of_speed_in_one_frame_over_this_throws_the_unlashed_(m/s)
+    ("CartThrowBack", 589824), // cart.throws_them_against_the_jerk_at_(m/s)
+    ("CartThrowUp", 327680), // cart.and_lifts_them_at_(m/s)
+    ("CartFallFrames", 90), // cart.a_cut_line_falls_and_is_gone_in
+    ("CartLoadFrames", 300), // cart.a_cut_engine_is_loaded_again_after
     ("CartDevAhead", 9), // cart.--cart_puts_it_this_far_ahead_(m) = 9
     ("CascadeLeast", 12), // blood_mage.crimson_cascade,_smallest_pool_it_spills = 12
     ("StepUp", 49152), // riding.step_you_can_walk_up = 0.75

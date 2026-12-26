@@ -5182,6 +5182,10 @@ impl World {
         // cart rolling.
         self.step_the_lore();
 
+        // The cart's engines and irons (`crate::irons`), with everything
+        // where it ends the frame.
+        self.tend_the_irons(&inputs, here);
+
         // The pack's referee, with everything where it ends the frame: which
         // windups began off whose screen, and who has stood under a marker
         // how long (`pack::watch`).
