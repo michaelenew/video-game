@@ -3094,3 +3094,7 @@ The owner: "You can pr and merge this to main. It's much better than the current
 - **Look 7a206f22 merged** (offer 42): on the page a fighter's shadow is at their feet again (the one shadow map covered 150 m; now 70, fading over the last 21). The lead's gate on a head holding the line: PASS, 736 s, 3,887 passed; page built from it, exit 0. The line had gained documents only. Wrong: nothing beyond 70 m casts a shadow on the page; the page's frame time before and after not measured.
 - The owner, since 17:20Z: courses first, the intro's scene paused behind them; a course has sections, checkpoints and things that send you back; the courses stand at a hunters' camp under a city's wall, not Hearth and not the valley, which is scrap (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
 - In my gate: Engine 09be2afc0 (the trench and the towed cart) joined with this line.
+
+## 2026-12-26 19:30 UTC — The trench and the towed cart merged
+
+- **Engine 09be2afc0 merged**: while the tail is out and moving its hole is dragged into a trench (8 m wide, 2.25 m deep, a ramp at its end, every mover out in 2.5 s); the cart lies on broken ground and whoever is lashed stays aboard. My gate of it joined to the line bda80d3c: PASS, 1,079 s, 3,892 passed. The lead's page: every step passed on its build, not in one run (the two-tab menu step ran into its own 18-minute limit, now 30). World 26,064 B when last measured. Not ridden by hand. This is finished intro work brought home; the intro's scene stays paused and Engine is parked.
