@@ -18,9 +18,36 @@
 //! from nothing the change falls where it is weakest, and is not seen.
 //! Nothing here runs on a machine that draws both.
 
+use bevy::pbr::CascadeShadowConfigBuilder;
 use bevy::prelude::*;
 
 use crate::arenas::{Skylight, Sun};
+
+/// **How far the one lamp's shadows go**, metres. A page has one shadow map
+/// for all of it where the desktop has four: over Bevy's own 150 m a fighter's
+/// shadow was a few of its dots, smeared until nobody could see it was there
+/// (2026-12-26). The paint fades what is left toward the end (`paint.wgsl`).
+const SHADOW_REACH: f32 = 70.0;
+
+/// Give a new sun its one map, unless `--profile` was asked for another.
+fn reach(mut commands: Commands, suns: Query<Entity, Added<Sun>>) {
+    if ["--cascades", "--shadow-reach"]
+        .iter()
+        .any(|f| crate::platform::value(f).is_some())
+    {
+        return;
+    }
+    for sun in &suns {
+        commands.entity(sun).insert(
+            CascadeShadowConfigBuilder {
+                num_cascades: 1,
+                maximum_distance: SHADOW_REACH,
+                ..default()
+            }
+            .build(),
+        );
+    }
+}
 
 /// What a floor gives back of a distant light standing `up` of its way
 /// overhead: by its slant, and over pi as every face does, which the ambient
@@ -37,6 +64,7 @@ impl Plugin for OneLightPlugin {
         if !crate::platform::draws_two_suns() {
             // After every `Update` that sets a light, before what is seen is
             // worked out.
+            app.add_systems(Update, reach);
             app.add_systems(
                 PostUpdate,
                 keep_one.before(bevy::render::view::VisibilitySystems::VisibilityPropagate),
