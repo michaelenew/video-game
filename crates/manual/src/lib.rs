@@ -610,6 +610,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),
             e(
+                "--quarry <metres>, ?quarry=24",
+                "Start a hunt of the quarry's tail, alone on flat ground, that far from where it lies under it (24 if no number is given). With DEMO=1 the script hunts it.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
