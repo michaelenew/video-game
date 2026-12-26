@@ -291,6 +291,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("GraspMark", 9830), // blood_mage.grasp,_aim_marker_radius = 0.15
     ("PillarRadiusStart", 78643), // effects.pillar_column_radius,_new = 1.2
     ("PurgeStaggerFrom", 3), // dual_mage.purge,_staggers_from_(stacks) = 3
+    ("QuarryPasses", 851968), // the_quarry's_tail.on_a_line,_it_goes_this_far_past_somebody_first_(m) = 13
     ("WallJumpDrop", 65536), // air.wall_jump,_same_wall_again_once_this_far_below_(m) = 1
     ("SalvageJerkinWorth", 350), // salvage.jerkin,_damage_it_turns_before_it_splits = 350
     ("SlopeSlideBack", 0), // valley.slope_band,_slide_back_past_the_edge_(m/s) = 0

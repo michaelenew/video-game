@@ -966,8 +966,17 @@ pub fn step(
                 let (aim, _) = aimed(root, him);
                 let far = wide_flat_dist(root, him);
                 (tail.now.aim, tail.now.far) = (aim, far);
+                // On a line, under him and past, so that he stands on the ground
+                // it has broken: up once he is far enough behind.
+                let ends = tail.way.far >= heave::length(tail.way.line.max(1));
+                let past = on_a_line && {
+                    let way = heave::along(tail.way.line, tail.way.far).1;
+                    let to = him.sub(root);
+                    to.x.mul(way.x).add(to.z.mul(way.z)) < Fx::ZERO && far >= t::quarry_passes()
+                };
+                let short = on_a_line && !past && !ends;
                 // To a good way off him, and up.
-                if far > t::quarry_comes_up() && on_a_line {
+                if (far > t::quarry_comes_up() || short) && on_a_line {
                     // On its line, as far as that goes, and never back.
                     tail.way = tail.way.on(t::quarry_swims().min(UNDER_PEOPLE));
                     put(l, tail.way, origin, &floor);
