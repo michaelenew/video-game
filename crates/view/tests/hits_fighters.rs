@@ -3,8 +3,8 @@
 //! blow -- a heal, a respawn, a new round, a rollback, a block, or what a
 //! fighter pays himself.
 
-use sim::species::SpeciesId;
 use sim::class::Mechanic;
+use sim::species::SpeciesId;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Fx, Input, World};
 use view::hits::{BODIES, FIGHTERS_AT, Hits, place};
@@ -98,7 +98,11 @@ fn a_thrown_thing_is_its_throwers() {
             w.advance(all);
             h.frame(&w, 0, 60);
         }
-        assert_eq!(h.struck(ONE).is_some(), w.players[1].health < full, "{turn}");
+        assert_eq!(
+            h.struck(ONE).is_some(),
+            w.players[1].health < full,
+            "{turn}"
+        );
         if let Some(by) = h.struck(ONE).map(|b| b.by.expect("somebody threw it")) {
             assert_eq!(by.seat, 0);
             landed += 1;
