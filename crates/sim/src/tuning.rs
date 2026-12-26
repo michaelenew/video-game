@@ -7187,3 +7187,77 @@ pub fn teach_damage() -> i32 {
 pub fn bred_leg_slack() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredLegSlack))
 }
+
+// **The cart** (`crate::cart`).
+pub fn cart_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartReach))
+}
+pub fn cart_haul_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulReach))
+}
+pub fn cart_haul_length() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulLength))
+}
+pub fn cart_haul_stiff() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulStiff))
+}
+pub fn cart_haul_damp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulDamp))
+}
+pub fn cart_haul_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulMost))
+}
+pub fn cart_haul_walk() -> i32 {
+    oven::scalar(Scalar::CartHaulWalk).max(1)
+}
+pub fn cart_haul_held() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulHeld))
+}
+pub fn cart_haul_give() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulGive))
+}
+pub fn cart_haul_snap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulSnap))
+}
+pub fn cart_skid_drag() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartSkidDrag))
+}
+pub fn cart_open_drag() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartOpenDrag))
+}
+pub fn cart_side_give() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartSideGive))
+}
+pub fn cart_grip() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartGrip))
+}
+pub fn cart_top_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTopSpeed))
+}
+pub fn cart_turn_gain() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTurnGain))
+}
+pub fn cart_turn_most() -> i32 {
+    oven::scalar(Scalar::CartTurnMost).max(1)
+}
+pub fn cart_turn_ease() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTurnEase))
+}
+pub fn cart_turn_still() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTurnStill))
+}
+pub fn cart_open_frames() -> i32 {
+    oven::scalar(Scalar::CartOpenFrames).max(1)
+}
+pub fn cart_step() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartStep))
+}
+pub fn cart_dev_ahead() -> i32 {
+    oven::scalar(Scalar::CartDevAhead).max(1)
+}
+pub fn cart_open_turn_loss() -> i32 {
+    oven::scalar(Scalar::CartOpenTurnLoss).clamp(0, 100)
+}
+pub fn cart_steepest() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartSteepest))
+}
