@@ -67,6 +67,7 @@ pub enum Kind {
     Forecourt,
     LowWall,
     Pier,
+    /// None stands now; the drawing still names it.
     FallenBlock,
     // The city.
     Wall,

@@ -24,9 +24,10 @@ const POST: i32 = 20;
 
 /// The wall a body meets along each run.
 pub(crate) fn walls(out: &mut Vec<Solid>) {
-    out.extend(RUNS.iter().map(|&(x0, z0, x1, z1)| {
-        Solid::cm([x0, 0, z0], [x1, HIGH, z1], Material::Wood)
-    }));
+    out.extend(
+        RUNS.iter()
+            .map(|&(x0, z0, x1, z1)| Solid::cm([x0, 0, z0], [x1, HIGH, z1], Material::Wood)),
+    );
 }
 
 /// The posts and rails, as rows.

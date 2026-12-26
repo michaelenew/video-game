@@ -80,7 +80,10 @@ fn walk(w: &mut World, line: &[P]) -> Result<u32, String> {
                     keys |= Input::SPACE;
                 }
             }
-            w.advance([Input::looking_at(keys, heading(here, goal), 0), Input::new(0)]);
+            w.advance([
+                Input::looking_at(keys, heading(here, goal), 0),
+                Input::new(0),
+            ]);
             frame += 1;
             if frame - began > 60 * 90 {
                 let (p, y) = feet(w);
@@ -104,7 +107,13 @@ fn every_mover_walks_the_camp() {
         ("to the yard's end", &[(28.0, 0.0)]),
         (
             "to the stream",
-            &[(-23.0, 0.0), (-33.0, 0.0), (-33.0, 22.0), (-15.0, 35.0), (0.0, 74.0)],
+            &[
+                (-23.0, 0.0),
+                (-33.0, 0.0),
+                (-33.0, 22.0),
+                (-15.0, 35.0),
+                (0.0, 74.0),
+            ],
         ),
         (
             "and back to the road",
@@ -164,7 +173,11 @@ fn nobody_gets_out_over_the_ridges_or_the_wall() {
             // Eight metres in from the stretch, or at its landing.
             let d = far(mid, land).max(0.1);
             let t = (8.0 / d).min(1.0);
-            put(&mut w, (mid.0 + (land.0 - mid.0) * t, mid.1 + (land.1 - mid.1) * t), 0.0);
+            put(
+                &mut w,
+                (mid.0 + (land.0 - mid.0) * t, mid.1 + (land.1 - mid.1) * t),
+                0.0,
+            );
             if past(&w) {
                 put(&mut w, land, 0.0);
             }
@@ -313,7 +326,11 @@ fn what_it_costs() {
         began.elapsed().as_secs_f64() * 1000.0,
         atlas.solids.len()
     );
-    for (name, at) in [("start", (-23.0, 0.0)), ("camp", (-50.0, -8.0)), ("stream", (0.0, 74.0))] {
+    for (name, at) in [
+        ("start", (-23.0, 0.0)),
+        ("camp", (-50.0, -8.0)),
+        ("stream", (0.0, 74.0)),
+    ] {
         for class in [Class::Champion, Class::Elementalist] {
             let mut w = world(class);
             put(&mut w, at, 0.0);
@@ -350,7 +367,10 @@ fn the_sky_is_seen_from_the_start_line() {
                 top = (up, r);
             }
         }
-        println!("bearing {bearing}: the land to {:.1} degrees, {} m off", top.0, top.1);
+        println!(
+            "bearing {bearing}: the land to {:.1} degrees, {} m off",
+            top.0, top.1
+        );
         if top.0 > 12.5 {
             too_high.push((bearing, top));
         }
