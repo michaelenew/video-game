@@ -221,3 +221,5 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - With Shelf: the nest ring's stones, 55 to 105 cm, make its swarm jump; at 30 to 48 cm it flows.
 - **Step 2 of broken ground merged** (edges to grab, a hop as a plate stops, stones and creatures riding); its gate goes with the drawing.
 - **A fault in today's game, mended**: jumping at the outside of the Cliffs (from the Saddle) stood you on top, up to 24 m up; a room's sheer edge is now a wall (`arena::into_a_rooms_side`, `tests/room_edges.rs`). Left alone: on open land a slide along a seam can lift a body up to 1.2 m, 7 times in 12 million steps.
+- **Offered: broken ground, steps 1 and 2, drawn, with a film** (code 47013920, gate PASS 780 s, 3679; page loaded, every step). Next: step 3 (thrown earth, trees), the camera over slabs.
+- Underfall's shaped bowl costs 60 to 65 us a step at the camp and the climb-out: 1,800 height questions a step from the awake animals finding their way round (`way_round`), each dearer on land with 536 mounds. To take apart.

@@ -113,3 +113,14 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 4. Drawn plates (with Look).
 5. The bowl's trail, then the collapse into the pit.
 6. The live burrower's path, with Creature.
+
+## Built: steps 1 and 2, and drawn (2026-12-26)
+
+![In the game, from the fighter's camera](0046_img/in_the_game.jpg)
+
+`0046_img/step1-and-2.mp4`, 30 seconds: it rises under him; he walks and jumps over it; two bots fight a round on it. Try it with `--heave` (`?heave` on the page).
+
+- 28 bytes in the snapshot. 3 to 5 us a frame with two fighters on it, 4 to 10 with all that rides.
+- Every mover crosses the ridge anywhere in 6 to 7 s by jumping, none stuck in 126 tries each; at a crossing the highest step is under 0.2 m, elsewhere 3 m.
+- Edges can be grabbed. A plate that stops throws its rider 0.7 to 1.1 m at most, unhurt.
+- Not yet: thrown earth, trees, dust; the camera held over a slab between it and the fighter; a replay file of the trial does not play back; a new round starts at the plane's own marks, off the line.
