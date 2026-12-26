@@ -80,6 +80,7 @@ fn watch(name: &str, w: &World, found: &mut Found, carried: impl Fn(&World) -> b
             let around = view::Surroundings {
                 aloft: p.aloft,
                 clear: p.clear,
+                over: p.over,
                 arena: w.terrain(),
                 ..Default::default()
             };

@@ -47,6 +47,7 @@ mod crosshair;
 mod crystal;
 mod debug;
 mod dens;
+mod earth;
 mod empties;
 mod falls;
 mod far_waders;
@@ -290,7 +291,7 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     }
     // `--quarry [metres]`: the quarry's tail alone on flat ground, player one
     // that far from where it lies.
-    if opts.flag("--quarry") {
+    if opts.flag("--quarry") && !opts.flag("--heave") {
         let standoff = opts.value("--quarry").and_then(|n| n.parse().ok());
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
@@ -313,6 +314,16 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // (`sim::heave`), two fighters beside the trial line.
     if opts.flag("--heave") {
         let [one, two, ..] = chosen_classes(opts);
+        // With `--quarry`, the quarry's tail goes along it, one player alone
+        // with it unless another is asked for (`--p2`).
+        if opts.flag("--quarry") {
+            let mut w = World::quarry_on_the_line([one, two]).seated(2);
+            if opts.value("--p2").is_none() {
+                w.players[1].health = 0;
+                w.players[1].pos.x = sim::Fx::from_int(300);
+            }
+            return w;
+        }
         return World::heave_range([one, two]).seated(2);
     }
     // `--range <name>`: walked into one of the valley's creature ranges, its
@@ -548,6 +559,7 @@ fn assemble(app: &mut App) {
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
+        .add_plugins(earth::EarthPlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
@@ -9632,6 +9644,14 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     let Scripted(hunter, tail, _) = scripted;
     // The quarry's tail has a plan of its own (`hunt::quarry`).
     if quarry::of(w).is_some() {
+        // `SHOT_STAND=<n>`: he stands where he is till frame n, for a film of
+        // the ground breaking under him.
+        if w.frame < env_num("SHOT_STAND").unwrap_or(0) {
+            // Looking back along the line, the way it comes.
+            let way = sim::heave::along(w.heave.line.max(1), w.heave.head()).1;
+            let turns = sim::math::atan2_turns(way.z.neg(), way.x.neg());
+            return SimInput::looking_at(0, turns.raw() as u16, 0);
+        }
         let plan =
             tail.get_or_insert_with(|| hunt::quarry::QuarryPlan::new(0, w.players[0].class, 0));
         plan.watch(w);
@@ -10439,6 +10459,7 @@ fn drive_camera(
             // the framing does not step at the simulation's cadence.
             aloft: frame.players[me].aloft,
             clear: frame.players[me].clear,
+            over: frame.players[me].over,
             // Where the ground has turned them. `look.yaw` is the mouse and
             // only the mouse; the simulation has already added this to their
             // facing and to the ray the crosshair draws, so the camera has to
