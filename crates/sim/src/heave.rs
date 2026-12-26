@@ -744,7 +744,9 @@ impl Heave {
 
 /// The side of a small cell's square, on the map. A cell is the ground nearest
 /// the site in its square, and a plate is a union of cells.
-pub const SMALL: Fx = Fx::from_raw(SIZES[0] as i32);
+pub fn small_side() -> Fx {
+    Fx::from_raw(SIZES[0] as i32)
+}
 
 /// Where the site of small cell (`ix`, `iz`) is, on the map: (x, z).
 pub fn small_site(ix: i32, iz: i32) -> (Fx, Fx) {

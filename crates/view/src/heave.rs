@@ -141,13 +141,13 @@ fn site(square: (i32, i32)) -> [f64; 2] {
 
 /// The square a map point is in.
 fn square_of(x: f64, z: f64) -> (i32, i32) {
-    let s = metres(heave::SMALL);
+    let s = metres(heave::small_side());
     ((x / s).floor() as i32, (z / s).floor() as i32)
 }
 
 /// **The ground nearest the site of one square.**
 pub fn outline(square: (i32, i32)) -> Outline {
-    let s = metres(heave::SMALL);
+    let s = metres(heave::small_side());
     let c = site(square);
     let r = 2.0 * s;
     let mut o = Outline {
