@@ -40,3 +40,31 @@ builds on it until the owner says.
 
 - **Tutorials are gradual.** One new thing a step.
 - **Missions are fast,** so the player feels they are moving forward.
+
+## Changed by the owner the same day: challenge courses, not one click at a time
+
+> "Let's switch this around actually.
+>
+> I don't think we introduce clicks one at a time, I think we have
+> "challenge courses" that teach different skills. I've had this idea in my
+> head for a while, something similar to the target break in smash, but with
+> many courses per class. The objective is to do it as fast as possible, and
+> certain courses require certain abilities to be used (i.e. only break for a
+> certain attack or damage kind), or have dummies that can take multiple
+> hits, etc.
+>
+> Giving them all the clicks, then walking them through a course for each
+> click, then a course that introduces basic combos might be a good way. If
+> we just give people a timer and record their scores it triggers that
+> competitive mindset."
+
+**What this replaces (the coordinator's reading).** Steps 2 to 6 above stand
+except for the clicks: on choosing a class you have **all** of its clicks.
+The lesson is a set of short timed courses of targets to break: one for each
+click, then one for basic combinations, many for each class in time. A
+target may break only to a named attack or kind of damage; a dummy may take
+several hits. A clock runs, your best time is kept and shown. "The second
+click" as a reward is gone, and so is a class with only some of its buttons;
+the older rule that no class's tools are locked stands again. The small hunt
+after the courses is kept unless the owner says otherwise, now fought with
+the whole class.
