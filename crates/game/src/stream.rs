@@ -220,6 +220,9 @@ pub struct Stream {
     /// streamed.
     upper_tiles: HashMap<(i32, i32), (Entity, usize, Option<Entity>)>,
     upper_blocks: HashMap<(i32, i32), (Entity, usize)>,
+    /// Under the root, the floor of the bowl: its boxes are drawn from here,
+    /// as heights over that floor ([`as_drawn`]).
+    lift: Option<Entity>,
     /// The bowl's own look, for the boxes that stand in it.
     bowl_look: Option<PlaceLook>,
     /// Which storey and which hole's window the loaded set was chosen for.
@@ -555,6 +558,17 @@ pub fn stream(
             Visibility::Inherited
         });
         st.at = None;
+    }
+    if st.lift.is_none() {
+        let lift = commands
+            .spawn((
+                Transform::from_xyz(0.0, crate::storey::FLOOR, 0.0),
+                Visibility::default(),
+                ChildOf(root),
+                Name::new("the bowl's floor"),
+            ))
+            .id();
+        st.lift = Some(lift);
     }
     if st.origin != Some(origin) {
         commands
@@ -1690,6 +1704,25 @@ struct BoxKit<'k, 'w, 's, 'm> {
     see: &'k (Handle<Paint>, Handle<Paint>),
 }
 
+/// **The box the forms are given to draw, and how far it is lifted again.**
+/// The pit's forms know their boxes by their heights, and the Shelf's top was
+/// where the bowl's floor is now: a box of the bowl is handed to them as
+/// standing that much lower, and drawn from the bowl's floor.
+fn as_drawn(atlas: &Atlas, s: &sim::arena::Solid) -> (sim::arena::Solid, f32) {
+    if atlas.upper.is_none() || !crate::storey::upper_box(s) {
+        return (*s, 0.0);
+    }
+    let down = sim::V3::new(
+        sim::Fx::ZERO,
+        sim::Fx::ratio(sim::underfall::bowl::DATUM, 100),
+        sim::Fx::ZERO,
+    );
+    let mut low = *s;
+    low.min = low.min.sub(down);
+    low.max = low.max.sub(down);
+    (low, crate::storey::FLOOR)
+}
+
 /// A box as it is drawn: the place it is coloured by, where its coordinates'
 /// origin is drawn, whether it hangs, and whether its form is drawn
 /// differently near and far.
@@ -1709,7 +1742,8 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     } else {
         atlas.places.get(src.place as usize)
     }?;
-    let look = if atlas.upper.is_some() && crate::storey::upper_box(s) {
+    let over = atlas.upper.is_some() && crate::storey::upper_box(s);
+    let look = if over {
         st.bowl_look
             .get_or_insert_with(|| PlaceLook::bowl(place.get()))
             .clone()
@@ -1719,20 +1753,34 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
             .or_insert_with(|| PlaceLook::of(place.get()))
             .clone()
     };
-    let hangs = s.min.y.raw() > atlas.relief_at(sim::atlas::lower_land(x, z)).raw();
+    // A box hangs if it starts above the floor of its own storey.
+    let hangs = if atlas.upper.is_some() && crate::storey::upper_box(s) {
+        v3(s.min).y
+            > crate::storey::upper_height(atlas, x.to_f32_for_render(), z.to_f32_for_render())
+    } else {
+        s.min.y.raw() > atlas.relief_at(sim::atlas::lower_land(x, z)).raw()
+    };
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
-    let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry
-        || (look.id == ArenaId::UNDERFALL && crate::forms::stone::kind_of(s).is_some());
-    Some((look, v3(place.at), hangs, lod))
+    let (drawn, lift) = as_drawn(atlas, s);
+    let lod = crate::forms::form_of(look.id, &drawn, hangs) == crate::forms::Form::Masonry
+        || (look.id == ArenaId::UNDERFALL && crate::forms::stone::kind_of(&drawn).is_some());
+    let offset = v3(place.at) - Vec3::Y * lift;
+    Some((look, offset, hangs, lod))
 }
 
 impl BoxKit<'_, '_, '_, '_> {
     /// **One box on its own**: what draws it, and -- for a form drawn
     /// differently near and far -- whether it is drawn near.
     fn draw(&mut self, st: &mut Stream, i: u32, near: bool) -> Option<(Entity, Option<bool>)> {
-        let s = &self.atlas.solids[i as usize];
+        let real = &self.atlas.solids[i as usize];
         let (look, offset, hangs, lod) = box_look(st, self.atlas, i)?;
+        let (drawn, lift) = as_drawn(self.atlas, real);
+        let s = &drawn;
+        let root = match st.lift.filter(|_| lift > 0.0) {
+            Some(floor) => floor,
+            None => self.root,
+        };
         // A tree's trunk is drawn as a tree.
         if crate::land::is_tree(s) {
             let palette = look.palette;
@@ -1743,7 +1791,7 @@ impl BoxKit<'_, '_, '_, '_> {
                 s,
                 look.id,
                 &palette,
-                self.root,
+                root,
                 (!self.atlas.holds_the_camera(i as usize)).then_some(&mut *self.windows),
             );
             return Some((e, None));
@@ -1756,9 +1804,15 @@ impl BoxKit<'_, '_, '_, '_> {
             hangs,
             &look,
             (self.white, self.see),
-            Under::Parent(self.root),
+            Under::Parent(root),
             near || !lod,
         );
+        // **Nothing of the pit casts the sun's shadows**: the pit has no
+        // sun, and from the bowl what reaches up out of it must not shade
+        // the day.
+        if self.atlas.upper.is_some() && lift == 0.0 {
+            self.commands.entity(e).insert(bevy::pbr::NotShadowCaster);
+        }
         // **The light through the lid's rent** hangs from the piece of the
         // lid over the Lip, so it is drawn when that is -- and with it the
         // birds in the rent and the herd's signs on the shore, the things
@@ -1976,18 +2030,20 @@ fn merged_parts(kit: &mut BoxKit, st: &mut Stream, boxes: &[u32], b: (i32, i32))
     let corner = Vec3::new(b.0 as f32 * side, 0.0, b.1 as f32 * side);
     let mut kinds: Vec<(Kind, Joined)> = Vec::new();
     for &i in boxes {
-        let s = &kit.atlas.solids[i as usize];
         let Some((look, offset, hangs, lod)) = box_look(st, kit.atlas, i) else {
             continue;
         };
+        let (drawn, lift) = as_drawn(kit.atlas, &kit.atlas.solids[i as usize]);
+        let s = &drawn;
         let Some((mesh, relief, at)) = solid_mesh(s, offset, hangs, &look, !lod) else {
             continue;
         };
         let see = !s.holds_the_camera();
         // A crown of leaves lets the light through, as `draw_solid` has it.
         let casts = !(matches!(s.shape, sim::arena::Shape::Round { .. })
-            && s.material == sim::arena::Material::Grass);
-        let moved = at + offset - corner;
+            && s.material == sim::arena::Material::Grass)
+            && (kit.atlas.upper.is_none() || lift > 0.0);
+        let moved = at + offset + Vec3::Y * lift - corner;
         for (m, casts) in [(Some(mesh), casts), (relief, false)] {
             let Some(m) = m else {
                 continue;
